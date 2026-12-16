@@ -8,6 +8,7 @@ static const char *reason(iskra_result r) {
   case ISKRA_NEED_DATAPATH: return "unresolved_period_II";
   case ISKRA_MEMORY_WAIT: return "memory_wait";
   case ISKRA_NEED_READ_PATH: return "P2_read_consumer";
+  case ISKRA_NEED_SHORT_ACCESS: return "P2_short_access";
   case ISKRA_NEED_MEMORY_CONTROL: return "P2_address_and_call";
   case ISKRA_NEED_BUS: return "unverified_bus_controls";
   case ISKRA_NEED_M2: return "P4_D27_M2";

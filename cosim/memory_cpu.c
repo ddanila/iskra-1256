@@ -5,7 +5,7 @@
 static uint8_t rom[ISKRA_ROM_SIZE] = {0,0,0x25,0,0x21,0,0x25,0,0x24,0};
 
 int main(void) {
-  for (unsigned i=0; i<512; ++i) {
+  for (unsigned i=0; i<1024; ++i) {
     iskra_machine m;
     rom[0]=i&1 ? 0x22 : 0x21;
     rom[1]=i*73;
@@ -14,10 +14,15 @@ int main(void) {
     rom[3]=rom[9]=i;
     assert(iskra_machine_init(&m,rom,sizeof rom,(iskra_profile){.strict_data=true}));
     iskra_state *s=&m.state;
-    s->amp_high_n=(iskra_byte){255-((i>>8)*4+(i&3)),255};
+    bool direct=i>=512;
+    if (direct)
+      s->p2.rso=(iskra_byte){255-((i>>5)&15),255};
+    else {
+      s->amp_high_n=(iskra_byte){255-((i>>8)*4+(i&3)),255};
+      s->upper_n=i&4 ? ISKRA_LOW : ISKRA_HIGH;
+    }
     s->wide_n=ISKRA_HIGH;
-    s->upper_n=i&4 ? ISKRA_LOW : ISKRA_HIGH;
-    printf("%02x %02x %02x %02x %d\n",rom[0],rom[1],rom[3],s->amp_high_n.value,i&4 ? 1 : 0);
+    printf("%02x %02x %02x %02x %d\n",rom[0],rom[1],rom[3],direct ? s->p2.rso.value : s->amp_high_n.value,i&4 ? 1 : 0);
     for (int pass=0; pass<3; ++pass) {
       s->memory_ready=false;
       assert(iskra_machine_run(&m,64,ISKRA_ROM_SIZE)==ISKRA_MEMORY_WAIT);

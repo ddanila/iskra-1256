@@ -2,7 +2,7 @@ PYTHON ?= python3
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
-all: memory-diff boot-summary inventory schematic-index probe keyprobe cosim fetch boot-diff cpu-coverage alu ram datapath memory
+all: boot-progress inventory schematic-index probe keyprobe cosim fetch boot-diff cpu-coverage alu ram datapath memory
 
 sources:
 	git submodule update --init --depth 1
@@ -26,7 +26,7 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: memory-diff boot-summary cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
+test: boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
@@ -173,3 +173,18 @@ boot-dependencies: boot-sequence boot-diff rom-map branch-report
 	$(PYTHON) tools/boot_dependencies.py build/candidate
 
 boot-summary: boot-dependencies
+
+.PHONY: readback-diff memory-control-diff cold-start-diff boot-progress
+readback-diff:
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/readback.c $(MACHINE) -o build/readback
+	./build/readback > build/readback.txt
+	iverilog -g2012 -Wall -s readback_check -o build/readback.vvp rtl/*.sv cosim/readback_check.sv
+	vvp build/readback.vvp
+
+memory-control-diff: memory-diff boot-diff
+
+cold-start-diff: boot-diff
+	$(PYTHON) cosim/cold_start.py
+
+boot-progress: boot-summary cold-start-diff memory-control-diff readback-diff

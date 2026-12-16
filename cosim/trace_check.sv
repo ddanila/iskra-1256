@@ -20,7 +20,12 @@ module trace_check;
     reg sample,strict;
     reg [1:0] w0,w1,w2;
     reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask;
-    reg [1:0] src;
+    reg [1:0] src,lane;
+    reg [14:0] amp,amp_mask;
+    wire [14:0] amp_n;
+    wire upper_n;
+    // Uninitialized RSO for these traces. The separate memory test drives it.
+    p2_address candidate(dut.ao_n,8'hxx,amp_n,upper_n);
     function automatic [1:0] level(input v);
         level = v===1 ? 2 : v===0 ? 1 : 0;
     endfunction
@@ -41,10 +46,10 @@ module trace_check;
         f=$fopen(tracefile,"r");
         if (!f || !$fgets(status,f)) $fatal(1,"missing trace");
         while (!$feof(f)) begin
-            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%s\n",
+            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%h,%d,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,src,status);
-            if (r!=34 || idx!=next_idx || {~x30,key}!=profiles)
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,src,amp,amp_mask,lane,status);
+            if (r!=37 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
                 #1; clear=1; #2; clk=0; #2; clear=0; #2;
@@ -63,6 +68,9 @@ module trace_check;
                        mode,dut.saved_mode,result,dut.saved_f,known);
             if ((dut.ao_n & ao_mask)!==ao_n || mask(dut.ao_n)!==ao_mask)
                 $fatal(1,"P2 AO edge %0d expected %h observed %h",idx,ao_n,dut.ao_n);
+            if ((amp_n & amp_mask)!==amp || {mask({1'bx,amp_n[14:8]}),mask(amp_n[7:0])}!=={1'b0,amp_mask}
+                || level(upper_n)!==lane)
+                $fatal(1,"P2 direct pins edge %0d",idx);
             if (mask(dut.rno)!==rno_mask || (dut.rno & rno_mask)!==rno ||
                 (actions[11] && dut.p3_sel!==src))
                 $fatal(1,"P2 RNO edge %0d data %h/%h select %d/%d",idx,rno,dut.rno,src,dut.p3_sel);
@@ -72,7 +80,8 @@ module trace_check;
             if (w1!==level(dut.w1) || w2!==level(dut.w2))
                 $fatal(1,"W flags at edge %0d expected %d%d observed %b%b",idx,w1,w2,dut.w1,dut.w2);
             predicted="step";
-            if (strict && dut.strict_memory) predicted="P2_address_and_call";
+            if (strict && dut.strict_short) predicted="P2_short_access";
+            else if (strict && dut.strict_memory) predicted="P2_address_and_call";
             else if (strict && dut.strict_gap) predicted="unverified_bus_controls";
             else if (dut.missing_m2) predicted="P4_D27_M2";
             else if (dut.missing_stack) predicted="P6_D18_D21_unwritten";

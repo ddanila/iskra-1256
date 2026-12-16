@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
   }
   unsigned budget = argc > 1 ? number(argv[1], 10000000) : 4096;
   unsigned stop = argc > 2 ? number(argv[2], ISKRA_ROM_SIZE) : ISKRA_ROM_SIZE;
-  puts("reset,x1_30,edge,clk,q1,q2,phase,period,request,address,data,valid,rgm,events,sp,usp,written,top,sample,m2,mode,f,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,source,status");
+  puts("reset,x1_30,edge,clk,q1,q2,phase,period,request,address,data,valid,rgm,events,sp,usp,written,top,sample,m2,mode,f,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,source,direct_amp_n,direct_amp_mask,direct_upper_n,status");
   for (int id = 0; id < 4; ++id) {
     iskra_machine m;
     iskra_profile profile = {.x1_30_low = id & 2, .strict_data = argc > 3 && number(argv[3], 1)};
@@ -38,10 +38,11 @@ int main(int argc, char **argv) {
       /* Only the trace fields are needed before advancing. */
       iskra_state s;
       memcpy(&s, &m.state, offsetof(iskra_state, ram));
+      iskra_address_pins pins = iskra_p2_direct_address(s.ao_n, s.p2.rso);
       iskra_bus b = iskra_machine_observe(&m);
       iskra_result r = s.edges < budget ? iskra_machine_run(&m, 1, stop) : ISKRA_BUDGET;
       bool done = s.edges == m.state.edges;
-      printf("%d,%d,%" PRIu64 ",%d,%d,%d,%d,%d,%d,%04x,%02x,%d,%02x,%03x,%x,%d,%04x,%04x,%d,%02x,%02x,%02x,%02x,%d,%d,%d,%02x,%02x,%02x,%02x,%02x,%02x,%x,%s\n",
+      printf("%d,%d,%" PRIu64 ",%d,%d,%d,%d,%d,%d,%04x,%02x,%d,%02x,%03x,%x,%d,%04x,%04x,%d,%02x,%02x,%02x,%02x,%d,%d,%d,%02x,%02x,%02x,%02x,%02x,%02x,%x,%04x,%04x,%d,%s\n",
              id & 1, !profile.x1_30_low, s.edges,
              s.timer.clk, s.timer.q1, s.timer.q2, s.timer.phase, s.timer.period,
              s.request, b.address, b.data, b.decoded, s.seq.rgm, s.events, s.seq.sp,
@@ -51,6 +52,7 @@ int main(int argc, char **argv) {
              s.ao_n.value, s.ao_n.known, s.regs.rgcm.value, s.regs.rgcm.known,
              s.p2.rno.value, s.p2.rno.known, (s.events & ISKRA_EV_ACCESS_SET) ?
                iskra_route_bus(s.commands_n, (iskra_sources){0}).p3_select : 0,
+             pins.amp_n.data, pins.amp_n.known, pins.upper_n,
              done ? reason(r) : "step");
       if (done) {
         fprintf(stderr, "%s X1:30=%d edge=%" PRIu64 " AP=%04x RgM=%02x stop=%s\n",

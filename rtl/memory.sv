@@ -50,3 +50,15 @@ module p2_registers(input clk,input [1:0] low,high,input [7:0] m4,
         end
     end
 endmodule
+
+// Direct byte address, with the AO port and RSO port selected. The
+// third output of the first cell of D25 is the lane command.
+module p2_address(input [7:0] ao_n,rso_n,output [14:0] amp_n,output upper_n);
+    assign {amp_n[0],upper_n}=ao_n[1:0]; // D25
+    assign amp_n[2:1]=ao_n[3:2];         // D26
+    assign amp_n[4:3]=ao_n[5:4];         // D27
+    assign amp_n[6:5]=ao_n[7:6];         // D28
+    for (genvar n=0;n<4;n=n+1) begin: rso
+        assign amp_n[7+2*n+:2]=rso_n[2*n+:2]; // D9..12
+    end
+endmodule

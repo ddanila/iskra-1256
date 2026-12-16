@@ -41,13 +41,33 @@ It needs W2 at edge 96. With X1:30 low, power and Reset reach 30 at
 I.t2 address load. These are control projections. No physical trace
 verifies the mux enables, arithmetic or memory effects.
 
-The strict run stops earlier. On power it reaches the first capture
-on either bank. Reset high samples 40 at edge 14, writes the
+The strict run stops earlier. On power with X1:30 low it stops at C0
+after one edge. With X1:30 high it reaches the F0 access at edge 10. Reset high samples 40 at edge 14, writes the
 result at 15, captures 25 at 25 and loads the low memory address
 counter at 38. At edge 46 the source field is 2 (РгСМ), РгНО has
 no known bits and no RAM call is authorized. Reset low stops at edge 5
 before D27 loads the counter.
 See [datapath and local memory](datapath.md) for the assumptions.
+
+## Short address experiment
+
+For F0–F7 the candidate П5 D2 output 14 term reaches group A.
+The active-high line runs from X9:40 to X11:44 on 5.282.351, distinct
+from the active-low group output on X9:26. On П6 3.055.150 (1), net
+23 and phase bit 41 drive D30 at I.t2. With the other requests idle
+D33 and D32 give mux select 5. D1–D3 pin 14 take nets 111–113
+(the raw РгМ levels). D4 pin 14 is drawn on the low enable rail.
+D5–D8 lack drawn sources for this selection. The upper nibble stays
+unknown. Check the physical board before assigning open TTL inputs.
+
+In the modeled П5 3.093.358 (2) subset D9 and D14 qualify the AO
+load with I.t2 f0. At edge 6 F0 therefore gives raw AO 07, mask 0F.
+D7's I.t3 term through D23 and D24 yields the candidate access pulse
+at edge 10. The access event denotes the asserted term, independent of
+its electrical polarity. The mux code in the source column describes
+only the modeled П3 commands. It cannot establish the transfer direction
+for F0. Strict execution stops here even with the legacy fixture.
+The projected run discards unresolved data effects before continuing.
 
 ## Circuit interpretation
 
@@ -101,9 +121,12 @@ relative to each stage. The first power instruction remains incomplete.
 The Reset model clears CPU and П2 knowledge, cancels requests and
 retains RAM. This experiment cannot establish the one-minute boot test.
 
-The additional fixture supplies a complemented high byte of FF and
-selects the lower byte. It reaches 0108 (6C) after two stores with
-unknown data. Its 103 ticks include six bus service steps. The projected
+The legacy fixture supplies a complemented high word byte of FF and
+selects the lower byte. The AO/RSO experiment supplies raw RSO=FF
+after Reset and requests byte mode. The former issues W045L and W07FL,
+the latter W022H and W03FH. W denotes a write, followed by the word
+address and then H or L for the lane. Both reach 0108 (6C) after two
+stores with unknown data. Their 103 ticks include six bus service steps. The projected
 capture at edge 97 omits these steps. Neither run establishes a physical
 delay or an installed address configuration.
 

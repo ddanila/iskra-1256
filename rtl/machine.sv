@@ -53,9 +53,13 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     nand p6_d27a(return_n,ret,u[1] | u[2]);
     nand p6_d30b(pv_n,pv,u[5]);
     nand p6_d29a(read_n,~t3,cycle_n,request);
-    nand p6_d33a(sel[0],return_n,pv_n);
+    // D2 output 14 subset of group A. Net 41 is the phase counter bit.
+    wire short_a,short_n;
+    not p5_group_a(short_a,p5b[14]);
+    nand p6_d30c(short_n,short_a,phase[0]);
+    nand p6_d33a(sel[0],return_n,pv_n,short_n);
     nand p6_d33b(sel[1],read_n,pv_n);
-    not p6_d32b(sel[2],pv_n);
+    nand p6_d32b(sel[2],pv_n,short_n);
 
     reg prev_up,prev_n223,prev_n243,prev_t3;
     wire t2 = t[1] | t[5] | t[9] | t[13];
@@ -65,9 +69,12 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg sampled;
     wire write_result = sampled & fc;
     wire ao_load_n;
-    nand p5_d14b(ao_load_n,~pin5,u[4] & f0);
+    wire short_load,short_access;
+    and p5_d21c(short_load,u[1],f0);
+    nor p5_d14b(ao_load_n,(~pin5 & u[4] & f0),(short_a & short_load));
+    and p5_d9b_term(short_access,short_a,u[2]);
     wire d7_n,access,access_set;
-    nand p5_d7(d7_n,~pin5,u[6]);
+    nor p5_d7(d7_n,(~pin5 & u[6]),short_access);
     not p5_d23c(access,d7_n);
     and p5_d24a(access_set,access,f0);
     wire [11:0] pulses = {access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
@@ -82,7 +89,10 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [7:0] rno;
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
-    bus_route sources(commands_n,sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx,
+    // D1..D4 input 5 (pin 14). No level assigned to the open upper inputs.
+    wire [7:0] m3=sel==5 ? {4'bxxxx,1'b0,~rgm[2:0]} :
+                  sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx;
+    bus_route sources(commands_n,m3,
                       8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
     wire [3:0] s;
     wire logic_mode,c4,c8,eq;
@@ -98,7 +108,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [4:0] saved_mode;
     wire literal = ~(&d1[3:0]);
     wire condition = ~(&d1[14:12]);
-    wire unsupported = pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire unsupported = ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             sampled <= 0;
@@ -113,7 +123,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n,2'b11};
             // D4 input on the group Я access is P3 select bit 1.
             if (access_set && p3_sel[1]) rno <= m4;
-            else if ((events[11] & ~d1[4]) | (t[0] & f0 & unsupported)) rno <= 'x;
+            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rno <= 'x;
             sampled <= operand & literal & m_cm;
             if (operand & literal & m_cm) begin
                 saved_m2 <= m2;
@@ -124,7 +134,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             end
             if (write_result)
                 {acc,w1,w2} <= {saved_f,saved_compare,saved_c8};
-            else if ((t[0] & f0 & unsupported) | (events[11] & ~d1[4]))
+            else if ((t[0] & f0 & unsupported) | (events[11] & (~d1[4] | short_a)))
                 {acc,w0,w1,w2} <= 'x;
         end
     end
@@ -132,6 +142,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     // Look ahead from the settled state. No trace length or C status input.
     wire before_f0 = q1 & ~q2;
     wire strict_memory = access_set;
+    wire strict_short = access_set & short_a;
     wire strict_gap = before_f0 & t[0] & unsupported;
     wire missing_m2 = before_f0 & ((t[1] & (pk | tab) & (^m2 === 1'bx)) | (t[2] & tab));
     wire missing_stack = before_f0 & t[1] & ret & ~written[sp];

@@ -34,6 +34,9 @@ def runs(rows):
             current["p3_projection"] = {key: row[key] for key in ("m2", "mode", "f", "known")}
         if flags & 2048:
             current["access_set_edge"] = edge
+            if "direct_amp_n" in row:
+                current["direct_candidate"] = dict(raw=row["direct_amp_n"], known=row["direct_amp_mask"],
+                                                   upper_n={"0": "?", "1": 0, "2": 1}[row["direct_upper_n"]])
         if flags & 1024:
             current["ao_load"] = {"edge": edge, "raw": row["ao_n"], "known": row["ao_mask"]}
         if flags & 512:

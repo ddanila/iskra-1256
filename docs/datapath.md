@@ -120,16 +120,49 @@ M4 or МП loads to РгНО and РгСО independently and retains undriven
 lanes. Electrical contention, simultaneous writes to a cell and the
 generation of those selects are outside this model.
 
-At the next tick the core needs a high address byte, width and, for
-byte transfers, a lane. These are explicit fixture inputs pending a
-trace of П2/П5 address and byte selection. Unknown or nonlocal
-destinations block strict execution. An unknown data bit overwrites
+### Direct byte address candidate
+
+On П2 3.055.147, D25 pin 6 carries the МЛ/СТ command to X4:17.
+D25 pin 11 and D26–D28 pins 6 and 11 supply AMP1–7. The direct
+port interpretation places AO bit zero on the command and the other
+seven bits on these address lines. D9–D12 supply AMP8–15 through
+their third ports. Thus the raw word pins are {RSO, AO[7:1]}.
+At Reset 25 45 gives AO=BA, AMP=005D with mask 007F, and an
+active-low upper lane. The unknown high byte prevents a transaction.
+
+The trace columns direct_amp_n, direct_amp_mask and direct_upper_n
+describe the combinational candidate even when its ports are disabled.
+The lane uses the W column encoding. The CPU uses this path only for
+24/25 with explicit byte mode and no external address or lane override.
+The separate legacy fixture takes AO as the entire low word byte.
+Trace П4 D6 through X7:41 to X3:39 for the RSO load and check
+the alternate AO selection on П2 D29. П5 D33 pins on X10:27 and
+X10:17 reach П2 X4:18 and X4:19. Their presence alone does not
+establish register initialization or the transfer width.
+
+Unknown or nonlocal destinations block strict execution. An unknown
+data bit overwrites
 the corresponding known mask only on an authorized store answer.
 
-`make memory-diff` supplies synthetic ROMs and settled byte selectors
+`make memory-diff` supplies synthetic ROMs and both address configurations
 to C and HDL. Each sequence stores a masked accumulator, overwrites
 РгНО at another address and reads the first location. The HDL advances
 its own CPU to the access strobe, then drives the П2 and П1 models
 through call, wait, answer and release. The service order is a test
 assumption. Verify П3 D5 port timing, X6:20 to X4:28, D15 inhibit and
 the read consumer before extending strict execution beyond that boundary.
+
+### Read consumer experiment
+
+`make readback-diff` runs synthetic 21 00, 23 xx, 25 8A, 21 00,
+24 8A for all 256 values using a supplied FF high register and byte
+mode. The second 21 00 establishes raw accumulator FF and W0 low.
+The core stops at NEED_READ_PATH. Two copies select RNO through M1
+and M2 and apply a hypothetical accumulator pulse with II.t1 disabled.
+With both arithmetic commands idle the ALU selects C in logic mode,
+giving FF regardless of RNO. Asserting plus selects arithmetic 9 and
+passes RNO for this particular accumulator and carry. The following
+21 01 and 2C FD take zero and 128 transfers respectively. The HDL
+checks both pulses independently. Neither result identifies the actual
+read strobe or generalizes to a different initial accumulator. The
+original machine remains stopped and no experiment sets W1 directly.

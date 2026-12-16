@@ -3,7 +3,7 @@
 module memory_cpu_check;
     reg clk=0,clear=0,commit=0,service=0,call=0,ready=0;
     reg [7:0] rom[0:15],amp;
-    reg upper;
+    reg upper,direct;
     wire [14:0] address;
     wire [7:0] rgm;
     wire [3:0] sp;
@@ -15,7 +15,11 @@ module memory_cpu_check;
     wire pending,answered;
     wire [15:0] response,stored;
     wire wr=dut.p3_sel[1];
-    p2_memory ram(service,call,ready,~{amp[2:0],dut.ao_n},wr,1'b0,upper,
+    wire [14:0] amp_n;
+    wire lane_n;
+    p2_address control(dut.ao_n,amp,amp_n,lane_n);
+    wire [10:0] word_addr=direct ? ~amp_n[10:0] : ~{amp[2:0],dut.ao_n};
+    p2_memory ram(service,call,ready,word_addr,wr,1'b0,direct ? ~lane_n : upper,
                   {8'hxx,~dut.rno},pending,answered,response);
     p2_registers ports(service,(!call && !wr) ? 2'd2 : 2'd1,2'd0,dut.rno,~response,stored);
     integer fd,edges,expected;
@@ -31,7 +35,8 @@ module memory_cpu_check;
     initial begin
         fd=$fopen("build/cpu-memory.txt","r");
         rom[2]=8'h25; rom[4]=8'h21; rom[5]=0; rom[6]=8'h25; rom[8]=8'h24;
-        for (integer i=0;i<512;i=i+1) begin
+        for (integer i=0;i<1024;i=i+1) begin
+            direct=i>=512;
             if ($fscanf(fd,"%h %h %h %h %d",rom[0],rom[1],rom[3],amp,upper)!=5) $fatal(1,"fixture");
             rom[7]=rom[3]^8'h80; rom[9]=rom[3];
             clear=1; #2; clk=0; #2; clear=0; #2; edges=0;
@@ -57,6 +62,6 @@ module memory_cpu_check;
                     $fatal(1,"release %d %h/%h",i,stored[7:0],after_data);
             end
         end
-        $display("PASS 512 CPU store/overwrite/read sequences with delayed replies across both banks and lanes");
+        $display("PASS 512 explicit and 512 AO/RSO CPU store/overwrite/read sequences with delayed replies across both banks and lanes");
     end
 endmodule
