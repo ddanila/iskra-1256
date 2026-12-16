@@ -5,7 +5,8 @@ After `make sources`, run these from the repository root.
 ```sh
 make software-index
 make play PROGRAM=library-03
-make compatibility CASE=factory-04
+make compatibility CASE=factory-keyboard
+make p7-coverage
 make compatibility-report
 make compatibility FETCH=1
 ```
@@ -25,9 +26,10 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The bulk run with the community source available has 26 passes, two partial
-results, one П7 gap, one failure, one unverified listing and ten groups
+The bulk run with the community source available has 41 passes, two partial
+results, no П7 gaps reached, one failure, one unverified listing and ten groups
 requiring external hardware. Each pass covers a particular keyboard session.
+Forty passes are offline sessions. One requires the adapted community source.
 The handwritten [transcriptions](../software) use the instructions, input
 values and labels in the scans, with the qualifications below. No PDF,
 game listing, compiled program or memory snapshot is bundled.
@@ -35,7 +37,7 @@ game listing, compiled program or memory snapshot is bundled.
 ### [Д14 software library](https://retro-computer.ru/Lists/DocumentList/Attachments/8/ISKRA-1256%281982%29_Software_Library.pdf)
 
 All 17 examples in §§2.1–2.17 match the worked results. Case numbers follow
-section order. The [checks](../tools/compatibility.py) compare the ordered
+section order. The regression suite also tests alternate inputs for each example. The [checks](../tools/compatibility.py) compare the ordered
 decimal fields at display precision, headings where present and final prompt.
 Shared Cyrillic and Latin glyphs follow the device character table. For §2.2
 a faint multiplication sign was read using the formula. The angle label
@@ -57,9 +59,9 @@ in §2.4 uses the zero glyph. Punctuation in faint headings is uncertain.
 | 02 | Pass | Five precisions of 20/3 and success message. Read ambiguous 6/E glyphs as `123.456+1.23456E+04` using the comparison later in the listing. |
 | 03 | Partial | Counts 1 through 20, completion message and two bells. Instruction timing is uncalibrated. |
 | 04 | Pass | Insert and list, verify 2829 free bytes, observe the intentional failure, interrupt, delete and edit through contacts, rerun successfully. |
-| 06 | Partial | Column sequence, H fills in both modes, bell code and six grid rows. Exact lengths of faint control runs, physical cursor position and sound remain uncertain. |
+| 06 | Partial | Both column widths, H fills, codes 32–127, bell, grid rows and all six cursor waits checked. Exact lengths of faint control runs, physical cursor position and sound remain uncertain. |
 | 07 | Pass | Firmware reports 4 КБАЙТ and successful RAM test. |
-| КЛАВ | П7 gap | Compiling line 7, `ВВОД М(,,,СА00,1)`, stops at 2140. The queued 00–6A and 80–EA sweep never starts. The second pass uses shift per key. |
+| КЛАВ | Pass | Line 7 compiles. The firmware echoes all 214 codes (00–6A and 80–EA) in order and prints ТЕСТ КЛАВ ПРОШЕЛ. A separate wrong contact must stop on line 12. |
 
 Tests 5 and 8 require test media (scans 8 and 10). The index groups
 remaining hardware requirements by printer, plotter, analog conversion,
@@ -71,17 +73,34 @@ represents a dependency and can cover several listings.
 Five sessions cover figure 5, selected numerical examples from figures
 10–20 and degree conversions, error handling, figure 28 and figures 31–32.
 The recovery session checks errors 1, 25, 28 and 28 followed by a valid
-multiplication. The survey samples the manual. Other examples and the
+multiplication. Thirteen further sessions cover the following material.
+
+* Figures 33–41 exercise editing with added runs before and after deletion.
+  Figures 48–50 trace execution and reach error 28 at exponent 210.
+  Figures 53–54 branch before overflow. Figures 56 and 58 cover point
+  classification and nested loops.
+* §5.8 includes added array readback. The string, computed branch and
+  nested call sessions assemble fragments from §5.2 and pp. 64–66 with
+  setup and output checks.
+* Two probes based on p. 97 feed raw keyboard contacts and test a missing
+  delimiter. Table 16 motivates deliberate errors 32, 31, 7, 8, 13, 9,
+  16 and 33 followed by recovery.
+
+The survey samples the manual. Other examples and the
 full error table remain to be checked. External I/O in §8 is catalogued.
 
 ### Community sources
 
 [99 Bottles](https://bolknote.ru/all/99-butylok-vhodnoy-yazyk-pevm-iskra-1256)
-fails. The first diagnostic is ОШИБКА 1 on line 19, `""=>СА01`. Execution
+fails. The first diagnostic is ОШИБКА 32 on line 19, `""=>СА01`. Execution
 then reaches the instruction budget. The listing uses a zero step and
 subtracts 99 from the index. Establish the intended behavior on hardware
 before attributing the failure to the emulator. The fetcher strips web
 numbering and supplies the statement key and СЧЕТ.
+FETCH=1 also builds a separate `bottles-adapted` session in the cache.
+It uses a step of one, computes 99 minus the index and adjusts the singular
+and plural suffixes. The check verifies the countdown through zero.
+Only the adapted version passes.
 
 [Остров сокровищ](https://ru.djvu.online/file/OqY0VCUnFdx93) remains
 unverified. The magazine scan has no verified keyboard session or expected
@@ -104,3 +123,15 @@ is pending. The console transcript retains control codes and key echo.
 Failed runs are repeated with a 128-instruction trace in `tail.csv`.
 The original П7 reads remain unchanged. See [open questions](open-questions.md)
 for unresolved transitions and hardware comparisons.
+
+
+## П7 coverage
+
+`make p7-coverage` writes coverage.md and coverage.json beside the survey.
+The C core records actual ROM reads including operands. The 41-pass survey
+touched 262 of 272 experimental bytes. Reading a byte does not establish
+its correctness. Inspect the per-case maps and provisional returns when
+a new program changes coverage. All 15,872 surviving bytes are unchanged.
+The failure report includes register state, the last input and recent
+contacts. An earlier diagnostic can identify a different line than the
+one that exhausted the budget.

@@ -289,3 +289,7 @@ browser:
 .PHONY: check-browser
 check-browser: browser compatibility
 	node tools/check-browser.mjs
+
+.PHONY: p7-coverage
+p7-coverage: compatibility-report
+	@echo "See build/compatibility/coverage.md and coverage.json"

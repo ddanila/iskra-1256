@@ -1,6 +1,7 @@
 """Replay published Iskra-1256 keyboard sessions and check device 5 output."""
 
 import argparse
+from collections import Counter
 import html
 import json
 import os
@@ -12,10 +13,10 @@ from urllib.request import urlopen
 
 if __package__:
     from .console import command, display, encode
-    from .functional import ROOT
+    from .functional import ROOT, FRAGMENTS, image
 else:
     from console import command, display, encode
-    from functional import ROOT
+    from functional import ROOT, FRAGMENTS, image
 
 OUT = ROOT / "build/compatibility"
 SW = ROOT / "software"
@@ -78,6 +79,19 @@ def cases():
         "factory-06": "Д15 display patterns",
         "factory-07": "Д15 installed memory",
         "factory-keyboard": "Д15 КЛАВ",
+        "manual-editor": "Figures 33–41 · Edit and delete",
+        "manual-48": "Figure 48 · Trace until STOP",
+        "manual-49": "Figures 49–50 · Power overflow",
+        "manual-53": "Figures 53–54 · Conditional exit",
+        "manual-56": "Figure 56 · Point in a region",
+        "manual-58": "Figure 58 · Nested loops",
+        "manual-array": "§5.8 · Indexed π table",
+        "manual-strings": "§5.2 · String variables",
+        "manual-branch": "§5.7.3 · Computed branch",
+        "manual-calls": "§5.7.4 · Nested calls",
+        "manual-delimiter": "§5.12 · Missing end marker",
+        "manual-input": "§5.12 · Three raw keyboard contacts",
+        "manual-boundaries": "Table 16 · Interpreter errors",
         "manual-05": "Figure 5",
         "manual-numbers": "Figures 10–20 and angle examples",
         "manual-errors": "Missing assignment, division and domains",
@@ -107,6 +121,12 @@ def cases():
         "bottles", "Community listing, no verified hardware run", OUT / "bottles.txt"
     )
 
+    yield Case(
+        "bottles-adapted",
+        "Community experiment · modified counter and plural logic",
+        OUT / "bottles-adapted.txt",
+    )
+
 
 def fetch_bottles():
     with urlopen(BOTTLES, timeout=30) as response:
@@ -122,6 +142,20 @@ def fetch_bottles():
     (OUT / "bottles.txt").write_text(
         "".join("#" + s.split(" ", 1)[1] + "\n" for s in lines) + "СЧЕТ\n"
     )
+
+    # Keep the downloaded transcription intact. Never count the experiment
+    # as a pass for the original. Refuse ambiguous edits if the site changes.
+    adapted = (OUT / "bottles.txt").read_text()
+    for before, after in [
+        ("И01,0,98", "И01,1,98"),
+        ("И01-99", "99-И01"),
+        ('"S"=>СА01', '" "=>СА01'),
+        ('""=>СА01', '"S"=>СА01'),
+    ]:
+        if adapted.count(before) != 1:
+            raise ValueError("review changed community source")
+        adapted = adapted.replace(before, after)
+    (OUT / "bottles-adapted.txt").write_text(adapted)
 
 
 def frames(path):
@@ -167,10 +201,33 @@ def numbers(text):
 def verify(case, text, screens):
     """Return a discrepancy or an empty string. Never match a program literal in key echo."""
     name = case.name
-    if name == "manual-errors":
+    if name in ("manual-49", "manual-53"):
+        if RUN not in text or not text.endswith(":"):
+            return "power listing did not finish"
+        output = text.split(RUN)[1]
+        pairs = re.findall(r"CTEПEHЬ = +([.0-9]+) +([.0-9E+-]+)", output)
+        if len(pairs) != 42 or any(
+            float(k) != i * 5 or abs(float(v) / 2 ** (5 * i) - 1) > 1e-6
+            for i, (k, v) in enumerate(pairs)
+        ):
+            return "powers of two, 0 to 205"
+        errors = ["28"] if name == "manual-49" else []
         return (
             ""
-            if re.findall(ERROR + r"(\d+)", text) == ["1", "25", "28", "28"]
+            if re.findall(ERROR + r"(\d+)", text) == errors
+            else "unexpected overflow behavior"
+        )
+    if name in ("manual-errors", "manual-boundaries", "manual-delimiter"):
+        errors = (
+            ["1", "25", "28", "28"]
+            if name == "manual-errors"
+            else ["32", "31", "7", "8", "13", "9", "16", "33"]
+        )
+        if name == "manual-delimiter":
+            errors = ["37"]
+        return (
+            ""
+            if re.findall(ERROR + r"(\d+)", text) == errors
             and "= 56.000000" in text
             and text.endswith(":")
             else "error recovery"
@@ -186,6 +243,12 @@ def verify(case, text, screens):
         want = NUMBERS if name == "manual-numbers" else "302.91608"
         got = numbers("\n".join(s for s in text.splitlines() if s.startswith("=")))
         return "" if got == want.split() and text.endswith(":") else f"results {got}"
+    if name == "manual-strings":
+        return (
+            ""
+            if "TAБЛ. 13ИCKPA   Б" in text and text.endswith(":")
+            else "string assignments"
+        )
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
@@ -204,8 +267,60 @@ def verify(case, text, screens):
         ):
             return "unexpected final prompt"
         return ""
+    if name == "manual-56":
+        labels = [s for s in result.splitlines() if "OБЛACTИ G" in s]
+        return (
+            ""
+            if labels == ["ПPИHAДЛEЖИT OБЛACTИ G", "HE ПPИHAДЛEЖИT OБЛACTИ G"]
+            and result.endswith("?")
+            else "region test"
+        )
     if not result.endswith(":"):
         return "no return to prompt"
+    if name == "bottles-adapted":
+        counts = re.findall(
+            r"(?:^|[\n\r]) *(\d+) BOTTLES? +OF BEER ON THE WALL,", result
+        )
+        return (
+            ""
+            if list(map(int, counts)) == list(range(99, 0, -1))
+            and result.count("TAKE ONE DOWN") == 99
+            and "99 ON THE WALL!" in result
+            else "modified countdown"
+        )
+    if name == "manual-editor":
+        runs = text.split(RUN)[1:]
+        return (
+            ""
+            if len(runs) == 2
+            and [s.strip().splitlines()[0] for s in runs] == ["4.7106", "8.1830"]
+            and "=2886" in text
+            else "line editing"
+        )
+    if name == "manual-48":
+        values = numbers("\n".join(s for s in result.splitlines() if s.startswith("=")))
+        return (
+            ""
+            if values == ["10.000000", "22.000000", "8.1830695"]
+            and result.count("4 CTOП") == 2
+            else "statement trace"
+        )
+    if name == "manual-input":
+        return "" if result.strip().splitlines()[0] == "ABC" else "raw input"
+    if name == "manual-58":
+        want = [
+            f"{n:.6f}" if n >= 10 else f"{n:.7f}"
+            for outer in (10, 20, 30)
+            for n in (outer, 1, 2, 3, 4)
+        ]
+        return "" if numbers(result) == want else "nested loops"
+    expected = {
+        "manual-branch": ["3.2700000"],
+        "manual-calls": ["2.4000000", "0.3090170"],
+        "manual-array": ["3.1415926"] * 3,
+    }
+    if name in expected:
+        return "" if numbers(result) == expected[name] else "unexpected result"
     if name.startswith("manual-"):
         runs = [numbers(s.split("\n", 1)[-1]) for s in text.split(RUN)[1:]]
         want = [["10.000000", "22.000000", "8.1830695"]]
@@ -239,9 +354,24 @@ def verify(case, text, screens):
             ""
             if list(map(int, counts)) == list(range(1, 21))
             and "KOHEЦ CЧETA<07><07>" in result
+            and screens[-1]["bells"] == 2
+            and screens[-1]["cursor"] == [1, 2]
             else "timing loop"
         )
     if name == "factory-06":
+        waits = screens[-6:]
+        if [(s["width"], s["cursor"]) for s in waits] != [
+            (64, [1, 14]),
+            (64, [1, 4]),
+            (64, [7, 13]),
+            (32, [1, 6]),
+            (32, [6, 5]),
+            (64, [1, 15]),
+        ]:
+            return "display wait positions"
+        alphabet = "".join(" " + display(bytes([i])) for i in range(32, 128))
+        if result.replace("\n", "").replace("\r", "").count(alphabet) != 2:
+            return "character sequence"
         shown = result.split("OCTAHOB")[0]
         if re.findall(r"F09\( *(\d+)\)", shown) != list(map(str, range(53, 1, -4))):
             return "column sequence"
@@ -264,7 +394,13 @@ def verify(case, text, screens):
     if name == "factory-07":
         return "" if "4 KБAЙT" in result and "OЗУ ПPOШEЛ" in result else "memory probe"
     if name == "factory-keyboard":
-        return "" if "TECT KЛAB ПPOШEЛ" in result else "keyboard sequence"
+        codes = [str(i) for base in (0, 128) for i in range(base, base + 107)]
+        observed = re.findall(r"(?m)^ *(\d+) *$", result.replace("\r", ""))
+        if observed != codes or "HEПPABИЛЬHЫЙ KOД" in result:
+            return "keyboard sweep diverged"
+        return (
+            "" if screens[-1]["rows"][0] == "TECT KЛAB ПPOШEЛ" else "keyboard sequence"
+        )
     return "no independent reference"
 
 
@@ -276,7 +412,9 @@ def run(case):
     folder = OUT / case.name
     folder.mkdir(exist_ok=True, parents=True)
     trace = folder / "tail.csv"
+    reads = folder / "reads.txt"
     for artifact in (
+        reads,
         trace,
         folder / "frames.bin",
         folder / "display.bin",
@@ -285,13 +423,17 @@ def run(case):
     ):
         artifact.unlink(missing_ok=True)
     keys = bytearray()
-    for i, line in enumerate(case.path.read_text().splitlines(), 1):
+    source = case.path.read_text().splitlines()
+    line_numbers = []
+    for i, line in enumerate(source, 1):
         try:
-            keys.extend(encode(line))
+            encoded = encode(line)
+            keys.extend(encoded)
+            line_numbers.extend([i] * len(encoded.split()))
         except ValueError as exc:
             return dict(status="TRANSCRIPTION UNCERTAIN", detail=f"line {i} {exc}")
     frame_file = folder / "frames.bin"
-    env = dict(os.environ, ISKRA_FRAMES=str(frame_file))
+    env = dict(os.environ, ISKRA_FRAMES=str(frame_file), ISKRA_COVERAGE=str(reads))
     env.pop("ISKRA_TRACE", None)
     try:
         proc = subprocess.run(
@@ -314,15 +456,35 @@ def run(case):
     status = "PASS"
     if proc.returncode and ERROR in text:
         detail += " (first diagnostic " + verify(case, text, screens) + ")"
+    context = {}
     if detail:
         status = "P7 GAP" if "unknown P7 byte" in detail else "FAIL"
         if case.name == "bottles" and not proc.returncode:
             status = "UNVERIFIED"
         env.pop("ISKRA_FRAMES")
+        env.pop("ISKRA_COVERAGE")
+        sent = min(len(screens), len(line_numbers))
+        if sent:
+            line_no = line_numbers[sent - 1]
+            context.update(
+                last_input=line_no,
+                source=source[line_no - 1],
+                recent_contacts=keys.decode().split()[:sent][-16:],
+            )
+        # An interpreter diagnostic can occur before a subsequent stop.
+        if ERROR in text:
+            prefix = text.split(ERROR, 1)[0].strip().splitlines()
+            context["before_error"] = prefix[-1] if prefix else ""
+        fault = re.search("fault=([0-9a-f]{4})", stderr)
+        if fault and status == "P7 GAP":
+            context["unresolved"] = fault[1]
         env.update(ISKRA_TRACE=str(trace), ISKRA_TAIL="1")
         try:
-            subprocess.run(
+            retry = subprocess.run(
                 command(), input=keys, capture_output=True, timeout=30, env=env
+            )
+            context["registers"] = (
+                retry.stderr.decode().partition("registers ")[2].strip()
             )
         except subprocess.TimeoutExpired:
             detail += " (trace timed out)"
@@ -342,7 +504,51 @@ def run(case):
         steps=int(steps[1]) if steps else None,
         contacts=len(keys.split()),
         stop=stderr,
+        experimental_reads=reads.read_text().splitlines() if reads.exists() else [],
+        **context,
     )
+
+
+def coverage_report(results):
+    valid = image()[1]
+    read_by = {}
+    for name, item in results.items():
+        for address in item.get("experimental_reads", []):
+            read_by.setdefault(address, []).append(name)
+    summary = dict(
+        exercised=len(read_by),
+        experimental=valid.count(2),
+        unresolved=valid.count(0),
+        provisional_returns=["2049", "204a", "23f9"],
+        stops={n: v["unresolved"] for n, v in results.items() if "unresolved" in v},
+        read_by=read_by,
+    )
+    lines = [
+        "# П7 experimental reads",
+        "",
+        f"{len(read_by)} of {valid.count(2)} experimental bytes read. {valid.count(0)} unknown.",
+        "Includes data and operands. A read does not establish correctness.",
+        "",
+        "| Fragment | Read | Programs |",
+        "|---|---:|---|",
+    ]
+    for start, hex_data in sorted(FRAGMENTS.items()):
+        addresses = [f"{start + i:04x}" for i in range(len(bytes.fromhex(hex_data)))]
+        names = sorted({n for a in addresses for n in read_by.get(a, [])})
+        mark = (
+            " (provisional return)"
+            if addresses[0] in summary["provisional_returns"]
+            else ""
+        )
+        lines.append(
+            f"| {addresses[0]}{mark} | {sum(a in read_by for a in addresses)}/{len(addresses)} | {', '.join(names)} |"
+        )
+    lines += ["", "## Unresolved reads", ""] + [
+        f"- {n} at {a}" for n, a in summary["stops"].items()
+    ]
+    (OUT / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (OUT / "coverage.md").write_text("\n".join(lines) + "\n")
+    print(lines[2])
 
 
 def main():
@@ -372,10 +578,48 @@ def main():
         item = run(c)
         results[c.name] = item
         print(c.name, item["status"], item["detail"])
+        if item.get("recent_contacts"):
+            print(
+                "  Last input",
+                item["last_input"],
+                item["source"][:100],
+                item["recent_contacts"],
+            )
+            print(" ", item.get("registers", ""), "See", OUT / c.name / "tail.csv")
         note = (item["detail"] or c.description).replace("|", "/").replace("\n", " ")
         report.append(
             f"| {c.name} | {item['status']} | {item.get('steps') or ''} | {note} |"
         )
+    if not args.case:
+        coverage_report(results)
+    report.extend(["", "## Outcomes by source and feature", ""])
+    for group in ("library", "manual", "factory", "community"):
+        selected_names = [
+            name
+            for name in results
+            if (
+                name.split("-")[0]
+                if name.startswith(("manual-", "factory-", "library-"))
+                else "community"
+            )
+            == group
+        ]
+        if selected_names:
+            report.append(
+                f"- {group} — "
+                + ", ".join(
+                    f"{n} {status}"
+                    for status, n in Counter(
+                        results[name]["status"] for name in selected_names
+                    ).items()
+                )
+            )
+    for case in selected:
+        item = results[case.name]
+        if item.get("experimental_reads"):
+            report.append(
+                f"- {case.description} — {item['status']}, {len(item['experimental_reads'])} experimental bytes read"
+            )
     base = OUT / (args.case or "report")
     base.with_suffix(".json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False) + "\n"

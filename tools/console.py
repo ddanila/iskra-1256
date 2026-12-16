@@ -171,8 +171,8 @@ def main():
             path = (
                 OUT.parent.parent / "examples" / ("figure" + args.program[-2:] + ".txt")
             )
-        if args.program == "bottles":
-            path = OUT.parent / "compatibility/bottles.txt"
+        if args.program in ("bottles", "bottles-adapted"):
+            path = OUT.parent / "compatibility" / (args.program + ".txt")
         if not path.is_file():
             parser.error("program unavailable, see make software-index")
         initial = b"".join(encode(line) for line in path.read_text().splitlines())

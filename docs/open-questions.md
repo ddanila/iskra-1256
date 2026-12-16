@@ -44,12 +44,14 @@ addresses come from `make boot-progress` at the revisions named in the
 | 32 | Register windows and return stack | П6 and П1/П2 | B at 18h, R at 20h, 16 circular slots | Functional and edge model agreement | Trace physical address lines and nested calls |
 | 33 | Decimal digit carries | П3, operations 35 and 36 | Borrow sampled by alignment | Decimal precision outside examples | Compare digit loops and flag transitions with the ALU |
 | 34 | Device re-selection | П11 and 007-30 | Ready key survives repeated read, device 5 responds immediately | Interrupt and display timing | Capture command D, poll and command 9 transactions |
-| 35 | КЛАВ input compilation | Д15 scan 12, П7 v3 | ВВОД М(,,,СА00,1) reaches 2140 | Keyboard test blocked before input | Trace optional parameter flags into 3759 against a working read |
-| 36 | Negative index | П7 v3, 20A3 to 20FB | Decrement И00 below zero in ЦИКЛ | Unknown error or exit path | Compare with А00 loop and hardware error code |
+| 35 | КЛАВ input compilation | Д15 scan 12, П7 v3 | КЛАВ passes both registers | Omitted count can redisplay as zero | Compare compiled flags and listing with hardware |
+| 36 | Negative index | П7 v3, 20A3 to 20FB | Decrement И00 below zero in ЦИКЛ | Error 7 on underflow, Д15 test 6 needs negative steps | Reconcile Table 16 with a real machine |
 | 37 | Editor and compiler side effects | П7 v3, 216A, 22xx, 23F9 | Д15 test 4 passes, 23F9 returns immediately | Other lengths, storage limits and diagnostics | Compare program pointers and stack before and after each edit |
 | 38 | Display controls and time | Д15 tests 3, 6 | Counts, patterns and bell codes observed | Wrap, cursor, sound and elapsed time uncertain | Capture both modes and measure the 20 counts |
-| 39 | Community string input | 99 Bottles line 19 | Empty quoted assignment gives error 1 | Original syntax and zero step unconfirmed | Compare single statements on hardware |
+| 39 | Community string input | 99 Bottles line 19 | Empty quoted assignment gives error 32 | Original syntax and zero step unconfirmed | Compare single statements on hardware |
 | 40 | Legendre input variable | Д14 §2.11 | А00 assigned, И00 read | Printed example hides discrepancy | Compare independent printing or errata |
+| 41 | Recursive calls | Appendix 681 Table 16 | Recursive П09 gives error 33 then recovers. With П01 the error repeats on input | 1867 calls 05C5 and dispatches П01 | Compare interrupt handling after recursion on hardware |
+| 42 | Full program memory | 21D8, 2240 | Error 2 then clear restores 2912 free bytes | Relocated check is experimental | Compare surviving program tail before clear |
 
 ## One capture that would settle several rows
 

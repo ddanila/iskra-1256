@@ -19,13 +19,7 @@ class Compatibility(unittest.TestCase):
                     continue
                 with self.subTest(case=case.name):
                     item = suite.run(case)
-                    if case.name == "factory-keyboard":
-                        self.assertEqual(item["status"], "P7 GAP")
-                        self.assertIn("fault=2140", item["detail"])
-                        self.assertTrue(
-                            (suite.OUT / case.name / "tail.csv").stat().st_size
-                        )
-                    elif case.name in ("factory-03", "factory-06"):
+                    if case.name in ("factory-03", "factory-06"):
                         self.assertEqual(item["status"], "PARTIAL", item)
                     else:
                         self.assertEqual(item["status"], "PASS", item)
@@ -55,7 +49,21 @@ class Compatibility(unittest.TestCase):
     def test_other_inputs(self):
         for num, inputs, expected in [
             (1, "91", "7.0000000"),
+            (2, "1 1 0 2 0 3 0", "7.0000000 0.0000000"),
             (3, "1 0 0 0 1 0", "0.0000000 0.0000000 1.0000000"),
+            # Orthogonal vectors, degree field is packed D.MMSS.
+            (4, "1 0 0 0 1 0", "1.5707963 89.595999"),
+            (5, "2 0 3 0", "7.9999997 0.0000000"),
+            (6, "1 0 3ЗН 0 2 0", "2.0000000 0.0000000 1.0000000 0.0000000"),
+            (7, "13", "4.0000000 1.0000000 0.0000000"),  # 16 - 2 - 1
+            (8, "12 18", "36.000000"),
+            (10, "3 2", "56.000000"),
+            (11, "2 1", "1.0000000"),
+            (12, "3 2", "2.0000000"),
+            (13, "2 4 2 0 3ЗН 2", "2.0000000"),
+            (14, "2 4 2 0 3ЗН 2", "2.0000000 2.0000000 0.0000000 -3.0000000"),
+            (15, "2 4 1 2 2 0 3ЗН 2", "2.0000000 2.0000000"),
+            (16, "2 4 2 0 3ЗН 2", "-3.0000000"),
             (17, "2 4 2 0 3ЗН 2", "-3.0000000 0.0000000 2.0000000 2.0000000"),
         ]:
             with self.subTest(num=num):
@@ -64,6 +72,54 @@ class Compatibility(unittest.TestCase):
                 )
                 result = self.session(program + "СЧЕТ\n" + "\n".join(inputs.split()))
                 self.assertEqual(suite.numbers(result), expected.split())
+
+    def test_generator_seed(self):
+        program = (suite.SW / "library-09.txt").read_text().split("СЧЕТ")[0]
+        values = suite.numbers(self.session(program + "СЧЕТ\n2 ~160"))
+        self.assertEqual(len(values), 10)
+        # Compare the first two iterations before decimal truncation accumulates.
+        self.assertAlmostEqual(float(values[0]), 2 * 3125 / 2**26, delta=1e-9)
+        self.assertAlmostEqual(float(values[1]), 2 * 3125**2 / 2**26, delta=1e-9)
+        self.assertTrue(all(0 <= float(v) < 1 for v in values))
+
+    def test_legendre_printed_variable(self):
+        source = (suite.SW / "library-11.txt").read_text().rstrip()[:-1] + "0.5"
+        self.assertEqual(suite.numbers(self.session(source))[1:], ["1.0000000"])
+        self.assertEqual(
+            suite.numbers(self.session(source.replace("Н=>А00", "Н=>И00", 1)))[1:],
+            ["0.0898437"],
+        )
+
+    def test_keyboard_error_and_recovery(self):
+        code = (suite.SW / "factory-keyboard.txt").read_text().split("@")[0]
+        result = self.session(code + "@05\n7*8=>А00")
+        self.assertRegex(result, r"HEПPABИЛЬHЫЙ KOД: +5")
+        self.assertIn("56.000000", result)
+        self.assertNotIn("TECT KЛAB ПPOШEЛ", result)
+
+    def test_delimiters(self):
+        program = (suite.SW / "manual-input.txt").read_text()
+        for fields, expected in [
+            ("2,,", "AB "),
+            (",42,", "BC "),
+            (",,42", "AB "),
+            ("2,41,42", "AB "),
+        ]:
+            with self.subTest(fields=fields):
+                self.assertIn(
+                    expected, self.session(program.replace(",,,", fields + ","))
+                )
+
+    def test_storage_limit(self):
+        for size in (35, 90):
+            listing = ('#ПЕЧАТЬ("' + ("X" * size) + '",)\n') * (2912 // (size + 4) + 2)
+            keys = b"".join(encode(s) for s in (listing + "СБРОС\nЛИСТ").splitlines())
+            proc = subprocess.run(
+                command(), input=keys, capture_output=True, timeout=10, check=True
+            )
+            text = display(proc.stdout)
+            self.assertIn(suite.ERROR + "2\r", text)
+            self.assertIn("=2912", text)
 
     def test_powers(self):
         text = self.session("1.2345678^2=>A00\n1.2345678*1.2345678=>A01\n2^2=>A02")
@@ -81,4 +137,5 @@ class Compatibility(unittest.TestCase):
         _, mask = image()
         self.assertEqual(mask.count(1), 15872)
         self.assertEqual(mask[0x23F9], 2)
-        self.assertEqual(mask[0x2140], 0)
+        self.assertEqual(mask[0x2140], 2)
+        self.assertEqual(mask[0x2152], 0)

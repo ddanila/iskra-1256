@@ -42,6 +42,9 @@ int main(int argc, char **argv) {
   if (argc != 3 || !load(argv[1], rom) || !load(argv[2], valid)) return 2;
   iskra_functional m;
   iskra_functional_init(&m, rom, valid);
+  uint8_t reads[16384] = {0};
+  const char *coverage = getenv("ISKRA_COVERAGE");
+  if (coverage) m.reads = reads;
   const char *path = getenv("ISKRA_TRACE");
   FILE *trace = path ? fopen(path, "w") : NULL;
   if (path && !trace) { perror(path); return 2; }
@@ -115,7 +118,23 @@ int main(int argc, char **argv) {
             why,m.pc,m.fault,m.instructions);
     break;
   }
+  if (trace && tail) {
+    fprintf(stderr,"registers pc=%04x acc=%02x page=%02x sp=%d w1=%d w2=%d B=",
+            m.pc,m.acc,m.page,m.sp,m.w1,m.w2);
+    for (int i=0x18; i<0x30; ++i) {
+      if (i==0x20) fputs(" R=",stderr);
+      fprintf(stderr,"%02x",m.ram[i]);
+    }
+    fputc('\n',stderr);
+  }
   if (frames && fclose(frames)) return 2;
+  if (coverage) {
+    FILE *f = fopen(coverage,"w");
+    if (!f) { perror(coverage); return 2; }
+    for (unsigned i=0; i<sizeof reads; ++i)
+      if (valid[i]==2 && reads[i]) fprintf(f,"%04x\n",i);
+    if (fclose(f)) return 2;
+  }
   if (tail && trace)
     for (uint64_t i=count>HISTORY ? count-HISTORY : 0; i<count; ++i)
       record(trace,rom,recent[i % HISTORY]);
