@@ -26,10 +26,12 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The bulk run with the community source available has 57 passes, two partial
-results, one П7 gap, one failure, one unverified listing and ten groups
-requiring external hardware. Each pass covers a particular keyboard session.
-Fifty-six passes are offline sessions. One requires the adapted community source.
+The full local survey has 59 passes, two partial results, one П7 gap,
+one failure, five unverified listings and ten groups requiring external
+hardware. Each pass covers a particular keyboard session. The museum
+ships the 56 offline sessions. The other passes require a separately
+adapted community listing and two corrected workbook readings.
+Without these cached files their cases report UNVERIFIED.
 The handwritten [transcriptions](../software) use the instructions, input
 values and labels in the scans, with the qualifications below. No PDF,
 game listing, compiled program or memory snapshot is bundled.
@@ -106,6 +108,46 @@ Sixteen more passing sessions exercise the following examples.
 The survey samples the manual. Other examples and the
 full error table remain to be checked. External I/O in §8 is catalogued.
 
+### [Analytical chemistry workbook, 1993](https://djvu.online/file/01OsfwuyKHvhp)
+
+Appendix I of Клещев et al., *Задачник по аналитической химии* contains
+six listings for this machine. The four titration programs in §§1.1–1.3
+remain unverified. OCR confuses multiplication with addition, corrupts
+branch targets and loses characters in the formulae. Check against page
+images before drawing conclusions about the arithmetic.
+
+Two **corrected readings** from pp. 211–215 ran through the native
+terminal and DAC's draft editor. The [importer](../tools/workbook.py)
+records each assumed repair, including the statistics formula, display
+variable for the absolute interval, calibration subroutine call and
+least-squares expressions. Neither session establishes that the original
+printed program works unchanged.
+
+* §1.4 has 87 statements. It rejects 13.10 from the five observations,
+  prints mean 12.570, deviation 0.0355, interval 0.056 and relative
+  error 0.45%. The independent sample deviation is about 0.03559026.
+* §1.5 has 65 statements. For the six pairs in the OCR, the four sums
+  are 3.7, 1.888, 3.29 and 1.683. The fitted intercept and slope are
+  approximately −0.0025752 and 0.5144463. PRINT shows −0.0025 and
+  0.5144. The example text gives different coefficients. Verify the
+  source data before treating this as a discrepancy with hardware.
+
+For a replay, save just the numbered OCR lines for each example, from
+statement 1 to 87 or 65 inclusive, as UTF-8. Preserve line breaks and
+continuations. The importer checks numbering and the final session hash.
+It leaves the book and corrected text outside version control.
+
+```sh
+python3 tools/workbook.py error build/error.txt
+python3 tools/workbook.py fit build/fit.txt
+make compatibility CASE=workbook-error
+make compatibility CASE=workbook-fit
+make play PROGRAM=workbook-fit
+```
+
+The same `build/compatibility/workbook-*.txt` files can be pasted into
+the museum under **Paste or edit a program** with numbered mode off.
+
 ### Community sources
 
 [99 Bottles](https://bolknote.ru/all/99-butylok-vhodnoy-yazyk-pevm-iskra-1256)
@@ -147,7 +189,7 @@ for unresolved transitions and hardware comparisons.
 ## П7 coverage
 
 `make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 57-pass survey
+The C core records actual ROM reads including operands. The 59-pass survey
 touched 413 of 440 experimental bytes. Reading a byte does not establish
 its correctness. Inspect the per-case maps and provisional returns when
 a new program changes coverage. All 15,872 surviving bytes are unchanged.

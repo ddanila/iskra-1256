@@ -171,7 +171,11 @@ def main():
             path = (
                 OUT.parent.parent / "examples" / ("figure" + args.program[-2:] + ".txt")
             )
-        if args.program in ("bottles", "bottles-adapted"):
+        if args.program in ("bottles", "bottles-adapted") or (
+            args.program.startswith("workbook-")
+            and args.program.isascii()
+            and args.program[9:].isalpha()
+        ):
             path = OUT.parent / "compatibility" / (args.program + ".txt")
         if not path.is_file():
             parser.error("program unavailable, see make software-index")

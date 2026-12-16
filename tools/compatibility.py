@@ -129,6 +129,16 @@ def cases():
         "manual-io": "Programming appendix §8 external devices",
     }.items():
         yield Case(name, reason)
+    # Keep external OCR and corrected sessions local to the build cache.
+    for name, title in {
+        "acid": "§1.1.1 Acid titration",
+        "base": "§1.1.2 Base titration",
+        "redox": "§1.2 Redox titration",
+        "complex": "§1.3 Complexometric titration",
+        "error": "§1.4 Measurement statistics, corrected reading",
+        "fit": "§1.5 Linear calibration, corrected reading",
+    }.items():
+        yield Case("workbook-" + name, title, OUT / f"workbook-{name}.txt")
     yield Case(
         "treasure-island",
         "Magazine scan, listing not verified",
@@ -310,6 +320,28 @@ def verify(case, text, screens):
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
+    if name == "workbook-error":
+        # Five measurements. The Q test rejects 13.10. The remaining four
+        # give a mean of 12.57 and sample deviation 0.03559026...
+        fields = numbers(result)
+        return (
+            ""
+            if (
+                result.endswith(":")
+                and "13.100 - ПPOMAX" in result
+                and fields[-5:] == ["12.570", "0.0355", "3.18", "0.056", "0.45"]
+            )
+            else "measurement statistics"
+        )
+    if name == "workbook-fit":
+        # Independent least squares on the six OCR pairs, truncated by PRINT.
+        return (
+            ""
+            if result.endswith(":")
+            and numbers(result)[-6:]
+            == ["3.700", "1.888", "3.290000", "1.683000", "-0.0025", "0.5144"]
+            else "calibration totals or coefficients"
+        )
     if name in LESSONS:
         ending = "?" if name == "manual-trap" else ":"
         rows = [s.rstrip() for s in result.splitlines() if s.strip()]
@@ -523,7 +555,9 @@ def run(case):
     context = {}
     if detail:
         status = "P7 GAP" if "unknown P7 byte" in detail else "FAIL"
-        if case.name == "bottles" and not proc.returncode:
+        if not proc.returncode and (
+            case.name == "bottles" or detail == "no independent reference"
+        ):
             status = "UNVERIFIED"
         env.pop("ISKRA_FRAMES")
         env.pop("ISKRA_COVERAGE")
@@ -657,13 +691,13 @@ def main():
     if not args.case:
         coverage_report(results)
     report.extend(["", "## Outcomes by source and feature", ""])
-    for group in ("library", "manual", "factory", "community"):
+    for group in ("library", "manual", "factory", "workbook", "community"):
         selected_names = [
             name
             for name in results
             if (
                 name.split("-")[0]
-                if name.startswith(("manual-", "factory-", "library-"))
+                if name.startswith(("manual-", "factory-", "library-", "workbook-"))
                 else "community"
             )
             == group
