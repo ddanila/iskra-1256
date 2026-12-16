@@ -33,15 +33,18 @@ drawing, candidates and the measurement that would settle it.
 
 ## Approaches under consideration
 
-Proposed in review on 2026-12-16. None is implemented. Each keeps strict
-execution unchanged and reports its results separately.
+The [first implementation](docs/boot-trials.md) covers a board slice,
+a capture request and importer, experimental profiles, firmware analysis
+and a RAM seed sweep. A shared group K decode error was corrected in
+both cores. Unverified data effects remain opt-in. The remaining work
+includes the physical capture, power loop and terminal path.
 
 - **Board netlist as the primary artifact (steps 2 and 3).** Record chips,
   pins and nets per board and drawing variant, as KiCad schematics or a
   table. Generate the simulation inputs from it with a small К155 library.
   Lint every undriven input and diff variants (1) and (2). This separates
   a pin without a drawn source from a pin not yet transcribed.
-- **Measurement request (step 2).** Send the open questions to the owners
+- **Measurement request (step 2).** Share the prepared request with the owners
   of the physical boards. Prefer one logic analyser capture after power
   and Reset over many continuity checks.
 - **Open input profile (step 2).** Add a named profile in which a К155

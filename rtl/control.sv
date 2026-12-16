@@ -49,9 +49,8 @@ module cycle_pin(input [7:0] rgm, input [79:0] lines, output cycle_n);
 endmodule
 
 module p5_group_k(input [15:0] c,output k);
-    wire k1,k2,k3;
-    nand g1(k1,c[6],c[7]);
-    nand g2(k2,c[4],c[5]);
-    nand g3(k3,~k1,~k2,c[10],c[11]);
-    not g4(k,k3);
+    wire k1,k3;
+    and d20b(k1,c[6],c[7]);
+    nand d27b(k3,k1,c[10],c[11]);
+    not d29d(k,k3);
 endmodule

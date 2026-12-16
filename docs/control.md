@@ -191,6 +191,18 @@ input. The projections at 0001, 0005 and 0108 therefore produce
 raw M4 03 with mask 03. The projection samples this bus at f0.
 Strict execution still stops before an unverified write can occur.
 
-Trace the distinct П5 D3 terms into D8 and D14, then X10:20 to
-П4 X8:19 and D26/D29. Check the plus/minus and W strobes before
-allowing either operation to write the accumulator or flags.
+On both П5 drawings D20.2 combines D3 outputs 6 and 7. D27.2
+combines that pair with outputs 10 and 11. D29.4 drives X9:5.
+Outputs 4 and 5 instead enter D25.3. This removes bytes 50–57
+from the old C and HDL group K decode. The remaining bytes are
+58–5F and 68–6F.
+
+D18 combines outputs 6 and 10 for the negative term (pins 10,9 to 8
+in drawing 1 and 4,5 to 6 in drawing 2). D9.2 drives the complement.
+Trace the sign through X10:30 to П4 X8:29 and transfer through
+X10:20 to X8:19. The [trial](boot-trials.md) assumes D8.4 drives
+minus for the negative term, D28.3 drives plus otherwise and AVDC
+is inactive. The D20 product on pins 13 and 10 through D6.4 and
+D24 suggests preset on plus. Inverting that choice tests sensitivity.
+Check D33.2 preset, D26/D29 and D18.3 release against f0 before
+enabling writes in strict mode.

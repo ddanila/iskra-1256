@@ -206,3 +206,31 @@ electrical-diff:
 	vvp build/electrical.vvp
 
 reset-diff: electrical-diff
+
+.PHONY: netlist-check variant-diff k-diff
+netlist-check:
+	mkdir -p build
+	$(PYTHON) tools/netlist.py > build/variant-diff.txt
+
+variant-diff: netlist-check
+	cat build/variant-diff.txt
+
+k-diff: netlist-check
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/group_k.c $(MACHINE) -o build/group_k
+	./build/group_k > build/group_k.txt
+	iverilog -g2012 -Wall -s k_check -o build/group_k.vvp build/pins.sv rtl/control.sv rtl/datapath.sv rtl/alu.sv cosim/group_k.sv
+	vvp build/group_k.vvp
+
+.PHONY: boot-trials
+boot-trials: rom-analysis netlist-check
+	$(CC) -Ibuild -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/boot_trials.c $(MACHINE) -o build/boot_trials
+	./build/boot_trials < build/candidate/rom.bin > build/candidate/trials.csv
+
+.PHONY: firmware-map hypothesis-report
+firmware-map: probe boot-trials
+	$(PYTHON) tools/firmware.py
+
+hypothesis-report: firmware-map
+	$(PYTHON) tools/hypotheses.py
+
+boot-progress: k-diff hypothesis-report

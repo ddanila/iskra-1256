@@ -7,6 +7,9 @@ stops at the first memory access on both power and Reset. The
 experimental reads, writes and projected branches.
 See the [control traces](docs/control.md) and [datapath and memory notes](docs/datapath.md)
 for the C and Verilog comparisons.
+Run `make hypothesis-report` for the [original-ROM trials, firmware map
+and hardware capture procedure](docs/boot-trials.md). Use `make k-diff`
+for the generated group K gate comparisons.
 See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
 ## Reproduce

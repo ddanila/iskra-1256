@@ -1,6 +1,6 @@
 # Iskra-1256 boot progress
 
-This snapshot covers research commit `638d496`, C core `61715e7a`,
+This snapshot covers the group K experiments, C core `a4d1d327`,
 schematics `2793e322` and hardware reconstruction `52d078d`.
 
 **Strict execution has yet to complete the first memory transaction.**
@@ -24,12 +24,20 @@ candidates.
 | Low | Power | `4000 C0` | 1 | Bus controls |
 | Low | Reset | `4100 30` | 5 | M2 source for the П4 D27 load |
 
-## What the experiments establish
+## Latest original-ROM trials
+
+The [power and repeated Reset matrix](boot-trials.md) reaches `0003 F8`
+on power. One combination reaches `1E90 31` after pressing Reset at
+that stop. It uses idle read logic and the alternate W0 preset. The
+three stores still contain unknown bytes. Immediate Reset still stops
+at `0102`. These results leave the strict milestones unchanged.
+
+## Earlier isolated experiments
 
 - **First read.** At `F0` the RSO outputs are disabled. The modeled П2
   resistor bank resolves five released address lines. Assuming pull-ups on
   the remaining three and a local byte read gives 16 possible word addresses
-  as the four open П6 inputs vary. All high reads the lower byte of word
+  as the four unresolved П6 inputs vary. All high reads the lower byte of word
   `004`. Both candidate read consumers reach `0001 58` for every address.
   Reaching the same instruction cannot select the physical address.
 - **Reset stores.** A synthetic power prefix loads RSO through `3F`.
@@ -55,9 +63,8 @@ later dependencies. Neither conditional has been reached by strict boot.
 2. Establish what writes RSO before the first Reset store and whether
    Reset itself produces write pulses. Check the initial accumulator and
    carry state before treating either store's data as known.
-3. Trace the [shared group K path](control.md#common-group-k-path) for
-   `58` and `6C`. Both project to П6 select 4 with only M4 bits 0–1
-   known. Check D3–D8 pin 15 and the destination and flag strobes.
+3. Verify the [group K path](control.md#common-group-k-path) preset and
+   release timing. Resolve F8 before inferring the power loop from Reset.
 
 The next milestone is a strict memory exchange followed by an original
 ROM branch driven by computed flags. Keep the experimental settings off
