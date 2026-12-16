@@ -1,6 +1,6 @@
 # Continuous ROM control
 
-Run `make trace-diff rom-map` after `make sources`. The two entries
+Run `make boot-diff cpu-coverage` after `make sources`. The two entries
 (power and Reset) and two static X1:30 levels give four experiments.
 The [П7 jumper evidence](p6.md) leaves the installed configuration open.
 Offsets are hexadecimal indices in the logical reader image.
@@ -28,12 +28,20 @@ explain the candidate transfer.
 | 151 | Select 7 loads page 02 |
 | 157 | РгМ captures 24 at 02C7 |
 | 181 | РгМ captures 21 at 02C9 |
+| 194 | The candidate ROM path samples 01 at 02CA |
+| 205 | РгМ captures 2C at 02CB |
 
-The transition into period III needs the П3 datapath. Power at the same
-level stops on F8 at 0003. With X1:30 low, power and Reset reach 30 at
-4003 and 4100 respectively. These three paths need П4 D27 inputs.
-Agreement between models checks implementation consistency. No physical
-trace verifies these paths.
+At edge 216 the next decision needs W1. On power with X1:30 high,
+the projected control path captures F0, 58, 3F, F8, B0, 58 and 2E.
+It needs W2 at edge 96. With X1:30 low, power and Reset reach 30 at
+4003 and 4100 respectively. Both require a known M2 source for the
+I.t2 address load. These are control projections. No physical trace
+verifies the mux enables, arithmetic or memory effects.
+
+The strict run stops earlier. On power it reaches the first capture
+on either bank. Reset high stops at edge 13 before the assumed 23
+data transfer. Reset low stops at edge 5 before D27 loads the counter.
+See [datapath and local memory](datapath.md) for the assumptions.
 
 ## Circuit interpretation
 
@@ -55,17 +63,9 @@ ready flag freezes a pending request. D15 delays remain unresolved.
   arithmetic decodes. Net 234 stays unknown. The timing model accepts
   only decisions independent of its value.
 
-## Components awaiting CPU wiring
-
-П3 3.093.356 D12 and D13 use the active-high data convention from the
-[74181 function table](https://ecelabs.njit.edu/student_resources/datas/74181.pdf).
-D12 pin 16 feeds D13 pin 7. The C table and HDL bit equations expose
-F and both active-low carry pins. Resolve A, B, S, M, initial carry,
-flag storage and writeback before connecting period III.
-
-The original hardware reconstruction in p1-board has 32 K507RU1 chips.
-Two banks each store 1024 words of 16 bits. WR1–4 select nibbles.
-The C array tracks known bits, and the HDL models individual chips.
-X and Y are internal coordinates. П2 must supply address order, timing
-and enables before these can represent CPU reads or writes. The board
-check uses the original П1 and П7 v3 netlists independently.
+П5 D14.1 receives both active-low П4 D3 outputs through X7:23
+to X9:24 and X7:30 to X9:29. These are physical pins 5 and 6.
+П5 D1 output 1 instead runs to П3 D2 via X10:41 and X6:44.
+Consequently 21 does not select period III. The F8 projection treats
+П5 D2 outputs 7 and 15 as indirect accesses without a second AP
+increment. This leaves their data effects unresolved.

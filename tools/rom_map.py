@@ -30,6 +30,8 @@ def runs(rows):
             else:
                 current["operand"] = sample
             expected = (addr & 0x7f00) | ((addr + 1) & 255)
+        if row.get("sample") == "1":
+            current["p3_projection"] = {key: row[key] for key in ("m2", "mode", "f", "known")}
         if flags & 32:
             current.setdefault("writes", []).append(
                 {"edge": edge, "sp": row["sp"], "value": row["top"]})
@@ -48,7 +50,8 @@ if __name__ == "__main__":
     path = Path(sys.argv[1])
     with path.open() as stream:
         result = list(runs(csv.DictReader(stream)))
-    path.with_name("rom-map.json").write_text(json.dumps(result, indent=2) + "\n")
+    name = "rom-map.json" if path.stem == "trace" else path.stem + "-map.json"
+    path.with_name(name).write_text(json.dumps(result, indent=2) + "\n")
     for run in result:
         print("reset", run["reset"], "X1:30", run["x1_30"],
               " ".join(c["address"] + ":" + c["byte"] for c in run["captures"]),

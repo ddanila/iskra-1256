@@ -20,6 +20,11 @@ class SignalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timing bus mismatch on P5"):
             check(self.rows.values())
 
+    def test_missing_arithmetic_input(self):
+        del self.rows["p4_123"]
+        with self.assertRaisesRegex(ValueError, "arithmetic route"):
+            check(self.rows.values())
+
     def test_reversed_timing_route(self):
         wire = self.rows["inhibit"]
         driver, *rest = wire["receivers"].split()

@@ -31,3 +31,17 @@ stack_down,X8:43/243,X12:41/32,hypothesis
 stack_up,X8:22/222,X12:23/31,hypothesis
 p5_223,X10:23/223,X12:26/25,hypothesis
 p5_207,X10:7/207,X12:8/24,hypothesis
+p4_123,X7:23/123,X9:24/124,modeled
+p3_minus_n,X8:20/220,X6:17/217,modeled
+p3_plus_n,X7:15/115,X6:21/221,modeled
+p3_dc_n,X10:35/235,X6:40/240,modeled
+p3_v_n,X10:21/221,X6:22/222,modeled
+p3_and_n,X10:41/241,X6:44/244,modeled
+ii_t1_n,X10:19/219,X6:19/219,modeled
+w0,X7:32/132,X5:29/129,external
+w1,X6:42/242,X8:42/242,external
+w2,X6:24/224,X8:25/225,external
+write_w,X8:34/234,X6:32/232,external
+write_rgcm,X7:35/135,X5:36/136,external
+m_to_rgcm,X10:20/220,X8:19/219,hypothesis
+minus_sign,X10:30/230,X8:29/229,hypothesis

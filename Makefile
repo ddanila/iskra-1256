@@ -2,7 +2,7 @@ PYTHON ?= python3
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
-all: inventory schematic-index probe keyprobe cosim fetch trace-diff rom-map alu ram
+all: inventory schematic-index probe keyprobe cosim fetch boot-diff cpu-coverage alu ram datapath memory
 
 sources:
 	git submodule update --init --depth 1
@@ -26,7 +26,7 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: cosim fetch trace-nested rom-map alu ram
+test: cosim fetch trace-nested boot-diff cpu-coverage alu ram datapath memory
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
@@ -79,7 +79,7 @@ signals:
 
 EDGES ?= 4096
 BREAK_AT ?= 32768
-MACHINE = $(SEQUENCER) $(CORE)/machine.c $(CORE)/keyboard.c
+MACHINE = $(SEQUENCER) $(CORE)/datapath.c $(CORE)/alu.c $(CORE)/machine.c $(CORE)/keyboard.c
 .PHONY: trace trace-diff rom-map
 trace: rom-analysis signals
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/trace.c $(MACHINE) -o build/trace
@@ -115,3 +115,32 @@ ram:
 	./build/ram > build/ram.txt
 	iverilog -g2012 -Wall -s ram_check -o build/ram.vvp rtl/ram.sv cosim/ram_check.sv
 	vvp build/ram.vvp
+
+.PHONY: datapath
+datapath:
+	mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/datapath.c $(CORE)/datapath.c $(CORE)/alu.c -o build/datapath
+	./build/datapath > build/datapath.txt
+	iverilog -g2012 -Wall -s datapath_check -o build/datapath.vvp rtl/datapath.sv rtl/alu.sv cosim/datapath_check.sv
+	vvp build/datapath.vvp
+
+.PHONY: memory
+memory:
+	mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/memory.c $(CORE)/ram.c $(CORE)/memory.c -o build/memory
+	./build/memory > build/memory.txt
+	iverilog -g2012 -Wall -s memory_check -o build/memory.vvp rtl/ram.sv rtl/memory.sv cosim/memory_check.sv
+	vvp build/memory.vvp
+
+.PHONY: boot-trace boot-diff rom-disassembly cpu-coverage
+boot-trace: trace
+	./build/trace $(EDGES) $(BREAK_AT) 1 < build/candidate/rom.bin > build/candidate/strict.csv
+	$(PYTHON) tools/rom_map.py build/candidate/strict.csv
+
+boot-diff: boot-trace trace-diff
+	vvp build/trace.vvp +tracefile=build/candidate/strict.csv
+
+rom-disassembly: rom-map
+	$(PYTHON) tools/boot_report.py build/candidate/rom-map.json
+
+cpu-coverage: rom-disassembly

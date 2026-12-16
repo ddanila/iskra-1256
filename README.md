@@ -3,8 +3,10 @@
 Hardware reconstruction for Danila’s Archive of Computing.
 The [continuous control experiment](docs/control.md) follows the original
 ROM reads through a candidate transfer from 010B to 02C7 on Reset.
-The ALU and RAM array have separate C and Verilog models. The keyboard
-has a C component test. Interpreter boot and interactive use remain open.
+It reaches the conditional transfer at 02CB under provisional bus assumptions.
+The [datapath and memory notes](docs/datapath.md) describe the independent
+C and Verilog tests and the stricter stopping points. Interpreter boot
+and interactive use remain open.
 See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
 ## Reproduce
@@ -42,7 +44,12 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
 - `make trace-diff rom-map` compares settled states and produces
   build/candidate/trace.csv and rom-map.json. Set EDGES=120 or
   BREAK_AT=0x2c7 to bound the experiment or stop before a capture.
-- `make alu ram` checks the arithmetic and storage components.
+- `make boot-trace` adds a conservative trace in build/candidate/strict.csv.
+  `make boot-diff` compares both runs against the reference logic.
+- `make rom-disassembly cpu-coverage` generates capture-listing.txt and
+  cpu-coverage.json under build/candidate. The listing annotates only
+  captured bytes and sampled operands. A question mark means an unknown bit.
+- `make alu ram datapath memory` checks the arithmetic, routing and memory models.
   `make test` also exercises synthetic calls and all initial РгМ bytes.
 - `make steps` compares the timing network and externally driven
   sequencer. `make signals` checks the connector map.

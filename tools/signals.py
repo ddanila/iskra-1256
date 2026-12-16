@@ -50,6 +50,11 @@ def check(rows):
                       "rom_clear_n": 21, "rom_set_n": 20}.items():
         if signals.get(name, {}).get(6) != net:
             raise ValueError(f"missing P6 input {name}")
+    # P5 D14.1 combines two P4 D3 outputs. Both must reach P5.
+    for name, route in {"p4_123": {4: 123, 5: 124}, "p4_130": {4: 130, 5: 129},
+                        "arithmetic": {5: 231, 3: 231}}.items():
+        if list(signals.get(name, {}).items()) != list(route.items()):
+            raise ValueError(f"arithmetic route mismatch for {name}")
     return len(signals)
 
 

@@ -1,0 +1,37 @@
+// Logical transaction after P2 address selection. The latches model the
+// call / answer protocol. No calibrated delay or refresh timing.
+module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
+                 input [15:0] bus,output reg pending=0,answered=0,
+                 output reg [15:0] response);
+    reg [10:0] a;
+    reg write,word_mode,hi;
+    reg [15:0] data;
+    wire [9:0] xy={a[9:8],a[5],a[6],a[7],a[4:0]};
+    wire [1:0] cs_n={~a[10],a[10]};
+    wire low_wr=write & (word_mode | ~hi);
+    wire high_wr=write & (word_mode | hi);
+    wire [3:0] wr_n={~high_wr,~high_wr,~low_wr,~low_wr};
+    wire [15:0] di_n,dout_n,logical_out;
+    for (genvar n=0;n<8;n=n+1) begin: lanes
+        assign di_n[7-n]=~data[n];
+        assign di_n[15-n]=word_mode ? ~data[8+n] : ~data[n];
+        assign logical_out[n]=~dout_n[7-n];
+        assign logical_out[8+n]=~dout_n[15-n];
+    end
+    wire commit=clk & pending & ready & call & ~answered;
+    p1_ram array(commit,cs_n,wr_n,xy,di_n,dout_n);
+    always @(posedge clk) begin
+        if (!pending && call) begin
+            {a,write,word_mode,hi,data}<={addr,wr,wide,upper,bus};
+            pending<=1;
+        end else if (pending && call && !answered && ready) begin
+            answered<=1;
+            if (write) response<='x;
+            else if (word_mode) response<=logical_out;
+            else response<={8'hxx,hi ? logical_out[15:8] : logical_out[7:0]};
+        end else if (answered && !call) begin
+            pending<=0;
+            answered<=0;
+        end
+    end
+endmodule
