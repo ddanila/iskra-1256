@@ -96,3 +96,10 @@ These assumptions still need circuit or hardware checks. Reset retention,
 the full language, tape peripherals and the complete factory suite remain
 unverified. The missing bytes cannot be authenticated from the two
 mirrored reads.
+
+The museum adapter models S108 by retaining RAM, resetting CPU and device
+state and entering the [0100 Reset vector](fetch.md) with X1:30 high.
+The browser test checks that a stored line and an assigned value survive
+at the prompt. Behavior during an edit or transfer and the physical reset
+timing remain unverified. ОСТАН uses the next armed poll. The worker yields
+between instruction batches to accept the interrupt.
