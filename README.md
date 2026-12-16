@@ -1,0 +1,50 @@
+# Iskra-1256
+
+Hardware reconstruction for Danila’s Archive of Computing. The first working
+component is the low ROM address counter with a partial decoder. No interpreter
+boot or interactive session is available. See [board evidence](docs/p6.md)
+and [release criteria](PLAN.md).
+
+## Reproduce
+
+Use Git, Make, Python 3.11+ with venv, a C11 compiler and Icarus Verilog.
+On a Mac with an older system Python pass PYTHON=/opt/homebrew/bin/python3
+to make sources. The setup installs the pinned viewer's declared dependencies
+in a local virtual environment.
+
+```sh
+make sources
+make all
+make test
+make manual
+make board-check    # optional, requires kicad-cli
+make viewer         # original interactive viewer at http://127.0.0.1:8081
+```
+
+- `make inventory` records the submodule revisions and hashes of research inputs.
+- `make schematic-index` indexes the fork's catalog using its own OCR parser.
+  Run `python3 tools/archive.py search 'СчАП'` for filenames, labels and
+  bounding boxes in the viewer's 0–10000 coordinate system. OCR may be wrong.
+- `make rom-analysis` compares the original reads via the hardware project's
+  verifier, assembles a local candidate, counts bytes and repeated sequences,
+  and displays glyphs from the hardware project's table. Ambiguous letter
+  pairs use the Cyrillic alternative. Unknown cells are dots.
+- `python3 tools/rom.py --find 303132333435` locates digit tables.
+  Address and data bit lists map each output bit to a source bit, low first.
+  For example `--data-bits 1,0,2,3,4,5,6,7` swaps D0 and D1.
+  Permuted outputs use build/experiment, separate from build/candidate.
+- `make probe` produces build/candidate/decode.csv for both X1:30 levels.
+  Each row predicts the strobes **if** that byte enters РгМ. This sequential
+  sweep does not distinguish code, operands or tables.
+- `make cosim` compares the pinned C implementation against independent
+  Verilog. For development override CORE with the directory containing p6.c.
+
+## Sources and ownership
+
+[Valerii Klachkov's drawings and viewer](https://github.com/vklachkov/iskra-1256-schematics)
+are pinned through [Danila's fork](https://github.com/ddanila/iskra-1256-schematics).
+[Hardware, reader and ROM evidence](https://github.com/radioegor146/iskra-1256)
+and [DAC Emulation](https://github.com/ddanila/dac-emulation) are also submodules.
+Gitlinks record the exact revisions. Generated evidence stays in build/.
+Consult each upstream license and notice separately. No historical firmware
+or scanned manuals are bundled in this repository.

@@ -1,0 +1,98 @@
+"""Use the pinned viewer's catalog and decoder. Never edit its scans."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unicodedata
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "build"
+SCANS = ROOT / "third_party/schematics"
+HARDWARE = ROOT / "third_party/hardware"
+MANUAL = "https://retro-computer.ru/Lists/DocumentList/Attachments/3/ISKRA-1256(1982)_Processor.pdf"
+
+
+def inventory():
+    records = []
+    for repo in (SCANS, HARDWARE):
+        def git(*args):
+            return subprocess.check_output(["git", "-C", repo, *args]).decode().strip()
+
+        if not (repo / ".git").exists():
+            raise SystemExit("Initialize submodules with make sources")
+        records.append(dict(path=str(repo.relative_to(ROOT)), revision=git("rev-parse", "HEAD"),
+                            dirty=bool(git("status", "--porcelain"))))
+        for name in git("ls-files", "-z").split("\0"):
+            path = repo / name
+            if path.is_symlink() or path.suffix.lower() not in {".jpg", ".djvu", ".bin", ".md", ".kicad_sch"}:
+                continue
+            records.append(dict(path=str(path.relative_to(ROOT)), size=path.stat().st_size,
+                                sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+    (OUT / "inventory.json").write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n")
+    print(len(records) - 2, "source files recorded")
+
+
+def index():
+    sys.path.insert(0, str(SCANS))
+    import serve
+    count = 0
+    with (OUT / "index.jsonl").open("w") as out:
+        for key, name in sorted(serve.paths.items(), key=lambda item: item[1]):
+            doc = serve._read_ocr_document(SCANS / name)
+            record = {"path": name, "viewer_id": key, "ocr": doc}
+            out.write(json.dumps(record, ensure_ascii=False) + "\n")
+            if doc:
+                count += len(doc["b"])
+    print(len(serve.paths), "viewer scans,", count, "OCR blocks")
+
+
+def normalized(s):
+    return "".join(unicodedata.normalize("NFC", s).casefold().split())
+
+
+def search(term):
+    needle = normalized(term)
+    if not needle:
+        raise SystemExit("Specify a non-empty label")
+    with (OUT / "index.jsonl").open() as records:
+        for line in records:
+            entry = json.loads(line)
+            doc = entry["ocr"]
+            if not doc:
+                continue
+            for *box, label in doc["b"]:
+                if needle in normalized(label):
+                    print(entry["path"], box, label)
+            for ref, details in doc["d"].items():
+                if needle in normalized(" ".join([ref, *details])):
+                    print(entry["path"], ref, *details)
+
+
+def manual():
+    dest = OUT / "processor.pdf"
+    expected = "b235d43c77d826dd44aba70c881864b80cf90472ff1a73f55a61c3b6a59a1da4"
+    if not dest.exists():
+        temp = dest.with_suffix(".part")
+        subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", temp, MANUAL], check=True)
+        if not temp.read_bytes().startswith(b"%PDF-"):
+            raise SystemExit("Expected a PDF from the museum")
+        temp.replace(dest)
+    digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+    print(dest, digest, "reference edition" if digest == expected else "check changed edition")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = {"inventory": inventory, "schematic-index": index, "manual": manual}
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in commands:
+        sub.add_parser(name)
+    sub.add_parser("search").add_argument("term")
+    args = parser.parse_args()
+    OUT.mkdir(exist_ok=True)
+    if args.command == "search":
+        search(args.term)
+    else:
+        commands[args.command]()

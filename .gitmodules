@@ -1,0 +1,12 @@
+[submodule "third_party/schematics"]
+	path = third_party/schematics
+	url = https://github.com/ddanila/iskra-1256-schematics.git
+	shallow = true
+[submodule "third_party/hardware"]
+	path = third_party/hardware
+	url = https://github.com/radioegor146/iskra-1256.git
+	shallow = true
+[submodule "third_party/dac-emulation"]
+	path = third_party/dac-emulation
+	url = https://github.com/ddanila/dac-emulation.git
+	shallow = true
