@@ -1,7 +1,7 @@
 # Iskra-1256
 
 Hardware reconstruction for Danila’s Archive of Computing. The first working
-component is the low ROM address counter with a partial decoder. No interpreter
+components cover the low ROM address counter, П4 and П5 decoding and the keyboard. No interpreter
 boot or interactive session is available. See [board evidence](docs/p6.md)
 and [release criteria](PLAN.md).
 

@@ -33,16 +33,16 @@ test:
 CORE ?= third_party/dac-emulation/machines/iskra1256
 cosim:
 	mkdir -p build
-	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/vectors.c $(CORE)/p6.c -o build/vectors
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/vectors.c $(CORE)/p6.c $(CORE)/decode.c -o build/vectors
 	./build/vectors > build/vectors.txt
 	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/address.c $(CORE)/p6.c -o build/address
 	./build/address > build/offsets.txt
-	iverilog -g2012 -Wall -s check -s address_check -o build/check.vvp rtl/p6.sv cosim/check.sv
+	iverilog -g2012 -Wall -s check -s address_check -o build/check.vvp rtl/p6.sv rtl/control.sv cosim/check.sv
 	vvp build/check.vvp
 
 .PHONY: probe board-check
 probe: rom-analysis
-	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/probe.c $(CORE)/p6.c -o build/probe
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/probe.c $(CORE)/p6.c $(CORE)/decode.c -o build/probe
 	./build/probe build/candidate/rom.bin > build/candidate/decode.csv
 	head -n 9 build/candidate/decode.csv
 
