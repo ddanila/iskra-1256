@@ -5,15 +5,16 @@ module trace_check;
     wire [7:0] data,rgm;
     wire [3:0] sp;
     wire usp,req;
-    wire [15:0] events;
+    wire [18:0] events;
     assign #1 data = rom[address];
-    machine dut(clk,clear,commit,key,~x30,data,address,rgm,sp,usp,req,events);
+    machine dut(clk,clear,commit,key,~x30,data,4'hx,address,rgm,sp,usp,req,events);
     integer f,count=0,idx,next_idx=0,profiles=0,r;
     reg c,a,b,request,valid,high;
     reg [1:0] phase,period;
     reg [14:0] addr;
     reg [7:0] bus,latch;
-    reg [15:0] actions;
+    reg [18:0] actions;
+    reg [7:0] k_m4,k_mask;
     reg [3:0] slot;
     reg [15:0] written;
     reg [13:0] top;
@@ -22,7 +23,9 @@ module trace_check;
     reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask;
     reg [1:0] src,lane,rso_enable;
     reg [14:0] amp,amp_mask;
-    reg [15:0] drive,active,active_mask;
+    reg [15:0] drive,active,active_mask,resolved_n,resolved_mask;
+    wire [15:0] resolved;
+    p2_pins pins(dut.port_n,dut.drive_mask,dut.access_set ? 16'h9e00 : 16'b0,16'b0,resolved);
     reg [1:0] write_pin,wide_n;
     wire [14:0] amp_n;
     wire upper_n;
@@ -47,12 +50,16 @@ module trace_check;
         f=$fopen(tracefile,"r");
         if (!f || !$fgets(status,f)) $fatal(1,"missing trace");
         while (!$feof(f)) begin
-            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%d,%h,%h,%h,%d,%h,%h,%h,%d,%d,%s\n",
+            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%d,%h,%h,%h,%d,%h,%h,%h,%d,%d,%h,%h,%h,%h,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask,rso_enable,src,amp,amp_mask,lane,drive,active,active_mask,write_pin,wide_n,status);
-            if (r!=45 || idx!=next_idx || {~x30,key}!=profiles)
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask,rso_enable,src,amp,amp_mask,lane,drive,active,active_mask,write_pin,wide_n,resolved_n,resolved_mask,k_m4,k_mask,status);
+            if (r!=49 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
+                // Each trace starts from a fresh machine, including key runs.
+                if (key) begin
+                    key=0; #1; clear=1; #2; clear=0; #1; key=1;
+                end
                 #1; clear=1; #2; clk=0; #2; clear=0; #2;
             end else begin
                 clk=~clk; #2; commit=1; #3; commit=0; #2;
@@ -72,6 +79,11 @@ module trace_check;
             if ((amp_n & amp_mask)!==amp || {mask({1'bx,amp_n[14:8]}),mask(amp_n[7:0])}!=={1'b0,amp_mask}
                 || level(upper_n)!==lane)
                 $fatal(1,"P2 direct pins edge %0d",idx);
+            if (actions[18] && (mask(dut.m4)!==k_mask || (dut.m4 & k_mask)!==k_m4))
+                $fatal(1,"group K M4 edge %d",idx);
+            if (resolved_n!==(resolved & resolved_mask) ||
+                resolved_mask!=={mask(resolved[15:8]),mask(resolved[7:0])})
+                $fatal(1,"P2 resolved edge %d %h/%h",idx,resolved_n,resolved);
             if (drive!==dut.drive_mask || active!==(dut.active_n & active_mask) ||
                 active_mask!=={mask(dut.active_n[15:8]),mask(dut.active_n[7:0])} ||
                 write_pin!==level(dut.write) || wide_n!==level(dut.wide_n))

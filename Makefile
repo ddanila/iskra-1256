@@ -169,7 +169,7 @@ boot-sequence: rom-analysis
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/sequence.c $(MACHINE) -o build/sequence
 	./build/sequence < build/candidate/rom.bin > build/candidate/sequence.csv
 
-boot-dependencies: boot-sequence boot-diff rom-map branch-report
+boot-dependencies: boot-sequence boot-diff rom-map branch-report boot-smoke
 	$(PYTHON) tools/boot_dependencies.py build/candidate
 
 boot-summary: boot-dependencies
@@ -187,4 +187,22 @@ memory-control-diff: memory-diff boot-diff
 cold-start-diff: boot-diff
 	$(PYTHON) cosim/cold_start.py
 
-boot-progress: boot-summary cold-start-diff memory-control-diff readback-diff
+boot-progress: boot-summary cold-start-diff memory-control-diff readback-diff electrical-diff
+
+.PHONY: boot-smoke memory-auto-diff read-consumer-diff
+boot-smoke: rom-analysis
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/experiments.c $(MACHINE) -o build/experiments
+	./build/experiments < build/candidate/rom.bin > build/candidate/experiments.csv
+
+memory-auto-diff: memory-diff cold-start-diff electrical-diff
+read-consumer-diff: readback-diff boot-smoke
+
+.PHONY: electrical-diff reset-diff
+electrical-diff:
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/electrical.c $(MACHINE) -o build/electrical
+	./build/electrical > build/electrical.txt
+	iverilog -g2012 -Wall -s electrical_check -o build/electrical.vvp rtl/*.sv cosim/electrical_check.sv
+	vvp build/electrical.vvp
+
+reset-diff: electrical-diff

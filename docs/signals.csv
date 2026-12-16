@@ -50,7 +50,10 @@ rgcm_to_m_n,X7:39/139,X5:40/140,modeled
 rno_to_m_n,X9:37/137,X5:37/137,modeled
 avdc_ii_t1,X9:7/107,X5:6/106,modeled
 access_set_f0,X10:43/243,X6:43/243,hypothesis
-memory_call_n,X6:20/220,X4:28/228,external
+memory_call_n,X6:20/220,X4:28/228,hypothesis
+memory_write,X6:38/238,X4:39/239,hypothesis
+memory_access,X6:29/229,X4:29/229,hypothesis
+memory_answer_n,X4:10/210,X6:12/212,hypothesis
 write_rno_n,X8:6/206,X4:1/201,hypothesis
 group_a,X9:40/140,X11:44/23,hypothesis
 write_rso_n,X7:41/141,X3:39/139,modeled

@@ -181,10 +181,12 @@ the read consumer before extending strict execution beyond that boundary.
 ### Read consumer experiment
 
 `make readback-diff` runs synthetic 21 00, 3F, 23 xx, 25 8A, 21 00,
-24 8A for all 256 values using ROM-loaded RSO and supplied byte
-mode. The second 21 00 establishes raw accumulator FF and W0 low.
-The core stops at NEED_READ_PATH. Two copies select RNO through M1
-and M2 and apply a hypothetical accumulator pulse with II.t1 disabled.
+24 8A for all 256 values using ROM-loaded RSO and the local CPU
+byte hypothesis. The second 21 00 establishes raw accumulator FF and W0 low.
+The baseline stops at NEED_READ_PATH. Two fresh machines run from
+power with an experimental RNO consumer. One service step after
+release, each routes RNO through M1 and M2 and clocks the result
+into the accumulator with II.t1 disabled.
 With both arithmetic commands idle the ALU selects C in logic mode,
 giving FF regardless of RNO. Asserting plus selects arithmetic 9 and
 passes RNO for this particular accumulator and carry. The following
@@ -193,5 +195,51 @@ checks both pulses independently. An exhaustive sweep over both raw
 bytes, W0 and both candidate pulses checks 262144 combinations.
 The idle case always yields W1 high. With plus asserted, W1 after
 the OR equals A[0] XOR B[0] XOR inverted W0. The actual read
-strobe remains unresolved. The
-original machine remains stopped and no experiment sets W1 directly.
+strobe remains unresolved. The branch uses the W1 value produced by
+the next literal operation.
+
+### Electrical resolution and local byte experiment
+
+On П2 3.055.147 revision 1 the lower resistor bank joins rail A
+(+5 V). The conservative transcription uses the following matches
+to the AMP connector labels on 5.282.351 sheet 1.
+
+| AMP | П2 net | Candidate pull |
+|---|---|---|
+| 9 | 143 | R9 |
+| 10 | 105 | R12 |
+| 11 | 226 | R13 |
+| 12 | 145 | R14 |
+| 15 | 140 | R17 |
+
+This gives mask 9E00 with the lane at bit zero. The F0 driven
+pins are 0007/000F and the resolved pins are 9E07/9E0F. The C
+resolver and HDL strength model preserve a driven unknown under a
+pull. Opposing pulls without a driver also give unknown. The trace
+represents a released line without bias by a clear known bit and
+a clear drive bit. These are digital approximations.
+
+Check continuity on the unpowered board between X3:7 (AMP8),
+X3:33 (AMP13) and X3:47 (AMP14) and the signal ends of the
+resistors around R10–R16. Verify the ambiguous numerals and check
+the +5 V end separately. For П6 D5–D8 inspect pin 14 on each
+package for traces, links or a resistor to either rail. Repeat on
+pin 15 for D3–D8 for group K. Both П6 drawings leave the upper
+select-5 sources unspecified. [TI's Designing With Logic](https://www.ti.com/lit/an/sdya009c/sdya009c.pdf)
+describes the high tendency of open bipolar inputs. That makes all
+high a useful trial. It cannot establish that these pins are open.
+
+For the local byte trial the high П3 mux selector runs from D25 Q2
+through D8.2 to D5 M22. D21 supplies the write trigger on X6:38
+to X4:39. The modeled access samples that selector on the access
+strobe. With idle competing inputs F0 and 24 read, and 25 writes.
+The П2 RNO low port carries the byte for either lane. This assumes
+an inactive upper data port and no DMA. The separate 8/16 command
+in manual §7 has no verified generator here. In particular the
+П5 D33 ML and ST lines alone cannot establish its level. The
+experiment rejects a mixture of the local model and external pins.
+
+Confirm D5 port timing against X6:29 to X4:29, call X6:20 to
+X4:28 and reply X4:10 to X6:12. Establish the timing of П5 D34
+pin 8, X9:37 to X5:37, relative to the register clock before
+promoting either RNO consumer to strict execution.

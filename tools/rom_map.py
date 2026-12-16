@@ -32,13 +32,16 @@ def runs(rows):
             expected = (addr & 0x7f00) | ((addr + 1) & 255)
         if row.get("sample") == "1":
             current["p3_projection"] = {key: row[key] for key in ("m2", "mode", "f", "known")}
+        if flags & 262144:
+            current["k_bus"] = {"edge": edge, "raw": row["k_m4"], "known": row["k_mask"]}
         if flags & 32768:
             current["rso_load"] = {"edge": edge, "raw": row["rso"], "mask": row["rso_mask"]}
         if flags & 2048:
             current["access_set_edge"] = edge
             if "drive" in row:
                 current["access_pins"] = {key: row[key] for key in
-                    ("drive", "active_n", "active_mask", "write_pin", "wide_n", "rso_enable")}
+                    ("drive", "active_n", "active_mask", "write_pin", "wide_n", "rso_enable",
+                     "resolved_n", "resolved_mask")}
             if "direct_amp_n" in row:
                 current["direct_candidate"] = dict(raw=row["direct_amp_n"], known=row["direct_amp_mask"],
                                                    upper_n={"0": "?", "1": 0, "2": 1}[row["direct_upper_n"]])

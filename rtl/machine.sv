@@ -1,9 +1,9 @@
 // Settled control subset. Advance clk, allow the timing circuit to settle,
 // then pulse commit. ROM response is immediate. The P3 ROM pass-through is an experiment.
 module machine(input clk,clear,commit,reset_key,x30_low,
-               input [7:0] data,
+               input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
-               output usp, output reg request, output reg [15:0] events);
+               output usp, output reg request, output reg [18:0] events);
     wire q1,q2;
     wire [1:0] phase,period;
     wire [15:0] t,u;
@@ -59,7 +59,11 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     nand p6_d30c(short_n,short_a,phase[0]);
     nand p6_d33a(sel[0],return_n,pv_n,short_n);
     nand p6_d33b(sel[1],read_n,pv_n);
-    nand p6_d32b(sel[2],pv_n,short_n);
+    wire group_k,k_n,group_k_n;
+    p5_group_k constants(p5c,group_k_n);
+    not p6_d22d(group_k,group_k_n);
+    nand p6_d30a(k_n,group_k,phase[0]);
+    nand p6_d32b(sel[2],pv_n,short_n,k_n);
 
     reg prev_up,prev_n223,prev_n243,prev_t3;
     wire t2 = t[1] | t[5] | t[9] | t[13];
@@ -81,7 +85,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     not p4_d7b(chsm,d3[4]);
     nand p4_d6c(rso_load_n,chsm,t[1],f0);
     nand p4_d6b(select_cm,d3[4],d1[7],d1[9]);
-    wire [15:0] pulses = {~rso_load_n,3'b000,access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
+    wire [18:0] pulses = {f0 & t[1] & (sel==4),2'b00,~rso_load_n,3'b000,access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
                          prev_n223 == 0 && n223,~n205,page_load,ap_load,
                          operand,up & ~prev_up,gate};
     wire [8:0] source_pins;
@@ -118,7 +122,8 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
     // D1..D4 input 5 (pin 14). No level assigned to the open upper inputs.
-    wire [7:0] m3=sel==5 ? {4'bxxxx,1'b0,~rgm[2:0]} :
+    wire [7:0] m3=sel==4 ? {6'bxxxxxx,~rgm[1:0]} :
+                  sel==5 ? {pin14,1'b0,~rgm[2:0]} :
                   sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx;
     bus_route sources(commands_n,m3,
                       8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
@@ -141,7 +146,8 @@ module machine(input clk,clear,commit,reset_key,x30_low,
         if (clear) begin
             sampled <= 0;
             commands_n <= 9'h1ff;
-            {rso,rno,ao_n,acc,w0,w1,w2} <= 'x;
+            if (!reset_key) {rso,rno} <= 'x;
+            {ao_n,acc,w0,w1,w2} <= 'x;
             prev_literal_t1 <= 0;
         end else begin
             if (~ao_load_n) ao_n <= m1;

@@ -27,11 +27,8 @@ endmodule
 module cycle_pin(input [7:0] rgm, input [79:0] lines, output cycle_n);
     wire [15:0] d1,d3,a,b,c;
     assign {d1,d3,a,b,c} = ~lines;
-    wire k1,k2,k3,k,grp,pm,local789,local_n;
-    nand g1(k1,c[6],c[7]);
-    nand g2(k2,c[4],c[5]);
-    nand g3(k3,~k1,~k2,c[10],c[11]);
-    not g4(k,k3);
+    wire k,grp,pm,local789,local_n;
+    p5_group_k constants(c,k);
     wire na,npm;
     nand g5(na,b[12],b[10],b[14]);
     not g6(grp,na);
@@ -49,4 +46,12 @@ module cycle_pin(input [7:0] rgm, input [79:0] lines, output cycle_n);
     wire y;
     nand d12(y,local_n,grp,grb,d3[10],d3[4],d3[12],pm,k);
     not inv(cycle_n,y);
+endmodule
+
+module p5_group_k(input [15:0] c,output k);
+    wire k1,k2,k3;
+    nand g1(k1,c[6],c[7]);
+    nand g2(k2,c[4],c[5]);
+    nand g3(k3,~k1,~k2,c[10],c[11]);
+    not g4(k,k3);
 endmodule

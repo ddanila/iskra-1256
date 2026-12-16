@@ -73,3 +73,12 @@ module p2_address(input [7:0] ao_n,rso_n,output [14:0] amp_n,output upper_n);
         assign amp_n[7+2*n+:2]=rso_n[2*n+:2]; // D9..12
     end
 endmodule
+
+// Independent strength resolution. A driven X defeats both weak sources.
+module p2_pins(input [15:0] source,drive,up,down,output wire [15:0] pins);
+    for (genvar n=0;n<16;n=n+1) begin: line
+        bufif1 active(pins[n],source[n],drive[n]);
+        bufif1 (pull1,pull0) high(pins[n],1'b1,up[n]);
+        bufif1 (pull1,pull0) low(pins[n],1'b0,down[n]);
+    end
+endmodule

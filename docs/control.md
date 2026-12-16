@@ -11,7 +11,8 @@ Each row describes the settled state after one half cycle, starting with
 edge zero. The events mask in machine.h identifies capture (001), count
 (002), operand sample (004), low load (008), page load (010), stack write
 (020), SP up/down (040/080), USP update (100), accumulator/flag write
-(200), low memory counter load (400), access set (800) and RSO capture (8000).
+(200), low memory counter load (400), access set (800), RSO capture (8000)
+and projected group K bus sample (40000).
 W columns encode unknown, low and high as 0, 1 and 2 in CSV.
 The listing renders those values as ?, 0 and 1. A sample uses the
 previous row's bus. The map compares each capture with the successor of
@@ -125,8 +126,11 @@ Neither experiment resolves the missing flag or selects a ROM bank.
 `make boot-summary` logs the first strict stop after power, then holds
 and releases Reset on that instance. Edge counts in sequence.csv are
 relative to each stage. The first power instruction remains incomplete.
-The Reset model clears CPU and П2 knowledge, cancels requests and
-retains RAM. This experiment cannot establish the one-minute boot test.
+The Reset model clears CPU knowledge and cancels requests. It retains
+RAM and the П2 data cells when there are no port writes during Reset.
+The К155ХЛ1 cell diagram has no separate asynchronous clear. This
+does not establish which writes may occur on a physical Reset edge.
+Power starts with unknown contents. This experiment cannot establish the one-minute boot test.
 
 The legacy fixture supplies a complemented high word byte of FF and
 selects the lower byte. The AO/RSO experiment supplies raw RSO=FF
@@ -142,3 +146,46 @@ preceding OR has raw M2=FE, leaving only accumulator bit 0 unresolved.
 The 24 8A access is a candidate producer. Establish the read path before
 attributing that bit to RAM. For 0006 the preceding captures only bound
 the search for W2 because their full write controls remain unresolved.
+
+### First transaction experiments
+
+Run `make boot-smoke` to generate experiments.csv. Every row starts
+from a new machine with X1:30 high. The original_power and
+original_reset rows leave the ROM intact. The first two rows use no
+experiments. Other rows select the local CPU byte hypothesis. The
+pin14 columns contain the raw value and known mask for П6 D5–D8,
+full_pulls extends the П2 bias, and consumer values 0, 1 and 2 mean
+stop, idle ALU and plus respectively. The [memory notes](datapath.md)
+explain the sources. The diagnostic budget is 4096 ticks.
+
+- Without the extra pulls the address stays incomplete even with
+  all four mux levels specified. With the extra pulls the 16 completions
+  give 16 different lower-byte reads. All high gives R004L. Both
+  candidate consumers advance to 0001 (58) for every completion.
+  This cannot distinguish the physical wiring.
+- synthetic_power_original_reset runs 21 00, 23 xx, 3F in a disposable
+  image before pressing Reset. The original Reset page then issues two
+  writes for each of the 16 local page seeds. Seed zero gives W022H
+  and W03FH. The data remains unknown because the Reset accumulator
+  and arithmetic state have no established initial value. All 16
+  trials stop at 0108 (6C).
+- synthetic_entry_02c7 runs a synthetic store and ПВ transfer to the
+  six original bytes at 02C7. This isolates 24 8A, 21 01, 2C FD from
+  earlier initialization. Idle gives 0 transfers to 02FD in 256 trials.
+  Plus gives 128, all for odd stored values. This result cannot predict
+  the branch during a complete Reset.
+
+### Common group K path
+
+Both 58 and 6C select group K on П5 D3, outputs 6 and 11 respectively.
+X9:5 reaches X11:6. On П6 3.055.150 (1), D22.4 inverts net 22.
+D30.1 combines that level with net 41. Its output reaches D32.3
+pin 12, giving mux select 4 during I.t2 with other terms idle.
+D1–D2 pin 15 receive nets 111 and 112. D3–D8 pin 15 lack a traced
+input. The projections at 0001, 0005 and 0108 therefore produce
+raw M4 03 with mask 03. The projection samples this bus at f0.
+Strict execution still stops before an unverified write can occur.
+
+Trace the distinct П5 D3 terms into D8 and D14, then X10:20 to
+П4 X8:19 and D26/D29. Check the plus/minus and W strobes before
+allowing either operation to write the accumulator or flags.

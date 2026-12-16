@@ -50,13 +50,19 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
   in instruction-map.json and writes hypothetical branch paths to branch-report.csv.
   The trials never change the normal execution profile.
 - `make boot-summary` runs power followed by Reset on each machine and
-  writes sequence.csv, boot-summary.txt and boot-dependencies.json under
+  writes sequence.csv, experiments.csv, boot-summary.txt and boot-dependencies.json under
   build/candidate. Two fixtures compare explicit word coordinates with
   the candidate register-derived address. Both supply experimental inputs.
 - `make boot-progress` adds `cold-start-diff` for F0–F7,
   `memory-control-diff` for AO/RSO and explicit addressing, and
   `readback-diff` for the two hypothetical read pulses. See the
   [control notes](docs/control.md) for the current stop conditions.
+- `make boot-smoke` records original ROM trials separately from a synthetic
+  power prefix and an isolated 02C7 branch probe. See the [experiment
+  notes](docs/control.md#power-followed-by-reset) for the assumptions.
+- `make electrical-diff` checks line bias, short accesses and Reset
+  retention. `make memory-auto-diff` also covers CPU-driven transactions
+  and `make read-consumer-diff` includes the experimental branch tests.
 - `make memory-diff` checks CPU-driven stores and reads against HDL with
   synthetic ROMs using both address configurations.
 - `make boot-long` gives each strict run a ten-million-edge budget and stops

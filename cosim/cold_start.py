@@ -24,7 +24,8 @@ for base in (0xf0, 0xf4):
         offset = image[address] & 7
         low = int(stop["active_n"], 16)
         residues = {((~(low | high << 4)) & 255) >> 1 for high in range(16)}
-        if (stop["drive"] != "00ff" or stop["active_mask"] != "000f"
+        if (stop["resolved_mask"] != "9e0f" or int(stop["resolved_n"],16) != (0x9e00 | low)
+                or stop["drive"] != "00ff" or stop["active_mask"] != "000f"
                 or stop["rso_enable"] != "1" or stop["write_pin"] != "0"
                 or stop["wide_n"] != "0" or low != 7-offset
                 or residues != set(range(4+offset//2, 128, 8))):
