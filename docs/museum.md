@@ -14,7 +14,7 @@ URLs, titles, byte lengths and SHA-256 digests. The item file and
 external link lists were empty. The four related exhibits are separate
 catalog entries. The archive covers the 1982 entry only.
 
-`make museum OCR=1` also uses Poppler and Tesseract with Russian language
+`make museum OCR=1` also uses Poppler, ImageMagick and Tesseract with Russian language
 data. Pass `TESSDATA=/directory/containing/traineddata` for a local model.
 Search `build/retro/text/<id>-<scan>.txt` for individual pages. OCR of
 tables, circuit labels, two-page spreads and microfilm is unreliable.

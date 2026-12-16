@@ -83,6 +83,13 @@ def cache(entry):
                 sha256=sha256(data).hexdigest())
 
 
+# Landscape tables and amendment sheets bound sideways in ТУ 25-01.1125-79.
+SIDEWAYS = [(22, 25), (47, 48), (75, 80), (104, 107), (109, 111), (115, 118),
+            (121, 126), (132, 132), (138, 142), (152, 157), (163, 165), (168, 175),
+            (229, 230), (233, 249), (258, 262), (276, 281), (297, 306), (310, 312),
+            (315, 317), (320, 329), (331, 331), (347, 348)]
+
+
 def recognize(pdf, tessdata):
     folder = OUT / "text"
     folder.mkdir(exist_ok=True)
@@ -95,6 +102,9 @@ def recognize(pdf, tessdata):
         if not output.exists():
             scan = subprocess.check_output(["pdftoppm", "-singlefile", "-f", str(n),
                                             "-scale-to", "2400", "-gray", pdf])
+            if stem == "153" and any(a <= n <= b for a, b in SIDEWAYS):
+                scan = subprocess.check_output(
+                    ["magick", "pgm:-", "-rotate", "90", "pgm:-"], input=scan)
             options = ["--tessdata-dir", tessdata] if tessdata else []
             text = subprocess.check_output(["tesseract", "stdin", "stdout", *options,
                                             "-l", "rus"], input=scan)
