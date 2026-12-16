@@ -1,7 +1,19 @@
 # Iskra-1256
 
 Hardware reconstruction for Danila’s Archive of Computing.
-**The original ROM does not boot yet.** With X1:30 high, strict execution
+
+**The functional emulator cold-boots to a keyboard prompt and runs
+unmodified programs from the manual.** After `make sources`, try
+`make demo` for Figures 31 and 32 or `make play` for the console.
+Enter `LIST` and then `36*8.25+35 SQR=>A00` to check memory and arithmetic.
+
+The [functional reconstruction](docs/functional.md) supplies 71 experimental
+bytes in the damaged П7 region. The remaining 441 gaps stop execution
+on access. The original dumps stay unchanged.
+
+## Circuit model
+
+With X1:30 high, strict execution
 stops at the first memory access on both power and Reset. The
 [boot progress snapshot](docs/progress.md) separates those stops from
 experimental reads, writes and projected branches.

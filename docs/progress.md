@@ -1,5 +1,9 @@
 # Iskra-1256 boot progress
 
+The [functional emulator](functional.md) at core `9bd8ab37` reaches
+the prompt and runs the manual programs. It uses experimental П7 bytes.
+The measurements below describe the separate circuit model.
+
 This snapshot covers the autonomous startup experiments, C core `71ddf2db`,
 schematics `2793e322` and hardware reconstruction `52d078d`.
 

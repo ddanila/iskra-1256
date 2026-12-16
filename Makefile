@@ -259,3 +259,17 @@ p7-reconstruct:
 .PHONY: museum
 museum:
 	$(PYTHON) tools/museum.py $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")
+
+.PHONY: functional
+functional:
+	$(PYTHON) tools/functional.py
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c -o build/functional/terminal
+
+.PHONY: play demo boot-functional
+test: functional
+play: functional
+	$(PYTHON) tools/console.py
+boot-functional: functional
+	./build/functional/terminal build/functional/p7.bin build/functional/valid.bin </dev/null
+demo: functional
+	$(PYTHON) tools/console.py <examples/figure32.txt

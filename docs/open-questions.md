@@ -37,7 +37,13 @@ addresses come from `make boot-progress` at the revisions named in the
 | 25 | Surviving D6 half | П7 v3 D6 pin 20 | Reader A6 low favored by branch distances, physical level unconfirmed | Placement of all eight gaps | Check an independent read against both placements |
 | 26 | Front НУ and keyboard RESET | 007-30 S108 and processor initial setup | Separate controls, routing into the CPU unresolved | [Retention and readiness](museum.md) | Trace both lines and compare memory after each |
 | 27 | Museum memory revision | 015-93-П 3.061.014 Э3 and processor photo 228 | Relationship to П7 v3 unknown | Applicability of PROM timings and labels | Identify connector, selection and chip organization before mapping |
-| 28 | ЛИСТ and SQR handling | 007-30 execution 1, appendix 1 | Key codes checked, token and display path pending | П7 0512 and 0324 | Trace key reads, string fetches and output for the [factory checks](museum.md) |
+| 28 | ЛИСТ and SQR timing | 007-30 execution 1, appendix 1 | [Functional results](functional.md) match, electrical timing unverified | П7 0512 and 0324 | Compare key and display bus captures |
+| 29 | D6 setup side effects | П7 v3, 216A and 23E3 | Return only in functional model | Reset retention, allocation | Read independent D6 or compare RAM before and after each call |
+| 30 | D6 line number and transfer cleanup | П7 v3, 2049 and 204A | Provisional returns | Longer programs and other devices | Check large statement numbers and transfer state against a healthy machine |
+| 31 | Interpreter boundaries and output | П7 v3, 207E, 20ED, 21xx and 23xx | [Reconstructed fragments](functional.md) | Untested language paths | Compare an independent read and trace branches on the factory tests |
+| 32 | Register windows and return stack | П6 and П1/П2 | B at 18h, R at 20h, 16 circular slots | Functional and edge model agreement | Trace physical address lines and nested calls |
+| 33 | Decimal digit carries | П3, operations 35 and 36 | Borrow sampled by alignment | Decimal precision outside examples | Compare digit loops and flag transitions with the ALU |
+| 34 | Device re-selection | П11 and 007-30 | Ready key survives repeated read, device 5 responds immediately | Interrupt and display timing | Capture command D, poll and command 9 transactions |
 
 ## One capture that would settle several rows
 
@@ -58,6 +64,6 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 - **Instruction table.** The 23 scanned manual pages under `build/` have
   no command table. Check whether a fuller technical description exists
   before deriving every mnemonic from the decoders.
-- **Colon on the screen.** Locate the ROM code that sends the colon to
-  the БОСГИ and list what it needs from П11. This bounds which rows
-  above matter for the boot criterion.
+- **Colon on the screen.** The functional model reaches 1A00, loads
+  3A at 1A02 and calls 125C. Trace the П11 signals at device 5 and
+  check the cursor position on a real display.

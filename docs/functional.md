@@ -1,0 +1,94 @@
+# Functional Iskra-1256
+
+The 4 KiB instruction model starts at reader offset zero, runs the
+firmware initialization and emits a colon on device 5. It waits for the
+keyboard at `183A`. Every example below enters through 007-30 contacts.
+The firmware parses and stores the statements, performs the arithmetic,
+formats the numbers and writes the display. The host supplies no compiled
+program, results or register state at a prompt.
+
+## Run
+
+After `make sources`, use `make play`. Enter one line at a time.
+Enter sends ПУСК automatically except for ЛИСТ, which acts immediately.
+Ctrl-D exits. Host input and machine echo are both visible on a terminal.
+
+```text
+LIST
+36*8.25+35 SQR=>A00
+A00*2=>A01
+```
+
+The first command reports 2912 free bytes. SQR takes the square root
+of 35. The displayed sum is `302.91608`. The next expression reads the
+stored value. Use `=>` or `⇒` to assign a result. Spaces in input are
+ignored. The keyboard adapter accepts digits, decimal point, arithmetic
+operators, parentheses, comma, A, M, H, SQR and these command keys.
+
+| Key | Alias | Use |
+|---|---|---|
+| ЛИСТ | LIST | Check free memory |
+| СБРОС | CLEAR | Clear the stored program |
+| № | # | Start a numbered statement |
+| ПЕЧАТЬ | PRINT | Print values, e.g. `#PRINT(A00,)` |
+| СЧЕТ | RUN | Execute, optionally from a numbered statement |
+
+`make demo` types [the five-line program](../examples/figure32.txt) from
+the [museum programming appendix](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681),
+§§5.4.3–5.4.4, printed pp. 50–51. The program and commands are transcribed
+as printed. The initial СБРОС clears the machine. The fifth line zeroes
+A00 after printing. Starting the same program at line two then skips
+the assignment of 10 to A00.
+
+| Check | Device 5 output |
+|---|---|
+| Figure 5, p. 12 | `= 302.91608` |
+| Figure 31, СЧЕТ 1 | `10.000000 22.000000 8.1830695` |
+| Figure 32, СЧЕТ 2 | `0.0000000 22.000000 7.6912861` |
+
+For the earlier four-line version use
+`python3 tools/console.py <examples/figure28.txt` after building.
+The [museum archive](museum.md) contains the figures in 681.pdf, scans
+25–26. No scans or OCR are needed at run time.
+
+## Evidence and bounds
+
+`make functional` exports a guarded pair under `build/functional/`.
+`p7.bin` is meaningful only with `valid.bin`. A validity byte of 1
+identifies one of 15,872 surviving bytes under the [A6-low hypothesis](p7.md).
+A 2 identifies one of 71 experimental bytes in [the fragment map](../tools/functional.py).
+Zero marks one of 441 unknowns. The core stops on unknown opcode, operand,
+table and dispatch reads. Never program this experimental image into a PROM.
+The archived reads and sparse HEX exports remain unchanged.
+
+| Reader offsets | Hypothesis and evidence |
+|---|---|
+| 2049, 204A, 216A, 23E3 | Return only. Small line numbers reach 2049 from 203D. Output cleanup reaches 204A. The startup and reset setup calls have unknown side effects. |
+| 207E, 20ED | Complete a call through the surviving byte at 2080 to 180D. The two-byte PRINT slot in the 1550 dispatch calls the surviving formatter at 3416. |
+| 217F | Load R6 before the surviving register restore at 2180. |
+| 21C0, 21C7 | Complete the line pointer update and advance the counter, or start immediate execution at the current end of the program via 151D. |
+| 21D1, 21E2, 21E5, 21F5 | Compare R13:B7 against R10:R12, return to the warm prompt, initialize RF for the next statement or dispatch a command. RF needs resetting after PRINT for a following variable read. |
+| 2340, 23EC, 23F5 | Select the device and loop over the surviving buffer reader and sender at 30C2 and 3144. Restore the saved cursor via 3DA7 before clearing the buffer. Placement of the loop is conjectural. |
+
+To inspect the run, use
+`ISKRA_TRACE=build/figure32.csv python3 tools/console.py <examples/figure32.txt`.
+The CSV samples before each instruction. Keyboard waits repeat a step.
+Count distinct steps below the final instruction count. For the five-line
+demo 747 of 310,650 executed instructions start in reconstructed regions.
+That measures the exercised path only.
+
+The native runner accepts hexadecimal key bytes on standard input.
+Bit 7 holds shift for the contact. Standard output contains raw device 5
+command 9 bytes. The Python transcript maps glyphs, retains shared Latin
+and Cyrillic letter shapes and ignores screen clear. It does not render a
+CRT cursor. A five-million-instruction limit between keys catches loops.
+
+`make boot-functional` checks unattended startup. `make boot` retains
+the independent [circuit experiment](startup.md). The functional core
+assumes zeroed initial RAM, a 16-entry circular return stack, B registers
+at 18h, R registers at 20h, inferred nibble and decimal carry rules and
+instant device responses. It keeps a pending key on repeated read commands.
+These assumptions still need circuit or hardware checks. Reset retention,
+the full language, tape peripherals and the complete factory suite remain
+unverified. The missing bytes cannot be authenticated from the two
+mirrored reads.

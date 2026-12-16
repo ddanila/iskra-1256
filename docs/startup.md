@@ -1,5 +1,8 @@
 # Autonomous power-on experiment
 
+Use [`make boot-functional`](functional.md) for the guarded instruction
+model with reconstructed firmware. It reaches keyboard wait independently.
+
 `make boot` runs the experimental C profile once from cold power using
 the original reader image. X1:30 is high. There is no prefix program,
 injected register value, manual branch, Reset or ROM patch. The trace

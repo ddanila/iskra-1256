@@ -1,5 +1,11 @@
 # Iskra-1256 museum release
 
+The [functional core](docs/functional.md) boots to keyboard input and
+reproduces the published calculations in Figures 5, 31 and 32. Use
+these runs as comparison cases for the circuit model. Check the
+four provisional returns, track new П7 reads and test reset retention
+before treating this as the original machine.
+
 Target a documented reference machine using the public drawings, ROM reads
 and [museum specimen](https://retro-computer.ru/Lists/ItemList/DispForm.aspx?ID=359).
 Record the physical revision of each source separately.

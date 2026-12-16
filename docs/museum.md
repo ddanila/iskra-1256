@@ -1,5 +1,8 @@
 # 1982 museum reference
 
+The [functional emulator](functional.md) runs the guided calculation and
+the programs in 681.pdf, Figures 28, 31 and 32, through the keyboard.
+
 The [museum entry](https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982)
 is item 359, serial record 217 (20906). The museum marks it nonworking.
 Use the photographs for appearance and revision comparisons. Use the
