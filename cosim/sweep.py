@@ -44,3 +44,10 @@ for address, start, add in ((0, 0x21, 1), (256, 0x22, 1),
                                       0x23, add, 0x2e, 0x70])
 compare(image, True, 73)
 print("PASS computed W1/W2 branches and blocked M2")
+
+# Compare every settled state around the store, including partial masks.
+for address, start, operand in zip(entries, (0x21, 0x22, 0x21, 0x22), (0, 255, 0x33, 0x55)):
+    image[address:address+6] = bytes([start, operand, 0x25, 0x45, 0x24, 0x45])
+compare(image, True)
+compare(image, False, 73)
+print("PASS accumulator selection and masked RNO loads through the access pulse")

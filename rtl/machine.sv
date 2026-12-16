@@ -75,10 +75,14 @@ module machine(input clk,clear,commit,reset_key,x30_low,
                          operand,up & ~prev_up,gate};
     wire [8:0] source_pins;
     direct_commands direct_bus(pk,tab,t,source_pins);
+    // P4 D16/D14/D34 store term, other terms inactive here.
+    wire store_rgcm_n;
+    nand store_driver(store_rgcm_n,~d1[5],t[5]);
     reg [8:0] commands_n;
+    reg [7:0] rno;
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
-    bus_route sources(commands_n,sel==2 ? ~data : 8'hxx,
+    bus_route sources(commands_n,sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx,
                       8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
     wire [3:0] s;
     wire logic_mode,c4,c8,eq;
@@ -99,14 +103,17 @@ module machine(input clk,clear,commit,reset_key,x30_low,
         if (clear) begin
             sampled <= 0;
             commands_n <= 9'h1ff;
-            {ao_n,acc,w0,w1,w2} <= 'x;
+            {rno,ao_n,acc,w0,w1,w2} <= 'x;
             prev_literal_t1 <= 0;
         end else begin
             if (~ao_load_n) ao_n <= m1;
             else if (t[0] & f0 & unsupported) ao_n <= 'x;
             prev_literal_t1 <= literal & t[0];
             if (prev_literal_t1 & ~t[0]) w0 <= 0;
-            if (fc) commands_n <= source_pins;
+            if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n,2'b11};
+            // D4 input on the group Я access is P3 select bit 1.
+            if (access_set && p3_sel[1]) rno <= m4;
+            else if ((events[11] & ~d1[4]) | (t[0] & f0 & unsupported)) rno <= 'x;
             sampled <= operand & literal & m_cm;
             if (operand & literal & m_cm) begin
                 saved_m2 <= m2;
@@ -117,14 +124,14 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             end
             if (write_result)
                 {acc,w1,w2} <= {saved_f,saved_compare,saved_c8};
-            else if ((t[0] & f0 & unsupported) | (t[4] & fc & ~pin5))
+            else if ((t[0] & f0 & unsupported) | (events[11] & ~d1[4]))
                 {acc,w0,w1,w2} <= 'x;
         end
     end
     reg [15:0] written;
     // Look ahead from the settled state. No trace length or C status input.
     wire before_f0 = q1 & ~q2;
-    wire strict_memory = ~ao_load_n;
+    wire strict_memory = access_set;
     wire strict_gap = before_f0 & t[0] & unsupported;
     wire missing_m2 = before_f0 & ((t[1] & (pk | tab) & (^m2 === 1'bx)) | (t[2] & tab));
     wire missing_stack = before_f0 & t[1] & ret & ~written[sp];

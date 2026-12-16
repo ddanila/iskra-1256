@@ -1,10 +1,27 @@
 import unittest
+from tools.boot_dependencies import dependencies
 from tools.rom_map import runs
 from tools.instruction_map import instructions
 from tools.boot_report import report
 
 
 class TraceTests(unittest.TestCase):
+    def test_branch_dependency_requires_matching_projection(self):
+        read = dict(address="0200", byte="24")
+        literal = dict(address="0202", byte="21", write={"w1": "?"},
+                       p3_projection=dict(known="db", m2="d3"))
+        run = dict(reset=1, x1_30=0, captures=[read, literal, dict(address="0204", byte="2c")],
+                   stop=dict(edge=60, status="P4_D5_condition", rgm="2c"))
+        trial = dict(reset=1, x1_30=1, blocked_edge=60, rgm="2c", flag="W1",
+                     hypothesis="1", projected_captures="0206:24")
+        self.assertNotIn("flag", dependencies(run, [trial]))
+        trial["x1_30"] = 0
+        result = dependencies(run, [trial])
+        self.assertEqual(result["unknown_accumulator_bits"], [2, 5])
+        self.assertEqual(result["preceding_read_candidate"], read)
+        literal["byte"] = "23"
+        self.assertNotIn("unknown_accumulator_bits", dependencies(run, [trial]))
+
     def test_samples(self):
         rows = [dict(edge=i, address=addr, data="ab", events=flags, rgm="ab",
                      reset=0, x1_30=1, phase=0, period=0, request=1,

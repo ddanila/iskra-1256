@@ -2,7 +2,7 @@ PYTHON ?= python3
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
-all: inventory schematic-index probe keyprobe cosim fetch boot-diff cpu-coverage alu ram datapath memory
+all: memory-diff boot-summary inventory schematic-index probe keyprobe cosim fetch boot-diff cpu-coverage alu ram datapath memory
 
 sources:
 	git submodule update --init --depth 1
@@ -26,7 +26,7 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
+test: memory-diff boot-summary cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
@@ -79,7 +79,7 @@ signals:
 
 EDGES ?= 4096
 BREAK_AT ?= 32768
-MACHINE = $(SEQUENCER) $(CORE)/datapath.c $(CORE)/alu.c $(CORE)/machine.c $(CORE)/keyboard.c
+MACHINE = $(SEQUENCER) $(CORE)/datapath.c $(CORE)/alu.c $(CORE)/machine.c $(CORE)/keyboard.c $(CORE)/memory.c $(CORE)/ram.c
 .PHONY: trace trace-diff rom-map
 trace: rom-analysis signals
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/trace.c $(MACHINE) -o build/trace
@@ -155,3 +155,21 @@ instruction-map: cpu-coverage boot-trace
 
 boot-long: trace
 	./build/trace 10000000 32768 1 < build/candidate/rom.bin > build/candidate/long.csv
+
+.PHONY: memory-diff
+memory-diff:
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/memory_cpu.c $(MACHINE) -o build/cpu-memory
+	./build/cpu-memory > build/cpu-memory.txt
+	iverilog -g2012 -Wall -s memory_cpu_check -o build/cpu-memory.vvp rtl/*.sv cosim/memory_cpu_check.sv
+	vvp build/cpu-memory.vvp
+
+.PHONY: boot-sequence boot-summary boot-dependencies
+boot-sequence: rom-analysis
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/sequence.c $(MACHINE) -o build/sequence
+	./build/sequence < build/candidate/rom.bin > build/candidate/sequence.csv
+
+boot-dependencies: boot-sequence boot-diff rom-map branch-report
+	$(PYTHON) tools/boot_dependencies.py build/candidate
+
+boot-summary: boot-dependencies

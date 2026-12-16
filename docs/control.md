@@ -11,7 +11,7 @@ Each row describes the settled state after one half cycle, starting with
 edge zero. The events mask in machine.h identifies capture (001), count
 (002), operand sample (004), low load (008), page load (010), stack write
 (020), SP up/down (040/080), USP update (100), accumulator/flag write
-(200), low memory counter load (400) and projected access set (800).
+(200), low memory counter load (400) and access set (800).
 W columns encode unknown, low and high as 0, 1 and 2 in CSV.
 The listing renders those values as ?, 0 and 1. A sample uses the
 previous row's bus. The map compares each capture with the successor of
@@ -44,7 +44,9 @@ verifies the mux enables, arithmetic or memory effects.
 The strict run stops earlier. On power it reaches the first capture
 on either bank. Reset high samples 40 at edge 14, writes the
 result at 15, captures 25 at 25 and loads the low memory address
-counter at 38. The next edge needs the memory controls. Reset low stops at edge 5 before D27 loads the counter.
+counter at 38. At edge 46 the source field is 2 (РгСМ), РгНО has
+no known bits and no RAM call is authorized. Reset low stops at edge 5
+before D27 loads the counter.
 See [datapath and local memory](datapath.md) for the assumptions.
 
 ## Circuit interpretation
@@ -90,3 +92,23 @@ captures and next stop in branch-report.csv. On the candidate ROM,
 W2 high at 0006 returns to 0003 and W2 low continues at 0008.
 W1 low at 02CB transfers to 02FD and W1 high continues at 02CD.
 Neither experiment resolves the missing flag or selects a ROM bank.
+
+## Power followed by Reset
+
+`make boot-summary` logs the first strict stop after power, then holds
+and releases Reset on that instance. Edge counts in sequence.csv are
+relative to each stage. The first power instruction remains incomplete.
+The Reset model clears CPU and П2 knowledge, cancels requests and
+retains RAM. This experiment cannot establish the one-minute boot test.
+
+The additional fixture supplies a complemented high byte of FF and
+selects the lower byte. It reaches 0108 (6C) after two stores with
+unknown data. Its 103 ticks include six bus service steps. The projected
+capture at edge 97 omits these steps. Neither run establishes a physical
+delay or an installed address configuration.
+
+In boot-dependencies.json the projected 02CB branch needs W1. The
+preceding OR has raw M2=FE, leaving only accumulator bit 0 unresolved.
+The 24 8A access is a candidate producer. Establish the read path before
+attributing that bit to RAM. For 0006 the preceding captures only bound
+the search for W2 because their full write controls remain unresolved.

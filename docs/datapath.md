@@ -94,8 +94,7 @@ bank polarity, byte sequencing, refresh and П3 D15 delays remain open.
 
 `make memory` drives calls externally. It covers both banks, unwritten
 reads, masked data, wide and byte accesses, waits and release. The board
-check verifies connector and chip pin order independently. Firmware has
-no automatic memory transaction generator yet.
+check verifies connector and chip pin order independently.
 
 
 ### Processor side of the memory interface
@@ -104,9 +103,16 @@ In the direct group Я experiment, П5 D14.2 pulls X9:32 low at II.t1
 f0. Backplane sheet 1 routes this to X3:31, П2 net 131. D21 and D22
 sample the eight raw M1 pins. For 25 45 the resulting value is BA.
 This only describes the low counter. It does not identify a RAM cell.
-The AP projection also evaluates the group Я input of П5 D7 (+22)
+Both models evaluate the group Я input of П5 D7 (+22)
 at II.t3, followed by D23.3 and D24.1 on X10:43. This is a candidate
-set pulse on П3 X6:43. Strict execution stops after the counter load.
+set pulse on П3 X6:43. Strict execution now reaches this pulse.
+
+For 25 the candidate П4 D16.1, D14.2 and D34 term selects РгСМ
+in II.t2. П3 D25/D26 hold that command into II.t3. The high mux
+select reaches П4 D4 through X6:35 to X8:36. In the access case D4
+pin 3 selects the РгНО load via X8:6 to X4:1. The model assumes
+П6 select zero passes M2 and idle П11 passes M3 to M4. For 24 the
+select stays low and the store load is inactive.
 
 П2 D13–D16 and D9–D12 use the [К155ХЛ1 port arrangement](https://elparts.mekweb.eu/ds/%D0%9A%D0%9C155%D0%9B%D0%9D1.pdf#page=49).
 The isolated model groups two cells per package. It applies decoded
@@ -114,7 +120,16 @@ M4 or МП loads to РгНО and РгСО independently and retains undriven
 lanes. Electrical contention, simultaneous writes to a cell and the
 generation of those selects are outside this model.
 
-Before enabling automatic transactions, resolve П4 X8:6 to П2 X4:1
-for РгНО, the upper address and lane selects, and П3 D5 write/read
-port timing. Check X6:20 to X4:28 against the answer and D15 inhibit.
-Keep unknown addresses from modifying RAM.
+At the next tick the core needs a high address byte, width and, for
+byte transfers, a lane. These are explicit fixture inputs pending a
+trace of П2/П5 address and byte selection. Unknown or nonlocal
+destinations block strict execution. An unknown data bit overwrites
+the corresponding known mask only on an authorized store answer.
+
+`make memory-diff` supplies synthetic ROMs and settled byte selectors
+to C and HDL. Each sequence stores a masked accumulator, overwrites
+РгНО at another address and reads the first location. The HDL advances
+its own CPU to the access strobe, then drives the П2 and П1 models
+through call, wait, answer and release. The service order is a test
+assumption. Verify П3 D5 port timing, X6:20 to X4:28, D15 inhibit and
+the read consumer before extending strict execution beyond that boundary.

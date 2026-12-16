@@ -19,7 +19,8 @@ module trace_check;
     reg [13:0] top;
     reg sample,strict;
     reg [1:0] w0,w1,w2;
-    reg [7:0] ao_n,ao_mask,acc,acc_mask;
+    reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask;
+    reg [1:0] src;
     function automatic [1:0] level(input v);
         level = v===1 ? 2 : v===0 ? 1 : 0;
     endfunction
@@ -40,10 +41,10 @@ module trace_check;
         f=$fopen(tracefile,"r");
         if (!f || !$fgets(status,f)) $fatal(1,"missing trace");
         while (!$feof(f)) begin
-            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%s\n",
+            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,status);
-            if (r!=31 || idx!=next_idx || {~x30,key}!=profiles)
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,src,status);
+            if (r!=34 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
                 #1; clear=1; #2; clk=0; #2; clear=0; #2;
@@ -62,6 +63,9 @@ module trace_check;
                        mode,dut.saved_mode,result,dut.saved_f,known);
             if ((dut.ao_n & ao_mask)!==ao_n || mask(dut.ao_n)!==ao_mask)
                 $fatal(1,"P2 AO edge %0d expected %h observed %h",idx,ao_n,dut.ao_n);
+            if (mask(dut.rno)!==rno_mask || (dut.rno & rno_mask)!==rno ||
+                (actions[11] && dut.p3_sel!==src))
+                $fatal(1,"P2 RNO edge %0d data %h/%h select %d/%d",idx,rno,dut.rno,src,dut.p3_sel);
             if (mask(dut.acc)!==acc_mask || (dut.acc & acc_mask)!==acc)
                 $fatal(1,"accumulator edge %0d",idx);
             if (w0!==level(dut.w0)) $fatal(1,"W0 edge %0d",idx);

@@ -49,6 +49,11 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
 - `make instruction-map branch-report` separates strict and projected captures
   in instruction-map.json and writes hypothetical branch paths to branch-report.csv.
   The trials never change the normal execution profile.
+- `make boot-summary` runs power followed by Reset on each machine and
+  writes sequence.csv, boot-summary.txt and boot-dependencies.json under
+  build/candidate. The extra page-zero fixture supplies experimental pins.
+- `make memory-diff` checks CPU-driven stores and reads against HDL with
+  synthetic ROMs and explicit address and lane inputs.
 - `make boot-long` gives each strict run a ten-million-edge budget and stops
   on the first missing input. The output is build/candidate/long.csv.
 - `make rom-disassembly cpu-coverage` generates capture-listing.txt and
