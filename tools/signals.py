@@ -56,7 +56,7 @@ def check(rows):
         if list(signals.get(name, {}).items()) != list(route.items()):
             raise ValueError(f"arithmetic route mismatch for {name}")
     for name, route in {"ao_load_n": {5: 132, 2: 131},
-                        "group_a": {5: 140, 6: 23},
+                        "group_a": {5: 140, 4: 137, 6: 23},
                         "write_rso_n": {4: 141, 2: 139},
                         "rso_enable_n": {4: 240, 2: 241},
                         "tgr_n": {4: 148, 2: 209},

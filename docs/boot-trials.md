@@ -1,35 +1,21 @@
-# Power and Reset experiments
+# Isolated power and Reset experiments
 
-Run `make boot-progress`. The inputs are the pinned schematic and hardware
-repositories and C core a4d1d327. The generated files stay in
-`build/candidate/`. No trial changes the source ROM or supplies an initial
-register value. Only the isolated tests below use synthetic code.
+These are the earlier read-consumer and K-preset comparisons. For the
+new writeback model and memory loops see [autonomous startup](startup.md).
+Run `make boot-progress` to generate both under `build/candidate/`.
 
 ## What moved the stop
 
-On X1:30 high the experimental power path captures `F0 58 3F F8`.
-At edge 35, `3F` writes raw RSO from the accumulator. At edge 42,
-`F8` needs unverified bus controls. Pressing Reset **at that stop**
-retains the П2 ports. The real power loop and the point at which a
-visitor would press Reset remain unknown.
+The limited read-consumer experiment captures `F0 58 3F F8`. At edge
+35, `3F` writes raw RSO from the accumulator. At edge 42 it stops at
+`F8`. With idle reads the plus/minus K presets produce raw 00/FF,
+respectively. Plus reads leave the accumulator and RSO unknown.
 
-| Read consumer | W0 preset for K | Raw RSO after 3F | First stop after Reset |
-|---|---|---|---|
-| Idle | Plus | 00/ff | 0102, outside local addressing |
-| Idle | Minus | ff/ff | 1E90, unverified effects of 31 |
-| Plus | Either | 00/00 | 0102, unknown address |
-
-Values use value/known mask. The plus consumer has unknown initial
-accumulator input even with concrete RAM. The idle consumer makes the
-accumulator independent of the returned byte. Its longer run gives
-little evidence for the read circuit.
-
-The idle/minus trial stores to word/lane `022H 03FH 03FL` with **unknown
-data**, calls `02C7`, reads `045L` three times, returns through `02DD`
-to `010D`, branches to `01C1` and calls `1E90` (460 edges). An immediate
-Reset stops at `0102` in every high-bank trial. A second Reset after the
-first stop reproduces the same path. X1:30 low stops at `4000 C0` or
-`4100 30`. No original run establishes a repeating power loop.
+The net 137 correction supersedes the earlier Reset result. With full
+pulls, every X1:30 high trial in this matrix writes unknown bytes at
+022H, 03FH and 03FL regardless of RSO. Idle reads reach 1E90 after
+460 edges. Plus reads stop on W1 at 02CB. Immediate Reset shows the
+same dependency. X1:30 low stops at 4000 C0 or 4100 30.
 
 ## Reproduction and limits
 
@@ -81,9 +67,9 @@ first stop reproduces the same path. X1:30 low stops at `4000 C0` or
 
 The ten candidate `24 8A` pairs start at 02C7, 02CD, 02D5, 10DE,
 1AD0, 1ADA, 2121, 2161, 2EFA and 3412. No direct `25 8A` pair was found.
-Only the first three execute in these trials. Logical address 8A maps
-to word 045 lower lane under the local page-zero hypothesis. No earlier
-write to it appears in the original trace. Its source is unresolved.
+Only the first three execute in this matrix. Logical address 8A maps
+to word 045 lower lane under the local page-zero hypothesis. The
+separate startup experiment writes it during the F8 clear loop.
 
 The synthetic probe stores each possible byte through the CPU and calls
 the copied ROM fragment 02C7–02DD. It checks every returned byte and

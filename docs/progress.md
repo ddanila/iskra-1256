@@ -1,6 +1,6 @@
 # Iskra-1256 boot progress
 
-This snapshot covers the group K experiments, C core `a4d1d327`,
+This snapshot covers the autonomous startup experiments, C core `71ddf2db`,
 schematics `2793e322` and hardware reconstruction `52d078d`.
 
 **Strict execution has yet to complete the first memory transaction.**
@@ -20,17 +20,19 @@ candidates.
 | X1:30 | Stage | Capture | Ticks | First unresolved dependency |
 |---|---|---|---:|---|
 | High | Power | `0000 F0` | 10 | Short address, direction and width |
-| High | Reset | `0102 25 45` | 46 | High address register (RSO) contents and width |
+| High | Reset | `0102 25 45` | 46 | Released AMP8/13/14 bias and width |
 | Low | Power | `4000 C0` | 1 | Bus controls |
 | Low | Reset | `4100 30` | 5 | M2 source for the П4 D27 load |
 
 ## Latest original-ROM trials
 
-The [power and repeated Reset matrix](boot-trials.md) reaches `0003 F8`
-on power. One combination reaches `1E90 31` after pressing Reset at
-that stop. It uses idle read logic and the alternate W0 preset. The
-three stores still contain unknown bytes. Immediate Reset still stops
-at `0102`. These results leave the strict milestones unchanged.
+The [autonomous startup experiment](startup.md) runs from power without
+a Reset or injected state. C and HDL agree on 1,186 captures and 1,106
+memory transactions through the first PV. The power loop clears byte
+008A at edge 10603 and detects 4 KiB of RAM. Both available П7 reads
+mirror A6 across 2000–23FF. Fetches there begin at 216A on power and
+23E3 after a diagnostic Reset. Later stops at 2A20 and 174C may depend
+on the missing distinction between the two halves of each A6 pair.
 
 ## Earlier isolated experiments
 
@@ -43,7 +45,7 @@ at `0102`. These results leave the strict milestones unchanged.
 - **Reset stores.** A synthetic power prefix loads RSO through `3F`.
   Assuming the П2 cells retain their contents across Reset, the original
   Reset page performs two writes and reaches `0108 6C` for all 16 local
-  page values. Page zero selects the upper bytes of words `022` and `03F`.
+  page values. Every seed selects the upper bytes of words `022` and `03F`.
   The values written remain unknown.
 - **Branch sensitivity.** A synthetic entry stores a known byte and calls
   the original six bytes at `02C7`. The idle ALU trial transfers to `02FD`
@@ -54,21 +56,15 @@ The [control projection](control.md) can follow address changes past
 unresolved data effects. Its stops at `0006` (W2) and `02CB` (W1) describe
 later dependencies. Neither conditional has been reached by strict boot.
 
-## Next circuit checks
+## Next checks
 
-1. Verify П6 D5–D8 pin 14 and П2 AMP8, AMP13 and AMP14 bias. Trace the
-   П3 D5 write trigger, transfer width and П5 D34 read strobe. The
-   [electrical notes](datapath.md#electrical-resolution-and-local-byte-experiment)
-   identify the connector pins and resistor candidates.
-2. Establish what writes RSO before the first Reset store and whether
-   Reset itself produces write pulses. Check the initial accumulator and
-   carry state before treating either store's data as known.
-3. Verify the [group K path](control.md#common-group-k-path) preset and
-   release timing. Resolve F8 before inferring the power loop from Reset.
-
-The next milestone is a strict memory exchange followed by an original
-ROM branch driven by computed flags. Keep the experimental settings off
-when reporting this milestone.
+1. Obtain an independent П7 read, especially 2000–23FF. Check D6 pin 20
+   on the v3 reconstruction and confirm the physical board revision.
+2. Verify the F0 write, K1 writeback, indirect read/write order, D26 idle
+   load and missing-board timeout against a hardware capture.
+3. Re-evaluate the first unsupported operations on the verified ROM
+   before extending the terminal path. Strict execution still needs
+   independent evidence for width, direction, strobes and pin bias.
 
 ## Reproduce the snapshot
 

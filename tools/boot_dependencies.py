@@ -67,7 +67,7 @@ def main(root):
             if run["stop"]["status"] == "P2_short_access":
                 lines.append("Check P6 D5..8 pin 14, P2 AMP8/13/14 bias, width and P3 D5 direction")
             else:
-                lines.append("Trace P2 D9..12 initialization and transfer width")
+                lines.append("Check released AMP8/13/14 bias and transfer width on direct stores")
     lines.append("Experimental local CPU byte path, X1:30 high. Assumptions only.")
     for mode in ("0", "1", "2"):
         cases = [r for r in trials if r["scenario"] == "original_power"

@@ -47,6 +47,22 @@ def boards(p7, p1):
     for pin in (31, 32):
         if not rom["X1", pin].startswith("unconnected-"):
             raise ValueError(f"unexpected X1:{pin} connection")
+    # BA6 is common to all sixteen 1 KiB devices in the v3 drawing.
+    if rom["D2", 3] != "BA6" or rom["D2", 4] != "A6":
+        raise ValueError("P7 BA6 inverter")
+    for chip in [*range(4, 12), *range(15, 23)]:
+        if rom[f"D{chip}", 20] != "A6":
+            raise ValueError(f"P7 A6 route at D{chip}")
+    # Reader 2000-23ff drives A12..10 high and BCS low at X1.
+    # D3 output 1Y3 enables the D4/D6 pair. Inverted BCS selects D6.
+    for group in [[("X1", 26), ("D3", 13)], [("X1", 27), ("D3", 3)],
+                  [("X1", 28), ("D3", 1), ("D3", 15)],
+                  [("D3", 4), ("D4", 11), ("D6", 11)],
+                  [("X1", 29), ("D12", 9), ("D14", 2)],
+                  [("D12", 8), ("D14", 5)], [("D14", 4), ("D6", 10)],
+                  [("D14", 1), ("D4", 10)]]:
+        if len({rom[node] for node in group}) != 1:
+            raise ValueError(f"broken P7 select route {group}")
     ram = connections(p1)
     # Connector order from 5.282.351 sheet 1. P1 ties each pair of
     # corresponding high and low data pins on the backplane.

@@ -111,9 +111,10 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             if (access_set) address_latch <= latch_input;
         end
     end
-    wire group_b_n = (|rgm[5:4]) | ~(|rgm[7:6]);
+    // P5 X9:40 to P4 X7:37. Net 137 is active high.
+    wire group_a = ~(&{p5b[15:10],p5b[7:2]});
     wire preset_n,rso_enable;
-    nand p4_d15b(preset_n,t[4],group_b_n);
+    nand p4_d15b(preset_n,t[4],group_a);
     not p2_d30f(rso_enable,rso_n);
     always @(posedge commit or posedge clear)
         if (clear) rso_n <= 1'bx;

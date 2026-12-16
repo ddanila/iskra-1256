@@ -7,6 +7,10 @@ Record the physical revision of each source separately.
 The [boot progress snapshot](docs/progress.md) records the current
 evidence and the next circuit checks for steps 2 and 3.
 
+The [autonomous power trace](docs/startup.md) now clears and sizes RAM
+in an experimental configuration. Check the mirrored П7 selection
+before trusting control flow into the terminal code.
+
 The [open questions](docs/open-questions.md) list each unknown with its
 drawing, candidates and the measurement that would settle it.
 

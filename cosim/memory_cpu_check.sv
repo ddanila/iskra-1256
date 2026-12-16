@@ -23,7 +23,7 @@ module memory_cpu_check;
     wire [14:0] amp_n;
     wire lane_n;
     p2_address control(dut.address_latch,dut.rso,amp_n,lane_n);
-    wire [10:0] word_addr=direct ? ~amp_n[10:0] : ~{amp[2:0],dut.ao_n};
+    wire [10:0] word_addr=direct ? {4'b0,~amp_n[6:0]} : ~{amp[2:0],dut.ao_n};
     p2_memory ram(service,call,ready,word_addr,wr,1'b0,direct ? ~lane_n : upper,
                   {8'hxx,~dut.rno},pending,answered,response);
     p2_registers ports(service,(answered && call && !wr) ? 2'd2 : pending ? 2'd0 : 2'd1,2'd0,dut.rno,~response,stored);
@@ -57,7 +57,7 @@ module memory_cpu_check;
                 end while (!dut.access_set);
                 ready=0; pulse(); edges=edges+1;
                 pulse();
-                if (dut.drive_mask!==16'hffff || (direct && dut.rso!==~rom[3]) || !pending || answered || edges!=expected ||
+                if (dut.drive_mask!==16'h00ff || (direct && dut.rso!==~rom[3]) || !pending || answered || edges!=expected ||
                     {ram.a,ram.write,ram.hi}!=={addr,write,hi} ||
                     mask(dut.rno)!==bmask || (dut.rno & bmask)!==before_data)
                     $fatal(1,"call %d edge %d/%d addr %h/%h",i,edges,expected,ram.a,addr);

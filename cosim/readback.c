@@ -10,7 +10,7 @@ static uint8_t rom[ISKRA_ROM_SIZE] = {
 static void trial(unsigned value, bool add) {
   iskra_machine m;
   iskra_profile profile={.strict_data=true,.experiment={
-    .local_cpu_byte=true,.read=add ? ISKRA_READ_PLUS : ISKRA_READ_IDLE}};
+    .local_cpu_byte=true,.released_high=true,.read=add ? ISKRA_READ_PLUS : ISKRA_READ_IDLE}};
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   iskra_state *s=&m.state;
   unsigned consumers=0;
@@ -38,7 +38,7 @@ int main(void) {
   for (unsigned i=0;i<256;++i) {
     iskra_machine m;
     rom[4]=i;
-    assert(iskra_machine_init(&m,rom,sizeof rom,(iskra_profile){.strict_data=true,.experiment.local_cpu_byte=true}));
+    assert(iskra_machine_init(&m,rom,sizeof rom,(iskra_profile){.strict_data=true,.experiment={.local_cpu_byte=true,.released_high=true}}));
     assert(iskra_machine_run(&m,190,ISKRA_ROM_SIZE)==ISKRA_NEED_READ_PATH);
     assert(m.state.p2.rno.known==255 && m.state.p2.rno.value==255-i);
     assert(m.state.regs.rgcm.known==255 && m.state.regs.rgcm.value==255);

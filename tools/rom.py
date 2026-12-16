@@ -55,6 +55,20 @@ def analyze(data, base):
                 untested=[i for i, value in enumerate(checks) if value is None])
 
 
+def local_mirrors(data, base=0):
+    """Report aliasing within an individual 1 KiB ROM selection."""
+    if base % 1024 or len(data) % 1024:
+        raise ValueError("expected complete aligned ROM selections")
+    result = []
+    for pos in range(0, len(data), 1024):
+        chunk = data[pos:pos+1024]
+        for bit in range(10):
+            if verifier.address_mirrors(chunk, base+pos, 1 << bit):
+                result.append(dict(start=base+pos, end=base+pos+1024, bit=bit,
+                                   distinct=len(set(chunk))))
+    return result
+
+
 def permutation(arg, width):
     order = list(map(int, arg.split(","))) if arg else list(range(width))
     if sorted(order) != list(range(width)):
@@ -104,6 +118,9 @@ def main():
     raw = assemble(pieces, 32768)
     lookup = bytes(map(data, range(256)))
     image = bytes(lookup[raw[address(i)]] for i in range(len(raw)))
+    report["local_mirrors"] = local_mirrors(image)
+    for m in report["local_mirrors"]:
+        print(f"WARNING {m['start']:04x}-{m['end']-1:04x} mirrors A{m['bit']} in all 512 pairs")
     report["sha256"] = hashlib.sha256(image).hexdigest()
     report["frequency"] = dict(sorted(Counter(image).items()))
     report["repeated_8"] = [(s.hex(), n) for s, n in Counter(

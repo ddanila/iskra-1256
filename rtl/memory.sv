@@ -18,8 +18,10 @@ module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
         assign logical_out[n]=~dout_n[7-n];
         assign logical_out[8+n]=~dout_n[15-n];
     end
-    wire commit=clk & pending & ready & call & ~answered;
-    p1_ram array(commit,cs_n,wr_n,xy,di_n,dout_n);
+    // Qualify writes on the service edge. Gating clk with pending would
+    // also pulse when a new request is latched with ready already high.
+    wire service=pending & ready & call & ~answered;
+    p1_ram array(clk,cs_n,service ? wr_n : 4'hf,xy,di_n,dout_n);
     always @(posedge clk) begin
         if (!pending && call) begin
             {a,write,word_mode,hi,data}<={addr,wr,wide,upper,bus};

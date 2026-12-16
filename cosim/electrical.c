@@ -37,7 +37,7 @@ int main(void) {
     rom[3]=i;
     iskra_machine m;
     assert(iskra_machine_init(&m,rom,sizeof rom,(iskra_profile){
-      .strict_data=true,.experiment.local_cpu_byte=true}));
+      .strict_data=true,.experiment={.local_cpu_byte=true,.released_high=true}}));
     m.state.memory_ready=false;
     assert(iskra_machine_run(&m,100,ISKRA_ROM_SIZE)==ISKRA_MEMORY_WAIT);
     iskra_machine_reset(&m,true);

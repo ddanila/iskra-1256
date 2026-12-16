@@ -14,7 +14,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 2 | Level of released address lines during a short access | П2 3.055.147, AMP8, AMP13, AMP14 | Pull-up, pull-down, undefined | Same access as 1 | Resistor bank fit and values on the board |
 | 3 | Direction and width of the `F0`–`F7` transfer | П3 D5 write trigger, X6:20 to X4:28, D15 inhibit | Byte read, byte write, word | First memory transaction | Trace D5 inputs. Scope the write and width pins on `F0` |
 | 4 | Read consumer | П5 D34 read strobe into П3 | Idle ALU (C in logic mode), plus asserted (arithmetic 9) | `NEED_READ_PATH`, hence W1 at `02CB` | Trace the D34 terms to the accumulator write |
-| 5 | RSO contents at the first Reset store | П2 D9–D12, П5 D33 via X10:27 and X10:17 | Written on the power path, retained across Reset, written by Reset | `25 45` at `0102` | Find every `37`/`3F` before the store. Check for Reset write pulses |
+| 5 | RSO contents after Reset | П2 D9–D12, П5 D33 via X10:27 and X10:17 | Written on the power path, retained across Reset, written by Reset | First indirect transfer after Reset, direct 25 has RSO disabled | Find every `37`/`3F` before the store. Check for Reset write pulses |
 | 6 | Initial accumulator and carry at Reset | П3 РгСМ, П4 D33.2, D24 presets | Cleared, preset, retained | Data of both Reset stores | Trace asynchronous sets and clears on Reset |
 | 7 | Upper mux inputs for select 4 | П6 3.055.150 (1, 2), D3–D8 pin 15 | Open, or untraced source | Group K (`58`, `6C`) data, M4 bits 2–7 | Continuity from each pin 15 |
 | 8 | Destination and flag strobes for group K | П5 D3 into D18 and D14, X10:20 to П4 X8:19, D26/D29 | Accumulator write, flag write, neither | `0001 58`, `0108 6C` | Scope the release relative to f0 |
@@ -23,11 +23,17 @@ addresses come from `make boot-progress` at the revisions named in the
 | 11 | Net 234 | П3 | Unknown | Timing decisions that depend on it | Trace on 3.093.356 |
 | 12 | Service timing | П3 D15 delays, call to answer | Uncalibrated | Edge counts, the one-minute window | Scope call, answer and clock together |
 | 13 | W0 preset polarity for group K | П4 D20, D6.4, D24, D33.2 | Plus or minus | RSO value at power 3F | Capture W0 across 58 and 6C |
-| 14 | Indirect transfer at F8 | П5 D2 Q15, П6 mux, П2 address | Source and direction unresolved | Experimental power at 0003 | Capture address, access and data through B0 |
-| 15 | Source of logical 8A | П1 word 045 lower lane under page zero, П2 read port | Earlier indirect store, initial RAM, other device | Three Reset tests | Trace every writer before 02C7 |
+| 14 | Indirect transfer at F8 | П5 D2 Q15, П6 mux, П2 address | Read short pointer then store through RSO and AO | Experimental power at 0003 | Capture address, access and data through B0 |
+| 15 | Source of logical 8A | П1 word 045 lower lane under page zero, П2 read port | F8 at 0003 in writeback trial, unknown at immediate Reset | Three Reset tests | Trace every writer before 02C7 |
 | 16 | Other effects of page operation 31 | П4 D3 pin 10, П6 D16 | USP alone or additional data effects | Trial at 1E90 | Verify bus and destination strobes |
 | 17 | Conflicting instruction boundaries | Projected 0100 walk at 112A, 112B, 178C | Inferred lengths, speculative paths or overlapping code | Bank comparison | Check predecessor arcs against fetches |
 | 18 | Power entry C0 | П6 group B and source commands | Unverified data controls | X1:30 low at 4000 | Observe bus during first I.t2 |
+| 19 | A6 mirror in 2000–23FF | П7 v3 X1:22, D2 pins 3/4, D6 pin 20 | Local fault, read error or intentional duplication | Original power 216A and Reset 23E3 | Compare independent 16 KiB reads and check A6 pairs |
+| 20 | Idle accumulator load | П4 D26/D29 nets 144, 07 and П3 shift registers | Entry, conditional and post-store clock | Known data in RAM clear loop | Observe parallel load and ALU function at each edge |
+| 21 | K1 writeback | П5 D20.2, D32, П4 D14/D34 | Retain AO and write modified accumulator | Loop count at 0006 | Observe second write to 0008 and W2 |
+| 22 | Missing memory response | П3 D15, П2 MP and answer pins | Timeout with released high data, indefinite wait or other bias | FF00 down to 1F00 | Measure call and reply when expansion is absent |
+| 23 | B addressing | П6 D1–D8 pin 13, П5 group B | Four low bits and released upper inputs | 8D and CD at memory sizing | Confirm omitted inputs and direction |
+| 24 | E4 and 41 effects | П5 D2 and group B | Unknown data controls, possibly wrong path | 2A20 and 174C after suspect fetches | Recheck reachability with independent П7 read |
 
 ## One capture that would settle several rows
 

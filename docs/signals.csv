@@ -55,7 +55,7 @@ memory_write,X6:38/238,X4:39/239,hypothesis
 memory_access,X6:29/229,X4:29/229,hypothesis
 memory_answer_n,X4:10/210,X6:12/212,hypothesis
 write_rno_n,X8:6/206,X4:1/201,hypothesis
-group_a,X9:40/140,X11:44/23,hypothesis
+group_a,X9:40/140,X7:37/137 X11:44/23,hypothesis
 write_rso_n,X7:41/141,X3:39/139,modeled
 rso_enable_n,X8:40/240,X4:41/241,hypothesis
 tgr_n,X7:48/148,X4:9/209,hypothesis

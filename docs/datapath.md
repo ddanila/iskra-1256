@@ -128,12 +128,12 @@ port interpretation places AO bit zero on the command and the other
 seven bits on these address lines. D9–D12 supply AMP8–15 through
 their third ports. Thus the raw word pins are {RSO, AO[7:1]}.
 At Reset 25 45 gives AO=BA, AMP=005D with mask 007F, and an
-active-low upper lane. The unknown high byte prevents a transaction.
+active-low upper lane. Three released high lines and the missing width prevent a strict transaction.
 
 The trace columns direct_amp_n, direct_amp_mask and direct_upper_n
 describe the combinational candidate even when its ports are disabled.
-The lane uses the W column encoding. The CPU uses this path only for
-24/25 with explicit byte mode and no external address or lane override.
+The lane uses the W column encoding. The [startup experiment](startup.md) enables RSO only on the second
+indirect access. Direct accesses use the resolved released lines.
 The separate legacy fixture takes AO as the entire low word byte.
 ### Register and address controls
 
@@ -144,8 +144,8 @@ This interpretation assumes idle competing sources and the П6 M2
 pass-through. The projected 0002 capture has unknown data.
 
 П4 D34.2 drives X8:40 to X4:41. П2 D30.6 inverts this signal for
-the third port of D9–D12. I.t2 clocks a low input and II.t1 outside
-group B presets the trigger through D15.2. П4 D33.1 supplies the
+the third port of D9–D12. I.t2 clocks a low input. At II.t1,
+positive group A on X7:37 presets the trigger through D15.2. П4 D33.1 supplies the
 complementary trigger at X7:48 to X4:9. Its high state after I.t2
 enables D27–D28 during access. The trace packs ML/ST in bit zero
 and AMP1–15 above it. The drive column shows enabled outputs.

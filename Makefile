@@ -234,3 +234,20 @@ hypothesis-report: firmware-map
 	$(PYTHON) tools/hypotheses.py
 
 boot-progress: k-diff hypothesis-report
+
+.PHONY: startup startup-check startup-core boot
+startup-core: rom-analysis
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/startup.c $(MACHINE) -o build/startup
+
+boot: startup-core
+	$(PYTHON) tools/startup.py --power $(if $(P7),--p7 "$(P7)")
+
+startup: startup-core
+	./build/startup --matrix < build/candidate/rom.bin > build/candidate/startup.csv
+
+startup-check: startup netlist-check
+	$(PYTHON) tools/startup.py
+	iverilog -g2012 -Wall -s startup_check -o build/startup.vvp build/pins.sv rtl/alu.sv rtl/datapath.sv rtl/memory.sv rtl/ram.sv cosim/startup_check.sv
+	vvp build/startup.vvp
+
+boot-progress: startup-check

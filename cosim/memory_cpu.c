@@ -19,7 +19,7 @@ int main(void) {
     program[3]=program[9]=i;
     for (unsigned j=0; j<(direct ? 15u : 10u); ++j)
       image[j]=direct ? rom[j] : program[j];
-    assert(iskra_machine_init(&m,image,sizeof image,(iskra_profile){.strict_data=true,.experiment.local_cpu_byte=direct}));
+    assert(iskra_machine_init(&m,image,sizeof image,(iskra_profile){.strict_data=true,.experiment={.local_cpu_byte=direct,.released_high=direct}}));
     iskra_state *s=&m.state;
     if (!direct) {
       s->amp_high_n=(iskra_byte){255-((i>>8)*4+(i&3)),255};

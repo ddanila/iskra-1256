@@ -7,6 +7,11 @@ stops at the first memory access on both power and Reset. The
 experimental reads, writes and projected branches.
 See the [control traces](docs/control.md) and [datapath and memory notes](docs/datapath.md)
 for the C and Verilog comparisons.
+Run **`make boot`** for the [autonomous cold-start experiment](docs/startup.md).
+The C and Verilog models agree through RAM clearing and sizing. Power
+then reaches a suspect mirrored П7 region at `216A`. An independent
+16 KiB reader file can be tested with `make boot P7=/path/to/read.bin`.
+
 Run `make hypothesis-report` for the [original-ROM trials, firmware map
 and hardware capture procedure](docs/boot-trials.md). Use `make k-diff`
 for the generated group K gate comparisons.

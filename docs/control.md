@@ -134,12 +134,11 @@ Power starts with unknown contents. This experiment cannot establish the one-min
 
 The legacy fixture supplies a complemented high word byte of FF and
 selects the lower byte. The AO/RSO experiment supplies raw RSO=FF
-after Reset and requests byte mode. The former issues W045L and W07FL,
-the latter W022H and W03FH. W denotes a write, followed by the word
-address and then H or L for the lane. Both reach 0108 (6C) after two
-stores with unknown data. Their 105 ticks include eight bus service steps. The projected
-capture at edge 97 omits these steps. Neither run establishes a physical
-delay or an installed address configuration.
+after Reset and requests byte mode. The former issues W045L and W07FL
+and reaches 0108 after 105 ticks. The latter stops at 0102 with the
+high address pins released. The D15.2 input is positive group A.
+Loading RSO alone cannot resolve the disabled pins. W denotes a write,
+followed by the word address and H or L for the lane.
 
 In boot-dependencies.json the projected 02CB branch needs W1. The
 preceding OR has raw M2=FE, leaving only accumulator bit 0 unresolved.
@@ -148,7 +147,7 @@ through 25 45, 25 7F and 25 7E before this read. None of those operands
 is 8A. Interpretation: if 24 8A reads a cell written only on another
 path, bit 0 may distinguish a first Reset from a later one. Both 02CD and
 02FD would then be valid continuations, and the power path would decide
-the first. No trace supports this yet. Establish the read path before
+the first. The [writeback trial](startup.md) clears 8A at 0003. Verify that path before
 attributing that bit to RAM. For 0006 the preceding captures only bound
 the search for W2 because their full write controls remain unresolved.
 
@@ -170,7 +169,7 @@ explain the sources. The diagnostic budget is 4096 ticks.
   This cannot distinguish the physical wiring.
 - synthetic_power_original_reset runs 21 00, 23 xx, 3F in a disposable
   image before pressing Reset. The original Reset page then issues two
-  writes for each of the 16 local page seeds. Seed zero gives W022H
+  writes for each of the 16 local page seeds with full pulls. Each gives W022H
   and W03FH. The data remains unknown because the Reset accumulator
   and arithmetic state have no established initial value. All 16
   trials stop at 0108 (6C).

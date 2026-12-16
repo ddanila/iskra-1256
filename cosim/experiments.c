@@ -86,7 +86,7 @@ int main(void) {
   memcpy(warm,prefix,sizeof prefix);
   for (unsigned i=0;i<16;++i) {
     warm[3]=i;
-    run("synthetic_power_original_reset",warm,(iskra_experiment){.local_cpu_byte=true},true);
+    run("synthetic_power_original_reset",warm,(iskra_experiment){.local_cpu_byte=true,.released_high=true},true);
   }
   /* Use PV to reach the original 02C7 fragment with a known RAM byte.
    * If another ROM has different code, skip this specific diagnostic. */
@@ -97,7 +97,7 @@ int main(void) {
     for (unsigned i=0;i<256;++i) {
       image[4]=i;
       for (unsigned mode=1;mode<=2;++mode)
-        run("synthetic_entry_02c7",image,(iskra_experiment){.local_cpu_byte=true,.read=mode},false);
+        run("synthetic_entry_02c7",image,(iskra_experiment){.local_cpu_byte=true,.released_high=true,.read=mode},false);
     }
   }
   return ferror(stdout);

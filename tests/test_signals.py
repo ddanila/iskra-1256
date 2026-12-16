@@ -20,6 +20,11 @@ class SignalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timing bus mismatch on P5"):
             check(self.rows.values())
 
+    def test_group_a_must_reach_p4(self):
+        self.rows["group_a"]["receivers"] = "X11:44/23"
+        with self.assertRaisesRegex(ValueError, "data route"):
+            check(self.rows.values())
+
     def test_missing_arithmetic_input(self):
         del self.rows["p4_123"]
         with self.assertRaisesRegex(ValueError, "arithmetic route"):

@@ -44,12 +44,13 @@ def main():
                 assert end['rso'] == expected
                 assert [r['edge'] for r in rows if r['event'] == '8000'] == ['35']
                 assert accesses[0][0] == f'R{((240-int(pins,16))//2+4):03x}L'
-            elif entry != 'immediate_reset' and read == '1' and k == '2':
+            elif read == '1':
                 assert end['capture'] == '1e90' and end['edge'] == '460'
                 assert [op for op, _ in accesses] == ['W022H', 'W03fH', 'W03fL'] + ['R045L'] * 3
                 assert all(data == '00/00' for _, data in accesses[:3])
             else:
-                assert end['capture'] == '0102' and not accesses
+                assert end['capture'] == '02cb' and end['stop'] == 'P4_D5_condition'
+                assert [op for op, _ in accesses] == ['W022H', 'W03fH', 'W03fL', 'R045L']
         baseline = runs[(*key[:5], 'unknown', entry, fixture)]
         diff = next((r['edge'] for r, b in zip(rows, baseline) if dict(r, seed='unknown') != b), '')
         path = [r['capture'] for r in rows if r['event'] == '1']
