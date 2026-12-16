@@ -51,6 +51,17 @@ module p2_registers(input clk,input [1:0] low,high,input [7:0] m4,
     end
 endmodule
 
+// P2 D29.1 and inverter. D27..28 can retain their port contents.
+module p2_mux(input [7:0] ao_n,previous,input arithmetic,tgr_n,
+              output [7:0] next_address);
+    wire port2_n,port1_n;
+    nand d29a(port2_n,arithmetic,tgr_n);
+    not d26a(port1_n,port2_n);
+    assign next_address[3:0]=port1_n ? ao_n[7:4] : ao_n[3:0];
+    assign next_address[7:4]=!port2_n ? {3'b111,~ao_n[7]} :
+                              !arithmetic ? ao_n[7:4] : previous[7:4];
+endmodule
+
 // Direct byte address, with the AO port and RSO port selected. The
 // third output of the first cell of D25 is the lane command.
 module p2_address(input [7:0] ao_n,rso_n,output [14:0] amp_n,output upper_n);

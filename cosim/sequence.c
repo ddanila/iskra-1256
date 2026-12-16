@@ -4,7 +4,7 @@
 
 static int stage(iskra_machine *m, const char *name, const char *inputs) {
   uint64_t start=m->state.edges;
-  unsigned calls=0, answers=0, releases=0;
+  unsigned calls=0, answers=0, drops=0, releases=0;
   char first[16]="-",second[16]="-";
   iskra_result result=ISKRA_BUDGET;
   while (m->state.edges-start<10000000) {
@@ -18,19 +18,20 @@ static int stage(iskra_machine *m, const char *name, const char *inputs) {
       ++calls;
     }
     answers+=!!(m->state.events & ISKRA_EV_ANSWER);
+    drops+=!!(m->state.events & ISKRA_EV_DROP_CALL);
     releases+=!!(m->state.events & ISKRA_EV_RELEASE);
   }
   if (result==ISKRA_PROGRESS) result=ISKRA_BUDGET;
-  printf("%d,%s,%s,%" PRIu64 ",%" PRIu64 ",%04x,%02x,%u,%u,%u,%s,%s,%s\n",
+  printf("%d,%s,%s,%" PRIu64 ",%" PRIu64 ",%04x,%02x,%u,%u,%u,%u,%s,%s,%s\n",
          !m->profile.x1_30_low,inputs,name,start,m->state.edges-start,
-         iskra_machine_observe(m).address,m->state.seq.rgm,calls,answers,releases,first,second,reason(result));
-  return result==ISKRA_MEMORY_WAIT || answers>calls || releases>answers;
+         iskra_machine_observe(m).address,m->state.seq.rgm,calls,answers,drops,releases,first,second,reason(result));
+  return result==ISKRA_MEMORY_WAIT || answers>calls || drops>answers || releases>drops;
 }
 
 int main(void) {
   static uint8_t rom[ISKRA_ROM_SIZE];
   if (fread(rom,1,sizeof rom,stdin)!=sizeof rom || fgetc(stdin)!=EOF || ferror(stdin)) return 2;
-  puts("x1_30,inputs,stage,start,edges,ap,rgm,calls,answers,releases,first,second,stop");
+  puts("x1_30,inputs,stage,start,edges,ap,rgm,calls,answers,drops,releases,first,second,stop");
   for (int i=0;i<4;i++) {
     iskra_machine m;
     const char *inputs=i==3 ? "fixture_rso_ff_byte" : i==2 ? "fixture_page0_lower_byte" : "unresolved";

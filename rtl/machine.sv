@@ -3,7 +3,7 @@
 module machine(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
-               output usp, output reg request, output reg [11:0] events);
+               output usp, output reg request, output reg [15:0] events);
     wire q1,q2;
     wire [1:0] phase,period;
     wire [15:0] t,u;
@@ -77,7 +77,11 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     nor p5_d7(d7_n,(~pin5 & u[6]),short_access);
     not p5_d23c(access,d7_n);
     and p5_d24a(access_set,access,f0);
-    wire [11:0] pulses = {access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
+    wire chsm,rso_load_n,select_cm;
+    not p4_d7b(chsm,d3[4]);
+    nand p4_d6c(rso_load_n,chsm,t[1],f0);
+    nand p4_d6b(select_cm,d3[4],d1[7],d1[9]);
+    wire [15:0] pulses = {~rso_load_n,3'b000,access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
                          prev_n223 == 0 && n223,~n205,page_load,ap_load,
                          operand,up & ~prev_up,gate};
     wire [8:0] source_pins;
@@ -86,7 +90,31 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire store_rgcm_n;
     nand store_driver(store_rgcm_n,~d1[5],t[5]);
     reg [8:0] commands_n;
-    reg [7:0] rno;
+    reg [7:0] rno,rso;
+    reg rso_n,tgr_n,previous_t2;
+    reg [7:0] address_latch;
+    wire [7:0] latch_input;
+    p2_mux address_ports(ao_n,address_latch,arithmetic,tgr_n,latch_input);
+    always @(posedge commit or posedge clear) begin
+        if (clear) begin
+            previous_t2 <= 0;
+            tgr_n <= 'x;
+            address_latch <= 'x;
+        end else begin
+            previous_t2 <= t[1];
+            if (t[9]) tgr_n <= 0;
+            else if (t[5] || (previous_t2 && !t[1])) tgr_n <= 1;
+            if (access_set) address_latch <= latch_input;
+        end
+    end
+    wire group_b_n = (|rgm[5:4]) | ~(|rgm[7:6]);
+    wire preset_n,rso_enable;
+    nand p4_d15b(preset_n,t[4],group_b_n);
+    not p2_d30f(rso_enable,rso_n);
+    always @(posedge commit or posedge clear)
+        if (clear) rso_n <= 1'bx;
+        else if (!preset_n) rso_n <= 0;
+        else if (t[1]) rso_n <= 1;
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
     // D1..D4 input 5 (pin 14). No level assigned to the open upper inputs.
@@ -108,19 +136,21 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [4:0] saved_mode;
     wire literal = ~(&d1[3:0]);
     wire condition = ~(&d1[14:12]);
-    wire unsupported = ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire unsupported = ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             sampled <= 0;
             commands_n <= 9'h1ff;
-            {rno,ao_n,acc,w0,w1,w2} <= 'x;
+            {rso,rno,ao_n,acc,w0,w1,w2} <= 'x;
             prev_literal_t1 <= 0;
         end else begin
             if (~ao_load_n) ao_n <= m1;
             else if (t[0] & f0 & unsupported) ao_n <= 'x;
             prev_literal_t1 <= literal & t[0];
             if (prev_literal_t1 & ~t[0]) w0 <= 0;
-            if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n,2'b11};
+            if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n & ~(select_cm & t[0]),2'b11};
+            if (!rso_load_n) rso <= m4;
+            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rso <= 'x;
             // D4 input on the group Я access is P3 select bit 1.
             if (access_set && p3_sel[1]) rno <= m4;
             else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rno <= 'x;
@@ -141,7 +171,12 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [15:0] written;
     // Look ahead from the settled state. No trace length or C status input.
     wire before_f0 = q1 & ~q2;
-    wire strict_memory = access_set;
+    wire [15:0] drive_mask = access_set ? {{8{rso_enable}},{4{tgr_n}},4'hf} : 0;
+    wire [15:0] port_n = {rso,address_latch};
+    wire [15:0] active_n = (drive_mask & port_n) | (~drive_mask & 16'hxxxx);
+    wire write = (access_set && !pin5) ? p3_sel[1] : 1'bx;
+    wire wide_n = 1'bx; // no external width in ROM traces
+    wire strict_memory = access_set && (^{active_n,write,wide_n} === 1'bx);
     wire strict_short = access_set & short_a;
     wire strict_gap = before_f0 & t[0] & unsupported;
     wire missing_m2 = before_f0 & ((t[1] & (pk | tab) & (^m2 === 1'bx)) | (t[2] & tab));

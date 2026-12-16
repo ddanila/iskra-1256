@@ -52,12 +52,14 @@ def check(rows):
             raise ValueError(f"missing P6 input {name}")
     # P5 D14.1 combines two P4 D3 outputs. Both must reach P5.
     for name, route in {"p4_123": {4: 123, 5: 124}, "p4_130": {4: 130, 5: 129},
-                        "arithmetic": {5: 231, 3: 231}}.items():
+                        "arithmetic": {5: 231, 3: 231, 2: 237}}.items():
         if list(signals.get(name, {}).items()) != list(route.items()):
             raise ValueError(f"arithmetic route mismatch for {name}")
     for name, route in {"ao_load_n": {5: 132, 2: 131},
                         "group_a": {5: 140, 6: 23},
                         "write_rso_n": {4: 141, 2: 139},
+                        "rso_enable_n": {4: 240, 2: 241},
+                        "tgr_n": {4: 148, 2: 209},
                         "tg_ml": {5: 227, 2: 218},
                         "tg_st": {5: 217, 2: 219},
                         "rgcm_to_m_n": {4: 139, 3: 140},

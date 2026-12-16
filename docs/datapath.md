@@ -135,8 +135,31 @@ describe the combinational candidate even when its ports are disabled.
 The lane uses the W column encoding. The CPU uses this path only for
 24/25 with explicit byte mode and no external address or lane override.
 The separate legacy fixture takes AO as the entire low word byte.
-Trace П4 D6 through X7:41 to X3:39 for the RSO load and check
-the alternate AO selection on П2 D29. П5 D33 pins on X10:27 and
+### Register and address controls
+
+On П4 variant (2), D3 pin 4 decodes 37 and 3F. The candidate D6.2
+and D34 path selects РгСМ at I.t1. D7.2 and D6.3 assert the write
+at I.t2 f0 through X7:41 to X3:39. П2 D9–D12 then capture M4.
+This interpretation assumes idle competing sources and the П6 M2
+pass-through. The projected 0002 capture has unknown data.
+
+П4 D34.2 drives X8:40 to X4:41. П2 D30.6 inverts this signal for
+the third port of D9–D12. I.t2 clocks a low input and II.t1 outside
+group B presets the trigger through D15.2. П4 D33.1 supplies the
+complementary trigger at X7:48 to X4:9. Its high state after I.t2
+enables D27–D28 during access. The trace packs ML/ST in bit zero
+and AMP1–15 above it. The drive column shows enabled outputs.
+active_n and active_mask give raw data and known bits. Disabled
+outputs have no assigned electrical level.
+
+П2 D29.1 combines this second trigger with arithmetic at X4:37.
+With arithmetic low, all four chips take AO. With both inputs high,
+the alternative port takes AO[7:4], inverted AO7 and three high
+inputs. With only arithmetic high the upper cells hold. The isolated
+port tests cover these selections. Arithmetic instruction timing is
+still open.
+
+П5 D33 pins on X10:27 and
 X10:17 reach П2 X4:18 and X4:19. Their presence alone does not
 establish register initialization or the transfer width.
 
@@ -145,17 +168,20 @@ data bit overwrites
 the corresponding known mask only on an authorized store answer.
 
 `make memory-diff` supplies synthetic ROMs and both address configurations
-to C and HDL. Each sequence stores a masked accumulator, overwrites
+to C and HDL. The explicit cases include partial masks. The direct cases
+load RSO through 37 or 3F. Each stores the accumulator, overwrites
 РгНО at another address and reads the first location. The HDL advances
 its own CPU to the access strobe, then drives the П2 and П1 models
-through call, wait, answer and release. The service order is a test
-assumption. Verify П3 D5 port timing, X6:20 to X4:28, D15 inhibit and
+through call, wait, answer, call withdrawal and answer release.
+The CPU samples read data on withdrawal while the reply is valid.
+This follows the ordering in processor manual §7.2.3. Service edges
+are uncalibrated. Verify П3 D5 port timing, X6:20 to X4:28, D15 inhibit and
 the read consumer before extending strict execution beyond that boundary.
 
 ### Read consumer experiment
 
-`make readback-diff` runs synthetic 21 00, 23 xx, 25 8A, 21 00,
-24 8A for all 256 values using a supplied FF high register and byte
+`make readback-diff` runs synthetic 21 00, 3F, 23 xx, 25 8A, 21 00,
+24 8A for all 256 values using ROM-loaded RSO and supplied byte
 mode. The second 21 00 establishes raw accumulator FF and W0 low.
 The core stops at NEED_READ_PATH. Two copies select RNO through M1
 and M2 and apply a hypothetical accumulator pulse with II.t1 disabled.
@@ -163,6 +189,9 @@ With both arithmetic commands idle the ALU selects C in logic mode,
 giving FF regardless of RNO. Asserting plus selects arithmetic 9 and
 passes RNO for this particular accumulator and carry. The following
 21 01 and 2C FD take zero and 128 transfers respectively. The HDL
-checks both pulses independently. Neither result identifies the actual
-read strobe or generalizes to a different initial accumulator. The
+checks both pulses independently. An exhaustive sweep over both raw
+bytes, W0 and both candidate pulses checks 262144 combinations.
+The idle case always yields W1 high. With plus asserted, W1 after
+the OR equals A[0] XOR B[0] XOR inverted W0. The actual read
+strobe remains unresolved. The
 original machine remains stopped and no experiment sets W1 directly.

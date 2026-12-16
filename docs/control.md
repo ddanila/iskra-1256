@@ -11,7 +11,7 @@ Each row describes the settled state after one half cycle, starting with
 edge zero. The events mask in machine.h identifies capture (001), count
 (002), operand sample (004), low load (008), page load (010), stack write
 (020), SP up/down (040/080), USP update (100), accumulator/flag write
-(200), low memory counter load (400) and access set (800).
+(200), low memory counter load (400), access set (800) and RSO capture (8000).
 W columns encode unknown, low and high as 0, 1 and 2 in CSV.
 The listing renders those values as ?, 0 and 1. A sample uses the
 previous row's bus. The map compares each capture with the successor of
@@ -68,6 +68,13 @@ its electrical polarity. The mux code in the source column describes
 only the modeled П3 commands. It cannot establish the transfer direction
 for F0. Strict execution stops here even with the legacy fixture.
 The projected run discards unresolved data effects before continuing.
+
+The drive mask at F0 is 00FF. Its known mask is 000F including
+the lane. The 16 completions of D5–D8 yield 16 distinct low word
+addresses, 04 + 8k for k from 0 to 15, with the lower lane selected.
+The RSO output is disabled. A pull-up assumption on the released high
+lines alone cannot select among these addresses. Compare both drawing
+variants against board continuity at pin 14 before enabling a call.
 
 ## Circuit interpretation
 
@@ -126,7 +133,7 @@ selects the lower byte. The AO/RSO experiment supplies raw RSO=FF
 after Reset and requests byte mode. The former issues W045L and W07FL,
 the latter W022H and W03FH. W denotes a write, followed by the word
 address and then H or L for the lane. Both reach 0108 (6C) after two
-stores with unknown data. Their 103 ticks include six bus service steps. The projected
+stores with unknown data. Their 105 ticks include eight bus service steps. The projected
 capture at edge 97 omits these steps. Neither run establishes a physical
 delay or an installed address configuration.
 

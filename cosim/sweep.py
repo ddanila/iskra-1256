@@ -51,3 +51,8 @@ for address, start, operand in zip(entries, (0x21, 0x22, 0x21, 0x22), (0, 255, 0
 compare(image, True)
 compare(image, False, 73)
 print("PASS accumulator selection and masked RNO loads through the access pulse")
+
+for address, start, operand, load in zip(entries, (0x21, 0x22)*2, (0, 255, 0x33, 0x55), (0x3f, 0x37)*2):
+    image[address:address+5] = bytes([start, operand, load, 0x25, 0x45])
+compare(image, True, 80)
+print("PASS RSO writes from known and partially known RgCM before direct stores")

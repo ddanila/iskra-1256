@@ -5,7 +5,7 @@ module trace_check;
     wire [7:0] data,rgm;
     wire [3:0] sp;
     wire usp,req;
-    wire [11:0] events;
+    wire [15:0] events;
     assign #1 data = rom[address];
     machine dut(clk,clear,commit,key,~x30,data,address,rgm,sp,usp,req,events);
     integer f,count=0,idx,next_idx=0,profiles=0,r;
@@ -13,19 +13,20 @@ module trace_check;
     reg [1:0] phase,period;
     reg [14:0] addr;
     reg [7:0] bus,latch;
-    reg [11:0] actions;
+    reg [15:0] actions;
     reg [3:0] slot;
     reg [15:0] written;
     reg [13:0] top;
     reg sample,strict;
     reg [1:0] w0,w1,w2;
-    reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask;
-    reg [1:0] src,lane;
+    reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask;
+    reg [1:0] src,lane,rso_enable;
     reg [14:0] amp,amp_mask;
+    reg [15:0] drive,active,active_mask;
+    reg [1:0] write_pin,wide_n;
     wire [14:0] amp_n;
     wire upper_n;
-    // Uninitialized RSO for these traces. The separate memory test drives it.
-    p2_address candidate(dut.ao_n,8'hxx,amp_n,upper_n);
+    p2_address candidate(dut.ao_n,dut.rso,amp_n,upper_n);
     function automatic [1:0] level(input v);
         level = v===1 ? 2 : v===0 ? 1 : 0;
     endfunction
@@ -34,7 +35,7 @@ module trace_check;
     endfunction
     reg [2047:0] predicted;
     reg [7:0] m2,mode,result,known;
-    reg [2047:0] status;
+    reg [4095:0] status;
     string prefix,tracefile;
     initial begin
         strict=$test$plusargs("strict");
@@ -46,10 +47,10 @@ module trace_check;
         f=$fopen(tracefile,"r");
         if (!f || !$fgets(status,f)) $fatal(1,"missing trace");
         while (!$feof(f)) begin
-            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%h,%d,%s\n",
+            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%d,%h,%h,%h,%d,%h,%h,%h,%d,%d,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,src,amp,amp_mask,lane,status);
-            if (r!=37 || idx!=next_idx || {~x30,key}!=profiles)
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask,rso_enable,src,amp,amp_mask,lane,drive,active,active_mask,write_pin,wide_n,status);
+            if (r!=45 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
                 #1; clear=1; #2; clk=0; #2; clear=0; #2;
@@ -71,6 +72,13 @@ module trace_check;
             if ((amp_n & amp_mask)!==amp || {mask({1'bx,amp_n[14:8]}),mask(amp_n[7:0])}!=={1'b0,amp_mask}
                 || level(upper_n)!==lane)
                 $fatal(1,"P2 direct pins edge %0d",idx);
+            if (drive!==dut.drive_mask || active!==(dut.active_n & active_mask) ||
+                active_mask!=={mask(dut.active_n[15:8]),mask(dut.active_n[7:0])} ||
+                write_pin!==level(dut.write) || wide_n!==level(dut.wide_n))
+                $fatal(1,"P2 active pins edge %d drive %h/%h data %h/%h",idx,drive,dut.drive_mask,active,dut.active_n);
+            if (mask(dut.rso)!==rso_mask || (dut.rso & rso_mask)!==rso ||
+                level(dut.rso_enable)!==rso_enable)
+                $fatal(1,"P2 RSO edge %d %h/%h enable %b/%d",idx,dut.rso,rso,dut.rso_enable,rso_enable);
             if (mask(dut.rno)!==rno_mask || (dut.rno & rno_mask)!==rno ||
                 (actions[11] && dut.p3_sel!==src))
                 $fatal(1,"P2 RNO edge %0d data %h/%h select %d/%d",idx,rno,dut.rno,src,dut.p3_sel);

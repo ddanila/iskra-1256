@@ -46,20 +46,25 @@ def main(root):
     lines = ["Strict execution. Reset applied at the power stop on the same machine."]
     for row in sequence:
         lines.append("{inputs} X1:30={x1_30} {stage} +{edges} AP={ap} RgM={rgm} "
-                     "calls/answers/releases={calls}/{answers}/{releases} {first} {second} {stop}".format(**row))
+                     "calls/answers/drops/releases={calls}/{answers}/{drops}/{releases} {first} {second} {stop}".format(**row))
     for run in strict:
         if not run["captures"]:
             continue
         last = run["captures"][-1]
         pins = last.get("direct_candidate")
         if pins and run["stop"]["status"] in ("P2_short_access", "P2_address_and_call"):
+            port = last["access_pins"]
+            levels = {"0": "?", "1": "0", "2": "1"}
+            lines.append(f'{last["address"]} drive={port["drive"]} known={port["active_mask"]} '
+                         f'RSO enable={levels[port["rso_enable"]]} write={levels[port["write_pin"]]} '
+                         f'wide_n={levels[port["wide_n"]]}')
             unknown = 0x7fff ^ int(pins["known"], 16)
             lines.append(f'{last["address"]} direct-port candidate AMP_n={pins["raw"]} '
                          f'unknown_mask={unknown:04x} upper_n={pins["upper_n"]}')
             if run["stop"]["status"] == "P2_short_access":
-                lines.append("Trace P6 D5..8 input 5, P2 port enables and P3 D5 direction")
+                lines.append("Trace P6 D5..8 input 5, released AMP8..15, width and P3 D5 direction")
             else:
-                lines.append("Trace P2 D9..12 initialization, port enables and transfer width")
+                lines.append("Trace P2 D9..12 initialization and transfer width")
     lines.append("Projected branches only. No flag hypothesis feeds strict execution.")
     for item in report["projections"]:
         if "flag" in item:

@@ -21,7 +21,7 @@ ap_write,X8:8/208,X12:11/34,hypothesis
 stack_write,X10:5/205,X12:6/30,hypothesis
 pk_n,X8:28/228,X6:27/227 X10:28/228,modeled
 p4_130,X7:30/130,X9:29/129,hypothesis
-arithmetic,X10:31/231,X6:31/231,modeled
+arithmetic,X10:31/231,X6:31/231 X4:37/237,modeled
 period_hold,X10:34/234,X6:34/234,external
 group_ya_n,X10:11/211,X8:12/212,hypothesis
 pv,X10:24/224,X8:18/218 X12:21/17,hypothesis
@@ -53,6 +53,8 @@ access_set_f0,X10:43/243,X6:43/243,hypothesis
 memory_call_n,X6:20/220,X4:28/228,external
 write_rno_n,X8:6/206,X4:1/201,hypothesis
 group_a,X9:40/140,X11:44/23,hypothesis
-write_rso_n,X7:41/141,X3:39/139,hypothesis
+write_rso_n,X7:41/141,X3:39/139,modeled
+rso_enable_n,X8:40/240,X4:41/241,hypothesis
+tgr_n,X7:48/148,X4:9/209,hypothesis
 tg_ml,X10:27/227,X4:18/218,hypothesis
 tg_st,X10:17/217,X4:19/219,hypothesis
