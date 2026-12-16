@@ -130,3 +130,15 @@ See the [keyboard manual](https://retro-computer.ru/Lists/DocumentList/DispForm.
 pp. 6–9 and 16–19. The contact numbers follow the appendix.
 Drawing 3.040.261 exchanges S108 and S111 relative to the appendix for
 Reset and Рус/лат. Preserve this distinction in a future physical adapter.
+
+## Museum browser build
+
+[Play Iskra at DAC](https://ddanila.github.io/dac/iskra-1256.html).
+With WASI SDK 34 and Node installed, run
+`make check-browser WASI_CC=/path/to/wasi-sdk/bin/clang`.
+This builds the pinned C core with the guarded image and compares the
+browser screen and cursor with the native machine at every keyboard wait.
+Copy `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
+the museum's `public/iskra-1256/` after committing the source and rebuilding.
+The JSON records revisions, keyboard and character maps, worked sessions
+and the module digest. The generated header stays local.

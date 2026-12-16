@@ -280,3 +280,12 @@ software-index:
 
 compatibility compatibility-report: functional
 	$(PYTHON) tools/compatibility.py $(if $(CASE),--case "$(CASE)") $(if $(filter 1,$(FETCH)),--fetch-bottles)
+
+.PHONY: browser
+WASI_CC ?= wasm32-wasi-clang
+browser:
+	$(PYTHON) tools/browser.py "$(WASI_CC)"
+
+.PHONY: check-browser
+check-browser: browser compatibility
+	node tools/check-browser.mjs
