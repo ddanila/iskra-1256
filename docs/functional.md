@@ -55,14 +55,14 @@ The [museum archive](museum.md) contains the figures in 681.pdf, scans
 `make functional` exports a guarded pair under `build/functional/`.
 `p7.bin` is meaningful only with `valid.bin`. A validity byte of 1
 identifies one of 15,872 surviving bytes under the [A6-low hypothesis](p7.md).
-A 2 identifies one of 272 experimental bytes in [the fragment map](../tools/functional.py).
-Zero marks one of 240 unknowns. The core stops on unknown opcode, operand,
+A 2 identifies one of 440 experimental bytes in [the fragment map](../tools/functional.py).
+Zero marks one of 72 unknowns. The core stops on unknown opcode, operand,
 table and dispatch reads. Never program this experimental image into a PROM.
 The archived reads and sparse HEX exports remain unchanged.
 
 | Reader offsets | Hypothesis and evidence |
 |---|---|
-| 2049, 204A, 23F9 | Provisional returns for small line numbers, output cleanup and a compiler path from 3860. Side effects unknown. |
+| 2049, 204A | Provisional returns for small line numbers and output cleanup. Side effects unknown. |
 | 204B, 207B, 20C0 | Enter ЦИКЛ and compare the updated counter with the limit using the step sign. Follow the stored exit or repeat pointer. See Д15 test 1 and the descending accumulator regression. |
 | 20EA, 20EF, 21CE, 21EC | Use surviving direct and computed branch routines. Check for pending subroutine returns at statement end. Д15 tests 1, 2 and 7 exercise these paths. |
 | 216A, 21E7, 22C7, 22E4, 22F3, 23E3 | Reposition the program tail, edit and redisplay a line, and restore the program start. Д15 test 4 exercises insertion, deletion and editing. Power also enters 216A. |
@@ -70,12 +70,34 @@ The archived reads and sparse HEX exports remain unchanged.
 | 2140, 215E | Compile optional count and delimiters for ВВОД М. Save flags in RAM 58 (count 1, start 2, end 4). An omitted count emits zero and can redisplay as zero. КЛАВ emits 02 01 00 00 01. |
 | 20E2, 2067, 205C | Dispatch input through 3757, supply count minus one to 32F4 and report a missing end delimiter via 13CC (37). See appendix 681 p. 97. |
 | 20FB | Report error 7 via 13EA when 20A3 sees a negative index result. Rejecting every negative step would break Д15 test 6 (И04 descends from 53 by 4). Compare Table 16 p. 145. |
-| 21D8, 2240 | Keep the memory exhaustion entry from 2A04/2A0F free for cleanup and error 2 via 0713. The end check at 21D1 uses a relocated helper at 2240. |
+| 21D8, 2153 | Keep the memory exhaustion entry from 2A04/2A0F free for cleanup and error 2 via 0713. The end check at 21D1 uses a relocated helper at 2153. |
 | 207E, 20ED | Complete a call through the surviving byte at 2080 to 180D. The two-byte PRINT slot in the 1550 dispatch calls the surviving formatter at 3416. |
 | 217F | Load R6 before the surviving register restore at 2180. |
 | 21C0, 21C7 | Complete the line pointer update and advance the counter, or start immediate execution at the current end of the program via 151D. |
 | 21D1, 21E2, 21E5, 21F5 | Compare R13:B7 against R10:R12, return to the warm prompt, initialize RF for the next statement or dispatch a command. RF needs resetting after PRINT for a following variable read. |
-| 2340, 23EC, 23F5 | Select the device and loop over the surviving buffer reader and sender at 30C2 and 3144. Restore the saved cursor via 3DA7 before clearing the buffer. Placement of the loop is conjectural. |
+| 226C, 23EC, 23F5 | Select the device and loop over the surviving buffer reader and sender at 30C2 and 3144. Restore the saved cursor via 3DA7 before clearing the buffer. Placement of the loop is conjectural. |
+
+### Conversion and expression regressions
+
+* At 20C6 the result exponent 40 denotes zero. Testing bit 6 alone
+  incorrectly treated differences smaller than one as equality. Mask the
+  step sign before combining it with the result, then use the pointer
+  skip at 2053. The p. 86 loop stops after 1.2 with a limit of 1.3.
+* At 3860 the compiler calls 23F9 when an exponent beginning with 2
+  continues. Advance B0 and decrement R9 by four to skip the two rewinds
+  and the square replacement at 2E0E–2E11. Before this change, `2^210`
+  became `22 18 22 30` in the program buffer. It now retains the three
+  exponent digits and reaches the p. 104 overflow path.
+* 205F calls 041F for the numeric index. 2067 checks the requested span
+  against B0 for both variable types. The string span uses 32F4. The
+  flags in the high nibble of B4 select conversion direction and format.
+  2240 routes F03 through 3A26, 2CCA and the surviving decimal formatter.
+  2340 continues the F02 digit loop from 2319, tracks the decimal point,
+  skips leading zeroes, decodes signed exponents and reuses 2300 to store
+  the result. 2381 and 23A5 decode signed one- and two-byte values.
+  Binary F03 reaches a deliberate hole at 22FF. This address reflects
+  the reconstructed dispatch. It does not identify an original entry.
+  Malformed fields and precision beyond the checked examples remain open.
 
 To inspect the run, use
 `ISKRA_TRACE=build/figure32.csv python3 tools/console.py <examples/figure32.txt`.

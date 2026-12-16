@@ -46,12 +46,15 @@ addresses come from `make boot-progress` at the revisions named in the
 | 34 | Device re-selection | П11 and 007-30 | Ready key survives repeated read, device 5 responds immediately | Interrupt and display timing | Capture command D, poll and command 9 transactions |
 | 35 | КЛАВ input compilation | Д15 scan 12, П7 v3 | КЛАВ passes both registers | Omitted count can redisplay as zero | Compare compiled flags and listing with hardware |
 | 36 | Negative index | П7 v3, 20A3 to 20FB | Decrement И00 below zero in ЦИКЛ | Error 7 on underflow, Д15 test 6 needs negative steps | Reconcile Table 16 with a real machine |
-| 37 | Editor and compiler side effects | П7 v3, 216A, 22xx, 23F9 | Д15 test 4 passes, 23F9 returns immediately | Other lengths, storage limits and diagnostics | Compare program pointers and stack before and after each edit |
+| 37 | Editor and compiler side effects | П7 v3, 216A, 22xx, 23F9 | Д15 test 4 passes, 23F9 skips square folding for longer exponents | Other lengths, storage limits and diagnostics | Compare program pointers and stack before and after each edit |
 | 38 | Display controls and time | Д15 tests 3, 6 | Counts, patterns and bell codes observed | Wrap, cursor, sound and elapsed time uncertain | Capture both modes and measure the 20 counts |
-| 39 | Community string input | 99 Bottles line 19 | Empty quoted assignment gives error 32 | Original syntax and zero step unconfirmed | Compare single statements on hardware |
+| 39 | Community string input | 99 Bottles line 19 | Empty quoted assignment gives error 32 | Table 16 and §5.13.12 explain the rejection and zero step | Compare single statements on hardware |
 | 40 | Legendre input variable | Д14 §2.11 | А00 assigned, И00 read | Printed example hides discrepancy | Compare independent printing or errata |
 | 41 | Recursive calls | Appendix 681 Table 16 | Recursive П09 gives error 33 then recovers. With П01 the error repeats on input | 1867 calls 05C5 and dispatches П01 | Compare interrupt handling after recursion on hardware |
-| 42 | Full program memory | 21D8, 2240 | Error 2 then clear restores 2912 free bytes | Relocated check is experimental | Compare surviving program tail before clear |
+| 42 | Full program memory | 21D8, 2153 | Error 2 then clear restores 2912 free bytes | Relocated check is experimental | Compare surviving program tail before clear |
+| 43 | F03 binary output | Appendix 681 pp. 89–91, 110 | F02 reads 40 and 50, F03 reaches the 22FF guard | Numeric packing and range checks missing | Trace the 22A2 and 22BA paths against known byte pairs |
+| 44 | Decimal fields | 2319, 2340 and §5.13.6 | Fixed and scientific examples round trip | Malformed input, truncated fields and unusual precisions | Compare raw strings and status on hardware |
+| 45 | Fractional loop limits | 20C0, p. 86 | Positive and negative steps stop at the expected values | Rounding close to equality | Compare sub-unit differences at each selected precision |
 
 ## One capture that would settle several rows
 

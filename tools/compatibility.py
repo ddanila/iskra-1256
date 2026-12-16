@@ -79,6 +79,23 @@ def cases():
         "factory-06": "Д15 display patterns",
         "factory-07": "Д15 installed memory",
         "factory-keyboard": "Д15 КЛАВ",
+        "manual-pack": "§5.11.3 · Indirect numeric fields",
+        "manual-binary-output": "§5.11.3 · Two-byte binary output",
+        "manual-plot": "§5.10.3 · Plot a sine curve",
+        "manual-59": "Figure 59 · Measurement report",
+        "manual-tabs": "§5.10.4 · Tab stops",
+        "manual-trap": "§9 · Handle a typing error",
+        "manual-convert": "§5.11 · Decimal conversion",
+        "manual-exponent": "§5.11 · Scientific notation",
+        "manual-binary": "Table 9 · Binary input",
+        "manual-find": "§5.11.2 · Character search",
+        "manual-buffer": "§5.13.1 · Move a substring",
+        "manual-index": "§5.13.12 · Index truncation",
+        "manual-power": "§5.13.14 · Power limits",
+        "manual-rounding": "§5.13.22 · Four-digit rounding",
+        "manual-shift": "§5.13.15 · Shift bits",
+        "manual-zero-step": "§5.13.12 · Zero step",
+        "manual-table": "§5.11.4 · Restore a table",
         "manual-editor": "Figures 33–41 · Edit and delete",
         "manual-48": "Figure 48 · Trace until STOP",
         "manual-49": "Figures 49–50 · Power overflow",
@@ -139,6 +156,7 @@ def fetch_bottles():
         line.startswith(f"{i} ") for i, line in enumerate(lines, 1)
     ):
         raise ValueError("check listing numbering")
+    OUT.mkdir(exist_ok=True, parents=True)
     (OUT / "bottles.txt").write_text(
         "".join("#" + s.split(" ", 1)[1] + "\n" for s in lines) + "СЧЕТ\n"
     )
@@ -198,9 +216,47 @@ def numbers(text):
     return re.findall(r"-?\d+\.\d+(?:E[+-]\d+)?", text)
 
 
+# Compare output rows after RUN, including tab stops and signs. Keep key
+# echo separate from results. Several lessons intentionally request input.
+LESSONS = {
+    "manual-pack": [f" {i}.000000" for i in range(10, 25)],
+    "manual-binary-output": ["ABCD"],
+    "manual-59": [" 37ИЗMEPEHИE:УГOЛ  B PAД. PABEH 45.47"],
+    "manual-tabs": ["CИHУC     TAHГEHC", "    CEK   PAД    ГPAД"],
+    "manual-trap": [
+        "?X",
+        "ЧИCЛO HAБPAHO HEBEPHO, HAБEPИTE BEPHOE ЧИCЛO?",
+        "?12",
+        " 12.000000",
+    ],
+    "manual-convert": [" 12.34-56.78", " 12.340000-56.780000"],
+    "manual-exponent": ["-1.200E-01 5.600E+03", "-0.1200000 5600.0000"],
+    "manual-binary": [
+        " 65.000000 66.000000 67.000000 68.000000",
+        " 16706.000 17220.000",
+    ],
+    "manual-find": [" 3.0000000", " 0.0000000"],
+    "manual-buffer": ["ИCKPA 1256"],
+    "manual-index": ["  0", ":0.5=>И00", "= 0.5000000"],
+    "manual-shift": ["  1 64"],
+    "manual-zero-step": ["  0"] * 6 + ["           OCTAHOB", "2 ПEЧATЬ(И00,)"],
+    "manual-table": [f" {i:.{8 - len(str(i))}f}" for i in range(1, 31)],
+    "manual-plot": [
+        " " * 10 + "." + " " * (max(11, x) - 10) + "*"
+        for x in (0, 7, 15, 22, 28, 33, 37)
+    ],
+}
+
+
 def verify(case, text, screens):
     """Return a discrepancy or an empty string. Never match a program literal in key echo."""
     name = case.name
+    if name == "manual-power":
+        if re.findall(ERROR + r"(\d+)", text) != ["28"] or not text.endswith(
+            "= 1.6455045E+63\r\n:"
+        ):
+            return "power limit and recovery"
+        return ""
     if name in ("manual-49", "manual-53"):
         if RUN not in text or not text.endswith(":"):
             return "power listing did not finish"
@@ -239,6 +295,8 @@ def verify(case, text, screens):
             + ERROR
             + text.split(ERROR, 1)[1].partition("\n")[0].strip()
         )
+    if name == "manual-rounding":
+        return "" if text.endswith("= 11.00\r\n:") else "precision selection"
     if name in ("manual-numbers", "manual-05"):
         want = NUMBERS if name == "manual-numbers" else "302.91608"
         got = numbers("\n".join(s for s in text.splitlines() if s.startswith("=")))
@@ -252,6 +310,12 @@ def verify(case, text, screens):
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
+    if name in LESSONS:
+        ending = "?" if name == "manual-trap" else ":"
+        rows = [s.rstrip() for s in result.splitlines() if s.strip()]
+        return (
+            "" if rows == LESSONS[name] + [ending] else f"unexpected output {rows[:8]}"
+        )
     if name.startswith("library-"):
         # The examples contain one reply per ? prompt. Discard its keyboard echo.
         rows = [s for s in result.splitlines() if not s.startswith("?")]
@@ -519,7 +583,7 @@ def coverage_report(results):
         exercised=len(read_by),
         experimental=valid.count(2),
         unresolved=valid.count(0),
-        provisional_returns=["2049", "204a", "23f9"],
+        provisional_returns=["2049", "204a"],
         stops={n: v["unresolved"] for n, v in results.items() if "unresolved" in v},
         read_by=read_by,
     )

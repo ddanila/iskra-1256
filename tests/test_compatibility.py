@@ -19,7 +19,16 @@ class Compatibility(unittest.TestCase):
                     continue
                 with self.subTest(case=case.name):
                     item = suite.run(case)
-                    if case.name in ("factory-03", "factory-06"):
+                    if case.name == "manual-binary-output":
+                        self.assertEqual(item["status"], "P7 GAP", item)
+                        self.assertEqual(item["unresolved"], "22ff")
+                        self.assertIn("pc=22ff", item["registers"])
+                        self.assertEqual(item["source"], "СЧЕТ")
+                        self.assertTrue(item["recent_contacts"])
+                        self.assertTrue(
+                            (suite.OUT / case.name / "tail.csv").stat().st_size
+                        )
+                    elif case.name in ("factory-03", "factory-06"):
                         self.assertEqual(item["status"], "PARTIAL", item)
                     else:
                         self.assertEqual(item["status"], "PASS", item)
@@ -121,6 +130,103 @@ class Compatibility(unittest.TestCase):
             self.assertIn(suite.ERROR + "2\r", text)
             self.assertIn("=2912", text)
 
+    def test_conversion_fields(self):
+        for fmt in ("08", "18", "28", "38"):
+            with self.subTest(fmt=fmt):
+                result = self.session(
+                    f"#СЕЛЕКТ(1,32,1)\n#0.000123ЗН=>А00\n#12.34=>А01\n"
+                    f"#F03(А00,2,СА00,1,{fmt})\n#ПЕЧАТЬ(СА00,)\n"
+                    f"#F02(СА00,1,А02,2,{fmt})\n#ПЕЧАТЬ(А02,А03,)\n"
+                    "#А00-А02=>А04\n#ПЕЧАТЬ(А04,)\nСЧЕТ"
+                )
+                sep = "<1F>" if fmt[0] in "13" else ""
+                fields = (
+                    ("-1.2300000E-04", " 1.2340000E+01")
+                    if fmt[0] in "23"
+                    else ("-0.0001230", " 12.340000")
+                )
+                self.assertIn(sep.join(fields) + sep, result)
+                self.assertIn("-0.0001230 12.340000", result)
+                self.assertIn(" 0.0000000", result)
+
+    def test_signed_binary_fields(self):
+        for fmt, values in [
+            (40, range(256)),
+            (
+                50,
+                [
+                    0,
+                    1,
+                    7,
+                    9,
+                    10,
+                    99,
+                    100,
+                    999,
+                    1000,
+                    1234,
+                    9999,
+                    10000,
+                    16384,
+                    32767,
+                    32769,
+                    65535,
+                ],
+            ),
+        ]:
+            width = 1 if fmt == 40 else 2
+            sign = 1 << (width * 8 - 1)
+            for i in range(0, len(values), 4):
+                block = values[i : i + 4]
+                data = b"".join(v.to_bytes(width, "big") for v in block)
+                result = self.session(
+                    f"#HEX({data.hex()})=>СА00\n#F02(СА00,1,А00,4,{fmt})\n#ПЕЧАТЬ(А00,А01,А02,А03,)\nСЧЕТ"
+                )
+                self.assertEqual(
+                    list(map(float, suite.numbers(result))),
+                    [sign - v if v >= sign else v for v in block],
+                )
+
+    def test_conversion_ranges(self):
+        for op in (
+            "F03(А31,2,СА00,1,02)",
+            "F02(СА00,1,А31,2,02)",
+            "F03(А00,1,СА63,2,02)",
+            "F02(СА63,2,А00,1,02)",
+        ):
+            proc = subprocess.run(
+                command(),
+                input=encode(op) + encode("7*8=>А00"),
+                capture_output=True,
+                check=True,
+                timeout=10,
+            )
+            text = display(proc.stdout)
+            self.assertIn(suite.ERROR + "23\r", text)
+            self.assertIn("= 56.000000", text)
+
+    def test_fractional_loops(self):
+        for start, step, limit, values in [
+            ("0", "0.2", "1.3", range(0, 14, 2)),
+            ("1", "0.2ЗН", "0", range(10, -1, -2)),
+            ("1", "0.2ЗН", "0.3ЗН", range(10, -4, -2)),
+        ]:
+            result = self.session(
+                f"#{start}=>А00\n#ЦИКЛ(А00,{step},{limit})\n#ПЕЧАТЬ(А00,)\n#ЦИКЛ*\nСЧЕТ"
+            )
+            self.assertEqual(suite.numbers(result), [f"{i / 10:.7f}" for i in values])
+
+    def test_square_rewrite(self):
+        for power, expected in [
+            ("2", "4.0000000"),
+            ("2+1", "5.0000000"),
+            ("21", "2097152.0"),
+            ("2.5", "5.6568543"),
+            ("2E+01", "1048576.0"),
+        ]:
+            result = self.session(f"#2^{power}=>А00\n#ПЕЧАТЬ(А00,)\nСЧЕТ")
+            self.assertEqual(suite.numbers(result), [expected], power)
+
     def test_powers(self):
         text = self.session("1.2345678^2=>A00\n1.2345678*1.2345678=>A01\n2^2=>A02")
         self.assertEqual(text.count("= 1.5241577"), 2)
@@ -138,4 +244,4 @@ class Compatibility(unittest.TestCase):
         self.assertEqual(mask.count(1), 15872)
         self.assertEqual(mask[0x23F9], 2)
         self.assertEqual(mask[0x2140], 2)
-        self.assertEqual(mask[0x2152], 0)
+        self.assertEqual(mask[0x20DE], 0)

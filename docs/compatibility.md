@@ -26,10 +26,10 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The bulk run with the community source available has 41 passes, two partial
-results, no П7 gaps reached, one failure, one unverified listing and ten groups
+The bulk run with the community source available has 57 passes, two partial
+results, one П7 gap, one failure, one unverified listing and ten groups
 requiring external hardware. Each pass covers a particular keyboard session.
-Forty passes are offline sessions. One requires the adapted community source.
+Fifty-six passes are offline sessions. One requires the adapted community source.
 The handwritten [transcriptions](../software) use the instructions, input
 values and labels in the scans, with the qualifications below. No PDF,
 game listing, compiled program or memory snapshot is bundled.
@@ -86,6 +86,23 @@ multiplication. Thirteen further sessions cover the following material.
   delimiter. Table 16 motivates deliberate errors 32, 31, 7, 8, 13, 9,
   16 and 33 followed by recovery.
 
+Sixteen more passing sessions exercise the following examples.
+
+* The p. 86 sine plot checks all seven star positions. Figure 59 and the
+  two tabulation examples check field widths and column alignment.
+* §§5.11.2–4 exercise F00 search, F03 numeric serialization and F02
+  decoding. The 15-field and 30-field sessions use the printed array
+  shapes with added values and readback. The latter clears numeric
+  storage before reading the strings. Other probes check fixed-point
+  and scientific fields and decode ABCD as four bytes or two words.
+* §§5.13.1, 5.13.12, 5.13.14–15 and 5.13.22 cover buffered substring
+  movement, integer truncation, a zero step interrupted by ОСТАН,
+  powers at the overflow boundary, shifting FA and four-digit rounding.
+  The p. 147 F01 example recovers from X and accepts 12.
+* An additional probe, `manual-binary-output`, enters the p. 90
+  F03 example with 20 values and a four-character readback. Format 50
+  stops at the guard at 22FF. Only passing sessions ship in the museum.
+
 The survey samples the manual. Other examples and the
 full error table remain to be checked. External I/O in §8 is catalogued.
 
@@ -94,8 +111,10 @@ full error table remain to be checked. External I/O in §8 is catalogued.
 [99 Bottles](https://bolknote.ru/all/99-butylok-vhodnoy-yazyk-pevm-iskra-1256)
 fails. The first diagnostic is ОШИБКА 32 on line 19, `""=>СА01`. Execution
 then reaches the instruction budget. The listing uses a zero step and
-subtracts 99 from the index. Establish the intended behavior on hardware
-before attributing the failure to the emulator. The fetcher strips web
+subtracts 99 from the index. The author explicitly describes the listing as untested.
+Appendix 681 §5.13.12 confirms that even 0.3 is a zero step for an index
+counter. Table 16 assigns error 32 to an empty string. These observations
+explain the failure without a special case in the interpreter. The fetcher strips web
 numbering and supplies the statement key and СЧЕТ.
 FETCH=1 also builds a separate `bottles-adapted` session in the cache.
 It uses a step of one, computes 99 minus the index and adjusts the singular
@@ -128,8 +147,8 @@ for unresolved transitions and hardware comparisons.
 ## П7 coverage
 
 `make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 41-pass survey
-touched 262 of 272 experimental bytes. Reading a byte does not establish
+The C core records actual ROM reads including operands. The 57-pass survey
+touched 413 of 440 experimental bytes. Reading a byte does not establish
 its correctness. Inspect the per-case maps and provisional returns when
 a new program changes coverage. All 15,872 surviving bytes are unchanged.
 The failure report includes register state, the last input and recent

@@ -64,6 +64,22 @@ subprocess.run(
 
 # The checked-in examples run offline. Keep expected output out of the CPU.
 notes = {
+    "manual-pack": "Convert variables 10 through 24 into six-digit fields, clear numeric storage and read them back.",
+    "manual-plot": "Seven rows plot 40 sin(x) for x from 0 through 1.2 in steps of 0.2.",
+    "manual-59": "Combine text and numbers. Expect measurement 37 and 45.47 radians.",
+    "manual-tabs": "Look for headings starting in columns 4, 10 and 17, counting from zero.",
+    "manual-trap": "F01 catches the letter X. The second entry prints 12 and returns to input.",
+    "manual-convert": "F03 writes 12.34 and −56.78 to a string. F02 reads both back.",
+    "manual-exponent": "Convert −0.12 and 5600 through scientific notation, then read them back.",
+    "manual-binary": "Decode ABCD as four single bytes and then as 16706 and 17220.",
+    "manual-find": "К is third in ИСКРА. Searching for Я gives zero.",
+    "manual-buffer": "Use a temporary string to insert a space in ИСКРА 1256.",
+    "manual-index": "The stored index is zero. Immediate mode displays 0.5.",
+    "manual-power": "Expect error 28 at 2^210. Multiplying 2^209 by two gives 1.6455045E+63.",
+    "manual-rounding": "At four significant digits, 2815 divided by 256 rounds to 11.00.",
+    "manual-shift": "F05 shifts FA left five positions. The extracted bit is 1 and the remaining byte is 64.",
+    "manual-zero-step": "An index step of 0.3 becomes zero. The replay presses ОСТАН after six zeroes.",
+    "manual-table": "Serialize 30 values, reset numeric storage and restore the sequence from 1 through 30.",
     "manual-05": "Square root and addition give 302.91608.",
     "manual-28": "Look for 10, 22 and 8.1830695.",
     "manual-32": "Restart at line two. The first value changes from 10 to 0.",

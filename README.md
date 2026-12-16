@@ -7,8 +7,8 @@ unmodified programs from the manual.** After `make sources`, try
 `make demo` for Figures 31 and 32 or `make play` for the console.
 Enter `LIST` and then `36*8.25+35 SQR=>A00` to check memory and arithmetic.
 
-The [functional reconstruction](docs/functional.md) supplies 272 experimental
-bytes in the damaged П7 region. The remaining 240 gaps stop execution
+The [functional reconstruction](docs/functional.md) supplies 440 experimental
+bytes in the damaged П7 region. The remaining 72 gaps stop execution
 on access. The original dumps stay unchanged.
 
 Run `make compatibility` for the [stock 4 KiB software survey](docs/compatibility.md).
