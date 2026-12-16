@@ -48,3 +48,16 @@ and [DAC Emulation](https://github.com/ddanila/dac-emulation) are also submodule
 Gitlinks record the exact revisions. Generated evidence stays in build/.
 Consult each upstream license and notice separately. No historical firmware
 or scanned manuals are bundled in this repository.
+
+## 007-30 keyboard
+
+`make keyprobe` uses the pinned C device to select address 01, arm a read
+with command D and poll status 4 for each of the first 16 contacts. It
+finds candidate translation tables in the ROM and looks up the contacts
+S3, S13 and S4 (2+3). The host performs the table lookup. There is no
+emulated arithmetic or CRT output yet.
+
+See the [keyboard manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5)
+pp. 6–9 and 16–19. The contact numbers follow the appendix.
+Drawing 3.040.261 exchanges S108 and S111 relative to the appendix for
+Reset and Рус/лат. Preserve this distinction in a future physical adapter.

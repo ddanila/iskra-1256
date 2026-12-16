@@ -2,7 +2,7 @@ PYTHON ?= python3
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
-all: inventory schematic-index probe cosim
+all: inventory schematic-index probe keyprobe cosim
 
 sources:
 	git submodule update --init --depth 1
@@ -50,3 +50,8 @@ board-check:
 	mkdir -p build
 	kicad-cli sch export netlist --format kicadxml -o build/p7.xml third_party/hardware/p7-board-v3/p7-board-v3.kicad_sch
 	$(PYTHON) tools/wiring.py build/p7.xml
+
+.PHONY: keyprobe
+keyprobe: rom-analysis
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/keyprobe.c $(CORE)/keyboard.c -o build/keyprobe
+	./build/keyprobe < build/candidate/rom.bin

@@ -71,11 +71,18 @@ def search(term):
 
 
 def manual():
-    dest = OUT / "processor.pdf"
-    expected = "b235d43c77d826dd44aba70c881864b80cf90472ff1a73f55a61c3b6a59a1da4"
+    download("processor", MANUAL,
+             "b235d43c77d826dd44aba70c881864b80cf90472ff1a73f55a61c3b6a59a1da4")
+    download("keyboard",
+             "https://retro-computer.ru/Lists/DocumentList/Attachments/5/ISKRA-1256(1982)_Keyboard-007-30.pdf",
+             "60d0b9984ebbfac055ac7f77ddae4066360c36879d4ed728988be97f802ef2c7")
+
+
+def download(name, url, expected):
+    dest = OUT / (name + ".pdf")
     if not dest.exists():
         temp = dest.with_suffix(".part")
-        subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", temp, MANUAL], check=True)
+        subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", temp, url], check=True)
         if not temp.read_bytes().startswith(b"%PDF-"):
             raise SystemExit("Expected a PDF from the museum")
         temp.replace(dest)
