@@ -10,7 +10,7 @@ def endpoint(value):
         raise ValueError(f"bad connector/net {value}")
     x, pin, net = map(int, match.groups())
     board = (x + 1) // 2
-    if not (3 <= board <= 6 and 1 <= pin <= 48):
+    if not (2 <= board <= 6 and 1 <= pin <= 48):
         raise ValueError(f"outside processor connectors {value}")
     if board != 6 and net != (1 if x % 2 else 2) * 100 + pin:
         raise ValueError(f"net disagrees with connector numbering {value}")
@@ -55,6 +55,12 @@ def check(rows):
                         "arithmetic": {5: 231, 3: 231}}.items():
         if list(signals.get(name, {}).items()) != list(route.items()):
             raise ValueError(f"arithmetic route mismatch for {name}")
+    for name, route in {"ao_load_n": {5: 132, 2: 131},
+                        "rgcm_to_m_n": {4: 139, 3: 140},
+                        "rno_to_m_n": {5: 137, 3: 137},
+                        "avdc_ii_t1": {5: 107, 3: 106}}.items():
+        if list(signals.get(name, {}).items()) != list(route.items()):
+            raise ValueError(f"data route mismatch for {name}")
     return len(signals)
 
 

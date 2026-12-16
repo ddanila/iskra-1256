@@ -1,5 +1,6 @@
 import unittest
 from tools.rom_map import runs
+from tools.instruction_map import instructions
 from tools.boot_report import report
 
 
@@ -16,6 +17,20 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(run["transfers"], [{"from": "0100", "to": "01ab", "edge": 6}])
         with self.assertRaises(ValueError):
             list(runs(rows[:-1]))
+
+    def test_map_keeps_memory_strobe_separate_from_address_load(self):
+        rows = [dict(edge=i, address=addr, data="25", events=flags, rgm="25",
+                     reset=1, x1_30=1, phase=0, period=0, request=1,
+                     ao_n="da", ao_mask="ff", status="budget" if i == 4 else "step")
+                for i, (addr, flags) in enumerate([
+                    ("0102", "0"), ("0103", "1"), ("0103", "404"), ("0104", "2"),
+                    ("0104", "800")])]
+        item, = instructions(runs(rows))
+        self.assertEqual(item["address"], "0102")
+        self.assertEqual(item["ao_load"], dict(edge=2, raw="da", known="ff"))
+        self.assertEqual(item["access_set_edge"], 4)
+        self.assertEqual(item["boundary"]["address"], "0104")
+        self.assertNotIn("next_capture", item)
 
     def test_listing_masks_unknown_bits_and_counts_only_captures(self):
         capture = dict(address="0010", byte="21", edge=3,

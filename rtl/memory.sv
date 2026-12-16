@@ -35,3 +35,18 @@ module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
         end
     end
 endmodule
+
+// Two storage cells per K155XL1, selected ports after decode. The
+// processor byte is shared. Each MP pin connects to a distinct bit.
+module p2_registers(input clk,input [1:0] low,high,input [7:0] m4,
+                    input [15:0] mp_n,output reg [15:0] stored);
+    for (genvar pair=0;pair<8;pair=pair+1) begin: chip
+        wire [1:0] src = pair<4 ? low : high;
+        always @(posedge clk) begin
+            case (src)
+                1: stored[pair*2+:2] <= m4[(pair%4)*2+:2];
+                2: stored[pair*2+:2] <= mp_n[pair*2+:2];
+            endcase
+        end
+    end
+endmodule

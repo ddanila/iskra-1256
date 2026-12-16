@@ -5,7 +5,7 @@ module trace_check;
     wire [7:0] data,rgm;
     wire [3:0] sp;
     wire usp,req;
-    wire [8:0] events;
+    wire [11:0] events;
     assign #1 data = rom[address];
     machine dut(clk,clear,commit,key,~x30,data,address,rgm,sp,usp,req,events);
     integer f,count=0,idx,next_idx=0,profiles=0,r;
@@ -13,15 +13,25 @@ module trace_check;
     reg [1:0] phase,period;
     reg [14:0] addr;
     reg [7:0] bus,latch;
-    reg [8:0] actions;
+    reg [11:0] actions;
     reg [3:0] slot;
     reg [15:0] written;
     reg [13:0] top;
-    reg sample;
+    reg sample,strict;
+    reg [1:0] w0,w1,w2;
+    reg [7:0] ao_n,ao_mask,acc,acc_mask;
+    function automatic [1:0] level(input v);
+        level = v===1 ? 2 : v===0 ? 1 : 0;
+    endfunction
+    function automatic [7:0] mask(input [7:0] v);
+        for (int i=0;i<8;i=i+1) mask[i] = v[i]!==1'bx && v[i]!==1'bz;
+    endfunction
+    reg [2047:0] predicted;
     reg [7:0] m2,mode,result,known;
     reg [2047:0] status;
     string prefix,tracefile;
     initial begin
+        strict=$test$plusargs("strict");
         if (!$value$plusargs("prefix=%s",prefix)) prefix="build/candidate";
         f=$fopen({prefix,"/rom.bin"},"rb");
         if (!f || $fread(rom,f)!=32768) $fatal(1,"bad ROM");
@@ -30,10 +40,10 @@ module trace_check;
         f=$fopen(tracefile,"r");
         if (!f || !$fgets(status,f)) $fatal(1,"missing trace");
         while (!$feof(f)) begin
-            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%s\n",
+            r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,status);
-            if (r!=24 || idx!=next_idx || {~x30,key}!=profiles)
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,status);
+            if (r!=31 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
                 #1; clear=1; #2; clk=0; #2; clear=0; #2;
@@ -47,9 +57,25 @@ module trace_check;
                 $fatal(1,"profile %0d edge %0d addr %h/%h RgM %h/%h phase %d/%d period %d/%d request %b/%b events %h/%h sp %h/%h USP %b/%b",
                      profiles,idx,address,addr,rgm,latch,dut.phase,phase,dut.period,period,req,request,events,actions,sp,slot,usp,high);
             if (sample!==dut.sampled || (sample && (m2!==dut.saved_m2 ||
-                mode[4:0]!==dut.saved_mode || (dut.acc & known)!==result)))
+                mode[4:0]!==dut.saved_mode || mask(dut.saved_f)!==known || (dut.saved_f & known)!==result)))
                 $fatal(1,"P3 profile %0d edge %0d mode %h/%h F %h/%h known %h",profiles,idx,
-                       mode,dut.saved_mode,result,dut.acc,known);
+                       mode,dut.saved_mode,result,dut.saved_f,known);
+            if ((dut.ao_n & ao_mask)!==ao_n || mask(dut.ao_n)!==ao_mask)
+                $fatal(1,"P2 AO edge %0d expected %h observed %h",idx,ao_n,dut.ao_n);
+            if (mask(dut.acc)!==acc_mask || (dut.acc & acc_mask)!==acc)
+                $fatal(1,"accumulator edge %0d",idx);
+            if (w0!==level(dut.w0)) $fatal(1,"W0 edge %0d",idx);
+            if (w1!==level(dut.w1) || w2!==level(dut.w2))
+                $fatal(1,"W flags at edge %0d expected %d%d observed %b%b",idx,w1,w2,dut.w1,dut.w2);
+            predicted="step";
+            if (strict && dut.strict_memory) predicted="P2_address_and_call";
+            else if (strict && dut.strict_gap) predicted="unverified_bus_controls";
+            else if (dut.missing_m2) predicted="P4_D27_M2";
+            else if (dut.missing_stack) predicted="P6_D18_D21_unwritten";
+            else if (dut.missing_flag) predicted="P4_D5_condition";
+            else if (dut.missing_ii) predicted="unresolved_period_II";
+            if (status!="break" && status!="budget" && predicted!==status)
+                $fatal(1,"profile %0d edge %0d HDL=%0s C=%0s",profiles,idx,predicted,status);
             count=count+1;
             if (status=="step") next_idx=idx+1;
             else begin next_idx=0; profiles=profiles+1; end

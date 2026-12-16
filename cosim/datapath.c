@@ -4,6 +4,7 @@
 int main(void) {
   iskra_registers saved = {0};
   for (unsigned i = 0; i < 8192; ++i) {
+    printf("%x ",iskra_direct_commands(i & 16,i & 32,1u << (i & 15)));
     unsigned pins = i & 63, commands = (i * 197 + i / 64) & 511;
     iskra_registers r = {.rgcm = {(uint8_t)(i * 197 + i / 121), 255},
                          .w0 = 1 + ((i >> 8) & 1), .w1 = 1 + ((i >> 9) & 1),

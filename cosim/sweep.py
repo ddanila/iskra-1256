@@ -1,18 +1,46 @@
-"""Exercise each possible first latch value through the bounded control model."""
+"""Exercise first latch values, flags and partial bus inputs in both models."""
 from pathlib import Path
 import subprocess
 
 path = Path("build/sweep")
 path.mkdir(exist_ok=True)
+entries = (0, 256, 16384, 16640)
+
+
+def compare(image, strict, edges=60):
+    (path / "rom.bin").write_bytes(image)
+    trace = subprocess.run(["build/trace", str(edges), "32768", str(int(strict))],
+                           input=image, capture_output=True, check=True)
+    (path / "trace.csv").write_bytes(trace.stdout)
+    command = ["vvp", "build/trace.vvp", "+prefix=build/sweep"]
+    if strict:
+        command.append("+strict")
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode:
+        first = [image[a:a+6].hex() for a in entries]
+        raise SystemExit(f"{first} strict={strict}\n" + (result.stdout + result.stderr).decode())
+
+
 for base in range(0, 256, 4):
     image = bytearray([0x2e]) * 32768
-    for offset, address in enumerate((0, 256, 16384, 16640)):
+    for offset, address in enumerate(entries):
         image[address] = base + offset
-    (path / "rom.bin").write_bytes(image)
-    trace = subprocess.run(["build/trace", "60"], input=image, capture_output=True, check=True)
-    (path / "trace.csv").write_bytes(trace.stdout)
-    result = subprocess.run(["vvp", "build/trace.vvp", "+prefix=build/sweep"], capture_output=True)
-    if result.returncode:
-        raise SystemExit(f"first bytes {base:02x}..{base+3:02x}\n" +
-                         (result.stdout + result.stderr).decode())
-print("PASS all 256 initial latch values through stop or 60 edges")
+    compare(image, False)
+    compare(image, True)
+print("PASS all 256 initial latch values in both profiles through stop or 60 edges")
+
+# Exercise both branch polarities and a blocked M2 load.
+for op, operand in ((0x21, 0), (0x22, 255), (0x21, 1), (0x22, 128)):
+    image = bytearray([0x2e]) * 32768
+    for branch, address in zip((0x2c, 0x2d, 0x30, 0x26), entries):
+        image[address:address+4] = bytes([op, operand, branch, 0x72])
+    compare(image, True)
+
+# Feed known logical and arithmetic results into both carry outcomes.
+image = bytearray([0x2e]) * 32768
+for address, start, add in ((0, 0x21, 1), (256, 0x22, 1),
+                            (16384, 0x21, 255), (16640, 0x22, 0)):
+    image[address:address+6] = bytes([start, 0 if start == 0x21 else 255,
+                                      0x23, add, 0x2e, 0x70])
+compare(image, True, 73)
+print("PASS computed W1/W2 branches and blocked M2")

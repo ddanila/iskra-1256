@@ -17,5 +17,15 @@ int main(void) {
       if (!iskra_memory_release(&bus)) return 1;
     }
   }
+  iskra_p2_registers regs = {0};
+  for (unsigned i=0; i<9*256; ++i) {
+    unsigned lo=i%3, hi=i/3%3;
+    iskra_byte m4={i*37,i*23};
+    iskra_word mp={i*853,i*3851};
+    if (!iskra_p2_load(&regs,lo,hi,m4,mp)) return 1;
+    iskra_word y=iskra_p2_output(regs);
+    printf("%x %x %x %x %x %x %x %x\n",lo,hi,m4.value,m4.known,
+           mp.data,mp.known,y.data,y.known);
+  }
   return ferror(stdout);
 }

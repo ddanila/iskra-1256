@@ -8,7 +8,7 @@ module p3_data(input [5:0] pins,input [1:0] mux,input [7:0] m1,correction,rgcm,
     nand d2_2y3(p12,~disable_n,~dc_n,and_n,v_n);
     nand d2_1y2(p5,~disable_n,dc_n,and_n,~v_n);
     nand d2_1y1(p6,~disable_n,dc_n,~and_n,v_n);
-    nand d14b(s[0],plus_n,p12,p6);
+    nand d14b(s[0],plus_n,p12,p5);
     nand d14c(s[1],minus_n,p5,p6);
     not d8c(s[2],s[0]);
     assign s[3]=minus_n;
@@ -22,6 +22,13 @@ module p4_condition(input [15:0] d1,input w1,w2,output transfer,skip);
     wire test_n = ~((~d1[14] & w2) | (~d1[13] & w1) | (~d1[12] & ~w1));
     nand d19(transfer,test_n,d1[15]);
     assign skip=test_n & ~(d1[12] & d1[13] & d1[14]);
+endmodule
+
+// Only the PK/TAB terms. Other source requests held inactive.
+module direct_commands(input pk,tab,input [15:0] t,output [8:0] commands_n);
+    wire cm_n = ~((tab & t[1]) | (pk & t[4]));
+    wire no_n = ~((tab & t[2]) | (pk & t[4]));
+    assign commands_n = {3'b111,no_n,2'b11,cm_n,2'b11};
 endmodule
 
 // D25 and D26 outputs after the source commands have settled.

@@ -26,7 +26,7 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: cosim fetch trace-nested boot-diff cpu-coverage alu ram datapath memory
+test: cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
@@ -138,9 +138,20 @@ boot-trace: trace
 	$(PYTHON) tools/rom_map.py build/candidate/strict.csv
 
 boot-diff: boot-trace trace-diff
-	vvp build/trace.vvp +tracefile=build/candidate/strict.csv
+	vvp build/trace.vvp +strict +tracefile=build/candidate/strict.csv
 
 rom-disassembly: rom-map
 	$(PYTHON) tools/boot_report.py build/candidate/rom-map.json
 
 cpu-coverage: rom-disassembly
+
+.PHONY: branch-report instruction-map boot-long
+branch-report: rom-analysis
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/branches.c $(MACHINE) -o build/branches
+	./build/branches < build/candidate/rom.bin > build/candidate/branch-report.csv
+
+instruction-map: cpu-coverage boot-trace
+	$(PYTHON) tools/instruction_map.py build/candidate
+
+boot-long: trace
+	./build/trace 10000000 32768 1 < build/candidate/rom.bin > build/candidate/long.csv

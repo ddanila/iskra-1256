@@ -19,14 +19,18 @@ module datapath_check;
     reg [7:0] saved_ref,saved_mask;
     reg [1:0] w1_ref,w2_ref;
     integer file,i;
+    reg [8:0] direct_ref;
+    wire [8:0] direct_n;
+    direct_commands terms(i[4],i[5],16'h1 << i[3:0],direct_n);
     p3_write storage(commit,~i[4],~i[5],i[3],f,c8,saved,saved_w1,saved_w2);
     initial begin
         file=$fopen("build/datapath.txt","r");
         for (i=0;i<8192;i=i+1) begin
-            if ($fscanf(file,"%h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h\n",
-                        saved_ref,saved_mask,w1_ref,w2_ref,commands,expected4,expected1,mask,pins,mux,m1,correction,acc,w0,w1,w2,op,m2_ref,s_ref,m_ref,
-                        f_ref,c4_ref,c8_ref,eq_ref,take_ref)!=25) $fatal(1,"bad vector");
+            if ($fscanf(file,"%h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h %h\n",
+                        direct_ref,saved_ref,saved_mask,w1_ref,w2_ref,commands,expected4,expected1,mask,pins,mux,m1,correction,acc,w0,w1,w2,op,m2_ref,s_ref,m_ref,
+                        f_ref,c4_ref,c8_ref,eq_ref,take_ref)!=26) $fatal(1,"bad vector");
             #1; commit=1; #1; commit=0; #1;
+            if (direct_n!==direct_ref) $fatal(1,"source terms %0d",i);
             if ((saved & saved_mask)!==saved_ref ||
                 (w1_ref && saved_w1!==(w1_ref==2)) || (w2_ref && saved_w2!==(w2_ref==2)))
                 $fatal(1,"storage vector %0d F=%h mask=%h ref=%h W=%b%b expected=%d%d",i,

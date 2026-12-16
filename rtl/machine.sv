@@ -3,7 +3,7 @@
 module machine(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
-               output usp, output reg request, output reg [8:0] events);
+               output usp, output reg request, output reg [11:0] events);
     wire q1,q2;
     wire [1:0] phase,period;
     wire [15:0] t,u;
@@ -31,7 +31,9 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire pin5;
     and p5_d30b(pin5,p5a[4],p5a[5]);
     wire transfer_en,skip;
-    p4_condition d5(d1,1'bx,1'bx,transfer_en,skip);
+    reg w0,w1,w2,prev_literal_t1;
+    reg [7:0] ao_n;
+    p4_condition d5(d1,w1,w2,transfer_en,skip);
     wire extra_enable;
     nand p4_d23a(extra_enable,avdc_n,pin5 & d1[6],d1[3],~skip);
     nand p4_d22c(nextra,t[5],extra_enable);
@@ -60,37 +62,76 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire n208 = ~t2;
     wire req_clear_n = n208 & n106;
     wire gate = u[0] & request & q1 & ~q2;
-    wire [8:0] pulses = {carry_page,prev_n243 == 0 && n243,
+    reg sampled;
+    wire write_result = sampled & fc;
+    wire ao_load_n;
+    nand p5_d14b(ao_load_n,~pin5,u[4] & f0);
+    wire d7_n,access,access_set;
+    nand p5_d7(d7_n,~pin5,u[6]);
+    not p5_d23c(access,d7_n);
+    and p5_d24a(access_set,access,f0);
+    wire [11:0] pulses = {access_set,~ao_load_n,write_result,carry_page,prev_n243 == 0 && n243,
                          prev_n223 == 0 && n223,~n205,page_load,ap_load,
                          operand,up & ~prev_up,gate};
-    // ROM through M3, M4 and M1 under pass-through enables.
+    wire [8:0] source_pins;
+    direct_commands direct_bus(pk,tab,t,source_pins);
+    reg [8:0] commands_n;
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
-    bus_route sources(9'h1ff,~data,8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
+    bus_route sources(commands_n,sel==2 ? ~data : 8'hxx,
+                      8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
     wire [3:0] s;
     wire logic_mode,c4,c8,eq;
     reg [7:0] acc;
-    wire plus_n = ~(avdc_n & ~d1[3] & t[4]);
+    wire direct,plus_n;
+    nand d11(direct,avdc_n,p5a[3],p5a[6]);
+    wire m_cm = direct & u[4];
+    nand d28(plus_n,m_cm,avdc_n);
     p3_data path({~u[4],p5a[1],p5a[2],p5a[0],plus_n,1'b1},
-                 p3_sel,m1,8'hxx,acc,1'bx,m2,s,logic_mode,f,c4,c8,eq);
-    reg sampled;
-    reg [7:0] saved_m2;
+                 p3_sel,m1,8'hxx,acc,w0,m2,s,logic_mode,f,c4,c8,eq);
+    reg [7:0] saved_m2,saved_f;
+    reg saved_c8,saved_compare;
     reg [4:0] saved_mode;
+    wire literal = ~(&d1[3:0]);
+    wire condition = ~(&d1[14:12]);
+    wire unsupported = pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             sampled <= 0;
-            acc <= 'x;
+            commands_n <= 9'h1ff;
+            {ao_n,acc,w0,w1,w2} <= 'x;
+            prev_literal_t1 <= 0;
         end else begin
-            sampled <= operand & ~(&d1[3:0]);
-            if (operand & ~(&d1[3:0])) begin
+            if (~ao_load_n) ao_n <= m1;
+            else if (t[0] & f0 & unsupported) ao_n <= 'x;
+            prev_literal_t1 <= literal & t[0];
+            if (prev_literal_t1 & ~t[0]) w0 <= 0;
+            if (fc) commands_n <= source_pins;
+            sampled <= operand & literal & m_cm;
+            if (operand & literal & m_cm) begin
                 saved_m2 <= m2;
                 saved_mode <= {logic_mode,s};
-                acc <= f;
-            end else if (t[0] & f0 & ~pv & ~ret & (&d1[3:0]) & (&d1[15:12]))
-                acc <= 'x;
+                saved_f <= f;
+                saved_compare <= eq & ~avdc_n;
+                saved_c8 <= c8;
+            end
+            if (write_result)
+                {acc,w1,w2} <= {saved_f,saved_compare,saved_c8};
+            else if ((t[0] & f0 & unsupported) | (t[4] & fc & ~pin5))
+                {acc,w0,w1,w2} <= 'x;
         end
     end
     reg [15:0] written;
+    // Look ahead from the settled state. No trace length or C status input.
+    wire before_f0 = q1 & ~q2;
+    wire strict_memory = ~ao_load_n;
+    wire strict_gap = before_f0 & t[0] & unsupported;
+    wire missing_m2 = before_f0 & ((t[1] & (pk | tab) & (^m2 === 1'bx)) | (t[2] & tab));
+    wire missing_stack = before_f0 & t[1] & ret & ~written[sp];
+    wire start_ii = ~q1 & ~q2 & (period==1) & (phase==0);
+    wire missing_flag = start_ii & condition & (transfer_en === 1'bx);
+    wire missing_ii = start_ii & ~pv & d1[4] & d1[5] & ~literal &
+                      d1[15] & ~condition & p5b[7] & p5b[15];
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             request <= 1;
@@ -112,11 +153,11 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [2:0] selection;
     always @(posedge commit or negedge commit or posedge clear) begin
         if (clear || !commit) drive <= 0;
-        else begin drive <= pulses; selection <= sel; end
+        else begin drive <= pulses[8:0]; selection <= sel; end
     end
     wire [13:0] top = {seq.d18_19[sp],seq.d20_21[sp]};
     sequencer #(.RESET_USP(1'b0)) seq(clear,reset_key,x30_low,drive[0],drive[1],drive[3],drive[4],
                   drive[5],drive[6],drive[7],drive[8] & ~address[13],
-                  (drive[8] & address[13]),t3,selection,8'hxx,~data,
+                  (drive[8] & address[13]),t3,selection,m2,~data,
                   address,rgm,sp,usp,strobes);
 endmodule

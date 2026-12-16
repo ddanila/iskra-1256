@@ -10,7 +10,10 @@ Offsets are hexadecimal indices in the logical reader image.
 Each row describes the settled state after one half cycle, starting with
 edge zero. The events mask in machine.h identifies capture (001), count
 (002), operand sample (004), low load (008), page load (010), stack write
-(020), SP up/down (040/080) and USP update (100). A sample uses the
+(020), SP up/down (040/080), USP update (100), accumulator/flag write
+(200), low memory counter load (400) and projected access set (800).
+W columns encode unknown, low and high as 0, 1 and 2 in CSV.
+The listing renders those values as ?, 0 and 1. A sample uses the
 previous row's bus. The map compares each capture with the successor of
 the last sampled byte, wrapping only the low counter. It excludes
 intermediate mux addresses. A stop describes the first uncommitted
@@ -39,8 +42,9 @@ I.t2 address load. These are control projections. No physical trace
 verifies the mux enables, arithmetic or memory effects.
 
 The strict run stops earlier. On power it reaches the first capture
-on either bank. Reset high stops at edge 13 before the assumed 23
-data transfer. Reset low stops at edge 5 before D27 loads the counter.
+on either bank. Reset high samples 40 at edge 14, writes the
+result at 15, captures 25 at 25 and loads the low memory address
+counter at 38. The next edge needs the memory controls. Reset low stops at edge 5 before D27 loads the counter.
 See [datapath and local memory](datapath.md) for the assumptions.
 
 ## Circuit interpretation
@@ -69,3 +73,20 @@ to X9:24 and X7:30 to X9:29. These are physical pins 5 and 6.
 Consequently 21 does not select period III. The F8 projection treats
 П5 D2 outputs 7 and 15 as indirect accesses without a second AP
 increment. This leaves their data effects unresolved.
+
+
+## Diagnostic boundaries
+
+The HDL predicts the next unsupported transition from its settled
+signals. The comparison rejects an early or late stop and a wrong
+reason, except for explicit user budgets and breakpoints. The two
+models share the same drawing assumptions. Agreement does not
+verify the physical machine.
+
+`make branch-report` runs only the address projection and forks a copy
+of the machine at the first unknown conditional. Each trial sets one
+flag in that copy, runs for up to 4096 more edges and records the
+captures and next stop in branch-report.csv. On the candidate ROM,
+W2 high at 0006 returns to 0003 and W2 low continues at 0008.
+W1 low at 02CB transfers to 02FD and W1 high continues at 02CD.
+Neither experiment resolves the missing flag or selects a ROM bank.

@@ -46,6 +46,11 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
   BREAK_AT=0x2c7 to bound the experiment or stop before a capture.
 - `make boot-trace` adds a conservative trace in build/candidate/strict.csv.
   `make boot-diff` compares both runs against the reference logic.
+- `make instruction-map branch-report` separates strict and projected captures
+  in instruction-map.json and writes hypothetical branch paths to branch-report.csv.
+  The trials never change the normal execution profile.
+- `make boot-long` gives each strict run a ten-million-edge budget and stops
+  on the first missing input. The output is build/candidate/long.csv.
 - `make rom-disassembly cpu-coverage` generates capture-listing.txt and
   cpu-coverage.json under build/candidate. The listing annotates only
   captured bytes and sampled operands. A question mark means an unknown bit.

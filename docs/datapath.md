@@ -16,12 +16,17 @@ so those bits stay unknown. Correction is externally supplied and the
 fourth П3 source stays unknown.
 
 П3 D2 uses the [155 decoder pin order](https://www.ti.com/lit/ds/symlink/sn74ls156.pdf).
-D14.2 combines 221 and pins 12 and 6 for S0. D14.3 combines 217 and
+The drawing numbers the lower section Q1–Q4 and the upper section
+Q5–Q8. Q6 is pin 6 and Q7 is pin 5. The junction on Q7 feeds both
+gates. D14.2 combines 221 and pins 12 and 5 for S0. D14.3 combines 217 and
 pins 5 and 6 for S1. S2 complements S0, S3 follows 217 and D9.2
 combines 217 and 221 for M. D12 and D13 use the active-high pin
 [74181 table](https://ecelabs.njit.edu/student_resources/datas/74181.pdf).
 A takes РгСМ, B takes M2 and D12 pin 16 feeds D13 pin 7.
-The test treats 129 as the carry input and keeps it unknown until driven.
+Net 129 is the carry input. For direct literals the model clocks the
+grounded D input of П4 D33.2 when /I.t1 rises, assuming the D24
+preset terms are idle. This sets Cn low and adds one in arithmetic
+mode. Other carry presets and decimal correction remain open.
 
 During II.t1 the control projection drives the following candidate levels.
 The table reports electrical values before any instruction interpretation.
@@ -29,15 +34,15 @@ The table reports electrical values before any instruction interpretation.
 | РгМ | Low input | M | S |
 |---|---|---|---|
 | 20 | 240 | 1 | 9 |
-| 21 | 244 | 1 | B |
-| 22 | 222 | 1 | E |
+| 21 | 244 | 1 | E |
+| 22 | 222 | 1 | B |
 | 23 | 221 | 0 | 9 |
 
 The trace packs M above S in the mode field. At 02C9, 21 with the
-following byte 01 gives M2=FE. With unknown РгСМ only F bit zero is
-known in this experiment. No assumption of cleared RAM or a zero
-accumulator is required. A sampled result may enter the projected
-accumulator. Unknown side effects invalidate it.
+following byte 01 gives M2=FE. Mode E computes the physical OR.
+F[7:1] are high and F[0] copies the accumulator bit. Consequently
+the comparison needs precisely that bit from the preceding 24 8A path.
+No cleared RAM or accumulator is assumed.
 
 ## Conditions and address loads
 
@@ -58,11 +63,16 @@ condition loads the continuation byte. A known false condition advances
 past it. The model stops when the controlling flag is unknown. The
 П4 D26 path contributes to the РгСМ write, separate from D5.
 
-The original-ROM run withholds speculative W writes. Resolve the
-П5 D7/D8 and D16 timing, the П4 D33 carry controls, the D26 and
-net 234 strobes and the memory effects of 24/25 before consuming the
-projected flags. The default experiment reports AP activity through
-these gaps. The strict run stops before assuming data movement.
+For 20–23, П5 D11 and D8 enable the II.t1 transfer. П4 D28
+inhibits the plus input for the three AVDC operations. Both models
+sample at f0 and commit the saved result and flags as f0 falls
+under the D26/D29 and D18.3 interpretation. The trace compares
+the accumulator and its known mask separately from the ALU sample.
+This subset assumes idle external overrides, idle П5 D33 source
+terms and no asynchronous flag set or clear. The decoded П4 D34
+(+8) terms for TAB in I.t2 and PK in II.t1 do not establish the
+source for the first I.t2 load. A known accumulator by itself
+cannot authorize that load.
 
 ## Memory
 
@@ -86,3 +96,25 @@ bank polarity, byte sequencing, refresh and П3 D15 delays remain open.
 reads, masked data, wide and byte accesses, waits and release. The board
 check verifies connector and chip pin order independently. Firmware has
 no automatic memory transaction generator yet.
+
+
+### Processor side of the memory interface
+
+In the direct group Я experiment, П5 D14.2 pulls X9:32 low at II.t1
+f0. Backplane sheet 1 routes this to X3:31, П2 net 131. D21 and D22
+sample the eight raw M1 pins. For 25 45 the resulting value is BA.
+This only describes the low counter. It does not identify a RAM cell.
+The AP projection also evaluates the group Я input of П5 D7 (+22)
+at II.t3, followed by D23.3 and D24.1 on X10:43. This is a candidate
+set pulse on П3 X6:43. Strict execution stops after the counter load.
+
+П2 D13–D16 and D9–D12 use the [К155ХЛ1 port arrangement](https://elparts.mekweb.eu/ds/%D0%9A%D0%9C155%D0%9B%D0%9D1.pdf#page=49).
+The isolated model groups two cells per package. It applies decoded
+M4 or МП loads to РгНО and РгСО independently and retains undriven
+lanes. Electrical contention, simultaneous writes to a cell and the
+generation of those selects are outside this model.
+
+Before enabling automatic transactions, resolve П4 X8:6 to П2 X4:1
+for РгНО, the upper address and lane selects, and П3 D5 write/read
+port timing. Check X6:20 to X4:28 against the answer and D15 inhibit.
+Keep unknown addresses from modifying RAM.

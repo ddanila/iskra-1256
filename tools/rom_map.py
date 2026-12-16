@@ -32,6 +32,13 @@ def runs(rows):
             expected = (addr & 0x7f00) | ((addr + 1) & 255)
         if row.get("sample") == "1":
             current["p3_projection"] = {key: row[key] for key in ("m2", "mode", "f", "known")}
+        if flags & 2048:
+            current["access_set_edge"] = edge
+        if flags & 1024:
+            current["ao_load"] = {"edge": edge, "raw": row["ao_n"], "known": row["ao_mask"]}
+        if flags & 512:
+            current["write"] = dict(edge=edge, **{key: {"0": "?", "1": 0, "2": 1}[row[key]]
+                                                   for key in ("w0", "w1", "w2")})
         if flags & 32:
             current.setdefault("writes", []).append(
                 {"edge": edge, "sp": row["sp"], "value": row["top"]})
