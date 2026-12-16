@@ -4,6 +4,9 @@ Target a documented reference machine using the public drawings, ROM reads
 and [museum specimen](https://retro-computer.ru/Lists/ItemList/DispForm.aspx?ID=359).
 Record the physical revision of each source separately.
 
+The [boot progress snapshot](docs/progress.md) records the current
+evidence and the next circuit checks for steps 2 and 3.
+
 1. Reproduce the inventory, OCR search and ROM comparisons with make all.
 2. Extend the [initial fetch](docs/fetch.md) beyond the first period.
    Resolve the high ROM selection and compare reset and cold-start paths.

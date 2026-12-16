@@ -1,12 +1,12 @@
 # Iskra-1256
 
 Hardware reconstruction for Danila’s Archive of Computing.
-The [continuous control experiment](docs/control.md) follows the original
-ROM reads through a candidate transfer from 010B to 02C7 on Reset.
-It reaches the conditional transfer at 02CB under provisional bus assumptions.
-The [datapath and memory notes](docs/datapath.md) describe the independent
-C and Verilog tests and the stricter stopping points. Interpreter boot
-and interactive use remain open.
+**The original ROM does not boot yet.** With X1:30 high, strict execution
+stops at the first memory access on both power and Reset. The
+[boot progress snapshot](docs/progress.md) separates those stops from
+experimental reads, writes and projected branches.
+See the [control traces](docs/control.md) and [datapath and memory notes](docs/datapath.md)
+for the C and Verilog comparisons.
 See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
 ## Reproduce
