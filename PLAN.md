@@ -7,6 +7,9 @@ Record the physical revision of each source separately.
 The [boot progress snapshot](docs/progress.md) records the current
 evidence and the next circuit checks for steps 2 and 3.
 
+The [open questions](docs/open-questions.md) list each unknown with its
+drawing, candidates and the measurement that would settle it.
+
 1. Reproduce the inventory, OCR search and ROM comparisons with make all.
 2. Extend the [initial fetch](docs/fetch.md) beyond the first period.
    Resolve the high ROM selection and compare reset and cold-start paths.
@@ -27,3 +30,32 @@ evidence and the next circuit checks for steps 2 and 3.
 6. Release when a visitor can cold boot, type and complete a guided calculation
    on the CRT using original firmware. Use local media loading unless distribution
    rights are established. Defer cassette, printer, plotter and expanded memory.
+
+## Approaches under consideration
+
+Proposed in review on 2026-12-16. None is implemented. Each keeps strict
+execution unchanged and reports its results separately.
+
+- **Board netlist as the primary artifact (steps 2 and 3).** Record chips,
+  pins and nets per board and drawing variant, as KiCad schematics or a
+  table. Generate the simulation inputs from it with a small К155 library.
+  Lint every undriven input and diff variants (1) and (2). This separates
+  a pin without a drawn source from a pin not yet transcribed.
+- **Measurement request (step 2).** Send the open questions to the owners
+  of the physical boards. Prefer one logic analyser capture after power
+  and Reset over many continuity checks.
+- **Open input profile (step 2).** Add a named profile in which a К155
+  input confirmed unconnected reads high. Use it to find later stops while
+  the strict run waits for evidence.
+- **Firmware as an oracle (step 2).** Make the projected profile an explicit
+  instruction-level hypothesis model. Score each hypothesis over the whole
+  ROM: call targets on instruction boundaries, a balanced return stack,
+  coherent use of `F0`–`F7` under each address completion and plausible
+  entry code for each X1:30 level.
+- **Uninitialised RAM policy (step 3).** Choose between unknown cells and
+  several concrete seeds before the firmware's first RAM loop.
+- **Work back from the colon (step 4).** Find the code that writes the
+  colon to the БОСГИ and the П11 signals it needs.
+- **Fast core (step 5).** At about 24 edges per instruction the one-minute
+  window may need a large edge count. Plan an instruction-level core
+  checked in lockstep against the gate-level model.

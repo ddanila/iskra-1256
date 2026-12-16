@@ -143,7 +143,12 @@ delay or an installed address configuration.
 
 In boot-dependencies.json the projected 02CB branch needs W1. The
 preceding OR has raw M2=FE, leaving only accumulator bit 0 unresolved.
-The 24 8A access is a candidate producer. Establish the read path before
+The 24 8A access is a candidate producer. The captured Reset path stores
+through 25 45, 25 7F and 25 7E before this read. None of those operands
+is 8A. Interpretation: if 24 8A reads a cell written only on another
+path, bit 0 may distinguish a first Reset from a later one. Both 02CD and
+02FD would then be valid continuations, and the power path would decide
+the first. No trace supports this yet. Establish the read path before
 attributing that bit to RAM. For 0006 the preceding captures only bound
 the search for W2 because their full write controls remain unresolved.
 
