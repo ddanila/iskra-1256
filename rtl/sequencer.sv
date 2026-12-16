@@ -1,5 +1,5 @@
 // 3.055.150 (1). Strobe inputs correspond to separate settled events.
-module sequencer(input clear,reset_key,x30_low,latch,up,load_ap,load_page,
+module sequencer #(parameter RESET_USP=1'bx)(input clear,reset_key,x30_low,latch,up,load_ap,load_page,
                  write_stack,sp_up,sp_down,set_usp,clear_usp,t3,
                  input [2:0] sel, input [7:0] m2,rom_n,
                  output [14:0] address, output reg [7:0] rgm,
@@ -30,7 +30,7 @@ module sequencer(input clear,reset_key,x30_low,latch,up,load_ap,load_page,
         if (clear) page_n <= {5'b11111,~reset_key};
         else page_n <= mux_y;
     always @(posedge clear or posedge load_page or posedge set_usp or posedge clear_usp)
-        if (clear) usp <= 1'bx;
+        if (clear) usp <= RESET_USP;
         else if (set_usp) usp <= 1;
         else if (clear_usp) usp <= 0;
         else usp <= ~mux_y[5];

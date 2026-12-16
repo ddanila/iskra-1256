@@ -30,6 +30,38 @@ def check(source, root):
             yield kind, i, pin, wires[pin]
 
 
+def connections(root):
+    return {(node.get("ref"), int(node.get("pin"))): net.get("name")
+            for net in root.findall(".//net") for node in net.findall("node")
+            if node.get("ref").startswith(("D", "J", "X")) and node.get("pin").isdigit()}
+
+
+def boards(p7, p1):
+    rom = connections(p7)
+    for group in [[("X1", 30), ("D12", 1), ("J1", 1)],
+                  [("D12", 2), ("J1", 3)], [("J1", 2), ("J1", 4), ("D13", 9)]]:
+        if len({rom[node] for node in group}) != 1:
+            raise ValueError(f"broken BA14 route {group}")
+    if len({rom["J1", i] for i in (1, 2, 3)}) != 3:
+        raise ValueError("shorted BA14 jumper")
+    for pin in (31, 32):
+        if not rom["X1", pin].startswith("unconnected-"):
+            raise ValueError(f"unexpected X1:{pin} connection")
+    ram = connections(p1)
+    for bank in range(2):
+        for bit in range(16):
+            ref = f"D{13 + bank * 8 + (bit // 8) * 16 + bit % 8}"
+            expected = {13: f"~{{CS}}{bank+1}", 3: f"~{{W}}R{bit//4+1}",
+                        11: f"~{{DI}}{bit}", 12: f"~{{DO}}{bit}"}
+            for axis, pins in [("X", (8, 4, 5, 6, 7)), ("Y", (16, 1, 2, 15, 14))]:
+                expected.update({pin: f"{axis}{i}" for i, pin in enumerate(pins, 1)})
+            for pin, net in expected.items():
+                if ram[ref, pin] != net:
+                    raise ValueError(f"{ref}:{pin} expected {net}, got {ram[ref, pin]}")
+
+
 if __name__ == "__main__":
     for kind, i, pin, wire in check(FIRMWARE.read_text(), ET.parse(sys.argv[1])):
         print(f"{kind[0]}{i:<2} X1:{pin} {wire}")
+    boards(ET.parse(sys.argv[1]), ET.parse(sys.argv[2]))
+    print("PASS П7 v3 J1 and П1 K507RU1 array")

@@ -15,7 +15,19 @@ i_t1_n,X9:46/146,X11:48/42,modeled
 i_t1_f0_n,X7:6/106,X11:7/38,modeled
 ap_up,X8:7/207,X12:7/33,hypothesis
 rom_set_n,X7:27/127,X12:13/20,external
-rom_clear_n,X10:8/208,X12:10/21,external
-page_write,X7:33/133,X11:33/28,external
-ap_write,X8:8/208,X12:11/34,external
-stack_write,X10:5/205,X12:6/30,external
+rom_clear_n,X10:8/208,X12:10/21,hypothesis
+page_write,X7:33/133,X11:33/28,hypothesis
+ap_write,X8:8/208,X12:11/34,hypothesis
+stack_write,X10:5/205,X12:6/30,hypothesis
+pk_n,X8:28/228,X6:27/227 X10:28/228,modeled
+p4_130,X7:30/130,X9:29/129,hypothesis
+arithmetic,X10:31/231,X6:31/231,modeled
+period_hold,X10:34/234,X6:34/234,external
+group_ya_n,X10:11/211,X8:12/212,hypothesis
+pv,X10:24/224,X8:18/218 X12:21/17,hypothesis
+return,X8:37/237,X12:39/18,hypothesis
+usp,X8:35/235,X12:24/19,hypothesis
+stack_down,X8:43/243,X12:41/32,hypothesis
+stack_up,X8:22/222,X12:23/31,hypothesis
+p5_223,X10:23/223,X12:26/25,hypothesis
+p5_207,X10:7/207,X12:8/24,hypothesis

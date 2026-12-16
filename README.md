@@ -1,10 +1,11 @@
 # Iskra-1256
 
-Hardware reconstruction for Danila’s Archive of Computing. The [first fetch experiment](docs/fetch.md) compares C and Verilog through
-one timing period using the original ROM reads. The page register, return
-stack and keyboard also have separate component tests. Interpreter boot
-and interactive use remain open. See [board evidence](docs/p6.md)
-and [release criteria](PLAN.md).
+Hardware reconstruction for Danila’s Archive of Computing.
+The [continuous control experiment](docs/control.md) follows the original
+ROM reads through a candidate transfer from 010B to 02C7 on Reset.
+The ALU and RAM array have separate C and Verilog models. The keyboard
+has a C component test. Interpreter boot and interactive use remain open.
+See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
 ## Reproduce
 
@@ -38,6 +39,11 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
   build/candidate/fetch.csv. The experiment stops after the first
   period decision. Its external control assumptions are listed in
   [the circuit notes](docs/fetch.md).
+- `make trace-diff rom-map` compares settled states and produces
+  build/candidate/trace.csv and rom-map.json. Set EDGES=120 or
+  BREAK_AT=0x2c7 to bound the experiment or stop before a capture.
+- `make alu ram` checks the arithmetic and storage components.
+  `make test` also exercises synthetic calls and all initial РгМ bytes.
 - `make steps` compares the timing network and externally driven
   sequencer. `make signals` checks the connector map.
 - `make probe` produces build/candidate/decode.csv for both X1:30 levels.

@@ -38,7 +38,7 @@ and net conflicts. This cannot verify handwriting or board revision.
   pp. 2–3. The second pin label is faint. We read pins 11 and 9
   as QB and QC. The reference cycles through 0,1,2,4,5,6. The C
   model retains only the two observed bits. Falling QC clocks D31 and
-  D30 together. The D23/D24 network uses 105, 221, 231 and 234.
+  D30 together. The D23/D24 network uses 105, 227, 231 and 234.
   Only 105 can change the outcome from period I. Unknown pins are
   retained in Verilog and evaluated over all completions in C.
 * П4 D2 and П5 D4 decode phase plus four times period with both enables
@@ -91,9 +91,6 @@ For page writes the model samples D1–D6 at net 28. Select 7 takes
 exercise externally ordered stack and page operations independently of
 the fetch experiment.
 
-The trace stops after 12 half cycles. Before extending it, resolve П4
-D23.2's other inputs, П6 D31 load and clear, the 137–139 selection
-network and strobes 20, 21, 28, 30–32 and 34. Check D15 against the
-ROM response. Capture the first nonsequential address only when all
-controls that could change it are accounted for. A repeated period I
-alone cannot establish a second fetch or an instruction boundary.
+The isolated fetch test ends after 12 half cycles. The [continuous
+experiment](control.md) drives a subset of the remaining inputs and
+tracks subsequent captures separately from bus address changes.
