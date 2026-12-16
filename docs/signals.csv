@@ -1,0 +1,21 @@
+signal,driver,receivers,status
+phase0,X6:9/209,X8:9/209 X10:9/209 X12:14/41,modeled
+phase1,X6:10/210,X8:10/210 X10:10/210,modeled
+period0,X6:11/211,X8:11/211 X10:12/212,modeled
+period1,X6:15/215,X8:16/216 X10:16/216,modeled
+inhibit,X6:18/218,X8:17/217 X10:18/218,hypothesis
+f0,X6:36/236,X8:38/238 X10:36/236 X12:35/40,modeled
+t3,X5:8/108,X7:8/108 X9:10/110 X11:10/35,hypothesis
+group_k_n,X9:5/105,X7:5/105 X11:6/22,modeled
+group_a_n,X9:26/126,X7:26/126,modeled
+group_pm_n,X9:43/143,X7:45/145,modeled
+group_b_n,X9:47/147,X7:47/147 X11:45/26,modeled
+cycle_n,X7:9/109,X5:5/105 X11:5/43,modeled
+i_t1_n,X9:46/146,X11:48/42,modeled
+i_t1_f0_n,X7:6/106,X11:7/38,modeled
+ap_up,X8:7/207,X12:7/33,hypothesis
+rom_set_n,X7:27/127,X12:13/20,external
+rom_clear_n,X10:8/208,X12:10/21,external
+page_write,X7:33/133,X11:33/28,external
+ap_write,X8:8/208,X12:11/34,external
+stack_write,X10:5/205,X12:6/30,external

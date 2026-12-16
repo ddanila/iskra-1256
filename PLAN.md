@@ -5,7 +5,8 @@ and [museum specimen](https://retro-computer.ru/Lists/ItemList/DispForm.aspx?ID=
 Record the physical revision of each source separately.
 
 1. Reproduce the inventory, OCR search and ROM comparisons with make all.
-2. Resolve the high ROM selection and compare reset and cold-start paths.
+2. Extend the [initial fetch](docs/fetch.md) beyond the first period.
+   Resolve the high ROM selection and compare reset and cold-start paths.
    Map П4/П5 controls to П6 strobes, page register, return stack and mux
    selectors. Trace unknown transitions to the drawing before assigning
    instruction lengths or mnemonics. Stop on unresolved controls.
@@ -13,7 +14,9 @@ Record the physical revision of each source separately.
    against independent HDL at each settled transition. Diagnose the first
    divergence. Validate boot with 4 KiB RAM and the factory tests in
    Документация/Комплект контрольных тест-программ.djvu.
-4. Connect the 007-30 and БОСГИ-1024, verify glyph sources and compare a
+4. Connect the 007-30 and БОСГИ-1024. Check for the upper-left colon
+   and cursor after power and initial Reset within the manual's one-minute
+   window (processor manual p. 36). Verify glyph sources and compare a
    calculation with the documented results. Keep unavailable devices idle.
 5. Register a DAC session only once execution is meaningful. Add bounded
    steps, observation, native/WASM parity, power/reset and focus-loss tests.

@@ -22,3 +22,31 @@ module control(input [7:0] rgm, input [3:0] strobe, output [79:0] lines);
                          first[0],first[1],first[2],first[3], 4'b0};
     assign lines = {p4_d1,p4_d3,p5_d1,p5_d2,p5_d3};
 endmodule
+
+// P5 group outputs and P4 D12. d1/d3 matrices are asserted-high masks.
+module cycle_pin(input [7:0] rgm, input [79:0] lines, output cycle_n);
+    wire [15:0] d1,d3,a,b,c;
+    assign {d1,d3,a,b,c} = ~lines;
+    wire k1,k2,k3,k,grp,pm,local789,local_n;
+    nand g1(k1,c[6],c[7]);
+    nand g2(k2,c[4],c[5]);
+    nand g3(k3,~k1,~k2,c[10],c[11]);
+    not g4(k,k3);
+    wire na,npm;
+    nand g5(na,b[12],b[10],b[14]);
+    not g6(grp,na);
+    nand g7(npm,b[6],b[13]);
+    not g8(pm,npm);
+    wire [3:0] d5;
+    for (genvar n=0;n<4;n=n+1) begin: section2
+        assign d5[n] = rgm[4] | rgm[5] | (rgm[7:6] != n);
+    end
+    wire both,grb;
+    and g9(both,d5[1],d5[2]);
+    and g10(grb,both,d5[3]);
+    nand d17c(local789,d1[7],d1[8],d1[9]);
+    not d6c(local_n,local789);
+    wire y;
+    nand d12(y,local_n,grp,grb,d3[10],d3[4],d3[12],pm,k);
+    not inv(cycle_n,y);
+endmodule

@@ -2,7 +2,7 @@ PYTHON ?= python3
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
-all: inventory schematic-index probe keyprobe cosim
+all: inventory schematic-index probe keyprobe cosim fetch
 
 sources:
 	git submodule update --init --depth 1
@@ -26,12 +26,11 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test:
+test: cosim fetch
 	$(PYTHON) -m unittest discover -s tests -v
-	$(MAKE) cosim
 
 CORE ?= third_party/dac-emulation/machines/iskra1256
-cosim:
+cosim: steps
 	mkdir -p build
 	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/vectors.c $(CORE)/p6.c $(CORE)/decode.c -o build/vectors
 	./build/vectors > build/vectors.txt
@@ -55,3 +54,23 @@ board-check:
 keyprobe: rom-analysis
 	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/keyprobe.c $(CORE)/keyboard.c -o build/keyprobe
 	./build/keyprobe < build/candidate/rom.bin
+
+.PHONY: steps
+SEQUENCER = $(addprefix $(CORE)/,timing.c sequencer.c decode.c p6.c)
+steps:
+	mkdir -p build
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/steps.c $(SEQUENCER) -o build/steps
+	./build/steps > build/steps.txt
+	iverilog -g2012 -Wall -s step_check -o build/steps.vvp rtl/*.sv cosim/step_check.sv
+	vvp build/steps.vvp
+
+.PHONY: fetch
+fetch: rom-analysis signals
+	$(CC) -std=c11 -Wall -Wextra -Werror -I$(CORE) cosim/fetch.c $(CORE)/fetch.c $(SEQUENCER) -o build/fetch
+	./build/fetch < build/candidate/rom.bin > build/candidate/fetch.csv
+	iverilog -g2012 -Wall -s fetch_check -o build/fetch.vvp rtl/*.sv cosim/fetch_check.sv
+	vvp build/fetch.vvp
+
+.PHONY: signals
+signals:
+	$(PYTHON) tools/signals.py

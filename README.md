@@ -1,8 +1,9 @@
 # Iskra-1256
 
-Hardware reconstruction for Danila’s Archive of Computing. The first working
-components cover the low ROM address counter, П4 and П5 decoding and the keyboard. No interpreter
-boot or interactive session is available. See [board evidence](docs/p6.md)
+Hardware reconstruction for Danila’s Archive of Computing. The [first fetch experiment](docs/fetch.md) compares C and Verilog through
+one timing period using the original ROM reads. The page register, return
+stack and keyboard also have separate component tests. Interpreter boot
+and interactive use remain open. See [board evidence](docs/p6.md)
 and [release criteria](PLAN.md).
 
 ## Reproduce
@@ -33,6 +34,12 @@ make viewer         # original interactive viewer at http://127.0.0.1:8081
   Address and data bit lists map each output bit to a source bit, low first.
   For example `--data-bits 1,0,2,3,4,5,6,7` swaps D0 and D1.
   Permuted outputs use build/experiment, separate from build/candidate.
+- `make fetch` traces power and Reset at both X1:30 levels in
+  build/candidate/fetch.csv. The experiment stops after the first
+  period decision. Its external control assumptions are listed in
+  [the circuit notes](docs/fetch.md).
+- `make steps` compares the timing network and externally driven
+  sequencer. `make signals` checks the connector map.
 - `make probe` produces build/candidate/decode.csv for both X1:30 levels.
   Each row predicts the strobes **if** that byte enters РгМ. This sequential
   sweep does not distinguish code, operands or tables.
