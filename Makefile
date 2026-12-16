@@ -251,3 +251,7 @@ startup-check: startup netlist-check
 	vvp build/startup.vvp
 
 boot-progress: startup-check
+
+.PHONY: p7-reconstruct
+p7-reconstruct:
+	$(PYTHON) tools/p7.py $(if $(DONOR),--donor "$(DONOR)")

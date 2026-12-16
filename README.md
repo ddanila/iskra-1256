@@ -12,6 +12,8 @@ The C and Verilog models agree through RAM clearing and sizing. Power
 then reaches a suspect mirrored П7 region at `216A`. An independent
 16 KiB reader file can be tested with `make boot P7=/path/to/read.bin`.
 
+Run `make p7-reconstruct` to export [sparse П7 images and test D6 placement](docs/p7.md).
+
 Run `make hypothesis-report` for the [original-ROM trials, firmware map
 and hardware capture procedure](docs/boot-trials.md). Use `make k-diff`
 for the generated group K gate comparisons.

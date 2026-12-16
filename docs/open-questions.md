@@ -28,12 +28,13 @@ addresses come from `make boot-progress` at the revisions named in the
 | 16 | Other effects of page operation 31 | П4 D3 pin 10, П6 D16 | USP alone or additional data effects | Trial at 1E90 | Verify bus and destination strobes |
 | 17 | Conflicting instruction boundaries | Projected 0100 walk at 112A, 112B, 178C | Inferred lengths, speculative paths or overlapping code | Bank comparison | Check predecessor arcs against fetches |
 | 18 | Power entry C0 | П6 group B and source commands | Unverified data controls | X1:30 low at 4000 | Observe bus during first I.t2 |
-| 19 | A6 mirror in 2000–23FF | П7 v3 X1:22, D2 pins 3/4, D6 pin 20 | Local fault, read error or intentional duplication | Original power 216A and Reset 23E3 | Compare independent 16 KiB reads and check A6 pairs |
+| 19 | A6 mirror in 2000–23FF | П7 v3 X1:22, D2 pins 3/4, D6 pin 20 | Reported hardware fault, [512 bytes absent](p7.md) | Original power 216A and Reset 23E3 | Obtain independent D6 contents and compare surviving bytes |
 | 20 | Idle accumulator load | П4 D26/D29 nets 144, 07 and П3 shift registers | Entry, conditional and post-store clock | Known data in RAM clear loop | Observe parallel load and ALU function at each edge |
 | 21 | K1 writeback | П5 D20.2, D32, П4 D14/D34 | Retain AO and write modified accumulator | Loop count at 0006 | Observe second write to 0008 and W2 |
 | 22 | Missing memory response | П3 D15, П2 MP and answer pins | Timeout with released high data, indefinite wait or other bias | FF00 down to 1F00 | Measure call and reply when expansion is absent |
 | 23 | B addressing | П6 D1–D8 pin 13, П5 group B | Four low bits and released upper inputs | 8D and CD at memory sizing | Confirm omitted inputs and direction |
 | 24 | E4 and 41 effects | П5 D2 and group B | Unknown data controls, possibly wrong path | 2A20 and 174C after suspect fetches | Recheck reachability with independent П7 read |
+| 25 | Surviving D6 half | П7 v3 D6 pin 20 | Reader A6 low favored by branch distances, physical level unconfirmed | Placement of all eight gaps | Check an independent read against both placements |
 
 ## One capture that would settle several rows
 
