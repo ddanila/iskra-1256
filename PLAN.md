@@ -25,9 +25,9 @@ drawing, candidates and the measurement that would settle it.
    divergence. Validate boot with 4 KiB RAM and the factory tests in
    Документация/Комплект контрольных тест-программ.djvu.
 4. Connect the 007-30 and БОСГИ-1024. Check for the upper-left colon
-   and cursor after power and initial Reset within the manual's one-minute
-   window (processor manual p. 36). Verify glyph sources and compare a
-   calculation with the documented results. Keep unavailable devices idle.
+   and cursor using the [documented startup procedures](docs/museum.md).
+   Test ЛИСТ for 2912 free bytes, figure 5 for 302.91608 and keyboard
+   RESET for retention. Verify glyph sources. Keep unavailable devices idle.
 5. Register a DAC session only once execution is meaningful. Add bounded
    steps, observation, native/WASM parity, power/reset and focus-loss tests.
    Keep the model master in 3d-models and pin a tested worker build in DAC.

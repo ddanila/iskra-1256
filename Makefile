@@ -26,7 +26,7 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
+test: keyprobe boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
@@ -255,3 +255,7 @@ boot-progress: startup-check
 .PHONY: p7-reconstruct
 p7-reconstruct:
 	$(PYTHON) tools/p7.py $(if $(DONOR),--donor "$(DONOR)")
+
+.PHONY: museum
+museum:
+	$(PYTHON) tools/museum.py $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")

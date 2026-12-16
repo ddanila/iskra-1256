@@ -1,0 +1,100 @@
+# 1982 museum reference
+
+The [museum entry](https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982)
+is item 359, serial record 217 (20906). The museum marks it nonworking.
+Use the photographs for appearance and revision comparisons. Use the
+manuals for expected behavior. The catalog covers several executions
+and does not establish the version of the reader dumps.
+
+## Local archive
+
+`make museum` downloads 253 photographs, 12 PDFs and 10 cover GIFs to
+`build/retro/`. Open `index.html` there. `manifest.json` records source
+URLs, titles, byte lengths and SHA-256 digests. The item file and
+external link lists were empty. The four related exhibits are separate
+catalog entries. The archive covers the 1982 entry only.
+
+`make museum OCR=1` also uses Poppler and Tesseract with Russian language
+data. Pass `TESSDATA=/directory/containing/traineddata` for a local model.
+Search `build/retro/text/<id>-<scan>.txt` for individual pages. OCR of
+tables, circuit labels, two-page spreads and microfilm is unreliable.
+Verify against the PDFs. The current archive contains 605 scanned pages.
+The script reuses cached metadata and originals. Move the archive aside
+before refreshing it. The museum retains its photo credits.
+
+## Checks for the original firmware
+
+1. **Start.** Factory tests 1.2.3–1.2.7 (9.pdf, scan 4) specify all
+   rear mode keys released, power on, wait one minute, then press front
+   НУ. Processor manual §12.3 gives a separate readiness check within a
+   minute of power and initial setup. Keep both procedures distinct from
+   the existing unattended power experiment. The programming appendix
+   (681.pdf, scans 4–6, §§2.1.3 and 2.2) shows a colon in the upper left
+   and an underline cursor in the next cell. It documents 16 rows of 64
+   symbols and a smaller 8 by 32 mode. Start with 16 by 64.
+2. **Check free memory.** With no program, press ЛИСТ (S81, code 50 hex).
+   Look for `СВОБОДНАЯ ПАМЯТЬ = 2912` and another prompt. The factory
+   test gives the following values. They imply 1,184 bytes unavailable
+   at every size. This arithmetic does not identify their allocation.
+   The raw П7 bytes at `0512–0522` encode the label through the equals
+   sign without a space before it. Trace the reader of that string once
+   execution reaches the keyboard handler. Test 7 (9.pdf scan 10) also
+   checks the installed capacity by program.
+3. **Calculate.** Follow 681.pdf printed p. 12, fig. 5. Enter
+   `36*8.25+35 SQR⇒A00`, then ПУСК. SQR applies to 35. Expect
+   `= 302.91608` and a new prompt. Use the SQR legend on S44 with
+   НИЖНИЙ РЕГИСТР held, then release it. The spacing in the figure
+   separates tokens. The probe assumes no explicit space key.
+4. **Keyboard RESET.** With a stored program and known data, press
+   the keyboard's separate RESET (S108). According to §2.2.5 it stops
+   computation and I/O, resets attached devices, unlocks the keyboard,
+   clears the display and restores the prompt while retaining program
+   and data. Verify retention by listing the program and checking its
+   data. Trace how both buttons reach the hardware before assigning
+   either procedure to a specific emulator reset path.
+
+| Installed KiB | 4 | 8 | 16 | 32 | 48 | 64 |
+|---|---:|---:|---:|---:|---:|---:|
+| Free bytes | 2912 | 7008 | 15200 | 31584 | 47968 | 64352 |
+
+`make keyprobe` tests the selected 007-30 execution 1 with the C device.
+It checks ЛИСТ and the example including the shifted key and ПУСК,
+and verifies the label and SQR (`0324`) in the pinned ROM. These are
+host checks. Display output and execution of the example remain pending.
+
+## Document inventory
+
+IDs are local filenames and museum DocumentList IDs. Scan numbers count
+PDF pages from one. Some scans include two printed pages.
+
+| ID | Scans | Evidence and use |
+|---|---:|---|
+| 1 | 17 | Passport, configurations and supplied equipment. Check the execution before inferring attached hardware. |
+| 2 | 13 | System operating manual. §11 links setup to the factory diagnostics. |
+| [3](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3) | 23 | Processor, §12.3 initial setup and §14 failure symptoms. Matches the existing manual digest. |
+| [4](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=4) | 7 | 015-93-П memory interface, §§3.1–3.2 and 3.13–3.17. 4096 eight-bit words, inverted address and data, active-low call and reply, 450–550 ns reply delay. |
+| [5](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5) | 13 | 007-30, appendix 1 pp. 16–19. Key legends vary by execution. Matches the existing keyboard PDF. |
+| 6 | 12 | 015-30 interface for DARO 1154 printing. Peripheral handshake reference. |
+| 7 | 27 | 015-12 interface for the Н306 plotter and coordinate equipment. |
+| 8 | 16 | Program library. Vector operations and quadratic equations supply later arithmetic cases. |
+| [9](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=9) | 37 | Factory tests Д15. Scans 4, 10 and 12–13 cover startup, capacity and keyboard checks. The test listings target the interpreter. |
+| [153](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=153) | 349 | ТУ 25-01.1125-79 and changes. Scan 10 §1.2.2 gives 4 KiB minimum. Check amendment dates when comparing hardware. |
+| [681](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681) | 89 | Programming appendix. Startup, editing, calculation, display and free memory (§10.4). |
+| [920](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=920) | 2 | 3.061.014 Э3 memory schematic associated with 015-93-П. |
+
+## Physical evidence and recovery limits
+
+The archive groups 6 general views, 27 system unit, 66 processor board,
+13 interface board, 23 monitor, 19 display board, 32 power supply,
+12 tape, 47 keyboard and 8 miscellaneous photos. Use
+[700](https://retro-computer.ru/photo/ISKRA1256_1982/ISKRA1256_1982-700.jpg)
+for the key layout and separate RESET. Photograph
+[228](https://retro-computer.ru/photo/ISKRA1256_1982/ISKRA1256_1982-228.jpg)
+shows КР556РТ4 packages. Document 4 describes 256 × 4 PROMs of this type.
+Do not assign those timings or contents to the reconstructed П7 v3
+D6 without a verified mapping. The photos show package markings only.
+
+No binary dump, D6 byte listing or usable D6 checksum was identified.
+The catalog has a separate related [Iskra 1256](https://retro-computer.ru/home.aspx#/item/ISKRA1256)
+record with six documentation titles including БОСИ-1024, but those
+records returned no attached files. The [512 missing bytes in П7](p7.md) remain.

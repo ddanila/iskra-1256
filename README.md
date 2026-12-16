@@ -19,6 +19,8 @@ and hardware capture procedure](docs/boot-trials.md). Use `make k-diff`
 for the generated group K gate comparisons.
 See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
+Run `make museum` for the [1982 archive, factory checks and guided calculation](docs/museum.md).
+
 ## Reproduce
 
 Use Git, Make, Python 3.11+ with venv, a C11 compiler and Icarus Verilog.

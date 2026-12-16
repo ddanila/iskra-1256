@@ -35,6 +35,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 23 | B addressing | П6 D1–D8 pin 13, П5 group B | Four low bits and released upper inputs | 8D and CD at memory sizing | Confirm omitted inputs and direction |
 | 24 | E4 and 41 effects | П5 D2 and group B | Unknown data controls, possibly wrong path | 2A20 and 174C after suspect fetches | Recheck reachability with independent П7 read |
 | 25 | Surviving D6 half | П7 v3 D6 pin 20 | Reader A6 low favored by branch distances, physical level unconfirmed | Placement of all eight gaps | Check an independent read against both placements |
+| 26 | Front НУ and keyboard RESET | 007-30 S108 and processor initial setup | Separate controls, routing into the CPU unresolved | [Retention and readiness](museum.md) | Trace both lines and compare memory after each |
+| 27 | Museum memory revision | 015-93-П 3.061.014 Э3 and processor photo 228 | Relationship to П7 v3 unknown | Applicability of PROM timings and labels | Identify connector, selection and chip organization before mapping |
+| 28 | ЛИСТ and SQR handling | 007-30 execution 1, appendix 1 | Key codes checked, token and display path pending | П7 0512 and 0324 | Trace key reads, string fetches and output for the [factory checks](museum.md) |
 
 ## One capture that would settle several rows
 
