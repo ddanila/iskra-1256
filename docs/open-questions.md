@@ -38,12 +38,18 @@ addresses come from `make boot-progress` at the revisions named in the
 | 26 | Front НУ and keyboard RESET | 007-30 S108 and processor initial setup | Separate controls, routing into the CPU unresolved | [Retention and readiness](museum.md) | Trace both lines and compare memory after each |
 | 27 | Museum memory revision | 015-93-П 3.061.014 Э3 and processor photo 228 | Relationship to П7 v3 unknown | Applicability of PROM timings and labels | Identify connector, selection and chip organization before mapping |
 | 28 | ЛИСТ and SQR timing | 007-30 execution 1, appendix 1 | [Functional results](functional.md) match, electrical timing unverified | П7 0512 and 0324 | Compare key and display bus captures |
-| 29 | D6 setup side effects | П7 v3, 216A and 23E3 | Return only in functional model | Reset retention, allocation | Read independent D6 or compare RAM before and after each call |
+| 29 | D6 setup side effects | П7 v3, 216A and 23E3 | Provisional tail copy and program start restore | Reset retention, allocation | Read independent D6 or compare RAM before and after each call |
 | 30 | D6 line number and transfer cleanup | П7 v3, 2049 and 204A | Provisional returns | Longer programs and other devices | Check large statement numbers and transfer state against a healthy machine |
 | 31 | Interpreter boundaries and output | П7 v3, 207E, 20ED, 21xx and 23xx | [Reconstructed fragments](functional.md) | Untested language paths | Compare an independent read and trace branches on the factory tests |
 | 32 | Register windows and return stack | П6 and П1/П2 | B at 18h, R at 20h, 16 circular slots | Functional and edge model agreement | Trace physical address lines and nested calls |
 | 33 | Decimal digit carries | П3, operations 35 and 36 | Borrow sampled by alignment | Decimal precision outside examples | Compare digit loops and flag transitions with the ALU |
 | 34 | Device re-selection | П11 and 007-30 | Ready key survives repeated read, device 5 responds immediately | Interrupt and display timing | Capture command D, poll and command 9 transactions |
+| 35 | КЛАВ input compilation | Д15 scan 12, П7 v3 | ВВОД М(,,,СА00,1) reaches 2140 | Keyboard test blocked before input | Trace optional parameter flags into 3759 against a working read |
+| 36 | Negative index | П7 v3, 20A3 to 20FB | Decrement И00 below zero in ЦИКЛ | Unknown error or exit path | Compare with А00 loop and hardware error code |
+| 37 | Editor and compiler side effects | П7 v3, 216A, 22xx, 23F9 | Д15 test 4 passes, 23F9 returns immediately | Other lengths, storage limits and diagnostics | Compare program pointers and stack before and after each edit |
+| 38 | Display controls and time | Д15 tests 3, 6 | Counts, patterns and bell codes observed | Wrap, cursor, sound and elapsed time uncertain | Capture both modes and measure the 20 counts |
+| 39 | Community string input | 99 Bottles line 19 | Empty quoted assignment gives error 1 | Original syntax and zero step unconfirmed | Compare single statements on hardware |
+| 40 | Legendre input variable | Д14 §2.11 | А00 assigned, И00 read | Printed example hides discrepancy | Compare independent printing or errata |
 
 ## One capture that would settle several rows
 

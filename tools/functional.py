@@ -11,20 +11,34 @@ OUT = ROOT / "build/functional"
 FRAGMENTS = {
     0x2049: "3b",                 # exit digit conversion for small line numbers
     0x204a: "3b",                 # unresolved post-transfer setup
+    0x204b: "11 f9 31 16 dc 31 16 dc 11 f9 11 f9 2f 7e",  # skip header to first iteration
+    0x207b: "2f 4b",  # enter ЦИКЛ
     0x207e: "31 18",              # surviving 2080 completes call to 180d
+    0x20c0: "31 16 dc 31 16 32 82 21 40 2c d7 82 24 56 21 80 2c d7 31 16 e5 2f 7e 11 f9 11 f9 2f 7e",  # compare to limit, follow exit or repeat
+    0x20ea: "31 1d 1b",  # direct subroutine
     0x20ed: "14 16",              # PRINT dispatch to formatter
-    0x216a: "3b",                 # unresolved setup
+    0x20ef: "31 1c da 31 1c da",  # computed branch or subroutine
+    0x216a: "86 f0 8c f4 24 5b 70 20 00 2c 84 24 5c 40 20 00 2c 84 02 e4 3f",  # copy edited tail back via 2184
     0x217f: "86",                 # load R6 before C7 80 CB 3B
     0x21c0: "25 47 31 0f e0 2f 9a", # finish line insertion and re-prompt
     0x21c7: "8a cd 8c f7 31 15 1d", # immediate cursor from RA:RC, set RF
-    0x21d1: "8d 4a 20 00 2c e5 b7 4c 20 00 2c e5 31 01 cc", # end check
+    0x21ce: "31 11 b6",  # return from subroutine
+    0x21d1: "8d 4a 20 00 2c e5 b7 4c 20 00 2c e5 2f ec", # end check
     0x21e2: "31 01 cc",           # warm prompt after diagnostic
-    0x21e5: "22 88 cf 31 15 27",  # reset RF for next statement
+    0x21e5: "02 c0",  # next statement
+    0x21e7: "02 c7 2f a6",  # edit entry from 00A2
+    0x21ec: "24 4a 20 ef 2c ce 31 01 cc",  # check subroutine stack before warm prompt
     0x21f5: "31 01 6b 2f 9a",     # command dispatch
+    0x22c0: "f4 6c 25 60 31 15 1d",  # initialize expression
+    0x22c7: "31 1a 00 31 17 e3 24 7e 25 60 6c 25 53 6c f7 6c e3 31 1a d4 31 0c 0c 3b",  # redisplay line for editing and resume input
+    0x22e4: "b4 cc b0 c6 3b",  # restore end and workspace
+    0x22f3: "b1 42 c1 b1 42 c0 3b",  # count remaining characters for delete
     0x2340: "10 c2 11 44 b1 68 2e 4a 2f 40 3b", # buffered output loop
-    0x23e3: "3b",                 # unresolved reset setup
+    0x23c7: "0b eb 3b",           # consume next input key after closing quote
+    0x23e3: "01 6a 25 37 24 50 25 38 3b",  # restore pending lines and program start
     0x23ec: "31 11 aa 2f 40",     # select output device
     0x23f5: "1d a7 3b",           # restore program cursor before buffer reset
+    0x23f9: "3b",                 # provisional return from 3860 during compilation
 }
 
 

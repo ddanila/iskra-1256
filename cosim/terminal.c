@@ -1,9 +1,13 @@
-/* Native functional runner. stdin accepts 007-30 key codes as hex, stdout
- * contains only bytes the firmware sent to device 5 with command 9. */
+/* Native functional runner. stdin accepts 007-30 hex contacts. A suffix
+ * +N presses ОСТАН after N displayed bytes following this contact.
+ * stdout contains only bytes the firmware sent to device 5, command 9. */
 #include "functional.h"
+#include "screen.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+enum { BUDGET = 20000000, HISTORY = 128 };
 
 static int load(const char *path, uint8_t *bytes) {
   FILE *f = fopen(path, "rb");
@@ -12,6 +16,25 @@ static int load(const char *path, uint8_t *bytes) {
   if (!ok) fprintf(stderr, "%s must have 16384 bytes\n", path);
   fclose(f);
   return ok;
+}
+
+static void press(iskra_keyboard *keys, unsigned key) {
+  unsigned contact = 1 + (key & 127);
+  if (key & 128) iskra_contact(keys, ISKRA_SHIFT, true);
+  iskra_contact(keys, contact, true);
+  iskra_contact(keys, contact, false);
+  if (key & 128) iskra_contact(keys, ISKRA_SHIFT, false);
+}
+
+typedef struct {
+  uint64_t step;
+  uint16_t pc;
+  uint8_t acc, w1, w2, page, sp;
+} sample;
+
+static void record(FILE *file, const uint8_t *rom, sample s) {
+  fprintf(file,"%" PRIu64 ",%04x,%02x,%02x,%d,%d,%02x,%d\n",
+          s.step,s.pc,rom[s.pc],s.acc,s.w1,s.w2,s.page,s.sp);
 }
 
 int main(int argc, char **argv) {
@@ -23,35 +46,64 @@ int main(int argc, char **argv) {
   FILE *trace = path ? fopen(path, "w") : NULL;
   if (path && !trace) { perror(path); return 2; }
   if (trace) fputs("step,pc,op,a,w1,w2,page,sp\n",trace);
-  uint64_t start = 0;
+  bool tail = getenv("ISKRA_TAIL") != NULL;
+  sample recent[HISTORY];
+  uint64_t start = 0, count = 0;
+  const char *frames_path = getenv("ISKRA_FRAMES");
+  FILE *frames = frames_path ? fopen(frames_path, "wb") : NULL;
+  if (frames_path && !frames) { perror(frames_path); return 2; }
+  iskra_screen screen;
+  iskra_screen_init(&screen);
+  unsigned until_stop = 0;
+  unsigned emitted = 0;
+  bool stopping = false;
+  int status = 1;
   for (;;) {
     iskra_functional_result result;
-    if (m.instructions - start >= 5000000) result = ISKRA_F_LIMIT;
-    else if (trace) {
-      if (m.pc < 16384 && valid[m.pc])
-        fprintf(trace,"%" PRIu64 ",%04x,%02x,%02x,%d,%d,%02x,%d\n",
-                m.instructions,m.pc,rom[m.pc],m.acc,m.w1,m.w2,m.page,m.sp);
+    if (stopping && m.keys.armed) {
+      press(&m.keys, 0x4e);
+      stopping = false;
+    }
+    if (m.instructions - start >= BUDGET) result = ISKRA_F_LIMIT;
+    else if (trace || stopping) {
+      if (trace && m.pc < 16384 && valid[m.pc]) {
+        sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
+        if (tail) recent[count++ % HISTORY] = s;
+        else record(trace,rom,s);
+      }
       result = iskra_functional_step(&m);
-    } else result = iskra_functional_run(&m, 5000000 - (size_t)(m.instructions - start));
+    } else result = iskra_functional_run(&m, BUDGET - (size_t)(m.instructions - start));
     if (result == ISKRA_F_STEP) continue;
     if (result == ISKRA_F_DISPLAY) {
       putchar(m.output);
+      ++emitted;
+      iskra_screen_write(&screen,m.output);
+      if (until_stop && !--until_stop) stopping = true;
       continue;
     }
     if (result == ISKRA_F_WAIT && m.keys.armed) {
-      unsigned key;
-      fflush(stdout);
-      int parsed = scanf("%x", &key);
-      if (parsed == EOF) {
-        fprintf(stderr,"keyboard wait %04x after %" PRIu64 " instructions\n",m.pc,m.instructions);
-        return 0;
+      if (frames) {
+        fprintf(frames,"%u %u %u %u %u %u\n",emitted,screen.width,screen.height,
+                screen.x,screen.y,screen.bells);
+        for (int i=0; i<screen.height; ++i)
+          if (fwrite(screen.cells[i],1,screen.width,frames)!=screen.width) return 2;
       }
-      if (!parsed || key > 255 || (key & 127) >= ISKRA_RESET-1) return 2;
-      unsigned contact = 1 + (key & 127);
-      if (key & 128) iskra_contact(&m.keys, ISKRA_SHIFT, true);
-      iskra_contact(&m.keys, contact, true);
-      iskra_contact(&m.keys, contact, false);
-      if (key & 128) iskra_contact(&m.keys, ISKRA_SHIFT, false);
+      unsigned key;
+      char token[40], extra;
+      fflush(stdout);
+      if (until_stop || stopping) {
+        fprintf(stderr,"scheduled stop missed\n");
+        break;
+      }
+      if (scanf("%39s", token) == EOF) {
+        status = 0;
+        fprintf(stderr,"keyboard wait %04x after %" PRIu64 " instructions\n",m.pc,m.instructions);
+        break;
+      }
+      if (sscanf(token,"%2x+%9u%c",&key,&until_stop,&extra) != 2 &&
+          sscanf(token,"%2x%c",&key,&extra) != 1) return 2;
+      if ((key & 127) >= ISKRA_RESET-1) return 2;
+      press(&m.keys,key);
       start = m.instructions;
       continue;
     }
@@ -61,6 +113,11 @@ int main(int argc, char **argv) {
                       result == ISKRA_F_LIMIT ? "instruction limit" : "unarmed keyboard";
     fprintf(stderr,"%s pc=%04x fault=%04x after %" PRIu64 " instructions\n",
             why,m.pc,m.fault,m.instructions);
-    return 1;
+    break;
   }
+  if (frames && fclose(frames)) return 2;
+  if (tail && trace)
+    for (uint64_t i=count>HISTORY ? count-HISTORY : 0; i<count; ++i)
+      record(trace,rom,recent[i % HISTORY]);
+  return status;
 }

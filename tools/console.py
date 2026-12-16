@@ -1,5 +1,8 @@
 """Line-oriented keyboard and device 5 transcript for the functional machine."""
+
+import argparse
 import os
+from pathlib import Path
 import select
 import subprocess
 import sys
@@ -13,32 +16,139 @@ else:
 
 KEYS = {
     **{ch: i for i, ch in enumerate("0123456789.-+/*")},
-    "=>": 0x21, "⇒": 0x21, "=": 0x1b, ",": 0x1e, "(": 0x2a, ")": 0x2b,
-    "A": 0x3a, "А": 0x3a, "M": 0x44, "H": 0x31, "^": 0xaa, "SQR": 0xab,
-    "RUN": 0x4c, "СЧЕТ": 0x4c, "CLEAR": 0x4d, "СБРОС": 0x4d,
-    "LIST": 0x50, "ЛИСТ": 0x50, "#": 0x53, "№": 0x53,
-    "PRINT": 0xc2, "ПЕЧАТЬ": 0xc2,
+    "=>": 0x21,
+    "⇒": 0x21,
+    "=": 0x9B,
+    ",": 0x1E,
+    "(": 0x2A,
+    ")": 0x2B,
+    "A": 0x3A,
+    "А": 0x3A,
+    "M": 0x44,
+    "H": 0x31,
+    "^": 0xAA,
+    "SQR": 0xAB,
+    "RUN": 0x4C,
+    "СЧЕТ": 0x4C,
+    "CLEAR": 0x4D,
+    "СБРОС": 0x4D,
+    "LIST": 0x50,
+    "ЛИСТ": 0x50,
+    "#": 0x53,
+    "№": 0x53,
+    "PRINT": 0xC2,
+    "ПЕЧАТЬ": 0xC2,
 }
+LETTERS = dict(zip("ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ", range(0x2C, 0x4B)))
+LETTERS.update({c: LETTERS[r] for c, r in zip("ABCEHKMOPTX", "АВСЕНКМОРТХ")})
+LETTERS.update(
+    dict(
+        zip(
+            "DFGIJLNQRSUVWYZ",
+            [
+                0xBF,
+                0xB7,
+                0xB2,
+                0xC5,
+                0xAC,
+                0xBE,
+                0xB1,
+                0xCA,
+                0xBC,
+                0xC3,
+                0xAE,
+                0xC0,
+                0xC9,
+                0xBA,
+                0xB5,
+            ],
+        )
+    )
+)
+KEYS.update(LETTERS)
+KEYS.update(
+    dict(
+        PI=0x9A,
+        ЗН=0x22,
+        SIN=0x23,
+        COS=0x24,
+        TAN=0x25,
+        ARC=0x26,
+        HIP=0x27,
+        LN=0x28,
+        EXP=0x29,
+        ГР=0xA6,
+        РГ=0xA7,
+        ABS=0xA8,
+        INT=0xA9,
+        ЦИКЛ=0xAD,
+        ПЕРЕХ=0xBB,
+        HEX=0xB6,
+        СТОП=0xC6,
+        РЕД=0x54,
+        ПРОГР=0x4B,
+        ВВОД=0xB9,
+        ВЫВОД=0xB8,
+    )
+)
+KEYS.update(
+    {
+        "СЕЛЕКТ(": 0xB0,
+        "STR(": 0xC4,
+        ">": 0x9D,
+        "<": 0x9E,
+        '"': 0x92,
+        "'": 0x97,
+        " ": 0x20,
+        ":": 0x1C,
+        ";": 0x10,
+        "?": 0x9F,
+        "!": 0x91,
+        "[": 0xB3,
+        "]": 0xB4,
+    }
+)
+TOKENS = sorted(KEYS, key=len, reverse=True)
 GLYPHS = charset()
 GLYPHS[3] = ""  # clear screen leaves the preceding transcript visible
 
 
 def display(data):
-    return "".join(GLYPHS.get(x, chr(x) if 32 <= x < 127 or x in (9, 10, 13)
-                              else f"<{x:02X}>") for x in data)
+    return "".join(
+        GLYPHS.get(x, chr(x) if 32 <= x < 127 or x in (9, 10, 13) else f"<{x:02X}>")
+        for x in data
+    )
 
 
 def encode(line):
-    line = "".join(line.upper().split()).replace("Ё", "Е")
+    line, marker, after = (
+        line.rstrip().rpartition(" ~") if " ~" in line else (line, "", "")
+    )
+    if marker:
+        if not after.isdigit() or not 1 <= int(after) <= 999999999:
+            raise ValueError(f"invalid stop delay {after!r}")
+        data = encode(line).rstrip()
+        if not data:
+            raise ValueError("stop delay needs a preceding contact")
+        return data + f"+{int(after)} ".encode()
+    if line.startswith("@"):
+        return bytes.fromhex(line[1:]).hex(" ").encode() + b" "
+    line = line.rstrip("\r\n").upper().replace("Ё", "Е")
     keys = []
+    quoted = False
     while line:
-        for token in sorted(KEYS, key=len, reverse=True):
-            if line.startswith(token):
-                keys.append(KEYS[token])
-                line = line[len(token):]
-                break
-        else:
+        if not quoted and line[0].isspace():
+            line = line[1:]
+            continue
+        token = (
+            line[0] if quoted else next((t for t in TOKENS if line.startswith(t)), None)
+        )
+        if token not in KEYS:
             raise ValueError(f"unknown key at {line!r}")
+        keys.append(KEYS[token])
+        if token == '"':
+            quoted = not quoted
+        line = line[len(token) :]
     if not keys:
         return b""
     if keys[-1] != 0x50:
@@ -51,11 +161,32 @@ def command():
 
 
 def main():
-    with subprocess.Popen(command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cpu:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--program")
+    args = parser.parse_args()
+    initial = b""
+    if args.program:
+        path = OUT.parent.parent / "software" / (args.program + ".txt")
+        if args.program in ("manual-28", "manual-32"):
+            path = (
+                OUT.parent.parent / "examples" / ("figure" + args.program[-2:] + ".txt")
+            )
+        if args.program == "bottles":
+            path = OUT.parent / "compatibility/bottles.txt"
+        if not path.is_file():
+            parser.error("program unavailable, see make software-index")
+        initial = b"".join(encode(line) for line in path.read_text().splitlines())
+    with subprocess.Popen(
+        command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as cpu:
         if not sys.stdin.isatty():
-            data, _ = cpu.communicate(b"".join(encode(line) for line in sys.stdin))
+            data, _ = cpu.communicate(
+                initial + b"".join(encode(line) for line in sys.stdin)
+            )
             print(display(data))
             return cpu.returncode
+        cpu.stdin.write(initial)
+        cpu.stdin.flush()
         print("Try LIST or 36*8.25+35 SQR=>A00. Enter sends ПУСК. Ctrl-D exits.")
         while True:
             inputs = [cpu.stdout] if cpu.stdin.closed else [cpu.stdout, sys.stdin]

@@ -21,8 +21,7 @@ A00*2=>A01
 
 The first command reports 2912 free bytes. SQR takes the square root
 of 35. The displayed sum is `302.91608`. The next expression reads the
-stored value. Use `=>` or `⇒` to assign a result. Spaces in input are
-ignored. The keyboard adapter accepts digits, decimal point, arithmetic
+stored value. Use `=>` or `⇒` to assign a result. Spaces outside quoted strings are ignored. The keyboard adapter accepts digits, decimal point, arithmetic
 operators, parentheses, comma, A, M, H, SQR and these command keys.
 
 | Key | Alias | Use |
@@ -56,14 +55,18 @@ The [museum archive](museum.md) contains the figures in 681.pdf, scans
 `make functional` exports a guarded pair under `build/functional/`.
 `p7.bin` is meaningful only with `valid.bin`. A validity byte of 1
 identifies one of 15,872 surviving bytes under the [A6-low hypothesis](p7.md).
-A 2 identifies one of 71 experimental bytes in [the fragment map](../tools/functional.py).
-Zero marks one of 441 unknowns. The core stops on unknown opcode, operand,
+A 2 identifies one of 211 experimental bytes in [the fragment map](../tools/functional.py).
+Zero marks one of 301 unknowns. The core stops on unknown opcode, operand,
 table and dispatch reads. Never program this experimental image into a PROM.
 The archived reads and sparse HEX exports remain unchanged.
 
 | Reader offsets | Hypothesis and evidence |
 |---|---|
-| 2049, 204A, 216A, 23E3 | Return only. Small line numbers reach 2049 from 203D. Output cleanup reaches 204A. The startup and reset setup calls have unknown side effects. |
+| 2049, 204A, 23F9 | Provisional returns for small line numbers, output cleanup and a compiler path from 3860. Side effects unknown. |
+| 204B, 207B, 20C0 | Enter ЦИКЛ and compare the updated counter with the limit using the step sign. Follow the stored exit or repeat pointer. See Д15 test 1 and the descending accumulator regression. |
+| 20EA, 20EF, 21CE, 21EC | Use surviving direct and computed branch routines. Check for pending subroutine returns at statement end. Д15 tests 1, 2 and 7 exercise these paths. |
+| 216A, 21E7, 22C7, 22E4, 22F3, 23E3 | Reposition the program tail, edit and redisplay a line, and restore the program start. Д15 test 4 exercises insertion, deletion and editing. Power also enters 216A. |
+| 22C0, 23C7 | Initialize expression state and advance after a quoted string. |
 | 207E, 20ED | Complete a call through the surviving byte at 2080 to 180D. The two-byte PRINT slot in the 1550 dispatch calls the surviving formatter at 3416. |
 | 217F | Load R6 before the surviving register restore at 2180. |
 | 21C0, 21C7 | Complete the line pointer update and advance the counter, or start immediate execution at the current end of the program via 151D. |
@@ -73,15 +76,16 @@ The archived reads and sparse HEX exports remain unchanged.
 To inspect the run, use
 `ISKRA_TRACE=build/figure32.csv python3 tools/console.py <examples/figure32.txt`.
 The CSV samples before each instruction. Keyboard waits repeat a step.
-Count distinct steps below the final instruction count. For the five-line
-demo 747 of 310,650 executed instructions start in reconstructed regions.
-That measures the exercised path only.
+Count distinct steps below the final instruction count. The trace
+measures the exercised path only.
 
 The native runner accepts hexadecimal key bytes on standard input.
 Bit 7 holds shift for the contact. Standard output contains raw device 5
 command 9 bytes. The Python transcript maps glyphs, retains shared Latin
 and Cyrillic letter shapes and ignores screen clear. It does not render a
-CRT cursor. A five-million-instruction limit between keys catches loops.
+CRT cursor. The [compatibility runner](compatibility.md)
+captures the screen separately. A limit of 20 million instructions between
+keys catches loops.
 
 `make boot-functional` checks unattended startup. `make boot` retains
 the independent [circuit experiment](startup.md). The functional core

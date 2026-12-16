@@ -263,13 +263,20 @@ museum:
 .PHONY: functional
 functional:
 	$(PYTHON) tools/functional.py
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c -o build/functional/terminal
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/terminal
 
 .PHONY: play demo boot-functional
 test: functional
 play: functional
-	$(PYTHON) tools/console.py
+	$(PYTHON) tools/console.py $(if $(PROGRAM),--program "$(PROGRAM)")
 boot-functional: functional
 	./build/functional/terminal build/functional/p7.bin build/functional/valid.bin </dev/null
 demo: functional
 	$(PYTHON) tools/console.py <examples/figure32.txt
+
+.PHONY: software-index compatibility compatibility-report
+software-index:
+	$(PYTHON) tools/compatibility.py --index
+
+compatibility compatibility-report: functional
+	$(PYTHON) tools/compatibility.py $(if $(CASE),--case "$(CASE)") $(if $(filter 1,$(FETCH)),--fetch-bottles)

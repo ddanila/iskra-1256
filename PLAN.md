@@ -3,8 +3,12 @@
 The [functional core](docs/functional.md) boots to keyboard input and
 reproduces the published calculations in Figures 5, 31 and 32. Use
 these runs as comparison cases for the circuit model. Check the
-four provisional returns, track new П7 reads and test reset retention
+provisional returns, track new П7 reads and test reset retention
 before treating this as the original machine.
+
+The [software survey](docs/compatibility.md) now exercises all 17 Д14
+worked examples. Continue with the КЛАВ input compiler at 2140, index
+underflow at 20FB and comparison of the Д15 display sequence with hardware.
 
 Target a documented reference machine using the public drawings, ROM reads
 and [museum specimen](https://retro-computer.ru/Lists/ItemList/DispForm.aspx?ID=359).

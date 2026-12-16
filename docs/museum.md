@@ -63,7 +63,7 @@ before refreshing it. The museum retains its photo credits.
 `make keyprobe` tests the selected 007-30 execution 1 with the C device.
 It checks ЛИСТ and the example including the shifted key and ПУСК,
 and verifies the label and SQR (`0324`) in the pinned ROM. These are
-host checks. Display output and execution of the example remain pending.
+host checks. The [software survey](compatibility.md) also checks firmware output for this example.
 
 ## Document inventory
 
