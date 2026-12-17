@@ -70,8 +70,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 58 | Boiler sample | Pavlov et al. pp. 237–243 | 48.5 m² vs graphical 50 | Approximate steam properties | Locate the original input deck |
 | 59 | Dryer sample | Pavlov et al. pp. 458–460 | Temperature matches, humidity and gas ratios differ | V(2) uses B before assignment and Y totals exceed one | Check another edition and the original machine listing |
 | 60 | [ЛУ table 12](logic-unit.md) | 3.030.002 ТО pp. 37, 44 | 45 claimed, 44 visible rows | Alias 39 unlisted | Compare decoder and another printing |
-| 61 | Latched arithmetic store | 3.030.002 ТО §1.5 | Page zero specified | Core keeps full address | Trace 58 after an indirect read on a high RAM page |
-| 62 | Decimal rounding | 3.030.002 ТО §1.10 | MSB selects rounding | Functional model ignores it | Compare paired 35 and 36 vectors against the arithmetic circuit |
+| 61 | Latched arithmetic store | 3.030.002 ТО §1.5 | Page zero specified | Page zero directed test passes | Verify the page select signal on the circuit |
+| 62 | Decimal rounding | 3.030.002 ТО §1.10 | MSB selects rounding | Length and rounding vectors pass | Compare paired 35 and 36 vectors against the arithmetic circuit |
 
 ## One capture that would settle several rows
 

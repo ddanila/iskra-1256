@@ -6,7 +6,10 @@ order 4555, 31.08.84. The supplied 507633-byte DjVu has 26 scans, often
 two printed pages per scan. SHA-256
 `f66d5ef0b0ae7899ac4dad9583640b95df43a9f60f10bb30e59fda7cc9c504c7`.
 The original has no embedded text layer. Use printed page numbers below.
-The scan is kept outside Git.
+The [original scan, OCR text and searchable copy builder](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3/Документация/3.030.002%20ТО)
+are pinned under `third_party/schematics/Документация/3.030.002 ТО`.
+The instruction appendix has been checked by hand. Verify other OCR
+against the images, especially diagrams and signal names.
 
 This is the logic-unit reference behind the processor manual 3.050.187 ТО.
 It explicitly names that manual and the individual circuit drawings in §1.2.
@@ -45,7 +48,7 @@ Scan 23, printed p. 44, left half rotated clockwise, is the binary
 encoding table. [The transcription](../tools/logic_manual.py) records
 the fixed prefix and variable low bits of each visible row. Run
 [`make isa-profile RESTORED=1`](isa-profile.md) to compare the table
-with executed instructions. This does not depend on OCR or the private
+with executed instructions. This does not depend on OCR or the
 scan being present.
 
 The text states **45** micro-operators in §3.4 and on p. 37. We count
@@ -57,26 +60,27 @@ No observed opcode is outside the table. The other 30 listed encodings
 and individual operands, data paths and flag conditions remain separate
 coverage questions. Do not equate reaching a row with correctness.
 
-## Checks still needed
+## What changed in the shared core
 
-1. **Latched stores, 58–5F.** On p. 39 §1.5 the retained cell address is
-   used on page zero. The functional core currently retains the entire
-   address. Across 13,555,337 such stores on П7 and 851,511 on the trainer,
-   none followed a retained address outside page zero. A directed test
-   should follow an indirect access on a nonzero page with this store
-   and check both possible destinations. Existing workloads cannot
-   discriminate these behaviors.
-2. **Decimal rounding, 35 and 36.** Page 42 identifies accumulator bit 7
-   (MSB) as a rounding control and describes an extra unit when the
-   least significant byte participates. The functional decimal helper
-   currently uses only bits 0–3. Check bit 7 against the arithmetic
-   circuit and the chart, including carry sampling on subtraction.
-   The bit was set 45,945 times on П7 and 407 times on the trainer,
-   across 31 sessions. In a separate experiment the initial carry in
-   `decimal()` was set to +1 for add or −1 for subtract when bit 7 was
-   set, otherwise zero. All 31 sessions produced the same display and
-   printer streams as before, including both calibration runs. This does
-   not test internal state equivalence or settle the rounding rule.
-3. **Unlisted alias.** The functional model accepts 39 as an alias of
-   УСП (31). The table shows 31 only. Neither workload uses 39. There
-   is no evidence here to assign it to the missing 45th operation.
+[Core ad470b89](https://github.com/ddanila/dac-emulation/commit/ad470b89)
+applies the following rules to both firmware configurations. Directed
+cases in `tests/integration/iskra_functional.c` exercise the results.
+
+1. **Latched stores, 58–5F.** Page 39 §1.5 retains the cell address
+   and writes to page zero. The test follows an indirect access on
+   another page and checks both destinations. None of the 13,557,572
+   П7 stores or 851,521 trainer stores tested this distinction.
+2. **Packed decimal, 35 and 36.** Pages 41–42 §1.10 limit the operand
+   length to eight bytes minus the offset. The core leaves higher bytes
+   untouched, applies the rounding unit on addition or subtraction
+   when bit 7 selects it and propagates the final carry to the flags.
+   Bit 7 was set 45,989 times on П7 and 413 times on the trainer.
+   Across 76 sessions the visible screens and printer output stayed
+   unchanged. The instruction counts changed. Circuit-level validation
+   of carry timing remains open.
+
+## Unlisted alias
+
+The functional model accepts 39 as an alias of УСП (31). The table
+shows 31 only. Neither firmware exercised 39 in this corpus. There
+is no evidence here to assign it to the missing 45th operation.

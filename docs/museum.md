@@ -102,6 +102,23 @@ The catalog has a separate related [Iskra 1256](https://retro-computer.ru/home.a
 record with six documentation titles including БОСИ-1024, but those
 records returned no attached files. The [512 missing bytes in П7](p7.md) remain.
 
+## Display hardware
+
+The [БОСГИ-1024 drawings](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3/Терминал%20(БОСГИ))
+include 5.104.144 Э3. Processor manual §8.4, pp. 32–33, describes
+screen RAM and a 5×7 raster and points to a separate 5.104.144 ТО.
+We have the schematic. The dedicated technical description and the
+БОСИ-1024 catalog item above remain unverified.
+
+Drawing 3.093.354 Э3 and its parts list identify D18, D19, D20
+and D16 as К155РЕ21, К155РЕ22, К155РЕ23 and К155РЕ24 respectively.
+[Лебедев, Знакогенератор на микросхемах ПЗУ](https://www.computer-museum.ru/books/radio/mrb1152.pdf#page=154)
+describes the character generator built with these ROMs. The board
+receives seven address bits from 3.065.101. We have no dump of these
+four chips and no evidence of a separate executable display program.
+DAC uses hand-drawn glyphs. To recover the original font, check the
+mask tables against this board’s wiring and photographed characters.
+
 ## Additional keyboard photographs
 
 [Osta.ee lot 261751351](https://www.osta.ee/ru?fuseaction=item.info&id=261751351)

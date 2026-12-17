@@ -7,6 +7,10 @@ unmodified programs from the manual.** After `make sources`, try
 `make demo` for Figures 31 and 32 or `make play` for the console.
 Enter `LIST` and then `36*8.25+35 SQR=>A00` to check memory and arithmetic.
 
+The [logic-unit manual and OCR](docs/logic-unit.md) document the shared CPU.
+See [instruction coverage](docs/isa-profile.md) for the comparison of П7
+with the П10 + П9 trainer.
+
 The [functional reconstruction](docs/functional.md) supplies 455 experimental
 bytes in the damaged П7 region. The remaining 57 gaps stop execution
 on access. The original dumps stay unchanged.
