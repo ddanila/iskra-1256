@@ -101,3 +101,20 @@ No binary dump, D6 byte listing or usable D6 checksum was identified.
 The catalog has a separate related [Iskra 1256](https://retro-computer.ru/home.aspx#/item/ISKRA1256)
 record with six documentation titles including БОСИ-1024, but those
 records returned no attached files. The [512 missing bytes in П7](p7.md) remain.
+
+## Additional keyboard photographs
+
+[Osta.ee lot 261751351](https://www.osta.ee/ru?fuseaction=item.info&id=261751351)
+has nine photographs of a 1987 [Искра 007-31М](https://img-osta.ee/item/orig/8888/135348888.jpg).
+The [overhead view](https://img-osta.ee/item/orig/8907/135348907.jpg)
+shows the stagger, wide space bar, round numeric keys, red side columns
+and two-row legend strip. See also the close-ups of the
+[letters](https://img-osta.ee/item/orig/8904/135348904.jpg),
+[keypad](https://img-osta.ee/item/orig/8900/135348900.jpg) and
+[arrows and RESET](https://img-osta.ee/item/orig/8897/135348897.jpg).
+
+Use these as visual comparisons. RUN, CLEAR, LIST, PRINT, LOAD and SAVE
+in the row above the digits match S35–S40 in the 007-30 manual's
+execution 2 column (Искра 126, §2.2). The photographs do not establish
+electrical compatibility or BASIC support on the 1256. Keep execution 1
+legends for П7 and execution 3 for the [trainer](trainer.md).
