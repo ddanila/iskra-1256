@@ -165,3 +165,6 @@ and the module digest. The generated header stays local.
 ## Machine code
 
 [Assemble, disassemble and debug both firmware images](docs/assembly.md).
+
+[Four photographed game listings and restoration notes](docs/games.md)
+cover Очко, table tennis, Питон и мыши and Тараканьи бега.

@@ -178,6 +178,30 @@ for key, page, expected, repair in [
         corrections="Experimental OCR reconstruction. We shortened prompts and repaired operators and branch labels. " + repair + " For historical demonstration only.",
     )
 
+games = {
+    "ochko": dict(
+        expected="The sample hand wins 25. Enter ДА to play again or НЕТ to exit. For a new game enter a seven-digit seed, ДА, a stake and a number from 1 to 36 for each draw. Enter 0 to stand.",
+        corrections="All 153 statements are represented. We normalized subroutine numbers and spacing. Folds obscure parts of the jokes on lines 90 and 139. The dealer and card generator follow the printout.",
+    ),
+    "pong": dict(
+        rally=True,
+        expected="АЛЕКС serves from the left. Tap Serve, then press Return as the ball reaches the opposite goal. Two people share the same button. A miss awards a point. Use ОСТАН to end the victory display.",
+        corrections="The title is descriptive. All 97 statements are represented. We read line 25 as 2ЗН and encode #--# as HEX. The ROM responds to asynchronous keyboard interrupts. The museum slows the flight and pauses between serves.",
+    ),
+    "piton": dict(
+        ramKiB=8,
+        expected="Steer Ж to the numbered mouse before it counts down. Use 1–9 or the arrow keys. 5 and 0 keep the current direction. At the replay prompt enter Н to leave or Д to try again.",
+        corrections="8 KiB. The photographed title and several right edges are cut off. Lines 183 onward are new code that uses the surviving direction table and shifts the coordinate strings. The function of П01 is unknown. Use the direction keys during play.",
+    ),
+    "bega": dict(
+        expected="With seed 1256, lane 9 wins two tickets. For a new race enter a seed, a symbol or lane (0 for 10), a ticket count, then 1 for another bet or 0 to start.",
+        corrections="Only lines 1–72 survive. Some symbols are uncertain and decorative runs are normalized. The seed prompt, ticket handling, movement and result after line 72 are a modern completion in the Iskra language. The original race rules are unknown.",
+    ),
+}
+for game, info in games.items():
+    restored[game] = dict(info, game=True, source="ISKRA · photographed listings, author and date unknown",
+        url="https://github.com/ddanila/iskra-1256/blob/main/docs/games.md#" + game)
+
 programs = []
 for case in cases():
     if case.name in digests and case.name in restored:
@@ -197,7 +221,7 @@ for case in cases():
     )
     if case.name in restored:
         entry.update(restored[case.name])
-    if editable or case.name in ("factory-06", "factory-keyboard"):
+    if editable or case.name in games or case.name in ("factory-06", "factory-keyboard"):
         cut = lines.index("СЧЕТ") + 1
         entry["start"] = sum(len(encode(s).split()) for s in lines[:cut])
         if editable:

@@ -58,6 +58,8 @@ def measure(item, trainer):
                    ISKRA_PRINTER=str(path.with_suffix(".paper")))
         if trainer:
             env["ISKRA_TRAINER"] = "1"
+        if item.get("rally"):
+            env["ISKRA_RALLY"] = "1"
         if item.get("adc"):
             env["ISKRA_ADC"] = "demo"
         result = subprocess.run([BUILD / "functional/terminal", rom, folder / "valid.bin"],

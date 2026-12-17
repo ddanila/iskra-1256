@@ -3,6 +3,7 @@
 #include <string.h>
 #include "functional.h"
 #include "trainer.h"
+#include "rally.h"
 #include "screen.h"
 #include "adc.h"
 #include "image.h"
@@ -68,6 +69,16 @@ static void press(unsigned code) {
 }
 
 /* Mirror terminal.c. Power (-1) and the separate Reset line (-2). */
+static bool rally, paced;
+static uint64_t active;
+EXPORT(rally_mode) void rally_mode(int enabled) { rally = enabled != 0; }
+EXPORT(rally_idle) int rally_idle(void) { return rally && interrupt_idle(&cpu,active); }
+EXPORT(pace) void pace(int enabled) { paced = enabled != 0; }
+EXPORT(return_key) int return_key(void) {
+  if (!rally || !cpu.keys.armed) return 0;
+  press(1);
+  return 1;
+}
 static bool stopping;
 static unsigned until_stop;
 static uint64_t end;
@@ -111,14 +122,16 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
   /* Life computes an entire generation between display writes. */
   if (code >= -2)
     end = cpu.instructions + (ram_bytes == 65536 || stop_after ? 600000000 : 20000000);
-  uint64_t limit = cpu.instructions + 200000;
+  if (code >= -2) active = cpu.instructions;
+  uint64_t limit = cpu.instructions + (paced ? 6000 : 200000);
   if (limit > end) limit = end;
   while (cpu.instructions < limit) {
     if (stopping && cpu.keys.armed) {
       press(0x4e);
       stopping = false;
     }
-    iskra_functional_result result = stopping ? iskra_functional_step(&cpu) :
+    if (!stopping && !until_stop && rally_idle()) return 0;
+    iskra_functional_result result = (stopping || rally) ? iskra_functional_step(&cpu) :
         iskra_functional_run(&cpu, (size_t)(limit - cpu.instructions));
     if (result == ISKRA_F_LIMIT) break;
     if (result == ISKRA_F_PRINT) {
@@ -126,6 +139,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
       paper[pending++] = cpu.output;
       if (pending == sizeof paper) return 1;
     } else if (result == ISKRA_F_DISPLAY) {
+      active = cpu.instructions;
       iskra_screen_write(&screen, cpu.output);
       if (until_stop && !--until_stop) stopping = true;
     } else if (result == ISKRA_F_WAIT) {

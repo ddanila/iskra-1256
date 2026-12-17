@@ -4,6 +4,7 @@
  * stdout contains only bytes the firmware sent to device 5, command 9. */
 #include "functional.h"
 #include "trainer.h"
+#include "rally.h"
 #include "screen.h"
 #include "adc.h"
 #include <inttypes.h>
@@ -116,6 +117,8 @@ int main(int argc, char **argv) {
   static uint64_t counts[256][256];
   uint64_t last_poll = 0;
   int status = 1;
+  const bool rally = getenv("ISKRA_RALLY") != NULL;
+  uint64_t active = 0;
   const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
   for (;;) {
     iskra_functional_result result;
@@ -124,7 +127,9 @@ int main(int argc, char **argv) {
       stopping = false;
     }
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
-    else if (trace || stopping || profile || flow) {
+    else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
+      result = ISKRA_F_WAIT;
+    else if (trace || stopping || profile || flow || rally) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -167,6 +172,7 @@ int main(int argc, char **argv) {
     }
     if (result == ISKRA_F_DISPLAY) {
       putchar(m.output);
+      active = m.instructions;
       ++emitted;
       iskra_screen_write(&screen,m.output);
       if (until_stop && !--until_stop) stopping = true;
@@ -197,7 +203,7 @@ int main(int argc, char **argv) {
           sscanf(token,"%2x%c",&key,&extra) != 1) return 2;
       if ((key & 127) >= ISKRA_RESET-1) return 2;
       press(&m.keys,key);
-      start = m.instructions;
+      active = start = m.instructions;
       continue;
     }
     const char *why = result == ISKRA_F_HOLE ? "unknown P7 byte" :

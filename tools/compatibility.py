@@ -144,6 +144,13 @@ def cases():
     }.items():
         folder = OUT if name in ("error", "fit") else SW
         yield Case("workbook-" + name, title, folder / f"workbook-{name}.txt")
+    for game, title in (
+        ("ochko", "Очко · Twenty-one"),
+        ("pong", "Настольный теннис · Two-player rally"),
+        ("piton", "Питон и мыши · Snake (reconstructed ending)"),
+        ("bega", "Тараканьи бега · Race (modern ending)"),
+    ):
+        yield Case(game, title, SW / (game + ".txt"))
     yield Case(
         "treasure-island",
         "Остров сокровищ · Treasure Island (1988)",
@@ -401,6 +408,22 @@ def verify(case, text, screens, paper=""):
         return check_survey(paper) if result.endswith(":") else "survey did not finish"
     if name in ("workbook-acid", "workbook-base", "workbook-redox", "workbook-complex"):
         return check_curve(name, screens[-1]["rows"])
+    if name in ("ochko", "pong", "piton", "bega"):
+        if ERROR in text or not screens:
+            return "listing rejected or no screen"
+        rows = screens[-1]["rows"]
+        if name == "ochko":
+            ok = (" 6 OЧKOB" in result and "BЫ BЫИГPAЛИ" in result and
+                  "БУДETE ИГPATЬ?" in result and result.endswith("?"))
+        elif name == "pong":
+            ok = (" 0:  0" in result and "ПOДAЧA CЛEBA" in result and
+                  sum(row.count("#--#") for row in rows) == 4 and "*" in "".join(rows))
+        elif name == "piton":
+            ok = rows[7].find("Ж") == 32 and rows[11].find("9") == 15
+        else:
+            ok = ("ПOБEДИЛ <  HOMEP   9" in result and
+                  "BЫИГPABШИX БИЛETOB      2" in result and result.endswith(":"))
+        return "" if ok else "game outcome or CRT differs"
     if name == "treasure-island":
         rows = screens[-1]["rows"]
         if "OCTPOB COKPOBИЩ" not in result or not rows[0].startswith("*"):
@@ -628,7 +651,10 @@ def run(case):
     env.pop("ISKRA_PRINTER", None)
     if case.name in ("survey1", "survey2"):
         env["ISKRA_PRINTER"] = str(printer)
-    if case.name == "life":
+    env.pop("ISKRA_RALLY", None)
+    if case.name == "pong":
+        env["ISKRA_RALLY"] = "1"
+    if case.name in ("life", "piton"):
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     try:
         proc = subprocess.run(

@@ -24,7 +24,8 @@ function raster(cursor) {
   ++comparisons;
   if (outputs.length === 96) compare();
 }
-for (const { id, contacts, ramKiB = 4, printer, adc } of programs) {
+for (const { id, contacts, ramKiB = 4, printer, adc, rally } of programs) {
+  cpu.rally_mode(Number(!!rally));
   cpu.adc_demo(adc ? 1 : 0);
   assert.equal(cpu.configure(ramKiB), 0);
   const frames = JSON.parse(read('compatibility/' + id + '/screens.json'));
@@ -47,6 +48,7 @@ for (const { id, contacts, ramKiB = 4, printer, adc } of programs) {
     assert.deepEqual(Buffer.from(paper), read('compatibility/' + id + '/device12.bin'), id);
   }
 }
+cpu.rally_mode(0);
 cpu.adc_demo(0);
 assert.equal(cpu.configure(4), 0);
 console.log('Native screen and cursor match for', programs.length, 'sessions');
@@ -61,6 +63,28 @@ type([-1, 0x53, 5, 0x21, 0x3a, 0, 0, 0x51, 3, 7, 0x21, 0x3a, 0, 0, 0x51]);
 assert.equal(type([-2]).trim(), ':');
 assert.match(type([0x3a, 0, 0, 0x21, 0x3a, 0, 1, 0x51]), /37\.000000/);
 assert.match(type([0x4c, 0x51, 0x3a, 0, 0, 0x21, 0x3a, 0, 1, 0x51]), /5\.0000000/);
+
+// A real keyboard interrupt during flight must reverse the rally. The
+// listing polls asynchronously, so a scripted wait for the next serve
+// alone would only test a miss.
+const pong = programs.find(p => p.id === 'pong');
+cpu.rally_mode(1);
+type([-1, ...pong.contacts.map(t => parseInt(t, 16))]);
+assert.equal(cpu.rally_idle(), 1);
+cpu.pace(1);
+let hit = false, returned = false;
+for (let i=0; i<250; ++i) {
+  const running = cpu.slice(i ? -3 : 1, 0);
+  const x = type([]).indexOf('*') % 64;
+  if (!hit && x >= 53) hit = !!cpu.return_key();
+  if (hit && x > 0 && x < 30) returned = true;
+  if (!running) break;
+  assert.equal(running, 1);
+}
+assert.ok(hit && returned && cpu.rally_idle());
+assert.match(type([]), /0:  1/);
+cpu.pace(0);
+cpu.rally_mode(0);
 
 // Replace the generator's timed stop with an interactive ОСТАН.
 const generator = programs.find(p => p.id === 'library-09').contacts;

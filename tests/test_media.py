@@ -76,6 +76,25 @@ class Media(unittest.TestCase):
         self.assertIn("HA ПOЛE MИH :  40", result)
         self.assertTrue(rows[0].startswith("*"))
 
+    def test_photographed_games(self):
+        def game(name):
+            return (SW / (name + ".txt")).read_text().splitlines()
+
+        _, rows = self.session(game("ochko") + ["ДА"])
+        self.assertIn("475.00", "".join(rows))
+        _, rows = self.session(game("pong") + ["@01"], RALLY=1)
+        self.assertIn("1:  0", "".join(rows))
+        race = game("bega")
+        _, rows = self.session(race[:race.index("СЧЕТ")+1] + ["1256", "9", "2", "1", "<", "3", "0"])
+        self.assertIn("BЫИГPABШИX БИЛETOB      5", "".join(rows))
+
+        snake = game("piton")[:-1]
+        _, rows = self.session(snake + ["@" + "01"*4 + "04"*14], RAM_KIB=8)
+        self.assertEqual(rows[11].strip(), "ЖЖЖ                      9")
+        text, rows = self.session(snake + ["@" + "06"*33, "Н"], RAM_KIB=8)
+        self.assertIn("BPEЗAЛИCЬ B CTEHKУ", text)
+        self.assertIn("ЗAИГPAЛCЯ", "".join(rows))
+
     def test_device_12(self):
         with tempfile.TemporaryDirectory() as folder:
             paper = Path(folder) / "print.bin"

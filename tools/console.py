@@ -195,7 +195,9 @@ def main():
     env = os.environ.copy()
     if args.program == "adc":
         env.setdefault("ISKRA_ADC", "demo")
-    if args.program == "life":
+    if args.program == "pong":
+        env["ISKRA_RALLY"] = "1"
+    if args.program in ("life", "piton"):
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     if args.program in ("survey1", "survey2"):
         if "ISKRA_PRINTER" not in env:

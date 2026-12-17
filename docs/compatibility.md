@@ -282,6 +282,13 @@ which the program ignores for direction. This is a pacing choice.
 The [regression](../tests/test_media.py) reaches the treasure and the next
 round with 40 placements. It also cold-loads a ROM-written cassette.
 
+### Photographed games
+
+[Source map, input sequences and reconstruction limits](games.md).
+The 4 KiB checks cover a hand of Очко, a two-player serve and a
+modern completion of Тараканьи бега. Питон и мыши needs 8 KiB and a
+reconstructed ending. The games run as keyboard listings under П7.
+
 ### Other leads
 
 The [mooring probe](../examples/mooring/README.md) runs separately because
