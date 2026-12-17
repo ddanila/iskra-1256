@@ -103,6 +103,10 @@ addresses come from `make boot-progress` at the revisions named in the
 | 91 | П7 $0379–037B | Keyboard pool and $0378 RET | No table reader or entry found. $6C $23 $7F would add $80 if executed | Earlier code, data or unused space | Find another revision or an incoming edge before classifying |
 | 92 | Trainer function descriptors | $2B37–45 | Low nibbles match the lengths of 15 spellings. Bit four distinguishes the first 13 | Flag meaning | Compare SIGN and ENTIER against ABS at $2B90 |
 | 93 | Trainer token directory tail | $0BFC–FF | Tokens $BE–FC have matched lengths and offsets | Any use of the following four bytes | Capture a reference outside the observed token range |
+| 94 | Shared arithmetic bytes | П7 $3D00 and trainer $0500 | 146 identical bytes copied through A0 | Constant boundaries and mathematical interpretation | Compare A1 strides and destination bytes for further functions |
+| 95 | Packed arithmetic selectors | П7 $3900 and trainer $0103 | The readers alternate high and low digits. Offsets $12–22 differ | Meaning of the differing sequences | Vary functions and precision, compare selector paths |
+| 96 | Grammar fields | П7 $2E07 and trainer $1700–1FFF | Paired programs narrow down specific spelling and selector ranges | Complete record boundaries and transition meanings | Change one token while holding the surrounding program fixed |
+| 97 | Function error 28 | П7 $13D5 | Negative square root reaches $3AF7 with ACC zero on the call | Conditions for the other call at $1AC8 | Capture that incoming edge with a stock calculation |
 
 ## One capture that would settle several rows
 

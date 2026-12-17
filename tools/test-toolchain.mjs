@@ -166,3 +166,7 @@ assert.deepEqual(
   build('.iskra7 "' + russian + '"').bytes.slice(0, 32),
   folded.map((b) => b & 127),
 );
+const packed = 'selector: .nibbles "09AF 12 3b"';
+assert.deepEqual(build(format(packed)).bytes.slice(0, 4), [9, 175, 18, 59]);
+for (const bad of ['"1"', '"1 2"', '""', '"1Z"', "1234"])
+  yes("E1001", ".nibbles " + bad);

@@ -103,6 +103,14 @@ From highest to lowest precedence, use parentheses and functions, unary minus an
 | `.kind 1` or `.kind 2` | Mark ordinary or reconstructed output |
 | `.expect $2080, $0D` | Require an existing base byte before applying an overlay |
 
+## Packed selectors
+
+`.nibbles "697F 0B E0"` emits `69 7F 0B E0` in hex. Each pair gives
+the high nibble followed by the low nibble. Spaces between pairs are optional.
+The assembler rejects partial bytes, non-hexadecimal characters and empty
+strings. There is no padding. See [the П7 arithmetic selector stream](../firmware/p7/39_scientific.asm).
+The directive describes the packing. Each reader determines how the fields are used.
+
 ## Encoding text
 
 The project assembler supports three explicit Unicode string directives.

@@ -1,58 +1,55 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Arithmetic selectors, decimal operations and shared constant bytes
+; ==================================================================
 
 .org $0100
 
 ; observed · Trainer reset vector
-; Static candidate
 reset_line:
     DISPATCH $0F              ; 0100 ПК ?
     .byte $00                 ; 0102 unclassified
-    .byte $69, $7F, $0B, $E0, $E7 ; 0103 lookup
-    .byte $93                 ; 0108 unclassified
-    .byte $7B, $17, $09, $0A, $18, $74, $67, $A2 ; 0109 lookup
-    .byte $8D, $EA, $6B, $3C  ; 0111 lookup
-    .byte $23, $08, $1F, $5E, $23, $0F, $1F, $5E ; 0115 unclassified
-    .byte $23, $63, $0D, $82, $6C, $F3, $6C, $68 ; 011D unclassified
-    .byte $3B, $CB, $60, $9F, $A2, $69, $E9, $7E ; 0125 unclassified
-    .byte $12, $E7, $09, $E9, $9F, $E7, $34, $9E ; 012D unclassified
-    .byte $17, $9D, $9F, $A2, $E7, $3C, $9F, $17 ; 0135 unclassified
-    .byte $9D, $DE, $7D, $37, $18, $59, $01, $BD ; 013D unclassified
-    .byte $58, $86, $26, $11, $98, $07, $8A, $01 ; 0145 unclassified
-    .byte $64, $7C, $01, $74, $6C, $01, $64, $79 ; 014D unclassified
-    .byte $72, $70, $18, $70, $74, $6C, $BB, $62 ; 0155 unclassified
-    .byte $69, $11, $78, $C6, $39, $72, $78, $11 ; 015D unclassified
-    .byte $69, $6F, $07, $B7, $4B, $00, $B0, $1E ; 0165 unclassified
-    .byte $66, $ED, $14, $68, $6D, $48, $72, $60 ; 016D unclassified
-    .byte $19, $61, $80, $47, $9B, $DF, $08, $88 ; 0175 unclassified
-    .byte $AE, $9F, $1E       ; 017D unclassified
-    .byte $6C, $B7, $6F, $0E, $C7, $F0 ; 0180 lookup
-    .byte $C0                 ; 0186 unclassified
-    .byte $6E, $08, $F7       ; 0187 lookup
-    .byte $61, $E0, $93, $7B, $AE, $08, $F0, $B8 ; 018A unclassified
-    .byte $6B, $97, $E0, $94  ; 0192 lookup
-    .byte $FE                 ; 0196 unclassified
-    .byte $7B, $42, $74, $87, $91, $07, $87, $11 ; 0197 lookup
-    .byte $46, $90, $1B, $DF, $89, $DB, $50, $88 ; 019F lookup
-    .byte $77, $C6, $9D, $86, $E1, $AE ; 01A7 lookup
-    .byte $9D, $78, $71, $19  ; 01AD unclassified
-    .byte $7B, $26, $D1, $61, $85, $A2, $9B, $D5 ; 01B1 lookup
-    .byte $81, $16, $91, $74, $73, $86, $B3, $8A ; 01B9 lookup
-    .byte $0C, $01, $1C, $BC, $79, $BC, $64, $7C ; 01C1 unclassified
-    .byte $01, $14, $67, $A2, $CA, $29, $BD, $59 ; 01C9 unclassified
-    .byte $72, $78, $AE, $01, $60, $C5, $4E ; 01D1 unclassified
-    .byte $72, $78, $64, $40, $35, $60, $25, $60 ; 01D8 lookup
-    .byte $15, $7C, $72, $78, $6A, $44, $50, $45 ; 01E0 lookup
-    .byte $63, $50, $35, $6A, $30, $CD, $BE ; 01E8 lookup
-    .byte $7E, $0B, $EC, $93  ; 01EF unclassified
+; Two selectors per byte. B5 = 0 begins here. Compare П7 $3900, with a different middle segment.
+math_selectors:
+    .nibbles "697F0BE0E7937B17" ; 0103 packed selectors
+    .nibbles "090A187467A28DEA" ; 010B packed selectors
+    .nibbles "6B3C23081F5E230F" ; 0113 packed selectors
+    .nibbles "1F5E23630D826CF3" ; 011B packed selectors
+    .nibbles "6C683BCB609FA269" ; 0123 packed selectors
+    .nibbles "E97E12E709E99FE7" ; 012B packed selectors
+    .nibbles "349E179D9FA2E73C" ; 0133 packed selectors
+    .nibbles "9F179DDE7D371859" ; 013B packed selectors
+    .nibbles "01BD588626119807" ; 0143 packed selectors
+    .nibbles "8A01647C01746C01" ; 014B packed selectors
+    .nibbles "647972701870746C" ; 0153 packed selectors
+    .nibbles "BB62691178C63972" ; 015B packed selectors
+    .nibbles "7811696F07B74B00" ; 0163 packed selectors
+    .nibbles "B01E66ED14686D48" ; 016B packed selectors
+    .nibbles "7260196180479BDF" ; 0173 packed selectors
+    .nibbles "0888AE9F1E6CB76F" ; 017B packed selectors
+    .nibbles "0EC7F0C06E08F761" ; 0183 packed selectors
+    .nibbles "E0937BAE08F0B86B" ; 018B packed selectors
+    .nibbles "97E094FE7B427487" ; 0193 packed selectors
+    .nibbles "9107871146901BDF" ; 019B packed selectors
+    .nibbles "89DB508877C69D86" ; 01A3 packed selectors
+    .nibbles "E1AE9D7871197B26" ; 01AB packed selectors
+    .nibbles "D16185A29BD58116" ; 01B3 packed selectors
+    .nibbles "91747386B38A0C01" ; 01BB packed selectors
+    .nibbles "1CBC79BC647C0114" ; 01C3 packed selectors
+    .nibbles "67A2CA29BD597278" ; 01CB packed selectors
+    .nibbles "AE0160C54E727864" ; 01D3 packed selectors
+    .nibbles "4035602560157C72" ; 01DB packed selectors
+    .nibbles "786A445045635035" ; 01E3 packed selectors
+    .nibbles "6A30CDBE7E0BEC93" ; 01EB packed selectors
 
 ; observed · Index by B5 plus three and dispatch to page nine
+; B5 is relative to $0103. A2 receives the packed byte. $0930 chooses a nibble.
 dispatch_decimal_lookup:
     ADD B5                    ; 01F3 +В
     ADDK 3                    ; 01F4 +К
     TABLE                     ; 01F5 ТАБ
     ST A2                     ; 01F6 ↑А
     DISPATCH $09              ; 01F7 ПК
-    .byte lo(test_a4_high_against_01) ; 01F9 dispatch offset
+    .byte lo(select_math_nibble) ; 01F9 dispatch offset
     .byte $38, $38, $38, $38, $26, $3B ; 01FA unclassified
 
 .org $0200
@@ -61,16 +58,16 @@ dispatch_decimal_lookup:
     .byte $0C, $1A            ; 0203 unclassified
     .byte $32, $D5, $F9, $2B  ; 0205 lookup
 
-; Traced
+; catalog-boiler · first entry from $00A0 with ACC $00
 runtime_add_1:
     ADDK 1                    ; 0209 +К
 
-; Traced | writes $1B
+; catalog-boiler · first entry from $02E0 with ACC $00
 ; Dispatch $00F2 index $00
 set_mode_and_clear_digits:
     ST.L A3                   ; 020A ↑МА
 
-; Traced
+; catalog-boiler · first entry from $020A with ACC $00
 ; Dispatch $020F index $0E
 clear_before_decimal_lookup:
     CALL begin_long_clear     ; 020B ПВ
@@ -79,44 +76,44 @@ clear_before_decimal_lookup:
     .byte lo(runtime_store_via_a0) ; 0211 dispatch offset
     .byte lo(set_high_digit_one) ; 0212 dispatch offset
     .byte lo(set_high_digit_three) ; 0213 dispatch offset
-    .byte lo(add_5_via_ladder)     ; 0214 dispatch offset
-    .byte lo(add_7_via_ladder)     ; 0215 dispatch offset
-    .byte lo(add_9_via_ladder)     ; 0216 dispatch offset
-    .byte lo(subtract_b1_from_08)  ; 0217 dispatch offset
+    .byte lo(add_5_via_ladder) ; 0214 dispatch offset
+    .byte lo(add_7_via_ladder) ; 0215 dispatch offset
+    .byte lo(add_9_via_ladder) ; 0216 dispatch offset
+    .byte lo(subtract_b1_from_08) ; 0217 dispatch offset
     .byte lo(check_b5_threshold) ; 0218 dispatch offset
     .byte lo(fetch_decimal_table_entry) ; 0219 dispatch offset
     .byte lo(dispatch_decimal_lookup_into_a1) ; 021A dispatch offset
     .byte lo(lookup_arithmetic_byte_with_a4) ; 021B dispatch offset
     .byte lo(advance_b5_and_copy_class) ; 021C dispatch offset
     .byte lo(begin_dispatch_decimal_lookup) ; 021D dispatch offset
-    .byte lo(increment_a4)         ; 021E dispatch offset
+    .byte lo(increment_a4)    ; 021E dispatch offset
     .byte lo(clear_before_decimal_lookup) ; 021F dispatch offset
     .byte $F2                 ; 0220 unclassified
 
-; Traced | reads $18 | writes $0F,$23
+; catalog-boiler · first entry from $020F with ACC $00
 runtime_store_via_a0:
     ST [A0]                   ; 0221 ↑(А)
     ORI $40                   ; 0222 ∨
     JMP resume_st_b3          ; 0224 БП
 
-; Traced
+; catalog-boiler · first entry from $020F with ACC $00
 add_9_via_ladder:
     ADDK 2                    ; 0226 +К
 
-; Traced
+; catalog-boiler · first entry from $0226 with ACC $02
 add_7_via_ladder:
     ADDK 2                    ; 0227 +К
 
-; Traced
+; catalog-boiler · first entry from $0227 with ACC $04
 add_5_via_ladder:
     ADDK 2                    ; 0228 +К
 
-; Traced
+; catalog-boiler · first entry from $0228 with ACC $06
 ; Dispatch $020F index $02
 set_high_digit_three:
     ADDK 2                    ; 0229 +К
 
-; Traced | reads $18,$1B | writes $0F,$23
+; catalog-boiler · first entry from $020F with ACC $00
 ; Dispatch $020F index $01
 set_high_digit_one:
     ADDK 1                    ; 022A +К
@@ -126,7 +123,7 @@ set_high_digit_one:
 resume_st_b3:
     ST B3                     ; 022D ↑В
 
-; Traced | reads $18,$1D | writes $08,$0E,$0F
+; catalog-boiler · first entry from $022D with ACC $00
 runtime_store_low_via_a0:
     ST.L [A0]                 ; 022E ↑М(А)
     CALL step_digit_group     ; 022F ПВ
@@ -134,19 +131,19 @@ runtime_store_low_via_a0:
 repeat_add_l_a5:
     ADD.L A5                  ; 0231 +МА
     DISPATCH $03              ; 0232 ПК
-    .byte lo(combine_signs) ; 0234 dispatch offset
-    .byte lo(compare_b3_with_80)   ; 0235 dispatch offset
+    .byte lo(combine_signs)   ; 0234 dispatch offset
+    .byte lo(compare_b3_with_80) ; 0235 dispatch offset
     .byte lo(multiply_decimal_operands) ; 0236 dispatch offset
     .byte lo(runtime_set_bits_08_in_a1) ; 0237 dispatch offset
     .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
-    .byte lo(dispatch_to_page_06)  ; 023A dispatch offset
+    .byte lo(dispatch_to_page_06) ; 023A dispatch offset
     .byte lo(extract_sign_then_add_a0) ; 023B dispatch offset
     .byte lo(initialize_decimal_pair) ; 023C dispatch offset
     .byte lo(dispatch_aligned_digits) ; 023D dispatch offset
     .byte $FD, $E0, $E0       ; 023E unclassified
 
-; Traced | reads $1D,$21,$25,$27 | writes $19
+; catalog-boiler · first entry from $020F with ACC $00
 ; Dispatch $020F index $07
 check_b5_threshold:
     SUB B5                    ; 0241 −В
@@ -154,9 +151,9 @@ check_b5_threshold:
     BW2 subtract_b1_from_07   ; 0244 УП2
     JMP resume_ori_e8         ; 0246 БП ?
 
-; Traced | reads $21,$37 | writes $1C,$1D,$1E,$37
-decrement_cell_37:
-    ADD [$37]                 ; 0248 +Я
+; catalog-boiler · first entry from $05F8 with ACC $00
+decrement_arithmetic_counter:
+    ADD [arithmetic_counter]  ; 0248 +Я
     SUBK.ST 1                 ; 024A −К↑
     ORI $12                   ; 024B ∨
     ST A4                     ; 024D ↑А
@@ -168,7 +165,7 @@ resume_ori_e8:
     ORI $E8                   ; 0251 ∨
     ADD B1                    ; 0253 +В
 
-; Traced | reads $1D,$21,$27 | writes $19
+; catalog-boiler · first entry from $020F with ACC $00
 subtract_b1_from_08:
     ADDI $08                  ; 0254 +С
     SUB B1                    ; 0256 −В
@@ -182,7 +179,7 @@ subtract_b1_from_07:
     CALL load_via_a1_into_via_a0 ; 025E ПВ
     JMP repeat_add_l_a5       ; 0260 БП
 
-; Traced | reads $1C,$25 | writes $1D,$1F
+; catalog-boiler · first entry from $020F with ACC $00
 ; Dispatch $020F index $0B
 advance_b5_and_copy_class:
     ADD B5                    ; 0262 +В
@@ -191,7 +188,7 @@ advance_b5_and_copy_class:
     ADD.H A4                  ; 0265 +СА
     ST.H A5                   ; 0266 ↑СА
 
-; Traced | reads $19,$1B | writes $19,$1C,$25
+; catalog-boiler · first entry from $00FD with ACC $00
 begin_dispatch_decimal_lookup:
     CALL dispatch_decimal_lookup ; 0267 ПВ
     ST.H A1                   ; 0269 ↑СА
@@ -204,13 +201,13 @@ begin_dispatch_decimal_lookup:
     BW1 clear_before_decimal_lookup ; 0271 УП1
     JMP runtime_set_bits_09   ; 0273 БП
 
-; Traced | reads $1C | writes $1C
+; catalog-boiler · first entry from $020F with ACC $00
 increment_a4:
     ADD A4                    ; 0275 +А
     ADDK.ST 1                 ; 0276 +К↑
     JMP clear_before_decimal_lookup ; 0277 БП
 
-; Traced | reads $1C | writes $1C,$25
+; catalog-boiler · first entry from $020F with ACC $00
 lookup_arithmetic_byte_with_a4:
     ADD A4                    ; 0279 +А
     CALL lookup_arithmetic_byte ; 027A ПВ
@@ -218,13 +215,13 @@ lookup_arithmetic_byte_with_a4:
     ST.H A4                   ; 027D ↑СА
     JMP runtime_set_bits_09   ; 027E БП
 
-; Traced | reads $22 | writes $1B,$1D
+; catalog-boiler · first entry from $042C with ACC $00
 runtime_set_bits_7e:
     ORI $7E                   ; 0280 ∨
     SUB B2                    ; 0282 −В
     SUB B2                    ; 0283 −В
     BW2 .addi_07              ; 0284 УП2
-    ORI $80                   ; 0286 ∨ ?
+    ORI sign_bit              ; 0286 ∨ ?
     ST A6                     ; 0288 ↑А ?
     ADDK 3                    ; 0289 +К ?
 
@@ -234,20 +231,20 @@ runtime_set_bits_7e:
     ADDK 2                    ; 028D +К
     ST.L A3                   ; 028E ↑МА
 
-; Traced | reads $19,$1E | writes $19,$1A,$1E,$24
+; catalog-boiler · first entry from $028E with ACC $00
 ; Dispatch $020F index $08
 fetch_decimal_table_entry:
     CALL dispatch_decimal_lookup ; 028F ПВ
     TABLE                     ; 0291 ТАБ
     JMP add_a6_into_a6        ; 0292 БП
 
-; Traced | reads $19,$1E,$22,$24 | writes 5 addresses
+; catalog-boiler · first entry from $07E5 with ACC $00
 ; Dispatch $07E5 index $00
 clear_sign_if_b4_zero:
     SUB B4                    ; 0294 −В
     BNW1 runtime_set_bits_09  ; 0295 УП0
     ADD B2                    ; 0297 +В
-    ANDI $7F                  ; 0298 ∧
+    ANDI magnitude_mask       ; 0298 ∧
     ST B2                     ; 029A ↑В
     ADDK 1                    ; 029B +К
 
@@ -275,10 +272,10 @@ add_1_into_b4:
     ST B4                     ; 02B2 ↑В
     CALL begin_long_clear     ; 02B3 ПВ
     DISPATCH $05              ; 02B5 ПК
-    .byte lo(lookup_by_a1)         ; 02B7 dispatch offset
+    .byte lo(lookup_by_a1)    ; 02B7 dispatch offset
     .byte $6E, $D5            ; 02B8 unclassified
 
-; Traced | reads $19 | writes $19,$1A,$24
+; catalog-boiler · first entry from $020F with ACC $00
 dispatch_decimal_lookup_into_a1:
     CALL dispatch_decimal_lookup ; 02BA ПВ
     ST A1                     ; 02BC ↑А
@@ -295,7 +292,7 @@ resume_ori_0b:
     ORI $06                   ; 02C8 ∨
     JMP add_1_into_b4         ; 02CA БП
 
-; Traced | reads $1D,$1F | writes $1C,$1F,$25
+; catalog-boiler · first entry from $00A0 with ACC $00
 ; Dispatch $00A0 index $05
 test_a7_before_copy:
     SUB A7                    ; 02CC −А
@@ -308,53 +305,53 @@ test_a7_before_copy:
     DISPATCH $00              ; 02D4 ПК
     .byte lo(decimal_dispatch_decimal_lookup) ; 02D6 dispatch offset
 
-; Traced | reads $21
+; catalog-boiler · first entry from $00A0 with ACC $00
 ; Dispatch $00A0 index $01
 adjust_digit_pointer:
     ORI $08                   ; 02D7 ∨
     SUB B1                    ; 02D9 −В
 
-; Traced | reads $27
+; catalog-boiler · first entry from $00A0 with ACC $00
 save_a1_and_copy_b1_to_a0_with_b7:
     ADD B7                    ; 02DA +В
     CALL save_a1_and_copy_b1_to_a0 ; 02DB ПВ
 
-; Traced | writes $1D
+; catalog-boiler · first entry from $0766 with ACC $00
 runtime_set_bits_09:
     ORI $09                   ; 02DD ∨
     ST.L A5                   ; 02DF ↑МА
     JMP set_mode_and_clear_digits ; 02E0 БП
 
-; Traced
+; catalog-boiler · first entry from $00A0 with ACC $00
 dispatch_decimal_lookup_and_dispatch:
     CALL dispatch_decimal_lookup ; 02E2 ПВ
     DISPATCH $04              ; 02E4 ПК
     .byte $3A                 ; 02E6 unclassified
     .byte lo(decimal_add_b2_then_add_b2) ; 02E7 dispatch offset
     .byte lo(prepare_and_test_exponent) ; 02E8 dispatch offset
-    .byte lo(sum_b2_and_be)        ; 02E9 dispatch offset
+    .byte lo(sum_b2_and_be)   ; 02E9 dispatch offset
     .byte lo(move_exponent_to_be) ; 02EA dispatch offset
     .byte lo(isolate_sign_from_be) ; 02EB dispatch offset
     .byte $5A                 ; 02EC unclassified
-    .byte lo(mask_b2_with_80)      ; 02ED dispatch offset
+    .byte lo(mask_b2_with_80) ; 02ED dispatch offset
     .byte $B8                 ; 02EE unclassified
-    .byte lo(increment_cell_37)    ; 02EF dispatch offset
+    .byte lo(increment_arithmetic_counter) ; 02EF dispatch offset
     .byte $C5, $30, $53, $2C, $F8, $00, $53, $3B ; 02F0 unclassified
     .byte $00, $4E, $3B       ; 02F8 unclassified
 
 dispatch_to_page_05:
     DISPATCH $05              ; 02FB ПК
-    .byte lo(mask_cell_37_with_01) ; 02FD dispatch offset
+    .byte lo(test_counter_parity) ; 02FD dispatch offset
     .byte $26, $3B            ; 02FE unclassified
 
 .org $0300
 
-; Traced
+; catalog-boiler · first entry from $0232 with ACC $00
 runtime_set_bits_08_in_a1:
     CALL set_bits_08_in_a1    ; 0300 ПВ
 
-; Traced | reads 15 addresses | writes 9 addresses
 ; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
+; A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
 multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
     CALL load_b1_into_a0      ; 0304 ПВ
@@ -400,22 +397,22 @@ multiply_decimal_operands:
 combine_sign_and_exponent:
     CALL begin_load_b2_into_a2 ; 0332 ПВ
 
-; Traced | reads $22,$23 | writes $22
 ; observed · Both languages route 9/3 here through $0854 with A0.H = 0.
+; A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.
 divide_decimal_operands:
     CALL mask_b3_with_80      ; 0334 ПВ
     ADD B2                    ; 0336 +В
     SUB B3                    ; 0337 −В
     ST B2                     ; 0338 ↑В
     DISPATCH $06              ; 0339 ПК
-    .byte lo(dispatch_to_page_08)  ; 033B dispatch offset
+    .byte lo(dispatch_to_page_08) ; 033B dispatch offset
 
-; Traced
+; catalog-boiler · first entry from $0854 with ACC $00
 ; Dispatch $0854 index $05
 prepare_sign_and_digit_index:
     CALL begin_load_b2_into_a2 ; 033C ПВ
 
-; Traced | reads 7 addresses | writes $19,$24
+; catalog-boiler · first entry from $0232 with ACC $00
 extract_sign_then_add_a0:
     CALL extract_sign         ; 033E ПВ
     ADD A0                    ; 0340 +А
@@ -423,7 +420,7 @@ extract_sign_then_add_a0:
     SUBK 1                    ; 0342 −К
     BW2 .add_b4               ; 0343 УП2
     ADD B4                    ; 0345 +В
-    ANDI $F0                  ; 0346 ∧
+    ANDI high_nibble_mask     ; 0346 ∧
     BW1 .add_b2               ; 0348 УП1
     CALL begin_load_b2_into_a2 ; 034A ПВ ?
 
@@ -462,9 +459,9 @@ extract_sign_then_add_a0:
 
 repeat_dispatch_page_08:
     DISPATCH $08              ; 036D ПК
-    .byte lo(load_1_into_b4)       ; 036F dispatch offset
+    .byte lo(load_1_into_b4)  ; 036F dispatch offset
 
-; Traced | reads 6 addresses | writes $00,$08,$18,$19
+; catalog-boiler · first entry from $0232 with ACC $00
 ; Dispatch $0232 index $08
 initialize_decimal_pair:
     ST A0                     ; 0370 ↑А
@@ -490,14 +487,14 @@ dispatch_to_page_07:
     DISPATCH $07              ; 0383 ПК
     .byte lo(save_b4_then_add_l_a3) ; 0385 dispatch offset
 
-; Traced | reads $23 | writes $23
+; catalog-dryer · first entry from $0854 with ACC $00
 compare_b3_with_80:
     ADD B3                    ; 0386 +В
     XORI $80                  ; 0387 ДС
     ST B3                     ; 0389 ↑В
 
-; Traced | reads 22 addresses | writes 15 addresses
 ; observed · Both languages route addition and subtraction here through $0854.
+; Shared signed arithmetic path from $0854 with A0.H = 1 for both 9+3 and 9−3. Follow $03D3 versus $03E6.
 combine_signs:
     CALL extract_sign         ; 038A ПВ
     ADD B2                    ; 038C +В
@@ -578,9 +575,9 @@ combine_signs:
 
 .dispatch_to_page_06:
     DISPATCH $06              ; 03D9 ПК
-    .byte lo(test_a3_low)          ; 03DB dispatch offset
+    .byte lo(test_a3_low)     ; 03DB dispatch offset
 
-; Traced
+; catalog-boiler · first entry from $0232 with ACC $00
 ; Dispatch $0232 index $09
 dispatch_aligned_digits:
     DISPATCH $08              ; 03DC ПК
@@ -598,12 +595,12 @@ resume_sub_b4:
     BW2 .st_b4                ; 03EB УП2
     ST A0                     ; 03ED ↑А
     CALL test_via_a0_w1       ; 03EE ПВ
-    ORI $80                   ; 03F0 ∨
+    ORI sign_bit              ; 03F0 ∨
 
 .st_b4:
     ST B4                     ; 03F2 ↑В
 
-; Traced | reads $18 | writes $19
+; catalog-dryer · first entry from $0330 with ACC $00
 ; Dispatch $0682 index $00
 clear_before_normalization:
     CALL begin_digit_clear    ; 03F3 ПВ
@@ -612,10 +609,10 @@ clear_before_normalization:
     DISPATCH $06              ; 03F7 ПК
     .byte lo(normalize_decimal_digits) ; 03F9 dispatch offset
 
-; Traced
+; catalog-boiler · first entry from $0232 with ACC $00
 dispatch_to_page_06:
     DISPATCH $06              ; 03FA ПК
-    .byte lo(decimal_sequence)     ; 03FC dispatch offset
+    .byte lo(decimal_sequence) ; 03FC dispatch offset
     .byte $30, $02, $DD       ; 03FD unclassified
 
 .org $0400
@@ -632,7 +629,7 @@ lookup_arithmetic_byte:
     TABLE                     ; 041B ТАБ
     RET                       ; 041C ВВ
 
-; Traced | reads $07,$18,$22,$27 | writes $18,$22,$2E,$98
+; catalog-boiler · first entry from $02E4 with ACC $00
 ; Dispatch $02E4 index $04
 move_exponent_to_be:
     CALL decimal_add_b2       ; 041D ПВ
@@ -647,18 +644,18 @@ move_exponent_to_be:
     SUB [A0]                  ; 0429 −(А)
     BW2 runtime_resume_dispatch_page_02 ; 042A УП2
     DISPATCH $02              ; 042C ПК
-    .byte lo(runtime_set_bits_7e)  ; 042E dispatch offset
+    .byte lo(runtime_set_bits_7e) ; 042E dispatch offset
     .byte $38, $82, $21, $40, $2C, $3A, $82, $21 ; 042F unclassified
     .byte $7F, $2C, $57, $82, $21, $7F, $C2, $82 ; 0437 unclassified
     .byte $41, $21, $7F, $23, $87, $23, $39, $2E ; 043F unclassified
     .byte $F6, $30, $02, $D7  ; 0447 unclassified
 
-; Traced | reads $18 | writes $18
+; catalog-boiler · from $083C to RET $0456 · ACC $00 → $00
 runtime_add_a0:
     ADD A0                    ; 044B +А
     SUBK.ST 1                 ; 044C −К↑
 
-; Traced | reads 16 addresses | writes 15 addresses
+; catalog-boiler · from $065A to RET $0456 · ACC $00 → $00
 runtime_add_via_a0:
     ADD [A0]                  ; 044D +(А)
     ST [A1]                   ; 044E ↑(А)
@@ -670,7 +667,7 @@ runtime_add_via_a0:
     RET                       ; 0456 ВВ
     .byte $30, $02, $F2, $82, $22, $80, $2F, $9D ; 0457 unclassified
 
-; Traced | reads $18,$19,$1A,$22 | writes 5 addresses
+; catalog-boiler · first entry from $02E4 with ACC $00
 decimal_add_b2_then_add_b2:
     CALL decimal_add_b2       ; 045F ПВ
     ADD B2                    ; 0461 +В
@@ -720,20 +717,20 @@ prepare_and_test_exponent:
     ST BE                     ; 0494 ↑В ?
     JMP runtime_dispatch_page_02 ; 0495 БП ?
 
-; Traced | reads $22,$2E,$37 | writes $22
+; catalog-boiler · first entry from $02E4 with ACC $00
 sum_b2_and_be:
     ADD B2                    ; 0497 +В
     ADD BE                    ; 0498 +В
-    ANDI $7F                  ; 0499 ∧
-    ADD [$37]                 ; 049B +Я
+    ANDI magnitude_mask       ; 0499 ∧
+    ADD [arithmetic_counter]  ; 049B +Я
     ST B2                     ; 049D ↑В
     JMP resume_dispatch_page_00 ; 049E БП
 
-; Traced | reads $21,$22,$27 | writes $1E,$22,$37
+; catalog-boiler · first entry from $02E4 with ACC $00
 mask_b2_with_80:
     ADD B2                    ; 04A0 +В
     ANDI sign_bit             ; 04A1 ∧
-    ST [$37]                  ; 04A3 ↑Я
+    ST [arithmetic_counter]   ; 04A3 ↑Я
     ORI $08                   ; 04A5 ∨
     SUB B1                    ; 04A7 −В
     ADD B7                    ; 04A8 +В
@@ -749,19 +746,19 @@ mask_b2_with_80:
     JMP add_b2_then_andi_7f   ; 04B6 БП
     .byte $25, $37, $2F, $ED  ; 04B8 unclassified
 
-; Traced | reads $22,$37 | writes $22,$37
-increment_cell_37:
-    ADD [$37]                 ; 04BC +Я
+; catalog-boiler · first entry from $02E4 with ACC $00
+increment_arithmetic_counter:
+    ADD [arithmetic_counter]  ; 04BC +Я
     ADDK.ST 1                 ; 04BE +К↑
 
 add_b2_then_andi_7f:
     ADD B2                    ; 04BF +В
-    ANDI $7F                  ; 04C0 ∧
+    ANDI magnitude_mask       ; 04C0 ∧
     ST B2                     ; 04C2 ↑В
     JMP isolate_sign_from_be_dispatch_page_02 ; 04C3 БП
     .byte $B5, $5D, $00, $CE, $6D, $2F, $FC ; 04C5 unclassified
 
-; Traced | reads $1A,$2E | writes $1A,$23
+; catalog-boiler · first entry from $02E4 with ACC $00
 ; Dispatch $02E4 index $05
 isolate_sign_from_be:
     ADD BE                    ; 04CC +В
@@ -799,7 +796,7 @@ resume_dispatch_page_07:
 
 runtime_dispatch_page_02:
     DISPATCH $02              ; 04ED ПК
-    .byte lo(runtime_set_bits_09)  ; 04EF dispatch offset
+    .byte lo(runtime_set_bits_09) ; 04EF dispatch offset
 
 runtime_resume_dispatch_page_02:
     DISPATCH $02              ; 04F0 ПК ?
@@ -816,6 +813,9 @@ resume_dispatch_page_00:
     .byte $E8, $30, $02, $2C  ; 04FC unclassified
 
 .org $0500
+; The same 146 arithmetic bytes occur at П7 $3D00 and trainer $0500.
+; A1 selects a byte for copying through A0. The coefficient boundaries are open.
+math_copy_table:
     .byte $10, $12, $50, $40, $16 ; 0500 lookup
     .byte $60, $10, $10       ; 0505 unclassified
     .byte $58, $11            ; 0508 lookup
@@ -869,7 +869,7 @@ repeat_add_a0:
     ADD A0                    ; 0592 +А
     SUBK.ST 1                 ; 0593 −К↑
 
-; Traced | reads 18 addresses | writes 7 addresses
+; catalog-boiler · from $025E to RET $072E · ACC $00 → $00
 load_via_a1_into_via_a0:
     ADD [A1]                  ; 0594 +(А)
     ST [A0]                   ; 0595 ↑(А)
@@ -883,22 +883,22 @@ load_via_a1_into_via_a0:
     ADD A0                    ; 059F +А
     BW1 resume_dispatch_page_08 ; 05A0 УП1
 
-; Traced | reads $18 | writes $20
+; catalog-dryer · first entry from $3EFC with ACC $00
 load_a0_into_b0:
     ADD A0                    ; 05A2 +А
     ST B0                     ; 05A3 ↑В
     CALL fill_digit_group     ; 05A4 ПВ
     DISPATCH $3F              ; 05A6 ПК
-    .byte lo(compare_b4_with_06)   ; 05A8 dispatch offset
+    .byte lo(compare_b4_with_06) ; 05A8 dispatch offset
     .byte $38                 ; 05A9 unclassified
 
 resume_dispatch_page_08:
     DISPATCH $08              ; 05AA ПК
-    .byte lo(load_via_a0_into_b3)  ; 05AC dispatch offset
+    .byte lo(load_via_a0_into_b3) ; 05AC dispatch offset
 
-; Traced | reads $21,$35,$37 | writes $1B,$1C,$1D,$21
-mask_cell_37_with_01:
-    ADD [$37]                 ; 05AD +Я
+; catalog-boiler · first entry from $02FB with ACC $00
+test_counter_parity:
+    ADD [arithmetic_counter]  ; 05AD +Я
     ANDI $01                  ; 05AF ∧
     BNW1 lookup_by_a1_dispatch_page_02 ; 05B1 УП0
     JMP .add_b1               ; 05B3 БП
@@ -907,8 +907,8 @@ mask_cell_37_with_01:
 .add_b1:
     ADD B1                    ; 05B7 +В
     ADDK.ST 1                 ; 05B8 +К↑
-    ADD [$35]                 ; 05B9 +Я
-    ANDI $0F                  ; 05BB ∧
+    ADD [saved_mode_nibble]   ; 05B9 +Я
+    ANDI low_nibble_mask      ; 05BB ∧
     XORI $0E                  ; 05BD ДС
     BNW1 .addi_06             ; 05BF УП0
     ADDK 1                    ; 05C1 +К
@@ -919,15 +919,15 @@ mask_cell_37_with_01:
     CALL begin_long_clear     ; 05C5 ПВ
     ST.L A5                   ; 05C7 ↑МА
     ST A4                     ; 05C8 ↑А
-    ADD [$35]                 ; 05C9 +Я
+    ADD [saved_mode_nibble]   ; 05C9 +Я
     SUBK 3                    ; 05CB −К
     BW1 dispatch_runtime_result ; 05CC УП1
-    ADD [$35]                 ; 05CE +Я ?
+    ADD [saved_mode_nibble]   ; 05CE +Я ?
     ANDI sign_bit             ; 05D0 ∧ ?
     ADD B2                    ; 05D2 +В ?
     ST B2                     ; 05D3 ↑В ?
-    ADD [$35]                 ; 05D4 +Я ?
-    ANDI $0F                  ; 05D6 ∧ ?
+    ADD [saved_mode_nibble]   ; 05D4 +Я ?
+    ANDI low_nibble_mask      ; 05D6 ∧ ?
     XORI $01                  ; 05D8 ДС ?
     BNW1 dispatch_runtime_result ; 05DA УП0 ?
     ADD B2                    ; 05DC +В ?
@@ -936,7 +936,7 @@ mask_cell_37_with_01:
     DISPATCH $08              ; 05E1 ПК ?
     .byte $93, $38            ; 05E3 unclassified
 
-; Traced | reads 5 addresses | writes 9 addresses
+; Copy the byte selected by A1 through A0. Compare П7 $3DBA.
 lookup_by_a1:
     ADD A1                    ; 05E5 +А
     TABLE                     ; 05E6 ТАБ
@@ -946,18 +946,18 @@ lookup_by_a1:
     BW1 .dispatch_to_page_08  ; 05EA УП1
     ORI $F8                   ; 05EC ∨
     ADD.L [A0]                ; 05EE +М(А)
-    ANDI $7F                  ; 05EF ∧
+    ANDI magnitude_mask       ; 05EF ∧
     ST B3                     ; 05F1 ↑В
     DISPATCH $02              ; 05F2 ПК
     .byte lo(runtime_store_low_via_a0) ; 05F4 dispatch offset
 
 .dispatch_to_page_08:
     DISPATCH $08              ; 05F5 ПК
-    .byte lo(decrement_a0)         ; 05F7 dispatch offset
+    .byte lo(decrement_a0)    ; 05F7 dispatch offset
 
 lookup_by_a1_dispatch_page_02:
     DISPATCH $02              ; 05F8 ПК
-    .byte lo(decrement_cell_37)    ; 05FA dispatch offset
+    .byte lo(decrement_arithmetic_counter) ; 05FA dispatch offset
     .byte $38                 ; 05FB unclassified
 
 ; observed · Transfer to page two through the inline table

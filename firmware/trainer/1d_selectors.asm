@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Translation pages, selectors and scanning
+; =========================================
 
 .org $1D00
     .byte $92, $04, $85, $86, $09 ; 1D00 lookup
@@ -154,7 +156,7 @@ read_translation_table_9:
     .byte $27, $C0, $23, $0B, $29, $C0, $3B, $80 ; 1F5E unclassified
     .byte $31, $0C, $00, $3B, $80, $11, $FE, $3B ; 1F66 unclassified
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 copy_pointer_with_a4:
     ADDI $A4                  ; 1F6E +С ?
     BANK                      ; 1F70 УСП ?
@@ -176,15 +178,15 @@ mask_control_bit_four:
     ANDI $EF                  ; 1FA4 ∧
     RET                       ; 1FA6 ВВ
 
-; Traced | writes $35
+; Recorded calls · changed on return A0, A2, A7
 selectors_add_79:
     ADDI $79                  ; 1FA7 +С
     BANK                      ; 1FA9 УСП
     CALL push_pair            ; 1FAA ПВ
-    ST [$35]                  ; 1FAC ↑Я
+    ST [workspace_mode]       ; 1FAC ↑Я
     RET                       ; 1FAE ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 scan_for_nonzero_and_test_w1:
     CALL scan_for_nonzero     ; 1FAF ПВ ?
     BNW1 .adjust_digit_index  ; 1FB1 УП0 ?
@@ -212,10 +214,11 @@ retreat_scan_pointer:
     RET                       ; 1FC5 ВВ ?
 
 ; observed · Test B4 and dispatch on $86
+; Recorded calls · read before write B4
 dispatch_output_status:
     SUB B4                    ; 1FC6 −В
     BW2 .done                 ; 1FC7 УП2
-    ADD [$86]                 ; 1FC9 +Я ?
+    ADD [console_state]       ; 1FC9 +Я ?
     DISPATCH $1F              ; 1FCB ПК ?
     .byte $D0, $FD, $DF, $6C, $29, $C1, $6F, $29 ; 1FCD unclassified
     .byte $20, $02, $2C, $DA, $6C, $6C, $25, $86 ; 1FD5 unclassified

@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Grammar byte streams and their page-local readers
+; =================================================
 
 .org $2400
     .byte $84, $CE, $05, $A7  ; 2400 lookup
@@ -33,8 +35,9 @@
     .byte $05, $0E, $AB, $CE, $69, $81, $04, $0E ; 24A5 lookup
     .byte $D3, $3D, $05, $0E, $B5, $CE, $CA ; 24AD lookup
     .byte $41                 ; 24B4 unclassified
-    .byte $8D, $CE, $69, $70, $45, $50, $45, $58 ; 24B5 lookup
-    .byte $20, $4D, $8D, $D3, $D3, $41, $83, $CE ; 24BD lookup
+    .byte $8D, $CE, $69       ; 24B5 lookup
+    .iskra7 "ПЕРЕХ М"         ; 24B8 grammar spelling
+    .byte $8D, $D3, $D3, $41, $83, $CE ; 24BF lookup
     .byte $A5, $83, $D0, $C6, $41, $84, $3E, $80 ; 24C5 lookup
     .byte $1A, $84, $3C, $80, $1B, $41, $87, $3E ; 24CD lookup
     .byte $80, $13, $AD, $CE, $46, $05, $0E, $B5 ; 24D5 lookup
@@ -47,18 +50,20 @@
     .byte $41                 ; 24F1 unclassified
 
 ; observed · Use A0 as the offset on ROM page $24
+; Recorded calls · read before write A0
 read_grammar_table_0:
     ADD A0                    ; 24F2 +А
     TABLE                     ; 24F3 ТАБ
     RET                       ; 24F4 ВВ
 
 ; observed · Initialize A0 and the page selector from $03 and $02
+; Recorded calls · changed on return A0
 load_grammar_position:
-    ADD [$03]                 ; 24F5 +Я
+    ADD [saved_grammar_offset] ; 24F5 +Я
     ST A0                     ; 24F7 ↑А
-    ADD [$02]                 ; 24F8 +Я
-    ST [$37]                  ; 24FA ↑Я
-    ST [$04]                  ; 24FC ↑Я
+    ADD [saved_grammar_page]  ; 24F8 +Я
+    ST [grammar_page_code]    ; 24FA ↑Я
+    ST [grammar_state]        ; 24FC ↑Я
     ST.L A3                   ; 24FE ↑МА
     RET                       ; 24FF ВВ
 
@@ -105,6 +110,7 @@ load_grammar_position:
     .byte $82, $31, $82, $30, $81 ; 25F7 lookup
 
 ; observed · Use A0 as the offset on ROM page $25
+; Recorded calls · read before write A0
 read_grammar_table_1:
     ADD A0                    ; 25FC +А
     TABLE                     ; 25FD ТАБ
@@ -144,18 +150,20 @@ read_grammar_table_1:
     .byte $D3, $CC, $83, $D0, $7C, $81, $05, $10 ; 26C0 lookup
     .byte $CC, $D0, $B1, $81, $04, $12, $B6, $3D ; 26C8 lookup
     .byte $05, $10, $D6, $CE, $CA, $41 ; 26D0 unclassified
-    .byte $8D, $D4, $18, $70, $45, $50, $45, $58 ; 26D6 lookup
-    .byte $20, $4D, $8D, $D3, $D3 ; 26DE lookup
+    .byte $8D, $D4, $18       ; 26D6 lookup
+    .iskra7 "ПЕРЕХ М"         ; 26D9 grammar spelling
+    .byte $8D, $D3, $D3       ; 26E0 lookup
     .byte $41                 ; 26E3 unclassified
     .byte $05, $10, $E4, $D0, $28, $C1 ; 26E4 lookup
 
 ; observed · Use A0 as the offset on ROM page $26
+; Recorded calls · read before write A0
 read_grammar_table_2:
     ADD A0                    ; 26EA +А
     TABLE                     ; 26EB ТАБ
     RET                       ; 26EC ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 grammar_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 26ED ПВ ?
     ADD A5                    ; 26EF +А ?
@@ -166,14 +174,15 @@ grammar_previous_byte_across_banks:
     ADDI $DF                  ; 26F7 +С ?
     BANK                      ; 26F9 УСП ?
     CALL adjust_cursor_offset ; 26FA ПВ ?
-    CALL compare_cell_47_with_bd ; 26FC ПВ ?
+    CALL compare_window_page_to_cursor ; 26FC ПВ ?
     RET                       ; 26FE ВВ ?
     .byte $3F                 ; 26FF unclassified
 
 .org $2700
-    .byte $09, $11, $11, $79, $42, $4F, $64, $20 ; 2700 lookup
-    .byte $95, $07, $11, $11, $42, $4F, $64, $20 ; 2708 lookup
-    .byte $41                 ; 2710 unclassified
+    .byte $09, $11, $11       ; 2700 lookup
+    .iskra7 "ЫВОД "           ; 2703 grammar spelling
+    .byte $95, $07, $11, $11  ; 2708 lookup
+    .iskra7 "ВОД А"           ; 270C grammar spelling
     .byte $90, $70, $80, $01, $9F, $80, $04, $28 ; 2711 lookup
     .byte $D1, $66, $2C, $D1, $53, $29, $80, $1C ; 2719 lookup
     .byte $91, $41            ; 2721 lookup
@@ -194,14 +203,17 @@ grammar_previous_byte_across_banks:
     .byte $A9                 ; 2764 unclassified
     .byte $C1, $88, $22       ; 2765 lookup
     .byte $80, $1F, $82, $81, $01, $A6 ; 2768 unclassified
-    .byte $C1, $06, $11, $76, $69, $4B, $6C ; 276E lookup
+    .byte $C1, $06, $11, $76  ; 276E lookup
+    .iskra7 "ИКЛ"             ; 2772 grammar spelling
     .byte $41                 ; 2775 unclassified
     .byte $97, $28, $80, $08, $CE, $46, $2C, $82 ; 2776 lookup
     .byte $81, $01, $D4, $00, $85, $2C, $82, $81 ; 277E lookup
     .byte $01, $D4, $00, $85, $81, $02, $29, $86 ; 2786 lookup
     .byte $2A, $80, $07, $81, $02 ; 278E lookup
     .byte $41                 ; 2793 unclassified
-    .byte $8C, $45, $6C, $45, $4B, $54, $80, $10 ; 2794 lookup
+    .byte $8C                 ; 2794 lookup
+    .iskra7 "ЕЛЕКТ"           ; 2795 grammar spelling
+    .byte $80, $10            ; 279A lookup
     .byte $28, $D1, $AD, $29, $86, $54, $4F, $70 ; 279C lookup
     .byte $80, $12, $83, $D0, $C6, $83, $D3, $89 ; 27A4 lookup
     .byte $41                 ; 27AC unclassified
@@ -223,46 +235,49 @@ grammar_previous_byte_across_banks:
     .byte $41                 ; 27EB unclassified
 
 ; observed · Use A0 as the offset on ROM page $27
+; Recorded calls · read before write A0
 read_grammar_table_3:
     ADD A0                    ; 27EC +А
     TABLE                     ; 27ED ТАБ
     RET                       ; 27EE ВВ
 
-; Traced
+; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_3:
     ADDK 3                    ; 27EF +К
 
-; Traced
+; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_05:
     ADDI $05                  ; 27F0 +С
 
-; Traced
+; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_16:
     ADDI $16                  ; 27F2 +С
 
-; Traced
+; Recorded calls · read before write A1 · changed on return A1, A5
 add_1_into_a5:
     ADDK 1                    ; 27F4 +К
 
-; Traced | writes $1D
+; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_store_a5:
     ST A5                     ; 27F5 ↑А
     CALL write_editor_byte_and_retreat ; 27F6 ПВ
     RET                       ; 27F8 ВВ
 
 ; observed · Save BC at $46 and BA at $47
+; Recorded calls · read before write BA, BC
 save_ba_bc:
     ADD BC                    ; 27F9 +В
-    ST [$46]                  ; 27FA ↑Я
+    ST [window_low]           ; 27FA ↑Я
     ADD BA                    ; 27FC +В
-    ST [$47]                  ; 27FD ↑Я
+    ST [window_page]          ; 27FD ↑Я
     RET                       ; 27FF ВВ
 
 .org $2800
     .byte $04, $12, $78, $45, $88, $70, $80, $0B ; 2800 lookup
     .byte $28, $CE, $46, $29, $88, $4D, $80, $0A ; 2808 lookup
-    .byte $28, $CE, $46, $29, $0B, $12, $99, $50 ; 2810 lookup
-    .byte $4F, $67, $50, $80, $A1, $A4, $20, $85 ; 2818 lookup
+    .byte $28, $CE, $46, $29, $0B, $12, $99 ; 2810 lookup
+    .iskra7 "РОГР"            ; 2817 grammar spelling
+    .byte $80, $A1, $A4, $20, $85 ; 281B lookup
     .byte $80, $2C, $D4, $23  ; 2820 lookup
     .byte $41                 ; 2824 unclassified
     .byte $85, $4D, $8D, $D3, $D3, $86, $70, $80 ; 2825 lookup
@@ -282,20 +297,22 @@ save_ba_bc:
     .byte $C1                 ; 2872 unclassified
     .byte $04, $13, $00, $30  ; 2873 lookup
     .byte $41                 ; 2877 unclassified
-    .byte $0C, $12, $AC, $7E, $41, $54, $78, $80 ; 2878 lookup
-    .byte $09, $28, $D2, $31, $07, $12, $25, $50 ; 2880 lookup
-    .byte $45, $58, $20       ; 2888 lookup
-    .byte $41                 ; 288B unclassified
+    .byte $0C, $12, $AC       ; 2878 lookup
+    .iskra7 "ЧАТЬ"            ; 287B grammar spelling
+    .byte $80                 ; 287F lookup
+    .byte $09, $28, $D2, $31, $07, $12, $25 ; 2880 lookup
+    .iskra7 "РЕХ А"           ; 2887 grammar spelling
 
-; Traced
+; Recorded calls · read before write B0, B6, BC · changed on return A0, A1, A4, A5
 select_tape_write_then_copy_tail:
     CALL select_tape_write    ; 288C ПВ
     CALL copy_tail            ; 288E ПВ
     RET                       ; 2890 ВВ
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 2891 unclassified
     .byte $08, $12, $A2, $D3, $DA, $9C, $80, $A3 ; 2899 lookup
-    .byte $C1, $89, $70       ; 28A1 lookup
-    .byte $45, $7E, $41, $54, $78, $80, $09 ; 28A4 unclassified
+    .byte $C1, $89            ; 28A1 lookup
+    .iskra7 "ПЕЧАТЬ"          ; 28A3 grammar spelling
+    .byte $80, $09            ; 28A9 unclassified
     .byte $C1, $84, $29, $80, $1C, $85, $2C, $29 ; 28AB lookup
     .byte $80, $16            ; 28B3 lookup
     .byte $41                 ; 28B5 unclassified
@@ -309,6 +326,7 @@ select_tape_write_then_copy_tail:
     .byte $41                 ; 28DC unclassified
 
 ; observed · Use A0 as the offset on ROM page $28
+; Recorded calls · read before write A0
 read_grammar_table_4:
     ADD A0                    ; 28DD +А
     TABLE                     ; 28DE ТАБ
@@ -318,16 +336,16 @@ read_grammar_table_4:
 select_tape_write:
     ST A2                     ; 28E0 ↑А
     ADDK 1                    ; 28E1 +К
-    JMP resume_st_cell_6b     ; 28E2 БП
+    JMP resume_st_transfer_flag ; 28E2 БП
 
 ; observed · Clear the direction during ВВОД П
 select_tape_read:
     ST A2                     ; 28E4 ↑А
 
-resume_st_cell_6b:
-    ST [$6B]                  ; 28E5 ↑Я
+resume_st_transfer_flag:
+    ST [transfer_flag]        ; 28E5 ↑Я
 
-; Traced | reads $1A,$1F | writes $1A,$1F,$23,$2D
+; probe-tape-save · first entry from $28E5 with ACC $00
 grammar_subtract_1:
     SUBK 1                    ; 28E7 −К
     ST A7                     ; 28E8 ↑А
@@ -345,7 +363,7 @@ grammar_subtract_1:
     CALL save_a0_then_add_expression_cell ; 28F3 ПВ
     RET                       ; 28F5 ВВ
 
-; Traced | reads $1D
+; Recorded calls · read before write BE · changed on return A1, A5
 begin_read_workspace_byte:
     CALL read_workspace_byte  ; 28F6 ПВ
     ADD.L A5                  ; 28F8 +МА
@@ -377,7 +395,9 @@ begin_read_workspace_byte:
     .byte $E0, $29            ; 297E unclassified
     .byte $84, $37, $80, $47, $84, $38, $80, $48 ; 2980 lookup
     .byte $41                 ; 2988 unclassified
-    .byte $0B, $13, $9F, $62, $50, $4F, $43, $80 ; 2989 lookup
+    .byte $0B, $13, $9F       ; 2989 lookup
+    .iskra7 "БРОС"            ; 298C grammar spelling
+    .byte $80                 ; 2990 lookup
     .byte $A0, $A4, $20, $0A, $13, $B0, $7E, $45 ; 2991 lookup
     .byte $54, $80, $A2, $A4, $20 ; 2999 lookup
     .byte $41                 ; 299E unclassified
@@ -389,7 +409,9 @@ begin_read_workspace_byte:
     .byte $08, $13, $C4, $D3, $DA, $9C, $80, $A4 ; 29B8 lookup
     .byte $83, $D3, $C4       ; 29C0 lookup
     .byte $C1                 ; 29C3 unclassified
-    .byte $87, $43, $54, $4F, $70, $80, $12, $C1 ; 29C4 lookup
+    .byte $87                 ; 29C4 lookup
+    .iskra7 "СТОП"            ; 29C5 grammar spelling
+    .byte $80, $12, $C1       ; 29C9 lookup
     .byte $86, $CE, $52, $94, $93, $83 ; 29CC lookup
     .byte $41                 ; 29D2 unclassified
     .byte $86, $CE, $E5, $94, $93, $83 ; 29D3 lookup
@@ -397,6 +419,7 @@ begin_read_workspace_byte:
     .byte $86, $CF, $E7, $A5, $D2, $C2, $81 ; 29DA lookup
 
 ; observed · Use A0 as the offset on ROM page $29
+; Recorded calls · read before write A0
 read_grammar_table_5:
     ADD A0                    ; 29E1 +А
     TABLE                     ; 29E2 ТАБ
@@ -427,9 +450,9 @@ scan_to_separator:
 .add_a5:
     ADD A5                    ; 29F6 +А ?
     XORI $1C                  ; 29F7 ДС ?
-    BNW1 .select_tape_read_with_cell_30 ; 29F9 УП0 ?
+    BNW1 .read_tape_setting   ; 29F9 УП0 ?
     RET                       ; 29FB ВВ ?
 
-.select_tape_read_with_cell_30:
-    CALL select_tape_read_with_cell_30 ; 29FC ПВ ?
+.read_tape_setting:
+    CALL read_tape_setting    ; 29FC ПВ ?
     JMP .add_a5               ; 29FE БП ?

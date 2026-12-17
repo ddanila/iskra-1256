@@ -1,10 +1,12 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Character conversion and output handling
+; ========================================
 
 .org $3000
 
-; Traced | reads $68
-mask_cell_68_with_03:
-    ADD [$68]                 ; 3000 +Я
+; probe-tape-load · from $370D to RET $3006 · ACC $00 → $00
+isolate_output_mode:
+    ADD [output_flags]        ; 3000 +Я
     ANDI $03                  ; 3002 ∧
     BNW1 .begin_scan_to_separator ; 3004 УП0
     RET                       ; 3006 ВВ
@@ -13,16 +15,16 @@ mask_cell_68_with_03:
     CALL scan_to_separator    ; 3007 ПВ ?
     CALL entry_23CD           ; 3009 ПВ ?
 
-; Traced | reads 8 addresses | writes 7 addresses
+; Recorded calls · read before write A2, A7, B3, BD
 save_a0_then_add_expression_cell:
     ST A0                     ; 300B ↑А
-    ADD [$60]                 ; 300C +Я
+    ADD [expression_cell]     ; 300C +Я
     ST B4                     ; 300E ↑В
-    ADD [$6B]                 ; 300F +Я
+    ADD [transfer_flag]       ; 300F +Я
     ST A0                     ; 3011 ↑А
     ADD.L A0                  ; 3012 +МА
     ST B5                     ; 3013 ↑В
-    ST [$68]                  ; 3014 ↑Я
+    ST [output_flags]         ; 3014 ↑Я
     ADD BD                    ; 3016 +В
     SUB B3                    ; 3017 −В
     ST B3                     ; 3018 ↑В
@@ -45,14 +47,17 @@ repeat_st_a1:
     DISPATCH $30              ; 3028 ПК
     .byte lo(test_b5_before_carriage_return) ; 302A dispatch offset
     .byte lo(test_single_buffer_flag) ; 302B dispatch offset
-    .byte lo(select_tape_device)   ; 302C dispatch offset
+    .byte lo(select_tape_device) ; 302C dispatch offset
     .byte lo(dispatch_printer_mode) ; 302D dispatch offset
-    .byte $67, $72, $58, $58  ; 302E unclassified
-    .byte lo(dispatch_adc_mode)    ; 3032 dispatch offset
+    .byte $67                 ; 302E unclassified
+    .byte lo(test_single_buffer_flag) ; 302F possible offset for $3028
+    .byte lo(dispatch_printer_mode) ; 3030 possible offset for $3028
+    .byte lo(dispatch_printer_mode) ; 3031 possible offset for $3028
+    .byte lo(dispatch_adc_mode) ; 3032 dispatch offset
     .byte $4C, $58, $58, $58, $58, $58, $58, $13 ; 3033 unclassified
     .byte $EE, $3B            ; 303B unclassified
 
-; Traced | reads $24,$25,$2E | writes $1C,$2E
+; catalog-factory-keyboard · first entry from $3028 with ACC $00
 ; Dispatch $3028 index $00
 test_b5_before_carriage_return:
     SUB B5                    ; 303D −В
@@ -71,7 +76,7 @@ test_b5_before_carriage_return:
 dispatch_adc_mode:
     ADD B5                    ; 304C +В
     DISPATCH $30              ; 304D ПК
-    .byte lo(begin_adc_transfer)   ; 304F dispatch offset
+    .byte lo(begin_adc_transfer) ; 304F dispatch offset
 
 resume_sub_l_a2:
     SUB.L A2                  ; 3050 −МА ?
@@ -88,7 +93,7 @@ dispatch_printer_mode:
     ADD B5                    ; 3058 +В
     DISPATCH $30              ; 3059 ПК
     .byte $61                 ; 305B unclassified
-    .byte lo(print_survey_buffer)  ; 305C dispatch offset
+    .byte lo(print_survey_buffer) ; 305C dispatch offset
     .byte $55                 ; 305D unclassified
 
 ; observed · Call the cassette selector
@@ -108,7 +113,7 @@ begin_adc_transfer:
     CALL select_adc_operation ; 306F ПВ
     RET                       ; 3071 ВВ
 
-; Traced | reads $24,$25,$2E | writes $19,$1C,$2E
+; catalog-bottles-adapted · first entry from $3028 with ACC $00
 ; Dispatch $3028 index $01
 test_single_buffer_flag:
     ST A1                     ; 3072 ↑А
@@ -136,7 +141,7 @@ resume_sub_a2:
     BW2 finish_buffer_setup   ; 3087 УП2
     JMP repeat_st_a1          ; 3089 БП
 
-; Traced | reads $18,$24,$25 | writes $18,$25,$2E
+; Recorded calls · read before write B4 · changed on return A0, B5, BE
 store_b5_and_clear_b5:
     ST B5                     ; 308B ↑В
     ST B5                     ; 308C ↑В
@@ -194,7 +199,7 @@ store_b5_and_clear_b5:
     RET                       ; 30C1 ВВ
 
 ; observed · Buffered output source
-; Traced | reads $1A,$23 | writes $19,$1A,$23
+; Recorded calls · read before write A2, A7, B3, BD
 fetch_buffer_byte:
     CALL read_cursor_across_banks ; 30C2 ПВ
     BANK                      ; 30C4 УСП
@@ -221,6 +226,7 @@ fetch_buffer_byte:
     RET                       ; 30DB ВВ
 
 ; observed · Store A5 through BD:A7 and retreat the cursor
+; Recorded calls · read before write A2, A5, A7, B3, BD · changed on return A1, A2, A7, B3, BD
 store_buffer_byte:
     ADD BD                    ; 30DC +В
     PAGE                      ; 30DD УСМ
@@ -244,6 +250,7 @@ store_buffer_byte:
     SUBK.ST 1                 ; 30EE −К↑
 
 ; observed · Test W2 before decrementing B3
+; Recorded calls · read before write B3 · changed on return B3
 decrement_buffer_high_if_needed:
     BW2 .done                 ; 30EF УП2
     ADD B3                    ; 30F1 +В
@@ -254,10 +261,10 @@ decrement_buffer_high_if_needed:
 .done:
     RET                       ; 30F9 ВВ
 
-; Static candidate
-scan_to_separator_into_cell_66:
+; Static call candidate. Bank selection and return path need a trace.
+scan_to_separator_into_statement_flag:
     CALL scan_to_separator    ; 30FA ПВ ?
-    ST [$66]                  ; 30FC ↑Я ?
+    ST [statement_flag]       ; 30FC ↑Я ?
     RET                       ; 30FE ВВ ?
     .byte $00                 ; 30FF unclassified
 
@@ -306,13 +313,14 @@ query_output_status:
     BNW1 signal_device_missing ; 3127 УП0
 
 ; observed · Exchange the reply into A5 and dispatch on the status nibble
+; Recorded calls · read before write A0 · changed on return A0, A5
 dispatch_buffer_status:
     XCHG                      ; 3129 Обмен
     ST A5                     ; 312A ↑А
     ADD.L A0                  ; 312B +МА
     DISPATCH $31              ; 312C ПК
     .byte $36                 ; 312E unclassified
-    .byte lo(poll_buffer_status)   ; 312F dispatch offset
+    .byte lo(poll_buffer_status) ; 312F dispatch offset
     .byte lo(finish_buffer_transfer) ; 3130 dispatch offset
     .byte $39, $36, $36, $36, $41, $31, $13, $C5 ; 3131 unclassified
     .byte $D0, $24, $68, $22, $01, $25, $68 ; 3139 unclassified
@@ -323,7 +331,7 @@ finish_buffer_transfer:
     .byte $F1, $5C, $3B       ; 3141 unclassified
 
 ; observed · Transfer A5 via XCHG and A4, CRT or printer
-; Traced | reads $18,$1C,$1D | writes $18 | devices $05,$0C
+; Recorded calls · read before write A4, A5 · changed on return A0
 send_buffer_byte:
     ADD A5                    ; 3144 +А
     XCHG                      ; 3145 Обмен
@@ -339,7 +347,7 @@ send_buffer_byte:
     .byte $39, $36, $36, $36, $41, $84, $31, $11 ; 3152 unclassified
     .byte $AA, $23, $0C, $F4, $23, $0E, $CE ; 315A unclassified
 
-; Traced | reads 5 addresses | writes $18,$1C | devices $01,$20
+; catalog-factory-keyboard · from $3049 to RET $318F · ACC $00 → $00
 compare_b3_with_1:
     ADD B3                    ; 3161 +В
     SUBK 1                    ; 3162 −К
@@ -387,12 +395,12 @@ invoke_store_buffer_byte:
 ; inferred · Set bit one of $68
 set_buffer_flag:
     ST A0                     ; 3190 ↑А ?
-    ADD [$68]                 ; 3191 +Я ?
+    ADD [output_flags]        ; 3191 +Я ?
     ORI $02                   ; 3193 ∨ ?
-    ST [$68]                  ; 3195 ↑Я ?
+    ST [output_flags]         ; 3195 ↑Я ?
     RET                       ; 3197 ВВ ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 select_io_device_with_b4:
     ADD B4                    ; 3198 +В ?
     BANK                      ; 3199 УСП ?
@@ -440,7 +448,7 @@ repeat_add_b5:
     .byte lo(issue_device_command_0c) ; 31D4 dispatch offset
     .byte lo(issue_device_command_0e) ; 31D5 dispatch offset
 
-; Traced | reads $19,$1C,$25 | writes $18,$19,$1C,$25 | devices $20
+; catalog-adc · first entry from $31D2 with ACC $00
 ; Dispatch $31D2 index $00
 issue_device_command_0c:
     ST A1                     ; 31D6 ↑А
@@ -450,7 +458,7 @@ issue_device_command_0c:
     ST B5                     ; 31DB ↑В
     JMP issue_command_a4      ; 31DC БП
 
-; Traced | reads $19,$1C,$25 | writes $18,$19,$1C,$25 | devices $20
+; catalog-adc · first entry from $31D2 with ACC $00
 ; Dispatch $31D2 index $01
 issue_device_command_0e:
     ST A1                     ; 31DE ↑А
@@ -481,11 +489,13 @@ signal_device_missing:
     CALL report_device_missing ; 31F7 ПВ ?
 
 ; observed · Bank switch to adjust the cursor then fall through to read
+; Recorded calls · read before write A7, BD · changed on return A5, A7
 previous_byte_across_banks:
     BANK                      ; 31F9 УСП
     CALL bias_cursor_by_minus_one ; 31FA ПВ
 
 ; observed · Bank switch to read the current program byte
+; Recorded calls · read before write A7, BD · changed on return A5
 read_cursor_across_banks:
     BANK                      ; 31FC УСП
     CALL read_program_byte_at_cursor ; 31FD ПВ

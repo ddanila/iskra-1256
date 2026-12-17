@@ -1,20 +1,21 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Prompts, conversions and mathematical arguments
+; ===============================================
 
 .org $1A00
 
 ; observed · Load ':' into A5 and call $125C
-; Traced | writes $1D
+; Recorded calls · changed on return A2, A3, A5, B4
 colon_prompt:
-    CALL store_adjusted_cell_45_in_b4 ; 1A00 ПВ
+    CALL set_column_limit     ; 1A00 ПВ
     ADDI prompt_colon         ; 1A02 +С
     ST A5                     ; 1A04 ↑А
     CALL emit_character       ; 1A05 ПВ
     RET                       ; 1A07 ВВ
 
 ; observed · Input prompt '?'
-; Traced | writes $1D
 question_prompt:
-    CALL store_adjusted_cell_45_in_b4 ; 1A08 ПВ
+    CALL set_column_limit     ; 1A08 ПВ
     ADDI prompt_question      ; 1A0A +С
     ST A5                     ; 1A0C ↑А
     CALL emit_character       ; 1A0D ПВ
@@ -30,18 +31,18 @@ prepare_blank_editor_line:
     RET                       ; 1A1A ВВ
 
 ; observed · ЛИСТ shows 2912 free initially and 2908 with a line stored
-; Traced | reads 6 addresses | writes $2E,$2F
+; Recorded calls · read before write BA, BC
 list_capacity:
     CALL blank_and_back_up_editor ; 1A1B ПВ
     CALL editor_add_06        ; 1A1D ПВ
     CALL editor_add_08        ; 1A1F ПВ
     CALL load_1_into_a7       ; 1A21 ПВ
-    ADD [$5C]                 ; 1A23 +Я
+    ADD [tail_high]           ; 1A23 +Я
     ST BF                     ; 1A25 ↑В
     ADD BA                    ; 1A26 +В
     SUB BF                    ; 1A27 −В
     ST BF                     ; 1A28 ↑В
-    ADD [$5B]                 ; 1A29 +Я
+    ADD [tail_low]            ; 1A29 +Я
     ST BE                     ; 1A2B ↑В
     ADD BC                    ; 1A2C +В
     SUB BE                    ; 1A2D −В
@@ -52,22 +53,22 @@ list_capacity:
 
 .begin_store_a0_and_clear_a0:
     CALL binary_to_packed_decimal ; 1A33 ПВ
-    CALL load_1_into_cell_6c  ; 1A35 ПВ
+    CALL begin_leading_digit_test ; 1A35 ПВ
     CALL prepare_editor_index ; 1A37 ПВ
     RET                       ; 1A39 ВВ
     .byte $05, $40, $05, $2D, $05, $36, $05, $4B ; 1A3A unclassified
     .byte $07, $62, $3B, $05, $40, $05, $2C, $05 ; 1A42 unclassified
     .byte $37, $05, $4B, $07, $62, $3B ; 1A4A unclassified
 
-; Traced | reads 5 addresses | writes 6 addresses
 ; observed · Count BF:BE down while carrying decimal digits into A0, A2 and the low nibble of A4
+; BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.
 binary_to_packed_decimal:
     ST A0                     ; 1A50 ↑А
     ST A0                     ; 1A51 ↑А
     ST A2                     ; 1A52 ↑А
     ST.L A4                   ; 1A53 ↑МА
     ADD BE                    ; 1A54 +В
-    ST [$32]                  ; 1A55 ↑Я
+    ST [saved_decimal_be]     ; 1A55 ↑Я
 
 .test_low_byte:
     SUB BE                    ; 1A57 −В
@@ -119,8 +120,8 @@ binary_to_packed_decimal:
 .done:
     RET                       ; 1A8C ВВ
 
-; Traced | reads $4E,$4F | writes $1F,$2E,$2F
 ; observed · Load BF:BE from the binary line counter before decimal conversion
+; Recorded calls · read before write A1, B2
 convert_line_number:
     ADD [line_low]            ; 1A8D +Я
     ST BE                     ; 1A8F ↑В
@@ -129,16 +130,16 @@ convert_line_number:
     ADDK 1                    ; 1A93 +К
     ST A7                     ; 1A94 ↑А
     CALL binary_to_packed_decimal ; 1A95 ПВ
-    CALL load_1_into_cell_6c  ; 1A97 ПВ
+    CALL begin_leading_digit_test ; 1A97 ПВ
     CALL decrement_a1         ; 1A99 ПВ
     RET                       ; 1A9B ВВ
 
-; Traced | reads $21
+; catalog-factory-01 · from $3AC8 to RET $1AB5 · ACC $00 → $00
 prompts_math_set_bits_08:
     ORI $08                   ; 1A9C ∨
     SUB B1                    ; 1A9E −В
 
-; Traced | reads 8 addresses | writes $19,$1E,$3A
+; Recorded calls · read before write B1, B7, BB · changed on return A1, A6
 subtract_b1_from_10:
     ADDI $10                  ; 1A9F +С
     SUB B1                    ; 1AA1 −В
@@ -153,10 +154,10 @@ subtract_b1_from_10:
 
 .add_bb:
     ADD BB                    ; 1AAA +В
-    ST [$3A]                  ; 1AAB ↑Я
+    ST [math_page]            ; 1AAB ↑Я
     ADD [position_page]       ; 1AAD +Я
     ST A6                     ; 1AAF ↑А
-    ADD [$3A]                 ; 1AB0 +Я
+    ADD [math_page]           ; 1AB0 +Я
     SUB A6                    ; 1AB2 −А
     BW2 .sub_b8               ; 1AB3 УП2
     RET                       ; 1AB5 ВВ
@@ -172,7 +173,7 @@ subtract_b1_from_10:
     SUB B5                    ; 1ABD −В ?
     SUBK 1                    ; 1ABE −К ?
     BW2 .add_b1               ; 1ABF УП2 ?
-    ADD [$3A]                 ; 1AC1 +Я ?
+    ADD [math_page]           ; 1AC1 +Я ?
     PAGE                      ; 1AC3 УСМ ?
     ADD [A1]                  ; 1AC4 +(А) ?
     ST A7                     ; 1AC5 ↑А ?
@@ -180,45 +181,45 @@ subtract_b1_from_10:
 .add_b1:
     ADD B1                    ; 1AC6 +В ?
     ADDK.ST 1                 ; 1AC7 +К↑ ?
-    CALL report_function_workspace_overflow ; 1AC8 ПВ ?
+    CALL report_function_failure ; 1AC8 ПВ ?
 
-; Traced | reads $58,$59,$8A | writes $20,$21,$8A
+; catalog-library-01 · from $0CF3 to RET $1AD3 · ACC $00 → $00
 load_saved_start_into_b0:
-    ADD [$58]                 ; 1ACA +Я
+    ADD [saved_math_b0]       ; 1ACA +Я
     ST B0                     ; 1ACC ↑В
-    ADD [$59]                 ; 1ACD +Я
+    ADD [saved_math_b1]       ; 1ACD +Я
     ST B1                     ; 1ACF ↑В
     ADD [editor_flags]        ; 1AD0 +Я
     SUBK.ST 4                 ; 1AD2 −К↑
     RET                       ; 1AD3 ВВ
 
-; Traced | reads $20,$21,$8A | writes $58,$59,$8A
+; Recorded calls · read before write B0, B1
 load_b0_into_saved_start:
     ADD B0                    ; 1AD4 +В
-    ST [$58]                  ; 1AD5 ↑Я
+    ST [saved_math_b0]        ; 1AD5 ↑Я
     ADD B1                    ; 1AD7 +В
-    ST [$59]                  ; 1AD8 ↑Я
+    ST [saved_math_b1]        ; 1AD8 ↑Я
     ADD [editor_flags]        ; 1ADA +Я
     ADDK.ST 4                 ; 1ADC +К↑
     RET                       ; 1ADD ВВ
 
-; Traced | reads 6 addresses | writes $19,$23,$85
+; catalog-factory-01 · from $1C99 to RET $1AFD · ACC $00 → $00
 previous_program_byte_then_sub_h_a0:
     CALL previous_program_byte ; 1ADE ПВ
     SUB.H A0                  ; 1AE0 −СА
     BW1 .add_a5               ; 1AE1 УП1
     ADD B3                    ; 1AE3 +В
-    ST [$85]                  ; 1AE4 ↑Я
+    ST [saved_prompt_b3]      ; 1AE4 ↑Я
     CALL editor_add_high_a5   ; 1AE6 ПВ
     BW2 .call                 ; 1AE8 УП2
-    JMP .add_cell_85          ; 1AEA БП
+    JMP .restore_b3  ; 1AEA БП
 
 .call:
     CALL load_88_into_bf      ; 1AEC ПВ
     CALL begin_copy_b3_and_reset_index ; 1AEE ПВ
 
-.add_cell_85:
-    ADD [$85]                 ; 1AF0 +Я
+.restore_b3:
+    ADD [saved_prompt_b3]     ; 1AF0 +Я
     ST B3                     ; 1AF2 ↑В
     JMP .sub_a6               ; 1AF3 БП
 
@@ -241,7 +242,6 @@ reject_string_length_mismatch:
 .org $1B00
 
 ; observed · Exchange B2 and B3
-; Traced | reads $1A,$22,$23 | writes $1A,$22,$23
 exchange_decimal_bytes:
     ADD B2                    ; 1B00 +В
     ST A2                     ; 1B01 ↑А
@@ -250,7 +250,7 @@ exchange_decimal_bytes:
     ADD A2                    ; 1B04 +А
     ST B3                     ; 1B05 ↑В
 
-; Traced | reads 19 addresses | writes 19 addresses
+; catalog-library-02 · from $168B to RET $1B16 · ACC $00 → $00
 set_bits_08_in_a1:
     ORI $08                   ; 1B06 ∨
     ST A1                     ; 1B08 ↑А
@@ -270,7 +270,7 @@ set_bits_08_in_a1:
     BNW1 .add_via_a1          ; 1B14 УП0
     RET                       ; 1B16 ВВ
 
-; Traced | reads $1C | writes $1C
+; catalog-bega · first entry from $1EF9 with ACC $00
 test_a4_w2:
     SUB A4                    ; 1B17 −А
     BW2 begin_interpreter_store_b4 ; 1B18 УП2
@@ -279,7 +279,7 @@ test_a4_w2:
     BW1 reject_parenthesis_limit ; 1B1C УП1
     CALL test_expression_cell ; 1B1E ПВ
 
-; Traced | reads $19,$1C,$1D | writes $19,$1B,$1C,$1D
+; catalog-life · first entry from $152A with ACC $00
 test_a5_low:
     SUB.L A5                  ; 1B20 −МА
     BNW1 .add_l_a5            ; 1B21 УП0
@@ -322,18 +322,18 @@ test_a5_low:
     ADD.L A1                  ; 1B49 +МА
     DISPATCH $1B              ; 1B4A ПК
     .byte lo(clear_sign_if_a4_nonzero) ; 1B4C dispatch offset
-    .byte lo(test_a4_high)         ; 1B4D dispatch offset
+    .byte lo(test_a4_high)    ; 1B4D dispatch offset
     .byte lo(test_expression_with_eight) ; 1B4E dispatch offset
     .byte lo(test_expression_cell_with_05) ; 1B4F dispatch offset
     .byte lo(fetch_operand_and_copy_index) ; 1B50 dispatch offset
     .byte lo(save_index_before_range_error) ; 1B51 dispatch offset
 
-; Traced
+; catalog-manual-array · first entry from $15FD with ACC $00
 prompts_math_set_bits_c8_in_bf:
     CALL set_bits_c8_in_bf    ; 1B52 ПВ
     CALL test_expression_cell ; 1B54 ПВ
 
-; Traced | reads $1A,$1D | writes $1A
+; catalog-library-01 · first entry from $152A with ACC $00
 prompts_math_add_high_a5:
     ADD.H A5                  ; 1B56 +СА
     SUBK 4                    ; 1B57 −К
@@ -342,11 +342,11 @@ prompts_math_add_high_a5:
     ADD.H A2                  ; 1B5A +СА
     CALL interpreter_subtract_3 ; 1B5B ПВ
 
-; Traced | reads $07,$1C,$22 | writes $22
+; catalog-library-06 · first entry from $1B4A with ACC $00
 test_a4_high:
     SUB.H A4                  ; 1B5D −СА
-    BW1 .add_cell_07          ; 1B5E УП1
-    ADD [$0F]                 ; 1B60 +Я ?
+    BW1 .use_digit_mode       ; 1B5E УП1
+    ADD [format_symbol]       ; 1B60 +Я ?
     ANDI $FF                  ; 1B62 ∧ ?
     BW1 resume_ori_c8         ; 1B64 УП1 ?
     ADD B3                    ; 1B66 +В ?
@@ -354,8 +354,8 @@ test_a4_high:
     ST B3                     ; 1B69 ↑В ?
     JMP resume_ori_c8         ; 1B6A БП ?
 
-.add_cell_07:
-    ADD [$07]                 ; 1B6C +Я
+.use_digit_mode:
+    ADD [digit_mode]          ; 1B6C +Я
     ANDI $FF                  ; 1B6E ∧
     BW1 repeat_ori_c0         ; 1B70 УП1
     ADD B2                    ; 1B72 +В
@@ -366,13 +366,13 @@ repeat_ori_c0:
     ORI $C0                   ; 1B77 ∨
     CALL store_statement_flags ; 1B79 ПВ
 
-; Traced | reads $1C,$22 | writes $22
+; catalog-library-15 · first entry from $1B4A with ACC $00
 ; Dispatch $1B4A index $00
 clear_sign_if_a4_nonzero:
     SUB A4                    ; 1B7B −А
     BW2 resume_add_b2         ; 1B7C УП2
     ADD B3                    ; 1B7E +В ?
-    ANDI $7F                  ; 1B7F ∧ ?
+    ANDI magnitude_mask       ; 1B7F ∧ ?
     ST B3                     ; 1B81 ↑В ?
 
 resume_ori_c8:
@@ -381,17 +381,17 @@ resume_ori_c8:
 
 resume_add_b2:
     ADD B2                    ; 1B86 +В
-    ANDI $7F                  ; 1B87 ∧
+    ANDI magnitude_mask       ; 1B87 ∧
 
 resume_st_b2:
     ST B2                     ; 1B89 ↑В
     JMP repeat_ori_c0         ; 1B8A БП
 
-; Traced
+; catalog-bega · first entry from $152A with ACC $00
 editor_add_high_a5_then_add_b4:
     CALL editor_add_high_a5   ; 1B8C ПВ
 
-; Traced | reads $24,$2F | writes $1D
+; catalog-library-01 · first entry from $1EC4 with ACC $00
 load_b4_into_a5:
     ADD B4                    ; 1B8E +В
     ST A5                     ; 1B8F ↑А
@@ -411,17 +411,17 @@ begin_load_1_into_b5:
 begin_interpreter_store_b4:
     CALL interpreter_store_b4 ; 1B9F ПВ
 
-; Traced
+; catalog-factory-01 · first entry from $1B4A with ACC $00
 ; Dispatch $1B4A index $02
 test_expression_with_eight:
     ADDK 3                    ; 1BA1 +К
 
-; Traced
+; catalog-factory-01 · first entry from $1BA1 with ACC $03
 test_expression_cell_with_05:
     ADDI $05                  ; 1BA2 +С
     CALL test_expression_cell ; 1BA4 ПВ
 
-; Traced | reads $1D | writes $1D
+; catalog-manual-array · first entry from $1D5D with ACC $00
 ; Dispatch $1D5D index $04
 bias_expression_token:
     ADD A5                    ; 1BA6 +А
@@ -432,7 +432,7 @@ bias_expression_token:
     BANK                      ; 1BAC УСП
     CALL add_35_into_a1       ; 1BAD ПВ
 
-; Traced | reads 9 addresses | writes 21 addresses
+; catalog-life · first entry from $152A with ACC $00
 ; Dispatch $152A index $06
 clear_long_and_test_bf_flag:
     CALL begin_long_clear     ; 1BAF ПВ
@@ -440,11 +440,11 @@ clear_long_and_test_bf_flag:
     ANDI $40                  ; 1BB2 ∧
     BNW1 .st_expression_cell  ; 1BB4 УП0
     CALL read_reverse_digit_index ; 1BB6 ПВ
-    CALL program_decimal_store_cell_11 ; 1BB8 ПВ
+    CALL program_store_decimal_carry ; 1BB8 ПВ
     JMP begin_test_a4_w1      ; 1BBA БП
 
 .st_expression_cell:
-    ST [$60]                  ; 1BBC ↑Я
+    ST [expression_cell]      ; 1BBC ↑Я
     SUB.H A4                  ; 1BBE −СА
     BNW1 .add_b3              ; 1BBF УП0
     CALL begin_digit_clear    ; 1BC1 ПВ
@@ -453,7 +453,7 @@ clear_long_and_test_bf_flag:
 
 .add_b3:
     ADD B3                    ; 1BC5 +В
-    ANDI $7F                  ; 1BC6 ∧
+    ANDI magnitude_mask       ; 1BC6 ∧
     ST A2                     ; 1BC8 ↑А
     SUBK 1                    ; 1BC9 −К
     SUB.L A5                  ; 1BCA −МА
@@ -477,29 +477,29 @@ clear_long_and_test_bf_flag:
     .byte lo(add_index_and_check_overflow) ; 1BE0 dispatch offset
     .byte lo(decrement_high_digit) ; 1BE1 dispatch offset
 
-; Traced
+; catalog-life · first entry from $152A with ACC $00
 ; Dispatch $152A index $00
 decode_statement_operand:
     CALL interpreter_add_low_a5 ; 1BE2 ПВ
 
-; Traced
+; catalog-life · first entry from $152A with ACC $00
 begin_derive_operand_index:
     CALL derive_operand_index ; 1BE4 ПВ
 
-; Traced
+; catalog-life · first entry from $152A with ACC $00
 ; Dispatch $152A index $02
 prepare_device_dispatch:
     CALL interpreter_add_06   ; 1BE6 ПВ
 
-; Traced
+; catalog-adc · first entry from $152A with ACC $00
 begin_dispatch_device_operation:
     CALL dispatch_device_operation ; 1BE8 ПВ
 
-; Traced
+; catalog-bottles-adapted · first entry from $152A with ACC $00
 begin_add_three_to_input_mode:
     CALL add_three_to_input_mode ; 1BEA ПВ
 
-; Traced
+; catalog-life · first entry from $152A with ACC $00
 begin_test_a3_high_against_01:
     CALL test_a3_high_against_01 ; 1BEC ПВ
 
@@ -514,16 +514,16 @@ invoke_scientific_add_low_a5:
 fetch_operand_and_copy_index:
     CALL prompts_math_previous_program_byte ; 1BF3 ПВ
 
-; Traced
+; catalog-life · first entry from $1B4A with ACC $00
 ; Dispatch $1B4A index $05
 save_index_before_range_error:
-    CALL prompts_math_load_a0_into_cell_88 ; 1BF5 ПВ
+    CALL prepare_target_save  ; 1BF5 ПВ
 
 reject_index_value_range:
     CALL report_index_value_range ; 1BF7 ПВ ?
     CALL fetch_statement_byte ; 1BF9 ПВ ?
 
-; Traced
+; catalog-survey1 · first entry from $1D5D with ACC $00
 begin_fetch_pair_and_dispatch:
     CALL fetch_pair_and_dispatch ; 1BFB ПВ
 
@@ -535,19 +535,19 @@ reset_cursor_and_save_sign:
 .org $1C00
 
 ; observed · Mask B3 with $80 as at trainer $00D5
-; Traced | reads $23 | writes $18
+; Recorded calls · read before write B2, B3 · changed on return A0, B2, B3, B4
 extract_sign:
     ADD B3                    ; 1C00 +В
     ANDI sign_bit             ; 1C01 ∧
     ST A0                     ; 1C03 ↑А
     SUB B3                    ; 1C04 −В
 
-; Traced | reads $23
+; Recorded calls · read before write B2, B3 · changed on return B2, B3, B4
 prompts_math_add_b3:
     ADD B3                    ; 1C05 +В
     ANDI sign_bit             ; 1C06 ∧
 
-; Traced | reads $22,$23 | writes $22,$23,$24
+; Recorded calls · read before write B2, B3 · changed on return B4
 mask_b2_with_80:
     ADD B2                    ; 1C08 +В
     ANDI sign_bit             ; 1C09 ∧
@@ -567,32 +567,33 @@ mask_b2_with_80:
     RET                       ; 1C1C ВВ
 
 ; observed · Set A0 to $0F through the constant ladder
-; Traced
+; Recorded calls · changed on return A0
 begin_long_clear:
     ORI $07                   ; 1C1D ∨
 
 ; observed · Set A0 to $08
-; Traced
+; Recorded calls · changed on return A0
 begin_short_clear:
     ADDK 1                    ; 1C1F +К
 
 ; observed · Set A0 to $07
-; Traced | writes $18
+; Recorded calls · changed on return A0
 begin_digit_clear:
     ADDI $07                  ; 1C20 +С
     ST A0                     ; 1C22 ↑А
     RET                       ; 1C23 ВВ
 
 ; observed · Copy BA:BC to the line position before calling copy_tail
+; Recorded calls · read before write B0, B6, BA, BC
 restore_line_and_copy_tail:
     CALL output_with_bias_three ; 1C24 ПВ
     ADD BC                    ; 1C26 +В
-    ST [$37]                  ; 1C27 ↑Я
+    ST [line_position_low]    ; 1C27 ↑Я
     ADD BA                    ; 1C29 +В
-    ST [$38]                  ; 1C2A ↑Я
+    ST [line_position_page]   ; 1C2A ↑Я
     BANK                      ; 1C2C УСП
     CALL copy_tail            ; 1C2D ПВ
-    ADD [$45]                 ; 1C2F +Я
+    ADD [display_columns]     ; 1C2F +Я
     XORI $20                  ; 1C31 ДС
     BW1 .addi_07              ; 1C33 УП1
     ADDI $08                  ; 1C35 +С
@@ -603,7 +604,7 @@ restore_line_and_copy_tail:
 
 .repeat:
     CALL load_pending_lines_into_a7 ; 1C3A ПВ
-    ADD [$3A]                 ; 1C3C +Я
+    ADD [program_difference]  ; 1C3C +Я
     SUBK 1                    ; 1C3E −К
     BNW1 .call                ; 1C3F УП0
     CALL list_capacity        ; 1C41 ПВ
@@ -619,7 +620,7 @@ restore_line_and_copy_tail:
 .add_b7:
     ADD B7                    ; 1C4B +В
     SUBK.ST 1                 ; 1C4C −К↑
-    ADD [$45]                 ; 1C4D +Я
+    ADD [display_columns]     ; 1C4D +Я
     ST B4                     ; 1C4F ↑В
     ADD A0                    ; 1C50 +А
     SUB B4                    ; 1C51 −В
@@ -627,8 +628,8 @@ restore_line_and_copy_tail:
     BW2 .sub_a0               ; 1C53 УП2
 
 .again:
-    CALL store_adjusted_cell_45_in_b4_into_a1 ; 1C55 ПВ
-    CALL subtract_1_from_cell_45 ; 1C57 ПВ
+    CALL prepare_column_limit ; 1C55 ПВ
+    CALL last_display_column  ; 1C57 ПВ
     CALL increment_line_number ; 1C59 ПВ
     SUB B7                    ; 1C5B −В
     BW2 resume_compare_line_position ; 1C5C УП2
@@ -643,15 +644,15 @@ restore_line_and_copy_tail:
 
 .add_position_low:
     ADD [position_low]        ; 1C68 +Я ?
-    ST [$37]                  ; 1C6A ↑Я ?
+    ST [line_position_low]    ; 1C6A ↑Я ?
     ADD [position_page]       ; 1C6C +Я ?
-    ST [$38]                  ; 1C6E ↑Я ?
+    ST [line_position_page]   ; 1C6E ↑Я ?
 
 resume_compare_line_position:
     CALL compare_line_position ; 1C70 ПВ ?
     RET                       ; 1C72 ВВ ?
 
-; Traced | reads $1A
+; Recorded calls · read before write A1, A2, B2 · changed on return A0, A1, A5, B4
 begin_mask_a2_with_f8:
     CALL mask_a2_with_f8      ; 1C73 ПВ
     CALL decimal_add_high_a2  ; 1C75 ПВ
@@ -659,32 +660,32 @@ begin_mask_a2_with_f8:
     CALL process_table_character_with_20 ; 1C78 ПВ
     RET                       ; 1C7A ВВ
 
-; Traced | reads 17 addresses | writes 15 addresses
-load_a0_into_cell_88:
+; catalog-factory-01 · from $1D72 to RET $1CD9 · ACC $00 → $00
+save_target_a0:
     ADD A0                    ; 1C7B +А
-    ST [$88]                  ; 1C7C ↑Я
+    ST [saved_target_a0]      ; 1C7C ↑Я
     ADD BE                    ; 1C7E +В
     ST [work_low]             ; 1C7F ↑Я
     ADD A6                    ; 1C81 +А
-    ST [$5F]                  ; 1C82 ↑Я
+    ST [saved_target_a6]      ; 1C82 ↑Я
     ADD A4                    ; 1C84 +А
-    ST [$89]                  ; 1C85 ↑Я
+    ST [saved_target_a4]      ; 1C85 ↑Я
     ADD B2                    ; 1C87 +В
-    ST [$87]                  ; 1C88 ↑Я
-    ADD [$49]                 ; 1C8A +Я
+    ST [saved_target_b2]      ; 1C88 ↑Я
+    ADD [editor_setting]      ; 1C8A +Я
     ST A6                     ; 1C8C ↑А
     CALL previous_program_byte ; 1C8D ПВ
     ADD A5                    ; 1C8F +А
     ST A0                     ; 1C90 ↑А
     ADD A0                    ; 1C91 +А
-    ST [$86]                  ; 1C92 ↑Я
+    ST [saved_inner_a0]       ; 1C92 ↑Я
     CALL program_previous_program_byte ; 1C94 ПВ
     ADD A2                    ; 1C96 +А
-    ST [$6D]                  ; 1C97 ↑Я
+    ST [saved_target_a2]      ; 1C97 ↑Я
     CALL previous_program_byte_then_sub_h_a0 ; 1C99 ПВ
     ADD A1                    ; 1C9B +А
     ST A4                     ; 1C9C ↑А
-    ADD [$86]                 ; 1C9D +Я
+    ADD [saved_inner_a0]      ; 1C9D +Я
     ST A0                     ; 1C9F ↑А
     ADD.L A0                  ; 1CA0 +МА
     ST.H A0                   ; 1CA1 ↑СА
@@ -719,23 +720,23 @@ load_a0_into_cell_88:
     ST B5                     ; 1CBF ↑В
     ADD A4                    ; 1CC0 +А
     SUBK.ST 1                 ; 1CC1 −К↑
-    ADD [$6D]                 ; 1CC2 +Я
+    ADD [saved_target_a2]     ; 1CC2 +Я
     SUB A4                    ; 1CC4 −А
     ST A2                     ; 1CC5 ↑А
-    BW2 .add_cell_89          ; 1CC6 УП2
+    BW2 .use_saved_target_a4  ; 1CC6 УП2
     ADD B3                    ; 1CC8 +В
     SUBK.ST 1                 ; 1CC9 −К↑
 
-.add_cell_89:
-    ADD [$89]                 ; 1CCA +Я
+.use_saved_target_a4:
+    ADD [saved_target_a4]     ; 1CCA +Я
     ST A4                     ; 1CCC ↑А
-    ADD [$88]                 ; 1CCD +Я
+    ADD [saved_target_a0]     ; 1CCD +Я
     ST A0                     ; 1CCF ↑А
     ADD [work_low]            ; 1CD0 +Я
     ST BE                     ; 1CD2 ↑В
-    ADD [$5F]                 ; 1CD3 +Я
+    ADD [saved_target_a6]     ; 1CD3 +Я
     ST A6                     ; 1CD5 ↑А
-    ADD [$87]                 ; 1CD6 +Я
+    ADD [saved_target_b2]     ; 1CD6 +Я
     ST B2                     ; 1CD8 ↑В
     RET                       ; 1CD9 ВВ
 
@@ -751,7 +752,7 @@ process_computed_transfer:
 .call:
     CALL previous_program_byte_then_add_h_a5 ; 1CE2 ПВ
     BW2 .arithmetic_store_b5  ; 1CE4 УП2
-    CALL program_decimal_store_cell_11 ; 1CE6 ПВ
+    CALL program_store_decimal_carry ; 1CE6 ПВ
     JMP resume_begin_copy_b3_and_reset_index ; 1CE8 БП
 
 .arithmetic_store_b5:
@@ -768,7 +769,7 @@ resume_begin_copy_b3_and_reset_index:
 .sub_h_a5:
     SUB.H A5                  ; 1CF5 −СА
     BNW1 reject_label_range   ; 1CF6 УП0
-    ST [$66]                  ; 1CF8 ↑Я
+    ST [statement_flag]       ; 1CF8 ↑Я
     ADDK.ST 1                 ; 1CFA +К↑
     ST B4                     ; 1CFB ↑В
     CALL test_a3_high_against_01 ; 1CFC ПВ
@@ -784,7 +785,7 @@ repeat_ori_64:
     ST [A5]                   ; 1D03 ↑(А)
     BW2 fail_index_value_range ; 1D04 УП2
 
-; Traced | reads 8 addresses | writes 6 addresses
+; catalog-factory-01 · first entry from $1BDD with ACC $00
 ; Dispatch $1BDD index $02
 decrement_high_digit:
     ADD.H A1                  ; 1D06 +СА
@@ -796,7 +797,7 @@ decrement_high_digit:
     ADD A0                    ; 1D0D +А
     ST.L A1                   ; 1D0E ↑МА
 
-; Traced | reads 17 addresses | writes 16 addresses
+; catalog-life · first entry from $1BDD with ACC $00
 ; Dispatch $1BDD index $01
 add_index_and_check_overflow:
     CALL arithmetic_subtract_high_a1 ; 1D0F ПВ
@@ -808,7 +809,7 @@ repeat_st_via_a5:
     BW2 fail_index_value_range ; 1D14 УП2
     CALL interpreter_store_b4 ; 1D16 ПВ
 
-; Traced | reads $19,$1D | writes 16 addresses
+; catalog-life · first entry from $1BDD with ACC $00
 ; Dispatch $1BDD index $00
 store_high_digit_indirectly:
     ADD.H A1                  ; 1D18 +СА
@@ -818,7 +819,7 @@ store_high_digit_indirectly:
 fetch_subroutine_operand:
     CALL previous_program_byte ; 1D1B ПВ
 
-; Traced | reads $1B
+; catalog-life · first entry from $091F with ACC $00
 prompts_math_add_high_a3:
     ADD.H A3                  ; 1D1D +СА
     XORI $01                  ; 1D1E ДС
@@ -826,7 +827,7 @@ prompts_math_add_high_a3:
 
 ; observed · Decrement the return stack cursor and save A7 and BD
 push_return_cursor:
-    ADD [$4A]                 ; 1D22 +Я
+    ADD [return_stack_cursor] ; 1D22 +Я
     SUBK 1                    ; 1D24 −К
     ST A0                     ; 1D25 ↑А
     ADD A0                    ; 1D26 +А
@@ -844,10 +845,10 @@ push_return_cursor:
     ADD A5                    ; 1D34 +А
     ST [A0]                   ; 1D35 ↑(А)
     ADD A0                    ; 1D36 +А
-    ST [$4A]                  ; 1D37 ↑Я
+    ST [return_stack_cursor]  ; 1D37 ↑Я
     CALL test_a5_w2           ; 1D39 ПВ
     SUBK 1                    ; 1D3B −К
-    ADD [$39]                 ; 1D3C +Я
+    ADD [target_flag]         ; 1D3C +Я
     BNW1 fail_missing_target  ; 1D3E УП0
     CALL previous_program_byte ; 1D40 ПВ
     ADD A5                    ; 1D42 +А
@@ -856,9 +857,9 @@ push_return_cursor:
     ADD A5                    ; 1D46 +А
     ST A1                     ; 1D47 ↑А
     ADD A7                    ; 1D48 +А
-    ST [$4B]                  ; 1D49 ↑Я
+    ST [saved_position_low]   ; 1D49 ↑Я
     ADD BD                    ; 1D4B +В
-    ST [$4C]                  ; 1D4C ↑Я
+    ST [saved_position_page]  ; 1D4C ↑Я
     ADD A0                    ; 1D4E +А
     ST BD                     ; 1D4F ↑В
     ADD A1                    ; 1D50 +А
@@ -870,7 +871,7 @@ prepare_power_selector:
     ADDK 1                    ; 1D54 +К
     ST.L A5                   ; 1D55 ↑МА
     ADD BE                    ; 1D56 +В
-    ST [$33]                  ; 1D57 ↑Я
+    ST [saved_statement_be]   ; 1D57 ↑Я
     BANK                      ; 1D59 УСП
     CALL scientific_add_low_a5 ; 1D5A ПВ
 
@@ -878,36 +879,36 @@ prepare_power_selector:
 dispatch_by_operand:
     ADD.L A1                  ; 1D5C +МА
     DISPATCH $1B              ; 1D5D ПК
-    .byte lo(test_a4_w2)           ; 1D5F dispatch offset
+    .byte lo(test_a4_w2)      ; 1D5F dispatch offset
     .byte $F9                 ; 1D60 unclassified
     .byte lo(fetch_operand_and_copy_index) ; 1D61 dispatch offset
     .byte lo(begin_fetch_pair_and_dispatch) ; 1D62 dispatch offset
     .byte lo(bias_expression_token) ; 1D63 dispatch offset
     .byte lo(reset_cursor_and_save_sign) ; 1D64 dispatch offset
 
-; Traced | reads $1B,$66
+; catalog-life · first entry from $1BEC with ACC $00
 test_a3_high_against_01:
     ADD.H A3                  ; 1D65 +СА
     XORI $01                  ; 1D66 ДС
     BW1 reject_direct_mode_forbidden ; 1D68 УП1
     SUBK 1                    ; 1D6A −К
-    ADD [$66]                 ; 1D6B +Я
-    BW1 begin_save_cell_66_then_sub_b4 ; 1D6D УП1
+    ADD [statement_flag]      ; 1D6B +Я
+    BW1 begin_compare_statement_flag ; 1D6D УП1
     ADDK 1                    ; 1D6F +К
     CALL store_be_and_clear_b4 ; 1D70 ПВ
 
-; Traced | reads $1A,$1C,$23,$25 | writes 5 addresses
-prompts_math_load_a0_into_cell_88:
-    CALL load_a0_into_cell_88 ; 1D72 ПВ
-    JMP repeat_st_cell_66     ; 1D74 БП
+; catalog-life · first entry from $1BF5 with ACC $00
+prepare_target_save:
+    CALL save_target_a0       ; 1D72 ПВ
+    JMP repeat_st_statement_flag ; 1D74 БП
 
-; Traced | reads $1A,$1C,$23,$25 | writes 5 addresses
+; catalog-factory-01 · first entry from $14F2 with ACC $00
 ; Dispatch $14F2 index $05
 save_previous_byte_and_advance:
     CALL program_previous_program_byte ; 1D76 ПВ
 
-repeat_st_cell_66:
-    ST [$66]                  ; 1D78 ↑Я
+repeat_st_statement_flag:
+    ST [statement_flag]       ; 1D78 ↑Я
     ADDK.ST 1                 ; 1D7A +К↑
     ST B4                     ; 1D7B ↑В
     SUB.H A4                  ; 1D7C −СА
@@ -919,10 +920,10 @@ repeat_st_cell_66:
     ADD.H A4                  ; 1D86 +СА
     ADDI $F7                  ; 1D87 +С
     DISPATCH $1D              ; 1D89 ПК
-    .byte lo(test_a1_high)         ; 1D8B dispatch offset
+    .byte lo(test_a1_high)    ; 1D8B dispatch offset
     .byte $93, $99            ; 1D8C unclassified
 
-; Traced | reads $19 | writes $24
+; catalog-life · first entry from $1D89 with ACC $00
 test_a1_high:
     SUB.H A1                  ; 1D8E −СА
     BNW1 .st_b4               ; 1D8F УП0
@@ -940,17 +941,17 @@ test_a1_high:
     ADDK.ST 1                 ; 1D9D +К↑
     CALL fetch_statement_byte ; 1D9E ПВ
 
-; Traced | reads $1A,$1C,$23,$25 | writes 7 addresses
+; catalog-factory-06 · first entry from $14F2 with ACC $00
 ; Dispatch $14F2 index $00
 prepare_subroutine_operand:
     CALL editor_previous_program_byte ; 1DA0 ПВ
     ST B3                     ; 1DA2 ↑В
     ADDK 1                    ; 1DA3 +К
     ST B5                     ; 1DA4 ↑В
-    JMP repeat_st_cell_66     ; 1DA5 БП
+    JMP repeat_st_statement_flag ; 1DA5 БП
 
-st_cell_66:
-    ST [$66]                  ; 1DA7 ↑Я
+st_statement_flag:
+    ST [statement_flag]       ; 1DA7 ↑Я
     CALL add_two_to_input_mode ; 1DA9 ПВ
 
 load_a2_into_a0:
@@ -964,9 +965,9 @@ load_a2_into_a0:
 
 select_page_and_save_operand:
     CALL select_page_from_b2  ; 1DB3 ПВ
-    JMP st_cell_66            ; 1DB5 БП
+    JMP st_statement_flag     ; 1DB5 БП
 
-; Traced | reads 7 addresses | writes 8 addresses
+; catalog-life · first entry from $1BF3 with ACC $00
 prompts_math_previous_program_byte:
     CALL previous_program_byte ; 1DB7 ПВ
     PAGE                      ; 1DB9 УСМ
@@ -984,13 +985,13 @@ prompts_math_previous_program_byte:
     ADD BD                    ; 1DC4 +В
     ST B3                     ; 1DC5 ↑В
     CALL subtract_a5_from_a7  ; 1DC6 ПВ
-    JMP repeat_st_cell_66     ; 1DC8 БП
+    JMP repeat_st_statement_flag ; 1DC8 БП
 
-; Traced | reads 7 addresses | writes 10 addresses
-load_cell_63_into_expression_cell:
-    ADD [$63]                 ; 1DCA +Я
-    ST [$60]                  ; 1DCC ↑Я
-    ADD [$60]                 ; 1DCE +Я
+; catalog-survey1 · first entry from $14F2 with ACC $00
+use_statement_default:
+    ADD [statement_default]   ; 1DCA +Я
+    ST [expression_cell]      ; 1DCC ↑Я
+    ADD [expression_cell]     ; 1DCE +Я
     XORI $01                  ; 1DD0 ДС
     BNW1 .add_a7              ; 1DD2 УП0
     CALL question_prompt      ; 1DD4 ПВ
@@ -998,7 +999,7 @@ load_cell_63_into_expression_cell:
 .add_a7:
     ADD A7                    ; 1DD6 +А
     CALL save_acc_and_page    ; 1DD7 ПВ
-    CALL add_1_into_cell_53   ; 1DD9 ПВ
+    CALL add_1_into_editor_origin ; 1DD9 ПВ
     CALL restore_page_and_acc ; 1DDB ПВ
     ST A7                     ; 1DDD ↑А
     SUB B2                    ; 1DDE −В
@@ -1013,12 +1014,12 @@ load_cell_63_into_expression_cell:
     JMP load_a2_into_a0       ; 1DE7 БП
     .byte $15, $42            ; 1DE9 unclassified
 
-; Traced
+; catalog-bottles-adapted · first entry from $14F2 with ACC $00
 ; Dispatch $14F2 index $02
 read_return_stack_operand:
     CALL decimal_add_return_stack_cursor ; 1DEB ПВ
 
-; Traced
+; catalog-survey1 · first entry from $14F2 with ACC $00
 ; Dispatch $14F2 index $03
 fetch_before_range_check:
     CALL begin_previous_program_byte ; 1DED ПВ
@@ -1035,10 +1036,10 @@ reject_call_depth_limit:
 fail_missing_target:
     CALL report_missing_target ; 1DF5 ПВ ?
 
-begin_save_cell_66_then_sub_b4:
-    CALL save_cell_66_then_sub_b4 ; 1DF7 ПВ
+begin_compare_statement_flag:
+    CALL compare_statement_flag ; 1DF7 ПВ
     PAGE                      ; 1DF9 УСМ ?
     PAGE                      ; 1DFA УСМ ?
-    ADD [$53]                 ; 1DFB +Я ?
+    ADD [editor_origin]       ; 1DFB +Я ?
     XORI $EF                  ; 1DFD ДС ?
     RET                       ; 1DFF ВВ ?

@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Expansion strings, key editing and input validation
+; ===================================================
 
 .org $0300
 ; Keyboard expansion pool. Offsets and lengths come from $0400 and $0485.
@@ -64,9 +66,11 @@ key_print:
 key_select:
     .iskra "СЕЛЕКТ("          ; 036C
 key_controls:
-    .byte $0C, $18 ; 0373 $0C $18
+    .byte $0C, $18            ; 0373 $0C $18
 
-; observed · A5 ← ROM[$0300 + B4] with ACC zero. ПЕЧАТЬ uses offsets $66 through $6B.
+; Read one character of a keyboard expansion. ПЕЧАТЬ uses offsets $66–$6B.
+; Input    expansion_offset (B4), ACC zero
+; Output   A5 receives ROM[$0300 + B4]. The caller decrements B5 at $04AF.
 read_key_expansion_char:
     ADD expansion_offset      ; 0375 +В
     TABLE                     ; 0376 ТАБ
@@ -75,7 +79,7 @@ read_key_expansion_char:
 
 ; No recorded target or lookup here. RET ends the reader and the pool ends at
 ; $0374. As code these bytes could add $80 before $037C, but no entry is known.
-    .byte $6C, $23, $7F       ; 0379–037B retained, purpose unresolved
+    .byte $6C, $23, $7F       ; 0379 –037B retained, purpose unresolved
 
 ; observed · Supply code $1E to the editor
 process_code_1e:
@@ -83,7 +87,7 @@ process_code_1e:
     CALL process_editor_byte  ; 037E ПВ
     RET                       ; 0380 ВВ
 
-; Traced | reads $1A,$1B | writes $1A,$1B
+; Recorded calls · read before write A1, A2, B2
 emit_indexed_token:
     ADD.H A2                  ; 0381 +СА
     ADDI $3C                  ; 0382 +С
@@ -111,7 +115,7 @@ emit_indexed_token:
     CALL begin_mask_a2_with_f8 ; 039D ПВ
     RET                       ; 039F ВВ
 
-; Traced | reads 4109 addresses | writes $19,$24,$25,$2E
+; catalog-factory-01 · from $1D84 to RET $03E0 · ACC $00 → $00
 editor_add_b2:
     ADD B2                    ; 03A0 +В
     PAGE                      ; 03A1 УСМ
@@ -142,7 +146,7 @@ compare_b4_with_a1:
     ADD B5                    ; 03B6 +В
     SUBK.ST 1                 ; 03B7 −К↑
 
-; Traced | reads 3083 addresses | writes $19,$24,$25,$2E
+; catalog-life · first entry from $03B7 with ACC $00
 test_be_w2:
     SUB BE                    ; 03B8 −В
     BW2 .sub_b5               ; 03B9 УП2
@@ -183,7 +187,7 @@ st_a1:
     ST.H A1                   ; 03DF ↑СА
     RET                       ; 03E0 ВВ
 
-; Traced | reads 1446 addresses | writes 6007 addresses
+; catalog-factory-01 · from $1DB3 to RET $03DC · ACC $00 → $00
 select_page_from_b2:
     ADD B2                    ; 03E1 +В
     PAGE                      ; 03E2 УСМ
@@ -216,12 +220,12 @@ select_page_from_b2:
 
 .org $0400
 ; Low seven bits address the pool above. Bit 7 extends the group length by one.
-    .byte lo(key_pi) ; 0400 PI
-    .byte lo(key_assign) ; 0401 =>
-    .byte lo(key_sign) ; 0402 ЗН
-    .byte lo(key_gr) ; 0403 ГР
-    .byte lo(key_rg) ; 0404 РГ
-    .byte lo(key_ln) ; 0405 LN
+    .byte lo(key_pi)          ; 0400 PI
+    .byte lo(key_assign)      ; 0401 =>
+    .byte lo(key_sign)        ; 0402 ЗН
+    .byte lo(key_gr)          ; 0403 ГР
+    .byte lo(key_rg)          ; 0404 РГ
+    .byte lo(key_ln)          ; 0405 LN
     .byte lo(key_sin) + extra_character ; 0406 SIN
     .byte lo(key_cos) + extra_character ; 0407 COS
     .byte lo(key_tan) + extra_character ; 0408 TAN
@@ -232,48 +236,48 @@ select_page_from_b2:
     .byte lo(key_int) + extra_character ; 040D INT
     .byte lo(key_sqrt) + extra_character ; 040E SQR
     .byte lo(key_hex) + extra_character ; 040F HEX
-    .byte lo(key_loop) ; 0410 ЦИКЛ
-    .byte lo(key_string) ; 0411 STR(
-    .byte lo(key_stop) ; 0412 СТОП
-    .byte lo(key_edit) ; 0413 РЕД␠
+    .byte lo(key_loop)        ; 0410 ЦИКЛ
+    .byte lo(key_string)      ; 0411 STR(
+    .byte lo(key_stop)        ; 0412 СТОП
+    .byte lo(key_edit)        ; 0413 РЕД␠
     .byte lo(key_run) + extra_character ; 0414 СЧЕТ␠
     .byte lo(key_input) + extra_character ; 0415 ВВОД␠
     .byte lo(key_back) + extra_character ; 0416 5 × $08
     .byte lo(key_forward) + extra_character ; 0417 5 × $09
-    .byte lo(key_output) ; 0418 ВЫВОД␠
-    .byte lo(key_reset) ; 0419 СБРОС␠
-    .byte lo(key_jump) ; 041A ПЕРЕХ␠
-    .byte lo(key_program) ; 041B ПРОГР␠
-    .byte lo(key_print) ; 041C ПЕЧАТЬ
+    .byte lo(key_output)      ; 0418 ВЫВОД␠
+    .byte lo(key_reset)       ; 0419 СБРОС␠
+    .byte lo(key_jump)        ; 041A ПЕРЕХ␠
+    .byte lo(key_program)     ; 041B ПРОГР␠
+    .byte lo(key_print)       ; 041C ПЕЧАТЬ
     .byte lo(key_select) + extra_character ; 041D СЕЛЕКТ(
-    .byte lo(key_controls) ; 041E $0C $18
+    .byte lo(key_controls)    ; 041E $0C $18
 
-; Traced
+; Recorded calls · read before write A7, BD · changed on return A0, A5, A7, B4
 previous_program_byte_then_add_h_a5:
     CALL previous_program_byte ; 041F ПВ
 
-; Traced | reads $1D
+; Recorded calls · read before write A5 · changed on return A0, A1, A2, B4
 editor_add_high_a5:
     ADD.H A5                  ; 0421 +СА
     ADDI $FA                  ; 0422 +С
     DISPATCH $04              ; 0424 ПК
     .byte lo(invoke_read_reverse_digit_index) ; 0426 dispatch offset
-    .byte lo(editor_add_low_a5)    ; 0427 dispatch offset
+    .byte lo(editor_add_low_a5) ; 0427 dispatch offset
     .byte lo(check_numeric_variable_index) ; 0428 dispatch offset
     .byte lo(begin_read_reverse_digit_index) ; 0429 dispatch offset
 
-; Traced | reads $19,$24,$3E | writes $18,$24
+; catalog-bega · first entry from $0424 with ACC $00
 begin_read_reverse_digit_index:
     CALL read_reverse_digit_index ; 042A ПВ
     ADD A1                    ; 042C +А
     JMP add_1_into_b4         ; 042D БП
 
-; Traced
+; catalog-bega · first entry from $0424 with ACC $00
 ; Dispatch $0424 index $02
 check_numeric_variable_index:
     ADDI $10                  ; 042F +С
 
-; Traced | reads $1D,$24,$3E | writes $18,$24
+; Recorded calls · read before write A5 · changed on return A0, B4
 editor_add_low_a5:
     ADD.L A5                  ; 0431 +МА
 
@@ -281,17 +285,17 @@ add_1_into_b4:
     ADDK 1                    ; 0432 +К
     ST B4                     ; 0433 ↑В
     BW2 reject_numeric_index_range ; 0434 УП2
-    ADD [$3E]                 ; 0436 +Я
+    ADD [editor_limit_setting] ; 0436 +Я
     SUB B4                    ; 0438 −В
     ST A0                     ; 0439 ↑А
     BW2 finish_invoke_read_reverse_digit_index ; 043A УП2
     CALL report_numeric_index_range ; 043C ПВ ?
 
-; Traced
+; Recorded calls · read before write A7, BD · changed on return A1, A2, A5, A7
 editor_previous_program_byte:
     CALL previous_program_byte ; 043E ПВ
 
-; Traced
+; catalog-life · first entry from $0424 with ACC $00
 invoke_read_reverse_digit_index:
     CALL read_reverse_digit_index ; 0440 ПВ
 
@@ -299,6 +303,7 @@ finish_invoke_read_reverse_digit_index:
     RET                       ; 0442 ВВ
 
 ; observed · B4 indexes the page-four directory. A5 receives the offset and extra-character flag.
+; Recorded calls · read before write B4 · changed on return A5
 read_expansion_descriptor:
     ADD expansion_offset      ; 0443 +В
     TABLE                     ; 0444 ТАБ
@@ -306,20 +311,22 @@ read_expansion_descriptor:
     RET                       ; 0446 ВВ
 
 ; observed · Advance B4 to the next character and continue at $04AF.
+; Recorded calls · read before write B4, B5 · changed on return A5, B4, B5
 next_key_expansion_char:
     ADD expansion_offset      ; 0447 +В
     ADDK.ST 1                 ; 0448 +К↑
     JMP fetch_and_count_key_char ; 0449 БП
 
 ; observed · Mask bit 7 of A5 and test the resulting character
+; Recorded calls · read before write A5 · changed on return A0, A5, B4, B5
 classify_editor_byte:
     ADDK 1                    ; 044B +К
     ST B5                     ; 044C ↑В
     ADD A5                    ; 044D +А
-    ANDI $7F                  ; 044E ∧
+    ANDI magnitude_mask       ; 044E ∧
     ST A0                     ; 0450 ↑А
     ADD.H A0                  ; 0451 +СА
-    ANDI $0F                  ; 0452 ∧
+    ANDI low_nibble_mask      ; 0452 ∧
     BW1 .add_a0               ; 0454 УП1
     ADD A0                    ; 0456 +А
     XORI $6A                  ; 0457 ДС
@@ -407,7 +414,7 @@ load_key_expansion:
 ; observed · Strip the extra-character flag before indexing the character pool.
 unpack_expansion_offset:
     ADD key_character         ; 04AB +А
-    ANDI $7F                  ; 04AC ∧
+    ANDI magnitude_mask       ; 04AC ∧
     ST expansion_offset       ; 04AE ↑В
 
 ; observed · Read a character into A5 and decrement the remaining length in B5.
@@ -425,16 +432,16 @@ test_shifted_key:
     BW2 .addi_35              ; 04BA УП2 ?
     ADDI $A6                  ; 04BC +С ?
 
-.invoke_add_a5_into_cell_10:
+.apply_operator:
     BANK                      ; 04BE УСП ?
-    CALL add_a5_into_cell_10  ; 04BF ПВ ?
+    CALL add_a5_into_operator_flag ; 04BF ПВ ?
     ST.L A3                   ; 04C1 ↑МА ?
     CALL output_newline_and_reload ; 04C2 ПВ ?
     CALL begin_load_saved_start_into_b0 ; 04C4 ПВ ?
 
 .addi_35:
     ADDI $35                  ; 04C6 +С ?
-    JMP .invoke_add_a5_into_cell_10 ; 04C8 БП ?
+    JMP .apply_operator       ; 04C8 БП ?
 
 ; observed · Bit seven of the descriptor adds one character to the base length.
 extend_key_expansion:
@@ -443,11 +450,13 @@ extend_key_expansion:
     JMP unpack_expansion_offset ; 04CC БП
 
 ; observed · Pass ACC through A5 to the character classifier
+; Recorded calls · read before write A1, B2 · changed on return A0, A1, A5, B4, B5
 process_editor_byte:
     ST A5                     ; 04CE ↑А
     CALL classify_editor_byte ; 04CF ПВ
 
 ; observed · Compare the B2 bound with A1 before writing a character
+; Recorded calls · read before write A1, A5, B2, B5 · changed on return A1
 check_editor_space:
     ADD B2                    ; 04D1 +В
     SUB A1                    ; 04D2 −А
@@ -460,7 +469,7 @@ check_editor_space:
 
 .sub_b5:
     SUB chars_left            ; 04DC −В
-    BW2 .st_cell_31           ; 04DD УП2
+    BW2 .clear_editor_work    ; 04DD УП2
     CALL next_key_expansion_char ; 04DF ПВ
     BANK                      ; 04E1 УСП
     CALL write_editor_byte_and_retreat ; 04E2 ПВ
@@ -472,11 +481,11 @@ check_editor_space:
 .addk_1:
     ADDK 1                    ; 04E9 +К ?
 
-.st_cell_31:
+.clear_editor_work:
     ST [$31]                  ; 04EA ↑Я
     RET                       ; 04EC ВВ
 
-; Traced | reads $18,$22 | writes $18,$22
+; Recorded calls · read before write A0, A2, B3 · changed on return A0, A2, B3
 editor_add_a0:
     ADD A0                    ; 04ED +А
     SUBK.ST 1                 ; 04EE −К↑
@@ -484,7 +493,7 @@ editor_add_a0:
     ADD B2                    ; 04F1 +В
     SUBK.ST 1                 ; 04F2 −К↑
 
-; Traced | reads $1A,$23 | writes $1A,$23
+; Recorded calls · read before write A2, B3 · changed on return A2, B3
 decrement_a2:
     ADD A2                    ; 04F3 +А
     SUBK.ST 1                 ; 04F4 −К↑
@@ -495,7 +504,7 @@ decrement_a2:
 .done:
     RET                       ; 04F9 ВВ
 
-; Traced
+; catalog-workbook-fit · first entry from $15F5 with ACC $00
 editor_decimal_add_b2:
     CALL decimal_add_b2       ; 04FA ПВ
     CALL load_b3_into_a4      ; 04FC ПВ
@@ -506,49 +515,50 @@ reject_numeric_index_range:
 .org $0500
 ; Message pool at $0500. B4 supplies the offset and A4 counts characters.
 message_error:
-    .iskra "ОШИБКА "               ; 0500
+    .iskra "ОШИБКА "          ; 0500
 message_not_completed:
-    .iskra "НЕ ВЫПОЛНЕН"           ; 0507 inferred, no lookup in the corpus
+    .iskra "НЕ ВЫПОЛНЕН"      ; 0507 inferred, no lookup in the corpus
 message_free_memory:
-    .iskra "СВОБОДНАЯ ПАМЯТЬ="     ; 0512
+    .iskra "СВОБОДНАЯ ПАМЯТЬ=" ; 0512
 message_stop:
-    .iskra "ОСТАНОВ"               ; 0523
+    .iskra "ОСТАНОВ"          ; 0523
 
-; Traced
+; Recorded calls · changed on return A4
 editor_add_06:
     ADDI $06                  ; 052A +С
     ADDK 3                    ; 052C +К
     ADDK 1                    ; 052D +К
 
-; Traced | writes $1C
+; Recorded calls · changed on return A4
 add_07_into_a4:
     ADDI $07                  ; 052E +С
     ST A4                     ; 0530 ↑А
     RET                       ; 0531 ВВ
 
-; Traced
+; catalog-library-09 · from $1A14 to RET $053A · ACC $00 → $00
 editor_add_11:
     ADDI $11                  ; 0532 +С
 
-; Traced
+; Recorded calls · changed on return B4
 editor_add_08:
     ADDI $08                  ; 0534 +С
     ADDK 3                    ; 0536 +К
     ADDI $07                  ; 0537 +С
 
-; Traced | writes $24
+; Recorded calls · changed on return B4
 store_b4_and_return:
     ST B4                     ; 0539 ↑В
     RET                       ; 053A ВВ
 
-; Traced | reads $45 | writes $24
-store_adjusted_cell_45_in_b4:
-    ADD [$45]                 ; 053B +Я
+; Recorded calls · changed on return B4
+set_column_limit:
+    ADD [display_columns]     ; 053B +Я
     SUBK 1                    ; 053D −К
     ST B4                     ; 053E ↑В
     RET                       ; 053F ВВ
 
 ; observed · Fill the editor and reduce A1 by eleven
+; Recorded calls · changed on return A1, A4
 blank_and_back_up_editor:
     CALL fill_editor_with_spaces ; 0540 ПВ
     ADD A1                    ; 0542 +А
@@ -557,17 +567,19 @@ blank_and_back_up_editor:
     RET                       ; 0546 ВВ
 
 ; observed · Read a byte of ОШИБКА, СВОБОДНАЯ ПАМЯТЬ or ОСТАНОВ into A5.
+; Recorded calls · read before write B4 · changed on return A5
 read_message_character:
     ADD B4                    ; 0547 +В
     TABLE                     ; 0548 ТАБ
     ST A5                     ; 0549 ↑А
     RET                       ; 054A ВВ
 
-; Traced
+; Recorded calls · read before write A1, A4, B2, B4
 load_1_into_a7:
     ADDK 1                    ; 054B +К
 
 ; observed · Save ACC in A7 and emit A4 characters starting at B4.
+; Recorded calls · read before write A4, B4 · changed on return A4, A5, A7, B4
 emit_message_span:
     ST A7                     ; 054C ↑А
 
@@ -585,18 +597,18 @@ emit_message_span:
 .done:
     RET                       ; 055A ВВ
 
-; Traced | reads 307 addresses | writes 5 addresses
+; Recorded calls · read before write A5 · changed on return A0, A2, A7
 editor_subtract_1:
     SUBK 1                    ; 055B −К
     SUB.L A5                  ; 055C −МА
     SUB.L A5                  ; 055D −МА
-    ADD [$4B]                 ; 055E +Я
+    ADD [saved_position_low]  ; 055E +Я
     ST A0                     ; 0560 ↑А
-    BW2 .add_cell_4c          ; 0561 УП2
+    BW2 .use_saved_position_page ; 0561 УП2
     SUBK 1                    ; 0563 −К
 
-.add_cell_4c:
-    ADD [$4C]                 ; 0564 +Я
+.use_saved_position_page:
+    ADD [saved_position_page] ; 0564 +Я
     ST A2                     ; 0566 ↑А
     ADD A2                    ; 0567 +А
     PAGE                      ; 0568 УСМ
@@ -614,29 +626,30 @@ editor_subtract_1:
 .add_via_a0:
     ADD [A0]                  ; 0575 +(А)
     ST A7                     ; 0576 ↑А
-    JMP .st_cell_39           ; 0577 БП
+    JMP .st_target_flag       ; 0577 БП
 
 .addk_1:
     ADDK 1                    ; 0579 +К
 
-.st_cell_39:
-    ST [$39]                  ; 057A ↑Я
+.st_target_flag:
+    ST [target_flag]          ; 057A ↑Я
     RET                       ; 057C ВВ
 
 ; observed · Call the shared cursor setter from the editor
+; Recorded calls · read before write A3 · changed on return A0, A1, A7, B2
 reset_cursor_for_edit:
     CALL set_cursor_at_ram_limit ; 057D ПВ
 
 .increment_line_number:
     CALL increment_line_number ; 057F ПВ
     CALL save_program_position ; 0581 ПВ
-    ADD [$51]                 ; 0583 +Я
+    ADD [cursor_snapshot_page] ; 0583 +Я
     ST BF                     ; 0585 ↑В
     ADD [position_page]       ; 0586 +Я
     SUB BF                    ; 0588 −В
     SUBK 1                    ; 0589 −К
     BW2 .increment_line_number ; 058A УП2
-    ADD [$48]                 ; 058C +Я
+    ADD [cursor_snapshot_low] ; 058C +Я
     ST BF                     ; 058E ↑В
     ADD [position_low]        ; 058F +Я
     SUB BF                    ; 0591 −В
@@ -645,7 +658,7 @@ reset_cursor_for_edit:
     CALL prepare_and_fill_editor ; 0595 ПВ
     RET                       ; 0597 ВВ
 
-; Traced | reads $2F | writes $1B
+; catalog-manual-boundaries · first entry from $00EE with ACC $00
 compare_cursor_offset_then_add_bf:
     CALL compare_cursor_offset ; 0598 ПВ
     ADD BF                    ; 059A +В
@@ -660,13 +673,13 @@ compare_cursor_offset_then_add_bf:
 .st_h_a3:
     ST.H A3                   ; 05A6 ↑СА
     CALL initialize_program_cursor ; 05A7 ПВ
-    CALL subtract_1_from_bc   ; 05A9 ПВ
+    CALL initialize_statement_scan ; 05A9 ПВ
     CALL save_a0_then_addk_2  ; 05AB ПВ
     CALL load_b9_into_a0      ; 05AD ПВ
     CALL set_cursor_at_ram_limit ; 05AF ПВ
-    CALL startup_store_cell_ef ; 05B1 ПВ
+    CALL clear_line_state     ; 05B1 ПВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 begin_load_saved_start_into_b0:
     CALL load_saved_start_into_b0 ; 05B3 ПВ ?
     CALL editor_store_high_a3 ; 05B5 ПВ ?
@@ -683,44 +696,44 @@ resume_previous_program_byte:
     BNW1 editor_store_high_a3 ; 05C2 УП0 ?
     ADDK 2                    ; 05C4 +К ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 editor_store_high_a3:
     ST.H A3                   ; 05C5 ↑СА ?
     CALL initialize_program_cursor ; 05C6 ПВ ?
-    CALL subtract_1_from_bc   ; 05C8 ПВ ?
+    CALL initialize_statement_scan ; 05C8 ПВ ?
     ADD [$10]                 ; 05CA +Я ?
     ST A5                     ; 05CC ↑А ?
     PAGE                      ; 05CD УСМ ?
     PAGE                      ; 05CE УСМ ?
     PAGE                      ; 05CF УСМ ?
     CALL test_a5_w2           ; 05D0 ПВ ?
-    ADD [$39]                 ; 05D2 +Я ?
+    ADD [target_flag]         ; 05D2 +Я ?
     SUBK 1                    ; 05D4 −К ?
     BNW1 reject_missing_target ; 05D5 УП0 ?
     CALL read_program_byte_at_cursor ; 05D7 ПВ ?
     ADD A5                    ; 05D9 +А ?
-    ST [$EF]                  ; 05DA ↑Я ?
+    ST [line_state]           ; 05DA ↑Я ?
     CALL previous_program_byte ; 05DC ПВ ?
     ADD A5                    ; 05DE +А ?
-    ST [$51]                  ; 05DF ↑Я ?
+    ST [cursor_snapshot_page] ; 05DF ↑Я ?
     CALL previous_program_byte ; 05E1 ПВ ?
     ADD A5                    ; 05E3 +А ?
-    ST [$48]                  ; 05E4 ↑Я ?
+    ST [cursor_snapshot_low]  ; 05E4 ↑Я ?
     ADDI $EF                  ; 05E6 +С ?
-    ST [$4A]                  ; 05E8 ↑Я ?
+    ST [return_stack_cursor]  ; 05E8 ↑Я ?
     ADD A7                    ; 05EA +А ?
-    ST [$4B]                  ; 05EB ↑Я ?
+    ST [saved_position_low]   ; 05EB ↑Я ?
     ADD BD                    ; 05ED +В ?
-    ST [$4C]                  ; 05EE ↑Я ?
+    ST [saved_position_page]  ; 05EE ↑Я ?
     ADD A5                    ; 05F0 +А ?
     ST A7                     ; 05F1 ↑А ?
-    ADD [$51]                 ; 05F2 +Я ?
+    ADD [cursor_snapshot_page] ; 05F2 +Я ?
     ST BD                     ; 05F4 ↑В ?
 
-; Traced | writes $4A
+; catalog-manual-boundaries · first entry from $0087 with ACC $00
 load_ef_into_return_stack_cursor:
     ADDI $EF                  ; 05F5 +С
-    ST [$4A]                  ; 05F7 ↑Я
+    ST [return_stack_cursor]  ; 05F7 ↑Я
     CALL add_three_to_input_mode ; 05F9 ПВ
     PAGE                      ; 05FB УСМ ?
     PAGE                      ; 05FC УСМ ?
@@ -764,23 +777,24 @@ reject_missing_target:
     .byte $3A, $3A, $3A       ; 065F unclassified
 
 ; observed · Look up ACC in this page and send it to the editor
+; Recorded calls · read before write A1, B2 · changed on return A0, A1, A5, B4, B5
 process_table_character:
     TABLE                     ; 0662 ТАБ
     CALL process_editor_byte  ; 0663 ПВ
     RET                       ; 0665 ВВ
 
-; Traced | reads $29,$3B | writes $18,$19,$1A,$2F
+; Recorded calls · read before write B9 · changed on return A0, A1, A2, A5, BF
 save_a0_then_addk_2:
     ST A0                     ; 0666 ↑А
     ADDK 2                    ; 0667 +К
     ST BF                     ; 0668 ↑В
-    ADD [$3B]                 ; 0669 +Я
+    ADD [saved_program_a2]    ; 0669 +Я
     ST A2                     ; 066B ↑А
     ADD B9                    ; 066C +В
     ST A1                     ; 066D ↑А
     ADDI $20                  ; 066E +С
 
-; Traced | writes $1D
+; Recorded calls · read before write A0, A1, A2, BF · changed on return A1, A2, A5
 save_a5_then_compare_a0_with_a1:
     ST A5                     ; 0670 ↑А
     CALL fill_backwards       ; 0671 ПВ
@@ -813,8 +827,9 @@ adjust_be_on_no_carry:
     RET                       ; 068B ВВ
 
 ; observed · Select the device via $7E then issue commands two and thirteen
+; Recorded calls · changed on return A0
 acknowledge_keyboard:
-    ADD [$7E]                 ; 068C +Я
+    ADD [selected_input]      ; 068C +Я
     XCHG                      ; 068E Обмен
     ST A0                     ; 068F ↑А
     CALL issue_keyboard_command ; 0690 ПВ
@@ -826,9 +841,9 @@ acknowledge_keyboard:
     ST A0                     ; 0698 ↑А
     RET                       ; 0699 ВВ
 
-; Traced | reads $1B
-begin_load_cell_3c_into_saved_start:
-    CALL load_cell_3c_into_saved_start ; 069A ПВ
+; catalog-manual-48 · from $1830 to RET $06A1 · ACC $00 → $00
+begin_inner_limit:
+    CALL load_inner_limit     ; 069A ПВ
     ADD.H A3                  ; 069C +СА
     XORI $01                  ; 069D ДС
     BW1 .call                 ; 069F УП1
@@ -837,28 +852,29 @@ begin_load_cell_3c_into_saved_start:
 .call:
     CALL enter_prompt         ; 06A2 ПВ
 
-; Traced | reads $1B | writes $26,$2A,$5F
+; catalog-library-01 · from $1FD3 to RET $06A9 · ACC $01 → $00
 store_ba_and_clear_b6:
     ST BA                     ; 06A4 ↑В
     ST B6                     ; 06A5 ↑В
     ADD.H A3                  ; 06A6 +СА
-    ST [$5F]                  ; 06A7 ↑Я
+    ST [saved_a3_digit]       ; 06A7 ↑Я
     RET                       ; 06A9 ВВ
 
-; Static candidate
-copy_cell_5f_to_high_a3:
-    ADD [$5F]                 ; 06AA +Я ?
+; Static call candidate. Bank selection and return path need a trace.
+restore_a3_digit:
+    ADD [saved_a3_digit]      ; 06AA +Я ?
     ST.H A3                   ; 06AC ↑СА ?
     RET                       ; 06AD ВВ ?
     .byte $24, $47, $72, $2E, $B5, $13, $DD, $24 ; 06AE unclassified
     .byte $47, $3B            ; 06B6 unclassified
 
-; Traced | writes $82
-editor_store_cell_82:
-    ST [$82]                  ; 06B8 ↑Я
+; catalog-factory-01 · first entry from $11E9 with ACC $00
+save_input_offset:
+    ST [saved_input_offset]   ; 06B8 ↑Я
     CALL initialize_program_and_prompt ; 06BA ПВ
 
 ; observed · Issue IO and test W1 for failure
+; Recorded calls · changed on return A0
 issue_keyboard_command:
     IO                        ; 06BC Вызов
     ST A0                     ; 06BD ↑А
@@ -871,21 +887,21 @@ issue_keyboard_command:
     ADD.H [A5]                ; 06C4 +С(А) ?
     RET                       ; 06C5 ВВ ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 add_a7_into_b2:
     ADD A7                    ; 06C6 +А ?
     ST B2                     ; 06C7 ↑В ?
     CALL load_saved_start_into_b0 ; 06C8 ПВ ?
     RET                       ; 06CA ВВ ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 begin_increment_line_number:
     CALL increment_line_number ; 06CB ПВ ?
     ADDK 1                    ; 06CD +К ?
     ST.H A3                   ; 06CE ↑СА ?
     CALL report_missing_target ; 06CF ПВ ?
 
-; Traced | reads $1B,$2F,$3A | writes $2F
+; catalog-factory-04 · first entry from $00F0 with ACC $00
 begin_compare_cursor_offset:
     CALL compare_cursor_offset ; 06D1 ПВ
     SUB BF                    ; 06D3 −В
@@ -951,17 +967,17 @@ report_syntax:
     ST BE                     ; 0715 ↑В
     ST BF                     ; 0716 ↑В
     CALL check_editor_flags   ; 0717 ПВ
-    ADD [$82]                 ; 0719 +Я
+    ADD [saved_input_offset]  ; 0719 +Я
     SUB BE                    ; 071B −В
     SUBK 1                    ; 071C −К
-    BW2 .store_adjusted_cell_45_in_b4 ; 071D УП2
-    ADD [$84]                 ; 071F +Я
+    BW2 .set_column_limit     ; 071D УП2
+    ADD [saved_input_byte]    ; 071F +Я
     ST A5                     ; 0721 ↑А
     ST B4                     ; 0722 ↑В
-    CALL save_cell_66_then_sub_b4 ; 0723 ПВ
+    CALL compare_statement_flag ; 0723 ПВ
 
-.store_adjusted_cell_45_in_b4:
-    CALL store_adjusted_cell_45_in_b4 ; 0725 ПВ
+.set_column_limit:
+    CALL set_column_limit     ; 0725 ПВ
     ADDI $0A                  ; 0727 +С
     ST B5                     ; 0729 ↑В
     CALL test_b5_w2           ; 072A ПВ
@@ -970,19 +986,19 @@ report_syntax:
     CALL store_b4_and_return  ; 0730 ПВ
     CALL emit_message_span    ; 0732 ПВ
     CALL binary_to_packed_decimal ; 0734 ПВ
-    CALL load_1_into_cell_6c  ; 0736 ПВ
-    CALL subtract_1_from_cell_45 ; 0738 ПВ
-    ADD [$32]                 ; 073A +Я
+    CALL begin_leading_digit_test ; 0736 ПВ
+    CALL last_display_column  ; 0738 ПВ
+    ADD [saved_editor_b2]     ; 073A +Я
     ADDI $FA                  ; 073C +С
     BW2 resume_test_a3_w1     ; 073E УП2
     RET                       ; 0740 ВВ
 
-; Traced | reads $19,$22,$32 | writes $22,$2E,$32,$78
-load_b2_into_cell_32:
+; Recorded calls · read before write B1, B2
+save_editor_b2:
     ADD B2                    ; 0741 +В
-    ST [$32]                  ; 0742 ↑Я
+    ST [saved_editor_b2]      ; 0742 ↑Я
     CALL fill_editor_with_spaces ; 0744 ПВ
-    CALL store_adjusted_cell_45_in_b4 ; 0746 ПВ
+    CALL set_column_limit     ; 0746 ПВ
     ADDK 1                    ; 0748 +К
     ST BE                     ; 0749 ↑В
     SUBK 1                    ; 074A −К
@@ -990,7 +1006,7 @@ load_b2_into_cell_32:
     ADDI $3D                  ; 074D +С
     BANK                      ; 074F УСП
     CALL store_workspace_byte ; 0750 ПВ
-    ADD [$32]                 ; 0752 +Я
+    ADD [saved_editor_b2]     ; 0752 +Я
     ST B2                     ; 0754 ↑В
     BANK                      ; 0755 УСП
     CALL load_b2_into_b3      ; 0756 ПВ
@@ -1002,16 +1018,19 @@ load_b2_into_cell_32:
     RET                       ; 075F ВВ
 
 ; observed · Call the blanking helper before adjusting A1
+; Recorded calls · read before write A3 · changed on return A0, A1, A5, B2
 prepare_and_fill_editor:
     CALL blank_editor_and_set_bound ; 0760 ПВ
 
 ; observed · Set A1 from the adjusted display count
+; Recorded calls · read before write B2 · changed on return A2, A3, A4, A5, B4
 prepare_editor_index:
-    CALL store_adjusted_cell_45_in_b4_into_a1 ; 0762 ПВ
-    CALL subtract_1_from_cell_45 ; 0764 ПВ
+    CALL prepare_column_limit ; 0762 ПВ
+    CALL last_display_column  ; 0764 ПВ
     RET                       ; 0766 ВВ
 
 ; observed · Subtract the low nibble of A5 from the decremented index
+; Recorded calls · read before write A5 · changed on return A1, A2
 read_reverse_digit_index:
     SUBK 1                    ; 0767 −К
     SUB.L A5                  ; 0768 −МА
@@ -1022,6 +1041,7 @@ read_reverse_digit_index:
     RET                       ; 076D ВВ
 
 ; observed · Write $20 through A1 on page one until the bound in A4
+; Recorded calls · changed on return A1, A4, B2
 fill_editor_with_spaces:
     SUBK 1                    ; 076E −К
     ST A4                     ; 076F ↑А
@@ -1044,7 +1064,7 @@ fill_editor_with_spaces:
     ST B2                     ; 077F ↑В
     RET                       ; 0780 ВВ
 
-; Traced | reads $19,$20,$22 | writes $20,$21
+; catalog-factory-04 · from $0D04 to RET $0786 · ACC $00 → $00
 editor_add_a1:
     ADD A1                    ; 0781 +А
     SUB B2                    ; 0782 −В
@@ -1053,7 +1073,7 @@ editor_add_a1:
     ST B1                     ; 0785 ↑В
     RET                       ; 0786 ВВ
 
-; Traced | reads $1A,$1D | writes $1A
+; catalog-factory-04 · from $08E1 to RET $0793 · ACC $00 → $00
 previous_program_byte_then_add_l_a5:
     CALL previous_program_byte ; 0787 ПВ
     ADD.L A5                  ; 0789 +МА
@@ -1066,14 +1086,14 @@ previous_program_byte_then_add_l_a5:
     CALL process_editor_byte  ; 0791 ПВ
     RET                       ; 0793 ВВ
 
-; Traced | reads $19,$1A | writes $19,$1A,$29,$3B
+; Recorded calls · read before write B0, B1, B6, BC
 editor_copy_tail:
     BANK                      ; 0794 УСП
     CALL copy_tail            ; 0795 ПВ
     ADDK 2                    ; 0797 +К
     ST A2                     ; 0798 ↑А
     ST A1                     ; 0799 ↑А
-    CALL load_cell_3f_into_b5 ; 079A ПВ
+    CALL read_output_limit    ; 079A ПВ
     JMP .begin_sum_a1_and_b5  ; 079C БП
     .byte $3F, $3F, $3F       ; 079E unclassified
 
@@ -1082,27 +1102,27 @@ editor_copy_tail:
     ADD A1                    ; 07A3 +А
     ST B9                     ; 07A4 ↑В
     ADD A2                    ; 07A5 +А
-    ST [$3B]                  ; 07A6 ↑Я
+    ST [saved_program_a2]     ; 07A6 ↑Я
     CALL save_a0_then_addk_2  ; 07A8 ПВ
 
-; Traced | reads 6 addresses | writes 10 addresses
+; catalog-library-09 · from $1956 to RET $07CB · ACC $00 → $00
 invoke_copy_tail:
     BANK                      ; 07AA УСП
     CALL copy_tail            ; 07AB ПВ
     ADD B9                    ; 07AD +В
     ST A1                     ; 07AE ↑А
-    ADD [$3B]                 ; 07AF +Я
+    ADD [saved_program_a2]    ; 07AF +Я
     ST A2                     ; 07B1 ↑А
-    ADD [$3E]                 ; 07B2 +Я
+    ADD [editor_limit_setting] ; 07B2 +Я
     ST B5                     ; 07B4 ↑В
     ORI $07                   ; 07B5 ∨
     SUB B1                    ; 07B7 −В
     ST A0                     ; 07B8 ↑А
     CALL sum_a1_and_b5        ; 07B9 ПВ
     ADD A1                    ; 07BB +А
-    ST [$5B]                  ; 07BC ↑Я
+    ST [tail_low]             ; 07BC ↑Я
     ADD A2                    ; 07BE +А
-    ST [$5C]                  ; 07BF ↑Я
+    ST [tail_high]            ; 07BF ↑Я
     ADD A1                    ; 07C1 +А
     ST B6                     ; 07C2 ↑В
     ADD A2                    ; 07C3 +А
@@ -1115,13 +1135,14 @@ invoke_copy_tail:
     RET                       ; 07CB ВВ
 
 ; observed · Compare $38 and $37 with BA and the saved BC
+; Recorded calls · read before write B0, B6, BA, BC
 compare_line_position:
     ADD B6                    ; 07CC +В
     ST A0                     ; 07CD ↑А
     ADD BC                    ; 07CE +В
     ST A4                     ; 07CF ↑А
 
-.add_cell_38:
+.use_line_position_page:
     ADD [line_position_page]  ; 07D0 +Я
     SUB BA                    ; 07D2 −В
     SUBK 1                    ; 07D3 −К
@@ -1166,19 +1187,19 @@ compare_line_position:
 .increment_ba:
     ADD BA                    ; 07FA +В
     ADDK.ST 1                 ; 07FB +К↑
-    JMP .add_cell_38          ; 07FC БП
+    JMP .use_line_position_page ; 07FC БП
 
 resume_test_a3_w1:
     CALL test_a3_w1           ; 07FE ПВ
 
 .org $0800
 
-; Traced
+; catalog-factory-06 · from $197C to RET $0808 · ACC $00 → $00
 editor_output_with_bias_fourteen:
     CALL output_with_bias_fourteen ; 0800 ПВ
     JMP invoke_output_with_bias_three ; 0802 БП
 
-; Traced
+; catalog-factory-06 · from $1982 to RET $0808 · ACC $00 → $00
 begin_output_with_bias_fifteen:
     CALL output_with_bias_fifteen ; 0804 ПВ
 
@@ -1187,6 +1208,7 @@ invoke_output_with_bias_three:
     RET                       ; 0808 ВВ
 
 ; observed · Test B4 before decrementing the remaining count
+; Recorded calls · read before write B4 · changed on return B4
 decrement_output_count:
     SUB B4                    ; 0809 −В
     BW2 output_newline_and_reload ; 080A УП2
@@ -1200,11 +1222,11 @@ decrement_b4:
 output_newline_and_reload:
     CALL output_carriage_return ; 080F ПВ
     CALL output_line_feed     ; 0811 ПВ
-    ADD [$45]                 ; 0813 +Я
+    ADD [display_columns]     ; 0813 +Я
     ST B4                     ; 0815 ↑В
     JMP decrement_b4          ; 0816 БП
 
-; Traced | reads $25 | writes $25
+; Recorded calls · read before write B4, B5 · changed on return A2, A3, A5, B4, B5
 test_b5_w2:
     SUB B5                    ; 0818 −В
     BW2 .done                 ; 0819 УП2
@@ -1217,7 +1239,7 @@ test_b5_w2:
 .done:
     RET                       ; 0823 ВВ
 
-; Traced | reads $1A,$1D | writes $1A,$1B
+; Recorded calls · read before write A1, A5, B2
 load_a5_into_a2:
     ADD A5                    ; 0824 +А
     ST A2                     ; 0825 ↑А
@@ -1238,17 +1260,17 @@ add_a5:
     ADD.H A2                  ; 0835 +СА
     DISPATCH $08              ; 0836 ПК
     .byte lo(process_editor_byte_with_2a) ; 0838 dispatch offset
-    .byte lo(test_low_digit) ; 0839 dispatch offset
+    .byte lo(test_low_digit)  ; 0839 dispatch offset
     .byte lo(dispatch_extended_digit) ; 083A dispatch offset
-    .byte lo(test_a2_low)          ; 083B dispatch offset
+    .byte lo(test_a2_low)     ; 083B dispatch offset
 
-; Traced
+; catalog-factory-04 · first entry from $0836 with ACC $00
 process_editor_byte_with_2a:
     ADDI $2A                  ; 083C +С
     CALL process_editor_byte  ; 083E ПВ
     RET                       ; 0840 ВВ
 
-; Traced | reads $1A,$1D | writes $1A
+; catalog-factory-04 · first entry from $0836 with ACC $00
 ; Dispatch $0836 index $01
 test_low_digit:
     ADD.L A2                  ; 0841 +МА
@@ -1271,7 +1293,7 @@ test_low_digit:
     CALL process_editor_byte  ; 0855 ПВ
     RET                       ; 0857 ВВ
 
-; Traced | reads $1A
+; catalog-factory-04 · first entry from $0836 with ACC $00
 ; Dispatch $0836 index $02
 dispatch_extended_digit:
     ADD.L A2                  ; 0858 +МА
@@ -1281,10 +1303,13 @@ dispatch_extended_digit:
     ADDI $F6                  ; 085E +С
     DISPATCH $08              ; 0860 ПК
     .byte lo(fetch_and_test_token_class) ; 0862 dispatch offset
-    .byte $31, $7D, $89, $80  ; 0863 unclassified
+    .byte lo(finish_load_a5_into_a2) ; 0863 possible offset for $0860
+    .byte $7D                 ; 0864 unclassified
+    .byte lo(process_editor_byte_with_a1) ; 0865 possible offset for $0860
+    .byte lo(add_a2_then_addi_2a) ; 0866 possible offset for $0860
     .byte lo(process_a2_token) ; 0867 dispatch offset
 
-; Traced | reads $1D | writes $1A
+; catalog-factory-04 · first entry from $0860 with ACC $00
 ; Dispatch $0860 index $00
 fetch_and_test_token_class:
     CALL previous_program_byte ; 0868 ПВ
@@ -1313,19 +1338,19 @@ add_a2_then_addi_2a:
     SUBK 3                    ; 0886 −К
     BW1 finish_load_a5_into_a2 ; 0887 УП1
 
-; Traced
+; catalog-library-01 · from $1FBA to RET $088D · ACC $00 → $00
 process_editor_byte_with_a1:
     ADDI $A1                  ; 0889 +С
     CALL process_editor_byte  ; 088B ПВ
     RET                       ; 088D ВВ
 
-; Traced
+; catalog-manual-delimiter · first entry from $0860 with ACC $00
 ; Dispatch $0860 index $05
 process_a2_token:
     CALL program_add_a2       ; 088E ПВ
     RET                       ; 0890 ВВ
 
-; Traced | reads $1A,$1D,$33 | writes $33
+; catalog-factory-04 · first entry from $0836 with ACC $00
 test_a2_low:
     SUB.L A2                  ; 0891 −МА
     BW1 add_a2_then_addi_2a   ; 0892 УП1
@@ -1403,7 +1428,7 @@ begin_process_editor_byte_with_b7:
     CALL process_previous_preserving_a1 ; 08F3 ПВ
     JMP addi_2b               ; 08F5 БП
 
-; Traced | reads $18,$19 | writes $18,$19
+; Recorded calls · read before write A0 · changed on return A0
 decrement_a0:
     ADD A0                    ; 08F7 +А
     SUBK.ST 1                 ; 08F8 −К↑

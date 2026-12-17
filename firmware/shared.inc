@@ -10,3 +10,8 @@
 .equ acknowledge_key, 2
 .equ carriage_return, $0D
 .equ line_feed, $0A
+
+; Bit fields common to both ROMs
+.equ magnitude_mask, $7F
+.equ low_nibble_mask, $0F
+.equ high_nibble_mask, $F0

@@ -1,52 +1,93 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Workspace selectors and pair transfers
+; ======================================
 
 .org $2300
-    .byte $64, $C8, $2C, $90, $F4, $58, $BC, $20 ; 2300 unclassified
-    .byte $84, $00, $00, $01, $01, $01, $02, $02 ; 2308 unclassified
-    .byte $03, $03            ; 2310 unclassified
+; DIMENSION · the hundreds digit minus one selects a column in both rows.
+hundreds_low:
+    .byte lo(100), lo(200), lo(300) ; 2300 hundreds
+    .byte lo(400), lo(500), lo(600) ; 2303 hundreds
+    .byte lo(700), lo(800), lo(900) ; 2306 hundreds
+hundreds_high:
+    .byte hi(100), hi(200), hi(300) ; 2309 hundreds
+    .byte hi(400), hi(500), hi(600) ; 230C hundreds
+    .byte hi(700), hi(800), hi(900) ; 230F hundreds
 
-; Traced | reads $22 | writes $7E
-compare_b2_with_3:
-    ADD B2                    ; 2312 +В
+; DIMENSION X(n) · B2 = digit count − 1. The first digits are packed at $07:$06.
+; Return an unsigned binary size at $7E:$7F. Four digits take the error path.
+decode_dimension:
+    ADD bound_exponent        ; 2312 +В
     SUBK 3                    ; 2313 −К
-    BW2 resume_addi_0b        ; 2314 УП2
-    ST [$7E]                  ; 2316 ↑Я
-    ADD B2                    ; 2318 +В
+    BW2 reject_long_dimension ; 2314 УП2
+    ST [dimension_high]       ; 2316 ↑Я
+    ADD bound_exponent        ; 2318 +В
     DISPATCH $23              ; 2319 ПК
-    .byte lo(load_cell_07_into_a0) ; 231B dispatch offset
-    .byte lo(load_cell_07_into_a1) ; 231C dispatch offset
-    .byte $32                 ; 231D unclassified
+    .byte lo(decode_one_digit) ; 231B dispatch offset
+    .byte lo(decode_two_digits) ; 231C dispatch offset
+    .byte lo(decode_three_digits) ; 231D dispatch offset
 
-; Traced | reads $07,$18 | writes $18,$7F
-load_cell_07_into_a0:
-    ADD [$07]                 ; 231E +Я
-    ST A0                     ; 2320 ↑А
-    ADD.H A0                  ; 2321 +СА
-    ST [$7F]                  ; 2322 ↑Я
+; A single digit occupies the high half of the first packed byte.
+decode_one_digit:
+    ADD [dimension_digits]    ; 231E +Я
+    ST leading_pair           ; 2320 ↑А
+    ADD.H leading_pair        ; 2321 +СА
+    ST [dimension_low]        ; 2322 ↑Я
     RET                       ; 2324 ВВ
 
-; Traced | reads $07,$19 | writes $19,$7F
-load_cell_07_into_a1:
-    ADD [$07]                 ; 2325 +Я
-    ST A1                     ; 2327 ↑А
-    ADD A1                    ; 2328 +А
-    SUB.H A1                  ; 2329 −СА
-    SUB.H A1                  ; 232A −СА
-    SUB.H A1                  ; 232B −СА
-    SUB.H A1                  ; 232C −СА
-    SUB.H A1                  ; 232D −СА
-    SUB.H A1                  ; 232E −СА
-    ST [$7F]                  ; 232F ↑Я
-    RET                       ; 2331 ВВ
-    .byte $24, $07, $F0, $90, $E1, $24, $06, $F2 ; 2332 unclassified
-    .byte $A2, $D1, $03, $28, $A0, $23, $08, $26 ; 233A unclassified
-    .byte $25, $7E, $A0, $68, $26, $24, $7F, $25 ; 2342 unclassified
-    .byte $7F, $2E, $4E, $3B, $24, $7E, $5C, $3B ; 234A unclassified
+; Copy the packed tens and units into A1. Fall through to the shared conversion.
+decode_two_digits:
+    ADD [dimension_digits]    ; 2325 +Я
+    ST tens_units             ; 2327 ↑А
 
-resume_addi_0b:
-    ADDI $0B                  ; 2352 +С ?
-    CALL invoke_editor_store_ba_and_clear_a2 ; 2354 ПВ ?
-    RET                       ; 2356 ВВ ?
+; ACC zero, A1 = 16 × tens + units. Six subtractions of the high digit
+; leave 10 × tens + units. Return the binary byte in dimension_low.
+bcd_pair_to_binary:
+    ADD tens_units            ; 2328 +А
+    SUB.H tens_units          ; 2329 −СА
+    SUB.H tens_units          ; 232A −СА
+    SUB.H tens_units          ; 232B −СА
+    SUB.H tens_units          ; 232C −СА
+    SUB.H tens_units          ; 232D −СА
+    SUB.H tens_units          ; 232E −СА
+    ST [dimension_low]        ; 232F ↑Я
+    RET                       ; 2331 ВВ
+
+; B2 = 2. Join the tens and units across the packed-byte boundary.
+; Add the hundreds contribution as a 16-bit value. X(257) exercises carry.
+; Dispatch $2319 index $02
+decode_three_digits:
+    ADD [dimension_digits]    ; 2332 +Я
+    ST leading_pair           ; 2334 ↑А
+    ADD.L leading_pair        ; 2335 +МА
+    ST.H tens_units           ; 2336 ↑СА
+    ADD [dimension_tail]      ; 2337 +Я
+    ST trailing_pair          ; 2339 ↑А
+    ADD.H trailing_pair       ; 233A +СА
+    ST.L tens_units           ; 233B ↑МА
+.bank 1
+    CALL bcd_pair_to_binary   ; 233C ПВ
+    ADD.H leading_pair        ; 233E +СА
+    ADDI lo(hundreds_high) - 1 ; 233F +С
+    TABLE                     ; 2341 ТАБ
+    ST [dimension_high]       ; 2342 ↑Я
+    ADD.H leading_pair        ; 2344 +СА
+    SUBK 1                    ; 2345 −К
+    TABLE                     ; 2346 ТАБ
+    ADD [dimension_low]       ; 2347 +Я
+    ST [dimension_low]        ; 2349 ↑Я
+    BW2 .carry                ; 234B УП2
+    RET                       ; 234D ВВ
+
+.carry:
+    ADD [dimension_high]      ; 234E +Я
+    ADDK.ST 1                 ; 2350 +К↑
+    RET                       ; 2351 ВВ
+
+; Four-digit DIMENSION X(1000) reaches this path and prints !0013 ERROR.
+reject_long_dimension:
+    ADDI $0B                  ; 2352 +С
+    CALL invoke_editor_store_ba_and_clear_a2 ; 2354 ПВ
+    RET                       ; 2356 ВВ
     .byte $26, $3B            ; 2357 unclassified
 
 ; observed · Select the next workspace handler on page $25
@@ -54,29 +95,29 @@ dispatch_workspace_state:
     DISPATCH $25              ; 2359 ПК
     .byte lo(classify_table_byte) ; 235B dispatch offset
 
-; Traced | writes $31,$61
+; catalog-product · first entry from $1644 with ACC $00
 set_pair_to_a8_with_82:
     ADDI $82                  ; 235C +С
     CALL set_pair_to_a8       ; 235E ПВ
     ADDI $78                  ; 2360 +С
     CALL set_pair_to_a8       ; 2362 ПВ
     ADDK 1                    ; 2364 +К
-    ST [$31]                  ; 2365 ↑Я
-    ST [$61]                  ; 2367 ↑Я
+    ST [interpreter_state]    ; 2365 ↑Я
+    ST [key_state]            ; 2367 ↑Я
     CALL initialize_workspace_pointers ; 2369 ПВ
     DISPATCH $0F              ; 236B ПК
-    .byte lo(invoke_compare_cell_31_with_01) ; 236D dispatch offset
+    .byte lo(invoke_compare_interpreter_state_with_01) ; 236D dispatch offset
     .byte $12, $A0, $23, $6E, $02, $44, $6C, $25 ; 236E unclassified
     .byte $33, $30, $37, $33, $38, $01, $B9, $2F ; 2376 unclassified
     .byte $81                 ; 237E unclassified
 
 ; observed · Advance pointer one before dispatching to page $25
 advance_and_dispatch:
-    CALL increment_pair_68    ; 237F ПВ
+    CALL advance_pointer_one  ; 237F ПВ
 
 ; observed · Read the inline page $25 dispatch table
 dispatch_workspace_operation:
-    ADD [$5E]                 ; 2381 +Я
+    ADD [pointer_flag]        ; 2381 +Я
     SUBK 1                    ; 2383 −К
     BNW1 fetch_workspace_byte ; 2384 УП0
     CALL poll_keyboard_across_banks ; 2386 ПВ ?
@@ -87,8 +128,8 @@ fetch_workspace_byte:
     CALL fetch_translation_table ; 2389 ПВ
     ST A0                     ; 238B ↑А
     ADD A0                    ; 238C +А
-    ST [$4A]                  ; 238D ↑Я
-    ADD [$36]                 ; 238F +Я
+    ST [workspace_offset]     ; 238D ↑Я
+    ADD [workspace_flag]      ; 238F +Я
     SUBK 1                    ; 2391 −К
     BNW1 dispatch_workspace_state ; 2392 УП0
     ADD A0                    ; 2394 +А
@@ -106,59 +147,59 @@ fetch_workspace_byte:
     BNW1 advance_and_dispatch ; 23A8 УП0
     ADD.L A0                  ; 23AA +МА
     DISPATCH $23              ; 23AB ПК
-    .byte lo(skip_workspace_byte)  ; 23AD dispatch offset
+    .byte lo(skip_workspace_byte) ; 23AD dispatch offset
     .byte lo(test_workspace_mode) ; 23AE dispatch offset
     .byte lo(select_workspace_pointer) ; 23AF dispatch offset
     .byte lo(store_adjusted_a0_in_a0) ; 23B0 dispatch offset
     .byte lo(store_adjusted_a0_in_a0) ; 23B1 dispatch offset
     .byte lo(store_adjusted_a0_in_a0) ; 23B2 dispatch offset
     .byte lo(store_adjusted_a0_in_a0) ; 23B3 dispatch offset
-    .byte $7F                 ; 23B4 unclassified
+    .byte lo(advance_and_dispatch) ; 23B4 possible offset for $23AB
     .byte lo(store_adjusted_a0_in_a0) ; 23B5 dispatch offset
-    .byte $7F                 ; 23B6 unclassified
+    .byte lo(advance_and_dispatch) ; 23B6 possible offset for $23AB
     .byte lo(advance_workspace_selector) ; 23B7 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B8 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B9 dispatch offset
     .byte lo(advance_and_dispatch) ; 23BA dispatch offset
-    .byte $7F                 ; 23BB unclassified
+    .byte lo(advance_and_dispatch) ; 23BB possible offset for $23AB
     .byte lo(advance_and_dispatch) ; 23BC dispatch offset
 
 ; observed · Advance pointer one twice via the shared dispatch
 skip_workspace_byte:
-    CALL increment_pair_68    ; 23BD ПВ
+    CALL advance_pointer_one  ; 23BD ПВ
     JMP advance_and_dispatch  ; 23BF БП
 
-; Traced | reads $35 | writes $36
+; catalog-dryer · first entry from $23AB with ACC $00
 ; Dispatch $23AB index $01
 test_workspace_mode:
-    ADD [$35]                 ; 23C1 +Я
+    ADD [workspace_mode]      ; 23C1 +Я
     SUBK 1                    ; 23C3 −К
     BNW1 dispatch_to_page_24  ; 23C4 УП0
-    ST [$36]                  ; 23C6 ↑Я
+    ST [workspace_flag]       ; 23C6 ↑Я
     JMP advance_and_dispatch  ; 23C8 БП
 
-; Traced | reads 7 addresses | writes $20,$35
+; catalog-dryer · first entry from $23AB with ACC $00
 ; Dispatch $23AB index $02
 select_workspace_pointer:
-    ADD [$35]                 ; 23CA +Я
+    ADD [workspace_mode]      ; 23CA +Я
     SUBK 1                    ; 23CC −К
     BNW1 .addi_68             ; 23CD УП0
-    ADD [$8C]                 ; 23CF +Я
+    ADD [saved_stack_high]    ; 23CF +Я
     ST B0                     ; 23D1 ↑В
     ADD [pointer_0_high]      ; 23D2 +Я
     SUB B0                    ; 23D4 −В
     SUBK 1                    ; 23D5 −К
     BW2 .addi_68              ; 23D6 УП2
-    ADD [$8D]                 ; 23D8 +Я
+    ADD [saved_stack_low]     ; 23D8 +Я
     ST B0                     ; 23DA ↑В
     ADD [pointer_0_low]       ; 23DB +Я
     SUB B0                    ; 23DD −В
     SUBK 1                    ; 23DE −К
     BW2 .addi_68              ; 23DF УП2
-    ADD [$37]                 ; 23E1 +Я
+    ADD [workspace_depth]     ; 23E1 +Я
     SUBK 1                    ; 23E3 −К
     BNW1 .pop_pair_with_68    ; 23E4 УП0
-    ST [$35]                  ; 23E6 ↑Я
+    ST [workspace_mode]       ; 23E6 ↑Я
 
 .addi_68:
     ADDI $68                  ; 23E8 +С
@@ -171,14 +212,14 @@ select_workspace_pointer:
     DISPATCH $26              ; 23F2 ПК ?
     .byte $A6                 ; 23F4 unclassified
 
-; Traced | reads $18 | writes $18
+; catalog-dryer · first entry from $23AB with ACC $00
 store_adjusted_a0_in_a0:
     ADD A0                    ; 23F5 +А
     ADDI $7D                  ; 23F6 +С
     ST A0                     ; 23F8 ↑А
     ADDK 1                    ; 23F9 +К
 
-; Traced
+; catalog-dryer · first entry from $23F9 with ACC $01
 ; Dispatch $23AB index $0A
 advance_workspace_selector:
     ADDK 1                    ; 23FA +К
@@ -186,23 +227,23 @@ advance_workspace_selector:
 dispatch_to_page_24:
     DISPATCH $24              ; 23FB ПК
     .byte $4B                 ; 23FD unclassified
-    .byte lo(workspace_store_cell_64) ; 23FE dispatch offset
-    .byte lo(dispatch_by_a0)       ; 23FF dispatch offset
+    .byte lo(set_workspace_switch) ; 23FE dispatch offset
+    .byte lo(dispatch_by_a0)  ; 23FF dispatch offset
 
 .org $2400
 
-; Traced | reads $18
+; catalog-dryer · first entry from $23FB with ACC $00
 dispatch_by_a0:
     ADD A0                    ; 2400 +А
     DISPATCH $24              ; 2401 ПК
     .byte lo(fetch_and_test_current_byte) ; 2403 dispatch offset
     .byte lo(advance_stack_twice) ; 2404 dispatch offset
     .byte lo(fetch_next_workspace_action) ; 2405 dispatch offset
-    .byte lo(store_cell_35_and_clear_cell_36) ; 2406 dispatch offset
-    .byte $11                 ; 2407 unclassified
-    .byte lo(load_1_into_cell_35)  ; 2408 dispatch offset
+    .byte lo(reset_workspace_flags) ; 2406 dispatch offset
+    .byte lo(dispatch_workspace_action) ; 2407 possible offset for $2401
+    .byte lo(enter_workspace_mode) ; 2408 dispatch offset
 
-; Traced | reads $47
+; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $00
 fetch_and_test_current_byte:
     CALL begin_advance_and_fetch ; 2409 ПВ
@@ -215,19 +256,19 @@ dispatch_workspace_action:
     DISPATCH $23              ; 2411 ПК
     .byte lo(advance_and_dispatch) ; 2413 dispatch offset
 
-; Traced
+; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $01
 advance_stack_twice:
     CALL advance_stack_pointer ; 2414 ПВ
     CALL advance_stack_pointer ; 2416 ПВ
 
-; Traced | writes $35,$36
-store_cell_35_and_clear_cell_36:
-    ST [$35]                  ; 2418 ↑Я
-    ST [$36]                  ; 241A ↑Я
+; catalog-dryer · first entry from $2430 with ACC $00
+reset_workspace_flags:
+    ST [workspace_mode]       ; 2418 ↑Я
+    ST [workspace_flag]       ; 241A ↑Я
     JMP dispatch_workspace_action ; 241C БП
 
-; Traced | reads $47
+; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $02
 fetch_next_workspace_action:
     CALL begin_advance_and_fetch ; 241E ПВ
@@ -236,42 +277,41 @@ fetch_next_workspace_action:
     BNW1 fetch_next_workspace_action ; 2424 УП0
     JMP dispatch_workspace_action ; 2426 БП
 
-; Traced | writes $35
-load_1_into_cell_35:
+; catalog-dryer · first entry from $2401 with ACC $00
+enter_workspace_mode:
     ADDK 1                    ; 2428 +К
-    ST [$35]                  ; 2429 ↑Я
+    ST [workspace_mode]       ; 2429 ↑Я
     JMP pop_pair_with_8c      ; 242B БП
 
-; Traced | reads $18
 ; observed · Mask A0 to a five-bit index for page $24
 dispatch_low_five_bits:
     ADD A0                    ; 242D +А
     ANDI $1F                  ; 242E ∧
     DISPATCH $24              ; 2430 ПК
-    .byte lo(load_1_into_cell_5b)  ; 2432 dispatch offset
+    .byte lo(enable_workspace_option) ; 2432 dispatch offset
     .byte lo(restore_workspace_pair) ; 2433 dispatch offset
     .byte lo(restore_workspace_pair) ; 2434 dispatch offset
     .byte lo(decrement_pointer_with_69) ; 2435 dispatch offset
     .byte lo(restore_workspace_pair) ; 2436 dispatch offset
     .byte lo(advance_translation_cursor) ; 2437 dispatch offset
-    .byte lo(store_cell_35_and_clear_cell_36) ; 2438 dispatch offset
-    .byte lo(compare_cell_37_with_1) ; 2439 dispatch offset
-    .byte lo(pop_pair_with_8c)     ; 243A dispatch offset
+    .byte lo(reset_workspace_flags) ; 2438 dispatch offset
+    .byte lo(test_workspace_depth) ; 2439 dispatch offset
+    .byte lo(pop_pair_with_8c) ; 243A dispatch offset
     .byte lo(copy_pointer_with_9b) ; 243B dispatch offset
-    .byte lo(workspace_store_cell_64) ; 243C dispatch offset
-    .byte lo(push_byte_with_cell_3c) ; 243D dispatch offset
-    .byte lo(fetch_pair_66_into_cell_3b) ; 243E dispatch offset
-    .byte lo(compare_cell_3b_with_00) ; 243F dispatch offset
+    .byte lo(set_workspace_switch) ; 243C dispatch offset
+    .byte lo(push_workspace_aux) ; 243D dispatch offset
+    .byte lo(save_stack_pointer_byte) ; 243E dispatch offset
+    .byte lo(test_workspace_byte) ; 243F dispatch offset
     .byte lo(save_workspace_selector) ; 2440 dispatch offset
-    .byte lo(increment_cell_43)    ; 2441 dispatch offset
+    .byte lo(advance_workspace_index) ; 2441 dispatch offset
     .byte lo(route_biased_table_byte) ; 2442 dispatch offset
     .byte lo(route_current_byte) ; 2443 dispatch offset
-    .byte lo(dispatch_to_page_25)  ; 2444 dispatch offset
+    .byte lo(dispatch_to_page_25) ; 2444 dispatch offset
 
-; Traced | writes $5B
-load_1_into_cell_5b:
+; catalog-dryer · first entry from $2430 with ACC $00
+enable_workspace_option:
     ADDK 1                    ; 2445 +К
-    ST [$5B]                  ; 2446 ↑Я
+    ST [workspace_option]     ; 2446 ↑Я
     DISPATCH $25              ; 2448 ПК
     .byte lo(compare_pointer_two_and_fifteen) ; 244A dispatch offset
 
@@ -282,52 +322,52 @@ restore_workspace_pair:
 
 ; observed · Store ACC at $35 then rejoin the workspace loop
 update_workspace_state:
-    ST [$35]                  ; 244F ↑Я
+    ST [workspace_mode]       ; 244F ↑Я
     JMP dispatch_workspace_action ; 2451 БП
 
-; Traced
+; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $05
 advance_translation_cursor:
-    CALL increment_pair_68    ; 2453 ПВ
-    JMP compare_cell_35_with_1 ; 2455 БП
+    CALL advance_pointer_one  ; 2453 ПВ
+    JMP test_workspace_mode_one ; 2455 БП
 
-; Traced
+; catalog-dryer · first entry from $2430 with ACC $00
 decrement_pointer_with_69:
     ADDI $69                  ; 2457 +С
     CALL decrement_pointer    ; 2459 ПВ
     ADDI $69                  ; 245B +С
     CALL push_pair            ; 245D ПВ
-    CALL increment_pair_68    ; 245F ПВ
-    CALL increment_pair_68    ; 2461 ПВ
+    CALL advance_pointer_one  ; 245F ПВ
+    CALL advance_pointer_one  ; 2461 ПВ
 
-; Traced | reads $35,$66,$67 | writes $35,$8C,$8D
-compare_cell_35_with_1:
-    ADD [$35]                 ; 2463 +Я
+; catalog-dryer · first entry from $25EC with ACC $00
+test_workspace_mode_one:
+    ADD [workspace_mode]      ; 2463 +Я
     SUBK 1                    ; 2465 −К
     BW1 .dispatch_to_page_23  ; 2466 УП1
     ADD [pointer_0_high]      ; 2468 +Я
-    ST [$8C]                  ; 246A ↑Я
+    ST [saved_stack_high]     ; 246A ↑Я
     ADD [pointer_0_low]       ; 246C +Я
-    ST [$8D]                  ; 246E ↑Я
+    ST [saved_stack_low]      ; 246E ↑Я
     ADDK 1                    ; 2470 +К
-    ST [$35]                  ; 2471 ↑Я
+    ST [workspace_mode]       ; 2471 ↑Я
 
 .dispatch_to_page_23:
     DISPATCH $23              ; 2473 ПК
     .byte lo(dispatch_workspace_operation) ; 2475 dispatch offset
 
-; Traced | reads $37,$6A,$6B | writes $37,$8E,$8F
-compare_cell_37_with_1:
-    ADD [$37]                 ; 2476 +Я
+; catalog-dryer · first entry from $2430 with ACC $00
+test_workspace_depth:
+    ADD [workspace_depth]     ; 2476 +Я
     SUBK 1                    ; 2478 −К
-    BW2 .add_cell_37          ; 2479 УП2
+    BW2 .use_workspace_depth  ; 2479 УП2
     ADD [pointer_2_high]      ; 247B +Я
-    ST [$8E]                  ; 247D ↑Я
+    ST [saved_pointer_two_high] ; 247D ↑Я
     ADD [pointer_2_low]       ; 247F +Я
-    ST [$8F]                  ; 2481 ↑Я
+    ST [saved_pointer_two_low] ; 2481 ↑Я
 
-.add_cell_37:
-    ADD [$37]                 ; 2483 +Я
+.use_workspace_depth:
+    ADD [workspace_depth]     ; 2483 +Я
     ADDK.ST 1                 ; 2485 +К↑
     ADDI $6B                  ; 2486 +С
     CALL push_pair            ; 2488 ПВ
@@ -335,46 +375,46 @@ compare_cell_37_with_1:
     CALL push_pair            ; 248C ПВ
     JMP dispatch_workspace_action ; 248E БП
 
-; Traced | reads $37 | writes $37
+; catalog-dryer · first entry from $2430 with ACC $00
 pop_pair_with_8c:
     ADDI $8C                  ; 2490 +С
     CALL pop_pair             ; 2492 ПВ
     ADDI $6A                  ; 2494 +С
     CALL pop_pair             ; 2496 ПВ
-    ADD [$37]                 ; 2498 +Я
+    ADD [workspace_depth]     ; 2498 +Я
     SUBK.ST 1                 ; 249A −К↑
     JMP dispatch_workspace_action ; 249B БП
 
-; Traced | writes $64
+; catalog-dryer · first entry from $2430 with ACC $00
 copy_pointer_with_9b:
     ADDI $9B                  ; 249D +С
     CALL copy_pointer         ; 249F ПВ
     ADDI $2A                  ; 24A1 +С
     CALL copy_pointer         ; 24A3 ПВ
     ADDK 1                    ; 24A5 +К
-    ST [$64]                  ; 24A6 ↑Я
+    ST [workspace_switch]     ; 24A6 ↑Я
     JMP dispatch_workspace_action ; 24A8 БП
 
-; Traced | writes $64
-workspace_store_cell_64:
-    ST [$64]                  ; 24AA ↑Я
+; catalog-dryer · first entry from $2430 with ACC $00
+set_workspace_switch:
+    ST [workspace_switch]     ; 24AA ↑Я
     JMP dispatch_workspace_action ; 24AC БП
 
-; Traced | writes $43
+; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $0E
 save_workspace_selector:
-    ST [$43]                  ; 24AE ↑Я
+    ST [workspace_index]      ; 24AE ↑Я
     JMP dispatch_workspace_action ; 24B0 БП
 
-; Traced | reads $20,$3B,$3C | writes $20,$3B
-compare_cell_3b_with_00:
-    ADD [$3B]                 ; 24B2 +Я
+; catalog-boiler · first entry from $2430 with ACC $00
+test_workspace_byte:
+    ADD [workspace_byte]      ; 24B2 +Я
     XORI $00                  ; 24B4 ДС
     BW1 resume_fetch_pair_66  ; 24B6 УП1
     CALL advance_stack_pointer ; 24B8 ПВ
-    CALL fetch_pair_66        ; 24BA ПВ
+    CALL fetch_stack_pointer  ; 24BA ПВ
     ST B0                     ; 24BC ↑В
-    ADD [$3C]                 ; 24BD +Я
+    ADD [workspace_aux]       ; 24BD +Я
     SUB B0                    ; 24BF −В
     XORI $00                  ; 24C0 ДС
     BW1 dispatch_workspace_action ; 24C2 УП1
@@ -384,52 +424,52 @@ dispatch_to_page_26:
     .byte $9C                 ; 24C6 unclassified
 
 resume_fetch_pair_66:
-    CALL fetch_pair_66        ; 24C7 ПВ
-    ST [$3B]                  ; 24C9 ↑Я
+    CALL fetch_stack_pointer  ; 24C7 ПВ
+    ST [workspace_byte]       ; 24C9 ↑Я
     CALL advance_stack_pointer ; 24CB ПВ
-    ADD [$3B]                 ; 24CD +Я
+    ADD [workspace_byte]      ; 24CD +Я
     XORI $00                  ; 24CF ДС
     BW1 dispatch_workspace_action ; 24D1 УП1
-    ADD [$3C]                 ; 24D3 +Я ?
+    ADD [workspace_aux]       ; 24D3 +Я ?
     SUBK 1                    ; 24D5 −К ?
     BW2 dispatch_workspace_action ; 24D6 УП2 ?
     JMP dispatch_to_page_26   ; 24D8 БП ?
 
-; Traced | writes $3B,$3C
-fetch_pair_66_into_cell_3b:
-    CALL fetch_pair_66        ; 24DA ПВ
-    ST [$3B]                  ; 24DC ↑Я
-    CALL fetch_pair_66        ; 24DE ПВ
-    ST [$3C]                  ; 24E0 ↑Я
+; catalog-boiler · first entry from $2430 with ACC $00
+save_stack_pointer_byte:
+    CALL fetch_stack_pointer  ; 24DA ПВ
+    ST [workspace_byte]       ; 24DC ↑Я
+    CALL fetch_stack_pointer  ; 24DE ПВ
+    ST [workspace_aux]        ; 24E0 ↑Я
     JMP dispatch_workspace_action ; 24E2 БП
 
-; Traced | reads $3B,$3C | writes $35,$3B
-push_byte_with_cell_3c:
-    ADD [$3C]                 ; 24E4 +Я
+; catalog-boiler · first entry from $2430 with ACC $00
+push_workspace_aux:
+    ADD [workspace_aux]       ; 24E4 +Я
     CALL push_byte            ; 24E6 ПВ
-    ADD [$3B]                 ; 24E8 +Я
+    ADD [workspace_byte]      ; 24E8 +Я
     CALL push_byte            ; 24EA ПВ
-    ST [$3B]                  ; 24EC ↑Я
+    ST [workspace_byte]       ; 24EC ↑Я
     JMP update_workspace_state ; 24EE БП
 
-; Traced | reads $43 | writes $43
-increment_cell_43:
-    ADD [$43]                 ; 24F0 +Я
+; catalog-calibration1 · first entry from $2430 with ACC $00
+advance_workspace_index:
+    ADD [workspace_index]     ; 24F0 +Я
     ADDK.ST 1                 ; 24F2 +К↑
     BW1 dispatch_to_page_26   ; 24F3 УП1
     JMP dispatch_workspace_action ; 24F5 БП
 
-; Traced
+; catalog-calibration1 · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $10
 route_biased_table_byte:
     ADDK 1                    ; 24F7 +К
 
-; Traced
+; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $11
 route_current_byte:
     ADDK 1                    ; 24F8 +К
 
-; Traced
+; catalog-dryer · first entry from $24F8 with ACC $01
 dispatch_to_page_25:
     DISPATCH $25              ; 24F9 ПК
     .byte lo(index_low_digit_from_byte) ; 24FB dispatch offset
@@ -439,7 +479,7 @@ dispatch_to_page_25:
 
 .org $2500
 
-; Traced | reads 7 addresses | writes $18,$19
+; catalog-dryer · first entry from $24F9 with ACC $00
 ; Dispatch $24F9 index $00
 index_low_digit_from_byte:
     ADD [current_byte]        ; 2500 +Я
@@ -452,16 +492,16 @@ index_low_digit_from_byte:
     SUBK 1                    ; 2509 −К
     BNW1 repeat_dispatch_page_23 ; 250A УП0
 
-; Traced | writes $36
-load_1_into_cell_36:
+; catalog-dryer · first entry from $26AB with ACC $00
+load_1_into_workspace_flag:
     ADDK 1                    ; 250C +К
-    ST [$36]                  ; 250D ↑Я
+    ST [workspace_flag]       ; 250D ↑Я
 
 repeat_dispatch_page_23:
     DISPATCH $23              ; 250F ПК
     .byte lo(advance_and_dispatch) ; 2511 dispatch offset
 
-; Traced | reads $18,$19,$47 | writes 8 addresses
+; catalog-dryer · first entry from $24F9 with ACC $00
 load_current_byte_into_a1:
     ADD [current_byte]        ; 2512 +Я
     ST A1                     ; 2514 ↑А
@@ -469,11 +509,11 @@ load_current_byte_into_a1:
     ADDI $38                  ; 2516 +С
     ST A0                     ; 2518 ↑А
     ADD A1                    ; 2519 +А
-    ANDI $F0                  ; 251A ∧
+    ANDI high_nibble_mask     ; 251A ∧
     ST [A0]                   ; 251C ↑(А)
     JMP repeat_dispatch_page_23 ; 251D БП
 
-; Traced | reads $47
+; catalog-calibration1 · first entry from $24F9 with ACC $00
 ; Dispatch $24F9 index $02
 dispatch_current_byte_value:
     ADD [current_byte]        ; 251F +Я
@@ -486,13 +526,13 @@ dispatch_current_byte_value:
     .byte $58, $24, $43, $68, $2E, $0F, $6C, $25 ; 253E unclassified
     .byte $35, $2F, $0C       ; 2546 unclassified
 
-; Traced | reads $18,$20,$2F,$43 | writes $18,$20,$43
+; catalog-calibration1 · first entry from $2521 with ACC $00
 ; Dispatch $2521 index $02
 form_biased_byte_index:
     ADD BF                    ; 2549 +В
     ADDI $D0                  ; 254A +С
     ST B0                     ; 254C ↑В
-    ADD [$43]                 ; 254D +Я
+    ADD [workspace_index]     ; 254D +Я
     ST A0                     ; 254F ↑А
     ADD A0                    ; 2550 +А
     ADDI $EA                  ; 2551 +С
@@ -506,11 +546,10 @@ form_biased_byte_index:
     ADD A0                    ; 255B +А
     ADD A0                    ; 255C +А
     ADD B0                    ; 255D +В
-    ST [$43]                  ; 255E ↑Я
+    ST [workspace_index]      ; 255E ↑Я
     BW2 add_one_to_workspace_index ; 2560 УП2
     JMP repeat_dispatch_page_23 ; 2562 БП
 
-; Traced | reads $18,$37,$47,$4A | writes $5B,$68,$69
 ; observed · Test the top three bits of A0 before selecting a table operation
 classify_table_byte:
     ADD A0                    ; 2564 +А
@@ -519,7 +558,7 @@ classify_table_byte:
     ADD A0                    ; 2569 +А
     ANDI $C0                  ; 256A ∧
     XORI $80                  ; 256C ДС
-    BNW1 .st_cell_5b          ; 256E УП0
+    BNW1 .set_workspace_option ; 256E УП0
     ADD A0                    ; 2570 +А
     ANDI $10                  ; 2571 ∧
     BW1 .test_bit_five        ; 2573 УП1
@@ -529,11 +568,11 @@ classify_table_byte:
     ADD A0                    ; 2577 +А
     ANDI $20                  ; 2578 ∧
     BW1 .dispatch_to_workspace ; 257A УП1
-    ADD [$37]                 ; 257C +Я
+    ADD [workspace_depth]     ; 257C +Я
     SUBK 1                    ; 257E −К
     BW2 repeat_dispatch_page_23 ; 257F УП2
     DISPATCH $2A              ; 2581 ПК
-    .byte lo(load_cell_38_into_b6) ; 2583 dispatch offset
+    .byte lo(read_expression_mode_into_b6) ; 2583 dispatch offset
 
 .dispatch_to_workspace:
     DISPATCH $24              ; 2584 ПК
@@ -543,16 +582,15 @@ classify_table_byte:
     CALL advance_and_fetch    ; 2587 ПВ
     ADDI $69                  ; 2589 +С
     CALL push_pair            ; 258B ПВ
-    ADD [$4A]                 ; 258D +Я
+    ADD [workspace_offset]    ; 258D +Я
     ST [pointer_1_high]       ; 258F ↑Я
     ADD [current_byte]        ; 2591 +Я
     ST [pointer_1_low]        ; 2593 ↑Я
     JMP resume_dispatch_page_24 ; 2595 БП
 
-.st_cell_5b:
-    ST [$5B]                  ; 2597 ↑Я
+.set_workspace_option:
+    ST [workspace_option]     ; 2597 ↑Я
 
-; Traced
 ; observed · Pass selector $2F to the pointer equality test
 compare_pointer_two_and_fifteen:
     ADDI $2F                  ; 2599 +С
@@ -564,9 +602,9 @@ compare_pointer_two_and_fifteen:
 .call:
     CALL poll_keyboard_across_banks ; 25A3 ПВ
 
-; Traced | reads $60
-compare_cell_60_with_1:
-    ADD [$60]                 ; 25A5 +Я
+; catalog-dryer · first entry from $15FA with ACC $00
+test_console_mode_one:
+    ADD [console_mode]        ; 25A5 +Я
     SUBK 1                    ; 25A7 −К
     BW1 .load_bf_from_pointer_two ; 25A8 УП1
     DISPATCH $26              ; 25AA ПК
@@ -575,42 +613,42 @@ compare_cell_60_with_1:
 .load_bf_from_pointer_two:
     CALL load_bf_from_pointer_two ; 25AD ПВ ?
 
-; Traced | reads 5 addresses | writes $54,$88,$89
+; catalog-dryer · first entry from $2642 with ACC $00
 ; Dispatch $2642 index $00
 test_digit_bias:
     ADD BF                    ; 25AF +В
     ADDI $30                  ; 25B0 +С
     BW2 .add_bf               ; 25B2 УП2
     ADDK 1                    ; 25B4 +К
-    JMP .add_cell_53          ; 25B5 БП
+    JMP .add_output_column    ; 25B5 БП
 
 .add_bf:
     ADD BF                    ; 25B7 +В
     BANK                      ; 25B8 УСП
     CALL read_token_length    ; 25B9 ПВ
 
-.add_cell_53:
-    ADD [$53]                 ; 25BB +Я
+.add_output_column:
+    ADD [output_column]       ; 25BB +Я
     ADDI $BF                  ; 25BD +С
     BW2 .add_pointer_2_high   ; 25BF УП2
-    ADD [$53]                 ; 25C1 +Я
+    ADD [output_column]       ; 25C1 +Я
     SUBK 1                    ; 25C3 −К
-    BW2 .load_cell_53_into_cell_54 ; 25C4 УП2
+    BW2 .save_column          ; 25C4 УП2
 
 .add_pointer_2_high:
     ADD [pointer_2_high]      ; 25C6 +Я
-    ST [$88]                  ; 25C8 ↑Я
+    ST [pointer_17_high]      ; 25C8 ↑Я
     ADD [pointer_2_low]       ; 25CA +Я
-    ST [$89]                  ; 25CC ↑Я
+    ST [pointer_17_low]       ; 25CC ↑Я
 
-.load_cell_53_into_cell_54:
-    ADD [$53]                 ; 25CE +Я
-    ST [$54]                  ; 25D0 ↑Я
+.save_column:
+    ADD [output_column]       ; 25CE +Я
+    ST [saved_column]         ; 25D0 ↑Я
     ADD BF                    ; 25D2 +В
     CALL emit_character_across_banks ; 25D3 ПВ
     ADDI $85                  ; 25D5 +С
     CALL increment_pointer    ; 25D7 ПВ
-    ADD [$31]                 ; 25D9 +Я
+    ADD [interpreter_state]   ; 25D9 +Я
     SUBK 1                    ; 25DB −К
     BW1 dispatch_workspace_index ; 25DC УП1
 
@@ -631,7 +669,7 @@ dispatch_workspace_index:
 
 resume_dispatch_page_24:
     DISPATCH $24              ; 25EC ПК
-    .byte lo(compare_cell_35_with_1) ; 25EE dispatch offset
+    .byte lo(test_workspace_mode_one) ; 25EE dispatch offset
 
 ; observed · Add A1:A2 into A3:A4 with carry
 add_register_pairs:
@@ -645,14 +683,14 @@ add_register_pairs:
     RET                       ; 25F7 ВВ
 
 .add_a3:
-    ADD A3                    ; 25F8 +А ?
-    ADDK.ST 1                 ; 25F9 +К↑ ?
-    RET                       ; 25FA ВВ ?
+    ADD A3                    ; 25F8 +А
+    ADDK.ST 1                 ; 25F9 +К↑
+    RET                       ; 25FA ВВ
     .byte $38, $25, $5E, $2F, $A3 ; 25FB unclassified
 
 .org $2600
 
-; Traced | reads $2F,$82 | writes $20
+; catalog-dryer · first entry from $25AA with ACC $00
 compare_pointer_equality_with_2e:
     ADDI $2E                  ; 2600 +С
     CALL compare_pointer_equality ; 2602 ПВ
@@ -688,7 +726,7 @@ compare_pointer_equality_with_2e:
 .addi_83:
     ADDI $83                  ; 262F +С
     CALL increment_pointer    ; 2631 ПВ
-    ADD [$82]                 ; 2633 +Я
+    ADD [pointer_14_high]     ; 2633 +Я
     XORI $0E                  ; 2635 ДС
     BNW1 .st_b0               ; 2637 УП0
     CALL report_pointer_limit ; 2639 ПВ ?
@@ -703,7 +741,7 @@ compare_pointer_equality_with_2e:
     .byte lo(test_digit_bias) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
 
-; Traced | reads $19
+; Recorded calls · read before write A0, A1 · changed on return A0
 invoke_fill_digit_group:
     BANK                      ; 2646 УСП
     CALL fill_digit_group     ; 2647 ПВ
@@ -711,33 +749,32 @@ invoke_fill_digit_group:
     PAGE                      ; 264A УСМ
     RET                       ; 264B ВВ
 
-; Traced | reads 10 addresses | writes $20,$21,$35,$5D
 ; observed · Test $64 before comparing BF with the space code
 check_workspace_space:
-    ADD [$64]                 ; 264C +Я
+    ADD [workspace_switch]    ; 264C +Я
     SUBK 1                    ; 264E −К
-    BW1 .add_cell_5b          ; 264F УП1
+    BW1 .use_workspace_option ; 264F УП1
     BANK                      ; 2651 УСП
     CALL compare_bf_with_20   ; 2652 ПВ
-    BNW1 .add_cell_5b         ; 2654 УП0
+    BNW1 .use_workspace_option ; 2654 УП0
     ADDK 1                    ; 2656 +К
-    ST [$5D]                  ; 2657 ↑Я
+    ST [workspace_ready]      ; 2657 ↑Я
 
 .retry_increment_pair_6a:
-    CALL increment_pair_6a    ; 2659 ПВ
-    ADD [$60]                 ; 265B +Я
+    CALL advance_pointer_two  ; 2659 ПВ
+    ADD [console_mode]        ; 265B +Я
     SUBK 1                    ; 265D −К
-    BNW1 .add_cell_31         ; 265E УП0
+    BNW1 .add_interpreter_state ; 265E УП0
     ADDI $2E                  ; 2660 +С ?
     CALL compare_pointer_equality ; 2662 ПВ ?
-    BNW1 .add_cell_31         ; 2664 УП0 ?
-    ST [$60]                  ; 2666 ↑Я ?
+    BNW1 .add_interpreter_state ; 2664 УП0 ?
+    ST [console_mode]         ; 2666 ↑Я ?
 
-.add_cell_31:
-    ADD [$31]                 ; 2668 +Я
+.add_interpreter_state:
+    ADD [interpreter_state]   ; 2668 +Я
     SUBK 1                    ; 266A −К
     BW1 .dispatch_to_page_25  ; 266B УП1
-    ADD [$37]                 ; 266D +Я
+    ADD [workspace_depth]     ; 266D +Я
     SUBK 1                    ; 266F −К
     BW1 .dispatch_to_page_23  ; 2670 УП1
     ST B0                     ; 2672 ↑В
@@ -748,22 +785,22 @@ check_workspace_space:
     DISPATCH $23              ; 2676 ПК
     .byte lo(dispatch_workspace_operation) ; 2678 dispatch offset
 
-.add_cell_5b:
-    ADD [$5B]                 ; 2679 +Я
+.use_workspace_option:
+    ADD [workspace_option]    ; 2679 +Я
     SUBK 1                    ; 267B −К
     BW1 .begin_advance_and_fetch ; 267C УП1
     ST B0                     ; 267E ↑В
     ADD BF                    ; 267F +В
     ST B0                     ; 2680 ↑В
-    ADD [$4A]                 ; 2681 +Я
+    ADD [workspace_offset]    ; 2681 +Я
     SUB B0                    ; 2683 −В
     XORI $00                  ; 2684 ДС
-    BNW1 .add_cell_35         ; 2686 УП0
+    BNW1 .add_workspace_mode  ; 2686 УП0
 
 .retry_increment_pair_68:
-    CALL increment_pair_68    ; 2688 ПВ
-    ST [$5D]                  ; 268A ↑Я
-    ST [$35]                  ; 268C ↑Я
+    CALL advance_pointer_one  ; 2688 ПВ
+    ST [workspace_ready]      ; 268A ↑Я
+    ST [workspace_mode]       ; 268C ↑Я
     JMP .retry_increment_pair_6a ; 268E БП
 
 .begin_advance_and_fetch:
@@ -774,13 +811,13 @@ check_workspace_space:
     ADD BF                    ; 2696 +В
     SUB B0                    ; 2697 −В
     BW2 .resume_advance_and_fetch ; 2698 УП2
-    CALL increment_pair_68    ; 269A ПВ
+    CALL advance_pointer_one  ; 269A ПВ
 
-.add_cell_35:
-    ADD [$35]                 ; 269C +Я
+.add_workspace_mode:
+    ADD [workspace_mode]      ; 269C +Я
     SUBK 1                    ; 269E −К
     BW1 .addk_1               ; 269F УП1
-    ADD [$37]                 ; 26A1 +Я
+    ADD [workspace_depth]     ; 26A1 +Я
     SUBK 1                    ; 26A3 −К
     BW1 .addk_1               ; 26A4 УП1
     CALL invoke_add_pointer_1_low_into_ba ; 26A6 ПВ ?
@@ -792,7 +829,7 @@ check_workspace_space:
 .dispatch_to_page_25:
     DISPATCH $25              ; 26AB ПК
     .byte $A3                 ; 26AD unclassified
-    .byte lo(load_1_into_cell_36)  ; 26AE dispatch offset
+    .byte lo(load_1_into_workspace_flag) ; 26AE dispatch offset
     .byte $38, $26, $3B       ; 26AF unclassified
 
 .resume_advance_and_fetch:
@@ -800,9 +837,9 @@ check_workspace_space:
     ADD [current_byte]        ; 26B4 +Я
     SUB BF                    ; 26B6 −В
     BW2 .retry_increment_pair_68 ; 26B7 УП2
-    JMP .add_cell_35          ; 26B9 БП
+    JMP .add_workspace_mode   ; 26B9 БП
 
-; Traced | reads $78,$79
+; catalog-product · from $2704 to RET $26C7 · ACC $00 → $00
 compare_pointer_9_high_with_00:
     ADD [pointer_9_high]      ; 26BB +Я
     XORI $00                  ; 26BD ДС
@@ -823,15 +860,15 @@ compare_pointer_9_high_with_00:
     CALL write_pointed_byte   ; 26D5 ПВ ?
     JMP compare_pointer_9_high_with_00 ; 26D7 БП ?
 
-; Traced | reads $31,$6A | writes $31,$6A
-compare_cell_31_with_01:
-    ADD [$31]                 ; 26D9 +Я
+; Recorded calls · changed on return A0, A1
+compare_state_one:
+    ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
-    BW1 .st_cell_31           ; 26DD УП1
-    CALL compare_cell_31_with_1 ; 26DF ПВ ?
+    BW1 .st_interpreter_state ; 26DD УП1
+    CALL test_state_one       ; 26DF ПВ ?
 
-.st_cell_31:
-    ST [$31]                  ; 26E1 ↑Я
+.st_interpreter_state:
+    ST [interpreter_state]    ; 26E1 ↑Я
     ADDI $E9                  ; 26E3 +С
     CALL copy_pointer         ; 26E5 ПВ
     ADDI $E2                  ; 26E7 +С
@@ -855,14 +892,14 @@ compare_cell_31_with_01:
 
 .org $2700
 
-; Traced | writes $80,$81
+; catalog-product · first entry from $26FC with ACC $00
 copy_pointer_with_2e:
     ADDI $2E                  ; 2700 +С
     CALL copy_pointer         ; 2702 ПВ
     CALL compare_pointer_9_high_with_00 ; 2704 ПВ
-    ST [$80]                  ; 2706 ↑Я
-    ST [$81]                  ; 2708 ↑Я
-    CALL pointers_editor_store_cell_35 ; 270A ПВ
+    ST [pointer_13_high]      ; 2706 ↑Я
+    ST [pointer_13_low]       ; 2708 ↑Я
+    CALL pointers_editor_store_workspace_mode ; 270A ПВ
     RET                       ; 270C ВВ
     .byte $23, $27, $00, $A2, $24, $8D, $C0, $24 ; 270D unclassified
     .byte $75, $40, $25, $75, $2E, $1C, $6C, $24 ; 2715 unclassified
@@ -875,17 +912,17 @@ copy_pointer_with_2e:
     .byte $AB, $00, $A2, $23, $7B, $00, $59, $2F ; 274D unclassified
     .byte $30                 ; 2755 unclassified
 
-; Static candidate
-compare_cell_31_with_1:
-    ADD [$31]                 ; 2756 +Я ?
+; Static call candidate. Bank selection and return path need a trace.
+test_state_one:
+    ADD [interpreter_state]   ; 2756 +Я ?
     SUBK 1                    ; 2758 −К ?
     BW1 .addi_e9              ; 2759 УП1 ?
-    ADD [$37]                 ; 275B +Я ?
+    ADD [workspace_depth]     ; 275B +Я ?
     XORI $00                  ; 275D ДС ?
     BW1 .addi_21              ; 275F УП1 ?
-    ADD [$8E]                 ; 2761 +Я ?
+    ADD [saved_pointer_two_high] ; 2761 +Я ?
     ST [pointer_2_high]       ; 2763 ↑Я ?
-    ADD [$8F]                 ; 2765 +Я ?
+    ADD [saved_pointer_two_low] ; 2765 +Я ?
     ST [pointer_2_low]        ; 2767 ↑Я ?
     JMP .addi_21              ; 2769 БП ?
 
@@ -910,13 +947,13 @@ compare_cell_31_with_1:
     ST [pointer_0_low]        ; 2788 ↑Я ?
     ADD [pointer_2_low]       ; 278A +Я ?
     ADDI $58                  ; 278C +С ?
-    ST [$8D]                  ; 278E ↑Я ?
+    ST [saved_stack_low]      ; 278E ↑Я ?
     BW2 .add_pointer_2_high   ; 2790 УП2 ?
     SUBK 1                    ; 2792 −К ?
 
 .add_pointer_2_high:
     ADD [pointer_2_high]      ; 2793 +Я ?
-    ST [$8C]                  ; 2795 ↑Я ?
+    ST [saved_stack_high]     ; 2795 ↑Я ?
     ST B0                     ; 2797 ↑В ?
 
 .repeat:
@@ -944,7 +981,7 @@ compare_cell_31_with_1:
     .byte $23, $2C, $CF       ; 27C4 unclassified
 
 .begin_increment_pair_6a:
-    CALL increment_pair_6a    ; 27C7 ПВ ?
+    CALL advance_pointer_two  ; 27C7 ПВ ?
     CALL write_bf_at_pointer_nine ; 27C9 ПВ ?
     ADDI $79                  ; 27CB +С ?
     CALL increment_pointer    ; 27CD ПВ ?

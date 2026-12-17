@@ -1,0 +1,131 @@
+# Reading the two Iskra interpreters
+
+Start with [the П7 keyboard reader](p7/03_editor.asm) for a four-instruction
+example or [the trainer's array bound](trainer/23_workspace.asm) for a complete
+conversion. A word like “observed” describes an emulator run. The names are
+modern interpretations. They may change as new programs exercise the code.
+
+## Find a subsystem
+
+|Question|П7|П10 + П9 trainer|
+|---|---|---|
+|How does execution begin?|[RAM test and prompt](p7/00_startup.asm) at 0000|[Reset dispatch](trainer/00_decimal.asm) to [boot](trainer/16_startup.asm) at 1640|
+|Where does a key become text?|[Contacts](p7/02_keyboard.asm) at 0200, [expansions](p7/03_editor.asm) at 0400|[Contact maps](trainer/0d_editor.asm) at 0E00 and 0E80, [console spellings](trainer/0a_tables.asm)|
+|How does the parser advance?|[Grammar](p7/24_grammar.asm) and [program emission](p7/2a_translation.asm)|[Input translation](trainer/10_translation.asm) and [page selection](trainer/16_startup.asm)|
+|What holds a program position?|[Descending cursor](p7/09_program.asm) and [statement window](p7/14_interpreter.asm)|[Pointer pairs and stack](trainer/20_pointers.asm)|
+|How is a variable addressed?|[Target and operand handling](p7/1a_prompts_math.asm)|[Array bound](trainer/23_workspace.asm), [pair transfers](trainer/28_execution.asm)|
+|How are numbers represented?|[Decimal helpers](p7/10_decimal.asm), [arithmetic](p7/16_arithmetic.asm) and [functions](p7/39_scientific.asm)|[Runtime](trainer/01_runtime.asm), [normalization](trainer/06_arithmetic.asm), [expressions](trainer/32_expressions.asm) and [result transfer](trainer/3d_translator.asm)|
+|What reaches the CRT or printer?|[Input](p7/18_input.asm), [display](p7/1e_display_adc.asm), [output](p7/30_output.asm) and [ПЕЧАТЬ](p7/34_format.asm)|[Printer gate, CRT and token expansion](trainer/0c_console.asm)|
+|How does a tape transfer work?|[Statements](p7/20_statements.asm), [commands](p7/32_tape.asm), [variable transfer](p7/36_media.asm) and [program transfer](p7/3f_cassette.asm)|The П7 tape probes establish no trainer protocol.|
+
+## Follow a three-digit array bound
+
+Open [the trainer at $2300](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2300#machine-code).
+Expand **Table accesses** and follow a recording. Compare the two FORTRAN
+programs at **Carry**. Both store 12 in the final array element and print it.
+
+```text
+PROGRAM
+DIMENSION X(257)
+X(257)=9+3
+WRITE(7,1)X(257)
+1FORMAT(F8.1)
+STOP
+END
+```
+
+At $2312, B2 holds the digit count minus one. The routine clears the high
+result byte and dispatches by B2. With one digit, $231E takes the high
+nibble of RAM[$07]. With two, $2325 takes the entire byte. With three,
+$2332 forms a new pair from the low digit of $07 and the high digit of $06.
+
+The six repeated subtractions at $2329–232E are the key. Packed $57 has
+the integer value 87. Subtracting the high digit six times gives 57.
+The two parallel rows at $2300 and $2309 hold the low and high bytes of
+100 through 900. The hundreds digit minus one selects the column.
+
+|Bound|Packed pair|High / low slots|Addition in hex|Result at $7E / $7F|
+|---|---|---|---|---|
+|123|$23|$2309 / $2300|$64 + $17|$00 / $7B|
+|257|$57|$230A / $2301|$C8 + $39|$01 / $01|
+
+Only the second example takes the carry branch to $234E. The tests cover
+every column. On the 4 KiB configuration the tested bounds through 899
+print 12.0. The 999 case reaches TOO BIG and 1000 takes the four-digit
+error path. These samples do not locate the exact memory limit.
+
+## Read a contract
+
+A register name applies within the indicated routine. In the example above
+A1 becomes `tens_units`. The same physical A1 selects the source pointer
+in `copy_pointer`. A CALL carries 13 bits and takes its bank from the latch.
+The standalone [П7 fragments](p7.asm) declare their external destinations
+with a `rom_` prefix. The full build checks those names and addresses.
+
+Direct offsets require page context. Follow [П7 aliases](p7/memory.inc) or
+[trainer aliases](trainer/memory.inc) to their instructions before assigning
+a lifetime. In П7 the pair $31/$32 holds a scan position at $1400. At $0A20
+$31 saves B5 across a helper call. The same offset can acquire a different
+role even on the same physical page.
+
+In DAC, search for `RAM 007F` and open **readers and writers**. The access
+list combines all workloads. A linked recording opens at a matching
+instruction. The selected session still filters the routine list.
+**Register use** combines paired calls in the detailed recordings only.
+Input marks bits read before a write, Written marks bits written, and Changed
+marks bits differing at return. A written register may be restored. An
+unchanged sample cannot guarantee preservation on every path.
+
+## Compare translation and arithmetic
+
+- П7 $2A20 subtracts 14 from the page code. A0 supplies the offset. Follow
+  [9^2 and 9^3](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=2E07#machine-code)
+  at **Exponent**. Both read $2E07–08. The square continues through $2E13.
+  The cube takes $2E14–16. The EXP probe reads $2E28–2C.
+- In the trainer, $1647 uses $68/$69 to select the table and byte.
+  [Pages $17–19](trainer/17_algol_tables.asm) were used by the ALGOL probes,
+  [page $1C](trainer/1c_fortran_tables.asm) by FORTRAN. Both sets use
+  [pages $1A–1B](trainer/1a_shared_tables.asm) and
+  [pages $1D–1F](trainer/1d_selectors.asm). Readers are interleaved with
+  data. The full grammar record format remains open.
+- Compare [П7 $39F0](p7/39_scientific.asm) with trainer $01F3 and $0930.
+  B5 indexes packed bytes. A4.H alternates the selected nibble. Only the
+  low path advances B5. Of the 240 bytes, the first 18 and last 205 agree.
+  The copy tables at П7 $3D00 and trainer $0500 agree for 146 bytes.
+  Their readers use A1 and store through A0. The coefficient layout is open.
+- Follow [9+3](walkthroughs.md) for the different decimal layouts.
+  П7 writes 01 00 00 00 12 at $049B in this example. The trainer writes
+  12 00 00 01 at $00DC for FORTRAN and $00D0 for ALGOL.
+- A jump into the П7 error ladder adds to ACC. With zero, $13D5 produces
+  error 28 for a negative square root. Passing through $13D8 on the same
+  path with ACC three still gives 28. Division by zero enters $13D8 with
+  zero and gives 25.
+
+## What changed in this review
+
+|Measure|Before|After|
+|---|---:|---:|
+|Sessions|121|145|
+|Complete recordings|29|35|
+|Entry points|1,633|1,637|
+|Entries visited|1,533|1,540|
+|Entries with individual annotations|540|556|
+|Literal direct RAM operands|1,041|68|
+|Labels containing cell plus a hex address|299|0|
+|Page-module bytes marked unclassified|5,195|4,727|
+
+The 35 recordings include 276,043 matched CALL/RET pairs at 575 entries.
+A further 97 entries have static evidence only. Most entries still have
+a local operation or dispatch description. Some aliases describe just one
+observed use. In particular, inferred modes and flags need more exercises.
+The 74 possible offsets between observed dispatch slots remain hypotheses.
+Byte identity does not establish their use or the original values of lost П7 bits.
+
+Run [the firmware report](README.md#reproduce-the-review) to recreate the
+per-image files under `build/semantic/`. Use `entries.csv` for the first visit,
+`review.csv` for open purposes, `ram.csv` for physical sites and value ranges,
+and `regions.csv` for contiguous data, holes, interior readers and the next
+check. The 670 unclassified ranges include 225 in П7 and 445 in the trainer.
+The [source checks](../tools/firmware_evidence.py) list each remaining literal
+operand with its review reason. See [open questions](../docs/open-questions.md)
+for experiments that could change these interpretations.

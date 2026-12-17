@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; FORTRAN translation page and embedded reader
+; ============================================
 
 .org $1C00
     .byte $82                 ; 1C00 unclassified
@@ -47,7 +49,7 @@
     .byte $AA, $81, $06, $66, $82 ; 1C9E lookup
 
 ; observed · Read the indexed byte on ROM page $1C
-read_translation_table_6:
+read_fortran_grammar:
     TABLE                     ; 1CA3 ТАБ
     RET                       ; 1CA4 ВВ
     .byte $06, $66, $81, $09, $00, $B2, $09, $06 ; 1CA5 lookup

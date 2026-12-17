@@ -1,40 +1,42 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Operator selection and precedence
+; =================================
 
 .org $3800
 
-; Traced | writes $71
-load_1_into_cell_71:
+; catalog-library-01 · from $2BBF to RET $3803 · ACC $00 → $00
+set_operator_mode:
     ADDK 1                    ; 3800 +К
-    ST [$71]                  ; 3801 ↑Я
+    ST [operator_mode]        ; 3801 ↑Я
     RET                       ; 3803 ВВ
 
-; Traced | writes $1B
+; Recorded calls · changed on return A3
 operators_add_3:
     ADDK 3                    ; 3804 +К
     ST.H A3                   ; 3805 ↑СА
     RET                       ; 3806 ВВ
 
-; Traced | writes $10
-load_1_into_cell_10:
+; catalog-library-01 · from $2BD7 to RET $380A · ACC $00 → $00
+load_1_into_operator_flag:
     ADDK 1                    ; 3807 +К
-    ST [$10]                  ; 3808 ↑Я
+    ST [operator_flag]        ; 3808 ↑Я
     RET                       ; 380A ВВ
 
-; Traced | reads $2F
+; catalog-factory-04 · from $2BB9 to RET $3847 · ACC $00 → $00
 dispatch_by_bf:
     ADD BF                    ; 380B +В
     DISPATCH $38              ; 380C ПК
-    .byte lo(load_a7_into_cell_17) ; 380E dispatch offset
+    .byte lo(save_operator_cursor) ; 380E dispatch offset
     .byte lo(copy_a7_low_to_a7_high) ; 380F dispatch offset
     .byte $2F, $4E            ; 3810 unclassified
 
-; Traced | reads $17,$1D,$1F,$3A | writes $17,$19,$1F,$2F
-load_a7_into_cell_17:
+; catalog-factory-04 · first entry from $380C with ACC $00
+save_operator_cursor:
     ADD A7                    ; 3812 +А
-    ST [$17]                  ; 3813 ↑Я
+    ST [saved_operator_a7]    ; 3813 ↑Я
     ST A7                     ; 3815 ↑А
     ST A1                     ; 3816 ↑А
-    ADD [$3A]                 ; 3817 +Я
+    ADD [operator_digit]      ; 3817 +Я
     ST.L A7                   ; 3819 ↑МА
     ADDK 1                    ; 381A +К
     ST BF                     ; 381B ↑В
@@ -43,11 +45,11 @@ load_a7_into_cell_17:
     BNW1 begin_copy_a7_low_to_saved_start ; 381F УП0
     RET                       ; 3821 ВВ
 
-; Traced | reads $17,$1D,$1F,$3A | writes $1F,$2F
+; catalog-factory-04 · first entry from $380C with ACC $00
 copy_a7_low_to_a7_high:
     ADD.L A7                  ; 3822 +МА
     ST.H A7                   ; 3823 ↑СА
-    ADD [$3A]                 ; 3824 +Я
+    ADD [operator_digit]      ; 3824 +Я
     ST.L A7                   ; 3826 ↑МА
     ADDK 2                    ; 3827 +К
     ST BF                     ; 3828 ↑В
@@ -61,7 +63,7 @@ copy_a7_low_to_a7_high:
 
 begin_copy_a7_low_to_saved_start:
     CALL copy_a7_low_to_saved_start ; 3841 ПВ
-    ADD [$17]                 ; 3843 +Я
+    ADD [saved_operator_a7]   ; 3843 +Я
     ST A7                     ; 3845 ↑А
     ST BF                     ; 3846 ↑В
     RET                       ; 3847 ВВ
@@ -69,9 +71,9 @@ begin_copy_a7_low_to_saved_start:
     .byte $A7, $D1, $97, $E7, $24, $3A, $D7, $6F ; 3850 unclassified
     .byte $CF, $2F, $41       ; 3858 unclassified
 
-; Traced | reads $10 | writes $2F
-compare_cell_10_with_1:
-    ADD [$10]                 ; 385B +Я
+; catalog-library-04 · from $2B6B to RET $3863 · ACC $00 → $00
+compare_operator_flag_with_1:
+    ADD [operator_flag]       ; 385B +Я
     SUBK 1                    ; 385D −К
     BNW1 .st_bf               ; 385E УП0
     CALL skip_square_tokens   ; 3860 ПВ
@@ -80,34 +82,29 @@ compare_cell_10_with_1:
     ST BF                     ; 3862 ↑В
     RET                       ; 3863 ВВ
 
-; Traced
+; catalog-library-01 · from $2BDA to RET $386C · ACC $00 → $00
 operators_add_1:
     ADDK 1                    ; 3864 +К
 
 ; observed · 9+3 enters here, also reached during editing
-; Traced
 plus_selector:
     ADDK 1                    ; 3865 +К
 
 ; observed · 9-3 enters one step later
-; Traced
 minus_selector:
     ADDK 1                    ; 3866 +К
 
 ; observed · 9*3 enters two steps later
-; Traced
 product_selector:
     ADDK 1                    ; 3867 +К
 
 ; observed · 9/3 enters last increment
-; Traced
 quotient_selector:
     ADDK 1                    ; 3868 +К
 
 ; observed · Save accumulated selector at $06
-; Traced | writes $06,$2F
 store_selector:
-    ST [$06]                  ; 3869 ↑Я
+    ST [end_marker]           ; 3869 ↑Я
     ST BF                     ; 386B ↑В
     RET                       ; 386C ВВ
 
@@ -122,7 +119,7 @@ restore_encoded_line_position:
     CALL compare_line_position ; 3876 ПВ ?
     RET                       ; 3878 ВВ ?
 
-; Traced | reads $19,$1A,$23,$25 | writes $19,$1A,$1F,$2D
+; Recorded calls · changed on return A1, A2, A7, B3, BD
 invoke_save_work_position:
     BANK                      ; 3879 УСП
     CALL save_work_position   ; 387A ПВ
@@ -143,7 +140,7 @@ invoke_save_work_position:
     CALL save_cursor_and_registers ; 388B ПВ
     RET                       ; 388D ВВ
 
-; Traced | reads 8 addresses
+; catalog-factory-keyboard · first entry from $37EF with ACC $00
 subtract_a4_from_workspace_offset:
     ADD [workspace_offset]    ; 388E +Я
     SUB A4                    ; 3890 −А
@@ -217,7 +214,7 @@ adjust_operator_cursor:
     ST [A7]                   ; 38D8 ↑(А) ?
     JMP adjust_operator_cursor ; 38D9 БП ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 subtract_a4_from_a7:
     ADD A7                    ; 38DB +А ?
     SUB A4                    ; 38DC −А ?
@@ -226,7 +223,7 @@ subtract_a4_from_a7:
     ADD BD                    ; 38E0 +В ?
     SUB BE                    ; 38E1 −В ?
     ORI $00                   ; 38E2 ∨ ?
-    BW1 .add_cell_65          ; 38E4 УП1 ?
+    BW1 .read_default         ; 38E4 УП1 ?
 
 .add_a7:
     ADD A7                    ; 38E6 +А ?
@@ -244,11 +241,11 @@ subtract_a4_from_a7:
     ADD BE                    ; 38F1 +В ?
     ST BD                     ; 38F2 ↑В ?
 
-.add_cell_65:
+.read_default:
     ADD [$65]                 ; 38F3 +Я ?
-    ST [$60]                  ; 38F5 ↑Я ?
+    ST [expression_cell]      ; 38F5 ↑Я ?
     ADDK 1                    ; 38F7 +К ?
-    ST [$6B]                  ; 38F8 ↑Я ?
+    ST [transfer_flag]        ; 38F8 ↑Я ?
     CALL save_a0_then_add_expression_cell ; 38FA ПВ ?
 
 resume_begin_return_after_transfer:

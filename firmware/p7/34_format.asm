@@ -1,31 +1,33 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; ПЕЧАТЬ, number formatting and register restoration
+; ==================================================
 
 .org $3400
 
-; Traced | reads 5 addresses | writes 5 addresses
-load_cell_6e_into_b2:
-    ADD [$6E]                 ; 3400 +Я
+; Recover B2, B9 and B1 saved at $2126–$212E. Rebuild the editor position
+; and decrement the nesting byte before returning.
+restore_translation_registers:
+    ADD [translation_b2]      ; 3400 +Я
     ST B2                     ; 3402 ↑В
-    ADD [$6F]                 ; 3403 +Я
+    ADD [translation_b9]      ; 3403 +Я
     ST B9                     ; 3405 ↑В
-    ADD [$6D]                 ; 3406 +Я
+    ADD [translation_b1]      ; 3406 +Я
     ST B1                     ; 3408 ↑В
-    ADD [$0A]                 ; 3409 +Я
+    ADD [editor_offset]       ; 3409 +Я
     ADDK 1                    ; 340B +К
     ST A1                     ; 340C ↑А
     CALL load_tail_offset     ; 340D ПВ
     BANK                      ; 340F УСП
-    CALL load_cell_47_into_a6 ; 3410 ПВ
+    CALL restore_window_address ; 3410 ПВ
     ADD [editor_flags]        ; 3412 +Я
     SUBK.ST 1                 ; 3414 −К↑
     RET                       ; 3415 ВВ
 
 ; observed · ПЕЧАТЬ formatting path
-; Traced
 format_print:
-    CALL load_cell_44_into_b4 ; 3416 ПВ
+    CALL load_output_setting  ; 3416 ПВ
 
-; Traced | reads $1D
+; catalog-bottles-adapted · first entry from $3A25 with ACC $00
 format_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3418 ПВ
 
@@ -37,13 +39,13 @@ dispatch_by_a5_high:
     .byte lo(begin_test_a5_low_against_0a) ; 341F dispatch offset
     .byte lo(test_a5_low_against_02) ; 3420 dispatch offset
     .byte lo(fetch_low_nibble) ; 3421 dispatch offset
-    .byte $18                 ; 3422 unclassified
+    .byte lo(format_previous_byte_across_banks) ; 3422 possible offset for $341B
     .byte lo(format_editor_add_high_a5) ; 3423 dispatch offset
     .byte lo(format_editor_add_high_a5) ; 3424 dispatch offset
     .byte lo(format_editor_add_high_a5) ; 3425 dispatch offset
     .byte lo(format_editor_add_high_a5) ; 3426 dispatch offset
 
-; Traced | reads $1A,$1D | writes $1A
+; catalog-bottles-adapted · first entry from $341B with ACC $00
 test_a5_low_against_0c:
     ADD.L A5                  ; 3427 +МА
     XORI $0C                  ; 3428 ДС
@@ -59,14 +61,14 @@ test_a5_low_against_0c:
 
 .call:
     BANK                      ; 3437 УСП
-    CALL load_cell_3c_into_saved_start ; 3438 ПВ
+    CALL load_inner_limit     ; 3438 ПВ
     CALL loop_body            ; 343A ПВ
 
-; Traced | reads $1A,$1D | writes $1A,$32
+; catalog-factory-keyboard · first entry from $341B with ACC $00
 test_a5_low_against_02:
     ADD.L A5                  ; 343C +МА
     XORI $02                  ; 343D ДС
-    BNW1 invoke_load_a0_into_cell_88 ; 343F УП0
+    BNW1 begin_target_save    ; 343F УП0
 
 resume_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3441 ПВ
@@ -85,7 +87,7 @@ resume_load_a5_into_a5:
     CALL load_a5_into_a5      ; 344D ПВ
     JMP fetch_and_decrement_count ; 344F БП
 
-; Traced | reads 7 addresses | writes 7 addresses
+; catalog-life · first entry from $341B with ACC $00
 ; Dispatch $341B index $04
 fetch_low_nibble:
     CALL previous_byte_across_banks ; 3451 ПВ
@@ -109,7 +111,7 @@ fetch_low_nibble:
     SUB A1                    ; 3466 −А
     ST A0                     ; 3467 ↑А
     BW2 format_previous_byte_across_banks ; 3468 УП2
-    ADD [$44]                 ; 346A +Я
+    ADD [output_setting]      ; 346A +Я
     SUB A5                    ; 346C −А
     BW2 .sub_a0               ; 346D УП2
     CALL store_workspace_control ; 346F ПВ ?
@@ -137,7 +139,7 @@ fetch_low_nibble:
     ADDK 2                    ; 3489 +К
     ST B3                     ; 348A ↑В
     ADDI $25                  ; 348B +С
-    ST [$0F]                  ; 348D ↑Я
+    ST [format_symbol]        ; 348D ↑Я
     ADDI $50                  ; 348F +С
     ST [$0E]                  ; 3491 ↑Я
     BANK                      ; 3493 УСП
@@ -157,14 +159,14 @@ fetch_low_nibble:
     BANK                      ; 34A4 УСП
     CALL load_end_marker_into_a1 ; 34A5 ПВ
     BANK                      ; 34A7 УСП
-    CALL compare_cell_07_with_3 ; 34A8 ПВ
+    CALL test_digit_mode_three ; 34A8 ПВ
     ADD B5                    ; 34AA +В
     ST A5                     ; 34AB ↑А
     JMP .add_workspace_offset ; 34AC БП
 
-invoke_load_a0_into_cell_88:
+begin_target_save:
     BANK                      ; 34AE УСП
-    CALL load_a0_into_cell_88 ; 34AF ПВ
+    CALL save_target_a0       ; 34AF ПВ
     CALL test_program_marker  ; 34B1 ПВ
 
 begin_invoke_load_88_into_bf:
@@ -173,28 +175,28 @@ begin_invoke_load_88_into_bf:
     CALL previous_byte_across_banks ; 34B7 ПВ
     ADD A5                    ; 34B9 +А
     XORI $1D                  ; 34BA ДС
-    BW1 begin_format_store_cell_32 ; 34BC УП1
+    BW1 begin_format_field_store ; 34BC УП1
     ADD A5                    ; 34BE +А
-    ST [$32]                  ; 34BF ↑Я
+    ST [format_field]         ; 34BF ↑Я
     CALL test_b3_bit_six_and_test_w1 ; 34C1 ПВ
 
-; Traced | reads $1D,$32 | writes $1D
-load_cell_32_into_a5:
-    ADD [$32]                 ; 34C3 +Я
+; catalog-bottles-adapted · first entry from $35FE with ACC $00
+read_format_field:
+    ADD [format_field]        ; 34C3 +Я
     ST A5                     ; 34C5 ↑А
     JMP dispatch_by_a5_high   ; 34C6 БП
 
-; Traced | reads $11,$1A,$1D | writes $19,$32
+; catalog-bottles-adapted · first entry from $341B with ACC $00
 format_editor_add_high_a5:
     BANK                      ; 34C8 УСП
     CALL editor_add_high_a5   ; 34C9 ПВ
     BW2 begin_invoke_load_88_into_bf ; 34CB УП2
     BANK                      ; 34CD УСП
-    CALL decimal_store_cell_11 ; 34CE ПВ
-    ADD [$11]                 ; 34D0 +Я
-    ANDI $0F                  ; 34D2 ∧
+    CALL store_decimal_carry  ; 34CE ПВ
+    ADD [decimal_carry]       ; 34D0 +Я
+    ANDI low_nibble_mask      ; 34D2 ∧
     BW1 .call                 ; 34D4 УП1
-    ADD [$11]                 ; 34D6 +Я
+    ADD [decimal_carry]       ; 34D6 +Я
     CALL save_a5_then_addk_3  ; 34D8 ПВ
 
 .repeat:
@@ -211,14 +213,14 @@ format_editor_add_high_a5:
     CALL store_workspace_byte_with_20 ; 34E4 ПВ
     ST A1                     ; 34E6 ↑А
     ADD.H A2                  ; 34E7 +СА
-    ANDI $0F                  ; 34E8 ∧
+    ANDI low_nibble_mask      ; 34E8 ∧
     BNW1 .repeat              ; 34EA УП0
     CALL store_workspace_byte_with_20 ; 34EC ПВ
     ST A1                     ; 34EE ↑А
     CALL translation_add_low_a2 ; 34EF ПВ
     JMP .again                ; 34F1 БП
 
-; Traced
+; catalog-bottles-adapted · first entry from $341B with ACC $00
 begin_test_a5_low_against_0a:
     CALL test_a5_low_against_0a ; 34F3 ПВ
 
@@ -230,9 +232,9 @@ signal_tab_overflow:
     BANK                      ; 34F8 УСП ?
     CALL report_tab_overflow  ; 34F9 ПВ ?
 
-begin_format_store_cell_32:
-    CALL format_store_cell_32 ; 34FB ПВ
-    CALL load_1_into_cell_7d  ; 34FD ПВ ?
+begin_format_field_store:
+    CALL store_format_field   ; 34FB ПВ
+    CALL set_statement_marker ; 34FD ПВ ?
     .byte $00                 ; 34FF unclassified
 
 .org $3500
@@ -244,8 +246,8 @@ begin_format_store_cell_32:
     ST A1                     ; 3508 ↑А ?
     RET                       ; 3509 ВВ ?
 
-; Traced | reads $1A,$2B | writes $1A,$2B
 ; observed · Advance BB:A2 then compare it with the program cursor
+; Recorded calls · read before write A2, BB, BD · changed on return A2, BB
 advance_destination_pointer:
     ADD A2                    ; 350A +А
     ADDK.ST 1                 ; 350B +К↑
@@ -258,19 +260,19 @@ advance_destination_pointer:
     CALL compare_cursor_and_destination ; 3511 ПВ
     RET                       ; 3513 ВВ
 
-; Traced | reads $32 | writes $19,$32
-decrement_cell_32:
-    ADD [$32]                 ; 3514 +Я
+; catalog-manual-59 · from $35E4 to RET $3519 · ACC $00 → $00
+decrement_format_field:
+    ADD [format_field]        ; 3514 +Я
     SUBK.ST 1                 ; 3516 −К↑
-    BW2 .store_workspace_byte_with_20 ; 3517 УП2
+    BW2 .write_space          ; 3517 УП2
     RET                       ; 3519 ВВ
 
-.store_workspace_byte_with_20:
+.write_space:
     CALL store_workspace_byte_with_20 ; 351A ПВ
     ST A1                     ; 351C ↑А
-    JMP decrement_cell_32     ; 351D БП
+    JMP decrement_format_field ; 351D БП
 
-; Traced | reads $1D | writes $1A,$23,$25
+; catalog-bottles-adapted · first entry from $34F3 with ACC $00
 test_a5_low_against_0a:
     ADD.L A5                  ; 351F +МА
     XORI $0A                  ; 3520 ДС
@@ -285,7 +287,7 @@ test_program_marker:
     XORI $1D                  ; 352A ДС
     BW1 match_program_code_32 ; 352C УП1
     ADD A5                    ; 352E +А
-    ST [$32]                  ; 352F ↑Я
+    ST [format_field]         ; 352F ↑Я
 
 .add_b3:
     ADD B3                    ; 3531 +В
@@ -295,7 +297,7 @@ test_program_marker:
     ADD B5                    ; 3536 +В
     SUBK.ST 1                 ; 3537 −К↑
     SUB B5                    ; 3538 −В
-    BW2 begin_load_cell_32_into_a5 ; 3539 УП2
+    BW2 resume_format_field_read ; 3539 УП2
     ADD A2                    ; 353B +А
     SUBK.ST 1                 ; 353C −К↑
     BW2 .add_b3               ; 353D УП2
@@ -368,9 +370,9 @@ call:
 repeat_format_previous_byte_across_banks:
     CALL format_previous_byte_across_banks ; 3584 ПВ ?
 
-; Traced | reads 5 addresses | writes 5 addresses
-format_store_cell_32:
-    ST [$32]                  ; 3586 ↑Я
+; catalog-bottles-adapted · first entry from $34FB with ACC $00
+store_format_field:
+    ST [format_field]         ; 3586 ↑Я
 
 .previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3588 ПВ
@@ -401,8 +403,8 @@ format_store_cell_32:
     BW1 .sub_b4               ; 35A8 УП1
     ADD B4                    ; 35AA +В
     SUBK 1                    ; 35AB −К
-    ST [$32]                  ; 35AC ↑Я
-    BW2 .begin_decrement_cell_32 ; 35AE УП2
+    ST [format_field]         ; 35AC ↑Я
+    BW2 .reduce_field         ; 35AE УП2
 
 .sub_a4:
     SUB A4                    ; 35B0 −А ?
@@ -431,8 +433,8 @@ format_store_cell_32:
     SUBK 1                    ; 35CA −К ?
     JMP .add_a4_into_b5       ; 35CB БП ?
 
-.begin_decrement_cell_32:
-    CALL decrement_cell_32    ; 35CD ПВ
+.reduce_field:
+    CALL decrement_format_field ; 35CD ПВ
     SUB A4                    ; 35CF −А
     BW2 .st_b5                ; 35D0 УП2
 
@@ -453,8 +455,8 @@ format_store_cell_32:
     BW2 .add_b4               ; 35DE УП2
     SUB BF                    ; 35E0 −В
     SUBK 1                    ; 35E1 −К
-    ST [$32]                  ; 35E2 ↑Я
-    CALL decrement_cell_32    ; 35E4 ПВ
+    ST [format_field]         ; 35E2 ↑Я
+    CALL decrement_format_field ; 35E4 ПВ
     JMP .add_b2               ; 35E6 БП
 
 .add_b4:
@@ -484,5 +486,5 @@ format_store_cell_32:
     ST B5                     ; 35FB ↑В
     JMP .store_format_and_adjust_b2 ; 35FC БП
 
-begin_load_cell_32_into_a5:
-    CALL load_cell_32_into_a5 ; 35FE ПВ
+resume_format_field_read:
+    CALL read_format_field    ; 35FE ПВ

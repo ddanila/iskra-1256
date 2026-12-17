@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; ALGOL translation pages and embedded readers
+; ============================================
 
 .org $1700
     .byte $96, $B1, $04, $82, $02, $21, $81, $B7 ; 1700 unclassified
@@ -27,7 +29,7 @@
     .byte $B4, $03, $01, $59, $B4, $04, $82 ; 173D unclassified
 
 ; observed · Read the indexed byte on ROM page $17
-read_translation_table_1:
+read_algol_first_grammar:
     TABLE                     ; 1744 ТАБ
     RET                       ; 1745 ВВ
     .byte $B0, $00, $01, $89, $01, $6B, $83, $01 ; 1746 lookup
@@ -85,7 +87,7 @@ read_translation_table_1:
     .byte $AC, $82            ; 1838 unclassified
 
 ; observed · Read the indexed byte on ROM page $18
-read_translation_table_2:
+read_algol_second_grammar:
     TABLE                     ; 183A ТАБ
     RET                       ; 183B ВВ
     .byte $2C, $A9, $81, $87, $92, $00, $29, $09 ; 183C unclassified
@@ -136,7 +138,7 @@ read_translation_table_2:
     .byte $D2, $03, $A3, $81, $82 ; 192A unclassified
 
 ; observed · Read the indexed byte on ROM page $19
-read_translation_table_3:
+read_algol_third_grammar:
     TABLE                     ; 192F ТАБ
     RET                       ; 1930 ВВ
     .byte $E9, $03            ; 1931 lookup

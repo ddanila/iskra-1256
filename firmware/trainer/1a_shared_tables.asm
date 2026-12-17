@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Shared translation pages and embedded readers
+; =============================================
 
 .org $1A00
     .byte $A9, $81, $23, $81, $87, $80, $3C, $3E ; 1A00 lookup

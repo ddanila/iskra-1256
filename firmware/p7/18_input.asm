@@ -1,13 +1,15 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Input fields and variable assignment
+; ====================================
 
 .org $1800
 
-; Traced | reads $66
-invoke_load_cell_6e_into_b2:
+; catalog-manual-trap · first entry from $2FFE with ACC $00
+finish_input_translation:
     BANK                      ; 1800 УСП
-    CALL load_cell_6e_into_b2 ; 1801 ПВ
+    CALL restore_translation_registers ; 1801 ПВ
     SUBK 1                    ; 1803 −К
-    ADD [$66]                 ; 1804 +Я
+    ADD [statement_flag]      ; 1804 +Я
     BW2 begin_set_transfer_mode_one ; 1806 УП2
     CALL report_syntax        ; 1808 ПВ
     BANK                      ; 180A УСП
@@ -25,11 +27,11 @@ add_two_to_input_mode:
 add_one_to_input_mode:
     ADDK 1                    ; 180F +К
 
-; Traced | writes $1C
+; catalog-life · first entry from $180F with ACC $03
 input_store_low_a4:
     ST.L A4                   ; 1810 ↑МА
 
-; Traced | reads $1B,$1C
+; catalog-life · first entry from $1810 with ACC $00
 test_cursor_page_one_and_test_w1:
     CALL test_cursor_page_one ; 1811 ПВ
     BNW1 .call                ; 1813 УП0
@@ -46,28 +48,28 @@ test_cursor_page_one_and_test_w1:
     .byte lo(prepare_keyboard_poll) ; 1821 dispatch offset
     .byte lo(prepare_keyboard_poll) ; 1822 dispatch offset
 
-; Traced
+; catalog-manual-numbers · first entry from $181D with ACC $00
 ; Dispatch $181D index $00
 save_input_state_and_poll:
-    CALL load_b2_into_cell_32 ; 1823 ПВ
+    CALL save_editor_b2       ; 1823 ПВ
     JMP prepare_keyboard_poll ; 1825 БП
     .byte $44, $2E, $2E, $1A, $45, $2F, $30, $1A ; 1827 unclassified
     .byte $3A                 ; 182F unclassified
 
 ; observed · Prepare the saved input state before keyboard acknowledgment
 prepare_keyboard_poll:
-    CALL begin_load_cell_3c_into_saved_start ; 1830 ПВ
+    CALL begin_inner_limit    ; 1830 ПВ
 
 ; observed · Acknowledge the keyboard and increment $80
+; Recorded calls · read before write A3 · changed on return A0, A5, A7, BD
 acknowledge_and_count_keys:
     CALL acknowledge_keyboard ; 1832 ПВ
-    ADD [$80]                 ; 1834 +Я
+    ADD [input_counter]       ; 1834 +Я
     ADDK.ST 1                 ; 1836 +К↑
-    BNW1 resume_add_cell_7e   ; 1837 УП0
+    BNW1 resume_add_selected_input ; 1837 УП0
     SUBK.ST 1                 ; 1839 −К↑
 
 ; observed · POLL and BW2 at 183A–183B
-; Traced | reads $1B,$1D,$1F,$7E | writes $18,$1F,$2D | devices $00,$01,$09
 keyboard_poll:
     POLL                      ; 183A Опрос
     BW2 key_ready             ; 183B УП2
@@ -76,16 +78,16 @@ begin_restore_and_save_cursor:
     CALL restore_and_save_cursor ; 183D ПВ
     ADD.H A3                  ; 183F +СА
     DISPATCH $18              ; 1840 ПК
-    .byte lo(invoke_end_check)     ; 1842 dispatch offset
-    .byte lo(keyboard_poll)        ; 1843 dispatch offset
+    .byte lo(invoke_end_check) ; 1842 dispatch offset
+    .byte lo(keyboard_poll)   ; 1843 dispatch offset
     .byte lo(prepare_reverse_input_cursor) ; 1844 dispatch offset
 
-; Traced
+; catalog-life · first entry from $1840 with ACC $00
 invoke_end_check:
     BANK                      ; 1845 УСП
     CALL end_check            ; 1846 ПВ
 
-; Traced | reads $1B,$1D,$1F,$7E | writes $18,$1F,$2D | devices $00,$01,$09
+; catalog-manual-48 · first entry from $1840 with ACC $00
 ; Dispatch $1840 index $02
 prepare_reverse_input_cursor:
     CALL invoke_previous_byte_across_banks ; 1848 ПВ
@@ -106,7 +108,7 @@ key_ready:
     XORI $06                  ; 1855 ДС
     BNW1 .add_a7              ; 1857 УП0
     ORI $FB                   ; 1859 ∨ ?
-    ST [$80]                  ; 185B ↑Я ?
+    ST [input_counter]        ; 185B ↑Я ?
     ADD.H A3                  ; 185D +СА ?
     XORI $01                  ; 185E ДС ?
     BNW1 .begin_restore_work_position ; 1860 УП0 ?
@@ -125,8 +127,8 @@ key_ready:
     ADDK 3                    ; 186E +К
     BW1 .retry_previous_program_byte ; 186F УП1
 
-resume_add_cell_7e:
-    ADD [$7E]                 ; 1871 +Я
+resume_add_selected_input:
+    ADD [selected_input]      ; 1871 +Я
     XCHG                      ; 1873 Обмен
     ST A0                     ; 1874 ↑А
 
@@ -153,12 +155,12 @@ keyboard_status:
     CALL begin_reset_cursor_for_edit ; 1889 ПВ
     PAGE                      ; 188B УСМ ?
 
-; Traced | reads 14 addresses | writes 5 addresses
+; catalog-manual-find · first entry from $1FED with ACC $00
 input_previous_program_byte:
     CALL previous_program_byte ; 188C ПВ
     CALL compare_a5_with_33   ; 188E ПВ
     BNW1 .compare_a5_with_2f  ; 1890 УП0
-    CALL load_a0_into_cell_88 ; 1892 ПВ ?
+    CALL save_target_a0       ; 1892 ПВ ?
     JMP .add_a2               ; 1894 БП ?
 
 .compare_a5_with_2f:
@@ -244,7 +246,7 @@ input_previous_program_byte:
 
 .addk_2:
     ADDK 2                    ; 18E8 +К ?
-    ST [$11]                  ; 18E9 ↑Я ?
+    ST [decimal_carry]        ; 18E9 ↑Я ?
     ADDI $56                  ; 18EB +С ?
     ST A2                     ; 18ED ↑А ?
     CALL load_long_digit_pair ; 18EE ПВ ?
@@ -261,7 +263,7 @@ begin_set_transfer_mode_one:
 abort_byte_operand_range:
     CALL report_byte_operand_range ; 18F9 ПВ ?
 
-; Traced
+; catalog-factory-04 · from $0CBA to RET $18FE · ACC $00 → $00
 invoke_count_delete:
     BANK                      ; 18FB УСП
     CALL count_delete         ; 18FC ПВ
@@ -270,11 +272,11 @@ invoke_count_delete:
 
 .org $1900
 
-; Traced | writes $1A
+; catalog-library-04 · from $3E86 to RET $1909 · ACC $00 → $00
 save_a2_then_add_a2:
     ST A2                     ; 1900 ↑А
 
-; Traced | reads $1A | writes $1A
+; Recorded calls · read before write A2 · changed on return A2
 sum_a2_and_a2:
     ADD A2                    ; 1901 +А
     ADD A2                    ; 1902 +А
@@ -296,28 +298,29 @@ fetch_pair_and_dispatch:
     ST.L A4                   ; 1911 ↑МА
     ADD A0                    ; 1912 +А
     DISPATCH $19              ; 1913 ПК
-    .byte lo(load_a5_into_cell_3d) ; 1915 dispatch offset
-    .byte lo(load_a5_into_cell_49) ; 1916 dispatch offset
+    .byte lo(set_outer_limit) ; 1915 dispatch offset
+    .byte lo(set_editor_setting) ; 1916 dispatch offset
     .byte lo(test_input_digit_range) ; 1917 dispatch offset
-    .byte lo(load_a5_into_cell_40) ; 1918 dispatch offset
+    .byte lo(set_output_selection) ; 1918 dispatch offset
     .byte $8A, $94, $99, $A3, $AA, $AF, $B9, $BE ; 1919 unclassified
-    .byte lo(load_a5_into_cell_64) ; 1921 dispatch offset
-    .byte $CD, $D7            ; 1922 unclassified
-    .byte lo(load_a5_into_cell_7e) ; 1924 dispatch offset
+    .byte lo(set_media_setting) ; 1921 dispatch offset
+    .byte $CD                 ; 1922 unclassified
+    .byte lo(compare_and_save_editor_position) ; 1923 possible offset for $1913
+    .byte lo(set_input_selection) ; 1924 dispatch offset
     .byte lo(load_a5_into_output_device) ; 1925 dispatch offset
     .byte lo(select_io_device_with_a5) ; 1926 dispatch offset
     .byte $F2, $FD            ; 1927 unclassified
 
-; Traced | reads $1D | writes $3C,$3D
-load_a5_into_cell_3d:
+; catalog-life · first entry from $1913 with ACC $00
+set_outer_limit:
     ADD A5                    ; 1929 +А
-    ST [$3D]                  ; 192A ↑Я
+    ST [outer_limit]          ; 192A ↑Я
     CALL previous_program_byte ; 192C ПВ
     ADD A5                    ; 192E +А
-    ST [$3C]                  ; 192F ↑Я
+    ST [inner_limit]          ; 192F ↑Я
     JMP resume_test_cursor_page_one_and_test_w1 ; 1931 БП
 
-; Traced | reads $1B,$1D | writes $1C,$21,$3E
+; catalog-factory-02 · first entry from $1913 with ACC $00
 ; Dispatch $1913 index $02
 test_input_digit_range:
     SUB A5                    ; 1933 −А
@@ -331,29 +334,31 @@ test_input_digit_range:
     ADD A5                    ; 193D +А
     DISPATCH $19              ; 193E ПК
     .byte lo(add_five_to_b1_selector) ; 1940 dispatch offset
-    .byte $4B, $4B, $4B       ; 1941 unclassified
+    .byte lo(add_five_to_b1_selector) ; 1941 possible offset for $193E
+    .byte lo(add_five_to_b1_selector) ; 1942 possible offset for $193E
+    .byte lo(add_five_to_b1_selector) ; 1943 possible offset for $193E
     .byte lo(add_five_to_b1_selector) ; 1944 dispatch offset
-    .byte lo(add_4_via_ladder)     ; 1945 dispatch offset
-    .byte lo(add_4_via_ladder)     ; 1946 dispatch offset
-    .byte $4D                 ; 1947 unclassified
+    .byte lo(add_4_via_ladder) ; 1945 dispatch offset
+    .byte lo(add_4_via_ladder) ; 1946 dispatch offset
+    .byte lo(select_input_mode_three) ; 1947 possible offset for $193E
     .byte lo(select_input_mode_three) ; 1948 dispatch offset
-    .byte $4E                 ; 1949 unclassified
+    .byte lo(select_input_mode_two) ; 1949 possible offset for $193E
     .byte lo(select_input_mode_two) ; 194A dispatch offset
 
 ; observed · Enter the B1 selector ladder five increments before the store
 add_five_to_b1_selector:
     ADDK 1                    ; 194B +К
 
-; Traced
+; catalog-factory-02 · first entry from $194B with ACC $01
 add_4_via_ladder:
     ADDK 1                    ; 194C +К
 
-; Traced
+; catalog-factory-02 · first entry from $194C with ACC $02
 ; Dispatch $193E index $08
 select_input_mode_three:
     ADDK 1                    ; 194D +К
 
-; Traced | reads $1B,$1D | writes $1C,$21,$3E
+; catalog-factory-02 · first entry from $194D with ACC $03
 ; Dispatch $193E index $0A
 select_input_mode_two:
     ADDK 1                    ; 194E +К
@@ -363,7 +368,7 @@ add_1_into_b1:
     ST B1                     ; 1950 ↑В
     CALL previous_program_byte ; 1951 ПВ
     ADD A5                    ; 1953 +А
-    ST [$3E]                  ; 1954 ↑Я
+    ST [editor_limit_setting] ; 1954 ↑Я
     CALL invoke_copy_tail     ; 1956 ПВ
 
 repeat_addk_3:
@@ -374,23 +379,23 @@ repeat_addk_3:
     BNW1 resume_test_cursor_page_one_and_test_w1 ; 195D УП0
     CALL initialize_program_and_prompt ; 195F ПВ
 
-; Traced | reads $1B,$1D | writes $1C,$3F,$49
-load_a5_into_cell_49:
+; catalog-factory-01 · first entry from $1913 with ACC $00
+set_editor_setting:
     ADD A5                    ; 1961 +А
-    ST [$49]                  ; 1962 ↑Я
+    ST [editor_setting]       ; 1962 ↑Я
     CALL previous_program_byte ; 1964 ПВ
     ADD A5                    ; 1966 +А
-    ST [$3F]                  ; 1967 ↑Я
+    ST [output_limit]         ; 1967 ↑Я
     CALL editor_copy_tail     ; 1969 ПВ
     JMP repeat_addk_3         ; 196B БП
 
-; Traced | reads $1D | writes $40,$44
-load_a5_into_cell_40:
+; catalog-survey1 · first entry from $1913 with ACC $00
+set_output_selection:
     ADD A5                    ; 196D +А
-    ST [$40]                  ; 196E ↑Я
+    ST [selected_output]      ; 196E ↑Я
     CALL previous_program_byte ; 1970 ПВ
     ADD A5                    ; 1972 +А
-    ST [$44]                  ; 1973 ↑Я
+    ST [output_setting]       ; 1973 ↑Я
     JMP resume_test_cursor_page_one_and_test_w1 ; 1975 БП
 
 sum_df_and_a5:
@@ -398,15 +403,15 @@ sum_df_and_a5:
     ADD A5                    ; 1979 +А
     BW2 .call                 ; 197A УП2
     CALL editor_output_with_bias_fourteen ; 197C ПВ
-    ADDI $20                  ; 197E +С
-    JMP .st_cell_45           ; 1980 БП
+    ADDI narrow_columns       ; 197E +С
+    JMP .st_display_columns   ; 1980 БП
 
 .call:
     CALL begin_output_with_bias_fifteen ; 1982 ПВ
-    ADDI $40                  ; 1984 +С
+    ADDI wide_columns         ; 1984 +С
 
-.st_cell_45:
-    ST [$45]                  ; 1986 ↑Я
+.st_display_columns:
+    ST [display_columns]      ; 1986 ↑Я
     JMP resume_test_cursor_page_one_and_test_w1 ; 1988 БП
     .byte $B5, $25, $41, $09, $14, $B5, $25, $4D ; 198A unclassified
     .byte $2F, $D5, $B5, $25, $42, $2F, $A6, $B5 ; 1992 unclassified
@@ -421,10 +426,10 @@ repeat_bias_cursor_by_minus_one:
     .byte $25, $62, $2F, $A6, $B5, $25, $63, $2F ; 19BA unclassified
     .byte $A6                 ; 19C2 unclassified
 
-; Traced | reads $1D | writes $64,$69
-load_a5_into_cell_64:
+; catalog-factory-keyboard · first entry from $1913 with ACC $00
+set_media_setting:
     ADD A5                    ; 19C3 +А
-    ST [$64]                  ; 19C4 ↑Я
+    ST [media_setting]        ; 19C4 ↑Я
     CALL previous_program_byte ; 19C6 ПВ
     ADD A5                    ; 19C8 +А
     ST [$69]                  ; 19C9 ↑Я
@@ -440,20 +445,20 @@ compare_and_save_editor_position:
     CALL begin_save_program_position ; 19D9 ПВ
     RET                       ; 19DB ВВ
 
-; Traced | reads $1D | writes $7E
-load_a5_into_cell_7e:
+; catalog-piton · first entry from $1913 with ACC $00
+set_input_selection:
     ADD A5                    ; 19DC +А
-    ST [$7E]                  ; 19DD ↑Я
+    ST [selected_input]       ; 19DD ↑Я
     JMP repeat_bias_cursor_by_minus_one ; 19DF БП
 
-; Traced | reads $1D | writes $45,$7F
+; catalog-factory-06 · first entry from $1913 with ACC $00
 load_a5_into_output_device:
     ADD A5                    ; 19E1 +А
     ST [output_device]        ; 19E2 ↑Я
     CALL previous_program_byte ; 19E4 ПВ
     JMP sum_df_and_a5         ; 19E6 БП
 
-; Traced | reads $18,$1D | writes $18,$1D,$8F | devices $01
+; catalog-pong · first entry from $1913 with ACC $00
 select_io_device_with_a5:
     ADD A5                    ; 19E8 +А
     CALL select_io_device     ; 19E9 ПВ

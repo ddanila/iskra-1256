@@ -1,12 +1,14 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Editor state, two contact maps and the keyboard poll loop
+; =========================================================
 
 .org $0D00
 
-; Traced | reads $26,$27,$28,$38 | writes $26,$27,$28
+; catalog-calibration1 · first entry from $0CF4 with ACC $00
 fetch_console_character:
     CALL read_token_character ; 0D00 ПВ
     ST B6                     ; 0D02 ↑В
-    ADD [$38]                 ; 0D03 +Я
+    ADD [expression_mode]     ; 0D03 +Я
     XORI $00                  ; 0D05 ДС
     BW1 .add_b6               ; 0D07 УП1
     ADD B6                    ; 0D09 +В
@@ -24,28 +26,28 @@ fetch_console_character:
     SUB B7                    ; 0D17 −В
     BNW1 fetch_console_character ; 0D18 УП0
     DISPATCH $0C              ; 0D1A ПК
-    .byte lo(compare_cell_60_with_01) ; 0D1C dispatch offset
+    .byte lo(check_console_mode) ; 0D1C dispatch offset
     .byte $24, $60, $20, $02, $2C, $00, $25, $60 ; 0D1D unclassified
     .byte $2F, $00            ; 0D25 unclassified
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 select_crt_with_1:
     ADDK 1                    ; 0D27 +К ?
     CALL select_crt           ; 0D28 ПВ ?
-    ADD [$55]                 ; 0D2A +Я ?
+    ADD [output_row]          ; 0D2A +Я ?
     ST B5                     ; 0D2C ↑В ?
 
 .sub_b5:
     SUB B5                    ; 0D2D −В ?
-    BW2 .add_cell_53          ; 0D2E УП2 ?
+    BW2 .add_output_column    ; 0D2E УП2 ?
     ADDI $0A                  ; 0D30 +С ?
     CALL select_crt           ; 0D32 ПВ ?
     ADD B5                    ; 0D34 +В ?
     SUBK.ST 1                 ; 0D35 −К↑ ?
     JMP .sub_b5               ; 0D36 БП ?
 
-.add_cell_53:
-    ADD [$53]                 ; 0D38 +Я ?
+.add_output_column:
+    ADD [output_column]       ; 0D38 +Я ?
     ST B5                     ; 0D3A ↑В ?
 
 .repeat:
@@ -61,13 +63,13 @@ select_crt_with_1:
     RET                       ; 0D46 ВВ ?
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
-; Traced | reads $1C,$2A,$41 | writes $1C
+; Recorded calls · read before write BA · changed on return A4, B5
 load_ba_into_a4:
     ADD BA                    ; 0D4B +В
     ST A4                     ; 0D4C ↑А
     ADD.H A4                  ; 0D4D +СА
     ST A4                     ; 0D4E ↑А
-    ADD [$41]                 ; 0D4F +Я
+    ADD [editor_control]      ; 0D4F +Я
     ST.H A4                   ; 0D51 ↑СА
     ADD A4                    ; 0D52 +А
     ANDI $1C                  ; 0D53 ∧
@@ -96,14 +98,15 @@ load_ba_into_a4:
     RET                       ; 0D73 ВВ
     .byte $38, $38            ; 0D74 unclassified
 
-; Traced | writes $1A,$2A,$41
+; Recorded calls · changed on return A2, BA
 store_ba_and_clear_a2:
     ST BA                     ; 0D76 ↑В
     ST A2                     ; 0D77 ↑А
-    ST [$41]                  ; 0D78 ↑Я
+    ST [editor_control]       ; 0D78 ↑Я
     RET                       ; 0D7A ВВ
 
 ; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
+; Static call candidate. Bank selection and return path need a trace.
 add_pointer_1_low_into_ba:
     ADD [pointer_1_low]       ; 0D7B +Я ?
     ST BA                     ; 0D7D ↑В ?
@@ -111,28 +114,29 @@ add_pointer_1_low_into_ba:
     JMP add_de_into_b6        ; 0D80 БП ?
 
 ; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
+; Static call candidate. Bank selection and return path need a trace.
 editor_store_ba_and_clear_a2:
-    CALL store_ba_and_clear_a2 ; 0D82 ПВ ?
+    CALL store_ba_and_clear_a2 ; 0D82 ПВ
 
 add_de_into_b6:
-    ADDI $DE                  ; 0D84 +С ?
-    ST B6                     ; 0D86 ↑В ?
-    JMP load_cell_53_into_a5  ; 0D87 БП ?
+    ADDI $DE                  ; 0D84 +С
+    ST B6                     ; 0D86 ↑В
+    JMP read_output_column    ; 0D87 БП
 
-; Traced | reads 8 addresses | writes $1C,$1D,$26,$5A
+; catalog-product · from $28DB to RET $0DE9 · ACC $03 → $00
 begin_store_ba_and_clear_a2:
     CALL store_ba_and_clear_a2 ; 0D89 ПВ
     ADD BA                    ; 0D8B +В
     ADDI $BD                  ; 0D8C +С
     ST B6                     ; 0D8E ↑В
 
-load_cell_53_into_a5:
-    ADD [$53]                 ; 0D8F +Я
+read_output_column:
+    ADD [output_column]       ; 0D8F +Я
     ST A5                     ; 0D91 ↑А
     CALL emit_newline         ; 0D92 ПВ
     ADDI $21                  ; 0D94 +С
     CALL output_control_or_character ; 0D96 ПВ
-    ADD [$41]                 ; 0D98 +Я
+    ADD [editor_control]      ; 0D98 +Я
     ANDI $0E                  ; 0D9A ∧
     ST A4                     ; 0D9C ↑А
     ADD A4                    ; 0D9D +А
@@ -150,30 +154,30 @@ load_cell_53_into_a5:
     CALL translation_add_20   ; 0DAC ПВ
     ADD B6                    ; 0DAE +В
     CALL prepare_token_output ; 0DAF ПВ
-    ADD [$5A]                 ; 0DB1 +Я
+    ADD [editor_switch]       ; 0DB1 +Я
     SUBK 1                    ; 0DB3 −К
     BNW1 .sub_a2              ; 0DB4 УП0
     BANK                      ; 0DB6 УСП ?
     CALL load_pointer_15_high_into_a3 ; 0DB7 ПВ ?
-    JMP .st_cell_5a           ; 0DB9 БП ?
+    JMP .st_editor_switch     ; 0DB9 БП ?
 
 .sub_a2:
     SUB A2                    ; 0DBB −А
-    BW1 .st_cell_5a           ; 0DBC УП1
+    BW1 .st_editor_switch     ; 0DBC УП1
     ST B0                     ; 0DBE ↑В ?
     ADD BF                    ; 0DBF +В ?
     XORI $21                  ; 0DC0 ДС ?
-    BW1 .st_cell_5a           ; 0DC2 УП1 ?
+    BW1 .st_editor_switch     ; 0DC2 УП1 ?
     ST B0                     ; 0DC4 ↑В ?
     ADD BF                    ; 0DC5 +В ?
     CALL emit_encoded_character ; 0DC6 ПВ ?
 
-.st_cell_5a:
-    ST [$5A]                  ; 0DC8 ↑Я
+.st_editor_switch:
+    ST [editor_switch]        ; 0DC8 ↑Я
     CALL emit_newline         ; 0DCA ПВ
     SUB A2                    ; 0DCC −А
     BNW1 .add_a5              ; 0DCD УП0
-    ADD [$31]                 ; 0DCF +Я
+    ADD [interpreter_state]   ; 0DCF +Я
     ADDI $FE                  ; 0DD1 +С
     BW2 .done                 ; 0DD3 УП2
     ADDK 3                    ; 0DD5 +К
@@ -185,112 +189,84 @@ load_cell_53_into_a5:
 
 .add_a5:
     ADD A5                    ; 0DDE +А ?
-    ST [$53]                  ; 0DDF ↑Я ?
-    ADD [$55]                 ; 0DE1 +Я ?
+    ST [output_column]        ; 0DDF ↑Я ?
+    ADD [output_row]          ; 0DE1 +Я ?
     SUBK.ST 2                 ; 0DE3 −К↑ ?
     CALL select_crt_with_1    ; 0DE4 ПВ ?
     ADDK 1                    ; 0DE6 +К ?
-    ST [$61]                  ; 0DE7 ↑Я ?
+    ST [key_state]            ; 0DE7 ↑Я ?
 
 .done:
     RET                       ; 0DE9 ВВ
     .byte $38, $26, $3B       ; 0DEA unclassified
 
 ; observed · Send carriage return and line feed through the same helper
+; Recorded calls · changed on return B0, B1, B6
 send_line_ending:
     ADDI $0D                  ; 0DED +С
-    CALL save_b0_then_add_cell_45 ; 0DEF ПВ
+    CALL save_b0_and_read_device ; 0DEF ПВ
     ADDI $0A                  ; 0DF1 +С
-    CALL save_b0_then_add_cell_45 ; 0DF3 ПВ
+    CALL save_b0_and_read_device ; 0DF3 ПВ
     RET                       ; 0DF5 ВВ
 
-; Static candidate
-compare_cell_5c_with_1:
-    ADD [$5C]                 ; 0DF6 +Я ?
+; Static call candidate. Bank selection and return path need a trace.
+compare_runtime_mode_with_1:
+    ADD [runtime_mode]        ; 0DF6 +Я ?
     SUBK 1                    ; 0DF8 −К ?
     BW2 .done                 ; 0DF9 УП2 ?
     ADDI $20                  ; 0DFB +С ?
-    CALL save_b0_then_add_cell_45 ; 0DFD ПВ ?
+    CALL save_b0_and_read_device ; 0DFD ПВ ?
 
 .done:
     RET                       ; 0DFF ВВ ?
 
 .org $0E00
-    .byte $30, $31, $32, $33, $34, $35, $36, $37 ; 0E00 lookup
-    .byte $38, $39, $2E, $2D, $2B, $2F, $2A, $20 ; 0E08 lookup
-    .byte $3B                 ; 0E10 lookup
-    .byte $31, $32, $33, $34, $35, $36, $37, $38 ; 0E11 unclassified
-    .byte $39, $30, $2D, $3A, $2E ; 0E19 unclassified
-    .byte $2C                 ; 0E1E lookup
-    .byte $2F, $5F, $EC, $04, $02, $01, $0A, $08 ; 0E1F unclassified
-    .byte $10, $09, $11       ; 0E27 unclassified
-    .byte $28, $29            ; 0E2A lookup
-    .byte $6A, $63, $75, $4B, $45, $48, $67, $7B ; 0E2C unclassified
-    .byte $7D, $7A, $58, $66, $79, $42, $41, $70 ; 0E34 unclassified
-    .byte $50, $4F, $6C, $64, $76, $7C, $7E, $43 ; 0E3C unclassified
-    .byte $4D, $69, $54, $78, $62, $60, $71, $05 ; 0E44 unclassified
-    .byte $06, $03, $07, $0E, $0C ; 0E4C unclassified
-    .byte $21                 ; 0E51 lookup
-    .byte $0D                 ; 0E52 unclassified
-    .byte $0F                 ; 0E53 lookup
-    .byte $0B                 ; 0E54 unclassified
-    .byte $D1, $D3            ; 0E55 lookup
-    .byte $FC                 ; 0E57 unclassified
-    .byte $E6, $E4, $E9       ; 0E58 lookup
-    .byte $F8, $F9, $EB       ; 0E5B unclassified
-    .byte $DC, $FA            ; 0E5E lookup
-    .byte $EE, $EF            ; 0E60 unclassified
-    .byte $ED, $E0, $D4, $E3  ; 0E62 lookup
-    .byte $DB                 ; 0E66 unclassified
-    .byte $FB, $E2, $DD, $D0  ; 0E67 lookup
-    .byte $12                 ; 0E6B unclassified
+; Contact offsets $00–$6B. Control codes and tagged tokens retain their raw values.
+primary_key_map:
+    .iskra7 "0123456789.-+/* " ; 0E00 contact characters
+    .iskra7 ";1234567890-:.,/" ; 0E10 contact characters
+    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0E20 contact codes
+    .byte $09, $11, $28, $29  ; 0E28 contact codes
+    .iskra7 "ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ" ; 0E2C contact characters
+    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0E4B contact codes
+    .byte $0F, $0B, $D1, $D3, $FC, $E6, $E4, $E9 ; 0E53 contact codes
+    .byte $F8, $F9, $EB, $DC, $FA, $EE, $EF, $ED ; 0E5B contact codes
+    .byte $E0, $D4, $E3, $DB, $FB, $E2, $DD, $D0 ; 0E63 contact codes
+    .byte $12                 ; 0E6B contact codes
 
-; Traced
-lookup_byte:
+; ACC indexes the two contact maps. Return the selected character or control byte.
+read_keyboard_map:
     TABLE                     ; 0E6C ТАБ
     RET                       ; 0E6D ВВ
 
-; Traced | writes 13 addresses
-editor_store_cell_35:
-    ST [$35]                  ; 0E6E ↑Я
-    ST [$36]                  ; 0E70 ↑Я
-    ST [$37]                  ; 0E72 ↑Я
-    ST [$5E]                  ; 0E74 ↑Я
-    ST [$64]                  ; 0E76 ↑Я
-    ST [$38]                  ; 0E78 ↑Я
-    ST [$60]                  ; 0E7A ↑Я
+; catalog-product · from $21BA to RET $0EFE · ACC $00 → $00
+initialize_editor_state:
+    ST [workspace_mode]       ; 0E6E ↑Я
+    ST [workspace_flag]       ; 0E70 ↑Я
+    ST [workspace_depth]      ; 0E72 ↑Я
+    ST [pointer_flag]         ; 0E74 ↑Я
+    ST [workspace_switch]     ; 0E76 ↑Я
+    ST [expression_mode]      ; 0E78 ↑Я
+    ST [console_mode]         ; 0E7A ↑Я
     ADDI $0F                  ; 0E7C +С
-    JMP .st_pointer_0_high    ; 0E7E БП
-    .byte $30, $31, $32, $33, $34, $35, $36, $37 ; 0E80 unclassified
-    .byte $38, $39, $2E, $2D, $2B, $2F, $2A, $20 ; 0E88 unclassified
-    .byte $2B, $E8, $D9, $23  ; 0E90 unclassified
-    .byte $24                 ; 0E94 lookup
-    .byte $D7, $D8            ; 0E95 unclassified
-    .byte $27                 ; 0E97 lookup
-    .byte $28, $29, $EA       ; 0E98 unclassified
-    .byte $3D                 ; 0E9B lookup
-    .byte $2A                 ; 0E9C unclassified
-    .byte $3E, $3C            ; 0E9D lookup
-    .byte $3F, $5F, $EC, $04, $02, $01, $0A, $08 ; 0E9F unclassified
-    .byte $10, $09, $11, $28, $29, $4A ; 0EA7 unclassified
-    .byte $43, $55, $4B, $45, $4E, $47 ; 0EAD lookup
-    .byte $5B, $5D            ; 0EB3 unclassified
-    .byte $5A, $48, $46, $59, $57, $41, $50, $52 ; 0EB5 lookup
-    .byte $4F, $4C, $44, $56  ; 0EBD lookup
-    .byte $D5, $D6            ; 0EC1 unclassified
-    .byte $53, $4D, $49, $54, $58, $42 ; 0EC3 lookup
-    .byte $40                 ; 0EC9 unclassified
-    .byte $51                 ; 0ECA lookup
-    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0ECB unclassified
-    .byte $0F, $0B, $D1, $D3, $D2 ; 0ED3 unclassified
-    .byte $E7, $E5            ; 0ED8 lookup
-    .byte $E9, $F7, $F0, $F2, $F1, $F3 ; 0EDA unclassified
-    .byte $F4, $F5            ; 0EE0 lookup
-    .byte $F6                 ; 0EE2 unclassified
-    .byte $E1                 ; 0EE3 lookup
-    .byte $D4, $E3, $DB, $DA, $E2, $DD, $D0, $12 ; 0EE4 unclassified
+    JMP initialize_stack_page ; 0E7E БП
+; Contact offsets $00–$6B. Control codes and tagged tokens retain their raw values.
+alternate_key_map:
+    .iskra7 "0123456789.-+/* " ; 0E80 contact characters
+    .byte $2B, $E8, $D9, $23, $24, $D7, $D8, $27 ; 0E90 contact codes
+    .byte $28, $29, $EA, $3D, $2A, $3E, $3C, $3F ; 0E98 contact codes
+    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0EA0 contact codes
+    .byte $09, $11, $28, $29  ; 0EA8 contact codes
+    .iskra7 "JCUKENG[]ZHFYWAPROLDV" ; 0EAC contact characters
+    .byte $D5, $D6            ; 0EC1 contact codes
+    .iskra7 "SMITXB@Q"        ; 0EC3 contact characters
+    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0ECB contact codes
+    .byte $0F, $0B, $D1, $D3, $D2, $E7, $E5, $E9 ; 0ED3 contact codes
+    .byte $F7, $F0, $F2, $F1, $F3, $F4, $F5, $F6 ; 0EDB contact codes
+    .byte $E1, $D4, $E3, $DB, $DA, $E2, $DD, $D0 ; 0EE3 contact codes
+    .byte $12                 ; 0EEB contact codes
 
-.st_pointer_0_high:
+initialize_stack_page:
     ST [pointer_0_high]       ; 0EEC ↑Я
     SUBK 1                    ; 0EEE −К
     ST [pointer_0_low]        ; 0EEF ↑Я
@@ -312,22 +288,21 @@ repeat_addi_15:
     ADDI $15                  ; 0F0A +С ?
     CALL editor_store_ba_and_clear_a2 ; 0F0C ПВ ?
 
-repeat_st_cell_60:
-    ST [$60]                  ; 0F0E ↑Я ?
+resume_console_poll:
+    ST [console_mode]         ; 0F0E ↑Я ?
 
 ; observed · Trainer five-instruction polling loop
-; Traced | reads $2F,$31,$60,$61 | writes $2F
 keyboard_poll:
     POLL                      ; 0F10 Опрос
     BW2 key_ready             ; 0F11 УП2
-    ADD [$60]                 ; 0F13 +Я
+    ADD [console_mode]        ; 0F13 +Я
     SUBK 1                    ; 0F15 −К
     BNW1 keyboard_poll        ; 0F16 УП0
 
-; Traced
+; catalog-dryer · first entry from $0F63 with ACC $00
 dispatch_to_page_15:
     DISPATCH $15              ; 0F18 ПК
-    .byte lo(dispatch_by_cell_31)  ; 0F1A dispatch offset
+    .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
     .byte $6C                 ; 0F1B unclassified
 
 repeat_addk_1:
@@ -336,16 +311,16 @@ repeat_addk_1:
     ADDK 2                    ; 0F1E +К ?
     ADDI $08                  ; 0F1F +С ?
     CALL begin_store_ba_and_clear_a2 ; 0F21 ПВ ?
-    JMP repeat_st_cell_60     ; 0F23 БП ?
+    JMP resume_console_poll   ; 0F23 БП ?
 
 ; observed · Taken branch at 0F11 calls 0C00
 key_ready:
     CALL read_keyboard        ; 0F25 ПВ
     ST BF                     ; 0F27 ↑В
-    ADD [$61]                 ; 0F28 +Я
+    ADD [key_state]           ; 0F28 +Я
     SUBK 1                    ; 0F2A −К
-    BNW1 .add_cell_60         ; 0F2B УП0
-    ST [$61]                  ; 0F2D ↑Я ?
+    BNW1 .add_console_mode    ; 0F2B УП0
+    ST [key_state]            ; 0F2D ↑Я ?
     ADDI $0D                  ; 0F2F +С ?
     CALL select_crt           ; 0F31 ПВ ?
     ADDI $0A                  ; 0F33 +С ?
@@ -361,33 +336,34 @@ key_ready:
     BW2 .addi_20              ; 0F40 УП2 ?
     CALL select_crt_with_1    ; 0F42 ПВ ?
 
-.add_cell_60:
-    ADD [$60]                 ; 0F44 +Я
+.add_console_mode:
+    ADD [console_mode]        ; 0F44 +Я
     SUBK 1                    ; 0F46 −К
     BW1 repeat_addk_1         ; 0F47 УП1
     ADD BF                    ; 0F49 +В
-    CALL lookup_byte          ; 0F4A ПВ
+    CALL read_keyboard_map    ; 0F4A ПВ
     ST BF                     ; 0F4C ↑В
     ADDI $1F                  ; 0F4D +С
     SUB BF                    ; 0F4F −В
     BW2 compare_0b_with_bf    ; 0F50 УП2
-    ADD [$31]                 ; 0F52 +Я
+    ADD [interpreter_state]   ; 0F52 +Я
     DISPATCH $0F              ; 0F54 ПК
-    .byte lo(compare_cell_5e_with_1) ; 0F56 dispatch offset
-    .byte $5B, $07            ; 0F57 unclassified
-    .byte lo(load_bf_into_cell_50) ; 0F59 dispatch offset
+    .byte lo(test_pointer_flag) ; 0F56 dispatch offset
+    .byte lo(test_pointer_flag) ; 0F57 possible offset for $0F54
+    .byte $07                 ; 0F58 unclassified
+    .byte lo(save_key_code)   ; 0F59 dispatch offset
     .byte $07                 ; 0F5A unclassified
 
-; Traced | reads $5E
-compare_cell_5e_with_1:
-    ADD [$5E]                 ; 0F5B +Я
+; catalog-dryer · first entry from $0F54 with ACC $00
+test_pointer_flag:
+    ADD [pointer_flag]        ; 0F5B +Я
     SUBK 1                    ; 0F5D −К
     BW1 repeat_addi_15        ; 0F5E УП1
 
-; Traced | reads $2F | writes $50
-load_bf_into_cell_50:
+; catalog-dryer · first entry from $0F5E with ACC $00
+save_key_code:
     ADD BF                    ; 0F60 +В
-    ST [$50]                  ; 0F61 ↑Я
+    ST [key_code]             ; 0F61 ↑Я
     JMP dispatch_to_page_15   ; 0F63 БП
 
 compare_0b_with_bf:
@@ -395,7 +371,7 @@ compare_0b_with_bf:
     SUB BF                    ; 0F67 −В
     BW2 .add_bf               ; 0F68 УП2
     DISPATCH $10              ; 0F6A ПК
-    .byte lo(dispatch_key_offset)  ; 0F6C dispatch offset
+    .byte lo(dispatch_key_offset) ; 0F6C dispatch offset
 
 .add_bf:
     ADD BF                    ; 0F6D +В ?
@@ -405,10 +381,10 @@ compare_0b_with_bf:
     .byte $22, $F2, $6C, $25, $38, $31, $02, $8A ; 0F80 unclassified
     .byte $30, $25, $FC, $6D, $0D, $89 ; 0F88 unclassified
 
-; Traced
-invoke_compare_cell_31_with_01:
+; catalog-product · first entry from $236B with ACC $00
+invoke_compare_interpreter_state_with_01:
     BANK                      ; 0F8E УСП
-    CALL compare_cell_31_with_01 ; 0F8F ПВ
+    CALL compare_state_one    ; 0F8F ПВ
     ADDI $2F                  ; 0F91 +С
     BANK                      ; 0F93 УСП
     CALL copy_pointer         ; 0F94 ПВ

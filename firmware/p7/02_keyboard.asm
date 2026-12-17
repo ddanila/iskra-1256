@@ -1,16 +1,18 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Keyboard contacts, tagged function keys and initial line state
+; ==============================================================
 
 .org $0200
 ; Contact translation at $02DF. Printable keys return one glyph. Tagged
 ; keys select an expansion in the $0400 directory. Offsets with no recorded
 ; keypress are inferred from the layout. The adjacent code starts at $0297.
-    .iskra "0123456789.-+/*"     ; 0200 numeric keys
-    .iskra " ;1234567890-:.,/ "  ; 020F punctuation and number row
+    .iskra "0123456789.-+/*"  ; 0200 numeric keys
+    .iskra " ;1234567890-:.,/ " ; 020F punctuation and number row
     .byte expand_assign, expand_sign, expand_sin, expand_cos, expand_tan, expand_arc, expand_hip ; 0221
     .byte expand_ln, expand_exp, '(', ')' ; 0228
-    .iskra "ЙЦУКЕНГШЩЗХ"        ; 022C Cyrillic letters
-    .iskra "ФЫВАПРОЛДЖЭ"        ; 0237
-    .iskra "ЧСМИТЬБЮЯ"          ; 0242
+    .iskra "ЙЦУКЕНГШЩЗХ"      ; 022C Cyrillic letters
+    .iskra "ФЫВАПРОЛДЖЭ"      ; 0237
+    .iskra "ЧСМИТЬБЮЯ"        ; 0242
     .byte expand_program, expand_run, expand_reset, $14, expand_controls, $11, $1F ; 024B
     .byte $1A, $12, expand_edit, $0B, expand_back, $08, $0A ; 0252
     .byte expand_forward, $09, $00 ; 0259
@@ -22,12 +24,13 @@
     .byte 'G', '[', ']', 'Z', expand_hex, 'F', expand_output ; 027E
     .byte expand_input, 'Y', expand_jump, 'R', 'O', 'L', 'D' ; 0285
     .byte 'V', ' ', expand_print, 'S', expand_string, 'I', expand_stop ; 028C
-    .byte ' ', ' ', 'W', 'Q' ; 0293
+    .byte ' ', ' ', 'W', 'Q'  ; 0293
 
 ; observed · Send the selector at $60 and read the keyboard response
+; Recorded calls · changed on return A5
 exchange_keyboard_status:
     ST A2                     ; 0297 ↑А
-    ADD [$60]                 ; 0298 +Я
+    ADD [expression_cell]     ; 0298 +Я
     XCHG                      ; 029A Обмен
     ST A2                     ; 029B ↑А
     CALL keyboard_transfer    ; 029C ПВ
@@ -46,7 +49,7 @@ exchange_keyboard_status:
     CALL keyboard_transfer    ; 02B0 ПВ
     DISPATCH $02              ; 02B2 ПК
     .byte $FB, $AF            ; 02B4 unclassified
-    .byte lo(receive_into_a5)      ; 02B6 dispatch offset
+    .byte lo(receive_into_a5) ; 02B6 dispatch offset
 
 ; observed · Exchange the input latch into A5
 receive_into_a5:
@@ -55,7 +58,7 @@ receive_into_a5:
     RET                       ; 02B9 ВВ
 
 ; observed · Keyboard input via IO
-; Traced | reads $1A | writes $1A | devices $01
+; Recorded calls · changed on return A2
 keyboard_transfer:
     IO                        ; 02BA Вызов
     ST A2                     ; 02BB ↑А
@@ -68,7 +71,7 @@ keyboard_transfer:
 check_editor_flags:
     ADD [editor_flags]        ; 02C7 +Я
     ANDI $01                  ; 02C9 ∧
-    BNW1 resume_invoke_load_cell_6e_into_b2 ; 02CB УП0
+    BNW1 resume_input_translation ; 02CB УП0
     ADD [editor_flags]        ; 02CD +Я
     ANDI $02                  ; 02CF ∧
     BW1 .add_editor_flags     ; 02D1 УП1
@@ -84,6 +87,7 @@ check_editor_flags:
     RET                       ; 02DD ВВ
 
 ; observed · Translate the byte in B4 through the keyboard page
+; Recorded calls · read before write B4 · changed on return A5
 translate_b4_key:
     ADD B4                    ; 02DE +В
 
@@ -94,8 +98,9 @@ key_lookup:
     RET                       ; 02E1 ВВ
 
 ; observed · Store ACC at $EF before initializing BA and the tail pointers
+; Recorded calls · changed on return A6, BA
 save_status_and_load_tail:
-    ST [$EF]                  ; 02E2 ↑Я
+    ST [line_state]           ; 02E2 ↑Я
 
 ; observed · Copy the tail bounds from $5B and $5C and enter the line setter with one
 load_tail_pointers:
@@ -105,9 +110,9 @@ load_tail_pointers:
     ST BA                     ; 02E8 ↑В
     ADD BA                    ; 02E9 +В
     ST A6                     ; 02EA ↑А
-    ADD [$5B]                 ; 02EB +Я
+    ADD [tail_low]            ; 02EB +Я
     ST B6                     ; 02ED ↑В
-    ADD [$5C]                 ; 02EE +Я
+    ADD [tail_high]           ; 02EE +Я
     ST B0                     ; 02F0 ↑В
     ADD B6                    ; 02F1 +В
     ST B7                     ; 02F2 ↑В
@@ -116,6 +121,7 @@ load_tail_pointers:
     ADDK 1                    ; 02F5 +К
 
 ; observed · Store ACC as line_low, then store zero as line_high
+; RAM[$4E] ← ACC, RAM[$4F] ← 0. Direct calls and fallthrough supply different initial values.
 set_line_number:
     ST [line_low]             ; 02F6 ↑Я
     ST [line_high]            ; 02F8 ↑Я
@@ -124,6 +130,6 @@ set_line_number:
 reject_keyboard_missing:
     CALL report_keyboard_missing ; 02FB ПВ ?
 
-resume_invoke_load_cell_6e_into_b2:
-    CALL invoke_load_cell_6e_into_b2 ; 02FD ПВ ?
+resume_input_translation:
+    CALL finish_input_translation ; 02FD ПВ ?
     .byte $00                 ; 02FF unclassified

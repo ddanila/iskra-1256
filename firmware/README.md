@@ -6,6 +6,9 @@ Each file includes an address-ordered set of modules. Edit these sources directl
 The analysis never overwrites them. Module boundaries group nearby pages for
 navigation. A page may serve several subsystems.
 
+See the [subsystem guide and review results](reading-guide.md) for entry points,
+RAM lifetimes, table formats and the FORTRAN array example.
+
 ## Provenance
 
 These are modern reverse-engineered works containing historical machine code.
@@ -32,21 +35,20 @@ dispatch reads a page byte and a low byte from a table in the caller's page.
 Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
 [Follow 9+3 through both images](walkthroughs.md) or inspect the
-[621 annotated landmarks](symbols.json). The source also names 113 data
-locations. All 208 previously index-only handlers have action names and
-checked dispatch comments. One of them, trainer $0640, also has a specific
-annotation and appears in the first row. A local action can be known while
+[640 annotated landmarks](symbols.json). The source also names 125 data
+locations. The 211 checked dispatch annotations include four entries with
+individual semantic notes. Each entry is counted once. A local action can be known while
 the corresponding language construct remains open.
 
 |Review outcome|П7 entries|Trainer entries|What supports it|
 |---|---:|---:|---|
-|Annotated|341|199|A specific note on the operation, experiment or hypothesis|
-|Operation|495|389|Instruction pattern or transfer at the entry|
+|Annotated|347|209|A specific note on the operation, experiment or hypothesis|
+|Operation|489|383|Instruction pattern or transfer at the entry|
 |Dispatch action|105|102|Observed table edge and local action|
 |Unresolved|1|1|An alternative entry inside an operand|
 
-The totals cover 1,633 entry points. Branches and other named locations
-bring the full inventory to 3,169 labels. Five address labels remain.
+The totals cover 1,637 entry points. Branches and other named locations
+bring the full inventory to 3,186 labels. Five address labels remain.
 П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
 Trainer $0950 is a static target without a verified instruction boundary.
 Use each image’s `review.csv` for the next experiment, incoming sites and
@@ -74,10 +76,9 @@ its index. П7 uses a separate seven-way [grammar lookup](p7/2a_translation.asm)
 Its last three table readers appear in a different order in the ROM and
 the dispatch table. The index names follow observed slots.
 
-Inline RAM summaries cover the union of observations at reachable sites,
+Generated RAM summaries cover the union of observations at reachable sites,
 including shared blocks and memory-mapped registers. They exclude nested calls.
-They are neither an argument list nor a guarantee that a given invocation
-touches every address. The generated reference includes masks and return sites.
+A given invocation may touch only a subset. The generated reference includes masks and return sites.
 
 ## Recover a name from two runs
 
@@ -132,14 +133,14 @@ Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
 |---|---|
 |firmware-assemble|Native assembly and byte ownership check including every explicit hole|
 |firmware-verify|Also rebuild both projects and load them as isolated overlays in WebAssembly|
-|firmware-trace|81 restored catalog runs and 40 differential probes including one save then load|
+|firmware-trace|81 restored catalog runs and 64 differential probes including one save then load|
 |firmware-inventory|Combine retirement, operand and lookup evidence with static control flow|
 |firmware-compare|Rank cross-image prefix candidates in pairs.json|
 |firmware-analyze, firmware-docs|Validate probes, build p7.json, trainer.json and each image's reference.md|
 
-The 121 runs reach 7,495 П7 and 4,996 trainer instruction addresses. There
-are 564 and 295 observed call destinations, plus 93 and 46 static candidates.
-Including dispatch and vectors gives 942 and 691 entries. Every entry gets
+The 145 runs reach 7,495 П7 and 5,059 trainer instruction addresses. There
+are 564 and 300 observed call destinations, plus 93 and 42 static candidates.
+Including dispatch and vectors gives 942 and 695 entries. Every entry gets
 a mechanical review of incoming edges, reachable instructions, outgoing calls,
 tail exits, paired returns, masks, devices and session counts. Some entries
 share code. Only the catalog has individual semantic annotations. The remainder
@@ -147,11 +148,11 @@ still need interpretation. In particular 23CD in П7 and 0808 in the trainer
 are potential calls into operands. Preserve the bytes until a trace resolves
 them. The trace corpus does not exercise every hardware configuration.
 
-The two `entries.csv` files include all 1,633 entries. Of these, 885 on П7 and
-648 on the trainer have at least one first-visit record. The remaining 100
+The two `entries.csv` files include all 1,637 entries. Of these, 885 on П7 and
+655 on the trainer have at least one first-visit record. The remaining 97
 have no retirement in this corpus. Each `.entries` row records PC, one-based
 step, predecessor (16384 at power on), successor, packed states before and
-after and the incoming stack slot. The 29 compressed recordings generated by
+after and the incoming stack slot. The 35 compressed recordings generated by
 `firmware-report` include all retired steps of their selected sessions.
 The DAC viewer fetches them on demand. A selected session can have first-visit
 evidence even if there is no returning CALL sample or full recording.
@@ -170,8 +171,7 @@ entry, caller, RET site, packed input and output states, initial and final
 device, IO count, last device × 256 plus command, and instruction count
 after CALL through RET. Remaining fields give decimal address, old value
 and new value separated by colons. These are net changes including nested
-calls. The registers occupy $18–$2F. Temporary changes that were restored
-are visible only in the access summaries. The recorder samples returning
+calls. The registers occupy $18–$2F. The chronological recordings also show temporary changes that were restored. The recorder samples returning
 calls per site and target bank. Set `ISKRA_SEMANTIC` and `ISKRA_INVOCATIONS`
 to output paths and `ISKRA_WATCH_ENTRY` to a hex address to record all
 returning calls for one entry. DAC shows one example per caller and the

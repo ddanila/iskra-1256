@@ -7,6 +7,7 @@ import sys
 from collections import Counter, defaultdict
 
 from . import assembler as asm
+from .firmware_evidence import check_examples, direct_operands, evidence
 from .firmware_trace import IMAGES, OUT
 from .functional import fragments
 from .functional import image as p7
@@ -286,8 +287,20 @@ def analyze(image):
     names = {
         x["value"]: x["name"].lower()
         for x in a["defs"]
-        if x["type"] == "label" or (x["type"] == "constant" and x["value"] >= 256)
+        if x["type"] == "label"
+        or (
+            x["type"] == "constant"
+            and x["value"] >= 256
+            and not x["name"].startswith("ROM_")
+        )
     }
+    for x in a["defs"]:
+        if (
+            x["type"] == "constant"
+            and x["name"].startswith("ROM_")
+            and names.get(x["value"]) != x["name"][4:].lower()
+        ):
+            raise ValueError(f"standalone target drift at {x['name']}")
     variables = {
         x["value"]: x["name"].lower() for x in a["defs"] if x["type"] == "variable"
     }
@@ -393,6 +406,9 @@ def analyze(image):
                 if [n for n in operators if hits(addr, lang + n)] != [expected]:
                     raise ValueError("trainer arithmetic")
     review(d, index)
+    check_examples(d)
+    direct_operands(d, index, a["defs"])
+    evidence(d, index)
     save(OUT / (image + ".json"), index)
     print(
         image,

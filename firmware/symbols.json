@@ -515,6 +515,11 @@
       "observed",
       "Carry from $4E into $4F"
     ],
+    "0FEA": [
+      "prepare_scan_window",
+      "observed",
+      "Load the top into A2:A1 and form BF:A0 = top − 32 with page borrow."
+    ],
     "100E": [
       "divide_path",
       "observed",
@@ -661,9 +666,9 @@
       "ОШИБКА 29 · invalid constant with ACC zero. Table 16, pp. 145–146."
     ],
     "13D5": [
-      "report_function_workspace_overflow",
-      "inferred",
-      "ОШИБКА 28 · function workspace overflow with ACC zero. Table 16, pp. 145–146."
+      "report_function_failure",
+      "observed",
+      "Function failure · (3−9)SQR enters from $3AF7 with ACC zero and reports 28. The other incoming call at $1AC8 is static. Do not infer the cause from a later rung."
     ],
     "13D6": [
       "report_parenthesis_limit",
@@ -754,6 +759,16 @@
       "report_loop_nesting_limit",
       "inferred",
       "ОШИБКА 6 · loop nesting limit with ACC zero. Table 16, pp. 145–146."
+    ],
+    "1400": [
+      "initialize_statement_scan",
+      "observed",
+      "Start the scan one byte below BA:BC. Preserve the top, then subtract 32 with borrow to locate the lower edge of the window. $14BB reserves three more bytes."
+    ],
+    "14EA": [
+      "restore_window_address",
+      "observed",
+      "Restore A6:B8 from the window page and low byte. ACC must be clear."
     ],
     "1510": [
       "dispatch_arithmetic_result",
@@ -1370,6 +1385,11 @@
       "observed",
       "Compare BD:A7 and BB:A2"
     ],
+    "2A12": [
+      "read_editor_preserving_a1",
+      "observed",
+      "Borrow A1 for one editor read. Save the updated offset before restoring A1."
+    ],
     "2A18": [
       "enter_grammar_lookup",
       "observed",
@@ -1401,7 +1421,7 @@
       "Fetch grammar table 3 and pass the result to BE"
     ],
     "2A3E": [
-      "select_grammar_table_6",
+      "select_power_grammar",
       "observed",
       "Fetch grammar table 6 and pass the result to BE"
     ],
@@ -1506,7 +1526,7 @@
       "Save the format nibble and call the B2 adjustment"
     ],
     "2E38": [
-      "read_grammar_table_6",
+      "read_power_grammar",
       "observed",
       "Use A0 as the offset on ROM page $2E"
     ],
@@ -1790,6 +1810,11 @@
       "inferred",
       "Issue command one before entering the error ladder"
     ],
+    "3400": [
+      "restore_translation_registers",
+      "observed",
+      "Recover B2, B9 and B1 saved at $2126–$212E. Rebuild the editor position and decrement the nesting byte before returning."
+    ],
     "3416": [
       "format_print",
       "observed",
@@ -1875,6 +1900,11 @@
       "observed",
       "Switch banks and adjust BD:A7"
     ],
+    "39F0": [
+      "read_math_nibble",
+      "observed",
+      "B5 selects a packed byte. Toggle A4.H between 0 and 1. Return the high nibble for 0 → 1. Return the low nibble and advance B5 for 1 → 0. A2 holds the byte."
+    ],
     "3A3D": [
       "store_workspace_control",
       "observed",
@@ -1954,6 +1984,16 @@
       "restore_a2_b3",
       "observed",
       "Recover A2 and B3 from the same scratch pair"
+    ],
+    "3DB4": [
+      "retreat_math_destination",
+      "observed",
+      "Step down through RAM. Advance the table index by A2 before the next copy."
+    ],
+    "3DB9": [
+      "copy_math_table_byte",
+      "observed",
+      "A1 indexes the shared arithmetic bytes on page $3D. Store through A0. Repeat when the sum sets W1. See trainer $05E5 for the matching transfer."
     ],
     "3E5B": [
       "select_math_digit",
@@ -2072,6 +2112,11 @@
       "observed",
       "Select the digit block then mask B2 with $3E"
     ],
+    "05E5": [
+      "lookup_by_a1",
+      "observed",
+      "Copy the byte selected by A1 through A0. Compare П7 $3DBA."
+    ],
     "05FC": [
       "dispatch_runtime_result",
       "observed",
@@ -2151,6 +2196,11 @@
       "adjust_digit_index",
       "observed",
       "Start the digit helper with B2 plus one"
+    ],
+    "0930": [
+      "select_math_nibble",
+      "observed",
+      "Toggle A4.H. Return the high nibble of A2 on 0 → 1 or the low nibble on 1 → 0. Only the low path advances B5. Compare П7 $39F0."
     ],
     "09C7": [
       "initialize_long_digits",
@@ -2252,6 +2302,11 @@
       "observed",
       "Send carriage return and line feed through the same helper"
     ],
+    "0E6C": [
+      "read_keyboard_map",
+      "observed",
+      "ACC indexes the two contact maps. Return the selected character or control byte."
+    ],
     "0F10": [
       "keyboard_poll",
       "observed",
@@ -2338,17 +2393,17 @@
       "Fetch translation table 0 at the offset in B0"
     ],
     "165C": [
-      "select_translation_table_1",
+      "select_algol_first_grammar",
       "observed",
       "Fetch translation table 1 at the offset in B0"
     ],
     "1660": [
-      "select_translation_table_2",
+      "select_algol_second_grammar",
       "observed",
       "Fetch translation table 2 at the offset in B0"
     ],
     "1664": [
-      "select_translation_table_3",
+      "select_algol_third_grammar",
       "observed",
       "Fetch translation table 3 at the offset in B0"
     ],
@@ -2363,7 +2418,7 @@
       "Fetch translation table 5 at the offset in B0"
     ],
     "1670": [
-      "select_translation_table_6",
+      "select_fortran_grammar",
       "observed",
       "Fetch translation table 6 at the offset in B0"
     ],
@@ -2388,17 +2443,17 @@
       "Read the indexed byte on ROM page $16"
     ],
     "1744": [
-      "read_translation_table_1",
+      "read_algol_first_grammar",
       "observed",
       "Read the indexed byte on ROM page $17"
     ],
     "183A": [
-      "read_translation_table_2",
+      "read_algol_second_grammar",
       "observed",
       "Read the indexed byte on ROM page $18"
     ],
     "192F": [
-      "read_translation_table_3",
+      "read_algol_third_grammar",
       "observed",
       "Read the indexed byte on ROM page $19"
     ],
@@ -2413,7 +2468,7 @@
       "Read the indexed byte on ROM page $1B"
     ],
     "1CA3": [
-      "read_translation_table_6",
+      "read_fortran_grammar",
       "observed",
       "Read the indexed byte on ROM page $1C"
     ],
@@ -2453,12 +2508,12 @@
       "Test B4 and dispatch on $86"
     ],
     "2000": [
-      "increment_pair_6a",
+      "advance_pointer_two",
       "observed",
       "Increment $6A:$6B"
     ],
     "200A": [
-      "increment_pair_68",
+      "advance_pointer_one",
       "observed",
       "Increment $68:$69"
     ],
@@ -2513,7 +2568,7 @@
       "Borrow across bytes via A0"
     ],
     "2064": [
-      "decrement_pair_66",
+      "retreat_stack_pointer",
       "observed",
       "Decrement $66:$67"
     ],
@@ -2598,7 +2653,7 @@
       "Call $2127, read [A7] and restore page zero"
     ],
     "2152": [
-      "fetch_pair_66",
+      "fetch_stack_pointer",
       "observed",
       "Indirect fetch using $66"
     ],
@@ -2817,6 +2872,36 @@
       "observed",
       "Copy pointer two to four and advance pointer two"
     ],
+    "2312": [
+      "decode_dimension",
+      "observed",
+      "DIMENSION X(n) · B2 = digit count − 1. The first digits are packed at $07:$06. Return an unsigned binary size at $7E:$7F. Four digits take the error path."
+    ],
+    "231E": [
+      "decode_one_digit",
+      "observed",
+      "A single digit occupies the high half of the first packed byte."
+    ],
+    "2325": [
+      "decode_two_digits",
+      "observed",
+      "Copy the packed tens and units into A1. Fall through to the shared conversion."
+    ],
+    "2328": [
+      "bcd_pair_to_binary",
+      "observed",
+      "ACC zero, A1 = 16 × tens + units. Six subtractions of the high digit leave 10 × tens + units. Return the binary byte in dimension_low."
+    ],
+    "2332": [
+      "decode_three_digits",
+      "observed",
+      "Combine the last two digits and add split hundreds with carry."
+    ],
+    "2352": [
+      "reject_long_dimension",
+      "observed",
+      "Four-digit DIMENSION X(1000) reaches this path and prints !0013 ERROR."
+    ],
     "2359": [
       "dispatch_workspace_state",
       "observed",
@@ -2967,6 +3052,11 @@
       "observed",
       "Pass packed selector $B9 to the pointer copier"
     ],
+    "3094": [
+      "restore_array_pointers",
+      "observed",
+      "Restore pointer one, then copy A → 2 and B → 9."
+    ],
     "30DB": [
       "save_low_control_nibble",
       "inferred",
@@ -2976,6 +3066,11 @@
       "resume_workspace_dispatch",
       "observed",
       "Select a handler on page $23"
+    ],
+    "313C": [
+      "route_array_pointers",
+      "observed",
+      "Selector four at $2E8C reaches a second dispatch to $3094."
     ],
     "3269": [
       "save_operand_sign",

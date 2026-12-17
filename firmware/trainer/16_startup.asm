@@ -1,8 +1,11 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Startup and translation table selection
+; =======================================
 
 .org $1600
 
 ; observed · Send character three then read the keyboard
+; Recorded calls · changed on return B5
 boot_keyboard_exchange:
     ADDK 3                    ; 1600 +К
     CALL output_control_or_character ; 1601 ПВ
@@ -11,16 +14,16 @@ boot_keyboard_exchange:
     RET                       ; 1606 ВВ
 
 ; observed · Clear B0 and cells $62 and $5A
-; Traced | writes $20,$5A,$62
 clear_boot_state:
     ST B0                     ; 1607 ↑В
-    ST [$62]                  ; 1608 ↑Я
-    ST [$5A]                  ; 160A ↑Я
+    ST [printer_echo]         ; 1608 ↑Я
+    ST [editor_switch]        ; 160A ↑Я
     RET                       ; 160C ВВ
     .byte $6E, $0C, $59, $8F, $0D, $89, $F3, $23 ; 160D unclassified
     .byte $08, $27, $C0, $29, $C0, $30, $15, $00 ; 1615 unclassified
 
 ; observed · Advance pointer two by three and copy it to pointer ten
+; Recorded calls · changed on return A0, A1
 advance_and_copy_pointer_two:
     ADDI $23                  ; 161D +С
     BANK                      ; 161F УСП
@@ -32,15 +35,17 @@ advance_and_copy_pointer_two:
     .byte $89, $21, $8A, $81, $07, $DB, $82 ; 1628 lookup
 
 ; observed · Retreat pointer six by two and save $47 at $51
+; Recorded calls · changed on return A0, A1
 retreat_and_save_current:
     ADDI $62                  ; 162F +С
     BANK                      ; 1631 УСП
     CALL subtract_low_digit   ; 1632 ПВ
     ADD [current_byte]        ; 1634 +Я
-    ST [$51]                  ; 1636 ↑Я
+    ST [execution_mode]       ; 1636 ↑Я
     RET                       ; 1638 ВВ
 
 ; observed · Use packed selector $37
+; Recorded calls · changed on return A0
 copy_pointer_three_to_seven:
     ADDI $37                  ; 1639 +С
     BANK                      ; 163B УСП
@@ -49,7 +54,6 @@ copy_pointer_three_to_seven:
     .byte $38                 ; 163F unclassified
 
 ; observed · Boot dispatch destination calls 1607
-; Traced
 boot_entry:
     CALL clear_boot_state     ; 1640 ПВ
     CALL boot_keyboard_exchange ; 1642 ПВ
@@ -60,18 +64,19 @@ select_boot_workspace:
     .byte lo(set_pair_to_a8_with_82) ; 1646 dispatch offset
 
 ; observed · Read low offset $69 into B0 and select the ROM page from $68
+; RAM[$68] selects the translation table, RAM[$69] supplies its offset. The byte returns in ACC.
 fetch_translation_table:
     ADD [pointer_1_low]       ; 1647 +Я
     ST B0                     ; 1649 ↑В
     ADD [pointer_1_high]      ; 164A +Я
     DISPATCH $16              ; 164C ПК
     .byte lo(select_translation_table_0) ; 164E dispatch offset
-    .byte lo(select_translation_table_1) ; 164F dispatch offset
-    .byte lo(select_translation_table_2) ; 1650 dispatch offset
-    .byte lo(select_translation_table_3) ; 1651 dispatch offset
+    .byte lo(select_algol_first_grammar) ; 164F dispatch offset
+    .byte lo(select_algol_second_grammar) ; 1650 dispatch offset
+    .byte lo(select_algol_third_grammar) ; 1651 dispatch offset
     .byte lo(select_translation_table_4) ; 1652 dispatch offset
     .byte lo(select_translation_table_5) ; 1653 dispatch offset
-    .byte lo(select_translation_table_6) ; 1654 dispatch offset
+    .byte lo(select_fortran_grammar) ; 1654 dispatch offset
     .byte lo(select_translation_table_7) ; 1655 dispatch offset
     .byte lo(select_translation_table_8) ; 1656 dispatch offset
     .byte lo(select_translation_table_9) ; 1657 dispatch offset
@@ -83,21 +88,21 @@ select_translation_table_0:
     RET                       ; 165B ВВ
 
 ; observed · Fetch translation table 1 at the offset in B0
-select_translation_table_1:
+select_algol_first_grammar:
     ADD B0                    ; 165C +В
-    CALL read_translation_table_1 ; 165D ПВ
+    CALL read_algol_first_grammar ; 165D ПВ
     RET                       ; 165F ВВ
 
 ; observed · Fetch translation table 2 at the offset in B0
-select_translation_table_2:
+select_algol_second_grammar:
     ADD B0                    ; 1660 +В
-    CALL read_translation_table_2 ; 1661 ПВ
+    CALL read_algol_second_grammar ; 1661 ПВ
     RET                       ; 1663 ВВ
 
 ; observed · Fetch translation table 3 at the offset in B0
-select_translation_table_3:
+select_algol_third_grammar:
     ADD B0                    ; 1664 +В
-    CALL read_translation_table_3 ; 1665 ПВ
+    CALL read_algol_third_grammar ; 1665 ПВ
     RET                       ; 1667 ВВ
 
 ; observed · Fetch translation table 4 at the offset in B0
@@ -113,9 +118,9 @@ select_translation_table_5:
     RET                       ; 166F ВВ
 
 ; observed · Fetch translation table 6 at the offset in B0
-select_translation_table_6:
+select_fortran_grammar:
     ADD B0                    ; 1670 +В
-    CALL read_translation_table_6 ; 1671 ПВ
+    CALL read_fortran_grammar ; 1671 ПВ
     RET                       ; 1673 ВВ
 
 ; observed · Fetch translation table 7 at the offset in B0

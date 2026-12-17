@@ -9,6 +9,67 @@
 .equ test_input_format_flag, $2300
 .equ magnitude_continue, $239F
 
+; Physical targets for the standalone fragment build. CALL13 keeps the low
+; 13 bits. The bank comes from execution. $20DE is a static candidate.
+.equ rom_check_editor_boundary, $016B
+.equ rom_enter_prompt, $01CC
+.equ rom_previous_program_byte_then_add_h_a5, $041F
+.equ rom_report_program_entry_overflow, $0713
+.equ rom_load_expression_cell_into_a5, $0C0C
+.equ rom_increment_line_number, $0FE0
+.equ rom_select_io_device, $11AA
+.equ rom_decimal_add_return_stack_cursor, $11B6
+.equ rom_report_transfer_parameter_mismatch, $13CC
+.equ rom_report_empty_string_constant, $13D1
+.equ rom_report_variable_count_range, $13DA
+.equ rom_report_negative_index_step, $13EA
+.equ rom_set_statement_flags, $151D
+.equ rom_negate_then_add, $1632
+.equ rom_previous_program_byte_then_add_a5, $16DC
+.equ rom_load_cursor_from_program, $16E5
+.equ rom_initialize_long_group, $17BE
+.equ rom_prepare_column_limit, $17E3
+.equ rom_add_three_to_input_mode, $180D
+.equ rom_colon_prompt, $1A00
+.equ rom_load_b0_into_saved_start, $1AD4
+.equ rom_process_computed_transfer, $1CDA
+.equ rom_fetch_subroutine_operand, $1D1B
+.equ rom_binary_format, $2040
+.equ rom_clear_workspace, $214C
+.equ rom_compare_cursors, $2153
+.equ rom_copy_tail, $216A
+.equ rom_buffered_output, $226C
+.equ rom_init_expression, $22C0
+.equ rom_redisplay_line, $22C7
+.equ rom_restore_workspace, $22E4
+.equ rom_begin_read_workspace_byte_into_b3, $2319
+.equ rom_read_workspace_into_a5, $2381
+.equ rom_read_binary_pair, $23A5
+.equ rom_begin_read_workspace_byte, $28F6
+.equ rom_read_editor_byte_and_retreat, $2BEB
+.equ rom_load_b2_into_b3, $2CCA
+.equ rom_add_1_into_b2, $2E3C
+.equ rom_copy_translation_argument, $2FD3
+.equ rom_fetch_buffer_byte, $30C2
+.equ rom_send_buffer_byte, $3144
+.equ rom_previous_byte_across_banks, $31F9
+.equ rom_restore_translation_registers, $3400
+.equ rom_format_print, $3416
+.equ rom_read_tape_variables, $3600
+.equ rom_write_tape_variables, $3677
+.equ rom_read_tape_array, $3757
+.equ rom_invoke_load_88_into_bf, $3A26
+.equ rom_read_workspace_byte, $3A57
+.equ rom_restore_cursor_and_registers, $3DA7
+.equ rom_read_program_image, $3F00
+.equ rom_write_program_image, $3F7E
+.equ loop_index_sign, $56
+.equ insert_page, $47
+.equ edit_input_device, $7E
+.equ edit_origin, $53
+.equ startup_ram_limit, $50
+.equ initial_line_page, $38
+
 ; Direct RAM cells in the editor and interpreter.
 .var end_marker = $06
 .var saved_start = $58
@@ -30,10 +91,10 @@
 
 .org $2040  ; F02 binary format selector (40 or 50)
 binary_format:
-    ADD.H    A4                ; 2040 +СА
-    XORI     $0C               ; 2041 ДС
-    BW1      read_binary_byte  ; 2043 УП1
-    CALL13   $03A5             ; 2045 ПВ
+    ADD.H    A4                            ; 2040 +СА
+    XORI     $0C                           ; 2041 ДС
+    BW1      read_binary_byte              ; 2043 УП1
+    CALL13   rom_read_binary_pair & $1FFF  ; 2045 ПВ
 
 .org $2049  ; exit digit conversion for small line numbers
 exit_digit:
@@ -46,48 +107,48 @@ return_after_transfer:
 
 .org $204B  ; skip header to first iteration
 enter_loop:
-    CALL13   $11F9  ; 204B ПВ
-    BANK            ; 204D УСП
-    CALL13   $16DC  ; 204E ПВ
-    BANK            ; 2050 УСП
-    CALL13   $16DC  ; 2051 ПВ
+    CALL13   rom_previous_byte_across_banks & $1FFF         ; 204B ПВ
+    BANK                                                    ; 204D УСП
+    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 204E ПВ
+    BANK                                                    ; 2050 УСП
+    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 2051 ПВ
 repeat_header:
-    CALL13   $11F9      ; 2053 ПВ
-    CALL13   $11F9      ; 2055 ПВ
-    JMP      loop_body  ; 2057 БП
+    CALL13   rom_previous_byte_across_banks & $1FFF  ; 2053 ПВ
+    CALL13   rom_previous_byte_across_banks & $1FFF  ; 2055 ПВ
+    JMP      loop_body                               ; 2057 БП
 
 .org $205C  ; input count exhausted before end marker, error 37
 ; observed · ВВОД М / ВЫВОД М parameters disagree, ОШИБКА 37
 reject_transfer_mismatch:
-    BANK            ; 205C УСП
-    CALL13   $13CC  ; 205D ПВ
+    BANK                                                     ; 205C УСП
+    CALL13   rom_report_transfer_parameter_mismatch & $1FFF  ; 205D ПВ
 
 .org $205F  ; numeric variable at 041F, R4 to RE, then read the count
 read_count:
-    BANK                  ; 205F УСП
-    CALL13   $041F        ; 2060 ПВ
-    ADD      B4           ; 2062 +В
-    ST       BE           ; 2063 ↑В
-    JMP      check_count  ; 2064 БП
+    BANK                                                      ; 205F УСП
+    CALL13   rom_previous_program_byte_then_add_h_a5 & $1FFF  ; 2060 ПВ
+    ADD      B4                                               ; 2062 +В
+    ST       BE                                               ; 2063 ↑В
+    JMP      check_count                                      ; 2064 БП
 
 .org $2067  ; count minus one must fit in B0, otherwise error 23
 check_count:
-    CALL13   $11F9            ; 2067 ПВ
-    ADD      count_minus_one  ; 2069 +А
-    SUBK     1                ; 206A −К
-    ST       count_minus_one  ; 206B ↑А
-    ADD      A0               ; 206C +А
-    SUB      count_minus_one  ; 206D −А
-    BW2      .fits            ; 206E УП2
-    BANK                      ; 2070 УСП
-    CALL13   $13DA            ; 2071 ПВ
+    CALL13   rom_previous_byte_across_banks & $1FFF   ; 2067 ПВ
+    ADD      count_minus_one                          ; 2069 +А
+    SUBK     1                                        ; 206A −К
+    ST       count_minus_one                          ; 206B ↑А
+    ADD      A0                                       ; 206C +А
+    SUB      count_minus_one                          ; 206D −А
+    BW2      .fits                                    ; 206E УП2
+    BANK                                              ; 2070 УСП
+    CALL13   rom_report_variable_count_range & $1FFF  ; 2071 ПВ
 .fits:
     ADD      count_minus_one  ; 2073 +А
     RET                       ; 2074 ВВ
 
 .org $2075  ; F02 one-byte input
 read_binary_byte:
-    CALL13   $0381  ; 2075 ПВ
+    CALL13   rom_read_workspace_into_a5 & $1FFF  ; 2075 ПВ
 
 .org $207B  ; enter ЦИКЛ
 ; Dispatch $1550 index $08
@@ -96,29 +157,29 @@ execute_loop_header:
 
 .org $207E  ; surviving 2080 completes call to 180d
 loop_body:
-    BANK            ; 207E УСП
-    CALL13   $180D  ; 207F ПВ
+    BANK                                          ; 207E УСП
+    CALL13   rom_add_three_to_input_mode & $1FFF  ; 207F ПВ
 ; R2=40 is zero. A fractional difference can have bit 6 set too.
 ; Mask the step exponent before combining signs. Share the pointer
 ; skip at 2053 to keep the dispatch table entries from 20DE free.
 
 .org $20C0  ; compare to limit, follow exit or repeat
 compare_limit:
-    BANK                   ; 20C0 УСП
-    CALL13   $16DC         ; 20C1 ПВ
-    BANK                   ; 20C3 УСП
-    CALL13   $1632         ; 20C4 ПВ
-    ADD      B2            ; 20C6 +В
-    XORI     $40           ; 20C7 ДС
-    BW1      .repeat_loop  ; 20C9 УП1
-    ADD      [$56]         ; 20CB +Я
-    ANDI     $80           ; 20CD ∧
-    ADD      B2            ; 20CF +В
-    ANDI     $80           ; 20D0 ∧
-    BNW1     .repeat_loop  ; 20D2 УП0
-    BANK                   ; 20D4 УСП
-    CALL13   $16E5         ; 20D5 ПВ
-    JMP      loop_body     ; 20D7 БП
+    BANK                                                    ; 20C0 УСП
+    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 20C1 ПВ
+    BANK                                                    ; 20C3 УСП
+    CALL13   rom_negate_then_add & $1FFF                    ; 20C4 ПВ
+    ADD      B2                                             ; 20C6 +В
+    XORI     $40                                            ; 20C7 ДС
+    BW1      .repeat_loop                                   ; 20C9 УП1
+    ADD      [loop_index_sign]                              ; 20CB +Я
+    ANDI     $80                                            ; 20CD ∧
+    ADD      B2                                             ; 20CF +В
+    ANDI     $80                                            ; 20D0 ∧
+    BNW1     .repeat_loop                                   ; 20D2 УП0
+    BANK                                                    ; 20D4 УСП
+    CALL13   rom_load_cursor_from_program & $1FFF           ; 20D5 ПВ
+    JMP      loop_body                                      ; 20D7 БП
 .repeat_loop:
     JMP      repeat_header  ; 20D9 БП
 ; 1550 groups input then output in А, П, М order. The surviving
@@ -126,43 +187,43 @@ compare_limit:
 
 .org $20DE  ; input А and П
 tape_input:
-    CALL13   $1600  ; 20DE ПВ
-    CALL13   $1F00  ; 20E0 ПВ
+    CALL13   rom_read_tape_variables & $1FFF  ; 20DE ПВ
+    CALL13   rom_read_program_image & $1FFF   ; 20E0 ПВ
 
 .org $20E4  ; output А and П
 tape_output:
-    CALL13   $1677  ; 20E4 ПВ
-    CALL13   $1F7E  ; 20E6 ПВ
+    CALL13   rom_write_tape_variables & $1FFF  ; 20E4 ПВ
+    CALL13   rom_write_program_image & $1FFF   ; 20E6 ПВ
 
 .org $20E2  ; ВВОД М, input direction at 3757
 ; Dispatch $1550 index $02
 input_tape_array:
-    CALL13   $1757  ; 20E2 ПВ
+    CALL13   rom_read_tape_array & $1FFF  ; 20E2 ПВ
 
 .org $20EA  ; direct subroutine
 ; Dispatch $1550 index $06
 execute_direct_subroutine:
-    BANK            ; 20EA УСП
-    CALL13   $1D1B  ; 20EB ПВ
+    BANK                                           ; 20EA УСП
+    CALL13   rom_fetch_subroutine_operand & $1FFF  ; 20EB ПВ
 
 .org $20ED  ; PRINT dispatch to formatter
 ; Dispatch $1550 index $09
 execute_print:
-    CALL13   $1416  ; 20ED ПВ
+    CALL13   rom_format_print & $1FFF  ; 20ED ПВ
 
 .org $20EF  ; computed branch or subroutine
 ; Dispatch $1550 index $0A
 execute_computed_transfer:
-    BANK            ; 20EF УСП
-    CALL13   $1CDA  ; 20F0 ПВ
-    BANK            ; 20F2 УСП
-    CALL13   $1CDA  ; 20F3 ПВ
+    BANK                                            ; 20EF УСП
+    CALL13   rom_process_computed_transfer & $1FFF  ; 20F0 ПВ
+    BANK                                            ; 20F2 УСП
+    CALL13   rom_process_computed_transfer & $1FFF  ; 20F3 ПВ
 
 .org $20FB  ; negative index result at 20A3, error 7
 ; observed · Negative index step, ОШИБКА 7
 reject_negative_index_step:
-    BANK            ; 20FB УСП
-    CALL13   $13EA  ; 20FC ПВ
+    BANK                                             ; 20FB УСП
+    CALL13   rom_report_negative_index_step & $1FFF  ; 20FC ПВ
 ; At grammar cursor 2740, skip A8 (emit count) if R1 is zero.
 ; The second visit at 2745 precedes a mandatory comma.
 
@@ -181,11 +242,11 @@ sum_cursor_offsets:
 
 .org $214C  ; clear via 17BE and start at RAM 0F
 clear_workspace:
-    BANK            ; 214C УСП
-    CALL13   $17BE  ; 214D ПВ
-    ADDI     $0F    ; 214F +С
-    ST       A0     ; 2151 ↑А
-    RET             ; 2152 ВВ
+    BANK                                        ; 214C УСП
+    CALL13   rom_initialize_long_group & $1FFF  ; 214D ПВ
+    ADDI     $0F                                ; 214F +С
+    ST       A0                                 ; 2151 ↑А
+    RET                                         ; 2152 ВВ
 
 .org $2153  ; compare program cursors, moved out of F02/F03
 ; hypothesis · Compare BD:A7 with BA:BC
@@ -221,20 +282,20 @@ save_start:
 
 .org $216A  ; copy edited tail back via 2184
 copy_tail:
-    ADD      B6                  ; 216A +В
-    ST       A0                  ; 216B ↑А
-    ADD      BC                  ; 216C +В
-    ST       A4                  ; 216D ↑А
-    ADD      [tail_low]          ; 216E +Я
-    SUB      A0                  ; 2170 −А
-    XORI     $00                 ; 2171 ДС
-    BNW1     copy_tail_continue  ; 2173 УП0
-    ADD      [tail_high]         ; 2175 +Я
-    SUB      B0                  ; 2177 −В
-    XORI     $00                 ; 2178 ДС
-    BNW1     copy_tail_continue  ; 217A УП0
-    CALL13   $02E4               ; 217C ПВ
-    PAGE                         ; 217E УСМ
+    ADD      B6                             ; 216A +В
+    ST       A0                             ; 216B ↑А
+    ADD      BC                             ; 216C +В
+    ST       A4                             ; 216D ↑А
+    ADD      [tail_low]                     ; 216E +Я
+    SUB      A0                             ; 2170 −А
+    XORI     $00                            ; 2171 ДС
+    BNW1     copy_tail_continue             ; 2173 УП0
+    ADD      [tail_high]                    ; 2175 +Я
+    SUB      B0                             ; 2177 −В
+    XORI     $00                            ; 2178 ДС
+    BNW1     copy_tail_continue             ; 217A УП0
+    CALL13   rom_restore_workspace & $1FFF  ; 217C ПВ
+    PAGE                                    ; 217E УСМ
 
 .org $217F  ; load R6 before C7 80 CB 3B
 ; hypothesis · Read B6 at the end of the reconstructed copy
@@ -243,66 +304,66 @@ load_tail_offset:
 
 .org $21C0  ; finish line insertion and re-prompt
 finish_insertion:
-    ST       [$47]            ; 21C0 ↑Я
-    BANK                      ; 21C2 УСП
-    CALL13   $0FE0            ; 21C3 ПВ
-    JMP      prompt_continue  ; 21C5 БП
+    ST       [insert_page]                      ; 21C0 ↑Я
+    BANK                                        ; 21C2 УСП
+    CALL13   rom_increment_line_number & $1FFF  ; 21C3 ПВ
+    JMP      prompt_continue                    ; 21C5 БП
 
 .org $21C7  ; immediate cursor from RA:RC, set RF
 immediate_cursor:
-    ADD      BA     ; 21C7 +В
-    ST       BD     ; 21C8 ↑В
-    ADD      BC     ; 21C9 +В
-    ST       A7     ; 21CA ↑А
-    BANK            ; 21CB УСП
-    CALL13   $151D  ; 21CC ПВ
+    ADD      BA                               ; 21C7 +В
+    ST       BD                               ; 21C8 ↑В
+    ADD      BC                               ; 21C9 +В
+    ST       A7                               ; 21CA ↑А
+    BANK                                      ; 21CB УСП
+    CALL13   rom_set_statement_flags & $1FFF  ; 21CC ПВ
 
 .org $21CE  ; return from subroutine
 return_sub:
-    BANK            ; 21CE УСП
-    CALL13   $11B6  ; 21CF ПВ
+    BANK                                                  ; 21CE УСП
+    CALL13   rom_decimal_add_return_stack_cursor & $1FFF  ; 21CF ПВ
 
 .org $21D1  ; end check, leaving 21D8 for 2A04/2A0F
 end_check:
-    CALL13   $0153               ; 21D1 ПВ
-    BNW1     next_statement      ; 21D3 УП0
-    JMP      check_return_stack  ; 21D5 БП
+    CALL13   rom_compare_cursors & $1FFF  ; 21D1 ПВ
+    BNW1     next_statement               ; 21D3 УП0
+    JMP      check_return_stack           ; 21D5 БП
 
 .org $21D8  ; compiler cleanup and error 2
 compiler_cleanup:
-    CALL13   $1400  ; 21D8 ПВ
-    BANK            ; 21DA УСП
-    CALL13   $0713  ; 21DB ПВ
-    BANK            ; 21DD УСП
-    CALL13   $01CC  ; 21DE ПВ
+    CALL13   rom_restore_translation_registers & $1FFF  ; 21D8 ПВ
+    BANK                                                ; 21DA УСП
+    CALL13   rom_report_program_entry_overflow & $1FFF  ; 21DB ПВ
+    BANK                                                ; 21DD УСП
+    CALL13   rom_enter_prompt & $1FFF                   ; 21DE ПВ
 
 .org $21E2  ; warm prompt after diagnostic
 warm_prompt:
-    BANK            ; 21E2 УСП
-    CALL13   $01CC  ; 21E3 ПВ
+    BANK                               ; 21E2 УСП
+    CALL13   rom_enter_prompt & $1FFF  ; 21E3 ПВ
 
 .org $21E5  ; next statement
 next_statement:
-    CALL13   $02C0  ; 21E5 ПВ
+    CALL13   rom_init_expression & $1FFF  ; 21E5 ПВ
 
 .org $21E7  ; edit entry from 00A2
 edit_entry:
-    CALL13   $02C7          ; 21E7 ПВ
-    JMP      edit_continue  ; 21E9 БП
+    CALL13   rom_redisplay_line & $1FFF  ; 21E7 ПВ
+    JMP      edit_continue               ; 21E9 БП
 
 .org $21EC  ; check subroutine stack before warm prompt
 check_return_stack:
-    ADD      [return_stack_cursor]  ; 21EC +Я
-    XORI     $EF                    ; 21EE ДС
-    BNW1     return_sub             ; 21F0 УП0
-    BANK                            ; 21F2 УСП
-    CALL13   $01CC                  ; 21F3 ПВ
+    ADD      [return_stack_cursor]     ; 21EC +Я
+    XORI     $EF                       ; 21EE ДС
+    BNW1     return_sub                ; 21F0 УП0
+    BANK                               ; 21F2 УСП
+    CALL13   rom_enter_prompt & $1FFF  ; 21F3 ПВ
 
 .org $21F5  ; command dispatch
 command_dispatch:
-    BANK                      ; 21F5 УСП
-    CALL13   $016B            ; 21F6 ПВ
-    JMP      prompt_continue  ; 21F8 БП
+    BANK                                        ; 21F5 УСП
+    CALL13   rom_check_editor_boundary & $1FFF  ; 21F6 ПВ
+    JMP      prompt_continue                    ; 21F8 БП
 ; 223F loads the one-based numeric index from RD. B4 high carries
 ; direction (8) and format (0..5). The original reader uses RE:78.
 ; 228A formats fixed-point values. 2E3C also handles E notation.
@@ -321,43 +382,43 @@ select_transfer_format:
 .org $224B
 ; hypothesis · Decrement A6 and branch on borrow
 decrement_format_count:
-    ADD      A6                     ; 224B +А
-    SUBK.ST  1                      ; 224C −К↑
-    BW2      select_numeric_format  ; 224D УП2
-    CALL13   $0FD3                  ; 224F ПВ
+    ADD      A6                                     ; 224B +А
+    SUBK.ST  1                                      ; 224C −К↑
+    BW2      select_numeric_format                  ; 224D УП2
+    CALL13   rom_copy_translation_argument & $1FFF  ; 224F ПВ
 
 .org $2251
 ; hypothesis · Choose fixed or exponential formatting
 select_numeric_format:
-    CALL13   $1A26               ; 2251 ПВ
-    CALL13   $0CCA               ; 2253 ПВ
-    ADD      [pending_lines]     ; 2255 +Я
-    ST       B5                  ; 2257 ↑В
-    ADD.H    A4                  ; 2258 +СА
-    ANDI     $02                 ; 2259 ∧
-    BW1      format_fixed_point  ; 225B УП1
-    ADDK     1                   ; 225D +К
-    ST       B2                  ; 225E ↑В
-    CALL13   $0E3C               ; 225F ПВ
-    JMP      advance_variable    ; 2261 БП
+    CALL13   rom_invoke_load_88_into_bf & $1FFF  ; 2251 ПВ
+    CALL13   rom_load_b2_into_b3 & $1FFF         ; 2253 ПВ
+    ADD      [pending_lines]                     ; 2255 +Я
+    ST       B5                                  ; 2257 ↑В
+    ADD.H    A4                                  ; 2258 +СА
+    ANDI     $02                                 ; 2259 ∧
+    BW1      format_fixed_point                  ; 225B УП1
+    ADDK     1                                   ; 225D +К
+    ST       B2                                  ; 225E ↑В
+    CALL13   rom_add_1_into_b2 & $1FFF           ; 225F ПВ
+    JMP      advance_variable                    ; 2261 БП
 
 .org $2263
 ; hypothesis · Read the input descriptor into A2
 begin_variable_input:
-    CALL13   $014C            ; 2263 ПВ
-    ST       A2               ; 2265 ↑А
-    ADD      [pending_lines]  ; 2266 +Я
-    ST       B5               ; 2268 ↑В
-    CALL13   $0319            ; 2269 ПВ
+    CALL13   rom_clear_workspace & $1FFF                    ; 2263 ПВ
+    ST       A2                                             ; 2265 ↑А
+    ADD      [pending_lines]                                ; 2266 +Я
+    ST       B5                                             ; 2268 ↑В
+    CALL13   rom_begin_read_workspace_byte_into_b3 & $1FFF  ; 2269 ПВ
 
 .org $226C  ; buffered output, moved out of F02
 buffered_output:
-    CALL13   $10C2            ; 226C ПВ
-    CALL13   $1144            ; 226E ПВ
-    ADD      A1               ; 2270 +А
-    SUBK     1                ; 2271 −К
-    BW2      .complete        ; 2272 УП2
-    JMP      buffered_output  ; 2274 БП
+    CALL13   rom_fetch_buffer_byte & $1FFF  ; 226C ПВ
+    CALL13   rom_send_buffer_byte & $1FFF   ; 226E ПВ
+    ADD      A1                             ; 2270 +А
+    SUBK     1                              ; 2271 −К
+    BW2      .complete                      ; 2272 УП2
+    JMP      buffered_output                ; 2274 БП
 .complete:
     RET  ; 2276 ВВ
 
@@ -373,36 +434,36 @@ separator:
 
 .org $22C0  ; initialize expression
 init_expression:
-    ST       A4                 ; 22C0 ↑А
-    ADDK     1                  ; 22C1 +К
-    ST       [expression_cell]  ; 22C2 ↑Я
-    BANK                        ; 22C4 УСП
-    CALL13   $151D              ; 22C5 ПВ
+    ST       A4                               ; 22C0 ↑А
+    ADDK     1                                ; 22C1 +К
+    ST       [expression_cell]                ; 22C2 ↑Я
+    BANK                                      ; 22C4 УСП
+    CALL13   rom_set_statement_flags & $1FFF  ; 22C5 ПВ
 
 .org $22C7  ; redisplay line for editing and resume input
 redisplay_line:
-    BANK                        ; 22C7 УСП
-    CALL13   $1A00              ; 22C8 ПВ
-    BANK                        ; 22CA УСП
-    CALL13   $17E3              ; 22CB ПВ
-    ADD      [$7E]              ; 22CD +Я
-    ST       [expression_cell]  ; 22CF ↑Я
-    ADDK     1                  ; 22D1 +К
-    ST       [$53]              ; 22D2 ↑Я
-    ADDK     1                  ; 22D4 +К
-    ST       A7                 ; 22D5 ↑А
-    ADDK     1                  ; 22D6 +К
-    ST.H     A3                 ; 22D7 ↑СА
-    BANK                        ; 22D8 УСП
-    CALL13   $1AD4              ; 22D9 ПВ
-    BANK                        ; 22DB УСП
-    CALL13   $0C0C              ; 22DC ПВ
-    RET                         ; 22DE ВВ
+    BANK                                               ; 22C7 УСП
+    CALL13   rom_colon_prompt & $1FFF                  ; 22C8 ПВ
+    BANK                                               ; 22CA УСП
+    CALL13   rom_prepare_column_limit & $1FFF          ; 22CB ПВ
+    ADD      [edit_input_device]                       ; 22CD +Я
+    ST       [expression_cell]                         ; 22CF ↑Я
+    ADDK     1                                         ; 22D1 +К
+    ST       [edit_origin]                             ; 22D2 ↑Я
+    ADDK     1                                         ; 22D4 +К
+    ST       A7                                        ; 22D5 ↑А
+    ADDK     1                                         ; 22D6 +К
+    ST.H     A3                                        ; 22D7 ↑СА
+    BANK                                               ; 22D8 УСП
+    CALL13   rom_load_b0_into_saved_start & $1FFF      ; 22D9 ПВ
+    BANK                                               ; 22DB УСП
+    CALL13   rom_load_expression_cell_into_a5 & $1FFF  ; 22DC ПВ
+    RET                                                ; 22DE ВВ
 
 .org $22DF  ; clear numeric workspace before binary decode
 binary_decode:
-    CALL13   $014C  ; 22DF ПВ
-    CALL13   $0040  ; 22E1 ПВ
+    CALL13   rom_clear_workspace & $1FFF  ; 22DF ПВ
+    CALL13   rom_binary_format & $1FFF    ; 22E1 ПВ
 
 .org $22E4  ; restore end and workspace
 restore_workspace:
@@ -471,30 +532,30 @@ test_exponent_format:
 .org $2358
 ; hypothesis · Read and scale the tens digit
 read_exponent_tens:
-    CALL13   $1A57          ; 2358 ПВ
-    CALL13   $08F6          ; 235A ПВ
-    ST       exponent_sign  ; 235C ↑А
-    CALL13   $1A57          ; 235D ПВ
-    ADD.L    digit          ; 235F +МА
-    ADD.L    digit          ; 2360 +МА
-    ADD.L    digit          ; 2361 +МА
-    ADD.L    digit          ; 2362 +МА
-    ADD.L    digit          ; 2363 +МА
-    ST       five_tens      ; 2364 ↑А
+    CALL13   rom_read_workspace_byte & $1FFF        ; 2358 ПВ
+    CALL13   rom_begin_read_workspace_byte & $1FFF  ; 235A ПВ
+    ST       exponent_sign                          ; 235C ↑А
+    CALL13   rom_read_workspace_byte & $1FFF        ; 235D ПВ
+    ADD.L    digit                                  ; 235F +МА
+    ADD.L    digit                                  ; 2360 +МА
+    ADD.L    digit                                  ; 2361 +МА
+    ADD.L    digit                                  ; 2362 +МА
+    ADD.L    digit                                  ; 2363 +МА
+    ST       five_tens                              ; 2364 ↑А
 
 .org $2365
 ; hypothesis · Combine the units digit with twice five_tens
 combine_exponent_digits:
-    CALL13   $1A57             ; 2365 ПВ
-    ADD.L    digit             ; 2367 +МА
-    ADD      five_tens         ; 2368 +А
-    ADD      five_tens         ; 2369 +А
-    ST       B2                ; 236A ↑В
-    ADD      exponent_sign     ; 236B +А
-    XORI     $00               ; 236C ДС
-    BW1      combine_exponent  ; 236E УП1
-    SUB      B2                ; 2370 −В
-    ST       B2                ; 2371 ↑В
+    CALL13   rom_read_workspace_byte & $1FFF  ; 2365 ПВ
+    ADD.L    digit                            ; 2367 +МА
+    ADD      five_tens                        ; 2368 +А
+    ADD      five_tens                        ; 2369 +А
+    ST       B2                               ; 236A ↑В
+    ADD      exponent_sign                    ; 236B +А
+    XORI     $00                              ; 236C ДС
+    BW1      combine_exponent                 ; 236E УП1
+    SUB      B2                               ; 2370 −В
+    ST       B2                               ; 2371 ↑В
 
 .org $2372
 combine_exponent:
@@ -519,21 +580,22 @@ binary_magnitude:
 .org $23C7
 ; hypothesis · Advance A6 and check the difference from A7
 check_next_offset:
-    PAGE              ; 23C7 УСМ
-    ADD      A6       ; 23C8 +А
-    ADDK.ST  1        ; 23C9 +К↑
-    ADD      [A6]     ; 23CA +(А)
-    SUB      A7       ; 23CB −А
-    XORI     $01      ; 23CC ДС
-    BW1      .finish  ; 23CE УП1
-    ADD      A6       ; 23D0 +А
-    SUBK.ST  1        ; 23D1 −К↑
-    CALL13   $0BEB    ; 23D2 ПВ
-    RET               ; 23D4 ВВ
+    PAGE           ; 23C7 УСМ
+    ADD      A6    ; 23C8 +А
+    ADDK.ST  1     ; 23C9 +К↑
+    ADD      [A6]  ; 23CA +(А)
+    SUB      A7    ; 23CB −А
+; An inferred transfer from $3009 lands on the operand at $23CD. Keep this boundary.
+    XORI     $01                                       ; 23CC ДС
+    BW1      .finish                                   ; 23CE УП1
+    ADD      A6                                        ; 23D0 +А
+    SUBK.ST  1                                         ; 23D1 −К↑
+    CALL13   rom_read_editor_byte_and_retreat & $1FFF  ; 23D2 ПВ
+    RET                                                ; 23D4 ВВ
 .finish:
-    CALL13   $1400  ; 23D5 ПВ
-    BANK            ; 23D7 УСП
-    CALL13   $13D1  ; 23D8 ПВ
+    CALL13   rom_restore_translation_registers & $1FFF  ; 23D5 ПВ
+    BANK                                                ; 23D7 УСП
+    CALL13   rom_report_empty_string_constant & $1FFF   ; 23D8 ПВ
 
 .org $23DA  ; skip leading zeroes, decrement exponent only after decimal point
 skip_zeroes:
@@ -544,23 +606,23 @@ skip_zeroes:
 
 .org $23E3  ; restore pending lines and program start
 restore_program_start:
-    CALL13   $016A            ; 23E3 ПВ
-    ST       [pending_lines]  ; 23E5 ↑Я
-    ADD      [$50]            ; 23E7 +Я
-    ST       [$38]            ; 23E9 ↑Я
-    RET                       ; 23EB ВВ
+    CALL13   rom_copy_tail & $1FFF  ; 23E3 ПВ
+    ST       [pending_lines]        ; 23E5 ↑Я
+    ADD      [startup_ram_limit]    ; 23E7 +Я
+    ST       [initial_line_page]    ; 23E9 ↑Я
+    RET                             ; 23EB ВВ
 
 .org $23EC  ; select output device then enter buffered loop
 select_output:
-    BANK            ; 23EC УСП
-    CALL13   $11AA  ; 23ED ПВ
-    CALL13   $026C  ; 23EF ПВ
-    RET             ; 23F1 ВВ
+    BANK                                   ; 23EC УСП
+    CALL13   rom_select_io_device & $1FFF  ; 23ED ПВ
+    CALL13   rom_buffered_output & $1FFF   ; 23EF ПВ
+    RET                                    ; 23F1 ВВ
 
 .org $23F5  ; restore program cursor before buffer reset
 restore_cursor:
-    CALL13   $1DA7  ; 23F5 ПВ
-    RET             ; 23F7 ВВ
+    CALL13   rom_restore_cursor_and_registers & $1FFF  ; 23F5 ПВ
+    RET                                                ; 23F7 ВВ
 
 .org $23F9  ; skip the four square-rewrite tokens at 2E0E for longer exponents
 skip_square_tokens:

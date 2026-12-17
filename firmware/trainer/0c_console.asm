@@ -1,9 +1,11 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Keyboard input, CRT output, printer echo and token expansion
+; ============================================================
 
 .org $0C00
 
 ; inferred · Called from 0F25, device 1 input through B1
-; Traced | reads $21 | writes $20,$21 | devices $01
+; Recorded calls · changed on return B0, B1
 read_keyboard:
     ADDK keyboard_device      ; 0C00 +К
     XCHG                      ; 0C01 Обмен
@@ -24,7 +26,7 @@ read_keyboard:
     RET                       ; 0C11 ВВ
 
 ; inferred · Device 5 selection at 0C14 and 0C1F
-; Traced | writes $20,$21,$24 | devices $05
+; Recorded calls · changed on return B0, B1
 select_crt:
     ST B0                     ; 0C12 ↑В
     ST B4                     ; 0C13 ↑В
@@ -43,7 +45,7 @@ select_device:
     XCHG                      ; 0C1D Обмен
     ST B1                     ; 0C1E ↑В
     IO                        ; 0C1F Вызов
-    BNW1 store_cell_86_and_clear_cell_62 ; 0C20 УП0
+    BNW1 disable_printer_echo ; 0C20 УП0
     CALL dispatch_output_status ; 0C22 ПВ
     ADDK query_ready          ; 0C24 +К
 
@@ -74,18 +76,19 @@ crt_write:
     ST B0                     ; 0C39 ↑В
     RET                       ; 0C3A ВВ
 
-store_cell_86_and_clear_cell_62:
-    ST [$86]                  ; 0C3B ↑Я ?
-    ST [$62]                  ; 0C3D ↑Я ?
+disable_printer_echo:
+    ST [console_state]        ; 0C3B ↑Я ?
+    ST [printer_echo]         ; 0C3D ↑Я ?
     ADDI $62                  ; 0C3F +С ?
     CALL editor_store_ba_and_clear_a2 ; 0C41 ПВ ?
-    ST [$60]                  ; 0C43 ↑Я ?
+    ST [console_mode]         ; 0C43 ↑Я ?
     RET                       ; 0C45 ВВ ?
 
 ; observed · Check $62 before selecting the printer
+; ACC supplies the character. Only printer_echo = 1 reaches select_printer. B1 is scratch.
 print_if_enabled:
     ST B1                     ; 0C46 ↑В
-    ADD [$62]                 ; 0C47 +Я
+    ADD [printer_echo]        ; 0C47 +Я
     SUBK 1                    ; 0C49 −К
     BNW1 .done                ; 0C4A УП0
     ADD B1                    ; 0C4C +В ?
@@ -95,6 +98,7 @@ print_if_enabled:
     RET                       ; 0C4F ВВ
 
 ; observed · Send carriage return and line feed through the printer gate
+; Recorded calls · changed on return B1
 print_newline:
     ADDI carriage_return      ; 0C50 +С
     CALL print_if_enabled     ; 0C52 ПВ
@@ -103,14 +107,16 @@ print_newline:
     RET                       ; 0C58 ВВ
 
 ; observed · Test B5 for control characters before CRT output
+; B5 holds the incoming character. The printable path advances the column
+; modulo 64. Wrapping to zero emits a line ending.
 output_control_or_character:
     ST B5                     ; 0C59 ↑В
     ADD B5                    ; 0C5A +В
     XORI $03                  ; 0C5B ДС
     BNW1 .compare_b5_with_0a  ; 0C5D УП0
     CALL print_newline        ; 0C5F ПВ
-    ST [$53]                  ; 0C61 ↑Я
-    ST [$55]                  ; 0C63 ↑Я
+    ST [output_column]        ; 0C61 ↑Я
+    ST [output_row]           ; 0C63 ↑Я
 
 .add_b5:
     ADD B5                    ; 0C65 +В
@@ -127,10 +133,10 @@ output_control_or_character:
 .addi_0a:
     ADDI $0A                  ; 0C6E +С
     CALL print_if_enabled     ; 0C70 ПВ
-    ADD [$55]                 ; 0C72 +Я
+    ADD [output_row]          ; 0C72 +Я
     XORI $0F                  ; 0C74 ДС
-    BW1 .st_cell_53           ; 0C76 УП1
-    ADD [$55]                 ; 0C78 +Я
+    BW1 .st_output_column     ; 0C76 УП1
+    ADD [output_row]          ; 0C78 +Я
     ADDK.ST 1                 ; 0C7A +К↑
     JMP .add_b5               ; 0C7B БП
 
@@ -138,32 +144,33 @@ output_control_or_character:
     ADD B5                    ; 0C7D +В
     XORI $0D                  ; 0C7E ДС
     BNW1 .add                 ; 0C80 УП0
-    ADDI $0D                  ; 0C82 +С
+    ADDI carriage_return      ; 0C82 +С
     CALL print_if_enabled     ; 0C84 ПВ
 
-.st_cell_53:
-    ST [$53]                  ; 0C86 ↑Я
+.st_output_column:
+    ST [output_column]        ; 0C86 ↑Я
     JMP .add_b5               ; 0C88 БП
 
 .add:
     ADD B5                    ; 0C8A +В
     CALL print_if_enabled     ; 0C8B ПВ
-    ADD [$53]                 ; 0C8D +Я
+    ADD [output_column]       ; 0C8D +Я
     ADDK 1                    ; 0C8F +К
-    ANDI $3F                  ; 0C90 ∧
-    ST [$53]                  ; 0C92 ↑Я
+    ANDI column_mask          ; 0C90 ∧
+    ST [output_column]        ; 0C92 ↑Я
     ADD B5                    ; 0C94 +В
     CALL select_crt           ; 0C95 ПВ
-    ADD [$53]                 ; 0C97 +Я
+    ADD [output_column]       ; 0C97 +Я
     SUBK 1                    ; 0C99 −К
     BW2 .done                 ; 0C9A УП2
-    ADDI $0A                  ; 0C9C +С
+    ADDI line_feed            ; 0C9C +С
     ST B5                     ; 0C9E ↑В
-    ADDI $0D                  ; 0C9F +С
+    ADDI carriage_return      ; 0C9F +С
     CALL print_if_enabled     ; 0CA1 ПВ
     JMP .addi_0a              ; 0CA3 БП
 
 ; observed · Output carriage return and line feed
+; Recorded calls · changed on return B0, B1, B5
 emit_newline:
     ADDI carriage_return      ; 0CA5 +С
     CALL output_control_or_character ; 0CA7 ПВ
@@ -178,7 +185,7 @@ emit_encoded_character:
     ADDI $30                  ; 0CB0 +С
     BW2 expand_console_token  ; 0CB2 УП2
     ADD B6                    ; 0CB4 +В
-    ANDI $7F                  ; 0CB5 ∧
+    ANDI magnitude_mask       ; 0CB5 ∧
     ST B6                     ; 0CB7 ↑В
     ADD B6                    ; 0CB8 +В
     XORI $21                  ; 0CB9 ДС
@@ -186,31 +193,31 @@ emit_encoded_character:
     ADD B6                    ; 0CBD +В
     CALL output_control_or_character ; 0CBE ПВ
 
-; Traced | reads $55,$60
-compare_cell_60_with_01:
-    ADD [$60]                 ; 0CC0 +Я
+; catalog-dryer · first entry from $0D1A with ACC $00
+check_console_mode:
+    ADD [console_mode]        ; 0CC0 +Я
     XORI $01                  ; 0CC2 ДС
-    BW1 .st_cell_60           ; 0CC4 УП1
-    ADD [$60]                 ; 0CC6 +Я
+    BW1 .st_console_mode      ; 0CC4 УП1
+    ADD [console_mode]        ; 0CC6 +Я
     XORI $02                  ; 0CC8 ДС
-    BNW1 .add_cell_60         ; 0CCA УП0
-    ADD [$53]                 ; 0CCC +Я ?
+    BNW1 .add_console_mode    ; 0CCA УП0
+    ADD [output_column]       ; 0CCC +Я ?
     XORI $00                  ; 0CCE ДС ?
-    BW1 .st_cell_60           ; 0CD0 УП1 ?
+    BW1 .st_console_mode      ; 0CD0 УП1 ?
 
-.add_cell_60:
-    ADD [$60]                 ; 0CD2 +Я
+.add_console_mode:
+    ADD [console_mode]        ; 0CD2 +Я
     XORI $03                  ; 0CD4 ДС
     BNW1 .done                ; 0CD6 УП0
-    ADD [$55]                 ; 0CD8 +Я
+    ADD [output_row]          ; 0CD8 +Я
     XORI $0F                  ; 0CDA ДС
     BNW1 .done                ; 0CDC УП0
-    ADD [$62]                 ; 0CDE +Я ?
+    ADD [printer_echo]        ; 0CDE +Я ?
     SUBK 1                    ; 0CE0 −К ?
     BW2 .done                 ; 0CE1 УП2 ?
 
-.st_cell_60:
-    ST [$60]                  ; 0CE3 ↑Я ?
+.st_console_mode:
+    ST [console_mode]         ; 0CE3 ↑Я ?
 
 .done:
     RET                       ; 0CE5 ВВ
@@ -220,12 +227,13 @@ expand_console_token:
     ADD B6                    ; 0CE6 +В
 
 ; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
+; Recorded calls · read before write B6 · changed on return B5, B6, B7, B8
 prepare_token_output:
     CALL read_token_length    ; 0CE7 ПВ
     ST B7                     ; 0CE9 ↑В
     CALL locate_token_text    ; 0CEA ПВ
     ST B8                     ; 0CEC ↑В
-    ADD [$53]                 ; 0CED +Я
+    ADD [output_column]       ; 0CED +Я
     ADD B7                    ; 0CEF +В
     ADDI $BF                  ; 0CF0 +С
     BW2 .resume_emit_newline  ; 0CF2 УП2
@@ -239,4 +247,4 @@ prepare_token_output:
 
 resume_emit_newline:
     CALL emit_newline         ; 0CFC ПВ
-    JMP compare_cell_60_with_01 ; 0CFE БП
+    JMP check_console_mode    ; 0CFE БП

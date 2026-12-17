@@ -67,7 +67,20 @@ CONTRACTS = {
 
 
 def check_boundaries(image, result):
-    raw = json.dumps(result["starts"], sort_keys=True).encode()
+    starts = result["starts"].copy()
+    if image == "trainer":
+        # DIMENSION probes reached formerly opaque bytes. Keep the original
+        # hash over all other boundaries and check each new width explicitly.
+        for start, widths in [
+            (0x2332, "21112111212121112221211"),
+            (0x3094, "222222"),
+            (0x313C, "2"),
+        ]:
+            for width in widths:
+                if starts.pop(str(start), None) != int(width):
+                    raise ValueError(f"unexpected trainer instruction at {start:04X}")
+                start += int(width)
+    raw = json.dumps(starts, sort_keys=True).encode()
     if hashlib.sha256(raw).hexdigest() != BOUNDARIES[image]:
         raise ValueError(f"{image} instruction boundaries changed")
 
@@ -216,7 +229,7 @@ def review(d, index):
                 pending = []
         if pending:
             raise ValueError("orphaned dispatch comment")
-    if len(routes) != {"p7": 105, "trainer": 103}[image]:
+    if len(routes) != {"p7": 105, "trainer": 106}[image]:
         raise ValueError("dispatch review coverage changed")
     files = [s.splitlines() for s in index["files"].values()]
     for pc, name in sorted(names.items()):
@@ -232,7 +245,7 @@ def review(d, index):
         if (
             pc not in d["entries"]
             and pc not in UNKNOWN[image]
-            and source.startswith((".iskra", ".bosgi", ".byte", ".fill"))
+            and source.startswith((".iskra", ".bosgi", ".byte", ".nibbles", ".fill"))
             and not rec
         ):
             level = "data"

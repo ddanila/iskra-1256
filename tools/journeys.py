@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .console import display
+from .firmware_evidence import track_calls
 from .firmware_trace import IMAGES, OUT, run, tests
 
 # Each instruction records pc, successor, event kind, packed state before/after
@@ -28,6 +29,12 @@ OTHER = {
     "manual-errors",
     "manual-input",
     "empty-tape",
+    "f-dimension-123",
+    "f-dimension-257",
+    "sqrt-negative",
+    "power",
+    "square",
+    "exp",
     "product",
     "assignment",
 }
@@ -293,6 +300,73 @@ def guide(name, rows, keys, trainer):
             + ".",
         )
         visit(0x20ED, "ПЕЧАТЬ", "Follow the formatter after assignment.")
+    if name in ("square", "power", "exp"):
+        reads = [(i, row[7]) for i, row in enumerate(rows) if row[0] == 0x2E39]
+        slots = {
+            "square": range(7, 20),
+            "power": (7, 8, 20, 21, 22),
+            "exp": range(40, 45),
+        }[name]
+        require(
+            {addr for _, addr in reads} == {0x2E00 + i for i in slots},
+            "grammar selections",
+        )
+        mark(reads[0][0], "Grammar", "A0 selects a byte of the final grammar page.")
+        if name != "exp":
+            mark(
+                reads[2][0],
+                "Exponent",
+                "The literal 2 continues into the square rewrite. The exponent 3 skips to $2E14.",
+            )
+        require(
+            {"power": "729.00000", "square": "81.000000", "exp": "8103.0839"}[name]
+            in screen,
+            "power result",
+        )
+    if name.startswith("f-dimension-"):
+        size = int(name.split("-")[-1])
+        visit(0x2312, "Dimension", "B2 is two for a three-digit array bound.")
+        visit(
+            0x2332, "Packed digits", "Form A1 from the tens and units across two bytes."
+        )
+        i = visit(
+            0x2328, "Convert pair", "Subtract six times the tens digit from packed BCD."
+        )
+        j = find(0x232F, i)
+        require(rows[j][-1] == size % 100, "BCD pair")
+        h = visit(
+            0x2341, "Hundreds high", "Read the page contribution from the second row."
+        )
+        l = visit(0x2346, "Hundreds low", "Use the same column of the low-byte row.")
+        column = size // 100 - 1
+        require(
+            rows[h][7] == 0x2309 + column and rows[l][7] == 0x2300 + column,
+            "split hundreds",
+        )
+        b = visit(0x234B, "Carry", "X(257) overflows the low byte. X(123) fits.")
+        expected = 0x234E if size == 257 else 0x234D
+        require(rows[b][1] == expected, "carry direction")
+        end = find(0x2351 if size == 257 else 0x234D, b)
+        pair = dict(pair for row in rows[i:end] for pair in stores_of(row))
+        require((pair[0x7E] << 8 | pair[0x7F]) == size, "array size")
+        mark(
+            end,
+            "Bound",
+            f"Binary bound {size} at $007E and $007F. The program writes and reads X({size}).",
+        )
+    if name == "sqrt-negative":
+        visit(
+            0x3AF7,
+            "Function failure",
+            "The negative square-root probe takes this call.",
+        )
+        start = visit(
+            0x13D5, "Error ladder", "Enter with zero. Each following rung adds one."
+        )
+        end = visit(0x0715, "Error code", "BE holds 28.", start)
+        require(
+            rows[start][3] & 255 == 0 and rows[end][3] & 255 == 28, "function error"
+        )
     if name == "manual-errors":
         errors = [j for j, r in enumerate(rows) if r[0] == 0x715]
         require(
@@ -422,6 +496,7 @@ def capture(job, data, ref):
             and (prev == 16384 if step == 1 else prev == rows[step - 2][0]),
             name + " entry " + address,
         )
+    track_calls(rows, data, name)
     checkpoints, screen = guide(name, rows, keys, image == "trainer")
     raw = json.dumps(
         {
@@ -452,6 +527,9 @@ def main():
         source = OUT / (image + ".json")
         d = json.loads(source.read_text())
         paths = []
+        d["witness"], d["tableWitness"] = {}, {}
+        for rec in d["records"].values():
+            rec.pop("registers", None)
         for job in jobs:
             mode, item, group = job
             name = item["id"]

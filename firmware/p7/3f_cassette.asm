@@ -1,13 +1,15 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Program image transfers and cassette completion
+; ===============================================
 
 .org $3F00
 
 ; observed · ВВОД П program transfer
 read_program_image:
-    ADD [$5D]                 ; 3F00 +Я
-    ST [$60]                  ; 3F02 ↑Я
-    CALL store_adjusted_cell_67_in_cell_66 ; 3F04 ПВ
-    CALL media_store_cell_30  ; 3F06 ПВ
+    ADD [program_input_setting] ; 3F00 +Я
+    ST [expression_cell]      ; 3F02 ↑Я
+    CALL adjust_statement_flag ; 3F04 ПВ
+    CALL media_store_tape_read_setting ; 3F06 ПВ
     BANK                      ; 3F08 УСП
     CALL save_work_position   ; 3F09 ПВ
     ADD A5                    ; 3F0B +А
@@ -19,14 +21,14 @@ read_program_image:
     BNW1 load_workspace_offset_into_a1 ; 3F15 УП0
     CALL load_line_and_workspace_offset ; 3F17 ПВ ?
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 add_position_page_into_ba:
     ADD [position_page]       ; 3F19 +Я ?
     ST BA                     ; 3F1B ↑В ?
     ADD [position_low]        ; 3F1C +Я ?
     ST BC                     ; 3F1E ↑В ?
 
-; Traced | reads 6 addresses | writes $19,$2A,$2C
+; probe-tape-load · first entry from $3F15 with ACC $00
 load_workspace_offset_into_a1:
     ADD [workspace_offset]    ; 3F1F +Я
     ST A1                     ; 3F21 ↑А
@@ -50,13 +52,13 @@ resume_read_editor_byte:
     CALL read_last_editor_byte ; 3F34 ПВ
     ADD A5                    ; 3F36 +А
     XORI $1C                  ; 3F37 ДС
-    BNW1 resume_select_tape_read_with_cell_30 ; 3F39 УП0
+    BNW1 resume_read_tape_setting ; 3F39 УП0
     SUB.H A3                  ; 3F3B −СА
     BNW1 resume_initialize_program_and_prompt ; 3F3C УП0
     CALL copy_tail            ; 3F3E ПВ ?
     BANK                      ; 3F40 УСП ?
-    CALL subtract_1_from_bc   ; 3F41 ПВ ?
-    ADD [$85]                 ; 3F43 +Я ?
+    CALL initialize_statement_scan ; 3F41 ПВ ?
+    ADD [saved_prompt_b3]     ; 3F43 +Я ?
     ADDK 1                    ; 3F45 +К ?
     BW2 resume_set_cursor_at_ram_limit ; 3F46 УП2 ?
     JMP invoke_restore_work_position ; 3F48 БП ?
@@ -66,9 +68,9 @@ resume_set_cursor_at_ram_limit:
     CALL set_cursor_at_ram_limit ; 3F4B ПВ ?
     CALL loop_body            ; 3F4D ПВ ?
 
-resume_select_tape_read_with_cell_30:
-    CALL select_tape_read_with_cell_30 ; 3F4F ПВ
-    CALL mask_cell_68_with_03 ; 3F51 ПВ
+resume_read_tape_setting:
+    CALL read_tape_setting    ; 3F4F ПВ
+    CALL isolate_output_mode  ; 3F51 ПВ
     SUBK 2                    ; 3F53 −К
     SUB A1                    ; 3F54 −А
     JMP resume_read_editor_byte ; 3F55 БП
@@ -86,7 +88,7 @@ resume_begin_previous_byte_across_banks:
     ADDI $2C                  ; 3F64 +С ?
     ST B5                     ; 3F66 ↑В ?
     CALL store_token_and_retreat ; 3F67 ПВ ?
-    ADD [$57]                 ; 3F69 +Я ?
+    ADD [saved_b4]            ; 3F69 +Я ?
     ST B5                     ; 3F6B ↑В ?
     CALL store_token_and_retreat ; 3F6C ПВ ?
     BANK                      ; 3F6E УСП ?
@@ -105,8 +107,8 @@ resume_grammar_previous_byte_across_banks:
 
 ; observed · ВЫВОД П program transfer
 write_program_image:
-    ADD [$5E]                 ; 3F7E +Я
-    ST [$60]                  ; 3F80 ↑Я
+    ADD [program_output_setting] ; 3F7E +Я
+    ST [expression_cell]      ; 3F80 ↑Я
     CALL translation_subtract_1 ; 3F82 ПВ
     CALL previous_byte_across_banks ; 3F84 ПВ
     ADD A5                    ; 3F86 +А
@@ -134,16 +136,16 @@ load_a1_into_workspace_offset:
     ADD [$31]                 ; 3F9E +Я
     XORI $01                  ; 3FA0 ДС
     BW1 add_workspace_offset_into_a1 ; 3FA2 УП1
-    ADD [$38]                 ; 3FA4 +Я
+    ADD [line_position_page]  ; 3FA4 +Я
     SUB BA                    ; 3FA6 −В
     SUBK 1                    ; 3FA7 −К
     BW2 resume_save_program_position ; 3FA8 УП2
-    ADD [$37]                 ; 3FAA +Я
+    ADD [line_position_low]   ; 3FAA +Я
     SUB BC                    ; 3FAC −В
     SUBK 1                    ; 3FAD −К
     BW2 resume_save_program_position ; 3FAE УП2
 
-; Traced | reads $1D | writes $19
+; probe-tape-save · first entry from $3FAE with ACC $00
 cassette_grammar_add_16_then_add_a1:
     CALL grammar_add_16_then_add_a1 ; 3FB0 ПВ
     SUBK 1                    ; 3FB2 −К
@@ -162,11 +164,11 @@ cassette_grammar_add_16_then_add_a1:
     CALL grammar_add_05       ; 3FC2 ПВ
     CALL select_tape_write_then_copy_tail ; 3FC4 ПВ
 
-; Traced
+; catalog-factory-keyboard · first entry from $38FC with ACC $00
 begin_return_after_transfer:
     CALL return_after_transfer ; 3FC6 ПВ
 
-; Traced | reads 6 addresses | writes $78
+; catalog-factory-keyboard · first entry from $204A with ACC $00
 invoke_restore_work_position:
     BANK                      ; 3FC8 УСП
     CALL restore_work_position ; 3FC9 ПВ
@@ -203,14 +205,14 @@ tape_missing_target:
     BANK                      ; 3FEF УСП ?
     CALL report_missing_target ; 3FF0 ПВ ?
 
-; Traced | reads $67 | writes $66
-store_adjusted_cell_67_in_cell_66:
+; probe-tape-load · from $3F04 to RET $3FF7 · ACC $00 → $00
+adjust_statement_flag:
     ADD [$67]                 ; 3FF2 +Я
     ADDK 1                    ; 3FF4 +К
-    ST [$66]                  ; 3FF5 ↑Я
+    ST [statement_flag]       ; 3FF5 ↑Я
     RET                       ; 3FF7 ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 add_b2_into_bd:
     ADD B2                    ; 3FF8 +В ?
     ST BD                     ; 3FF9 ↑В ?

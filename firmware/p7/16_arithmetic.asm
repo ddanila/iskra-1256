@@ -1,13 +1,15 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Signed arithmetic and decimal digit alignment
+; =============================================
 
 .org $1600
 
-; Traced
+; catalog-library-04 · from $15B6 to RET $16DB · ACC $00 → $00
 arithmetic_set_bits_08_in_a1:
     CALL set_bits_08_in_a1    ; 1600 ПВ
 
 ; observed · Probe 9*3
-; Traced | reads 19 addresses | writes 11 addresses
+; Recorded calls · read before write A3, B1, B2, B3
 multiply_path:
     CALL prompts_math_add_b3  ; 1602 ПВ
     CALL load_b1_into_a0      ; 1604 ПВ
@@ -50,14 +52,14 @@ multiply_path:
     JMP check_first_digit     ; 1630 БП
 
 ; observed · Flip sign bit of B3 before falling through
-; Traced | reads $23 | writes $23
+; Recorded calls · read before write A3, B1, B2, B3
 negate_then_add:
     ADD B3                    ; 1632 +В
     XORI $80                  ; 1633 ДС
     ST B3                     ; 1635 ↑В
 
 ; observed · Common addition after sign handling
-; Traced | reads 22 addresses | writes 19 addresses
+; Recorded calls · read before write A3, B1, B2, B3
 add_path:
     CALL extract_sign         ; 1636 ПВ
     ADD B2                    ; 1638 +В
@@ -147,7 +149,7 @@ add_path:
     BW2 .st_b4                ; 1690 УП2
     ST A0                     ; 1692 ↑А
     CALL test_via_a0_w1       ; 1693 ПВ
-    ORI $80                   ; 1695 ∨
+    ORI sign_bit              ; 1695 ∨
 
 .st_b4:
     ST B4                     ; 1697 ↑В
@@ -192,7 +194,7 @@ check_first_digit:
     BW1 .st_via_a1            ; 16BB УП1
 
 ; observed · Shared tail from addition, multiplication and division
-; Traced | reads $19,$1B,$22,$24 | writes $19,$22
+; Recorded calls · read before write A3, B1, B2, B4 · changed on return A0, A1, B2
 finish_arithmetic:
     SUB.L A3                  ; 16BD −МА
     BW1 .ori_c0               ; 16BE УП1
@@ -216,14 +218,14 @@ resume_ori_40:
 
 add_b2:
     ADD B2                    ; 16D6 +В
-    ANDI $7F                  ; 16D7 ∧
+    ANDI magnitude_mask       ; 16D7 ∧
     ADD B4                    ; 16D9 +В
 
 st_b2:
     ST B2                     ; 16DA ↑В
     RET                       ; 16DB ВВ
 
-; Traced | reads $1D | writes $2E
+; Recorded calls · read before write A4, A7, BD · changed on return A0, A5, A7, B3
 previous_program_byte_then_add_a5:
     CALL previous_program_byte ; 16DC ПВ
     ADD A5                    ; 16DE +А
@@ -233,6 +235,7 @@ previous_program_byte_then_add_a5:
     RET                       ; 16E4 ВВ
 
 ; observed · Read two previous bytes and install the new BD:A7
+; Recorded calls · read before write A7, BD · changed on return A0, A5, A7
 load_cursor_from_program:
     CALL previous_program_byte ; 16E5 ПВ
     ADD A5                    ; 16E7 +А
@@ -245,7 +248,7 @@ load_cursor_from_program:
     RET                       ; 16EF ВВ
 
 ; observed · Save BD:A7 at $75:$74
-; Traced | reads $1F,$2D | writes $74,$75
+; Recorded calls · read before write A7, BD
 save_work_position:
     ADD cursor_offset         ; 16F0 +А
     ST [work_low]             ; 16F1 ↑Я
@@ -254,6 +257,7 @@ save_work_position:
     RET                       ; 16F6 ВВ
 
 ; observed · Restore BD:A7 from the saved working pointer
+; Recorded calls · changed on return A7, BD
 restore_work_position:
     ADD [work_low]            ; 16F7 +Я
     ST cursor_offset          ; 16F9 ↑А
@@ -268,12 +272,12 @@ fail_exponent_overflow:
     .byte $08                 ; 1700 lookup
     .byte $24, $07, $68, $2E, $FE ; 1701 unclassified
 
-; Traced | reads $06 | writes $19
+; catalog-manual-plot · from $34A5 to RET $1711 · ACC $00 → $00
 load_end_marker_into_a1:
     ADD [$06]                 ; 1706 +Я
     ST A1                     ; 1708 ↑А
 
-; Traced | reads $19 | writes $19
+; Recorded calls · read before write A1 · changed on return A1
 arithmetic_subtract_high_a1:
     SUB.H A1                  ; 1709 −СА
     SUB.H A1                  ; 170A −СА
@@ -285,7 +289,7 @@ arithmetic_subtract_high_a1:
     ST A1                     ; 1710 ↑А
     RET                       ; 1711 ВВ
 
-; Traced | reads $18,$27,$2B | writes $18,$19,$3A
+; catalog-library-02 · from $158A to RET $17D4 · ACC $00 → $00
 subtract_1_from_b7:
     ADD B7                    ; 1712 +В
     SUBK 1                    ; 1713 −К
@@ -296,7 +300,7 @@ subtract_1_from_b7:
 
 .add_bb:
     ADD BB                    ; 1719 +В
-    ST [$3A]                  ; 171A ↑Я
+    ST [digit_page]           ; 171A ↑Я
     TABLE                     ; 171C ТАБ
     ST A0                     ; 171D ↑А
 
@@ -304,9 +308,9 @@ arithmetic_add_a0:
     ADD A0                    ; 171E +А
     SUBK.ST 1                 ; 171F −К↑
 
-; Traced | reads 234 addresses | writes 21 addresses
-select_page_from_cell_3a:
-    ADD [$3A]                 ; 1720 +Я
+; Recorded calls · read before write A0, A1, B1 · changed on return A0, A1, A2, B3
+select_digit_page:
+    ADD [digit_page]          ; 1720 +Я
     PAGE                      ; 1722 УСМ
     ADD [A1]                  ; 1723 +(А)
     ST A2                     ; 1724 ↑А
@@ -316,7 +320,7 @@ select_page_from_cell_3a:
     ADD A1                    ; 1728 +А
     SUBK.ST 1                 ; 1729 −К↑
     BW2 .add_b1               ; 172A УП2
-    ADD [$3A]                 ; 172C +Я ?
+    ADD [digit_page]          ; 172C +Я ?
     SUBK.ST 1                 ; 172E −К↑ ?
 
 .add_b1:
@@ -327,32 +331,32 @@ select_page_from_cell_3a:
     ADD A0                    ; 1735 +А
     ADD A0                    ; 1736 +А
     BW1 resume_add_via_a0     ; 1737 УП1
-    ADD [$3A]                 ; 1739 +Я
+    ADD [digit_page]          ; 1739 +Я
     PAGE                      ; 173B УСМ
     ADD [A1]                  ; 173C +(А)
     ST A4                     ; 173D ↑А
     ADD A1                    ; 173E +А
     ST B7                     ; 173F ↑В
-    ADD [$3A]                 ; 1740 +Я
+    ADD [digit_page]          ; 1740 +Я
     ST BB                     ; 1742 ↑В
     PAGE                      ; 1743 УСМ
     ADD [A0]                  ; 1744 +(А)
     ST B2                     ; 1745 ↑В
     JMP fill_digit_group      ; 1746 БП
 
-; Traced
+; Recorded calls · read before write B1, B2, B3, B4, BF · changed on return A0, A1, A2, B4, B5
 load_1_into_b5:
     ADDK 1                    ; 1748 +К
 
-; Traced | reads 1181 addresses | writes 1310 addresses
+; Recorded calls · read before write B1, B4, BF
 arithmetic_store_b5:
     ST B5                     ; 1749 ↑В
     ORI $07                   ; 174A ∨
     SUB B1                    ; 174C −В
     ST A0                     ; 174D ↑А
-    ADD [$5B]                 ; 174E +Я
+    ADD [tail_low]            ; 174E +Я
     ST A1                     ; 1750 ↑А
-    ADD [$5C]                 ; 1751 +Я
+    ADD [tail_high]           ; 1751 +Я
     ST A2                     ; 1753 ↑А
 
 .add_a1:
@@ -368,7 +372,7 @@ arithmetic_store_b5:
     SUBK.ST 1                 ; 175C −К↑
     BW1 .add_a1               ; 175D УП1
     ADD BF                    ; 175F +В
-    ANDI $0F                  ; 1760 ∧
+    ANDI low_nibble_mask      ; 1760 ∧
     ADD B1                    ; 1762 +В
     ST A0                     ; 1763 ↑А
     SUB B5                    ; 1764 −В
@@ -437,14 +441,14 @@ increment_and_check_carry:
     ADD A0                    ; 1799 +А
     ANDI $07                  ; 179A ∧
     BNW1 copy_numeric_result_byte ; 179C УП0
-    ST [$60]                  ; 179E ↑Я
+    ST [expression_cell]      ; 179E ↑Я
     RET                       ; 17A0 ВВ
 
 resume_add_a2:
     ADD A2                    ; 17A1 +А
     JMP increment_and_check_carry ; 17A2 БП
 
-; Traced | reads 9 addresses | writes $18
+; Recorded calls · read before write B1 · changed on return A0
 load_b1_into_a0:
     ADD B1                    ; 17A4 +В
     ST A0                     ; 17A5 ↑А
@@ -470,6 +474,7 @@ load_b1_into_a0:
     JMP fill_digit_group      ; 17BC БП
 
 ; observed · Load $40 into B3 and fill the group starting at offset fifteen
+; Recorded calls · changed on return A0, B3
 initialize_long_group:
     CALL begin_long_clear     ; 17BE ПВ
 
@@ -486,15 +491,17 @@ increment_b2:
     ADD A0                    ; 17C7 +А ?
     SUBK.ST 1                 ; 17C8 −К↑ ?
 
-; Traced
+; Recorded calls · read before write A0 · changed on return A0
 set_bits_10_in_via_a0:
     ORI $10                   ; 17C9 ∨
 
 ; observed · Store through A0 and walk down to the eight-byte boundary
+; Recorded calls · read before write A0 · changed on return A0
 fill_digit_group:
     ST [A0]                   ; 17CB ↑(А)
 
 ; observed · Decrement A0 and test the next group boundary
+; Recorded calls · read before write A0 · changed on return A0
 step_digit_group:
     ADD A0                    ; 17CC +А
     SUBK.ST 1                 ; 17CD −К↑
@@ -505,11 +512,12 @@ step_digit_group:
     RET                       ; 17D4 ВВ
 
 ; observed · Fill spaces then save B2 as the editor bound
+; Recorded calls · read before write A3
 blank_editor_and_set_bound:
     CALL fill_editor_with_spaces ; 17D5 ПВ
     CALL convert_line_number  ; 17D7 ПВ
     ADD B2                    ; 17D9 +В
-    ST [$52]                  ; 17DA ↑Я
+    ST [editor_boundary]      ; 17DA ↑Я
     ST B2                     ; 17DC ↑В
     CALL program_add_position_low ; 17DD ПВ
     ADD A1                    ; 17DF +А
@@ -517,9 +525,9 @@ blank_editor_and_set_bound:
     ST B2                     ; 17E1 ↑В
     RET                       ; 17E2 ВВ
 
-; Traced | reads $19,$22 | writes $19
-store_adjusted_cell_45_in_b4_into_a1:
-    CALL store_adjusted_cell_45_in_b4 ; 17E3 ПВ
+; Recorded calls · read before write B2 · changed on return A1, A2, A3, A5, B4
+prepare_column_limit:
+    CALL set_column_limit     ; 17E3 ПВ
     ST A1                     ; 17E5 ↑А
 
 .add_a1:
@@ -535,7 +543,7 @@ store_adjusted_cell_45_in_b4_into_a1:
 .done:
     RET                       ; 17F2 ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 arithmetic_add_1:
     ADDK 1                    ; 17F3 +К ?
 
@@ -544,7 +552,7 @@ advance_cursor_twice:
     ADDK 1                    ; 17F4 +К ?
 
 ; observed · Advance BD:A7 with carry
-; Traced | reads $1F,$2D | writes $1F,$2D
+; Recorded calls · read before write A7 · changed on return A7
 next_program_position:
     ADDK 1                    ; 17F5 +К
     ADD cursor_offset         ; 17F6 +А

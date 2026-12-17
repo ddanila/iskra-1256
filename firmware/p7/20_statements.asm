@@ -1,14 +1,17 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Statement execution and gaps in the reconstructed ROM
+; =====================================================
 
 .org $2000
 
-; Traced
-load_1_into_cell_7d:
+; Recorded calls · read before write A2, B0, B6, BB, BD
+set_statement_marker:
     ADDK 1                    ; 2000 +К
 
 ; observed · Save ACC at $7D and compare A2 with B6
+; Recorded calls · read before write A2, B6, BB, BD
 save_and_compare_destination:
-    ST [$7D]                  ; 2001 ↑Я
+    ST [statement_marker]     ; 2001 ↑Я
     ADD A2                    ; 2003 +А
     SUB B6                    ; 2004 −В
     SUBK 1                    ; 2005 −К
@@ -20,7 +23,7 @@ save_and_compare_destination:
 
 .call:
     CALL retreat_destination_pointer ; 200D ПВ
-    ADD [$7D]                 ; 200F +Я
+    ADD [statement_marker]    ; 200F +Я
     ST [A2]                   ; 2011 ↑(А)
     PAGE                      ; 2012 УСМ
     CALL advance_destination_pointer ; 2013 ПВ
@@ -28,10 +31,10 @@ save_and_compare_destination:
 .done:
     RET                       ; 2015 ВВ
 
-; Traced | reads $19,$1C,$1F,$24 | writes $24,$25,$58
+; catalog-factory-04 · from $3841 to RET $2049 · ACC $00 → $00
 copy_a7_low_to_saved_start:
     ADD.L A7                  ; 2016 +МА
-    ST [$58]                  ; 2017 ↑Я
+    ST [saved_start]          ; 2017 ↑Я
     ADDK 3                    ; 2019 +К
     ST B5                     ; 201A ↑В
     ADD.H A7                  ; 201B +СА
@@ -51,8 +54,8 @@ copy_a7_low_to_saved_start:
     SUB B4                    ; 202A −В
     BW2 .st_b5                ; 202B УП2
     ADDK 3                    ; 202D +К ?
-    ADD [$59]                 ; 202E +Я ?
-    ST [$59]                  ; 2030 ↑Я ?
+    ADD [format_nibble]       ; 202E +Я ?
+    ST [format_nibble]        ; 2030 ↑Я ?
     ADD B4                    ; 2032 +В ?
     SUBK.ST 1                 ; 2033 −К↑ ?
     JMP .sub_b4               ; 2034 БП ?
@@ -84,13 +87,13 @@ copy_a7_low_to_saved_start:
 
 .org $2081
 
-; Traced | reads 7 addresses | writes 13 addresses
+; catalog-life · first entry from $1550 with ACC $00
 invoke_load_cursor_from_program:
     BANK                      ; 2081 УСП
     CALL load_cursor_from_program ; 2082 ПВ
     CALL previous_byte_across_banks ; 2084 ПВ
     ADD A5                    ; 2086 +А
-    ST [$60]                  ; 2087 ↑Я
+    ST [expression_cell]      ; 2087 ↑Я
     BANK                      ; 2089 УСП
     CALL program_editor_add_high_a5 ; 208A ПВ
     BANK                      ; 208C УСП
@@ -98,10 +101,10 @@ invoke_load_cursor_from_program:
     BANK                      ; 208F УСП
     CALL previous_program_byte_then_add_a5 ; 2090 ПВ
     ADD B3                    ; 2092 +В
-    ST [$56]                  ; 2093 ↑Я
+    ST [index_sign]           ; 2093 ↑Я
     BANK                      ; 2095 УСП
     CALL add_path             ; 2096 ПВ
-    ADD [$60]                 ; 2098 +Я
+    ADD [expression_cell]     ; 2098 +Я
     ST A5                     ; 209A ↑А
     BANK                      ; 209B УСП
     CALL editor_add_high_a5   ; 209C ПВ
@@ -145,11 +148,11 @@ invoke_load_cursor_from_program:
 
 .org $2100
 
-; Traced | reads 6 addresses | writes 22 addresses
+; catalog-library-01 · from $21AD to RET $2132 · ACC $00 → $00
 save_a0_then_addi_0e:
     ST A0                     ; 2100 ↑А
     ADDI $0E                  ; 2101 +С
-    ST [$37]                  ; 2103 ↑Я
+    ST [grammar_page_code]    ; 2103 ↑Я
     CALL load_bc_into_a7      ; 2105 ПВ
     ADD B6                    ; 2107 +В
     ST A2                     ; 2108 ↑А
@@ -160,28 +163,29 @@ save_a0_then_addi_0e:
     ST.L A3                   ; 210E ↑МА
     ST A4                     ; 210F ↑А
     ST BF                     ; 2110 ↑В
-    ST [$04]                  ; 2111 ↑Я
+    ST [grammar_state]        ; 2111 ↑Я
     ST [$07]                  ; 2113 ↑Я
-    ST [$59]                  ; 2115 ↑Я
-    ST [$06]                  ; 2117 ↑Я
+    ST [format_nibble]        ; 2115 ↑Я
+    ST [end_marker]           ; 2117 ↑Я
     ST [$05]                  ; 2119 ↑Я
     ST [$6C]                  ; 211B ↑Я
-    ST [$10]                  ; 211D ↑Я
-    ST [$58]                  ; 211F ↑Я
+    ST [operator_flag]        ; 211D ↑Я
+    ST [saved_start]          ; 211F ↑Я
     ADD [editor_flags]        ; 2121 +Я
     ADDK.ST 1                 ; 2123 +К↑
-    ST [$71]                  ; 2124 ↑Я
+    ST [saved_output_setting] ; 2124 ↑Я
     ADD B9                    ; 2126 +В
-    ST [$6F]                  ; 2127 ↑Я
+    ST [translation_b9]       ; 2127 ↑Я
     ADD B1                    ; 2129 +В
-    ST [$6D]                  ; 212A ↑Я
+    ST [translation_b1]       ; 212A ↑Я
     ST B1                     ; 212C ↑В
     ADD B2                    ; 212D +В
-    ST [$6E]                  ; 212E ↑Я
+    ST [translation_b2]       ; 212E ↑Я
     CALL enter_grammar_lookup ; 2130 ПВ
     RET                       ; 2132 ВВ
 
 ; observed · Decrement BB:A2 with borrow and select the new page
+; Recorded calls · read before write A2, BB · changed on return A2, BB
 retreat_destination_pointer:
     ADD A2                    ; 2133 +А
     SUBK.ST 1                 ; 2134 −К↑
@@ -194,7 +198,7 @@ retreat_destination_pointer:
     PAGE                      ; 213A УСМ
     RET                       ; 213B ВВ
 
-; Traced | reads $06,$18,$21,$29 | writes $18,$29,$58
+; Recorded calls · read before write A0, B1, B9 · changed on return A0, B9
 statements_add_b1:
     ADD B1                    ; 213C +В
     ADDK 1                    ; 213D +К
@@ -233,17 +237,17 @@ statements_add_b1:
     ST [A4]                   ; 2197 ↑(А)
     JMP compare_tail_low      ; 2198 БП
 
-; Traced | reads $7E | writes $60
+; prompt_continue · switch banks for the colon prompt, then select input.
     BANK                      ; 219A УСП
     CALL colon_prompt         ; 219B ПВ
     CALL select_prompt_input  ; 219D ПВ
-    ADD [$7E]                 ; 219F +Я
-    ST [$60]                  ; 21A1 ↑Я
+    ADD [selected_input]      ; 219F +Я
+    ST [expression_cell]      ; 21A1 ↑Я
     BANK                      ; 21A3 УСП
-    CALL add_1_into_cell_53   ; 21A4 ПВ
+    CALL add_1_into_editor_origin ; 21A4 ПВ
 
-; Traced | reads 8 addresses | writes 7 addresses
-    ADD [$52]                 ; 21A6 +Я
+; edit_continue · take the saved editor boundary as the next offset.
+    ADD [editor_boundary]     ; 21A6 +Я
     ST A1                     ; 21A8 ↑А
     ADD B2                    ; 21A9 +В
     SUB A1                    ; 21AA −А
@@ -252,7 +256,7 @@ statements_add_b1:
     SUBK 3                    ; 21AF −К
     ADD.H A3                  ; 21B0 +СА
     BW1 command_dispatch      ; 21B1 УП1
-    ADD [$52]                 ; 21B3 +Я
+    ADD [editor_boundary]     ; 21B3 +Я
     ADDK 1                    ; 21B5 +К
     BW2 immediate_cursor      ; 21B6 УП2
     ADD A7                    ; 21B8 +А
@@ -260,7 +264,7 @@ statements_add_b1:
     ADD BD                    ; 21BA +В
     ST BA                     ; 21BB ↑В
     ADD A7                    ; 21BC +А
-    ST [$46]                  ; 21BD ↑Я
+    ST [window_low]           ; 21BD ↑Я
     ADD BD                    ; 21BF +В
 
 .org $21D7
@@ -277,14 +281,14 @@ statements_add_b1:
 
 .org $2200
 
-; Traced | writes $1E
+; catalog-manual-pack · first entry from $1FF0 with ACC $00
 begin_read_count:
     CALL read_count           ; 2200 ПВ
     ADDK 1                    ; 2202 +К
     ST A6                     ; 2203 ↑А
     CALL tape_program_previous_program_byte ; 2204 ПВ
 
-; Traced | reads 7 addresses | writes 8 addresses
+; catalog-adc · first entry from $2317 with ACC $80
 statements_store_a0:
     ST A0                     ; 2206 ↑А
     CALL previous_byte_across_banks ; 2207 ПВ
@@ -301,7 +305,7 @@ statements_store_a0:
 
 .add_b5:
     ADD B5                    ; 2217 +В
-    ST [$37]                  ; 2218 ↑Я
+    ST [grammar_page_code]    ; 2218 ↑Я
     ADD.H A0                  ; 221A +СА
     ADD.H A2                  ; 221B +СА
     ST.H A4                   ; 221C ↑СА
@@ -324,14 +328,14 @@ statements_store_a0:
     ADD [$39]                 ; 2234 +Я
     ST BE                     ; 2236 ↑В
     ADDK 1                    ; 2237 +К
-    ST [$56]                  ; 2238 ↑Я
+    ST [transfer_count_flag]  ; 2238 ↑Я
     JMP load_bd_into_b4       ; 223A БП
 
 signal_invalid_binary_format:
     BANK                      ; 223C УСП ?
     CALL report_invalid_binary_format ; 223D ПВ ?
 
-; Traced | reads 7 addresses | writes 6 addresses
+; catalog-manual-table · first entry from $223A with ACC $00
 load_bd_into_b4:
     ADD BD                    ; 223F +В
 
@@ -347,7 +351,7 @@ load_bd_into_b4:
 .org $2281
     CALL store_workspace_byte ; 2281 ПВ ?
 
-    ADD [$56]                 ; 2283 +Я
+    ADD [transfer_count_flag] ; 2283 +Я
     ADDK 1                    ; 2285 +К
     BW2 branch_22F1           ; 2286 УП2
     JMP load_bd_into_b4       ; 2288 БП
@@ -392,7 +396,7 @@ branch_22F1:
 
 repeat_begin_load_08_into_bf:
     CALL begin_load_08_into_bf ; 2307 ПВ
-    ADD [$56]                 ; 2309 +Я
+    ADD [transfer_count_flag] ; 2309 +Я
     ADDK 1                    ; 230B +К
     BW2 branch_23C5           ; 230C УП2
     CALL load_bd_into_b4      ; 230E ПВ
@@ -405,7 +409,7 @@ fetch_and_switch_bank:
     ADDI $80                  ; 2315 +С
     CALL statements_store_a0  ; 2317 ПВ
 
-; Traced | reads 9 addresses | writes 9 addresses
+; catalog-manual-table · first entry from $2269 with ACC $00
 begin_read_workspace_byte_into_b3:
     CALL begin_read_workspace_byte ; 2319 ПВ
     ST B3                     ; 231B ↑В

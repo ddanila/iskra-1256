@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Variable and program transfers on cassette
+; ==========================================
 
 .org $3600
 
@@ -41,8 +43,8 @@ add_bd:
     CALL prepare_long_group_across_banks ; 363E ПВ ?
 
 .call:
-    CALL select_tape_read_with_cell_30 ; 3640 ПВ ?
-    CALL mask_cell_68_with_03 ; 3642 ПВ ?
+    CALL read_tape_setting    ; 3640 ПВ ?
+    CALL isolate_output_mode  ; 3642 ПВ ?
     ADD [$31]                 ; 3644 +Я ?
     ST BD                     ; 3646 ↑В ?
     JMP addk_1                ; 3647 БП ?
@@ -55,7 +57,7 @@ add_bd:
 
 begin_scan_to_separator:
     CALL scan_to_separator    ; 3673 ПВ ?
-    CALL load_cell_3a_into_a6 ; 3675 ПВ ?
+    CALL copy_translation_argument ; 3675 ПВ ?
 
 ; inferred · ВЫВОД А dispatch destination
 write_tape_variables:
@@ -82,7 +84,7 @@ write_tape_variables:
     ADD BD                    ; 3695 +В ?
     ST [$31]                  ; 3696 ↑Я ?
     SUB A6                    ; 3698 −А ?
-    BW2 .add_cell_3a          ; 3699 УП2 ?
+    BW2 .check_argument       ; 3699 УП2 ?
     CALL grammar_add_16_then_add_a1 ; 369B ПВ ?
     CALL begin_select_tape_write ; 369D ПВ ?
     ADD A1                    ; 369F +А ?
@@ -99,14 +101,14 @@ write_tape_variables:
 
 .retry_limit:
     CALL compare_workspace_with_limit ; 36AD ПВ ?
-    BW2 .translation_add_cell_31 ; 36AF УП2 ?
+    BW2 .read_saved_token     ; 36AF УП2 ?
     CALL grammar_add_16_then_add_a1 ; 36B1 ПВ ?
     CALL begin_select_tape_write ; 36B3 ПВ ?
     ADD A1                    ; 36B5 +А ?
     ST [workspace_offset]     ; 36B6 ↑Я ?
 
-.translation_add_cell_31:
-    CALL translation_add_cell_31 ; 36B8 ПВ ?
+.read_saved_token:
+    CALL read_saved_token     ; 36B8 ПВ ?
     ADD A2                    ; 36BA +А ?
     ST A0                     ; 36BB ↑А ?
     ADD B3                    ; 36BC +В ?
@@ -128,7 +130,7 @@ write_tape_variables:
     SUBK.ST 1                 ; 36D0 −К↑ ?
     BW2 .retry_limit          ; 36D1 УП2 ?
 
-.add_cell_3a:
+.check_argument:
     ADD [$3A]                 ; 36D3 +Я ?
     ST A6                     ; 36D5 ↑А ?
     CALL cassette_grammar_add_16_then_add_a1 ; 36D6 ПВ ?
@@ -136,14 +138,14 @@ write_tape_variables:
     CALL decrement_b2         ; 36DA ПВ ?
     CALL advance_and_check_marker ; 36DC ПВ ?
     ADD [$41]                 ; 36DE +Я ?
-    ST [$60]                  ; 36E0 ↑Я ?
+    ST [expression_cell]      ; 36E0 ↑Я ?
     SUB A6                    ; 36E2 −А ?
     BW2 begin_scan_to_separator ; 36E3 УП2 ?
     RET                       ; 36E5 ВВ ?
     .byte $69, $25, $78, $3B  ; 36E6 unclassified
 
-; Static candidate
-add_a5_into_cell_10:
+; Static call candidate. Bank selection and return path need a trace.
+add_a5_into_operator_flag:
     ADD A5                    ; 36EA +А ?
     ST [$10]                  ; 36EB ↑Я ?
     SUBK 1                    ; 36ED −К ?
@@ -155,7 +157,7 @@ load_line_and_workspace_offset:
     CALL restore_encoded_line_position ; 36F7 ПВ ?
     CALL load_workspace_offset_into_a1 ; 36F9 ПВ ?
 
-; Traced | reads $25
+; Recorded calls · read before write B5
 subtract_1_from_b5:
     ADD B5                    ; 36FB +В
     SUBK 1                    ; 36FC −К
@@ -165,6 +167,7 @@ subtract_1_from_b5:
 .org $3700
 
 ; observed · Write through A2 then select the page in BB
+; Recorded calls · read before write A2, BB, BD · changed on return A2
 store_and_restore_page:
     ST [A2]                   ; 3700 ↑(А)
     CALL advance_destination_pointer ; 3701 ПВ
@@ -172,18 +175,18 @@ store_and_restore_page:
     PAGE                      ; 3704 УСМ
     RET                       ; 3705 ВВ
 
-; Traced | reads $1D,$1F,$2D | writes 6 addresses
-media_store_cell_30:
-    ST [$30]                  ; 3706 ↑Я
+; Recorded calls · read before write A7, BD
+media_store_tape_read_setting:
+    ST [tape_read_setting]    ; 3706 ↑Я
     BANK                      ; 3708 УСП
     CALL save_work_position   ; 3709 ПВ
 
-begin_select_tape_read_with_cell_30:
-    CALL select_tape_read_with_cell_30 ; 370B ПВ
-    CALL mask_cell_68_with_03 ; 370D ПВ
+begin_read_tape_setting:
+    CALL read_tape_setting    ; 370B ПВ
+    CALL isolate_output_mode  ; 370D ПВ
     ADD A5                    ; 370F +А
     SUBK 2                    ; 3710 −К
-    BW2 begin_select_tape_read_with_cell_30 ; 3711 УП2
+    BW2 begin_read_tape_setting ; 3711 УП2
     ST [$77]                  ; 3713 ↑Я
     ST B5                     ; 3715 ↑В
     BANK                      ; 3716 УСП
@@ -202,7 +205,7 @@ begin_select_tape_read_with_cell_30:
     ADD BD                    ; 3726 +В
     ST B2                     ; 3727 ↑В
 
-; Traced | reads 5 addresses | writes 8 addresses
+; probe-tape-load · first entry from $3727 with ACC $00
 begin_read_editor_byte_and_retreat:
     CALL read_editor_byte_and_retreat ; 3728 ПВ
     ADD A5                    ; 372A +А
@@ -225,7 +228,7 @@ begin_read_editor_byte_and_retreat:
     CALL test_be_w2           ; 373E ПВ ?
     ADDK 1                    ; 3740 +К ?
     SUB A1                    ; 3741 −А ?
-    BW2 begin_select_tape_read_with_cell_30 ; 3742 УП2 ?
+    BW2 begin_read_tape_setting ; 3742 УП2 ?
     ADD A0                    ; 3744 +А ?
     ST A7                     ; 3745 ↑А ?
     CALL add_b2_into_bd       ; 3746 ПВ ?
@@ -236,19 +239,18 @@ begin_read_editor_byte_and_retreat:
     CALL read_cursor_across_banks ; 374B ПВ
     RET                       ; 374D ВВ
 
-; Traced | reads $1B
+; Recorded calls · read before write A3, B0, B6, BA, BC
 test_a3_high:
     SUB.H A3                  ; 374E −СА
     BW2 .done                 ; 374F УП2
     CALL copy_tail            ; 3751 ПВ
     BANK                      ; 3753 УСП
-    CALL subtract_1_from_bc   ; 3754 ПВ
+    CALL initialize_statement_scan ; 3754 ПВ
 
 .done:
     RET                       ; 3756 ВВ
 
 ; observed · ВВОД М path
-; Traced | reads 9 addresses | writes 10 addresses
 read_tape_array:
     ADDI $10                  ; 3757 +С
     ST A1                     ; 3759 ↑А
@@ -261,7 +263,7 @@ read_tape_array:
     CALL previous_byte_across_banks ; 3763 ПВ
     ADD A5                    ; 3765 +А
     SUBK 1                    ; 3766 −К
-    ST [$32]                  ; 3767 ↑Я
+    ST [media_count]          ; 3767 ↑Я
 
 .add_a1:
     ADD A1                    ; 3769 +А
@@ -274,27 +276,27 @@ read_tape_array:
 .mask_a1_with_04:
     ADD A1                    ; 3773 +А
     ANDI $04                  ; 3774 ∧
-    BW1 .load_a1_into_cell_34 ; 3776 УП1
+    BW1 .load_a1_into_scan_mode ; 3776 УП1
     CALL previous_byte_across_banks ; 3778 ПВ
     ADD A5                    ; 377A +А
     ST [position_page]        ; 377B ↑Я
 
-.load_a1_into_cell_34:
+.load_a1_into_scan_mode:
     ADD A1                    ; 377D +А
-    ST [$34]                  ; 377E ↑Я
+    ST [saved_media_a1]       ; 377E ↑Я
     CALL tape_program_previous_program_byte ; 3780 ПВ
     CALL invoke_save_work_position ; 3782 ПВ
-    ADD [$34]                 ; 3784 +Я
+    ADD [saved_media_a1]      ; 3784 +Я
     ST A1                     ; 3786 ↑А
     ADD A1                    ; 3787 +А
     ANDI $10                  ; 3788 ∧
     BW1 .restore_cursor_and_registers ; 378A УП1
-    ADD [$64]                 ; 378C +Я
-    ST [$60]                  ; 378E ↑Я
-    ST [$6B]                  ; 3790 ↑Я
+    ADD [media_setting]       ; 378C +Я
+    ST [expression_cell]      ; 378E ↑Я
+    ST [transfer_flag]        ; 3790 ↑Я
     CALL save_a0_then_add_expression_cell ; 3792 ПВ
     CALL return_after_transfer ; 3794 ПВ
-    ADD [$34]                 ; 3796 +Я
+    ADD [saved_media_a1]      ; 3796 +Я
     ST A1                     ; 3798 ↑А
 
 .restore_cursor_and_registers:
@@ -306,18 +308,18 @@ read_tape_array:
     CALL read_cursor_across_banks ; 37A1 ПВ
     ADD.L A1                  ; 37A3 +МА
     ANDI $02                  ; 37A4 ∧
-    BW1 .add_cell_32          ; 37A6 УП1
+    BW1 .use_media_count      ; 37A6 УП1
 
 .add_a5:
     ADD A5                    ; 37A8 +А ?
     SUB B4                    ; 37A9 −В ?
     ORI $00                   ; 37AA ∨ ?
-    BW1 .add_cell_32          ; 37AC УП1 ?
+    BW1 .use_media_count      ; 37AC УП1 ?
     CALL tape_previous_byte_across_banks ; 37AE ПВ ?
     JMP .add_a5               ; 37B0 БП ?
 
-.add_cell_32:
-    ADD [$32]                 ; 37B2 +Я
+.use_media_count:
+    ADD [media_count]         ; 37B2 +Я
     ST B4                     ; 37B4 ↑В
     ADD A7                    ; 37B5 +А
     ST A4                     ; 37B6 ↑А
@@ -326,11 +328,14 @@ read_tape_array:
     ADD.L A1                  ; 37B9 +МА
     DISPATCH $37              ; 37BA ПК
     .byte lo(store_adjusted_a2_in_a7) ; 37BC dispatch offset
-    .byte $FA, $E0, $FA, $D6  ; 37BD unclassified
-    .byte lo(subtract_b5_from_a5)  ; 37C1 dispatch offset
+    .byte $FA                 ; 37BD unclassified
+    .byte lo(store_adjusted_a2_in_a7) ; 37BE possible offset for $37BA
+    .byte $FA                 ; 37BF unclassified
+    .byte $D6                 ; 37C0 unclassified
+    .byte lo(subtract_b5_from_a5) ; 37C1 dispatch offset
     .byte $DC, $CA            ; 37C2 unclassified
 
-; Traced | reads $1D,$24,$25 | writes $24
+; catalog-manual-delimiter · first entry from $37BA with ACC $00
 subtract_b5_from_a5:
     ADD A5                    ; 37C4 +А
     SUB B5                    ; 37C5 −В
@@ -348,7 +353,7 @@ subtract_b5_from_a5:
     .byte $B5, $45, $22, $00, $2D, $EA, $13, $F1 ; 37D6 unclassified
     .byte $2F, $D6            ; 37DE unclassified
 
-; Traced | reads $1A,$23 | writes $1F,$2D
+; catalog-factory-keyboard · first entry from $37BA with ACC $00
 store_adjusted_a2_in_a7:
     ADD A2                    ; 37E0 +А
     ADDK 1                    ; 37E1 +К
@@ -363,16 +368,16 @@ store_adjusted_a2_in_a7:
     ADD B3                    ; 37E8 +В
     ST BD                     ; 37E9 ↑В
 
-; Traced | reads $19
+; catalog-factory-keyboard · first entry from $37E9 with ACC $00
 mask_a1_with_10:
     ADD A1                    ; 37EA +А
     ANDI $10                  ; 37EB ∧
     BW1 begin_subtract_a4_from_a7 ; 37ED УП1
     CALL subtract_a4_from_workspace_offset ; 37EF ПВ
 
-; Static candidate
-media_store_cell_57:
-    ST [$57]                  ; 37F1 ↑Я ?
+; Static call candidate. Bank selection and return path need a trace.
+save_media_b4:
+    ST [saved_b4]             ; 37F1 ↑Я ?
     BANK                      ; 37F3 УСП ?
     CALL bias_cursor_by_minus_one ; 37F4 ПВ ?
     RET                       ; 37F6 ВВ ?
@@ -380,4 +385,4 @@ media_store_cell_57:
 
 begin_subtract_a4_from_a7:
     CALL subtract_a4_from_a7  ; 37FC ПВ ?
-    CALL load_1_into_cell_7d  ; 37FE ПВ ?
+    CALL set_statement_marker ; 37FE ПВ ?

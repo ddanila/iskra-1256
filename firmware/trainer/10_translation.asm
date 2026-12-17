@@ -1,4 +1,6 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Input translation, console states and token processing
+; ======================================================
 
 .org $1000
     .byte $24, $88, $25, $84, $24, $89, $25, $85 ; 1000 unclassified
@@ -10,7 +12,7 @@ dispatch_key_offset:
     ADDI $F4                  ; 100A +С
     DISPATCH $10              ; 100C ПК
     .byte $20, $C6, $C6       ; 100E unclassified
-    .byte lo(load_3_into_cell_60)  ; 1011 dispatch offset
+    .byte lo(set_console_mode_three) ; 1011 dispatch offset
     .byte $F5, $F5, $6F, $6E, $6C, $6C, $6C, $23 ; 1012 unclassified
     .byte $13, $0D, $82, $30, $0F, $0E, $24, $31 ; 101A unclassified
     .byte $69, $2D, $16, $24, $84, $C0, $24, $88 ; 1022 unclassified
@@ -38,26 +40,26 @@ dispatch_key_offset:
 
 ; observed · Dispatch using the byte at $31
 dispatch_console_state:
-    ADD [$31]                 ; 10CB +Я
+    ADD [interpreter_state]   ; 10CB +Я
     DISPATCH $10              ; 10CD ПК
     .byte $D3, $D3            ; 10CF unclassified
-    .byte lo(dispatch_to_page_0f)  ; 10D1 dispatch offset
+    .byte lo(dispatch_to_page_0f) ; 10D1 dispatch offset
     .byte $15, $24, $5E, $68, $2D, $17, $31, $23 ; 10D2 unclassified
     .byte $2E, $00, $96, $2D, $19 ; 10DA unclassified
 
-; Traced
+; catalog-product · first entry from $10CD with ACC $00
 dispatch_to_page_0f:
     DISPATCH $0F              ; 10DF ПК
-    .byte lo(dispatch_to_page_15)  ; 10E1 dispatch offset
+    .byte lo(dispatch_to_page_15) ; 10E1 dispatch offset
 
-; Traced | reads $31,$55,$62 | writes $60
-load_3_into_cell_60:
+; catalog-product · first entry from $100C with ACC $00
+set_console_mode_three:
     ADDK 3                    ; 10E2 +К
-    ST [$60]                  ; 10E3 ↑Я
-    ADD [$55]                 ; 10E5 +Я
+    ST [console_mode]         ; 10E3 ↑Я
+    ADD [output_row]          ; 10E5 +Я
     XORI $0F                  ; 10E7 ДС
     BNW1 dispatch_console_state ; 10E9 УП0
-    ADD [$62]                 ; 10EB +Я
+    ADD [printer_echo]        ; 10EB +Я
     SUBK 1                    ; 10ED −К
     BW1 dispatch_console_state ; 10EE УП1
     ADDK 3                    ; 10F0 +К
@@ -68,11 +70,11 @@ load_3_into_cell_60:
 
 .org $1100
 
-; Traced | reads $1F,$20,$2E | writes $1F,$20,$60
+; Recorded calls · read before write A7, BE · changed on return A0, B0, BF
 translation_add_be:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
-    BW1 .st_cell_60           ; 1103 УП1
+    BW1 .st_console_mode      ; 1103 УП1
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
@@ -80,36 +82,36 @@ translation_add_be:
     ADD B0                    ; 110A +В
     ST A7                     ; 110B ↑А
     BANK                      ; 110C УСП
-    CALL increment_pair_6a    ; 110D ПВ
+    CALL advance_pointer_two  ; 110D ПВ
     RET                       ; 110F ВВ
 
-.st_cell_60:
-    ST [$60]                  ; 1110 ↑Я
+.st_console_mode:
+    ST [console_mode]         ; 1110 ↑Я
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 add_1_into_a2:
     ADDK 1                    ; 1115 +К ?
     ST A2                     ; 1116 ↑А ?
     ADD [pointer_1_high]      ; 1117 +Я ?
-    ST [$41]                  ; 1119 ↑Я ?
+    ST [editor_control]       ; 1119 ↑Я ?
     RET                       ; 111B ВВ ?
     .byte $00                 ; 111C unclassified
 
-; Traced | reads $2E,$2F,$58
 ; observed · Check BE against three before handling the character
+; Recorded calls · read before write BE
 test_character_class:
     ADD BE                    ; 111D +В
     XORI $03                  ; 111E ДС
     BW1 .add_bf               ; 1120 УП1
     ADD BE                    ; 1122 +В
     SUBK 2                    ; 1123 −К
-    BW2 .add_cell_58          ; 1124 УП2
+    BW2 .add_numeric_mode     ; 1124 УП2
     RET                       ; 1126 ВВ ?
 
-.add_cell_58:
-    ADD [$58]                 ; 1127 +Я
+.add_numeric_mode:
+    ADD [numeric_mode]        ; 1127 +Я
     XORI $02                  ; 1129 ДС
     BNW1 .done                ; 112B УП0
 
@@ -120,9 +122,9 @@ test_character_class:
 .done:
     RET                       ; 1130 ВВ
 
-; Traced | reads $2E,$2F,$31,$5B | writes 10 addresses
-load_cell_31_into_be:
-    ADD [$31]                 ; 1131 +Я
+; catalog-product · from $3FFD to RET $12A2 · ACC $00 → $00
+load_interpreter_state:
+    ADD [interpreter_state]   ; 1131 +Я
     ST BE                     ; 1133 ↑В
     ADD BE                    ; 1134 +В
     XORI $03                  ; 1135 ДС
@@ -131,7 +133,7 @@ load_cell_31_into_be:
     CALL test_control_bit_five ; 113A ПВ
     BW1 .call                 ; 113C УП1
     ADDI $20                  ; 113E +С ?
-    ST [$3C]                  ; 1140 ↑Я ?
+    ST [translator_left]      ; 1140 ↑Я ?
 
 .retry_translation_add_be:
     CALL translation_add_be   ; 1142 ПВ ?
@@ -140,8 +142,8 @@ load_cell_31_into_be:
     XORI $EA                  ; 1147 ДС ?
     BNW1 .add_bf              ; 1149 УП0 ?
 
-.st_cell_42:
-    ST [$42]                  ; 114B ↑Я ?
+.st_expression_flags:
+    ST [translator_first]     ; 114B ↑Я ?
     CALL translation_add_20   ; 114D ПВ ?
     RET                       ; 114F ВВ ?
 
@@ -150,7 +152,7 @@ load_cell_31_into_be:
     XORI $E8                  ; 1151 ДС ?
     BNW1 .addi_5f             ; 1153 УП0 ?
     ADDK 1                    ; 1155 +К ?
-    JMP .st_cell_42           ; 1156 БП ?
+    JMP .st_expression_flags  ; 1156 БП ?
 
 .addi_5f:
     ADDI $5F                  ; 1158 +С ?
@@ -162,11 +164,11 @@ load_cell_31_into_be:
     ST [$63]                  ; 1160 ↑Я
     ST B2                     ; 1162 ↑В
     ADDI $87                  ; 1163 +С
-    ST [$98]                  ; 1165 ↑Я
-    ST [$3C]                  ; 1167 ↑Я
+    ST [digit_cursor]         ; 1165 ↑Я
+    ST [translator_left]      ; 1167 ↑Я
     ST A7                     ; 1169 ↑А
     ST A6                     ; 116A ↑А
-    ADD [$5B]                 ; 116B +Я
+    ADD [precision_digits]    ; 116B +Я
     ST.L A6                   ; 116D ↑МА
     ST BB                     ; 116E ↑В
     ST BC                     ; 116F ↑В
@@ -201,7 +203,7 @@ load_cell_31_into_be:
     DISPATCH $12              ; 1193 ПК ?
     .byte $26                 ; 1195 unclassified
 
-; Traced | reads 8 addresses | writes 9 addresses
+; catalog-dryer · first entry from $118F with ACC $00
 compare_bf_with_2e:
     ADD BF                    ; 1196 +В
     XORI $2E                  ; 1197 ДС
@@ -262,12 +264,12 @@ compare_bf_with_2e:
 
 .dispatch_to_page_12:
     DISPATCH $12              ; 11D5 ПК
-    .byte lo(compare_bf_with_45)   ; 11D7 dispatch offset
+    .byte lo(compare_bf_with_45) ; 11D7 dispatch offset
 
 .add_bb:
     ADD BB                    ; 11D8 +В
     ADDK.ST 1                 ; 11D9 +К↑
-    ADD [$98]                 ; 11DA +Я
+    ADD [digit_cursor]        ; 11DA +Я
     ST A0                     ; 11DC ↑А
     ADD A0                    ; 11DD +А
     ADDI $80                  ; 11DE +С
@@ -278,7 +280,7 @@ compare_bf_with_2e:
     ST.L [A0]                 ; 11E6 ↑М(А)
     ADD A1                    ; 11E7 +А
     SUBK 1                    ; 11E8 −К
-    ST [$98]                  ; 11E9 ↑Я
+    ST [digit_cursor]         ; 11E9 ↑Я
     JMP .add_a6               ; 11EB БП
 
 .add:
@@ -286,7 +288,7 @@ compare_bf_with_2e:
     ADDI $D0                  ; 11EE +С
     ST.H [A1]                 ; 11F0 ↑С(А)
     ADD A1                    ; 11F1 +А
-    ST [$98]                  ; 11F2 ↑Я
+    ST [digit_cursor]         ; 11F2 ↑Я
 
 .add_a6:
     ADD A6                    ; 11F4 +А
@@ -296,7 +298,7 @@ compare_bf_with_2e:
 
 .org $1200
 
-; Traced | reads 8 addresses | writes 5 addresses
+; catalog-dryer · first entry from $11D5 with ACC $00
 compare_bf_with_45:
     ADD BF                    ; 1200 +В
     XORI $45                  ; 1201 ДС
@@ -308,7 +310,7 @@ compare_bf_with_45:
     XORI $2E                  ; 120A ДС
     BNW1 add_be               ; 120C УП0
     DISPATCH $11              ; 120E ПК
-    .byte lo(compare_bf_with_2e)   ; 1210 dispatch offset
+    .byte lo(compare_bf_with_2e) ; 1210 dispatch offset
 
 add_be:
     ADD BE                    ; 1211 +В
@@ -421,13 +423,13 @@ sub_h_a6:
     XORI $80                  ; 1292 ДС
     BW1 addi_0b               ; 1294 УП1
     SUB BD                    ; 1296 −В
-    BW2 .st_cell_3d           ; 1297 УП2
+    BW2 .store_bit_four       ; 1297 УП2
     ADDI $10                  ; 1299 +С
 
-.st_cell_3d:
-    ST [$3D]                  ; 129B ↑Я
+.store_bit_four:
+    ST [translator_right]     ; 129B ↑Я
     ADD BC                    ; 129D +В
-    ANDI $7F                  ; 129E ∧
+    ANDI magnitude_mask       ; 129E ∧
     ADD B2                    ; 12A0 +В
     ST B2                     ; 12A1 ↑В
 
@@ -437,7 +439,7 @@ finish_translation_step:
 
 resume_clear_digits_and_set_exponent:
     CALL clear_digits_and_set_exponent ; 12A3 ПВ
-    ST [$3D]                  ; 12A5 ↑Я
+    ST [translator_right]     ; 12A5 ↑Я
     JMP finish_translation_step ; 12A7 БП
 
 addi_0b:
@@ -460,22 +462,22 @@ repeat_select_page:
     ADDK 1                    ; 12B8 +К
     JMP resume_st_bd          ; 12B9 БП
 
-; Traced
+; Recorded calls · changed on return B5
 translation_add_20:
     ADDI $20                  ; 12BB +С
     CALL output_control_or_character ; 12BD ПВ
     RET                       ; 12BF ВВ
 
-; Traced | reads $19,$20,$31,$45 | writes $20
 ; observed · Save B0 and check $31 and $45 before selecting the printer
+; Recorded calls · read before write A1 · changed on return B0, B1, B5, B6
 gate_printer_character:
     ST B0                     ; 12C0 ↑В
-    ADD [$31]                 ; 12C1 +Я
+    ADD [interpreter_state]   ; 12C1 +Я
     XORI $04                  ; 12C3 ДС
     BNW1 .add_b0              ; 12C5 УП0
     SUB A1                    ; 12C7 −А
     BW1 .add_b0               ; 12C8 УП1
-    ADD [$45]                 ; 12CA +Я
+    ADD [device_code]         ; 12CA +Я
     XORI $06                  ; 12CC ДС
     BNW1 .add_b0              ; 12CE УП0
     ADD B0                    ; 12D0 +В ?
@@ -487,7 +489,7 @@ gate_printer_character:
     CALL emit_encoded_character ; 12D5 ПВ
     RET                       ; 12D7 ВВ
 
-; Traced | reads 6 addresses | writes $1C,$20,$2D
+; Recorded calls · read before write A1, A4, BD · changed on return A4, B0, B5, B6, BD
 test_bd_w1:
     SUB BD                    ; 12D8 −В
     BW1 repeat_select_page    ; 12D9 УП1
@@ -498,14 +500,14 @@ test_bd_w1:
     ST BD                     ; 12DF ↑В
     ST BD                     ; 12E0 ↑В
     ADD B0                    ; 12E1 +В
-    JMP save_b0_then_add_cell_31_with_30 ; 12E2 БП
+    JMP save_b0_then_add_interpreter_state_with_30 ; 12E2 БП
 
-; Traced | writes $2B
+; Recorded calls · read before write A1
 translation_store_bb:
     ST BB                     ; 12E4 ↑В
     JMP load_20_into_bc       ; 12E5 БП
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 save_bb_then_addk_4:
     ST BB                     ; 12E7 ↑В ?
     ADDK 4                    ; 12E8 +К ?
@@ -513,7 +515,7 @@ save_bb_then_addk_4:
 load_20_into_bc:
     ADDI $20                  ; 12E9 +С
 
-; Traced | reads $2B,$2C | writes $2B,$2C
+; catalog-boiler · from $1403 to RET $12F6 · ACC $30 → $00
 save_bc_then_sub_bb:
     ST BC                     ; 12EB ↑В
 
@@ -533,7 +535,7 @@ resume_st_bd:
     ST BD                     ; 12F7 ↑В
     ADD.H [A4]                ; 12F8 +С(А)
 
-save_b0_then_add_cell_31_with_30:
+save_b0_then_add_interpreter_state_with_30:
     ADDI $30                  ; 12F9 +С
     CALL gate_printer_character ; 12FB ПВ
     RET                       ; 12FD ВВ
@@ -541,7 +543,7 @@ save_b0_then_add_cell_31_with_30:
 
 .org $1300
 
-; Traced | reads $18
+; Recorded calls · read before write A0
 mask_a0_with_80:
     ADD A0                    ; 1300 +А
     ANDI sign_bit             ; 1301 ∧
@@ -554,19 +556,19 @@ mask_a0_with_80:
     XORI $00                  ; 1309 ДС
     RET                       ; 130B ВВ
 
-; Traced | reads 8 addresses | writes $18,$1A,$1E,$1F
+; Recorded calls · read before write A0, A3, B2, BA · changed on return A2, A6, A7
 test_a3_w1:
     SUB A3                    ; 130C −А
-    BW1 .add_cell_5b          ; 130D УП1
-    ADDI $2D                  ; 130F +С ?
-    CALL gate_printer_character ; 1311 ПВ ?
+    BW1 .use_precision_digits ; 130D УП1
+    ADDI $2D                  ; 130F +С
+    CALL gate_printer_character ; 1311 ПВ
 
-.add_cell_5b:
-    ADD [$5B]                 ; 1313 +Я
+.use_precision_digits:
+    ADD [precision_digits]    ; 1313 +Я
     SUBK 1                    ; 1315 −К
     SUB BA                    ; 1316 −В
     BW2 .add_a0               ; 1317 УП2
-    ADD [$5B]                 ; 1319 +Я
+    ADD [precision_digits]    ; 1319 +Я
     ST A2                     ; 131B ↑А
     RET                       ; 131C ВВ
 
@@ -576,12 +578,12 @@ test_a3_w1:
     ADD BA                    ; 131F +В
     JMP resume_st_a7          ; 1320 БП
 
-; Traced | reads $3C,$3D
-translation_add_cell_3c:
-    ADD [$3C]                 ; 1322 +Я
+; Recorded calls · read before write B2
+read_translator_left:
+    ADD [translator_left]     ; 1322 +Я
     XORI $00                  ; 1324 ДС
-    BW1 .add_cell_3d          ; 1326 УП1
-    ADD [$42]                 ; 1328 +Я ?
+    BW1 .add_expression_bit_four ; 1326 УП1
+    ADD [translator_first]    ; 1328 +Я ?
     SUBK 1                    ; 132A −К ?
     BW2 .addi_e8              ; 132B УП2 ?
     ADDK 2                    ; 132D +К ?
@@ -591,15 +593,15 @@ translation_add_cell_3c:
     CALL emit_encoded_character ; 1330 ПВ ?
     RET                       ; 1332 ВВ ?
 
-.add_cell_3d:
-    ADD [$3D]                 ; 1333 +Я
+.add_expression_bit_four:
+    ADD [translator_right]    ; 1333 +Я
 
-; Traced | reads 10 addresses | writes 10 addresses
+; catalog-dryer · from $33B7 to RET $135A · ACC $00 → $00
 save_a5_and_copy_b2_to_a0:
     ST A5                     ; 1335 ↑А
     ADD B2                    ; 1336 +В
     ST A0                     ; 1337 ↑А
-    ADD [$5C]                 ; 1338 +Я
+    ADD [runtime_mode]        ; 1338 +Я
     ST A1                     ; 133A ↑А
     ADD [$4B]                 ; 133B +Я
     ST A2                     ; 133D ↑А
@@ -607,15 +609,15 @@ save_a5_and_copy_b2_to_a0:
     BW2 resume_compare_b2_with_40 ; 133F УП2
     SUB A5                    ; 1341 −А
     BW2 resume_compare_b2_with_40 ; 1342 УП2
-    ADD [$3F]                 ; 1344 +Я
+    ADD [translation_flag]    ; 1344 +Я
     SUBK 1                    ; 1346 −К
-    BNW1 .add_cell_3f         ; 1347 УП0
+    BNW1 .add_translation_flag ; 1347 УП0
     ADDI $06                  ; 1349 +С
     SUB A2                    ; 134B −А
     BW2 add_a2                ; 134C УП2
 
-.add_cell_3f:
-    ADD [$3F]                 ; 134E +Я
+.add_translation_flag:
+    ADD [translation_flag]    ; 134E +Я
     SUBK 1                    ; 1350 −К
     BW1 resume_compare_b2_with_40 ; 1351 УП1
     ADD A2                    ; 1353 +А
@@ -671,18 +673,18 @@ resume_compare_b2_with_40:
     ADD A0                    ; 1382 +А
     ANDI sign_bit             ; 1383 ∧
     BW1 .st_a3                ; 1385 УП1
-    ADDK 1                    ; 1387 +К ?
+    ADDK 1                    ; 1387 +К
 
 .st_a3:
     ST A3                     ; 1388 ↑А
     ADD A0                    ; 1389 +А
-    ANDI $7F                  ; 138A ∧
+    ANDI magnitude_mask       ; 138A ∧
     ST A0                     ; 138C ↑А
     ADD A0                    ; 138D +А
     ANDI $40                  ; 138E ∧
     BW1 .increment_a0         ; 1390 УП1
     ADD A0                    ; 1392 +А
-    ORI $80                   ; 1393 ∨
+    ORI sign_bit              ; 1393 ∨
     ST A0                     ; 1395 ↑А
 
 .increment_a0:
@@ -690,7 +692,7 @@ resume_compare_b2_with_40:
     ADDK.ST 1                 ; 1397 +К↑
     SUB A1                    ; 1398 −А
     BW2 .add_a5               ; 1399 УП2
-    ADD [$3F]                 ; 139B +Я
+    ADD [translation_flag]    ; 139B +Я
     SUBK 1                    ; 139D −К
     BNW1 .sub                 ; 139E УП0
     ADD A5                    ; 13A0 +А
@@ -715,10 +717,10 @@ resume_compare_b2_with_40:
     ADD A5                    ; 13B1 +А
     SUBK 1                    ; 13B2 −К
     BW2 st_a6                 ; 13B3 УП2
-    ADD [$5B]                 ; 13B5 +Я
+    ADD [precision_digits]    ; 13B5 +Я
     SUB A0                    ; 13B7 −А
     BW2 resume_sub_a1         ; 13B8 УП2
-    ADD [$5B]                 ; 13BA +Я ?
+    ADD [precision_digits]    ; 13BA +Я ?
     JMP resume_save_bb_then_addk_4 ; 13BC БП ?
 
 resume_sub_a1:
@@ -755,16 +757,16 @@ st_a6:
     BANK                      ; 13DE УСП
     CALL load_08_into_b0      ; 13DF ПВ
     ADD B2                    ; 13E1 +В
-    ST [$65]                  ; 13E2 ↑Я
+    ST [saved_output_b2]      ; 13E2 ↑Я
     DISPATCH $14              ; 13E4 ПК
     .byte lo(test_mode_index) ; 13E6 dispatch offset
 
-; Traced
+; catalog-boiler · from $14C5 to RET $13F1 · ACC $00 → $00
 translation_add_30:
     ADDI $30                  ; 13E7 +С
     CALL gate_printer_character ; 13E9 ПВ
 
-; Traced | writes $1B
+; Recorded calls · read before write A1 · changed on return A3, B5, B6
 translation_add_2e:
     ADDI $2E                  ; 13EB +С
     CALL gate_printer_character ; 13ED ПВ
@@ -776,7 +778,7 @@ resume_st_a7:
     ST A7                     ; 13F2 ↑А
     ADD BA                    ; 13F3 +В
     CALL begin_arithmetic_save_a2_then_add_a2 ; 13F4 ПВ
-    ADD [$65]                 ; 13F6 +Я
+    ADD [saved_output_b2]     ; 13F6 +Я
     ADD B2                    ; 13F8 +В
     ANDI $01                  ; 13F9 ∧
     ADD A6                    ; 13FB +А
@@ -787,24 +789,24 @@ resume_st_a7:
 
 .org $1400
 
-; Traced | writes $2B
+; catalog-boiler · from $14D1 to RET $1405 · ACC $01 → $00
 save_bb_then_addi_30:
     ST BB                     ; 1400 ↑В
     ADDI $30                  ; 1401 +С
     CALL save_bc_then_sub_bb  ; 1403 ПВ
     RET                       ; 1405 ВВ
 
-; Traced | reads 11 addresses | writes 10 addresses
+; catalog-dryer · first entry from $13E4 with ACC $00
 ; Dispatch $13E4 index $00
 test_mode_index:
     SUB A1                    ; 1406 −А
-    BW2 .add_cell_31          ; 1407 УП2
-    ADD [$3F]                 ; 1409 +Я
+    BW2 .add_interpreter_state ; 1407 УП2
+    ADD [translation_flag]    ; 1409 +Я
     SUBK 1                    ; 140B −К
     BNW1 .resume_mask_a0_with_80 ; 140C УП0
     ADDI $06                  ; 140E +С
     ADD A3                    ; 1410 +А
-    ADD [$4C]                 ; 1411 +Я
+    ADD [output_width]        ; 1411 +Я
     ST B0                     ; 1413 ↑В
     ADD A2                    ; 1414 +А
     SUB B0                    ; 1415 −В
@@ -820,7 +822,7 @@ test_mode_index:
 .add_b0:
     ADD B0                    ; 1420 +В
     CALL translation_store_bb ; 1421 ПВ
-    ADD [$4C]                 ; 1423 +Я
+    ADD [output_width]        ; 1423 +Я
     ST BA                     ; 1425 ↑В
 
 .begin_test_a3_w1:
@@ -871,7 +873,7 @@ test_mode_index:
 .sub_a1:
     SUB A1                    ; 1457 −А
     BW2 .sub_a0               ; 1458 УП2
-    ADD [$3F]                 ; 145A +Я
+    ADD [translation_flag]    ; 145A +Я
     SUBK 1                    ; 145C −К
     BW1 .addi_45              ; 145D УП1
 
@@ -888,12 +890,12 @@ test_mode_index:
     SUB A0                    ; 146A −А ?
     ST A0                     ; 146B ↑А ?
     ADDI $2D                  ; 146C +С ?
-    JMP .save_b0_then_add_cell_31 ; 146E БП ?
+    JMP .emit_and_test_state  ; 146E БП ?
 
 .addi_2b:
     ADDI $2B                  ; 1470 +С
 
-.save_b0_then_add_cell_31:
+.emit_and_test_state:
     CALL gate_printer_character ; 1472 ПВ
     ADD A0                    ; 1474 +А
     ST A2                     ; 1475 ↑А
@@ -911,19 +913,19 @@ test_mode_index:
     ST A7                     ; 1485 ↑А
     BANK                      ; 1486 УСП
     CALL load_08_into_b0      ; 1487 ПВ
-    ADD [$65]                 ; 1489 +Я
+    ADD [saved_output_b2]     ; 1489 +Я
     ST B2                     ; 148B ↑В
     RET                       ; 148C ВВ
 
-.add_cell_31:
-    ADD [$31]                 ; 148D +Я
+.add_interpreter_state:
+    ADD [interpreter_state]   ; 148D +Я
     XORI $04                  ; 148F ДС
-    BW1 .add_cell_5b          ; 1491 УП1
+    BW1 .use_precision_digits ; 1491 УП1
     ADDK 3                    ; 1493 +К ?
     JMP .st_ba                ; 1494 БП ?
 
-.add_cell_5b:
-    ADD [$5B]                 ; 1496 +Я
+.use_precision_digits:
+    ADD [precision_digits]    ; 1496 +Я
 
 .st_ba:
     ST BA                     ; 1498 ↑В
@@ -939,13 +941,13 @@ test_mode_index:
     CALL mask_a0_with_80      ; 14A2 ПВ
     BW1 .addk_1               ; 14A4 УП1
     ADD A0                    ; 14A6 +А
-    JMP .add_cell_4c          ; 14A7 БП
+    JMP .use_output_width     ; 14A7 БП
 
 .addk_1:
     ADDK 1                    ; 14A9 +К
 
-.add_cell_4c:
-    ADD [$4C]                 ; 14AA +Я
+.use_output_width:
+    ADD [output_width]        ; 14AA +Я
     ADD A3                    ; 14AC +А
     ADDK 1                    ; 14AD +К
     ST BA                     ; 14AE ↑В
@@ -1027,27 +1029,27 @@ test_mode_index:
     .byte $3B, $B6, $5C, $3B, $38, $38, $38, $38 ; 15E0 unclassified
     .byte $38, $38, $38, $0C, $50, $30, $0F, $10 ; 15E8 unclassified
 
-; Traced | reads $31
-dispatch_by_cell_31:
-    ADD [$31]                 ; 15F0 +Я
+; catalog-dryer · first entry from $0F18 with ACC $00
+dispatch_interpreter_state:
+    ADD [interpreter_state]   ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
     .byte lo(dispatch_workspace_comparison) ; 15F4 dispatch offset
-    .byte $FA                 ; 15F5 unclassified
+    .byte lo(dispatch_workspace_comparison) ; 15F5 possible offset for $15F2
     .byte lo(dispatch_pointer_comparison) ; 15F6 dispatch offset
-    .byte lo(return_to_caller)     ; 15F7 dispatch offset
+    .byte lo(return_to_caller) ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
-; Traced
+; catalog-dryer · first entry from $15F2 with ACC $00
 return_to_caller:
     RET                       ; 15F9 ВВ
 
-; Traced
+; catalog-dryer · first entry from $15F2 with ACC $00
 ; Dispatch $15F2 index $00
 dispatch_workspace_comparison:
     DISPATCH $25              ; 15FA ПК
-    .byte lo(compare_cell_60_with_1) ; 15FC dispatch offset
+    .byte lo(test_console_mode_one) ; 15FC dispatch offset
 
-; Traced
+; catalog-dryer · first entry from $15F2 with ACC $00
 ; Dispatch $15F2 index $02
 dispatch_pointer_comparison:
     DISPATCH $29              ; 15FD ПК

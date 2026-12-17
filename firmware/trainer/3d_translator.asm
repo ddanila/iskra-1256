@@ -1,24 +1,26 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; Translation helpers and numeric result transfer
+; ===============================================
 
 .org $3D00
     .byte $30, $35, $A2       ; 3D00 unclassified
 
-; Traced
+; catalog-sum · first entry from $39D1 with ACC $00
 pop_pair_with_6c:
     ADDI $6C                  ; 3D03 +С
     CALL pop_pair             ; 3D05 ПВ
 
-; Traced
+; catalog-boiler · first entry from $3D52 with ACC $00
 dispatch_to_page_39:
     DISPATCH $39              ; 3D07 ПК
-    .byte lo(dispatch_by_cell_4d)  ; 3D09 dispatch offset
+    .byte lo(dispatch_expression_selector) ; 3D09 dispatch offset
 
-; Traced | writes $42
+; catalog-dryer · first entry from $39D1 with ACC $00
 add_low_digit_with_33:
     ADDI $33                  ; 3D0A +С
     CALL add_low_digit        ; 3D0C ПВ
     ADDK 1                    ; 3D0E +К
-    ST [$42]                  ; 3D0F ↑Я
+    ST [expression_flags]     ; 3D0F ↑Я
     ADDI $6A                  ; 3D11 +С
     CALL append_pair          ; 3D13 ПВ
     ADDI $1F                  ; 3D15 +С
@@ -27,56 +29,56 @@ add_low_digit_with_33:
     .byte $19, $FB, $1F, $DE  ; 3D1B unclassified
 
 repeat_bw1:
-    BW1 repeat_st_cell_42     ; 3D1F УП1
+    BW1 repeat_st_expression_flags ; 3D1F УП1
 
-load_1_into_cell_42:
+set_expression_flags:
     ADDK 1                    ; 3D21 +К
 
-repeat_st_cell_42:
-    ST [$42]                  ; 3D22 ↑Я
+repeat_st_expression_flags:
+    ST [expression_flags]     ; 3D22 ↑Я
     ADDI $20                  ; 3D24 +С
-    ST [$3C]                  ; 3D26 ↑Я
+    ST [expression_bit_five]  ; 3D26 ↑Я
 
 translator_dispatch_page_39:
     DISPATCH $39              ; 3D28 ПК
     .byte lo(fetch_pair_66_into_a5) ; 3D2A dispatch offset
 
-; Traced | reads $3E,$40,$60 | writes $31,$3E,$5C,$60
+; catalog-dryer · first entry from $39D1 with ACC $00
 begin_load_a5_into_be:
     CALL load_a5_into_be      ; 3D2B ПВ
     CALL test_pair_zero_with_7e ; 3D2D ПВ
     ADDK 3                    ; 3D2F +К
-    ST [$31]                  ; 3D30 ↑Я
-    ADD [$60]                 ; 3D32 +Я
-    ST [$3E]                  ; 3D34 ↑Я
+    ST [interpreter_state]    ; 3D30 ↑Я
+    ADD [console_mode]        ; 3D32 +Я
+    ST [saved_console_mode]   ; 3D34 ↑Я
 
-.load_cell_31_into_be:
+.load_interpreter_state:
     BANK                      ; 3D36 УСП
-    CALL load_cell_31_into_be ; 3D37 ПВ
+    CALL load_interpreter_state ; 3D37 ПВ
     CALL test_control_bit_five_and_test_w1 ; 3D39 ПВ
     ADDI $7E                  ; 3D3B +С
     CALL test_pair_zero       ; 3D3D ПВ
-    BW1 .add_cell_3e          ; 3D3F УП1
-    CALL begin_compare_cell_5b_with_06 ; 3D41 ПВ
-    JMP .load_cell_31_into_be ; 3D43 БП
+    BW1 .check_mode           ; 3D3F УП1
+    CALL begin_precision_test ; 3D41 ПВ
+    JMP .load_interpreter_state ; 3D43 БП
 
-.add_cell_3e:
-    ADD [$3E]                 ; 3D45 +Я
-    ST [$60]                  ; 3D47 ↑Я
+.check_mode:
+    ADD [saved_console_mode]  ; 3D45 +Я
+    ST [console_mode]         ; 3D47 ↑Я
 
-repeat_st_cell_5c:
-    ST [$5C]                  ; 3D49 ↑Я
+repeat_st_runtime_mode:
+    ST [runtime_mode]         ; 3D49 ↑Я
     ADDK 2                    ; 3D4B +К
-    ST [$31]                  ; 3D4C ↑Я
-    ADD [$40]                 ; 3D4E +Я
+    ST [interpreter_state]    ; 3D4C ↑Я
+    ADD [execution_code]      ; 3D4E +Я
     XORI $96                  ; 3D50 ДС
     BW1 dispatch_to_page_39   ; 3D52 УП1
     JMP translator_dispatch_page_39 ; 3D54 БП
 
-; Traced | reads $3B,$40 | writes $31,$3B,$5C
-begin_load_82_into_cell_5c:
-    CALL load_82_into_cell_5c ; 3D56 ПВ
-    ADD [$3B]                 ; 3D58 +Я
+; catalog-dryer · first entry from $39D1 with ACC $00
+begin_runtime_mode_high:
+    CALL set_runtime_mode_high ; 3D56 ПВ
+    ADD [expression_flag_b]   ; 3D58 +Я
     SUBK 1                    ; 3D5A −К
     BW2 resume_call           ; 3D5B УП2
 
@@ -87,64 +89,64 @@ begin_test_pair_zero_with_7e:
 repeat_control_flag_test:
     CALL expressions_test_control_bit_five ; 3D5F ПВ
 
-begin_compare_cell_5c_with_2:
-    CALL compare_cell_5c_with_2 ; 3D61 ПВ
+begin_compare_runtime_mode_with_2:
+    CALL compare_runtime_mode_with_2 ; 3D61 ПВ
     BANK                      ; 3D63 УСП
-    CALL translation_add_cell_3c ; 3D64 ПВ
+    CALL read_translator_left ; 3D64 ПВ
     ADDI $7E                  ; 3D66 +С
     CALL test_pair_zero       ; 3D68 ПВ
-    BW1 .add_cell_40          ; 3D6A УП1
-    CALL invoke_compare_cell_5c_with_1 ; 3D6C ПВ ?
-    CALL begin_compare_cell_5b_with_06 ; 3D6E ПВ ?
+    BW1 .use_code   ; 3D6A УП1
+    CALL invoke_compare_runtime_mode_with_1 ; 3D6C ПВ ?
+    CALL begin_precision_test ; 3D6E ПВ ?
     JMP repeat_control_flag_test ; 3D70 БП ?
 
-.add_cell_40:
-    ADD [$40]                 ; 3D72 +Я
+.use_code:
+    ADD [execution_code]      ; 3D72 +Я
     XORI $A1                  ; 3D74 ДС
-    BNW1 repeat_st_cell_5c    ; 3D76 УП0
+    BNW1 repeat_st_runtime_mode ; 3D76 УП0
     ADDK 1                    ; 3D78 +К
-    ST [$3B]                  ; 3D79 ↑Я
+    ST [expression_flag_b]    ; 3D79 ↑Я
 
 resume_call:
-    CALL compare_cell_5c_with_2 ; 3D7B ПВ
-    JMP repeat_st_cell_5c     ; 3D7D БП
+    CALL compare_runtime_mode_with_2 ; 3D7B ПВ
+    JMP repeat_st_runtime_mode ; 3D7D БП
 
-; Traced | reads $3A,$40 | writes $31,$3B,$5C
+; catalog-sum · first entry from $39D1 with ACC $00
 ; Dispatch $39D1 index $07
 save_and_check_expression:
-    CALL save_cell_5c_then_addk_4 ; 3D7F ПВ
-    ADD [$3A]                 ; 3D81 +Я
+    CALL save_runtime_mode_then_addk_4 ; 3D7F ПВ
+    ADD [expression_flag_a]   ; 3D81 +Я
     SUBK 1                    ; 3D83 −К
     BW2 .load_a5_into_be      ; 3D84 УП2
     ADDI $20                  ; 3D86 +С ?
     CALL store_workspace_pair ; 3D88 ПВ ?
-    JMP begin_compare_cell_5c_with_2 ; 3D8A БП ?
+    JMP begin_compare_runtime_mode_with_2 ; 3D8A БП ?
 
 .load_a5_into_be:
     CALL load_a5_into_be      ; 3D8C ПВ
     JMP begin_test_pair_zero_with_7e ; 3D8E БП
 
-; Traced
+; catalog-boiler · first entry from $39D1 with ACC $00
 dispatch_to_page_37:
     DISPATCH $37              ; 3D90 ПК
     .byte lo(load_pair_and_rewind_with_37_into_a6) ; 3D92 dispatch offset
 
-; Traced
+; catalog-dryer · first entry from $39D1 with ACC $00
 translator_multiply_path:
     CALL multiply_path        ; 3D93 ПВ
     JMP translator_dispatch_page_39 ; 3D95 БП
 
-; Traced
+; catalog-dryer · first entry from $39D1 with ACC $00
 translator_arithmetic_common:
     CALL arithmetic_common    ; 3D97 ПВ
     JMP translator_dispatch_page_39 ; 3D99 БП
 
-; Traced | writes $3C,$42
+; catalog-boiler · first entry from $39D1 with ACC $00
 translator_translator_add_10:
     CALL translator_add_10    ; 3D9B ПВ
     JMP repeat_bw1            ; 3D9D БП
 
-; Traced | reads $22 | writes $22
+; catalog-boiler · first entry from $39D1 with ACC $00
 compare_b2_with_80:
     ADD B2                    ; 3D9F +В
     XORI $80                  ; 3DA0 ДС
@@ -152,9 +154,9 @@ compare_b2_with_80:
     JMP translator_arithmetic_common ; 3DA3 БП
     .byte $1F, $E2, $2F, $1F, $1F, $DE ; 3DA5 unclassified
 
-repeat_bw1_load_1_into_cell_42:
-    BW1 load_1_into_cell_42   ; 3DAB УП1
-    JMP repeat_st_cell_42     ; 3DAD БП
+repeat_bw1_load_1_into_expression_flags:
+    BW1 set_expression_flags  ; 3DAB УП1
+    JMP repeat_st_expression_flags ; 3DAD БП
 
 ; observed · Save the operand sign and resume at $3D28
 save_sign_and_resume_translation:
@@ -167,9 +169,9 @@ read_field_and_adjust:
     CALL begin_expressions_add_10 ; 3DB5 ПВ
     JMP translator_dispatch_page_39 ; 3DB7 БП
 
-; Traced | reads $38
-compare_cell_38_with_1:
-    ADD [$38]                 ; 3DB9 +Я
+; catalog-dryer · first entry from $39E4 with ACC $00
+test_expression_mode_one:
+    ADD [expression_mode]     ; 3DB9 +Я
     SUBK 1                    ; 3DBB −К
     BW2 .addi_73              ; 3DBC УП2
     DISPATCH $3C              ; 3DBE ПК
@@ -191,26 +193,26 @@ compare_cell_38_with_1:
 read_flags_and_add_forty:
     CALL begin_read_previous_into_flags ; 3DF1 ПВ
     CALL check_digit_bound_with_40 ; 3DF3 ПВ
-    JMP repeat_bw1_load_1_into_cell_42 ; 3DF5 БП
+    JMP repeat_bw1_load_1_into_expression_flags ; 3DF5 БП
 
-; Traced
+; catalog-dryer · first entry from $39E4 with ACC $00
 dispatch_to_page_3b:
     DISPATCH $3B              ; 3DF7 ПК
-    .byte lo(compare_cell_43_with_02) ; 3DF9 dispatch offset
+    .byte lo(test_expression_state_two) ; 3DF9 dispatch offset
 
 ; observed · Read the control flags before the $10 path
 read_flags_and_add_sixteen:
     CALL begin_read_previous_into_flags ; 3DFA ПВ
     CALL translator_add_10    ; 3DFC ПВ
-    JMP repeat_bw1_load_1_into_cell_42 ; 3DFE БП
+    JMP repeat_bw1_load_1_into_expression_flags ; 3DFE БП
 
 .org $3E00
 
-; Static candidate
-add_cell_7e_into_a1:
-    ADD [$7E]                 ; 3E00 +Я ?
+; Static call candidate. Bank selection and return path need a trace.
+add_size_high:
+    ADD [size_high]           ; 3E00 +Я ?
     ST A1                     ; 3E02 ↑А ?
-    ADD [$7F]                 ; 3E03 +Я ?
+    ADD [size_low]            ; 3E03 +Я ?
     ST A2                     ; 3E05 ↑А ?
     ADD A1                    ; 3E06 +А ?
     ST A3                     ; 3E07 ↑А ?
@@ -223,16 +225,16 @@ add_cell_7e_into_a1:
     ADD A4                    ; 3E10 +А ?
     ST A2                     ; 3E11 ↑А ?
     CALL add_register_pairs   ; 3E12 ПВ ?
-    ADD [$7E]                 ; 3E14 +Я ?
+    ADD [size_high]           ; 3E14 +Я ?
     ST A1                     ; 3E16 ↑А ?
-    ADD [$7F]                 ; 3E17 +Я ?
+    ADD [size_low]            ; 3E17 +Я ?
     ST A2                     ; 3E19 ↑А ?
     CALL add_register_pairs   ; 3E1A ПВ ?
     RET                       ; 3E1C ВВ ?
 
-; Static candidate
-translator_add_cell_7e_into_a1:
-    CALL add_cell_7e_into_a1  ; 3E1D ПВ ?
+; Static call candidate. Bank selection and return path need a trace.
+include_size_high:
+    CALL add_size_high        ; 3E1D ПВ ?
     ADD [pointer_7_high]      ; 3E1F +Я ?
     ST A1                     ; 3E21 ↑А ?
     ADD [pointer_7_low]       ; 3E22 +Я ?
@@ -244,11 +246,11 @@ translator_add_cell_7e_into_a1:
     ST [pointer_7_low]        ; 3E2B ↑Я ?
     RET                       ; 3E2D ВВ ?
 
-; Traced | reads 8 addresses | writes 6 addresses
-load_cell_7e_into_a1:
-    ADD [$7E]                 ; 3E2E +Я
+; catalog-dryer · from $3F6F to RET $3E4E · ACC $00 → $00
+read_size_high:
+    ADD [size_high]           ; 3E2E +Я
     ST A1                     ; 3E30 ↑А
-    ADD [$7F]                 ; 3E31 +Я
+    ADD [size_low]            ; 3E31 +Я
     ST A2                     ; 3E33 ↑А
     ADD A1                    ; 3E34 +А
     ST A3                     ; 3E35 ↑А
@@ -272,6 +274,7 @@ load_cell_7e_into_a1:
     RET                       ; 3E4E ВВ
 
 ; observed · Read through A0 and write through A1:A2. Advance the destination page on wrap.
+; Recorded calls · read before write A0, A1, A2, B4 · changed on return A0, A1, A2, B0, B4
 copy_paged_digit_bytes:
     PAGE                      ; 3E4F УСМ
     ADD [A0]                  ; 3E50 +(А)
@@ -300,6 +303,7 @@ copy_paged_digit_bytes:
     JMP .add_a0               ; 3E65 БП
 
 ; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
+; Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.
 store_numeric_result:
     ST A2                     ; 3E67 ↑А
     ADD B2                    ; 3E68 +В
@@ -310,7 +314,7 @@ store_numeric_result:
 
 .st_a0:
     ST A0                     ; 3E73 ↑А
-    ADD [$5B]                 ; 3E74 +Я
+    ADD [precision_digits]    ; 3E74 +Я
     ST B4                     ; 3E76 ↑В
     PAGE                      ; 3E77 УСМ
     ADD [A2]                  ; 3E78 +(А)
@@ -326,20 +330,20 @@ store_numeric_result:
     ST [A2]                   ; 3E83 ↑(А)
     RET                       ; 3E84 ВВ
 
-; Traced | reads 891 addresses | writes 13 addresses
+; catalog-dryer · from $3264 to RET $3EBD · ACC $74 → $00
 save_a2_then_addi_0f:
     ST A2                     ; 3E85 ↑А
     ADDI $0F                  ; 3E86 +С
-    JMP save_a0_and_copy_cell_5b_to_b4 ; 3E88 БП
+    JMP save_a0_and_read_precision ; 3E88 БП
 
-; Traced | reads 891 addresses | writes 13 addresses
+; Recorded calls · changed on return A0, A1, A2, B0, B2
 save_a2_then_addi_07:
     ST A2                     ; 3E8A ↑А
     ADDI $07                  ; 3E8B +С
 
-save_a0_and_copy_cell_5b_to_b4:
+save_a0_and_read_precision:
     ST A0                     ; 3E8D ↑А
-    ADD [$5B]                 ; 3E8E +Я
+    ADD [precision_digits]    ; 3E8E +Я
     ST B4                     ; 3E90 ↑В
     PAGE                      ; 3E91 УСМ
     ADD [A2]                  ; 3E92 +(А)
@@ -389,14 +393,14 @@ save_a0_and_copy_cell_5b_to_b4:
     ST B3                     ; 3EBC ↑В
     RET                       ; 3EBD ВВ
 
-; Traced | reads 7 addresses | writes 7 addresses
+; Recorded calls · read before write B2
 load_b2_into_b1:
     ADD B2                    ; 3EBE +В
     ST B1                     ; 3EBF ↑В
     ADDI $07                  ; 3EC0 +С
     JMP resume_st_a0          ; 3EC2 БП
 
-; Traced | reads 7 addresses | writes 7 addresses
+; catalog-dryer · from $3F41 to RET $3EDD · ACC $00 → $00
 load_b3_into_b1:
     ADD B3                    ; 3EC4 +В
     ST B1                     ; 3EC5 ↑В
@@ -404,7 +408,7 @@ load_b3_into_b1:
 
 resume_st_a0:
     ST A0                     ; 3EC8 ↑А
-    ADD [$5B]                 ; 3EC9 +Я
+    ADD [precision_digits]    ; 3EC9 +Я
     ST B4                     ; 3ECB ↑В
     ADD [pointer_3_high]      ; 3ECC +Я
     ST A1                     ; 3ECE ↑А
@@ -420,13 +424,14 @@ resume_st_a0:
     RET                       ; 3EDD ВВ
 
 ; Static candidate | reads $5B,$6C,$6D | writes $18,$19,$1A,$24
+; Static call candidate. Bank selection and return path need a trace.
 read_previous_byte_into_b2:
     CALL read_previous_byte   ; 3EDE ПВ ?
     ST B2                     ; 3EE0 ↑В ?
     ADDI $05                  ; 3EE1 +С ?
     JMP translator_st_a0      ; 3EE3 БП ?
 
-; Traced | reads $5B,$6C,$6D | writes 5 addresses
+; catalog-product · from $39FD to RET $3F23 · ACC $00 → $00
 read_previous_byte_into_b3:
     CALL read_previous_byte   ; 3EE5 ПВ
     ST B3                     ; 3EE7 ↑В
@@ -436,19 +441,19 @@ read_previous_byte_into_b3:
 
 translator_st_a0:
     ST A0                     ; 3EF2 ↑А
-    ADD [$5B]                 ; 3EF3 +Я
+    ADD [precision_digits]    ; 3EF3 +Я
     ST B4                     ; 3EF5 ↑В
     ADD [pointer_3_high]      ; 3EF6 +Я
     ST A1                     ; 3EF8 ↑А
     ADD [pointer_3_low]       ; 3EF9 +Я
     ST A2                     ; 3EFB ↑А
     DISPATCH $05              ; 3EFC ПК
-    .byte lo(load_a0_into_b0)      ; 3EFE dispatch offset
+    .byte lo(load_a0_into_b0) ; 3EFE dispatch offset
     .byte $38                 ; 3EFF unclassified
 
 .org $3F00
 
-; Traced | reads 115 addresses | writes 9 addresses
+; catalog-dryer · first entry from $05A6 with ACC $00
 compare_b4_with_06:
     ADD B4                    ; 3F00 +В
     XORI $06                  ; 3F01 ДС
@@ -490,60 +495,60 @@ compare_b4_with_06:
     .byte $19, $FB, $14, $C0, $00, $B2, $19, $F5 ; 3F2C unclassified
     .byte $31, $09, $7F, $1E, $BE, $30, $39, $50 ; 3F34 unclassified
 
-; Traced | reads $43
+; catalog-dryer · first entry from $3CC5 with ACC $00
 begin_copy_pointer_three_to_eight:
     CALL copy_pointer_three_to_eight ; 3F3C ПВ
     BANK                      ; 3F3E УСП
     CALL initialize_long_digits ; 3F3F ПВ
     CALL load_b3_into_b1      ; 3F41 ПВ
     CALL load_b2_into_b1      ; 3F43 ПВ
-    ADD [$43]                 ; 3F45 +Я
+    ADD [expression_state]    ; 3F45 +Я
     SUBK 1                    ; 3F47 −К
     BW2 resume_dispatch_page_39 ; 3F48 УП2
     DISPATCH $3C              ; 3F4A ПК
     .byte lo(fetch_pair_66_into_control_flags) ; 3F4C dispatch offset
 
-; Traced | reads $38,$5B | writes $3B,$7E,$7F
+; catalog-dryer · first entry from $3CC5 with ACC $00
 ; Dispatch $3CC5 index $00
 pop_stack_pointer:
     CALL execution_fetch_pair_66 ; 3F4D ПВ
     ADDI $74                  ; 3F4F +С
     CALL pop_pair             ; 3F51 ПВ
     CALL pop_pair_with_72     ; 3F53 ПВ
-    ST [$3B]                  ; 3F55 ↑Я
-    ADD [$38]                 ; 3F57 +Я
+    ST [expression_flag_b]    ; 3F55 ↑Я
+    ADD [expression_mode]     ; 3F57 +Я
     XORI $00                  ; 3F59 ДС
     BW1 .invoke_compare_b2_with_40 ; 3F5B УП1
     CALL mask_control_flags_with_0f ; 3F5D ПВ
 
 .invoke_compare_b2_with_40:
     CALL invoke_compare_b2_with_40 ; 3F5F ПВ
-    BW1 .st_cell_7e           ; 3F61 УП1
-    CALL compare_b2_with_3    ; 3F63 ПВ
+    BW1 .st_size_high         ; 3F61 УП1
+    CALL decode_dimension     ; 3F63 ПВ
     CALL test_control_bit_six ; 3F65 ПВ
     BNW1 .call                ; 3F67 УП0
-    ADD [$5B]                 ; 3F69 +Я
+    ADD [precision_digits]    ; 3F69 +Я
     XORI $06                  ; 3F6B ДС
     BNW1 .call                ; 3F6D УП0
-    CALL load_cell_7e_into_a1 ; 3F6F ПВ
-    JMP .st_cell_7e           ; 3F71 БП
+    CALL read_size_high       ; 3F6F ПВ
+    JMP .st_size_high         ; 3F71 БП
 
 .call:
-    CALL translator_add_cell_7e_into_a1 ; 3F73 ПВ ?
+    CALL include_size_high    ; 3F73 ПВ ?
 
-.st_cell_7e:
-    ST [$7E]                  ; 3F75 ↑Я
-    ST [$7F]                  ; 3F77 ↑Я
+.st_size_high:
+    ST [size_high]            ; 3F75 ↑Я
+    ST [size_low]             ; 3F77 ↑Я
 
 resume_dispatch_page_39:
     DISPATCH $39              ; 3F79 ПК
-    .byte lo(dispatch_by_cell_4d)  ; 3F7B dispatch offset
+    .byte lo(dispatch_expression_selector) ; 3F7B dispatch offset
 
-; Traced | writes $42
+; Recorded calls · read before write B2 · changed on return A0, A1, A2, B0, B1
 test_control_bit_five_and_test_w1:
     CALL test_control_bit_five ; 3F7C ПВ
     BW1 .call                 ; 3F7E УП1
-    ADD [$42]                 ; 3F80 +Я ?
+    ADD [expression_flags]    ; 3F80 +Я ?
     ST B0                     ; 3F82 ↑В ?
     ADDI $74                  ; 3F83 +С ?
     CALL write_pointed_byte   ; 3F85 ПВ ?
@@ -551,20 +556,20 @@ test_control_bit_five_and_test_w1:
 
 .call:
     CALL test_control_bit_four_and_test_w1 ; 3F88 ПВ
-    ST [$42]                  ; 3F8A ↑Я
+    ST [expression_flags]     ; 3F8A ↑Я
     ADDI $74                  ; 3F8C +С
     CALL store_numeric_result ; 3F8E ПВ
     RET                       ; 3F90 ВВ
 
-; Traced | reads $38,$3D | writes $3D
+; catalog-product · from $3F88 to RET $3FA9 · ACC $00 → $00
 test_control_bit_four_and_test_w1:
     CALL test_control_bit_four ; 3F91 ПВ
     BNW1 .done                ; 3F93 УП0
-    ADD [$3D]                 ; 3F95 +Я
+    ADD [expression_bit_four] ; 3F95 +Я
     XORI $00                  ; 3F97 ДС
     BW1 .done                 ; 3F99 УП1
-    ST [$3D]                  ; 3F9B ↑Я
-    ADD [$38]                 ; 3F9D +Я
+    ST [expression_bit_four]  ; 3F9B ↑Я
+    ADD [expression_mode]     ; 3F9D +Я
     SUBK 1                    ; 3F9F −К
     BW2 .call                 ; 3FA0 УП2
     BANK                      ; 3FA2 УСП ?
@@ -578,7 +583,7 @@ test_control_bit_four_and_test_w1:
 .done:
     RET                       ; 3FA9 ВВ
 
-; Static candidate
+; Static call candidate. Bank selection and return path need a trace.
 compare_ba_with_1:
     ADD BA                    ; 3FAA +В ?
     SUBK 1                    ; 3FAB −К ?
@@ -592,24 +597,24 @@ compare_ba_with_1:
 check_mode_and_copy_pointer:
     CALL emit_percent_in_mode_two ; 3FB1 ПВ ?
     CALL copy_pointer_three_to_eight ; 3FB3 ПВ ?
-    ADD [$42]                 ; 3FB5 +Я ?
+    ADD [expression_flags]    ; 3FB5 +Я ?
     ST A4                     ; 3FB7 ↑А ?
     CALL select_by_control_bit_five ; 3FB8 ПВ ?
     RET                       ; 3FBA ВВ ?
 
-; Traced
+; Recorded calls · changed on return A0, A7, B0
 translator_add_8a:
     ADDI $8A                  ; 3FBB +С
     CALL append_byte_at_pointer_nine ; 3FBD ПВ
     RET                       ; 3FBF ВВ
 
-; Traced
-begin_compare_cell_5b_with_06:
-    CALL compare_cell_5b_with_06 ; 3FC0 ПВ
+; catalog-dryer · from $3D41 to RET $3FC4 · ACC $00 → $00
+begin_precision_test:
+    CALL test_six_digit_precision ; 3FC0 ПВ
     CALL decrement_pointer_with_7f ; 3FC2 ПВ
     RET                       ; 3FC4 ВВ
 
-; Traced | reads $5B
+; Recorded calls · read before write B2
 copy_pointer_with_e3:
     ADDI $E3                  ; 3FC5 +С
     CALL copy_pointer         ; 3FC7 ПВ
@@ -622,7 +627,7 @@ copy_pointer_with_e3:
 
 .expressions_subtract_1:
     CALL expressions_subtract_1 ; 3FD0 ПВ
-    ADD [$5B]                 ; 3FD2 +Я
+    ADD [precision_digits]    ; 3FD2 +Я
     XORI $06                  ; 3FD4 ДС
     BNW1 .addi_39             ; 3FD6 УП0
     ADDI $33                  ; 3FD8 +С
@@ -630,11 +635,11 @@ copy_pointer_with_e3:
     JMP .addi_39              ; 3FDC БП
     .byte $23, $10            ; 3FDE unclassified
 
-; Traced
+; catalog-boiler · from $3D9B to RET $3FE8 · ACC $00 → $00
 translator_add_10:
     ADDI $10                  ; 3FE0 +С
 
-; Traced | reads $24
+; catalog-dryer · from $3DF3 to RET $3FE8 · ACC $00 → $FF
 check_digit_bound_with_40:
     ADDI $40                  ; 3FE2 +С
     BANK                      ; 3FE4 УСП
@@ -642,24 +647,24 @@ check_digit_bound_with_40:
     SUB B4                    ; 3FE7 −В
     RET                       ; 3FE8 ВВ
 
-; Traced
-load_82_into_cell_5c:
+; catalog-product · from $3D56 to RET $3FF0 · ACC $00 → $00
+set_runtime_mode_high:
     ADDI $82                  ; 3FE9 +С
 
-; Traced | writes $31,$5C
-save_cell_5c_then_addk_4:
-    ST [$5C]                  ; 3FEB ↑Я
+; catalog-sum · from $3D7F to RET $3FF0 · ACC $00 → $00
+save_runtime_mode_then_addk_4:
+    ST [runtime_mode]         ; 3FEB ↑Я
     ADDK 4                    ; 3FED +К
-    ST [$31]                  ; 3FEE ↑Я
+    ST [interpreter_state]    ; 3FEE ↑Я
     RET                       ; 3FF0 ВВ
 
-; Traced
+; Recorded calls · changed on return A0
 test_pair_zero_with_7e:
     ADDI $7E                  ; 3FF1 +С
     CALL test_pair_zero       ; 3FF3 ПВ
     BW1 finish_decrement_pointer_with_7f ; 3FF5 УП1
 
-; Traced
+; catalog-dryer · from $3B2D to RET $3FFB · ACC $00 → $00
 decrement_pointer_with_7f:
     ADDI $7F                  ; 3FF7 +С
     CALL decrement_pointer    ; 3FF9 ПВ
@@ -667,8 +672,8 @@ decrement_pointer_with_7f:
 finish_decrement_pointer_with_7f:
     RET                       ; 3FFB ВВ
 
-; Traced
-invoke_load_cell_31_into_be:
+; catalog-product · from $36BD to RET $3FFF · ACC $00 → $00
+fetch_interpreter_state:
     BANK                      ; 3FFC УСП
-    CALL load_cell_31_into_be ; 3FFD ПВ
+    CALL load_interpreter_state ; 3FFD ПВ
     RET                       ; 3FFF ВВ

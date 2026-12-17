@@ -26,3 +26,97 @@
 ; Register aliases apply only inside the transfer helper.
 .reg source_pair, A1
 .reg destination_pair, A0
+
+; Contextual offsets. See uses in the named routines before reusing a byte.
+.equ dimension_tail, $06
+.equ dimension_digits, $07
+.equ workspace_mode, $35
+.equ arithmetic_counter, $37
+.equ expression_mode, $38
+.equ expression_flag_a, $3A
+.equ workspace_byte, $3B
+.equ expression_flag_b, $3B
+.equ translator_left, $3C
+.equ workspace_aux, $3C
+.equ expression_bit_five, $3C
+.equ translator_right, $3D
+.equ expression_bit_four, $3D
+.equ translator_first, $42
+.equ expression_flags, $42
+.equ expression_state, $43
+.equ execution_mode, $51
+.equ output_column, $53
+.equ output_row, $55
+.equ arithmetic_limit, $5B
+.equ console_mode, $60
+.equ printer_echo, $62
+.equ dimension_high, $7E
+.equ dimension_low, $7F
+.equ column_mask, 63
+.equ copy_ten_to_two, $A2
+.equ copy_eleven_to_nine, $B9
+
+; The same offset can change owners between subsystems.
+.equ interpreter_state, $31
+.equ evaluation_flag, $33
+.equ evaluation_selector, $34
+.equ saved_mode_nibble, $35
+.equ workspace_flag, $36
+.equ workspace_depth, $37
+.equ saved_console_mode, $3E
+.equ translation_flag, $3F
+.equ editor_control, $41
+.equ workspace_index, $43
+.equ device_code, $45
+.equ stacked_code, $45
+.equ tagged_code, $46
+.equ expression_selector, $4D
+.equ selector_count, $4E
+.equ numeric_mode, $58
+.equ editor_switch, $5A
+.equ precision_digits, $5B
+.equ workspace_option, $5B
+.equ runtime_mode, $5C
+.equ pointer_flag, $5E
+.equ key_state, $61
+.equ workspace_switch, $64
+.equ size_high, $7E
+.equ size_low, $7F
+
+; Local roles inferred from stores, subsequent reads and paired calls.
+.equ leading_digits, $07
+.equ saved_sign, $30
+.equ saved_expression_bit, $32
+.equ execution_code, $40
+.equ saved_program_byte, $42
+.equ expression_count, $48
+.equ workspace_offset, $4A
+.equ output_width, $4C
+.equ code_high, $52
+.equ workspace_ready, $5D
+.equ saved_execution_b2, $5F
+.equ saved_output_b2, $65
+.equ pointer_6_high, $72
+.equ pointer_6_low, $73
+.equ pointer_10_high, $7A
+.equ pointer_10_low, $7B
+.equ pointer_13_high, $80
+.equ pointer_13_low, $81
+.equ pointer_14_high, $82
+.equ console_state, $86
+.equ pointer_17_high, $88
+.equ pointer_17_low, $89
+.equ saved_stack_high, $8C
+.equ saved_stack_low, $8D
+.equ saved_pointer_two_high, $8E
+.equ saved_pointer_two_low, $8F
+.equ digit_cursor, $98
+
+.equ key_code, $50
+.equ saved_column, $54
+
+; Converting the FORTRAN array bound at $2312–$2351
+.reg bound_exponent, B2
+.reg leading_pair, A0
+.reg tens_units, A1
+.reg trailing_pair, A2
