@@ -5,7 +5,8 @@ const read = path => readFileSync(new URL('../build/' + path, import.meta.url));
 const { programs, glyphs } = JSON.parse(read('browser/machine.json'));
 const { instance: { exports: cpu } } = await WebAssembly.instantiate(read('browser/iskra.wasm'));
 cpu._initialize();
-for (const { id, contacts } of programs) {
+for (const { id, contacts, ramKiB = 4, printer } of programs) {
+  assert.equal(cpu.configure(ramKiB), 0);
   const frames = JSON.parse(read('compatibility/' + id + '/screens.json'));
   assert.equal(frames.length, contacts.length + 1, id);
   ['', ...contacts].forEach((token, i) => {
@@ -19,7 +20,13 @@ for (const { id, contacts } of programs) {
       assert.equal(Array.from(row, b => glyphs[b]).join('').trimEnd(), frame.rows[y], id);
     }
   });
+  const length = cpu.take_print();
+  if (printer) {
+    const paper = new Uint8Array(cpu.memory.buffer, cpu.print_data(), length);
+    assert.deepEqual(Buffer.from(paper), read('compatibility/' + id + '/device12.bin'), id);
+  }
 }
+assert.equal(cpu.configure(4), 0);
 console.log('Native screen and cursor match for', programs.length, 'sessions');
 
 // S108 follows the reset vector while preserving stored lines and data.

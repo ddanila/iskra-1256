@@ -1,4 +1,4 @@
-# Stock 4 KiB software survey
+# Iskra software survey
 
 After `make sources`, run these from the repository root.
 
@@ -26,10 +26,10 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The full local survey has 60 passes, two partial results, one П7 gap,
-one failure, four unverified listings and ten groups requiring external
+The full local survey has 67 passes, two partial results, one П7 gap,
+one failure and ten groups requiring external
 hardware. Each pass covers a particular keyboard session. The museum
-ships 56 regular sessions and four under **Restored software**.
+ships 56 regular sessions and eleven under **Restored software**.
 Each restored session includes its source and correction notes.
 Three restores require local cached sources to rebuild.
 The handwritten [transcriptions](../software) use the instructions, input
@@ -108,13 +108,70 @@ Sixteen more passing sessions exercise the following examples.
 The survey samples the manual. Other examples and the
 full error table remain to be checked. External I/O in §8 is catalogued.
 
+### [Жизнь, 1989](https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar)
+
+Е. Шушарина, Вычислительная техника № 12, printed pp. 40–41
+(1989/1989-12.djvu, scans 41–42). [Life](../software/life.txt) keeps
+all 92 statements including both branches to М03. We normalized STR and
+assignment glyphs, particularly the decrement at line 50. The 4 KiB
+configuration reports error 20. Both `make play PROGRAM=life` and the
+browser demo select 8 KiB. The program updates rows 1–14 and columns
+2–61. Each 1 reply introduces a column and row. The final 2 starts
+continuous evolution. The demo sends ОСТАН after 1800 display bytes
+during the second redraw, when the three horizontal stars have turned
+vertical. The stop count depends on the display layout.
+
+### [Mine surveying, 1986](https://rags.ru/documents/prod/akt_forma/1/metod_27209.html)
+
+Appendix 7 describes [Искра-1Ш](../software/survey1.txt) as taking
+measured lengths for both surveys. [Искра-2Ш](../software/survey2.txt)
+accepts a horizontal projection for the first survey. The listings under
+tables 20 and 21 appear exchanged by this criterion. We followed the
+prose, normalized headings and reconstructed a common ending from the
+overlapping lines around 189–201 and the fragment ending at 188. The
+last printer row reads the length in А38 because the previous indirect
+slot has already been cleared.
+
+Table 22 supplies five sets of elevations and projected lengths. We
+reconstructed measured distances as the hypotenuse of each projection
+and elevation difference, with zero temperature and calibration corrections.
+This checks replay under those assumptions. All five settlements and
+horizontal movements match the sample. Some projected lengths differ by
+0.001 and deformation by 0.01. The raw measurements remain unknown.
+Run `make compatibility CASE=survey1` or `survey2` and inspect
+`build/compatibility/<case>/device12.txt`. DAC opens the printer on replay.
+
 ### [Analytical chemistry workbook, 1993](https://djvu.online/file/01OsfwuyKHvhp)
 
 Appendix I of Клещев et al., *Задачник по аналитической химии* contains
-six listings for this machine. The four titration programs in §§1.1–1.3
-remain unverified. OCR confuses multiplication with addition, corrupts
-branch targets and loses characters in the formulae. Check against page
-images before drawing conclusions about the arithmetic.
+six listings for this machine. The four titration readings are experimental
+reconstructions of §§1.1–1.3. We shortened prompts, repaired OCR confusions
+between plus and multiply, restored labels and kept LN / 2.3. Each 4 KiB
+demo compares all 18 CRT points against a separate evaluation of the
+chosen formulas. This tests program behavior only. The readings are
+unsuitable for laboratory use.
+
+* [Acid by base](../software/workbook-acid.txt), p. 189, and
+  [base by acid](../software/workbook-base.txt), p. 196. Both use
+  25 mL and 0.01 M solutions. We mirrored the pH formulas and indicator
+  comparisons for the base, retained the fixed post-equivalence denominator
+  and rewrote П30 to reprint the left column beside the right on the CRT.
+  For a weak electrolyte, change reply four to 2 and insert the
+  dissociation constant before the output choice.
+* [Redox](../software/workbook-redox.txt), p. 202. Lines 20 and 35 use
+  powers of hydrogen concentration. Line 77 uses 2.3 in place of the OCR
+  reading 3.3 and line 107 combines the two hydrogen flags. The iron and
+  permanganate demo supplies illustrative potentials 0.77 and 1.51 V.
+* [Complexometric](../software/workbook-complex.txt), p. 207. We inferred
+  the dilution and half-log expressions at 56 and 62, used А04 for pH
+  in the heading, widened the pM fields and doubled the plot index at
+  130. Line 72 retains an apparent excess volume term inside the logarithm.
+  Its units are questionable. The FeCl₃ example uses illustrative logarithms
+  25.1 and 10. The original plot range clips pM above 15.
+
+The final demo reply 1 selects CRT output. For paper change it to 2,
+then enter 1 to confirm and 1 for the graph. Use DAC or set
+`ISKRA_PRINTER=build/curve.prn` for the native console.
 
 Two **corrected readings** from pp. 211–215 ran through the native
 terminal and DAC's program library. The [importer](../tools/workbook.py)
@@ -211,7 +268,7 @@ for unresolved transitions and hardware comparisons.
 ## П7 coverage
 
 `make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 60-pass survey
+The C core records actual ROM reads including operands. The 67-pass survey
 touched 413 of 448 experimental bytes. Reading a byte does not establish
 its correctness. Inspect the per-case maps and provisional returns when
 a new program changes coverage. All 15,872 surviving bytes are unchanged.

@@ -1,9 +1,10 @@
-"""Replay published Iskra-1256 keyboard sessions and check device 5 output."""
+"""Replay published Iskra-1256 keyboard sessions and check CRT and printer output."""
 
 import argparse
 from collections import Counter
 import html
 import json
+import math
 import os
 import re
 import subprocess
@@ -129,7 +130,9 @@ def cases():
         "manual-io": "Programming appendix §8 external devices",
     }.items():
         yield Case(name, reason)
-    # Keep external OCR and corrected sessions local to the build cache.
+    yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
+    yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
+    yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
     for name, title in {
         "acid": "§1.1.1 Acid titration",
         "base": "§1.1.2 Base titration",
@@ -138,7 +141,8 @@ def cases():
         "error": "§1.4 Measurement statistics, corrected reading",
         "fit": "§1.5 Linear calibration, corrected reading",
     }.items():
-        yield Case("workbook-" + name, title, OUT / f"workbook-{name}.txt")
+        folder = OUT if name in ("error", "fit") else SW
+        yield Case("workbook-" + name, title, folder / f"workbook-{name}.txt")
     yield Case(
         "treasure-island",
         "Остров сокровищ · Treasure Island (1988)",
@@ -258,7 +262,68 @@ LESSONS = {
 }
 
 
-def verify(case, text, screens):
+def check_curve(name, rows):
+    """Recompute the demo using the listings' approximate decimal logarithm."""
+    factors = [.3, .5, .7, .9, .991, .993, .995, .997, .999, 1,
+               1.001, 1.003, 1.005, 1.007, 1.009, 1.1, 1.3, 1.5]
+    points = {}
+    for row in rows:
+        for i, f, y in re.findall(r"(?<![.\d])(\d+)\s+(\d+\.\d{3})\s+(\d+\.\d+)", row):
+            points[int(i)] = float(f), float(y)
+    if set(points) != set(range(1, 19)):
+        return "missing curve points"
+
+    def lg(x):
+        return math.log(x) / 2.3
+
+    for i, f in enumerate(factors, 1):
+        if name == "workbook-redox":
+            e = 1.51 + .058 / 5 * lg(2**8)
+            if f < 1:
+                want = .77 + .058 * lg(f / (1 - f))
+            elif f == 1:
+                want = (.77 + 5 * e) / 6
+            else:
+                want = e + .058 / 5 * lg(f - 1)
+        elif name == "workbook-complex":
+            at_eq = 15.1 - lg(.002 / 1.04)
+            if f < 1:
+                want = -lg(.002 * (1 - f) / (1 + .04 * f))
+            elif f == 1:
+                want = at_eq / 2
+            else:
+                want = at_eq + lg(4 * (f - 1))
+        else:
+            want = 7
+            if f < 1:
+                want = -lg(.01 * (1 - f) / (1 + f))
+            elif f > 1:
+                want = 14 + lg(.005 * (f - 1))
+            if name == "workbook-base":
+                want = 14 - want
+        factor, value = points[i]
+        # Formatted output truncates to two or three decimal places.
+        unit = .01 if name in ("workbook-acid", "workbook-base") else .001
+        if factor != f or not -1e-5 <= want - value <= unit + 1e-5:
+            return f"point {i} expected {f}, {want}, got {points[i]}"
+    return ""
+
+
+def check_survey(paper):
+    rows = [line.split(":") for line in paper.splitlines() if re.match(r": +\d+ :", line)]
+    results = [(129, .767, 0), (112, .946, -.081), (130, 1.064, -.242),
+               (131, 1.190, -.519), (132, 1.089, -.786)]
+    if len(rows) != len(results):
+        return "missing station printout"
+    for row, (station, settlement, movement) in zip(rows, results):
+        if len(row) < 6 or [row[k].strip() for k in (1, 4, 5)] != [
+            str(station), f"{settlement:.3f}", f"{movement:.3f}"
+        ]:
+            return f"station {station} disagrees with table 22"
+    return ""
+
+
+def verify(case, text, screens, paper=""):
     """Return a discrepancy or an empty string. Never match a program literal in key echo."""
     name = case.name
     if name == "manual-power":
@@ -320,6 +385,16 @@ def verify(case, text, screens):
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
+    if name == "life":
+        rows = screens[-1]["rows"]
+        if "***" not in result or "2-E ПOKOЛEHИE" not in result or "OCTAHOB" not in result:
+            return "missing blinker generation or stop"
+        stars = [(i, j) for i, row in enumerate(rows) for j, c in enumerate(row) if c == "*"]
+        return "" if stars == [(i, 30) for i in (4, 5, 6)] else f"blinker {stars}"
+    if name in ("survey1", "survey2"):
+        return check_survey(paper) if result.endswith(":") else "survey did not finish"
+    if name in ("workbook-acid", "workbook-base", "workbook-redox", "workbook-complex"):
+        return check_curve(name, screens[-1]["rows"])
     if name == "treasure-island":
         rows = screens[-1]["rows"]
         if "OCTPOB COKPOBИЩ" not in result or not rows[0].startswith("*"):
@@ -516,7 +591,10 @@ def run(case):
     folder.mkdir(exist_ok=True, parents=True)
     trace = folder / "tail.csv"
     reads = folder / "reads.txt"
+    printer = folder / "device12.bin"
     for artifact in (
+        printer,
+        folder / "device12.txt",
         reads,
         trace,
         folder / "frames.bin",
@@ -538,6 +616,11 @@ def run(case):
     frame_file = folder / "frames.bin"
     env = dict(os.environ, ISKRA_FRAMES=str(frame_file), ISKRA_COVERAGE=str(reads))
     env.pop("ISKRA_TRACE", None)
+    env.pop("ISKRA_PRINTER", None)
+    if case.name in ("survey1", "survey2"):
+        env["ISKRA_PRINTER"] = str(printer)
+    if case.name == "life":
+        env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     try:
         proc = subprocess.run(
             command(), input=keys, capture_output=True, timeout=15, env=env
@@ -551,10 +634,14 @@ def run(case):
     (folder / "display.bin").write_bytes(raw)
     (folder / "console.txt").write_text(text)
     (folder / "screens.json").write_text(json.dumps(screens, ensure_ascii=False))
+    paper = ""
+    if printer.exists():
+        paper = display(printer.read_bytes()).replace("\n\r", "\n")
+        (folder / "device12.txt").write_text(paper)
     detail = (
         (stderr or f"runner exited {proc.returncode}")
         if proc.returncode
-        else verify(case, text, screens)
+        else verify(case, text, screens, paper)
     )
     status = "PASS"
     if proc.returncode and ERROR in text:
@@ -566,6 +653,7 @@ def run(case):
             case.name == "bottles" or detail == "no independent reference"
         ):
             status = "UNVERIFIED"
+        env.pop("ISKRA_PRINTER", None)
         env.pop("ISKRA_FRAMES")
         env.pop("ISKRA_COVERAGE")
         sent = min(len(screens), len(line_numbers))

@@ -86,7 +86,9 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     if (!cpu.keys.armed || code > 255 || (code & 127) >= ISKRA_RESET-1) return -1;
     press(code);
   }
-  if (code >= -2) end = cpu.instructions + (ram_bytes == 65536 ? 600000000 : 20000000);
+  /* Life computes an entire generation between display writes. */
+  if (code >= -2)
+    end = cpu.instructions + (ram_bytes == 65536 || stop_after ? 600000000 : 20000000);
   uint64_t limit = cpu.instructions + 200000;
   if (limit > end) limit = end;
   while (cpu.instructions < limit) {

@@ -139,6 +139,34 @@ restored["treasure-island"] = dict(
     expected="Move * to Ж in the lower right. Avoid mines (M), pirates (♦) and the edges. Seed 123 gives 19 visible mines after 20 placements.",
     corrections="We transcribed all 222 lines. We restored the assignment on line 14, closed HEX on 33 and used two-digit subroutine numbers. Lines 5–6 supply 63 right steps and 15 down steps after the initial control byte. The article reverses left and right. The program moves left on 4 and right on 6. The diamond approximates character 19 hex.",
 )
+restored["life"] = dict(
+    source="Е. Шушарина · Вычислительная техника, № 12 (1989), pp. 40–41 · 1989-12.djvu",
+    url="https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar",
+    ramKiB=8,
+    expected="Three cells across row 7 become a vertical line in column 31. The demo presses ОСТАН during generation 2.",
+    corrections="All 92 statements are present. We normalized STR and assignments, including line 50, and kept the two tests for М03. Use 8 KiB or more. In the editor, enter 1, column, row for each cell, then 2 ~1800 to run with a timed stop.",
+)
+for n, mode in [(1, "Enter both measured lengths."), (2, "Enter the first horizontal projection directly.")]:
+    restored[f"survey{n}"] = dict(
+        source="Mine surveying guidelines (1986) · Appendix 7, tables 20–22",
+        url="https://rags.ru/documents/prod/akt_forma/1/metod_27209.html",
+        printer=True,
+        expected=f"{mode} See the printer for five stations ending at 132 with settlement 1.089 and movement −0.786.",
+        corrections="We followed the prose for the 1Ш and 2Ш names. The scans appear reversed and the endings overlap or break off. We rebuilt the common print routine and used А38 for the final length. Inputs inferred from table 22 assume zero corrections. Some lengths and deformations differ in the last digit.",
+    )
+for key, page, expected, repair in [
+    ("acid", 189, "pH rises from 2.27 to 11.39.", "We paired the two output columns to prevent erasure. Enter 1 for indicators."),
+    ("base", 196, "pH falls from 11.72 to 2.60.", "We mirrored the acid routine, reversing pH and indicator comparisons. Enter 1 for indicators."),
+    ("redox", 202, "The iron and permanganate example gives 1.409 V at F = 1.", "We read the hydrogen terms as powers and used LN / 2.3 in both directions. The example uses illustrative potentials of 0.77 and 1.51 V."),
+    ("complex", 207, "The EDTA example displays pM 8.909 at F = 1.", "We used the pH register А04 and widened pM. Line 72 is uncertain. We retained its apparent excess volume term. The two logarithms 25.1 and 10 are illustrative."),
+]:
+    restored["workbook-" + key] = dict(
+        source=f"{book['source']}, p. {page}",
+        url=book["url"],
+        expected=expected + " The last reply selects 1 for screen or 2 for printer.",
+        corrections="Experimental OCR reconstruction. We shortened prompts and repaired operators and branch labels. " + repair + " For historical demonstration only.",
+    )
+
 programs = []
 for case in cases():
     if case.name in digests and case.name in restored:

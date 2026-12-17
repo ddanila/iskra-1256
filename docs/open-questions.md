@@ -55,11 +55,14 @@ addresses come from `make boot-progress` at the revisions named in the
 | 43 | F03 binary output | Appendix 681 pp. 89–91, 110 | F02 reads 40 and 50, F03 reaches the 22FF guard | Numeric packing and range checks missing | Trace the 22A2 and 22BA paths against known byte pairs |
 | 44 | Decimal fields | 2319, 2340 and §5.13.6 | Fixed and scientific examples round trip | Malformed input, truncated fields and unusual precisions | Compare raw strings and status on hardware |
 | 45 | Fractional loop limits | 20C0, p. 86 | Positive and negative steps stop at the expected values | Rounding close to equality | Compare sub-unit differences at each selected precision |
-| 46 | 1993 workbook Appendix I | §§1.1–1.5, OCR | Corrected statistics and fit sessions run. The OCR data imply a slope of 0.5144463, while the example states 0.508 | Four longer listings contain damaged formulae | Compare figures, operators and constants with page images |
+| 46 | 1993 workbook Appendix I | §§1.1–1.5, OCR | Corrected statistics and fit sessions run. The OCR data imply a slope of 0.5144463, while the example states 0.508 | Four titration sessions run with inferred operators and illustrative constants | Compare figures, operators and constants with page images |
 | 47 | 005-33 media | §8.6 and §2.4.3 | Logical 256-byte zones round trip | Audio missing, status and two-track encoding unverified | Obtain the original capture and 3.060.048 ТО |
 | 48 | Numeric cassette output | ВЫВОД А(,А01,1) | Count wrap reaches 22F1 | Exit and flush sequence unknown | Compare against a known numeric cassette |
 | 49 | Port engineering | РД 31.33.10-87 Appendix 2 | CRT run differs from Figure 4 | Ship parameters and expression transcription | Compare with another copy and reference output |
 | 50 | CRT 19 hex | Гангнус line 218 | Pirate marker | Shape and timing unverified | Capture an original БОСГИ screen |
+| 51 | Mine surveying | Appendix 7, tables 20–22 | First-series inputs appear reversed and both endings are damaged | Common printer tail and inferred observations | Find complete paper copies and the raw readings |
+| 52 | EDTA | Appendix I §1.3.1 line 72 | OCR leaves an excess volume in the logarithm | Units and signs after equivalence uncertain | Compare with a clear image and the derivation in chapter 7 |
+| 53 | Жизнь | № 12 (1989), pp. 40–41 | 4 KiB gives error 20, 8 KiB runs | Author’s RAM configuration unknown | Check an original machine with expansion |
 
 ## One capture that would settle several rows
 

@@ -1,5 +1,6 @@
-"""Regression sessions on the stock 4 KiB model, with no network dependency."""
+"""Regression sessions on the functional model, with no network dependency."""
 
+import os
 import subprocess
 import unittest
 from tempfile import TemporaryDirectory
@@ -32,6 +33,19 @@ class Compatibility(unittest.TestCase):
                         self.assertEqual(item["status"], "PARTIAL", item)
                     else:
                         self.assertEqual(item["status"], "PASS", item)
+
+    def test_curve_printers(self):
+        with TemporaryDirectory() as output:
+            for name in ("acid", "base", "redox", "complex"):
+                with self.subTest(name=name):
+                    path = suite.SW / f"workbook-{name}.txt"
+                    program = path.read_text().removesuffix("1\n")
+                    paper = Path(output) / name
+                    with patch.dict(os.environ, ISKRA_PRINTER=str(paper)):
+                        self.session(program + "2\n1\n1\n")
+                    rows = display(paper.read_bytes()).splitlines()
+                    self.assertEqual(suite.check_curve("workbook-" + name, rows), "")
+                    self.assertTrue(any("!" in row and "*" in row for row in rows))
 
     def test_echo_cannot_pass(self):
         case = suite.Case("factory-01", "")

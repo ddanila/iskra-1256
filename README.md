@@ -15,7 +15,7 @@ Play Пётр Гангнус’s 1988 magazine game with `make play PROGRAM=trea
 Enter `@06` to move right or `@02` to move down. See [cassettes and RAM](docs/media.md)
 and the [1987 port engineering probe](examples/mooring/README.md).
 
-Run `make compatibility` for the [stock 4 KiB software survey](docs/compatibility.md).
+Run `make compatibility` for the [software survey](docs/compatibility.md).
 Try `make play PROGRAM=library-03` to enter the vector product example
 from Д14, including its six inputs.
 
@@ -142,7 +142,7 @@ With WASI SDK 34 and Node installed, run
 `make check-browser WASI_CC=/path/to/wasi-sdk/bin/clang`.
 This builds the pinned C core with the guarded image and compares the
 browser screen and cursor with the native machine at every keyboard wait.
-The offline build includes 57 sessions. For the full 60-session DAC release,
+The offline build includes 64 sessions. For the full 67-session DAC release,
 prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993),
 run `make compatibility FETCH=1` for the community listing, then add
 `RESTORED=1` to the check-browser command. The exporter checks the three

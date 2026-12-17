@@ -6,6 +6,7 @@ from pathlib import Path
 import select
 import subprocess
 import sys
+import tempfile
 
 if __package__:
     from .functional import OUT
@@ -172,17 +173,21 @@ def main():
             path = (
                 OUT.parent.parent / "examples" / ("figure" + args.program[-2:] + ".txt")
             )
-        if args.program in ("bottles", "bottles-adapted") or (
-            args.program.startswith("workbook-")
-            and args.program.isascii()
-            and args.program[9:].isalpha()
-        ):
+        if args.program in ("bottles", "bottles-adapted", "workbook-error", "workbook-fit"):
             path = OUT.parent / "compatibility" / (args.program + ".txt")
         if not path.is_file():
             parser.error("program unavailable, see make software-index")
         initial = b"".join(encode(line) for line in path.read_text().splitlines())
+    env = os.environ.copy()
+    if args.program == "life":
+        env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
+    if args.program in ("survey1", "survey2"):
+        if "ISKRA_PRINTER" not in env:
+            folder = tempfile.mkdtemp(prefix=args.program + "-", dir=OUT)
+            env["ISKRA_PRINTER"] = str(Path(folder) / "device12.prn")
+        print("Printer output", env["ISKRA_PRINTER"], file=sys.stderr)
     with subprocess.Popen(
-        command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        command(), env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
     ) as cpu:
         if not sys.stdin.isatty():
             data, _ = cpu.communicate(
