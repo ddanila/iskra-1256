@@ -5,6 +5,8 @@ The functional model defaults to 4 KiB. Choose 4, 8, 16, 32, 48 or
 with the same firmware. The hardware-level model still represents the
 local board. No additional board wiring has been inferred.
 
+See [005-33 technical description, synthetic CRB audio and ROM replay](cassette.md) for the offline waveform tools and optional transport.
+
 ## Replaying a cassette
 
 DAC's **Memory & cassette** section loads a local .tap file on a cold
@@ -57,7 +59,8 @@ and the public folder API reported not_exists. Sinus described one
 channel. The [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
 §8.6 describes two tracks and four recording positions. A mono capture
 alone cannot identify the original format. Seek the unprocessed recording
-of both sides with channel separation and the drive manual 3.060.048 ТО.
+of both sides with channel separation. The [drive manual](cassette.md)
+identifies the base variant as CRB. Both public audio links still return 404.
 Preserve the audio independently and validate recovered zones against
 the file markers and a ROM load before cataloguing their contents.
 

@@ -58,7 +58,7 @@ def sequence_trials(good, jobs):
 
 def supported(name):
     kib, _, _, adc, tape, _ = CASES[name]["config"]
-    return kib <= 8 and adc != 2 and not tape
+    return kib <= 8 and adc != 2
 
 
 def select(singles, eligible):
@@ -101,7 +101,7 @@ def cold_check(rows):
 
 def execute(name, task, limit, engine, detail=0):
     item = CASES[name]
-    kib, rally, printer, adc, _, entry = item["config"]
+    kib, rally, printer, adc, tape, entry = item["config"]
     image = bytearray(ROM)
     for a, v in zip(task[::2], task[1::2]):
         image[a] = v
@@ -109,9 +109,12 @@ def execute(name, task, limit, engine, detail=0):
         Path("build/circuit/library-" + engine),
         *map(str, [0, rally, adc, kib, limit, detail, printer, entry]),
     ]
+    media = bytes.fromhex(item["tape"])
+    if tape:
+        cmd.append(str(len(media)))
     p = subprocess.run(
         cmd,
-        input=bytes(image) + VALID + item["keys"].encode(),
+        input=bytes(image) + VALID + media + item["keys"].encode(),
         check=False,
         capture_output=True,
         timeout=120,

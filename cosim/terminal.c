@@ -70,6 +70,13 @@ int main(int argc, char **argv) {
     bool ok = tape.length && !(tape.length % 256) && fgetc(f)==EOF && !ferror(f);
     if (fclose(f) || !ok) { fprintf(stderr,"Expected complete 256-byte zones up to 1 MiB\n"); return 2; }
   }
+  const char *model=getenv("ISKRA_TAPE_MODEL");
+  iskra_transport drive={.inserted=true,.protected_media=getenv("ISKRA_TAPE_PROTECT")!=NULL};
+  if (model && !strcmp(model,"transport")) tape.drive=&drive;
+  else if (model && strcmp(model,"instant")) {
+    fprintf(stderr,"Expected ISKRA_TAPE_MODEL=instant or transport\n");
+    return 2;
+  }
   if (input || output) m.tape = &tape;
   iskra_adc adc = {0};
   const char *capture = getenv("ISKRA_ADC");
@@ -302,6 +309,9 @@ int main(int argc, char **argv) {
   if (tail && trace)
     for (uint64_t i=count>HISTORY ? count-HISTORY : 0; i<count; ++i)
       record(trace,rom,recent[i % HISTORY]);
+  if (m.tape && tape.drive)
+    fprintf(stderr,"005-33 virtual_us=%" PRIu64 " starts=%u stops=%u position=%zu length=%zu\n",
+            drive.elapsed_us,drive.starts,drive.stops,tape.position,tape.length);
   if (!status && output && tape.length) {
     FILE *f = fopen(output,"wbx");
     if (!f) { perror(output); return 2; }

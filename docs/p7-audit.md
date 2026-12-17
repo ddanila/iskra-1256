@@ -77,9 +77,10 @@ not imply an electrical difference.
 ### Where the models disagree
 
 The 207 additional comparisons select a representative of each observed
-failure class per fragment, preferring short supported replays. 193
-match, seven require tape service beyond the circuit runner, and seven
-diverge. The comparisons stop at the recorded failure plus a short
+failure class per fragment, preferring short supported replays. 200
+match and seven diverge. One tape comparison from probe-263 and six
+from probe-275 now agree. Both engines use the same [logical drive](cassette.md)
+and compare its position, transfer state, partial writes and recorded bytes. The comparisons stop at the recorded failure plus a short
 margin or an earlier guard. A matching budget stop only verifies the
 bounded prefix.
 

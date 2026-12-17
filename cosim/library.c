@@ -1,6 +1,7 @@
 /* Compile separately. Neither run receives any state from its counterpart. */
 #include "adc.h"
 #include "isa.h"
+#include "cassette.h"
 #include "screen.h"
 #include <assert.h>
 #include <inttypes.h>
@@ -17,6 +18,8 @@
 
 static uint8_t rom[32768],valid[32768];
 static iskra_screen screen;
+static uint8_t medium[1024*1024];
+static iskra_tape tape={.capacity=sizeof medium};
 static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
 static bool collect, sites[16384];
@@ -105,6 +108,7 @@ static void run(unsigned kib) {
   iskra_observation obs;
   m.observe=&obs;
   m.printer=printer;
+  if(tape.data) m.tape=&tape;
   m.pc=entry;
   if(analog) m.adc=&adc;
   uint64_t last=0;
@@ -152,6 +156,10 @@ static void reply(void) {
     bool print=cmd>=8 && cmd<=10;
     r.status=(!cmd || cmd==4 || print) ? 2 : 0;
     if(print) emit(p.output,true);
+  } else if(tape.data && (p.device&127)==8) {
+    r.data=0;
+    r.valid_mask=255;
+    r.status=iskra_tape_command(&tape,cmd,p.output,&r.data);
   } else if(analog && p.device==32) {
     r.status=0; r.valid_mask=255;
     if(!cmd) r.status=2;
@@ -238,11 +246,16 @@ static void run(unsigned kib) {
 #endif
 
 int main(int argc,char **argv) {
-  if((argc!=7 && argc!=9) || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
-  if(argc==9) {
+  if((argc!=7 && argc!=9 && argc!=10) || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
+  if(argc>=9) {
     printer=atoi(argv[7]);
     entry=atoi(argv[8]);
     if(entry!=0 && entry!=256 && entry!=0x21f8) return 2;
+  }
+  if(argc==10) {
+    tape.length=strtoul(argv[9],NULL,10);
+    if(tape.length>sizeof medium || tape.length%256 || fread(medium,1,tape.length,stdin)!=tape.length) return 2;
+    tape.data=medium;
   }
   collect=getenv("ISKRA_SITES")!=NULL;
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
@@ -251,7 +264,7 @@ int main(int argc,char **argv) {
   iskra_screen_init(&screen);
   unsigned kib=atoi(argv[4]);
   run(kib);
-  if(argc==9) printf("A %u %016" PRIx64 "\n",retired,digest);
+  if(argc>=9) printf("A %u %016" PRIx64 "\n",retired,digest);
   for(unsigned i=0;i<kib*1024;i++) {
     if(!(i%64)) printf("M %u %04x ",retired,i);
 #ifdef REFERENCE
@@ -264,6 +277,12 @@ int main(int argc,char **argv) {
     else printf("??");
 #endif
     if(i%64==63) putchar('\n');
+  }
+  if(tape.data) {
+    printf("T %zu %zu %u %u %u %u ",tape.length,tape.position,tape.offset,tape.status,tape.reading,tape.writing);
+    for(size_t i=0;i<tape.length;i++) printf("%02x",medium[i]);
+    if(tape.writing) for(unsigned i=0;i<tape.offset;i++) printf("%02x",tape.buffer[i]);
+    puts("");
   }
   if(retired==limit) printf("S %u budget\n",retired);
   return ferror(stdout);

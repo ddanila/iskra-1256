@@ -76,7 +76,7 @@ PDF pages from one. Some scans include two printed pages.
 | 2 | 13 | System operating manual. §11 links setup to the factory diagnostics. |
 | [3](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3) | 23 | Processor, §12.3 initial setup and §14 failure symptoms. Matches the existing manual digest. |
 | [4](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=4) | 7 | 015-93-П memory interface, §§3.1–3.2 and 3.13–3.17. 4096 eight-bit words, inverted address and data, active-low call and reply, 450–550 ns reply delay. |
-| [5](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5) | 13 | 007-30, appendix 1 pp. 16–19. Key legends vary by execution. Matches the existing keyboard PDF. |
+| [5](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5) | 13 | 007-30, appendix 1 pp. 16–19. Key legends vary by execution. Matches the existing keyboard PDF. The alternate [DjVu](https://ru.djvu.online/file/7erjlkQ0PFdIe) (SHA-256 `295ef690f4474a9d5a886c1d9c481d8ae08b519735af13dceaffbfe403a4f846`) has the same 13 scans and is not duplicated here. |
 | 6 | 12 | 015-30 interface for DARO 1154 printing. Peripheral handshake reference. |
 | 7 | 27 | 015-12 interface for the Н306 plotter and coordinate equipment. |
 | 8 | 16 | Program library. Vector operations and quadratic equations supply later arithmetic cases. |

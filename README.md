@@ -131,6 +131,12 @@ Gitlinks record the exact revisions. Generated evidence stays in build/.
 Consult each upstream license and notice separately. No historical firmware
 or scanned manuals are bundled in this repository.
 
+## 005-33 cassette research
+
+[Record, inspect and recover synthetic CRB waveforms](docs/cassette.md).
+Run `make cassette-test` with NumPy installed for the seven ROM replays.
+Historical recording compatibility remains open.
+
 ## 007-30 keyboard
 
 `make keyprobe` uses the pinned C device to select address 01, arm a read

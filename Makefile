@@ -484,3 +484,20 @@ p7-audit-report: p7-audit-circuit firmware-listings
 	$(PYTHON) -m tools.p7_report
 
 test: $(AUDIT)/runner
+
+.PHONY: cassette-hdl cassette-test
+build/cassette/crb: cosim/crb.c $(CORE)/crb.h
+	mkdir -p build/cassette
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< -o $@
+
+cassette-hdl: build/cassette/crb
+	$(PYTHON) -c 'from pathlib import Path; import subprocess; Path("build/cassette/cells.bin").write_bytes(b"".join(subprocess.check_output(["$<","encode",o,p],input=bytes(range(256))) for o in ("msb","lsb") for p in ("even","odd")))'
+	iverilog -g2012 -Wall -s crb_check -o build/cassette/check rtl/crb.sv cosim/crb_check.sv
+	vvp build/cassette/check
+
+test: cassette-hdl
+
+CASSETTE_PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON))
+cassette-test: cassette-hdl functional
+	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_checks
+	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_replay
