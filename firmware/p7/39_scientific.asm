@@ -66,9 +66,9 @@ load_cell_44_into_b4:
     ST B4                     ; 3A12 ↑В
     SUBK 1                    ; 3A13 −К
     SUB B4                    ; 3A14 −В
-    ST [$72]                  ; 3A15 ↑Я
+    ST [editor_limit]         ; 3A15 ↑Я
     ADDK 1                    ; 3A17 +К
-    ST [$73]                  ; 3A18 ↑Я
+    ST [editor_minimum]       ; 3A18 ↑Я
     BANK                      ; 3A1A УСП
     CALL fill_editor_with_spaces ; 3A1B ПВ
     PAGE                      ; 3A1D УСМ
@@ -130,7 +130,7 @@ begin_load_08_into_bf:
 read_workspace_byte:
     ADD [workspace_offset]    ; 3A57 +Я
     ST A1                     ; 3A59 ↑А
-    CALL subtract_a1_from_cell_72 ; 3A5A ПВ
+    CALL check_editor_bounds  ; 3A5A ПВ
     ADD BE                    ; 3A5C +В
     PAGE                      ; 3A5D УСМ
     ADD [A1]                  ; 3A5E +(А)
@@ -275,7 +275,7 @@ invoke_subtract_b1_from_10:
     ADD B1                    ; 3AF4 +В
     ADDK.ST 1                 ; 3AF5 +К↑
     BANK                      ; 3AF6 УСП
-    CALL add_error_offset_28  ; 3AF7 ПВ
+    CALL report_function_workspace_overflow ; 3AF7 ПВ
 
 begin_decrement_pending_lines:
     CALL decrement_pending_lines ; 3AF9 ПВ
@@ -359,12 +359,12 @@ scientific_lookup_by_b5:
     ADD.L A2                  ; 3B5E +МА
     DISPATCH $3B              ; 3B5F ПК
     .byte lo(subtract_b1_from_08)  ; 3B61 dispatch offset
-    .byte lo(scientific_a2_low_case_01) ; 3B62 dispatch offset
+    .byte lo(adjust_and_lookup_result) ; 3B62 dispatch offset
     .byte lo(begin_load_bb_into_a2) ; 3B63 dispatch offset
     .byte lo(begin_lookup_by_b5_into_a1) ; 3B64 dispatch offset
     .byte lo(begin_lookup_by_b5_and_dispatch) ; 3B65 dispatch offset
-    .byte lo(scientific_a2_low_case_05) ; 3B66 dispatch offset
-    .byte lo(scientific_a2_low_case_06) ; 3B67 dispatch offset
+    .byte lo(test_a7_before_translation) ; 3B66 dispatch offset
+    .byte lo(translate_result_twice) ; 3B67 dispatch offset
     .byte lo(scientific_add_1)     ; 3B68 dispatch offset
     .byte lo(scientific_add_1)     ; 3B69 dispatch offset
 
@@ -389,11 +389,11 @@ invoke_begin_long_clear:
     .byte lo(add_7_via_ladder)     ; 3B77 dispatch offset
     .byte lo(add_9_via_ladder)     ; 3B78 dispatch offset
     .byte lo(subtract_b1_from_08)  ; 3B79 dispatch offset
-    .byte lo(scientific_case_07)   ; 3B7A dispatch offset
+    .byte lo(check_b5_threshold) ; 3B7A dispatch offset
     .byte lo(translate_b5_twice_then_lookup_by_a4) ; 3B7B dispatch offset
     .byte lo(begin_lookup_by_b5_into_a1) ; 3B7C dispatch offset
     .byte lo(begin_lookup_by_a4)   ; 3B7D dispatch offset
-    .byte lo(scientific_case_0b)   ; 3B7E dispatch offset
+    .byte lo(prepare_result_table_index) ; 3B7E dispatch offset
     .byte lo(begin_lookup_by_b5_then_increment_a4) ; 3B7F dispatch offset
     .byte lo(begin_increment_a4)   ; 3B80 dispatch offset
     .byte lo(invoke_begin_long_clear) ; 3B81 dispatch offset
@@ -443,14 +443,14 @@ repeat_add_l_a5:
     .byte lo(interpreter_multiply_path) ; 3B9A dispatch offset
     .byte lo(run_digit_selector)   ; 3B9B dispatch offset
     .byte lo(execute_division)     ; 3B9C dispatch offset
-    .byte lo(scientific_a5_low_case_05) ; 3B9D dispatch offset
-    .byte lo(scientific_a5_low_case_06) ; 3B9E dispatch offset
+    .byte lo(swap_decimal_result) ; 3B9D dispatch offset
+    .byte lo(evaluate_decimal_sequence) ; 3B9E dispatch offset
     .byte lo(run_sign_helper)      ; 3B9F dispatch offset
     .byte lo(interpreter_decimal_store_a0) ; 3BA0 dispatch offset
-    .byte lo(scientific_a5_low_case_09) ; 3BA1 dispatch offset
+    .byte lo(reset_index_and_select_digit) ; 3BA1 dispatch offset
     .byte lo(invoke_select_math_digit) ; 3BA2 dispatch offset
     .byte $FD                 ; 3BA3 unclassified
-    .byte lo(scientific_a5_low_case_0c) ; 3BA4 dispatch offset
+    .byte lo(set_decimal_control_flags) ; 3BA4 dispatch offset
 
 ; Traced
 invoke_copy_b3_and_reset_index:
@@ -459,7 +459,8 @@ invoke_copy_b3_and_reset_index:
     JMP scientific_lookup_by_b5 ; 3BA8 БП
 
 ; Traced | reads 5 addresses | writes $19,$3A
-scientific_case_07:
+; Dispatch $3B71 index $07
+check_b5_threshold:
     SUB B5                    ; 3BAA −В
     ADDI $E8                  ; 3BAB +С
     BW2 subtract_b1_from_07   ; 3BAD УП2
@@ -506,15 +507,18 @@ subtract_b1_from_07:
     JMP repeat_add_l_a5       ; 3BD4 БП
 
 ; Traced
-interpreter_a3_low_case_01:
+; Dispatch $1512 index $01
+subtract_b4_from_result:
     CALL scientific_subtract_b4 ; 3BD6 ПВ
 
 ; Traced
-interpreter_a3_low_case_02:
+; Dispatch $1512 index $02
+test_result_b4:
     CALL scientific_test_b4   ; 3BD8 ПВ
 
 ; Traced
-invoke_subtract_b7_from_b6:
+; observed · All four 9 op 3 runs reach this via $1512 with selector three. Division by zero exits earlier.
+process_binary_result:
     BANK                      ; 3BDA УСП
     CALL subtract_b7_from_b6  ; 3BDB ПВ
 
@@ -524,7 +528,8 @@ invoke_load_a4_into_b3:
     CALL load_a4_into_b3      ; 3BDE ПВ
 
 ; Traced
-interpreter_a3_low_case_06:
+; Dispatch $1512 index $06
+set_result_control_bits:
     CALL scientific_set_bits_c0 ; 3BE0 ПВ
 
 ; Traced
@@ -533,7 +538,8 @@ invoke_reload_power_operand:
     CALL reload_power_operand ; 3BE3 ПВ
 
 ; Traced
-scientific_a2_low_case_01:
+; Dispatch $3B5F index $01
+adjust_and_lookup_result:
     CALL scientific_add_bb    ; 3BE5 ПВ
 
 ; Traced
@@ -549,11 +555,13 @@ begin_lookup_by_b5_and_dispatch:
     CALL lookup_by_b5_and_dispatch ; 3BEB ПВ
 
 ; Traced
-scientific_a2_low_case_05:
+; Dispatch $3B5F index $05
+test_a7_before_translation:
     CALL scientific_test_a7   ; 3BED ПВ
 
 ; Traced
-scientific_a2_low_case_06:
+; Dispatch $3B5F index $06
+translate_result_twice:
     CALL scientific_set_bits_7e ; 3BEF ПВ
 
 ; Traced
@@ -565,7 +573,8 @@ begin_lookup_by_a4:
     CALL lookup_by_a4         ; 3BF3 ПВ
 
 ; Traced
-scientific_case_0b:
+; Dispatch $3B71 index $0B
+prepare_result_table_index:
     CALL store_adjusted_b5_in_a7 ; 3BF5 ПВ
 
 ; Traced
@@ -723,7 +732,7 @@ load_cell_61_into_expression_cell:
     ST [$60]                  ; 3C94 ↑Я
     CALL previous_byte_across_banks ; 3C96 ПВ
     ADD.L A5                  ; 3C98 +МА
-    ST [$72]                  ; 3C99 ↑Я
+    ST [operand_selector]     ; 3C99 ↑Я
     SUBK 3                    ; 3C9B −К
     ADD A5                    ; 3C9C +А
     BNW1 .st_cell_6b          ; 3C9D УП0
@@ -744,13 +753,13 @@ add_a1_into_b2:
 repeat_st_b2:
     ST B2                     ; 3CAD ↑В
     BANK                      ; 3CAE УСП
-    CALL compare_cell_72_with_1 ; 3CAF ПВ
+    CALL test_operand_selector ; 3CAF ПВ
 
 add_cell_83_into_a2:
     ADD [$83]                 ; 3CB1 +Я ?
     ST A2                     ; 3CB3 ↑А ?
     CALL grammar_subtract_1   ; 3CB4 ПВ ?
-    ADD [$72]                 ; 3CB6 +Я ?
+    ADD [operand_selector]    ; 3CB6 +Я ?
     DISPATCH $36              ; 3CB8 ПК ?
     .byte $D8, $D8, $DA, $DC, $DA ; 3CBA unclassified
 
@@ -855,33 +864,33 @@ load_bc_into_a7:
     CALL bias_cursor_by_minus_one ; 3D97 ПВ
     RET                       ; 3D99 ВВ
 
-; Traced | reads $1F,$2D | writes $39,$78
-load_a7_into_workspace_offset:
+; observed · Save A7 and BD before falling through to save A2 and B3
+save_cursor_and_registers:
     ADD A7                    ; 3D9A +А
     ST [workspace_offset]     ; 3D9B ↑Я
     ADD BD                    ; 3D9D +В
-    ST [$39]                  ; 3D9E ↑Я
+    ST [saved_cursor_page]    ; 3D9E ↑Я
 
-; Traced | reads $1A,$23 | writes $72,$73
-load_a2_into_cell_72:
+; observed · Save A2 and B3 for the duration of a nested operation
+save_a2_b3:
     ADD A2                    ; 3DA0 +А
-    ST [$72]                  ; 3DA1 ↑Я
+    ST [saved_a2]             ; 3DA1 ↑Я
     ADD B3                    ; 3DA3 +В
-    ST [$73]                  ; 3DA4 ↑Я
+    ST [saved_b3]             ; 3DA4 ↑Я
     RET                       ; 3DA6 ВВ
 
-; Traced | reads $39,$78 | writes $1F,$2D
-load_workspace_offset_into_a7:
+; observed · Restore A7 and BD before falling through to restore A2 and B3
+restore_cursor_and_registers:
     ADD [workspace_offset]    ; 3DA7 +Я
     ST A7                     ; 3DA9 ↑А
-    ADD [$39]                 ; 3DAA +Я
+    ADD [saved_cursor_page]   ; 3DAA +Я
     ST BD                     ; 3DAC ↑В
 
-; Traced | reads $72,$73 | writes $1A,$23
-load_cell_72_into_a2:
-    ADD [$72]                 ; 3DAD +Я
+; observed · Recover A2 and B3 from the same scratch pair
+restore_a2_b3:
+    ADD [saved_a2]            ; 3DAD +Я
     ST A2                     ; 3DAF ↑А
-    ADD [$73]                 ; 3DB0 +Я
+    ADD [saved_b3]            ; 3DB0 +Я
     ST B3                     ; 3DB2 ↑В
     RET                       ; 3DB3 ВВ
 

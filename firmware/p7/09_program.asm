@@ -105,18 +105,20 @@ program_add_position_low:
     BW1 begin_load_a5_into_a2 ; 0958 УП1
     ADD.H A5                  ; 095A +СА
     DISPATCH $09              ; 095B ПК
-    .byte lo(program_a5_high_case_00) ; 095D dispatch offset
-    .byte lo(program_a5_high_case_01) ; 095E dispatch offset
+    .byte lo(emit_token_and_restore_a3) ; 095D dispatch offset
+    .byte lo(classify_zero_low_digit) ; 095E dispatch offset
     .byte lo(begin_load_a5_into_a2) ; 095F dispatch offset
     .byte $EF, $78            ; 0960 unclassified
 
 ; Traced | reads $5A | writes $1B
-program_a5_high_case_00:
+; Dispatch $095B index $00
+emit_token_and_restore_a3:
     CALL process_table_character_with_a5 ; 0962 ПВ
     JMP load_cell_5a_into_a3  ; 0964 БП
 
 ; Traced | reads $1D,$5A | writes $1B
-program_a5_high_case_01:
+; Dispatch $095B index $01
+classify_zero_low_digit:
     SUB.L A5                  ; 0966 −МА
     BNW1 begin_load_a5_into_a2 ; 0967 УП0
     ADD A5                    ; 0969 +А ?
@@ -305,7 +307,7 @@ process_table_character_with_a5:
     ADD.L A2                  ; 0A71 +МА
     DISPATCH $0A              ; 0A72 ПК
     .byte $7A, $7A            ; 0A74 unclassified
-    .byte lo(program_a2_low_case_02) ; 0A76 dispatch offset
+    .byte lo(decode_token_parity) ; 0A76 dispatch offset
     .byte $7A, $7A, $AC, $09, $14, $B5, $25, $33 ; 0A77 unclassified
     .byte $A5, $69, $2D, $8F, $B5, $20, $1C, $2C ; 0A7F unclassified
     .byte $8C, $03, $7C, $2F, $E4, $31, $03, $D0 ; 0A87 unclassified
@@ -315,7 +317,8 @@ process_table_character_with_a5:
     .byte $7C, $0D, $6A, $2F, $E4 ; 0AA7 unclassified
 
 ; Traced | reads $1B,$1D | writes $1B,$1D
-program_a2_low_case_02:
+; Dispatch $0A72 index $02
+decode_token_parity:
     CALL previous_program_byte ; 0AAC ПВ
     ADD.L A5                  ; 0AAE +МА
     ST.L A3                   ; 0AAF ↑МА
@@ -415,13 +418,14 @@ program_add_low_a2:
     ADD.L A2                  ; 0B0D +МА
     ADDI $FA                  ; 0B0E +С
     DISPATCH $0B              ; 0B10 ПК
-    .byte lo(program_case_00)      ; 0B12 dispatch offset
+    .byte lo(process_token_preserving_a1) ; 0B12 dispatch offset
     .byte lo(invoke_retreat_cursor_two) ; 0B13 dispatch offset
     .byte lo(fetch_previous_into_a2_into_cell_34) ; 0B14 dispatch offset
-    .byte lo(program_case_03)      ; 0B15 dispatch offset
+    .byte lo(test_token_class) ; 0B15 dispatch offset
 
 ; Traced
-program_case_00:
+; Dispatch $0B10 index $00
+process_token_preserving_a1:
     CALL process_previous_preserving_a1 ; 0B16 ПВ
     RET                       ; 0B18 ВВ
 
@@ -460,7 +464,8 @@ process_editor_byte_with_2b:
     RET                       ; 0B3E ВВ
 
 ; Traced | reads $1A,$1D | writes $1A,$1D
-program_case_03:
+; Dispatch $0B10 index $03
+test_token_class:
     CALL previous_program_byte ; 0B3F ПВ
     SUB.H A5                  ; 0B41 −СА
     ADDK 1                    ; 0B42 +К
@@ -565,7 +570,7 @@ sum_a1_and_b5:
     ADD [$46]                 ; 0BB2 +Я
     SUB A1                    ; 0BB4 −А
     BW2 .add_a0               ; 0BB5 УП2
-    CALL add_error_offset_20  ; 0BB7 ПВ
+    CALL report_workspace_overflow ; 0BB7 ПВ
 
 .add_a0:
     ADD A0                    ; 0BB9 +А
@@ -618,7 +623,7 @@ mask_b3_with_3f:
     ST B3                     ; 0BD5 ↑В
     ADD B3                    ; 0BD6 +В
     SUBK 3                    ; 0BD7 −К
-    BW2 raise_error_22        ; 0BD8 УП2
+    BW2 reject_byte_operand_range ; 0BD8 УП2
     ADD A1                    ; 0BDA +А
     SUBK.ST 1                 ; 0BDB −К↑
     ADD B3                    ; 0BDC +В
@@ -658,8 +663,8 @@ copy_via_a1_high_to_cell_07:
     ST A1                     ; 0BFC ↑А
     RET                       ; 0BFD ВВ
 
-raise_error_22:
-    CALL add_error_offset_22  ; 0BFE ПВ ?
+reject_byte_operand_range:
+    CALL report_byte_operand_range ; 0BFE ПВ ?
 
 .org $0C00
 
@@ -706,7 +711,7 @@ test_remaining_characters:
     SUB B5                    ; 0C2E −В
     BW2 load_expression_cell_into_a5 ; 0C2F УП2
     CALL save_b4_load_editor_value ; 0C31 ПВ
-    CALL increment_b4         ; 0C33 ПВ
+    CALL next_key_expansion_char ; 0C33 ПВ
     CALL save_editor_value_restore_b4 ; 0C35 ПВ
     JMP add_h_a5              ; 0C37 БП
 
@@ -745,11 +750,11 @@ sub_a5:
     SUBK 1                    ; 0C5F −К
     DISPATCH $0C              ; 0C60 ПК
     .byte lo(begin_finish_editor_dispatch) ; 0C62 dispatch offset
-    .byte lo(program_case_01)      ; 0C63 dispatch offset
+    .byte lo(convert_remaining_line_number) ; 0C63 dispatch offset
     .byte $0C, $2E, $0C, $0C, $0C ; 0C64 unclassified
-    .byte lo(program_case_07)      ; 0C69 dispatch offset
+    .byte lo(restore_editor_start_and_prompt) ; 0C69 dispatch offset
     .byte $0C                 ; 0C6A unclassified
-    .byte lo(program_case_09)      ; 0C6B dispatch offset
+    .byte lo(check_deletion_span) ; 0C6B dispatch offset
     .byte $0C, $0C, $0C, $0C  ; 0C6C unclassified
     .byte lo(begin_subtract_b2_from_a1) ; 0C70 dispatch offset
 
@@ -759,9 +764,9 @@ sub_a5:
     DISPATCH $0C              ; 0C74 ПК
     .byte lo(program_move_editor_index_forward) ; 0C76 dispatch offset
     .byte lo(program_move_editor_index_back) ; 0C77 dispatch offset
-    .byte lo(program_case_02)      ; 0C78 dispatch offset
+    .byte lo(move_editor_text_backward) ; 0C78 dispatch offset
     .byte lo(load_cell_45_into_b0) ; 0C79 dispatch offset
-    .byte lo(program_case_04)      ; 0C7A dispatch offset
+    .byte lo(move_editor_text_forward) ; 0C7A dispatch offset
     .byte $97                 ; 0C7B unclassified
 
 ; Traced | reads $19,$1D,$25,$53
@@ -775,7 +780,8 @@ program_move_editor_index_back:
     JMP test_remaining_characters ; 0C82 БП
 
 ; Traced | reads 5 addresses | writes $20
-program_case_02:
+; Dispatch $0C74 index $02
+move_editor_text_backward:
     ADD [$45]                 ; 0C84 +Я
     ST B0                     ; 0C86 ↑В
     CALL repeat_backward_move ; 0C87 ПВ
@@ -791,7 +797,8 @@ repeat_repeat_forward_move:
     JMP test_remaining_characters ; 0C90 БП
 
 ; Traced | reads $19,$1D,$25,$53 | writes $20
-program_case_04:
+; Dispatch $0C74 index $04
+move_editor_text_forward:
     SUBK 1                    ; 0C92 −К
     SUB A1                    ; 0C93 −А
     ST B0                     ; 0C94 ↑В
@@ -799,13 +806,15 @@ program_case_04:
     .byte $24, $45, $68, $44, $C0, $2F, $8E ; 0C97 unclassified
 
 ; Traced
-program_case_07:
+; Dispatch $0C60 index $07
+restore_editor_start_and_prompt:
     CALL subtract_b2_from_a1  ; 0C9E ПВ
     CALL load_saved_start_into_b0 ; 0CA0 ПВ
     CALL enter_prompt         ; 0CA2 ПВ
 
 ; Traced | reads 6 addresses | writes $19,$24,$52
-program_case_01:
+; Dispatch $0C60 index $01
+convert_remaining_line_number:
     ADD B2                    ; 0CA4 +В
     ADDK 1                    ; 0CA5 +К
     SUBK 1                    ; 0CA6 −К
@@ -821,7 +830,8 @@ program_case_01:
     JMP test_remaining_characters ; 0CB4 БП
 
 ; Traced | reads 6 addresses | writes $19,$21,$22
-program_case_09:
+; Dispatch $0C60 index $09
+check_deletion_span:
     ADD B2                    ; 0CB6 +В
     SUB A1                    ; 0CB7 −А
     BW2 test_remaining_characters ; 0CB8 УП2
@@ -977,12 +987,12 @@ program_add_a2:
     ST A2                     ; 0D58 ↑А
     ADD.H A5                  ; 0D59 +СА
     XORI $06                  ; 0D5A ДС
-    BW1 .invoke_editor_add_high_a2 ; 0D5C УП1
+    BW1 .invoke_emit_indexed_token ; 0D5C УП1
     CALL begin_mask_a2_with_f8 ; 0D5E ПВ
     RET                       ; 0D60 ВВ
 
-.invoke_editor_add_high_a2:
-    CALL editor_add_high_a2   ; 0D61 ПВ
+.invoke_emit_indexed_token:
+    CALL emit_indexed_token   ; 0D61 ПВ
     RET                       ; 0D63 ВВ
 
 repeat_add_cell_11:
@@ -1108,7 +1118,7 @@ save_b4_then_subk_1:
     ADD [$3F]                 ; 0DDC +Я
     SUB B4                    ; 0DDE −В
     BW2 .add_b9               ; 0DDF УП2
-    CALL add_error_offset_18  ; 0DE1 ПВ ?
+    CALL report_string_index_range ; 0DE1 ПВ ?
 
 .add_b9:
     ADD B9                    ; 0DE3 +В
@@ -1188,10 +1198,10 @@ dispatch_program_nibble:
     DISPATCH $0E              ; 0E24 ПК
     .byte lo(program_add_low_a5)   ; 0E26 dispatch offset
     .byte lo(check_program_low_nibble) ; 0E27 dispatch offset
-    .byte lo(program_a5_high_case_02) ; 0E28 dispatch offset
-    .byte lo(program_a5_high_case_03) ; 0E29 dispatch offset
+    .byte lo(adjust_and_dispatch_low_digit) ; 0E28 dispatch offset
+    .byte lo(match_token_32_or_33) ; 0E29 dispatch offset
     .byte lo(dispatch_by_a5_low)   ; 0E2A dispatch offset
-    .byte lo(program_a5_high_case_05) ; 0E2B dispatch offset
+    .byte lo(mark_four_at_line_position) ; 0E2B dispatch offset
     .byte lo(dispatch_program_nibble) ; 0E2C dispatch offset
     .byte lo(dispatch_program_nibble) ; 0E2D dispatch offset
     .byte lo(dispatch_program_nibble) ; 0E2E dispatch offset
@@ -1211,17 +1221,18 @@ program_add_low_a5:
     ADD.L A5                  ; 0E3A +МА
     DISPATCH $0E              ; 0E3B ПК
     .byte $51, $4D            ; 0E3D unclassified
-    .byte lo(program_a5_low_case_02) ; 0E3F dispatch offset
+    .byte lo(test_token_flag_four) ; 0E3F dispatch offset
     .byte $51, $4D, $62       ; 0E40 unclassified
     .byte lo(program_bias_cursor_by_minus_one) ; 0E43 dispatch offset
     .byte lo(begin_retreat_cursor_two) ; 0E44 dispatch offset
-    .byte lo(program_a5_low_case_08) ; 0E45 dispatch offset
-    .byte lo(program_a5_low_case_09) ; 0E46 dispatch offset
+    .byte lo(retreat_and_mark_one) ; 0E45 dispatch offset
+    .byte lo(fetch_decimal_and_mark_line) ; 0E46 dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0E47 dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0E48 dispatch offset
 
 ; Traced
-program_a5_low_case_09:
+; Dispatch $0E3B index $09
+fetch_decimal_and_mark_line:
     CALL decimal_previous_program_byte ; 0E49 ПВ
     JMP save_line_position    ; 0E4B БП
     .byte $12, $BF, $2F, $F7, $09, $14, $B5, $20 ; 0E4D unclassified
@@ -1229,7 +1240,8 @@ program_a5_low_case_09:
     .byte $EB, $2C, $EA, $2F, $E6 ; 0E5D unclassified
 
 ; Traced | reads $1D
-program_a5_low_case_02:
+; Dispatch $0E3B index $02
+test_token_flag_four:
     CALL previous_program_byte ; 0E62 ПВ
     ADD A5                    ; 0E64 +А
     ANDI $04                  ; 0E65 ∧
@@ -1245,7 +1257,7 @@ program_a5_low_case_02:
 .mask_a5_with_01:
     ADD A5                    ; 0E72 +А
     ANDI $01                  ; 0E73 ∧
-    BW1 program_a5_low_case_01 ; 0E75 УП1
+    BW1 retreat_twice_and_mark_line ; 0E75 УП1
     JMP program_retreat_cursor_three ; 0E77 БП
 
 repeat_subtract_4_via_ladder:
@@ -1257,7 +1269,8 @@ repeat_previous_program_byte_then_add_a7:
     JMP dispatch_program_nibble ; 0E7F БП
 
 ; Traced
-program_a5_low_case_03:
+; Dispatch $0EAD index $03
+retreat_and_decode_nibble:
     CALL bias_cursor_by_minus_one ; 0E81 ПВ
     JMP dispatch_program_nibble ; 0E83 БП
 
@@ -1290,19 +1303,21 @@ match_program_slash:
     JMP save_line_position    ; 0EA6 БП
 
 ; Traced | reads $1D | writes $1D
-program_a5_high_case_02:
+; Dispatch $0E24 index $02
+adjust_and_dispatch_low_digit:
     ADD.L A5                  ; 0EA8 +МА
     ADDK.ST 4                 ; 0EA9 +К↑
     BNW1 dispatch_program_nibble ; 0EAA УП0
     ADD.L A5                  ; 0EAC +МА
     DISPATCH $0E              ; 0EAD ПК
-    .byte lo(program_a5_low_case_00) ; 0EAF dispatch offset
+    .byte lo(retreat_and_mark_three) ; 0EAF dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0EB0 dispatch offset
     .byte lo(match_program_slash)  ; 0EB1 dispatch offset
-    .byte lo(program_a5_low_case_03) ; 0EB2 dispatch offset
+    .byte lo(retreat_and_decode_nibble) ; 0EB2 dispatch offset
 
 ; Traced
-program_a5_high_case_03:
+; Dispatch $0E24 index $03
+match_token_32_or_33:
     CALL compare_a5_with_32   ; 0EB3 ПВ
     BW1 repeat_previous_program_byte_then_add_a7 ; 0EB5 УП1
     CALL compare_a5_with_33   ; 0EB7 ПВ
@@ -1310,13 +1325,15 @@ program_a5_high_case_03:
     JMP dispatch_program_nibble ; 0EBB БП
 
 ; Traced
-program_a5_low_case_00:
+; Dispatch $0EAD index $00
+retreat_and_mark_three:
     CALL bias_cursor_by_minus_one ; 0EBD ПВ
     ADDK 3                    ; 0EBF +К
     JMP save_line_position    ; 0EC0 БП
 
 ; Traced
-program_a5_low_case_08:
+; Dispatch $0E3B index $08
+retreat_and_mark_one:
     CALL begin_bias_cursor_by_minus_one ; 0EC2 ПВ
     ADDK 1                    ; 0EC4 +К
     JMP save_line_position    ; 0EC5 БП
@@ -1332,7 +1349,7 @@ dispatch_by_a5_low:
     ADD.L A5                  ; 0ECC +МА
     DISPATCH $0E              ; 0ECD ПК
     .byte lo(find_code_33)         ; 0ECF dispatch offset
-    .byte lo(program_a5_low_case_01) ; 0ED0 dispatch offset
+    .byte lo(retreat_twice_and_mark_line) ; 0ED0 dispatch offset
     .byte lo(program_subtract_5_via_ladder) ; 0ED1 dispatch offset
     .byte lo(program_subtract_5_via_ladder) ; 0ED2 dispatch offset
     .byte $EA                 ; 0ED3 unclassified
@@ -1355,7 +1372,8 @@ program_retreat_cursor_three:
     JMP save_line_position    ; 0EE4 БП
 
 ; Traced
-program_a5_low_case_01:
+; Dispatch $0ECD index $01
+retreat_twice_and_mark_line:
     CALL retreat_cursor_two   ; 0EE6 ПВ
     JMP save_line_position    ; 0EE8 БП
 
@@ -1370,7 +1388,8 @@ program_subtract_5_via_ladder:
     JMP save_line_position    ; 0EF0 БП
 
 ; Traced
-program_a5_high_case_05:
+; Dispatch $0E24 index $05
+mark_four_at_line_position:
     ADDK 4                    ; 0EF2 +К
     JMP save_line_position    ; 0EF3 БП
     .byte $8D, $58            ; 0EF5 unclassified
@@ -1408,16 +1427,17 @@ resume_ori_06:
     BW1 resume_addi_f6        ; 0F11 УП1
     ADD.L A3                  ; 0F13 +МА
     DISPATCH $0F              ; 0F14 ПК
-    .byte lo(program_a3_low_case_00) ; 0F16 dispatch offset
-    .byte lo(program_a3_low_case_01) ; 0F17 dispatch offset
+    .byte lo(initialize_token_counter) ; 0F16 dispatch offset
+    .byte lo(count_zero_low_digits) ; 0F17 dispatch offset
     .byte lo(increment_cell_33)    ; 0F18 dispatch offset
-    .byte lo(program_a3_low_case_03) ; 0F19 dispatch offset
+    .byte lo(toggle_position_parity) ; 0F19 dispatch offset
     .byte lo(copy_a5_low_to_a4_low) ; 0F1A dispatch offset
     .byte lo(copy_a4_low_to_a1_high) ; 0F1B dispatch offset
     .byte $FC                 ; 0F1C unclassified
 
 ; Traced | reads 9 addresses | writes 7 addresses
-program_a3_low_case_00:
+; Dispatch $0F14 index $00
+initialize_token_counter:
     ST B3                     ; 0F1D ↑В
     SUB.L A5                  ; 0F1E −МА
     BNW1 st_cell_33           ; 0F1F УП0
@@ -1437,10 +1457,11 @@ st_cell_33:
 
 program_st_l_a3:
     ST.L A3                   ; 0F2B ↑МА
-    JMP program_a3_low_case_03 ; 0F2C БП
+    JMP toggle_position_parity ; 0F2C БП
 
 ; Traced | reads 9 addresses | writes 7 addresses
-program_a3_low_case_01:
+; Dispatch $0F14 index $01
+count_zero_low_digits:
     SUB.L A5                  ; 0F2E −МА
     BW1 .add_cell_33          ; 0F2F УП1
     ADDK 3                    ; 0F31 +К
@@ -1457,7 +1478,8 @@ increment_cell_33:
     ADDK.ST 1                 ; 0F3B +К↑
 
 ; Traced | reads 9 addresses | writes 12 addresses
-program_a3_low_case_03:
+; Dispatch $0F14 index $03
+toggle_position_parity:
     PAGE                      ; 0F3C УСМ
     ADD [position_low]        ; 0F3D +Я
     XORI $01                  ; 0F3F ДС
@@ -1467,7 +1489,7 @@ program_a3_low_case_03:
     SUBK.ST 1                 ; 0F46 −К↑
     ADD A0                    ; 0F47 +А
     XORI $09                  ; 0F48 ДС
-    BW1 raise_error_29        ; 0F4A УП1
+    BW1 reject_invalid_constant ; 0F4A УП1
     ADD.L A5                  ; 0F4C +МА
     ST.H [A0]                 ; 0F4D ↑С(А)
     SUB.L A5                  ; 0F4E −МА
@@ -1586,7 +1608,7 @@ mask_b3_with_40:
     ADD A4                    ; 0FC1 +А
     ANDI $C0                  ; 0FC2 ∧
     XORI $40                  ; 0FC4 ДС
-    BW1 raise_error_26        ; 0FC6 УП1
+    BW1 reject_exponent_overflow ; 0FC6 УП1
     ADD A4                    ; 0FC8 +А
     ANDI $7F                  ; 0FC9 ∧
     ST A4                     ; 0FCB ↑А
@@ -1640,8 +1662,8 @@ load_cell_31_into_a1:
     CALL save_a5_then_compare_a0_with_a1 ; 0FF9 ПВ
     RET                       ; 0FFB ВВ
 
-raise_error_29:
-    CALL add_error_offset_29  ; 0FFC ПВ ?
+reject_invalid_constant:
+    CALL report_invalid_constant ; 0FFC ПВ ?
 
-raise_error_26:
-    CALL add_error_offset_26  ; 0FFE ПВ ?
+reject_exponent_overflow:
+    CALL report_exponent_overflow ; 0FFE ПВ ?

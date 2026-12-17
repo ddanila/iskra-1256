@@ -30,6 +30,7 @@ def tests(data):
         "list-line": ["#9+3=>А00", "ЛИСТ"],
         "text": ['#ПЕЧАТЬ("ABC",)', "СЧЕТ"],
         "text2": ['#ПЕЧАТЬ("ABD",)', "СЧЕТ"],
+        "empty-tape": ["ВЫВОДП(,)"],
         "tape-save": ["#9+3=>А00", "ВЫВОДП(,)"],
         "tape-load": ["ВВОДП(,)", "СЧЕТ"],
         **{
@@ -81,19 +82,22 @@ def tests(data):
             )
 
 
-def run(job):
+def run(job, journey=None):
     image, item, group = job
     root = OUT / image
     name = group + "-" + item["id"]
     folder = Path("build/trainer" if image == "trainer" else "build/functional")
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env.update(
+        ISKRA_ENTRIES=str(root / (name + ".entries")),
         ISKRA_INVOCATIONS=str(root / (name + ".calls")),
         ISKRA_SEMANTIC=str(root / name),
         ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),
         ISKRA_LONG_RUN="1",
         ISKRA_PRINTER=str(root / (name + ".paper")),
     )
+    if journey is not None:
+        env["ISKRA_JOURNEY"] = str(journey)
     if image == "trainer":
         env["ISKRA_TRAINER"] = "1"
     if item.get("rally"):

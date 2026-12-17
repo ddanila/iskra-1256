@@ -3,7 +3,8 @@
 .org $3C00
 
 ; Traced
-expressions_a5_low_case_00:
+; Dispatch $39B7 index $00
+bias_expression_and_dispatch:
     CALL expressions_add_7e   ; 3C00 ПВ
 
 fortran_dispatch_page_39:
@@ -11,7 +12,8 @@ fortran_dispatch_page_39:
     .byte lo(fetch_pair_66_into_a5) ; 3C04 dispatch offset
 
 ; Traced | reads $38
-expressions_a5_low_case_01:
+; Dispatch $39B7 index $01
+check_workspace_before_decode:
     ADD [$38]                 ; 3C05 +Я
     SUBK 1                    ; 3C07 −К
     BW2 fortran_dispatch_page_39 ; 3C08 УП2
@@ -95,7 +97,7 @@ copy_pointer_with_4b:
     ADDK 1                    ; 3C90 +К
     ST [$49]                  ; 3C91 ↑Я
     DISPATCH $38              ; 3C93 ПК
-    .byte lo(fortran_case_00)      ; 3C95 dispatch offset
+    .byte lo(prepare_line_output) ; 3C95 dispatch offset
     .byte $23, $74, $01, $75, $23, $70, $01, $75 ; 3C96 unclassified
     .byte $23, $52, $00, $38, $23, $75, $08, $17 ; 3C9E unclassified
     .byte $2F, $02            ; 3CA6 unclassified
@@ -124,11 +126,12 @@ fortran_add_1:
 ; Traced
 dispatch_to_page_3f:
     DISPATCH $3F              ; 3CC5 ПК
-    .byte lo(to_page_3f_case_00)   ; 3CC7 dispatch offset
+    .byte lo(pop_stack_pointer) ; 3CC7 dispatch offset
     .byte lo(begin_copy_pointer_three_to_eight) ; 3CC8 dispatch offset
 
 ; Traced | reads $3C,$42
-expressions_a5_low_case_0e:
+; Dispatch $39B7 index $0E
+adjust_expression_workspace:
     CALL expressions_add_cell_58 ; 3CC9 ПВ
     ADD [$3C]                 ; 3CCB +Я
     SUBK 1                    ; 3CCD −К

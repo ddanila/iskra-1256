@@ -9,7 +9,7 @@ invoke_load_cell_6e_into_b2:
     SUBK 1                    ; 1803 −К
     ADD [$66]                 ; 1804 +Я
     BW2 begin_set_transfer_mode_one ; 1806 УП2
-    CALL report_error_one     ; 1808 ПВ
+    CALL report_syntax        ; 1808 ПВ
     BANK                      ; 180A УСП
     CALL warm_prompt          ; 180B ПВ
 
@@ -41,13 +41,14 @@ test_cursor_page_one_and_test_w1:
     BW1 acknowledge_and_count_keys ; 181A УП1
     ADD.L A4                  ; 181C +МА
     DISPATCH $18              ; 181D ПК
-    .byte lo(input_a4_low_case_00) ; 181F dispatch offset
+    .byte lo(save_input_state_and_poll) ; 181F dispatch offset
     .byte $27                 ; 1820 unclassified
     .byte lo(prepare_keyboard_poll) ; 1821 dispatch offset
     .byte lo(prepare_keyboard_poll) ; 1822 dispatch offset
 
 ; Traced
-input_a4_low_case_00:
+; Dispatch $181D index $00
+save_input_state_and_poll:
     CALL load_b2_into_cell_32 ; 1823 ПВ
     JMP prepare_keyboard_poll ; 1825 БП
     .byte $44, $2E, $2E, $1A, $45, $2F, $30, $1A ; 1827 unclassified
@@ -77,7 +78,7 @@ begin_restore_and_save_cursor:
     DISPATCH $18              ; 1840 ПК
     .byte lo(invoke_end_check)     ; 1842 dispatch offset
     .byte lo(keyboard_poll)        ; 1843 dispatch offset
-    .byte lo(input_a3_high_case_02) ; 1844 dispatch offset
+    .byte lo(prepare_reverse_input_cursor) ; 1844 dispatch offset
 
 ; Traced
 invoke_end_check:
@@ -85,7 +86,8 @@ invoke_end_check:
     CALL end_check            ; 1846 ПВ
 
 ; Traced | reads $1B,$1D,$1F,$7E | writes $18,$1F,$2D | devices $00,$01,$09
-input_a3_high_case_02:
+; Dispatch $1840 index $02
+prepare_reverse_input_cursor:
     CALL invoke_previous_byte_across_banks ; 1848 ПВ
     PAGE                      ; 184A УСМ ?
 
@@ -214,7 +216,7 @@ input_previous_program_byte:
     CALL previous_program_byte_then_add_h_a5 ; 18C6 ПВ
     BW2 .sub_b2               ; 18C8 УП2
     SUB B2                    ; 18CA −В ?
-    BW2 resume_raise_error_22 ; 18CB УП2 ?
+    BW2 abort_byte_operand_range ; 18CB УП2 ?
     ADD BE                    ; 18CD +В ?
     ST [A2]                   ; 18CE ↑(А) ?
     CALL load_be_into_a1      ; 18CF ПВ ?
@@ -256,8 +258,8 @@ input_previous_program_byte:
 begin_set_transfer_mode_one:
     CALL set_transfer_mode_one ; 18F7 ПВ ?
 
-resume_raise_error_22:
-    CALL add_error_offset_22  ; 18F9 ПВ ?
+abort_byte_operand_range:
+    CALL report_byte_operand_range ; 18F9 ПВ ?
 
 ; Traced
 invoke_count_delete:
@@ -296,7 +298,7 @@ fetch_pair_and_dispatch:
     DISPATCH $19              ; 1913 ПК
     .byte lo(load_a5_into_cell_3d) ; 1915 dispatch offset
     .byte lo(load_a5_into_cell_49) ; 1916 dispatch offset
-    .byte lo(input_a0_case_02)     ; 1917 dispatch offset
+    .byte lo(test_input_digit_range) ; 1917 dispatch offset
     .byte lo(load_a5_into_cell_40) ; 1918 dispatch offset
     .byte $8A, $94, $99, $A3, $AA, $AF, $B9, $BE ; 1919 unclassified
     .byte lo(load_a5_into_cell_64) ; 1921 dispatch offset
@@ -316,7 +318,8 @@ load_a5_into_cell_3d:
     JMP resume_test_cursor_page_one_and_test_w1 ; 1931 БП
 
 ; Traced | reads $1B,$1D | writes $1C,$21,$3E
-input_a0_case_02:
+; Dispatch $1913 index $02
+test_input_digit_range:
     SUB A5                    ; 1933 −А
     BW2 .add_a5               ; 1934 УП2
     SUB A5                    ; 1936 −А
@@ -333,9 +336,9 @@ input_a0_case_02:
     .byte lo(add_4_via_ladder)     ; 1945 dispatch offset
     .byte lo(add_4_via_ladder)     ; 1946 dispatch offset
     .byte $4D                 ; 1947 unclassified
-    .byte lo(input_a5_case_08)     ; 1948 dispatch offset
+    .byte lo(select_input_mode_three) ; 1948 dispatch offset
     .byte $4E                 ; 1949 unclassified
-    .byte lo(input_a5_case_0a)     ; 194A dispatch offset
+    .byte lo(select_input_mode_two) ; 194A dispatch offset
 
 ; observed · Enter the B1 selector ladder five increments before the store
 add_five_to_b1_selector:
@@ -346,11 +349,13 @@ add_4_via_ladder:
     ADDK 1                    ; 194C +К
 
 ; Traced
-input_a5_case_08:
+; Dispatch $193E index $08
+select_input_mode_three:
     ADDK 1                    ; 194D +К
 
 ; Traced | reads $1B,$1D | writes $1C,$21,$3E
-input_a5_case_0a:
+; Dispatch $193E index $0A
+select_input_mode_two:
     ADDK 1                    ; 194E +К
 
 add_1_into_b1:
@@ -431,7 +436,7 @@ resume_test_cursor_page_one_and_test_w1:
 
 ; observed · Compare the page offsets then save the position
 compare_and_save_editor_position:
-    CALL begin_subtract_bd_from_ba ; 19D7 ПВ
+    CALL require_program      ; 19D7 ПВ
     CALL begin_save_program_position ; 19D9 ПВ
     RET                       ; 19DB ВВ
 
@@ -458,7 +463,7 @@ select_io_device_with_a5:
 keyboard_data:
     IO                        ; 19EC Вызов
     ANDI $02                  ; 19ED ∧
-    BW1 .raise_error_44       ; 19EF УП1
+    BW1 .reject_device_failure ; 19EF УП1
     ADD A5                    ; 19F1 +А
     ST A0                     ; 19F2 ↑А
     CALL previous_program_byte ; 19F3 ПВ
@@ -469,6 +474,6 @@ keyboard_data:
     ST [A5]                   ; 19FA ↑(А)
     CALL add_three_to_input_mode ; 19FB ПВ
 
-.raise_error_44:
-    CALL add_error_offset_44  ; 19FD ПВ ?
+.reject_device_failure:
+    CALL report_device_failure ; 19FD ПВ ?
     .byte $00                 ; 19FF unclassified

@@ -203,7 +203,7 @@ finish_arithmetic:
     ADD B2                    ; 16C4 +В
     ANDI $C0                  ; 16C5 ∧
     ST A1                     ; 16C7 ↑А
-    BW1 begin_add_error_offset_26 ; 16C8 УП1
+    BW1 fail_exponent_overflow ; 16C8 УП1
     ADD A1                    ; 16CA +А
     ADD A1                    ; 16CB +А
     BW2 add_b2                ; 16CC УП2
@@ -261,8 +261,8 @@ restore_work_position:
     ST cursor_page            ; 16FC ↑В
     RET                       ; 16FD ВВ
 
-begin_add_error_offset_26:
-    CALL add_error_offset_26  ; 16FE ПВ ?
+fail_exponent_overflow:
+    CALL report_exponent_overflow ; 16FE ПВ ?
 
 .org $1700
     .byte $08                 ; 1700 lookup
@@ -417,7 +417,8 @@ sum_a0_and_a0:
     ADD B3                    ; 178A +В
     SUB [A0]                  ; 178B −(А)
 
-add_via_a0:
+; observed · Copy a digit byte through B4 to A2:A1. The assignment path writes five bytes for А00.
+copy_numeric_result_byte:
     ADD [A0]                  ; 178C +(А)
     ST B4                     ; 178D ↑В
     ADD A2                    ; 178E +А
@@ -435,7 +436,7 @@ increment_and_check_carry:
     ADDK.ST 1                 ; 1798 +К↑
     ADD A0                    ; 1799 +А
     ANDI $07                  ; 179A ∧
-    BNW1 add_via_a0           ; 179C УП0
+    BNW1 copy_numeric_result_byte ; 179C УП0
     ST [$60]                  ; 179E ↑Я
     RET                       ; 17A0 ВВ
 

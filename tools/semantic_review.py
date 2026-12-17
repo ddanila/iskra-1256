@@ -29,6 +29,15 @@ PLACEHOLDER = re.compile(
 )
 CONTRACTS = {
     "p7": {
+        0x0375: "ACC zero and B4 offset → A5 receives the next expansion byte. $04AF then decrements B5.",
+        0x2C26: "Store B5 through BD:A7 and retreat. With 4 KiB, $0FFE distinguishes + ($14), − ($15), × ($16) and / ($17).",
+        0x2C95: "A5 supplies a character. A double quote terminates the copy. Follow the ИСКРА bytes at $2C9F.",
+        0x00C9: "ACC zero on entry. Returns count minus one in A6 via $205F. Saves A1 in B3 and A2/B3 at $72/$73. Error 23 bypasses the normal return.",
+        0x3DA0: "ACC zero → $72 ← A2, $73 ← B3. Also reached by fallthrough after saving the cursor.",
+        0x3DAD: "ACC zero → A2 ← $72, B3 ← $73. The cursor restore at $3DA7 shares this tail.",
+        0x13DC: "ACC + 21 → BE via $13EC and $0710. Empty ВЫВОД П enters with 0. Division by zero passes with 4.",
+        0x13D8: "ACC + 25 → BE. The zero-divisor path bypasses normal arithmetic result dispatch.",
+        0x20ED: "ПЕЧАТЬ transfers to the formatter at $3416 through the banked CALL at $20ED.",
         0x1A50: "BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.",
         0x01C1: "Initializes the cursor and increments the line counter to one. Falls through to enter_prompt.",
         0x01CC: "Selects the opposite bank for prompt_continue. No paired return in the corpus.",
@@ -40,6 +49,13 @@ CONTRACTS = {
         0x2A20: "Index = RAM[$37] − 14. Slots $2A27–$2A2D select tables by index. A0 supplies the offset.",
     },
     "trainer": {
+        0x0B6F: "Token in ACC → length in ACC via ($B5 + token) modulo 256.",
+        0x0BB2: "B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.",
+        0x3E67: "Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.",
+        0x0640: "ACC zero. Scan [A0] from most significant digits. A zero byte costs two places in B2 and decrements A0. A zero high digit costs one. A1 tracks the destination.",
+        0x038A: "Shared signed arithmetic path from $0854 with A0.H = 1 for both 9+3 and 9−3. Follow $03D3 versus $03E6.",
+        0x0302: "A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.",
+        0x0334: "A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.",
         0x1647: "RAM[$68] selects the translation table, RAM[$69] supplies its offset. The byte returns in ACC.",
         0x206E: "Packed ACC selects offsets from $66. High nibble → A1, low nibble → A0.",
         0x20A2: "Copy two bytes from the high selector pair to the low selector pair. Both offsets advance once.",
@@ -101,6 +117,65 @@ def calls(d):
     return {entry: list(rows.values()) for entry, rows in found.items()}
 
 
+def review_visits(d, index):
+    """Keep actual ingress, successor and machine state for each workload."""
+    entries = d["entries"]
+    records = index["records"]
+    for i, session in enumerate(d["sessions"]):
+        with (OUT / d["image"] / (session["name"] + ".entries")).open() as stream:
+            for line in stream:
+                pc, step, prev, dest, before, after, sp = map(int, line.split())
+                if pc not in entries:
+                    continue
+                require_start = step == 1 and prev == 16384
+                if not require_start and str(i) not in d["hits"].get(prev, {}):
+                    raise ValueError(f"unobserved predecessor for {pc:04X}")
+                visits = records[pc].setdefault("first", {})
+                if str(i) in visits or not 1 <= step <= session["steps"]:
+                    raise ValueError(f"invalid first visit to {pc:04X}")
+                visits[str(i)] = [step, prev, dest, before, after, sp]
+    with (OUT / d["image"] / "entries.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "pc",
+                "name",
+                "review",
+                "sessions",
+                "shortest_replay",
+                "step",
+                "from",
+                "to",
+                "evidence",
+            ]
+        )
+        for pc in sorted(entries):
+            rec = records[pc]
+            visits = rec.get("first", {})
+            if visits.keys() != rec["hits"].keys():
+                raise ValueError(f"incomplete session coverage for {pc:04X}")
+            example = ["", "", "", ""]
+            if visits:
+                k = min(visits, key=lambda i: visits[i][0])
+                step, prev, dest = visits[k][:3]
+                example = [
+                    d["sessions"][int(k)]["name"],
+                    step,
+                    "reset" if prev == 16384 else f"{prev:04X}",
+                    f"{dest:04X}",
+                ]
+            writer.writerow(
+                [
+                    f"{pc:04X}",
+                    rec["name"],
+                    rec["review"],
+                    len(visits),
+                    *example,
+                    rec["evidence"],
+                ]
+            )
+
+
 def review(d, index):
     image = d["image"]
     samples = calls(d)
@@ -116,49 +191,82 @@ def review(d, index):
             readers[slot].append([reader, selector, dest])
     index["readers"] = readers
     index["blocks"] = blocks
+    # Validate explicit dispatch notes independently of the action names.
+    routes = defaultdict(list)
+    by_name = {v: k for k, v in names.items()}
+    for source in index["files"].values():
+        pending = []
+        for line in source.splitlines():
+            match = re.fullmatch(
+                r"; Dispatch \$([0-9A-F]{4}) index \$([0-9A-F]{2})", line
+            )
+            if match:
+                pending.append(tuple(int(x, 16) for x in match.groups()))
+            elif pending and not line.startswith(";"):
+                target = by_name[line.rstrip(":")]
+                for src, selector in pending:
+                    if d["rom"][src] != 48 or not any(
+                        t[1] == selector and t[3] == target
+                        for t in d["details"][src].get("T", [])
+                    ):
+                        raise ValueError(
+                            f"unverified dispatch at {src:04X} to {target:04X}"
+                        )
+                    routes[target].append((src, selector))
+                pending = []
+        if pending:
+            raise ValueError("orphaned dispatch comment")
+    if len(routes) != {"p7": 105, "trainer": 103}[image]:
+        raise ValueError("dispatch review coverage changed")
+    files = [s.splitlines() for s in index["files"].values()]
     for pc, name in sorted(names.items()):
+        if re.search(r"_case_[a-f0-9]+$|add_error_offset_|raise_error_\d+", name):
+            raise ValueError(f"unnamed action {name}")
         rec = annotations.get(pc)
         if bool(PLACEHOLDER.match(name)) != (pc in UNKNOWN[image]):
             raise ValueError(f"review placeholder at {image} {pc:04X} {name}")
         detail = d["details"].get(pc, {})
         touched = pc in d["hits"]
-        if pc in UNKNOWN[image]:
+        file_id, line = index["loc"][pc]
+        source = files[file_id][line - 1].strip()
+        if (
+            pc not in d["entries"]
+            and pc not in UNKNOWN[image]
+            and source.startswith((".iskra", ".bosgi", ".byte", ".fill"))
+            and not rec
+        ):
+            level = "data"
+            refs = sorted({reader for reader, _, _ in readers.get(pc, [])})
+            note = source.split(" ; ")[0] + ". "
+            note += (
+                ("First byte read at " + ", ".join(f"${r:04X}" for r in refs) + ".")
+                if refs
+                else "No recorded read of the first byte."
+            )
+        elif pc in UNKNOWN[image]:
             level = "unresolved"
             note = UNKNOWN[image][pc]
         elif rec and rec["evidence"] != "Unresolved purpose":
             level = "annotated"
             note = rec["evidence"]
-        elif pc in d["entries"] and re.search(r"_case_[a-f0-9]{2}$", name):
-            level = "selector"
-            selector = int(name[-2:], 16)
-            origins = sorted(
-                {
-                    src
-                    for src in d["sources"][pc]
-                    if d["rom"][src] == 48
-                    and any(
-                        t[1] == selector and t[3] == pc
-                        for t in d["details"].get(src, {}).get("T", [])
-                    )
-                }
-            )
-            if not origins:
-                raise ValueError(f"unverified selector {name}")
-            note = (
-                f"Index ${selector:02X} from "
-                + ", ".join(f"${src:04X}" for src in origins)
-                + ". Compare adjacent selectors to establish purpose."
-            )
         else:
             level = "operation"
             note = (
                 "Describes the entry instructions. Higher-level purpose remains open."
             )
+        if pc in routes:
+            if level == "operation":
+                level = "dispatch"
+                note = "Observed entry action. Higher-level purpose remains open."
+            note += " " + " ".join(
+                f"Dispatch ${src:04X} index ${selector:02X}."
+                for src, selector in routes[pc]
+            )
         counts[level] += 1
         sources = sorted(d["sources"][pc])
         if pc in d["entries"]:
             entries[level] += 1
-        if not touched:
+        if not touched and level != "data":
             note += " No retirement in this corpus."
         if rec:
             rec.update(
@@ -179,7 +287,7 @@ def review(d, index):
                 "hits": d["hits"].get(pc, {}),
                 "sources": sources,
             }
-        if level != "annotated":
+        if level not in ("annotated", "data"):
             test = note
             if level == "operation":
                 test = (
@@ -217,6 +325,7 @@ def review(d, index):
             ]
         )
         writer.writerows(sorted(queue, reverse=True))
+    review_visits(d, index)
     index["review"] = {"labels": counts, "entries": entries, "unknown": UNKNOWN[image]}
     print(image, "label outcomes", dict(counts), "entries", dict(entries))
     if image == "p7":

@@ -180,7 +180,7 @@ subtract_b1_from_10:
 .add_b1:
     ADD B1                    ; 1AC6 +В ?
     ADDK.ST 1                 ; 1AC7 +К↑ ?
-    CALL add_error_offset_28  ; 1AC8 ПВ ?
+    CALL report_function_workspace_overflow ; 1AC8 ПВ ?
 
 ; Traced | reads $58,$59,$8A | writes $20,$21,$8A
 load_saved_start_into_b0:
@@ -230,13 +230,13 @@ previous_program_byte_then_sub_h_a0:
     SUB A6                    ; 1AF7 −А
     BW2 .done                 ; 1AF8 УП2
     SUB A1                    ; 1AFA −А
-    BW2 raise_error_34        ; 1AFB УП2
+    BW2 reject_string_length_mismatch ; 1AFB УП2
 
 .done:
     RET                       ; 1AFD ВВ
 
-raise_error_34:
-    CALL add_error_offset_34  ; 1AFE ПВ ?
+reject_string_length_mismatch:
+    CALL report_string_length_mismatch ; 1AFE ПВ ?
 
 .org $1B00
 
@@ -276,7 +276,7 @@ test_a4_w2:
     BW2 begin_interpreter_store_b4 ; 1B18 УП2
     ADD A4                    ; 1B1A +А
     ADDK.ST 1                 ; 1B1B +К↑
-    BW1 raise_error_27        ; 1B1C УП1
+    BW1 reject_parenthesis_limit ; 1B1C УП1
     CALL test_expression_cell ; 1B1E ПВ
 
 ; Traced | reads $19,$1C,$1D | writes $19,$1B,$1C,$1D
@@ -315,18 +315,18 @@ test_a5_low:
     ADD.L A5                  ; 1B43 +МА
     SUBK 4                    ; 1B44 −К
     DISPATCH $15              ; 1B45 ПК
-    .byte lo(prompts_math_case_00) ; 1B47 dispatch offset
-    .byte lo(prompts_math_case_01) ; 1B48 dispatch offset
+    .byte lo(initialize_long_result) ; 1B47 dispatch offset
+    .byte lo(adjust_b2_before_math) ; 1B48 dispatch offset
 
 .add_l_a1:
     ADD.L A1                  ; 1B49 +МА
     DISPATCH $1B              ; 1B4A ПК
-    .byte lo(prompts_math_a1_low_case_00) ; 1B4C dispatch offset
+    .byte lo(clear_sign_if_a4_nonzero) ; 1B4C dispatch offset
     .byte lo(test_a4_high)         ; 1B4D dispatch offset
-    .byte lo(prompts_math_a1_low_case_02) ; 1B4E dispatch offset
+    .byte lo(test_expression_with_eight) ; 1B4E dispatch offset
     .byte lo(test_expression_cell_with_05) ; 1B4F dispatch offset
     .byte lo(fetch_operand_and_copy_index) ; 1B50 dispatch offset
-    .byte lo(prompts_math_a1_low_case_05) ; 1B51 dispatch offset
+    .byte lo(save_index_before_range_error) ; 1B51 dispatch offset
 
 ; Traced
 prompts_math_set_bits_c8_in_bf:
@@ -367,7 +367,8 @@ repeat_ori_c0:
     CALL store_statement_flags ; 1B79 ПВ
 
 ; Traced | reads $1C,$22 | writes $22
-prompts_math_a1_low_case_00:
+; Dispatch $1B4A index $00
+clear_sign_if_a4_nonzero:
     SUB A4                    ; 1B7B −А
     BW2 resume_add_b2         ; 1B7C УП2
     ADD B3                    ; 1B7E +В ?
@@ -411,7 +412,8 @@ begin_interpreter_store_b4:
     CALL interpreter_store_b4 ; 1B9F ПВ
 
 ; Traced
-prompts_math_a1_low_case_02:
+; Dispatch $1B4A index $02
+test_expression_with_eight:
     ADDK 3                    ; 1BA1 +К
 
 ; Traced
@@ -420,7 +422,8 @@ test_expression_cell_with_05:
     CALL test_expression_cell ; 1BA4 ПВ
 
 ; Traced | reads $1D | writes $1D
-prompts_math_a1_low_case_04:
+; Dispatch $1D5D index $04
+bias_expression_token:
     ADD A5                    ; 1BA6 +А
     ADDI $0B                  ; 1BA7 +С
     ST A5                     ; 1BA9 ↑А
@@ -430,7 +433,8 @@ prompts_math_a1_low_case_04:
     CALL add_35_into_a1       ; 1BAD ПВ
 
 ; Traced | reads 9 addresses | writes 21 addresses
-interpreter_a5_high_case_06:
+; Dispatch $152A index $06
+clear_long_and_test_bf_flag:
     CALL begin_long_clear     ; 1BAF ПВ
     ADD BF                    ; 1BB1 +В
     ANDI $40                  ; 1BB2 ∧
@@ -466,15 +470,16 @@ interpreter_a5_high_case_06:
     BNW1 begin_interpreter_store_b4 ; 1BD6 УП0
     ADD A2                    ; 1BD8 +А
     SUBK 3                    ; 1BD9 −К
-    BW2 raise_error_31        ; 1BDA УП2
+    BW2 reject_index_value_range ; 1BDA УП2
     ADD A2                    ; 1BDC +А
     DISPATCH $1D              ; 1BDD ПК
-    .byte lo(prompts_math_a2_case_00) ; 1BDF dispatch offset
-    .byte lo(prompts_math_a2_case_01) ; 1BE0 dispatch offset
-    .byte lo(prompts_math_a2_case_02) ; 1BE1 dispatch offset
+    .byte lo(store_high_digit_indirectly) ; 1BDF dispatch offset
+    .byte lo(add_index_and_check_overflow) ; 1BE0 dispatch offset
+    .byte lo(decrement_high_digit) ; 1BE1 dispatch offset
 
 ; Traced
-interpreter_a5_high_case_00:
+; Dispatch $152A index $00
+decode_statement_operand:
     CALL interpreter_add_low_a5 ; 1BE2 ПВ
 
 ; Traced
@@ -482,7 +487,8 @@ begin_derive_operand_index:
     CALL derive_operand_index ; 1BE4 ПВ
 
 ; Traced
-interpreter_a5_high_case_02:
+; Dispatch $152A index $02
+prepare_device_dispatch:
     CALL interpreter_add_06   ; 1BE6 ПВ
 
 ; Traced
@@ -497,8 +503,8 @@ begin_add_three_to_input_mode:
 begin_test_a3_high_against_01:
     CALL test_a3_high_against_01 ; 1BEC ПВ
 
-raise_error_27:
-    CALL add_error_offset_27  ; 1BEE ПВ ?
+reject_parenthesis_limit:
+    CALL report_parenthesis_limit ; 1BEE ПВ ?
 
 invoke_scientific_add_low_a5:
     BANK                      ; 1BF0 УСП
@@ -509,11 +515,12 @@ fetch_operand_and_copy_index:
     CALL prompts_math_previous_program_byte ; 1BF3 ПВ
 
 ; Traced
-prompts_math_a1_low_case_05:
+; Dispatch $1B4A index $05
+save_index_before_range_error:
     CALL prompts_math_load_a0_into_cell_88 ; 1BF5 ПВ
 
-raise_error_31:
-    CALL add_error_offset_31  ; 1BF7 ПВ ?
+reject_index_value_range:
+    CALL report_index_value_range ; 1BF7 ПВ ?
     CALL fetch_statement_byte ; 1BF9 ПВ ?
 
 ; Traced
@@ -693,8 +700,8 @@ load_a0_into_cell_88:
     JMP .load_a1_into_b5      ; 1CAF БП
     .byte $3F, $3F, $3F       ; 1CB1 unclassified
 
-.raise_error_34:
-    CALL add_error_offset_34  ; 1CB4 ПВ ?
+.bad_length:
+    CALL report_string_length_mismatch ; 1CB4 ПВ ?
 
 .add_a4:
     ADD A4                    ; 1CB6 +А ?
@@ -705,7 +712,7 @@ load_a0_into_cell_88:
 
 .xori_01:
     XORI $01                  ; 1CBA ДС ?
-    BNW1 .raise_error_34      ; 1CBC УП0 ?
+    BNW1 .bad_length          ; 1CBC УП0 ?
 
 .load_a1_into_b5:
     ADD A1                    ; 1CBE +А
@@ -760,14 +767,14 @@ resume_begin_copy_b3_and_reset_index:
 
 .sub_h_a5:
     SUB.H A5                  ; 1CF5 −СА
-    BNW1 raise_error_36       ; 1CF6 УП0
+    BNW1 reject_label_range   ; 1CF6 УП0
     ST [$66]                  ; 1CF8 ↑Я
     ADDK.ST 1                 ; 1CFA +К↑
     ST B4                     ; 1CFB ↑В
     CALL test_a3_high_against_01 ; 1CFC ПВ
 
-raise_error_36:
-    CALL add_error_offset_36  ; 1CFE ПВ ?
+reject_label_range:
+    CALL report_label_range   ; 1CFE ПВ ?
 
 .org $1D00
 
@@ -775,10 +782,11 @@ repeat_ori_64:
     ORI $64                   ; 1D00 ∨
     ADD [A5]                  ; 1D02 +(А)
     ST [A5]                   ; 1D03 ↑(А)
-    BW2 begin_add_error_offset_31 ; 1D04 УП2
+    BW2 fail_index_value_range ; 1D04 УП2
 
 ; Traced | reads 8 addresses | writes 6 addresses
-prompts_math_a2_case_02:
+; Dispatch $1BDD index $02
+decrement_high_digit:
     ADD.H A1                  ; 1D06 +СА
     SUBK 1                    ; 1D07 −К
     ST.H A1                   ; 1D08 ↑СА
@@ -789,18 +797,20 @@ prompts_math_a2_case_02:
     ST.L A1                   ; 1D0E ↑МА
 
 ; Traced | reads 17 addresses | writes 16 addresses
-prompts_math_a2_case_01:
+; Dispatch $1BDD index $01
+add_index_and_check_overflow:
     CALL arithmetic_subtract_high_a1 ; 1D0F ПВ
     ADD A1                    ; 1D11 +А
     ADD [A5]                  ; 1D12 +(А)
 
 repeat_st_via_a5:
     ST [A5]                   ; 1D13 ↑(А)
-    BW2 begin_add_error_offset_31 ; 1D14 УП2
+    BW2 fail_index_value_range ; 1D14 УП2
     CALL interpreter_store_b4 ; 1D16 ПВ
 
 ; Traced | reads $19,$1D | writes 16 addresses
-prompts_math_a2_case_00:
+; Dispatch $1BDD index $00
+store_high_digit_indirectly:
     ADD.H A1                  ; 1D18 +СА
     JMP repeat_st_via_a5      ; 1D19 БП
 
@@ -812,7 +822,7 @@ fetch_subroutine_operand:
 prompts_math_add_high_a3:
     ADD.H A3                  ; 1D1D +СА
     XORI $01                  ; 1D1E ДС
-    BW1 raise_error_14        ; 1D20 УП1
+    BW1 reject_direct_mode_forbidden ; 1D20 УП1
 
 ; observed · Decrement the return stack cursor and save A7 and BD
 push_return_cursor:
@@ -821,7 +831,7 @@ push_return_cursor:
     ST A0                     ; 1D25 ↑А
     ADD A0                    ; 1D26 +А
     XORI $8E                  ; 1D27 ДС
-    BW1 raise_error_33        ; 1D29 УП1
+    BW1 reject_call_depth_limit ; 1D29 УП1
     PAGE                      ; 1D2B УСМ
     ADD A7                    ; 1D2C +А
     ST [A0]                   ; 1D2D ↑(А)
@@ -838,7 +848,7 @@ push_return_cursor:
     CALL test_a5_w2           ; 1D39 ПВ
     SUBK 1                    ; 1D3B −К
     ADD [$39]                 ; 1D3C +Я
-    BNW1 begin_add_error_offset_13 ; 1D3E УП0
+    BNW1 fail_missing_target  ; 1D3E УП0
     CALL previous_program_byte ; 1D40 ПВ
     ADD A5                    ; 1D42 +А
     ST A0                     ; 1D43 ↑А
@@ -872,14 +882,14 @@ dispatch_by_operand:
     .byte $F9                 ; 1D60 unclassified
     .byte lo(fetch_operand_and_copy_index) ; 1D61 dispatch offset
     .byte lo(begin_fetch_pair_and_dispatch) ; 1D62 dispatch offset
-    .byte lo(prompts_math_a1_low_case_04) ; 1D63 dispatch offset
+    .byte lo(bias_expression_token) ; 1D63 dispatch offset
     .byte lo(reset_cursor_and_save_sign) ; 1D64 dispatch offset
 
 ; Traced | reads $1B,$66
 test_a3_high_against_01:
     ADD.H A3                  ; 1D65 +СА
     XORI $01                  ; 1D66 ДС
-    BW1 raise_error_14        ; 1D68 УП1
+    BW1 reject_direct_mode_forbidden ; 1D68 УП1
     SUBK 1                    ; 1D6A −К
     ADD [$66]                 ; 1D6B +Я
     BW1 begin_save_cell_66_then_sub_b4 ; 1D6D УП1
@@ -892,7 +902,8 @@ prompts_math_load_a0_into_cell_88:
     JMP repeat_st_cell_66     ; 1D74 БП
 
 ; Traced | reads $1A,$1C,$23,$25 | writes 5 addresses
-interpreter_a1_low_case_05:
+; Dispatch $14F2 index $05
+save_previous_byte_and_advance:
     CALL program_previous_program_byte ; 1D76 ПВ
 
 repeat_st_cell_66:
@@ -903,7 +914,7 @@ repeat_st_cell_66:
     BW1 load_a2_into_a0       ; 1D7D УП1
     ADD.H A4                  ; 1D7F +СА
     XORI $03                  ; 1D80 ДС
-    BW1 select_page_from_b2_then_.st_cell_66 ; 1D82 УП1
+    BW1 select_page_and_save_operand ; 1D82 УП1
     CALL editor_add_b2        ; 1D84 ПВ
     ADD.H A4                  ; 1D86 +СА
     ADDI $F7                  ; 1D87 +С
@@ -930,7 +941,8 @@ test_a1_high:
     CALL fetch_statement_byte ; 1D9E ПВ
 
 ; Traced | reads $1A,$1C,$23,$25 | writes 7 addresses
-interpreter_a1_low_case_00:
+; Dispatch $14F2 index $00
+prepare_subroutine_operand:
     CALL editor_previous_program_byte ; 1DA0 ПВ
     ST B3                     ; 1DA2 ↑В
     ADDK 1                    ; 1DA3 +К
@@ -950,7 +962,7 @@ load_a2_into_a0:
     ST BE                     ; 1DB0 ↑В
     CALL fetch_statement_byte ; 1DB1 ПВ
 
-select_page_from_b2_then_.st_cell_66:
+select_page_and_save_operand:
     CALL select_page_from_b2  ; 1DB3 ПВ
     JMP st_cell_66            ; 1DB5 БП
 
@@ -1002,24 +1014,26 @@ load_cell_63_into_expression_cell:
     .byte $15, $42            ; 1DE9 unclassified
 
 ; Traced
-interpreter_a1_low_case_02:
+; Dispatch $14F2 index $02
+read_return_stack_operand:
     CALL decimal_add_return_stack_cursor ; 1DEB ПВ
 
 ; Traced
-interpreter_a1_low_case_03:
+; Dispatch $14F2 index $03
+fetch_before_range_check:
     CALL begin_previous_program_byte ; 1DED ПВ
 
-begin_add_error_offset_31:
-    CALL add_error_offset_31  ; 1DEF ПВ
+fail_index_value_range:
+    CALL report_index_value_range ; 1DEF ПВ
 
-raise_error_14:
-    CALL add_error_offset_14  ; 1DF1 ПВ ?
+reject_direct_mode_forbidden:
+    CALL report_direct_mode_forbidden ; 1DF1 ПВ ?
 
-raise_error_33:
-    CALL add_error_offset_33  ; 1DF3 ПВ
+reject_call_depth_limit:
+    CALL report_call_depth_limit ; 1DF3 ПВ
 
-begin_add_error_offset_13:
-    CALL add_error_offset_13  ; 1DF5 ПВ ?
+fail_missing_target:
+    CALL report_missing_target ; 1DF5 ПВ ?
 
 begin_save_cell_66_then_sub_b4:
     CALL save_cell_66_then_sub_b4 ; 1DF7 ПВ

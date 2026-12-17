@@ -45,6 +45,16 @@
       "observed",
       "Restore BD and return the saved accumulator"
     ],
+    "00B1": [
+      "check_stored_program",
+      "observed",
+      "Use ram_limit for the ВЫВОД П check. Empty memory takes $00BC"
+    ],
+    "00B4": [
+      "require_program",
+      "observed",
+      "Compare program bounds and test the difference byte at $3A"
+    ],
     "00BE": [
       "combine_sign_and_bf",
       "inferred",
@@ -54,6 +64,11 @@
       "test_cursor_page_one",
       "observed",
       "Compare BD with page one"
+    ],
+    "00C9": [
+      "read_count_preserving_registers",
+      "observed",
+      "Read count minus one into A6 while preserving A1 via B3 and A2/B3 via scratch RAM"
     ],
     "00DA": [
       "test_transfer_mode",
@@ -94,6 +109,11 @@
       "reset_line",
       "observed",
       "Reset vector in circuit boot"
+    ],
+    "010F": [
+      "test_operand_selector",
+      "observed",
+      "Test the saved low nibble of the program byte from $3C99"
     ],
     "012F": [
       "save_editor_position",
@@ -145,6 +165,11 @@
       "observed",
       "Cross banks to the colon prompt via $219A"
     ],
+    "01D3": [
+      "prepare_editor_output",
+      "inferred",
+      "Save output settings, prepare the editor, then restore settings"
+    ],
     "0297": [
       "exchange_keyboard_status",
       "observed",
@@ -190,25 +215,55 @@
       "observed",
       "Store ACC as line_low, then store zero as line_high"
     ],
+    "0375": [
+      "read_key_expansion_char",
+      "observed",
+      "A5 ← ROM[$0300 + B4] with ACC zero. ПЕЧАТЬ uses offsets $66 through $6B."
+    ],
     "037C": [
       "process_code_1e",
       "observed",
       "Supply code $1E to the editor"
     ],
     "0443": [
-      "lookup_b4_into_a5",
+      "read_expansion_descriptor",
       "observed",
-      "Read a byte from this ROM page using B4"
+      "B4 indexes the page-four directory. A5 receives the offset and extra-character flag."
+    ],
+    "0447": [
+      "next_key_expansion_char",
+      "observed",
+      "Advance B4 to the next character and continue at $04AF."
     ],
     "044B": [
       "classify_editor_byte",
       "observed",
       "Mask bit 7 of A5 and test the resulting character"
     ],
+    "047A": [
+      "consume_key_character",
+      "observed",
+      "Decrement B5 after producing one editor character."
+    ],
     "04A1": [
-      "store_b4_and_advance",
+      "load_key_expansion",
       "observed",
       "Store the byte in B4 and increment B5"
+    ],
+    "04AB": [
+      "unpack_expansion_offset",
+      "observed",
+      "Strip the extra-character flag before indexing the character pool."
+    ],
+    "04AF": [
+      "fetch_and_count_key_char",
+      "observed",
+      "Read a character into A5 and decrement the remaining length in B5."
+    ],
+    "04CA": [
+      "extend_key_expansion",
+      "observed",
+      "Bit seven of the descriptor adds one character to the base length."
     ],
     "04CE": [
       "process_editor_byte",
@@ -224,6 +279,16 @@
       "blank_and_back_up_editor",
       "observed",
       "Fill the editor and reduce A1 by eleven"
+    ],
+    "0547": [
+      "read_message_character",
+      "observed",
+      "Read a byte of ОШИБКА, СВОБОДНАЯ ПАМЯТЬ or ОСТАНОВ into A5."
+    ],
+    "054C": [
+      "emit_message_span",
+      "observed",
+      "Save ACC in A7 and emit A4 characters starting at B4."
     ],
     "057D": [
       "reset_cursor_for_edit",
@@ -251,24 +316,24 @@
       "Issue IO and test W1 for failure"
     ],
     "0710": [
-      "report_error_five",
+      "finish_error_code",
       "observed",
-      "Add five to the error selector including the shared increments"
+      "Add the last five increments and store the complete error code in BE"
     ],
     "0712": [
-      "report_error_three",
-      "observed",
-      "Add three to the error selector"
+      "report_numbered_command",
+      "inferred",
+      "ОШИБКА 3 · numbered command with ACC zero. Table 16, pp. 145–146."
     ],
     "0713": [
-      "report_error_two",
+      "report_program_entry_overflow",
       "observed",
-      "Add two to the error selector"
+      "ОШИБКА 2 · program entry overflow with ACC zero. Table 16, pp. 145–146."
     ],
     "0714": [
-      "report_error_one",
+      "report_syntax",
       "observed",
-      "Add one and save the error selector in BE"
+      "ОШИБКА 1 · syntax with ACC zero. Table 16, pp. 145–146."
     ],
     "0760": [
       "prepare_and_fill_editor",
@@ -520,30 +585,175 @@
       "observed",
       "Read the previous program byte and copy A5 to A2"
     ],
-    "13BE": [
-      "add_error_offset_51",
+    "13BD": [
+      "report_tape_load_overflow",
       "inferred",
-      "Enter the error ladder with 51 increments remaining"
+      "ОШИБКА 52 · tape load overflow with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13BE": [
+      "report_invalid_tape_statement",
+      "inferred",
+      "ОШИБКА 51 · invalid tape statement with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13C5": [
+      "report_device_failure",
+      "inferred",
+      "ОШИБКА 44 · device failure with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13C6": [
+      "report_device_missing",
+      "inferred",
+      "ОШИБКА 43 · device missing with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13C7": [
+      "report_display_failure",
+      "inferred",
+      "ОШИБКА 42 · display failure with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13C8": [
+      "report_keyboard_missing",
+      "inferred",
+      "ОШИБКА 41 · keyboard missing with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13CA": [
+      "report_tab_overflow",
+      "inferred",
+      "ОШИБКА 39 · tab overflow with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13CB": [
+      "report_negative_tab",
+      "inferred",
+      "ОШИБКА 38 · negative tab with ACC zero. Table 16, pp. 145–146."
     ],
     "13CC": [
-      "report_37",
+      "report_transfer_parameter_mismatch",
       "observed",
-      "ОШИБКА 37 path"
+      "ОШИБКА 37 · transfer parameter mismatch with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13CD": [
+      "report_label_range",
+      "inferred",
+      "ОШИБКА 36 · label range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13CF": [
+      "report_string_length_mismatch",
+      "inferred",
+      "ОШИБКА 34 · string length mismatch with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D0": [
+      "report_call_depth_limit",
+      "observed",
+      "ОШИБКА 33 · call depth limit with ACC zero. Table 16, pp. 145–146."
     ],
     "13D1": [
-      "report_32",
+      "report_empty_string_constant",
       "observed",
-      "ОШИБКА 32 path"
+      "ОШИБКА 32 · empty string constant with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D2": [
+      "report_index_value_range",
+      "observed",
+      "ОШИБКА 31 · index value range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D4": [
+      "report_invalid_constant",
+      "inferred",
+      "ОШИБКА 29 · invalid constant with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D5": [
+      "report_function_workspace_overflow",
+      "inferred",
+      "ОШИБКА 28 · function workspace overflow with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D6": [
+      "report_parenthesis_limit",
+      "inferred",
+      "ОШИБКА 27 · parenthesis limit with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13D7": [
+      "report_exponent_overflow",
+      "inferred",
+      "ОШИБКА 26 · exponent overflow with ACC zero. Table 16, pp. 145–146."
     ],
     "13D8": [
-      "zero_divisor_path",
+      "report_division_by_zero",
       "observed",
-      "Probe 9/0 reaches the error path"
+      "ОШИБКА 25 · division by zero with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DA": [
+      "report_variable_count_range",
+      "inferred",
+      "ОШИБКА 23 · variable count range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DB": [
+      "report_byte_operand_range",
+      "inferred",
+      "ОШИБКА 22 · byte operand range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DC": [
+      "report_no_program",
+      "observed",
+      "ОШИБКА 21 · no program with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DD": [
+      "report_workspace_overflow",
+      "inferred",
+      "ОШИБКА 20 · workspace overflow with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DE": [
+      "report_numeric_index_range",
+      "inferred",
+      "ОШИБКА 19 · numeric index range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13DF": [
+      "report_string_index_range",
+      "inferred",
+      "ОШИБКА 18 · string index range with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E0": [
+      "report_duplicate_subroutine",
+      "inferred",
+      "ОШИБКА 17 · duplicate subroutine with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E1": [
+      "report_duplicate_label",
+      "inferred",
+      "ОШИБКА 16 · duplicate label with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E2": [
+      "report_invalid_binary_format",
+      "inferred",
+      "ОШИБКА 15 · invalid binary format with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E3": [
+      "report_direct_mode_forbidden",
+      "inferred",
+      "ОШИБКА 14 · direct mode forbidden with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E4": [
+      "report_missing_target",
+      "inferred",
+      "ОШИБКА 13 · missing target with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E8": [
+      "report_unterminated_loop",
+      "observed",
+      "ОШИБКА 9 · unterminated loop with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13E9": [
+      "report_unmatched_loop_end",
+      "observed",
+      "ОШИБКА 8 · unmatched loop end with ACC zero. Table 16, pp. 145–146."
     ],
     "13EA": [
-      "report_7",
+      "report_negative_index_step",
       "observed",
-      "ОШИБКА 7 path"
+      "ОШИБКА 7 · negative index step with ACC zero. Table 16, pp. 145–146."
+    ],
+    "13EB": [
+      "report_loop_nesting_limit",
+      "inferred",
+      "ОШИБКА 6 · loop nesting limit with ACC zero. Table 16, pp. 145–146."
     ],
     "1510": [
       "dispatch_arithmetic_result",
@@ -649,6 +859,11 @@
       "restore_work_position",
       "observed",
       "Restore BD:A7 from the saved working pointer"
+    ],
+    "178C": [
+      "copy_numeric_result_byte",
+      "observed",
+      "Copy a digit byte through B4 to A2:A1. The assignment path writes five bytes for А00."
     ],
     "1794": [
       "increment_and_check_carry",
@@ -945,6 +1160,11 @@
       "hypothesis",
       "Reconstructed return with unconfirmed caller"
     ],
+    "205C": [
+      "reject_transfer_mismatch",
+      "observed",
+      "ВВОД М / ВЫВОД М parameters disagree, ОШИБКА 37"
+    ],
     "20E0": [
       "load_program_from_tape",
       "hypothesis",
@@ -959,6 +1179,11 @@
       "repeat_computed_branch",
       "hypothesis",
       "Second bank switch and call to the computed transfer helper"
+    ],
+    "20FB": [
+      "reject_negative_index_step",
+      "observed",
+      "Negative index step, ОШИБКА 7"
     ],
     "2133": [
       "retreat_destination_pointer",
@@ -1235,6 +1460,11 @@
       "observed",
       "Return the bit selected by mask $40"
     ],
+    "2C26": [
+      "store_token_and_retreat",
+      "observed",
+      "Check the destination, write B5 at BD:A7 and retreat. In 9+3 the first bytes are $29 $14 $23."
+    ],
     "2C74": [
       "add_fourteen_to_saved_start",
       "observed",
@@ -1249,6 +1479,11 @@
       "add_five_to_saved_start",
       "observed",
       "Add five before storing at $58"
+    ],
+    "2C95": [
+      "copy_quoted_characters",
+      "observed",
+      "Copy A5 into the descending program buffer until a closing quote. See ИСКРА in manual-strings."
     ],
     "2D24": [
       "finish_translation_adjustment",
@@ -1280,6 +1515,11 @@
       "observed",
       "Replace B2 with $3F minus B2"
     ],
+    "2EC2": [
+      "compare_workspace_with_limit",
+      "inferred",
+      "Load the transfer limit into B3, set BE to one and subtract B3 from the workspace offset"
+    ],
     "2ECB": [
       "fetch_and_save_a6",
       "inferred",
@@ -1304,6 +1544,11 @@
       "store_workspace_byte",
       "observed",
       "Write ACC at the address formed from BE and $78"
+    ],
+    "2FAC": [
+      "check_editor_bounds",
+      "observed",
+      "Compare the limits set at $3A15 and $3A18 with A1 and BE"
     ],
     "2FCA": [
       "prepare_long_group_across_banks",
@@ -1665,6 +1910,11 @@
       "observed",
       "Write through A0 and resume the digit loop"
     ],
+    "3BDA": [
+      "process_binary_result",
+      "observed",
+      "All four 9 op 3 runs reach this via $1512 with selector three. Division by zero exits earlier."
+    ],
     "3C09": [
       "read_destination_descriptor",
       "observed",
@@ -1684,6 +1934,26 @@
       "select_prompt_input",
       "observed",
       "Set the high nibble of A3 and clear $66 before reading input"
+    ],
+    "3D9A": [
+      "save_cursor_and_registers",
+      "observed",
+      "Save A7 and BD before falling through to save A2 and B3"
+    ],
+    "3DA0": [
+      "save_a2_b3",
+      "observed",
+      "Save A2 and B3 for the duration of a nested operation"
+    ],
+    "3DA7": [
+      "restore_cursor_and_registers",
+      "observed",
+      "Restore A7 and BD before falling through to restore A2 and B3"
+    ],
+    "3DAD": [
+      "restore_a2_b3",
+      "observed",
+      "Recover A2 and B3 from the same scratch pair"
     ],
     "3E5B": [
       "select_math_digit",
@@ -1772,10 +2042,25 @@
       "observed",
       "Index by B5 plus three and dispatch to page nine"
     ],
+    "0302": [
+      "multiply_decimal_operands",
+      "observed",
+      "Both languages route 9*3 here through $0854 with A0.H = 3."
+    ],
     "0332": [
       "combine_sign_and_exponent",
       "observed",
       "Mask B3 and subtract it from B2"
+    ],
+    "0334": [
+      "divide_decimal_operands",
+      "observed",
+      "Both languages route 9/3 here through $0854 with A0.H = 0."
+    ],
+    "038A": [
+      "combine_signs",
+      "observed",
+      "Both languages route addition and subtraction here through $0854."
     ],
     "041B": [
       "lookup_arithmetic_byte",
@@ -1796,6 +2081,11 @@
       "subtract_then_prepare_short",
       "observed",
       "Enter BCD subtraction before selecting the shorter digit group"
+    ],
+    "0640": [
+      "normalize_decimal_digits",
+      "observed",
+      "Scan packed digits from A0. Skip zero bytes in pairs and adjust B2 for a leading zero nibble."
     ],
     "0686": [
       "decimal_sequence",
@@ -1868,19 +2158,24 @@
       "Select the page and set up the longer digit group"
     ],
     "0A00": [
-      "select_lookup_page",
+      "read_token_character",
       "observed",
-      "Choose between pages ten and eleven using B9"
+      "Use B9 to select the text page and B8 for the offset."
     ],
     "0B00": [
-      "lookup_b8",
+      "read_upper_token_character",
       "observed",
-      "Read the page eleven table at index B8"
+      "Read the second console text pool at $0B00 + B8."
     ],
     "0B6F": [
-      "lookup_with_bias",
+      "read_token_length",
       "observed",
-      "Add $B5 to the index before reading"
+      "Add $B5 modulo 256 to select a length for tokens $BE–$FC."
+    ],
+    "0BB2": [
+      "locate_token_text",
+      "observed",
+      "Select the page in B9 and return the spelling offset for B6."
     ],
     "0C00": [
       "read_keyboard",
@@ -1941,6 +2236,16 @@
       "emit_encoded_character",
       "observed",
       "Decode the character in B6 before output"
+    ],
+    "0CE6": [
+      "expand_console_token",
+      "observed",
+      "Use the code in B6 to initialize the console spelling loop."
+    ],
+    "0CE7": [
+      "prepare_token_output",
+      "observed",
+      "Fetch length into B7 and offset into B8. Check the output width before emitting."
     ],
     "0DED": [
       "send_line_ending",
@@ -2786,6 +3091,16 @@
       "read_flags_and_add_sixteen",
       "observed",
       "Read the control flags before the $10 path"
+    ],
+    "3E4F": [
+      "copy_paged_digit_bytes",
+      "observed",
+      "Read through A0 and write through A1:A2. Advance the destination page on wrap."
+    ],
+    "3E67": [
+      "store_numeric_result",
+      "observed",
+      "Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs."
     ],
     "3FB1": [
       "check_mode_and_copy_pointer",

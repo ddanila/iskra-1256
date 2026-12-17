@@ -30,7 +30,7 @@ divide_path:
     ST B2                     ; 1012 ↑В
     CALL begin_long_clear     ; 1013 ПВ
     SUB [A0]                  ; 1015 −(А)
-    BW2 begin_zero_divisor_path ; 1016 УП2
+    BW2 begin_report_division_by_zero ; 1016 УП2
     CALL prepare_bcd_subtraction ; 1018 ПВ
     ADD B4                    ; 101A +В
     ST B4                     ; 101B ↑В
@@ -246,8 +246,8 @@ compare_be_with_01:
     CALL load_10_into_a0      ; 10FB ПВ
     RET                       ; 10FD ВВ
 
-begin_zero_divisor_path:
-    CALL zero_divisor_path    ; 10FE ПВ
+begin_report_division_by_zero:
+    CALL report_division_by_zero ; 10FE ПВ
 
 .org $1100
 
@@ -320,7 +320,7 @@ load_b3_into_a0:
 ; Traced | reads $1D
 test_a5_w2:
     SUB A5                    ; 1132 −А
-    BW2 raise_error_17        ; 1133 УП2
+    BW2 reject_duplicate_subroutine ; 1133 УП2
 
 ; Traced | reads 8 addresses | writes $1F,$2D,$39,$3A
 load_a5_into_cell_3a:
@@ -452,10 +452,10 @@ select_io_device:
     ST.L A3                   ; 11AB ↑МА
     IO                        ; 11AC Вызов
     ST.L A3                   ; 11AD ↑МА
-    BNW1 raise_error_43       ; 11AE УП0
+    BNW1 reject_device_missing ; 11AE УП0
     ADD.L A3                  ; 11B0 +МА
     XORI $02                  ; 11B1 ДС
-    BNW1 raise_error_44       ; 11B3 УП0
+    BNW1 reject_device_failure ; 11B3 УП0
     RET                       ; 11B5 ВВ
 
 ; Traced | reads 19 addresses | writes 10 addresses
@@ -482,7 +482,7 @@ decimal_add_return_stack_cursor:
     CALL load_a5_into_cell_3a ; 11CD ПВ
     SUBK 1                    ; 11CF −К
     ADD [$39]                 ; 11D0 +Я
-    BNW1 resume_raise_error_13 ; 11D2 УП0
+    BNW1 abort_missing_target ; 11D2 УП0
     ADD A7                    ; 11D4 +А
     SUBK 2                    ; 11D5 −К
     ST [$4B]                  ; 11D6 ↑Я
@@ -518,17 +518,17 @@ decimal_add_return_stack_cursor:
     ST [$4C]                  ; 11F3 ↑Я
     JMP .add_be               ; 11F5 БП
 
-raise_error_17:
-    CALL add_error_offset_17  ; 11F7 ПВ ?
+reject_duplicate_subroutine:
+    CALL report_duplicate_subroutine ; 11F7 ПВ ?
 
-raise_error_43:
-    CALL add_error_offset_43  ; 11F9 ПВ ?
+reject_device_missing:
+    CALL report_device_missing ; 11F9 ПВ ?
 
-raise_error_44:
-    CALL add_error_offset_44  ; 11FB ПВ ?
+reject_device_failure:
+    CALL report_device_failure ; 11FB ПВ ?
 
-resume_raise_error_13:
-    CALL add_error_offset_13  ; 11FD ПВ ?
+abort_missing_target:
+    CALL report_missing_target ; 11FD ПВ ?
     .byte $00                 ; 11FF unclassified
 
 .org $1200
@@ -560,7 +560,7 @@ load_b7_into_a1:
     ADD B8                    ; 1215 +В
     SUB B7                    ; 1216 −В
     BW2 .add_a2               ; 1217 УП2
-    CALL add_error_offset_20  ; 1219 ПВ ?
+    CALL report_workspace_overflow ; 1219 ПВ ?
 
 .add_a2:
     ADD A2                    ; 121B +А
@@ -707,9 +707,9 @@ decimal_previous_program_byte:
     DISPATCH $12              ; 128A ПК
     .byte $87                 ; 128C unclassified
     .byte lo(compare_a5_with_16)   ; 128D dispatch offset
-    .byte lo(decimal_a5_high_case_02) ; 128E dispatch offset
+    .byte lo(skip_byte_before_decimal) ; 128E dispatch offset
     .byte lo(compare_a5_with_32_and_test_w1) ; 128F dispatch offset
-    .byte lo(decimal_a5_high_case_04) ; 1290 dispatch offset
+    .byte lo(skip_pair_before_decimal) ; 1290 dispatch offset
     .byte $87                 ; 1291 unclassified
     .byte lo(decimal_previous_program_byte) ; 1292 dispatch offset
     .byte lo(decimal_previous_program_byte) ; 1293 dispatch offset
@@ -727,7 +727,7 @@ compare_a5_with_16:
     .byte lo(return_to_caller)     ; 12A0 dispatch offset
     .byte lo(match_previous_separator_and_test_w1) ; 12A1 dispatch offset
     .byte $87                 ; 12A2 unclassified
-    .byte lo(decimal_case_03)      ; 12A3 dispatch offset
+    .byte lo(adjust_cursor_before_decimal) ; 12A3 dispatch offset
 
 ; Traced
 match_previous_separator_and_test_w1:
@@ -736,24 +736,27 @@ match_previous_separator_and_test_w1:
     JMP match_previous_separator_and_test_w1 ; 12A8 БП
 
 ; Traced
-decimal_a5_high_case_02:
+; Dispatch $128A index $02
+skip_byte_before_decimal:
     CALL bias_cursor_by_minus_one ; 12AA ПВ
     JMP decimal_previous_program_byte ; 12AC БП
 
 ; Traced
 compare_a5_with_32_and_test_w1:
     CALL compare_a5_with_32   ; 12AE ПВ
-    BW1 decimal_case_03       ; 12B0 УП1
+    BW1 adjust_cursor_before_decimal ; 12B0 УП1
     CALL subtract_4_via_ladder ; 12B2 ПВ
     JMP decimal_previous_program_byte ; 12B4 БП
 
 ; Traced
-decimal_case_03:
+; Dispatch $129E index $03
+adjust_cursor_before_decimal:
     CALL previous_program_byte_then_add_a7 ; 12B6 ПВ
     JMP decimal_previous_program_byte ; 12B8 БП
 
 ; Traced
-decimal_a5_high_case_04:
+; Dispatch $128A index $04
+skip_pair_before_decimal:
     CALL retreat_cursor_two   ; 12BA ПВ
     JMP decimal_previous_program_byte ; 12BC БП
 
@@ -963,7 +966,7 @@ decimal_subtract_low_a5:
     PAGE                      ; 1389 УСМ
     ADD [A0]                  ; 138A +(А)
     SUBK 1                    ; 138B −К
-    BW2 add_error_offset_16   ; 138C УП2
+    BW2 report_duplicate_label ; 138C УП2
     ADD BD                    ; 138E +В
     ST [A0]                   ; 138F ↑(А)
     CALL decrement_a0         ; 1390 ПВ
@@ -1003,7 +1006,7 @@ subtract_b0_from_cell_47:
     ADD [$46]                 ; 13AF +Я ?
     SUB B6                    ; 13B1 −В ?
     BW2 .add_cell_46          ; 13B2 УП2 ?
-    JMP add_error_offset_20   ; 13B4 БП ?
+    JMP report_workspace_overflow ; 13B4 БП ?
 
 .add_cell_46:
     ADD [$46]                 ; 13B6 +Я
@@ -1012,12 +1015,15 @@ subtract_b0_from_cell_47:
     ST A6                     ; 13BB ↑А
     RET                       ; 13BC ВВ
 
-; Static candidate
-decimal_add_1:
+; Table 16. Direct entry with ACC zero selects the named condition.
+; Higher entries fall through with a partial sum. $13EC adds the last five.
+; Example: 9/0 crosses $13DC with ACC=4 and reports 25, not 21.
+; inferred · ОШИБКА 52 · tape load overflow with ACC zero. Table 16, pp. 145–146.
+report_tape_load_overflow:
     ADDK 1                    ; 13BD +К ?
 
-; inferred · Enter the error ladder with 51 increments remaining
-add_error_offset_51:
+; inferred · ОШИБКА 51 · invalid tape statement with ACC zero. Table 16, pp. 145–146.
+report_invalid_tape_statement:
     ADDK 1                    ; 13BE +К ?
     ADDK 1                    ; 13BF +К ?
     ADDK 1                    ; 13C0 +К ?
@@ -1026,144 +1032,141 @@ add_error_offset_51:
     ADDK 1                    ; 13C3 +К ?
     ADDK 1                    ; 13C4 +К ?
 
-; Static candidate
-add_error_offset_44:
+; inferred · ОШИБКА 44 · device failure with ACC zero. Table 16, pp. 145–146.
+report_device_failure:
     ADDK 1                    ; 13C5 +К ?
 
-; Static candidate
-add_error_offset_43:
+; inferred · ОШИБКА 43 · device missing with ACC zero. Table 16, pp. 145–146.
+report_device_missing:
     ADDK 1                    ; 13C6 +К ?
 
-; Static candidate
-add_error_offset_42:
+; inferred · ОШИБКА 42 · display failure with ACC zero. Table 16, pp. 145–146.
+report_display_failure:
     ADDK 1                    ; 13C7 +К ?
 
-; Static candidate
-add_error_offset_41:
+; inferred · ОШИБКА 41 · keyboard missing with ACC zero. Table 16, pp. 145–146.
+report_keyboard_missing:
     ADDK 1                    ; 13C8 +К ?
     ADDK 1                    ; 13C9 +К ?
 
-; Static candidate
-add_error_offset_39:
+; inferred · ОШИБКА 39 · tab overflow with ACC zero. Table 16, pp. 145–146.
+report_tab_overflow:
     ADDK 1                    ; 13CA +К ?
 
-; Static candidate
-add_error_offset_38:
+; inferred · ОШИБКА 38 · negative tab with ACC zero. Table 16, pp. 145–146.
+report_negative_tab:
     ADDK 1                    ; 13CB +К ?
 
-; observed · ОШИБКА 37 path
-; Traced
-report_37:
+; observed · ОШИБКА 37 · transfer parameter mismatch with ACC zero. Table 16, pp. 145–146.
+report_transfer_parameter_mismatch:
     ADDK 1                    ; 13CC +К
 
-; Traced
-add_error_offset_36:
+; inferred · ОШИБКА 36 · label range with ACC zero. Table 16, pp. 145–146.
+report_label_range:
     ADDK 1                    ; 13CD +К
     ADDK 1                    ; 13CE +К
 
-; Traced
-add_error_offset_34:
+; inferred · ОШИБКА 34 · string length mismatch with ACC zero. Table 16, pp. 145–146.
+report_string_length_mismatch:
     ADDK 1                    ; 13CF +К
 
-; Traced
-add_error_offset_33:
+; observed · ОШИБКА 33 · call depth limit with ACC zero. Table 16, pp. 145–146.
+report_call_depth_limit:
     ADDK 1                    ; 13D0 +К
 
-; observed · ОШИБКА 32 path
-; Traced
-report_32:
+; observed · ОШИБКА 32 · empty string constant with ACC zero. Table 16, pp. 145–146.
+report_empty_string_constant:
     ADDK 1                    ; 13D1 +К
 
-; Traced
-add_error_offset_31:
+; observed · ОШИБКА 31 · index value range with ACC zero. Table 16, pp. 145–146.
+report_index_value_range:
     ADDK 1                    ; 13D2 +К
     ADDK 1                    ; 13D3 +К
 
-; Traced
-add_error_offset_29:
+; inferred · ОШИБКА 29 · invalid constant with ACC zero. Table 16, pp. 145–146.
+report_invalid_constant:
     ADDK 1                    ; 13D4 +К
 
-; Traced
-add_error_offset_28:
+; inferred · ОШИБКА 28 · function workspace overflow with ACC zero. Table 16, pp. 145–146.
+report_function_workspace_overflow:
     ADDK 1                    ; 13D5 +К
 
-; Traced
-add_error_offset_27:
+; inferred · ОШИБКА 27 · parenthesis limit with ACC zero. Table 16, pp. 145–146.
+report_parenthesis_limit:
     ADDK 1                    ; 13D6 +К
 
-; Traced
-add_error_offset_26:
+; inferred · ОШИБКА 26 · exponent overflow with ACC zero. Table 16, pp. 145–146.
+report_exponent_overflow:
     ADDK 1                    ; 13D7 +К
 
-; observed · Probe 9/0 reaches the error path
-; Traced
-zero_divisor_path:
+; observed · ОШИБКА 25 · division by zero with ACC zero. Table 16, pp. 145–146.
+report_division_by_zero:
     ADDK 1                    ; 13D8 +К
     ADDK 1                    ; 13D9 +К
 
-; Traced
-add_error_offset_23:
+; inferred · ОШИБКА 23 · variable count range with ACC zero. Table 16, pp. 145–146.
+report_variable_count_range:
     ADDK 1                    ; 13DA +К
 
-; Traced
-add_error_offset_22:
+; inferred · ОШИБКА 22 · byte operand range with ACC zero. Table 16, pp. 145–146.
+report_byte_operand_range:
     ADDK 1                    ; 13DB +К
 
-; Traced
-add_error_offset_21:
+; observed · ОШИБКА 21 · no program with ACC zero. Table 16, pp. 145–146.
+report_no_program:
     ADDK 1                    ; 13DC +К
 
-; Traced
-add_error_offset_20:
+; inferred · ОШИБКА 20 · workspace overflow with ACC zero. Table 16, pp. 145–146.
+report_workspace_overflow:
     ADDK 1                    ; 13DD +К
 
-; Traced
-add_error_offset_19:
+; inferred · ОШИБКА 19 · numeric index range with ACC zero. Table 16, pp. 145–146.
+report_numeric_index_range:
     ADDK 1                    ; 13DE +К
 
-; Traced
-add_error_offset_18:
+; inferred · ОШИБКА 18 · string index range with ACC zero. Table 16, pp. 145–146.
+report_string_index_range:
     ADDK 1                    ; 13DF +К
 
-; Traced
-add_error_offset_17:
+; inferred · ОШИБКА 17 · duplicate subroutine with ACC zero. Table 16, pp. 145–146.
+report_duplicate_subroutine:
     ADDK 1                    ; 13E0 +К
 
-add_error_offset_16:
+; inferred · ОШИБКА 16 · duplicate label with ACC zero. Table 16, pp. 145–146.
+report_duplicate_label:
     ADDK 1                    ; 13E1 +К
 
-; Traced
-add_error_offset_15:
+; inferred · ОШИБКА 15 · invalid binary format with ACC zero. Table 16, pp. 145–146.
+report_invalid_binary_format:
     ADDK 1                    ; 13E2 +К
 
-; Traced
-add_error_offset_14:
+; inferred · ОШИБКА 14 · direct mode forbidden with ACC zero. Table 16, pp. 145–146.
+report_direct_mode_forbidden:
     ADDK 1                    ; 13E3 +К
 
-; Traced
-add_error_offset_13:
+; inferred · ОШИБКА 13 · missing target with ACC zero. Table 16, pp. 145–146.
+report_missing_target:
     ADDK 1                    ; 13E4 +К
     ADDK 1                    ; 13E5 +К
     ADDK 1                    ; 13E6 +К
     ADDK 1                    ; 13E7 +К
 
-; Traced
-add_error_offset_9:
+; observed · ОШИБКА 9 · unterminated loop with ACC zero. Table 16, pp. 145–146.
+report_unterminated_loop:
     ADDK 1                    ; 13E8 +К
 
-; Traced
-add_error_offset_8:
+; observed · ОШИБКА 8 · unmatched loop end with ACC zero. Table 16, pp. 145–146.
+report_unmatched_loop_end:
     ADDK 1                    ; 13E9 +К
 
-; observed · ОШИБКА 7 path
-; Traced
-report_7:
+; observed · ОШИБКА 7 · negative index step with ACC zero. Table 16, pp. 145–146.
+report_negative_index_step:
     ADDK 1                    ; 13EA +К
 
-; Traced
-add_error_offset_6:
+; inferred · ОШИБКА 6 · loop nesting limit with ACC zero. Table 16, pp. 145–146.
+report_loop_nesting_limit:
     ADDK 1                    ; 13EB +К
-    CALL report_error_five    ; 13EC ПВ
+    CALL finish_error_code    ; 13EC ПВ
 
 ; Traced | reads $1B,$2A,$50
 test_a3_w1:

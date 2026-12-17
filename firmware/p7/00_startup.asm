@@ -142,7 +142,7 @@ invoke_edit_entry:
 
 ; observed · Save ACC and BD at $73 and $5F
 save_acc_and_page:
-    ST [$73]                  ; 00A5 ↑Я
+    ST [saved_acc]            ; 00A5 ↑Я
     ADD BD                    ; 00A7 +В
     ST [$5F]                  ; 00A8 ↑Я
     RET                       ; 00AA ВВ
@@ -151,24 +151,24 @@ save_acc_and_page:
 restore_page_and_acc:
     ADD [$5F]                 ; 00AB +Я
     ST BD                     ; 00AD ↑В
-    ADD [$73]                 ; 00AE +Я
+    ADD [saved_acc]           ; 00AE +Я
     RET                       ; 00B0 ВВ
 
-; Traced | reads $50 | writes $2D
-load_ram_limit_into_bd:
+; observed · Use ram_limit for the ВЫВОД П check. Empty memory takes $00BC
+check_stored_program:
     ADD [ram_limit]           ; 00B1 +Я
     ST BD                     ; 00B3 ↑В
 
-; Traced | reads $3A
-begin_subtract_bd_from_ba:
+; observed · Compare program bounds and test the difference byte at $3A
+require_program:
     CALL subtract_bd_from_ba  ; 00B4 ПВ
     ADD [$3A]                 ; 00B6 +Я
     SUBK 1                    ; 00B8 −К
-    BW2 .raise_error_21       ; 00B9 УП2
+    BW2 .reject_no_program    ; 00B9 УП2
     RET                       ; 00BB ВВ
 
-.raise_error_21:
-    CALL add_error_offset_21  ; 00BC ПВ ?
+.reject_no_program:
+    CALL report_no_program    ; 00BC ПВ
 
 ; inferred · Preserve the sign bit of B3 and add BF plus one
 combine_sign_and_bf:
@@ -185,10 +185,10 @@ test_cursor_page_one:
     XORI $01                  ; 00C6 ДС
     RET                       ; 00C8 ВВ
 
-; Traced | reads $19,$23 | writes $19,$1E,$23
-invoke_load_a2_into_cell_72:
+; observed · Read count minus one into A6 while preserving A1 via B3 and A2/B3 via scratch RAM
+read_count_preserving_registers:
     BANK                      ; 00C9 УСП
-    CALL load_a2_into_cell_72 ; 00CA ПВ
+    CALL save_a2_b3           ; 00CA ПВ
     ADD A1                    ; 00CC +А
     ST B3                     ; 00CD ↑В
     BANK                      ; 00CE УСП
@@ -197,7 +197,7 @@ invoke_load_a2_into_cell_72:
     ADD B3                    ; 00D2 +В
     ST A1                     ; 00D3 ↑А
     BANK                      ; 00D4 УСП
-    CALL load_cell_72_into_a2 ; 00D5 ПВ
+    CALL restore_a2_b3        ; 00D5 ПВ
     RET                       ; 00D7 ВВ
     .byte $3F, $3F            ; 00D8 unclassified
 
@@ -207,16 +207,16 @@ test_transfer_mode:
     CALL scan_to_separator_into_cell_66 ; 00DB ПВ ?
     ADD.L A4                  ; 00DD +МА ?
     XORI $01                  ; 00DE ДС ?
-    BW1 raise_error_51        ; 00E0 УП1 ?
-    CALL decimal_add_1        ; 00E2 ПВ ?
+    BW1 reject_invalid_tape_statement ; 00E0 УП1 ?
+    CALL report_tape_load_overflow ; 00E2 ПВ ?
 
 begin_dispatch_statement_nibble:
     CALL dispatch_statement_nibble ; 00E4 ПВ ?
     PAGE                      ; 00E6 УСМ ?
     PAGE                      ; 00E7 УСМ ?
 
-raise_error_51:
-    CALL add_error_offset_51  ; 00E8 ПВ ?
+reject_invalid_tape_statement:
+    CALL report_invalid_tape_statement ; 00E8 ПВ ?
 
 ; observed · Dispatch to the tail pointer initializer
 edit_from_tail:
@@ -259,9 +259,9 @@ reset_line:
     CALL check_editor_flags   ; 010B ПВ
     JMP initialize_program_and_prompt ; 010D БП
 
-; Traced | reads $22,$72,$FF | writes $22,$FE,$FF
-compare_cell_72_with_1:
-    ADD [$72]                 ; 010F +Я
+; observed · Test the saved low nibble of the program byte from $3C99
+test_operand_selector:
+    ADD [operand_selector]    ; 010F +Я
     SUBK 1                    ; 0111 −К
     BW2 .save_work_position   ; 0112 УП2
     ADDI $09                  ; 0114 +С
@@ -328,13 +328,13 @@ load_cell_3f_into_b5:
     ADD [$49]                 ; 014F +Я ?
     ST B5                     ; 0151 ↑В ?
     SUB B5                    ; 0152 −В ?
-    BW2 .raise_error_20       ; 0153 УП2 ?
+    BW2 .reject_workspace_overflow ; 0153 УП2 ?
     SUBK 1                    ; 0155 −К ?
     ST A0                     ; 0156 ↑А ?
     RET                       ; 0157 ВВ ?
 
-.raise_error_20:
-    CALL add_error_offset_20  ; 0158 ПВ ?
+.reject_workspace_overflow:
+    CALL report_workspace_overflow ; 0158 ПВ ?
 
 ; observed · Reload B8 and A6 from the saved editor state
 restore_editor_position:
@@ -357,7 +357,7 @@ check_editor_boundary:
     ADD [$52]                 ; 016B +Я
     ADDK 1                    ; 016D +К
     BW2 load_cursor_from_ba_bc ; 016E УП2
-    CALL report_error_three   ; 0170 ПВ ?
+    CALL report_numbered_command ; 0170 ПВ ?
     CALL invoke_edit_entry    ; 0172 ПВ ?
 
 ; observed · Restore the cursor from BA and BC and save the RAM limit
@@ -443,20 +443,20 @@ repeat_save_program_position:
     CALL save_program_position ; 01CF ПВ ?
     CALL increment_line_number ; 01D1 ПВ ?
 
-; Static candidate
-add_cell_45_into_cell_71:
+; inferred · Save output settings, prepare the editor, then restore settings
+prepare_editor_output:
     ADD [$45]                 ; 01D3 +Я ?
-    ST [$71]                  ; 01D5 ↑Я ?
+    ST [saved_output_setting] ; 01D5 ↑Я ?
     ADD [output_device]       ; 01D7 +Я ?
-    ST [$72]                  ; 01D9 ↑Я ?
+    ST [saved_output_device]  ; 01D9 ↑Я ?
     ADD [$40]                 ; 01DB +Я ?
     ST [output_device]        ; 01DD ↑Я ?
     ADD [$44]                 ; 01DF +Я ?
     ST [$45]                  ; 01E1 ↑Я ?
     CALL prepare_and_fill_editor ; 01E3 ПВ ?
-    ADD [$71]                 ; 01E5 +Я ?
+    ADD [saved_output_setting]; 01E5 +Я ?
     ST [$45]                  ; 01E7 ↑Я ?
-    ADD [$72]                 ; 01E9 +Я ?
+    ADD [saved_output_device] ; 01E9 +Я ?
     ST [output_device]        ; 01EB ↑Я ?
     CALL load_pending_lines_into_a7 ; 01ED ПВ ?
     ADD [$3A]                 ; 01EF +Я ?

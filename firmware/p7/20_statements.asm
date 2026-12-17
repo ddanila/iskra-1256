@@ -108,7 +108,7 @@ invoke_load_cursor_from_program:
     BW2 .addi_c0              ; 209E УП2
     ADD B2                    ; 20A0 +В
     ANDI sign_bit             ; 20A1 ∧
-    BNW1 error_index          ; 20A3 УП0
+    BNW1 reject_negative_index_step ; 20A3 УП0
     ST [A2]                   ; 20A5 ↑(А)
     ADD A2                    ; 20A6 +А
     ST A5                     ; 20A7 ↑А
@@ -327,9 +327,9 @@ statements_store_a0:
     ST [$56]                  ; 2238 ↑Я
     JMP load_bd_into_b4       ; 223A БП
 
-invoke_add_error_offset_15:
+signal_invalid_binary_format:
     BANK                      ; 223C УСП ?
-    CALL add_error_offset_15  ; 223D ПВ ?
+    CALL report_invalid_binary_format ; 223D ПВ ?
 
 ; Traced | reads 7 addresses | writes 6 addresses
 load_bd_into_b4:
@@ -357,7 +357,7 @@ load_bd_into_b4:
     SUB B5                    ; 228E −В
     SUBK 1                    ; 228F −К
     ADD B2                    ; 2290 +В
-    BW2 invoke_add_error_offset_15 ; 2291 УП2
+    BW2 signal_invalid_binary_format ; 2291 УП2
     ADD B2                    ; 2293 +В
     CALL add_1_into_b2        ; 2294 ПВ
     JMP advance_variable      ; 2296 БП
@@ -401,7 +401,7 @@ repeat_begin_load_08_into_bf:
 fetch_and_switch_bank:
     CALL tape_program_previous_program_byte ; 2310 ПВ
     BANK                      ; 2312 УСП
-    CALL invoke_load_a2_into_cell_72 ; 2313 ПВ
+    CALL read_count_preserving_registers ; 2313 ПВ
     ADDI $80                  ; 2315 +С
     CALL statements_store_a0  ; 2317 ПВ
 

@@ -43,8 +43,8 @@ repeat_st_a1:
     ST A0                     ; 3026 ↑А
     ADD.H A0                  ; 3027 +СА
     DISPATCH $30              ; 3028 ПК
-    .byte lo(output_a0_high_case_00) ; 302A dispatch offset
-    .byte lo(output_a0_high_case_01) ; 302B dispatch offset
+    .byte lo(test_b5_before_carriage_return) ; 302A dispatch offset
+    .byte lo(test_single_buffer_flag) ; 302B dispatch offset
     .byte lo(select_tape_device)   ; 302C dispatch offset
     .byte lo(dispatch_printer_mode) ; 302D dispatch offset
     .byte $67, $72, $58, $58  ; 302E unclassified
@@ -53,7 +53,8 @@ repeat_st_a1:
     .byte $EE, $3B            ; 303B unclassified
 
 ; Traced | reads $24,$25,$2E | writes $1C,$2E
-output_a0_high_case_00:
+; Dispatch $3028 index $00
+test_b5_before_carriage_return:
     SUB B5                    ; 303D −В
     BNW1 resume_sub_l_a2      ; 303E УП0
     ADDI $0D                  ; 3040 +С
@@ -108,7 +109,8 @@ begin_adc_transfer:
     RET                       ; 3071 ВВ
 
 ; Traced | reads $24,$25,$2E | writes $19,$1C,$2E
-output_a0_high_case_01:
+; Dispatch $3028 index $01
+test_single_buffer_flag:
     ST A1                     ; 3072 ↑А
     ADD B5                    ; 3073 +В
     XORI $01                  ; 3074 ДС
@@ -301,7 +303,7 @@ poll_buffer_status:
 query_output_status:
     IO                        ; 3125 Вызов
     ST A0                     ; 3126 ↑А
-    BNW1 invoke_add_error_offset_43 ; 3127 УП0
+    BNW1 signal_device_missing ; 3127 УП0
 
 ; observed · Exchange the reply into A5 and dispatch on the status nibble
 dispatch_buffer_status:
@@ -329,7 +331,7 @@ send_buffer_byte:
     ADD A4                    ; 3147 +А
     IO                        ; 3148 Вызов
     ST A0                     ; 3149 ↑А
-    BNW1 invoke_add_error_offset_43 ; 314A УП0
+    BNW1 signal_device_missing ; 314A УП0
     ADD.L A0                  ; 314C +МА
     DISPATCH $31              ; 314D ПК
     .byte $36, $40            ; 314F unclassified
@@ -352,7 +354,7 @@ compare_b3_with_1:
     ADD A4                    ; 316C +А
     IO                        ; 316D Вызов
     ST A0                     ; 316E ↑А
-    BNW1 invoke_add_error_offset_43 ; 316F УП0
+    BNW1 signal_device_missing ; 316F УП0
     CALL dispatch_buffer_status ; 3171 ПВ
     ADD A1                    ; 3173 +А
     SUBK 1                    ; 3174 −К
@@ -375,7 +377,7 @@ issue_command_be:
     ADD BE                    ; 3186 +В
     IO                        ; 3187 Вызов
     ST A0                     ; 3188 ↑А
-    BNW1 invoke_add_error_offset_43 ; 3189 УП0
+    BNW1 signal_device_missing ; 3189 УП0
     CALL dispatch_buffer_status ; 318B ПВ
 
 invoke_store_buffer_byte:
@@ -435,11 +437,12 @@ select_adc_operation:
 repeat_add_b5:
     ADD B5                    ; 31D1 +В
     DISPATCH $31              ; 31D2 ПК
-    .byte lo(output_b5_case_00)    ; 31D4 dispatch offset
-    .byte lo(output_b5_case_01)    ; 31D5 dispatch offset
+    .byte lo(issue_device_command_0c) ; 31D4 dispatch offset
+    .byte lo(issue_device_command_0e) ; 31D5 dispatch offset
 
 ; Traced | reads $19,$1C,$25 | writes $18,$19,$1C,$25 | devices $20
-output_b5_case_00:
+; Dispatch $31D2 index $00
+issue_device_command_0c:
     ST A1                     ; 31D6 ↑А
     ADDI $0C                  ; 31D7 +С
     ST A4                     ; 31D9 ↑А
@@ -448,7 +451,8 @@ output_b5_case_00:
     JMP issue_command_a4      ; 31DC БП
 
 ; Traced | reads $19,$1C,$25 | writes $18,$19,$1C,$25 | devices $20
-output_b5_case_01:
+; Dispatch $31D2 index $01
+issue_device_command_0e:
     ST A1                     ; 31DE ↑А
     ADDI $0E                  ; 31DF +С
     ST A4                     ; 31E1 ↑А
@@ -461,7 +465,7 @@ issue_command_a4:
 sample_adc:
     IO                        ; 31E4 Вызов
     ST A0                     ; 31E5 ↑А
-    BNW1 invoke_add_error_offset_43 ; 31E6 УП0
+    BNW1 signal_device_missing ; 31E6 УП0
     CALL dispatch_buffer_status ; 31E8 ПВ
     ADD A1                    ; 31EA +А
     SUBK 1                    ; 31EB −К
@@ -472,9 +476,9 @@ sample_adc:
     BW2 dispatch_by_b5        ; 31F2 УП2
     JMP repeat_add_b5         ; 31F4 БП
 
-invoke_add_error_offset_43:
+signal_device_missing:
     BANK                      ; 31F6 УСП ?
-    CALL add_error_offset_43  ; 31F7 ПВ ?
+    CALL report_device_missing ; 31F7 ПВ ?
 
 ; observed · Bank switch to adjust the cursor then fall through to read
 previous_byte_across_banks:

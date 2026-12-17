@@ -1,0 +1,475 @@
+"""Build the checked chronological paths included in firmware-report."""
+
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+from .console import display
+from .firmware_trace import IMAGES, OUT, run, tests
+
+# Each instruction records pc, successor, event kind, packed state before/after
+# and stack slots before/after. The suffix holds a table read or peripheral
+# state, then zero or more (access kind, address, mask, old, new) groups.
+OPS = {"add": ("+", 12), "sub": ("−", 6), "mul": ("×", 27), "div": ("/", 3)}
+OTHER = {
+    "zero",
+    "fraction",
+    "negative",
+    "carry",
+    "syntax",
+    "list-line",
+    "tape-save",
+    "tape-load",
+    "manual-convert",
+    "manual-branch",
+    "manual-array",
+    "manual-strings",
+    "manual-errors",
+    "manual-input",
+    "empty-tape",
+    "product",
+    "assignment",
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def guide(name, rows, keys, trainer):
+    checkpoints = []
+
+    def mark(i, title, explanation):
+        checkpoints.append([i, title, explanation])
+        return i
+
+    def find(pc, start=0):
+        return next(i for i in range(start, len(rows)) if rows[i][0] == pc)
+
+    def visit(pc, title, note, start=0):
+        return mark(find(pc, start), title, note)
+
+    outputs = [
+        i for i, x in enumerate(rows) if x[2] == 5 and x[7] == 5 and x[3] & 255 == 9
+    ]
+    screen = display(bytes(rows[i][9] for i in outputs))
+    mark(0, "Power on", "Start with zero-filled RAM at the reset entry.")
+    if keys:
+        first = mark(
+            keys[0][0],
+            "First key",
+            "The terminal supplied the first keyboard contact at this boundary.",
+        )
+        visit(
+            0xC0E if trainer else 0x2BA,
+            "Keyboard",
+            "Device 1 exchanges a command with the keyboard.",
+            first,
+        )
+    if name == "add":
+        slots = [x[7] for x in rows if x[0] == 0x376]
+        require(
+            slots == [0x302, 0x303, *range(0x366, 0x36C), *range(0x33A, 0x33F)],
+            "key expansions",
+        )
+    op = name.split("-")[-1]
+    result = None
+    if op in OPS or name == "zero":
+        if trainer:
+            visit(
+                0x1647,
+                "Translation",
+                "The pair at $68/$69 selects a table page and byte.",
+                first,
+            )
+            visit(
+                0x21EB,
+                "Append",
+                "The translator appends a byte through workspace pointer nine.",
+                first,
+            )
+            visit(
+                0x3949,
+                "Expression",
+                "Both languages use the current byte to look up an expression selector.",
+                first,
+            )
+            i = visit(
+                0x854,
+                "Arithmetic",
+                "A0 high selects a shared decimal routine on page three.",
+            )
+            target = {"add": 0x38A, "sub": 0x38A, "mul": 0x302, "div": 0x334}[op]
+            require(rows[i][1] == target, name + " arithmetic")
+            if op in ("add", "sub"):
+                visit(
+                    0x3CE if op == "add" else 0x3EA,
+                    "Packed decimal",
+                    "The two signed paths choose a decimal add or subtract here.",
+                    i,
+                )
+            if op != "add":
+                visit(
+                    0x640,
+                    "Normalization",
+                    "Skip leading zero pairs and adjust B2 for the remaining significant digits.",
+                    i,
+                )
+        else:
+            visit(
+                0x376,
+                "Key expansion",
+                "B4 selects the first character of ⇒, encoded as two glyphs = and >.",
+                first,
+            )
+            visit(
+                0x2A20,
+                "Grammar",
+                "The byte at $37 selects a grammar table. A0 supplies the offset.",
+                first,
+            )
+            n = list(OPS).index(op) if op in OPS else 3
+            j = next(j for j, r in enumerate(rows) if r[:2] == [0x2B1F, 0x2BCE - n * 3])
+            mark(
+                j,
+                "Operator",
+                "The grammar routes the operator to its own three-byte entry.",
+            )
+            emitted = [k for k, x in enumerate(rows) if x[0] == 0x2C2B]
+            require(
+                [(rows[k][-4], rows[k][-1]) for k in emitted[:3]]
+                == [
+                    (0xFFF, 0x29),
+                    (0xFFE, 0x14 + n),
+                    (0xFFD, 0x20 if name == "zero" else 0x23),
+                ],
+                name + " translated expression",
+            )
+            mark(
+                emitted[0],
+                "Literal",
+                "The translator stores 9 as $29 at the top of 4 KiB RAM.",
+            )
+            mark(
+                emitted[1],
+                "Operator token",
+                f"The translated operator is ${0x14 + n:02X} at $0FFE. Compare the other three calculations.",
+            )
+            mark(
+                emitted[2],
+                "Right operand",
+                "The low digit encodes the second literal. The program cursor moves down.",
+            )
+            visit(
+                0xE1B,
+                "Program cursor",
+                "Save the current position before execution.",
+                j,
+            )
+            i = visit(
+                0x1590,
+                "Arithmetic",
+                "Select addition, subtraction, multiplication or division.",
+            )
+            require(rows[i][1] == 0x159A + 4 * n, name + " operator")
+            if n < 2:
+                visit(
+                    0x167B if not n else 0x168F,
+                    "Packed decimal",
+                    "Follow the digit updates in the memory accesses.",
+                    i,
+                )
+        if name == "zero":
+            visit(0x13D8, "Zero divisor", "Enter the error ladder at 25.", i)
+            require(rows[find(0x13DC, i)][3] & 255 == 4, "ladder partial sum")
+        else:
+            _, result = OPS[op]
+            digits = int(str(result).ljust(2, "0"), 16)
+            exponent = int(result >= 10)
+            base = (0xDC if name.startswith("f-") else 0xD0) if trainer else 0x49B
+            expected = (
+                [digits, 0, 0, exponent] if trainer else [exponent, 0, 0, 0, digits]
+            )
+            stores = [
+                j
+                for j in range(i, len(rows))
+                if rows[j][0] in ((0x3E55, 0x3E83) if trainer else (0x1791,))
+                and base <= rows[j][-4] < base + len(expected)
+            ]
+            require(
+                [(rows[j][-4], rows[j][-1]) for j in stores]
+                == list(enumerate(expected, base)),
+                name + " assignment",
+            )
+            mark(
+                stores[0],
+                "Assignment",
+                f"Follow writes at ${base:04X}. The stored bytes are "
+                + bytes(expected).hex(" ").upper()
+                + ".",
+            )
+            if not trainer:
+                visit(
+                    0x20ED, "ПЕЧАТЬ", "Transfer to the formatter at $3416.", stores[-1]
+                )
+            expected_text = str(result) + (
+                ".0"
+                if name.startswith("f-")
+                else "." + "0" * ((6 if trainer else 8) - len(str(result)))
+            )
+            require(expected_text in screen, name + " CRT")
+            start = next(
+                k
+                for k, j in enumerate(outputs)
+                if j > stores[-1] and rows[j][9] == ord(expected_text[0])
+            )
+            require(
+                bytes(
+                    rows[j][9] for j in outputs[start : start + len(expected_text)]
+                ).decode()
+                == expected_text,
+                name + " digits",
+            )
+            mark(
+                outputs[start],
+                "Display result",
+                f"Device 5 receives {expected_text} one character at a time.",
+            )
+    if name in ("zero", "empty-tape", "syntax"):
+        number = {"zero": 25, "empty-tape": 21, "syntax": 1}[name]
+        if number == 21:
+            visit(
+                0xBC,
+                "Empty memory",
+                "ВЫВОД П requires a stored program. The bounds check failed.",
+            )
+            require(rows[find(0x13DC)][3] & 255 == 0, "empty memory")
+        j = visit(0x715, "Error code", f"Store {number} in BE before rendering ОШИБКА.")
+        require(
+            rows[j][3] & 255 == number and f"KA {number}" in screen, name + " error"
+        )
+    if name == "manual-convert":
+        a = visit(
+            0xC9, "Read count", "A1 moves to B3 while A2 and B3 are saved in $72/$73."
+        )
+        visit(
+            0x3DA0, "Save", "Watch both scratch bytes before the nested count read.", a
+        )
+        visit(0x3DAD, "Restore", "Reload the saved A2 and B3.", a)
+        b = find(0xD7, a)
+
+        def registers(end):
+            state = {}
+            for r in rows[:end]:
+                for addr, value in stores_of(r):
+                    if addr in (0x19, 0x1A, 0x23):
+                        state[addr] = value
+            return state
+
+        require(registers(a) == registers(b), "count clobber")
+    if name in ("negative", "fraction", "carry"):
+        visit(
+            0x1590,
+            "Arithmetic",
+            "Follow the operator dispatch through the decimal routines.",
+        )
+        expected = {
+            "negative": "80 00 00 00 60",
+            "fraction": "01 00 00 10 12",
+            "carry": "01 00 00 00 10",
+        }[name]
+        writes = [j for j, x in enumerate(rows) if x[0] == 0x1791]
+        require(
+            bytes(rows[j][-1] for j in writes) == bytes.fromhex(expected),
+            name + " numeric encoding",
+        )
+        mark(
+            writes[0],
+            "Assignment",
+            "Compare sign, exponent and packed digits with 9 + 3. Stored bytes "
+            + expected
+            + ".",
+        )
+        visit(0x20ED, "ПЕЧАТЬ", "Follow the formatter after assignment.")
+    if name == "manual-errors":
+        errors = [j for j, r in enumerate(rows) if r[0] == 0x715]
+        require(
+            [rows[j][3] & 255 for j in errors] == [1, 25, 28, 28], "manual error order"
+        )
+        for j, description in zip(
+            errors, ("Syntax", "Zero divisor", "Square root", "Logarithm")
+        ):
+            mark(
+                j,
+                description,
+                f"The complete error number in BE is {rows[j][3] & 255}.",
+            )
+    if name == "manual-strings":
+        chars = [j for j, r in enumerate(rows) if r[0] == 0x2C9F]
+        word = bytes(rows[j][-1] for j in chars)
+        start = word.index(bytes.fromhex("e9 43 4b 50 41"))
+        mark(
+            chars[start],
+            "String literal",
+            "Follow the five bytes of ИСКРА at $2C9F. The editor quotes delimit the text.",
+        )
+    if name == "manual-array":
+        writes = [j for j, r in enumerate(rows) if r[0] == 0x1791]
+        require(
+            [(rows[j][-4], rows[j][-1]) for j in writes]
+            == [
+                (0x49B - 5 * n + offset, b)
+                for n in range(10, 21)
+                for offset, b in enumerate(bytes.fromhex("00 26 59 41 31"))
+            ],
+            "indexed PI assignments",
+        )
+        for n in (10, 15, 20):
+            j = writes[(n - 10) * 5]
+            mark(
+                j,
+                f"Array element {n}",
+                f"ЦИКЛ writes PI into five bytes beginning at ${rows[j][-4]:04X}.",
+            )
+    for pc, title, note in {
+        "manual-branch": [(0x1CDA, "ПМ", "Use А02 to choose a computed transfer.")],
+        "manual-input": [
+            (0x3757, "ВВОД М", "Read three strings into СА00 through СА02."),
+            (0x30DC, "Buffer", "Follow the incoming byte into the buffer."),
+        ],
+        "tape-save": [
+            (0x28E0, "Tape output", "Select the write direction."),
+            (0x3361, "Tape command", "Inspect the command and data byte."),
+        ],
+        "tape-load": [
+            (0x28E4, "Tape input", "Read the TAP produced by the save probe."),
+            (0x2197, "Restore program", "Copy the saved bytes back into program RAM."),
+            (0x1791, "Assignment", "The loaded program computes 12."),
+        ],
+        "product": [
+            (
+                0x302,
+                "Multiplication",
+                "The stock program reaches the same arithmetic path as 9 × 3.",
+            ),
+            (0x3E83, "Result", "Write the trailing numeric byte."),
+        ],
+        "assignment": [
+            (
+                0x3E83,
+                "Assignment",
+                "Store the final numeric byte at the destination pointer.",
+            )
+        ],
+        "list-line": [
+            (0x2C2B, "Insert", "Write the first byte of 9+3=>А00."),
+            (
+                0x1A50,
+                "ЛИСТ",
+                "Convert remaining memory to packed decimal for the display.",
+            ),
+        ],
+    }.get(name, []):
+        visit(pc, title, note)
+    if outputs and not result:
+        mark(outputs[-1], "Output", "Last recorded display command.")
+    mark(
+        len(rows) - 1,
+        "End of recording",
+        "Last retired instruction before the terminal stopped.",
+    )
+    return sorted(checkpoints), screen
+
+
+def stores_of(row):
+    pos = 7 + (0 if row[2] < 3 else 2 if row[2] < 5 else 3)
+    for k in range(pos, len(row), 5):
+        if row[k] == 1:
+            yield row[k + 1], row[k + 4]
+
+
+def capture(job, data, ref):
+    image, item, _group = job
+    name = item["id"]
+    path = OUT / (image + "-" + name + ".trace")
+    session = run(job, path)
+    require(ref == session, name + " changed")
+    rows, keys = [], []
+    with path.open() as stream:
+        for line in stream:
+            if line.startswith("K "):
+                keys.append([len(rows), int(line[2:])])
+                continue
+            row = list(map(int, line.split()))
+            require(
+                data["roles"][row[0]] in "1357", name + " unobserved PC " + hex(row[0])
+            )
+            rows.append(row)
+    require(len(keys) == len(item["contacts"]), name + " keyboard")
+    require(len(rows) == session["steps"], name + " incomplete trace")
+    # Check every published link against the independent aggregate run.
+    sid = str(data["sessions"].index(ref))
+    for address, rec in data["records"].items():
+        if sid not in rec.get("first", {}):
+            continue
+        step, prev, dest, before, after, sp = rec["first"][sid]
+        actual = rows[step - 1]
+        require(
+            actual[:2] == [int(address), dest]
+            and actual[3:6] == [before, after, sp]
+            and (prev == 16384 if step == 1 else prev == rows[step - 2][0]),
+            name + " entry " + address,
+        )
+    checkpoints, screen = guide(name, rows, keys, image == "trainer")
+    raw = json.dumps(
+        {
+            "image": image,
+            "session": session["name"],
+            "steps": rows,
+            "keys": keys,
+            "guide": checkpoints,
+            "screen": screen[-300:],
+        },
+        separators=(",", ":"),
+    ).encode()
+    packed = gzip.compress(raw, compresslevel=5, mtime=0)
+    filename = f"path-{image}-{name}.bin"
+    (OUT / filename).write_bytes(packed)
+    print(image, name, len(rows), len(packed), flush=True)
+    return {
+        "name": name,
+        "session": session["name"],
+        "file": filename,
+        "sha256": hashlib.sha256(packed).hexdigest(),
+    }
+
+
+def main():
+    jobs = list(tests(json.loads(Path("build/browser/machine.json").read_text())))
+    for image in IMAGES:
+        source = OUT / (image + ".json")
+        d = json.loads(source.read_text())
+        paths = []
+        for job in jobs:
+            mode, item, group = job
+            name = item["id"]
+            if mode != image or not (
+                name in OTHER or group == "probe" and name.split("-")[-1] in OPS
+            ):
+                continue
+            ref = next(
+                (x for x in d["sessions"] if x["name"] == group + "-" + name), None
+            )
+            paths.append(capture(job, d, ref))
+        d["paths"] = sorted(
+            paths, key=lambda r: (r["name"] not in ("add", "f-add"), r["name"])
+        )
+        source.write_text(
+            json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n"
+        )
+
+
+if __name__ == "__main__":
+    main()

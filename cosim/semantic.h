@@ -14,7 +14,9 @@ typedef struct {
 } invocation;
 
 typedef struct {
-  FILE *calls;
+  FILE *calls, *entries;
+  bool visited[16384];
+  unsigned previous;
   bool sampled[2][16384];
   int watch;
   invocation active[16];
@@ -61,6 +63,12 @@ static unsigned semantic_state(const iskra_functional *m) {
 static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned pc,
                           unsigned state, unsigned sp) {
   unsigned op=iskra_semantic(m->image[pc]);
+  if (s->entries && !s->visited[pc]) {
+    s->visited[pc]=true;
+    fprintf(s->entries,"%u %" PRIu64 " %u %u %u %u %u\n",
+            pc,m->instructions,s->previous,m->pc,state,semantic_state(m),sp);
+  }
+  s->previous=pc;
   observe_event(s,pc,'P',s->phase,0,state);
   observe_event(s,pc,'A',0,0,state&255);
   observe_event(s,pc,'B',state>>10&1,state>>8&3,semantic_state(m));
@@ -123,6 +131,7 @@ static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned p
 
 static int semantic_save(semantic_log *s, const char *path) {
   for (unsigned j=0;j<16;j++) free(s->active[j].before);
+  if (s->entries && (ferror(s->entries) || fclose(s->entries))) return 0;
   if (s->calls && (ferror(s->calls) || fclose(s->calls))) return 0;
   FILE *f=fopen(path,"w");
   if (!f) return 0;

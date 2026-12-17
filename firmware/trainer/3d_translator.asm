@@ -110,7 +110,8 @@ resume_call:
     JMP repeat_st_cell_5c     ; 3D7D БП
 
 ; Traced | reads $3A,$40 | writes $31,$3B,$5C
-expressions_a5_low_case_07:
+; Dispatch $39D1 index $07
+save_and_check_expression:
     CALL save_cell_5c_then_addk_4 ; 3D7F ПВ
     ADD [$3A]                 ; 3D81 +Я
     SUBK 1                    ; 3D83 −К
@@ -270,8 +271,8 @@ load_cell_7e_into_a1:
     ST [pointer_7_low]        ; 3E4C ↑Я
     RET                       ; 3E4E ВВ
 
-; Traced | reads 11 addresses | writes 973 addresses
-select_page_and_copy_via_a0_to_b0:
+; observed · Read through A0 and write through A1:A2. Advance the destination page on wrap.
+copy_paged_digit_bytes:
     PAGE                      ; 3E4F УСМ
     ADD [A0]                  ; 3E50 +(А)
     ST B0                     ; 3E51 ↑В
@@ -290,7 +291,7 @@ select_page_and_copy_via_a0_to_b0:
     SUBK.ST 2                 ; 3E5D −К↑
     ADD B4                    ; 3E5E +В
     SUBK 1                    ; 3E5F −К
-    BW2 select_page_and_copy_via_a0_to_b0 ; 3E60 УП2
+    BW2 copy_paged_digit_bytes ; 3E60 УП2
     RET                       ; 3E62 ВВ
 
 .add_a1:
@@ -298,8 +299,8 @@ select_page_and_copy_via_a0_to_b0:
     ADDK.ST 1                 ; 3E64 +К↑
     JMP .add_a0               ; 3E65 БП
 
-; Traced | reads 7 addresses | writes 276 addresses
-save_a2_and_copy_b2_to_b1:
+; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
+store_numeric_result:
     ST A2                     ; 3E67 ↑А
     ADD B2                    ; 3E68 +В
     ST B1                     ; 3E69 ↑В
@@ -318,7 +319,7 @@ save_a2_and_copy_b2_to_b1:
     ADDK.ST 1                 ; 3E7B +К↑
     ADD [A2]                  ; 3E7C +(А)
     ST A2                     ; 3E7D ↑А
-    CALL select_page_and_copy_via_a0_to_b0 ; 3E7E ПВ
+    CALL copy_paged_digit_bytes ; 3E7E ПВ
     ADD A1                    ; 3E80 +А
     PAGE                      ; 3E81 УСМ
     ADD B1                    ; 3E82 +В
@@ -409,7 +410,7 @@ resume_st_a0:
     ST A1                     ; 3ECE ↑А
     ADD [pointer_3_low]       ; 3ECF +Я
     ST A2                     ; 3ED1 ↑А
-    CALL select_page_and_copy_via_a0_to_b0 ; 3ED2 ПВ
+    CALL copy_paged_digit_bytes ; 3ED2 ПВ
     ADD A1                    ; 3ED4 +А
     ST [pointer_3_high]       ; 3ED5 ↑Я
     ADD A2                    ; 3ED7 +А
@@ -503,7 +504,8 @@ begin_copy_pointer_three_to_eight:
     .byte lo(fetch_pair_66_into_control_flags) ; 3F4C dispatch offset
 
 ; Traced | reads $38,$5B | writes $3B,$7E,$7F
-to_page_3f_case_00:
+; Dispatch $3CC5 index $00
+pop_stack_pointer:
     CALL execution_fetch_pair_66 ; 3F4D ПВ
     ADDI $74                  ; 3F4F +С
     CALL pop_pair             ; 3F51 ПВ
@@ -551,7 +553,7 @@ test_control_bit_five_and_test_w1:
     CALL test_control_bit_four_and_test_w1 ; 3F88 ПВ
     ST [$42]                  ; 3F8A ↑Я
     ADDI $74                  ; 3F8C +С
-    CALL save_a2_and_copy_b2_to_b1 ; 3F8E ПВ
+    CALL store_numeric_result ; 3F8E ПВ
     RET                       ; 3F90 ВВ
 
 ; Traced | reads $38,$3D | writes $3D

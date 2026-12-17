@@ -103,6 +103,42 @@ From highest to lowest precedence, use parentheses and functions, unary minus an
 | `.kind 1` or `.kind 2` | Mark ordinary or reconstructed output |
 | `.expect $2080, $0D` | Require an existing base byte before applying an overlay |
 
+## Encoding text
+
+The project assembler supports three explicit Unicode string directives.
+Choose the one that matches the bytes a routine expects. All three emit
+exactly one byte per character, with no terminator or length byte.
+
+|Source|Bytes in hex|Use|
+|---|---|---|
+| `.bosgi "ПЕЧАТЬ"` | 70 65 7E 61 74 78 | БОСГИ display codes from Table 19 |
+| `.iskra "ПЕЧАТЬ"` | F0 45 FE 41 54 F8 | П7 keyboard expansions and messages |
+| `.iskra7 "ВЫВОД"` | 42 79 42 4F 64 | Trainer console spellings |
+
+[Table 19 on printed p. 158](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+says the display ignores bit seven. It assigns Cyrillic to $60–7E and Ъ to
+$5F. The П7 [keyboard pool](../firmware/p7/03_editor.asm) reuses the Latin
+codes for АВСЕНКМОРТХ. It sets the high bit for the remaining letters in
+the Cyrillic row. The [trainer dictionary](../firmware/trainer/0a_tables.asm)
+uses the same folding with bit seven cleared. These names describe specific
+Iskra conventions. They make no assumption about a generic KOI-7 codec.
+
+Use uppercase Latin and Russian letters, digits and display punctuation.
+$24 displays ¤. A space inside the quotes is significant. Double a quote
+to embed it. Unsupported characters, including Ё and lowercase text, are
+errors. Use `.byte` for controls or deliberate byte variants.
+
+```asm
+prompt:
+    .iskra "СЧЕТ "
+    .bosgi "A, ""B"""
+    .byte $0D, $0A
+```
+
+The shared project front end expands strings into byte directives before
+the C assembler resolves labels. Disassembly preserves raw bytes where
+the intended encoding cannot be determined.
+
 ## RAM
 
 [Try the array lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=15-variables#machine-code). Allocation does not write RAM or emit startup instructions.

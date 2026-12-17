@@ -1,45 +1,28 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
 
 .org $0200
-    .byte $30, $31, $32, $33, $34, $35, $36, $37 ; 0200 lookup
-    .byte $38, $39, $2E, $2D, $2B, $2F, $2A ; 0208 lookup
-    .byte $20, $3B, $31, $32, $33, $34, $35, $36 ; 020F unclassified
-    .byte $37, $38, $39, $30, $2D ; 0217 unclassified
-    .byte $3A                 ; 021C lookup
-    .byte $2E                 ; 021D unclassified
-    .byte $2C, $2F, $20, $81, $82, $86, $87, $88 ; 021E lookup
-    .byte $89, $8A, $85, $8C, $28, $29, $EA, $E3 ; 0226 lookup
-    .byte $F5, $4B, $45, $48, $E7, $FB, $FD, $FA ; 022E lookup
-    .byte $58, $E6, $F9, $42, $41, $F0, $50, $4F ; 0236 lookup
-    .byte $EC, $E4, $F6, $FC, $FE, $43, $4D, $E9 ; 023E lookup
-    .byte $54, $F8, $E2, $E0, $F1, $A3, $94, $A1 ; 0246 lookup
-    .byte $14                 ; 024E unclassified
-    .byte $B0, $11, $1F, $1A, $12, $93, $0B, $96 ; 024F lookup
-    .byte $08, $0A, $97, $09, $00 ; 0257 lookup
-    .byte $2B                 ; 025C unclassified
-    .byte $21, $22            ; 025D lookup
-    .byte $23, $24, $25, $26  ; 025F unclassified
-    .byte $27                 ; 0263 lookup
-    .byte $28, $29            ; 0264 unclassified
-    .byte $80, $3D            ; 0266 lookup
-    .byte $2A                 ; 0268 unclassified
-    .byte $3E, $3C, $3F       ; 0269 lookup
-    .byte $2D                 ; 026C unclassified
-    .byte $81                 ; 026D lookup
-    .byte $82, $86, $87, $88  ; 026E unclassified
-    .byte $83, $84, $8B, $8D, $5E, $8E ; 0272 lookup
-    .byte $4A                 ; 0278 unclassified
-    .byte $90, $55            ; 0279 lookup
-    .byte $4B                 ; 027B unclassified
-    .byte $A5, $4E, $47, $5B  ; 027C lookup
-    .byte $5D                 ; 0280 unclassified
-    .byte $5A, $8F, $46, $A0, $95, $59, $A2, $52 ; 0281 lookup
-    .byte $4F                 ; 0289 unclassified
-    .byte $4C, $44, $56       ; 028A lookup
-    .byte $20                 ; 028D unclassified
-    .byte $A4, $53, $91, $49, $92 ; 028E lookup
-    .byte $20, $20            ; 0293 unclassified
-    .byte $57, $51            ; 0295 lookup
+; Contact translation at $02DF. Printable keys return one glyph. Tagged
+; keys select an expansion in the $0400 directory. Offsets with no recorded
+; keypress are inferred from the layout. The adjacent code starts at $0297.
+    .iskra "0123456789.-+/*"     ; 0200 numeric keys
+    .iskra " ;1234567890-:.,/ "  ; 020F punctuation and number row
+    .byte expand_assign, expand_sign, expand_sin, expand_cos, expand_tan, expand_arc, expand_hip ; 0221
+    .byte expand_ln, expand_exp, '(', ')' ; 0228
+    .iskra "ЙЦУКЕНГШЩЗХ"        ; 022C Cyrillic letters
+    .iskra "ФЫВАПРОЛДЖЭ"        ; 0237
+    .iskra "ЧСМИТЬБЮЯ"          ; 0242
+    .byte expand_program, expand_run, expand_reset, $14, expand_controls, $11, $1F ; 024B
+    .byte $1A, $12, expand_edit, $0B, expand_back, $08, $0A ; 0252
+    .byte expand_forward, $09, $00 ; 0259
+    .byte '+', '!', '"', '#', $24, '%', '&' ; 025C
+    .byte $27, '(', ')', expand_pi, '=', '*', '>' ; 0263
+    .byte '<', '?', '-', expand_assign, expand_sign, expand_sin, expand_cos ; 026A
+    .byte expand_tan, expand_gr, expand_rg, expand_abs, expand_int, '^' ; 0271
+    .byte expand_sqrt, 'J', expand_loop, 'U', 'K', expand_select, 'N' ; 0277
+    .byte 'G', '[', ']', 'Z', expand_hex, 'F', expand_output ; 027E
+    .byte expand_input, 'Y', expand_jump, 'R', 'O', 'L', 'D' ; 0285
+    .byte 'V', ' ', expand_print, 'S', expand_string, 'I', expand_stop ; 028C
+    .byte ' ', ' ', 'W', 'Q' ; 0293
 
 ; observed · Send the selector at $60 and read the keyboard response
 exchange_keyboard_status:
@@ -52,13 +35,13 @@ exchange_keyboard_status:
     BW1 .addi_0d              ; 02A0 УП1
     ADD.L A2                  ; 02A2 +МА
     XORI $06                  ; 02A3 ДС
-    BNW1 raise_error_41       ; 02A5 УП0
+    BNW1 reject_keyboard_missing ; 02A5 УП0
 
 .addi_0d:
     ADDI $0D                  ; 02A7 +С
     CALL keyboard_transfer    ; 02A9 ПВ
     XORI $01                  ; 02AB ДС
-    BNW1 raise_error_41       ; 02AD УП0
+    BNW1 reject_keyboard_missing ; 02AD УП0
     ADDK 4                    ; 02AF +К
     CALL keyboard_transfer    ; 02B0 ПВ
     DISPATCH $02              ; 02B2 ПК
@@ -76,7 +59,7 @@ receive_into_a5:
 keyboard_transfer:
     IO                        ; 02BA Вызов
     ST A2                     ; 02BB ↑А
-    BNW1 raise_error_41       ; 02BC УП0
+    BNW1 reject_keyboard_missing ; 02BC УП0
     ADD.L A2                  ; 02BE +МА
     RET                       ; 02BF ВВ
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 02C0 unclassified
@@ -138,8 +121,8 @@ set_line_number:
     ST [line_high]            ; 02F8 ↑Я
     RET                       ; 02FA ВВ
 
-raise_error_41:
-    CALL add_error_offset_41  ; 02FB ПВ ?
+reject_keyboard_missing:
+    CALL report_keyboard_missing ; 02FB ПВ ?
 
 resume_invoke_load_cell_6e_into_b2:
     CALL invoke_load_cell_6e_into_b2 ; 02FD ПВ ?

@@ -757,7 +757,7 @@ st_a6:
     ADD B2                    ; 13E1 +В
     ST [$65]                  ; 13E2 ↑Я
     DISPATCH $14              ; 13E4 ПК
-    .byte lo(translation_case_00)  ; 13E6 dispatch offset
+    .byte lo(test_mode_index) ; 13E6 dispatch offset
 
 ; Traced
 translation_add_30:
@@ -795,7 +795,8 @@ save_bb_then_addi_30:
     RET                       ; 1405 ВВ
 
 ; Traced | reads 11 addresses | writes 10 addresses
-translation_case_00:
+; Dispatch $13E4 index $00
+test_mode_index:
     SUB A1                    ; 1406 −А
     BW2 .add_cell_31          ; 1407 УП2
     ADD [$3F]                 ; 1409 +Я
@@ -1030,9 +1031,9 @@ translation_case_00:
 dispatch_by_cell_31:
     ADD [$31]                 ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
-    .byte lo(translation_cell_31_case_00) ; 15F4 dispatch offset
+    .byte lo(dispatch_workspace_comparison) ; 15F4 dispatch offset
     .byte $FA                 ; 15F5 unclassified
-    .byte lo(translation_cell_31_case_02) ; 15F6 dispatch offset
+    .byte lo(dispatch_pointer_comparison) ; 15F6 dispatch offset
     .byte lo(return_to_caller)     ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
@@ -1041,11 +1042,13 @@ return_to_caller:
     RET                       ; 15F9 ВВ
 
 ; Traced
-translation_cell_31_case_00:
+; Dispatch $15F2 index $00
+dispatch_workspace_comparison:
     DISPATCH $25              ; 15FA ПК
     .byte lo(compare_cell_60_with_1) ; 15FC dispatch offset
 
 ; Traced
-translation_cell_31_case_02:
+; Dispatch $15F2 index $02
+dispatch_pointer_comparison:
     DISPATCH $29              ; 15FD ПК
     .byte lo(read_pointer_two_then_copy_acc_to_bf) ; 15FF dispatch offset

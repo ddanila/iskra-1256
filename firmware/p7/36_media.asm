@@ -72,12 +72,12 @@ write_tape_variables:
     CALL invoke_next_program_position ; 3688 ПВ ?
     ADD B5                    ; 368A +В ?
     ADDI $09                  ; 368B +С ?
-    ST [$72]                  ; 368D ↑Я ?
+    ST [transfer_limit]       ; 368D ↑Я ?
 
 .addk_3:
     ADDK 3                    ; 368F +К ?
     ST.H A4                   ; 3690 ↑СА ?
-    CALL add_cell_72_into_b3  ; 3691 ПВ ?
+    CALL compare_workspace_with_limit ; 3691 ПВ ?
     BW2 begin_load_bd_into_b4 ; 3693 УП2 ?
     ADD BD                    ; 3695 +В ?
     ST [$31]                  ; 3696 ↑Я ?
@@ -95,10 +95,10 @@ write_tape_variables:
     CALL fetch_and_save_a6    ; 36A7 ПВ ?
     ADD B5                    ; 36A9 +В ?
     ADDK 2                    ; 36AA +К ?
-    ST [$72]                  ; 36AB ↑Я ?
+    ST [transfer_limit]       ; 36AB ↑Я ?
 
-.retry_add_cell_72_into_b3:
-    CALL add_cell_72_into_b3  ; 36AD ПВ ?
+.retry_limit:
+    CALL compare_workspace_with_limit ; 36AD ПВ ?
     BW2 .translation_add_cell_31 ; 36AF УП2 ?
     CALL grammar_add_16_then_add_a1 ; 36B1 ПВ ?
     CALL begin_select_tape_write ; 36B3 ПВ ?
@@ -126,7 +126,7 @@ write_tape_variables:
     ST [workspace_offset]     ; 36CD ↑Я ?
     ADD A6                    ; 36CF +А ?
     SUBK.ST 1                 ; 36D0 −К↑ ?
-    BW2 .retry_add_cell_72_into_b3 ; 36D1 УП2 ?
+    BW2 .retry_limit          ; 36D1 УП2 ?
 
 .add_cell_3a:
     ADD [$3A]                 ; 36D3 +Я ?
@@ -288,7 +288,7 @@ read_tape_array:
     ST A1                     ; 3786 ↑А
     ADD A1                    ; 3787 +А
     ANDI $10                  ; 3788 ∧
-    BW1 .load_workspace_offset_into_a7 ; 378A УП1
+    BW1 .restore_cursor_and_registers ; 378A УП1
     ADD [$64]                 ; 378C +Я
     ST [$60]                  ; 378E ↑Я
     ST [$6B]                  ; 3790 ↑Я
@@ -297,8 +297,8 @@ read_tape_array:
     ADD [$34]                 ; 3796 +Я
     ST A1                     ; 3798 ↑А
 
-.load_workspace_offset_into_a7:
-    CALL load_workspace_offset_into_a7 ; 3799 ПВ
+.restore_cursor_and_registers:
+    CALL restore_cursor_and_registers ; 3799 ПВ
     ADD [position_page]       ; 379B +Я
     ST B5                     ; 379D ↑В
     ADD [position_low]        ; 379E +Я
@@ -340,7 +340,7 @@ subtract_b5_from_a5:
     ADD B4                    ; 37CC +В
     SUBK.ST 1                 ; 37CD −К↑
     BW2 .resume_subtract_a2_from_a7 ; 37CE УП2
-    CALL error_37             ; 37D0 ПВ
+    CALL reject_transfer_mismatch ; 37D0 ПВ
 
 .resume_subtract_a2_from_a7:
     CALL subtract_a2_from_a7  ; 37D2 ПВ

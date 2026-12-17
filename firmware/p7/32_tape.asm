@@ -114,10 +114,11 @@ store_tape_data_byte:
     ADD.H A4                  ; 3272 +СА
     DISPATCH $32              ; 3273 ПК
     .byte lo(read_next_tape_block) ; 3275 dispatch offset
-    .byte lo(tape_a4_high_case_01) ; 3276 dispatch offset
+    .byte lo(mark_and_read_tape_block) ; 3276 dispatch offset
 
 ; Traced | writes $19
-tape_a4_high_case_01:
+; Dispatch $3273 index $01
+mark_and_read_tape_block:
     ADDK 1                    ; 3277 +К
     ST.H A1                   ; 3278 ↑СА
     JMP read_next_tape_block  ; 3279 БП
@@ -298,7 +299,7 @@ begin_test_tape_bit_four:
     CALL test_tape_bit_four   ; 3332 ПВ
     ADD.L A0                  ; 3334 +МА
     DISPATCH $33              ; 3335 ПК
-    .byte lo(tape_a0_low_case_00)  ; 3337 dispatch offset
+    .byte lo(set_tape_flag) ; 3337 dispatch offset
     .byte $39, $31, $13, $BF  ; 3338 unclassified
 
 ; inferred · Restore the program pair and prepare cassette output
@@ -307,7 +308,8 @@ load_tape_line_position:
     CALL add_position_page_into_ba ; 333E ПВ ?
 
 ; Traced | reads $18,$24 | writes $1C
-tape_a0_low_case_00:
+; Dispatch $3335 index $00
+set_tape_flag:
     ADDI $08                  ; 3340 +С
     ST.L A4                   ; 3342 ↑МА
     ADD B4                    ; 3343 +В
@@ -323,10 +325,11 @@ tape_a0_low_case_00:
     ADD.L A0                  ; 3351 +МА
     DISPATCH $33              ; 3352 ПК
     .byte $E5                 ; 3354 unclassified
-    .byte lo(tape_a0_low_case_01)  ; 3355 dispatch offset
+    .byte lo(send_tape_control_four) ; 3355 dispatch offset
 
 ; Traced | writes $18
-tape_a0_low_case_01:
+; Dispatch $3352 index $01
+send_tape_control_four:
     ST A0                     ; 3356 ↑А
 
 ; observed · Fetch a buffered byte and send via command in A4
@@ -356,7 +359,7 @@ dispatch_by_a1_low:
     ADD.L A1                  ; 3370 +МА
     DISPATCH $33              ; 3371 ПК
     .byte lo(select_tape_command_nine) ; 3373 dispatch offset
-    .byte lo(tape_a1_low_case_01)  ; 3374 dispatch offset
+    .byte lo(send_tape_control_five) ; 3374 dispatch offset
 
 ; observed · Store nine in the command nibble and resume writing
 select_tape_command_nine:
@@ -365,7 +368,8 @@ select_tape_command_nine:
     JMP send_next_tape_byte   ; 3378 БП
 
 ; Traced | writes $2F
-tape_a1_low_case_01:
+; Dispatch $3371 index $01
+send_tape_control_five:
     CALL tape_add_05          ; 337A ПВ
     ST BF                     ; 337C ↑В
     CALL send_tape_control_byte ; 337D ПВ
@@ -466,7 +470,7 @@ tape_store_low_a0:
     ADDK 1                    ; 33E0 +К ?
     IO                        ; 33E1 Вызов ?
     BANK                      ; 33E2 УСП ?
-    CALL add_error_offset_43  ; 33E3 ПВ ?
+    CALL report_device_missing ; 33E3 ПВ ?
 
 ; inferred · Issue command one before entering the error ladder
 signal_tape_error:
@@ -474,7 +478,7 @@ signal_tape_error:
     ADDK 1                    ; 33E6 +К ?
     IO                        ; 33E7 Вызов ?
     BANK                      ; 33E8 УСП ?
-    CALL add_error_offset_44  ; 33E9 ПВ ?
+    CALL report_device_failure ; 33E9 ПВ ?
     CALL tape_add_1           ; 33EB ПВ ?
     RET                       ; 33ED ВВ ?
     .byte $10, $50, $3B       ; 33EE unclassified
@@ -491,11 +495,11 @@ subtract_a2_from_a7:
     BW2 .done                 ; 33F6 УП2
     ADD B3                    ; 33F8 +В ?
     SUB BD                    ; 33F9 −В ?
-    BW2 .invoke_report_37     ; 33FA УП2 ?
+    BW2 .bad_transfer         ; 33FA УП2 ?
 
 .done:
     RET                       ; 33FC ВВ
 
-.invoke_report_37:
+.bad_transfer:
     BANK                      ; 33FD УСП ?
-    CALL report_37            ; 33FE ПВ ?
+    CALL report_transfer_parameter_mismatch ; 33FE ПВ ?

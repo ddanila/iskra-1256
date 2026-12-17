@@ -274,62 +274,64 @@ mask_be_with_40:
     ADD BE                    ; 2B1D +В
     SUBK 2                    ; 2B1E −К
     DISPATCH $2B              ; 2B1F ПК
-    .byte lo(translation_case_00)  ; 2B21 dispatch offset
-    .byte lo(translation_case_01)  ; 2B22 dispatch offset
+    .byte lo(grammar_store_cursor_page) ; 2B21 dispatch offset
+    .byte lo(grammar_emit_token) ; 2B22 dispatch offset
     .byte lo(invoke_load_cell_3a_into_a1) ; 2B23 dispatch offset
-    .byte lo(translation_case_03)  ; 2B24 dispatch offset
+    .byte lo(grammar_store_low_digit) ; 2B24 dispatch offset
     .byte lo(invoke_load_b5_into_cell_56) ; 2B25 dispatch offset
     .byte $5F                 ; 2B26 unclassified
     .byte lo(invoke_add_five_to_saved_start) ; 2B27 dispatch offset
     .byte lo(invoke_add_6_via_ladder) ; 2B28 dispatch offset
     .byte lo(invoke_add_seven_to_saved_start) ; 2B29 dispatch offset
     .byte lo(invoke_compare_cell_10_with_1) ; 2B2A dispatch offset
-    .byte lo(translation_case_0a)  ; 2B2B dispatch offset
+    .byte lo(grammar_increment_by_two) ; 2B2B dispatch offset
     .byte lo(invoke_add_10_via_ladder) ; 2B2C dispatch offset
     .byte $74                 ; 2B2D unclassified
     .byte lo(invoke_add_12_via_ladder) ; 2B2E dispatch offset
     .byte lo(invoke_add_13_via_ladder) ; 2B2F dispatch offset
     .byte lo(invoke_add_fourteen_to_saved_start) ; 2B30 dispatch offset
-    .byte lo(translation_case_10)  ; 2B31 dispatch offset
+    .byte lo(grammar_increment_by_one) ; 2B31 dispatch offset
     .byte lo(invoke_load_a5_into_cell_0b) ; 2B32 dispatch offset
     .byte lo(invoke_compare_bf_with_1) ; 2B33 dispatch offset
     .byte lo(invoke_load_1_into_bf) ; 2B34 dispatch offset
     .byte lo(invoke_compare_end_marker_with_1) ; 2B35 dispatch offset
-    .byte lo(translation_case_15)  ; 2B36 dispatch offset
-    .byte lo(translation_case_16)  ; 2B37 dispatch offset
-    .byte lo(translation_case_17)  ; 2B38 dispatch offset
-    .byte lo(translation_case_18)  ; 2B39 dispatch offset
-    .byte lo(translation_case_19)  ; 2B3A dispatch offset
-    .byte lo(translation_case_1a)  ; 2B3B dispatch offset
-    .byte lo(translation_case_1b)  ; 2B3C dispatch offset
+    .byte lo(grammar_add_a1)  ; 2B36 dispatch offset
+    .byte lo(grammar_add_line_marker) ; 2B37 dispatch offset
+    .byte lo(grammar_set_high_digit) ; 2B38 dispatch offset
+    .byte lo(grammar_add_saved_start) ; 2B39 dispatch offset
+    .byte lo(grammar_add_saved_digit) ; 2B3A dispatch offset
+    .byte lo(grammar_advance_position) ; 2B3B dispatch offset
+    .byte lo(grammar_add_workspace_byte) ; 2B3C dispatch offset
     .byte lo(invoke_test_translation_count) ; 2B3D dispatch offset
     .byte lo(invoke_compare_bf_with_01) ; 2B3E dispatch offset
     .byte lo(invoke_store_selector) ; 2B3F dispatch offset
-    .byte lo(translation_case_1f)  ; 2B40 dispatch offset
-    .byte lo(translation_case_20)  ; 2B41 dispatch offset
+    .byte lo(grammar_add_b1)  ; 2B40 dispatch offset
+    .byte lo(grammar_add_bf)  ; 2B41 dispatch offset
     .byte lo(invoke_dispatch_by_end_marker) ; 2B42 dispatch offset
-    .byte lo(translation_case_22)  ; 2B43 dispatch offset
+    .byte lo(grammar_select_operator_three) ; 2B43 dispatch offset
     .byte lo(invoke_dispatch_by_bf) ; 2B44 dispatch offset
-    .byte lo(invoke_compare_a5_with_22) ; 2B45 dispatch offset
+    .byte lo(translate_string_literal) ; 2B45 dispatch offset
     .byte lo(invoke_load_1_into_cell_71) ; 2B46 dispatch offset
     .byte lo(invoke_compare_bf_with_03) ; 2B47 dispatch offset
     .byte lo(parse_slash)          ; 2B48 dispatch offset
     .byte lo(parse_asterisk)       ; 2B49 dispatch offset
     .byte lo(parse_minus)          ; 2B4A dispatch offset
     .byte lo(parse_plus)           ; 2B4B dispatch offset
-    .byte lo(translation_case_2b)  ; 2B4C dispatch offset
+    .byte lo(grammar_select_operator_one) ; 2B4C dispatch offset
     .byte lo(invoke_encode_delimiters) ; 2B4D dispatch offset
     .byte lo(invoke_compare_end_marker_with_02) ; 2B4E dispatch offset
     .byte lo(invoke_load_1_into_cell_10) ; 2B4F dispatch offset
 
 ; Traced
-translation_case_00:
+; Dispatch $2B1F index $00
+grammar_store_cursor_page:
     CALL select_page_and_copy_bd_to_via_a6 ; 2B50 ПВ
     RET                       ; 2B52 ВВ
 
 ; Traced
-translation_case_01:
-    CALL begin_compare_cursor_and_destination ; 2B53 ПВ
+; Dispatch $2B1F index $01
+grammar_emit_token:
+    CALL store_token_and_retreat ; 2B53 ПВ
     RET                       ; 2B55 ВВ
 
 ; Traced
@@ -338,7 +340,8 @@ invoke_load_cell_3a_into_a1:
     RET                       ; 2B58 ВВ
 
 ; Traced
-translation_case_03:
+; Dispatch $2B1F index $03
+grammar_store_low_digit:
     CALL translation_store_low_a3 ; 2B59 ПВ
     RET                       ; 2B5B ВВ
 
@@ -369,7 +372,8 @@ invoke_compare_cell_10_with_1:
     RET                       ; 2B6D ВВ
 
 ; Traced
-translation_case_0a:
+; Dispatch $2B1F index $0A
+grammar_increment_by_two:
     CALL translation_add_2    ; 2B6E ПВ
     RET                       ; 2B70 ВВ
 
@@ -395,7 +399,8 @@ invoke_add_fourteen_to_saved_start:
     RET                       ; 2B7F ВВ
 
 ; Traced
-translation_case_10:
+; Dispatch $2B1F index $10
+grammar_increment_by_one:
     CALL translation_add_1    ; 2B80 ПВ
     RET                       ; 2B82 ВВ
 
@@ -420,37 +425,44 @@ invoke_compare_end_marker_with_1:
     RET                       ; 2B8E ВВ
 
 ; Traced
-translation_case_15:
+; Dispatch $2B1F index $15
+grammar_add_a1:
     CALL translation_add_a1   ; 2B8F ПВ
     RET                       ; 2B91 ВВ
 
 ; Traced
-translation_case_16:
+; Dispatch $2B1F index $16
+grammar_add_line_marker:
     CALL translation_add_cell_3a ; 2B92 ПВ
     RET                       ; 2B94 ВВ
 
 ; Traced
-translation_case_17:
+; Dispatch $2B1F index $17
+grammar_set_high_digit:
     CALL copy_cell_59_to_high_a1 ; 2B95 ПВ
     RET                       ; 2B97 ВВ
 
 ; Traced
-translation_case_18:
+; Dispatch $2B1F index $18
+grammar_add_saved_start:
     CALL translation_add_saved_start ; 2B98 ПВ
     RET                       ; 2B9A ВВ
 
 ; Traced
-translation_case_19:
+; Dispatch $2B1F index $19
+grammar_add_saved_digit:
     CALL translation_add_cell_59 ; 2B9B ПВ
     RET                       ; 2B9D ВВ
 
 ; Traced
-translation_case_1a:
+; Dispatch $2B1F index $1A
+grammar_advance_position:
     CALL translation_next_program_position ; 2B9E ПВ
     RET                       ; 2BA0 ВВ
 
 ; Traced
-translation_case_1b:
+; Dispatch $2B1F index $1B
+grammar_add_workspace_byte:
     CALL translation_add_cell_10 ; 2BA1 ПВ
     RET                       ; 2BA3 ВВ
 
@@ -470,12 +482,14 @@ invoke_store_selector:
     RET                       ; 2BAC ВВ
 
 ; Traced
-translation_case_1f:
+; Dispatch $2B1F index $1F
+grammar_add_b1:
     CALL statements_add_b1    ; 2BAD ПВ
     RET                       ; 2BAF ВВ
 
 ; Traced
-translation_case_20:
+; Dispatch $2B1F index $20
+grammar_add_bf:
     CALL translation_add_bf   ; 2BB0 ПВ
     RET                       ; 2BB2 ВВ
 
@@ -485,7 +499,8 @@ invoke_dispatch_by_end_marker:
     RET                       ; 2BB5 ВВ
 
 ; Traced
-translation_case_22:
+; Dispatch $2B1F index $22
+grammar_select_operator_three:
     CALL operators_add_3      ; 2BB6 ПВ
     RET                       ; 2BB8 ВВ
 
@@ -495,8 +510,8 @@ invoke_dispatch_by_bf:
     RET                       ; 2BBB ВВ
 
 ; Traced
-invoke_compare_a5_with_22:
-    CALL compare_a5_with_22   ; 2BBC ПВ
+translate_string_literal:
+    CALL copy_quoted_characters ; 2BBC ПВ
     RET                       ; 2BBE ВВ
 
 ; Traced
@@ -549,7 +564,8 @@ invoke_load_1_into_cell_10:
     RET                       ; 2BD9 ВВ
 
 ; Traced
-translation_case_2b:
+; Dispatch $2B1F index $2B
+grammar_select_operator_one:
     CALL operators_add_1      ; 2BDA ПВ
     RET                       ; 2BDC ВВ
 
@@ -618,14 +634,15 @@ select_page_and_copy_bd_to_via_a6:
 dispatch_by_end_marker:
     ADD [$06]                 ; 2C0A +Я
     DISPATCH $2C              ; 2C0C ПК
-    .byte lo(translation_end_marker_case_00) ; 2C0E dispatch offset
-    .byte lo(translation_end_marker_case_01) ; 2C0F dispatch offset
+    .byte lo(select_token_1d) ; 2C0E dispatch offset
+    .byte lo(emit_token_0f)   ; 2C0F dispatch offset
     .byte lo(add_2_via_ladder)     ; 2C10 dispatch offset
-    .byte lo(translation_end_marker_case_03) ; 2C11 dispatch offset
+    .byte lo(emit_token_0d)   ; 2C11 dispatch offset
     .byte lo(add_0c_into_b5)       ; 2C12 dispatch offset
 
 ; Traced
-translation_end_marker_case_01:
+; Dispatch $2C0C index $01
+emit_token_0f:
     ADDK 1                    ; 2C13 +К
 
 ; Traced
@@ -633,7 +650,8 @@ add_2_via_ladder:
     ADDK 1                    ; 2C14 +К
 
 ; Traced
-translation_end_marker_case_03:
+; Dispatch $2C0C index $03
+emit_token_0d:
     ADDK 1                    ; 2C15 +К
 
 ; Traced | writes $06,$25
@@ -643,10 +661,11 @@ add_0c_into_b5:
     BANK                      ; 2C19 УСП
     CALL next_program_position ; 2C1A ПВ
     ST [$06]                  ; 2C1C ↑Я
-    JMP begin_compare_cursor_and_destination ; 2C1E БП
+    JMP store_token_and_retreat ; 2C1E БП
 
 ; Traced | writes $25
-translation_end_marker_case_00:
+; Dispatch $2C0C index $00
+select_token_1d:
     ADDI $1D                  ; 2C20 +С
     JMP resume_st_b5          ; 2C22 БП
 
@@ -658,7 +677,8 @@ resume_st_b5:
     ST B5                     ; 2C25 ↑В
 
 ; Traced | reads $1F,$25,$2D | writes 3264 addresses
-begin_compare_cursor_and_destination:
+; observed · Check the destination, write B5 at BD:A7 and retreat. In 9+3 the first bytes are $29 $14 $23.
+store_token_and_retreat:
     CALL compare_cursor_and_destination ; 2C26 ПВ
     ADD BD                    ; 2C28 +В
     PAGE                      ; 2C29 УСМ
@@ -808,9 +828,10 @@ compare_end_marker_with_1:
     RET                       ; 2C94 ВВ
 
 ; Traced | reads 5 addresses | writes 2635 addresses
-compare_a5_with_22:
+; observed · Copy A5 into the descending program buffer until a closing quote. See ИСКРА in manual-strings.
+copy_quoted_characters:
     ADD A5                    ; 2C95 +А
-    XORI $22                  ; 2C96 ДС
+    XORI '"'                  ; 2C96 ДС
     BW1 begin_check_next_offset ; 2C98 УП1
     CALL compare_cursor_and_destination ; 2C9A ПВ
     ADD BD                    ; 2C9C +В
@@ -824,7 +845,7 @@ compare_a5_with_22:
     CALL read_editor_byte_and_retreat ; 2CA6 ПВ
     ADD A1                    ; 2CA8 +А
     ST [$0A]                  ; 2CA9 ↑Я
-    JMP compare_a5_with_22    ; 2CAB БП
+    JMP copy_quoted_characters ; 2CAB БП
 
 ; Traced | reads $19,$2F | writes $25,$2F
 compare_bf_with_03:
@@ -838,7 +859,7 @@ compare_bf_with_03:
 
 .st_bf:
     ST BF                     ; 2CB7 ↑В
-    JMP begin_compare_cursor_and_destination ; 2CB8 БП
+    JMP store_token_and_retreat ; 2CB8 БП
 
 ; Traced | reads $2F,$3A | writes $19,$2F
 compare_bf_with_1:
@@ -1056,13 +1077,14 @@ load_1_into_bf:
 translation_add_bf:
     ADD BF                    ; 2D7C +В
     DISPATCH $2D              ; 2D7D ПК
-    .byte lo(translation_bf_case_00) ; 2D7F dispatch offset
+    .byte lo(initialize_marker_digit) ; 2D7F dispatch offset
     .byte lo(copy_a1_low_to_a1_high) ; 2D80 dispatch offset
     .byte lo(copy_a1_high_to_cell_07) ; 2D81 dispatch offset
     .byte $FD                 ; 2D82 unclassified
 
 ; Traced | reads $3A | writes $19,$21,$2F
-translation_bf_case_00:
+; Dispatch $2D7D index $00
+initialize_marker_digit:
     ST A1                     ; 2D83 ↑А
     ADD [$3A]                 ; 2D84 +Я
     ST.L A1                   ; 2D86 ↑МА
@@ -1108,7 +1130,7 @@ translation_next_program_position:
 translation_add_workspace_offset:
     ADD [workspace_offset]    ; 2DA9 +Я
     ST A1                     ; 2DAB ↑А
-    CALL load_a7_into_workspace_offset ; 2DAC ПВ
+    CALL save_cursor_and_registers ; 2DAC ПВ
     SUBK 1                    ; 2DAE −К
     ST A7                     ; 2DAF ↑А
     ADD B2                    ; 2DB0 +В
@@ -1334,9 +1356,9 @@ invoke_next_program_position:
     ST BD                     ; 2EC0 ↑В ?
     RET                       ; 2EC1 ВВ ?
 
-; Static candidate
-add_cell_72_into_b3:
-    ADD [$72]                 ; 2EC2 +Я ?
+; inferred · Load the transfer limit into B3, set BE to one and subtract B3 from the workspace offset
+compare_workspace_with_limit:
+    ADD [transfer_limit]      ; 2EC2 +Я ?
     ST B3                     ; 2EC4 ↑В ?
     ADDK 1                    ; 2EC5 +К ?
     ST BE                     ; 2EC6 ↑В ?
@@ -1571,13 +1593,13 @@ store_workspace_byte:
     ST [A1]                   ; 2FA9 ↑(А)
     CALL retreat_workspace_pointer ; 2FAA ПВ
 
-; Traced | reads 5 addresses
-subtract_a1_from_cell_72:
-    ADD [$72]                 ; 2FAC +Я
+; observed · Compare the limits set at $3A15 and $3A18 with A1 and BE
+check_editor_bounds:
+    ADD [editor_limit]        ; 2FAC +Я
     SUB A1                    ; 2FAE −А
     SUBK 1                    ; 2FAF −К
     BW2 finish_load_cell_3a_into_a6 ; 2FB0 УП2
-    ADD [$73]                 ; 2FB2 +Я
+    ADD [editor_minimum]      ; 2FB2 +Я
     SUB BE                    ; 2FB4 −В
     SUBK 1                    ; 2FB5 −К
     BW2 finish_load_cell_3a_into_a6 ; 2FB6 УП2

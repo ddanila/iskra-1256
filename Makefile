@@ -524,3 +524,4 @@ firmware-analyze: firmware-compare assembler
 firmware-docs: firmware-analyze
 	@echo "See build/semantic/{p7,trainer}/reference.md"
 firmware-report: firmware-docs firmware-verify
+	$(PYTHON) -m tools.journeys

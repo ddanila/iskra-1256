@@ -66,29 +66,31 @@ runtime_add_1:
     ADDK 1                    ; 0209 +К
 
 ; Traced | writes $1B
-decimal_case_00:
+; Dispatch $00F2 index $00
+set_mode_and_clear_digits:
     ST.L A3                   ; 020A ↑МА
 
 ; Traced
-runtime_case_0e:
+; Dispatch $020F index $0E
+clear_before_decimal_lookup:
     CALL begin_long_clear     ; 020B ПВ
     CALL dispatch_decimal_lookup ; 020D ПВ
     DISPATCH $02              ; 020F ПК
     .byte lo(runtime_store_via_a0) ; 0211 dispatch offset
-    .byte lo(runtime_case_01)      ; 0212 dispatch offset
-    .byte lo(runtime_case_02)      ; 0213 dispatch offset
+    .byte lo(set_high_digit_one) ; 0212 dispatch offset
+    .byte lo(set_high_digit_three) ; 0213 dispatch offset
     .byte lo(add_5_via_ladder)     ; 0214 dispatch offset
     .byte lo(add_7_via_ladder)     ; 0215 dispatch offset
     .byte lo(add_9_via_ladder)     ; 0216 dispatch offset
     .byte lo(subtract_b1_from_08)  ; 0217 dispatch offset
-    .byte lo(runtime_case_07)      ; 0218 dispatch offset
-    .byte lo(runtime_case_08)      ; 0219 dispatch offset
+    .byte lo(check_b5_threshold) ; 0218 dispatch offset
+    .byte lo(fetch_decimal_table_entry) ; 0219 dispatch offset
     .byte lo(dispatch_decimal_lookup_into_a1) ; 021A dispatch offset
     .byte lo(lookup_arithmetic_byte_with_a4) ; 021B dispatch offset
-    .byte lo(runtime_case_0b)      ; 021C dispatch offset
+    .byte lo(advance_b5_and_copy_class) ; 021C dispatch offset
     .byte lo(begin_dispatch_decimal_lookup) ; 021D dispatch offset
     .byte lo(increment_a4)         ; 021E dispatch offset
-    .byte lo(runtime_case_0e)      ; 021F dispatch offset
+    .byte lo(clear_before_decimal_lookup) ; 021F dispatch offset
     .byte $F2                 ; 0220 unclassified
 
 ; Traced | reads $18 | writes $0F,$23
@@ -110,11 +112,13 @@ add_5_via_ladder:
     ADDK 2                    ; 0228 +К
 
 ; Traced
-runtime_case_02:
+; Dispatch $020F index $02
+set_high_digit_three:
     ADDK 2                    ; 0229 +К
 
 ; Traced | reads $18,$1B | writes $0F,$23
-runtime_case_01:
+; Dispatch $020F index $01
+set_high_digit_one:
     ADDK 1                    ; 022A +К
     ST.H [A0]                 ; 022B ↑С(А)
     SUB.L A3                  ; 022C −МА
@@ -130,20 +134,21 @@ runtime_store_low_via_a0:
 repeat_add_l_a5:
     ADD.L A5                  ; 0231 +МА
     DISPATCH $03              ; 0232 ПК
-    .byte lo(begin_extract_sign)   ; 0234 dispatch offset
+    .byte lo(combine_signs) ; 0234 dispatch offset
     .byte lo(compare_b3_with_80)   ; 0235 dispatch offset
-    .byte lo(mask_b3_with_80_then_load_b1_into_a0) ; 0236 dispatch offset
+    .byte lo(multiply_decimal_operands) ; 0236 dispatch offset
     .byte lo(runtime_set_bits_08_in_a1) ; 0237 dispatch offset
-    .byte lo(begin_mask_b3_with_80) ; 0238 dispatch offset
+    .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
     .byte lo(dispatch_to_page_06)  ; 023A dispatch offset
     .byte lo(extract_sign_then_add_a0) ; 023B dispatch offset
-    .byte lo(runtime_a5_low_case_08) ; 023C dispatch offset
-    .byte lo(runtime_a5_low_case_09) ; 023D dispatch offset
+    .byte lo(initialize_decimal_pair) ; 023C dispatch offset
+    .byte lo(dispatch_aligned_digits) ; 023D dispatch offset
     .byte $FD, $E0, $E0       ; 023E unclassified
 
 ; Traced | reads $1D,$21,$25,$27 | writes $19
-runtime_case_07:
+; Dispatch $020F index $07
+check_b5_threshold:
     SUB B5                    ; 0241 −В
     ADDI $E8                  ; 0242 +С
     BW2 subtract_b1_from_07   ; 0244 УП2
@@ -178,7 +183,8 @@ subtract_b1_from_07:
     JMP repeat_add_l_a5       ; 0260 БП
 
 ; Traced | reads $1C,$25 | writes $1D,$1F
-runtime_case_0b:
+; Dispatch $020F index $0B
+advance_b5_and_copy_class:
     ADD B5                    ; 0262 +В
     ADDK 1                    ; 0263 +К
     ST A7                     ; 0264 ↑А
@@ -195,14 +201,14 @@ begin_dispatch_decimal_lookup:
     ST B5                     ; 026E ↑В
     ST.H A4                   ; 026F ↑СА
     SUB.L A3                  ; 0270 −МА
-    BW1 runtime_case_0e       ; 0271 УП1
+    BW1 clear_before_decimal_lookup ; 0271 УП1
     JMP runtime_set_bits_09   ; 0273 БП
 
 ; Traced | reads $1C | writes $1C
 increment_a4:
     ADD A4                    ; 0275 +А
     ADDK.ST 1                 ; 0276 +К↑
-    JMP runtime_case_0e       ; 0277 БП
+    JMP clear_before_decimal_lookup ; 0277 БП
 
 ; Traced | reads $1C | writes $1C,$25
 lookup_arithmetic_byte_with_a4:
@@ -229,13 +235,15 @@ runtime_set_bits_7e:
     ST.L A3                   ; 028E ↑МА
 
 ; Traced | reads $19,$1E | writes $19,$1A,$1E,$24
-runtime_case_08:
+; Dispatch $020F index $08
+fetch_decimal_table_entry:
     CALL dispatch_decimal_lookup ; 028F ПВ
     TABLE                     ; 0291 ТАБ
     JMP add_a6_into_a6        ; 0292 БП
 
 ; Traced | reads $19,$1E,$22,$24 | writes 5 addresses
-to_page_02_case_00:
+; Dispatch $07E5 index $00
+clear_sign_if_b4_zero:
     SUB B4                    ; 0294 −В
     BNW1 runtime_set_bits_09  ; 0295 УП0
     ADD B2                    ; 0297 +В
@@ -250,7 +258,7 @@ add_a6_into_a6:
     ST A1                     ; 029F ↑А
     ADD A1                    ; 02A0 +А
     XORI $8F                  ; 02A1 ДС
-    BW1 runtime_case_01       ; 02A3 УП1
+    BW1 set_high_digit_one    ; 02A3 УП1
     ADD A1                    ; 02A5 +А
     ADD A1                    ; 02A6 +А
     BW2 runtime_store_via_a0  ; 02A7 УП2
@@ -288,7 +296,8 @@ resume_ori_0b:
     JMP add_1_into_b4         ; 02CA БП
 
 ; Traced | reads $1D,$1F | writes $1C,$1F,$25
-decimal_a2_low_case_05:
+; Dispatch $00A0 index $05
+test_a7_before_copy:
     SUB A7                    ; 02CC −А
     BW2 dispatch_to_page_05   ; 02CD УП2
     ADD A7                    ; 02CF +А
@@ -300,7 +309,8 @@ decimal_a2_low_case_05:
     .byte lo(decimal_dispatch_decimal_lookup) ; 02D6 dispatch offset
 
 ; Traced | reads $21
-decimal_a2_low_case_01:
+; Dispatch $00A0 index $01
+adjust_digit_pointer:
     ORI $08                   ; 02D7 ∨
     SUB B1                    ; 02D9 −В
 
@@ -313,7 +323,7 @@ save_a1_and_copy_b1_to_a0_with_b7:
 runtime_set_bits_09:
     ORI $09                   ; 02DD ∨
     ST.L A5                   ; 02DF ↑МА
-    JMP decimal_case_00       ; 02E0 БП
+    JMP set_mode_and_clear_digits ; 02E0 БП
 
 ; Traced
 dispatch_decimal_lookup_and_dispatch:
@@ -323,8 +333,8 @@ dispatch_decimal_lookup_and_dispatch:
     .byte lo(decimal_add_b2_then_add_b2) ; 02E7 dispatch offset
     .byte lo(prepare_and_test_exponent) ; 02E8 dispatch offset
     .byte lo(sum_b2_and_be)        ; 02E9 dispatch offset
-    .byte lo(runtime_case_04)      ; 02EA dispatch offset
-    .byte lo(runtime_case_05)      ; 02EB dispatch offset
+    .byte lo(move_exponent_to_be) ; 02EA dispatch offset
+    .byte lo(isolate_sign_from_be) ; 02EB dispatch offset
     .byte $5A                 ; 02EC unclassified
     .byte lo(mask_b2_with_80)      ; 02ED dispatch offset
     .byte $B8                 ; 02EE unclassified
@@ -344,7 +354,8 @@ runtime_set_bits_08_in_a1:
     CALL set_bits_08_in_a1    ; 0300 ПВ
 
 ; Traced | reads 15 addresses | writes 9 addresses
-mask_b3_with_80_then_load_b1_into_a0:
+; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
+multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
     CALL load_b1_into_a0      ; 0304 ПВ
     ADD B3                    ; 0306 +В
@@ -383,14 +394,15 @@ mask_b3_with_80_then_load_b1_into_a0:
     ADD A1                    ; 032C +А
     SUBK.ST 1                 ; 032D −К↑
     BW1 .add_a0               ; 032E УП1
-    JMP arithmetic_case_00    ; 0330 БП
+    JMP clear_before_normalization ; 0330 БП
 
 ; observed · Mask B3 and subtract it from B2
 combine_sign_and_exponent:
     CALL begin_load_b2_into_a2 ; 0332 ПВ
 
 ; Traced | reads $22,$23 | writes $22
-begin_mask_b3_with_80:
+; observed · Both languages route 9/3 here through $0854 with A0.H = 0.
+divide_decimal_operands:
     CALL mask_b3_with_80      ; 0334 ПВ
     ADD B2                    ; 0336 +В
     SUB B3                    ; 0337 −В
@@ -399,7 +411,8 @@ begin_mask_b3_with_80:
     .byte lo(dispatch_to_page_08)  ; 033B dispatch offset
 
 ; Traced
-arithmetic_a0_high_case_05:
+; Dispatch $0854 index $05
+prepare_sign_and_digit_index:
     CALL begin_load_b2_into_a2 ; 033C ПВ
 
 ; Traced | reads 7 addresses | writes $19,$24
@@ -452,7 +465,8 @@ repeat_dispatch_page_08:
     .byte lo(load_1_into_b4)       ; 036F dispatch offset
 
 ; Traced | reads 6 addresses | writes $00,$08,$18,$19
-runtime_a5_low_case_08:
+; Dispatch $0232 index $08
+initialize_decimal_pair:
     ST A0                     ; 0370 ↑А
     ORI $08                   ; 0371 ∨
     ST A1                     ; 0373 ↑А
@@ -483,7 +497,8 @@ compare_b3_with_80:
     ST B3                     ; 0389 ↑В
 
 ; Traced | reads 22 addresses | writes 15 addresses
-begin_extract_sign:
+; observed · Both languages route addition and subtraction here through $0854.
+combine_signs:
     CALL extract_sign         ; 038A ПВ
     ADD B2                    ; 038C +В
     SUB B3                    ; 038D −В
@@ -505,11 +520,11 @@ begin_extract_sign:
     BW1 .begin_sum_a2_and_a2  ; 039E УП1
     CALL load_08_into_a0      ; 03A0 ПВ
     SUB.H A1                  ; 03A2 −СА
-    BNW1 .jump_to_.dispatch_to_page_06 ; 03A3 УП0
+    BNW1 .route_digits        ; 03A3 УП0
     ADD B3                    ; 03A5 +В
     ST B4                     ; 03A6 ↑В
 
-.jump_to_.dispatch_to_page_06:
+.route_digits:
     JMP .dispatch_to_page_06  ; 03A7 БП
 
 .sub_a2:
@@ -566,7 +581,8 @@ begin_extract_sign:
     .byte lo(test_a3_low)          ; 03DB dispatch offset
 
 ; Traced
-runtime_a5_low_case_09:
+; Dispatch $0232 index $09
+dispatch_aligned_digits:
     DISPATCH $08              ; 03DC ПК
     .byte lo(load_b3_into_b2_into_a1_and_dispatch) ; 03DE dispatch offset
     .byte $38, $07, $CD, $38  ; 03DF unclassified
@@ -588,12 +604,13 @@ resume_sub_b4:
     ST B4                     ; 03F2 ↑В
 
 ; Traced | reads $18 | writes $19
-arithmetic_case_00:
+; Dispatch $0682 index $00
+clear_before_normalization:
     CALL begin_digit_clear    ; 03F3 ПВ
     ADD A0                    ; 03F5 +А
     ST A1                     ; 03F6 ↑А
     DISPATCH $06              ; 03F7 ПК
-    .byte lo(runtime_case_00)      ; 03F9 dispatch offset
+    .byte lo(normalize_decimal_digits) ; 03F9 dispatch offset
 
 ; Traced
 dispatch_to_page_06:
@@ -616,7 +633,8 @@ lookup_arithmetic_byte:
     RET                       ; 041C ВВ
 
 ; Traced | reads $07,$18,$22,$27 | writes $18,$22,$2E,$98
-runtime_case_04:
+; Dispatch $02E4 index $04
+move_exponent_to_be:
     CALL decimal_add_b2       ; 041D ПВ
     ADD B2                    ; 041F +В
     ST BE                     ; 0420 ↑В
@@ -671,7 +689,7 @@ decimal_add_b2_then_add_b2:
     ADD B2                    ; 0470 +В
     ANDI $01                  ; 0471 ∧
     ST B2                     ; 0473 ↑В
-    JMP runtime_case_05_dispatch_page_02 ; 0474 БП
+    JMP isolate_sign_from_be_dispatch_page_02 ; 0474 БП
 
 ; observed · Select the digit block then mask B2 with $3E
 prepare_and_test_exponent:
@@ -740,11 +758,12 @@ add_b2_then_andi_7f:
     ADD B2                    ; 04BF +В
     ANDI $7F                  ; 04C0 ∧
     ST B2                     ; 04C2 ↑В
-    JMP runtime_case_05_dispatch_page_02 ; 04C3 БП
+    JMP isolate_sign_from_be_dispatch_page_02 ; 04C3 БП
     .byte $B5, $5D, $00, $CE, $6D, $2F, $FC ; 04C5 unclassified
 
 ; Traced | reads $1A,$2E | writes $1A,$23
-runtime_case_05:
+; Dispatch $02E4 index $05
+isolate_sign_from_be:
     ADD BE                    ; 04CC +В
     ANDI sign_bit             ; 04CD ∧
     ST B3                     ; 04CF ↑В
@@ -786,7 +805,7 @@ runtime_resume_dispatch_page_02:
     DISPATCH $02              ; 04F0 ПК ?
     .byte $86                 ; 04F2 unclassified
 
-runtime_case_05_dispatch_page_02:
+isolate_sign_from_be_dispatch_page_02:
     DISPATCH $02              ; 04F3 ПК
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 04F5 dispatch offset
     .byte $30, $05, $AD       ; 04F6 unclassified

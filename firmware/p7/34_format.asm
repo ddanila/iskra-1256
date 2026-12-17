@@ -36,7 +36,7 @@ dispatch_by_a5_high:
     .byte lo(test_a5_low_against_0c) ; 341E dispatch offset
     .byte lo(begin_test_a5_low_against_0a) ; 341F dispatch offset
     .byte lo(test_a5_low_against_02) ; 3420 dispatch offset
-    .byte lo(format_a5_high_case_04) ; 3421 dispatch offset
+    .byte lo(fetch_low_nibble) ; 3421 dispatch offset
     .byte $18                 ; 3422 unclassified
     .byte lo(format_editor_add_high_a5) ; 3423 dispatch offset
     .byte lo(format_editor_add_high_a5) ; 3424 dispatch offset
@@ -86,7 +86,8 @@ resume_load_a5_into_a5:
     JMP fetch_and_decrement_count ; 344F БП
 
 ; Traced | reads 7 addresses | writes 7 addresses
-format_a5_high_case_04:
+; Dispatch $341B index $04
+fetch_low_nibble:
     CALL previous_byte_across_banks ; 3451 ПВ
     SUB.L A5                  ; 3453 −МА
     BW2 .call                 ; 3454 УП2
@@ -130,7 +131,7 @@ format_a5_high_case_04:
     CALL invoke_load_88_into_bf ; 347F ПВ
     ADD B2                    ; 3481 +В
     ANDI sign_bit             ; 3482 ∧
-    BNW1 invoke_add_error_offset_38 ; 3484 УП0
+    BNW1 signal_negative_tab  ; 3484 УП0
     BANK                      ; 3486 УСП
     CALL initialize_long_digits ; 3487 ПВ
     ADDK 2                    ; 3489 +К
@@ -142,7 +143,7 @@ format_a5_high_case_04:
     BANK                      ; 3493 УСП
     CALL begin_extract_sign   ; 3494 ПВ
     XORI $01                  ; 3496 ДС
-    BNW1 invoke_add_error_offset_39 ; 3498 УП0
+    BNW1 signal_tab_overflow  ; 3498 УП0
     ADDK 2                    ; 349A +К
     SUB B2                    ; 349B −В
     ST B2                     ; 349C ↑В
@@ -221,13 +222,13 @@ format_editor_add_high_a5:
 begin_test_a5_low_against_0a:
     CALL test_a5_low_against_0a ; 34F3 ПВ
 
-invoke_add_error_offset_38:
+signal_negative_tab:
     BANK                      ; 34F5 УСП ?
-    CALL add_error_offset_38  ; 34F6 ПВ ?
+    CALL report_negative_tab  ; 34F6 ПВ ?
 
-invoke_add_error_offset_39:
+signal_tab_overflow:
     BANK                      ; 34F8 УСП ?
-    CALL add_error_offset_39  ; 34F9 ПВ ?
+    CALL report_tab_overflow  ; 34F9 ПВ ?
 
 begin_format_store_cell_32:
     CALL format_store_cell_32 ; 34FB ПВ

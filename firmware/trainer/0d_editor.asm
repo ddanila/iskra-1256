@@ -3,8 +3,8 @@
 .org $0D00
 
 ; Traced | reads $26,$27,$28,$38 | writes $26,$27,$28
-select_lookup_page_into_b6:
-    CALL select_lookup_page   ; 0D00 ПВ
+fetch_console_character:
+    CALL read_token_character ; 0D00 ПВ
     ST B6                     ; 0D02 ↑В
     ADD [$38]                 ; 0D03 +Я
     XORI $00                  ; 0D05 ДС
@@ -22,7 +22,7 @@ select_lookup_page_into_b6:
     ADD B7                    ; 0D15 +В
     SUBK.ST 1                 ; 0D16 −К↑
     SUB B7                    ; 0D17 −В
-    BNW1 select_lookup_page_into_b6 ; 0D18 УП0
+    BNW1 fetch_console_character ; 0D18 УП0
     DISPATCH $0C              ; 0D1A ПК
     .byte lo(compare_cell_60_with_01) ; 0D1C dispatch offset
     .byte $24, $60, $20, $02, $2C, $00, $25, $60 ; 0D1D unclassified
@@ -149,7 +149,7 @@ load_cell_53_into_a5:
     CALL load_ba_into_a4      ; 0DAA ПВ
     CALL translation_add_20   ; 0DAC ПВ
     ADD B6                    ; 0DAE +В
-    CALL lookup_with_bias_into_b7 ; 0DAF ПВ
+    CALL prepare_token_output ; 0DAF ПВ
     ADD [$5A]                 ; 0DB1 +Я
     SUBK 1                    ; 0DB3 −К
     BNW1 .sub_a2              ; 0DB4 УП0

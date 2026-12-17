@@ -140,7 +140,7 @@ invoke_save_work_position:
     ADD A1                    ; 3887 +А
     SUBK.ST 1                 ; 3888 −К↑
     BW2 .add_a2               ; 3889 УП2
-    CALL load_a7_into_workspace_offset ; 388B ПВ
+    CALL save_cursor_and_registers ; 388B ПВ
     RET                       ; 388D ВВ
 
 ; Traced | reads 8 addresses

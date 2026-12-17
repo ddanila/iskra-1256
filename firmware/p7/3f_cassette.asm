@@ -85,10 +85,10 @@ resume_begin_previous_byte_across_banks:
     CALL load_bc_into_a7      ; 3F62 ПВ ?
     ADDI $2C                  ; 3F64 +С ?
     ST B5                     ; 3F66 ↑В ?
-    CALL begin_compare_cursor_and_destination ; 3F67 ПВ ?
+    CALL store_token_and_retreat ; 3F67 ПВ ?
     ADD [$57]                 ; 3F69 +Я ?
     ST B5                     ; 3F6B ↑В ?
-    CALL begin_compare_cursor_and_destination ; 3F6C ПВ ?
+    CALL store_token_and_retreat ; 3F6C ПВ ?
     BANK                      ; 3F6E УСП ?
     CALL next_program_position ; 3F6F ПВ ?
     ADD A7                    ; 3F71 +А ?
@@ -115,7 +115,7 @@ write_program_image:
     CALL translation_save_work_position ; 3F8B ПВ
     ST A7                     ; 3F8D ↑А
     BANK                      ; 3F8E УСП
-    CALL load_ram_limit_into_bd ; 3F8F ПВ
+    CALL check_stored_program ; 3F8F ПВ
 
 cassette_st_b2:
     ST B2                     ; 3F91 ↑В
@@ -183,7 +183,7 @@ cassette_begin_previous_byte_across_banks:
     CALL begin_previous_byte_across_banks ; 3FD6 ПВ ?
     ADD [$39]                 ; 3FD8 +Я ?
     XORI $01                  ; 3FDA ДС ?
-    BNW1 cassette_add_error_offset_13 ; 3FDC УП0 ?
+    BNW1 tape_missing_target  ; 3FDC УП0 ?
     CALL grammar_previous_byte_across_banks ; 3FDE ПВ ?
     ADDK 1                    ; 3FE0 +К ?
     BW2 resume_call           ; 3FE1 УП2 ?
@@ -199,9 +199,9 @@ resume_call:
     CALL restore_encoded_line_position ; 3FEB ПВ ?
     JMP add_position_low      ; 3FED БП ?
 
-cassette_add_error_offset_13:
+tape_missing_target:
     BANK                      ; 3FEF УСП ?
-    CALL add_error_offset_13  ; 3FF0 ПВ ?
+    CALL report_missing_target ; 3FF0 ПВ ?
 
 ; Traced | reads $67 | writes $66
 store_adjusted_cell_67_in_cell_66:

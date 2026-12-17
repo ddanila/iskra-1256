@@ -1,29 +1,81 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
 
 .org $0300
-    .byte $50, $49, $3D, $3E, $FA, $48, $E7, $50 ; 0300 lookup
-    .byte $50, $E7, $4C, $4E, $53, $49, $4E, $43 ; 0308 lookup
-    .byte $4F, $53, $54, $41, $4E, $41, $52, $43 ; 0310 lookup
-    .byte $48, $49, $50, $41, $42, $53, $45, $58 ; 0318 lookup
-    .byte $50, $49, $4E, $54, $53, $51, $52, $48 ; 0320 lookup
-    .byte $45, $58, $E3, $E9, $4B, $EC, $53, $54 ; 0328 lookup
-    .byte $52, $28, $43, $54, $4F, $F0, $50, $45 ; 0330 lookup
-    .byte $E4, $20, $43, $FE, $45, $54, $20, $42 ; 0338 lookup
-    .byte $42, $4F, $E4, $20, $08, $08, $08, $08 ; 0340 lookup
-    .byte $08, $09, $09, $09, $09, $09, $42, $F9 ; 0348 lookup
-    .byte $42, $4F, $E4, $20, $43, $E2, $50, $4F ; 0350 lookup
-    .byte $43, $20, $F0, $45, $50, $45, $58, $20 ; 0358 lookup
-    .byte $F0, $50, $4F, $E7, $50, $20, $F0, $45 ; 0360 lookup
-    .byte $FE, $41, $54, $F8, $43, $45, $EC, $45 ; 0368 lookup
-    .byte $4B, $54, $28, $0C, $18 ; 0370 lookup
+; Keyboard expansion pool. Offsets and lengths come from $0400 and $0485.
+; ␠ marks a trailing space. Mixed Latin/Cyrillic glyphs retain the machine encoding.
+key_pi:
+    .iskra "PI"               ; 0300
+key_assign:
+    .iskra "=>"               ; 0302
+key_sign:
+    .iskra "ЗН"               ; 0304
+key_gr:
+    .iskra "ГР"               ; 0306
+key_rg:
+    .iskra "РГ"               ; 0308
+key_ln:
+    .iskra "LN"               ; 030A
+key_sin:
+    .iskra "SIN"              ; 030C
+key_cos:
+    .iskra "COS"              ; 030F
+key_tan:
+    .iskra "TAN"              ; 0312
+key_arc:
+    .iskra "ARC"              ; 0315
+key_hip:
+    .iskra "HIP"              ; 0318
+key_abs:
+    .iskra "ABS"              ; 031B
+key_exp:
+    .iskra "EXP"              ; 031E
+key_int:
+    .iskra "INT"              ; 0321
+key_sqrt:
+    .iskra "SQR"              ; 0324
+key_hex:
+    .iskra "HEX"              ; 0327
+key_loop:
+    .iskra "ЦИКЛ"             ; 032A
+key_string:
+    .iskra "STR("             ; 032E
+key_stop:
+    .iskra "СТОП"             ; 0332
+key_edit:
+    .iskra "РЕД "             ; 0336
+key_run:
+    .iskra "СЧЕТ "            ; 033A
+key_input:
+    .iskra "ВВОД "            ; 033F
+key_back:
+    .fill 5, $08              ; 0344 5 × $08
+key_forward:
+    .fill 5, $09              ; 0349 5 × $09
+key_output:
+    .iskra "ВЫВОД "           ; 034E
+key_reset:
+    .iskra "СБРОС "           ; 0354
+key_jump:
+    .iskra "ПЕРЕХ "           ; 035A
+key_program:
+    .iskra "ПРОГР "           ; 0360
+key_print:
+    .iskra "ПЕЧАТЬ"           ; 0366
+key_select:
+    .iskra "СЕЛЕКТ("          ; 036C
+key_controls:
+    .byte $0C, $18 ; 0373 $0C $18
 
-; Traced | reads $24 | writes $1D
-editor_add_b4:
-    ADD B4                    ; 0375 +В
+; observed · A5 ← ROM[$0300 + B4] with ACC zero. ПЕЧАТЬ uses offsets $66 through $6B.
+read_key_expansion_char:
+    ADD expansion_offset      ; 0375 +В
     TABLE                     ; 0376 ТАБ
-    ST A5                     ; 0377 ↑А
+    ST key_character          ; 0377 ↑А
     RET                       ; 0378 ВВ
-    .byte $6C, $23, $7F       ; 0379 unclassified
+
+; No recorded target or lookup here. RET ends the reader and the pool ends at
+; $0374. As code these bytes could add $80 before $037C, but no entry is known.
+    .byte $6C, $23, $7F       ; 0379–037B retained, purpose unresolved
 
 ; observed · Supply code $1E to the editor
 process_code_1e:
@@ -32,7 +84,7 @@ process_code_1e:
     RET                       ; 0380 ВВ
 
 ; Traced | reads $1A,$1B | writes $1A,$1B
-editor_add_high_a2:
+emit_indexed_token:
     ADD.H A2                  ; 0381 +СА
     ADDI $3C                  ; 0382 +С
     CALL process_table_character ; 0384 ПВ
@@ -163,10 +215,38 @@ select_page_from_b2:
     JMP .add_b5               ; 03FE БП
 
 .org $0400
-    .byte $00, $02, $04, $06, $08, $0A, $8C, $8F ; 0400 lookup
-    .byte $92, $95, $98, $9B, $9E, $A1, $A4, $A7 ; 0408 lookup
-    .byte $2A, $2E, $32, $36, $BA, $BF, $C4, $C9 ; 0410 lookup
-    .byte $4E, $54, $5A, $60, $66, $EC, $73 ; 0418 lookup
+; Low seven bits address the pool above. Bit 7 extends the group length by one.
+    .byte lo(key_pi) ; 0400 PI
+    .byte lo(key_assign) ; 0401 =>
+    .byte lo(key_sign) ; 0402 ЗН
+    .byte lo(key_gr) ; 0403 ГР
+    .byte lo(key_rg) ; 0404 РГ
+    .byte lo(key_ln) ; 0405 LN
+    .byte lo(key_sin) + extra_character ; 0406 SIN
+    .byte lo(key_cos) + extra_character ; 0407 COS
+    .byte lo(key_tan) + extra_character ; 0408 TAN
+    .byte lo(key_arc) + extra_character ; 0409 ARC
+    .byte lo(key_hip) + extra_character ; 040A HIP
+    .byte lo(key_abs) + extra_character ; 040B ABS
+    .byte lo(key_exp) + extra_character ; 040C EXP
+    .byte lo(key_int) + extra_character ; 040D INT
+    .byte lo(key_sqrt) + extra_character ; 040E SQR
+    .byte lo(key_hex) + extra_character ; 040F HEX
+    .byte lo(key_loop) ; 0410 ЦИКЛ
+    .byte lo(key_string) ; 0411 STR(
+    .byte lo(key_stop) ; 0412 СТОП
+    .byte lo(key_edit) ; 0413 РЕД␠
+    .byte lo(key_run) + extra_character ; 0414 СЧЕТ␠
+    .byte lo(key_input) + extra_character ; 0415 ВВОД␠
+    .byte lo(key_back) + extra_character ; 0416 5 × $08
+    .byte lo(key_forward) + extra_character ; 0417 5 × $09
+    .byte lo(key_output) ; 0418 ВЫВОД␠
+    .byte lo(key_reset) ; 0419 СБРОС␠
+    .byte lo(key_jump) ; 041A ПЕРЕХ␠
+    .byte lo(key_program) ; 041B ПРОГР␠
+    .byte lo(key_print) ; 041C ПЕЧАТЬ
+    .byte lo(key_select) + extra_character ; 041D СЕЛЕКТ(
+    .byte lo(key_controls) ; 041E $0C $18
 
 ; Traced
 previous_program_byte_then_add_h_a5:
@@ -179,7 +259,7 @@ editor_add_high_a5:
     DISPATCH $04              ; 0424 ПК
     .byte lo(invoke_read_reverse_digit_index) ; 0426 dispatch offset
     .byte lo(editor_add_low_a5)    ; 0427 dispatch offset
-    .byte lo(editor_case_02)       ; 0428 dispatch offset
+    .byte lo(check_numeric_variable_index) ; 0428 dispatch offset
     .byte lo(begin_read_reverse_digit_index) ; 0429 dispatch offset
 
 ; Traced | reads $19,$24,$3E | writes $18,$24
@@ -189,7 +269,8 @@ begin_read_reverse_digit_index:
     JMP add_1_into_b4         ; 042D БП
 
 ; Traced
-editor_case_02:
+; Dispatch $0424 index $02
+check_numeric_variable_index:
     ADDI $10                  ; 042F +С
 
 ; Traced | reads $1D,$24,$3E | writes $18,$24
@@ -199,12 +280,12 @@ editor_add_low_a5:
 add_1_into_b4:
     ADDK 1                    ; 0432 +К
     ST B4                     ; 0433 ↑В
-    BW2 raise_error_19        ; 0434 УП2
+    BW2 reject_numeric_index_range ; 0434 УП2
     ADD [$3E]                 ; 0436 +Я
     SUB B4                    ; 0438 −В
     ST A0                     ; 0439 ↑А
     BW2 finish_invoke_read_reverse_digit_index ; 043A УП2
-    CALL add_error_offset_19  ; 043C ПВ ?
+    CALL report_numeric_index_range ; 043C ПВ ?
 
 ; Traced
 editor_previous_program_byte:
@@ -217,18 +298,18 @@ invoke_read_reverse_digit_index:
 finish_invoke_read_reverse_digit_index:
     RET                       ; 0442 ВВ
 
-; observed · Read a byte from this ROM page using B4
-lookup_b4_into_a5:
-    ADD B4                    ; 0443 +В
+; observed · B4 indexes the page-four directory. A5 receives the offset and extra-character flag.
+read_expansion_descriptor:
+    ADD expansion_offset      ; 0443 +В
     TABLE                     ; 0444 ТАБ
-    ST A5                     ; 0445 ↑А
+    ST key_character          ; 0445 ↑А
     RET                       ; 0446 ВВ
 
-; Traced | reads $24,$25 | writes $24,$25
-increment_b4:
-    ADD B4                    ; 0447 +В
+; observed · Advance B4 to the next character and continue at $04AF.
+next_key_expansion_char:
+    ADD expansion_offset      ; 0447 +В
     ADDK.ST 1                 ; 0448 +К↑
-    JMP editor_add_b4_then_.add_b5 ; 0449 БП
+    JMP fetch_and_count_key_char ; 0449 БП
 
 ; observed · Mask bit 7 of A5 and test the resulting character
 classify_editor_byte:
@@ -245,7 +326,7 @@ classify_editor_byte:
     BW1 resume_add            ; 0459 УП1
     ADD A0                    ; 045B +А
     ADDI $A5                  ; 045C +С
-    BW2 add_a5_then_addi_80   ; 045E УП2
+    BW2 test_shifted_key      ; 045E УП2
     ADD A0                    ; 0460 +А
     ADDI $B5                  ; 0461 +С
     BW2 .add_a0               ; 0463 УП2
@@ -269,10 +350,11 @@ st_b4:
     CALL translate_b4_key     ; 0473 ПВ
     ADD A5                    ; 0475 +А
     ADDI $80                  ; 0476 +С
-    BW2 add_a5_then_addi_40   ; 0478 УП2
+    BW2 classify_expansion_length ; 0478 УП2
 
-add_b5:
-    ADD B5                    ; 047A +В
+; observed · Decrement B5 after producing one editor character.
+consume_key_character:
+    ADD chars_left            ; 047A +В
     SUBK.ST 1                 ; 047B −К↑
     RET                       ; 047C ВВ
 
@@ -280,61 +362,65 @@ resume_add:
     ADD A0                    ; 047D +А
     JMP addi_f1               ; 047E БП
 
-add_a5_then_addi_40:
-    ADD A5                    ; 0480 +А
+; $C0 and above pass through. $80, $90 and $A0 select groups of
+; two, four and six characters. $B0 selects the control pair at $0373.
+classify_expansion_length:
+    ADD key_character         ; 0480 +А
     ADDI $40                  ; 0481 +С
-    BW2 add_b5                ; 0483 УП2
-    ADD.H A5                  ; 0485 +СА
+    BW2 consume_key_character ; 0483 УП2
+    ADD.H key_character       ; 0485 +СА
     XORI $0B                  ; 0486 ДС
-    BW1 addi_1e               ; 0488 УП1
-    ADD.H A5                  ; 048A +СА
+    BW1 select_control_pair   ; 0488 УП1
+    ADD.H key_character       ; 048A +СА
     XORI $0A                  ; 048B ДС
-    BW1 add_a5_then_addi_f8   ; 048D УП1
-    ADD.H A5                  ; 048F +СА
+    BW1 select_six_character_group ; 048D УП1
+    ADD.H key_character       ; 048F +СА
     XORI $09                  ; 0490 ДС
-    BW1 increase_b5_by_2      ; 0492 УП1
-    JMP addi_80               ; 0494 БП
+    BW1 extend_length_by_two  ; 0492 УП1
+    JMP strip_expansion_tag   ; 0494 БП
 
-add_a5_then_addi_f8:
-    ADD A5                    ; 0496 +А
+select_six_character_group:
+    ADD key_character         ; 0496 +А
     ADDI $F8                  ; 0497 +С
-    ST A5                     ; 0499 ↑А
-    ADD B5                    ; 049A +В
+    ST key_character          ; 0499 ↑А
+    ADD chars_left            ; 049A +В
     ADDK.ST 2                 ; 049B +К↑
 
-increase_b5_by_2:
-    ADD B5                    ; 049C +В
+extend_length_by_two:
+    ADD chars_left            ; 049C +В
     ADDK.ST 2                 ; 049D +К↑
 
-addi_80:
+strip_expansion_tag:
     ADDI $80                  ; 049E +С
-    ADD A5                    ; 04A0 +А
+    ADD key_character         ; 04A0 +А
 
 ; observed · Store the byte in B4 and increment B5
-store_b4_and_advance:
-    ST B4                     ; 04A1 ↑В
-    ADD B5                    ; 04A2 +В
+load_key_expansion:
+    ST expansion_offset       ; 04A1 ↑В
+    ADD chars_left            ; 04A2 +В
     ADDK.ST 1                 ; 04A3 +К↑
-    CALL lookup_b4_into_a5    ; 04A4 ПВ
-    ADD A5                    ; 04A6 +А
+    CALL read_expansion_descriptor ; 04A4 ПВ
+    ADD key_character         ; 04A6 +А
     ADDI $80                  ; 04A7 +С
-    BW2 increment_b5          ; 04A9 УП2
+    BW2 extend_key_expansion  ; 04A9 УП2
 
-mask_a5_with_7f:
-    ADD A5                    ; 04AB +А
+; observed · Strip the extra-character flag before indexing the character pool.
+unpack_expansion_offset:
+    ADD key_character         ; 04AB +А
     ANDI $7F                  ; 04AC ∧
-    ST B4                     ; 04AE ↑В
+    ST expansion_offset       ; 04AE ↑В
 
-editor_add_b4_then_.add_b5:
-    CALL editor_add_b4        ; 04AF ПВ
-    JMP add_b5                ; 04B1 БП
+; observed · Read a character into A5 and decrement the remaining length in B5.
+fetch_and_count_key_char:
+    CALL read_key_expansion_char ; 04AF ПВ
+    JMP consume_key_character ; 04B1 БП
 
-addi_1e:
+select_control_pair:
     ADDI $1E                  ; 04B3 +С
-    JMP store_b4_and_advance  ; 04B5 БП
+    JMP load_key_expansion    ; 04B5 БП
 
-add_a5_then_addi_80:
-    ADD A5                    ; 04B7 +А ?
+test_shifted_key:
+    ADD key_character         ; 04B7 +А ?
     ADDI $80                  ; 04B8 +С ?
     BW2 .addi_35              ; 04BA УП2 ?
     ADDI $A6                  ; 04BC +С ?
@@ -350,10 +436,11 @@ add_a5_then_addi_80:
     ADDI $35                  ; 04C6 +С ?
     JMP .invoke_add_a5_into_cell_10 ; 04C8 БП ?
 
-increment_b5:
-    ADD B5                    ; 04CA +В
+; observed · Bit seven of the descriptor adds one character to the base length.
+extend_key_expansion:
+    ADD chars_left            ; 04CA +В
     ADDK.ST 1                 ; 04CB +К↑
-    JMP mask_a5_with_7f       ; 04CC БП
+    JMP unpack_expansion_offset ; 04CC БП
 
 ; observed · Pass ACC through A5 to the character classifier
 process_editor_byte:
@@ -372,9 +459,9 @@ check_editor_space:
     BW2 .addk_1               ; 04DA УП2
 
 .sub_b5:
-    SUB B5                    ; 04DC −В
+    SUB chars_left            ; 04DC −В
     BW2 .st_cell_31           ; 04DD УП2
-    CALL increment_b4         ; 04DF ПВ
+    CALL next_key_expansion_char ; 04DF ПВ
     BANK                      ; 04E1 УСП
     CALL write_editor_byte_and_retreat ; 04E2 ПВ
     ADD B2                    ; 04E4 +В
@@ -413,16 +500,19 @@ editor_decimal_add_b2:
     CALL decimal_add_b2       ; 04FA ПВ
     CALL load_b3_into_a4      ; 04FC ПВ
 
-raise_error_19:
-    CALL add_error_offset_19  ; 04FE ПВ ?
+reject_numeric_index_range:
+    CALL report_numeric_index_range ; 04FE ПВ ?
 
 .org $0500
-    .byte $4F, $FB, $E9, $E2, $4B, $41, $20 ; 0500 lookup
-    .byte $48, $45, $20, $42, $F9, $F0, $4F, $EC ; 0507 unclassified
-    .byte $48, $45, $48       ; 050F unclassified
-    .byte $43, $42, $4F, $E2, $4F, $E4, $48, $41 ; 0512 lookup
-    .byte $F1, $20, $F0, $41, $4D, $F1, $54, $F8 ; 051A lookup
-    .byte $3D, $4F, $43, $54, $41, $48, $4F, $42 ; 0522 lookup
+; Message pool at $0500. B4 supplies the offset and A4 counts characters.
+message_error:
+    .iskra "ОШИБКА "               ; 0500
+message_not_completed:
+    .iskra "НЕ ВЫПОЛНЕН"           ; 0507 inferred, no lookup in the corpus
+message_free_memory:
+    .iskra "СВОБОДНАЯ ПАМЯТЬ="     ; 0512
+message_stop:
+    .iskra "ОСТАНОВ"               ; 0523
 
 ; Traced
 editor_add_06:
@@ -466,8 +556,8 @@ blank_and_back_up_editor:
     ST A1                     ; 0545 ↑А
     RET                       ; 0546 ВВ
 
-; Traced | reads $24 | writes $1D
-lookup_by_b4:
+; observed · Read a byte of ОШИБКА, СВОБОДНАЯ ПАМЯТЬ or ОСТАНОВ into A5.
+read_message_character:
     ADD B4                    ; 0547 +В
     TABLE                     ; 0548 ТАБ
     ST A5                     ; 0549 ↑А
@@ -477,12 +567,12 @@ lookup_by_b4:
 load_1_into_a7:
     ADDK 1                    ; 054B +К
 
-; Traced | reads $1C,$24 | writes $1C,$1F,$24
-save_a7_then_lookup_by_b4:
+; observed · Save ACC in A7 and emit A4 characters starting at B4.
+emit_message_span:
     ST A7                     ; 054C ↑А
 
-.retry_lookup_by_b4:
-    CALL lookup_by_b4         ; 054D ПВ
+.next_message_char:
+    CALL read_message_character ; 054D ПВ
     CALL test_a7_w2           ; 054F ПВ
     ADD A4                    ; 0551 +А
     SUBK.ST 1                 ; 0552 −К↑
@@ -490,7 +580,7 @@ save_a7_then_lookup_by_b4:
     BW2 .done                 ; 0554 УП2
     ADD B4                    ; 0556 +В
     ADDK.ST 1                 ; 0557 +К↑
-    JMP .retry_lookup_by_b4   ; 0558 БП
+    JMP .next_message_char    ; 0558 БП
 
 .done:
     RET                       ; 055A ВВ
@@ -606,7 +696,7 @@ editor_store_high_a3:
     CALL test_a5_w2           ; 05D0 ПВ ?
     ADD [$39]                 ; 05D2 +Я ?
     SUBK 1                    ; 05D4 −К ?
-    BNW1 raise_error_13       ; 05D5 УП0 ?
+    BNW1 reject_missing_target ; 05D5 УП0 ?
     CALL read_program_byte_at_cursor ; 05D7 ПВ ?
     ADD A5                    ; 05D9 +А ?
     ST [$EF]                  ; 05DA ↑Я ?
@@ -635,8 +725,8 @@ load_ef_into_return_stack_cursor:
     PAGE                      ; 05FB УСМ ?
     PAGE                      ; 05FC УСМ ?
 
-raise_error_13:
-    CALL add_error_offset_13  ; 05FD ПВ ?
+reject_missing_target:
+    CALL report_missing_target ; 05FD ПВ ?
     .byte $00                 ; 05FF unclassified
 
 .org $0600
@@ -706,18 +796,18 @@ adjust_be_on_no_carry:
     SUB BE                    ; 067A −В
     BW2 .done                 ; 067B УП2
 
-.raise_error_34:
-    CALL add_error_offset_34  ; 067D ПВ ?
+.bad_length:
+    CALL report_string_length_mismatch ; 067D ПВ ?
 
 .add_be:
     ADD BE                    ; 067F +В
     SUBK 2                    ; 0680 −К
-    BW2 .raise_error_34       ; 0681 УП2
+    BW2 .bad_length           ; 0681 УП2
     SUB A6                    ; 0683 −А
     BW2 .done                 ; 0684 УП2
     SUB BE                    ; 0686 −В ?
     BW2 .done                 ; 0687 УП2 ?
-    CALL add_error_offset_34  ; 0689 ПВ ?
+    CALL report_string_length_mismatch ; 0689 ПВ ?
 
 .done:
     RET                       ; 068B ВВ
@@ -772,11 +862,11 @@ editor_store_cell_82:
 issue_keyboard_command:
     IO                        ; 06BC Вызов
     ST A0                     ; 06BD ↑А
-    BNW1 .raise_error_41      ; 06BE УП0
+    BNW1 .reject_keyboard_missing ; 06BE УП0
     RET                       ; 06C0 ВВ
 
-.raise_error_41:
-    CALL add_error_offset_41  ; 06C1 ПВ ?
+.reject_keyboard_missing:
+    CALL report_keyboard_missing ; 06C1 ПВ ?
     PAGE                      ; 06C3 УСМ ?
     ADD.H [A5]                ; 06C4 +С(А) ?
     RET                       ; 06C5 ВВ ?
@@ -793,7 +883,7 @@ begin_increment_line_number:
     CALL increment_line_number ; 06CB ПВ ?
     ADDK 1                    ; 06CD +К ?
     ST.H A3                   ; 06CE ↑СА ?
-    CALL add_error_offset_13  ; 06CF ПВ ?
+    CALL report_missing_target ; 06CF ПВ ?
 
 ; Traced | reads $1B,$2F,$3A | writes $2F
 begin_compare_cursor_offset:
@@ -824,13 +914,13 @@ begin_compare_cursor_offset:
     BW1 .repeat               ; 06EF УП1
     ADD BF                    ; 06F1 +В
     ADDK 1                    ; 06F2 +К
-    BW1 resume_add_cell_45_into_cell_71 ; 06F3 УП1
+    BW1 resume_prepare_editor_output ; 06F3 УП1
     CALL increment_line_number ; 06F5 ПВ
     CALL compare_line_position ; 06F7 ПВ
     CALL enter_prompt         ; 06F9 ПВ
 
-resume_add_cell_45_into_cell_71:
-    CALL add_cell_45_into_cell_71 ; 06FB ПВ ?
+resume_prepare_editor_output:
+    CALL prepare_editor_output ; 06FB ПВ ?
     PAGE                      ; 06FD УСМ ?
     PAGE                      ; 06FE УСМ ?
     .byte $00                 ; 06FF unclassified
@@ -842,21 +932,21 @@ resume_add_cell_45_into_cell_71:
     .byte $05, $06, $07, $08, $09, $3A, $39, $43 ; 0705 unclassified
     .byte $BF, $30, $B7       ; 070D unclassified
 
-; observed · Add five to the error selector including the shared increments
-report_error_five:
+; observed · Add the last five increments and store the complete error code in BE
+finish_error_code:
     ADDK 1                    ; 0710 +К
     ADDK 1                    ; 0711 +К
 
-; observed · Add three to the error selector
-report_error_three:
+; inferred · ОШИБКА 3 · numbered command with ACC zero. Table 16, pp. 145–146.
+report_numbered_command:
     ADDK 1                    ; 0712 +К
 
-; observed · Add two to the error selector
-report_error_two:
+; observed · ОШИБКА 2 · program entry overflow with ACC zero. Table 16, pp. 145–146.
+report_program_entry_overflow:
     ADDK 1                    ; 0713 +К
 
-; observed · Add one and save the error selector in BE
-report_error_one:
+; observed · ОШИБКА 1 · syntax with ACC zero. Table 16, pp. 145–146.
+report_syntax:
     ADDK 1                    ; 0714 +К
     ST BE                     ; 0715 ↑В
     ST BF                     ; 0716 ↑В
@@ -878,7 +968,7 @@ report_error_one:
     CALL add_07_into_a4       ; 072C ПВ
     CALL save_b4_load_editor_value ; 072E ПВ
     CALL store_b4_and_return  ; 0730 ПВ
-    CALL save_a7_then_lookup_by_b4 ; 0732 ПВ
+    CALL emit_message_span    ; 0732 ПВ
     CALL binary_to_packed_decimal ; 0734 ПВ
     CALL load_1_into_cell_6c  ; 0736 ПВ
     CALL subtract_1_from_cell_45 ; 0738 ПВ
@@ -1137,7 +1227,7 @@ load_a5_into_a2:
     SUB.H A5                  ; 082B −СА
     ADDK 4                    ; 082C +К
     BW1 begin_process_editor_byte_with_b7 ; 082D УП1
-    CALL editor_add_high_a2   ; 082F ПВ
+    CALL emit_indexed_token   ; 082F ПВ
 
 finish_load_a5_into_a2:
     RET                       ; 0831 ВВ
@@ -1148,8 +1238,8 @@ add_a5:
     ADD.H A2                  ; 0835 +СА
     DISPATCH $08              ; 0836 ПК
     .byte lo(process_editor_byte_with_2a) ; 0838 dispatch offset
-    .byte lo(editor_a2_high_case_01) ; 0839 dispatch offset
-    .byte lo(editor_a2_high_case_02) ; 083A dispatch offset
+    .byte lo(test_low_digit) ; 0839 dispatch offset
+    .byte lo(dispatch_extended_digit) ; 083A dispatch offset
     .byte lo(test_a2_low)          ; 083B dispatch offset
 
 ; Traced
@@ -1159,7 +1249,8 @@ process_editor_byte_with_2a:
     RET                       ; 0840 ВВ
 
 ; Traced | reads $1A,$1D | writes $1A
-editor_a2_high_case_01:
+; Dispatch $0836 index $01
+test_low_digit:
     ADD.L A2                  ; 0841 +МА
     ADDK 1                    ; 0842 +К
     BNW1 finish_load_a5_into_a2 ; 0843 УП0
@@ -1181,19 +1272,21 @@ editor_a2_high_case_01:
     RET                       ; 0857 ВВ
 
 ; Traced | reads $1A
-editor_a2_high_case_02:
+; Dispatch $0836 index $02
+dispatch_extended_digit:
     ADD.L A2                  ; 0858 +МА
     ADDI $06                  ; 0859 +С
     BNW1 finish_load_a5_into_a2 ; 085B УП0
     ADD.L A2                  ; 085D +МА
     ADDI $F6                  ; 085E +С
     DISPATCH $08              ; 0860 ПК
-    .byte lo(editor_case_00)       ; 0862 dispatch offset
+    .byte lo(fetch_and_test_token_class) ; 0862 dispatch offset
     .byte $31, $7D, $89, $80  ; 0863 unclassified
-    .byte lo(editor_case_05)       ; 0867 dispatch offset
+    .byte lo(process_a2_token) ; 0867 dispatch offset
 
 ; Traced | reads $1D | writes $1A
-editor_case_00:
+; Dispatch $0860 index $00
+fetch_and_test_token_class:
     CALL previous_program_byte ; 0868 ПВ
     ADD A5                    ; 086A +А
     ST A2                     ; 086B ↑А
@@ -1208,7 +1301,7 @@ editor_case_00:
     ADDK.ST 1                 ; 0875 +К↑ ?
     ADDI $43                  ; 0876 +С ?
     CALL process_editor_byte  ; 0878 ПВ ?
-    CALL editor_add_high_a2   ; 087A ПВ ?
+    CALL emit_indexed_token   ; 087A ПВ ?
     RET                       ; 087C ВВ ?
     .byte $0D, $6A, $3B       ; 087D unclassified
 
@@ -1227,7 +1320,8 @@ process_editor_byte_with_a1:
     RET                       ; 088D ВВ
 
 ; Traced
-editor_case_05:
+; Dispatch $0860 index $05
+process_a2_token:
     CALL program_add_a2       ; 088E ПВ
     RET                       ; 0890 ВВ
 
@@ -1259,7 +1353,7 @@ test_a2_low:
     CALL previous_program_byte ; 08B7 ПВ ?
     ADD A5                    ; 08B9 +А ?
     ST A2                     ; 08BA ↑А ?
-    CALL editor_add_high_a2   ; 08BB ПВ ?
+    CALL emit_indexed_token   ; 08BB ПВ ?
     JMP .begin_process_code_1e ; 08BD БП ?
 
 .previous_program_byte_then_add_a1:
@@ -1277,7 +1371,7 @@ retry_previous_program_byte:
     CALL previous_program_byte ; 08CC ПВ ?
     ADD A5                    ; 08CE +А ?
     ST A2                     ; 08CF ↑А ?
-    CALL editor_add_high_a2   ; 08D0 ПВ ?
+    CALL emit_indexed_token   ; 08D0 ПВ ?
 
 addi_2b:
     ADDI $2B                  ; 08D2 +С

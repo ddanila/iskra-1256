@@ -14,6 +14,7 @@
 
 #include "sample.h"
 #include "semantic.h"
+#include "journey.h"
 
 enum { BUDGET = 20000000, HISTORY = 128 };
 
@@ -135,7 +136,11 @@ int main(int argc, char **argv) {
   static unsigned char seen[256][256];
   iskra_observation obs;
   const char *semantic=getenv("ISKRA_SEMANTIC");
-  semantic_log log={.watch=-1};
+  semantic_log log={.watch=-1,.previous=16384};
+  if (semantic && getenv("ISKRA_ENTRIES")) {
+    log.entries=fopen(getenv("ISKRA_ENTRIES"),"w");
+    if (!log.entries) return 2;
+  }
   if (semantic && getenv("ISKRA_INVOCATIONS")) {
     const char *entry=getenv("ISKRA_WATCH_ENTRY");
     if (entry) {
@@ -147,7 +152,13 @@ int main(int argc, char **argv) {
     log.calls=fopen(getenv("ISKRA_INVOCATIONS"),"w");
     if (!log.calls) return 2;
   }
-  if(vectors || semantic) m.observe=&obs;
+  journey chronology={0};
+  if (getenv("ISKRA_JOURNEY")) {
+    chronology.out=fopen(getenv("ISKRA_JOURNEY"),"w");
+    if (!chronology.out || m.ram_size>sizeof chronology.ram) return 2;
+    memcpy(chronology.ram,m.ram,m.ram_size);
+  }
+  if(vectors || semantic || chronology.out) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
   int status = 1;
@@ -164,7 +175,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || profile || flow || rally || semantic) {
+    else if (trace || stopping || profile || flow || rally || semantic || chronology.out) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -180,6 +191,7 @@ int main(int argc, char **argv) {
       if(vectors) { b=snapshot(&m); old=old_byte(&m); }
       unsigned input_state=semantic_state(&m), old_sp=m.sp;
       result = iskra_functional_step(&m);
+      if (chronology.out && m.instructions!=before) journey_step(&chronology,&m,pc,input_state,old_sp);
       if (semantic && m.instructions!=before) semantic_step(&log,&m,pc,input_state,old_sp);
       if(vectors) {
         if(rom[pc]==I_POLL) {
@@ -273,6 +285,7 @@ int main(int argc, char **argv) {
       if (!log.phase) log.phase=1;
       if (key==(trainer?0x4d:0x4c)) log.phase=2;
       if (trainer && key==0x53) log.phase=3;
+      if (chronology.out) fprintf(chronology.out,"K %u\n",key);
       press(&m.keys,key);
       irq+=m.keys.request;
       active = start = m.instructions;
@@ -288,6 +301,7 @@ int main(int argc, char **argv) {
             why,m.pc,m.fault,m.instructions);
     break;
   }
+  if (chronology.out && (ferror(chronology.out) || fclose(chronology.out))) return 2;
   if (semantic && !semantic_save(&log,semantic)) return 2;
   if (trace && tail) {
     fprintf(stderr,"registers pc=%04x acc=%02x page=%02x sp=%d w1=%d w2=%d B=",

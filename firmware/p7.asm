@@ -57,7 +57,8 @@ repeat_header:
     JMP      loop_body  ; 2057 БП
 
 .org $205C  ; input count exhausted before end marker, error 37
-error_37:
+; observed · ВВОД М / ВЫВОД М parameters disagree, ОШИБКА 37
+reject_transfer_mismatch:
     BANK            ; 205C УСП
     CALL13   $13CC  ; 205D ПВ
 
@@ -89,7 +90,8 @@ read_binary_byte:
     CALL13   $0381  ; 2075 ПВ
 
 .org $207B  ; enter ЦИКЛ
-interpreter_a5_low_case_08:
+; Dispatch $1550 index $08
+execute_loop_header:
     JMP      enter_loop  ; 207B БП
 
 .org $207E  ; surviving 2080 completes call to 180d
@@ -133,27 +135,32 @@ tape_output:
     CALL13   $1F7E  ; 20E6 ПВ
 
 .org $20E2  ; ВВОД М, input direction at 3757
-interpreter_a5_low_case_02:
+; Dispatch $1550 index $02
+input_tape_array:
     CALL13   $1757  ; 20E2 ПВ
 
 .org $20EA  ; direct subroutine
-interpreter_a5_low_case_06:
+; Dispatch $1550 index $06
+execute_direct_subroutine:
     BANK            ; 20EA УСП
     CALL13   $1D1B  ; 20EB ПВ
 
 .org $20ED  ; PRINT dispatch to formatter
-interpreter_a5_low_case_09:
+; Dispatch $1550 index $09
+execute_print:
     CALL13   $1416  ; 20ED ПВ
 
 .org $20EF  ; computed branch or subroutine
-interpreter_a5_low_case_0a:
+; Dispatch $1550 index $0A
+execute_computed_transfer:
     BANK            ; 20EF УСП
     CALL13   $1CDA  ; 20F0 ПВ
     BANK            ; 20F2 УСП
     CALL13   $1CDA  ; 20F3 ПВ
 
 .org $20FB  ; negative index result at 20A3, error 7
-error_index:
+; observed · Negative index step, ОШИБКА 7
+reject_negative_index_step:
     BANK            ; 20FB УСП
     CALL13   $13EA  ; 20FC ПВ
 ; At grammar cursor 2740, skip A8 (emit count) if R1 is zero.

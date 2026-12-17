@@ -106,11 +106,11 @@ decimal_dispatch_decimal_lookup:
     ADD.L A2                  ; 009F +МА
     DISPATCH $02              ; 00A0 ПК
     .byte lo(subtract_b1_from_08)  ; 00A2 dispatch offset
-    .byte lo(decimal_a2_low_case_01) ; 00A3 dispatch offset
+    .byte lo(adjust_digit_pointer) ; 00A3 dispatch offset
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 00A4 dispatch offset
     .byte lo(dispatch_decimal_lookup_into_a1) ; 00A5 dispatch offset
     .byte lo(dispatch_decimal_lookup_and_dispatch) ; 00A6 dispatch offset
-    .byte lo(decimal_a2_low_case_05) ; 00A7 dispatch offset
+    .byte lo(test_a7_before_copy) ; 00A7 dispatch offset
     .byte lo(runtime_set_bits_7e)  ; 00A8 dispatch offset
     .byte lo(runtime_add_1)        ; 00A9 dispatch offset
     .byte lo(runtime_add_1)        ; 00AA dispatch offset
@@ -205,10 +205,11 @@ decimal_add_b2:
 
 resume_dispatch_page_02:
     DISPATCH $02              ; 00F2 ПК
-    .byte lo(decimal_case_00)      ; 00F4 dispatch offset
+    .byte lo(set_mode_and_clear_digits) ; 00F4 dispatch offset
 
 ; Traced | reads $24,$25 | writes $25
-to_page_00_case_00:
+; Dispatch $07E8 index $00
+test_b4_before_increment:
     SUB B4                    ; 00F5 −В
     BW2 .dispatch_to_page_02  ; 00F6 УП2
     ADD B5                    ; 00F8 +В

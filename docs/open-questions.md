@@ -100,6 +100,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 88 | Overlapping entries | П7 3009 → 23CD and trainer 0949 → 0808 | Static calls into operand bytes | Whether either entry is executable in context | Capture bank and caller on a natural path before splitting the instruction |
 | 89 | Transfer count branches | П7 2286 → 22F1 and 230C → 23C5 | Both destinations lie in A6 gaps | Conversion overflow paths | Exercise carry with boundary lengths and compare the two branches |
 | 90 | Trainer arithmetic branch | 0902 → 0950 | Static edge to two literal bytes before 0952 | Whether this is a live instruction boundary | Exercise both W2 outcomes with arithmetic inputs |
+| 91 | П7 $0379–037B | Keyboard pool and $0378 RET | No table reader or entry found. $6C $23 $7F would add $80 if executed | Earlier code, data or unused space | Find another revision or an incoming edge before classifying |
+| 92 | Trainer function descriptors | $2B37–45 | Low nibbles match the lengths of 15 spellings. Bit four distinguishes the first 13 | Flag meaning | Compare SIGN and ENTIER against ABS at $2B90 |
+| 93 | Trainer token directory tail | $0BFC–FF | Tokens $BE–FC have matched lengths and offsets | Any use of the following four bytes | Capture a reference outside the observed token range |
 
 ## One capture that would settle several rows
 

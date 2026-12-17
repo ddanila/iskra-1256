@@ -2,106 +2,226 @@
 
 .org $0A00
 
-; observed · Choose between pages ten and eleven using B9
-select_lookup_page:
+; observed · Use B9 to select the text page and B8 for the offset.
+read_token_character:
     SUB B9                    ; 0A00 −В
     BW1 .add_b8               ; 0A01 УП1
     DISPATCH $0B              ; 0A03 ПК
-    .byte lo(lookup_b8)            ; 0A05 dispatch offset
+    .byte lo(read_upper_token_character)            ; 0A05 dispatch offset
 
 .add_b8:
     ADD B8                    ; 0A06 +В
     TABLE                     ; 0A07 ТАБ
     RET                       ; 0A08 ВВ
-    .byte $52, $45, $43, $4F, $52, $44, $2D ; 0A09 unclassified
-    .byte $52, $55, $4E       ; 0A10 lookup
-    .byte $45, $52, $52, $4F, $52, $20, $20, $54 ; 0A13 unclassified
-    .byte $52, $41, $43, $45, $44, $49, $54, $52 ; 0A1B unclassified
-    .byte $41, $4E, $42, $55, $53, $54, $50, $41 ; 0A23 unclassified
-    .byte $55, $53, $45, $4E, $44, $20, $4F, $46 ; 0A2B unclassified
-    .byte $20, $46, $49, $4C, $45, $52, $41, $53 ; 0A33 unclassified
-    .byte $45, $58, $45, $43, $54, $41, $50, $45 ; 0A3B unclassified
-    .byte $52, $45, $43, $41, $4C, $4C, $49, $53 ; 0A43 unclassified
-    .byte $54, $4F, $4F, $20, $42, $49, $47, $44 ; 0A4B unclassified
-    .byte $45, $42, $55, $47, $53, $55, $50, $50 ; 0A53 unclassified
-    .byte $52, $45, $53       ; 0A5B unclassified
-    .byte $27, $53, $54, $45, $50, $27, $55, $4E ; 0A5E lookup
-    .byte $54, $49, $4C, $27  ; 0A66 lookup
-    .byte $57, $48, $49, $4C, $45 ; 0A6A unclassified
-    .byte $27, $44, $4F, $27, $45, $4E, $44, $27 ; 0A6F lookup
-    .byte $45, $51, $55, $49, $56, $27, $49, $4D ; 0A77 unclassified
-    .byte $50, $4C, $27, $4F, $52, $27, $41, $4E ; 0A7F unclassified
-    .byte $44, $27, $4E, $4F, $54, $27, $45, $4C ; 0A87 unclassified
-    .byte $53, $45, $27, $54, $48, $45, $4E ; 0A8F unclassified
-    .byte $27, $53, $54, $4F, $50, $20, $50, $52 ; 0A96 lookup
-    .byte $4F, $47, $52, $41, $4D, $20, $3A, $3D ; 0A9E lookup
-    .byte $27, $42, $45, $47, $49, $4E, $27, $46 ; 0AA6 lookup
-    .byte $4F, $52, $27, $49, $46, $27, $52, $45 ; 0AAE lookup
-    .byte $41, $44, $28, $27, $42, $42, $4F, $64 ; 0AB6 lookup
-    .byte $27, $28, $20, $57, $52, $49, $54, $45 ; 0ABE lookup
-    .byte $28, $27, $42, $79, $42, $4F, $64, $27 ; 0AC6 lookup
-    .byte $28                 ; 0ACE lookup
-    .byte $27, $54, $52, $55, $45 ; 0ACF unclassified
-    .byte $27, $47, $4F, $20, $54, $4F, $27 ; 0AD4 lookup
-    .byte $46, $41, $4C, $53, $45, $27, $52, $45 ; 0ADB unclassified
-    .byte $54, $55, $52, $4E, $27, $43, $4F, $4D ; 0AE3 unclassified
-    .byte $4D, $45, $4E, $54, $27, $45, $58, $54 ; 0AEB unclassified
-    .byte $45, $52, $4E, $41, $4C ; 0AF3 unclassified
-    .byte $20, $46, $4F, $52, $4D, $41, $54, $28 ; 0AF8 lookup
+
+; Overlapping console spellings. Read exactly B7 bytes, including shared
+; quotes or spaces. The token directory below gives each full spelling.
+word_record:
+    .iskra "RECORD"               ; 0A09
+suffix_d_run:
+    .iskra "-RUN"                 ; 0A0F
+word_error:
+    .iskra "ERROR  "              ; 0A13
+word_trace:
+    .iskra "TRACE"                ; 0A1A
+suffix_edit:
+    .iskra "DIT"                  ; 0A1F
+suffix_tran:
+    .iskra "RAN"                  ; 0A22
+word_bust:
+    .iskra "BUST"                 ; 0A25
+word_pause:
+    .iskra "PAUSE"                ; 0A29
+suffix_end_of_file:
+    .iskra "ND OF FILE"           ; 0A2E
+suffix_erase:
+    .iskra "RASE"                 ; 0A38
+suffix_exec:
+    .iskra "XEC"                  ; 0A3C
+word_tape:
+    .iskra "TAPE"                 ; 0A3F
+word_recall:
+    .iskra "RECALL"               ; 0A43
+suffix_list:
+    .iskra "IST"                  ; 0A49
+suffix_too_big:
+    .iskra "OO BIG"               ; 0A4C
+word_debug:
+    .iskra "DEBUG"                ; 0A52
+word_suppres:
+    .iskra "SUPPRES"              ; 0A57
+word_step:
+    .iskra "'STEP'"               ; 0A5E
+suffix_until:
+    .iskra "UNTIL'"               ; 0A64
+suffix_while:
+    .iskra "WHILE'"               ; 0A6A
+suffix_do:
+    .iskra "DO'"                  ; 0A70
+suffix_end:
+    .iskra "END'"                 ; 0A73
+suffix_equiv:
+    .iskra "EQUIV'"               ; 0A77
+suffix_impl:
+    .iskra "IMPL'"                ; 0A7D
+suffix_or:
+    .iskra "OR'"                  ; 0A82
+suffix_and:
+    .iskra "AND'"                 ; 0A85
+suffix_not:
+    .iskra "NOT'"                 ; 0A89
+suffix_else:
+    .iskra "ELSE'"                ; 0A8D
+suffix_then:
+    .iskra "THEN'"                ; 0A92
+word_quoted_stop:
+    .iskra "STOP "                ; 0A97
+word_program:
+    .iskra "PROGRAM "             ; 0A9C
+word_assign:
+    .iskra ":="                   ; 0AA4
+word_begin:
+    .iskra "'BEGIN'"              ; 0AA6
+suffix_for:
+    .iskra "FOR'"                 ; 0AAD
+suffix_if:
+    .iskra "IF'"                  ; 0AB1
+suffix_read:
+    .iskra "READ("                ; 0AB4
+word_input:
+    .iskra7 "'ВВОД'("              ; 0AB9
+word_write:
+    .iskra " WRITE("              ; 0AC0
+word_output:
+    .iskra7 "'ВЫВОД'("             ; 0AC7
+word_true:
+    .iskra "'TRUE'"               ; 0ACF
+suffix_go_to:
+    .iskra "GO TO'"               ; 0AD5
+suffix_false:
+    .iskra "FALSE'"               ; 0ADB
+suffix_return:
+    .iskra "RETURN'"              ; 0AE1
+suffix_comment:
+    .iskra "COMMENT'"             ; 0AE8
+suffix_external:
+    .iskra "EXTERNAL "            ; 0AF0
+suffix_format:
+    .iskra "FORMAT("              ; 0AF9
 
 .org $0B00
 
-; observed · Read the page eleven table at index B8
-lookup_b8:
+; observed · Read the second console text pool at $0B00 + B8.
+read_upper_token_character:
     ADD B8                    ; 0B00 +В
     TABLE                     ; 0B01 ТАБ
     RET                       ; 0B02 ВВ
-    .byte $20, $43, $4F, $4D, $4D, $4F, $4E, $27 ; 0B03 unclassified
-    .byte $56, $41, $4C, $55, $45, $27, $4C, $41 ; 0B0B unclassified
-    .byte $42, $45, $4C, $27, $53, $57, $49, $54 ; 0B13 unclassified
-    .byte $43, $48, $27, $41, $52, $52, $41, $59 ; 0B1B unclassified
-    .byte $27, $52, $45, $41, $4C, $27, $49, $4E ; 0B23 lookup
-    .byte $54, $45, $47, $45, $52, $27 ; 0B2B lookup
-    .byte $42, $4F, $4F, $4C, $45, $41, $4E, $27 ; 0B31 unclassified
-    .byte $50, $52, $4F, $43, $45, $44, $55, $52 ; 0B39 unclassified
-    .byte $45, $27, $53, $55, $42, $52, $4F, $55 ; 0B41 unclassified
-    .byte $54, $49, $4E, $45, $20, $46, $55, $4E ; 0B49 unclassified
-    .byte $43, $54, $49, $4F, $4E ; 0B51 unclassified
-    .byte $20, $44, $49, $4D, $45, $4E, $53, $49 ; 0B56 lookup
-    .byte $4F, $4E, $20, $43, $4F, $4E, $54, $49 ; 0B5E lookup
-    .byte $4E, $55, $45, $20  ; 0B66 lookup
-    .byte $43, $41, $4C, $4C, $20 ; 0B6A unclassified
 
-; observed · Add $B5 to the index before reading
-lookup_with_bias:
+; Overlapping console spellings. Read exactly B7 bytes, including shared
+; quotes or spaces. The token directory below gives each full spelling.
+word_common:
+    .iskra " COMMON'"             ; 0B03
+suffix_value:
+    .iskra "VALUE'"               ; 0B0B
+suffix_label:
+    .iskra "LABEL'"               ; 0B11
+suffix_switch:
+    .iskra "SWITCH'"              ; 0B17
+suffix_array:
+    .iskra "ARRAY'"               ; 0B1E
+suffix_real:
+    .iskra "REAL'"                ; 0B24
+suffix_integer:
+    .iskra "INTEGER'"             ; 0B29
+suffix_boolean:
+    .iskra "BOOLEAN'"             ; 0B31
+suffix_procedure:
+    .iskra "PROCEDURE'"           ; 0B39
+suffix_subroutine:
+    .iskra "SUBROUTINE "          ; 0B43
+suffix_function:
+    .iskra "FUNCTION "            ; 0B4E
+suffix_dimension:
+    .iskra "DIMENSION "           ; 0B57
+suffix_continue:
+    .iskra "CONTINUE "            ; 0B61
+suffix_call:
+    .iskra "CALL "                ; 0B6A
+
+; observed · Add $B5 modulo 256 to select a length for tokens $BE–$FC.
+read_token_length:
     ADDI $B5                  ; 0B6F +С
     TABLE                     ; 0B71 ТАБ
     RET                       ; 0B72 ВВ
-    .byte $04, $04            ; 0B73 unclassified
-    .byte $03                 ; 0B75 lookup
-    .byte $05, $04, $05, $05, $04, $07, $05, $07 ; 0B76 unclassified
-    .byte $06, $05, $04       ; 0B7E unclassified
-    .byte $04                 ; 0B81 lookup
-    .byte $04, $06, $0B       ; 0B82 unclassified
-    .byte $06, $07            ; 0B85 lookup
-    .byte $07                 ; 0B87 unclassified
-    .byte $04, $05            ; 0B88 lookup
-    .byte $07, $06, $04, $05, $05, $06, $06 ; 0B8A unclassified
-    .byte $06, $02            ; 0B91 lookup
-    .byte $07, $02            ; 0B93 unclassified
-    .byte $09, $07, $05, $04, $06, $07, $07, $08 ; 0B95 lookup
-    .byte $06                 ; 0B9D unclassified
-    .byte $07                 ; 0B9E lookup
-    .byte $07, $08, $09       ; 0B9F unclassified
-    .byte $08                 ; 0BA2 lookup
-    .byte $0A, $08, $07, $07, $08, $07 ; 0BA3 unclassified
-    .byte $06, $09            ; 0BA9 lookup
-    .byte $09, $0B, $0C, $0A  ; 0BAB unclassified
-    .byte $0B, $0A            ; 0BAF lookup
-    .byte $06                 ; 0BB1 unclassified
 
-; Traced | reads $26 | writes $29
-compare_ee_with_b6:
+; $0B71 indexes by token + $B5 with page wrap. Length includes shared punctuation.
+token_lengths:
+    .byte 4                           ; 0B73 token $BE "EDIT"
+    .byte 4                           ; 0B74 token $BF "TRAN"
+    .byte 3                           ; 0B75 token $C0 "RUN"
+    .byte 5                           ; 0B76 token $C1 "D-RUN"
+    .byte 4                           ; 0B77 token $C2 "EXEC"
+    .byte 5                           ; 0B78 token $C3 "TRACE"
+    .byte 5                           ; 0B79 token $C4 "DEBUG"
+    .byte 4                           ; 0B7A token $C5 "LIST"
+    .byte 7                           ; 0B7B token $C6 "SUPPRES"
+    .byte 5                           ; 0B7C token $C7 "ERASE"
+    .byte 7                           ; 0B7D token $C8 "TOO BIG"
+    .byte 6                           ; 0B7E token $C9 "RECALL"
+    .byte 5                           ; 0B7F token $CA "PAUSE"
+    .byte 4                           ; 0B80 token $CB "BUST"
+    .byte 4                           ; 0B81 token $CC "STOP"
+    .byte 4                           ; 0B82 token $CD "TAPE"
+    .byte 6                           ; 0B83 token $CE "RECORD"
+    .byte 11                          ; 0B84 token $CF "END OF FILE"
+    .byte 6                           ; 0B85 token $D0 "'STEP'"
+    .byte 7                           ; 0B86 token $D1 "'UNTIL'"
+    .byte 7                           ; 0B87 token $D2 "'WHILE'"
+    .byte 4                           ; 0B88 token $D3 "'DO'"
+    .byte 5                           ; 0B89 token $D4 "'END'"
+    .byte 7                           ; 0B8A token $D5 "'EQUIV'"
+    .byte 6                           ; 0B8B token $D6 "'IMPL'"
+    .byte 4                           ; 0B8C token $D7 "'OR'"
+    .byte 5                           ; 0B8D token $D8 "'AND'"
+    .byte 5                           ; 0B8E token $D9 "'NOT'"
+    .byte 6                           ; 0B8F token $DA "'ELSE'"
+    .byte 6                           ; 0B90 token $DB "'THEN'"
+    .byte 6                           ; 0B91 token $DC "'STOP "
+    .byte 2                           ; 0B92 token $DD ":="
+    .byte 7                           ; 0B93 token $DE "ERROR  "
+    .byte 2                           ; 0B94 token $DF "PR"
+    .byte 9                           ; 0B95 token $E0 " PROGRAM "
+    .byte 7                           ; 0B96 token $E1 "'BEGIN'"
+    .byte 5                           ; 0B97 token $E2 "'FOR'"
+    .byte 4                           ; 0B98 token $E3 "'IF'"
+    .byte 6                           ; 0B99 token $E4 "'READ("
+    .byte 7                           ; 0B9A token $E5 "'ВВОД'("
+    .byte 7                           ; 0B9B token $E6 " WRITE("
+    .byte 8                           ; 0B9C token $E7 "'ВЫВОД'("
+    .byte 6                           ; 0B9D token $E8 "'TRUE'"
+    .byte 7                           ; 0B9E token $E9 "'GO TO'"
+    .byte 7                           ; 0B9F token $EA "'FALSE'"
+    .byte 8                           ; 0BA0 token $EB "'RETURN'"
+    .byte 9                           ; 0BA1 token $EC "'COMMENT'"
+    .byte 8                           ; 0BA2 token $ED " FORMAT("
+    .byte 10                          ; 0BA3 token $EE "'EXTERNAL "
+    .byte 8                           ; 0BA4 token $EF " COMMON'"
+    .byte 7                           ; 0BA5 token $F0 "'VALUE'"
+    .byte 7                           ; 0BA6 token $F1 "'LABEL'"
+    .byte 8                           ; 0BA7 token $F2 "'SWITCH'"
+    .byte 7                           ; 0BA8 token $F3 "'ARRAY'"
+    .byte 6                           ; 0BA9 token $F4 "'REAL'"
+    .byte 9                           ; 0BAA token $F5 "'INTEGER'"
+    .byte 9                           ; 0BAB token $F6 "'BOOLEAN'"
+    .byte 11                          ; 0BAC token $F7 "'PROCEDURE'"
+    .byte 12                          ; 0BAD token $F8 "'SUBROUTINE "
+    .byte 10                          ; 0BAE token $F9 " FUNCTION "
+    .byte 11                          ; 0BAF token $FA " DIMENSION "
+    .byte 10                          ; 0BB0 token $FB " CONTINUE "
+    .byte 6                           ; 0BB1 token $FC " CALL "
+
+; observed · Select the page in B9 and return the spelling offset for B6.
+locate_token_text:
     ADDI $EE                  ; 0BB2 +С
     SUB B6                    ; 0BB4 −В
     BW2 .st_b9                ; 0BB5 УП2
@@ -113,25 +233,71 @@ compare_ee_with_b6:
     SUBK 1                    ; 0BBA −К
     TABLE                     ; 0BBB ТАБ
     RET                       ; 0BBC ВВ
-    .byte $1E, $21            ; 0BBD unclassified
-    .byte $10                 ; 0BBF lookup
-    .byte $0E, $3B, $1A, $52, $48, $57, $37, $4B ; 0BC0 unclassified
-    .byte $43, $29, $25       ; 0BC8 unclassified
-    .byte $97                 ; 0BCB lookup
-    .byte $3F, $09, $2D       ; 0BCC unclassified
-    .byte $5E, $63            ; 0BCF lookup
-    .byte $69                 ; 0BD1 unclassified
-    .byte $6F, $72            ; 0BD2 lookup
-    .byte $76, $7C, $81, $84, $88, $8C, $91 ; 0BD4 unclassified
-    .byte $96, $A4            ; 0BDB lookup
-    .byte $13, $9C            ; 0BDD unclassified
-    .byte $9B, $A6, $AC, $B0, $B3, $B9, $C0, $C7 ; 0BDF lookup
-    .byte $CF                 ; 0BE7 unclassified
-    .byte $D4                 ; 0BE8 lookup
-    .byte $DA, $E0, $E7       ; 0BE9 unclassified
-    .byte $F8                 ; 0BEC lookup
-    .byte $EF, $03, $0A, $10, $16, $1D ; 0BED unclassified
-    .byte $23, $28            ; 0BF3 lookup
-    .byte $30, $38, $42, $4D  ; 0BF5 unclassified
-    .byte $56, $60            ; 0BF9 lookup
-    .byte $69, $31, $01, $30, $3B ; 0BFB unclassified
+
+; $0BBB indexes by B6 − 1. B9 selects page $0A through token $EE and $0B thereafter.
+; Adjacent words often share a final quote, character or space.
+token_offsets:
+    .byte lo(suffix_edit) - 1         ; 0BBD token $BE "EDIT"
+    .byte lo(suffix_tran) - 1         ; 0BBE token $BF "TRAN"
+    .byte lo(suffix_d_run) + 1          ; 0BBF token $C0 "RUN"
+    .byte lo(suffix_d_run) - 1        ; 0BC0 token $C1 "D-RUN"
+    .byte lo(suffix_exec) - 1         ; 0BC1 token $C2 "EXEC"
+    .byte lo(word_trace)              ; 0BC2 token $C3 "TRACE"
+    .byte lo(word_debug)              ; 0BC3 token $C4 "DEBUG"
+    .byte lo(suffix_list) - 1         ; 0BC4 token $C5 "LIST"
+    .byte lo(word_suppres)            ; 0BC5 token $C6 "SUPPRES"
+    .byte lo(suffix_erase) - 1        ; 0BC6 token $C7 "ERASE"
+    .byte lo(suffix_too_big) - 1      ; 0BC7 token $C8 "TOO BIG"
+    .byte lo(word_recall)             ; 0BC8 token $C9 "RECALL"
+    .byte lo(word_pause)              ; 0BC9 token $CA "PAUSE"
+    .byte lo(word_bust)               ; 0BCA token $CB "BUST"
+    .byte lo(word_quoted_stop)        ; 0BCB token $CC "STOP"
+    .byte lo(word_tape)               ; 0BCC token $CD "TAPE"
+    .byte lo(word_record)             ; 0BCD token $CE "RECORD"
+    .byte lo(suffix_end_of_file) - 1  ; 0BCE token $CF "END OF FILE"
+    .byte lo(word_step)               ; 0BCF token $D0 "'STEP'"
+    .byte lo(suffix_until) - 1        ; 0BD0 token $D1 "'UNTIL'"
+    .byte lo(suffix_while) - 1        ; 0BD1 token $D2 "'WHILE'"
+    .byte lo(suffix_do) - 1           ; 0BD2 token $D3 "'DO'"
+    .byte lo(suffix_end) - 1          ; 0BD3 token $D4 "'END'"
+    .byte lo(suffix_equiv) - 1        ; 0BD4 token $D5 "'EQUIV'"
+    .byte lo(suffix_impl) - 1         ; 0BD5 token $D6 "'IMPL'"
+    .byte lo(suffix_or) - 1           ; 0BD6 token $D7 "'OR'"
+    .byte lo(suffix_and) - 1          ; 0BD7 token $D8 "'AND'"
+    .byte lo(suffix_not) - 1          ; 0BD8 token $D9 "'NOT'"
+    .byte lo(suffix_else) - 1         ; 0BD9 token $DA "'ELSE'"
+    .byte lo(suffix_then) - 1         ; 0BDA token $DB "'THEN'"
+    .byte lo(suffix_then) + 4           ; 0BDB token $DC "'STOP "
+    .byte lo(word_assign)             ; 0BDC token $DD ":="
+    .byte lo(word_error)              ; 0BDD token $DE "ERROR  "
+    .byte lo(word_program)            ; 0BDE token $DF "PR"
+    .byte lo(word_quoted_stop) + 4    ; 0BDF token $E0 " PROGRAM "
+    .byte lo(word_begin)              ; 0BE0 token $E1 "'BEGIN'"
+    .byte lo(suffix_for) - 1          ; 0BE1 token $E2 "'FOR'"
+    .byte lo(suffix_if) - 1           ; 0BE2 token $E3 "'IF'"
+    .byte lo(suffix_read) - 1         ; 0BE3 token $E4 "'READ("
+    .byte lo(word_input)              ; 0BE4 token $E5 "'ВВОД'("
+    .byte lo(word_write)              ; 0BE5 token $E6 " WRITE("
+    .byte lo(word_output)             ; 0BE6 token $E7 "'ВЫВОД'("
+    .byte lo(word_true)               ; 0BE7 token $E8 "'TRUE'"
+    .byte lo(suffix_go_to) - 1        ; 0BE8 token $E9 "'GO TO'"
+    .byte lo(suffix_false) - 1        ; 0BE9 token $EA "'FALSE'"
+    .byte lo(suffix_return) - 1       ; 0BEA token $EB "'RETURN'"
+    .byte lo(suffix_comment) - 1      ; 0BEB token $EC "'COMMENT'"
+    .byte lo(suffix_format) - 1       ; 0BEC token $ED " FORMAT("
+    .byte lo(suffix_external) - 1     ; 0BED token $EE "'EXTERNAL "
+    .byte lo(word_common)             ; 0BEE token $EF " COMMON'"
+    .byte lo(suffix_value) - 1        ; 0BEF token $F0 "'VALUE'"
+    .byte lo(suffix_label) - 1        ; 0BF0 token $F1 "'LABEL'"
+    .byte lo(suffix_switch) - 1       ; 0BF1 token $F2 "'SWITCH'"
+    .byte lo(suffix_array) - 1        ; 0BF2 token $F3 "'ARRAY'"
+    .byte lo(suffix_real) - 1         ; 0BF3 token $F4 "'REAL'"
+    .byte lo(suffix_integer) - 1      ; 0BF4 token $F5 "'INTEGER'"
+    .byte lo(suffix_boolean) - 1      ; 0BF5 token $F6 "'BOOLEAN'"
+    .byte lo(suffix_procedure) - 1    ; 0BF6 token $F7 "'PROCEDURE'"
+    .byte lo(suffix_subroutine) - 1   ; 0BF7 token $F8 "'SUBROUTINE "
+    .byte lo(suffix_function) - 1     ; 0BF8 token $F9 " FUNCTION "
+    .byte lo(suffix_dimension) - 1    ; 0BF9 token $FA " DIMENSION "
+    .byte lo(suffix_continue) - 1     ; 0BFA token $FB " CONTINUE "
+    .byte lo(suffix_call) - 1         ; 0BFB token $FC " CALL "
+    .byte $31, $01, $30, $3B   ; 0BFC beyond token $FC, unresolved

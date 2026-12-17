@@ -115,3 +115,54 @@ for (const match of readFileSync("docs/assembly.md", "utf8").matchAll(
   });
   assert.deepEqual(result.issues, []);
 }
+
+// Different encodings of the same visible text. The ROM keyboard folds
+// shared glyphs while the seven-bit display row preserves script.
+const textExample =
+  'greeting: .iskra "ПЕЧАТЬ"\n.bosgi "ПЕЧАТЬ"\n.iskra "A ; B, ""X""" ; keep';
+const greeting = build(textExample);
+assert.deepEqual(greeting.issues, []);
+assert.deepEqual(greeting.bytes.slice(0, 22), [
+  0xf0,
+  0x45,
+  0xfe,
+  0x41,
+  0x54,
+  0xf8,
+  0x70,
+  0x65,
+  0x7e,
+  0x61,
+  0x74,
+  0x78,
+  ...Buffer.from('A ; B, "X"'),
+]);
+assert.deepEqual(build(format(textExample)).bytes, greeting.bytes);
+assert.deepEqual(
+  build('.macro msg what\n.iskra what\n.endmacro\nmsg "СЧЕТ "').bytes.slice(
+    0,
+    5,
+  ),
+  [0x43, 0xfe, 0x45, 0x54, 32],
+);
+for (const bad of [
+  '.iskra "Ё"',
+  '.bosgi "abc"',
+  '.iskra "abc',
+  '.iskra "П" extra',
+])
+  yes("E1001", bad);
+assert.deepEqual(
+  build('.iskra7 "ВЫВОД"').bytes.slice(0, 5),
+  [0x42, 0x79, 0x42, 0x4f, 0x64],
+);
+const russian = "ЪЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧ";
+assert.deepEqual(
+  build('.bosgi "' + russian + '"').bytes.slice(0, 32),
+  Array.from({ length: 32 }, (_, i) => 95 + i),
+);
+const folded = build('.iskra "' + russian + '"').bytes.slice(0, 32);
+assert.deepEqual(
+  build('.iskra7 "' + russian + '"').bytes.slice(0, 32),
+  folded.map((b) => b & 127),
+);

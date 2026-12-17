@@ -176,7 +176,7 @@ emit_encoded_character:
     ST B6                     ; 0CAE ↑В
     ADD B6                    ; 0CAF +В
     ADDI $30                  ; 0CB0 +С
-    BW2 lookup_with_bias_with_b6 ; 0CB2 УП2
+    BW2 expand_console_token  ; 0CB2 УП2
     ADD B6                    ; 0CB4 +В
     ANDI $7F                  ; 0CB5 ∧
     ST B6                     ; 0CB7 ↑В
@@ -215,21 +215,22 @@ compare_cell_60_with_01:
 .done:
     RET                       ; 0CE5 ВВ
 
-lookup_with_bias_with_b6:
+; observed · Use the code in B6 to initialize the console spelling loop.
+expand_console_token:
     ADD B6                    ; 0CE6 +В
 
-; Traced | reads $27,$53 | writes $27,$28
-lookup_with_bias_into_b7:
-    CALL lookup_with_bias     ; 0CE7 ПВ
+; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
+prepare_token_output:
+    CALL read_token_length    ; 0CE7 ПВ
     ST B7                     ; 0CE9 ↑В
-    CALL compare_ee_with_b6   ; 0CEA ПВ
+    CALL locate_token_text    ; 0CEA ПВ
     ST B8                     ; 0CEC ↑В
     ADD [$53]                 ; 0CED +Я
     ADD B7                    ; 0CEF +В
     ADDI $BF                  ; 0CF0 +С
     BW2 .resume_emit_newline  ; 0CF2 УП2
     DISPATCH $0D              ; 0CF4 ПК
-    .byte lo(select_lookup_page_into_b6) ; 0CF6 dispatch offset
+    .byte lo(fetch_console_character) ; 0CF6 dispatch offset
 
 .resume_emit_newline:
     CALL emit_newline         ; 0CF7 ПВ ?

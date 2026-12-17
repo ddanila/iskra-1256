@@ -123,13 +123,13 @@ wait_output_ready:
     ADDK 4                    ; 1E57 +К
     IO                        ; 1E58 Вызов
     ST A2                     ; 1E59 ↑А
-    BNW1 raise_error_42       ; 1E5A УП0
+    BNW1 reject_display_failure ; 1E5A УП0
     ADD.L A2                  ; 1E5C +МА
     XORI $01                  ; 1E5D ДС
     BW1 wait_output_ready     ; 1E5F УП1
     ADD.L A2                  ; 1E61 +МА
     XORI $02                  ; 1E62 ДС
-    BNW1 raise_error_42       ; 1E64 УП0
+    BNW1 reject_display_failure ; 1E64 УП0
     ADD A5                    ; 1E66 +А
     XCHG                      ; 1E67 Обмен
     ST A2                     ; 1E68 ↑А
@@ -139,13 +139,13 @@ wait_output_ready:
 crt_write:
     IO                        ; 1E6B Вызов
     ST A2                     ; 1E6C ↑А
-    BNW1 raise_error_42       ; 1E6D УП0
+    BNW1 reject_display_failure ; 1E6D УП0
     ADD.L A2                  ; 1E6F +МА
     XORI $01                  ; 1E70 ДС
     BW1 .done                 ; 1E72 УП1
     ADD.L A2                  ; 1E74 +МА
     XORI $02                  ; 1E75 ДС
-    BNW1 raise_error_42       ; 1E77 УП0
+    BNW1 reject_display_failure ; 1E77 УП0
 
 .done:
     RET                       ; 1E79 ВВ
@@ -224,7 +224,7 @@ st_bf:
     XORI $01                  ; 1EBB ДС
     BW1 test_expression_cell_then_test_a4_w2 ; 1EBD УП1
     SUB.H A5                  ; 1EBF −СА
-    BW1 test_a4_w2_then_add_error_offset_13 ; 1EC0 УП1
+    BW1 check_a4_for_missing_target ; 1EC0 УП1
     CALL editor_add_low_a5    ; 1EC2 ПВ
     CALL load_b4_into_a5      ; 1EC4 ПВ
 
@@ -242,7 +242,7 @@ save_cell_66_then_sub_b4:
     CALL editor_subtract_1    ; 1ED0 ПВ
     SUBK 1                    ; 1ED2 −К
     ADD [$39]                 ; 1ED3 +Я
-    BW2 resume_add_error_offset_13 ; 1ED5 УП2
+    BW2 stop_on_missing_target ; 1ED5 УП2
 
 .add_one_to_input_mode:
     CALL add_one_to_input_mode ; 1ED7 ПВ
@@ -272,17 +272,17 @@ display_adc_add_be:
     ST [A0]                   ; 1EF2 ↑(А)
     JMP repeat_st_a4          ; 1EF3 БП
 
-raise_error_42:
-    CALL add_error_offset_42  ; 1EF5 ПВ ?
+reject_display_failure:
+    CALL report_display_failure ; 1EF5 ПВ ?
 
 test_expression_cell_then_test_a4_w2:
     CALL test_expression_cell ; 1EF7 ПВ
 
-test_a4_w2_then_add_error_offset_13:
+check_a4_for_missing_target:
     CALL test_a4_w2           ; 1EF9 ПВ
 
-resume_add_error_offset_13:
-    CALL add_error_offset_13  ; 1EFB ПВ
+stop_on_missing_target:
+    CALL report_missing_target ; 1EFB ПВ
 
 resume_test_a4_low:
     CALL test_a4_low          ; 1EFD ПВ ?
@@ -294,7 +294,7 @@ resume_test_a4_low:
 compare_cell_07_with_3:
     ADD [$07]                 ; 1F00 +Я
     SUBK 3                    ; 1F02 −К
-    BW2 begin_add_error_offset_22 ; 1F03 УП2
+    BW2 fail_byte_operand_range ; 1F03 УП2
     ADD [$07]                 ; 1F05 +Я
     SUBK 1                    ; 1F07 −К
     BNW1 .add_a1              ; 1F08 УП0
@@ -309,19 +309,19 @@ compare_cell_07_with_3:
 .add_a1:
     ADD A1                    ; 1F13 +А
     ST B5                     ; 1F14 ↑В
-    BW2 begin_add_error_offset_22 ; 1F15 УП2
+    BW2 fail_byte_operand_range ; 1F15 УП2
     RET                       ; 1F17 ВВ
 
 ; observed · Select an IO path with the low nibble of A5
 dispatch_device_operation:
     ADD.L A5                  ; 1F18 +МА
     DISPATCH $1F              ; 1F19 ПК
-    .byte lo(display_adc_a5_low_case_00) ; 1F1B dispatch offset
-    .byte lo(display_adc_a5_low_case_01) ; 1F1C dispatch offset
+    .byte lo(read_input_count) ; 1F1B dispatch offset
+    .byte lo(fetch_reverse_digit_index) ; 1F1C dispatch offset
     .byte lo(invoke_fetch_and_switch_bank) ; 1F1D dispatch offset
     .byte lo(invoke_begin_read_count) ; 1F1E dispatch offset
     .byte $5A                 ; 1F1F unclassified
-    .byte lo(display_adc_a5_low_case_05) ; 1F20 dispatch offset
+    .byte lo(prepare_expression_operand) ; 1F20 dispatch offset
     .byte $43                 ; 1F21 unclassified
     .byte lo(send_device_byte)     ; 1F22 dispatch offset
     .byte lo(receive_device_byte)  ; 1F23 dispatch offset
@@ -377,7 +377,7 @@ receive_device_byte:
     ADD.L A2                  ; 1F66 +МА ?
     XORI $01                  ; 1F67 ДС ?
     BW1 .addk_4               ; 1F69 УП1 ?
-    CALL add_error_offset_44  ; 1F6B ПВ ?
+    CALL report_device_failure ; 1F6B ПВ ?
 
 .begin_previous_program_byte:
     CALL previous_program_byte ; 1F6D ПВ ?
@@ -389,7 +389,8 @@ receive_device_byte:
     .byte $C4, $18, $0F       ; 1F8A unclassified
 
 ; Traced | reads $19,$1D | writes $82,$84
-display_adc_a5_low_case_01:
+; Dispatch $1F19 index $01
+fetch_reverse_digit_index:
     CALL previous_program_byte ; 1F8D ПВ
     CALL read_reverse_digit_index ; 1F8F ПВ
     ADD A1                    ; 1F91 +А
@@ -426,7 +427,7 @@ begin_previous_program_byte:
     CALL process_editor_byte_with_a1 ; 1FBA ПВ
     ADD [$7C]                 ; 1FBC +Я
     ST A2                     ; 1FBE ↑А
-    CALL editor_add_high_a2   ; 1FBF ПВ
+    CALL emit_indexed_token   ; 1FBF ПВ
     CALL load_1f_into_a5      ; 1FC1 ПВ
     ADD BC                    ; 1FC3 +В
     ST [$7A]                  ; 1FC4 ↑Я
@@ -454,11 +455,12 @@ begin_previous_program_byte:
     CALL begin_load_b0_into_saved_start ; 1FE7 ПВ ?
     JMP .add_b2               ; 1FE9 БП ?
 
-begin_add_error_offset_22:
-    CALL add_error_offset_22  ; 1FEB ПВ ?
+fail_byte_operand_range:
+    CALL report_byte_operand_range ; 1FEB ПВ ?
 
 ; Traced
-display_adc_a5_low_case_00:
+; Dispatch $1F19 index $00
+read_input_count:
     CALL input_previous_program_byte ; 1FED ПВ
 
 ; Traced
@@ -472,13 +474,14 @@ invoke_fetch_and_switch_bank:
     CALL fetch_and_switch_bank ; 1FF3 ПВ
 
 ; Traced
-display_adc_a5_low_case_05:
+; Dispatch $1F19 index $05
+prepare_expression_operand:
     BANK                      ; 1FF5 УСП
     CALL load_cell_61_into_expression_cell ; 1FF6 ПВ
 
 resume_test_a3_high_against_01:
     CALL test_a3_high_against_01 ; 1FF8 ПВ ?
-    CALL add_error_offset_43  ; 1FFA ПВ ?
+    CALL report_device_missing ; 1FFA ПВ ?
 
 test_a3_w1_then_power_on:
     CALL test_a3_w1           ; 1FFC ПВ ?
