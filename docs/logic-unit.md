@@ -53,7 +53,7 @@ scan being present.
 
 The text states **45** micro-operators in §3.4 and on p. 37. We count
 **44** rows on p. 44 (24 left, 20 right), covering 244 possible byte
-encodings when variable fields are expanded. The 69 П7 sessions and
+encodings when variable fields are expanded. The 73 П7 sessions and
 the trainer sessions together exercise 214 of these bytes. Each of the
 three workload groups (П7, FORTRAN, ALGOL) reaches all 44 visible rows.
 No observed opcode is outside the table. The other 30 listed encodings
@@ -68,13 +68,13 @@ cases in `tests/integration/iskra_functional.c` exercise the results.
 
 1. **Latched stores, 58–5F.** Page 39 §1.5 retains the cell address
    and writes to page zero. The test follows an indirect access on
-   another page and checks both destinations. None of the 13,840,372
+   another page and checks both destinations. None of the 15,180,137
    П7 stores or 851,521 trainer stores tested this distinction.
 2. **Packed decimal, 35 and 36.** Pages 41–42 §1.10 limit the operand
    length to eight bytes minus the offset. The core leaves higher bytes
    untouched, applies the rounding unit on addition or subtraction
    when bit 7 selects it and propagates the final carry to the flags.
-   Bit 7 was set 45,989 times on П7 and 413 times on the trainer.
+   Bit 7 was set 47,538 times on П7 and 413 times on the trainer.
    Across the original 76 sessions the visible screens and printer output stayed
    unchanged. The instruction counts changed. Circuit-level validation
    of carry timing remains open.

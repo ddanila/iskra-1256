@@ -2,7 +2,8 @@
 // branch locally. No C event, address, data or condition drives this circuit.
 module startup_check;
     reg [7:0] rom[0:32767];
-    reg [7:0] pc=0,op,acc,rso,ao,operand;
+    reg [13:0] pc=0,ref_pc;
+    reg [7:0] op,acc,rso,ao,operand;
     reg w2,wr,call=0,clock=0;
     wire [15:0] response;
     wire pending,answered;
@@ -10,14 +11,16 @@ module startup_check;
     p2_memory memory(clock,call,1'b1,address[11:1],wr,1'b0,address[0],
                      {8'hxx,~acc},pending,answered,response);
     wire [7:0] k,short_addr;
-    mux1 pins(op[2:0],8'hff,k,short_addr);
+    wire manual_bias=$test$plusargs("manual");
+    mux1 pins(op[2:0],8'hff,k,);
+    mux1 addr_pins(op[2:0],manual_bias ? 8'hef : 8'hff,,short_addr);
     reg [5:0] controls;
     reg cin;
     wire [7:0] f;
     wire carry;
     p3_data alu(controls,2'b0,operand,8'bx,acc,cin,,,,f,,carry,);
     integer fd,count=0,checks=0;
-    reg [7:0] ref_op,ref_acc,ref_byte,ref_pc;
+    reg [7:0] ref_op,ref_acc,ref_byte;
     reg [15:0] ref_addr;
     integer ref_w2,kind;
 
@@ -69,7 +72,7 @@ module startup_check;
                     $display("PASS autonomous memory loops to first PV, %d captures, %d transactions",count,checks);
                     disable verify_prefix;
                 end
-                pc=pc+1;
+                pc[7:0]=pc[7:0]+1;
                 casez (op)
                     8'b11110???: begin ao=~short_addr; access(1,0); idle(); end
                     8'b10110???: begin ao=~short_addr; access(0,0); add_bus(); end
@@ -79,7 +82,7 @@ module startup_check;
                         if (op[6]) idle(); else add_bus();
                     end
                     8'b1?00????: begin
-                        ao={4'b0,op[3:0]}; access(op[6],0);
+                        ao={manual_bias ? 4'h2 : 4'h0,op[3:0]}; access(op[6],0);
                         if (op[6]) idle(); else add_bus();
                     end
                     8'b01011???,8'b01101???: begin
@@ -88,20 +91,32 @@ module startup_check;
                         if (!op[5]) begin access(1,0); idle(); end
                     end
                     8'h3f: begin rso=acc; idle(); end
-                    8'h2e: begin idle(); pc=w2 ? rom[pc] : pc+1; end
-                    8'h2f: pc=rom[pc];
-                    8'h23: begin operand=~rom[pc]; pc=pc+1;
+                    8'h2e: begin idle(); pc[7:0]=w2 ? rom[pc] : pc+1; end
+                    8'h2f: pc[7:0]=rom[pc];
+                    // Architectural table selection only. P4 D27 remains open.
+                    8'h30: begin
+                        pc={rom[pc][5:0],rom[{pc[13:8],8'(pc[7:0]+1+(~acc))}]};
+                        idle();
+                        if ($fscanf(fd,"4 %h\n",ref_pc)!=1 || pc!==ref_pc)
+                            $fatal(1,"dispatch target %h",pc);
+                        $display("PASS trainer prefix %d captures %d transactions, dispatch %h",count,checks,pc);
+                        disable verify_prefix;
+                    end
+                    8'h23: begin operand=~rom[pc]; pc[7:0]=pc[7:0]+1;
                         controls=6'h3d; cin=0; #2; w2=carry; acc=f; #2; end
-                    8'h25: begin ao=rom[pc]; pc=pc+1; access(1,0); idle(); end
+                    8'h25: begin ao=rom[pc]; pc[7:0]=pc[7:0]+1; access(1,0); idle(); end
                     default: $fatal(1,"unmodeled %h",op);
                 endcase
             end
             $fatal(1,"no call within budget");
         end
     endtask
+    string hexfile,vecfile;
     initial begin
-        $readmemh("build/startup.hex",rom);
-        fd=$fopen("build/startup.vec","r");
+        if (!$value$plusargs("ROM=%s",hexfile)) hexfile="build/startup.hex";
+        if (!$value$plusargs("VEC=%s",vecfile)) vecfile="build/startup.vec";
+        $readmemh(hexfile,rom);
+        fd=$fopen(vecfile,"r");
         verify_prefix();
         if ($fgetc(fd)!=-1) $fatal(1,"extra vectors");
     end

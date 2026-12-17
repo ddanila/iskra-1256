@@ -53,6 +53,7 @@ def measure(item, trainer):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "counts"
         env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+        env["ISKRA_SAMPLES"] = str(OUT / (item["id"] + ".samples"))
         env["ISKRA_FLOW"] = str(OUT / ("trainer.flow" if trainer else "p7.flow"))
         env.update(ISKRA_LONG_RUN="1", ISKRA_PROFILE=str(path), ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),
                    ISKRA_PRINTER=str(path.with_suffix(".paper")))
@@ -99,6 +100,7 @@ def main():
             if bank is not data:
                 by_group["trainer"].update(counts)
             sessions[item["id"]] = dict(group=group, counts=counts, rounding=rounding)
+    measure(dict(id="p7 boot", contacts=[]), False)
     cold, _ = measure(dict(id="trainer boot", contacts=[]), True)
     print("Sessions", len(data["programs"]), "standard +", len(data["trainer"]["programs"]), "trainer")
     print("Trainer boot only, combinations absent from П7", sorted(cold.keys() - by_group["П7"].keys()))

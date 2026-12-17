@@ -334,3 +334,22 @@ disassemble firmware-listings: isa-profile
 test: asm-test
 asm-test: assembler
 	$(PYTHON) tools/assembler.py test
+
+.PHONY: cpu-diff cpu-vectors cpu-accuracy-report
+build/accuracy/boundary: cosim/boundary.c cosim/sample.h $(CORE)/functional.c $(CORE)/functional.h cosim/power.h
+	mkdir -p build/accuracy
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+cpu-diff: startup-check functional build/accuracy/boundary
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/bias.c $(MACHINE) -o build/accuracy/bias
+	build/accuracy/bias
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) tools/cpu_diff.py $(FIRMWARE)
+
+cpu-vectors: cosim isa-profile build/accuracy/boundary
+	$(PYTHON) tools/cpu_vectors.py
+	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
+	vvp build/accuracy/check
+
+cpu-accuracy-report: cpu-diff cpu-vectors
+	$(PYTHON) -m tools.accuracy_report

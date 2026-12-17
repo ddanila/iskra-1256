@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "sample.h"
+
 enum { BUDGET = 20000000, HISTORY = 128 };
 
 static int load(const char *path, uint8_t *bytes) {
@@ -115,6 +117,13 @@ int main(int argc, char **argv) {
   if (flow_path && (!flow || !edges)) return 2;
   const char *profile = getenv("ISKRA_PROFILE");
   static uint64_t counts[256][256];
+  const char *samples=getenv("ISKRA_SAMPLES");
+  FILE *vectors=samples ? fopen(samples,"w") : NULL;
+  if (samples && (!vectors || !profile)) return 2;
+  static unsigned char seen[256][256];
+  iskra_observation obs;
+  if(vectors) m.observe=&obs;
+  unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
   int status = 1;
   const bool rally = getenv("ISKRA_RALLY") != NULL;
@@ -124,6 +133,7 @@ int main(int argc, char **argv) {
     iskra_functional_result result;
     if (stopping && m.keys.armed) {
       press(&m.keys, 0x4e);
+      irq+=m.keys.request;
       stopping = false;
     }
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
@@ -140,7 +150,21 @@ int main(int argc, char **argv) {
       uint64_t before = m.instructions;
       unsigned pc = m.pc, acc = m.acc, page = m.page, address = m.address;
       bool w1 = m.w1, w2 = m.w2;
+      boundary b={0};
+      unsigned old=0;
+      if(vectors) { b=snapshot(&m); old=old_byte(&m); }
       result = iskra_functional_step(&m);
+      if(vectors) {
+        if(rom[pc]==I_POLL) {
+          if(m.instructions==before) blocked++;
+          else { polls++; requests+=b.request; }
+        }
+        armed+=!b.armed && m.keys.armed;
+        consumed+=b.request && !m.keys.request;
+        if(trainer && result==ISKRA_F_WAIT && m.pc==0x0f10 && m.keys.armed) {
+          if(last_poll && m.instructions-last_poll==5) idle5++; else other++;
+        }
+      }
       if (flow && m.instructions != before) {
         unsigned op = rom[pc];
         roles[pc] |= 1;
@@ -163,6 +187,13 @@ int main(int argc, char **argv) {
         else if (op >= 0x58 && op <= 0x5f) detail = address >> 8;
         else if (op >= 0x40) detail = page;
         ++counts[op][detail];
+        if(vectors) {
+          unsigned flag=1u<<(2*w1+w2);
+          if(!(seen[op][detail]&flag)) {
+            seen[op][detail]|=flag;
+            dump_sample(vectors,b,&m,result,old);
+          }
+        }
       }
     } else result = iskra_functional_run(&m, budget - (size_t)(m.instructions - start));
     if (result == ISKRA_F_STEP) continue;
@@ -203,6 +234,7 @@ int main(int argc, char **argv) {
           sscanf(token,"%2x%c",&key,&extra) != 1) return 2;
       if ((key & 127) >= ISKRA_RESET-1) return 2;
       press(&m.keys,key);
+      irq+=m.keys.request;
       active = start = m.instructions;
       continue;
     }
@@ -228,6 +260,10 @@ int main(int argc, char **argv) {
       if (roles[i]) fprintf(flow,"R %u %u\n",i,roles[i]);
     free(edges);
     if (fclose(flow)) return 2;
+  }
+  if(vectors) {
+    fprintf(vectors,"@ %u %u %u %u %u %u %u %u\n",polls,blocked,requests,armed,consumed,idle5,other,irq);
+    if(fclose(vectors)) return 2;
   }
   if (profile && !status) {
     FILE *f = fopen(profile, "w");

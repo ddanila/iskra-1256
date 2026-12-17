@@ -14,6 +14,8 @@ class Media(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             screen = Path(folder) / "screen"
             env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+            if "ISKRA_TEST_FLOW" in os.environ:
+                env["ISKRA_FLOW"] = os.environ["ISKRA_TEST_FLOW"]
             env.update({"ISKRA_" + k: str(v) for k, v in options.items()})
             run = subprocess.run(
                 command(), input=b"".join(map(encode, lines)), capture_output=True,

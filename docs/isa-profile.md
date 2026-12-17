@@ -28,13 +28,13 @@ its comparison with these traces and the limits of the tests.
 
 ## Observations
 
-Browser export including Д15 test 6 with core 443e8cc7.
-All 69 standard sessions plus the eight trainer examples are included.
+Browser export including Д15 test 6 with core 26d32f88.
+All 73 standard sessions plus the eight trainer examples are included.
 The two language rows below partition the trainer row.
 
 | Workload | Sessions | Instructions | Distinct opcode bytes | Opcode and context pairs |
 |---|---:|---:|---:|---:|
-| П7 | 69 | 171,460,947 | 203 | 268 |
+| П7 | 73 | 189,549,148 | 203 | 268 |
 | П10 + П9 | 8 | 20,554,976 | 192 | 232 |
 | FORTRAN IV | 5 | 20,065,139 | 192 | 232 |
 | ALGOL 60 | 3 | 489,837 | 175 | 202 |

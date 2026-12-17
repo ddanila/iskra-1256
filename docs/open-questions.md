@@ -76,6 +76,10 @@ addresses come from `make boot-progress` at the revisions named in the
 | 64 | Scan and cursor | 2.050.007 D2 and D3.2, 3.093.353 | Logical serialization tested | Pitch and cursor timing approximate | Measure Д15 test 6 on an operating CRT |
 | 65 | Display variant | 5.104.144 Э3 | Second interconnect listed on -01 | Installed variant and commands unknown | Seek 5.282.360 and 5.104.144 ТО |
 | 66 | ДАРО character generator | Museum item 359 and SD1154 U401 | Printed tests on scan 37 of 9.pdf | Cyrillic mask unknown | Identify and read the 1154-0454 character ROM |
+| 67 | Upper P6 address levels | D3–8 pin 15 and D5–8 pins 14/13 | FC/E0/D0 uniquely fit K/A/B | Electrical drive and pulls unknown | Trace board levels at F0 and C0 |
+| 68 | Flag strobes | П3 D6/D11, П5 D34 | W2 branch differs at 1806 on seven immediate resets | Read writes only ACC in edge experiment | Measure W clocks after 1804 and C4 routing |
+| 69 | Decimal W2 | 3.030.002 ТО pp. 41–42 | 73 sampled base 16 subtractions distinguish W1 from final no-borrow | Which carry survives | Replay decimal.json against IV.t2 circuitry |
+| 70 | Command return | 21F6 and 016B | JMP 21F8 has no observed fetch | Return or nonlocal dispatch | Trace command exits from 0183 |
 
 ## One capture that would settle several rows
 
