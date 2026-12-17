@@ -284,7 +284,7 @@ compatibility compatibility-report: functional
 .PHONY: browser
 WASI_CC ?= wasm32-wasi-clang
 browser:
-	$(PYTHON) tools/browser.py "$(WASI_CC)"
+	$(PYTHON) tools/browser.py "$(WASI_CC)" $(if $(filter 1,$(RESTORED)),--restored)
 
 .PHONY: check-browser
 check-browser: browser compatibility

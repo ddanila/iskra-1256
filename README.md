@@ -138,6 +138,11 @@ With WASI SDK 34 and Node installed, run
 `make check-browser WASI_CC=/path/to/wasi-sdk/bin/clang`.
 This builds the pinned C core with the guarded image and compares the
 browser screen and cursor with the native machine at every keyboard wait.
+The offline build includes 56 sessions. For the full 59-session DAC release,
+prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993),
+run `make compatibility FETCH=1` for the community listing, then add
+`RESTORED=1` to the check-browser command. The exporter checks the three
+session digests before including the corrections and sources.
 Copy `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
 the museum's `public/iskra-1256/` after committing the source and rebuilding.
 The JSON records revisions, keyboard and character maps, worked sessions

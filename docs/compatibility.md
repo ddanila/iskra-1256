@@ -29,8 +29,8 @@ cache. Subsequent surveys use the cache if present.
 The full local survey has 59 passes, two partial results, one П7 gap,
 one failure, five unverified listings and ten groups requiring external
 hardware. Each pass covers a particular keyboard session. The museum
-ships the 56 offline sessions. The other passes require a separately
-adapted community listing and two corrected workbook readings.
+ships the 56 offline sessions plus three under **Restored software**.
+Each restored session includes its source and correction notes.
 Without these cached files their cases report UNVERIFIED.
 The handwritten [transcriptions](../software) use the instructions, input
 values and labels in the scans, with the qualifications below. No PDF,
@@ -117,7 +117,7 @@ branch targets and loses characters in the formulae. Check against page
 images before drawing conclusions about the arithmetic.
 
 Two **corrected readings** from pp. 211–215 ran through the native
-terminal and DAC's draft editor. The [importer](../tools/workbook.py)
+terminal and DAC's program library. The [importer](../tools/workbook.py)
 records each assumed repair, including the statistics formula, display
 variable for the absolute interval, calibration subroutine call and
 least-squares expressions. Neither session establishes that the original
@@ -135,7 +135,8 @@ printed program works unchanged.
 For a replay, save just the numbered OCR lines for each example, from
 statement 1 to 87 or 65 inclusive, as UTF-8. Preserve line breaks and
 continuations. The importer checks numbering and the final session hash.
-It leaves the book and corrected text outside version control.
+This repository keeps the book and corrected sessions in the local cache.
+DAC distributes the reviewed keystrokes in its museum manifest.
 
 ```sh
 python3 tools/workbook.py error build/error.txt

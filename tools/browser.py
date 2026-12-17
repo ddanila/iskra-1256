@@ -6,7 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from compatibility import cases
+from compatibility import BOTTLES, cases
+from workbook import DIGEST
 from console import KEYS, display, encode
 from functional import ROOT, image
 
@@ -104,20 +105,53 @@ notes = {
     "factory-07": "The firmware should report 4 КБАЙТ and a successful memory test.",
     "factory-keyboard": "The sweep sends codes 0–106 and 128–234. Expect ТЕСТ КЛАВ ПРОШЕЛ.",
 }
+book = dict(
+    source="Клещев et al. · Задачник по аналитической химии (1993), Appendix I",
+    url="https://djvu.online/file/01OsfwuyKHvhp",
+)
+restored = {
+    "workbook-error": dict(
+        **book,
+        title="§1.4 Measurement statistics",
+        expected="Discard 13.10. The four remaining readings give 12.570 ± 0.056 and 0.45% relative error.",
+        corrections="We repaired OCR punctuation, indexing and the Q test, restored squared terms and the sample deviation formula, and corrected the Student factor lookup and percentage calculation. Line 86 now prints the absolute interval from А20 to three decimal places. А22 holds the percentage. These readings still need checking against the page images.",
+    ),
+    "workbook-fit": dict(
+        **book,
+        title="§1.5 Linear calibration",
+        expected="The six pairs give a displayed intercept of −0.0025 and slope of 0.5144.",
+        corrections="We restored keyboard input, initialized А02, added the call to П40 and repaired indexing, squares, cross products and both least-squares formulas. The last column contains products despite its plus sign. An independent fit agrees with the display for these inputs. The workbook text gives −0.0008 and 0.508. The source data still need checking against the page images.",
+    ),
+    "bottles-adapted": dict(
+        title="99 Bottles · adapted",
+        source="Евгений Степанищев · 99 бутылок (2025)",
+        url=BOTTLES,
+        expected="Count down from 99 to zero, then return from the store with 99.",
+        corrections="The published listing triggers error 32 on an empty string. We changed the loop step from 0 to 1, reversed И01−99 to 99−И01, and used a space for the singular suffix and S for the plural. Only this adaptation completes the countdown in our tests.",
+    ),
+} if "--restored" in sys.argv[2:] else {}
+digests = {f"workbook-{key}": value for key, value in DIGEST.items()}
+digests["bottles-adapted"] = "1883319522d89a35438a7eb0761df0c6cf10ec03d6be45a890cd3f4b6135edf5"
+
 programs = []
 for case in cases():
-    if not case.path or not (case.name.startswith("library-") or case.name in notes):
+    if case.name in restored:
+        if not case.path.is_file() or hashlib.sha256(case.path.read_bytes()).hexdigest() != digests[case.name]:
+            sys.exit(f"Missing or changed {case.path}. See docs/compatibility.md.")
+    elif not case.path or not (case.name.startswith("library-") or case.name in notes):
         continue
     lines = case.path.read_text().splitlines()
     contacts = b"".join(map(encode, lines)).decode().split()
-    editable = case.name.startswith("library-") or case.name == "manual-56"
+    editable = case.name.startswith(("library-", "workbook-")) or case.name == "manual-56"
     entry = dict(
         id=case.name,
         title=case.description,
         lines=lines,
         contacts=contacts,
-        expected=case.expected or notes[case.name],
+        expected=case.expected or notes.get(case.name),
     )
+    if case.name in restored:
+        entry.update(restored[case.name])
     if editable or case.name == "factory-keyboard":
         cut = lines.index("СЧЕТ") + 1
         entry["start"] = sum(len(encode(s).split()) for s in lines[:cut])
