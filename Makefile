@@ -293,3 +293,7 @@ check-browser: browser compatibility
 .PHONY: p7-coverage
 p7-coverage: compatibility-report
 	@echo "See build/compatibility/coverage.md and coverage.json"
+
+.PHONY: mooring
+mooring: functional
+	$(PYTHON) tools/mooring.py

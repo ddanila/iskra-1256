@@ -1,5 +1,5 @@
 // Compare every browser example at each input wait with the native terminal.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 const read = path => readFileSync(new URL('../build/' + path, import.meta.url));
 const { programs, glyphs } = JSON.parse(read('browser/machine.json'));
@@ -41,3 +41,23 @@ let status = cpu.slice(-4, 0);
 while (status === 1) status = cpu.slice(-3, 0);
 assert.equal(status, 0);
 assert.match(type([]), /OCTAHOB/);
+
+// Produce a logical cassette with the firmware, then verify a fresh boot
+// can load it without replaying the source program's keyboard contacts.
+const island = programs.find(p => p.id === 'treasure-island');
+const { keys } = JSON.parse(read('browser/machine.json'));
+// Use the final СЧЕТ contact pair as the end of the editor session.
+const run = island.contacts.lastIndexOf('4c');
+assert.equal(island.contacts[run + 1], '51');
+assert.equal(cpu.mount(0), 0);
+type([-1, ...island.contacts.slice(0, run).map(t => parseInt(t, 16)),
+  keys.ВЫВОД, keys.П, keys['('], keys[','], keys[')'], 0x51]);
+const size = cpu.tape_size();
+assert.ok(size >= 512 && size % 256 === 0);
+const bytes = new Uint8Array(cpu.memory.buffer, cpu.tape_data(), size).slice();
+assert.equal(cpu.mount(size), 0);
+const field = type([-1, keys.ВВОД, keys.П, keys['('], keys[','], keys[')'], 0x51,
+  keys.СЧЕТ, 0x51, 1, 2, 3, 0x51]);
+assert.ok(field.startsWith('*') && field.includes('Ж KЛAД Ж'));
+writeFileSync(new URL('../build/browser/island.tap', import.meta.url), bytes);
+console.log('Treasure Island cold-loaded from', size / 256, 'zones');

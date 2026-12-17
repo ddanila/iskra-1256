@@ -1,0 +1,72 @@
+"""Full firmware integration, with no external media or audio required."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from tools.compatibility import SW, frames
+from tools.console import command, display, encode
+
+
+class Media(unittest.TestCase):
+    def session(self, lines, **options):
+        with tempfile.TemporaryDirectory() as folder:
+            screen = Path(folder) / "screen"
+            env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+            env.update({"ISKRA_" + k: str(v) for k, v in options.items()})
+            run = subprocess.run(
+                command(), input=b"".join(map(encode, lines)), capture_output=True,
+                timeout=15, env=dict(env, ISKRA_FRAMES=str(screen))
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+            text = display(run.stdout)
+            self.assertNotIn("OШИБKA", text)
+            return text, list(frames(screen))[-1]["rows"]
+
+    def test_sizes(self):
+        for kib in (4, 8, 16, 32, 48, 64):
+            _, rows = self.session((SW / "factory-07.txt").read_text().splitlines(), RAM_KIB=kib)
+            self.assertIn(f" - {kib} KБAЙT", "\n".join(rows))
+
+    def test_island_cold_load_and_move(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / "island.tap"
+            lines = (SW / "treasure-island.txt").read_text().splitlines()
+            self.session(lines[:lines.index("СЧЕТ")] + ["ВЫВОДП(,)"], TAPE_OUT=image)
+            raw = image.read_bytes()
+            self.assertEqual(len(raw) % 256, 0)
+            self.assertEqual(raw[:2], b"\x01\x1f")
+            self.assertEqual(raw[-256], 0x1C)
+            self.assertIn(0x17, raw[-256:])
+            _, rows = self.session(["ВВОДП(,)", "СЧЕТ", "123", "@06060202"], TAPE_IN=image)
+            self.assertTrue(rows[2].startswith("  *"))
+            self.assertIn("Ж KЛAД", rows[14])
+
+    def test_string_rewind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            _, rows = self.session(
+                ['"TEST"=>СА01', 'ВЫВОДА(,СА01,1)', 'F04(2)', 'ВВОДА(,СА02,1)', 'ПЕЧАТЬ(СА02,)'],
+                TAPE_OUT=Path(folder) / "data.tap",
+            )
+            self.assertIn("TEST", rows)
+
+    def test_island_victory_and_next_round(self):
+        lines = (SW / "treasure-island.txt").read_text().splitlines()
+        route = "33333333333336666936666699336936666666666636666699399336"
+        text, rows = self.session(lines + ["@" + "".join("0" + d for d in route)])
+        result = text.rsplit(":CЧET", 1)[1]
+        self.assertIn("KЛAД BЗЯT !!!", result)
+        self.assertIn("HA ПOЛE MИH :  40", result)
+        self.assertTrue(rows[0].startswith("*"))
+
+    def test_device_12(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paper = Path(folder) / "print.bin"
+            _, rows = self.session([
+                'СЕЛЕКТ(3,12,136)', 'ПЕЧАТЬ("ABC",)', 'ПЕЧАТЬ("X",,)',
+                'СЕЛЕКТ(3,5,64)', 'ПЕЧАТЬ("CRT",)',
+            ], PRINTER=paper)
+            self.assertEqual(paper.read_bytes(), b"ABC\n\rX")
+            self.assertIn("CRT", rows)
+            self.assertNotIn("ABC", rows)

@@ -1,0 +1,83 @@
+# Program cassettes and memory
+
+The functional model defaults to 4 KiB. Choose 4, 8, 16, 32, 48 or
+64 with `ISKRA_RAM_KIB` before power-on. Д15 test 07 detects each size
+with the same firmware. The hardware-level model still represents the
+local board. No additional board wiring has been inferred.
+
+## Replaying a cassette
+
+DAC's **Memory & cassette** section loads a local .tap file on a cold
+start. Enter RUN after the colon. For the island demo, type 123 at the
+question mark. The museum also replays the listing from the keyboard.
+Saving at an empty colon prompt writes the program in RAM to a fresh
+image. Keep downloaded files before cold starting again.
+
+Native examples from the repository root follow. Use a new output
+filename on each run. Input files are never modified.
+
+```sh
+make functional
+ISKRA_RAM_KIB=64 make play PROGRAM=factory-07
+(sed '/^СЧЕТ$/,$d' software/treasure-island.txt; echo 'ВЫВОДП(,)') |
+  ISKRA_TAPE_OUT=build/demo.tap python3 tools/console.py
+printf 'ВВОДП(,)\nСЧЕТ\n123\n@06060202\n' |
+  ISKRA_TAPE_IN=build/demo.tap python3 tools/console.py
+```
+
+The native terminal mounts device 8/136 when either tape variable is
+set. The browser starts with a blank cassette. F04(2) rewinds. F04(1)
+moves to the end of recorded zones. The model accepts at most 1 MiB,
+an implementation limit. An image is the uncompressed sequence of
+256-byte zones, with no host header. The firmware writes the file
+structure including 01, 1F, 17 and 1C markers. A closing zone can
+contain data. The importer relies on firmware parsing. Only use
+reviewed input. The tests cover sequential whole programs and a string
+variable. Numeric ВЫВОД А still hits the 22F1 guard. Physical positioning,
+named searches, arbitrary skipping, tape faults and factory media need
+further checks.
+
+## Evidence and limits
+
+[Programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§§2.4, 3.3, 5.12 and 6.1.11 describe the transport, language and file
+format. The ROM dispatch table at 1550 orders А, П and М by direction.
+Experimental calls at 20DE, 20E0, 20E4 and 20E6 enter the surviving
+routines at 3600, 3F00, 3677 and 3F7E. Device selection, parsing and
+compilation stay in the ROM. Bus commands 8/9 start and continue a write.
+C primes reading and D requests bytes. Status polling at 32BF and 33B7
+informs the instantaneous replies. These replies need physical comparison.
+
+The [curator's post and reply](https://phantom.sannata.org/viewtopic.php?p=641416#p641416)
+identify a cassette found inside the machine. Both the
+[individual link](https://cloud.mail.ru/public/A4MN/hXwEf3rMg) and
+[collection](https://cloud.mail.ru/public/YzAg/5q6TW7yyq) returned HTTP 404
+and the public folder API reported not_exists. Sinus described one
+channel. The [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
+§8.6 describes two tracks and four recording positions. A mono capture
+alone cannot identify the original format. Seek the unprocessed recording
+of both sides with channel separation and the drive manual 3.060.048 ТО.
+Preserve the audio independently and validate recovered zones against
+the file markers and a ROM load before cataloguing their contents.
+The generated island.tap is a modern firmware recording of the supplied
+magazine listing. It has no connection to that physical cassette.
+
+## Text printer
+
+Section 5.10.5 of the programming manual selects device 12 for paper.
+Set `ISKRA_PRINTER=build/paper.bin` before `make play` to capture a new
+file of raw print bytes. DAC attaches the printer automatically. For example,
+enter these three lines in the draft editor.
+
+```
+СЕЛЕКТ(3,12,136)
+ПЕЧАТЬ("ABC",)
+СЕЛЕКТ(3,5,64)
+```
+
+The ROM handles column positions and width. A ready reply to command 4
+and byte transfers on commands 8, 9 and A are sufficient for this text
+path. The browser ignores carriage returns and keeps line feeds. Paper
+sensors, graphics, overstrikes and mechanical timing are unverified.
+The 64 KiB browser configuration increases the per-contact instruction
+limit to 600 million to allow the mooring calculation to finish.

@@ -119,11 +119,11 @@ def cases():
     for name, reason in {
         "factory-05": "Technological test cassette",
         "factory-08": "Test tape for overflow sequence",
-        "factory-printers": "ДАРО and Искра printers",
+        "factory-printers": "ДАРО and Искра physical printer diagnostics",
         "factory-plotter": "ГРАФ plotter",
         "factory-analog": "Analog converters",
         "factory-timer": "Hardware timer",
-        "factory-tape": "КНМЛ drive and media",
+        "factory-tape": "КНМЛ factory media and physical transport",
         "factory-interface": "БСОИ interface",
         "factory-soak": "Integrated peripheral and endurance suites",
         "manual-io": "Programming appendix §8 external devices",
@@ -141,8 +141,8 @@ def cases():
         yield Case("workbook-" + name, title, OUT / f"workbook-{name}.txt")
     yield Case(
         "treasure-island",
-        "Magazine scan, listing not verified",
-        OUT / "treasure-island.txt",
+        "Остров сокровищ · Treasure Island (1988)",
+        SW / "treasure-island.txt",
     )
     yield Case(
         "bottles", "Community listing, no verified hardware run", OUT / "bottles.txt"
@@ -320,6 +320,13 @@ def verify(case, text, screens):
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
+    if name == "treasure-island":
+        rows = screens[-1]["rows"]
+        if "OCTPOB COKPOBИЩ" not in result or not rows[0].startswith("*"):
+            return "title or player missing"
+        if sum(row.count("♦") for row in rows) != 5 or "Ж KЛAД Ж" not in rows[14]:
+            return "pirates or treasure missing"
+        return "" if sum(row.count("M") for row in rows) == 19 else "visible mines for seed 123"
     if name == "workbook-error":
         # Five measurements. The Q test rejects 13.10. The remaining four
         # give a mean of 12.57 and sample deviation 0.03559026...

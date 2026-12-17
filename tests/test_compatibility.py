@@ -244,4 +244,4 @@ class Compatibility(unittest.TestCase):
         self.assertEqual(mask.count(1), 15872)
         self.assertEqual(mask[0x23F9], 2)
         self.assertEqual(mask[0x2140], 2)
-        self.assertEqual(mask[0x20DE], 0)
+        self.assertEqual(mask[0x22F1], 0)

@@ -56,6 +56,10 @@ addresses come from `make boot-progress` at the revisions named in the
 | 44 | Decimal fields | 2319, 2340 and §5.13.6 | Fixed and scientific examples round trip | Malformed input, truncated fields and unusual precisions | Compare raw strings and status on hardware |
 | 45 | Fractional loop limits | 20C0, p. 86 | Positive and negative steps stop at the expected values | Rounding close to equality | Compare sub-unit differences at each selected precision |
 | 46 | 1993 workbook Appendix I | §§1.1–1.5, OCR | Corrected statistics and fit sessions run. The OCR data imply a slope of 0.5144463, while the example states 0.508 | Four longer listings contain damaged formulae | Compare figures, operators and constants with page images |
+| 47 | 005-33 media | §8.6 and §2.4.3 | Logical 256-byte zones round trip | Audio missing, status and two-track encoding unverified | Obtain the original capture and 3.060.048 ТО |
+| 48 | Numeric cassette output | ВЫВОД А(,А01,1) | Count wrap reaches 22F1 | Exit and flush sequence unknown | Compare against a known numeric cassette |
+| 49 | Port engineering | РД 31.33.10-87 Appendix 2 | CRT run differs from Figure 4 | Ship parameters and expression transcription | Compare with another copy and reference output |
+| 50 | CRT 19 hex | Гангнус line 218 | Pirate marker | Shape and timing unverified | Capture an original БОСГИ screen |
 
 ## One capture that would settle several rows
 

@@ -26,15 +26,15 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The full local survey has 59 passes, two partial results, one П7 gap,
-one failure, five unverified listings and ten groups requiring external
+The full local survey has 60 passes, two partial results, one П7 gap,
+one failure, four unverified listings and ten groups requiring external
 hardware. Each pass covers a particular keyboard session. The museum
-ships the 56 offline sessions plus three under **Restored software**.
+ships 56 regular sessions and four under **Restored software**.
 Each restored session includes its source and correction notes.
-Without these cached files their cases report UNVERIFIED.
+Three restores require local cached sources to rebuild.
 The handwritten [transcriptions](../software) use the instructions, input
 values and labels in the scans, with the qualifications below. No PDF,
-game listing, compiled program or memory snapshot is bundled.
+compiled program or memory snapshot is bundled.
 
 ### [Д14 software library](https://retro-computer.ru/Lists/DocumentList/Attachments/8/ISKRA-1256%281982%29_Software_Library.pdf)
 
@@ -164,9 +164,30 @@ It uses a step of one, computes 99 minus the index and adjusts the singular
 and plural suffixes. The check verifies the countdown through zero.
 Only the adapted version passes.
 
-[Остров сокровищ](https://ru.djvu.online/file/OqY0VCUnFdx93) remains
-unverified. The magazine scan has no verified keyboard session or expected
-screen sequence in this survey.
+### [Остров сокровищ](https://ru.djvu.online/file/OqY0VCUnFdx93)
+
+Пётр Гангнус, *Вычислительная техника* № 3 (1988), pp. 86–92,
+DjVu pages 87–93. The [222 statements](../software/treasure-island.txt)
+use the supplied scan. Line 14 assigns 0.3, line 33 closes HEX and
+subroutine numbers use two digits. Lines 5 and 6 contain one prefix
+and 63 horizontal or 15 vertical steps. The listing moves left on 4
+and right on 6, reversing the prose. The CRT interprets 01 as home
+and represents 19 hex with ♦. The exact glyph is unverified.
+
+Seed 123 shows 19 visible mines after 20 placements. The browser advances
+on each contact at the F08 poll. Optional automatic movement sends 0,
+which the program ignores for direction. This is a pacing choice.
+The [regression](../tests/test_media.py) reaches the treasure and the next
+round with 40 placements. It also cold-loads a ROM-written cassette.
+
+### Other leads
+
+The [mooring probe](../examples/mooring/README.md) runs separately because
+it requires expanded RAM. Device 12 now prints the example header. [Cassette research](media.md)
+tracks the missing audio and the logical drive. А. В. Покрепо’s
+[«Лотерея»](https://djvu.online/file/OsQK5HFyNNoJh), *Микропроцессорные
+средства и системы* № 3 (1989), pp. 41–42, describes assessment software.
+No executable listing or recording has been verified.
 
 ## How to inspect a run
 
@@ -190,8 +211,8 @@ for unresolved transitions and hardware comparisons.
 ## П7 coverage
 
 `make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 59-pass survey
-touched 413 of 440 experimental bytes. Reading a byte does not establish
+The C core records actual ROM reads including operands. The 60-pass survey
+touched 413 of 448 experimental bytes. Reading a byte does not establish
 its correctness. Inspect the per-case maps and provisional returns when
 a new program changes coverage. All 15,872 surviving bytes are unchanged.
 The failure report includes register state, the last input and recent

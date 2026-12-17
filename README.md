@@ -7,9 +7,13 @@ unmodified programs from the manual.** After `make sources`, try
 `make demo` for Figures 31 and 32 or `make play` for the console.
 Enter `LIST` and then `36*8.25+35 SQR=>A00` to check memory and arithmetic.
 
-The [functional reconstruction](docs/functional.md) supplies 440 experimental
-bytes in the damaged П7 region. The remaining 72 gaps stop execution
+The [functional reconstruction](docs/functional.md) supplies 448 experimental
+bytes in the damaged П7 region. The remaining 64 gaps stop execution
 on access. The original dumps stay unchanged.
+
+Play Пётр Гангнус’s 1988 magazine game with `make play PROGRAM=treasure-island`.
+Enter `@06` to move right or `@02` to move down. See [cassettes and RAM](docs/media.md)
+and the [1987 port engineering probe](examples/mooring/README.md).
 
 Run `make compatibility` for the [stock 4 KiB software survey](docs/compatibility.md).
 Try `make play PROGRAM=library-03` to enter the vector product example
@@ -138,12 +142,12 @@ With WASI SDK 34 and Node installed, run
 `make check-browser WASI_CC=/path/to/wasi-sdk/bin/clang`.
 This builds the pinned C core with the guarded image and compares the
 browser screen and cursor with the native machine at every keyboard wait.
-The offline build includes 56 sessions. For the full 59-session DAC release,
+The offline build includes 57 sessions. For the full 60-session DAC release,
 prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993),
 run `make compatibility FETCH=1` for the community listing, then add
 `RESTORED=1` to the check-browser command. The exporter checks the three
 session digests before including the corrections and sources.
-Copy `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
+Copy `island.tap`, `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
 the museum's `public/iskra-1256/` after committing the source and rebuilding.
 The JSON records revisions, keyboard and character maps, worked sessions
 and the module digest. The generated header stays local.

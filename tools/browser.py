@@ -102,7 +102,7 @@ notes = {
     "factory-01": "Check arithmetic, calls and memory. Expect ТЕСТ 1 ПРОШЕЛ.",
     "factory-02": "Compare five precisions of 20/3. Expect ТЕСТ 2 ПРОШЕЛ.",
     "factory-04": "The first failure is intentional. The editor repairs the listing before ТЕСТ 4 ПРОШЕЛ.",
-    "factory-07": "The firmware should report 4 КБАЙТ and a successful memory test.",
+    "factory-07": "The firmware should report the configured RAM size and a successful memory test.",
     "factory-keyboard": "The sweep sends codes 0–106 and 128–234. Expect ТЕСТ КЛАВ ПРОШЕЛ.",
 }
 book = dict(
@@ -133,12 +133,18 @@ restored = {
 digests = {f"workbook-{key}": value for key, value in DIGEST.items()}
 digests["bottles-adapted"] = "1883319522d89a35438a7eb0761df0c6cf10ec03d6be45a890cd3f4b6135edf5"
 
+restored["treasure-island"] = dict(
+    source="Пётр Гангнус · Вычислительная техника, № 3 (1988), pp. 86–92",
+    url="https://ru.djvu.online/file/OqY0VCUnFdx93",
+    expected="Move * to Ж in the lower right. Avoid mines (M), pirates (♦) and the edges. Seed 123 gives 19 visible mines after 20 placements.",
+    corrections="We transcribed all 222 lines. We restored the assignment on line 14, closed HEX on 33 and used two-digit subroutine numbers. Lines 5–6 supply 63 right steps and 15 down steps after the initial control byte. The article reverses left and right. The program moves left on 4 and right on 6. The diamond approximates character 19 hex.",
+)
 programs = []
 for case in cases():
-    if case.name in restored:
+    if case.name in digests and case.name in restored:
         if not case.path.is_file() or hashlib.sha256(case.path.read_bytes()).hexdigest() != digests[case.name]:
             sys.exit(f"Missing or changed {case.path}. See docs/compatibility.md.")
-    elif not case.path or not (case.name.startswith("library-") or case.name in notes):
+    elif not case.path or not (case.name.startswith("library-") or case.name in notes or case.name in restored):
         continue
     lines = case.path.read_text().splitlines()
     contacts = b"".join(map(encode, lines)).decode().split()
@@ -170,6 +176,8 @@ data = dict(
     keys=KEYS,
     glyphs=[display(bytes([i])) for i in range(256)],
     programs=programs,
+    mooring=(ROOT / "examples/mooring/listing.txt").read_text() + "ЛИСТ\nСЧЕТ\n"
+        + (ROOT / "examples/mooring/inputs.txt").read_text(),
 )
 (out / "machine.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 (out / "NOTICE.txt").write_text(

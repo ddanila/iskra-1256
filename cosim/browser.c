@@ -17,6 +17,33 @@ EXPORT(y) unsigned y(void) { return screen.y; }
 EXPORT(pc) unsigned pc(void) { return cpu.pc; }
 EXPORT(fault) unsigned fault(void) { return cpu.fault; }
 
+static uint8_t paper[4096];
+static unsigned pending;
+EXPORT(print_data) const uint8_t *print_data(void) { return paper; }
+EXPORT(take_print) unsigned take_print(void) {
+  unsigned n = pending;
+  pending = 0;
+  return n;
+}
+
+static unsigned ram_bytes = 4096;
+static uint8_t media[1024 * 1024];
+static iskra_tape tape = {.data=media, .capacity=sizeof media};
+EXPORT(configure) int configure(unsigned kib) {
+  if (kib != 4 && kib != 8 && kib != 16 && kib != 32 && kib != 48 && kib != 64) return -1;
+  ram_bytes = kib * 1024;
+  return 0;
+}
+EXPORT(tape_data) uint8_t *tape_data(void) { return media; }
+EXPORT(tape_size) unsigned tape_size(void) { return tape.length; }
+EXPORT(tape_position) unsigned tape_position(void) { return tape.position; }
+EXPORT(mount) int mount(unsigned length) {
+  if (length > sizeof media || length % 256) return -1;
+  tape = (iskra_tape){.data=media, .capacity=sizeof media, .length=length};
+  cpu.tape = &tape;
+  return 0;
+}
+
 static void press(unsigned code) {
   unsigned key = (code & 127) + 1;
   if (code & 128) iskra_contact(&cpu.keys, ISKRA_SHIFT, true);
@@ -40,20 +67,26 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
   if (code == -4) stopping = true;
   if (code == -2) {
     /* X1:30 high, keyboard Reset at 0100. Retain the physical RAM. */
-    uint8_t ram[sizeof cpu.ram];
+    static uint8_t ram[sizeof cpu.ram];
     memcpy(ram, cpu.ram, sizeof ram);
     iskra_functional_init(&cpu, image, valid);
+    cpu.ram_size = ram_bytes;
+    cpu.tape = &tape;
+    cpu.printer = true;
     memcpy(cpu.ram, ram, sizeof ram);
     cpu.pc = 0x100;
     iskra_screen_init(&screen);
   } else if (code == -1) {
     iskra_functional_init(&cpu, image, valid);
+    cpu.ram_size = ram_bytes;
+    cpu.tape = &tape;
+    cpu.printer = true;
     iskra_screen_init(&screen);
   } else if (code >= 0) {
     if (!cpu.keys.armed || code > 255 || (code & 127) >= ISKRA_RESET-1) return -1;
     press(code);
   }
-  if (code >= -2) end = cpu.instructions + 20000000;
+  if (code >= -2) end = cpu.instructions + (ram_bytes == 65536 ? 600000000 : 20000000);
   uint64_t limit = cpu.instructions + 200000;
   if (limit > end) limit = end;
   while (cpu.instructions < limit) {
@@ -64,7 +97,11 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     iskra_functional_result result = stopping ? iskra_functional_step(&cpu) :
         iskra_functional_run(&cpu, (size_t)(limit - cpu.instructions));
     if (result == ISKRA_F_LIMIT) break;
-    if (result == ISKRA_F_DISPLAY) {
+    if (result == ISKRA_F_PRINT) {
+      if (pending == sizeof paper) return ISKRA_F_LIMIT;
+      paper[pending++] = cpu.output;
+      if (pending == sizeof paper) return 1;
+    } else if (result == ISKRA_F_DISPLAY) {
       iskra_screen_write(&screen, cpu.output);
       if (until_stop && !--until_stop) stopping = true;
     } else if (result == ISKRA_F_WAIT) {

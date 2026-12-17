@@ -23,6 +23,10 @@ FRAGMENTS = {
     # Mask the step exponent before combining signs. Share the pointer
     # skip at 2053 to keep the dispatch table entries from 20DE free.
     0x20c0: "31 16 dc 31 16 32 82 20 40 2d d9 24 56 21 80 82 21 80 2c d9 31 16 e5 2f 7e 2f 53",  # compare to limit, follow exit or repeat
+    # 1550 groups input then output in А, П, М order. The surviving
+    # routines select the matching physical device and direction.
+    0x20de: "16 00 1f 00",  # input А and П
+    0x20e4: "16 77 1f 7e",  # output А and П
     0x20e2: "17 57",  # ВВОД М, input direction at 3757
     0x20ea: "31 1d 1b",  # direct subroutine
     0x20ed: "14 16",              # PRINT dispatch to formatter

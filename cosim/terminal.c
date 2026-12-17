@@ -42,6 +42,28 @@ int main(int argc, char **argv) {
   if (argc != 3 || !load(argv[1], rom) || !load(argv[2], valid)) return 2;
   iskra_functional m;
   iskra_functional_init(&m, rom, valid);
+  const char *size = getenv("ISKRA_RAM_KIB");
+  if (size) {
+    unsigned kib = 0;
+    char extra;
+    if (sscanf(size, "%3u%c", &kib, &extra) != 1 ||
+        !(kib == 4 || kib == 8 || kib == 16 || kib == 32 || kib == 48 || kib == 64)) {
+      fprintf(stderr, "Expected ISKRA_RAM_KIB=4,8,16,32,48 or 64\n");
+      return 2;
+    }
+    m.ram_size = kib * 1024;
+  }
+  static uint8_t media[1024 * 1024];
+  iskra_tape tape = {.data=media, .capacity=sizeof media};
+  const char *input = getenv("ISKRA_TAPE_IN"), *output = getenv("ISKRA_TAPE_OUT");
+  if (input) {
+    FILE *f = fopen(input,"rb");
+    if (!f) { perror(input); return 2; }
+    tape.length = fread(media,1,sizeof media,f);
+    bool ok = tape.length && !(tape.length % 256) && fgetc(f)==EOF && !ferror(f);
+    if (fclose(f) || !ok) { fprintf(stderr,"Expected complete 256-byte zones up to 1 MiB\n"); return 2; }
+  }
+  if (input || output) m.tape = &tape;
   uint8_t reads[16384] = {0};
   const char *coverage = getenv("ISKRA_COVERAGE");
   if (coverage) m.reads = reads;
@@ -55,19 +77,24 @@ int main(int argc, char **argv) {
   const char *frames_path = getenv("ISKRA_FRAMES");
   FILE *frames = frames_path ? fopen(frames_path, "wb") : NULL;
   if (frames_path && !frames) { perror(frames_path); return 2; }
+  const char *spool = getenv("ISKRA_PRINTER");
+  FILE *paper = spool ? fopen(spool, "wbx") : NULL;
+  if (spool && !paper) { perror(spool); return 2; }
+  m.printer = paper != NULL;
   iskra_screen screen;
   iskra_screen_init(&screen);
   unsigned until_stop = 0;
   unsigned emitted = 0;
   bool stopping = false;
   int status = 1;
+  const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
   for (;;) {
     iskra_functional_result result;
     if (stopping && m.keys.armed) {
       press(&m.keys, 0x4e);
       stopping = false;
     }
-    if (m.instructions - start >= BUDGET) result = ISKRA_F_LIMIT;
+    if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (trace || stopping) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
@@ -75,8 +102,12 @@ int main(int argc, char **argv) {
         else record(trace,rom,s);
       }
       result = iskra_functional_step(&m);
-    } else result = iskra_functional_run(&m, BUDGET - (size_t)(m.instructions - start));
+    } else result = iskra_functional_run(&m, budget - (size_t)(m.instructions - start));
     if (result == ISKRA_F_STEP) continue;
+    if (result == ISKRA_F_PRINT) {
+      if (!paper || fputc(m.output, paper) == EOF) return 2;
+      continue;
+    }
     if (result == ISKRA_F_DISPLAY) {
       putchar(m.output);
       ++emitted;
@@ -93,6 +124,7 @@ int main(int argc, char **argv) {
       }
       unsigned key;
       char token[40], extra;
+      if (paper && fflush(paper)) return 2;
       fflush(stdout);
       if (until_stop || stopping) {
         fprintf(stderr,"scheduled stop missed\n");
@@ -127,6 +159,7 @@ int main(int argc, char **argv) {
     }
     fputc('\n',stderr);
   }
+  if (paper && fclose(paper)) return 2;
   if (frames && fclose(frames)) return 2;
   if (coverage) {
     FILE *f = fopen(coverage,"w");
@@ -138,5 +171,11 @@ int main(int argc, char **argv) {
   if (tail && trace)
     for (uint64_t i=count>HISTORY ? count-HISTORY : 0; i<count; ++i)
       record(trace,rom,recent[i % HISTORY]);
+  if (!status && output && tape.length) {
+    FILE *f = fopen(output,"wbx");
+    if (!f) { perror(output); return 2; }
+    size_t written = fwrite(media,1,tape.length,f);
+    if (fclose(f) || written != tape.length) return 2;
+  }
   return status;
 }

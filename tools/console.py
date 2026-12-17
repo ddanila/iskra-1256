@@ -110,6 +110,7 @@ KEYS.update(
 )
 TOKENS = sorted(KEYS, key=len, reverse=True)
 GLYPHS = charset()
+GLYPHS[0x19] = "♦"  # approximate pirate marker in Остров сокровищ
 GLYPHS[3] = ""  # clear screen leaves the preceding transcript visible
 
 
