@@ -1,0 +1,6 @@
+BEGIN
+REAL A;
+ВВОД(A);
+A:=A*2;
+ВЫВОД(A)
+END

@@ -67,6 +67,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 55 | Chemistry handbook | ISBN 5-7245-0013-2, pp. 368–371 | [Both reduced reports run](trainer.md) | Full Russian output and pagination unverified | Restore FORMAT blocks and test DISPLAY pauses |
 | 56 | Trainer configuration | 007-30 §2.2 and П6 X1:30 | П10 then П9 runs with execution 3 keys | Physical selection and processor revision unclear | Trace X1:30 on a trainer and identify the installed boards |
 | 57 | Trainer arithmetic | [Calibration checks](trainer.md#cross-checks) | F differs from the residual calculation | Firmware precision or emulation | Compare intermediate sums and F against a physical machine |
+| 58 | Boiler sample | Pavlov et al. pp. 237–243 | 48.5 m² vs graphical 50 | Approximate steam properties | Locate the original input deck |
+| 59 | Dryer sample | Pavlov et al. pp. 458–460 | Temperature matches, humidity and gas ratios differ | V(2) uses B before assignment and Y totals exceed one | Check another edition and the original machine listing |
 
 ## One capture that would settle several rows
 

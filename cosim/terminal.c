@@ -2,6 +2,7 @@
  * +N presses ОСТАН after N displayed bytes following this contact.
  * stdout contains only bytes the firmware sent to device 5, command 9. */
 #include "functional.h"
+#include "trainer.h"
 #include "screen.h"
 #include "adc.h"
 #include <inttypes.h>
@@ -142,17 +143,7 @@ int main(int argc, char **argv) {
         for (int i=0; i<screen.height; ++i)
           if (fwrite(screen.cells[i],1,screen.width,frames)!=screen.width) return 2;
       }
-      /* The trainer polls between instructions as well as when idle.
-       * Only consume a key on a repeat of its five-instruction idle loop.
-       * Reset the host poll detector to let the next poll execute normally. */
-      if (trainer && m.pc == 0x0f10) {
-        bool idle = last_poll && m.instructions - last_poll == 5;
-        last_poll = m.instructions;
-        if (!idle) {
-          m.polled = false;
-          continue;
-        }
-      }
+      if (trainer && trainer_continue(&m, &last_poll)) continue;
       unsigned key;
       char token[40], extra;
       if (paper && fflush(paper)) return 2;

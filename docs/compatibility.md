@@ -137,6 +137,13 @@ then filled the second string with spaces at 38D8. Omitting the count byte
 and its flag selects 37E0 and preserves both strings. This is a functional
 П7 reconstruction. Original ROM bytes for the compiler gap remain unknown.
 
+### Chemical engineering, 1987
+
+[Steam-heated boiler and drying gases](trainer.md#engineering-examples-from-1987)
+are FORTRAN IV adaptations on the П10/П9 trainer. Both run in 4 KiB.
+The dryer reproduces the printed furnace temperature and air volumes.
+The gas ratios and humidity are unresolved.
+
 ### Chemistry handbook, 1988
 
 The [1988 handbook](https://www.centrmag.ru/catalog/product/fiziko-himicheskie-metody-analiza-prakticheskoe-rukovodstvo/)

@@ -45,3 +45,20 @@ class Trainer(unittest.TestCase):
         printed = source.replace("TS(11)=", "TS(10)=").replace(",2.23,2.20", ",2.23")
         self.assertIn(b"!0105 ERROR", replay(printed + "$$<DISPLAY>" + data))
         self.assertIn(b"2.4923    0.2336", self.execute("calibration2", data))
+
+    def test_algol_loop_and_io(self):
+        self.assertIn(b"A=55.0000", self.execute("sum"))
+        self.assertIn(b"A=42.0000", self.execute("double", "21 "))
+
+    def test_heat_transfer(self):
+        data = (EXAMPLES / "boiler.in").read_text().split()
+        report = self.execute("boiler", " ".join(data) + " ")
+        self.assertRegex(report, rb"K=\s+861\.6 F=\s+48\.5")
+        data[12] = "1000"  # Exercise the separate warning path.
+        self.assertIn(b"FILM BOILING", self.execute("boiler", " ".join(data) + " "))
+
+    def test_dryer(self):
+        data = (EXAMPLES / "dryer.in").read_text().strip()
+        report = self.execute("dryer", data + " ")
+        # Printed p. 460 rounds these to 9.927, 12.41, 1668 and 17.95.
+        self.assertRegex(report, rb"9\.9271\s+12\.4089\s+1668\.0100\s+17\.9462")

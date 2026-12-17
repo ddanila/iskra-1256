@@ -8,6 +8,8 @@ from pathlib import Path
 
 from compatibility import BOTTLES, cases
 from workbook import DIGEST
+import trainer
+import trainer_catalog
 from console import KEYS, display, encode
 from functional import ROOT, image
 
@@ -36,7 +38,7 @@ rom, mask = image()
         + "[16384] = {"
         + ",".join(map(str, data))
         + "};\n"
-        for name, data in [("image", rom), ("valid", mask)]
+        for name, data in [("image", rom), ("valid", mask), ("upper", trainer.upper_rom())]
     )
 )
 subprocess.run(
@@ -211,6 +213,7 @@ data = dict(
     keys=KEYS,
     glyphs=[display(bytes([i])) for i in range(256)],
     programs=programs,
+    trainer=dict(keys=trainer.KEYS, programs=trainer_catalog.programs()),
     mooring=(ROOT / "examples/mooring/listing.txt").read_text() + "ЛИСТ\nСЧЕТ\n"
         + (ROOT / "examples/mooring/inputs.txt").read_text(),
 )

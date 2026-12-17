@@ -1,9 +1,11 @@
 # The Искра-1256 programming trainer
 
 The П10 and П9 dumps boot as a single 16 KiB image in the functional core.
-With 4 KiB RAM the firmware translates and runs a FORTRAN calculation and
-an ALGOL assignment. This is a separate keyboard configuration from the
-П7 calculator in DAC. The experiments below run locally.
+With 4 KiB RAM the firmware translates and runs FORTRAN and ALGOL examples. In the
+[DAC exhibit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer)
+select Trainer, choose a listing and press Restart & run. Switching back
+to Standard cold-starts the П7 calculator. Each configuration has its own
+keyboard and program library.
 
 ## Try it
 
@@ -13,12 +15,20 @@ and prints `!0003 RUN`, `45756.0` and `!0017 STOP`. The input is
 
 ```sh
 python3 -m tools.trainer examples/trainer/assignment.txt
+python3 -m tools.trainer examples/trainer/sum.txt
+python3 -m tools.trainer examples/trainer/double.txt
+python3 -m tools.trainer examples/trainer/boiler.txt
+python3 -m tools.trainer examples/trainer/dryer.txt
 python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 12 14 17 18 2 14 16 '
 python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
 python3 -m tools.trainer examples/trainer/calibration2.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
 ```
 
-Keep the last space inside the quotes. It submits the last reading.
+The CLI automatically sends DISPLAY and the matching .in sample when present.
+An explicit --keys overrides both. Keep the final space to submit the last
+reading. The ALGOL loop prints 55 and the input example doubles 21 to 42
+using the shifted ВВОД( and ВЫВОД( keys. For the calibration examples,
+use the following input order.
 Enter N, all X values, all Y values, M and then the M unknown-sample
 readings. Use a space or carriage return between numbers. A comma in
 numeric input produces `!0111 ERROR`.
@@ -32,6 +42,69 @@ delimiters gives `!0016 BUST`. With a longer display transcript the
 firmware can pause for another DISPLAY. The script expects a complete
 session ending in STOP. It sends contacts only. The ROM handles translation,
 numeric input, computation and formatting.
+
+## Engineering examples from 1987
+
+[К. Ф. Павлов, П. Г. Романков, А. А. Носков, Примеры и задачи по курсу
+процессов и аппаратов химической технологии](https://djvu.online/file/cdkbW1J2zGWmd).
+Use the printed page numbers. The viewer's scans 241, 457 and 458
+correspond to pages 243, 459 and 460. Both adaptations run in 4 KiB.
+They illustrate period software and have unresolved numerical differences.
+Do not use the results for engineering design.
+
+### Steam-heated boiler
+
+[Listing](../examples/trainer/boiler.txt) · [sample](../examples/trainer/boiler.in)
+· [open in DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&program=boiler)
+
+Example 4.IV, pp. 237–243. The program iterates the steam and liquid
+heat fluxes until the relative difference is within EPS. The printed
+DT1 update lacks a closing parenthesis. The resistance equation and
+iteration on p. 239 give (T1−T2)/R/AL1. We removed COMMENT lines,
+changed output unit 6 to 7, condensed the formats and shortened the
+film-boiling warning. The separate warning branch is tested with a
+deliberately small latent heat.
+
+The sample follows the three READ statements in SI units with temperatures
+in °C. For the steam side we approximated R1, L1, RO1 and MU1 as
+2.21 million, 0.684, 947 and 0.000245. We rounded the reciprocal fouling
+coefficients and used the book's initial 1.79 and tolerance 0.05.
+The report gives AL1 and AL2, Q1 and Q2, TS1 and TS2, then DELTA,
+K, area F and critical flux QKR. The ROM stops at a relative difference
+of 0.0406, K = 861.6 and F = 48.5 m². The graphical construction on
+p. 240 gives 848 and about 50 m² before the design allowance. These
+are different solutions within the stated iteration tolerance.
+
+### Drying gases
+
+[Listing](../examples/trainer/dryer.txt) · [sample](../examples/trainer/dryer.in)
+· [open in DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&program=dryer)
+
+Partial restoration, pp. 456–460. The inputs are M-100 fuel fractions
+(C, H, N, S, O and water), a trial 1600 °C furnace temperature and
+three temperatures from the example, five molecular masses, W, Q, AL,
+then table 10.4 in column order with the powers of ten applied.
+We joined wrapped expressions and shortened FORMAT 8 to five numeric rows.
+
+* Page 459 identifies water as X(6). Both X(7) references use X(6).
+  We supplied missing punctuation in the nested READ and V0 assignment.
+  The trailing multiplier on QRN is entered as 1.E5 for fractional inputs
+  and joules, corresponding to the printed 10E4.
+* The two-dimensional heat-capacity loop uses C(I,K). The furnace sum
+  runs over the five gas components in V, leaving column six for air.
+* The printed V(2) update divides by B before it is assigned. We calculate
+  B after updating S3 and S4, then update V(2) before the Y loop.
+  We retain the printed expressions for SV, Y and X1.
+
+The five rows show QRN, then V0 / VA / T1 / VSM, five Y values,
+B / X1 / L1, and L2 / RO1 / RO2. The ROM gives 37.42 MJ/kg, 9.9271,
+12.4089, 1668.01 °C and 17.9462, matching p. 460 at its displayed
+precision. Fuel flow is 0.07366 kg/s against 0.0737. L2 is 3.55315
+against 3.555. X1 is 2.59062 against 0.6168. Neither the published
+Y values nor the replayed values sum to one. The printed SV update does
+not include the added W/B. Dividing by the pre-mixing volume instead
+brings the ratios closer to the book, but does not explain the humidity.
+We have no verified correction for these fields.
 
 ## Calibration examples
 

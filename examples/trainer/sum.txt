@@ -1,0 +1,7 @@
+BEGIN
+INTEGER I;
+REAL A;
+A:=0;
+FOR I:=1 STEP 1 UNTIL 10 DO A:=A+I;
+ВЫВОД(A)
+END

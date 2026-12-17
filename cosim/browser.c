@@ -1,7 +1,8 @@
-/* Single-machine browser adapter. Run inside a worker. The two arrays in
+/* Single-machine browser adapter. Run inside a worker. The П7 arrays in
  * image.h are generated together so an unresolved byte always traps. */
 #include <string.h>
 #include "functional.h"
+#include "trainer.h"
 #include "screen.h"
 #include "adc.h"
 #include "image.h"
@@ -30,6 +31,10 @@ EXPORT(take_print) unsigned take_print(void) {
 static iskra_adc adc;
 static bool simulate_adc;
 EXPORT(adc_demo) void adc_demo(int enabled) { simulate_adc = enabled != 0; }
+
+static bool trainer;
+static uint64_t last_poll;
+EXPORT(trainer_mode) void trainer_mode(int enabled) { trainer = enabled != 0; }
 
 static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
@@ -70,11 +75,15 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     until_stop = stop_after;
   }
   if (code == -4) stopping = true;
+  if (code == -2 || code == -1) {
+    last_poll = 0;
+    pending = 0;
+  }
   if (code == -2) {
     /* X1:30 high, keyboard Reset at 0100. Retain the physical RAM. */
     static uint8_t ram[sizeof cpu.ram];
     memcpy(ram, cpu.ram, sizeof ram);
-    iskra_functional_init(&cpu, image, valid);
+    iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
     cpu.tape = &tape;
     cpu.printer = true;
@@ -84,7 +93,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     iskra_screen_init(&screen);
   } else if (code == -1) {
     if (simulate_adc) demo_adc(&adc);
-    iskra_functional_init(&cpu, image, valid);
+    iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
     cpu.tape = &tape;
     cpu.printer = true;
@@ -115,6 +124,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
       iskra_screen_write(&screen, cpu.output);
       if (until_stop && !--until_stop) stopping = true;
     } else if (result == ISKRA_F_WAIT) {
+      if (trainer && trainer_continue(&cpu, &last_poll)) continue;
       return (cpu.keys.armed && !stopping && !until_stop) ? 0 : -1;
     } else if (result != ISKRA_F_STEP) return result;
   }

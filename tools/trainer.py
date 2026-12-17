@@ -5,7 +5,12 @@ from pathlib import Path
 import re
 import subprocess
 
-from tools.rom import PARTS, ROOT, SOFTWARE, assemble
+if __package__:
+    from .console import display
+    from .rom import PARTS, ROOT, SOFTWARE, assemble
+else:
+    from console import display
+    from rom import PARTS, ROOT, SOFTWARE, assemble
 
 BUILD = ROOT / "build/trainer"
 EXAMPLES = ROOT / "examples/trainer"
@@ -13,18 +18,29 @@ EXAMPLES = ROOT / "examples/trainer"
 KEYS = {c: i for i, c in enumerate("0123456789.-+/* ;")}
 KEYS.update({c: i for i, c in enumerate("JCUKENG[]ZHFYWAPROLDV  SMITXB@Q", 0xac)
              if c != " "})
-KEYS.update({"(": 0x2a, ")": 0x2b, ",": 0x1e, "=": 0x9b, "<": 0x9e,
+KEYS.update({"(": 0x2a, ")": 0x2b, ",": 0x1e, "=": 0x9b, "<": 0x9e, ">": 0x9d,
              "'": 0x97, "$": 0x94, "\n": 0x51, ":=": 0x69,
              "PROGRAM": 0x63, "BEGIN": 0xe3, "END": 0x64, "REAL": 0xe0,
              "DIMENSION": 0x5f, "READ(": 0x59, "WRITE(": 0x58, "FORMAT(": 0x62,
              "DO": 0x56, "CONTINUE": 0x67, "STOP": 0x5e, "IF": 0x65,
              "GO TO": 0x5a, "<DISPLAY>": 0x53, "<RUN>": 0x4d})
+KEYS.update({"ВВОД(": 0xd9, "ВЫВОД(": 0xd8, "INTEGER": 0xe1, "BOOLEAN": 0xe2,
+             "FOR": 0x68, "STEP": 0x6a, "UNTIL": 0x55, "THEN": 0x66,
+             "ELSE": 0xe7, "CALL": 0x57, "SUBROUTINE": 0x5b, "FUNCTION": 0x5c,
+             "RETURN": 0x5d, "EXTERNAL": 0x60, "COMMON": 0x61, "COMMENT": 0x21})
 TOKEN = re.compile("|".join(map(re.escape, sorted(KEYS, key=len, reverse=True))))
 
 
 def contacts(text):
     pos = 0
+    quoted = False
     while pos < len(text):
+        if text[pos] == "'":
+            quoted = not quoted
+        if quoted and text[pos] in KEYS:
+            yield KEYS[text[pos]]
+            pos += 1
+            continue
         match = TOKEN.match(text, pos)
         if not match:
             raise ValueError(f"unknown contact at {pos} near {text[pos:pos+12]!r}")
@@ -32,7 +48,7 @@ def contacts(text):
         pos = match.end()
 
 
-def prepare():
+def upper_rom():
     pieces = []
     for base, size, first, second in PARTS[1:]:
         a, b = [(SOFTWARE / "dumps" / (name + ".bin")).read_bytes()
@@ -40,7 +56,11 @@ def prepare():
         if a != b:
             raise ValueError(f"conflicting trainer reads at {base:#x}")
         pieces.append((base - 0x4000, size, a))
-    bank = assemble(pieces, 16384)
+    return assemble(pieces, 16384)
+
+
+def prepare():
+    bank = upper_rom()
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / "rom.bin").write_bytes(bank)
     (BUILD / "valid.bin").write_bytes(bytes([1]) * len(bank))
@@ -57,12 +77,18 @@ def replay(text, kib=4):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, nargs="?", default=EXAMPLES / "product.txt")
-    parser.add_argument("--keys", default="<DISPLAY>", help="contacts after $$")
+    parser.add_argument("--keys", help="override DISPLAY and optional .in sample after $$")
     parser.add_argument("--ram", default=4, type=int)
     args = parser.parse_args()
     prepare()
-    output = replay(args.source.read_text().rstrip() + "$$" + args.keys, args.ram)
-    print(output.decode("ascii", "replace").replace("\x03", "\n").replace("\r", ""))
+    keys = args.keys
+    if keys is None:
+        keys = "<DISPLAY>"
+        sample = args.source.with_suffix(".in")
+        if sample.is_file():
+            keys += " ".join(sample.read_text().split()) + " "
+    output = replay(args.source.read_text().rstrip() + "$$" + keys, args.ram)
+    print(display(output.replace(b"\x03", b"\n")).replace("\r", ""))
     if b"ERROR" in output or b"BUST" in output or b"!0017 STOP" not in output:
         raise SystemExit(1)
 

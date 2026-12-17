@@ -70,3 +70,15 @@ const field = type([-1, keys.ВВОД, keys.П, keys['('], keys[','], keys[')'],
 assert.ok(field.startsWith('*') && field.includes('Ж KЛAД Ж'));
 writeFileSync(new URL('../build/browser/island.tap', import.meta.url), bytes);
 console.log('Treasure Island cold-loaded from', size / 256, 'zones');
+
+// Same instance, two ROM configurations. No precomputed output enters the CPU.
+const { trainer } = JSON.parse(read('browser/machine.json'));
+cpu.trainer_mode(1);
+for (const { id, contacts } of trainer.programs) {
+  const screen = type([-1, ...contacts.map(key => parseInt(key, 16))]);
+  assert.match(screen, /!0017 STOP/, id);
+  assert.doesNotMatch(screen, /ERROR|BUST/, id);
+  console.log(id, screen.trim().slice(-135));
+}
+cpu.trainer_mode(0);
+assert.equal(type([-1]).trim(), ':');
