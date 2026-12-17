@@ -75,6 +75,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 63 | Character masks | 3.093.354 D16, D18–D20 | Ю and spaces documented | 4 photo estimates, 89 other approximations | Obtain chip reads or printed dot matrices |
 | 64 | Scan and cursor | 2.050.007 D2 and D3.2, 3.093.353 | Logical serialization tested | Pitch and cursor timing approximate | Measure Д15 test 6 on an operating CRT |
 | 65 | Display variant | 5.104.144 Э3 | Second interconnect listed on -01 | Installed variant and commands unknown | Seek 5.282.360 and 5.104.144 ТО |
+| 66 | ДАРО character generator | Museum item 359 and SD1154 U401 | Printed tests on scan 37 of 9.pdf | Cyrillic mask unknown | Identify and read the 1154-0454 character ROM |
 
 ## One capture that would settle several rows
 

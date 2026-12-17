@@ -102,10 +102,43 @@ The catalog has a separate related [Iskra 1256](https://retro-computer.ru/home.a
 record with six documentation titles including БОСИ-1024, but those
 records returned no attached files. The [512 missing bytes in П7](p7.md) remain.
 
+## Printer evidence
+
+The [museum item description](https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982)
+(cached in `build/retro/detail.json`) names the ДАРО 1154-0454 and
+Н306 plotter and records the Искра 015-30 interface, 7.105.157 Р6,
+3.055.160. That combination corresponds to execution 4 in [passport
+table 5, p. 10](https://retro-computer.ru/Lists/DocumentList/Attachments/1/ISKRA-1256%281982%29_Passport.pdf#page=6).
+The note at the end of the passport records the Robotron 1154 name.
+Other executions used the narrow Искра 001-41 with the 015-32 interface.
+Both printers use address 12. The current model captures a byte stream
+and DAC presents a text transcript. It does not emulate printer mechanics.
+
+* [015-30 manual, pp. 12–13](https://retro-computer.ru/Lists/DocumentList/Attachments/6/ISKRA-1256%281982%29_BIF_015_30-DARO%20Printer%20Interface.pdf#page=8)
+  gives handshake and codes. 08 is backspace, 09 horizontal tab,
+  0A line feed, 0D carriage return, 11 black and 12 red (hex).
+  The interface sends printable bytes in 20–7F and C0–FF.
+  Use printer tables 20 and 21 on scan 80 of 681.pdf for character
+  assignments. The CRT mirror rule does not apply here.
+* [Factory test figures 7 and 9](https://retro-computer.ru/Lists/DocumentList/Attachments/9/ISKRA-1256%281982%29_Software_Tests.pdf#page=11)
+  supply both listings and the sample Искра 001-41 output. [Figures 8
+  and 8а](https://retro-computer.ru/Lists/DocumentList/Attachments/9/ISKRA-1256%281982%29_Software_Tests.pdf#page=37)
+  show ДАРО printouts with alphabet rows. Use these to validate pitch,
+  mapping and gross shapes. Ink spread limits dot recovery.
+* [Robotrontechnik SD1154](https://www.robotrontechnik.de/html/drucker/sd11xx.htm)
+  describes TTL control without a CPU and identifies the character
+  generator as U401. A [print sample](https://www.robotrontechnik.de/bilder/Drucker/SD1154/SD1154_Druckbild_2_k.jpg)
+  shows the family’s dot structure. The exact Soviet-market mask and
+  its contents have not been verified. Seek a marked chip and readout
+  from a matching Cyrillic 1154-0454 before claiming original glyphs.
+
 ## Display hardware
 
 The [БОСГИ-1024 drawings](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3/Терминал%20(БОСГИ))
-include 5.104.144 Э3. Processor manual §8.4, pp. 32–33, describes
+include 5.104.144 Э3. Item 359 identifies the processor as 3.050.187
+and lists five installed display modules including character generator
+board 7.105.059 Р1 (3.093.354) and 1 KiB RAM 3.065.101. This supports
+the base character display on this reference machine. Processor manual §8.4, pp. 32–33, describes
 screen RAM and a 5×7 raster and points to a separate 5.104.144 ТО.
 We have the schematic. The dedicated technical description and the
 БОСИ-1024 catalog item above remain unverified.
