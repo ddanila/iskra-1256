@@ -253,8 +253,13 @@ def main():
     )
     report.update(
         circuit={
-            key: json.loads((Path("build/circuit") / (key + ".json")).read_text())
-            for key in ("boots", "matrix")
+            "library": json.loads(
+                Path("build/circuit/library/results.json").read_text()
+            ),
+            **{
+                key: json.loads((Path("build/circuit") / (key + ".json")).read_text())
+                for key in ("boots", "matrix")
+            },
         },
         flagTrials=flags,
         decimalLoops=loops,

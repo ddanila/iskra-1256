@@ -1,0 +1,239 @@
+/* Compile separately. Neither run receives any state from its counterpart. */
+#include "adc.h"
+#include "screen.h"
+#include <assert.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef REFERENCE
+#include "trainer.h"
+#include "rally.h"
+#else
+#include "power.h"
+#include "stop.h"
+#endif
+
+static uint8_t rom[32768],valid[32768];
+static iskra_screen screen;
+static iskra_adc adc;
+static bool trainer,rally,analog,stopping;
+static unsigned retired,active,until_stop,limit,detail;
+static uint64_t digest=14695981039346656037ULL;
+static void mix(uint64_t value) {
+  /* Fold high register bits down before combining successive records. */
+  value=(value^(value>>30))*UINT64_C(0xbf58476d1ce4e5b9);
+  value=(value^(value>>27))*UINT64_C(0x94d049bb133111eb);
+  digest=(digest^value^(value>>31))*1099511628211ULL;
+}
+static void memory_event(bool write,unsigned address,unsigned value,unsigned mask) {
+  mix(address | (uint64_t)(value&mask)<<16 | (uint64_t)mask<<24 | (uint64_t)write<<32);
+  if(detail && retired+1>=detail)
+    printf("%c %u %04x %02x %02x\n",write?'w':'r',retired+1,address,value&mask,mask);
+}
+static void emit(unsigned value,bool paper) {
+  if(!paper) {
+    iskra_screen_write(&screen,value);
+    active=retired+1;
+    if(until_stop && !--until_stop) stopping=true;
+  }
+  printf("%c %u %02x\n",paper?'P':'D',retired,value);
+}
+static void press(iskra_keyboard *k,unsigned key) {
+  if(key&128) assert(iskra_contact(k,ISKRA_SHIFT,true));
+  assert(iskra_contact(k,1+(key&127),true));
+  assert(iskra_contact(k,1+(key&127),false));
+  if(key&128) assert(iskra_contact(k,ISKRA_SHIFT,false));
+  assert(k->ready);
+}
+static bool wait_key(iskra_keyboard *k,unsigned pc) {
+  if(!k->armed || until_stop || stopping) {
+    printf("S %u %04x unexpected_wait\n",retired,pc);
+    return true;
+  }
+  uint64_t frame=0;
+  for(unsigned i=0;i<sizeof screen.cells;i++)
+    frame=frame*257+((uint8_t*)screen.cells)[i];
+  printf("W %u %04x %016" PRIx64 " %016" PRIx64 " %u %u %u %u %u\n",
+         retired,pc,digest,frame,screen.x,screen.y,screen.width,screen.height,screen.bells);
+  char token[40];
+  if(scanf("%39s",token)==EOF) return true;
+  unsigned key;
+  assert(sscanf(token,"%2x+%9u",&key,&until_stop)>=1);
+  press(k,key);
+  active=retired;
+  return false;
+}
+static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned bank,
+                   unsigned in,unsigned out,const iskra_keyboard *k,
+                   unsigned w1,unsigned w2,unsigned page) {
+  static bool low,high,paged;
+  unsigned op=rom[pc];
+  if(op>=0x20 && op<=0x22) {low=true; high=false;}
+  if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
+     op==0x36 || (op>=0x40 && op<0xc0)) low=high=true;
+  if(op==0x3f) paged=true;
+  /* The manual does not define W2 after logical operations. The
+   * successor PC still checks branch behavior in those intervals. */
+  if(!low) w1=0;
+  if(!high) w2=0;
+  if(!paged) page=0;
+  ++retired;
+  mix(pc|((uint64_t)next<<16)|((uint64_t)acc<<32)|((uint64_t)sp<<40)|
+      ((uint64_t)bank<<44)|((uint64_t)in<<48)|((uint64_t)out<<56));
+  mix(k->armed|k->ready<<1|k->request<<2|w1<<3|w2<<5|page<<8);
+  if(detail && retired>=detail) {
+    printf("R %u %04x %02x -> %04x A=%02x SP=%x B=%x IN=%02x OUT=%02x K=%d%d%d W=%u%u PAGE=%02x\n",
+           retired,pc,rom[pc],next,acc,sp,bank,in,out,k->armed,k->ready,k->request,w1,w2,page);
+  }
+  if(!(retired%4096)) printf("H %u %016" PRIx64 "\n",retired,digest);
+}
+
+#ifdef REFERENCE
+static iskra_functional m;
+static void run(unsigned kib) {
+  iskra_functional_init(&m,rom,valid);
+  m.ram_size=kib*1024;
+  iskra_observation obs;
+  m.observe=&obs;
+  m.printer=true;
+  if(analog) m.adc=&adc;
+  uint64_t last=0;
+  while(retired<limit) {
+    unsigned pc=m.pc;
+    if(stopping && m.keys.armed) {press(&m.keys,0x4e); stopping=false;}
+    bool quiet=rally && !stopping && !until_stop && interrupt_idle(&m,active);
+    iskra_functional_result result=quiet ? ISKRA_F_WAIT : iskra_functional_step(&m);
+    if(result==ISKRA_F_WAIT && m.keys.armed) {
+      if(trainer && trainer_continue(&m,&last)) continue;
+      if(wait_key(&m.keys,pc)) return;
+      continue;
+    }
+    for(unsigned i=1;i<obs.count;i++) {
+      iskra_access e=obs.access[i];
+      if(e.present && (e.kind==ISKRA_RAM_WRITE || e.kind==ISKRA_RAM_READ))
+        memory_event(e.kind==ISKRA_RAM_WRITE,e.address,e.value,e.mask);
+    }
+    if(result==ISKRA_F_DISPLAY || result==ISKRA_F_PRINT) emit(m.output,result==ISKRA_F_PRINT);
+    else assert(result==ISKRA_F_STEP);
+    record(pc,m.pc,m.acc,m.sp,m.bank>>13,m.input,m.output,&m.keys,1+m.w1,1+m.w2,m.page);
+  }
+}
+#else
+static iskra_machine m;
+static void reply(void) {
+  iskra_state *s=&m.state;
+  iskra_io_port p=s->io;
+  unsigned cmd=p.command;
+  iskra_reply r={.status=-1};
+  if(p.device==1 && cmd==13 && s->keyboard.ready) r.status=1;
+  else r=iskra_keyboard_command(&s->keyboard,cmd,p.output);
+  if(p.device==5) {
+    r.status=2;
+    if(cmd==9) emit(p.output,false);
+  } else if(p.device==12) {
+    bool print=cmd>=8 && cmd<=10;
+    r.status=(!cmd || cmd==4 || print) ? 2 : 0;
+    if(print) emit(p.output,true);
+  } else if(analog && p.device==32) {
+    r.status=0; r.valid_mask=255;
+    if(!cmd) r.status=2;
+    if(cmd==11) {
+      adc.active=p.output==32 || p.output==33;
+      adc.channel=p.output&1;
+      adc.offset=0;
+      if(adc.active) r.status=2;
+    }
+    if((cmd==12 || cmd==14) && adc.active && adc.offset<512) {
+      r.data=adc.bytes[adc.channel][adc.offset++];
+      r.status=2;
+    }
+  }
+  assert(iskra_machine_reply(&m,r));
+}
+static void run(unsigned kib) {
+  iskra_profile profile=iskra_circuit_boot();
+  profile.experiment.decimal=true;
+  profile.experiment.expansion=kib==8;
+  assert(kib==4 || kib==8);
+  assert(iskra_machine_init(&m,rom,sizeof rom,profile));
+  m.valid=valid;
+  iskra_state *s=&m.state;
+  iskra_keyboard *k=&s->keyboard;
+  fill(&s->ram,1); fill(&s->expansion,1);
+  unsigned pc=0,last=0;
+  bool polled=false;
+  uint64_t ticks=0;
+  while(retired<limit) {
+    if(++ticks>512ULL*(retired+1)) {
+      printf("S %u %04x tick_budget\n",retired,pc);
+      return;
+    }
+    iskra_result result=iskra_machine_tick(&m);
+    if(result!=ISKRA_PROGRESS) {
+      printf("S %u %04x %02x %s\n",retired,pc,rom[pc],reason(result));
+      return;
+    }
+    unsigned ev=s->events;
+    if(ev&ISKRA_EV_CAPTURE) {
+      pc=iskra_machine_observe(&m).address;
+      if(stopping && k->armed) {press(k,0x4e); stopping=false;}
+      if(rally && !stopping && !until_stop && k->armed && k->irq_enable && retired-active>=150000)
+        if(wait_key(k,pc)) return;
+      if(s->seq.rgm==0x28) {
+        if(polled && !k->request) {
+          bool idle=true;
+          if(trainer && pc==0xf10) {
+            idle=last && retired-last==5;
+            last=retired;
+          }
+          if(idle && wait_key(k,pc)) return;
+        }
+        polled=!k->request;
+      }
+    }
+    if(ev&ISKRA_EV_ANSWER) {
+      iskra_memory_request r=s->memory.request;
+      iskra_word data=r.write ? r.data : s->memory.response;
+      unsigned mask=r.field==1 ? 15 : r.field==2 ? 240 : 255;
+      if((data.known&mask)!=mask) {printf("S %u %04x unknown_ram\n",retired,pc); return;}
+      memory_event(r.write,4096*s->second_bank+r.address*2+r.upper,data.data,mask);
+    }
+    if(ev&ISKRA_EV_IO_CALL) {
+      if(s->io.command==13) polled=false;
+      if(s->io.device==1 && s->io.command==4 && k->armed && wait_key(k,pc)) return;
+      reply();
+    }
+    if(ev&ISKRA_EV_RETIRE) {
+      if(s->regs.rgcm.known!=255) {printf("S %u %04x unknown_acc\n",retired,pc); return;}
+      record(pc,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->seq.sp,
+             s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value);
+    }
+  }
+}
+#endif
+
+int main(int argc,char **argv) {
+  if(argc!=7 || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
+  trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
+  limit=atoi(argv[5]); detail=atoi(argv[6]);
+  if(analog) demo_adc(&adc);
+  iskra_screen_init(&screen);
+  unsigned kib=atoi(argv[4]);
+  run(kib);
+  for(unsigned i=0;i<kib*1024;i++) {
+    if(!(i%64)) printf("M %u %04x ",retired,i);
+#ifdef REFERENCE
+    printf("%02x",m.ram[i]);
+#else
+    iskra_memory_bus bus={0};
+    assert(iskra_memory_begin(&bus,(iskra_memory_request){.address=(i%4096)/2,.upper=i&1}));
+    assert(iskra_memory_answer(&bus,i>=4096 ? &m.state.expansion : &m.state.ram));
+    if(bus.response.known==255) printf("%02x",bus.response.data);
+    else printf("??");
+#endif
+    if(i%64==63) putchar('\n');
+  }
+  if(retired==limit) printf("S %u budget\n",retired);
+  return ferror(stdout);
+}

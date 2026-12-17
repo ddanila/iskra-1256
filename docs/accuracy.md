@@ -9,7 +9,7 @@ needed to repeat the comparison.
 [Flag verification](flags.md) isolates the reset branch at 1806 and
 replays both decimal loops through RET. The startup numbers below
 describe the original comparison profile. See [independent boots](circuit-boot.md)
-for the extended profile, terminal traces and Reset outcomes.
+for the extended profile, terminal traces, Reset outcomes and [whole-library regression](circuit-boot.md#whole-library-regression).
 
 ## Reproduce
 

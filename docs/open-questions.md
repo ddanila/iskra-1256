@@ -84,6 +84,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 72 | Indexed ROM | Trainer 0003, П6 AP and П3 | [30 and 26 reach both idle loops](circuit-boot.md) | Preset strobes and AP save path hypothetical | Probe M2, AP, page and УСП during dispatch |
 | 73 | Device service | П7 1854 and keyboard reselect | W1 tracks Ответ ВВ, four absent selections | Reply delay and key retention | Capture ВВ and request through reissued read |
 | 74 | Immediate Reset | Both 4 KiB images | 17 of 26 runs stop or exhaust the bound | Required initial RAM and peripheral state | Compare hardware Reset before and after cold initialization |
+| 75 | Decimal correction | §1.10 and П3 digit slice | [All exported sessions agree](circuit-boot.md#whole-library-regression) | Correction timing and invalid digits remain open | Probe correction inputs and IV.t2 on 35 and 36 |
+| 76 | Expansion select | Life and Piton in 8 KiB | Separate second P1 bank matches both sessions | Select and response delay modeled logically | Verify physical expansion decode and wait behavior |
 
 ## One capture that would settle several rows
 

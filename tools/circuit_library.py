@@ -1,0 +1,121 @@
+"""Replay exported contacts in isolated processes and localize the first drift."""
+
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import subprocess
+import time
+from itertools import zip_longest
+from pathlib import Path
+
+from circuit import OUT, image
+
+FOLDER = OUT / "library"
+
+
+def replay(item, trainer, count):
+    name = item["id"]
+    trace = FOLDER / (name + ".txt")
+    trace.unlink(missing_ok=True)
+    data = image("trainer" if trainer else "p7") + " ".join(item["contacts"]).encode()
+    kib = item.get("ramKiB", 4)
+    args = [int(trainer), int(bool(item.get("rally"))), int(bool(item.get("adc"))), kib]
+
+    def execute(engine, limit=count + 1, detail=0):
+        proc = subprocess.run(
+            [OUT / ("library-" + engine), *map(str, [*args, limit, detail])],
+            input=data,
+            capture_output=True,
+            check=False,
+            timeout=180,
+        )
+        if proc.returncode:
+            raise RuntimeError((name, engine, proc.stderr[-180:]))
+        return proc.stdout.decode().splitlines()
+
+    ref = execute("reference")
+    waits = [x for x in ref if x.startswith("W ")]
+    if (
+        not ref[-kib * 16 - 1].startswith(f"W {count} ")
+        or len(waits) != len(item["contacts"]) + 1
+    ):
+        raise ValueError(f"{name} reference did not reproduce the catalog profile")
+    edge = execute("edge")
+    result = {
+        "id": name,
+        "retired": count,
+        "contacts": len(item["contacts"]),
+        "matched": edge == ref,
+        "displayBytes": sum(x.startswith("D ") for x in ref),
+        "printerBytes": sum(x.startswith("P ") for x in ref),
+        "sha256": hashlib.sha256(("\n".join(ref) + "\n").encode()).hexdigest(),
+    }
+    if ref != edge:
+        a, b = next((a, b) for a, b in zip_longest(edge, ref, fillvalue="") if a != b)
+        n = min(int(x.split()[1]) for x in (a, b) if x)
+        print(name, a[:80], b[:80], flush=True)
+        result["difference"] = [a, b]
+        # Include the entire preceding checkpoint interval. A byte emitted
+        # while executing instruction n+1 is stamped with n retirements.
+        start = max(1, n - 4100)
+        traces = [execute(x, n + 2, start) for x in ("edge", "reference")]
+        lines = list(zip_longest(*traces, fillvalue=""))
+        i = next((i for i, (l, r) in enumerate(lines) if l != r), len(lines))
+        trace.write_text(
+            "edge | reference\n"
+            + "\n".join(l + " | " + r for l, r in lines[max(0, i - 24) : i + 4])
+            + "\n"
+        )
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("names", nargs="*")
+    options = parser.parse_args()
+    if (
+        "iskra_functional"
+        in subprocess.check_output(["nm", OUT / "library-edge"]).decode()
+    ):
+        raise RuntimeError("Functional CPU linked into circuit executable")
+    manifest = json.loads(Path("build/browser/machine.json").read_text())
+    sessions = json.loads(Path("build/isa-profile/sessions.json").read_text())
+    items = [
+        (item, trainer)
+        for trainer in (False, True)
+        for item in (manifest["trainer"] if trainer else manifest)["programs"]
+    ]
+    if (
+        not items
+        or len(items) != len(sessions)
+        or {i["id"] for i, _ in items} != set(sessions)
+    ):
+        raise ValueError("Catalog and ISA profile differ")
+    if set(options.names) - set(sessions):
+        parser.error("Unknown session ID")
+    tasks = [
+        (item, trainer, sum(sessions[item["id"]]["counts"].values()))
+        for item, trainer in items
+        if not options.names or item["id"] in options.names
+    ]
+    tasks.sort(key=lambda t: -t[2])
+    FOLDER.mkdir(exist_ok=True)
+    report = FOLDER / ("subset.json" if options.names else "results.json")
+    report.unlink(missing_ok=True)
+    start = time.monotonic()
+    with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+        futures = [pool.submit(replay, *task) for task in tasks]
+        results = [f.result() for f in futures]
+    passed = sum(x["matched"] for x in results)
+    print(
+        f"{passed}/{len(results)} sessions matched in {time.monotonic() - start:.2f} seconds"
+    )
+    report.write_text(json.dumps(results, indent=2) + "\n")
+    if passed != len(results):
+        raise SystemExit(f"See first differences in {FOLDER}")
+
+
+if __name__ == "__main__":
+    main()

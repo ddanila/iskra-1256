@@ -351,7 +351,7 @@ cpu-vectors: cosim isa-profile build/accuracy/boundary
 	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
 	vvp build/accuracy/check
 
-cpu-accuracy-report: cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
+cpu-accuracy-report: circuit-library cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
 	$(PYTHON) -m tools.accuracy_report
 
 .PHONY: cpu-flags cpu-decimal cpu-decode-audit
@@ -397,3 +397,14 @@ circuit-io: circuit-diff
 	vvp $(CIRCUIT)/io +file=$(CIRCUIT)/trainer.vec
 
 circuit-report: cpu-accuracy-report
+
+.PHONY: circuit-library-tools
+circuit-library-tools:
+	mkdir -p $(CIRCUIT)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/library.c $(MACHINE) $(CORE)/screen.c -o $(CIRCUIT)/library-edge
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DREFERENCE -I$(CORE) cosim/library.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o $(CIRCUIT)/library-reference
+
+CIRCUIT_JOBS ?= 6
+.PHONY: circuit-library
+circuit-library: circuit-library-tools isa-profile
+	$(PYTHON) tools/circuit_library.py --jobs $(CIRCUIT_JOBS)

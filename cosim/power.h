@@ -15,7 +15,7 @@ static void fill(iskra_ram *ram,unsigned seed) {
   }
 }
 
-static void reset(iskra_machine *m) {
+static inline void reset(iskra_machine *m) {
   iskra_machine_reset(m,true);
   assert(iskra_machine_tick(m)==ISKRA_HELD_RESET);
   iskra_machine_reset(m,false);

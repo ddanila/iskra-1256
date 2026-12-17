@@ -107,3 +107,65 @@ hit an unknown condition twice and exhausted the 50,000-instruction or
 1,500,000-tick bound 15 times. A wait alone does not establish a correct
 screen or initialized workspace. Only the two zero-filled cold runs gate
 the boot claim. See [open questions 71–74](open-questions.md).
+
+## Whole-library regression
+
+The full museum export has 73 П7 sessions and eight trainer sessions.
+Both engines completed all 81 with 210,104,124 retirements per engine,
+51,980 contact tokens, 127,278 CRT bytes and 4,070 printer bytes.
+These are the exported scenarios, including their scheduled stops. They
+cover a sample of each program's possible inputs.
+
+```sh
+make circuit-library RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
+python3 tools/circuit_library.py life pong adc
+```
+
+The first command prepares the browser catalog and ISA profile. See
+[the museum inputs](../README.md#museum-browser-build) for restored
+listings. Omit RESTORED for the offline catalog. The second command
+reuses that build for individual session IDs. Omit the IDs to time
+the entire replay without preparation. Six workers on an Apple M3 Pro
+took about 40–44 seconds for replay and comparison. Set CIRCUIT_JOBS
+for make or pass --jobs to Python to change the worker count.
+
+Both circuit-report and cpu-accuracy-report require this check.
+The current full run writes build/circuit/library/results.json.
+A subset writes subset.json separately. Each result includes SHA-256
+of the reference checkpoint and output stream, including final RAM.
+A comparison failure exits nonzero and repeats that session with
+instruction and memory details starting just before the last checkpoint
+interval. The first difference and recent history go to a session-specific
+.txt file in the same folder, cleared on the next replay of that session.
+
+### What the comparison covers
+
+- Two separately linked executables read identical ROMs, presence maps,
+  RAM sizes and contacts. Neither consumes the other's execution trace.
+  The reference must also reproduce the ISA profile's instruction count
+  and reach exactly one more keyboard wait than the supplied contacts.
+- At each retirement a rolling 64-bit checksum incorporates PC, next PC,
+  accumulator, stack pointer, bank, input/output latches, keyboard flags,
+  initialized RAM page and defined W flags. Local RAM accesses contribute
+  direction, address, mask and selected data in bus order. The machines
+  compare checksums every 4,096 instructions and at every input wait.
+  Unknown startup fields and unspecified logical W2 follow the boot
+  exclusions above. These checksums can collide. They do not prove
+  identity of every internal signal.
+- CRT and printer bytes and their positions in the instruction stream
+  compare directly. Waits include screen checksum, dimensions, cursor
+  and bell count. The final RAM comparison reads every byte through
+  the P1 interface and compares it with the reference RAM.
+- The library profile enables the experimental decimal transaction.
+  The sequencer holds while separate P1 reads supply РгО and РгС,
+  two П3 low-slice operations process the digits, and P1 stores the
+  corrected byte. The carry or borrow feeds the next digit. РгО2
+  subtraction copies W1 to W2. Unknown inputs and digits above nine
+  stop the trial. The actual correction circuit and timing are open.
+- Life and Piton use a second independent P1 array at 1000–1FFF.
+  Other sessions retain the 4 KiB timeout behavior. The ADC example
+  uses the catalog's synthetic channels. The two surveys use a ready
+  printer. Pong uses the existing 150,000-instruction quiet interval.
+  The trainer uses its repeated idle poll. Both engines use the same
+  keyboard and CRT components. No new ROM bytes or CPU fallback are
+  needed for these sessions.
