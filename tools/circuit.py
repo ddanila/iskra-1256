@@ -172,16 +172,6 @@ if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "matrix":
         matrix()
-    elif mode == "report":
-        path = Path("build/browser/accuracy.json")
-        data = json.loads(path.read_text())
-        data["circuit"] = {
-            k: json.loads((OUT / (k + ".json")).read_text())
-            for k in ("boots", "matrix")
-        }
-        path.write_text(
-            json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
-        )
     elif mode == "boot":
         for name in sys.argv[2:] or IMAGES:
             print(name, outcome(run(name)))

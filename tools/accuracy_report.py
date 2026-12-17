@@ -252,6 +252,10 @@ def main():
         n for key, n in vectors["decimal"].items() if key.endswith("W2 alternative")
     )
     report.update(
+        circuit={
+            key: json.loads((Path("build/circuit") / (key + ".json")).read_text())
+            for key in ("boots", "matrix")
+        },
         flagTrials=flags,
         decimalLoops=loops,
         decimalTraces=json.loads((OUT / "loops.json").read_text()),

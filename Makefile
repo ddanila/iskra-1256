@@ -353,7 +353,6 @@ cpu-vectors: cosim isa-profile build/accuracy/boundary
 
 cpu-accuracy-report: cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
 	$(PYTHON) -m tools.accuracy_report
-	$(PYTHON) tools/circuit.py report
 
 .PHONY: cpu-flags cpu-decimal cpu-decode-audit
 build/accuracy/flags: cosim/flags.c $(MACHINE) $(CORE)/functional.c $(wildcard $(CORE)/*.h)

@@ -117,7 +117,9 @@ In [the session](../software/adc.txt), statement 1 allocates ten 256-byte
 strings. Statements 12–21 reproduce the printed subroutine, normalizing
 П1 to П01. The other statements are our caller and sample viewer.
 The ROM skips the subroutine without a call. Without device 32, the first
-F07 reports error 44.
+F07 reports error 43. The disconnected mooring printer produces the same
+code. Earlier builds returned 44 because they set W1 even on timeout.
+See [the reply signal check](circuit-boot.md) for the distinction.
 
 [Appendix 681](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
 §12.4, table 25 identifies selectors 32 and 33 as channels 1 and 2

@@ -13,7 +13,7 @@ instruction limit per contact. The standard survey keeps its normal limit.
 
 * At 4 KiB, ЛИСТ reports 170 free bytes. СЧЕТ produces error 20.
 * At 64 KiB the first eleven answers reach statement 36. With device 12
-  disconnected, the ROM reports error 44.
+  disconnected, the ROM reports error 43.
 * With the text printer connected, the same listing runs to completion.
   See build/mooring/device12.txt for the header and device12.bin for
   raw bytes. DAC exposes this session under **Printer study**.

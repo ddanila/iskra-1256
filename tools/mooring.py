@@ -22,7 +22,7 @@ def main():
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     for label, kib, program, count, expected in (
         ("stock", 4, listing, 0, "OШИБKA 20"),
-        ("disconnected", 64, listing, 11, "OШИБKA 44"),
+        ("disconnected", 64, listing, 11, "OШИБKA 43"),
         ("printer", 64, listing, len(replies), "ДEФOPMAЦИЯ ШBAPTOBA"),
         ("screen", 64, crt, len(replies), "ДEФOPMAЦИЯ ШBAPTOBA"),
     ):
