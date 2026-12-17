@@ -106,6 +106,8 @@ int main(int argc, char **argv) {
   unsigned emitted = 0;
   bool stopping = false;
   const bool trainer = getenv("ISKRA_TRAINER") != NULL;
+  const char *profile = getenv("ISKRA_PROFILE");
+  static uint64_t counts[256][256];
   uint64_t last_poll = 0;
   int status = 1;
   const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
@@ -116,13 +118,28 @@ int main(int argc, char **argv) {
       stopping = false;
     }
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
-    else if (trace || stopping) {
+    else if (trace || stopping || profile) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
         else record(trace,rom,s);
       }
+      /* Sample before, count only after retirement. A blocked poll may
+       * enter step() repeatedly at the same instruction count. */
+      uint64_t before = m.instructions;
+      unsigned pc = m.pc, acc = m.acc, page = m.page;
+      bool w1 = m.w1, w2 = m.w2;
       result = iskra_functional_step(&m);
+      if (profile && m.instructions != before) {
+        unsigned op = rom[pc], detail = 0;
+        if (op < 0x20 || op == 0x3b) detail = (pc ^ m.pc) >> 13;
+        else if (op >= 0x2c && op <= 0x2e)
+          detail = op == 0x2c ? !w1 : op == 0x2d ? w1 : w2;
+        else if (op == 0x26 || op == 0x30) detail = acc;
+        else if (op == 0x35 || op == 0x36) detail = acc & 15;
+        else if (op >= 0x40) detail = page;
+        ++counts[op][detail];
+      }
     } else result = iskra_functional_run(&m, budget - (size_t)(m.instructions - start));
     if (result == ISKRA_F_STEP) continue;
     if (result == ISKRA_F_PRINT) {
@@ -180,6 +197,14 @@ int main(int argc, char **argv) {
       fprintf(stderr,"%02x",m.ram[i]);
     }
     fputc('\n',stderr);
+  }
+  if (profile && !status) {
+    FILE *f = fopen(profile, "w");
+    if (!f) { perror(profile); return 2; }
+    for (unsigned op = 0; op < 256; ++op)
+      for (unsigned i = 0; i < 256; ++i)
+        if (counts[op][i]) fprintf(f, "%02x %02x %" PRIu64 "\n", op, i, counts[op][i]);
+    if (fclose(f)) return 2;
   }
   if (paper && fclose(paper)) return 2;
   if (frames && fclose(frames)) return 2;

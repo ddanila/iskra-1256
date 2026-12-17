@@ -303,3 +303,7 @@ p7-coverage: compatibility-report
 .PHONY: mooring
 mooring: functional
 	$(PYTHON) tools/mooring.py
+
+.PHONY: isa-profile
+isa-profile: functional browser
+	$(PYTHON) tools/isa_profile.py

@@ -1,0 +1,104 @@
+"""Measure instructions retired by the exported keyboard sessions."""
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+if __package__:
+    from .trainer import ROOT, prepare
+else:
+    from trainer import ROOT, prepare
+
+BUILD = ROOT / "build"
+OUT = BUILD / "isa-profile"
+
+
+def mode(op, detail):
+    if op < 0x20 or op == 0x3b:
+        return ("call" if op < 0x20 else "return") + (" cross-bank" if detail else " same-bank")
+    if op <= 0x23:
+        return "immediate"
+    if op in (0x24, 0x25):
+        return "direct byte"
+    if op in (0x26, 0x30):
+        return ("ROM lookup" if op == 0x26 else "dispatch") + (" indexed" if detail else " zero")
+    if 0x2c <= op <= 0x2e:
+        return "conditional " + ("taken" if detail else "fallthrough")
+    if op in (0x35, 0x36):
+        return f"decimal base {8 if detail & 8 else 16} offset {detail & 7}"
+    if op < 0x40:
+        return {0x27: "exchange", 0x28: "poll", 0x29: "bus", 0x2f: "page jump",
+                0x31: "bank select", 0x39: "bank select", 0x3f: "page select"}[op]
+    group = op >> 4
+    if group in (4, 8, 12):
+        return "register byte"
+    if (op & 0xf8) in (0x58, 0x68):
+        return "latched address" if group == 5 else "small immediate"
+    width = {1: "low nibble", 2: "high nibble", 3: "byte"}[group & 3]
+    if not (op & 8):
+        return "short " + width
+    return ("paged " if detail else "page-zero ") + "indirect " + width
+
+
+def measure(item, trainer):
+    folder = BUILD / ("trainer" if trainer else "functional")
+    rom = folder / ("rom.bin" if trainer else "p7.bin")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "counts"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+        env.update(ISKRA_LONG_RUN="1", ISKRA_PROFILE=str(path), ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),
+                   ISKRA_PRINTER=str(path.with_suffix(".paper")))
+        if trainer:
+            env["ISKRA_TRAINER"] = "1"
+        if item.get("adc"):
+            env["ISKRA_ADC"] = "demo"
+        result = subprocess.run([BUILD / "functional/terminal", rom, folder / "valid.bin"],
+                                env=env, input=" ".join(item["contacts"]).encode(),
+                                capture_output=True, timeout=90)
+        match = re.search(rb"keyboard wait [0-9a-f]+ after (\d+) instructions", result.stderr)
+        if result.returncode or not match:
+            raise RuntimeError((item["id"], result.stderr[-250:]))
+        if trainer and item["contacts"] and (b"!0017 STOP" not in result.stdout or b"ERROR" in result.stdout):
+            raise RuntimeError((item["id"], result.stdout[-150:]))
+        counts = Counter()
+        for row in path.read_text().splitlines():
+            code, detail, n = row.split()
+            counts[code + " " + mode(int(code, 16), int(detail, 16))] += int(n)
+        if sum(counts.values()) != int(match[1]):
+            raise RuntimeError("retirement mismatch for " + item["id"])
+        return counts
+
+
+def main():
+    prepare()
+    data = json.loads((BUILD / "browser/machine.json").read_text())
+    OUT.mkdir(exist_ok=True)
+    by_group = {k: Counter() for k in ("П7", "FORTRAN IV", "ALGOL 60", "trainer")}
+    sessions = {}
+    for bank in (data, data["trainer"]):
+        for item in bank["programs"]:
+            counts = measure(item, bank is not data)
+            group = item.get("language", "П7")
+            by_group[group].update(counts)
+            if bank is not data:
+                by_group["trainer"].update(counts)
+            sessions[item["id"]] = dict(group=group, counts=counts)
+    cold = measure(dict(id="trainer boot", contacts=[]), True)
+    print("Sessions", len(data["programs"]), "standard +", len(data["trainer"]["programs"]), "trainer")
+    print("Trainer boot only, combinations absent from П7", sorted(cold.keys() - by_group["П7"].keys()))
+    (OUT / "sessions.json").write_text(json.dumps(sessions, indent=2, ensure_ascii=False))
+    for label, counts in by_group.items():
+        print(label, sum(counts.values()), "instructions")
+    for title, key in [("opcode", lambda k: k[:2]), ("mode", lambda k: k[3:]),
+                       ("opcode and mode", lambda k: k)]:
+        groups = {name: set(map(key, counts)) for name, counts in by_group.items()}
+        a, b = groups["П7"], groups["trainer"]
+        print(title, {name: len(values) for name, values in groups.items()})
+        print("Shared", len(a & b), "П7 only", sorted(a - b), "trainer only", sorted(b - a))
+
+
+if __name__ == "__main__":
+    main()

@@ -178,3 +178,5 @@ machine transcript to distinguish firmware arithmetic from a core issue.
   until that loop repeats. The default П7 path is unchanged. This is a
   firmware-specific scheduling heuristic. The tests cover the observed
   sessions only.
+
+See the [CPU coverage comparison](isa-profile.md) for the additional instructions exercised by these sessions.
