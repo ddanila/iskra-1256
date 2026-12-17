@@ -1,8 +1,15 @@
 // Logical transaction after P2 address selection. The latches model the
 // call / answer protocol. No calibrated delay or refresh timing.
 module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
-                 input [15:0] bus,output reg pending=0,answered=0,
+                 input [15:0] bus,output wire pending,answered,
+                 output wire [15:0] response);
+    p2_fields lanes_bus(clk,call,ready,addr,wr,wide,upper,bus,2'b00,pending,answered,response);
+endmodule
+
+module p2_fields(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
+                 input [15:0] bus,input [1:0] field,output reg pending=0,answered=0,
                  output reg [15:0] response);
+    reg [1:0] part;
     reg [10:0] a;
     reg write,word_mode,hi;
     reg [15:0] data;
@@ -10,7 +17,8 @@ module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
     wire [1:0] cs_n={~a[10],a[10]};
     wire low_wr=write & (word_mode | ~hi);
     wire high_wr=write & (word_mode | hi);
-    wire [3:0] wr_n={~high_wr,~high_wr,~low_wr,~low_wr};
+    // Reversal within the byte exchanges the two physical nibble enables.
+    wire [3:0] wr_n=~({{2{high_wr}},{2{low_wr}}} & {2{~part[1],~part[0]}});
     wire [15:0] di_n,dout_n,logical_out;
     for (genvar n=0;n<8;n=n+1) begin: lanes
         assign di_n[7-n]=~data[n];
@@ -24,6 +32,7 @@ module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
     p1_ram array(clk,cs_n,service ? wr_n : 4'hf,xy,di_n,dout_n);
     always @(posedge clk) begin
         if (!pending && call) begin
+            part<=field;
             {a,write,word_mode,hi,data}<={addr,wr,wide,upper,bus};
             pending<=1;
         end else if (pending && call && !answered && ready) begin

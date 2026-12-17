@@ -58,9 +58,9 @@ module memory_cpu_check;
                 ready=0; pulse(); edges=edges+1;
                 pulse();
                 if (dut.drive_mask!==16'h00ff || (direct && dut.rso!==~rom[3]) || !pending || answered || edges!=expected ||
-                    {ram.a,ram.write,ram.hi}!=={addr,write,hi} ||
+                    {ram.lanes_bus.a,ram.lanes_bus.write,ram.lanes_bus.hi}!=={addr,write,hi} ||
                     mask(dut.rno)!==bmask || (dut.rno & bmask)!==before_data)
-                    $fatal(1,"call %d edge %d/%d addr %h/%h",i,edges,expected,ram.a,addr);
+                    $fatal(1,"call %d edge %d/%d addr %h/%h",i,edges,expected,ram.lanes_bus.a,addr);
                 ready=1; pulse();
                 if (!answered) $fatal(1,"no answer");
                 pulse();

@@ -351,8 +351,9 @@ cpu-vectors: cosim isa-profile build/accuracy/boundary
 	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
 	vvp build/accuracy/check
 
-cpu-accuracy-report: cpu-flags cpu-decimal cpu-decode-audit
+cpu-accuracy-report: cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
 	$(PYTHON) -m tools.accuracy_report
+	$(PYTHON) tools/circuit.py report
 
 .PHONY: cpu-flags cpu-decimal cpu-decode-audit
 build/accuracy/flags: cosim/flags.c $(MACHINE) $(CORE)/functional.c $(wildcard $(CORE)/*.h)
@@ -374,3 +375,26 @@ cpu-decimal: cpu-vectors build/accuracy/flags
 cpu-decode-audit: cosim build/accuracy/flags build/accuracy/boundary
 	build/accuracy/flags banks
 	$(PYTHON) tools/cpu_flags.py decode
+
+CIRCUIT = build/circuit
+.PHONY: circuit-tools
+circuit-tools:
+	mkdir -p $(CIRCUIT)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/circuit.c $(MACHINE) $(CORE)/screen.c -o $(CIRCUIT)/edge
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DREFERENCE -I$(CORE) cosim/circuit.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o $(CIRCUIT)/reference
+
+.PHONY: circuit-boot circuit-diff circuit-matrix circuit-memory circuit-dispatch circuit-io circuit-report
+circuit-boot circuit-diff circuit-matrix: circuit-tools functional trainer
+	$(PYTHON) tools/circuit.py $(subst circuit-,,$@) $(FIRMWARE)
+
+circuit-memory circuit-dispatch:
+	mkdir -p $(CIRCUIT)
+	iverilog -g2012 -Wall -s $(subst -,_,$@) -o $(CIRCUIT)/$@ rtl/ram.sv rtl/memory.sv rtl/p6.sv rtl/datapath.sv rtl/alu.sv cosim/circuit_check.sv
+	vvp $(CIRCUIT)/$@
+
+circuit-io: circuit-diff
+	iverilog -g2012 -Wall -s circuit_io -o $(CIRCUIT)/io cosim/circuit_check.sv
+	vvp $(CIRCUIT)/io +file=$(CIRCUIT)/p7.vec
+	vvp $(CIRCUIT)/io +file=$(CIRCUIT)/trainer.vec
+
+circuit-report: cpu-accuracy-report

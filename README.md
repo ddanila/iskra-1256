@@ -157,7 +157,8 @@ prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-work
 run `make compatibility FETCH=1` for the community listing, then add
 `RESTORED=1` to the check-browser command. The exporter checks the three
 session digests before including the corrections and sources.
-Run [the CPU comparison](docs/accuracy.md) with the same options.
+Run [the CPU comparison](docs/accuracy.md) with the same options. This includes
+[standalone circuit boots](docs/circuit-boot.md) and 78 startup trials.
 Copy `accuracy.json`, `bosgi.svg`, `island.tap`, `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
 the museum's `public/iskra-1256/` after committing the source and rebuilding.
 The JSON records revisions, keyboard and character maps, worked sessions

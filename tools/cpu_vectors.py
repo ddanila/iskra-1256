@@ -62,7 +62,10 @@ def check(line, group, session):
         d.update(a=0, w1=1, w2=b.request)
     elif op == 0x29:
         # External device reply is outside this CPU model.
-        d.update(a=end.a, inp=end.inp, w1=1, w2=0, request=end.request, armed=end.armed)
+        # Status zero can be an answered fault or a timeout. Only the
+        # external bus trace distinguishes these two for the boot comparison.
+        assert end.w1 or end.a == 0
+        d.update(a=end.a, inp=end.inp, w1=end.w1, w2=0, request=end.request, armed=end.armed)
     elif 44 <= op <= 47:
         take = (not b.w1, b.w1, b.w2, True)[op - 44]
         vector(3, 0, 0, take, 0)

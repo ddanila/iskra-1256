@@ -2,6 +2,10 @@
 
 static const char *reason(iskra_result r) {
   switch (r) {
+  case ISKRA_ROM_HOLE: return "ROM_hole";
+  case ISKRA_UNKNOWN_INPUT: return "unknown_input";
+  case ISKRA_UNLISTED: return "unlisted";
+  case ISKRA_IO_WAIT: return "io_wait";
   case ISKRA_BUDGET: return "budget";
   case ISKRA_BREAK: return "break";
   case ISKRA_NEED_CONDITION: return "P4_D5_condition";

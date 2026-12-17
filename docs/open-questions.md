@@ -80,7 +80,10 @@ addresses come from `make boot-progress` at the revisions named in the
 | 68 | Flag strobes | П3 D6/D11, П5 D34 | [Clocking W at 1804 aligns seven resets](flags.md) | Exact read clock phase unknown | Scope 232 and D14.1 |
 | 69 | Decimal W2 | 3.030.002 ТО pp. 41–42 | РгО2 copies W1 by §1.10 and all 73 loops agree | Physical correction timing | Trace IV.t2 into D10 |
 | 70 | Command return | 21F6 and 016B | JMP 21F8 has no observed fetch | Return or nonlocal dispatch | Trace command exits from 0183 |
-| 71 | Reset nibble store | П7 0168 D4 | Seven reads now lead through 18F7 | Low-nibble write controls missing | Trace П2 write enables and retained high half |
+| 71 | Reset nibble store | П7 0168 D4 | Seven reads now lead through 18F7 | Lane mask works in the boot profile | Trace П2 write enables and retained high half |
+| 72 | Indexed ROM | Trainer 0003, П6 AP and П3 | [30 and 26 reach both idle loops](circuit-boot.md) | Preset strobes and AP save path hypothetical | Probe M2, AP, page and УСП during dispatch |
+| 73 | Device service | П7 1854 and keyboard reselect | W1 tracks Ответ ВВ, four absent selections | Reply delay and key retention | Capture ВВ and request through reissued read |
+| 74 | Immediate Reset | Both 4 KiB images | 17 of 26 runs stop or exhaust the bound | Required initial RAM and peripheral state | Compare hardware Reset before and after cold initialization |
 
 ## One capture that would settle several rows
 
