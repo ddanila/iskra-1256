@@ -452,3 +452,30 @@ undocumented-deep: undocumented-sequences undocumented-formal undocumented
 .PHONY: p7-evidence
 p7-evidence:
 	$(PYTHON) -m tools.p7_evidence
+
+AUDIT = build/p7/audit
+$(AUDIT)/runner: cosim/p7_audit.c cosim/rally.h cosim/adc.h $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(AUDIT)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o $@
+
+AUDIT_JOBS ?= 6
+.PHONY: p7-audit-baseline p7-audit p7-audit-alternatives p7-audit-circuit p7-audit-report
+p7-audit-baseline: $(AUDIT)/runner functional browser
+	$(PYTHON) -m tools.p7_corpus
+	$(PYTHON) -m tools.p7_audit baseline --jobs $(AUDIT_JOBS)
+
+p7-audit: p7-audit-baseline
+	$(PYTHON) -m tools.p7_audit bits --jobs $(AUDIT_JOBS) $(if $(ADDRESS),--address $(ADDRESS)) $(if $(BIT),--bit $(BIT))
+
+p7-audit-alternatives: override ADDRESS =
+p7-audit-alternatives: override BIT =
+p7-audit-alternatives: p7-audit
+	$(PYTHON) -m tools.p7_audit alternatives --jobs $(AUDIT_JOBS)
+
+p7-audit-circuit: p7-audit-alternatives circuit-library-tools
+	$(PYTHON) -m tools.p7_audit circuit --jobs $(AUDIT_JOBS)
+
+p7-audit-report: p7-audit-circuit firmware-listings
+	$(PYTHON) -m tools.p7_report
+
+test: $(AUDIT)/runner

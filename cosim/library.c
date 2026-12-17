@@ -18,6 +18,8 @@ static uint8_t rom[32768],valid[32768];
 static iskra_screen screen;
 static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
+static bool printer=true;
+static unsigned entry;
 static unsigned retired,active,until_stop,limit,detail;
 static uint64_t digest=14695981039346656037ULL;
 static void mix(uint64_t value) {
@@ -96,7 +98,8 @@ static void run(unsigned kib) {
   m.ram_size=kib*1024;
   iskra_observation obs;
   m.observe=&obs;
-  m.printer=true;
+  m.printer=printer;
+  m.pc=entry;
   if(analog) m.adc=&adc;
   uint64_t last=0;
   while(retired<limit) {
@@ -115,7 +118,13 @@ static void run(unsigned kib) {
         memory_event(e.kind==ISKRA_RAM_WRITE,e.address,e.value,e.mask);
     }
     if(result==ISKRA_F_DISPLAY || result==ISKRA_F_PRINT) emit(m.output,result==ISKRA_F_PRINT);
-    else assert(result==ISKRA_F_STEP);
+    else if(result!=ISKRA_F_STEP) {
+      const char *why=result==ISKRA_F_HOLE ? "ROM_hole" :
+                      result==ISKRA_F_OPCODE ? "unlisted" :
+                      result==ISKRA_F_STACK ? "P6_D18_D21_unwritten" : "unexpected";
+      printf("S %u %04x %02x %s\n",retired,pc,pc<16384 ? rom[pc] : 0,why);
+      return;
+    }
     record(pc,m.pc,m.acc,m.sp,m.bank>>13,m.input,m.output,&m.keys,1+m.w1,1+m.w2,m.page);
   }
 }
@@ -131,7 +140,7 @@ static void reply(void) {
   if(p.device==5) {
     r.status=2;
     if(cmd==9) emit(p.output,false);
-  } else if(p.device==12) {
+  } else if(printer && p.device==12) {
     bool print=cmd>=8 && cmd<=10;
     r.status=(!cmd || cmd==4 || print) ? 2 : 0;
     if(print) emit(p.output,true);
@@ -158,10 +167,15 @@ static void run(unsigned kib) {
   assert(kib==4 || kib==8);
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
+  if(entry==256) reset(&m);
+  else if(entry) {
+    m.state.seq.page=entry>>8;
+    m.state.seq.ap.low=entry&255;
+  }
   iskra_state *s=&m.state;
   iskra_keyboard *k=&s->keyboard;
   fill(&s->ram,1); fill(&s->expansion,1);
-  unsigned pc=0,last=0;
+  unsigned pc=entry,last=0;
   bool polled=false;
   uint64_t ticks=0;
   while(retired<limit) {
@@ -208,19 +222,27 @@ static void run(unsigned kib) {
       if(s->regs.rgcm.known!=255) {printf("S %u %04x unknown_acc\n",retired,pc); return;}
       record(pc,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->seq.sp,
              s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value);
+      /* A guard can stop the next fetch before EV_CAPTURE. */
+      pc=iskra_machine_observe(&m).address;
     }
   }
 }
 #endif
 
 int main(int argc,char **argv) {
-  if(argc!=7 || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
+  if((argc!=7 && argc!=9) || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
+  if(argc==9) {
+    printer=atoi(argv[7]);
+    entry=atoi(argv[8]);
+    if(entry!=0 && entry!=256 && entry!=0x21f8) return 2;
+  }
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);
   if(analog) demo_adc(&adc);
   iskra_screen_init(&screen);
   unsigned kib=atoi(argv[4]);
   run(kib);
+  if(argc==9) printf("A %u %016" PRIx64 "\n",retired,digest);
   for(unsigned i=0;i<kib*1024;i++) {
     if(!(i%64)) printf("M %u %04x ",retired,i);
 #ifdef REFERENCE

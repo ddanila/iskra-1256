@@ -92,6 +92,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 80 | Control bypass | П2, П4 and П11 | Common clocks clear W0 and release drivers in the trial | Unmodeled contention and IRQ latency | Monitor W, AP and ВВ request during a pending keyboard request |
 | 81 | Speculative entry points | П7 and trainer | No stack-matched path to the 15 loose candidates | Unknown dispatch indexes, holes and stack wrap | Capture page, УСП and stack at the candidate callers |
 | 82 | A6 acquisition history | First read intermittent, second disconnected | [Both captures mirror D6](p7.md#evidence) | Location of cut, pin bias and integrity outside D6 | Obtain board photographs and independent repeated reads with verified address transitions |
+| 83 | Dispatch high bits | Mutations at 2140, 226C and 23F9 | [Out-of-image pages differ](p7-audit.md) | High bits and guard behavior | Trace П6 page inputs on a page operand above 3F |
+| 84 | Invalid decimal state | Mutations at 214D, 22C7 and 22F9 | Edge engine guards invalid inputs | Undefined digits in functional path | Capture correction and carry for invalid packed digits |
+| 85 | Command return | 21F8–21F9 | Only synthetic branch coverage | Required caller flags and natural reachability | Find a real return path through 016B |
 
 ## One capture that would settle several rows
 
