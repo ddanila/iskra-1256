@@ -36,7 +36,7 @@ describes the standard connections and slot assignments.
 | 40–5F | D19 К155РЕ22 | D16 output 2 |
 | 60–7F | D18 К155РЕ21 | D16 output 3 |
 
-The [estimated masks](https://github.com/ddanila/dac-emulation/blob/443e8cc7/machines/iskra1256/bosgi.h)
+The [estimated masks](https://github.com/ddanila/dac-emulation/blob/4a634bcc/machines/iskra1256/bosgi.h)
 use addresses 8 × slot + scanline, rows 1–7 from top to bottom. Row
 zero is unused. Pin 12 supplies the leftmost dot. The active-low data
 outputs share the first four columns. On 2.050.007, D2 accepts 4РС
@@ -45,7 +45,9 @@ through 1РС in parallel and 5РС serially, feeding D3.2.
 * **60 Ю** uses the matrix printed in [Лебедев, p. 154](https://www.computer-museum.ru/books/radio/mrb1152.pdf#page=155).
   From top to bottom the lit dot masks are 17 15 15 1D 15 15 17 hex.
   The two spaces at 20 and 7F are documented blanks.
-* **93 other slots** use approximations derived from DAC 1e829a1,
+* **2A, 31, 36, 3A** are photographic estimates for the asterisk,
+  one, six and colon. The six agrees with the previous approximation.
+* **89 other slots** use approximations derived from DAC 1e829a1,
   including redrawn ¤ and Ъ. The drawings establish a circuit. No
   authenticated chip dumps or complete dot tables have been located.
   Gold in the atlas marks changes against that earlier DAC release.
@@ -61,6 +63,25 @@ and at least 1 mm spacing as a guide. Twelve lines per cell, underline
 on line 10, brightness, color and glow are presentation choices.
 The museum reference is a nonworking machine, so its photos cannot
 calibrate lit phosphor. No simulated CRT oscillator drives CPU execution.
+
+## Working screens
+
+[Nzeemin, 24 November 2024](https://commons.wikimedia.org/wiki/File:Iskra_1256_computer_20241124.jpg)
+shows an error and a successful multiplication. Download the
+[3753 × 2933 original](https://upload.wikimedia.org/wikipedia/commons/7/76/Iskra_1256_computer_20241124.jpg)
+and run `python3 tools/bosgi_photo.py /path/to/Iskra_1256_computer_20241124.jpg`
+with Pillow installed. The script samples the green channel at 35
+manually registered centers per character. At these centers the darkest
+lit value is 228 and the brightest background value is 216. Threshold
+222 separates them. These readings depend on the assumed grid and are
+subject to bloom, perspective and lens distortion.
+
+[Sergei Frolov’s 2592 × 1944 close-up](https://commons.wikimedia.org/wiki/File:Soviet_made_computer_ISKRA-1256%27s_display_with_internal_interpreter_in_progress.JPG)
+shows all ten digits, Latin and Cyrillic text, arithmetic and an underline
+cursor. The [museum gallery](http://www.leningrad.su/museum/show_calc.php?n=438)
+includes a smaller copy of the same view. Both Commons photos display
+64352 free bytes. This does not establish that the hardware revisions
+match. Neither screen shows the entire repertoire.
 
 ## Verification
 

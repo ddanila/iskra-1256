@@ -7,7 +7,8 @@ from console import screen_text
 
 # Only these visible patterns changed from DAC 1e829a1. The old renderer
 # expanded DEL into '<7F>' in the text layer and clipped the following cells.
-OLD = {0x24: '4fke5u4', 0x5f: '000000v', 0x60: 'ijjrjji', 0x77: 'hhhllla',
+OLD = {0x2a: '0a4v4a0', 0x31: '4c4444e', 0x3a: '0040040',
+       0x24: '4fke5u4', 0x5f: '000000v', 0x60: 'ijjrjji', 0x77: 'hhhllla',
        0x7f: '1248421'}
 
 
@@ -36,7 +37,7 @@ def atlas():
                 yield f'<path fill="{color}" d="{path}"/>'
         yield '</g>'
     yield '''<text x="30" y="1030">Table 19 · 20 and 7F are spaces. Earlier 7F began with a literal &lt;.</text>
-<text x="30" y="1057">60 Ю · Лебедев, p. 154. Other visible matrices are estimates.</text>
+<text x="30" y="1057">60 Ю · Лебедев, p. 154. Photo estimates · * 1 6 : (Nzeemin). Other dots approximate.</text>
 <text x="30" y="1084">19 ♦ · game placeholder outside the ROM banks. No original ROM dump.</text>
 </svg>'''
 

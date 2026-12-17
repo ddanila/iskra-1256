@@ -72,7 +72,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 60 | [ЛУ table 12](logic-unit.md) | 3.030.002 ТО pp. 37, 44 | 45 claimed, 44 visible rows | Alias 39 unlisted | Compare decoder and another printing |
 | 61 | Latched arithmetic store | 3.030.002 ТО §1.5 | Page zero specified | Page zero directed test passes | Verify the page select signal on the circuit |
 | 62 | Decimal rounding | 3.030.002 ТО §1.10 | MSB selects rounding | Length and rounding vectors pass | Compare paired 35 and 36 vectors against the arithmetic circuit |
-| 63 | Character masks | 3.093.354 D16, D18–D20 | Ю and spaces documented | 93 shapes approximate | Obtain chip reads or printed dot matrices |
+| 63 | Character masks | 3.093.354 D16, D18–D20 | Ю and spaces documented | 4 photo estimates, 89 other approximations | Obtain chip reads or printed dot matrices |
 | 64 | Scan and cursor | 2.050.007 D2 and D3.2, 3.093.353 | Logical serialization tested | Pitch and cursor timing approximate | Measure Д15 test 6 on an operating CRT |
 | 65 | Display variant | 5.104.144 Э3 | Second interconnect listed on -01 | Installed variant and commands unknown | Seek 5.282.360 and 5.104.144 ТО |
 
