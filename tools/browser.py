@@ -57,6 +57,7 @@ subprocess.run(
         machine,
         ROOT / "cosim/browser.c",
         machine / "functional.c",
+        machine / "assembly.c",
         machine / "keyboard.c",
         machine / "screen.c",
         "-o",
@@ -211,6 +212,8 @@ data = dict(
     sha256=hashlib.sha256(wasm.read_bytes()).hexdigest(),
     experimental=mask.count(2),
     unresolved=mask.count(0),
+    assembly=[dict(id=f.stem, source=f.read_text(), mode="overlay" if f.stem=="08-p7" else "standalone")
+              for f in sorted((ROOT / "examples/assembly").glob("*.asm"))],
     keys=KEYS,
     screenGlyphs=[screen_text(bytes([i])) for i in range(128)],
     glyphs=[display(bytes([i])) for i in range(256)],

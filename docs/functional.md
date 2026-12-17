@@ -55,7 +55,7 @@ The [museum archive](museum.md) contains the figures in 681.pdf, scans
 `make functional` exports a guarded pair under `build/functional/`.
 `p7.bin` is meaningful only with `valid.bin`. A validity byte of 1
 identifies one of 15,872 surviving bytes under the [A6-low hypothesis](p7.md).
-A 2 identifies one of 455 experimental bytes in [the fragment map](../tools/functional.py).
+A 2 identifies one of 455 experimental bytes in [the assembly source](../firmware/p7.asm).
 Zero marks one of 57 unknowns. The core stops on unknown opcode, operand,
 table and dispatch reads. Never program this experimental image into a PROM.
 The archived reads and sparse HEX exports remain unchanged.

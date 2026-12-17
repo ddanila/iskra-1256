@@ -1,3 +1,4 @@
+#include "isa.h"
 /* Native functional runner. stdin accepts 007-30 hex contacts. A suffix
  * +N presses ОСТАН after N displayed bytes following this contact.
  * stdout contains only bytes the firmware sent to device 5, command 9. */
@@ -106,6 +107,11 @@ int main(int argc, char **argv) {
   unsigned emitted = 0;
   bool stopping = false;
   const bool trainer = getenv("ISKRA_TRAINER") != NULL;
+  const char *flow_path = getenv("ISKRA_FLOW");
+  FILE *flow = flow_path ? fopen(flow_path, "a") : NULL;
+  static unsigned char roles[16384];
+  unsigned char *edges = flow ? calloc(16384, 2048) : NULL;
+  if (flow_path && (!flow || !edges)) return 2;
   const char *profile = getenv("ISKRA_PROFILE");
   static uint64_t counts[256][256];
   uint64_t last_poll = 0;
@@ -118,7 +124,7 @@ int main(int argc, char **argv) {
       stopping = false;
     }
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
-    else if (trace || stopping || profile) {
+    else if (trace || stopping || profile || flow) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -130,6 +136,18 @@ int main(int argc, char **argv) {
       unsigned pc = m.pc, acc = m.acc, page = m.page, address = m.address;
       bool w1 = m.w1, w2 = m.w2;
       result = iskra_functional_step(&m);
+      if (flow && m.instructions != before) {
+        unsigned op = rom[pc];
+        roles[pc] |= 1;
+        if (iskra_operand(op) || op == I_DISPATCH) roles[iskra_next(pc, 1)] |= 2;
+        if (op == I_TABLE) roles[(pc & 0x3f00) | acc] |= 4;
+        if (op == I_DISPATCH) roles[iskra_next(pc, 2 + acc)] |= 4;
+        if (m.pc < 16384 && (op < I_XOR || op == I_RET || (op >= I_BNW1 && op <= I_DISPATCH))) {
+          unsigned index = pc * 2048 + m.pc / 8, flag = 1u << (m.pc & 7);
+          if (!(edges[index] & flag)) fprintf(flow,"E %u %u\n",pc,m.pc);
+          edges[index] |= flag;
+        }
+      }
       if (profile && m.instructions != before) {
         unsigned op = rom[pc], detail = 0;
         if (op < 0x20 || op == 0x3b) detail = (pc ^ m.pc) >> 13;
@@ -198,6 +216,12 @@ int main(int argc, char **argv) {
       fprintf(stderr,"%02x",m.ram[i]);
     }
     fputc('\n',stderr);
+  }
+  if (flow) {
+    for (unsigned i=0; i<16384; i++)
+      if (roles[i]) fprintf(flow,"R %u %u\n",i,roles[i]);
+    free(edges);
+    if (fclose(flow)) return 2;
   }
   if (profile && !status) {
     FILE *f = fopen(profile, "w");

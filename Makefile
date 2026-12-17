@@ -294,8 +294,9 @@ browser: build/bosgi/reference
 	$(PYTHON) tools/browser.py "$(WASI_CC)" $(if $(filter 1,$(RESTORED)),--restored)
 
 .PHONY: check-browser
-check-browser: browser compatibility build/bosgi/reference
+check-browser: asm-test trainer browser compatibility build/bosgi/reference
 	node tools/check-browser.mjs
+	node tools/check-lab.mjs
 
 .PHONY: p7-coverage
 p7-coverage: compatibility-report
@@ -320,3 +321,16 @@ bosgi: build/bosgi/reference
 	$< vectors > build/bosgi/vectors.hex
 	iverilog -g2012 -Wall -s bosgi_check -o build/bosgi/check.vvp rtl/bosgi.sv cosim/bosgi_check.sv
 	vvp build/bosgi/check.vvp
+
+.PHONY: assembler disassemble firmware-listings asm-test
+assembler: build/asm/assembler
+build/asm/assembler: cosim/assembler.c $(CORE)/assembly.c $(CORE)/assembly.h $(CORE)/isa.h
+	mkdir -p build/asm
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/assembly.c -o $@
+	$@ --isa >build/asm/isa.tsv
+functional browser: assembler
+disassemble firmware-listings: isa-profile
+	$(PYTHON) tools/assembler.py firmware
+test: asm-test
+asm-test: assembler
+	$(PYTHON) tools/assembler.py test

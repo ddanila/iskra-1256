@@ -53,6 +53,7 @@ def measure(item, trainer):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "counts"
         env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+        env["ISKRA_FLOW"] = str(OUT / ("trainer.flow" if trainer else "p7.flow"))
         env.update(ISKRA_LONG_RUN="1", ISKRA_PROFILE=str(path), ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),
                    ISKRA_PRINTER=str(path.with_suffix(".paper")))
         if trainer:
@@ -84,6 +85,8 @@ def main():
     prepare()
     data = json.loads((BUILD / "browser/machine.json").read_text())
     OUT.mkdir(exist_ok=True)
+    for name in ("trainer.flow", "p7.flow"):
+        (OUT / name).write_bytes(b"")
     by_group = {k: Counter() for k in ("П7", "FORTRAN IV", "ALGOL 60", "trainer")}
     sessions = {}
     for bank in (data, data["trainer"]):

@@ -141,3 +141,5 @@ EXPORT(advance) int advance(int code, unsigned stop_after) {
   while (result == 1) result = slice(-3, 0);
   return result;
 }
+
+#include "lab.h"

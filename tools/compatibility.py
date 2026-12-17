@@ -14,10 +14,10 @@ from urllib.request import urlopen
 
 if __package__:
     from .console import command, display, encode, screen_text
-    from .functional import ROOT, FRAGMENTS, image
+    from .functional import ROOT, fragments, image
 else:
     from console import command, display, encode, screen_text
-    from functional import ROOT, FRAGMENTS, image
+    from functional import ROOT, fragments, image
 
 OUT = ROOT / "build/compatibility"
 SW = ROOT / "software"
@@ -734,8 +734,8 @@ def coverage_report(results):
         "| Fragment | Read | Programs |",
         "|---|---:|---|",
     ]
-    for start, hex_data in sorted(FRAGMENTS.items()):
-        addresses = [f"{start + i:04x}" for i in range(len(bytes.fromhex(hex_data)))]
+    for start, length in sorted(fragments().items()):
+        addresses = [f"{start + i:04x}" for i in range(length)]
         names = sorted({n for a in addresses for n in read_by.get(a, [])})
         mark = (
             " (provisional return)"

@@ -161,3 +161,7 @@ Copy `bosgi.svg`, `island.tap`, `iskra.wasm`, `machine.json` and `NOTICE.txt` fr
 the museum's `public/iskra-1256/` after committing the source and rebuilding.
 The JSON records revisions, keyboard and character maps, worked sessions
 and the module digest. The generated header stays local.
+
+## Machine code
+
+[Assemble, disassemble and debug both firmware images](docs/assembly.md).
