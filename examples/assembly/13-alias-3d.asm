@@ -1,7 +1,10 @@
 ; Experimental BCDADD.3D
-ADDI $59
-ST [0]
-ADDI $73
-ST [16]
-BCDADD.3D
-done: JMP done
+.var left[8] = 0
+.var right[8] = $10
+    ADDI     $59
+    ST       [left]
+    ADDI     $73
+    ST       [right]
+    BCDADD.3D
+done:
+    JMP      done

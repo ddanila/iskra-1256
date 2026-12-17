@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { project, formatted, format, disassemble } from "./toolchain.mjs";
+import { native } from "./asm-native.mjs";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const isa = JSON.parse(
+  execFileSync("python3", [
+    "-c",
+    "from tools.assembler import isa; import json;print(json.dumps(isa()))",
+  ]),
+);
+const build = (source, files = {}, options = {}) => {
+  const opts = {
+    lint: true,
+    multiple: true,
+    instructions: isa.map((i) => i.name),
+    ...options,
+  };
+  return project(
+    "main.asm",
+    (name) => (name === "main.asm" ? source : files[name]),
+    (s) => native(s, opts),
+    opts,
+  );
+};
+const codes = (...args) => build(...args).issues.map((i) => i.code);
+const yes = (code, ...args) =>
+  assert.ok(codes(...args).includes(code), args[0]);
+const example = readFileSync("firmware/p7.asm", "utf8");
+assert.equal(formatted("p7.asm", () => example, native).formatted, example);
+for (const line of [
+  '.include "../bad"',
+  '.include "/bad"',
+  '.include "main.asm"',
+  ".repeat 20000\n.endrepeat",
+  ".macro m\n m\n.endmacro\nm",
+  ".if 1\nADD B0",
+  ".repeat 2\n.endif",
+  ".macro RET\n.endmacro",
+])
+  yes("E1001", line);
+yes("E1001", '.include "a/b.inc"', { "a/b.inc": '.include "../main.asm"' });
+const main = '.include "lib/a.inc"\nstart:\nFOO 10, 4\nFOO 42, 3';
+const files = {
+  "lib/a.inc":
+    '.include "b.inc"\n.macro foo value, step\n.local: ADDI value\nADDK step\nBW1 .local\n.endmacro',
+  "lib/b.inc": ".equ OK, 2",
+};
+const res = build(main, files);
+assert.deepEqual(
+  res.bytes.slice(0, 10),
+  [35, 10, 111, 45, 0, 35, 42, 110, 45, 5],
+);
+assert.equal(res.rows[2].via[0].line, 3);
+assert.equal(res.rows[2].file, "lib/a.inc");
+const invalid = build(main.replace("10, 4", "10, 6"), files);
+assert.equal(invalid.issues[0].line, 4);
+assert.equal(invalid.issues[0].via[0].line, 3);
+assert.deepEqual(codes("ADDI 256\nJMP missing"), ["E2000", "E2001"]);
+yes("E2103", "JMP there\n.org $100\nthere: RET");
+yes("E2104", "CALL $2000");
+yes("E2200", ".ram $30,$31\n.var a,2\n.var b");
+yes("E2001", ".equ a,b\n.equ b,a");
+yes("W100", ".equ unused,1");
+assert.deepEqual(codes("; lint-disable W100\n.equ unused,1"), []);
+yes("W201", "JMP 1");
+yes("W202", "JMP done\nADDI 2\ndone: JMP done");
+yes("W203", "start: CALL start");
+yes("W204", "ADD B0\n.hole 1");
+yes("W205", ".org $FF\nADDI 1", {}, { wrap: true });
+yes("W206", "BW1 target\nBANK\ntarget: CALL remote\n.org $2100\nremote: RET");
+yes("W301", "RET", {}, { overlay: true });
+const base = { bytes: [0], kind: [1] };
+yes("W302", "RET", {}, { overlay: true, base });
+yes("E3002", ".expect $00,1\nRET", {}, { overlay: true, base });
+const assembly =
+  ".equ VALUE,0b10 << 2\n.if VALUE == 8\n.repeat 2\n.byte VALUE | 1\n.endrepeat\n.else\n.byte 5\n.endif";
+assert.deepEqual(build(assembly).bytes.slice(0, 2), [9, 9]);
+assert.deepEqual(codes(assembly), []);
+const messy = "  start:  addi  ';'  ; пример\n\n\ndone:jmp done";
+const tidy = formatted("main.asm", () => messy, native);
+assert.equal(
+  tidy.formatted,
+  "start:\n    ADDI     ';'  ; пример\n\ndone:\n    JMP      done\n",
+);
+assert.equal(format(tidy.formatted), tidy.formatted);
+assert.equal(
+  formatted("main.asm", () => ".var bad", native).formatted,
+  undefined,
+);
+for (const src of [
+  "BANK\nCALL foo\ndone: JMP done\n.org $2100\nfoo: RET",
+  ".reg ptr,A0\n.var buf[3]=$F0\nADD [ptr]\nST [buf+2]\nJMP 0",
+  "BW1 join\nBANK\njoin: CALL13 7\nRET\n.org 7\nRET\n.org $2007\nRET",
+  ".org $FF\nADDI 4",
+  ".byte $33,$38,$40,$2B\n.hole 4\n.kind 2\nRET",
+]) {
+  const a = build(src, {}, { wrap: true });
+  const rec = disassemble(a.bytes, a.kind, isa, a);
+  const b = native(rec.source);
+  assert.deepEqual(b.bytes, a.bytes);
+  assert.deepEqual(b.kind, a.kind);
+  if (src.includes("foo")) assert.match(rec.source, /CALL FOO/);
+  if (src.includes("ptr")) assert.match(rec.source, /ST \[BUF \+ 2\]/);
+  if (src.includes("join")) assert.match(rec.source, /CALL13 \$0007/);
+}
+console.log(
+  "Scoped project expansion, diagnostics, formatting and symbolic recovery passed",
+);
+for (const match of readFileSync("docs/assembly.md", "utf8").matchAll(
+  /```asm\n([\s\S]*?)```/g,
+)) {
+  const result = build(match[1], {
+    "lib/crt.inc": readFileSync("examples/assembly/lib/crt.inc", "utf8"),
+  });
+  assert.deepEqual(result.issues, []);
+}

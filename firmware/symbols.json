@@ -1,0 +1,28 @@
+{
+  "p7": {
+    "0000": ["power_on", "observed", "Cold start in circuit boot"],
+    "0100": ["reset_line", "observed", "Reset vector in circuit boot"],
+    "1120": ["decimal_loop", "observed", "Flags study, BCD subtraction at 1125"],
+    "183A": ["keyboard_poll", "observed", "POLL and BW2 at 183A–183B"],
+    "184B": ["key_ready", "observed", "Taken keyboard branch from 183B"],
+    "2040": ["binary_format", "hypothesis", "П7 reconstruction, F02 selector"],
+    "216A": ["copy_tail", "hypothesis", "П7 reconstruction, editor and power-on path"],
+    "21E2": ["warm_prompt", "hypothesis", "П7 reconstructed warm prompt"],
+    "21E5": ["next_statement", "hypothesis", "П7 reconstructed statement path"],
+    "3600": ["tape_entry_3600", "inferred", "Media study, call from 20DE"],
+    "3F00": ["tape_entry_3f00", "inferred", "Media study, call from 20E0"],
+    "3677": ["tape_entry_3677", "inferred", "Media study, call from 20E4"],
+    "3F7E": ["tape_entry_3f7e", "inferred", "Media study, call from 20E6"]
+  },
+  "trainer": {
+    "0000": ["power_on", "observed", "Trainer cold start in circuit boot"],
+    "0003": ["boot_dispatch", "observed", "Inline table byte at 0005 selects 1640"],
+    "0100": ["reset_line", "observed", "Trainer reset vector"],
+    "079C": ["decimal_loop", "observed", "Flags study, BCD subtraction at 07A1"],
+    "0C00": ["read_keyboard", "inferred", "Called from 0F25, device 1 input through B1"],
+    "0C12": ["select_crt", "inferred", "Device 5 selection at 0C14 and 0C1F"],
+    "0F10": ["keyboard_poll", "observed", "Trainer five-instruction polling loop"],
+    "0F25": ["key_ready", "observed", "Taken branch at 0F11 calls 0C00"],
+    "1640": ["boot_entry", "observed", "Boot dispatch destination calls 1607"]
+  }
+}

@@ -181,7 +181,15 @@ and the module digest. The generated header stays local.
 
 ## Machine code
 
-[Assemble, disassemble and debug both firmware images](docs/assembly.md).
+[Write your first program](docs/assembly.md) · [Instruction reference](docs/assembly-reference.md) · [Open the lab](https://ddanila.github.io/dac/iskra-1256.html?lesson=02-count#machine-code)
+
+Use `make asm-test` to check the native tools and `make check-browser`
+with the WASI compiler to compare the 19 lessons. Run
+`.venv/bin/python -m pip install Markdown` and `make asm-reference` to
+regenerate the opcode tables and the printable DAC guide. The browser
+export supplies `iskra-toolchain.js` and the firmware listings supply
+`iskra-flow.json` for DAC’s worker. Keep both with the corresponding
+Wasm build and manifest.
 
 [Four photographed game listings and restoration notes](docs/games.md)
 cover Очко, table tennis, Питон и мыши and Тараканьи бега.

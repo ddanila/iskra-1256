@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from assembler import isa, project, reviewed
 from compatibility import BOTTLES, cases
 from workbook import DIGEST
 import trainer
@@ -228,7 +229,29 @@ for case in cases():
             entry["inputs"] = [s.split(" ~")[0] for s in lines[cut:]]
     programs.append(entry)
 
+
+
+def lesson(path):
+    experimental = "alias" in path.stem
+    result = project(path, experimental=experimental)
+    if result["issues"]:
+        raise ValueError((path, result["issues"]))
+    return {
+        "id": path.stem,
+        "experimental": experimental,
+        "source": path.read_text(),
+        "files": {name: (path.parent / name).read_text() for name in result["dependencies"]},
+        "mode": "overlay" if result["expected"] else "standalone",
+    }
+
+
+(out / "iskra-toolchain.js").write_text(
+    "// Exported by Iskra tools/browser.py from tools/toolchain.mjs. Edit upstream.\n"
+    + (ROOT / "tools/toolchain.mjs").read_text()
+)
 data = dict(
+    instructions=isa(),
+    firmwareSymbols={name: reviewed(name) for name in ("p7", "trainer")},
     research=revision(ROOT),
     core=revision(core),
     hardware=revision(hw),
@@ -236,8 +259,7 @@ data = dict(
     sha256=hashlib.sha256(wasm.read_bytes()).hexdigest(),
     experimental=mask.count(2),
     unresolved=mask.count(0),
-    assembly=[dict(id=f.stem, experimental="alias" in f.stem, source=f.read_text(), mode="overlay" if f.stem=="08-p7" else "standalone")
-              for f in sorted((ROOT / "examples/assembly").glob("*.asm"))],
+    assembly=[lesson(f) for f in sorted((ROOT / "examples/assembly").glob("*.asm"))],
     keys=KEYS,
     screenGlyphs=[screen_text(bytes([i])) for i in range(128)],
     glyphs=[display(bytes([i])) for i in range(256)],

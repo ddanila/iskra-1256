@@ -1,12 +1,12 @@
 """Experimental, guarded П7 reconstruction and native console."""
-from pathlib import Path
 import sys
+
 if __package__:
     from .assembler import assemble
-    from .p7 import ROOT, DUMPS, SIZE, sparse
+    from .p7 import DUMPS, ROOT, SIZE, sparse
 else:
     from assembler import assemble
-    from p7 import ROOT, DUMPS, SIZE, sparse
+    from p7 import DUMPS, ROOT, SIZE, sparse
 
 OUT = ROOT / "build/functional"
 
@@ -14,19 +14,11 @@ SOURCE = ROOT / "firmware/p7.asm"
 
 
 def fragments():
-    source = SOURCE.read_text()
-    _, _, lines, expected, _ = assemble(source)
+    layout = {}
+    _, _, _, expected, _ = assemble(SOURCE.read_text(), layout=layout)
     lengths = {}
-    starts = {}
-    for i, line in enumerate(source.splitlines(), 1):
-        if line.startswith(".org "):
-            start = int(line.split()[1][1:], 16)
-            lengths[start] = 0
-        if lengths:
-            starts[i] = start
-    for pc, line in lines.items():
-        if pc not in expected:
-            lengths[starts[line]] += 1
+    for pc, (origin, _) in layout.items():
+        lengths[origin] = lengths.get(origin, 0) + (pc not in expected)
     return lengths
 
 

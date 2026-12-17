@@ -1,80 +1,236 @@
-# Iskra-1256 machine code
+# Iskra-1256 assembly
 
-The shared C assembler and instruction decoder live in dac-emulation under
-`machines/iskra1256`. The functional CPU executes their opcode families.
-The hardware circuit decoder stays separate. The independent transcription
-of 3.030.002 ТО, printed p. 44 table 12, is in tools/logic_manual.py.
-`make assembler` emits build/asm/isa.tsv with the 44 families expanded into
-244 documented bytes, addressing forms, effects and manual times in µs.
-The times are reference values. The functional CPU counts instructions.
-The CPU accepts six [experimental aliases](undocumented.md) by default.
-Listings preserve their raw bytes. Pass `--experimental` to assemble or
-disassemble RET.33, PAGE.37, DISPATCH.38, BANK.39, BCDADD.3D and
-BCDSUB.3E. A question mark marks inferred Soviet labels. DISPATCH.38
-takes a page operand from 00 to 3F. Example programs 09–14 each use
-one alias. Selecting one in DAC enables **Experimental mnemonics**.
-Assemble and load to apply a change to this checkbox.
+Write a program, inspect the ROM it generates and step through the machine one instruction at a time. The same C assembler runs on the command line and in the [DAC machine code lab](https://ddanila.github.io/dac/iskra-1256.html#machine-code).
 
-## Reproduce
+**Learn** · [First program](#first-program) · [Machine](#machine) · [Language](#language) · [RAM](#ram) · [Projects](#projects)
+
+**Look up** · [Instructions](#instructions) · [Firmware](#firmware) · [Diagnostics](#diagnostics) · [Debugger](#debugger)
+
+## First program
+
+[Open Count to ten in the lab](https://ddanila.github.io/dac/iskra-1256.html?lesson=02-count#machine-code). Press **Run**. Execution stops before the instruction at `done`. The watch for `COUNTER` should read `0A` at RAM address `0020`.
+
+```asm
+.reg counter, B0
+.equ LIMIT, 10
+
+start:
+.loop:
+    ADD      counter
+    ADDK.ST  1
+    ADD      counter
+    XORI     LIMIT
+    BNW1     .loop
+done:
+    JMP      done
+```
+
+The lab starts with zero-filled RAM and a clear accumulator. The first ADD selects the cell. ADDK.ST adds one, stores into that cell and clears ACC. Reading the cell again lets XORI compare it with LIMIT. A zero result sets W1. The conditional branch clears ACC on both paths. The final self-jump gives the debugger a stable stopping point.
+
+Change LIMIT to 12, press **Assemble & load**, then **Run**. The result should now be `0C`. Loading starts a fresh machine. Editing alone leaves the previous one intact.
+
+### Command line
+
+Use a checkout with the pinned submodules, Make, a C11 compiler, Python 3.9+ and Node.js 20+. Run from the research repository root. The command builds the native encoder on demand.
 
 ```sh
-make asm-test
-python3 tools/assembler.py assemble examples/assembly/11-alias-38.asm --experimental -o build/asm/dispatch
-python3 tools/assembler.py assemble examples/assembly/03-hello.asm -o build/asm/hello
-python3 tools/assembler.py disassemble build/asm/hello.bin --valid build/asm/hello.valid -o build/asm/read
+git submodule update --init --recursive
+make assembler
+python3 tools/assembler.py lint examples/assembly/02-count.asm --strict
+python3 tools/assembler.py assemble examples/assembly/02-count.asm -o build/asm/count
+python3 tools/assembler.py symbols examples/assembly/02-count.asm
+python3 tools/assembler.py xref examples/assembly/02-count.asm --json
+```
+
+The output prefix gives you a 16 KiB `.bin`, matching `.valid` byte map, annotated `.lst`, versioned `.map.json` and `.xref.json`. Keep the first two together. A zero at an unknown ROM address must still trap.
+
+## Machine
+
+The CPU fetches instructions from ROM. RAM stores data. Numbers below are hexadecimal.
+
+```text
+ROM reader offsets                    RAM addresses
+0000 ─ power on                       0000 ─ decimal workspace
+0100 ─ reset                          0018 ─ A0 … A7
+       bank 0                         0020 ─ B0 … BF
+2000 ─ bank 1                         0030 ─ other page-zero cells
+                                      0100 ─ paged access via [An]
+3FFF ─ last ROM byte                  0FFF ─ end of 4 KiB
+```
+
+The 8-bit accumulator ACC, two flags W1 and W2, RAM page register and ROM call-bank latch are separate. Arithmetic uses W1 for the low half and W2 for the whole byte. Logical operations set W1 for zero. See the [flag study](flags.md) for the limits of the hardware evidence.
+
+| Transfer | Rule |
+|---|---|
+| JMP, BW1, BNW1, BW2 | The target and opcode share the same 256-byte ROM page. A numeric byte can denote the offset. A label denotes a full reader address. |
+| CALL target | Push the next PC onto the 16-entry return stack. The bank latch supplies target bit 13. |
+| BANK | Select the half opposite the instruction’s physical half. Consecutive BANK instructions in that half select the same bank. |
+| RET | Pop the return address and restore the bank from it. |
+| CALL13 value | Encode the low 13 bits explicitly when the bank is intentionally left to the running machine. |
+| TABLE | Fetch a byte from the current ROM page indexed by ACC. |
+| DISPATCH page | Use ACC to index the table immediately after the instruction. Combine the table byte with the supplied six-bit page. |
+
+Sequential fetch wraps within the page. A two-byte instruction beginning at offset FF needs `--wrap`. Its operand occupies offset 00 on that page. Overlap is always an error. For a different page, move the destination or deliberately design a subroutine or dispatch. The assembler never inserts transfers or changes timing.
+
+[Try a cross-bank call](https://ddanila.github.io/dac/iskra-1256.html?lesson=19-symbols#machine-code). Step through BANK, CALL and RET and watch BANK, PC and the stack.
+
+## Language
+
+Names use ASCII letters, digits and underscores, beginning with a letter or underscore. Dots separate name components. Names are case insensitive. A name can contain up to 47 characters after qualification. A semicolon begins a comment. UTF-8 comments are preserved.
+
+`start:` defines a global label. `.again:` defines a local under the preceding global label. Reference it as `.again` in that scope or `start.again` elsewhere. Labels and constants can refer forward. Layout sizes and addresses must be known when used. Define register aliases before their first use.
+
+| Expression | Meaning |
+|---|---|
+| `42`, `$2A`, `0o52`, `0b101010`, `'*'` | Five representations of the same byte. Character literals contain one printable ASCII character. |
+| `$` | Current ROM output address |
+| `lo(x)`, `hi(x)` | Low byte and next byte |
+| `page(x)`, `bank(x)` | Bits 8–15 and ROM bit 13 |
+| `sizeof(name)` | Declared byte count, one for scalar symbols |
+| `(x + 1) * 2` | Checked signed 32-bit arithmetic with integer division |
+
+From highest to lowest precedence, use parentheses and functions, unary minus and complement, multiplication/division/remainder, addition/subtraction, shifts, ordered comparisons, equality, bitwise AND, XOR and OR. Operators are `- ~`, `* / %`, `+ -`, `<< >>`, `< <= > >=`, `== !=`, `&`, `^` and `|`. Comparisons return zero or one.
+
+| Directive | Effect |
+|---|---|
+| `.equ LIMIT, 10` | Define a constant |
+| `.org $2100` | Move output and set the assumed call bank from the address |
+| `.bank 1` | Declare the expected latch at a join. Emits no instruction. |
+| `.byte lo(first), lo(second)` | Emit literal bytes |
+| `.fill 8, $FF` | Emit eight known bytes |
+| `.hole 8` | Reserve eight unknown ROM locations |
+| `.assert sizeof(samples) == 4` | Fail if the expression is zero |
+| `.kind 1` or `.kind 2` | Mark ordinary or reconstructed output |
+| `.expect $2080, $0D` | Require an existing base byte before applying an overlay |
+
+## RAM
+
+[Try the array lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=15-variables#machine-code). Allocation does not write RAM or emit startup instructions.
+
+```asm
+.ram $40, $7F
+.var samples, 4
+.var result = $42
+
+start:
+    ADDI     42
+    ST       [samples + 3]
+    ADD      [samples + sizeof(samples) - 1]
+    ST       [result]
+done:
+    JMP      done
+```
+
+Fixed allocations take priority even when declared later. The allocator tries addresses in ascending order in the current inclusive range. Here the four-byte array cannot fit below `result`, so it occupies `$43–$46`. Each subsequent variable uses the first free contiguous space large enough for it. A new `.ram` directive changes the active range.
+
+| Declaration | Use |
+|---|---|
+| `.reg count, B0` | `ADD count` selects physical register B0 |
+| `.reg ptr, A2` | `ADD [ptr]` reads through A2 and the current RAM page |
+| `.var total = $42` | `ST [total]` addresses a fixed byte directly |
+| `.var table[16] = $80` | `ADD [table + 5]` reads a fixed array element |
+| `.var scratch` | Reserve a single byte in the active range |
+| `.var scratch, 8` | Reserve eight contiguous bytes |
+
+Direct byte addresses must fit in page zero. Only A registers support indirection. A register and indirect forms support nibble selection where the instruction table specifies it. ADD and ST have direct forms. SUB has no direct form.
+
+Automatic allocation below `$30` requires explicit `.ram $00, $2F, workspace` acknowledgement. Fixed declarations can intentionally name hardware work cells. The allocator cannot infer scratch space used by stock firmware. Review any overlay against the firmware first.
+
+[Try paged RAM](https://ddanila.github.io/dac/iskra-1256.html?lesson=18-page#machine-code). To write `$0123`, store `lo(destination)` into A2, load `page(destination)` into ACC, execute PAGE, then use `ST [A2]`. The command-line flag `--kib` accepts 4, 8, 16, 32 or 64. The DAC lab uses 4 KiB.
+
+## Projects
+
+[Try a macro](https://ddanila.github.io/dac/iskra-1256.html?lesson=16-macros#machine-code) or [open a two-file CRT program](https://ddanila.github.io/dac/iskra-1256.html?lesson=17-library#machine-code).
+
+```asm
+.macro send character
+    ADDI     character
+    CALL     put
+.endmacro
+
+.equ STARS, 3
+start:
+    ADDI     5
+    XCHG
+    IO
+    ANDI     0
+.if STARS > 0
+.repeat STARS
+    SEND     '*'
+.endrepeat
+.else
+    SEND     '-'
+.endif
+done:
+    JMP      done
+
+.include "lib/crt.inc"
+```
+
+Save the example beside the [lib directory](../examples/assembly/lib/crt.inc). A macro takes comma-separated arguments and substitutes whole parameter tokens. Parenthesize expression arguments when needed. Declare the macro before calling it. Put a label on its own line before a call. Local labels in each expansion get unique names. Use a global routine label before a local loop.
+
+Includes are relative to the importing file and must stay within the entry file’s directory tree. Conditional and repeat counts use previously defined constants. Cyclic includes, recursive macros, expansion beyond 32 nesting levels and projects of 1 MiB or more are rejected. The browser workspace uses `main.asm` as its entry and a JSON object mapping relative names to source text for **Save project**.
+
+## Instructions
+
+Use the [instruction tables](assembly-reference.md) to look up all 44 documented families, covering 244 byte encodings. Each row gives the ASCII spelling, Soviet equivalent, addressing form, effect and nominal time from 3.030.002 ТО. The functional CPU counts instructions. The timings are reference values.
+
+The CPU accepts six [experimental aliases](undocumented.md). Default disassembly preserves them as raw bytes. Pass `--experimental` or tick **Experimental mnemonics** to use their names. The remaining six encodings stay guarded.
+
+## Firmware
+
+Recover a symbolic program with its source map.
+
+```sh
+python3 tools/assembler.py disassemble build/asm/count.bin --valid build/asm/count.valid --symbols build/asm/count.map.json -o build/asm/read
+python3 tools/assembler.py assemble build/asm/read.asm -o build/asm/rebuilt
+cmp build/asm/count.bin build/asm/rebuilt.bin
+cmp build/asm/count.valid build/asm/rebuilt.valid
+```
+
+The disassembler uses the supplied instruction starts, names, registers and variable locations. A binary alone cannot recover comments, macro boundaries or original identifier names. The generated cross-reference file lists control transfers. Supply `--firmware p7` or `--firmware trainer` for [reviewed names](../firmware/symbols.json) and `--flow` for measured roles and transfers.
+
+With the project environment and WASI SDK installed, run the full catalog profiler and round-trip checks.
+
+```sh
 make firmware-listings RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 make check-browser RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 ```
 
-Use a local WASI SDK compiler path. Firmware listings run the catalog profiler.
-build/asm/{p7,trainer,sparse}.asm are rebuildable sources. The corresponding
-.bin and .valid files must match all 16,384 bytes of each input pair.
-.map.json records symbols and source lines. .lst shows bytes, addresses,
-provenance, ASCII and Soviet notation. Retain the validity map with a binary.
-Zero-filled holes must trap. The generated images stay outside Git.
+Inspect `build/asm/p7.asm`, `trainer.asm` and `sparse.asm`. The first two use execution profiles. Sparse П7 uses static analysis. A generated L label identifies an address. Executed and inferred instructions are distinguished. Conflicting uses, tables, wrapped operands and unclassified bytes remain literal. Ambiguous banked calls keep CALL13. The program and validity map must both round-trip.
 
-The profiler marks retired opcodes, their page-wrapped operands, indexed
-TABLE and DISPATCH reads, and observed control transfers. Listings combine
-these with fall-through and page branch inference from power and reset.
-Inferred labels do not establish routine semantics. Untested banked calls
-are not resolved by guessing a bank. Conflicts and unclassified bytes stay
-literal. Sparse П7 gets static analysis alone because the measurements use
-the functional reconstruction.
+The [handwritten П7 reconstruction](../firmware/p7.asm) supplies 455 experimental bytes. It checks retained operands at 2080 and 2280 and preserves 15,872 retained bytes and 57 holes. The audit uses emitted fragment origins. To try the [overlay lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=08-p7#machine-code) locally, provide `--base build/functional/p7.bin --valid build/functional/valid.bin`.
 
-## Source language
+## Diagnostics
 
-Addresses are physical reader offsets from $0000 through $3FFF. Execution
-starts at zero. Labels end in a colon. Names are case insensitive. A
-semicolon starts a comment. Numbers are decimal, $hex or 0o octal.
-Expressions support parentheses, unary minus and + - * / with integer
-division. Layout expressions must be known on the first pass.
+```sh
+python3 tools/assembler.py lint examples/assembly/15-variables.asm --json
+python3 tools/assembler.py format examples/assembly/15-variables.asm --check
+python3 tools/assembler.py format examples/assembly/15-variables.asm --write
+```
 
-- `.org address` sets the output address and assumed call bank. `.bank 0`
-  or `.bank 1` declares the latch at a control-flow join without emitting code.
-- `BANK` selects the opposite half relative to the instruction address.
-  `CALL target` checks the physical target against the assumed bank.
-  The assembler assumes a returning call restores the caller bank.
-  `CALL13 $1234` encodes only the low 13 bits. No implicit BANK is inserted.
-- Page branches take an absolute label or numeric low byte. Two-byte
-  instructions at offset FF require explicit --wrap. The operand then
-  occupies offset 00 on the same page. Overlaps always fail.
-- `ADD B0` through BF access RAM 20–2F hex. A0–A7 access 18–1F.
-  `ADD [A0]` uses the indirect address and RAM page. `ADD [$42]`
-  accesses a direct byte. .L and .H select nibbles. K constants are 1–4.
-- `.equ name, expression`, `.assert expression` (nonzero), `.byte a,b`,
-  `.fill count,value`, `.hole count` and `.kind 1` (retained) or 2
-  (experimental) control layout and verification. `.expect address,value`
-  checks a known base byte before applying an overlay. Supply --base and
-  --valid for a native overlay.
+Lint emits file, line, column, code, message and available expansion locations. Fix the earliest error first. Recovery can cause secondary errors. Warnings are advisory unless you pass `--strict`. Suppress a specific warning with `--disable W100` or a comment `; lint-disable W100` on the same or preceding line.
 
-firmware/p7.asm is the guarded reconstruction source. The two retained
-operands at 2080 and 2280 are checked against the dumps and left intact.
-The native regression pins both pre-migration hashes. The result remains
-15,872 retained bytes, 455 hypotheses and 57 unknowns.
+| Code | Check |
+|---|---|
+| E1001 | Include, macro or conditional expansion failed |
+| E2000, E2001 | Syntax, range, layout or symbol error |
+| E2103, E2104 | Branch outside current page or call outside assumed bank |
+| E2200 | Invalid RAM declaration, register or variable use |
+| E3001, E3002 | Unsafe formatter change or failed overlay expectation |
+| W100, W103 | Unused symbol or repeated directive |
+| W104, W105 | Repeated numeric RAM address or suspicious retained-cell store |
+| W201, W202 | Invalid transfer destination or no static path from startup |
+| W203, W204 | Possible stack exhaustion or fall-through into an operand or hole |
+| W205, W206 | Wrapped operand or inconsistent incoming call bank |
+| W301, W302 | Overlay missing an expectation or changing unguarded retained data |
 
-Open **Machine code lab** in DAC for an independent worker. Load an example,
-assemble and run to DONE, or select either read-only image. Overlay changes
-are private to the lab. Reset restarts the loaded ROM. Loading the stock
-image discards edits in memory. Breakpoints stop before execution. The
-256-entry trace contains only retired instructions. The lab uses the 4 KiB
-configuration, an empty cassette and an immediate printer.
+Control-flow warnings describe possible paths. Indirect dispatch, alternate entry points and data-dependent execution limit static analysis. The formatter uses four spaces, uppercase mnemonics, lowercase directives and aligned comments. It preserves symbol spelling and numeric bases. Without a flag it writes to standard output. It reassembles both versions and checks a second formatting pass before accepting edits.
+
+## Debugger
+
+1. Open the [lab](https://ddanila.github.io/dac/iskra-1256.html#machine-code). Choose standalone, either stock image or a temporary overlay. Press **Assemble & load** or **Load firmware**.
+2. Enter hexadecimal breakpoints or names such as `START.LOOP, DONE`. A breakpoint stops before execution. **Step** retires one instruction. **Reset** restarts the loaded ROM.
+3. Open **Assembly reference & symbols**. Filter by name and select a definition or reference. Inspect the watches and the RAM or ROM viewer. Click a diagnostic to jump to its source.
+4. Use **Disassemble ROM** to inspect and save the current merged image. The letter U denotes a temporary user byte. The recovered source treats it as an ordinary byte.
+5. The trace retains up to 256 retired instructions. The lab has its own CPU, memory, CRT, empty cassette and immediate printer. Export your project before reloading the page.

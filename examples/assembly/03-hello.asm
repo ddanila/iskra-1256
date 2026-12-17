@@ -1,24 +1,27 @@
 ; Hello on device 5
 ; Select the CRT, then send HELLO using command 9.
-    ADDI 5
+.equ CRT, 5
+.equ WRITE, 9
+    ADDI     CRT
     XCHG
     IO
-    ANDI 0
-    ADDI $48
-    CALL put
-    ADDI $45
-    CALL put
-    ADDI $4C
-    CALL put
-    ADDI $4C
-    CALL put
-    ADDI $4F
-    CALL put
-done: JMP done
+    ANDI     0
+    ADDI     'H'
+    CALL     put
+    ADDI     'E'
+    CALL     put
+    ADDI     'L'
+    CALL     put
+    ADDI     'L'
+    CALL     put
+    ADDI     'O'
+    CALL     put
+done:
+    JMP      done
 
 put:
     XCHG
-    ADDI 9
+    ADDI     WRITE
     IO
-    ANDI 0
+    ANDI     0
     RET

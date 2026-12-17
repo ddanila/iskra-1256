@@ -12,15 +12,9 @@ from .p7_audit import CASES, OUT, ROM, VALID, load_base, run, save, summarize, s
 
 
 def fragments():
-    text = SOURCE.read_text()
-    _, _, lines, _, _ = assemble(text)
-    starts = {}
-    at = None
-    for i, line in enumerate(text.splitlines(), 1):
-        if line.startswith(".org "):
-            at = int(line.split()[1][1:], 16)
-        starts[i] = at
-    return {pc: (starts[n], n) for pc, n in lines.items() if VALID[pc] == 2}
+    layout = {}
+    _, _, lines, _, _ = assemble(SOURCE.read_text(), layout=layout)
+    return {pc: (layout[pc][0], line) for pc, line in lines.items() if VALID[pc] == 2}
 
 
 def sequence_trials(good, jobs):
@@ -57,7 +51,7 @@ def sequence_trials(good, jobs):
 
 
 def supported(name):
-    kib, _, _, adc, tape, _ = CASES[name]["config"]
+    kib, _, _, adc, _tape, _ = CASES[name]["config"]
     return kib <= 8 and adc != 2
 
 

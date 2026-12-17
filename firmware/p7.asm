@@ -1,73 +1,100 @@
 ; П7 functional hypotheses, reader offsets. CALL13 leaves bank selection explicit.
+; Entry points outside the reconstruction. Names describe the calling context.
+.equ copy_tail_continue, $2184
+.equ prompt_continue, $219A
+.equ edit_continue, $21A6
+.equ retained_228a, $228A
+.equ retained_2283, $2283
+.equ digit_continue, $2323
+.equ retained_2300, $2300
+.equ magnitude_continue, $239F
+
+; Direct RAM cells in the editor and interpreter.
+.var end_marker = $06
+.var saved_start = $58
+.var tail_low = $5B
+.var tail_high = $5C
+.var return_stack_cursor = $4A
+.var pending_lines = $37
+.var expression_cell = $60
+
+; Register roles are local to the routines that use these aliases.
+.reg count_minus_one, A5
+.reg exponent_sign, A7
+.reg digit, A5
+.reg five_tens, A2
+
 .kind 2
 .expect $2080, $0D
 .expect $2280, $1F
 
 .org $2040  ; F02 binary format selector (40 or 50)
 binary_format:
-    ADD.H A4               ; 2040 +СА
-    XORI $0C               ; 2041 ДС
-    BW1 $2075              ; 2043 УП1
-    CALL13 $03A5           ; 2045 ПВ
+    ADD.H    A4                ; 2040 +СА
+    XORI     $0C               ; 2041 ДС
+    BW1      read_binary_byte  ; 2043 УП1
+    CALL13   $03A5             ; 2045 ПВ
 
 .org $2049  ; exit digit conversion for small line numbers
-loc_2049:
-    RET                    ; 2049 ВВ
+exit_digit:
+    RET  ; 2049 ВВ
 
 .org $204A  ; unresolved post-transfer setup
 loc_204a:
-    RET                    ; 204A ВВ
+    RET  ; 204A ВВ
 
 .org $204B  ; skip header to first iteration
 enter_loop:
-    CALL13 $11F9           ; 204B ПВ
-    BANK                   ; 204D УСП
-    CALL13 $16DC           ; 204E ПВ
-    BANK                   ; 2050 УСП
-    CALL13 $16DC           ; 2051 ПВ
-    CALL13 $11F9           ; 2053 ПВ
-    CALL13 $11F9           ; 2055 ПВ
-    JMP loop_body          ; 2057 БП
+    CALL13   $11F9  ; 204B ПВ
+    BANK            ; 204D УСП
+    CALL13   $16DC  ; 204E ПВ
+    BANK            ; 2050 УСП
+    CALL13   $16DC  ; 2051 ПВ
+repeat_header:
+    CALL13   $11F9      ; 2053 ПВ
+    CALL13   $11F9      ; 2055 ПВ
+    JMP      loop_body  ; 2057 БП
 
 .org $205C  ; input count exhausted before end marker, error 37
 error_37:
-    BANK                   ; 205C УСП
-    CALL13 $13CC           ; 205D ПВ
+    BANK            ; 205C УСП
+    CALL13   $13CC  ; 205D ПВ
 
 .org $205F  ; numeric variable at 041F, R4 to RE, then read the count
-loc_205f:
-    BANK                   ; 205F УСП
-    CALL13 $041F           ; 2060 ПВ
-    ADD B4                 ; 2062 +В
-    ST BE                  ; 2063 ↑В
-    JMP check_count        ; 2064 БП
+read_count:
+    BANK                  ; 205F УСП
+    CALL13   $041F        ; 2060 ПВ
+    ADD      B4           ; 2062 +В
+    ST       BE           ; 2063 ↑В
+    JMP      check_count  ; 2064 БП
 
 .org $2067  ; count minus one must fit in B0, otherwise error 23
 check_count:
-    CALL13 $11F9           ; 2067 ПВ
-    ADD A5                 ; 2069 +А
-    SUBK 1                 ; 206A −К
-    ST A5                  ; 206B ↑А
-    ADD A0                 ; 206C +А
-    SUB A5                 ; 206D −А
-    BW2 $2073              ; 206E УП2
-    BANK                   ; 2070 УСП
-    CALL13 $13DA           ; 2071 ПВ
-    ADD A5                 ; 2073 +А
-    RET                    ; 2074 ВВ
+    CALL13   $11F9            ; 2067 ПВ
+    ADD      count_minus_one  ; 2069 +А
+    SUBK     1                ; 206A −К
+    ST       count_minus_one  ; 206B ↑А
+    ADD      A0               ; 206C +А
+    SUB      count_minus_one  ; 206D −А
+    BW2      .fits            ; 206E УП2
+    BANK                      ; 2070 УСП
+    CALL13   $13DA            ; 2071 ПВ
+.fits:
+    ADD      count_minus_one  ; 2073 +А
+    RET                       ; 2074 ВВ
 
 .org $2075  ; F02 one-byte input
-loc_2075:
-    CALL13 $0381           ; 2075 ПВ
+read_binary_byte:
+    CALL13   $0381  ; 2075 ПВ
 
 .org $207B  ; enter ЦИКЛ
-loc_207b:
-    JMP enter_loop         ; 207B БП
+begin_cycle:
+    JMP      enter_loop  ; 207B БП
 
 .org $207E  ; surviving 2080 completes call to 180d
 loop_body:
-    BANK                   ; 207E УСП
-    CALL13 $180D           ; 207F ПВ
+    BANK            ; 207E УСП
+    CALL13   $180D  ; 207F ПВ
 ; R2=40 is zero. A fractional difference can have bit 6 set too.
 ; Mask the step exponent before combining signs. Share the pointer
 ; skip at 2053 to keep the dispatch table entries from 20DE free.
@@ -75,444 +102,450 @@ loop_body:
 .org $20C0  ; compare to limit, follow exit or repeat
 compare_limit:
     BANK                   ; 20C0 УСП
-    CALL13 $16DC           ; 20C1 ПВ
+    CALL13   $16DC         ; 20C1 ПВ
     BANK                   ; 20C3 УСП
-    CALL13 $1632           ; 20C4 ПВ
-    ADD B2                 ; 20C6 +В
-    XORI $40               ; 20C7 ДС
-    BW1 $20D9              ; 20C9 УП1
-    ADD [$56]              ; 20CB +Я
-    ANDI $80               ; 20CD ∧
-    ADD B2                 ; 20CF +В
-    ANDI $80               ; 20D0 ∧
-    BNW1 $20D9             ; 20D2 УП0
+    CALL13   $1632         ; 20C4 ПВ
+    ADD      B2            ; 20C6 +В
+    XORI     $40           ; 20C7 ДС
+    BW1      .repeat_loop  ; 20C9 УП1
+    ADD      [$56]         ; 20CB +Я
+    ANDI     $80           ; 20CD ∧
+    ADD      B2            ; 20CF +В
+    ANDI     $80           ; 20D0 ∧
+    BNW1     .repeat_loop  ; 20D2 УП0
     BANK                   ; 20D4 УСП
-    CALL13 $16E5           ; 20D5 ПВ
-    JMP loop_body          ; 20D7 БП
-    JMP $2053              ; 20D9 БП
+    CALL13   $16E5         ; 20D5 ПВ
+    JMP      loop_body     ; 20D7 БП
+.repeat_loop:
+    JMP      repeat_header  ; 20D9 БП
 ; 1550 groups input then output in А, П, М order. The surviving
 ; routines select the matching physical device and direction.
 
 .org $20DE  ; input А and П
-loc_20de:
-    CALL13 $1600           ; 20DE ПВ
-    CALL13 $1F00           ; 20E0 ПВ
+tape_input:
+    CALL13   $1600  ; 20DE ПВ
+    CALL13   $1F00  ; 20E0 ПВ
 
 .org $20E4  ; output А and П
-loc_20e4:
-    CALL13 $1677           ; 20E4 ПВ
-    CALL13 $1F7E           ; 20E6 ПВ
+tape_output:
+    CALL13   $1677  ; 20E4 ПВ
+    CALL13   $1F7E  ; 20E6 ПВ
 
 .org $20E2  ; ВВОД М, input direction at 3757
-loc_20e2:
-    CALL13 $1757           ; 20E2 ПВ
+tape_input_m:
+    CALL13   $1757  ; 20E2 ПВ
 
 .org $20EA  ; direct subroutine
-loc_20ea:
-    BANK                   ; 20EA УСП
-    CALL13 $1D1B           ; 20EB ПВ
+direct_sub:
+    BANK            ; 20EA УСП
+    CALL13   $1D1B  ; 20EB ПВ
 
 .org $20ED  ; PRINT dispatch to formatter
 print_format:
-    CALL13 $1416           ; 20ED ПВ
+    CALL13   $1416  ; 20ED ПВ
 
 .org $20EF  ; computed branch or subroutine
-loc_20ef:
-    BANK                   ; 20EF УСП
-    CALL13 $1CDA           ; 20F0 ПВ
-    BANK                   ; 20F2 УСП
-    CALL13 $1CDA           ; 20F3 ПВ
+computed_branch:
+    BANK            ; 20EF УСП
+    CALL13   $1CDA  ; 20F0 ПВ
+    BANK            ; 20F2 УСП
+    CALL13   $1CDA  ; 20F3 ПВ
 
 .org $20FB  ; negative index result at 20A3, error 7
-loc_20fb:
-    BANK                   ; 20FB УСП
-    CALL13 $13EA           ; 20FC ПВ
+error_index:
+    BANK            ; 20FB УСП
+    CALL13   $13EA  ; 20FC ПВ
 ; At grammar cursor 2740, skip A8 (emit count) if R1 is zero.
 ; The second visit at 2745 precedes a mandatory comma.
 
 .org $2140
 loc_2140:
-    ADD A0                 ; 2140 +А
-    ADD B1                 ; 2141 +В
-    XORI $40               ; 2142 ДС
-    BNW1 $21FA             ; 2144 УП0
-    ADD A0                 ; 2146 +А
-    ADDK.ST 1              ; 2147 +К↑
-    ADD B9                 ; 2148 +В
-    SUBK.ST 1              ; 2149 −К↑
-    RET                    ; 214A ВВ
+    ADD      A0          ; 2140 +А
+    ADD      B1          ; 2141 +В
+    XORI     $40         ; 2142 ДС
+    BNW1     save_start  ; 2144 УП0
+    ADD      A0          ; 2146 +А
+    ADDK.ST  1           ; 2147 +К↑
+    ADD      B9          ; 2148 +В
+    SUBK.ST  1           ; 2149 −К↑
+    RET                  ; 214A ВВ
 
 .org $214C  ; clear via 17BE and start at RAM 0F
 clear_workspace:
-    BANK                   ; 214C УСП
-    CALL13 $17BE           ; 214D ПВ
-    ADDI $0F               ; 214F +С
-    ST A0                  ; 2151 ↑А
-    RET                    ; 2152 ВВ
+    BANK            ; 214C УСП
+    CALL13   $17BE  ; 214D ПВ
+    ADDI     $0F    ; 214F +С
+    ST       A0     ; 2151 ↑А
+    RET             ; 2152 ВВ
 
 .org $2153  ; compare program cursors, moved out of F02/F03
 compare_cursors:
-    ADD BD                 ; 2153 +В
-    SUB BA                 ; 2154 −В
-    XORI $00               ; 2155 ДС
-    BNW1 $215D             ; 2157 УП0
-    ADD A7                 ; 2159 +А
-    SUB BC                 ; 215A −В
-    XORI $00               ; 215B ДС
-    RET                    ; 215D ВВ
+    ADD      BD       ; 2153 +В
+    SUB      BA       ; 2154 −В
+    XORI     $00      ; 2155 ДС
+    BNW1     .return  ; 2157 УП0
+    ADD      A7       ; 2159 +А
+    SUB      BC       ; 215A −В
+    XORI     $00      ; 215B ДС
+.return:
+    RET  ; 215D ВВ
 ; End delimiter sets RAM 06 to 3, even without a start delimiter.
 ; R5 = end * 4 + saved start * 2 + count presence.
 
 .org $215E
-loc_215e:
-    ADD [$06]              ; 215E +Я
-    ADDK 1                 ; 2160 +К
-    ANDI $04               ; 2161 ∧
-    ADD [$58]              ; 2163 +Я
-    ADD [$58]              ; 2165 +Я
-    ADD B1                 ; 2167 +В
-    ST B5                  ; 2168 ↑В
-    RET                    ; 2169 ВВ
+encode_delimiters:
+    ADD      [end_marker]   ; 215E +Я
+    ADDK     1              ; 2160 +К
+    ANDI     $04            ; 2161 ∧
+    ADD      [saved_start]  ; 2163 +Я
+    ADD      [saved_start]  ; 2165 +Я
+    ADD      B1             ; 2167 +В
+    ST       B5             ; 2168 ↑В
+    RET                     ; 2169 ВВ
 
 .org $21FA  ; save start presence at cursor 2745
-loc_21fa:
-    ADD [$06]              ; 21FA +Я
-    ST [$58]               ; 21FC ↑Я
-    RET                    ; 21FE ВВ
+save_start:
+    ADD      [end_marker]   ; 21FA +Я
+    ST       [saved_start]  ; 21FC ↑Я
+    RET                     ; 21FE ВВ
 
 .org $216A  ; copy edited tail back via 2184
 copy_tail:
-    ADD B6                 ; 216A +В
-    ST A0                  ; 216B ↑А
-    ADD BC                 ; 216C +В
-    ST A4                  ; 216D ↑А
-    ADD [$5B]              ; 216E +Я
-    SUB A0                 ; 2170 −А
-    XORI $00               ; 2171 ДС
-    BNW1 $2184             ; 2173 УП0
-    ADD [$5C]              ; 2175 +Я
-    SUB B0                 ; 2177 −В
-    XORI $00               ; 2178 ДС
-    BNW1 $2184             ; 217A УП0
-    CALL13 $02E4           ; 217C ПВ
-    PAGE                   ; 217E УСМ
+    ADD      B6                  ; 216A +В
+    ST       A0                  ; 216B ↑А
+    ADD      BC                  ; 216C +В
+    ST       A4                  ; 216D ↑А
+    ADD      [tail_low]          ; 216E +Я
+    SUB      A0                  ; 2170 −А
+    XORI     $00                 ; 2171 ДС
+    BNW1     copy_tail_continue  ; 2173 УП0
+    ADD      [tail_high]         ; 2175 +Я
+    SUB      B0                  ; 2177 −В
+    XORI     $00                 ; 2178 ДС
+    BNW1     copy_tail_continue  ; 217A УП0
+    CALL13   $02E4               ; 217C ПВ
+    PAGE                         ; 217E УСМ
 
 .org $217F  ; load R6 before C7 80 CB 3B
 loc_217f:
-    ADD B6                 ; 217F +В
+    ADD      B6  ; 217F +В
 
 .org $21C0  ; finish line insertion and re-prompt
-loc_21c0:
-    ST [$47]               ; 21C0 ↑Я
-    BANK                   ; 21C2 УСП
-    CALL13 $0FE0           ; 21C3 ПВ
-    JMP $219A              ; 21C5 БП
+finish_insertion:
+    ST       [$47]            ; 21C0 ↑Я
+    BANK                      ; 21C2 УСП
+    CALL13   $0FE0            ; 21C3 ПВ
+    JMP      prompt_continue  ; 21C5 БП
 
 .org $21C7  ; immediate cursor from RA:RC, set RF
-loc_21c7:
-    ADD BA                 ; 21C7 +В
-    ST BD                  ; 21C8 ↑В
-    ADD BC                 ; 21C9 +В
-    ST A7                  ; 21CA ↑А
-    BANK                   ; 21CB УСП
-    CALL13 $151D           ; 21CC ПВ
+immediate_cursor:
+    ADD      BA     ; 21C7 +В
+    ST       BD     ; 21C8 ↑В
+    ADD      BC     ; 21C9 +В
+    ST       A7     ; 21CA ↑А
+    BANK            ; 21CB УСП
+    CALL13   $151D  ; 21CC ПВ
 
 .org $21CE  ; return from subroutine
 return_sub:
-    BANK                   ; 21CE УСП
-    CALL13 $11B6           ; 21CF ПВ
+    BANK            ; 21CE УСП
+    CALL13   $11B6  ; 21CF ПВ
 
 .org $21D1  ; end check, leaving 21D8 for 2A04/2A0F
-loc_21d1:
-    CALL13 $0153           ; 21D1 ПВ
-    BNW1 next_statement    ; 21D3 УП0
-    JMP $21EC              ; 21D5 БП
+end_check:
+    CALL13   $0153               ; 21D1 ПВ
+    BNW1     next_statement      ; 21D3 УП0
+    JMP      check_return_stack  ; 21D5 БП
 
 .org $21D8  ; compiler cleanup and error 2
-loc_21d8:
-    CALL13 $1400           ; 21D8 ПВ
-    BANK                   ; 21DA УСП
-    CALL13 $0713           ; 21DB ПВ
-    BANK                   ; 21DD УСП
-    CALL13 $01CC           ; 21DE ПВ
+compiler_cleanup:
+    CALL13   $1400  ; 21D8 ПВ
+    BANK            ; 21DA УСП
+    CALL13   $0713  ; 21DB ПВ
+    BANK            ; 21DD УСП
+    CALL13   $01CC  ; 21DE ПВ
 
 .org $21E2  ; warm prompt after diagnostic
 warm_prompt:
-    BANK                   ; 21E2 УСП
-    CALL13 $01CC           ; 21E3 ПВ
+    BANK            ; 21E2 УСП
+    CALL13   $01CC  ; 21E3 ПВ
 
 .org $21E5  ; next statement
 next_statement:
-    CALL13 $02C0           ; 21E5 ПВ
+    CALL13   $02C0  ; 21E5 ПВ
 
 .org $21E7  ; edit entry from 00A2
-loc_21e7:
-    CALL13 $02C7           ; 21E7 ПВ
-    JMP $21A6              ; 21E9 БП
+edit_entry:
+    CALL13   $02C7          ; 21E7 ПВ
+    JMP      edit_continue  ; 21E9 БП
 
 .org $21EC  ; check subroutine stack before warm prompt
-loc_21ec:
-    ADD [$4A]              ; 21EC +Я
-    XORI $EF               ; 21EE ДС
-    BNW1 return_sub        ; 21F0 УП0
-    BANK                   ; 21F2 УСП
-    CALL13 $01CC           ; 21F3 ПВ
+check_return_stack:
+    ADD      [return_stack_cursor]  ; 21EC +Я
+    XORI     $EF                    ; 21EE ДС
+    BNW1     return_sub             ; 21F0 УП0
+    BANK                            ; 21F2 УСП
+    CALL13   $01CC                  ; 21F3 ПВ
 
 .org $21F5  ; command dispatch
-loc_21f5:
-    BANK                   ; 21F5 УСП
-    CALL13 $016B           ; 21F6 ПВ
-    JMP $219A              ; 21F8 БП
+command_dispatch:
+    BANK                      ; 21F5 УСП
+    CALL13   $016B            ; 21F6 ПВ
+    JMP      prompt_continue  ; 21F8 БП
 ; 223F loads the one-based numeric index from RD. B4 high carries
 ; direction (8) and format (0..5). The original reader uses RE:78.
 ; 228A formats fixed-point values. 2E3C also handles E notation.
 
 .org $2240
 loc_2240:
-    ST B4                  ; 2240 ↑В
-    ADD.H A4               ; 2241 +СА
-    ANDI $04               ; 2242 ∧
-    BNW1 check_binary      ; 2244 УП0
-    ADD.H A4               ; 2246 +СА
-    ANDI $08               ; 2247 ∧
-    BNW1 $2263             ; 2249 УП0
+    ST       B4            ; 2240 ↑В
+    ADD.H    A4            ; 2241 +СА
+    ANDI     $04           ; 2242 ∧
+    BNW1     check_binary  ; 2244 УП0
+    ADD.H    A4            ; 2246 +СА
+    ANDI     $08           ; 2247 ∧
+    BNW1     loc_2263      ; 2249 УП0
 
 .org $224B
 loc_224b:
-    ADD A6                 ; 224B +А
-    SUBK.ST 1              ; 224C −К↑
-    BW2 $2251              ; 224D УП2
-    CALL13 $0FD3           ; 224F ПВ
+    ADD      A6        ; 224B +А
+    SUBK.ST  1         ; 224C −К↑
+    BW2      loc_2251  ; 224D УП2
+    CALL13   $0FD3     ; 224F ПВ
 
 .org $2251
 loc_2251:
-    CALL13 $1A26           ; 2251 ПВ
-    CALL13 $0CCA           ; 2253 ПВ
-    ADD [$37]              ; 2255 +Я
-    ST B5                  ; 2257 ↑В
-    ADD.H A4               ; 2258 +СА
-    ANDI $02               ; 2259 ∧
-    BW1 $228A              ; 225B УП1
-    ADDK 1                 ; 225D +К
-    ST B2                  ; 225E ↑В
-    CALL13 $0E3C           ; 225F ПВ
-    JMP advance_variable   ; 2261 БП
+    CALL13   $1A26             ; 2251 ПВ
+    CALL13   $0CCA             ; 2253 ПВ
+    ADD      [pending_lines]   ; 2255 +Я
+    ST       B5                ; 2257 ↑В
+    ADD.H    A4                ; 2258 +СА
+    ANDI     $02               ; 2259 ∧
+    BW1      retained_228a     ; 225B УП1
+    ADDK     1                 ; 225D +К
+    ST       B2                ; 225E ↑В
+    CALL13   $0E3C             ; 225F ПВ
+    JMP      advance_variable  ; 2261 БП
 
 .org $2263
 loc_2263:
-    CALL13 $014C           ; 2263 ПВ
-    ST A2                  ; 2265 ↑А
-    ADD [$37]              ; 2266 +Я
-    ST B5                  ; 2268 ↑В
-    CALL13 $0319           ; 2269 ПВ
+    CALL13   $014C            ; 2263 ПВ
+    ST       A2               ; 2265 ↑А
+    ADD      [pending_lines]  ; 2266 +Я
+    ST       B5               ; 2268 ↑В
+    CALL13   $0319            ; 2269 ПВ
 
 .org $226C  ; buffered output, moved out of F02
 buffered_output:
-    CALL13 $10C2           ; 226C ПВ
-    CALL13 $1144           ; 226E ПВ
-    ADD A1                 ; 2270 +А
-    SUBK 1                 ; 2271 −К
-    BW2 $2276              ; 2272 УП2
-    JMP buffered_output    ; 2274 БП
-    RET                    ; 2276 ВВ
+    CALL13   $10C2            ; 226C ПВ
+    CALL13   $1144            ; 226E ПВ
+    ADD      A1               ; 2270 +А
+    SUBK     1                ; 2271 −К
+    BW2      .complete        ; 2272 УП2
+    JMP      buffered_output  ; 2274 БП
+.complete:
+    RET  ; 2276 ВВ
 
 .org $227A  ; advance numeric variable
 advance_variable:
-    ADD BD                 ; 227A +В
-    ADDK.ST 1              ; 227B +К↑
-    JMP $22E9              ; 227C БП
+    ADD      BD                ; 227A +В
+    ADDK.ST  1                 ; 227B +К↑
+    JMP      format_separator  ; 227C БП
 
 .org $227F  ; separator 1F, operand survives at 2280
 separator:
-    ADDI $1F               ; 227F +С
+    ADDI     $1F  ; 227F +С
 
 .org $22C0  ; initialize expression
-loc_22c0:
-    ST A4                  ; 22C0 ↑А
-    ADDK 1                 ; 22C1 +К
-    ST [$60]               ; 22C2 ↑Я
-    BANK                   ; 22C4 УСП
-    CALL13 $151D           ; 22C5 ПВ
+init_expression:
+    ST       A4                 ; 22C0 ↑А
+    ADDK     1                  ; 22C1 +К
+    ST       [expression_cell]  ; 22C2 ↑Я
+    BANK                        ; 22C4 УСП
+    CALL13   $151D              ; 22C5 ПВ
 
 .org $22C7  ; redisplay line for editing and resume input
-loc_22c7:
-    BANK                   ; 22C7 УСП
-    CALL13 $1A00           ; 22C8 ПВ
-    BANK                   ; 22CA УСП
-    CALL13 $17E3           ; 22CB ПВ
-    ADD [$7E]              ; 22CD +Я
-    ST [$60]               ; 22CF ↑Я
-    ADDK 1                 ; 22D1 +К
-    ST [$53]               ; 22D2 ↑Я
-    ADDK 1                 ; 22D4 +К
-    ST A7                  ; 22D5 ↑А
-    ADDK 1                 ; 22D6 +К
-    ST.H A3                ; 22D7 ↑СА
-    BANK                   ; 22D8 УСП
-    CALL13 $1AD4           ; 22D9 ПВ
-    BANK                   ; 22DB УСП
-    CALL13 $0C0C           ; 22DC ПВ
-    RET                    ; 22DE ВВ
+redisplay_line:
+    BANK                        ; 22C7 УСП
+    CALL13   $1A00              ; 22C8 ПВ
+    BANK                        ; 22CA УСП
+    CALL13   $17E3              ; 22CB ПВ
+    ADD      [$7E]              ; 22CD +Я
+    ST       [expression_cell]  ; 22CF ↑Я
+    ADDK     1                  ; 22D1 +К
+    ST       [$53]              ; 22D2 ↑Я
+    ADDK     1                  ; 22D4 +К
+    ST       A7                 ; 22D5 ↑А
+    ADDK     1                  ; 22D6 +К
+    ST.H     A3                 ; 22D7 ↑СА
+    BANK                        ; 22D8 УСП
+    CALL13   $1AD4              ; 22D9 ПВ
+    BANK                        ; 22DB УСП
+    CALL13   $0C0C              ; 22DC ПВ
+    RET                         ; 22DE ВВ
 
 .org $22DF  ; clear numeric workspace before binary decode
 binary_decode:
-    CALL13 $014C           ; 22DF ПВ
-    CALL13 $0040           ; 22E1 ПВ
+    CALL13   $014C  ; 22DF ПВ
+    CALL13   $0040  ; 22E1 ПВ
 
 .org $22E4  ; restore end and workspace
-loc_22e4:
-    ADD A4                 ; 22E4 +А
-    ST BC                  ; 22E5 ↑В
-    ADD A0                 ; 22E6 +А
-    ST B6                  ; 22E7 ↑В
-    RET                    ; 22E8 ВВ
+restore_workspace:
+    ADD      A4  ; 22E4 +А
+    ST       BC  ; 22E5 ↑В
+    ADD      A0  ; 22E6 +А
+    ST       B6  ; 22E7 ↑В
+    RET          ; 22E8 ВВ
 
 .org $22E9  ; insert separator for formats 1 and 3
-loc_22e9:
-    ADD.H A4               ; 22E9 +СА
-    ANDI $01               ; 22EA ∧
-    BW1 $2283              ; 22EC УП1
-    JMP separator          ; 22EE БП
+format_separator:
+    ADD.H    A4             ; 22E9 +СА
+    ANDI     $01            ; 22EA ∧
+    BW1      retained_2283  ; 22EC УП1
+    JMP      separator      ; 22EE БП
 
 .org $22F3  ; count remaining characters for delete
-loc_22f3:
-    ADD A1                 ; 22F3 +А
-    SUB B2                 ; 22F4 −В
-    ST B1                  ; 22F5 ↑В
-    ADD A1                 ; 22F6 +А
-    SUB B2                 ; 22F7 −В
-    ST B0                  ; 22F8 ↑В
-    RET                    ; 22F9 ВВ
+count_delete:
+    ADD      A1  ; 22F3 +А
+    SUB      B2  ; 22F4 −В
+    ST       B1  ; 22F5 ↑В
+    ADD      A1  ; 22F6 +А
+    SUB      B2  ; 22F7 −В
+    ST       B0  ; 22F8 ↑В
+    RET          ; 22F9 ВВ
 
 .org $22FA  ; F02 binary only, stop at 22FF for F03 binary
 check_binary:
-    ADD.H A4               ; 22FA +СА
-    ANDI $08               ; 22FB ∧
-    BNW1 binary_decode     ; 22FD УП0
+    ADD.H    A4             ; 22FA +СА
+    ANDI     $08            ; 22FB ∧
+    BNW1     binary_decode  ; 22FD УП0
 
 .org $2340  ; advance exponent before decimal point
-loc_2340:
-    BW2 $234C              ; 2340 УП2
-    JMP $234E              ; 2342 БП
+advance_exponent:
+    BW2      loc_234c            ; 2340 УП2
+    JMP      decrement_exponent  ; 2342 БП
 
 .org $2344  ; recognize decimal point
 decimal_point:
-    ADD A5                 ; 2344 +А
-    XORI $2E               ; 2345 ДС
-    BW1 $2379              ; 2347 УП1
-    JMP $23DA              ; 2349 БП
+    ADD      A5           ; 2344 +А
+    XORI     '.'          ; 2345 ДС
+    BW1      mark_point   ; 2347 УП1
+    JMP      skip_zeroes  ; 2349 БП
 ; 2319 consumes the sign and packs digits into the decimal workspace.
 ; B4 low counts digits, B2 high marks the point. In exponential input
 ; the two exponent digits give 2*(5*tens)+units, negated for '-'.
 
 .org $234C
 loc_234c:
-    ADD B2                 ; 234C +В
-    ADDK.ST 1              ; 234D +К↑
-    ADD.L A4               ; 234E +МА
-    SUBK 1                 ; 234F −К
-    ST.L A4                ; 2350 ↑МА
-    BW2 $2323              ; 2351 УП2
+    ADD      B2  ; 234C +В
+    ADDK.ST  1   ; 234D +К↑
+decrement_exponent:
+    ADD.L    A4              ; 234E +МА
+    SUBK     1               ; 234F −К
+    ST.L     A4              ; 2350 ↑МА
+    BW2      digit_continue  ; 2351 УП2
 
 .org $2353
 loc_2353:
-    ADD.H A4               ; 2353 +СА
-    ANDI $02               ; 2354 ∧
-    BW1 combine_exponent   ; 2356 УП1
+    ADD.H    A4                ; 2353 +СА
+    ANDI     $02               ; 2354 ∧
+    BW1      combine_exponent  ; 2356 УП1
 
 .org $2358
 loc_2358:
-    CALL13 $1A57           ; 2358 ПВ
-    CALL13 $08F6           ; 235A ПВ
-    ST A7                  ; 235C ↑А
-    CALL13 $1A57           ; 235D ПВ
-    ADD.L A5               ; 235F +МА
-    ADD.L A5               ; 2360 +МА
-    ADD.L A5               ; 2361 +МА
-    ADD.L A5               ; 2362 +МА
-    ADD.L A5               ; 2363 +МА
-    ST A2                  ; 2364 ↑А
+    CALL13   $1A57          ; 2358 ПВ
+    CALL13   $08F6          ; 235A ПВ
+    ST       exponent_sign  ; 235C ↑А
+    CALL13   $1A57          ; 235D ПВ
+    ADD.L    digit          ; 235F +МА
+    ADD.L    digit          ; 2360 +МА
+    ADD.L    digit          ; 2361 +МА
+    ADD.L    digit          ; 2362 +МА
+    ADD.L    digit          ; 2363 +МА
+    ST       five_tens      ; 2364 ↑А
 
 .org $2365
 loc_2365:
-    CALL13 $1A57           ; 2365 ПВ
-    ADD.L A5               ; 2367 +МА
-    ADD A2                 ; 2368 +А
-    ADD A2                 ; 2369 +А
-    ST B2                  ; 236A ↑В
-    ADD A7                 ; 236B +А
-    XORI $00               ; 236C ДС
-    BW1 combine_exponent   ; 236E УП1
-    SUB B2                 ; 2370 −В
-    ST B2                  ; 2371 ↑В
+    CALL13   $1A57             ; 2365 ПВ
+    ADD.L    digit             ; 2367 +МА
+    ADD      five_tens         ; 2368 +А
+    ADD      five_tens         ; 2369 +А
+    ST       B2                ; 236A ↑В
+    ADD      exponent_sign     ; 236B +А
+    XORI     $00               ; 236C ДС
+    BW1      combine_exponent  ; 236E УП1
+    SUB      B2                ; 2370 −В
+    ST       B2                ; 2371 ↑В
 
 .org $2372
 combine_exponent:
-    ADD B2                 ; 2372 +В
-    ANDI $7F               ; 2373 ∧
-    ADD B3                 ; 2375 +В
-    ST B3                  ; 2376 ↑В
-    JMP $2300              ; 2377 БП
-    ADDK 1                 ; 2379 +К
-    ST.H A2                ; 237A ↑СА
-    JMP $2323              ; 237B БП
+    ADD      B2             ; 2372 +В
+    ANDI     $7F            ; 2373 ∧
+    ADD      B3             ; 2375 +В
+    ST       B3             ; 2376 ↑В
+    JMP      retained_2300  ; 2377 БП
+mark_point:
+    ADDK     1               ; 2379 +К
+    ST.H     A2              ; 237A ↑СА
+    JMP      digit_continue  ; 237B БП
 
 .org $23C0  ; four-digit binary magnitude, finish via 239F
-loc_23c0:
-    ADD B3                 ; 23C0 +В
-    ST B3                  ; 23C1 ↑В
-    JMP $239F              ; 23C2 БП
+binary_magnitude:
+    ADD      B3                  ; 23C0 +В
+    ST       B3                  ; 23C1 ↑В
+    JMP      magnitude_continue  ; 23C2 БП
 ; Compare saved length-slot pointer with B7. Empty strings require
 ; compiler cleanup (3400) before error 32, otherwise resume via 2BEB.
 
 .org $23C7
 loc_23c7:
-    PAGE                   ; 23C7 УСМ
-    ADD A6                 ; 23C8 +А
-    ADDK.ST 1              ; 23C9 +К↑
-    ADD [A6]               ; 23CA +(А)
-    SUB A7                 ; 23CB −А
-    XORI $01               ; 23CC ДС
-    BW1 $23D5              ; 23CE УП1
-    ADD A6                 ; 23D0 +А
-    SUBK.ST 1              ; 23D1 −К↑
-    CALL13 $0BEB           ; 23D2 ПВ
-    RET                    ; 23D4 ВВ
-    CALL13 $1400           ; 23D5 ПВ
-    BANK                   ; 23D7 УСП
-    CALL13 $13D1           ; 23D8 ПВ
+    PAGE              ; 23C7 УСМ
+    ADD      A6       ; 23C8 +А
+    ADDK.ST  1        ; 23C9 +К↑
+    ADD      [A6]     ; 23CA +(А)
+    SUB      A7       ; 23CB −А
+    XORI     $01      ; 23CC ДС
+    BW1      .finish  ; 23CE УП1
+    ADD      A6       ; 23D0 +А
+    SUBK.ST  1        ; 23D1 −К↑
+    CALL13   $0BEB    ; 23D2 ПВ
+    RET               ; 23D4 ВВ
+.finish:
+    CALL13   $1400  ; 23D5 ПВ
+    BANK            ; 23D7 УСП
+    CALL13   $13D1  ; 23D8 ПВ
 
 .org $23DA  ; skip leading zeroes, decrement exponent only after decimal point
-loc_23da:
-    ADD B2                 ; 23DA +В
-    SUB.H A2               ; 23DB −СА
-    ST B2                  ; 23DC ↑В
-    JMP $234E              ; 23DD БП
+skip_zeroes:
+    ADD      B2                  ; 23DA +В
+    SUB.H    A2                  ; 23DB −СА
+    ST       B2                  ; 23DC ↑В
+    JMP      decrement_exponent  ; 23DD БП
 
 .org $23E3  ; restore pending lines and program start
-loc_23e3:
-    CALL13 $016A           ; 23E3 ПВ
-    ST [$37]               ; 23E5 ↑Я
-    ADD [$50]              ; 23E7 +Я
-    ST [$38]               ; 23E9 ↑Я
-    RET                    ; 23EB ВВ
+restore_program_start:
+    CALL13   $016A            ; 23E3 ПВ
+    ST       [pending_lines]  ; 23E5 ↑Я
+    ADD      [$50]            ; 23E7 +Я
+    ST       [$38]            ; 23E9 ↑Я
+    RET                       ; 23EB ВВ
 
 .org $23EC  ; select output device then enter buffered loop
-loc_23ec:
-    BANK                   ; 23EC УСП
-    CALL13 $11AA           ; 23ED ПВ
-    CALL13 $026C           ; 23EF ПВ
-    RET                    ; 23F1 ВВ
+select_output:
+    BANK            ; 23EC УСП
+    CALL13   $11AA  ; 23ED ПВ
+    CALL13   $026C  ; 23EF ПВ
+    RET             ; 23F1 ВВ
 
 .org $23F5  ; restore program cursor before buffer reset
-loc_23f5:
-    CALL13 $1DA7           ; 23F5 ПВ
-    RET                    ; 23F7 ВВ
+restore_cursor:
+    CALL13   $1DA7  ; 23F5 ПВ
+    RET             ; 23F7 ВВ
 
 .org $23F9  ; skip the four square-rewrite tokens at 2E0E for longer exponents
-loc_23f9:
-    ADD A0                 ; 23F9 +А
-    ADDK.ST 4              ; 23FA +К↑
-    ADD B9                 ; 23FB +В
-    SUBK.ST 4              ; 23FC −К↑
-    RET                    ; 23FD ВВ
+skip_square_tokens:
+    ADD      A0  ; 23F9 +А
+    ADDK.ST  4   ; 23FA +К↑
+    ADD      B9  ; 23FB +В
+    SUBK.ST  4   ; 23FC −К↑
+    RET          ; 23FD ВВ

@@ -334,6 +334,8 @@ disassemble firmware-listings: isa-profile
 test: asm-test
 asm-test: assembler
 	$(PYTHON) tools/assembler.py test
+	node tools/test-toolchain.mjs
+	$(PYTHON) tools/asm_reference.py --check
 
 .PHONY: cpu-diff cpu-vectors cpu-accuracy-report
 build/accuracy/boundary: cosim/boundary.c cosim/sample.h $(CORE)/functional.c $(CORE)/functional.h cosim/power.h
@@ -501,3 +503,7 @@ CASSETTE_PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON))
 cassette-test: cassette-hdl functional
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_checks
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_replay
+
+.PHONY: asm-reference
+asm-reference: assembler
+	$(PY) tools/asm_reference.py

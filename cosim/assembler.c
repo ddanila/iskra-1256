@@ -1,6 +1,7 @@
 #include "assembly.h"
 #include "isa.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static iskra_assembly a;
@@ -8,9 +9,11 @@ static char source[2097153];
 
 int main(int argc, char **argv) {
   int experimental=0;
+  unsigned ram=4096;
   const char *mode="";
   for(int i=1;i<argc;i++) {
     if(!strcmp(argv[i],"--experimental")) experimental=1;
+    else if (!strncmp(argv[i],"--ram=",6)) ram=(unsigned)strtoul(argv[i]+6,NULL,10);
     else mode=argv[i];
   }
   if (!strcmp(mode, "--isa")) {
@@ -35,14 +38,15 @@ int main(int argc, char **argv) {
   }
   size_t n=fread(source,1,sizeof source,stdin);
   if (n==sizeof source || memchr(source,0,n) || ferror(stdin)) return 2;
-  if (!iskra_assemble_mode(&a,source,!strcmp(mode,"--wrap"),experimental)) {
-    fprintf(stderr,"Line %u: %s\n",a.error_line,a.error);
+  if (!iskra_assemble_ram(&a,source,!strcmp(mode,"--wrap"),experimental,ram)) {
+    fprintf(stderr,"Line %u:%u: %s\n",a.error_line,a.error_column,a.error);
     return 1;
   }
   for (unsigned i=0;i<I_ROM;i++) {
-    if (a.line[i]) printf("B %u %u %u %u\n",i,a.bytes[i],a.kind[i],a.line[i]);
+    if (a.line[i]) printf("B %u %u %u %u %u %u\n",i,a.bytes[i],a.kind[i],a.line[i],a.origin[i],a.instruction[i]);
     if (a.check[i]) printf("E %u %u\n",i,a.expected[i]);
   }
-  for (unsigned i=0;i<a.count;i++) printf("S %s %d\n",a.symbols[i].name,a.symbols[i].value);
+  for (unsigned i=0;i<a.count;i++) printf("S %s %d %u %u %u\n",a.symbols[i].name,a.symbols[i].value,
+      a.symbols[i].type,a.symbols[i].length,a.symbols[i].line);
   return 0;
 }

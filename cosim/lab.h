@@ -10,6 +10,22 @@ static uint32_t lines[I_ROM];
 EXPORT(lab_source) char *lab_source(void) { return source; }
 EXPORT(lab_capacity) unsigned lab_capacity(void) { return sizeof source; }
 EXPORT(lab_error) const char *lab_error(void) { return candidate.error; }
+EXPORT(lab_column) unsigned lab_column(void) { return candidate.error_column; }
+EXPORT(lab_check) int lab_check(int wrap, int experimental) {
+  return iskra_assemble_mode(&candidate,source,wrap,experimental);
+}
+EXPORT(lab_base) const uint8_t *lab_base(int use_trainer) { return use_trainer ? upper : image; }
+EXPORT(lab_base_kind) const uint8_t *lab_base_kind(void) { return valid; }
+EXPORT(lab_candidate) const uint8_t *lab_candidate(void) { return candidate.bytes; }
+EXPORT(lab_mask) const uint8_t *lab_mask(void) { return candidate.kind; }
+EXPORT(lab_mapping) const uint32_t *lab_mapping(void) { return candidate.line; }
+EXPORT(lab_starts) const uint8_t *lab_starts(void) { return candidate.instruction; }
+EXPORT(lab_origins) const uint16_t *lab_origins(void) { return candidate.origin; }
+EXPORT(lab_checks) const uint8_t *lab_checks(void) { return candidate.check; }
+EXPORT(lab_expected) const uint8_t *lab_expected(void) { return candidate.expected; }
+EXPORT(lab_type) unsigned lab_type(unsigned i) { return i<candidate.count?candidate.symbols[i].type:0; }
+EXPORT(lab_length) unsigned lab_length(unsigned i) { return i<candidate.count?candidate.symbols[i].length:0; }
+EXPORT(lab_definition) unsigned lab_definition(unsigned i) { return i<candidate.count?candidate.symbols[i].line:0; }
 EXPORT(lab_error_line) unsigned lab_error_line(void) { return candidate.error_line; }
 EXPORT(lab_rom) const uint8_t *lab_rom(void) { return rom; }
 EXPORT(lab_kind) const uint8_t *lab_kind(void) { return provenance; }

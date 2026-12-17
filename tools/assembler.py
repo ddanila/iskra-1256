@@ -1,10 +1,13 @@
 """Native front end for the shared Iskra ROM assembler and conservative listings."""
+
 import argparse
-from collections import defaultdict
 import hashlib
 import json
-from pathlib import Path
 import subprocess
+import sys
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/asm"
@@ -15,13 +18,20 @@ SIZE = 16384
 def native(mode, data, experimental=False):
     if not CLI.exists():
         subprocess.run(["make", "-s", "assembler"], cwd=ROOT, check=True)
-    p = subprocess.run([CLI, mode] + (["--experimental"] if experimental else []), input=data, capture_output=True)
+    p = subprocess.run(
+        [CLI, mode] + (["--experimental"] if experimental else []),
+        input=data,
+        check=False,
+        capture_output=True,
+    )
     if p.returncode:
-        raise ValueError(p.stderr.decode().strip() or "Invalid input size or NUL in source")
+        raise ValueError(
+            p.stderr.decode().strip() or "Invalid input size or NUL in source"
+        )
     return p.stdout.decode().splitlines()
 
 
-def assemble(source, wrap=False, experimental=False):
+def assemble(source, wrap=False, experimental=False, layout=None):
     data = bytearray(SIZE)
     kind = bytearray(SIZE)
     lines, expected, symbols = {}, {}, {}
@@ -33,6 +43,8 @@ def assemble(source, wrap=False, experimental=False):
             expected[int(a)] = int(b)
         else:
             pc = int(a)
+            if layout is not None:
+                layout[pc] = (int(rest[2]), int(rest[3]))
             data[pc], kind[pc], lines[pc] = int(b), int(rest[0]), int(rest[1])
     return data, kind, lines, expected, symbols
 
@@ -43,8 +55,24 @@ def decode(data, experimental=False):
         yield int(size), text, manual
 
 
-def write(prefix, source, wrap=False, base=None, experimental=False):
-    data, kind, lines, expected, symbols = assemble(source, wrap, experimental)
+def write(prefix, source, wrap=False, base=None, experimental=False, result=None):
+    prefix.parent.mkdir(parents=True, exist_ok=True)
+    extra = {}
+    if result is None:
+        data, kind, lines, expected, symbols = assemble(source, wrap, experimental)
+    else:
+        data, kind = bytearray(result["bytes"]), bytearray(result["kind"])
+        lines = {int(k): v for k, v in result["lines"].items()}
+        expected = {int(k): v for k, v in result["expected"].items()}
+        symbols = {d["name"]: d["value"] for d in result["defs"] if "value" in d}
+        extra = {
+            "version": 2,
+            "definitions": result["defs"],
+            "starts": result["starts"],
+            "origins": result["origins"],
+            "source": result["rows"],
+            "xref": result["xref"],
+        }
     if expected and base is None:
         raise ValueError(".expect needs --base and --valid")
     if base:
@@ -59,91 +87,160 @@ def write(prefix, source, wrap=False, base=None, experimental=False):
                 data[pc], kind[pc] = rom[pc], mask[pc]
             elif pc in expected and data[pc] == rom[pc]:
                 kind[pc] = mask[pc]
+    if result:
+        prefix.with_suffix(".xref.json").write_text(
+            json.dumps(result["xref"], indent=2) + "\n"
+        )
     prefix.with_suffix(".bin").write_bytes(data)
     prefix.with_suffix(".valid").write_bytes(kind)
-    prefix.with_suffix(".map.json").write_text(json.dumps(dict(symbols=symbols, lines=lines), indent=2))
+    prefix.with_suffix(".map.json").write_text(
+        json.dumps(dict(symbols=symbols, lines=lines, **extra), indent=2)
+    )
     source_lines = source.splitlines()
     listing = []
     for pc, (_, text, label) in enumerate(decode(data, experimental)):
         if pc in lines:
-            stmt = source_lines[lines[pc]-1].split(";")[0]
-            if stmt.split(":")[-1].strip().startswith(".") or lines.get(pc-1) == lines[pc]:
+            stmt = (
+                source_lines[lines[pc] - 1]
+                if result
+                else source_lines[lines[pc] - 1].split(";")[0]
+            )
+            if (
+                str(pc) not in result["starts"]
+                if result
+                else stmt.split(":")[-1].strip().startswith(".")
+                or lines.get(pc - 1) == lines[pc]
+            ):
                 text, label = "", ""
-            listing.append(f"{pc:04X} {data[pc]:02X} {kind[pc]} {text:18} {label:9} {lines[pc]:5} {stmt}")
-    prefix.with_suffix(".lst").write_text("\n".join(listing)+"\n")
+            location = str(lines[pc])
+            if result:
+                row = result["rows"][lines[pc] - 1]
+                location = f"{row['file']}:{row['line']}"
+            listing.append(
+                f"{pc:04X} {data[pc]:02X} {kind[pc]} {text:18} {label:9} {location:>5} {stmt}"
+            )
+    prefix.with_suffix(".lst").write_text("\n".join(listing) + "\n")
     return data, kind
 
 
-def listing(data, mask, flow=None, experimental=False):
-    roles = bytearray(SIZE)
+@lru_cache(maxsize=1)
+def isa():
+    basic = native("--isa", b"")[1:]
+    extended = native("--isa", b"", True)[1:]
+    templates = list(decode(bytes(range(256)) * 64, True))
+    result = []
+    for op, line in enumerate(extended):
+        _, name, manual, form, n, effect, time = line.split("\t")
+        result.append(
+            {
+                "name": name,
+                "manual": manual,
+                "form": form,
+                "size": int(n),
+                "template": templates[op][1] if int(n) == 1 else name,
+                "effect": effect,
+                "time": time,
+                "experimental": basic[op] != line,
+            }
+        )
+    return result
+
+
+def reviewed(image):
+    catalog = json.loads((ROOT / "firmware/symbols.json").read_text())
+    return [
+        {
+            "name": name,
+            "type": "label",
+            "value": int(pc, 16),
+            "confidence": level,
+            "evidence": f"{level} · {note}",
+        }
+        for pc, (name, level, note) in catalog[image].items()
+    ]
+
+
+def driver(**request):
+    p = subprocess.run(
+        ["node", ROOT / "tools/asm-native.mjs"],
+        input=json.dumps(request),
+        text=True,
+        check=False,
+        capture_output=True,
+    )
+    if p.returncode:
+        raise ValueError(p.stderr)
+    return json.loads(p.stdout)
+
+
+def project(file, action="assemble", **kw):
+    return driver(
+        action=action,
+        file=str(file),
+        instructions=sorted({"CALL"} | {i["name"] for i in isa()}),
+        multiple=action == "lint",
+        lint=action == "lint",
+        **kw,
+    )
+
+
+def profile(flow):
+    roles = [0] * SIZE
     edges = defaultdict(set)
     if flow:
-        for record in flow.read_text().splitlines():
-            tag, src, dest = record.split()
-            if tag == "R":
-                roles[int(src)] |= int(dest)
-            else:
-                edges[int(src)].add(int(dest))
-    ins = list(decode(data, experimental))
-    # Do not speculate about the bank latch after a join or follow unknown tables.
-    todo = [0, 256] + [i for i, r in enumerate(roles) if r & 1]
-    starts, targets, operands = set(), {0, 256}, set()
-    while todo:
-        pc = todo.pop()
-        if pc in starts or not mask[pc] or roles[pc] & 6:
-            continue
-        n, text, _ = ins[pc]
-        op, page = data[pc], pc & ~255
-        if text.startswith(".") or (n == 2 and (pc % 256 == 255 or not mask[pc+1])):
-            continue
-        starts.add(pc)
-        if n == 2:
-            operands.add(pc+1)
-        dest = set(edges.get(pc, ()))
-        if 0x2c <= op <= 0x2f:
-            dest.add(page | data[pc+1])
-        targets.update(dest)
-        todo.extend(dest)
-        if op not in (0x2f, 0x30, 0x3b, 0x33, 0x38):
-            todo.append(page | ((pc+n) & 255))
+        with flow.open() as stream:
+            for record in stream:
+                tag, src, dest = record.split()
+                pc, target = int(src), int(dest)
+                if not 0 <= pc < SIZE or not 0 <= target < SIZE:
+                    raise ValueError("Out of range flow record")
+                if tag == "R":
+                    roles[pc] |= target
+                elif tag == "E":
+                    edges[pc].add(target)
+                else:
+                    raise ValueError("Unknown flow record")
+    return roles, {k: sorted(v) for k, v in edges.items()}
 
-    def name(i):
-        return {0: "power_on", 256: "reset_line"}.get(i, f"L{i:04X}")
 
-    result = ["; Reader offset / bytes / manual / evidence. L labels are inferred."]
-    pc, kind = 0, 0
-    while pc < SIZE:
-        if pc in targets:
-            result.append(name(pc)+":")
-        if not mask[pc]:
-            end = pc+1
-            while end < SIZE and not mask[end] and end not in targets:
-                end += 1
-            result.append(f"    .hole {end-pc} ; {pc:04X} unknown")
-            pc = end
-            continue
-        if mask[pc] != kind:
-            kind = mask[pc]
-            result.append(f".kind {kind}")
-        n, text, label = ins[pc]
-        conflict = (pc in operands and (pc in starts or roles[pc] & 1)) or roles[pc] in (3,5,7)
-        if pc in starts and n == 2 and (pc+1 in targets or pc+1 in starts or
-                roles[pc+1] & 5 or mask[pc+1] != kind):
-            conflict = True
-        if conflict or pc not in starts:
-            n, text, label = 1, f".byte ${data[pc]:02X}", "-"
-            note = "conflict" if conflict else "table" if roles[pc] & 4 else "operand" if roles[pc] & 2 else "unclassified"
-            if roles[pc] & 1:
-                note += " / executed " + ins[pc][1]
-        else:
-            note = "executed" if roles[pc] & 1 else "inferred"
-            if 0x2c <= data[pc] <= 0x2f:
-                text = text.split()[0]+" "+name((pc & ~255) | data[pc+1])
-            if pc in edges:
-                note += " -> " + ", ".join(map(name, sorted(edges[pc])))
-        result.append(f"    {text:20} ; {pc:04X} {data[pc:pc+n].hex(' '):5} {label:8} {note}")
-        pc += n
-    return "\n".join(result)+"\n"
+def lab_profiles():
+    profiles = {}
+    for name in ("p7", "trainer"):
+        roles, edges = profile(ROOT / "build/isa-profile" / (name + ".flow"))
+        profiles[name] = {"roles": roles, "edges": edges}
+    (OUT / "iskra-flow.json").write_text(
+        json.dumps(profiles, separators=(",", ":")) + "\n"
+    )
+
+
+def listing(data, mask, flow=None, experimental=False, symbols=None):
+    if len(data) != SIZE or len(mask) != SIZE or any(k > 3 for k in mask):
+        raise ValueError("Expected a 16 KiB ROM and validity map")
+    roles, edges = profile(flow)
+    symbols = symbols or {}
+    return driver(
+        action="disassemble",
+        bytes=list(data),
+        kind=list(mask),
+        isa=isa(),
+        roles=roles,
+        edges=edges,
+        experimental=experimental,
+        defs=symbols.get("definitions", []),
+        starts=symbols.get("starts"),
+        rows=symbols.get("source", []),
+        lines=symbols.get("lines", {}),
+    )
+
+
+def save_listing(out, result):
+    out.with_suffix(".asm").write_text(result["source"])
+    out.with_suffix(".xref.json").write_text(
+        json.dumps(
+            {key: result[key] for key in ("labels", "references", "counts")}, indent=2
+        )
+        + "\n"
+    )
 
 
 def firmware():
@@ -157,52 +254,186 @@ def firmware():
                 if k == 2:
                     mask[i] = data[i] = 0
         flow = ROOT / "build/isa-profile" / ("trainer.flow" if trainer else "p7.flow")
-        source = listing(data, mask, flow if name != "sparse" else None)
-        (OUT / f"{name}.asm").write_text(source)
-        if write(OUT / name, source) != (data, mask):
-            raise ValueError(name+" failed round trip")
-        print(name, "verified", len(data), "bytes and validity flags,", source.count(" executed"), "executed")
+        result = listing(
+            data,
+            mask,
+            flow if name != "sparse" else None,
+            symbols={"definitions": reviewed("trainer" if trainer else "p7")},
+        )
+        (OUT / name).with_suffix(".asm").write_text(result["source"])
+        source = result["source"]
+        compiled = project((OUT / name).with_suffix(".asm"))
+        if compiled["issues"]:
+            raise ValueError(compiled["issues"][:2])
+        if write(OUT / name, compiled["source"], result=compiled) != (data, mask):
+            raise ValueError(name + " failed round trip")
+        save_listing(OUT / name, result)
+        print(
+            name,
+            "verified",
+            len(data),
+            "bytes and validity flags,",
+            source.count(" executed"),
+            "executed",
+        )
+
+    lab_profiles()
 
 
 def test():
     from functional import image
     from logic_manual import encodings
+
     manual = encodings()
     for i, row in enumerate(native("--isa", b"")[1:]):
         assert row.split("\t")[2] == manual.get(i, "-"), row
     data, mask = image()
-    assert hashlib.sha256(data).hexdigest() == "f5a60244573e85d16c672ec614a0294184c0a5c996b5a420f5040e01961b208f"
-    assert hashlib.sha256(mask).hexdigest() == "fcd04d8483a1e8b2f453243f69a28e855512856dca734bbcbc4fb37b41e6348e"
+    assert (
+        hashlib.sha256(data).hexdigest()
+        == "f5a60244573e85d16c672ec614a0294184c0a5c996b5a420f5040e01961b208f"
+    )
+    assert (
+        hashlib.sha256(mask).hexdigest()
+        == "fcd04d8483a1e8b2f453243f69a28e855512856dca734bbcbc4fb37b41e6348e"
+    )
     for path in (ROOT / "examples/assembly").glob("*.asm"):
-        write(OUT / path.stem, path.read_text(), experimental="alias" in path.stem, base=(data, mask) if ".expect" in path.read_text() else None)
+        result = project(path, experimental="alias" in path.stem)
+        assert not result["issues"], (path, result["issues"])
+        write(
+            OUT / path.stem,
+            result["source"],
+            experimental="alias" in path.stem,
+            base=(data, mask) if ".expect" in path.read_text() else None,
+            result=result,
+        )
     print("Manual encodings and pre-migration П7 bytes and provenance verified")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["firmware", "test", "assemble", "disassemble"])
+    p.add_argument(
+        "action",
+        choices=[
+            "firmware",
+            "test",
+            "assemble",
+            "disassemble",
+            "lint",
+            "format",
+            "symbols",
+            "xref",
+        ],
+    )
     p.add_argument("file", type=Path, nargs="?")
-    p.add_argument("-o", type=Path, default=OUT/"output")
+    p.add_argument("-o", type=Path, default=OUT / "output")
     p.add_argument("--experimental", action="store_true")
     p.add_argument("--wrap", action="store_true")
     p.add_argument("--base", type=Path)
     p.add_argument("--valid", type=Path)
     p.add_argument("--flow", type=Path)
+    p.add_argument("--symbols", type=Path)
+    p.add_argument("--firmware", choices=["p7", "trainer"])
+    p.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 64], default=4)
+    p.add_argument("--strict", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--disable", action="append", default=[])
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true")
+    group.add_argument("--write", action="store_true")
     args = p.parse_args()
     try:
+        subprocess.run(["make", "-s", "assembler"], cwd=ROOT, check=True)
         if args.action == "firmware":
             firmware()
         elif args.action == "test":
             test()
         elif not args.file:
             p.error("missing file")
-        elif args.action == "assemble":
+        elif args.action == "disassemble":
+            symbols = json.loads(args.symbols.read_text()) if args.symbols else {}
+            if args.firmware:
+                symbols.setdefault("definitions", []).extend(reviewed(args.firmware))
+            art = listing(
+                args.file.read_bytes(),
+                args.valid.read_bytes() if args.valid else bytes([1]) * SIZE,
+                args.flow,
+                args.experimental,
+                symbols,
+            )
+            args.o.parent.mkdir(exist_ok=True, parents=True)
+            save_listing(args.o, art)
+        else:
             if args.base and not args.valid:
                 p.error("--base requires --valid")
-            write(args.o, args.file.read_text(), args.wrap,
-                  (args.base.read_bytes(), args.valid.read_bytes()) if args.base else None, args.experimental)
-        else:
-            args.o.with_suffix(".asm").write_text(listing(args.file.read_bytes(),
-                args.valid.read_bytes() if args.valid else bytes([1])*SIZE, args.flow, args.experimental))
-    except ValueError as e:
+            base = None
+            if args.base:
+                rom, mask = args.base.read_bytes(), args.valid.read_bytes()
+                if len(rom) != SIZE or len(mask) != SIZE:
+                    raise ValueError("Expected 16 KiB base and map")
+                base = {"bytes": list(rom), "kind": list(mask)}
+            result = project(
+                args.file,
+                args.action,
+                base=base,
+                wrap=args.wrap,
+                experimental=args.experimental,
+                kib=args.kib,
+                overlay=bool(args.base),
+            )
+            issues = [
+                d
+                for d in result["issues"]
+                if d["severity"] == "error" or d["code"] not in args.disable
+            ]
+            if args.json and (args.action == "lint" or issues):
+                print(json.dumps(issues, indent=2))
+            else:
+                for d in issues:
+                    print(
+                        f"{d['file']}:{d['line']}:{d['column']} {d['code']} {d['message']}",
+                        file=sys.stderr,
+                    )
+                    for via in d.get("via", []):
+                        print(
+                            f"  from {via['name']} at {via['file']}:{via['line']}",
+                            file=sys.stderr,
+                        )
+            if any(d["severity"] == "error" or args.strict for d in issues):
+                sys.exit(1)
+            if args.action == "assemble":
+                write(
+                    args.o,
+                    result["source"],
+                    args.wrap,
+                    (args.base.read_bytes(), args.valid.read_bytes())
+                    if args.base
+                    else None,
+                    args.experimental,
+                    result,
+                )
+            if args.action == "format":
+                text = result["formatted"]
+                if args.check:
+                    sys.exit(int(text.encode() != args.file.read_bytes()))
+                elif args.write:
+                    args.file.write_text(text)
+                else:
+                    print(text, end="")
+            if args.action in ("symbols", "xref"):
+                records = result["defs"] if args.action == "symbols" else result["xref"]
+                if args.json:
+                    print(json.dumps(records, indent=2))
+                elif args.action == "symbols":
+                    for d in records:
+                        print(
+                            d["name"],
+                            d["type"],
+                            d.get("value", "-"),
+                            d["at"]["file"],
+                            d["at"]["line"],
+                        )
+                else:
+                    for name, refs in records.items():
+                        print(name, *(f"{r['file']}:{r['line']}" for r in refs))
+    except (ValueError, OSError) as e:
         p.error(str(e))
