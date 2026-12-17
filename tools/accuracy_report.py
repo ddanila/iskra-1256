@@ -265,6 +265,7 @@ def main():
         decimalLoops=loops,
         decimalTraces=json.loads((OUT / "loops.json").read_text()),
         decodeAudit=decoder,
+        undocumented=json.loads(Path("build/undocumented/report.json").read_text()),
         version=1,
         sessions=len(sessions),
         retired=retired,

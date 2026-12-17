@@ -86,6 +86,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 74 | Immediate Reset | Both 4 KiB images | 17 of 26 runs stop or exhaust the bound | Required initial RAM and peripheral state | Compare hardware Reset before and after cold initialization |
 | 75 | Decimal correction | §1.10 and П3 digit slice | [All exported sessions agree](circuit-boot.md#whole-library-regression) | Correction timing and invalid digits remain open | Probe correction inputs and IV.t2 on 35 and 36 |
 | 76 | Expansion select | Life and Piton in 8 KiB | Separate second P1 bank matches both sessions | Select and response delay modeled logically | Verify physical expansion decode and wait behavior |
+| 77 | Unlisted decoder outputs | П4 D1 and D3, П5 D1, both drawings | [Six bytes have no visible output load](undocumented.md) | Common pulses may still change state | Capture AP, РгСМ, W, RAM and ВВ for 2A, 2B, 32, 34, 3A, 3C |
+| 78 | Decimal aliases | П4 D3 pins 5 and 6 | 3D and 3E match valid-digit transactions | Net 234 feedback and subtraction selection provisional | Capture IV.t2 during 35/3D and 36/3E |
 
 ## One capture that would settle several rows
 

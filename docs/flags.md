@@ -88,6 +88,8 @@ hardware observations.
 
 ## Decoder and flag matrix
 
+See [all twelve undocumented encodings](undocumented.md) for the downstream trials.
+
 П6 D26 selects the 30 group. П4 D3 decodes the low three bits, ignoring
 bit 3 at this stage. Pin 10 controls the УСП path for 31 and 39. In 32
 directed runs covering both initial banks, both PC halves and all flag

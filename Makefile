@@ -351,7 +351,7 @@ cpu-vectors: cosim isa-profile build/accuracy/boundary
 	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
 	vvp build/accuracy/check
 
-cpu-accuracy-report: circuit-library cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
+cpu-accuracy-report: undocumented-report circuit-library cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
 	$(PYTHON) -m tools.accuracy_report
 
 .PHONY: cpu-flags cpu-decimal cpu-decode-audit
@@ -408,3 +408,22 @@ CIRCUIT_JOBS ?= 6
 .PHONY: circuit-library
 circuit-library: circuit-library-tools isa-profile
 	$(PYTHON) tools/circuit_library.py --jobs $(CIRCUIT_JOBS)
+
+UNDOC = build/undocumented
+.PHONY: undocumented undocumented-hdl undocumented-report
+$(UNDOC)/probe: cosim/undocumented.c cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
+	mkdir -p $(UNDOC)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+
+$(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
+	mkdir -p $(UNDOC)
+	iverilog -g2012 -Wall -s undocumented_check -o $@ $^
+
+undocumented-hdl: cosim $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py --hdl
+
+undocumented: cosim $(UNDOC)/probe $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py $(if $(OPCODE),--opcode $(OPCODE))
+
+undocumented-report: cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py --report

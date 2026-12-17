@@ -143,6 +143,8 @@ pp. 6–9 and 16–19. The contact numbers follow the appendix.
 Drawing 3.040.261 exchanges S108 and S111 relative to the appendix for
 Reset and Рус/лат. Preserve this distinction in a future physical adapter.
 
+Run `make undocumented` for the [undocumented opcode investigation](docs/undocumented.md).
+
 ## Museum browser build
 
 [Play Iskra at DAC](https://ddanila.github.io/dac/iskra-1256.html).

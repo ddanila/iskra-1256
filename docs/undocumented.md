@@ -1,0 +1,132 @@
+# The twelve bytes missing from Table 12
+
+[3.030.002 ТО](logic-unit.md), printed p. 44, lists 44 rows covering 244
+encodings. There are six possible aliases and six unresolved bytes.
+An alias here means equivalent decoded controls within the tested model.
+No physical CPU trace establishes how a real board responds to these
+instructions. All twelve still disassemble as `.byte`. The interpreter
+and standard circuit boot trap eleven and retain experimental BANK at 39.
+
+## Drawing audit
+
+Use the pinned [П6 interface](p6.md#following-the-strobes), 5.282.351
+interconnect and [П4/П5 control paths](control.md). Both scans of each
+control board show the same connections at the decoder outputs below.
+D identifiers label components. The plus numbers on the drawings label
+placements. Bit positions here start at zero. The fourth РгМ bit on
+the drawings is bit 3 here.
+
+П6 3.055.150 D10 provides the high nibble and its complement. D26
+selects net 131 for 2x (X12:38) and 132 for 3x (X12:43), both active low.
+On П4 3.093.357 and П5 3.093.358, D1 takes all four low bits. П4 D3
+uses only bits 0–2. The fourth bit is still present on other inputs,
+including the П6 page mux when select 7 is active. That path requires
+ПВ (00–1F), disabled here. The other group decoders on П5 are also
+disabled. The model tests these enables before ignoring bit 3.
+
+| Byte | Mate | Decoder output asserted low | Downstream evidence and remaining limit |
+|---|---|---|---|
+| 2A, 2B | none | П4 D1 (+4) and П5 D1 (+30), outputs 10 and 11 respectively | Separate outputs without visible outgoing wires. Neither activates D5 branch tests or the exchange, poll or device call terms. |
+| 32, 3A | each other | П4 D3 (+25) pin 11 | No visible outgoing wire on either drawing. |
+| 34, 3C | each other | П4 D3 pin 7 | No visible outgoing wire on either drawing. |
+| 33 | 3B ВВ | П4 D3 pin 12 | D27 AP load, D32 return count and stack down, П6 D27/D33 stack select 1, D18–21 saved address, D16.1 restored УСП. |
+| 37 | 3F УСМ | П4 D3 pin 4 | D7 and D6 qualify the РгСМ source and active-low РгСО load at I.t2. Test observes page write and cleared accumulator. |
+| 38 | 30 ПК | П4 D3 pin 9 | Net 227 to П3, D27 AP path, П6 select 0. The M2 save and reload sequence follows the [dispatch trial](circuit-boot.md). |
+| 39 | 31 УСП | П4 D3 pin 10 | I.t2 bank strobe. The [existing 32 BANK/CALL/RET sequences](flags.md#decoder-and-flag-matrix) also test the following call and return. |
+| 3D | 35 ЦСЛ | П4 D3 pin 6 | Arithmetic group on П5 D14.1. The experimental decimal engine uses addition. |
+| 3E | 36 ЦВЧ | П4 D3 pin 5 | Same group. Probe selects subtraction from pin 5 instead of testing the complete opcode for 36. |
+
+П4 X7:23 and X7:30 reach П5 X9:24 and X9:29. D14.1 drives
+П3 3.093.356 net 231. Net 105 comes from the П4 D12 cycle decision.
+On П3 the D7 phase counter clocks D30/D31 through the D23/D24 terms.
+The independent SystemVerilog projection runs with net 234 tied each
+way. It checks all four W1/W2 combinations, the selected raw decoder
+lines, 105/227/231, cycle phases, branch and AP terms, page and bank
+strobes, decimal selects, direct bus drivers and group enables.
+The underlying П6 pulse and mux model follows drawing (1). The (2)
+scan serves as a wiring cross-check. Neither variant supplies a complete
+independent gate-level CPU. Untraced strobes, asynchronous transitions,
+bus conflicts outside the selected terms and delays remain open.
+
+### Results and exceptions
+
+- The six unresolved bytes show only the common I.t1 count term
+  (П4 D25 through D23) among the selected effects. No second increment
+  through D23/D22 appeared. The free-running counter returns to phase
+  zero after 24 half cycles with either level on 234. This suggests a
+  one-byte advance over two periods. It does **not** establish a NOP.
+  The strict C probe captures the byte, then stops before committing
+  the unsupported bus transition. The HDL projection is a separate
+  experiment beyond that stop.
+- RET, PAGE and BANK return to the initial timing state in 12 half
+  cycles and DISPATCH in 36. The raw decimal path returns after 48
+  half cycles with 234 low. With 234 high it has no return within 96.
+  Neither constant level models the actual correction feedback. The
+  C decimal trial holds timing during digit transactions and has its
+  own edge count. Agreement on decimal results leaves timing open.
+- DISPATCH uses the target slot at PC + 2 + ACC within the current
+  page. ACC=FE reads the opcode itself. In both PC halves the tentative
+  38 selects low byte 38 and the documented 30 selects 30. Only this
+  predicted AP difference is allowed after the lookup. Substituting
+  opcode bytes in a ROM can therefore change its behavior.
+
+## Firmware and historical search
+
+The catalog traces record no instruction fetch of any of the twelve
+values. Among known П7 bytes, 450 match, with 251 observed operands,
+111 lookup sites and 88 unobserved. The trainer has 573 matches, 209
+operands, 94 lookup sites and 270 unobserved. Counts describe distinct
+locations. The six reconstructed matches at 20C5, 2256, 2260, 2267,
+23E6 and 23EA are all observed operands. The 57 missing positions
+remain unknown. No change to П7 follows from this search.
+
+The static walk starts at power, Reset and observed instruction starts
+with both possible banks. It follows both branch outcomes, assumes calls
+may return, follows only observed indexed targets and stops at known
+data, holes and unlisted bytes. Its possible PCs are leads only.
+П7 3308 and 3318 follow 30 and look like dispatch page bytes. 1A4A
+follows 05 and could be a call operand. Trainer 0E83 and 0E84 are inside
+the digit sequence 30–39. These examples show why speculative paths
+cannot establish execution. Full lists are in the report.
+
+The pinned logic manual and OCR searches of 3.050.187 ТО and the 97
+scans of 1.320.118 Д15 turned up no explicit assignment of these values
+to diagnostic or reserved operations. The latter is a collection of
+test programs. OCR can miss labels and image-only sections. Nothing
+here establishes design intent or excludes use by other software.
+
+## Reproduce
+
+After `make sources`, run
+
+```sh
+make undocumented
+make undocumented OPCODE=3e
+make undocumented-hdl
+make undocumented-report RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
+```
+
+Only the report needs the [browser catalog inputs](../README.md#museum-browser-build).
+The CPU accuracy report includes it automatically. Results go under
+build/undocumented. Each lowercase hex log contains the representative
+trial, starting at 12FF with ACC=01. T records give edge, zero-based
+period and phase, bus before and after the tick, event mask, ACC,
+W1/W2 (1 low, 2 high), SP, bank, RAM page, raw M2/F, RAM address and
+data, write flag and decimal phase. Read RAM data only on answer.
+S gives guarded stops. C gives trial, retirement, stop and self-read
+counts. The Markdown and JSON summaries use one-based periods and
+phases. The two TSVs mark validity (1 retained, 2 reconstructed),
+observed role bits (1 opcode, 2 operand, 4 lookup) and static candidates.
+
+The probe opts into strict raw decode for one bounded instruction,
+with 512 deterministic cases per byte. It covers every accumulator
+value in both PC halves, page wrap, flag pairs, stack positions, both
+banks, valid packed digits from a seeded generator and all decimal
+controls. Each mate runs through its own edge model with the ordinary
+decoder guard. Compare state after every edge, excluding the opcode
+latch, probe switch and documented self-read exception. Fail on
+divergence, unexpected I/O or a 256-edge budget. Additional checks
+exercise two nested returns across SP wrap, an unwritten stack slot,
+absent dispatch operand and slot, and invalid decimal input for both
+operations. Shared model code limits the independence of these pairs.
+The separate HDL checks the control subset described above.
