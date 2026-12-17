@@ -1,0 +1,107 @@
+# The Искра-1256 programming trainer
+
+The П10 and П9 dumps boot as a single 16 KiB image in the functional core.
+With 4 KiB RAM the firmware translates and runs a FORTRAN calculation and
+an ALGOL assignment. This is a separate keyboard configuration from the
+П7 calculator in DAC. The experiments below run locally.
+
+## Try it
+
+After `make sources`, run `make trainer`. The firmware echoes the source
+and prints `!0003 RUN`, `45756.0` and `!0017 STOP`. The input is
+[372 × 123](../examples/trainer/product.txt). Try these after that build.
+
+```sh
+python3 -m tools.trainer examples/trainer/assignment.txt
+python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 12 14 17 18 2 14 16 '
+python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
+python3 -m tools.trainer examples/trainer/calibration2.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
+```
+
+Keep the last space inside the quotes. It submits the last reading.
+Enter N, all X values, all Y values, M and then the M unknown-sample
+readings. Use a space or carriage return between numbers. A comma in
+numeric input produces `!0111 ERROR`.
+
+The [replay tool](../tools/trainer.py) handles the subset of key names in
+these examples. It matches keywords greedily, including the opening
+parenthesis of WRITE, READ and FORMAT. It appends two shifted S21 contacts
+(`$$`, code 94 hex) after END. The firmware announces RUN and waits for
+DISPLAY (S84, code 53 hex). Pressing RUN instead of entering the two
+delimiters gives `!0016 BUST`. With a longer display transcript the
+firmware can pause for another DISPLAY. The script expects a complete
+session ending in STOP. It sends contacts only. The ROM handles translation,
+numeric input, computation and formatting.
+
+## Calibration examples
+
+И. П. Калинкин and Н. В. Серова, appendix to *Физико-химические методы
+анализа. Практическое руководство*, Химия, Leningrad, 1988, ISBN
+5-7245-0013-2. The introduction and flowchart start on printed p. 358.
+The СМ-1420 listing runs into p. 368 above the separate Искра heading.
+The two Искра programs share a limit of 12 calibration points and use
+95% tables. They are distinct from the 1993 workbook examples.
+
+* [Program 1](../examples/trainer/calibration1.txt), pp. 368–369, fits
+  y = a + bx. The compact report prints F, its critical value, a, b,
+  estimated concentration and its confidence interval half-width.
+  When the intercept is insignificant it prints only the first two fields.
+* [Program 2](../examples/trainer/calibration2.txt), pp. 369–371, fits
+  y = bx through the origin. Its fields are F, critical F, b, estimated
+  concentration and half-width. Run it separately after the short report.
+
+These are working adaptations. We kept both input loops, the lookup tables
+and the arithmetic, removed the two introductory WRITE/FORMAT pairs, and
+shortened the final reports to selected numeric fields. We joined wrapped
+expressions, read slashed zeros as 0, used decimal points in the tables
+(including 2.45), and read the printed pair of currency marks as the two
+terminator contacts. The trainer accepts REAL N,M and implied loops in
+READ. The full Russian headings, all output fields and pagination remain
+untested. No memory extension or printer is required for these runs.
+
+### Correction to Program 2
+
+On p. 369 TS has ten entries. On p. 370 the program uses TS(N−1), so
+N = 12 requires an eleventh. With the printed declaration the ROM reports
+`!0105 ERROR`. We extended only Program 2 to TS(11) and appended 2.20,
+the two-decimal value for 11 degrees of freedom in the 0.975 column of
+[the NIST Student t table](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm).
+Program 1 uses TS(N−2) and keeps ten entries. The regression test replays
+both versions of Program 2 with the same 12 points. The corrected run
+reports x = 2.4923 ± 0.2336 and stops normally.
+
+### Cross-checks
+
+Both synthetic examples use X = 1, 2, 3, 4. We checked the fits separately
+using sums of squared residuals. With four points the F ratio is twice
+the increase in residual sum when forcing a zero intercept, divided by the
+free fit's residual sum. The table threshold is 18.51.
+
+| Y and sample readings | Firmware | Independent calculation |
+|---|---|---|
+| 12, 14, 17, 18 and 14, 16 | F 190.4770, a 10, b 2.1, x 2.3810 ± 1.0511 | F 190.47619, a 10, b 2.1, x 2.38095 ± 1.05107 |
+| 2, 4, 6, 9 and 4, 6 | F 1.1133, then b 2.1333, x 2.3438 ± 0.4860 | F 1.11111, b 2.13333, x 2.34375 ± 0.48591 |
+
+The branch decisions agree. The differences in F exceed final display
+rounding. Intermediate precision is a possible cause. We lack a physical
+machine transcript to distinguish firmware arithmetic from a core issue.
+
+## Hardware evidence and limits
+
+* The [factory specifications](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=153)
+  (scans 253 and 318) describe subsets of ALGOL 60 and FORTRAN IV.
+  The [007-30 manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5)
+  §2.2 pairs keyboard 3.040.259-02 with processor 3.050.187-02.
+  Appendix I, pp. 16–19, gives the execution 3 key codes. This does
+  not establish the processor revision of the dumped machine.
+* The [pinned dumps](https://github.com/radioegor146/iskra-1256/tree/52d078d813daf6ea7eeca99f5899d697561a1a84/p-rom-dumper-firmware/software/dumps)
+  agree between R3 and R4 on each board. The tool checks both reads and
+  maps reader 4000–5FFF (П10) followed by 6000–7FFF (П9) to CPU 0000–3FFF.
+  Generated files stay in build/trainer. No П7 patches enter this image.
+  [Physical bank selection](p6.md) remains open.
+* With ISKRA_TRAINER set, the terminal distinguishes a poll between
+  instructions from an idle wait by observing the five-instruction loop
+  at 0F10, 0F11, 0F13, 0F15 and 0F16. It resumes the host poll detector
+  until that loop repeats. The default П7 path is unchanged. This is a
+  firmware-specific scheduling heuristic. The tests cover the observed
+  sessions only.

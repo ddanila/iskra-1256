@@ -1,0 +1,4 @@
+BEGIN
+REAL A;
+A:=1
+END

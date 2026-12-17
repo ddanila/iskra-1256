@@ -20,6 +20,9 @@ Run `make compatibility` for the [software survey](docs/compatibility.md).
 Try `make play PROGRAM=library-03` to enter the vector product example
 from Д14, including its six inputs.
 
+Try `make trainer` for the [П10/П9 programming trainer](docs/trainer.md),
+including FORTRAN, ALGOL and two 1988 calibration examples.
+
 ## Circuit model
 
 With X1:30 high, strict execution

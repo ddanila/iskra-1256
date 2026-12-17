@@ -260,9 +260,15 @@ p7-reconstruct:
 museum:
 	$(PYTHON) tools/museum.py $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")
 
-.PHONY: functional
-functional:
+.PHONY: functional terminal trainer
+functional: terminal
 	$(PYTHON) tools/functional.py
+
+trainer: terminal
+	$(PYTHON) -m tools.trainer
+
+terminal:
+	mkdir -p build/functional
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/terminal
 
 .PHONY: play demo boot-functional

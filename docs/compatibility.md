@@ -137,17 +137,13 @@ then filled the second string with spaces at 38D8. Omitting the count byte
 and its flag selects 37E0 and preserves both strings. This is a functional
 П7 reconstruction. Original ROM bytes for the compiler gap remain unknown.
 
-### Chemistry handbook lead, 1988
+### Chemistry handbook, 1988
 
-The [contents](https://www.centrmag.ru/catalog/product/fiziko-himicheskie-metody-analiza-prakticheskoe-rukovodstv/)
-of *Физико-химические методы анализа. Практическое руководство*
-(Химия, Leningrad, ISBN 5-7245-0013-2) identify an appendix on linear
-calibration and metrological characteristics for СМ-1420 and Искра-1256.
-The [Navoi university library](https://akbt.nsumt.uz/uz/books/17308)
-lists the 376-page edition under В. Б. Алесковский and В. В. Бардин.
-Full-text download requires membership. The listing count, pages and
-relationship to the 1993 calibration example remain unverified. No
-additional session is counted.
+The [1988 handbook](https://www.centrmag.ru/catalog/product/fiziko-himicheskie-metody-analiza-prakticheskoe-rukovodstvo/)
+contains two Искра FORTRAN programs on printed pp. 368–371.
+[Both calibration examples](trainer.md) run with abbreviated reports
+on the П10/П9 programming trainer in 4 KiB. They use a separate ROM
+and keyboard configuration and are excluded from the П7 session count.
 
 ### [Жизнь, 1989](https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar)
 

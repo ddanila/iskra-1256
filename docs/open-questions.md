@@ -64,7 +64,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 52 | EDTA | Appendix I §1.3.1 line 72 | OCR leaves an excess volume in the logarithm | Units and signs after equivalence uncertain | Compare with a clear image and the derivation in chapter 7 |
 | 53 | Жизнь | № 12 (1989), pp. 40–41 | 4 KiB gives error 20, 8 KiB runs | Author’s RAM configuration unknown | Check an original machine with expansion |
 | 54 | Искра 015-11 | Appendix 681 §12.4, 1988 figure 2 | Two blocks replay through device 32 | Bus timing, signed samples and external recorder unknown | Compare with 3.048.115 ТО and a capture |
-| 55 | Chemistry handbook | ISBN 5-7245-0013-2 | Contents identify an Iskra appendix | Pages and code unavailable | Check the Navoi copy against the 1993 workbook |
+| 55 | Chemistry handbook | ISBN 5-7245-0013-2, pp. 368–371 | [Both reduced reports run](trainer.md) | Full Russian output and pagination unverified | Restore FORMAT blocks and test DISPLAY pauses |
+| 56 | Trainer configuration | 007-30 §2.2 and П6 X1:30 | П10 then П9 runs with execution 3 keys | Physical selection and processor revision unclear | Trace X1:30 on a trainer and identify the installed boards |
+| 57 | Trainer arithmetic | [Calibration checks](trainer.md#cross-checks) | F differs from the residual calculation | Firmware precision or emulation | Compare intermediate sums and F against a physical machine |
 
 ## One capture that would settle several rows
 

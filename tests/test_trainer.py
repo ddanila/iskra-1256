@@ -1,0 +1,47 @@
+"""Upper ROM pair, 4 KiB, physical contacts in and display bytes out."""
+import unittest
+
+from tools.trainer import EXAMPLES, contacts, prepare, replay
+
+
+class Trainer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        prepare()
+
+    def execute(self, name, data=""):
+        source = (EXAMPLES / (name + ".txt")).read_text().rstrip()
+        out = replay(source + "$$<DISPLAY>" + data)
+        self.assertNotIn(b"ERROR", out)
+        self.assertNotIn(b"BUST", out)
+        self.assertEqual(out.count(b"!0003 RUN"), 1)
+        self.assertTrue(out.endswith(b"!0017 STOP\r\n"), out[-120:])
+        return out.split(b"!0003 RUN")[1].split(b"!0017 STOP")[0]
+
+    def test_keys_and_translation(self):
+        self.assertEqual(list(contacts("END$$<DISPLAY>")), [0x64, 0x94, 0x94, 0x53])
+        with self.assertRaises(ValueError):
+            list(contacts("π"))
+        self.assertIn(b"!0016 BUST", replay("PROGRAM\nSTOP\nEND<RUN>"))
+        self.assertIn(b"45756.0", self.execute("product"))
+        self.execute("assignment")
+
+    def fit(self, number, readings, expected):
+        out = self.execute("calibration" + str(number), "4 1 2 3 4 " + readings + "\n")
+        report = out.split(b"YA(2)=")[-1].split(b"\r\n", 1)[1]
+        self.assertEqual([float(field) for field in report.split()], expected)
+
+    def test_significant_intercept(self):
+        self.fit(1, "12 14 17 18 2 14 16", [190.477, 18.51, 10, 2.1, 2.381, 1.0511])
+
+    def test_through_origin(self):
+        data = "2 4 6 9 2 4 6"
+        self.fit(1, data, [1.1133, 18.51])
+        self.fit(2, data, [1.1133, 18.51, 2.1333, 2.3438, 0.486])
+
+    def test_program_two_twelfth_point(self):
+        data = "12 1 2 3 4 5 6 7 8 9 10 11 12 2 4 6 9 10 12 14 16 18 20 22 24 2 4 6 "
+        source = (EXAMPLES / "calibration2.txt").read_text().rstrip()
+        printed = source.replace("TS(11)=", "TS(10)=").replace(",2.23,2.20", ",2.23")
+        self.assertIn(b"!0105 ERROR", replay(printed + "$$<DISPLAY>" + data))
+        self.assertIn(b"2.4923    0.2336", self.execute("calibration2", data))
