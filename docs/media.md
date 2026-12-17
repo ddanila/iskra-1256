@@ -48,7 +48,8 @@ compilation stay in the ROM. Bus commands 8/9 start and continue a write.
 C primes reading and D requests bytes. Status polling at 32BF and 33B7
 informs the instantaneous replies. These replies need physical comparison.
 
-The [curator's post and reply](https://phantom.sannata.org/viewtopic.php?p=641416#p641416)
+The [curator’s post](https://phantom.sannata.org/viewtopic.php?p=679711#p679711)
+and [Sinus’s reply](https://phantom.sannata.org/viewtopic.php?p=680486#p680486)
 identify a cassette found inside the machine. Both the
 [individual link](https://cloud.mail.ru/public/A4MN/hXwEf3rMg) and
 [collection](https://cloud.mail.ru/public/YzAg/5q6TW7yyq) returned HTTP 404
@@ -59,6 +60,17 @@ alone cannot identify the original format. Seek the unprocessed recording
 of both sides with channel separation and the drive manual 3.060.048 ТО.
 Preserve the audio independently and validate recovered zones against
 the file markers and a ROM load before cataloguing their contents.
+
+[Sinus’s archive](https://yadi.sk/d/lyMwL58zuExSD) has two WAV examples
+identified as FRMJ in its January 2026 inventory. The two ZIPs named
+for mig_25 contain no WAV or FLAC recording. The November 2023 batch
+concerns different Д3-28 cassettes. Neither original Mail.ru URL returned
+a snapshot through the Wayback availability API. The best leads for
+the June 2022 recording are mig_25 via the [museum](https://retro-computer.ru/index.html)
+and Sinus via the forum. The [Д3-28 archive](https://d3-28.ru/kassety-s-programmami-d3-28/)
+takes requests for unpublished audio, but its possession of this cassette
+is unconfirmed.
+
 The generated island.tap is a modern firmware recording of the supplied
 magazine listing. It has no connection to that physical cassette.
 
