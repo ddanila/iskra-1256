@@ -128,8 +128,9 @@ are pinned through [Danila's fork](https://github.com/ddanila/iskra-1256-schemat
 [Hardware, reader and ROM evidence](https://github.com/radioegor146/iskra-1256)
 and [DAC Emulation](https://github.com/ddanila/dac-emulation) are also submodules.
 Gitlinks record the exact revisions. Generated evidence stays in build/.
-Consult each upstream license and notice separately. No historical firmware
-or scanned manuals are bundled in this repository.
+Consult each upstream license and notice separately. The [recovered assembly](firmware/README.md)
+contains historical machine code with modern commentary. Raw dumps, generated
+listings and scanned manuals remain outside this repository.
 
 ## 005-33 cassette research
 

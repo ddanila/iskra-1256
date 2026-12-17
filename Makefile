@@ -507,3 +507,20 @@ cassette-test: cassette-hdl functional
 .PHONY: asm-reference
 asm-reference: assembler
 	$(PY) tools/asm_reference.py
+
+.PHONY: firmware-trace firmware-inventory firmware-compare firmware-assemble firmware-analyze firmware-verify firmware-docs firmware-report
+firmware-trace: isa-profile
+	$(PYTHON) -m tools.firmware_trace
+firmware-inventory: firmware-trace
+	$(PYTHON) -m tools.recovery inventory
+firmware-compare: firmware-inventory
+	$(PYTHON) -m tools.recovery compare
+firmware-assemble: assembler
+	$(PYTHON) -m tools.recovery assemble
+firmware-verify: firmware-assemble browser
+	node tools/check-recovery.mjs
+firmware-analyze: firmware-compare assembler
+	$(PYTHON) -m tools.recovery analyze
+firmware-docs: firmware-analyze
+	@echo "See build/semantic/{p7,trainer}/reference.md"
+firmware-report: firmware-docs firmware-verify

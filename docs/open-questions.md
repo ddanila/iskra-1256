@@ -97,6 +97,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 85 | Command return | 21F8–21F9 | Only synthetic branch coverage | Required caller flags and natural reachability | Find a real return path through 016B |
 | 86 | П12 word format | 3.055.146 Э3 and 3.060.048 ТО §3.21 | Nine slots follow Р | Bit order, ninth bit, block checks and trailer remain inferred | Capture РГ2, СЧ БИТ and both write lines with known bytes |
 | 87 | Transport ready | 005-33 §3.21 and П7 | Synchronous virtual time and logical limits | Controller latency, rewind speed and fault status | Measure X1:5 against poll 4 and status F during F04 |
+| 88 | Overlapping entries | П7 3009 → 23CD and trainer 0949 → 0808 | Static calls into operand bytes | Whether either entry is executable in context | Capture bank and caller on a natural path before splitting the instruction |
 
 ## One capture that would settle several rows
 

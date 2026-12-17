@@ -1,28 +1,551 @@
 {
   "p7": {
-    "0000": ["power_on", "observed", "Cold start in circuit boot"],
-    "0100": ["reset_line", "observed", "Reset vector in circuit boot"],
-    "1120": ["decimal_loop", "observed", "Flags study, BCD subtraction at 1125"],
-    "183A": ["keyboard_poll", "observed", "POLL and BW2 at 183A–183B"],
-    "184B": ["key_ready", "observed", "Taken keyboard branch from 183B"],
-    "2040": ["binary_format", "hypothesis", "П7 reconstruction, F02 selector"],
-    "216A": ["copy_tail", "hypothesis", "П7 reconstruction, editor and power-on path"],
-    "21E2": ["warm_prompt", "hypothesis", "П7 reconstructed warm prompt"],
-    "21E5": ["next_statement", "hypothesis", "П7 reconstructed statement path"],
-    "3600": ["tape_entry_3600", "inferred", "Media study, call from 20DE"],
-    "3F00": ["tape_entry_3f00", "inferred", "Media study, call from 20E0"],
-    "3677": ["tape_entry_3677", "inferred", "Media study, call from 20E4"],
-    "3F7E": ["tape_entry_3f7e", "inferred", "Media study, call from 20E6"]
+    "0000": [
+      "power_on",
+      "observed",
+      "Cold start in circuit boot"
+    ],
+    "0003": [
+      "clear_first_page",
+      "observed",
+      "Walk [A0] until the W2 loop ends"
+    ],
+    "0008": [
+      "probe_ram_page",
+      "observed",
+      "Select page from BD and test via [A1]"
+    ],
+    "0017": [
+      "record_ram_limit",
+      "observed",
+      "Store BD in $50 before initialization"
+    ],
+    "0100": [
+      "reset_line",
+      "observed",
+      "Reset vector in circuit boot"
+    ],
+    "02BA": [
+      "keyboard_transfer",
+      "observed",
+      "Keyboard input via IO"
+    ],
+    "02DF": [
+      "key_lookup",
+      "observed",
+      "Translate input through a page table"
+    ],
+    "0914": [
+      "previous_program_byte",
+      "observed",
+      "Decrement BD:A7 with borrow, fetch [A7] into A5 and restore page zero"
+    ],
+    "0E1B": [
+      "save_program_position",
+      "observed",
+      "Save A7 and BD at $35 and $36"
+    ],
+    "0EF7": [
+      "save_line_position",
+      "observed",
+      "Save A7 and BD at $37 and $38"
+    ],
+    "0FE0": [
+      "increment_line_number",
+      "observed",
+      "Carry from $4E into $4F"
+    ],
+    "100E": [
+      "divide_path",
+      "observed",
+      "Division probe only among 9+3, 9-3, 9*3, 9/3 and 9"
+    ],
+    "105C": [
+      "decimal_sequence",
+      "observed",
+      "Prefix shared with trainer $0686"
+    ],
+    "1120": [
+      "decimal_loop",
+      "observed",
+      "Flags study, BCD subtraction at 1125"
+    ],
+    "125C": [
+      "emit_character",
+      "observed",
+      "Call $1E49 then $0809"
+    ],
+    "13CC": [
+      "report_37",
+      "observed",
+      "ОШИБКА 37 path"
+    ],
+    "13D1": [
+      "report_32",
+      "observed",
+      "ОШИБКА 32 path"
+    ],
+    "13D8": [
+      "zero_divisor_path",
+      "observed",
+      "Probe 9/0 reaches the error path"
+    ],
+    "13EA": [
+      "report_7",
+      "observed",
+      "ОШИБКА 7 path"
+    ],
+    "1550": [
+      "dispatch_statement",
+      "observed",
+      "Inline selectors include ПЕЧАТЬ and cassette operations"
+    ],
+    "15A6": [
+      "execute_division",
+      "observed",
+      "Call division and rejoin the interpreter at $1510"
+    ],
+    "1602": [
+      "multiply_path",
+      "observed",
+      "Probe 9*3"
+    ],
+    "1632": [
+      "negate_then_add",
+      "observed",
+      "Flip sign bit of B3 before falling through"
+    ],
+    "1636": [
+      "add_path",
+      "observed",
+      "Common addition after sign handling"
+    ],
+    "16BD": [
+      "finish_arithmetic",
+      "observed",
+      "Shared tail from addition, multiplication and division"
+    ],
+    "16F0": [
+      "save_work_position",
+      "observed",
+      "Save BD:A7 at $75:$74"
+    ],
+    "17F5": [
+      "next_program_position",
+      "observed",
+      "Advance BD:A7 with carry"
+    ],
+    "183A": [
+      "keyboard_poll",
+      "observed",
+      "POLL and BW2 at 183A–183B"
+    ],
+    "184B": [
+      "key_ready",
+      "observed",
+      "Taken keyboard branch from 183B"
+    ],
+    "1875": [
+      "select_keyboard",
+      "observed",
+      "Device 1 selection"
+    ],
+    "1881": [
+      "keyboard_status",
+      "observed",
+      "Command 4 during keyboard scan"
+    ],
+    "19EC": [
+      "keyboard_data",
+      "observed",
+      "Command 2 during key input"
+    ],
+    "1A00": [
+      "colon_prompt",
+      "observed",
+      "Load ':' into A5 and call $125C"
+    ],
+    "1A08": [
+      "question_prompt",
+      "observed",
+      "Input prompt '?'"
+    ],
+    "1A1B": [
+      "list_capacity",
+      "observed",
+      "ЛИСТ shows 2912 free initially and 2908 with a line stored"
+    ],
+    "1B00": [
+      "exchange_decimal_bytes",
+      "observed",
+      "Exchange B2 and B3"
+    ],
+    "1C00": [
+      "extract_sign",
+      "observed",
+      "Mask B3 with $80 as at trainer $00D5"
+    ],
+    "1C1D": [
+      "begin_long_clear",
+      "observed",
+      "Set A0 to $0F through the constant ladder"
+    ],
+    "1C1F": [
+      "begin_short_clear",
+      "observed",
+      "Set A0 to $08"
+    ],
+    "1C20": [
+      "begin_digit_clear",
+      "observed",
+      "Set A0 to $07"
+    ],
+    "1E49": [
+      "choose_output",
+      "observed",
+      "Read output selector $7F and call $11AA"
+    ],
+    "1E57": [
+      "wait_output_ready",
+      "observed",
+      "Poll command 4 before character transfer"
+    ],
+    "1E6B": [
+      "crt_write",
+      "observed",
+      "Device 5 command 9"
+    ],
+    "2040": [
+      "binary_format",
+      "hypothesis",
+      "П7 reconstruction, F02 selector"
+    ],
+    "216A": [
+      "copy_tail",
+      "hypothesis",
+      "П7 reconstruction, editor and power-on path"
+    ],
+    "21E2": [
+      "warm_prompt",
+      "hypothesis",
+      "П7 reconstructed warm prompt"
+    ],
+    "21E5": [
+      "next_statement",
+      "hypothesis",
+      "П7 reconstructed statement path"
+    ],
+    "2BC5": [
+      "parse_slash",
+      "observed",
+      "Dispatch from $2B1F selects the quotient"
+    ],
+    "2BC8": [
+      "parse_asterisk",
+      "observed",
+      "Dispatch from $2B1F selects the product"
+    ],
+    "2BCB": [
+      "parse_minus",
+      "observed",
+      "Dispatch from $2B1F selects subtraction"
+    ],
+    "2BCE": [
+      "parse_plus",
+      "observed",
+      "Dispatch from $2B1F selects addition"
+    ],
+    "30C2": [
+      "fetch_buffer_byte",
+      "observed",
+      "Buffered output source"
+    ],
+    "3125": [
+      "query_output_status",
+      "observed",
+      "Poll selected device"
+    ],
+    "3144": [
+      "send_buffer_byte",
+      "observed",
+      "Transfer A5 via XCHG and A4, CRT or printer"
+    ],
+    "31E4": [
+      "sample_adc",
+      "observed",
+      "Device 32 commands 12 and 14 in ADC session"
+    ],
+    "320C": [
+      "check_tape_input",
+      "observed",
+      "ВВОД cassette read path"
+    ],
+    "322C": [
+      "tape_read_c",
+      "observed",
+      "Cassette command 12"
+    ],
+    "3260": [
+      "tape_read_d",
+      "observed",
+      "Cassette command 13"
+    ],
+    "32B2": [
+      "tape_poll",
+      "observed",
+      "Cassette status command 4"
+    ],
+    "32E6": [
+      "tape_control",
+      "observed",
+      "Issue command 15 at $32EA"
+    ],
+    "3300": [
+      "tape_select",
+      "observed",
+      "Cassette device selection"
+    ],
+    "3361": [
+      "tape_write_io",
+      "observed",
+      "ВЫВОД cassette write path"
+    ],
+    "3416": [
+      "format_print",
+      "observed",
+      "ПЕЧАТЬ formatting path"
+    ],
+    "3600": [
+      "tape_entry_3600",
+      "inferred",
+      "Media study, call from 20DE"
+    ],
+    "3677": [
+      "tape_entry_3677",
+      "inferred",
+      "Media study, call from 20E4"
+    ],
+    "3757": [
+      "read_tape_array",
+      "observed",
+      "ВВОД М path"
+    ],
+    "3865": [
+      "plus_selector",
+      "observed",
+      "9+3 enters here, also reached during editing"
+    ],
+    "3866": [
+      "minus_selector",
+      "observed",
+      "9-3 enters one step later"
+    ],
+    "3867": [
+      "product_selector",
+      "observed",
+      "9*3 enters two steps later"
+    ],
+    "3868": [
+      "quotient_selector",
+      "observed",
+      "9/3 enters last increment"
+    ],
+    "3869": [
+      "store_selector",
+      "observed",
+      "Save accumulated selector at $06"
+    ],
+    "3F00": [
+      "tape_entry_3f00",
+      "inferred",
+      "Media study, call from 20E0"
+    ],
+    "3F7E": [
+      "tape_entry_3f7e",
+      "inferred",
+      "Media study, call from 20E6"
+    ]
   },
   "trainer": {
-    "0000": ["power_on", "observed", "Trainer cold start in circuit boot"],
-    "0003": ["boot_dispatch", "observed", "Inline table byte at 0005 selects 1640"],
-    "0100": ["reset_line", "observed", "Trainer reset vector"],
-    "079C": ["decimal_loop", "observed", "Flags study, BCD subtraction at 07A1"],
-    "0C00": ["read_keyboard", "inferred", "Called from 0F25, device 1 input through B1"],
-    "0C12": ["select_crt", "inferred", "Device 5 selection at 0C14 and 0C1F"],
-    "0F10": ["keyboard_poll", "observed", "Trainer five-instruction polling loop"],
-    "0F25": ["key_ready", "observed", "Taken branch at 0F11 calls 0C00"],
-    "1640": ["boot_entry", "observed", "Boot dispatch destination calls 1607"]
+    "0000": [
+      "power_on",
+      "observed",
+      "Trainer cold start in circuit boot"
+    ],
+    "0003": [
+      "boot_dispatch",
+      "observed",
+      "Inline table byte at 0005 selects 1640"
+    ],
+    "00CE": [
+      "begin_long_clear",
+      "observed",
+      "Set A0 to $0F as at П7 $1C1D"
+    ],
+    "00D0": [
+      "begin_short_clear",
+      "observed",
+      "Set A0 to $08"
+    ],
+    "00D1": [
+      "begin_digit_clear",
+      "observed",
+      "Set A0 to $07"
+    ],
+    "00D5": [
+      "extract_sign",
+      "observed",
+      "Isolate sign of B3 as at П7 $1C00"
+    ],
+    "0100": [
+      "reset_line",
+      "observed",
+      "Trainer reset vector"
+    ],
+    "0686": [
+      "decimal_sequence",
+      "observed",
+      "Prefix shared with П7 $105C"
+    ],
+    "079C": [
+      "decimal_loop",
+      "observed",
+      "Flags study, BCD subtraction at 07A1"
+    ],
+    "0C00": [
+      "read_keyboard",
+      "inferred",
+      "Called from 0F25, device 1 input through B1"
+    ],
+    "0C12": [
+      "select_crt",
+      "inferred",
+      "Device 5 selection at 0C14 and 0C1F"
+    ],
+    "0C1D": [
+      "select_device",
+      "observed",
+      "Exchange output and issue device selection"
+    ],
+    "0C25": [
+      "crt_status",
+      "observed",
+      "Poll command 4"
+    ],
+    "0C38": [
+      "crt_write",
+      "observed",
+      "Device 5 command 9"
+    ],
+    "0F10": [
+      "keyboard_poll",
+      "observed",
+      "Trainer five-instruction polling loop"
+    ],
+    "0F25": [
+      "key_ready",
+      "observed",
+      "Taken branch at 0F11 calls 0C00"
+    ],
+    "1607": [
+      "clear_boot_state",
+      "observed",
+      "Clear B0 and cells $62 and $5A"
+    ],
+    "1640": [
+      "boot_entry",
+      "observed",
+      "Boot dispatch destination calls 1607"
+    ],
+    "1644": [
+      "select_boot_workspace",
+      "observed",
+      "Slot $1646 selects $235C"
+    ],
+    "2000": [
+      "increment_pair_6a",
+      "observed",
+      "Increment $6A:$6B"
+    ],
+    "200A": [
+      "increment_pair_68",
+      "observed",
+      "Increment $68:$69"
+    ],
+    "2014": [
+      "increment_pointer",
+      "observed",
+      "Carry into the adjacent byte via A0"
+    ],
+    "2038": [
+      "add_low_digit",
+      "observed",
+      "Low nibble addition"
+    ],
+    "2049": [
+      "subtract_low_digit",
+      "observed",
+      "Low nibble subtraction"
+    ],
+    "2059": [
+      "decrement_pointer",
+      "observed",
+      "Borrow across bytes via A0"
+    ],
+    "2064": [
+      "decrement_pair_66",
+      "observed",
+      "Decrement $66:$67"
+    ],
+    "206E": [
+      "split_pair_offsets",
+      "observed",
+      "Convert A0 nibbles to two offsets from $66"
+    ],
+    "20A2": [
+      "copy_pointer",
+      "observed",
+      "Call $206E then copy two bytes from [A1] to [A0]"
+    ],
+    "2127": [
+      "resolve_pointer",
+      "observed",
+      "Resolve page and A7 from pointer pair"
+    ],
+    "2130": [
+      "read_pointed_byte",
+      "observed",
+      "Call $2127, read [A7] and restore page zero"
+    ],
+    "2152": [
+      "fetch_pair_66",
+      "observed",
+      "Indirect fetch using $66"
+    ],
+    "2200": [
+      "compare_pointers",
+      "observed",
+      "Compare pairs at $66 and $6C"
+    ],
+    "223B": [
+      "write_pointed_byte",
+      "observed",
+      "Store B0 through [A7]"
+    ],
+    "32F4": [
+      "multiply_path",
+      "observed",
+      "FORTRAN and ALGOL multiplication probes"
+    ],
+    "32F8": [
+      "arithmetic_common",
+      "observed",
+      "Shared by plus, minus and multiplication in both languages"
+    ],
+    "38FA": [
+      "divide_path",
+      "observed",
+      "FORTRAN and ALGOL division probes"
+    ]
   }
 }
