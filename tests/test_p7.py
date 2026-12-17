@@ -77,3 +77,23 @@ class P7(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconstruct(out, donor)
             self.assertFalse(full.exists())
+
+
+class Evidence(unittest.TestCase):
+    def test_equal_bits_are_not_address_confirmation(self):
+        from tools.functional import image
+        from tools.p7_evidence import rows
+
+        cut = (DUMPS / "p7-utp-cut.bin").read_bytes()
+        first = (DUMPS / "p7-utp.bin").read_bytes()
+        data = list(rows(first, cut, *image()))
+        self.assertEqual(len(data), SIZE)
+        for pc, row in enumerate(data):
+            self.assertEqual(int(row["raw_equal_bits"], 16), 255 ^ cut[pc] ^ first[pc])
+            if START <= pc < END and pc & A6:
+                self.assertEqual(row["raw_equal_bits"], "FF")
+                self.assertIn(row["source"], ("reconstruction", "unknown"))
+                self.assertEqual(row["emulator"] == "", row["source"] == "unknown")
+                self.assertEqual(int(row["placement_swapped"], 16), cut[pc ^ A6])
+            elif pc & A6:
+                self.assertEqual(row["source"], "cut only")

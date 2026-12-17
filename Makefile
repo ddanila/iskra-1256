@@ -448,3 +448,7 @@ undocumented-sequences: $(UNDOC)/deep $(UNDOC)/seq.vvp
 	$(PYTHON) tools/deep.py $(if $(OPCODE),--opcode $(OPCODE))
 
 undocumented-deep: undocumented-sequences undocumented-formal undocumented
+
+.PHONY: p7-evidence
+p7-evidence:
+	$(PYTHON) -m tools.p7_evidence
