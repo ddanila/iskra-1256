@@ -179,6 +179,8 @@ def main():
             parser.error("program unavailable, see make software-index")
         initial = b"".join(encode(line) for line in path.read_text().splitlines())
     env = os.environ.copy()
+    if args.program == "adc":
+        env.setdefault("ISKRA_ADC", "demo")
     if args.program == "life":
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     if args.program in ("survey1", "survey2"):

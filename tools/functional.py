@@ -32,12 +32,15 @@ FRAGMENTS = {
     0x20ed: "14 16",              # PRINT dispatch to formatter
     0x20ef: "31 1c da 31 1c da",  # computed branch or subroutine
     0x20fb: "31 13 ea",  # negative index result at 20A3, error 7
-    # ВВОД М delimiter flags. Save start presence before the end field,
-    # combine with end presence and the emitted count slot in R5.
-    0x2140: "24 06 25 58 3b 24 58 24 58 6c c5 3b",
+    # At grammar cursor 2740, skip A8 (emit count) if R1 is zero.
+    # The second visit at 2745 precedes a mandatory comma.
+    0x2140: "b0 81 20 40 2c fa b0 5c 89 58 3b",
     0x214c: "31 17 be 23 0f f0 3b",  # clear via 17BE and start at RAM 0F
     0x2153: "8d 4a 20 00 2c 5d b7 4c 20 00 3b",  # compare program cursors, moved out of F02/F03
-    0x215e: "24 06 21 02 2d 65 6f 2f 45",
+    # End delimiter sets RAM 06 to 3, even without a start delimiter.
+    # R5 = end * 4 + saved start * 2 + count presence.
+    0x215e: "24 06 6c 21 04 24 58 24 58 81 c5 3b",
+    0x21fa: "24 06 25 58 3b",  # save start presence at cursor 2745
     0x216a: "86 f0 8c f4 24 5b 70 20 00 2c 84 24 5c 40 20 00 2c 84 02 e4 3f",  # copy edited tail back via 2184
     0x217f: "86",                 # load R6 before C7 80 CB 3B
     0x21c0: "25 47 31 0f e0 2f 9a", # finish line insertion and re-prompt

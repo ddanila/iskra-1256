@@ -5,7 +5,8 @@ const read = path => readFileSync(new URL('../build/' + path, import.meta.url));
 const { programs, glyphs } = JSON.parse(read('browser/machine.json'));
 const { instance: { exports: cpu } } = await WebAssembly.instantiate(read('browser/iskra.wasm'));
 cpu._initialize();
-for (const { id, contacts, ramKiB = 4, printer } of programs) {
+for (const { id, contacts, ramKiB = 4, printer, adc } of programs) {
+  cpu.adc_demo(adc ? 1 : 0);
   assert.equal(cpu.configure(ramKiB), 0);
   const frames = JSON.parse(read('compatibility/' + id + '/screens.json'));
   assert.equal(frames.length, contacts.length + 1, id);
@@ -26,6 +27,7 @@ for (const { id, contacts, ramKiB = 4, printer } of programs) {
     assert.deepEqual(Buffer.from(paper), read('compatibility/' + id + '/device12.bin'), id);
   }
 }
+cpu.adc_demo(0);
 assert.equal(cpu.configure(4), 0);
 console.log('Native screen and cursor match for', programs.length, 'sessions');
 

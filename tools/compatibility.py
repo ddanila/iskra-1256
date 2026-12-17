@@ -130,6 +130,7 @@ def cases():
         "manual-io": "Programming appendix §8 external devices",
     }.items():
         yield Case(name, reason)
+    yield Case("adc", "Искра 015-11 · Two-channel capture (1988, simulated)", SW / "adc.txt")
     yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
     yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
     yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
@@ -385,6 +386,11 @@ def verify(case, text, screens, paper=""):
     if RUN not in text:
         return "missing СЧЕТ"
     result = text.rsplit(RUN, 1)[1].split("\n", 1)[-1]
+    if name == "adc":
+        values = [tuple(map(int, row.split())) for row in screens[-1]["rows"]
+                  if re.fullmatch(r" *\d+ +\d+ +\d+", row)]
+        want = [(i, 2*i, 510-2*i) for i in [*range(0, 256, 32), 255]]
+        return "" if values == want and result.endswith(":") else f"ADC samples {values}"
     if name == "life":
         rows = screens[-1]["rows"]
         if "***" not in result or "2-E ПOKOЛEHИE" not in result or "OCTAHOB" not in result:
@@ -616,6 +622,9 @@ def run(case):
     frame_file = folder / "frames.bin"
     env = dict(os.environ, ISKRA_FRAMES=str(frame_file), ISKRA_COVERAGE=str(reads))
     env.pop("ISKRA_TRACE", None)
+    env.pop("ISKRA_ADC", None)
+    if case.name == "adc":
+        env["ISKRA_ADC"] = "demo"
     env.pop("ISKRA_PRINTER", None)
     if case.name in ("survey1", "survey2"):
         env["ISKRA_PRINTER"] = str(printer)

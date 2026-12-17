@@ -26,10 +26,10 @@ cache. Subsequent surveys use the cache if present.
 
 ## Results and sources
 
-The full local survey has 67 passes, two partial results, one П7 gap,
+The full local survey has 68 passes, two partial results, one П7 gap,
 one failure and ten groups requiring external
 hardware. Each pass covers a particular keyboard session. The museum
-ships 56 regular sessions and eleven under **Restored software**.
+ships 56 regular sessions and twelve under **Restored software**.
 Each restored session includes its source and correction notes.
 Three restores require local cached sources to rebuild.
 The handwritten [transcriptions](../software) use the instructions, input
@@ -107,6 +107,47 @@ Sixteen more passing sessions exercise the following examples.
 
 The survey samples the manual. Other examples and the
 full error table remain to be checked. External I/O in §8 is catalogued.
+
+### Two-channel acquisition, 1988
+
+[А. В. Германенко and Г. М. Миньков, Микропроцессорные средства и системы,
+№ 1, pp. 62–63, figure 2](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-01.pdf#page=37).
+In [the session](../software/adc.txt), statement 1 allocates ten 256-byte
+strings. Statements 12–21 reproduce the printed subroutine, normalizing
+П1 to П01. The other statements are our caller and sample viewer.
+The ROM skips the subroutine without a call. Without device 32, the first
+F07 reports error 44.
+
+[Appendix 681](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§12.4, table 25 identifies selectors 32 and 33 as channels 1 and 2
+on the ±5 V range. The stub accepts command 11 and returns successive bytes
+on commands 12 and 14. It models neither timing nor the article's external
+acquisition circuit. Д15 analog diagnostics remain unsupported.
+
+Run `make play PROGRAM=adc` for two opposite synthetic ramps, or set
+`ISKRA_ADC=/path/to/capture.bin` for two consecutive 512-byte blocks in
+channel order. The viewer uses F02 format 50 to show selected high-byte-first
+positive test words as integers. It makes no claim about signed conversion
+or calibration. The native regression sends all four strings to device 12
+and checks every byte against a second pattern.
+
+The omitted first parameter in ВВОД М matters. Emitting an explicit zero
+selected the count-limited path at 37BA. The firmware read 512 bytes and
+then filled the second string with spaces at 38D8. Omitting the count byte
+and its flag selects 37E0 and preserves both strings. This is a functional
+П7 reconstruction. Original ROM bytes for the compiler gap remain unknown.
+
+### Chemistry handbook lead, 1988
+
+The [contents](https://www.centrmag.ru/catalog/product/fiziko-himicheskie-metody-analiza-prakticheskoe-rukovodstv/)
+of *Физико-химические методы анализа. Практическое руководство*
+(Химия, Leningrad, ISBN 5-7245-0013-2) identify an appendix on linear
+calibration and metrological characteristics for СМ-1420 and Искра-1256.
+The [Navoi university library](https://akbt.nsumt.uz/uz/books/17308)
+lists the 376-page edition under В. Б. Алесковский and В. В. Бардин.
+Full-text download requires membership. The listing count, pages and
+relationship to the 1993 calibration example remain unverified. No
+additional session is counted.
 
 ### [Жизнь, 1989](https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar)
 
@@ -268,8 +309,8 @@ for unresolved transitions and hardware comparisons.
 ## П7 coverage
 
 `make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 67-pass survey
-touched 413 of 448 experimental bytes. Reading a byte does not establish
+The C core records actual ROM reads including operands. The 68-pass survey
+touched 420 of 455 experimental bytes. Reading a byte does not establish
 its correctness. Inspect the per-case maps and provisional returns when
 a new program changes coverage. All 15,872 surviving bytes are unchanged.
 The failure report includes register state, the last input and recent

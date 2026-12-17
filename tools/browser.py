@@ -139,6 +139,13 @@ restored["treasure-island"] = dict(
     expected="Move * to Ж in the lower right. Avoid mines (M), pirates (♦) and the edges. Seed 123 gives 19 visible mines after 20 placements.",
     corrections="We transcribed all 222 lines. We restored the assignment on line 14, closed HEX on 33 and used two-digit subroutine numbers. Lines 5–6 supply 63 right steps and 15 down steps after the initial control byte. The article reverses left and right. The program moves left on 4 and right on 6. The diamond approximates character 19 hex.",
 )
+restored["adc"] = dict(
+    source="А. В. Германенко, Г. М. Миньков · Микропроцессорные средства и системы, № 1 (1988), pp. 62–63, fig. 2",
+    url="https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-01.pdf#page=37",
+    adc=True,
+    expected="Two simulated inputs feed 512 bytes each. The CRT shows nine sample pairs, from 0 and 510 to 510 and 0.",
+    corrections="The article gives a subroutine. We kept its setup at line 1 and П01 at lines 12–21. Our caller and П02 display selected words. The device replays synthetic ramps on the ±5 V channels. Values are test codes. The original acquisition hardware and timing are absent.",
+)
 restored["life"] = dict(
     source="Е. Шушарина · Вычислительная техника, № 12 (1989), pp. 40–41 · 1989-12.djvu",
     url="https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar",

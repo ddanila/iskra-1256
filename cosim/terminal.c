@@ -3,9 +3,11 @@
  * stdout contains only bytes the firmware sent to device 5, command 9. */
 #include "functional.h"
 #include "screen.h"
+#include "adc.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum { BUDGET = 20000000, HISTORY = 128 };
 
@@ -64,6 +66,22 @@ int main(int argc, char **argv) {
     if (fclose(f) || !ok) { fprintf(stderr,"Expected complete 256-byte zones up to 1 MiB\n"); return 2; }
   }
   if (input || output) m.tape = &tape;
+  iskra_adc adc = {0};
+  const char *capture = getenv("ISKRA_ADC");
+  if (capture) {
+    if (!strcmp(capture, "demo")) demo_adc(&adc);
+    else {
+      FILE *f = fopen(capture, "rb");
+      if (!f) { perror(capture); return 2; }
+      bool ok = fread(adc.bytes, 1, sizeof adc.bytes, f) == sizeof adc.bytes &&
+                fgetc(f) == EOF && !ferror(f);
+      if (fclose(f) || !ok) {
+        fprintf(stderr, "Expected two 512-byte ADC blocks\n");
+        return 2;
+      }
+    }
+    m.adc = &adc;
+  }
   uint8_t reads[16384] = {0};
   const char *coverage = getenv("ISKRA_COVERAGE");
   if (coverage) m.reads = reads;

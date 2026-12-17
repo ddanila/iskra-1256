@@ -3,6 +3,7 @@
 #include <string.h>
 #include "functional.h"
 #include "screen.h"
+#include "adc.h"
 #include "image.h"
 
 static iskra_functional cpu;
@@ -25,6 +26,10 @@ EXPORT(take_print) unsigned take_print(void) {
   pending = 0;
   return n;
 }
+
+static iskra_adc adc;
+static bool simulate_adc;
+EXPORT(adc_demo) void adc_demo(int enabled) { simulate_adc = enabled != 0; }
 
 static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
@@ -73,14 +78,17 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     cpu.ram_size = ram_bytes;
     cpu.tape = &tape;
     cpu.printer = true;
+    if (simulate_adc) cpu.adc = &adc;
     memcpy(cpu.ram, ram, sizeof ram);
     cpu.pc = 0x100;
     iskra_screen_init(&screen);
   } else if (code == -1) {
+    if (simulate_adc) demo_adc(&adc);
     iskra_functional_init(&cpu, image, valid);
     cpu.ram_size = ram_bytes;
     cpu.tape = &tape;
     cpu.printer = true;
+    if (simulate_adc) cpu.adc = &adc;
     iskra_screen_init(&screen);
   } else if (code >= 0) {
     if (!cpu.keys.armed || code > 255 || (code & 127) >= ISKRA_RESET-1) return -1;

@@ -63,6 +63,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 51 | Mine surveying | Appendix 7, tables 20–22 | First-series inputs appear reversed and both endings are damaged | Common printer tail and inferred observations | Find complete paper copies and the raw readings |
 | 52 | EDTA | Appendix I §1.3.1 line 72 | OCR leaves an excess volume in the logarithm | Units and signs after equivalence uncertain | Compare with a clear image and the derivation in chapter 7 |
 | 53 | Жизнь | № 12 (1989), pp. 40–41 | 4 KiB gives error 20, 8 KiB runs | Author’s RAM configuration unknown | Check an original machine with expansion |
+| 54 | Искра 015-11 | Appendix 681 §12.4, 1988 figure 2 | Two blocks replay through device 32 | Bus timing, signed samples and external recorder unknown | Compare with 3.048.115 ТО and a capture |
+| 55 | Chemistry handbook | ISBN 5-7245-0013-2 | Contents identify an Iskra appendix | Pages and code unavailable | Check the Navoi copy against the 1993 workbook |
 
 ## One capture that would settle several rows
 

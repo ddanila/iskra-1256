@@ -24,6 +24,22 @@ class Media(unittest.TestCase):
             self.assertNotIn("OШИБKA", text)
             return text, list(frames(screen))[-1]["rows"]
 
+    def test_adc_transfer(self):
+        # Print the four acquired strings before the demo's display routine.
+        lines = (SW / "adc.txt").read_text().splitlines()
+        lines = lines[:2] + [
+            "#СЕЛЕКТ(3,12,128)", "#ПЕЧАТЬ(СА00,СА01,СА02,СА03,,)", "#СЕЛЕКТ(3,5,64)"
+        ] + lines[lines.index("#П01"):lines.index("#П02")] + ["СЧЕТ"]
+        with tempfile.TemporaryDirectory() as folder:
+            capture = Path(folder) / "samples"
+            paper = Path(folder) / "paper"
+            raw = b"".join(((i * 13) % 501).to_bytes(2, "big") for i in range(512))
+            capture.write_bytes(raw)
+            self.session(lines, ADC=capture, PRINTER=paper)
+            # Device 12 inserts line breaks after each 128-byte row.
+            self.assertEqual(paper.read_bytes(), b"".join(
+                raw[i:i+128] + b"\n\r" for i in range(0, len(raw), 128)))
+
     def test_sizes(self):
         for kib in (4, 8, 16, 32, 48, 64):
             _, rows = self.session((SW / "factory-07.txt").read_text().splitlines(), RAM_KIB=kib)
