@@ -9,6 +9,28 @@ DUMPS = ROOT / "third_party/hardware/p-rom-dumper-firmware/software/dumps"
 START, END, SIZE, A6 = 0x2000, 0x2400, 0x4000, 64
 
 
+def acquisition_evidence():
+    """Report the hardware account separately from measurable file properties."""
+    reads = []
+    for name, fault in (("p7-utp.bin", "intermittent"), ("p7-utp-cut.bin", "disconnected")):
+        data = (DUMPS / name).read_bytes()
+        if len(data) != SIZE:
+            raise ValueError(f"expected a 16 KiB reader file: {name}")
+        differing = {
+            f"{base:04X}": sum(
+                data[i] != data[i | A6] for i in range(base, base + 1024) if not i & A6
+            )
+            for base in range(0, SIZE, 1024)
+        }
+        reads.append({
+            "file": name,
+            "reportedA6": fault,
+            "differingPairs": sum(differing.values()),
+            "bySelection": differing,
+        })
+    return reads
+
+
 def scores(data, base, half):
     """Count possible short forward conditional branches in both placements."""
     sites = [i for i in range(base, base + 1024)
@@ -75,7 +97,7 @@ def reconstruct(out, donor_path=None):
                                                 if i not in data])
     controls = {f"{base:04X}-{half//A6}": scores(cut, base, half)
                 for base in range(0, SIZE, 1024) if base != START for half in (0, A6)}
-    result = dict(placements=placements, low_high=scores(cut, START, 0),
+    result = dict(acquisitions=acquisition_evidence(), placements=placements, low_high=scores(cut, START, 0),
                   controls_original_swapped=controls,
                   controls_correct=sum(a > b for a, b in controls.values()),
                   changed_outside_d6=sum(a != b for a, b in zip(cut, first)))

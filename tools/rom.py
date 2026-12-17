@@ -13,7 +13,7 @@ SOFTWARE = HW / "p-rom-dumper-firmware/software"
 sys.path.insert(0, str(SOFTWARE))
 import verifier
 
-# (reader base, length, preferred read, independent comparison)
+# (reader base, length, selected read, comparison read (both П7 reads have A6 faults))
 PARTS = (
     (0, 16384, "p7-utp-cut", "p7-utp"),
     (0x4000, 8192, "p10-05-1-16-r4-0x4000", "p10-05-1-16-r3-0x4000"),

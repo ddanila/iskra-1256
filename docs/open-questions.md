@@ -91,6 +91,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 79 | ТгЦ feedback | П5 D23.3 and D26.2 | Trial with III.t3 set and IV.t2 carry reset terminates for all offsets | 225 polarity, clear priority and RAM stalls | Capture X10:34 and 225 across III and IV with offsets 0 and 7 |
 | 80 | Control bypass | П2, П4 and П11 | Common clocks clear W0 and release drivers in the trial | Unmodeled contention and IRQ latency | Monitor W, AP and ВВ request during a pending keyboard request |
 | 81 | Speculative entry points | П7 and trainer | No stack-matched path to the 15 loose candidates | Unknown dispatch indexes, holes and stack wrap | Capture page, УСП and stack at the candidate callers |
+| 82 | A6 acquisition history | First read intermittent, second disconnected | [Both captures mirror D6](p7.md#evidence) | Location of cut, pin bias and integrity outside D6 | Obtain board photographs and independent repeated reads with verified address transitions |
 
 ## One capture that would settle several rows
 

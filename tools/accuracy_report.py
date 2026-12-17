@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .console import command, encode
+from .p7 import acquisition_evidence
 
 OUT = Path("build/accuracy")
 PROFILE = Path("build/isa-profile")
@@ -270,6 +271,7 @@ def main():
         sessions=len(sessions),
         retired=retired,
         coverage=reach,
+        acquisitions=acquisition_evidence(),
         cold=cold,
         opcodes=len({k[:2] for s in sessions.values() for k in s["counts"]}),
         vectors=vectors["hdl"],

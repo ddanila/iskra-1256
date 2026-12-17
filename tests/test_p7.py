@@ -14,6 +14,11 @@ class P7(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             result = reconstruct(out)
+            first, cut = result["acquisitions"]
+            self.assertEqual(first["differingPairs"], 0)
+            self.assertEqual(cut["bySelection"]["2000"], 0)
+            self.assertEqual(sum(bool(n) for n in cut["bySelection"].values()), 15)
+            self.assertEqual(cut["differingPairs"], result["changed_outside_d6"])
             self.assertEqual(result["changed_outside_d6"], 7576)
             self.assertEqual(result["low_high"], [20, 2])
             self.assertEqual(result["controls_correct"], 29)

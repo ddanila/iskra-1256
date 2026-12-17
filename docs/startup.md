@@ -84,10 +84,10 @@ The per-selection check in `tools/rom.py` finds A6 mirrored across all
 512 byte pairs of 2000–23FF. This is the only such 1 KiB selection in
 the candidate. Both available П7 reads contain the same bytes across
 that interval. A whole-image test misses it because A6 varies elsewhere
-in the preferred read. Duplication alone cannot prove a bad dump.
-If A6 was forced low, neither file preserves the other 512 bytes.
-The alternate p7-utp read matches the preferred read with A6 forced
-low across the entire 16 KiB. It differs at 7,576 positions overall
+in the cut read. [Both acquisitions had A6 faults](p7.md#evidence).
+The first had intermittent A6. For the second, A6 was disconnected.
+Neither recovers the missing 512 bytes. The first p7-utp file matches
+p7-utp-cut indexed with reader A6 low across the entire 16 KiB. It differs at 7,576 positions overall
 and stops earlier at 02E2 on opcode 92. Neither file has been patched.
 
 On the **v3 reconstruction** the reader inverts address pins. In this
