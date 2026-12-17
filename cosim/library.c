@@ -1,5 +1,6 @@
 /* Compile separately. Neither run receives any state from its counterpart. */
 #include "adc.h"
+#include "isa.h"
 #include "screen.h"
 #include <assert.h>
 #include <inttypes.h>
@@ -18,6 +19,7 @@ static uint8_t rom[32768],valid[32768];
 static iskra_screen screen;
 static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
+static bool collect, sites[16384];
 static bool printer=true;
 static unsigned entry;
 static unsigned retired,active,until_stop,limit,detail;
@@ -70,7 +72,11 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
                    unsigned in,unsigned out,const iskra_keyboard *k,
                    unsigned w1,unsigned w2,unsigned page) {
   static bool low,high,paged;
-  unsigned op=rom[pc];
+  if(collect && !sites[pc]) {
+    sites[pc]=true;
+    printf("C %u\n",pc);
+  }
+  unsigned op=iskra_semantic(rom[pc]);
   if(op>=0x20 && op<=0x22) {low=true; high=false;}
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
      op==0x36 || (op>=0x40 && op<0xc0)) low=high=true;
@@ -120,6 +126,8 @@ static void run(unsigned kib) {
     if(result==ISKRA_F_DISPLAY || result==ISKRA_F_PRINT) emit(m.output,result==ISKRA_F_PRINT);
     else if(result!=ISKRA_F_STEP) {
       const char *why=result==ISKRA_F_HOLE ? "ROM_hole" :
+                      result==ISKRA_F_ALIAS_PAGE ? "invalid_dispatch_page" :
+                      result==ISKRA_F_ALIAS_DIGIT ? "invalid_bcd_digit" :
                       result==ISKRA_F_OPCODE ? "unlisted" :
                       result==ISKRA_F_STACK ? "P6_D18_D21_unwritten" : "unexpected";
       printf("S %u %04x %02x %s\n",retired,pc,pc<16384 ? rom[pc] : 0,why);
@@ -236,6 +244,7 @@ int main(int argc,char **argv) {
     entry=atoi(argv[8]);
     if(entry!=0 && entry!=256 && entry!=0x21f8) return 2;
   }
+  collect=getenv("ISKRA_SITES")!=NULL;
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);
   if(analog) demo_adc(&adc);

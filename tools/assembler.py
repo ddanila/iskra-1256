@@ -12,20 +12,20 @@ CLI = OUT / "assembler"
 SIZE = 16384
 
 
-def native(mode, data):
+def native(mode, data, experimental=False):
     if not CLI.exists():
         subprocess.run(["make", "-s", "assembler"], cwd=ROOT, check=True)
-    p = subprocess.run([CLI, mode], input=data, capture_output=True)
+    p = subprocess.run([CLI, mode] + (["--experimental"] if experimental else []), input=data, capture_output=True)
     if p.returncode:
         raise ValueError(p.stderr.decode().strip() or "Invalid input size or NUL in source")
     return p.stdout.decode().splitlines()
 
 
-def assemble(source, wrap=False):
+def assemble(source, wrap=False, experimental=False):
     data = bytearray(SIZE)
     kind = bytearray(SIZE)
     lines, expected, symbols = {}, {}, {}
-    for record in native("--wrap" if wrap else "", source.encode()):
+    for record in native("--wrap" if wrap else "", source.encode(), experimental):
         tag, a, b, *rest = record.split()
         if tag == "S":
             symbols[a] = int(b)
@@ -37,14 +37,14 @@ def assemble(source, wrap=False):
     return data, kind, lines, expected, symbols
 
 
-def decode(data):
-    for line in native("--decode", data):
+def decode(data, experimental=False):
+    for line in native("--decode", data, experimental):
         size, text, manual = line.split("\t")
         yield int(size), text, manual
 
 
-def write(prefix, source, wrap=False, base=None):
-    data, kind, lines, expected, symbols = assemble(source, wrap)
+def write(prefix, source, wrap=False, base=None, experimental=False):
+    data, kind, lines, expected, symbols = assemble(source, wrap, experimental)
     if expected and base is None:
         raise ValueError(".expect needs --base and --valid")
     if base:
@@ -64,7 +64,7 @@ def write(prefix, source, wrap=False, base=None):
     prefix.with_suffix(".map.json").write_text(json.dumps(dict(symbols=symbols, lines=lines), indent=2))
     source_lines = source.splitlines()
     listing = []
-    for pc, (_, text, label) in enumerate(decode(data)):
+    for pc, (_, text, label) in enumerate(decode(data, experimental)):
         if pc in lines:
             stmt = source_lines[lines[pc]-1].split(";")[0]
             if stmt.split(":")[-1].strip().startswith(".") or lines.get(pc-1) == lines[pc]:
@@ -74,7 +74,7 @@ def write(prefix, source, wrap=False, base=None):
     return data, kind
 
 
-def listing(data, mask, flow=None):
+def listing(data, mask, flow=None, experimental=False):
     roles = bytearray(SIZE)
     edges = defaultdict(set)
     if flow:
@@ -84,7 +84,7 @@ def listing(data, mask, flow=None):
                 roles[int(src)] |= int(dest)
             else:
                 edges[int(src)].add(int(dest))
-    ins = list(decode(data))
+    ins = list(decode(data, experimental))
     # Do not speculate about the bank latch after a join or follow unknown tables.
     todo = [0, 256] + [i for i, r in enumerate(roles) if r & 1]
     starts, targets, operands = set(), {0, 256}, set()
@@ -104,7 +104,7 @@ def listing(data, mask, flow=None):
             dest.add(page | data[pc+1])
         targets.update(dest)
         todo.extend(dest)
-        if op not in (0x2f, 0x30, 0x3b):
+        if op not in (0x2f, 0x30, 0x3b, 0x33, 0x38):
             todo.append(page | ((pc+n) & 255))
 
     def name(i):
@@ -174,7 +174,7 @@ def test():
     assert hashlib.sha256(data).hexdigest() == "f5a60244573e85d16c672ec614a0294184c0a5c996b5a420f5040e01961b208f"
     assert hashlib.sha256(mask).hexdigest() == "fcd04d8483a1e8b2f453243f69a28e855512856dca734bbcbc4fb37b41e6348e"
     for path in (ROOT / "examples/assembly").glob("*.asm"):
-        write(OUT / path.stem, path.read_text(), base=(data, mask) if ".expect" in path.read_text() else None)
+        write(OUT / path.stem, path.read_text(), experimental="alias" in path.stem, base=(data, mask) if ".expect" in path.read_text() else None)
     print("Manual encodings and pre-migration П7 bytes and provenance verified")
 
 
@@ -183,6 +183,7 @@ if __name__ == "__main__":
     p.add_argument("action", choices=["firmware", "test", "assemble", "disassemble"])
     p.add_argument("file", type=Path, nargs="?")
     p.add_argument("-o", type=Path, default=OUT/"output")
+    p.add_argument("--experimental", action="store_true")
     p.add_argument("--wrap", action="store_true")
     p.add_argument("--base", type=Path)
     p.add_argument("--valid", type=Path)
@@ -199,9 +200,9 @@ if __name__ == "__main__":
             if args.base and not args.valid:
                 p.error("--base requires --valid")
             write(args.o, args.file.read_text(), args.wrap,
-                  (args.base.read_bytes(), args.valid.read_bytes()) if args.base else None)
+                  (args.base.read_bytes(), args.valid.read_bytes()) if args.base else None, args.experimental)
         else:
             args.o.with_suffix(".asm").write_text(listing(args.file.read_bytes(),
-                args.valid.read_bytes() if args.valid else bytes([1])*SIZE, args.flow))
+                args.valid.read_bytes() if args.valid else bytes([1])*SIZE, args.flow, args.experimental))
     except ValueError as e:
         p.error(str(e))

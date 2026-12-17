@@ -94,9 +94,9 @@ See [all twelve undocumented encodings](undocumented.md) for the downstream tria
 bit 3 at this stage. Pin 10 controls the УСП path for 31 and 39. In 32
 directed runs covering both initial banks, both PC halves and all flag
 pairs, both bytes issue one УСП pulse, preserve flags, call into the other
-half and return. Neither workload uses 39. Keep it experimental and
-disassemble it as `.byte`. Other shared initial signals are 33/3B, 37/3F,
-38/30, 3D/35 and 3E/36. No additional unlisted byte is enabled.
+half and return. Neither workload uses 39. It and the other five inferred aliases
+(33/3B, 37/3F, 38/30, 3D/35 and 3E/36) run by default. The assembler
+keeps their inferred names behind an explicit option.
 
 `make cpu-decode-audit` generates `build/accuracy/flag-matrix.tsv` for all
 44 manual rows and `decode.json` for all twelve unlisted encodings. The

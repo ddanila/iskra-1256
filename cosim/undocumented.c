@@ -1,4 +1,6 @@
-/* One bounded instruction in two separate edge machines. No interpreter. */
+/* Two independent edge runs, checked against the interpreter at retirement. */
+#include "functional.h"
+#include "isa.h"
 #include "stop.h"
 #include <assert.h>
 #include <stdio.h>
@@ -24,7 +26,7 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
                   unsigned sp,iskra_result expected,bool trace,bool missing) {
   iskra_profile p=iskra_circuit_boot();
   p.experiment.decimal=true;
-  p.experiment.probe_unlisted=true;
+  p.experiment.probe_unlisted=expected!=ISKRA_PROGRESS;
   assert(iskra_machine_init(&a,left,sizeof left,p));
   p.experiment.probe_unlisted=false;
   assert(iskra_machine_init(&b,right,sizeof right,p));
@@ -46,13 +48,37 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
   s->regs.rgcm=(iskra_byte){255-acc,255};
   s->regs.w1=1+(flags&1); s->regs.w2=1+((flags>>1)&1);
   s->p2.rso=(iskra_byte){random_byte(),255};
+  iskra_functional f;
+  iskra_functional_init(&f,left,valid);
+  f.pc=pc; f.acc=acc; f.page=255-s->p2.rso.value;
+  f.w1=flags&1; f.w2=(flags>>1)&1; f.bank=s->seq.usp<<13;
+  f.sp=sp; f.written=s->seq.written;
+  for(unsigned i=0;i<16;i++) f.stack[i]=iskra_next(s->seq.stack[i],1);
+  iskra_observation obs;
+  f.observe=&obs;
   for(unsigned i=0;i<24;i++) {
     unsigned v=random_byte();
-    put(&s->ram,i,((v/10)%10)*16+v%10);
+    put(&s->ram,i,f.ram[i]=((v/10)%10)*16+v%10);
   }
   if(expected==ISKRA_NEED_ALU) put(&s->ram,0,0xfa);
   memcpy(&b.state,s,sizeof *s);
   b.state.experiment=b.profile.experiment;
+  if(expected==ISKRA_PROGRESS) {
+    assert(iskra_functional_step(&f)==ISKRA_F_STEP);
+    assert(obs.access[0].value==op);
+  } else {
+    /* Check normal pre-capture stops separately from the raw decoder run. */
+    right[pc]=op;
+    if(expected==ISKRA_NEED_ALU) f.ram[0]=0xfa;
+    iskra_result guard=!peer ? ISKRA_UNLISTED :
+        expected==ISKRA_NEED_ALU ? ISKRA_ALIAS_DIGIT : expected;
+    assert(iskra_machine_tick(&b)==guard && !b.state.edges);
+    assert(iskra_functional_step(&f)==(!peer ? ISKRA_F_OPCODE :
+        missing ? ISKRA_F_HOLE : op==0x33 ? ISKRA_F_STACK : ISKRA_F_ALIAS_DIGIT));
+    assert(!f.instructions && f.pc==pc && f.acc==acc);
+    right[pc]=peer;
+  }
+  unsigned memory=1;
   ++trials;
   bool slot_read=false;
   for(unsigned edge=1;edge<=256;edge++) {
@@ -60,6 +86,14 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
     iskra_result r=iskra_machine_tick(&a);
     unsigned ev=r==ISKRA_PROGRESS ? s->events : 0;
     if(ev&ISKRA_EV_LOOKUP) slot_read=true;
+    if(expected==ISKRA_PROGRESS && (ev&ISKRA_EV_ANSWER)) {
+      iskra_memory_request req=s->memory.request;
+      assert(memory<obs.count);
+      iskra_access e=obs.access[memory++];
+      assert(e.kind==(req.write ? ISKRA_RAM_WRITE : ISKRA_RAM_READ));
+      assert(e.address==req.address*2+req.upper);
+      assert(e.value==(req.write ? req.data.data : s->memory.response.data));
+    }
     if(trace) printf("T %u %u %u %04x %04x %06x %02x %u%u %x %u %02x %02x %02x %02x %02x %u %u\n",
        edge,s->timer.period,s->timer.phase,bus,iskra_machine_observe(&a).address,ev,
        255-s->regs.rgcm.value,s->regs.w1,s->regs.w2,s->seq.sp,s->seq.usp,
@@ -92,6 +126,11 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
     if(r!=ISKRA_PROGRESS || (ev&ISKRA_EV_RETIRE)) {
       assert(r==expected && s->seq.rgm==op);
       if(r==ISKRA_PROGRESS) {
+        assert(f.pc==iskra_machine_observe(&a).address && f.acc==255-s->regs.rgcm.value);
+        assert(f.sp==s->seq.sp && f.bank==(s->seq.usp<<13));
+        assert(f.w1+1==s->regs.w1 && f.w2+1==s->regs.w2);
+        assert(f.page==255-s->p2.rso.value);
+        if(op==0x3d || op==0x3e) assert(memory==obs.count);
         ++retired;
         if(op==0x38) {
           assert(s->seq.ap.low==left[slot] && s->seq.page==left[arg]);
@@ -117,7 +156,7 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
  * returns. Verify the low-byte wrap and the saved caller bank. */
 static void nested(void) {
   iskra_profile p=iskra_circuit_boot();
-  p.experiment.probe_unlisted=true;
+
   memset(left,0,sizeof left);
   left[0xfe]=0x01; left[0xff]=0x40;
   left[0x140]=0x02; left[0x141]=0x80;
@@ -133,6 +172,25 @@ static void nested(void) {
   }
 }
 
+/* The last digit can be malformed after seven valid pairs. No earlier
+ * destination byte may change on that failure. */
+static void reject(unsigned op) {
+  memset(left,0,sizeof left);
+  left[0]=op;
+  left[1]=0x40;
+  iskra_functional f;
+  iskra_functional_init(&f,left,NULL);
+  assert(iskra_machine_init(&a,left,sizeof left,iskra_circuit_boot()));
+  a.state.regs.rgcm=(iskra_byte){255,255};
+  for(unsigned i=0;i<24;i++) put(&a.state.ram,i,f.ram[i]=i==23 ? 0xf0 : 1);
+  iskra_state before=a.state;
+  assert(iskra_machine_tick(&a)==(op==0x38 ? ISKRA_ALIAS_PAGE : ISKRA_ALIAS_DIGIT));
+  assert(!memcmp(&before,&a.state,sizeof before));
+  assert(iskra_functional_step(&f)==(op==0x38 ? ISKRA_F_ALIAS_PAGE : ISKRA_F_ALIAS_DIGIT));
+  assert(!f.instructions && !f.pc && !f.acc);
+  for(unsigned i=0;i<8;i++) assert(f.ram[i]==1);
+}
+
 int main(int argc,char **argv) {
   if(argc!=3) return 2;
   unsigned op=strtoul(argv[1],0,16),peer=strtoul(argv[2],0,16);
@@ -141,6 +199,7 @@ int main(int argc,char **argv) {
     unsigned pc=((i&256)?0x3200:0x1200) | (i&1 ? 255 : 0);
     trial(op,peer,pc,i&255,i>>3,i&15,peer ? ISKRA_PROGRESS : ISKRA_NEED_BUS,i==1,false);
   }
+  if(op==0x38 || op==0x3d || op==0x3e) reject(op);
   if(op==0x33) nested();
   if(op==0x33) trial(op,peer,0,0,0,0,ISKRA_NEED_STACK,false,false);
   if(op==0x38) for(unsigned i=0;i<2;i++)

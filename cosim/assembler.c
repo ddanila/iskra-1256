@@ -7,13 +7,18 @@ static iskra_assembly a;
 static char source[2097153];
 
 int main(int argc, char **argv) {
-  const char *mode = argc > 1 ? argv[1] : "";
+  int experimental=0;
+  const char *mode="";
+  for(int i=1;i<argc;i++) {
+    if(!strcmp(argv[i],"--experimental")) experimental=1;
+    else mode=argv[i];
+  }
   if (!strcmp(mode, "--isa")) {
     puts("opcode\tname\tmanual\tform\tsize\teffect\tmicroseconds");
     for (unsigned i=0; i<256; ++i) {
-      const iskra_instruction *d=iskra_describe(i);
+      const iskra_instruction *d=experimental ? iskra_describe_extended(i) : iskra_describe(i);
       if (d) printf("%02X\t%s\t%s\t%s\t%u\t%s\t%s\n",i,d->name,d->manual,d->form,d->size,d->effect,d->time_us);
-      else printf("%02X\t.byte\t-\tunknown\t1\t%s\t-\n",i,i==I_BANK_ALIAS?"experimental BANK alias":"trap");
+      else printf("%02X\t.byte\t-\tunknown\t1\t%s\t-\n",i,iskra_semantic(i)!=i?"experimental alias":"trap");
     }
     return 0;
   }
@@ -22,15 +27,15 @@ int main(int argc, char **argv) {
     for (unsigned pc=0;pc<I_ROM;pc++) {
       char line[64];
       unsigned op=a.bytes[pc];
-      unsigned size=iskra_disassemble(line,pc,op,a.bytes[iskra_next(pc,1)]);
-      const iskra_instruction *d=iskra_describe(op);
+      unsigned size=iskra_disassemble_mode(line,pc,op,a.bytes[iskra_next(pc,1)],experimental);
+      const iskra_instruction *d=experimental ? iskra_describe_extended(op) : iskra_describe(op);
       printf("%u\t%s\t%s\n",size,line,d?d->manual:"-");
     }
     return 0;
   }
   size_t n=fread(source,1,sizeof source,stdin);
   if (n==sizeof source || memchr(source,0,n) || ferror(stdin)) return 2;
-  if (!iskra_assemble(&a,source,!strcmp(mode,"--wrap"))) {
+  if (!iskra_assemble_mode(&a,source,!strcmp(mode,"--wrap"),experimental)) {
     fprintf(stderr,"Line %u: %s\n",a.error_line,a.error);
     return 1;
   }

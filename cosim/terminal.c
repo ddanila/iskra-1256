@@ -170,7 +170,7 @@ int main(int argc, char **argv) {
         }
       }
       if (flow && m.instructions != before) {
-        unsigned op = rom[pc];
+        unsigned op = iskra_semantic(rom[pc]);
         roles[pc] |= 1;
         if (iskra_operand(op) || op == I_DISPATCH) roles[iskra_next(pc, 1)] |= 2;
         if (op == I_TABLE) roles[(pc & 0x3f00) | acc] |= 4;
@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
         }
       }
       if (profile && m.instructions != before) {
-        unsigned op = rom[pc], detail = 0;
+        unsigned op = iskra_semantic(rom[pc]), detail = 0;
         if (op < 0x20 || op == 0x3b) detail = (pc ^ m.pc) >> 13;
         else if (op >= 0x2c && op <= 0x2e)
           detail = op == 0x2c ? !w1 : op == 0x2d ? w1 : w2;
@@ -190,11 +190,11 @@ int main(int argc, char **argv) {
         else if (op == 0x35 || op == 0x36) detail = acc;
         else if (op >= 0x58 && op <= 0x5f) detail = address >> 8;
         else if (op >= 0x40) detail = page;
-        ++counts[op][detail];
+        ++counts[rom[pc]][detail];
         if(vectors) {
           unsigned flag=1u<<(2*w1+w2);
-          if(!(seen[op][detail]&flag)) {
-            seen[op][detail]|=flag;
+          if(!(seen[rom[pc]][detail]&flag)) {
+            seen[rom[pc]][detail]|=flag;
             dump_sample(vectors,b,&m,result,old);
             /* Record a continuous real suffix through RET, including
              * intervening instructions omitted by the sample filter. */
@@ -253,6 +253,8 @@ int main(int argc, char **argv) {
       continue;
     }
     const char *why = result == ISKRA_F_HOLE ? "unknown P7 byte" :
+                      result == ISKRA_F_ALIAS_PAGE ? "invalid DISPATCH.38 page" :
+                      result == ISKRA_F_ALIAS_DIGIT ? "invalid alias BCD digit" :
                       result == ISKRA_F_OPCODE ? "unsupported opcode" :
                       result == ISKRA_F_STACK ? "missing return address" :
                       result == ISKRA_F_LIMIT ? "instruction limit" : "unarmed keyboard";

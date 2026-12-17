@@ -235,6 +235,11 @@ def main():
     report["manifest"] = hashlib.sha256(
         (BROWSER / "machine.json").read_bytes()
     ).hexdigest()
+    rows = subprocess.check_output(
+        ["build/asm/assembler", "--isa", "--experimental"], text=True
+    ).splitlines()
+    report["encodings"] = list(csv.DictReader(rows, delimiter="\t"))
+    assert len(report["encodings"]) == 256
     stats = timing(sessions)
     retired = sum(stats[k]["retired"] for k in sessions)
     cold = {}
@@ -249,6 +254,10 @@ def main():
     flags = json.loads((OUT / "flag-report.json").read_text())
     loops = json.loads((OUT / "decimal-report.json").read_text())
     decoder = json.loads((OUT / "decode.json").read_text())
+    for row in report["encodings"]:
+        code = row["opcode"].lower()
+        if code in decoder:
+            assert (decoder[code]["handling"] == "trap") == (row["form"] == "unknown")
     assert loops["loops"] == sum(
         n for key, n in vectors["decimal"].items() if key.endswith("W2 alternative")
     )

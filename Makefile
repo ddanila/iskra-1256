@@ -411,9 +411,9 @@ circuit-library: circuit-library-tools isa-profile
 
 UNDOC = build/undocumented
 .PHONY: undocumented undocumented-hdl undocumented-report
-$(UNDOC)/probe: cosim/undocumented.c cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
+$(UNDOC)/probe: cosim/undocumented.c $(CORE)/functional.c cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
 	mkdir -p $(UNDOC)
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(MACHINE) -o $@
 
 $(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
 	mkdir -p $(UNDOC)
@@ -426,7 +426,12 @@ undocumented: cosim $(UNDOC)/probe $(UNDOC)/controls.vvp
 	$(PYTHON) tools/undocumented.py $(if $(OPCODE),--opcode $(OPCODE))
 
 undocumented-report: override OPCODE =
-undocumented-report: undocumented-formal undocumented-sequences cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
+.PHONY: alias-replay
+alias-replay: circuit-library-tools isa-profile p7-audit-baseline
+	mkdir -p $(UNDOC)
+	PYTHONPATH=. $(PYTHON) tools/aliases.py
+
+undocumented-report: alias-replay undocumented-formal undocumented-sequences cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
 	$(PYTHON) tools/undocumented.py --report
 
 $(UNDOC)/deep: cosim/deep.c cosim/power.h cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)

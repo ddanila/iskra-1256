@@ -7,6 +7,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from undocumented import PAIRS
 from cpu_diff import OUT, circuit, compare, functional, sample
 from logic_manual import ROWS, encodings
 
@@ -46,19 +47,23 @@ def decode():
             unlisted[f"{op:02x}"] = {
                 "pins": signals,
                 "sameLines": [f"{k:02x}" for k in listed if pins[k] == signals],
-                "handling": "experimental BANK" if op == 57 else "trap",
+                "handling": "experimental alias" if op in PAIRS else "trap",
             }
     assert len(unlisted) == 12
     trials = Counter()
+    states = {}
     for line in subprocess.check_output([OUT / "boundary"]).decode().splitlines():
         b, end, result, _, events = sample(line)
         op = events[0].value
+        states.setdefault(op, []).append((end,result,events[1:]))
         if op not in listed:
             trials[op] += 1
             if op == 57:
                 assert result == 0 and end == b._replace(pc=0x1200, bank=8192)
-            else:
+            elif op not in PAIRS:
                 assert result == 4 and end == b and len(events) == 1
+    for alias, mate in PAIRS.items():
+        assert states[alias] == states[mate], hex(alias)
     assert len(trials) == 12 and min(trials.values()) == 32
     with (OUT / "flag-matrix.tsv").open("w") as f:
         print("base", "count", "manual", "W1", "W2", sep="\t", file=f)

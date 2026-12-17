@@ -32,13 +32,15 @@ EXPORT(lab_reset) void lab_reset(void) {
 }
 
 /* 0 standalone, 1 stock read-only, 2 explicit overlay. */
-EXPORT(lab_load) int lab_load(unsigned mode, int use_trainer, int wrap) {
-  if (mode > 2 || !iskra_assemble(&candidate, mode==1 ? "" : source, wrap)) return -1;
+static int aliases;
+EXPORT(lab_load_mode) int lab_load_mode(unsigned mode, int use_trainer, int wrap, int experimental) {
+  if (mode > 2 || !iskra_assemble_mode(&candidate, mode==1 ? "" : source, wrap, experimental)) return -1;
   const uint8_t *base = use_trainer ? upper : image;
   for (unsigned i=0;i<I_ROM;i++) {
     if (candidate.check[i] && (!mode || (!use_trainer && !valid[i]) ||
         candidate.expected[i]!=base[i])) return (int)i+1;
   }
+  aliases = experimental;
   trainer = mode && use_trainer;
   for (unsigned i=0;i<I_ROM;i++) {
     lines[i] = candidate.line[i];
@@ -48,6 +50,10 @@ EXPORT(lab_load) int lab_load(unsigned mode, int use_trainer, int wrap) {
   }
   lab_reset();
   return 0;
+}
+
+EXPORT(lab_load) int lab_load(unsigned mode, int use_trainer, int wrap) {
+  return lab_load_mode(mode,use_trainer,wrap,0);
 }
 
 EXPORT(lab_key) int lab_key(unsigned key) {
@@ -79,16 +85,18 @@ static char decoded[64];
 EXPORT(lab_decode) const char *lab_decode(unsigned addr) {
   if (addr>=I_ROM || !provenance[addr]) return ".hole";
   unsigned next=iskra_next(addr,1);
-  unsigned size=iskra_disassemble(decoded,addr,rom[addr],rom[next]);
+  unsigned size=iskra_disassemble_mode(decoded,addr,rom[addr],rom[next],aliases);
   return size==2 && !provenance[next] ? ".incomplete" : decoded;
 }
 EXPORT(lab_manual) const char *lab_manual(unsigned addr) {
   if (addr>=I_ROM || !provenance[addr]) return "";
-  const iskra_instruction *d=iskra_describe(rom[addr]);
-  return d ? d->manual : rom[addr]==I_BANK_ALIAS ? "BANK?" : "";
+  const iskra_instruction *d=iskra_describe_extended(rom[addr]);
+  if (!d) return "guarded";
+  if (!aliases && iskra_semantic(rom[addr])!=rom[addr]) return "experimental";
+  return d->manual;
 }
 EXPORT(lab_size) unsigned lab_size(unsigned addr) {
   if (addr>=I_ROM || !provenance[addr]) return 1;
-  const iskra_instruction *d=iskra_describe(rom[addr]);
+  const iskra_instruction *d=iskra_describe_extended(rom[addr]);
   return d ? d->size : 1;
 }

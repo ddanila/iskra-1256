@@ -1,4 +1,4 @@
-"""Audit undocumented encodings without assigning them assembler mnemonics."""
+"""Audit undocumented encodings against the manual, circuits and firmware."""
 
 import argparse
 import collections
@@ -335,7 +335,10 @@ def main():
     if args.report:
         assert len(records) == 12
         sequences = json.loads((OUT / "sequences.json").read_text())
+        aliases = json.loads((OUT / "aliases.json").read_text())
         for code, row in records.items():
+            if row["peer"]:
+                row["validation"] = aliases[code]
             row["deep"] = sequences[code]
         assert all(
             not row["executed"]

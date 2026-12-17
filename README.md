@@ -146,7 +146,10 @@ Reset and Рус/лат. Preserve this distinction in a future physical adapter.
 
 Run `make undocumented` for the [undocumented opcode investigation](docs/undocumented.md).
 The extended sequence and SAT checks (`make undocumented-deep`) and
-the full CPU accuracy report also require Yosys.
+the full CPU accuracy report also require Yosys. Both engines execute
+244 documented bytes and six inferred aliases. Six remain guarded.
+Run `make alias-replay` with the browser build options below to compare
+one-site firmware overlays on both engines.
 
 ## Museum browser build
 

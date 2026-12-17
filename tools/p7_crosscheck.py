@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from itertools import combinations, zip_longest
 from pathlib import Path
 
-from .assembler import assemble
+from .assembler import assemble, native
 from .functional import SOURCE
 from .p7_audit import CASES, OUT, ROM, VALID, load_base, run, save, summarize, sweep
 
@@ -30,7 +30,7 @@ def sequence_trials(good, jobs):
     items = defaultdict(list)
     sizes = [
         int(line.split("\t")[4])
-        for line in Path("build/asm/isa.tsv").read_text().splitlines()[1:]
+        for line in native("--isa", b"", experimental=True)[1:]
     ]
     starts = {
         i

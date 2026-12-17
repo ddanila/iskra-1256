@@ -182,7 +182,7 @@ static void run(bool baseline) {
     unsigned pc=live.cpu.pc;
     if(pc<SIZE && valid[pc] && !(rally && !live.stopping && !live.until &&
        interrupt_idle(&live.cpu,live.active))) {
-      unsigned op=rom[pc];
+      unsigned op=iskra_semantic(rom[pc]);
       access_at(pc,1,baseline);
       if(iskra_operand(op)||op==I_DISPATCH) access_at(iskra_next(pc,1),2,baseline);
       if(op==I_TABLE) access_at((pc&0x3f00)|live.cpu.acc,4,baseline);

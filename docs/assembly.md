@@ -7,12 +7,19 @@ of 3.030.002 ТО, printed p. 44 table 12, is in tools/logic_manual.py.
 `make assembler` emits build/asm/isa.tsv with the 44 families expanded into
 244 documented bytes, addressing forms, effects and manual times in µs.
 The times are reference values. The functional CPU counts instructions.
-39 hex remains an experimental BANK alias and disassembles as raw data.
+The CPU accepts six [experimental aliases](undocumented.md) by default.
+Listings preserve their raw bytes. Pass `--experimental` to assemble or
+disassemble RET.33, PAGE.37, DISPATCH.38, BANK.39, BCDADD.3D and
+BCDSUB.3E. A question mark marks inferred Soviet labels. DISPATCH.38
+takes a page operand from 00 to 3F. Example programs 09–14 each use
+one alias. Selecting one in DAC enables **Experimental mnemonics**.
+Assemble and load to apply a change to this checkbox.
 
 ## Reproduce
 
 ```sh
 make asm-test
+python3 tools/assembler.py assemble examples/assembly/11-alias-38.asm --experimental -o build/asm/dispatch
 python3 tools/assembler.py assemble examples/assembly/03-hello.asm -o build/asm/hello
 python3 tools/assembler.py disassemble build/asm/hello.bin --valid build/asm/hello.valid -o build/asm/read
 make firmware-listings RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang

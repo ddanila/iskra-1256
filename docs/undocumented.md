@@ -1,11 +1,45 @@
 # The twelve bytes missing from Table 12
 
 [3.030.002 ТО](logic-unit.md), printed p. 44, lists 44 rows covering 244
-encodings. There are six possible aliases and six unresolved bytes.
+encodings. There are six experimental aliases and six unresolved bytes.
 An alias here means equivalent decoded controls within the tested model.
 No physical CPU trace establishes how a real board responds to these
-instructions. All twelve still disassemble as `.byte`. The interpreter
-and standard circuit boot trap eleven and retain experimental BANK at 39.
+instructions. Default listings use `.byte` for all twelve. The interpreter
+and circuit boot accept six aliases, bringing executable coverage to
+250/256. The six open outputs stop before capture in normal execution.
+
+## Default execution and replay
+
+Run `make alias-replay RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang`
+to generate build/undocumented/aliases.json. The 81 catalog cases
+exercise 1,211 distinct sites for the documented instructions. Select
+the first site in each occupied ROM half per image and instruction,
+visiting shorter sessions first and breaking ties by ID. Include all
+29 reconstructed BANK sites. Three require additional keyboard probes
+from the П7 audit. The 49 temporary one-byte substitutions compare the
+original and altered images on each engine, with independent cold
+starts. The library comparison covers rolling architectural and RAM
+access digests, device output, input boundaries and final memory.
+No substitution changes the distributed ROM.
+
+| Alias | Listed | П7 sites | Trainer sites | Overlays across both images |
+|---|---|---:|---:|---:|
+| RET.33 | 3B | 343 | 280 | 4 |
+| PAGE.37 | 3F | 97 | 37 | 4 |
+| DISPATCH.38 | 30 | 55 | 177 | 4 |
+| BANK.39 | 31 | 155 | 57 | 33 |
+| BCDADD.3D | 35 | 3 | 3 | 2 |
+| BCDSUB.3E | 36 | 2 | 2 | 2 |
+
+The SAT check also tests the absolute decoder strobes so equal but
+missing selects fail. The independent edge model uses the original
+decoder outputs. Only the fast interpreter maps instruction meanings.
+The original opcode stays on the ROM bus. For aliases, preflight
+rejects unwritten stack slots, missing dispatch operands or slots,
+pages above 3F and invalid packed digits before architectural changes.
+Those checks are emulator policy. Invalid input behavior on a board
+and physical decimal timing remain unknown. The [П7 audit](p7-audit.md)
+measures the effect of this policy on deliberately altered code.
 
 ## Drawing audit
 
@@ -118,8 +152,11 @@ counts. The Markdown and JSON summaries use one-based periods and
 phases. The two TSVs mark validity (1 retained, 2 reconstructed),
 observed role bits (1 opcode, 2 operand, 4 lookup) and static candidates.
 
-The probe opts into strict raw decode for one bounded instruction,
-with 512 deterministic cases per byte. It covers every accumulator
+Valid aliases run through both default engines for one instruction.
+The probe compares retirement registers, defined flags, decimal RAM
+transactions and the next PC. A separate raw decoder trial bypasses
+the preflight guard for negative controls. The 512 deterministic cases per
+byte cover every accumulator
 value in both PC halves, page wrap, flag pairs, stack positions, both
 banks, valid packed digits from a seeded generator and all decimal
 controls. Each mate runs through its own edge model with the ordinary

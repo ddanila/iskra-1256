@@ -80,9 +80,8 @@ instance per opcode, profiling detail and incoming flag pair. Empty boots
 are recorded separately. The resulting 106,156 П7 and 6,598 trainer
 samples include those boots. The directed set adds 32 states per byte
 at PC 12FF, including return-stack wrap, nonzero retained addresses,
-missing RAM and the 30 unused listed encodings. Eleven unlisted bytes
-trap. 39 shares the first decoder lines and cycle pin with 31 but stays
-unlisted. See `vectors.json` for all twelve decoder results.
+missing RAM and the 30 unused listed encodings. Six unlisted bytes
+trap. Six [experimental aliases](undocumented.md) execute in both engines. See `vectors.json` for all twelve decoder results.
 
 The independent architectural replay checks registers, page wrap,
 stack effects, ordered accesses, masks, absent RAM and packed decimal

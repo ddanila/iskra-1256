@@ -19,6 +19,8 @@ OUT = BUILD / "isa-profile"
 
 
 def mode(op, detail):
+    if op in (0x33, 0x37, 0x38, 0x39, 0x3d, 0x3e):
+        op ^= 8
     if op < 0x20 or op == 0x3b:
         return ("call" if op < 0x20 else "return") + (" cross-bank" if detail else " same-bank")
     if op <= 0x23:

@@ -5,16 +5,17 @@ const {assembly} = JSON.parse(read('browser/machine.json'));
 const {instance:{exports:c}} = await WebAssembly.instantiate(read('browser/iskra.wasm'));
 c._initialize();
 const bytes = (at, n) => Buffer.from(c.memory.buffer, at, n);
-const load = (text, mode=0, trainer=false) => {
+const load = (text, mode=0, trainer=false, experimental=false) => {
   bytes(c.lab_source(),c.lab_capacity()).write(text+'\0');
-  return c.lab_load(mode, trainer, 0);
+  return c.lab_load_mode(mode, trainer, 0, experimental);
 };
 const state = new Uint32Array(c.memory.buffer,c.lab_state(),32);
 const ram = bytes(c.lab_ram(),4096);
-assert.equal(assembly.length,8);
-for (const {id, source, mode} of assembly) {
+assert.equal(assembly.length,14);
+for (const {id, source, mode, experimental} of assembly) {
   const overlay = mode === 'overlay';
-  assert.equal(load(source,overlay?2:0),0,id);
+  if (experimental) assert.equal(load(source),-1);
+  assert.equal(load(source,overlay?2:0,false,experimental),0,id);
   const rom = bytes(c.lab_rom(),16384);
   const kind = bytes(c.lab_kind(),16384);
   const map = JSON.parse(read('asm/'+id+'.map.json'));
@@ -35,6 +36,11 @@ for (const {id, source, mode} of assembly) {
     case '04': assert.equal(ram[32],128); break;
     case '05': assert.equal(ram.readUInt16LE(),0x132); break;
     case '06': case '07': assert.equal(state[1],42); assert.equal(state[11],0); break;
+    case '09': case '12': assert.equal(state[1],42); assert.equal(state[11],0); break;
+    case '10': assert.equal(state[5],7); assert.equal(state[1],0); break;
+    case '11': assert.equal(state[1],42); break;
+    case '13': assert.equal(ram.readUInt16LE(),0x132); break;
+    case '14': assert.equal(ram[0],0x41); break;
     case '08': assert.equal(kind[0x216a],3); assert.equal(kind[0x216e],2); break;
   }
 }
@@ -54,4 +60,11 @@ for (const trainer of [false,true]) {
 }
 assert.equal(load('.hole 1'),0);
 assert.equal(c.lab_step(),3);
-console.log('Eight assembled ROM lessons and both isolated firmware overlays passed');
+for (const [source,stop] of [['.byte $38,$40,0',8],['.byte $33',5],['.byte $32',4]]) {
+  assert.equal(load(source),0);
+  assert.equal(c.lab_step(),stop);
+  assert.equal(c.pc(),0);
+}
+assert.equal(load('ADDI $FA\nST [7]\n.byte $3E'),0);
+assert.deepEqual([c.lab_step(),c.lab_step(),c.lab_step()],[0,0,9]);
+console.log('Fourteen assembled ROM lessons and both isolated firmware overlays passed');

@@ -36,7 +36,14 @@ module probe_sat(input [7:0] op,input [1:0] flags,input [15:0] t,u,
         assign violation[i]=(i+1<=25-3*offset) &&
                  ((period[i+1]==0)!=(i+1==25-3*offset));
     end
-    assign bad = (|violation) || ((empty | alias_op) && ({a,p,e,d}!={b,q,f,g} || (!conflict && n!=m))) ||
+    // Check absolute selects as well as equality. Two equally missing
+    // strobes would pass the pairwise comparison alone.
+    wire wrong_select = alias_op && (
+        e[6] != (op==8'h3e) || e[5] != (op==8'h3d) ||
+        e[4] != (op==8'h38) || e[9] != ((op==8'h33) & t[2]) ||
+        e[8] != ((op==8'h39) & t[1] & fc) ||
+        e[7] != ((op==8'h37) & t[1] & f0));
+    assign bad = wrong_select || (|violation) || ((empty | alias_op) && ({a,p,e,d}!={b,q,f,g} || (!conflict && n!=m))) ||
                  (alias_op && x!=y) ||
                  (empty && ({e,d,p}!={t[0]&f0,15'b0,9'h1ff,3'b011}));
 endmodule

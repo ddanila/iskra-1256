@@ -6,6 +6,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+from undocumented import PAIRS
 from cpu_diff import OUT, Access, sample
 
 PROFILE = Path("build/isa-profile")
@@ -18,10 +19,11 @@ exceptions = []
 
 def check(line, group, session):
     b, end, result, old, events = sample(line)
-    op = events[0].value
-    if ISA[op]["form"] == "unknown" and op != 0x39:
+    raw = events[0].value
+    op = PAIRS.get(raw,raw)
+    if ISA[op]["form"] == "unknown":
         assert result == 4 and b == end and len(events) == 1
-        return op
+        return raw
     assert result in (0, 2, 7)
     page = b.pc & 0x3F00
 
@@ -178,7 +180,7 @@ def check(line, group, session):
                 write(b.addr % 256, y)
                 d.update(addr=b.addr % 256, a=0)
     assert not events and b._replace(**d) == end, (events, b._replace(**d), end)
-    return op
+    return raw
 
 
 def main():

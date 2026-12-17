@@ -4,6 +4,8 @@ static const char *reason(iskra_result r) {
   switch (r) {
   case ISKRA_ROM_HOLE: return "ROM_hole";
   case ISKRA_UNKNOWN_INPUT: return "unknown_input";
+  case ISKRA_ALIAS_PAGE: return "invalid_dispatch_page";
+  case ISKRA_ALIAS_DIGIT: return "invalid_bcd_digit";
   case ISKRA_UNLISTED: return "unlisted";
   case ISKRA_IO_WAIT: return "io_wait";
   case ISKRA_BUDGET: return "budget";

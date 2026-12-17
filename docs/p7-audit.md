@@ -19,13 +19,21 @@ not a warm restart.
 
 | First applicable outcome across evaluated workloads | Bits |
 |---|---:|
-| Display, print, keyboard boundary or tape changed | 2,492 |
-| New or different guard stop | 643 |
-| Inconclusive within budget | 193 |
-| Timing difference without one of the above | 124 |
+| Display, print, keyboard boundary or tape changed | 2,582 |
+| New or different guard stop | 527 |
+| Inconclusive within budget | 196 |
+| Timing difference without one of the above | 128 |
 | Other internal difference | 95 |
-| No fast-state difference observed | 93 |
+| No fast-state difference observed | 112 |
 | Total | 3,640 |
+
+Compared with the BANK-only execution policy (research revision
+b0e5f32), 116 flips formerly classified as guard stops now have
+observable outcomes. Of these, 90 changed output or input, four changed
+timing, three exceeded budget and 19 preserved fast state (17 RET.33
+and two PAGE.37). All other first-outcome classifications agree.
+These are alternative encodings under the model, with no additional
+evidence for the historical bytes.
 
 The synthetic fixture contributes 15 internal changes and one guard.
 Timing measures step counts and polls at comparable events. It does
@@ -37,8 +45,8 @@ results. A changed failure does not establish a correction.
 
 ### Alternatives and stronger observations
 
-The 93 bits occur at 59 addresses. Testing all 255 other values there
-gives 15,045 substitutions including the original flips. **332** preserve
+The 112 bits occur at 78 addresses. Testing all 255 other values there
+gives 19,890 substitutions including the original flips. **359** preserve
 the compared fast state across the inputs that read them. At 225A
 the immediate operand of ANDI is 02. Another 63 masks pass these
 inputs. Additional values in the register feeding the AND would
@@ -46,18 +54,18 @@ discriminate among them.
 
 Within each assembly fragment, keep instruction lengths and combine
 the first passing substitutions at each distinct pair of source
-instructions. All 38 tested pairs also pass. This is a bounded search
+instructions. All 58 tested pairs also pass. This is a bounded search
 for sequence alternatives. Other instruction orders, rewrites and
 larger combinations remain unexplored.
 
 For each alternative use the shortest supported workload that exercises
-its sites, starting both cores from scratch. For the pair at 20EF and
-20F2 the two sites require separate workloads. **Both models agree on
-all 370 alternatives** in these selected runs. Their detailed records
+its sites, starting both cores from scratch. For the pairs at 20EF/20F2 and
+23D4/23D7 the two sites require separate workloads. **Both models agree on
+all 417 alternatives** in these selected runs. Their detailed records
 include RAM addresses, access masks, defined flags, registers and
 ordered device events. Comparing with the original execution gives
-a different result for 26 single replacements and 22 pairs. Among
-the initial 93 flips, 16 have such a trace difference.
+a different result for 34 single replacements and 27 pairs. Among
+the initial 112 flips, 16 have such a trace difference.
 
 For example, changing 206B from F5 to D5 writes 01 at 001D in probe-080
 with mask 0F in place of FF. The resulting RAM byte agrees. At 214F
@@ -68,8 +76,8 @@ not imply an electrical difference.
 
 ### Where the models disagree
 
-The 211 additional comparisons select a representative of each observed
-failure class per fragment, preferring short supported replays. 197
+The 207 additional comparisons select a representative of each observed
+failure class per fragment, preferring short supported replays. 193
 match, seven require tape service beyond the circuit runner, and seven
 diverge. The comparisons stop at the recorded failure plus a short
 margin or an earlier guard. A matching budget stop only verifies the
@@ -136,7 +144,7 @@ in-process checkpoint just before the affected fetch, operand or lookup.
 Copy CPU and active RAM, peripheral buffers, screen, input cursor, timers
 and scheduled stops. Rebind pointers and retain the output prefix by
 index. Rejoin only after full state equality, keeping mutations active
-on later reads. A second unmutated pass checks replay and 211 selected
+on later reads. A second unmutated pass checks replay and 207 selected
 cold replays verify the resulting event, guard, timing and budget flags.
 
 Schedule batches of eight cases by baseline length. Skip cases that
