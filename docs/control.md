@@ -94,7 +94,7 @@ ready flag freezes a pending request. D15 delays remain unresolved.
   Return uses stack select 1 in I.t2 and I.t3, then decrements SP.
   An unwritten stack slot stops execution.
 - П4 D3 pin 9 reaches П3 net 227. П5 D14.1 drives 231 from the
-  arithmetic decodes. Net 234 stays unknown. The timing model accepts
+  arithmetic decodes. Net 234 has a [separate feedback trial](undocumented.md#cycle-latch). The strict timing model accepts
   only decisions independent of its value.
 
 П5 D14.1 receives both active-low П4 D3 outputs through X7:23

@@ -144,6 +144,8 @@ Drawing 3.040.261 exchanges S108 and S111 relative to the appendix for
 Reset and Рус/лат. Preserve this distinction in a future physical adapter.
 
 Run `make undocumented` for the [undocumented opcode investigation](docs/undocumented.md).
+The extended sequence and SAT checks (`make undocumented-deep`) and
+the full CPU accuracy report also require Yosys.
 
 ## Museum browser build
 

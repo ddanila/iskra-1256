@@ -81,42 +81,109 @@ def usage(name):
             roles[int(src)] |= int(dst)
         else:
             arcs[int(src)].add(int(dst))
-    # Over-approximate fallthrough and both branch directions. Track USP
-    # across calls, restore the caller's half on assumed return. Follow
-    # indexed dispatch only for observed destinations. Stop at unknowns.
-    todo = [(0, 0), (256, 0)]
-    todo.extend((i, bank) for i, r in enumerate(roles) if r & 1 for bank in (0, 8192))
-    seen = set()
-    candidates = set()
-    while todo:
-        pc, bank = todo.pop()
-        if (pc, bank) in seen or not valid[pc] or (roles[pc] and not roles[pc] & 1):
-            continue
-        seen.add((pc, bank))
-        op = rom[pc]
-        if op in OPS:
-            candidates.add(pc)
-            continue
-        page = pc & 0x3F00
-        arg = page | ((pc + 1) & 255)
-        after = page | ((pc + 2) & 255)
-        if op < 32:
-            if valid[arg]:
-                todo.extend([(bank | (op << 8) | rom[arg], bank), (after, pc & 8192)])
-        elif op == 0x30:
-            todo.extend((dst, dst & 8192) for dst in arcs[pc])
-        elif op == 0x3B:
-            continue
-        elif 0x2C <= op <= 0x2F:
-            if valid[arg]:
-                todo.append((page | rom[arg], bank))
+
+    def walk(strict):
+        work = collections.deque([(0, 0, (), ()), (256, 0, (), ())])
+        if not strict:
+            work.extend(
+                (pc, b, (), ())
+                for pc, r in enumerate(roles)
+                if r & 1
+                for b in (0, 8192)
+            )
+        # Summary keys include depth and callee entry. A continuation
+        # becomes reachable only after a reachable RET in that callee.
+        callers = collections.defaultdict(set)
+        returns = set()
+        seen = set()
+        found = {}
+        holes = set()
+        cuts = set()
+        while work:
+            pc, b, stack, trail = work.popleft()
+            key = pc, b, stack
+            if key in seen or (roles[pc] and not roles[pc] & 1):
+                continue
+            seen.add(key)
+            if not valid[pc]:
+                holes.add(pc)
+                continue
+            op = rom[pc]
+            trail = trail[-5:] + (f"{pc:04X}/{b >> 13}={op:02X}",)
+            if op in OPS:
+                found.setdefault(pc, trail)
+                continue
+            page = pc & 0x3F00
+            arg = page | ((pc + 1) & 255)
+            after = page | ((pc + 2) & 255)
+            if (op <= 0x25 or 0x2C <= op <= 0x30) and not valid[arg]:
+                holes.add(arg)
+                continue
+            if op < 32:
+                if not strict:
+                    work.append((after, pc & 8192, (), trail))
+                dst = b | (op << 8) | rom[arg]
+                if not strict:
+                    work.append((dst, b, (), trail))
+                elif stack and stack[0] == 16:
+                    cuts.add(pc)
+                else:
+                    callee = ((stack[0] if stack else 0) + 1, dst)
+                    callers[callee].add((after, stack))
+                    work.append((dst, b, callee, trail))
+                    if callee in returns:
+                        work.append((after, pc & 8192, stack, trail))
+            elif op == 0x3B:
+                if stack and stack not in returns:
+                    returns.add(stack)
+                    for after, parent in sorted(callers[stack]):
+                        work.append((after, after & 8192, parent, trail))
+            elif op == 0x30:
+                for dst in sorted(arcs[pc]):
+                    if (dst >> 8) == (rom[arg] & 63):
+                        work.append((dst, dst & 8192, stack, trail))
+            elif 0x2C <= op <= 0x2F:
+                work.append((page | rom[arg], b, stack, trail))
                 if op != 0x2F:
-                    todo.append((after, bank))
-        elif op <= 0x25:
-            if valid[arg]:
-                todo.append((after, bank))
-        else:
-            todo.append((arg, (pc & 8192) ^ 8192 if op == 0x31 else bank))
+                    work.append((after, b, stack, trail))
+            else:
+                work.append(
+                    (
+                        after if op <= 0x25 else arg,
+                        (pc & 8192) ^ 8192 if op == 0x31 else b,
+                        stack,
+                        trail,
+                    )
+                )
+        return found, {
+            "states": len(seen),
+            "depthCuts": len(cuts),
+            "holes": [f"{v:04X}" for v in sorted(holes)],
+        }
+
+    candidates, _ = walk(False)
+    bounded, stats = walk(True)
+    print(name, stats, len(bounded), "bounded candidates")
+
+    def witness(pc):
+        start = pc & 0x3F00
+        tables = [
+            f"{i:04X}+{(pc - i - 2) & 255:02X}"
+            for i in range(start, start + 256)
+            if roles[i] & 1 and rom[i] == 0x30
+        ]
+        return {
+            "pc": f"{pc:04X}",
+            "returnedPath": pc in bounded,
+            "path": bounded.get(pc) or candidates[pc],
+            "dispatch": tables,
+            "context": " ".join(
+                f"{rom[j]:02X}" if valid[j] else "??"
+                for j in (start | ((pc + k) & 255) for k in range(-5, 6))
+            ),
+            "reconstructed": valid[pc] == 2,
+        }
+
     rows = {}
     full = []
     for op in OPS:
@@ -128,6 +195,10 @@ def usage(name):
             "operand": sum(bool(roles[i] & 2) for i in places),
             "lookup": sum(bool(roles[i] & 4) for i in places),
             "unobserved": sum(not roles[i] for i in places),
+            "walk": stats,
+            "witnesses": [
+                witness(i) for i in places if i in candidates and not roles[i] & 1
+            ],
             "possible": [
                 f"{i:04X}" for i in places if i in candidates and not roles[i] & 1
             ],
@@ -263,6 +334,9 @@ def main():
         )
     if args.report:
         assert len(records) == 12
+        sequences = json.loads((OUT / "sequences.json").read_text())
+        for code, row in records.items():
+            row["deep"] = sequences[code]
         assert all(
             not row["executed"]
             for rows in usage_by_image.values()
@@ -280,7 +354,24 @@ def main():
                 f"{r['cases'] - r['retired']} | {r['rom']['p7']['known']} | {r['rom']['trainer']['known']} |"
             )
         for code, r in records.items():
-            markdown.extend(["", "## " + code.upper(), "", "~~~", *r["trace"], "~~~"])
+            deep = r["deep"]
+            markdown.extend(
+                [
+                    "",
+                    "## " + code.upper(),
+                    "",
+                    f"{deep['count']} sequences per model, {deep['edges']} C edges, {deep['waits']} held ticks.",
+                    "",
+                    "~~~",
+                    *r["trace"],
+                    "~~~",
+                ]
+            )
+            for name, rom_usage in r["rom"].items():
+                for w in rom_usage["witnesses"]:
+                    markdown.append(
+                        f"- {name} {' → '.join(w['path'])} · stack walk {w['returnedPath']}"
+                    )
         (OUT / "report.md").write_text("\n".join(markdown) + "\n")
         (OUT / "report.json").write_text(json.dumps(records, indent=2) + "\n")
 

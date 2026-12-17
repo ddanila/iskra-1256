@@ -415,7 +415,7 @@ $(UNDOC)/probe: cosim/undocumented.c cosim/stop.h $(MACHINE) $(wildcard $(CORE)/
 	mkdir -p $(UNDOC)
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
 
-$(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
+$(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
 	mkdir -p $(UNDOC)
 	iverilog -g2012 -Wall -s undocumented_check -o $@ $^
 
@@ -425,5 +425,26 @@ undocumented-hdl: cosim $(UNDOC)/controls.vvp
 undocumented: cosim $(UNDOC)/probe $(UNDOC)/controls.vvp
 	$(PYTHON) tools/undocumented.py $(if $(OPCODE),--opcode $(OPCODE))
 
-undocumented-report: cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
+undocumented-report: override OPCODE =
+undocumented-report: undocumented-formal undocumented-sequences cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
 	$(PYTHON) tools/undocumented.py --report
+
+$(UNDOC)/deep: cosim/deep.c cosim/power.h cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
+	mkdir -p $(UNDOC)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+
+PROBE_RTL = rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
+$(UNDOC)/seq.vvp: cosim/probe_seq.sv $(PROBE_RTL)
+	mkdir -p $(UNDOC)
+	iverilog -g2012 -Wall -s probe_seq -o $@ $^
+
+.PHONY: undocumented-formal
+undocumented-formal:
+	mkdir -p $(UNDOC)
+	yosys -ql $(UNDOC)/sat.log -p 'read_verilog -sv $(PROBE_RTL) cosim/probe_sat.sv; prep -top probe_sat -flatten; sat -verify -prove bad 0 -show-inputs'
+
+.PHONY: undocumented-sequences undocumented-deep
+undocumented-sequences: $(UNDOC)/deep $(UNDOC)/seq.vvp
+	$(PYTHON) tools/deep.py $(if $(OPCODE),--opcode $(OPCODE))
+
+undocumented-deep: undocumented-sequences undocumented-formal undocumented

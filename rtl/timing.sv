@@ -25,6 +25,19 @@ module timing(input clk, clear, input [3:0] pins,
     assign phase = d7[1:0];
 
     reg d31,d30;
+    wire [1:0] next_period;
+    period_step jk(period,pins,next_period);
+    assign period = {d30,d31};
+    always @(negedge d7[1] or posedge clear)
+        if (clear) {d30,d31} <= 0;
+        else {d30,d31} <= next_period;
+    id3 d2(~inhibit, phase[0],phase[1],d31,d30,p4_d2);
+    id3 d4(~inhibit, phase[0],phase[1],d31,d30,p5_d4);
+endmodule
+
+// D30 and D31 sample the old state together at falling QC.
+module period_step(input [1:0] period,input [3:0] pins,output [1:0] next_period);
+    wire d30=period[1],d31=period[0];
     wire a,b,c,d,e;
     not d28c(a, pins[2]);
     nand d23b(b, d31, pins[3], d30);
@@ -33,10 +46,5 @@ module timing(input clk, clear, input [3:0] pins,
     nand d24b(e, pins[2], ~d31);
     wire [1:0] j = {d31 & d, pins[0] & c & b};
     wire [1:0] k = {e, b & c};
-    assign period = {d30,d31};
-    always @(negedge d7[1] or posedge clear)
-        if (clear) {d30,d31} <= 0;
-        else {d30,d31} <= (j & ~period) | (~k & period);
-    id3 d2(~inhibit, phase[0],phase[1],d31,d30,p4_d2);
-    id3 d4(~inhibit, phase[0],phase[1],d31,d30,p5_d4);
+    assign next_period=(j & ~period) | (~k & period);
 endmodule

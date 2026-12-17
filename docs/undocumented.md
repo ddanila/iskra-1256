@@ -130,3 +130,117 @@ exercise two nested returns across SP wrap, an unwritten stack slot,
 absent dispatch operand and slot, and invalid decimal input for both
 operations. Shared model code limits the independence of these pairs.
 The separate HDL checks the control subset described above.
+
+## Sequence experiments
+
+Run from the research root with Icarus Verilog and Yosys on PATH.
+
+```sh
+make undocumented-deep
+make undocumented-deep OPCODE=2a
+make undocumented-sequences
+make undocumented-formal
+```
+
+The first command includes the guarded trials. The second filters the
+sequences and guarded C runs. SAT still covers all twelve. The full
+`undocumented-report` adds both firmware walks to the browser evidence.
+See [deep-pins.csv](deep-pins.csv) for the selected fan-out and
+[signals.csv](signals.csv) for backplane endpoints. A plus joins drawing
+variants, a dot names a section or D1 output, and a colon identifies a pin.
+“Open” records the limit of visible wiring. П11 replies are a boundary
+model. No new physical measurement is available.
+
+**Supported by the models.** For each byte, run 244 listed predecessors,
+244 listed successors and one repeated probe. End each case with 20.
+The C harness installs synthetic ROM windows at retirement boundaries,
+keeps both machines running and compares their state at every tick.
+It excludes the experimental switches and separately checks the captured
+byte at retirement. Checks cover register masks, the whole stack, RAM,
+request and command lines, and access ordering. Hold ROM, RAM and device
+replies for two ticks when requested. A keyboard request is seeded on odd
+neighbors. This checks pending state only. It cannot measure IRQ latency.
+Initial ACC is the low three neighbor bits except for K stores, which
+start at 45. RAM bytes 08–17 contain 40. An extra run with 58 and
+ACC=10 stores 0F at address zero. Both 35/3D and 36/3E then stop at
+the first invalid destination digit.
+
+**Results.** 5,868 pairs completed, covering 452,744 C progress ticks,
+77,496 held ticks and 21,120 RAM calls per side. The HDL repeats the
+instruction order with free-running clocks and checks the projected
+signals on every half cycle. It also checks the C period and phase
+stream during the nondecimal probes. HDL has no full register file,
+device latency or instruction data path here. For decimal it uses the
+actual entering offset and checks the separate recurrence below.
+The SAT miter compares selected decoder, mux, driver, control and
+latch outputs for arbitrary flags and phase inputs. Simultaneous
+set/reset is excluded from latch equality. Four-state simulation checks
+that conflict, unknown carry, and X/Z on the fourth bit. It preserves
+ambiguity between the D1 outputs for 2A and 2B.
+
+**Probable, still guarded.** The opt-in `probe_common` assumes no
+untraced load on the six open outputs. Each is paired with another
+open output. Each independently has exactly one count, preserves ACC,
+W1/W2, stack and memory and returns after 24 half cycles. Common clocks
+clear W0, restore the ROM request, release the РгСО gate and leave
+ТгР high. This differs from simply skipping a byte. A strict raw probe
+still stops on missing bus evidence. The six other bytes retain their
+listed control mates, subject to the 38 self-read exception above.
+
+**Distinguishing experiments.** At 31FF, ACC=07, W1=W2 high, inject
+one change after the unresolved probe at a time. With 20 as consumer,
+an extra count changes the next PC from 3102 to 3103. With 23 21, an
+ACC clear changes 28 to 21. With 2D 21 or 2E 21, flipping the selected
+flag changes 3121 to 3102. Changing RAM[21] to 01 changes the result of
+24 21 from 07 to 08. Extra I/O and dropped keyboard requests are visible
+at the boundary. These mutations contradict the common-clock model.
+Hardware could distinguish the hypotheses by recording those consumers
+alongside X8:34, X7:35 and the П2 call and write lines. Also compare
+D16.1 and the return stack across 31/39 and 3B/33, X7:41 for 3F/37
+and both ROM reads for 30/38. No alias is physically confirmed.
+
+The files under `build/undocumented` include `sequence.vec`, `sat.log`,
+`sequences.json` and one `.edges` trace per tested byte. The trace starts
+at 31FF. Columns give tick, zero-based period and phase, PC, ACC, W1/W2,
+ROM request, SP, УСП and event mask in hex. The trailing 20 and changes
+injected in separate trials are excluded from this trace.
+
+## Cycle latch
+
+On both 3.093.358 drawings П5 D26.2 pin 6 feeds D23.3 pin 10 and
+X10:34. D23.3 pin 8 returns to D26.2 pin 5. The 5.282.351 interconnect
+takes ТгЦ to П3 X6:34, distinct from the W clock at П4 X8:34.
+3.030.002 ТО, printed p. 16, table 3 row 2 gives the arithmetic set
+term at III.t3. The manual's D24 designation differs from the drawing.
+Page 11 describes IV returning to II while ТгЦ is set.
+
+The trial clears at I.t1, sets via D14.4, and clears via D26.1 on
+IV.t2 with assumed positive carry on 225. This leaves 8 minus offset
+passes through II–IV. For offsets 0 through 7 the ideal durations are
+300, 264, 228, 192, 156, 120, 84 and 48 half cycles. SAT unrolls
+the П3 JK network and latch for 25 periods and checks the first return
+for every offset. This supplements the tied-low and tied-high runs.
+The C decimal service engine still schedules transactions separately.
+Measure 225 and 234 through IV.t2 during a delayed RAM answer to
+resolve the physical timing and priority.
+
+## Firmware witnesses
+
+The loose walk allows both banks at executed addresses and assumes calls
+return. The second walk starts at 0000 and 0100, tracks УСП, wraps AP
+within a page, follows both branch outcomes, and propagates returns only
+from reachable ВВ within the corresponding callee and depth. It stops
+before overwriting the 16-entry ring. Both use observed dispatch edges,
+respect known operand-only and lookup-only locations and stop at holes.
+
+None of the 15 loose candidates survives that second walk. П7 stops at
+22F1, 22FF and 23C5 on speculative paths. The walks cut calls at 292
+distinct П7 sites and 55 trainer sites at the depth limit. Unknown
+dispatch slots and missing bytes preclude a proof of unreachability.
+The JSON gives path suffixes as PC/bank=byte, raw context centered on
+the candidate and same-page dispatch offsets that could select it.
+For example, П7 3308 and 3318 follow 30 and fit page operands, 1A4A
+fits a call operand, and trainer 0E83–0E84 sit in a digit string.
+These interpretations are speculative. The local Д15 diagnostic OCR
+search yielded no explicit test specifying these opcodes. OCR gaps
+and coverage of peripheral tests limit that negative result.

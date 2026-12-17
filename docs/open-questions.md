@@ -88,6 +88,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 76 | Expansion select | Life and Piton in 8 KiB | Separate second P1 bank matches both sessions | Select and response delay modeled logically | Verify physical expansion decode and wait behavior |
 | 77 | Unlisted decoder outputs | П4 D1 and D3, П5 D1, both drawings | [Six bytes have no visible output load](undocumented.md) | Common pulses may still change state | Capture AP, РгСМ, W, RAM and ВВ for 2A, 2B, 32, 34, 3A, 3C |
 | 78 | Decimal aliases | П4 D3 pins 5 and 6 | 3D and 3E match valid-digit transactions | Net 234 feedback and subtraction selection provisional | Capture IV.t2 during 35/3D and 36/3E |
+| 79 | ТгЦ feedback | П5 D23.3 and D26.2 | Trial with III.t3 set and IV.t2 carry reset terminates for all offsets | 225 polarity, clear priority and RAM stalls | Capture X10:34 and 225 across III and IV with offsets 0 and 7 |
+| 80 | Control bypass | П2, П4 and П11 | Common clocks clear W0 and release drivers in the trial | Unmodeled contention and IRQ latency | Monitor W, AP and ВВ request during a pending keyboard request |
+| 81 | Speculative entry points | П7 and trainer | No stack-matched path to the 15 loose candidates | Unknown dispatch indexes, holes and stack wrap | Capture page, УСП and stack at the candidate callers |
 
 ## One capture that would settle several rows
 
