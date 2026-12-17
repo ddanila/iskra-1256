@@ -11,10 +11,11 @@ power_on:
 ; observed · Inline table byte at 0005 selects 1640
 boot_dispatch:
     DISPATCH $16              ; 0003 ПК
-    .byte lo(boot_entry)      ; 0005 dispatch offsets
+    .byte lo(boot_entry)           ; 0005 dispatch offset
     .byte $00                 ; 0006 unclassified
 
-loop_0007:
+; observed · Copy a byte and rearrange nibbles between A0 and A2
+copy_byte_and_nibbles:
     ADD [A0]                  ; 0007 +(А)
     ST [A1]                   ; 0008 ↑(А)
     ADD A1                    ; 0009 +А
@@ -25,12 +26,12 @@ loop_0007:
     ADDK.ST 1                 ; 000E +К↑
 
 ; Traced | reads 11 addresses | writes 19 addresses
-sub_000F:
+copy_via_a0_high_to_via_a2_low:
     ADD.H [A0]                ; 000F +С(А)
     ST.L [A2]                 ; 0010 ↑М(А)
     ADD A0                    ; 0011 +А
     ADDK.ST 1                 ; 0012 +К↑
-    BNW1 loop_0007            ; 0013 УП0
+    BNW1 copy_byte_and_nibbles ; 0013 УП0
     ST [A1]                   ; 0015 ↑(А)
     ST.H [A2]                 ; 0016 ↑С(А)
     RET                       ; 0017 ВВ
@@ -48,8 +49,8 @@ sub_000F:
     .byte $23, $47, $2F, $59, $24, $35, $21, $0F ; 004F unclassified
     .byte $23, $38, $26, $31, $01, $4D, $3B, $38 ; 0057 unclassified
 
-; Traced | reads $1D,$21,$22 | writes 10 addresses
-lookup_005F:
+; observed · Index two tables from the low nibble of A5
+lookup_digit_pair:
     ST.L A5                   ; 005F ↑МА
     ST.L A3                   ; 0060 ↑МА
     ADD.L A5                  ; 0061 +МА
@@ -66,22 +67,22 @@ lookup_005F:
     ANDI $7F                  ; 006E ∧
     ADDI $C0                  ; 0070 +С
     ADDI $C1                  ; 0072 +С
-    BW2 branch_0087           ; 0074 УП2
+    BW2 .st_a6                ; 0074 УП2
     ADD.L A5                  ; 0076 +МА
     XORI $03                  ; 0077 ДС
-    BW1 branch_0081           ; 0079 УП1
+    BW1 .addi_19              ; 0079 УП1
     ADD.L A5                  ; 007B +МА
     XORI $05                  ; 007C ДС
-    BNW1 branch_0087          ; 007E УП0
+    BNW1 .st_a6               ; 007E УП0
     ADDK 1                    ; 0080 +К ?
 
-branch_0081:
+.addi_19:
     ADDI $19                  ; 0081 +С ?
     ST A4                     ; 0083 ↑А ?
     ORI $CA                   ; 0084 ∨ ?
     ST B5                     ; 0086 ↑В ?
 
-branch_0087:
+.st_a6:
     ST A6                     ; 0087 ↑А
     ST A7                     ; 0088 ↑А
     ADD B2                    ; 0089 +В
@@ -93,57 +94,64 @@ branch_0087:
     ST B7                     ; 0093 ↑В
 
 ; Traced | reads $1A,$1D | writes $1A,$1D
-call_01F3_0094:
-    CALL lookup_01F3          ; 0094 ПВ
+decimal_dispatch_decimal_lookup:
+    CALL dispatch_decimal_lookup ; 0094 ПВ
     ST.L A5                   ; 0096 ↑МА
     ORI $09                   ; 0097 ∨
     ADD.L A5                  ; 0099 +МА
     ST.L A2                   ; 009A ↑МА
-    BNW1 branch_00F2          ; 009B УП0
+    BNW1 resume_dispatch_page_02 ; 009B УП0
     ADD.L A2                  ; 009D +МА
     ST.L A5                   ; 009E ↑МА
     ADD.L A2                  ; 009F +МА
     DISPATCH $02              ; 00A0 ПК
-    .byte lo(case_0254), lo(case_02D7), lo(case_02DA), lo(call_01F3_02BA), lo(call_01F3_02E2), lo(case_02CC), lo(case_0280), lo(case_0209) ; 00A2 dispatch offsets
-    .byte lo(case_0209)       ; 00AA dispatch offsets
+    .byte lo(subtract_b1_from_08)  ; 00A2 dispatch offset
+    .byte lo(decimal_a2_low_case_01) ; 00A3 dispatch offset
+    .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 00A4 dispatch offset
+    .byte lo(dispatch_decimal_lookup_into_a1) ; 00A5 dispatch offset
+    .byte lo(dispatch_decimal_lookup_and_dispatch) ; 00A6 dispatch offset
+    .byte lo(decimal_a2_low_case_05) ; 00A7 dispatch offset
+    .byte lo(runtime_set_bits_7e)  ; 00A8 dispatch offset
+    .byte lo(runtime_add_1)        ; 00A9 dispatch offset
+    .byte lo(runtime_add_1)        ; 00AA dispatch offset
 
-; Traced
-sub_00AB:
+; observed · Select the page from ACC and invoke the arithmetic helper
+select_arithmetic_page:
     PAGE                      ; 00AB УСМ
-    CALL sub_099F             ; 00AC ПВ
+    CALL arithmetic_add_cell_5b ; 00AC ПВ
     RET                       ; 00AE ВВ
 
 ; Traced | reads $1A | writes $1A
-sub_00AF:
+mask_a2_with_f8:
     ADD A2                    ; 00AF +А
     ANDI $F8                  ; 00B0 ∧
     ADD A2                    ; 00B2 +А
     ST A2                     ; 00B3 ↑А
     SUB.H A2                  ; 00B4 −СА
-    BW1 branch_00CD           ; 00B5 УП1
+    BW1 .done                 ; 00B5 УП1
     ADD.H A2                  ; 00B7 +СА
     ADD.H A2                  ; 00B8 +СА
-    BNW1 branch_00C3          ; 00B9 УП0
+    BNW1 .sub_h_a2            ; 00B9 УП0
     ADD.H A2                  ; 00BB +СА ?
     ADDK 4                    ; 00BC +К ?
-    BNW1 branch_00C1          ; 00BD УП0 ?
+    BNW1 .addi_fa             ; 00BD УП0 ?
     ADDI $FA                  ; 00BF +С ?
 
-branch_00C1:
+.addi_fa:
     ADDI $FA                  ; 00C1 +С ?
 
-branch_00C3:
+.sub_h_a2:
     SUB.H A2                  ; 00C3 −СА
     SUB.H A2                  ; 00C4 −СА
     ADDI $06                  ; 00C5 +С
 
-loop_00C7:
+.sum_fa_and_a2:
     ADDI $FA                  ; 00C7 +С
     ADD A2                    ; 00C9 +А
     ST A2                     ; 00CA ↑А
-    BNW1 loop_00C7            ; 00CB УП0
+    BNW1 .sum_fa_and_a2       ; 00CB УП0
 
-branch_00CD:
+.done:
     RET                       ; 00CD ВВ
 
 ; observed · Set A0 to $0F as at П7 $1C1D
@@ -172,12 +180,12 @@ extract_sign:
     SUB B3                    ; 00D9 −В
 
 ; Traced | reads $23
-sub_00DA:
+mask_b3_with_80:
     ADD B3                    ; 00DA +В
     ANDI sign_bit             ; 00DB ∧
 
 ; Traced | reads $22,$23 | writes $22,$23,$24
-sub_00DD:
+decimal_add_b2:
     ADD B2                    ; 00DD +В
     ANDI sign_bit             ; 00DE ∧
     ST B4                     ; 00E0 ↑В
@@ -195,19 +203,19 @@ sub_00DD:
     ST B3                     ; 00F0 ↑В
     RET                       ; 00F1 ВВ
 
-branch_00F2:
+resume_dispatch_page_02:
     DISPATCH $02              ; 00F2 ПК
-    .byte lo(case_020A)       ; 00F4 dispatch offsets
+    .byte lo(decimal_case_00)      ; 00F4 dispatch offset
 
 ; Traced | reads $24,$25 | writes $25
-case_00F5:
+to_page_00_case_00:
     SUB B4                    ; 00F5 −В
-    BW2 branch_00FD           ; 00F6 УП2
+    BW2 .dispatch_to_page_02  ; 00F6 УП2
     ADD B5                    ; 00F8 +В
     ADDK.ST 1                 ; 00F9 +К↑
     DISPATCH $02              ; 00FA ПК
-    .byte lo(case_02DD)       ; 00FC dispatch offsets
+    .byte lo(runtime_set_bits_09)  ; 00FC dispatch offset
 
-branch_00FD:
+.dispatch_to_page_02:
     DISPATCH $02              ; 00FD ПК
-    .byte lo(call_01F3_0267)  ; 00FF dispatch offsets
+    .byte lo(begin_dispatch_decimal_lookup) ; 00FF dispatch offset

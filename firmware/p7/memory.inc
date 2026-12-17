@@ -10,10 +10,25 @@
 .var output_device = $7F
 .reg cursor_offset, A7
 .reg cursor_page, BD
-.equ call_3F00_20E0, $20E0
-.equ call_3F7E_20E6, $20E6
-.equ case_20F2, $20F2
-.equ branch_2152, $2152
-.equ loop_216E, $216E
+.equ load_program_from_tape, $20E0
+.equ save_program_to_tape, $20E6
+.equ repeat_computed_branch, $20F2
+.equ finish_cursor_check, $2152
+.equ compare_tail_low, $216E
 ; Static call at 3009 overlaps the operand of XORI at 23CC in p7.asm.
 .equ entry_23CD, $23CD
+
+; Additional direct offsets used by the reviewed helpers.
+.var editor_flags = $8A
+.var io_device = $F3
+.var io_data = $F2
+.var io_command = $F1
+.var io_status = $F0
+.var workspace_offset = $78
+.equ line_position_low, $37
+.var line_position_page = $38
+
+; Register aliases apply only inside the transfer helper.
+.reg program_byte, A5
+.equ prompt_colon, $3A
+.equ prompt_question, $3F

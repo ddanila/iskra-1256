@@ -3,89 +3,89 @@
 .org $3C00
 
 ; Traced
-call_33C9_3C00:
-    CALL sub_33C9             ; 3C00 ПВ
+expressions_a5_low_case_00:
+    CALL expressions_add_7e   ; 3C00 ПВ
 
-loop_3C02:
+fortran_dispatch_page_39:
     DISPATCH $39              ; 3C02 ПК
-    .byte lo(call_2152_3950)  ; 3C04 dispatch offsets
+    .byte lo(fetch_pair_66_into_a5) ; 3C04 dispatch offset
 
 ; Traced | reads $38
-case_3C05:
+expressions_a5_low_case_01:
     ADD [$38]                 ; 3C05 +Я
     SUBK 1                    ; 3C07 −К
-    BW2 loop_3C02             ; 3C08 УП2
-    CALL call_2195_3EDE       ; 3C0A ПВ ?
-    CALL sub_2FFA             ; 3C0C ПВ ?
-    CALL sub_29A8             ; 3C0E ПВ ?
+    BW2 fortran_dispatch_page_39 ; 3C08 УП2
+    CALL read_previous_byte_into_b2 ; 3C0A ПВ ?
+    CALL execution_add_2      ; 3C0C ПВ ?
+    CALL add_cell_5f_into_b3  ; 3C0E ПВ ?
     CALL arithmetic_common    ; 3C10 ПВ ?
-    JMP loop_3C02             ; 3C12 БП ?
+    JMP fortran_dispatch_page_39 ; 3C12 БП ?
 
 ; Traced | reads 6 addresses | writes $1D,$32,$3D
-case_3C14:
+compare_bf_with_94:
     ADD BF                    ; 3C14 +В
     XORI $94                  ; 3C15 ДС
-    BW1 loop_3CD1             ; 3C17 УП1
-    CALL store_a6_299E        ; 3C19 ПВ
+    BW1 fortran_repeat_dispatch_page_39 ; 3C17 УП1
+    CALL copy_to_decimal_workspace ; 3C19 ПВ
     ADD [$3D]                 ; 3C1B +Я
     ST [$32]                  ; 3C1D ↑Я
     BANK                      ; 3C1F УСП
-    CALL store_b2_086C        ; 3C20 ПВ
+    CALL save_b2_and_reset_page ; 3C20 ПВ
     ST [$3D]                  ; 3C22 ↑Я
-    JMP branch_3C2C           ; 3C24 БП
+    JMP .begin_save_operand_sign ; 3C24 БП
     .byte $01, $95, $25, $32, $1E, $EC ; 3C26 unclassified
 
-branch_3C2C:
-    CALL call_3258_3269       ; 3C2C ПВ
+.begin_save_operand_sign:
+    CALL save_operand_sign    ; 3C2C ПВ
     BANK                      ; 3C2E УСП
-    CALL call_09E0_06E9       ; 3C2F ПВ
-    CALL sub_29B1             ; 3C31 ПВ
+    CALL begin_load_b2_into_a2 ; 3C2F ПВ
+    CALL load_cell_5f_into_b2 ; 3C31 ПВ
     ADD [$32]                 ; 3C33 +Я
     ST [$3D]                  ; 3C35 ↑Я
-    CALL call_32F6_328F       ; 3C37 ПВ
+    CALL begin_expressions_add_10 ; 3C37 ПВ
     ADD [$43]                 ; 3C39 +Я
     XORI $00                  ; 3C3B ДС
-    BW1 loop_3C02             ; 3C3D УП1
+    BW1 fortran_dispatch_page_39 ; 3C3D УП1
     ADD [$42]                 ; 3C3F +Я
     SUBK 1                    ; 3C41 −К
-    BW2 branch_3CDB           ; 3C42 УП2
-    CALL call_2025_32A0       ; 3C44 ПВ
+    BW2 resume_dispatch_page_36 ; 3C42 УП2
+    CALL begin_advance_stack_pointer ; 3C44 ПВ
     CALL fetch_pair_66        ; 3C46 ПВ
     ST A5                     ; 3C48 ↑А
     ADD A5                    ; 3C49 +А
     XORI $1F                  ; 3C4A ДС
-    BNW1 branch_3CD0          ; 3C4C УП0
-    CALL sub_21D2             ; 3C4E ПВ
-    CALL sub_21D2             ; 3C50 ПВ
+    BNW1 fortran_addk_1       ; 3C4C УП0
+    CALL pop_pointer_four     ; 3C4E ПВ
+    CALL pop_pointer_four     ; 3C50 ПВ
     ADDI $05                  ; 3C52 +С
     CALL subtract_low_digit   ; 3C54 ПВ
     ADDI $46                  ; 3C56 +С
-    CALL call_207B_2096       ; 3C58 ПВ
-    BNW1 loop_3CD1            ; 3C5A УП0
+    CALL compare_pointer_equality ; 3C58 ПВ
+    BNW1 fortran_repeat_dispatch_page_39 ; 3C5A УП0
 
 ; Traced
-call_2054_3C5C:
-    CALL sub_2054             ; 3C5C ПВ
-    CALL sub_34EC             ; 3C5E ПВ
-    CALL call_332B_35F8       ; 3C60 ПВ
+begin_retreat_pointer_three_by_two:
+    CALL retreat_pointer_three_by_two ; 3C5C ПВ
+    CALL read_pair_backwards_with_6b ; 3C5E ПВ
+    CALL set_exclamation_after_mode_check ; 3C60 ПВ
 
-loop_3C62:
+fortran_dispatch_page_29:
     DISPATCH $29              ; 3C62 ПК
-    .byte lo(case_292B)       ; 3C64 dispatch offsets
+    .byte lo(compare_cell_58_with_02) ; 3C64 dispatch offset
     .byte $23, $6B, $02, $15  ; 3C65 unclassified
 
 ; Traced
-call_21E6_3C69:
-    CALL sub_21E6             ; 3C69 ПВ
+begin_push_pointer_two:
+    CALL push_pointer_two     ; 3C69 ПВ
     ADDI $22                  ; 3C6B +С
-    CALL store_b0_20BC        ; 3C6D ПВ
-    JMP loop_3CD1             ; 3C6F БП
+    CALL push_byte            ; 3C6D ПВ
+    JMP fortran_repeat_dispatch_page_39 ; 3C6F БП
     .byte $38, $38, $13, $C9, $24, $48, $58, $24 ; 3C71 unclassified
     .byte $48, $68, $2E, $81, $00, $25, $2F, $02 ; 3C79 unclassified
     .byte $1F, $C0, $2F, $73  ; 3C81 unclassified
 
 ; Traced | writes $48,$49
-case_3C85:
+copy_pointer_with_4b:
     ADDI $4B                  ; 3C85 +С
     CALL copy_pointer         ; 3C87 ПВ
     ADDI $B2                  ; 3C89 +С
@@ -95,72 +95,74 @@ case_3C85:
     ADDK 1                    ; 3C90 +К
     ST [$49]                  ; 3C91 ↑Я
     DISPATCH $38              ; 3C93 ПК
-    .byte lo(call_331F_38CD)  ; 3C95 dispatch offsets
+    .byte lo(fortran_case_00)      ; 3C95 dispatch offset
     .byte $23, $74, $01, $75, $23, $70, $01, $75 ; 3C96 unclassified
     .byte $23, $52, $00, $38, $23, $75, $08, $17 ; 3C9E unclassified
     .byte $2F, $02            ; 3CA6 unclassified
 
 ; Traced | writes $44
-call_2152_3CA8:
+fetch_pair_66_into_control_flags:
     CALL fetch_pair_66        ; 3CA8 ПВ
-    ST [$44]                  ; 3CAA ↑Я
+    ST [control_flags]        ; 3CAA ↑Я
     ADDI $37                  ; 3CAC +С
     CALL copy_pointer         ; 3CAE ПВ
     ADDI $83                  ; 3CB0 +С
     CALL copy_pointer         ; 3CB2 ПВ
-    CALL sub_333D             ; 3CB4 ПВ
-    CALL sub_2312             ; 3CB6 ПВ
-    CALL sub_21D2             ; 3CB8 ПВ
+    CALL mask_control_flags_with_0f ; 3CB4 ПВ
+    CALL compare_b2_with_3    ; 3CB6 ПВ
+    CALL pop_pointer_four     ; 3CB8 ПВ
     ADDI $C4                  ; 3CBA +С
-    CALL call_206E_2817       ; 3CBC ПВ
+    CALL store_pair_indirect  ; 3CBC ПВ
     ADDI $73                  ; 3CBE +С
     CALL copy_pointer         ; 3CC0 ПВ
-    JMP loop_3CD1             ; 3CC2 БП
+    JMP fortran_repeat_dispatch_page_39 ; 3CC2 БП
 
 ; Traced
-case_3CC4:
+fortran_add_1:
     ADDK 1                    ; 3CC4 +К
 
 ; Traced
-dispatch_3CC5:
+dispatch_to_page_3f:
     DISPATCH $3F              ; 3CC5 ПК
-    .byte lo(call_2A49_3F4D), lo(call_20B2_3F3C) ; 3CC7 dispatch offsets
+    .byte lo(to_page_3f_case_00)   ; 3CC7 dispatch offset
+    .byte lo(begin_copy_pointer_three_to_eight) ; 3CC8 dispatch offset
 
 ; Traced | reads $3C,$42
-call_331F_3CC9:
-    CALL sub_331F             ; 3CC9 ПВ
+expressions_a5_low_case_0e:
+    CALL expressions_add_cell_58 ; 3CC9 ПВ
     ADD [$3C]                 ; 3CCB +Я
     SUBK 1                    ; 3CCD −К
-    BW2 branch_3CD5           ; 3CCE УП2
+    BW2 add_cell_42           ; 3CCE УП2
 
-branch_3CD0:
+fortran_addk_1:
     ADDK 1                    ; 3CD0 +К
 
-loop_3CD1:
+fortran_repeat_dispatch_page_39:
     DISPATCH $39              ; 3CD1 ПК
-    .byte lo(case_395D), lo(call_2064_395B) ; 3CD3 dispatch offsets
+    .byte lo(dispatch_by_cell_4d)  ; 3CD3 dispatch offset
+    .byte lo(begin_decrement_pair_66) ; 3CD4 dispatch offset
 
-branch_3CD5:
+add_cell_42:
     ADD [$42]                 ; 3CD5 +Я
     XORI $00                  ; 3CD7 ДС
-    BW1 loop_3C62             ; 3CD9 УП1
+    BW1 fortran_dispatch_page_29 ; 3CD9 УП1
 
-branch_3CDB:
+resume_dispatch_page_36:
     DISPATCH $36              ; 3CDB ПК
-    .byte lo(case_36DA)       ; 3CDD dispatch offsets
+    .byte lo(add_low_digit_with_23) ; 3CDD dispatch offset
 
 ; Traced | reads $1D,$42 | writes $1D
-case_3CDE:
+compare_cell_42_with_1:
     ADD [$42]                 ; 3CDE +Я
     SUBK 1                    ; 3CE0 −К
-    BW2 branch_3CE7           ; 3CE1 УП2
-    CALL call_2025_32A0       ; 3CE3 ПВ
-    JMP loop_3CD1             ; 3CE5 БП
+    BW2 .begin_pop_pointer_four ; 3CE1 УП2
+    CALL begin_advance_stack_pointer ; 3CE3 ПВ
+    JMP fortran_repeat_dispatch_page_39 ; 3CE5 БП
 
-branch_3CE7:
-    CALL sub_21D2             ; 3CE7 ПВ
+.begin_pop_pointer_four:
+    CALL pop_pointer_four     ; 3CE7 ПВ
     ADDI $6A                  ; 3CE9 +С
-    CALL store_a1_2175        ; 3CEB ПВ
+    CALL pop_pair             ; 3CEB ПВ
     CALL fetch_pair_66        ; 3CED ПВ
     ST A5                     ; 3CEF ↑А
     ADDI $23                  ; 3CF0 +С
@@ -168,7 +170,7 @@ branch_3CE7:
     ADDI $06                  ; 3CF4 +С
     CALL subtract_low_digit   ; 3CF6 ПВ
     ADD A5                    ; 3CF8 +А
-    CALL store_b0_20BC        ; 3CF9 ПВ
+    CALL push_byte            ; 3CF9 ПВ
     DISPATCH $38              ; 3CFB ПК
-    .byte lo(store_3a_38D3)   ; 3CFD dispatch offsets
+    .byte lo(expressions_store_cell_3a) ; 3CFD dispatch offset
     .byte $38, $38            ; 3CFE unclassified

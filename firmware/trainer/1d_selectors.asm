@@ -20,8 +20,8 @@
     .byte $85, $20, $86, $81, $A3, $06, $B4, $B4 ; 1D16 lookup
     .byte $09, $82            ; 1D1E lookup
 
-; Traced
-lookup_1D20:
+; observed · Read the indexed byte on ROM page $1D
+read_translation_table_7:
     TABLE                     ; 1D20 ТАБ
     RET                       ; 1D21 ВВ
     .byte $B0, $40, $09, $00, $91, $24, $B2, $0B ; 1D22 lookup
@@ -87,8 +87,8 @@ lookup_1D20:
     .byte $27, $81, $08, $F2, $08, $60, $81, $8F ; 1E53 lookup
     .byte $08, $69, $82       ; 1E5B lookup
 
-; Traced
-lookup_1E5E:
+; observed · Read the indexed byte on ROM page $1E
+read_translation_table_8:
     TABLE                     ; 1E5E ТАБ
     RET                       ; 1E5F ВВ
     .byte $48, $A9, $A2, $08  ; 1E60 lookup
@@ -142,8 +142,8 @@ lookup_1E5E:
     .byte $07                 ; 1F32 unclassified
     .byte $82                 ; 1F33 lookup
 
-; Traced
-lookup_1F34:
+; observed · Read the indexed byte on ROM page $1F
+read_translation_table_9:
     TABLE                     ; 1F34 ТАБ
     RET                       ; 1F35 ВВ
     .byte $1F, $51, $2D, $50, $B1, $21, $02, $2C ; 1F36 unclassified
@@ -155,7 +155,7 @@ lookup_1F34:
     .byte $31, $0C, $00, $3B, $80, $11, $FE, $3B ; 1F66 unclassified
 
 ; Static candidate
-sub_1F6E:
+copy_pointer_with_a4:
     ADDI $A4                  ; 1F6E +С ?
     BANK                      ; 1F70 УСП ?
     CALL copy_pointer         ; 1F71 ПВ ?
@@ -170,51 +170,51 @@ sub_1F6E:
     .byte $24, $4E, $55, $2C, $9A, $30, $2E, $F5 ; 1F92 unclassified
     .byte $23, $43, $31, $00, $38, $30, $2D, $29 ; 1F9A unclassified
 
-; Traced | reads $44
-sub_1FA2:
-    ADD [$44]                 ; 1FA2 +Я
+; observed · Return $44 with bit four cleared
+mask_control_bit_four:
+    ADD [control_flags]       ; 1FA2 +Я
     ANDI $EF                  ; 1FA4 ∧
     RET                       ; 1FA6 ВВ
 
 ; Traced | writes $35
-sub_1FA7:
+selectors_add_79:
     ADDI $79                  ; 1FA7 +С
     BANK                      ; 1FA9 УСП
-    CALL store_a2_215B        ; 1FAA ПВ
+    CALL push_pair            ; 1FAA ПВ
     ST [$35]                  ; 1FAC ↑Я
     RET                       ; 1FAE ВВ
 
 ; Static candidate
-call_1FB9_1FAF:
-    CALL sub_1FB9             ; 1FAF ПВ ?
-    BNW1 branch_1FB4          ; 1FB1 УП0 ?
+scan_for_nonzero_and_test_w1:
+    CALL scan_for_nonzero     ; 1FAF ПВ ?
+    BNW1 .adjust_digit_index  ; 1FB1 УП0 ?
     RET                       ; 1FB3 ВВ ?
 
-branch_1FB4:
-    CALL sub_08F3             ; 1FB4 ПВ ?
+.adjust_digit_index:
+    CALL adjust_digit_index   ; 1FB4 ПВ ?
     DISPATCH $09              ; 1FB6 ПК ?
     .byte $20                 ; 1FB8 unclassified
 
-; Static candidate
-sub_1FB9:
+; inferred · Check bytes through A0 for a nonzero value
+scan_for_nonzero:
     ADD [A0]                  ; 1FB9 +(А) ?
     XORI $00                  ; 1FBA ДС ?
-    BW1 sub_1FBF              ; 1FBC УП1 ?
+    BW1 retreat_scan_pointer  ; 1FBC УП1 ?
     RET                       ; 1FBE ВВ ?
 
-; Static candidate
-sub_1FBF:
+; inferred · Decrement the scan offset in A0
+retreat_scan_pointer:
     ADD A0                    ; 1FBF +А ?
     SUBK.ST 1                 ; 1FC0 −К↑ ?
     ADD A0                    ; 1FC1 +А ?
     ADDK 1                    ; 1FC2 +К ?
-    BNW1 sub_1FB9             ; 1FC3 УП0 ?
+    BNW1 scan_for_nonzero     ; 1FC3 УП0 ?
     RET                       ; 1FC5 ВВ ?
 
-; Traced | reads $24
-sub_1FC6:
+; observed · Test B4 and dispatch on $86
+dispatch_output_status:
     SUB B4                    ; 1FC6 −В
-    BW2 branch_1FFD           ; 1FC7 УП2
+    BW2 .done                 ; 1FC7 УП2
     ADD [$86]                 ; 1FC9 +Я ?
     DISPATCH $1F              ; 1FCB ПК ?
     .byte $D0, $FD, $DF, $6C, $29, $C1, $6F, $29 ; 1FCD unclassified
@@ -224,6 +224,6 @@ sub_1FC6:
     .byte $84, $20, $A8, $2C, $C6, $6C, $29, $C1 ; 1FED unclassified
     .byte $C4, $2F, $FD, $80, $20, $0D, $2C, $F5 ; 1FF5 unclassified
 
-branch_1FFD:
+.done:
     RET                       ; 1FFD ВВ
     .byte $00, $00            ; 1FFE unclassified

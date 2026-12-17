@@ -41,32 +41,32 @@
     .byte $20, $20            ; 0293 unclassified
     .byte $57, $51            ; 0295 lookup
 
-; Traced | reads $1A,$60 | writes $1A
-store_a2_0297:
+; observed · Send the selector at $60 and read the keyboard response
+exchange_keyboard_status:
     ST A2                     ; 0297 ↑А
     ADD [$60]                 ; 0298 +Я
     XCHG                      ; 029A Обмен
     ST A2                     ; 029B ↑А
     CALL keyboard_transfer    ; 029C ПВ
     XORI $02                  ; 029E ДС
-    BW1 branch_02A7           ; 02A0 УП1
+    BW1 .addi_0d              ; 02A0 УП1
     ADD.L A2                  ; 02A2 +МА
     XORI $06                  ; 02A3 ДС
-    BNW1 branch_02FB          ; 02A5 УП0
+    BNW1 raise_error_41       ; 02A5 УП0
 
-branch_02A7:
+.addi_0d:
     ADDI $0D                  ; 02A7 +С
     CALL keyboard_transfer    ; 02A9 ПВ
     XORI $01                  ; 02AB ДС
-    BNW1 branch_02FB          ; 02AD УП0
+    BNW1 raise_error_41       ; 02AD УП0
     ADDK 4                    ; 02AF +К
     CALL keyboard_transfer    ; 02B0 ПВ
     DISPATCH $02              ; 02B2 ПК
     .byte $FB, $AF            ; 02B4 unclassified
-    .byte lo(case_02B7)       ; 02B6 dispatch offsets
+    .byte lo(receive_into_a5)      ; 02B6 dispatch offset
 
-; Traced | writes $1D
-case_02B7:
+; observed · Exchange the input latch into A5
+receive_into_a5:
     XCHG                      ; 02B7 Обмен
     ST A5                     ; 02B8 ↑А
     RET                       ; 02B9 ВВ
@@ -76,32 +76,32 @@ case_02B7:
 keyboard_transfer:
     IO                        ; 02BA Вызов
     ST A2                     ; 02BB ↑А
-    BNW1 branch_02FB          ; 02BC УП0
+    BNW1 raise_error_41       ; 02BC УП0
     ADD.L A2                  ; 02BE +МА
     RET                       ; 02BF ВВ
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 02C0 unclassified
 
-; Traced | reads $8A
-sub_02C7:
-    ADD [$8A]                 ; 02C7 +Я
+; observed · Test bits zero and one of the editor status byte
+check_editor_flags:
+    ADD [editor_flags]        ; 02C7 +Я
     ANDI $01                  ; 02C9 ∧
-    BNW1 branch_02FD          ; 02CB УП0
-    ADD [$8A]                 ; 02CD +Я
+    BNW1 resume_invoke_load_cell_6e_into_b2 ; 02CB УП0
+    ADD [editor_flags]        ; 02CD +Я
     ANDI $02                  ; 02CF ∧
-    BW1 branch_02D5           ; 02D1 УП1
-    CALL call_16F7_10D6       ; 02D3 ПВ
+    BW1 .add_editor_flags     ; 02D1 УП1
+    CALL begin_restore_work_position ; 02D3 ПВ
 
-branch_02D5:
-    ADD [$8A]                 ; 02D5 +Я
+.add_editor_flags:
+    ADD [editor_flags]        ; 02D5 +Я
     ANDI $04                  ; 02D7 ∧
-    BW1 branch_02DD           ; 02D9 УП1
-    CALL sub_1ACA             ; 02DB ПВ ?
+    BW1 .done                 ; 02D9 УП1
+    CALL load_saved_start_into_b0 ; 02DB ПВ ?
 
-branch_02DD:
+.done:
     RET                       ; 02DD ВВ
 
-; Traced | reads $24 | writes $1D
-lookup_02DE:
+; observed · Translate the byte in B4 through the keyboard page
+translate_b4_key:
     ADD B4                    ; 02DE +В
 
 ; observed · Translate input through a page table
@@ -110,12 +110,12 @@ key_lookup:
     ST A5                     ; 02E0 ↑А
     RET                       ; 02E1 ВВ
 
-; Traced | writes $EF
-store_ef_02E2:
+; observed · Store ACC at $EF before initializing BA and the tail pointers
+save_status_and_load_tail:
     ST [$EF]                  ; 02E2 ↑Я
 
-; Traced | reads 6 addresses | writes 8 addresses
-store_bc_02E4:
+; observed · Copy the tail bounds from $5B and $5C and enter the line setter with one
+load_tail_pointers:
     ST BC                     ; 02E4 ↑В
     ST B8                     ; 02E5 ↑В
     ADD [ram_limit]           ; 02E6 +Я
@@ -132,15 +132,15 @@ store_bc_02E4:
     ST BB                     ; 02F4 ↑В
     ADDK 1                    ; 02F5 +К
 
-; Traced | writes $4E,$4F
-store_4e_02F6:
+; observed · Store ACC as line_low, then store zero as line_high
+set_line_number:
     ST [line_low]             ; 02F6 ↑Я
     ST [line_high]            ; 02F8 ↑Я
     RET                       ; 02FA ВВ
 
-branch_02FB:
-    CALL sub_13C8             ; 02FB ПВ ?
+raise_error_41:
+    CALL add_error_offset_41  ; 02FB ПВ ?
 
-branch_02FD:
-    CALL sub_1800             ; 02FD ПВ ?
+resume_invoke_load_cell_6e_into_b2:
+    CALL invoke_load_cell_6e_into_b2 ; 02FD ПВ ?
     .byte $00                 ; 02FF unclassified

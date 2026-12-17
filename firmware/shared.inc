@@ -6,3 +6,7 @@
 .equ write_character, 9
 .equ query_ready, 4
 .equ sign_bit, $80
+.equ printer_device, 12
+.equ acknowledge_key, 2
+.equ carriage_return, $0D
+.equ line_feed, $0A

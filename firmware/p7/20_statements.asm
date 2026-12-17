@@ -3,64 +3,64 @@
 .org $2000
 
 ; Traced
-sub_2000:
+load_1_into_cell_7d:
     ADDK 1                    ; 2000 +К
 
-; Traced | reads 5 addresses | writes 108 addresses
-store_7d_2001:
+; observed · Save ACC at $7D and compare A2 with B6
+save_and_compare_destination:
     ST [$7D]                  ; 2001 ↑Я
     ADD A2                    ; 2003 +А
     SUB B6                    ; 2004 −В
     SUBK 1                    ; 2005 −К
-    BW2 branch_200D           ; 2006 УП2
+    BW2 .call                 ; 2006 УП2
     ADD B0                    ; 2008 +В
     SUB BB                    ; 2009 −В
     SUBK 1                    ; 200A −К
-    BNW1 branch_2015          ; 200B УП0
+    BNW1 .done                ; 200B УП0
 
-branch_200D:
-    CALL sub_2133             ; 200D ПВ
+.call:
+    CALL retreat_destination_pointer ; 200D ПВ
     ADD [$7D]                 ; 200F +Я
     ST [A2]                   ; 2011 ↑(А)
     PAGE                      ; 2012 УСМ
-    CALL sub_350A             ; 2013 ПВ
+    CALL advance_destination_pointer ; 2013 ПВ
 
-branch_2015:
+.done:
     RET                       ; 2015 ВВ
 
 ; Traced | reads $19,$1C,$1F,$24 | writes $24,$25,$58
-sub_2016:
+copy_a7_low_to_saved_start:
     ADD.L A7                  ; 2016 +МА
     ST [$58]                  ; 2017 ↑Я
     ADDK 3                    ; 2019 +К
     ST B5                     ; 201A ↑В
     ADD.H A7                  ; 201B +СА
-    CALL store_b4_2D04        ; 201C ПВ
+    CALL save_b4_then_sub_b4  ; 201C ПВ
     ADDK 2                    ; 201E +К
     ST B5                     ; 201F ↑В
     ADD.L A1                  ; 2020 +МА
-    CALL store_b4_2D04        ; 2021 ПВ
+    CALL save_b4_then_sub_b4  ; 2021 ПВ
     ADDK 1                    ; 2023 +К
     ST B5                     ; 2024 ↑В
     ADD.H A1                  ; 2025 +СА
-    CALL store_b4_2D04        ; 2026 ПВ
+    CALL save_b4_then_sub_b4  ; 2026 ПВ
     ADD.H A1                  ; 2028 +СА
     ST B4                     ; 2029 ↑В
 
-loop_202A:
+.sub_b4:
     SUB B4                    ; 202A −В
-    BW2 branch_2036           ; 202B УП2
+    BW2 .st_b5                ; 202B УП2
     ADDK 3                    ; 202D +К ?
     ADD [$59]                 ; 202E +Я ?
     ST [$59]                  ; 2030 ↑Я ?
     ADD B4                    ; 2032 +В ?
     SUBK.ST 1                 ; 2033 −К↑ ?
-    JMP loop_202A             ; 2034 БП ?
+    JMP .sub_b4               ; 2034 БП ?
 
-branch_2036:
+.st_b5:
     ST B5                     ; 2036 ↑В
     ADD.L A4                  ; 2037 +МА
-    CALL store_b4_2D04        ; 2038 ПВ
+    CALL save_b4_then_sub_b4  ; 2038 ПВ
     ADD.L A4                  ; 203A +МА
     ST B4                     ; 203B ↑В
     SUB B4                    ; 203C −В
@@ -85,18 +85,18 @@ branch_2036:
 .org $2081
 
 ; Traced | reads 7 addresses | writes 13 addresses
-case_2081:
+invoke_load_cursor_from_program:
     BANK                      ; 2081 УСП
-    CALL call_0914_16E5       ; 2082 ПВ
-    CALL sub_31F9             ; 2084 ПВ
+    CALL load_cursor_from_program ; 2082 ПВ
+    CALL previous_byte_across_banks ; 2084 ПВ
     ADD A5                    ; 2086 +А
     ST [$60]                  ; 2087 ↑Я
     BANK                      ; 2089 УСП
-    CALL call_0421_0B00       ; 208A ПВ
+    CALL program_editor_add_high_a5 ; 208A ПВ
     BANK                      ; 208C УСП
-    CALL sub_123C             ; 208D ПВ
+    CALL copy_b3_and_reset_index ; 208D ПВ
     BANK                      ; 208F УСП
-    CALL call_0914_16DC       ; 2090 ПВ
+    CALL previous_program_byte_then_add_a5 ; 2090 ПВ
     ADD B3                    ; 2092 +В
     ST [$56]                  ; 2093 ↑Я
     BANK                      ; 2095 УСП
@@ -104,8 +104,8 @@ case_2081:
     ADD [$60]                 ; 2098 +Я
     ST A5                     ; 209A ↑А
     BANK                      ; 209B УСП
-    CALL sub_0421             ; 209C ПВ
-    BW2 branch_20BA           ; 209E УП2
+    CALL editor_add_high_a5   ; 209C ПВ
+    BW2 .addi_c0              ; 209E УП2
     ADD B2                    ; 20A0 +В
     ANDI sign_bit             ; 20A1 ∧
     BNW1 error_index          ; 20A3 УП0
@@ -116,20 +116,20 @@ case_2081:
     ANDI $40                  ; 20A9 ∧
     BNW1 compare_limit        ; 20AB УП0
     BANK                      ; 20AD УСП
-    CALL sub_122F             ; 20AE ПВ
+    CALL decimal_add_b2       ; 20AE ПВ
     BANK                      ; 20B0 УСП
-    CALL sub_0BD2             ; 20B1 ПВ
+    CALL mask_b3_with_3f      ; 20B1 ПВ
     ADD A1                    ; 20B3 +А
     ST [A5]                   ; 20B4 ↑(А)
     BANK                      ; 20B5 УСП
-    CALL sub_123C             ; 20B6 ПВ
+    CALL copy_b3_and_reset_index ; 20B6 ПВ
     JMP compare_limit         ; 20B8 БП
 
-branch_20BA:
+.addi_c0:
     ADDI $C0                  ; 20BA +С
     ST BF                     ; 20BC ↑В
     BANK                      ; 20BD УСП
-    CALL sub_1748             ; 20BE ПВ
+    CALL load_1_into_b5       ; 20BE ПВ
 
 .org $20DB
     .hole 3                   ; 20DB unresolved A6
@@ -146,11 +146,11 @@ branch_20BA:
 .org $2100
 
 ; Traced | reads 6 addresses | writes 22 addresses
-store_a0_2100:
+save_a0_then_addi_0e:
     ST A0                     ; 2100 ↑А
     ADDI $0E                  ; 2101 +С
     ST [$37]                  ; 2103 ↑Я
-    CALL sub_3D92             ; 2105 ПВ
+    CALL load_bc_into_a7      ; 2105 ПВ
     ADD B6                    ; 2107 +В
     ST A2                     ; 2108 ↑А
     ADD B0                    ; 2109 +В
@@ -168,7 +168,7 @@ store_a0_2100:
     ST [$6C]                  ; 211B ↑Я
     ST [$10]                  ; 211D ↑Я
     ST [$58]                  ; 211F ↑Я
-    ADD [$8A]                 ; 2121 +Я
+    ADD [editor_flags]        ; 2121 +Я
     ADDK.ST 1                 ; 2123 +К↑
     ST [$71]                  ; 2124 ↑Я
     ADD B9                    ; 2126 +В
@@ -178,27 +178,27 @@ store_a0_2100:
     ST B1                     ; 212C ↑В
     ADD B2                    ; 212D +В
     ST [$6E]                  ; 212E ↑Я
-    CALL call_2BEB_2A18       ; 2130 ПВ
+    CALL enter_grammar_lookup ; 2130 ПВ
     RET                       ; 2132 ВВ
 
-; Traced | reads $1A,$2B | writes $1A,$2B
-sub_2133:
+; observed · Decrement BB:A2 with borrow and select the new page
+retreat_destination_pointer:
     ADD A2                    ; 2133 +А
     SUBK.ST 1                 ; 2134 −К↑
-    BW2 branch_2139           ; 2135 УП2
+    BW2 .select_page          ; 2135 УП2
     ADD BB                    ; 2137 +В
     SUBK.ST 1                 ; 2138 −К↑
 
-branch_2139:
+.select_page:
     ADD BB                    ; 2139 +В
     PAGE                      ; 213A УСМ
     RET                       ; 213B ВВ
 
 ; Traced | reads $06,$18,$21,$29 | writes $18,$29,$58
-sub_213C:
+statements_add_b1:
     ADD B1                    ; 213C +В
     ADDK 1                    ; 213D +К
-    BW2 branch_2152           ; 213E УП2
+    BW2 finish_cursor_check   ; 213E УП2
 
 .org $214B
     .hole 1                   ; 214B unresolved A6
@@ -211,18 +211,18 @@ sub_213C:
 
     ADD A4                    ; 2184 +А
     SUBK.ST 1                 ; 2185 −К↑
-    BW2 branch_218A           ; 2186 УП2
+    BW2 .add_a0               ; 2186 УП2
     ADD BA                    ; 2188 +В
     SUBK.ST 1                 ; 2189 −К↑
 
-branch_218A:
+.add_a0:
     ADD A0                    ; 218A +А
     SUBK.ST 1                 ; 218B −К↑
-    BW2 branch_2190           ; 218C УП2
+    BW2 .add_b0               ; 218C УП2
     ADD B0                    ; 218E +В ?
     SUBK.ST 1                 ; 218F −К↑ ?
 
-branch_2190:
+.add_b0:
     ADD B0                    ; 2190 +В
     PAGE                      ; 2191 УСМ
     ADD [A0]                  ; 2192 +(А)
@@ -231,16 +231,16 @@ branch_2190:
     PAGE                      ; 2195 УСМ
     ADD A2                    ; 2196 +А
     ST [A4]                   ; 2197 ↑(А)
-    JMP loop_216E             ; 2198 БП
+    JMP compare_tail_low      ; 2198 БП
 
 ; Traced | reads $7E | writes $60
     BANK                      ; 219A УСП
     CALL colon_prompt         ; 219B ПВ
-    CALL sub_3CF1             ; 219D ПВ
+    CALL select_prompt_input  ; 219D ПВ
     ADD [$7E]                 ; 219F +Я
     ST [$60]                  ; 21A1 ↑Я
     BANK                      ; 21A3 УСП
-    CALL sub_0C00             ; 21A4 ПВ
+    CALL add_1_into_cell_53   ; 21A4 ПВ
 
 ; Traced | reads 8 addresses | writes 7 addresses
     ADD [$52]                 ; 21A6 +Я
@@ -248,7 +248,7 @@ branch_2190:
     ADD B2                    ; 21A9 +В
     SUB A1                    ; 21AA −А
     BW2 prompt_continue       ; 21AB УП2
-    CALL store_a0_2100        ; 21AD ПВ
+    CALL save_a0_then_addi_0e ; 21AD ПВ
     SUBK 3                    ; 21AF −К
     ADD.H A3                  ; 21B0 +СА
     BW1 command_dispatch      ; 21B1 УП1
@@ -278,28 +278,28 @@ branch_2190:
 .org $2200
 
 ; Traced | writes $1E
-call_205F_2200:
+begin_read_count:
     CALL read_count           ; 2200 ПВ
     ADDK 1                    ; 2202 +К
     ST A6                     ; 2203 ↑А
-    CALL sub_32F4             ; 2204 ПВ
+    CALL tape_program_previous_program_byte ; 2204 ПВ
 
 ; Traced | reads 7 addresses | writes 8 addresses
-store_a0_2206:
+statements_store_a0:
     ST A0                     ; 2206 ↑А
-    CALL sub_31F9             ; 2207 ПВ
-    CALL sub_3879             ; 2209 ПВ
+    CALL previous_byte_across_banks ; 2207 ПВ
+    CALL invoke_save_work_position ; 2209 ПВ
     ADD A5                    ; 220B +А
     ST A2                     ; 220C ↑А
     BANK                      ; 220D УСП
-    CALL sub_1321             ; 220E ПВ
+    CALL mask_a2_with_f8      ; 220E ПВ
     ADD.L A2                  ; 2210 +МА
     SUBK 1                    ; 2211 −К
     ST B5                     ; 2212 ↑В
-    BW2 branch_2217           ; 2213 УП2
-    CALL sub_2CD9             ; 2215 ПВ
+    BW2 .add_b5               ; 2213 УП2
+    CALL sum_b1_and_b1        ; 2215 ПВ
 
-branch_2217:
+.add_b5:
     ADD B5                    ; 2217 +В
     ST [$37]                  ; 2218 ↑Я
     ADD.H A0                  ; 221A +СА
@@ -309,30 +309,30 @@ branch_2217:
     CALL begin_digit_clear    ; 221E ПВ
     ADDK 4                    ; 2220 +К
     SUB.H A4                  ; 2221 −СА
-    BW2 branch_222A           ; 2222 УП2
+    BW2 .addi_12              ; 2222 УП2
     ADDI $32                  ; 2224 +С
-    CALL store_a0_2FDD        ; 2226 ПВ
+    CALL save_via_a0_then_add_a0 ; 2226 ПВ
     ADDI $64                  ; 2228 +С
 
-branch_222A:
+.addi_12:
     ADDI $12                  ; 222A +С
-    CALL store_a0_2FDD        ; 222C ПВ
+    CALL save_via_a0_then_add_a0 ; 222C ПВ
     ADDI $80                  ; 222E +С
-    CALL store_a0_2FDD        ; 2230 ПВ
+    CALL save_via_a0_then_add_a0 ; 2230 ПВ
     ADD BE                    ; 2232 +В
     ST BD                     ; 2233 ↑В
     ADD [$39]                 ; 2234 +Я
     ST BE                     ; 2236 ↑В
     ADDK 1                    ; 2237 +К
     ST [$56]                  ; 2238 ↑Я
-    JMP sub_223F              ; 223A БП
+    JMP load_bd_into_b4       ; 223A БП
 
-loop_223C:
+invoke_add_error_offset_15:
     BANK                      ; 223C УСП ?
-    CALL sub_13E2             ; 223D ПВ ?
+    CALL add_error_offset_15  ; 223D ПВ ?
 
 ; Traced | reads 7 addresses | writes 6 addresses
-sub_223F:
+load_bd_into_b4:
     ADD BD                    ; 223F +В
 
 .org $226B
@@ -345,25 +345,25 @@ sub_223F:
     .hole 1                   ; 227E unresolved A6
 
 .org $2281
-    CALL store_a5_2FA2        ; 2281 ПВ ?
+    CALL store_workspace_byte ; 2281 ПВ ?
 
     ADD [$56]                 ; 2283 +Я
     ADDK 1                    ; 2285 +К
     BW2 branch_22F1           ; 2286 УП2
-    JMP sub_223F              ; 2288 БП
+    JMP load_bd_into_b4       ; 2288 БП
 
-    CALL sub_2BFC             ; 228A ПВ
-    BNW1 branch_2298          ; 228C УП0
+    CALL test_b3_bit_six      ; 228A ПВ
+    BNW1 .resume_complement_exponent ; 228C УП0
     SUB B5                    ; 228E −В
     SUBK 1                    ; 228F −К
     ADD B2                    ; 2290 +В
-    BW2 loop_223C             ; 2291 УП2
+    BW2 invoke_add_error_offset_15 ; 2291 УП2
     ADD B2                    ; 2293 +В
-    CALL sub_2E3C             ; 2294 ПВ
+    CALL add_1_into_b2        ; 2294 ПВ
     JMP advance_variable      ; 2296 БП
 
-branch_2298:
-    CALL sub_2E43             ; 2298 ПВ ?
+.resume_complement_exponent:
+    CALL complement_exponent  ; 2298 ПВ ?
     JMP advance_variable      ; 229A БП ?
     .byte $6D, $6D, $C2, $78, $2E, $D9, $0B, $FC ; 229C unclassified
     .byte $2C, $3C, $31, $1C, $00, $B0, $F5, $31 ; 22A4 unclassified
@@ -387,27 +387,27 @@ branch_22F1:
 
     ADD.H A4                  ; 2300 +СА
     ANDI $01                  ; 2301 ∧
-    BW1 loop_2307             ; 2303 УП1
-    CALL sub_3A57             ; 2305 ПВ ?
+    BW1 repeat_begin_load_08_into_bf ; 2303 УП1
+    CALL read_workspace_byte  ; 2305 ПВ ?
 
-loop_2307:
-    CALL call_2FF9_3A4A       ; 2307 ПВ
+repeat_begin_load_08_into_bf:
+    CALL begin_load_08_into_bf ; 2307 ПВ
     ADD [$56]                 ; 2309 +Я
     ADDK 1                    ; 230B +К
     BW2 branch_23C5           ; 230C УП2
-    CALL sub_223F             ; 230E ПВ
+    CALL load_bd_into_b4      ; 230E ПВ
 
-; Traced
-call_32F4_2310:
-    CALL sub_32F4             ; 2310 ПВ
+; observed · Read a byte through the upper bank helper before switching banks
+fetch_and_switch_bank:
+    CALL tape_program_previous_program_byte ; 2310 ПВ
     BANK                      ; 2312 УСП
-    CALL sub_00C9             ; 2313 ПВ
+    CALL invoke_load_a2_into_cell_72 ; 2313 ПВ
     ADDI $80                  ; 2315 +С
-    CALL store_a0_2206        ; 2317 ПВ
+    CALL statements_store_a0  ; 2317 ПВ
 
 ; Traced | reads 9 addresses | writes 9 addresses
-call_28F6_2319:
-    CALL call_3A57_28F6       ; 2319 ПВ
+begin_read_workspace_byte_into_b3:
+    CALL begin_read_workspace_byte ; 2319 ПВ
     ST B3                     ; 231B ↑В
     ADD B5                    ; 231C +В
     ST.L A4                   ; 231D ↑МА
@@ -416,30 +416,30 @@ call_28F6_2319:
     SUBK 1                    ; 2321 −К
     ST B2                     ; 2322 ↑В
 
-    CALL sub_3A57             ; 2323 ПВ
+    CALL read_workspace_byte  ; 2323 ПВ
     ADD A7                    ; 2325 +А
     SUB A5                    ; 2326 −А
     BW2 decimal_point         ; 2327 УП2
     ADDI $07                  ; 2329 +С
     SUB A0                    ; 232B −А
-    BW2 loc_234c              ; 232C УП2
+    BW2 increment_exponent    ; 232C УП2
     ADDI $2E                  ; 232E +С
     ST A7                     ; 2330 ↑А
     ADD.L A2                  ; 2331 +МА
     SUBK 1                    ; 2332 −К
     ST.L A2                   ; 2333 ↑МА
-    BW2 branch_233C           ; 2334 УП2
+    BW2 .add_l_a5             ; 2334 УП2
     ADD.L A5                  ; 2336 +МА
     ST.H [A0]                 ; 2337 ↑С(А)
     ADDK 1                    ; 2338 +К
     ST.L A2                   ; 2339 ↑МА
-    JMP branch_233F           ; 233A БП
+    JMP .sub_h_a2             ; 233A БП
 
-branch_233C:
+.add_l_a5:
     ADD.L A5                  ; 233C +МА
-    CALL sub_2FD9             ; 233D ПВ
+    CALL translation_store_low_via_a0 ; 233D ПВ
 
-branch_233F:
+.sub_h_a2:
     SUB.H A2                  ; 233F −СА
 
 .org $234B
@@ -449,68 +449,68 @@ branch_233F:
     .hole 3                   ; 237D unresolved A6
     .byte $00                 ; 2380 unclassified
 
-; Traced | reads 5 addresses | writes 5 addresses
-call_2FE1_2381:
-    CALL store_bf_2FE1        ; 2381 ПВ
+; observed · Preserve the workspace result in A5
+read_workspace_into_a5:
+    CALL save_bf_then_read_workspace_byte ; 2381 ПВ
     ST A5                     ; 2383 ↑А
-    CALL sub_2FEB             ; 2384 ПВ
+    CALL load_be_into_a7      ; 2384 ПВ
 
-loop_2386:
+repeat_sub_l_a2:
     SUB.L A2                  ; 2386 −МА
-    BW2 branch_2399           ; 2387 УП2
+    BW2 sub_a1                ; 2387 УП2
 
-loop_2389:
+increase_b3_by_2:
     ADD B3                    ; 2389 +В
     ADDK.ST 2                 ; 238A +К↑
     ADD.L A2                  ; 238B +МА
     ST.H [A0]                 ; 238C ↑С(А)
     ADD.H A1                  ; 238D +СА
-    CALL sub_2FD9             ; 238E ПВ
+    CALL translation_store_low_via_a0 ; 238E ПВ
 
-loop_2390:
+add_l_a1:
     ADD.L A1                  ; 2390 +МА
     ST.H [A0]                 ; 2391 ↑С(А)
-    JMP loop_2307             ; 2392 БП
+    JMP repeat_begin_load_08_into_bf ; 2392 БП
 
-loop_2394:
+addi_40:
     ADDI $40                  ; 2394 +С
     ST B3                     ; 2396 ↑В
-    JMP loop_2307             ; 2397 БП
+    JMP repeat_begin_load_08_into_bf ; 2397 БП
 
-branch_2399:
+sub_a1:
     SUB A1                    ; 2399 −А
-    BW2 loop_2394             ; 239A УП2
+    BW2 addi_40               ; 239A УП2
     SUB.H A1                  ; 239C −СА
-    BW2 loop_2390             ; 239D УП2
+    BW2 add_l_a1              ; 239D УП2
 
     ADD B3                    ; 239F +В
     ADDK.ST 1                 ; 23A0 +К↑
     ADD A1                    ; 23A1 +А
     ST [A0]                   ; 23A2 ↑(А)
-    JMP loop_2307             ; 23A3 БП
+    JMP repeat_begin_load_08_into_bf ; 23A3 БП
 
-; Traced | reads 6 addresses | writes 5 addresses
-call_2FE1_23A5:
-    CALL store_bf_2FE1        ; 23A5 ПВ
+; observed · Read a workspace byte into BF followed by another through BE
+read_binary_pair:
+    CALL save_bf_then_read_workspace_byte ; 23A5 ПВ
     ST BF                     ; 23A7 ↑В
-    CALL sub_3A57             ; 23A8 ПВ
+    CALL read_workspace_byte  ; 23A8 ПВ
     PAGE                      ; 23AA УСМ
     PAGE                      ; 23AB УСМ
-    CALL sub_2FEB             ; 23AC ПВ
+    CALL load_be_into_a7      ; 23AC ПВ
     SUB.L A4                  ; 23AE −МА
-    BW2 branch_23B9           ; 23AF УП2
+    BW2 .sub_h_a2             ; 23AF УП2
     ADD.L A4                  ; 23B1 +МА
     ST.H [A0]                 ; 23B2 ↑С(А)
     ADD.H A2                  ; 23B3 +СА
-    CALL sub_2FD9             ; 23B4 ПВ
+    CALL translation_store_low_via_a0 ; 23B4 ПВ
     ADDK 2                    ; 23B6 +К
-    JMP loop_2389             ; 23B7 БП
+    JMP increase_b3_by_2      ; 23B7 БП
 
-branch_23B9:
+.sub_h_a2:
     SUB.H A2                  ; 23B9 −СА
-    BW2 loop_2386             ; 23BA УП2
+    BW2 repeat_sub_l_a2       ; 23BA УП2
     ADD A2                    ; 23BC +А ?
-    CALL store_a0_2FDD        ; 23BD ПВ ?
+    CALL save_via_a0_then_add_a0 ; 23BD ПВ ?
     ADDK 2                    ; 23BF +К ?
 
 .org $23C4

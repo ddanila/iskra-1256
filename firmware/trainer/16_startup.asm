@@ -2,10 +2,10 @@
 
 .org $1600
 
-; Traced | writes $20
-sub_1600:
+; observed · Send character three then read the keyboard
+boot_keyboard_exchange:
     ADDK 3                    ; 1600 +К
-    CALL store_b5_0C59        ; 1601 ПВ
+    CALL output_control_or_character ; 1601 ПВ
     CALL read_keyboard        ; 1603 ПВ
     ST B0                     ; 1605 ↑В
     RET                       ; 1606 ВВ
@@ -20,8 +20,8 @@ clear_boot_state:
     .byte $6E, $0C, $59, $8F, $0D, $89, $F3, $23 ; 160D unclassified
     .byte $08, $27, $C0, $29, $C0, $30, $15, $00 ; 1615 unclassified
 
-; Traced
-sub_161D:
+; observed · Advance pointer two by three and copy it to pointer ten
+advance_and_copy_pointer_two:
     ADDI $23                  ; 161D +С
     BANK                      ; 161F УСП
     CALL add_low_digit        ; 1620 ПВ
@@ -31,17 +31,17 @@ sub_161D:
     RET                       ; 1627 ВВ
     .byte $89, $21, $8A, $81, $07, $DB, $82 ; 1628 lookup
 
-; Traced | reads $47 | writes $51
-sub_162F:
+; observed · Retreat pointer six by two and save $47 at $51
+retreat_and_save_current:
     ADDI $62                  ; 162F +С
     BANK                      ; 1631 УСП
     CALL subtract_low_digit   ; 1632 ПВ
-    ADD [$47]                 ; 1634 +Я
+    ADD [current_byte]        ; 1634 +Я
     ST [$51]                  ; 1636 ↑Я
     RET                       ; 1638 ВВ
 
-; Traced
-sub_1639:
+; observed · Use packed selector $37
+copy_pointer_three_to_seven:
     ADDI $37                  ; 1639 +С
     BANK                      ; 163B УСП
     CALL copy_pointer         ; 163C ПВ
@@ -52,80 +52,88 @@ sub_1639:
 ; Traced
 boot_entry:
     CALL clear_boot_state     ; 1640 ПВ
-    CALL sub_1600             ; 1642 ПВ
+    CALL boot_keyboard_exchange ; 1642 ПВ
 
 ; observed · Slot $1646 selects $235C
 select_boot_workspace:
     DISPATCH $23              ; 1644 ПК
-    .byte lo(case_235C)       ; 1646 dispatch offsets
+    .byte lo(set_pair_to_a8_with_82) ; 1646 dispatch offset
 
-; Traced | reads $68,$69 | writes $20
-sub_1647:
+; observed · Read low offset $69 into B0 and select the ROM page from $68
+fetch_translation_table:
     ADD [pointer_1_low]       ; 1647 +Я
     ST B0                     ; 1649 ↑В
     ADD [pointer_1_high]      ; 164A +Я
     DISPATCH $16              ; 164C ПК
-    .byte lo(case_1658), lo(case_165C), lo(case_1660), lo(case_1664), lo(case_1668), lo(case_166C), lo(case_1670), lo(case_1674) ; 164E dispatch offsets
-    .byte lo(case_1678), lo(case_167C) ; 1656 dispatch offsets
+    .byte lo(select_translation_table_0) ; 164E dispatch offset
+    .byte lo(select_translation_table_1) ; 164F dispatch offset
+    .byte lo(select_translation_table_2) ; 1650 dispatch offset
+    .byte lo(select_translation_table_3) ; 1651 dispatch offset
+    .byte lo(select_translation_table_4) ; 1652 dispatch offset
+    .byte lo(select_translation_table_5) ; 1653 dispatch offset
+    .byte lo(select_translation_table_6) ; 1654 dispatch offset
+    .byte lo(select_translation_table_7) ; 1655 dispatch offset
+    .byte lo(select_translation_table_8) ; 1656 dispatch offset
+    .byte lo(select_translation_table_9) ; 1657 dispatch offset
 
-; Traced | reads $20
-case_1658:
+; observed · Fetch translation table 0 at the offset in B0
+select_translation_table_0:
     ADD B0                    ; 1658 +В
-    CALL lookup_16C6          ; 1659 ПВ
+    CALL read_translation_table_0 ; 1659 ПВ
     RET                       ; 165B ВВ
 
-; Traced | reads $20
-case_165C:
+; observed · Fetch translation table 1 at the offset in B0
+select_translation_table_1:
     ADD B0                    ; 165C +В
-    CALL lookup_1744          ; 165D ПВ
+    CALL read_translation_table_1 ; 165D ПВ
     RET                       ; 165F ВВ
 
-; Traced | reads $20
-case_1660:
+; observed · Fetch translation table 2 at the offset in B0
+select_translation_table_2:
     ADD B0                    ; 1660 +В
-    CALL lookup_183A          ; 1661 ПВ
+    CALL read_translation_table_2 ; 1661 ПВ
     RET                       ; 1663 ВВ
 
-; Traced | reads $20
-case_1664:
+; observed · Fetch translation table 3 at the offset in B0
+select_translation_table_3:
     ADD B0                    ; 1664 +В
-    CALL lookup_192F          ; 1665 ПВ
+    CALL read_translation_table_3 ; 1665 ПВ
     RET                       ; 1667 ВВ
 
-; Traced | reads $20
-case_1668:
+; observed · Fetch translation table 4 at the offset in B0
+select_translation_table_4:
     ADD B0                    ; 1668 +В
-    CALL lookup_1AC5          ; 1669 ПВ
+    CALL read_translation_table_4 ; 1669 ПВ
     RET                       ; 166B ВВ
 
-; Traced | reads $20
-case_166C:
+; observed · Fetch translation table 5 at the offset in B0
+select_translation_table_5:
     ADD B0                    ; 166C +В
-    CALL lookup_1BDD          ; 166D ПВ
+    CALL read_translation_table_5 ; 166D ПВ
     RET                       ; 166F ВВ
 
-; Traced | reads $20
-case_1670:
+; observed · Fetch translation table 6 at the offset in B0
+select_translation_table_6:
     ADD B0                    ; 1670 +В
-    CALL lookup_1CA3          ; 1671 ПВ
+    CALL read_translation_table_6 ; 1671 ПВ
     RET                       ; 1673 ВВ
 
-; Traced | reads $20
-case_1674:
+; observed · Fetch translation table 7 at the offset in B0
+select_translation_table_7:
     ADD B0                    ; 1674 +В
-    CALL lookup_1D20          ; 1675 ПВ
+    CALL read_translation_table_7 ; 1675 ПВ
     RET                       ; 1677 ВВ
 
-; Traced | reads $20
-case_1678:
+; observed · Fetch translation table 8 at the offset in B0
+select_translation_table_8:
     ADD B0                    ; 1678 +В
-    CALL lookup_1E5E          ; 1679 ПВ
+    CALL read_translation_table_8 ; 1679 ПВ
     RET                       ; 167B ВВ
 
-; Traced | reads $20
-case_167C:
+; observed · Fetch translation table 9 at the offset in B0
+select_translation_table_9:
     ADD B0                    ; 167C +В
-    CALL lookup_1F34          ; 167D ПВ
+    CALL read_translation_table_9 ; 167D ПВ
     RET                       ; 167F ВВ
     .byte $91, $00, $B0, $00, $00, $88, $B1, $00 ; 1680 lookup
     .byte $3F, $90            ; 1688 lookup
@@ -147,8 +155,8 @@ case_167C:
     .byte $71                 ; 16C3 unclassified
     .byte $3B, $82            ; 16C4 lookup
 
-; Traced
-lookup_16C6:
+; observed · Read the indexed byte on ROM page $16
+read_translation_table_0:
     TABLE                     ; 16C6 ТАБ
     RET                       ; 16C7 ВВ
     .byte $F8, $B6, $05, $00, $F2, $81, $F9, $B6 ; 16C8 unclassified

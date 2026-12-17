@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from assembler import isa, project, reviewed
+from assembler import firmware_symbols, isa, project
 from compatibility import BOTTLES, cases
 from workbook import DIGEST
 import trainer
@@ -251,7 +251,7 @@ def lesson(path):
 )
 data = dict(
     instructions=isa(),
-    firmwareSymbols={name: reviewed(name) for name in ("p7", "trainer")},
+    firmwareSymbols={name: firmware_symbols(name) for name in ("p7", "trainer")},
     research=revision(ROOT),
     core=revision(core),
     hardware=revision(hw),

@@ -160,6 +160,23 @@ def reviewed(image):
     ]
 
 
+def firmware_symbols(image):
+    """Expose the actual source names without turning every label into an annotation."""
+    symbols = reviewed(image)
+    known = {item["value"] for item in symbols}
+    entry = "standard.asm" if image == "p7" else "trainer.asm"
+    result = project(ROOT / "firmware" / entry)
+    if result["issues"]:
+        raise ValueError(result["issues"][:2])
+    for item in result["defs"]:
+        pc = item["value"]
+        if pc not in known and (
+            item["type"] == "label" or (item["type"] == "constant" and pc >= 256)
+        ):
+            symbols.append({"type": "label", "name": item["name"].lower(), "value": pc})
+    return symbols
+
+
 def driver(**request):
     p = subprocess.run(
         ["node", ROOT / "tools/asm-native.mjs"],
@@ -258,7 +275,7 @@ def firmware():
             data,
             mask,
             flow if name != "sparse" else None,
-            symbols={"definitions": reviewed("trainer" if trainer else "p7")},
+            symbols={"definitions": firmware_symbols("trainer" if trainer else "p7")},
         )
         (OUT / name).with_suffix(".asm").write_text(result["source"])
         source = result["source"]
@@ -352,7 +369,7 @@ if __name__ == "__main__":
         elif args.action == "disassemble":
             symbols = json.loads(args.symbols.read_text()) if args.symbols else {}
             if args.firmware:
-                symbols.setdefault("definitions", []).extend(reviewed(args.firmware))
+                symbols.setdefault("definitions", []).extend(firmware_symbols(args.firmware))
             art = listing(
                 args.file.read_bytes(),
                 args.valid.read_bytes() if args.valid else bytes([1]) * SIZE,

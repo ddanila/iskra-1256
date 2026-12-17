@@ -46,14 +46,14 @@
     .byte $94, $95, $CF, $EF  ; 24ED lookup
     .byte $41                 ; 24F1 unclassified
 
-; Traced | reads $18
-lookup_24F2:
+; observed · Use A0 as the offset on ROM page $24
+read_grammar_table_0:
     ADD A0                    ; 24F2 +А
     TABLE                     ; 24F3 ТАБ
     RET                       ; 24F4 ВВ
 
-; Traced | reads $02,$03 | writes $04,$18,$1B,$37
-sub_24F5:
+; observed · Initialize A0 and the page selector from $03 and $02
+load_grammar_position:
     ADD [$03]                 ; 24F5 +Я
     ST A0                     ; 24F7 ↑А
     ADD [$02]                 ; 24F8 +Я
@@ -104,8 +104,8 @@ sub_24F5:
     .byte $82, $35, $82, $34, $82, $33, $82, $32 ; 25EF lookup
     .byte $82, $31, $82, $30, $81 ; 25F7 lookup
 
-; Traced | reads $18
-lookup_25FC:
+; observed · Use A0 as the offset on ROM page $25
+read_grammar_table_1:
     ADD A0                    ; 25FC +А
     TABLE                     ; 25FD ТАБ
     RET                       ; 25FE ВВ
@@ -149,24 +149,24 @@ lookup_25FC:
     .byte $41                 ; 26E3 unclassified
     .byte $05, $10, $E4, $D0, $28, $C1 ; 26E4 lookup
 
-; Traced | reads $18
-lookup_26EA:
+; observed · Use A0 as the offset on ROM page $26
+read_grammar_table_2:
     ADD A0                    ; 26EA +А
     TABLE                     ; 26EB ТАБ
     RET                       ; 26EC ВВ
 
 ; Static candidate
-call_31F9_26ED:
-    CALL sub_31F9             ; 26ED ПВ ?
+grammar_previous_byte_across_banks:
+    CALL previous_byte_across_banks ; 26ED ПВ ?
     ADD A5                    ; 26EF +А ?
     ST [position_page]        ; 26F0 ↑Я ?
-    CALL sub_31F9             ; 26F2 ПВ ?
+    CALL previous_byte_across_banks ; 26F2 ПВ ?
     ADD A5                    ; 26F4 +А ?
     ST [position_low]         ; 26F5 ↑Я ?
     ADDI $DF                  ; 26F7 +С ?
     BANK                      ; 26F9 УСП ?
-    CALL sub_0BC3             ; 26FA ПВ ?
-    CALL sub_3E24             ; 26FC ПВ ?
+    CALL adjust_cursor_offset ; 26FA ПВ ?
+    CALL compare_cell_47_with_bd ; 26FC ПВ ?
     RET                       ; 26FE ВВ ?
     .byte $3F                 ; 26FF unclassified
 
@@ -222,36 +222,36 @@ call_31F9_26ED:
     .byte $85, $D4, $23, $D2, $6C ; 27E6 lookup
     .byte $41                 ; 27EB unclassified
 
-; Traced | reads $18
-lookup_27EC:
+; observed · Use A0 as the offset on ROM page $27
+read_grammar_table_3:
     ADD A0                    ; 27EC +А
     TABLE                     ; 27ED ТАБ
     RET                       ; 27EE ВВ
 
 ; Traced
-sub_27EF:
+grammar_add_3:
     ADDK 3                    ; 27EF +К
 
 ; Traced
-sub_27F0:
+grammar_add_05:
     ADDI $05                  ; 27F0 +С
 
 ; Traced
-sub_27F2:
+grammar_add_16:
     ADDI $16                  ; 27F2 +С
 
 ; Traced
-sub_27F4:
+add_1_into_a5:
     ADDK 1                    ; 27F4 +К
 
 ; Traced | writes $1D
-store_a5_27F5:
+grammar_store_a5:
     ST A5                     ; 27F5 ↑А
-    CALL sub_2BE6             ; 27F6 ПВ
+    CALL write_editor_byte_and_retreat ; 27F6 ПВ
     RET                       ; 27F8 ВВ
 
-; Traced | reads $2A,$2C | writes $46,$47
-sub_27F9:
+; observed · Save BC at $46 and BA at $47
+save_ba_bc:
     ADD BC                    ; 27F9 +В
     ST [$46]                  ; 27FA ↑Я
     ADD BA                    ; 27FC +В
@@ -288,8 +288,8 @@ sub_27F9:
     .byte $41                 ; 288B unclassified
 
 ; Traced
-call_28E0_288C:
-    CALL store_a2_28E0        ; 288C ПВ
+select_tape_write_then_copy_tail:
+    CALL select_tape_write    ; 288C ПВ
     CALL copy_tail            ; 288E ПВ
     RET                       ; 2890 ВВ
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 2891 unclassified
@@ -308,52 +308,52 @@ call_28E0_288C:
     .byte $CE, $A5            ; 28DA lookup
     .byte $41                 ; 28DC unclassified
 
-; Traced | reads $18
-lookup_28DD:
+; observed · Use A0 as the offset on ROM page $28
+read_grammar_table_4:
     ADD A0                    ; 28DD +А
     TABLE                     ; 28DE ТАБ
     RET                       ; 28DF ВВ
 
-; Traced | writes $1A,$6B
-store_a2_28E0:
+; observed · Set the transfer direction during ВЫВОД П
+select_tape_write:
     ST A2                     ; 28E0 ↑А
     ADDK 1                    ; 28E1 +К
-    JMP branch_28E5           ; 28E2 БП
+    JMP resume_st_cell_6b     ; 28E2 БП
 
-; Traced | writes $1A,$6B
-store_a2_28E4:
+; observed · Clear the direction during ВВОД П
+select_tape_read:
     ST A2                     ; 28E4 ↑А
 
-branch_28E5:
+resume_st_cell_6b:
     ST [$6B]                  ; 28E5 ↑Я
 
 ; Traced | reads $1A,$1F | writes $1A,$1F,$23,$2D
-sub_28E7:
+grammar_subtract_1:
     SUBK 1                    ; 28E7 −К
     ST A7                     ; 28E8 ↑А
     ADDK 1                    ; 28E9 +К
     ST BD                     ; 28EA ↑В
     SUB A2                    ; 28EB −А
-    BW2 branch_28EF           ; 28EC УП2
+    BW2 .st_b3                ; 28EC УП2
     ADDK 1                    ; 28EE +К ?
 
-branch_28EF:
+.st_b3:
     ST B3                     ; 28EF ↑В
     ADD A7                    ; 28F0 +А
     SUB A2                    ; 28F1 −А
     ST A2                     ; 28F2 ↑А
-    CALL store_a0_300B        ; 28F3 ПВ
+    CALL save_a0_then_add_expression_cell ; 28F3 ПВ
     RET                       ; 28F5 ВВ
 
 ; Traced | reads $1D
-call_3A57_28F6:
-    CALL sub_3A57             ; 28F6 ПВ
+begin_read_workspace_byte:
+    CALL read_workspace_byte  ; 28F6 ПВ
     ADD.L A5                  ; 28F8 +МА
     ANDI $04                  ; 28F9 ∧
-    BW1 branch_28FF           ; 28FB УП1
+    BW1 .done                 ; 28FB УП1
     ADDI $80                  ; 28FD +С
 
-branch_28FF:
+.done:
     RET                       ; 28FF ВВ
 
 .org $2900
@@ -396,40 +396,40 @@ branch_28FF:
     .byte $41                 ; 29D9 unclassified
     .byte $86, $CF, $E7, $A5, $D2, $C2, $81 ; 29DA lookup
 
-; Traced | reads $18
-lookup_29E1:
+; observed · Use A0 as the offset on ROM page $29
+read_grammar_table_5:
     ADD A0                    ; 29E1 +А
     TABLE                     ; 29E2 ТАБ
     RET                       ; 29E3 ВВ
 
-; Static candidate
-call_31F9_29E4:
-    CALL sub_31F9             ; 29E4 ПВ ?
+; inferred · Read two preceding bytes through the upper bank into B5 and B4
+fetch_program_pair:
+    CALL previous_byte_across_banks ; 29E4 ПВ ?
     ADD A5                    ; 29E6 +А ?
     ST B5                     ; 29E7 ↑В ?
-    CALL sub_31F9             ; 29E8 ПВ ?
+    CALL previous_byte_across_banks ; 29E8 ПВ ?
     ADD A5                    ; 29EA +А ?
     ST B4                     ; 29EB ↑В ?
     ADD B4                    ; 29EC +В ?
     ADDK.ST 2                 ; 29ED +К↑ ?
-    BW2 branch_29F1           ; 29EE УП2 ?
+    BW2 .add_b5               ; 29EE УП2 ?
     RET                       ; 29F0 ВВ ?
 
-branch_29F1:
+.add_b5:
     ADD B5                    ; 29F1 +В ?
     ADDK.ST 1                 ; 29F2 +К↑ ?
     RET                       ; 29F3 ВВ ?
 
-; Static candidate
-call_2F8E_29F4:
-    CALL sub_2F8E             ; 29F4 ПВ ?
+; inferred · Read editor bytes until code $1C
+scan_to_separator:
+    CALL read_last_editor_byte ; 29F4 ПВ ?
 
-loop_29F6:
+.add_a5:
     ADD A5                    ; 29F6 +А ?
     XORI $1C                  ; 29F7 ДС ?
-    BNW1 branch_29FC          ; 29F9 УП0 ?
+    BNW1 .select_tape_read_with_cell_30 ; 29F9 УП0 ?
     RET                       ; 29FB ВВ ?
 
-branch_29FC:
-    CALL sub_2F8A             ; 29FC ПВ ?
-    JMP loop_29F6             ; 29FE БП ?
+.select_tape_read_with_cell_30:
+    CALL select_tape_read_with_cell_30 ; 29FC ПВ ?
+    JMP .add_a5               ; 29FE БП ?

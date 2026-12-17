@@ -2,88 +2,96 @@
 
 .org $2A00
 
-; Traced | reads $1A,$1F,$2B,$2D
-sub_2A00:
+; observed · Compare BD:A7 and BB:A2
+compare_cursor_and_destination:
     ADD BD                    ; 2A00 +В
     SUB BB                    ; 2A01 −В
-    BW2 branch_2A06           ; 2A02 УП2
+    BW2 .compare_pages        ; 2A02 УП2
     CALL compiler_cleanup     ; 2A04 ПВ ?
 
-branch_2A06:
+.compare_pages:
     ADD BD                    ; 2A06 +В
     SUB BB                    ; 2A07 −В
     SUBK 1                    ; 2A08 −К
-    BW2 branch_2A11           ; 2A09 УП2
+    BW2 .done                 ; 2A09 УП2
     ADD A7                    ; 2A0B +А
     SUB A2                    ; 2A0C −А
-    BW2 branch_2A11           ; 2A0D УП2
+    BW2 .done                 ; 2A0D УП2
     CALL compiler_cleanup     ; 2A0F ПВ ?
 
-branch_2A11:
+.done:
     RET                       ; 2A11 ВВ
 
-loop_2A12:
+load_a1_into_cell_6c:
     ADD A1                    ; 2A12 +А
     ST [$6C]                  ; 2A13 ↑Я
     ADD [$0A]                 ; 2A15 +Я
     ST A1                     ; 2A17 ↑А
 
-; Traced | reads $19,$37,$6C | writes $0A,$19,$1C
-call_2BEB_2A18:
-    CALL sub_2BEB             ; 2A18 ПВ
+; observed · Read the editor byte and switch A1 to the saved grammar offset
+enter_grammar_lookup:
+    CALL read_editor_byte_and_retreat ; 2A18 ПВ
     ADD A1                    ; 2A1A +А
     ST [$0A]                  ; 2A1B ↑Я
     ADD [$6C]                 ; 2A1D +Я
     ST A1                     ; 2A1F ↑А
 
-loop_2A20:
+; observed · Bias the page selector by $F2 before dispatch
+dispatch_grammar_page:
     ST.H A4                   ; 2A20 ↑СА
     ADD [$37]                 ; 2A21 +Я
     ADDI $F2                  ; 2A23 +С
     DISPATCH $2A              ; 2A25 ПК
-    .byte lo(call_24F2_2A2E), lo(call_25FC_2A32), lo(call_26EA_2A36), lo(call_27EC_2A3A), lo(call_28DD_2A42), lo(call_29E1_2A46), lo(call_2E38_2A3E) ; 2A27 dispatch offsets
+    .byte lo(select_grammar_table_0) ; 2A27 dispatch offset
+    .byte lo(select_grammar_table_1) ; 2A28 dispatch offset
+    .byte lo(select_grammar_table_2) ; 2A29 dispatch offset
+    .byte lo(select_grammar_table_3) ; 2A2A dispatch offset
+    .byte lo(select_grammar_table_4) ; 2A2B dispatch offset
+    .byte lo(select_grammar_table_5) ; 2A2C dispatch offset
+    .byte lo(select_grammar_table_6) ; 2A2D dispatch offset
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_24F2_2A2E:
-    CALL lookup_24F2          ; 2A2E ПВ
-    JMP branch_2A48           ; 2A30 БП
+; observed · Fetch grammar table 0 and pass the result to BE
+select_grammar_table_0:
+    CALL read_grammar_table_0 ; 2A2E ПВ
+    JMP accept_grammar_byte   ; 2A30 БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_25FC_2A32:
-    CALL lookup_25FC          ; 2A32 ПВ
-    JMP branch_2A48           ; 2A34 БП
+; observed · Fetch grammar table 1 and pass the result to BE
+select_grammar_table_1:
+    CALL read_grammar_table_1 ; 2A32 ПВ
+    JMP accept_grammar_byte   ; 2A34 БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_26EA_2A36:
-    CALL lookup_26EA          ; 2A36 ПВ
-    JMP branch_2A48           ; 2A38 БП
+; observed · Fetch grammar table 2 and pass the result to BE
+select_grammar_table_2:
+    CALL read_grammar_table_2 ; 2A36 ПВ
+    JMP accept_grammar_byte   ; 2A38 БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_27EC_2A3A:
-    CALL lookup_27EC          ; 2A3A ПВ
-    JMP branch_2A48           ; 2A3C БП
+; observed · Fetch grammar table 3 and pass the result to BE
+select_grammar_table_3:
+    CALL read_grammar_table_3 ; 2A3A ПВ
+    JMP accept_grammar_byte   ; 2A3C БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_2E38_2A3E:
-    CALL lookup_2E38          ; 2A3E ПВ
-    JMP branch_2A48           ; 2A40 БП
+; observed · Fetch grammar table 6 and pass the result to BE
+select_grammar_table_6:
+    CALL read_grammar_table_6 ; 2A3E ПВ
+    JMP accept_grammar_byte   ; 2A40 БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_28DD_2A42:
-    CALL lookup_28DD          ; 2A42 ПВ
-    JMP branch_2A48           ; 2A44 БП
+; observed · Fetch grammar table 4 and pass the result to BE
+select_grammar_table_4:
+    CALL read_grammar_table_4 ; 2A42 ПВ
+    JMP accept_grammar_byte   ; 2A44 БП
 
-; Traced | reads 15 addresses | writes 16 addresses
-call_29E1_2A46:
-    CALL lookup_29E1          ; 2A46 ПВ
+; observed · Fetch grammar table 5 and pass the result to BE
+select_grammar_table_5:
+    CALL read_grammar_table_5 ; 2A46 ПВ
 
-branch_2A48:
+; observed · Save the table result in BE and advance A0
+accept_grammar_byte:
     ST BE                     ; 2A48 ↑В
     ADD A0                    ; 2A49 +А
     ADDK.ST 1                 ; 2A4A +К↑
     ADD [$04]                 ; 2A4B +Я
     SUBK 1                    ; 2A4D −К
-    BW2 branch_2A6F           ; 2A4E УП2
+    BW2 .decrement_count      ; 2A4E УП2
     ST B2                     ; 2A50 ↑В
     ADD BE                    ; 2A51 +В
     ANDI $3F                  ; 2A52 ∧
@@ -94,7 +102,7 @@ branch_2A48:
     ADD B9                    ; 2A59 +В
     SUBK.ST 1                 ; 2A5A −К↑
     SUB B9                    ; 2A5B −В
-    BW2 loop_2A6B             ; 2A5C УП2
+    BW2 .retry_test_b3_w2     ; 2A5C УП2
     ADD A0                    ; 2A5E +А
     ADD B9                    ; 2A5F +В
     ST B4                     ; 2A60 ↑В
@@ -102,84 +110,84 @@ branch_2A48:
     ST [$04]                  ; 2A62 ↑Я
     SUBK 1                    ; 2A64 −К
     ADD B3                    ; 2A65 +В
-    BW2 loop_2A20             ; 2A66 УП2
+    BW2 dispatch_grammar_page ; 2A66 УП2
     ADDK 2                    ; 2A68 +К
-    JMP loop_2A20             ; 2A69 БП
+    JMP dispatch_grammar_page ; 2A69 БП
 
-loop_2A6B:
-    CALL sub_2F00             ; 2A6B ПВ
-    JMP loop_2A20             ; 2A6D БП
+.retry_test_b3_w2:
+    CALL test_b3_w2           ; 2A6B ПВ
+    JMP dispatch_grammar_page ; 2A6D БП
 
-branch_2A6F:
+.decrement_count:
     ADD B9                    ; 2A6F +В
     SUBK.ST 1                 ; 2A70 −К↑
     SUB.H A4                  ; 2A71 −СА
-    BW2 branch_2A86           ; 2A72 УП2
+    BW2 .sub_l_a4             ; 2A72 УП2
     ADD.H A4                  ; 2A74 +СА
     SUBK 2                    ; 2A75 −К
-    BNW1 branch_2A7E          ; 2A76 УП0
+    BNW1 .add_be              ; 2A76 УП0
     ADD BE                    ; 2A78 +В
     ST [position_page]        ; 2A79 ↑Я
     ADDK 1                    ; 2A7B +К
-    JMP loop_2A20             ; 2A7C БП
+    JMP dispatch_grammar_page ; 2A7C БП
 
-branch_2A7E:
+.add_be:
     ADD BE                    ; 2A7E +В
     ST [$34]                  ; 2A7F ↑Я
     SUB B9                    ; 2A81 −В
-    BW2 loop_2A6B             ; 2A82 УП2
-    JMP loop_2A20             ; 2A84 БП
+    BW2 .retry_test_b3_w2     ; 2A82 УП2
+    JMP dispatch_grammar_page ; 2A84 БП
 
-branch_2A86:
+.sub_l_a4:
     SUB.L A4                  ; 2A86 −МА
-    BW1 branch_2AA6           ; 2A87 УП1
+    BW1 .isolate_top_bit      ; 2A87 УП1
     ADD.L A4                  ; 2A89 +МА
     ADDK 1                    ; 2A8A +К
-    BW1 branch_2AA1           ; 2A8B УП1
+    BW1 .st_l_a4              ; 2A8B УП1
     ST.L A4                   ; 2A8D ↑МА
     ADD [$56]                 ; 2A8E +Я
     SUBK 1                    ; 2A90 −К
-    BW2 branch_2A9A           ; 2A91 УП2
-    CALL sub_2C24             ; 2A93 ПВ
+    BW2 .begin_load_be_into_b7 ; 2A91 УП2
+    CALL load_be_into_b5      ; 2A93 ПВ
     SUB B9                    ; 2A95 −В
-    BW2 branch_2ADF           ; 2A96 УП2
-    JMP loop_2A20             ; 2A98 БП
+    BW2 .test_b3_w2           ; 2A96 УП2
+    JMP dispatch_grammar_page ; 2A98 БП
 
-branch_2A9A:
-    CALL sub_2C30             ; 2A9A ПВ
+.begin_load_be_into_b7:
+    CALL load_be_into_b7      ; 2A9A ПВ
     SUB B9                    ; 2A9C −В
-    BW2 branch_2ADF           ; 2A9D УП2
-    JMP loop_2A20             ; 2A9F БП
+    BW2 .test_b3_w2           ; 2A9D УП2
+    JMP dispatch_grammar_page ; 2A9F БП
 
-branch_2AA1:
+.st_l_a4:
     ST.L A4                   ; 2AA1 ↑МА
-    CALL sub_2F50             ; 2AA2 ПВ
-    JMP loop_2A20             ; 2AA4 БП
+    CALL subtract_b6_from_a2  ; 2AA2 ПВ
+    JMP dispatch_grammar_page ; 2AA4 БП
 
-branch_2AA6:
+.isolate_top_bit:
     ADD BE                    ; 2AA6 +В
     ANDI sign_bit             ; 2AA7 ∧
     ST B7                     ; 2AA9 ↑В
     SUB B7                    ; 2AAA −В
-    BW2 branch_2AC5           ; 2AAB УП2
-    CALL sub_2B00             ; 2AAD ПВ
+    BW2 .strip_high_bit       ; 2AAB УП2
+    CALL mask_be_with_40      ; 2AAD ПВ
     ADD [$71]                 ; 2AAF +Я
     XORI $01                  ; 2AB1 ДС
-    BNW1 branch_2AC0          ; 2AB3 УП0
+    BNW1 .sub_b9              ; 2AB3 УП0
     ADD A5                    ; 2AB5 +А
     XORI $1F                  ; 2AB6 ДС
-    BNW1 branch_2AFD          ; 2AB8 УП0
+    BNW1 translation_invoke_load_cell_6e_into_b2 ; 2AB8 УП0
     BANK                      ; 2ABA УСП
     CALL next_program_position ; 2ABB ПВ
-    CALL sub_3400             ; 2ABD ПВ
+    CALL load_cell_6e_into_b2 ; 2ABD ПВ
     RET                       ; 2ABF ВВ
 
-branch_2AC0:
+.sub_b9:
     SUB B9                    ; 2AC0 −В
-    BW2 branch_2ADF           ; 2AC1 УП2
-    JMP loop_2A20             ; 2AC3 БП
+    BW2 .test_b3_w2           ; 2AC1 УП2
+    JMP dispatch_grammar_page ; 2AC3 БП
 
-branch_2AC5:
+.strip_high_bit:
     ADD A5                    ; 2AC5 +А
     ST [$3A]                  ; 2AC6 ↑Я
     ADD A5                    ; 2AC8 +А
@@ -188,60 +196,60 @@ branch_2AC5:
     ADD BE                    ; 2ACC +В
     SUB A5                    ; 2ACD −А
     SUBK 1                    ; 2ACE −К
-    BW2 branch_2AE3           ; 2ACF УП2
+    BW2 .sub_b2               ; 2ACF УП2
     ADDK 1                    ; 2AD1 +К
     ST B2                     ; 2AD2 ↑В
-    CALL sub_2000             ; 2AD3 ПВ
+    CALL load_1_into_cell_7d  ; 2AD3 ПВ
     ST.L A3                   ; 2AD5 ↑МА
     SUB B9                    ; 2AD6 −В
-    BW2 branch_2ADB           ; 2AD7 УП2
-    JMP loop_2A12             ; 2AD9 БП
+    BW2 .resume_test_b3_w2    ; 2AD7 УП2
+    JMP load_a1_into_cell_6c  ; 2AD9 БП
 
-branch_2ADB:
-    CALL sub_2F00             ; 2ADB ПВ
-    JMP loop_2A12             ; 2ADD БП
+.resume_test_b3_w2:
+    CALL test_b3_w2           ; 2ADB ПВ
+    JMP load_a1_into_cell_6c  ; 2ADD БП
 
-branch_2ADF:
-    CALL sub_2F00             ; 2ADF ПВ
-    JMP loop_2A20             ; 2AE1 БП
+.test_b3_w2:
+    CALL test_b3_w2           ; 2ADF ПВ
+    JMP dispatch_grammar_page ; 2AE1 БП
 
-branch_2AE3:
+.sub_b2:
     SUB B2                    ; 2AE3 −В
-    BW2 branch_2AEE           ; 2AE4 УП2
+    BW2 .restart_lookup       ; 2AE4 УП2
     SUB.L A3                  ; 2AE6 −МА ?
-    BW1 branch_2AFD           ; 2AE7 УП1 ?
+    BW1 translation_invoke_load_cell_6e_into_b2 ; 2AE7 УП1 ?
     ST.L A3                   ; 2AE9 ↑МА ?
-    CALL sub_24F5             ; 2AEA ПВ ?
-    JMP loop_2A20             ; 2AEC БП ?
+    CALL load_grammar_position ; 2AEA ПВ ?
+    JMP dispatch_grammar_page ; 2AEC БП ?
 
-branch_2AEE:
+.restart_lookup:
     ADD B4                    ; 2AEE +В
     ST A0                     ; 2AEF ↑А
     ST [$04]                  ; 2AF0 ↑Я
-    JMP loop_2A20             ; 2AF2 БП
+    JMP dispatch_grammar_page ; 2AF2 БП
 
 ; Traced | writes $19
-call_28E0_2AF4:
-    CALL store_a2_28E0        ; 2AF4 ПВ
-    CALL loc_204a             ; 2AF6 ПВ
+begin_select_tape_write:
+    CALL select_tape_write    ; 2AF4 ПВ
+    CALL return_after_transfer ; 2AF6 ПВ
     SUBK 1                    ; 2AF8 −К
     ST A1                     ; 2AF9 ↑А
-    CALL sub_27EF             ; 2AFA ПВ
+    CALL grammar_add_3        ; 2AFA ПВ
     RET                       ; 2AFC ВВ
 
-branch_2AFD:
+translation_invoke_load_cell_6e_into_b2:
     BANK                      ; 2AFD УСП ?
-    CALL sub_1800             ; 2AFE ПВ ?
+    CALL invoke_load_cell_6e_into_b2 ; 2AFE ПВ ?
 
 .org $2B00
 
 ; Traced | reads $27,$2E | writes $1C,$27,$2E,$56
-sub_2B00:
+mask_be_with_40:
     ADD BE                    ; 2B00 +В
     ANDI $40                  ; 2B01 ∧
     ST B7                     ; 2B03 ↑В
     SUB B7                    ; 2B04 −В
-    BW2 branch_2B0F           ; 2B05 УП2
+    BW2 .add_be               ; 2B05 УП2
     ADD BE                    ; 2B07 +В
     ANDI $3F                  ; 2B08 ∧
     ST [$56]                  ; 2B0A ↑Я
@@ -249,218 +257,256 @@ sub_2B00:
     ST.L A4                   ; 2B0D ↑МА
     RET                       ; 2B0E ВВ
 
-branch_2B0F:
+.add_be:
     ADD BE                    ; 2B0F +В
     ANDI $3F                  ; 2B10 ∧
     ST BE                     ; 2B12 ↑В
     ADD BE                    ; 2B13 +В
     SUBK 2                    ; 2B14 −К
-    BW2 branch_2B1D           ; 2B15 УП2
+    BW2 .subtract_2_from_be   ; 2B15 УП2
     ADDK 1                    ; 2B17 +К
     ST.L A4                   ; 2B18 ↑МА
     ADD BE                    ; 2B19 +В
     ST [$56]                  ; 2B1A ↑Я
     RET                       ; 2B1C ВВ
 
-branch_2B1D:
+.subtract_2_from_be:
     ADD BE                    ; 2B1D +В
     SUBK 2                    ; 2B1E −К
     DISPATCH $2B              ; 2B1F ПК
-    .byte lo(call_2C00_2B50), lo(call_2C26_2B53), lo(call_2C3B_2B56), lo(call_2C48_2B59), lo(call_2C6B_2B5C) ; 2B21 dispatch offsets
+    .byte lo(translation_case_00)  ; 2B21 dispatch offset
+    .byte lo(translation_case_01)  ; 2B22 dispatch offset
+    .byte lo(invoke_load_cell_3a_into_a1) ; 2B23 dispatch offset
+    .byte lo(translation_case_03)  ; 2B24 dispatch offset
+    .byte lo(invoke_load_b5_into_cell_56) ; 2B25 dispatch offset
     .byte $5F                 ; 2B26 unclassified
-    .byte lo(call_2C7C_2B62), lo(call_2C7B_2B65), lo(call_2C7A_2B68), lo(call_385B_2B6B), lo(call_2C79_2B6E), lo(call_2C78_2B71) ; 2B27 dispatch offsets
+    .byte lo(invoke_add_five_to_saved_start) ; 2B27 dispatch offset
+    .byte lo(invoke_add_6_via_ladder) ; 2B28 dispatch offset
+    .byte lo(invoke_add_seven_to_saved_start) ; 2B29 dispatch offset
+    .byte lo(invoke_compare_cell_10_with_1) ; 2B2A dispatch offset
+    .byte lo(translation_case_0a)  ; 2B2B dispatch offset
+    .byte lo(invoke_add_10_via_ladder) ; 2B2C dispatch offset
     .byte $74                 ; 2B2D unclassified
-    .byte lo(call_2C76_2B77), lo(call_2C75_2B7A), lo(call_2C74_2B7D), lo(call_2C73_2B80), lo(call_2D25_2B83), lo(call_2CBA_2B86), lo(call_2D74_2B89), lo(call_2C81_2B8C) ; 2B2E dispatch offsets
-    .byte lo(call_2C40_2B8F), lo(call_2D35_2B92), lo(call_2D3C_2B95), lo(call_2D46_2B98), lo(call_2D40_2B9B), lo(call_2DA5_2B9E), lo(call_2D56_2BA1), lo(call_2D66_2BA4) ; 2B36 dispatch offsets
-    .byte lo(call_2D4A_2BA7), lo(call_3869_2BAA), lo(call_213C_2BAD), lo(call_2D7C_2BB0), lo(call_2C0A_2BB3), lo(call_3804_2BB6), lo(call_380B_2BB9), lo(call_2C95_2BBC) ; 2B3E dispatch offsets
-    .byte lo(call_3800_2BBF), lo(call_2CAD_2BC2), lo(parse_slash), lo(parse_asterisk), lo(parse_minus), lo(parse_plus), lo(call_3864_2BDA), lo(call_215E_2BD1) ; 2B46 dispatch offsets
-    .byte lo(call_2D1A_2BD4), lo(call_3807_2BD7) ; 2B4E dispatch offsets
+    .byte lo(invoke_add_12_via_ladder) ; 2B2E dispatch offset
+    .byte lo(invoke_add_13_via_ladder) ; 2B2F dispatch offset
+    .byte lo(invoke_add_fourteen_to_saved_start) ; 2B30 dispatch offset
+    .byte lo(translation_case_10)  ; 2B31 dispatch offset
+    .byte lo(invoke_load_a5_into_cell_0b) ; 2B32 dispatch offset
+    .byte lo(invoke_compare_bf_with_1) ; 2B33 dispatch offset
+    .byte lo(invoke_load_1_into_bf) ; 2B34 dispatch offset
+    .byte lo(invoke_compare_end_marker_with_1) ; 2B35 dispatch offset
+    .byte lo(translation_case_15)  ; 2B36 dispatch offset
+    .byte lo(translation_case_16)  ; 2B37 dispatch offset
+    .byte lo(translation_case_17)  ; 2B38 dispatch offset
+    .byte lo(translation_case_18)  ; 2B39 dispatch offset
+    .byte lo(translation_case_19)  ; 2B3A dispatch offset
+    .byte lo(translation_case_1a)  ; 2B3B dispatch offset
+    .byte lo(translation_case_1b)  ; 2B3C dispatch offset
+    .byte lo(invoke_test_translation_count) ; 2B3D dispatch offset
+    .byte lo(invoke_compare_bf_with_01) ; 2B3E dispatch offset
+    .byte lo(invoke_store_selector) ; 2B3F dispatch offset
+    .byte lo(translation_case_1f)  ; 2B40 dispatch offset
+    .byte lo(translation_case_20)  ; 2B41 dispatch offset
+    .byte lo(invoke_dispatch_by_end_marker) ; 2B42 dispatch offset
+    .byte lo(translation_case_22)  ; 2B43 dispatch offset
+    .byte lo(invoke_dispatch_by_bf) ; 2B44 dispatch offset
+    .byte lo(invoke_compare_a5_with_22) ; 2B45 dispatch offset
+    .byte lo(invoke_load_1_into_cell_71) ; 2B46 dispatch offset
+    .byte lo(invoke_compare_bf_with_03) ; 2B47 dispatch offset
+    .byte lo(parse_slash)          ; 2B48 dispatch offset
+    .byte lo(parse_asterisk)       ; 2B49 dispatch offset
+    .byte lo(parse_minus)          ; 2B4A dispatch offset
+    .byte lo(parse_plus)           ; 2B4B dispatch offset
+    .byte lo(translation_case_2b)  ; 2B4C dispatch offset
+    .byte lo(invoke_encode_delimiters) ; 2B4D dispatch offset
+    .byte lo(invoke_compare_end_marker_with_02) ; 2B4E dispatch offset
+    .byte lo(invoke_load_1_into_cell_10) ; 2B4F dispatch offset
 
 ; Traced
-call_2C00_2B50:
-    CALL sub_2C00             ; 2B50 ПВ
+translation_case_00:
+    CALL select_page_and_copy_bd_to_via_a6 ; 2B50 ПВ
     RET                       ; 2B52 ВВ
 
 ; Traced
-call_2C26_2B53:
-    CALL call_2A00_2C26       ; 2B53 ПВ
+translation_case_01:
+    CALL begin_compare_cursor_and_destination ; 2B53 ПВ
     RET                       ; 2B55 ВВ
 
 ; Traced
-call_2C3B_2B56:
-    CALL sub_2C3B             ; 2B56 ПВ
+invoke_load_cell_3a_into_a1:
+    CALL load_cell_3a_into_a1 ; 2B56 ПВ
     RET                       ; 2B58 ВВ
 
 ; Traced
-call_2C48_2B59:
-    CALL sub_2C48             ; 2B59 ПВ
+translation_case_03:
+    CALL translation_store_low_a3 ; 2B59 ПВ
     RET                       ; 2B5B ВВ
 
 ; Traced
-call_2C6B_2B5C:
-    CALL sub_2C6B             ; 2B5C ПВ
+invoke_load_b5_into_cell_56:
+    CALL load_b5_into_cell_56 ; 2B5C ПВ
     RET                       ; 2B5E ВВ
     .byte $0C, $7D, $3B       ; 2B5F unclassified
 
 ; Traced
-call_2C7C_2B62:
-    CALL sub_2C7C             ; 2B62 ПВ
+invoke_add_five_to_saved_start:
+    CALL add_five_to_saved_start ; 2B62 ПВ
     RET                       ; 2B64 ВВ
 
 ; Traced
-call_2C7B_2B65:
-    CALL sub_2C7B             ; 2B65 ПВ
+invoke_add_6_via_ladder:
+    CALL add_6_via_ladder     ; 2B65 ПВ
     RET                       ; 2B67 ВВ
 
 ; Traced
-call_2C7A_2B68:
-    CALL sub_2C7A             ; 2B68 ПВ
+invoke_add_seven_to_saved_start:
+    CALL add_seven_to_saved_start ; 2B68 ПВ
     RET                       ; 2B6A ВВ
 
 ; Traced
-call_385B_2B6B:
-    CALL sub_385B             ; 2B6B ПВ
+invoke_compare_cell_10_with_1:
+    CALL compare_cell_10_with_1 ; 2B6B ПВ
     RET                       ; 2B6D ВВ
 
 ; Traced
-call_2C79_2B6E:
-    CALL sub_2C79             ; 2B6E ПВ
+translation_case_0a:
+    CALL translation_add_2    ; 2B6E ПВ
     RET                       ; 2B70 ВВ
 
 ; Traced
-call_2C78_2B71:
-    CALL sub_2C78             ; 2B71 ПВ
+invoke_add_10_via_ladder:
+    CALL add_10_via_ladder    ; 2B71 ПВ
     RET                       ; 2B73 ВВ
     .byte $0C, $77, $3B       ; 2B74 unclassified
 
 ; Traced
-call_2C76_2B77:
-    CALL sub_2C76             ; 2B77 ПВ
+invoke_add_12_via_ladder:
+    CALL add_12_via_ladder    ; 2B77 ПВ
     RET                       ; 2B79 ВВ
 
 ; Traced
-call_2C75_2B7A:
-    CALL sub_2C75             ; 2B7A ПВ
+invoke_add_13_via_ladder:
+    CALL add_13_via_ladder    ; 2B7A ПВ
     RET                       ; 2B7C ВВ
 
 ; Traced
-call_2C74_2B7D:
-    CALL sub_2C74             ; 2B7D ПВ
+invoke_add_fourteen_to_saved_start:
+    CALL add_fourteen_to_saved_start ; 2B7D ПВ
     RET                       ; 2B7F ВВ
 
 ; Traced
-call_2C73_2B80:
-    CALL sub_2C73             ; 2B80 ПВ
+translation_case_10:
+    CALL translation_add_1    ; 2B80 ПВ
     RET                       ; 2B82 ВВ
 
 ; Traced
-call_2D25_2B83:
-    CALL sub_2D25             ; 2B83 ПВ
+invoke_load_a5_into_cell_0b:
+    CALL load_a5_into_cell_0b ; 2B83 ПВ
     RET                       ; 2B85 ВВ
 
 ; Traced
-call_2CBA_2B86:
-    CALL sub_2CBA             ; 2B86 ПВ
+invoke_compare_bf_with_1:
+    CALL compare_bf_with_1    ; 2B86 ПВ
     RET                       ; 2B88 ВВ
 
 ; Traced
-call_2D74_2B89:
-    CALL sub_2D74             ; 2B89 ПВ
+invoke_load_1_into_bf:
+    CALL load_1_into_bf       ; 2B89 ПВ
     RET                       ; 2B8B ВВ
 
 ; Traced
-call_2C81_2B8C:
-    CALL sub_2C81             ; 2B8C ПВ
+invoke_compare_end_marker_with_1:
+    CALL compare_end_marker_with_1 ; 2B8C ПВ
     RET                       ; 2B8E ВВ
 
 ; Traced
-call_2C40_2B8F:
-    CALL sub_2C40             ; 2B8F ПВ
+translation_case_15:
+    CALL translation_add_a1   ; 2B8F ПВ
     RET                       ; 2B91 ВВ
 
 ; Traced
-call_2D35_2B92:
-    CALL sub_2D35             ; 2B92 ПВ
+translation_case_16:
+    CALL translation_add_cell_3a ; 2B92 ПВ
     RET                       ; 2B94 ВВ
 
 ; Traced
-call_2D3C_2B95:
-    CALL sub_2D3C             ; 2B95 ПВ
+translation_case_17:
+    CALL copy_cell_59_to_high_a1 ; 2B95 ПВ
     RET                       ; 2B97 ВВ
 
 ; Traced
-call_2D46_2B98:
-    CALL sub_2D46             ; 2B98 ПВ
+translation_case_18:
+    CALL translation_add_saved_start ; 2B98 ПВ
     RET                       ; 2B9A ВВ
 
 ; Traced
-call_2D40_2B9B:
-    CALL sub_2D40             ; 2B9B ПВ
+translation_case_19:
+    CALL translation_add_cell_59 ; 2B9B ПВ
     RET                       ; 2B9D ВВ
 
 ; Traced
-call_2DA5_2B9E:
-    CALL sub_2DA5             ; 2B9E ПВ
+translation_case_1a:
+    CALL translation_next_program_position ; 2B9E ПВ
     RET                       ; 2BA0 ВВ
 
 ; Traced
-call_2D56_2BA1:
-    CALL sub_2D56             ; 2BA1 ПВ
+translation_case_1b:
+    CALL translation_add_cell_10 ; 2BA1 ПВ
     RET                       ; 2BA3 ВВ
 
 ; Traced
-call_2D66_2BA4:
-    CALL sub_2D66             ; 2BA4 ПВ
+invoke_test_translation_count:
+    CALL test_translation_count ; 2BA4 ПВ
     RET                       ; 2BA6 ВВ
 
 ; Traced
-call_2D4A_2BA7:
-    CALL sub_2D4A             ; 2BA7 ПВ
+invoke_compare_bf_with_01:
+    CALL compare_bf_with_01   ; 2BA7 ПВ
     RET                       ; 2BA9 ВВ
 
 ; Traced
-call_3869_2BAA:
+invoke_store_selector:
     CALL store_selector       ; 2BAA ПВ
     RET                       ; 2BAC ВВ
 
 ; Traced
-call_213C_2BAD:
-    CALL sub_213C             ; 2BAD ПВ
+translation_case_1f:
+    CALL statements_add_b1    ; 2BAD ПВ
     RET                       ; 2BAF ВВ
 
 ; Traced
-call_2D7C_2BB0:
-    CALL sub_2D7C             ; 2BB0 ПВ
+translation_case_20:
+    CALL translation_add_bf   ; 2BB0 ПВ
     RET                       ; 2BB2 ВВ
 
 ; Traced
-call_2C0A_2BB3:
-    CALL sub_2C0A             ; 2BB3 ПВ
+invoke_dispatch_by_end_marker:
+    CALL dispatch_by_end_marker ; 2BB3 ПВ
     RET                       ; 2BB5 ВВ
 
 ; Traced
-call_3804_2BB6:
-    CALL sub_3804             ; 2BB6 ПВ
+translation_case_22:
+    CALL operators_add_3      ; 2BB6 ПВ
     RET                       ; 2BB8 ВВ
 
 ; Traced
-call_380B_2BB9:
-    CALL sub_380B             ; 2BB9 ПВ
+invoke_dispatch_by_bf:
+    CALL dispatch_by_bf       ; 2BB9 ПВ
     RET                       ; 2BBB ВВ
 
 ; Traced
-call_2C95_2BBC:
-    CALL sub_2C95             ; 2BBC ПВ
+invoke_compare_a5_with_22:
+    CALL compare_a5_with_22   ; 2BBC ПВ
     RET                       ; 2BBE ВВ
 
 ; Traced
-call_3800_2BBF:
-    CALL sub_3800             ; 2BBF ПВ
+invoke_load_1_into_cell_71:
+    CALL load_1_into_cell_71  ; 2BBF ПВ
     RET                       ; 2BC1 ВВ
 
 ; Traced
-call_2CAD_2BC2:
-    CALL sub_2CAD             ; 2BC2 ПВ
+invoke_compare_bf_with_03:
+    CALL compare_bf_with_03   ; 2BC2 ПВ
     RET                       ; 2BC4 ВВ
 
 ; observed · Dispatch from $2B1F selects the quotient
@@ -488,67 +534,67 @@ parse_plus:
     RET                       ; 2BD0 ВВ
 
 ; Traced
-call_215E_2BD1:
+invoke_encode_delimiters:
     CALL encode_delimiters    ; 2BD1 ПВ
     RET                       ; 2BD3 ВВ
 
 ; Traced
-call_2D1A_2BD4:
-    CALL sub_2D1A             ; 2BD4 ПВ
+invoke_compare_end_marker_with_02:
+    CALL compare_end_marker_with_02 ; 2BD4 ПВ
     RET                       ; 2BD6 ВВ
 
 ; Traced
-call_3807_2BD7:
-    CALL sub_3807             ; 2BD7 ПВ
+invoke_load_1_into_cell_10:
+    CALL load_1_into_cell_10  ; 2BD7 ПВ
     RET                       ; 2BD9 ВВ
 
 ; Traced
-call_3864_2BDA:
-    CALL sub_3864             ; 2BDA ПВ
+translation_case_2b:
+    CALL operators_add_1      ; 2BDA ПВ
     RET                       ; 2BDC ВВ
 
 ; Traced | reads $19 | writes $78
-sub_2BDD:
+translation_save_work_position:
     BANK                      ; 2BDD УСП
     CALL save_work_position   ; 2BDE ПВ
     ADD A1                    ; 2BE0 +А
-    ST [$78]                  ; 2BE1 ↑Я
-    CALL sub_374E             ; 2BE3 ПВ
+    ST [workspace_offset]     ; 2BE1 ↑Я
+    CALL test_a3_high         ; 2BE3 ПВ
     RET                       ; 2BE5 ВВ
 
-; Traced | reads $19 | writes $19
-sub_2BE6:
+; observed · Write on page one and decrement A1
+write_editor_byte_and_retreat:
     BANK                      ; 2BE6 УСП
-    CALL sub_0A00             ; 2BE7 ПВ
-    JMP branch_2BEE           ; 2BE9 БП
+    CALL write_editor_byte    ; 2BE7 ПВ
+    JMP resume_add_a1         ; 2BE9 БП
 
-; Traced | reads $19 | writes $19
-sub_2BEB:
+; observed · Read from page one and decrement A1
+read_editor_byte_and_retreat:
     BANK                      ; 2BEB УСП
-    CALL sub_0A05             ; 2BEC ПВ
+    CALL read_editor_byte     ; 2BEC ПВ
 
-branch_2BEE:
+resume_add_a1:
     ADD A1                    ; 2BEE +А
     SUBK.ST 1                 ; 2BEF −К↑
     RET                       ; 2BF0 ВВ
 
 ; Traced | reads $23
-sub_2BF1:
+mask_b3_with_80:
     ADD B3                    ; 2BF1 +В
     ANDI sign_bit             ; 2BF2 ∧
-    BW1 sub_2BF8              ; 2BF4 УП1
+    BW1 store_workspace_byte_with_20 ; 2BF4 УП1
 
-; Traced
-sub_2BF6:
+; observed · Add selector thirteen on the COS probe
+select_cosine:
     ADDI $0D                  ; 2BF6 +С
 
 ; Traced
-sub_2BF8:
+store_workspace_byte_with_20:
     ADDI $20                  ; 2BF8 +С
-    CALL store_a5_2FA2        ; 2BFA ПВ
+    CALL store_workspace_byte ; 2BFA ПВ
 
-; Traced | reads $23
-sub_2BFC:
+; observed · Return the bit selected by mask $40
+test_b3_bit_six:
     ADD B3                    ; 2BFC +В
     ANDI $40                  ; 2BFD ∧
     RET                       ; 2BFF ВВ
@@ -556,7 +602,7 @@ sub_2BFC:
 .org $2C00
 
 ; Traced | reads $1E,$1F,$2D | writes $16,$17,$1E
-sub_2C00:
+select_page_and_copy_bd_to_via_a6:
     PAGE                      ; 2C00 УСМ
     ADD BD                    ; 2C01 +В
     ST [A6]                   ; 2C02 ↑(А)
@@ -569,90 +615,94 @@ sub_2C00:
     RET                       ; 2C09 ВВ
 
 ; Traced | reads $06
-sub_2C0A:
+dispatch_by_end_marker:
     ADD [$06]                 ; 2C0A +Я
     DISPATCH $2C              ; 2C0C ПК
-    .byte lo(case_2C20), lo(case_2C13), lo(case_2C14), lo(case_2C15), lo(case_2C16) ; 2C0E dispatch offsets
+    .byte lo(translation_end_marker_case_00) ; 2C0E dispatch offset
+    .byte lo(translation_end_marker_case_01) ; 2C0F dispatch offset
+    .byte lo(add_2_via_ladder)     ; 2C10 dispatch offset
+    .byte lo(translation_end_marker_case_03) ; 2C11 dispatch offset
+    .byte lo(add_0c_into_b5)       ; 2C12 dispatch offset
 
 ; Traced
-case_2C13:
+translation_end_marker_case_01:
     ADDK 1                    ; 2C13 +К
 
 ; Traced
-case_2C14:
+add_2_via_ladder:
     ADDK 1                    ; 2C14 +К
 
 ; Traced
-case_2C15:
+translation_end_marker_case_03:
     ADDK 1                    ; 2C15 +К
 
 ; Traced | writes $06,$25
-case_2C16:
+add_0c_into_b5:
     ADDI $0C                  ; 2C16 +С
     ST B5                     ; 2C18 ↑В
     BANK                      ; 2C19 УСП
     CALL next_program_position ; 2C1A ПВ
     ST [$06]                  ; 2C1C ↑Я
-    JMP call_2A00_2C26        ; 2C1E БП
+    JMP begin_compare_cursor_and_destination ; 2C1E БП
 
 ; Traced | writes $25
-case_2C20:
+translation_end_marker_case_00:
     ADDI $1D                  ; 2C20 +С
-    JMP branch_2C25           ; 2C22 БП
+    JMP resume_st_b5          ; 2C22 БП
 
 ; Traced | reads $2E | writes $25
-sub_2C24:
+load_be_into_b5:
     ADD BE                    ; 2C24 +В
 
-branch_2C25:
+resume_st_b5:
     ST B5                     ; 2C25 ↑В
 
 ; Traced | reads $1F,$25,$2D | writes 3264 addresses
-call_2A00_2C26:
-    CALL sub_2A00             ; 2C26 ПВ
+begin_compare_cursor_and_destination:
+    CALL compare_cursor_and_destination ; 2C26 ПВ
     ADD BD                    ; 2C28 +В
     PAGE                      ; 2C29 УСМ
     ADD B5                    ; 2C2A +В
     ST [A7]                   ; 2C2B ↑(А)
     BANK                      ; 2C2C УСП
-    CALL sub_0BC2             ; 2C2D ПВ
+    CALL bias_cursor_by_minus_one ; 2C2D ПВ
     RET                       ; 2C2F ВВ
 
 ; Traced | reads $1F,$27,$2D,$2E | writes $1F,$27,$2D
-sub_2C30:
+load_be_into_b7:
     ADD BE                    ; 2C30 +В
     ST B7                     ; 2C31 ↑В
     ADD A7                    ; 2C32 +А
     SUB B7                    ; 2C33 −В
     ST A7                     ; 2C34 ↑А
-    BW2 branch_2C38           ; 2C35 УП2
+    BW2 .add_bd               ; 2C35 УП2
     SUBK 1                    ; 2C37 −К
 
-branch_2C38:
+.add_bd:
     ADD BD                    ; 2C38 +В
     ST BD                     ; 2C39 ↑В
     RET                       ; 2C3A ВВ
 
 ; Traced | reads $3A | writes $19
-sub_2C3B:
+load_cell_3a_into_a1:
     ADD [$3A]                 ; 2C3B +Я
     ST A1                     ; 2C3D ↑А
     ADDK 2                    ; 2C3E +К
     ST.H A1                   ; 2C3F ↑СА
 
 ; Traced | reads $19 | writes $25
-sub_2C40:
+translation_add_a1:
     ADD A1                    ; 2C40 +А
     ST B5                     ; 2C41 ↑В
     RET                       ; 2C42 ВВ
 
-loop_2C43:
-    CALL loc_23c7             ; 2C43 ПВ
+begin_check_next_offset:
+    CALL check_next_offset    ; 2C43 ПВ
     ADD A1                    ; 2C45 +А
     ST [$0A]                  ; 2C46 ↑Я
 
 ; Traced | reads 9 addresses | writes 969 addresses
-sub_2C48:
+translation_store_low_a3:
     ST.L A3                   ; 2C48 ↑МА
     ADD A6                    ; 2C49 +А
     ADDK.ST 1                 ; 2C4A +К↑
@@ -670,13 +720,13 @@ sub_2C48:
     ST [A6]                   ; 2C57 ↑(А)
     ADD.L A3                  ; 2C58 +МА
     SUBK 1                    ; 2C59 −К
-    BW2 branch_2C61           ; 2C5A УП2
+    BW2 .add_cell_01          ; 2C5A УП2
     ADD A2                    ; 2C5C +А
     SUB A7                    ; 2C5D −А
     SUBK 1                    ; 2C5E −К
     ST [$56]                  ; 2C5F ↑Я
 
-branch_2C61:
+.add_cell_01:
     ADD [$01]                 ; 2C61 +Я
     PAGE                      ; 2C63 УСМ
     ADD [$56]                 ; 2C64 +Я
@@ -687,124 +737,128 @@ branch_2C61:
     RET                       ; 2C6A ВВ
 
 ; Traced | reads $25 | writes $06,$56
-sub_2C6B:
+load_b5_into_cell_56:
     ADD B5                    ; 2C6B +В
     ST [$56]                  ; 2C6C ↑Я
     ST [$06]                  ; 2C6E ↑Я
     ADDK 1                    ; 2C70 +К
-    JMP sub_2C48              ; 2C71 БП
+    JMP translation_store_low_a3 ; 2C71 БП
 
 ; Traced
-sub_2C73:
+translation_add_1:
     ADDK 1                    ; 2C73 +К
 
-; Traced
-sub_2C74:
+; observed · Add fourteen through the selector ladder ending at $58
+add_fourteen_to_saved_start:
     ADDK 1                    ; 2C74 +К
 
 ; Traced
-sub_2C75:
+add_13_via_ladder:
     ADDK 1                    ; 2C75 +К
 
 ; Traced
-sub_2C76:
+add_12_via_ladder:
     ADDK 1                    ; 2C76 +К
 
 ; Traced
-case_2C77:
+add_11_via_ladder:
     ADDK 1                    ; 2C77 +К
 
 ; Traced
-sub_2C78:
+add_10_via_ladder:
     ADDK 1                    ; 2C78 +К
 
 ; Traced
-sub_2C79:
+translation_add_2:
     ADDK 2                    ; 2C79 +К
 
-; Traced
-sub_2C7A:
+; observed · Add seven before storing at $58
+add_seven_to_saved_start:
     ADDK 1                    ; 2C7A +К
 
 ; Traced
-sub_2C7B:
+add_6_via_ladder:
     ADDK 1                    ; 2C7B +К
 
-; Traced | writes $58
-sub_2C7C:
+; observed · Add five before storing at $58
+add_five_to_saved_start:
     ADDK 1                    ; 2C7C +К
     ADDK 4                    ; 2C7D +К
     ST [$58]                  ; 2C7E ↑Я
     RET                       ; 2C80 ВВ
 
 ; Traced | reads $06
-sub_2C81:
+compare_end_marker_with_1:
     ADD [$06]                 ; 2C81 +Я
     SUBK 1                    ; 2C83 −К
-    BNW1 branch_2C94          ; 2C84 УП0
+    BNW1 .done                ; 2C84 УП0
     BANK                      ; 2C86 УСП
     CALL next_program_position ; 2C87 ПВ
     ADD [$06]                 ; 2C89 +Я
     DISPATCH $2C              ; 2C8B ПК
     .byte $94                 ; 2C8D unclassified
-    .byte lo(sub_2C73), lo(sub_2C74), lo(sub_2C75), lo(sub_2C76), lo(case_2C77) ; 2C8E dispatch offsets
+    .byte lo(translation_add_1)    ; 2C8E dispatch offset
+    .byte lo(add_fourteen_to_saved_start) ; 2C8F dispatch offset
+    .byte lo(add_13_via_ladder)    ; 2C90 dispatch offset
+    .byte lo(add_12_via_ladder)    ; 2C91 dispatch offset
+    .byte lo(add_11_via_ladder)    ; 2C92 dispatch offset
     .byte $94                 ; 2C93 unclassified
 
-branch_2C94:
+.done:
     RET                       ; 2C94 ВВ
 
 ; Traced | reads 5 addresses | writes 2635 addresses
-sub_2C95:
+compare_a5_with_22:
     ADD A5                    ; 2C95 +А
     XORI $22                  ; 2C96 ДС
-    BW1 loop_2C43             ; 2C98 УП1
-    CALL sub_2A00             ; 2C9A ПВ
+    BW1 begin_check_next_offset ; 2C98 УП1
+    CALL compare_cursor_and_destination ; 2C9A ПВ
     ADD BD                    ; 2C9C +В
     PAGE                      ; 2C9D УСМ
     ADD A5                    ; 2C9E +А
     ST [A7]                   ; 2C9F ↑(А)
     BANK                      ; 2CA0 УСП
-    CALL sub_0BC2             ; 2CA1 ПВ
+    CALL bias_cursor_by_minus_one ; 2CA1 ПВ
     ADD [$0A]                 ; 2CA3 +Я
     ST A1                     ; 2CA5 ↑А
-    CALL sub_2BEB             ; 2CA6 ПВ
+    CALL read_editor_byte_and_retreat ; 2CA6 ПВ
     ADD A1                    ; 2CA8 +А
     ST [$0A]                  ; 2CA9 ↑Я
-    JMP sub_2C95              ; 2CAB БП
+    JMP compare_a5_with_22    ; 2CAB БП
 
 ; Traced | reads $19,$2F | writes $25,$2F
-sub_2CAD:
+compare_bf_with_03:
     ADD BF                    ; 2CAD +В
     XORI $03                  ; 2CAE ДС
-    BW1 branch_2CB7           ; 2CB0 УП1
+    BW1 .st_bf                ; 2CB0 УП1
     BANK                      ; 2CB2 УСП
-    CALL sub_1709             ; 2CB3 ПВ
+    CALL arithmetic_subtract_high_a1 ; 2CB3 ПВ
     ADD A1                    ; 2CB5 +А
     ST B5                     ; 2CB6 ↑В
 
-branch_2CB7:
+.st_bf:
     ST BF                     ; 2CB7 ↑В
-    JMP call_2A00_2C26        ; 2CB8 БП
+    JMP begin_compare_cursor_and_destination ; 2CB8 БП
 
 ; Traced | reads $2F,$3A | writes $19,$2F
-sub_2CBA:
+compare_bf_with_1:
     ADD BF                    ; 2CBA +В
     SUBK 1                    ; 2CBB −К
-    BW2 branch_2CC2           ; 2CBC УП2
+    BW2 .add_cell_3a          ; 2CBC УП2
     ADD [$3A]                 ; 2CBE +Я
     ST.H A1                   ; 2CC0 ↑СА
     RET                       ; 2CC1 ВВ
 
-branch_2CC2:
+.add_cell_3a:
     ADD [$3A]                 ; 2CC2 +Я
     ST.L A1                   ; 2CC4 ↑МА
     BANK                      ; 2CC5 УСП
-    CALL sub_1709             ; 2CC6 ПВ
+    CALL arithmetic_subtract_high_a1 ; 2CC6 ПВ
     ST BF                     ; 2CC8 ↑В
     RET                       ; 2CC9 ВВ
 
 ; Traced | reads $22 | writes 6 addresses
-sub_2CCA:
+load_b2_into_b3:
     ADD B2                    ; 2CCA +В
     ST B3                     ; 2CCB ↑В
     ADD B2                    ; 2CCC +В
@@ -820,7 +874,7 @@ sub_2CCA:
     CALL begin_digit_clear    ; 2CD7 ПВ
 
 ; Traced | reads $21 | writes $25
-sub_2CD9:
+sum_b1_and_b1:
     ADD B1                    ; 2CD9 +В
     ADD B1                    ; 2CDA +В
     XORI $0E                  ; 2CDB ДС
@@ -829,33 +883,33 @@ sub_2CD9:
     RET                       ; 2CDF ВВ
 
 ; Traced | reads $1D | writes $19
-sub_2CE0:
+translation_subtract_1:
     SUBK 1                    ; 2CE0 −К
     ST A1                     ; 2CE1 ↑А
-    CALL sub_27F4             ; 2CE2 ПВ
-    CALL sub_31F9             ; 2CE4 ПВ
+    CALL add_1_into_a5        ; 2CE2 ПВ
+    CALL previous_byte_across_banks ; 2CE4 ПВ
     ADD A5                    ; 2CE6 +А
     XORI $1F                  ; 2CE7 ДС
-    BNW1 branch_2CFA          ; 2CE9 УП0
-    CALL sub_31F9             ; 2CEB ПВ ?
+    BNW1 .next_program_position ; 2CE9 УП0
+    CALL previous_byte_across_banks ; 2CEB ПВ ?
     ADD A5                    ; 2CED +А ?
     ST B4                     ; 2CEE ↑В ?
 
-loop_2CEF:
+.sub_b4:
     SUB B4                    ; 2CEF −В ?
-    BW2 branch_2CFD           ; 2CF0 УП2 ?
-    CALL sub_31F9             ; 2CF2 ПВ ?
-    CALL sub_2BE6             ; 2CF4 ПВ ?
+    BW2 .invoke_grammar_add_3 ; 2CF0 УП2 ?
+    CALL previous_byte_across_banks ; 2CF2 ПВ ?
+    CALL write_editor_byte_and_retreat ; 2CF4 ПВ ?
     ADD B4                    ; 2CF6 +В ?
     SUBK.ST 1                 ; 2CF7 −К↑ ?
-    JMP loop_2CEF             ; 2CF8 БП ?
+    JMP .sub_b4               ; 2CF8 БП ?
 
-branch_2CFA:
+.next_program_position:
     BANK                      ; 2CFA УСП
     CALL next_program_position ; 2CFB ПВ
 
-branch_2CFD:
-    CALL sub_27EF             ; 2CFD ПВ
+.invoke_grammar_add_3:
+    CALL grammar_add_3        ; 2CFD ПВ
     RET                       ; 2CFF ВВ
 
 .org $2D00
@@ -863,48 +917,49 @@ branch_2CFD:
     .byte $0A                 ; 2D03 lookup
 
 ; Traced | reads $24,$25,$58 | writes $24,$58
-store_b4_2D04:
+save_b4_then_sub_b4:
     ST B4                     ; 2D04 ↑В
 
-loop_2D05:
+.sub_b4:
     SUB B4                    ; 2D05 −В
-    BW2 branch_2D19           ; 2D06 УП2
+    BW2 .done                 ; 2D06 УП2
     ADD B5                    ; 2D08 +В
     TABLE                     ; 2D09 ТАБ
     ADD [$58]                 ; 2D0A +Я
     ST [$58]                  ; 2D0C ↑Я
-    BW2 branch_2D12           ; 2D0E УП2
-    JMP branch_2D15           ; 2D10 БП
+    BW2 .add_cell_59          ; 2D0E УП2
+    JMP .add_b4               ; 2D10 БП
 
-branch_2D12:
+.add_cell_59:
     ADD [$59]                 ; 2D12 +Я ?
     ADDK.ST 1                 ; 2D14 +К↑ ?
 
-branch_2D15:
+.add_b4:
     ADD B4                    ; 2D15 +В
     SUBK.ST 1                 ; 2D16 −К↑
-    JMP loop_2D05             ; 2D17 БП
+    JMP .sub_b4               ; 2D17 БП
 
-branch_2D19:
+.done:
     RET                       ; 2D19 ВВ
 
 ; Traced | reads $06,$18,$29 | writes $18,$29
-sub_2D1A:
+compare_end_marker_with_02:
     ADD [$06]                 ; 2D1A +Я
     XORI $02                  ; 2D1C ДС
-    BNW1 branch_2D24          ; 2D1E УП0
+    BNW1 finish_translation_adjustment ; 2D1E УП0
 
-loop_2D20:
+increase_a0_by_2:
     ADD A0                    ; 2D20 +А
     ADDK.ST 2                 ; 2D21 +К↑
     ADD B9                    ; 2D22 +В
     SUBK.ST 2                 ; 2D23 −К↑
 
-branch_2D24:
+; observed · Return after the A0 and B9 adjustment
+finish_translation_adjustment:
     RET                       ; 2D24 ВВ
 
 ; Traced | reads $0B,$19,$1D,$58 | writes $06,$0B,$1D,$25
-sub_2D25:
+load_a5_into_cell_0b:
     ADD A5                    ; 2D25 +А
     ST [$0B]                  ; 2D26 ↑Я
     ST A5                     ; 2D28 ↑А
@@ -919,23 +974,23 @@ sub_2D25:
     RET                       ; 2D34 ВВ
 
 ; Traced | reads $19,$3A | writes $19,$59
-sub_2D35:
+translation_add_cell_3a:
     ADD [$3A]                 ; 2D35 +Я
     ST.L A1                   ; 2D37 ↑МА
     ADD.L A1                  ; 2D38 +МА
 
-loop_2D39:
+store_cell_59_and_return:
     ST [$59]                  ; 2D39 ↑Я
     RET                       ; 2D3B ВВ
 
 ; Traced | reads $59 | writes $19
-sub_2D3C:
+copy_cell_59_to_high_a1:
     ADD [$59]                 ; 2D3C +Я
     ST.H A1                   ; 2D3E ↑СА
     RET                       ; 2D3F ВВ
 
 ; Traced | reads $19,$59 | writes $19,$25
-sub_2D40:
+translation_add_cell_59:
     ADD [$59]                 ; 2D40 +Я
     ST.L A1                   ; 2D42 ↑МА
     ADD A1                    ; 2D43 +А
@@ -943,69 +998,71 @@ sub_2D40:
     RET                       ; 2D45 ВВ
 
 ; Traced | reads $58 | writes $59
-sub_2D46:
+translation_add_saved_start:
     ADD [$58]                 ; 2D46 +Я
-    JMP loop_2D39             ; 2D48 БП
+    JMP store_cell_59_and_return ; 2D48 БП
 
 ; Traced | reads $18,$29,$2F | writes $18,$29,$2F
-sub_2D4A:
+compare_bf_with_01:
     ADD BF                    ; 2D4A +В
     XORI $01                  ; 2D4B ДС
-    BW1 branch_2D51           ; 2D4D УП1
-    JMP loop_2D20             ; 2D4F БП
+    BW1 .invoke_next_program_position ; 2D4D УП1
+    JMP increase_a0_by_2      ; 2D4F БП
 
-branch_2D51:
+.invoke_next_program_position:
     BANK                      ; 2D51 УСП
     CALL next_program_position ; 2D52 ПВ
     ST BF                     ; 2D54 ↑В
     RET                       ; 2D55 ВВ
 
 ; Traced | reads $10,$59 | writes $19,$59
-sub_2D56:
+translation_add_cell_10:
     ADD [$10]                 ; 2D56 +Я
     SUBK 1                    ; 2D58 −К
-    BW2 branch_2D5E           ; 2D59 УП2
+    BW2 .addk_1               ; 2D59 УП2
     ADDK 1                    ; 2D5B +К
-    JMP loop_2D39             ; 2D5C БП
+    JMP store_cell_59_and_return ; 2D5C БП
 
-branch_2D5E:
+.addk_1:
     ADDK 1                    ; 2D5E +К
     ST.L A1                   ; 2D5F ↑МА
     ADD [$59]                 ; 2D60 +Я
     ST.H A1                   ; 2D62 ↑СА
-    CALL sub_2EEE             ; 2D63 ПВ
+    CALL load_a1_into_b5      ; 2D63 ПВ
     RET                       ; 2D65 ВВ
 
-; Traced | reads $10,$59 | writes $19,$59
-sub_2D66:
+; observed · Test the byte at $10 against one before updating A1
+test_translation_count:
     ADD [$10]                 ; 2D66 +Я
     SUBK 1                    ; 2D68 −К
-    BW2 branch_2D6D           ; 2D69 УП2
-    JMP loop_2D39             ; 2D6B БП
+    BW2 .st_l_a1              ; 2D69 УП2
+    JMP store_cell_59_and_return ; 2D6B БП
 
-branch_2D6D:
+.st_l_a1:
     ST.L A1                   ; 2D6D ↑МА
     ADD [$59]                 ; 2D6E +Я
     ST.H A1                   ; 2D70 ↑СА
-    CALL sub_2EEE             ; 2D71 ПВ
+    CALL load_a1_into_b5      ; 2D71 ПВ
     RET                       ; 2D73 ВВ
 
 ; Traced | writes $2F
-sub_2D74:
+load_1_into_bf:
     ADDK 1                    ; 2D74 +К
     ST BF                     ; 2D75 ↑В
     RET                       ; 2D76 ВВ
     .byte $CF, $25, $07, $2F, $39 ; 2D77 unclassified
 
 ; Traced | reads $2F
-sub_2D7C:
+translation_add_bf:
     ADD BF                    ; 2D7C +В
     DISPATCH $2D              ; 2D7D ПК
-    .byte lo(store_a1_2D83), lo(case_2D8C), lo(case_2D94) ; 2D7F dispatch offsets
+    .byte lo(translation_bf_case_00) ; 2D7F dispatch offset
+    .byte lo(copy_a1_low_to_a1_high) ; 2D80 dispatch offset
+    .byte lo(copy_a1_high_to_cell_07) ; 2D81 dispatch offset
     .byte $FD                 ; 2D82 unclassified
 
 ; Traced | reads $3A | writes $19,$21,$2F
-store_a1_2D83:
+translation_bf_case_00:
     ST A1                     ; 2D83 ↑А
     ADD [$3A]                 ; 2D84 +Я
     ST.L A1                   ; 2D86 ↑МА
@@ -1016,7 +1073,7 @@ store_a1_2D83:
     RET                       ; 2D8B ВВ
 
 ; Traced | reads $19,$3A | writes $19,$2F
-case_2D8C:
+copy_a1_low_to_a1_high:
     ADD.L A1                  ; 2D8C +МА
     ST.H A1                   ; 2D8D ↑СА
     ADD [$3A]                 ; 2D8E +Я
@@ -1026,7 +1083,7 @@ case_2D8C:
     RET                       ; 2D93 ВВ
 
 ; Traced | reads $19,$3A | writes $07,$19,$2F
-case_2D94:
+copy_a1_high_to_cell_07:
     ADD.H A1                  ; 2D94 +СА
     ST [$07]                  ; 2D95 ↑Я
     ADD.L A1                  ; 2D97 +МА
@@ -1036,22 +1093,22 @@ case_2D94:
     ADDK 3                    ; 2D9C +К
     ST BF                     ; 2D9D ↑В
     BANK                      ; 2D9E УСП
-    CALL sub_1709             ; 2D9F ПВ
+    CALL arithmetic_subtract_high_a1 ; 2D9F ПВ
     BANK                      ; 2DA1 УСП
-    CALL sub_1F00             ; 2DA2 ПВ
+    CALL compare_cell_07_with_3 ; 2DA2 ПВ
     RET                       ; 2DA4 ВВ
 
 ; Traced
-sub_2DA5:
+translation_next_program_position:
     BANK                      ; 2DA5 УСП
     CALL next_program_position ; 2DA6 ПВ
     RET                       ; 2DA8 ВВ
 
 ; Traced | reads 11 addresses | writes 15 addresses
-sub_2DA9:
-    ADD [$78]                 ; 2DA9 +Я
+translation_add_workspace_offset:
+    ADD [workspace_offset]    ; 2DA9 +Я
     ST A1                     ; 2DAB ↑А
-    CALL sub_3D9A             ; 2DAC ПВ
+    CALL load_a7_into_workspace_offset ; 2DAC ПВ
     SUBK 1                    ; 2DAE −К
     ST A7                     ; 2DAF ↑А
     ADD B2                    ; 2DB0 +В
@@ -1072,9 +1129,9 @@ sub_2DA9:
     ST [$6D]                  ; 2DC4 ↑Я
     ADD A4                    ; 2DC6 +А
     ST [$58]                  ; 2DC7 ↑Я
-    CALL store_a0_300B        ; 2DC9 ПВ
+    CALL save_a0_then_add_expression_cell ; 2DC9 ПВ
     CALL restore_cursor       ; 2DCB ПВ
-    CALL sub_3A10             ; 2DCD ПВ
+    CALL load_cell_44_into_b4 ; 2DCD ПВ
     ADD [$33]                 ; 2DCF +Я
     ST B2                     ; 2DD1 ↑В
     ADD [$6C]                 ; 2DD2 +Я
@@ -1083,43 +1140,43 @@ sub_2DA9:
     ST B5                     ; 2DD7 ↑В
     ADD [$58]                 ; 2DD8 +Я
     ST A4                     ; 2DDA ↑А
-    CALL loc_204a             ; 2DDB ПВ
+    CALL return_after_transfer ; 2DDB ПВ
     RET                       ; 2DDD ВВ
 
 ; Traced | reads $19,$22,$25 | writes $19
-call_2BFC_2DDE:
-    CALL sub_2BFC             ; 2DDE ПВ
-    BW1 branch_2DF3           ; 2DE0 УП1
+test_b3_bit_six_and_test_w1:
+    CALL test_b3_bit_six      ; 2DDE ПВ
+    BW1 compare_b5_with_b2    ; 2DE0 УП1
     SUB B2                    ; 2DE2 −В
     ANDI $3F                  ; 2DE3 ∧
     ST A1                     ; 2DE5 ↑А
     ADD B5                    ; 2DE6 +В
     SUB A1                    ; 2DE7 −А
-    BW2 sub_2DEF              ; 2DE8 УП2
+    BW2 translation_store_high_a4 ; 2DE8 УП2
 
-; Traced | writes $1C
-sub_2DEA:
+; observed · Increase the high nibble selector by two then update B2
+adjust_format_and_increment_b2:
     ADDK 2                    ; 2DEA +К
     ST.H A4                   ; 2DEB ↑СА
-    CALL sub_2E3C             ; 2DEC ПВ
+    CALL add_1_into_b2        ; 2DEC ПВ
     RET                       ; 2DEE ВВ
 
 ; Traced | writes $1C
-sub_2DEF:
+translation_store_high_a4:
     ST.H A4                   ; 2DEF ↑СА
-    CALL sub_2E43             ; 2DF0 ПВ
+    CALL complement_exponent  ; 2DF0 ПВ
     RET                       ; 2DF2 ВВ
 
-branch_2DF3:
+compare_b5_with_b2:
     ADD B5                    ; 2DF3 +В
     SUB B2                    ; 2DF4 −В
-    BW2 sub_2DF9              ; 2DF5 УП2
-    JMP sub_2DEA              ; 2DF7 БП
+    BW2 store_format_and_adjust_b2 ; 2DF5 УП2
+    JMP adjust_format_and_increment_b2 ; 2DF7 БП
 
-; Traced | writes $1C
-sub_2DF9:
+; observed · Save the format nibble and call the B2 adjustment
+store_format_and_adjust_b2:
     ST.H A4                   ; 2DF9 ↑СА
-    CALL sub_2E3B             ; 2DFA ПВ
+    CALL store_adjusted_b2_in_b2 ; 2DFA ПВ
     RET                       ; 2DFC ВВ
     .byte $31, $18, $00       ; 2DFD unclassified
 
@@ -1138,121 +1195,121 @@ sub_2DF9:
     .byte $80, $2B, $CF, $5B, $CF, $64, $B0 ; 2E30 lookup
     .byte $41                 ; 2E37 unclassified
 
-; Traced | reads $18
-lookup_2E38:
+; observed · Use A0 as the offset on ROM page $2E
+read_grammar_table_6:
     ADD A0                    ; 2E38 +А
     TABLE                     ; 2E39 ТАБ
     RET                       ; 2E3A ВВ
 
 ; Traced | reads $22
-sub_2E3B:
+store_adjusted_b2_in_b2:
     ADD B2                    ; 2E3B +В
 
 ; Traced | reads 13 addresses | writes 5 addresses
-sub_2E3C:
+add_1_into_b2:
     ADDK 1                    ; 2E3C +К
     ST B2                     ; 2E3D ↑В
-    CALL sub_2BF1             ; 2E3E ПВ
+    CALL mask_b3_with_80      ; 2E3E ПВ
     ST.L A5                   ; 2E40 ↑МА
-    JMP branch_2E68           ; 2E41 БП
+    JMP add_a0_then_addk_1    ; 2E41 БП
 
-; Traced | reads 13 addresses | writes 6 addresses
-sub_2E43:
+; observed · Replace B2 with $3F minus B2
+complement_exponent:
     ADDK 1                    ; 2E43 +К
     ST.H A2                   ; 2E44 ↑СА
     ADDI $3F                  ; 2E45 +С
     SUB B2                    ; 2E47 −В
     ST B2                     ; 2E48 ↑В
-    CALL sub_2BF1             ; 2E49 ПВ
+    CALL mask_b3_with_80      ; 2E49 ПВ
     ST A1                     ; 2E4B ↑А
     SUB B4                    ; 2E4C −В
-    BW2 loop_2E51             ; 2E4D УП2
-    CALL sub_2F9F             ; 2E4F ПВ
+    BW2 resume_addk_1         ; 2E4D УП2
+    CALL translation_add_3    ; 2E4F ПВ
 
-loop_2E51:
+resume_addk_1:
     ADDK 1                    ; 2E51 +К
     ST B4                     ; 2E52 ↑В
     SUB.L A4                  ; 2E53 −МА
-    BW2 branch_2EA4           ; 2E54 УП2
+    BW2 finish_translation_add_low_a2 ; 2E54 УП2
     ADDI $2E                  ; 2E56 +С
-    CALL store_a5_2FA2        ; 2E58 ПВ
+    CALL store_workspace_byte ; 2E58 ПВ
     SUB.H A2                  ; 2E5A −СА
-    BNW1 branch_2E7E          ; 2E5B УП0
+    BNW1 resume_add_b5        ; 2E5B УП0
 
-loop_2E5D:
+sub_b2:
     SUB B2                    ; 2E5D −В
-    BW2 branch_2E68           ; 2E5E УП2
+    BW2 add_a0_then_addk_1    ; 2E5E УП2
     ADD B2                    ; 2E60 +В
     SUBK.ST 1                 ; 2E61 −К↑
     SUB.H A2                  ; 2E62 −СА
-    BNW1 branch_2E79          ; 2E63 УП0
+    BNW1 sub_b4               ; 2E63 УП0
     SUB B2                    ; 2E65 −В
-    BW2 loop_2E51             ; 2E66 УП2
+    BW2 resume_addk_1         ; 2E66 УП2
 
-branch_2E68:
+add_a0_then_addk_1:
     ADD A0                    ; 2E68 +А
     ADDK 1                    ; 2E69 +К
-    BW2 branch_2E79           ; 2E6A УП2
+    BW2 sub_b4                ; 2E6A УП2
     ADD.L A2                  ; 2E6C +МА
     SUBK 1                    ; 2E6D −К
     ST.L A2                   ; 2E6E ↑МА
-    BW2 branch_2E77           ; 2E6F УП2
+    BW2 .begin_load_via_a0_into_a5 ; 2E6F УП2
     ADDK 1                    ; 2E71 +К
     ST.L A2                   ; 2E72 ↑МА
     ADD.H [A0]                ; 2E73 +С(А)
     ST A5                     ; 2E74 ↑А
-    JMP branch_2E79           ; 2E75 БП
+    JMP sub_b4                ; 2E75 БП
 
-branch_2E77:
-    CALL sub_2FDA             ; 2E77 ПВ
+.begin_load_via_a0_into_a5:
+    CALL load_via_a0_into_a5  ; 2E77 ПВ
 
-branch_2E79:
+sub_b4:
     SUB B4                    ; 2E79 −В
-    BW2 branch_2E7E           ; 2E7A УП2
-    CALL sub_2F9F             ; 2E7C ПВ
+    BW2 resume_add_b5         ; 2E7A УП2
+    CALL translation_add_3    ; 2E7C ПВ
 
-branch_2E7E:
+resume_add_b5:
     ADD B5                    ; 2E7E +В
     SUBK.ST 1                 ; 2E7F −К↑
-    BW2 loop_2E5D             ; 2E80 УП2
+    BW2 sub_b2                ; 2E80 УП2
     ADDK 1                    ; 2E82 +К
     SUB.H A4                  ; 2E83 −СА
-    BW2 branch_2EA4           ; 2E84 УП2
+    BW2 finish_translation_add_low_a2 ; 2E84 УП2
     ADDI $45                  ; 2E86 +С
-    CALL store_a5_2FA2        ; 2E88 ПВ
+    CALL store_workspace_byte ; 2E88 ПВ
     ADD B3                    ; 2E8A +В
     ANDI $3F                  ; 2E8B ∧
     ST A2                     ; 2E8D ↑А
-    CALL sub_2BFC             ; 2E8E ПВ
-    BNW1 branch_2E93          ; 2E90 УП0
+    CALL test_b3_bit_six      ; 2E8E ПВ
+    BNW1 .resume_select_cosine ; 2E90 УП0
     SUBK 2                    ; 2E92 −К
 
-branch_2E93:
-    CALL sub_2BF6             ; 2E93 ПВ
-    BW1 branch_2E9B           ; 2E95 УП1
+.resume_select_cosine:
+    CALL select_cosine        ; 2E93 ПВ
+    BW1 .invoke_mask_a2_with_f8 ; 2E95 УП1
     SUB A2                    ; 2E97 −А
     ANDI $3F                  ; 2E98 ∧
     ST A2                     ; 2E9A ↑А
 
-branch_2E9B:
+.invoke_mask_a2_with_f8:
     BANK                      ; 2E9B УСП
-    CALL sub_1321             ; 2E9C ПВ
+    CALL mask_a2_with_f8      ; 2E9C ПВ
 
 ; Traced | reads $1A
-sub_2E9E:
+translation_add_high_a2:
     ADD.H A2                  ; 2E9E +СА
-    CALL store_a5_2F9E        ; 2E9F ПВ
+    CALL save_a5_then_addk_3  ; 2E9F ПВ
 
 ; Traced | reads $1A
-sub_2EA1:
+translation_add_low_a2:
     ADD.L A2                  ; 2EA1 +МА
-    CALL store_a5_2F9E        ; 2EA2 ПВ
+    CALL save_a5_then_addk_3  ; 2EA2 ПВ
 
-branch_2EA4:
+finish_translation_add_low_a2:
     RET                       ; 2EA4 ВВ
 
 ; Static candidate
-store_60_2EA5:
+translation_store_expression_cell:
     ST [$60]                  ; 2EA5 ↑Я ?
     ST [$68]                  ; 2EA7 ↑Я ?
     SUBK 1                    ; 2EA9 −К ?
@@ -1260,7 +1317,7 @@ store_60_2EA5:
     RET                       ; 2EAC ВВ ?
 
 ; Static candidate
-sub_2EAD:
+invoke_next_program_position:
     BANK                      ; 2EAD УСП ?
     CALL next_program_position ; 2EAE ПВ ?
     CALL read_count           ; 2EB0 ПВ ?
@@ -1268,7 +1325,7 @@ sub_2EAD:
     ST A6                     ; 2EB3 ↑А ?
     BANK                      ; 2EB4 УСП ?
     CALL save_work_position   ; 2EB5 ПВ ?
-    CALL sub_2CD9             ; 2EB7 ПВ ?
+    CALL sum_b1_and_b1        ; 2EB7 ПВ ?
     ADD B5                    ; 2EB9 +В ?
     ST [$37]                  ; 2EBA ↑Я ?
     ADDK 1                    ; 2EBC +К ?
@@ -1278,18 +1335,18 @@ sub_2EAD:
     RET                       ; 2EC1 ВВ ?
 
 ; Static candidate
-sub_2EC2:
+add_cell_72_into_b3:
     ADD [$72]                 ; 2EC2 +Я ?
     ST B3                     ; 2EC4 ↑В ?
     ADDK 1                    ; 2EC5 +К ?
     ST BE                     ; 2EC6 ↑В ?
-    ADD [$78]                 ; 2EC7 +Я ?
+    ADD [workspace_offset]    ; 2EC7 +Я ?
     SUB B3                    ; 2EC9 −В ?
     RET                       ; 2ECA ВВ ?
 
-; Static candidate
-call_32F4_2ECB:
-    CALL sub_32F4             ; 2ECB ПВ ?
+; inferred · Read the program byte then store A6 at $3A
+fetch_and_save_a6:
+    CALL tape_program_previous_program_byte ; 2ECB ПВ ?
     ADD A6                    ; 2ECD +А ?
     ST [$3A]                  ; 2ECE ↑Я ?
     PAGE                      ; 2ED0 УСМ ?
@@ -1299,31 +1356,31 @@ call_32F4_2ECB:
     ST [$31]                  ; 2ED4 ↑Я ?
     BANK                      ; 2ED6 УСП ?
     CALL save_work_position   ; 2ED7 ПВ ?
-    ADD [$78]                 ; 2ED9 +Я ?
+    ADD [workspace_offset]    ; 2ED9 +Я ?
     ST A1                     ; 2EDB ↑А ?
     RET                       ; 2EDC ВВ ?
 
 ; Static candidate
-store_b5_2EDD:
+store_b5_and_clear_be:
     ST B5                     ; 2EDD ↑В ?
     ST BE                     ; 2EDE ↑В ?
     ADD A1                    ; 2EDF +А ?
     ST A0                     ; 2EE0 ↑А ?
-    CALL call_2BEB_3728       ; 2EE1 ПВ ?
+    CALL begin_read_editor_byte_and_retreat ; 2EE1 ПВ ?
     RET                       ; 2EE3 ВВ ?
 
 ; Static candidate
-sub_2EE4:
+translation_add_cell_31:
     ADD [$31]                 ; 2EE4 +Я ?
     BANK                      ; 2EE6 УСП ?
-    CALL store_b4_0DDA        ; 2EE7 ПВ ?
+    CALL save_b4_then_subk_1  ; 2EE7 ПВ ?
     ADD B4                    ; 2EE9 +В ?
     ADDK 1                    ; 2EEA +К ?
     ST [$31]                  ; 2EEB ↑Я ?
     RET                       ; 2EED ВВ ?
 
 ; Traced | reads $19 | writes $10,$25
-sub_2EEE:
+load_a1_into_b5:
     ADD A1                    ; 2EEE +А
     ST B5                     ; 2EEF ↑В
     ST [$10]                  ; 2EF0 ↑Я
@@ -1331,10 +1388,10 @@ sub_2EEE:
     .byte $25, $66, $31, $15, $1C ; 2EF3 unclassified
 
 ; Traced | reads $8A | writes $20,$8A
-sub_2EF8:
+load_1_into_b0:
     ADDK 1                    ; 2EF8 +К
     ST B0                     ; 2EF9 ↑В
-    ADD [$8A]                 ; 2EFA +Я
+    ADD [editor_flags]        ; 2EFA +Я
     ADDK.ST 2                 ; 2EFC +К↑
     ADDK 3                    ; 2EFD +К
     RET                       ; 2EFE ВВ
@@ -1343,72 +1400,73 @@ sub_2EF8:
 .org $2F00
 
 ; Traced | reads 9 addresses | writes 7 addresses
-sub_2F00:
+test_b3_w2:
     SUB B3                    ; 2F00 −В
-    BW2 branch_2F46           ; 2F01 УП2
+    BW2 add_cell_34           ; 2F01 УП2
     ADD B3                    ; 2F03 +В
     XORI $40                  ; 2F04 ДС
-    BW1 branch_2F3F           ; 2F06 УП1
+    BW1 resume_test_a3_low    ; 2F06 УП1
     ADD B3                    ; 2F08 +В
     XORI $80                  ; 2F09 ДС
-    BW1 loop_2F0F             ; 2F0B УП1
+    BW1 read_descriptor_and_test ; 2F0B УП1
     ADDK 1                    ; 2F0D +К
     ST.L A3                   ; 2F0E ↑МА
 
-loop_2F0F:
-    CALL call_2133_3C09       ; 2F0F ПВ
+; observed · Fetch a descriptor then test the high nibble of A4
+read_descriptor_and_test:
+    CALL read_destination_descriptor ; 2F0F ПВ
     SUB.H A4                  ; 2F11 −СА
-    BNW1 branch_2F25          ; 2F12 УП0
+    BNW1 begin_load_1_into_cell_7d ; 2F12 УП0
     SUB B2                    ; 2F14 −В
-    BW2 branch_2F30           ; 2F15 УП2
+    BW2 resume_sub_l_a3       ; 2F15 УП2
     SUB.L A3                  ; 2F17 −МА
-    BW1 branch_2FFD           ; 2F18 УП1
+    BW1 translation_resume_invoke_load_cell_6e_into_b2 ; 2F18 УП1
 
-loop_2F1A:
+add_l_a3:
     ADD.L A3                  ; 2F1A +МА
     ADDK 1                    ; 2F1B +К
-    BW1 branch_2F42           ; 2F1C УП1
+    BW1 st_l_a3               ; 2F1C УП1
     ADD B4                    ; 2F1E +В
     ST [$03]                  ; 2F1F ↑Я
     ADD [$37]                 ; 2F21 +Я
     ST [$02]                  ; 2F23 ↑Я
 
-branch_2F25:
-    CALL sub_2000             ; 2F25 ПВ
+begin_load_1_into_cell_7d:
+    CALL load_1_into_cell_7d  ; 2F25 ПВ
     SUB B9                    ; 2F27 −В
-    BW2 branch_2F37           ; 2F28 УП2
+    BW2 add_b3                ; 2F28 УП2
     ADDK 1                    ; 2F2A +К
     ST B2                     ; 2F2B ↑В
     ADDK 1                    ; 2F2C +К
 
-loop_2F2D:
+st_cell_04:
     ST [$04]                  ; 2F2D ↑Я
     RET                       ; 2F2F ВВ
 
-branch_2F30:
+resume_sub_l_a3:
     SUB.L A3                  ; 2F30 −МА
-    BNW1 loop_2F1A            ; 2F31 УП0
+    BNW1 add_l_a3             ; 2F31 УП0
     ADD B4                    ; 2F33 +В
     ST A0                     ; 2F34 ↑А
-    JMP loop_2F2D             ; 2F35 БП
+    JMP st_cell_04            ; 2F35 БП
 
-branch_2F37:
+add_b3:
     ADD B3                    ; 2F37 +В
     XORI $80                  ; 2F38 ДС
-    BNW1 sub_2F00             ; 2F3A УП0
+    BNW1 test_b3_w2           ; 2F3A УП0
     ST.L A3                   ; 2F3C ↑МА
-    JMP loop_2F0F             ; 2F3D БП
+    JMP read_descriptor_and_test ; 2F3D БП
 
-branch_2F3F:
+resume_test_a3_low:
     SUB.L A3                  ; 2F3F −МА
-    BW1 branch_2FFD           ; 2F40 УП1
+    BW1 translation_resume_invoke_load_cell_6e_into_b2 ; 2F40 УП1
 
-branch_2F42:
+st_l_a3:
     ST.L A3                   ; 2F42 ↑МА
-    CALL sub_24F5             ; 2F43 ПВ
+    CALL load_grammar_position ; 2F43 ПВ
     RET                       ; 2F45 ВВ
 
-branch_2F46:
+add_cell_34:
     ADD [$34]                 ; 2F46 +Я
     ST A0                     ; 2F48 ↑А
     ADD [position_page]       ; 2F49 +Я
@@ -1417,43 +1475,44 @@ branch_2F46:
     RET                       ; 2F4F ВВ
 
 ; Traced | reads 15 addresses | writes 119 addresses
-sub_2F50:
+subtract_b6_from_a2:
     ADD A2                    ; 2F50 +А
     SUB B6                    ; 2F51 −В
     SUBK 1                    ; 2F52 −К
-    BW2 branch_2F5A           ; 2F53 УП2
+    BW2 compare_and_update_nibble ; 2F53 УП2
     ADD B0                    ; 2F55 +В
     SUB BB                    ; 2F56 −В
     SUBK 1                    ; 2F57 −К
-    BNW1 branch_2F5C          ; 2F58 УП0
+    BNW1 sub_l_a3             ; 2F58 УП0
 
-branch_2F5A:
-    CALL store_7d_2001        ; 2F5A ПВ
+; observed · Check the destination then update the low nibble of A3
+compare_and_update_nibble:
+    CALL save_and_compare_destination ; 2F5A ПВ
 
-branch_2F5C:
+sub_l_a3:
     SUB.L A3                  ; 2F5C −МА
     ST.L A3                   ; 2F5D ↑МА
-    CALL sub_2A00             ; 2F5E ПВ
+    CALL compare_cursor_and_destination ; 2F5E ПВ
     ADD BB                    ; 2F60 +В
     PAGE                      ; 2F61 УСМ
     ADD B4                    ; 2F62 +В
-    CALL store_a2_3700        ; 2F63 ПВ
+    CALL store_and_restore_page ; 2F63 ПВ
     ADD A0                    ; 2F65 +А
-    CALL store_a2_3700        ; 2F66 ПВ
+    CALL store_and_restore_page ; 2F66 ПВ
     ADD [$37]                 ; 2F68 +Я
-    CALL store_a2_3700        ; 2F6A ПВ
+    CALL store_and_restore_page ; 2F6A ПВ
     ADD B9                    ; 2F6C +В
-    CALL store_a2_3700        ; 2F6D ПВ
+    CALL store_and_restore_page ; 2F6D ПВ
     ADD B3                    ; 2F6F +В
-    CALL store_a2_3700        ; 2F70 ПВ
+    CALL store_and_restore_page ; 2F70 ПВ
     ADD [$34]                 ; 2F72 +Я
-    CALL store_a2_3700        ; 2F74 ПВ
+    CALL store_and_restore_page ; 2F74 ПВ
     ADD [position_page]       ; 2F76 +Я
-    CALL store_a2_3700        ; 2F78 ПВ
+    CALL store_and_restore_page ; 2F78 ПВ
     ADD B2                    ; 2F7A +В
-    CALL store_a2_3700        ; 2F7B ПВ
+    CALL store_and_restore_page ; 2F7B ПВ
     ST [A2]                   ; 2F7D ↑(А)
-    CALL sub_350A             ; 2F7E ПВ
+    CALL advance_destination_pointer ; 2F7E ПВ
     ADD BE                    ; 2F80 +В
     ST A0                     ; 2F81 ↑А
     ADD [$56]                 ; 2F82 +Я
@@ -1463,120 +1522,120 @@ branch_2F5C:
     RET                       ; 2F89 ВВ
 
 ; Traced | reads $30
-sub_2F8A:
+select_tape_read_with_cell_30:
     ADD [$30]                 ; 2F8A +Я
-    CALL store_a2_28E4        ; 2F8C ПВ
+    CALL select_tape_read     ; 2F8C ПВ
 
-; Traced | writes $19
-sub_2F8E:
+; observed · Set A1 to $FF and read backwards
+read_last_editor_byte:
     SUBK 1                    ; 2F8E −К
     ST A1                     ; 2F8F ↑А
-    CALL sub_2BEB             ; 2F90 ПВ
+    CALL read_editor_byte_and_retreat ; 2F90 ПВ
     RET                       ; 2F92 ВВ
 
 ; Traced | reads $19
-call_27F2_2F93:
-    CALL sub_27F2             ; 2F93 ПВ
+grammar_add_16_then_add_a1:
+    CALL grammar_add_16       ; 2F93 ПВ
 
-loop_2F95:
+.add_a1:
     ADD A1                    ; 2F95 +А
     ADDK 1                    ; 2F96 +К
-    BW2 branch_2F9D           ; 2F97 УП2
-    CALL store_a5_27F5        ; 2F99 ПВ
-    JMP loop_2F95             ; 2F9B БП
+    BW2 .done                 ; 2F97 УП2
+    CALL grammar_store_a5     ; 2F99 ПВ
+    JMP .add_a1               ; 2F9B БП
 
-branch_2F9D:
+.done:
     RET                       ; 2F9D ВВ
 
 ; Traced | writes $1D
-store_a5_2F9E:
+save_a5_then_addk_3:
     ST A5                     ; 2F9E ↑А
 
 ; Traced | writes $1D
-sub_2F9F:
+translation_add_3:
     ADDK 3                    ; 2F9F +К
     ST.H A5                   ; 2FA0 ↑СА
 
 ; Traced | reads $1D
-sub_2FA1:
+load_a5_into_a5:
     ADD A5                    ; 2FA1 +А
 
-; Traced | reads $19,$1D,$2E,$78 | writes 518 addresses
-store_a5_2FA2:
+; observed · Write ACC at the address formed from BE and $78
+store_workspace_byte:
     ST A5                     ; 2FA2 ↑А
-    ADD [$78]                 ; 2FA3 +Я
+    ADD [workspace_offset]    ; 2FA3 +Я
     ST A1                     ; 2FA5 ↑А
     ADD BE                    ; 2FA6 +В
     PAGE                      ; 2FA7 УСМ
     ADD A5                    ; 2FA8 +А
     ST [A1]                   ; 2FA9 ↑(А)
-    CALL store_a5_3A5F        ; 2FAA ПВ
+    CALL retreat_workspace_pointer ; 2FAA ПВ
 
 ; Traced | reads 5 addresses
-sub_2FAC:
+subtract_a1_from_cell_72:
     ADD [$72]                 ; 2FAC +Я
     SUB A1                    ; 2FAE −А
     SUBK 1                    ; 2FAF −К
-    BW2 branch_2FD8           ; 2FB0 УП2
+    BW2 finish_load_cell_3a_into_a6 ; 2FB0 УП2
     ADD [$73]                 ; 2FB2 +Я
     SUB BE                    ; 2FB4 −В
     SUBK 1                    ; 2FB5 −К
-    BW2 branch_2FD8           ; 2FB6 УП2
+    BW2 finish_load_cell_3a_into_a6 ; 2FB6 УП2
     ADD [$56]                 ; 2FB8 +Я
     SUBK 1                    ; 2FBA −К
-    BW2 branch_2FC0           ; 2FBB УП2
-    CALL call_2DA9_3A3D       ; 2FBD ПВ
+    BW2 .add_cell_56          ; 2FBB УП2
+    CALL store_workspace_control ; 2FBD ПВ
     RET                       ; 2FBF ВВ
 
-branch_2FC0:
+.add_cell_56:
     ADD [$56]                 ; 2FC0 +Я ?
     ADDK 1                    ; 2FC2 +К ?
-    BW2 branch_2FD8           ; 2FC3 УП2 ?
+    BW2 finish_load_cell_3a_into_a6 ; 2FC3 УП2 ?
     ADD.H A4                  ; 2FC5 +СА ?
     ANDI $08                  ; 2FC6 ∧ ?
-    BW1 sub_2FD3              ; 2FC8 УП1 ?
+    BW1 load_cell_3a_into_a6  ; 2FC8 УП1 ?
 
-; Static candidate
-sub_2FCA:
+; inferred · Initialize the long digit group through the lower bank
+prepare_long_group_across_banks:
     BANK                      ; 2FCA УСП ?
-    CALL call_1C1D_17BE       ; 2FCB ПВ ?
+    CALL initialize_long_group ; 2FCB ПВ ?
 
-loop_2FCD:
-    CALL call_2FF9_3A4A       ; 2FCD ПВ ?
+.repeat:
+    CALL begin_load_08_into_bf ; 2FCD ПВ ?
     ADD BD                    ; 2FCF +В ?
     ST B4                     ; 2FD0 ↑В ?
-    JMP loop_2FCD             ; 2FD1 БП ?
+    JMP .repeat               ; 2FD1 БП ?
 
 ; Traced | reads $3A | writes $1E
-sub_2FD3:
+load_cell_3a_into_a6:
     ADD [$3A]                 ; 2FD3 +Я
     ST A6                     ; 2FD5 ↑А
-    CALL sub_3FC8             ; 2FD6 ПВ
+    CALL invoke_restore_work_position ; 2FD6 ПВ
 
-branch_2FD8:
+finish_load_cell_3a_into_a6:
     RET                       ; 2FD8 ВВ
 
 ; Traced | reads $18 | writes $0C,$0D,$0E,$0F
-sub_2FD9:
+translation_store_low_via_a0:
     ST.L [A0]                 ; 2FD9 ↑М(А)
 
 ; Traced | reads 12 addresses | writes $1D
-sub_2FDA:
+load_via_a0_into_a5:
     ADD [A0]                  ; 2FDA +(А)
     ST A5                     ; 2FDB ↑А
     ADD A5                    ; 2FDC +А
 
 ; Traced | reads $18 | writes 11 addresses
-store_a0_2FDD:
+save_via_a0_then_add_a0:
     ST [A0]                   ; 2FDD ↑(А)
     ADD A0                    ; 2FDE +А
     SUBK.ST 1                 ; 2FDF −К↑
     RET                       ; 2FE0 ВВ
 
 ; Traced | reads $1D,$23 | writes $23,$2F
-store_bf_2FE1:
+save_bf_then_read_workspace_byte:
     ST BF                     ; 2FE1 ↑В
-    CALL sub_3A57             ; 2FE2 ПВ
+    CALL read_workspace_byte  ; 2FE2 ПВ
     ADD A5                    ; 2FE4 +А
     ANDI sign_bit             ; 2FE5 ∧
     ST B3                     ; 2FE7 ↑В
@@ -1585,13 +1644,13 @@ store_bf_2FE1:
     RET                       ; 2FEA ВВ
 
 ; Traced | reads $18,$1D,$1F,$2E | writes $19,$1F,$2E
-sub_2FEB:
+load_be_into_a7:
     ADD BE                    ; 2FEB +В
     ST A7                     ; 2FEC ↑А
     ADD A5                    ; 2FED +А
     ST BE                     ; 2FEE ↑В
     BANK                      ; 2FEF УСП
-    CALL store_a0_1A50        ; 2FF0 ПВ
+    CALL binary_to_packed_decimal ; 2FF0 ПВ
     ADD A0                    ; 2FF2 +А
     ST A1                     ; 2FF3 ↑А
     ADD A7                    ; 2FF4 +А
@@ -1600,11 +1659,11 @@ sub_2FEB:
     CALL begin_long_clear     ; 2FF7 ПВ
 
 ; Traced | writes $2F
-sub_2FF9:
+load_08_into_bf:
     ADDI $08                  ; 2FF9 +С
     ST BF                     ; 2FFB ↑В
     RET                       ; 2FFC ВВ
 
-branch_2FFD:
+translation_resume_invoke_load_cell_6e_into_b2:
     BANK                      ; 2FFD УСП
-    CALL sub_1800             ; 2FFE ПВ
+    CALL invoke_load_cell_6e_into_b2 ; 2FFE ПВ

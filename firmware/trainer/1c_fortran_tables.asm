@@ -46,8 +46,8 @@
     .byte $09                 ; 1C9D unclassified
     .byte $AA, $81, $06, $66, $82 ; 1C9E lookup
 
-; Traced
-lookup_1CA3:
+; observed · Read the indexed byte on ROM page $1C
+read_translation_table_6:
     TABLE                     ; 1CA3 ТАБ
     RET                       ; 1CA4 ВВ
     .byte $06, $66, $81, $09, $00, $B2, $09, $06 ; 1CA5 lookup

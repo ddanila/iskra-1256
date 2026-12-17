@@ -3,10 +3,10 @@
 .equ copy_tail_continue, $2184
 .equ prompt_continue, $219A
 .equ edit_continue, $21A6
-.equ retained_228a, $228A
-.equ retained_2283, $2283
+.equ format_fixed_point, $228A
+.equ test_transfer_count, $2283
 .equ digit_continue, $2323
-.equ retained_2300, $2300
+.equ test_input_format_flag, $2300
 .equ magnitude_continue, $239F
 
 ; Direct RAM cells in the editor and interpreter.
@@ -40,7 +40,8 @@ exit_digit:
     RET  ; 2049 ВВ
 
 .org $204A  ; unresolved post-transfer setup
-loc_204a:
+; hypothesis · Reconstructed return with unconfirmed caller
+return_after_transfer:
     RET  ; 204A ВВ
 
 .org $204B  ; skip header to first iteration
@@ -88,7 +89,7 @@ read_binary_byte:
     CALL13   $0381  ; 2075 ПВ
 
 .org $207B  ; enter ЦИКЛ
-begin_cycle:
+interpreter_a5_low_case_08:
     JMP      enter_loop  ; 207B БП
 
 .org $207E  ; surviving 2080 completes call to 180d
@@ -132,20 +133,20 @@ tape_output:
     CALL13   $1F7E  ; 20E6 ПВ
 
 .org $20E2  ; ВВОД М, input direction at 3757
-tape_input_m:
+interpreter_a5_low_case_02:
     CALL13   $1757  ; 20E2 ПВ
 
 .org $20EA  ; direct subroutine
-direct_sub:
+interpreter_a5_low_case_06:
     BANK            ; 20EA УСП
     CALL13   $1D1B  ; 20EB ПВ
 
 .org $20ED  ; PRINT dispatch to formatter
-print_format:
+interpreter_a5_low_case_09:
     CALL13   $1416  ; 20ED ПВ
 
 .org $20EF  ; computed branch or subroutine
-computed_branch:
+interpreter_a5_low_case_0a:
     BANK            ; 20EF УСП
     CALL13   $1CDA  ; 20F0 ПВ
     BANK            ; 20F2 УСП
@@ -159,7 +160,8 @@ error_index:
 ; The second visit at 2745 precedes a mandatory comma.
 
 .org $2140
-loc_2140:
+; hypothesis · Add A0 and B1 at the reconstructed entry
+sum_cursor_offsets:
     ADD      A0          ; 2140 +А
     ADD      B1          ; 2141 +В
     XORI     $40         ; 2142 ДС
@@ -179,6 +181,7 @@ clear_workspace:
     RET             ; 2152 ВВ
 
 .org $2153  ; compare program cursors, moved out of F02/F03
+; hypothesis · Compare BD:A7 with BA:BC
 compare_cursors:
     ADD      BD       ; 2153 +В
     SUB      BA       ; 2154 −В
@@ -227,7 +230,8 @@ copy_tail:
     PAGE                         ; 217E УСМ
 
 .org $217F  ; load R6 before C7 80 CB 3B
-loc_217f:
+; hypothesis · Read B6 at the end of the reconstructed copy
+load_tail_offset:
     ADD      B6  ; 217F +В
 
 .org $21C0  ; finish line insertion and re-prompt
@@ -297,38 +301,42 @@ command_dispatch:
 ; 228A formats fixed-point values. 2E3C also handles E notation.
 
 .org $2240
-loc_2240:
-    ST       B4            ; 2240 ↑В
-    ADD.H    A4            ; 2241 +СА
-    ANDI     $04           ; 2242 ∧
-    BNW1     check_binary  ; 2244 УП0
-    ADD.H    A4            ; 2246 +СА
-    ANDI     $08           ; 2247 ∧
-    BNW1     loc_2263      ; 2249 УП0
+; hypothesis · Decode direction and format from A4
+select_transfer_format:
+    ST       B4                    ; 2240 ↑В
+    ADD.H    A4                    ; 2241 +СА
+    ANDI     $04                   ; 2242 ∧
+    BNW1     check_binary          ; 2244 УП0
+    ADD.H    A4                    ; 2246 +СА
+    ANDI     $08                   ; 2247 ∧
+    BNW1     begin_variable_input  ; 2249 УП0
 
 .org $224B
-loc_224b:
-    ADD      A6        ; 224B +А
-    SUBK.ST  1         ; 224C −К↑
-    BW2      loc_2251  ; 224D УП2
-    CALL13   $0FD3     ; 224F ПВ
+; hypothesis · Decrement A6 and branch on borrow
+decrement_format_count:
+    ADD      A6                     ; 224B +А
+    SUBK.ST  1                      ; 224C −К↑
+    BW2      select_numeric_format  ; 224D УП2
+    CALL13   $0FD3                  ; 224F ПВ
 
 .org $2251
-loc_2251:
-    CALL13   $1A26             ; 2251 ПВ
-    CALL13   $0CCA             ; 2253 ПВ
-    ADD      [pending_lines]   ; 2255 +Я
-    ST       B5                ; 2257 ↑В
-    ADD.H    A4                ; 2258 +СА
-    ANDI     $02               ; 2259 ∧
-    BW1      retained_228a     ; 225B УП1
-    ADDK     1                 ; 225D +К
-    ST       B2                ; 225E ↑В
-    CALL13   $0E3C             ; 225F ПВ
-    JMP      advance_variable  ; 2261 БП
+; hypothesis · Choose fixed or exponential formatting
+select_numeric_format:
+    CALL13   $1A26               ; 2251 ПВ
+    CALL13   $0CCA               ; 2253 ПВ
+    ADD      [pending_lines]     ; 2255 +Я
+    ST       B5                  ; 2257 ↑В
+    ADD.H    A4                  ; 2258 +СА
+    ANDI     $02                 ; 2259 ∧
+    BW1      format_fixed_point  ; 225B УП1
+    ADDK     1                   ; 225D +К
+    ST       B2                  ; 225E ↑В
+    CALL13   $0E3C               ; 225F ПВ
+    JMP      advance_variable    ; 2261 БП
 
 .org $2263
-loc_2263:
+; hypothesis · Read the input descriptor into A2
+begin_variable_input:
     CALL13   $014C            ; 2263 ПВ
     ST       A2               ; 2265 ↑А
     ADD      [pending_lines]  ; 2266 +Я
@@ -399,10 +407,10 @@ restore_workspace:
 
 .org $22E9  ; insert separator for formats 1 and 3
 format_separator:
-    ADD.H    A4             ; 22E9 +СА
-    ANDI     $01            ; 22EA ∧
-    BW1      retained_2283  ; 22EC УП1
-    JMP      separator      ; 22EE БП
+    ADD.H    A4                   ; 22E9 +СА
+    ANDI     $01                  ; 22EA ∧
+    BW1      test_transfer_count  ; 22EC УП1
+    JMP      separator            ; 22EE БП
 
 .org $22F3  ; count remaining characters for delete
 count_delete:
@@ -422,7 +430,7 @@ check_binary:
 
 .org $2340  ; advance exponent before decimal point
 advance_exponent:
-    BW2      loc_234c            ; 2340 УП2
+    BW2      increment_exponent  ; 2340 УП2
     JMP      decrement_exponent  ; 2342 БП
 
 .org $2344  ; recognize decimal point
@@ -436,7 +444,8 @@ decimal_point:
 ; the two exponent digits give 2*(5*tens)+units, negated for '-'.
 
 .org $234C
-loc_234c:
+; hypothesis · Increment B2 in the reconstructed number parser
+increment_exponent:
     ADD      B2  ; 234C +В
     ADDK.ST  1   ; 234D +К↑
 decrement_exponent:
@@ -446,13 +455,15 @@ decrement_exponent:
     BW2      digit_continue  ; 2351 УП2
 
 .org $2353
-loc_2353:
+; hypothesis · Test bit one of the format nibble
+test_exponent_format:
     ADD.H    A4                ; 2353 +СА
     ANDI     $02               ; 2354 ∧
     BW1      combine_exponent  ; 2356 УП1
 
 .org $2358
-loc_2358:
+; hypothesis · Read and scale the tens digit
+read_exponent_tens:
     CALL13   $1A57          ; 2358 ПВ
     CALL13   $08F6          ; 235A ПВ
     ST       exponent_sign  ; 235C ↑А
@@ -465,7 +476,8 @@ loc_2358:
     ST       five_tens      ; 2364 ↑А
 
 .org $2365
-loc_2365:
+; hypothesis · Combine the units digit with twice five_tens
+combine_exponent_digits:
     CALL13   $1A57             ; 2365 ПВ
     ADD.L    digit             ; 2367 +МА
     ADD      five_tens         ; 2368 +А
@@ -479,11 +491,11 @@ loc_2365:
 
 .org $2372
 combine_exponent:
-    ADD      B2             ; 2372 +В
-    ANDI     $7F            ; 2373 ∧
-    ADD      B3             ; 2375 +В
-    ST       B3             ; 2376 ↑В
-    JMP      retained_2300  ; 2377 БП
+    ADD      B2                      ; 2372 +В
+    ANDI     $7F                     ; 2373 ∧
+    ADD      B3                      ; 2375 +В
+    ST       B3                      ; 2376 ↑В
+    JMP      test_input_format_flag  ; 2377 БП
 mark_point:
     ADDK     1               ; 2379 +К
     ST.H     A2              ; 237A ↑СА
@@ -498,7 +510,8 @@ binary_magnitude:
 ; compiler cleanup (3400) before error 32, otherwise resume via 2BEB.
 
 .org $23C7
-loc_23c7:
+; hypothesis · Advance A6 and check the difference from A7
+check_next_offset:
     PAGE              ; 23C7 УСМ
     ADD      A6       ; 23C8 +А
     ADDK.ST  1        ; 23C9 +К↑

@@ -5,7 +5,19 @@ typedef struct {
   unsigned first, last, min, max;
 } semantic_event;
 
+/* Keep the first returning example for each call site and bank per session.
+ * The optional entry filter records every invocation of that entry instead. */
 typedef struct {
+  uint8_t *before;
+  unsigned caller, device, commands, last_command;
+  uint64_t start;
+} invocation;
+
+typedef struct {
+  FILE *calls;
+  bool sampled[2][16384];
+  int watch;
+  invocation active[16];
   semantic_event *events;
   size_t capacity, used;
   unsigned phase, frames[16], inputs[16];
@@ -50,8 +62,28 @@ static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned p
                           unsigned state, unsigned sp) {
   unsigned op=iskra_semantic(m->image[pc]);
   observe_event(s,pc,'P',s->phase,0,state);
+  observe_event(s,pc,'A',0,0,state&255);
   observe_event(s,pc,'B',state>>10&1,state>>8&3,semantic_state(m));
+  if (s->calls && op==I_IO) {
+    for (unsigned j=0;j<16;j++) if (s->active[j].before) {
+      s->active[j].commands++;
+      s->active[j].last_command=(m->device<<8)|(state&255);
+    }
+  }
   if (op<I_XOR) {
+    unsigned bank=m->pc>>13;
+    invocation *frame=s->active+m->sp;
+    free(frame->before);
+    *frame=(invocation){0};
+    if (s->calls && (s->watch<0 ? !s->sampled[bank][pc] : (int)m->pc==s->watch)) {
+      frame->before=malloc(m->ram_size);
+      if (!frame->before) { perror("call snapshot"); exit(2); }
+      memcpy(frame->before,m->ram,m->ram_size);
+      frame->caller=pc;
+      frame->device=m->device;
+      frame->start=m->instructions;
+    }
+
     s->frames[m->sp]=m->pc;
     s->inputs[m->sp]=state;
     s->valid[m->sp]=true;
@@ -60,6 +92,18 @@ static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned p
     unsigned entry=s->frames[sp];
     observe_event(s,entry,'I',pc,0,s->inputs[sp]);
     observe_event(s,entry,'O',pc,0,semantic_state(m));
+    invocation *f=s->active+sp;
+    if (f->before) {
+      s->sampled[entry>>13][f->caller]=true;
+      fprintf(s->calls,"%u %u %u %u %u %u %u %u %u %" PRIu64,
+        entry,f->caller,pc,s->inputs[sp],semantic_state(m),f->device,m->device,
+        f->commands,f->last_command,m->instructions-f->start);
+      for (unsigned j=0;j<m->ram_size;j++) if (f->before[j]!=m->ram[j])
+        fprintf(s->calls," %u:%u:%u",j,f->before[j],m->ram[j]);
+      fputc('\n',s->calls);
+      free(f->before);
+      f->before=NULL;
+    }
     s->valid[sp]=false;
   }
   if (op==I_IO) observe_event(s,pc,'D',m->device,state&255,m->output);
@@ -78,6 +122,8 @@ static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned p
 }
 
 static int semantic_save(semantic_log *s, const char *path) {
+  for (unsigned j=0;j<16;j++) free(s->active[j].before);
+  if (s->calls && (ferror(s->calls) || fclose(s->calls))) return 0;
   FILE *f=fopen(path,"w");
   if (!f) return 0;
   for(size_t i=0;i<s->capacity;i++) {

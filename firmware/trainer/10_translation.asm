@@ -4,13 +4,13 @@
     .byte $24, $88, $25, $84, $24, $89, $25, $85 ; 1000 unclassified
     .byte $3B                 ; 1008 unclassified
 
-; Traced | reads $2F
-case_1009:
+; observed · Add $F4 to BF and use the result as dispatch index
+dispatch_key_offset:
     ADD BF                    ; 1009 +В
     ADDI $F4                  ; 100A +С
     DISPATCH $10              ; 100C ПК
     .byte $20, $C6, $C6       ; 100E unclassified
-    .byte lo(case_10E2)       ; 1011 dispatch offsets
+    .byte lo(load_3_into_cell_60)  ; 1011 dispatch offset
     .byte $F5, $F5, $6F, $6E, $6C, $6C, $6C, $23 ; 1012 unclassified
     .byte $13, $0D, $82, $30, $0F, $0E, $24, $31 ; 101A unclassified
     .byte $69, $2D, $16, $24, $84, $C0, $24, $88 ; 1022 unclassified
@@ -36,59 +36,60 @@ case_1009:
     .byte $25, $5E, $2F, $1D, $8F, $23, $F4, $25 ; 10C2 unclassified
     .byte $60                 ; 10CA unclassified
 
-loop_10CB:
+; observed · Dispatch using the byte at $31
+dispatch_console_state:
     ADD [$31]                 ; 10CB +Я
     DISPATCH $10              ; 10CD ПК
     .byte $D3, $D3            ; 10CF unclassified
-    .byte lo(dispatch_10DF)   ; 10D1 dispatch offsets
+    .byte lo(dispatch_to_page_0f)  ; 10D1 dispatch offset
     .byte $15, $24, $5E, $68, $2D, $17, $31, $23 ; 10D2 unclassified
     .byte $2E, $00, $96, $2D, $19 ; 10DA unclassified
 
 ; Traced
-dispatch_10DF:
+dispatch_to_page_0f:
     DISPATCH $0F              ; 10DF ПК
-    .byte lo(dispatch_0F18)   ; 10E1 dispatch offsets
+    .byte lo(dispatch_to_page_15)  ; 10E1 dispatch offset
 
 ; Traced | reads $31,$55,$62 | writes $60
-case_10E2:
+load_3_into_cell_60:
     ADDK 3                    ; 10E2 +К
     ST [$60]                  ; 10E3 ↑Я
     ADD [$55]                 ; 10E5 +Я
     XORI $0F                  ; 10E7 ДС
-    BNW1 loop_10CB            ; 10E9 УП0
+    BNW1 dispatch_console_state ; 10E9 УП0
     ADD [$62]                 ; 10EB +Я
     SUBK 1                    ; 10ED −К
-    BW1 loop_10CB             ; 10EE УП1
+    BW1 dispatch_console_state ; 10EE УП1
     ADDK 3                    ; 10F0 +К
-    CALL store_b5_0C59        ; 10F1 ПВ
-    JMP loop_10CB             ; 10F3 БП
+    CALL output_control_or_character ; 10F1 ПВ
+    JMP dispatch_console_state ; 10F3 БП
     .byte $24, $31, $20, $03, $2D, $14, $30, $16 ; 10F5 unclassified
     .byte $0D, $38, $38       ; 10FD unclassified
 
 .org $1100
 
 ; Traced | reads $1F,$20,$2E | writes $1F,$20,$60
-sub_1100:
+translation_add_be:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
-    BW1 branch_1110           ; 1103 УП1
+    BW1 .st_cell_60           ; 1103 УП1
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
-    CALL call_222C_2231       ; 1108 ПВ
+    CALL load_bf_from_pointer_two ; 1108 ПВ
     ADD B0                    ; 110A +В
     ST A7                     ; 110B ↑А
     BANK                      ; 110C УСП
     CALL increment_pair_6a    ; 110D ПВ
     RET                       ; 110F ВВ
 
-branch_1110:
+.st_cell_60:
     ST [$60]                  ; 1110 ↑Я
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 
 ; Static candidate
-sub_1115:
+add_1_into_a2:
     ADDK 1                    ; 1115 +К ?
     ST A2                     ; 1116 ↑А ?
     ADD [pointer_1_high]      ; 1117 +Я ?
@@ -97,66 +98,67 @@ sub_1115:
     .byte $00                 ; 111C unclassified
 
 ; Traced | reads $2E,$2F,$58
-sub_111D:
+; observed · Check BE against three before handling the character
+test_character_class:
     ADD BE                    ; 111D +В
     XORI $03                  ; 111E ДС
-    BW1 branch_112D           ; 1120 УП1
+    BW1 .add_bf               ; 1120 УП1
     ADD BE                    ; 1122 +В
     SUBK 2                    ; 1123 −К
-    BW2 branch_1127           ; 1124 УП2
+    BW2 .add_cell_58          ; 1124 УП2
     RET                       ; 1126 ВВ ?
 
-branch_1127:
+.add_cell_58:
     ADD [$58]                 ; 1127 +Я
     XORI $02                  ; 1129 ДС
-    BNW1 branch_1130          ; 112B УП0
+    BNW1 .done                ; 112B УП0
 
-branch_112D:
+.add_bf:
     ADD BF                    ; 112D +В
-    CALL store_b6_0CAE        ; 112E ПВ
+    CALL emit_encoded_character ; 112E ПВ
 
-branch_1130:
+.done:
     RET                       ; 1130 ВВ
 
 ; Traced | reads $2E,$2F,$31,$5B | writes 10 addresses
-sub_1131:
+load_cell_31_into_be:
     ADD [$31]                 ; 1131 +Я
     ST BE                     ; 1133 ↑В
     ADD BE                    ; 1134 +В
     XORI $03                  ; 1135 ДС
-    BNW1 branch_115E          ; 1137 УП0
+    BNW1 .call                ; 1137 УП0
     BANK                      ; 1139 УСП
-    CALL sub_22B8             ; 113A ПВ
-    BW1 branch_115E           ; 113C УП1
+    CALL test_control_bit_five ; 113A ПВ
+    BW1 .call                 ; 113C УП1
     ADDI $20                  ; 113E +С ?
     ST [$3C]                  ; 1140 ↑Я ?
 
-loop_1142:
-    CALL sub_1100             ; 1142 ПВ ?
-    CALL sub_111D             ; 1144 ПВ ?
+.retry_translation_add_be:
+    CALL translation_add_be   ; 1142 ПВ ?
+    CALL test_character_class ; 1144 ПВ ?
     ADD BF                    ; 1146 +В ?
     XORI $EA                  ; 1147 ДС ?
-    BNW1 branch_1150          ; 1149 УП0 ?
+    BNW1 .add_bf              ; 1149 УП0 ?
 
-loop_114B:
+.st_cell_42:
     ST [$42]                  ; 114B ↑Я ?
-    CALL sub_12BB             ; 114D ПВ ?
+    CALL translation_add_20   ; 114D ПВ ?
     RET                       ; 114F ВВ ?
 
-branch_1150:
+.add_bf:
     ADD BF                    ; 1150 +В ?
     XORI $E8                  ; 1151 ДС ?
-    BNW1 branch_1158          ; 1153 УП0 ?
+    BNW1 .addi_5f             ; 1153 УП0 ?
     ADDK 1                    ; 1155 +К ?
-    JMP loop_114B             ; 1156 БП ?
+    JMP .st_cell_42           ; 1156 БП ?
 
-branch_1158:
+.addi_5f:
     ADDI $5F                  ; 1158 +С ?
-    CALL call_0D76_0D82       ; 115A ПВ ?
-    JMP loop_1142             ; 115C БП ?
+    CALL editor_store_ba_and_clear_a2 ; 115A ПВ ?
+    JMP .retry_translation_add_be ; 115C БП ?
 
-branch_115E:
-    CALL call_00D1_08C8       ; 115E ПВ
+.call:
+    CALL clear_digits_and_set_exponent ; 115E ПВ
     ST [$63]                  ; 1160 ↑Я
     ST B2                     ; 1162 ↑В
     ADDI $87                  ; 1163 +С
@@ -170,99 +172,99 @@ branch_115E:
     ST BC                     ; 116F ↑В
     ST BD                     ; 1170 ↑В
 
-loop_1171:
-    CALL sub_1100             ; 1171 ПВ
-    CALL sub_09B6             ; 1173 ПВ
-    BNW1 branch_117B          ; 1175 УП0
-    CALL sub_111D             ; 1177 ПВ ?
-    JMP loop_1171             ; 1179 БП ?
+.begin_translation_add_be:
+    CALL translation_add_be   ; 1171 ПВ
+    CALL compare_bf_with_20   ; 1173 ПВ
+    BNW1 .compare_bf_with_2b  ; 1175 УП0
+    CALL test_character_class ; 1177 ПВ ?
+    JMP .begin_translation_add_be ; 1179 БП ?
 
-branch_117B:
+.compare_bf_with_2b:
     ADD BF                    ; 117B +В
     XORI $2B                  ; 117C ДС
-    BW1 branch_1188           ; 117E УП1
+    BW1 .begin_compare_be_with_03 ; 117E УП1
     ADD BF                    ; 1180 +В
     XORI $2D                  ; 1181 ДС
-    BNW1 branch_118C          ; 1183 УП0
+    BNW1 .compare_bf_with_45  ; 1183 УП0
     ADDI $80                  ; 1185 +С
     ST B2                     ; 1187 ↑В
 
-branch_1188:
-    CALL sub_111D             ; 1188 ПВ
-    CALL sub_1100             ; 118A ПВ
+.begin_compare_be_with_03:
+    CALL test_character_class ; 1188 ПВ
+    CALL translation_add_be   ; 118A ПВ
 
-branch_118C:
+.compare_bf_with_45:
     ADD BF                    ; 118C +В
     XORI $45                  ; 118D ДС
-    BNW1 case_1196            ; 118F УП0
-    CALL sub_111D             ; 1191 ПВ ?
+    BNW1 compare_bf_with_2e   ; 118F УП0
+    CALL test_character_class ; 1191 ПВ ?
     DISPATCH $12              ; 1193 ПК ?
     .byte $26                 ; 1195 unclassified
 
 ; Traced | reads 8 addresses | writes 9 addresses
-case_1196:
+compare_bf_with_2e:
     ADD BF                    ; 1196 +В
     XORI $2E                  ; 1197 ДС
-    BNW1 branch_11A1          ; 1199 УП0
+    BNW1 .add_bf              ; 1199 УП0
     SUBK 1                    ; 119B −К
     ST BD                     ; 119C ↑В
-    CALL sub_111D             ; 119D ПВ
-    CALL sub_1100             ; 119F ПВ
+    CALL test_character_class ; 119D ПВ
+    CALL translation_add_be   ; 119F ПВ
 
-branch_11A1:
+.add_bf:
     ADD BF                    ; 11A1 +В
     BANK                      ; 11A2 УСП
-    CALL store_b0_20CA        ; 11A3 ПВ
-    BW2 branch_11B3           ; 11A5 УП2
+    CALL decode_digit         ; 11A3 ПВ
+    BW2 .addk_1               ; 11A5 УП2
     ADD BD                    ; 11A7 +В
     ADDK 1                    ; 11A8 +К
-    BNW1 branch_11D5          ; 11A9 УП0
+    BNW1 .dispatch_to_page_12 ; 11A9 УП0
     SUB.L A7                  ; 11AB −МА
-    BNW1 branch_11D5          ; 11AC УП0
-    CALL sub_111D             ; 11AE ПВ ?
+    BNW1 .dispatch_to_page_12 ; 11AC УП0
+    CALL test_character_class ; 11AE ПВ ?
     DISPATCH $12              ; 11B0 ПК ?
     .byte $25                 ; 11B2 unclassified
 
-branch_11B3:
+.addk_1:
     ADDK 1                    ; 11B3 +К
     ST.L A7                   ; 11B4 ↑МА
 
-loop_11B5:
-    CALL sub_111D             ; 11B5 ПВ
+.retry_compare_be_with_03:
+    CALL test_character_class ; 11B5 ПВ
     SUB.H A6                  ; 11B7 −СА
-    BNW1 branch_11C1          ; 11B8 УП0
+    BNW1 .sub_l_a6            ; 11B8 УП0
     ADD BF                    ; 11BA +В
     XORI $30                  ; 11BB ДС
-    BW1 loop_11CA             ; 11BD УП1
+    BW1 .add_bd               ; 11BD УП1
     ADDK 1                    ; 11BF +К
     ST.H A6                   ; 11C0 ↑СА
 
-branch_11C1:
+.sub_l_a6:
     SUB.L A6                  ; 11C1 −МА
-    BNW1 branch_11D8          ; 11C2 УП0
+    BNW1 .add_bb              ; 11C2 УП0
     ADD BD                    ; 11C4 +В ?
     ADDK 1                    ; 11C5 +К ?
-    BW1 branch_11CD           ; 11C6 УП1 ?
+    BW1 .begin_translation_add_be ; 11C6 УП1 ?
     ADDK 1                    ; 11C8 +К ?
     ST BD                     ; 11C9 ↑В ?
 
-loop_11CA:
+.add_bd:
     ADD BD                    ; 11CA +В
     ADD BB                    ; 11CB +В
     ST BB                     ; 11CC ↑В
 
-branch_11CD:
-    CALL sub_1100             ; 11CD ПВ
+.begin_translation_add_be:
+    CALL translation_add_be   ; 11CD ПВ
     ADD BF                    ; 11CF +В
     BANK                      ; 11D0 УСП
-    CALL store_b0_20CA        ; 11D1 ПВ
-    BW2 loop_11B5             ; 11D3 УП2
+    CALL decode_digit         ; 11D1 ПВ
+    BW2 .retry_compare_be_with_03 ; 11D3 УП2
 
-branch_11D5:
+.dispatch_to_page_12:
     DISPATCH $12              ; 11D5 ПК
-    .byte lo(case_1200)       ; 11D7 dispatch offsets
+    .byte lo(compare_bf_with_45)   ; 11D7 dispatch offset
 
-branch_11D8:
+.add_bb:
     ADD BB                    ; 11D8 +В
     ADDK.ST 1                 ; 11D9 +К↑
     ADD [$98]                 ; 11DA +Я
@@ -270,113 +272,113 @@ branch_11D8:
     ADD A0                    ; 11DD +А
     ADDI $80                  ; 11DE +С
     ST A1                     ; 11E0 ↑А
-    BW2 branch_11ED           ; 11E1 УП2
+    BW2 .add                  ; 11E1 УП2
     ADD BF                    ; 11E3 +В
     ADDI $D0                  ; 11E4 +С
     ST.L [A0]                 ; 11E6 ↑М(А)
     ADD A1                    ; 11E7 +А
     SUBK 1                    ; 11E8 −К
     ST [$98]                  ; 11E9 ↑Я
-    JMP branch_11F4           ; 11EB БП
+    JMP .add_a6               ; 11EB БП
 
-branch_11ED:
+.add:
     ADD BF                    ; 11ED +В
     ADDI $D0                  ; 11EE +С
     ST.H [A1]                 ; 11F0 ↑С(А)
     ADD A1                    ; 11F1 +А
     ST [$98]                  ; 11F2 ↑Я
 
-branch_11F4:
+.add_a6:
     ADD A6                    ; 11F4 +А
     SUBK.ST 1                 ; 11F5 −К↑
-    JMP loop_11CA             ; 11F6 БП
+    JMP .add_bd               ; 11F6 БП
     .byte $25, $5B, $11, $31, $3B, $38, $26, $3B ; 11F8 unclassified
 
 .org $1200
 
 ; Traced | reads 8 addresses | writes 5 addresses
-case_1200:
+compare_bf_with_45:
     ADD BF                    ; 1200 +В
     XORI $45                  ; 1201 ДС
-    BW1 branch_1231           ; 1203 УП1
+    BW1 begin_compare_be_with_03 ; 1203 УП1
     ADD BD                    ; 1205 +В
     ADDK 1                    ; 1206 +К
-    BW1 loop_1211             ; 1207 УП1
+    BW1 add_be                ; 1207 УП1
     ADD BF                    ; 1209 +В
     XORI $2E                  ; 120A ДС
-    BNW1 loop_1211            ; 120C УП0
+    BNW1 add_be               ; 120C УП0
     DISPATCH $11              ; 120E ПК
-    .byte lo(case_1196)       ; 1210 dispatch offsets
+    .byte lo(compare_bf_with_2e)   ; 1210 dispatch offset
 
-loop_1211:
+add_be:
     ADD BE                    ; 1211 +В
     XORI $03                  ; 1212 ДС
-    BW1 loop_121B             ; 1214 УП1
+    BW1 retry_compare_be_with_03 ; 1214 УП1
     BANK                      ; 1216 УСП
-    CALL sub_2069             ; 1217 ПВ
-    JMP branch_1277           ; 1219 БП
+    CALL retreat_pointer_two  ; 1217 ПВ
+    JMP sub_h_a6              ; 1219 БП
 
-loop_121B:
-    CALL sub_111D             ; 121B ПВ
-    CALL sub_09B6             ; 121D ПВ
-    BW1 branch_1277           ; 121F УП1
-    JMP branch_1224           ; 1221 БП ?
+retry_compare_be_with_03:
+    CALL test_character_class ; 121B ПВ
+    CALL compare_bf_with_20   ; 121D ПВ
+    BW1 sub_h_a6              ; 121F УП1
+    JMP resume_add_2_via_ladder ; 1221 БП ?
 
-loop_1223:
+translation_addk_1:
     ADDK 1                    ; 1223 +К ?
 
-branch_1224:
+resume_add_2_via_ladder:
     ADDK 1                    ; 1224 +К ?
     ADDK 1                    ; 1225 +К ?
     ADDI $47                  ; 1226 +С ?
-    CALL call_0D76_0D82       ; 1228 ПВ ?
+    CALL editor_store_ba_and_clear_a2 ; 1228 ПВ ?
 
-loop_122A:
+addi_0a:
     ADDI $0A                  ; 122A +С ?
-    CALL call_0D76_0D89       ; 122C ПВ ?
+    CALL begin_store_ba_and_clear_a2 ; 122C ПВ ?
     DISPATCH $11              ; 122E ПК ?
     .byte $5E                 ; 1230 unclassified
 
-branch_1231:
-    CALL sub_111D             ; 1231 ПВ
+begin_compare_be_with_03:
+    CALL test_character_class ; 1231 ПВ
     SUBK 1                    ; 1233 −К
     ST BD                     ; 1234 ↑В
-    CALL sub_1100             ; 1235 ПВ
+    CALL translation_add_be   ; 1235 ПВ
     ADD BF                    ; 1237 +В
     XORI $2B                  ; 1238 ДС
-    BW1 branch_1243           ; 123A УП1
+    BW1 resume_compare_be_with_03 ; 123A УП1
     ADD BF                    ; 123C +В
     XORI $2D                  ; 123D ДС
-    BNW1 branch_1247          ; 123F УП0
+    BNW1 translation_compare_be_with_03 ; 123F УП0
     ADDK 1                    ; 1241 +К
     ST.H A7                   ; 1242 ↑СА
 
-branch_1243:
-    CALL sub_111D             ; 1243 ПВ
-    CALL sub_1100             ; 1245 ПВ
+resume_compare_be_with_03:
+    CALL test_character_class ; 1243 ПВ
+    CALL translation_add_be   ; 1245 ПВ
 
-branch_1247:
-    CALL sub_111D             ; 1247 ПВ
+translation_compare_be_with_03:
+    CALL test_character_class ; 1247 ПВ
     ADD BF                    ; 1249 +В
     BANK                      ; 124A УСП
-    CALL store_b0_20CA        ; 124B ПВ
-    BW2 branch_1251           ; 124D УП2
-    JMP loop_1223             ; 124F БП ?
+    CALL decode_digit         ; 124B ПВ
+    BW2 .add_bc               ; 124D УП2
+    JMP translation_addk_1    ; 124F БП ?
 
-branch_1251:
+.add_bc:
     ADD BC                    ; 1251 +В
     ADD BF                    ; 1252 +В
     ADDI $D0                  ; 1253 +С
     ST BC                     ; 1255 ↑В
-    CALL sub_1100             ; 1256 ПВ
+    CALL translation_add_be   ; 1256 ПВ
     ADD BF                    ; 1258 +В
     BANK                      ; 1259 УСП
-    CALL store_b0_20CA        ; 125A ПВ
-    BW2 branch_1260           ; 125C УП2
-    JMP loop_1211             ; 125E БП
+    CALL decode_digit         ; 125A ПВ
+    BW2 .call                 ; 125C УП2
+    JMP add_be                ; 125E БП
 
-branch_1260:
-    CALL sub_111D             ; 1260 ПВ
+.call:
+    CALL test_character_class ; 1260 ПВ
     ADD BC                    ; 1262 +В
     ADD BC                    ; 1263 +В
     ST BC                     ; 1264 ↑В
@@ -390,103 +392,105 @@ branch_1260:
     ST BC                     ; 126D ↑В
     ADD BE                    ; 126E +В
     XORI $03                  ; 126F ДС
-    BNW1 branch_1277          ; 1271 УП0
-    CALL sub_1100             ; 1273 ПВ
-    JMP loop_121B             ; 1275 БП
+    BNW1 sub_h_a6             ; 1271 УП0
+    CALL translation_add_be   ; 1273 ПВ
+    JMP retry_compare_be_with_03 ; 1275 БП
 
-branch_1277:
+sub_h_a6:
     SUB.H A6                  ; 1277 −СА
-    BW1 branch_12A3           ; 1278 УП1
+    BW1 resume_clear_digits_and_set_exponent ; 1278 УП1
     ADD.H A7                  ; 127A +СА
     SUBK 1                    ; 127B −К
-    BNW1 branch_1280          ; 127C УП0
+    BNW1 .add_bb              ; 127C УП0
     SUB BC                    ; 127E −В
     ST BC                     ; 127F ↑В
 
-branch_1280:
+.add_bb:
     ADD BB                    ; 1280 +В
     ADD BC                    ; 1281 +В
     SUBK.ST 1                 ; 1282 −К↑
     ADD BD                    ; 1283 +В
     XORI $01                  ; 1284 ДС
-    BW1 branch_12AC           ; 1286 УП1
+    BW1 addi_4b               ; 1286 УП1
     ADD BC                    ; 1288 +В
     ANDI $C0                  ; 1289 ∧
     XORI $40                  ; 128B ДС
-    BW1 branch_12AB           ; 128D УП1
+    BW1 addk                  ; 128D УП1
     ADD BC                    ; 128F +В
     ANDI $C0                  ; 1290 ∧
     XORI $80                  ; 1292 ДС
-    BW1 branch_12A9           ; 1294 УП1
+    BW1 addi_0b               ; 1294 УП1
     SUB BD                    ; 1296 −В
-    BW2 branch_129B           ; 1297 УП2
+    BW2 .st_cell_3d           ; 1297 УП2
     ADDI $10                  ; 1299 +С
 
-branch_129B:
+.st_cell_3d:
     ST [$3D]                  ; 129B ↑Я
     ADD BC                    ; 129D +В
     ANDI $7F                  ; 129E ∧
     ADD B2                    ; 12A0 +В
     ST B2                     ; 12A1 ↑В
 
-loop_12A2:
+; observed · Shared return in the translation loop
+finish_translation_step:
     RET                       ; 12A2 ВВ
 
-branch_12A3:
-    CALL call_00D1_08C8       ; 12A3 ПВ
+resume_clear_digits_and_set_exponent:
+    CALL clear_digits_and_set_exponent ; 12A3 ПВ
     ST [$3D]                  ; 12A5 ↑Я
-    JMP loop_12A2             ; 12A7 БП
+    JMP finish_translation_step ; 12A7 БП
 
-branch_12A9:
+addi_0b:
     ADDI $0B                  ; 12A9 +С ?
 
-branch_12AB:
+addk:
     ADDK 1                    ; 12AB +К ?
 
-branch_12AC:
+addi_4b:
     ADDI $4B                  ; 12AC +С ?
     BANK                      ; 12AE УСП ?
-    CALL sub_214D             ; 12AF ПВ ?
+    CALL invoke_editor_store_ba_and_clear_a2 ; 12AF ПВ ?
     ADD BE                    ; 12B1 +В ?
     XORI $03                  ; 12B2 ДС ?
-    BW1 loop_122A             ; 12B4 УП1 ?
+    BW1 addi_0a               ; 12B4 УП1 ?
     RET                       ; 12B6 ВВ ?
 
-loop_12B7:
+repeat_select_page:
     PAGE                      ; 12B7 УСМ
     ADDK 1                    ; 12B8 +К
-    JMP branch_12F7           ; 12B9 БП
+    JMP resume_st_bd          ; 12B9 БП
 
 ; Traced
-sub_12BB:
+translation_add_20:
     ADDI $20                  ; 12BB +С
-    CALL store_b5_0C59        ; 12BD ПВ
+    CALL output_control_or_character ; 12BD ПВ
     RET                       ; 12BF ВВ
 
 ; Traced | reads $19,$20,$31,$45 | writes $20
-store_b0_12C0:
+; observed · Save B0 and check $31 and $45 before selecting the printer
+gate_printer_character:
     ST B0                     ; 12C0 ↑В
     ADD [$31]                 ; 12C1 +Я
     XORI $04                  ; 12C3 ДС
-    BNW1 branch_12D4          ; 12C5 УП0
+    BNW1 .add_b0              ; 12C5 УП0
     SUB A1                    ; 12C7 −А
-    BW1 branch_12D4           ; 12C8 УП1
+    BW1 .add_b0               ; 12C8 УП1
     ADD [$45]                 ; 12CA +Я
     XORI $06                  ; 12CC ДС
-    BNW1 branch_12D4          ; 12CE УП0
+    BNW1 .add_b0              ; 12CE УП0
     ADD B0                    ; 12D0 +В ?
-    CALL store_b0_0C18        ; 12D1 ПВ ?
+    CALL select_printer       ; 12D1 ПВ ?
     RET                       ; 12D3 ВВ ?
 
-branch_12D4:
+.add_b0:
     ADD B0                    ; 12D4 +В
-    CALL store_b6_0CAE        ; 12D5 ПВ
+    CALL emit_encoded_character ; 12D5 ПВ
     RET                       ; 12D7 ВВ
 
 ; Traced | reads 6 addresses | writes $1C,$20,$2D
-sub_12D8:
+test_bd_w1:
     SUB BD                    ; 12D8 −В
-    BW1 loop_12B7             ; 12D9 УП1
+    BW1 repeat_select_page    ; 12D9 УП1
     ADD.L [A4]                ; 12DB +М(А)
     ST B0                     ; 12DC ↑В
     ADD A4                    ; 12DD +А
@@ -494,104 +498,104 @@ sub_12D8:
     ST BD                     ; 12DF ↑В
     ST BD                     ; 12E0 ↑В
     ADD B0                    ; 12E1 +В
-    JMP branch_12F9           ; 12E2 БП
+    JMP save_b0_then_add_cell_31_with_30 ; 12E2 БП
 
 ; Traced | writes $2B
-store_bb_12E4:
+translation_store_bb:
     ST BB                     ; 12E4 ↑В
-    JMP branch_12E9           ; 12E5 БП
+    JMP load_20_into_bc       ; 12E5 БП
 
 ; Static candidate
-store_bb_12E7:
+save_bb_then_addk_4:
     ST BB                     ; 12E7 ↑В ?
     ADDK 4                    ; 12E8 +К ?
 
-branch_12E9:
+load_20_into_bc:
     ADDI $20                  ; 12E9 +С
 
 ; Traced | reads $2B,$2C | writes $2B,$2C
-store_bc_12EB:
+save_bc_then_sub_bb:
     ST BC                     ; 12EB ↑В
 
-loop_12EC:
+.sub_bb:
     SUB BB                    ; 12EC −В
-    BW2 branch_12F6           ; 12ED УП2
+    BW2 .done                 ; 12ED УП2
     ADD BC                    ; 12EF +В
-    CALL store_b0_12C0        ; 12F0 ПВ
+    CALL gate_printer_character ; 12F0 ПВ
     ADD BB                    ; 12F2 +В
     SUBK.ST 1                 ; 12F3 −К↑
-    JMP loop_12EC             ; 12F4 БП
+    JMP .sub_bb               ; 12F4 БП
 
-branch_12F6:
+.done:
     RET                       ; 12F6 ВВ
 
-branch_12F7:
+resume_st_bd:
     ST BD                     ; 12F7 ↑В
     ADD.H [A4]                ; 12F8 +С(А)
 
-branch_12F9:
+save_b0_then_add_cell_31_with_30:
     ADDI $30                  ; 12F9 +С
-    CALL store_b0_12C0        ; 12FB ПВ
+    CALL gate_printer_character ; 12FB ПВ
     RET                       ; 12FD ВВ
     .byte $26, $3B            ; 12FE unclassified
 
 .org $1300
 
 ; Traced | reads $18
-sub_1300:
+mask_a0_with_80:
     ADD A0                    ; 1300 +А
     ANDI sign_bit             ; 1301 ∧
     XORI $80                  ; 1303 ДС
-    BNW1 branch_1308          ; 1305 УП0
+    BNW1 .add_a0              ; 1305 УП0
     RET                       ; 1307 ВВ
 
-branch_1308:
+.add_a0:
     ADD A0                    ; 1308 +А
     XORI $00                  ; 1309 ДС
     RET                       ; 130B ВВ
 
 ; Traced | reads 8 addresses | writes $18,$1A,$1E,$1F
-sub_130C:
+test_a3_w1:
     SUB A3                    ; 130C −А
-    BW1 branch_1313           ; 130D УП1
+    BW1 .add_cell_5b          ; 130D УП1
     ADDI $2D                  ; 130F +С ?
-    CALL store_b0_12C0        ; 1311 ПВ ?
+    CALL gate_printer_character ; 1311 ПВ ?
 
-branch_1313:
+.add_cell_5b:
     ADD [$5B]                 ; 1313 +Я
     SUBK 1                    ; 1315 −К
     SUB BA                    ; 1316 −В
-    BW2 branch_131D           ; 1317 УП2
+    BW2 .add_a0               ; 1317 УП2
     ADD [$5B]                 ; 1319 +Я
     ST A2                     ; 131B ↑А
     RET                       ; 131C ВВ
 
-branch_131D:
+.add_a0:
     ADD A0                    ; 131D +А
     ST A6                     ; 131E ↑А
     ADD BA                    ; 131F +В
-    JMP branch_13F2           ; 1320 БП
+    JMP resume_st_a7          ; 1320 БП
 
 ; Traced | reads $3C,$3D
-sub_1322:
+translation_add_cell_3c:
     ADD [$3C]                 ; 1322 +Я
     XORI $00                  ; 1324 ДС
-    BW1 branch_1333           ; 1326 УП1
+    BW1 .add_cell_3d          ; 1326 УП1
     ADD [$42]                 ; 1328 +Я ?
     SUBK 1                    ; 132A −К ?
-    BW2 branch_132E           ; 132B УП2 ?
+    BW2 .addi_e8              ; 132B УП2 ?
     ADDK 2                    ; 132D +К ?
 
-branch_132E:
+.addi_e8:
     ADDI $E8                  ; 132E +С ?
-    CALL store_b6_0CAE        ; 1330 ПВ ?
+    CALL emit_encoded_character ; 1330 ПВ ?
     RET                       ; 1332 ВВ ?
 
-branch_1333:
+.add_cell_3d:
     ADD [$3D]                 ; 1333 +Я
 
 ; Traced | reads 10 addresses | writes 10 addresses
-store_a5_1335:
+save_a5_and_copy_b2_to_a0:
     ST A5                     ; 1335 ↑А
     ADD B2                    ; 1336 +В
     ST A0                     ; 1337 ↑А
@@ -600,177 +604,178 @@ store_a5_1335:
     ADD [$4B]                 ; 133B +Я
     ST A2                     ; 133D ↑А
     SUB A1                    ; 133E −А
-    BW2 branch_135B           ; 133F УП2
+    BW2 resume_compare_b2_with_40 ; 133F УП2
     SUB A5                    ; 1341 −А
-    BW2 branch_135B           ; 1342 УП2
+    BW2 resume_compare_b2_with_40 ; 1342 УП2
     ADD [$3F]                 ; 1344 +Я
     SUBK 1                    ; 1346 −К
-    BNW1 branch_134E          ; 1347 УП0
+    BNW1 .add_cell_3f         ; 1347 УП0
     ADDI $06                  ; 1349 +С
     SUB A2                    ; 134B −А
-    BW2 loop_1357             ; 134C УП2
+    BW2 add_a2                ; 134C УП2
 
-branch_134E:
+.add_cell_3f:
     ADD [$3F]                 ; 134E +Я
     SUBK 1                    ; 1350 −К
-    BW1 branch_135B           ; 1351 УП1
+    BW1 resume_compare_b2_with_40 ; 1351 УП1
     ADD A2                    ; 1353 +А
     SUBK 3                    ; 1354 −К
-    BW2 branch_135B           ; 1355 УП2
+    BW2 resume_compare_b2_with_40 ; 1355 УП2
 
-loop_1357:
+add_a2:
     ADD A2                    ; 1357 +А ?
 
-loop_1358:
-    CALL store_bb_12E7        ; 1358 ПВ ?
+resume_save_bb_then_addk_4:
+    CALL save_bb_then_addk_4  ; 1358 ПВ ?
 
-loop_135A:
+; observed · Return to the translator caller
+finish_translation_test:
     RET                       ; 135A ВВ
 
-branch_135B:
-    CALL sub_0995             ; 135B ПВ
-    BW1 branch_1368           ; 135D УП1
+resume_compare_b2_with_40:
+    CALL compare_b2_with_40   ; 135B ПВ
+    BW1 .sub_a5               ; 135D УП1
     ADD A0                    ; 135F +А
     ANDI $40                  ; 1360 ∧
-    BW1 branch_1382           ; 1362 УП1
+    BW1 .add_a0               ; 1362 УП1
     ADD A5                    ; 1364 +А
     SUBK 1                    ; 1365 −К
-    BW2 branch_1382           ; 1366 УП2
+    BW2 .add_a0               ; 1366 УП2
 
-branch_1368:
+.sub_a5:
     SUB A5                    ; 1368 −А ?
-    BW2 branch_1379           ; 1369 УП2 ?
+    BW2 .sub_a1               ; 1369 УП2 ?
     SUB A1                    ; 136B −А ?
-    BW2 branch_1372           ; 136C УП2 ?
+    BW2 .translation_add_30   ; 136C УП2 ?
     ADD A2                    ; 136E +А ?
     SUBK 3                    ; 136F −К ?
-    CALL store_bb_12E4        ; 1370 ПВ ?
+    CALL translation_store_bb ; 1370 ПВ ?
 
-branch_1372:
-    CALL sub_13E7             ; 1372 ПВ ?
+.translation_add_30:
+    CALL translation_add_30   ; 1372 ПВ ?
 
-loop_1374:
+.addi_30:
     ADDI $30                  ; 1374 +С ?
-    CALL store_b0_12C0        ; 1376 ПВ ?
+    CALL gate_printer_character ; 1376 ПВ ?
     RET                       ; 1378 ВВ ?
 
-branch_1379:
+.sub_a1:
     SUB A1                    ; 1379 −А ?
-    BW2 loop_1374             ; 137A УП2 ?
+    BW2 .addi_30              ; 137A УП2 ?
     ADD A2                    ; 137C +А ?
     SUBK 1                    ; 137D −К ?
-    CALL store_bb_12E4        ; 137E ПВ ?
-    JMP loop_1374             ; 1380 БП ?
+    CALL translation_store_bb ; 137E ПВ ?
+    JMP .addi_30              ; 1380 БП ?
 
-branch_1382:
+.add_a0:
     ADD A0                    ; 1382 +А
     ANDI sign_bit             ; 1383 ∧
-    BW1 branch_1388           ; 1385 УП1
+    BW1 .st_a3                ; 1385 УП1
     ADDK 1                    ; 1387 +К ?
 
-branch_1388:
+.st_a3:
     ST A3                     ; 1388 ↑А
     ADD A0                    ; 1389 +А
     ANDI $7F                  ; 138A ∧
     ST A0                     ; 138C ↑А
     ADD A0                    ; 138D +А
     ANDI $40                  ; 138E ∧
-    BW1 branch_1396           ; 1390 УП1
+    BW1 .increment_a0         ; 1390 УП1
     ADD A0                    ; 1392 +А
     ORI $80                   ; 1393 ∨
     ST A0                     ; 1395 ↑А
 
-branch_1396:
+.increment_a0:
     ADD A0                    ; 1396 +А
     ADDK.ST 1                 ; 1397 +К↑
     SUB A1                    ; 1398 −А
-    BW2 branch_13B1           ; 1399 УП2
+    BW2 .add_a5               ; 1399 УП2
     ADD [$3F]                 ; 139B +Я
     SUBK 1                    ; 139D −К
-    BNW1 branch_13A4          ; 139E УП0
+    BNW1 .sub                 ; 139E УП0
     ADD A5                    ; 13A0 +А
     SUBK 1                    ; 13A1 −К
-    BW2 branch_13B1           ; 13A2 УП2
+    BW2 .add_a5               ; 13A2 УП2
 
-branch_13A4:
+.sub:
     SUB A5                    ; 13A4 −А
-    BW2 branch_13A8           ; 13A5 УП2
+    BW2 .subtract_a3_from_a2  ; 13A5 УП2
     SUBK 1                    ; 13A7 −К
 
-branch_13A8:
+.subtract_a3_from_a2:
     ADD A2                    ; 13A8 +А
     SUB A3                    ; 13A9 −А
     SUB A0                    ; 13AA −А
-    BW2 branch_13B1           ; 13AB УП2
+    BW2 .add_a5               ; 13AB УП2
     ADD.H A0                  ; 13AD +СА
     ADDK 4                    ; 13AE +К
-    BNW1 loop_1357            ; 13AF УП0
+    BNW1 add_a2               ; 13AF УП0
 
-branch_13B1:
+.add_a5:
     ADD A5                    ; 13B1 +А
     SUBK 1                    ; 13B2 −К
-    BW2 branch_13DA           ; 13B3 УП2
+    BW2 st_a6                 ; 13B3 УП2
     ADD [$5B]                 ; 13B5 +Я
     SUB A0                    ; 13B7 −А
-    BW2 branch_13BE           ; 13B8 УП2
+    BW2 resume_sub_a1         ; 13B8 УП2
     ADD [$5B]                 ; 13BA +Я ?
-    JMP loop_1358             ; 13BC БП ?
+    JMP resume_save_bb_then_addk_4 ; 13BC БП ?
 
-branch_13BE:
+resume_sub_a1:
     SUB A1                    ; 13BE −А
-    BW2 branch_13C6           ; 13BF УП2
+    BW2 .sub_a3               ; 13BF УП2
     ADD A2                    ; 13C1 +А ?
     SUB A3                    ; 13C2 −А ?
     SUB A0                    ; 13C3 −А ?
-    CALL store_bb_12E4        ; 13C4 ПВ ?
+    CALL translation_store_bb ; 13C4 ПВ ?
 
-branch_13C6:
+.sub_a3:
     SUB A3                    ; 13C6 −А
-    BW1 branch_13CD           ; 13C7 УП1
+    BW1 .addi_07              ; 13C7 УП1
     ADDI $2D                  ; 13C9 +С ?
-    CALL store_b0_12C0        ; 13CB ПВ ?
+    CALL gate_printer_character ; 13CB ПВ ?
 
-branch_13CD:
+.addi_07:
     ADDI $07                  ; 13CD +С
     ST A4                     ; 13CF ↑А
     ST BD                     ; 13D0 ↑В
 
-loop_13D1:
+.sub_a0:
     SUB A0                    ; 13D1 −А
-    BW2 loop_135A             ; 13D2 УП2
-    CALL sub_12D8             ; 13D4 ПВ
+    BW2 finish_translation_test ; 13D2 УП2
+    CALL test_bd_w1           ; 13D4 ПВ
     ADD A0                    ; 13D6 +А
     SUBK.ST 1                 ; 13D7 −К↑
-    JMP loop_13D1             ; 13D8 БП
+    JMP .sub_a0               ; 13D8 БП
 
-branch_13DA:
+st_a6:
     ST A6                     ; 13DA ↑А
     ADDI $10                  ; 13DB +С
     ST A7                     ; 13DD ↑А
     BANK                      ; 13DE УСП
-    CALL sub_296E             ; 13DF ПВ
+    CALL load_08_into_b0      ; 13DF ПВ
     ADD B2                    ; 13E1 +В
     ST [$65]                  ; 13E2 ↑Я
     DISPATCH $14              ; 13E4 ПК
-    .byte lo(case_1406)       ; 13E6 dispatch offsets
+    .byte lo(translation_case_00)  ; 13E6 dispatch offset
 
 ; Traced
-sub_13E7:
+translation_add_30:
     ADDI $30                  ; 13E7 +С
-    CALL store_b0_12C0        ; 13E9 ПВ
+    CALL gate_printer_character ; 13E9 ПВ
 
 ; Traced | writes $1B
-sub_13EB:
+translation_add_2e:
     ADDI $2E                  ; 13EB +С
-    CALL store_b0_12C0        ; 13ED ПВ
+    CALL gate_printer_character ; 13ED ПВ
     ADDK 1                    ; 13EF +К
     ST A3                     ; 13F0 ↑А
     RET                       ; 13F1 ВВ
 
-branch_13F2:
+resume_st_a7:
     ST A7                     ; 13F2 ↑А
     ADD BA                    ; 13F3 +В
-    CALL call_08F5_0955       ; 13F4 ПВ
+    CALL begin_arithmetic_save_a2_then_add_a2 ; 13F4 ПВ
     ADD [$65]                 ; 13F6 +Я
     ADD B2                    ; 13F8 +В
     ANDI $01                  ; 13F9 ∧
@@ -783,19 +788,19 @@ branch_13F2:
 .org $1400
 
 ; Traced | writes $2B
-store_bb_1400:
+save_bb_then_addi_30:
     ST BB                     ; 1400 ↑В
     ADDI $30                  ; 1401 +С
-    CALL store_bc_12EB        ; 1403 ПВ
+    CALL save_bc_then_sub_bb  ; 1403 ПВ
     RET                       ; 1405 ВВ
 
 ; Traced | reads 11 addresses | writes 10 addresses
-case_1406:
+translation_case_00:
     SUB A1                    ; 1406 −А
-    BW2 branch_148D           ; 1407 УП2
+    BW2 .add_cell_31          ; 1407 УП2
     ADD [$3F]                 ; 1409 +Я
     SUBK 1                    ; 140B −К
-    BNW1 branch_14A2          ; 140C УП0
+    BNW1 .resume_mask_a0_with_80 ; 140C УП0
     ADDI $06                  ; 140E +С
     ADD A3                    ; 1410 +А
     ADD [$4C]                 ; 1411 +Я
@@ -803,186 +808,186 @@ case_1406:
     ADD A2                    ; 1414 +А
     SUB B0                    ; 1415 −В
     ST B0                     ; 1416 ↑В
-    BW2 branch_1420           ; 1417 УП2
+    BW2 .add_b0               ; 1417 УП2
     ADD A2                    ; 1419 +А ?
     SUB A3                    ; 141A −А ?
     SUBK 3                    ; 141B −К ?
     SUBK 3                    ; 141C −К ?
     ST BA                     ; 141D ↑В ?
-    JMP branch_1426           ; 141E БП ?
+    JMP .begin_test_a3_w1     ; 141E БП ?
 
-branch_1420:
+.add_b0:
     ADD B0                    ; 1420 +В
-    CALL store_bb_12E4        ; 1421 ПВ
+    CALL translation_store_bb ; 1421 ПВ
     ADD [$4C]                 ; 1423 +Я
     ST BA                     ; 1425 ↑В
 
-branch_1426:
-    CALL sub_130C             ; 1426 ПВ
+.begin_test_a3_w1:
+    CALL test_a3_w1           ; 1426 ПВ
 
-loop_1428:
-    CALL sub_13E7             ; 1428 ПВ
+.retry_translation_add_30:
+    CALL translation_add_30   ; 1428 ПВ
     ADD BA                    ; 142A +В
     XORI $00                  ; 142B ДС
-    BW1 branch_1457           ; 142D УП1
+    BW1 .sub_a1               ; 142D УП1
 
-loop_142F:
+.addi_07:
     ADDI $07                  ; 142F +С
     ST A4                     ; 1431 ↑А
     ST BD                     ; 1432 ↑В
 
-loop_1433:
-    CALL sub_12D8             ; 1433 ПВ
+.retry_test_bd_w1:
+    CALL test_bd_w1           ; 1433 ПВ
     ADD A3                    ; 1435 +А
     SUBK 1                    ; 1436 −К
-    BW1 branch_1441           ; 1437 УП1
+    BW1 .add_ba               ; 1437 УП1
     ADD A0                    ; 1439 +А
     SUBK.ST 1                 ; 143A −К↑
     ADD A0                    ; 143B +А
     SUBK 1                    ; 143C −К
-    BW2 branch_1441           ; 143D УП2
-    CALL sub_13EB             ; 143F ПВ
+    BW2 .add_ba               ; 143D УП2
+    CALL translation_add_2e   ; 143F ПВ
 
-branch_1441:
+.add_ba:
     ADD BA                    ; 1441 +В
     SUBK.ST 1                 ; 1442 −К↑
     ADD A2                    ; 1443 +А
     SUBK.ST 1                 ; 1444 −К↑
     ADD BA                    ; 1445 +В
     XORI $00                  ; 1446 ДС
-    BW1 branch_1457           ; 1448 УП1
+    BW1 .sub_a1               ; 1448 УП1
     ADD A2                    ; 144A +А
     SUBK 1                    ; 144B −К
-    BW2 loop_1433             ; 144C УП2
+    BW2 .retry_test_bd_w1     ; 144C УП2
     ADD BA                    ; 144E +В
-    CALL store_bb_1400        ; 144F ПВ
+    CALL save_bb_then_addi_30 ; 144F ПВ
     SUB A3                    ; 1451 −А
-    BNW1 branch_1457          ; 1452 УП0
+    BNW1 .sub_a1              ; 1452 УП0
     ADD A0                    ; 1454 +А
     SUB BA                    ; 1455 −В
     ST A0                     ; 1456 ↑А
 
-branch_1457:
+.sub_a1:
     SUB A1                    ; 1457 −А
-    BW2 branch_145F           ; 1458 УП2
+    BW2 .sub_a0               ; 1458 УП2
     ADD [$3F]                 ; 145A +Я
     SUBK 1                    ; 145C −К
-    BW1 branch_1462           ; 145D УП1
+    BW1 .addi_45              ; 145D УП1
 
-branch_145F:
+.sub_a0:
     SUB A0                    ; 145F −А
-    BW2 loop_1482             ; 1460 УП2
+    BW2 .addi_10              ; 1460 УП2
 
-branch_1462:
+.addi_45:
     ADDI $45                  ; 1462 +С
-    CALL store_b0_12C0        ; 1464 ПВ
+    CALL gate_printer_character ; 1464 ПВ
     ADD.H A0                  ; 1466 +СА
     ADDK 4                    ; 1467 +К
-    BNW1 branch_1470          ; 1468 УП0
+    BNW1 .addi_2b             ; 1468 УП0
     SUB A0                    ; 146A −А ?
     ST A0                     ; 146B ↑А ?
     ADDI $2D                  ; 146C +С ?
-    JMP branch_1472           ; 146E БП ?
+    JMP .save_b0_then_add_cell_31 ; 146E БП ?
 
-branch_1470:
+.addi_2b:
     ADDI $2B                  ; 1470 +С
 
-branch_1472:
-    CALL store_b0_12C0        ; 1472 ПВ
+.save_b0_then_add_cell_31:
+    CALL gate_printer_character ; 1472 ПВ
     ADD A0                    ; 1474 +А
     ST A2                     ; 1475 ↑А
-    CALL sub_00AF             ; 1476 ПВ
+    CALL mask_a2_with_f8      ; 1476 ПВ
     ADD.H A2                  ; 1478 +СА
     ADDI $30                  ; 1479 +С
-    CALL store_b0_12C0        ; 147B ПВ
+    CALL gate_printer_character ; 147B ПВ
     ADD.L A2                  ; 147D +МА
     ADDI $30                  ; 147E +С
-    CALL store_b0_12C0        ; 1480 ПВ
+    CALL gate_printer_character ; 1480 ПВ
 
-loop_1482:
+.addi_10:
     ADDI $10                  ; 1482 +С
     ST A6                     ; 1484 ↑А
     ST A7                     ; 1485 ↑А
     BANK                      ; 1486 УСП
-    CALL sub_296E             ; 1487 ПВ
+    CALL load_08_into_b0      ; 1487 ПВ
     ADD [$65]                 ; 1489 +Я
     ST B2                     ; 148B ↑В
     RET                       ; 148C ВВ
 
-branch_148D:
+.add_cell_31:
     ADD [$31]                 ; 148D +Я
     XORI $04                  ; 148F ДС
-    BW1 branch_1496           ; 1491 УП1
+    BW1 .add_cell_5b          ; 1491 УП1
     ADDK 3                    ; 1493 +К ?
-    JMP branch_1498           ; 1494 БП ?
+    JMP .st_ba                ; 1494 БП ?
 
-branch_1496:
+.add_cell_5b:
     ADD [$5B]                 ; 1496 +Я
 
-branch_1498:
+.st_ba:
     ST BA                     ; 1498 ↑В
-    CALL sub_130C             ; 1499 ПВ
-    CALL sub_1300             ; 149B ПВ
-    BW1 loop_1428             ; 149D УП1
+    CALL test_a3_w1           ; 1499 ПВ
+    CALL mask_a0_with_80      ; 149B ПВ
+    BW1 .retry_translation_add_30 ; 149D УП1
 
-loop_149F:
+.st_a3:
     ST A3                     ; 149F ↑А
-    JMP loop_142F             ; 14A0 БП
+    JMP .addi_07              ; 14A0 БП
 
-branch_14A2:
-    CALL sub_1300             ; 14A2 ПВ
-    BW1 branch_14A9           ; 14A4 УП1
+.resume_mask_a0_with_80:
+    CALL mask_a0_with_80      ; 14A2 ПВ
+    BW1 .addk_1               ; 14A4 УП1
     ADD A0                    ; 14A6 +А
-    JMP branch_14AA           ; 14A7 БП
+    JMP .add_cell_4c          ; 14A7 БП
 
-branch_14A9:
+.addk_1:
     ADDK 1                    ; 14A9 +К
 
-branch_14AA:
+.add_cell_4c:
     ADD [$4C]                 ; 14AA +Я
     ADD A3                    ; 14AC +А
     ADDK 1                    ; 14AD +К
     ST BA                     ; 14AE ↑В
     ADD A2                    ; 14AF +А
     SUB BA                    ; 14B0 −В
-    BW2 branch_14B7           ; 14B1 УП2
+    BW2 .add_a2               ; 14B1 УП2
     ADD A2                    ; 14B3 +А ?
     ST BA                     ; 14B4 ↑В ?
-    JMP branch_14BB           ; 14B5 БП ?
+    JMP .subtract_a3_from_ba  ; 14B5 БП ?
 
-branch_14B7:
+.add_a2:
     ADD A2                    ; 14B7 +А
     SUB BA                    ; 14B8 −В
-    CALL store_bb_12E4        ; 14B9 ПВ
+    CALL translation_store_bb ; 14B9 ПВ
 
-branch_14BB:
+.subtract_a3_from_ba:
     ADD BA                    ; 14BB +В
     SUB A3                    ; 14BC −А
     SUBK 1                    ; 14BD −К
     ST BA                     ; 14BE ↑В
-    CALL sub_130C             ; 14BF ПВ
-    CALL sub_1300             ; 14C1 ПВ
-    BNW1 loop_149F            ; 14C3 УП0
-    CALL sub_13E7             ; 14C5 ПВ
+    CALL test_a3_w1           ; 14BF ПВ
+    CALL mask_a0_with_80      ; 14C1 ПВ
+    BNW1 .st_a3               ; 14C3 УП0
+    CALL translation_add_30   ; 14C5 ПВ
     ADD BA                    ; 14C7 +В
     SUBK.ST 1                 ; 14C8 −К↑
     SUB BA                    ; 14C9 −В
-    BW2 loop_1482             ; 14CA УП2
+    BW2 .addi_10              ; 14CA УП2
     SUB A0                    ; 14CC −А
     SUB BA                    ; 14CD −В
-    BW2 branch_14D9           ; 14CE УП2
+    BW2 .add                  ; 14CE УП2
     SUB A0                    ; 14D0 −А
-    CALL store_bb_1400        ; 14D1 ПВ
+    CALL save_bb_then_addi_30 ; 14D1 ПВ
     ADD BA                    ; 14D3 +В
     ADD A0                    ; 14D4 +А
     ST BA                     ; 14D5 ↑В
     ST A0                     ; 14D6 ↑А
-    JMP loop_142F             ; 14D7 БП
+    JMP .addi_07              ; 14D7 БП
 
-branch_14D9:
+.add:
     ADD BA                    ; 14D9 +В ?
-    CALL store_bb_1400        ; 14DA ПВ ?
-    JMP loop_1482             ; 14DC БП ?
+    CALL save_bb_then_addi_30 ; 14DA ПВ ?
+    JMP .addi_10              ; 14DC БП ?
     .byte $F4, $F5, $F6, $F7, $B4, $75, $68, $2E ; 14DE unclassified
     .byte $E8, $3B, $22, $00, $22, $00, $B7, $5C ; 14E6 unclassified
     .byte $2E, $F2, $2F, $E8, $B6, $5C, $2E, $F8 ; 14EE unclassified
@@ -1022,24 +1027,25 @@ branch_14D9:
     .byte $38, $38, $38, $0C, $50, $30, $0F, $10 ; 15E8 unclassified
 
 ; Traced | reads $31
-case_15F0:
+dispatch_by_cell_31:
     ADD [$31]                 ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
-    .byte lo(dispatch_15FA)   ; 15F4 dispatch offsets
+    .byte lo(translation_cell_31_case_00) ; 15F4 dispatch offset
     .byte $FA                 ; 15F5 unclassified
-    .byte lo(dispatch_15FD), lo(return_15F9) ; 15F6 dispatch offsets
+    .byte lo(translation_cell_31_case_02) ; 15F6 dispatch offset
+    .byte lo(return_to_caller)     ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
 ; Traced
-return_15F9:
+return_to_caller:
     RET                       ; 15F9 ВВ
 
 ; Traced
-dispatch_15FA:
+translation_cell_31_case_00:
     DISPATCH $25              ; 15FA ПК
-    .byte lo(case_25A5)       ; 15FC dispatch offsets
+    .byte lo(compare_cell_60_with_1) ; 15FC dispatch offset
 
 ; Traced
-dispatch_15FD:
+translation_cell_31_case_02:
     DISPATCH $29              ; 15FD ПК
-    .byte lo(call_222C_290A)  ; 15FF dispatch offsets
+    .byte lo(read_pointer_two_then_copy_acc_to_bf) ; 15FF dispatch offset

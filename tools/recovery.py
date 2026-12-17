@@ -10,6 +10,7 @@ from . import assembler as asm
 from .firmware_trace import IMAGES, OUT
 from .functional import fragments
 from .functional import image as p7
+from .semantic_review import check_boundaries, review
 from .trainer import upper_rom
 
 ROOT = asm.ROOT
@@ -246,6 +247,7 @@ def assemble(image):
     expected = {int(i): x for i, x in result["expected"].items()}
     if expected != ({0x2080: 13, 0x2280: 31} if image == "p7" else {}):
         raise ValueError("unexpected retained operands")
+    check_boundaries(image, result)
     kinds = bytearray(result["kind"])
     for i, x in expected.items():
         if rom[i] != x or kinds[i] != 2:
@@ -390,6 +392,7 @@ def analyze(image):
             for addr, expected in [(0x32F4, "mul"), (0x38FA, "div")]:
                 if [n for n in operators if hits(addr, lang + n)] != [expected]:
                     raise ValueError("trainer arithmetic")
+    review(d, index)
     save(OUT / (image + ".json"), index)
     print(
         image,
@@ -413,6 +416,8 @@ def analyze(image):
                 f"\n## {hx(pc)} {r['name']}\n\n{r['evidence']} · {r['kind']} · {len(r['hits'])} sessions · {r['completed']} returns\n",
                 file=f,
             )
+            if r["contract"]:
+                print(r["contract"], "\n", file=f)
             for key in ["sources", "calls", "exits", "returns"]:
                 print("-", key, ", ".join(map(hx, r[key])) or "—", file=f)
             for key in ["reads", "writes", "devices", "tables"]:

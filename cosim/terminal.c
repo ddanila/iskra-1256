@@ -135,7 +135,18 @@ int main(int argc, char **argv) {
   static unsigned char seen[256][256];
   iskra_observation obs;
   const char *semantic=getenv("ISKRA_SEMANTIC");
-  semantic_log log={0};
+  semantic_log log={.watch=-1};
+  if (semantic && getenv("ISKRA_INVOCATIONS")) {
+    const char *entry=getenv("ISKRA_WATCH_ENTRY");
+    if (entry) {
+      char *end;
+      long value=strtol(entry,&end,16);
+      if (end==entry || *end || value<0 || value>=16384) return 2;
+      log.watch=(int)value;
+    }
+    log.calls=fopen(getenv("ISKRA_INVOCATIONS"),"w");
+    if (!log.calls) return 2;
+  }
   if(vectors || semantic) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;

@@ -18,99 +18,99 @@
     .byte $4B, $54, $28, $0C, $18 ; 0370 lookup
 
 ; Traced | reads $24 | writes $1D
-lookup_0375:
+editor_add_b4:
     ADD B4                    ; 0375 +В
     TABLE                     ; 0376 ТАБ
     ST A5                     ; 0377 ↑А
     RET                       ; 0378 ВВ
     .byte $6C, $23, $7F       ; 0379 unclassified
 
-; Traced
-sub_037C:
+; observed · Supply code $1E to the editor
+process_code_1e:
     ADDI $1E                  ; 037C +С
-    CALL store_a5_04CE        ; 037E ПВ
+    CALL process_editor_byte  ; 037E ПВ
     RET                       ; 0380 ВВ
 
 ; Traced | reads $1A,$1B | writes $1A,$1B
-sub_0381:
+editor_add_high_a2:
     ADD.H A2                  ; 0381 +СА
     ADDI $3C                  ; 0382 +С
-    CALL lookup_0662          ; 0384 ПВ
+    CALL process_table_character ; 0384 ПВ
     ADD.H A2                  ; 0386 +СА
     ST.L A3                   ; 0387 ↑МА
     ADD.L A2                  ; 0388 +МА
     ST A2                     ; 0389 ↑А
     ADD.L A3                  ; 038A +МА
     XORI $08                  ; 038B ДС
-    BNW1 branch_0393          ; 038D УП0
+    BNW1 .add_l_a3            ; 038D УП0
     ADD A2                    ; 038F +А
     ADDI $10                  ; 0390 +С
     ST A2                     ; 0392 ↑А
 
-branch_0393:
+.add_l_a3:
     ADD.L A3                  ; 0393 +МА
     ADDI $07                  ; 0394 +С
-    BNW1 branch_039D          ; 0396 УП0
+    BNW1 .invoke_begin_mask_a2_with_f8 ; 0396 УП0
     ADD.L A3                  ; 0398 +МА
     ADDI $52                  ; 0399 +С
-    CALL lookup_0662          ; 039B ПВ
+    CALL process_table_character ; 039B ПВ
 
-branch_039D:
-    CALL call_1321_1C73       ; 039D ПВ
+.invoke_begin_mask_a2_with_f8:
+    CALL begin_mask_a2_with_f8 ; 039D ПВ
     RET                       ; 039F ВВ
 
 ; Traced | reads 4109 addresses | writes $19,$24,$25,$2E
-sub_03A0:
+editor_add_b2:
     ADD B2                    ; 03A0 +В
     PAGE                      ; 03A1 УСМ
     ADD [A0]                  ; 03A2 +(А)
     ST A1                     ; 03A3 ↑А
 
-loop_03A4:
+select_page_from_b3:
     ADD B3                    ; 03A4 +В
     PAGE                      ; 03A5 УСМ
     ADD [A2]                  ; 03A6 +(А)
     ST B4                     ; 03A7 ↑В
 
-loop_03A8:
+compare_b4_with_a1:
     ADD B4                    ; 03A8 +В
     SUB A1                    ; 03A9 −А
-    BW2 branch_03AF           ; 03AA УП2
+    BW2 .add_a1               ; 03AA УП2
     ST A1                     ; 03AC ↑А
     ADDK.ST 1                 ; 03AD +К↑
     RET                       ; 03AE ВВ
 
-branch_03AF:
+.add_a1:
     ADD A1                    ; 03AF +А
     SUB B4                    ; 03B0 −В
     SUBK 1                    ; 03B1 −К
-    BW2 loop_03DB             ; 03B2 УП2
+    BW2 store_a1_and_return   ; 03B2 УП2
     ADD BE                    ; 03B4 +В
     SUBK.ST 1                 ; 03B5 −К↑
     ADD B5                    ; 03B6 +В
     SUBK.ST 1                 ; 03B7 −К↑
 
 ; Traced | reads 3083 addresses | writes $19,$24,$25,$2E
-sub_03B8:
+test_be_w2:
     SUB BE                    ; 03B8 −В
-    BW2 branch_03C2           ; 03B9 УП2
+    BW2 .sub_b5               ; 03B9 УП2
     SUB B5                    ; 03BB −В
-    BW2 branch_03CE           ; 03BC УП2
-    CALL sub_04ED             ; 03BE ПВ
-    JMP sub_03A0              ; 03C0 БП
+    BW2 .begin_editor_add_a0  ; 03BC УП2
+    CALL editor_add_a0        ; 03BE ПВ
+    JMP editor_add_b2         ; 03C0 БП
 
-branch_03C2:
+.sub_b5:
     SUB B5                    ; 03C2 −В
-    BW2 branch_03DD           ; 03C3 УП2
-    CALL sub_04F3             ; 03C5 ПВ ?
+    BW2 st_a1                 ; 03C3 УП2
+    CALL decrement_a2         ; 03C5 ПВ ?
     ADD BE                    ; 03C7 +В ?
     ADDK.ST 1                 ; 03C8 +К↑ ?
     ADDI $20                  ; 03C9 +С ?
     ST A1                     ; 03CB ↑А ?
-    JMP loop_03A4             ; 03CC БП ?
+    JMP select_page_from_b3   ; 03CC БП ?
 
-branch_03CE:
-    CALL sub_04ED             ; 03CE ПВ
+.begin_editor_add_a0:
+    CALL editor_add_a0        ; 03CE ПВ
     ADD B5                    ; 03D0 +В
     ADDK.ST 1                 ; 03D1 +К↑
     ADDI $20                  ; 03D2 +С
@@ -119,20 +119,20 @@ branch_03CE:
     PAGE                      ; 03D6 УСМ
     ADD [A0]                  ; 03D7 +(А)
     ST A1                     ; 03D8 ↑А
-    JMP loop_03A8             ; 03D9 БП
+    JMP compare_b4_with_a1    ; 03D9 БП
 
-loop_03DB:
+store_a1_and_return:
     ST A1                     ; 03DB ↑А
     RET                       ; 03DC ВВ
 
-branch_03DD:
+st_a1:
     ST A1                     ; 03DD ↑А
     ADDK 1                    ; 03DE +К
     ST.H A1                   ; 03DF ↑СА
     RET                       ; 03E0 ВВ
 
 ; Traced | reads 1446 addresses | writes 6007 addresses
-sub_03E1:
+select_page_from_b2:
     ADD B2                    ; 03E1 +В
     PAGE                      ; 03E2 УСМ
     ADD [A0]                  ; 03E3 +(А)
@@ -141,26 +141,26 @@ sub_03E1:
     PAGE                      ; 03E6 УСМ
     ADD A1                    ; 03E7 +А
     ST [A2]                   ; 03E8 ↑(А)
-    CALL sub_04ED             ; 03E9 ПВ
+    CALL editor_add_a0        ; 03E9 ПВ
     ADD BE                    ; 03EB +В
     SUBK.ST 1                 ; 03EC −К↑
 
-loop_03ED:
+.add_b5:
     ADD B5                    ; 03ED +В
     SUBK.ST 1                 ; 03EE −К↑
     SUB B5                    ; 03EF −В
-    BW2 loop_03DB             ; 03F0 УП2
+    BW2 store_a1_and_return   ; 03F0 УП2
     SUB BE                    ; 03F2 −В
-    BW2 branch_03F7           ; 03F3 УП2
-    JMP sub_03E1              ; 03F5 БП
+    BW2 .add_b3               ; 03F3 УП2
+    JMP select_page_from_b2   ; 03F5 БП
 
-branch_03F7:
+.add_b3:
     ADD B3                    ; 03F7 +В
     PAGE                      ; 03F8 УСМ
     ADDI $20                  ; 03F9 +С
     ST [A2]                   ; 03FB ↑(А)
-    CALL sub_04F3             ; 03FC ПВ
-    JMP loop_03ED             ; 03FE БП
+    CALL decrement_a2         ; 03FC ПВ
+    JMP .add_b5               ; 03FE БП
 
 .org $0400
     .byte $00, $02, $04, $06, $08, $0A, $8C, $8F ; 0400 lookup
@@ -169,66 +169,69 @@ branch_03F7:
     .byte $4E, $54, $5A, $60, $66, $EC, $73 ; 0418 lookup
 
 ; Traced
-call_0914_041F:
+previous_program_byte_then_add_h_a5:
     CALL previous_program_byte ; 041F ПВ
 
 ; Traced | reads $1D
-sub_0421:
+editor_add_high_a5:
     ADD.H A5                  ; 0421 +СА
     ADDI $FA                  ; 0422 +С
     DISPATCH $04              ; 0424 ПК
-    .byte lo(call_0767_0440), lo(sub_0431), lo(case_042F), lo(call_0767_042A) ; 0426 dispatch offsets
+    .byte lo(invoke_read_reverse_digit_index) ; 0426 dispatch offset
+    .byte lo(editor_add_low_a5)    ; 0427 dispatch offset
+    .byte lo(editor_case_02)       ; 0428 dispatch offset
+    .byte lo(begin_read_reverse_digit_index) ; 0429 dispatch offset
 
 ; Traced | reads $19,$24,$3E | writes $18,$24
-call_0767_042A:
-    CALL sub_0767             ; 042A ПВ
+begin_read_reverse_digit_index:
+    CALL read_reverse_digit_index ; 042A ПВ
     ADD A1                    ; 042C +А
-    JMP branch_0432           ; 042D БП
+    JMP add_1_into_b4         ; 042D БП
 
 ; Traced
-case_042F:
+editor_case_02:
     ADDI $10                  ; 042F +С
 
 ; Traced | reads $1D,$24,$3E | writes $18,$24
-sub_0431:
+editor_add_low_a5:
     ADD.L A5                  ; 0431 +МА
 
-branch_0432:
+add_1_into_b4:
     ADDK 1                    ; 0432 +К
     ST B4                     ; 0433 ↑В
-    BW2 branch_04FE           ; 0434 УП2
+    BW2 raise_error_19        ; 0434 УП2
     ADD [$3E]                 ; 0436 +Я
     SUB B4                    ; 0438 −В
     ST A0                     ; 0439 ↑А
-    BW2 branch_0442           ; 043A УП2
-    CALL sub_13DE             ; 043C ПВ ?
+    BW2 finish_invoke_read_reverse_digit_index ; 043A УП2
+    CALL add_error_offset_19  ; 043C ПВ ?
 
 ; Traced
-call_0914_043E:
+editor_previous_program_byte:
     CALL previous_program_byte ; 043E ПВ
 
 ; Traced
-call_0767_0440:
-    CALL sub_0767             ; 0440 ПВ
+invoke_read_reverse_digit_index:
+    CALL read_reverse_digit_index ; 0440 ПВ
 
-branch_0442:
+finish_invoke_read_reverse_digit_index:
     RET                       ; 0442 ВВ
 
-; Traced | reads $24 | writes $1D
-lookup_0443:
+; observed · Read a byte from this ROM page using B4
+lookup_b4_into_a5:
     ADD B4                    ; 0443 +В
     TABLE                     ; 0444 ТАБ
     ST A5                     ; 0445 ↑А
     RET                       ; 0446 ВВ
 
 ; Traced | reads $24,$25 | writes $24,$25
-sub_0447:
+increment_b4:
     ADD B4                    ; 0447 +В
     ADDK.ST 1                 ; 0448 +К↑
-    JMP branch_04AF           ; 0449 БП
+    JMP editor_add_b4_then_.add_b5 ; 0449 БП
 
-; Traced | reads $18,$1D,$25 | writes $18,$1D,$24,$25
-sub_044B:
+; observed · Mask bit 7 of A5 and test the resulting character
+classify_editor_byte:
     ADDK 1                    ; 044B +К
     ST B5                     ; 044C ↑В
     ADD A5                    ; 044D +А
@@ -236,181 +239,182 @@ sub_044B:
     ST A0                     ; 0450 ↑А
     ADD.H A0                  ; 0451 +СА
     ANDI $0F                  ; 0452 ∧
-    BW1 branch_046A           ; 0454 УП1
+    BW1 .add_a0               ; 0454 УП1
     ADD A0                    ; 0456 +А
     XORI $6A                  ; 0457 ДС
-    BW1 branch_047D           ; 0459 УП1
+    BW1 resume_add            ; 0459 УП1
     ADD A0                    ; 045B +А
     ADDI $A5                  ; 045C +С
-    BW2 branch_04B7           ; 045E УП2
+    BW2 add_a5_then_addi_80   ; 045E УП2
     ADD A0                    ; 0460 +А
     ADDI $B5                  ; 0461 +С
-    BW2 branch_046A           ; 0463 УП2
+    BW2 .add_a0               ; 0463 УП2
     ADD A5                    ; 0465 +А
     ADDI $80                  ; 0466 +С
-    BW2 branch_046D           ; 0468 УП2
+    BW2 .add_a5               ; 0468 УП2
 
-branch_046A:
+.add_a0:
     ADD A0                    ; 046A +А
-    JMP branch_0472           ; 046B БП
+    JMP st_b4                 ; 046B БП
 
-branch_046D:
+.add_a5:
     ADD A5                    ; 046D +А
     ADDI $DB                  ; 046E +С
 
-loop_0470:
+addi_f1:
     ADDI $F1                  ; 0470 +С
 
-branch_0472:
+st_b4:
     ST B4                     ; 0472 ↑В
-    CALL lookup_02DE          ; 0473 ПВ
+    CALL translate_b4_key     ; 0473 ПВ
     ADD A5                    ; 0475 +А
     ADDI $80                  ; 0476 +С
-    BW2 branch_0480           ; 0478 УП2
+    BW2 add_a5_then_addi_40   ; 0478 УП2
 
-loop_047A:
+add_b5:
     ADD B5                    ; 047A +В
     SUBK.ST 1                 ; 047B −К↑
     RET                       ; 047C ВВ
 
-branch_047D:
+resume_add:
     ADD A0                    ; 047D +А
-    JMP loop_0470             ; 047E БП
+    JMP addi_f1               ; 047E БП
 
-branch_0480:
+add_a5_then_addi_40:
     ADD A5                    ; 0480 +А
     ADDI $40                  ; 0481 +С
-    BW2 loop_047A             ; 0483 УП2
+    BW2 add_b5                ; 0483 УП2
     ADD.H A5                  ; 0485 +СА
     XORI $0B                  ; 0486 ДС
-    BW1 branch_04B3           ; 0488 УП1
+    BW1 addi_1e               ; 0488 УП1
     ADD.H A5                  ; 048A +СА
     XORI $0A                  ; 048B ДС
-    BW1 branch_0496           ; 048D УП1
+    BW1 add_a5_then_addi_f8   ; 048D УП1
     ADD.H A5                  ; 048F +СА
     XORI $09                  ; 0490 ДС
-    BW1 branch_049C           ; 0492 УП1
-    JMP branch_049E           ; 0494 БП
+    BW1 increase_b5_by_2      ; 0492 УП1
+    JMP addi_80               ; 0494 БП
 
-branch_0496:
+add_a5_then_addi_f8:
     ADD A5                    ; 0496 +А
     ADDI $F8                  ; 0497 +С
     ST A5                     ; 0499 ↑А
     ADD B5                    ; 049A +В
     ADDK.ST 2                 ; 049B +К↑
 
-branch_049C:
+increase_b5_by_2:
     ADD B5                    ; 049C +В
     ADDK.ST 2                 ; 049D +К↑
 
-branch_049E:
+addi_80:
     ADDI $80                  ; 049E +С
     ADD A5                    ; 04A0 +А
 
-loop_04A1:
+; observed · Store the byte in B4 and increment B5
+store_b4_and_advance:
     ST B4                     ; 04A1 ↑В
     ADD B5                    ; 04A2 +В
     ADDK.ST 1                 ; 04A3 +К↑
-    CALL lookup_0443          ; 04A4 ПВ
+    CALL lookup_b4_into_a5    ; 04A4 ПВ
     ADD A5                    ; 04A6 +А
     ADDI $80                  ; 04A7 +С
-    BW2 branch_04CA           ; 04A9 УП2
+    BW2 increment_b5          ; 04A9 УП2
 
-loop_04AB:
+mask_a5_with_7f:
     ADD A5                    ; 04AB +А
     ANDI $7F                  ; 04AC ∧
     ST B4                     ; 04AE ↑В
 
-branch_04AF:
-    CALL lookup_0375          ; 04AF ПВ
-    JMP loop_047A             ; 04B1 БП
+editor_add_b4_then_.add_b5:
+    CALL editor_add_b4        ; 04AF ПВ
+    JMP add_b5                ; 04B1 БП
 
-branch_04B3:
+addi_1e:
     ADDI $1E                  ; 04B3 +С
-    JMP loop_04A1             ; 04B5 БП
+    JMP store_b4_and_advance  ; 04B5 БП
 
-branch_04B7:
+add_a5_then_addi_80:
     ADD A5                    ; 04B7 +А ?
     ADDI $80                  ; 04B8 +С ?
-    BW2 branch_04C6           ; 04BA УП2 ?
+    BW2 .addi_35              ; 04BA УП2 ?
     ADDI $A6                  ; 04BC +С ?
 
-loop_04BE:
+.invoke_add_a5_into_cell_10:
     BANK                      ; 04BE УСП ?
-    CALL sub_36EA             ; 04BF ПВ ?
+    CALL add_a5_into_cell_10  ; 04BF ПВ ?
     ST.L A3                   ; 04C1 ↑МА ?
-    CALL call_1E40_080F       ; 04C2 ПВ ?
-    CALL call_1ACA_05B3       ; 04C4 ПВ ?
+    CALL output_newline_and_reload ; 04C2 ПВ ?
+    CALL begin_load_saved_start_into_b0 ; 04C4 ПВ ?
 
-branch_04C6:
+.addi_35:
     ADDI $35                  ; 04C6 +С ?
-    JMP loop_04BE             ; 04C8 БП ?
+    JMP .invoke_add_a5_into_cell_10 ; 04C8 БП ?
 
-branch_04CA:
+increment_b5:
     ADD B5                    ; 04CA +В
     ADDK.ST 1                 ; 04CB +К↑
-    JMP loop_04AB             ; 04CC БП
+    JMP mask_a5_with_7f       ; 04CC БП
 
-; Traced | writes $1D
-store_a5_04CE:
+; observed · Pass ACC through A5 to the character classifier
+process_editor_byte:
     ST A5                     ; 04CE ↑А
-    CALL sub_044B             ; 04CF ПВ
+    CALL classify_editor_byte ; 04CF ПВ
 
-; Traced | reads $19,$22,$25 | writes $31
-sub_04D1:
+; observed · Compare the B2 bound with A1 before writing a character
+check_editor_space:
     ADD B2                    ; 04D1 +В
     SUB A1                    ; 04D2 −А
-    BW2 branch_04E9           ; 04D3 УП2
+    BW2 .addk_1               ; 04D3 УП2
     BANK                      ; 04D5 УСП
-    CALL sub_2BE6             ; 04D6 ПВ
+    CALL write_editor_byte_and_retreat ; 04D6 ПВ
     ADD B2                    ; 04D8 +В
     SUB A1                    ; 04D9 −А
-    BW2 branch_04E9           ; 04DA УП2
+    BW2 .addk_1               ; 04DA УП2
 
-loop_04DC:
+.sub_b5:
     SUB B5                    ; 04DC −В
-    BW2 branch_04EA           ; 04DD УП2
-    CALL sub_0447             ; 04DF ПВ
+    BW2 .st_cell_31           ; 04DD УП2
+    CALL increment_b4         ; 04DF ПВ
     BANK                      ; 04E1 УСП
-    CALL sub_2BE6             ; 04E2 ПВ
+    CALL write_editor_byte_and_retreat ; 04E2 ПВ
     ADD B2                    ; 04E4 +В
     SUB A1                    ; 04E5 −А
     SUBK 1                    ; 04E6 −К
-    BW2 loop_04DC             ; 04E7 УП2
+    BW2 .sub_b5               ; 04E7 УП2
 
-branch_04E9:
+.addk_1:
     ADDK 1                    ; 04E9 +К ?
 
-branch_04EA:
+.st_cell_31:
     ST [$31]                  ; 04EA ↑Я
     RET                       ; 04EC ВВ
 
 ; Traced | reads $18,$22 | writes $18,$22
-sub_04ED:
+editor_add_a0:
     ADD A0                    ; 04ED +А
     SUBK.ST 1                 ; 04EE −К↑
-    BW2 sub_04F3              ; 04EF УП2
+    BW2 decrement_a2          ; 04EF УП2
     ADD B2                    ; 04F1 +В
     SUBK.ST 1                 ; 04F2 −К↑
 
 ; Traced | reads $1A,$23 | writes $1A,$23
-sub_04F3:
+decrement_a2:
     ADD A2                    ; 04F3 +А
     SUBK.ST 1                 ; 04F4 −К↑
-    BW2 branch_04F9           ; 04F5 УП2
+    BW2 .done                 ; 04F5 УП2
     ADD B3                    ; 04F7 +В
     SUBK.ST 1                 ; 04F8 −К↑
 
-branch_04F9:
+.done:
     RET                       ; 04F9 ВВ
 
 ; Traced
-call_122F_04FA:
-    CALL sub_122F             ; 04FA ПВ
-    CALL sub_12F5             ; 04FC ПВ
+editor_decimal_add_b2:
+    CALL decimal_add_b2       ; 04FA ПВ
+    CALL load_b3_into_a4      ; 04FC ПВ
 
-branch_04FE:
-    CALL sub_13DE             ; 04FE ПВ ?
+raise_error_19:
+    CALL add_error_offset_19  ; 04FE ПВ ?
 
 .org $0500
     .byte $4F, $FB, $E9, $E2, $4B, $41, $20 ; 0500 lookup
@@ -421,119 +425,119 @@ branch_04FE:
     .byte $3D, $4F, $43, $54, $41, $48, $4F, $42 ; 0522 lookup
 
 ; Traced
-sub_052A:
+editor_add_06:
     ADDI $06                  ; 052A +С
     ADDK 3                    ; 052C +К
     ADDK 1                    ; 052D +К
 
 ; Traced | writes $1C
-sub_052E:
+add_07_into_a4:
     ADDI $07                  ; 052E +С
     ST A4                     ; 0530 ↑А
     RET                       ; 0531 ВВ
 
 ; Traced
-sub_0532:
+editor_add_11:
     ADDI $11                  ; 0532 +С
 
 ; Traced
-sub_0534:
+editor_add_08:
     ADDI $08                  ; 0534 +С
     ADDK 3                    ; 0536 +К
     ADDI $07                  ; 0537 +С
 
 ; Traced | writes $24
-store_b4_0539:
+store_b4_and_return:
     ST B4                     ; 0539 ↑В
     RET                       ; 053A ВВ
 
 ; Traced | reads $45 | writes $24
-sub_053B:
+store_adjusted_cell_45_in_b4:
     ADD [$45]                 ; 053B +Я
     SUBK 1                    ; 053D −К
     ST B4                     ; 053E ↑В
     RET                       ; 053F ВВ
 
-; Traced | reads $19 | writes $19
-call_076E_0540:
-    CALL sub_076E             ; 0540 ПВ
+; observed · Fill the editor and reduce A1 by eleven
+blank_and_back_up_editor:
+    CALL fill_editor_with_spaces ; 0540 ПВ
     ADD A1                    ; 0542 +А
     ADDI $F5                  ; 0543 +С
     ST A1                     ; 0545 ↑А
     RET                       ; 0546 ВВ
 
 ; Traced | reads $24 | writes $1D
-lookup_0547:
+lookup_by_b4:
     ADD B4                    ; 0547 +В
     TABLE                     ; 0548 ТАБ
     ST A5                     ; 0549 ↑А
     RET                       ; 054A ВВ
 
 ; Traced
-sub_054B:
+load_1_into_a7:
     ADDK 1                    ; 054B +К
 
 ; Traced | reads $1C,$24 | writes $1C,$1F,$24
-store_a7_054C:
+save_a7_then_lookup_by_b4:
     ST A7                     ; 054C ↑А
 
-loop_054D:
-    CALL lookup_0547          ; 054D ПВ
-    CALL sub_0E03             ; 054F ПВ
+.retry_lookup_by_b4:
+    CALL lookup_by_b4         ; 054D ПВ
+    CALL test_a7_w2           ; 054F ПВ
     ADD A4                    ; 0551 +А
     SUBK.ST 1                 ; 0552 −К↑
     SUB A4                    ; 0553 −А
-    BW2 branch_055A           ; 0554 УП2
+    BW2 .done                 ; 0554 УП2
     ADD B4                    ; 0556 +В
     ADDK.ST 1                 ; 0557 +К↑
-    JMP loop_054D             ; 0558 БП
+    JMP .retry_lookup_by_b4   ; 0558 БП
 
-branch_055A:
+.done:
     RET                       ; 055A ВВ
 
 ; Traced | reads 307 addresses | writes 5 addresses
-sub_055B:
+editor_subtract_1:
     SUBK 1                    ; 055B −К
     SUB.L A5                  ; 055C −МА
     SUB.L A5                  ; 055D −МА
     ADD [$4B]                 ; 055E +Я
     ST A0                     ; 0560 ↑А
-    BW2 branch_0564           ; 0561 УП2
+    BW2 .add_cell_4c          ; 0561 УП2
     SUBK 1                    ; 0563 −К
 
-branch_0564:
+.add_cell_4c:
     ADD [$4C]                 ; 0564 +Я
     ST A2                     ; 0566 ↑А
     ADD A2                    ; 0567 +А
     PAGE                      ; 0568 УСМ
     SUB [A0]                  ; 0569 −(А)
-    BW2 branch_0579           ; 056A УП2
+    BW2 .addk_1               ; 056A УП2
     ADD [A0]                  ; 056C +(А)
     ST BD                     ; 056D ↑В
     ADD A0                    ; 056E +А
     SUBK.ST 1                 ; 056F −К↑
-    BW2 branch_0575           ; 0570 УП2
+    BW2 .add_via_a0           ; 0570 УП2
     SUBK 1                    ; 0572 −К ?
     ADD A2                    ; 0573 +А ?
     PAGE                      ; 0574 УСМ ?
 
-branch_0575:
+.add_via_a0:
     ADD [A0]                  ; 0575 +(А)
     ST A7                     ; 0576 ↑А
-    JMP branch_057A           ; 0577 БП
+    JMP .st_cell_39           ; 0577 БП
 
-branch_0579:
+.addk_1:
     ADDK 1                    ; 0579 +К
 
-branch_057A:
+.st_cell_39:
     ST [$39]                  ; 057A ↑Я
     RET                       ; 057C ВВ
 
-; Traced | reads 5 addresses | writes $2F
-call_1E93_057D:
-    CALL store_a7_1E93        ; 057D ПВ
+; observed · Call the shared cursor setter from the editor
+reset_cursor_for_edit:
+    CALL set_cursor_at_ram_limit ; 057D ПВ
 
-loop_057F:
+.increment_line_number:
     CALL increment_line_number ; 057F ПВ
     CALL save_program_position ; 0581 ПВ
     ADD [$51]                 ; 0583 +Я
@@ -541,69 +545,69 @@ loop_057F:
     ADD [position_page]       ; 0586 +Я
     SUB BF                    ; 0588 −В
     SUBK 1                    ; 0589 −К
-    BW2 loop_057F             ; 058A УП2
+    BW2 .increment_line_number ; 058A УП2
     ADD [$48]                 ; 058C +Я
     ST BF                     ; 058E ↑В
     ADD [position_low]        ; 058F +Я
     SUB BF                    ; 0591 −В
     SUBK 1                    ; 0592 −К
-    BW2 loop_057F             ; 0593 УП2
-    CALL call_17D5_0760       ; 0595 ПВ
+    BW2 .increment_line_number ; 0593 УП2
+    CALL prepare_and_fill_editor ; 0595 ПВ
     RET                       ; 0597 ВВ
 
 ; Traced | reads $2F | writes $1B
-call_0CF6_0598:
-    CALL sub_0CF6             ; 0598 ПВ
+compare_cursor_offset_then_add_bf:
+    CALL compare_cursor_offset ; 0598 ПВ
     ADD BF                    ; 059A +В
     SUBK 1                    ; 059B −К
-    BW2 branch_05A6           ; 059C УП2
+    BW2 .st_h_a3              ; 059C УП2
     CALL previous_program_byte ; 059E ПВ ?
     ADD A5                    ; 05A0 +А ?
     XORI $12                  ; 05A1 ДС ?
-    BNW1 branch_05B8          ; 05A3 УП0 ?
+    BNW1 resume_previous_program_byte ; 05A3 УП0 ?
     ADDK 2                    ; 05A5 +К ?
 
-branch_05A6:
+.st_h_a3:
     ST.H A3                   ; 05A6 ↑СА
-    CALL sub_1E90             ; 05A7 ПВ
-    CALL sub_1400             ; 05A9 ПВ
-    CALL store_a0_0666        ; 05AB ПВ
-    CALL sub_0D84             ; 05AD ПВ
-    CALL store_a7_1E93        ; 05AF ПВ
-    CALL store_ef_0085        ; 05B1 ПВ
+    CALL initialize_program_cursor ; 05A7 ПВ
+    CALL subtract_1_from_bc   ; 05A9 ПВ
+    CALL save_a0_then_addk_2  ; 05AB ПВ
+    CALL load_b9_into_a0      ; 05AD ПВ
+    CALL set_cursor_at_ram_limit ; 05AF ПВ
+    CALL startup_store_cell_ef ; 05B1 ПВ
 
 ; Static candidate
-call_1ACA_05B3:
-    CALL sub_1ACA             ; 05B3 ПВ ?
-    CALL sub_05C5             ; 05B5 ПВ ?
+begin_load_saved_start_into_b0:
+    CALL load_saved_start_into_b0 ; 05B3 ПВ ?
+    CALL editor_store_high_a3 ; 05B5 ПВ ?
     PAGE                      ; 05B7 УСМ ?
 
-branch_05B8:
+resume_previous_program_byte:
     CALL previous_program_byte ; 05B8 ПВ ?
     SUBK 1                    ; 05BA −К ?
     ST.L A3                   ; 05BB ↑МА ?
     ADD A5                    ; 05BC +А ?
     ST [$10]                  ; 05BD ↑Я ?
-    CALL sub_0CF6             ; 05BF ПВ ?
+    CALL compare_cursor_offset ; 05BF ПВ ?
     SUB BF                    ; 05C1 −В ?
-    BNW1 sub_05C5             ; 05C2 УП0 ?
+    BNW1 editor_store_high_a3 ; 05C2 УП0 ?
     ADDK 2                    ; 05C4 +К ?
 
 ; Static candidate
-sub_05C5:
+editor_store_high_a3:
     ST.H A3                   ; 05C5 ↑СА ?
-    CALL sub_1E90             ; 05C6 ПВ ?
-    CALL sub_1400             ; 05C8 ПВ ?
+    CALL initialize_program_cursor ; 05C6 ПВ ?
+    CALL subtract_1_from_bc   ; 05C8 ПВ ?
     ADD [$10]                 ; 05CA +Я ?
     ST A5                     ; 05CC ↑А ?
     PAGE                      ; 05CD УСМ ?
     PAGE                      ; 05CE УСМ ?
     PAGE                      ; 05CF УСМ ?
-    CALL sub_1132             ; 05D0 ПВ ?
+    CALL test_a5_w2           ; 05D0 ПВ ?
     ADD [$39]                 ; 05D2 +Я ?
     SUBK 1                    ; 05D4 −К ?
-    BNW1 branch_05FD          ; 05D5 УП0 ?
-    CALL sub_091A             ; 05D7 ПВ ?
+    BNW1 raise_error_13       ; 05D5 УП0 ?
+    CALL read_program_byte_at_cursor ; 05D7 ПВ ?
     ADD A5                    ; 05D9 +А ?
     ST [$EF]                  ; 05DA ↑Я ?
     CALL previous_program_byte ; 05DC ПВ ?
@@ -624,15 +628,15 @@ sub_05C5:
     ST BD                     ; 05F4 ↑В ?
 
 ; Traced | writes $4A
-sub_05F5:
+load_ef_into_return_stack_cursor:
     ADDI $EF                  ; 05F5 +С
     ST [$4A]                  ; 05F7 ↑Я
-    CALL sub_180D             ; 05F9 ПВ
+    CALL add_three_to_input_mode ; 05F9 ПВ
     PAGE                      ; 05FB УСМ ?
     PAGE                      ; 05FC УСМ ?
 
-branch_05FD:
-    CALL sub_13E4             ; 05FD ПВ ?
+raise_error_13:
+    CALL add_error_offset_13  ; 05FD ПВ ?
     .byte $00                 ; 05FF unclassified
 
 .org $0600
@@ -669,14 +673,14 @@ branch_05FD:
     .byte $3A, $02, $45, $44, $3A, $3A ; 0659 lookup
     .byte $3A, $3A, $3A       ; 065F unclassified
 
-; Traced
-lookup_0662:
+; observed · Look up ACC in this page and send it to the editor
+process_table_character:
     TABLE                     ; 0662 ТАБ
-    CALL store_a5_04CE        ; 0663 ПВ
+    CALL process_editor_byte  ; 0663 ПВ
     RET                       ; 0665 ВВ
 
 ; Traced | reads $29,$3B | writes $18,$19,$1A,$2F
-store_a0_0666:
+save_a0_then_addk_2:
     ST A0                     ; 0666 ↑А
     ADDK 2                    ; 0667 +К
     ST BF                     ; 0668 ↑В
@@ -687,43 +691,43 @@ store_a0_0666:
     ADDI $20                  ; 066E +С
 
 ; Traced | writes $1D
-store_a5_0670:
+save_a5_then_compare_a0_with_a1:
     ST A5                     ; 0670 ↑А
-    CALL sub_0AE9             ; 0671 ПВ
+    CALL fill_backwards       ; 0671 ПВ
     RET                       ; 0673 ВВ
 
-; Traced | reads $1E,$2E | writes $2E
-sub_0674:
-    BW2 branch_067F           ; 0674 УП2
+; observed · Test W2 before subtracting two from BE
+adjust_be_on_no_carry:
+    BW2 .add_be               ; 0674 УП2
     ADD BE                    ; 0676 +В
     SUBK.ST 2                 ; 0677 −К↑
     ADD A6                    ; 0678 +А
     SUBK 1                    ; 0679 −К
     SUB BE                    ; 067A −В
-    BW2 branch_068B           ; 067B УП2
+    BW2 .done                 ; 067B УП2
 
-loop_067D:
-    CALL sub_13CF             ; 067D ПВ ?
+.raise_error_34:
+    CALL add_error_offset_34  ; 067D ПВ ?
 
-branch_067F:
+.add_be:
     ADD BE                    ; 067F +В
     SUBK 2                    ; 0680 −К
-    BW2 loop_067D             ; 0681 УП2
+    BW2 .raise_error_34       ; 0681 УП2
     SUB A6                    ; 0683 −А
-    BW2 branch_068B           ; 0684 УП2
+    BW2 .done                 ; 0684 УП2
     SUB BE                    ; 0686 −В ?
-    BW2 branch_068B           ; 0687 УП2 ?
-    CALL sub_13CF             ; 0689 ПВ ?
+    BW2 .done                 ; 0687 УП2 ?
+    CALL add_error_offset_34  ; 0689 ПВ ?
 
-branch_068B:
+.done:
     RET                       ; 068B ВВ
 
-; Traced | reads $7E | writes $18 | devices $01,$05
-device_io_068C:
+; observed · Select the device via $7E then issue commands two and thirteen
+acknowledge_keyboard:
     ADD [$7E]                 ; 068C +Я
     XCHG                      ; 068E Обмен
     ST A0                     ; 068F ↑А
-    CALL device_io_06BC       ; 0690 ПВ
+    CALL issue_keyboard_command ; 0690 ПВ
     ADDK 2                    ; 0692 +К
     IO                        ; 0693 Вызов
     ST A0                     ; 0694 ↑А
@@ -733,18 +737,18 @@ device_io_068C:
     RET                       ; 0699 ВВ
 
 ; Traced | reads $1B
-call_0D2F_069A:
-    CALL sub_0D2F             ; 069A ПВ
+begin_load_cell_3c_into_saved_start:
+    CALL load_cell_3c_into_saved_start ; 069A ПВ
     ADD.H A3                  ; 069C +СА
     XORI $01                  ; 069D ДС
-    BW1 branch_06A2           ; 069F УП1
+    BW1 .call                 ; 069F УП1
     RET                       ; 06A1 ВВ
 
-branch_06A2:
-    CALL sub_01CC             ; 06A2 ПВ
+.call:
+    CALL enter_prompt         ; 06A2 ПВ
 
 ; Traced | reads $1B | writes $26,$2A,$5F
-store_ba_06A4:
+store_ba_and_clear_b6:
     ST BA                     ; 06A4 ↑В
     ST B6                     ; 06A5 ↑В
     ADD.H A3                  ; 06A6 +СА
@@ -752,7 +756,7 @@ store_ba_06A4:
     RET                       ; 06A9 ВВ
 
 ; Static candidate
-sub_06AA:
+copy_cell_5f_to_high_a3:
     ADD [$5F]                 ; 06AA +Я ?
     ST.H A3                   ; 06AC ↑СА ?
     RET                       ; 06AD ВВ ?
@@ -760,73 +764,73 @@ sub_06AA:
     .byte $47, $3B            ; 06B6 unclassified
 
 ; Traced | writes $82
-store_82_06B8:
+editor_store_cell_82:
     ST [$82]                  ; 06B8 ↑Я
-    CALL call_1E90_01C1       ; 06BA ПВ
+    CALL initialize_program_and_prompt ; 06BA ПВ
 
-; Traced | writes $18 | devices $01,$05
-device_io_06BC:
+; observed · Issue IO and test W1 for failure
+issue_keyboard_command:
     IO                        ; 06BC Вызов
     ST A0                     ; 06BD ↑А
-    BNW1 branch_06C1          ; 06BE УП0
+    BNW1 .raise_error_41      ; 06BE УП0
     RET                       ; 06C0 ВВ
 
-branch_06C1:
-    CALL sub_13C8             ; 06C1 ПВ ?
+.raise_error_41:
+    CALL add_error_offset_41  ; 06C1 ПВ ?
     PAGE                      ; 06C3 УСМ ?
     ADD.H [A5]                ; 06C4 +С(А) ?
     RET                       ; 06C5 ВВ ?
 
 ; Static candidate
-sub_06C6:
+add_a7_into_b2:
     ADD A7                    ; 06C6 +А ?
     ST B2                     ; 06C7 ↑В ?
-    CALL sub_1ACA             ; 06C8 ПВ ?
+    CALL load_saved_start_into_b0 ; 06C8 ПВ ?
     RET                       ; 06CA ВВ ?
 
 ; Static candidate
-call_0FE0_06CB:
+begin_increment_line_number:
     CALL increment_line_number ; 06CB ПВ ?
     ADDK 1                    ; 06CD +К ?
     ST.H A3                   ; 06CE ↑СА ?
-    CALL sub_13E4             ; 06CF ПВ ?
+    CALL add_error_offset_13  ; 06CF ПВ ?
 
 ; Traced | reads $1B,$2F,$3A | writes $2F
-call_0CF6_06D1:
-    CALL sub_0CF6             ; 06D1 ПВ
+begin_compare_cursor_offset:
+    CALL compare_cursor_offset ; 06D1 ПВ
     SUB BF                    ; 06D3 −В
-    BNW1 branch_06D7          ; 06D4 УП0
+    BNW1 .st_bf               ; 06D4 УП0
     SUBK 1                    ; 06D6 −К ?
 
-branch_06D7:
+.st_bf:
     ST BF                     ; 06D7 ↑В
-    CALL sub_1E90             ; 06D8 ПВ
+    CALL initialize_program_cursor ; 06D8 ПВ
 
-loop_06DA:
-    CALL sub_1395             ; 06DA ПВ
+.repeat:
+    CALL load_pending_lines_into_a7 ; 06DA ПВ
     ADD [$3A]                 ; 06DC +Я
     XORI $00                  ; 06DE ДС
-    BNW1 call_0FE0_06CB       ; 06E0 УП0
+    BNW1 begin_increment_line_number ; 06E0 УП0
     CALL increment_line_number ; 06E2 ПВ
     CALL save_program_position ; 06E4 ПВ
     ADD BF                    ; 06E6 +В
     ADDK 1                    ; 06E7 +К
-    BW1 branch_06EC           ; 06E8 УП1
-    CALL call_17D5_0760       ; 06EA ПВ
+    BW1 .call                 ; 06E8 УП1
+    CALL prepare_and_fill_editor ; 06EA ПВ
 
-branch_06EC:
-    CALL sub_0D9B             ; 06EC ПВ
+.call:
+    CALL load_saved_start_into_a4 ; 06EC ПВ
     SUB.L A3                  ; 06EE −МА
-    BW1 loop_06DA             ; 06EF УП1
+    BW1 .repeat               ; 06EF УП1
     ADD BF                    ; 06F1 +В
     ADDK 1                    ; 06F2 +К
-    BW1 branch_06FB           ; 06F3 УП1
+    BW1 resume_add_cell_45_into_cell_71 ; 06F3 УП1
     CALL increment_line_number ; 06F5 ПВ
-    CALL sub_07CC             ; 06F7 ПВ
-    CALL sub_01CC             ; 06F9 ПВ
+    CALL compare_line_position ; 06F7 ПВ
+    CALL enter_prompt         ; 06F9 ПВ
 
-branch_06FB:
-    CALL sub_01D3             ; 06FB ПВ ?
+resume_add_cell_45_into_cell_71:
+    CALL add_cell_45_into_cell_71 ; 06FB ПВ ?
     PAGE                      ; 06FD УСМ ?
     PAGE                      ; 06FE УСМ ?
     .byte $00                 ; 06FF unclassified
@@ -838,87 +842,87 @@ branch_06FB:
     .byte $05, $06, $07, $08, $09, $3A, $39, $43 ; 0705 unclassified
     .byte $BF, $30, $B7       ; 070D unclassified
 
-; Traced
-sub_0710:
+; observed · Add five to the error selector including the shared increments
+report_error_five:
     ADDK 1                    ; 0710 +К
     ADDK 1                    ; 0711 +К
 
-; Traced
-sub_0712:
+; observed · Add three to the error selector
+report_error_three:
     ADDK 1                    ; 0712 +К
 
-; Traced
-sub_0713:
+; observed · Add two to the error selector
+report_error_two:
     ADDK 1                    ; 0713 +К
 
-; Traced | reads $2E,$32,$82,$84 | writes 5 addresses
-sub_0714:
+; observed · Add one and save the error selector in BE
+report_error_one:
     ADDK 1                    ; 0714 +К
     ST BE                     ; 0715 ↑В
     ST BF                     ; 0716 ↑В
-    CALL sub_02C7             ; 0717 ПВ
+    CALL check_editor_flags   ; 0717 ПВ
     ADD [$82]                 ; 0719 +Я
     SUB BE                    ; 071B −В
     SUBK 1                    ; 071C −К
-    BW2 branch_0725           ; 071D УП2
+    BW2 .store_adjusted_cell_45_in_b4 ; 071D УП2
     ADD [$84]                 ; 071F +Я
     ST A5                     ; 0721 ↑А
     ST B4                     ; 0722 ↑В
-    CALL store_66_1ECB        ; 0723 ПВ
+    CALL save_cell_66_then_sub_b4 ; 0723 ПВ
 
-branch_0725:
-    CALL sub_053B             ; 0725 ПВ
+.store_adjusted_cell_45_in_b4:
+    CALL store_adjusted_cell_45_in_b4 ; 0725 ПВ
     ADDI $0A                  ; 0727 +С
     ST B5                     ; 0729 ↑В
-    CALL sub_0818             ; 072A ПВ
-    CALL sub_052E             ; 072C ПВ
-    CALL sub_0A0A             ; 072E ПВ
-    CALL store_b4_0539        ; 0730 ПВ
-    CALL store_a7_054C        ; 0732 ПВ
-    CALL store_a0_1A50        ; 0734 ПВ
-    CALL sub_1E00             ; 0736 ПВ
-    CALL sub_1278             ; 0738 ПВ
+    CALL test_b5_w2           ; 072A ПВ
+    CALL add_07_into_a4       ; 072C ПВ
+    CALL save_b4_load_editor_value ; 072E ПВ
+    CALL store_b4_and_return  ; 0730 ПВ
+    CALL save_a7_then_lookup_by_b4 ; 0732 ПВ
+    CALL binary_to_packed_decimal ; 0734 ПВ
+    CALL load_1_into_cell_6c  ; 0736 ПВ
+    CALL subtract_1_from_cell_45 ; 0738 ПВ
     ADD [$32]                 ; 073A +Я
     ADDI $FA                  ; 073C +С
-    BW2 branch_07FE           ; 073E УП2
+    BW2 resume_test_a3_w1     ; 073E УП2
     RET                       ; 0740 ВВ
 
 ; Traced | reads $19,$22,$32 | writes $22,$2E,$32,$78
-sub_0741:
+load_b2_into_cell_32:
     ADD B2                    ; 0741 +В
     ST [$32]                  ; 0742 ↑Я
-    CALL sub_076E             ; 0744 ПВ
-    CALL sub_053B             ; 0746 ПВ
+    CALL fill_editor_with_spaces ; 0744 ПВ
+    CALL store_adjusted_cell_45_in_b4 ; 0746 ПВ
     ADDK 1                    ; 0748 +К
     ST BE                     ; 0749 ↑В
     SUBK 1                    ; 074A −К
-    ST [$78]                  ; 074B ↑Я
+    ST [workspace_offset]     ; 074B ↑Я
     ADDI $3D                  ; 074D +С
     BANK                      ; 074F УСП
-    CALL store_a5_2FA2        ; 0750 ПВ
+    CALL store_workspace_byte ; 0750 ПВ
     ADD [$32]                 ; 0752 +Я
     ST B2                     ; 0754 ↑В
     BANK                      ; 0755 УСП
-    CALL sub_2CCA             ; 0756 ПВ
+    CALL load_b2_into_b3      ; 0756 ПВ
     BANK                      ; 0758 УСП
-    CALL call_2BFC_2DDE       ; 0759 ПВ
+    CALL test_b3_bit_six_and_test_w1 ; 0759 ПВ
     ADD A1                    ; 075B +А
     ST B2                     ; 075C ↑В
-    CALL call_17E3_0762       ; 075D ПВ
+    CALL prepare_editor_index ; 075D ПВ
     RET                       ; 075F ВВ
 
-; Traced
-call_17D5_0760:
-    CALL call_076E_17D5       ; 0760 ПВ
+; observed · Call the blanking helper before adjusting A1
+prepare_and_fill_editor:
+    CALL blank_editor_and_set_bound ; 0760 ПВ
 
-; Traced
-call_17E3_0762:
-    CALL call_053B_17E3       ; 0762 ПВ
-    CALL sub_1278             ; 0764 ПВ
+; observed · Set A1 from the adjusted display count
+prepare_editor_index:
+    CALL store_adjusted_cell_45_in_b4_into_a1 ; 0762 ПВ
+    CALL subtract_1_from_cell_45 ; 0764 ПВ
     RET                       ; 0766 ВВ
 
-; Traced | reads 18 addresses | writes $19,$1A
-sub_0767:
+; observed · Subtract the low nibble of A5 from the decremented index
+read_reverse_digit_index:
     SUBK 1                    ; 0767 −К
     SUB.L A5                  ; 0768 −МА
     ST A2                     ; 0769 ↑А
@@ -927,31 +931,31 @@ sub_0767:
     ST A1                     ; 076C ↑А
     RET                       ; 076D ВВ
 
-; Traced | reads $19,$1C | writes 259 addresses
-sub_076E:
+; observed · Write $20 through A1 on page one until the bound in A4
+fill_editor_with_spaces:
     SUBK 1                    ; 076E −К
     ST A4                     ; 076F ↑А
     ADDK 1                    ; 0770 +К
     PAGE                      ; 0771 УСМ
     ST A1                     ; 0772 ↑А
 
-loop_0773:
+.write_space:
     ADDI $20                  ; 0773 +С
     ST [A1]                   ; 0775 ↑(А)
     ADD A1                    ; 0776 +А
     SUB A4                    ; 0777 −А
-    BW2 branch_077E           ; 0778 УП2
+    BW2 .add_a1               ; 0778 УП2
     ADD A1                    ; 077A +А
     ADDK.ST 1                 ; 077B +К↑
-    JMP loop_0773             ; 077C БП
+    JMP .write_space          ; 077C БП
 
-branch_077E:
+.add_a1:
     ADD A1                    ; 077E +А
     ST B2                     ; 077F ↑В
     RET                       ; 0780 ВВ
 
 ; Traced | reads $19,$20,$22 | writes $20,$21
-sub_0781:
+editor_add_a1:
     ADD A1                    ; 0781 +А
     SUB B2                    ; 0782 −В
     ST B0                     ; 0783 ↑В
@@ -960,39 +964,39 @@ sub_0781:
     RET                       ; 0786 ВВ
 
 ; Traced | reads $1A,$1D | writes $1A
-call_0914_0787:
+previous_program_byte_then_add_l_a5:
     CALL previous_program_byte ; 0787 ПВ
     ADD.L A5                  ; 0789 +МА
     ST.L A2                   ; 078A ↑МА
     ADD.H A5                  ; 078B +СА
     TABLE                     ; 078C ТАБ
-    CALL store_a5_04CE        ; 078D ПВ
+    CALL process_editor_byte  ; 078D ПВ
     ADD.L A2                  ; 078F +МА
     TABLE                     ; 0790 ТАБ
-    CALL store_a5_04CE        ; 0791 ПВ
+    CALL process_editor_byte  ; 0791 ПВ
     RET                       ; 0793 ВВ
 
 ; Traced | reads $19,$1A | writes $19,$1A,$29,$3B
-sub_0794:
+editor_copy_tail:
     BANK                      ; 0794 УСП
     CALL copy_tail            ; 0795 ПВ
     ADDK 2                    ; 0797 +К
     ST A2                     ; 0798 ↑А
     ST A1                     ; 0799 ↑А
-    CALL sub_0144             ; 079A ПВ
-    JMP branch_07A1           ; 079C БП
+    CALL load_cell_3f_into_b5 ; 079A ПВ
+    JMP .begin_sum_a1_and_b5  ; 079C БП
     .byte $3F, $3F, $3F       ; 079E unclassified
 
-branch_07A1:
-    CALL sub_0BA3             ; 07A1 ПВ
+.begin_sum_a1_and_b5:
+    CALL sum_a1_and_b5        ; 07A1 ПВ
     ADD A1                    ; 07A3 +А
     ST B9                     ; 07A4 ↑В
     ADD A2                    ; 07A5 +А
     ST [$3B]                  ; 07A6 ↑Я
-    CALL store_a0_0666        ; 07A8 ПВ
+    CALL save_a0_then_addk_2  ; 07A8 ПВ
 
 ; Traced | reads 6 addresses | writes 10 addresses
-sub_07AA:
+invoke_copy_tail:
     BANK                      ; 07AA УСП
     CALL copy_tail            ; 07AB ПВ
     ADD B9                    ; 07AD +В
@@ -1004,7 +1008,7 @@ sub_07AA:
     ORI $07                   ; 07B5 ∨
     SUB B1                    ; 07B7 −В
     ST A0                     ; 07B8 ↑А
-    CALL sub_0BA3             ; 07B9 ПВ
+    CALL sum_a1_and_b5        ; 07B9 ПВ
     ADD A1                    ; 07BB +А
     ST [$5B]                  ; 07BC ↑Я
     ADD A2                    ; 07BE +А
@@ -1017,25 +1021,25 @@ sub_07AA:
     ST B7                     ; 07C6 ↑В
     ADD A2                    ; 07C7 +А
     ST BB                     ; 07C8 ↑В
-    CALL sub_0D84             ; 07C9 ПВ
+    CALL load_b9_into_a0      ; 07C9 ПВ
     RET                       ; 07CB ВВ
 
-; Traced | reads 3569 addresses | writes 4147 addresses
-sub_07CC:
+; observed · Compare $38 and $37 with BA and the saved BC
+compare_line_position:
     ADD B6                    ; 07CC +В
     ST A0                     ; 07CD ↑А
     ADD BC                    ; 07CE +В
     ST A4                     ; 07CF ↑А
 
-loop_07D0:
-    ADD [$38]                 ; 07D0 +Я
+.add_cell_38:
+    ADD [line_position_page]  ; 07D0 +Я
     SUB BA                    ; 07D2 −В
     SUBK 1                    ; 07D3 −К
-    BW2 branch_07E6           ; 07D4 УП2
-    ADD [$37]                 ; 07D6 +Я
+    BW2 .add_ba               ; 07D4 УП2
+    ADD [line_position_low]   ; 07D6 +Я
     SUB A4                    ; 07D8 −А
     SUBK 1                    ; 07D9 −К
-    BW2 branch_07E6           ; 07DA УП2
+    BW2 .add_ba               ; 07DA УП2
     PAGE                      ; 07DC УСМ
     ADD A0                    ; 07DD +А
     ST B7                     ; 07DE ↑В
@@ -1047,7 +1051,7 @@ loop_07D0:
     ST BC                     ; 07E4 ↑В
     RET                       ; 07E5 ВВ
 
-branch_07E6:
+.add_ba:
     ADD BA                    ; 07E6 +В
     PAGE                      ; 07E7 УСМ
     ADD [A4]                  ; 07E8 +(А)
@@ -1058,259 +1062,262 @@ branch_07E6:
     ST [A0]                   ; 07ED ↑(А)
     ADD A0                    ; 07EE +А
     ADDK.ST 1                 ; 07EF +К↑
-    BW2 branch_07F3           ; 07F0 УП2
+    BW2 .add_b0               ; 07F0 УП2
     SUBK 1                    ; 07F2 −К
 
-branch_07F3:
+.add_b0:
     ADD B0                    ; 07F3 +В
     ADDK.ST 1                 ; 07F4 +К↑
     ADD A4                    ; 07F5 +А
     ADDK.ST 1                 ; 07F6 +К↑
-    BW2 branch_07FA           ; 07F7 УП2
+    BW2 .increment_ba         ; 07F7 УП2
     SUBK 1                    ; 07F9 −К
 
-branch_07FA:
+.increment_ba:
     ADD BA                    ; 07FA +В
     ADDK.ST 1                 ; 07FB +К↑
-    JMP loop_07D0             ; 07FC БП
+    JMP .add_cell_38          ; 07FC БП
 
-branch_07FE:
-    CALL sub_13EE             ; 07FE ПВ
+resume_test_a3_w1:
+    CALL test_a3_w1           ; 07FE ПВ
 
 .org $0800
 
 ; Traced
-call_1E3F_0800:
-    CALL sub_1E3F             ; 0800 ПВ
-    JMP branch_0806           ; 0802 БП
+editor_output_with_bias_fourteen:
+    CALL output_with_bias_fourteen ; 0800 ПВ
+    JMP invoke_output_with_bias_three ; 0802 БП
 
 ; Traced
-call_1E3E_0804:
-    CALL sub_1E3E             ; 0804 ПВ
+begin_output_with_bias_fifteen:
+    CALL output_with_bias_fifteen ; 0804 ПВ
 
-branch_0806:
-    CALL sub_1E46             ; 0806 ПВ
+invoke_output_with_bias_three:
+    CALL output_with_bias_three ; 0806 ПВ
     RET                       ; 0808 ВВ
 
-; Traced | reads $24 | writes $24
-sub_0809:
+; observed · Test B4 before decrementing the remaining count
+decrement_output_count:
     SUB B4                    ; 0809 −В
-    BW2 call_1E40_080F        ; 080A УП2
+    BW2 output_newline_and_reload ; 080A УП2
 
-loop_080C:
+decrement_b4:
     ADD B4                    ; 080C +В
     SUBK.ST 1                 ; 080D −К↑
     RET                       ; 080E ВВ
 
-; Traced | reads $24,$45 | writes $24
-call_1E40_080F:
-    CALL sub_1E40             ; 080F ПВ
-    CALL sub_1E42             ; 0811 ПВ
+; observed · Emit CR and LF then reload B4 from $45
+output_newline_and_reload:
+    CALL output_carriage_return ; 080F ПВ
+    CALL output_line_feed     ; 0811 ПВ
     ADD [$45]                 ; 0813 +Я
     ST B4                     ; 0815 ↑В
-    JMP loop_080C             ; 0816 БП
+    JMP decrement_b4          ; 0816 БП
 
 ; Traced | reads $25 | writes $25
-sub_0818:
+test_b5_w2:
     SUB B5                    ; 0818 −В
-    BW2 branch_0823           ; 0819 УП2
+    BW2 .done                 ; 0819 УП2
     ADD B5                    ; 081B +В
     SUBK.ST 1                 ; 081C −К↑
-    CALL sub_1E43             ; 081D ПВ
-    CALL sub_0809             ; 081F ПВ
-    JMP sub_0818              ; 0821 БП
+    CALL output_with_bias_nine ; 081D ПВ
+    CALL decrement_output_count ; 081F ПВ
+    JMP test_b5_w2            ; 0821 БП
 
-branch_0823:
+.done:
     RET                       ; 0823 ВВ
 
 ; Traced | reads $1A,$1D | writes $1A,$1B
-sub_0824:
+load_a5_into_a2:
     ADD A5                    ; 0824 +А
     ST A2                     ; 0825 ↑А
     ADD.H A5                  ; 0826 +СА
     ANDI $0C                  ; 0827 ∧
-    BW1 branch_0832           ; 0829 УП1
+    BW1 add_a5                ; 0829 УП1
     SUB.H A5                  ; 082B −СА
     ADDK 4                    ; 082C +К
-    BW1 branch_08EA           ; 082D УП1
-    CALL sub_0381             ; 082F ПВ
+    BW1 begin_process_editor_byte_with_b7 ; 082D УП1
+    CALL editor_add_high_a2   ; 082F ПВ
 
-loop_0831:
+finish_load_a5_into_a2:
     RET                       ; 0831 ВВ
 
-branch_0832:
+add_a5:
     ADD A5                    ; 0832 +А
-    CALL lookup_0662          ; 0833 ПВ
+    CALL process_table_character ; 0833 ПВ
     ADD.H A2                  ; 0835 +СА
     DISPATCH $08              ; 0836 ПК
-    .byte lo(case_083C), lo(case_0841), lo(case_0858), lo(case_0891) ; 0838 dispatch offsets
+    .byte lo(process_editor_byte_with_2a) ; 0838 dispatch offset
+    .byte lo(editor_a2_high_case_01) ; 0839 dispatch offset
+    .byte lo(editor_a2_high_case_02) ; 083A dispatch offset
+    .byte lo(test_a2_low)          ; 083B dispatch offset
 
 ; Traced
-case_083C:
+process_editor_byte_with_2a:
     ADDI $2A                  ; 083C +С
-    CALL store_a5_04CE        ; 083E ПВ
+    CALL process_editor_byte  ; 083E ПВ
     RET                       ; 0840 ВВ
 
 ; Traced | reads $1A,$1D | writes $1A
-case_0841:
+editor_a2_high_case_01:
     ADD.L A2                  ; 0841 +МА
     ADDK 1                    ; 0842 +К
-    BNW1 loop_0831            ; 0843 УП0
-    CALL call_0914_1E50       ; 0845 ПВ
+    BNW1 finish_load_a5_into_a2 ; 0843 УП0
+    CALL fetch_previous_minus_one ; 0845 ПВ
     SUB A5                    ; 0847 −А
-    BW2 branch_0853           ; 0848 УП2
+    BW2 .addi_92              ; 0848 УП2
 
-loop_084A:
+.previous_program_byte:
     CALL previous_program_byte ; 084A ПВ
     PAGE                      ; 084C УСМ
-    CALL sub_04D1             ; 084D ПВ
+    CALL check_editor_space   ; 084D ПВ
     ADD A2                    ; 084F +А
     SUBK.ST 1                 ; 0850 −К↑
-    BW2 loop_084A             ; 0851 УП2
+    BW2 .previous_program_byte ; 0851 УП2
 
-branch_0853:
+.addi_92:
     ADDI $92                  ; 0853 +С
-    CALL store_a5_04CE        ; 0855 ПВ
+    CALL process_editor_byte  ; 0855 ПВ
     RET                       ; 0857 ВВ
 
 ; Traced | reads $1A
-case_0858:
+editor_a2_high_case_02:
     ADD.L A2                  ; 0858 +МА
     ADDI $06                  ; 0859 +С
-    BNW1 loop_0831            ; 085B УП0
+    BNW1 finish_load_a5_into_a2 ; 085B УП0
     ADD.L A2                  ; 085D +МА
     ADDI $F6                  ; 085E +С
     DISPATCH $08              ; 0860 ПК
-    .byte lo(call_0914_0868)  ; 0862 dispatch offsets
+    .byte lo(editor_case_00)       ; 0862 dispatch offset
     .byte $31, $7D, $89, $80  ; 0863 unclassified
-    .byte lo(call_0D50_088E)  ; 0867 dispatch offsets
+    .byte lo(editor_case_05)       ; 0867 dispatch offset
 
 ; Traced | reads $1D | writes $1A
-call_0914_0868:
+editor_case_00:
     CALL previous_program_byte ; 0868 ПВ
     ADD A5                    ; 086A +А
     ST A2                     ; 086B ↑А
     ADD.H A5                  ; 086C +СА
     XORI $06                  ; 086D ДС
-    BW1 branch_0874           ; 086F УП1
+    BW1 .add_a1               ; 086F УП1
     CALL next_program_position ; 0871 ПВ
     RET                       ; 0873 ВВ
 
-branch_0874:
+.add_a1:
     ADD A1                    ; 0874 +А ?
     ADDK.ST 1                 ; 0875 +К↑ ?
     ADDI $43                  ; 0876 +С ?
-    CALL store_a5_04CE        ; 0878 ПВ ?
-    CALL sub_0381             ; 087A ПВ ?
+    CALL process_editor_byte  ; 0878 ПВ ?
+    CALL editor_add_high_a2   ; 087A ПВ ?
     RET                       ; 087C ВВ ?
     .byte $0D, $6A, $3B       ; 087D unclassified
 
-loop_0880:
+add_a2_then_addi_2a:
     ADD A2                    ; 0880 +А
     ADDI $2A                  ; 0881 +С
-    CALL lookup_0662          ; 0883 ПВ
+    CALL process_table_character ; 0883 ПВ
     ADD.H A2                  ; 0885 +СА
     SUBK 3                    ; 0886 −К
-    BW1 loop_0831             ; 0887 УП1
+    BW1 finish_load_a5_into_a2 ; 0887 УП1
 
 ; Traced
-sub_0889:
+process_editor_byte_with_a1:
     ADDI $A1                  ; 0889 +С
-    CALL store_a5_04CE        ; 088B ПВ
+    CALL process_editor_byte  ; 088B ПВ
     RET                       ; 088D ВВ
 
 ; Traced
-call_0D50_088E:
-    CALL sub_0D50             ; 088E ПВ
+editor_case_05:
+    CALL program_add_a2       ; 088E ПВ
     RET                       ; 0890 ВВ
 
 ; Traced | reads $1A,$1D,$33 | writes $33
-case_0891:
+test_a2_low:
     SUB.L A2                  ; 0891 −МА
-    BW1 loop_0880             ; 0892 УП1
+    BW1 add_a2_then_addi_2a   ; 0892 УП1
     ADD.L A2                  ; 0894 +МА
     XORI $02                  ; 0895 ДС
-    BW1 branch_08D7           ; 0897 УП1
+    BW1 addi_2a               ; 0897 УП1
     ADD.L A2                  ; 0899 +МА
     XORI $03                  ; 089A ДС
-    BNW1 loop_0831            ; 089C УП0
+    BNW1 finish_load_a5_into_a2 ; 089C УП0
     CALL previous_program_byte ; 089E ПВ ?
     ADD A5                    ; 08A0 +А ?
     ST [$34]                  ; 08A1 ↑Я ?
     ADDI $43                  ; 08A3 +С ?
-    CALL store_a5_04CE        ; 08A5 ПВ ?
+    CALL process_editor_byte  ; 08A5 ПВ ?
     ADDI $2F                  ; 08A7 +С ?
     ST A2                     ; 08A9 ↑А ?
-    CALL sub_0D50             ; 08AA ПВ ?
-    CALL sub_037C             ; 08AC ПВ ?
+    CALL program_add_a2       ; 08AA ПВ ?
+    CALL process_code_1e      ; 08AC ПВ ?
     ADD [$34]                 ; 08AE +Я ?
     ST A2                     ; 08B0 ↑А ?
     ADD.L A2                  ; 08B1 +МА ?
     ST [$34]                  ; 08B2 ↑Я ?
     SUB.H A2                  ; 08B4 −СА ?
-    BW1 branch_08BF           ; 08B5 УП1 ?
+    BW1 .previous_program_byte_then_add_a1 ; 08B5 УП1 ?
     CALL previous_program_byte ; 08B7 ПВ ?
     ADD A5                    ; 08B9 +А ?
     ST A2                     ; 08BA ↑А ?
-    CALL sub_0381             ; 08BB ПВ ?
-    JMP branch_08C1           ; 08BD БП ?
+    CALL editor_add_high_a2   ; 08BB ПВ ?
+    JMP .begin_process_code_1e ; 08BD БП ?
 
-branch_08BF:
-    CALL call_0914_0D6A       ; 08BF ПВ ?
+.previous_program_byte_then_add_a1:
+    CALL process_previous_preserving_a1 ; 08BF ПВ ?
 
-branch_08C1:
-    CALL sub_037C             ; 08C1 ПВ ?
+.begin_process_code_1e:
+    CALL process_code_1e      ; 08C1 ПВ ?
     ADD [$34]                 ; 08C3 +Я ?
     SUBK 1                    ; 08C5 −К ?
-    BW2 loop_08CC             ; 08C6 УП2 ?
-    CALL call_0914_0D6A       ; 08C8 ПВ ?
-    JMP loop_08D2             ; 08CA БП ?
+    BW2 retry_previous_program_byte ; 08C6 УП2 ?
+    CALL process_previous_preserving_a1 ; 08C8 ПВ ?
+    JMP addi_2b               ; 08CA БП ?
 
-loop_08CC:
+retry_previous_program_byte:
     CALL previous_program_byte ; 08CC ПВ ?
     ADD A5                    ; 08CE +А ?
     ST A2                     ; 08CF ↑А ?
-    CALL sub_0381             ; 08D0 ПВ ?
+    CALL editor_add_high_a2   ; 08D0 ПВ ?
 
-loop_08D2:
+addi_2b:
     ADDI $2B                  ; 08D2 +С
-    CALL store_a5_04CE        ; 08D4 ПВ
+    CALL process_editor_byte  ; 08D4 ПВ
     RET                       ; 08D6 ВВ
 
-branch_08D7:
+addi_2a:
     ADDI $2A                  ; 08D7 +С
-    CALL store_a5_04CE        ; 08D9 ПВ
+    CALL process_editor_byte  ; 08D9 ПВ
     CALL previous_program_byte ; 08DB ПВ
     ADD A5                    ; 08DD +А
     SUBK 1                    ; 08DE −К
     ST [$33]                  ; 08DF ↑Я
 
-loop_08E1:
-    CALL call_0914_0787       ; 08E1 ПВ
+.previous_program_byte_then_add_l_a5:
+    CALL previous_program_byte_then_add_l_a5 ; 08E1 ПВ
     ADD [$33]                 ; 08E3 +Я
     SUBK.ST 1                 ; 08E5 −К↑
-    BW2 loop_08E1             ; 08E6 УП2
-    JMP loop_08D2             ; 08E8 БП
+    BW2 .previous_program_byte_then_add_l_a5 ; 08E6 УП2
+    JMP addi_2b               ; 08E8 БП
 
-branch_08EA:
-    CALL sub_135C             ; 08EA ПВ
+begin_process_editor_byte_with_b7:
+    CALL process_editor_byte_with_b7 ; 08EA ПВ
     CALL previous_program_byte ; 08EC ПВ
     ADD A5                    ; 08EE +А
     ST.L A3                   ; 08EF ↑МА
     SUB A5                    ; 08F0 −А
-    BNW1 loop_08CC            ; 08F1 УП0
-    CALL call_0914_0D6A       ; 08F3 ПВ
-    JMP loop_08D2             ; 08F5 БП
+    BNW1 retry_previous_program_byte ; 08F1 УП0
+    CALL process_previous_preserving_a1 ; 08F3 ПВ
+    JMP addi_2b               ; 08F5 БП
 
 ; Traced | reads $18,$19 | writes $18,$19
-sub_08F7:
+decrement_a0:
     ADD A0                    ; 08F7 +А
     SUBK.ST 1                 ; 08F8 −К↑
-    BW2 branch_08FF           ; 08F9 УП2
+    BW2 .done                 ; 08F9 УП2
     ADD A1                    ; 08FB +А
     SUBK.ST 1                 ; 08FC −К↑
     ADD A1                    ; 08FD +А
     PAGE                      ; 08FE УСМ
 
-branch_08FF:
+.done:
     RET                       ; 08FF ВВ

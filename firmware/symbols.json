@@ -20,30 +20,425 @@
       "observed",
       "Store BD in $50 before initialization"
     ],
+    "006F": [
+      "compare_and_reset_cursor",
+      "observed",
+      "Compare the offset then reset the program position"
+    ],
+    "0089": [
+      "restore_and_save_cursor",
+      "observed",
+      "Restore the work position and save A7 and BD at $48 and $51"
+    ],
+    "0092": [
+      "restart_editor_cursor",
+      "observed",
+      "Initialize BD:A7 in the editor"
+    ],
+    "00A5": [
+      "save_acc_and_page",
+      "observed",
+      "Save ACC and BD at $73 and $5F"
+    ],
+    "00AB": [
+      "restore_page_and_acc",
+      "observed",
+      "Restore BD and return the saved accumulator"
+    ],
+    "00BE": [
+      "combine_sign_and_bf",
+      "inferred",
+      "Preserve the sign bit of B3 and add BF plus one"
+    ],
+    "00C5": [
+      "test_cursor_page_one",
+      "observed",
+      "Compare BD with page one"
+    ],
+    "00DA": [
+      "test_transfer_mode",
+      "inferred",
+      "Call the buffer helper and test the low nibble of A4"
+    ],
+    "00EA": [
+      "edit_from_tail",
+      "observed",
+      "Dispatch to the tail pointer initializer"
+    ],
+    "00EC": [
+      "edit_from_cursor",
+      "observed",
+      "Dispatch to the cursor comparison and prompt"
+    ],
+    "00EE": [
+      "edit_via_character_handler",
+      "observed",
+      "Enter the editor helper at $0598"
+    ],
+    "00F0": [
+      "edit_via_offset_test",
+      "observed",
+      "Compare the offset through the editor helper"
+    ],
+    "00F2": [
+      "edit_from_previous_byte",
+      "observed",
+      "Enter the previous byte path during the factory editor test"
+    ],
+    "00F4": [
+      "finish_editor_dispatch",
+      "observed",
+      "Call both lower bank helpers before returning"
+    ],
     "0100": [
       "reset_line",
       "observed",
       "Reset vector in circuit boot"
+    ],
+    "012F": [
+      "save_editor_position",
+      "observed",
+      "Save the working cursor and the B8 and A6 editor state"
+    ],
+    "015A": [
+      "restore_editor_position",
+      "observed",
+      "Reload B8 and A6 from the saved editor state"
+    ],
+    "0167": [
+      "set_transfer_mode_one",
+      "inferred",
+      "Seed the low nibble of A4 before the transfer mode test"
+    ],
+    "016B": [
+      "check_editor_boundary",
+      "observed",
+      "Add one to the bound at $52 and test carry"
+    ],
+    "0174": [
+      "load_cursor_from_ba_bc",
+      "observed",
+      "Restore the cursor from BA and BC and save the RAM limit"
+    ],
+    "018D": [
+      "reload_tail_and_prompt",
+      "observed",
+      "Load the tail pointers then jump to the prompt"
+    ],
+    "0195": [
+      "save_previous_and_rewind",
+      "observed",
+      "Negate A5 into $81 and reinitialize the cursor"
+    ],
+    "01BC": [
+      "compare_before_prompt",
+      "observed",
+      "Compare the cursor offset and fall through to initialization"
+    ],
+    "01C1": [
+      "initialize_program_and_prompt",
+      "observed",
+      "Reset the program cursor, advance the line number and fall through to the prompt"
+    ],
+    "01CC": [
+      "enter_prompt",
+      "observed",
+      "Cross banks to the colon prompt via $219A"
+    ],
+    "0297": [
+      "exchange_keyboard_status",
+      "observed",
+      "Send the selector at $60 and read the keyboard response"
+    ],
+    "02B7": [
+      "receive_into_a5",
+      "observed",
+      "Exchange the input latch into A5"
     ],
     "02BA": [
       "keyboard_transfer",
       "observed",
       "Keyboard input via IO"
     ],
+    "02C7": [
+      "check_editor_flags",
+      "observed",
+      "Test bits zero and one of the editor status byte"
+    ],
+    "02DE": [
+      "translate_b4_key",
+      "observed",
+      "Translate the byte in B4 through the keyboard page"
+    ],
     "02DF": [
       "key_lookup",
       "observed",
       "Translate input through a page table"
+    ],
+    "02E2": [
+      "save_status_and_load_tail",
+      "observed",
+      "Store ACC at $EF before initializing BA and the tail pointers"
+    ],
+    "02E4": [
+      "load_tail_pointers",
+      "observed",
+      "Copy the tail bounds from $5B and $5C and enter the line setter with one"
+    ],
+    "02F6": [
+      "set_line_number",
+      "observed",
+      "Store ACC as line_low, then store zero as line_high"
+    ],
+    "037C": [
+      "process_code_1e",
+      "observed",
+      "Supply code $1E to the editor"
+    ],
+    "0443": [
+      "lookup_b4_into_a5",
+      "observed",
+      "Read a byte from this ROM page using B4"
+    ],
+    "044B": [
+      "classify_editor_byte",
+      "observed",
+      "Mask bit 7 of A5 and test the resulting character"
+    ],
+    "04A1": [
+      "store_b4_and_advance",
+      "observed",
+      "Store the byte in B4 and increment B5"
+    ],
+    "04CE": [
+      "process_editor_byte",
+      "observed",
+      "Pass ACC through A5 to the character classifier"
+    ],
+    "04D1": [
+      "check_editor_space",
+      "observed",
+      "Compare the B2 bound with A1 before writing a character"
+    ],
+    "0540": [
+      "blank_and_back_up_editor",
+      "observed",
+      "Fill the editor and reduce A1 by eleven"
+    ],
+    "057D": [
+      "reset_cursor_for_edit",
+      "observed",
+      "Call the shared cursor setter from the editor"
+    ],
+    "0662": [
+      "process_table_character",
+      "observed",
+      "Look up ACC in this page and send it to the editor"
+    ],
+    "0674": [
+      "adjust_be_on_no_carry",
+      "observed",
+      "Test W2 before subtracting two from BE"
+    ],
+    "068C": [
+      "acknowledge_keyboard",
+      "observed",
+      "Select the device via $7E then issue commands two and thirteen"
+    ],
+    "06BC": [
+      "issue_keyboard_command",
+      "observed",
+      "Issue IO and test W1 for failure"
+    ],
+    "0710": [
+      "report_error_five",
+      "observed",
+      "Add five to the error selector including the shared increments"
+    ],
+    "0712": [
+      "report_error_three",
+      "observed",
+      "Add three to the error selector"
+    ],
+    "0713": [
+      "report_error_two",
+      "observed",
+      "Add two to the error selector"
+    ],
+    "0714": [
+      "report_error_one",
+      "observed",
+      "Add one and save the error selector in BE"
+    ],
+    "0760": [
+      "prepare_and_fill_editor",
+      "observed",
+      "Call the blanking helper before adjusting A1"
+    ],
+    "0762": [
+      "prepare_editor_index",
+      "observed",
+      "Set A1 from the adjusted display count"
+    ],
+    "0767": [
+      "read_reverse_digit_index",
+      "observed",
+      "Subtract the low nibble of A5 from the decremented index"
+    ],
+    "076E": [
+      "fill_editor_with_spaces",
+      "observed",
+      "Write $20 through A1 on page one until the bound in A4"
+    ],
+    "07CC": [
+      "compare_line_position",
+      "observed",
+      "Compare $38 and $37 with BA and the saved BC"
+    ],
+    "0809": [
+      "decrement_output_count",
+      "observed",
+      "Test B4 before decrementing the remaining count"
+    ],
+    "080F": [
+      "output_newline_and_reload",
+      "observed",
+      "Emit CR and LF then reload B4 from $45"
+    ],
+    "0900": [
+      "initialize_nibble_copy",
+      "observed",
+      "Load both offsets from ACC"
+    ],
+    "0905": [
+      "copy_low_to_high",
+      "observed",
+      "Transfer a low nibble into the next high nibble"
+    ],
+    "0909": [
+      "copy_high_to_low",
+      "observed",
+      "Transfer a high nibble into the next low nibble"
     ],
     "0914": [
       "previous_program_byte",
       "observed",
       "Decrement BD:A7 with borrow, fetch [A7] into A5 and restore page zero"
     ],
+    "091A": [
+      "read_program_byte_at_cursor",
+      "observed",
+      "Read BD:A7 into A5 and restore page zero"
+    ],
+    "0922": [
+      "load_long_digit_pair",
+      "observed",
+      "Start at offset fifteen and assemble two nibbles"
+    ],
+    "0A00": [
+      "write_editor_byte",
+      "observed",
+      "Select page one and write A5 through A1"
+    ],
+    "0A05": [
+      "read_editor_byte",
+      "observed",
+      "Select page one and read through A1 into A5"
+    ],
+    "0A0A": [
+      "save_b4_load_editor_value",
+      "observed",
+      "Save B4 at $30 and load it from $57"
+    ],
+    "0A11": [
+      "save_editor_value_restore_b4",
+      "observed",
+      "Save B4 at $57 and restore it from $30"
+    ],
+    "0A18": [
+      "move_editor_index_back",
+      "observed",
+      "Check the bound at $53 before decrementing A1"
+    ],
+    "0A2C": [
+      "move_editor_index_forward",
+      "observed",
+      "Check the bound at $52 before incrementing A1"
+    ],
+    "0A40": [
+      "repeat_backward_move",
+      "observed",
+      "Count down B0 while moving backward"
+    ],
+    "0A4A": [
+      "repeat_forward_move",
+      "observed",
+      "Count down B0 while moving forward"
+    ],
+    "0AE9": [
+      "fill_backwards",
+      "observed",
+      "Compare A2:A1 against BF:A0 and write A5 while moving down"
+    ],
+    "0BC0": [
+      "retreat_cursor_three",
+      "observed",
+      "Enter the cursor offset ladder three steps before the sum"
+    ],
+    "0BC1": [
+      "retreat_cursor_two",
+      "observed",
+      "Enter the cursor offset ladder two steps before the sum"
+    ],
+    "0BC2": [
+      "bias_cursor_by_minus_one",
+      "observed",
+      "Subtract one from ACC before adding to the cursor"
+    ],
+    "0BC3": [
+      "adjust_cursor_offset",
+      "observed",
+      "Add ACC to A7 and propagate borrow into BD"
+    ],
+    "0C2E": [
+      "test_remaining_characters",
+      "observed",
+      "Test B5 after emitting a character"
+    ],
+    "0CF6": [
+      "compare_cursor_offset",
+      "observed",
+      "Compare A7 with B2 and record the result in BF"
+    ],
+    "0D6A": [
+      "process_previous_preserving_a1",
+      "observed",
+      "Save A1 at $33 while processing the preceding byte"
+    ],
     "0E1B": [
       "save_program_position",
       "observed",
       "Save A7 and BD at $35 and $36"
+    ],
+    "0E21": [
+      "dispatch_program_nibble",
+      "observed",
+      "Fetch the preceding program byte and dispatch on its high nibble"
+    ],
+    "0E85": [
+      "check_program_low_nibble",
+      "observed",
+      "Test two offsets from the low nibble of the program byte"
+    ],
+    "0E95": [
+      "match_program_slash",
+      "observed",
+      "Compare the preceding program byte with $2F"
+    ],
+    "0EDA": [
+      "find_code_33",
+      "observed",
+      "Compare the preceding program byte with $33 during the find session"
     ],
     "0EF7": [
       "save_line_position",
@@ -60,20 +455,75 @@
       "observed",
       "Division probe only among 9+3, 9-3, 9*3, 9/3 and 9"
     ],
+    "1055": [
+      "initialize_long_digits",
+      "observed",
+      "Select A0 and fill the group before adjusting A3"
+    ],
     "105C": [
       "decimal_sequence",
       "observed",
       "Prefix shared with trainer $0686"
+    ],
+    "111A": [
+      "prepare_bcd_subtraction",
+      "observed",
+      "Toggle bit three before the decimal subtraction loop"
     ],
     "1120": [
       "decimal_loop",
       "observed",
       "Flags study, BCD subtraction at 1125"
     ],
+    "11AA": [
+      "select_io_device",
+      "observed",
+      "Send the device number through XCHG and test the IO reply"
+    ],
+    "123C": [
+      "copy_b3_and_reset_index",
+      "observed",
+      "Copy B3 into B2 and clear A1"
+    ],
+    "1243": [
+      "transfer_between_pages",
+      "observed",
+      "Stage the source byte in $55 and select the destination page"
+    ],
+    "124B": [
+      "store_and_advance_offsets",
+      "observed",
+      "Write through A1 and advance both offsets"
+    ],
+    "125B": [
+      "finish_decimal_transfer",
+      "observed",
+      "Return from the common transfer helper"
+    ],
     "125C": [
       "emit_character",
       "observed",
       "Call $1E49 then $0809"
+    ],
+    "12EF": [
+      "match_previous_separator",
+      "observed",
+      "Compare the preceding byte with $1C"
+    ],
+    "1340": [
+      "begin_bcd_addition",
+      "observed",
+      "Set the high digit selector and enter BCDADD"
+    ],
+    "1357": [
+      "fetch_previous_into_a2",
+      "observed",
+      "Read the previous program byte and copy A5 to A2"
+    ],
+    "13BE": [
+      "add_error_offset_51",
+      "inferred",
+      "Enter the error ladder with 51 increments remaining"
     ],
     "13CC": [
       "report_37",
@@ -95,15 +545,70 @@
       "observed",
       "ОШИБКА 7 path"
     ],
+    "1510": [
+      "dispatch_arithmetic_result",
+      "observed",
+      "Store B4 then dispatch to page $3B using the low nibble of A3"
+    ],
+    "151D": [
+      "set_statement_flags",
+      "observed",
+      "Set bits seven and three before storing BF"
+    ],
+    "151F": [
+      "store_statement_flags",
+      "observed",
+      "Write the statement flags to BF"
+    ],
+    "1520": [
+      "test_expression_cell",
+      "observed",
+      "Check $60 before resuming the interpreter"
+    ],
+    "1527": [
+      "fetch_statement_byte",
+      "observed",
+      "Fetch the preceding program byte for dispatch"
+    ],
+    "1529": [
+      "dispatch_statement_nibble",
+      "observed",
+      "Dispatch to page $1B using the high nibble of A5"
+    ],
     "1550": [
       "dispatch_statement",
       "observed",
       "Inline selectors include ПЕЧАТЬ and cassette operations"
     ],
+    "1562": [
+      "derive_operand_index",
+      "observed",
+      "Bias the low nibble of A5 and store the result in A1"
+    ],
     "15A6": [
       "execute_division",
       "observed",
       "Call division and rejoin the interpreter at $1510"
+    ],
+    "15B2": [
+      "run_sign_helper",
+      "observed",
+      "Call the sign path before rejoining the interpreter at $1510"
+    ],
+    "15B6": [
+      "run_digit_selector",
+      "observed",
+      "Call the A1 mask path before rejoining the interpreter"
+    ],
+    "15C6": [
+      "reload_power_operand",
+      "observed",
+      "Read the current program byte and reload BE during exponentiation"
+    ],
+    "15F3": [
+      "begin_power_operation",
+      "observed",
+      "Call the power setup path on 9^3"
     ],
     "1602": [
       "multiply_path",
@@ -120,20 +625,90 @@
       "observed",
       "Common addition after sign handling"
     ],
+    "1698": [
+      "check_first_digit",
+      "observed",
+      "Start at digit seven and test the byte addressed by A0"
+    ],
     "16BD": [
       "finish_arithmetic",
       "observed",
       "Shared tail from addition, multiplication and division"
+    ],
+    "16E5": [
+      "load_cursor_from_program",
+      "observed",
+      "Read two previous bytes and install the new BD:A7"
     ],
     "16F0": [
       "save_work_position",
       "observed",
       "Save BD:A7 at $75:$74"
     ],
+    "16F7": [
+      "restore_work_position",
+      "observed",
+      "Restore BD:A7 from the saved working pointer"
+    ],
+    "1794": [
+      "increment_and_check_carry",
+      "observed",
+      "Increment through the register latch and test W2"
+    ],
+    "17BE": [
+      "initialize_long_group",
+      "observed",
+      "Load $40 into B3 and fill the group starting at offset fifteen"
+    ],
+    "17CB": [
+      "fill_digit_group",
+      "observed",
+      "Store through A0 and walk down to the eight-byte boundary"
+    ],
+    "17CC": [
+      "step_digit_group",
+      "observed",
+      "Decrement A0 and test the next group boundary"
+    ],
+    "17D5": [
+      "blank_editor_and_set_bound",
+      "observed",
+      "Fill spaces then save B2 as the editor bound"
+    ],
+    "17F4": [
+      "advance_cursor_twice",
+      "inferred",
+      "Enter one increment before next_program_position"
+    ],
     "17F5": [
       "next_program_position",
       "observed",
       "Advance BD:A7 with carry"
+    ],
+    "180D": [
+      "add_three_to_input_mode",
+      "observed",
+      "Enter the A4 mode ladder at offset three"
+    ],
+    "180E": [
+      "add_two_to_input_mode",
+      "observed",
+      "Enter the A4 mode ladder at offset two"
+    ],
+    "180F": [
+      "add_one_to_input_mode",
+      "observed",
+      "Add one before saving the mode in the low nibble of A4"
+    ],
+    "1830": [
+      "prepare_keyboard_poll",
+      "observed",
+      "Prepare the saved input state before keyboard acknowledgment"
+    ],
+    "1832": [
+      "acknowledge_and_count_keys",
+      "observed",
+      "Acknowledge the keyboard and increment $80"
     ],
     "183A": [
       "keyboard_poll",
@@ -155,6 +730,21 @@
       "observed",
       "Command 4 during keyboard scan"
     ],
+    "190A": [
+      "fetch_pair_and_dispatch",
+      "observed",
+      "Read two previous bytes and dispatch using the first"
+    ],
+    "194B": [
+      "add_five_to_b1_selector",
+      "observed",
+      "Enter the B1 selector ladder five increments before the store"
+    ],
+    "19D7": [
+      "compare_and_save_editor_position",
+      "observed",
+      "Compare the page offsets then save the position"
+    ],
     "19EC": [
       "keyboard_data",
       "observed",
@@ -170,15 +760,40 @@
       "observed",
       "Input prompt '?'"
     ],
+    "1A10": [
+      "prepare_blank_editor_line",
+      "observed",
+      "Fill spaces and select the starting offset for editing"
+    ],
     "1A1B": [
       "list_capacity",
       "observed",
       "ЛИСТ shows 2912 free initially and 2908 with a line stored"
     ],
+    "1A50": [
+      "binary_to_packed_decimal",
+      "observed",
+      "Count BF:BE down while carrying decimal digits into A0, A2 and the low nibble of A4"
+    ],
+    "1A8D": [
+      "convert_line_number",
+      "observed",
+      "Load BF:BE from the binary line counter before decimal conversion"
+    ],
     "1B00": [
       "exchange_decimal_bytes",
       "observed",
       "Exchange B2 and B3"
+    ],
+    "1BF3": [
+      "fetch_operand_and_copy_index",
+      "observed",
+      "Read the program operand then copy the A0 index"
+    ],
+    "1BFD": [
+      "reset_cursor_and_save_sign",
+      "observed",
+      "Reset the editor cursor and isolate the sign of B3 in A0"
     ],
     "1C00": [
       "extract_sign",
@@ -200,10 +815,85 @@
       "observed",
       "Set A0 to $07"
     ],
+    "1C24": [
+      "restore_line_and_copy_tail",
+      "observed",
+      "Copy BA:BC to the line position before calling copy_tail"
+    ],
+    "1CDA": [
+      "process_computed_transfer",
+      "observed",
+      "Computed transfer through the reconstructed dispatcher"
+    ],
+    "1D1B": [
+      "fetch_subroutine_operand",
+      "observed",
+      "Read the preceding program byte for a direct subroutine"
+    ],
+    "1D22": [
+      "push_return_cursor",
+      "observed",
+      "Decrement the return stack cursor and save A7 and BD"
+    ],
+    "1D54": [
+      "prepare_power_selector",
+      "observed",
+      "Set the low nibble of A5 and preserve BE"
+    ],
+    "1D5C": [
+      "dispatch_by_operand",
+      "observed",
+      "Dispatch to the arithmetic page using the low nibble of A1"
+    ],
+    "1E3E": [
+      "output_with_bias_fifteen",
+      "observed",
+      "Add fifteen before selecting output"
+    ],
+    "1E3F": [
+      "output_with_bias_fourteen",
+      "observed",
+      "Add fourteen before selecting output"
+    ],
+    "1E40": [
+      "output_carriage_return",
+      "observed",
+      "Add thirteen to ACC and send the code via A5"
+    ],
+    "1E41": [
+      "output_with_bias_twelve",
+      "observed",
+      "Add twelve before selecting output"
+    ],
+    "1E42": [
+      "output_line_feed",
+      "observed",
+      "Add ten to ACC and send the code via A5"
+    ],
+    "1E43": [
+      "output_with_bias_nine",
+      "observed",
+      "Add nine before selecting output"
+    ],
+    "1E44": [
+      "output_with_bias_eight",
+      "observed",
+      "Add eight before selecting output"
+    ],
+    "1E46": [
+      "output_with_bias_three",
+      "observed",
+      "Add three before selecting output"
+    ],
     "1E49": [
       "choose_output",
       "observed",
       "Read output selector $7F and call $11AA"
+    ],
+    "1E50": [
+      "fetch_previous_minus_one",
+      "observed",
+      "Read the preceding byte and put its value minus one in A2"
     ],
     "1E57": [
       "wait_output_ready",
@@ -215,15 +905,95 @@
       "observed",
       "Device 5 command 9"
     ],
+    "1E90": [
+      "initialize_program_cursor",
+      "observed",
+      "Restore the reconstructed program start before setting BD:A7 and the line counter"
+    ],
+    "1E93": [
+      "set_cursor_at_ram_limit",
+      "observed",
+      "Set A7 from ACC and BD from ram_limit, then zero the line number"
+    ],
+    "1F18": [
+      "dispatch_device_operation",
+      "observed",
+      "Select an IO path with the low nibble of A5"
+    ],
+    "1F26": [
+      "send_device_byte",
+      "observed",
+      "Select $F3 and send the byte from $F2 with command $F1"
+    ],
+    "1F35": [
+      "receive_device_byte",
+      "observed",
+      "Select $F3 and receive a byte into $F2"
+    ],
+    "2001": [
+      "save_and_compare_destination",
+      "observed",
+      "Save ACC at $7D and compare A2 with B6"
+    ],
     "2040": [
       "binary_format",
       "hypothesis",
       "П7 reconstruction, F02 selector"
     ],
+    "204A": [
+      "return_after_transfer",
+      "hypothesis",
+      "Reconstructed return with unconfirmed caller"
+    ],
+    "20E0": [
+      "load_program_from_tape",
+      "hypothesis",
+      "ВВОД П selects the program reader"
+    ],
+    "20E6": [
+      "save_program_to_tape",
+      "hypothesis",
+      "ВЫВОД П selects the program writer"
+    ],
+    "20F2": [
+      "repeat_computed_branch",
+      "hypothesis",
+      "Second bank switch and call to the computed transfer helper"
+    ],
+    "2133": [
+      "retreat_destination_pointer",
+      "observed",
+      "Decrement BB:A2 with borrow and select the new page"
+    ],
+    "2140": [
+      "sum_cursor_offsets",
+      "hypothesis",
+      "Add A0 and B1 at the reconstructed entry"
+    ],
+    "2152": [
+      "finish_cursor_check",
+      "hypothesis",
+      "Return to the caller"
+    ],
+    "2153": [
+      "compare_cursors",
+      "hypothesis",
+      "Compare BD:A7 with BA:BC"
+    ],
     "216A": [
       "copy_tail",
       "hypothesis",
       "П7 reconstruction, editor and power-on path"
+    ],
+    "216E": [
+      "compare_tail_low",
+      "hypothesis",
+      "Compare the saved low byte with A0"
+    ],
+    "217F": [
+      "load_tail_offset",
+      "hypothesis",
+      "Read B6 at the end of the reconstructed copy"
     ],
     "21E2": [
       "warm_prompt",
@@ -234,6 +1004,196 @@
       "next_statement",
       "hypothesis",
       "П7 reconstructed statement path"
+    ],
+    "2240": [
+      "select_transfer_format",
+      "hypothesis",
+      "Decode direction and format from A4"
+    ],
+    "224B": [
+      "decrement_format_count",
+      "hypothesis",
+      "Decrement A6 and branch on borrow"
+    ],
+    "2251": [
+      "select_numeric_format",
+      "hypothesis",
+      "Choose fixed or exponential formatting"
+    ],
+    "2263": [
+      "begin_variable_input",
+      "hypothesis",
+      "Read the input descriptor into A2"
+    ],
+    "2283": [
+      "test_transfer_count",
+      "observed",
+      "Add one to the counter at $56 and check carry"
+    ],
+    "228A": [
+      "format_fixed_point",
+      "observed",
+      "Fixed point path from the reconstructed selector"
+    ],
+    "2300": [
+      "test_input_format_flag",
+      "observed",
+      "Check bit zero of the high nibble of A4"
+    ],
+    "2310": [
+      "fetch_and_switch_bank",
+      "observed",
+      "Read a byte through the upper bank helper before switching banks"
+    ],
+    "234C": [
+      "increment_exponent",
+      "hypothesis",
+      "Increment B2 in the reconstructed number parser"
+    ],
+    "2353": [
+      "test_exponent_format",
+      "hypothesis",
+      "Test bit one of the format nibble"
+    ],
+    "2358": [
+      "read_exponent_tens",
+      "hypothesis",
+      "Read and scale the tens digit"
+    ],
+    "2365": [
+      "combine_exponent_digits",
+      "hypothesis",
+      "Combine the units digit with twice five_tens"
+    ],
+    "2381": [
+      "read_workspace_into_a5",
+      "observed",
+      "Preserve the workspace result in A5"
+    ],
+    "23A5": [
+      "read_binary_pair",
+      "observed",
+      "Read a workspace byte into BF followed by another through BE"
+    ],
+    "23C7": [
+      "check_next_offset",
+      "hypothesis",
+      "Advance A6 and check the difference from A7"
+    ],
+    "24F2": [
+      "read_grammar_table_0",
+      "observed",
+      "Use A0 as the offset on ROM page $24"
+    ],
+    "24F5": [
+      "load_grammar_position",
+      "observed",
+      "Initialize A0 and the page selector from $03 and $02"
+    ],
+    "25FC": [
+      "read_grammar_table_1",
+      "observed",
+      "Use A0 as the offset on ROM page $25"
+    ],
+    "26EA": [
+      "read_grammar_table_2",
+      "observed",
+      "Use A0 as the offset on ROM page $26"
+    ],
+    "27EC": [
+      "read_grammar_table_3",
+      "observed",
+      "Use A0 as the offset on ROM page $27"
+    ],
+    "27F9": [
+      "save_ba_bc",
+      "observed",
+      "Save BC at $46 and BA at $47"
+    ],
+    "28DD": [
+      "read_grammar_table_4",
+      "observed",
+      "Use A0 as the offset on ROM page $28"
+    ],
+    "28E0": [
+      "select_tape_write",
+      "observed",
+      "Set the transfer direction during ВЫВОД П"
+    ],
+    "28E4": [
+      "select_tape_read",
+      "observed",
+      "Clear the direction during ВВОД П"
+    ],
+    "29E1": [
+      "read_grammar_table_5",
+      "observed",
+      "Use A0 as the offset on ROM page $29"
+    ],
+    "29E4": [
+      "fetch_program_pair",
+      "inferred",
+      "Read two preceding bytes through the upper bank into B5 and B4"
+    ],
+    "29F4": [
+      "scan_to_separator",
+      "inferred",
+      "Read editor bytes until code $1C"
+    ],
+    "2A00": [
+      "compare_cursor_and_destination",
+      "observed",
+      "Compare BD:A7 and BB:A2"
+    ],
+    "2A18": [
+      "enter_grammar_lookup",
+      "observed",
+      "Read the editor byte and switch A1 to the saved grammar offset"
+    ],
+    "2A20": [
+      "dispatch_grammar_page",
+      "observed",
+      "Bias the page selector by $F2 before dispatch"
+    ],
+    "2A2E": [
+      "select_grammar_table_0",
+      "observed",
+      "Fetch grammar table 0 and pass the result to BE"
+    ],
+    "2A32": [
+      "select_grammar_table_1",
+      "observed",
+      "Fetch grammar table 1 and pass the result to BE"
+    ],
+    "2A36": [
+      "select_grammar_table_2",
+      "observed",
+      "Fetch grammar table 2 and pass the result to BE"
+    ],
+    "2A3A": [
+      "select_grammar_table_3",
+      "observed",
+      "Fetch grammar table 3 and pass the result to BE"
+    ],
+    "2A3E": [
+      "select_grammar_table_6",
+      "observed",
+      "Fetch grammar table 6 and pass the result to BE"
+    ],
+    "2A42": [
+      "select_grammar_table_4",
+      "observed",
+      "Fetch grammar table 4 and pass the result to BE"
+    ],
+    "2A46": [
+      "select_grammar_table_5",
+      "observed",
+      "Fetch grammar table 5 and pass the result to BE"
+    ],
+    "2A48": [
+      "accept_grammar_byte",
+      "observed",
+      "Save the table result in BE and advance A0"
     ],
     "2BC5": [
       "parse_slash",
@@ -255,25 +1215,205 @@
       "observed",
       "Dispatch from $2B1F selects addition"
     ],
+    "2BE6": [
+      "write_editor_byte_and_retreat",
+      "observed",
+      "Write on page one and decrement A1"
+    ],
+    "2BEB": [
+      "read_editor_byte_and_retreat",
+      "observed",
+      "Read from page one and decrement A1"
+    ],
+    "2BF6": [
+      "select_cosine",
+      "observed",
+      "Add selector thirteen on the COS probe"
+    ],
+    "2BFC": [
+      "test_b3_bit_six",
+      "observed",
+      "Return the bit selected by mask $40"
+    ],
+    "2C74": [
+      "add_fourteen_to_saved_start",
+      "observed",
+      "Add fourteen through the selector ladder ending at $58"
+    ],
+    "2C7A": [
+      "add_seven_to_saved_start",
+      "observed",
+      "Add seven before storing at $58"
+    ],
+    "2C7C": [
+      "add_five_to_saved_start",
+      "observed",
+      "Add five before storing at $58"
+    ],
+    "2D24": [
+      "finish_translation_adjustment",
+      "observed",
+      "Return after the A0 and B9 adjustment"
+    ],
+    "2D66": [
+      "test_translation_count",
+      "observed",
+      "Test the byte at $10 against one before updating A1"
+    ],
+    "2DEA": [
+      "adjust_format_and_increment_b2",
+      "observed",
+      "Increase the high nibble selector by two then update B2"
+    ],
+    "2DF9": [
+      "store_format_and_adjust_b2",
+      "observed",
+      "Save the format nibble and call the B2 adjustment"
+    ],
+    "2E38": [
+      "read_grammar_table_6",
+      "observed",
+      "Use A0 as the offset on ROM page $2E"
+    ],
+    "2E43": [
+      "complement_exponent",
+      "observed",
+      "Replace B2 with $3F minus B2"
+    ],
+    "2ECB": [
+      "fetch_and_save_a6",
+      "inferred",
+      "Read the program byte then store A6 at $3A"
+    ],
+    "2F0F": [
+      "read_descriptor_and_test",
+      "observed",
+      "Fetch a descriptor then test the high nibble of A4"
+    ],
+    "2F5A": [
+      "compare_and_update_nibble",
+      "observed",
+      "Check the destination then update the low nibble of A3"
+    ],
+    "2F8E": [
+      "read_last_editor_byte",
+      "observed",
+      "Set A1 to $FF and read backwards"
+    ],
+    "2FA2": [
+      "store_workspace_byte",
+      "observed",
+      "Write ACC at the address formed from BE and $78"
+    ],
+    "2FCA": [
+      "prepare_long_group_across_banks",
+      "inferred",
+      "Initialize the long digit group through the lower bank"
+    ],
+    "304C": [
+      "dispatch_adc_mode",
+      "observed",
+      "Dispatch on B5 during ADC capture"
+    ],
+    "3058": [
+      "dispatch_printer_mode",
+      "observed",
+      "Dispatch on B5 in both printed survey sessions"
+    ],
+    "305E": [
+      "select_tape_device",
+      "observed",
+      "Call the cassette selector"
+    ],
+    "3064": [
+      "print_survey_buffer",
+      "observed",
+      "Both surveys reach the buffered printer via this call"
+    ],
+    "306F": [
+      "begin_adc_transfer",
+      "observed",
+      "ADC capture enters the device selector"
+    ],
+    "3080": [
+      "finish_buffer_setup",
+      "observed",
+      "Return from the output setup path"
+    ],
     "30C2": [
       "fetch_buffer_byte",
       "observed",
       "Buffered output source"
+    ],
+    "30DC": [
+      "store_buffer_byte",
+      "observed",
+      "Store A5 through BD:A7 and retreat the cursor"
+    ],
+    "30EF": [
+      "decrement_buffer_high_if_needed",
+      "observed",
+      "Test W2 before decrementing B3"
+    ],
+    "3100": [
+      "write_printer_buffer",
+      "observed",
+      "Select the printer and issue buffered output"
+    ],
+    "3123": [
+      "poll_buffer_status",
+      "observed",
+      "Issue command four and test the selected device"
     ],
     "3125": [
       "query_output_status",
       "observed",
       "Poll selected device"
     ],
+    "3129": [
+      "dispatch_buffer_status",
+      "observed",
+      "Exchange the reply into A5 and dispatch on the status nibble"
+    ],
+    "3140": [
+      "finish_buffer_transfer",
+      "observed",
+      "Return from a shared buffered transfer path"
+    ],
     "3144": [
       "send_buffer_byte",
       "observed",
       "Transfer A5 via XCHG and A4, CRT or printer"
     ],
+    "3182": [
+      "read_adc_high_command",
+      "observed",
+      "Add two to the command base of twelve"
+    ],
+    "3190": [
+      "set_buffer_flag",
+      "inferred",
+      "Set bit one of $68"
+    ],
+    "31CC": [
+      "select_adc_operation",
+      "observed",
+      "Select the device in B4 and dispatch on B5"
+    ],
     "31E4": [
       "sample_adc",
       "observed",
       "Device 32 commands 12 and 14 in ADC session"
+    ],
+    "31F9": [
+      "previous_byte_across_banks",
+      "observed",
+      "Bank switch to adjust the cursor then fall through to read"
+    ],
+    "31FC": [
+      "read_cursor_across_banks",
+      "observed",
+      "Bank switch to read the current program byte"
     ],
     "320C": [
       "check_tape_input",
@@ -285,15 +1425,45 @@
       "observed",
       "Cassette command 12"
     ],
+    "3257": [
+      "read_next_tape_block",
+      "observed",
+      "Send control followed by cassette command thirteen"
+    ],
     "3260": [
       "tape_read_d",
       "observed",
       "Cassette command 13"
     ],
+    "326B": [
+      "dispatch_tape_input_phase",
+      "observed",
+      "Use the high nibble of A1 to select a read phase"
+    ],
+    "3270": [
+      "store_tape_data_byte",
+      "observed",
+      "Store the byte then dispatch on the high nibble of A4"
+    ],
+    "3285": [
+      "accept_tape_reply",
+      "observed",
+      "Read A5 via XCHG and dispatch on the status nibble"
+    ],
     "32B2": [
       "tape_poll",
       "observed",
       "Cassette status command 4"
+    ],
+    "32BF": [
+      "check_tape_ready",
+      "observed",
+      "Mask cassette reply with $0D and compare with nine"
+    ],
+    "32D7": [
+      "count_tape_delay",
+      "observed",
+      "Count down A0 with an inner BE loop"
     ],
     "32E6": [
       "tape_control",
@@ -305,25 +1475,120 @@
       "observed",
       "Cassette device selection"
     ],
+    "330B": [
+      "test_tape_status",
+      "observed",
+      "Check cassette status bit zero before dispatch"
+    ],
+    "331B": [
+      "dispatch_tape_direction",
+      "observed",
+      "Select input or output using B5"
+    ],
+    "333C": [
+      "load_tape_line_position",
+      "inferred",
+      "Restore the program pair and prepare cassette output"
+    ],
+    "3357": [
+      "send_next_tape_byte",
+      "observed",
+      "Fetch a buffered byte and send via command in A4"
+    ],
     "3361": [
       "tape_write_io",
       "observed",
       "ВЫВОД cassette write path"
+    ],
+    "3375": [
+      "select_tape_command_nine",
+      "observed",
+      "Store nine in the command nibble and resume writing"
+    ],
+    "338D": [
+      "begin_tape_read",
+      "observed",
+      "Enter the command twelve path"
+    ],
+    "3390": [
+      "send_tape_control_byte",
+      "observed",
+      "Exchange BF and issue command eleven"
+    ],
+    "339F": [
+      "test_tape_bit_four",
+      "observed",
+      "Test mask $10 in the cassette control reply"
+    ],
+    "33AB": [
+      "compare_tape_status",
+      "inferred",
+      "Mask the reply with $0B and compare with nine"
+    ],
+    "33B7": [
+      "test_tape_flags",
+      "observed",
+      "Test bits selected by $42"
+    ],
+    "33C3": [
+      "test_tape_bit_zero",
+      "observed",
+      "Test mask one"
+    ],
+    "33CF": [
+      "test_tape_bit_three",
+      "observed",
+      "Test mask eight"
+    ],
+    "33E5": [
+      "signal_tape_error",
+      "inferred",
+      "Issue command one before entering the error ladder"
     ],
     "3416": [
       "format_print",
       "observed",
       "ПЕЧАТЬ formatting path"
     ],
+    "3445": [
+      "fetch_and_decrement_count",
+      "observed",
+      "Read the previous byte then decrement A2"
+    ],
+    "350A": [
+      "advance_destination_pointer",
+      "observed",
+      "Advance BB:A2 then compare it with the program cursor"
+    ],
+    "3527": [
+      "test_program_marker",
+      "observed",
+      "Compare the previous byte with $1D"
+    ],
+    "354D": [
+      "match_program_code_32",
+      "observed",
+      "Test the preceding byte against $32"
+    ],
     "3600": [
-      "tape_entry_3600",
+      "read_tape_variables",
       "inferred",
-      "Media study, call from 20DE"
+      "ВВОД А dispatch destination"
     ],
     "3677": [
-      "tape_entry_3677",
+      "write_tape_variables",
       "inferred",
-      "Media study, call from 20E4"
+      "ВЫВОД А dispatch destination"
+    ],
+    "36F7": [
+      "load_line_and_workspace_offset",
+      "inferred",
+      "Read the program position and workspace offset for transfer"
+    ],
+    "3700": [
+      "store_and_restore_page",
+      "observed",
+      "Write through A2 then select the page in BB"
     ],
     "3757": [
       "read_tape_array",
@@ -355,15 +1620,100 @@
       "observed",
       "Save accumulated selector at $06"
     ],
-    "3F00": [
-      "tape_entry_3f00",
+    "386D": [
+      "restore_encoded_line_position",
       "inferred",
-      "Media study, call from 20E0"
+      "Copy the program pair B5:B4 to $38 and $37 and compare"
+    ],
+    "38C6": [
+      "adjust_operator_cursor",
+      "observed",
+      "Switch banks and adjust BD:A7"
+    ],
+    "3A3D": [
+      "store_workspace_control",
+      "observed",
+      "Add mask $0A before writing the workspace byte"
+    ],
+    "3A57": [
+      "read_workspace_byte",
+      "observed",
+      "Read through BE and the offset at $78"
+    ],
+    "3A5F": [
+      "retreat_workspace_pointer",
+      "observed",
+      "Save A5 and decrement BE:A1 with borrow"
+    ],
+    "3AB6": [
+      "save_power_sign",
+      "observed",
+      "Save bit seven of B2 during 9^3"
+    ],
+    "3ADB": [
+      "clear_power_sign",
+      "observed",
+      "Clear bit seven of B2 after incrementing the saved byte"
+    ],
+    "3B1E": [
+      "lookup_digit_control",
+      "observed",
+      "Index the page table with the low nibble of A5 and store A4"
+    ],
+    "3B8D": [
+      "store_high_digit_and_step",
+      "observed",
+      "Write through A0 and resume the digit loop"
+    ],
+    "3C09": [
+      "read_destination_descriptor",
+      "observed",
+      "Read successive bytes backwards through BB:A2"
+    ],
+    "3C55": [
+      "translate_b5_twice",
+      "observed",
+      "Use the B5 lookup result as a second index"
+    ],
+    "3CC8": [
+      "advance_and_check_marker",
+      "inferred",
+      "Advance the cursor twice, fetch backwards and test for one"
+    ],
+    "3CF1": [
+      "select_prompt_input",
+      "observed",
+      "Set the high nibble of A3 and clear $66 before reading input"
+    ],
+    "3E5B": [
+      "select_math_digit",
+      "observed",
+      "Select a page and put nine in the low nibble of A5"
+    ],
+    "3E78": [
+      "cosine_path",
+      "observed",
+      "COS sets bit seven before branching"
+    ],
+    "3E7D": [
+      "square_root_path",
+      "observed",
+      "SQR enters the lower bank and splits B2"
+    ],
+    "3EF8": [
+      "power_path",
+      "observed",
+      "9^3 enters sign handling"
+    ],
+    "3F00": [
+      "read_program_image",
+      "observed",
+      "ВВОД П program transfer"
     ],
     "3F7E": [
-      "tape_entry_3f7e",
-      "inferred",
-      "Media study, call from 20E6"
+      "write_program_image",
+      "observed",
+      "ВЫВОД П program transfer"
     ]
   },
   "trainer": {
@@ -376,6 +1726,21 @@
       "boot_dispatch",
       "observed",
       "Inline table byte at 0005 selects 1640"
+    ],
+    "0007": [
+      "copy_byte_and_nibbles",
+      "observed",
+      "Copy a byte and rearrange nibbles between A0 and A2"
+    ],
+    "005F": [
+      "lookup_digit_pair",
+      "observed",
+      "Index two tables from the low nibble of A5"
+    ],
+    "00AB": [
+      "select_arithmetic_page",
+      "observed",
+      "Select the page from ACC and invoke the arithmetic helper"
     ],
     "00CE": [
       "begin_long_clear",
@@ -402,15 +1767,120 @@
       "observed",
       "Trainer reset vector"
     ],
+    "01F3": [
+      "dispatch_decimal_lookup",
+      "observed",
+      "Index by B5 plus three and dispatch to page nine"
+    ],
+    "0332": [
+      "combine_sign_and_exponent",
+      "observed",
+      "Mask B3 and subtract it from B2"
+    ],
+    "041B": [
+      "lookup_arithmetic_byte",
+      "observed",
+      "Read the byte indexed by ACC on page four"
+    ],
+    "0476": [
+      "prepare_and_test_exponent",
+      "observed",
+      "Select the digit block then mask B2 with $3E"
+    ],
+    "05FC": [
+      "dispatch_runtime_result",
+      "observed",
+      "Transfer to page two through the inline table"
+    ],
+    "0604": [
+      "subtract_then_prepare_short",
+      "observed",
+      "Enter BCD subtraction before selecting the shorter digit group"
+    ],
     "0686": [
       "decimal_sequence",
       "observed",
       "Prefix shared with П7 $105C"
     ],
+    "0725": [
+      "fill_digit_group",
+      "observed",
+      "Store through A0 down to the eight-byte boundary"
+    ],
+    "0726": [
+      "step_digit_group",
+      "observed",
+      "Decrement A0 and test the next group boundary"
+    ],
+    "072F": [
+      "add_decimal_digits",
+      "observed",
+      "Enter the BCDADD loop with a digit selector"
+    ],
+    "0796": [
+      "begin_decimal_subtraction",
+      "observed",
+      "Toggle bit three before entering the BCD subtraction loop"
+    ],
     "079C": [
       "decimal_loop",
       "observed",
       "Flags study, BCD subtraction at 07A1"
+    ],
+    "0800": [
+      "select_page_and_mask_exponent",
+      "observed",
+      "Select a page and isolate the magnitude of B3"
+    ],
+    "0847": [
+      "check_digit_bound",
+      "observed",
+      "Save ACC in A0 and compare it with fourteen"
+    ],
+    "0879": [
+      "set_division_selector",
+      "observed",
+      "Set the low nibble of A3 before the division continuation"
+    ],
+    "08C7": [
+      "select_page_and_clear_digits",
+      "observed",
+      "Select a page before filling the short group"
+    ],
+    "08C8": [
+      "clear_digits_and_set_exponent",
+      "observed",
+      "Fill the digit group and load $40 into B2"
+    ],
+    "08D4": [
+      "dispatch_adjusted_digit",
+      "observed",
+      "Adjust the digit index and select a page nine handler"
+    ],
+    "08F3": [
+      "adjust_digit_index",
+      "observed",
+      "Start the digit helper with B2 plus one"
+    ],
+    "09C7": [
+      "initialize_long_digits",
+      "observed",
+      "Select the page and set up the longer digit group"
+    ],
+    "0A00": [
+      "select_lookup_page",
+      "observed",
+      "Choose between pages ten and eleven using B9"
+    ],
+    "0B00": [
+      "lookup_b8",
+      "observed",
+      "Read the page eleven table at index B8"
+    ],
+    "0B6F": [
+      "lookup_with_bias",
+      "observed",
+      "Add $B5 to the index before reading"
     ],
     "0C00": [
       "read_keyboard",
@@ -422,6 +1892,11 @@
       "inferred",
       "Device 5 selection at 0C14 and 0C1F"
     ],
+    "0C18": [
+      "select_printer",
+      "inferred",
+      "Load device twelve and select the printer command offset"
+    ],
     "0C1D": [
       "select_device",
       "observed",
@@ -432,10 +1907,45 @@
       "observed",
       "Poll command 4"
     ],
+    "0C2B": [
+      "send_output_character",
+      "observed",
+      "Exchange the character and issue command nine plus B4"
+    ],
     "0C38": [
       "crt_write",
       "observed",
       "Device 5 command 9"
+    ],
+    "0C46": [
+      "print_if_enabled",
+      "observed",
+      "Check $62 before selecting the printer"
+    ],
+    "0C50": [
+      "print_newline",
+      "observed",
+      "Send carriage return and line feed through the printer gate"
+    ],
+    "0C59": [
+      "output_control_or_character",
+      "observed",
+      "Test B5 for control characters before CRT output"
+    ],
+    "0CA5": [
+      "emit_newline",
+      "observed",
+      "Output carriage return and line feed"
+    ],
+    "0CAE": [
+      "emit_encoded_character",
+      "observed",
+      "Decode the character in B6 before output"
+    ],
+    "0DED": [
+      "send_line_ending",
+      "observed",
+      "Send carriage return and line feed through the same helper"
     ],
     "0F10": [
       "keyboard_poll",
@@ -447,10 +1957,60 @@
       "observed",
       "Taken branch at 0F11 calls 0C00"
     ],
+    "1009": [
+      "dispatch_key_offset",
+      "observed",
+      "Add $F4 to BF and use the result as dispatch index"
+    ],
+    "10CB": [
+      "dispatch_console_state",
+      "observed",
+      "Dispatch using the byte at $31"
+    ],
+    "111D": [
+      "test_character_class",
+      "observed",
+      "Check BE against three before handling the character"
+    ],
+    "12A2": [
+      "finish_translation_step",
+      "observed",
+      "Shared return in the translation loop"
+    ],
+    "12C0": [
+      "gate_printer_character",
+      "observed",
+      "Save B0 and check $31 and $45 before selecting the printer"
+    ],
+    "135A": [
+      "finish_translation_test",
+      "observed",
+      "Return to the translator caller"
+    ],
+    "1600": [
+      "boot_keyboard_exchange",
+      "observed",
+      "Send character three then read the keyboard"
+    ],
     "1607": [
       "clear_boot_state",
       "observed",
       "Clear B0 and cells $62 and $5A"
+    ],
+    "161D": [
+      "advance_and_copy_pointer_two",
+      "observed",
+      "Advance pointer two by three and copy it to pointer ten"
+    ],
+    "162F": [
+      "retreat_and_save_current",
+      "observed",
+      "Retreat pointer six by two and save $47 at $51"
+    ],
+    "1639": [
+      "copy_pointer_three_to_seven",
+      "observed",
+      "Use packed selector $37"
     ],
     "1640": [
       "boot_entry",
@@ -461,6 +2021,131 @@
       "select_boot_workspace",
       "observed",
       "Slot $1646 selects $235C"
+    ],
+    "1647": [
+      "fetch_translation_table",
+      "observed",
+      "Read low offset $69 into B0 and select the ROM page from $68"
+    ],
+    "1658": [
+      "select_translation_table_0",
+      "observed",
+      "Fetch translation table 0 at the offset in B0"
+    ],
+    "165C": [
+      "select_translation_table_1",
+      "observed",
+      "Fetch translation table 1 at the offset in B0"
+    ],
+    "1660": [
+      "select_translation_table_2",
+      "observed",
+      "Fetch translation table 2 at the offset in B0"
+    ],
+    "1664": [
+      "select_translation_table_3",
+      "observed",
+      "Fetch translation table 3 at the offset in B0"
+    ],
+    "1668": [
+      "select_translation_table_4",
+      "observed",
+      "Fetch translation table 4 at the offset in B0"
+    ],
+    "166C": [
+      "select_translation_table_5",
+      "observed",
+      "Fetch translation table 5 at the offset in B0"
+    ],
+    "1670": [
+      "select_translation_table_6",
+      "observed",
+      "Fetch translation table 6 at the offset in B0"
+    ],
+    "1674": [
+      "select_translation_table_7",
+      "observed",
+      "Fetch translation table 7 at the offset in B0"
+    ],
+    "1678": [
+      "select_translation_table_8",
+      "observed",
+      "Fetch translation table 8 at the offset in B0"
+    ],
+    "167C": [
+      "select_translation_table_9",
+      "observed",
+      "Fetch translation table 9 at the offset in B0"
+    ],
+    "16C6": [
+      "read_translation_table_0",
+      "observed",
+      "Read the indexed byte on ROM page $16"
+    ],
+    "1744": [
+      "read_translation_table_1",
+      "observed",
+      "Read the indexed byte on ROM page $17"
+    ],
+    "183A": [
+      "read_translation_table_2",
+      "observed",
+      "Read the indexed byte on ROM page $18"
+    ],
+    "192F": [
+      "read_translation_table_3",
+      "observed",
+      "Read the indexed byte on ROM page $19"
+    ],
+    "1AC5": [
+      "read_translation_table_4",
+      "observed",
+      "Read the indexed byte on ROM page $1A"
+    ],
+    "1BDD": [
+      "read_translation_table_5",
+      "observed",
+      "Read the indexed byte on ROM page $1B"
+    ],
+    "1CA3": [
+      "read_translation_table_6",
+      "observed",
+      "Read the indexed byte on ROM page $1C"
+    ],
+    "1D20": [
+      "read_translation_table_7",
+      "observed",
+      "Read the indexed byte on ROM page $1D"
+    ],
+    "1E5E": [
+      "read_translation_table_8",
+      "observed",
+      "Read the indexed byte on ROM page $1E"
+    ],
+    "1F34": [
+      "read_translation_table_9",
+      "observed",
+      "Read the indexed byte on ROM page $1F"
+    ],
+    "1FA2": [
+      "mask_control_bit_four",
+      "observed",
+      "Return $44 with bit four cleared"
+    ],
+    "1FB9": [
+      "scan_for_nonzero",
+      "inferred",
+      "Check bytes through A0 for a nonzero value"
+    ],
+    "1FBF": [
+      "retreat_scan_pointer",
+      "inferred",
+      "Decrement the scan offset in A0"
+    ],
+    "1FC6": [
+      "dispatch_output_status",
+      "observed",
+      "Test B4 and dispatch on $86"
     ],
     "2000": [
       "increment_pair_6a",
@@ -477,15 +2162,45 @@
       "observed",
       "Carry into the adjacent byte via A0"
     ],
+    "2020": [
+      "advance_pointer_four",
+      "observed",
+      "Increment the pair at $6E"
+    ],
+    "2025": [
+      "advance_stack_pointer",
+      "observed",
+      "Increment the pair at $66"
+    ],
+    "202A": [
+      "advance_pointer_two_twice",
+      "observed",
+      "Increment the pair at $6A twice"
+    ],
+    "202F": [
+      "fetch_pointer_low",
+      "observed",
+      "Select a pair by the high nibble and read its low byte"
+    ],
     "2038": [
       "add_low_digit",
       "observed",
       "Low nibble addition"
     ],
+    "2044": [
+      "advance_pointer_four_by_two",
+      "observed",
+      "Packed selector $42 adds two to pointer four"
+    ],
     "2049": [
       "subtract_low_digit",
       "observed",
       "Low nibble subtraction"
+    ],
+    "2054": [
+      "retreat_pointer_three_by_two",
+      "observed",
+      "Packed selector $32 subtracts two from pointer three"
     ],
     "2059": [
       "decrement_pointer",
@@ -497,15 +2212,75 @@
       "observed",
       "Decrement $66:$67"
     ],
+    "2069": [
+      "retreat_pointer_two",
+      "observed",
+      "Decrement the pair at $6A"
+    ],
     "206E": [
       "split_pair_offsets",
       "observed",
       "Convert A0 nibbles to two offsets from $66"
     ],
+    "207B": [
+      "compare_pointer_high",
+      "observed",
+      "Split packed offsets and compare the first bytes"
+    ],
+    "207D": [
+      "compare_pointed_bytes",
+      "observed",
+      "Subtract the bytes addressed by A1 and A0 and test zero"
+    ],
+    "2082": [
+      "compare_pointer_order",
+      "observed",
+      "Check high bytes before comparing low bytes"
+    ],
+    "2096": [
+      "compare_pointer_equality",
+      "observed",
+      "Test low bytes only when the high bytes match"
+    ],
     "20A2": [
       "copy_pointer",
       "observed",
       "Call $206E then copy two bytes from [A1] to [A0]"
+    ],
+    "20AD": [
+      "copy_pointer_two_to_four",
+      "observed",
+      "Use packed source and destination $24"
+    ],
+    "20B2": [
+      "copy_pointer_three_to_eight",
+      "observed",
+      "Use packed source and destination $38"
+    ],
+    "20B7": [
+      "copy_pointer_four_to_two",
+      "observed",
+      "Use packed source and destination $42"
+    ],
+    "20BC": [
+      "push_byte",
+      "observed",
+      "Decrement pointer zero, check bounds and store B0 through it"
+    ],
+    "20CA": [
+      "decode_digit",
+      "observed",
+      "Subtract the digit base after comparing with $39"
+    ],
+    "20D5": [
+      "classify_digit_or_letter",
+      "observed",
+      "Test a digit first then check the letter bounds"
+    ],
+    "20ED": [
+      "report_pointer_limit",
+      "inferred",
+      "Load error selector eleven and transfer to the lower bank"
     ],
     "2127": [
       "resolve_pointer",
@@ -522,15 +2297,385 @@
       "observed",
       "Indirect fetch using $66"
     ],
+    "215B": [
+      "push_pair",
+      "observed",
+      "Push two adjacent bytes through descending pointer zero"
+    ],
+    "2175": [
+      "pop_pair",
+      "observed",
+      "Read two successive stack bytes into the pair at A1"
+    ],
+    "2187": [
+      "emit_character_across_banks",
+      "observed",
+      "Select the lower bank and output an encoded character"
+    ],
+    "218B": [
+      "advance_pointer_three",
+      "observed",
+      "Increment the pair at $6C"
+    ],
+    "2190": [
+      "retreat_pointer_three",
+      "observed",
+      "Decrement the pair at $6C"
+    ],
+    "2195": [
+      "read_previous_byte",
+      "observed",
+      "Retreat pointer three before fetching a byte"
+    ],
+    "219C": [
+      "write_bf_at_pointer_nine",
+      "inferred",
+      "Store BF via B0 through pointer nine"
+    ],
+    "21A4": [
+      "test_pair_zero",
+      "observed",
+      "Test both bytes of the pair addressed by ACC"
+    ],
+    "21B1": [
+      "advance_and_fetch",
+      "observed",
+      "Advance pointer one, fetch via the lower bank and save at $47"
+    ],
+    "21BE": [
+      "read_previous_into_field",
+      "observed",
+      "Read through pointer three into $42"
+    ],
+    "21C3": [
+      "read_previous_into_flags",
+      "observed",
+      "Read through pointer three into $44"
+    ],
+    "21C8": [
+      "pop_pointer_seven",
+      "observed",
+      "Read into the pair ending at $75"
+    ],
+    "21CD": [
+      "push_current_byte",
+      "observed",
+      "Push the byte held at $47"
+    ],
+    "21D2": [
+      "pop_pointer_four",
+      "observed",
+      "Pop into $6E and $6F"
+    ],
+    "21D7": [
+      "append_pointer_seven",
+      "observed",
+      "Append the pair starting at $74"
+    ],
+    "21DC": [
+      "append_field_byte",
+      "observed",
+      "Append $42 through pointer three"
+    ],
+    "21E1": [
+      "append_control_flags",
+      "observed",
+      "Append $44 through pointer three"
+    ],
+    "21E6": [
+      "push_pointer_two",
+      "observed",
+      "Push the pair ending at $6B"
+    ],
+    "21EB": [
+      "append_byte_at_pointer_nine",
+      "observed",
+      "Write through pointer nine and check the new position"
+    ],
     "2200": [
       "compare_pointers",
       "observed",
       "Compare pairs at $66 and $6C"
     ],
+    "2215": [
+      "read_pair_backwards",
+      "observed",
+      "Read two bytes in reverse through pointer three"
+    ],
+    "2227": [
+      "read_pointer_four",
+      "observed",
+      "Fetch the byte addressed by $6E"
+    ],
+    "222C": [
+      "read_pointer_two",
+      "observed",
+      "Fetch the byte addressed by $6A"
+    ],
+    "2231": [
+      "load_bf_from_pointer_two",
+      "observed",
+      "Read pointer two into BF"
+    ],
+    "2236": [
+      "load_bf_from_pointer_four",
+      "observed",
+      "Read pointer four into BF"
+    ],
     "223B": [
       "write_pointed_byte",
       "observed",
       "Store B0 through [A7]"
+    ],
+    "2244": [
+      "append_pair",
+      "observed",
+      "Write two adjacent bytes through pointer three"
+    ],
+    "2251": [
+      "append_byte",
+      "observed",
+      "Write B0 through pointer three and check the new position"
+    ],
+    "2260": [
+      "append_pair_at_pointer_nine",
+      "observed",
+      "Write two adjacent bytes through pointer nine"
+    ],
+    "226B": [
+      "retreat_pointer_three_by_five",
+      "observed",
+      "Packed selector $35 subtracts five"
+    ],
+    "2275": [
+      "append_pair_from_workspace",
+      "observed",
+      "Append two bytes from $80 and $81"
+    ],
+    "2280": [
+      "set_pair_to_a8",
+      "observed",
+      "Initialize an indirect pair to $00A8"
+    ],
+    "228A": [
+      "initialize_workspace_pointers",
+      "observed",
+      "Set the pairs at $84 and $6A to $00A8"
+    ],
+    "2293": [
+      "poll_keyboard_across_banks",
+      "observed",
+      "Select the lower bank for the keyboard polling loop"
+    ],
+    "2297": [
+      "set_pointer_four",
+      "inferred",
+      "Store ACC and zero in $6E and $6F"
+    ],
+    "229C": [
+      "write_pointer_four",
+      "observed",
+      "Write ACC through pointer four"
+    ],
+    "22AB": [
+      "save_workspace_pointer",
+      "observed",
+      "Save A3 and A4 at $84 and $85"
+    ],
+    "22B3": [
+      "test_control_bit_seven",
+      "observed",
+      "Return bit seven from $44"
+    ],
+    "22B8": [
+      "test_control_bit_five",
+      "observed",
+      "Return bit five from $44"
+    ],
+    "22BD": [
+      "test_control_bit_six",
+      "observed",
+      "Return bit six from $44"
+    ],
+    "22C2": [
+      "test_control_bit_four",
+      "observed",
+      "Return bit four from $44"
+    ],
+    "22CC": [
+      "invert_sign_mask",
+      "observed",
+      "Isolate and toggle bit seven in B2"
+    ],
+    "22D2": [
+      "copy_then_advance_pointer",
+      "observed",
+      "Copy pointer two to four and advance pointer two"
+    ],
+    "2359": [
+      "dispatch_workspace_state",
+      "observed",
+      "Select the next workspace handler on page $25"
+    ],
+    "237F": [
+      "advance_and_dispatch",
+      "observed",
+      "Advance pointer one before dispatching to page $25"
+    ],
+    "2381": [
+      "dispatch_workspace_operation",
+      "observed",
+      "Read the inline page $25 dispatch table"
+    ],
+    "2388": [
+      "fetch_workspace_byte",
+      "observed",
+      "Read via the translator table and save the result at $4A"
+    ],
+    "23BD": [
+      "skip_workspace_byte",
+      "observed",
+      "Advance pointer one twice via the shared dispatch"
+    ],
+    "2411": [
+      "dispatch_workspace_action",
+      "observed",
+      "Transfer to page $23 through the inline table"
+    ],
+    "242D": [
+      "dispatch_low_five_bits",
+      "observed",
+      "Mask A0 to a five-bit index for page $24"
+    ],
+    "244B": [
+      "restore_workspace_pair",
+      "observed",
+      "Pop the pair beginning at $68"
+    ],
+    "244F": [
+      "update_workspace_state",
+      "observed",
+      "Store ACC at $35 then rejoin the workspace loop"
+    ],
+    "2564": [
+      "classify_table_byte",
+      "observed",
+      "Test the top three bits of A0 before selecting a table operation"
+    ],
+    "2599": [
+      "compare_pointer_two_and_fifteen",
+      "observed",
+      "Pass selector $2F to the pointer equality test"
+    ],
+    "25DE": [
+      "add_two_to_workspace_index",
+      "observed",
+      "Add two before dispatching to page $26"
+    ],
+    "25DF": [
+      "add_one_to_workspace_index",
+      "observed",
+      "Add one before dispatching to page $26"
+    ],
+    "25E0": [
+      "dispatch_workspace_index",
+      "observed",
+      "Select a page $26 handler by the adjusted index"
+    ],
+    "25EF": [
+      "add_register_pairs",
+      "observed",
+      "Add A1:A2 into A3:A4 with carry"
+    ],
+    "264C": [
+      "check_workspace_space",
+      "observed",
+      "Test $64 before comparing BF with the space code"
+    ],
+    "2800": [
+      "load_pair_indirect",
+      "observed",
+      "Read two consecutive bytes via the low selector into the high selector pair"
+    ],
+    "2817": [
+      "store_pair_indirect",
+      "observed",
+      "Write a pair through the low selector pointer"
+    ],
+    "2900": [
+      "set_stack_top",
+      "observed",
+      "Set the descending stack pointer to $0FFC"
+    ],
+    "295F": [
+      "copy_acc_to_bf",
+      "observed",
+      "Copy ACC into A0 and BF then return its value"
+    ],
+    "2964": [
+      "load_pair_and_rewind",
+      "observed",
+      "Undo the intermediate pointer increment after reading a pair"
+    ],
+    "2969": [
+      "load_pair_and_advance",
+      "observed",
+      "Advance past both bytes of the pair"
+    ],
+    "299E": [
+      "copy_to_decimal_workspace",
+      "observed",
+      "Copy through A6 into the block at $90 and save B2"
+    ],
+    "29EE": [
+      "append_be_and_pair",
+      "observed",
+      "Copy a pointer, append BE and pass the next pair to the writer"
+    ],
+    "2A57": [
+      "set_be_control_bit",
+      "inferred",
+      "Set bit six of BE in ACC and rejoin the control path"
+    ],
+    "2DB1": [
+      "store_workspace_pair",
+      "inferred",
+      "Store the helper result at $7E and clear $7F"
+    ],
+    "2DDC": [
+      "fetch_and_store_pointer_low",
+      "observed",
+      "Fetch through pointer two then save the low byte of pointer four"
+    ],
+    "2E80": [
+      "copy_and_reset_workspace",
+      "observed",
+      "Copy pointer three to eight before resetting workspace cells"
+    ],
+    "2F11": [
+      "dispatch_execution_state",
+      "observed",
+      "Dispatch to page $2E"
+    ],
+    "3072": [
+      "copy_pointer_eleven_to_nine",
+      "observed",
+      "Pass packed selector $B9 to the pointer copier"
+    ],
+    "30DB": [
+      "save_low_control_nibble",
+      "inferred",
+      "Store the low four bits of BE at $43"
+    ],
+    "3138": [
+      "resume_workspace_dispatch",
+      "observed",
+      "Select a handler on page $23"
+    ],
+    "3269": [
+      "save_operand_sign",
+      "observed",
+      "Save the sign of B2 at $30 after reading the previous field"
     ],
     "32F4": [
       "multiply_path",
@@ -542,10 +2687,110 @@
       "observed",
       "Shared by plus, minus and multiplication in both languages"
     ],
+    "3305": [
+      "select_by_control_bit_five",
+      "observed",
+      "Branch on bit five of the control flags"
+    ],
+    "3310": [
+      "check_operand_space",
+      "observed",
+      "Fetch BF and compare it with $20 in the lower bank"
+    ],
+    "332B": [
+      "emit_ampersand_in_mode_two",
+      "observed",
+      "Check $58 before passing $26 to the output helper"
+    ],
+    "335B": [
+      "emit_percent_in_mode_two",
+      "observed",
+      "Check $58 and $3B before passing $25 to the output helper"
+    ],
+    "34DF": [
+      "check_operand_quote",
+      "observed",
+      "Compare the fetched BF with $27"
+    ],
+    "35F8": [
+      "set_exclamation_after_mode_check",
+      "observed",
+      "Check output mode then set BF to $21"
+    ],
+    "368D": [
+      "check_mode_and_resume_output",
+      "observed",
+      "Check for mode two before resuming the output path"
+    ],
+    "379B": [
+      "test_expression_count",
+      "observed",
+      "Test $38 against one before the backward transfer"
+    ],
+    "37C2": [
+      "dispatch_marked_expression",
+      "observed",
+      "Set bit five in the byte stored at $47 and dispatch on A4"
+    ],
+    "37F0": [
+      "save_expression_index",
+      "observed",
+      "Store A4 at $45 then add $18"
+    ],
+    "3832": [
+      "dispatch_expression_page",
+      "observed",
+      "Dispatch to expression handlers on page $35"
+    ],
+    "3891": [
+      "dispatch_marked_operand",
+      "observed",
+      "Set bit five in the byte stored at $47 and dispatch to page $38"
+    ],
     "38FA": [
       "divide_path",
       "observed",
       "FORTRAN and ALGOL division probes"
+    ],
+    "3A48": [
+      "dispatch_expression_state",
+      "observed",
+      "Dispatch to page $39"
+    ],
+    "3AC4": [
+      "check_mode_and_resume_translation",
+      "observed",
+      "Check the mode before resuming translation"
+    ],
+    "3D5F": [
+      "repeat_control_flag_test",
+      "observed",
+      "Revisit the control flag test before comparing $5C"
+    ],
+    "3DAF": [
+      "save_sign_and_resume_translation",
+      "observed",
+      "Save the operand sign and resume at $3D28"
+    ],
+    "3DB3": [
+      "read_field_and_adjust",
+      "observed",
+      "Read the preceding field and adjust it before resuming translation"
+    ],
+    "3DF1": [
+      "read_flags_and_add_forty",
+      "observed",
+      "Read the control flags before the $40 path"
+    ],
+    "3DFA": [
+      "read_flags_and_add_sixteen",
+      "observed",
+      "Read the control flags before the $10 path"
+    ],
+    "3FB1": [
+      "check_mode_and_copy_pointer",
+      "inferred",
+      "Check the output mode then copy pointer three into pointer eight"
     ]
   }
 }

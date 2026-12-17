@@ -88,6 +88,7 @@ def run(job):
     folder = Path("build/trainer" if image == "trainer" else "build/functional")
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env.update(
+        ISKRA_INVOCATIONS=str(root / (name + ".calls")),
         ISKRA_SEMANTIC=str(root / name),
         ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),
         ISKRA_LONG_RUN="1",

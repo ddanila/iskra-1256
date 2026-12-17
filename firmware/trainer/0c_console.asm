@@ -5,16 +5,16 @@
 ; inferred · Called from 0F25, device 1 input through B1
 ; Traced | reads $21 | writes $20,$21 | devices $01
 read_keyboard:
-    ADDK 1                    ; 0C00 +К
+    ADDK keyboard_device      ; 0C00 +К
     XCHG                      ; 0C01 Обмен
     ST B0                     ; 0C02 ↑В
     IO                        ; 0C03 Вызов
     ST B0                     ; 0C04 ↑В
-    ADDK 4                    ; 0C05 +К
+    ADDK query_ready          ; 0C05 +К
     IO                        ; 0C06 Вызов
     XCHG                      ; 0C07 Обмен
     ST B1                     ; 0C08 ↑В
-    ADDK 2                    ; 0C09 +К
+    ADDK acknowledge_key      ; 0C09 +К
     IO                        ; 0C0A Вызов
     ST B0                     ; 0C0B ↑В
     ADDI $0D                  ; 0C0C +С
@@ -31,37 +31,37 @@ select_crt:
     ADDI crt_device           ; 0C14 +С
     JMP select_device         ; 0C16 БП
 
-; Static candidate | writes $21 | devices $05
-store_b0_0C18:
+; inferred · Load device twelve and select the printer command offset
+select_printer:
     ST B0                     ; 0C18 ↑В ?
     ADDK 1                    ; 0C19 +К ?
     ST B4                     ; 0C1A ↑В ?
-    ADDI $0C                  ; 0C1B +С ?
+    ADDI printer_device       ; 0C1B +С ?
 
 ; observed · Exchange output and issue device selection
 select_device:
     XCHG                      ; 0C1D Обмен
     ST B1                     ; 0C1E ↑В
     IO                        ; 0C1F Вызов
-    BNW1 branch_0C3B          ; 0C20 УП0
-    CALL sub_1FC6             ; 0C22 ПВ
-    ADDK 4                    ; 0C24 +К
+    BNW1 store_cell_86_and_clear_cell_62 ; 0C20 УП0
+    CALL dispatch_output_status ; 0C22 ПВ
+    ADDK query_ready          ; 0C24 +К
 
 ; observed · Poll command 4
 crt_status:
     IO                        ; 0C25 Вызов
     DISPATCH $0C              ; 0C26 ПК
     .byte $3B, $24            ; 0C28 unclassified
-    .byte lo(device_io_0C2B)  ; 0C2A dispatch offsets
+    .byte lo(send_output_character) ; 0C2A dispatch offset
 
-; Traced | reads $20,$24 | writes $20 | devices $05
-device_io_0C2B:
+; observed · Exchange the character and issue command nine plus B4
+send_output_character:
     ADDI $5F                  ; 0C2B +С
     SUB B0                    ; 0C2D −В
-    BW2 branch_0C32           ; 0C2E УП2
+    BW2 .add_b0               ; 0C2E УП2
     ADDI $80                  ; 0C30 +С
 
-branch_0C32:
+.add_b0:
     ADD B0                    ; 0C32 +В
     XCHG                      ; 0C33 Обмен
     ST B0                     ; 0C34 ↑В
@@ -74,80 +74,80 @@ crt_write:
     ST B0                     ; 0C39 ↑В
     RET                       ; 0C3A ВВ
 
-branch_0C3B:
+store_cell_86_and_clear_cell_62:
     ST [$86]                  ; 0C3B ↑Я ?
     ST [$62]                  ; 0C3D ↑Я ?
     ADDI $62                  ; 0C3F +С ?
-    CALL call_0D76_0D82       ; 0C41 ПВ ?
+    CALL editor_store_ba_and_clear_a2 ; 0C41 ПВ ?
     ST [$60]                  ; 0C43 ↑Я ?
     RET                       ; 0C45 ВВ ?
 
-; Traced | reads $62 | writes $21
-store_b1_0C46:
+; observed · Check $62 before selecting the printer
+print_if_enabled:
     ST B1                     ; 0C46 ↑В
     ADD [$62]                 ; 0C47 +Я
     SUBK 1                    ; 0C49 −К
-    BNW1 branch_0C4F          ; 0C4A УП0
+    BNW1 .done                ; 0C4A УП0
     ADD B1                    ; 0C4C +В ?
-    CALL store_b0_0C18        ; 0C4D ПВ ?
+    CALL select_printer       ; 0C4D ПВ ?
 
-branch_0C4F:
+.done:
     RET                       ; 0C4F ВВ
 
-; Traced
-sub_0C50:
-    ADDI $0D                  ; 0C50 +С
-    CALL store_b1_0C46        ; 0C52 ПВ
-    ADDI $0A                  ; 0C54 +С
-    CALL store_b1_0C46        ; 0C56 ПВ
+; observed · Send carriage return and line feed through the printer gate
+print_newline:
+    ADDI carriage_return      ; 0C50 +С
+    CALL print_if_enabled     ; 0C52 ПВ
+    ADDI line_feed            ; 0C54 +С
+    CALL print_if_enabled     ; 0C56 ПВ
     RET                       ; 0C58 ВВ
 
-; Traced | reads $25,$53,$55 | writes $25,$53,$55
-store_b5_0C59:
+; observed · Test B5 for control characters before CRT output
+output_control_or_character:
     ST B5                     ; 0C59 ↑В
     ADD B5                    ; 0C5A +В
     XORI $03                  ; 0C5B ДС
-    BNW1 branch_0C69          ; 0C5D УП0
-    CALL sub_0C50             ; 0C5F ПВ
+    BNW1 .compare_b5_with_0a  ; 0C5D УП0
+    CALL print_newline        ; 0C5F ПВ
     ST [$53]                  ; 0C61 ↑Я
     ST [$55]                  ; 0C63 ↑Я
 
-loop_0C65:
+.add_b5:
     ADD B5                    ; 0C65 +В
     CALL select_crt           ; 0C66 ПВ
 
-loop_0C68:
+.done:
     RET                       ; 0C68 ВВ
 
-branch_0C69:
+.compare_b5_with_0a:
     ADD B5                    ; 0C69 +В
     XORI $0A                  ; 0C6A ДС
-    BNW1 branch_0C7D          ; 0C6C УП0
+    BNW1 .compare_b5_with_0d  ; 0C6C УП0
 
-loop_0C6E:
+.addi_0a:
     ADDI $0A                  ; 0C6E +С
-    CALL store_b1_0C46        ; 0C70 ПВ
+    CALL print_if_enabled     ; 0C70 ПВ
     ADD [$55]                 ; 0C72 +Я
     XORI $0F                  ; 0C74 ДС
-    BW1 branch_0C86           ; 0C76 УП1
+    BW1 .st_cell_53           ; 0C76 УП1
     ADD [$55]                 ; 0C78 +Я
     ADDK.ST 1                 ; 0C7A +К↑
-    JMP loop_0C65             ; 0C7B БП
+    JMP .add_b5               ; 0C7B БП
 
-branch_0C7D:
+.compare_b5_with_0d:
     ADD B5                    ; 0C7D +В
     XORI $0D                  ; 0C7E ДС
-    BNW1 branch_0C8A          ; 0C80 УП0
+    BNW1 .add                 ; 0C80 УП0
     ADDI $0D                  ; 0C82 +С
-    CALL store_b1_0C46        ; 0C84 ПВ
+    CALL print_if_enabled     ; 0C84 ПВ
 
-branch_0C86:
+.st_cell_53:
     ST [$53]                  ; 0C86 ↑Я
-    JMP loop_0C65             ; 0C88 БП
+    JMP .add_b5               ; 0C88 БП
 
-branch_0C8A:
+.add:
     ADD B5                    ; 0C8A +В
-    CALL store_b1_0C46        ; 0C8B ПВ
+    CALL print_if_enabled     ; 0C8B ПВ
     ADD [$53]                 ; 0C8D +Я
     ADDK 1                    ; 0C8F +К
     ANDI $3F                  ; 0C90 ∧
@@ -156,86 +156,86 @@ branch_0C8A:
     CALL select_crt           ; 0C95 ПВ
     ADD [$53]                 ; 0C97 +Я
     SUBK 1                    ; 0C99 −К
-    BW2 loop_0C68             ; 0C9A УП2
+    BW2 .done                 ; 0C9A УП2
     ADDI $0A                  ; 0C9C +С
     ST B5                     ; 0C9E ↑В
     ADDI $0D                  ; 0C9F +С
-    CALL store_b1_0C46        ; 0CA1 ПВ
-    JMP loop_0C6E             ; 0CA3 БП
+    CALL print_if_enabled     ; 0CA1 ПВ
+    JMP .addi_0a              ; 0CA3 БП
 
-; Traced
-sub_0CA5:
-    ADDI $0D                  ; 0CA5 +С
-    CALL store_b5_0C59        ; 0CA7 ПВ
-    ADDI $0A                  ; 0CA9 +С
-    CALL store_b5_0C59        ; 0CAB ПВ
+; observed · Output carriage return and line feed
+emit_newline:
+    ADDI carriage_return      ; 0CA5 +С
+    CALL output_control_or_character ; 0CA7 ПВ
+    ADDI line_feed            ; 0CA9 +С
+    CALL output_control_or_character ; 0CAB ПВ
     RET                       ; 0CAD ВВ
 
-; Traced | reads $26 | writes $26
-store_b6_0CAE:
+; observed · Decode the character in B6 before output
+emit_encoded_character:
     ST B6                     ; 0CAE ↑В
     ADD B6                    ; 0CAF +В
     ADDI $30                  ; 0CB0 +С
-    BW2 branch_0CE6           ; 0CB2 УП2
+    BW2 lookup_with_bias_with_b6 ; 0CB2 УП2
     ADD B6                    ; 0CB4 +В
     ANDI $7F                  ; 0CB5 ∧
     ST B6                     ; 0CB7 ↑В
     ADD B6                    ; 0CB8 +В
     XORI $21                  ; 0CB9 ДС
-    BW1 branch_0CFC           ; 0CBB УП1
+    BW1 resume_emit_newline   ; 0CBB УП1
     ADD B6                    ; 0CBD +В
-    CALL store_b5_0C59        ; 0CBE ПВ
+    CALL output_control_or_character ; 0CBE ПВ
 
 ; Traced | reads $55,$60
-case_0CC0:
+compare_cell_60_with_01:
     ADD [$60]                 ; 0CC0 +Я
     XORI $01                  ; 0CC2 ДС
-    BW1 branch_0CE3           ; 0CC4 УП1
+    BW1 .st_cell_60           ; 0CC4 УП1
     ADD [$60]                 ; 0CC6 +Я
     XORI $02                  ; 0CC8 ДС
-    BNW1 branch_0CD2          ; 0CCA УП0
+    BNW1 .add_cell_60         ; 0CCA УП0
     ADD [$53]                 ; 0CCC +Я ?
     XORI $00                  ; 0CCE ДС ?
-    BW1 branch_0CE3           ; 0CD0 УП1 ?
+    BW1 .st_cell_60           ; 0CD0 УП1 ?
 
-branch_0CD2:
+.add_cell_60:
     ADD [$60]                 ; 0CD2 +Я
     XORI $03                  ; 0CD4 ДС
-    BNW1 branch_0CE5          ; 0CD6 УП0
+    BNW1 .done                ; 0CD6 УП0
     ADD [$55]                 ; 0CD8 +Я
     XORI $0F                  ; 0CDA ДС
-    BNW1 branch_0CE5          ; 0CDC УП0
+    BNW1 .done                ; 0CDC УП0
     ADD [$62]                 ; 0CDE +Я ?
     SUBK 1                    ; 0CE0 −К ?
-    BW2 branch_0CE5           ; 0CE1 УП2 ?
+    BW2 .done                 ; 0CE1 УП2 ?
 
-branch_0CE3:
+.st_cell_60:
     ST [$60]                  ; 0CE3 ↑Я ?
 
-branch_0CE5:
+.done:
     RET                       ; 0CE5 ВВ
 
-branch_0CE6:
+lookup_with_bias_with_b6:
     ADD B6                    ; 0CE6 +В
 
 ; Traced | reads $27,$53 | writes $27,$28
-call_0B6F_0CE7:
-    CALL lookup_0B6F          ; 0CE7 ПВ
+lookup_with_bias_into_b7:
+    CALL lookup_with_bias     ; 0CE7 ПВ
     ST B7                     ; 0CE9 ↑В
-    CALL lookup_0BB2          ; 0CEA ПВ
+    CALL compare_ee_with_b6   ; 0CEA ПВ
     ST B8                     ; 0CEC ↑В
     ADD [$53]                 ; 0CED +Я
     ADD B7                    ; 0CEF +В
     ADDI $BF                  ; 0CF0 +С
-    BW2 branch_0CF7           ; 0CF2 УП2
+    BW2 .resume_emit_newline  ; 0CF2 УП2
     DISPATCH $0D              ; 0CF4 ПК
-    .byte lo(call_0A00_0D00)  ; 0CF6 dispatch offsets
+    .byte lo(select_lookup_page_into_b6) ; 0CF6 dispatch offset
 
-branch_0CF7:
-    CALL sub_0CA5             ; 0CF7 ПВ ?
+.resume_emit_newline:
+    CALL emit_newline         ; 0CF7 ПВ ?
     DISPATCH $0D              ; 0CF9 ПК ?
     .byte $1D                 ; 0CFB unclassified
 
-branch_0CFC:
-    CALL sub_0CA5             ; 0CFC ПВ
-    JMP case_0CC0             ; 0CFE БП
+resume_emit_newline:
+    CALL emit_newline         ; 0CFC ПВ
+    JMP compare_cell_60_with_01 ; 0CFE БП

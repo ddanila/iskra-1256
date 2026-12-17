@@ -33,8 +33,8 @@
     .byte $29, $86, $AD, $82, $AE, $B4, $01, $04 ; 1AB7 unclassified
     .byte $C7, $B4, $02, $AF, $AC, $82 ; 1ABF unclassified
 
-; Traced
-lookup_1AC5:
+; observed · Read the indexed byte on ROM page $1A
+read_translation_table_4:
     TABLE                     ; 1AC5 ТАБ
     RET                       ; 1AC6 ВВ
     .byte $87, $08, $C6, $04, $EC, $88, $A6, $08 ; 1AC7 unclassified
@@ -92,8 +92,8 @@ lookup_1AC5:
     .byte $06, $01, $83, $2C, $B5, $95, $06, $01 ; 1BCD lookup
     .byte $84, $85, $3D, $06, $1B, $86, $AA, $82 ; 1BD5 lookup
 
-; Traced
-lookup_1BDD:
+; observed · Read the indexed byte on ROM page $1B
+read_translation_table_5:
     TABLE                     ; 1BDD ТАБ
     RET                       ; 1BDE ВВ
     .byte $08, $C6, $B6, $03, $B2, $05, $28, $B5 ; 1BDF unclassified

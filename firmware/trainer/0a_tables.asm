@@ -2,14 +2,14 @@
 
 .org $0A00
 
-; Traced | reads $28,$29
-lookup_0A00:
+; observed · Choose between pages ten and eleven using B9
+select_lookup_page:
     SUB B9                    ; 0A00 −В
-    BW1 branch_0A06           ; 0A01 УП1
+    BW1 .add_b8               ; 0A01 УП1
     DISPATCH $0B              ; 0A03 ПК
-    .byte lo(lookup_0B00)     ; 0A05 dispatch offsets
+    .byte lo(lookup_b8)            ; 0A05 dispatch offset
 
-branch_0A06:
+.add_b8:
     ADD B8                    ; 0A06 +В
     TABLE                     ; 0A07 ТАБ
     RET                       ; 0A08 ВВ
@@ -51,8 +51,8 @@ branch_0A06:
 
 .org $0B00
 
-; Traced | reads $28
-lookup_0B00:
+; observed · Read the page eleven table at index B8
+lookup_b8:
     ADD B8                    ; 0B00 +В
     TABLE                     ; 0B01 ТАБ
     RET                       ; 0B02 ВВ
@@ -72,8 +72,8 @@ lookup_0B00:
     .byte $4E, $55, $45, $20  ; 0B66 lookup
     .byte $43, $41, $4C, $4C, $20 ; 0B6A unclassified
 
-; Traced
-lookup_0B6F:
+; observed · Add $B5 to the index before reading
+lookup_with_bias:
     ADDI $B5                  ; 0B6F +С
     TABLE                     ; 0B71 ТАБ
     RET                       ; 0B72 ВВ
@@ -101,13 +101,13 @@ lookup_0B6F:
     .byte $06                 ; 0BB1 unclassified
 
 ; Traced | reads $26 | writes $29
-lookup_0BB2:
+compare_ee_with_b6:
     ADDI $EE                  ; 0BB2 +С
     SUB B6                    ; 0BB4 −В
-    BW2 branch_0BB8           ; 0BB5 УП2
+    BW2 .st_b9                ; 0BB5 УП2
     ADDK 1                    ; 0BB7 +К
 
-branch_0BB8:
+.st_b9:
     ST B9                     ; 0BB8 ↑В
     ADD B6                    ; 0BB9 +В
     SUBK 1                    ; 0BBA −К

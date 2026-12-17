@@ -3,14 +3,14 @@
 .org $1400
 
 ; Traced | reads 6 addresses | writes 80 addresses
-sub_1400:
+subtract_1_from_bc:
     ADD BC                    ; 1400 +В
     SUBK 1                    ; 1401 −К
     ST [$31]                  ; 1402 ↑Я
-    BW2 branch_1407           ; 1404 УП2
+    BW2 .add_ba               ; 1404 УП2
     SUBK 1                    ; 1406 −К
 
-branch_1407:
+.add_ba:
     ADD BA                    ; 1407 +В
     ST [$32]                  ; 1408 ↑Я
     ADD [$31]                 ; 140A +Я
@@ -20,20 +20,20 @@ branch_1407:
     ADDI $E0                  ; 1412 +С
     ADD [$31]                 ; 1414 +Я
     ST [$46]                  ; 1416 ↑Я
-    BW2 branch_141B           ; 1418 УП2
+    BW2 .add_cell_32          ; 1418 УП2
     SUBK 1                    ; 141A −К
 
-branch_141B:
+.add_cell_32:
     ADD [$32]                 ; 141B +Я
     ST [$47]                  ; 141D ↑Я
-    CALL sub_13A9             ; 141F ПВ
+    CALL subtract_b0_from_cell_47 ; 141F ПВ
     ADD [$31]                 ; 1421 +Я
     ST A7                     ; 1423 ↑А
     ADD [$32]                 ; 1424 +Я
     PAGE                      ; 1426 УСМ
     ADDI $2C                  ; 1427 +С
     ST [A7]                   ; 1429 ↑(А)
-    CALL sub_0FEA             ; 142A ПВ
+    CALL load_cell_31_into_a1 ; 142A ПВ
     ADDK 1                    ; 142C +К
     ST BE                     ; 142D ↑В
     ST B4                     ; 142E ↑В
@@ -42,23 +42,27 @@ branch_141B:
     ST [$37]                  ; 1433 ↑Я
 
 ; Traced | reads $3A
-call_1395_1435:
-    CALL sub_1395             ; 1435 ПВ
+interpreter_cell_3a_case_00:
+    CALL load_pending_lines_into_a7 ; 1435 ПВ
     ADD [$3A]                 ; 1437 +Я
     SUBK 1                    ; 1439 −К
-    BW2 branch_14E8           ; 143A УП2
+    BW2 begin_test_b4_w2      ; 143A УП2
     CALL save_program_position ; 143C ПВ
     ADD [$3A]                 ; 143E +Я
     DISPATCH $14              ; 1440 ПК
-    .byte lo(call_1395_1435), lo(case_1447), lo(case_145F), lo(call_150A_14A3), lo(call_137C_14E4) ; 1442 dispatch offsets
+    .byte lo(interpreter_cell_3a_case_00) ; 1442 dispatch offset
+    .byte lo(load_position_low_into_a7) ; 1443 dispatch offset
+    .byte lo(interpreter_cell_3a_case_02) ; 1444 dispatch offset
+    .byte lo(interpreter_cell_3a_case_03) ; 1445 dispatch offset
+    .byte lo(interpreter_cell_3a_case_04) ; 1446 dispatch offset
 
 ; Traced | reads 7 addresses | writes 8 addresses
-case_1447:
+load_position_low_into_a7:
     ADD [position_low]        ; 1447 +Я
     ST A7                     ; 1449 ↑А
     ADD [position_page]       ; 144A +Я
     ST BD                     ; 144C ↑В
-    CALL sub_0BC2             ; 144D ПВ
+    CALL bias_cursor_by_minus_one ; 144D ПВ
     ADD B4                    ; 144F +В
     ST A0                     ; 1450 ↑А
     ADD BE                    ; 1451 +В
@@ -71,13 +75,13 @@ case_1447:
     ST [A0]                   ; 1458 ↑(А)
     ADD B4                    ; 1459 +В
     ADDK.ST 2                 ; 145A +К↑
-    BW2 branch_14FA           ; 145B УП2
-    JMP call_1395_1435        ; 145D БП
+    BW2 raise_error_6         ; 145B УП2
+    JMP interpreter_cell_3a_case_00 ; 145D БП
 
 ; Traced | reads 12 addresses | writes 312 addresses
-case_145F:
+interpreter_cell_3a_case_02:
     SUB B4                    ; 145F −В
-    BW2 branch_14FC           ; 1460 УП2
+    BW2 raise_error_8         ; 1460 УП2
     ADD B4                    ; 1462 +В
     SUBK 1                    ; 1463 −К
     ST A0                     ; 1464 ↑А
@@ -103,14 +107,14 @@ case_145F:
     ST A5                     ; 147A ↑А
     ADD A7                    ; 147B +А
     ADDK.ST 1                 ; 147C +К↑
-    BW2 branch_1481           ; 147D УП2
-    JMP branch_1483           ; 147F БП
+    BW2 .add_bd               ; 147D УП2
+    JMP .select_page_from_bd  ; 147F БП
 
-branch_1481:
+.add_bd:
     ADD BD                    ; 1481 +В ?
     ADDK.ST 1                 ; 1482 +К↑ ?
 
-branch_1483:
+.select_page_from_bd:
     ADD BD                    ; 1483 +В
     PAGE                      ; 1484 УСМ
     ADD A5                    ; 1485 +А
@@ -121,78 +125,78 @@ branch_1483:
     ST A7                     ; 148A ↑А
     ADD A1                    ; 148B +А
     ST BD                     ; 148C ↑В
-    CALL sub_0BC2             ; 148D ПВ
-    CALL call_0914_0DC3       ; 148F ПВ
-    CALL call_0914_0DC3       ; 1491 ПВ
-    CALL sub_0BC2             ; 1493 ПВ
+    CALL bias_cursor_by_minus_one ; 148D ПВ
+    CALL previous_program_byte_then_add_a7 ; 148F ПВ
+    CALL previous_program_byte_then_add_a7 ; 1491 ПВ
+    CALL bias_cursor_by_minus_one ; 1493 ПВ
     ADD BD                    ; 1495 +В
     PAGE                      ; 1496 УСМ
     ADD [$37]                 ; 1497 +Я
     ST [A7]                   ; 1499 ↑(А)
-    CALL sub_0BC2             ; 149A ПВ
+    CALL bias_cursor_by_minus_one ; 149A ПВ
     ADD BD                    ; 149C +В
     PAGE                      ; 149D УСМ
     ADD [$38]                 ; 149E +Я
     ST [A7]                   ; 14A0 ↑(А)
-    JMP call_1395_1435        ; 14A1 БП
+    JMP interpreter_cell_3a_case_00 ; 14A1 БП
 
 ; Traced | reads 10 addresses | writes 188 addresses
-call_150A_14A3:
-    CALL sub_150A             ; 14A3 ПВ
-    CALL sub_091A             ; 14A5 ПВ
-    CALL sub_1132             ; 14A7 ПВ
+interpreter_cell_3a_case_03:
+    CALL test_b4_w2           ; 14A3 ПВ
+    CALL read_program_byte_at_cursor ; 14A5 ПВ
+    CALL test_a5_w2           ; 14A7 ПВ
     ADD [$39]                 ; 14A9 +Я
     SUBK 1                    ; 14AB −К
-    BW2 branch_14FE           ; 14AC УП2
+    BW2 begin_add_error_offset_17 ; 14AC УП2
     ADD [$46]                 ; 14AE +Я
     ADDI $DD                  ; 14B0 +С
     ST [$46]                  ; 14B2 ↑Я
-    BW2 branch_14B9           ; 14B4 УП2
+    BW2 .call                 ; 14B4 УП2
     ADD [$47]                 ; 14B6 +Я
     SUBK.ST 1                 ; 14B8 −К↑
 
-branch_14B9:
-    CALL sub_13A9             ; 14B9 ПВ
+.call:
+    CALL subtract_b0_from_cell_47 ; 14B9 ПВ
     ADD [$31]                 ; 14BB +Я
     ADDI $DF                  ; 14BD +С
     ST A0                     ; 14BF ↑А
-    BW2 branch_14C3           ; 14C0 УП2
+    BW2 .add_cell_32          ; 14C0 УП2
     SUBK 1                    ; 14C2 −К
 
-branch_14C3:
+.add_cell_32:
     ADD [$32]                 ; 14C3 +Я
     ST A1                     ; 14C5 ↑А
     ADD A1                    ; 14C6 +А
     PAGE                      ; 14C7 УСМ
     ADD [$3A]                 ; 14C8 +Я
     ST [A0]                   ; 14CA ↑(А)
-    CALL sub_08F7             ; 14CB ПВ
+    CALL decrement_a0         ; 14CB ПВ
     ADD [$38]                 ; 14CD +Я
     ST [A0]                   ; 14CF ↑(А)
-    CALL sub_08F7             ; 14D0 ПВ
+    CALL decrement_a0         ; 14D0 ПВ
     ADD [$37]                 ; 14D2 +Я
     ST [A0]                   ; 14D4 ↑(А)
     ADD [$31]                 ; 14D5 +Я
     ADDI $DD                  ; 14D7 +С
     ST [$31]                  ; 14D9 ↑Я
-    BW2 branch_14E0           ; 14DB УП2
+    BW2 resume_load_cell_31_into_a1 ; 14DB УП2
     ADD [$32]                 ; 14DD +Я
     SUBK.ST 1                 ; 14DF −К↑
 
-branch_14E0:
-    CALL sub_0FEA             ; 14E0 ПВ
-    JMP call_1395_1435        ; 14E2 БП
+resume_load_cell_31_into_a1:
+    CALL load_cell_31_into_a1 ; 14E0 ПВ
+    JMP interpreter_cell_3a_case_00 ; 14E2 БП
 
 ; Traced
-call_137C_14E4:
-    CALL sub_137C             ; 14E4 ПВ
-    JMP call_1395_1435        ; 14E6 БП
+interpreter_cell_3a_case_04:
+    CALL decimal_subtract_low_a5 ; 14E4 ПВ
+    JMP interpreter_cell_3a_case_00 ; 14E6 БП
 
-branch_14E8:
-    CALL sub_150A             ; 14E8 ПВ
+begin_test_b4_w2:
+    CALL test_b4_w2           ; 14E8 ПВ
 
 ; Traced | reads $46,$47 | writes $1E,$28
-sub_14EA:
+load_cell_47_into_a6:
     ADD [$47]                 ; 14EA +Я
     ST A6                     ; 14EC ↑А
     ADD [$46]                 ; 14ED +Я
@@ -200,287 +204,323 @@ sub_14EA:
     RET                       ; 14F0 ВВ
 
 ; Traced | reads $19
-sub_14F1:
+interpreter_add_low_a1:
     ADD.L A1                  ; 14F1 +МА
     DISPATCH $1D              ; 14F2 ПК
-    .byte lo(call_043E_1DA0)  ; 14F4 dispatch offsets
+    .byte lo(interpreter_a1_low_case_00) ; 14F4 dispatch offset
     .byte $E9                 ; 14F5 unclassified
-    .byte lo(call_11B6_1DEB), lo(call_1F9D_1DED), lo(case_1DCA), lo(call_0DCD_1D76) ; 14F6 dispatch offsets
+    .byte lo(interpreter_a1_low_case_02) ; 14F6 dispatch offset
+    .byte lo(interpreter_a1_low_case_03) ; 14F7 dispatch offset
+    .byte lo(load_cell_63_into_expression_cell) ; 14F8 dispatch offset
+    .byte lo(interpreter_a1_low_case_05) ; 14F9 dispatch offset
 
-branch_14FA:
-    CALL sub_13EB             ; 14FA ПВ ?
+raise_error_6:
+    CALL add_error_offset_6   ; 14FA ПВ ?
 
-branch_14FC:
-    CALL sub_13E9             ; 14FC ПВ
+raise_error_8:
+    CALL add_error_offset_8   ; 14FC ПВ
 
-branch_14FE:
-    CALL sub_13E0             ; 14FE ПВ ?
+begin_add_error_offset_17:
+    CALL add_error_offset_17  ; 14FE ПВ ?
 
 .org $1500
     .byte $01, $03, $03, $04, $04, $05, $01, $01 ; 1500 lookup
     .byte $01, $02            ; 1508 lookup
 
 ; Traced | reads $24
-sub_150A:
+test_b4_w2:
     SUB B4                    ; 150A −В
-    BW2 branch_150F           ; 150B УП2
-    CALL sub_13E8             ; 150D ПВ
+    BW2 .done                 ; 150B УП2
+    CALL add_error_offset_9   ; 150D ПВ
 
-branch_150F:
+.done:
     RET                       ; 150F ВВ
 
-loop_1510:
+; observed · Store B4 then dispatch to page $3B using the low nibble of A3
+dispatch_arithmetic_result:
     ST B4                     ; 1510 ↑В
     ADD.L A3                  ; 1511 +МА
     DISPATCH $3B              ; 1512 ПК
-    .byte lo(call_39F0_3B52), lo(call_3E61_3BD6), lo(call_3C5A_3BD8), lo(case_3BDA) ; 1514 dispatch offsets
+    .byte lo(scientific_lookup_by_b5) ; 1514 dispatch offset
+    .byte lo(interpreter_a3_low_case_01) ; 1515 dispatch offset
+    .byte lo(interpreter_a3_low_case_02) ; 1516 dispatch offset
+    .byte lo(invoke_subtract_b7_from_b6) ; 1517 dispatch offset
     .byte $A5                 ; 1518 unclassified
-    .byte lo(case_3BDD), lo(call_3AB1_3BE0), lo(case_3BE2) ; 1519 dispatch offsets
+    .byte lo(invoke_load_a4_into_b3) ; 1519 dispatch offset
+    .byte lo(interpreter_a3_low_case_06) ; 151A dispatch offset
+    .byte lo(invoke_reload_power_operand) ; 151B dispatch offset
 
 ; Traced | writes $24
-store_b4_151C:
+interpreter_store_b4:
     ST B4                     ; 151C ↑В
 
-; Traced
-sub_151D:
+; observed · Set bits seven and three before storing BF
+set_statement_flags:
     ORI $88                   ; 151D ∨
 
-; Traced | writes $2F
-store_bf_151F:
+; observed · Write the statement flags to BF
+store_statement_flags:
     ST BF                     ; 151F ↑В
 
-; Traced | reads $60 | writes $1B
-sub_1520:
+; observed · Check $60 before resuming the interpreter
+test_expression_cell:
     ST.L A3                   ; 1520 ↑МА
     PAGE                      ; 1521 УСМ
     ADD [$60]                 ; 1522 +Я
     SUBK 1                    ; 1524 −К
-    BNW1 branch_15E7          ; 1525 УП0
+    BNW1 begin_input_store_low_a4 ; 1525 УП0
 
-; Traced
-call_0914_1527:
+; observed · Fetch the preceding program byte for dispatch
+fetch_statement_byte:
     CALL previous_program_byte ; 1527 ПВ
 
-; Traced | reads $1D
-sub_1529:
+; observed · Dispatch to page $1B using the high nibble of A5
+dispatch_statement_nibble:
     ADD.H A5                  ; 1529 +СА
     DISPATCH $1B              ; 152A ПК
-    .byte lo(call_154B_1BE2), lo(call_1562_1BE4), lo(call_153C_1BE6), lo(case_1B20), lo(call_1F18_1BE8), lo(call_180D_1BEA), lo(call_1C1D_1BAF), lo(call_0421_1B8C) ; 152C dispatch offsets
-    .byte lo(call_0421_1B8C), lo(call_0421_1B8C), lo(call_1D65_1BEC), lo(case_1B56), lo(case_1B56), lo(case_1B56), lo(case_1B56), lo(case_1B56) ; 1534 dispatch offsets
+    .byte lo(interpreter_a5_high_case_00) ; 152C dispatch offset
+    .byte lo(begin_derive_operand_index) ; 152D dispatch offset
+    .byte lo(interpreter_a5_high_case_02) ; 152E dispatch offset
+    .byte lo(test_a5_low)          ; 152F dispatch offset
+    .byte lo(begin_dispatch_device_operation) ; 1530 dispatch offset
+    .byte lo(begin_add_three_to_input_mode) ; 1531 dispatch offset
+    .byte lo(interpreter_a5_high_case_06) ; 1532 dispatch offset
+    .byte lo(editor_add_high_a5_then_add_b4) ; 1533 dispatch offset
+    .byte lo(editor_add_high_a5_then_add_b4) ; 1534 dispatch offset
+    .byte lo(editor_add_high_a5_then_add_b4) ; 1535 dispatch offset
+    .byte lo(begin_test_a3_high_against_01) ; 1536 dispatch offset
+    .byte lo(prompts_math_add_high_a5) ; 1537 dispatch offset
+    .byte lo(prompts_math_add_high_a5) ; 1538 dispatch offset
+    .byte lo(prompts_math_add_high_a5) ; 1539 dispatch offset
+    .byte lo(prompts_math_add_high_a5) ; 153A dispatch offset
+    .byte lo(prompts_math_add_high_a5) ; 153B dispatch offset
 
 ; Traced | reads $1D | writes $19,$2E
-sub_153C:
+interpreter_add_06:
     ADDI $06                  ; 153C +С
     ADD.L A5                  ; 153E +МА
     ST A1                     ; 153F ↑А
-    BW1 branch_15E9           ; 1540 УП1
+    BW1 begin_interpreter_add_low_a1 ; 1540 УП1
     ADDI $12                  ; 1542 +С
     ST BE                     ; 1544 ↑В
-    CALL sub_0F03             ; 1545 ПВ
-    CALL sub_1236             ; 1547 ПВ
-    JMP sub_1529              ; 1549 БП
+    CALL load_10_into_a0      ; 1545 ПВ
+    CALL set_bits_c8_in_bf    ; 1547 ПВ
+    JMP dispatch_statement_nibble ; 1549 БП
 
 ; Traced | reads $1D | writes $1D
-sub_154B:
+interpreter_add_low_a5:
     ADD.L A5                  ; 154B +МА
     ADDK 4                    ; 154C +К
-    BW1 branch_155E           ; 154D УП1
+    BW1 resume_add_l_a5       ; 154D УП1
     ADD.L A5                  ; 154F +МА
 
 ; observed · Inline selectors include ПЕЧАТЬ and cassette operations
 dispatch_statement:
     DISPATCH $20              ; 1550 ПК
     .byte $DE                 ; 1552 unclassified
-    .byte lo(call_3F00_20E0), lo(tape_input_m) ; 1553 dispatch offsets
+    .byte lo(load_program_from_tape) ; 1553 dispatch offset
+    .byte lo(interpreter_a5_low_case_02) ; 1554 dispatch offset
     .byte $E4                 ; 1555 unclassified
-    .byte lo(call_3F7E_20E6)  ; 1556 dispatch offsets
+    .byte lo(save_program_to_tape) ; 1556 dispatch offset
     .byte $E8                 ; 1557 unclassified
-    .byte lo(direct_sub), lo(case_2081), lo(begin_cycle), lo(print_format), lo(computed_branch), lo(case_20F2) ; 1558 dispatch offsets
+    .byte lo(interpreter_a5_low_case_06) ; 1558 dispatch offset
+    .byte lo(invoke_load_cursor_from_program) ; 1559 dispatch offset
+    .byte lo(interpreter_a5_low_case_08) ; 155A dispatch offset
+    .byte lo(interpreter_a5_low_case_09) ; 155B dispatch offset
+    .byte lo(interpreter_a5_low_case_0a) ; 155C dispatch offset
+    .byte lo(repeat_computed_branch) ; 155D dispatch offset
 
-branch_155E:
+resume_add_l_a5:
     ADD.L A5                  ; 155E +МА
     ADDI $08                  ; 155F +С
     ST.L A5                   ; 1561 ↑МА
 
-; Traced | reads $1D,$66 | writes $19,$1A
-sub_1562:
+; observed · Bias the low nibble of A5 and store the result in A1
+derive_operand_index:
     ADD.L A5                  ; 1562 +МА
     SUBK 3                    ; 1563 −К
     ADDI $06                  ; 1564 +С
     ST A1                     ; 1566 ↑А
-    BW1 branch_15EB           ; 1567 УП1
+    BW1 begin_dispatch_by_operand ; 1567 УП1
     ADD.L A5                  ; 1569 +МА
     ST.H A2                   ; 156A ↑СА
     SUBK 1                    ; 156B −К
     ADD [$66]                 ; 156C +Я
-    BW1 branch_15ED           ; 156E УП1
+    BW1 begin_copy_a5_low_to_a4_high ; 156E УП1
     ADD.L A5                  ; 1570 +МА
 
 ; Traced | reads $1A | writes $1A
-lookup_1571:
+interpreter_subtract_3:
     SUBK 3                    ; 1571 −К
     TABLE                     ; 1572 ТАБ
     ST.L A2                   ; 1573 ↑МА
     ADD A2                    ; 1574 +А
 
 ; Traced | reads $1C | writes $24,$2E
-store_be_1575:
+store_be_and_clear_b4:
     ST BE                     ; 1575 ↑В
     ST B4                     ; 1576 ↑В
     SUB.H A4                  ; 1577 −СА
-    BW1 sub_15CC              ; 1578 УП1
+    BW1 subtract_b7_from_b6   ; 1578 УП1
 
 ; Traced | reads $1A,$1C,$24,$2E | writes $1A,$1B
-lookup_157A:
+test_a4_low:
     SUB.L A4                  ; 157A −МА
-    BNW1 branch_15EF          ; 157B УП0
+    BNW1 display_adc_add_be_then_test_b4_w1 ; 157B УП0
     ADD BE                    ; 157D +В
     ST A2                     ; 157E ↑А
     ADD.H A4                  ; 157F +СА
     SUBK 3                    ; 1580 −К
     TABLE                     ; 1581 ТАБ
     SUB.L A2                  ; 1582 −МА
-    BNW1 branch_15F1          ; 1583 УП0
+    BNW1 begin_test_b4_w1     ; 1583 УП0
     SUB B4                    ; 1585 −В
-    BW1 branch_158C           ; 1586 УП1
-    CALL sub_122F             ; 1588 ПВ
-    CALL lookup_1712          ; 158A ПВ
+    BW1 .addk_3               ; 1586 УП1
+    CALL decimal_add_b2       ; 1588 ПВ
+    CALL subtract_1_from_b7   ; 158A ПВ
 
-branch_158C:
+.addk_3:
     ADDK 3                    ; 158C +К
     ST.L A3                   ; 158D ↑МА
     ADD.H A4                  ; 158E +СА
     SUBK 4                    ; 158F −К
     DISPATCH $15              ; 1590 ПК
-    .byte lo(call_1636_159A), lo(call_1632_159E), lo(call_1602_15A2), lo(execute_division), lo(call_1D54_15F3), lo(call_1196_15AA), lo(call_1165_15B2), lo(call_1163_15AE) ; 1592 dispatch offsets
+    .byte lo(interpreter_add_path) ; 1592 dispatch offset
+    .byte lo(interpreter_negate_then_add) ; 1593 dispatch offset
+    .byte lo(interpreter_multiply_path) ; 1594 dispatch offset
+    .byte lo(execute_division)     ; 1595 dispatch offset
+    .byte lo(begin_power_operation) ; 1596 dispatch offset
+    .byte lo(interpreter_decimal_store_a0) ; 1597 dispatch offset
+    .byte lo(run_sign_helper)      ; 1598 dispatch offset
+    .byte lo(interpreter_case_07)  ; 1599 dispatch offset
 
 ; Traced | reads $1B | writes $24
-call_1636_159A:
+interpreter_add_path:
     CALL add_path             ; 159A ПВ
-    JMP loop_1510             ; 159C БП
+    JMP dispatch_arithmetic_result ; 159C БП
 
 ; Traced | reads $1B | writes $24
-call_1632_159E:
+interpreter_negate_then_add:
     CALL negate_then_add      ; 159E ПВ
-    JMP loop_1510             ; 15A0 БП
+    JMP dispatch_arithmetic_result ; 15A0 БП
 
 ; Traced | reads $1B | writes $24
-call_1602_15A2:
+interpreter_multiply_path:
     CALL multiply_path        ; 15A2 ПВ
-    JMP loop_1510             ; 15A4 БП
+    JMP dispatch_arithmetic_result ; 15A4 БП
 
 ; observed · Call division and rejoin the interpreter at $1510
 ; Traced | reads $1B | writes $24
 execute_division:
     CALL divide_path          ; 15A6 ПВ
-    JMP loop_1510             ; 15A8 БП
+    JMP dispatch_arithmetic_result ; 15A8 БП
 
 ; Traced | reads $1B | writes $24
-call_1196_15AA:
-    CALL store_a0_1196        ; 15AA ПВ
-    JMP loop_1510             ; 15AC БП
+interpreter_decimal_store_a0:
+    CALL decimal_store_a0     ; 15AA ПВ
+    JMP dispatch_arithmetic_result ; 15AC БП
 
 ; Traced | reads $1B | writes $24
-call_1163_15AE:
-    CALL call_1B00_1163       ; 15AE ПВ
-    JMP loop_1510             ; 15B0 БП
+interpreter_case_07:
+    CALL begin_exchange_decimal_bytes ; 15AE ПВ
+    JMP dispatch_arithmetic_result ; 15B0 БП
+
+; observed · Call the sign path before rejoining the interpreter at $1510
+run_sign_helper:
+    CALL begin_extract_sign   ; 15B2 ПВ
+    JMP dispatch_arithmetic_result ; 15B4 БП
+
+; observed · Call the A1 mask path before rejoining the interpreter
+run_digit_selector:
+    CALL arithmetic_set_bits_08_in_a1 ; 15B6 ПВ
+    JMP dispatch_arithmetic_result ; 15B8 БП
 
 ; Traced | reads $1B | writes $24
-call_1165_15B2:
-    CALL call_1C00_1165       ; 15B2 ПВ
-    JMP loop_1510             ; 15B4 БП
+scientific_a5_low_case_05:
+    CALL decimal_exchange_decimal_bytes ; 15BA ПВ
+    JMP dispatch_arithmetic_result ; 15BC БП
 
 ; Traced | reads $1B | writes $24
-call_1600_15B6:
-    CALL call_1B06_1600       ; 15B6 ПВ
-    JMP loop_1510             ; 15B8 БП
-
-; Traced | reads $1B | writes $24
-call_100C_15BA:
-    CALL call_1B00_100C       ; 15BA ПВ
-    JMP loop_1510             ; 15BC БП
-
-; Traced | reads $1B | writes $24
-call_105C_15BE:
+scientific_a5_low_case_06:
     CALL decimal_sequence     ; 15BE ПВ
-    JMP loop_1510             ; 15C0 БП
+    JMP dispatch_arithmetic_result ; 15C0 БП
 
 ; Traced | reads $1B | writes $24
-call_1055_15C2:
-    CALL call_1C1D_1055       ; 15C2 ПВ
-    JMP loop_1510             ; 15C4 БП
+prompts_math_case_00:
+    CALL initialize_long_digits ; 15C2 ПВ
+    JMP dispatch_arithmetic_result ; 15C4 БП
 
-; Traced | reads $33 | writes $2E
-store_be_15C6:
+; observed · Read the current program byte and reload BE during exponentiation
+reload_power_operand:
     ST BE                     ; 15C6 ↑В
-    CALL sub_091A             ; 15C7 ПВ
+    CALL read_program_byte_at_cursor ; 15C7 ПВ
     ADD [$33]                 ; 15C9 +Я
     ST BE                     ; 15CB ↑В
 
 ; Traced | reads 30 addresses | writes $18,$1C,$24,$5A
-sub_15CC:
+subtract_b7_from_b6:
     ADD B6                    ; 15CC +В
     SUB B7                    ; 15CD −В
     SUBK 1                    ; 15CE −К
-    BW2 branch_15D3           ; 15CF УП2
-    CALL sub_1EC6             ; 15D1 ПВ
+    BW2 .addk_1               ; 15CF УП2
+    CALL test_a5_high_against_0a ; 15D1 ПВ
 
-branch_15D3:
+.addk_1:
     ADDK 1                    ; 15D3 +К
     ST B4                     ; 15D4 ↑В
     ORI $F7                   ; 15D5 ∨
     ADD B1                    ; 15D7 +В
     ADD B7                    ; 15D8 +В
     ST A0                     ; 15D9 ↑А
-    BW2 branch_15DD           ; 15DA УП2
+    BW2 .add_bb               ; 15DA УП2
     SUBK 1                    ; 15DC −К ?
 
-branch_15DD:
+.add_bb:
     ADD BB                    ; 15DD +В
     ST [$5A]                  ; 15DE ↑Я
     ADD [$5A]                 ; 15E0 +Я
     PAGE                      ; 15E2 УСМ
     ADD [A0]                  ; 15E3 +(А)
     ST A4                     ; 15E4 ↑А
-    JMP lookup_157A           ; 15E5 БП
+    JMP test_a4_low           ; 15E5 БП
 
-branch_15E7:
-    CALL sub_1810             ; 15E7 ПВ
+begin_input_store_low_a4:
+    CALL input_store_low_a4   ; 15E7 ПВ
 
-branch_15E9:
-    CALL sub_14F1             ; 15E9 ПВ
+begin_interpreter_add_low_a1:
+    CALL interpreter_add_low_a1 ; 15E9 ПВ
 
-branch_15EB:
-    CALL sub_1D5C             ; 15EB ПВ
+begin_dispatch_by_operand:
+    CALL dispatch_by_operand  ; 15EB ПВ
 
-branch_15ED:
-    CALL sub_1ED9             ; 15ED ПВ
+begin_copy_a5_low_to_a4_high:
+    CALL copy_a5_low_to_a4_high ; 15ED ПВ
 
-branch_15EF:
-    CALL sub_1EDD             ; 15EF ПВ
+display_adc_add_be_then_test_b4_w1:
+    CALL display_adc_add_be   ; 15EF ПВ
 
-branch_15F1:
-    CALL sub_1E9A             ; 15F1 ПВ
+begin_test_b4_w1:
+    CALL test_b4_w1           ; 15F1 ПВ
 
-; Traced
-call_1D54_15F3:
-    CALL sub_1D54             ; 15F3 ПВ
-
-; Traced
-call_04FA_15F5:
-    CALL call_122F_04FA       ; 15F5 ПВ
+; observed · Call the power setup path on 9^3
+begin_power_operation:
+    CALL prepare_power_selector ; 15F3 ПВ
 
 ; Traced
-case_15F7:
+prompts_math_case_01:
+    CALL editor_decimal_add_b2 ; 15F5 ПВ
+
+; Traced
+scientific_a5_low_case_09:
     BANK                      ; 15F7 УСП
-    CALL sub_3BA5             ; 15F8 ПВ
+    CALL invoke_copy_b3_and_reset_index ; 15F8 ПВ
 
 ; Traced
-case_15FA:
+invoke_select_math_digit:
     BANK                      ; 15FA УСП
-    CALL sub_3E5B             ; 15FB ПВ
+    CALL select_math_digit    ; 15FB ПВ
 
 ; Traced
-call_1B52_15FD:
-    CALL call_1236_1B52       ; 15FD ПВ
+scientific_a5_low_case_0c:
+    CALL prompts_math_set_bits_c8_in_bf ; 15FD ПВ
     .byte $00                 ; 15FF unclassified

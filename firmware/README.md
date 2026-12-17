@@ -31,15 +31,62 @@ The assembler inserts no bank switches. BANK changes the latch. A CALL encodes
 dispatch reads a page byte and a low byte from a table in the caller's page.
 Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
-[The catalog](symbols.json) lists 109 named landmarks with evidence.
-An observed name means we saw the path. Its purpose may still be provisional.
-Structural names describe the first operation, a lookup, a branch destination
-or an unresolved subroutine at a given address. A loop label can be a backward
-target even if iteration is unproven. Static entries can share traced tails.
+[The catalog](symbols.json) contains individual annotations for 558 landmarks.
+Other names describe an entry operation, a dispatch index or a local branch.
+They may describe just the first few instructions. Hexadecimal masks and
+selectors in names follow the assembler's hexadecimal notation. A name such
+as `execution_a0_high_case_05` identifies an observed index. Its language
+construct remains open. Static entries can share traced tails.
+
+|Review outcome|П7 entries|Trainer entries|What supports it|
+|---|---:|---:|---|
+|Annotated|294|191|A specific note on the operation, experiment or hypothesis|
+|Operation|542|396|Instruction pattern or transfer at the entry|
+|Selector|105|103|A recorded dispatch from a specific slot|
+|Unresolved|1|1|An alternative entry inside an operand|
+
+The totals cover 1,633 entry points. Branches and other named locations
+bring the full inventory to 3,056 labels. Five address labels remain.
+П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
+Trainer $0950 is a static target without a verified instruction boundary.
+Use each image’s `review.csv` for the next experiment, incoming sites and
+highest-hit workload. A frequent caller can be a better starting point than
+a rarely visited instruction deep inside a handler.
+
+## Follow initialization into the prompt
+
+Start at [initialize_program_and_prompt](p7/00_startup.asm) at $01C1.
+Its first call enters [initialize_program_cursor](p7/1e_display_adc.asm)
+at $1E90. BANK selects the reconstructed $23E3 helper. The shared entry
+at $1E93 accepts direct calls too. It takes A7 from ACC and BD from
+`ram_limit`. ST clears ACC, so $1E97 calls [set_line_number](p7/02_keyboard.asm)
+with zero. The same setter is also reached by falling through $02F5 with
+one. The return through $1E99 allows $01C3 to increment the line number.
+The caller saves the page and zero offset, compares the position and falls
+through to `enter_prompt`. There is no paired return for $01C1 in these runs.
+
+For a second example, [copy_pointer](trainer/20_pointers.asm) decodes two
+nibbles from ACC. A1 addresses the source and A0 the destination. Follow
+`copy_pointer_two_to_four` with selector $24, then examine `push_byte` and
+`pop_pair` through the descending pointer at $66. The [translation tables](trainer/16_startup.asm)
+use the high byte at $68 to select a ROM page and the low byte at $69 as
+its index. П7 uses a separate seven-way [grammar lookup](p7/2a_translation.asm).
+Its last three table readers appear in a different order in the ROM and
+the dispatch table. The index names follow observed slots.
+
 Inline RAM summaries cover the union of observations at reachable sites,
 including shared blocks and memory-mapped registers. They exclude nested calls.
 They are neither an argument list nor a guarantee that a given invocation
 touches every address. The generated reference includes masks and return sites.
+
+## Recover a name from two runs
+
+In ЛИСТ the call at $1A33 enters [binary_to_packed_decimal](p7/1a_prompts_math.asm).
+With no stored line BF:BE contains $0B60 (2912). The returning A2:A0 contains
+$2912. Adding one four-byte line changes those values to $0B5C and $2908.
+The loop at $1A57 counts down the binary pair, incrementing packed decimal
+nibbles and carrying at ten. The same helper also receives the line number at
+$1A95. The test checks both conversions against actual call snapshots.
 
 ## Follow one calculation
 
@@ -102,12 +149,24 @@ them. The trace corpus does not exercise every hardware configuration.
 
 The recorder counts only retired instructions. Each per-session row has
 tag, PC, address, selector or mask, count, first, last, minimum and maximum.
-P records input phase, B incoming bank and W flags, E next PC, T slot and
+A records the incoming ACC range, P records input phase, B incoming bank and W flags, E next PC, T slot and
 index, D device and command, R/W physical RAM and r/w absent memory. I/O
 pair entry and return states by the 16 hardware stack slots. State bits
 0–7 hold ACC, 8–9 W1/W2, 10 bank and 11 onward page. Phase markers track
 the last host event (cold, contact, run or trainer display), without assuming
 an interpreter state. Observations come from the fast engine.
+
+For each session the terminal also writes a `.calls` file. Each row gives
+entry, caller, RET site, packed input and output states, initial and final
+device, IO count, last device × 256 plus command, and instruction count
+after CALL through RET. Remaining fields give decimal address, old value
+and new value separated by colons. These are net changes including nested
+calls. The registers occupy $18–$2F. Temporary changes that were restored
+are visible only in the access summaries. The recorder samples returning
+calls per site and target bank. Set `ISKRA_SEMANTIC` and `ISKRA_INVOCATIONS`
+to output paths and `ISKRA_WATCH_ENTRY` to a hex address to record all
+returning calls for one entry. DAC shows one example per caller and the
+first 32 changed bytes, with the full count.
 
 The comparison requires at least five matching instructions with three
 distinct tokens. It preserves repeated targets, tries register renaming and
