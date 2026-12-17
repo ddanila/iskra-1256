@@ -53,6 +53,7 @@ def measure(item, trainer):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "counts"
         env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+        env["ISKRA_LOOPS"] = str(OUT / (item["id"] + ".loops"))
         env["ISKRA_SAMPLES"] = str(OUT / (item["id"] + ".samples"))
         env["ISKRA_FLOW"] = str(OUT / ("trainer.flow" if trainer else "p7.flow"))
         env.update(ISKRA_LONG_RUN="1", ISKRA_PROFILE=str(path), ISKRA_RAM_KIB=str(item.get("ramKiB", 4)),

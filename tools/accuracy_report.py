@@ -245,7 +245,17 @@ def main():
         reach["experimental"] == manifest["experimental"]
         and reach["holes"] == manifest["unresolved"]
     )
+    flags = json.loads((OUT / "flag-report.json").read_text())
+    loops = json.loads((OUT / "decimal-report.json").read_text())
+    decoder = json.loads((OUT / "decode.json").read_text())
+    assert loops["loops"] == sum(
+        n for key, n in vectors["decimal"].items() if key.endswith("W2 alternative")
+    )
     report.update(
+        flagTrials=flags,
+        decimalLoops=loops,
+        decimalTraces=json.loads((OUT / "loops.json").read_text()),
+        decodeAudit=decoder,
         version=1,
         sessions=len(sessions),
         retired=retired,
@@ -281,7 +291,9 @@ def main():
         )
     lines += [
         "",
-        "Flags disagree before these stops. See p7.json, decimal.json and docs/accuracy.md.",
+        f"The combined trial aligns known flags on {flags['48']['powerRuns']} П7 power runs.",
+        f"Replayed {loops['loops']} decimal cases through RET. See loops.json and docs/flags.md.",
+        "The original comparison remains available in p7.json.",
         "Time estimates exclude refresh and external waits. See timing.json.",
         "",
         f"Reconstructed bytes without reads {reach['unreached']}.",

@@ -26,9 +26,13 @@ def sample(line):
     )
 
 
-def circuit(image, bias, valid):
+def circuit(image, bias, valid, flags="", log=None):
     env = dict(os.environ)
     env.pop("ISKRA_BIAS", None)
+    env.pop("ISKRA_FLAG_TRACE", None)
+    env["ISKRA_FLAGS"] = flags
+    if log:
+        env["ISKRA_FLAG_TRACE"] = str(log)
     env["ISKRA_GUARDED"] = "1"
     image += valid + bytes(16384)
     if bias:

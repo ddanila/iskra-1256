@@ -120,6 +120,10 @@ int main(int argc, char **argv) {
   const char *samples=getenv("ISKRA_SAMPLES");
   FILE *vectors=samples ? fopen(samples,"w") : NULL;
   if (samples && (!vectors || !profile)) return 2;
+  const char *loop_path=getenv("ISKRA_LOOPS");
+  FILE *loops=loop_path ? fopen(loop_path,"w") : NULL;
+  if(loop_path && (!loops || !vectors)) return 2;
+  bool recording=false;
   static unsigned char seen[256][256];
   iskra_observation obs;
   if(vectors) m.observe=&obs;
@@ -192,8 +196,18 @@ int main(int argc, char **argv) {
           if(!(seen[op][detail]&flag)) {
             seen[op][detail]|=flag;
             dump_sample(vectors,b,&m,result,old);
+            /* Record a continuous real suffix through RET, including
+             * intervening instructions omitted by the sample filter. */
+            if(loops && op==I_BCDSUB && pc==(trainer ? 0x7a1 : 0x1125)) {
+              if(!recording) fputs("@\n",loops);
+              recording=true;
+            }
           }
         }
+      }
+      if(recording && m.instructions!=before) {
+        dump_sample(loops,b,&m,result,old);
+        if(rom[pc]==I_RET) recording=false;
       }
     } else result = iskra_functional_run(&m, budget - (size_t)(m.instructions - start));
     if (result == ISKRA_F_STEP) continue;
@@ -261,6 +275,7 @@ int main(int argc, char **argv) {
     free(edges);
     if (fclose(flow)) return 2;
   }
+  if(loops && (fclose(loops) || recording)) return 2;
   if(vectors) {
     fprintf(vectors,"@ %u %u %u %u %u %u %u %u\n",polls,blocked,requests,armed,consumed,idle5,other,irq);
     if(fclose(vectors)) return 2;

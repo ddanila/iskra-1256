@@ -351,5 +351,26 @@ cpu-vectors: cosim isa-profile build/accuracy/boundary
 	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
 	vvp build/accuracy/check
 
-cpu-accuracy-report: cpu-diff cpu-vectors
+cpu-accuracy-report: cpu-flags cpu-decimal cpu-decode-audit
 	$(PYTHON) -m tools.accuracy_report
+
+.PHONY: cpu-flags cpu-decimal cpu-decode-audit
+build/accuracy/flags: cosim/flags.c $(MACHINE) $(CORE)/functional.c $(wildcard $(CORE)/*.h)
+	mkdir -p build/accuracy
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) $(CORE)/functional.c -o $@
+
+cpu-flags: cpu-diff build/accuracy/flags
+	build/accuracy/flags binary
+	iverilog -g2012 -Wall -s flags_check -o build/accuracy/flags.vvp rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/flags_check.sv
+	vvp build/accuracy/flags.vvp
+	$(PYTHON) tools/cpu_flags.py
+
+cpu-decimal: cpu-vectors build/accuracy/flags
+	build/accuracy/flags decimal
+	$(PYTHON) tools/cpu_decimal.py
+	iverilog -g2012 -Wall -s decimal_check -o build/accuracy/decimal.vvp rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/flags_check.sv
+	vvp build/accuracy/decimal.vvp
+
+cpu-decode-audit: cosim build/accuracy/flags build/accuracy/boundary
+	build/accuracy/flags banks
+	$(PYTHON) tools/cpu_flags.py decode

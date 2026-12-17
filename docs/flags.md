@@ -1,0 +1,118 @@
+# Carry flags on the Iskra-1256
+
+The [logic-unit manual](logic-unit.md) specifies separate carries from the
+two four-bit halves of the adder. The C instruction core already implements
+the documented transfer for decimal subtraction. The new tests isolate two
+assumptions in the experimental **edge model**. They leave the shipping
+interpreter, both firmware images and pacing unchanged.
+
+## Binary flags and Reset
+
+The reference is 3.030.002 ТО, appendix 1 §§1.1–1.11, printed pages
+36–43, and the original [schematic scans](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3179ac1166a57a04dc1a2707f0773bb647).
+The following readings use the connector levels in those scans.
+
+* On П3 3.093.356, nets 03 and 04 carry the low and high slice outputs.
+  D1.3 inverts 106. The D14.1 and D6.2 terms meet at D11.1 on the
+  path to D10 pin 12. D1.1 and D3.3 feed D10 pin 2. Net 232 clocks
+  both cells. The active-low set and clear inputs are 201/225 and
+  233/226. The isolated model treats conflicting overrides as unknown.
+* П4 3.093.357 sheet 1 has separate paths for the flag clock (D18.3)
+  and accumulator (D26/D29). D5 and D19 consume the flags for a branch.
+  П5 3.093.358 sheet 2 qualifies access and source selection. The
+  [memory path](datapath.md#processor-side-of-the-memory-interface)
+  includes D14.2 for direct addressing and D34 for the RNO consumer.
+  The schematic alone has yet to establish the exact clock phase after
+  the reply. The indirect pointer fetch must never clock the result flags.
+* The candidate settled equation outside IV.t2 is
+  `W1 = (AVDC & EQ) | (!AVDC & qualify & C4_n)`, `W2 = C8_n`.
+  Carry pins refer to the raw complemented datapath. The C and HDL
+  experiments vary low carry qualification and the post-read clock
+  separately. Unknown inputs retain their masks. The two switches are
+  off by default. The older isolated f0 experiment remains available.
+
+| Trial | П7 power W1 differences | W2 differences | Next PC at 1806 for seven seeds |
+|---|---:|---:|---|
+| Baseline | 653 | 321 | 1808 |
+| 4, pass C4 | 235 | 321 | 1808 |
+| 8, clock W after ADD from RAM | 653 | 0 | 18F7 |
+| 48, both | 0 | 0 | 18F7 |
+
+Counts refer to known flag values at instruction captures, including
+repeated observations between writes. All 13 reconstructed П7 starts in
+the combined trial agree through the capture at 2170. The trainer stops
+at 0003 before exercising this path. Retained-only П7 stops at 216A.
+These boundaries are unchanged.
+
+For the FF seed, 1803 subtracts 1 from zero, leaving FF with W2 clear.
+At 1804 adding FF from cell 66 produces FE and C8 high. Without a W
+clock at the reply, W2 stays clear. The clock alone changes the 1806
+branch. Seven immediate resets then reach 0168 (unmodeled D4 nibble
+store), five reach 2170 and unknown RAM stops at 02CB. The AND at 02C9
+can produce a different W2, explicitly unspecified under §1.7.
+The comparator verifies the origin of these differences and checks
+branches independently. Resolving the model disagreement does not prove
+the physical timing.
+
+## Decimal arithmetic
+
+Section 1.10 gives two distinct subtraction rules. РгО1 (08–0F) keeps
+W2. РгО2 (10–17) transfers W1 into W2. The tested implementation uses
+no borrow from the low digit of the final participating byte for W1,
+including all incoming borrows. For example, 10 minus 01 in packed
+decimal gives 09. The units borrow and the tens do not. W2 ends low
+for РгО2 and high for РгО1.
+
+The digit test uses a П3 binary slice followed by decimal correction
+(+6 on overflow, −6 on borrow). Python separately calculates the decimal
+residue and propagates the carry. The instruction replay also checks a
+whole-number calculation, including rounding before the low digit.
+Across 3,513 selected decimal instructions including directed cases, all
+inputs were valid BCD. Non-BCD inputs are counted separately and excluded
+from claims about the digit circuit. The exact IV.t2 sequence is open.
+
+| Firmware | Subtract | BW2 | Repeat | Restore | Samples distinguishing W2 rules |
+|---|---|---|---|---|---:|
+| П7 | 1125 | 1126 | 1120 | 1128 | 69 |
+| П10 + П9 | 07A1 | 07A2 | 079C | 07A4 | 4 |
+
+For each selected state the terminal records every subsequent instruction
+through RET. The two loops have identical bodies apart from branch offsets.
+They count subtractions in B3, stop on a low-nibble wrap or restore the
+last subtraction with decimal ADD. The replay verifies each transition,
+RAM write, branch and return against the observed suffix. A second
+calculation uses full-width no-borrow. In all 73 cases this alternative
+repeats instead of restoring, changing both the selected decimal field and
+the returned accumulator. The samples share routines and are not independent
+hardware observations.
+
+## Decoder and flag matrix
+
+П6 D26 selects the 30 group. П4 D3 decodes the low three bits, ignoring
+bit 3 at this stage. Pin 10 controls the УСП path for 31 and 39. In 32
+directed runs covering both initial banks, both PC halves and all flag
+pairs, both bytes issue one УСП pulse, preserve flags, call into the other
+half and return. Neither workload uses 39. Keep it experimental and
+disassemble it as `.byte`. Other shared initial signals are 33/3B, 37/3F,
+38/30, 3D/35 and 3E/36. No additional unlisted byte is enabled.
+
+`make cpu-decode-audit` generates `build/accuracy/flag-matrix.tsv` for all
+44 manual rows and `decode.json` for all twelve unlisted encodings. The
+matrix separates hold, unspecified, unverified and computed values.
+Subtraction no-borrow and the internal digit carry are model interpretations.
+The polling and I/O entries describe the selected external signal only.
+
+## Reproduce
+
+Run `make cpu-flags` for the RAM matrix and binary checks. Under
+`build/accuracy/`, each image has a `*-flags.json` comparison and one
+CSV per trial. Each CSV records the two incoming flags, sampled carries,
+outgoing flags and read source. Levels 0, 1, 2 mean unknown, low, high.
+
+Run `make cpu-decimal` with the [museum build options](accuracy.md#reproduce)
+for the full catalog. `decimal.json` identifies distinguishing samples,
+`loops.json` pairs both predicted paths, and `build/isa-profile/*.loops`
+contains the continuous observed suffixes. Addresses in JSON loop records
+are integer reader offsets. Result strings retain leading zeros.
+`make cpu-accuracy-report` runs all three checks and publishes the compact
+trial summaries and paired loop traces with the existing measurements.

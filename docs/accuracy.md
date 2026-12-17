@@ -6,6 +6,10 @@ trainer languages share one П10 + П9 image. The П7 case uses the
 [guarded reconstruction](functional.md). No pacing or ROM changes are
 needed to repeat the comparison.
 
+[Flag verification](flags.md) isolates the reset branch at 1806 and
+replays both decimal loops through RET. The startup numbers below
+describe the original comparison profile.
+
 ## Reproduce
 
 Run `make cpu-diff` for both cold starts, or add `FIRMWARE=trainer`,
@@ -55,7 +59,7 @@ transactions, including 232 indirect stores. The older experiment gives
 1,186 and 1,106. The trainer HDL checks two writes then calculates 1640
 from the table with architectural dispatch logic. D27 remains unverified.
 
-**Flag differences matter.** The functional core updates W2 on an add
+**Baseline flag differences.** The functional core updates W2 on an add
 from RAM. The experimental read strobe only writes ACC. W2 first differs
 at 0005 and W1 at 0006, with 321 and 653 differing captures respectively
 on the reconstructed power run. The simplified П3 write path qualifies
@@ -87,7 +91,7 @@ ALU, raw digit arithmetic, K preset, logic and П4 conditions. They do
 not establish the entire decimal sequencer or write strobes. In 69 of
 3,285 П7 and 4 of 164 trainer decimal samples, subtraction from base 16
 copies W1 to W2 where full-width no-borrow differs. These samples are
-in `decimal.json`. Preserve the existing rule pending circuit evidence.
+in `decimal.json`. Section 1.10 specifies this copy. The [loop replay](flags.md#decimal-arithmetic) checks both outcomes.
 
 ## П7 and timing
 

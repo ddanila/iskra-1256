@@ -69,7 +69,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 57 | Trainer arithmetic | [Calibration checks](trainer.md#cross-checks) | F differs from the residual calculation | Firmware precision or emulation | Compare intermediate sums and F against a physical machine |
 | 58 | Boiler sample | Pavlov et al. pp. 237–243 | 48.5 m² vs graphical 50 | Approximate steam properties | Locate the original input deck |
 | 59 | Dryer sample | Pavlov et al. pp. 458–460 | Temperature matches, humidity and gas ratios differ | V(2) uses B before assignment and Y totals exceed one | Check another edition and the original machine listing |
-| 60 | [ЛУ table 12](logic-unit.md) | 3.030.002 ТО pp. 37, 44 | 45 claimed, 44 visible rows | Alias 39 unlisted | Compare decoder and another printing |
+| 60 | [ЛУ table 12](logic-unit.md) | 3.030.002 ТО pp. 37, 44 | 45 claimed, 44 visible rows | 39 shares D3 pin 10 and the bank pulse | Seek another printing or a hardware test |
 | 61 | Latched arithmetic store | 3.030.002 ТО §1.5 | Page zero specified | Page zero directed test passes | Verify the page select signal on the circuit |
 | 62 | Decimal rounding | 3.030.002 ТО §1.10 | MSB selects rounding | Length and rounding vectors pass | Compare paired 35 and 36 vectors against the arithmetic circuit |
 | 63 | Character masks | 3.093.354 D16, D18–D20 | Ю and spaces documented | 4 photo estimates, 89 other approximations | Obtain chip reads or printed dot matrices |
@@ -77,9 +77,10 @@ addresses come from `make boot-progress` at the revisions named in the
 | 65 | Display variant | 5.104.144 Э3 | Second interconnect listed on -01 | Installed variant and commands unknown | Seek 5.282.360 and 5.104.144 ТО |
 | 66 | ДАРО character generator | Museum item 359 and SD1154 U401 | Printed tests on scan 37 of 9.pdf | Cyrillic mask unknown | Identify and read the 1154-0454 character ROM |
 | 67 | Upper P6 address levels | D3–8 pin 15 and D5–8 pins 14/13 | FC/E0/D0 uniquely fit K/A/B | Electrical drive and pulls unknown | Trace board levels at F0 and C0 |
-| 68 | Flag strobes | П3 D6/D11, П5 D34 | W2 branch differs at 1806 on seven immediate resets | Read writes only ACC in edge experiment | Measure W clocks after 1804 and C4 routing |
-| 69 | Decimal W2 | 3.030.002 ТО pp. 41–42 | 73 sampled base 16 subtractions distinguish W1 from final no-borrow | Which carry survives | Replay decimal.json against IV.t2 circuitry |
+| 68 | Flag strobes | П3 D6/D11, П5 D34 | [Clocking W at 1804 aligns seven resets](flags.md) | Exact read clock phase unknown | Scope 232 and D14.1 |
+| 69 | Decimal W2 | 3.030.002 ТО pp. 41–42 | РгО2 copies W1 by §1.10 and all 73 loops agree | Physical correction timing | Trace IV.t2 into D10 |
 | 70 | Command return | 21F6 and 016B | JMP 21F8 has no observed fetch | Return or nonlocal dispatch | Trace command exits from 0183 |
+| 71 | Reset nibble store | П7 0168 D4 | Seven reads now lead through 18F7 | Low-nibble write controls missing | Trace П2 write enables and retained high half |
 
 ## One capture that would settle several rows
 

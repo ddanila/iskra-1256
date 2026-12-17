@@ -120,11 +120,14 @@ def check(line, group, session):
             write(i, 16 * (byte // 10) + byte % 10)
         d["a"] = 0
         decimal[group + " tested"] += 1
-        if end.w2 != d["w2"]:
-            assert op == 54 and base == 16 and end.w2 == d["w1"]
+        # §1.10 mandates transferring W1 to W2 for РгО2 subtraction.
+        # Always check that rule, even when full-width no-borrow agrees.
+        full_width = d["w2"]
+        if op == 54 and base == 16:
+            d["w2"] = d["w1"]
+        if full_width != d["w2"]:
             decimal[group + " W2 alternative"] += 1
             exceptions.append([session, line])
-            d["w2"] = end.w2
     else:
         k = op in range(88, 96) or op in range(104, 112)
         if k:
