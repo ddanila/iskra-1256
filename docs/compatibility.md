@@ -29,7 +29,8 @@ cache. Subsequent surveys use the cache if present.
 The full local survey has 68 passes, two partial results, one П7 gap,
 one failure and ten groups requiring external
 hardware. Each pass covers a particular keyboard session. The museum
-ships 56 regular sessions and twelve under **Restored software**.
+ships 56 regular sessions, the partial [Д15 display diagnostic](bosgi.md)
+and twelve under **Restored software**.
 Each restored session includes its source and correction notes.
 Three restores require local cached sources to rebuild.
 The handwritten [transcriptions](../software) use the instructions, input

@@ -13,10 +13,10 @@ from pathlib import Path
 from urllib.request import urlopen
 
 if __package__:
-    from .console import command, display, encode
+    from .console import command, display, encode, screen_text
     from .functional import ROOT, FRAGMENTS, image
 else:
-    from console import command, display, encode
+    from console import command, display, encode, screen_text
     from functional import ROOT, FRAGMENTS, image
 
 OUT = ROOT / "build/compatibility"
@@ -196,7 +196,7 @@ def frames(path):
     with path.open("rb") as f:
         while header := f.readline():
             emitted, width, height, x, y, bells = map(int, header.split())
-            rows = [display(f.read(width)).rstrip() for _ in range(height)]
+            rows = [screen_text(f.read(width)).rstrip() for _ in range(height)]
             yield dict(
                 offset=emitted,
                 width=width,

@@ -1,10 +1,29 @@
 // Compare every browser example at each input wait with the native terminal.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 const read = path => readFileSync(new URL('../build/' + path, import.meta.url));
-const { programs, glyphs } = JSON.parse(read('browser/machine.json'));
+const { programs, screenGlyphs: glyphs } = JSON.parse(read('browser/machine.json'));
 const { instance: { exports: cpu } } = await WebAssembly.instantiate(read('browser/iskra.wasm'));
 cpu._initialize();
+const native = fileURLToPath(new URL('../build/bosgi/reference', import.meta.url));
+const inputs = [], outputs = [];
+let comparisons = 0;
+function compare() {
+  const output = execFileSync(native, {input: Buffer.concat(inputs), maxBuffer: 2**21});
+  assert.ok(output.equals(Buffer.concat(outputs)), 'native/Wasm raster at frame ' + comparisons);
+  inputs.length = outputs.length = 0;
+}
+function raster(cursor) {
+  const w = cpu.width();
+  const cells = new Uint8Array(cpu.memory.buffer, cpu.cells(), 1024);
+  inputs.push(Buffer.from([w, cpu.x(), cpu.y(), cursor]), Buffer.from(cells));
+  const offset = cpu.raster(cursor);
+  outputs.push(Buffer.from(new Uint8Array(cpu.memory.buffer, offset, w*cpu.height()*12)));
+  ++comparisons;
+  if (outputs.length === 96) compare();
+}
 for (const { id, contacts, ramKiB = 4, printer, adc } of programs) {
   cpu.adc_demo(adc ? 1 : 0);
   assert.equal(cpu.configure(ramKiB), 0);
@@ -13,6 +32,7 @@ for (const { id, contacts, ramKiB = 4, printer, adc } of programs) {
   ['', ...contacts].forEach((token, i) => {
     const [code, delay] = token.split('+');
     assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, id);
+    raster(1);
     const frame = frames[i];
     assert.deepEqual([cpu.x(), cpu.y()], frame.cursor, id);
     assert.deepEqual([cpu.width(), cpu.height()], [frame.width, frame.height], id);
@@ -76,9 +96,13 @@ const { trainer } = JSON.parse(read('browser/machine.json'));
 cpu.trainer_mode(1);
 for (const { id, contacts } of trainer.programs) {
   const screen = type([-1, ...contacts.map(key => parseInt(key, 16))]);
+  raster(0);
+  raster(1);
   assert.match(screen, /!0017 STOP/, id);
   assert.doesNotMatch(screen, /ERROR|BUST/, id);
   console.log(id, screen.trim().slice(-135));
 }
 cpu.trainer_mode(0);
 assert.equal(type([-1]).trim(), ':');
+if (outputs.length) compare();
+console.log('Native and Wasm raster match for', comparisons, 'frames');

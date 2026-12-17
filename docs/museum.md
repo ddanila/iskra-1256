@@ -116,7 +116,7 @@ and D16 as К155РЕ21, К155РЕ22, К155РЕ23 and К155РЕ24 respectively.
 describes the character generator built with these ROMs. The board
 receives seven address bits from 3.065.101. We have no dump of these
 four chips and no evidence of a separate executable display program.
-DAC uses hand-drawn glyphs. To recover the original font, check the
+DAC uses the [shared character generator](bosgi.md). Check the
 mask tables against this board’s wiring and photographed characters.
 
 ## Additional keyboard photographs

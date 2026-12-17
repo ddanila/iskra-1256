@@ -122,6 +122,20 @@ def display(data):
     )
 
 
+def screen_text(data):
+    """One character per display cell. Leave printer and transcript codes alone."""
+    return "".join(SCREEN[b & 127] for b in data)
+
+
+# Programming appendix p. 158. Shared Latin shapes have distinct Cyrillic codes.
+SCREEN = (
+    " " * 25 + "♦" + " " * 6
+    + " !\"#¤%&'()*+,-./0123456789:;<=>?"
+    + "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^Ъ"
+    + "ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧ "
+)
+
+
 def encode(line):
     line, marker, after = (
         line.rstrip().rpartition(" ~") if " ~" in line else (line, "", "")

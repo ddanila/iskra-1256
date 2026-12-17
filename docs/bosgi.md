@@ -1,0 +1,86 @@
+# БОСГИ-1024 character display
+
+[Run Д15 test 6](https://ddanila.github.io/dac/iskra-1256.html?program=factory-06)
+or [compare the 96 character slots](https://ddanila.github.io/dac/iskra-1256/bosgi.svg).
+Choose **Start manual display test** and press ПУСК four times. Each press
+advances one pattern, from the 64-column alphabet and H fill to their
+32-column counterparts. Reset after the second fill. **Restart & run**
+also advances through the final X grid and sends ОСТАН.
+
+## Circuit and evidence
+
+The [terminal drawings](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3179ac1166a57a04dc1a2707f0773bb647/Терминал%20(БОСГИ))
+and [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
+§8.4 describe a character RAM and a 5×7 raster. [Programming appendix](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§2.2 specifies 64×16 and 32×8. Table 19, printed p. 158, gives the
+codes, including the mirror of 00–7F at 80–FF. The core decodes this
+mirror before acting on commands. The printer and raw trace keep their
+own eight-bit bytes. The screen text has one character per cell,
+including ¤ at 24, Ъ at 5F, Cyrillic В at 77 and a space at 7F.
+
+The firmware sends display bytes to device 5 using command 9. The
+existing immediate ready response and deferred wrap at the right edge
+are functional approximations. The model exposes 1,024 cells with a
+fixed stride of 64. Scrolling moves rows in memory. The implementation
+preserves the observed editor and Д15 behavior including clear on mode
+change. The physical counter sequence and cursor timing remain open.
+
+3.065.101 supplies seven address bits to 3.093.354. The latter drawing
+and its parts list identify the following chips. [Бирюков, pp. 98–100,
+table 5 and figs. 122–123](https://djvu.online/file/8udgtpDlgDjuJ)
+describes the standard connections and slot assignments.
+
+| Code | Four left columns | Fifth column via D17 |
+|---|---|---|
+| 20–3F | D20 К155РЕ23 | D16 К155РЕ24 output 1 |
+| 40–5F | D19 К155РЕ22 | D16 output 2 |
+| 60–7F | D18 К155РЕ21 | D16 output 3 |
+
+The [estimated masks](https://github.com/ddanila/dac-emulation/blob/443e8cc7/machines/iskra1256/bosgi.h)
+use addresses 8 × slot + scanline, rows 1–7 from top to bottom. Row
+zero is unused. Pin 12 supplies the leftmost dot. The active-low data
+outputs share the first four columns. On 2.050.007, D2 accepts 4РС
+through 1РС in parallel and 5РС serially, feeding D3.2.
+
+* **60 Ю** uses the matrix printed in [Лебедев, p. 154](https://www.computer-museum.ru/books/radio/mrb1152.pdf#page=155).
+  From top to bottom the lit dot masks are 17 15 15 1D 15 15 17 hex.
+  The two spaces at 20 and 7F are documented blanks.
+* **93 other slots** use approximations derived from DAC 1e829a1,
+  including redrawn ¤ and Ъ. The drawings establish a circuit. No
+  authenticated chip dumps or complete dot tables have been located.
+  Gold in the atlas marks changes against that earlier DAC release.
+* **19** is outside the three banks. Table 19 groups 10–1F as service
+  operations. Остров сокровищ emits 19 for its five pirates. DAC
+  retains the provisional diamond for this code and ignores 1F.
+
+The WebAssembly export `raster(cursor)` returns a pointer to a reusable
+buffer of width × height × 12 bytes, one byte per cell per scanline,
+bit 4 leftmost. The worker snapshots it with the cells. DAC displays
+five dots in an eight-dot pitch, using the manual's 2 mm wide characters
+and at least 1 mm spacing as a guide. Twelve lines per cell, underline
+on line 10, brightness, color and glow are presentation choices.
+The museum reference is a nonworking machine, so its photos cannot
+calibrate lit phosphor. No simulated CRT oscillator drives CPU execution.
+
+## Verification
+
+Run `make bosgi` for the SystemVerilog comparison. It shares the four
+mask inputs with C and independently checks bank selection, open
+collector outputs, fifth column, serialization and cursor comparison.
+Both modes cover all byte values, with the service marker excluded from
+the electrical comparison. These tests cannot authenticate estimated dots.
+The C integration tests cover all mirrored commands and the Ю pattern.
+[Browser checks](../README.md#museum-browser-build) compare native and
+WebAssembly raster output for the same cells and check native keyboard
+waits separately. The museum test reads back the Ю pixels in both modes.
+
+## Configuration boundary
+
+Table 6 of 3.050.187 ТО (printed p. 21) assigns addresses 4–7 to
+character CRTs and 16–19 to character/graphics CRTs. The functional
+diagram labels a separate graphics path. Drawing 5.104.144 Э3 shows
+the second interconnect absent on 5.104.144 and lists 5.282.360 on
+5.104.144-01. The collection includes 5.282.359. Neither the installed
+variant nor a pixel protocol follows from these labels alone. Only
+device 5 is active. Seek 5.104.144 ТО, 5.282.360 Э3, and a trace of a
+known program before implementing an additional device.

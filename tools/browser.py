@@ -10,7 +10,7 @@ from compatibility import BOTTLES, cases
 from workbook import DIGEST
 import trainer
 import trainer_catalog
-from console import KEYS, display, encode
+from console import KEYS, display, encode, screen_text
 from functional import ROOT, image
 
 out = ROOT / "build/browser"
@@ -104,6 +104,7 @@ notes = {
     "factory-01": "Check arithmetic, calls and memory. Expect ТЕСТ 1 ПРОШЕЛ.",
     "factory-02": "Compare five precisions of 20/3. Expect ТЕСТ 2 ПРОШЕЛ.",
     "factory-04": "The first failure is intentional. The editor repairs the listing before ТЕСТ 4 ПРОШЕЛ.",
+    "factory-06": "Display diagnostic · physical CRT comparison pending. Restart & run stops on the X grid. For the manual test press ПУСК four times to inspect the alphabet and H fill at both sizes, then reset.",
     "factory-07": "The firmware should report the configured RAM size and a successful memory test.",
     "factory-keyboard": "The sweep sends codes 0–106 and 128–234. Expect ТЕСТ КЛАВ ПРОШЕЛ.",
 }
@@ -195,7 +196,7 @@ for case in cases():
     )
     if case.name in restored:
         entry.update(restored[case.name])
-    if editable or case.name == "factory-keyboard":
+    if editable or case.name in ("factory-06", "factory-keyboard"):
         cut = lines.index("СЧЕТ") + 1
         entry["start"] = sum(len(encode(s).split()) for s in lines[:cut])
         if editable:
@@ -211,6 +212,7 @@ data = dict(
     experimental=mask.count(2),
     unresolved=mask.count(0),
     keys=KEYS,
+    screenGlyphs=[screen_text(bytes([i])) for i in range(128)],
     glyphs=[display(bytes([i])) for i in range(256)],
     programs=programs,
     trainer=dict(keys=trainer.KEYS, programs=trainer_catalog.programs()),

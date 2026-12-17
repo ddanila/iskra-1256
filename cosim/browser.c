@@ -12,6 +12,11 @@ static iskra_screen screen;
 
 #define EXPORT(name) __attribute__((export_name(#name)))
 EXPORT(cells) const uint8_t *cells(void) { return screen.cells[0]; }
+EXPORT(raster) const uint8_t *raster(int cursor) {
+  static uint8_t dots[ISKRA_RASTER_BYTES];
+  iskra_screen_render(&screen, cursor, dots);
+  return dots;
+}
 EXPORT(width) unsigned width(void) { return screen.width; }
 EXPORT(height) unsigned height(void) { return screen.height; }
 EXPORT(x) unsigned x(void) { return screen.x; }

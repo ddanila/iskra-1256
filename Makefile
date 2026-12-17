@@ -289,11 +289,12 @@ compatibility compatibility-report: functional
 
 .PHONY: browser
 WASI_CC ?= wasm32-wasi-clang
-browser:
+browser: build/bosgi/reference
+	$(PYTHON) tools/bosgi_atlas.py
 	$(PYTHON) tools/browser.py "$(WASI_CC)" $(if $(filter 1,$(RESTORED)),--restored)
 
 .PHONY: check-browser
-check-browser: browser compatibility
+check-browser: browser compatibility build/bosgi/reference
 	node tools/check-browser.mjs
 
 .PHONY: p7-coverage
@@ -307,3 +308,15 @@ mooring: functional
 .PHONY: isa-profile
 isa-profile: functional browser
 	$(PYTHON) tools/isa_profile.py
+
+.PHONY: bosgi
+test: bosgi
+build/bosgi/reference: cosim/bosgi.c $(CORE)/screen.c $(CORE)/screen.h $(CORE)/bosgi.h
+	mkdir -p build/bosgi
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/screen.c -o $@
+
+bosgi: build/bosgi/reference
+	$< masks > build/bosgi/masks.hex
+	$< vectors > build/bosgi/vectors.hex
+	iverilog -g2012 -Wall -s bosgi_check -o build/bosgi/check.vvp rtl/bosgi.sv cosim/bosgi_check.sv
+	vvp build/bosgi/check.vvp
