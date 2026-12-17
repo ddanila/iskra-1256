@@ -8,8 +8,10 @@ import subprocess
 import tempfile
 
 if __package__:
+    from .logic_manual import encodings
     from .trainer import ROOT, prepare
 else:
+    from logic_manual import encodings
     from trainer import ROOT, prepare
 
 BUILD = ROOT / "build"
@@ -36,7 +38,9 @@ def mode(op, detail):
     if group in (4, 8, 12):
         return "register byte"
     if (op & 0xf8) in (0x58, 0x68):
-        return "latched address" if group == 5 else "small immediate"
+        if group == 6:
+            return "small immediate"
+        return "latched address" + (" after nonzero page" if detail else "")
     width = {1: "low nibble", 2: "high nibble", 3: "byte"}[group & 3]
     if not (op & 8):
         return "short " + width
@@ -64,12 +68,16 @@ def measure(item, trainer):
         if trainer and item["contacts"] and (b"!0017 STOP" not in result.stdout or b"ERROR" in result.stdout):
             raise RuntimeError((item["id"], result.stdout[-150:]))
         counts = Counter()
+        rounding = Counter()
         for row in path.read_text().splitlines():
             code, detail, n = row.split()
-            counts[code + " " + mode(int(code, 16), int(detail, 16))] += int(n)
+            arg = int(detail, 16)
+            if code in ("35", "36") and arg & 128:
+                rounding[code] += int(n)
+            counts[code + " " + mode(int(code, 16), arg)] += int(n)
         if sum(counts.values()) != int(match[1]):
             raise RuntimeError("retirement mismatch for " + item["id"])
-        return counts
+        return counts, rounding
 
 
 def main():
@@ -80,18 +88,36 @@ def main():
     sessions = {}
     for bank in (data, data["trainer"]):
         for item in bank["programs"]:
-            counts = measure(item, bank is not data)
+            counts, rounding = measure(item, bank is not data)
             group = item.get("language", "П7")
             by_group[group].update(counts)
             if bank is not data:
                 by_group["trainer"].update(counts)
-            sessions[item["id"]] = dict(group=group, counts=counts)
-    cold = measure(dict(id="trainer boot", contacts=[]), True)
+            sessions[item["id"]] = dict(group=group, counts=counts, rounding=rounding)
+    cold, _ = measure(dict(id="trainer boot", contacts=[]), True)
     print("Sessions", len(data["programs"]), "standard +", len(data["trainer"]["programs"]), "trainer")
     print("Trainer boot only, combinations absent from П7", sorted(cold.keys() - by_group["П7"].keys()))
     (OUT / "sessions.json").write_text(json.dumps(sessions, indent=2, ensure_ascii=False))
+    for group in ("П7", "FORTRAN IV", "ALGOL 60"):
+        flags = Counter()
+        for session in sessions.values():
+            if session["group"] == group:
+                flags.update(session["rounding"])
+        print(group, "decimal instructions with bit 7 set:", dict(flags))
+    labels = encodings()
+    exercised = set()
     for label, counts in by_group.items():
-        print(label, sum(counts.values()), "instructions")
+        seen = {int(key[:2], 16) for key in counts}
+        exercised.update(seen)
+        rows = {labels[op] for op in seen if op in labels}
+        stores = sum(n for k, n in counts.items() if "latched address" in k)
+        high = sum(n for k, n in counts.items() if "after nonzero page" in k)
+        print(label, sum(counts.values()), "instructions,", len(rows), "table rows,",
+              high, "of", stores, "latched stores after a nonzero page")
+    print("Table 12:", len(set(labels.values())), "rows,", len(labels), "encodings,",
+          len(exercised & labels.keys()), "observed, unlisted:",
+          sorted(f"{op:02x}" for op in exercised - labels.keys()))
+    print("Unexercised encodings:", " ".join(f"{op:02x}" for op in sorted(labels.keys() - exercised)))
     for title, key in [("opcode", lambda k: k[:2]), ("mode", lambda k: k[3:]),
                        ("opcode and mode", lambda k: k)]:
         groups = {name: set(map(key, counts)) for name, counts in by_group.items()}

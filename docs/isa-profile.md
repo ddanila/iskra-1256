@@ -23,6 +23,9 @@ the final counter at the keyboard wait. This excludes blocked retries
 and operand or table reads. Boot, translation, editing, computation and
 I/O are included. A separate empty trainer boot is excluded from totals.
 
+See [the logic-unit manual](logic-unit.md) for the factory encoding table,
+its comparison with these traces and the limits of the tests.
+
 ## Observations
 
 Browser export from research revision 3c4992b, core a0bf1980.

@@ -116,9 +116,11 @@ keys catches loops.
 
 `make boot-functional` checks unattended startup. `make boot` retains
 the independent [circuit experiment](startup.md). The functional core
-assumes zeroed initial RAM, a 16-entry circular return stack, B registers
-at 18h, R registers at 20h, inferred nibble and decimal carry rules and
-instant device responses. It keeps a pending key on repeated read commands.
+assumes zeroed initial RAM, a 16-entry circular return stack,
+inferred nibble and decimal carry rules and
+instant device responses. The [logic-unit manual](logic-unit.md) confirms
+the A and В register ranges at 18h and 20h respectively. The emulator keeps
+a pending key on repeated read commands.
 These assumptions still need circuit or hardware checks. Reset retention,
 the full language, physical tape transport and the complete factory suite remain
 unverified. The missing bytes cannot be authenticated from the two

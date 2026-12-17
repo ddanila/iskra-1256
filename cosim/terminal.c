@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
       /* Sample before, count only after retirement. A blocked poll may
        * enter step() repeatedly at the same instruction count. */
       uint64_t before = m.instructions;
-      unsigned pc = m.pc, acc = m.acc, page = m.page;
+      unsigned pc = m.pc, acc = m.acc, page = m.page, address = m.address;
       bool w1 = m.w1, w2 = m.w2;
       result = iskra_functional_step(&m);
       if (profile && m.instructions != before) {
@@ -136,7 +136,8 @@ int main(int argc, char **argv) {
         else if (op >= 0x2c && op <= 0x2e)
           detail = op == 0x2c ? !w1 : op == 0x2d ? w1 : w2;
         else if (op == 0x26 || op == 0x30) detail = acc;
-        else if (op == 0x35 || op == 0x36) detail = acc & 15;
+        else if (op == 0x35 || op == 0x36) detail = acc;
+        else if (op >= 0x58 && op <= 0x5f) detail = address >> 8;
         else if (op >= 0x40) detail = page;
         ++counts[op][detail];
       }
