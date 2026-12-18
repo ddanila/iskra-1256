@@ -67,7 +67,7 @@ test_b5_before_carriage_return:
     ADD B4                    ; 3045 +В
     BANK                      ; 3046 УСП
     CALL select_io_device     ; 3047 ПВ
-    CALL compare_b3_with_1    ; 3049 ПВ
+    CALL check_buffer_command_limits ; 3049 ПВ
     RET                       ; 304B ВВ
 
 ; observed · Dispatch on B5 during ADC capture
@@ -282,14 +282,14 @@ write_printer_buffer:
     CALL fetch_buffer_byte    ; 3110 ПВ
     ADD A1                    ; 3112 +А
     SUBK 1                    ; 3113 −К
-    BW2 .add_be               ; 3114 УП2
+    BW2 .send_final_command   ; 3114 УП2
     CALL send_buffer_byte     ; 3116 ПВ
     ST A4                     ; 3118 ↑А
     ADDI $09                  ; 3119 +С
     ST A4                     ; 311B ↑А
     JMP .retry_poll_buffer_status ; 311C БП
 
-.add_be:
+.send_final_command:
     ADD BE                    ; 311E +В
     ST A4                     ; 311F ↑А
     CALL send_buffer_byte     ; 3120 ПВ
@@ -339,16 +339,16 @@ send_buffer_byte:
     .byte $39, $36, $36, $36, $41, $84, $31, $11 ; 3152 unclassified
     .byte $AA, $23, $0C, $F4, $23, $0E, $CE ; 315A unclassified
 
-compare_b3_with_1:
+check_buffer_command_limits:
     ADD B3                    ; 3161 +В
     SUBK 1                    ; 3162 −К
-    BW2 .st_a0                ; 3163 УП2
+    BW2 .read_response        ; 3163 УП2
     ADD A2                    ; 3165 +А
     SUBK 2                    ; 3166 −К
-    BW2 .st_a0                ; 3167 УП2
-    JMP issue_command_be      ; 3169 БП
+    BW2 .read_response        ; 3167 УП2
+    JMP issue_buffer_command  ; 3169 БП
 
-.st_a0:
+.read_response:
     ST A0                     ; 316B ↑А
     ADD A4                    ; 316C +А
     IO                        ; 316D Вызов
@@ -361,10 +361,10 @@ compare_b3_with_1:
     CALL store_buffer_byte    ; 3177 ПВ
     ADD A1                    ; 3179 +А
     SUBK 1                    ; 317A −К
-    BW2 issue_command_be      ; 317B УП2
+    BW2 issue_buffer_command  ; 317B УП2
     ADDI $0D                  ; 317D +С
     ST A4                     ; 317F ↑А
-    JMP .st_a0                ; 3180 БП
+    JMP .read_response        ; 3180 БП
 
 ; observed · Add two to the command base of twelve
 read_adc_high_command:
@@ -372,7 +372,7 @@ read_adc_high_command:
     ADDI $0C                  ; 3183 +С
     ST BE                     ; 3185 ↑В
 
-issue_command_be:
+issue_buffer_command:
     ADD BE                    ; 3186 +В
     IO                        ; 3187 Вызов
     ST A0                     ; 3188 ↑А

@@ -480,7 +480,7 @@ test_token_class:
     JMP .retry_previous_program_byte ; 0B5A БП ?
 
 .begin_arithmetic_add_1:
-    CALL arithmetic_add_1     ; 0B5C ПВ ?
+    CALL advance_cursor_three_bytes ; 0B5C ПВ ?
     ADD.L A3                  ; 0B5E +МА ?
     SUBK 3                    ; 0B5F −К ?
     BW1 .resume_next_program_position ; 0B60 УП1 ?
@@ -801,7 +801,7 @@ convert_remaining_line_number:
     SUBK 1                    ; 0CA6 −К
     BW2 test_remaining_characters ; 0CA7 УП2
     CALL convert_line_number  ; 0CA9 ПВ
-    CALL prepare_column_limit ; 0CAB ПВ
+    CALL emit_buffered_line   ; 0CAB ПВ
     ADD B4                    ; 0CAD +В
     SUBK.ST 1                 ; 0CAE −К↑
     ADD B2                    ; 0CAF +В
@@ -851,7 +851,7 @@ begin_load_b0_into_saved_start:
     ST B0                     ; 0CDD ↑В ?
     ADDK 1                    ; 0CDE +К ?
     ST A7                     ; 0CDF ↑А ?
-    CALL prepare_column_limit ; 0CE0 ПВ ?
+    CALL emit_buffered_line   ; 0CE0 ПВ ?
     CALL repeat_forward_move  ; 0CE2 ПВ ?
     JMP read_and_expand_input ; 0CE4 БП ?
 

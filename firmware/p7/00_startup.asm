@@ -169,7 +169,7 @@ require_program:
 .reject_no_program:
     CALL report_no_program    ; 00BC ПВ
 
-; inferred · Preserve the sign bit of B3 and add BF plus one
+; inferred · Preserve the sign bit of B3 and carry_digit_source_page BF plus one
 combine_sign_and_bf:
     ADD B3                    ; 00BE +В ?
     ANDI sign_bit             ; 00BF ∧ ?
@@ -336,7 +336,7 @@ read_output_limit:
 
 ; observed · Reload B8 and A6 from the saved editor state
 restore_editor_position:
-    CALL begin_restore_work_position ; 015A ПВ
+    CALL restore_statement_context ; 015A ПВ
     ADD [saved_editor_b8]     ; 015C +Я
     ST B8                     ; 015E ↑В
     ADD [saved_editor_a6]     ; 015F +Я

@@ -11,7 +11,7 @@ arithmetic_set_bits_08_in_a1:
 ; observed · Probe 9*3
 multiply_path:
     CALL prompts_math_add_b3  ; 1602 ПВ
-    CALL load_b1_into_a0      ; 1604 ПВ
+    CALL inspect_leading_digit ; 1604 ПВ
     ADD B3                    ; 1606 +В
     ADD B2                    ; 1607 +В
     ADDK.ST 1                 ; 1608 +К↑
@@ -20,7 +20,7 @@ multiply_path:
     ST A1                     ; 160C ↑А
     ORI $10                   ; 160D ∨
     ST A2                     ; 160F ↑А
-    CALL copy_via_a0_high_to_via_a2_low ; 1610 ПВ
+    CALL finish_shifted_digit_pair ; 1610 ПВ
     ADD B1                    ; 1612 +В
     ST A0                     ; 1613 ↑А
     ORI $06                   ; 1614 ∨
@@ -77,7 +77,7 @@ add_path:
     ST A0                     ; 1648 ↑А
     SUB.H A2                  ; 1649 −СА
     BW1 .begin_sum_a2_and_a2  ; 164A УП1
-    CALL load_08_into_a0      ; 164C ПВ
+    CALL transfer_second_digit_group ; 164C ПВ
     SUB.H A1                  ; 164E −СА
     BNW1 finish_arithmetic    ; 164F УП0
     ADD B3                    ; 1651 +В
@@ -165,7 +165,7 @@ check_first_digit:
     BW1 .ori_09               ; 16A1 УП1
     ADD B2                    ; 16A3 +В
     SUBK.ST 1                 ; 16A4 −К↑
-    CALL copy_via_a0_low_to_via_a1_high ; 16A5 ПВ
+    CALL shift_low_digit_in_place ; 16A5 ПВ
     JMP .add_a1               ; 16A7 БП
 
 .add_b2:
@@ -194,7 +194,7 @@ check_first_digit:
 finish_arithmetic:
     SUB.L A3                  ; 16BD −МА
     BW1 .ori_c0               ; 16BE УП1
-    CALL load_b1_into_a0      ; 16C0 ПВ
+    CALL inspect_leading_digit ; 16C0 ПВ
 
 .ori_c0:
     ORI $C0                   ; 16C2 ∨
@@ -221,7 +221,7 @@ st_b2:
     ST B2                     ; 16DA ↑В
     RET                       ; 16DB ВВ
 
-previous_program_byte_then_add_a5:
+read_digit_prefix_and_operand:
     CALL previous_program_byte ; 16DC ПВ
     ADD A5                    ; 16DE +А
     ST BE                     ; 16DF ↑В
@@ -280,25 +280,25 @@ arithmetic_subtract_high_a1:
     ST A1                     ; 1710 ↑А
     RET                       ; 1711 ВВ
 
-subtract_1_from_b7:
+select_preceding_digit_byte:
     ADD B7                    ; 1712 +В
     SUBK 1                    ; 1713 −К
     ST A1                     ; 1714 ↑А
-    BW2 .add_bb               ; 1715 УП2
+    BW2 .save_source_page     ; 1715 УП2
     ADD BB                    ; 1717 +В ?
     SUBK.ST 1                 ; 1718 −К↑ ?
 
-.add_bb:
+.save_source_page:
     ADD BB                    ; 1719 +В
     ST [digit_page]           ; 171A ↑Я
     TABLE                     ; 171C ТАБ
     ST A0                     ; 171D ↑А
 
-arithmetic_add_a0:
+retreat_digit_destination:
     ADD A0                    ; 171E +А
     SUBK.ST 1                 ; 171F −К↑
 
-select_digit_page:
+copy_digit_from_source_page:
     ADD [digit_page]          ; 1720 +Я
     PAGE                      ; 1722 УСМ
     ADD [A1]                  ; 1723 +(А)
@@ -308,15 +308,15 @@ select_digit_page:
     ST [A0]                   ; 1727 ↑(А)
     ADD A1                    ; 1728 +А
     SUBK.ST 1                 ; 1729 −К↑
-    BW2 .add_b1               ; 172A УП2
+    BW2 .check_group_end      ; 172A УП2
     ADD [digit_page]          ; 172C +Я ?
     SUBK.ST 1                 ; 172E −К↑ ?
 
-.add_b1:
+.check_group_end:
     ADD B1                    ; 172F +В
     SUB A0                    ; 1730 −А
     ANDI $07                  ; 1731 ∧
-    BNW1 arithmetic_add_a0    ; 1733 УП0
+    BNW1 retreat_digit_destination ; 1733 УП0
     ADD A0                    ; 1735 +А
     ADD A0                    ; 1736 +А
     BW1 resume_add_via_a0     ; 1737 УП1
@@ -365,7 +365,7 @@ arithmetic_store_b5:
     SUB B5                    ; 1764 −В
     BNW1 sum_a0_and_a0        ; 1765 УП0
 
-add_a2:
+fetch_next_paged_digit:
     ADD A2                    ; 1767 +А
     PAGE                      ; 1768 УСМ
     ADD [A1]                  ; 1769 +(А)
@@ -375,12 +375,12 @@ add_a2:
     ST [A0]                   ; 176D ↑(А)
     ADD A1                    ; 176E +А
 
-addk_st_1:
+advance_paged_digit_source:
     ADDK.ST 1                 ; 176F +К↑
-    BW2 add                   ; 1770 УП2
+    BW2 carry_digit_source_page ; 1770 УП2
     ADD A0                    ; 1772 +А
     ADDK.ST 1                 ; 1773 +К↑
-    BNW1 add_a2               ; 1774 УП0
+    BNW1 fetch_next_paged_digit ; 1774 УП0
     ADD A0                    ; 1776 +А
     SUBK.ST 1                 ; 1777 −К↑
     SUB [A0]                  ; 1778 −(А)
@@ -393,9 +393,9 @@ resume_add_via_a0:
     ADD [A0]                  ; 177E +(А)
     JMP resume_st_b3          ; 177F БП
 
-add:
+carry_digit_source_page:
     ADD A2                    ; 1781 +А
-    JMP addk_st_1             ; 1782 БП
+    JMP advance_paged_digit_source ; 1782 БП
 
 sum_a0_and_a0:
     ADD A0                    ; 1784 +А
@@ -420,9 +420,9 @@ copy_numeric_result_byte:
     ADD A1                    ; 1793 +А
 
 ; observed · Increment through the register latch and test W2
-increment_and_check_carry:
+advance_result_destination:
     ADDK.ST 1                 ; 1794 +К↑
-    BW2 resume_add_a2         ; 1795 УП2
+    BW2 carry_result_page     ; 1795 УП2
     ADD A0                    ; 1797 +А
     ADDK.ST 1                 ; 1798 +К↑
     ADD A0                    ; 1799 +А
@@ -431,30 +431,30 @@ increment_and_check_carry:
     ST [expression_cell]      ; 179E ↑Я
     RET                       ; 17A0 ВВ
 
-resume_add_a2:
+carry_result_page:
     ADD A2                    ; 17A1 +А
-    JMP increment_and_check_carry ; 17A2 БП
+    JMP advance_result_destination ; 17A2 БП
 
-load_b1_into_a0:
+inspect_leading_digit:
     ADD B1                    ; 17A4 +В
     ST A0                     ; 17A5 ↑А
     ADDI $0B                  ; 17A6 +С
     ADD.H [A0]                ; 17A8 +С(А)
     BNW1 fill_digit_group     ; 17A9 УП0
 
-.add_a0:
+.scan_packed_digits:
     ADD A0                    ; 17AB +А
     ADDK.ST 1                 ; 17AC +К↑
     ADD A0                    ; 17AD +А
     ADD A0                    ; 17AE +А
-    BW1 increment_b2          ; 17AF УП1
+    BW1 carry_into_exponent   ; 17AF УП1
     ORI $67                   ; 17B1 ∨
     ADD [A0]                  ; 17B3 +(А)
-    BW2 .add_a0               ; 17B4 УП2
-    BNW1 .addk_1              ; 17B6 УП0
+    BW2 .scan_packed_digits   ; 17B4 УП2
+    BNW1 .finish_digit_correction ; 17B6 УП0
     ORI $06                   ; 17B8 ∨
 
-.addk_1:
+.finish_digit_correction:
     ADDK 1                    ; 17BA +К
     ADD [A0]                  ; 17BB +(А)
     JMP fill_digit_group      ; 17BC БП
@@ -470,13 +470,13 @@ resume_st_b3:
     ST B3                     ; 17C2 ↑В
     JMP fill_digit_group      ; 17C3 БП
 
-increment_b2:
+carry_into_exponent:
     ADD B2                    ; 17C5 +В ?
     ADDK.ST 1                 ; 17C6 +К↑ ?
     ADD A0                    ; 17C7 +А ?
     SUBK.ST 1                 ; 17C8 −К↑ ?
 
-set_bits_10_in_via_a0:
+seed_leading_one:
     ORI $10                   ; 17C9 ∨
 
 ; observed · Store through A0 and walk down to the eight-byte boundary
@@ -506,11 +506,12 @@ blank_editor_and_set_bound:
     ST B2                     ; 17E1 ↑В
     RET                       ; 17E2 ВВ
 
-prepare_column_limit:
+; observed · Start at the final column. Read backward through the editor until A1 reaches the B2 bound.
+emit_buffered_line:
     CALL set_column_limit     ; 17E3 ПВ
     ST A1                     ; 17E5 ↑А
 
-.add_a1:
+.emit_next_column:
     ADD A1                    ; 17E6 +А
     SUBK.ST 1                 ; 17E7 −К↑
     ADD B2                    ; 17E8 +В
@@ -518,13 +519,13 @@ prepare_column_limit:
     BW2 .done                 ; 17EA УП2
     CALL read_editor_byte     ; 17EC ПВ
     CALL emit_character       ; 17EE ПВ
-    JMP .add_a1               ; 17F0 БП
+    JMP .emit_next_column     ; 17F0 БП
 
 .done:
     RET                       ; 17F2 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-arithmetic_add_1:
+advance_cursor_three_bytes:
     ADDK 1                    ; 17F3 +К ?
 
 ; inferred · Enter one increment before next_program_position

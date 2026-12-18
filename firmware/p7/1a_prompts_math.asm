@@ -389,8 +389,8 @@ load_b4_into_a5:
     BNW1 begin_load_1_into_b5 ; 1B93 УП0
     CALL arithmetic_store_b5  ; 1B95 ПВ
 
-begin_test_a4_w1:
-    CALL test_a4_w1           ; 1B97 ПВ
+begin_check_transfer_mode:
+    CALL check_transfer_mode  ; 1B97 ПВ
     ORI $98                   ; 1B99 ∨
     CALL store_statement_flags ; 1B9B ПВ
 
@@ -426,7 +426,7 @@ clear_long_and_test_bf_flag:
     BNW1 .st_expression_cell  ; 1BB4 УП0
     CALL read_reverse_digit_index ; 1BB6 ПВ
     CALL program_store_decimal_carry ; 1BB8 ПВ
-    JMP begin_test_a4_w1      ; 1BBA БП
+    JMP begin_check_transfer_mode ; 1BBA БП
 
 .st_expression_cell:
     ST [expression_cell]      ; 1BBC ↑Я
@@ -599,7 +599,7 @@ restore_line_and_copy_tail:
     BW2 .sub_a0               ; 1C53 УП2
 
 .again:
-    CALL prepare_column_limit ; 1C55 ПВ
+    CALL emit_buffered_line   ; 1C55 ПВ
     CALL last_display_column  ; 1C57 ПВ
     CALL increment_line_number ; 1C59 ПВ
     SUB B7                    ; 1C5B −В
@@ -812,7 +812,7 @@ push_return_cursor:
     ST [A0]                   ; 1D35 ↑(А)
     ADD A0                    ; 1D36 +А
     ST [return_stack_cursor]  ; 1D37 ↑Я
-    CALL test_a5_w2           ; 1D39 ПВ
+    CALL reject_empty_subroutine_key ; 1D39 ПВ
     SUBK 1                    ; 1D3B −К
     ADD [target_flag]         ; 1D3C +Я
     BNW1 fail_missing_target  ; 1D3E УП0

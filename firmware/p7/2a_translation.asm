@@ -1082,7 +1082,7 @@ translation_add_workspace_offset:
     ST [translation_selector] ; 2DC7 ↑Я
     CALL save_a0_then_add_expression_cell ; 2DC9 ПВ
     CALL restore_cursor       ; 2DCB ПВ
-    CALL load_output_setting  ; 2DCD ПВ
+    CALL prepare_scientific_output ; 2DCD ПВ
     ADD [saved_translation_b2] ; 2DCF +Я
     ST B2                     ; 2DD1 ↑В
     ADD [saved_translation_a0] ; 2DD2 +Я
@@ -1562,7 +1562,7 @@ prepare_long_group_across_banks:
 copy_translation_argument:
     ADD [translation_argument] ; 2FD3 +Я
     ST A6                     ; 2FD5 ↑А
-    CALL invoke_restore_work_position ; 2FD6 ПВ
+    CALL resume_after_tape_output ; 2FD6 ПВ
 
 finish_argument_copy:
     RET                       ; 2FD8 ВВ

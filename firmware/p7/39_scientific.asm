@@ -63,7 +63,7 @@ read_math_nibble:
     .byte $26, $23, $27, $90, $12, $1C, $7E ; 3A08 lookup
     .byte $00                 ; 3A0F unclassified
 
-load_output_setting:
+prepare_scientific_output:
     ADD [output_setting]      ; 3A10 +Я
     ST B4                     ; 3A12 ↑В
     SUBK 1                    ; 3A13 −К
@@ -296,7 +296,7 @@ begin_previous_byte_across_banks:
     ADD [saved_b4]            ; 3B17 +Я ?
     ST A5                     ; 3B19 ↑А ?
     BANK                      ; 3B1A УСП ?
-    CALL test_a5_w2           ; 3B1B ПВ ?
+    CALL reject_empty_subroutine_key ; 3B1B ПВ ?
     RET                       ; 3B1D ВВ ?
 
 ; observed · Index the page table with the low nibble of A5 and store A4
@@ -370,7 +370,7 @@ scientific_add_1:
 test_a3_low:
     ST.L A3                   ; 3B6B ↑МА
 
-invoke_begin_long_clear:
+clear_and_read_math_selector:
     BANK                      ; 3B6C УСП
     CALL begin_long_clear     ; 3B6D ПВ
     CALL read_math_nibble     ; 3B6F ПВ
@@ -389,14 +389,14 @@ invoke_begin_long_clear:
     .byte lo(prepare_result_table_index) ; 3B7E dispatch offset
     .byte lo(begin_lookup_by_b5_then_increment_a4) ; 3B7F dispatch offset
     .byte lo(begin_increment_a4) ; 3B80 dispatch offset
-    .byte lo(invoke_begin_long_clear) ; 3B81 dispatch offset
+    .byte lo(clear_and_read_math_selector) ; 3B81 dispatch offset
     .byte lo(begin_invoke_subtract_b1_from_10) ; 3B82 dispatch offset
 
 select_page_and_st_via_a0:
     PAGE                      ; 3B83 УСМ
     ST [A0]                   ; 3B84 ↑(А)
     ADDI $40                  ; 3B85 +С
-    JMP scientific_store_b3   ; 3B87 БП
+    JMP finish_math_digit_group ; 3B87 БП
 
 add_9_via_ladder:
     ADDK 2                    ; 3B89 +К
@@ -416,13 +416,13 @@ store_high_digit_and_step:
     ST.H [A0]                 ; 3B8E ↑С(А)
     SUB.L A3                  ; 3B8F −МА
 
-scientific_store_b3:
+finish_math_digit_group:
     ST B3                     ; 3B90 ↑В
     ST.L [A0]                 ; 3B91 ↑М(А)
     BANK                      ; 3B92 УСП
     CALL step_digit_group     ; 3B93 ПВ
 
-repeat_add_l_a5:
+dispatch_math_result:
     ADD.L A5                  ; 3B95 +МА
     DISPATCH $15              ; 3B96 ПК
     .byte lo(interpreter_add_path) ; 3B98 dispatch offset
@@ -439,7 +439,7 @@ repeat_add_l_a5:
     .byte lo(set_decimal_control_flags) ; 3BA3 possible offset for $3B96
     .byte lo(set_decimal_control_flags) ; 3BA4 dispatch offset
 
-invoke_copy_b3_and_reset_index:
+reload_math_arguments:
     BANK                      ; 3BA5 УСП
     CALL copy_b3_and_reset_index ; 3BA6 ПВ
     JMP scientific_lookup_by_b5 ; 3BA8 БП
@@ -485,9 +485,9 @@ subtract_b1_from_07:
     BANK                      ; 3BCD УСП
     CALL begin_long_clear     ; 3BCE ПВ
     BANK                      ; 3BD0 УСП
-    CALL select_digit_page    ; 3BD1 ПВ
+    CALL copy_digit_from_source_page ; 3BD1 ПВ
     PAGE                      ; 3BD3 УСМ
-    JMP repeat_add_l_a5       ; 3BD4 БП
+    JMP dispatch_math_result  ; 3BD4 БП
 
 ; Dispatch $1512 index $01
 subtract_b4_from_result:
@@ -885,7 +885,7 @@ copy_math_table_byte:
     ORI $F8                   ; 3DC1 ∨
     ADD.L [A0]                ; 3DC3 +М(А)
     ANDI magnitude_mask       ; 3DC4 ∧
-    CALL scientific_store_b3  ; 3DC6 ПВ
+    CALL finish_math_digit_group ; 3DC6 ПВ
 
 store_adjusted_b5_in_a7:
     ADD B5                    ; 3DC8 +В
@@ -903,15 +903,15 @@ begin_lookup_by_b5:
     ST B5                     ; 3DD4 ↑В
     ST.H A4                   ; 3DD5 ↑СА
     SUB.L A3                  ; 3DD6 −МА
-    BW1 begin_invoke_begin_long_clear ; 3DD7 УП1
+    BW1 begin_clear_and_read_math_selector ; 3DD7 УП1
     CALL select_math_digit    ; 3DD9 ПВ
 
 increment_a4:
     ADD A4                    ; 3DDB +А
     ADDK.ST 1                 ; 3DDC +К↑
 
-begin_invoke_begin_long_clear:
-    CALL invoke_begin_long_clear ; 3DDD ПВ
+begin_clear_and_read_math_selector:
+    CALL clear_and_read_math_selector ; 3DDD ПВ
 
 scientific_test_a7:
     SUB A7                    ; 3DDF −А

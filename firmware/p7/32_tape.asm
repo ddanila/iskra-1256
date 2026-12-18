@@ -295,7 +295,7 @@ begin_test_tape_bit_four:
 ; inferred · Restore the program pair and prepare cassette output
 load_tape_line_position:
     CALL restore_encoded_line_position ; 333C ПВ ?
-    CALL add_position_page_into_ba ; 333E ПВ ?
+    CALL save_loaded_program_position ; 333E ПВ ?
 
 ; Dispatch $3335 index $00
 set_tape_flag:

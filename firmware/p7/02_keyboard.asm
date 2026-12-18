@@ -74,7 +74,7 @@ check_editor_flags:
     ADD [editor_flags]        ; 02CD +Я
     ANDI $02                  ; 02CF ∧
     BW1 .check_saved_editor_state ; 02D1 УП1
-    CALL begin_restore_work_position ; 02D3 ПВ
+    CALL restore_statement_context ; 02D3 ПВ
 
 .check_saved_editor_state:
     ADD [editor_flags]        ; 02D5 +Я

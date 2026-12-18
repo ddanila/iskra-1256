@@ -79,7 +79,7 @@ read_key_expansion_char:
     RET                       ; 0378 ВВ
 
 ; No recorded target or lookup here. RET ends the reader and the pool ends at
-; $0374. As code these bytes could add $80 before $037C, but no entry is known.
+; $0374. As code these bytes could carry_digit_source_page $80 before $037C, but no entry is known.
     .byte $6C, $23, $7F       ; 0379 –037B retained, purpose unresolved
 
 ; observed · Supply code $1E to the editor
@@ -685,7 +685,7 @@ editor_store_high_a3:
     PAGE                      ; 05CD УСМ ?
     PAGE                      ; 05CE УСМ ?
     PAGE                      ; 05CF УСМ ?
-    CALL test_a5_w2           ; 05D0 ПВ ?
+    CALL reject_empty_subroutine_key ; 05D0 ПВ ?
     ADD [target_flag]         ; 05D2 +Я ?
     SUBK 1                    ; 05D4 −К ?
     BNW1 reject_missing_target ; 05D5 УП0 ?
@@ -993,7 +993,7 @@ prepare_and_fill_editor:
 
 ; observed · Set A1 from the adjusted display count
 prepare_editor_index:
-    CALL prepare_column_limit ; 0762 ПВ
+    CALL emit_buffered_line   ; 0762 ПВ
     CALL last_display_column  ; 0764 ПВ
     RET                       ; 0766 ВВ
 

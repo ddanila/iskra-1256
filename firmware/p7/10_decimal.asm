@@ -30,7 +30,7 @@ divide_path:
     ST B2                     ; 1012 ↑В
     CALL begin_long_clear     ; 1013 ПВ
     SUB [A0]                  ; 1015 −(А)
-    BW2 begin_report_division_by_zero ; 1016 УП2
+    BW2 reject_zero_divisor   ; 1016 УП2
     CALL prepare_bcd_subtraction ; 1018 ПВ
     ADD B4                    ; 101A +В
     ST B4                     ; 101B ↑В
@@ -39,7 +39,7 @@ divide_path:
     ST A2                     ; 101F ↑А
     ORI $10                   ; 1020 ∨
     ST A1                     ; 1022 ↑А
-    CALL copy_via_a0_high_to_via_a2_low ; 1023 ПВ
+    CALL finish_shifted_digit_pair ; 1023 ПВ
     SUB B4                    ; 1025 −В
     BNW1 .begin_digit_clear_into_a1 ; 1026 УП0
     ADD B2                    ; 1028 +В
@@ -47,7 +47,7 @@ divide_path:
     CALL prepare_bcd_subtraction ; 102A ПВ
     ADD B4                    ; 102C +В
     ST B4                     ; 102D ↑В
-    CALL set_bits_07_in_a0    ; 102E ПВ
+    CALL start_backward_nibble_shift ; 102E ПВ
 
 .begin_digit_clear_into_a1:
     CALL begin_digit_clear    ; 1030 ПВ
@@ -55,18 +55,18 @@ divide_path:
     ADD A0                    ; 1033 +А
     ADD A0                    ; 1034 +А
     ST A2                     ; 1035 ↑А
-    JMP .begin_decimal_add_3  ; 1036 БП
+    JMP .extract_digit_pair   ; 1036 БП
 
-.add_h_via_a2:
+.read_high_dividend_digit:
     ADD.H [A2]                ; 1038 +С(А)
 
-.begin_decimal_add_3:
-    CALL decimal_add_3        ; 1039 ПВ
+.extract_digit_pair:
+    CALL select_decimal_dividend ; 1039 ПВ
     ST.H [A0]                 ; 103B ↑С(А)
     ADD A2                    ; 103C +А
     ADDK.ST 1                 ; 103D +К↑
     ADD.L [A2]                ; 103E +М(А)
-    CALL decimal_add_3        ; 103F ПВ
+    CALL select_decimal_dividend ; 103F ПВ
     ST.L [A0]                 ; 1041 ↑М(А)
     ADD A0                    ; 1042 +А
     SUBK.ST 1                 ; 1043 −К↑
@@ -74,7 +74,7 @@ divide_path:
     ADDK.ST 1                 ; 1045 +К↑
     ADD B1                    ; 1046 +В
     SUB A0                    ; 1047 −А
-    BNW1 .add_h_via_a2        ; 1048 УП0
+    BNW1 .read_high_dividend_digit ; 1048 УП0
     CALL initialize_nibble_copy ; 104A ПВ
     ADD B4                    ; 104C +В
     ST.H [A1]                 ; 104D ↑С(А)
@@ -87,7 +87,7 @@ divide_path:
 ; observed · Select A0 and fill the group before adjusting A3
 initialize_long_digits:
     CALL begin_long_clear     ; 1055 ПВ
-    CALL set_bits_10_in_via_a0 ; 1057 ПВ
+    CALL seed_leading_one     ; 1057 ПВ
     ST B3                     ; 1059 ↑В
     ADD A3                    ; 105A +А
     ADDK.ST 2                 ; 105B +К↑
@@ -106,7 +106,7 @@ decimal_sequence:
     ADD B2                    ; 1068 +В
     ADD B2                    ; 1069 +В
     BW2 .ori_40               ; 106A УП2
-    CALL load_b3_into_a0      ; 106C ПВ
+    CALL divide_saved_digit_group ; 106C ПВ
     ST.H [A2]                 ; 106E ↑С(А)
     ADD A0                    ; 106F +А
     ST B3                     ; 1070 ↑В
@@ -116,25 +116,25 @@ decimal_sequence:
     CALL initialize_nibble_copy ; 1076 ПВ
     ADD.H [A2]                ; 1078 +С(А)
     SUBK 1                    ; 1079 −К
-    BW1 .begin_load_b3_into_a0 ; 107A УП1
+    BW1 .store_low_quotient_digit ; 107A УП1
 
-.retry_load_b3_into_a0:
-    CALL load_b3_into_a0      ; 107C ПВ
+.store_high_quotient_digit:
+    CALL divide_saved_digit_group ; 107C ПВ
     ST.H [A2]                 ; 107E ↑С(А)
-    CALL load_a0_into_b3      ; 107F ПВ
+    CALL save_digit_offset_and_shift ; 107F ПВ
     SUB B2                    ; 1081 −В
     BW2 .addi_2e              ; 1082 УП2
 
-.begin_load_b3_into_a0:
-    CALL load_b3_into_a0      ; 1084 ПВ
+.store_low_quotient_digit:
+    CALL divide_saved_digit_group ; 1084 ПВ
     ST.L [A2]                 ; 1086 ↑М(А)
-    CALL load_a0_into_b3      ; 1087 ПВ
+    CALL save_digit_offset_and_shift ; 1087 ПВ
     ADD A2                    ; 1089 +А
     SUBK.ST 1                 ; 108A −К↑
     BNW1 .begin_digit_clear   ; 108B УП0
     SUB B2                    ; 108D −В
     BW2 .subk_1               ; 108E УП2
-    JMP .retry_load_b3_into_a0 ; 1090 БП
+    JMP .store_high_quotient_digit ; 1090 БП
 
 .begin_digit_clear:
     CALL begin_digit_clear    ; 1092 ПВ ?
@@ -160,7 +160,7 @@ decimal_sequence:
     ADD A2                    ; 10A2 +А
     ST [$5A]                  ; 10A3 ↑Я
     ORI $10                   ; 10A5 ∨
-    CALL store_a0_and_clear_a2 ; 10A7 ПВ
+    CALL start_transfer_on_page_zero ; 10A7 ПВ
     ADD [$5A]                 ; 10A9 +Я
     ST B2                     ; 10AB ↑В
     RET                       ; 10AC ВВ
@@ -190,14 +190,14 @@ decimal_sequence:
     ST [A1]                   ; 10C4 ↑(А)
     ADD A1                    ; 10C5 +А
     ADDK.ST 1                 ; 10C6 +К↑
-    BW2 .add_a2               ; 10C7 УП2
-    JMP .begin_transfer_between_pages ; 10C9 БП
+    BW2 .carry_page           ; 10C7 УП2
+    JMP .copy_and_check_result ; 10C9 БП
 
-.add_a2:
+.carry_page:
     ADD A2                    ; 10CB +А ?
     ADDK.ST 1                 ; 10CC +К↑ ?
 
-.begin_transfer_between_pages:
+.copy_and_check_result:
     CALL transfer_between_pages ; 10CD ПВ
     ADD B2                    ; 10CF +В
     ADD B3                    ; 10D0 +В
@@ -206,7 +206,7 @@ decimal_sequence:
     CALL check_first_digit    ; 10D3 ПВ
     RET                       ; 10D5 ВВ
 
-begin_restore_work_position:
+restore_statement_context:
     CALL restore_work_position ; 10D6 ПВ
     ADD [saved_statement_b6]  ; 10D8 +Я
     ST B6                     ; 10DA ↑В
@@ -229,54 +229,55 @@ restore_ba_bc:
 compare_be_with_01:
     ADD BE                    ; 10EC +В
     XORI $01                  ; 10ED ДС
-    BNW1 .add_be              ; 10EF УП0
+    BNW1 .consume_digit_prefix ; 10EF УП0
     ADD.H A5                  ; 10F1 +СА
     XORI $02                  ; 10F2 ДС
-    BW1 .add_be               ; 10F4 УП1
+    BW1 .consume_digit_prefix ; 10F4 УП1
     CALL program_editor_add_high_a5 ; 10F6 ПВ
     RET                       ; 10F8 ВВ
 
-.add_be:
+.consume_digit_prefix:
     ADD BE                    ; 10F9 +В
     SUBK.ST 1                 ; 10FA −К↑
     CALL initialize_digit_scan ; 10FB ПВ
     RET                       ; 10FD ВВ
 
-begin_report_division_by_zero:
+reject_zero_divisor:
     CALL report_division_by_zero ; 10FE ПВ
 
 ; Focus · Operand selection · Track the saved A0 value before changing its low bits.
 .org $1100
 
-load_a0_into_b3:
+save_digit_offset_and_shift:
     ADD A0                    ; 1100 +А
     ST B3                     ; 1101 ↑В
     ADD B2                    ; 1102 +В
     SUBK.ST 1                 ; 1103 −К↑
 
-set_bits_07_in_a0:
+; observed · Point both offsets at the end of the eight-byte group. The first move is low to high.
+start_backward_nibble_shift:
     ORI $07                   ; 1104 ∨
     ST A0                     ; 1106 ↑А
     ADD A0                    ; 1107 +А
     ST A1                     ; 1108 ↑А
-    JMP copy_via_a0_low_to_via_a1_high ; 1109 БП
+    JMP shift_low_digit_in_place ; 1109 БП
 
-copy_via_a0_high_to_via_a1_low:
+shift_high_digit_backward:
     ADD.H [A0]                ; 110B +С(А)
     ST.L [A1]                 ; 110C ↑М(А)
     ADD A1                    ; 110D +А
     SUBK.ST 1                 ; 110E −К↑
 
-copy_via_a0_low_to_via_a1_high:
+shift_low_digit_in_place:
     ADD.L [A0]                ; 110F +М(А)
     ST.H [A1]                 ; 1110 ↑С(А)
     ADD A0                    ; 1111 +А
     SUBK.ST 1                 ; 1112 −К↑
-    BW1 copy_via_a0_high_to_via_a1_low ; 1113 УП1
+    BW1 shift_high_digit_backward ; 1113 УП1
     ST.L [A1]                 ; 1115 ↑М(А)
     RET                       ; 1116 ВВ
 
-decimal_add_3:
+select_decimal_dividend:
     ADDK 3                    ; 1117 +К
     ST.H A1                   ; 1118 ↑СА
     ADD A1                    ; 1119 +А
@@ -292,24 +293,24 @@ prepare_bcd_subtraction:
 decimal_loop:
     ADD B3                    ; 1120 +В
     ADDK.ST 1                 ; 1121 +К↑
-    BW1 .ori_f9               ; 1122 УП1
+    BW1 .return_adjusted_quotient ; 1122 УП1
     ADD A1                    ; 1124 +А
     BCDSUB                    ; 1125 ЦВЧ
     BW2 decimal_loop          ; 1126 УП2
     ADD A1                    ; 1128 +А
     BCDADD                    ; 1129 ЦСЛ
 
-.ori_f9:
+.return_adjusted_quotient:
     ORI $F9                   ; 112A ∨
     ADD B3                    ; 112C +В
     RET                       ; 112D ВВ
 
-load_b3_into_a0:
+divide_saved_digit_group:
     ADD B3                    ; 112E +В
     ST A0                     ; 112F ↑А
     JMP prepare_bcd_subtraction ; 1130 БП
 
-test_a5_w2:
+reject_empty_subroutine_key:
     SUB A5                    ; 1132 −А
     BW2 reject_duplicate_subroutine ; 1133 УП2
 
@@ -319,42 +320,42 @@ remember_search_byte:
     ADD BC                    ; 1138 +В
     ADDI $DF                  ; 1139 +С
     ST A7                     ; 113B ↑А
-    BW2 .add_ba               ; 113C УП2
+    BW2 .set_search_page      ; 113C УП2
     SUBK 1                    ; 113E −К
 
-.add_ba:
+.set_search_page:
     ADD BA                    ; 113F +В
     ST BD                     ; 1140 ↑В
-    JMP .add_window_page      ; 1141 БП
+    JMP .check_window_page    ; 1141 БП
 
-.add_a7:
+.retreat_search_record:
     ADD A7                    ; 1143 +А
     ADDI $DE                  ; 1144 +С
     ST A7                     ; 1146 ↑А
-    BW2 .add_window_page      ; 1147 УП2
+    BW2 .check_window_page    ; 1147 УП2
     ADD BD                    ; 1149 +В
     SUBK.ST 1                 ; 114A −К↑
 
-.add_window_page:
+.check_window_page:
     ADD [window_page]         ; 114B +Я
     SUB BD                    ; 114D −В
-    BW2 .add_window_low       ; 114E УП2
-    JMP .previous_program_byte ; 1150 БП
+    BW2 .check_window_offset  ; 114E УП2
+    JMP .compare_search_key   ; 1150 БП
 
-.add_window_low:
+.check_window_offset:
     ADD [window_low]          ; 1152 +Я
     SUB A7                    ; 1154 −А
-    BW2 .st_target_flag       ; 1155 УП2
+    BW2 .save_search_result   ; 1155 УП2
 
-.previous_program_byte:
+.compare_search_key:
     CALL previous_program_byte ; 1157 ПВ
     ADD [sought_byte]         ; 1159 +Я
     SUB A5                    ; 115B −А
     SUBK 1                    ; 115C −К
-    BW2 .add_a7               ; 115D УП2
+    BW2 .retreat_search_record ; 115D УП2
     ADDK 1                    ; 115F +К
 
-.st_target_flag:
+.save_search_result:
     ST [target_flag]          ; 1160 ↑Я
     RET                       ; 1162 ВВ
 
@@ -578,13 +579,13 @@ decimal_add_b2:
     ST B3                     ; 1230 ↑В
     ORI $08                   ; 1231 ∨
     ST A1                     ; 1233 ↑А
-    JMP store_a0_and_clear_a2 ; 1234 БП
+    JMP start_transfer_on_page_zero ; 1234 БП
 
 set_bits_c8_in_bf:
     ORI $C8                   ; 1236 ∨
     ST BF                     ; 1238 ↑В
 
-test_a4_w1:
+check_transfer_mode:
     SUB.H A4                  ; 1239 −СА
     BNW1 finish_decimal_transfer ; 123A УП0
 
@@ -594,10 +595,10 @@ copy_b3_and_reset_index:
     ST B2                     ; 123D ↑В
     ST A1                     ; 123E ↑А
 
-load_08_into_a0:
+transfer_second_digit_group:
     ADDI $08                  ; 123F +С
 
-store_a0_and_clear_a2:
+start_transfer_on_page_zero:
     ST A0                     ; 1241 ↑А
     ST A2                     ; 1242 ↑А
 
@@ -617,10 +618,10 @@ store_and_advance_offsets:
     ADDK.ST 1                 ; 124D +К↑
     ADD A1                    ; 124E +А
     ADDK.ST 1                 ; 124F +К↑
-    BW2 .add_a2               ; 1250 УП2
+    BW2 .carry_page           ; 1250 УП2
     JMP .check_group_end      ; 1252 БП
 
-.add_a2:
+.carry_page:
     ADD A2                    ; 1254 +А ?
     ADDK.ST 1                 ; 1255 +К↑ ?
 
@@ -783,7 +784,8 @@ load_a4_into_b3:
 ; Focus · Packed copies · Compare high-to-low transfers with whole-byte moves.
 .org $1300
 
-repeat_add_via_a0:
+; observed · Copy each source byte at A0 to A1 and repack its nibbles through A2 until A0 wraps.
+copy_and_shift_digit_group:
     ADD [A0]                  ; 1300 +(А)
     ST [A1]                   ; 1301 ↑(А)
     ADD A1                    ; 1302 +А
@@ -793,12 +795,12 @@ repeat_add_via_a0:
     ADD A2                    ; 1306 +А
     ADDK.ST 1                 ; 1307 +К↑
 
-copy_via_a0_high_to_via_a2_low:
+finish_shifted_digit_pair:
     ADD.H [A0]                ; 1308 +С(А)
     ST.L [A2]                 ; 1309 ↑М(А)
     ADD A0                    ; 130A +А
     ADDK.ST 1                 ; 130B +К↑
-    BNW1 repeat_add_via_a0    ; 130C УП0
+    BNW1 copy_and_shift_digit_group ; 130C УП0
     ST [A1]                   ; 130E ↑(А)
     ST.H [A2]                 ; 130F ↑С(А)
     RET                       ; 1310 ВВ

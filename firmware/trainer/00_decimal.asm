@@ -27,7 +27,7 @@ copy_byte_and_nibbles:
     ADD A2                    ; 000D +А
     ADDK.ST 1                 ; 000E +К↑
 
-copy_via_a0_high_to_via_a2_low:
+finish_shifted_digit_pair:
     ADD.H [A0]                ; 000F +С(А)
     ST.L [A2]                 ; 0010 ↑М(А)
     ADD A0                    ; 0011 +А

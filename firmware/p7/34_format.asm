@@ -26,7 +26,7 @@ restore_translation_registers:
 
 ; observed · ПЕЧАТЬ formatting path
 format_print:
-    CALL load_output_setting  ; 3416 ПВ
+    CALL prepare_scientific_output ; 3416 ПВ
 
 format_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3418 ПВ

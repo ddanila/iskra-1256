@@ -25,10 +25,10 @@
 .equ rom_report_negative_index_step, $13EA
 .equ rom_set_statement_flags, $151D
 .equ rom_negate_then_add, $1632
-.equ rom_previous_program_byte_then_add_a5, $16DC
+.equ rom_read_digit_prefix_and_operand, $16DC
 .equ rom_load_cursor_from_program, $16E5
 .equ rom_initialize_long_group, $17BE
-.equ rom_prepare_column_limit, $17E3
+.equ rom_emit_buffered_line, $17E3
 .equ rom_add_three_to_input_mode, $180D
 .equ rom_colon_prompt, $1A00
 .equ rom_load_b0_into_saved_start, $1AD4
@@ -109,9 +109,9 @@ return_after_transfer:
 enter_loop:
     CALL13   rom_previous_byte_across_banks & $1FFF         ; 204B ПВ
     BANK                                                    ; 204D УСП
-    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 204E ПВ
+    CALL13   rom_read_digit_prefix_and_operand & $1FFF ; 204E ПВ
     BANK                                                    ; 2050 УСП
-    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 2051 ПВ
+    CALL13   rom_read_digit_prefix_and_operand & $1FFF ; 2051 ПВ
 repeat_header:
     CALL13   rom_previous_byte_across_banks & $1FFF  ; 2053 ПВ
     CALL13   rom_previous_byte_across_banks & $1FFF  ; 2055 ПВ
@@ -166,7 +166,7 @@ loop_body:
 .org $20C0  ; compare to limit, follow exit or repeat
 compare_limit:
     BANK                                                    ; 20C0 УСП
-    CALL13   rom_previous_program_byte_then_add_a5 & $1FFF  ; 20C1 ПВ
+    CALL13   rom_read_digit_prefix_and_operand & $1FFF ; 20C1 ПВ
     BANK                                                    ; 20C3 УСП
     CALL13   rom_negate_then_add & $1FFF                    ; 20C4 ПВ
     ADD      B2                                             ; 20C6 +В
@@ -445,7 +445,7 @@ redisplay_line:
     BANK                                               ; 22C7 УСП
     CALL13   rom_colon_prompt & $1FFF                  ; 22C8 ПВ
     BANK                                               ; 22CA УСП
-    CALL13   rom_prepare_column_limit & $1FFF          ; 22CB ПВ
+    CALL13   rom_emit_buffered_line & $1FFF ; 22CB ПВ
     ADD      [edit_input_device]                       ; 22CD +Я
     ST       [expression_cell]                         ; 22CF ↑Я
     ADDK     1                                         ; 22D1 +К

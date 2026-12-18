@@ -615,6 +615,11 @@
       "observed",
       "Prefix shared with trainer $0686"
     ],
+    "1104": [
+      "start_backward_nibble_shift",
+      "observed",
+      "Point both offsets at the end of the eight-byte group. The first move is low to high."
+    ],
     "111A": [
       "prepare_bcd_subtraction",
       "observed",
@@ -659,6 +664,11 @@
       "match_previous_separator",
       "observed",
       "Compare the preceding byte with $1C"
+    ],
+    "1300": [
+      "copy_and_shift_digit_group",
+      "observed",
+      "Copy each source byte at A0 to A1 and repack its nibbles through A2 until A0 wraps."
     ],
     "1340": [
       "begin_bcd_addition",
@@ -961,7 +971,7 @@
       "Copy a digit byte through B4 to A2:A1. The assignment path writes five bytes for А00."
     ],
     "1794": [
-      "increment_and_check_carry",
+      "advance_result_destination",
       "observed",
       "Increment through the register latch and test W2"
     ],
@@ -984,6 +994,11 @@
       "blank_editor_and_set_bound",
       "observed",
       "Fill spaces then save B2 as the editor bound"
+    ],
+    "17E3": [
+      "emit_buffered_line",
+      "observed",
+      "Start at the final column. Read backward through the editor until A1 reaches the B2 bound."
     ],
     "17F4": [
       "advance_cursor_twice",
@@ -2301,6 +2316,21 @@
       "add_decimal_digits",
       "observed",
       "Enter the BCDADD loop with a digit selector"
+    ],
+    "0742": [
+      "start_backward_nibble_shift",
+      "observed",
+      "Point both offsets at the end of the eight-byte group. The first move is low to high."
+    ],
+    "075B": [
+      "copy_digit_group",
+      "observed",
+      "Copy from A0 through A1 and stop when A0 reaches the next eight-byte boundary."
+    ],
+    "0775": [
+      "scale_group_number",
+      "observed",
+      "Save ACC in A2, then multiply by eight to obtain the group offset."
     ],
     "0796": [
       "begin_decimal_subtraction",

@@ -294,7 +294,7 @@ adjust_digit_pointer:
 
 save_a1_and_copy_b1_to_a0_with_b7:
     ADD B7                    ; 02DA +В
-    CALL save_a1_and_copy_b1_to_a0 ; 02DB ПВ
+    CALL start_copy_with_exponent ; 02DB ПВ
 
 runtime_set_bits_09:
     ORI $09                   ; 02DD ∨
@@ -339,7 +339,7 @@ runtime_set_bits_08_in_a1:
 ; A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
 multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
-    CALL load_b1_into_a0      ; 0304 ПВ
+    CALL inspect_leading_digit ; 0304 ПВ
     ADD B3                    ; 0306 +В
     ADD B2                    ; 0307 +В
     ADDK.ST 1                 ; 0308 +К↑
@@ -348,7 +348,7 @@ multiply_decimal_operands:
     ST A1                     ; 030C ↑А
     ORI $10                   ; 030D ∨
     ST A2                     ; 030F ↑А
-    CALL copy_via_a0_high_to_via_a2_low ; 0310 ПВ
+    CALL finish_shifted_digit_pair ; 0310 ПВ
     ADD B1                    ; 0312 +В
     ST A0                     ; 0313 ↑А
     ORI $06                   ; 0314 ∨
@@ -467,7 +467,7 @@ initialize_decimal_pair:
 
 dispatch_to_page_07:
     DISPATCH $07              ; 0383 ПК
-    .byte lo(save_b4_then_add_l_a3) ; 0385 dispatch offset
+    .byte lo(save_digit_mode) ; 0385 dispatch offset
 
 compare_b3_with_80:
     ADD B3                    ; 0386 +В
@@ -496,7 +496,7 @@ combine_signs:
     ST A0                     ; 039C ↑А
     SUB.H A2                  ; 039D −СА
     BW1 .begin_sum_a2_and_a2  ; 039E УП1
-    CALL load_08_into_a0      ; 03A0 ПВ
+    CALL copy_second_digit_group_bytes ; 03A0 ПВ
     SUB.H A1                  ; 03A2 −СА
     BNW1 .route_digits        ; 03A3 УП0
     ADD B3                    ; 03A5 +В
@@ -514,18 +514,18 @@ combine_signs:
     JMP .st_a1                ; 03AE БП
 
 .begin_sum_a2_and_a2:
-    CALL sum_a2_and_a2        ; 03B0 ПВ
+    CALL scale_group_index_by_eight ; 03B0 ПВ
     ADD A0                    ; 03B2 +А
     ADD.H A2                  ; 03B3 +СА
     ST A0                     ; 03B4 ↑А
     ADD.L A2                  ; 03B5 +МА
     ADD.L A2                  ; 03B6 +МА
     BNW1 .load_via_a0_into_via_a1 ; 03B7 УП0
-    CALL copy_via_a0_high_to_via_a1_low ; 03B9 ПВ
+    CALL shift_high_digit_in_place ; 03B9 ПВ
     JMP .add_a1               ; 03BB БП
 
 .load_via_a0_into_via_a1:
-    CALL load_via_a0_into_via_a1 ; 03BD ПВ
+    CALL copy_digit_group     ; 03BD ПВ
 
 .st_via_a1:
     ST [A1]                   ; 03BF ↑(А)
@@ -548,7 +548,7 @@ combine_signs:
     JMP .dispatch_to_page_06  ; 03D1 БП
 
 .save_a0_and_copy_a0_to_a1:
-    CALL save_a0_and_copy_a0_to_a1 ; 03D3 ПВ
+    CALL start_forward_nibble_shift ; 03D3 ПВ
     ADDK 1                    ; 03D5 +К
     ST.H [A1]                 ; 03D6 ↑С(А)
     ADD B2                    ; 03D7 +В
@@ -574,7 +574,7 @@ resume_sub_b4:
     BCDSUB                    ; 03EA ЦВЧ
     BW2 .st_b4                ; 03EB УП2
     ST A0                     ; 03ED ↑А
-    CALL test_via_a0_w1       ; 03EE ПВ
+    CALL find_complement_start ; 03EE ПВ
     ORI sign_bit              ; 03F0 ∨
 
 .st_b4:
@@ -650,11 +650,11 @@ decimal_add_b2_then_add_b2:
     ADDK 3                    ; 0463 +К
     ST.L A4                   ; 0464 ↑МА
     ADD.H A0                  ; 0465 +СА
-    CALL save_a2_then_add_a2  ; 0466 ПВ
+    CALL scale_group_number   ; 0466 ПВ
     ADD A2                    ; 0468 +А
     ST A1                     ; 0469 ↑А
     ADD.L A0                  ; 046A +МА
-    CALL save_a2_then_add_a2  ; 046B ПВ
+    CALL scale_group_number   ; 046B ПВ
     ADD.H A2                  ; 046D +СА
     ADD A1                    ; 046E +А
     ST BE                     ; 046F ↑В
@@ -707,14 +707,14 @@ mask_b2_with_80:
     ORI $08                   ; 04A5 ∨
     SUB B1                    ; 04A7 −В
     ADD B7                    ; 04A8 +В
-    CALL save_a1_and_copy_b1_to_a0 ; 04A9 ПВ
-    CALL load_b3_into_b2_into_a1 ; 04AB ПВ
+    CALL start_copy_with_exponent ; 04A9 ПВ
+    CALL prepare_digit_group_copy ; 04AB ПВ
     JMP .addi_88              ; 04AD БП
     .byte $26, $3B            ; 04AF unclassified
 
 .addi_88:
     ADDI $88                  ; 04B1 +С
-    CALL save_a1_and_copy_b1_to_a0 ; 04B3 ПВ
+    CALL start_copy_with_exponent ; 04B3 ПВ
     ST A6                     ; 04B5 ↑А
     JMP add_b2_then_andi_7f   ; 04B6 БП
     .byte $25, $37, $2F, $ED  ; 04B8 unclassified

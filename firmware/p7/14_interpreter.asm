@@ -147,7 +147,7 @@ check_loop_end:
 check_duplicate_subroutine:
     CALL test_b4_w2           ; 14A3 ПВ
     CALL read_program_byte_at_cursor ; 14A5 ПВ
-    CALL test_a5_w2           ; 14A7 ПВ
+    CALL reject_empty_subroutine_key ; 14A7 ПВ
     ADD [target_flag]         ; 14A9 +Я
     SUBK 1                    ; 14AB −К
     BW2 fail_duplicate_subroutine ; 14AC УП2
@@ -247,7 +247,7 @@ dispatch_arithmetic_result:
     .byte lo(subtract_b4_from_result) ; 1515 dispatch offset
     .byte lo(test_result_b4)  ; 1516 dispatch offset
     .byte lo(process_binary_result) ; 1517 dispatch offset
-    .byte lo(invoke_copy_b3_and_reset_index) ; 1518 possible offset for $1512
+    .byte lo(reload_math_arguments) ; 1518 possible offset for $1512
     .byte lo(invoke_load_a4_into_b3) ; 1519 dispatch offset
     .byte lo(set_result_control_bits) ; 151A dispatch offset
     .byte lo(invoke_reload_power_operand) ; 151B dispatch offset
@@ -373,7 +373,7 @@ test_a4_low:
     SUB B4                    ; 1585 −В
     BW1 .addk_3               ; 1586 УП1
     CALL decimal_add_b2       ; 1588 ПВ
-    CALL subtract_1_from_b7   ; 158A ПВ
+    CALL select_preceding_digit_byte ; 158A ПВ
 
 .addk_3:
     ADDK 3                    ; 158C +К
@@ -503,7 +503,7 @@ adjust_b2_before_math:
 ; Dispatch $3B96 index $09
 reset_index_and_select_digit:
     BANK                      ; 15F7 УСП
-    CALL invoke_copy_b3_and_reset_index ; 15F8 ПВ
+    CALL reload_math_arguments ; 15F8 ПВ
 
 invoke_select_math_digit:
     BANK                      ; 15FA УСП

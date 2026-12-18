@@ -134,7 +134,7 @@ write_tape_variables:
 .check_argument:
     ADD [$3A]                 ; 36D3 +Я ?
     ST A6                     ; 36D5 ↑А ?
-    CALL cassette_grammar_add_16_then_add_a1 ; 36D6 ПВ ?
+    CALL write_program_records ; 36D6 ПВ ?
     CALL begin_read_last_editor_byte ; 36D8 ПВ ?
     CALL decrement_b2         ; 36DA ПВ ?
     CALL advance_and_check_marker ; 36DC ПВ ?
@@ -156,7 +156,7 @@ add_a5_into_operator_flag:
 ; inferred · Read the program position and workspace offset for transfer
 load_line_and_workspace_offset:
     CALL restore_encoded_line_position ; 36F7 ПВ ?
-    CALL load_workspace_offset_into_a1 ; 36F9 ПВ ?
+    CALL resume_at_workspace_offset ; 36F9 ПВ ?
 
 subtract_1_from_b5:
     ADD B5                    ; 36FB +В
@@ -229,7 +229,7 @@ begin_read_editor_byte_and_retreat:
     BW2 begin_read_tape_setting ; 3742 УП2 ?
     ADD A0                    ; 3744 +А ?
     ST A7                     ; 3745 ↑А ?
-    CALL add_b2_into_bd       ; 3746 ПВ ?
+    CALL restore_tape_page_and_offset ; 3746 ПВ ?
     BANK                      ; 3748 УСП ?
     CALL bias_cursor_by_minus_one ; 3749 ПВ ?
 

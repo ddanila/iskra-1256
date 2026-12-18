@@ -96,7 +96,7 @@ invoke_load_cursor_from_program:
     BANK                      ; 208C УСП
     CALL copy_b3_and_reset_index ; 208D ПВ
     BANK                      ; 208F УСП
-    CALL previous_program_byte_then_add_a5 ; 2090 ПВ
+    CALL read_digit_prefix_and_operand ; 2090 ПВ
     ADD B3                    ; 2092 +В
     ST [index_sign]           ; 2093 ↑Я
     BANK                      ; 2095 УСП

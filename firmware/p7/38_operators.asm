@@ -196,7 +196,7 @@ adjust_operator_cursor:
     ADD BD                    ; 38CE +В
     SUB B3                    ; 38CF −В
     ORI $00                   ; 38D0 ∨
-    BW1 resume_begin_return_after_transfer ; 38D2 УП1
+    BW1 resume_finish_tape_transfer ; 38D2 УП1
 
 .add_bd:
     ADD BD                    ; 38D4 +В ?
@@ -239,6 +239,6 @@ subtract_a4_from_a7:
     ST [transfer_flag]        ; 38F8 ↑Я ?
     CALL save_a0_then_add_expression_cell ; 38FA ПВ ?
 
-resume_begin_return_after_transfer:
-    CALL begin_return_after_transfer ; 38FC ПВ
+resume_finish_tape_transfer:
+    CALL finish_tape_transfer ; 38FC ПВ
     CALL begin_read_count     ; 38FE ПВ ?
