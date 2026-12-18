@@ -4,7 +4,7 @@
 	shallow = true
 [submodule "third_party/hardware"]
 	path = third_party/hardware
-	url = https://github.com/radioegor146/iskra-1256.git
+	url = https://github.com/ddanila/iskra-1256-hardware.git
 	shallow = true
 [submodule "third_party/dac-emulation"]
 	path = third_party/dac-emulation
