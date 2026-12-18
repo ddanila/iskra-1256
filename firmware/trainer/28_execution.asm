@@ -58,7 +58,9 @@ read_nibble_translation:
     .byte $02, $02            ; 2834 unclassified
     .byte $04                 ; 2836 lookup via $2832
     .byte $04                 ; 2837 unclassified
-    .byte $04, $04, $04, $04, $04, $04, $03 ; 2838 unclassified
+    .byte $04, $04, $04       ; 2838 unclassified
+    .byte $04                 ; 283B lookup via $2832
+    .byte $04, $04, $03       ; 283C unclassified
     .byte $03                 ; 283F lookup via $2832
     .byte $01                 ; 2840 lookup via $2832
     .byte $01, $03, $04, $02, $01, $02, $01 ; 2841 unclassified
@@ -1685,7 +1687,8 @@ increment_current_byte:
     ADD B9                    ; 2F4C +В
     SUBK 1                    ; 2F4D −К
     BW2 dispatch_execution_state ; 2F4E УП2
-    .byte $6C, $2F, $0D       ; 2F50 unclassified
+    ADDK 1                    ; 2F50 +К
+    JMP save_b0_then_addk_1_with_3c ; 2F51 БП
 
 ; Dispatch $2E47 index $03
 check_both_state_bytes:
@@ -2083,10 +2086,10 @@ add_12_via_ladder:
     ADDK 1                    ; 312A +К ?
 
 test_b8_then_b6_retry:
-    ADDK 1                    ; 312B +К ?
+    ADDK 1                    ; 312B +К · trainer-1068
 
 add_11_via_ladder:
-    ADDK 1                    ; 312C +К ?
+    ADDK 1                    ; 312C +К · trainer-1068
 
 add_10_via_ladder:
     ADDK 4                    ; 312D +К

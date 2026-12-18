@@ -128,5 +128,5 @@ reject_keyboard_missing:
     CALL report_keyboard_missing ; 02FB ПВ ?
 
 resume_input_translation:
-    CALL finish_input_translation ; 02FD ПВ ?
+    CALL finish_input_translation ; 02FD ПВ · p7-291
     .byte $00                 ; 02FF unclassified

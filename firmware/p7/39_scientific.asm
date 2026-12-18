@@ -271,12 +271,12 @@ clear_math_sign:
 
 ; Static call candidate. Bank selection and return path need a trace.
 increase_a5_by_2:
-    ADD A5                    ; 3AE4 +А ?
-    ADDK.ST 2                 ; 3AE5 +К↑ ?
-    BANK                      ; 3AE6 УСП ?
-    CALL select_long_digit_group ; 3AE7 ПВ ?
-    ADDK 1                    ; 3AE9 +К ?
-    CALL increment_high_digit_and_step ; 3AEA ПВ ?
+    ADD A5                    ; 3AE4 +А · p7-514
+    ADDK.ST 2                 ; 3AE5 +К↑ · p7-514
+    BANK                      ; 3AE6 УСП · p7-514
+    CALL select_long_digit_group ; 3AE7 ПВ · p7-514
+    ADDK 1                    ; 3AE9 +К · p7-514
+    CALL increment_high_digit_and_step ; 3AEA ПВ · p7-514
 
 ; Contract · Derive the operand offset from B1 before reading the selected page.
 fetch_paged_math_operand:
@@ -479,7 +479,7 @@ check_b5_threshold:
     SUB B5                    ; 3BAA −В
     ADDI $E8                  ; 3BAB +С
     BW2 subtract_b1_from_07   ; 3BAD УП2
-    JMP bias_math_position    ; 3BAF БП ?
+    JMP bias_math_position    ; 3BAF БП · p7-940
 
 ; Contract · Decrement the pending count before the next scientific operation.
 decrement_pending_lines:
@@ -1001,11 +1001,16 @@ scientific_test_a7:
 .org $3E00
     .byte $C6, $C7, $7D, $C1, $0B, $0B, $0B, $10 ; 3E00 lookup
     .byte $49                 ; 3E08 lookup
-    .byte $4A, $4C, $4D       ; 3E09 unclassified
+    .byte $4A                 ; 3E09 lookup via $3EB8
+    .byte $4C                 ; 3E0A lookup via $3EB8
+    .byte $4D                 ; 3E0B lookup via $3EB8
     .byte $4F, $50, $4F       ; 3E0C lookup
-    .byte $50, $93, $93       ; 3E0F unclassified
+    .byte $50                 ; 3E0F lookup via $3EB8
+    .byte $93, $93            ; 3E10 unclassified
     .byte $93                 ; 3E12 lookup
-    .byte $C0, $BE, $93, $BF  ; 3E13 unclassified
+    .byte $C0                 ; 3E13 unclassified
+    .byte $BE                 ; 3E14 lookup via $3EB8
+    .byte $93, $BF            ; 3E15 unclassified
     .byte $7D, $7B            ; 3E17 lookup
     .byte $D1, $D2            ; 3E19 unclassified
 
@@ -1044,9 +1049,9 @@ test_exponent_bit_six:
     ADD B2                    ; 3E32 +В
     ANDI $40                  ; 3E33 ∧
     BNW1 clear_exponent_sign  ; 3E35 УП0
-    ADD B2                    ; 3E37 +В ?
-    ANDI magnitude_mask       ; 3E38 ∧ ?
-    BNW1 resume_fetch_paged_math_operand ; 3E3A УП0 ?
+    ADD B2                    ; 3E37 +В · p7-349
+    ANDI magnitude_mask       ; 3E38 ∧ · p7-349
+    BNW1 resume_fetch_paged_math_operand ; 3E3A УП0 · p7-349
 
 ; Contract · Preserve the seven exponent bits in B2 while clearing its sign.
 clear_exponent_sign:
@@ -1109,7 +1114,7 @@ dispatch_math_nibble:
     .byte lo(power_path)      ; 3E73 dispatch offset
     .byte $FA                 ; 3E74 unclassified
     .byte lo(begin_clear_power_sign) ; 3E75 dispatch offset
-    .byte $FE                 ; 3E76 unclassified
+    .byte $FE                 ; 3E76 dispatch offset via $3E6A
     .byte lo(test_exponent_bit_six) ; 3E77 dispatch offset
 
 ; observed · COS sets bit seven before branching
@@ -1167,7 +1172,7 @@ prepare_math_magnitude:
 .compare_index:
     SUB B4                    ; 3EB3 −В
     BW2 lookup_by_a4          ; 3EB4 УП2
-    ADD.L A4                  ; 3EB6 +МА ?
+    ADD.L A4                  ; 3EB6 +МА · p7-370
 
 ; Contract · Index the current table page with A4 and keep the result in B5.
 lookup_by_a4:
@@ -1217,9 +1222,9 @@ extract_operand_sign:
     CALL select_long_digit_group ; 3EDD ПВ
     SUB.H A2                  ; 3EDF −СА
     BW2 .duplicate_digit      ; 3EE0 УП2
-    ADD B3                    ; 3EE2 +В ?
-    ADDK.ST 1                 ; 3EE3 +К↑ ?
-    JMP .fill_digit_group     ; 3EE4 БП ?
+    ADD B3                    ; 3EE2 +В · p7-631
+    ADDK.ST 1                 ; 3EE3 +К↑ · p7-631
+    JMP .fill_digit_group     ; 3EE4 БП · p7-631
 
 .duplicate_digit:
     ADD.L A2                  ; 3EE6 +МА
@@ -1234,10 +1239,10 @@ extract_operand_sign:
     CALL run_digit_selector   ; 3EEE ПВ
 
 resume_fetch_paged_math_operand:
-    CALL fetch_paged_math_operand ; 3EF0 ПВ ?
+    CALL fetch_paged_math_operand ; 3EF0 ПВ · p7-1765
 
 begin_mask_pending_lines_with_01:
-    CALL test_pending_parity  ; 3EF2 ПВ ?
+    CALL test_pending_parity  ; 3EF2 ПВ · p7-625
 
 resume_begin_lookup_by_b5:
     CALL read_upper_selector  ; 3EF4 ПВ
@@ -1254,4 +1259,4 @@ power_path:
 ; Contract · Clear the saved power sign before the next initialization.
 begin_clear_power_sign:
     CALL clear_power_sign     ; 3EFC ПВ
-    CALL increase_a5_by_2     ; 3EFE ПВ ?
+    CALL increase_a5_by_2     ; 3EFE ПВ · p7-514

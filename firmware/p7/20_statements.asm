@@ -362,8 +362,8 @@ load_bd_into_b4:
     JMP advance_variable      ; 2296 БП
 
 .resume_complement_exponent:
-    CALL complement_exponent  ; 2298 ПВ ?
-    JMP advance_variable      ; 229A БП ?
+    CALL complement_exponent  ; 2298 ПВ · p7-1824
+    JMP advance_variable      ; 229A БП · p7-1824
     .byte $6D, $6D, $C2, $78, $2E, $D9, $0B, $FC ; 229C unclassified
     .byte $2C, $3C, $31, $1C, $00, $B0, $F5, $31 ; 22A4 unclassified
     .byte $11, $73, $68, $2E, $3C, $31, $1C, $1D ; 22AC unclassified
@@ -508,9 +508,9 @@ read_binary_pair:
 .check_binary_prefix:
     SUB.H A2                  ; 23B9 −СА
     BW2 check_binary_low_nibble ; 23BA УП2
-    ADD A2                    ; 23BC +А ?
-    CALL store_and_retreat_offset ; 23BD ПВ ?
-    ADDK 2                    ; 23BF +К ?
+    ADD A2                    ; 23BC +А · p7-1833
+    CALL store_and_retreat_offset ; 23BD ПВ · p7-1833
+    ADDK 2                    ; 23BF +К · p7-1833
 
 .org $23C4
     .hole 1                   ; 23C4 unresolved A6

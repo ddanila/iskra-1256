@@ -4,7 +4,8 @@
 
 ; Focus · Result transfer · Follow the stacked pointer pair across the page boundary.
 .org $3D00
-    .byte $30, $35, $A2       ; 3D00 unclassified
+    DISPATCH $35              ; 3D00 ПК
+    .byte lo(load_1_into_evaluation_flag) ; 3D02 dispatch offset via $3D00
 
 pop_pair_with_6c:
     ADDI $6C                  ; 3D03 +С

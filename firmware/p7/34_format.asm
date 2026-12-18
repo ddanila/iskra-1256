@@ -452,15 +452,15 @@ store_format_field:
     JMP .combine_widths       ; 35E6 БП
 
 .adjust_field_bound:
-    ADD B4                    ; 35E8 +В ?
-    SUBK 1                    ; 35E9 −К ?
-    ST B2                     ; 35EA ↑В ?
-    ADD B2                    ; 35EB +В ?
-    ADD A4                    ; 35EC +А ?
-    ST B5                     ; 35ED ↑В ?
-    BANK                      ; 35EE УСП ?
-    CALL combine_sign_and_bf  ; 35EF ПВ ?
-    ADDK 2                    ; 35F1 +К ?
+    ADD B4                    ; 35E8 +В · p7-1674
+    SUBK 1                    ; 35E9 −К · p7-1674
+    ST B2                     ; 35EA ↑В · p7-1674
+    ADD B2                    ; 35EB +В · p7-1674
+    ADD A4                    ; 35EC +А · p7-1674
+    ST B5                     ; 35ED ↑В · p7-1674
+    BANK                      ; 35EE УСП · p7-1674
+    CALL combine_sign_and_bf  ; 35EF ПВ · p7-1674
+    ADDK 2                    ; 35F1 +К · p7-1674
 
 .commit_format:
     CALL store_format_and_adjust_b2 ; 35F2 ПВ

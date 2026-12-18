@@ -455,7 +455,7 @@ save_input_context:
     JMP .save_input_position  ; 1FE9 БП ?
 
 fail_byte_operand_range:
-    CALL report_byte_operand_range ; 1FEB ПВ ?
+    CALL report_byte_operand_range ; 1FEB ПВ · p7-291
 
 ; Dispatch $1F19 index $00
 read_input_count:

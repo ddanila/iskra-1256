@@ -262,7 +262,7 @@ restore_work_position:
     RET                       ; 16FD ВВ
 
 fail_exponent_overflow:
-    CALL report_exponent_overflow ; 16FE ПВ ?
+    CALL report_exponent_overflow ; 16FE ПВ · p7-495
 
 ; Focus · Arithmetic completion · Inspect the end marker and the high digit.
 .org $1700
@@ -480,10 +480,10 @@ save_group_fill_byte:
     JMP fill_digit_group      ; 17C3 БП
 
 carry_into_exponent:
-    ADD B2                    ; 17C5 +В ?
-    ADDK.ST 1                 ; 17C6 +К↑ ?
-    ADD A0                    ; 17C7 +А ?
-    SUBK.ST 1                 ; 17C8 −К↑ ?
+    ADD B2                    ; 17C5 +В · p7-1357
+    ADDK.ST 1                 ; 17C6 +К↑ · p7-1357
+    ADD A0                    ; 17C7 +А · p7-1357
+    SUBK.ST 1                 ; 17C8 −К↑ · p7-1357
 
 seed_leading_one:
     ORI $10                   ; 17C9 ∨

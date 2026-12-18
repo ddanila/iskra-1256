@@ -660,7 +660,7 @@ add_one_to_workspace_index:
 dispatch_workspace_index:
     DISPATCH $26              ; 25E0 ПК
     .byte lo(check_workspace_space.retry_increment_pair_6a) ; 25E2 dispatch offset from $25E0
-    .byte $9C                 ; 25E3 unclassified
+    .byte $9C                 ; 25E3 dispatch offset via $25E0
     .byte lo(check_workspace_space) ; 25E4 dispatch offset
     .byte $38, $C0, $02, $31, $80, $F7, $3B ; 25E5 unclassified
 
@@ -921,7 +921,7 @@ subtract_saved_stack_position:
     SUB B0                    ; 2716 −В
     ST [pointer_7_low]        ; 2717 ↑Я
     BW2 subtract_stack_high_byte ; 2719 УП2
-    .byte $6C                 ; 271B unclassified
+    ADDK 1                    ; 271B +К
 
 subtract_stack_high_byte:
     ADD [saved_stack_high]    ; 271C +Я
@@ -972,11 +972,11 @@ test_state_one:
     ADD [workspace_depth]     ; 275B +Я
     XORI $00                  ; 275D ДС
     BW1 .copy_scan_pointer    ; 275F УП1
-    ADD [saved_pointer_two_high] ; 2761 +Я ?
-    ST [pointer_2_high]       ; 2763 ↑Я ?
-    ADD [saved_pointer_two_low] ; 2765 +Я ?
-    ST [pointer_2_low]        ; 2767 ↑Я ?
-    JMP .copy_scan_pointer    ; 2769 БП ?
+    ADD [saved_pointer_two_high] ; 2761 +Я · trainer-144
+    ST [pointer_2_high]       ; 2763 ↑Я · trainer-144
+    ADD [saved_pointer_two_low] ; 2765 +Я · trainer-144
+    ST [pointer_2_low]        ; 2767 ↑Я · trainer-144
+    JMP .copy_scan_pointer    ; 2769 БП · trainer-144
 
 .copy_workspace_pair:
     ADDI (14 << 4) | 9        ; 276B +С

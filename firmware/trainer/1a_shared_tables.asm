@@ -58,7 +58,10 @@ read_translation_table_4:
     .byte $82, $20, $81, $A1, $89, $05, $2E, $85 ; 1B20 lookup
     .byte $45, $05, $47, $86, $8A, $82, $05, $3E ; 1B28 lookup
     .byte $85, $2E, $05, $3A, $86, $81 ; 1B30 lookup
-    .byte $2E, $05, $3E, $82  ; 1B36 unclassified
+    .byte $2E                 ; 1B36 lookup via $1BDD
+    .byte $05                 ; 1B37 lookup via $1BDD
+    .byte $3E                 ; 1B38 lookup via $1BDD
+    .byte $82                 ; 1B39 lookup via $1BDD
     .byte $05, $3E, $81, $82, $80, $30, $39, $83 ; 1B3A lookup
     .byte $80, $30, $39, $84, $82, $85, $04, $38 ; 1B42 lookup
     .byte $86, $80, $30, $39, $85, $80, $30 ; 1B4A lookup

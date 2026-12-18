@@ -171,12 +171,12 @@ require_program:
 
 ; inferred · Preserve the sign bit of B3 and add BF plus one
 combine_sign_and_bf:
-    ADD B3                    ; 00BE +В ?
-    ANDI sign_bit             ; 00BF ∧ ?
-    ADD BF                    ; 00C1 +В ?
-    ADDK 1                    ; 00C2 +К ?
-    ST B3                     ; 00C3 ↑В ?
-    RET                       ; 00C4 ВВ ?
+    ADD B3                    ; 00BE +В · p7-1674
+    ANDI sign_bit             ; 00BF ∧ · p7-1674
+    ADD BF                    ; 00C1 +В · p7-1674
+    ADDK 1                    ; 00C2 +К · p7-1674
+    ST B3                     ; 00C3 ↑В · p7-1674
+    RET                       ; 00C4 ВВ · p7-1674
 
 ; observed · Compare BD with page one
 test_cursor_page_one:
@@ -211,7 +211,7 @@ test_transfer_mode:
     CALL report_tape_load_overflow ; 00E2 ПВ ?
 
 dispatch_after_separator:
-    CALL dispatch_statement_nibble ; 00E4 ПВ ?
+    CALL dispatch_statement_nibble ; 00E4 ПВ · p7-1548
     PAGE                      ; 00E6 УСМ ?
     PAGE                      ; 00E7 УСМ ?
 
@@ -281,7 +281,7 @@ test_operand_selector:
     ADD [startup_shift_byte]  ; 0122 +Я
     ST [startup_shift_byte]   ; 0124 ↑Я
     BW2 .shifted_bit_set      ; 0126 УП2
-    JMP .save_shifted_bit     ; 0128 БП ?
+    JMP .save_shifted_bit     ; 0128 БП · p7-363
 
 .save_work_position:
     CALL save_work_position   ; 012A ПВ ?

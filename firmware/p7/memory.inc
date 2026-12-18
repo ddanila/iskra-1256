@@ -224,3 +224,4 @@
 .reg ten_thousands, A4
 .reg thousands_hundreds, A2
 .reg tens_units, A0
+.equ saved_operator_a1, $12

@@ -56,11 +56,18 @@ list_capacity:
     CALL prepare_editor_index ; 1A37 ПВ
     RET                       ; 1A39 ВВ
 
-; Possible message builders at $1A3A and $1A45. No observed entry.
-; Decoding as CALLs would select 8 bytes at $050A (ВЫПОЛНЕН)
-; and 11 at $0507 (НЕ ВЫПОЛНЕН). Keep the bytes pending an actual execution.
-    .byte $05, $40, $05, $2D, $05, $36, $05, $4B ; 1A3A unclassified
-    .byte $07, $62, $3B, $05, $40, $05, $2C, $05 ; 1A42 unclassified
+; F01 trap-1 selects eight characters at $050A (ВЫПОЛНЕН).
+; The adjacent candidate at $1A45 would select eleven at $0507. No entry observed.
+
+; Audit · trap-1
+emit_completed_message:
+    CALL blank_and_back_up_editor ; 1A3A ПВ
+    CALL set_completed_length ; 1A3C ПВ
+    CALL select_completed_message ; 1A3E ПВ
+    CALL copy_message_to_editor ; 1A40 ПВ
+    CALL prepare_editor_index ; 1A42 ПВ
+    RET                       ; 1A44 ВВ
+    .byte $05, $40, $05, $2C, $05 ; 1A45 unclassified
     .byte $37, $05, $4B, $07, $62, $3B ; 1A4A unclassified
 
 ; observed · Count BF:BE down while carrying decimal digits into A0, A2 and the low nibble of A4
@@ -499,7 +506,7 @@ save_index_before_range_error:
     CALL prepare_target_save  ; 1BF5 ПВ
 
 reject_index_value_range:
-    CALL report_index_value_range ; 1BF7 ПВ ?
+    CALL report_index_value_range ; 1BF7 ПВ · p7-594
     CALL dispatch_statement_byte ; 1BF9 ПВ ?
 
 begin_fetch_pair_and_dispatch:
@@ -747,7 +754,7 @@ validate_label_range:
     CALL test_a3_high_against_01 ; 1CFC ПВ
 
 reject_label_range:
-    CALL report_label_range   ; 1CFE ПВ ?
+    CALL report_label_range   ; 1CFE ПВ · p7-348
 
 ; Focus · Decimal adjustment · Track the high-digit decrement through the loop.
 .org $1D00
@@ -988,13 +995,13 @@ fail_index_value_range:
     CALL report_index_value_range ; 1DEF ПВ
 
 reject_direct_mode_forbidden:
-    CALL report_direct_mode_forbidden ; 1DF1 ПВ ?
+    CALL report_direct_mode_forbidden ; 1DF1 ПВ · p7-644
 
 reject_call_depth_limit:
     CALL report_call_depth_limit ; 1DF3 ПВ
 
 fail_missing_target:
-    CALL report_missing_target ; 1DF5 ПВ ?
+    CALL report_missing_target ; 1DF5 ПВ · p7-960
 
 begin_compare_statement_flag:
     CALL compare_statement_flag ; 1DF7 ПВ

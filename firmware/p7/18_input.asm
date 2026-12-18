@@ -43,7 +43,7 @@ preserve_input_position:
     ADD.L A4                  ; 181C +МА
     DISPATCH $18              ; 181D ПК
     .byte lo(save_input_state_and_poll) ; 181F dispatch offset
-    .byte $27                 ; 1820 unclassified
+    .byte lo(select_completion_message) ; 1820 dispatch offset via $181D
     .byte lo(prepare_keyboard_poll) ; 1821 dispatch offset
     .byte lo(prepare_keyboard_poll) ; 1822 dispatch offset
 
@@ -51,8 +51,17 @@ preserve_input_position:
 save_input_state_and_poll:
     CALL save_editor_b2       ; 1823 ПВ
     JMP prepare_keyboard_poll ; 1825 БП
-    .byte $44, $2E, $2E, $1A, $45, $2F, $30, $1A ; 1827 unclassified
-    .byte $3A                 ; 182F unclassified
+
+; Audit · trap-1
+select_completion_message:
+    SUB B4                    ; 1827 −В
+    BW2 show_completed        ; 1828 УП2
+    .byte $1A, $45, $2F, $30  ; 182A unclassified
+
+; Audit · trap-1
+show_completed:
+    CALL emit_completed_message ; 182E ПВ
+
 
 ; observed · Prepare the saved input state before keyboard acknowledgment
 prepare_keyboard_poll:
@@ -294,7 +303,8 @@ fetch_pair_and_dispatch:
     .byte lo(set_editor_setting) ; 1916 dispatch offset
     .byte lo(test_input_digit_range) ; 1917 dispatch offset
     .byte lo(set_output_selection) ; 1918 dispatch offset
-    .byte $8A, $94, $99, $A3, $AA, $AF, $B9, $BE ; 1919 unclassified
+    .byte $8A, $94, $99, $A3, $AA, $AF, $B9 ; 1919 unclassified
+    .byte lo(save_statement_default) ; 1920 dispatch offset via $1913
     .byte lo(set_media_setting) ; 1921 dispatch offset
     .byte $CD                 ; 1922 unclassified
     .byte lo(compare_and_save_editor_position) ; 1923 possible offset for $1913
@@ -408,8 +418,14 @@ repeat_bias_cursor_by_minus_one:
     JMP resume_preserve_input_position ; 19A8 БП
     .byte $B5, $25, $43, $2F, $A6, $B5, $25, $61 ; 19AA unclassified
     .byte $09, $14, $B5, $25, $83, $18, $0D, $B5 ; 19B2 unclassified
-    .byte $25, $62, $2F, $A6, $B5, $25, $63, $2F ; 19BA unclassified
-    .byte $A6                 ; 19C2 unclassified
+    .byte $25, $62, $2F, $A6  ; 19BA unclassified
+
+; Audit · p7-593
+save_statement_default:
+    ADD A5                    ; 19BE +А
+    ST [statement_default]    ; 19BF ↑Я
+    JMP repeat_bias_cursor_by_minus_one ; 19C1 БП
+
 
 set_media_setting:
     ADD A5                    ; 19C3 +А

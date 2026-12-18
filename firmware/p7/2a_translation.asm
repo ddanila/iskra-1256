@@ -20,7 +20,7 @@ compare_cursor_and_destination:
     ADD A7                    ; 2A0B +А
     SUB A2                    ; 2A0C −А
     BW2 .done                 ; 2A0D УП2
-    CALL compiler_cleanup     ; 2A0F ПВ ?
+    CALL compiler_cleanup     ; 2A0F ПВ · p7-1932
 
 .done:
     RET                       ; 2A11 ВВ
@@ -230,11 +230,11 @@ accept_grammar_byte:
 .check_grammar_match:
     SUB B2                    ; 2AE3 −В
     BW2 .restart_lookup       ; 2AE4 УП2
-    SUB.L A3                  ; 2AE6 −МА ?
-    BW1 finish_token_translation ; 2AE7 УП1 ?
-    ST.L A3                   ; 2AE9 ↑МА ?
-    CALL load_grammar_position ; 2AEA ПВ ?
-    JMP dispatch_grammar_page ; 2AEC БП ?
+    SUB.L A3                  ; 2AE6 −МА · p7-37
+    BW1 finish_token_translation ; 2AE7 УП1 · p7-37
+    ST.L A3                   ; 2AE9 ↑МА · p7-365
+    CALL load_grammar_position ; 2AEA ПВ · p7-365
+    JMP dispatch_grammar_page ; 2AEC БП · p7-365
 
 .restart_lookup:
     ADD restart_offset        ; 2AEE +В
@@ -254,8 +254,8 @@ begin_select_tape_write:
     RET                       ; 2AFC ВВ
 
 finish_token_translation:
-    BANK                      ; 2AFD УСП ?
-    CALL finish_input_translation ; 2AFE ПВ ?
+    BANK                      ; 2AFD УСП · p7-37
+    CALL finish_input_translation ; 2AFE ПВ · p7-37
 
 ; Focus · Translation payload · Test bit 6 before interpreting the low six bits.
 .org $2B00
@@ -938,7 +938,8 @@ reduce_pending_value:
 
 ; Focus · Marker handling · Compare the end marker and the saved cursor.
 .org $2D00
-    .byte $10, $E8, $64       ; 2D00 unclassified
+    .byte $10, $E8            ; 2D00 unclassified
+    .byte $64                 ; 2D02 lookup via $2D09
     .byte $0A                 ; 2D03 lookup
 
 ; Contract · Check the saved offset before using the earlier grammar position.
@@ -1084,7 +1085,7 @@ dispatch_argument_class:
     .byte lo(initialize_marker_digit) ; 2D7F dispatch offset
     .byte lo(append_second_argument_digit) ; 2D80 dispatch offset
     .byte lo(save_digit_mode) ; 2D81 dispatch offset
-    .byte $FD                 ; 2D82 unclassified
+    .byte lo(finish_input_across_banks) ; 2D82 dispatch offset via $2D7D
 
 ; Dispatch $2D7D index $00
 initialize_marker_digit:
@@ -1203,7 +1204,11 @@ store_format_and_adjust_b2:
     ST.H A4                   ; 2DF9 ↑СА
     CALL store_adjusted_b2_in_b2 ; 2DFA ПВ
     RET                       ; 2DFC ВВ
-    .byte $31, $18, $00       ; 2DFD unclassified
+
+; Audit · p7-1236
+finish_input_across_banks:
+    BANK                      ; 2DFD УСП
+    CALL finish_input_translation ; 2DFE ПВ
 
 ; Focus · Power translation · Compare exponent two with the general exponent path.
 .org $2E00
@@ -1219,12 +1224,12 @@ square_rewrite:
     .byte $CF, $2B            ; 2E12 lookup
 general_power:
     .byte $83, $CE, $69       ; 2E14 lookup
-    .byte $41                 ; 2E17 unclassified
+    .byte $41                 ; 2E17 lookup via $2E39
     .byte $83, $D0, $00, $83, $D0, $4E, $04, $10 ; 2E18 lookup
     .byte $BB, $43            ; 2E20 lookup
-    .byte $81                 ; 2E22 unclassified
+    .byte $81                 ; 2E22 lookup via $2E39
     .byte $84, $D1, $B7, $A8  ; 2E23 lookup
-    .byte $41                 ; 2E27 unclassified
+    .byte $41                 ; 2E27 lookup via $2E39
 ; 9EXP reads just these five bytes on page $2E.
 exponential_suffix:
     .byte $85                 ; 2E28 lookup
@@ -1634,23 +1639,23 @@ check_editor_bounds:
     RET                       ; 2FBF ВВ
 
 .use_translation_byte:
-    ADD [translation_byte]    ; 2FC0 +Я ?
-    ADDK 1                    ; 2FC2 +К ?
-    BW2 finish_argument_copy  ; 2FC3 УП2 ?
-    ADD.H A4                  ; 2FC5 +СА ?
-    ANDI $08                  ; 2FC6 ∧ ?
-    BW1 copy_translation_argument ; 2FC8 УП1 ?
+    ADD [translation_byte]    ; 2FC0 +Я · p7-1383
+    ADDK 1                    ; 2FC2 +К · p7-1383
+    BW2 finish_argument_copy  ; 2FC3 УП2 · p7-1383
+    ADD.H A4                  ; 2FC5 +СА · p7-1383
+    ANDI $08                  ; 2FC6 ∧ · p7-1383
+    BW1 copy_translation_argument ; 2FC8 УП1 · p7-1383
 
 ; inferred · Initialize the long digit group through the lower bank
 prepare_long_group_across_banks:
-    BANK                      ; 2FCA УСП ?
-    CALL initialize_long_group ; 2FCB ПВ ?
+    BANK                      ; 2FCA УСП · p7-1383
+    CALL initialize_long_group ; 2FCB ПВ · p7-1383
 
 .repeat:
-    CALL start_eight_byte_transfer ; 2FCD ПВ ?
-    ADD BD                    ; 2FCF +В ?
-    ST B4                     ; 2FD0 ↑В ?
-    JMP .repeat               ; 2FD1 БП ?
+    CALL start_eight_byte_transfer ; 2FCD ПВ · p7-1383
+    ADD BD                    ; 2FCF +В · p7-291
+    ST B4                     ; 2FD0 ↑В · p7-291
+    JMP .repeat               ; 2FD1 БП · p7-291
 
 ; Contract · Copy the active grammar argument before the indirect store.
 copy_translation_argument:

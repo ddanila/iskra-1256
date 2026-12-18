@@ -147,10 +147,10 @@ write_tape_variables:
 
 ; Static call candidate. Bank selection and return path need a trace.
 add_a5_into_operator_flag:
-    ADD A5                    ; 36EA +А ?
-    ST [$10]                  ; 36EB ↑Я ?
-    SUBK 1                    ; 36ED −К ?
-    RET                       ; 36EE ВВ ?
+    ADD A5                    ; 36EA +А · p7-91
+    ST [$10]                  ; 36EB ↑Я · p7-91
+    SUBK 1                    ; 36ED −К · p7-91
+    RET                       ; 36EE ВВ · p7-91
     .byte $31, $09, $14, $95, $31, $13, $6A, $3B ; 36EF unclassified
 
 ; inferred · Read the program position and workspace offset for transfer
@@ -337,7 +337,7 @@ subtract_b5_from_a5:
     ADD A5                    ; 37C4 +А
     SUB B5                    ; 37C5 −В
     ORI $00                   ; 37C6 ∨
-    BW1 mask_a1_with_10       ; 37C8 УП1
+    BW1 mask_a1_with_10       ; 37C8 УП1 · p7-318 also reads $37C9 as a dispatch offset
     CALL previous_byte_across_banks ; 37CA ПВ
     ADD B4                    ; 37CC +В
     SUBK.ST 1                 ; 37CD −К↑

@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from pathlib import Path
 
 from .expanded import recovered_starts
 from .firmware_trace import OUT
@@ -77,6 +78,10 @@ CONTRACTS = {
 
 def check_boundaries(image, result):
     starts = result["starts"].copy()
+    audit = json.loads(Path("firmware/audit-boundaries.json").read_text())
+    for address, width in audit[image].items():
+        if starts.pop(str(int(address, 16)), None) != width:
+            raise ValueError(f"changed audit instruction at {address}")
     if image == "trainer":
         for pc, width in recovered_starts().items():
             if starts.pop(str(pc), None) != width:

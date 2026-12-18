@@ -25,7 +25,8 @@ dispatch_by_bf:
     DISPATCH $38              ; 380C ПК
     .byte lo(save_operator_cursor) ; 380E dispatch offset
     .byte lo(copy_a7_low_to_a7_high) ; 380F dispatch offset
-    .byte $2F, $4E            ; 3810 unclassified
+    .byte lo(save_operator_a1) ; 3810 dispatch offset via $380C
+    .byte lo(shift_operator_digit) ; 3811 dispatch offset via $380C
 
 save_operator_cursor:
     ADD A7                    ; 3812 +А
@@ -51,10 +52,24 @@ copy_a7_low_to_a7_high:
     ADD.H A5                  ; 3829 +СА
     XORI $03                  ; 382A ДС
     BNW1 begin_copy_a7_low_to_saved_start ; 382C УП0
-    RET                       ; 382E ВВ ?
-    .byte $B1, $25, $12, $F1, $A7, $D1, $97, $E7 ; 382F unclassified
-    .byte $24, $3A, $D7, $6E, $CF, $A5, $20, $03 ; 3837 unclassified
-    .byte $2D, $48            ; 383F unclassified
+    RET                       ; 382E ВВ · p7-942
+
+; Audit · p7-942
+save_operator_a1:
+    ADD A1                    ; 382F +А
+    ST [saved_operator_a1]    ; 3830 ↑Я
+    ST A1                     ; 3832 ↑А
+    ADD.H A7                  ; 3833 +СА
+    ST.L A1                   ; 3834 ↑МА
+    ADD.L A7                  ; 3835 +МА
+    ST.H A7                   ; 3836 ↑СА
+    ADD [operator_digit]      ; 3837 +Я
+    ST.L A7                   ; 3839 ↑МА
+    ADDK 3                    ; 383A +К
+    ST BF                     ; 383B ↑В
+    ADD.H A5                  ; 383C +СА
+    XORI $03                  ; 383D ДС
+    BW1 restore_operator_a1   ; 383F УП1
 
 begin_copy_a7_low_to_saved_start:
     CALL copy_a7_low_to_saved_start ; 3841 ПВ
@@ -62,9 +77,28 @@ begin_copy_a7_low_to_saved_start:
     ST A7                     ; 3845 ↑А
     ST BF                     ; 3846 ↑В
     RET                       ; 3847 ВВ
-    .byte $91, $C1, $24, $12, $F1, $3B, $81, $E1 ; 3848 unclassified
-    .byte $A7, $D1, $97, $E7, $24, $3A, $D7, $6F ; 3850 unclassified
-    .byte $CF, $2F, $41       ; 3858 unclassified
+
+; Audit · p7-942
+restore_operator_a1:
+    ADD.L A1                  ; 3848 +МА
+    ST B1                     ; 3849 ↑В
+    ADD [saved_operator_a1]   ; 384A +Я
+    ST A1                     ; 384C ↑А
+    RET                       ; 384D ВВ
+
+; Audit · p7-942
+shift_operator_digit:
+    ADD B1                    ; 384E +В
+    ST.H A1                   ; 384F ↑СА
+    ADD.H A7                  ; 3850 +СА
+    ST.L A1                   ; 3851 ↑МА
+    ADD.L A7                  ; 3852 +МА
+    ST.H A7                   ; 3853 ↑СА
+    ADD [operator_digit]      ; 3854 +Я
+    ST.L A7                   ; 3856 ↑МА
+    ADDK 4                    ; 3857 +К
+    ST BF                     ; 3858 ↑В
+    JMP begin_copy_a7_low_to_saved_start ; 3859 БП
 
 compare_operator_flag_with_1:
     ADD [operator_flag]       ; 385B +Я
@@ -199,11 +233,11 @@ adjust_operator_cursor:
     BW1 resume_finish_tape_transfer ; 38D2 УП1
 
 .write_padding_space:
-    ADD BD                    ; 38D4 +В ?
-    PAGE                      ; 38D5 УСМ ?
-    ADDI $20                  ; 38D6 +С ?
-    ST [A7]                   ; 38D8 ↑(А) ?
-    JMP adjust_operator_cursor ; 38D9 БП ?
+    ADD BD                    ; 38D4 +В · p7-318
+    PAGE                      ; 38D5 УСМ · p7-318
+    ADDI $20                  ; 38D6 +С · p7-318
+    ST [A7]                   ; 38D8 ↑(А) · p7-318
+    JMP adjust_operator_cursor ; 38D9 БП · p7-318
 
 ; Static call candidate. Bank selection and return path need a trace.
 subtract_a4_from_a7:

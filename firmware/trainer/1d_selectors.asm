@@ -252,16 +252,16 @@ normalize_digit_index:
     RET                       ; 1FB3 ВВ
 
 .adjust_digit_index:
-    CALL adjust_digit_index   ; 1FB4 ПВ ?
-    DISPATCH $09              ; 1FB6 ПК ?
-    .byte $20                 ; 1FB8 unclassified
+    CALL adjust_digit_index   ; 1FB4 ПВ · trainer-966
+    DISPATCH $09              ; 1FB6 ПК · trainer-966
+    .byte $20                 ; 1FB8 dispatch offset via $1FB6
 
 ; inferred · Check bytes through A0 for a nonzero value
 scan_for_nonzero:
     ADD [A0]                  ; 1FB9 +(А)
     XORI $00                  ; 1FBA ДС
     BW1 retreat_scan_pointer  ; 1FBC УП1
-    RET                       ; 1FBE ВВ ?
+    RET                       ; 1FBE ВВ · trainer-966
 
 ; inferred · Decrement the scan offset in A0
 retreat_scan_pointer:

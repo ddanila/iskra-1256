@@ -110,7 +110,8 @@ restore_cursor_for_scan:
     .byte lo(emit_and_restore_scan) ; 095D dispatch offset
     .byte lo(classify_zero_low_digit) ; 095E dispatch offset
     .byte lo(begin_load_a5_into_a2) ; 095F dispatch offset
-    .byte $EF, $78            ; 0960 unclassified
+    .byte $EF                 ; 0960 dispatch offset via $095B
+    .byte $78                 ; 0961 unclassified
 
 ; Dispatch $095B index $00
 emit_and_restore_scan:
@@ -121,18 +122,18 @@ emit_and_restore_scan:
 classify_zero_low_digit:
     SUB.L A5                  ; 0966 −МА
     BNW1 begin_load_a5_into_a2 ; 0967 УП0
-    ADD A5                    ; 0969 +А ?
-    CALL process_table_character ; 096A ПВ ?
-    ADDK 2                    ; 096C +К ?
-    ST.L A3                   ; 096D ↑МА ?
+    ADD A5                    ; 0969 +А · p7-438
+    CALL process_table_character ; 096A ПВ · p7-438
+    ADDK 2                    ; 096C +К · p7-438
+    ST.L A3                   ; 096D ↑МА · p7-438
 
 .repeat:
-    CALL process_previous_preserving_a1 ; 096E ПВ ?
-    ADD.L A3                  ; 0970 +МА ?
-    SUBK.ST 1                 ; 0971 −К↑ ?
-    BNW1 .emit_plus           ; 0972 УП0 ?
-    CALL submit_editor_control ; 0974 ПВ ?
-    JMP .repeat               ; 0976 БП ?
+    CALL process_previous_preserving_a1 ; 096E ПВ · p7-438
+    ADD.L A3                  ; 0970 +МА · p7-438
+    SUBK.ST 1                 ; 0971 −К↑ · p7-438
+    BNW1 .emit_plus           ; 0972 УП0 · p7-438
+    CALL submit_editor_control ; 0974 ПВ · p7-438
+    JMP .repeat               ; 0976 БП · p7-438
     .byte $95, $F2, $95, $D3, $13, $5C, $93, $30 ; 0978 unclassified
     .byte $09, $90, $96, $9C, $AB, $C6, $CA, $DB ; 0980 unclassified
     .byte $8C, $8C, $8C, $EF, $B1, $5C, $2F, $E5 ; 0988 unclassified
@@ -149,8 +150,8 @@ classify_zero_low_digit:
     .byte $57                 ; 09E0 unclassified
 
 .emit_plus:
-    ADDI $2B                  ; 09E1 +С ?
-    CALL process_editor_byte  ; 09E3 ПВ ?
+    ADDI $2B                  ; 09E1 +С · p7-438
+    CALL process_editor_byte  ; 09E3 ПВ · p7-438
 
 restore_scan_a3:
     ADD [saved_scan_a3]       ; 09E5 +Я
@@ -360,9 +361,9 @@ resume_emit_low_digit_as_text:
     RET                       ; 0ADD ВВ
 
 .emit_asterisk:
-    ADDI $2A                  ; 0ADE +С ?
-    CALL process_editor_byte  ; 0AE0 ПВ ?
-    CALL fetch_previous_into_a2 ; 0AE2 ПВ ?
+    ADDI $2A                  ; 0ADE +С · p7-882
+    CALL process_editor_byte  ; 0AE0 ПВ · p7-882
+    CALL fetch_previous_into_a2 ; 0AE2 ПВ · p7-882
 
 emit_plus_and_return:
     ADDI $2B                  ; 0AE4 +С
@@ -689,7 +690,7 @@ check_input_space:
     SUB A1                    ; 0C24 −А
     SUBK 1                    ; 0C25 −К
     BW2 .buffer_and_echo_character ; 0C26 УП2
-    JMP read_and_expand_input ; 0C28 БП ?
+    JMP read_and_expand_input ; 0C28 БП · p7-1932
 
 .buffer_and_echo_character:
     CALL route_character_by_destination ; 0C2A ПВ
@@ -982,9 +983,9 @@ emit_token_prefix:
     RET                       ; 0D63 ВВ
 
 repeat_decimal_carry:
-    ADD [decimal_carry]       ; 0D64 +Я ?
-    CALL process_table_character_with_20 ; 0D66 ПВ ?
-    JMP emit_both_digits_as_text ; 0D68 БП ?
+    ADD [decimal_carry]       ; 0D64 +Я · p7-1365
+    CALL process_table_character_with_20 ; 0D66 ПВ · p7-1365
+    JMP emit_both_digits_as_text ; 0D68 БП · p7-1365
 
 ; observed · Save A1 at $33 while processing the preceding byte
 ; Contract · Fetch the previous byte into A5. Save A1 in saved_list_a1 before borrowing it for the listing.
@@ -1130,7 +1131,7 @@ check_string_index_limit:
     RET                       ; 0DFC ВВ
 
 resume_line_advance:
-    CALL begin_increment_line_number ; 0DFD ПВ ?
+    CALL begin_increment_line_number ; 0DFD ПВ · p7-780
     .byte $00                 ; 0DFF unclassified
 
 ; Focus · Digit conversion · Identify the character bias before testing the cursor.
@@ -1209,7 +1210,8 @@ dispatch_program_digit:
     BW1 fetch_and_dispatch_program_byte ; 0E38 УП1
     ADD.L A5                  ; 0E3A +МА
     DISPATCH $0E              ; 0E3B ПК
-    .byte $51, $4D            ; 0E3D unclassified
+    .byte lo(test_previous_program_marker) ; 0E3D dispatch offset via $0E3B
+    .byte $4D                 ; 0E3E unclassified
     .byte lo(test_token_flag_four) ; 0E3F dispatch offset
     .byte $51                 ; 0E40 unclassified
     .byte $4D                 ; 0E41 unclassified
@@ -1225,9 +1227,21 @@ dispatch_program_digit:
 retreat_and_save_line:
     CALL dispatch_decimal_byte ; 0E49 ПВ
     JMP save_line_position    ; 0E4B БП
-    .byte $12, $BF, $2F, $F7, $09, $14, $B5, $20 ; 0E4D unclassified
-    .byte $1F, $2C, $5C, $0D, $C3, $09, $14, $12 ; 0E55 unclassified
-    .byte $EB, $2C, $EA, $2F, $E6 ; 0E5D unclassified
+    .byte $12, $BF, $2F, $F7  ; 0E4D unclassified
+
+; Audit · p7-797
+test_previous_program_marker:
+    CALL previous_program_byte ; 0E51 ПВ
+    ADD A5                    ; 0E53 +А
+    XORI $1F                  ; 0E54 ДС
+    BNW1 check_second_program_marker ; 0E56 УП0
+    .byte $0D, $C3, $09, $14  ; 0E58 unclassified
+
+; Audit · p7-797
+check_second_program_marker:
+    CALL test_marker_2f       ; 0E5C ПВ
+    BNW1 program_bias_cursor_by_minus_one ; 0E5E УП0
+    .byte $2F, $E6            ; 0E60 unclassified
 
 ; Dispatch $0E3B index $02
 test_token_flag_four:

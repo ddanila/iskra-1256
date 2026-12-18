@@ -139,9 +139,9 @@ decimal_sequence:
     JMP .store_high_quotient_digit ; 1090 БП
 
 .begin_digit_clear:
-    CALL select_first_digit_group ; 1092 ПВ ?
-    CALL fill_digit_group     ; 1094 ПВ ?
-    ADD B2                    ; 1096 +В ?
+    CALL select_first_digit_group ; 1092 ПВ · p7-391
+    CALL fill_digit_group     ; 1094 ПВ · p7-391
+    ADD B2                    ; 1096 +В · p7-391
 
 .reduce_digit_bias:
     SUBK 1                    ; 1097 −К
@@ -522,16 +522,16 @@ check_return_stack_limit:
     JMP .install_cursor       ; 11F5 БП
 
 reject_duplicate_subroutine:
-    CALL report_duplicate_subroutine ; 11F7 ПВ ?
+    CALL report_duplicate_subroutine ; 11F7 ПВ · p7-768
 
 reject_device_missing:
-    CALL report_device_missing ; 11F9 ПВ ?
+    CALL report_device_missing ; 11F9 ПВ · p7-311
 
 reject_device_failure:
     CALL report_device_failure ; 11FB ПВ ?
 
 abort_missing_target:
-    CALL report_missing_target ; 11FD ПВ ?
+    CALL report_missing_target ; 11FD ПВ · p7-1091
     .byte $00                 ; 11FF unclassified
 
 ; Focus · Decimal staging · Trace B7 into the working pointer A1.
@@ -1042,24 +1042,24 @@ report_device_failure:
 
 ; inferred · ОШИБКА 43 · device missing with ACC zero. Table 16, pp. 145–146.
 report_device_missing:
-    ADDK 1                    ; 13C6 +К ?
+    ADDK 1                    ; 13C6 +К · p7-311
 
 ; inferred · ОШИБКА 42 · display failure with ACC zero. Table 16, pp. 145–146.
 report_display_failure:
-    ADDK 1                    ; 13C7 +К ?
+    ADDK 1                    ; 13C7 +К · p7-311
 
 ; inferred · ОШИБКА 41 · keyboard missing with ACC zero. Table 16, pp. 145–146.
 report_keyboard_missing:
-    ADDK 1                    ; 13C8 +К ?
-    ADDK 1                    ; 13C9 +К ?
+    ADDK 1                    ; 13C8 +К · p7-311
+    ADDK 1                    ; 13C9 +К · p7-311
 
 ; inferred · ОШИБКА 39 · tab overflow with ACC zero. Table 16, pp. 145–146.
 report_tab_overflow:
-    ADDK 1                    ; 13CA +К ?
+    ADDK 1                    ; 13CA +К · p7-311
 
 ; inferred · ОШИБКА 38 · negative tab with ACC zero. Table 16, pp. 145–146.
 report_negative_tab:
-    ADDK 1                    ; 13CB +К ?
+    ADDK 1                    ; 13CB +К · p7-311
 
 ; observed · ОШИБКА 37 · transfer parameter mismatch with ACC zero. Table 16, pp. 145–146.
 report_transfer_parameter_mismatch:

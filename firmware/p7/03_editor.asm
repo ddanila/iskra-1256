@@ -287,7 +287,7 @@ check_one_based_index:
     SUB B4                    ; 0438 −В
     ST A0                     ; 0439 ↑А
     BW2 return_digit_index    ; 043A УП2
-    CALL report_numeric_index_range ; 043C ПВ ?
+    CALL report_numeric_index_range ; 043C ПВ · p7-1479
 
 fetch_reversed_index:
     CALL previous_program_byte ; 043E ПВ
@@ -420,21 +420,21 @@ select_control_pair:
     JMP load_key_expansion    ; 04B5 БП
 
 test_shifted_key:
-    ADD key_character         ; 04B7 +А ?
-    ADDI $80                  ; 04B8 +С ?
-    BW2 .apply_shifted_code   ; 04BA УП2 ?
-    ADDI $A6                  ; 04BC +С ?
+    ADD key_character         ; 04B7 +А · p7-91
+    ADDI $80                  ; 04B8 +С · p7-91
+    BW2 .apply_shifted_code   ; 04BA УП2 · p7-91
+    ADDI $A6                  ; 04BC +С · p7-91
 
 .apply_operator:
-    BANK                      ; 04BE УСП ?
-    CALL add_a5_into_operator_flag ; 04BF ПВ ?
-    ST.L A3                   ; 04C1 ↑МА ?
-    CALL start_new_display_line ; 04C2 ПВ ?
-    CALL begin_load_saved_start_into_b0 ; 04C4 ПВ ?
+    BANK                      ; 04BE УСП · p7-91
+    CALL add_a5_into_operator_flag ; 04BF ПВ · p7-91
+    ST.L A3                   ; 04C1 ↑МА · p7-91
+    CALL start_new_display_line ; 04C2 ПВ · p7-91
+    CALL begin_load_saved_start_into_b0 ; 04C4 ПВ · p7-91
 
 .apply_shifted_code:
-    ADDI $35                  ; 04C6 +С ?
-    JMP .apply_operator       ; 04C8 БП ?
+    ADDI $35                  ; 04C6 +С · p7-219
+    JMP .apply_operator       ; 04C8 БП · p7-219
 
 ; observed · Bit seven of the descriptor adds one character to the base length.
 extend_key_expansion:
@@ -513,7 +513,7 @@ reject_numeric_index_range:
 message_error:
     .iskra "ОШИБКА "          ; 0500
 message_not_completed:
-    .iskra "НЕ ВЫПОЛНЕН"      ; 0507 inferred, no lookup in the corpus
+    .iskra "НЕ ВЫПОЛНЕН"      ; 0507 trap-1 reads $050A–0511 only
 message_free_memory:
     .iskra "СВОБОДНАЯ ПАМЯТЬ=" ; 0512
 message_stop:
@@ -523,6 +523,7 @@ message_stop:
 set_free_memory_message_length:
     ADDI $06                  ; 052A +С
     ADDK 3                    ; 052C +К
+set_completed_length:
     ADDK 1                    ; 052D +К
 
 ; observed · Direct entry with ACC zero counts seven characters for ОШИБКА or ОСТАНОВ. Fallthrough adds seven to ACC.
@@ -538,6 +539,7 @@ select_stop_message:
 ; observed · Direct entry adds 8 + 3 + 7 to zero for offset $12. From $0532 it adds the same displacement to 17.
 select_free_memory_message:
     ADDI $08                  ; 0534 +С
+select_completed_message:
     ADDK 3                    ; 0536 +К
     ADDI short_message_length ; 0537 +С
 
@@ -614,9 +616,9 @@ editor_subtract_1:
     ADD A0                    ; 056E +А
     SUBK.ST 1                 ; 056F −К↑
     BW2 .read_target_offset   ; 0570 УП2
-    SUBK 1                    ; 0572 −К ?
-    ADD A2                    ; 0573 +А ?
-    PAGE                      ; 0574 УСМ ?
+    SUBK 1                    ; 0572 −К · p7-1377
+    ADD A2                    ; 0573 +А · p7-1377
+    PAGE                      ; 0574 УСМ · p7-1377
 
 .read_target_offset:
     ADD [A0]                  ; 0575 +(А)
@@ -674,8 +676,8 @@ check_editor_cursor:
 
 ; Static call candidate. Bank selection and return path need a trace.
 begin_load_saved_start_into_b0:
-    CALL restore_math_registers ; 05B3 ПВ ?
-    CALL editor_store_high_a3 ; 05B5 ПВ ?
+    CALL restore_math_registers ; 05B3 ПВ · p7-91
+    CALL editor_store_high_a3 ; 05B5 ПВ · p7-91
     PAGE                      ; 05B7 УСМ ?
 
 resume_previous_program_byte:
@@ -691,18 +693,18 @@ resume_previous_program_byte:
 
 ; Static call candidate. Bank selection and return path need a trace.
 editor_store_high_a3:
-    ST.H A3                   ; 05C5 ↑СА ?
-    CALL initialize_program_cursor ; 05C6 ПВ ?
-    CALL initialize_statement_scan ; 05C8 ПВ ?
-    ADD [$10]                 ; 05CA +Я ?
-    ST A5                     ; 05CC ↑А ?
-    PAGE                      ; 05CD УСМ ?
-    PAGE                      ; 05CE УСМ ?
-    PAGE                      ; 05CF УСМ ?
-    CALL reject_empty_subroutine_key ; 05D0 ПВ ?
-    ADD [target_flag]         ; 05D2 +Я ?
-    SUBK 1                    ; 05D4 −К ?
-    BNW1 reject_missing_target ; 05D5 УП0 ?
+    ST.H A3                   ; 05C5 ↑СА · p7-91
+    CALL initialize_program_cursor ; 05C6 ПВ · p7-91
+    CALL initialize_statement_scan ; 05C8 ПВ · p7-91
+    ADD [$10]                 ; 05CA +Я · p7-91
+    ST A5                     ; 05CC ↑А · p7-91
+    PAGE                      ; 05CD УСМ · p7-91
+    PAGE                      ; 05CE УСМ · p7-91
+    PAGE                      ; 05CF УСМ · p7-91
+    CALL reject_empty_subroutine_key ; 05D0 ПВ · p7-91
+    ADD [target_flag]         ; 05D2 +Я · p7-91
+    SUBK 1                    ; 05D4 −К · p7-91
+    BNW1 reject_missing_target ; 05D5 УП0 · p7-91
     CALL read_program_byte_at_cursor ; 05D7 ПВ ?
     ADD A5                    ; 05D9 +А ?
     ST [line_state]           ; 05DA ↑Я ?
@@ -731,24 +733,31 @@ load_ef_into_return_stack_cursor:
     PAGE                      ; 05FC УСМ ?
 
 reject_missing_target:
-    CALL report_missing_target ; 05FD ПВ ?
+    CALL report_missing_target ; 05FD ПВ · p7-91
     .byte $00                 ; 05FF unclassified
 
 ; Focus · Character processing · Trace the selected table character through the editor.
 .org $0600
-    .byte $B9, $B9            ; 0600 unclassified
+    .byte $B9                 ; 0600 lookup via $0662
+    .byte $B9                 ; 0601 unclassified
     .byte $B9                 ; 0602 lookup
     .byte $B8, $B8, $B8       ; 0603 unclassified
     .byte $BB, $AD, $AD, $C2  ; 0606 lookup
-    .byte $3B, $3B            ; 060A unclassified
+    .byte $3B                 ; 060A lookup via $0662
+    .byte $3B                 ; 060B lookup via $0662
     .byte $0C                 ; 060C lookup
-    .byte $0B, $0E, $0D, $B0, $9A ; 060D unclassified
+    .byte $0B                 ; 060D lookup via $0662
+    .byte $0E                 ; 060E lookup via $0662
+    .byte $0D                 ; 060F lookup via $0662
+    .byte $B0                 ; 0610 lookup via $0662
+    .byte $9A                 ; 0611 unclassified
     .byte $C6                 ; 0612 lookup
-    .byte $21                 ; 0613 unclassified
+    .byte $21                 ; 0613 lookup via $0662
     .byte $0C, $0B            ; 0614 lookup
-    .byte $0E                 ; 0616 unclassified
+    .byte $0E                 ; 0616 lookup via $0662
     .byte $1F, $AA, $9B       ; 0617 lookup
-    .byte $9D, $9E            ; 061A unclassified
+    .byte $9D                 ; 061A lookup via $0662
+    .byte $9E                 ; 061B lookup via $0662
     .byte $2B, $2A            ; 061C lookup
     .byte $0F                 ; 061E unclassified
     .byte $92, $00, $01, $02, $03, $04, $05, $06 ; 061F lookup
@@ -757,17 +766,33 @@ reject_missing_target:
     .byte $43, $AA            ; 062F lookup
     .byte $27                 ; 0631 unclassified
     .byte $B6                 ; 0632 lookup
-    .byte $C4, $A9, $26, $AB, $29, $23, $24, $25 ; 0633 unclassified
+    .byte $C4                 ; 0633 lookup via $0662
+    .byte $A9                 ; 0634 lookup via $0662
+    .byte $26                 ; 0635 lookup via $0662
+    .byte $AB                 ; 0636 lookup via $0662
+    .byte $29                 ; 0637 lookup via $0662
+    .byte $23                 ; 0638 lookup via $0662
+    .byte $24                 ; 0639 lookup via $0662
+    .byte $25                 ; 063A lookup via $0662
     .byte $28                 ; 063B lookup
-    .byte $A6, $A7, $A8, $22, $B7 ; 063C unclassified
+    .byte $A6, $A7            ; 063C unclassified
+    .byte $A8                 ; 063E lookup via $0662
+    .byte $22, $B7            ; 063F unclassified
     .byte $44, $45, $3A, $3A, $3A, $BB, $21, $0C ; 0641 lookup
-    .byte $0B, $0E, $1F, $3A, $3B ; 0649 unclassified
+    .byte $0B                 ; 0649 lookup via $0662
+    .byte $0E                 ; 064A lookup via $0662
+    .byte $1F                 ; 064B lookup via $0662
+    .byte $3A, $3B            ; 064C unclassified
     .byte $44                 ; 064E lookup
     .byte $3A, $3B, $44       ; 064F unclassified
     .byte $3B, $0E, $2A, $2A  ; 0652 lookup
-    .byte $44, $3B, $43       ; 0656 unclassified
+    .byte $44                 ; 0656 lookup via $0662
+    .byte $3B                 ; 0657 lookup via $0662
+    .byte $43                 ; 0658 unclassified
     .byte $3A, $02, $45, $44, $3A, $3A ; 0659 lookup
-    .byte $3A, $3A, $3A       ; 065F unclassified
+    .byte $3A                 ; 065F lookup via $0662
+    .byte $3A                 ; 0660 lookup via $0662
+    .byte $3A                 ; 0661 lookup via $0662
 
 ; observed · Look up ACC in this page and send it to the editor
 ; Contract · ACC indexes page $06. Pass the selected character to the common editor handler.
@@ -802,7 +827,7 @@ adjust_be_on_no_carry:
     BW2 .done                 ; 067B УП2
 
 .bad_length:
-    CALL report_string_length_mismatch ; 067D ПВ ?
+    CALL report_string_length_mismatch ; 067D ПВ · p7-1461
 
 .check_length:
     ADD BE                    ; 067F +В
@@ -882,10 +907,10 @@ snapshot_editor_offset:
 
 ; Static call candidate. Bank selection and return path need a trace.
 begin_increment_line_number:
-    CALL increment_line_number ; 06CB ПВ ?
-    ADDK 1                    ; 06CD +К ?
-    ST.H A3                   ; 06CE ↑СА ?
-    CALL report_missing_target ; 06CF ПВ ?
+    CALL increment_line_number ; 06CB ПВ · p7-780
+    ADDK 1                    ; 06CD +К · p7-780
+    ST.H A3                   ; 06CE ↑СА · p7-780
+    CALL report_missing_target ; 06CF ПВ · p7-780
 
 check_cursor_offset:
     CALL compare_cursor_offset ; 06D1 ПВ
@@ -1334,21 +1359,21 @@ test_a2_low:
     ADD.L A2                  ; 0899 +МА
     XORI $03                  ; 089A ДС
     BNW1 finish_load_a5_into_a2 ; 089C УП0
-    CALL previous_program_byte ; 089E ПВ ?
-    ADD A5                    ; 08A0 +А ?
-    ST [$34]                  ; 08A1 ↑Я ?
-    ADDI $43                  ; 08A3 +С ?
-    CALL process_editor_byte  ; 08A5 ПВ ?
-    ADDI $2F                  ; 08A7 +С ?
-    ST A2                     ; 08A9 ↑А ?
-    CALL emit_token_prefix    ; 08AA ПВ ?
-    CALL submit_editor_control ; 08AC ПВ ?
-    ADD [$34]                 ; 08AE +Я ?
-    ST A2                     ; 08B0 ↑А ?
-    ADD.L A2                  ; 08B1 +МА ?
-    ST [$34]                  ; 08B2 ↑Я ?
-    SUB.H A2                  ; 08B4 −СА ?
-    BW1 .preserve_index       ; 08B5 УП1 ?
+    CALL previous_program_byte ; 089E ПВ · p7-1461
+    ADD A5                    ; 08A0 +А · p7-1461
+    ST [$34]                  ; 08A1 ↑Я · p7-1461
+    ADDI $43                  ; 08A3 +С · p7-1461
+    CALL process_editor_byte  ; 08A5 ПВ · p7-1461
+    ADDI $2F                  ; 08A7 +С · p7-1461
+    ST A2                     ; 08A9 ↑А · p7-1461
+    CALL emit_token_prefix    ; 08AA ПВ · p7-1461
+    CALL submit_editor_control ; 08AC ПВ · p7-1461
+    ADD [$34]                 ; 08AE +Я · p7-1461
+    ST A2                     ; 08B0 ↑А · p7-1461
+    ADD.L A2                  ; 08B1 +МА · p7-1461
+    ST [$34]                  ; 08B2 ↑Я · p7-1461
+    SUB.H A2                  ; 08B4 −СА · p7-1461
+    BW1 .preserve_index       ; 08B5 УП1 · p7-1461
     CALL previous_program_byte ; 08B7 ПВ ?
     ADD A5                    ; 08B9 +А ?
     ST A2                     ; 08BA ↑А ?
@@ -1356,15 +1381,15 @@ test_a2_low:
     JMP .begin_process_code_1e ; 08BD БП ?
 
 .preserve_index:
-    CALL process_previous_preserving_a1 ; 08BF ПВ ?
+    CALL process_previous_preserving_a1 ; 08BF ПВ · p7-1461
 
 .begin_process_code_1e:
-    CALL submit_editor_control ; 08C1 ПВ ?
-    ADD [$34]                 ; 08C3 +Я ?
-    SUBK 1                    ; 08C5 −К ?
-    BW2 retry_previous_program_byte ; 08C6 УП2 ?
-    CALL process_previous_preserving_a1 ; 08C8 ПВ ?
-    JMP emit_plus             ; 08CA БП ?
+    CALL submit_editor_control ; 08C1 ПВ · p7-1461
+    ADD [$34]                 ; 08C3 +Я · p7-1461
+    SUBK 1                    ; 08C5 −К · p7-1461
+    BW2 retry_previous_program_byte ; 08C6 УП2 · p7-1461
+    CALL process_previous_preserving_a1 ; 08C8 ПВ · p7-1461
+    JMP emit_plus             ; 08CA БП · p7-1461
 
 retry_previous_program_byte:
     CALL previous_program_byte ; 08CC ПВ ?

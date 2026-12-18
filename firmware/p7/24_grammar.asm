@@ -19,7 +19,7 @@
     .byte $85, $69, $89, $D3, $CC, $86, $41, $CE ; 2446 lookup
     .byte $5F, $93, $83, $81, $86, $30, $94, $95 ; 244E lookup
     .byte $CF, $E7, $86, $31, $94, $95, $CF, $EF ; 2456 lookup
-    .byte $41                 ; 245E unclassified
+    .byte $41                 ; 245E lookup via $24F3
     .byte $86, $69, $8C, $CE, $52, $94, $83, $CE ; 245F lookup
     .byte $79                 ; 2467 lookup
     .byte $41                 ; 2468 unclassified
@@ -29,10 +29,10 @@
     .byte $96, $86, $31, $94, $95, $CE, $99, $88 ; 2481 lookup
     .byte $32, $94, $95, $CF, $E7, $94, $8A, $88 ; 2489 lookup
     .byte $33, $94, $95, $CF, $F7, $94, $8A ; 2491 lookup
-    .byte $41                 ; 2498 unclassified
+    .byte $41                 ; 2498 lookup via $24F3
     .byte $86, $CF, $EF, $94, $8A, $96, $85, $CF ; 2499 lookup
     .byte $D1, $94, $8A       ; 24A1 lookup
-    .byte $41                 ; 24A4 unclassified
+    .byte $41                 ; 24A4 lookup via $24F3
     .byte $05, $0E, $AB, $CE, $69, $81, $04, $0E ; 24A5 lookup
     .byte $D3, $3D, $05, $0E, $B5, $CE, $CA ; 24AD lookup
     .byte $41                 ; 24B4 unclassified
@@ -48,7 +48,7 @@
     .byte $81                 ; 24E4 unclassified
     .byte $86, $30, $94, $95, $CF, $E7, $86, $31 ; 24E5 lookup
     .byte $94, $95, $CF, $EF  ; 24ED lookup
-    .byte $41                 ; 24F1 unclassified
+    .byte $41                 ; 24F1 lookup via $24F3
 
 ; observed · Use A0 as the offset on ROM page $24
 read_grammar_table_0:
@@ -114,10 +114,10 @@ load_grammar_position:
     .byte $80, $38            ; 25CE lookup
     .byte $41                 ; 25D0 unclassified
     .byte $82, $36, $82, $37, $82, $38, $82, $39 ; 25D1 lookup
-    .byte $81                 ; 25D9 unclassified
+    .byte $81                 ; 25D9 lookup via $25FD
     .byte $07, $0F, $B3, $52, $43, $80, $35, $85 ; 25DA lookup
     .byte $42, $53, $80, $3E  ; 25E2 lookup
-    .byte $41                 ; 25E6 unclassified
+    .byte $41                 ; 25E6 lookup via $25FD
     .byte $82, $39, $82, $38, $82, $37, $82, $36 ; 25E7 lookup
     .byte $82, $35, $82, $34, $82, $33, $82, $32 ; 25EF lookup
     .byte $82, $31, $82, $30, $81 ; 25F7 lookup
@@ -152,7 +152,7 @@ read_grammar_table_1:
     .byte $80, $2F            ; 2687 unclassified
     .byte $D0, $8D, $83, $81, $85, $D0, $A3, $94 ; 2689 lookup
     .byte $97, $87, $69, $89, $CE, $52, $94, $93 ; 2691 lookup
-    .byte $41                 ; 2699 unclassified
+    .byte $41                 ; 2699 lookup via $26EB
     .byte $84, $CE, $46, $9D, $84, $D4, $23, $9E ; 269A lookup
     .byte $41                 ; 26A2 unclassified
     .byte $87, $CF, $E9, $94, $95, $CF, $E7, $86 ; 26A3 lookup
@@ -162,7 +162,12 @@ read_grammar_table_1:
     .byte $10, $BB, $43, $87, $69, $80, $2A, $89 ; 26B8 lookup
     .byte $D3, $CC, $83, $D0, $7C, $81, $05, $10 ; 26C0 lookup
     .byte $CC, $D0, $B1, $81, $04, $12, $B6, $3D ; 26C8 lookup
-    .byte $05, $10, $D6, $CE, $CA, $41 ; 26D0 unclassified
+    .byte $05                 ; 26D0 lookup via $26EB
+    .byte $10                 ; 26D1 lookup via $26EB
+    .byte $D6                 ; 26D2 lookup via $26EB
+    .byte $CE                 ; 26D3 lookup via $26EB
+    .byte $CA                 ; 26D4 lookup via $26EB
+    .byte $41                 ; 26D5 unclassified
     .byte $8D, $D4, $18       ; 26D6 lookup
     .iskra7 "ПЕРЕХ М"         ; 26D9 grammar spelling
     .byte $8D, $D3, $D3       ; 26E0 lookup
@@ -207,9 +212,12 @@ grammar_previous_byte_across_banks:
     .byte $2C, $D1, $61, $A1, $2C, $D1, $DB, $AE ; 2741 lookup
     .byte $2C, $86, $AA, $D0, $83, $2C, $D4, $23 ; 2749 lookup
     .byte $29                 ; 2751 lookup
-    .byte $41                 ; 2752 unclassified
+    .byte $41                 ; 2752 lookup via $27ED
     .byte $86, $70            ; 2753 lookup
-    .byte $80, $2C, $D4, $23  ; 2755 unclassified
+    .byte $80                 ; 2755 lookup via $27ED
+    .byte $2C                 ; 2756 lookup via $27ED
+    .byte $D4                 ; 2757 lookup via $27ED
+    .byte $23                 ; 2758 lookup via $27ED
     .byte $C1                 ; 2759 lookup
     .byte $83, $CE, $4B, $83, $D0, $7C, $41 ; 275A unclassified
     .byte $84, $D0, $28       ; 2761 lookup
@@ -218,12 +226,12 @@ grammar_previous_byte_across_banks:
     .byte $80, $1F, $82, $81, $01, $A6 ; 2768 unclassified
     .byte $C1, $06, $11, $76  ; 276E lookup
     .iskra7 "ИКЛ"             ; 2772 grammar spelling
-    .byte $41                 ; 2775 unclassified
+    .byte $41                 ; 2775 lookup via $27ED
     .byte $97, $28, $80, $08, $CE, $46, $2C, $82 ; 2776 lookup
     .byte $81, $01, $D4, $00, $85, $2C, $82, $81 ; 277E lookup
     .byte $01, $D4, $00, $85, $81, $02, $29, $86 ; 2786 lookup
     .byte $2A, $80, $07, $81, $02 ; 278E lookup
-    .byte $41                 ; 2793 unclassified
+    .byte $41                 ; 2793 lookup via $27ED
     .byte $8C                 ; 2794 lookup
     .iskra7 "ЕЛЕКТ"           ; 2795 grammar spelling
     .byte $80, $10            ; 279A lookup
@@ -234,11 +242,11 @@ grammar_previous_byte_across_banks:
     .byte $23                 ; 27B5 lookup
     .byte $41                 ; 27B6 unclassified
     .byte $86, $CF, $E7, $A2, $D2, $C9 ; 27B7 lookup
-    .byte $81                 ; 27BD unclassified
+    .byte $81                 ; 27BD lookup via $27ED
     .byte $08, $14, $1B, $43, $80, $2E, $3D, $3E ; 27BE lookup
     .byte $83, $D0, $C6, $07, $0E, $46, $80, $2D ; 27C6 lookup
     .byte $3D, $3E            ; 27CE lookup
-    .byte $41                 ; 27D0 unclassified
+    .byte $41                 ; 27D0 lookup via $27ED
     .byte $86, $48, $45, $58, $80, $32, $83, $D4 ; 27D1 lookup
     .byte $23                 ; 27D9 lookup
     .byte $41                 ; 27DA unclassified
@@ -289,21 +297,21 @@ save_ba_bc:
     .byte $41                 ; 2824 unclassified
     .byte $85, $4D, $8D, $D3, $D3, $86, $70, $80 ; 2825 lookup
     .byte $06, $D4, $23       ; 282D lookup
-    .byte $41                 ; 2830 unclassified
+    .byte $41                 ; 2830 lookup via $28DE
     .byte $12, $12, $31, $46, $30, $39, $80, $49 ; 2831 lookup
     .byte $28, $82, $81, $01, $B0, $D0, $9A, $29 ; 2839 lookup
     .byte $86, $2C, $07, $12, $31, $CE, $46, $D2 ; 2841 lookup
     .byte $5F, $07, $12, $31, $D0, $B1, $D2, $52 ; 2849 lookup
     .byte $C1, $8A, $28, $80, $1D, $D1, $D1, $29 ; 2851 lookup
     .byte $80, $1C, $2C, $82, $2C ; 2859 lookup
-    .byte $81                 ; 285E unclassified
+    .byte $81                 ; 285E lookup via $28DE
     .byte $8A, $28, $80, $1D, $D1, $E0, $29, $80 ; 285F lookup
     .byte $1C, $2C, $82, $2C  ; 2867 lookup
-    .byte $81                 ; 286B unclassified
+    .byte $81                 ; 286B lookup via $28DE
     .byte $86, $2E, $80, $2A, $D4, $23 ; 286C lookup
     .byte $C1                 ; 2872 unclassified
     .byte $04, $13, $00, $30  ; 2873 lookup
-    .byte $41                 ; 2877 unclassified
+    .byte $41                 ; 2877 lookup via $28DE
     .byte $0C, $12, $AC       ; 2878 lookup
     .iskra7 "ЧАТЬ"            ; 287B grammar spelling
     .byte $80                 ; 287F lookup
@@ -321,7 +329,7 @@ select_tape_write_then_copy_tail:
     .byte $80, $09            ; 28A9 unclassified
     .byte $C1, $84, $29, $80, $1C, $85, $2C, $29 ; 28AB lookup
     .byte $80, $16            ; 28B3 lookup
-    .byte $41                 ; 28B5 unclassified
+    .byte $41                 ; 28B5 lookup via $28DE
     .byte $86, $3E, $80, $13, $D4, $1B, $05, $10 ; 28B6 lookup
     .byte $D6, $80, $19       ; 28BE lookup
     .byte $41                 ; 28C1 unclassified
@@ -329,7 +337,7 @@ select_tape_write_then_copy_tail:
     .byte $12, $C9, $CF, $E7, $A2, $C1, $89, $45 ; 28CA lookup
     .byte $64, $80, $A5, $A4, $20, $D3, $DA, $83 ; 28D2 lookup
     .byte $CE, $A5            ; 28DA lookup
-    .byte $41                 ; 28DC unclassified
+    .byte $41                 ; 28DC lookup via $28DE
 
 ; observed · Use A0 as the offset on ROM page $28
 read_grammar_table_4:
@@ -398,13 +406,13 @@ begin_read_workspace_byte:
     .byte $80, $46, $28, $D4, $23, $2C, $4D, $CE ; 2976 unclassified
     .byte $E0, $29            ; 297E unclassified
     .byte $84, $37, $80, $47, $84, $38, $80, $48 ; 2980 lookup
-    .byte $41                 ; 2988 unclassified
+    .byte $41                 ; 2988 lookup via $29E2
     .byte $0B, $13, $9F       ; 2989 lookup
     .iskra7 "БРОС"            ; 298C grammar spelling
     .byte $80                 ; 2990 lookup
     .byte $A0, $A4, $20, $0A, $13, $B0, $7E, $45 ; 2991 lookup
     .byte $54, $80, $A2, $A4, $20 ; 2999 lookup
-    .byte $41                 ; 299E unclassified
+    .byte $41                 ; 299E lookup via $29E2
     .byte $89, $D3, $DA, $9C, $80, $A6, $2C, $D4 ; 299F lookup
     .byte $23, $C1            ; 29A7 lookup
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 29A9 unclassified

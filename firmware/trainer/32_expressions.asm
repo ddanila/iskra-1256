@@ -1267,7 +1267,7 @@ load_a4_into_current_byte:
     .byte lo(stack_open_parenthesis) ; 3792 dispatch offset
     .byte $B3                 ; 3793 unclassified
     .byte lo(resume_numeric_mode) ; 3794 dispatch offset
-    .byte $3F                 ; 3795 unclassified
+    .byte $3F                 ; 3795 dispatch offset via $3788
     .byte lo(advance_expression_state) ; 3796 dispatch offset from $3788
     .byte lo(route_operand_result) ; 3797 dispatch offset from $3788
 
@@ -1858,7 +1858,7 @@ check_closing_marker:
 .dispatch_operator_digit:
     ADD.L A5                  ; 39D0 +МА
     DISPATCH $3D              ; 39D1 ПК
-    .byte $00                 ; 39D3 unclassified
+    .byte $00                 ; 39D3 dispatch offset via $39D1
     .byte lo(pop_pair_with_6c) ; 39D4 dispatch offset
     .byte lo(add_low_digit_with_33) ; 39D5 dispatch offset
     .byte lo(check_previous_expression_bound) ; 39D6 dispatch offset from $39D1

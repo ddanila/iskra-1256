@@ -165,7 +165,7 @@ select_translation_table_9:
     .byte $C8                 ; 16A3 lookup via $16C6
     .byte $84, $24, $82, $E0, $91, $80, $05, $96 ; 16A4 lookup
     .byte $81, $A0, $83, $09, $2B, $B2 ; 16AC lookup
-    .byte $08                 ; 16B2 unclassified
+    .byte $08                 ; 16B2 lookup via $16C6
     .byte $3A, $84, $E1, $83, $01, $0C, $81, $00 ; 16B3 lookup
     .byte $C1, $84, $01, $35, $A8, $82, $EC, $01 ; 16BB lookup
     .byte $71                 ; 16C3 lookup via $16C6
