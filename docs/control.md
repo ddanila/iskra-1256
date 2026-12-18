@@ -45,7 +45,7 @@ verifies the mux enables, arithmetic or memory effects.
 The strict run stops earlier. On power with X1:30 low it stops at C0
 after one edge. With X1:30 high it reaches the F0 access at edge 10. Reset high samples 40 at edge 14, writes the
 result at 15, captures 25 at 25 and loads the low memory address
-counter at 38. At edge 46 the source field is 2 (РгСМ), РгНО has
+counter at 38. At edge 46 the source field is 2 (РгСМ), РгИО has
 no known bits and no RAM call is authorized. Reset low stops at edge 5
 before D27 loads the counter.
 See [datapath and local memory](datapath.md) for the assumptions.

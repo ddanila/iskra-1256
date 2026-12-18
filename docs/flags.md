@@ -21,7 +21,7 @@ The following readings use the connector levels in those scans.
   and accumulator (D26/D29). D5 and D19 consume the flags for a branch.
   П5 3.093.358 sheet 2 qualifies access and source selection. The
   [memory path](datapath.md#processor-side-of-the-memory-interface)
-  includes D14.2 for direct addressing and D34 for the RNO consumer.
+  includes D14.2 for direct addressing and D34 for the RIO consumer.
   The schematic alone has yet to establish the exact clock phase after
   the reply. The indirect pointer fetch must never clock the result flags.
 * The candidate settled equation outside IV.t2 is

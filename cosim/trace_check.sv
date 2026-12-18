@@ -20,7 +20,7 @@ module trace_check;
     reg [13:0] top;
     reg sample,strict;
     reg [1:0] w0,w1,w2;
-    reg [7:0] ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask;
+    reg [7:0] ao_n,ao_mask,acc,acc_mask,rio,rio_mask,rso,rso_mask;
     reg [1:0] src,lane,rso_enable;
     reg [14:0] amp,amp_mask;
     reg [15:0] drive,active,active_mask,resolved_n,resolved_mask;
@@ -52,7 +52,7 @@ module trace_check;
         while (!$feof(f)) begin
             r=$fscanf(f,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%h,%h,%d,%h,%h,%h,%d,%h,%h,%d,%h,%h,%h,%h,%d,%d,%d,%h,%h,%h,%h,%h,%h,%h,%h,%d,%h,%h,%h,%d,%h,%h,%h,%d,%d,%h,%h,%h,%h,%s\n",
                      key,x30,idx,c,a,b,phase,period,request,addr,bus,valid,
-                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask,rso_enable,src,amp,amp_mask,lane,drive,active,active_mask,write_pin,wide_n,resolved_n,resolved_mask,k_m4,k_mask,status);
+                     latch,actions,slot,high,written,top,sample,m2,mode,result,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rio,rio_mask,rso,rso_mask,rso_enable,src,amp,amp_mask,lane,drive,active,active_mask,write_pin,wide_n,resolved_n,resolved_mask,k_m4,k_mask,status);
             if (r!=49 || idx!=next_idx || {~x30,key}!=profiles)
                 $fatal(1,"malformed trace row %0d",count);
             if (!idx) begin
@@ -91,9 +91,9 @@ module trace_check;
             if (mask(dut.rso)!==rso_mask || (dut.rso & rso_mask)!==rso ||
                 level(dut.rso_enable)!==rso_enable)
                 $fatal(1,"P2 RSO edge %d %h/%h enable %b/%d",idx,dut.rso,rso,dut.rso_enable,rso_enable);
-            if (mask(dut.rno)!==rno_mask || (dut.rno & rno_mask)!==rno ||
+            if (mask(dut.rio)!==rio_mask || (dut.rio & rio_mask)!==rio ||
                 (actions[11] && dut.p3_sel!==src))
-                $fatal(1,"P2 RNO edge %0d data %h/%h select %d/%d",idx,rno,dut.rno,src,dut.p3_sel);
+                $fatal(1,"P2 RIO edge %0d data %h/%h select %d/%d",idx,rio,dut.rio,src,dut.p3_sel);
             if (mask(dut.acc)!==acc_mask || (dut.acc & acc_mask)!==acc)
                 $fatal(1,"accumulator edge %0d",idx);
             if (w0!==level(dut.w0)) $fatal(1,"W0 edge %0d",idx);

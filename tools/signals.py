@@ -67,7 +67,7 @@ def check(rows):
                         "tg_ml": {5: 227, 2: 218},
                         "tg_st": {5: 217, 2: 219},
                         "rgcm_to_m_n": {4: 139, 3: 140},
-                        "rno_to_m_n": {5: 137, 3: 137},
+                        "rio_to_m_n": {5: 137, 3: 137},
                         "avdc_ii_t1": {5: 107, 3: 106}}.items():
         if list(signals.get(name, {}).items()) != list(route.items()):
             raise ValueError(f"data route mismatch for {name}")

@@ -19,7 +19,7 @@ module electrical_check;
     wire m22_n,write;
     not d8b(m22_n,dut.p3_sel[1]);
     not d21(write,m22_n);
-    // Local byte hypothesis. Only the RNO data port is selected.
+    // Local byte hypothesis. Only the RIO data port is selected.
     wire eligible=dut.access_set && (^pins!==1'bx) && (&pins[15:12]);
     reg allowed,wr,byte_mode;
     integer fd;
@@ -53,12 +53,12 @@ module electrical_check;
         for (integer i=0;i<16;i=i+1) begin
             rom[3]=i;
             cold();
-            if ({dut.rso,dut.rno}!==16'hxxxx) $fatal(1,"power retention");
+            if ({dut.rso,dut.rio}!==16'hxxxx) $fatal(1,"power retention");
             repeat (82) step();
             if (!dut.access_set || !write) $fatal(1,"missing store");
             key=1; #1; clear=1; #2; clk=0; #2; clear=0; #2;
             if ($fscanf(fd,"%h %h",expected,known)!=2 ||
-                {dut.rno,dut.rso,address}!=={expected[7:0],known[7:0],15'h100})
+                {dut.rio,dut.rso,address}!=={expected[7:0],known[7:0],15'h100})
                 $fatal(1,"Reset %d",i);
         end
         $display("PASS strong/weak resolution, 256 short memory control cases and 16 warm Resets");

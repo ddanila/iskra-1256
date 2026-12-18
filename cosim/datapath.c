@@ -11,7 +11,7 @@ int main(void) {
                          .w2 = 1 + ((i >> 10) & 1)};
     iskra_byte m1 = {(uint8_t)(i * 17 + i / 75), 255};
     iskra_sources buses = {.m3=m1, .io={{3,255},{17,255},{29,255}},
-                           .rno={37,255}, .rso={59,255}};
+                           .rio={37,255}, .rso={59,255}};
     iskra_route rbus = iskra_route_bus(commands, buses);
     unsigned mux = rbus.p3_select;
     iskra_byte correction = {(i & 1) ? 0x66 : 0x60, 255};

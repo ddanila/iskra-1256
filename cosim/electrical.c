@@ -42,12 +42,12 @@ int main(void) {
     assert(iskra_machine_run(&m,100,ISKRA_ROM_SIZE)==ISKRA_MEMORY_WAIT);
     iskra_machine_reset(&m,true);
     assert(!m.state.memory.pending && !m.state.cpu_call);
-    assert(m.state.p2.rno.known==255 && m.state.p2.rso.known==255);
+    assert(m.state.p2.rio.known==255 && m.state.p2.rso.known==255);
     assert(iskra_machine_tick(&m)==ISKRA_HELD_RESET);
     iskra_machine_reset(&m,false);
-    printf("%02x %02x\n",m.state.p2.rno.value,m.state.p2.rso.value);
+    printf("%02x %02x\n",m.state.p2.rio.value,m.state.p2.rso.value);
     iskra_machine_power(&m);
-    assert(!m.state.p2.rno.known && !m.state.p2.rso.known);
+    assert(!m.state.p2.rio.known && !m.state.p2.rso.known);
   }
   return ferror(stdout);
 }

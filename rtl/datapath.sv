@@ -32,7 +32,7 @@ module direct_commands(input pk,tab,input [15:0] t,output [8:0] commands_n);
 endmodule
 
 // D25 and D26 outputs after the source commands have settled.
-module bus_route(input [8:0] n,input [7:0] m3,io1,io2,io3,rno,rso,
+module bus_route(input [8:0] n,input [7:0] m3,io1,io2,io3,rio,rso,
                  output [7:0] m4,m1,output [1:0] sel);
     wire a,b;
     nand d23a(sel[0],n[0],n[1]);
@@ -43,8 +43,8 @@ module bus_route(input [8:0] n,input [7:0] m3,io1,io2,io3,rno,rso,
     nand d23c(io_a,n[3],n[4]);
     nand d23d(io_b,n[4],n[8]);
     assign m4=io_b ? (io_a ? io3 : io2) : (io_a ? io1 : m3);
-    assign m1[3:0]=a ? rno[3:0] : b ? rso[3:0] : m4[3:0];
-    assign m1[7:4]=b ? 4'bxxxx : a ? rno[7:4] : m4[7:4];
+    assign m1[3:0]=a ? rio[3:0] : b ? rso[3:0] : m4[3:0];
+    assign m1[7:4]=b ? 4'bxxxx : a ? rio[7:4] : m4[7:4];
 endmodule
 
 // Simultaneous parallel loads at f0, IV.t2 inactive, asynchronous inputs idle.

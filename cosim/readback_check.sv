@@ -1,5 +1,5 @@
 // Fixed synthetic setup, 21 00 yields FF and clears W0. Compare two
-// hypothetical RNO consumers, followed by the real 21 01 and 2C controls.
+// hypothetical RIO consumers, followed by the real 21 01 and 2C controls.
 module readback_check;
     reg [7:0] value,expect_m1,expect_m2,expect_f,expect_acc,expect_ap;
     reg add,expect_w1,clock_pin=0;

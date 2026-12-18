@@ -26,7 +26,7 @@ static void trial(unsigned value, bool add) {
     }
   } while (result==ISKRA_BUDGET && s->edges<190);
   assert(result==ISKRA_BREAK && consumers==1 && bus.m2.known==255 && bus.f.known==255);
-  assert(s->regs.w1!=ISKRA_X && s->p2.rno.known==255 && s->p2.rno.value==255-value);
+  assert(s->regs.w1!=ISKRA_X && s->p2.rio.known==255 && s->p2.rio.value==255-value);
   assert(iskra_machine_run(&m,24,ISKRA_ROM_SIZE)==ISKRA_BUDGET);
   unsigned ap=iskra_machine_observe(&m).address;
   assert(ap==((add && (value&1)) ? 0xfd : 15));
@@ -40,7 +40,7 @@ int main(void) {
     rom[4]=i;
     assert(iskra_machine_init(&m,rom,sizeof rom,(iskra_profile){.strict_data=true,.experiment={.local_cpu_byte=true,.released_high=true}}));
     assert(iskra_machine_run(&m,190,ISKRA_ROM_SIZE)==ISKRA_NEED_READ_PATH);
-    assert(m.state.p2.rno.known==255 && m.state.p2.rno.value==255-i);
+    assert(m.state.p2.rio.known==255 && m.state.p2.rio.value==255-i);
     assert(m.state.regs.rgcm.known==255 && m.state.regs.rgcm.value==255);
     assert(m.state.regs.w0==ISKRA_LOW);
     trial(i,false);

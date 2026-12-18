@@ -14,7 +14,7 @@ int main(void) {
     rom[4]=i&1 ? 0x37 : 0x3f;
     program[0]=i&1 ? 0x22 : 0x21;
     program[1]=i*73;
-    /* Overwrite RNO at a different address before reading back. */
+    /* Overwrite RIO at a different address before reading back. */
     program[7]=i^128;
     program[3]=program[9]=i;
     for (unsigned j=0; j<(direct ? 15u : 10u); ++j)
@@ -34,13 +34,13 @@ int main(void) {
       assert(s->events==ISKRA_EV_CALL && s->cpu_call && !s->memory.answered);
       printf("%llu %03x %d %d %02x %02x ",(unsigned long long)s->edges,
              s->memory.request.address,s->memory.request.write,s->memory.request.upper,
-             s->p2.rno.value,s->p2.rno.known);
+             s->p2.rio.value,s->p2.rio.known);
       s->memory_ready=true;
       assert(iskra_machine_tick(&m)==ISKRA_PROGRESS && s->events==ISKRA_EV_ANSWER);
       assert(iskra_machine_tick(&m)==ISKRA_PROGRESS && s->events==ISKRA_EV_DROP_CALL);
       assert(s->call_withdrawn && s->memory.answered && s->read_unrouted==(pass==2));
       assert(iskra_machine_tick(&m)==ISKRA_PROGRESS && s->events==ISKRA_EV_RELEASE);
-      printf("%02x %02x\n",s->p2.rno.value,s->p2.rno.known);
+      printf("%02x %02x\n",s->p2.rio.value,s->p2.rio.known);
     }
     assert(iskra_machine_tick(&m)==ISKRA_NEED_READ_PATH);
   }

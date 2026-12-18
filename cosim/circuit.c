@@ -238,7 +238,7 @@ static void run(bool key) {
       unsigned addr=((255-s->p2.rso.value)<<8)|(255-s->address_latch.value);
       /* ACCESS_SET was withdrawn by the timeout. The command latch survives. */
       bool store=!(s->commands_n&ISKRA_RGCM_N);
-      access_event(store?8:7,addr,store ? 255-s->p2.rno.value : 0,255,255);
+      access_event(store?8:7,addr,store ? 255-s->p2.rio.value : 0,255,255);
     }
     if(ev&ISKRA_EV_IO_CALL) {
       if(s->io.command==13) previous=repeat=0;

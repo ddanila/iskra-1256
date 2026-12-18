@@ -110,15 +110,21 @@ set pulse on П3 X6:43. Strict execution now reaches this pulse.
 For 25 the candidate П4 D16.1, D14.2 and D34 term selects РгСМ
 in II.t2. П3 D25/D26 hold that command into II.t3. The high mux
 select reaches П4 D4 through X6:35 to X8:36. In the access case D4
-pin 3 selects the РгНО load via X8:6 to X4:1. The model assumes
+pin 3 selects the РгИО load via X8:6 to X4:1. The model assumes
 П6 select zero passes M2 and idle П11 passes M3 to M4. For 24 the
 select stays low and the store load is inactive.
 
 П2 D13–D16 and D9–D12 use the [К155ХЛ1 port arrangement](https://elparts.mekweb.eu/ds/%D0%9A%D0%9C155%D0%9B%D0%9D1.pdf#page=49).
 The isolated model groups two cells per package. It applies decoded
-M4 or МП loads to РгНО and РгСО independently and retains undriven
+M4 or МП loads to РгИО and РгСО independently and retains undriven
 lanes. Electrical contention, simultaneous writes to a cell and the
 generation of those selects are outside this model.
+
+3.030.002 ТО §6.7.1 and appendix 4 name these registers. РгИО is the
+регистр информации ОЗУ (RAM data register, `rio` in both models) and
+РгСО the регистр страниц ОЗУ (RAM page register, `rso`). The 3.055.147
+label above D13 reads РГИО. Earlier revisions of these notes misread
+the slanted И as Н and wrote РгНО and RNO.
 
 ### Direct byte address candidate
 
@@ -170,7 +176,7 @@ the corresponding known mask only on an authorized store answer.
 `make memory-diff` supplies synthetic ROMs and both address configurations
 to C and HDL. The explicit cases include partial masks. The direct cases
 load RSO through 37 or 3F. Each stores the accumulator, overwrites
-РгНО at another address and reads the first location. The HDL advances
+РгИО at another address and reads the first location. The HDL advances
 its own CPU to the access strobe, then drives the П2 and П1 models
 through call, wait, answer, call withdrawal and answer release.
 The CPU samples read data on withdrawal while the reply is valid.
@@ -184,12 +190,12 @@ the read consumer before extending strict execution beyond that boundary.
 24 8A for all 256 values using ROM-loaded RSO and the local CPU
 byte hypothesis. The second 21 00 establishes raw accumulator FF and W0 low.
 The baseline stops at NEED_READ_PATH. Two fresh machines run from
-power with an experimental RNO consumer. One service step after
-release, each routes RNO through M1 and M2 and clocks the result
+power with an experimental RIO consumer. One service step after
+release, each routes RIO through M1 and M2 and clocks the result
 into the accumulator with II.t1 disabled.
 With both arithmetic commands idle the ALU selects C in logic mode,
-giving FF regardless of RNO. Asserting plus selects arithmetic 9 and
-passes RNO for this particular accumulator and carry. The following
+giving FF regardless of RIO. Asserting plus selects arithmetic 9 and
+passes RIO for this particular accumulator and carry. The following
 21 01 and 2C FD take zero and 128 transfers respectively. The HDL
 checks both pulses independently. An exhaustive sweep over both raw
 bytes, W0 and both candidate pulses checks 262144 combinations.
@@ -233,7 +239,7 @@ For the local byte trial the high П3 mux selector runs from D25 Q2
 through D8.2 to D5 M22. D21 supplies the write trigger on X6:38
 to X4:39. The modeled access samples that selector on the access
 strobe. With idle competing inputs F0 and 24 read, and 25 writes.
-The П2 RNO low port carries the byte for either lane. This assumes
+The П2 RIO low port carries the byte for either lane. This assumes
 an inactive upper data port and no DMA. The separate 8/16 command
 in manual §7 has no verified generator here. In particular the
 П5 D33 ML and ST lines alone cannot establish its level. The
@@ -242,4 +248,4 @@ experiment rejects a mixture of the local model and external pins.
 Confirm D5 port timing against X6:29 to X4:29, call X6:20 to
 X4:28 and reply X4:10 to X6:12. Establish the timing of П5 D34
 pin 8, X9:37 to X5:37, relative to the register clock before
-promoting either RNO consumer to strict execution.
+promoting either RIO consumer to strict execution.

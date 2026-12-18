@@ -94,7 +94,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire store_rgcm_n;
     nand store_driver(store_rgcm_n,~d1[5],t[5]);
     reg [8:0] commands_n;
-    reg [7:0] rno,rso;
+    reg [7:0] rio,rso;
     reg rso_n,tgr_n,previous_t2;
     reg [7:0] address_latch;
     wire [7:0] latch_input;
@@ -147,7 +147,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
         if (clear) begin
             sampled <= 0;
             commands_n <= 9'h1ff;
-            if (!reset_key) {rso,rno} <= 'x;
+            if (!reset_key) {rso,rio} <= 'x;
             {ao_n,acc,w0,w1,w2} <= 'x;
             prev_literal_t1 <= 0;
         end else begin
@@ -159,8 +159,8 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             if (!rso_load_n) rso <= m4;
             else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rso <= 'x;
             // D4 input on the group Я access is P3 select bit 1.
-            if (access_set && p3_sel[1]) rno <= m4;
-            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rno <= 'x;
+            if (access_set && p3_sel[1]) rio <= m4;
+            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rio <= 'x;
             sampled <= operand & literal & m_cm;
             if (operand & literal & m_cm) begin
                 saved_m2 <= m2;

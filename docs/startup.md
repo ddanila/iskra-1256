@@ -67,7 +67,7 @@ The following interpretations remain exclusive to the new experiment.
   The upper pins are assumed high. The same open-input assumption
   applies to unresolved select 4 and 5 inputs. The short and B groups
   share the CPU byte handshake with direction from the source mux.
-- F8–FF and B8–BF first read the pointer using select 5. RNO feeds
+- F8–FF and B8–BF first read the pointer using select 5. RIO feeds
   AO at II.t1. D34.2 enables the RSO page for the second exchange.
   The read consumer uses addition. Only the page action of 31/39
   is modeled. Other data effects of these instructions remain open.

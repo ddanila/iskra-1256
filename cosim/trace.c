@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
   }
   unsigned budget = argc > 1 ? number(argv[1], 10000000) : 4096;
   unsigned stop = argc > 2 ? number(argv[2], ISKRA_ROM_SIZE) : ISKRA_ROM_SIZE;
-  puts("reset,x1_30,edge,clk,q1,q2,phase,period,request,address,data,valid,rgm,events,sp,usp,written,top,sample,m2,mode,f,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rno,rno_mask,rso,rso_mask,rso_enable,source,direct_amp_n,direct_amp_mask,direct_upper_n,drive,active_n,active_mask,write_pin,wide_n,resolved_n,resolved_mask,k_m4,k_mask,status");
+  puts("reset,x1_30,edge,clk,q1,q2,phase,period,request,address,data,valid,rgm,events,sp,usp,written,top,sample,m2,mode,f,known,w0,w1,w2,ao_n,ao_mask,acc,acc_mask,rio,rio_mask,rso,rso_mask,rso_enable,source,direct_amp_n,direct_amp_mask,direct_upper_n,drive,active_n,active_mask,write_pin,wide_n,resolved_n,resolved_mask,k_m4,k_mask,status");
   for (int id = 0; id < 4; ++id) {
     iskra_machine m;
     iskra_profile profile = {.x1_30_low = id & 2, .strict_data = argc > 3 && number(argv[3], 1)};
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
              s.sampled, s.sample.m2.value, s.sample.select | (s.sample.logic << 4),
              s.sample.f.value, s.sample.f.known, s.regs.w0, s.regs.w1, s.regs.w2,
              s.ao_n.value, s.ao_n.known, s.regs.rgcm.value, s.regs.rgcm.known,
-             s.p2.rno.value, s.p2.rno.known, s.p2.rso.value, s.p2.rso.known, s.rso_enable,
+             s.p2.rio.value, s.p2.rio.known, s.p2.rso.value, s.p2.rso.known, s.rso_enable,
              (s.events & ISKRA_EV_ACCESS_SET) ?
                iskra_route_bus(s.commands_n, (iskra_sources){0}).p3_select : 0,
              pins.amp_n.data, pins.amp_n.known, pins.upper_n,
