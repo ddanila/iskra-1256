@@ -245,7 +245,9 @@ def review(d, index):
         if (
             pc not in d["entries"]
             and pc not in UNKNOWN[image]
-            and source.startswith((".iskra", ".bosgi", ".byte", ".nibbles", ".fill"))
+            and source.startswith(
+                (".iskra", ".bosgi", ".byte", ".nibbles", ".bcd", ".fill")
+            )
             and not rec
         ):
             level = "data"

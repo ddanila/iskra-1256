@@ -2,6 +2,7 @@
 ; Packed arithmetic selectors, function evaluation and saved registers
 ; ====================================================================
 
+; Focus · Math selectors · Read high and low nibbles in the order selected by B5.
 .org $3900
 ; Two selectors per byte. Bytes $3923–$39EF match trainer $0126–$01F2.
 math_selectors:
@@ -56,12 +57,12 @@ read_math_nibble:
     RET                       ; 39FE ВВ
     .byte $00                 ; 39FF unclassified
 
+; Focus · Math workspace · Trace output settings across the helper calls.
 .org $3A00
     .byte $58, $5E, $68, $A5, $A5, $A5, $00, $A5 ; 3A00 lookup
     .byte $26, $23, $27, $90, $12, $1C, $7E ; 3A08 lookup
     .byte $00                 ; 3A0F unclassified
 
-; Recorded calls · changed on return A1, A4, B2, B4, BE
 load_output_setting:
     ADD [output_setting]      ; 3A10 +Я
     ST B4                     ; 3A12 ↑В
@@ -80,7 +81,6 @@ load_output_setting:
     ST [$56]                  ; 3A23 ↑Я
     RET                       ; 3A25 ВВ
 
-; Recorded calls · read before write B1, B4
 invoke_load_88_into_bf:
     BANK                      ; 3A26 УСП
     CALL load_88_into_bf      ; 3A27 ПВ
@@ -106,7 +106,6 @@ save_b4_then_add_b4:
     JMP .add_b4               ; 3A3B БП ?
 
 ; observed · Add mask $0A before writing the workspace byte
-; Recorded calls · changed on return A1, A3, A5, B4
 store_workspace_control:
     CALL translation_add_workspace_offset ; 3A3D ПВ
     ORI $0A                   ; 3A3F ∨
@@ -116,7 +115,6 @@ store_workspace_control:
     CALL translation_add_workspace_offset ; 3A47 ПВ
     RET                       ; 3A49 ВВ
 
-; Recorded calls · read before write A6, B1, B3, B4, BD
 begin_load_08_into_bf:
     CALL load_08_into_bf      ; 3A4A ПВ
     BANK                      ; 3A4C УСП
@@ -129,7 +127,6 @@ begin_load_08_into_bf:
     CALL copy_translation_argument ; 3A55 ПВ
 
 ; observed · Read through BE and the offset at $78
-; Recorded calls · read before write BE · changed on return A1, A5
 read_workspace_byte:
     ADD [workspace_offset]    ; 3A57 +Я
     ST A1                     ; 3A59 ↑А
@@ -139,7 +136,6 @@ read_workspace_byte:
     ADD [A1]                  ; 3A5E +(А)
 
 ; observed · Save A5 and decrement BE:A1 with borrow
-; Recorded calls · read before write A1 · changed on return A1, A5
 retreat_workspace_pointer:
     ST A5                     ; 3A5F ↑А
     PAGE                      ; 3A60 УСМ
@@ -156,7 +152,6 @@ retreat_workspace_pointer:
 finish_retreat_workspace_pointer:
     RET                       ; 3A6A ВВ
 
-; catalog-manual-49 · first entry from $1D5A with ACC $00
 scientific_add_low_a5:
     ADD.L A5                  ; 3A6B +МА
     SUB.L A3                  ; 3A6C −МА
@@ -167,7 +162,6 @@ scientific_add_low_a5:
     ST B5                     ; 3A71 ↑В
     CALL lookup_digit_control ; 3A72 ПВ
 
-; catalog-manual-49 · first entry from $3DFE with ACC $00
 mask_pending_lines_with_01:
     ADD [pending_lines]       ; 3A74 +Я
     ANDI $01                  ; 3A76 ∧
@@ -208,9 +202,8 @@ mask_pending_lines_with_01:
     ANDI sign_bit             ; 3AA9 ∧
     BW1 begin_select_page_and_st_via_a0 ; 3AAB УП1
     ADDI $0E                  ; 3AAD +С ?
-    CALL add_35_into_a1       ; 3AAF ПВ ?
+    CALL bias_long_column_index ; 3AAF ПВ ?
 
-; catalog-bega · first entry from $3BE0 with ACC $00
 scientific_set_bits_c0:
     ORI $C0                   ; 3AB1 ∨
     BANK                      ; 3AB3 УСП
@@ -268,7 +261,6 @@ increase_a5_by_2:
     ADDK 1                    ; 3AE9 +К ?
     CALL store_high_digit_and_step ; 3AEA ПВ ?
 
-; catalog-manual-errors · first entry from $3BFB with ACC $00
 invoke_subtract_b1_from_10:
     BANK                      ; 3AEC УСП
     CALL subtract_b1_from_10  ; 3AED ПВ
@@ -289,6 +281,7 @@ begin_select_page_and_st_via_a0:
     CALL set_statement_marker ; 3AFD ПВ ?
     .byte $00                 ; 3AFF unclassified
 
+; Focus · Math control · Follow the digit lookup through the selected continuation.
 .org $3B00
     .byte $07, $17, $07, $10, $11, $13, $13, $12 ; 3B00 lookup
     .byte $0C, $1C, $08, $00, $00, $10, $00 ; 3B08 lookup
@@ -349,7 +342,6 @@ lookup_digit_control:
     ST [position_low]         ; 3B4E ↑Я
     ST [pending_lines]        ; 3B50 ↑Я
 
-; catalog-manual-49 · first entry from $3B50 with ACC $00
 scientific_lookup_by_b5:
     CALL read_math_nibble     ; 3B52 ПВ
     ST.L A5                   ; 3B54 ↑МА
@@ -372,15 +364,12 @@ scientific_lookup_by_b5:
     .byte lo(scientific_add_1) ; 3B68 dispatch offset
     .byte lo(scientific_add_1) ; 3B69 dispatch offset
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 scientific_add_1:
     ADDK 1                    ; 3B6A +К
 
-; catalog-manual-49 · first entry from $3E5F with ACC $00
 test_a3_low:
     ST.L A3                   ; 3B6B ↑МА
 
-; catalog-manual-49 · first entry from $3B6B with ACC $00
 invoke_begin_long_clear:
     BANK                      ; 3B6C УСП
     CALL begin_long_clear     ; 3B6D ПВ
@@ -403,26 +392,21 @@ invoke_begin_long_clear:
     .byte lo(invoke_begin_long_clear) ; 3B81 dispatch offset
     .byte lo(begin_invoke_subtract_b1_from_10) ; 3B82 dispatch offset
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 select_page_and_st_via_a0:
     PAGE                      ; 3B83 УСМ
     ST [A0]                   ; 3B84 ↑(А)
     ADDI $40                  ; 3B85 +С
     JMP scientific_store_b3   ; 3B87 БП
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 add_9_via_ladder:
     ADDK 2                    ; 3B89 +К
 
-; catalog-manual-49 · first entry from $3B89 with ACC $02
 add_7_via_ladder:
     ADDK 2                    ; 3B8A +К
 
-; catalog-manual-49 · first entry from $3B8A with ACC $04
 add_5_via_ladder:
     ADDK 2                    ; 3B8B +К
 
-; catalog-manual-49 · first entry from $3B8B with ACC $06
 add_3_via_ladder:
     ADDK 2                    ; 3B8C +К
 
@@ -432,7 +416,6 @@ store_high_digit_and_step:
     ST.H [A0]                 ; 3B8E ↑С(А)
     SUB.L A3                  ; 3B8F −МА
 
-; catalog-manual-49 · first entry from $3B87 with ACC $40
 scientific_store_b3:
     ST B3                     ; 3B90 ↑В
     ST.L [A0]                 ; 3B91 ↑М(А)
@@ -456,13 +439,11 @@ repeat_add_l_a5:
     .byte lo(set_decimal_control_flags) ; 3BA3 possible offset for $3B96
     .byte lo(set_decimal_control_flags) ; 3BA4 dispatch offset
 
-; catalog-manual-49 · first entry from $15F8 with ACC $00
 invoke_copy_b3_and_reset_index:
     BANK                      ; 3BA5 УСП
     CALL copy_b3_and_reset_index ; 3BA6 ПВ
     JMP scientific_lookup_by_b5 ; 3BA8 БП
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 ; Dispatch $3B71 index $07
 check_b5_threshold:
     SUB B5                    ; 3BAA −В
@@ -470,7 +451,6 @@ check_b5_threshold:
     BW2 subtract_b1_from_07   ; 3BAD УП2
     JMP resume_ori_09         ; 3BAF БП ?
 
-; catalog-manual-49 · first entry from $3AF9 with ACC $00
 decrement_pending_lines:
     ADD [pending_lines]       ; 3BB1 +Я
     SUBK.ST 1                 ; 3BB3 −К↑
@@ -484,7 +464,6 @@ resume_ori_09:
     ORI $09                   ; 3BBA ∨
     SUB B1                    ; 3BBC −В
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 subtract_b1_from_08:
     ADDI $08                  ; 3BBD +С
     SUB B1                    ; 3BBF −В
@@ -510,12 +489,10 @@ subtract_b1_from_07:
     PAGE                      ; 3BD3 УСМ
     JMP repeat_add_l_a5       ; 3BD4 БП
 
-; catalog-manual-49 · first entry from $1512 with ACC $00
 ; Dispatch $1512 index $01
 subtract_b4_from_result:
     CALL scientific_subtract_b4 ; 3BD6 ПВ
 
-; catalog-manual-49 · first entry from $1512 with ACC $00
 ; Dispatch $1512 index $02
 test_result_b4:
     CALL scientific_test_b4   ; 3BD8 ПВ
@@ -525,81 +502,66 @@ process_binary_result:
     BANK                      ; 3BDA УСП
     CALL subtract_b7_from_b6  ; 3BDB ПВ
 
-; catalog-workbook-fit · first entry from $1512 with ACC $00
 invoke_load_a4_into_b3:
     BANK                      ; 3BDD УСП
     CALL load_a4_into_b3      ; 3BDE ПВ
 
-; catalog-bega · first entry from $1512 with ACC $00
 ; Dispatch $1512 index $06
 set_result_control_bits:
     CALL scientific_set_bits_c0 ; 3BE0 ПВ
 
-; catalog-manual-49 · first entry from $1512 with ACC $00
 invoke_reload_power_operand:
     BANK                      ; 3BE2 УСП
     CALL reload_power_operand ; 3BE3 ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 ; Dispatch $3B5F index $01
 adjust_and_lookup_result:
     CALL scientific_add_bb    ; 3BE5 ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 begin_load_bb_into_a2:
     CALL load_bb_into_a2      ; 3BE7 ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 begin_lookup_by_b5_into_a1:
-    CALL lookup_by_b5_into_a1 ; 3BE9 ПВ
+    CALL select_math_column   ; 3BE9 ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 begin_lookup_by_b5_and_dispatch:
     CALL lookup_by_b5_and_dispatch ; 3BEB ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 ; Dispatch $3B5F index $05
 test_a7_before_translation:
     CALL scientific_test_a7   ; 3BED ПВ
 
-; catalog-manual-49 · first entry from $3B5F with ACC $00
 ; Dispatch $3B5F index $06
 translate_result_twice:
     CALL scientific_set_bits_7e ; 3BEF ПВ
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 translate_b5_twice_then_lookup_by_a4:
     CALL translate_b5_twice   ; 3BF1 ПВ
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 begin_lookup_by_a4:
     CALL lookup_by_a4         ; 3BF3 ПВ
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 ; Dispatch $3B71 index $0B
 prepare_result_table_index:
     CALL store_adjusted_b5_in_a7 ; 3BF5 ПВ
 
-; catalog-manual-49 · first entry from $3B71 with ACC $00
 begin_lookup_by_b5_then_increment_a4:
     CALL begin_lookup_by_b5   ; 3BF7 ПВ
 
-; catalog-manual-numbers · first entry from $3B71 with ACC $00
 begin_increment_a4:
     CALL increment_a4         ; 3BF9 ПВ
 
-; catalog-manual-errors · first entry from $3B71 with ACC $00
 begin_invoke_subtract_b1_from_10:
     CALL invoke_subtract_b1_from_10 ; 3BFB ПВ
     CALL set_statement_marker ; 3BFD ПВ ?
     .byte $00                 ; 3BFF unclassified
 
+; Focus · Column setup · Choose a row stride and a starting offset for the math copy.
 .org $3C00
     .byte $00, $08, $16, $0C, $1A, $32, $D5, $F9 ; 3C00 lookup
     .byte $2B                 ; 3C08 lookup
 
 ; observed · Read successive bytes backwards through BB:A2
-; Recorded calls · read before write A2, BB
 read_destination_descriptor:
     CALL retreat_destination_pointer ; 3C09 ПВ
     ADD [A2]                  ; 3C0B +(А)
@@ -630,7 +592,6 @@ read_destination_descriptor:
     ST B4                     ; 3C2F ↑В
     RET                       ; 3C30 ВВ
 
-; catalog-manual-49 · first entry from $3EF6 with ACC $00
 invoke_mask_b2_with_80:
     BANK                      ; 3C31 УСП
     CALL mask_b2_with_80      ; 3C32 ПВ
@@ -649,7 +610,6 @@ invoke_mask_b2_with_80:
     SUB [A0]                  ; 3C43 −(А)
     BW2 resume_ori_80         ; 3C44 УП2
 
-; catalog-manual-49 · first entry from $3C44 with ACC $00
 scientific_set_bits_7e:
     ORI $7E                   ; 3C46 ∨
     SUB B2                    ; 3C48 −В
@@ -671,9 +631,8 @@ addi_07:
 translate_b5_twice:
     CALL read_math_nibble     ; 3C55 ПВ
     TABLE                     ; 3C57 ТАБ
-    JMP add_a6_into_a6        ; 3C58 БП
+    JMP advance_math_selector ; 3C58 БП
 
-; catalog-manual-49 · first entry from $3BD8 with ACC $00
 scientific_test_b4:
     SUB B4                    ; 3C5A −В
     BNW1 begin_select_math_digit ; 3C5B УП0
@@ -682,7 +641,7 @@ scientific_test_b4:
     ST B2                     ; 3C60 ↑В
     ADDK 1                    ; 3C61 +К
 
-add_a6_into_a6:
+advance_math_selector:
     ADD A6                    ; 3C62 +А
     ST A6                     ; 3C63 ↑А
     ADD A6                    ; 3C64 +А
@@ -695,13 +654,14 @@ add_a6_into_a6:
     BW2 resume_select_page_and_st_via_a0 ; 3C6D УП2
     ADDI $E0                  ; 3C6F +С
     ADD A1                    ; 3C71 +А
-    BW2 resume_ori_0b         ; 3C72 УП2
+    BW2 select_long_column    ; 3C72 УП2
 
-repeat_ori_1d:
-    ORI $1D                   ; 3C74 ∨
+; Select a two-byte column. A2 holds the distance between successive reads.
+select_short_column:
+    ORI short_row_width       ; 3C74 ∨
     ST A2                     ; 3C76 ↑А
 
-scientific_addk_1:
+prepare_column_copy:
     ADDK 1                    ; 3C77 +К
     ST B4                     ; 3C78 ↑В
     BANK                      ; 3C79 УСП
@@ -710,27 +670,25 @@ scientific_addk_1:
     ADDK 3                    ; 3C7E +К ?
     ST.L A5                   ; 3C7F ↑МА ?
 
-; catalog-manual-49 · first entry from $3BE9 with ACC $00
-lookup_by_b5_into_a1:
+select_math_column:
     CALL read_math_nibble     ; 3C80 ПВ
     ST A1                     ; 3C82 ↑А
     ADD A1                    ; 3C83 +А
     ADDK 4                    ; 3C84 +К
-    BNW1 repeat_ori_1d        ; 3C85 УП0
+    BNW1 select_short_column  ; 3C85 УП0
     ADD A1                    ; 3C87 +А
 
-; catalog-manual-49 · first entry from $3C87 with ACC $0D
-add_35_into_a1:
-    ADDI $35                  ; 3C88 +С
+bias_long_column_index:
+    ADDI long_selector_bias   ; 3C88 +С
     ST A1                     ; 3C8A ↑А
 
-resume_ori_0b:
-    ORI $0B                   ; 3C8B ∨
+; Eight bytes descend through RAM. The common tail adds one to the bias.
+select_long_column:
+    ORI long_row_width        ; 3C8B ∨
     ST A2                     ; 3C8D ↑А
     ORI $06                   ; 3C8E ∨
-    JMP scientific_addk_1     ; 3C90 БП
+    JMP prepare_column_copy   ; 3C90 БП
 
-; catalog-manual-shift · first entry from $1FF6 with ACC $00
 reset_expression_default:
     ADD [expression_default]  ; 3C92 +Я
     ST [expression_cell]      ; 3C94 ↑Я
@@ -820,7 +778,6 @@ resume_select_page_and_st_via_a0:
     CALL select_page_and_st_via_a0 ; 3CEF ПВ
 
 ; observed · Set the high nibble of A3 and clear $66 before reading input
-; Recorded calls · changed on return A0, A3, A5, A7, BD
 select_prompt_input:
     ADDK 1                    ; 3CF1 +К
     ST.H A3                   ; 3CF2 ↑СА
@@ -829,7 +786,6 @@ select_prompt_input:
     CALL acknowledge_and_count_keys ; 3CF6 ПВ
     RET                       ; 3CF8 ВВ
 
-; Recorded calls · read before write A0
 initialize_editor_setting:
     ADD A0                    ; 3CF9 +А
     ST [editor_setting]       ; 3CFA ↑Я
@@ -837,33 +793,30 @@ initialize_editor_setting:
     ST [input_counter]        ; 3CFD ↑Я
     RET                       ; 3CFF ВВ
 
+; Focus · Math constants · Advance A1 by A2 while the destination A0 retreats.
 .org $3D00
-; The same 146 arithmetic bytes occur at П7 $3D00 and trainer $0500.
-; A1 selects a byte for copying through A0. The coefficient boundaries are open.
+; Shared with trainer $0500. A1 selects the first byte. A2 advances one row.
+; Short form reads two bytes 29 apart. Their scale and signs remain open.
 math_copy_table:
-    .byte $10, $12, $50, $40, $16, $60, $10, $10 ; 3D00 lookup
-    .byte $58, $11, $17, $23, $26, $52, $78, $13 ; 3D08 lookup
-    .byte $23, $42, $75, $13, $41, $76, $17, $31 ; 3D10 lookup
-    .byte $56, $10, $26, $57  ; 3D18 lookup
-    .byte $10                 ; 3D1C unclassified
-    .byte $09, $07, $07, $08, $09, $09, $0A, $06 ; 3D1D lookup
-    .byte $07, $68, $38, $18, $27, $37, $67, $48 ; 3D25 lookup
-    .byte $98, $58, $48, $27, $47, $77, $98, $88 ; 3D2D lookup
-    .byte $38, $09, $87, $77  ; 3D35 lookup
-    .byte $08                 ; 3D39 unclassified
-    .byte $29, $87, $14, $20, $13, $39, $65, $20 ; 3D3A lookup
-    .byte $23, $31, $15, $26, $12, $46, $20, $12 ; 3D42 lookup
-    .byte $25, $42, $62, $02, $41, $70, $69, $93 ; 3D4A lookup
-    .byte $91, $22, $41, $16, $92, $64, $58, $59 ; 3D52 lookup
-    .byte $79, $61, $36, $89, $21, $26, $78, $62 ; 3D5A lookup
-    .byte $80, $50, $26, $63, $39, $59, $82, $82 ; 3D62 lookup
-    .byte $05, $10, $76, $62, $92, $53, $26, $62 ; 3D6A lookup
-    .byte $43, $93, $01, $09, $48, $45, $47, $99 ; 3D72 lookup
-    .byte $58, $79, $82, $41, $63, $98, $81, $34 ; 3D7A lookup
-    .byte $88, $09, $40, $97, $49, $07, $97, $38 ; 3D82 lookup
-    .byte $78, $77, $77, $67, $6D, $58, $98, $08 ; 3D8A lookup
+    .nibbles "10 12 50 40 16 60 10 10 58 11"     ; 3D00 short row
+    .nibbles "17 23 26 52 78 13 23 42 75 13"     ; 3D0A short row
+    .nibbles "41 76 17 31 56 10 26 57 10"        ; 3D14 short row
+    .nibbles "09 07 07 08 09 09 0A 06 07 68"     ; 3D1D short row
+    .nibbles "38 18 27 37 67 48 98 58 48 27"     ; 3D27 short row
+    .nibbles "47 77 98 88 38 09 87 77 08"        ; 3D31 short row
+; Long form reads DOWN one column. The last three columns match
+; ln(10) 2.302585092994058, π 3.141592653589798, π/2 1.570796326794908.
+; The first eight columns still need interpretation. Preserve the final D.
+;             3A 3B 3C 3D 3E 3F 40 41 42 43 44  (starting offset)
+    .bcd "29 87 14 20 13 39 65 20 23 31 15"      ; 3D3A long row
+    .bcd "26 12 46 20 12 25 42 62 02 41 70"      ; 3D45 long row
+    .bcd "69 93 91 22 41 16 92 64 58 59 79"      ; 3D50 long row
+    .bcd "61 36 89 21 26 78 62 80 50 26 63"      ; 3D5B long row
+    .bcd "39 59 82 82 05 10 76 62 92 53 26"      ; 3D66 long row
+    .bcd "62 43 93 01 09 48 45 47 99 58 79"      ; 3D71 long row
+    .bcd "82 41 63 98 81 34 88 09 40 97 49"      ; 3D7C long row
+    .nibbles "07 97 38 78 77 77 67 6D 58 98 08"  ; 3D87 long row
 
-; Recorded calls · read before write BA, BC · changed on return A7, BD
 load_bc_into_a7:
     ADD BC                    ; 3D92 +В
     ST A7                     ; 3D93 ↑А
@@ -874,7 +827,6 @@ load_bc_into_a7:
     RET                       ; 3D99 ВВ
 
 ; observed · Save A7 and BD before falling through to save A2 and B3
-; Recorded calls · read before write A2, A7, B3, BD
 save_cursor_and_registers:
     ADD A7                    ; 3D9A +А
     ST [workspace_offset]     ; 3D9B ↑Я
@@ -891,7 +843,6 @@ save_a2_b3:
     RET                       ; 3DA6 ВВ
 
 ; observed · Restore A7 and BD before falling through to restore A2 and B3
-; Recorded calls · changed on return A2, A7, B3, BD
 restore_cursor_and_registers:
     ADD [workspace_offset]    ; 3DA7 +Я
     ST A7                     ; 3DA9 ↑А
@@ -908,29 +859,34 @@ restore_a2_b3:
     RET                       ; 3DB3 ВВ
 
 ; Step down through RAM. Advance the table index by A2 before the next copy.
+.scope
+.reg destination, A0
+.reg column_index, A1
+.reg row_stride, A2
+.reg stop_bias, B4
 retreat_math_destination:
-    ADD A0                    ; 3DB4 +А
+    ADD destination           ; 3DB4 +А
     SUBK.ST 1                 ; 3DB5 −К↑
-    ADD A2                    ; 3DB6 +А
-    ADD A1                    ; 3DB7 +А
-    ST A1                     ; 3DB8 ↑А
+    ADD row_stride            ; 3DB6 +А
+    ADD column_index          ; 3DB7 +А
+    ST column_index           ; 3DB8 ↑А
 
 ; A1 indexes the shared arithmetic bytes on page $3D. Store through A0.
 ; Repeat when the sum sets W1. See trainer $05E5 for the matching transfer.
 copy_math_table_byte:
     PAGE                      ; 3DB9 УСМ
-    ADD A1                    ; 3DBA +А
+    ADD column_index          ; 3DBA +А
     TABLE                     ; 3DBB ТАБ
-    ST [A0]                   ; 3DBC ↑(А)
-    ADD A0                    ; 3DBD +А
-    ADD B4                    ; 3DBE +В
+    ST [destination]          ; 3DBC ↑(А)
+    ADD destination           ; 3DBD +А
+    ADD stop_bias             ; 3DBE +В
     BW1 retreat_math_destination ; 3DBF УП1
+.endscope
     ORI $F8                   ; 3DC1 ∨
     ADD.L [A0]                ; 3DC3 +М(А)
     ANDI magnitude_mask       ; 3DC4 ∧
     CALL scientific_store_b3  ; 3DC6 ПВ
 
-; catalog-manual-49 · first entry from $3BF5 with ACC $00
 store_adjusted_b5_in_a7:
     ADD B5                    ; 3DC8 +В
     ADDK 1                    ; 3DC9 +К
@@ -938,7 +894,6 @@ store_adjusted_b5_in_a7:
     ADD.H A4                  ; 3DCB +СА
     ST.H A5                   ; 3DCC ↑СА
 
-; catalog-manual-49 · first entry from $3EF4 with ACC $00
 begin_lookup_by_b5:
     CALL read_math_nibble     ; 3DCD ПВ
     ST.H A1                   ; 3DCF ↑СА
@@ -951,7 +906,6 @@ begin_lookup_by_b5:
     BW1 begin_invoke_begin_long_clear ; 3DD7 УП1
     CALL select_math_digit    ; 3DD9 ПВ
 
-; catalog-manual-numbers · first entry from $3BF9 with ACC $00
 increment_a4:
     ADD A4                    ; 3DDB +А
     ADDK.ST 1                 ; 3DDC +К↑
@@ -959,7 +913,6 @@ increment_a4:
 begin_invoke_begin_long_clear:
     CALL invoke_begin_long_clear ; 3DDD ПВ
 
-; catalog-manual-49 · first entry from $3BED with ACC $00
 scientific_test_a7:
     SUB A7                    ; 3DDF −А
     BW2 .mask_pending_lines_with_01 ; 3DE0 УП2
@@ -992,6 +945,7 @@ scientific_test_a7:
 .mask_pending_lines_with_01:
     CALL mask_pending_lines_with_01 ; 3DFE ПВ
 
+; Focus · Window comparison · Check the adjusted cursor against the window page.
 .org $3E00
     .byte $C6, $C7, $7D, $C1, $0B, $0B, $0B, $10 ; 3E00 lookup
     .byte $49                 ; 3E08 lookup
@@ -1003,7 +957,6 @@ scientific_test_a7:
     .byte $7D, $7B            ; 3E17 lookup
     .byte $D1, $D2            ; 3E19 unclassified
 
-; Recorded calls · read before write BA, BC · changed on return A7, BD
 store_adjusted_bc_in_a7:
     ADD BC                    ; 3E1B +В
     ADDI $DE                  ; 3E1C +С
@@ -1015,7 +968,6 @@ store_adjusted_bc_in_a7:
     ADD BA                    ; 3E22 +В
     ST BD                     ; 3E23 ↑В
 
-; probe-tape-load · first entry from $3E23 with ACC $00
 compare_window_page_to_cursor:
     ADD [window_page]         ; 3E24 +Я
     SUB BD                    ; 3E26 −В
@@ -1033,7 +985,6 @@ compare_window_page_to_cursor:
 .done:
     RET                       ; 3E31 ВВ
 
-; catalog-factory-01 · first entry from $3E6A with ACC $00
 mask_b2_with_40:
     ADD B2                    ; 3E32 +В
     ANDI $40                  ; 3E33 ∧
@@ -1042,7 +993,6 @@ mask_b2_with_40:
     ANDI magnitude_mask       ; 3E38 ∧ ?
     BNW1 resume_invoke_subtract_b1_from_10 ; 3E3A УП0 ?
 
-; catalog-factory-01 · first entry from $3E35 with ACC $00
 mask_b2_with_7f:
     ADD B2                    ; 3E3C +В
     ANDI magnitude_mask       ; 3E3D ∧
@@ -1054,7 +1004,6 @@ mask_b2_with_7f:
     ADDI $39                  ; 3E46 +С
     BW2 begin_mask_pending_lines_with_01 ; 3E48 УП2
 
-; catalog-manual-49 · first entry from $3BE5 with ACC $00
 scientific_add_bb:
     ADD BB                    ; 3E4A +В
     ST A2                     ; 3E4B ↑А
@@ -1065,7 +1014,6 @@ scientific_add_bb:
     CALL decimal_store_a1     ; 3E51 ПВ
     JMP select_math_digit     ; 3E53 БП
 
-; catalog-manual-49 · first entry from $3AE2 with ACC $00
 load_bb_into_a2:
     ADD BB                    ; 3E55 +В
     ST A2                     ; 3E56 ↑А
@@ -1080,7 +1028,6 @@ select_math_digit:
     ST.L A5                   ; 3E5E ↑МА
     CALL test_a3_low          ; 3E5F ПВ
 
-; catalog-manual-49 · first entry from $3BD6 with ACC $00
 scientific_subtract_b4:
     SUB B4                    ; 3E61 −В
     BW2 resume_begin_lookup_by_b5 ; 3E62 УП2
@@ -1088,7 +1035,6 @@ scientific_subtract_b4:
     ADDK.ST 1                 ; 3E65 +К↑
     JMP select_math_digit     ; 3E66 БП
 
-; catalog-manual-49 · first entry from $3BEB with ACC $00
 lookup_by_b5_and_dispatch:
     CALL read_math_nibble     ; 3E68 ПВ
     DISPATCH $3E              ; 3E6A ПК
@@ -1135,7 +1081,6 @@ square_root_path:
     ST B2                     ; 3E94 ↑В
     JMP load_bb_into_a2       ; 3E95 БП
 
-; catalog-manual-49 · first entry from $3E6A with ACC $00
 invoke_begin_digit_clear:
     BANK                      ; 3E97 УСП
     CALL begin_digit_clear    ; 3E98 ПВ
@@ -1162,7 +1107,6 @@ invoke_begin_digit_clear:
     BW2 lookup_by_a4          ; 3EB4 УП2
     ADD.L A4                  ; 3EB6 +МА ?
 
-; catalog-manual-49 · first entry from $3BF3 with ACC $00
 lookup_by_a4:
     ADD A4                    ; 3EB7 +А
     TABLE                     ; 3EB8 ТАБ
@@ -1181,7 +1125,6 @@ resume_st_be:
     ST BE                     ; 3EC3 ↑В
     JMP select_math_digit     ; 3EC4 БП
 
-; catalog-manual-49 · first entry from $3E6A with ACC $00
 sum_b2_and_be:
     ADD B2                    ; 3EC6 +В
     ADD BE                    ; 3EC7 +В
@@ -1192,7 +1135,6 @@ save_b2_then_scientific_lookup_by_b5:
     ST B2                     ; 3ECC ↑В
     CALL scientific_lookup_by_b5 ; 3ECD ПВ
 
-; catalog-manual-49 · first entry from $3E6A with ACC $00
 mask_be_with_80:
     ADD BE                    ; 3ECF +В
     ANDI sign_bit             ; 3ED0 ∧
@@ -1235,7 +1177,6 @@ begin_mask_pending_lines_with_01:
 resume_begin_lookup_by_b5:
     CALL begin_lookup_by_b5   ; 3EF4 ПВ
 
-; catalog-manual-49 · first entry from $3E6A with ACC $00
 begin_invoke_mask_b2_with_80:
     CALL invoke_mask_b2_with_80 ; 3EF6 ПВ
 
@@ -1244,7 +1185,6 @@ power_path:
     CALL save_power_sign      ; 3EF8 ПВ
     CALL scientific_store_pending_lines ; 3EFA ПВ ?
 
-; catalog-manual-49 · first entry from $3E6A with ACC $00
 begin_clear_power_sign:
     CALL clear_power_sign     ; 3EFC ПВ
     CALL increase_a5_by_2     ; 3EFE ПВ ?

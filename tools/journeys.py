@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .console import display
 from .firmware_evidence import track_calls
+from .firmware_probes import compare_math, contrasts
 from .firmware_trace import IMAGES, OUT, run, tests
 
 # Each instruction records pc, successor, event kind, packed state before/after
@@ -523,6 +524,7 @@ def capture(job, data, ref):
 
 def main():
     jobs = list(tests(json.loads(Path("build/browser/machine.json").read_text())))
+    images = {}
     for image in IMAGES:
         source = OUT / (image + ".json")
         d = json.loads(source.read_text())
@@ -541,12 +543,16 @@ def main():
                 (x for x in d["sessions"] if x["name"] == group + "-" + name), None
             )
             paths.append(capture(job, d, ref))
+        d["contrasts"] = contrasts(d)
+        images[image] = d
         d["paths"] = sorted(
             paths, key=lambda r: (r["name"] not in ("add", "f-add"), r["name"])
         )
         source.write_text(
             json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n"
         )
+
+    compare_math(images)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 ; Keyboard contacts, tagged function keys and initial line state
 ; ==============================================================
 
+; Focus · Keyboard exchange · Separate the status transaction from the received key.
 .org $0200
 ; Contact translation at $02DF. Printable keys return one glyph. Tagged
 ; keys select an expansion in the $0400 directory. Offsets with no recorded
@@ -27,7 +28,6 @@
     .byte ' ', ' ', 'W', 'Q'  ; 0293
 
 ; observed · Send the selector at $60 and read the keyboard response
-; Recorded calls · changed on return A5
 exchange_keyboard_status:
     ST A2                     ; 0297 ↑А
     ADD [expression_cell]     ; 0298 +Я
@@ -58,7 +58,6 @@ receive_into_a5:
     RET                       ; 02B9 ВВ
 
 ; observed · Keyboard input via IO
-; Recorded calls · changed on return A2
 keyboard_transfer:
     IO                        ; 02BA Вызов
     ST A2                     ; 02BB ↑А
@@ -87,7 +86,6 @@ check_editor_flags:
     RET                       ; 02DD ВВ
 
 ; observed · Translate the byte in B4 through the keyboard page
-; Recorded calls · read before write B4 · changed on return A5
 translate_b4_key:
     ADD B4                    ; 02DE +В
 
@@ -98,7 +96,6 @@ key_lookup:
     RET                       ; 02E1 ВВ
 
 ; observed · Store ACC at $EF before initializing BA and the tail pointers
-; Recorded calls · changed on return A6, BA
 save_status_and_load_tail:
     ST [line_state]           ; 02E2 ↑Я
 

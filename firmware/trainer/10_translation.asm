@@ -2,6 +2,7 @@
 ; Input translation, console states and token processing
 ; ======================================================
 
+; Focus · Input dispatch · Compare key offsets with the console state selector.
 .org $1000
     .byte $24, $88, $25, $84, $24, $89, $25, $85 ; 1000 unclassified
     .byte $3B                 ; 1008 unclassified
@@ -47,12 +48,10 @@ dispatch_console_state:
     .byte $15, $24, $5E, $68, $2D, $17, $31, $23 ; 10D2 unclassified
     .byte $2E, $00, $96, $2D, $19 ; 10DA unclassified
 
-; catalog-product · first entry from $10CD with ACC $00
 dispatch_to_page_0f:
     DISPATCH $0F              ; 10DF ПК
     .byte lo(dispatch_to_page_15) ; 10E1 dispatch offset
 
-; catalog-product · first entry from $100C with ACC $00
 set_console_mode_three:
     ADDK 3                    ; 10E2 +К
     ST [console_mode]         ; 10E3 ↑Я
@@ -68,9 +67,9 @@ set_console_mode_three:
     .byte $24, $31, $20, $03, $2D, $14, $30, $16 ; 10F5 unclassified
     .byte $0D, $38, $38       ; 10FD unclassified
 
+; Focus · Translator cursor · Follow BE through the offset adjustment.
 .org $1100
 
-; Recorded calls · read before write A7, BE · changed on return A0, B0, BF
 translation_add_be:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
@@ -100,7 +99,6 @@ add_1_into_a2:
     .byte $00                 ; 111C unclassified
 
 ; observed · Check BE against three before handling the character
-; Recorded calls · read before write BE
 test_character_class:
     ADD BE                    ; 111D +В
     XORI $03                  ; 111E ДС
@@ -122,7 +120,6 @@ test_character_class:
 .done:
     RET                       ; 1130 ВВ
 
-; catalog-product · from $3FFD to RET $12A2 · ACC $00 → $00
 load_interpreter_state:
     ADD [interpreter_state]   ; 1131 +Я
     ST BE                     ; 1133 ↑В
@@ -203,7 +200,6 @@ load_interpreter_state:
     DISPATCH $12              ; 1193 ПК ?
     .byte $26                 ; 1195 unclassified
 
-; catalog-dryer · first entry from $118F with ACC $00
 compare_bf_with_2e:
     ADD BF                    ; 1196 +В
     XORI $2E                  ; 1197 ДС
@@ -296,9 +292,9 @@ compare_bf_with_2e:
     JMP .add_bd               ; 11F6 БП
     .byte $25, $5B, $11, $31, $3B, $38, $26, $3B ; 11F8 unclassified
 
+; Focus · Character tests · Compare the incoming byte with the translator markers.
 .org $1200
 
-; catalog-dryer · first entry from $11D5 with ACC $00
 compare_bf_with_45:
     ADD BF                    ; 1200 +В
     XORI $45                  ; 1201 ДС
@@ -462,14 +458,12 @@ repeat_select_page:
     ADDK 1                    ; 12B8 +К
     JMP resume_st_bd          ; 12B9 БП
 
-; Recorded calls · changed on return B5
 translation_add_20:
     ADDI $20                  ; 12BB +С
     CALL output_control_or_character ; 12BD ПВ
     RET                       ; 12BF ВВ
 
 ; observed · Save B0 and check $31 and $45 before selecting the printer
-; Recorded calls · read before write A1 · changed on return B0, B1, B5, B6
 gate_printer_character:
     ST B0                     ; 12C0 ↑В
     ADD [interpreter_state]   ; 12C1 +Я
@@ -489,7 +483,6 @@ gate_printer_character:
     CALL emit_encoded_character ; 12D5 ПВ
     RET                       ; 12D7 ВВ
 
-; Recorded calls · read before write A1, A4, BD · changed on return A4, B0, B5, B6, BD
 test_bd_w1:
     SUB BD                    ; 12D8 −В
     BW1 repeat_select_page    ; 12D9 УП1
@@ -502,7 +495,6 @@ test_bd_w1:
     ADD B0                    ; 12E1 +В
     JMP save_b0_then_add_interpreter_state_with_30 ; 12E2 БП
 
-; Recorded calls · read before write A1
 translation_store_bb:
     ST BB                     ; 12E4 ↑В
     JMP load_20_into_bc       ; 12E5 БП
@@ -515,7 +507,6 @@ save_bb_then_addk_4:
 load_20_into_bc:
     ADDI $20                  ; 12E9 +С
 
-; catalog-boiler · from $1403 to RET $12F6 · ACC $30 → $00
 save_bc_then_sub_bb:
     ST BC                     ; 12EB ↑В
 
@@ -541,9 +532,9 @@ save_b0_then_add_interpreter_state_with_30:
     RET                       ; 12FD ВВ
     .byte $26, $3B            ; 12FE unclassified
 
+; Focus · Translation flags · Check the top bit of A0 before testing A3.
 .org $1300
 
-; Recorded calls · read before write A0
 mask_a0_with_80:
     ADD A0                    ; 1300 +А
     ANDI sign_bit             ; 1301 ∧
@@ -556,7 +547,6 @@ mask_a0_with_80:
     XORI $00                  ; 1309 ДС
     RET                       ; 130B ВВ
 
-; Recorded calls · read before write A0, A3, B2, BA · changed on return A2, A6, A7
 test_a3_w1:
     SUB A3                    ; 130C −А
     BW1 .use_precision_digits ; 130D УП1
@@ -578,7 +568,6 @@ test_a3_w1:
     ADD BA                    ; 131F +В
     JMP resume_st_a7          ; 1320 БП
 
-; Recorded calls · read before write B2
 read_translator_left:
     ADD [translator_left]     ; 1322 +Я
     XORI $00                  ; 1324 ДС
@@ -596,7 +585,6 @@ read_translator_left:
 .add_expression_bit_four:
     ADD [translator_right]    ; 1333 +Я
 
-; catalog-dryer · from $33B7 to RET $135A · ACC $00 → $00
 save_a5_and_copy_b2_to_a0:
     ST A5                     ; 1335 ↑А
     ADD B2                    ; 1336 +В
@@ -761,12 +749,10 @@ st_a6:
     DISPATCH $14              ; 13E4 ПК
     .byte lo(test_mode_index) ; 13E6 dispatch offset
 
-; catalog-boiler · from $14C5 to RET $13F1 · ACC $00 → $00
 translation_add_30:
     ADDI $30                  ; 13E7 +С
     CALL gate_printer_character ; 13E9 ПВ
 
-; Recorded calls · read before write A1 · changed on return A3, B5, B6
 translation_add_2e:
     ADDI $2E                  ; 13EB +С
     CALL gate_printer_character ; 13ED ПВ
@@ -787,16 +773,15 @@ resume_st_a7:
     ST A2                     ; 13FE ↑А
     RET                       ; 13FF ВВ
 
+; Focus · Mode selection · Inspect the saved BB and the mode index.
 .org $1400
 
-; catalog-boiler · from $14D1 to RET $1405 · ACC $01 → $00
 save_bb_then_addi_30:
     ST BB                     ; 1400 ↑В
     ADDI $30                  ; 1401 +С
     CALL save_bc_then_sub_bb  ; 1403 ПВ
     RET                       ; 1405 ВВ
 
-; catalog-dryer · first entry from $13E4 with ACC $00
 ; Dispatch $13E4 index $00
 test_mode_index:
     SUB A1                    ; 1406 −А
@@ -997,6 +982,7 @@ test_mode_index:
     .byte $2F, $E8, $B5, $5C, $2F, $E2, $38, $38 ; 14F6 unclassified
     .byte $26, $3B            ; 14FE unclassified
 
+; Focus · Interpreter selection · Trace the state dispatch at $15F0.
 .org $1500
     .byte $F0, $8F, $20, $10, $2C, $0F, $15, $72 ; 1500 unclassified
     .byte $15, $B2, $2D, $06, $30, $0F, $10, $1F ; 1508 unclassified
@@ -1029,7 +1015,6 @@ test_mode_index:
     .byte $3B, $B6, $5C, $3B, $38, $38, $38, $38 ; 15E0 unclassified
     .byte $38, $38, $38, $0C, $50, $30, $0F, $10 ; 15E8 unclassified
 
-; catalog-dryer · first entry from $0F18 with ACC $00
 dispatch_interpreter_state:
     ADD [interpreter_state]   ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
@@ -1039,17 +1024,14 @@ dispatch_interpreter_state:
     .byte lo(return_to_caller) ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
-; catalog-dryer · first entry from $15F2 with ACC $00
 return_to_caller:
     RET                       ; 15F9 ВВ
 
-; catalog-dryer · first entry from $15F2 with ACC $00
 ; Dispatch $15F2 index $00
 dispatch_workspace_comparison:
     DISPATCH $25              ; 15FA ПК
     .byte lo(test_console_mode_one) ; 15FC dispatch offset
 
-; catalog-dryer · first entry from $15F2 with ACC $00
 ; Dispatch $15F2 index $02
 dispatch_pointer_comparison:
     DISPATCH $29              ; 15FD ПК

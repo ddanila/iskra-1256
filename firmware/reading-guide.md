@@ -92,7 +92,7 @@ unchanged sample cannot guarantee preservation on every path.
   B5 indexes packed bytes. A4.H alternates the selected nibble. Only the
   low path advances B5. Of the 240 bytes, the first 18 and last 205 agree.
   The copy tables at П7 $3D00 and trainer $0500 agree for 146 bytes.
-  Their readers use A1 and store through A0. The coefficient layout is open.
+  Their readers use A1 and store through A0. See [the row strides, constants and tests](algorithms.md).
 - Follow [9+3](walkthroughs.md) for the different decimal layouts.
   П7 writes 01 00 00 00 12 at $049B in this example. The trainer writes
   12 00 00 01 at $00DC for FORTRAN and $00D0 for ALGOL.
@@ -109,10 +109,10 @@ unchanged sample cannot guarantee preservation on every path.
 |Complete recordings|29|35|
 |Entry points|1,633|1,637|
 |Entries visited|1,533|1,540|
-|Entries with individual annotations|540|556|
+|Entries with individual annotations|540|563|
 |Literal direct RAM operands|1,041|68|
 |Labels containing cell plus a hex address|299|0|
-|Page-module bytes marked unclassified|5,195|4,727|
+|Page-module bytes marked unclassified|5,195|4,615|
 
 The 35 recordings include 276,043 matched CALL/RET pairs at 575 entries.
 A further 97 entries have static evidence only. Most entries still have
@@ -125,7 +125,7 @@ Run [the firmware report](README.md#reproduce-the-review) to recreate the
 per-image files under `build/semantic/`. Use `entries.csv` for the first visit,
 `review.csv` for open purposes, `ram.csv` for physical sites and value ranges,
 and `regions.csv` for contiguous data, holes, interior readers and the next
-check. The 670 unclassified ranges include 225 in П7 and 445 in the trainer.
+check. The 644 unclassified ranges include 223 in П7 and 421 in the trainer.
 The [source checks](../tools/firmware_evidence.py) list each remaining literal
 operand with its review reason. See [open questions](../docs/open-questions.md)
 for experiments that could change these interpretations.

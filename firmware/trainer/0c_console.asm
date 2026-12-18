@@ -2,10 +2,10 @@
 ; Keyboard input, CRT output, printer echo and token expansion
 ; ============================================================
 
+; Focus · Console devices · Follow keyboard input and CRT selection separately.
 .org $0C00
 
 ; inferred · Called from 0F25, device 1 input through B1
-; Recorded calls · changed on return B0, B1
 read_keyboard:
     ADDK keyboard_device      ; 0C00 +К
     XCHG                      ; 0C01 Обмен
@@ -26,7 +26,6 @@ read_keyboard:
     RET                       ; 0C11 ВВ
 
 ; inferred · Device 5 selection at 0C14 and 0C1F
-; Recorded calls · changed on return B0, B1
 select_crt:
     ST B0                     ; 0C12 ↑В
     ST B4                     ; 0C13 ↑В
@@ -98,7 +97,6 @@ print_if_enabled:
     RET                       ; 0C4F ВВ
 
 ; observed · Send carriage return and line feed through the printer gate
-; Recorded calls · changed on return B1
 print_newline:
     ADDI carriage_return      ; 0C50 +С
     CALL print_if_enabled     ; 0C52 ПВ
@@ -170,7 +168,6 @@ output_control_or_character:
     JMP .addi_0a              ; 0CA3 БП
 
 ; observed · Output carriage return and line feed
-; Recorded calls · changed on return B0, B1, B5
 emit_newline:
     ADDI carriage_return      ; 0CA5 +С
     CALL output_control_or_character ; 0CA7 ПВ
@@ -193,7 +190,6 @@ emit_encoded_character:
     ADD B6                    ; 0CBD +В
     CALL output_control_or_character ; 0CBE ПВ
 
-; catalog-dryer · first entry from $0D1A with ACC $00
 check_console_mode:
     ADD [console_mode]        ; 0CC0 +Я
     XORI $01                  ; 0CC2 ДС
@@ -227,7 +223,6 @@ expand_console_token:
     ADD B6                    ; 0CE6 +В
 
 ; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
-; Recorded calls · read before write B6 · changed on return B5, B6, B7, B8
 prepare_token_output:
     CALL read_token_length    ; 0CE7 ПВ
     ST B7                     ; 0CE9 ↑В

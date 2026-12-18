@@ -2,6 +2,7 @@
 ; Variable and program transfers on cassette
 ; ==========================================
 
+; Focus · ВВОД М · Follow the first variable read through the transfer loop.
 .org $3600
 
 ; inferred · ВВОД А dispatch destination
@@ -157,17 +158,16 @@ load_line_and_workspace_offset:
     CALL restore_encoded_line_position ; 36F7 ПВ ?
     CALL load_workspace_offset_into_a1 ; 36F9 ПВ ?
 
-; Recorded calls · read before write B5
 subtract_1_from_b5:
     ADD B5                    ; 36FB +В
     SUBK 1                    ; 36FC −К
     CALL decrement_buffer_high_if_needed ; 36FD ПВ
     RET                       ; 36FF ВВ
 
+; Focus · Media settings · Track the saved page and read setting across a transfer.
 .org $3700
 
 ; observed · Write through A2 then select the page in BB
-; Recorded calls · read before write A2, BB, BD · changed on return A2
 store_and_restore_page:
     ST [A2]                   ; 3700 ↑(А)
     CALL advance_destination_pointer ; 3701 ПВ
@@ -175,7 +175,6 @@ store_and_restore_page:
     PAGE                      ; 3704 УСМ
     RET                       ; 3705 ВВ
 
-; Recorded calls · read before write A7, BD
 media_store_tape_read_setting:
     ST [tape_read_setting]    ; 3706 ↑Я
     BANK                      ; 3708 УСП
@@ -205,7 +204,6 @@ begin_read_tape_setting:
     ADD BD                    ; 3726 +В
     ST B2                     ; 3727 ↑В
 
-; probe-tape-load · first entry from $3727 with ACC $00
 begin_read_editor_byte_and_retreat:
     CALL read_editor_byte_and_retreat ; 3728 ПВ
     ADD A5                    ; 372A +А
@@ -239,7 +237,6 @@ begin_read_editor_byte_and_retreat:
     CALL read_cursor_across_banks ; 374B ПВ
     RET                       ; 374D ВВ
 
-; Recorded calls · read before write A3, B0, B6, BA, BC
 test_a3_high:
     SUB.H A3                  ; 374E −СА
     BW2 .done                 ; 374F УП2
@@ -335,7 +332,6 @@ read_tape_array:
     .byte lo(subtract_b5_from_a5) ; 37C1 dispatch offset
     .byte $DC, $CA            ; 37C2 unclassified
 
-; catalog-manual-delimiter · first entry from $37BA with ACC $00
 subtract_b5_from_a5:
     ADD A5                    ; 37C4 +А
     SUB B5                    ; 37C5 −В
@@ -353,7 +349,6 @@ subtract_b5_from_a5:
     .byte $B5, $45, $22, $00, $2D, $EA, $13, $F1 ; 37D6 unclassified
     .byte $2F, $D6            ; 37DE unclassified
 
-; catalog-factory-keyboard · first entry from $37BA with ACC $00
 store_adjusted_a2_in_a7:
     ADD A2                    ; 37E0 +А
     ADDK 1                    ; 37E1 +К
@@ -368,7 +363,6 @@ store_adjusted_a2_in_a7:
     ADD B3                    ; 37E8 +В
     ST BD                     ; 37E9 ↑В
 
-; catalog-factory-keyboard · first entry from $37E9 with ACC $00
 mask_a1_with_10:
     ADD A1                    ; 37EA +А
     ANDI $10                  ; 37EB ∧

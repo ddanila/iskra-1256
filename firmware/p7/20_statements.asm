@@ -2,14 +2,13 @@
 ; Statement execution and gaps in the reconstructed ROM
 ; =====================================================
 
+; Focus · Statement formats · Read retained bytes alongside the reconstructed selectors.
 .org $2000
 
-; Recorded calls · read before write A2, B0, B6, BB, BD
 set_statement_marker:
     ADDK 1                    ; 2000 +К
 
 ; observed · Save ACC at $7D and compare A2 with B6
-; Recorded calls · read before write A2, B6, BB, BD
 save_and_compare_destination:
     ST [statement_marker]     ; 2001 ↑Я
     ADD A2                    ; 2003 +А
@@ -31,7 +30,6 @@ save_and_compare_destination:
 .done:
     RET                       ; 2015 ВВ
 
-; catalog-factory-04 · from $3841 to RET $2049 · ACC $00 → $00
 copy_a7_low_to_saved_start:
     ADD.L A7                  ; 2016 +МА
     ST [saved_start]          ; 2017 ↑Я
@@ -87,7 +85,6 @@ copy_a7_low_to_saved_start:
 
 .org $2081
 
-; catalog-life · first entry from $1550 with ACC $00
 invoke_load_cursor_from_program:
     BANK                      ; 2081 УСП
     CALL load_cursor_from_program ; 2082 ПВ
@@ -146,9 +143,9 @@ invoke_load_cursor_from_program:
 .org $20FE
     .hole 2                   ; 20FE unresolved A6
 
+; Focus · Editor continuations · Locate the copy, prompt and edit re-entry points.
 .org $2100
 
-; catalog-library-01 · from $21AD to RET $2132 · ACC $00 → $00
 save_a0_then_addi_0e:
     ST A0                     ; 2100 ↑А
     ADDI $0E                  ; 2101 +С
@@ -185,7 +182,6 @@ save_a0_then_addi_0e:
     RET                       ; 2132 ВВ
 
 ; observed · Decrement BB:A2 with borrow and select the new page
-; Recorded calls · read before write A2, BB · changed on return A2, BB
 retreat_destination_pointer:
     ADD A2                    ; 2133 +А
     SUBK.ST 1                 ; 2134 −К↑
@@ -198,7 +194,6 @@ retreat_destination_pointer:
     PAGE                      ; 213A УСМ
     RET                       ; 213B ВВ
 
-; Recorded calls · read before write A0, B1, B9 · changed on return A0, B9
 statements_add_b1:
     ADD B1                    ; 213C +В
     ADDK 1                    ; 213D +К
@@ -279,16 +274,15 @@ statements_add_b1:
 .org $21FF
     .hole 1                   ; 21FF unresolved A6
 
+; Focus · Numeric format · Compare the count test with fixed-point conversion.
 .org $2200
 
-; catalog-manual-pack · first entry from $1FF0 with ACC $00
 begin_read_count:
     CALL read_count           ; 2200 ПВ
     ADDK 1                    ; 2202 +К
     ST A6                     ; 2203 ↑А
     CALL tape_program_previous_program_byte ; 2204 ПВ
 
-; catalog-adc · first entry from $2317 with ACC $80
 statements_store_a0:
     ST A0                     ; 2206 ↑А
     CALL previous_byte_across_banks ; 2207 ПВ
@@ -335,7 +329,6 @@ signal_invalid_binary_format:
     BANK                      ; 223C УСП ?
     CALL report_invalid_binary_format ; 223D ПВ ?
 
-; catalog-manual-table · first entry from $223A with ACC $00
 load_bd_into_b4:
     ADD BD                    ; 223F +В
 
@@ -387,6 +380,7 @@ branch_22F1:
 .org $22FF
     .hole 1                   ; 22FF unresolved A6
 
+; Focus · Input format · Follow the digit and magnitude continuations across gaps.
 .org $2300
 
     ADD.H A4                  ; 2300 +СА
@@ -409,7 +403,6 @@ fetch_and_switch_bank:
     ADDI $80                  ; 2315 +С
     CALL statements_store_a0  ; 2317 ПВ
 
-; catalog-manual-table · first entry from $2269 with ACC $00
 begin_read_workspace_byte_into_b3:
     CALL begin_read_workspace_byte ; 2319 ПВ
     ST B3                     ; 231B ↑В

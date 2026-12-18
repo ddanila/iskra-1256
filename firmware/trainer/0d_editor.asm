@@ -2,9 +2,9 @@
 ; Editor state, two contact maps and the keyboard poll loop
 ; =========================================================
 
+; Focus · Character fetch · Track a console byte into the editor.
 .org $0D00
 
-; catalog-calibration1 · first entry from $0CF4 with ACC $00
 fetch_console_character:
     CALL read_token_character ; 0D00 ПВ
     ST B6                     ; 0D02 ↑В
@@ -63,7 +63,6 @@ select_crt_with_1:
     RET                       ; 0D46 ВВ ?
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
-; Recorded calls · read before write BA · changed on return A4, B5
 load_ba_into_a4:
     ADD BA                    ; 0D4B +В
     ST A4                     ; 0D4C ↑А
@@ -98,7 +97,6 @@ load_ba_into_a4:
     RET                       ; 0D73 ВВ
     .byte $38, $38            ; 0D74 unclassified
 
-; Recorded calls · changed on return A2, BA
 store_ba_and_clear_a2:
     ST BA                     ; 0D76 ↑В
     ST A2                     ; 0D77 ↑А
@@ -123,7 +121,6 @@ add_de_into_b6:
     ST B6                     ; 0D86 ↑В
     JMP read_output_column    ; 0D87 БП
 
-; catalog-product · from $28DB to RET $0DE9 · ACC $03 → $00
 begin_store_ba_and_clear_a2:
     CALL store_ba_and_clear_a2 ; 0D89 ПВ
     ADD BA                    ; 0D8B +В
@@ -201,7 +198,6 @@ read_output_column:
     .byte $38, $26, $3B       ; 0DEA unclassified
 
 ; observed · Send carriage return and line feed through the same helper
-; Recorded calls · changed on return B0, B1, B6
 send_line_ending:
     ADDI $0D                  ; 0DED +С
     CALL save_b0_and_read_device ; 0DEF ПВ
@@ -220,6 +216,7 @@ compare_runtime_mode_with_1:
 .done:
     RET                       ; 0DFF ВВ ?
 
+; Focus · Key map · Use the keyboard reader to interpret the primary table.
 .org $0E00
 ; Contact offsets $00–$6B. Control codes and tagged tokens retain their raw values.
 primary_key_map:
@@ -239,7 +236,6 @@ read_keyboard_map:
     TABLE                     ; 0E6C ТАБ
     RET                       ; 0E6D ВВ
 
-; catalog-product · from $21BA to RET $0EFE · ACC $00 → $00
 initialize_editor_state:
     ST [workspace_mode]       ; 0E6E ↑Я
     ST [workspace_flag]       ; 0E70 ↑Я
@@ -280,6 +276,7 @@ initialize_stack_page:
     RET                       ; 0EFE ВВ
     .byte $38                 ; 0EFF unclassified
 
+; Focus · Console poll · Follow the retry path back to the device.
 .org $0F00
     .byte $16, $00, $2F, $0E, $00, $00, $6D, $6D ; 0F00 unclassified
     .byte $6C, $6D            ; 0F08 unclassified
@@ -299,7 +296,6 @@ keyboard_poll:
     SUBK 1                    ; 0F15 −К
     BNW1 keyboard_poll        ; 0F16 УП0
 
-; catalog-dryer · first entry from $0F63 with ACC $00
 dispatch_to_page_15:
     DISPATCH $15              ; 0F18 ПК
     .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
@@ -354,13 +350,11 @@ key_ready:
     .byte lo(save_key_code)   ; 0F59 dispatch offset
     .byte $07                 ; 0F5A unclassified
 
-; catalog-dryer · first entry from $0F54 with ACC $00
 test_pointer_flag:
     ADD [pointer_flag]        ; 0F5B +Я
     SUBK 1                    ; 0F5D −К
     BW1 repeat_addi_15        ; 0F5E УП1
 
-; catalog-dryer · first entry from $0F5E with ACC $00
 save_key_code:
     ADD BF                    ; 0F60 +В
     ST [key_code]             ; 0F61 ↑Я
@@ -381,7 +375,6 @@ compare_0b_with_bf:
     .byte $22, $F2, $6C, $25, $38, $31, $02, $8A ; 0F80 unclassified
     .byte $30, $25, $FC, $6D, $0D, $89 ; 0F88 unclassified
 
-; catalog-product · first entry from $236B with ACC $00
 invoke_compare_interpreter_state_with_01:
     BANK                      ; 0F8E УСП
     CALL compare_state_one    ; 0F8F ПВ

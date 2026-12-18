@@ -34,16 +34,17 @@ The assembler inserts no bank switches. BANK changes the latch. A CALL encodes
 dispatch reads a page byte and a low byte from a table in the caller's page.
 Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
+[Decode stored programs and read the arithmetic columns](algorithms.md).
 [Follow 9+3 through both images](walkthroughs.md) or inspect the
-[640 annotated landmarks](symbols.json). The source also names 125 data
+[655 annotated landmarks](symbols.json). The source also names 125 data
 locations. The 211 checked dispatch annotations include four entries with
 individual semantic notes. Each entry is counted once. A local action can be known while
 the corresponding language construct remains open.
 
 |Review outcome|П7 entries|Trainer entries|What supports it|
 |---|---:|---:|---|
-|Annotated|347|209|A specific note on the operation, experiment or hypothesis|
-|Operation|489|383|Instruction pattern or transfer at the entry|
+|Annotated|351|212|A specific note on the operation, experiment or hypothesis|
+|Operation|485|380|Instruction pattern or transfer at the entry|
 |Dispatch action|105|102|Observed table edge and local action|
 |Unresolved|1|1|An alternative entry inside an operand|
 

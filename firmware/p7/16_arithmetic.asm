@@ -2,14 +2,13 @@
 ; Signed arithmetic and decimal digit alignment
 ; =============================================
 
+; Focus · Multiplication · Enter at multiply_path and follow the decimal work area.
 .org $1600
 
-; catalog-library-04 · from $15B6 to RET $16DB · ACC $00 → $00
 arithmetic_set_bits_08_in_a1:
     CALL set_bits_08_in_a1    ; 1600 ПВ
 
 ; observed · Probe 9*3
-; Recorded calls · read before write A3, B1, B2, B3
 multiply_path:
     CALL prompts_math_add_b3  ; 1602 ПВ
     CALL load_b1_into_a0      ; 1604 ПВ
@@ -52,14 +51,12 @@ multiply_path:
     JMP check_first_digit     ; 1630 БП
 
 ; observed · Flip sign bit of B3 before falling through
-; Recorded calls · read before write A3, B1, B2, B3
 negate_then_add:
     ADD B3                    ; 1632 +В
     XORI $80                  ; 1633 ДС
     ST B3                     ; 1635 ↑В
 
 ; observed · Common addition after sign handling
-; Recorded calls · read before write A3, B1, B2, B3
 add_path:
     CALL extract_sign         ; 1636 ПВ
     ADD B2                    ; 1638 +В
@@ -194,7 +191,6 @@ check_first_digit:
     BW1 .st_via_a1            ; 16BB УП1
 
 ; observed · Shared tail from addition, multiplication and division
-; Recorded calls · read before write A3, B1, B2, B4 · changed on return A0, A1, B2
 finish_arithmetic:
     SUB.L A3                  ; 16BD −МА
     BW1 .ori_c0               ; 16BE УП1
@@ -225,7 +221,6 @@ st_b2:
     ST B2                     ; 16DA ↑В
     RET                       ; 16DB ВВ
 
-; Recorded calls · read before write A4, A7, BD · changed on return A0, A5, A7, B3
 previous_program_byte_then_add_a5:
     CALL previous_program_byte ; 16DC ПВ
     ADD A5                    ; 16DE +А
@@ -235,7 +230,6 @@ previous_program_byte_then_add_a5:
     RET                       ; 16E4 ВВ
 
 ; observed · Read two previous bytes and install the new BD:A7
-; Recorded calls · read before write A7, BD · changed on return A0, A5, A7
 load_cursor_from_program:
     CALL previous_program_byte ; 16E5 ПВ
     ADD A5                    ; 16E7 +А
@@ -248,7 +242,6 @@ load_cursor_from_program:
     RET                       ; 16EF ВВ
 
 ; observed · Save BD:A7 at $75:$74
-; Recorded calls · read before write A7, BD
 save_work_position:
     ADD cursor_offset         ; 16F0 +А
     ST [work_low]             ; 16F1 ↑Я
@@ -257,7 +250,6 @@ save_work_position:
     RET                       ; 16F6 ВВ
 
 ; observed · Restore BD:A7 from the saved working pointer
-; Recorded calls · changed on return A7, BD
 restore_work_position:
     ADD [work_low]            ; 16F7 +Я
     ST cursor_offset          ; 16F9 ↑А
@@ -268,16 +260,15 @@ restore_work_position:
 fail_exponent_overflow:
     CALL report_exponent_overflow ; 16FE ПВ ?
 
+; Focus · Arithmetic completion · Inspect the end marker and the high digit.
 .org $1700
     .byte $08                 ; 1700 lookup
     .byte $24, $07, $68, $2E, $FE ; 1701 unclassified
 
-; catalog-manual-plot · from $34A5 to RET $1711 · ACC $00 → $00
 load_end_marker_into_a1:
     ADD [$06]                 ; 1706 +Я
     ST A1                     ; 1708 ↑А
 
-; Recorded calls · read before write A1 · changed on return A1
 arithmetic_subtract_high_a1:
     SUB.H A1                  ; 1709 −СА
     SUB.H A1                  ; 170A −СА
@@ -289,7 +280,6 @@ arithmetic_subtract_high_a1:
     ST A1                     ; 1710 ↑А
     RET                       ; 1711 ВВ
 
-; catalog-library-02 · from $158A to RET $17D4 · ACC $00 → $00
 subtract_1_from_b7:
     ADD B7                    ; 1712 +В
     SUBK 1                    ; 1713 −К
@@ -308,7 +298,6 @@ arithmetic_add_a0:
     ADD A0                    ; 171E +А
     SUBK.ST 1                 ; 171F −К↑
 
-; Recorded calls · read before write A0, A1, B1 · changed on return A0, A1, A2, B3
 select_digit_page:
     ADD [digit_page]          ; 1720 +Я
     PAGE                      ; 1722 УСМ
@@ -344,11 +333,9 @@ select_digit_page:
     ST B2                     ; 1745 ↑В
     JMP fill_digit_group      ; 1746 БП
 
-; Recorded calls · read before write B1, B2, B3, B4, BF · changed on return A0, A1, A2, B4, B5
 load_1_into_b5:
     ADDK 1                    ; 1748 +К
 
-; Recorded calls · read before write B1, B4, BF
 arithmetic_store_b5:
     ST B5                     ; 1749 ↑В
     ORI $07                   ; 174A ∨
@@ -448,7 +435,6 @@ resume_add_a2:
     ADD A2                    ; 17A1 +А
     JMP increment_and_check_carry ; 17A2 БП
 
-; Recorded calls · read before write B1 · changed on return A0
 load_b1_into_a0:
     ADD B1                    ; 17A4 +В
     ST A0                     ; 17A5 ↑А
@@ -474,7 +460,6 @@ load_b1_into_a0:
     JMP fill_digit_group      ; 17BC БП
 
 ; observed · Load $40 into B3 and fill the group starting at offset fifteen
-; Recorded calls · changed on return A0, B3
 initialize_long_group:
     CALL begin_long_clear     ; 17BE ПВ
 
@@ -491,17 +476,14 @@ increment_b2:
     ADD A0                    ; 17C7 +А ?
     SUBK.ST 1                 ; 17C8 −К↑ ?
 
-; Recorded calls · read before write A0 · changed on return A0
 set_bits_10_in_via_a0:
     ORI $10                   ; 17C9 ∨
 
 ; observed · Store through A0 and walk down to the eight-byte boundary
-; Recorded calls · read before write A0 · changed on return A0
 fill_digit_group:
     ST [A0]                   ; 17CB ↑(А)
 
 ; observed · Decrement A0 and test the next group boundary
-; Recorded calls · read before write A0 · changed on return A0
 step_digit_group:
     ADD A0                    ; 17CC +А
     SUBK.ST 1                 ; 17CD −К↑
@@ -512,7 +494,6 @@ step_digit_group:
     RET                       ; 17D4 ВВ
 
 ; observed · Fill spaces then save B2 as the editor bound
-; Recorded calls · read before write A3
 blank_editor_and_set_bound:
     CALL fill_editor_with_spaces ; 17D5 ПВ
     CALL convert_line_number  ; 17D7 ПВ
@@ -525,7 +506,6 @@ blank_editor_and_set_bound:
     ST B2                     ; 17E1 ↑В
     RET                       ; 17E2 ВВ
 
-; Recorded calls · read before write B2 · changed on return A1, A2, A3, A5, B4
 prepare_column_limit:
     CALL set_column_limit     ; 17E3 ПВ
     ST A1                     ; 17E5 ↑А
@@ -552,7 +532,6 @@ advance_cursor_twice:
     ADDK 1                    ; 17F4 +К ?
 
 ; observed · Advance BD:A7 with carry
-; Recorded calls · read before write A7 · changed on return A7
 next_program_position:
     ADDK 1                    ; 17F5 +К
     ADD cursor_offset         ; 17F6 +А

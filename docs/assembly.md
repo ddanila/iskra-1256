@@ -111,6 +111,32 @@ The assembler rejects partial bytes, non-hexadecimal characters and empty
 strings. There is no padding. See [the П7 arithmetic selector stream](../firmware/p7/39_scientific.asm).
 The directive describes the packing. Each reader determines how the fields are used.
 
+`.bcd "31 41 59"` produces the bytes $31 $41 $59. It requires decimal digit
+pairs. Use `.nibbles` when a field contains a nondecimal digit. Neither
+directive inserts a sign, scale, terminator or decimal point.
+
+## Local register and constant names
+
+Pair `.scope` and `.endscope` around a region where registers have a known
+role. Aliases apply from their declaration until the matching end. Nested
+scopes may reuse a name. The outer binding returns when the inner scope
+ends. Keep each pair in one file and expansion block. Labels, RAM allocations
+and macro definitions retain their ordinary visibility.
+
+```asm
+.scope
+.reg column_index, A1
+.equ row_width, 11
+    ADD column_index
+    ADDI row_width
+    ST column_index
+.endscope
+```
+
+Only `.reg` and `.equ` declarations become local. They emit no instructions.
+The shared project frontend expands aliases before encoding and preserves
+the source location of each instruction.
+
 ## Encoding text
 
 The project assembler supports three explicit Unicode string directives.

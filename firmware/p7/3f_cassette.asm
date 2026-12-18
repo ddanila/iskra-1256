@@ -2,6 +2,7 @@
 ; Program image transfers and cassette completion
 ; ===============================================
 
+; Focus · Program cassette · Follow the image read through the program position update.
 .org $3F00
 
 ; observed · ВВОД П program transfer
@@ -28,7 +29,6 @@ add_position_page_into_ba:
     ADD [position_low]        ; 3F1C +Я ?
     ST BC                     ; 3F1E ↑В ?
 
-; probe-tape-load · first entry from $3F15 with ACC $00
 load_workspace_offset_into_a1:
     ADD [workspace_offset]    ; 3F1F +Я
     ST A1                     ; 3F21 ↑А
@@ -145,7 +145,6 @@ load_a1_into_workspace_offset:
     SUBK 1                    ; 3FAD −К
     BW2 resume_save_program_position ; 3FAE УП2
 
-; probe-tape-save · first entry from $3FAE with ACC $00
 cassette_grammar_add_16_then_add_a1:
     CALL grammar_add_16_then_add_a1 ; 3FB0 ПВ
     SUBK 1                    ; 3FB2 −К
@@ -164,11 +163,9 @@ cassette_grammar_add_16_then_add_a1:
     CALL grammar_add_05       ; 3FC2 ПВ
     CALL select_tape_write_then_copy_tail ; 3FC4 ПВ
 
-; catalog-factory-keyboard · first entry from $38FC with ACC $00
 begin_return_after_transfer:
     CALL return_after_transfer ; 3FC6 ПВ
 
-; catalog-factory-keyboard · first entry from $204A with ACC $00
 invoke_restore_work_position:
     BANK                      ; 3FC8 УСП
     CALL restore_work_position ; 3FC9 ПВ
@@ -205,7 +202,6 @@ tape_missing_target:
     BANK                      ; 3FEF УСП ?
     CALL report_missing_target ; 3FF0 ПВ ?
 
-; probe-tape-load · from $3F04 to RET $3FF7 · ACC $00 → $00
 adjust_statement_flag:
     ADD [$67]                 ; 3FF2 +Я
     ADDK 1                    ; 3FF4 +К

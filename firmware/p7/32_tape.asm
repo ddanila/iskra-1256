@@ -2,13 +2,13 @@
 ; Cassette status, commands and block transfers
 ; =============================================
 
+; Focus · Tape commands · Compare the returned status before testing transfer flags.
 .org $3200
 
 invoke_compare_tape_status:
     CALL compare_tape_status  ; 3200 ПВ ?
     RET                       ; 3202 ВВ ?
 
-; Recorded calls · changed on return B4, BF
 begin_test_tape_flags:
     CALL test_tape_flags      ; 3203 ПВ
     ADD.L A0                  ; 3205 +МА
@@ -19,7 +19,6 @@ begin_test_tape_flags:
     .byte $3F, $3F            ; 320A unclassified
 
 ; observed · ВВОД cassette read path
-; Recorded calls · read before write B5
 check_tape_input:
     ADD B5                    ; 320C +В
     XORI $0C                  ; 320D ДС
@@ -48,7 +47,6 @@ tape_add_1:
     JMP resume_st_l_a0        ; 322A БП ?
 
 ; observed · Cassette command 12
-; Recorded calls · read before write A1, A2, A7, B3, BD
 tape_read_c:
     ADDI $0C                  ; 322C +С
     ST B5                     ; 322E ↑В
@@ -119,14 +117,12 @@ store_tape_data_byte:
     .byte lo(read_next_tape_block) ; 3275 dispatch offset
     .byte lo(mark_and_read_tape_block) ; 3276 dispatch offset
 
-; probe-tape-load · first entry from $3273 with ACC $00
 ; Dispatch $3273 index $01
 mark_and_read_tape_block:
     ADDK 1                    ; 3277 +К
     ST.H A1                   ; 3278 ↑СА
     JMP read_next_tape_block  ; 3279 БП
 
-; probe-tape-load · first entry from $3267 with ACC $00
 begin_add_1b_into_a0:
     CALL add_1b_into_a0       ; 327B ПВ
     ADDI $08                  ; 327D +С
@@ -136,7 +132,6 @@ begin_add_1b_into_a0:
     RET                       ; 3284 ВВ
 
 ; observed · Read A5 via XCHG and dispatch on the status nibble
-; Recorded calls · read before write A0, A1, A4, B4, B5 · changed on return A0, A4, A5
 accept_tape_reply:
     XCHG                      ; 3285 Обмен
     ST A5                     ; 3286 ↑А
@@ -147,7 +142,6 @@ accept_tape_reply:
     .byte lo(copy_a1_low_to_a4_high) ; 328C dispatch offset
     .byte $95, $E4, $E4, $E4, $E4 ; 328D unclassified
 
-; probe-tape-load · first entry from $3288 with ACC $00
 copy_a1_low_to_a4_high:
     ADD.L A1                  ; 3292 +МА
     ST.H A4                   ; 3293 ↑СА
@@ -156,7 +150,6 @@ copy_a1_low_to_a4_high:
     .byte $9F, $A4, $11, $39, $91, $E4, $3B, $D4 ; 329D unclassified
     .byte $3B                 ; 32A5 unclassified
 
-; probe-tape-load · first entry from $3288 with ACC $00
 begin_check_tape_input:
     CALL check_tape_input     ; 32A6 ПВ
     ADD.L A0                  ; 32A8 +МА
@@ -164,7 +157,6 @@ begin_check_tape_input:
     .byte $E4                 ; 32AB unclassified
     .byte lo(increase_b4_by_2) ; 32AC dispatch offset
 
-; probe-tape-load · first entry from $32A9 with ACC $00
 increase_b4_by_2:
     ADD B4                    ; 32AD +В
     ADDK.ST 2                 ; 32AE +К↑
@@ -188,7 +180,6 @@ test_a4_low_against_00:
     RET                       ; 32BE ВВ
 
 ; observed · Mask cassette reply with $0D and compare with nine
-; Recorded calls · changed on return A0
 check_tape_ready:
     CALL tape_control         ; 32BF ПВ
     XCHG                      ; 32C1 Обмен
@@ -206,22 +197,18 @@ tape_add_b9:
     ADDI $B9                  ; 32CB +С ?
     ADDI $19                  ; 32CD +С ?
 
-; Recorded calls · changed on return A0
 tape_add_05:
     ADDI $05                  ; 32CF +С
 
-; Recorded calls · changed on return A0
 tape_add_0d:
     ADDI $0D                  ; 32D1 +С
 
-; Recorded calls · changed on return A0, BE
 add_1b_into_a0:
     ADDI $1B                  ; 32D3 +С
     ST A0                     ; 32D5 ↑А
     ST BE                     ; 32D6 ↑В
 
 ; observed · Count down A0 with an inner BE loop
-; Recorded calls · read before write A0, BE · changed on return A0
 count_tape_delay:
     ADD A0                    ; 32D7 +А
     SUBK.ST 1                 ; 32D8 −К↑
@@ -241,7 +228,6 @@ begin_signal_tape_error:
     CALL signal_tape_error    ; 32E4 ПВ ?
 
 ; observed · Issue command 15 at $32EA
-; Recorded calls · changed on return A0
 tape_control:
     ST.L A0                   ; 32E6 ↑МА
     ST.L A0                   ; 32E7 ↑МА
@@ -254,7 +240,6 @@ tape_control:
     BNW1 begin_signal_tape_error ; 32F1 УП0
     RET                       ; 32F3 ВВ
 
-; Recorded calls · read before write A7, B9, BD
 tape_program_previous_program_byte:
     BANK                      ; 32F4 УСП
     CALL program_previous_program_byte ; 32F5 ПВ
@@ -266,6 +251,7 @@ tape_program_previous_program_byte:
     ST A1                     ; 32FE ↑А
     RET                       ; 32FF ВВ
 
+; Focus · Tape selection · Track the selected device through the status read.
 .org $3300
 
 ; observed · Cassette device selection
@@ -299,7 +285,6 @@ dispatch_tape_direction:
     .byte $13, $DB, $13, $90, $3B, $23, $0E, $CF ; 3328 unclassified
     .byte $2F, $2A            ; 3330 unclassified
 
-; probe-tape-save · first entry from $331C with ACC $00
 begin_test_tape_bit_four:
     CALL test_tape_bit_four   ; 3332 ПВ
     ADD.L A0                  ; 3334 +МА
@@ -312,7 +297,6 @@ load_tape_line_position:
     CALL restore_encoded_line_position ; 333C ПВ ?
     CALL add_position_page_into_ba ; 333E ПВ ?
 
-; probe-tape-save · first entry from $3335 with ACC $00
 ; Dispatch $3335 index $00
 set_tape_flag:
     ADDI $08                  ; 3340 +С
@@ -332,7 +316,6 @@ set_tape_flag:
     .byte $E5                 ; 3354 unclassified
     .byte lo(send_tape_control_four) ; 3355 dispatch offset
 
-; probe-tape-save · first entry from $3352 with ACC $00
 ; Dispatch $3352 index $01
 send_tape_control_four:
     ST A0                     ; 3356 ↑А
@@ -359,7 +342,6 @@ tape_write_io:
     .byte lo(dispatch_by_a1_low) ; 336A dispatch offset
     .byte $E5, $E5, $E5, $E5, $E5 ; 336B unclassified
 
-; probe-tape-save · first entry from $3366 with ACC $00
 dispatch_by_a1_low:
     ADD.L A1                  ; 3370 +МА
     DISPATCH $33              ; 3371 ПК
@@ -372,7 +354,6 @@ select_tape_command_nine:
     ST.L A4                   ; 3377 ↑МА
     JMP send_next_tape_byte   ; 3378 БП
 
-; probe-tape-save · first entry from $3371 with ACC $00
 ; Dispatch $3371 index $01
 send_tape_control_five:
     CALL tape_add_05          ; 337A ПВ
@@ -389,7 +370,6 @@ begin_tape_read:
     RET                       ; 338F ВВ
 
 ; observed · Exchange BF and issue command eleven
-; Recorded calls · read before write BF · changed on return A0
 send_tape_control_byte:
     ADD BF                    ; 3390 +В
     XCHG                      ; 3391 Обмен
@@ -404,7 +384,6 @@ send_tape_control_byte:
     RET                       ; 339E ВВ
 
 ; observed · Test mask $10 in the cassette control reply
-; Recorded calls · changed on return A0
 test_tape_bit_four:
     CALL tape_control         ; 339F ПВ
     XCHG                      ; 33A1 Обмен
@@ -431,7 +410,6 @@ compare_tape_status:
     RET                       ; 33B6 ВВ ?
 
 ; observed · Test bits selected by $42
-; Recorded calls · changed on return A0
 test_tape_flags:
     CALL tape_control         ; 33B7 ПВ
     XCHG                      ; 33B9 Обмен
@@ -446,7 +424,6 @@ test_tape_flags:
     RET                       ; 33C2 ВВ
 
 ; observed · Test mask one
-; Recorded calls · changed on return A0
 test_tape_bit_zero:
     CALL tape_control         ; 33C3 ПВ
     XCHG                      ; 33C5 Обмен
@@ -496,7 +473,6 @@ signal_tape_error:
 tape_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 33F1 ПВ ?
 
-; catalog-manual-delimiter · from $37D2 to RET $33FC · ACC $00 → $00
 subtract_a2_from_a7:
     ADD A7                    ; 33F3 +А
     SUB A2                    ; 33F4 −А

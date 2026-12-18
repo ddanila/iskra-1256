@@ -1440,6 +1440,11 @@
       "observed",
       "Save the table result in BE and advance A0"
     ],
+    "2B00": [
+      "split_translation_payload",
+      "observed",
+      "Separate BE bit six from its low six bits before writing the translation byte."
+    ],
     "2BC5": [
       "parse_slash",
       "observed",
@@ -1544,6 +1549,11 @@
       "fetch_and_save_a6",
       "inferred",
       "Read the program byte then store A6 at $3A"
+    ],
+    "2F00": [
+      "route_grammar_class",
+      "observed",
+      "Use the upper two bits saved in B3 to select the grammar continuation."
     ],
     "2F0F": [
       "read_descriptor_and_test",
@@ -1955,6 +1965,36 @@
       "observed",
       "Use the B5 lookup result as a second index"
     ],
+    "3C62": [
+      "advance_math_selector",
+      "observed",
+      "Advance A6 into the next selection and stage its value in A1."
+    ],
+    "3C74": [
+      "select_short_column",
+      "observed",
+      "Use the 29-byte row stride for a two-byte arithmetic column."
+    ],
+    "3C77": [
+      "prepare_column_copy",
+      "observed",
+      "Set the loop bias in B4 and clear the destination before reading the column."
+    ],
+    "3C80": [
+      "select_math_column",
+      "observed",
+      "Read a packed selector and choose a two-row or eight-row arithmetic column."
+    ],
+    "3C88": [
+      "bias_long_column_index",
+      "observed",
+      "Add $35 to the selector to reach the long rows."
+    ],
+    "3C8B": [
+      "select_long_column",
+      "observed",
+      "Set the stride to 11 and supply the long-copy bias."
+    ],
     "3CC8": [
       "advance_and_check_marker",
       "inferred",
@@ -2082,6 +2122,31 @@
       "observed",
       "Index by B5 plus three and dispatch to page nine"
     ],
+    "029C": [
+      "advance_math_selector",
+      "observed",
+      "Advance A6 into the next selection and stage its value in A1."
+    ],
+    "02AE": [
+      "select_short_column",
+      "observed",
+      "Use the 29-byte row stride for a two-byte arithmetic column."
+    ],
+    "02B1": [
+      "prepare_column_copy",
+      "observed",
+      "Set the loop bias in B4 and clear the destination before reading the column."
+    ],
+    "02BA": [
+      "select_math_column",
+      "observed",
+      "Read a packed selector and choose a two-row or eight-row arithmetic column."
+    ],
+    "02C5": [
+      "select_long_column",
+      "observed",
+      "Set the stride to 11 and supply the long-copy bias."
+    ],
     "0302": [
       "multiply_decimal_operands",
       "observed",
@@ -2113,7 +2178,7 @@
       "Select the digit block then mask B2 with $3E"
     ],
     "05E5": [
-      "lookup_by_a1",
+      "copy_math_table_byte",
       "observed",
       "Copy the byte selected by A1 through A0. Compare П7 $3DBA."
     ],
@@ -2176,6 +2241,11 @@
       "set_division_selector",
       "observed",
       "Set the low nibble of A3 before the division continuation"
+    ],
+    "089B": [
+      "retreat_math_destination",
+      "observed",
+      "Decrement the destination, advance A1 by the row stride and dispatch back to $05E5."
     ],
     "08C7": [
       "select_page_and_clear_digits",
@@ -3071,6 +3141,11 @@
       "route_array_pointers",
       "observed",
       "Selector four at $2E8C reaches a second dispatch to $3094."
+    ],
+    "3200": [
+      "begin_expression_scan",
+      "observed",
+      "Preserve the incoming value in B9 and initialize the scan through pointer four."
     ],
     "3269": [
       "save_operand_sign",

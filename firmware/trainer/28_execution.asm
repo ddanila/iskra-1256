@@ -2,10 +2,10 @@
 ; Execution, mathematical names and runtime dispatch
 ; ==================================================
 
+; Focus · Indirect pairs · Compare the two-byte load and store paths.
 .org $2800
 
 ; observed · Read two consecutive bytes via the low selector into the high selector pair
-; Recorded calls · changed on return A0, A1, A2, A7
 load_pair_indirect:
     CALL split_pair_offsets   ; 2800 ПВ
     ADD A0                    ; 2802 +А
@@ -27,7 +27,6 @@ load_pair_indirect:
     .byte $38, $38            ; 2815 unclassified
 
 ; observed · Write a pair through the low selector pointer
-; Recorded calls · changed on return A0, A1, A2, A7, B0
 store_pair_indirect:
     CALL split_pair_offsets   ; 2817 ПВ
     ADD A0                    ; 2819 +А
@@ -84,7 +83,6 @@ begin_add_size_high_into_a1:
     .byte $C0, $8F, $21, $0F, $08, $30, $23, $20 ; 28CD unclassified
     .byte $00, $38, $2F, $86  ; 28D5 unclassified
 
-; catalog-product · first entry from $2E05 with ACC $00
 begin_store_ba_and_clear_a2_with_3:
     ADDK 3                    ; 28D9 +К
     BANK                      ; 28DA УСП
@@ -110,6 +108,7 @@ begin_store_ba_and_clear_a2_with_3:
     .byte lo(begin_poll_keyboard_across_banks) ; 28FE dispatch offset
     .byte $38                 ; 28FF unclassified
 
+; Focus · Stack setup · Follow the top pointer and the cross-bank keyboard poll.
 .org $2900
 
 ; observed · Set the descending stack pointer to $0FFC
@@ -120,11 +119,9 @@ set_stack_top:
     ST [pointer_0_low]        ; 2905 ↑Я
     RET                       ; 2907 ВВ
 
-; catalog-dryer · first entry from $28FC with ACC $00
 begin_poll_keyboard_across_banks:
     CALL poll_keyboard_across_banks ; 2908 ПВ
 
-; catalog-dryer · first entry from $15FD with ACC $00
 read_pointer_two_then_copy_acc_to_bf:
     CALL read_pointer_two     ; 290A ПВ
     CALL copy_acc_to_bf       ; 290C ПВ
@@ -154,14 +151,13 @@ read_pointer_two_then_copy_acc_to_bf:
     .byte lo(route_marked_operand) ; 2929 dispatch offset
     .byte lo(compare_numeric_mode_two) ; 292A dispatch offset
 
-; catalog-dryer · first entry from $3529 with ACC $00
 compare_numeric_mode_two:
     ADD [numeric_mode]        ; 292B +Я
     XORI $02                  ; 292D ДС
     BNW1 begin_poll_keyboard_across_banks ; 292F УП0
     ADD [evaluation_flag]     ; 2931 +Я ?
     SUBK 1                    ; 2933 −К ?
-    BNW1 .use_code  ; 2934 УП0 ?
+    BNW1 .use_code            ; 2934 УП0 ?
     ST [evaluation_flag]      ; 2936 ↑Я ?
     JMP begin_poll_keyboard_across_banks ; 2938 БП ?
 
@@ -176,7 +172,6 @@ compare_numeric_mode_two:
     .byte $52, $90, $09, $7D, $2F, $52 ; 2959 unclassified
 
 ; observed · Copy ACC into A0 and BF then return its value
-; Recorded calls · changed on return BF
 copy_acc_to_bf:
     ST A0                     ; 295F ↑А
     ADD A0                    ; 2960 +А
@@ -185,20 +180,17 @@ copy_acc_to_bf:
     RET                       ; 2963 ВВ
 
 ; observed · Undo the intermediate pointer increment after reading a pair
-; Recorded calls · changed on return A0, A1, A2, A7
 load_pair_and_rewind:
     CALL load_pair_indirect   ; 2964 ПВ
     CALL decrement_pointer    ; 2966 ПВ
     RET                       ; 2968 ВВ
 
 ; observed · Advance past both bytes of the pair
-; Recorded calls · changed on return A1, A2, A7
 load_pair_and_advance:
     CALL load_pair_indirect   ; 2969 ПВ
     CALL increment_pointer    ; 296B ПВ
     RET                       ; 296D ВВ
 
-; Recorded calls · read before write A6, A7 · changed on return A6, A7, B0
 load_08_into_b0:
     ADDI $08                  ; 296E +С
     ST B0                     ; 2970 ↑В
@@ -240,7 +232,6 @@ add_saved_execution_b2_into_b3:
     ADDI $08                  ; 29AD +С ?
     JMP execution_st_a7       ; 29AF БП ?
 
-; catalog-dryer · from $3C31 to RET $29BC · ACC $00 → $00
 restore_execution_b2:
     ADD [saved_execution_b2]  ; 29B1 +Я
     ST B2                     ; 29B3 ↑В
@@ -253,22 +244,18 @@ execution_st_a7:
     CALL load_08_into_b0      ; 29BA ПВ
     RET                       ; 29BC ВВ
 
-; catalog-boiler · first entry from $2919 with ACC $00
 ; Dispatch $2919 index $05
 select_compare_a4_with_ten:
     ADDK 1                    ; 29BD +К
 
-; catalog-dryer · first entry from $29BD with ACC $01
 ; Dispatch $2919 index $00
 select_push_expression:
     ADDK 1                    ; 29BE +К
 
-; catalog-dryer · first entry from $2919 with ACC $00
 ; Dispatch $2919 index $02
 select_dispatch_by_a4:
     ADDK 1                    ; 29BF +К
 
-; catalog-dryer · first entry from $29BF with ACC $01
 ; Dispatch $2919 index $03
 route_expression_action:
     DISPATCH $35              ; 29C0 ПК
@@ -277,22 +264,18 @@ route_expression_action:
     .byte lo(save_expression_and_read_token) ; 29C4 dispatch offset
     .byte lo(compare_0a_with_a4) ; 29C5 dispatch offset
 
-; catalog-dryer · first entry from $2919 with ACC $00
 dispatch_to_page_36:
     DISPATCH $36              ; 29C6 ПК
     .byte lo(compare_09_with_a4) ; 29C8 dispatch offset
 
-; catalog-dryer · first entry from $2919 with ACC $00
 ; Dispatch $2919 index $09
 select_add_a4:
     ADDK 1                    ; 29C9 +К
 
-; catalog-dryer · first entry from $29C9 with ACC $01
 ; Dispatch $2919 index $0A
 select_store_current_byte:
     ADDK 1                    ; 29CA +К
 
-; catalog-dryer · first entry from $29CA with ACC $02
 ; Dispatch $2919 index $0B
 route_marked_expression:
     DISPATCH $37              ; 29CB ПК
@@ -300,17 +283,14 @@ route_marked_expression:
     .byte lo(load_a4_into_current_byte) ; 29CE dispatch offset
     .byte lo(expressions_add_a4) ; 29CF dispatch offset
 
-; catalog-dryer · first entry from $2919 with ACC $00
 ; Dispatch $2919 index $0C
 select_compare_a4_with_two:
     ADDK 1                    ; 29D0 +К
 
-; catalog-dryer · first entry from $29D0 with ACC $01
 ; Dispatch $2919 index $0D
 select_save_operand_class:
     ADDK 1                    ; 29D1 +К
 
-; catalog-dryer · first entry from $2919 with ACC $00
 ; Dispatch $2919 index $0E
 route_marked_operand:
     DISPATCH $38              ; 29D2 ПК
@@ -318,7 +298,6 @@ route_marked_operand:
     .byte lo(load_a4_into_evaluation_selector) ; 29D5 dispatch offset
     .byte lo(compare_a4_with_02) ; 29D6 dispatch offset
 
-; catalog-dryer · from $3192 to RET $29E1 · ACC $00 → $00
 pop_pair_with_68:
     ADDI $68                  ; 29D7 +С
     CALL pop_pair             ; 29D9 ПВ
@@ -328,7 +307,6 @@ pop_pair_with_68:
     ST [workspace_flag]       ; 29DF ↑Я
     RET                       ; 29E1 ВВ
 
-; Recorded calls · changed on return A0, A1, A2, A7, B0
 add_low_digit_with_52:
     ADDI $52                  ; 29E2 +С
     CALL add_low_digit        ; 29E4 ПВ
@@ -336,13 +314,11 @@ add_low_digit_with_52:
     CALL store_pair_indirect  ; 29E8 ПВ
     RET                       ; 29EA ВВ
 
-; Recorded calls · changed on return A0, A1, A7, B0, BE
 add_expression_state_into_be:
     ADD [expression_state]    ; 29EB +Я
     ST BE                     ; 29ED ↑В
 
 ; observed · Copy a pointer, append BE and pass the next pair to the writer
-; Recorded calls · read before write BE · changed on return A0, A1, A7, B0
 append_be_and_pair:
     CALL copy_pointer_three_to_eight ; 29EE ПВ
     ADD BE                    ; 29F0 +В
@@ -351,7 +327,6 @@ append_be_and_pair:
     CALL append_pair          ; 29F5 ПВ
     RET                       ; 29F7 ВВ
 
-; catalog-dryer · from $2C8D to RET $29FF · ACC $00 → $FF
 execution_add_control_flags:
     ADD [control_flags]       ; 29F8 +Я
     ST A6                     ; 29FA ↑А
@@ -360,9 +335,9 @@ execution_add_control_flags:
     SUBK 1                    ; 29FE −К
     RET                       ; 29FF ВВ
 
+; Focus · Expression mode · Track B6 through the execution tests.
 .org $2A00
 
-; catalog-dryer · first entry from $2581 with ACC $00
 read_expression_mode_into_b6:
     ADD [expression_mode]     ; 2A00 +Я
     ST B6                     ; 2A02 ↑В
@@ -395,7 +370,6 @@ read_expression_mode_into_b6:
     .byte lo(select_saved_byte_into_a6) ; 2A20 dispatch offset
     .byte lo(select_current_byte_into_a6) ; 2A21 dispatch offset
 
-; catalog-boiler · from $3186 to RET $2A2F · ACC $00 → $00
 test_bc_w2:
     SUB BC                    ; 2A22 −В
     BW2 .invoke_mask_be_with_7f ; 2A23 УП2
@@ -408,7 +382,6 @@ test_bc_w2:
     CALL mask_be_with_7f      ; 2A2D ПВ
     RET                       ; 2A2F ВВ
 
-; catalog-dryer · from $32BA to RET $2A48 · ACC $00 → $00
 begin_advance_pointer_four_by_two:
     CALL advance_pointer_four_by_two ; 2A30 ПВ
 
@@ -433,13 +406,11 @@ load_pair_and_advance_with_c4:
     CALL load_pair_and_advance ; 2A46 ПВ
     RET                       ; 2A48 ВВ
 
-; catalog-dryer · from $3F4D to RET $2A4D · ACC $00 → $00
 execution_fetch_pair_66:
     CALL fetch_stack_pointer  ; 2A49 ПВ
     ST [control_flags]        ; 2A4B ↑Я
     RET                       ; 2A4D ВВ
 
-; catalog-dryer · from $2AFB to RET $2A56 · ACC $00 → $00
 execution_add_be:
     ADD BE                    ; 2A4E +В
     ORI $20                   ; 2A4F ∨
@@ -447,7 +418,6 @@ execution_add_be:
 repeat_st_b0:
     ST B0                     ; 2A51 ↑В
 
-; Recorded calls · read before write B0 · changed on return A0, A7
 write_pointed_byte_with_76:
     ADDI $76                  ; 2A52 +С
     CALL write_pointed_byte   ; 2A54 ПВ
@@ -459,18 +429,15 @@ set_be_control_bit:
     ORI $40                   ; 2A58 ∨ ?
     JMP repeat_st_b0          ; 2A5A БП ?
 
-; Recorded calls · read before write B7 · changed on return A6
 begin_load_control_flags_into_a6:
     CALL load_control_flags_into_a6 ; 2A5C ПВ
     ADD B7                    ; 2A5E +В
     ST [execution_mode]       ; 2A5F ↑Я
     RET                       ; 2A61 ВВ
 
-; Recorded calls · changed on return A0, A7, B7
 copy_pointer_with_46:
     ADDI $46                  ; 2A62 +С
 
-; catalog-dryer · first entry from $2A62 with ACC $46
 copy_pointer_then_read_pointer_four:
     CALL copy_pointer         ; 2A64 ПВ
     CALL read_pointer_four    ; 2A66 ПВ
@@ -500,7 +467,6 @@ begin_save_b0_then_addk_1:
     CALL set_pointer_four     ; 2A83 ПВ ?
     RET                       ; 2A85 ВВ ?
 
-; catalog-boiler · from $2AEE to RET $2A91 · ACC $00 → $00
 sum_expression_bit_five_and_control_flags:
     ADD [expression_bit_five] ; 2A86 +Я
     ADD [control_flags]       ; 2A88 +Я
@@ -512,7 +478,6 @@ sum_expression_bit_five_and_control_flags:
 .done:
     RET                       ; 2A91 ВВ
 
-; catalog-boiler · from $37A6 to RET $2AB1 · ACC $00 → $00
 execution_load_bf_from_pointer_four:
     CALL load_bf_from_pointer_four ; 2A92 ПВ
     ADDI $7F                  ; 2A94 +С
@@ -538,7 +503,6 @@ execution_load_bf_from_pointer_four:
 .done:
     RET                       ; 2AB1 ВВ
 
-; catalog-boiler · from $3B8C to RET $2AF0 · ACC $00 → $00
 execution_pop_pointer_four:
     CALL pop_pointer_four     ; 2AB2 ПВ
     ADDI $6E                  ; 2AB4 +С
@@ -588,7 +552,6 @@ execution_pop_pointer_four:
     CALL sum_expression_bit_five_and_control_flags ; 2AEE ПВ
     RET                       ; 2AF0 ВВ
 
-; catalog-dryer · from $2C95 to RET $2AFD · ACC $00 → $00
 sum_control_flags_and_selector_count:
     ADD [control_flags]       ; 2AF1 +Я
     ADD [selector_count]      ; 2AF3 +Я
@@ -599,6 +562,7 @@ sum_control_flags_and_selector_count:
     RET                       ; 2AFD ВВ
     .byte $38, $38            ; 2AFE unclassified
 
+; Focus · Scientific functions · Compare the inverse sine and cosine entries.
 .org $2B00
 ; Function names are contiguous. $2BA0 fetches letters and $2B90 reads
 ; the length in the low nibble. Bit four distinguishes the first 13 entries.
@@ -649,7 +613,6 @@ function_lengths:
     .byte $04                 ; 2B44 SIGN
     .byte $06                 ; 2B45 ENTIER
 
-; catalog-product · from $2E85 to RET $2B56 · ACC $00 → $00
 store_bb_and_clear_bd:
     ST BB                     ; 2B46 ↑В
     ST BD                     ; 2B47 ↑В
@@ -676,7 +639,7 @@ store_bb_and_clear_bd:
     SUB A3                    ; 2B5D −А
     SUBK 1                    ; 2B5E −К
     BW1 .repeat               ; 2B5F УП1
-    ADDI $AC                  ; 2B61 +С
+    ADDI (10 << 4) | 12       ; 2B61 +С
     CALL copy_pointer         ; 2B63 ПВ
     ADD [expression_state]    ; 2B65 +Я
     ORI $40                   ; 2B67 ∨
@@ -702,7 +665,6 @@ store_bb_and_clear_bd:
     ST BB                     ; 2B85 ↑В
     RET                       ; 2B86 ВВ
 
-; Recorded calls · changed on return A3, B3, B5, BE
 store_b3_and_clear_b5:
     ST B3                     ; 2B87 ↑В
     ST B5                     ; 2B88 ↑В
@@ -722,7 +684,7 @@ store_b3_and_clear_b5:
     SUB A3                    ; 2B97 −А
     SUBK 1                    ; 2B98 −К
     BW1 .increment_b3         ; 2B99 УП1
-    ADDI $AC                  ; 2B9B +С
+    ADDI (10 << 4) | 12       ; 2B9B +С
     CALL copy_pointer         ; 2B9D ПВ
 
 .add_b5:
@@ -763,7 +725,6 @@ store_b3_and_clear_b5:
     ST B5                     ; 2BC9 ↑В
     JMP .add_b3               ; 2BCA БП
 
-; catalog-product · from $2B48 to RET $2BE5 · ACC $00 → $00
 subtract_low_digit_with_82:
     ADDI $82                  ; 2BCC +С
     CALL subtract_low_digit   ; 2BCE ПВ
@@ -782,7 +743,6 @@ subtract_low_digit_with_82:
     ST.L A3                   ; 2BE4 ↑МА
     RET                       ; 2BE5 ВВ
 
-; Recorded calls · read before write BE · changed on return A0, A7, B7, B8, BA
 mask_be_with_80:
     ADD BE                    ; 2BE6 +В
     ANDI sign_bit             ; 2BE7 ∧
@@ -799,29 +759,27 @@ mask_be_with_80:
     CALL copy_pointer_with_46 ; 2BF7 ПВ
     RET                       ; 2BF9 ВВ
 
-; Recorded calls · changed on return A0, A7, BF
 begin_load_bf_from_pointer_four:
     CALL load_bf_from_pointer_four ; 2BFA ПВ
     CALL advance_pointer_four ; 2BFC ПВ
     RET                       ; 2BFE ВВ
     .byte $38                 ; 2BFF unclassified
 
+; Focus · Stacked code · Follow the saved code and appended workspace pair.
 .org $2C00
     .byte $26, $3B            ; 2C00 unclassified
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 push_stacked_code:
     ADD [stacked_code]        ; 2C02 +Я
     CALL push_byte            ; 2C04 ПВ
     ST [stacked_code]         ; 2C06 ↑Я
     ADDI $8B                  ; 2C08 +С
     CALL append_byte_at_pointer_nine ; 2C0A ПВ
-    ADDI $9D                  ; 2C0C +С
+    ADDI (9 << 4) | 13        ; 2C0C +С
     CALL copy_pointer         ; 2C0E ПВ
     CALL append_pair_from_workspace ; 2C10 ПВ
     JMP resume_addi_a2        ; 2C12 БП
 
-; catalog-calibration1 · first entry from $300E with ACC $00
 execution_append_pair_from_workspace:
     CALL append_pair_from_workspace ; 2C14 ПВ
 
@@ -829,7 +787,6 @@ execution_dispatch_page_23:
     DISPATCH $23              ; 2C16 ПК
     .byte lo(advance_and_dispatch) ; 2C18 dispatch offset
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $01
 append_marker_8d:
     ADDI $8D                  ; 2C19 +С
@@ -838,13 +795,11 @@ repeat_append_byte_at_pointer_nine:
     CALL append_byte_at_pointer_nine ; 2C1B ПВ
     JMP execution_dispatch_page_23 ; 2C1D БП
 
-; catalog-boiler · first entry from $2A07 with ACC $00
 execution_add_expression_state:
     ADD [expression_state]    ; 2C1F +Я
     JMP repeat_append_byte_at_pointer_nine ; 2C21 БП
     .byte $6F                 ; 2C23 unclassified
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $03
 prepare_selector_8a:
     CALL translator_add_8a    ; 2C24 ПВ
@@ -853,13 +808,11 @@ prepare_selector_8a:
     CALL selectors_add_79     ; 2C28 ПВ
     JMP execution_append_pair_from_workspace ; 2C2A БП
 
-; catalog-calibration1 · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $05
 copy_pointer_nine_to_ten:
-    ADDI $9A                  ; 2C2C +С
+    ADDI (9 << 4) | 10        ; 2C2C +С
     CALL copy_pointer         ; 2C2E ПВ
 
-; catalog-dryer · first entry from $20AC with ACC $00
 pop_four_then_read_ten_low:
     CALL pop_pointer_four     ; 2C30 ПВ
     ADD [pointer_10_low]      ; 2C32 +Я
@@ -869,7 +822,6 @@ pop_four_then_read_ten_low:
     CALL write_pointer_four   ; 2C3A ПВ
     JMP execution_dispatch_page_23 ; 2C3C БП
 
-; catalog-boiler · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $06
 decrement_before_translation:
     SUBK 1                    ; 2C3E −К
@@ -877,13 +829,11 @@ decrement_before_translation:
     .byte $0A, $4E, $8E, $22, $10, $CE, $09, $EE ; 2C41 unclassified
     .byte $2F, $16            ; 2C49 unclassified
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 restore_stacked_code:
     CALL fetch_stack_pointer  ; 2C4B ПВ
     ST [stacked_code]         ; 2C4D ↑Я
     JMP execution_dispatch_page_23 ; 2C4F БП
 
-; catalog-dryer · first entry from $2C60 with ACC $00
 ; Dispatch $2A07 index $09
 retreat_workspace_pointer:
     ADDI $79                  ; 2C51 +С
@@ -893,7 +843,6 @@ retreat_workspace_pointer:
     ORI sign_bit              ; 2C59 ∨
     JMP repeat_append_byte_at_pointer_nine ; 2C5B БП
 
-; catalog-calibration1 · first entry from $2A07 with ACC $00
 test_workspace_ready:
     ADD [workspace_ready]     ; 2C5D +Я
     SUBK 1                    ; 2C5F −К
@@ -903,7 +852,6 @@ resume_addi_a2:
     ADDI $A2                  ; 2C62 +С
     JMP repeat_append_byte_at_pointer_nine ; 2C64 БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 store_selector_count_and_clear_workspace_mode:
     ST [selector_count]       ; 2C66 ↑Я
     ST [workspace_mode]       ; 2C68 ↑Я
@@ -913,7 +861,6 @@ store_selector_count_and_clear_workspace_mode:
     CALL push_pair            ; 2C70 ПВ
     JMP execution_dispatch_page_23 ; 2C72 БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $0C
 increment_unless_wrapped:
     ADD [selector_count]      ; 2C74 +Я
@@ -927,7 +874,6 @@ increment_unless_wrapped:
     CALL invoke_add_pointer_1_low_into_ba ; 2C7E ПВ ?
     JMP execution_dispatch_page_23 ; 2C80 БП ?
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 pop_pair_with_76:
     ADDI $76                  ; 2C82 +С
     CALL pop_pair             ; 2C84 ПВ
@@ -946,19 +892,16 @@ pop_pair_with_76:
     CALL sum_control_flags_and_selector_count ; 2C95 ПВ
     JMP .repeat               ; 2C97 БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 push_byte_with_selector_count:
     ADD [selector_count]      ; 2C99 +Я
     CALL push_byte            ; 2C9B ПВ
     JMP execution_dispatch_page_23 ; 2C9D БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 fetch_pair_66_into_selector_count:
     CALL fetch_stack_pointer  ; 2C9F ПВ
     ST [selector_count]       ; 2CA1 ↑Я
     JMP execution_dispatch_page_23 ; 2CA3 БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $13
 route_by_current_token:
     ADD [current_byte]        ; 2CA5 +Я
@@ -966,9 +909,8 @@ route_by_current_token:
     .byte lo(copy_pointer_with_95) ; 2CA9 dispatch offset
     .byte $B6, $BA, $BE, $C6  ; 2CAA unclassified
 
-; catalog-dryer · first entry from $2CA7 with ACC $00
 copy_pointer_with_95:
-    ADDI $95                  ; 2CAE +С
+    ADDI (9 << 4) | 5         ; 2CAE +С
     CALL copy_pointer         ; 2CB0 ПВ
     CALL append_pair_from_workspace ; 2CB2 ПВ
     JMP execution_append_pair_from_workspace ; 2CB4 БП
@@ -977,46 +919,38 @@ copy_pointer_with_95:
     .byte $23, $A2, $00, $A2, $23, $06, $31, $11 ; 2CC6 unclassified
     .byte $F8, $2F, $74       ; 2CCE unclassified
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 decrement_pointer_with_79:
     ADDI $79                  ; 2CD1 +С
     CALL decrement_pointer    ; 2CD3 ПВ
     ADD [current_byte]        ; 2CD5 +Я
     JMP repeat_append_byte_at_pointer_nine ; 2CD7 БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 load_current_byte_into_execution_mode:
     ADD [current_byte]        ; 2CD9 +Я
     ST [execution_mode]       ; 2CDB ↑Я
     JMP execution_dispatch_page_23 ; 2CDD БП
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $10
 select_next_token_action:
     ADDK 1                    ; 2CDF +К
 
-; catalog-dryer · first entry from $2CDF with ACC $01
 dispatch_to_page_2d:
     DISPATCH $2D              ; 2CE0 ПК
     .byte lo(dispatch_by_current_byte) ; 2CE2 dispatch offset
     .byte lo(append_byte_with_current_byte) ; 2CE3 dispatch offset
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $11
 select_append_be_and_pair:
     ADDK 1                    ; 2CE4 +К
 
-; catalog-dryer · first entry from $2A07 with ACC $00
 ; Dispatch $2A07 index $12
 select_reset_workspace:
     ADDK 1                    ; 2CE5 +К
 
-; catalog-dryer · first entry from $2CE5 with ACC $01
 ; Dispatch $2A07 index $17
 select_saved_byte_into_a6:
     ADDK 1                    ; 2CE6 +К
 
-; catalog-dryer · first entry from $2CE6 with ACC $02
 ; Dispatch $2A07 index $18
 select_current_byte_into_a6:
     ADDK 1                    ; 2CE7 +К
@@ -1029,7 +963,6 @@ dispatch_to_page_2e:
     .byte lo(copy_and_reset_workspace) ; 2CED dispatch offset
     .byte lo(save_be_then_append_be_and_pair) ; 2CEE dispatch offset
 
-; Recorded calls · changed on return A6
 load_control_flags_into_a6:
     ADD [control_flags]       ; 2CEF +Я
     ST A6                     ; 2CF1 ↑А
@@ -1043,9 +976,9 @@ load_control_flags_into_a6:
     ST [selector_count]       ; 2CFD ↑Я
     RET                       ; 2CFF ВВ
 
+; Focus · Execution dispatch · Inspect the current byte before the page transfer.
 .org $2D00
 
-; catalog-boiler · first entry from $2CE0 with ACC $00
 dispatch_by_current_byte:
     ADD [current_byte]        ; 2D00 +Я
     DISPATCH $2D              ; 2D02 ПК
@@ -1072,7 +1005,6 @@ execution_repeat_dispatch_page_23:
     .byte $45, $5C, $2F, $1C, $24, $45, $58, $2F ; 2D4F unclassified
     .byte $1C                 ; 2D57 unclassified
 
-; catalog-dryer · first entry from $2D02 with ACC $00
 compare_selector_count_with_1:
     ADD [selector_count]      ; 2D58 +Я
     SUBK 1                    ; 2D5A −К
@@ -1090,14 +1022,12 @@ dispatch_to_page_2c:
     DISPATCH $2C              ; 2D72 ПК
     .byte lo(pop_four_then_read_ten_low) ; 2D74 dispatch offset
 
-; catalog-boiler · first entry from $2D02 with ACC $00
 push_pair_with_79:
     ADDI $79                  ; 2D75 +С
     CALL push_pair            ; 2D77 ПВ
     DISPATCH $2C              ; 2D79 ПК
     .byte lo(execution_add_expression_state) ; 2D7B dispatch offset
 
-; catalog-boiler · first entry from $2D02 with ACC $00
 ; Dispatch $2D02 index $08
 restore_pointer_and_write:
     CALL pop_pointer_four     ; 2D7C ПВ
@@ -1105,9 +1035,8 @@ restore_pointer_and_write:
     CALL write_pointer_four   ; 2D80 ПВ
     JMP execution_repeat_dispatch_page_23 ; 2D82 БП
 
-; catalog-dryer · first entry from $2D02 with ACC $00
 copy_pointer_with_9a:
-    ADDI $9A                  ; 2D84 +С
+    ADDI (9 << 4) | 10        ; 2D84 +С
     CALL copy_pointer         ; 2D86 ПВ
     ADD [workspace_ready]     ; 2D88 +Я
     XORI $00                  ; 2D8A ДС
@@ -1133,14 +1062,12 @@ store_workspace_pair:
     .byte $23, $10, $2F, $F8  ; 2DD8 unclassified
 
 ; observed · Fetch through pointer two then save the low byte of pointer four
-; Recorded calls · changed on return A0, A7, BF
 fetch_and_store_pointer_low:
     CALL begin_load_bf_from_pointer_two ; 2DDC ПВ
     CALL load_bf_into_pointer_4_low ; 2DDE ПВ
     ADD BF                    ; 2DE0 +В
     RET                       ; 2DE1 ВВ
 
-; catalog-boiler · first entry from $2D02 with ACC $00
 compare_expression_bit_five_with_00:
     ADD [expression_bit_five] ; 2DE2 +Я
     XORI $00                  ; 2DE4 ДС
@@ -1150,7 +1077,6 @@ compare_expression_bit_five_with_00:
     JMP execution_repeat_dispatch_page_23 ; 2DEC БП ?
     .byte $0A, $57, $2F, $1C, $23, $24, $2F, $1A ; 2DEE unclassified
 
-; catalog-dryer · first entry from $2CE0 with ACC $00
 append_byte_with_current_byte:
     ADD [current_byte]        ; 2DF6 +Я
     CALL append_byte          ; 2DF8 ПВ
@@ -1158,6 +1084,7 @@ append_byte_with_current_byte:
     CALL append_pair          ; 2DFC ПВ
     JMP execution_repeat_dispatch_page_23 ; 2DFE БП
 
+; Focus · Appending operands · Follow the pointer flag and saved BE.
 .org $2E00
 
 check_pointer_flag:
@@ -1167,7 +1094,6 @@ check_pointer_flag:
     DISPATCH $28              ; 2E05 ПК
     .byte lo(begin_store_ba_and_clear_a2_with_3) ; 2E07 dispatch offset
 
-; catalog-dryer · first entry from $2CE8 with ACC $00
 save_be_then_append_be_and_pair:
     ST BE                     ; 2E08 ↑В
     CALL append_be_and_pair   ; 2E09 ПВ
@@ -1176,23 +1102,22 @@ save_be_then_append_be_and_pair:
     CALL subtract_low_digit_with_82 ; 2E0B ПВ
     SUB A3                    ; 2E0D −А
     BNW1 .repeat              ; 2E0E УП0
-    ADDI $83                  ; 2E10 +С
+    ADDI (8 << 4) | 3         ; 2E10 +С
     CALL copy_pointer         ; 2E12 ПВ
-    ADDI $4D                  ; 2E14 +С
+    ADDI (4 << 4) | 13        ; 2E14 +С
     CALL copy_pointer         ; 2E16 ПВ
-    ADDI $37                  ; 2E18 +С
+    ADDI (3 << 4) | 7         ; 2E18 +С
     CALL copy_pointer         ; 2E1A ПВ
     ADDI $73                  ; 2E1C +С
     CALL add_low_digit        ; 2E1E ПВ
     ADD [current_byte]        ; 2E20 +Я
     SUBK 1                    ; 2E22 −К
     BW2 read_pointed_byte_with_74 ; 2E23 УП2
-    ADDI $98                  ; 2E25 +С
+    ADDI (9 << 4) | 8         ; 2E25 +С
     CALL copy_pointer         ; 2E27 ПВ
-    ADDI $9E                  ; 2E29 +С
+    ADDI (9 << 4) | 14        ; 2E29 +С
     CALL copy_pointer         ; 2E2B ПВ
 
-; catalog-calibration1 · first entry from $2E23 with ACC $00
 read_pointed_byte_with_74:
     ADDI $74                  ; 2E2D +С
     CALL read_pointed_byte    ; 2E2F ПВ
@@ -1206,7 +1131,7 @@ read_pointed_byte_with_74:
     CALL mask_be_with_80      ; 2E3D ПВ
     ADD BE                    ; 2E3F +В
     ST B2                     ; 2E40 ↑В
-    ADDI $65                  ; 2E41 +С
+    ADDI (6 << 4) | 5         ; 2E41 +С
     CALL copy_pointer         ; 2E43 ПВ
     ADD [current_byte]        ; 2E45 +Я
     DISPATCH $2F              ; 2E47 ПК
@@ -1222,7 +1147,7 @@ read_pointed_byte_with_74:
     ADD [current_byte]        ; 2E50 +Я
     SUBK 1                    ; 2E52 −К
     BW2 invoke_compare_b2_with_40_retry ; 2E53 УП2
-    ADDI $98                  ; 2E55 +С
+    ADDI (9 << 4) | 8         ; 2E55 +С
     CALL copy_pointer         ; 2E57 ПВ
 
 compare_pointer_3_low_with_01:
@@ -1232,12 +1157,11 @@ compare_pointer_3_low_with_01:
     ADD [pointer_3_high]      ; 2E5F +Я
     XORI $0E                  ; 2E61 ДС
     BNW1 read_pair_backwards_with_71 ; 2E63 УП0
-    ADDI $89                  ; 2E65 +С
+    ADDI (8 << 4) | 9         ; 2E65 +С
     CALL copy_pointer         ; 2E67 ПВ
     JMP check_pointer_flag    ; 2E69 БП
     .byte $38                 ; 2E6B unclassified
 
-; catalog-dryer · from $3291 to RET $2E6F · ACC $00 → $00
 invoke_compare_b2_with_40:
     BANK                      ; 2E6C УСП
     CALL compare_b2_with_40   ; 2E6D ПВ
@@ -1291,9 +1215,8 @@ copy_and_reset_workspace:
     ST BA                     ; 2EA8 ↑В
     ST [$3E]                  ; 2EA9 ↑Я
 
-; catalog-calibration1 · first entry from $2EA9 with ACC $00
 copy_pointer_with_96:
-    ADDI $96                  ; 2EAB +С
+    ADDI (9 << 4) | 6         ; 2EAB +С
     CALL copy_pointer         ; 2EAD ПВ
     ADD [current_byte]        ; 2EAF +Я
     DISPATCH $30              ; 2EB1 ПК
@@ -1316,7 +1239,6 @@ copy_pointer_with_96:
     .byte lo(load_80_into_b8) ; 2EC3 dispatch offset
     .byte lo(compare_bb_with_1_and_dispatch) ; 2EC4 dispatch offset
 
-; catalog-dryer · first entry from $2CE8 with ACC $00
 load_execution_mode_into_a6:
     ADD [execution_mode]      ; 2EC5 +Я
     ST A6                     ; 2EC7 ↑А
@@ -1335,7 +1257,6 @@ load_execution_mode_into_a6:
     CALL extract_tagged_class ; 2EDC ПВ
     JMP invoke_compare_b2_with_40_retry ; 2EDE БП
 
-; catalog-calibration1 · first entry from $2CE8 with ACC $00
 load_current_byte_into_a6:
     ADD [current_byte]        ; 2EE0 +Я
     ST A6                     ; 2EE2 ↑А
@@ -1362,9 +1283,9 @@ execution_addk_1:
     JMP invoke_compare_b2_with_40_retry ; 2EFC БП
     .byte $38, $38            ; 2EFE unclassified
 
+; Focus · Operand flags · Compare the high bit before selecting a continuation.
 .org $2F00
 
-; catalog-calibration1 · first entry from $2E47 with ACC $00
 compare_be_with_80:
     ADD BE                    ; 2F00 +В
     XORI $80                  ; 2F01 ДС
@@ -1388,11 +1309,11 @@ addi_98:
     ADDI $98                  ; 2F14 +С ?
     CALL compare_pointer_order ; 2F16 ПВ ?
     BNW1 .addi_e8             ; 2F18 УП0 ?
-    ADDI $89                  ; 2F1A +С ?
+    ADDI (8 << 4) | 9         ; 2F1A +С ?
     CALL copy_pointer         ; 2F1C ПВ ?
 
 .addi_e8:
-    ADDI $E8                  ; 2F1E +С ?
+    ADDI (14 << 4) | 8        ; 2F1E +С ?
     CALL copy_pointer         ; 2F20 ПВ ?
     ADD B7                    ; 2F22 +В ?
     XORI $04                  ; 2F23 ДС ?
@@ -1419,7 +1340,6 @@ begin_add_low_digit_with_43:
     .byte $24, $47, $5C, $87, $20, $05, $2D, $11 ; 2F44 unclassified
     .byte $89, $68, $2E, $11, $6C, $2F, $0D ; 2F4C unclassified
 
-; catalog-sum · first entry from $2E47 with ACC $00
 ; Dispatch $2E47 index $03
 check_both_state_bytes:
     SUB B8                    ; 2F53 −В
@@ -1488,7 +1408,6 @@ store_pair_indirect_with_65:
     CALL store_pair_indirect  ; 2F99 ПВ ?
     JMP dispatch_execution_state ; 2F9B БП ?
 
-; catalog-calibration1 · first entry from $2E47 with ACC $00
 ; Dispatch $2E47 index $05
 test_b8_before_control_flag:
     SUB B8                    ; 2F9D −В
@@ -1548,7 +1467,6 @@ resume_test_control_bit_seven:
     BW1 append_byte_with_b2   ; 2FE8 УП1 ?
     JMP add_b7                ; 2FEA БП ?
 
-; catalog-dryer · first entry from $2E47 with ACC $00
 compare_b8_with_1:
     ADD B8                    ; 2FEC +В
     SUBK 1                    ; 2FED −К
@@ -1567,11 +1485,11 @@ execution_add_2:
     CALL multiply_path        ; 2FFD ПВ ?
     RET                       ; 2FFF ВВ ?
 
+; Focus · Control selection · Check BB before dispatching on execution state.
 .org $3000
     .byte $26, $3B, $23, $40, $23, $40, $23, $40 ; 3000 unclassified
     .byte $24, $44, $25, $44  ; 3008 unclassified
 
-; catalog-calibration1 · first entry from $2EB1 with ACC $00
 compare_bb_with_1_and_dispatch:
     CALL compare_bb_with_1    ; 300C ПВ
     DISPATCH $2C              ; 300E ПК
@@ -1580,7 +1498,6 @@ compare_bb_with_1_and_dispatch:
     .byte $2D, $26, $87, $20, $07, $2C, $26, $23 ; 3019 unclassified
     .byte $07, $25, $51, $2F, $41 ; 3021 unclassified
 
-; catalog-calibration1 · first entry from $2EB1 with ACC $00
 save_b2_then_add_pointer_4_high:
     ST B2                     ; 3026 ↑В
     ADD [pointer_4_high]      ; 3027 +Я
@@ -1599,7 +1516,6 @@ save_b2_then_add_pointer_4_high:
     SUBK 1                    ; 303E −К
     BW2 compare_bb_with_1_and_dispatch ; 303F УП2
 
-; catalog-dryer · first entry from $303F with ACC $00
 load_80_into_b8:
     ADDI $80                  ; 3041 +С
     ST B8                     ; 3043 ↑В
@@ -1647,9 +1563,8 @@ mask_be_with_10:
 copy_pointer_eleven_to_nine:
     CALL begin_load_control_flags_into_a6 ; 3072 ПВ
 
-; catalog-dryer · first entry from $2A61 with ACC $00
 copy_pointer_with_b9:
-    ADDI $B9                  ; 3074 +С
+    ADDI (11 << 4) | 9        ; 3074 +С
     CALL copy_pointer         ; 3076 ПВ
     ADDI $72                  ; 3078 +С
     CALL append_pair_at_pointer_nine ; 307A ПВ
@@ -1669,7 +1584,6 @@ restore_array_pointers:
     CALL copy_pointer         ; 309C ПВ
     JMP return_to_workspace_dispatch ; 309E БП
 
-; Recorded calls · read before write B8, BB · changed on return A0, A1, A7, B0, BE
 compare_bb_with_1:
     ADD BB                    ; 30A0 +В
     SUBK 1                    ; 30A1 −К
@@ -1689,7 +1603,6 @@ compare_bb_with_1:
     RET                       ; 30B6 ВВ
     .byte $38, $38            ; 30B7 unclassified
 
-; Recorded calls · read before write BE
 mask_be_with_7f:
     ADD BE                    ; 30B9 +В
     ANDI magnitude_mask       ; 30BA ∧
@@ -1697,14 +1610,14 @@ mask_be_with_7f:
     ADD BE                    ; 30BD +В
     ST B0                     ; 30BE ↑В
     CALL write_pointed_byte_with_76 ; 30BF ПВ
-    ADDI $96                  ; 30C1 +С
+    ADDI (9 << 4) | 6         ; 30C1 +С
     CALL copy_pointer         ; 30C3 ПВ
     ST B8                     ; 30C5 ↑В
     ADDI $6F                  ; 30C6 +С
     CALL decrement_pointer    ; 30C8 ПВ
     ADDI $64                  ; 30CA +С
     CALL store_pair_indirect  ; 30CC ПВ
-    ADDI $87                  ; 30CE +С
+    ADDI (8 << 4) | 7         ; 30CE +С
     CALL copy_pointer         ; 30D0 ПВ
     ADDI $75                  ; 30D2 +С
     CALL increment_pointer    ; 30D4 ПВ
@@ -1719,7 +1632,7 @@ save_low_control_nibble:
     ANDI low_nibble_mask      ; 30DE ∧ ?
     ST [expression_state]     ; 30E0 ↑Я ?
     CALL copy_pointer_three_to_eight ; 30E2 ПВ ?
-    ADDI $6A                  ; 30E4 +С ?
+    ADDI (6 << 4) | 10        ; 30E4 +С ?
     CALL copy_pointer         ; 30E6 ПВ ?
     ADD [expression_state]    ; 30E8 +Я ?
     ORI $A0                   ; 30EA ∨ ?
@@ -1727,7 +1640,6 @@ save_low_control_nibble:
     CALL store_bb_and_clear_bd ; 30EE ПВ ?
     RET                       ; 30F0 ВВ ?
 
-; catalog-dryer · from $2EDC to RET $30FC · ACC $00 → $00
 extract_tagged_class:
     ADD [tagged_code]         ; 30F1 +Я
     ANDI high_nibble_mask     ; 30F3 ∧
@@ -1738,9 +1650,9 @@ extract_tagged_class:
     RET                       ; 30FC ВВ
     .byte $38, $38, $38       ; 30FD unclassified
 
+; Focus · Control flags · Track the B8 and B6 tests into the flag store.
 .org $3100
 
-; catalog-dryer · first entry from $2E8C with ACC $00
 ; Dispatch $2E8C index $00
 test_b8_then_b6:
     SUB B8                    ; 3100 −В
@@ -1821,7 +1733,6 @@ route_array_pointers:
     .byte $20, $09, $2D, $59, $0A, $76, $24, $44 ; 3153 unclassified
     .byte $21, $3F, $25, $44, $2F, $25 ; 315B unclassified
 
-; catalog-boiler · first entry from $2E8C with ACC $00
 ; Dispatch $2E8C index $07
 test_flag_before_bias:
     CALL test_control_bit_four ; 3161 ПВ
@@ -1834,7 +1745,6 @@ repeat_mask_be_with_7f:
     .byte $0A, $22, $0B, $46, $8B, $68, $2E, $71 ; 3171 unclassified
     .byte $2F, $8E            ; 3179 unclassified
 
-; catalog-dryer · first entry from $2E8C with ACC $00
 ; Dispatch $2E8C index $09
 test_b8_before_bias:
     SUB B8                    ; 317B −В
@@ -1898,7 +1808,6 @@ dispatch_page_30:
     DISPATCH $30              ; 31EE ПК
     .byte lo(copy_pointer_with_b9) ; 31F0 dispatch offset
 
-; catalog-dryer · first entry from $2E8C with ACC $00
 invoke_mask_control_bit_four:
     BANK                      ; 31F1 УСП
     CALL mask_control_bit_four ; 31F2 ПВ
@@ -1910,7 +1819,6 @@ invoke_compare_runtime_mode_with_1:
     CALL compare_runtime_mode_with_1 ; 31F7 ПВ ?
     RET                       ; 31F9 ВВ ?
 
-; catalog-dryer · first entry from $2E8C with ACC $00
 ; Dispatch $2E8C index $0B
 route_on_control_bit_four:
     CALL test_control_bit_four ; 31FA ПВ

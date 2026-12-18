@@ -2,6 +2,7 @@
 ; ПЕЧАТЬ, number formatting and register restoration
 ; ==================================================
 
+; Focus · ПЕЧАТЬ · Restore the translation registers before selecting a format.
 .org $3400
 
 ; Recover B2, B9 and B1 saved at $2126–$212E. Rebuild the editor position
@@ -27,7 +28,6 @@ restore_translation_registers:
 format_print:
     CALL load_output_setting  ; 3416 ПВ
 
-; catalog-bottles-adapted · first entry from $3A25 with ACC $00
 format_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3418 ПВ
 
@@ -45,7 +45,6 @@ dispatch_by_a5_high:
     .byte lo(format_editor_add_high_a5) ; 3425 dispatch offset
     .byte lo(format_editor_add_high_a5) ; 3426 dispatch offset
 
-; catalog-bottles-adapted · first entry from $341B with ACC $00
 test_a5_low_against_0c:
     ADD.L A5                  ; 3427 +МА
     XORI $0C                  ; 3428 ДС
@@ -64,7 +63,6 @@ test_a5_low_against_0c:
     CALL load_inner_limit     ; 3438 ПВ
     CALL loop_body            ; 343A ПВ
 
-; catalog-factory-keyboard · first entry from $341B with ACC $00
 test_a5_low_against_02:
     ADD.L A5                  ; 343C +МА
     XORI $02                  ; 343D ДС
@@ -87,7 +85,6 @@ resume_load_a5_into_a5:
     CALL load_a5_into_a5      ; 344D ПВ
     JMP fetch_and_decrement_count ; 344F БП
 
-; catalog-life · first entry from $341B with ACC $00
 ; Dispatch $341B index $04
 fetch_low_nibble:
     CALL previous_byte_across_banks ; 3451 ПВ
@@ -180,13 +177,11 @@ begin_invoke_load_88_into_bf:
     ST [format_field]         ; 34BF ↑Я
     CALL test_b3_bit_six_and_test_w1 ; 34C1 ПВ
 
-; catalog-bottles-adapted · first entry from $35FE with ACC $00
 read_format_field:
     ADD [format_field]        ; 34C3 +Я
     ST A5                     ; 34C5 ↑А
     JMP dispatch_by_a5_high   ; 34C6 БП
 
-; catalog-bottles-adapted · first entry from $341B with ACC $00
 format_editor_add_high_a5:
     BANK                      ; 34C8 УСП
     CALL editor_add_high_a5   ; 34C9 ПВ
@@ -220,7 +215,6 @@ format_editor_add_high_a5:
     CALL translation_add_low_a2 ; 34EF ПВ
     JMP .again                ; 34F1 БП
 
-; catalog-bottles-adapted · first entry from $341B with ACC $00
 begin_test_a5_low_against_0a:
     CALL test_a5_low_against_0a ; 34F3 ПВ
 
@@ -237,6 +231,7 @@ begin_format_field_store:
     CALL set_statement_marker ; 34FD ПВ ?
     .byte $00                 ; 34FF unclassified
 
+; Focus · Format fields · Follow the advancing destination and shrinking field.
 .org $3500
     ADD [$0C]                 ; 3500 +Я ?
     ST B0                     ; 3502 ↑В ?
@@ -247,7 +242,6 @@ begin_format_field_store:
     RET                       ; 3509 ВВ ?
 
 ; observed · Advance BB:A2 then compare it with the program cursor
-; Recorded calls · read before write A2, BB, BD · changed on return A2, BB
 advance_destination_pointer:
     ADD A2                    ; 350A +А
     ADDK.ST 1                 ; 350B +К↑
@@ -260,7 +254,6 @@ advance_destination_pointer:
     CALL compare_cursor_and_destination ; 3511 ПВ
     RET                       ; 3513 ВВ
 
-; catalog-manual-59 · from $35E4 to RET $3519 · ACC $00 → $00
 decrement_format_field:
     ADD [format_field]        ; 3514 +Я
     SUBK.ST 1                 ; 3516 −К↑
@@ -272,7 +265,6 @@ decrement_format_field:
     ST A1                     ; 351C ↑А
     JMP decrement_format_field ; 351D БП
 
-; catalog-bottles-adapted · first entry from $34F3 with ACC $00
 test_a5_low_against_0a:
     ADD.L A5                  ; 351F +МА
     XORI $0A                  ; 3520 ДС
@@ -370,7 +362,6 @@ call:
 repeat_format_previous_byte_across_banks:
     CALL format_previous_byte_across_banks ; 3584 ПВ ?
 
-; catalog-bottles-adapted · first entry from $34FB with ACC $00
 store_format_field:
     ST [format_field]         ; 3586 ↑Я
 

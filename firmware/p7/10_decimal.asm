@@ -2,13 +2,13 @@
 ; Decimal work areas, conversions and the shared error ladder
 ; ===========================================================
 
+; Focus · Decimal workspace · Follow A0 and A1 through the byte transfer loop.
 .org $1000
 
 repeat_add_a0:
     ADD A0                    ; 1000 +А
     SUBK.ST 1                 ; 1001 −К↑
 
-; catalog-library-05 · from $16B6 to RET $100B · ACC $00 → $00
 load_via_a0_into_via_a1:
     ADD [A0]                  ; 1002 +(А)
     ST [A1]                   ; 1003 ↑(А)
@@ -19,12 +19,10 @@ load_via_a0_into_via_a1:
     BNW1 repeat_add_a0        ; 1009 УП0
     RET                       ; 100B ВВ
 
-; catalog-library-04 · from $15BA to RET $1054 · ACC $00 → $00
 decimal_exchange_decimal_bytes:
     CALL exchange_decimal_bytes ; 100C ПВ
 
 ; observed · Division probe only among 9+3, 9-3, 9*3, 9/3 and 9
-; Recorded calls · read before write A3, B1, B2, B3
 divide_path:
     CALL prompts_math_add_b3  ; 100E ПВ
     ADD B2                    ; 1010 +В
@@ -87,7 +85,6 @@ divide_path:
     RET                       ; 1054 ВВ
 
 ; observed · Select A0 and fill the group before adjusting A3
-; Recorded calls · read before write A3, B2 · changed on return A0, A3, B4
 initialize_long_digits:
     CALL begin_long_clear     ; 1055 ПВ
     CALL set_bits_10_in_via_a0 ; 1057 ПВ
@@ -209,7 +206,6 @@ decimal_sequence:
     CALL check_first_digit    ; 10D3 ПВ
     RET                       ; 10D5 ВВ
 
-; catalog-library-01 · from $015A to RET $10EB · ACC $00 → $00
 begin_restore_work_position:
     CALL restore_work_position ; 10D6 ПВ
     ADD [saved_statement_b6]  ; 10D8 +Я
@@ -223,7 +219,6 @@ begin_restore_work_position:
     ADD B0                    ; 10E3 +В
     ST BB                     ; 10E4 ↑В
 
-; catalog-factory-04 · from $01B8 to RET $10EB · ACC $00 → $00
 restore_ba_bc:
     ADD [saved_bc]            ; 10E5 +Я
     ST BC                     ; 10E7 ↑В
@@ -231,7 +226,6 @@ restore_ba_bc:
     ST BA                     ; 10EA ↑В
     RET                       ; 10EB ВВ
 
-; Recorded calls · read before write A4, A5, A7, BD, BE · changed on return A0, A5, A7, B3, BE
 compare_be_with_01:
     ADD BE                    ; 10EC +В
     XORI $01                  ; 10ED ДС
@@ -251,16 +245,15 @@ compare_be_with_01:
 begin_report_division_by_zero:
     CALL report_division_by_zero ; 10FE ПВ
 
+; Focus · Operand selection · Track the saved A0 value before changing its low bits.
 .org $1100
 
-; catalog-library-01 · from $1087 to RET $1116 · ACC $00 → $00
 load_a0_into_b3:
     ADD A0                    ; 1100 +А
     ST B3                     ; 1101 ↑В
     ADD B2                    ; 1102 +В
     SUBK.ST 1                 ; 1103 −К↑
 
-; catalog-library-01 · from $102E to RET $1116 · ACC $00 → $00
 set_bits_07_in_a0:
     ORI $07                   ; 1104 ∨
     ST A0                     ; 1106 ↑А
@@ -274,7 +267,6 @@ copy_via_a0_high_to_via_a1_low:
     ADD A1                    ; 110D +А
     SUBK.ST 1                 ; 110E −К↑
 
-; Recorded calls · read before write A0, A1 · changed on return A0, A1
 copy_via_a0_low_to_via_a1_high:
     ADD.L [A0]                ; 110F +М(А)
     ST.H [A1]                 ; 1110 ↑С(А)
@@ -284,14 +276,12 @@ copy_via_a0_low_to_via_a1_high:
     ST.L [A1]                 ; 1115 ↑М(А)
     RET                       ; 1116 ВВ
 
-; Recorded calls · read before write A1 · changed on return A1, B3
 decimal_add_3:
     ADDK 3                    ; 1117 +К
     ST.H A1                   ; 1118 ↑СА
     ADD A1                    ; 1119 +А
 
 ; observed · Toggle bit three before the decimal subtraction loop
-; Recorded calls · changed on return A1, B3
 prepare_bcd_subtraction:
     XORI $08                  ; 111A ДС
     ST A1                     ; 111C ↑А
@@ -314,18 +304,15 @@ decimal_loop:
     ADD B3                    ; 112C +В
     RET                       ; 112D ВВ
 
-; Recorded calls · read before write B3 · changed on return A0, A1, B3
 load_b3_into_a0:
     ADD B3                    ; 112E +В
     ST A0                     ; 112F ↑А
     JMP prepare_bcd_subtraction ; 1130 БП
 
-; catalog-factory-01 · from $14A7 to RET $1162 · ACC $00 → $00
 test_a5_w2:
     SUB A5                    ; 1132 −А
     BW2 reject_duplicate_subroutine ; 1133 УП2
 
-; catalog-manual-calls · from $11CD to RET $1162 · ACC $00 → $00
 remember_search_byte:
     ADD A5                    ; 1135 +А
     ST [sought_byte]          ; 1136 ↑Я
@@ -371,11 +358,9 @@ remember_search_byte:
     ST [target_flag]          ; 1160 ↑Я
     RET                       ; 1162 ВВ
 
-; catalog-library-02 · from $15AE to RET $11A9 · ACC $00 → $00
 begin_exchange_decimal_bytes:
     CALL exchange_decimal_bytes ; 1163 ПВ
 
-; Recorded calls · read before write B2, B3 · changed on return A0, A1, B2, B3, B4
 begin_extract_sign:
     CALL extract_sign         ; 1165 ПВ
     ADD A0                    ; 1167 +А
@@ -425,7 +410,6 @@ return_1:
     ADDK 1                    ; 1194 +К
     RET                       ; 1195 ВВ
 
-; Recorded calls · read before write B2, B3 · changed on return A0
 decimal_store_a0:
     ST A0                     ; 1196 ↑А
     ORI $08                   ; 1197 ∨
@@ -450,7 +434,6 @@ finish_decimal_store_a0:
     RET                       ; 11A9 ВВ
 
 ; observed · Send the device number through XCHG and test the IO reply
-; Recorded calls · changed on return A3
 select_io_device:
     XCHG                      ; 11AA Обмен
     ST.L A3                   ; 11AB ↑МА
@@ -462,7 +445,6 @@ select_io_device:
     BNW1 reject_device_failure ; 11B3 УП0
     RET                       ; 11B5 ВВ
 
-; catalog-life · first entry from $21CF with ACC $00
 decimal_add_return_stack_cursor:
     ADD [return_stack_cursor] ; 11B6 +Я
     ADDK 1                    ; 11B8 +К
@@ -535,9 +517,9 @@ abort_missing_target:
     CALL report_missing_target ; 11FD ПВ ?
     .byte $00                 ; 11FF unclassified
 
+; Focus · Decimal staging · Trace B7 into the working pointer A1.
 .org $1200
 
-; catalog-library-02 · from $1E9D to RET $125B · ACC $00 → $00
 load_b7_into_a1:
     ADD B7                    ; 1200 +В
     ST A1                     ; 1201 ↑А
@@ -574,7 +556,6 @@ load_b7_into_a1:
     ADD A1                    ; 121F +А
     ADDK 1                    ; 1220 +К
 
-; Recorded calls · read before write A2, B1, B2 · changed on return A0, A1
 decimal_store_a1:
     ST A1                     ; 1221 ↑А
     BW2 .add_a2               ; 1222 УП2
@@ -592,7 +573,6 @@ decimal_store_a1:
     ADD B2                    ; 122C +В
     JMP store_and_advance_offsets ; 122D БП
 
-; Recorded calls · read before write B2 · changed on return A0, A1, A2, B3
 decimal_add_b2:
     ADD B2                    ; 122F +В
     ST B3                     ; 1230 ↑В
@@ -600,28 +580,23 @@ decimal_add_b2:
     ST A1                     ; 1233 ↑А
     JMP store_a0_and_clear_a2 ; 1234 БП
 
-; Recorded calls · read before write A4, B3 · changed on return A0, A1, A2, B2, BF
 set_bits_c8_in_bf:
     ORI $C8                   ; 1236 ∨
     ST BF                     ; 1238 ↑В
 
-; Recorded calls · read before write A4, B3 · changed on return A0, A1, A2
 test_a4_w1:
     SUB.H A4                  ; 1239 −СА
     BNW1 finish_decimal_transfer ; 123A УП0
 
 ; observed · Copy B3 into B2 and clear A1
-; Recorded calls · read before write B3 · changed on return A0, A1, A2, B2
 copy_b3_and_reset_index:
     ADD B3                    ; 123C +В
     ST B2                     ; 123D ↑В
     ST A1                     ; 123E ↑А
 
-; catalog-library-02 · from $164C to RET $125B · ACC $00 → $00
 load_08_into_a0:
     ADDI $08                  ; 123F +С
 
-; Recorded calls · read before write A1 · changed on return A0, A1
 store_a0_and_clear_a2:
     ST A0                     ; 1241 ↑А
     ST A2                     ; 1242 ↑А
@@ -659,7 +634,6 @@ finish_decimal_transfer:
     RET                       ; 125B ВВ
 
 ; observed · Call $1E49 then $0809
-; Recorded calls · read before write A5, B4 · changed on return A2, A3, B4
 emit_character:
     CALL choose_output        ; 125C ПВ
     CALL decrement_output_count ; 125E ПВ
@@ -669,7 +643,6 @@ output_with_bias_twelve_into_b4:
     CALL output_with_bias_twelve ; 1261 ПВ
     ST B4                     ; 1263 ↑В
 
-; catalog-factory-04 · from $0A3A to RET $1277 · ACC $00 → $00
 decimal_test_b5:
     SUB B5                    ; 1264 −В
     BW2 .done                 ; 1265 УП2
@@ -689,7 +662,6 @@ decimal_test_b5:
 .done:
     RET                       ; 1277 ВВ
 
-; Recorded calls · read before write B4 · changed on return A4, A5, B4
 last_display_column:
     ADD [display_columns]     ; 1278 +Я
     SUBK 1                    ; 127A −К
@@ -705,7 +677,6 @@ last_display_column:
 .done:
     RET                       ; 1286 ВВ
 
-; Recorded calls · read before write A7, BD · changed on return A5, A7
 decimal_previous_program_byte:
     CALL previous_program_byte ; 1287 ПВ
     ADD.H A5                  ; 1289 +СА
@@ -721,7 +692,6 @@ decimal_previous_program_byte:
     .byte lo(decimal_previous_program_byte) ; 1294 dispatch offset
     .byte lo(decimal_previous_program_byte) ; 1295 dispatch offset
 
-; catalog-survey1 · first entry from $128A with ACC $00
 compare_a5_with_16:
     ADD A5                    ; 1296 +А
     XORI $16                  ; 1297 ДС
@@ -734,38 +704,32 @@ compare_a5_with_16:
     .byte lo(decimal_previous_program_byte) ; 12A2 possible offset for $129E
     .byte lo(adjust_cursor_before_decimal) ; 12A3 dispatch offset
 
-; catalog-survey1 · first entry from $129E with ACC $00
 match_previous_separator_and_test_w1:
     CALL match_previous_separator ; 12A4 ПВ
     BW1 decimal_previous_program_byte ; 12A6 УП1
     JMP match_previous_separator_and_test_w1 ; 12A8 БП
 
-; catalog-factory-06 · first entry from $128A with ACC $00
 ; Dispatch $128A index $02
 skip_byte_before_decimal:
     CALL bias_cursor_by_minus_one ; 12AA ПВ
     JMP decimal_previous_program_byte ; 12AC БП
 
-; catalog-piton · first entry from $128A with ACC $00
 compare_a5_with_32_and_test_w1:
     CALL compare_a5_with_32   ; 12AE ПВ
     BW1 adjust_cursor_before_decimal ; 12B0 УП1
     CALL subtract_4_via_ladder ; 12B2 ПВ
     JMP decimal_previous_program_byte ; 12B4 БП
 
-; catalog-survey1 · first entry from $12B0 with ACC $00
 ; Dispatch $129E index $03
 adjust_cursor_before_decimal:
     CALL previous_program_byte_then_add_a7 ; 12B6 ПВ
     JMP decimal_previous_program_byte ; 12B8 БП
 
-; catalog-life · first entry from $128A with ACC $00
 ; Dispatch $128A index $04
 skip_pair_before_decimal:
     CALL retreat_cursor_two   ; 12BA ПВ
     JMP decimal_previous_program_byte ; 12BC БП
 
-; catalog-life · first entry from $129E with ACC $00
 return_to_caller:
     RET                       ; 12BE ВВ
     .byte $12, $EF, $2D, $D7, $B5, $20, $1F, $2C ; 12BF unclassified
@@ -773,7 +737,6 @@ return_to_caller:
     .byte $20, $2C, $2C, $D5, $0B, $C2, $0B, $C2 ; 12CF unclassified
     .byte $3B                 ; 12D7 unclassified
 
-; Recorded calls · read before write A7, BD · changed on return A5, A7
 begin_bias_cursor_by_minus_one:
     CALL bias_cursor_by_minus_one ; 12D8 ПВ
     CALL previous_program_byte_then_add_a7 ; 12DA ПВ
@@ -783,19 +746,16 @@ begin_bias_cursor_by_minus_one:
     CALL subtract_a5_from_a7  ; 12E0 ПВ
     RET                       ; 12E2 ВВ
 
-; Recorded calls · read before write A5
 compare_a5_with_32:
     ADD A5                    ; 12E3 +А
     XORI $32                  ; 12E4 ДС
     RET                       ; 12E6 ВВ
 
-; Recorded calls · read before write A5
 compare_a5_with_33:
     ADD A5                    ; 12E7 +А
     XORI $33                  ; 12E8 ДС
     RET                       ; 12EA ВВ
 
-; Recorded calls · read before write A5
 compare_a5_with_2f:
     ADD A5                    ; 12EB +А
     XORI $2F                  ; 12EC ДС
@@ -808,13 +768,11 @@ match_previous_separator:
     XORI $1C                  ; 12F2 ДС
     RET                       ; 12F4 ВВ
 
-; catalog-workbook-fit · first entry from $04FC with ACC $00
 load_b3_into_a4:
     ADD B3                    ; 12F5 +В
     ST A4                     ; 12F6 ↑А
     CALL interpreter_multiply_path ; 12F7 ПВ
 
-; catalog-workbook-fit · first entry from $3BDE with ACC $00
 load_a4_into_b3:
     ADD A4                    ; 12F9 +А
     ST B3                     ; 12FA ↑В
@@ -822,6 +780,7 @@ load_a4_into_b3:
     ORI $E0                   ; 12FC ∨
     CALL store_statement_flags ; 12FE ПВ
 
+; Focus · Packed copies · Compare high-to-low transfers with whole-byte moves.
 .org $1300
 
 repeat_add_via_a0:
@@ -834,7 +793,6 @@ repeat_add_via_a0:
     ADD A2                    ; 1306 +А
     ADDK.ST 1                 ; 1307 +К↑
 
-; Recorded calls · read before write A0, A1, A2 · changed on return A0, A1, A2
 copy_via_a0_high_to_via_a2_low:
     ADD.H [A0]                ; 1308 +С(А)
     ST.L [A2]                 ; 1309 ↑М(А)
@@ -852,7 +810,6 @@ repeat_ori_9c:
     ADD [decimal_carry]       ; 1315 +Я
     ADDK 1                    ; 1317 +К
 
-; Recorded calls · read before write A1 · changed on return A2
 store_decimal_carry:
     ST [decimal_carry]        ; 1318 ↑Я
     ORI $9C                   ; 131A ∨
@@ -861,7 +818,6 @@ store_decimal_carry:
     ADD A1                    ; 131F +А
     ST A2                     ; 1320 ↑А
 
-; Recorded calls · read before write A2
 mask_a2_with_f8:
     ADD A2                    ; 1321 +А
     ANDI $F8                  ; 1322 ∧
@@ -895,7 +851,6 @@ mask_a2_with_f8:
     RET                       ; 133F ВВ
 
 ; observed · Set the high digit selector and enter BCDADD
-; Recorded calls · read before write A1, B3 · changed on return A1, B3
 begin_bcd_addition:
     ADDK 3                    ; 1340 +К
     ST.H A1                   ; 1341 ↑СА
@@ -914,13 +869,11 @@ begin_bcd_addition:
     BW2 .add_a1               ; 134C УП2
     RET                       ; 134E ВВ
 
-; catalog-manual-find · from $18D6 to RET $1356 · ACC $00 → $00
 load_be_into_a1:
     ADD BE                    ; 134F +В
     ST A1                     ; 1350 ↑А
     CALL program_store_decimal_carry ; 1351 ПВ
 
-; catalog-manual-find · first entry from $093F with ACC $00
 copy_b3_and_reset_index_into_bf:
     CALL copy_b3_and_reset_index ; 1353 ПВ
     ST BF                     ; 1355 ↑В
@@ -932,7 +885,6 @@ fetch_previous_into_a2:
     CALL load_a5_into_a2      ; 1359 ПВ
     RET                       ; 135B ВВ
 
-; catalog-factory-04 · from $08EA to RET $1368 · ACC $00 → $00
 process_editor_byte_with_b7:
     ADDI $B7                  ; 135C +С
     CALL process_editor_byte  ; 135E ПВ
@@ -943,11 +895,9 @@ process_editor_byte_with_b7:
     CALL process_editor_byte  ; 1366 ПВ
     RET                       ; 1368 ВВ
 
-; Recorded calls · read before write A1, A2, B2 · changed on return A0, A1, A5, B4
 decimal_add_high_a2:
     ADD.H A2                  ; 1369 +СА
 
-; Recorded calls · read before write A1, B2 · changed on return A1
 process_table_character_with_20:
     ADDI $20                  ; 136A +С
     CALL process_table_character ; 136C ПВ
@@ -955,7 +905,6 @@ process_table_character_with_20:
     .byte $09, $14, $B5, $F4, $B4, $58, $2E, $78 ; 136F unclassified
     .byte $3B, $13, $57, $2F, $73 ; 1377 unclassified
 
-; Recorded calls · read before write A5, A7, BD · changed on return A0, A1
 decimal_subtract_low_a5:
     SUB.L A5                  ; 137C −МА
     SUB.L A5                  ; 137D −МА
@@ -980,14 +929,12 @@ decimal_subtract_low_a5:
     ST [A0]                   ; 1393 ↑(А)
     RET                       ; 1394 ВВ
 
-; Recorded calls · read before write BA, BC · changed on return A7, BD
 load_pending_lines_into_a7:
     ADD [line_position_low]   ; 1395 +Я
     ST A7                     ; 1397 ↑А
     ADD [line_position_page]  ; 1398 +Я
     ST BD                     ; 139A ↑В
 
-; Recorded calls · read before write A7, BA, BC, BD
 subtract_bd_from_ba:
     ADD BA                    ; 139B +В
     SUB BD                    ; 139C −В
@@ -1003,7 +950,6 @@ subtract_bd_from_ba:
     ST [scan_tag]             ; 13A6 ↑Я
     RET                       ; 13A8 ВВ
 
-; Recorded calls · read before write B0 · changed on return A6, B8
 compare_window_page_to_b0:
     ADD [window_page]         ; 13A9 +Я
     SUB B0                    ; 13AB −В
@@ -1177,7 +1123,6 @@ report_loop_nesting_limit:
     ADDK 1                    ; 13EB +К
     CALL finish_error_code    ; 13EC ПВ
 
-; catalog-manual-boundaries · first entry from $07FE with ACC $00
 test_a3_w1:
     SUB.H A3                  ; 13EE −СА
     BNW1 .begin_enter_prompt  ; 13EF УП0
@@ -1189,7 +1134,6 @@ test_a3_w1:
 .begin_enter_prompt:
     CALL enter_prompt         ; 13F7 ПВ
 
-; catalog-manual-boundaries · first entry from $13F5 with ACC $00
 begin_reset_cursor_for_edit:
     CALL reset_cursor_for_edit ; 13F9 ПВ
     CALL initialize_program_and_prompt ; 13FB ПВ

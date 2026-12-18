@@ -2,6 +2,7 @@
 ; Two-byte pointers and the descending byte stack
 ; ===============================================
 
+; Focus · Pointer pairs · Split source and destination indices before copying both bytes.
 .org $2000
 
 ; observed · Increment $6A:$6B
@@ -31,7 +32,6 @@ advance_pointer_one:
     RET                       ; 2013 ВВ
 
 ; observed · Carry into the adjacent byte via A0
-; Recorded calls · changed on return A0
 increment_pointer:
     ST A0                     ; 2014 ↑А
     PAGE                      ; 2015 УСМ
@@ -48,14 +48,12 @@ increment_pointer:
     RET                       ; 201F ВВ
 
 ; observed · Increment the pair at $6E
-; Recorded calls · changed on return A0
 advance_pointer_four:
     ADDI pointer_4_low        ; 2020 +С
     CALL increment_pointer    ; 2022 ПВ
     RET                       ; 2024 ВВ
 
 ; observed · Increment the pair at $66
-; Recorded calls · changed on return A0
 advance_stack_pointer:
     ADDI pointer_0_low        ; 2025 +С
     CALL increment_pointer    ; 2027 ПВ
@@ -68,7 +66,6 @@ advance_pointer_two_twice:
     RET                       ; 202E ВВ
 
 ; observed · Select a pair by the high nibble and read its low byte
-; Recorded calls · changed on return A0, A1
 fetch_pointer_low:
     ST A0                     ; 202F ↑А
     ADD.H A0                  ; 2030 +СА
@@ -80,7 +77,6 @@ fetch_pointer_low:
     RET                       ; 2037 ВВ
 
 ; observed · Low nibble addition
-; Recorded calls · changed on return A0, A1
 add_low_digit:
     CALL fetch_pointer_low    ; 2038 ПВ
     ADD.L A0                  ; 203A +МА
@@ -102,7 +98,6 @@ advance_pointer_four_by_two:
     RET                       ; 2048 ВВ
 
 ; observed · Low nibble subtraction
-; Recorded calls · changed on return A0, A1
 subtract_low_digit:
     CALL fetch_pointer_low    ; 2049 ПВ
     SUB.L A0                  ; 204B −МА
@@ -123,7 +118,6 @@ retreat_pointer_three_by_two:
     RET                       ; 2058 ВВ
 
 ; observed · Borrow across bytes via A0
-; Recorded calls · changed on return A0
 decrement_pointer:
     ST A0                     ; 2059 ↑А
     PAGE                      ; 205A УСМ
@@ -139,14 +133,12 @@ decrement_pointer:
     RET                       ; 2063 ВВ
 
 ; observed · Decrement $66:$67
-; Recorded calls · changed on return A0
 retreat_stack_pointer:
     ADDI pointer_0_low        ; 2064 +С
     CALL decrement_pointer    ; 2066 ПВ
     RET                       ; 2068 ВВ
 
 ; observed · Decrement the pair at $6A
-; Recorded calls · changed on return A0
 retreat_pointer_two:
     ADDI pointer_2_low        ; 2069 +С
     CALL decrement_pointer    ; 206B ПВ
@@ -168,12 +160,10 @@ split_pair_offsets:
     RET                       ; 207A ВВ
 
 ; observed · Split packed offsets and compare the first bytes
-; Recorded calls · changed on return A0, A1
 compare_pointer_high:
     CALL split_pair_offsets   ; 207B ПВ
 
 ; observed · Subtract the bytes addressed by A1 and A0 and test zero
-; Recorded calls · read before write A0, A1
 compare_pointed_bytes:
     ADD [A0]                  ; 207D +(А)
     SUB [A1]                  ; 207E −(А)
@@ -181,7 +171,6 @@ compare_pointed_bytes:
     RET                       ; 2081 ВВ
 
 ; observed · Check high bytes before comparing low bytes
-; Recorded calls · changed on return A0, A1
 compare_pointer_order:
     CALL compare_pointer_high ; 2082 ПВ
     BW1 .add_a1               ; 2084 УП1
@@ -206,7 +195,6 @@ compare_pointer_order:
     RET                       ; 2095 ВВ
 
 ; observed · Test low bytes only when the high bytes match
-; Recorded calls · changed on return A0, A1
 compare_pointer_equality:
     CALL compare_pointer_high ; 2096 ПВ
     BW1 .compare_low_bytes    ; 2098 УП1
@@ -235,23 +223,20 @@ copy_pointer:
     RET                       ; 20AC ВВ
 
 ; observed · Use packed source and destination $24
-; Recorded calls · changed on return A0, A1
 copy_pointer_two_to_four:
-    ADDI $24                  ; 20AD +С
+    ADDI (2 << 4) | 4         ; 20AD +С
     CALL copy_pointer         ; 20AF ПВ
     RET                       ; 20B1 ВВ
 
 ; observed · Use packed source and destination $38
-; Recorded calls · changed on return A0, A1
 copy_pointer_three_to_eight:
-    ADDI $38                  ; 20B2 +С
+    ADDI (3 << 4) | 8         ; 20B2 +С
     CALL copy_pointer         ; 20B4 ПВ
     RET                       ; 20B6 ВВ
 
 ; observed · Use packed source and destination $42
-; Recorded calls · changed on return A0, A1
 copy_pointer_four_to_two:
-    ADDI $42                  ; 20B7 +С
+    ADDI (4 << 4) | 2         ; 20B7 +С
     CALL copy_pointer         ; 20B9 ПВ
     RET                       ; 20BB ВВ
 
@@ -270,7 +255,6 @@ push_byte:
     CALL report_pointer_limit ; 20C8 ПВ ?
 
 ; observed · Subtract the digit base after comparing with $39
-; Recorded calls · changed on return B0
 decode_digit:
     ST B0                     ; 20CA ↑В
     ADDI $39                  ; 20CB +С
@@ -284,7 +268,6 @@ decode_digit:
     RET                       ; 20D4 ВВ
 
 ; observed · Test a digit first then check the letter bounds
-; Recorded calls · changed on return B0
 classify_digit_or_letter:
     CALL decode_digit         ; 20D5 ПВ
     BW2 .done                 ; 20D7 УП2
@@ -324,9 +307,9 @@ report_pointer_limit:
 .call:
     CALL begin_store_ba_and_clear_a2_with_3 ; 20FE ПВ
 
+; Focus · Pointer resolution · Follow pair 15 into the address calculation.
 .org $2100
 
-; catalog-boiler · from $3390 to RET $2126 · ACC $00 → $00
 load_pointer_15_high_into_a3:
     ADD [pointer_15_high]     ; 2100 +Я
     ST A3                     ; 2102 ↑А
@@ -355,7 +338,6 @@ load_pointer_15_high_into_a3:
     RET                       ; 2126 ВВ
 
 ; observed · Resolve page and A7 from pointer pair
-; Recorded calls · changed on return A0, A7
 resolve_pointer:
     ST A0                     ; 2127 ↑А
     PAGE                      ; 2128 УСМ
@@ -378,7 +360,6 @@ read_pointed_byte:
     ADD A0                    ; 2136 +А
     RET                       ; 2137 ВВ
 
-; catalog-boiler · from $3457 to RET $213B · ACC $0D → $00
 begin_device_read:
     BANK                      ; 2138 УСП
     CALL save_b0_and_read_device ; 2139 ПВ
@@ -414,7 +395,6 @@ invoke_editor_store_ba_and_clear_a2:
     JMP set_pointer_flag      ; 2150 БП
 
 ; observed · Indirect fetch using $66
-; Recorded calls · changed on return A0, A7, B0
 fetch_stack_pointer:
     ADDI pointer_0_high       ; 2152 +С
     CALL read_pointed_byte    ; 2154 ПВ
@@ -424,7 +404,6 @@ fetch_stack_pointer:
     RET                       ; 215A ВВ
 
 ; observed · Push two adjacent bytes through descending pointer zero
-; Recorded calls · changed on return A0, A2, A7, B0
 push_pair:
     ST A2                     ; 215B ↑А
     CALL retreat_stack_pointer ; 215C ПВ
@@ -469,21 +448,18 @@ emit_character_across_banks:
     RET                       ; 218A ВВ
 
 ; observed · Increment the pair at $6C
-; Recorded calls · changed on return A0
 advance_pointer_three:
     ADDI pointer_3_low        ; 218B +С
     CALL increment_pointer    ; 218D ПВ
     RET                       ; 218F ВВ
 
 ; observed · Decrement the pair at $6C
-; Recorded calls · changed on return A0
 retreat_pointer_three:
     ADDI pointer_3_low        ; 2190 +С
     CALL decrement_pointer    ; 2192 ПВ
     RET                       ; 2194 ВВ
 
 ; observed · Retreat pointer three before fetching a byte
-; Recorded calls · changed on return A0, A7
 read_previous_byte:
     CALL retreat_pointer_three ; 2195 ПВ
     ADDI pointer_3_high       ; 2197 +С
@@ -500,7 +476,6 @@ write_bf_at_pointer_nine:
     RET                       ; 21A3 ВВ ?
 
 ; observed · Test both bytes of the pair addressed by ACC
-; Recorded calls · changed on return A0
 test_pair_zero:
     ST A0                     ; 21A4 ↑А
     PAGE                      ; 21A5 УСМ
@@ -517,7 +492,6 @@ test_pair_zero:
     RET                       ; 21B0 ВВ
 
 ; observed · Advance pointer one, fetch via the lower bank and save at $47
-; Recorded calls · changed on return B0
 advance_and_fetch:
     CALL advance_pointer_one  ; 21B1 ПВ
     BANK                      ; 21B3 УСП
@@ -525,7 +499,6 @@ advance_and_fetch:
     ST [current_byte]         ; 21B6 ↑Я
     RET                       ; 21B8 ВВ
 
-; catalog-product · from $270A to RET $21BC · ACC $00 → $00
 pointers_editor_store_workspace_mode:
     BANK                      ; 21B9 УСП
     CALL initialize_editor_state ; 21BA ПВ
@@ -539,35 +512,30 @@ read_previous_into_field:
     RET                       ; 21C2 ВВ
 
 ; observed · Read through pointer three into $44
-; Recorded calls · changed on return A0, A7
 read_previous_into_flags:
     CALL read_previous_byte   ; 21C3 ПВ
     ST [control_flags]        ; 21C5 ↑Я
     RET                       ; 21C7 ВВ
 
 ; observed · Read into the pair ending at $75
-; Recorded calls · changed on return A0, A1, A7
 pop_pointer_seven:
     ADDI pointer_7_low        ; 21C8 +С
     CALL read_pair_backwards  ; 21CA ПВ
     RET                       ; 21CC ВВ
 
 ; observed · Push the byte held at $47
-; Recorded calls · changed on return A0, A7, B0
 push_current_byte:
     ADD [current_byte]        ; 21CD +Я
     CALL push_byte            ; 21CF ПВ
     RET                       ; 21D1 ВВ
 
 ; observed · Pop into $6E and $6F
-; Recorded calls · changed on return A0, A1, A7
 pop_pointer_four:
     ADDI pointer_4_high       ; 21D2 +С
     CALL pop_pair             ; 21D4 ПВ
     RET                       ; 21D6 ВВ
 
 ; observed · Append the pair starting at $74
-; Recorded calls · changed on return A0, A1, A7, B0
 append_pointer_seven:
     ADDI pointer_7_high       ; 21D7 +С
     CALL append_pair          ; 21D9 ПВ
@@ -580,7 +548,6 @@ append_field_byte:
     RET                       ; 21E0 ВВ
 
 ; observed · Append $44 through pointer three
-; Recorded calls · changed on return A7, B0
 append_control_flags:
     ADD [control_flags]       ; 21E1 +Я
     CALL append_byte          ; 21E3 ПВ
@@ -593,7 +560,6 @@ push_pointer_two:
     RET                       ; 21EA ВВ
 
 ; observed · Write through pointer nine and check the new position
-; Recorded calls · changed on return A0, A1, A7, B0
 append_byte_at_pointer_nine:
     ST B0                     ; 21EB ↑В
     ADDI pointer_9_high       ; 21EC +С
@@ -610,10 +576,10 @@ append_byte_at_pointer_nine:
     RET                       ; 21FD ВВ
     .byte $38, $38            ; 21FE unclassified
 
+; Focus · Pointer comparison · Check the pair order before reading backwards.
 .org $2200
 
 ; observed · Compare pairs at $66 and $6C
-; Recorded calls · changed on return A0
 compare_pointers:
     ADD [pointer_0_high]      ; 2200 +Я
     ST A0                     ; 2202 ↑А
@@ -633,7 +599,6 @@ compare_pointers:
     RET                       ; 2214 ВВ
 
 ; observed · Read two bytes in reverse through pointer three
-; Recorded calls · changed on return A0, A1, A7
 read_pair_backwards:
     ST A1                     ; 2215 ↑А
     CALL retreat_pointer_three ; 2216 ПВ
@@ -649,21 +614,18 @@ read_pair_backwards:
     RET                       ; 2226 ВВ
 
 ; observed · Fetch the byte addressed by $6E
-; Recorded calls · changed on return A0, A7
 read_pointer_four:
     ADDI pointer_4_high       ; 2227 +С
     CALL read_pointed_byte    ; 2229 ПВ
     RET                       ; 222B ВВ
 
 ; observed · Fetch the byte addressed by $6A
-; Recorded calls · changed on return A0, A7
 read_pointer_two:
     ADDI pointer_2_high       ; 222C +С
     CALL read_pointed_byte    ; 222E ПВ
     RET                       ; 2230 ВВ
 
 ; observed · Read pointer two into BF
-; Recorded calls · changed on return A0, A7, BF
 load_bf_from_pointer_two:
     CALL read_pointer_two     ; 2231 ПВ
     ST BF                     ; 2233 ↑В
@@ -671,7 +633,6 @@ load_bf_from_pointer_two:
     .byte $38                 ; 2235 unclassified
 
 ; observed · Read pointer four into BF
-; Recorded calls · changed on return A0, A7, BF
 load_bf_from_pointer_four:
     CALL read_pointer_four    ; 2236 ПВ
     ST BF                     ; 2238 ↑В
@@ -679,7 +640,6 @@ load_bf_from_pointer_four:
     .byte $38                 ; 223A unclassified
 
 ; observed · Store B0 through [A7]
-; Recorded calls · read before write B0 · changed on return A0, A7
 write_pointed_byte:
     CALL resolve_pointer      ; 223B ПВ
     PAGE                      ; 223D УСМ
@@ -690,7 +650,6 @@ write_pointed_byte:
     .byte $38, $38            ; 2242 unclassified
 
 ; observed · Write two adjacent bytes through pointer three
-; Recorded calls · changed on return A0, A1, A7, B0
 append_pair:
     ST A1                     ; 2244 ↑А
     PAGE                      ; 2245 УСМ
@@ -704,7 +663,6 @@ append_pair:
     ADD [A1]                  ; 2250 +(А)
 
 ; observed · Write B0 through pointer three and check the new position
-; Recorded calls · changed on return A0, A7, B0
 append_byte:
     ST B0                     ; 2251 ↑В
     ADDI pointer_3_high       ; 2252 +С
@@ -719,7 +677,6 @@ append_byte:
     .byte $38                 ; 225F unclassified
 
 ; observed · Write two adjacent bytes through pointer nine
-; Recorded calls · changed on return A0, A1, A2, A7, B0
 append_pair_at_pointer_nine:
     ST A2                     ; 2260 ↑А
     PAGE                      ; 2261 УСМ
@@ -739,7 +696,6 @@ retreat_pointer_three_by_five:
     .byte $23, $72, $02, $60, $3B ; 2270 unclassified
 
 ; observed · Append two bytes from $80 and $81
-; Recorded calls · changed on return A0, A1, A2, A7, B0
 append_pair_from_workspace:
     ADDI $80                  ; 2275 +С
     CALL append_pair_at_pointer_nine ; 2277 ПВ
@@ -747,7 +703,6 @@ append_pair_from_workspace:
     .byte $C0, $23, $6C, $02, $3B, $3B ; 227A unclassified
 
 ; observed · Initialize an indirect pair to $00A8
-; Recorded calls · changed on return A0, B0
 set_pair_to_a8:
     ST A0                     ; 2280 ↑А
     PAGE                      ; 2281 УСМ
@@ -760,7 +715,6 @@ set_pair_to_a8:
     RET                       ; 2289 ВВ
 
 ; observed · Set the pairs at $84 and $6A to $00A8
-; Recorded calls · changed on return A0, B0
 initialize_workspace_pointers:
     ADDI pointer_15_high      ; 228A +С
     CALL set_pair_to_a8       ; 228C ПВ
@@ -781,14 +735,12 @@ set_pointer_four:
     RET                       ; 229B ВВ ?
 
 ; observed · Write ACC through pointer four
-; Recorded calls · changed on return A0, A7, B0
 write_pointer_four:
     ST B0                     ; 229C ↑В
     ADDI pointer_4_high       ; 229D +С
     CALL write_pointed_byte   ; 229F ПВ
     RET                       ; 22A1 ВВ
 
-; Recorded calls · changed on return A0, B0, B5, B6
 begin_emit_character_across_banks:
     CALL emit_character_across_banks ; 22A2 ПВ
     ADDI pointer_15_low       ; 22A4 +С
@@ -797,7 +749,6 @@ begin_emit_character_across_banks:
     RET                       ; 22AA ВВ
 
 ; observed · Save A3 and A4 at $84 and $85
-; Recorded calls · read before write A3, A4
 save_workspace_pointer:
     ADD A3                    ; 22AB +А
     ST [pointer_15_high]      ; 22AC ↑Я
@@ -839,13 +790,11 @@ invert_sign_mask:
     RET                       ; 22D1 ВВ
 
 ; observed · Copy pointer two to four and advance pointer two
-; Recorded calls · changed on return A0, A1
 copy_then_advance_pointer:
     CALL copy_pointer_two_to_four ; 22D2 ПВ
     CALL advance_pointer_two  ; 22D4 ПВ
     RET                       ; 22D6 ВВ
 
-; Recorded calls · changed on return B0
 begin_advance_and_fetch:
     CALL advance_and_fetch    ; 22D7 ПВ
     ADD [current_byte]        ; 22D9 +Я

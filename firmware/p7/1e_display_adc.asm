@@ -2,9 +2,9 @@
 ; Digit display, program cursor setup and device access
 ; =====================================================
 
+; Focus · Display conversion · Check the leading digit before applying output bias.
 .org $1E00
 
-; Recorded calls · changed on return A1, A2, A5, B2
 begin_leading_digit_test:
     ADDK 1                    ; 1E00 +К
     ST [leading_digit_flag]   ; 1E01 ↑Я
@@ -77,7 +77,6 @@ output_with_bias_fourteen:
     ADDK 1                    ; 1E3F +К
 
 ; observed · Add thirteen to ACC and send the code via A5
-; Recorded calls · changed on return A5
 output_carriage_return:
     ADDK 1                    ; 1E40 +К
 
@@ -86,12 +85,10 @@ output_with_bias_twelve:
     ADDK 2                    ; 1E41 +К
 
 ; observed · Add ten to ACC and send the code via A5
-; Recorded calls · changed on return A5
 output_line_feed:
     ADDK 1                    ; 1E42 +К
 
 ; observed · Add nine before selecting output
-; Recorded calls · changed on return A2, A3, A5
 output_with_bias_nine:
     ADDK 1                    ; 1E43 +К
 
@@ -101,14 +98,12 @@ output_with_bias_eight:
     ADDK 4                    ; 1E45 +К
 
 ; observed · Add three before selecting output
-; Recorded calls · changed on return A5
 output_with_bias_three:
     ADDK 2                    ; 1E46 +К
     ADDK 1                    ; 1E47 +К
     ST A5                     ; 1E48 ↑А
 
 ; observed · Read output selector $7F and call $11AA
-; Recorded calls · read before write A5 · changed on return A2, A3
 choose_output:
     ST A2                     ; 1E49 ↑А
     ADD [output_device]       ; 1E4A +Я
@@ -160,7 +155,6 @@ increment_a0:
     ADD A0                    ; 1E7A +А
     ADDK.ST 1                 ; 1E7B +К↑
 
-; Recorded calls · read before write A0 · changed on return A0
 test_via_a0_w1:
     SUB [A0]                  ; 1E7C −(А)
     BNW1 .addk_1              ; 1E7D УП0
@@ -196,7 +190,6 @@ set_cursor_at_ram_limit:
     CALL set_line_number      ; 1E97 ПВ
     RET                       ; 1E99 ВВ
 
-; catalog-bega · first entry from $1EE2 with ACC $00
 test_b4_w1:
     SUB B4                    ; 1E9A −В
     BNW1 compare_be_with_31   ; 1E9B УП0
@@ -236,13 +229,11 @@ st_bf:
     CALL editor_add_low_a5    ; 1EC2 ПВ
     CALL load_b4_into_a5      ; 1EC4 ПВ
 
-; catalog-life · first entry from $15D1 with ACC $00
 test_a5_high_against_0a:
     ADD.H A5                  ; 1EC6 +СА
     XORI $0A                  ; 1EC7 ДС
     BNW1 compare_be_with_31   ; 1EC9 УП0
 
-; catalog-life · first entry from $1EC9 with ACC $00
 compare_statement_flag:
     ST [statement_flag]       ; 1ECB ↑Я
     SUB B4                    ; 1ECD −В
@@ -255,13 +246,11 @@ compare_statement_flag:
 .add_one_to_input_mode:
     CALL add_one_to_input_mode ; 1ED7 ПВ
 
-; catalog-life · first entry from $15ED with ACC $00
 copy_a5_low_to_a4_high:
     ADD.L A5                  ; 1ED9 +МА
     ST.H A4                   ; 1EDA ↑СА
     CALL fetch_statement_byte ; 1EDB ПВ
 
-; catalog-bega · first entry from $15EF with ACC $00
 display_adc_add_be:
     ADD BE                    ; 1EDD +В
     ADDI $70                  ; 1EDE +С
@@ -296,9 +285,9 @@ resume_test_a4_low:
     CALL test_a4_low          ; 1EFD ПВ ?
     .byte $00                 ; 1EFF unclassified
 
+; Focus · Device selection · Distinguish numeric display mode and device dispatch.
 .org $1F00
 
-; Recorded calls · read before write A1 · changed on return B5
 test_digit_mode_three:
     ADD [digit_mode]          ; 1F00 +Я
     SUBK 3                    ; 1F02 −К
@@ -396,7 +385,6 @@ receive_device_byte:
     .byte $01, $2D, $8A, $90, $20, $02, $2C, $6B ; 1F82 unclassified
     .byte $C4, $18, $0F       ; 1F8A unclassified
 
-; catalog-factory-07 · first entry from $1F19 with ACC $00
 ; Dispatch $1F19 index $01
 fetch_reverse_digit_index:
     CALL previous_program_byte ; 1F8D ПВ
@@ -409,7 +397,6 @@ fetch_reverse_digit_index:
     CALL add_three_to_input_mode ; 1F99 ПВ
     CALL load_cursor_from_ba_bc ; 1F9B ПВ ?
 
-; catalog-survey1 · first entry from $1DED with ACC $00
 begin_previous_program_byte:
     CALL previous_program_byte ; 1F9D ПВ
     ADD A5                    ; 1F9F +А
@@ -466,22 +453,18 @@ begin_previous_program_byte:
 fail_byte_operand_range:
     CALL report_byte_operand_range ; 1FEB ПВ ?
 
-; catalog-manual-find · first entry from $1F19 with ACC $00
 ; Dispatch $1F19 index $00
 read_input_count:
     CALL input_previous_program_byte ; 1FED ПВ
 
-; catalog-manual-pack · first entry from $1F19 with ACC $00
 invoke_begin_read_count:
     BANK                      ; 1FEF УСП
     CALL begin_read_count     ; 1FF0 ПВ
 
-; catalog-adc · first entry from $1F19 with ACC $00
 invoke_fetch_and_switch_bank:
     BANK                      ; 1FF2 УСП
     CALL fetch_and_switch_bank ; 1FF3 ПВ
 
-; catalog-manual-shift · first entry from $1F19 with ACC $00
 ; Dispatch $1F19 index $05
 prepare_expression_operand:
     BANK                      ; 1FF5 УСП

@@ -2,6 +2,7 @@
 ; Grammar byte streams and their page-local readers
 ; =================================================
 
+; Focus · Grammar stream 0 · The page-local TABLE returns the byte consumed at $2A48.
 .org $2400
     .byte $84, $CE, $05, $A7  ; 2400 lookup
     .byte $41                 ; 2404 unclassified
@@ -50,14 +51,12 @@
     .byte $41                 ; 24F1 unclassified
 
 ; observed · Use A0 as the offset on ROM page $24
-; Recorded calls · read before write A0
 read_grammar_table_0:
     ADD A0                    ; 24F2 +А
     TABLE                     ; 24F3 ТАБ
     RET                       ; 24F4 ВВ
 
 ; observed · Initialize A0 and the page selector from $03 and $02
-; Recorded calls · changed on return A0
 load_grammar_position:
     ADD [saved_grammar_offset] ; 24F5 +Я
     ST A0                     ; 24F7 ↑А
@@ -67,6 +66,7 @@ load_grammar_position:
     ST.L A3                   ; 24FE ↑МА
     RET                       ; 24FF ВВ
 
+; Focus · Grammar stream 1 · Compare the selected offset with the previous page.
 .org $2500
     .byte $86, $30, $84, $83, $CF, $17, $88, $CF ; 2500 lookup
     .byte $E7, $84, $83, $CF, $0F, $A0, $81, $08 ; 2508 lookup
@@ -110,13 +110,13 @@ load_grammar_position:
     .byte $82, $31, $82, $30, $81 ; 25F7 lookup
 
 ; observed · Use A0 as the offset on ROM page $25
-; Recorded calls · read before write A0
 read_grammar_table_1:
     ADD A0                    ; 25FC +А
     TABLE                     ; 25FD ТАБ
     RET                       ; 25FE ВВ
     .byte $00                 ; 25FF unclassified
 
+; Focus · Grammar stream 2 · Distinguish table bytes from the bank-crossing reader.
 .org $2600
     .byte $88, $22, $80, $1F, $82, $81, $01, $A6 ; 2600 lookup
     .byte $8F, $45, $58, $80, $32, $82, $81, $01 ; 2608 lookup
@@ -157,7 +157,6 @@ read_grammar_table_1:
     .byte $05, $10, $E4, $D0, $28, $C1 ; 26E4 lookup
 
 ; observed · Use A0 as the offset on ROM page $26
-; Recorded calls · read before write A0
 read_grammar_table_2:
     ADD A0                    ; 26EA +А
     TABLE                     ; 26EB ТАБ
@@ -178,6 +177,7 @@ grammar_previous_byte_across_banks:
     RET                       ; 26FE ВВ ?
     .byte $3F                 ; 26FF unclassified
 
+; Focus · Grammar stream 3 · Follow the page reader to the common decoder.
 .org $2700
     .byte $09, $11, $11       ; 2700 lookup
     .iskra7 "ЫВОД "           ; 2703 grammar spelling
@@ -235,36 +235,29 @@ grammar_previous_byte_across_banks:
     .byte $41                 ; 27EB unclassified
 
 ; observed · Use A0 as the offset on ROM page $27
-; Recorded calls · read before write A0
 read_grammar_table_3:
     ADD A0                    ; 27EC +А
     TABLE                     ; 27ED ТАБ
     RET                       ; 27EE ВВ
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_3:
     ADDK 3                    ; 27EF +К
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_05:
     ADDI $05                  ; 27F0 +С
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_16:
     ADDI $16                  ; 27F2 +С
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 add_1_into_a5:
     ADDK 1                    ; 27F4 +К
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_store_a5:
     ST A5                     ; 27F5 ↑А
     CALL write_editor_byte_and_retreat ; 27F6 ПВ
     RET                       ; 27F8 ВВ
 
 ; observed · Save BC at $46 and BA at $47
-; Recorded calls · read before write BA, BC
 save_ba_bc:
     ADD BC                    ; 27F9 +В
     ST [window_low]           ; 27FA ↑Я
@@ -272,6 +265,7 @@ save_ba_bc:
     ST [window_page]          ; 27FD ↑Я
     RET                       ; 27FF ВВ
 
+; Focus · Grammar stream 4 · Separate the tape write entry from the lookup stream.
 .org $2800
     .byte $04, $12, $78, $45, $88, $70, $80, $0B ; 2800 lookup
     .byte $28, $CE, $46, $29, $88, $4D, $80, $0A ; 2808 lookup
@@ -303,7 +297,6 @@ save_ba_bc:
     .byte $09, $28, $D2, $31, $07, $12, $25 ; 2880 lookup
     .iskra7 "РЕХ А"           ; 2887 grammar spelling
 
-; Recorded calls · read before write B0, B6, BC · changed on return A0, A1, A4, A5
 select_tape_write_then_copy_tail:
     CALL select_tape_write    ; 288C ПВ
     CALL copy_tail            ; 288E ПВ
@@ -326,7 +319,6 @@ select_tape_write_then_copy_tail:
     .byte $41                 ; 28DC unclassified
 
 ; observed · Use A0 as the offset on ROM page $28
-; Recorded calls · read before write A0
 read_grammar_table_4:
     ADD A0                    ; 28DD +А
     TABLE                     ; 28DE ТАБ
@@ -345,7 +337,6 @@ select_tape_read:
 resume_st_transfer_flag:
     ST [transfer_flag]        ; 28E5 ↑Я
 
-; probe-tape-save · first entry from $28E5 with ACC $00
 grammar_subtract_1:
     SUBK 1                    ; 28E7 −К
     ST A7                     ; 28E8 ↑А
@@ -363,7 +354,6 @@ grammar_subtract_1:
     CALL save_a0_then_add_expression_cell ; 28F3 ПВ
     RET                       ; 28F5 ВВ
 
-; Recorded calls · read before write BE · changed on return A1, A5
 begin_read_workspace_byte:
     CALL read_workspace_byte  ; 28F6 ПВ
     ADD.L A5                  ; 28F8 +МА
@@ -374,6 +364,7 @@ begin_read_workspace_byte:
 .done:
     RET                       ; 28FF ВВ
 
+; Focus · Grammar stream 5 · Compare the final reader with the program pair fetch.
 .org $2900
     .byte $91, $30, $80, $40, $28, $D0, $B4, $2C ; 2900 lookup
     .byte $43, $69, $89, $D3, $CC, $2C, $CE, $46 ; 2908 lookup
@@ -419,7 +410,6 @@ begin_read_workspace_byte:
     .byte $86, $CF, $E7, $A5, $D2, $C2, $81 ; 29DA lookup
 
 ; observed · Use A0 as the offset on ROM page $29
-; Recorded calls · read before write A0
 read_grammar_table_5:
     ADD A0                    ; 29E1 +А
     TABLE                     ; 29E2 ТАБ

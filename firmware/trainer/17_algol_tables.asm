@@ -2,6 +2,7 @@
 ; ALGOL translation pages and embedded readers
 ; ============================================
 
+; Focus · ALGOL grammar 1 · Follow the first language-specific TABLE read.
 .org $1700
     .byte $96, $B1, $04, $82, $02, $21, $81, $B7 ; 1700 unclassified
     .byte $05, $AB, $AD, $82  ; 1708 unclassified
@@ -76,6 +77,7 @@ read_algol_first_grammar:
     .byte $06, $82, $05, $00, $3A, $A9, $05, $00 ; 17F2 unclassified
     .byte $AC, $82, $08, $C6, $B2, $02 ; 17FA unclassified
 
+; Focus · ALGOL grammar 2 · Compare the selected bytes with page $17.
 .org $1800
     .byte $B0, $00, $02, $07, $B1, $02, $82, $A7 ; 1800 unclassified
     .byte $A3, $02, $15, $B4, $00, $B4, $0C, $02 ; 1808 unclassified
@@ -123,6 +125,7 @@ read_algol_second_grammar:
     .byte $B2                 ; 18FE lookup
     .byte $08                 ; 18FF unclassified
 
+; Focus · ALGOL grammar 3 · Trace the last ALGOL reader into shared translation.
 .org $1900
     .byte $82, $08, $B4, $B7, $02, $B8, $04, $DD ; 1900 lookup
     .byte $03, $14, $D3, $A3, $B0, $40, $02, $C5 ; 1908 lookup

@@ -2,27 +2,24 @@
 ; Operator selection and precedence
 ; =================================
 
+; Focus · Operator selection · Compare the arithmetic tokens at the dispatch ladder.
 .org $3800
 
-; catalog-library-01 · from $2BBF to RET $3803 · ACC $00 → $00
 set_operator_mode:
     ADDK 1                    ; 3800 +К
     ST [operator_mode]        ; 3801 ↑Я
     RET                       ; 3803 ВВ
 
-; Recorded calls · changed on return A3
 operators_add_3:
     ADDK 3                    ; 3804 +К
     ST.H A3                   ; 3805 ↑СА
     RET                       ; 3806 ВВ
 
-; catalog-library-01 · from $2BD7 to RET $380A · ACC $00 → $00
 load_1_into_operator_flag:
     ADDK 1                    ; 3807 +К
     ST [operator_flag]        ; 3808 ↑Я
     RET                       ; 380A ВВ
 
-; catalog-factory-04 · from $2BB9 to RET $3847 · ACC $00 → $00
 dispatch_by_bf:
     ADD BF                    ; 380B +В
     DISPATCH $38              ; 380C ПК
@@ -30,7 +27,6 @@ dispatch_by_bf:
     .byte lo(copy_a7_low_to_a7_high) ; 380F dispatch offset
     .byte $2F, $4E            ; 3810 unclassified
 
-; catalog-factory-04 · first entry from $380C with ACC $00
 save_operator_cursor:
     ADD A7                    ; 3812 +А
     ST [saved_operator_a7]    ; 3813 ↑Я
@@ -45,7 +41,6 @@ save_operator_cursor:
     BNW1 begin_copy_a7_low_to_saved_start ; 381F УП0
     RET                       ; 3821 ВВ
 
-; catalog-factory-04 · first entry from $380C with ACC $00
 copy_a7_low_to_a7_high:
     ADD.L A7                  ; 3822 +МА
     ST.H A7                   ; 3823 ↑СА
@@ -71,7 +66,6 @@ begin_copy_a7_low_to_saved_start:
     .byte $A7, $D1, $97, $E7, $24, $3A, $D7, $6F ; 3850 unclassified
     .byte $CF, $2F, $41       ; 3858 unclassified
 
-; catalog-library-04 · from $2B6B to RET $3863 · ACC $00 → $00
 compare_operator_flag_with_1:
     ADD [operator_flag]       ; 385B +Я
     SUBK 1                    ; 385D −К
@@ -82,7 +76,6 @@ compare_operator_flag_with_1:
     ST BF                     ; 3862 ↑В
     RET                       ; 3863 ВВ
 
-; catalog-library-01 · from $2BDA to RET $386C · ACC $00 → $00
 operators_add_1:
     ADDK 1                    ; 3864 +К
 
@@ -119,7 +112,6 @@ restore_encoded_line_position:
     CALL compare_line_position ; 3876 ПВ ?
     RET                       ; 3878 ВВ ?
 
-; Recorded calls · changed on return A1, A2, A7, B3, BD
 invoke_save_work_position:
     BANK                      ; 3879 УСП
     CALL save_work_position   ; 387A ПВ
@@ -140,7 +132,6 @@ invoke_save_work_position:
     CALL save_cursor_and_registers ; 388B ПВ
     RET                       ; 388D ВВ
 
-; catalog-factory-keyboard · first entry from $37EF with ACC $00
 subtract_a4_from_workspace_offset:
     ADD [workspace_offset]    ; 388E +Я
     SUB A4                    ; 3890 −А

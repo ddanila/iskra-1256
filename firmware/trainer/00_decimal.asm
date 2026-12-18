@@ -2,6 +2,7 @@
 ; Power-on vector and packed arithmetic setup
 ; ===========================================
 
+; Focus · Cold start · Follow the boot dispatch before entering the decimal helpers.
 .org $0000
 
 ; observed · Trainer cold start in circuit boot
@@ -26,7 +27,6 @@ copy_byte_and_nibbles:
     ADD A2                    ; 000D +А
     ADDK.ST 1                 ; 000E +К↑
 
-; Recorded calls · read before write A0, A1, A2 · changed on return A0, A1, A2
 copy_via_a0_high_to_via_a2_low:
     ADD.H [A0]                ; 000F +С(А)
     ST.L [A2]                 ; 0010 ↑М(А)
@@ -94,7 +94,6 @@ lookup_digit_pair:
     ADDI $98                  ; 0091 +С
     ST B7                     ; 0093 ↑В
 
-; catalog-boiler · first entry from $0093 with ACC $00
 decimal_dispatch_decimal_lookup:
     CALL dispatch_decimal_lookup ; 0094 ПВ
     ST.L A5                   ; 0096 ↑МА
@@ -109,7 +108,7 @@ decimal_dispatch_decimal_lookup:
     .byte lo(subtract_b1_from_08) ; 00A2 dispatch offset
     .byte lo(adjust_digit_pointer) ; 00A3 dispatch offset
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 00A4 dispatch offset
-    .byte lo(dispatch_decimal_lookup_into_a1) ; 00A5 dispatch offset
+    .byte lo(select_math_column) ; 00A5 dispatch offset
     .byte lo(dispatch_decimal_lookup_and_dispatch) ; 00A6 dispatch offset
     .byte lo(test_a7_before_copy) ; 00A7 dispatch offset
     .byte lo(runtime_set_bits_7e) ; 00A8 dispatch offset
@@ -117,13 +116,11 @@ decimal_dispatch_decimal_lookup:
     .byte lo(runtime_add_1)   ; 00AA dispatch offset
 
 ; observed · Select the page from ACC and invoke the arithmetic helper
-; Recorded calls · changed on return A2, B1
 select_arithmetic_page:
     PAGE                      ; 00AB УСМ
     CALL read_arithmetic_limit ; 00AC ПВ
     RET                       ; 00AE ВВ
 
-; catalog-boiler · from $04D6 to RET $00CD · ACC $00 → $00
 mask_a2_with_f8:
     ADD A2                    ; 00AF +А
     ANDI $F8                  ; 00B0 ∧
@@ -161,31 +158,26 @@ begin_long_clear:
     ORI $07                   ; 00CE ∨
 
 ; observed · Set A0 to $08
-; Recorded calls · changed on return A0
 begin_short_clear:
     ADDK 1                    ; 00D0 +К
 
 ; observed · Set A0 to $07
-; Recorded calls · changed on return A0
 begin_digit_clear:
     ADDI $07                  ; 00D1 +С
     ST A0                     ; 00D3 ↑А
     RET                       ; 00D4 ВВ
 
 ; observed · Isolate sign of B3 as at П7 $1C00
-; Recorded calls · read before write B2, B3 · changed on return A0, B2, B3, B4
 extract_sign:
     ADD B3                    ; 00D5 +В
     ANDI sign_bit             ; 00D6 ∧
     ST A0                     ; 00D8 ↑А
     SUB B3                    ; 00D9 −В
 
-; Recorded calls · read before write B2, B3
 mask_b3_with_80:
     ADD B3                    ; 00DA +В
     ANDI sign_bit             ; 00DB ∧
 
-; catalog-boiler · from $045F to RET $00F1 · ACC $00 → $00
 decimal_add_b2:
     ADD B2                    ; 00DD +В
     ANDI sign_bit             ; 00DE ∧
@@ -208,7 +200,6 @@ resume_dispatch_page_02:
     DISPATCH $02              ; 00F2 ПК
     .byte lo(set_mode_and_clear_digits) ; 00F4 dispatch offset
 
-; catalog-boiler · first entry from $07E8 with ACC $00
 ; Dispatch $07E8 index $00
 test_b4_before_increment:
     SUB B4                    ; 00F5 −В

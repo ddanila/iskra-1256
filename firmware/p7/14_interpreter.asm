@@ -2,6 +2,7 @@
 ; Statement scanning, loop validation and expression dispatch
 ; ===========================================================
 
+; Focus · Statement scan · Establish the pending line span before interpreting it.
 .org $1400
 
 ; Start the scan one byte below BA:BC. Preserve the top, then subtract 32
@@ -44,7 +45,6 @@ initialize_statement_scan:
     ST [line_position_page]   ; 1431 ↑Я
     ST [line_position_low]    ; 1433 ↑Я
 
-; catalog-workbook-acid · first entry from $1433 with ACC $00
 ; Dispatch $1440 index $00
 inspect_pending_line_span:
     CALL load_pending_lines_into_a7 ; 1435 ПВ
@@ -60,7 +60,6 @@ inspect_pending_line_span:
     .byte lo(check_duplicate_subroutine) ; 1445 dispatch offset
     .byte lo(adjust_low_digit_before_scan) ; 1446 dispatch offset
 
-; catalog-workbook-acid · first entry from $1440 with ACC $00
 load_position_low_into_a7:
     ADD [position_low]        ; 1447 +Я
     ST A7                     ; 1449 ↑А
@@ -82,7 +81,6 @@ load_position_low_into_a7:
     BW2 reject_loop_nesting_limit ; 145B УП2
     JMP inspect_pending_line_span ; 145D БП
 
-; catalog-workbook-acid · first entry from $1440 with ACC $00
 ; Dispatch $1440 index $02
 check_loop_end:
     SUB B4                    ; 145F −В
@@ -145,7 +143,6 @@ check_loop_end:
     ST [A7]                   ; 14A0 ↑(А)
     JMP inspect_pending_line_span ; 14A1 БП
 
-; catalog-treasure-island · first entry from $1440 with ACC $00
 ; Dispatch $1440 index $03
 check_duplicate_subroutine:
     CALL test_b4_w2           ; 14A3 ПВ
@@ -193,7 +190,6 @@ reopen_scan_window:
     CALL prepare_scan_window  ; 14E0 ПВ
     JMP inspect_pending_line_span ; 14E2 БП
 
-; catalog-ochko · first entry from $1440 with ACC $00
 ; Dispatch $1440 index $04
 adjust_low_digit_before_scan:
     CALL decimal_subtract_low_a5 ; 14E4 ПВ
@@ -210,7 +206,6 @@ restore_window_address:
     ST B8                     ; 14EF ↑В
     RET                       ; 14F0 ВВ
 
-; catalog-bottles-adapted · first entry from $15E9 with ACC $00
 interpreter_add_low_a1:
     ADD.L A1                  ; 14F1 +МА
     DISPATCH $1D              ; 14F2 ПК
@@ -230,11 +225,11 @@ reject_unmatched_loop_end:
 fail_duplicate_subroutine:
     CALL report_duplicate_subroutine ; 14FE ПВ ?
 
+; Focus · Result dispatch · Separate arithmetic continuations from statement selection.
 .org $1500
     .byte $01, $03, $03, $04, $04, $05, $01, $01 ; 1500 lookup
     .byte $01, $02            ; 1508 lookup
 
-; Recorded calls · read before write B4
 test_b4_w2:
     SUB B4                    ; 150A −В
     BW2 .done                 ; 150B УП2
@@ -257,7 +252,6 @@ dispatch_arithmetic_result:
     .byte lo(set_result_control_bits) ; 151A dispatch offset
     .byte lo(invoke_reload_power_operand) ; 151B dispatch offset
 
-; catalog-life · first entry from $1D16 with ACC $00
 interpreter_store_b4:
     ST B4                     ; 151C ↑В
 
@@ -302,7 +296,6 @@ dispatch_statement_nibble:
     .byte lo(prompts_math_add_high_a5) ; 153A dispatch offset
     .byte lo(prompts_math_add_high_a5) ; 153B dispatch offset
 
-; catalog-life · first entry from $1BE6 with ACC $00
 interpreter_add_06:
     ADDI $06                  ; 153C +С
     ADD.L A5                  ; 153E +МА
@@ -314,7 +307,6 @@ interpreter_add_06:
     CALL set_bits_c8_in_bf    ; 1547 ПВ
     JMP dispatch_statement_nibble ; 1549 БП
 
-; catalog-life · first entry from $1BE2 with ACC $00
 interpreter_add_low_a5:
     ADD.L A5                  ; 154B +МА
     ADDK 4                    ; 154C +К
@@ -356,21 +348,18 @@ derive_operand_index:
     BW1 begin_copy_a5_low_to_a4_high ; 156E УП1
     ADD.L A5                  ; 1570 +МА
 
-; catalog-life · first entry from $1570 with ACC $03
 interpreter_subtract_3:
     SUBK 3                    ; 1571 −К
     TABLE                     ; 1572 ТАБ
     ST.L A2                   ; 1573 ↑МА
     ADD A2                    ; 1574 +А
 
-; catalog-life · first entry from $1574 with ACC $31
 store_be_and_clear_b4:
     ST BE                     ; 1575 ↑В
     ST B4                     ; 1576 ↑В
     SUB.H A4                  ; 1577 −СА
     BW1 subtract_b7_from_b6   ; 1578 УП1
 
-; catalog-life · first entry from $1578 with ACC $00
 test_a4_low:
     SUB.L A4                  ; 157A −МА
     BNW1 display_adc_add_be_then_test_b4_w1 ; 157B УП0
@@ -401,17 +390,14 @@ test_a4_low:
     .byte lo(run_sign_helper) ; 1598 dispatch offset
     .byte lo(exchange_before_result) ; 1599 dispatch offset
 
-; catalog-life · first entry from $1590 with ACC $00
 interpreter_add_path:
     CALL add_path             ; 159A ПВ
     JMP dispatch_arithmetic_result ; 159C БП
 
-; catalog-life · first entry from $1590 with ACC $00
 interpreter_negate_then_add:
     CALL negate_then_add      ; 159E ПВ
     JMP dispatch_arithmetic_result ; 15A0 БП
 
-; catalog-bega · first entry from $1590 with ACC $00
 interpreter_multiply_path:
     CALL multiply_path        ; 15A2 ПВ
     JMP dispatch_arithmetic_result ; 15A4 БП
@@ -421,12 +407,10 @@ execute_division:
     CALL divide_path          ; 15A6 ПВ
     JMP dispatch_arithmetic_result ; 15A8 БП
 
-; catalog-life · first entry from $1590 with ACC $00
 interpreter_decimal_store_a0:
     CALL decimal_store_a0     ; 15AA ПВ
     JMP dispatch_arithmetic_result ; 15AC БП
 
-; catalog-life · first entry from $1590 with ACC $00
 ; Dispatch $1590 index $07
 exchange_before_result:
     CALL begin_exchange_decimal_bytes ; 15AE ПВ
@@ -442,19 +426,16 @@ run_digit_selector:
     CALL arithmetic_set_bits_08_in_a1 ; 15B6 ПВ
     JMP dispatch_arithmetic_result ; 15B8 БП
 
-; catalog-manual-49 · first entry from $3B96 with ACC $00
 ; Dispatch $3B96 index $05
 swap_decimal_result:
     CALL decimal_exchange_decimal_bytes ; 15BA ПВ
     JMP dispatch_arithmetic_result ; 15BC БП
 
-; catalog-manual-49 · first entry from $3B96 with ACC $00
 ; Dispatch $3B96 index $06
 evaluate_decimal_sequence:
     CALL decimal_sequence     ; 15BE ПВ
     JMP dispatch_arithmetic_result ; 15C0 БП
 
-; catalog-bega · first entry from $1B45 with ACC $00
 ; Dispatch $1B45 index $00
 initialize_long_result:
     CALL initialize_long_digits ; 15C2 ПВ
@@ -467,7 +448,6 @@ reload_power_operand:
     ADD [saved_statement_be]  ; 15C9 +Я
     ST BE                     ; 15CB ↑В
 
-; catalog-life · first entry from $1578 with ACC $00
 subtract_b7_from_b6:
     ADD B6                    ; 15CC +В
     SUB B7                    ; 15CD −В
@@ -516,23 +496,19 @@ begin_test_b4_w1:
 begin_power_operation:
     CALL prepare_power_selector ; 15F3 ПВ
 
-; catalog-workbook-fit · first entry from $1B45 with ACC $00
 ; Dispatch $1B45 index $01
 adjust_b2_before_math:
     CALL editor_decimal_add_b2 ; 15F5 ПВ
 
-; catalog-manual-49 · first entry from $3B96 with ACC $00
 ; Dispatch $3B96 index $09
 reset_index_and_select_digit:
     BANK                      ; 15F7 УСП
     CALL invoke_copy_b3_and_reset_index ; 15F8 ПВ
 
-; catalog-survey1 · first entry from $3B96 with ACC $00
 invoke_select_math_digit:
     BANK                      ; 15FA УСП
     CALL select_math_digit    ; 15FB ПВ
 
-; catalog-manual-array · first entry from $3B96 with ACC $00
 ; Dispatch $3B96 index $0C
 set_decimal_control_flags:
     CALL prompts_math_set_bits_c8_in_bf ; 15FD ПВ

@@ -2,10 +2,10 @@
 ; Descending program cursor, nibble moves and program scans
 ; =========================================================
 
+; Focus · Nibble moves · Track the source half and destination half independently.
 .org $0900
 
 ; observed · Load both offsets from ACC
-; Recorded calls · changed on return A0, A1
 initialize_nibble_copy:
     ST A0                     ; 0900 ↑А
     ADD A0                    ; 0901 +А
@@ -20,7 +20,6 @@ copy_low_to_high:
     ADDK.ST 1                 ; 0908 +К↑
 
 ; observed · Transfer a high nibble into the next low nibble
-; Recorded calls · read before write A0, A1 · changed on return A0, A1
 copy_high_to_low:
     ADD.H [A0]                ; 0909 +С(А)
     ST.L [A1]                 ; 090A ↑М(А)
@@ -51,7 +50,6 @@ read_program_byte_at_cursor:
     PAGE                      ; 091E УСМ
     RET                       ; 091F ВВ
 
-; Recorded calls · read before write A1 · changed on return A0, A2, B3
 program_store_decimal_carry:
     CALL store_decimal_carry  ; 0920 ПВ
 
@@ -94,7 +92,6 @@ load_long_digit_pair:
     ST.L [A0]                 ; 0945 ↑М(А)
     JMP .retry_step_digit_group ; 0946 БП
 
-; Recorded calls · read before write A1, A3, B2
 program_add_position_low:
     ADD [position_low]        ; 0948 +Я
     ST A7                     ; 094A ↑А
@@ -115,13 +112,11 @@ program_add_position_low:
     .byte lo(begin_load_a5_into_a2) ; 095F dispatch offset
     .byte $EF, $78            ; 0960 unclassified
 
-; catalog-factory-04 · first entry from $095B with ACC $00
 ; Dispatch $095B index $00
 emit_token_and_restore_a3:
     CALL process_table_character_with_a5 ; 0962 ПВ
     JMP restore_scan_a3       ; 0964 БП
 
-; catalog-manual-48 · first entry from $095B with ACC $00
 ; Dispatch $095B index $01
 classify_zero_low_digit:
     SUB.L A5                  ; 0966 −МА
@@ -161,7 +156,6 @@ restore_scan_a3:
     ADD [saved_scan_a3]       ; 09E5 +Я
     ST A3                     ; 09E7 ↑А
 
-; catalog-library-01 · from $1FC1 to RET $09EE · ACC $00 → $00
 load_1f_into_a5:
     ADDI $1F                  ; 09E8 +С
     ST A5                     ; 09EA ↑А
@@ -169,7 +163,6 @@ load_1f_into_a5:
     CALL check_editor_space   ; 09EC ПВ
     RET                       ; 09EE ВВ
 
-; catalog-factory-04 · first entry from $095B with ACC $00
 begin_load_a5_into_a2:
     CALL load_a5_into_a2      ; 09EF ПВ
     ADD [line_position_page]  ; 09F1 +Я
@@ -184,10 +177,10 @@ begin_load_a5_into_a2:
     CALL previous_program_byte ; 09FC ПВ
     JMP begin_load_a5_into_a2 ; 09FE БП
 
+; Focus · Editor buffer · Pair the byte writer with the read and retreat path.
 .org $0A00
 
 ; observed · Select page one and write A5 through A1
-; Recorded calls · read before write A1, A5
 write_editor_byte:
     ADDK 1                    ; 0A00 +К
     PAGE                      ; 0A01 УСМ
@@ -196,7 +189,6 @@ write_editor_byte:
     RET                       ; 0A04 ВВ
 
 ; observed · Select page one and read through A1 into A5
-; Recorded calls · read before write A1 · changed on return A5
 read_editor_byte:
     ADDK 1                    ; 0A05 +К
     PAGE                      ; 0A06 УСМ
@@ -205,7 +197,6 @@ read_editor_byte:
     RET                       ; 0A09 ВВ
 
 ; observed · Save B4 at $30 and load it from $57
-; Recorded calls · read before write B4 · changed on return B4
 save_b4_load_editor_value:
     ADD B4                    ; 0A0A +В
     ST [saved_program_b4]     ; 0A0B ↑Я
@@ -214,7 +205,6 @@ save_b4_load_editor_value:
     RET                       ; 0A10 ВВ
 
 ; observed · Save B4 at $57 and restore it from $30
-; Recorded calls · read before write B4 · changed on return B4
 save_editor_value_restore_b4:
     ADD B4                    ; 0A11 +В
     ST [saved_b4]             ; 0A12 ↑Я
@@ -286,7 +276,6 @@ repeat_forward_move:
 .done:
     RET                       ; 0A53 ВВ
 
-; Recorded calls · read before write A1, B2, B4 · changed on return A4, A5, B4
 subtract_b2_from_a1:
     ADD A1                    ; 0A54 +А
     SUB B2                    ; 0A55 −В
@@ -301,7 +290,6 @@ subtract_b2_from_a1:
     CALL test_b5_w2           ; 0A5C ПВ
     JMP .last_display_column  ; 0A5E БП
 
-; catalog-library-09 · from $0962 to RET $0ADD · ACC $00 → $00
 process_table_character_with_a5:
     ADD A5                    ; 0A60 +А
     CALL process_table_character ; 0A61 ПВ
@@ -325,7 +313,6 @@ process_table_character_with_a5:
     .byte $08, $24, $13, $57, $3B, $08, $24, $03 ; 0A9F unclassified
     .byte $7C, $0D, $6A, $2F, $E4 ; 0AA7 unclassified
 
-; catalog-manual-delimiter · first entry from $0A72 with ACC $00
 ; Dispatch $0A72 index $02
 decode_token_parity:
     CALL previous_program_byte ; 0AAC ПВ
@@ -377,7 +364,6 @@ resume_addi_2b:
     RET                       ; 0AE8 ВВ
 
 ; observed · Compare A2:A1 against BF:A0 and write A5 while moving down
-; Recorded calls · read before write A0, A1, A2, A5, BF · changed on return A1, A2
 fill_backwards:
     ADD A0                    ; 0AE9 +А
     SUB A1                    ; 0AEA −А
@@ -406,23 +392,21 @@ fill_backwards:
 .done:
     RET                       ; 0AFF ВВ
 
+; Focus · Editor scan · Follow the upper half of A5 through the program cursor.
 .org $0B00
 
-; Recorded calls · read before write A5 · changed on return A0, A1, A2, B3
 program_editor_add_high_a5:
     CALL editor_add_high_a5   ; 0B00 ПВ
     BW2 load_88_into_bf       ; 0B02 УП2
     CALL program_store_decimal_carry ; 0B04 ПВ
     RET                       ; 0B06 ВВ
 
-; Recorded calls · read before write B1, B4
 load_88_into_bf:
     ADDI $88                  ; 0B07 +С
     ST BF                     ; 0B09 ↑В
     CALL arithmetic_store_b5  ; 0B0A ПВ
     RET                       ; 0B0C ВВ
 
-; catalog-library-09 · from $0ADB to RET $0B3E · ACC $00 → $00
 program_add_low_a2:
     ADD.L A2                  ; 0B0D +МА
     ADDI $FA                  ; 0B0E +С
@@ -432,13 +416,11 @@ program_add_low_a2:
     .byte lo(save_previous_scan_mode) ; 0B14 dispatch offset
     .byte lo(test_token_class) ; 0B15 dispatch offset
 
-; catalog-manual-boundaries · first entry from $0B10 with ACC $00
 ; Dispatch $0B10 index $00
 process_token_preserving_a1:
     CALL process_previous_preserving_a1 ; 0B16 ПВ
     RET                       ; 0B18 ВВ
 
-; catalog-manual-boundaries · first entry from $0B10 with ACC $00
 save_previous_scan_mode:
     CALL fetch_previous_into_a2 ; 0B19 ПВ
 
@@ -472,7 +454,6 @@ process_editor_byte_with_2b:
     CALL process_editor_byte  ; 0B3C ПВ
     RET                       ; 0B3E ВВ
 
-; catalog-factory-04 · first entry from $0B10 with ACC $00
 ; Dispatch $0B10 index $03
 test_token_class:
     CALL previous_program_byte ; 0B3F ПВ
@@ -554,12 +535,10 @@ test_token_class:
 .jmp:
     JMP process_editor_byte_with_2b ; 0B9E БП
 
-; catalog-manual-boundaries · first entry from $0B10 with ACC $00
 invoke_retreat_cursor_two:
     CALL retreat_cursor_two   ; 0BA0 ПВ
     RET                       ; 0BA2 ВВ
 
-; Recorded calls · read before write A0, A1, A2, B5 · changed on return A0, A1, A2
 sum_a1_and_b5:
     ADD A1                    ; 0BA3 +А
     ADD B5                    ; 0BA4 +В
@@ -587,26 +566,21 @@ sum_a1_and_b5:
     BW2 sum_a1_and_b5         ; 0BBB УП2
     RET                       ; 0BBD ВВ
 
-; Recorded calls · read before write A7 · changed on return A7
 subtract_5_via_ladder:
     SUBK 1                    ; 0BBE −К
 
-; catalog-factory-01 · from $0EA4 to RET $0BC9 · ACC $00 → $00
 subtract_4_via_ladder:
     SUBK 1                    ; 0BBF −К
 
 ; observed · Enter the cursor offset ladder three steps before the sum
-; Recorded calls · read before write A7 · changed on return A7
 retreat_cursor_three:
     SUBK 1                    ; 0BC0 −К
 
 ; observed · Enter the cursor offset ladder two steps before the sum
-; Recorded calls · read before write A7 · changed on return A7
 retreat_cursor_two:
     SUBK 1                    ; 0BC1 −К
 
 ; observed · Subtract one from ACC before adding to the cursor
-; Recorded calls · read before write A7, BD · changed on return A7, BD
 bias_cursor_by_minus_one:
     SUBK 1                    ; 0BC2 −К
 
@@ -622,13 +596,11 @@ adjust_cursor_offset:
     RET                       ; 0BC9 ВВ
     .byte $16, $DC            ; 0BCA unclassified
 
-; Recorded calls · read before write A3, B3 · changed on return A0, A1, A2, A3, B4
 begin_copy_b3_and_reset_index:
     CALL copy_b3_and_reset_index ; 0BCC ПВ
     CALL initialize_long_digits ; 0BCE ПВ
     CALL decimal_add_b2       ; 0BD0 ПВ
 
-; Recorded calls · read before write A1, B3 · changed on return A1
 mask_b3_with_3f:
     ADD B3                    ; 0BD2 +В
     ANDI $3F                  ; 0BD3 ∧
@@ -644,20 +616,17 @@ mask_b3_with_3f:
     .byte lo(load_via_a1_into_a1) ; 0BE0 dispatch offset
     .byte lo(save_upper_digit) ; 0BE1 dispatch offset
 
-; catalog-life · first entry from $0BDD with ACC $00
 copy_via_a1_high_to_a1:
     ADD.H [A1]                ; 0BE2 +С(А)
     ST A1                     ; 0BE3 ↑А
     RET                       ; 0BE4 ВВ
 
-; catalog-life · first entry from $0BDD with ACC $00
 load_via_a1_into_a1:
     ADD [A1]                  ; 0BE5 +(А)
     ST A1                     ; 0BE6 ↑А
     CALL arithmetic_subtract_high_a1 ; 0BE7 ПВ
     RET                       ; 0BE9 ВВ
 
-; catalog-factory-01 · first entry from $0BDD with ACC $00
 save_upper_digit:
     ADD.H [A1]                ; 0BEA +С(А)
     ST [upper_digit]          ; 0BEB ↑Я
@@ -678,9 +647,9 @@ save_upper_digit:
 reject_byte_operand_range:
     CALL report_byte_operand_range ; 0BFE ПВ ?
 
+; Focus · Expression storage · Locate the editor origin and the expression cell.
 .org $0C00
 
-; Recorded calls · read before write B0, B1, B4
 add_1_into_editor_origin:
     ADDK 1                    ; 0C00 +К
     ST [editor_origin]        ; 0C01 ↑Я
@@ -691,7 +660,6 @@ add_1_into_editor_origin:
     CALL fill_editor_with_spaces ; 0C08 ПВ
     CALL load_b0_into_saved_start ; 0C0A ПВ
 
-; catalog-factory-04 · from $22DC to RET $0CF5 · ACC $00 → $00
 load_expression_cell_into_a5:
     ADD [expression_cell]     ; 0C0C +Я
     ST A5                     ; 0C0E ↑А
@@ -788,17 +756,14 @@ sub_a5:
     .byte lo(move_editor_text_forward) ; 0C7A dispatch offset
     .byte $97                 ; 0C7B unclassified
 
-; catalog-factory-04 · first entry from $0C74 with ACC $00
 program_move_editor_index_forward:
     CALL move_editor_index_forward ; 0C7C ПВ
     JMP test_remaining_characters ; 0C7E БП
 
-; catalog-factory-04 · first entry from $0C74 with ACC $00
 program_move_editor_index_back:
     CALL move_editor_index_back ; 0C80 ПВ
     JMP test_remaining_characters ; 0C82 БП
 
-; catalog-factory-04 · first entry from $0C74 with ACC $00
 ; Dispatch $0C74 index $02
 move_editor_text_backward:
     ADD [display_columns]     ; 0C84 +Я
@@ -806,7 +771,6 @@ move_editor_text_backward:
     CALL repeat_backward_move ; 0C87 ПВ
     JMP test_remaining_characters ; 0C89 БП
 
-; catalog-factory-04 · first entry from $0C74 with ACC $00
 read_display_width:
     ADD [display_columns]     ; 0C8B +Я
     ST B0                     ; 0C8D ↑В
@@ -815,7 +779,6 @@ repeat_repeat_forward_move:
     CALL repeat_forward_move  ; 0C8E ПВ
     JMP test_remaining_characters ; 0C90 БП
 
-; catalog-factory-04 · first entry from $0C74 with ACC $00
 ; Dispatch $0C74 index $04
 move_editor_text_forward:
     SUBK 1                    ; 0C92 −К
@@ -824,14 +787,12 @@ move_editor_text_forward:
     JMP repeat_repeat_forward_move ; 0C95 БП
     .byte $24, $45, $68, $44, $C0, $2F, $8E ; 0C97 unclassified
 
-; catalog-factory-04 · first entry from $0C60 with ACC $00
 ; Dispatch $0C60 index $07
 restore_editor_start_and_prompt:
     CALL subtract_b2_from_a1  ; 0C9E ПВ
     CALL load_saved_start_into_b0 ; 0CA0 ПВ
     CALL enter_prompt         ; 0CA2 ПВ
 
-; catalog-workbook-acid · first entry from $0C60 with ACC $00
 ; Dispatch $0C60 index $01
 convert_remaining_line_number:
     ADD B2                    ; 0CA4 +В
@@ -848,7 +809,6 @@ convert_remaining_line_number:
     ST A1                     ; 0CB3 ↑А
     JMP test_remaining_characters ; 0CB4 БП
 
-; catalog-manual-editor · first entry from $0C60 with ACC $00
 ; Dispatch $0C60 index $09
 check_deletion_span:
     ADD B2                    ; 0CB6 +В
@@ -894,12 +854,10 @@ begin_load_b0_into_saved_start:
     CALL repeat_forward_move  ; 0CE2 ПВ ?
     JMP load_expression_cell_into_a5 ; 0CE4 БП ?
 
-; catalog-factory-04 · first entry from $0C60 with ACC $00
 begin_finish_editor_dispatch:
     CALL finish_editor_dispatch ; 0CE6 ПВ
     CALL enter_prompt         ; 0CE8 ПВ
 
-; catalog-workbook-acid · first entry from $0C60 with ACC $00
 begin_subtract_b2_from_a1:
     CALL subtract_b2_from_a1  ; 0CEA ПВ
     ADDI $1F                  ; 0CEC +С
@@ -911,7 +869,6 @@ begin_subtract_b2_from_a1:
     RET                       ; 0CF5 ВВ
 
 ; observed · Compare A7 with B2 and record the result in BF
-; Recorded calls · read before write A7, B2 · changed on return BF
 compare_cursor_offset:
     ADD A7                    ; 0CF6 +А
     SUB B2                    ; 0CF7 −В
@@ -924,9 +881,9 @@ compare_cursor_offset:
     RET                       ; 0CFD ВВ
     .byte $00, $00            ; 0CFE unclassified
 
+; Focus · Window bounds · Compare the cursor with the inner limit before moving.
 .org $0D00
 
-; catalog-factory-04 · from $0CD5 to RET $0D2E · ACC $00 → $00
 compare_b2_with_a1:
     ADD B2                    ; 0D00 +В
     SUB A1                    ; 0D01 −А
@@ -969,7 +926,6 @@ compare_b2_with_a1:
 .done:
     RET                       ; 0D2E ВВ
 
-; catalog-library-01 · from $3438 to RET $0D41 · ACC $00 → $00
 load_inner_limit:
     ADD [inner_limit]         ; 0D2F +Я
     ST [inner_count]          ; 0D31 ↑Я
@@ -997,7 +953,6 @@ load_inner_limit:
     ST [inner_count]          ; 0D4C ↑Я
     JMP .add_saved_start      ; 0D4E БП
 
-; catalog-manual-delimiter · from $088E to RET $0D60 · ACC $00 → $00
 program_add_a2:
     ADD A2                    ; 0D50 +А
     ADDI $2A                  ; 0D51 +С
@@ -1044,7 +999,6 @@ add_l_a2:
     CALL process_table_character_with_20 ; 0D81 ПВ
     RET                       ; 0D83 ВВ
 
-; Recorded calls · read before write B9 · changed on return A0, A1, A2, A5, BF
 load_b9_into_a0:
     ADD B9                    ; 0D84 +В
     ST A0                     ; 0D85 ↑А
@@ -1064,7 +1018,6 @@ load_b9_into_a0:
     CALL save_a5_then_compare_a0_with_a1 ; 0D98 ПВ
     RET                       ; 0D9A ВВ
 
-; catalog-factory-04 · from $06EC to RET $0DAF · ACC $00 → $00
 load_saved_start_into_a4:
     ADD [inner_count]         ; 0D9B +Я
     ST A4                     ; 0D9D ↑А
@@ -1084,7 +1037,6 @@ load_saved_start_into_a4:
     ST.L A3                   ; 0DAE ↑МА
     RET                       ; 0DAF ВВ
 
-; catalog-manual-48 · from $19D9 to RET $0DB9 · ACC $00 → $00
 begin_save_program_position:
     CALL save_program_position ; 0DB0 ПВ
     CALL increment_line_number ; 0DB2 ПВ
@@ -1093,7 +1045,6 @@ begin_save_program_position:
     BW2 begin_load_pending_lines_into_a7 ; 0DB7 УП2
     RET                       ; 0DB9 ВВ
 
-; catalog-factory-04 · from $019C to RET $0DB9 · ACC $00 → $00
 begin_load_pending_lines_into_a7:
     CALL load_pending_lines_into_a7 ; 0DBA ПВ
     ADD [program_difference]  ; 0DBC +Я
@@ -1101,11 +1052,9 @@ begin_load_pending_lines_into_a7:
     BW2 resume_begin_increment_line_number ; 0DBF УП2
     JMP begin_save_program_position ; 0DC1 БП
 
-; Recorded calls · read before write A7, BD · changed on return A5, A7
 previous_program_byte_then_add_a7:
     CALL previous_program_byte ; 0DC3 ПВ
 
-; Recorded calls · read before write A5, A7 · changed on return A7
 subtract_a5_from_a7:
     ADD A7                    ; 0DC5 +А
     SUB A5                    ; 0DC6 −А
@@ -1117,7 +1066,6 @@ subtract_a5_from_a7:
 .done:
     RET                       ; 0DCC ВВ
 
-; Recorded calls · read before write A7, B9, BD
 program_previous_program_byte:
     CALL previous_program_byte ; 0DCD ПВ
     ADD.H A5                  ; 0DCF +СА
@@ -1130,7 +1078,6 @@ program_previous_program_byte:
 .add_a5:
     ADD A5                    ; 0DD9 +А
 
-; catalog-life · first entry from $0DD7 with ACC $07
 save_b4_then_subk_1:
     ST B4                     ; 0DDA ↑В
     SUBK 1                    ; 0DDB −К
@@ -1169,14 +1116,13 @@ resume_begin_increment_line_number:
     CALL begin_increment_line_number ; 0DFD ПВ ?
     .byte $00                 ; 0DFF unclassified
 
+; Focus · Digit conversion · Identify the character bias before testing the cursor.
 .org $0E00
 
-; Recorded calls · read before write A1, A7, B2, B4 · changed on return A1, A2, A5, B2
 add_30_into_a5:
     ADDI $30                  ; 0E00 +С
     ST A5                     ; 0E02 ↑А
 
-; Recorded calls · read before write A1, A5, A7, B2, B4 · changed on return A1, B2
 test_a7_w2:
     SUB A7                    ; 0E03 −А
     BW2 begin_save_editor_value_restore_b4 ; 0E04 УП2
@@ -1188,7 +1134,6 @@ test_a7_w2:
     SUBK.ST 1                 ; 0E0D −К↑
     RET                       ; 0E0E ВВ
 
-; Recorded calls · read before write A1 · changed on return A1, B2
 decrement_a1:
     ADD A1                    ; 0E0F +А
     SUBK.ST 1                 ; 0E10 −К↑
@@ -1203,7 +1148,6 @@ begin_save_editor_value_restore_b4:
     RET                       ; 0E1A ВВ
 
 ; observed · Save A7 and BD at $35 and $36
-; Recorded calls · read before write A7, BD · changed on return A5, A7, BD
 save_program_position:
     ADD cursor_offset         ; 0E1B +А
     ST [position_low]         ; 0E1C ↑Я
@@ -1232,7 +1176,6 @@ dispatch_program_nibble:
     .byte lo(dispatch_program_nibble) ; 0E34 dispatch offset
     .byte lo(dispatch_program_nibble) ; 0E35 dispatch offset
 
-; catalog-workbook-acid · first entry from $0E24 with ACC $00
 program_add_low_a5:
     ADD.L A5                  ; 0E36 +МА
     ADDK 4                    ; 0E37 +К
@@ -1251,7 +1194,6 @@ program_add_low_a5:
     .byte lo(program_bias_cursor_by_minus_one) ; 0E47 dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0E48 dispatch offset
 
-; catalog-life · first entry from $0E3B with ACC $00
 ; Dispatch $0E3B index $09
 fetch_decimal_and_mark_line:
     CALL decimal_previous_program_byte ; 0E49 ПВ
@@ -1260,7 +1202,6 @@ fetch_decimal_and_mark_line:
     .byte $1F, $2C, $5C, $0D, $C3, $09, $14, $12 ; 0E55 unclassified
     .byte $EB, $2C, $EA, $2F, $E6 ; 0E5D unclassified
 
-; catalog-manual-delimiter · first entry from $0E3B with ACC $00
 ; Dispatch $0E3B index $02
 test_token_flag_four:
     CALL previous_program_byte ; 0E62 ПВ
@@ -1289,7 +1230,6 @@ repeat_previous_program_byte_then_add_a7:
     CALL previous_program_byte_then_add_a7 ; 0E7D ПВ
     JMP dispatch_program_nibble ; 0E7F БП
 
-; catalog-factory-01 · first entry from $0EAD with ACC $00
 ; Dispatch $0EAD index $03
 retreat_and_decode_nibble:
     CALL bias_cursor_by_minus_one ; 0E81 ПВ
@@ -1323,7 +1263,6 @@ match_program_slash:
     CALL subtract_4_via_ladder ; 0EA4 ПВ
     JMP save_line_position    ; 0EA6 БП
 
-; catalog-workbook-base · first entry from $0E24 with ACC $00
 ; Dispatch $0E24 index $02
 adjust_and_dispatch_low_digit:
     ADD.L A5                  ; 0EA8 +МА
@@ -1336,7 +1275,6 @@ adjust_and_dispatch_low_digit:
     .byte lo(match_program_slash) ; 0EB1 dispatch offset
     .byte lo(retreat_and_decode_nibble) ; 0EB2 dispatch offset
 
-; catalog-treasure-island · first entry from $0E24 with ACC $00
 ; Dispatch $0E24 index $03
 match_token_32_or_33:
     CALL compare_a5_with_32   ; 0EB3 ПВ
@@ -1345,27 +1283,23 @@ match_token_32_or_33:
     BW1 repeat_subtract_4_via_ladder ; 0EB9 УП1
     JMP dispatch_program_nibble ; 0EBB БП
 
-; catalog-treasure-island · first entry from $0EAD with ACC $00
 ; Dispatch $0EAD index $00
 retreat_and_mark_three:
     CALL bias_cursor_by_minus_one ; 0EBD ПВ
     ADDK 3                    ; 0EBF +К
     JMP save_line_position    ; 0EC0 БП
 
-; catalog-workbook-acid · first entry from $0E3B with ACC $00
 ; Dispatch $0E3B index $08
 retreat_and_mark_one:
     CALL begin_bias_cursor_by_minus_one ; 0EC2 ПВ
     ADDK 1                    ; 0EC4 +К
     JMP save_line_position    ; 0EC5 БП
 
-; catalog-workbook-acid · first entry from $0E3B with ACC $00
 begin_retreat_cursor_two:
     CALL retreat_cursor_two   ; 0EC7 ПВ
     ADDK 2                    ; 0EC9 +К
     JMP save_line_position    ; 0ECA БП
 
-; catalog-piton · first entry from $0E24 with ACC $00
 dispatch_by_a5_low:
     ADD.L A5                  ; 0ECC +МА
     DISPATCH $0E              ; 0ECD ПК
@@ -1387,28 +1321,23 @@ find_code_33:
     BNW1 program_retreat_cursor_three ; 0EDE УП0
     CALL retreat_cursor_three ; 0EE0 ПВ ?
 
-; catalog-factory-06 · first entry from $0E8F with ACC $00
 program_retreat_cursor_three:
     CALL retreat_cursor_three ; 0EE2 ПВ
     JMP save_line_position    ; 0EE4 БП
 
-; catalog-adc · first entry from $0E75 with ACC $00
 ; Dispatch $0ECD index $01
 retreat_twice_and_mark_line:
     CALL retreat_cursor_two   ; 0EE6 ПВ
     JMP save_line_position    ; 0EE8 БП
 
-; catalog-treasure-island · first entry from $0E99 with ACC $00
 program_bias_cursor_by_minus_one:
     CALL bias_cursor_by_minus_one ; 0EEA ПВ
     JMP save_line_position    ; 0EEC БП
 
-; catalog-manual-pack · first entry from $0ECD with ACC $00
 program_subtract_5_via_ladder:
     CALL subtract_5_via_ladder ; 0EEE ПВ
     JMP save_line_position    ; 0EF0 БП
 
-; catalog-ochko · first entry from $0E24 with ACC $00
 ; Dispatch $0E24 index $05
 mark_four_at_line_position:
     ADDK 4                    ; 0EF2 +К
@@ -1424,13 +1353,13 @@ save_line_position:
     ST [line_position_page]   ; 0EFD ↑Я
     RET                       ; 0EFF ВВ
 
+; Focus · Line numbers · Follow the packed digits across an increment.
 .org $0F00
 
 repeat_sub_l_a3:
     SUB.L A3                  ; 0F00 −МА
     BNW1 resume_ori_06        ; 0F01 УП0
 
-; Recorded calls · read before write A4, A5, A7, BD, BE · changed on return A0, A5, A7, B3, BE
 load_10_into_a0:
     ADDI $10                  ; 0F03 +С
     ST A0                     ; 0F05 ↑А
@@ -1455,7 +1384,6 @@ resume_ori_06:
     .byte lo(copy_a4_low_to_a1_high) ; 0F1B dispatch offset
     .byte $FC                 ; 0F1C unclassified
 
-; catalog-life · first entry from $0F14 with ACC $00
 ; Dispatch $0F14 index $00
 initialize_token_counter:
     ST B3                     ; 0F1D ↑В
@@ -1479,7 +1407,6 @@ program_st_l_a3:
     ST.L A3                   ; 0F2B ↑МА
     JMP toggle_position_parity ; 0F2C БП
 
-; catalog-workbook-redox · first entry from $0F14 with ACC $00
 ; Dispatch $0F14 index $01
 count_zero_low_digits:
     SUB.L A5                  ; 0F2E −МА
@@ -1492,12 +1419,10 @@ count_zero_low_digits:
     SUBK.ST 1                 ; 0F36 −К↑
     JMP repeat_sub_be         ; 0F37 БП
 
-; catalog-life · first entry from $0F14 with ACC $00
 increment_digit_adjustment:
     ADD [digit_adjustment]    ; 0F39 +Я
     ADDK.ST 1                 ; 0F3B +К↑
 
-; catalog-life · first entry from $0F2C with ACC $00
 ; Dispatch $0F14 index $03
 toggle_position_parity:
     PAGE                      ; 0F3C УСМ
@@ -1561,7 +1486,6 @@ repeat_begin_long_clear:
     CALL begin_long_clear     ; 0F7E ПВ ?
     JMP select_page           ; 0F80 БП ?
 
-; catalog-factory-02 · first entry from $0F14 with ACC $00
 copy_a5_low_to_a4_low:
     ADD.L A5                  ; 0F82 +МА
     ST.L A4                   ; 0F83 ↑МА
@@ -1570,7 +1494,6 @@ repeat_add_l_a3:
     ADD.L A3                  ; 0F84 +МА
     JMP repeat_addk_1         ; 0F85 БП
 
-; catalog-factory-02 · first entry from $0F14 with ACC $00
 copy_a4_low_to_a1_high:
     ADD.L A4                  ; 0F87 +МА
     ST.H A1                   ; 0F88 ↑СА
@@ -1595,7 +1518,6 @@ program_sub_l_a3:
     ST A4                     ; 0F9D ↑А ?
     JMP repeat_sub_be         ; 0F9E БП ?
 
-; catalog-workbook-redox · first entry from $0F94 with ACC $00
 test_a3_low_against_02:
     ADD.L A3                  ; 0FA0 +МА
     XORI $02                  ; 0FA1 ДС
@@ -1637,7 +1559,6 @@ mask_b3_with_40:
     ADD A4                    ; 0FCF +А
     JMP save_b3_then_step_digit_group ; 0FD0 БП
 
-; catalog-factory-02 · first entry from $0F94 with ACC $00
 program_add_4:
     ADDK 4                    ; 0FD2 +К
     JMP repeat_st_l_a3        ; 0FD3 БП

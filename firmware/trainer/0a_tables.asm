@@ -2,10 +2,10 @@
 ; Console dictionary, text offsets and token lengths
 ; ==================================================
 
+; Focus · Token text · Read a character from the lower vocabulary page.
 .org $0A00
 
 ; observed · Use B9 to select the text page and B8 for the offset.
-; Recorded calls · read before write B8, B9
 read_token_character:
     SUB B9                    ; 0A00 −В
     BW1 .add_b8               ; 0A01 УП1
@@ -112,6 +112,7 @@ suffix_external:
 suffix_format:
     .iskra "FORMAT("          ; 0AF9
 
+; Focus · Token text · Compare the upper vocabulary with the lower page reader.
 .org $0B00
 
 ; observed · Read the second console text pool at $0B00 + B8.

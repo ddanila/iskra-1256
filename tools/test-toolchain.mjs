@@ -170,3 +170,47 @@ const packed = 'selector: .nibbles "09AF 12 3b"';
 assert.deepEqual(build(format(packed)).bytes.slice(0, 4), [9, 175, 18, 59]);
 for (const bad of ['"1"', '"1 2"', '""', '"1Z"', "1234"])
   yes("E1001", ".nibbles " + bad);
+const scoped = `.scope
+.reg cursor, A1
+.equ stride, 11
+ADD cursor
+ADDI stride
+.scope
+.reg cursor, A2
+ADD cursor
+.endscope
+ADD cursor
+.endscope
+.bcd "31 41 59"`;
+assert.deepEqual(
+  build(format(scoped)).bytes,
+  build("ADD A1\nADDI 11\nADD A2\nADD A1\n.byte $31,$41,$59").bytes,
+);
+for (const bad of [
+  ".scope",
+  ".endscope",
+  ".scope\n.reg a2, B1\n.endscope",
+  '.bcd "0A"',
+  '.bcd "123"',
+  ".scope\n.equ x, 2\n.equ X, 3\n.endscope",
+])
+  yes("E1001", bad);
+assert.ok(
+  build(scoped + "\nADD cursor").issues.some((i) => i.code.startsWith("E")),
+);
+yes("E1001", ".scope\n".repeat(33));
+yes("E1001", '.scope\n.include "child"\n.endscope', { child: ".endscope" });
+const aliases = `.scope
+.equ step, 2
+.repeat step
+  .scope
+  .reg at, A2
+  ADD at
+  .endscope
+.endrepeat
+.iskra "STEP"
+.endscope`;
+assert.deepEqual(
+  build(aliases).bytes,
+  build('ADD A2\nADD A2\n.iskra "STEP"').bytes,
+);

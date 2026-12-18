@@ -130,6 +130,7 @@ def regions(d, index):
                 ".byte ",
                 ".fill ",
                 ".nibbles ",
+                ".bcd ",
                 ".iskra ",
                 ".iskra7 ",
                 ".bosgi ",
@@ -141,7 +142,7 @@ def regions(d, index):
             "hole"
             if not d["mask"][pc]
             else "packed"
-            if line.startswith(".nibbles ")
+            if line.startswith((".nibbles ", ".bcd "))
             else "text"
             if not line.startswith((".byte ", ".fill "))
             else "possible offset"
@@ -356,10 +357,54 @@ def lint_source(d, index):
                 or pc in index["readers"]
             ):
                 raise ValueError(f"review candidate {image} {pc:04X}")
+    # Page notes describe a reading route. An entry can share a tail or live
+    # in the separate overlay, so do not infer routine boundaries from them.
+    pages = {}
+    for f, lines in enumerate(files):
+        for i, line in enumerate(lines):
+            if line.startswith("; Focus · "):
+                _, title, goal = line.split(" · ")
+                match = search(r"^\.org \$([0-9A-F]{2})00$", lines[i + 1])
+                if not match or not title or not goal:
+                    raise ValueError(f"invalid reading route {line}")
+                page = int(match[1], 16)
+                if page in pages or index["loc"][page * 256][0] != f:
+                    raise ValueError(f"wrong page for {line}")
+                pages[page] = [title, goal]
+    if set(pages) != set(range(64)):
+        raise ValueError("incomplete page guide")
+    index["pages"] = pages
     for pc in d["entries"]:
-        f, n = index["loc"][pc]
-        if not any(
-            ";" in line and not line.startswith(" ")
-            for line in files[f][max(0, n - 5) : n - 1]
-        ):
+        rec = index["records"][pc]
+        if pc not in rec["body"] or not rec["review"] or not rec["evidence"]:
             raise ValueError(f"entry context missing at {image} {pc:04X}")
+    index["columns"] = math_columns(d)
+
+
+def math_columns(d):
+    """Transpose the table in the order of the actual TABLE reads."""
+    base, reader = (0x3D00, 0x3DBB) if d["image"] == "p7" else (0x500, 0x5E6)
+    labels = {
+        66: ("ln(10)", "2302585092994058"),
+        67: ("π", "3141592653589798"),
+        68: ("π/2", "1570796326794908"),
+    }
+    result = []
+    observed = {r[0] for r in d["details"][reader]["T"]}
+    for start, width, height in ((0, 29, 2), (58, 11, 8)):
+        for i in range(start, start + width):
+            slots = [base + i + width * j for j in range(height)]
+            pairs = "".join(f"{d['rom'][pc]:02X}" for pc in slots)
+            label, expected = labels.get(i, ("", None))
+            if expected and pairs != expected:
+                raise ValueError(f"changed {label} column at {slots[0]:04X}")
+            result.append(
+                {
+                    "reader": reader,
+                    "slots": slots,
+                    "pairs": pairs,
+                    "label": label,
+                    "observed": sum(pc in observed for pc in slots),
+                }
+            )
+    return result

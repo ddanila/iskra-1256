@@ -2,9 +2,9 @@
 ; Character conversion and output handling
 ; ========================================
 
+; Focus · Output mode · Trace the expression cell into the output routine.
 .org $3000
 
-; probe-tape-load · from $370D to RET $3006 · ACC $00 → $00
 isolate_output_mode:
     ADD [output_flags]        ; 3000 +Я
     ANDI $03                  ; 3002 ∧
@@ -15,7 +15,6 @@ isolate_output_mode:
     CALL scan_to_separator    ; 3007 ПВ ?
     CALL entry_23CD           ; 3009 ПВ ?
 
-; Recorded calls · read before write A2, A7, B3, BD
 save_a0_then_add_expression_cell:
     ST A0                     ; 300B ↑А
     ADD [expression_cell]     ; 300C +Я
@@ -57,7 +56,6 @@ repeat_st_a1:
     .byte $4C, $58, $58, $58, $58, $58, $58, $13 ; 3033 unclassified
     .byte $EE, $3B            ; 303B unclassified
 
-; catalog-factory-keyboard · first entry from $3028 with ACC $00
 ; Dispatch $3028 index $00
 test_b5_before_carriage_return:
     SUB B5                    ; 303D −В
@@ -113,7 +111,6 @@ begin_adc_transfer:
     CALL select_adc_operation ; 306F ПВ
     RET                       ; 3071 ВВ
 
-; catalog-bottles-adapted · first entry from $3028 with ACC $00
 ; Dispatch $3028 index $01
 test_single_buffer_flag:
     ST A1                     ; 3072 ↑А
@@ -141,7 +138,6 @@ resume_sub_a2:
     BW2 finish_buffer_setup   ; 3087 УП2
     JMP repeat_st_a1          ; 3089 БП
 
-; Recorded calls · read before write B4 · changed on return A0, B5, BE
 store_b5_and_clear_b5:
     ST B5                     ; 308B ↑В
     ST B5                     ; 308C ↑В
@@ -199,7 +195,6 @@ store_b5_and_clear_b5:
     RET                       ; 30C1 ВВ
 
 ; observed · Buffered output source
-; Recorded calls · read before write A2, A7, B3, BD
 fetch_buffer_byte:
     CALL read_cursor_across_banks ; 30C2 ПВ
     BANK                      ; 30C4 УСП
@@ -226,7 +221,6 @@ fetch_buffer_byte:
     RET                       ; 30DB ВВ
 
 ; observed · Store A5 through BD:A7 and retreat the cursor
-; Recorded calls · read before write A2, A5, A7, B3, BD · changed on return A1, A2, A7, B3, BD
 store_buffer_byte:
     ADD BD                    ; 30DC +В
     PAGE                      ; 30DD УСМ
@@ -250,7 +244,6 @@ store_buffer_byte:
     SUBK.ST 1                 ; 30EE −К↑
 
 ; observed · Test W2 before decrementing B3
-; Recorded calls · read before write B3 · changed on return B3
 decrement_buffer_high_if_needed:
     BW2 .done                 ; 30EF УП2
     ADD B3                    ; 30F1 +В
@@ -268,6 +261,7 @@ scan_to_separator_into_statement_flag:
     RET                       ; 30FE ВВ ?
     .byte $00                 ; 30FF unclassified
 
+; Focus · Printer buffer · Follow a buffered character through the readiness poll.
 .org $3100
 
 ; observed · Select the printer and issue buffered output
@@ -313,7 +307,6 @@ query_output_status:
     BNW1 signal_device_missing ; 3127 УП0
 
 ; observed · Exchange the reply into A5 and dispatch on the status nibble
-; Recorded calls · read before write A0 · changed on return A0, A5
 dispatch_buffer_status:
     XCHG                      ; 3129 Обмен
     ST A5                     ; 312A ↑А
@@ -331,7 +324,6 @@ finish_buffer_transfer:
     .byte $F1, $5C, $3B       ; 3141 unclassified
 
 ; observed · Transfer A5 via XCHG and A4, CRT or printer
-; Recorded calls · read before write A4, A5 · changed on return A0
 send_buffer_byte:
     ADD A5                    ; 3144 +А
     XCHG                      ; 3145 Обмен
@@ -347,7 +339,6 @@ send_buffer_byte:
     .byte $39, $36, $36, $36, $41, $84, $31, $11 ; 3152 unclassified
     .byte $AA, $23, $0C, $F4, $23, $0E, $CE ; 315A unclassified
 
-; catalog-factory-keyboard · from $3049 to RET $318F · ACC $00 → $00
 compare_b3_with_1:
     ADD B3                    ; 3161 +В
     SUBK 1                    ; 3162 −К
@@ -448,7 +439,6 @@ repeat_add_b5:
     .byte lo(issue_device_command_0c) ; 31D4 dispatch offset
     .byte lo(issue_device_command_0e) ; 31D5 dispatch offset
 
-; catalog-adc · first entry from $31D2 with ACC $00
 ; Dispatch $31D2 index $00
 issue_device_command_0c:
     ST A1                     ; 31D6 ↑А
@@ -458,7 +448,6 @@ issue_device_command_0c:
     ST B5                     ; 31DB ↑В
     JMP issue_command_a4      ; 31DC БП
 
-; catalog-adc · first entry from $31D2 with ACC $00
 ; Dispatch $31D2 index $01
 issue_device_command_0e:
     ST A1                     ; 31DE ↑А
@@ -489,13 +478,11 @@ signal_device_missing:
     CALL report_device_missing ; 31F7 ПВ ?
 
 ; observed · Bank switch to adjust the cursor then fall through to read
-; Recorded calls · read before write A7, BD · changed on return A5, A7
 previous_byte_across_banks:
     BANK                      ; 31F9 УСП
     CALL bias_cursor_by_minus_one ; 31FA ПВ
 
 ; observed · Bank switch to read the current program byte
-; Recorded calls · read before write A7, BD · changed on return A5
 read_cursor_across_banks:
     BANK                      ; 31FC УСП
     CALL read_program_byte_at_cursor ; 31FD ПВ

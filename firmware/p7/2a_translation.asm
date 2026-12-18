@@ -2,10 +2,10 @@
 ; Token translation, quoted strings and program emission
 ; ======================================================
 
+; Focus · Grammar records · Split class and payload, saving a retry offset in B4.
 .org $2A00
 
 ; observed · Compare BD:A7 and BB:A2
-; Recorded calls · read before write BB, BD
 compare_cursor_and_destination:
     ADD BD                    ; 2A00 +В
     SUB BB                    ; 2A01 −В
@@ -89,58 +89,66 @@ select_grammar_table_4:
 select_grammar_table_5:
     CALL read_grammar_table_5 ; 2A46 ПВ
 
-; observed · Save the table result in BE and advance A0
+; A0 advances past the fetched byte. On a new record, split the class
+; from the low six bits. B4 saves a restart position for the next attempt.
+.scope
+.reg grammar_byte, BE
+.reg remaining, B9
+.reg record_class, B3
+.reg restart_offset, B4
+.equ payload_mask, $3F
+.equ class_mask, $C0
 accept_grammar_byte:
-    ST BE                     ; 2A48 ↑В
+    ST grammar_byte           ; 2A48 ↑В
     ADD A0                    ; 2A49 +А
     ADDK.ST 1                 ; 2A4A +К↑
     ADD [grammar_state]       ; 2A4B +Я
     SUBK 1                    ; 2A4D −К
     BW2 .decrement_count      ; 2A4E УП2
     ST B2                     ; 2A50 ↑В
-    ADD BE                    ; 2A51 +В
-    ANDI $3F                  ; 2A52 ∧
-    ST B9                     ; 2A54 ↑В
-    ADD BE                    ; 2A55 +В
-    ANDI $C0                  ; 2A56 ∧
-    ST B3                     ; 2A58 ↑В
-    ADD B9                    ; 2A59 +В
+    ADD grammar_byte          ; 2A51 +В
+    ANDI payload_mask         ; 2A52 ∧
+    ST remaining              ; 2A54 ↑В
+    ADD grammar_byte          ; 2A55 +В
+    ANDI class_mask           ; 2A56 ∧
+    ST record_class           ; 2A58 ↑В
+    ADD remaining             ; 2A59 +В
     SUBK.ST 1                 ; 2A5A −К↑
-    SUB B9                    ; 2A5B −В
-    BW2 .retry_test_b3_w2     ; 2A5C УП2
+    SUB remaining             ; 2A5B −В
+    BW2 .retry_route_grammar_class ; 2A5C УП2
     ADD A0                    ; 2A5E +А
-    ADD B9                    ; 2A5F +В
-    ST B4                     ; 2A60 ↑В
+    ADD remaining             ; 2A5F +В
+    ST restart_offset         ; 2A60 ↑В
     ADDK 1                    ; 2A61 +К
     ST [grammar_state]        ; 2A62 ↑Я
     SUBK 1                    ; 2A64 −К
-    ADD B3                    ; 2A65 +В
+    ADD record_class          ; 2A65 +В
     BW2 dispatch_grammar_page ; 2A66 УП2
     ADDK 2                    ; 2A68 +К
     JMP dispatch_grammar_page ; 2A69 БП
 
-.retry_test_b3_w2:
-    CALL test_b3_w2           ; 2A6B ПВ
+.retry_route_grammar_class:
+    CALL route_grammar_class  ; 2A6B ПВ
     JMP dispatch_grammar_page ; 2A6D БП
 
 .decrement_count:
-    ADD B9                    ; 2A6F +В
+    ADD remaining             ; 2A6F +В
     SUBK.ST 1                 ; 2A70 −К↑
     SUB.H A4                  ; 2A71 −СА
     BW2 .sub_l_a4             ; 2A72 УП2
     ADD.H A4                  ; 2A74 +СА
     SUBK 2                    ; 2A75 −К
     BNW1 .add_be              ; 2A76 УП0
-    ADD BE                    ; 2A78 +В
+    ADD grammar_byte          ; 2A78 +В
     ST [position_page]        ; 2A79 ↑Я
     ADDK 1                    ; 2A7B +К
     JMP dispatch_grammar_page ; 2A7C БП
 
 .add_be:
-    ADD BE                    ; 2A7E +В
+    ADD grammar_byte          ; 2A7E +В
     ST [grammar_offset]       ; 2A7F ↑Я
-    SUB B9                    ; 2A81 −В
-    BW2 .retry_test_b3_w2     ; 2A82 УП2
+    SUB remaining             ; 2A81 −В
+    BW2 .retry_route_grammar_class ; 2A82 УП2
     JMP dispatch_grammar_page ; 2A84 БП
 
 .sub_l_a4:
@@ -154,14 +162,14 @@ accept_grammar_byte:
     SUBK 1                    ; 2A90 −К
     BW2 .begin_load_be_into_b7 ; 2A91 УП2
     CALL load_be_into_b5      ; 2A93 ПВ
-    SUB B9                    ; 2A95 −В
-    BW2 .test_b3_w2           ; 2A96 УП2
+    SUB remaining             ; 2A95 −В
+    BW2 .route_grammar_class  ; 2A96 УП2
     JMP dispatch_grammar_page ; 2A98 БП
 
 .begin_load_be_into_b7:
     CALL load_be_into_b7      ; 2A9A ПВ
-    SUB B9                    ; 2A9C −В
-    BW2 .test_b3_w2           ; 2A9D УП2
+    SUB remaining             ; 2A9C −В
+    BW2 .route_grammar_class  ; 2A9D УП2
     JMP dispatch_grammar_page ; 2A9F БП
 
 .st_l_a4:
@@ -170,12 +178,12 @@ accept_grammar_byte:
     JMP dispatch_grammar_page ; 2AA4 БП
 
 .isolate_top_bit:
-    ADD BE                    ; 2AA6 +В
+    ADD grammar_byte          ; 2AA6 +В
     ANDI sign_bit             ; 2AA7 ∧
     ST B7                     ; 2AA9 ↑В
     SUB B7                    ; 2AAA −В
     BW2 .strip_high_bit       ; 2AAB УП2
-    CALL mask_be_with_40      ; 2AAD ПВ
+    CALL split_translation_payload ; 2AAD ПВ
     ADD [operator_mode]       ; 2AAF +Я
     XORI $01                  ; 2AB1 ДС
     BNW1 .sub_b9              ; 2AB3 УП0
@@ -188,8 +196,8 @@ accept_grammar_byte:
     RET                       ; 2ABF ВВ
 
 .sub_b9:
-    SUB B9                    ; 2AC0 −В
-    BW2 .test_b3_w2           ; 2AC1 УП2
+    SUB remaining             ; 2AC0 −В
+    BW2 .route_grammar_class  ; 2AC1 УП2
     JMP dispatch_grammar_page ; 2AC3 БП
 
 .strip_high_bit:
@@ -198,7 +206,7 @@ accept_grammar_byte:
     ADD A5                    ; 2AC8 +А
     ANDI magnitude_mask       ; 2AC9 ∧
     ST A5                     ; 2ACB ↑А
-    ADD BE                    ; 2ACC +В
+    ADD grammar_byte          ; 2ACC +В
     SUB A5                    ; 2ACD −А
     SUBK 1                    ; 2ACE −К
     BW2 .sub_b2               ; 2ACF УП2
@@ -206,16 +214,16 @@ accept_grammar_byte:
     ST B2                     ; 2AD2 ↑В
     CALL set_statement_marker ; 2AD3 ПВ
     ST.L A3                   ; 2AD5 ↑МА
-    SUB B9                    ; 2AD6 −В
-    BW2 .resume_test_b3_w2    ; 2AD7 УП2
+    SUB remaining             ; 2AD6 −В
+    BW2 .resume_route_grammar_class ; 2AD7 УП2
     JMP read_editor_preserving_a1 ; 2AD9 БП
 
-.resume_test_b3_w2:
-    CALL test_b3_w2           ; 2ADB ПВ
+.resume_route_grammar_class:
+    CALL route_grammar_class  ; 2ADB ПВ
     JMP read_editor_preserving_a1 ; 2ADD БП
 
-.test_b3_w2:
-    CALL test_b3_w2           ; 2ADF ПВ
+.route_grammar_class:
+    CALL route_grammar_class  ; 2ADF ПВ
     JMP dispatch_grammar_page ; 2AE1 БП
 
 .sub_b2:
@@ -228,12 +236,13 @@ accept_grammar_byte:
     JMP dispatch_grammar_page ; 2AEC БП ?
 
 .restart_lookup:
-    ADD B4                    ; 2AEE +В
+    ADD restart_offset        ; 2AEE +В
     ST A0                     ; 2AEF ↑А
     ST [grammar_state]        ; 2AF0 ↑Я
     JMP dispatch_grammar_page ; 2AF2 БП
 
-; probe-tape-save · from $3FBC to RET $2AFC · ACC $00 → $00
+.endscope
+
 begin_select_tape_write:
     CALL select_tape_write    ; 2AF4 ПВ
     CALL return_after_transfer ; 2AF6 ПВ
@@ -246,10 +255,12 @@ finish_token_translation:
     BANK                      ; 2AFD УСП ?
     CALL finish_input_translation ; 2AFE ПВ ?
 
+; Focus · Translation payload · Test bit 6 before interpreting the low six bits.
 .org $2B00
 
-; catalog-library-01 · from $2AAD to RET $2B0E · ACC $00 → $00
-mask_be_with_40:
+; BE bit 6 chooses the treatment of the low six bits. Save that bit
+; in B7 before changing BE. A4.low accompanies the translation byte.
+split_translation_payload:
     ADD BE                    ; 2B00 +В
     ANDI $40                  ; 2B01 ∧
     ST B7                     ; 2B03 ↑В
@@ -327,204 +338,167 @@ mask_be_with_40:
     .byte lo(invoke_compare_end_marker_with_02) ; 2B4E dispatch offset
     .byte lo(invoke_load_1_into_operator_flag) ; 2B4F dispatch offset
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $00
 grammar_store_cursor_page:
     CALL select_page_and_copy_bd_to_via_a6 ; 2B50 ПВ
     RET                       ; 2B52 ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $01
 grammar_emit_token:
     CALL store_token_and_retreat ; 2B53 ПВ
     RET                       ; 2B55 ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 fetch_translation_argument:
     CALL load_translation_argument ; 2B56 ПВ
     RET                       ; 2B58 ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $03
 grammar_store_low_digit:
     CALL translation_store_low_a3 ; 2B59 ПВ
     RET                       ; 2B5B ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 remember_translation_byte:
     CALL save_translation_byte ; 2B5C ПВ
     RET                       ; 2B5E ВВ
     .byte $0C, $7D, $3B       ; 2B5F unclassified
 
-; catalog-ochko · first entry from $2B1F with ACC $00
 invoke_add_five_to_saved_start:
     CALL add_five_to_saved_start ; 2B62 ПВ
     RET                       ; 2B64 ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 invoke_add_6_via_ladder:
     CALL add_6_via_ladder     ; 2B65 ПВ
     RET                       ; 2B67 ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 invoke_add_seven_to_saved_start:
     CALL add_seven_to_saved_start ; 2B68 ПВ
     RET                       ; 2B6A ВВ
 
-; catalog-library-04 · first entry from $2B1F with ACC $00
 invoke_compare_operator_flag_with_1:
     CALL compare_operator_flag_with_1 ; 2B6B ПВ
     RET                       ; 2B6D ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $0A
 grammar_increment_by_two:
     CALL translation_add_2    ; 2B6E ПВ
     RET                       ; 2B70 ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 invoke_add_10_via_ladder:
     CALL add_10_via_ladder    ; 2B71 ПВ
     RET                       ; 2B73 ВВ
     .byte $0C, $77, $3B       ; 2B74 unclassified
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 invoke_add_12_via_ladder:
     CALL add_12_via_ladder    ; 2B77 ПВ
     RET                       ; 2B79 ВВ
 
-; catalog-pong · first entry from $2B1F with ACC $00
 invoke_add_13_via_ladder:
     CALL add_13_via_ladder    ; 2B7A ПВ
     RET                       ; 2B7C ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 invoke_add_fourteen_to_saved_start:
     CALL add_fourteen_to_saved_start ; 2B7D ПВ
     RET                       ; 2B7F ВВ
 
-; catalog-factory-01 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $10
 grammar_increment_by_one:
     CALL translation_add_1    ; 2B80 ПВ
     RET                       ; 2B82 ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 begin_translation_save:
     CALL save_translation_a5  ; 2B83 ПВ
     RET                       ; 2B85 ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 invoke_compare_bf_with_1:
     CALL compare_bf_with_1    ; 2B86 ПВ
     RET                       ; 2B88 ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 invoke_load_1_into_bf:
     CALL load_1_into_bf       ; 2B89 ПВ
     RET                       ; 2B8B ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 invoke_compare_end_marker_with_1:
     CALL compare_end_marker_with_1 ; 2B8C ПВ
     RET                       ; 2B8E ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $15
 grammar_add_a1:
     CALL translation_add_a1   ; 2B8F ПВ
     RET                       ; 2B91 ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $16
 grammar_add_line_marker:
     CALL add_translation_argument ; 2B92 ПВ
     RET                       ; 2B94 ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $17
 grammar_set_high_digit:
     CALL restore_format_nibble ; 2B95 ПВ
     RET                       ; 2B97 ВВ
 
-; catalog-factory-01 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $18
 grammar_add_saved_start:
     CALL translation_add_saved_start ; 2B98 ПВ
     RET                       ; 2B9A ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $19
 grammar_add_saved_digit:
     CALL read_format_nibble   ; 2B9B ПВ
     RET                       ; 2B9D ВВ
 
-; catalog-library-04 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $1A
 grammar_advance_position:
     CALL translation_next_program_position ; 2B9E ПВ
     RET                       ; 2BA0 ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $1B
 grammar_add_workspace_byte:
     CALL translation_add_operator_flag ; 2BA1 ПВ
     RET                       ; 2BA3 ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 invoke_test_translation_count:
     CALL test_translation_count ; 2BA4 ПВ
     RET                       ; 2BA6 ВВ
 
-; catalog-adc · first entry from $2B1F with ACC $00
 invoke_compare_bf_with_01:
     CALL compare_bf_with_01   ; 2BA7 ПВ
     RET                       ; 2BA9 ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 invoke_store_selector:
     CALL store_selector       ; 2BAA ПВ
     RET                       ; 2BAC ВВ
 
-; catalog-adc · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $1F
 grammar_add_b1:
     CALL statements_add_b1    ; 2BAD ПВ
     RET                       ; 2BAF ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $20
 grammar_add_bf:
     CALL translation_add_bf   ; 2BB0 ПВ
     RET                       ; 2BB2 ВВ
 
-; catalog-treasure-island · first entry from $2B1F with ACC $00
 invoke_dispatch_by_end_marker:
     CALL dispatch_by_end_marker ; 2BB3 ПВ
     RET                       ; 2BB5 ВВ
 
-; catalog-manual-boundaries · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $22
 grammar_select_operator_three:
     CALL operators_add_3      ; 2BB6 ПВ
     RET                       ; 2BB8 ВВ
 
-; catalog-factory-04 · first entry from $2B1F with ACC $00
 invoke_dispatch_by_bf:
     CALL dispatch_by_bf       ; 2BB9 ПВ
     RET                       ; 2BBB ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 translate_string_literal:
     CALL copy_quoted_characters ; 2BBC ПВ
     RET                       ; 2BBE ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 enable_operator_mode:
     CALL set_operator_mode    ; 2BBF ПВ
     RET                       ; 2BC1 ВВ
 
-; catalog-workbook-acid · first entry from $2B1F with ACC $00
 invoke_compare_bf_with_03:
     CALL compare_bf_with_03   ; 2BC2 ПВ
     RET                       ; 2BC4 ВВ
@@ -549,28 +523,23 @@ parse_plus:
     CALL plus_selector        ; 2BCE ПВ
     RET                       ; 2BD0 ВВ
 
-; catalog-adc · first entry from $2B1F with ACC $00
 invoke_encode_delimiters:
     CALL encode_delimiters    ; 2BD1 ПВ
     RET                       ; 2BD3 ВВ
 
-; catalog-piton · first entry from $2B1F with ACC $00
 invoke_compare_end_marker_with_02:
     CALL compare_end_marker_with_02 ; 2BD4 ПВ
     RET                       ; 2BD6 ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 invoke_load_1_into_operator_flag:
     CALL load_1_into_operator_flag ; 2BD7 ПВ
     RET                       ; 2BD9 ВВ
 
-; catalog-survey1 · first entry from $2B1F with ACC $00
 ; Dispatch $2B1F index $2B
 grammar_select_operator_one:
     CALL operators_add_1      ; 2BDA ПВ
     RET                       ; 2BDC ВВ
 
-; probe-empty-tape · from $3F8B to RET $2BE5 · ACC $00 → $00
 translation_save_work_position:
     BANK                      ; 2BDD УСП
     CALL save_work_position   ; 2BDE ПВ
@@ -580,14 +549,12 @@ translation_save_work_position:
     RET                       ; 2BE5 ВВ
 
 ; observed · Write on page one and decrement A1
-; Recorded calls · read before write A1, A5 · changed on return A1
 write_editor_byte_and_retreat:
     BANK                      ; 2BE6 УСП
     CALL write_editor_byte    ; 2BE7 ПВ
     JMP resume_add_a1         ; 2BE9 БП
 
 ; observed · Read from page one and decrement A1
-; Recorded calls · read before write A1 · changed on return A1, A5
 read_editor_byte_and_retreat:
     BANK                      ; 2BEB УСП
     CALL read_editor_byte     ; 2BEC ПВ
@@ -597,7 +564,6 @@ resume_add_a1:
     SUBK.ST 1                 ; 2BEF −К↑
     RET                       ; 2BF0 ВВ
 
-; Recorded calls · read before write B3, BE · changed on return A1, A5
 mask_b3_with_80:
     ADD B3                    ; 2BF1 +В
     ANDI sign_bit             ; 2BF2 ∧
@@ -607,21 +573,19 @@ mask_b3_with_80:
 select_cosine:
     ADDI $0D                  ; 2BF6 +С
 
-; catalog-factory-06 · from $34E4 to RET $2BFF · ACC $00 → $00
 store_workspace_byte_with_20:
     ADDI $20                  ; 2BF8 +С
     CALL store_workspace_byte ; 2BFA ПВ
 
 ; observed · Return the bit selected by mask $40
-; Recorded calls · read before write B3
 test_b3_bit_six:
     ADD B3                    ; 2BFC +В
     ANDI $40                  ; 2BFD ∧
     RET                       ; 2BFF ВВ
 
+; Focus · Stored program · Follow the write at $2C2B down from the top of RAM.
 .org $2C00
 
-; Recorded calls · read before write A6, A7, BD · changed on return A6
 select_page_and_copy_bd_to_via_a6:
     PAGE                      ; 2C00 УСМ
     ADD BD                    ; 2C01 +В
@@ -634,7 +598,6 @@ select_page_and_copy_bd_to_via_a6:
     SUBK.ST 1                 ; 2C08 −К↑
     RET                       ; 2C09 ВВ
 
-; catalog-library-04 · from $2BB3 to RET $2C2F · ACC $00 → $00
 dispatch_by_end_marker:
     ADD [end_marker]          ; 2C0A +Я
     DISPATCH $2C              ; 2C0C ПК
@@ -644,21 +607,17 @@ dispatch_by_end_marker:
     .byte lo(emit_token_0d)   ; 2C11 dispatch offset
     .byte lo(add_0c_into_b5)  ; 2C12 dispatch offset
 
-; catalog-survey1 · first entry from $2C0C with ACC $00
 ; Dispatch $2C0C index $01
 emit_token_0f:
     ADDK 1                    ; 2C13 +К
 
-; catalog-workbook-redox · first entry from $2C0C with ACC $00
 add_2_via_ladder:
     ADDK 1                    ; 2C14 +К
 
-; catalog-treasure-island · first entry from $2C14 with ACC $01
 ; Dispatch $2C0C index $03
 emit_token_0d:
     ADDK 1                    ; 2C15 +К
 
-; catalog-treasure-island · first entry from $2C0C with ACC $00
 add_0c_into_b5:
     ADDI $0C                  ; 2C16 +С
     ST B5                     ; 2C18 ↑В
@@ -667,13 +626,11 @@ add_0c_into_b5:
     ST [end_marker]           ; 2C1C ↑Я
     JMP store_token_and_retreat ; 2C1E БП
 
-; catalog-treasure-island · first entry from $2C0C with ACC $00
 ; Dispatch $2C0C index $00
 select_token_1d:
     ADDI $1D                  ; 2C20 +С
     JMP resume_st_b5          ; 2C22 БП
 
-; Recorded calls · read before write A7, BB, BD, BE · changed on return A7, B5
 load_be_into_b5:
     ADD BE                    ; 2C24 +В
 
@@ -681,7 +638,8 @@ resume_st_b5:
     ST B5                     ; 2C25 ↑В
 
 ; observed · Check the destination, write B5 at BD:A7 and retreat. In 9+3 the first bytes are $29 $14 $23.
-; Store B5 through BD:A7 and retreat. With 4 KiB, $0FFE distinguishes + ($14), − ($15), × ($16) and / ($17).
+; Later stores can replace provisional bytes. For А00, $13 becomes $B0.
+; А01 and А10 change this byte and the corresponding $70 print reference.
 store_token_and_retreat:
     CALL compare_cursor_and_destination ; 2C26 ПВ
     ADD BD                    ; 2C28 +В
@@ -692,7 +650,6 @@ store_token_and_retreat:
     CALL bias_cursor_by_minus_one ; 2C2D ПВ
     RET                       ; 2C2F ВВ
 
-; Recorded calls · read before write A7, BD, BE · changed on return A7, B7
 load_be_into_b7:
     ADD BE                    ; 2C30 +В
     ST B7                     ; 2C31 ↑В
@@ -707,14 +664,12 @@ load_be_into_b7:
     ST BD                     ; 2C39 ↑В
     RET                       ; 2C3A ВВ
 
-; Recorded calls · changed on return A1, B5
 load_translation_argument:
     ADD [translation_argument] ; 2C3B +Я
     ST A1                     ; 2C3D ↑А
     ADDK 2                    ; 2C3E +К
     ST.H A1                   ; 2C3F ↑СА
 
-; Recorded calls · read before write A1 · changed on return B5
 translation_add_a1:
     ADD A1                    ; 2C40 +А
     ST B5                     ; 2C41 ↑В
@@ -725,7 +680,6 @@ begin_check_next_offset:
     ADD A1                    ; 2C45 +А
     ST [editor_offset]        ; 2C46 ↑Я
 
-; Recorded calls · read before write A2, A6, A7 · changed on return A6, B7
 translation_store_low_a3:
     ST.L A3                   ; 2C48 ↑МА
     ADD A6                    ; 2C49 +А
@@ -760,7 +714,6 @@ translation_store_low_a3:
     ST A2                     ; 2C69 ↑А
     RET                       ; 2C6A ВВ
 
-; Recorded calls · read before write A2, A6, B5 · changed on return A6, B7
 save_translation_byte:
     ADD B5                    ; 2C6B +В
     ST [translation_byte]     ; 2C6C ↑Я
@@ -768,7 +721,6 @@ save_translation_byte:
     ADDK 1                    ; 2C70 +К
     JMP translation_store_low_a3 ; 2C71 БП
 
-; catalog-factory-01 · from $2B80 to RET $2C80 · ACC $00 → $00
 translation_add_1:
     ADDK 1                    ; 2C73 +К
 
@@ -776,23 +728,18 @@ translation_add_1:
 add_fourteen_to_saved_start:
     ADDK 1                    ; 2C74 +К
 
-; catalog-pong · from $2B7A to RET $2C80 · ACC $00 → $00
 add_13_via_ladder:
     ADDK 1                    ; 2C75 +К
 
-; catalog-factory-06 · from $2B77 to RET $2C80 · ACC $00 → $00
 add_12_via_ladder:
     ADDK 1                    ; 2C76 +К
 
-; catalog-survey1 · first entry from $2C76 with ACC $02
 add_11_via_ladder:
     ADDK 1                    ; 2C77 +К
 
-; catalog-library-01 · from $2B71 to RET $2C80 · ACC $00 → $00
 add_10_via_ladder:
     ADDK 1                    ; 2C78 +К
 
-; catalog-library-02 · from $2B6E to RET $2C80 · ACC $00 → $00
 translation_add_2:
     ADDK 2                    ; 2C79 +К
 
@@ -800,7 +747,6 @@ translation_add_2:
 add_seven_to_saved_start:
     ADDK 1                    ; 2C7A +К
 
-; catalog-library-02 · from $2B65 to RET $2C80 · ACC $00 → $00
 add_6_via_ladder:
     ADDK 1                    ; 2C7B +К
 
@@ -811,7 +757,6 @@ add_five_to_saved_start:
     ST [translation_selector] ; 2C7E ↑Я
     RET                       ; 2C80 ВВ
 
-; Recorded calls · read before write A7 · changed on return A7
 compare_end_marker_with_1:
     ADD [end_marker]          ; 2C81 +Я
     SUBK 1                    ; 2C83 −К
@@ -851,7 +796,6 @@ copy_quoted_characters:
     ST [editor_offset]        ; 2CA9 ↑Я
     JMP copy_quoted_characters ; 2CAB БП
 
-; Recorded calls · changed on return A1, A7, B5, BF
 compare_bf_with_03:
     ADD BF                    ; 2CAD +В
     XORI $03                  ; 2CAE ДС
@@ -865,7 +809,6 @@ compare_bf_with_03:
     ST BF                     ; 2CB7 ↑В
     JMP store_token_and_retreat ; 2CB8 БП
 
-; Recorded calls · read before write A1, BF · changed on return A1, BF
 compare_bf_with_1:
     ADD BF                    ; 2CBA +В
     SUBK 1                    ; 2CBB −К
@@ -882,7 +825,6 @@ compare_bf_with_1:
     ST BF                     ; 2CC8 ↑В
     RET                       ; 2CC9 ВВ
 
-; Recorded calls · read before write B1, B2
 load_b2_into_b3:
     ADD B2                    ; 2CCA +В
     ST B3                     ; 2CCB ↑В
@@ -898,7 +840,6 @@ load_b2_into_b3:
     BANK                      ; 2CD6 УСП
     CALL begin_digit_clear    ; 2CD7 ПВ
 
-; catalog-manual-binary · from $2215 to RET $2CDF · ACC $00 → $00
 sum_b1_and_b1:
     ADD B1                    ; 2CD9 +В
     ADD B1                    ; 2CDA +В
@@ -907,7 +848,6 @@ sum_b1_and_b1:
     ST B5                     ; 2CDE ↑В
     RET                       ; 2CDF ВВ
 
-; Recorded calls · read before write A7, BD · changed on return A1, A5
 translation_subtract_1:
     SUBK 1                    ; 2CE0 −К
     ST A1                     ; 2CE1 ↑А
@@ -937,11 +877,11 @@ translation_subtract_1:
     CALL grammar_add_3        ; 2CFD ПВ
     RET                       ; 2CFF ВВ
 
+; Focus · Marker handling · Compare the end marker and the saved cursor.
 .org $2D00
     .byte $10, $E8, $64       ; 2D00 unclassified
     .byte $0A                 ; 2D03 lookup
 
-; catalog-factory-04 · from $201C to RET $2D19 · ACC $00 → $00
 save_b4_then_sub_b4:
     ST B4                     ; 2D04 ↑В
 
@@ -967,7 +907,6 @@ save_b4_then_sub_b4:
 .done:
     RET                       ; 2D19 ВВ
 
-; Recorded calls · read before write A0, B9 · changed on return A0, B9
 compare_end_marker_with_02:
     ADD [end_marker]          ; 2D1A +Я
     XORI $02                  ; 2D1C ДС
@@ -983,7 +922,6 @@ increase_a0_by_2:
 finish_translation_adjustment:
     RET                       ; 2D24 ВВ
 
-; Recorded calls · read before write A1, A5 · changed on return B5
 save_translation_a5:
     ADD A5                    ; 2D25 +А
     ST [saved_translation_a5] ; 2D26 ↑Я
@@ -998,7 +936,6 @@ save_translation_a5:
     ST [end_marker]           ; 2D32 ↑Я
     RET                       ; 2D34 ВВ
 
-; catalog-factory-01 · from $2B92 to RET $2D3B · ACC $00 → $00
 add_translation_argument:
     ADD [translation_argument] ; 2D35 +Я
     ST.L A1                   ; 2D37 ↑МА
@@ -1008,13 +945,11 @@ store_format_nibble:
     ST [format_nibble]        ; 2D39 ↑Я
     RET                       ; 2D3B ВВ
 
-; catalog-factory-01 · from $2B95 to RET $2D3F · ACC $00 → $00
 restore_format_nibble:
     ADD [format_nibble]       ; 2D3C +Я
     ST.H A1                   ; 2D3E ↑СА
     RET                       ; 2D3F ВВ
 
-; catalog-factory-01 · from $2B9B to RET $2D45 · ACC $00 → $00
 read_format_nibble:
     ADD [format_nibble]       ; 2D40 +Я
     ST.L A1                   ; 2D42 ↑МА
@@ -1022,12 +957,10 @@ read_format_nibble:
     ST B5                     ; 2D44 ↑В
     RET                       ; 2D45 ВВ
 
-; catalog-factory-01 · from $2B98 to RET $2D3B · ACC $00 → $00
 translation_add_saved_start:
     ADD [translation_selector] ; 2D46 +Я
     JMP store_format_nibble   ; 2D48 БП
 
-; Recorded calls · read before write A0, A7, B9, BF · changed on return A0, A7, B9, BF
 compare_bf_with_01:
     ADD BF                    ; 2D4A +В
     XORI $01                  ; 2D4B ДС
@@ -1040,7 +973,6 @@ compare_bf_with_01:
     ST BF                     ; 2D54 ↑В
     RET                       ; 2D55 ВВ
 
-; catalog-factory-01 · from $2BA1 to RET $2D3B · ACC $00 → $00
 translation_add_operator_flag:
     ADD [operator_flag]       ; 2D56 +Я
     SUBK 1                    ; 2D58 −К
@@ -1070,14 +1002,12 @@ test_translation_count:
     CALL load_a1_into_b5      ; 2D71 ПВ
     RET                       ; 2D73 ВВ
 
-; Recorded calls · changed on return BF
 load_1_into_bf:
     ADDK 1                    ; 2D74 +К
     ST BF                     ; 2D75 ↑В
     RET                       ; 2D76 ВВ
     .byte $CF, $25, $07, $2F, $39 ; 2D77 unclassified
 
-; Recorded calls · read before write A1, BF · changed on return A1, B1, B5, BF
 translation_add_bf:
     ADD BF                    ; 2D7C +В
     DISPATCH $2D              ; 2D7D ПК
@@ -1086,7 +1016,6 @@ translation_add_bf:
     .byte lo(save_digit_mode) ; 2D81 dispatch offset
     .byte $FD                 ; 2D82 unclassified
 
-; catalog-workbook-acid · first entry from $2D7D with ACC $00
 ; Dispatch $2D7D index $00
 initialize_marker_digit:
     ST A1                     ; 2D83 ↑А
@@ -1098,7 +1027,6 @@ initialize_marker_digit:
     ST B1                     ; 2D8A ↑В
     RET                       ; 2D8B ВВ
 
-; catalog-treasure-island · first entry from $2D7D with ACC $00
 copy_a1_low_to_a1_high:
     ADD.L A1                  ; 2D8C +МА
     ST.H A1                   ; 2D8D ↑СА
@@ -1108,7 +1036,6 @@ copy_a1_low_to_a1_high:
     ST BF                     ; 2D92 ↑В
     RET                       ; 2D93 ВВ
 
-; catalog-factory-01 · first entry from $2D7D with ACC $00
 save_digit_mode:
     ADD.H A1                  ; 2D94 +СА
     ST [digit_mode]           ; 2D95 ↑Я
@@ -1124,13 +1051,11 @@ save_digit_mode:
     CALL test_digit_mode_three ; 2DA2 ПВ
     RET                       ; 2DA4 ВВ
 
-; catalog-library-04 · from $2B9E to RET $2DA8 · ACC $00 → $00
 translation_next_program_position:
     BANK                      ; 2DA5 УСП
     CALL next_program_position ; 2DA6 ПВ
     RET                       ; 2DA8 ВВ
 
-; Recorded calls · changed on return A1, A3, A5, B4
 translation_add_workspace_offset:
     ADD [workspace_offset]    ; 2DA9 +Я
     ST A1                     ; 2DAB ↑А
@@ -1169,7 +1094,6 @@ translation_add_workspace_offset:
     CALL return_after_transfer ; 2DDB ПВ
     RET                       ; 2DDD ВВ
 
-; catalog-library-01 · from $34C1 to RET $2DFC · ACC $00 → $00
 test_b3_bit_six_and_test_w1:
     CALL test_b3_bit_six      ; 2DDE ПВ
     BW1 compare_b5_with_b2    ; 2DE0 УП1
@@ -1187,7 +1111,6 @@ adjust_format_and_increment_b2:
     CALL add_1_into_b2        ; 2DEC ПВ
     RET                       ; 2DEE ВВ
 
-; catalog-adc · from $35D4 to RET $2DF2 · ACC $00 → $00
 translation_store_high_a4:
     ST.H A4                   ; 2DEF ↑СА
     CALL complement_exponent  ; 2DF0 ПВ
@@ -1206,6 +1129,7 @@ store_format_and_adjust_b2:
     RET                       ; 2DFC ВВ
     .byte $31, $18, $00       ; 2DFD unclassified
 
+; Focus · Power translation · Compare exponent two with the general exponent path.
 .org $2E00
     .byte $83, $CE, $46, $83, $CF, $00 ; 2E00 lookup
     .byte $41                 ; 2E06 unclassified
@@ -1235,17 +1159,14 @@ exponential_suffix:
     .byte $41                 ; 2E37 unclassified
 
 ; observed · Use A0 as the offset on ROM page $2E
-; Recorded calls · read before write A0
 read_power_grammar:
     ADD A0                    ; 2E38 +А
     TABLE                     ; 2E39 ТАБ
     RET                       ; 2E3A ВВ
 
-; Recorded calls · changed on return A0, A1, A5, B2, B5
 store_adjusted_b2_in_b2:
     ADD B2                    ; 2E3B +В
 
-; Recorded calls · changed on return A0, A1, A5, B2, B5
 add_1_into_b2:
     ADDK 1                    ; 2E3C +К
     ST B2                     ; 2E3D ↑В
@@ -1335,12 +1256,10 @@ resume_add_b5:
     BANK                      ; 2E9B УСП
     CALL mask_a2_with_f8      ; 2E9C ПВ
 
-; catalog-factory-06 · from $34DA to RET $2EA4 · ACC $00 → $00
 translation_add_high_a2:
     ADD.H A2                  ; 2E9E +СА
     CALL save_a5_then_addk_3  ; 2E9F ПВ
 
-; catalog-factory-06 · from $34EF to RET $2EA4 · ACC $00 → $00
 translation_add_low_a2:
     ADD.L A2                  ; 2EA1 +МА
     CALL save_a5_then_addk_3  ; 2EA2 ПВ
@@ -1419,7 +1338,6 @@ read_saved_token:
     ST [saved_token]          ; 2EEB ↑Я ?
     RET                       ; 2EED ВВ ?
 
-; catalog-library-02 · from $2D71 to RET $2EF2 · ACC $00 → $00
 load_a1_into_b5:
     ADD A1                    ; 2EEE +А
     ST B5                     ; 2EEF ↑В
@@ -1427,7 +1345,6 @@ load_a1_into_b5:
     RET                       ; 2EF2 ВВ
     .byte $25, $66, $31, $15, $1C ; 2EF3 unclassified
 
-; catalog-library-01 · from $1FD6 to RET $2EFE · ACC $00 → $03
 load_1_into_b0:
     ADDK 1                    ; 2EF8 +К
     ST B0                     ; 2EF9 ↑В
@@ -1437,10 +1354,11 @@ load_1_into_b0:
     RET                       ; 2EFE ВВ
     .byte $00                 ; 2EFF unclassified
 
+; Focus · Grammar classes · Follow the descriptor fetch selected by the class bits.
 .org $2F00
 
-; catalog-library-01 · from $2ADB to RET $2F4F · ACC $00 → $00
-test_b3_w2:
+; B3 holds bits 7..6. Distinguish $40 and $80 before fetching a descriptor.
+route_grammar_class:
     SUB B3                    ; 2F00 −В
     BW2 load_grammar_offset   ; 2F01 УП2
     ADD B3                    ; 2F03 +В
@@ -1493,7 +1411,7 @@ resume_sub_l_a3:
 add_b3:
     ADD B3                    ; 2F37 +В
     XORI $80                  ; 2F38 ДС
-    BNW1 test_b3_w2           ; 2F3A УП0
+    BNW1 route_grammar_class  ; 2F3A УП0
     ST.L A3                   ; 2F3C ↑МА
     JMP read_descriptor_and_test ; 2F3D БП
 
@@ -1514,7 +1432,6 @@ load_grammar_offset:
     ST [grammar_state]        ; 2F4D ↑Я
     RET                       ; 2F4F ВВ
 
-; Recorded calls · changed on return A0, A2, A3, B4, BB
 subtract_b6_from_a2:
     ADD A2                    ; 2F50 +А
     SUB B6                    ; 2F51 −В
@@ -1561,20 +1478,17 @@ sub_l_a3:
     ST B4                     ; 2F88 ↑В
     RET                       ; 2F89 ВВ
 
-; probe-tape-load · from $370B to RET $2F92 · ACC $00 → $00
 read_tape_setting:
     ADD [tape_read_setting]   ; 2F8A +Я
     CALL select_tape_read     ; 2F8C ПВ
 
 ; observed · Set A1 to $FF and read backwards
-; Recorded calls · changed on return A1, A5
 read_last_editor_byte:
     SUBK 1                    ; 2F8E −К
     ST A1                     ; 2F8F ↑А
     CALL read_editor_byte_and_retreat ; 2F90 ПВ
     RET                       ; 2F92 ВВ
 
-; Recorded calls · read before write A1 · changed on return A1, A5
 grammar_add_16_then_add_a1:
     CALL grammar_add_16       ; 2F93 ПВ
 
@@ -1588,21 +1502,17 @@ grammar_add_16_then_add_a1:
 .done:
     RET                       ; 2F9D ВВ
 
-; catalog-factory-06 · from $2E9F to RET $2FD8 · ACC $05 → $00
 save_a5_then_addk_3:
     ST A5                     ; 2F9E ↑А
 
-; Recorded calls · read before write A5, BE · changed on return A1, A5
 translation_add_3:
     ADDK 3                    ; 2F9F +К
     ST.H A5                   ; 2FA0 ↑СА
 
-; catalog-library-01 · from $344D to RET $2FD8 · ACC $00 → $00
 load_a5_into_a5:
     ADD A5                    ; 2FA1 +А
 
 ; observed · Write ACC at the address formed from BE and $78
-; Recorded calls · read before write BE · changed on return A1, A5
 store_workspace_byte:
     ST A5                     ; 2FA2 ↑А
     ADD [workspace_offset]    ; 2FA3 +Я
@@ -1614,7 +1524,6 @@ store_workspace_byte:
     CALL retreat_workspace_pointer ; 2FAA ПВ
 
 ; observed · Compare the limits set at $3A15 and $3A18 with A1 and BE
-; Recorded calls · read before write A1
 check_editor_bounds:
     ADD [editor_limit]        ; 2FAC +Я
     SUB A1                    ; 2FAE −А
@@ -1649,7 +1558,6 @@ prepare_long_group_across_banks:
     ST B4                     ; 2FD0 ↑В ?
     JMP .repeat               ; 2FD1 БП ?
 
-; catalog-adc · first entry from $3A55 with ACC $00
 copy_translation_argument:
     ADD [translation_argument] ; 2FD3 +Я
     ST A6                     ; 2FD5 ↑А
@@ -1658,24 +1566,20 @@ copy_translation_argument:
 finish_argument_copy:
     RET                       ; 2FD8 ВВ
 
-; Recorded calls · read before write A0 · changed on return A0, A5
 translation_store_low_via_a0:
     ST.L [A0]                 ; 2FD9 ↑М(А)
 
-; Recorded calls · read before write A0 · changed on return A0, A5
 load_via_a0_into_a5:
     ADD [A0]                  ; 2FDA +(А)
     ST A5                     ; 2FDB ↑А
     ADD A5                    ; 2FDC +А
 
-; Recorded calls · read before write A0 · changed on return A0
 save_via_a0_then_add_a0:
     ST [A0]                   ; 2FDD ↑(А)
     ADD A0                    ; 2FDE +А
     SUBK.ST 1                 ; 2FDF −К↑
     RET                       ; 2FE0 ВВ
 
-; catalog-manual-binary · from $2381 to RET $2FEA · ACC $00 → $41
 save_bf_then_read_workspace_byte:
     ST BF                     ; 2FE1 ↑В
     CALL read_workspace_byte  ; 2FE2 ПВ
@@ -1686,7 +1590,6 @@ save_bf_then_read_workspace_byte:
     SUB B3                    ; 2FE9 −В
     RET                       ; 2FEA ВВ
 
-; catalog-manual-binary · from $2384 to RET $2FFC · ACC $00 → $00
 load_be_into_a7:
     ADD BE                    ; 2FEB +В
     ST A7                     ; 2FEC ↑А
@@ -1701,7 +1604,6 @@ load_be_into_a7:
     BANK                      ; 2FF6 УСП
     CALL begin_long_clear     ; 2FF7 ПВ
 
-; Recorded calls · changed on return BF
 load_08_into_bf:
     ADDI $08                  ; 2FF9 +С
     ST BF                     ; 2FFB ↑В

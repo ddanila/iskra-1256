@@ -2,6 +2,7 @@
 ; FORTRAN translation page and embedded reader
 ; ============================================
 
+; Focus · FORTRAN grammar · Locate the FORTRAN-specific byte fetch.
 .org $1C00
     .byte $82                 ; 1C00 unclassified
     .byte $08, $C6, $B6, $03, $B2, $03, $28, $B5 ; 1C01 lookup

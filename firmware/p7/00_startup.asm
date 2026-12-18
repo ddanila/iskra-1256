@@ -2,6 +2,7 @@
 ; Power-on RAM test, initial device settings and the command prompt
 ; =================================================================
 
+; Focus · Cold start · Follow the first-page clear into device initialization.
 .org $0000
 
 ; observed · Cold start in circuit boot
@@ -78,7 +79,6 @@ record_ram_limit:
     CALL editor_copy_tail     ; 005C ПВ
     CALL reset_line           ; 005E ПВ
 
-; catalog-manual-48 · first entry from $1848 with ACC $00
 invoke_previous_byte_across_banks:
     BANK                      ; 0060 УСП
     CALL previous_byte_across_banks ; 0061 ПВ
@@ -109,13 +109,11 @@ compare_and_reset_cursor:
     ADD [position_page]       ; 0082 +Я
     ST BD                     ; 0084 ↑В
 
-; catalog-manual-boundaries · first entry from $05B1 with ACC $00
 clear_line_state:
     ST [line_state]           ; 0085 ↑Я
     CALL load_ef_into_return_stack_cursor ; 0087 ПВ
 
 ; observed · Restore the work position and save A7 and BD at $48 and $51
-; Recorded calls · changed on return A7, BD
 restore_and_save_cursor:
     CALL restore_work_position ; 0089 ПВ
     ADD A7                    ; 008B +А
@@ -137,7 +135,6 @@ restart_editor_cursor:
     ADD A1                    ; 00A0 +А
     ADDK.ST 1                 ; 00A1 +К↑
 
-; catalog-factory-04 · first entry from $00A1 with ACC $00
 invoke_edit_entry:
     BANK                      ; 00A2 УСП
     CALL edit_entry           ; 00A3 ПВ
@@ -157,7 +154,6 @@ restore_page_and_acc:
     RET                       ; 00B0 ВВ
 
 ; observed · Use ram_limit for the ВЫВОД П check. Empty memory takes $00BC
-; Recorded calls · read before write BA · changed on return BD
 check_stored_program:
     ADD [ram_limit]           ; 00B1 +Я
     ST BD                     ; 00B3 ↑В
@@ -183,7 +179,6 @@ combine_sign_and_bf:
     RET                       ; 00C4 ВВ ?
 
 ; observed · Compare BD with page one
-; Recorded calls · read before write BD
 test_cursor_page_one:
     ADD BD                    ; 00C5 +В
     XORI $01                  ; 00C6 ДС
@@ -244,13 +239,13 @@ edit_from_previous_byte:
     CALL save_previous_and_rewind ; 00F2 ПВ
 
 ; observed · Call both lower bank helpers before returning
-; Recorded calls · read before write B6, BA, BC
 finish_editor_dispatch:
     CALL load_saved_start_into_b0 ; 00F4 ПВ
     CALL restore_line_and_copy_tail ; 00F6 ПВ
     RET                       ; 00F8 ВВ
     .byte $13, $57, $03, $7C, $3B, $00, $00 ; 00F9 unclassified
 
+; Focus · Editor reset · Check the operand selector before returning to input.
 .org $0100
 
 ; observed · Reset vector in circuit boot
@@ -304,7 +299,6 @@ save_editor_position:
     ST [saved_editor_a6]      ; 0135 ↑Я
     RET                       ; 0137 ВВ
 
-; catalog-factory-06 · from $34DF to RET $0143 · ACC $00 → $00
 compare_a5_with_1d:
     ADD A5                    ; 0138 +А
     XORI $1D                  ; 0139 ДС
@@ -318,7 +312,6 @@ compare_a5_with_1d:
 .done:
     RET                       ; 0143 ВВ
 
-; Recorded calls · changed on return A0, B5
 read_output_limit:
     ADD [output_limit]        ; 0144 +Я
     ST B5                     ; 0146 ↑В
@@ -461,7 +454,7 @@ prepare_editor_output:
     ADD [output_setting]      ; 01DF +Я ?
     ST [display_columns]      ; 01E1 ↑Я ?
     CALL prepare_and_fill_editor ; 01E3 ПВ ?
-    ADD [saved_output_setting]; 01E5 +Я ?
+    ADD [saved_output_setting] ; 01E5 +Я ?
     ST [display_columns]      ; 01E7 ↑Я ?
     ADD [saved_output_device] ; 01E9 +Я ?
     ST [output_device]        ; 01EB ↑Я ?

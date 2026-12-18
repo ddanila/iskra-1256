@@ -2,6 +2,7 @@
 ; Translation pages, selectors and scanning
 ; =========================================
 
+; Focus · Translation 7 · Inspect the selectors used by the page reader.
 .org $1D00
     .byte $92, $04, $85, $86, $09 ; 1D00 lookup
     .byte $00                 ; 1D05 unclassified
@@ -69,6 +70,7 @@ read_translation_table_7:
     .byte $07, $FB, $81, $A6, $08, $B4, $07, $FB ; 1DF2 lookup
     .byte $82, $28, $B5, $CD, $04, $F0 ; 1DFA lookup
 
+; Focus · Translation 8 · Compare the page offsets used by each language.
 .org $1E00
     .byte $29, $81, $B7, $03, $81, $85, $86, $B7 ; 1E00 lookup
     .byte $02, $82, $B5, $CF, $A3, $07, $E5, $2C ; 1E08 lookup
@@ -130,6 +132,7 @@ read_translation_table_8:
     .byte $39, $90, $02, $83, $80, $30, $39, $90 ; 1EF5 lookup
     .byte $02, $84, $82       ; 1EFD lookup
 
+; Focus · Translation 9 · Separate grammar reads from the pointer-copy helper.
 .org $1F00
     .byte $20, $81, $89, $8E, $80, $31, $39, $8F ; 1F00 lookup
     .byte $83, $80, $30, $39, $8F, $84, $8A, $B6 ; 1F08 lookup
@@ -178,7 +181,6 @@ mask_control_bit_four:
     ANDI $EF                  ; 1FA4 ∧
     RET                       ; 1FA6 ВВ
 
-; Recorded calls · changed on return A0, A2, A7
 selectors_add_79:
     ADDI $79                  ; 1FA7 +С
     BANK                      ; 1FA9 УСП
@@ -214,7 +216,6 @@ retreat_scan_pointer:
     RET                       ; 1FC5 ВВ ?
 
 ; observed · Test B4 and dispatch on $86
-; Recorded calls · read before write B4
 dispatch_output_status:
     SUB B4                    ; 1FC6 −В
     BW2 .done                 ; 1FC7 УП2

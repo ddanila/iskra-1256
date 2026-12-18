@@ -2,9 +2,9 @@
 ; FORTRAN expression dispatch
 ; ===========================
 
+; Focus · FORTRAN execution · Check the expression bias before dispatch.
 .org $3C00
 
-; catalog-calibration2 · first entry from $39B7 with ACC $00
 ; Dispatch $39B7 index $00
 bias_expression_and_dispatch:
     CALL expressions_add_7e   ; 3C00 ПВ
@@ -13,7 +13,6 @@ fortran_dispatch_page_39:
     DISPATCH $39              ; 3C02 ПК
     .byte lo(fetch_pair_66_into_a5) ; 3C04 dispatch offset
 
-; catalog-dryer · first entry from $39B7 with ACC $00
 ; Dispatch $39B7 index $01
 check_workspace_before_decode:
     ADD [expression_mode]     ; 3C05 +Я
@@ -25,7 +24,6 @@ check_workspace_before_decode:
     CALL arithmetic_common    ; 3C10 ПВ ?
     JMP fortran_dispatch_page_39 ; 3C12 БП ?
 
-; catalog-dryer · first entry from $39B7 with ACC $00
 compare_bf_with_94:
     ADD BF                    ; 3C14 +В
     XORI $94                  ; 3C15 ДС
@@ -67,7 +65,6 @@ compare_bf_with_94:
     CALL compare_pointer_equality ; 3C58 ПВ
     BNW1 fortran_repeat_dispatch_page_39 ; 3C5A УП0
 
-; catalog-dryer · first entry from $3A6C with ACC $00
 begin_retreat_pointer_three_by_two:
     CALL retreat_pointer_three_by_two ; 3C5C ПВ
     CALL read_pair_backwards_with_6b ; 3C5E ПВ
@@ -78,7 +75,6 @@ fortran_dispatch_page_29:
     .byte lo(compare_numeric_mode_two) ; 3C64 dispatch offset
     .byte $23, $6B, $02, $15  ; 3C65 unclassified
 
-; catalog-dryer · first entry from $39B7 with ACC $00
 begin_push_pointer_two:
     CALL push_pointer_two     ; 3C69 ПВ
     ADDI $22                  ; 3C6B +С
@@ -88,9 +84,8 @@ begin_push_pointer_two:
     .byte $48, $68, $2E, $81, $00, $25, $2F, $02 ; 3C79 unclassified
     .byte $1F, $C0, $2F, $73  ; 3C81 unclassified
 
-; catalog-boiler · first entry from $39B7 with ACC $00
 copy_pointer_with_4b:
-    ADDI $4B                  ; 3C85 +С
+    ADDI (4 << 4) | 11        ; 3C85 +С
     CALL copy_pointer         ; 3C87 ПВ
     ADDI $B2                  ; 3C89 +С
     CALL add_low_digit        ; 3C8B ПВ
@@ -104,34 +99,30 @@ copy_pointer_with_4b:
     .byte $23, $52, $00, $38, $23, $75, $08, $17 ; 3C9E unclassified
     .byte $2F, $02            ; 3CA6 unclassified
 
-; catalog-dryer · first entry from $3F4A with ACC $00
 fetch_pair_66_into_control_flags:
     CALL fetch_stack_pointer  ; 3CA8 ПВ
     ST [control_flags]        ; 3CAA ↑Я
-    ADDI $37                  ; 3CAC +С
+    ADDI (3 << 4) | 7         ; 3CAC +С
     CALL copy_pointer         ; 3CAE ПВ
-    ADDI $83                  ; 3CB0 +С
+    ADDI (8 << 4) | 3         ; 3CB0 +С
     CALL copy_pointer         ; 3CB2 ПВ
     CALL mask_control_flags_with_0f ; 3CB4 ПВ
     CALL decode_dimension     ; 3CB6 ПВ
     CALL pop_pointer_four     ; 3CB8 ПВ
     ADDI $C4                  ; 3CBA +С
     CALL store_pair_indirect  ; 3CBC ПВ
-    ADDI $73                  ; 3CBE +С
+    ADDI (7 << 4) | 3         ; 3CBE +С
     CALL copy_pointer         ; 3CC0 ПВ
     JMP fortran_repeat_dispatch_page_39 ; 3CC2 БП
 
-; catalog-dryer · first entry from $39B7 with ACC $00
 fortran_add_1:
     ADDK 1                    ; 3CC4 +К
 
-; catalog-dryer · first entry from $3CC4 with ACC $01
 dispatch_to_page_3f:
     DISPATCH $3F              ; 3CC5 ПК
     .byte lo(pop_stack_pointer) ; 3CC7 dispatch offset
     .byte lo(begin_copy_pointer_three_to_eight) ; 3CC8 dispatch offset
 
-; catalog-boiler · first entry from $39B7 with ACC $00
 ; Dispatch $39B7 index $0E
 adjust_expression_workspace:
     CALL read_numeric_mode    ; 3CC9 ПВ
@@ -156,7 +147,6 @@ resume_dispatch_page_36:
     DISPATCH $36              ; 3CDB ПК
     .byte lo(add_low_digit_with_23) ; 3CDD dispatch offset
 
-; catalog-dryer · first entry from $39B7 with ACC $00
 test_expression_flags:
     ADD [expression_flags]    ; 3CDE +Я
     SUBK 1                    ; 3CE0 −К

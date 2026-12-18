@@ -2,9 +2,9 @@
 ; Input fields and variable assignment
 ; ====================================
 
+; Focus · Input completion · Track the translation mode before returning to execution.
 .org $1800
 
-; catalog-manual-trap · first entry from $2FFE with ACC $00
 finish_input_translation:
     BANK                      ; 1800 УСП
     CALL restore_translation_registers ; 1801 ПВ
@@ -27,11 +27,9 @@ add_two_to_input_mode:
 add_one_to_input_mode:
     ADDK 1                    ; 180F +К
 
-; catalog-life · first entry from $180F with ACC $03
 input_store_low_a4:
     ST.L A4                   ; 1810 ↑МА
 
-; catalog-life · first entry from $1810 with ACC $00
 test_cursor_page_one_and_test_w1:
     CALL test_cursor_page_one ; 1811 ПВ
     BNW1 .call                ; 1813 УП0
@@ -48,7 +46,6 @@ test_cursor_page_one_and_test_w1:
     .byte lo(prepare_keyboard_poll) ; 1821 dispatch offset
     .byte lo(prepare_keyboard_poll) ; 1822 dispatch offset
 
-; catalog-manual-numbers · first entry from $181D with ACC $00
 ; Dispatch $181D index $00
 save_input_state_and_poll:
     CALL save_editor_b2       ; 1823 ПВ
@@ -61,7 +58,6 @@ prepare_keyboard_poll:
     CALL begin_inner_limit    ; 1830 ПВ
 
 ; observed · Acknowledge the keyboard and increment $80
-; Recorded calls · read before write A3 · changed on return A0, A5, A7, BD
 acknowledge_and_count_keys:
     CALL acknowledge_keyboard ; 1832 ПВ
     ADD [input_counter]       ; 1834 +Я
@@ -82,12 +78,10 @@ begin_restore_and_save_cursor:
     .byte lo(keyboard_poll)   ; 1843 dispatch offset
     .byte lo(prepare_reverse_input_cursor) ; 1844 dispatch offset
 
-; catalog-life · first entry from $1840 with ACC $00
 invoke_end_check:
     BANK                      ; 1845 УСП
     CALL end_check            ; 1846 ПВ
 
-; catalog-manual-48 · first entry from $1840 with ACC $00
 ; Dispatch $1840 index $02
 prepare_reverse_input_cursor:
     CALL invoke_previous_byte_across_banks ; 1848 ПВ
@@ -155,7 +149,6 @@ keyboard_status:
     CALL begin_reset_cursor_for_edit ; 1889 ПВ
     PAGE                      ; 188B УСМ ?
 
-; catalog-manual-find · first entry from $1FED with ACC $00
 input_previous_program_byte:
     CALL previous_program_byte ; 188C ПВ
     CALL compare_a5_with_33   ; 188E ПВ
@@ -263,20 +256,18 @@ begin_set_transfer_mode_one:
 abort_byte_operand_range:
     CALL report_byte_operand_range ; 18F9 ПВ ?
 
-; catalog-factory-04 · from $0CBA to RET $18FE · ACC $00 → $00
 invoke_count_delete:
     BANK                      ; 18FB УСП
     CALL count_delete         ; 18FC ПВ
     RET                       ; 18FE ВВ
     .byte $00                 ; 18FF unclassified
 
+; Focus · Input indexing · Follow the saved A2 and its doubled offset.
 .org $1900
 
-; catalog-library-04 · from $3E86 to RET $1909 · ACC $00 → $00
 save_a2_then_add_a2:
     ST A2                     ; 1900 ↑А
 
-; Recorded calls · read before write A2 · changed on return A2
 sum_a2_and_a2:
     ADD A2                    ; 1901 +А
     ADD A2                    ; 1902 +А
@@ -311,7 +302,6 @@ fetch_pair_and_dispatch:
     .byte lo(select_io_device_with_a5) ; 1926 dispatch offset
     .byte $F2, $FD            ; 1927 unclassified
 
-; catalog-life · first entry from $1913 with ACC $00
 set_outer_limit:
     ADD A5                    ; 1929 +А
     ST [outer_limit]          ; 192A ↑Я
@@ -320,7 +310,6 @@ set_outer_limit:
     ST [inner_limit]          ; 192F ↑Я
     JMP resume_test_cursor_page_one_and_test_w1 ; 1931 БП
 
-; catalog-factory-02 · first entry from $1913 with ACC $00
 ; Dispatch $1913 index $02
 test_input_digit_range:
     SUB A5                    ; 1933 −А
@@ -349,16 +338,13 @@ test_input_digit_range:
 add_five_to_b1_selector:
     ADDK 1                    ; 194B +К
 
-; catalog-factory-02 · first entry from $194B with ACC $01
 add_4_via_ladder:
     ADDK 1                    ; 194C +К
 
-; catalog-factory-02 · first entry from $194C with ACC $02
 ; Dispatch $193E index $08
 select_input_mode_three:
     ADDK 1                    ; 194D +К
 
-; catalog-factory-02 · first entry from $194D with ACC $03
 ; Dispatch $193E index $0A
 select_input_mode_two:
     ADDK 1                    ; 194E +К
@@ -379,7 +365,6 @@ repeat_addk_3:
     BNW1 resume_test_cursor_page_one_and_test_w1 ; 195D УП0
     CALL initialize_program_and_prompt ; 195F ПВ
 
-; catalog-factory-01 · first entry from $1913 with ACC $00
 set_editor_setting:
     ADD A5                    ; 1961 +А
     ST [editor_setting]       ; 1962 ↑Я
@@ -389,7 +374,6 @@ set_editor_setting:
     CALL editor_copy_tail     ; 1969 ПВ
     JMP repeat_addk_3         ; 196B БП
 
-; catalog-survey1 · first entry from $1913 with ACC $00
 set_output_selection:
     ADD A5                    ; 196D +А
     ST [selected_output]      ; 196E ↑Я
@@ -426,7 +410,6 @@ repeat_bias_cursor_by_minus_one:
     .byte $25, $62, $2F, $A6, $B5, $25, $63, $2F ; 19BA unclassified
     .byte $A6                 ; 19C2 unclassified
 
-; catalog-factory-keyboard · first entry from $1913 with ACC $00
 set_media_setting:
     ADD A5                    ; 19C3 +А
     ST [media_setting]        ; 19C4 ↑Я
@@ -445,20 +428,17 @@ compare_and_save_editor_position:
     CALL begin_save_program_position ; 19D9 ПВ
     RET                       ; 19DB ВВ
 
-; catalog-piton · first entry from $1913 with ACC $00
 set_input_selection:
     ADD A5                    ; 19DC +А
     ST [selected_input]       ; 19DD ↑Я
     JMP repeat_bias_cursor_by_minus_one ; 19DF БП
 
-; catalog-factory-06 · first entry from $1913 with ACC $00
 load_a5_into_output_device:
     ADD A5                    ; 19E1 +А
     ST [output_device]        ; 19E2 ↑Я
     CALL previous_program_byte ; 19E4 ПВ
     JMP sum_df_and_a5         ; 19E6 БП
 
-; catalog-pong · first entry from $1913 with ACC $00
 select_io_device_with_a5:
     ADD A5                    ; 19E8 +А
     CALL select_io_device     ; 19E9 ПВ

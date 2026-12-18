@@ -15,3 +15,8 @@
 .equ magnitude_mask, $7F
 .equ low_nibble_mask, $0F
 .equ high_nibble_mask, $F0
+
+; Shared arithmetic table at П7 $3D00 and trainer $0500
+.equ short_row_width, 29
+.equ long_row_width, 11
+.equ long_selector_bias, $35

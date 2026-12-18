@@ -2,6 +2,7 @@
 ; Shared translation pages and embedded readers
 ; =============================================
 
+; Focus · Shared translation 4 · Compare ALGOL and FORTRAN reader offsets.
 .org $1A00
     .byte $A9, $81, $23, $81, $87, $80, $3C, $3E ; 1A00 lookup
     .byte $3D, $88, $80, $3C, $3E, $A9, $3D, $81 ; 1A08 lookup
@@ -48,6 +49,7 @@ read_translation_table_4:
     .byte $AC, $83, $2C, $B5, $91, $05, $00, $AC ; 1AF5 lookup
     .byte $84, $AD, $82       ; 1AFD lookup
 
+; Focus · Shared translation 5 · Check which source constructs reach the reader.
 .org $1B00
     .byte $AE, $04, $14, $AF, $82, $87, $80, $33 ; 1B00 lookup
     .byte $39, $88, $81, $87, $80, $30, $32, $89 ; 1B08 lookup

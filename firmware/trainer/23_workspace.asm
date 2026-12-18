@@ -2,6 +2,7 @@
 ; Workspace selectors and pair transfers
 ; ======================================
 
+; Focus · DIMENSION · Convert packed decimal bounds into an unsigned binary size.
 .org $2300
 ; DIMENSION · the hundreds digit minus one selects a column in both rows.
 hundreds_low:
@@ -95,7 +96,6 @@ dispatch_workspace_state:
     DISPATCH $25              ; 2359 ПК
     .byte lo(classify_table_byte) ; 235B dispatch offset
 
-; catalog-product · first entry from $1644 with ACC $00
 set_pair_to_a8_with_82:
     ADDI $82                  ; 235C +С
     CALL set_pair_to_a8       ; 235E ПВ
@@ -169,7 +169,6 @@ skip_workspace_byte:
     CALL advance_pointer_one  ; 23BD ПВ
     JMP advance_and_dispatch  ; 23BF БП
 
-; catalog-dryer · first entry from $23AB with ACC $00
 ; Dispatch $23AB index $01
 test_workspace_mode:
     ADD [workspace_mode]      ; 23C1 +Я
@@ -178,7 +177,6 @@ test_workspace_mode:
     ST [workspace_flag]       ; 23C6 ↑Я
     JMP advance_and_dispatch  ; 23C8 БП
 
-; catalog-dryer · first entry from $23AB with ACC $00
 ; Dispatch $23AB index $02
 select_workspace_pointer:
     ADD [workspace_mode]      ; 23CA +Я
@@ -212,14 +210,12 @@ select_workspace_pointer:
     DISPATCH $26              ; 23F2 ПК ?
     .byte $A6                 ; 23F4 unclassified
 
-; catalog-dryer · first entry from $23AB with ACC $00
 store_adjusted_a0_in_a0:
     ADD A0                    ; 23F5 +А
     ADDI $7D                  ; 23F6 +С
     ST A0                     ; 23F8 ↑А
     ADDK 1                    ; 23F9 +К
 
-; catalog-dryer · first entry from $23F9 with ACC $01
 ; Dispatch $23AB index $0A
 advance_workspace_selector:
     ADDK 1                    ; 23FA +К
@@ -230,9 +226,9 @@ dispatch_to_page_24:
     .byte lo(set_workspace_switch) ; 23FE dispatch offset
     .byte lo(dispatch_by_a0)  ; 23FF dispatch offset
 
+; Focus · Workspace selection · Follow the current byte through the mode tests.
 .org $2400
 
-; catalog-dryer · first entry from $23FB with ACC $00
 dispatch_by_a0:
     ADD A0                    ; 2400 +А
     DISPATCH $24              ; 2401 ПК
@@ -243,7 +239,6 @@ dispatch_by_a0:
     .byte lo(dispatch_workspace_action) ; 2407 possible offset for $2401
     .byte lo(enter_workspace_mode) ; 2408 dispatch offset
 
-; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $00
 fetch_and_test_current_byte:
     CALL begin_advance_and_fetch ; 2409 ПВ
@@ -256,19 +251,16 @@ dispatch_workspace_action:
     DISPATCH $23              ; 2411 ПК
     .byte lo(advance_and_dispatch) ; 2413 dispatch offset
 
-; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $01
 advance_stack_twice:
     CALL advance_stack_pointer ; 2414 ПВ
     CALL advance_stack_pointer ; 2416 ПВ
 
-; catalog-dryer · first entry from $2430 with ACC $00
 reset_workspace_flags:
     ST [workspace_mode]       ; 2418 ↑Я
     ST [workspace_flag]       ; 241A ↑Я
     JMP dispatch_workspace_action ; 241C БП
 
-; catalog-dryer · first entry from $2401 with ACC $00
 ; Dispatch $2401 index $02
 fetch_next_workspace_action:
     CALL begin_advance_and_fetch ; 241E ПВ
@@ -277,7 +269,6 @@ fetch_next_workspace_action:
     BNW1 fetch_next_workspace_action ; 2424 УП0
     JMP dispatch_workspace_action ; 2426 БП
 
-; catalog-dryer · first entry from $2401 with ACC $00
 enter_workspace_mode:
     ADDK 1                    ; 2428 +К
     ST [workspace_mode]       ; 2429 ↑Я
@@ -308,7 +299,6 @@ dispatch_low_five_bits:
     .byte lo(route_current_byte) ; 2443 dispatch offset
     .byte lo(dispatch_to_page_25) ; 2444 dispatch offset
 
-; catalog-dryer · first entry from $2430 with ACC $00
 enable_workspace_option:
     ADDK 1                    ; 2445 +К
     ST [workspace_option]     ; 2446 ↑Я
@@ -325,13 +315,11 @@ update_workspace_state:
     ST [workspace_mode]       ; 244F ↑Я
     JMP dispatch_workspace_action ; 2451 БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $05
 advance_translation_cursor:
     CALL advance_pointer_one  ; 2453 ПВ
     JMP test_workspace_mode_one ; 2455 БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 decrement_pointer_with_69:
     ADDI $69                  ; 2457 +С
     CALL decrement_pointer    ; 2459 ПВ
@@ -340,7 +328,6 @@ decrement_pointer_with_69:
     CALL advance_pointer_one  ; 245F ПВ
     CALL advance_pointer_one  ; 2461 ПВ
 
-; catalog-dryer · first entry from $25EC with ACC $00
 test_workspace_mode_one:
     ADD [workspace_mode]      ; 2463 +Я
     SUBK 1                    ; 2465 −К
@@ -356,7 +343,6 @@ test_workspace_mode_one:
     DISPATCH $23              ; 2473 ПК
     .byte lo(dispatch_workspace_operation) ; 2475 dispatch offset
 
-; catalog-dryer · first entry from $2430 with ACC $00
 test_workspace_depth:
     ADD [workspace_depth]     ; 2476 +Я
     SUBK 1                    ; 2478 −К
@@ -375,7 +361,6 @@ test_workspace_depth:
     CALL push_pair            ; 248C ПВ
     JMP dispatch_workspace_action ; 248E БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 pop_pair_with_8c:
     ADDI $8C                  ; 2490 +С
     CALL pop_pair             ; 2492 ПВ
@@ -385,28 +370,24 @@ pop_pair_with_8c:
     SUBK.ST 1                 ; 249A −К↑
     JMP dispatch_workspace_action ; 249B БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 copy_pointer_with_9b:
-    ADDI $9B                  ; 249D +С
+    ADDI (9 << 4) | 11        ; 249D +С
     CALL copy_pointer         ; 249F ПВ
-    ADDI $2A                  ; 24A1 +С
+    ADDI (2 << 4) | 10        ; 24A1 +С
     CALL copy_pointer         ; 24A3 ПВ
     ADDK 1                    ; 24A5 +К
     ST [workspace_switch]     ; 24A6 ↑Я
     JMP dispatch_workspace_action ; 24A8 БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 set_workspace_switch:
     ST [workspace_switch]     ; 24AA ↑Я
     JMP dispatch_workspace_action ; 24AC БП
 
-; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $0E
 save_workspace_selector:
     ST [workspace_index]      ; 24AE ↑Я
     JMP dispatch_workspace_action ; 24B0 БП
 
-; catalog-boiler · first entry from $2430 with ACC $00
 test_workspace_byte:
     ADD [workspace_byte]      ; 24B2 +Я
     XORI $00                  ; 24B4 ДС
@@ -435,7 +416,6 @@ resume_fetch_pair_66:
     BW2 dispatch_workspace_action ; 24D6 УП2 ?
     JMP dispatch_to_page_26   ; 24D8 БП ?
 
-; catalog-boiler · first entry from $2430 with ACC $00
 save_stack_pointer_byte:
     CALL fetch_stack_pointer  ; 24DA ПВ
     ST [workspace_byte]       ; 24DC ↑Я
@@ -443,7 +423,6 @@ save_stack_pointer_byte:
     ST [workspace_aux]        ; 24E0 ↑Я
     JMP dispatch_workspace_action ; 24E2 БП
 
-; catalog-boiler · first entry from $2430 with ACC $00
 push_workspace_aux:
     ADD [workspace_aux]       ; 24E4 +Я
     CALL push_byte            ; 24E6 ПВ
@@ -452,24 +431,20 @@ push_workspace_aux:
     ST [workspace_byte]       ; 24EC ↑Я
     JMP update_workspace_state ; 24EE БП
 
-; catalog-calibration1 · first entry from $2430 with ACC $00
 advance_workspace_index:
     ADD [workspace_index]     ; 24F0 +Я
     ADDK.ST 1                 ; 24F2 +К↑
     BW1 dispatch_to_page_26   ; 24F3 УП1
     JMP dispatch_workspace_action ; 24F5 БП
 
-; catalog-calibration1 · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $10
 route_biased_table_byte:
     ADDK 1                    ; 24F7 +К
 
-; catalog-dryer · first entry from $2430 with ACC $00
 ; Dispatch $2430 index $11
 route_current_byte:
     ADDK 1                    ; 24F8 +К
 
-; catalog-dryer · first entry from $24F8 with ACC $01
 dispatch_to_page_25:
     DISPATCH $25              ; 24F9 ПК
     .byte lo(index_low_digit_from_byte) ; 24FB dispatch offset
@@ -477,9 +452,9 @@ dispatch_to_page_25:
     .byte lo(dispatch_current_byte_value) ; 24FD dispatch offset
     .byte $38, $38            ; 24FE unclassified
 
+; Focus · Workspace flags · Extract the low digit before selecting the flag path.
 .org $2500
 
-; catalog-dryer · first entry from $24F9 with ACC $00
 ; Dispatch $24F9 index $00
 index_low_digit_from_byte:
     ADD [current_byte]        ; 2500 +Я
@@ -492,7 +467,6 @@ index_low_digit_from_byte:
     SUBK 1                    ; 2509 −К
     BNW1 repeat_dispatch_page_23 ; 250A УП0
 
-; catalog-dryer · first entry from $26AB with ACC $00
 load_1_into_workspace_flag:
     ADDK 1                    ; 250C +К
     ST [workspace_flag]       ; 250D ↑Я
@@ -501,7 +475,6 @@ repeat_dispatch_page_23:
     DISPATCH $23              ; 250F ПК
     .byte lo(advance_and_dispatch) ; 2511 dispatch offset
 
-; catalog-dryer · first entry from $24F9 with ACC $00
 load_current_byte_into_a1:
     ADD [current_byte]        ; 2512 +Я
     ST A1                     ; 2514 ↑А
@@ -513,7 +486,6 @@ load_current_byte_into_a1:
     ST [A0]                   ; 251C ↑(А)
     JMP repeat_dispatch_page_23 ; 251D БП
 
-; catalog-calibration1 · first entry from $24F9 with ACC $00
 ; Dispatch $24F9 index $02
 dispatch_current_byte_value:
     ADD [current_byte]        ; 251F +Я
@@ -526,7 +498,6 @@ dispatch_current_byte_value:
     .byte $58, $24, $43, $68, $2E, $0F, $6C, $25 ; 253E unclassified
     .byte $35, $2F, $0C       ; 2546 unclassified
 
-; catalog-calibration1 · first entry from $2521 with ACC $00
 ; Dispatch $2521 index $02
 form_biased_byte_index:
     ADD BF                    ; 2549 +В
@@ -602,7 +573,6 @@ compare_pointer_two_and_fifteen:
 .call:
     CALL poll_keyboard_across_banks ; 25A3 ПВ
 
-; catalog-dryer · first entry from $15FA with ACC $00
 test_console_mode_one:
     ADD [console_mode]        ; 25A5 +Я
     SUBK 1                    ; 25A7 −К
@@ -613,7 +583,6 @@ test_console_mode_one:
 .load_bf_from_pointer_two:
     CALL load_bf_from_pointer_two ; 25AD ПВ ?
 
-; catalog-dryer · first entry from $2642 with ACC $00
 ; Dispatch $2642 index $00
 test_digit_bias:
     ADD BF                    ; 25AF +В
@@ -688,9 +657,9 @@ add_register_pairs:
     RET                       ; 25FA ВВ
     .byte $38, $25, $5E, $2F, $A3 ; 25FB unclassified
 
+; Focus · Pointer equality · Compare the selected pair before filling digits.
 .org $2600
 
-; catalog-dryer · first entry from $25AA with ACC $00
 compare_pointer_equality_with_2e:
     ADDI $2E                  ; 2600 +С
     CALL compare_pointer_equality ; 2602 ПВ
@@ -699,7 +668,7 @@ compare_pointer_equality_with_2e:
     ST A3                     ; 2608 ↑А ?
     ADD [pointer_15_low]      ; 2609 +Я ?
     ST A4                     ; 260B ↑А ?
-    ADDI $EF                  ; 260C +С ?
+    ADDI (14 << 4) | 15       ; 260C +С ?
     CALL copy_pointer         ; 260E ПВ ?
 
 .addi_f2:
@@ -741,7 +710,6 @@ compare_pointer_equality_with_2e:
     .byte lo(test_digit_bias) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
 
-; Recorded calls · read before write A0, A1 · changed on return A0
 invoke_fill_digit_group:
     BANK                      ; 2646 УСП
     CALL fill_digit_group     ; 2647 ПВ
@@ -839,7 +807,6 @@ check_workspace_space:
     BW2 .retry_increment_pair_68 ; 26B7 УП2
     JMP .add_workspace_mode   ; 26B9 БП
 
-; catalog-product · from $2704 to RET $26C7 · ACC $00 → $00
 compare_pointer_9_high_with_00:
     ADD [pointer_9_high]      ; 26BB +Я
     XORI $00                  ; 26BD ДС
@@ -860,7 +827,6 @@ compare_pointer_9_high_with_00:
     CALL write_pointed_byte   ; 26D5 ПВ ?
     JMP compare_pointer_9_high_with_00 ; 26D7 БП ?
 
-; Recorded calls · changed on return A0, A1
 compare_state_one:
     ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
@@ -869,9 +835,9 @@ compare_state_one:
 
 .st_interpreter_state:
     ST [interpreter_state]    ; 26E1 ↑Я
-    ADDI $E9                  ; 26E3 +С
+    ADDI (14 << 4) | 9        ; 26E3 +С
     CALL copy_pointer         ; 26E5 ПВ
-    ADDI $E2                  ; 26E7 +С
+    ADDI (14 << 4) | 2        ; 26E7 +С
     CALL copy_pointer         ; 26E9 ПВ
     ADD [pointer_2_high]      ; 26EB +Я
     ADDK.ST 4                 ; 26ED +К↑
@@ -890,11 +856,11 @@ compare_state_one:
     .byte lo(copy_pointer_with_2e) ; 26FE dispatch offset
     .byte $38                 ; 26FF unclassified
 
+; Focus · Pointer transfer · Follow the packed selector into the state test.
 .org $2700
 
-; catalog-product · first entry from $26FC with ACC $00
 copy_pointer_with_2e:
-    ADDI $2E                  ; 2700 +С
+    ADDI (2 << 4) | 14        ; 2700 +С
     CALL copy_pointer         ; 2702 ПВ
     CALL compare_pointer_9_high_with_00 ; 2704 ПВ
     ST [pointer_13_high]      ; 2706 ↑Я
@@ -927,14 +893,14 @@ test_state_one:
     JMP .addi_21              ; 2769 БП ?
 
 .addi_e9:
-    ADDI $E9                  ; 276B +С ?
+    ADDI (14 << 4) | 9        ; 276B +С ?
     CALL copy_pointer         ; 276D ПВ ?
     ADDI $0E                  ; 276F +С ?
     ST [pointer_2_high]       ; 2771 ↑Я ?
     ST [pointer_2_low]        ; 2773 ↑Я ?
 
 .addi_21:
-    ADDI $21                  ; 2775 +С ?
+    ADDI (2 << 4) | 1         ; 2775 +С ?
     CALL copy_pointer         ; 2777 ПВ ?
     CALL compare_pointer_9_high_with_00 ; 2779 ПВ ?
     ADDI $0E                  ; 277B +С ?
@@ -963,7 +929,7 @@ test_state_one:
     ADD [$39]                 ; 279E +Я ?
     SUBK 1                    ; 27A0 −К ?
     BNW1 .addk_1              ; 27A1 УП0 ?
-    ADDI $9E                  ; 27A3 +С ?
+    ADDI (9 << 4) | 14        ; 27A3 +С ?
     CALL copy_pointer         ; 27A5 ПВ ?
     RET                       ; 27A7 ВВ ?
 
@@ -992,7 +958,7 @@ test_state_one:
 .addk_1:
     ADDK 1                    ; 27DE +К ?
     ST [$39]                  ; 27DF ↑Я ?
-    ADDI $E1                  ; 27E1 +С ?
+    ADDI (14 << 4) | 1        ; 27E1 +С ?
     CALL copy_pointer         ; 27E3 ПВ ?
     JMP .repeat               ; 27E5 БП ?
     .byte $8F, $23, $50, $08, $30, $23, $20, $00 ; 27E7 unclassified

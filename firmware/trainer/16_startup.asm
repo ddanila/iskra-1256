@@ -2,10 +2,10 @@
 ; Startup and translation table selection
 ; =======================================
 
+; Focus · Startup · Follow the keyboard exchange and clearing of boot state.
 .org $1600
 
 ; observed · Send character three then read the keyboard
-; Recorded calls · changed on return B5
 boot_keyboard_exchange:
     ADDK 3                    ; 1600 +К
     CALL output_control_or_character ; 1601 ПВ
@@ -23,7 +23,6 @@ clear_boot_state:
     .byte $08, $27, $C0, $29, $C0, $30, $15, $00 ; 1615 unclassified
 
 ; observed · Advance pointer two by three and copy it to pointer ten
-; Recorded calls · changed on return A0, A1
 advance_and_copy_pointer_two:
     ADDI $23                  ; 161D +С
     BANK                      ; 161F УСП
@@ -35,7 +34,6 @@ advance_and_copy_pointer_two:
     .byte $89, $21, $8A, $81, $07, $DB, $82 ; 1628 lookup
 
 ; observed · Retreat pointer six by two and save $47 at $51
-; Recorded calls · changed on return A0, A1
 retreat_and_save_current:
     ADDI $62                  ; 162F +С
     BANK                      ; 1631 УСП
@@ -45,7 +43,6 @@ retreat_and_save_current:
     RET                       ; 1638 ВВ
 
 ; observed · Use packed selector $37
-; Recorded calls · changed on return A0
 copy_pointer_three_to_seven:
     ADDI $37                  ; 1639 +С
     BANK                      ; 163B УСП
