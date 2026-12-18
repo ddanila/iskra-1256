@@ -513,7 +513,7 @@ reject_numeric_index_range:
 message_error:
     .iskra "ОШИБКА "          ; 0500
 message_not_completed:
-    .iskra "НЕ ВЫПОЛНЕН"      ; 0507 trap-1 reads $050A–0511 only
+    .iskra "НЕ ВЫПОЛНЕН"      ; 0507 jump-skipped reads all eleven, jump-taken starts at $050A
 message_free_memory:
     .iskra "СВОБОДНАЯ ПАМЯТЬ=" ; 0512
 message_stop:
@@ -522,6 +522,7 @@ message_stop:
 ; observed · ЛИСТ enters with ACC zero. Add 6 + 3 + 1 and fall through for 17 characters in A4.
 set_free_memory_message_length:
     ADDI $06                  ; 052A +С
+set_not_completed_length:
     ADDK 3                    ; 052C +К
 set_completed_length:
     ADDK 1                    ; 052D +К
@@ -541,6 +542,7 @@ select_free_memory_message:
     ADDI $08                  ; 0534 +С
 select_completed_message:
     ADDK 3                    ; 0536 +К
+select_not_completed_message:
     ADDI short_message_length ; 0537 +С
 
 ; observed · Save ACC in B4. The error path at $0730 enters with zero to select ОШИБКА.

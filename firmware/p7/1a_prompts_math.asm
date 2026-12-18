@@ -57,7 +57,7 @@ list_capacity:
     RET                       ; 1A39 ВВ
 
 ; F01 trap-1 selects eight characters at $050A (ВЫПОЛНЕН).
-; The adjacent candidate at $1A45 would select eleven at $0507. No entry observed.
+; jump-taken selects the same suffix.
 
 ; Audit · trap-1
 emit_completed_message:
@@ -67,8 +67,15 @@ emit_completed_message:
     CALL copy_message_to_editor ; 1A40 ПВ
     CALL prepare_editor_index ; 1A42 ПВ
     RET                       ; 1A44 ВВ
-    .byte $05, $40, $05, $2C, $05 ; 1A45 unclassified
-    .byte $37, $05, $4B, $07, $62, $3B ; 1A4A unclassified
+
+; Audit · jump-skipped selects all eleven characters at $0507 (НЕ ВЫПОЛНЕН).
+emit_not_completed_message:
+    CALL blank_and_back_up_editor ; 1A45 ПВ
+    CALL set_not_completed_length ; 1A47 ПВ
+    CALL select_not_completed_message ; 1A49 ПВ
+    CALL copy_message_to_editor ; 1A4B ПВ
+    CALL prepare_editor_index ; 1A4D ПВ
+    RET                       ; 1A4F ВВ
 
 ; observed · Count BF:BE down while carrying decimal digits into A0, A2 and the low nibble of A4
 ; BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.

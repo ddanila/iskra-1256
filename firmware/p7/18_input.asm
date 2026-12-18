@@ -52,11 +52,16 @@ save_input_state_and_poll:
     CALL save_editor_b2       ; 1823 ПВ
     JMP prepare_keyboard_poll ; 1825 БП
 
-; Audit · trap-1
+; Start-stop jumps arrive with ACC zero. $1510 saved the comparison
+; result in B4. A skipped jump borrows, a taken jump sets W2.
 select_completion_message:
     SUB B4                    ; 1827 −В
     BW2 show_completed        ; 1828 УП2
-    .byte $1A, $45, $2F, $30  ; 182A unclassified
+
+; Audit · jump-skipped
+show_not_completed:
+    CALL emit_not_completed_message ; 182A ПВ
+    JMP prepare_keyboard_poll ; 182C БП
 
 ; Audit · trap-1
 show_completed:
