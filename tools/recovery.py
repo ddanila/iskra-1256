@@ -297,7 +297,9 @@ def analyze(image):
     loc = []
     for pc in range(SIZE):
         row = a["rows"][a["lines"][str(pc)] - 1]
-        loc.append([list(files).index(row["file"]), row["line"]])
+        # A macro expansion belongs to the record at the invocation site.
+        origin = row["via"][0] if row.get("via") else row
+        loc.append([list(files).index(origin["file"]), origin["line"]])
     anchors = {x["value"]: x for x in asm.reviewed(image)}
     names = source_names(a)
     for x in a["defs"]:

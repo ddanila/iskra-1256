@@ -146,3 +146,8 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
   For instance, case 17 prints −0.877775 for SIN(6×7−COS(9)) against
   a host reference near −0.87776016. Compare intermediate precision and
   range reduction before changing either the emulator or the tolerance.
+
+| Interpreter question | Next discriminating observation |
+|---|---|
+| П7 $A2 after the print delimiter | Compare the final writer and subsequent reader with another line appended and with different print arguments. |
+| Trainer workspace option at $2597 | Vary the grammar page and track the masked result through the next workspace consumer. |

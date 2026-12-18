@@ -94,7 +94,7 @@ reject_long_dimension:
 ; observed · Select the next workspace handler on page $25
 dispatch_workspace_state:
     DISPATCH $25              ; 2359 ПК
-    .byte lo(classify_table_byte) ; 235B dispatch offset
+    .byte lo(decode_grammar_descriptor) ; 235B dispatch offset
 
 set_pair_to_a8_with_82:
     ADDI $82                  ; 235C +С
@@ -539,24 +539,33 @@ form_biased_byte_index:
     BW2 add_one_to_workspace_index ; 2560 УП2
     JMP resume_workspace_scan ; 2562 БП
 
-; observed · Test the top three bits of A0 before selecting a table operation
-classify_table_byte:
-    ADD A0                    ; 2564 +А
-    ANDI $E0                  ; 2565 ∧
+; Translation descriptors · $2389 reads through $68:$69 and $238B saves the byte.
+; $00–1F saves the return position and replaces the grammar cursor.
+; $80–BF uses two independent controls. Other classes enter the workspace option path.
+decode_grammar_descriptor:
+.scope
+.reg descriptor, A0
+.equ class_bits, $E0
+.equ family_bits, $C0
+.equ action_family, $80
+.equ fetch_argument, $10
+.equ check_depth, $20
+    ADD descriptor            ; 2564 +А
+    ANDI class_bits           ; 2565 ∧
     BW1 .push_next_position   ; 2567 УП1
-    ADD A0                    ; 2569 +А
-    ANDI $C0                  ; 256A ∧
-    XORI $80                  ; 256C ДС
+    ADD descriptor            ; 2569 +А
+    ANDI family_bits          ; 256A ∧
+    XORI action_family        ; 256C ДС
     BNW1 .set_workspace_option ; 256E УП0
-    ADD A0                    ; 2570 +А
-    ANDI $10                  ; 2571 ∧
-    BW1 .test_bit_five        ; 2573 УП1
+    ADD descriptor            ; 2570 +А
+    ANDI fetch_argument       ; 2571 ∧
+    BW1 .check_depth_flag     ; 2573 УП1
     CALL translate_next_byte  ; 2575 ПВ
-
-.test_bit_five:
-    ADD A0                    ; 2577 +А
-    ANDI $20                  ; 2578 ∧
+.check_depth_flag:
+    ADD descriptor            ; 2577 +А
+    ANDI check_depth          ; 2578 ∧
     BW1 .dispatch_to_workspace ; 257A УП1
+.endscope
     ADD [workspace_depth]     ; 257C +Я
     SUBK 1                    ; 257E −К
     BW2 resume_workspace_scan ; 257F УП2

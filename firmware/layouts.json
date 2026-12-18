@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "p7": {
+    "tokens": {
+      "09":"ПЕЧАТЬ", "14":"+", "15":"−", "16":"×", "17":"÷", "18":"^",
+      "1C":"closing delimiter", "1D":"opening parenthesis", "2A":"decimal point",
+      "36":"SQR", "38":"SIN", "3B":"LN"
+    },
+    "records": [
+      ["2530", "2B", "14", "AC", "2BCE", "159A"],
+      ["2537", "2D", "15", "AB", "2BCB", "159E"],
+      ["253E", "2A", "16", "AA", "2BC8", "15A2"],
+      ["2545", "2F", "17", "A9", "2BC5", "15A6"]
+    ],
+    "fields": ["Size", "Unknown", "Unknown", "Spelling", "Unknown", "Token", "Trailer · unknown purpose"],
+    "writers": {"2C2B":"Descending program store", "1791":"Decimal variable", "2C9F":"Literal"}
+  },
+  "trainer": {
+    "priority": {"392B":"+", "392D":"−", "392A":"×", "390F":"÷"},
+    "handlers": ["038A", "038A", "0302", "0334"],
+    "writers": {"238B":"Descriptor in A0", "21B6":"Translation argument", "258F":"New grammar page", "2593":"New grammar offset", "223F":"Workspace byte", "2A68":"Execution tag", "2A6E":"Control flags", "2342":"Bound high before carry", "2349":"Bound low", "2350":"Bound high with carry", "3E55":"Digit pair", "3E83":"Sign and exponent", "2CF5":"Control bit five", "2CFA":"Control bit four", "2CFD":"Selector count"}
+  }
+}

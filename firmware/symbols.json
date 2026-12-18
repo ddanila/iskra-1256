@@ -3248,7 +3248,7 @@
       "Store the high nibble of current_byte in the slot indexed by its low nibble plus $38."
     ],
     "2564": [
-      "classify_table_byte",
+      "decode_grammar_descriptor",
       "observed",
       "Test the top three bits of A0 before selecting a table operation"
     ],

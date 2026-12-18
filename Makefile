@@ -569,6 +569,14 @@ convergence: cpu-lockstep trainer-diff power-test circuit-library
 convergence-report: cpu-lockstep trainer-report w2-report circuit-library
 
 .PHONY: firmware-expanded
-firmware-expanded: firmware-report trainer-report
+firmware-grammar: firmware-report trainer-report
 	$(PYTHON) -m tools.recovery_probes
 	$(PYTHON) -m tools.algorithm_paths
+
+	$(PYTHON) -m tools.interpreters
+
+.PHONY: firmware-grammar firmware-layouts firmware-semantic
+firmware-layouts: firmware-grammar
+	$(PYTHON) -m tools.interpreters --layouts
+firmware-semantic: firmware-layouts
+firmware-expanded: firmware-semantic

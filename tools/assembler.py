@@ -169,6 +169,8 @@ def firmware_symbols(image):
     if result["issues"]:
         raise ValueError(result["issues"][:2])
     for item in result["defs"]:
+        if item["type"] == "macro":
+            continue
         pc = item["value"]
         if pc not in known and (
             item["type"] == "label" or (item["type"] == "constant" and pc >= 256)

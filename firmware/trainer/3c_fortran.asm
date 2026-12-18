@@ -124,7 +124,7 @@ fetch_pair_66_into_control_flags:
     CALL copy_pointer         ; 3CAE ПВ
     ADDI (8 << 4) | 3         ; 3CB0 +С
     CALL copy_pointer         ; 3CB2 ПВ
-    CALL mask_control_flags_with_0f ; 3CB4 ПВ
+    CALL extract_selector_count ; 3CB4 ПВ
     CALL decode_dimension     ; 3CB6 ПВ
     CALL pop_pointer_four     ; 3CB8 ПВ
     ADDI $C4                  ; 3CBA +С
@@ -163,7 +163,7 @@ check_fortran_expression_flags:
 
 route_fortran_pointer:
     DISPATCH $36              ; 3CDB ПК
-    .byte lo(add_low_digit_with_23) ; 3CDD dispatch offset
+    .byte lo(advance_pointer_two_by_three) ; 3CDD dispatch offset
 
 test_expression_flags:
     ADD [expression_flags]    ; 3CDE +Я

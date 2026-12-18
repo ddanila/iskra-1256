@@ -297,7 +297,7 @@ statements_store_a0:
     SUBK 1                    ; 2211 −К
     ST B5                     ; 2212 ↑В
     BW2 .save_grammar_page    ; 2213 УП2
-    CALL sum_b1_and_b1        ; 2215 ПВ
+    CALL test_doubled_count_for_fourteen ; 2215 ПВ
 
 .save_grammar_page:
     ADD B5                    ; 2217 +В
@@ -452,7 +452,7 @@ decode_workspace_field:
 read_workspace_into_a5:
     CALL save_bf_then_read_workspace_byte ; 2381 ПВ
     ST A5                     ; 2383 ↑А
-    CALL load_be_into_a7      ; 2384 ПВ
+    CALL prepare_decimal_conversion ; 2384 ПВ
 
 check_binary_low_nibble:
     SUB.L A2                  ; 2386 −МА
@@ -495,7 +495,7 @@ read_binary_pair:
     CALL read_workspace_byte  ; 23A8 ПВ
     PAGE                      ; 23AA УСМ
     PAGE                      ; 23AB УСМ
-    CALL load_be_into_a7      ; 23AC ПВ
+    CALL prepare_decimal_conversion ; 23AC ПВ
     SUB.L A4                  ; 23AE −МА
     BW2 .check_binary_prefix  ; 23AF УП2
     ADD.L A4                  ; 23B1 +МА

@@ -169,14 +169,14 @@ begin_target_save:
 
 begin_prepare_math_copy:
     CALL prepare_math_copy    ; 34B3 ПВ
-    CALL load_b2_into_b3      ; 34B5 ПВ
+    CALL extract_grammar_count ; 34B5 ПВ
     CALL previous_byte_across_banks ; 34B7 ПВ
     ADD A5                    ; 34B9 +А
     XORI $1D                  ; 34BA ДС
     BW1 begin_format_field_store ; 34BC УП1
     ADD A5                    ; 34BE +А
     ST [format_field]         ; 34BF ↑Я
-    CALL test_b3_bit_six_and_test_w1 ; 34C1 ПВ
+    CALL branch_on_translation_class ; 34C1 ПВ
 
 read_format_field:
     ADD [format_field]        ; 34C3 +Я

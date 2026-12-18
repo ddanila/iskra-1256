@@ -994,9 +994,9 @@ save_editor_b2:
     ADD [saved_editor_b2]     ; 0752 +Я
     ST B2                     ; 0754 ↑В
     BANK                      ; 0755 УСП
-    CALL load_b2_into_b3      ; 0756 ПВ
+    CALL extract_grammar_count ; 0756 ПВ
     BANK                      ; 0758 УСП
-    CALL test_b3_bit_six_and_test_w1 ; 0759 ПВ
+    CALL branch_on_translation_class ; 0759 ПВ
     ADD A1                    ; 075B +А
     ST B2                     ; 075C ↑В
     CALL prepare_editor_index ; 075D ПВ

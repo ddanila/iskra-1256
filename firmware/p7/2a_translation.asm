@@ -161,21 +161,21 @@ accept_grammar_byte:
     ST.L A4                   ; 2A8D ↑МА
     ADD [$56]                 ; 2A8E +Я
     SUBK 1                    ; 2A90 −К
-    BW2 .begin_load_be_into_b7 ; 2A91 УП2
-    CALL load_be_into_b5      ; 2A93 ПВ
+    BW2 .skip_record_payload ; 2A91 УП2
+    CALL emit_pending_program_byte      ; 2A93 ПВ
     SUB remaining             ; 2A95 −В
     BW2 .route_grammar_class  ; 2A96 УП2
     JMP dispatch_grammar_page ; 2A98 БП
 
-.begin_load_be_into_b7:
-    CALL load_be_into_b7      ; 2A9A ПВ
+.skip_record_payload:
+    CALL retreat_program_by_length      ; 2A9A ПВ
     SUB remaining             ; 2A9C −В
     BW2 .route_grammar_class  ; 2A9D УП2
     JMP dispatch_grammar_page ; 2A9F БП
 
 .advance_grammar_state:
     ST.L A4                   ; 2AA1 ↑МА
-    CALL subtract_b6_from_a2  ; 2AA2 ПВ
+    CALL compare_grammar_positions ; 2AA2 ПВ
     JMP dispatch_grammar_page ; 2AA4 БП
 
 .isolate_top_bit:
@@ -244,6 +244,7 @@ accept_grammar_byte:
 
 .endscope
 
+; Contract · Enter tape write selection and finish the transfer before processing editor control.
 begin_select_tape_write:
     CALL select_tape_write    ; 2AF4 ПВ
     CALL return_after_transfer ; 2AF6 ПВ
@@ -349,6 +350,7 @@ grammar_emit_token:
     CALL store_token_and_retreat ; 2B53 ПВ
     RET                       ; 2B55 ВВ
 
+; Contract · Fetch the argument through the grammar dispatch trampoline.
 fetch_translation_argument:
     CALL load_translation_argument ; 2B56 ПВ
     RET                       ; 2B58 ВВ
@@ -358,23 +360,28 @@ grammar_store_low_digit:
     CALL translation_store_low_a3 ; 2B59 ПВ
     RET                       ; 2B5B ВВ
 
+; Contract · Save the translated byte through the grammar trampoline.
 remember_translation_byte:
     CALL save_translation_byte ; 2B5C ПВ
     RET                       ; 2B5E ВВ
     .byte $0C, $7D, $3B       ; 2B5F unclassified
 
+; Contract · Select action five and return to the grammar dispatcher.
 route_selector_five:
     CALL select_translation_5 ; 2B62 ПВ
     RET                       ; 2B64 ВВ
 
+; Contract · Select action six and return to the grammar dispatcher.
 route_selector_six:
     CALL select_translation_6 ; 2B65 ПВ
     RET                       ; 2B67 ВВ
 
+; Contract · Select action seven and return to the grammar dispatcher.
 route_selector_seven:
     CALL select_translation_7 ; 2B68 ПВ
     RET                       ; 2B6A ВВ
 
+; Contract · Test the pending operator flag without emitting another token.
 check_operator_flag:
     CALL compare_operator_flag_with_1 ; 2B6B ПВ
     RET                       ; 2B6D ВВ
@@ -384,19 +391,23 @@ route_selector_nine:
     CALL select_translation_9 ; 2B6E ПВ
     RET                       ; 2B70 ВВ
 
+; Contract · Select action ten and return through the common grammar table.
 route_selector_ten:
     CALL select_translation_10 ; 2B71 ПВ
     RET                       ; 2B73 ВВ
     .byte $0C, $77, $3B       ; 2B74 unclassified
 
+; Contract · Select action twelve through the shared increment ladder.
 route_selector_twelve:
     CALL select_translation_12 ; 2B77 ПВ
     RET                       ; 2B79 ВВ
 
+; Contract · Select action thirteen through the shared increment ladder.
 route_selector_thirteen:
     CALL select_translation_13 ; 2B7A ПВ
     RET                       ; 2B7C ВВ
 
+; Contract · Select action fourteen through the shared increment ladder.
 route_selector_fourteen:
     CALL select_translation_14 ; 2B7D ПВ
     RET                       ; 2B7F ВВ
@@ -406,18 +417,22 @@ route_selector_fifteen:
     CALL select_translation_15 ; 2B80 ПВ
     RET                       ; 2B82 ВВ
 
+; Contract · Save A5 through the grammar dispatch trampoline.
 begin_translation_save:
     CALL save_translation_a5  ; 2B83 ПВ
     RET                       ; 2B85 ВВ
 
+; Contract · Test the translation argument at the grammar boundary.
 check_translation_argument:
     CALL select_argument_nibble ; 2B86 ПВ
     RET                       ; 2B88 ВВ
 
+; Contract · Mark an argument pending before the next grammar action.
 set_argument_pending:
-    CALL load_1_into_bf       ; 2B89 ПВ
+    CALL start_argument_digits ; 2B89 ПВ
     RET                       ; 2B8B ВВ
 
+; Contract · Check the first marker state before advancing the program.
 check_end_marker_one:
     CALL compare_end_marker_with_1 ; 2B8C ПВ
     RET                       ; 2B8E ВВ
@@ -457,14 +472,17 @@ grammar_add_workspace_byte:
     CALL check_operator_format ; 2BA1 ПВ
     RET                       ; 2BA3 ВВ
 
+; Contract · Check the token count at the grammar boundary.
 check_token_count:
     CALL test_translation_count ; 2BA4 ПВ
     RET                       ; 2BA6 ВВ
 
+; Contract · Test the first argument state before consuming more input.
 check_argument_one:
-    CALL compare_bf_with_01   ; 2BA7 ПВ
+    CALL test_first_digit_stage ; 2BA7 ПВ
     RET                       ; 2BA9 ВВ
 
+; Contract · Commit the action selector chosen by the grammar.
 commit_selector:
     CALL store_selector       ; 2BAA ПВ
     RET                       ; 2BAC ВВ
@@ -479,6 +497,7 @@ route_argument_class:
     CALL dispatch_argument_class ; 2BB0 ПВ
     RET                       ; 2BB2 ВВ
 
+; Contract · Route the pending end marker through the grammar handler.
 route_end_marker:
     CALL dispatch_by_end_marker ; 2BB3 ПВ
     RET                       ; 2BB5 ВВ
@@ -488,20 +507,24 @@ grammar_select_operator_three:
     CALL select_operator_class ; 2BB6 ПВ
     RET                       ; 2BB8 ВВ
 
+; Contract · Route an argument through the translation handler.
 route_argument:
     CALL dispatch_by_bf       ; 2BB9 ПВ
     RET                       ; 2BBB ВВ
 
+; Contract · Copy literal text through the string handler. See manual-strings.
 translate_string_literal:
     CALL copy_quoted_characters ; 2BBC ПВ
     RET                       ; 2BBE ВВ
 
+; Contract · Enable operator processing for the following grammar action.
 enable_operator_mode:
     CALL set_operator_mode    ; 2BBF ПВ
     RET                       ; 2BC1 ВВ
 
+; Contract · Test for the third argument state.
 check_argument_three:
-    CALL compare_bf_with_03   ; 2BC2 ПВ
+    CALL test_third_digit_stage ; 2BC2 ПВ
     RET                       ; 2BC4 ВВ
 
 ; observed · Dispatch from $2B1F selects the quotient
@@ -524,14 +547,17 @@ parse_plus:
     CALL plus_selector        ; 2BCE ПВ
     RET                       ; 2BD0 ВВ
 
+; Contract · Send the delimiter pair through the program writer.
 emit_delimiter_pair:
     CALL encode_delimiters    ; 2BD1 ПВ
     RET                       ; 2BD3 ВВ
 
+; Contract · Check the second marker state before advancing.
 check_end_marker_two:
     CALL compare_end_marker_with_02 ; 2BD4 ПВ
     RET                       ; 2BD6 ВВ
 
+; Contract · Set the operator flag at a grammar boundary.
 enable_operator_flag:
     CALL load_1_into_operator_flag ; 2BD7 ПВ
     RET                       ; 2BD9 ВВ
@@ -541,6 +567,7 @@ grammar_select_operator_one:
     CALL bias_operator_selector ; 2BDA ПВ
     RET                       ; 2BDC ВВ
 
+; Contract · Save the current position for a later translation restart.
 translation_save_work_position:
     BANK                      ; 2BDD УСП
     CALL save_work_position   ; 2BDE ПВ
@@ -569,7 +596,8 @@ retreat_editor_offset:
     RET                       ; 2BF0 ВВ
 .endscope
 
-mask_b3_with_80:
+; Contract · Keep the top bit of B3. Its meaning depends on the active record.
+check_record_high_bit:
     ADD B3                    ; 2BF1 +В
     ANDI sign_bit             ; 2BF2 ∧
     BW1 store_workspace_byte_with_20 ; 2BF4 УП1
@@ -578,6 +606,7 @@ mask_b3_with_80:
 select_cosine:
     ADDI $0D                  ; 2BF6 +С
 
+; Contract · Include $20 in the workspace byte on this path.
 store_workspace_byte_with_20:
     ADDI $20                  ; 2BF8 +С
     CALL store_workspace_byte ; 2BFA ПВ
@@ -592,6 +621,7 @@ test_translation_class_bit:
 ; Focus · Stored program · Follow the write at $2C2B down from the top of RAM.
 .org $2C00
 
+; Contract · Save the cursor so the translator can resume from this position.
 save_cursor_in_translation_buffer:
     PAGE                      ; 2C00 УСМ
     ADD BD                    ; 2C01 +В
@@ -604,27 +634,30 @@ save_cursor_in_translation_buffer:
     SUBK.ST 1                 ; 2C08 −К↑
     RET                       ; 2C09 ВВ
 
+; Contract · Select the terminator path by marker state. See the adjacent token ladder.
 dispatch_by_end_marker:
     ADD [end_marker]          ; 2C0A +Я
     DISPATCH $2C              ; 2C0C ПК
     .byte lo(select_token_1d) ; 2C0E dispatch offset
     .byte lo(emit_token_0f)   ; 2C0F dispatch offset
-    .byte lo(add_2_via_ladder) ; 2C10 dispatch offset
+    .byte lo(emit_token_0e) ; 2C10 dispatch offset
     .byte lo(emit_token_0d)   ; 2C11 dispatch offset
-    .byte lo(add_0c_into_b5)  ; 2C12 dispatch offset
+    .byte lo(emit_token_0c)  ; 2C12 dispatch offset
 
 ; Dispatch $2C0C index $01
 emit_token_0f:
     ADDK 1                    ; 2C13 +К
 
-add_2_via_ladder:
+; Contract · Emit token $0E when entered with zero ACC. Fall through two increments.
+emit_token_0e:
     ADDK 1                    ; 2C14 +К
 
 ; Dispatch $2C0C index $03
 emit_token_0d:
     ADDK 1                    ; 2C15 +К
 
-add_0c_into_b5:
+; Contract · Emit token $0C with zero ACC. Earlier entries add their bias before this point.
+emit_token_0c:
     ADDI $0C                  ; 2C16 +С
     ST B5                     ; 2C18 ↑В
     BANK                      ; 2C19 УСП
@@ -637,7 +670,8 @@ select_token_1d:
     ADDI $1D                  ; 2C20 +С
     JMP write_translation_byte ; 2C22 БП
 
-load_be_into_b5:
+; Contract · Pass the pending byte in BE through the boundary check and descending store.
+emit_pending_program_byte:
     ADD BE                    ; 2C24 +В
 
 write_translation_byte:
@@ -656,7 +690,8 @@ store_token_and_retreat:
     CALL retreat_program_cursor ; 2C2D ПВ
     RET                       ; 2C2F ВВ
 
-load_be_into_b7:
+; Contract · Subtract BE from the program cursor. Borrow retreats the page in BD.
+retreat_program_by_length:
     ADD BE                    ; 2C30 +В
     ST B7                     ; 2C31 ↑В
     ADD A7                    ; 2C32 +А
@@ -670,12 +705,14 @@ load_be_into_b7:
     ST BD                     ; 2C39 ↑В
     RET                       ; 2C3A ВВ
 
+; Contract · Load the current grammar argument for the next action.
 load_translation_argument:
     ADD [translation_argument] ; 2C3B +Я
     ST A1                     ; 2C3D ↑А
     ADDK 2                    ; 2C3E +К
     ST.H A1                   ; 2C3F ↑СА
 
+; Contract · Derive a token from the index before issuing the program write.
 select_token_from_index:
     ADD A1                    ; 2C40 +А
     ST B5                     ; 2C41 ↑В
@@ -686,6 +723,7 @@ begin_check_next_offset:
     ADD A1                    ; 2C45 +А
     ST [editor_offset]        ; 2C46 ↑Я
 
+; Contract · Update only the low half of the packed A3 field.
 translation_store_low_a3:
     ST.L A3                   ; 2C48 ↑МА
     ADD A6                    ; 2C49 +А
@@ -720,6 +758,7 @@ translation_store_low_a3:
     ST A2                     ; 2C69 ↑А
     RET                       ; 2C6A ВВ
 
+; Contract · Latch B5 as the translation byte and clear the pending marker.
 save_translation_byte:
     ADD B5                    ; 2C6B +В
     ST [translation_byte]     ; 2C6C ↑Я
@@ -728,6 +767,7 @@ save_translation_byte:
     JMP translation_store_low_a3 ; 2C71 БП
 
 ; Count the increments down to the shared selector write. Direct entries assume ACC zero.
+; Contract · Select action fifteen from zero ACC. The ladder ends at $2C7E.
 select_translation_15:
     ADDK 1                    ; 2C73 +К
 
@@ -735,18 +775,23 @@ select_translation_15:
 select_translation_14:
     ADDK 1                    ; 2C74 +К
 
+; Contract · Select action thirteen from zero ACC. The ladder ends at $2C7E.
 select_translation_13:
     ADDK 1                    ; 2C75 +К
 
+; Contract · Select action twelve from zero ACC. The ladder ends at $2C7E.
 select_translation_12:
     ADDK 1                    ; 2C76 +К
 
+; Contract · Select action eleven from zero ACC. The ladder ends at $2C7E.
 select_translation_11:
     ADDK 1                    ; 2C77 +К
 
+; Contract · Select action ten from zero ACC. The ladder ends at $2C7E.
 select_translation_10:
     ADDK 1                    ; 2C78 +К
 
+; Contract · Select action nine from zero ACC. This entry adds two before fallthrough.
 select_translation_9:
     ADDK 2                    ; 2C79 +К
 
@@ -754,6 +799,7 @@ select_translation_9:
 select_translation_7:
     ADDK 1                    ; 2C7A +К
 
+; Contract · Select action six from zero ACC. The final increment contributes four.
 select_translation_6:
     ADDK 1                    ; 2C7B +К
 
@@ -764,6 +810,7 @@ select_translation_5:
     ST [translation_selector] ; 2C7E ↑Я
     RET                       ; 2C80 ВВ
 
+; Contract · A first-state end marker gates a call to next_program_position.
 compare_end_marker_with_1:
     ADD [end_marker]          ; 2C81 +Я
     SUBK 1                    ; 2C83 −К
@@ -803,7 +850,8 @@ copy_quoted_characters:
     ST [editor_offset]        ; 2CA9 ↑Я
     JMP copy_quoted_characters ; 2CAB БП
 
-compare_bf_with_03:
+; Contract · Check whether the digit collection stage in BF has reached three.
+test_third_digit_stage:
     ADD BF                    ; 2CAD +В
     XORI $03                  ; 2CAE ДС
     BW1 .save_token_state     ; 2CB0 УП1
@@ -816,6 +864,7 @@ compare_bf_with_03:
     ST BF                     ; 2CB7 ↑В
     JMP store_token_and_retreat ; 2CB8 БП
 
+; Contract · BF selects the stage at which to consume the next argument nibble.
 select_argument_nibble:
     ADD BF                    ; 2CBA +В
     SUBK 1                    ; 2CBB −К
@@ -832,7 +881,8 @@ select_argument_nibble:
     ST BF                     ; 2CC8 ↑В
     RET                       ; 2CC9 ВВ
 
-load_b2_into_b3:
+; Contract · Preserve the complete byte before extracting the low six bits of B2.
+extract_grammar_count:
     ADD B2                    ; 2CCA +В
     ST B3                     ; 2CCB ↑В
     ADD B2                    ; 2CCC +В
@@ -847,7 +897,8 @@ load_b2_into_b3:
     BANK                      ; 2CD6 УСП
     CALL select_first_digit_group ; 2CD7 ПВ
 
-sum_b1_and_b1:
+; Contract · Double B1 and compare the result with $0E for the following branch.
+test_doubled_count_for_fourteen:
     ADD B1                    ; 2CD9 +В
     ADD B1                    ; 2CDA +В
     XORI $0E                  ; 2CDB ДС
@@ -855,7 +906,8 @@ sum_b1_and_b1:
     ST B5                     ; 2CDE ↑В
     RET                       ; 2CDF ВВ
 
-translation_subtract_1:
+; Contract · Reduce the pending translation value before the next test.
+reduce_pending_value:
     SUBK 1                    ; 2CE0 −К
     ST A1                     ; 2CE1 ↑А
     CALL write_editor_code_01 ; 2CE2 ПВ
@@ -889,6 +941,7 @@ translation_subtract_1:
     .byte $10, $E8, $64       ; 2D00 unclassified
     .byte $0A                 ; 2D03 lookup
 
+; Contract · Check the saved offset before using the earlier grammar position.
 check_saved_offset:
     ST B4                     ; 2D04 ↑В
 
@@ -914,6 +967,7 @@ check_saved_offset:
 .done:
     RET                       ; 2D19 ВВ
 
+; Contract · Test the second marker state in the translation tail.
 compare_end_marker_with_02:
     ADD [end_marker]          ; 2D1A +Я
     XORI $02                  ; 2D1C ДС
@@ -929,6 +983,7 @@ increase_a0_by_2:
 finish_translation_adjustment:
     RET                       ; 2D24 ВВ
 
+; Contract · Preserve A5 while processing the pending argument.
 save_translation_a5:
     ADD A5                    ; 2D25 +А
     ST [saved_translation_a5] ; 2D26 ↑Я
@@ -943,6 +998,7 @@ save_translation_a5:
     ST [end_marker]           ; 2D32 ↑Я
     RET                       ; 2D34 ВВ
 
+; Contract · Combine the pending argument with the partial translation value.
 add_translation_argument:
     ADD [translation_argument] ; 2D35 +Я
     ST.L A1                   ; 2D37 ↑МА
@@ -952,11 +1008,13 @@ store_format_nibble:
     ST [format_nibble]        ; 2D39 ↑Я
     RET                       ; 2D3B ВВ
 
+; Contract · Restore the saved format digit for the next operation.
 restore_format_nibble:
     ADD [format_nibble]       ; 2D3C +Я
     ST.H A1                   ; 2D3E ↑СА
     RET                       ; 2D3F ВВ
 
+; Contract · Read a packed format digit from the current input.
 read_format_nibble:
     ADD [format_nibble]       ; 2D40 +Я
     ST.L A1                   ; 2D42 ↑МА
@@ -964,11 +1022,13 @@ read_format_nibble:
     ST B5                     ; 2D44 ↑В
     RET                       ; 2D45 ВВ
 
+; Contract · Include the saved start position in the translation offset.
 translation_add_saved_start:
     ADD [translation_selector] ; 2D46 +Я
     JMP store_format_nibble   ; 2D48 БП
 
-compare_bf_with_01:
+; Contract · Test the first digit stage before continuing format processing.
+test_first_digit_stage:
     ADD BF                    ; 2D4A +В
     XORI $01                  ; 2D4B ДС
     BW1 .advance_program ; 2D4D УП1
@@ -980,6 +1040,7 @@ compare_bf_with_01:
     ST BF                     ; 2D54 ↑В
     RET                       ; 2D55 ВВ
 
+; Contract · Check the format associated with the pending operator.
 check_operator_format:
     ADD [operator_flag]       ; 2D56 +Я
     SUBK 1                    ; 2D58 −К
@@ -992,7 +1053,7 @@ check_operator_format:
     ST.L A1                   ; 2D5F ↑МА
     ADD [format_nibble]       ; 2D60 +Я
     ST.H A1                   ; 2D62 ↑СА
-    CALL load_a1_into_b5      ; 2D63 ПВ
+    CALL commit_pair_and_clear_operator ; 2D63 ПВ
     RET                       ; 2D65 ВВ
 
 ; observed · Test the byte at $10 against one before updating A1
@@ -1006,20 +1067,22 @@ test_translation_count:
     ST.L A1                   ; 2D6D ↑МА
     ADD [format_nibble]       ; 2D6E +Я
     ST.H A1                   ; 2D70 ↑СА
-    CALL load_a1_into_b5      ; 2D71 ПВ
+    CALL commit_pair_and_clear_operator ; 2D71 ПВ
     RET                       ; 2D73 ВВ
 
-load_1_into_bf:
+; Contract · Start digit collection at stage one with zero ACC.
+start_argument_digits:
     ADDK 1                    ; 2D74 +К
     ST BF                     ; 2D75 ↑В
     RET                       ; 2D76 ВВ
     .byte $CF, $25, $07, $2F, $39 ; 2D77 unclassified
 
+; Contract · BF chooses initialization, second digit or subsequent digit.
 dispatch_argument_class:
     ADD BF                    ; 2D7C +В
     DISPATCH $2D              ; 2D7D ПК
     .byte lo(initialize_marker_digit) ; 2D7F dispatch offset
-    .byte lo(copy_a1_low_to_a1_high) ; 2D80 dispatch offset
+    .byte lo(append_second_argument_digit) ; 2D80 dispatch offset
     .byte lo(save_digit_mode) ; 2D81 dispatch offset
     .byte $FD                 ; 2D82 unclassified
 
@@ -1034,7 +1097,8 @@ initialize_marker_digit:
     ST B1                     ; 2D8A ↑В
     RET                       ; 2D8B ВВ
 
-copy_a1_low_to_a1_high:
+; Contract · Shift the first digit into A1.H, append the argument in A1.L and set stage two.
+append_second_argument_digit:
     ADD.L A1                  ; 2D8C +МА
     ST.H A1                   ; 2D8D ↑СА
     ADD [translation_argument] ; 2D8E +Я
@@ -1043,6 +1107,7 @@ copy_a1_low_to_a1_high:
     ST BF                     ; 2D92 ↑В
     RET                       ; 2D93 ВВ
 
+; Contract · Save the oldest digit, shift the pair, append the argument and set stage three.
 save_digit_mode:
     ADD.H A1                  ; 2D94 +СА
     ST [digit_mode]           ; 2D95 ↑Я
@@ -1058,11 +1123,13 @@ save_digit_mode:
     CALL test_digit_mode_three ; 2DA2 ПВ
     RET                       ; 2DA4 ВВ
 
+; Contract · Move to the next stored position across the bank boundary.
 translation_next_program_position:
     BANK                      ; 2DA5 УСП
     CALL next_program_position ; 2DA6 ПВ
     RET                       ; 2DA8 ВВ
 
+; Contract · Combine the workspace displacement with the current offset.
 translation_add_workspace_offset:
     ADD [workspace_offset]    ; 2DA9 +Я
     ST A1                     ; 2DAB ↑А
@@ -1101,7 +1168,8 @@ translation_add_workspace_offset:
     CALL return_after_transfer ; 2DDB ПВ
     RET                       ; 2DDD ВВ
 
-test_b3_bit_six_and_test_w1:
+; Contract · Use the $40 bit of B3 to select the next grammar path.
+branch_on_translation_class:
     CALL test_translation_class_bit ; 2DDE ПВ
     BW1 compare_b5_with_b2    ; 2DE0 УП1
     SUB B2                    ; 2DE2 −В
@@ -1118,6 +1186,7 @@ adjust_format_and_increment_b2:
     CALL add_1_into_b2        ; 2DEC ПВ
     RET                       ; 2DEE ВВ
 
+; Contract · Replace the upper half of the packed field in A4.
 translation_store_high_a4:
     ST.H A4                   ; 2DEF ↑СА
     CALL complement_exponent  ; 2DF0 ПВ
@@ -1171,13 +1240,15 @@ read_power_grammar:
     TABLE                     ; 2E39 ТАБ
     RET                       ; 2E3A ВВ
 
+; Contract · Keep the adjusted position in B2 before the shared increment.
 store_adjusted_b2_in_b2:
     ADD B2                    ; 2E3B +В
 
+; Contract · Advance the current B2 position by one.
 add_1_into_b2:
     ADDK 1                    ; 2E3C +К
     ST B2                     ; 2E3D ↑В
-    CALL mask_b3_with_80      ; 2E3E ПВ
+    CALL check_record_high_bit ; 2E3E ПВ
     ST.L A5                   ; 2E40 ↑МА
     JMP advance_digit_index   ; 2E41 БП
 
@@ -1188,7 +1259,7 @@ complement_exponent:
     ADDI $3F                  ; 2E45 +С
     SUB B2                    ; 2E47 −В
     ST B2                     ; 2E48 ↑В
-    CALL mask_b3_with_80      ; 2E49 ПВ
+    CALL check_record_high_bit ; 2E49 ПВ
     ST A1                     ; 2E4B ↑А
     SUB B4                    ; 2E4C −В
     BW2 check_decimal_point_output ; 2E4D УП2
@@ -1263,10 +1334,12 @@ check_exponent_output:
     BANK                      ; 2E9B УСП
     CALL mask_a2_with_f8      ; 2E9C ПВ
 
+; Contract · Append the upper digit before processing the lower digit.
 append_upper_digit:
     ADD.H A2                  ; 2E9E +СА
     CALL save_byte_for_digit_tag ; 2E9F ПВ
 
+; Contract · Continue digit output from the lower half of the pair.
 append_lower_digit:
     ADD.L A2                  ; 2EA1 +МА
     CALL save_byte_for_digit_tag ; 2EA2 ПВ
@@ -1291,7 +1364,7 @@ advance_and_read_count:
     ST A6                     ; 2EB3 ↑А ?
     BANK                      ; 2EB4 УСП ?
     CALL save_work_position   ; 2EB5 ПВ ?
-    CALL sum_b1_and_b1        ; 2EB7 ПВ ?
+    CALL test_doubled_count_for_fourteen ; 2EB7 ПВ ?
     ADD B5                    ; 2EB9 +В ?
     ST [grammar_page_code]    ; 2EBA ↑Я ?
     ADDK 1                    ; 2EBC +К ?
@@ -1345,13 +1418,15 @@ read_saved_token:
     ST [saved_token]          ; 2EEB ↑Я ?
     RET                       ; 2EED ВВ ?
 
-load_a1_into_b5:
+; Contract · Copy the assembled pair into B5 and clear the pending operator flag.
+commit_pair_and_clear_operator:
     ADD A1                    ; 2EEE +А
     ST B5                     ; 2EEF ↑В
     ST [operator_flag]        ; 2EF0 ↑Я
     RET                       ; 2EF2 ВВ
     .byte $25, $66, $31, $15, $1C ; 2EF3 unclassified
 
+; Contract · Initialize B0 and advance the editor flag state by two.
 load_1_into_b0:
     ADDK 1                    ; 2EF8 +К
     ST B0                     ; 2EF9 ↑В
@@ -1439,7 +1514,8 @@ load_grammar_offset:
     ST [grammar_state]        ; 2F4D ↑Я
     RET                       ; 2F4F ВВ
 
-subtract_b6_from_a2:
+; Contract · Compare A2 with B6 before checking the alternate grammar nibble.
+compare_grammar_positions:
     ADD A2                    ; 2F50 +А
     SUB B6                    ; 2F51 −В
     SUBK 1                    ; 2F52 −К
@@ -1485,6 +1561,7 @@ update_grammar_nibble:
     ST B4                     ; 2F88 ↑В
     RET                       ; 2F89 ВВ
 
+; Contract · Read the tape setting during program output.
 read_tape_setting:
     ADD [tape_read_setting]   ; 2F8A +Я
     CALL select_tape_read     ; 2F8C ПВ
@@ -1496,6 +1573,7 @@ read_last_editor_byte:
     CALL read_editor_byte_and_step ; 2F90 ПВ
     RET                       ; 2F92 ВВ
 
+; Contract · Emit the code and verify the editor boundary before continuing.
 emit_code_and_check_boundary:
     CALL write_editor_code_17 ; 2F93 ПВ
 
@@ -1509,9 +1587,11 @@ emit_code_and_check_boundary:
 .done:
     RET                       ; 2F9D ВВ
 
+; Contract · Preserve the low digit before supplying a tag in the upper half.
 save_byte_for_digit_tag:
     ST A5                     ; 2F9E ↑А
 
+; Contract · Form a $3x byte from A5.L with zero ACC, then write it to the workspace.
 tag_digit_high_nibble:
     ADDK 3                    ; 2F9F +К
     ST.H A5                   ; 2FA0 ↑СА
@@ -1572,6 +1652,7 @@ prepare_long_group_across_banks:
     ST B4                     ; 2FD0 ↑В ?
     JMP .repeat               ; 2FD1 БП ?
 
+; Contract · Copy the active grammar argument before the indirect store.
 copy_translation_argument:
     ADD [translation_argument] ; 2FD3 +Я
     ST A6                     ; 2FD5 ↑А
@@ -1580,20 +1661,24 @@ copy_translation_argument:
 finish_argument_copy:
     RET                       ; 2FD8 ВВ
 
+; Contract · Enter the indirect update with a packed low digit.
 translation_store_low_via_a0:
     ST.L [A0]                 ; 2FD9 ↑М(А)
 
+; Contract · Fetch the indexed workspace byte into A5.
 load_via_a0_into_a5:
     ADD [A0]                  ; 2FDA +(А)
     ST A5                     ; 2FDB ↑А
     ADD A5                    ; 2FDC +А
 
+; Contract · Store the byte before retreating the workspace offset.
 store_and_retreat_offset:
     ST [A0]                   ; 2FDD ↑(А)
     ADD A0                    ; 2FDE +А
     SUBK.ST 1                 ; 2FDF −К↑
     RET                       ; 2FE0 ВВ
 
+; Contract · Preserve BF while fetching the workspace value.
 save_bf_then_read_workspace_byte:
     ST BF                     ; 2FE1 ↑В
     CALL read_workspace_byte  ; 2FE2 ПВ
@@ -1604,7 +1689,8 @@ save_bf_then_read_workspace_byte:
     SUB B3                    ; 2FE9 −В
     RET                       ; 2FEA ВВ
 
-load_be_into_a7:
+; Contract · Prepare A7 and BE for binary-to-packed conversion across banks.
+prepare_decimal_conversion:
     ADD BE                    ; 2FEB +В
     ST A7                     ; 2FEC ↑А
     ADD A5                    ; 2FED +А
@@ -1618,6 +1704,7 @@ load_be_into_a7:
     BANK                      ; 2FF6 УСП
     CALL select_long_digit_group ; 2FF7 ПВ
 
+; Contract · Seed BF with eight for the following operation.
 load_08_into_bf:
     ADDI $08                  ; 2FF9 +С
     ST BF                     ; 2FFB ↑В

@@ -171,6 +171,7 @@ translate_field_nibble:
     CALL advance_pointer_by_digit ; 28D5 ПВ
     JMP route_workspace_scan  ; 28D7 БП
 
+; Contract · Add three to the diagnostic selector and transfer to the lower bank.
 report_and_reset_precision:
     ADDK 3                    ; 28D9 +К
     BANK                      ; 28DA УСП
@@ -216,6 +217,7 @@ set_stack_top:
     ST [pointer_0_low]        ; 2905 ↑Я
     RET                       ; 2907 ВВ
 
+; Contract · Poll the keyboard across banks before consuming the next execution record.
 poll_before_execution:
     CALL poll_keyboard_across_banks ; 2908 ПВ
 
@@ -318,6 +320,7 @@ advance_indirect_pointer:
     CALL increment_pointer    ; 296B ПВ
     RET                       ; 296D ВВ
 
+; Contract · Initialize the copy count to eight before transferring between the indexed cells.
 load_08_into_b0:
     ADDI $08                  ; 296E +С
     ST B0                     ; 2970 ↑В
@@ -376,6 +379,7 @@ prepare_saved_execution_state:
     ADDI $08                  ; 29AD +С
     JMP initialize_execution_window ; 29AF БП
 
+; Contract · Restore B2 from its execution save slot before clearing the scratch fields.
 restore_execution_b2:
     ADD [saved_execution_b2]  ; 29B1 +Я
     ST B2                     ; 29B3 ↑В
@@ -404,13 +408,14 @@ select_dispatch_by_a4:
 route_expression_action:
     DISPATCH $35              ; 29C0 ПК
     .byte lo(compare_a4_with_ten) ; 29C2 dispatch offset
-    .byte lo(dispatch_by_a4)  ; 29C3 dispatch offset
+    .byte lo(dispatch_operand_action) ; 29C3 dispatch offset
     .byte lo(dispatch_current_expression_byte) ; 29C4 dispatch offset
-    .byte lo(compare_0a_with_a4) ; 29C5 dispatch offset
+    .byte lo(test_operand_action_ten) ; 29C5 dispatch offset
 
+; Contract · Enter the selector-nine comparison on page $36.
 dispatch_to_page_36:
     DISPATCH $36              ; 29C6 ПК
-    .byte lo(compare_09_with_a4) ; 29C8 dispatch offset
+    .byte lo(test_operand_action_nine) ; 29C8 dispatch offset
 
 ; Dispatch $2919 index $09
 bias_execution_selector:
@@ -439,9 +444,10 @@ select_save_operand_class:
 route_marked_operand:
     DISPATCH $38              ; 29D2 ПК
     .byte lo(dispatch_marked_operand) ; 29D4 dispatch offset
-    .byte lo(load_a4_into_evaluation_selector) ; 29D5 dispatch offset
+    .byte lo(tag_operand_class) ; 29D5 dispatch offset
     .byte lo(compare_a4_with_02) ; 29D6 dispatch offset
 
+; Contract · Restore the pair at $68 before marking the workspace active.
 pop_pair_with_68:
     ADDI $68                  ; 29D7 +С
     CALL pop_pair             ; 29D9 ПВ
@@ -451,6 +457,7 @@ pop_pair_with_68:
     ST [workspace_flag]       ; 29DF ↑Я
     RET                       ; 29E1 ВВ
 
+; Contract · Advance the pointer whose low byte is at $71 by two.
 add_low_digit_with_52:
     ADDI $52                  ; 29E2 +С
     CALL advance_pointer_by_digit ; 29E4 ПВ
@@ -458,6 +465,7 @@ add_low_digit_with_52:
     CALL store_pair_indirect  ; 29E8 ПВ
     RET                       ; 29EA ВВ
 
+; Contract · Preserve the expression state in BE before copying the record pointer.
 select_expression_record:
     ADD [expression_state]    ; 29EB +Я
     ST BE                     ; 29ED ↑В
@@ -471,6 +479,7 @@ append_expression_record:
     CALL append_pair          ; 29F5 ПВ
     RET                       ; 29F7 ВВ
 
+; Contract · Keep control_flags in A6 for the selector-count comparison.
 compare_selector_count:
     ADD [control_flags]       ; 29F8 +Я
     ST A6                     ; 29FA ↑А
@@ -482,6 +491,7 @@ compare_selector_count:
 ; Focus · Expression mode · Track B6 through the execution tests.
 .org $2A00
 
+; Contract · Save expression_mode in B6 before checking the workspace.
 read_expression_mode_into_b6:
     ADD [expression_mode]     ; 2A00 +Я
     ST B6                     ; 2A02 ↑В
@@ -503,17 +513,18 @@ read_expression_mode_into_b6:
     .byte lo(increment_unless_wrapped) ; 2A15 dispatch offset
     .byte lo(pop_pair_with_76) ; 2A16 dispatch offset
     .byte lo(push_byte_with_selector_count) ; 2A17 dispatch offset
-    .byte lo(fetch_pair_66_into_selector_count) ; 2A18 dispatch offset
+    .byte lo(restore_selector_count) ; 2A18 dispatch offset
     .byte lo(select_next_token_action) ; 2A19 dispatch offset
     .byte lo(select_append_be_and_pair) ; 2A1A dispatch offset
     .byte lo(select_reset_workspace) ; 2A1B dispatch offset
     .byte lo(route_by_current_token) ; 2A1C dispatch offset
-    .byte lo(dispatch_to_page_2d) ; 2A1D dispatch offset
+    .byte lo(resume_record_dispatch) ; 2A1D dispatch offset
     .byte lo(decrement_pointer_with_79) ; 2A1E dispatch offset
-    .byte lo(set_mode_from_current_byte) ; 2A1F dispatch offset
+    .byte lo(test_doubled_count_for_fourteen) ; 2A1F dispatch offset
     .byte lo(select_saved_byte_into_a6) ; 2A20 dispatch offset
     .byte lo(select_current_byte_into_a6) ; 2A21 dispatch offset
 
+; Contract · Use the borrow from subtracting BC to decide whether to clear the sign bit.
 test_bc_w2:
     SUB BC                    ; 2A22 −В
     BW2 .clear_sign_bit       ; 2A23 УП2
@@ -523,9 +534,10 @@ test_bc_w2:
     CALL report_with_editor_switch ; 2A2B ПВ ?
 
 .clear_sign_bit:
-    CALL mask_be_with_7f      ; 2A2D ПВ
+    CALL write_untagged_byte  ; 2A2D ПВ
     RET                       ; 2A2F ВВ
 
+; Contract · Step over a two-byte field through pointer four before continuing.
 begin_advance_pointer_four_by_two:
     CALL advance_pointer_four_by_two ; 2A30 ПВ
 
@@ -550,11 +562,13 @@ load_pair_and_advance_with_c4:
     CALL advance_indirect_pointer ; 2A46 ПВ
     RET                       ; 2A48 ВВ
 
-execution_fetch_pair_66:
+; Contract · Pop the saved control byte into control_flags.
+pop_control_flags:
     CALL pop_stack_byte       ; 2A49 ПВ
     ST [control_flags]        ; 2A4B ↑Я
     RET                       ; 2A4D ВВ
 
+; Contract · Tag BE with $20 before writing through pointer eight.
 tag_pair_for_write:
     ADD BE                    ; 2A4E +В
     ORI $20                   ; 2A4F ∨
@@ -562,6 +576,7 @@ tag_pair_for_write:
 write_to_pair_eight:
     ST B0                     ; 2A51 ↑В
 
+; Contract · Write the byte in B0 through the pair at $76.
 write_pointed_byte_with_76:
     ADDI $76                  ; 2A52 +С
     CALL write_pointed_byte   ; 2A54 ПВ
@@ -573,15 +588,18 @@ set_be_control_bit:
     ORI $40                   ; 2A58 ∨
     JMP write_to_pair_eight   ; 2A5A БП
 
+; Contract · Unpack the control byte and save B7 as execution_mode.
 begin_unpack_expression_flags:
     CALL unpack_expression_flags ; 2A5C ПВ
     ADD B7                    ; 2A5E +В
     ST [execution_mode]       ; 2A5F ↑Я
     RET                       ; 2A61 ВВ
 
+; Contract · Select pointer copy $46 before scanning the execution tag.
 copy_pointer_with_46:
     ADDI $46                  ; 2A62 +С
 
+; Contract · Read the tag through pointer four, advance and retain the low nibble in B7.
 fetch_tag_and_advance:
     CALL copy_pointer         ; 2A64 ПВ
     CALL read_pointer_four    ; 2A66 ПВ
@@ -611,6 +629,7 @@ report_and_set_pointer_four:
     CALL set_pointer_four     ; 2A83 ПВ ?
     RET                       ; 2A85 ВВ ?
 
+; Contract · Combine the cached bit-five field with control_flags for the branch.
 check_combined_bit_five:
     ADD [expression_bit_five] ; 2A86 +Я
     ADD [control_flags]       ; 2A88 +Я
@@ -622,6 +641,7 @@ check_combined_bit_five:
 .done:
     RET                       ; 2A91 ВВ
 
+; Contract · Fetch the execution byte through pointer four and compare with $7F.
 scan_execution_byte:
     CALL load_bf_from_pointer_four ; 2A92 ПВ
     ADDI $7F                  ; 2A94 +С
@@ -647,6 +667,7 @@ scan_execution_byte:
 .done:
     RET                       ; 2AB1 ВВ
 
+; Contract · Restore pointer four and test the pair at $6E for zero.
 execution_pop_pointer_four:
     CALL pop_pointer_four     ; 2AB2 ПВ
     ADDI $6E                  ; 2AB4 +С
@@ -696,6 +717,7 @@ execution_pop_pointer_four:
     CALL check_combined_bit_five ; 2AEE ПВ
     RET                       ; 2AF0 ВВ
 
+; Contract · Combine the saved control flags and selector count.
 update_control_selector:
     ADD [control_flags]       ; 2AF1 +Я
     ADD [selector_count]      ; 2AF3 +Я
@@ -757,6 +779,7 @@ function_lengths:
     .byte $04                 ; 2B44 SIGN
     .byte $06                 ; 2B45 ENTIER
 
+; Contract · Store the incoming value in BB and clear BD before rewinding.
 store_bb_and_clear_bd:
     ST BB                     ; 2B46 ↑В
     ST BD                     ; 2B47 ↑В
@@ -804,11 +827,12 @@ store_bb_and_clear_bd:
     SUBK.ST 1                 ; 2B7D −К↑
     SUB A3                    ; 2B7E −А
     BNW1 .retry_read_pointer_four ; 2B7F УП0
-    CALL mask_be_with_80      ; 2B81 ПВ
+    CALL split_execution_tag_flags ; 2B81 ПВ
     ADDI $80                  ; 2B83 +С
     ST BB                     ; 2B85 ↑В
     RET                       ; 2B86 ВВ
 
+; Contract · Save the incoming byte in B3 and clear B5 before testing for $FF.
 store_b3_and_clear_b5:
     ST B3                     ; 2B87 ↑В
     ST B5                     ; 2B88 ↑В
@@ -888,7 +912,8 @@ rewind_execution_pairs:
     ST.L A3                   ; 2BE4 ↑МА
     RET                       ; 2BE5 ВВ
 
-mask_be_with_80:
+; Contract · Save the high bit of BE in B8 and inspect the $40 flag separately.
+split_execution_tag_flags:
     ADD BE                    ; 2BE6 +В
     ANDI sign_bit             ; 2BE7 ∧
     ST B8                     ; 2BE9 ↑В
@@ -904,6 +929,7 @@ mask_be_with_80:
     CALL copy_pointer_with_46 ; 2BF7 ПВ
     RET                       ; 2BF9 ВВ
 
+; Contract · Read and advance pointer four before the next record operation.
 begin_load_bf_from_pointer_four:
     CALL load_bf_from_pointer_four ; 2BFA ПВ
     CALL advance_pointer_four ; 2BFC ПВ
@@ -914,6 +940,7 @@ begin_load_bf_from_pointer_four:
 .org $2C00
     .byte $26, $3B            ; 2C00 unclassified
 
+; Contract · Stack the saved code and clear its workspace slot.
 push_stacked_code:
     ADD [stacked_code]        ; 2C02 +Я
     CALL push_byte            ; 2C04 ПВ
@@ -925,6 +952,7 @@ push_stacked_code:
     CALL append_pair_from_workspace ; 2C10 ПВ
     JMP append_expression_marker ; 2C12 БП
 
+; Contract · Append the workspace pair and resume through the dispatch table.
 append_workspace_and_resume:
     CALL append_pair_from_workspace ; 2C14 ПВ
 
@@ -940,6 +968,7 @@ repeat_append_byte_at_pointer_nine:
     CALL append_translation_byte ; 2C1B ПВ
     JMP route_workspace_after_append ; 2C1D БП
 
+; Contract · Include the expression state when continuing the append operation.
 execution_add_expression_state:
     ADD [expression_state]    ; 2C1F +Я
     JMP repeat_append_byte_at_pointer_nine ; 2C21 БП
@@ -961,6 +990,7 @@ copy_pointer_nine_to_ten:
     ADDI (9 << 4) | 10        ; 2C2C +С
     CALL copy_pointer         ; 2C2E ПВ
 
+; Contract · Pop pointer four before examining the low byte of pointer ten.
 pop_four_then_read_ten_low:
     CALL pop_pointer_four     ; 2C30 ПВ
     ADD [pointer_10_low]      ; 2C32 +Я
@@ -984,6 +1014,7 @@ append_tagged_expression:
     CALL append_expression_record ; 2C47 ПВ
     JMP route_workspace_after_append ; 2C49 БП
 
+; Contract · Pop the saved code into its workspace slot.
 restore_stacked_code:
     CALL pop_stack_byte       ; 2C4B ПВ
     ST [stacked_code]         ; 2C4D ↑Я
@@ -998,6 +1029,7 @@ retreat_workspace_pointer:
     ORI sign_bit              ; 2C59 ∨
     JMP repeat_append_byte_at_pointer_nine ; 2C5B БП
 
+; Contract · Test readiness before retreating the workspace cursor.
 test_workspace_ready:
     ADD [workspace_ready]     ; 2C5D +Я
     SUBK 1                    ; 2C5F −К
@@ -1007,6 +1039,7 @@ append_expression_marker:
     ADDI $A2                  ; 2C62 +С
     JMP repeat_append_byte_at_pointer_nine ; 2C64 БП
 
+; Contract · Initialize selector_count from ACC and clear workspace_mode.
 reset_workspace_selector:
     ST [selector_count]       ; 2C66 ↑Я
     ST [workspace_mode]       ; 2C68 ↑Я
@@ -1029,11 +1062,12 @@ increment_unless_wrapped:
     CALL report_pointer_across_banks ; 2C7E ПВ ?
     JMP route_workspace_after_append ; 2C80 БП ?
 
+; Contract · Restore the pair at $76 before rewinding execution pointers.
 pop_pair_with_76:
     ADDI $76                  ; 2C82 +С
     CALL pop_pair             ; 2C84 ПВ
     CALL rewind_execution_pairs ; 2C86 ПВ
-    CALL mask_be_with_80      ; 2C88 ПВ
+    CALL split_execution_tag_flags ; 2C88 ПВ
     SUB BA                    ; 2C8A −В
     BW2 .combine_flags        ; 2C8B УП2
     CALL compare_selector_count ; 2C8D ПВ
@@ -1047,12 +1081,14 @@ pop_pair_with_76:
     CALL update_control_selector ; 2C95 ПВ
     JMP .repeat               ; 2C97 БП
 
+; Contract · Save the selector count across the following workspace operation.
 push_byte_with_selector_count:
     ADD [selector_count]      ; 2C99 +Я
     CALL push_byte            ; 2C9B ПВ
     JMP route_workspace_after_append ; 2C9D БП
 
-fetch_pair_66_into_selector_count:
+; Contract · Restore the selector count from the top stack byte.
+restore_selector_count:
     CALL pop_stack_byte       ; 2C9F ПВ
     ST [selector_count]       ; 2CA1 ↑Я
     JMP route_workspace_after_append ; 2CA3 БП
@@ -1066,6 +1102,7 @@ route_by_current_token:
     .byte lo(store_decoded_dimension) ; 2CAC dispatch offset from $2CA7
     .byte lo(prepare_dimension_scan) ; 2CAD dispatch offset from $2CA7
 
+; Contract · Apply pointer copy selector $95 before continuing the record operation.
 copy_pointer_with_95:
     ADDI (9 << 4) | 5         ; 2CAE +С
     CALL copy_pointer         ; 2CB0 ПВ
@@ -1089,13 +1126,15 @@ prepare_dimension_scan:
     CALL set_precision_and_scan ; 2CCD ПВ
     JMP increment_unless_wrapped ; 2CCF БП
 
+; Contract · Decrement the pointer ending at $79 before reading the current byte.
 decrement_pointer_with_79:
     ADDI $79                  ; 2CD1 +С
     CALL decrement_pointer    ; 2CD3 ПВ
     ADD [current_byte]        ; 2CD5 +Я
     JMP repeat_append_byte_at_pointer_nine ; 2CD7 БП
 
-set_mode_from_current_byte:
+; Contract · Use the current byte as the next execution mode.
+test_doubled_count_for_fourteen:
     ADD [current_byte]        ; 2CD9 +Я
     ST [execution_mode]       ; 2CDB ↑Я
     JMP route_workspace_after_append ; 2CDD БП
@@ -1104,9 +1143,10 @@ set_mode_from_current_byte:
 select_next_token_action:
     ADDK 1                    ; 2CDF +К
 
-dispatch_to_page_2d:
+; Contract · Continue at the current-byte dispatch on page $2D.
+resume_record_dispatch:
     DISPATCH $2D              ; 2CE0 ПК
-    .byte lo(dispatch_by_current_byte) ; 2CE2 dispatch offset
+    .byte lo(dispatch_record_operation) ; 2CE2 dispatch offset
     .byte lo(append_byte_with_current_byte) ; 2CE3 dispatch offset
 
 ; Dispatch $2A07 index $11
@@ -1128,11 +1168,12 @@ select_current_byte_into_a6:
 dispatch_to_page_2e:
     DISPATCH $2E              ; 2CE8 ПК
     .byte lo(resume_enable_position_report) ; 2CEA dispatch offset from $2CE8
-    .byte lo(load_current_byte_into_a6) ; 2CEB dispatch offset
+    .byte lo(extract_current_byte_index) ; 2CEB dispatch offset
     .byte lo(load_execution_mode_into_a6) ; 2CEC dispatch offset
     .byte lo(copy_and_reset_workspace) ; 2CED dispatch offset
     .byte lo(save_be_then_append_be_and_pair) ; 2CEE dispatch offset
 
+; Contract · Split control_flags into the $20 and $10 fields and the low selector count.
 unpack_expression_flags:
     ADD [control_flags]       ; 2CEF +Я
     ST A6                     ; 2CF1 ↑А
@@ -1149,7 +1190,8 @@ unpack_expression_flags:
 ; Focus · Execution dispatch · Inspect the current byte before the page transfer.
 .org $2D00
 
-dispatch_by_current_byte:
+; Contract · The current byte selects a record operation, including count changes and field advancement.
+dispatch_record_operation:
     ADD [current_byte]        ; 2D00 +Я
     DISPATCH $2D              ; 2D02 ПК
     .byte lo(append_expression_header) ; 2D04 dispatch offset from $2D02
@@ -1231,6 +1273,7 @@ decrement_execution_count:
     SUBK.ST 1                 ; 2D55 −К↑
     JMP resume_workspace_execution ; 2D56 БП
 
+; Contract · Only a count of one continues through the following selector path.
 compare_selector_count_with_1:
     ADD [selector_count]      ; 2D58 +Я
     SUBK 1                    ; 2D5A −К
@@ -1254,6 +1297,7 @@ dispatch_to_page_2c:
     DISPATCH $2C              ; 2D72 ПК
     .byte lo(pop_four_then_read_ten_low) ; 2D74 dispatch offset
 
+; Contract · Stack the pair ending at $79 before the page $2C dispatch.
 push_pair_with_79:
     ADDI $79                  ; 2D75 +С
     CALL push_pair            ; 2D77 ПВ
@@ -1267,6 +1311,7 @@ restore_pointer_and_write:
     CALL write_pointer_four   ; 2D80 ПВ
     JMP resume_workspace_execution ; 2D82 БП
 
+; Contract · Copy pointers using selector $9A before reading the next field.
 copy_pointer_with_9a:
     ADDI (9 << 4) | 10        ; 2D84 +С
     CALL copy_pointer         ; 2D86 ПВ
@@ -1340,6 +1385,7 @@ fetch_and_store_pointer_low:
     ADD BF                    ; 2DE0 +В
     RET                       ; 2DE1 ВВ
 
+; Contract · A zero cached bit-five field takes the alternate expression path.
 check_expression_class:
     ADD [expression_bit_five] ; 2DE2 +Я
     XORI $00                  ; 2DE4 ДС
@@ -1354,6 +1400,7 @@ mark_execution_control:
     JMP resume_workspace_execution ; 2DF0 БП
     .byte $23, $24, $2F, $1A  ; 2DF2 unclassified
 
+; Contract · Append the current byte before the next field.
 append_byte_with_current_byte:
     ADD [current_byte]        ; 2DF6 +Я
 
@@ -1373,6 +1420,7 @@ check_pointer_flag:
     DISPATCH $28              ; 2E05 ПК
     .byte lo(report_and_reset_precision) ; 2E07 dispatch offset
 
+; Contract · Use ACC as the expression record byte in BE and append the record.
 save_be_then_append_be_and_pair:
     ST BE                     ; 2E08 ↑В
     CALL append_expression_record ; 2E09 ПВ
@@ -1397,6 +1445,7 @@ save_be_then_append_be_and_pair:
     ADDI (9 << 4) | 14        ; 2E29 +С
     CALL copy_pointer         ; 2E2B ПВ
 
+; Contract · Read through the pair at $74 and keep the result in BE.
 read_pointed_byte_with_74:
     ADDI $74                  ; 2E2D +С
     CALL read_pointed_byte    ; 2E2F ПВ
@@ -1407,7 +1456,7 @@ read_pointed_byte_with_74:
     BW2 .add_current_byte     ; 2E37 УП2
     ADDI $47                  ; 2E39 +С
     CALL advance_indirect_pointer ; 2E3B ПВ
-    CALL mask_be_with_80      ; 2E3D ПВ
+    CALL split_execution_tag_flags ; 2E3D ПВ
     ADD BE                    ; 2E3F +В
     ST B2                     ; 2E40 ↑В
     ADDI (6 << 4) | 5         ; 2E41 +С
@@ -1441,6 +1490,7 @@ compare_pointer_3_low_with_01:
     JMP check_pointer_flag    ; 2E69 БП
     .byte $38                 ; 2E6B unclassified
 
+; Contract · Compare B2 with the zero marker $40 across banks.
 check_zero_exponent_code:
     BANK                      ; 2E6C УСП
     CALL compare_b2_with_40   ; 2E6D ПВ
@@ -1497,6 +1547,7 @@ copy_and_reset_workspace:
     ST BA                     ; 2EA8 ↑В
     ST [$3E]                  ; 2EA9 ↑Я
 
+; Contract · Apply pointer copy selector $96 before the following workspace read.
 copy_pointer_with_96:
     ADDI (9 << 4) | 6         ; 2EAB +С
     CALL copy_pointer         ; 2EAD ПВ
@@ -1521,6 +1572,7 @@ copy_pointer_with_96:
     .byte lo(load_80_into_b8) ; 2EC3 dispatch offset
     .byte lo(compare_bb_with_1_and_dispatch) ; 2EC4 dispatch offset
 
+; Contract · Preserve execution_mode in A6 while examining the current byte.
 load_execution_mode_into_a6:
     ADD [execution_mode]      ; 2EC5 +Я
     ST A6                     ; 2EC7 ↑А
@@ -1539,7 +1591,8 @@ load_execution_mode_into_a6:
     CALL extract_tagged_class ; 2EDC ПВ
     JMP resume_workspace_routing ; 2EDE БП
 
-load_current_byte_into_a6:
+; Contract · Keep the full current byte in A6 before extracting its low nibble.
+extract_current_byte_index:
     ADD [current_byte]        ; 2EE0 +Я
     ST A6                     ; 2EE2 ↑А
     ADD A6                    ; 2EE3 +А
@@ -1568,6 +1621,7 @@ enable_workspace_routing:
 ; Focus · Operand flags · Compare the high bit before selecting a continuation.
 .org $2F00
 
+; Contract · A byte equal to $80 takes the control-bit-six continuation.
 compare_be_with_80:
     ADD BE                    ; 2F00 +В
     XORI $80                  ; 2F01 ДС
@@ -1760,6 +1814,7 @@ resume_test_control_bit_seven:
     BW1 append_byte_with_b2   ; 2FE8 УП1 ?
     JMP check_tagged_class    ; 2FEA БП ?
 
+; Contract · Compare B8 with one before deciding whether to append B2.
 compare_b8_with_1:
     ADD B8                    ; 2FEC +В
     SUBK 1                    ; 2FED −К
@@ -1798,6 +1853,7 @@ commit_execution_control:
     ADD [control_flags]       ; 3008 +Я
     ST [control_flags]        ; 300A ↑Я
 
+; Contract · Use the result of the BB mode test for page $2C dispatch.
 compare_bb_with_1_and_dispatch:
     CALL compare_bb_with_1    ; 300C ПВ
     DISPATCH $2C              ; 300E ПК
@@ -1816,6 +1872,7 @@ check_saved_pair:
     .byte $87, $20, $07, $2C, $26, $23 ; 301B unclassified
     .byte $07, $25, $51, $2F, $41 ; 3021 unclassified
 
+; Contract · Save ACC in B2 before checking the high byte of pointer four.
 test_pointer_four:
     ST B2                     ; 3026 ↑В
     ADD [pointer_4_high]      ; 3027 +Я
@@ -1834,6 +1891,7 @@ test_pointer_four:
     SUBK 1                    ; 303E −К
     BW2 compare_bb_with_1_and_dispatch ; 303F УП2
 
+; Contract · Set the top bit in B8 before the mode comparison.
 load_80_into_b8:
     ADDI $80                  ; 3041 +С
     ST B8                     ; 3043 ↑В
@@ -1881,6 +1939,7 @@ mask_be_with_10:
 copy_pointer_eleven_to_nine:
     CALL begin_unpack_expression_flags ; 3072 ПВ
 
+; Contract · Apply pointer copy selector $B9 before selecting the next pair.
 copy_pointer_with_b9:
     ADDI (11 << 4) | 9        ; 3074 +С
     CALL copy_pointer         ; 3076 ПВ
@@ -1902,6 +1961,7 @@ restore_array_pointers:
     CALL copy_pointer         ; 309C ПВ
     JMP return_to_workspace_dispatch ; 309E БП
 
+; Contract · The comparison with one gates the combination of mode and tag.
 compare_bb_with_1:
     ADD BB                    ; 30A0 +В
     SUBK 1                    ; 30A1 −К
@@ -1921,7 +1981,8 @@ compare_bb_with_1:
     RET                       ; 30B6 ВВ
     .byte $38, $38            ; 30B7 unclassified
 
-mask_be_with_7f:
+; Contract · Clear the high bit in BE and write the remaining seven bits through pointer eight.
+write_untagged_byte:
     ADD BE                    ; 30B9 +В
     ANDI magnitude_mask       ; 30BA ∧
     ST BE                     ; 30BC ↑В
@@ -1958,6 +2019,7 @@ save_low_control_nibble:
     CALL store_bb_and_clear_bd ; 30EE ПВ
     RET                       ; 30F0 ВВ
 
+; Contract · Extract the upper nibble of tagged_code before testing its class.
 extract_tagged_class:
     ADD [tagged_code]         ; 30F1 +Я
     ANDI high_nibble_mask     ; 30F3 ∧
@@ -1980,7 +2042,7 @@ test_b8_then_b6:
     ADD [expression_flag_a]   ; 3106 +Я
     XORI $00                  ; 3108 ДС
     BW1 .copy_selector_pair   ; 310A УП1
-    CALL mask_be_with_7f      ; 310C ПВ
+    CALL write_untagged_byte  ; 310C ПВ
     DISPATCH $30              ; 310E ПК
     .byte lo(compare_bb_with_1_and_dispatch) ; 3110 dispatch offset
 
@@ -2084,7 +2146,7 @@ check_selector_count:
     CALL advance_pointer_four_by_two ; 314E ПВ
 
 strip_selector_tag:
-    CALL mask_be_with_7f      ; 3150 ПВ
+    CALL write_untagged_byte  ; 3150 ПВ
     ADD B7                    ; 3152 +В
     XORI $09                  ; 3153 ДС
     BW1 clear_control_class   ; 3155 УП1
@@ -2102,7 +2164,7 @@ test_flag_before_bias:
     BW1 add_11_via_ladder     ; 3163 УП1
 
 repeat_mask_be_with_7f:
-    CALL mask_be_with_7f      ; 3165 ПВ
+    CALL write_untagged_byte  ; 3165 ПВ
     JMP route_selector_copy   ; 3167 БП
 
 ; Observed from $2E8C. See a-diagnostic-7.
@@ -2223,6 +2285,7 @@ route_selector_transfer:
     DISPATCH $30              ; 31EE ПК
     .byte lo(copy_pointer_with_b9) ; 31F0 dispatch offset
 
+; Contract · Read control bit four across banks before writing the expression mode.
 write_expression_mode:
     BANK                      ; 31F1 УСП
     CALL mask_control_bit_four ; 31F2 ПВ

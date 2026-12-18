@@ -64,7 +64,7 @@ begin_scan_to_separator:
 write_tape_variables:
     ADD [$42]                 ; 3677 +Я ?
     CALL translation_store_expression_cell ; 3679 ПВ ?
-    CALL translation_subtract_1 ; 367B ПВ ?
+    CALL reduce_pending_value ; 367B ПВ ?
     ADD A1                    ; 367D +А ?
     ST [workspace_offset]     ; 367E ↑Я ?
     BANK                      ; 3680 УСП ?

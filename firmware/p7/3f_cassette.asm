@@ -109,7 +109,7 @@ check_load_position:
 write_program_image:
     ADD [program_output_setting] ; 3F7E +Я
     ST [expression_cell]      ; 3F80 ↑Я
-    CALL translation_subtract_1 ; 3F82 ПВ
+    CALL reduce_pending_value ; 3F82 ПВ
     CALL previous_byte_across_banks ; 3F84 ПВ
     ADD A5                    ; 3F86 +А
     XORI $1C                  ; 3F87 ДС

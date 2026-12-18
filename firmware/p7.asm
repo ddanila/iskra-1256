@@ -47,7 +47,7 @@
 .equ rom_read_binary_pair, $23A5
 .equ rom_begin_read_workspace_byte, $28F6
 .equ rom_read_editor_byte_and_step, $2BEB
-.equ rom_load_b2_into_b3, $2CCA
+.equ rom_extract_grammar_count, $2CCA
 .equ rom_add_1_into_b2, $2E3C
 .equ rom_copy_translation_argument, $2FD3
 .equ rom_fetch_buffer_byte, $30C2
@@ -392,17 +392,17 @@ decrement_format_count:
 .org $2251
 ; hypothesis · Choose fixed or exponential formatting
 select_numeric_format:
-    CALL13   rom_prepare_math_copy & $1FFF  ; 2251 ПВ
-    CALL13   rom_load_b2_into_b3 & $1FFF    ; 2253 ПВ
-    ADD      [pending_lines]                ; 2255 +Я
-    ST       B5                             ; 2257 ↑В
-    ADD.H    A4                             ; 2258 +СА
-    ANDI     $02                            ; 2259 ∧
-    BW1      format_fixed_point             ; 225B УП1
-    ADDK     1                              ; 225D +К
-    ST       B2                             ; 225E ↑В
-    CALL13   rom_add_1_into_b2 & $1FFF      ; 225F ПВ
-    JMP      advance_variable               ; 2261 БП
+    CALL13   rom_prepare_math_copy & $1FFF      ; 2251 ПВ
+    CALL13   rom_extract_grammar_count & $1FFF  ; 2253 ПВ
+    ADD      [pending_lines]                    ; 2255 +Я
+    ST       B5                                 ; 2257 ↑В
+    ADD.H    A4                                 ; 2258 +СА
+    ANDI     $02                                ; 2259 ∧
+    BW1      format_fixed_point                 ; 225B УП1
+    ADDK     1                                  ; 225D +К
+    ST       B2                                 ; 225E ↑В
+    CALL13   rom_add_1_into_b2 & $1FFF          ; 225F ПВ
+    JMP      advance_variable                   ; 2261 БП
 
 .org $2263
 ; hypothesis · Read the input descriptor into A2

@@ -77,15 +77,18 @@ load_grammar_position:
 ; Infix operators · $25FD reads the spelling at +3 and reaches the token at +5 on a match.
 ; In the grouped probes $2C2B writes the token to $0FFB. The last field's role is open.
 .scope
-.equ record_size, 7
+; Each invocation emits exactly one record. Keep the final byte explicit until decoded.
+.macro infix spelling, token, trailer
+    .byte 7, $0E, $69, spelling, $80, token, trailer
+.endmacro
 .equ plus_token, $14
 .equ minus_token, $15
 .equ times_token, $16
 .equ divide_token, $17
-    .byte record_size, $0E, $69, $2B, $80, plus_token, $AC ; 2530 lookup +
-    .byte record_size, $0E, $69, $2D, $80, minus_token, $AB ; 2537 lookup -
-    .byte record_size, $0E, $69, $2A, $80, times_token, $AA ; 253E lookup *
-    .byte record_size, $0E, $69, $2F, $80, divide_token, $A9 ; 2545 lookup /
+    infix $2B, plus_token, $AC ; 2530 lookup +
+    infix $2D, minus_token, $AB ; 2537 lookup -
+    infix $2A, times_token, $AA ; 253E lookup *
+    infix $2F, divide_token, $A9 ; 2545 lookup /
 .endscope
     .byte $06, $14, $07, $5E ; 254C lookup
     .byte $80, $18, $C1, $07, $0F, $53, $CF, $E7 ; 2550 lookup

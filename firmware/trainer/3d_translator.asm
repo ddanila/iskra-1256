@@ -539,7 +539,7 @@ check_expression_marker:
     XORI $DA                  ; 3F25 ДС
     BNW1 route_final_expression ; 3F27 УП0
     DISPATCH $36              ; 3F29 ПК
-    .byte lo(add_low_digit_with_23) ; 3F2B dispatch offset from $3F29
+    .byte lo(advance_pointer_two_by_three) ; 3F2B dispatch offset from $3F29
 
 ; Observed from $3DED. See a-diagnostic-5.
 evaluate_previous_sign:
@@ -569,7 +569,7 @@ begin_copy_pointer_three_to_eight:
 
 ; Dispatch $3CC5 index $00
 pop_stack_pointer:
-    CALL execution_fetch_pair_66 ; 3F4D ПВ
+    CALL pop_control_flags    ; 3F4D ПВ
     ADDI $74                  ; 3F4F +С
     CALL pop_pair             ; 3F51 ПВ
     CALL pop_pair_with_72     ; 3F53 ПВ
@@ -577,7 +577,7 @@ pop_stack_pointer:
     ADD [expression_mode]     ; 3F57 +Я
     XORI $00                  ; 3F59 ДС
     BW1 .check_zero_exponent ; 3F5B УП1
-    CALL mask_control_flags_with_0f ; 3F5D ПВ
+    CALL extract_selector_count ; 3F5D ПВ
 
 .check_zero_exponent:
     CALL check_zero_exponent_code ; 3F5F ПВ
