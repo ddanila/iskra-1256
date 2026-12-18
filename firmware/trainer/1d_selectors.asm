@@ -103,19 +103,19 @@ read_translation_table_8:
     TABLE                     ; 1E5E ТАБ
     RET                       ; 1E5F ВВ
     .byte $48, $A9, $A2, $08  ; 1E60 lookup
-    .byte $9D                 ; 1E64 unclassified
+    .byte $9D                  ; 1E64 lookup via $1E5E
     .byte $81, $08, $69, $82, $58, $B5 ; 1E65 lookup
     .byte $C7                 ; 1E6B lookup via $1E5E
     .byte $A2, $81, $92, $03, $28, $B5 ; 1E6C lookup
-    .byte $C0                 ; 1E72 unclassified
+    .byte $C0                  ; 1E72 lookup via $1E5E
     .byte $A2, $91            ; 1E73 lookup
-    .byte $83                 ; 1E75 unclassified
+    .byte $83                  ; 1E75 lookup via $1E5E
     .byte $08                 ; 1E76 lookup
-    .byte $37                 ; 1E77 unclassified
+    .byte $37                  ; 1E77 lookup via $1E5E
     .byte $91                 ; 1E78 lookup
-    .byte $03                 ; 1E79 unclassified
+    .byte $03                  ; 1E79 lookup via $1E5E
     .byte $29, $B5            ; 1E7A lookup
-    .byte $C1                 ; 1E7C unclassified
+    .byte $C1                  ; 1E7C lookup via $1E5E
     .byte $81, $49, $A9, $A2, $B4 ; 1E7D lookup
     .byte $07                 ; 1E82 lookup via $1E5E
     .byte $08                 ; 1E83 lookup
@@ -125,8 +125,22 @@ read_translation_table_8:
     .byte $81, $80, $45, $46, $A9, $A2, $B4, $07 ; 1E87 lookup
     .byte $08, $F2, $B4, $08, $2E, $B5, $C4, $B4 ; 1E8F lookup
     .byte $07, $09, $26, $B4, $08, $82 ; 1E97 lookup
-    .byte $89, $83, $08, $A8, $90, $01, $81, $21 ; 1E9D unclassified
-    .byte $84, $8A, $82, $3B, $81, $01, $78, $82 ; 1EA5 unclassified
+    .byte $89                  ; 1E9D lookup via $1E5E
+    .byte $83                  ; 1E9E lookup via $1E5E
+    .byte $08                  ; 1E9F lookup via $1E5E
+    .byte $A8                  ; 1EA0 lookup via $1E5E
+    .byte $90                  ; 1EA1 lookup via $1E5E
+    .byte $01                  ; 1EA2 lookup via $1E5E
+    .byte $81                  ; 1EA3 lookup via $1E5E
+    .byte $21                  ; 1EA4 lookup via $1E5E
+    .byte $84                  ; 1EA5 lookup via $1E5E
+    .byte $8A                  ; 1EA6 lookup via $1E5E
+    .byte $82                  ; 1EA7 lookup via $1E5E
+    .byte $3B                  ; 1EA8 lookup via $1E5E
+    .byte $81                  ; 1EA9 lookup via $1E5E
+    .byte $01                  ; 1EAA lookup via $1E5E
+    .byte $78                  ; 1EAB lookup via $1E5E
+    .byte $82                  ; 1EAC lookup via $1E5E
     .byte $83, $3B, $81, $01, $7D, $84, $82, $08 ; 1EAD lookup
     .byte $C6, $B6, $0F, $B2, $00, $82, $08, $C6 ; 1EB5 lookup
     .byte $B6, $02, $91, $82, $B2, $00, $B8, $07 ; 1EBD lookup

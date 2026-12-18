@@ -596,5 +596,6 @@ firmware-search:
 	$(PYTHON) -m tools.firmware_search --seed $(FIRMWARE_SEED) --count $(FIRMWARE_COUNT) --jobs $(CIRCUIT_JOBS)
 firmware-audit-verify:
 	$(PYTHON) -m tools.firmware_audit --jobs $(CIRCUIT_JOBS)
+	node tools/check-audit.mjs
 firmware-audit-report: firmware-audit-verify
 	@echo "See build/firmware-audit/{p7,trainer}/report.md"

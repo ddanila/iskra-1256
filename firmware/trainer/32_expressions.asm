@@ -498,19 +498,38 @@ scan_expression_tokens:
     ADD BF                    ; 3427 +В
     ADDI $40                  ; 3428 +С
     DISPATCH $34              ; 342A ПК
-    .byte $36, $44, $15       ; 342C unclassified
+    .byte lo(save_format_repeat) ; 342C dispatch offset via $342A
+    .byte lo(test_format_repeat) ; 342D dispatch offset via $342A
+    .byte $15                  ; 342E unclassified
     .byte lo(prepare_pointer_with_cr) ; 342F dispatch offset
     .byte lo(save_a6_and_reset_page_with_4c) ; 3430 dispatch offset
     .byte lo(load_1_into_translation_flag) ; 3431 dispatch offset
     .byte lo(initialize_expression_limit) ; 3432 dispatch offset
     .byte lo(prepare_expression_input) ; 3433 dispatch offset from $342A
-    .byte $80                 ; 3434 unclassified
+    .byte lo(consume_hollerith_field) ; 3434 dispatch offset via $342A
     .byte lo(reset_output_fields) ; 3435 dispatch offset from $342A
-    .byte $23, $49, $14, $D0, $23 ; 3436 unclassified
-    .byte $2A, $00, $A2, $23, $A2, $00, $49, $2F ; 343B unclassified
-    .byte $15, $24, $49, $58, $24, $49, $20, $00 ; 3443 unclassified
-    .byte $2D, $15, $23, $A2, $00, $A2, $00, $2A ; 344B unclassified
-    .byte $2F, $15            ; 3453 unclassified
+
+; Audit · format-repeat
+save_format_repeat:
+    ADDI $49                   ; 3436 +С
+    CALL consume_pointed_byte  ; 3438 ПВ
+    ADDI $2A                   ; 343A +С
+    CALL copy_pointer          ; 343C ПВ
+    ADDI $A2                   ; 343E +С
+    CALL retreat_pointer_by_digit ; 3440 ПВ
+    JMP scan_expression_tokens ; 3442 БП
+
+; Audit · format-repeat
+test_format_repeat:
+    ADD [format_repeat_count]  ; 3444 +Я
+    SUBK.ST 1                  ; 3446 −К↑
+    ADD [format_repeat_count]  ; 3447 +Я
+    XORI $00                   ; 3449 ДС
+    BW1 scan_expression_tokens ; 344B УП1
+    ADDI $A2                   ; 344D +С
+    CALL copy_pointer          ; 344F ПВ
+    CALL advance_pointer_two_twice ; 3451 ПВ
+    JMP scan_expression_tokens ; 3453 БП
 
 ; Dispatch $342A index $03
 prepare_pointer_with_cr:
@@ -551,9 +570,23 @@ read_expression_device:
     SUBK 1                    ; 347B −К
     BW2 read_expression_device ; 347C УП2
     JMP scan_expression_tokens ; 347E БП
-    .byte $14, $CE, $16, $FB, $8F, $01, $38, $24 ; 3480 unclassified
-    .byte $48, $58, $24, $48, $68, $2E, $82, $2F ; 3488 unclassified
-    .byte $15                 ; 3490 unclassified
+
+; Audit · format-hollerith
+consume_hollerith_field:
+    CALL consume_first_field_byte ; 3480 ПВ
+
+; Audit · format-hollerith
+copy_hollerith_character:
+    CALL begin_load_bf_from_pointer_two ; 3482 ПВ
+    ADD BF                     ; 3484 +В
+    CALL begin_device_read     ; 3485 ПВ
+    ADD [expression_count]     ; 3487 +Я
+    SUBK.ST 1                  ; 3489 −К↑
+    ADD [expression_count]     ; 348A +Я
+    SUBK 1                     ; 348C −К
+    BW2 copy_hollerith_character ; 348D УП2
+    JMP scan_expression_tokens ; 348F БП
+
 
 ; Observed from $342A. See f-format-2.
 reset_output_fields:

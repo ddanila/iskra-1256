@@ -136,8 +136,8 @@ resume_dispatch_to_page_08:
     .byte lo(adjust_unsigned_exponent) ; 067E dispatch offset
 
 route_arithmetic_tail:
-    DISPATCH $08              ; 067F ПК ?
-    .byte $B3                 ; 0681 unclassified
+    DISPATCH $08              ; 067F ПК · format-overflow
+    .byte lo(route_arithmetic_error) ; 0681 dispatch offset via $067F
 
 dispatch_to_page_03:
     DISPATCH $03              ; 0682 ПК

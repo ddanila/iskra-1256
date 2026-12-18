@@ -142,3 +142,4 @@
 .equ editor_diagnostic_base, $13
 .equ poll_diagnostic_base, $15
 .equ selector_diagnostic_base, $2A
+.equ format_repeat_count, $49

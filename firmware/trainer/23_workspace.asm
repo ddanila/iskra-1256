@@ -508,13 +508,23 @@ store_tag_by_low_nibble:
 dispatch_current_byte_value:
     ADD [current_byte]        ; 251F +Я
     DISPATCH $25              ; 2521 ПК
-    .byte $26, $3C            ; 2523 unclassified
+    .byte $26                  ; 2523 unclassified
+    .byte lo(decrement_format_index) ; 2524 dispatch offset via $2521
     .byte lo(form_biased_byte_index) ; 2525 dispatch offset
     .byte $31, $0C, $A5, $28, $2E, $2E, $2F, $29 ; 2526 unclassified
     .byte $31, $0C, $00, $CA, $25, $41, $31, $0D ; 252E unclassified
-    .byte $4B, $31, $12, $BB, $2F, $29, $24, $43 ; 2536 unclassified
-    .byte $58, $24, $43, $68, $2E, $0F, $6C, $25 ; 253E unclassified
-    .byte $35, $2F, $0C       ; 2546 unclassified
+    .byte $4B, $31, $12, $BB, $2F, $29 ; 2536 unclassified
+
+; Audit · format-hollerith
+decrement_format_index:
+    ADD [workspace_index]      ; 253C +Я
+    SUBK.ST 1                  ; 253E −К↑
+    ADD [workspace_index]      ; 253F +Я
+    SUBK 1                     ; 2541 −К
+    BW2 resume_workspace_scan  ; 2542 УП2
+    ADDK 1                     ; 2544 +К
+    ST [workspace_mode]        ; 2545 ↑Я
+    JMP enable_workspace_flag  ; 2547 БП
 
 ; Dispatch $2521 index $02
 form_biased_byte_index:

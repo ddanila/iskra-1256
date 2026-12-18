@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from . import circuit_library as circuit
 from .console import encode
 from .firmware_trace import OUT as TRACES
-from .trainer_cases import candidates
+from .trainer_cases import Case, candidates
 from .trainer_coverage import fixed
 
 OUT = Path("build/firmware-audit")
@@ -124,8 +124,7 @@ def generate(image, seed, count):
                 image=image, id=f"trainer-{i}", contacts=keys, ramKiB=rng.choice([4, 8])
             )
         return
-    programs = json.loads(Path("build/browser/machine.json").read_text())["programs"]
-    samples = [p for p in programs if len(p["contacts"]) < 450 and not p.get("rally")]
+    samples = None
     commands = [
         "ЛИСТ",
         "СЧЕТ",
@@ -153,6 +152,15 @@ def generate(image, seed, count):
                 else ["4d", f"{i % 100:02x}", "51"]
             )
         elif i % 3 == 0:
+            if samples is None:
+                programs = json.loads(Path("build/browser/machine.json").read_text())[
+                    "programs"
+                ]
+                samples = [
+                    p
+                    for p in programs
+                    if len(p["contacts"]) < 450 and not p.get("rally")
+                ]
             p = rng.choice(samples)
             keys = p["contacts"].copy()
             adc = bool(p.get("adc"))
@@ -303,6 +311,35 @@ def trap(code, statement):
     )
 
 
+def trainer_probes():
+    for name, body in [
+        ("hollerith", "WRITE(7,1)\n1FORMAT(5HHELLO)"),
+        ("overflow", "A=1.E63*10."),
+        ("pause", "PAUSE 1"),
+        ("read", "READ(7,1)A\n1FORMAT(F8.2)"),
+        ("array", "DIMENSION A(1024)"),
+        ("array-limit", "DIMENSION A(4096)\nA(4096)=42."),
+        ("array-index", "DIMENSION A(10)\nA(0)=3."),
+        ("array-fraction", "DIMENSION A(5)\nA(1.2)=1."),
+        ("repeat", "WRITE(7,1)\n1FORMAT(2(5HHELLO))"),
+        ("spacing", "WRITE(7,1)\n1FORMAT(1X,3HABC,/,4X,3HDEF)"),
+        ("nested-format", "WRITE(7,1)1,2,3\n1FORMAT(3(2X,I4))"),
+        ("print-text", "WRITE(6,1)\n1FORMAT(5HHELLO)"),
+        ("field-width", "WRITE(7,1)1234.5\n1FORMAT(F3.1)"),
+        ("negative", "WRITE(7,1)-12.3\n1FORMAT(E6.1)"),
+        ("missing-format", "WRITE(7,3)A"),
+        ("out-of-range", "A=1.0E-65"),
+        ("large-number", "A=9999999999999999999999999999999"),
+        ("integer", "INTEGER A\nA=9999999*9999999"),
+        ("equivalence", "DIMENSION A(10)\nEQUIVALENCE(A(1),B)\nB=3."),
+        ("implicit", "IMPLICIT INTEGER(A-Z)\nA=1"),
+    ]:
+        case = Case(name, "f", "PROGRAM\n" + body + "\nSTOP\nEND")
+        yield dict(
+            image="trainer", id="format-" + name, contacts=case.stream(), ramKiB=4
+        )
+
+
 def prepare(image, jobs):
     data = json.loads((OUT / (image + "-search.json")).read_text())
     # The circuit model only implements the standard and 8 KiB configurations.
@@ -310,6 +347,8 @@ def prepare(image, jobs):
     runs = [dict(r, ramKiB=min(8, r["ramKiB"])) for r in data["runs"]]
     if image == "p7":
         runs = [trap(1, "1"), trap(25, "1/0=>А00"), trap(28, "(0-1)SQR=>А00")] + runs
+    else:
+        runs.extend(trainer_probes())
     with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
         seen = set()
         for _, events in baseline(image, pool):

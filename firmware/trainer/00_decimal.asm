@@ -58,7 +58,9 @@ finish_shifted_digit_pair:
     .byte $4E                 ; 0046 diagnostic 0116
 power_diagnostic_codes:
     .byte $4D, $4C            ; 0047 literal 0115, computed 0114
-    .byte $4C, $4F, $53, $2E, $53 ; 0049 unclassified
+    .byte $4C                  ; 0049 unclassified
+    .byte $4F                  ; 004A lookup via $0059
+    .byte $53, $2E, $53        ; 004B unclassified
 
 ; ALGOL integer powers, docs/w2.md. High A3 distinguishes the two zero probes.
 select_power_diagnostic:
