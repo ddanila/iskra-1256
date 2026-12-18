@@ -12,6 +12,7 @@ from multiprocessing import get_context
 from pathlib import Path
 
 from . import recovery
+from .completion import PROGRAMS, jumps, validate_message
 from .assembler import SIZE, isa
 from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, verify
 from .trainer_coverage import next_byte
@@ -287,27 +288,10 @@ def audit(image, pool, discoveries):
     for run, events, digest in bounded(pool, verify, discoveries):
         if digest != run["sha256"] or run["image"] != image or run["id"] in m.runs:
             raise ValueError(run["id"])
-        if run["id"] == "trap-1":
-            validate_message(events)
+        if run["id"] == "trap-1" or run["id"] in PROGRAMS:
+            validate_message(run["id"], events)
         m.add(run, events)
     return report(image, m, mask, old, discoveries)
-
-
-def validate_message(events):
-    edges = [
-        (0x181D, 0x1827),
-        (0x1828, 0x182E),
-        (0x182E, 0x1A3A),
-        (0x1A3C, 0x52D),
-        (0x1A3E, 0x536),
-        (0x1A40, 0x54B),
-        (0x1A44, 0x1830),
-    ]
-    reads = {e[2] for e in events if e[:2] == ("T", 0x548)}
-    if reads != set(range(0x50A, 0x512)) or any(
-        ("E", a, b) not in events for a, b in edges
-    ):
-        raise ValueError("F01 message selection changed")
 
 
 def main():
@@ -322,6 +306,11 @@ def main():
         "trap-1" not in {r["id"] for r in corpus["p7"]} or not corpus["trainer"]
     ):
         raise ValueError("incomplete audit corpus")
+    if not args.baseline:
+        recorded = {r["id"]: r for r in corpus["p7"]}
+        for run in jumps():
+            if not run.items() <= recorded.get(run["id"], {}).items():
+                raise ValueError(f"missing or changed contacts for {run['id']}")
     circuit.FOLDER.mkdir(exist_ok=True, parents=True)
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
         for image in IMAGES:

@@ -10,13 +10,13 @@ The older machine-code lab and trainer panel retain their original corpora.
 | Image and sessions | Starts | Operands | Table reads | Distinct bytes | Unseen | Coverage |
 |---|---:|---:|---:|---:|---:|---:|
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
-| П7 audit, 241 | 7,727 | 3,466 | 2,552 | 13,744 | 2,640 | 83.89% |
+| П7 audit, 244 | 7,740 | 3,476 | 2,555 | 13,770 | 2,614 | 84.05% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
 | Trainer audit, 624 | 6,767 | 4,093 | 3,909 | 14,769 | 1,615 | 90.14% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 489 and 125 distinct bytes. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 203 and 151 still have a
+added 515 and 125 distinct bytes. The 90% and 95% exploration targets
+remain open. Of the visited conditional sites, 202 and 151 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -30,9 +30,67 @@ were reached. Twelve experimental bytes remain unseen. All 57 missing
 bytes remain guarded. The two CPU models share the image, so agreement
 cannot recover the historical values of missing bits.
 
-## Reproduce the completion message
+## Reproduce both jump messages
 
-From a cold П7 machine with 4 KiB, enter these lines separately.
+The [programming instructions](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§§5.6.3 and 5.6.6 (scans 30–31) describe start-stop execution. The
+machine reports whether it took each jump. From a cold 4 KiB П7, enter
+each line with ПУСК. The first two lines store a jump and a valid target.
+
+```text
+#1=2ПЕРЕХ М01
+#М01
+СЧЕТ 1 СТОП
+```
+
+The display shows **НЕ ВЫПОЛНЕН**, then statement 2. Repeat from reset
+with just the 2 in the comparison changed to 1. The display shows
+**ВЫПОЛНЕН** and skips the label. Select **Replay both jumps** on the
+[DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit) to
+compare the two 18-contact recordings.
+
+| Recording | Retirements | B4 at $1827 | W2 after SUB | Call | Reads by $0548 |
+|---|---:|---:|---:|---|---|
+| jump-skipped | 72,358 | 1 | 0 | $182A → $1A45 | $0507–0511 |
+| jump-taken | 69,103 | 0 | 1 | $182E → $1A3A | $050A–0511 |
+| jump-short | 67,397 | 1 | 0 | $182A → $1A45 | $0507–0511 |
+
+1. In both paired traces, $1510 last writes B4. A3 is $23 and A4 is
+   $91 at [the selector](../firmware/p7/18_input.asm). Dispatch at
+   $181D uses slot $1820 and enters $1827 with ACC zero.
+2. Subtracting 1 borrows. BW2 at $1828 falls through to $182A.
+   [The routine at $1A45](../firmware/p7/1a_prompts_math.asm) calls
+   $0540, then $052C for 3 + 1 + 7 characters and $0537 for offset 7.
+   Subtracting zero sets W2 and selects $182E instead. Its routine
+   enters $052D for 1 + 7 characters and $0536 for offset 3 + 7.
+3. Both paths use [the copier at $054B](../firmware/p7/03_editor.asm)
+   and emit via $0762. The longer path returns at $1A4F to $182C and
+   jumps to $1830. The shorter path returns at $1A44 directly to $1830.
+   The paired calls advance the stack slot from 3 to 4 and restore 3.
+
+Removing the label line and the start number gives a 12-contact example.
+The false condition skips the jump, so the target can be absent.
+
+```text
+#1=2ПЕРЕХ М01
+СЧЕТ СТОП
+```
+
+Run `make firmware-completion` for all three native checks. They use the
+fast C core and verify the display, selector state, stack, transfers and
+ordered reads. The [audit corpus](../firmware/audit-runs.json) includes
+the circuit-checked contacts and digests. The pair adds 18 observed bytes,
+including eight instruction starts, seven operands and the three-byte
+prefix `НЕ `. Omitting the start number also exercises five previously
+decoded instructions at $059E–05A5. The comparison with $12 succeeds
+and $05A5 supplies 2 for A3.H. These eight bytes bring the total gain
+to 26. The assembler produces the same ROM and validity mask.
+
+### Separate F01 example
+
+The earlier `trap-1` recording also displays ВЫПОЛНЕН through $1A3A.
+Here $0722 clears B4 during error handling. The final input alone gives
+error 1, so this message does not establish that the expression succeeded.
 
 ```text
 #1=>И01
@@ -42,32 +100,12 @@ From a cold П7 machine with 4 KiB, enter these lines separately.
 1
 ```
 
-The last line alone gives error 1. With the handler installed, the
-[trap-1 recording](../firmware/audit-runs.json) displays ВЫПОЛНЕН.
-The observation establishes this particular error path. It does not imply
-that the entered expression succeeded.
-
-1. The input dispatch at $181D reads slot $1820 and enters $1827.
-   B4 is zero. After SUB B4 the BW2 at $1828 transfers to $182E.
-2. The call to [$1A3A](../firmware/p7/1a_prompts_math.asm) clears space,
-   enters $052D for 1 + 7 characters and $0536 for offset 3 + 7.
-3. The copier at $054B uses $0548 to read exactly $050A–0511. The call
-   at $1A42 emits the line through $0762. RET at $1A44 returns to $1830.
-
-The full string starts at $0507. Its three-byte prefix НЕ and a space
-remain unread. The alternate path at $182A appears to call $1A45 and
-jump to $1830. The proposed builder would use $052C and $0537 for eleven
-characters at offset seven. Both blocks remain literal bytes. Tests with
-missing labels, both outcomes of a direct conditional transfer and traps
-for errors 1, 14, 25 and 28 did not demonstrate this path. Seek a direct
-input with nonzero B4 at $1827 and a fallthrough at $1828.
-
 ## Source decisions
 
-The [boundary manifest](../firmware/audit-boundaries.json) checks 50 newly
+The [boundary manifest](../firmware/audit-boundaries.json) checks 58 newly
 decoded starts in П7 and 38 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
-their validity masks must be unchanged. The sources still contain 935 and
+their validity masks must be unchanged. The sources still contain 920 and
 973 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
@@ -139,8 +177,9 @@ retired instruction. This procedure does not guarantee a global minimum.
 
 The first search excluded 117 П7 inputs that did not finish at a keyboard
 wait. The circuit runner supports 4 and 8 KiB. Searches at larger RAM
-sizes must reproduce a gain at 8 KiB to qualify. Handwritten F01 and
-FORTRAN probes supplement the search. No promoted input forces a PC,
+sizes must reproduce a gain at 8 KiB to qualify. Handwritten F01, jump and
+FORTRAN probes supplement the search. Keep both jump outcomes and the
+short example even when they share coverage. No promoted input forces a PC,
 patches memory or bypasses startup. The verification target replays the
 retained contacts on the functional and circuit models, checks the recorded
 digest and retirement count, and exercises the browser build. A mismatch

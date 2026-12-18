@@ -584,6 +584,10 @@ firmware-numerics: firmware-layouts
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
 
+.PHONY: firmware-completion
+firmware-completion: functional
+	$(PYTHON) -m tools.completion
+
 # Keep the historical catalog separate from the additional audit witnesses.
 FIRMWARE_SEED ?= 1256
 FIRMWARE_COUNT ?= 2048

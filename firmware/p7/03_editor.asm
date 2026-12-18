@@ -661,11 +661,11 @@ check_editor_cursor:
     ADD BF                    ; 059A +В
     SUBK 1                    ; 059B −К
     BW2 .start_cursor_scan    ; 059C УП2
-    CALL previous_program_byte ; 059E ПВ ?
-    ADD A5                    ; 05A0 +А ?
-    XORI $12                  ; 05A1 ДС ?
-    BNW1 resume_previous_program_byte ; 05A3 УП0 ?
-    ADDK 2                    ; 05A5 +К ?
+    CALL previous_program_byte ; 059E ПВ · jump-short
+    ADD A5                    ; 05A0 +А · jump-short
+    XORI $12                  ; 05A1 ДС · jump-short
+    BNW1 resume_previous_program_byte ; 05A3 УП0 · jump-short
+    ADDK 2                    ; 05A5 +К · jump-short
 
 .start_cursor_scan:
     ST.H A3                   ; 05A6 ↑СА

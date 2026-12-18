@@ -15,10 +15,13 @@ for (const [image, sessions] of Object.entries(runs)) {
       const [code, delay] = key.split("+");
       assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, run.id);
     }
-    if (run.id === "trap-1") {
+    const skipped = run.id === "jump-skipped" || run.id === "jump-short";
+    if (skipped || run.id === "trap-1" || run.id === "jump-taken") {
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
-      assert.ok(Array.from(cells, b => screenGlyphs[b]).join("").includes("BЫПOЛHEH"));
+      const screen = Array.from(cells, b => screenGlyphs[b]).join("");
+      assert.ok(screen.includes("BЫПOЛHEH"), run.id);
+      assert.equal(screen.includes("HE BЫПOЛHEH"), skipped, run.id);
     }
   }
   console.log(image, sessions.length, "discovery sessions reached keyboard waits in Wasm");
