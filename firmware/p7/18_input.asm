@@ -27,15 +27,15 @@ add_two_to_input_mode:
 add_one_to_input_mode:
     ADDK 1                    ; 180F +К
 
-input_store_low_a4:
+set_input_mode:
     ST.L A4                   ; 1810 ↑МА
 
-test_cursor_page_one_and_test_w1:
+preserve_input_position:
     CALL test_cursor_page_one ; 1811 ПВ
-    BNW1 .call                ; 1813 УП0
+    BNW1 .dispatch_input_mode ; 1813 УП0
     CALL restore_editor_position ; 1815 ПВ
 
-.call:
+.dispatch_input_mode:
     CALL save_work_position   ; 1817 ПВ
     SUB.H A3                  ; 1819 −СА
     BW1 acknowledge_and_count_keys ; 181A УП1
@@ -70,21 +70,21 @@ keyboard_poll:
     POLL                      ; 183A Опрос
     BW2 key_ready             ; 183B УП2
 
-begin_restore_and_save_cursor:
+dispatch_after_keyboard_wait:
     CALL restore_and_save_cursor ; 183D ПВ
     ADD.H A3                  ; 183F +СА
     DISPATCH $18              ; 1840 ПК
-    .byte lo(invoke_end_check) ; 1842 dispatch offset
+    .byte lo(check_program_end_across_banks) ; 1842 dispatch offset
     .byte lo(keyboard_poll)   ; 1843 dispatch offset
     .byte lo(prepare_reverse_input_cursor) ; 1844 dispatch offset
 
-invoke_end_check:
+check_program_end_across_banks:
     BANK                      ; 1845 УСП
     CALL end_check            ; 1846 ПВ
 
 ; Dispatch $1840 index $02
 prepare_reverse_input_cursor:
-    CALL invoke_previous_byte_across_banks ; 1848 ПВ
+    CALL check_for_comma_across_banks ; 1848 ПВ
     PAGE                      ; 184A УСМ ?
 
 ; observed · Taken keyboard branch from 183B
@@ -130,7 +130,7 @@ resume_add_selected_input:
 select_keyboard:
     IO                        ; 1875 Вызов
     XORI $06                  ; 1876 ДС
-    BNW1 begin_restore_and_save_cursor ; 1878 УП0
+    BNW1 dispatch_after_keyboard_wait ; 1878 УП0
     ADD.H A3                  ; 187A +СА
     XORI $01                  ; 187B ДС
     BNW1 .addk_4              ; 187D УП0
@@ -144,7 +144,7 @@ keyboard_status:
     IO                        ; 1881 Вызов
     XCHG                      ; 1882 Обмен
     XORI $4E                  ; 1883 ДС
-    BNW1 begin_restore_and_save_cursor ; 1885 УП0
+    BNW1 dispatch_after_keyboard_wait ; 1885 УП0
     CALL display_stop_message ; 1887 ПВ
     CALL begin_reset_cursor_for_edit ; 1889 ПВ
     PAGE                      ; 188B УСМ ?
@@ -159,7 +159,7 @@ input_previous_program_byte:
 .compare_a5_with_2f:
     CALL compare_a5_with_2f   ; 1896 ПВ
     BNW1 .call                ; 1898 УП0
-    CALL program_previous_program_byte ; 189A ПВ
+    CALL decode_string_index  ; 189A ПВ
     JMP .add_a2               ; 189C БП
 
 .call:
@@ -215,7 +215,7 @@ input_previous_program_byte:
     ADD BE                    ; 18CD +В ?
     ST [A2]                   ; 18CE ↑(А) ?
     CALL load_be_into_a1      ; 18CF ПВ ?
-    JMP input_store_low_a4    ; 18D1 БП ?
+    JMP set_input_mode        ; 18D1 БП ?
 
 .sub_b2:
     SUB B2                    ; 18D3 −В
@@ -224,7 +224,7 @@ input_previous_program_byte:
 
 .load_1_into_b5:
     CALL load_1_into_b5       ; 18D8 ПВ
-    JMP input_store_low_a4    ; 18DA БП
+    JMP set_input_mode        ; 18DA БП
 
 .resume_decrement_a2:
     CALL retreat_second_text_pointer ; 18DC ПВ
@@ -308,7 +308,7 @@ set_outer_limit:
     CALL previous_program_byte ; 192C ПВ
     ADD A5                    ; 192E +А
     ST [inner_limit]          ; 192F ↑Я
-    JMP resume_test_cursor_page_one_and_test_w1 ; 1931 БП
+    JMP resume_preserve_input_position ; 1931 БП
 
 ; Dispatch $1913 index $02
 test_input_digit_range:
@@ -362,7 +362,7 @@ repeat_addk_3:
     ST.L A4                   ; 1959 ↑МА
     ADD.H A3                  ; 195A +СА
     XORI $01                  ; 195B ДС
-    BNW1 resume_test_cursor_page_one_and_test_w1 ; 195D УП0
+    BNW1 resume_preserve_input_position ; 195D УП0
     CALL initialize_program_and_prompt ; 195F ПВ
 
 set_editor_setting:
@@ -380,7 +380,7 @@ set_output_selection:
     CALL previous_program_byte ; 1970 ПВ
     ADD A5                    ; 1972 +А
     ST [output_setting]       ; 1973 ↑Я
-    JMP resume_test_cursor_page_one_and_test_w1 ; 1975 БП
+    JMP resume_preserve_input_position ; 1975 БП
 
 sum_df_and_a5:
     ADDI $DF                  ; 1977 +С
@@ -396,7 +396,7 @@ sum_df_and_a5:
 
 .st_display_columns:
     ST [display_columns]      ; 1986 ↑Я
-    JMP resume_test_cursor_page_one_and_test_w1 ; 1988 БП
+    JMP resume_preserve_input_position ; 1988 БП
     .byte $B5, $25, $41, $09, $14, $B5, $25, $4D ; 198A unclassified
     .byte $2F, $D5, $B5, $25, $42, $2F, $A6, $B5 ; 1992 unclassified
     .byte $25, $5D, $09, $14, $B5, $25, $67, $2F ; 199A unclassified
@@ -404,7 +404,7 @@ sum_df_and_a5:
 
 repeat_bias_cursor_by_minus_one:
     CALL bias_cursor_by_minus_one ; 19A6 ПВ
-    JMP resume_test_cursor_page_one_and_test_w1 ; 19A8 БП
+    JMP resume_preserve_input_position ; 19A8 БП
     .byte $B5, $25, $43, $2F, $A6, $B5, $25, $61 ; 19AA unclassified
     .byte $09, $14, $B5, $25, $83, $18, $0D, $B5 ; 19B2 unclassified
     .byte $25, $62, $2F, $A6, $B5, $25, $63, $2F ; 19BA unclassified
@@ -416,16 +416,16 @@ set_media_setting:
     CALL previous_program_byte ; 19C6 ПВ
     ADD A5                    ; 19C8 +А
     ST [$69]                  ; 19C9 ↑Я
-    JMP resume_test_cursor_page_one_and_test_w1 ; 19CB БП
+    JMP resume_preserve_input_position ; 19CB БП
     .byte $B5, $25, $65, $09, $14, $B5, $25, $6A ; 19CD unclassified
 
-resume_test_cursor_page_one_and_test_w1:
-    CALL test_cursor_page_one_and_test_w1 ; 19D5 ПВ
+resume_preserve_input_position:
+    CALL preserve_input_position ; 19D5 ПВ
 
 ; observed · Compare the page offsets then save the position
 compare_and_save_editor_position:
     CALL require_program      ; 19D7 ПВ
-    CALL begin_save_program_position ; 19D9 ПВ
+    CALL advance_saved_line   ; 19D9 ПВ
     RET                       ; 19DB ВВ
 
 set_input_selection:

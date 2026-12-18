@@ -84,7 +84,7 @@ resume_begin_previous_byte_across_banks:
     ADD [$39]                 ; 3F5C +Я ?
     XORI $01                  ; 3F5E ДС ?
     BW1 resume_grammar_previous_byte_across_banks ; 3F60 УП1 ?
-    CALL load_bc_into_a7      ; 3F62 ПВ ?
+    CALL reload_cursor_before_operand ; 3F62 ПВ ?
     ADDI $2C                  ; 3F64 +С ?
     ST B5                     ; 3F66 ↑В ?
     CALL store_token_and_retreat ; 3F67 ПВ ?

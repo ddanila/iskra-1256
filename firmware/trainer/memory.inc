@@ -126,4 +126,10 @@
 .reg token_offset, B8
 .reg token_page, B9
 .equ digit_zero, $30
+.equ decimal_point, $2E
+.equ exponent_marker, $45
+.equ plus_sign, $2B
+.equ minus_sign, $2D
+.reg source_character, BF
+.reg literal_exponent, BC
 .equ error_token, $DE

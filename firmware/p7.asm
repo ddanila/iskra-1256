@@ -15,7 +15,7 @@
 .equ rom_enter_prompt, $01CC
 .equ rom_read_index_from_program, $041F
 .equ rom_report_program_entry_overflow, $0713
-.equ rom_load_expression_cell_into_a5, $0C0C
+.equ rom_read_and_expand_input, $0C0C
 .equ rom_increment_line_number, $0FE0
 .equ rom_select_io_device, $11AA
 .equ rom_decimal_add_return_stack_cursor, $11B6
@@ -457,7 +457,7 @@ redisplay_line:
     BANK                                               ; 22D8 УСП
     CALL13   rom_load_b0_into_saved_start & $1FFF      ; 22D9 ПВ
     BANK                                               ; 22DB УСП
-    CALL13   rom_load_expression_cell_into_a5 & $1FFF  ; 22DC ПВ
+    CALL13   rom_read_and_expand_input & $1FFF ; 22DC ПВ
     RET                                                ; 22DE ВВ
 
 .org $22DF  ; clear numeric workspace before binary decode

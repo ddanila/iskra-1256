@@ -239,7 +239,7 @@ compare_be_with_01:
 .add_be:
     ADD BE                    ; 10F9 +В
     SUBK.ST 1                 ; 10FA −К↑
-    CALL load_10_into_a0      ; 10FB ПВ
+    CALL initialize_digit_scan ; 10FB ПВ
     RET                       ; 10FD ВВ
 
 begin_report_division_by_zero:
@@ -743,7 +743,7 @@ begin_bias_cursor_by_minus_one:
     CALL previous_program_byte_then_add_a7 ; 12DC ПВ
     ST A5                     ; 12DE ↑А
     ADDK.ST 2                 ; 12DF +К↑
-    CALL subtract_a5_from_a7  ; 12E0 ПВ
+    CALL retreat_cursor_by_byte_count ; 12E0 ПВ
     RET                       ; 12E2 ВВ
 
 compare_a5_with_32:

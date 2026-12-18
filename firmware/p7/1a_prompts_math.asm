@@ -133,7 +133,7 @@ convert_line_number:
     ST A7                     ; 1A94 ↑А
     CALL binary_to_packed_decimal ; 1A95 ПВ
     CALL begin_leading_digit_test ; 1A97 ПВ
-    CALL decrement_a1         ; 1A99 ПВ
+    CALL extend_editor_boundary ; 1A99 ПВ
     RET                       ; 1A9B ВВ
 
 prompts_math_set_bits_08:
@@ -648,7 +648,7 @@ save_target_a0:
     ST A0                     ; 1C90 ↑А
     ADD A0                    ; 1C91 +А
     ST [saved_inner_a0]       ; 1C92 ↑Я
-    CALL program_previous_program_byte ; 1C94 ПВ
+    CALL decode_string_index  ; 1C94 ПВ
     ADD A2                    ; 1C96 +А
     ST [saved_target_a2]      ; 1C97 ↑Я
     CALL previous_program_byte_then_sub_h_a0 ; 1C99 ПВ
@@ -868,7 +868,7 @@ prepare_target_save:
 
 ; Dispatch $14F2 index $05
 save_previous_byte_and_advance:
-    CALL program_previous_program_byte ; 1D76 ПВ
+    CALL decode_string_index  ; 1D76 ПВ
 
 repeat_st_statement_flag:
     ST [statement_flag]       ; 1D78 ↑Я
@@ -944,7 +944,7 @@ prompts_math_previous_program_byte:
 .add_bd:
     ADD BD                    ; 1DC4 +В
     ST B3                     ; 1DC5 ↑В
-    CALL subtract_a5_from_a7  ; 1DC6 ПВ
+    CALL retreat_cursor_by_byte_count ; 1DC6 ПВ
     JMP repeat_st_statement_flag ; 1DC8 БП
 
 use_statement_default:

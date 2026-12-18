@@ -269,7 +269,7 @@ test_expression_cell:
     PAGE                      ; 1521 УСМ
     ADD [expression_cell]     ; 1522 +Я
     SUBK 1                    ; 1524 −К
-    BNW1 begin_input_store_low_a4 ; 1525 УП0
+    BNW1 begin_set_input_mode ; 1525 УП0
 
 ; observed · Fetch the preceding program byte for dispatch
 fetch_statement_byte:
@@ -303,7 +303,7 @@ interpreter_add_06:
     BW1 begin_interpreter_add_low_a1 ; 1540 УП1
     ADDI $12                  ; 1542 +С
     ST BE                     ; 1544 ↑В
-    CALL load_10_into_a0      ; 1545 ПВ
+    CALL initialize_digit_scan ; 1545 ПВ
     CALL set_bits_c8_in_bf    ; 1547 ПВ
     JMP dispatch_statement_nibble ; 1549 БП
 
@@ -474,8 +474,8 @@ subtract_b7_from_b6:
     ST A4                     ; 15E4 ↑А
     JMP test_a4_low           ; 15E5 БП
 
-begin_input_store_low_a4:
-    CALL input_store_low_a4   ; 15E7 ПВ
+begin_set_input_mode:
+    CALL set_input_mode       ; 15E7 ПВ
 
 begin_interpreter_add_low_a1:
     CALL interpreter_add_low_a1 ; 15E9 ПВ

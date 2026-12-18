@@ -405,6 +405,11 @@
       "observed",
       "Test B4 before decrementing the remaining count"
     ],
+    "080C": [
+      "consume_output_column",
+      "observed",
+      "B4 tracks remaining output columns. The newline path reloads the display width before this decrement."
+    ],
     "080F": [
       "output_newline_and_reload",
       "observed",
@@ -505,6 +510,11 @@
       "observed",
       "Add ACC to A7 and propagate borrow into BD"
     ],
+    "0C0C": [
+      "read_and_expand_input",
+      "observed",
+      "Compare selected_input with expression_cell before keyboard exchange and key expansion."
+    ],
     "0C2E": [
       "test_remaining_characters",
       "observed",
@@ -519,6 +529,21 @@
       "process_previous_preserving_a1",
       "observed",
       "Save A1 at $33 while processing the preceding byte"
+    ],
+    "0DC5": [
+      "retreat_cursor_by_byte_count",
+      "observed",
+      "Subtract A5 from the BD:A7 program cursor, borrowing from BD when the low byte wraps."
+    ],
+    "0DCD": [
+      "decode_string_index",
+      "observed",
+      "A high digit of six requires reverse indexing. The other path uses the raw program byte."
+    ],
+    "0DDA": [
+      "check_string_index_limit",
+      "observed",
+      "Compare B4 against output_limit minus one. Out-of-range indices report ОШИБКА 18."
     ],
     "0E03": [
       "route_character_by_destination",
@@ -559,6 +584,11 @@
       "save_line_position",
       "observed",
       "Save A7 and BD at $37 and $38"
+    ],
+    "0F51": [
+      "read_remaining_digit_bytes",
+      "observed",
+      "BE counts bytes remaining. Fetch the preceding program byte and test the high nibble for class two."
     ],
     "0FE0": [
       "increment_line_number",
@@ -1620,6 +1650,11 @@
       "observed",
       "Set A1 to $FF and read backwards"
     ],
+    "2FA1": [
+      "append_workspace_character",
+      "observed",
+      "Enter with ACC zero to write A5 at BE and workspace_offset, then retreat the workspace pointer."
+    ],
     "2FA2": [
       "store_workspace_byte",
       "observed",
@@ -2482,10 +2517,35 @@
       "observed",
       "Dispatch using the byte at $31"
     ],
-    "111D": [
-      "test_character_class",
+    "1100": [
+      "fetch_translation_character",
       "observed",
-      "Check BE against three before handling the character"
+      "State three polls the keyboard. Otherwise read via pointer two across banks, preserving A7."
+    ],
+    "111D": [
+      "echo_translation_character",
+      "observed",
+      "State three echoes BF directly. Other states gate output on interpreter_state and numeric_mode."
+    ],
+    "1196": [
+      "scan_decimal_point",
+      "observed",
+      "A dot sets BD to $FF before consuming the next character. Decimal digits enter the packing loop."
+    ],
+    "1200": [
+      "scan_exponent_marker",
+      "observed",
+      "BF contains the first non-digit. E starts the exponent, a dot may resume the mantissa."
+    ],
+    "1231": [
+      "scan_exponent_sign",
+      "observed",
+      "Consume E and accept an optional plus or minus before the required decimal digit."
+    ],
+    "1277": [
+      "finalize_decimal_exponent",
+      "observed",
+      "Zero significand takes $12A3. Otherwise combine the signed exponent in BC with decimal adjustment BB."
     ],
     "12A2": [
       "finish_translation_step",
@@ -2496,6 +2556,16 @@
       "gate_printer_character",
       "observed",
       "Save B0 and check $31 and $45 before selecting the printer"
+    ],
+    "12D8": [
+      "emit_packed_digit",
+      "observed",
+      "Alternate between high and low digits at A4. Retreat the pointer after the low half."
+    ],
+    "12F9": [
+      "emit_decimal_digit",
+      "observed",
+      "Add the character code for zero to the digit in ACC and pass it to the printer gate."
     ],
     "135A": [
       "finish_translation_test",
@@ -3087,10 +3157,20 @@
       "observed",
       "Advance pointer one twice via the shared dispatch"
     ],
+    "2409": [
+      "scan_to_workspace_marker",
+      "observed",
+      "Advance the workspace reader until current_byte is $84."
+    ],
     "2411": [
       "dispatch_workspace_action",
       "observed",
       "Transfer to page $23 through the inline table"
+    ],
+    "241E": [
+      "scan_to_action_marker",
+      "observed",
+      "Skip input through $86 before dispatching the next workspace action."
     ],
     "242D": [
       "dispatch_low_five_bits",
@@ -3106,6 +3186,11 @@
       "update_workspace_state",
       "observed",
       "Store ACC at $35 then rejoin the workspace loop"
+    ],
+    "2512": [
+      "store_tag_by_low_nibble",
+      "observed",
+      "Store the high nibble of current_byte in the slot indexed by its low nibble plus $38."
     ],
     "2564": [
       "classify_table_byte",
@@ -3156,6 +3241,11 @@
       "set_stack_top",
       "observed",
       "Set the descending stack pointer to $0FFC"
+    ],
+    "290A": [
+      "fetch_execution_code",
+      "observed",
+      "Read pointer two, split the code into selector nibbles and advance the pointer."
     ],
     "295F": [
       "copy_acc_to_bf",
@@ -3317,6 +3407,11 @@
       "observed",
       "FORTRAN and ALGOL division probes"
     ],
+    "3950": [
+      "compare_operator_precedence",
+      "inferred",
+      "Use the stack byte as a table index and compare the result to expression_state before operator dispatch."
+    ],
     "3A48": [
       "dispatch_expression_state",
       "observed",
@@ -3361,6 +3456,11 @@
       "store_numeric_result",
       "observed",
       "Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs."
+    ],
+    "3EC8": [
+      "copy_digits_to_pointer_three",
+      "observed",
+      "Fetch pointer three into A1:A2 and copy the requested precision from the selected digit group."
     ],
     "3FB1": [
       "check_mode_and_copy_pointer",

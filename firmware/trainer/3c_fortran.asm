@@ -11,14 +11,14 @@ bias_expression_and_dispatch:
 
 fortran_dispatch_page_39:
     DISPATCH $39              ; 3C02 ПК
-    .byte lo(fetch_pair_66_into_a5) ; 3C04 dispatch offset
+    .byte lo(compare_operator_precedence) ; 3C04 dispatch offset
 
 ; Dispatch $39B7 index $01
 check_workspace_before_decode:
     ADD [expression_mode]     ; 3C05 +Я
     SUBK 1                    ; 3C07 −К
     BW2 fortran_dispatch_page_39 ; 3C08 УП2
-    CALL read_previous_byte_into_b2 ; 3C0A ПВ ?
+    CALL read_first_group_prefix ; 3C0A ПВ ?
     CALL execution_add_2      ; 3C0C ПВ ?
     CALL add_saved_execution_b2_into_b3 ; 3C0E ПВ ?
     CALL arithmetic_common    ; 3C10 ПВ ?

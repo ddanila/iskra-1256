@@ -150,12 +150,12 @@ fetch_workspace_byte:
     .byte lo(skip_workspace_byte) ; 23AD dispatch offset
     .byte lo(test_workspace_mode) ; 23AE dispatch offset
     .byte lo(select_workspace_pointer) ; 23AF dispatch offset
-    .byte lo(store_adjusted_a0_in_a0) ; 23B0 dispatch offset
-    .byte lo(store_adjusted_a0_in_a0) ; 23B1 dispatch offset
-    .byte lo(store_adjusted_a0_in_a0) ; 23B2 dispatch offset
-    .byte lo(store_adjusted_a0_in_a0) ; 23B3 dispatch offset
+    .byte lo(bias_workspace_selector) ; 23B0 dispatch offset
+    .byte lo(bias_workspace_selector) ; 23B1 dispatch offset
+    .byte lo(bias_workspace_selector) ; 23B2 dispatch offset
+    .byte lo(bias_workspace_selector) ; 23B3 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B4 possible offset for $23AB
-    .byte lo(store_adjusted_a0_in_a0) ; 23B5 dispatch offset
+    .byte lo(bias_workspace_selector) ; 23B5 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B6 possible offset for $23AB
     .byte lo(advance_workspace_selector) ; 23B7 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B8 dispatch offset
@@ -181,36 +181,36 @@ test_workspace_mode:
 select_workspace_pointer:
     ADD [workspace_mode]      ; 23CA +Я
     SUBK 1                    ; 23CC −К
-    BNW1 .addi_68             ; 23CD УП0
+    BNW1 .pop_workspace_pointer ; 23CD УП0
     ADD [saved_stack_high]    ; 23CF +Я
     ST B0                     ; 23D1 ↑В
     ADD [pointer_0_high]      ; 23D2 +Я
     SUB B0                    ; 23D4 −В
     SUBK 1                    ; 23D5 −К
-    BW2 .addi_68              ; 23D6 УП2
+    BW2 .pop_workspace_pointer ; 23D6 УП2
     ADD [saved_stack_low]     ; 23D8 +Я
     ST B0                     ; 23DA ↑В
     ADD [pointer_0_low]       ; 23DB +Я
     SUB B0                    ; 23DD −В
     SUBK 1                    ; 23DE −К
-    BW2 .addi_68              ; 23DF УП2
+    BW2 .pop_workspace_pointer ; 23DF УП2
     ADD [workspace_depth]     ; 23E1 +Я
     SUBK 1                    ; 23E3 −К
-    BNW1 .pop_pair_with_68    ; 23E4 УП0
+    BNW1 .pop_for_comparison  ; 23E4 УП0
     ST [workspace_mode]       ; 23E6 ↑Я
 
-.addi_68:
+.pop_workspace_pointer:
     ADDI $68                  ; 23E8 +С
     CALL pop_pair             ; 23EA ПВ
     JMP advance_and_dispatch  ; 23EC БП
 
-.pop_pair_with_68:
+.pop_for_comparison:
     ADDI $68                  ; 23EE +С ?
     CALL pop_pair             ; 23F0 ПВ ?
     DISPATCH $26              ; 23F2 ПК ?
     .byte $A6                 ; 23F4 unclassified
 
-store_adjusted_a0_in_a0:
+bias_workspace_selector:
     ADD A0                    ; 23F5 +А
     ADDI $7D                  ; 23F6 +С
     ST A0                     ; 23F8 ↑А
@@ -232,19 +232,20 @@ dispatch_to_page_24:
 dispatch_by_a0:
     ADD A0                    ; 2400 +А
     DISPATCH $24              ; 2401 ПК
-    .byte lo(fetch_and_test_current_byte) ; 2403 dispatch offset
+    .byte lo(scan_to_workspace_marker) ; 2403 dispatch offset
     .byte lo(advance_stack_twice) ; 2404 dispatch offset
-    .byte lo(fetch_next_workspace_action) ; 2405 dispatch offset
+    .byte lo(scan_to_action_marker) ; 2405 dispatch offset
     .byte lo(reset_workspace_flags) ; 2406 dispatch offset
     .byte lo(dispatch_workspace_action) ; 2407 possible offset for $2401
     .byte lo(enter_workspace_mode) ; 2408 dispatch offset
 
 ; Dispatch $2401 index $00
-fetch_and_test_current_byte:
-    CALL begin_advance_and_fetch ; 2409 ПВ
+; observed · Advance the workspace reader until current_byte is $84.
+scan_to_workspace_marker:
+    CALL classify_workspace_byte ; 2409 ПВ
     ADD [current_byte]        ; 240B +Я
     XORI $84                  ; 240D ДС
-    BNW1 fetch_and_test_current_byte ; 240F УП0
+    BNW1 scan_to_workspace_marker ; 240F УП0
 
 ; observed · Transfer to page $23 through the inline table
 dispatch_workspace_action:
@@ -262,11 +263,12 @@ reset_workspace_flags:
     JMP dispatch_workspace_action ; 241C БП
 
 ; Dispatch $2401 index $02
-fetch_next_workspace_action:
-    CALL begin_advance_and_fetch ; 241E ПВ
+; observed · Skip input through $86 before dispatching the next workspace action.
+scan_to_action_marker:
+    CALL classify_workspace_byte ; 241E ПВ
     ADD [current_byte]        ; 2420 +Я
     XORI $86                  ; 2422 ДС
-    BNW1 fetch_next_workspace_action ; 2424 УП0
+    BNW1 scan_to_action_marker ; 2424 УП0
     JMP dispatch_workspace_action ; 2426 БП
 
 enter_workspace_mode:
@@ -282,7 +284,7 @@ dispatch_low_five_bits:
     .byte lo(enable_workspace_option) ; 2432 dispatch offset
     .byte lo(restore_workspace_pair) ; 2433 dispatch offset
     .byte lo(restore_workspace_pair) ; 2434 dispatch offset
-    .byte lo(decrement_pointer_with_69) ; 2435 dispatch offset
+    .byte lo(rewind_and_push_pointer_one) ; 2435 dispatch offset
     .byte lo(restore_workspace_pair) ; 2436 dispatch offset
     .byte lo(advance_translation_cursor) ; 2437 dispatch offset
     .byte lo(reset_workspace_flags) ; 2438 dispatch offset
@@ -320,7 +322,7 @@ advance_translation_cursor:
     CALL advance_pointer_one  ; 2453 ПВ
     JMP test_workspace_mode_one ; 2455 БП
 
-decrement_pointer_with_69:
+rewind_and_push_pointer_one:
     ADDI $69                  ; 2457 +С
     CALL decrement_pointer    ; 2459 ПВ
     ADDI $69                  ; 245B +С
@@ -448,7 +450,7 @@ route_current_byte:
 dispatch_to_page_25:
     DISPATCH $25              ; 24F9 ПК
     .byte lo(index_low_digit_from_byte) ; 24FB dispatch offset
-    .byte lo(load_current_byte_into_a1) ; 24FC dispatch offset
+    .byte lo(store_tag_by_low_nibble) ; 24FC dispatch offset
     .byte lo(dispatch_current_byte_value) ; 24FD dispatch offset
     .byte $38, $38            ; 24FE unclassified
 
@@ -467,7 +469,7 @@ index_low_digit_from_byte:
     SUBK 1                    ; 2509 −К
     BNW1 repeat_dispatch_page_23 ; 250A УП0
 
-load_1_into_workspace_flag:
+enable_workspace_flag:
     ADDK 1                    ; 250C +К
     ST [workspace_flag]       ; 250D ↑Я
 
@@ -475,7 +477,8 @@ repeat_dispatch_page_23:
     DISPATCH $23              ; 250F ПК
     .byte lo(advance_and_dispatch) ; 2511 dispatch offset
 
-load_current_byte_into_a1:
+; observed · Store the high nibble of current_byte in the slot indexed by its low nibble plus $38.
+store_tag_by_low_nibble:
     ADD [current_byte]        ; 2512 +Я
     ST A1                     ; 2514 ↑А
     ADD.L A1                  ; 2515 +МА
@@ -723,7 +726,7 @@ check_workspace_space:
     SUBK 1                    ; 264E −К
     BW1 .use_workspace_option ; 264F УП1
     BANK                      ; 2651 УСП
-    CALL compare_bf_with_20   ; 2652 ПВ
+    CALL check_space_or_exclamation ; 2652 ПВ
     BNW1 .use_workspace_option ; 2654 УП0
     ADDK 1                    ; 2656 +К
     ST [workspace_ready]      ; 2657 ↑Я
@@ -797,7 +800,7 @@ check_workspace_space:
 .dispatch_to_page_25:
     DISPATCH $25              ; 26AB ПК
     .byte $A3                 ; 26AD unclassified
-    .byte lo(load_1_into_workspace_flag) ; 26AE dispatch offset
+    .byte lo(enable_workspace_flag) ; 26AE dispatch offset
     .byte $38, $26, $3B       ; 26AF unclassified
 
 .resume_advance_and_fetch:

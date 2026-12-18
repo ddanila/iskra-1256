@@ -242,7 +242,7 @@ tape_control:
 
 tape_program_previous_program_byte:
     BANK                      ; 32F4 УСП
-    CALL program_previous_program_byte ; 32F5 ПВ
+    CALL decode_string_index  ; 32F5 ПВ
     ADD [output_limit]        ; 32F7 +Я
     SUB B4                    ; 32F9 −В
     SUBK 1                    ; 32FA −К

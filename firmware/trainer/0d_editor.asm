@@ -110,7 +110,7 @@ initialize_diagnostic:
 add_pointer_1_low_into_ba:
     ADD [pointer_1_low]       ; 0D7B +Я ?
     ST BA                     ; 0D7D ↑В ?
-    CALL add_1_into_a2        ; 0D7E ПВ ?
+    CALL mark_diagnostic_position ; 0D7E ПВ ?
     JMP select_error_token    ; 0D80 БП ?
 
 ; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
@@ -152,7 +152,7 @@ format_diagnostic_line:
     ADDI $30                  ; 0DA6 +С
     CALL output_control_or_character ; 0DA8 ПВ
     CALL emit_diagnostic_digits ; 0DAA ПВ
-    CALL translation_add_20   ; 0DAC ПВ
+    CALL emit_space           ; 0DAC ПВ
     ADD B6                    ; 0DAE +В
     CALL prepare_token_output ; 0DAF ПВ
     ADD [editor_switch]       ; 0DB1 +Я
@@ -301,7 +301,7 @@ keyboard_poll:
     SUBK 1                    ; 0F15 −К
     BNW1 keyboard_poll        ; 0F16 УП0
 
-dispatch_to_page_15:
+route_keyboard_state:
     DISPATCH $15              ; 0F18 ПК
     .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
     .byte $6C                 ; 0F1B unclassified
@@ -363,7 +363,7 @@ test_pointer_flag:
 save_key_code:
     ADD BF                    ; 0F60 +В
     ST [key_code]             ; 0F61 ↑Я
-    JMP dispatch_to_page_15   ; 0F63 БП
+    JMP route_keyboard_state  ; 0F63 БП
 
 compare_0b_with_bf:
     ADDI $0B                  ; 0F65 +С

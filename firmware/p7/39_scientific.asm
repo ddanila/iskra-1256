@@ -817,7 +817,7 @@ math_copy_table:
     .bcd "82 41 63 98 81 34 88 09 40 97 49"      ; 3D7C long row
     .nibbles "07 97 38 78 77 77 67 6D 58 98 08"  ; 3D87 long row
 
-load_bc_into_a7:
+reload_cursor_before_operand:
     ADD BC                    ; 3D92 +В
     ST A7                     ; 3D93 ↑А
     ADD BA                    ; 3D94 +В

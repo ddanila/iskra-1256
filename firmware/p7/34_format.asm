@@ -78,11 +78,11 @@ fetch_and_decrement_count:
     CALL previous_byte_across_banks ; 3445 ПВ
     ADD A2                    ; 3447 +А
     SUBK.ST 1                 ; 3448 −К↑
-    BW2 resume_load_a5_into_a5 ; 3449 УП2
+    BW2 append_and_advance_format ; 3449 УП2
     JMP dispatch_by_a5_high   ; 344B БП
 
-resume_load_a5_into_a5:
-    CALL load_a5_into_a5      ; 344D ПВ
+append_and_advance_format:
+    CALL append_workspace_character ; 344D ПВ
     JMP fetch_and_decrement_count ; 344F БП
 
 ; Dispatch $341B index $04
@@ -192,7 +192,7 @@ format_editor_add_high_a5:
     ANDI low_nibble_mask      ; 34D2 ∧
     BW1 .call                 ; 34D4 УП1
     ADD [decimal_carry]       ; 34D6 +Я
-    CALL save_a5_then_addk_3  ; 34D8 ПВ
+    CALL save_byte_for_digit_tag ; 34D8 ПВ
 
 .repeat:
     CALL translation_add_high_a2 ; 34DA ПВ
@@ -270,7 +270,7 @@ test_a5_low_against_0a:
     XORI $0A                  ; 3520 ДС
     BW1 format_resume_previous_byte_across_banks ; 3522 УП1
     BANK                      ; 3524 УСП
-    CALL program_previous_program_byte ; 3525 ПВ
+    CALL decode_string_index  ; 3525 ПВ
 
 ; observed · Compare the previous byte with $1D
 test_program_marker:

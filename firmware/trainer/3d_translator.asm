@@ -39,7 +39,7 @@ repeat_st_expression_flags:
 
 translator_dispatch_page_39:
     DISPATCH $39              ; 3D28 ПК
-    .byte lo(fetch_pair_66_into_a5) ; 3D2A dispatch offset
+    .byte lo(compare_operator_precedence) ; 3D2A dispatch offset
 
 begin_load_a5_into_be:
     CALL load_a5_into_be      ; 3D2B ПВ
@@ -51,7 +51,7 @@ begin_load_a5_into_be:
 
 .load_interpreter_state:
     BANK                      ; 3D36 УСП
-    CALL load_interpreter_state ; 3D37 ПВ
+    CALL start_number_scan    ; 3D37 ПВ
     CALL test_control_bit_five_and_test_w1 ; 3D39 ПВ
     ADDI $7E                  ; 3D3B +С
     CALL test_pair_zero       ; 3D3D ПВ
@@ -378,18 +378,19 @@ save_a0_and_read_precision:
     ST B3                     ; 3EBC ↑В
     RET                       ; 3EBD ВВ
 
-load_b2_into_b1:
+copy_first_digit_group:
     ADD B2                    ; 3EBE +В
     ST B1                     ; 3EBF ↑В
     ADDI $07                  ; 3EC0 +С
-    JMP resume_st_a0          ; 3EC2 БП
+    JMP copy_digits_to_pointer_three ; 3EC2 БП
 
-load_b3_into_b1:
+copy_second_digit_group:
     ADD B3                    ; 3EC4 +В
     ST B1                     ; 3EC5 ↑В
     ADDI $0F                  ; 3EC6 +С
 
-resume_st_a0:
+; observed · Fetch pointer three into A1:A2 and copy the requested precision from the selected digit group.
+copy_digits_to_pointer_three:
     ST A0                     ; 3EC8 ↑А
     ADD [precision_digits]    ; 3EC9 +Я
     ST B4                     ; 3ECB ↑В
@@ -408,13 +409,13 @@ resume_st_a0:
 
 ; Static candidate | reads $5B,$6C,$6D | writes $18,$19,$1A,$24
 ; Static call candidate. Bank selection and return path need a trace.
-read_previous_byte_into_b2:
+read_first_group_prefix:
     CALL read_previous_byte   ; 3EDE ПВ ?
     ST B2                     ; 3EE0 ↑В ?
     ADDI $05                  ; 3EE1 +С ?
     JMP translator_st_a0      ; 3EE3 БП ?
 
-read_previous_byte_into_b3:
+read_second_group_prefix:
     CALL read_previous_byte   ; 3EE5 ПВ
     ST B3                     ; 3EE7 ↑В
     ADDI $0D                  ; 3EE8 +С
@@ -481,8 +482,8 @@ begin_copy_pointer_three_to_eight:
     CALL copy_pointer_three_to_eight ; 3F3C ПВ
     BANK                      ; 3F3E УСП
     CALL initialize_long_digits ; 3F3F ПВ
-    CALL load_b3_into_b1      ; 3F41 ПВ
-    CALL load_b2_into_b1      ; 3F43 ПВ
+    CALL copy_second_digit_group ; 3F41 ПВ
+    CALL copy_first_digit_group ; 3F43 ПВ
     ADD [expression_state]    ; 3F45 +Я
     SUBK 1                    ; 3F47 −К
     BW2 resume_dispatch_page_39 ; 3F48 УП2
@@ -643,5 +644,5 @@ finish_decrement_pointer_with_7f:
 
 fetch_interpreter_state:
     BANK                      ; 3FFC УСП
-    CALL load_interpreter_state ; 3FFD ПВ
+    CALL start_number_scan    ; 3FFD ПВ
     RET                       ; 3FFF ВВ

@@ -308,7 +308,7 @@ split_translation_payload:
     .byte lo(invoke_add_fourteen_to_saved_start) ; 2B30 dispatch offset
     .byte lo(grammar_increment_by_one) ; 2B31 dispatch offset
     .byte lo(begin_translation_save) ; 2B32 dispatch offset
-    .byte lo(invoke_compare_bf_with_1) ; 2B33 dispatch offset
+    .byte lo(check_translation_argument) ; 2B33 dispatch offset
     .byte lo(invoke_load_1_into_bf) ; 2B34 dispatch offset
     .byte lo(invoke_compare_end_marker_with_1) ; 2B35 dispatch offset
     .byte lo(grammar_add_a1)  ; 2B36 dispatch offset
@@ -409,8 +409,8 @@ begin_translation_save:
     CALL save_translation_a5  ; 2B83 ПВ
     RET                       ; 2B85 ВВ
 
-invoke_compare_bf_with_1:
-    CALL compare_bf_with_1    ; 2B86 ПВ
+check_translation_argument:
+    CALL select_argument_nibble ; 2B86 ПВ
     RET                       ; 2B88 ВВ
 
 invoke_load_1_into_bf:
@@ -809,7 +809,7 @@ compare_bf_with_03:
     ST BF                     ; 2CB7 ↑В
     JMP store_token_and_retreat ; 2CB8 БП
 
-compare_bf_with_1:
+select_argument_nibble:
     ADD BF                    ; 2CBA +В
     SUBK 1                    ; 2CBB −К
     BW2 .check_argument       ; 2CBC УП2
@@ -1185,7 +1185,7 @@ complement_exponent:
     ST A1                     ; 2E4B ↑А
     SUB B4                    ; 2E4C −В
     BW2 resume_addk_1         ; 2E4D УП2
-    CALL translation_add_3    ; 2E4F ПВ
+    CALL tag_digit_high_nibble ; 2E4F ПВ
 
 resume_addk_1:
     ADDK 1                    ; 2E51 +К
@@ -1227,7 +1227,7 @@ add_a0_then_addk_1:
 sub_b4:
     SUB B4                    ; 2E79 −В
     BW2 resume_add_b5         ; 2E7A УП2
-    CALL translation_add_3    ; 2E7C ПВ
+    CALL tag_digit_high_nibble ; 2E7C ПВ
 
 resume_add_b5:
     ADD B5                    ; 2E7E +В
@@ -1258,11 +1258,11 @@ resume_add_b5:
 
 translation_add_high_a2:
     ADD.H A2                  ; 2E9E +СА
-    CALL save_a5_then_addk_3  ; 2E9F ПВ
+    CALL save_byte_for_digit_tag ; 2E9F ПВ
 
 translation_add_low_a2:
     ADD.L A2                  ; 2EA1 +МА
-    CALL save_a5_then_addk_3  ; 2EA2 ПВ
+    CALL save_byte_for_digit_tag ; 2EA2 ПВ
 
 finish_translation_add_low_a2:
     RET                       ; 2EA4 ВВ
@@ -1332,7 +1332,7 @@ store_b5_and_clear_be:
 read_saved_token:
     ADD [saved_token]         ; 2EE4 +Я ?
     BANK                      ; 2EE6 УСП ?
-    CALL save_b4_then_subk_1  ; 2EE7 ПВ ?
+    CALL check_string_index_limit ; 2EE7 ПВ ?
     ADD B4                    ; 2EE9 +В ?
     ADDK 1                    ; 2EEA +К ?
     ST [saved_token]          ; 2EEB ↑Я ?
@@ -1502,14 +1502,15 @@ grammar_add_16_then_add_a1:
 .done:
     RET                       ; 2F9D ВВ
 
-save_a5_then_addk_3:
+save_byte_for_digit_tag:
     ST A5                     ; 2F9E ↑А
 
-translation_add_3:
+tag_digit_high_nibble:
     ADDK 3                    ; 2F9F +К
     ST.H A5                   ; 2FA0 ↑СА
 
-load_a5_into_a5:
+; observed · Enter with ACC zero to write A5 at BE and workspace_offset, then retreat the workspace pointer.
+append_workspace_character:
     ADD A5                    ; 2FA1 +А
 
 ; observed · Write ACC at the address formed from BE and $78

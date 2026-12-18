@@ -35,12 +35,12 @@ exchange_keyboard_status:
     ST A2                     ; 029B ↑А
     CALL keyboard_transfer    ; 029C ПВ
     XORI $02                  ; 029E ДС
-    BW1 .addi_0d              ; 02A0 УП1
+    BW1 .verify_keyboard_reply ; 02A0 УП1
     ADD.L A2                  ; 02A2 +МА
     XORI $06                  ; 02A3 ДС
     BNW1 reject_keyboard_missing ; 02A5 УП0
 
-.addi_0d:
+.verify_keyboard_reply:
     ADDI $0D                  ; 02A7 +С
     CALL keyboard_transfer    ; 02A9 ПВ
     XORI $01                  ; 02AB ДС
@@ -73,10 +73,10 @@ check_editor_flags:
     BNW1 resume_input_translation ; 02CB УП0
     ADD [editor_flags]        ; 02CD +Я
     ANDI $02                  ; 02CF ∧
-    BW1 .add_editor_flags     ; 02D1 УП1
+    BW1 .check_saved_editor_state ; 02D1 УП1
     CALL begin_restore_work_position ; 02D3 ПВ
 
-.add_editor_flags:
+.check_saved_editor_state:
     ADD [editor_flags]        ; 02D5 +Я
     ANDI $04                  ; 02D7 ∧
     BW1 .done                 ; 02D9 УП1

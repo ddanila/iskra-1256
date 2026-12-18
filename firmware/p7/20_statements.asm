@@ -150,7 +150,7 @@ save_a0_then_addi_0e:
     ST A0                     ; 2100 ↑А
     ADDI $0E                  ; 2101 +С
     ST [grammar_page_code]    ; 2103 ↑Я
-    CALL load_bc_into_a7      ; 2105 ПВ
+    CALL reload_cursor_before_operand ; 2105 ПВ
     ADD B6                    ; 2107 +В
     ST A2                     ; 2108 ↑А
     ADD B0                    ; 2109 +В

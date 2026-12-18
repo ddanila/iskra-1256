@@ -227,7 +227,7 @@ move_editor_index_back:
     SUBK.ST 1                 ; 0A23 −К↑
     ADDK 1                    ; 0A24 +К
     ST B5                     ; 0A25 ↑В
-    CALL test_b5_w2           ; 0A26 ПВ
+    CALL output_counted_run   ; 0A26 ПВ
     ADD [saved_scan_b5]       ; 0A28 +Я
     ST B5                     ; 0A2A ↑В
     RET                       ; 0A2B ВВ
@@ -287,7 +287,7 @@ subtract_b2_from_a1:
     RET                       ; 0A5B ВВ
 
 .resume_test_b5_w2:
-    CALL test_b5_w2           ; 0A5C ПВ
+    CALL output_counted_run   ; 0A5C ПВ
     JMP .last_display_column  ; 0A5E БП
 
 process_table_character_with_a5:
@@ -660,19 +660,20 @@ add_1_into_editor_origin:
     CALL fill_editor_with_spaces ; 0C08 ПВ
     CALL load_b0_into_saved_start ; 0C0A ПВ
 
-load_expression_cell_into_a5:
+; observed · Compare selected_input with expression_cell before keyboard exchange and key expansion.
+read_and_expand_input:
     ADD [expression_cell]     ; 0C0C +Я
     ST A5                     ; 0C0E ↑А
     ADD [selected_input]      ; 0C0F +Я
     SUB A5                    ; 0C11 −А
     SUBK 1                    ; 0C12 −К
-    BW2 st_transfer_flag      ; 0C13 УП2
+    BW2 start_input_transfer  ; 0C13 УП2
     CALL exchange_keyboard_status ; 0C15 ПВ
     CALL use_saved_editor_offset ; 0C17 ПВ
     CALL classify_editor_byte ; 0C19 ПВ
     CALL restore_output_cursor ; 0C1B ПВ
 
-add_h_a5:
+check_input_space:
     ADD.H A5                  ; 0C1D +СА
     ANDI $0E                  ; 0C1E ∧
     BW1 sub_a5                ; 0C20 УП1
@@ -680,7 +681,7 @@ add_h_a5:
     SUB A1                    ; 0C24 −А
     SUBK 1                    ; 0C25 −К
     BW2 .buffer_and_echo_character ; 0C26 УП2
-    JMP load_expression_cell_into_a5 ; 0C28 БП ?
+    JMP read_and_expand_input ; 0C28 БП ?
 
 .buffer_and_echo_character:
     CALL route_character_by_destination ; 0C2A ПВ
@@ -689,13 +690,13 @@ add_h_a5:
 ; observed · Test B5 after emitting a character
 test_remaining_characters:
     SUB B5                    ; 0C2E −В
-    BW2 load_expression_cell_into_a5 ; 0C2F УП2
+    BW2 read_and_expand_input ; 0C2F УП2
     CALL use_saved_editor_offset ; 0C31 ПВ
     CALL next_key_expansion_char ; 0C33 ПВ
     CALL restore_output_cursor ; 0C35 ПВ
-    JMP add_h_a5              ; 0C37 БП
+    JMP check_input_space     ; 0C37 БП
 
-st_transfer_flag:
+start_input_transfer:
     ST [transfer_flag]        ; 0C39 ↑Я ?
     SUBK 1                    ; 0C3B −К ?
     ST A7                     ; 0C3C ↑А ?
@@ -731,18 +732,18 @@ sub_a5:
     DISPATCH $0C              ; 0C60 ПК
     .byte lo(begin_finish_editor_dispatch) ; 0C62 dispatch offset
     .byte lo(convert_remaining_line_number) ; 0C63 dispatch offset
-    .byte lo(load_expression_cell_into_a5) ; 0C64 possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C64 possible offset for $0C60
     .byte lo(test_remaining_characters) ; 0C65 possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C66 possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C67 possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C68 possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C66 possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C67 possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C68 possible offset for $0C60
     .byte lo(restore_editor_start_and_prompt) ; 0C69 dispatch offset
-    .byte lo(load_expression_cell_into_a5) ; 0C6A possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C6A possible offset for $0C60
     .byte lo(check_deletion_span) ; 0C6B dispatch offset
-    .byte lo(load_expression_cell_into_a5) ; 0C6C possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C6D possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C6E possible offset for $0C60
-    .byte lo(load_expression_cell_into_a5) ; 0C6F possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C6C possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C6D possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C6E possible offset for $0C60
+    .byte lo(read_and_expand_input) ; 0C6F possible offset for $0C60
     .byte lo(begin_subtract_b2_from_a1) ; 0C70 dispatch offset
 
 .add_a5:
@@ -852,7 +853,7 @@ begin_load_b0_into_saved_start:
     ST A7                     ; 0CDF ↑А ?
     CALL prepare_column_limit ; 0CE0 ПВ ?
     CALL repeat_forward_move  ; 0CE2 ПВ ?
-    JMP load_expression_cell_into_a5 ; 0CE4 БП ?
+    JMP read_and_expand_input ; 0CE4 БП ?
 
 begin_finish_editor_dispatch:
     CALL finish_editor_dispatch ; 0CE6 ПВ
@@ -1037,25 +1038,26 @@ load_saved_start_into_a4:
     ST.L A3                   ; 0DAE ↑МА
     RET                       ; 0DAF ВВ
 
-begin_save_program_position:
+advance_saved_line:
     CALL save_program_position ; 0DB0 ПВ
     CALL increment_line_number ; 0DB2 ПВ
     CALL load_saved_start_into_a4 ; 0DB4 ПВ
     SUB.L A3                  ; 0DB6 −МА
-    BW2 begin_load_pending_lines_into_a7 ; 0DB7 УП2
+    BW2 check_pending_lines   ; 0DB7 УП2
     RET                       ; 0DB9 ВВ
 
-begin_load_pending_lines_into_a7:
+check_pending_lines:
     CALL load_pending_lines_into_a7 ; 0DBA ПВ
     ADD [program_difference]  ; 0DBC +Я
     SUBK 1                    ; 0DBE −К
-    BW2 resume_begin_increment_line_number ; 0DBF УП2
-    JMP begin_save_program_position ; 0DC1 БП
+    BW2 resume_line_advance   ; 0DBF УП2
+    JMP advance_saved_line    ; 0DC1 БП
 
 previous_program_byte_then_add_a7:
     CALL previous_program_byte ; 0DC3 ПВ
 
-subtract_a5_from_a7:
+; observed · Subtract A5 from the BD:A7 program cursor, borrowing from BD when the low byte wraps.
+retreat_cursor_by_byte_count:
     ADD A7                    ; 0DC5 +А
     SUB A5                    ; 0DC6 −А
     ST A7                     ; 0DC7 ↑А
@@ -1066,27 +1068,29 @@ subtract_a5_from_a7:
 .done:
     RET                       ; 0DCC ВВ
 
-program_previous_program_byte:
+; observed · A high digit of six requires reverse indexing. The other path uses the raw program byte.
+decode_string_index:
     CALL previous_program_byte ; 0DCD ПВ
     ADD.H A5                  ; 0DCF +СА
     XORI $06                  ; 0DD0 ДС
-    BNW1 .add_a5              ; 0DD2 УП0
+    BNW1 .use_direct_index    ; 0DD2 УП0
     CALL read_reverse_digit_index ; 0DD4 ПВ
     ADD A1                    ; 0DD6 +А
-    JMP save_b4_then_subk_1   ; 0DD7 БП
+    JMP check_string_index_limit ; 0DD7 БП
 
-.add_a5:
+.use_direct_index:
     ADD A5                    ; 0DD9 +А
 
-save_b4_then_subk_1:
+; observed · Compare B4 against output_limit minus one. Out-of-range indices report ОШИБКА 18.
+check_string_index_limit:
     ST B4                     ; 0DDA ↑В
     SUBK 1                    ; 0DDB −К
     ADD [output_limit]        ; 0DDC +Я
     SUB B4                    ; 0DDE −В
-    BW2 .add_b9               ; 0DDF УП2
+    BW2 .prepare_string_stride ; 0DDF УП2
     CALL report_string_index_range ; 0DE1 ПВ ?
 
-.add_b9:
+.prepare_string_stride:
     ADD B9                    ; 0DE3 +В
     ST A2                     ; 0DE4 ↑А
     ADD [saved_program_a2]    ; 0DE5 +Я
@@ -1112,14 +1116,14 @@ save_b4_then_subk_1:
     ST B5                     ; 0DFB ↑В
     RET                       ; 0DFC ВВ
 
-resume_begin_increment_line_number:
+resume_line_advance:
     CALL begin_increment_line_number ; 0DFD ПВ ?
     .byte $00                 ; 0DFF unclassified
 
 ; Focus · Digit conversion · Identify the character bias before testing the cursor.
 .org $0E00
 
-add_30_into_a5:
+encode_decimal_digit:
     ADDI $30                  ; 0E00 +С
     ST A5                     ; 0E02 ↑А
 
@@ -1130,12 +1134,12 @@ route_character_by_destination:
     CALL write_editor_byte    ; 0E06 ПВ
     ADD B2                    ; 0E08 +В
     SUB A1                    ; 0E09 −А
-    BW2 decrement_a1          ; 0E0A УП2
+    BW2 extend_editor_boundary ; 0E0A УП2
     ADD A1                    ; 0E0C +А
     SUBK.ST 1                 ; 0E0D −К↑
     RET                       ; 0E0E ВВ
 
-decrement_a1:
+extend_editor_boundary:
     ADD A1                    ; 0E0F +А
     SUBK.ST 1                 ; 0E10 −К↑
     ADD A1                    ; 0E11 +А
@@ -1358,11 +1362,11 @@ save_line_position:
 ; Focus · Line numbers · Follow the packed digits across an increment.
 .org $0F00
 
-repeat_sub_l_a3:
+check_digit_phase:
     SUB.L A3                  ; 0F00 −МА
-    BNW1 resume_ori_06        ; 0F01 УП0
+    BNW1 dispatch_digit_phase ; 0F01 УП0
 
-load_10_into_a0:
+initialize_digit_scan:
     ADDI $10                  ; 0F03 +С
     ST A0                     ; 0F05 ↑А
     ADDK 1                    ; 0F06 +К
@@ -1372,13 +1376,13 @@ load_10_into_a0:
     ST [saved_digit_a4]       ; 0F0B ↑Я
     ST A4                     ; 0F0D ↑А
 
-resume_ori_06:
+dispatch_digit_phase:
     ORI $06                   ; 0F0E ∨
     ADD.L A5                  ; 0F10 +МА
     BW1 resume_addi_f6        ; 0F11 УП1
     ADD.L A3                  ; 0F13 +МА
     DISPATCH $0F              ; 0F14 ПК
-    .byte lo(initialize_token_counter) ; 0F16 dispatch offset
+    .byte lo(initialize_digit_adjustment) ; 0F16 dispatch offset
     .byte lo(count_zero_low_digits) ; 0F17 dispatch offset
     .byte lo(increment_digit_adjustment) ; 0F18 dispatch offset
     .byte lo(toggle_position_parity) ; 0F19 dispatch offset
@@ -1387,10 +1391,10 @@ resume_ori_06:
     .byte $FC                 ; 0F1C unclassified
 
 ; Dispatch $0F14 index $00
-initialize_token_counter:
+initialize_digit_adjustment:
     ST B3                     ; 0F1D ↑В
     SUB.L A5                  ; 0F1E −МА
-    BNW1 store_digit_adjustment ; 0F1F УП0
+    BNW1 start_adjusted_digit_group ; 0F1F УП0
     SUBK 1                    ; 0F21 −К
     ST [digit_adjustment]     ; 0F22 ↑Я
 
@@ -1399,13 +1403,13 @@ repeat_addk_1:
 
 repeat_st_l_a3:
     ST.L A3                   ; 0F25 ↑МА
-    JMP repeat_sub_be         ; 0F26 БП
+    JMP read_remaining_digit_bytes ; 0F26 БП
 
-store_digit_adjustment:
+start_adjusted_digit_group:
     ST [digit_adjustment]     ; 0F28 ↑Я
     ADDK 2                    ; 0F2A +К
 
-program_st_l_a3:
+advance_digit_phase:
     ST.L A3                   ; 0F2B ↑МА
     JMP toggle_position_parity ; 0F2C БП
 
@@ -1414,12 +1418,12 @@ count_zero_low_digits:
     SUB.L A5                  ; 0F2E −МА
     BW1 .use_digit_adjustment ; 0F2F УП1
     ADDK 3                    ; 0F31 +К
-    JMP program_st_l_a3       ; 0F32 БП
+    JMP advance_digit_phase   ; 0F32 БП
 
 .use_digit_adjustment:
     ADD [digit_adjustment]    ; 0F34 +Я
     SUBK.ST 1                 ; 0F36 −К↑
-    JMP repeat_sub_be         ; 0F37 БП
+    JMP read_remaining_digit_bytes ; 0F37 БП
 
 increment_digit_adjustment:
     ADD [digit_adjustment]    ; 0F39 +Я
@@ -1445,24 +1449,25 @@ toggle_position_parity:
     ADD.L A5                  ; 0F4F +МА
     ST.L [A0]                 ; 0F50 ↑М(А)
 
-repeat_sub_be:
+; observed · BE counts bytes remaining. Fetch the preceding program byte and test the high nibble for class two.
+read_remaining_digit_bytes:
     SUB BE                    ; 0F51 −В
-    BW2 repeat_select_page    ; 0F52 УП2
+    BW2 finish_partial_digit_pair ; 0F52 УП2
     CALL previous_program_byte ; 0F54 ПВ
     ADD BE                    ; 0F56 +В
     SUBK.ST 1                 ; 0F57 −К↑
     ADD.H A5                  ; 0F58 +СА
     XORI $02                  ; 0F59 ДС
-    BW1 repeat_sub_l_a3       ; 0F5B УП1
+    BW1 check_digit_phase     ; 0F5B УП1
     ADD.L A3                  ; 0F5D +МА
     XORI $04                  ; 0F5E ДС
-    BNW1 compare_a5_with_3f   ; 0F60 УП0
+    BNW1 check_digit_sign_marker ; 0F60 УП0
     ADD A5                    ; 0F62 +А
     XORI $14                  ; 0F63 ДС
-    BW1 repeat_sub_be         ; 0F65 УП1
+    BW1 read_remaining_digit_bytes ; 0F65 УП1
     JMP compare_b3_with_40    ; 0F67 БП
 
-repeat_select_page:
+finish_partial_digit_pair:
     PAGE                      ; 0F69 УСМ
     ADD A0                    ; 0F6A +А
     SUBK 1                    ; 0F6B −К
@@ -1476,7 +1481,7 @@ select_page:
     ST [A0]                   ; 0F73 ↑(А)
     ADDI $40                  ; 0F74 +С
 
-save_b3_then_step_digit_group:
+step_and_restore_digit_state:
     ST B3                     ; 0F76 ↑В
     CALL step_digit_group     ; 0F77 ПВ
     ADD [saved_digit_a4]      ; 0F79 +Я
@@ -1515,10 +1520,10 @@ resume_addi_f6:
 
 program_sub_l_a3:
     SUB.L A3                  ; 0F98 −МА
-    BNW1 repeat_sub_be        ; 0F99 УП0
+    BNW1 read_remaining_digit_bytes ; 0F99 УП0
     ADD [saved_digit_a4]      ; 0F9B +Я ?
     ST A4                     ; 0F9D ↑А ?
-    JMP repeat_sub_be         ; 0F9E БП ?
+    JMP read_remaining_digit_bytes ; 0F9E БП ?
 
 test_a3_low_against_02:
     ADD.L A3                  ; 0FA0 +МА
@@ -1532,7 +1537,7 @@ compare_b3_with_40:
     ADD B3                    ; 0FA9 +В
     XORI $40                  ; 0FAA ДС
     ST B3                     ; 0FAC ↑В
-    JMP repeat_sub_be         ; 0FAD БП
+    JMP read_remaining_digit_bytes ; 0FAD БП
 
 mask_b3_with_40:
     ADD B3                    ; 0FAF +В
@@ -1559,20 +1564,20 @@ mask_b3_with_40:
     ADD B3                    ; 0FCC +В
     ANDI sign_bit             ; 0FCD ∧
     ADD A4                    ; 0FCF +А
-    JMP save_b3_then_step_digit_group ; 0FD0 БП
+    JMP step_and_restore_digit_state ; 0FD0 БП
 
 program_add_4:
     ADDK 4                    ; 0FD2 +К
     JMP repeat_st_l_a3        ; 0FD3 БП
 
-compare_a5_with_3f:
+check_digit_sign_marker:
     ADD A5                    ; 0FD5 +А
     XORI $3F                  ; 0FD6 ДС
-    BNW1 repeat_select_page   ; 0FD8 УП0
+    BNW1 finish_partial_digit_pair ; 0FD8 УП0
     ADD B3                    ; 0FDA +В
     XORI $80                  ; 0FDB ДС
     ST B3                     ; 0FDD ↑В
-    JMP repeat_sub_be         ; 0FDE БП
+    JMP read_remaining_digit_bytes ; 0FDE БП
 
 ; observed · Carry from $4E into $4F
 increment_line_number:

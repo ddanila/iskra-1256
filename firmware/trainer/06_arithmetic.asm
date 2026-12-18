@@ -966,7 +966,7 @@ read_arithmetic_limit:
     .byte $93, $20, $04, $2D, $B0, $30, $07, $D6 ; 09A8 unclassified
     .byte $23, $57, $31, $01, $4D, $3B ; 09B0 unclassified
 
-compare_bf_with_20:
+check_space_or_exclamation:
     ADD BF                    ; 09B6 +В
     XORI $20                  ; 09B7 ДС
     BW1 .done                 ; 09B9 УП1

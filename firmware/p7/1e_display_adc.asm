@@ -11,7 +11,7 @@ begin_leading_digit_test:
     SUB.L A4                  ; 1E03 −МА
     BW2 .st_saved_editor_a1   ; 1E04 УП2
     ADD.L A4                  ; 1E06 +МА ?
-    CALL add_30_into_a5       ; 1E07 ПВ ?
+    CALL encode_decimal_digit ; 1E07 ПВ ?
     JMP .sub_h_a2             ; 1E09 БП ?
 
 .st_saved_editor_a1:
@@ -25,7 +25,7 @@ begin_leading_digit_test:
 
 .add_h_a2:
     ADD.H A2                  ; 1E13 +СА
-    CALL add_30_into_a5       ; 1E14 ПВ
+    CALL encode_decimal_digit ; 1E14 ПВ
     JMP .sub_l_a2             ; 1E16 БП
 
 .add_saved_editor_a1:
@@ -41,7 +41,7 @@ begin_leading_digit_test:
 
 .add_l_a2:
     ADD.L A2                  ; 1E23 +МА
-    CALL add_30_into_a5       ; 1E24 ПВ
+    CALL encode_decimal_digit ; 1E24 ПВ
     JMP .sub_h_a0             ; 1E26 БП
 
 .test_leading_digit:
@@ -55,7 +55,7 @@ begin_leading_digit_test:
 
 .add_h_a0:
     ADD.H A0                  ; 1E30 +СА
-    CALL add_30_into_a5       ; 1E31 ПВ
+    CALL encode_decimal_digit ; 1E31 ПВ
     JMP .add_l_a0             ; 1E33 БП
 
 .add:
@@ -65,7 +65,7 @@ begin_leading_digit_test:
 
 .add_l_a0:
     ADD.L A0                  ; 1E3A +МА
-    CALL add_30_into_a5       ; 1E3B ПВ
+    CALL encode_decimal_digit ; 1E3B ПВ
     RET                       ; 1E3D ВВ
 
 ; observed · Add fifteen before selecting output

@@ -50,7 +50,7 @@ dispatch_console_state:
 
 dispatch_to_page_0f:
     DISPATCH $0F              ; 10DF ПК
-    .byte lo(dispatch_to_page_15) ; 10E1 dispatch offset
+    .byte lo(route_keyboard_state) ; 10E1 dispatch offset
 
 set_console_mode_three:
     ADDK 3                    ; 10E2 +К
@@ -70,10 +70,11 @@ set_console_mode_three:
 ; Focus · Translator cursor · Follow BE through the offset adjustment.
 .org $1100
 
-translation_add_be:
+; observed · State three polls the keyboard. Otherwise read via pointer two across banks, preserving A7.
+fetch_translation_character:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
-    BW1 .st_console_mode      ; 1103 УП1
+    BW1 .poll_source          ; 1103 УП1
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
@@ -84,13 +85,13 @@ translation_add_be:
     CALL advance_pointer_two  ; 110D ПВ
     RET                       ; 110F ВВ
 
-.st_console_mode:
+.poll_source:
     ST [console_mode]         ; 1110 ↑Я
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-add_1_into_a2:
+mark_diagnostic_position:
     ADDK 1                    ; 1115 +К ?
     ST A2                     ; 1116 ↑А ?
     ADD [pointer_1_high]      ; 1117 +Я ?
@@ -98,65 +99,65 @@ add_1_into_a2:
     RET                       ; 111B ВВ ?
     .byte $00                 ; 111C unclassified
 
-; observed · Check BE against three before handling the character
-test_character_class:
+; observed · State three echoes BF directly. Other states gate output on interpreter_state and numeric_mode.
+echo_translation_character:
     ADD BE                    ; 111D +В
     XORI $03                  ; 111E ДС
-    BW1 .add_bf               ; 1120 УП1
+    BW1 .echo_current_byte    ; 1120 УП1
     ADD BE                    ; 1122 +В
     SUBK 2                    ; 1123 −К
-    BW2 .add_numeric_mode     ; 1124 УП2
+    BW2 .check_echo_mode      ; 1124 УП2
     RET                       ; 1126 ВВ ?
 
-.add_numeric_mode:
+.check_echo_mode:
     ADD [numeric_mode]        ; 1127 +Я
     XORI $02                  ; 1129 ДС
     BNW1 .done                ; 112B УП0
 
-.add_bf:
+.echo_current_byte:
     ADD BF                    ; 112D +В
     CALL emit_encoded_character ; 112E ПВ
 
 .done:
     RET                       ; 1130 ВВ
 
-load_interpreter_state:
+start_number_scan:
     ADD [interpreter_state]   ; 1131 +Я
     ST BE                     ; 1133 ↑В
     ADD BE                    ; 1134 +В
     XORI $03                  ; 1135 ДС
-    BNW1 .call                ; 1137 УП0
+    BNW1 .reset_mantissa      ; 1137 УП0
     BANK                      ; 1139 УСП
     CALL test_control_bit_five ; 113A ПВ
-    BW1 .call                 ; 113C УП1
+    BW1 .reset_mantissa       ; 113C УП1
     ADDI $20                  ; 113E +С ?
     ST [translator_left]      ; 1140 ↑Я ?
 
-.retry_translation_add_be:
-    CALL translation_add_be   ; 1142 ПВ ?
-    CALL test_character_class ; 1144 ПВ ?
+.read_translation_flag:
+    CALL fetch_translation_character ; 1142 ПВ ?
+    CALL echo_translation_character ; 1144 ПВ ?
     ADD BF                    ; 1146 +В ?
     XORI $EA                  ; 1147 ДС ?
-    BNW1 .add_bf              ; 1149 УП0 ?
+    BNW1 .check_alternate_flag ; 1149 УП0 ?
 
-.st_expression_flags:
+.save_translation_flag:
     ST [translator_first]     ; 114B ↑Я ?
-    CALL translation_add_20   ; 114D ПВ ?
+    CALL emit_space           ; 114D ПВ ?
     RET                       ; 114F ВВ ?
 
-.add_bf:
+.check_alternate_flag:
     ADD BF                    ; 1150 +В ?
     XORI $E8                  ; 1151 ДС ?
-    BNW1 .addi_5f             ; 1153 УП0 ?
+    BNW1 .reject_unknown_flag ; 1153 УП0 ?
     ADDK 1                    ; 1155 +К ?
-    JMP .st_expression_flags  ; 1156 БП ?
+    JMP .save_translation_flag ; 1156 БП ?
 
-.addi_5f:
+.reject_unknown_flag:
     ADDI $5F                  ; 1158 +С ?
     CALL report_diagnostic    ; 115A ПВ ?
-    JMP .retry_translation_add_be ; 115C БП ?
+    JMP .read_translation_flag ; 115C БП ?
 
-.call:
+.reset_mantissa:
     CALL clear_digits_and_set_exponent ; 115E ПВ
     ST [$63]                  ; 1160 ↑Я
     ST B2                     ; 1162 ↑В
@@ -171,98 +172,99 @@ load_interpreter_state:
     ST BC                     ; 116F ↑В
     ST BD                     ; 1170 ↑В
 
-.begin_translation_add_be:
-    CALL translation_add_be   ; 1171 ПВ
-    CALL compare_bf_with_20   ; 1173 ПВ
-    BNW1 .compare_bf_with_2b  ; 1175 УП0
-    CALL test_character_class ; 1177 ПВ ?
-    JMP .begin_translation_add_be ; 1179 БП ?
+.skip_separators:
+    CALL fetch_translation_character ; 1171 ПВ
+    CALL check_space_or_exclamation ; 1173 ПВ
+    BNW1 .check_leading_sign  ; 1175 УП0
+    CALL echo_translation_character ; 1177 ПВ ?
+    JMP .skip_separators      ; 1179 БП ?
 
-.compare_bf_with_2b:
+.check_leading_sign:
     ADD BF                    ; 117B +В
-    XORI $2B                  ; 117C ДС
-    BW1 .begin_compare_be_with_03 ; 117E УП1
+    XORI plus_sign            ; 117C ДС
+    BW1 .consume_sign         ; 117E УП1
     ADD BF                    ; 1180 +В
-    XORI $2D                  ; 1181 ДС
-    BNW1 .compare_bf_with_45  ; 1183 УП0
+    XORI minus_sign           ; 1181 ДС
+    BNW1 .check_initial_exponent ; 1183 УП0
     ADDI $80                  ; 1185 +С
     ST B2                     ; 1187 ↑В
 
-.begin_compare_be_with_03:
-    CALL test_character_class ; 1188 ПВ
-    CALL translation_add_be   ; 118A ПВ
+.consume_sign:
+    CALL echo_translation_character ; 1188 ПВ
+    CALL fetch_translation_character ; 118A ПВ
 
-.compare_bf_with_45:
+.check_initial_exponent:
     ADD BF                    ; 118C +В
-    XORI $45                  ; 118D ДС
-    BNW1 compare_bf_with_2e   ; 118F УП0
-    CALL test_character_class ; 1191 ПВ ?
+    XORI exponent_marker      ; 118D ДС
+    BNW1 scan_decimal_point   ; 118F УП0
+    CALL echo_translation_character ; 1191 ПВ ?
     DISPATCH $12              ; 1193 ПК ?
     .byte $26                 ; 1195 unclassified
 
-compare_bf_with_2e:
-    ADD BF                    ; 1196 +В
-    XORI $2E                  ; 1197 ДС
-    BNW1 .add_bf              ; 1199 УП0
+; observed · A dot sets BD to $FF before consuming the next character. Decimal digits enter the packing loop.
+scan_decimal_point:
+    ADD source_character      ; 1196 +В
+    XORI decimal_point        ; 1197 ДС
+    BNW1 .decode_next_digit   ; 1199 УП0
     SUBK 1                    ; 119B −К
     ST BD                     ; 119C ↑В
-    CALL test_character_class ; 119D ПВ
-    CALL translation_add_be   ; 119F ПВ
+    CALL echo_translation_character ; 119D ПВ
+    CALL fetch_translation_character ; 119F ПВ
 
-.add_bf:
-    ADD BF                    ; 11A1 +В
+.decode_next_digit:
+    ADD source_character      ; 11A1 +В
     BANK                      ; 11A2 УСП
     CALL decode_digit         ; 11A3 ПВ
-    BW2 .addk_1               ; 11A5 УП2
+    BW2 .mark_digit_seen      ; 11A5 УП2
     ADD BD                    ; 11A7 +В
     ADDK 1                    ; 11A8 +К
-    BNW1 .dispatch_to_page_12 ; 11A9 УП0
+    BNW1 .finish_mantissa     ; 11A9 УП0
     SUB.L A7                  ; 11AB −МА
-    BNW1 .dispatch_to_page_12 ; 11AC УП0
-    CALL test_character_class ; 11AE ПВ ?
+    BNW1 .finish_mantissa     ; 11AC УП0
+    CALL echo_translation_character ; 11AE ПВ ?
     DISPATCH $12              ; 11B0 ПК ?
     .byte $25                 ; 11B2 unclassified
 
-.addk_1:
+.mark_digit_seen:
     ADDK 1                    ; 11B3 +К
     ST.L A7                   ; 11B4 ↑МА
 
-.retry_compare_be_with_03:
-    CALL test_character_class ; 11B5 ПВ
+.check_significance:
+    CALL echo_translation_character ; 11B5 ПВ
     SUB.H A6                  ; 11B7 −СА
-    BNW1 .sub_l_a6            ; 11B8 УП0
-    ADD BF                    ; 11BA +В
-    XORI $30                  ; 11BB ДС
-    BW1 .add_bd               ; 11BD УП1
+    BNW1 .check_digit_capacity ; 11B8 УП0
+    ADD source_character      ; 11BA +В
+    XORI digit_zero           ; 11BB ДС
+    BW1 .adjust_decimal_scale ; 11BD УП1
     ADDK 1                    ; 11BF +К
     ST.H A6                   ; 11C0 ↑СА
 
-.sub_l_a6:
+.check_digit_capacity:
     SUB.L A6                  ; 11C1 −МА
-    BNW1 .add_bb              ; 11C2 УП0
+    BNW1 .pack_mantissa_digit ; 11C2 УП0
     ADD BD                    ; 11C4 +В ?
     ADDK 1                    ; 11C5 +К ?
-    BW1 .begin_translation_add_be ; 11C6 УП1 ?
+    BW1 .fetch_next_digit     ; 11C6 УП1 ?
     ADDK 1                    ; 11C8 +К ?
     ST BD                     ; 11C9 ↑В ?
 
-.add_bd:
+.adjust_decimal_scale:
     ADD BD                    ; 11CA +В
     ADD BB                    ; 11CB +В
     ST BB                     ; 11CC ↑В
 
-.begin_translation_add_be:
-    CALL translation_add_be   ; 11CD ПВ
-    ADD BF                    ; 11CF +В
+.fetch_next_digit:
+    CALL fetch_translation_character ; 11CD ПВ
+    ADD source_character      ; 11CF +В
     BANK                      ; 11D0 УСП
     CALL decode_digit         ; 11D1 ПВ
-    BW2 .retry_compare_be_with_03 ; 11D3 УП2
+    BW2 .check_significance   ; 11D3 УП2
 
-.dispatch_to_page_12:
+.finish_mantissa:
     DISPATCH $12              ; 11D5 ПК
-    .byte lo(compare_bf_with_45) ; 11D7 dispatch offset
+    .byte lo(scan_exponent_marker) ; 11D7 dispatch offset
 
-.add_bb:
+.pack_mantissa_digit:
     ADD BB                    ; 11D8 +В
     ADDK.ST 1                 ; 11D9 +К↑
     ADD [digit_cursor]        ; 11DA +Я
@@ -270,159 +272,162 @@ compare_bf_with_2e:
     ADD A0                    ; 11DD +А
     ADDI $80                  ; 11DE +С
     ST A1                     ; 11E0 ↑А
-    BW2 .add                  ; 11E1 УП2
-    ADD BF                    ; 11E3 +В
+    BW2 .write_high_digit     ; 11E1 УП2
+    ADD source_character      ; 11E3 +В
     ADDI $D0                  ; 11E4 +С
     ST.L [A0]                 ; 11E6 ↑М(А)
     ADD A1                    ; 11E7 +А
     SUBK 1                    ; 11E8 −К
     ST [digit_cursor]         ; 11E9 ↑Я
-    JMP .add_a6               ; 11EB БП
+    JMP .consume_digit_slot   ; 11EB БП
 
-.add:
-    ADD BF                    ; 11ED +В
+.write_high_digit:
+    ADD source_character      ; 11ED +В
     ADDI $D0                  ; 11EE +С
     ST.H [A1]                 ; 11F0 ↑С(А)
     ADD A1                    ; 11F1 +А
     ST [digit_cursor]         ; 11F2 ↑Я
 
-.add_a6:
+.consume_digit_slot:
     ADD A6                    ; 11F4 +А
     SUBK.ST 1                 ; 11F5 −К↑
-    JMP .add_bd               ; 11F6 БП
+    JMP .adjust_decimal_scale ; 11F6 БП
     .byte $25, $5B, $11, $31, $3B, $38, $26, $3B ; 11F8 unclassified
 
 ; Focus · Character tests · Compare the incoming byte with the translator markers.
 .org $1200
 
-compare_bf_with_45:
-    ADD BF                    ; 1200 +В
-    XORI $45                  ; 1201 ДС
-    BW1 begin_compare_be_with_03 ; 1203 УП1
+; observed · BF contains the first non-digit. E starts the exponent, a dot may resume the mantissa.
+scan_exponent_marker:
+    ADD source_character      ; 1200 +В
+    XORI exponent_marker      ; 1201 ДС
+    BW1 scan_exponent_sign    ; 1203 УП1
     ADD BD                    ; 1205 +В
     ADDK 1                    ; 1206 +К
-    BW1 add_be                ; 1207 УП1
-    ADD BF                    ; 1209 +В
-    XORI $2E                  ; 120A ДС
-    BNW1 add_be               ; 120C УП0
+    BW1 finish_numeric_input  ; 1207 УП1
+    ADD source_character      ; 1209 +В
+    XORI decimal_point        ; 120A ДС
+    BNW1 finish_numeric_input ; 120C УП0
     DISPATCH $11              ; 120E ПК
-    .byte lo(compare_bf_with_2e) ; 1210 dispatch offset
+    .byte lo(scan_decimal_point) ; 1210 dispatch offset
 
-add_be:
+finish_numeric_input:
     ADD BE                    ; 1211 +В
     XORI $03                  ; 1212 ДС
-    BW1 retry_compare_be_with_03 ; 1214 УП1
+    BW1 validate_number_terminator ; 1214 УП1
     BANK                      ; 1216 УСП
     CALL retreat_pointer_two  ; 1217 ПВ
-    JMP sub_h_a6              ; 1219 БП
+    JMP finalize_decimal_exponent ; 1219 БП
 
-retry_compare_be_with_03:
-    CALL test_character_class ; 121B ПВ
-    CALL compare_bf_with_20   ; 121D ПВ
-    BW1 sub_h_a6              ; 121F УП1
-    JMP resume_add_2_via_ladder ; 1221 БП ?
+validate_number_terminator:
+    CALL echo_translation_character ; 121B ПВ
+    CALL check_space_or_exclamation ; 121D ПВ
+    BW1 finalize_decimal_exponent ; 121F УП1
+    JMP reject_number_terminator ; 1221 БП ?
 
-translation_addk_1:
+reject_missing_exponent_digit:
     ADDK 1                    ; 1223 +К ?
 
-resume_add_2_via_ladder:
+reject_number_terminator:
     ADDK 1                    ; 1224 +К ?
     ADDK 1                    ; 1225 +К ?
     ADDI $47                  ; 1226 +С ?
     CALL report_diagnostic    ; 1228 ПВ ?
 
-addi_0a:
+report_translation_status:
     ADDI $0A                  ; 122A +С ?
     CALL select_diagnostic_token ; 122C ПВ ?
     DISPATCH $11              ; 122E ПК ?
     .byte $5E                 ; 1230 unclassified
 
-begin_compare_be_with_03:
-    CALL test_character_class ; 1231 ПВ
+; observed · Consume E and accept an optional plus or minus before the required decimal digit.
+scan_exponent_sign:
+    CALL echo_translation_character ; 1231 ПВ
     SUBK 1                    ; 1233 −К
     ST BD                     ; 1234 ↑В
-    CALL translation_add_be   ; 1235 ПВ
-    ADD BF                    ; 1237 +В
-    XORI $2B                  ; 1238 ДС
-    BW1 resume_compare_be_with_03 ; 123A УП1
-    ADD BF                    ; 123C +В
-    XORI $2D                  ; 123D ДС
-    BNW1 translation_compare_be_with_03 ; 123F УП0
+    CALL fetch_translation_character ; 1235 ПВ
+    ADD source_character      ; 1237 +В
+    XORI plus_sign            ; 1238 ДС
+    BW1 consume_exponent_sign ; 123A УП1
+    ADD source_character      ; 123C +В
+    XORI minus_sign           ; 123D ДС
+    BNW1 require_exponent_digit ; 123F УП0
     ADDK 1                    ; 1241 +К
     ST.H A7                   ; 1242 ↑СА
 
-resume_compare_be_with_03:
-    CALL test_character_class ; 1243 ПВ
-    CALL translation_add_be   ; 1245 ПВ
+consume_exponent_sign:
+    CALL echo_translation_character ; 1243 ПВ
+    CALL fetch_translation_character ; 1245 ПВ
 
-translation_compare_be_with_03:
-    CALL test_character_class ; 1247 ПВ
-    ADD BF                    ; 1249 +В
+require_exponent_digit:
+    CALL echo_translation_character ; 1247 ПВ
+    ADD source_character      ; 1249 +В
     BANK                      ; 124A УСП
     CALL decode_digit         ; 124B ПВ
-    BW2 .add_bc               ; 124D УП2
-    JMP translation_addk_1    ; 124F БП ?
+    BW2 .accumulate_first_digit ; 124D УП2
+    JMP reject_missing_exponent_digit ; 124F БП ?
 
-.add_bc:
-    ADD BC                    ; 1251 +В
-    ADD BF                    ; 1252 +В
+.accumulate_first_digit:
+    ADD literal_exponent      ; 1251 +В
+    ADD source_character      ; 1252 +В
     ADDI $D0                  ; 1253 +С
-    ST BC                     ; 1255 ↑В
-    CALL translation_add_be   ; 1256 ПВ
-    ADD BF                    ; 1258 +В
+    ST literal_exponent       ; 1255 ↑В
+    CALL fetch_translation_character ; 1256 ПВ
+    ADD source_character      ; 1258 +В
     BANK                      ; 1259 УСП
     CALL decode_digit         ; 125A ПВ
-    BW2 .call                 ; 125C УП2
-    JMP add_be                ; 125E БП
+    BW2 .append_second_digit  ; 125C УП2
+    JMP finish_numeric_input  ; 125E БП
 
-.call:
-    CALL test_character_class ; 1260 ПВ
-    ADD BC                    ; 1262 +В
-    ADD BC                    ; 1263 +В
-    ST BC                     ; 1264 ↑В
-    ADD BC                    ; 1265 +В
-    ADD BC                    ; 1266 +В
-    ADD BC                    ; 1267 +В
-    ADD BC                    ; 1268 +В
-    ADD BC                    ; 1269 +В
-    ADD BF                    ; 126A +В
+.append_second_digit:
+    CALL echo_translation_character ; 1260 ПВ
+    ADD literal_exponent      ; 1262 +В
+    ADD literal_exponent      ; 1263 +В
+    ST literal_exponent       ; 1264 ↑В
+    ADD literal_exponent      ; 1265 +В
+    ADD literal_exponent      ; 1266 +В
+    ADD literal_exponent      ; 1267 +В
+    ADD literal_exponent      ; 1268 +В
+    ADD literal_exponent      ; 1269 +В
+    ADD source_character      ; 126A +В
     ADDI $D0                  ; 126B +С
-    ST BC                     ; 126D ↑В
+    ST literal_exponent       ; 126D ↑В
     ADD BE                    ; 126E +В
     XORI $03                  ; 126F ДС
-    BNW1 sub_h_a6             ; 1271 УП0
-    CALL translation_add_be   ; 1273 ПВ
-    JMP retry_compare_be_with_03 ; 1275 БП
+    BNW1 finalize_decimal_exponent ; 1271 УП0
+    CALL fetch_translation_character ; 1273 ПВ
+    JMP validate_number_terminator ; 1275 БП
 
-sub_h_a6:
+; observed · Zero significand takes $12A3. Otherwise combine the signed exponent in BC with decimal adjustment BB.
+finalize_decimal_exponent:
     SUB.H A6                  ; 1277 −СА
-    BW1 resume_clear_digits_and_set_exponent ; 1278 УП1
+    BW1 normalize_zero_literal ; 1278 УП1
     ADD.H A7                  ; 127A +СА
     SUBK 1                    ; 127B −К
-    BNW1 .add_bb              ; 127C УП0
-    SUB BC                    ; 127E −В
-    ST BC                     ; 127F ↑В
+    BNW1 .add_decimal_scale   ; 127C УП0
+    SUB literal_exponent      ; 127E −В
+    ST literal_exponent       ; 127F ↑В
 
-.add_bb:
+.add_decimal_scale:
     ADD BB                    ; 1280 +В
-    ADD BC                    ; 1281 +В
+    ADD literal_exponent      ; 1281 +В
     SUBK.ST 1                 ; 1282 −К↑
     ADD BD                    ; 1283 +В
     XORI $01                  ; 1284 ДС
-    BW1 addi_4b               ; 1286 УП1
-    ADD BC                    ; 1288 +В
+    BW1 report_exponent_error ; 1286 УП1
+    ADD literal_exponent      ; 1288 +В
     ANDI $C0                  ; 1289 ∧
     XORI $40                  ; 128B ДС
     BW1 addk                  ; 128D УП1
-    ADD BC                    ; 128F +В
+    ADD literal_exponent      ; 128F +В
     ANDI $C0                  ; 1290 ∧
     XORI $80                  ; 1292 ДС
     BW1 addi_0b               ; 1294 УП1
     SUB BD                    ; 1296 −В
-    BW2 .store_bit_four       ; 1297 УП2
+    BW2 .merge_exponent_field ; 1297 УП2
     ADDI $10                  ; 1299 +С
 
-.store_bit_four:
+.merge_exponent_field:
     ST [translator_right]     ; 129B ↑Я
     ADD BC                    ; 129D +В
     ANDI magnitude_mask       ; 129E ∧
@@ -433,7 +438,7 @@ sub_h_a6:
 finish_translation_step:
     RET                       ; 12A2 ВВ
 
-resume_clear_digits_and_set_exponent:
+normalize_zero_literal:
     CALL clear_digits_and_set_exponent ; 12A3 ПВ
     ST [translator_right]     ; 12A5 ↑Я
     JMP finish_translation_step ; 12A7 БП
@@ -444,21 +449,21 @@ addi_0b:
 addk:
     ADDK 1                    ; 12AB +К ?
 
-addi_4b:
+report_exponent_error:
     ADDI $4B                  ; 12AC +С ?
     BANK                      ; 12AE УСП ?
     CALL report_diagnostic_across_banks ; 12AF ПВ ?
     ADD BE                    ; 12B1 +В ?
     XORI $03                  ; 12B2 ДС ?
-    BW1 addi_0a               ; 12B4 УП1 ?
+    BW1 report_translation_status ; 12B4 УП1 ?
     RET                       ; 12B6 ВВ ?
 
-repeat_select_page:
+select_high_digit:
     PAGE                      ; 12B7 УСМ
     ADDK 1                    ; 12B8 +К
-    JMP resume_st_bd          ; 12B9 БП
+    JMP unpack_high_digit     ; 12B9 БП
 
-translation_add_20:
+emit_space:
     ADDI $20                  ; 12BB +С
     CALL output_control_or_character ; 12BD ПВ
     RET                       ; 12BF ВВ
@@ -468,24 +473,25 @@ gate_printer_character:
     ST B0                     ; 12C0 ↑В
     ADD [interpreter_state]   ; 12C1 +Я
     XORI $04                  ; 12C3 ДС
-    BNW1 .add_b0              ; 12C5 УП0
+    BNW1 .emit_gated_byte     ; 12C5 УП0
     SUB A1                    ; 12C7 −А
-    BW1 .add_b0               ; 12C8 УП1
+    BW1 .emit_gated_byte      ; 12C8 УП1
     ADD [device_code]         ; 12CA +Я
     XORI $06                  ; 12CC ДС
-    BNW1 .add_b0              ; 12CE УП0
+    BNW1 .emit_gated_byte     ; 12CE УП0
     ADD B0                    ; 12D0 +В ?
     CALL select_printer       ; 12D1 ПВ ?
     RET                       ; 12D3 ВВ ?
 
-.add_b0:
+.emit_gated_byte:
     ADD B0                    ; 12D4 +В
     CALL emit_encoded_character ; 12D5 ПВ
     RET                       ; 12D7 ВВ
 
-test_bd_w1:
+; observed · Alternate between high and low digits at A4. Retreat the pointer after the low half.
+emit_packed_digit:
     SUB BD                    ; 12D8 −В
-    BW1 repeat_select_page    ; 12D9 УП1
+    BW1 select_high_digit     ; 12D9 УП1
     ADD.L [A4]                ; 12DB +М(А)
     ST B0                     ; 12DC ↑В
     ADD A4                    ; 12DD +А
@@ -493,41 +499,42 @@ test_bd_w1:
     ST BD                     ; 12DF ↑В
     ST BD                     ; 12E0 ↑В
     ADD B0                    ; 12E1 +В
-    JMP save_b0_then_add_interpreter_state_with_30 ; 12E2 БП
+    JMP emit_decimal_digit    ; 12E2 БП
 
-translation_store_bb:
+repeat_spaces:
     ST BB                     ; 12E4 ↑В
-    JMP load_20_into_bc       ; 12E5 БП
+    JMP select_space          ; 12E5 БП
 
 ; Static call candidate. Bank selection and return path need a trace.
-save_bb_then_addk_4:
+repeat_dollar_sign:
     ST BB                     ; 12E7 ↑В ?
     ADDK 4                    ; 12E8 +К ?
 
-load_20_into_bc:
+select_space:
     ADDI $20                  ; 12E9 +С
 
-save_bc_then_sub_bb:
+repeat_output_byte:
     ST BC                     ; 12EB ↑В
 
-.sub_bb:
+.emit_remaining_copies:
     SUB BB                    ; 12EC −В
     BW2 .done                 ; 12ED УП2
     ADD BC                    ; 12EF +В
     CALL gate_printer_character ; 12F0 ПВ
     ADD BB                    ; 12F2 +В
     SUBK.ST 1                 ; 12F3 −К↑
-    JMP .sub_bb               ; 12F4 БП
+    JMP .emit_remaining_copies ; 12F4 БП
 
 .done:
     RET                       ; 12F6 ВВ
 
-resume_st_bd:
+unpack_high_digit:
     ST BD                     ; 12F7 ↑В
     ADD.H [A4]                ; 12F8 +С(А)
 
-save_b0_then_add_interpreter_state_with_30:
-    ADDI $30                  ; 12F9 +С
+; observed · Add the character code for zero to the digit in ACC and pass it to the printer gate.
+emit_decimal_digit:
+    ADDI digit_zero           ; 12F9 +С
     CALL gate_printer_character ; 12FB ПВ
     RET                       ; 12FD ВВ
     .byte $26, $3B            ; 12FE unclassified
@@ -615,8 +622,8 @@ save_a5_and_copy_b2_to_a0:
 add_a2:
     ADD A2                    ; 1357 +А ?
 
-resume_save_bb_then_addk_4:
-    CALL save_bb_then_addk_4  ; 1358 ПВ ?
+resume_repeat_dollar_sign:
+    CALL repeat_dollar_sign   ; 1358 ПВ ?
 
 ; observed · Return to the translator caller
 finish_translation_test:
@@ -639,7 +646,7 @@ resume_compare_b2_with_40:
     BW2 .translation_add_30   ; 136C УП2 ?
     ADD A2                    ; 136E +А ?
     SUBK 3                    ; 136F −К ?
-    CALL translation_store_bb ; 1370 ПВ ?
+    CALL repeat_spaces        ; 1370 ПВ ?
 
 .translation_add_30:
     CALL translation_add_30   ; 1372 ПВ ?
@@ -654,7 +661,7 @@ resume_compare_b2_with_40:
     BW2 .addi_30              ; 137A УП2 ?
     ADD A2                    ; 137C +А ?
     SUBK 1                    ; 137D −К ?
-    CALL translation_store_bb ; 137E ПВ ?
+    CALL repeat_spaces        ; 137E ПВ ?
     JMP .addi_30              ; 1380 БП ?
 
 .add_a0:
@@ -709,7 +716,7 @@ resume_compare_b2_with_40:
     SUB A0                    ; 13B7 −А
     BW2 resume_sub_a1         ; 13B8 УП2
     ADD [precision_digits]    ; 13BA +Я ?
-    JMP resume_save_bb_then_addk_4 ; 13BC БП ?
+    JMP resume_repeat_dollar_sign ; 13BC БП ?
 
 resume_sub_a1:
     SUB A1                    ; 13BE −А
@@ -717,7 +724,7 @@ resume_sub_a1:
     ADD A2                    ; 13C1 +А ?
     SUB A3                    ; 13C2 −А ?
     SUB A0                    ; 13C3 −А ?
-    CALL translation_store_bb ; 13C4 ПВ ?
+    CALL repeat_spaces        ; 13C4 ПВ ?
 
 .sub_a3:
     SUB A3                    ; 13C6 −А
@@ -733,7 +740,7 @@ resume_sub_a1:
 .sub_a0:
     SUB A0                    ; 13D1 −А
     BW2 finish_translation_test ; 13D2 УП2
-    CALL test_bd_w1           ; 13D4 ПВ
+    CALL emit_packed_digit    ; 13D4 ПВ
     ADD A0                    ; 13D6 +А
     SUBK.ST 1                 ; 13D7 −К↑
     JMP .sub_a0               ; 13D8 БП
@@ -779,7 +786,7 @@ resume_st_a7:
 save_bb_then_addi_30:
     ST BB                     ; 1400 ↑В
     ADDI $30                  ; 1401 +С
-    CALL save_bc_then_sub_bb  ; 1403 ПВ
+    CALL repeat_output_byte   ; 1403 ПВ
     RET                       ; 1405 ВВ
 
 ; Dispatch $13E4 index $00
@@ -806,7 +813,7 @@ test_mode_index:
 
 .add_b0:
     ADD B0                    ; 1420 +В
-    CALL translation_store_bb ; 1421 ПВ
+    CALL repeat_spaces        ; 1421 ПВ
     ADD [output_width]        ; 1423 +Я
     ST BA                     ; 1425 ↑В
 
@@ -825,7 +832,7 @@ test_mode_index:
     ST BD                     ; 1432 ↑В
 
 .retry_test_bd_w1:
-    CALL test_bd_w1           ; 1433 ПВ
+    CALL emit_packed_digit    ; 1433 ПВ
     ADD A3                    ; 1435 +А
     SUBK 1                    ; 1436 −К
     BW1 .add_ba               ; 1437 УП1
@@ -946,7 +953,7 @@ test_mode_index:
 .add_a2:
     ADD A2                    ; 14B7 +А
     SUB BA                    ; 14B8 −В
-    CALL translation_store_bb ; 14B9 ПВ
+    CALL repeat_spaces        ; 14B9 ПВ
 
 .subtract_a3_from_ba:
     ADD BA                    ; 14BB +В
@@ -1035,4 +1042,4 @@ dispatch_workspace_comparison:
 ; Dispatch $15F2 index $02
 dispatch_pointer_comparison:
     DISPATCH $29              ; 15FD ПК
-    .byte lo(read_pointer_two_then_copy_acc_to_bf) ; 15FF dispatch offset
+    .byte lo(fetch_execution_code) ; 15FF dispatch offset

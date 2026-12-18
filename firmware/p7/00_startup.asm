@@ -79,12 +79,12 @@ record_ram_limit:
     CALL editor_copy_tail     ; 005C ПВ
     CALL reset_line           ; 005E ПВ
 
-invoke_previous_byte_across_banks:
+check_for_comma_across_banks:
     BANK                      ; 0060 УСП
     CALL previous_byte_across_banks ; 0061 ПВ
     ADD A5                    ; 0063 +А
     XORI $2C                  ; 0064 ДС
-    BW1 begin_dispatch_statement_nibble ; 0066 УП1
+    BW1 dispatch_after_separator ; 0066 УП1
     CALL reset_cursor_for_edit ; 0068 ПВ
     CALL restore_work_position ; 006A ПВ
     BANK                      ; 006C УСП
@@ -95,10 +95,10 @@ compare_and_reset_cursor:
     CALL compare_cursor_offset ; 006F ПВ
     ADD BF                    ; 0071 +В
     SUBK 1                    ; 0072 −К
-    BW2 .st_h_a3              ; 0073 УП2
+    BW2 .reset_statement_scan ; 0073 УП2
     ADDK 2                    ; 0075 +К
 
-.st_h_a3:
+.reset_statement_scan:
     ST.H A3                   ; 0076 ↑СА
     CALL initialize_program_cursor ; 0077 ПВ
     CALL initialize_statement_scan ; 0079 ПВ
@@ -125,7 +125,7 @@ restore_and_save_cursor:
 ; observed · Initialize BD:A7 in the editor
 restart_editor_cursor:
     CALL initialize_program_cursor ; 0092 ПВ
-    CALL begin_load_pending_lines_into_a7 ; 0094 ПВ
+    CALL check_pending_lines  ; 0094 ПВ
     CALL blank_editor_and_set_bound ; 0096 ПВ
     CALL compare_line_position ; 0098 ПВ
     ADD [position_low]        ; 009A +Я
@@ -135,7 +135,7 @@ restart_editor_cursor:
     ADD A1                    ; 00A0 +А
     ADDK.ST 1                 ; 00A1 +К↑
 
-invoke_edit_entry:
+enter_editor_across_banks:
     BANK                      ; 00A2 УСП
     CALL edit_entry           ; 00A3 ПВ
 
@@ -210,7 +210,7 @@ test_transfer_mode:
     BW1 reject_invalid_tape_statement ; 00E0 УП1 ?
     CALL report_tape_load_overflow ; 00E2 ПВ ?
 
-begin_dispatch_statement_nibble:
+dispatch_after_separator:
     CALL dispatch_statement_nibble ; 00E4 ПВ ?
     PAGE                      ; 00E6 УСМ ?
     PAGE                      ; 00E7 УСМ ?
@@ -268,26 +268,26 @@ test_operand_selector:
     SUB B2                    ; 0116 −В
     ST B2                     ; 0117 ↑В
 
-.addk_1:
+.shifted_bit_set:
     ADDK 1                    ; 0118 +К
 
-.set_startup_flag:
+.save_shifted_bit:
     ST [startup_flag]         ; 0119 ↑Я
     SUB B2                    ; 011B −В
-    BW2 .add_three_to_input_mode ; 011C УП2
+    BW2 .select_third_input_mode ; 011C УП2
     ADD B2                    ; 011E +В
     SUBK.ST 1                 ; 011F −К↑
     ADD [startup_shift_byte]  ; 0120 +Я
     ADD [startup_shift_byte]  ; 0122 +Я
     ST [startup_shift_byte]   ; 0124 ↑Я
-    BW2 .addk_1               ; 0126 УП2
-    JMP .set_startup_flag     ; 0128 БП ?
+    BW2 .shifted_bit_set      ; 0126 УП2
+    JMP .save_shifted_bit     ; 0128 БП ?
 
 .save_work_position:
     CALL save_work_position   ; 012A ПВ ?
     RET                       ; 012C ВВ ?
 
-.add_three_to_input_mode:
+.select_third_input_mode:
     CALL add_three_to_input_mode ; 012D ПВ
 
 ; observed · Save the working cursor and the B8 and A6 editor state
@@ -316,13 +316,13 @@ read_output_limit:
     ADD [output_limit]        ; 0144 +Я
     ST B5                     ; 0146 ↑В
     SUB B5                    ; 0147 −В
-    BW2 .add_editor_setting   ; 0148 УП2
+    BW2 .check_workspace_setting ; 0148 УП2
     ADD [editor_setting]      ; 014A +Я
     SUBK 1                    ; 014C −К
     ST A0                     ; 014D ↑А
     RET                       ; 014E ВВ
 
-.add_editor_setting:
+.check_workspace_setting:
     ADD [editor_setting]      ; 014F +Я ?
     ST B5                     ; 0151 ↑В ?
     SUB B5                    ; 0152 −В ?
@@ -356,7 +356,7 @@ check_editor_boundary:
     ADDK 1                    ; 016D +К
     BW2 load_cursor_from_ba_bc ; 016E УП2
     CALL report_numbered_command ; 0170 ПВ ?
-    CALL invoke_edit_entry    ; 0172 ПВ ?
+    CALL enter_editor_across_banks ; 0172 ПВ ?
 
 ; observed · Restore the cursor from BA and BC and save the RAM limit
 load_cursor_from_ba_bc:
@@ -394,7 +394,7 @@ save_previous_and_rewind:
     SUB A5                    ; 0197 −А
     ST [editor_counter]       ; 0198 ↑Я
     CALL initialize_program_cursor ; 019A ПВ
-    CALL begin_load_pending_lines_into_a7 ; 019C ПВ
+    CALL check_pending_lines  ; 019C ПВ
     ADD [position_low]        ; 019E +Я
     ST [saved_bc]             ; 01A0 ↑Я
     ADD [position_page]       ; 01A2 +Я

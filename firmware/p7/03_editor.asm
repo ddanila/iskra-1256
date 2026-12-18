@@ -951,7 +951,7 @@ report_syntax:
     CALL set_column_limit     ; 0725 ПВ
     ADDI $0A                  ; 0727 +С
     ST B5                     ; 0729 ↑В
-    CALL test_b5_w2           ; 072A ПВ
+    CALL output_counted_run   ; 072A ПВ
     CALL set_short_message_length ; 072C ПВ
     CALL use_saved_editor_offset ; 072E ПВ
     CALL set_message_offset   ; 0730 ПВ
@@ -1172,7 +1172,8 @@ decrement_output_count:
     SUB B4                    ; 0809 −В
     BW2 output_newline_and_reload ; 080A УП2
 
-decrement_b4:
+; observed · B4 tracks remaining output columns. The newline path reloads the display width before this decrement.
+consume_output_column:
     ADD B4                    ; 080C +В
     SUBK.ST 1                 ; 080D −К↑
     RET                       ; 080E ВВ
@@ -1183,16 +1184,16 @@ output_newline_and_reload:
     CALL output_line_feed     ; 0811 ПВ
     ADD [display_columns]     ; 0813 +Я
     ST B4                     ; 0815 ↑В
-    JMP decrement_b4          ; 0816 БП
+    JMP consume_output_column ; 0816 БП
 
-test_b5_w2:
+output_counted_run:
     SUB B5                    ; 0818 −В
     BW2 .done                 ; 0819 УП2
     ADD B5                    ; 081B +В
     SUBK.ST 1                 ; 081C −К↑
     CALL output_with_bias_nine ; 081D ПВ
     CALL decrement_output_count ; 081F ПВ
-    JMP test_b5_w2            ; 0821 БП
+    JMP output_counted_run    ; 0821 БП
 
 .done:
     RET                       ; 0823 ВВ

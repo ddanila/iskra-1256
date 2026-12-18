@@ -328,13 +328,13 @@ read_grammar_table_4:
 select_tape_write:
     ST A2                     ; 28E0 ↑А
     ADDK 1                    ; 28E1 +К
-    JMP resume_st_transfer_flag ; 28E2 БП
+    JMP resume_start_input_transfer ; 28E2 БП
 
 ; observed · Clear the direction during ВВОД П
 select_tape_read:
     ST A2                     ; 28E4 ↑А
 
-resume_st_transfer_flag:
+resume_start_input_transfer:
     ST [transfer_flag]        ; 28E5 ↑Я
 
 grammar_subtract_1:

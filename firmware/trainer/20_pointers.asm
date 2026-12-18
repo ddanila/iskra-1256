@@ -795,7 +795,7 @@ copy_then_advance_pointer:
     CALL advance_pointer_two  ; 22D4 ПВ
     RET                       ; 22D6 ВВ
 
-begin_advance_and_fetch:
+classify_workspace_byte:
     CALL advance_and_fetch    ; 22D7 ПВ
     ADD [current_byte]        ; 22D9 +Я
     ANDI $E0                  ; 22DB ∧
@@ -803,7 +803,7 @@ begin_advance_and_fetch:
     ADD [current_byte]        ; 22DF +Я
     ANDI $C0                  ; 22E1 ∧
     XORI $80                  ; 22E3 ДС
-    BNW1 begin_advance_and_fetch ; 22E5 УП0
+    BNW1 classify_workspace_byte ; 22E5 УП0
     ADD [current_byte]        ; 22E7 +Я
     ANDI $10                  ; 22E9 ∧
     BNW1 .advance_pointer_one ; 22EB УП0
@@ -811,6 +811,6 @@ begin_advance_and_fetch:
 
 .advance_pointer_one:
     CALL advance_pointer_one  ; 22EE ПВ
-    JMP begin_advance_and_fetch ; 22F0 БП
+    JMP classify_workspace_byte ; 22F0 БП
     .byte $24, $31, $20, $01, $2D, $FA, $07, $56 ; 22F2 unclassified
     .byte $6C, $25, $31, $30, $0F, $82 ; 22FA unclassified

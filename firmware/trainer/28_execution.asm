@@ -105,7 +105,7 @@ begin_store_ba_and_clear_a2_with_3:
     ST [evaluation_flag]      ; 28F8 ↑Я
     CALL copy_pointer_with_e3 ; 28FA ПВ
     DISPATCH $29              ; 28FC ПК
-    .byte lo(begin_poll_keyboard_across_banks) ; 28FE dispatch offset
+    .byte lo(poll_before_execution) ; 28FE dispatch offset
     .byte $38                 ; 28FF unclassified
 
 ; Focus · Stack setup · Follow the top pointer and the cross-bank keyboard poll.
@@ -119,10 +119,11 @@ set_stack_top:
     ST [pointer_0_low]        ; 2905 ↑Я
     RET                       ; 2907 ВВ
 
-begin_poll_keyboard_across_banks:
+poll_before_execution:
     CALL poll_keyboard_across_banks ; 2908 ПВ
 
-read_pointer_two_then_copy_acc_to_bf:
+; observed · Read pointer two, split the code into selector nibbles and advance the pointer.
+fetch_execution_code:
     CALL read_pointer_two     ; 290A ПВ
     CALL copy_acc_to_bf       ; 290C ПВ
     ST [execution_code]       ; 290E ↑Я
@@ -154,12 +155,12 @@ read_pointer_two_then_copy_acc_to_bf:
 compare_numeric_mode_two:
     ADD [numeric_mode]        ; 292B +Я
     XORI $02                  ; 292D ДС
-    BNW1 begin_poll_keyboard_across_banks ; 292F УП0
+    BNW1 poll_before_execution ; 292F УП0
     ADD [evaluation_flag]     ; 2931 +Я ?
     SUBK 1                    ; 2933 −К ?
     BNW1 .use_code            ; 2934 УП0 ?
     ST [evaluation_flag]      ; 2936 ↑Я ?
-    JMP begin_poll_keyboard_across_banks ; 2938 БП ?
+    JMP poll_before_execution ; 2938 БП ?
 
 .use_code:
     ADD [execution_code]      ; 293A +Я ?
@@ -429,8 +430,8 @@ set_be_control_bit:
     ORI $40                   ; 2A58 ∨ ?
     JMP repeat_st_b0          ; 2A5A БП ?
 
-begin_load_control_flags_into_a6:
-    CALL load_control_flags_into_a6 ; 2A5C ПВ
+begin_unpack_expression_flags:
+    CALL unpack_expression_flags ; 2A5C ПВ
     ADD B7                    ; 2A5E +В
     ST [execution_mode]       ; 2A5F ↑Я
     RET                       ; 2A61 ВВ
@@ -885,7 +886,7 @@ pop_pair_with_76:
     BW1 dispatch_to_page_2e   ; 2C8F УП1
 
 .repeat:
-    CALL begin_load_control_flags_into_a6 ; 2C91 ПВ
+    CALL begin_unpack_expression_flags ; 2C91 ПВ
     JMP execution_dispatch_page_23 ; 2C93 БП
 
 .combine_flags:
@@ -963,7 +964,7 @@ dispatch_to_page_2e:
     .byte lo(copy_and_reset_workspace) ; 2CED dispatch offset
     .byte lo(save_be_then_append_be_and_pair) ; 2CEE dispatch offset
 
-load_control_flags_into_a6:
+unpack_expression_flags:
     ADD [control_flags]       ; 2CEF +Я
     ST A6                     ; 2CF1 ↑А
     ADD A6                    ; 2CF2 +А
@@ -1561,7 +1562,7 @@ mask_be_with_10:
 
 ; observed · Pass packed selector $B9 to the pointer copier
 copy_pointer_eleven_to_nine:
-    CALL begin_load_control_flags_into_a6 ; 3072 ПВ
+    CALL begin_unpack_expression_flags ; 3072 ПВ
 
 copy_pointer_with_b9:
     ADDI (11 << 4) | 9        ; 3074 +С
@@ -1627,7 +1628,7 @@ mask_be_with_7f:
 
 ; inferred · Store the low four bits of BE at $43
 save_low_control_nibble:
-    CALL begin_load_control_flags_into_a6 ; 30DB ПВ ?
+    CALL begin_unpack_expression_flags ; 30DB ПВ ?
     ADD BE                    ; 30DD +В ?
     ANDI low_nibble_mask      ; 30DE ∧ ?
     ST [expression_state]     ; 30E0 ↑Я ?

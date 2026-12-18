@@ -179,7 +179,7 @@ expressions_test_control_bit_five:
     CALL expressions_add_45   ; 32DC ПВ ?
 
 .call:
-    CALL load_control_flags_into_a6 ; 32DE ПВ
+    CALL unpack_expression_flags ; 32DE ПВ
     RET                       ; 32E0 ВВ
 
 copy_pointer_with_78:
@@ -229,7 +229,7 @@ expressions_subtract_1:
 select_by_control_bit_five:
     CALL test_control_bit_five ; 3305 ПВ
     BNW1 .add_a4              ; 3307 УП0
-    CALL load_b2_into_b1      ; 3309 ПВ
+    CALL copy_first_digit_group ; 3309 ПВ
     RET                       ; 330B ВВ
 
 .add_a4:
@@ -241,7 +241,7 @@ select_by_control_bit_five:
 check_operand_space:
     CALL begin_load_bf_from_pointer_two ; 3310 ПВ
     BANK                      ; 3312 УСП
-    CALL compare_bf_with_20   ; 3313 ПВ
+    CALL check_space_or_exclamation ; 3313 ПВ
     BW1 check_operand_space   ; 3315 УП1
     RET                       ; 3317 ВВ
 
@@ -295,9 +295,9 @@ mask_control_flags_with_0f:
     ADD [selector_count]      ; 3346 +Я
     SUBK 1                    ; 3348 −К
     BNW1 .done                ; 3349 УП0
-    CALL read_previous_byte_into_b3 ; 334B ПВ
+    CALL read_second_group_prefix ; 334B ПВ
     CALL multiply_path        ; 334D ПВ
-    CALL read_previous_byte_into_b3 ; 334F ПВ
+    CALL read_second_group_prefix ; 334F ПВ
     ADD A5                    ; 3351 +А
     XORI $1D                  ; 3352 ДС
     BNW1 .add_selector_count  ; 3354 УП0
@@ -998,7 +998,7 @@ test_six_before_dispatch:
 
 ; Dispatch $398C index $01
 copy_b2_and_check_workspace:
-    CALL load_b2_into_b1      ; 3713 ПВ
+    CALL copy_first_digit_group ; 3713 ПВ
     ADD [expression_mode]     ; 3715 +Я
     XORI $00                  ; 3717 ДС
     BW1 .addi_11              ; 3719 УП1
@@ -1403,7 +1403,7 @@ add_4_via_ladder:
 add_2_into_expression_selector:
     ADDK 2                    ; 3943 +К
     ST [expression_selector]  ; 3944 ↑Я
-    JMP fetch_pair_66_into_a5 ; 3946 БП
+    JMP compare_operator_precedence ; 3946 БП
 
 load_1_into_expression_selector:
     ADDK 1                    ; 3948 +К
@@ -1416,7 +1416,8 @@ translate_expression_token:
     TABLE                     ; 394D ТАБ
     ST [expression_state]     ; 394E ↑Я
 
-fetch_pair_66_into_a5:
+; inferred · Use the stack byte as a table index and compare the result to expression_state before operator dispatch.
+compare_operator_precedence:
     CALL fetch_stack_pointer  ; 3950 ПВ
     ST A5                     ; 3952 ↑А
     ADD [expression_state]    ; 3953 +Я
@@ -1441,7 +1442,7 @@ dispatch_expression_selector:
 
 ; Dispatch $395F index $00
 prepare_current_token:
-    CALL begin_load_b2_into_b1 ; 3967 ПВ
+    CALL begin_copy_first_digit_group ; 3967 ПВ
     ADD [current_byte]        ; 3969 +Я
     XORI $3A                  ; 396B ДС
     BNW1 dispatch_to_page_29  ; 396D УП0
@@ -1579,12 +1580,12 @@ dispatch_by_a5_low:
 expressions_add_2:
     ADDK 2                    ; 39F5 +К
     CALL expressions_add_74   ; 39F6 ПВ
-    CALL load_b3_into_b1      ; 39F8 ПВ
+    CALL copy_second_digit_group ; 39F8 ПВ
     RET                       ; 39FA ВВ
 
 begin_read_previous_into_flags:
     CALL read_previous_into_flags ; 39FB ПВ
-    CALL read_previous_byte_into_b3 ; 39FD ПВ
+    CALL read_second_group_prefix ; 39FD ПВ
     RET                       ; 39FF ВВ
 
 ; Focus · Stack pointer · Trace the copied byte into the expression-state tests.
@@ -1600,7 +1601,7 @@ begin_read_previous_into_flags:
 copy_stack_pointer_byte:
     CALL fetch_stack_pointer  ; 3A35 ПВ
     ST [expression_flag_a]    ; 3A37 ↑Я
-    CALL load_control_flags_into_a6 ; 3A39 ПВ
+    CALL unpack_expression_flags ; 3A39 ПВ
     ST [expression_flag_b]    ; 3A3B ↑Я
     ADD [selector_count]      ; 3A3D +Я
     ST A6                     ; 3A3F ↑А
@@ -1613,7 +1614,7 @@ copy_stack_pointer_byte:
 ; observed · Dispatch to page $39
 dispatch_expression_state:
     DISPATCH $39              ; 3A48 ПК
-    .byte lo(fetch_pair_66_into_a5) ; 3A4A dispatch offset
+    .byte lo(compare_operator_precedence) ; 3A4A dispatch offset
 
 add_a6:
     ADD A6                    ; 3A4B +А
@@ -1753,8 +1754,8 @@ begin_divide_path:
     JMP dispatch_expression_state ; 3AF4 БП
     .byte $38                 ; 3AF6 unclassified
 
-begin_load_b2_into_b1:
-    CALL load_b2_into_b1      ; 3AF7 ПВ
+begin_copy_first_digit_group:
+    CALL copy_first_digit_group ; 3AF7 ПВ
     ADD [expression_bit_four] ; 3AF9 +Я
     CALL append_byte          ; 3AFB ПВ
     CALL push_current_byte    ; 3AFD ПВ
@@ -1772,7 +1773,7 @@ begin_pop_pointer_four:
 
 expressions_dispatch_page_39:
     DISPATCH $39              ; 3B0A ПК
-    .byte lo(fetch_pair_66_into_a5) ; 3B0C dispatch offset
+    .byte lo(compare_operator_precedence) ; 3B0C dispatch offset
 
 addi_cd:
     ADDI (12 << 4) | 13       ; 3B0D +С
@@ -1826,7 +1827,7 @@ test_expression_flag_a:
     BW1 .call                 ; 3B84 УП1
     ADDI (6 << 4) | 5         ; 3B86 +С ?
     CALL copy_pointer         ; 3B88 ПВ ?
-    CALL begin_load_control_flags_into_a6 ; 3B8A ПВ ?
+    CALL begin_unpack_expression_flags ; 3B8A ПВ ?
 
 .call:
     CALL execution_pop_pointer_four ; 3B8C ПВ
@@ -1899,7 +1900,7 @@ test_expression_state_two:
     BW1 .dispatch_to_page_39  ; 3BF2 УП1
     CALL expressions_read_previous_into_flags ; 3BF4 ПВ
     CALL test_control_bit_five_and_test_w1 ; 3BF6 ПВ
-    CALL load_control_flags_into_a6 ; 3BF8 ПВ
+    CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК
     .byte lo(check_mode_and_resume_translation) ; 3BFC dispatch offset
 
