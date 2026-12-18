@@ -1,0 +1,9 @@
+BEGIN
+REAL A;
+REAL PROCEDURE P(X);
+VALUE X;
+REAL X;
+P:=(X-2)*(X+3);
+A:=P(7);
+ВЫВОД(A)
+END

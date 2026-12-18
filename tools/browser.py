@@ -264,7 +264,7 @@ data = dict(
     screenGlyphs=[screen_text(bytes([i])) for i in range(128)],
     glyphs=[display(bytes([i])) for i in range(256)],
     programs=programs,
-    trainer=dict(keys=trainer.KEYS, programs=trainer_catalog.programs()),
+    trainer=dict(keys=trainer.KEYS, programs=trainer_catalog.programs(), exercises=trainer_catalog.exercises()),
     mooring=(ROOT / "examples/mooring/listing.txt").read_text() + "ЛИСТ\nСЧЕТ\n"
         + (ROOT / "examples/mooring/inputs.txt").read_text(),
 )

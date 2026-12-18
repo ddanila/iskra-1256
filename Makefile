@@ -525,3 +525,15 @@ firmware-docs: firmware-analyze
 	@echo "See build/semantic/{p7,trainer}/reference.md"
 firmware-report: firmware-docs firmware-verify
 	$(PYTHON) -m tools.journeys
+
+# Keep the trainer research workload separate from the historical ISA baseline.
+TRAINER_SEED ?= 1256
+TRAINER_COUNT ?= 512
+.PHONY: trainer-test trainer-coverage trainer-search trainer-diff trainer-report
+test: trainer-test
+trainer-test trainer-search trainer-diff: terminal
+trainer-search trainer-diff: assembler
+trainer-coverage trainer-report: firmware-analyze
+trainer-diff trainer-report: circuit-library-tools
+trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
+	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")

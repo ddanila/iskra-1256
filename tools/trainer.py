@@ -28,6 +28,15 @@ KEYS.update({"ВВОД(": 0xd9, "ВЫВОД(": 0xd8, "INTEGER": 0xe1, "BOOLEAN":
              "FOR": 0x68, "STEP": 0x6a, "UNTIL": 0x55, "THEN": 0x66,
              "ELSE": 0xe7, "CALL": 0x57, "SUBROUTINE": 0x5b, "FUNCTION": 0x5c,
              "RETURN": 0x5d, "EXTERNAL": 0x60, "COMMON": 0x61, "COMMENT": 0x21})
+# Execution 3, 007-30 appendix I. Explicit commands avoid consuming
+# identifiers or the letters of a message as control contacts.
+KEYS.update({"TRUE": 0x91, "NOT": 0x92, "OR": 0x95, "AND": 0x96,
+             "FALSE": 0x9a, "EQUIV": 0xc1, "IMPL": 0xc2, "WHILE": 0xd7,
+             "PROCEDURE": 0xdb, "VALUE": 0xdc, "SWITCH": 0xdd, "LABEL": 0xde,
+             "ARRAY": 0xdf, ":": 0x1c, "#": 0x93, "?": 0x9f})
+for first, names in [(34, "D-RUN TRAN EDIT ERASE LIST TAPE SUPPRES RECORD"),
+                     (75, "EXEC TRACE RUN DEBUG LINE DELETE ENTER CHAR DISPLAY RECALL")]:
+    KEYS.update({f"<{name}>": first+i for i,name in enumerate(names.split())})
 TOKEN = re.compile("|".join(map(re.escape, sorted(KEYS, key=len, reverse=True))))
 
 
@@ -46,6 +55,12 @@ def contacts(text):
             raise ValueError(f"unknown contact at {pos} near {text[pos:pos+12]!r}")
         yield KEYS[match.group()]
         pos = match.end()
+
+
+def program(text):
+    """Keep explicit unit terminators on multi-unit FORTRAN decks."""
+    source = text.rstrip()
+    return source if source.endswith("$") else source + "$$"
 
 
 def upper_rom():
@@ -87,7 +102,7 @@ def main():
         sample = args.source.with_suffix(".in")
         if sample.is_file():
             keys += " ".join(sample.read_text().split()) + " "
-    output = replay(args.source.read_text().rstrip() + "$$" + keys, args.ram)
+    output = replay(program(args.source.read_text()) + keys, args.ram)
     print(display(output.replace(b"\x03", b"\n")).replace("\r", ""))
     if b"ERROR" in output or b"BUST" in output or b"!0017 STOP" not in output:
         raise SystemExit(1)

@@ -1,0 +1,5 @@
+BEGIN
+REAL A;
+A:=SIN(48-3/9);
+ВЫВОД(A)
+END

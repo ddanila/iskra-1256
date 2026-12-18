@@ -1668,9 +1668,12 @@ divide_and_check_remaining:
     ADD [expression_bit_four] ; 3A95 +Я
     SUBK 1                    ; 3A97 −К
     BW2 .addi_0e              ; 3A98 УП2
+; A negative integer exponent reaches this test in both languages.
+; W2 after XORI is unspecified in §1.7. The fast model falls through.
+; The edge model branches to $3AAE, changing FORTRAN 0**(-1).
     ADD B3                    ; 3A9A +В
     XORI $80                  ; 3A9B ДС
-    BW2 .add_expression_mode  ; 3A9D УП2
+    BW2 .check_power_mode     ; 3A9D УП2
     ADD [control_flags]       ; 3A9F +Я
     ANDI $10                  ; 3AA1 ∧
 
@@ -1684,7 +1687,7 @@ divide_and_check_remaining:
     ADDI $0E                  ; 3AAA +С
     JMP invoke_check_digit_bound ; 3AAC БП
 
-.add_expression_mode:
+.check_power_mode:
     ADD [expression_mode]     ; 3AAE +Я ?
     SUBK 1                    ; 3AB0 −К ?
     BW2 .call                 ; 3AB1 УП2 ?

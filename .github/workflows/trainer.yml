@@ -1,0 +1,29 @@
+name: Trainer verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  trainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - run: make trainer-test assembler
+      - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
+      - run: make trainer-diff CIRCUIT_JOBS=2
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trainer-evidence
+          path: |
+            build/trainer-coverage/*.json
+            build/circuit/library/trainer-*.txt

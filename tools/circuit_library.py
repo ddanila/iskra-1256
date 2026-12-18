@@ -9,7 +9,10 @@ import time
 from itertools import zip_longest
 from pathlib import Path
 
-from circuit import OUT, image
+if __package__:
+    from .circuit import OUT, image
+else:
+    from circuit import OUT, image
 
 FOLDER = OUT / "library"
 

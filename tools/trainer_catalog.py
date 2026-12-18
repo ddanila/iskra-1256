@@ -1,5 +1,8 @@
 """Museum labels and physical contact streams for the programming trainer."""
-from trainer import EXAMPLES, contacts
+if __package__:
+    from .trainer import EXAMPLES, contacts, program
+else:
+    from trainer import EXAMPLES, contacts, program
 
 ENGINEERING = "https://djvu.online/file/cdkbW1J2zGWmd"
 HANDBOOK = "https://github.com/ddanila/iskra-1256/blob/main/docs/trainer.md"
@@ -13,7 +16,7 @@ CHEM = "Калинкин & Серова · 1988"
 def entry(name, title, expected, *, language="FORTRAN IV", **notes):
     path = EXAMPLES / (name + ".txt")
     source = path.read_text().rstrip()
-    start = list(contacts(source + "$$<DISPLAY>"))
+    start = list(contacts(program(source) + notes.get("modeKeys", "") + "<DISPLAY>"))
     result = dict(id=name, title=title, language=language, lines=source.splitlines(),
                   expected=expected, **notes)
     data = path.with_suffix(".in")
@@ -49,4 +52,27 @@ def programs():
         entry("double", "Double your number", "Enter 21 to see A=42.0000.", language="ALGOL 60",
               inputGuide="One value for A."),
         entry("assignment", "A first assignment", "A:=1 runs silently. Look for !0017 STOP.", language="ALGOL 60"),
+    ]
+
+
+def exercises():
+    """Additional verified decks, kept separate from the fixed ISA baseline."""
+    algol = "ALGOL 60"
+    return [
+        entry("algol-precision", "Twelve digits · D-RUN", "D-RUN gives A=-0.516515745727. Compare with ordinary RUN by removing <D-RUN> from the draft.", language=algol, modeKeys="<D-RUN>"),
+        entry("fortran-common", "Shared array · COMMON", "DBL updates X(2) through COMMON. The main program prints 6.00."),
+        entry("euler", "Euler transformation · ln 2", "13 transformed terms give A=0.693138.", language=algol,
+              source="Revised Report on ALGOL 60 · §5.4.4, Euler example",
+              url="https://cseweb.ucsd.edu/~goguen/courses/130/algol60.html",
+              corrections="Adaptation for the trainer. Specialize the series to the alternating harmonic series and use 13 fixed forward differences in place of adaptive termination."),
+        entry("triangle", "Triangle test · FUNCTION", "The triples 3,4,5 and 2,3,7 give 0 and 1.",
+              source="Gordon College · FORTRAN IV reference, CMPVAL",
+              url="https://www.math-cs.gordon.edu/courses/cs323/FORTRAN/fortran.html",
+              corrections="Adapted comparison with the half perimeter to real arguments and numeric flags. Each program unit ends in a single dollar sign."),
+        entry("algol-procedure", "Polynomial · PROCEDURE", "P(7) gives A=50.", language=algol),
+        entry("fortran-call", "Polynomial · CALL", "POLY changes its argument to 50.00."),
+        entry("algol-sort", "Exchange sort · arrays", "The last swap saves T=5. The sorted digits give A=12345.", language=algol),
+        entry("fortran-sort", "Exchange sort · DO", "Sorted digits give 12345."),
+        entry("algol-primes", "Sieve of Eratosthenes", "15 primes through 50.", language=algol),
+        entry("fortran-primes", "Sieve of Eratosthenes", "15 primes through 50."),
     ]

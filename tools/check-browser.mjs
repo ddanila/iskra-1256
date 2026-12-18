@@ -118,7 +118,7 @@ console.log('Treasure Island cold-loaded from', size / 256, 'zones');
 // Same instance, two ROM configurations. No precomputed output enters the CPU.
 const { trainer } = JSON.parse(read('browser/machine.json'));
 cpu.trainer_mode(1);
-for (const { id, contacts } of trainer.programs) {
+for (const { id, contacts } of [...trainer.programs, ...trainer.exercises]) {
   const screen = type([-1, ...contacts.map(key => parseInt(key, 16))]);
   raster(0);
   raster(1);

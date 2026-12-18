@@ -7,6 +7,9 @@ select Trainer, choose a listing and press Restart & run. Switching back
 to Standard cold-starts the П7 calculator. Each configuration has its own
 keyboard and program library.
 
+See [the coverage guide](trainer-coverage.md) for paired language exercises,
+FORTRAN program units, D-RUN precision and circuit replay.
+
 ## Try it
 
 After `make sources`, run `make trainer`. The firmware echoes the source

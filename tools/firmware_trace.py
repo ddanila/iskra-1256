@@ -75,6 +75,7 @@ def tests(data):
             "trainer",
             {
                 "id": f"f-dimension-{size}",
+                "lines": code.splitlines(),
                 "contacts": [f"{x:02x}" for x in contacts(code + "$$<DISPLAY>")],
             },
             "probe",
@@ -99,6 +100,7 @@ def tests(data):
                 "trainer",
                 {
                     "id": lang + "-" + name,
+                    "lines": code.splitlines(),
                     "contacts": [f"{x:02x}" for x in contacts(code + "$$<DISPLAY>")],
                 },
                 "probe",

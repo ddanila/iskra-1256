@@ -26,6 +26,7 @@ from Д14, including its six inputs.
 
 Try `make trainer` for the [П10/П9 programming trainer](docs/trainer.md),
 including FORTRAN, ALGOL, two 1987 engineering studies and two 1988 calibration examples.
+See [trainer coverage and circuit comparisons](docs/trainer-coverage.md).
 
 ## Circuit model
 
