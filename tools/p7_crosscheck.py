@@ -120,6 +120,10 @@ def execute(name, task, limit, engine, detail=0):
 
 def circuit(singles, good, pairs, jobs):
     base = load_base()
+    # Check the Reset vector itself before attributing a changed trace to a flip.
+    cap = base["reset"]["steps"] + 1
+    if execute("reset", (), cap, "reference", 1) != execute("reset", (), cap, "edge", 1):
+        raise ValueError("unmodified Reset trace mismatch")
     requests = [(r, True) for r in good + pairs if r["result"] == "same"]
     requests.extend((r, False) for r in select(singles, supported))
 

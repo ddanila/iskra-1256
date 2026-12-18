@@ -227,6 +227,7 @@ int main(void) {
   memcpy(altered,rom,SIZE);
   iskra_functional_init(&live.cpu,rom,valid);
   live.cpu.pc=entry;
+  if(entry==0x100) live.cpu.address=0xff; /* Reset, before the first addressed instruction. */
   live.cpu.ram_size=kib*1024;
   live.cpu.printer=print;
   if(adc) {

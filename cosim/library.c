@@ -120,6 +120,7 @@ static void run(unsigned kib) {
   m.printer=printer;
   if(tape.data) m.tape=&tape;
   m.pc=entry;
+  if(entry==0x100) m.address=0xff; /* Same unknown latch completion as circuit.c. */
   if(analog) m.adc=&adc;
   uint64_t last=0;
   while(retired<limit) {

@@ -19,19 +19,26 @@ not a warm restart.
 
 | First applicable outcome across evaluated workloads | Bits |
 |---|---:|
-| Display, print, keyboard boundary or tape changed | 2,582 |
+| Display, print, keyboard boundary or tape changed | 2,581 |
 | New or different guard stop | 527 |
 | Inconclusive within budget | 196 |
-| Timing difference without one of the above | 128 |
+| Timing difference without one of the above | 129 |
 | Other internal difference | 95 |
 | No fast-state difference observed | 112 |
 | Total | 3,640 |
+
+The [logical carry change](w2.md) moves one trial from visible
+to timing only. Replacing the byte at 21F0 with BW2 ($2E) no longer
+changes the output of manual-calls. The reconstructed byte remains in use.
+Reset comparisons start with the same $FF completion of the unknown
+address latch in both models. The first addressed instruction writes
+it before use. The audit checks the unmodified Reset trace separately.
 
 Compared with the BANK-only execution policy (research revision
 b0e5f32), 116 flips formerly classified as guard stops now have
 observable outcomes. Of these, 90 changed output or input, four changed
 timing, three exceeded budget and 19 preserved fast state (17 RET.33
-and two PAGE.37). All other first-outcome classifications agree.
+and two PAGE.37). The 21F0 trial above is the additional change.
 These are alternative encodings under the model, with no additional
 evidence for the historical bytes.
 
@@ -64,15 +71,14 @@ its sites, starting both cores from scratch. For the pairs at 20EF/20F2 and
 all 417 alternatives** in these selected runs. Their detailed records
 include RAM addresses, access masks, defined flags, registers and
 ordered device events. Comparing with the original execution gives
-a different result for 34 single replacements and 27 pairs. Among
-the initial 112 flips, 16 have such a trace difference.
+a different result for 30 single replacements and 25 pairs. Among
+the initial 112 flips, 14 have such a trace difference.
 
 For example, changing 206B from F5 to D5 writes 01 at 001D in probe-080
 with mask 0F in place of FF. The resulting RAM byte agrees. At 214F
-changing ADDI to XORI can leave the same register values while changing
-whether W2 is defined in the trace. The trace uses the [existing flag
-normalization](circuit-boot.md). A difference in this convention does
-not imply an electrical difference.
+changing ADDI to XORI now preserves both W2 and this trace on the
+chosen input. The [comparison](circuit-boot.md) includes every logical
+carry after the first flag write.
 
 ### Where the models disagree
 
