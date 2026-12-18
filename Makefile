@@ -583,3 +583,18 @@ firmware-numerics: firmware-layouts
 	$(PYTHON) -m tools.numerics
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
+
+# Keep the historical catalog separate from the additional audit witnesses.
+FIRMWARE_SEED ?= 1256
+FIRMWARE_COUNT ?= 2048
+.PHONY: firmware-audit firmware-search firmware-audit-verify firmware-audit-report
+firmware-audit firmware-search firmware-audit-verify: override RESTORED = 1
+firmware-audit firmware-search firmware-audit-verify: trainer-coverage circuit-library-tools
+firmware-audit:
+	$(PYTHON) -m tools.firmware_audit --baseline --jobs $(CIRCUIT_JOBS)
+firmware-search:
+	$(PYTHON) -m tools.firmware_search --seed $(FIRMWARE_SEED) --count $(FIRMWARE_COUNT) --jobs $(CIRCUIT_JOBS)
+firmware-audit-verify:
+	$(PYTHON) -m tools.firmware_audit --jobs $(CIRCUIT_JOBS)
+firmware-audit-report: firmware-audit-verify
+	@echo "See build/firmware-audit/{p7,trainer}/report.md"

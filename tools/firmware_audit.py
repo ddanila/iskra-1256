@@ -1,0 +1,333 @@
+"""Cross-check assembled byte boundaries against independent retirement logs."""
+
+import argparse
+import csv
+import hashlib
+import json
+import subprocess
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from itertools import groupby
+from multiprocessing import get_context
+from pathlib import Path
+
+from . import recovery
+from .assembler import SIZE, isa
+from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, verify
+from .trainer_coverage import next_byte
+
+EXPECTED = {
+    "p7": (108, 7495, 3343, 2417, 3129),
+    "trainer": (604, 6718, 4056, 3870, 1740),
+}
+COLORS = [
+    "#d9dfe4",
+    "#14568c",
+    "#62afc9",
+    "#b13f64",
+    "#dc9134",
+    "#b13f64",
+    "#b13f64",
+    "#b13f64",
+]
+
+
+class Map:
+    def __init__(self, rom):
+        self.rom = rom
+        self.roles = bytearray(SIZE)
+        self.witness = [{} for _ in range(SIZE)]
+        self.hits = Counter()
+        self.readers = defaultdict(set)
+        self.edges = defaultdict(set)
+        self.runs = []
+
+    def mark(self, pc, bit):
+        self.roles[pc] |= bit
+        self.witness[pc].setdefault(bit, len(self.runs) - 1)
+
+    def add(self, run, events):
+        self.runs.append(run["id"])
+        total = 0
+        for event, count in events.items():
+            tag, pc, *rest = event
+            if tag == "P":
+                self.mark(pc, 1)
+                self.hits[pc] += count
+                total += count
+                if isa()[self.rom[pc]]["size"] == 2:
+                    self.mark(next_byte(pc, 1), 2)
+            elif tag == "T":
+                self.mark(rest[0], 4)
+                self.readers[rest[0]].add(pc)
+            elif tag == "E":
+                self.edges[pc].add(rest[0])
+        if total != run["retired"]:
+            raise ValueError(run["id"] + " retirement mismatch")
+
+    def summary(self):
+        return [
+            len(self.runs),
+            *(sum(bool(v & b) for v in self.roles) for b in (1, 2, 4)),
+            self.roles.count(0),
+        ]
+
+
+def findings(kind, role):
+    notes = []
+    if role & 1 and kind != "instruction":
+        notes.append("executed " + kind)
+    if role & 2 and kind != "operand":
+        notes.append("operand in " + kind)
+    if role & (role - 1):
+        notes.append("multiple roles")
+    if kind == "instruction" and not role & 1:
+        notes.append("read as data only" if role == 4 else "unexecuted instruction")
+    if kind == "text" and not role & 4:
+        notes.append("unread text")
+    if not role:
+        notes.append("unseen")
+    return notes
+
+
+def declarations(a, files):
+    lines = {k: s.splitlines() for k, s in files.items()}
+    for i in range(SIZE):
+        row = a["rows"][a["lines"][str(i)] - 1]
+        origin = row["via"][0] if row.get("via") else row
+        path, n = origin["file"], origin["line"]
+        stmt = lines[path][n - 1].strip()
+        if str(i) in a["starts"]:
+            kind = "instruction"
+        elif a["starts"].get(str(next_byte(i, -1))) == 2:
+            kind = "operand"
+        elif stmt.startswith((".iskra", ".bosgi")):
+            kind = "text"
+        elif stmt.startswith(".hole"):
+            kind = "hole"
+        elif stmt.startswith(".byte") and "unclassified" in stmt:
+            kind = "raw"
+        else:
+            kind = "data"
+        yield path, n, stmt, kind
+
+
+def report(image, m, mask, old, discoveries):
+    a, files = recovery.assemble(image)
+    names = recovery.source_names(a)
+    refs = defaultdict(set)
+    for ref in json.loads((recovery.OUT / image / "inventory.json").read_text())[
+        "references"
+    ]:
+        refs[ref["target"]].add(ref["pc"])
+    incoming = defaultdict(set)
+    for pc, dests in m.edges.items():
+        for dest in dests:
+            incoming[dest].add(pc)
+    # Include symbolic references in the reviewed source as well as decoder targets.
+    sites = defaultdict(set)
+    layout = list(declarations(a, files))
+    for pc, (file, n, _, kind) in enumerate(layout):
+        if kind != "operand":
+            sites[file, n].add(pc)
+    for symbol in a["defs"]:
+        if symbol["type"] == "label":
+            for loc in a["xref"].get(symbol["name"], []):
+                refs[symbol["value"]].update(sites[loc["file"], loc["line"]])
+    issues = {}
+    rows = []
+    for pc, (path, n, stmt, kind) in enumerate(layout):
+        role = m.roles[pc]
+        notes = findings(kind, role)
+        if not mask[pc] and role:
+            raise ValueError(f"touched hole {pc:04X}")
+        if role & 1 and 44 <= m.rom[pc] <= 46 and len(m.edges[pc]) == 1:
+            targets = {next_byte(pc, 2), (pc & 0x3F00) | m.rom[next_byte(pc, 1)]}
+            if targets - m.edges[pc]:
+                notes.append("one successor")
+        if notes:
+            issues[pc] = notes
+        rows.append(
+            dict(
+                address=f"{pc:04X}",
+                byte=f"{m.rom[pc]:02X}" if mask[pc] else "",
+                provenance=["hole", "retained", "reconstructed"][mask[pc]],
+                file=path,
+                line=n,
+                label=names.get(pc, ""),
+                source=stmt,
+                kind=kind,
+                role=role,
+                baseline=old[pc],
+                retired=m.hits[pc],
+                witness={b: m.runs[j] for b, j in m.witness[pc].items()},
+                static=sorted(refs.get(pc, [])),
+                incoming=sorted(incoming.get(pc, [])),
+                outgoing=sorted(m.edges.get(pc, [])),
+                readers=sorted(m.readers.get(pc, [])),
+                findings=notes,
+            )
+        )
+    if discoveries:
+        check_promotions(image, m, rows)
+    root = OUT / image
+    root.mkdir(exist_ok=True, parents=True)
+    with (root / "bytes.csv").open("w") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    recovery.save(root / "bytes.json", rows)
+    summary = m.summary()
+    lines = [
+        f"# {image} ROM audit",
+        "",
+        f"{summary[0]} runs, {summary[1]} starts, {summary[2]} operands, {summary[3]} table reads, {summary[4]} unseen bytes.",
+        "",
+        "Blue marks executed instructions, cyan operands, amber table reads, red overlaps and grey unseen bytes.",
+        "",
+        "![64 pages of 256 bytes](map.svg)",
+        "",
+        "## Remaining ranges and next experiments",
+        "",
+    ]
+    for unseen, group in groupby(range(SIZE), lambda i: not m.roles[i]):
+        if not unseen:
+            continue
+        region = list(group)
+        lo, hi = region[0], region[-1]
+        targets = [(i, x) for i in region for x in sorted(refs.get(i, []))]
+        if targets:
+            dest, src = targets[0]
+            idea = f"Trace the transfer from {src:04X} to {dest:04X} and vary its selector or predicate."
+        elif not mask[lo]:
+            idea = "Recover the missing physical ROM bytes before execution."
+        else:
+            nearest = min(m.hits, key=lambda pc: abs(pc - lo))
+            run = m.runs[m.witness[nearest][1]]
+            idea = f"Vary {run} around {nearest:04X} and watch for control transfers or table reads into this range."
+        lines.append(f"- {lo:04X}–{hi:04X} · {rows[lo]['kind']} · {idea}")
+    (root / "report.md").write_text("\n".join(lines) + "\n")
+    svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 64" shape-rendering="crispEdges">'
+    ]
+    for i, v in enumerate(m.roles):
+        svg.append(
+            f'<rect x="{i % 256}" y="{i // 256}" width="1" height="1" fill="{COLORS[v]}"/>'
+        )
+    (root / "map.svg").write_text("".join(svg) + "</svg>")
+    print(
+        image,
+        summary,
+        Counter(n for notes in issues.values() for n in notes),
+        flush=True,
+    )
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    wasm = hashlib.sha256(Path("build/browser/iskra.wasm").read_bytes()).hexdigest()
+    paths = list(files)
+    source = [
+        [paths.index(r["file"]), r["line"], r["source"], r["label"]] for r in rows
+    ]
+    return dict(
+        image=image,
+        revision=revision,
+        wasm=wasm,
+        paths=paths,
+        source=source,
+        static={k: sorted(v) for k, v in refs.items() if v},
+        rom=m.rom.hex(),
+        mask="".join(map(str, mask)),
+        baseline="".join(map(str, old)),
+        roles="".join(map(str, m.roles)),
+        runs=m.runs,
+        discoveries=discoveries,
+        witness=m.witness,
+        hits=m.hits,
+        edges={k: sorted(v) for k, v in m.edges.items()},
+        readers={k: sorted(v) for k, v in m.readers.items()},
+        issues=issues,
+    )
+
+
+def check_promotions(image, m, rows):
+    widths = json.loads(Path("firmware/audit-boundaries.json").read_text())[image]
+    for addr, width in widths.items():
+        pc = int(addr, 16)
+        if not m.roles[pc] & 1 or isa()[m.rom[pc]]["size"] != width:
+            raise ValueError(f"{image} missing retirement at {addr}")
+    split = {0x807, 0x808, 0x94F, 0x950} if image == "trainer" else set()
+    for pc, row in enumerate(rows):
+        if pc not in split and any(
+            x.startswith(("executed ", "operand in ")) for x in row["findings"]
+        ):
+            raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
+    if image == "p7":
+        if m.roles[0x37C9] != 6 or 0x37BA not in m.readers[0x37C9]:
+            raise ValueError("lost operand and dispatch overlap at 37C9")
+    elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
+        raise ValueError("trainer overlap changed")
+
+
+def audit(image, pool, discoveries):
+    rom, mask = recovery.baseline(image)
+    m = Map(rom)
+    for run, events in baseline(image, pool):
+        m.add(run, events)
+    if tuple(m.summary()) != EXPECTED[image]:
+        raise ValueError((image, m.summary()))
+    old = m.roles.copy()
+    expected = (
+        json.loads((recovery.OUT / "p7.json").read_text())["roles"]
+        if image == "p7"
+        else json.loads(Path("build/trainer-coverage/coverage.json").read_text())[
+            "roles"
+        ]["all"]
+    )
+    if "".join(map(str, old)) != expected:
+        raise ValueError("baseline role map changed")
+    for run, events, digest in bounded(pool, verify, discoveries):
+        if digest != run["sha256"] or run["image"] != image or run["id"] in m.runs:
+            raise ValueError(run["id"])
+        if run["id"] == "trap-1":
+            validate_message(events)
+        m.add(run, events)
+    return report(image, m, mask, old, discoveries)
+
+
+def validate_message(events):
+    edges = [
+        (0x181D, 0x1827),
+        (0x1828, 0x182E),
+        (0x182E, 0x1A3A),
+        (0x1A3C, 0x52D),
+        (0x1A3E, 0x536),
+        (0x1A40, 0x54B),
+        (0x1A44, 0x1830),
+    ]
+    reads = {e[2] for e in events if e[:2] == ("T", 0x548)}
+    if reads != set(range(0x50A, 0x512)) or any(
+        ("E", a, b) not in events for a, b in edges
+    ):
+        raise ValueError("F01 message selection changed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("--baseline", action="store_true")
+    args = parser.parse_args()
+    corpus = (
+        {i: [] for i in IMAGES} if args.baseline else json.loads(CORPUS.read_text())
+    )
+    if not args.baseline and (
+        "trap-1" not in {r["id"] for r in corpus["p7"]} or not corpus["trainer"]
+    ):
+        raise ValueError("incomplete audit corpus")
+    circuit.FOLDER.mkdir(exist_ok=True, parents=True)
+    with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
+        for image in IMAGES:
+            result = audit(image, pool, corpus[image])
+            recovery.save(OUT / (image + ".json"), result)
+
+
+if __name__ == "__main__":
+    main()
