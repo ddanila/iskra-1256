@@ -1,9 +1,10 @@
-"""Find and verify keyboard witnesses for PAUSE and ПРОГР n ПЕЧАТЬ."""
+"""Find and verify trainer dictionary and П7 listing witnesses."""
 
 import argparse
 import json
 from pathlib import Path
 
+from . import dictionary
 from .console import encode
 from .trainer import contacts
 
@@ -164,9 +165,15 @@ def main():
     from .firmware_search import profile
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=PAIRS)
+    parser.add_argument("--target", choices=[*PAIRS, "eof", "pr"])
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.target == "pr":
+        return dictionary.search_pr()
+    if args.target in (None, "eof"):
+        dictionary.search_eof()
+        if args.target:
+            return
     if args.target:
         search(args.target)
     for image in ("p7", "trainer"):

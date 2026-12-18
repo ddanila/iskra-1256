@@ -11,7 +11,7 @@ from itertools import groupby
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import firmware_words, recovery
+from . import dictionary, firmware_words, recovery
 from .assembler import SIZE, isa
 from .completion import PROGRAMS, jumps, validate_message
 from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, verify
@@ -42,6 +42,7 @@ class Map:
         self.readers = defaultdict(set)
         self.edges = defaultdict(set)
         self.runs = []
+        self.retired = {}
 
     def mark(self, pc, bit):
         self.roles[pc] |= bit
@@ -49,6 +50,7 @@ class Map:
 
     def add(self, run, events):
         self.runs.append(run["id"])
+        self.retired[run["id"]] = run["retired"]
         total = 0
         for event, count in events.items():
             tag, pc, *rest = event
@@ -240,6 +242,11 @@ def report(image, m, mask, old, discoveries):
         baseline="".join(map(str, old)),
         roles="".join(map(str, m.roles)),
         runs=m.runs,
+        **(
+            {"dictionary": dictionary.report(discoveries, m.retired)}
+            if image == "trainer"
+            else {}
+        ),
         discoveries=discoveries,
         witness=m.witness,
         hits=m.hits,
@@ -309,6 +316,7 @@ def main():
     if not args.baseline:
         recorded = {r["id"]: r for image in IMAGES for r in corpus[image]}
         for run in [
+            dictionary.EOF_RUN,
             *jumps(),
             *firmware_words.runs("p7"),
             *firmware_words.runs("trainer"),
@@ -316,6 +324,16 @@ def main():
             if not run.items() <= recorded.get(run["id"], {}).items():
                 raise ValueError(f"missing or changed contacts for {run['id']}")
     circuit.FOLDER.mkdir(exist_ok=True, parents=True)
+    if not args.baseline:
+        # The browser always attaches the cassette. Keep this control native.
+        _, events, digest = verify(dictionary.CONTROL)
+        if (
+            not events["E", 0x1F59, 0x1F5B]
+            or events["P", 0x15B6]
+            or digest
+            != "5c66dffb9f40664b034903fc67bed2e70997130a665992278a13c676d8b36e80"
+        ):
+            raise ValueError("disconnected TAPE control changed")
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
         for image in IMAGES:
             result = audit(image, pool, corpus[image])

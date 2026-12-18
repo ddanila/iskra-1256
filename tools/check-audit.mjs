@@ -24,13 +24,15 @@ for (const [image, sessions] of Object.entries(runs)) {
       const [code, delay] = key.split("+");
       assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, run.id);
     }
-    if (run.id.startsWith("word-")) {
+    if (run.id.startsWith("word-") || run.id === "dictionary-eof") {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (image === "trainer") {
+      if (run.id === "dictionary-eof") {
+        assert.equal(lines.at(-1), "!0022 END OF FILE");
+      } else if (image === "trainer") {
         assert.equal(lines.at(-1), run.id === "word-pause" ? "!0015 PAUSE" : "!0017 STOP");
       } else {
         const listing = lines.filter(line => /^[12] CTOП$/.test(line));

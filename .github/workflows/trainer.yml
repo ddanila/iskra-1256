@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
-      - run: make trainer-test firmware-assemble
+      - run: make trainer-test firmware-assemble firmware-dictionary
       - run: python3 -m unittest discover -s tests -p test_firmware_naming.py
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
       - run: python3 -m unittest discover -s tests -p test_w2.py
@@ -38,4 +38,5 @@ jobs:
           path: |
             build/w2/*.json
             build/trainer-coverage/*.json
+            build/firmware-words/dictionary.*
             build/circuit/library/trainer-*.txt

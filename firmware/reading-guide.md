@@ -191,7 +191,10 @@ and $0F through $1F5E, then supplies $63 to the diagnostic reporter.
 The screen prints 0143 in octal. A different run, `a-double-cos-0`,
 reads $0126 as data. This establishes the boundary. The recording path
 still needs hardware evidence before assigning physical tape operations
-to those device values.
+to those device values. In [dictionary-eof](../docs/firmware-audit.md#end-of-file),
+$1F53 sends command $0F to device 8. An attached empty virtual cassette
+takes the other branch at $1F59, reaching the transfer loop at $1588
+and the END OF FILE diagnostic call at $15B6.
 
 ### Editor, token lookup and diagnostics
 

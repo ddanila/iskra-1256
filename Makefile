@@ -584,8 +584,17 @@ firmware-numerics: firmware-layouts
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
 
+build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p build/functional
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+.PHONY: firmware-dictionary
+firmware-dictionary: build/functional/dictionary
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) -m tools.dictionary
+
 .PHONY: firmware-words firmware-word-search
-firmware-words firmware-word-search: functional
+firmware-words firmware-word-search: functional build/functional/dictionary
 	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
 	$(PYTHON) -m tools.firmware_words $(if $(filter firmware-word-search,$@),--target "$(TARGET)")
 
@@ -598,7 +607,7 @@ FIRMWARE_SEED ?= 1256
 FIRMWARE_COUNT ?= 2048
 .PHONY: firmware-audit firmware-search firmware-audit-verify firmware-audit-report
 firmware-audit firmware-search firmware-audit-verify: override RESTORED = 1
-firmware-audit firmware-search firmware-audit-verify: trainer-coverage circuit-library-tools
+firmware-audit firmware-search firmware-audit-verify: trainer-coverage circuit-library-tools build/functional/dictionary
 firmware-audit:
 	$(PYTHON) -m tools.firmware_audit --baseline --jobs $(CIRCUIT_JOBS)
 firmware-search:

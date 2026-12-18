@@ -25,9 +25,11 @@ def replay(item, trainer, count):
     kib = item.get("ramKiB", 4)
     args = [int(trainer), int(bool(item.get("rally"))), int(bool(item.get("adc"))), kib]
 
+    media = [1, 0, 0] if item.get("emptyTape") else []
+
     def execute(engine, limit=count + 1, detail=0):
         proc = subprocess.run(
-            [OUT / ("library-" + engine), *map(str, [*args, limit, detail])],
+            [OUT / ("library-" + engine), *map(str, [*args, limit, detail, *media])],
             input=data,
             capture_output=True,
             check=False,
@@ -40,7 +42,8 @@ def replay(item, trainer, count):
     ref = execute("reference")
     waits = [x for x in ref if x.startswith("W ")]
     if (
-        not ref[-kib * 16 - 1].startswith(f"W {count} ")
+        (media and ref[-1].strip() != "T 0 0 0 1 0 0")
+        or not ref[-kib * 16 - (3 if media else 1)].startswith(f"W {count} ")
         or len(waits) != len(item["contacts"]) + 1
     ):
         raise ValueError(f"{name} reference did not reproduce the catalog profile")

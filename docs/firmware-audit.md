@@ -12,11 +12,11 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 246 | 7,764 | 3,498 | 2,562 | 13,823 | 2,561 | 84.37% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 626 | 6,767 | 4,093 | 3,916 | 14,776 | 1,608 | 90.19% |
+| Trainer audit, 627 | 6,864 | 4,140 | 3,928 | 14,932 | 1,452 | 91.14% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 568 and 132 distinct bytes. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 199 and 150 still have a
+added 568 and 288 distinct bytes. The 90% and 95% exploration targets
+remain open. Of the visited conditional sites, 199 and 153 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -190,13 +190,108 @@ error 1, so this message does not establish that the expression succeeded.
 1
 ```
 
+## Trainer dictionary
+
+Open **Trainer dictionary** on the trainer map. A complete lookup starts
+at $0CE7, reads the length via $0B71 and the offset via $0BBB, then
+reads each successive byte via $0A07 or $0B01. The editor also calls
+the length helper from $25B9 to measure width. Counting those reads or
+marking every string overlapping a visited byte would inflate coverage.
+
+The 627 sessions demonstrate **62 of 63** entries. The native batch
+probe checks the retirement total for each session against the audit.
+It records the first session for each caller, the text ranges shared by
+entries and which of the verified extra sessions can be replayed in DAC.
+
+### END OF FILE
+
+Start with 4 KiB and an empty virtual cassette, then press TAPE once
+(contact $27). The trainer prints `!0020 TAPE` followed by
+`!0022 END OF FILE`. Both CPU models agree through the final keyboard
+wait at 1,366,056 retirements. The browser repeats the result in
+`dictionary-eof`. The control with the cassette disconnected prints
+`!0143 ERROR` after 3,058 retirements. Both models reproduce that
+control too. The browser always attaches the cassette.
+
+1. $1506 calls $1572, which calls $1F36. Command $0F at $1F53 queries
+   **device 8**. A disconnected device gives a zero low bit and $1F59
+   falls through to $1F5B. The attached drive supplies 1, returning
+   via $1F5D. Execution continues at $1F3A.
+2. On the empty adapter, command $0C fails to open a zone. Command $04
+   still returns 2, so the dispatch at $1564 reads $1568 and goes to
+   $156F. Command $0D at $158A supplies zero on 4,089 reads. The
+   first 4,088 bytes reach $0000–0017 and $0020–0FFF via $15A5.
+   The final byte, the accumulated sum and the subtraction of one
+   produce $FF. $15AF falls through to the return at $15B1.
+3. $1508 calls $15B2. W1 is clear, so $15B4 loads $12 and $15B6
+   calls $0D89. Adding $BD selects $CF. $0DAF calls $0CE7, which
+   reads length 11 at $0B84 and offset $2D at $0BCE. $0A07 reads
+   $0A2D–0A37 in order. The first E also ends PAUSE and the last E
+   begins ERASE. $0DE9 returns to $15B8 with stack depth restored.
+
+The [logical cassette adapter](../third_party/dac-emulation/machines/iskra1256/cassette.h)
+models 256-byte zones inferred from П7. Both processors use that adapter.
+The [drive documentation](cassette.md) leaves the trainer controller
+protocol unresolved. This experiment establishes execution of 97 new
+instruction starts under synthetic conditions. A capture from the
+original controller is needed to identify the physical EOF condition.
+
+| Additional native control | Observation |
+|---|---|
+| TAPE twice on empty media | Two EOF messages, 2,732,332 instructions |
+| RECORD on empty media | !0145 ERROR after 12,369,059 instructions |
+| RECORD then TAPE | Polling at the second contact's 20 million instruction limit |
+| One zero zone, a two-zone П7 save, two consecutive saves or a save missing its final zone | Still polling at the limit. The adapter reports busy after 256 bytes |
+| Save missing one byte | Host rejects the partial zone before boot |
+
+A П7 save is a format control. No verified trainer recording is available
+here, so an exhausted valid trainer file remains untested.
+
+### PR remains open
+
+Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
+was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
+same P and R at $0A9C–0A9D in all 301 complete lookups. Contact $63
+alone reaches that expansion from $2188. Contact $DF means shifted
+$5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
+contains $DF. Contact $20 maps to $5F on both planes.
+
+The native search tried 100,000 distinct inputs from reset with 4 KiB.
+It covered all singles and ordered pairs on both planes, then mutated
+FORTRAN, ALGOL, editing, printer, listing and diagnostic sequences with
+seed 1256. Of these, 89,561 reached idle and 10,439 reached the
+200,000-instruction cap. No trace selected $DF or read either slot.
+The last five batches of 10,000 added no caller/input or dictionary
+events, so the search stopped there. Longer runs remain possible.
+
+The encoded output path needs $DF at $0CAE. The diagnostic path would
+need $22 at $0D89 before the $BD bias. The variable BF inputs observed
+in this search were $03–07 at $0F9F, $09 at $0FBD and $10–11 at $1611.
+Next, trace writes to BF and the stored editor byte feeding $2188
+during line replacement and recall. Check whether a high bit can
+survive on $5F. The expansion gate at $0CAE accepts bytes from $D0 up.
+
+Reproduce with the fast C core from the repository root.
+
+```sh
+make firmware-word-search TARGET=eof
+make firmware-word-search TARGET=pr
+make firmware-words
+make firmware-dictionary
+```
+
+See `build/firmware-words/` for the two TAPE traces, media comparisons,
+PR controls and first inputs per observed event, and the complete
+`dictionary.md` and `dictionary.json`. Run the full audit below to
+verify the retained inputs independently.
+
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) checks 58 newly
-decoded starts in П7 and 38 in the trainer. The assembler verifies the
+decoded starts in П7 and 135 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 918 and
-973 bytes marked unclassified. Unseen regions also contain plausible
+828 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in

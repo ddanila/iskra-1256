@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
-from . import firmware_words
+from . import dictionary, firmware_words
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -56,7 +56,13 @@ def profile(run, journey=None):
         )
         jump = run["id"] in PROGRAMS
         word = run["id"] in firmware_words.WORDS
-        if jump or word:
+        if run.get("emptyTape"):
+            env["ISKRA_TAPE_OUT"] = str(path / "empty.tap")
+        if (
+            jump
+            or word
+            or run["id"] in (dictionary.EOF_RUN["id"], dictionary.CONTROL["id"])
+        ):
             env["ISKRA_JOURNEY"] = str(journey or path / "journey")
         if trainer:
             env["ISKRA_TRAINER"] = "1"
@@ -84,6 +90,10 @@ def profile(run, journey=None):
             check_jump(
                 run["id"], path / "journey", p.stdout, (root / "p7.bin").read_bytes()
             )
+        if run["id"] == dictionary.EOF_RUN["id"]:
+            dictionary.validate_eof(Path(env["ISKRA_JOURNEY"]), p.stdout)
+        if run["id"] == dictionary.CONTROL["id"] and b"!0143 ERROR" not in p.stdout:
+            raise ValueError("unexpected disconnected display")
         if word:
             firmware_words.validate(run["id"], Path(env["ISKRA_JOURNEY"]), p.stdout)
         if run["id"] == "trap-1":
@@ -372,7 +382,10 @@ def prepare(image, jobs):
                 seen.update(events)
         # Keep matched controls even if one outcome adds no coverage.
         controls = list(jumps()) if image == "p7" else []
-        for run in [*controls, *firmware_words.runs(image)]:
+        controls.extend(firmware_words.runs(image))
+        if image == "trainer":
+            controls.append(dictionary.EOF_RUN)
+        for run in controls:
             fresh, events = profile(run)
             if not events:
                 raise ValueError(run["id"])
