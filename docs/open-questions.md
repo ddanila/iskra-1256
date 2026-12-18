@@ -112,6 +112,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 100 | Trainer coverage | П10 + П9 | 1,740 bytes unseen and eight candidate entries unvisited | Unreached code, tables, overlap or padding | Vary the witnesses in gaps.md and inspect remaining table readers |
 | 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Official meanings of the [three indices](w2.md) | Compare with an original trainer error list |
 | 102 | Trainer RECORD exchange | $1F51 and $0115 | Reply bit zero gates two exchanges through $1F5E before diagnostic 0143 | Physical meanings of $08 and $0F | Compare the I/O sequence with an instrumented drive |
+| 103 | Signal equations in 3.030.002 ТО | Tables 2–4 on printed pp. 14–17 and section 6 prose on pp. 13–28 | Tesseract text, unchecked. A seven-reading local vote exists for nine prose pages. It fails on the sideways formula tables | Citing a control-signal condition or a designation from the manual text instead of the scan | Check the flagged designations of pp. 20–21 by eye first, then transcribe tables 2–4 from single-row strips |
 
 ## One capture that would settle several rows
 
