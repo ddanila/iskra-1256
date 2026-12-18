@@ -17,7 +17,7 @@ check_loaded_marker:
     PAGE                      ; 361B УСМ ?
     ADD [A1]                  ; 361C +(А) ?
     XORI $17                  ; 361D ДС ?
-    BW1 add_bd                ; 361F УП1 ?
+    BW1 save_media_page       ; 361F УП1 ?
     CALL store_b5_and_clear_be ; 3621 ПВ ?
     ADD B5                    ; 3623 +В ?
     ADDI $F9                  ; 3624 +С ?
@@ -32,18 +32,18 @@ check_loaded_marker:
 begin_load_bd_into_b4:
     CALL load_bd_into_b4      ; 3630 ПВ ?
 
-add_bd:
+save_media_page:
     ADD BD                    ; 3632 +В ?
     ST [$31]                  ; 3633 ↑Я ?
     CALL read_last_editor_byte ; 3635 ПВ ?
     ADD A5                    ; 3637 +А ?
     XORI $1C                  ; 3638 ДС ?
-    BNW1 .call                ; 363A УП0 ?
+    BNW1 .read_setting        ; 363A УП0 ?
     ADD A6                    ; 363C +А ?
     SUBK.ST 1                 ; 363D −К↑ ?
     CALL prepare_long_group_across_banks ; 363E ПВ ?
 
-.call:
+.read_setting:
     CALL read_tape_setting    ; 3640 ПВ ?
     CALL isolate_output_mode  ; 3642 ПВ ?
     ADD [$31]                 ; 3644 +Я ?
@@ -77,7 +77,7 @@ write_tape_variables:
     ADDI $09                  ; 368B +С ?
     ST [transfer_limit]       ; 368D ↑Я ?
 
-.addk_3:
+.set_media_type:
     ADDK 3                    ; 368F +К ?
     ST.H A4                   ; 3690 ↑СА ?
     CALL compare_workspace_with_limit ; 3691 ПВ ?
@@ -86,13 +86,13 @@ write_tape_variables:
     ST [$31]                  ; 3696 ↑Я ?
     SUB A6                    ; 3698 −А ?
     BW2 .check_argument       ; 3699 УП2 ?
-    CALL grammar_add_16_then_add_a1 ; 369B ПВ ?
+    CALL emit_code_and_check_boundary ; 369B ПВ ?
     CALL begin_select_tape_write ; 369D ПВ ?
     ADD A1                    ; 369F +А ?
     ST [workspace_offset]     ; 36A0 ↑Я ?
     ADD [$31]                 ; 36A2 +Я ?
     ST BD                     ; 36A4 ↑В ?
-    JMP .addk_3               ; 36A5 БП ?
+    JMP .set_media_type       ; 36A5 БП ?
 
 .begin_fetch_and_save_a6:
     CALL fetch_and_save_a6    ; 36A7 ПВ ?
@@ -103,7 +103,7 @@ write_tape_variables:
 .retry_limit:
     CALL compare_workspace_with_limit ; 36AD ПВ ?
     BW2 .read_saved_token     ; 36AF УП2 ?
-    CALL grammar_add_16_then_add_a1 ; 36B1 ПВ ?
+    CALL emit_code_and_check_boundary ; 36B1 ПВ ?
     CALL begin_select_tape_write ; 36B3 ПВ ?
     ADD A1                    ; 36B5 +А ?
     ST [workspace_offset]     ; 36B6 ↑Я ?
@@ -221,7 +221,7 @@ scan_to_record_separator:
     ADDK 1                    ; 3738 +К
     ST B3                     ; 3739 ↑В
     SUB BE                    ; 373A −В
-    BW2 .call                 ; 373B УП2
+    BW2 .read_cursor          ; 373B УП2
     BANK                      ; 373D УСП ?
     CALL check_first_text_length ; 373E ПВ ?
     ADDK 1                    ; 3740 +К ?
@@ -233,7 +233,7 @@ scan_to_record_separator:
     BANK                      ; 3748 УСП ?
     CALL bias_cursor_by_minus_one ; 3749 ПВ ?
 
-.call:
+.read_cursor:
     CALL read_cursor_across_banks ; 374B ПВ
     RET                       ; 374D ВВ
 
@@ -307,13 +307,13 @@ read_tape_array:
     ANDI $02                  ; 37A4 ∧
     BW1 .use_media_count      ; 37A6 УП1
 
-.add_a5:
+.compare_array_count:
     ADD A5                    ; 37A8 +А ?
     SUB B4                    ; 37A9 −В ?
     ORI $00                   ; 37AA ∨ ?
     BW1 .use_media_count      ; 37AC УП1 ?
     CALL tape_previous_byte_across_banks ; 37AE ПВ ?
-    JMP .add_a5               ; 37B0 БП ?
+    JMP .compare_array_count  ; 37B0 БП ?
 
 .use_media_count:
     ADD [media_count]         ; 37B2 +Я
@@ -353,13 +353,13 @@ store_adjusted_a2_in_a7:
     ADD A2                    ; 37E0 +А
     ADDK 1                    ; 37E1 +К
     ST A7                     ; 37E2 ↑А
-    BW2 .addk_1               ; 37E3 УП2
-    JMP .add_b3               ; 37E5 БП ?
+    BW2 .carry_page           ; 37E3 УП2
+    JMP .select_page          ; 37E5 БП ?
 
-.addk_1:
+.carry_page:
     ADDK 1                    ; 37E7 +К
 
-.add_b3:
+.select_page:
     ADD B3                    ; 37E8 +В
     ST BD                     ; 37E9 ↑В
 

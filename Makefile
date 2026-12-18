@@ -567,3 +567,7 @@ reset-lockstep: circuit-diff circuit-matrix
 cpu-lockstep: cpu-flags cpu-decimal flag-timing reset-lockstep
 convergence: cpu-lockstep trainer-diff power-test circuit-library
 convergence-report: cpu-lockstep trainer-report w2-report circuit-library
+
+.PHONY: firmware-expanded
+firmware-expanded: firmware-report trainer-report
+	$(PYTHON) -m tools.recovery_probes

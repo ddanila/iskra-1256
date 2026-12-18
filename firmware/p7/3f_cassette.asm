@@ -39,7 +39,7 @@ scan_loaded_line:
     ADD A5                    ; 3F25 +А
     XORI $17                  ; 3F26 ДС
     BW1 .check_loaded_line_end ; 3F28 УП1
-    CALL save_a0_then_addi_0e ; 3F2A ПВ
+    CALL initialize_grammar_page ; 3F2A ПВ
     ADD A1                    ; 3F2C +А
     SUBK.ST 1                 ; 3F2D −К↑
     ADD A7                    ; 3F2E +А
@@ -146,7 +146,7 @@ check_tape_output_bounds:
     BW2 save_tape_output_position ; 3FAE УП2
 
 write_program_records:
-    CALL grammar_add_16_then_add_a1 ; 3FB0 ПВ
+    CALL emit_code_and_check_boundary ; 3FB0 ПВ
     SUBK 1                    ; 3FB2 −К
     ST A1                     ; 3FB3 ↑А
     BANK                      ; 3FB4 УСП
@@ -174,7 +174,7 @@ resume_after_tape_output:
 write_workspace_record:
     ADD [workspace_offset]    ; 3FCD +Я ?
     ST A1                     ; 3FCF ↑А ?
-    CALL grammar_add_16_then_add_a1 ; 3FD0 ПВ ?
+    CALL emit_code_and_check_boundary ; 3FD0 ПВ ?
     CALL begin_select_tape_write ; 3FD2 ПВ ?
     JMP check_tape_output_bounds ; 3FD4 БП ?
 

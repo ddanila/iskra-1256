@@ -6,6 +6,7 @@ import json
 import re
 from collections import Counter, defaultdict
 
+from .expanded import recovered_starts
 from .firmware_trace import OUT
 
 # Address-to-instruction-width maps before the naming pass (8a6ca95).
@@ -21,7 +22,7 @@ UNKNOWN = {
     },
     "trainer": {
         0x0808: "Operand of BW2 at 0807. Observe the bank and target of the proposed call at 0949.",
-        0x0950: "Unclassified branch target. Capture a taken branch before interpreting the two bytes.",
+        0x0950: "Operand of JMP $0922 at $094F in search-1256-600. No taken $0902 branch to this byte observed.",
     },
 }
 PLACEHOLDER = re.compile(
@@ -77,6 +78,9 @@ CONTRACTS = {
 def check_boundaries(image, result):
     starts = result["starts"].copy()
     if image == "trainer":
+        for pc, width in recovered_starts().items():
+            if starts.pop(str(pc), None) != width:
+                raise ValueError(f"recovered trainer instruction changed at {pc:04X}")
         # DIMENSION and power probes reached formerly opaque bytes. Keep the original
         # hash over all other boundaries and check each new width explicitly.
         for start, widths in [

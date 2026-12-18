@@ -5,66 +5,70 @@
 ; Focus · Display conversion · Check the leading digit before applying output bias.
 .org $1E00
 
-begin_leading_digit_test:
+; Convert the five packed decimal places to editor characters.
+; Input A4.L, A2 and A0 hold the digits from most to least significant.
+; The flag suppresses leading zeros. Internal zeroes and units are always emitted.
+; ЛИСТ prints 2912 with an empty program and 2908 after storing 9+3=>А00.
+emit_packed_decimal:
     ADDK 1                    ; 1E00 +К
     ST [leading_digit_flag]   ; 1E01 ↑Я
-    SUB.L A4                  ; 1E03 −МА
-    BW2 .st_saved_editor_a1   ; 1E04 УП2
-    ADD.L A4                  ; 1E06 +МА ?
+    SUB.L ten_thousands       ; 1E03 −МА
+    BW2 .suppress_leading_zero ; 1E04 УП2
+    ADD.L ten_thousands       ; 1E06 +МА ?
     CALL encode_decimal_digit ; 1E07 ПВ ?
-    JMP .sub_h_a2             ; 1E09 БП ?
+    JMP .check_thousands      ; 1E09 БП ?
 
-.st_saved_editor_a1:
+.suppress_leading_zero:
     ST [leading_digit_flag]   ; 1E0B ↑Я
 
-.sub_h_a2:
-    SUB.H A2                  ; 1E0D −СА
-    BW2 .add_saved_editor_a1  ; 1E0E УП2
+.check_thousands:
+    SUB.H thousands_hundreds  ; 1E0D −СА
+    BW2 .check_zero_thousands ; 1E0E УП2
     ADDK 1                    ; 1E10 +К
     ST [leading_digit_flag]   ; 1E11 ↑Я
 
-.add_h_a2:
-    ADD.H A2                  ; 1E13 +СА
+.emit_thousands:
+    ADD.H thousands_hundreds  ; 1E13 +СА
     CALL encode_decimal_digit ; 1E14 ПВ
-    JMP .sub_l_a2             ; 1E16 БП
+    JMP .check_hundreds       ; 1E16 БП
 
-.add_saved_editor_a1:
+.check_zero_thousands:
     ADD [leading_digit_flag]  ; 1E18 +Я
     SUBK 1                    ; 1E1A −К
-    BW2 .add_h_a2             ; 1E1B УП2
+    BW2 .emit_thousands       ; 1E1B УП2
 
-.sub_l_a2:
-    SUB.L A2                  ; 1E1D −МА
-    BW2 .test_leading_digit   ; 1E1E УП2
+.check_hundreds:
+    SUB.L thousands_hundreds  ; 1E1D −МА
+    BW2 .check_zero_hundreds  ; 1E1E УП2
     ADDK 1                    ; 1E20 +К
     ST [leading_digit_flag]   ; 1E21 ↑Я
 
-.add_l_a2:
-    ADD.L A2                  ; 1E23 +МА
+.emit_hundreds:
+    ADD.L thousands_hundreds  ; 1E23 +МА
     CALL encode_decimal_digit ; 1E24 ПВ
-    JMP .sub_h_a0             ; 1E26 БП
+    JMP .check_tens           ; 1E26 БП
 
-.test_leading_digit:
+.check_zero_hundreds:
     ADD [leading_digit_flag]  ; 1E28 +Я
     SUBK 1                    ; 1E2A −К
-    BW2 .add_l_a2             ; 1E2B УП2
+    BW2 .emit_hundreds        ; 1E2B УП2
 
-.sub_h_a0:
-    SUB.H A0                  ; 1E2D −СА
-    BW2 .add                  ; 1E2E УП2
+.check_tens:
+    SUB.H tens_units          ; 1E2D −СА
+    BW2 .check_zero_tens      ; 1E2E УП2
 
-.add_h_a0:
-    ADD.H A0                  ; 1E30 +СА
+.emit_tens:
+    ADD.H tens_units          ; 1E30 +СА
     CALL encode_decimal_digit ; 1E31 ПВ
-    JMP .add_l_a0             ; 1E33 БП
+    JMP .emit_units           ; 1E33 БП
 
-.add:
+.check_zero_tens:
     ADD [leading_digit_flag]  ; 1E35 +Я
     SUBK 1                    ; 1E37 −К
-    BW2 .add_h_a0             ; 1E38 УП2
+    BW2 .emit_tens            ; 1E38 УП2
 
-.add_l_a0:
-    ADD.L A0                  ; 1E3A +МА
+.emit_units:
+    ADD.L tens_units          ; 1E3A +МА
     CALL encode_decimal_digit ; 1E3B ПВ
     RET                       ; 1E3D ВВ
 
@@ -157,14 +161,14 @@ increment_a0:
 
 test_via_a0_w1:
     SUB [A0]                  ; 1E7C −(А)
-    BNW1 .addk_1              ; 1E7D УП0
+    BNW1 .include_carry       ; 1E7D УП0
     BW2 increment_a0          ; 1E7F УП2
     ADDI $06                  ; 1E81 +С
 
-.addk_1:
+.include_carry:
     ADDK 1                    ; 1E83 +К
 
-.addi_99:
+.complement_pair:
     ADDI $99                  ; 1E84 +С
     SUB [A0]                  ; 1E86 −(А)
     ST [A0]                   ; 1E87 ↑(А)
@@ -172,7 +176,7 @@ test_via_a0_w1:
     ADDK.ST 1                 ; 1E89 +К↑
     ADD A0                    ; 1E8A +А
     ANDI $07                  ; 1E8B ∧
-    BNW1 .addi_99             ; 1E8D УП0
+    BNW1 .complement_pair     ; 1E8D УП0
     RET                       ; 1E8F ВВ
 
 ; observed · Restore the reconstructed program start before setting BD:A7 and the line counter
@@ -251,7 +255,7 @@ copy_a5_low_to_a4_high:
     ST.H A4                   ; 1EDA ↑СА
     CALL fetch_statement_byte ; 1EDB ПВ
 
-display_adc_add_be:
+bias_display_operand:
     ADD BE                    ; 1EDD +В
     ADDI $70                  ; 1EDE +С
     ADDI $50                  ; 1EE0 +С
@@ -294,16 +298,16 @@ test_digit_mode_three:
     BW2 fail_byte_operand_range ; 1F03 УП2
     ADD [digit_mode]          ; 1F05 +Я
     SUBK 1                    ; 1F07 −К
-    BNW1 .add_a1              ; 1F08 УП0
+    BNW1 .commit_byte         ; 1F08 УП0
     ADD [digit_mode]          ; 1F0A +Я
     SUBK 2                    ; 1F0C −К
-    BNW1 .addi_64             ; 1F0D УП0
+    BNW1 .include_hundred     ; 1F0D УП0
     ADDI $64                  ; 1F0F +С
 
-.addi_64:
+.include_hundred:
     ADDI $64                  ; 1F11 +С
 
-.add_a1:
+.commit_byte:
     ADD A1                    ; 1F13 +А
     ST B5                     ; 1F14 ↑В
     BW2 fail_byte_operand_range ; 1F15 УП2
@@ -364,7 +368,7 @@ receive_device_byte:
     ADD [$43]                 ; 1F5A +Я ?
     CALL select_io_device     ; 1F5C ПВ ?
 
-.addk_4:
+.read_device_status:
     ADDK 4                    ; 1F5E +К ?
     IO                        ; 1F5F Вызов ?
     ST A2                     ; 1F60 ↑А ?
@@ -373,7 +377,7 @@ receive_device_byte:
     BW1 .begin_previous_program_byte ; 1F64 УП1 ?
     ADD.L A2                  ; 1F66 +МА ?
     XORI $01                  ; 1F67 ДС ?
-    BW1 .addk_4               ; 1F69 УП1 ?
+    BW1 .read_device_status   ; 1F69 УП1 ?
     CALL report_device_failure ; 1F6B ПВ ?
 
 .begin_previous_program_byte:
@@ -397,7 +401,7 @@ fetch_reverse_digit_index:
     CALL add_three_to_input_mode ; 1F99 ПВ
     CALL load_cursor_from_ba_bc ; 1F9B ПВ ?
 
-begin_previous_program_byte:
+save_input_context:
     CALL previous_program_byte ; 1F9D ПВ
     ADD A5                    ; 1F9F +А
     ST [saved_input_a5]       ; 1FA0 ↑Я
@@ -406,14 +410,14 @@ begin_previous_program_byte:
     ST [expression_cell]      ; 1FA6 ↑Я
     ADD [expression_cell]     ; 1FA8 +Я
     XORI $01                  ; 1FAA ДС
-    BNW1 .addi_ee             ; 1FAC УП0
+    BNW1 .prepare_input_buffer ; 1FAC УП0
     CALL question_prompt      ; 1FAE ПВ
 
-.addi_ee:
+.prepare_input_buffer:
     ADDI $EE                  ; 1FB0 +С
     CALL initialize_input_buffer ; 1FB2 ПВ
 
-.add_b2:
+.save_input_position:
     ADD B2                    ; 1FB4 +В
     ST A1                     ; 1FB5 ↑А
     ADD B2                    ; 1FB6 +В
@@ -448,7 +452,7 @@ begin_previous_program_byte:
     ADD [$79]                 ; 1FE4 +Я ?
     ST B2                     ; 1FE6 ↑В ?
     CALL begin_load_b0_into_saved_start ; 1FE7 ПВ ?
-    JMP .add_b2               ; 1FE9 БП ?
+    JMP .save_input_position  ; 1FE9 БП ?
 
 fail_byte_operand_range:
     CALL report_byte_operand_range ; 1FEB ПВ ?

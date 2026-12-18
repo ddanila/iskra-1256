@@ -133,10 +133,10 @@ select_keyboard:
     BNW1 dispatch_after_keyboard_wait ; 1878 УП0
     ADD.H A3                  ; 187A +СА
     XORI $01                  ; 187B ДС
-    BNW1 .addk_4              ; 187D УП0
+    BNW1 .read_input_status   ; 187D УП0
     RET                       ; 187F ВВ
 
-.addk_4:
+.read_input_status:
     ADDK 4                    ; 1880 +К
 
 ; observed · Command 4 during keyboard scan
@@ -154,21 +154,21 @@ scan_input_operand:
     CALL compare_a5_with_33   ; 188E ПВ
     BNW1 .compare_a5_with_2f  ; 1890 УП0
     CALL save_target_a0       ; 1892 ПВ ?
-    JMP .add_a2               ; 1894 БП ?
+    JMP .read_index_and_restore ; 1894 БП ?
 
 .compare_a5_with_2f:
     CALL compare_a5_with_2f   ; 1896 ПВ
-    BNW1 .call                ; 1898 УП0
+    BNW1 .read_index          ; 1898 УП0
     CALL decode_string_index  ; 189A ПВ
-    JMP .add_a2               ; 189C БП
+    JMP .read_index_and_restore ; 189C БП
 
-.call:
+.read_index:
     CALL fetch_reversed_index ; 189E ПВ ?
     ST B3                     ; 18A0 ↑В ?
     ADDK 1                    ; 18A1 +К ?
     ST B5                     ; 18A2 ↑В ?
 
-.add_a2:
+.read_index_and_restore:
     ADD A2                    ; 18A3 +А
     ST BE                     ; 18A4 ↑В
     SUBK 1                    ; 18A5 −К
@@ -179,14 +179,14 @@ scan_input_operand:
     ADD B5                    ; 18AB +В
     ST BE                     ; 18AC ↑В
     SUB B5                    ; 18AD −В
-    BW2 .subk_st_1            ; 18AE УП2
+    BW2 .retreat_and_retry    ; 18AE УП2
 
 .count_input_bytes:
     ADD B5                    ; 18B0 +В
     SUBK.ST 1                 ; 18B1 −К↑
     BW2 .compare_input_byte   ; 18B2 УП2
     ST A1                     ; 18B4 ↑А
-    JMP .add_a1               ; 18B5 БП
+    JMP .read_input_index     ; 18B5 БП
 
 .compare_input_byte:
     ADD B3                    ; 18B7 +В
@@ -203,13 +203,13 @@ scan_input_operand:
     SUB B5                    ; 18C2 −В
     ST A1                     ; 18C3 ↑А
 
-.add_a1:
+.read_input_index:
     ADD A1                    ; 18C4 +А
     ST BE                     ; 18C5 ↑В
 
 .repeat:
     CALL read_index_from_program ; 18C6 ПВ
-    BW2 .sub_b2               ; 18C8 УП2
+    BW2 .compare_input_limit  ; 18C8 УП2
     SUB B2                    ; 18CA −В ?
     BW2 abort_byte_operand_range ; 18CB УП2 ?
     ADD BE                    ; 18CD +В ?
@@ -217,9 +217,9 @@ scan_input_operand:
     CALL load_be_into_a1      ; 18CF ПВ ?
     JMP set_input_mode        ; 18D1 БП ?
 
-.sub_b2:
+.compare_input_limit:
     SUB B2                    ; 18D3 −В
-    BW2 .addk_2               ; 18D4 УП2
+    BW2 .prepare_carry        ; 18D4 УП2
     CALL load_be_into_a1      ; 18D6 ПВ
 
 .load_1_into_b5:
@@ -237,7 +237,7 @@ scan_input_operand:
     ST B2                     ; 18E5 ↑В ?
     JMP .repeat               ; 18E6 БП ?
 
-.addk_2:
+.prepare_carry:
     ADDK 2                    ; 18E8 +К ?
     ST [decimal_carry]        ; 18E9 ↑Я ?
     ADDI $56                  ; 18EB +С ?
@@ -246,7 +246,7 @@ scan_input_operand:
     CALL copy_b3_and_reset_index_into_bf ; 18F0 ПВ ?
     JMP .load_1_into_b5       ; 18F2 БП ?
 
-.subk_st_1:
+.retreat_and_retry:
     SUBK.ST 1                 ; 18F4 −К↑ ?
     JMP .compare_input_byte   ; 18F5 БП ?
 
@@ -313,13 +313,13 @@ set_outer_limit:
 ; Dispatch $1913 index $02
 test_input_digit_range:
     SUB A5                    ; 1933 −А
-    BW2 .add_a5               ; 1934 УП2
+    BW2 .route_input_selector ; 1934 УП2
     SUB A5                    ; 1936 −А
     ADDI $0A                  ; 1937 +С
-    BW2 .add_a5               ; 1939 УП2
+    BW2 .route_input_selector ; 1939 УП2
     JMP add_1_into_b1         ; 193B БП
 
-.add_a5:
+.route_input_selector:
     ADD A5                    ; 193D +А
     DISPATCH $19              ; 193E ПК
     .byte lo(add_five_to_b1_selector) ; 1940 dispatch offset
@@ -357,7 +357,7 @@ add_1_into_b1:
     ST [editor_limit_setting] ; 1954 ↑Я
     CALL copy_tail_and_restore_offsets ; 1956 ПВ
 
-repeat_addk_3:
+bias_input_mode:
     ADDK 3                    ; 1958 +К
     ST.L A4                   ; 1959 ↑МА
     ADD.H A3                  ; 195A +СА
@@ -372,7 +372,7 @@ set_editor_setting:
     ADD A5                    ; 1966 +А
     ST [output_limit]         ; 1967 ↑Я
     CALL editor_copy_tail     ; 1969 ПВ
-    JMP repeat_addk_3         ; 196B БП
+    JMP bias_input_mode       ; 196B БП
 
 set_output_selection:
     ADD A5                    ; 196D +А
@@ -385,12 +385,12 @@ set_output_selection:
 sum_df_and_a5:
     ADDI $DF                  ; 1977 +С
     ADD A5                    ; 1979 +А
-    BW2 .call                 ; 197A УП2
+    BW2 .begin_output         ; 197A УП2
     CALL editor_output_with_bias_fourteen ; 197C ПВ
     ADDI narrow_columns       ; 197E +С
     JMP .st_display_columns   ; 1980 БП
 
-.call:
+.begin_output:
     CALL begin_output_with_bias_fifteen ; 1982 ПВ
     ADDI wide_columns         ; 1984 +С
 

@@ -7,7 +7,7 @@
 
 ; Dispatch $39B7 index $00
 bias_expression_and_dispatch:
-    CALL expressions_add_7e   ; 3C00 ПВ
+    CALL test_dimension_zero  ; 3C00 ПВ
 
 fortran_dispatch_page_39:
     DISPATCH $39              ; 3C02 ПК
@@ -18,11 +18,11 @@ check_workspace_before_decode:
     ADD [expression_mode]     ; 3C05 +Я
     SUBK 1                    ; 3C07 −К
     BW2 fortran_dispatch_page_39 ; 3C08 УП2
-    CALL read_first_group_prefix ; 3C0A ПВ ?
-    CALL execution_add_2      ; 3C0C ПВ ?
-    CALL prepare_saved_execution_state ; 3C0E ПВ ?
-    CALL arithmetic_common    ; 3C10 ПВ ?
-    JMP fortran_dispatch_page_39 ; 3C12 БП ?
+    CALL read_first_group_prefix ; 3C0A ПВ
+    CALL multiply_long_pair   ; 3C0C ПВ
+    CALL prepare_saved_execution_state ; 3C0E ПВ
+    CALL arithmetic_common    ; 3C10 ПВ
+    JMP fortran_dispatch_page_39 ; 3C12 БП
 
 compare_bf_with_94:
     ADD BF                    ; 3C14 +В
@@ -34,8 +34,13 @@ compare_bf_with_94:
     BANK                      ; 3C1F УСП
     CALL initialize_signed_unit ; 3C20 ПВ
     ST [expression_bit_four]  ; 3C22 ↑Я
-    JMP .begin_save_operand_sign ; 3C24 БП
-    .byte $01, $95, $25, $32, $1E, $EC ; 3C26 unclassified
+    JMP save_operand_bits.begin_save_operand_sign ; 3C24 БП
+
+; Observed from $39B7. See fortran-primes.
+save_operand_bits:
+    CALL read_previous_byte   ; 3C26 ПВ
+    ST [saved_expression_bit] ; 3C28 ↑Я
+    CALL save_byte_and_read_precision ; 3C2A ПВ
 
 .begin_save_operand_sign:
     CALL save_operand_sign    ; 3C2C ПВ
@@ -44,7 +49,7 @@ compare_bf_with_94:
     CALL restore_execution_b2 ; 3C31 ПВ
     ADD [saved_expression_bit] ; 3C33 +Я
     ST [expression_bit_four]  ; 3C35 ↑Я
-    CALL begin_expressions_add_10 ; 3C37 ПВ
+    CALL check_arithmetic_exponent ; 3C37 ПВ
     ADD [expression_state]    ; 3C39 +Я
     XORI $00                  ; 3C3B ДС
     BW1 fortran_dispatch_page_39 ; 3C3D УП1
@@ -56,7 +61,7 @@ compare_bf_with_94:
     ST A5                     ; 3C48 ↑А
     ADD A5                    ; 3C49 +А
     XORI $1F                  ; 3C4A ДС
-    BNW1 fortran_addk_1       ; 3C4C УП0
+    BNW1 advance_expression_selector ; 3C4C УП0
     CALL pop_pointer_four     ; 3C4E ПВ
     CALL pop_pointer_four     ; 3C50 ПВ
     ADDI $05                  ; 3C52 +С
@@ -73,7 +78,11 @@ begin_retreat_pointer_three_by_two:
 fortran_dispatch_page_29:
     DISPATCH $29              ; 3C62 ПК
     .byte lo(compare_numeric_mode_two) ; 3C64 dispatch offset
-    .byte $23, $6B, $02, $15  ; 3C65 unclassified
+
+; Observed from $39B7. See a-control-0.
+push_indirect_operand:
+    ADDI $6B                  ; 3C65 +С
+    CALL read_pair_backwards  ; 3C67 ПВ
 
 begin_push_pointer_two:
     CALL push_pointer_two     ; 3C69 ПВ
@@ -95,9 +104,18 @@ copy_pointer_with_4b:
     ST [$49]                  ; 3C91 ↑Я
     DISPATCH $38              ; 3C93 ПК
     .byte lo(prepare_line_output) ; 3C95 dispatch offset
-    .byte $23, $74, $01, $75, $23, $70, $01, $75 ; 3C96 unclassified
-    .byte $23, $52, $00, $38, $23, $75, $08, $17 ; 3C9E unclassified
-    .byte $2F, $02            ; 3CA6 unclassified
+
+; Observed from $39B7. See a-reference.
+restore_operand_pairs:
+    ADDI $74                  ; 3C96 +С
+    CALL pop_pair             ; 3C98 ПВ
+    ADDI $70                  ; 3C9A +С
+    CALL pop_pair             ; 3C9C ПВ
+    ADDI $52                  ; 3C9E +С
+    CALL add_low_digit        ; 3CA0 ПВ
+    ADDI $75                  ; 3CA2 +С
+    CALL store_pair_indirect  ; 3CA4 ПВ
+    JMP fortran_dispatch_page_39 ; 3CA6 БП
 
 fetch_pair_66_into_control_flags:
     CALL fetch_stack_pointer  ; 3CA8 ПВ
@@ -115,7 +133,7 @@ fetch_pair_66_into_control_flags:
     CALL copy_pointer         ; 3CC0 ПВ
     JMP fortran_repeat_dispatch_page_39 ; 3CC2 БП
 
-fortran_add_1:
+advance_fortran_selector:
     ADDK 1                    ; 3CC4 +К
 
 dispatch_to_page_3f:
@@ -130,7 +148,7 @@ adjust_expression_workspace:
     SUBK 1                    ; 3CCD −К
     BW2 check_fortran_expression_flags ; 3CCE УП2
 
-fortran_addk_1:
+advance_expression_selector:
     ADDK 1                    ; 3CD0 +К
 
 fortran_repeat_dispatch_page_39:

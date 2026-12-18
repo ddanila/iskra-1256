@@ -30,7 +30,7 @@ save_a0_then_add_expression_cell:
     ADD A7                    ; 3019 +А
     SUB A2                    ; 301A −А
     ST A2                     ; 301B ↑А
-    BW2 resume_sub_a2         ; 301C УП2
+    BW2 compare_buffer_start  ; 301C УП2
     ADD B3                    ; 301E +В
     SUBK.ST 1                 ; 301F −К↑
 
@@ -59,7 +59,7 @@ scale_buffer_index:
 ; Dispatch $3028 index $00
 test_b5_before_carriage_return:
     SUB B5                    ; 303D −В
-    BNW1 resume_sub_l_a2      ; 303E УП0
+    BNW1 adjust_device_selector ; 303E УП0
     ADDI $0D                  ; 3040 +С
     ST BE                     ; 3042 ↑В
     ADD BE                    ; 3043 +В
@@ -76,7 +76,7 @@ dispatch_adc_mode:
     DISPATCH $30              ; 304D ПК
     .byte lo(begin_adc_transfer) ; 304F dispatch offset
 
-resume_sub_l_a2:
+adjust_device_selector:
     SUB.L A2                  ; 3050 −МА ?
     SUB.L A5                  ; 3051 −МА ?
     CALL select_io_device_with_b4 ; 3052 ПВ ?
@@ -128,12 +128,12 @@ test_single_buffer_flag:
 finish_buffer_setup:
     RET                       ; 3080 ВВ
 
-resume_sub_a2:
+compare_buffer_start:
     SUB A2                    ; 3081 −А
-    BW2 .sub_b3               ; 3082 УП2
+    BW2 .compare_limit        ; 3082 УП2
     JMP scale_buffer_index    ; 3084 БП
 
-.sub_b3:
+.compare_limit:
     SUB B3                    ; 3086 −В
     BW2 finish_buffer_setup   ; 3087 УП2
     JMP scale_buffer_index    ; 3089 БП
@@ -145,10 +145,10 @@ store_b5_and_clear_b5:
 .retry_test_tape_flags:
     CALL test_tape_flags      ; 308D ПВ
     SUB.L A0                  ; 308F −МА
-    BNW1 .st                  ; 3090 УП0
+    BNW1 .save_index          ; 3090 УП0
     ADD B5                    ; 3092 +В
     ADDI $9F                  ; 3093 +С
-    BW2 .st_b5                ; 3095 УП2
+    BW2 .save_buffer_index    ; 3095 УП2
     ST BE                     ; 3097 ↑В
     ADDK 1                    ; 3098 +К
     ST A0                     ; 3099 ↑А
@@ -157,28 +157,28 @@ store_b5_and_clear_b5:
     ADDK.ST 1                 ; 309D +К↑
     JMP .retry_test_tape_flags ; 309E БП
 
-.st_b5:
+.save_buffer_index:
     ST B5                     ; 30A0 ↑В
     SUB B4                    ; 30A1 −В
     BW2 .done                 ; 30A2 УП2
     ADD B4                    ; 30A4 +В ?
     ADDI $A0                  ; 30A5 +С ?
-    BW2 .addi_07              ; 30A7 УП2 ?
+    BW2 .bias_index           ; 30A7 УП2 ?
     JMP .add_07_into_b5       ; 30A9 БП ?
 
-.st:
+.save_index:
     ST B5                     ; 30AB ↑В ?
     ADD B4                    ; 30AC +В ?
     ADDK.ST 1                 ; 30AD +К↑ ?
-    BW2 .subk_1               ; 30AE УП2 ?
+    BW2 .retry_previous_index ; 30AE УП2 ?
     JMP .retry_test_tape_flags ; 30B0 БП ?
 
-.subk_1:
+.retry_previous_index:
     SUBK 1                    ; 30B2 −К ?
     ST B4                     ; 30B3 ↑В ?
     JMP .retry_test_tape_flags ; 30B4 БП ?
 
-.addi_07:
+.bias_index:
     ADDI $07                  ; 30B6 +С ?
 
 .add_07_into_b5:
@@ -230,16 +230,16 @@ store_buffer_byte:
     CALL bias_cursor_by_minus_one ; 30E1 ПВ
     ADD A2                    ; 30E3 +А
     SUBK 3                    ; 30E4 −К
-    BW2 .st_l_a1              ; 30E5 УП2
+    BW2 .save_flag            ; 30E5 УП2
     ADD B3                    ; 30E7 +В
     SUBK 1                    ; 30E8 −К
-    BW2 .add_a2               ; 30E9 УП2
+    BW2 .retreat_buffer       ; 30E9 УП2
     ADDK 1                    ; 30EB +К
 
-.st_l_a1:
+.save_flag:
     ST.L A1                   ; 30EC ↑МА
 
-.add_a2:
+.retreat_buffer:
     ADD A2                    ; 30ED +А
     SUBK.ST 1                 ; 30EE −К↑
 

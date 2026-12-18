@@ -89,7 +89,7 @@ prepare_math_copy:
     RET                       ; 3A2C ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-save_b4_then_add_b4:
+classify_hex_digit:
     ST B4                     ; 3A2D ↑В ?
     ADD B4                    ; 3A2E +В ?
     ADDI $F6                  ; 3A2F +С ?
@@ -177,10 +177,10 @@ mask_pending_lines_with_01:
     ADD [position_low]        ; 3A84 +Я
     ANDI low_nibble_mask      ; 3A86 ∧
     XORI $0E                  ; 3A88 ДС
-    BNW1 .addi_06             ; 3A8A УП0
+    BNW1 .set_long_mode       ; 3A8A УП0
     ADDK 1                    ; 3A8C +К
 
-.addi_06:
+.set_long_mode:
     ADDI $06                  ; 3A8D +С
     ST.L A3                   ; 3A8F ↑МА
     BANK                      ; 3A90 УСП
@@ -234,7 +234,7 @@ save_power_sign:
     BANK                      ; 3AD1 УСП
     CALL decimal_store_a1     ; 3AD2 ПВ
     ST A6                     ; 3AD4 ↑А
-    JMP add_b2_then_andi_7f   ; 3AD5 БП
+    JMP clear_math_sign       ; 3AD5 БП
 
 ; Static call candidate. Bank selection and return path need a trace.
 scientific_store_pending_lines:
@@ -246,7 +246,7 @@ clear_power_sign:
     ADD [pending_lines]       ; 3ADB +Я
     ADDK.ST 1                 ; 3ADD +К↑
 
-add_b2_then_andi_7f:
+clear_math_sign:
     ADD B2                    ; 3ADE +В
     ANDI magnitude_mask       ; 3ADF ∧
     ST B2                     ; 3AE1 ↑В
@@ -310,22 +310,22 @@ lookup_digit_control:
     ANDI magnitude_mask       ; 3B24 ∧
     ADDI $C0                  ; 3B26 +С
     ADDI $C1                  ; 3B28 +С
-    BW2 .add_a6               ; 3B2A УП2
+    BW2 .save_position_page   ; 3B2A УП2
     ADD.L A5                  ; 3B2C +МА
     XORI $03                  ; 3B2D ДС
-    BW1 .addi_19              ; 3B2F УП1
+    BW1 .set_digit_bounds     ; 3B2F УП1
     ADD.L A5                  ; 3B31 +МА
     XORI $05                  ; 3B32 ДС
-    BNW1 .add_a6              ; 3B34 УП0
+    BNW1 .save_position_page  ; 3B34 УП0
     ADDK 1                    ; 3B36 +К ?
 
-.addi_19:
+.set_digit_bounds:
     ADDI $19                  ; 3B37 +С ?
     ST A4                     ; 3B39 ↑А ?
     ORI $CA                   ; 3B3A ∨ ?
     ST B5                     ; 3B3C ↑В ?
 
-.add_a6:
+.save_position_page:
     ADD A6                    ; 3B3D +А
     ST [position_page]        ; 3B3E ↑Я
     BANK                      ; 3B40 УСП
@@ -361,10 +361,10 @@ scientific_lookup_by_b5:
     .byte lo(begin_dispatch_math_nibble) ; 3B65 dispatch offset
     .byte lo(test_a7_before_translation) ; 3B66 dispatch offset
     .byte lo(translate_result_twice) ; 3B67 dispatch offset
-    .byte lo(scientific_add_1) ; 3B68 dispatch offset
-    .byte lo(scientific_add_1) ; 3B69 dispatch offset
+    .byte lo(advance_math_mode) ; 3B68 dispatch offset
+    .byte lo(advance_math_mode) ; 3B69 dispatch offset
 
-scientific_add_1:
+advance_math_mode:
     ADDK 1                    ; 3B6A +К
 
 test_a3_low:
@@ -450,7 +450,7 @@ check_b5_threshold:
     SUB B5                    ; 3BAA −В
     ADDI $E8                  ; 3BAB +С
     BW2 subtract_b1_from_07   ; 3BAD УП2
-    JMP resume_ori_09         ; 3BAF БП ?
+    JMP bias_math_position    ; 3BAF БП ?
 
 decrement_pending_lines:
     ADD [pending_lines]       ; 3BB1 +Я
@@ -461,7 +461,7 @@ decrement_pending_lines:
     ADDK 2                    ; 3BB8 +К
     ST.L A5                   ; 3BB9 ↑МА
 
-resume_ori_09:
+bias_math_position:
     ORI $09                   ; 3BBA ∨
     SUB B1                    ; 3BBC −В
 
@@ -474,10 +474,10 @@ subtract_b1_from_07:
     SUB B1                    ; 3BC2 −В
     ADD B7                    ; 3BC3 +В
     ST A1                     ; 3BC4 ↑А
-    BW2 .addk_1               ; 3BC5 УП2
+    BW2 .carry_math_page      ; 3BC5 УП2
     JMP .save_math_page       ; 3BC7 БП
 
-.addk_1:
+.carry_math_page:
     ADDK 1                    ; 3BC9 +К ?
 
 .save_math_page:
@@ -517,7 +517,7 @@ reload_power_across_banks:
 
 ; Dispatch $3B5F index $01
 adjust_and_lookup_result:
-    CALL scientific_add_bb    ; 3BE5 ПВ
+    CALL prepare_math_position ; 3BE5 ПВ
 
 begin_load_bb_into_a2:
     CALL load_bb_into_a2      ; 3BE7 ПВ
@@ -615,14 +615,14 @@ scientific_set_bits_7e:
     ORI $7E                   ; 3C46 ∨
     SUB B2                    ; 3C48 −В
     SUB B2                    ; 3C49 −В
-    BW2 addi_07               ; 3C4A УП2
+    BW2 set_digit_group_mode  ; 3C4A УП2
 
 tag_negative_argument:
     ORI sign_bit              ; 3C4C ∨
     ST A6                     ; 3C4E ↑А
     ADDK 3                    ; 3C4F +К
 
-addi_07:
+set_digit_group_mode:
     ADDI $07                  ; 3C50 +С
     ST.L A5                   ; 3C52 ↑МА
     ADDK 2                    ; 3C53 +К
@@ -713,7 +713,7 @@ reset_expression_default:
 add_a1_into_b2:
     ADD A1                    ; 3CAC +А ?
 
-repeat_st_b2:
+save_and_check_operand:
     ST B2                     ; 3CAD ↑В
     BANK                      ; 3CAE УСП
     CALL test_operand_selector ; 3CAF ПВ
@@ -760,7 +760,7 @@ decrement_b2:
 scientific_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3CDE ПВ
     ADD A5                    ; 3CE0 +А
-    JMP repeat_st_b2          ; 3CE1 БП
+    JMP save_and_check_operand ; 3CE1 БП
 
 save_math_mode_and_copy:
     BANK                      ; 3CE3 УСП ?
@@ -962,10 +962,10 @@ store_adjusted_bc_in_a7:
     ADD BC                    ; 3E1B +В
     ADDI $DE                  ; 3E1C +С
     ST A7                     ; 3E1E ↑А
-    BW2 .add_ba               ; 3E1F УП2
+    BW2 .select_cursor_page   ; 3E1F УП2
     SUBK 1                    ; 3E21 −К
 
-.add_ba:
+.select_cursor_page:
     ADD BA                    ; 3E22 +В
     ST BD                     ; 3E23 ↑В
 
@@ -973,14 +973,14 @@ check_cursor_bounds:
     ADD [window_page]         ; 3E24 +Я
     SUB BD                    ; 3E26 −В
     BW2 .check_window_limit   ; 3E27 УП2
-    JMP .subk_1               ; 3E29 БП ?
+    JMP .reduce_bound         ; 3E29 БП ?
 
 .check_window_limit:
     ADD [window_low]          ; 3E2B +Я
     SUB A7                    ; 3E2D −А
     BW2 .done                 ; 3E2E УП2
 
-.subk_1:
+.reduce_bound:
     SUBK 1                    ; 3E30 −К ?
 
 .done:
@@ -1005,7 +1005,7 @@ mask_b2_with_7f:
     ADDI $39                  ; 3E46 +С
     BW2 begin_mask_pending_lines_with_01 ; 3E48 УП2
 
-scientific_add_bb:
+prepare_math_position:
     ADD BB                    ; 3E4A +В
     ST A2                     ; 3E4B ↑А
     ORI $08                   ; 3E4C ∨
@@ -1089,21 +1089,21 @@ prepare_math_magnitude:
     CALL mask_b2_with_80      ; 3E9B ПВ
     ADD B2                    ; 3E9D +В
     ANDI $3E                  ; 3E9E ∧
-    BNW1 .sub_b4              ; 3EA0 УП0
+    BNW1 .compare_index       ; 3EA0 УП0
     SUB B2                    ; 3EA2 −В
     BW1 copy_via_a0_high_to_be ; 3EA3 УП1
     PAGE                      ; 3EA5 УСМ
     ADDI $9D                  ; 3EA6 +С
     ADD [A0]                  ; 3EA8 +(А)
-    BW2 .sub_b4               ; 3EA9 УП2
+    BW2 .compare_index        ; 3EA9 УП2
     ADD [A0]                  ; 3EAB +(А)
     ST A1                     ; 3EAC ↑А
     BANK                      ; 3EAD УСП
     CALL arithmetic_subtract_high_a1 ; 3EAE ПВ
     ADD A1                    ; 3EB0 +А
-    JMP resume_st_be          ; 3EB1 БП
+    JMP save_and_select_math_digit ; 3EB1 БП
 
-.sub_b4:
+.compare_index:
     SUB B4                    ; 3EB3 −В
     BW2 lookup_by_a4          ; 3EB4 УП2
     ADD.L A4                  ; 3EB6 +МА ?
@@ -1118,7 +1118,7 @@ lookup_by_a4:
 copy_via_a0_high_to_be:
     ADD.H [A0]                ; 3EBD +С(А)
 
-resume_st_be:
+save_and_select_math_digit:
     ST BE                     ; 3EBE ↑В
     SUB B4                    ; 3EBF −В
     BW2 select_math_digit     ; 3EC0 УП2
@@ -1140,11 +1140,11 @@ mask_be_with_80:
     ADD BE                    ; 3ECF +В
     ANDI sign_bit             ; 3ED0 ∧
     ST B3                     ; 3ED2 ↑В
-    BW1 .add_be               ; 3ED3 УП1
+    BW1 .mask_math_operand    ; 3ED3 УП1
     SUB BE                    ; 3ED5 −В
     ST BE                     ; 3ED6 ↑В
 
-.add_be:
+.mask_math_operand:
     ADD BE                    ; 3ED7 +В
     ST A2                     ; 3ED8 ↑А
     BANK                      ; 3ED9 УСП

@@ -4,49 +4,203 @@
 
 ; Focus · Input dispatch · Compare key offsets with the console state selector.
 .org $1000
-    .byte $24, $88, $25, $84, $24, $89, $25, $85 ; 1000 unclassified
-    .byte $3B                 ; 1008 unclassified
+
+; Observed from $0FF7. See cold-recall.
+; RECALL copies $88:$89 into $84:$85 without moving the source.
+restore_pointer_seventeen_to_fifteen:
+    ADD [pointer_17_high]     ; 1000 +Я
+    ST [pointer_15_high]      ; 1002 ↑Я
+    ADD [pointer_17_low]      ; 1004 +Я
+    ST [pointer_15_low]       ; 1006 ↑Я
+    RET                       ; 1008 ВВ
 
 ; observed · Add $F4 to BF and use the result as dispatch index
 dispatch_key_offset:
     ADD BF                    ; 1009 +В
     ADDI $F4                  ; 100A +С
     DISPATCH $10              ; 100C ПК
-    .byte $20, $C6, $C6       ; 100E unclassified
+    .byte lo(check_edit_state) ; 100E dispatch offset from $100C
+    .byte lo(decode_console_mode) ; 100F dispatch offset from $100C
+    .byte lo(decode_console_mode) ; 1010 dispatch offset from $100C
     .byte lo(set_console_mode_three) ; 1011 dispatch offset
-    .byte $F5, $F5, $6F, $6E, $6C, $6C, $6C, $23 ; 1012 unclassified
-    .byte $13, $0D, $82, $30, $0F, $0E, $24, $31 ; 101A unclassified
-    .byte $69, $2D, $16, $24, $84, $C0, $24, $88 ; 1022 unclassified
-    .byte $40, $68, $2E, $38, $24, $85, $C0, $24 ; 102A unclassified
-    .byte $89, $40, $20, $00, $2D, $18, $23, $85 ; 1032 unclassified
-    .byte $31, $00, $59, $23, $84, $0B, $FC, $CF ; 103A unclassified
-    .byte $8F, $20, $21, $2D, $72, $24, $53, $68 ; 1042 unclassified
-    .byte $2E, $53, $23, $40, $25, $53, $24, $55 ; 104A unclassified
-    .byte $58, $8F, $23, $30, $2E, $5C, $6C, $C6 ; 1052 unclassified
-    .byte $2F, $60, $8F, $0B, $6F, $C6, $24, $53 ; 105A unclassified
-    .byte $46, $25, $53, $0D, $27, $46, $2D, $79 ; 1062 unclassified
-    .byte $23, $20, $0C, $12, $86, $58, $2F, $67 ; 106A unclassified
-    .byte $24, $54, $25, $53, $24, $55, $58, $0D ; 1072 unclassified
-    .byte $27, $0C, $50, $23, $21, $0C, $46, $23 ; 107A unclassified
-    .byte $44, $0C, $46, $0C, $50, $24, $31, $68 ; 1082 unclassified
-    .byte $2D, $91, $31, $06, $D9, $2F, $94, $31 ; 108A unclassified
-    .byte $00, $69, $31, $23, $F4, $00, $A2, $31 ; 1092 unclassified
-    .byte $23, $F3, $00, $A2, $31, $23, $4E, $00 ; 109A unclassified
-    .byte $96, $2D, $B5, $31, $00, $20, $31, $02 ; 10A2 unclassified
-    .byte $27, $31, $02, $7A, $31, $23, $43, $00 ; 10AA unclassified
-    .byte $A2, $2F, $9E, $31, $23, $83, $00, $59 ; 10B2 unclassified
-    .byte $24, $31, $68, $2D, $C2, $30, $23, $7B ; 10BA unclassified
-    .byte $25, $5E, $2F, $1D, $8F, $23, $F4, $25 ; 10C2 unclassified
-    .byte $60                 ; 10CA unclassified
+    .byte lo(check_third_editor_state) ; 1012 dispatch offset from $100C
+    .byte lo(check_third_editor_state) ; 1013 dispatch offset from $100C
+
+; Branch destination only. No observed entry.
+unobserved_console_diagnostic:
+    .byte $6F                 ; 1014 unclassified
+
+; Observed from $10CD. See a-input-error-2.
+; With ACC zero, the following entry labels give the octal diagnostic.
+; Earlier callers can supply another bias before entering the ladder.
+report_editor_code_31:
+    ADDK 3                    ; 1015 +К
+
+report_editor_code_26:
+    ADDK 1                    ; 1016 +К
+
+report_editor_code_25:
+    ADDK 1                    ; 1017 +К
+
+report_editor_code_24:
+    ADDK 1                    ; 1018 +К
+
+report_editor_code_23:
+    ADDI editor_diagnostic_base ; 1019 +С
+    CALL report_diagnostic    ; 101B ПВ
+
+resume_console_dispatch:
+    DISPATCH $0F              ; 101D ПК
+    .byte lo(resume_console_poll) ; 101F dispatch offset from $101D
+
+; Observed from $100C. See cold-editor-1.
+check_edit_state:
+    ADD [interpreter_state]   ; 1020 +Я
+    SUBK 2                    ; 1022 −К
+    BW1 report_editor_code_26 ; 1023 УП1
+    ADD [pointer_15_high]     ; 1025 +Я
+    ST B0                     ; 1027 ↑В
+    ADD [pointer_17_high]     ; 1028 +Я
+    SUB B0                    ; 102A −В
+    SUBK 1                    ; 102B −К
+    BW2 retreat_and_read_editor_byte ; 102C УП2
+    ADD [pointer_15_low]      ; 102E +Я
+    ST B0                     ; 1030 ↑В
+    ADD [pointer_17_low]      ; 1031 +Я
+    SUB B0                    ; 1033 −В
+    XORI $00                  ; 1034 ДС
+    BW1 report_editor_code_24 ; 1036 УП1
+
+retreat_and_read_editor_byte:
+    ADDI $85                  ; 1038 +С
+    BANK                      ; 103A УСП
+    CALL decrement_pointer    ; 103B ПВ
+    ADDI $84                  ; 103D +С
+    CALL fetch_across_banks   ; 103F ПВ
+    ST BF                     ; 1041 ↑В
+    ADD BF                    ; 1042 +В
+    XORI $21                  ; 1043 ДС
+    BW1 unobserved_position_adjustment ; 1045 УП1
+    ADD [output_column]       ; 1047 +Я
+    SUBK 1                    ; 1049 −К
+    BW2 compute_erasure_width ; 104A УП2
+    ADDI $40                  ; 104C +С
+    ST [output_column]        ; 104E ↑Я
+    ADD [output_row]          ; 1050 +Я
+    SUBK.ST 1                 ; 1052 −К↑
+
+compute_erasure_width:
+    ADD BF                    ; 1053 +В
+    ADDI $30                  ; 1054 +С
+    BW2 unobserved_width_carry ; 1056 УП2
+    ADDK 1                    ; 1058 +К
+    ST B6                     ; 1059 ↑В
+    JMP retreat_output_column ; 105A БП
+
+; Branch destination only. No observed entry.
+unobserved_width_carry:
+    .byte $8F, $0B, $6F, $C6  ; 105C unclassified
+
+retreat_output_column:
+    ADD [output_column]       ; 1060 +Я
+    SUB B6                    ; 1062 −В
+    ST [output_column]        ; 1063 ↑Я
+    CALL restore_crt_position ; 1065 ПВ
+
+erase_columns:
+    SUB B6                    ; 1067 −В
+    BW1 finish_column_erasure ; 1068 УП1
+    ADDI $20                  ; 106A +С
+    CALL select_crt           ; 106C ПВ
+    ADD B6                    ; 106E +В
+    SUBK.ST 1                 ; 106F −К↑
+    JMP erase_columns         ; 1070 БП
+
+; Branch destination only. No observed entry.
+unobserved_position_adjustment:
+    .byte $24, $54, $25, $53, $24, $55, $58 ; 1072 unclassified
+
+finish_column_erasure:
+    CALL restore_crt_position ; 1079 ПВ
+    CALL print_newline        ; 107B ПВ
+    ADDI $21                  ; 107D +С
+    CALL print_if_enabled     ; 107F ПВ
+    ADDI $44                  ; 1081 +С
+    CALL print_if_enabled     ; 1083 ПВ
+    CALL print_newline        ; 1085 ПВ
+    ADD [interpreter_state]   ; 1087 +Я
+    SUBK 1                    ; 1089 −К
+    BW1 retreat_before_edit   ; 108A УП1
+    BANK                      ; 108C УСП
+    CALL compare_state_one    ; 108D ПВ
+    JMP copy_editor_pointers  ; 108F БП
+
+retreat_before_edit:
+    BANK                      ; 1091 УСП
+    CALL retreat_pointer_two  ; 1092 ПВ
+
+copy_editor_pointers:
+    BANK                      ; 1094 УСП
+    ADDI $F4                  ; 1095 +С
+    CALL copy_pointer         ; 1097 ПВ
+    BANK                      ; 1099 УСП
+    ADDI $F3                  ; 109A +С
+    CALL copy_pointer         ; 109C ПВ
+
+compare_edit_boundary:
+    BANK                      ; 109E УСП
+    ADDI $4E                  ; 109F +С
+    CALL compare_pointer_equality ; 10A1 ПВ
+    BW1 retreat_after_edit    ; 10A3 УП1
+    BANK                      ; 10A5 УСП
+    CALL advance_pointer_four ; 10A6 ПВ
+    BANK                      ; 10A8 УСП
+    CALL read_pointer_four    ; 10A9 ПВ
+    BANK                      ; 10AB УСП
+    CALL write_through_pair_three ; 10AC ПВ
+    BANK                      ; 10AE УСП
+    ADDI $43                  ; 10AF +С
+    CALL copy_pointer         ; 10B1 ПВ
+    JMP compare_edit_boundary ; 10B3 БП
+
+retreat_after_edit:
+    BANK                      ; 10B5 УСП
+    ADDI $83                  ; 10B6 +С
+    CALL decrement_pointer    ; 10B8 ПВ
+    ADD [interpreter_state]   ; 10BA +Я
+    SUBK 1                    ; 10BC −К
+    BW1 commit_edit_flag      ; 10BD УП1
+    DISPATCH $23              ; 10BF ПК
+    .byte lo(select_workspace_mode) ; 10C1 dispatch offset from $10BF
+
+commit_edit_flag:
+    ST [pointer_flag]         ; 10C2 ↑Я
+    JMP resume_console_dispatch ; 10C4 БП
+
+; Observed from $100C. See cold-editor-2.
+decode_console_mode:
+    ADD BF                    ; 10C6 +В
+    ADDI $F4                  ; 10C7 +С
+    ST [console_mode]         ; 10C9 ↑Я
 
 ; observed · Dispatch using the byte at $31
 dispatch_console_state:
     ADD [interpreter_state]   ; 10CB +Я
     DISPATCH $10              ; 10CD ПК
-    .byte $D3, $D3            ; 10CF unclassified
+    .byte lo(require_pointer_flag) ; 10CF dispatch offset from $10CD
+    .byte lo(require_pointer_flag) ; 10D0 dispatch offset from $10CD
     .byte lo(dispatch_to_page_0f) ; 10D1 dispatch offset
-    .byte $15, $24, $5E, $68, $2D, $17, $31, $23 ; 10D2 unclassified
-    .byte $2E, $00, $96, $2D, $19 ; 10DA unclassified
+    .byte lo(report_editor_code_31) ; 10D2 dispatch offset from $10CD
+
+; Observed from $10CD. See cold-editor-2.
+require_pointer_flag:
+    ADD [pointer_flag]        ; 10D3 +Я
+    SUBK 1                    ; 10D5 −К
+    BW1 report_editor_code_25 ; 10D6 УП1
+    BANK                      ; 10D8 УСП
+    ADDI $2E                  ; 10D9 +С
+    CALL compare_pointer_equality ; 10DB ПВ
+    BW1 report_editor_code_23 ; 10DD УП1
 
 dispatch_to_page_0f:
     DISPATCH $0F              ; 10DF ПК
@@ -64,8 +218,15 @@ set_console_mode_three:
     ADDK 3                    ; 10F0 +К
     CALL output_control_or_character ; 10F1 ПВ
     JMP dispatch_console_state ; 10F3 БП
-    .byte $24, $31, $20, $03, $2D, $14, $30, $16 ; 10F5 unclassified
-    .byte $0D, $38, $38       ; 10FD unclassified
+
+; Observed from $100C. See cold-record.
+check_third_editor_state:
+    ADD [interpreter_state]   ; 10F5 +Я
+    XORI $03                  ; 10F7 ДС
+    BW1 unobserved_console_diagnostic ; 10F9 УП1
+    DISPATCH $16              ; 10FB ПК
+    .byte lo(emit_newline_and_token) ; 10FD dispatch offset from $10FB
+    .byte $38, $38            ; 10FE unclassified
 
 ; Focus · Translator cursor · Follow BE through the offset adjustment.
 .org $1100
@@ -92,11 +253,11 @@ fetch_translation_character:
 
 ; Static call candidate. Bank selection and return path need a trace.
 mark_diagnostic_position:
-    ADDK 1                    ; 1115 +К ?
-    ST A2                     ; 1116 ↑А ?
-    ADD [pointer_1_high]      ; 1117 +Я ?
-    ST [editor_control]       ; 1119 ↑Я ?
-    RET                       ; 111B ВВ ?
+    ADDK 1                    ; 1115 +К
+    ST A2                     ; 1116 ↑А
+    ADD [pointer_1_high]      ; 1117 +Я
+    ST [editor_control]       ; 1119 ↑Я
+    RET                       ; 111B ВВ
     .byte $00                 ; 111C unclassified
 
 ; observed · State three echoes BF directly. Other states gate output on interpreter_state and numeric_mode.
@@ -107,7 +268,7 @@ echo_translation_character:
     ADD BE                    ; 1122 +В
     SUBK 2                    ; 1123 −К
     BW2 .check_echo_mode      ; 1124 УП2
-    RET                       ; 1126 ВВ ?
+    RET                       ; 1126 ВВ
 
 .check_echo_mode:
     ADD [numeric_mode]        ; 1127 +Я
@@ -176,8 +337,8 @@ start_number_scan:
     CALL fetch_translation_character ; 1171 ПВ
     CALL check_space_or_exclamation ; 1173 ПВ
     BNW1 .check_leading_sign  ; 1175 УП0
-    CALL echo_translation_character ; 1177 ПВ ?
-    JMP .skip_separators      ; 1179 БП ?
+    CALL echo_translation_character ; 1177 ПВ
+    JMP .skip_separators      ; 1179 БП
 
 .check_leading_sign:
     ADD BF                    ; 117B +В
@@ -221,9 +382,9 @@ scan_decimal_point:
     BNW1 .finish_mantissa     ; 11A9 УП0
     SUB.L A7                  ; 11AB −МА
     BNW1 .finish_mantissa     ; 11AC УП0
-    CALL echo_translation_character ; 11AE ПВ ?
-    DISPATCH $12              ; 11B0 ПК ?
-    .byte $25                 ; 11B2 unclassified
+    CALL echo_translation_character ; 11AE ПВ
+    DISPATCH $12              ; 11B0 ПК
+    .byte lo(report_number_scan_error) ; 11B2 dispatch offset from $11B0
 
 .mark_digit_seen:
     ADDK 1                    ; 11B3 +К
@@ -242,11 +403,11 @@ scan_decimal_point:
 .check_digit_capacity:
     SUB.L A6                  ; 11C1 −МА
     BNW1 .pack_mantissa_digit ; 11C2 УП0
-    ADD BD                    ; 11C4 +В ?
-    ADDK 1                    ; 11C5 +К ?
-    BW1 .fetch_next_digit     ; 11C6 УП1 ?
-    ADDK 1                    ; 11C8 +К ?
-    ST BD                     ; 11C9 ↑В ?
+    ADD BD                    ; 11C4 +В
+    ADDK 1                    ; 11C5 +К
+    BW1 .fetch_next_digit     ; 11C6 УП1
+    ADDK 1                    ; 11C8 +К
+    ST BD                     ; 11C9 ↑В
 
 .adjust_decimal_scale:
     ADD BD                    ; 11CA +В
@@ -292,7 +453,13 @@ scan_decimal_point:
     ADD A6                    ; 11F4 +А
     SUBK.ST 1                 ; 11F5 −К↑
     JMP .adjust_decimal_scale ; 11F6 БП
-    .byte $25, $5B, $11, $31, $3B, $38, $26, $3B ; 11F8 unclassified
+
+; Observed from $2CCD. See f-common-integer.
+set_precision_and_scan:
+    ST [arithmetic_limit]     ; 11F8 ↑Я
+    CALL start_number_scan    ; 11FA ПВ
+    RET                       ; 11FC ВВ
+    .byte $38, $26, $3B       ; 11FD unclassified
 
 ; Focus · Character tests · Compare the incoming byte with the translator markers.
 .org $1200
@@ -323,22 +490,25 @@ validate_number_terminator:
     CALL echo_translation_character ; 121B ПВ
     CALL check_space_or_exclamation ; 121D ПВ
     BW1 finalize_decimal_exponent ; 121F УП1
-    JMP reject_number_terminator ; 1221 БП ?
+    JMP reject_number_terminator ; 1221 БП
 
 reject_missing_exponent_digit:
-    ADDK 1                    ; 1223 +К ?
+    ADDK 1                    ; 1223 +К
 
 reject_number_terminator:
-    ADDK 1                    ; 1224 +К ?
-    ADDK 1                    ; 1225 +К ?
-    ADDI $47                  ; 1226 +С ?
-    CALL report_diagnostic    ; 1228 ПВ ?
+    ADDK 1                    ; 1224 +К
+
+; Observed from $11B0. See a-input-error-0.
+report_number_scan_error:
+    ADDK 1                    ; 1225 +К
+    ADDI $47                  ; 1226 +С
+    CALL report_diagnostic    ; 1228 ПВ
 
 report_translation_status:
-    ADDI $0A                  ; 122A +С ?
-    CALL select_diagnostic_token ; 122C ПВ ?
-    DISPATCH $11              ; 122E ПК ?
-    .byte $5E                 ; 1230 unclassified
+    ADDI $0A                  ; 122A +С
+    CALL select_diagnostic_token ; 122C ПВ
+    DISPATCH $11              ; 122E ПК
+    .byte lo(start_number_scan.reset_mantissa) ; 1230 dispatch offset from $122E
 
 ; observed · Consume E and accept an optional plus or minus before the required decimal digit.
 scan_exponent_sign:
@@ -365,7 +535,7 @@ require_exponent_digit:
     BANK                      ; 124A УСП
     CALL decode_digit         ; 124B ПВ
     BW2 .accumulate_first_digit ; 124D УП2
-    JMP reject_missing_exponent_digit ; 124F БП ?
+    JMP reject_missing_exponent_digit ; 124F БП
 
 .accumulate_first_digit:
     ADD literal_exponent      ; 1251 +В
@@ -445,19 +615,19 @@ normalize_zero_literal:
 
 ; From ACC zero these entries reach the shared $4B addition with 12, 1 or 0. No recorded caller here.
 bias_diagnostic_by_twelve:
-    ADDI $0B                  ; 12A9 +С ?
+    ADDI $0B                  ; 12A9 +С
 
 bias_diagnostic_by_one:
-    ADDK 1                    ; 12AB +К ?
+    ADDK 1                    ; 12AB +К
 
 report_exponent_error:
-    ADDI $4B                  ; 12AC +С ?
-    BANK                      ; 12AE УСП ?
-    CALL report_diagnostic_across_banks ; 12AF ПВ ?
-    ADD BE                    ; 12B1 +В ?
-    XORI $03                  ; 12B2 ДС ?
-    BW1 report_translation_status ; 12B4 УП1 ?
-    RET                       ; 12B6 ВВ ?
+    ADDI $4B                  ; 12AC +С
+    BANK                      ; 12AE УСП
+    CALL report_diagnostic_across_banks ; 12AF ПВ
+    ADD BE                    ; 12B1 +В
+    XORI $03                  ; 12B2 ДС
+    BW1 report_translation_status ; 12B4 УП1
+    RET                       ; 12B6 ВВ
 
 select_high_digit:
     PAGE                      ; 12B7 УСМ
@@ -480,9 +650,9 @@ gate_printer_character:
     ADD [device_code]         ; 12CA +Я
     XORI $06                  ; 12CC ДС
     BNW1 .emit_gated_byte     ; 12CE УП0
-    ADD B0                    ; 12D0 +В ?
-    CALL select_printer       ; 12D1 ПВ ?
-    RET                       ; 12D3 ВВ ?
+    ADD B0                    ; 12D0 +В
+    CALL select_printer       ; 12D1 ПВ
+    RET                       ; 12D3 ВВ
 
 .emit_gated_byte:
     ADD B0                    ; 12D4 +В
@@ -508,8 +678,8 @@ repeat_spaces:
 
 ; Static call candidate. Bank selection and return path need a trace.
 repeat_dollar_sign:
-    ST BB                     ; 12E7 ↑В ?
-    ADDK 4                    ; 12E8 +К ?
+    ST BB                     ; 12E7 ↑В
+    ADDK 4                    ; 12E8 +К
 
 select_space:
     ADDI $20                  ; 12E9 +С
@@ -565,16 +735,16 @@ test_a3_w1:
     ADD [precision_digits]    ; 1313 +Я
     SUBK 1                    ; 1315 −К
     SUB BA                    ; 1316 −В
-    BW2 .add_a0               ; 1317 УП2
+    BW2 .save_output_offsets  ; 1317 УП2
     ADD [precision_digits]    ; 1319 +Я
     ST A2                     ; 131B ↑А
     RET                       ; 131C ВВ
 
-.add_a0:
+.save_output_offsets:
     ADD A0                    ; 131D +А
     ST A6                     ; 131E ↑А
     ADD BA                    ; 131F +В
-    JMP resume_st_a7          ; 1320 БП
+    JMP save_offset_and_round ; 1320 БП
 
 read_translator_left:
     ADD [translator_left]     ; 1322 +Я
@@ -582,10 +752,10 @@ read_translator_left:
     BW1 .add_expression_bit_four ; 1326 УП1
     ADD [translator_first]    ; 1328 +Я ?
     SUBK 1                    ; 132A −К ?
-    BW2 .addi_e8              ; 132B УП2 ?
+    BW2 .emit_biased_character ; 132B УП2 ?
     ADDK 2                    ; 132D +К ?
 
-.addi_e8:
+.emit_biased_character:
     ADDI $E8                  ; 132E +С ?
     CALL emit_encoded_character ; 1330 ПВ ?
     RET                       ; 1332 ВВ ?
@@ -610,7 +780,7 @@ save_a5_and_copy_b2_to_a0:
     BNW1 .add_translation_flag ; 1347 УП0
     ADDI $06                  ; 1349 +С
     SUB A2                    ; 134B −А
-    BW2 add_a2                ; 134C УП2
+    BW2 repeat_currency_marker ; 134C УП2
 
 .add_translation_flag:
     ADD [translation_flag]    ; 134E +Я
@@ -620,11 +790,11 @@ save_a5_and_copy_b2_to_a0:
     SUBK 3                    ; 1354 −К
     BW2 resume_compare_b2_with_40 ; 1355 УП2
 
-add_a2:
-    ADD A2                    ; 1357 +А ?
+repeat_currency_marker:
+    ADD A2                    ; 1357 +А
 
 resume_repeat_dollar_sign:
-    CALL repeat_dollar_sign   ; 1358 ПВ ?
+    CALL repeat_dollar_sign   ; 1358 ПВ
 
 ; observed · Return to the translator caller
 finish_translation_test:
@@ -632,7 +802,7 @@ finish_translation_test:
 
 resume_compare_b2_with_40:
     CALL compare_b2_with_40   ; 135B ПВ
-    BW1 .sub_a5               ; 135D УП1
+    BW1 .check_leading_field  ; 135D УП1
     ADD A0                    ; 135F +А
     ANDI $40                  ; 1360 ∧
     BW1 .test_sign            ; 1362 УП1
@@ -640,24 +810,24 @@ resume_compare_b2_with_40:
     SUBK 1                    ; 1365 −К
     BW2 .test_sign            ; 1366 УП2
 
-.sub_a5:
-    SUB A5                    ; 1368 −А ?
-    BW2 .sub_a1               ; 1369 УП2 ?
-    SUB A1                    ; 136B −А ?
-    BW2 .emit_leading_zero    ; 136C УП2 ?
-    ADD A2                    ; 136E +А ?
-    SUBK 3                    ; 136F −К ?
-    CALL repeat_spaces        ; 1370 ПВ ?
+.check_leading_field:
+    SUB A5                    ; 1368 −А
+    BW2 .check_padding        ; 1369 УП2
+    SUB A1                    ; 136B −А
+    BW2 .emit_leading_zero    ; 136C УП2
+    ADD A2                    ; 136E +А
+    SUBK 3                    ; 136F −К
+    CALL repeat_spaces        ; 1370 ПВ
 
 .emit_leading_zero:
-    CALL emit_zero_before_point ; 1372 ПВ ?
+    CALL emit_zero_before_point ; 1372 ПВ
 
 .emit_zero:
-    ADDI $30                  ; 1374 +С ?
-    CALL gate_printer_character ; 1376 ПВ ?
-    RET                       ; 1378 ВВ ?
+    ADDI $30                  ; 1374 +С
+    CALL gate_printer_character ; 1376 ПВ
+    RET                       ; 1378 ВВ
 
-.sub_a1:
+.check_padding:
     SUB A1                    ; 1379 −А ?
     BW2 .emit_zero            ; 137A УП2 ?
     ADD A2                    ; 137C +А ?
@@ -687,15 +857,15 @@ resume_compare_b2_with_40:
     ADD A0                    ; 1396 +А
     ADDK.ST 1                 ; 1397 +К↑
     SUB A1                    ; 1398 −А
-    BW2 .add_a5               ; 1399 УП2
+    BW2 .check_precision_limit ; 1399 УП2
     ADD [translation_flag]    ; 139B +Я
     SUBK 1                    ; 139D −К
-    BNW1 .sub                 ; 139E УП0
+    BNW1 .check_width         ; 139E УП0
     ADD A5                    ; 13A0 +А
     SUBK 1                    ; 13A1 −К
-    BW2 .add_a5               ; 13A2 УП2
+    BW2 .check_precision_limit ; 13A2 УП2
 
-.sub:
+.check_width:
     SUB A5                    ; 13A4 −А
     BW2 .subtract_a3_from_a2  ; 13A5 УП2
     SUBK 1                    ; 13A7 −К
@@ -704,12 +874,12 @@ resume_compare_b2_with_40:
     ADD A2                    ; 13A8 +А
     SUB A3                    ; 13A9 −А
     SUB A0                    ; 13AA −А
-    BW2 .add_a5               ; 13AB УП2
+    BW2 .check_precision_limit ; 13AB УП2
     ADD.H A0                  ; 13AD +СА
     ADDK 4                    ; 13AE +К
-    BNW1 add_a2               ; 13AF УП0
+    BNW1 repeat_currency_marker ; 13AF УП0
 
-.add_a5:
+.check_precision_limit:
     ADD A5                    ; 13B1 +А
     SUBK 1                    ; 13B2 −К
     BW2 prepare_number_output ; 13B3 УП2
@@ -722,29 +892,29 @@ resume_compare_b2_with_40:
 check_field_padding:
     SUB A1                    ; 13BE −А
     BW2 .emit_minus_if_needed ; 13BF УП2
-    ADD A2                    ; 13C1 +А ?
-    SUB A3                    ; 13C2 −А ?
-    SUB A0                    ; 13C3 −А ?
-    CALL repeat_spaces        ; 13C4 ПВ ?
+    ADD A2                    ; 13C1 +А
+    SUB A3                    ; 13C2 −А
+    SUB A0                    ; 13C3 −А
+    CALL repeat_spaces        ; 13C4 ПВ
 
 .emit_minus_if_needed:
     SUB A3                    ; 13C6 −А
     BW1 .start_digit_output   ; 13C7 УП1
-    ADDI $2D                  ; 13C9 +С ?
-    CALL gate_printer_character ; 13CB ПВ ?
+    ADDI $2D                  ; 13C9 +С
+    CALL gate_printer_character ; 13CB ПВ
 
 .start_digit_output:
     ADDI $07                  ; 13CD +С
     ST A4                     ; 13CF ↑А
     ST BD                     ; 13D0 ↑В
 
-.sub_a0:
+.check_field_limit:
     SUB A0                    ; 13D1 −А
     BW2 finish_translation_test ; 13D2 УП2
     CALL emit_packed_digit    ; 13D4 ПВ
     ADD A0                    ; 13D6 +А
     SUBK.ST 1                 ; 13D7 −К↑
-    JMP .sub_a0               ; 13D8 БП
+    JMP .check_field_limit    ; 13D8 БП
 
 prepare_number_output:
     ST A6                     ; 13DA ↑А
@@ -768,7 +938,7 @@ emit_decimal_point:
     ST A3                     ; 13F0 ↑А
     RET                       ; 13F1 ВВ
 
-resume_st_a7:
+save_offset_and_round:
     ST A7                     ; 13F2 ↑А
     ADD BA                    ; 13F3 +В
     CALL check_rounding_digit ; 13F4 ПВ
@@ -805,12 +975,12 @@ test_mode_index:
     SUB B0                    ; 1415 −В
     ST B0                     ; 1416 ↑В
     BW2 .pad_output_field     ; 1417 УП2
-    ADD A2                    ; 1419 +А ?
-    SUB A3                    ; 141A −А ?
-    SUBK 3                    ; 141B −К ?
-    SUBK 3                    ; 141C −К ?
-    ST BA                     ; 141D ↑В ?
-    JMP .begin_test_a3_w1     ; 141E БП ?
+    ADD A2                    ; 1419 +А
+    SUB A3                    ; 141A −А
+    SUBK 3                    ; 141B −К
+    SUBK 3                    ; 141C −К
+    ST BA                     ; 141D ↑В
+    JMP .begin_test_a3_w1     ; 141E БП
 
 .pad_output_field:
     ADD B0                    ; 1420 +В
@@ -825,7 +995,7 @@ test_mode_index:
     CALL emit_zero_before_point ; 1428 ПВ
     ADD BA                    ; 142A +В
     XORI $00                  ; 142B ДС
-    BW1 .sub_a1               ; 142D УП1
+    BW1 .check_exponent_width ; 142D УП1
 
 .start_digit_output:
     ADDI $07                  ; 142F +С
@@ -851,28 +1021,28 @@ test_mode_index:
     SUBK.ST 1                 ; 1444 −К↑
     ADD BA                    ; 1445 +В
     XORI $00                  ; 1446 ДС
-    BW1 .sub_a1               ; 1448 УП1
+    BW1 .check_exponent_width ; 1448 УП1
     ADD A2                    ; 144A +А
     SUBK 1                    ; 144B −К
     BW2 .retry_test_bd_w1     ; 144C УП2
     ADD BA                    ; 144E +В
     CALL repeat_zero_digits   ; 144F ПВ
     SUB A3                    ; 1451 −А
-    BNW1 .sub_a1              ; 1452 УП0
+    BNW1 .check_exponent_width ; 1452 УП0
     ADD A0                    ; 1454 +А
     SUB BA                    ; 1455 −В
     ST A0                     ; 1456 ↑А
 
-.sub_a1:
+.check_exponent_width:
     SUB A1                    ; 1457 −А
-    BW2 .sub_a0               ; 1458 УП2
+    BW2 .check_exponent_limit ; 1458 УП2
     ADD [translation_flag]    ; 145A +Я
     SUBK 1                    ; 145C −К
     BW1 .emit_exponent_marker ; 145D УП1
 
-.sub_a0:
+.check_exponent_limit:
     SUB A0                    ; 145F −А
-    BW2 .addi_10              ; 1460 УП2
+    BW2 .reset_output_indices ; 1460 УП2
 
 .emit_exponent_marker:
     ADDI $45                  ; 1462 +С
@@ -880,10 +1050,10 @@ test_mode_index:
     ADD.H A0                  ; 1466 +СА
     ADDK 4                    ; 1467 +К
     BNW1 .positive_sign       ; 1468 УП0
-    SUB A0                    ; 146A −А ?
-    ST A0                     ; 146B ↑А ?
-    ADDI $2D                  ; 146C +С ?
-    JMP .emit_exponent_sign   ; 146E БП ?
+    SUB A0                    ; 146A −А
+    ST A0                     ; 146B ↑А
+    ADDI $2D                  ; 146C +С
+    JMP .emit_exponent_sign   ; 146E БП
 
 .positive_sign:
     ADDI $2B                  ; 1470 +С
@@ -900,7 +1070,7 @@ test_mode_index:
     ADDI $30                  ; 147E +С
     CALL gate_printer_character ; 1480 ПВ
 
-.addi_10:
+.reset_output_indices:
     ADDI $10                  ; 1482 +С
     ST A6                     ; 1484 ↑А
     ST A7                     ; 1485 ↑А
@@ -914,29 +1084,29 @@ test_mode_index:
     ADD [interpreter_state]   ; 148D +Я
     XORI $04                  ; 148F ДС
     BW1 .use_precision_digits ; 1491 УП1
-    ADDK 3                    ; 1493 +К ?
-    JMP .st_ba                ; 1494 БП ?
+    ADDK 3                    ; 1493 +К
+    JMP .save_output_bound    ; 1494 БП
 
 .use_precision_digits:
     ADD [precision_digits]    ; 1496 +Я
 
-.st_ba:
+.save_output_bound:
     ST BA                     ; 1498 ↑В
     CALL test_a3_w1           ; 1499 ПВ
     CALL mask_a0_with_80      ; 149B ПВ
     BW1 .emit_zero            ; 149D УП1
 
-.st_a3:
+.reset_digit_count:
     ST A3                     ; 149F ↑А
     JMP .start_digit_output   ; 14A0 БП
 
 .resume_mask_a0_with_80:
     CALL mask_a0_with_80      ; 14A2 ПВ
-    BW1 .addk_1               ; 14A4 УП1
+    BW1 .include_extra_column ; 14A4 УП1
     ADD A0                    ; 14A6 +А
     JMP .use_output_width     ; 14A7 БП
 
-.addk_1:
+.include_extra_column:
     ADDK 1                    ; 14A9 +К
 
 .use_output_width:
@@ -963,12 +1133,12 @@ test_mode_index:
     ST BA                     ; 14BE ↑В
     CALL test_a3_w1           ; 14BF ПВ
     CALL mask_a0_with_80      ; 14C1 ПВ
-    BNW1 .st_a3               ; 14C3 УП0
+    BNW1 .reset_digit_count   ; 14C3 УП0
     CALL emit_zero_before_point ; 14C5 ПВ
     ADD BA                    ; 14C7 +В
     SUBK.ST 1                 ; 14C8 −К↑
     SUB BA                    ; 14C9 −В
-    BW2 .addi_10              ; 14CA УП2
+    BW2 .reset_output_indices ; 14CA УП2
     SUB A0                    ; 14CC −А
     SUB BA                    ; 14CD −В
     BW2 .pad_with_zeros       ; 14CE УП2
@@ -983,7 +1153,7 @@ test_mode_index:
 .pad_with_zeros:
     ADD BA                    ; 14D9 +В ?
     CALL repeat_zero_digits   ; 14DA ПВ ?
-    JMP .addi_10              ; 14DC БП ?
+    JMP .reset_output_indices ; 14DC БП ?
     .byte $F4, $F5, $F6, $F7, $B4, $75, $68, $2E ; 14DE unclassified
     .byte $E8, $3B, $22, $00, $22, $00, $B7, $5C ; 14E6 unclassified
     .byte $2E, $F2, $2F, $E8, $B6, $5C, $2E, $F8 ; 14EE unclassified
@@ -992,9 +1162,27 @@ test_mode_index:
 
 ; Focus · Interpreter selection · Trace the state dispatch at $15F0.
 .org $1500
-    .byte $F0, $8F, $20, $10, $2C, $0F, $15, $72 ; 1500 unclassified
-    .byte $15, $B2, $2D, $06, $30, $0F, $10, $1F ; 1508 unclassified
-    .byte $36, $2D, $0C, $23, $0F, $29, $27, $21 ; 1510 unclassified
+
+; Observed from $161A. See cold-record.
+check_input_control:
+    ST A0                     ; 1500 ↑А
+    ADD BF                    ; 1501 +В
+    XORI $10                  ; 1502 ДС
+    BNW1 read_console_reply   ; 1504 УП0
+
+repeat_console_transfer:
+    CALL save_input_and_read_status ; 1506 ПВ
+    CALL test_transfer_result ; 1508 ПВ
+    BW1 repeat_console_transfer ; 150A УП1
+
+finish_console_transfer:
+    DISPATCH $0F              ; 150C ПК
+    .byte lo(keyboard_poll)   ; 150E dispatch offset from $150C
+
+read_console_reply:
+    CALL read_and_check_console ; 150F ПВ
+    BW1 finish_console_transfer ; 1511 УП1
+    .byte $23, $0F, $29, $27, $21 ; 1513 unclassified
     .byte $10, $2D, $21, $23, $64, $0D, $82, $2F ; 1518 unclassified
     .byte $0C, $6F, $1F, $5E, $23, $05, $14, $DE ; 1520 unclassified
     .byte $F6, $F7, $F5, $24, $00, $F4, $15, $CE ; 1528 unclassified
@@ -1005,8 +1193,18 @@ test_mode_index:
     .byte $1F, $5E, $6C, $15, $72, $15, $B2, $2D ; 1550 unclassified
     .byte $0F, $2F, $0C, $C0, $1F, $51, $2D, $71 ; 1558 unclassified
     .byte $6F, $29, $21, $03, $30, $15, $6A, $5B ; 1560 unclassified
-    .byte $6F, $6C, $01, $15, $6C, $68, $3B, $23 ; 1568 unclassified
-    .byte $00, $3B, $F2, $1F, $36, $2D, $B1, $23 ; 1570 unclassified
+    .byte $6F, $6C, $01, $15, $6C, $68, $3B ; 1568 unclassified
+
+return_zero_status:
+    ADDI $00                  ; 156F +С
+    RET                       ; 1571 ВВ
+
+; Observed from $1506. See cold-editor-0.
+save_input_and_read_status:
+    ST A2                     ; 1572 ↑А
+    CALL read_and_check_console ; 1573 ПВ
+    BW1 finish_status_read    ; 1575 УП1
+    .byte $23                 ; 1577 unclassified
     .byte $0C, $1F, $5E, $6D, $14, $DE, $23, $0C ; 1578 unclassified
     .byte $29, $15, $5B, $2D, $B1, $F6, $F7, $F5 ; 1580 unclassified
     .byte $23, $0D, $29, $15, $5B, $2D, $B1, $27 ; 1588 unclassified
@@ -1014,8 +1212,21 @@ test_mode_index:
     .byte $72, $2D, $A4, $BF, $74, $68, $2E, $6C ; 1598 unclassified
     .byte $15, $CE, $2F, $88, $B4, $FF, $2F, $A0 ; 15A0 unclassified
     .byte $23, $08, $1F, $5E, $B4, $75, $68, $2E ; 15A8 unclassified
-    .byte $6C, $3B, $2D, $BA, $23, $12, $0D, $89 ; 15B0 unclassified
-    .byte $2F, $6F, $73, $2C, $6F, $B0, $20, $02 ; 15B8 unclassified
+    .byte $6C                 ; 15B0 unclassified
+
+finish_status_read:
+    RET                       ; 15B1 ВВ
+
+; Observed from $1508. See cold-editor-0.
+test_transfer_result:
+    BW1 compare_transfer_value ; 15B2 УП1
+    .byte $23, $12, $0D, $89  ; 15B4 unclassified
+    .byte $2F, $6F            ; 15B8 unclassified
+
+compare_transfer_value:
+    SUB A3                    ; 15BA −А
+    BNW1 return_zero_status   ; 15BB УП0
+    .byte $B0, $20, $02       ; 15BD unclassified
     .byte $2D, $C6, $B0, $5C, $2F, $6C, $15, $A8 ; 15C0 unclassified
     .byte $23, $65, $0D, $82, $2F, $6F, $76, $2C ; 15C8 unclassified
     .byte $D9, $B7, $20, $17, $2C, $D9, $23, $1F ; 15D0 unclassified
@@ -1027,7 +1238,7 @@ dispatch_interpreter_state:
     ADD [interpreter_state]   ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
     .byte lo(dispatch_workspace_comparison) ; 15F4 dispatch offset
-    .byte lo(dispatch_workspace_comparison) ; 15F5 possible offset for $15F2
+    .byte lo(dispatch_workspace_comparison) ; 15F5 dispatch offset from $15F2
     .byte lo(dispatch_pointer_comparison) ; 15F6 dispatch offset
     .byte lo(return_to_caller) ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified

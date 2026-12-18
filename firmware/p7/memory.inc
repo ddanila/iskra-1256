@@ -219,3 +219,8 @@
 .equ to_editor, 1
 .equ short_message_length, 7
 .equ free_memory_length, 17
+
+; Packed decimal display only ($1E00–$1E3D).
+.reg ten_thousands, A4
+.reg thousands_hundreds, A2
+.reg tens_units, A0

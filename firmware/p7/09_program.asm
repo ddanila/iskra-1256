@@ -66,13 +66,13 @@ load_long_digit_pair:
     ADD A0                    ; 092E +А
     SUBK.ST 1                 ; 092F −К↑
     ADDK 2                    ; 0930 +К
-    JMP .st_b3                ; 0931 БП
+    JMP .write_digit_pair     ; 0931 БП
 
 .check_digit_pair:
     SUB A2                    ; 0933 −А
-    BW2 .ori_40               ; 0934 УП2
+    BW2 .mark_pair            ; 0934 УП2
     SUB.H A2                  ; 0936 −СА
-    BW1 .st_b3                ; 0937 УП1
+    BW1 .write_digit_pair     ; 0937 УП1
     ADDK 1                    ; 0939 +К
     ST B3                     ; 093A ↑В
     ADD A2                    ; 093B +А
@@ -82,10 +82,10 @@ load_long_digit_pair:
     CALL step_digit_group     ; 093D ПВ
     RET                       ; 093F ВВ
 
-.ori_40:
+.mark_pair:
     ORI $40                   ; 0940 ∨
 
-.st_b3:
+.write_digit_pair:
     ST B3                     ; 0942 ↑В
     ADD.L A2                  ; 0943 +МА
     ST.H [A0]                 ; 0944 ↑С(А)
@@ -367,10 +367,10 @@ emit_plus_and_return:
 fill_backwards:
     ADD A0                    ; 0AE9 +А
     SUB A1                    ; 0AEA −А
-    BW2 .add_bf               ; 0AEB УП2
+    BW2 .compare_fill_limit   ; 0AEB УП2
     JMP .retreat              ; 0AED БП
 
-.add_bf:
+.compare_fill_limit:
     ADD BF                    ; 0AEF +В
     SUB A2                    ; 0AF0 −А
     BW2 .done                 ; 0AF1 УП2
@@ -440,11 +440,11 @@ save_previous_scan_mode:
     BW2 .repeat               ; 0B2C УП2
     ADD [scan_mode]           ; 0B2E +Я
     SUBK 1                    ; 0B30 −К
-    BW2 .call                 ; 0B31 УП2
+    BW2 .back_two             ; 0B31 УП2
     ADDK 1                    ; 0B33 +К
     JMP .read_repeat_count    ; 0B34 БП
 
-.call:
+.back_two:
     CALL retreat_cursor_two   ; 0B36 ПВ
     PAGE                      ; 0B38 УСМ
     PAGE                      ; 0B39 УСМ
@@ -714,10 +714,10 @@ start_input_transfer:
     CALL read_editor_byte     ; 0C4B ПВ ?
     ADD A5                    ; 0C4D +А ?
     XORI $3F                  ; 0C4E ДС ?
-    BW1 .call                 ; 0C50 УП1 ?
+    BW1 .prepare_index        ; 0C50 УП1 ?
     RET                       ; 0C52 ВВ ?
 
-.call:
+.prepare_index:
     CALL prepare_editor_index ; 0C53 ПВ ?
     RET                       ; 0C55 ВВ ?
 
@@ -874,10 +874,10 @@ compare_cursor_offset:
     ADD A7                    ; 0CF6 +А
     SUB B2                    ; 0CF7 −В
     SUBK 1                    ; 0CF8 −К
-    BW2 .st_bf                ; 0CF9 УП2
+    BW2 .save_result          ; 0CF9 УП2
     SUBK 1                    ; 0CFB −К
 
-.st_bf:
+.save_result:
     ST BF                     ; 0CFC ↑В
     RET                       ; 0CFD ВВ
     .byte $00, $00            ; 0CFE unclassified
@@ -1027,14 +1027,14 @@ load_saved_start_into_a4:
     ADD [line_low]            ; 0DA1 +Я
     SUB A4                    ; 0DA3 −А
     SUBK 1                    ; 0DA4 −К
-    BW2 .st_l_a3              ; 0DA5 УП2
+    BW2 .restore_mode_digit   ; 0DA5 УП2
     ADD [line_high]           ; 0DA7 +Я
     SUB A5                    ; 0DA9 −А
     SUBK 1                    ; 0DAA −К
-    BW2 .st_l_a3              ; 0DAB УП2
+    BW2 .restore_mode_digit   ; 0DAB УП2
     ADDK 1                    ; 0DAD +К
 
-.st_l_a3:
+.restore_mode_digit:
     ST.L A3                   ; 0DAE ↑МА
     RET                       ; 0DAF ВВ
 
@@ -1053,7 +1053,7 @@ check_pending_lines:
     BW2 resume_line_advance   ; 0DBF УП2
     JMP advance_saved_line    ; 0DC1 БП
 
-previous_program_byte_then_add_a7:
+retreat_by_program_byte:
     CALL previous_program_byte ; 0DC3 ПВ
 
 ; observed · Subtract A5 from the BD:A7 program cursor, borrowing from BD when the low byte wraps.
@@ -1233,7 +1233,7 @@ repeat_subtract_4_via_ladder:
     JMP dispatch_program_nibble ; 0E7B БП
 
 fetch_and_dispatch_nibble:
-    CALL previous_program_byte_then_add_a7 ; 0E7D ПВ
+    CALL retreat_by_program_byte ; 0E7D ПВ
     JMP dispatch_program_nibble ; 0E7F БП
 
 ; Dispatch $0EAD index $03
@@ -1600,10 +1600,10 @@ prepare_scan_window:
     ADD A1                    ; 0FF0 +А
     ADDI scan_window_bias     ; 0FF1 +С
     ST A0                     ; 0FF3 ↑А
-    BW2 .add_a2               ; 0FF4 УП2
+    BW2 .save_scan_bound      ; 0FF4 УП2
     SUBK 1                    ; 0FF6 −К
 
-.add_a2:
+.save_scan_bound:
     ADD A2                    ; 0FF7 +А
     ST BF                     ; 0FF8 ↑В
     CALL save_a5_then_compare_a0_with_a1 ; 0FF9 ПВ

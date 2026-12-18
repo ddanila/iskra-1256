@@ -129,8 +129,8 @@ check_loop_end:
     ADD A1                    ; 148B +А
     ST BD                     ; 148C ↑В
     CALL bias_cursor_by_minus_one ; 148D ПВ
-    CALL previous_program_byte_then_add_a7 ; 148F ПВ
-    CALL previous_program_byte_then_add_a7 ; 1491 ПВ
+    CALL retreat_by_program_byte ; 148F ПВ
+    CALL retreat_by_program_byte ; 1491 ПВ
     CALL bias_cursor_by_minus_one ; 1493 ПВ
     ADD BD                    ; 1495 +В
     PAGE                      ; 1496 УСМ
@@ -154,11 +154,11 @@ check_duplicate_subroutine:
     ADD [window_low]          ; 14AE +Я
     ADDI $DD                  ; 14B0 +С
     ST [window_low]           ; 14B2 ↑Я
-    BW2 .call                 ; 14B4 УП2
+    BW2 .check_page           ; 14B4 УП2
     ADD [window_page]         ; 14B6 +Я
     SUBK.ST 1                 ; 14B8 −К↑
 
-.call:
+.check_page:
     CALL compare_window_page_to_b0 ; 14B9 ПВ
     ADD [scan_top_low]        ; 14BB +Я
     ADDI scan_window_bias - 1 ; 14BD +С
@@ -286,9 +286,9 @@ dispatch_statement_nibble:
     .byte lo(begin_dispatch_device_operation) ; 1530 dispatch offset
     .byte lo(begin_add_three_to_input_mode) ; 1531 dispatch offset
     .byte lo(clear_long_and_test_bf_flag) ; 1532 dispatch offset
-    .byte lo(editor_add_high_a5_then_add_b4) ; 1533 dispatch offset
-    .byte lo(editor_add_high_a5_then_add_b4) ; 1534 dispatch offset
-    .byte lo(editor_add_high_a5_then_add_b4) ; 1535 dispatch offset
+    .byte lo(decode_statement_index) ; 1533 dispatch offset
+    .byte lo(decode_statement_index) ; 1534 dispatch offset
+    .byte lo(decode_statement_index) ; 1535 dispatch offset
     .byte lo(begin_test_a3_high_against_01) ; 1536 dispatch offset
     .byte lo(prompts_math_add_high_a5) ; 1537 dispatch offset
     .byte lo(prompts_math_add_high_a5) ; 1538 dispatch offset
@@ -310,7 +310,7 @@ bias_argument_digit:
 interpreter_add_low_a5:
     ADD.L A5                  ; 154B +МА
     ADDK 4                    ; 154C +К
-    BW1 resume_add_l_a5       ; 154D УП1
+    BW1 toggle_argument_class ; 154D УП1
     ADD.L A5                  ; 154F +МА
 
 ; observed · Inline selectors include ПЕЧАТЬ and cassette operations
@@ -329,7 +329,7 @@ dispatch_statement:
     .byte lo(execute_computed_transfer) ; 155C dispatch offset
     .byte lo(repeat_computed_branch) ; 155D dispatch offset
 
-resume_add_l_a5:
+toggle_argument_class:
     ADD.L A5                  ; 155E +МА
     ADDI $08                  ; 155F +С
     ST.L A5                   ; 1561 ↑МА
@@ -452,10 +452,10 @@ subtract_b7_from_b6:
     ADD B6                    ; 15CC +В
     SUB B7                    ; 15CD −В
     SUBK 1                    ; 15CE −К
-    BW2 .addk_1               ; 15CF УП2
+    BW2 .adjust_operand_index ; 15CF УП2
     CALL test_a5_high_against_0a ; 15D1 ПВ
 
-.addk_1:
+.adjust_operand_index:
     ADDK 1                    ; 15D3 +К
     ST B4                     ; 15D4 ↑В
     ORI $F7                   ; 15D5 ∨
@@ -487,7 +487,7 @@ begin_copy_a5_low_to_a4_high:
     CALL copy_a5_low_to_a4_high ; 15ED ПВ
 
 display_adc_add_be_then_test_b4_w1:
-    CALL display_adc_add_be   ; 15EF ПВ
+    CALL bias_display_operand ; 15EF ПВ
 
 begin_test_b4_w1:
     CALL test_b4_w1           ; 15F1 ПВ
@@ -498,7 +498,7 @@ begin_power_operation:
 
 ; Dispatch $1B45 index $01
 adjust_b2_before_math:
-    CALL editor_decimal_add_b2 ; 15F5 ПВ
+    CALL prepare_editor_destination ; 15F5 ПВ
 
 ; Dispatch $3B96 index $09
 reset_index_and_select_digit:

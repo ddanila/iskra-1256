@@ -42,7 +42,7 @@
 .equ rom_init_expression, $22C0
 .equ rom_redisplay_line, $22C7
 .equ rom_restore_workspace, $22E4
-.equ rom_begin_read_workspace_byte_into_b3, $2319
+.equ rom_decode_workspace_field, $2319
 .equ rom_read_workspace_into_a5, $2381
 .equ rom_read_binary_pair, $23A5
 .equ rom_begin_read_workspace_byte, $28F6
@@ -405,11 +405,11 @@ select_numeric_format:
 .org $2263
 ; hypothesis · Read the input descriptor into A2
 begin_variable_input:
-    CALL13   rom_clear_workspace & $1FFF                    ; 2263 ПВ
-    ST       A2                                             ; 2265 ↑А
-    ADD      [pending_lines]                                ; 2266 +Я
-    ST       B5                                             ; 2268 ↑В
-    CALL13   rom_begin_read_workspace_byte_into_b3 & $1FFF  ; 2269 ПВ
+    CALL13   rom_clear_workspace & $1FFF         ; 2263 ПВ
+    ST       A2                                  ; 2265 ↑А
+    ADD      [pending_lines]                     ; 2266 +Я
+    ST       B5                                  ; 2268 ↑В
+    CALL13   rom_decode_workspace_field & $1FFF  ; 2269 ПВ
 
 .org $226C  ; buffered output, moved out of F02
 buffered_output:

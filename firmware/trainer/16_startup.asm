@@ -19,8 +19,21 @@ clear_boot_state:
     ST [printer_echo]         ; 1608 ↑Я
     ST [editor_switch]        ; 160A ↑Я
     RET                       ; 160C ВВ
-    .byte $6E, $0C, $59, $8F, $0D, $89, $F3, $23 ; 160D unclassified
-    .byte $08, $27, $C0, $29, $C0, $30, $15, $00 ; 1615 unclassified
+
+; Observed from $10FB. See cold-record.
+emit_newline_and_token:
+    ADDK 3                    ; 160D +К
+    CALL output_control_or_character ; 160E ПВ
+    ADD BF                    ; 1610 +В
+    CALL select_diagnostic_token ; 1611 ПВ
+    ST A3                     ; 1613 ↑А
+    ADDI $08                  ; 1614 +С
+    XCHG                      ; 1616 Обмен
+    ST B0                     ; 1617 ↑В
+    IO                        ; 1618 Вызов
+    ST B0                     ; 1619 ↑В
+    DISPATCH $15              ; 161A ПК
+    .byte lo(check_input_control) ; 161C dispatch offset from $161A
 
 ; observed · Advance pointer two by three and copy it to pointer ten
 advance_and_copy_pointer_two:
@@ -146,26 +159,27 @@ select_translation_table_9:
     .byte $0F                 ; 1691 unclassified
     .byte $81, $B0, $00, $00, $A7, $24, $B1, $05 ; 1692 lookup
     .byte $83, $91, $80, $87, $80, $F4 ; 169A lookup
-    .byte $F9                 ; 16A0 unclassified
+    .byte $F9                 ; 16A0 lookup via $16C6
     .byte $88, $00            ; 16A1 lookup
-    .byte $C8                 ; 16A3 unclassified
+    .byte $C8                 ; 16A3 lookup via $16C6
     .byte $84, $24, $82, $E0, $91, $80, $05, $96 ; 16A4 lookup
     .byte $81, $A0, $83, $09, $2B, $B2 ; 16AC lookup
     .byte $08                 ; 16B2 unclassified
     .byte $3A, $84, $E1, $83, $01, $0C, $81, $00 ; 16B3 lookup
     .byte $C1, $84, $01, $35, $A8, $82, $EC, $01 ; 16BB lookup
-    .byte $71                 ; 16C3 unclassified
+    .byte $71                 ; 16C3 lookup via $16C6
     .byte $3B, $82            ; 16C4 lookup
 
 ; observed · Read the indexed byte on ROM page $16
 read_translation_table_0:
     TABLE                     ; 16C6 ТАБ
     RET                       ; 16C7 ВВ
-    .byte $F8, $B6, $05, $00, $F2, $81, $F9, $B6 ; 16C8 unclassified
-    .byte $04, $00, $F2, $81, $91, $00, $00, $E4 ; 16D0 unclassified
+    .byte $F8, $B6, $05, $00, $F2, $81, $F9, $B6 ; 16C8 lookup via $16C6
+    .byte $04, $00, $F2, $81  ; 16D0 lookup via $16C6
+    .byte $91, $00, $00, $E4  ; 16D4 unclassified
     .byte $08, $C6, $B2, $06, $B0, $00, $02, $07 ; 16D8 unclassified
     .byte $B1, $04, $3B, $82  ; 16E0 unclassified
     .byte $91, $04, $91, $05, $B6, $05, $85, $01 ; 16E4 lookup
     .byte $A2, $B6, $04, $86, $F7, $82 ; 16EC lookup
-    .byte $08, $C6, $B2, $06, $A3, $B0, $00, $A7 ; 16F2 unclassified
-    .byte $01, $04, $A5, $B4, $00, $05 ; 16FA unclassified
+    .byte $08, $C6, $B2, $06, $A3, $B0, $00, $A7 ; 16F2 lookup via $16C6
+    .byte $01, $04, $A5, $B4, $00, $05 ; 16FA lookup via $16C6

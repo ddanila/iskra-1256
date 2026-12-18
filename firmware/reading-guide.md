@@ -101,7 +101,82 @@ unchanged sample cannot guarantee preservation on every path.
   path with ACC three still gives 28. Division by zero enters $13D8 with
   zero and gives 25.
 
-## What changed in this review
+## Follow the newly recovered paths
+
+Start in [the DAC browser](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0115#machine-code).
+Choose **Firmware evidence** to switch between baseline routines, additional
+entries, recovered instructions, table bytes, remaining gaps and overlaps.
+The recorded session selector refers to the original corpus. Extended
+examples have their own program and key sequence. Click a run name to see
+the corresponding byte on the coverage map.
+
+### RECORD inside a selector table
+
+The [selector stream](trainer/01_runtime.asm#L12) has a 17-byte interruption.
+In `cold-record`, the device reply test at $1F59 falls through to a call
+at $1F5B. The [routine at $0115](trainer/01_runtime.asm#L18) exchanges $08
+and $0F through $1F5E, then supplies $63 to the diagnostic reporter.
+The screen prints 0143 in octal. A different run, `a-double-cos-0`,
+reads $0126 as data. This establishes the boundary. The recording path
+still needs hardware evidence before assigning physical tape operations
+to those device values.
+
+### Editor, token lookup and diagnostics
+
+The last token offset in [the directory](trainer/0a_tables.asm#L305)
+belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
+opposite bank, reads through a pointer and returns at $0BFF. That four-byte
+tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L294)
+from $0F07, $0F08 and $0F09 to the shared addition of $15. Starting at zero,
+the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L65)
+prints 0032, 0030 and 0027. These are entry-dependent results. A caller that
+already supplied a bias can obtain a different code.
+
+### Numeric input, execution and display
+
+1. Read [the number scanner](trainer/10_translation.asm) at $11F8.
+   The caller supplies the precision. Follow `source_character` through the
+   sign, mantissa and exponent checks to see how text becomes a number.
+2. Compare [RUN and D-RUN](trainer/28_execution.asm#L178). The entries at
+   $28DD and $28E3 set $5B to six and twelve respectively. Both continue
+   at $28E7 with pointer initialization. The execution path also reuses
+   $45 as a counter at $2D4E and $2D53. Other callers use $45 for device
+   selection or a saved code.
+3. For both languages, `(12.5+3.5)*2.0` reaches $32F4 and returns 32.
+   Compare `1.0/8.0` at $38FA. Powers reach that path too, so a visit alone
+   cannot identify the original operator. The [signed exponent experiment](../docs/w2.md)
+   explains why `0**(-1)` differs between the two languages.
+4. On П7, [the decimal emitter](p7/1e_display_adc.asm#L8) visits A4.L,
+   A2.H, A2.L, A0.H and A0.L in order. Compare ЛИСТ with and without
+   `9+3=>А00`. The available memory changes from 2912 to 2908. Both paths
+   emit the tens place, even when it contains zero. The flag suppresses
+   leading zeroes only.
+
+### What the extended evidence changed
+
+|Trainer source at b1ef705|Bytes|Current interpretation|
+|---|---:|---|
+|Unclassified|872|Instruction starts, including the split jump at $094F|
+|Unclassified|646|Instruction operands|
+|Unclassified|909|Confirmed lookup or dispatch reads|
+|Unclassified|1,079|Still awaiting evidence|
+|Packed selectors and token directory tail|21|14 instruction starts and seven operands|
+|Candidate dispatch offsets|17|Confirmed table reads|
+
+The [boundary manifest](trainer-recovery.json) records 885 ordinary starts
+as sequences of instruction widths and one split jump. At
+[$094F](trainer/06_arithmetic.asm#L913), `search-1256-600` executes
+`JMP $0922`. The operand at $0950 is also the destination encoded by
+BW2 at $0902. Only the fallthrough was observed at $0902. The source keeps
+the bytes split so this alternate interpretation remains addressable.
+
+The 604 sessions include the original trainer baseline. The 160 new
+call and dispatch entries bring the trainer total to 855. Of these, 847
+executed. The [coverage report](../docs/trainer-coverage.md) describes the
+eight exceptions. The 1,740 unseen bytes in that report include statically
+interpreted material. Only 1,079 trainer bytes remain marked unclassified.
+
+## Original baseline review
 
 |Measure|Before|After|
 |---|---:|---:|
@@ -118,14 +193,14 @@ The 35 recordings include 276,043 matched CALL/RET pairs at 575 entries.
 A further 97 entries have static evidence only. Most entries still have
 a local operation or dispatch description. Some aliases describe just one
 observed use. In particular, inferred modes and flags need more exercises.
-The 74 possible offsets between observed dispatch slots remain hypotheses.
+The 57 remaining possible offsets between observed dispatch slots remain hypotheses.
 Byte identity does not establish their use or the original values of lost П7 bits.
 
 Run [the firmware report](README.md#reproduce-the-review) to recreate the
 per-image files under `build/semantic/`. Use `entries.csv` for the first visit,
 `review.csv` for open purposes, `ram.csv` for physical sites and value ranges,
 and `regions.csv` for contiguous data, holes, interior readers and the next
-check. The 644 unclassified ranges include 223 in П7 and 421 in the trainer.
+check. The current 491 unclassified ranges include 223 in П7 and 268 in the trainer.
 The [source checks](../tools/firmware_evidence.py) list each remaining literal
 operand with its review reason. See [open questions](../docs/open-questions.md)
 for experiments that could change these interpretations.

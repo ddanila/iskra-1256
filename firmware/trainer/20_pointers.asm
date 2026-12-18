@@ -298,13 +298,13 @@ report_pointer_limit:
     CALL select_diagnostic_token ; 20F0 ПВ
     ADD [interpreter_state]   ; 20F2 +Я
     SUBK 2                    ; 20F4 −К
-    BW2 .call                 ; 20F5 УП2
+    BW2 .reset_precision      ; 20F5 УП2
     ST [console_mode]         ; 20F7 ↑Я ?
     ADDK 1                    ; 20F9 +К ?
     ST [pointer_flag]         ; 20FA ↑Я ?
     CALL poll_keyboard_across_banks ; 20FC ПВ ?
 
-.call:
+.reset_precision:
     CALL report_and_reset_precision ; 20FE ПВ
 
 ; Focus · Pointer resolution · Follow pair 15 into the address calculation.
@@ -367,13 +367,13 @@ begin_device_read:
 
 ; Static call candidate. Bank selection and return path need a trace.
 enable_position_report:
-    ADDK 1                    ; 213C +К ?
-    ST [editor_switch]        ; 213D ↑Я ?
+    ADDK 1                    ; 213C +К
+    ST [editor_switch]        ; 213D ↑Я
 
 ; Static call candidate. Bank selection and return path need a trace.
 report_pointer_across_banks:
-    BANK                      ; 213F УСП ?
-    CALL report_pointer_position ; 2140 ПВ ?
+    BANK                      ; 213F УСП
+    CALL report_pointer_position ; 2140 ПВ
 
 set_pointer_flag:
     ADDK 1                    ; 2142 +К
@@ -383,10 +383,10 @@ set_pointer_flag:
 
 ; inferred · Preserve ACC while enabling editor_switch, then use the cross-bank diagnostic entry.
 report_with_editor_switch:
-    ST B0                     ; 2148 ↑В ?
-    ADDK 1                    ; 2149 +К ?
-    ST [editor_switch]        ; 214A ↑Я ?
-    ADD B0                    ; 214C +В ?
+    ST B0                     ; 2148 ↑В
+    ADDK 1                    ; 2149 +К
+    ST [editor_switch]        ; 214A ↑Я
+    ADD B0                    ; 214C +В
 
 ; observed · Switch banks to call $0D82 with the diagnostic code in ACC.
 report_diagnostic_across_banks:
@@ -468,12 +468,12 @@ read_previous_byte:
 
 ; inferred · Store BF via B0 through pointer nine
 write_bf_at_pointer_nine:
-    ADD BF                    ; 219C +В ?
-    ST B0                     ; 219D ↑В ?
-    ST A0                     ; 219E ↑А ?
-    ADDI pointer_9_high       ; 219F +С ?
-    CALL write_pointed_byte   ; 21A1 ПВ ?
-    RET                       ; 21A3 ВВ ?
+    ADD BF                    ; 219C +В
+    ST B0                     ; 219D ↑В
+    ST A0                     ; 219E ↑А
+    ADDI pointer_9_high       ; 219F +С
+    CALL write_pointed_byte   ; 21A1 ПВ
+    RET                       ; 21A3 ВВ
 
 ; observed · Test both bytes of the pair addressed by ACC
 test_pair_zero:
@@ -693,14 +693,25 @@ retreat_pointer_three_by_five:
     ADDI $35                  ; 226B +С
     CALL subtract_low_digit   ; 226D ПВ
     RET                       ; 226F ВВ
-    .byte $23, $72, $02, $60, $3B ; 2270 unclassified
+
+; Observed from $2DA6. See f-diagnostic-3.
+append_pair_seven:
+    ADDI $72                  ; 2270 +С
+    CALL append_pair_at_pointer_nine ; 2272 ПВ
+    RET                       ; 2274 ВВ
 
 ; observed · Append two bytes from $80 and $81
 append_pair_from_workspace:
     ADDI $80                  ; 2275 +С
     CALL append_pair_at_pointer_nine ; 2277 ПВ
     RET                       ; 2279 ВВ
-    .byte $C0, $23, $6C, $02, $3B, $3B ; 227A unclassified
+
+; Observed from $10AC. See cold-editor-1.
+write_through_pair_three:
+    ST B0                     ; 227A ↑В
+    ADDI $6C                  ; 227B +С
+    CALL write_pointed_byte   ; 227D ПВ
+    RET                       ; 227F ВВ
 
 ; observed · Initialize an indirect pair to $00A8
 set_pair_to_a8:
@@ -730,9 +741,9 @@ poll_keyboard_across_banks:
 
 ; inferred · Store ACC and zero in $6E and $6F
 set_pointer_four:
-    ST [pointer_4_high]       ; 2297 ↑Я ?
-    ST [pointer_4_low]        ; 2299 ↑Я ?
-    RET                       ; 229B ВВ ?
+    ST [pointer_4_high]       ; 2297 ↑Я
+    ST [pointer_4_low]        ; 2299 ↑Я
+    RET                       ; 229B ВВ
 
 ; observed · Write ACC through pointer four
 write_pointer_four:
@@ -812,5 +823,16 @@ classify_workspace_byte:
 .advance_pointer_one:
     CALL advance_pointer_one  ; 22EE ПВ
     JMP classify_workspace_byte ; 22F0 БП
-    .byte $24, $31, $20, $01, $2D, $FA, $07, $56 ; 22F2 unclassified
-    .byte $6C, $25, $31, $30, $0F, $82 ; 22FA unclassified
+
+; Observed from $0F7F. See cold-editor-3.
+check_before_state_change:
+    ADD [interpreter_state]   ; 22F2 +Я
+    XORI $01                  ; 22F4 ДС
+    BW1 set_next_interpreter_state ; 22F6 УП1
+    CALL test_state_one       ; 22F8 ПВ
+
+set_next_interpreter_state:
+    ADDK 1                    ; 22FA +К
+    ST [interpreter_state]    ; 22FB ↑Я
+    DISPATCH $0F              ; 22FD ПК
+    .byte lo(set_mode_and_reset_pointers) ; 22FF dispatch offset from $22FD

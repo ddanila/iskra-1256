@@ -34,10 +34,10 @@ select_crt:
 
 ; inferred · Load device twelve and select the printer command offset
 select_printer:
-    ST B0                     ; 0C18 ↑В ?
-    ADDK 1                    ; 0C19 +К ?
-    ST B4                     ; 0C1A ↑В ?
-    ADDI printer_device       ; 0C1B +С ?
+    ST B0                     ; 0C18 ↑В
+    ADDK 1                    ; 0C19 +К
+    ST B4                     ; 0C1A ↑В
+    ADDI printer_device       ; 0C1B +С
 
 ; observed · Exchange output and issue device selection
 select_device:
@@ -90,8 +90,8 @@ print_if_enabled:
     ADD [printer_echo]        ; 0C47 +Я
     SUBK 1                    ; 0C49 −К
     BNW1 .done                ; 0C4A УП0
-    ADD B1                    ; 0C4C +В ?
-    CALL select_printer       ; 0C4D ПВ ?
+    ADD B1                    ; 0C4C +В
+    CALL select_printer       ; 0C4D ПВ
 
 .done:
     RET                       ; 0C4F ВВ
@@ -197,9 +197,9 @@ check_console_mode:
     ADD [console_mode]        ; 0CC6 +Я
     XORI $02                  ; 0CC8 ДС
     BNW1 .check_last_row_mode ; 0CCA УП0
-    ADD [output_column]       ; 0CCC +Я ?
-    XORI $00                  ; 0CCE ДС ?
-    BW1 .clear_console_mode   ; 0CD0 УП1 ?
+    ADD [output_column]       ; 0CCC +Я
+    XORI $00                  ; 0CCE ДС
+    BW1 .clear_console_mode   ; 0CD0 УП1
 
 .check_last_row_mode:
     ADD [console_mode]        ; 0CD2 +Я
@@ -208,12 +208,12 @@ check_console_mode:
     ADD [output_row]          ; 0CD8 +Я
     XORI $0F                  ; 0CDA ДС
     BNW1 .done                ; 0CDC УП0
-    ADD [printer_echo]        ; 0CDE +Я ?
-    SUBK 1                    ; 0CE0 −К ?
-    BW2 .done                 ; 0CE1 УП2 ?
+    ADD [printer_echo]        ; 0CDE +Я
+    SUBK 1                    ; 0CE0 −К
+    BW2 .done                 ; 0CE1 УП2
 
 .clear_console_mode:
-    ST [console_mode]         ; 0CE3 ↑Я ?
+    ST [console_mode]         ; 0CE3 ↑Я
 
 .done:
     RET                       ; 0CE5 ВВ
@@ -236,9 +236,9 @@ prepare_token_output:
     .byte lo(fetch_console_character) ; 0CF6 dispatch offset
 
 .wrap_before_token:
-    CALL emit_newline         ; 0CF7 ПВ ?
-    DISPATCH $0D              ; 0CF9 ПК ?
-    .byte $1D                 ; 0CFB unclassified
+    CALL emit_newline         ; 0CF7 ПВ
+    DISPATCH $0D              ; 0CF9 ПК
+    .byte lo(check_console_mode_two) ; 0CFB dispatch offset from $0CF9
 
 newline_and_check_mode:
     CALL emit_newline         ; 0CFC ПВ

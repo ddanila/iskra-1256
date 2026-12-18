@@ -36,7 +36,7 @@ Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
 [Decode stored programs and read the arithmetic columns](algorithms.md).
 [Follow 9+3 through both images](walkthroughs.md) or inspect the
-[704 annotated landmarks](symbols.json). The source also names 126 data
+[704 annotated landmarks](symbols.json). The source also names 138 data
 locations. The 211 checked dispatch annotations include six entries with
 individual semantic notes. Each entry is counted once. A local action can be known while
 the corresponding language construct remains open.
@@ -48,10 +48,10 @@ the corresponding language construct remains open.
 |Dispatch action|105|100|Observed table edge and local action|
 |Unresolved|1|1|An alternative entry inside an operand|
 
-The totals cover 1,637 entry points. Branches and other named locations
-bring the full inventory to 3,192 labels. Five address labels remain.
+The baseline totals cover 1,637 entry points. Branches and other named locations
+bring the full inventory to 3,428 labels. Five address labels remain.
 П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
-Trainer $0950 is a static target without a verified instruction boundary.
+Trainer $0950 is an observed operand and an unverified alternative target.
 Use each image’s `review.csv` for the next experiment, incoming sites and
 highest-hit workload. A frequent caller can be a better starting point than
 a rarely visited instruction deep inside a handler.
@@ -78,6 +78,14 @@ The bytes at $1A3A and $1A45 suggest further messages, but no session enters the
 In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L65)
 and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
 
+## Extended review
+
+Read [the recovered paths](reading-guide.md#follow-the-newly-recovered-paths)
+for RECORD, the token directory boundary, RUN and D-RUN, expression
+evaluation and decimal output. The extended inventory adds 160 trainer
+entries and assigns roles to 2,427 formerly unclassified bytes. The two
+images still contain 1,081 and 1,079 unclassified bytes respectively.
+
 ## Naming review
 
 The [review manifest](naming-review.json) records addresses relative to
@@ -87,10 +95,16 @@ component of a global or local label in the page modules. It covered
 `case`. A match identifies a candidate for review. A name such as
 `test_transfer_count` already tells a reader what is being tested.
 
-|Image|Screened|Screened and renamed|All direct renames|Still instruction or address based|
+|Image|Screened|Screened and renamed|All direct renames|Literal after first pass|
 |---|---:|---:|---:|---:|
 |П7|712|376|501|140|
 |П10 + П9|490|262|351|84|
+
+The second pass changed 170 П7 and 104 trainer names, including 221 of
+the original 224 literal labels. The remaining three point to the two
+П7 holes and the trainer overlap at $0950. The `expanded` list records
+second-pass addresses separately. A descriptive name may express a local
+operation while its full role in the language remains uncertain.
 
 Direct renames include helpers outside the screen. A local label whose
 parent alone changed is excluded. The last column uses the narrower
@@ -178,11 +192,12 @@ bytes between pointers. Look for its callers when following a moving cursor.
 ## Reproduce the review
 
 Use the [repository build prerequisites](../README.md) with the pinned
-submodules, Node and the WASI compiler. Run `make firmware-report RESTORED=1`.
+submodules, Node and the WASI compiler. Run `make firmware-expanded RESTORED=1`.
 Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
 
 |Target|Result|
 |---|---|
+|firmware-expanded|Both baseline reports, 604 trainer runs, and 13 separate circuit comparisons|
 |firmware-assemble|Native assembly and byte ownership check including every explicit hole|
 |firmware-verify|Also rebuild both projects and load them as isolated overlays in WebAssembly|
 |firmware-trace|81 restored catalog runs and 64 differential probes including one save then load|
@@ -190,7 +205,12 @@ Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
 |firmware-compare|Rank cross-image prefix candidates in pairs.json|
 |firmware-analyze, firmware-docs|Validate probes, build p7.json, trainer.json and each image's reference.md|
 
-The 145 runs reach 7,495 П7 and 5,059 trainer instruction addresses. There
+Use `recovered.csv` for direct links from the new entries, instructions
+and tables to example runs. The per-image `gaps.csv` prioritizes incoming
+edges, then nearby table reads and code. This ordering suggests experiments.
+It does not classify the gaps.
+
+The 145 baseline runs reach 7,495 П7 and 5,059 trainer instruction addresses. There
 are 564 and 300 observed call destinations, plus 93 and 42 static candidates.
 Including dispatch and vectors gives 942 and 695 entries. Every entry gets
 a mechanical review of incoming edges, reachable instructions, outgoing calls,

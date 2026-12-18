@@ -27,40 +27,46 @@ fetch_console_character:
     BNW1 fetch_console_character ; 0D18 УП0
     DISPATCH $0C              ; 0D1A ПК
     .byte lo(check_console_mode) ; 0D1C dispatch offset
-    .byte $24, $60, $20, $02, $2C, $00, $25, $60 ; 0D1D unclassified
+
+; Observed from $0CF9. See a-gcd.
+check_console_mode_two:
+    ADD [console_mode]        ; 0D1D +Я
+    XORI $02                  ; 0D1F ДС
+    BNW1 fetch_console_character ; 0D21 УП0
+    .byte $25, $60            ; 0D23 unclassified
     .byte $2F, $00            ; 0D25 unclassified
 
 ; inferred · Send control 1, then advance by output_row line feeds and output_column tabs.
 restore_crt_position:
-    ADDK 1                    ; 0D27 +К ?
-    CALL select_crt           ; 0D28 ПВ ?
-    ADD [output_row]          ; 0D2A +Я ?
-    ST B5                     ; 0D2C ↑В ?
+    ADDK 1                    ; 0D27 +К
+    CALL select_crt           ; 0D28 ПВ
+    ADD [output_row]          ; 0D2A +Я
+    ST B5                     ; 0D2C ↑В
 
 .advance_to_row:
-    SUB B5                    ; 0D2D −В ?
-    BW2 .prepare_column_tabs  ; 0D2E УП2 ?
-    ADDI $0A                  ; 0D30 +С ?
-    CALL select_crt           ; 0D32 ПВ ?
-    ADD B5                    ; 0D34 +В ?
-    SUBK.ST 1                 ; 0D35 −К↑ ?
-    JMP .advance_to_row       ; 0D36 БП ?
+    SUB B5                    ; 0D2D −В
+    BW2 .prepare_column_tabs  ; 0D2E УП2
+    ADDI $0A                  ; 0D30 +С
+    CALL select_crt           ; 0D32 ПВ
+    ADD B5                    ; 0D34 +В
+    SUBK.ST 1                 ; 0D35 −К↑
+    JMP .advance_to_row       ; 0D36 БП
 
 .prepare_column_tabs:
-    ADD [output_column]       ; 0D38 +Я ?
-    ST B5                     ; 0D3A ↑В ?
+    ADD [output_column]       ; 0D38 +Я
+    ST B5                     ; 0D3A ↑В
 
 .advance_to_column:
-    SUB B5                    ; 0D3B −В ?
-    BW2 .done                 ; 0D3C УП2 ?
-    ADDI $09                  ; 0D3E +С ?
-    CALL select_crt           ; 0D40 ПВ ?
-    ADD B5                    ; 0D42 +В ?
-    SUBK.ST 1                 ; 0D43 −К↑ ?
-    JMP .advance_to_column    ; 0D44 БП ?
+    SUB B5                    ; 0D3B −В
+    BW2 .done                 ; 0D3C УП2
+    ADDI $09                  ; 0D3E +С
+    CALL select_crt           ; 0D40 ПВ
+    ADD B5                    ; 0D42 +В
+    SUBK.ST 1                 ; 0D43 −К↑
+    JMP .advance_to_column    ; 0D44 БП
 
 .done:
-    RET                       ; 0D46 ВВ ?
+    RET                       ; 0D46 ВВ
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
 ; observed · Output bits 8–6, 5–3 and 2–0 of editor_control:BA. With editor_control zero, $4D prints 115.
@@ -110,10 +116,10 @@ initialize_diagnostic:
 
 ; Static call candidate. Bank selection and return path need a trace.
 report_pointer_position:
-    ADD [pointer_1_low]       ; 0D7B +Я ?
-    ST BA                     ; 0D7D ↑В ?
-    CALL mark_diagnostic_position ; 0D7E ПВ ?
-    JMP select_error_token    ; 0D80 БП ?
+    ADD [pointer_1_low]       ; 0D7B +Я
+    ST BA                     ; 0D7D ↑В
+    CALL mark_diagnostic_position ; 0D7E ПВ
+    JMP select_error_token    ; 0D80 БП
 
 ; observed · Save the code in BA and select token $DE for ERROR. Reached via $214D for power diagnostics.
 report_diagnostic:
@@ -159,20 +165,20 @@ format_diagnostic_line:
     ADD [editor_switch]       ; 0DB1 +Я
     SUBK 1                    ; 0DB3 −К
     BNW1 .check_suffix        ; 0DB4 УП0
-    BANK                      ; 0DB6 УСП ?
-    CALL load_pointer_15_high_into_a3 ; 0DB7 ПВ ?
-    JMP .finish_line          ; 0DB9 БП ?
+    BANK                      ; 0DB6 УСП
+    CALL load_pointer_15_high_into_a3 ; 0DB7 ПВ
+    JMP .finish_line          ; 0DB9 БП
 
 .check_suffix:
     SUB A2                    ; 0DBB −А
     BW1 .finish_line          ; 0DBC УП1
-    ST B0                     ; 0DBE ↑В ?
-    ADD BF                    ; 0DBF +В ?
-    XORI $21                  ; 0DC0 ДС ?
-    BW1 .finish_line          ; 0DC2 УП1 ?
-    ST B0                     ; 0DC4 ↑В ?
-    ADD BF                    ; 0DC5 +В ?
-    CALL emit_encoded_character ; 0DC6 ПВ ?
+    ST B0                     ; 0DBE ↑В
+    ADD BF                    ; 0DBF +В
+    XORI $21                  ; 0DC0 ДС
+    BW1 .finish_line          ; 0DC2 УП1
+    ST B0                     ; 0DC4 ↑В
+    ADD BF                    ; 0DC5 +В
+    CALL emit_encoded_character ; 0DC6 ПВ
 
 .finish_line:
     ST [editor_switch]        ; 0DC8 ↑Я
@@ -185,18 +191,18 @@ format_diagnostic_line:
     ADDK 3                    ; 0DD5 +К
     SUB BA                    ; 0DD6 −В
     BW2 .done                 ; 0DD7 УП2
-    ADD BA                    ; 0DD9 +В ?
-    XORI $0C                  ; 0DDA ДС ?
-    BW1 .done                 ; 0DDC УП1 ?
+    ADD BA                    ; 0DD9 +В
+    XORI $0C                  ; 0DDA ДС
+    BW1 .done                 ; 0DDC УП1
 
 .restore_cursor:
-    ADD A5                    ; 0DDE +А ?
-    ST [output_column]        ; 0DDF ↑Я ?
-    ADD [output_row]          ; 0DE1 +Я ?
-    SUBK.ST 2                 ; 0DE3 −К↑ ?
-    CALL restore_crt_position ; 0DE4 ПВ ?
-    ADDK 1                    ; 0DE6 +К ?
-    ST [key_state]            ; 0DE7 ↑Я ?
+    ADD A5                    ; 0DDE +А
+    ST [output_column]        ; 0DDF ↑Я
+    ADD [output_row]          ; 0DE1 +Я
+    SUBK.ST 2                 ; 0DE3 −К↑
+    CALL restore_crt_position ; 0DE4 ПВ
+    ADDK 1                    ; 0DE6 +К
+    ST [key_state]            ; 0DE7 ↑Я
 
 .done:
     RET                       ; 0DE9 ВВ
@@ -283,16 +289,27 @@ initialize_stack_page:
 
 ; Focus · Console poll · Follow the retry path back to the device.
 .org $0F00
-    .byte $16, $00, $2F, $0E, $00, $00, $6D, $6D ; 0F00 unclassified
-    .byte $6C, $6D            ; 0F08 unclassified
+    .byte $16, $00, $2F, $0E, $00, $00, $6D ; 0F00 unclassified
 
-; inferred · A static path adds $15 before entering the diagnostic formatter.
+; Observed from $0F54. See a-editor-1.
+; The three direct entries below produce 0032, 0030 and 0027 in octal.
+; The editor probes a-editor-1, a-editor-4 and a-editor-3 exercise each path.
+report_console_code_32:
+    ADDK 2                    ; 0F07 +К
+
+report_console_code_30:
+    ADDK 1                    ; 0F08 +К
+
+report_console_code_27:
+    ADDK 2                    ; 0F09 +К
+
+; observed · Add $15 to the incoming diagnostic bias. Editor commands reach this tail with different offsets.
 report_poll_error:
-    ADDI $15                  ; 0F0A +С ?
-    CALL report_diagnostic    ; 0F0C ПВ ?
+    ADDI poll_diagnostic_base ; 0F0A +С
+    CALL report_diagnostic    ; 0F0C ПВ
 
 resume_console_poll:
-    ST [console_mode]         ; 0F0E ↑Я ?
+    ST [console_mode]         ; 0F0E ↑Я
 
 ; observed · Trainer five-instruction polling loop
 keyboard_poll:
@@ -305,15 +322,22 @@ keyboard_poll:
 route_keyboard_state:
     DISPATCH $15              ; 0F18 ПК
     .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
-    .byte $6C                 ; 0F1B unclassified
+
+; Token biases below are octal, relative to ACC on entry.
+select_console_token_16:
+    ADDK 1                    ; 0F1B +К
 
 report_poll_status:
-    ADDK 1                    ; 0F1C +К ?
-    ADDK 2                    ; 0F1D +К ?
-    ADDK 2                    ; 0F1E +К ?
-    ADDI $08                  ; 0F1F +С ?
-    CALL select_diagnostic_token ; 0F21 ПВ ?
-    JMP resume_console_poll   ; 0F23 БП ?
+    ADDK 1                    ; 0F1C +К
+    ADDK 2                    ; 0F1D +К
+
+select_console_token_12:
+    ADDK 2                    ; 0F1E +К
+
+select_console_token_10:
+    ADDI $08                  ; 0F1F +С
+    CALL select_diagnostic_token ; 0F21 ПВ
+    JMP resume_console_poll   ; 0F23 БП
 
 ; observed · Taken branch at 0F11 calls 0C00
 key_ready:
@@ -322,21 +346,21 @@ key_ready:
     ADD [key_state]           ; 0F28 +Я
     SUBK 1                    ; 0F2A −К
     BNW1 .check_console_mode  ; 0F2B УП0
-    ST [key_state]            ; 0F2D ↑Я ?
-    ADDI $0D                  ; 0F2F +С ?
-    CALL select_crt           ; 0F31 ПВ ?
-    ADDI $0A                  ; 0F33 +С ?
-    CALL select_crt           ; 0F35 ПВ ?
-    ADDI $1B                  ; 0F37 +С ?
-    ST A0                     ; 0F39 ↑А ?
+    ST [key_state]            ; 0F2D ↑Я
+    ADDI $0D                  ; 0F2F +С
+    CALL select_crt           ; 0F31 ПВ
+    ADDI $0A                  ; 0F33 +С
+    CALL select_crt           ; 0F35 ПВ
+    ADDI $1B                  ; 0F37 +С
+    ST A0                     ; 0F39 ↑А
 
 .clear_with_spaces:
-    ADDI $20                  ; 0F3A +С ?
-    CALL select_crt           ; 0F3C ПВ ?
-    ADD A0                    ; 0F3E +А ?
-    SUBK.ST 1                 ; 0F3F −К↑ ?
-    BW2 .clear_with_spaces    ; 0F40 УП2 ?
-    CALL restore_crt_position ; 0F42 ПВ ?
+    ADDI $20                  ; 0F3A +С
+    CALL select_crt           ; 0F3C ПВ
+    ADD A0                    ; 0F3E +А
+    SUBK.ST 1                 ; 0F3F −К↑
+    BW2 .clear_with_spaces    ; 0F40 УП2
+    CALL restore_crt_position ; 0F42 ПВ
 
 .check_console_mode:
     ADD [console_mode]        ; 0F44 +Я
@@ -351,8 +375,8 @@ key_ready:
     ADD [interpreter_state]   ; 0F52 +Я
     DISPATCH $0F              ; 0F54 ПК
     .byte lo(test_pointer_flag) ; 0F56 dispatch offset
-    .byte lo(test_pointer_flag) ; 0F57 possible offset for $0F54
-    .byte $07                 ; 0F58 unclassified
+    .byte lo(test_pointer_flag) ; 0F57 dispatch offset from $0F54
+    .byte lo(report_console_code_32) ; 0F58 dispatch offset from $0F54
     .byte lo(save_key_code)   ; 0F59 dispatch offset
     .byte $07                 ; 0F5A unclassified
 
@@ -374,12 +398,41 @@ compare_0b_with_bf:
     .byte lo(dispatch_key_offset) ; 0F6C dispatch offset
 
 .dispatch_key:
-    ADD BF                    ; 0F6D +В ?
-    DISPATCH $0F              ; 0F6E ПК ?
-    .byte $38, $7C, $8B, $99, $99, $99, $99, $99 ; 0F70 unclassified
-    .byte $B7, $BC, $C3, $DC, $6C, $0D, $89, $30 ; 0F78 unclassified
-    .byte $22, $F2, $6C, $25, $38, $31, $02, $8A ; 0F80 unclassified
-    .byte $30, $25, $FC, $6D, $0D, $89 ; 0F88 unclassified
+    ADD BF                    ; 0F6D +В
+    DISPATCH $0F              ; 0F6E ПК
+    .byte $38                 ; 0F70 unclassified
+    .byte lo(select_next_console_token) ; 0F71 dispatch offset from $0F6E
+    .byte lo(select_console_token_pair) ; 0F72 dispatch offset from $0F6E
+    .byte lo(require_second_state) ; 0F73 dispatch offset from $0F6E
+    .byte lo(require_second_state) ; 0F74 dispatch offset from $0F6E
+    .byte lo(require_second_state) ; 0F75 dispatch offset from $0F6E
+    .byte lo(require_second_state) ; 0F76 dispatch offset from $0F6E
+    .byte lo(require_second_state) ; 0F77 dispatch offset from $0F6E
+    .byte lo(enable_printer_echo) ; 0F78 dispatch offset from $0F6E
+    .byte lo(set_echo_after_token) ; 0F79 dispatch offset from $0F6E
+    .byte lo(check_state_for_command) ; 0F7A dispatch offset from $0F6E
+    .byte lo(check_initial_console_state) ; 0F7B dispatch offset from $0F6E
+
+; Observed from $0F6E. See cold-editor-3.
+select_next_console_token:
+    ADDK 1                    ; 0F7C +К
+    CALL select_diagnostic_token ; 0F7D ПВ
+    DISPATCH $22              ; 0F7F ПК
+    .byte lo(check_before_state_change) ; 0F81 dispatch offset from $0F7F
+
+; Observed from $22FD. See cold-editor-3.
+set_mode_and_reset_pointers:
+    ADDK 1                    ; 0F82 +К
+    ST [expression_mode]      ; 0F83 ↑Я
+    BANK                      ; 0F85 УСП
+    CALL initialize_workspace_pointers ; 0F86 ПВ
+    DISPATCH $25              ; 0F88 ПК
+    .byte lo(save_pointer_flag) ; 0F8A dispatch offset from $0F88
+
+; Observed from $0F6E. See key-tran.
+select_console_token_pair:
+    ADDK 2                    ; 0F8B +К
+    CALL select_diagnostic_token ; 0F8C ПВ
 
 compare_state_and_copy_pointer:
     BANK                      ; 0F8E УСП
@@ -387,18 +440,87 @@ compare_state_and_copy_pointer:
     ADDI $2F                  ; 0F91 +С
     BANK                      ; 0F93 УСП
     CALL copy_pointer         ; 0F94 ПВ
+
+route_workspace_command:
     DISPATCH $23              ; 0F96 ПК
     .byte lo(dispatch_workspace_operation) ; 0F98 dispatch offset
-    .byte $24, $31, $69, $2C, $1B, $8F, $0D, $89 ; 0F99 unclassified
-    .byte $8F, $6A, $30, $0F, $AA, $AD, $B0, $B0 ; 0FA1 unclassified
-    .byte $B0, $30, $28, $DD, $30, $28, $E3, $8F ; 0FA9 unclassified
-    .byte $6B, $68, $25, $58, $2F, $10, $6C, $25 ; 0FB1 unclassified
-    .byte $62, $2F, $1F, $8F, $0D, $89, $25, $62 ; 0FB9 unclassified
-    .byte $2F, $10, $24, $31, $69, $2E, $08, $23 ; 0FC1 unclassified
-    .byte $2E, $31, $00, $A2, $2F, $1E, $00, $00 ; 0FC9 unclassified
+
+; Observed from $0F6E. See cold-editor-1.
+require_second_state:
+    ADD [interpreter_state]   ; 0F99 +Я
+    SUBK 2                    ; 0F9B −К
+    BNW1 select_console_token_16 ; 0F9C УП0
+    ADD BF                    ; 0F9E +В
+    CALL select_diagnostic_token ; 0F9F ПВ
+    ADD BF                    ; 0FA1 +В
+    SUBK 3                    ; 0FA2 −К
+    DISPATCH $0F              ; 0FA3 ПК
+    .byte lo(enter_execution_dispatch) ; 0FA5 dispatch offset from $0FA3
+    .byte lo(resume_execution_dispatch) ; 0FA6 dispatch offset from $0FA3
+    .byte lo(decode_numeric_mode) ; 0FA7 dispatch offset from $0FA3
+    .byte lo(decode_numeric_mode) ; 0FA8 dispatch offset from $0FA3
+    .byte lo(decode_numeric_mode) ; 0FA9 dispatch offset from $0FA3
+
+; Observed from $0FA3. See key-again.
+enter_execution_dispatch:
+    DISPATCH $28              ; 0FAA ПК
+    .byte lo(select_six_digit_precision) ; 0FAC dispatch offset from $0FAA
+
+; Observed from $0FA3. See key-d-run.
+resume_execution_dispatch:
+    DISPATCH $28              ; 0FAD ПК
+    .byte lo(select_twelve_digit_precision) ; 0FAF dispatch offset from $0FAD
+
+; Observed from $0FA3. See key-debug.
+decode_numeric_mode:
+    ADD BF                    ; 0FB0 +В
+    SUBK 4                    ; 0FB1 −К
+    SUBK 1                    ; 0FB2 −К
+    ST [numeric_mode]         ; 0FB3 ↑Я
+    JMP keyboard_poll         ; 0FB5 БП
+
+; Observed from $0F6E. See key-list.
+enable_printer_echo:
+    ADDK 1                    ; 0FB7 +К
+    ST [printer_echo]         ; 0FB8 ↑Я
+    JMP select_console_token_10 ; 0FBA БП
+
+; Observed from $0F6E. See key-suppres.
+set_echo_after_token:
+    ADD BF                    ; 0FBC +В
+    CALL select_diagnostic_token ; 0FBD ПВ
+    ST [printer_echo]         ; 0FBF ↑Я
+    JMP keyboard_poll         ; 0FC1 БП
+
+; Observed from $0F6E. See cold-editor-0.
+check_state_for_command:
+    ADD [interpreter_state]   ; 0FC3 +Я
+    SUBK 2                    ; 0FC5 −К
+    BW2 report_console_code_30 ; 0FC6 УП2
+    ADDI $2E                  ; 0FC8 +С
+    BANK                      ; 0FCA УСП
+    CALL copy_pointer         ; 0FCB ПВ
+    JMP select_console_token_12 ; 0FCD БП
+    .byte $00, $00            ; 0FCF unclassified
     .byte $00, $00, $00, $00, $00, $00, $00, $00 ; 0FD1 unclassified
-    .byte $00, $00, $00, $24, $31, $20, $01, $2C ; 0FD9 unclassified
-    .byte $EB, $10, $00, $23, $F2, $31, $00, $A2 ; 0FE1 unclassified
-    .byte $2F, $FB, $24, $31, $68, $2D, $09, $23 ; 0FE9 unclassified
-    .byte $0C, $0D, $89, $31, $06, $D9, $10, $00 ; 0FF1 unclassified
-    .byte $2F, $96, $25, $5E, $2F, $1D, $38 ; 0FF9 unclassified
+    .byte $00, $00, $00       ; 0FD9 unclassified
+
+; Observed from $0F6E. See cold-recall.
+check_initial_console_state:
+    ADD [interpreter_state]   ; 0FDC +Я
+    XORI $01                  ; 0FDE ДС
+    BNW1 reject_initial_state ; 0FE0 УП0
+    .byte $10, $00, $23, $F2, $31, $00, $A2 ; 0FE2 unclassified
+    .byte $2F, $FB            ; 0FE9 unclassified
+
+reject_initial_state:
+    ADD [interpreter_state]   ; 0FEB +Я
+    SUBK 1                    ; 0FED −К
+    BW1 report_console_code_27 ; 0FEE УП1
+    ADDI $0C                  ; 0FF0 +С
+    CALL select_diagnostic_token ; 0FF2 ПВ
+    BANK                      ; 0FF4 УСП
+    CALL compare_state_one    ; 0FF5 ПВ
+    CALL restore_pointer_seventeen_to_fifteen ; 0FF7 ПВ
+    JMP route_workspace_command ; 0FF9 БП
+    .byte $25, $5E, $2F, $1D, $38 ; 0FFB unclassified

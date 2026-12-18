@@ -232,7 +232,7 @@ edit_via_character_handler:
 
 ; observed · Compare the offset through the editor helper
 edit_via_offset_test:
-    CALL begin_compare_cursor_offset ; 00F0 ПВ
+    CALL check_cursor_offset  ; 00F0 ПВ
 
 ; observed · Enter the previous byte path during the factory editor test
 edit_from_previous_byte:

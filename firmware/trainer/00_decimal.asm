@@ -36,16 +36,25 @@ finish_shifted_digit_pair:
     ST [A1]                   ; 0015 ↑(А)
     ST.H [A2]                 ; 0016 ↑С(А)
     RET                       ; 0017 ВВ
-    .byte $58, $5E, $68, $A5, $A5, $A5 ; 0018 unclassified
+    .byte $58, $5E, $68, $A5, $A5, $A5 ; 0018 lookup via $0064
     .byte $00                 ; 001E lookup
-    .byte $A5, $26, $23, $27, $90, $12, $1C ; 001F unclassified
+    .byte $A5, $26, $23, $27, $90 ; 001F lookup via $0064
+    .byte $12, $1C            ; 0024 unclassified
     .byte $7E                 ; 0026 lookup
-    .byte $00, $07, $17, $07, $10, $11, $13 ; 0027 unclassified
+    .byte $00                 ; 0027 unclassified
+    .byte $07, $17, $07, $10, $11, $13 ; 0028 lookup via $0069
     .byte $13                 ; 002E lookup
-    .byte $12, $0C, $1C, $08, $00, $00, $10 ; 002F unclassified
+    .byte $12, $0C, $1C, $08, $00 ; 002F lookup via $0069
+    .byte $00, $10            ; 0034 unclassified
     .byte $00                 ; 0036 lookup
-    .byte $13, $55, $56, $38, $54, $54, $54, $50 ; 0037 unclassified
-    .byte $52, $38, $38, $53, $51, $38, $38 ; 003F unclassified
+    .byte $13                 ; 0037 unclassified
+    .byte $55, $56            ; 0038 lookup via $0059
+    .byte $38, $54, $54, $54  ; 003A unclassified
+    .byte $50                 ; 003E lookup via $0059
+    .byte $52                 ; 003F lookup via $0059
+    .byte $38, $38, $53       ; 0040 unclassified
+    .byte $51                 ; 0043 lookup via $0059
+    .byte $38, $38            ; 0044 unclassified
     .byte $4E                 ; 0046 diagnostic 0116
 power_diagnostic_codes:
     .byte $4D, $4C            ; 0047 literal 0115, computed 0114
@@ -89,17 +98,17 @@ lookup_digit_pair:
     BW2 .initialize_sign      ; 0074 УП2
     ADD.L A5                  ; 0076 +МА
     XORI $03                  ; 0077 ДС
-    BW1 .addi_19              ; 0079 УП1
+    BW1 .set_digit_bounds     ; 0079 УП1
     ADD.L A5                  ; 007B +МА
     XORI $05                  ; 007C ДС
     BNW1 .initialize_sign     ; 007E УП0
-    ADDK 1                    ; 0080 +К ?
+    ADDK 1                    ; 0080 +К
 
-.addi_19:
-    ADDI $19                  ; 0081 +С ?
-    ST A4                     ; 0083 ↑А ?
-    ORI $CA                   ; 0084 ∨ ?
-    ST B5                     ; 0086 ↑В ?
+.set_digit_bounds:
+    ADDI $19                  ; 0081 +С
+    ST A4                     ; 0083 ↑А
+    ORI $CA                   ; 0084 ∨
+    ST B5                     ; 0086 ↑В
 
 .initialize_sign:
     ST A6                     ; 0087 ↑А

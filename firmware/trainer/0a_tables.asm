@@ -306,4 +306,9 @@ token_offsets:
     .byte lo(suffix_dimension) - 1 ; 0BF9 token $FA " DIMENSION "
     .byte lo(suffix_continue) - 1 ; 0BFA token $FB " CONTINUE "
     .byte lo(suffix_call) - 1 ; 0BFB token $FC " CALL "
-    .byte $31, $01, $30, $3B  ; 0BFC beyond token $FC, unresolved
+
+; Observed from $103F. See cold-editor-1.
+fetch_across_banks:
+    BANK                      ; 0BFC УСП
+    CALL read_pointed_byte    ; 0BFD ПВ
+    RET                       ; 0BFF ВВ

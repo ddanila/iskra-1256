@@ -107,9 +107,22 @@ set_pair_to_a8_with_82:
     CALL initialize_workspace_pointers ; 2369 ПВ
     DISPATCH $0F              ; 236B ПК
     .byte lo(compare_state_and_copy_pointer) ; 236D dispatch offset
-    .byte $12, $A0, $23, $6E, $02, $44, $6C, $25 ; 236E unclassified
-    .byte $33, $30, $37, $33, $38, $01, $B9, $2F ; 2376 unclassified
-    .byte $81                 ; 237E unclassified
+
+; Observed from $383E. See a-control-8.
+append_stack_pair:
+    CALL begin_advance_stack_pointer ; 236E ПВ
+    ADDI $6E                  ; 2370 +С
+    CALL append_pair          ; 2372 ПВ
+    ADDK 1                    ; 2374 +К
+    ST [evaluation_flag]      ; 2375 ↑Я
+    DISPATCH $37              ; 2377 ПК
+    .byte lo(reposition_operand_pointer) ; 2379 dispatch offset from $2377
+    .byte $38                 ; 237A unclassified
+
+; Observed from $10BF. See cold-editor-1.
+select_workspace_mode:
+    CALL pointers_editor_store_workspace_mode ; 237B ПВ
+    JMP dispatch_workspace_operation ; 237D БП
 
 ; observed · Advance pointer one before dispatching to page $25
 advance_and_dispatch:
@@ -120,7 +133,7 @@ dispatch_workspace_operation:
     ADD [pointer_flag]        ; 2381 +Я
     SUBK 1                    ; 2383 −К
     BNW1 fetch_workspace_byte ; 2384 УП0
-    CALL poll_keyboard_across_banks ; 2386 ПВ ?
+    CALL poll_keyboard_across_banks ; 2386 ПВ
 
 ; observed · Read via the translator table and save the result at $4A
 fetch_workspace_byte:
@@ -156,7 +169,7 @@ fetch_workspace_byte:
     .byte lo(bias_workspace_selector) ; 23B3 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B4 possible offset for $23AB
     .byte lo(bias_workspace_selector) ; 23B5 dispatch offset
-    .byte lo(advance_and_dispatch) ; 23B6 possible offset for $23AB
+    .byte lo(advance_and_dispatch) ; 23B6 dispatch offset from $23AB
     .byte lo(advance_workspace_selector) ; 23B7 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B8 dispatch offset
     .byte lo(advance_and_dispatch) ; 23B9 dispatch offset
@@ -205,10 +218,10 @@ select_workspace_pointer:
     JMP advance_and_dispatch  ; 23EC БП
 
 .pop_for_comparison:
-    ADDI $68                  ; 23EE +С ?
-    CALL pop_pair             ; 23F0 ПВ ?
-    DISPATCH $26              ; 23F2 ПК ?
-    .byte $A6                 ; 23F4 unclassified
+    ADDI $68                  ; 23EE +С
+    CALL pop_pair             ; 23F0 ПВ
+    DISPATCH $26              ; 23F2 ПК
+    .byte lo(report_workspace) ; 23F4 dispatch offset from $23F2
 
 bias_workspace_selector:
     ADD A0                    ; 23F5 +А
@@ -403,8 +416,8 @@ test_workspace_byte:
     BW1 dispatch_workspace_action ; 24C2 УП1
 
 dispatch_to_page_26:
-    DISPATCH $26              ; 24C4 ПК ?
-    .byte $9C                 ; 24C6 unclassified
+    DISPATCH $26              ; 24C4 ПК
+    .byte lo(check_workspace_space.check_workspace_mode) ; 24C6 dispatch offset from $24C4
 
 resume_fetch_pair_66:
     CALL fetch_stack_pointer  ; 24C7 ПВ
@@ -413,10 +426,10 @@ resume_fetch_pair_66:
     ADD [workspace_byte]      ; 24CD +Я
     XORI $00                  ; 24CF ДС
     BW1 dispatch_workspace_action ; 24D1 УП1
-    ADD [workspace_aux]       ; 24D3 +Я ?
-    SUBK 1                    ; 24D5 −К ?
-    BW2 dispatch_workspace_action ; 24D6 УП2 ?
-    JMP dispatch_to_page_26   ; 24D8 БП ?
+    ADD [workspace_aux]       ; 24D3 +Я
+    SUBK 1                    ; 24D5 −К
+    BW2 dispatch_workspace_action ; 24D6 УП2
+    JMP dispatch_to_page_26   ; 24D8 БП
 
 save_stack_pointer_byte:
     CALL fetch_stack_pointer  ; 24DA ПВ
@@ -569,11 +582,11 @@ classify_table_byte:
 compare_pointer_two_and_fifteen:
     ADDI $2F                  ; 2599 +С
     CALL compare_pointer_equality ; 259B ПВ
-    BW1 .call                 ; 259D УП1
+    BW1 .poll                 ; 259D УП1
     CALL load_bf_from_pointer_two ; 259F ПВ
     JMP add_two_to_workspace_index ; 25A1 БП
 
-.call:
+.poll:
     CALL poll_keyboard_across_banks ; 25A3 ПВ
 
 test_console_mode_one:
@@ -635,7 +648,8 @@ add_one_to_workspace_index:
 ; observed · Select a page $26 handler by the adjusted index
 dispatch_workspace_index:
     DISPATCH $26              ; 25E0 ПК
-    .byte $59, $9C            ; 25E2 unclassified
+    .byte lo(check_workspace_space.retry_increment_pair_6a) ; 25E2 dispatch offset from $25E0
+    .byte $9C                 ; 25E3 unclassified
     .byte lo(check_workspace_space) ; 25E4 dispatch offset
     .byte $38, $C0, $02, $31, $80, $F7, $3B ; 25E5 unclassified
 
@@ -658,7 +672,12 @@ add_pointer_pairs:
     ADD A3                    ; 25F8 +А
     ADDK.ST 1                 ; 25F9 +К↑
     RET                       ; 25FA ВВ
-    .byte $38, $25, $5E, $2F, $A3 ; 25FB unclassified
+    .byte $38                 ; 25FB unclassified
+
+; Observed from $0F88. See cold-editor-3.
+save_pointer_flag:
+    ST [pointer_flag]         ; 25FC ↑Я
+    JMP compare_pointer_two_and_fifteen.poll ; 25FE БП
 
 ; Focus · Pointer equality · Compare the selected pair before filling digits.
 .org $2600
@@ -667,33 +686,33 @@ check_pointer_limit:
     ADDI $2E                  ; 2600 +С
     CALL compare_pointer_equality ; 2602 ПВ
     BW1 .advance_pointer      ; 2604 УП1
-    ADD [pointer_15_high]     ; 2606 +Я ?
-    ST A3                     ; 2608 ↑А ?
-    ADD [pointer_15_low]      ; 2609 +Я ?
-    ST A4                     ; 260B ↑А ?
-    ADDI (14 << 4) | 15       ; 260C +С ?
-    CALL copy_pointer         ; 260E ПВ ?
+    ADD [pointer_15_high]     ; 2606 +Я
+    ST A3                     ; 2608 ↑А
+    ADD [pointer_15_low]      ; 2609 +Я
+    ST A4                     ; 260B ↑А
+    ADDI (14 << 4) | 15       ; 260C +С
+    CALL copy_pointer         ; 260E ПВ
 
-.addi_f2:
-    ADDI $F2                  ; 2610 +С ?
-    CALL compare_pointer_order ; 2612 ПВ ?
-    BW1 .save_pointer_pair    ; 2614 УП1 ?
-    ADDI $84                  ; 2616 +С ?
-    CALL read_pointed_byte    ; 2618 ПВ ?
-    ST B0                     ; 261A ↑В ?
-    ADDI $85                  ; 261B +С ?
-    CALL increment_pointer    ; 261D ПВ ?
-    ADDI $84                  ; 261F +С ?
-    CALL write_pointed_byte   ; 2621 ПВ ?
-    ADDI $F2                  ; 2623 +С ?
-    CALL subtract_low_digit   ; 2625 ПВ ?
-    JMP .addi_f2              ; 2627 БП ?
+.compare_workspace_end:
+    ADDI $F2                  ; 2610 +С
+    CALL compare_pointer_order ; 2612 ПВ
+    BW1 .save_pointer_pair    ; 2614 УП1
+    ADDI $84                  ; 2616 +С
+    CALL read_pointed_byte    ; 2618 ПВ
+    ST B0                     ; 261A ↑В
+    ADDI $85                  ; 261B +С
+    CALL increment_pointer    ; 261D ПВ
+    ADDI $84                  ; 261F +С
+    CALL write_pointed_byte   ; 2621 ПВ
+    ADDI $F2                  ; 2623 +С
+    CALL subtract_low_digit   ; 2625 ПВ
+    JMP .compare_workspace_end ; 2627 БП
 
 .save_pointer_pair:
-    ADD A3                    ; 2629 +А ?
-    ST [pointer_15_high]      ; 262A ↑Я ?
-    ADD A4                    ; 262C +А ?
-    ST [pointer_15_low]       ; 262D ↑Я ?
+    ADD A3                    ; 2629 +А
+    ST [pointer_15_high]      ; 262A ↑Я
+    ADD A4                    ; 262C +А
+    ST [pointer_15_low]       ; 262D ↑Я
 
 .advance_pointer:
     ADDI $83                  ; 262F +С
@@ -744,7 +763,7 @@ check_workspace_space:
 .check_interpreter_mode:
     ADD [interpreter_state]   ; 2668 +Я
     SUBK 1                    ; 266A −К
-    BW1 .dispatch_to_page_25  ; 266B УП1
+    BW1 report_workspace.dispatch_to_page_25  ; 266B УП1
     ADD [workspace_depth]     ; 266D +Я
     SUBK 1                    ; 266F −К
     BW1 .dispatch_to_page_23  ; 2670 УП1
@@ -781,25 +800,28 @@ check_workspace_space:
     ST B1                     ; 2695 ↑В
     ADD BF                    ; 2696 +В
     SUB B0                    ; 2697 −В
-    BW2 .fetch_workspace_byte ; 2698 УП2
+    BW2 report_workspace.fetch_workspace_byte ; 2698 УП2
     CALL advance_pointer_one  ; 269A ПВ
 
 .check_workspace_mode:
     ADD [workspace_mode]      ; 269C +Я
     SUBK 1                    ; 269E −К
-    BW1 .dispatch_space_result ; 269F УП1
+    BW1 report_workspace.dispatch_space_result ; 269F УП1
     ADD [workspace_depth]     ; 26A1 +Я
     SUBK 1                    ; 26A3 −К
-    BW1 .dispatch_space_result ; 26A4 УП1
-    CALL report_pointer_across_banks ; 26A6 ПВ ?
-    JMP .dispatch_to_page_23  ; 26A8 БП ?
+    BW1 report_workspace.dispatch_space_result ; 26A4 УП1
+
+; Observed from $23F2. See cold-recall.
+report_workspace:
+    CALL report_pointer_across_banks ; 26A6 ПВ
+    JMP check_workspace_space.dispatch_to_page_23  ; 26A8 БП
 
 .dispatch_space_result:
     ADDK 1                    ; 26AA +К
 
 .dispatch_to_page_25:
     DISPATCH $25              ; 26AB ПК
-    .byte $A3                 ; 26AD unclassified
+    .byte lo(compare_pointer_two_and_fifteen.poll) ; 26AD dispatch offset from $26AB
     .byte lo(enable_workspace_flag) ; 26AE dispatch offset
     .byte $38, $26, $3B       ; 26AF unclassified
 
@@ -807,34 +829,34 @@ check_workspace_space:
     CALL translate_next_byte  ; 26B2 ПВ
     ADD [current_byte]        ; 26B4 +Я
     SUB BF                    ; 26B6 −В
-    BW2 .retry_increment_pair_68 ; 26B7 УП2
-    JMP .check_workspace_mode ; 26B9 БП
+    BW2 check_workspace_space.retry_increment_pair_68 ; 26B7 УП2
+    JMP check_workspace_space.check_workspace_mode ; 26B9 БП
 
 compare_pointer_9_high_with_00:
     ADD [pointer_9_high]      ; 26BB +Я
     XORI $00                  ; 26BD ДС
-    BNW1 .call                ; 26BF УП0
+    BNW1 .retreat             ; 26BF УП0
     ADD [pointer_9_low]       ; 26C1 +Я
     XORI $A8                  ; 26C3 ДС
-    BNW1 .call                ; 26C5 УП0
+    BNW1 .retreat             ; 26C5 УП0
     RET                       ; 26C7 ВВ
 
-.call:
-    CALL retreat_pointer_two  ; 26C8 ПВ ?
-    ADDI $79                  ; 26CA +С ?
-    CALL decrement_pointer    ; 26CC ПВ ?
-    ADDI $78                  ; 26CE +С ?
-    CALL read_pointed_byte    ; 26D0 ПВ ?
-    ST B0                     ; 26D2 ↑В ?
-    ADDI $6A                  ; 26D3 +С ?
-    CALL write_pointed_byte   ; 26D5 ПВ ?
-    JMP compare_pointer_9_high_with_00 ; 26D7 БП ?
+.retreat:
+    CALL retreat_pointer_two  ; 26C8 ПВ
+    ADDI $79                  ; 26CA +С
+    CALL decrement_pointer    ; 26CC ПВ
+    ADDI $78                  ; 26CE +С
+    CALL read_pointed_byte    ; 26D0 ПВ
+    ST B0                     ; 26D2 ↑В
+    ADDI $6A                  ; 26D3 +С
+    CALL write_pointed_byte   ; 26D5 ПВ
+    JMP compare_pointer_9_high_with_00 ; 26D7 БП
 
 compare_state_one:
     ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
     BW1 .save_interpreter_state ; 26DD УП1
-    CALL test_state_one       ; 26DF ПВ ?
+    CALL test_state_one       ; 26DF ПВ
 
 .save_interpreter_state:
     ST [interpreter_state]    ; 26E1 ↑Я
@@ -870,101 +892,176 @@ copy_pointer_with_2e:
     ST [pointer_13_low]       ; 2708 ↑Я
     CALL pointers_editor_store_workspace_mode ; 270A ПВ
     RET                       ; 270C ВВ
-    .byte $23, $27, $00, $A2, $24, $8D, $C0, $24 ; 270D unclassified
-    .byte $75, $40, $25, $75, $2E, $1C, $6C, $24 ; 2715 unclassified
-    .byte $8C, $C0, $24, $74, $40, $25, $74, $01 ; 271D unclassified
-    .byte $D7, $25, $64, $23, $9A, $00, $A2, $23 ; 2725 unclassified
-    .byte $7B, $00, $59, $23, $7A, $01, $30, $00 ; 272D unclassified
-    .byte $D5, $2E, $3D, $23, $7C, $02, $44, $3B ; 2735 unclassified
-    .byte $80, $00, $CA, $2E, $47, $6C, $25, $64 ; 273D unclassified
-    .byte $2F, $4C, $24, $64, $68, $2D, $50, $23 ; 2745 unclassified
-    .byte $AB, $00, $A2, $23, $7B, $00, $59, $2F ; 274D unclassified
-    .byte $30                 ; 2755 unclassified
+
+; Observed from $28CB. See key-tran.
+subtract_saved_stack_position:
+    ADDI $27                  ; 270D +С
+    CALL copy_pointer         ; 270F ПВ
+    ADD [saved_stack_low]     ; 2711 +Я
+    ST B0                     ; 2713 ↑В
+    ADD [pointer_7_low]       ; 2714 +Я
+    SUB B0                    ; 2716 −В
+    ST [pointer_7_low]        ; 2717 ↑Я
+    BW2 subtract_stack_high_byte ; 2719 УП2
+    .byte $6C                 ; 271B unclassified
+
+subtract_stack_high_byte:
+    ADD [saved_stack_high]    ; 271C +Я
+    ST B0                     ; 271E ↑В
+    ADD [pointer_7_high]      ; 271F +Я
+    SUB B0                    ; 2721 −В
+    ST [pointer_7_high]       ; 2722 ↑Я
+    CALL append_pointer_seven ; 2724 ПВ
+    ST [workspace_switch]     ; 2726 ↑Я
+    ADDI $9A                  ; 2728 +С
+    CALL copy_pointer         ; 272A ПВ
+    ADDI $7B                  ; 272C +С
+    CALL decrement_pointer    ; 272E ПВ
+
+classify_workspace_character:
+    ADDI $7A                  ; 2730 +С
+    CALL read_pointed_byte    ; 2732 ПВ
+    CALL classify_letter_or_digit ; 2734 ПВ
+    BW2 enable_switch_for_digit ; 2736 УП2
+    ADDI $7C                  ; 2738 +С
+    CALL append_pair          ; 273A ПВ
+    RET                       ; 273C ВВ
+
+enable_switch_for_digit:
+    ADD B0                    ; 273D +В
+    CALL decode_digit         ; 273E ПВ
+    BW2 unobserved_digit_exit ; 2740 УП2
+    ADDK 1                    ; 2742 +К
+    ST [workspace_switch]     ; 2743 ↑Я
+    JMP retreat_workspace_scan ; 2745 БП
+
+; Branch destination only. No observed entry.
+unobserved_digit_exit:
+    .byte $24, $64, $68, $2D, $50 ; 2747 unclassified
+
+retreat_workspace_scan:
+    ADDI $AB                  ; 274C +С
+    CALL copy_pointer         ; 274E ПВ
+    ADDI $7B                  ; 2750 +С
+    CALL decrement_pointer    ; 2752 ПВ
+    JMP classify_workspace_character ; 2754 БП
 
 ; Static call candidate. Bank selection and return path need a trace.
 test_state_one:
-    ADD [interpreter_state]   ; 2756 +Я ?
-    SUBK 1                    ; 2758 −К ?
-    BW1 .addi_e9              ; 2759 УП1 ?
-    ADD [workspace_depth]     ; 275B +Я ?
-    XORI $00                  ; 275D ДС ?
-    BW1 .addi_21              ; 275F УП1 ?
+    ADD [interpreter_state]   ; 2756 +Я
+    SUBK 1                    ; 2758 −К
+    BW1 .copy_workspace_pair  ; 2759 УП1
+    ADD [workspace_depth]     ; 275B +Я
+    XORI $00                  ; 275D ДС
+    BW1 .copy_scan_pointer    ; 275F УП1
     ADD [saved_pointer_two_high] ; 2761 +Я ?
     ST [pointer_2_high]       ; 2763 ↑Я ?
     ADD [saved_pointer_two_low] ; 2765 +Я ?
     ST [pointer_2_low]        ; 2767 ↑Я ?
-    JMP .addi_21              ; 2769 БП ?
+    JMP .copy_scan_pointer    ; 2769 БП ?
 
-.addi_e9:
-    ADDI (14 << 4) | 9        ; 276B +С ?
-    CALL copy_pointer         ; 276D ПВ ?
-    ADDI $0E                  ; 276F +С ?
-    ST [pointer_2_high]       ; 2771 ↑Я ?
-    ST [pointer_2_low]        ; 2773 ↑Я ?
+.copy_workspace_pair:
+    ADDI (14 << 4) | 9        ; 276B +С
+    CALL copy_pointer         ; 276D ПВ
+    ADDI $0E                  ; 276F +С
+    ST [pointer_2_high]       ; 2771 ↑Я
+    ST [pointer_2_low]        ; 2773 ↑Я
 
-.addi_21:
-    ADDI (2 << 4) | 1         ; 2775 +С ?
-    CALL copy_pointer         ; 2777 ПВ ?
-    CALL compare_pointer_9_high_with_00 ; 2779 ПВ ?
-    ADDI $0E                  ; 277B +С ?
-    ST [pointer_3_high]       ; 277D ↑Я ?
-    ST [pointer_3_low]        ; 277F ↑Я ?
-    ST [$39]                  ; 2781 ↑Я ?
-    ADDI $0F                  ; 2783 +С ?
-    ST [pointer_0_high]       ; 2785 ↑Я ?
-    SUBK 1                    ; 2787 −К ?
-    ST [pointer_0_low]        ; 2788 ↑Я ?
-    ADD [pointer_2_low]       ; 278A +Я ?
-    ADDI $58                  ; 278C +С ?
-    ST [saved_stack_low]      ; 278E ↑Я ?
-    BW2 .save_pointer_two     ; 2790 УП2 ?
-    SUBK 1                    ; 2792 −К ?
+.copy_scan_pointer:
+    ADDI (2 << 4) | 1         ; 2775 +С
+    CALL copy_pointer         ; 2777 ПВ
+    CALL compare_pointer_9_high_with_00 ; 2779 ПВ
+    ADDI $0E                  ; 277B +С
+    ST [pointer_3_high]       ; 277D ↑Я
+    ST [pointer_3_low]        ; 277F ↑Я
+    ST [$39]                  ; 2781 ↑Я
+    ADDI $0F                  ; 2783 +С
+    ST [pointer_0_high]       ; 2785 ↑Я
+    SUBK 1                    ; 2787 −К
+    ST [pointer_0_low]        ; 2788 ↑Я
+    ADD [pointer_2_low]       ; 278A +Я
+    ADDI $58                  ; 278C +С
+    ST [saved_stack_low]      ; 278E ↑Я
+    BW2 .save_pointer_two     ; 2790 УП2
+    SUBK 1                    ; 2792 −К
 
 .save_pointer_two:
-    ADD [pointer_2_high]      ; 2793 +Я ?
-    ST [saved_stack_high]     ; 2795 ↑Я ?
-    ST B0                     ; 2797 ↑В ?
+    ADD [pointer_2_high]      ; 2793 +Я
+    ST [saved_stack_high]     ; 2795 ↑Я
+    ST B0                     ; 2797 ↑В
 
 .repeat:
-    ADDI $21                  ; 2798 +С ?
-    CALL compare_pointer_order ; 279A ПВ ?
-    BW1 .load_bf_from_pointer_two ; 279C УП1 ?
-    ADD [$39]                 ; 279E +Я ?
-    SUBK 1                    ; 27A0 −К ?
-    BNW1 .addk_1              ; 27A1 УП0 ?
-    ADDI (9 << 4) | 14        ; 27A3 +С ?
-    CALL copy_pointer         ; 27A5 ПВ ?
-    RET                       ; 27A7 ВВ ?
+    ADDI $21                  ; 2798 +С
+    CALL compare_pointer_order ; 279A ПВ
+    BW1 .load_bf_from_pointer_two ; 279C УП1
+    ADD [$39]                 ; 279E +Я
+    SUBK 1                    ; 27A0 −К
+    BNW1 strip_sign_and_check_quote.mark_workspace ; 27A1 УП0
+    ADDI (9 << 4) | 14        ; 27A3 +С
+    CALL copy_pointer         ; 27A5 ПВ
+    RET                       ; 27A7 ВВ
 
 .load_bf_from_pointer_two:
-    CALL load_bf_from_pointer_two ; 27A8 ПВ ?
-    ADD [$39]                 ; 27AA +Я ?
-    SUBK 1                    ; 27AC −К ?
-    BW1 .begin_increment_pair_6a ; 27AD УП1 ?
-    ADD BF                    ; 27AF +В ?
-    ST A0                     ; 27B0 ↑А ?
-    ADD.H A0                  ; 27B1 +СА ?
-    DISPATCH $27              ; 27B2 ПК ?
-    .byte $F6, $F6, $C7, $C7, $C7, $C7, $C7, $C7 ; 27B4 unclassified
-    .byte $FB, $C4, $D1, $D1, $E7, $C7, $C7, $C7 ; 27BC unclassified
+    CALL load_bf_from_pointer_two ; 27A8 ПВ
+    ADD [$39]                 ; 27AA +Я
+    SUBK 1                    ; 27AC −К
+    BW1 .begin_increment_pair_6a ; 27AD УП1
+    ADD BF                    ; 27AF +В
+    ST A0                     ; 27B0 ↑А
+    ADD.H A0                  ; 27B1 +СА
+    DISPATCH $27              ; 27B2 ПК
+    .byte lo(rewind_before_execution) ; 27B4 dispatch offset from $27B2
+    .byte $F6                 ; 27B5 unclassified
+    .byte lo(.begin_increment_pair_6a) ; 27B6 dispatch offset from $27B2
+    .byte lo(.begin_increment_pair_6a) ; 27B7 dispatch offset from $27B2
+    .byte lo(.begin_increment_pair_6a) ; 27B8 dispatch offset from $27B2
+    .byte $C7, $C7, $C7       ; 27B9 unclassified
+    .byte lo(route_execution_byte) ; 27BC dispatch offset from $27B2
+    .byte $C4                 ; 27BD unclassified
+    .byte lo(strip_sign_and_check_quote) ; 27BE dispatch offset from $27B2
+    .byte lo(strip_sign_and_check_quote) ; 27BF dispatch offset from $27B2
+    .byte $E7                 ; 27C0 unclassified
+    .byte lo(.begin_increment_pair_6a) ; 27C1 dispatch offset from $27B2
+    .byte lo(.begin_increment_pair_6a) ; 27C2 dispatch offset from $27B2
+    .byte lo(.begin_increment_pair_6a) ; 27C3 dispatch offset from $27B2
     .byte $23, $2C, $CF       ; 27C4 unclassified
 
 .begin_increment_pair_6a:
-    CALL advance_pointer_two  ; 27C7 ПВ ?
-    CALL write_bf_at_pointer_nine ; 27C9 ПВ ?
-    ADDI $79                  ; 27CB +С ?
-    CALL increment_pointer    ; 27CD ПВ ?
-    JMP .repeat               ; 27CF БП ?
-    .byte $8F, $21, $7F, $CF, $8F, $20, $22, $2C ; 27D1 unclassified
-    .byte $C7, $00, $00, $2F, $98 ; 27D9 unclassified
+    CALL advance_pointer_two  ; 27C7 ПВ
+    CALL write_bf_at_pointer_nine ; 27C9 ПВ
+    ADDI $79                  ; 27CB +С
+    CALL increment_pointer    ; 27CD ПВ
+    JMP .repeat               ; 27CF БП
 
-.addk_1:
-    ADDK 1                    ; 27DE +К ?
-    ST [$39]                  ; 27DF ↑Я ?
-    ADDI (14 << 4) | 1        ; 27E1 +С ?
-    CALL copy_pointer         ; 27E3 ПВ ?
-    JMP .repeat               ; 27E5 БП ?
+; Observed from $27B2. See cold-editor-3.
+strip_sign_and_check_quote:
+    ADD BF                    ; 27D1 +В
+    ANDI $7F                  ; 27D2 ∧
+    ST BF                     ; 27D4 ↑В
+    ADD BF                    ; 27D5 +В
+    XORI $22                  ; 27D6 ДС
+    BNW1 test_state_one.begin_increment_pair_6a ; 27D8 УП0
+    CALL advance_pointer_two  ; 27DA ПВ
+    JMP test_state_one.repeat ; 27DC БП
+
+.mark_workspace:
+    ADDK 1                    ; 27DE +К
+    ST [$39]                  ; 27DF ↑Я
+    ADDI (14 << 4) | 1        ; 27E1 +С
+    CALL copy_pointer         ; 27E3 ПВ
+    JMP test_state_one.repeat               ; 27E5 БП
     .byte $8F, $23, $50, $08, $30, $23, $20, $00 ; 27E7 unclassified
-    .byte $38, $8F, $09, $7D, $CF, $2F, $C9, $23 ; 27EF unclassified
-    .byte $72, $09, $64, $6C, $30, $28, $BA, $65 ; 27F7 unclassified
+    .byte $38, $8F, $09, $7D, $CF, $2F, $C9 ; 27EF unclassified
+
+; Observed from $27B2. See key-tran.
+rewind_before_execution:
+    ADDI $72                  ; 27F6 +С
+    CALL rewind_indirect_pointer ; 27F8 ПВ
+    ADDK 1                    ; 27FA +К
+
+; Observed from $27B2. See cold-editor-3.
+route_execution_byte:
+    DISPATCH $28              ; 27FB ПК
+    .byte lo(check_field_upper_bound) ; 27FD dispatch offset from $27FB
+    .byte lo(initialize_pointer_ten) ; 27FE dispatch offset from $27FB
     .byte $38                 ; 27FF unclassified

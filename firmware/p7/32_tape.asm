@@ -44,7 +44,7 @@ send_tape_read_preamble:
     ADDK 1                    ; 3226 +К ?
     ST.L A4                   ; 3227 ↑МА ?
     CALL accept_tape_reply    ; 3228 ПВ ?
-    JMP resume_st_l_a0        ; 322A БП ?
+    JMP initialize_tape_digits ; 322A БП ?
 
 ; observed · Cassette command 12
 tape_read_c:
@@ -67,7 +67,7 @@ tape_read_c:
     CALL accept_tape_reply    ; 3241 ПВ
     ADD [transfer_flag]       ; 3243 +Я
     XORI $00                  ; 3245 ДС
-    BW1 resume_st_l_a0        ; 3247 УП1
+    BW1 initialize_tape_digits ; 3247 УП1
     ADD.L A4                  ; 3249 +МА ?
     XORI $01                  ; 324A ДС ?
     BNW1 begin_signal_tape_error ; 324C УП0 ?
@@ -76,7 +76,7 @@ tape_read_c:
     CALL send_next_tape_byte  ; 3251 ПВ ?
     RET                       ; 3253 ВВ ?
 
-resume_st_l_a0:
+initialize_tape_digits:
     ST.L A0                   ; 3254 ↑МА
     ST A1                     ; 3255 ↑А
     ST A4                     ; 3256 ↑А

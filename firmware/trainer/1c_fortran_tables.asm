@@ -4,7 +4,7 @@
 
 ; Focus · FORTRAN grammar · Locate the FORTRAN-specific byte fetch.
 .org $1C00
-    .byte $82                 ; 1C00 unclassified
+    .byte $82                 ; 1C00 lookup via $1CA3
     .byte $08, $C6, $B6, $03, $B2, $03, $28, $B5 ; 1C01 lookup
     .byte $CC, $B3, $00, $AB, $05, $00, $AC, $83 ; 1C09 lookup
     .byte $2C, $B5, $96, $05, $00, $AC, $84, $29 ; 1C11 lookup
@@ -18,27 +18,29 @@
     .byte $36                 ; 1C31 unclassified
     .byte $81, $06, $36, $82, $92, $04, $85, $04 ; 1C32 lookup
     .byte $38, $A9, $86, $04, $5A, $81 ; 1C3A lookup
-    .byte $03, $FB, $82, $06, $55, $83, $2C, $B5 ; 1C40 unclassified
-    .byte $95, $06, $55, $84, $85, $B7, $03, $3D ; 1C48 unclassified
-    .byte $06, $1B, $86, $AA, $82, $87, $08, $C6 ; 1C50 unclassified
-    .byte $28, $88, $05, $DF, $81, $08, $C6, $B6 ; 1C58 unclassified
-    .byte $02, $B2, $05, $07, $5A, $82 ; 1C60 unclassified
+    .byte $03, $FB, $82, $06, $55, $83, $2C, $B5 ; 1C40 lookup via $1CA3
+    .byte $95, $06, $55, $84, $85, $B7, $03, $3D ; 1C48 lookup via $1CA3
+    .byte $06                 ; 1C50 lookup via $1CA3
+    .byte $1B                 ; 1C51 unclassified
+    .byte $86, $AA, $82, $87, $08, $C6 ; 1C52 lookup via $1CA3
+    .byte $28, $88, $05, $DF, $81, $08, $C6, $B6 ; 1C58 lookup via $1CA3
+    .byte $02, $B2, $05, $07, $5A, $82 ; 1C60 lookup via $1CA3
     .byte $EC, $06            ; 1C66 lookup
-    .byte $78                 ; 1C68 unclassified
+    .byte $78                 ; 1C68 lookup via $1CA3
     .byte $81, $87, $09, $00, $ED, $88, $09, $00 ; 1C69 lookup
     .byte $91, $15, $B2, $07, $08, $2E, $82 ; 1C71 lookup
-    .byte $A4, $89, $83, $3B, $81, $01, $78, $84 ; 1C78 unclassified
-    .byte $21, $8A, $A5, $82  ; 1C80 unclassified
+    .byte $A4, $89, $83, $3B, $81, $01, $78, $84 ; 1C78 lookup via $1CA3
+    .byte $21, $8A, $A5, $82  ; 1C80 lookup via $1CA3
     .byte $87, $08, $C6, $28, $88, $08 ; 1C84 lookup
-    .byte $C6                 ; 1C8A unclassified
+    .byte $C6                 ; 1C8A lookup via $1CA3
     .byte $B6                 ; 1C8B lookup
-    .byte $08                 ; 1C8C unclassified
+    .byte $08                 ; 1C8C lookup via $1CA3
     .byte $B2                 ; 1C8D lookup
-    .byte $04                 ; 1C8E unclassified
+    .byte $04                 ; 1C8E lookup via $1CA3
     .byte $A3, $B0            ; 1C8F lookup
-    .byte $00                 ; 1C91 unclassified
+    .byte $00                 ; 1C91 lookup via $1CA3
     .byte $A7, $02            ; 1C92 lookup
-    .byte $21                 ; 1C94 unclassified
+    .byte $21                 ; 1C94 lookup via $1CA3
     .byte $3D, $B4            ; 1C95 lookup
     .byte $00                 ; 1C97 unclassified
     .byte $04                 ; 1C98 lookup
@@ -58,10 +60,10 @@ read_fortran_grammar:
     .byte $06, $F7, $81, $D3, $07, $22, $81, $06 ; 1CB5 lookup
     .byte $C2, $85, $20, $86, $82, $E9, $07, $5F ; 1CBD lookup
     .byte $81, $DC, $81, $EB, $B4 ; 1CC5 lookup
-    .byte $0A                 ; 1CCA unclassified
+    .byte $0A                 ; 1CCA lookup via $1CA3
     .byte $81, $08, $BB, $07, $B4, $3D, $04, $14 ; 1CCB lookup
     .byte $81, $FB, $81, $FC, $07 ; 1CD3 lookup
-    .byte $CC                 ; 1CD8 unclassified
+    .byte $CC                 ; 1CD8 lookup via $1CA3
     .byte $81, $91, $01, $E4, $35, $A9, $29, $91 ; 1CD9 lookup
     .byte $81, $07, $DB, $81, $E6, $80, $36, $37 ; 1CE1 lookup
     .byte $A9, $2C, $09, $00, $91, $15, $B2, $10 ; 1CE9 lookup

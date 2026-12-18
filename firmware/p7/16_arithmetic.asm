@@ -121,7 +121,7 @@ add_path:
     ADD B3                    ; 1674 +В
     ADD B4                    ; 1675 +В
     SUBK 1                    ; 1676 −К
-    BW2 .sub_b4               ; 1677 УП2
+    BW2 .compare_signs        ; 1677 УП2
     ORI $08                   ; 1679 ∨
     BCDADD                    ; 167B ЦСЛ
     BW2 .begin_initialize_nibble_copy ; 167C УП2
@@ -135,7 +135,7 @@ add_path:
     ADDK.ST 1                 ; 1685 +К↑
     JMP finish_arithmetic     ; 1686 БП
 
-.sub_b4:
+.compare_signs:
     SUB B4                    ; 1688 −В
     BW2 .subtract_groups      ; 1689 УП2
     CALL set_bits_08_in_a1    ; 168B ПВ
@@ -143,12 +143,12 @@ add_path:
 .subtract_groups:
     ORI $08                   ; 168D ∨
     BCDSUB                    ; 168F ЦВЧ
-    BW2 .st_b4                ; 1690 УП2
+    BW2 .clear_result_group   ; 1690 УП2
     ST A0                     ; 1692 ↑А
     CALL test_via_a0_w1       ; 1693 ПВ
     ORI sign_bit              ; 1695 ∨
 
-.st_b4:
+.clear_result_group:
     ST B4                     ; 1697 ↑В
 
 ; observed · Start at digit seven and test the byte addressed by A0
@@ -162,7 +162,7 @@ check_first_digit:
     BW2 .skip_zero_pair       ; 169D УП2
     ADD.H [A0]                ; 169F +С(А)
     SUBK 1                    ; 16A0 −К
-    BW1 .ori_09               ; 16A1 УП1
+    BW1 .check_group_boundary ; 16A1 УП1
     ADD B2                    ; 16A3 +В
     SUBK.ST 1                 ; 16A4 −К↑
     CALL shift_low_digit_in_place ; 16A5 ПВ
@@ -174,21 +174,21 @@ check_first_digit:
     ADD A0                    ; 16AB +А
     SUBK.ST 1                 ; 16AC −К↑
     BW2 .test_leading_pair    ; 16AD УП2
-    JMP resume_ori_40         ; 16AF БП
+    JMP mark_exponent         ; 16AF БП
 
-.ori_09:
+.check_group_boundary:
     ORI $09                   ; 16B1 ∨
     ADD A0                    ; 16B3 +А
     BW1 finish_arithmetic     ; 16B4 УП1
     CALL load_via_a0_into_via_a1 ; 16B6 ПВ
 
-.st_via_a1:
+.write_and_retreat:
     ST [A1]                   ; 16B8 ↑(А)
 
 .retreat_padding:
     ADD A1                    ; 16B9 +А
     SUBK.ST 1                 ; 16BA −К↑
-    BW1 .st_via_a1            ; 16BB УП1
+    BW1 .write_and_retreat    ; 16BB УП1
 
 ; observed · Shared tail from addition, multiplication and division
 finish_arithmetic:
@@ -208,7 +208,7 @@ finish_arithmetic:
     CALL begin_digit_clear    ; 16CE ПВ
     CALL fill_digit_group     ; 16D0 ПВ
 
-resume_ori_40:
+mark_exponent:
     ORI $40                   ; 16D2 ∨
     JMP store_adjusted_exponent ; 16D4 БП
 
@@ -384,7 +384,7 @@ advance_paged_digit_source:
     ADD A0                    ; 1776 +А
     SUBK.ST 1                 ; 1777 −К↑
     SUB [A0]                  ; 1778 −(А)
-    BW2 arithmetic_ori_40     ; 1779 УП2
+    BW2 mark_group_before_fill ; 1779 УП2
     TABLE                     ; 177B ТАБ
     ADD B1                    ; 177C +В
     ST A0                     ; 177D ↑А
@@ -400,11 +400,11 @@ carry_digit_source_page:
 sum_a0_and_a0:
     ADD A0                    ; 1784 +А
     ADD A0                    ; 1785 +А
-    BW1 .add_b3               ; 1786 УП1
+    BW1 .compare_digit        ; 1786 УП1
     ADD B2                    ; 1788 +В
     SUB B3                    ; 1789 −В
 
-.add_b3:
+.compare_digit:
     ADD B3                    ; 178A +В
     SUB [A0]                  ; 178B −(А)
 
@@ -463,7 +463,7 @@ inspect_leading_digit:
 initialize_long_group:
     CALL begin_long_clear     ; 17BE ПВ
 
-arithmetic_ori_40:
+mark_group_before_fill:
     ORI $40                   ; 17C0 ∨
 
 save_group_fill_byte:

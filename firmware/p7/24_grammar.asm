@@ -343,10 +343,10 @@ grammar_subtract_1:
     ADDK 1                    ; 28E9 +К
     ST BD                     ; 28EA ↑В
     SUB A2                    ; 28EB −А
-    BW2 .st_b3                ; 28EC УП2
+    BW2 .save_grammar_displacement ; 28EC УП2
     ADDK 1                    ; 28EE +К ?
 
-.st_b3:
+.save_grammar_displacement:
     ST B3                     ; 28EF ↑В
     ADD A7                    ; 28F0 +А
     SUB A2                    ; 28F1 −А
@@ -425,10 +425,10 @@ fetch_program_pair:
     ST B4                     ; 29EB ↑В ?
     ADD B4                    ; 29EC +В ?
     ADDK.ST 2                 ; 29ED +К↑ ?
-    BW2 .add_b5               ; 29EE УП2 ?
+    BW2 .advance_field        ; 29EE УП2 ?
     RET                       ; 29F0 ВВ ?
 
-.add_b5:
+.advance_field:
     ADD B5                    ; 29F1 +В ?
     ADDK.ST 1                 ; 29F2 +К↑ ?
     RET                       ; 29F3 ВВ ?

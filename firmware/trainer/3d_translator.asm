@@ -24,7 +24,11 @@ add_low_digit_with_33:
     ADDI $1F                  ; 3D15 +С
     CALL push_byte            ; 3D17 ПВ
     JMP dispatch_to_page_39   ; 3D19 БП
-    .byte $19, $FB, $1F, $DE  ; 3D1B unclassified
+
+; Observed from $39D1. See a-ne-0.
+check_previous_expression_bound:
+    CALL begin_read_previous_into_flags ; 3D1B ПВ
+    CALL check_digit_bound_with_60 ; 3D1D ПВ
 
 repeat_bw1:
     BW1 repeat_st_expression_flags ; 3D1F УП1
@@ -109,7 +113,7 @@ resume_call:
 
 ; Dispatch $39D1 index $07
 save_and_check_expression:
-    CALL save_runtime_mode_then_addk_4 ; 3D7F ПВ
+    CALL save_mode_and_set_state_four ; 3D7F ПВ
     ADD [expression_flag_a]   ; 3D81 +Я
     SUBK 1                    ; 3D83 −К
     BW2 .load_a5_into_be      ; 3D84 УП2
@@ -123,7 +127,7 @@ save_and_check_expression:
 
 dispatch_to_page_37:
     DISPATCH $37              ; 3D90 ПК
-    .byte lo(load_pair_and_rewind_with_37_into_a6) ; 3D92 dispatch offset
+    .byte lo(read_pair_and_control) ; 3D92 dispatch offset
 
 translator_multiply_path:
     CALL multiply_path        ; 3D93 ПВ
@@ -133,8 +137,8 @@ translator_arithmetic_common:
     CALL arithmetic_common    ; 3D97 ПВ
     JMP translator_dispatch_page_39 ; 3D99 БП
 
-translator_translator_add_10:
-    CALL translator_add_10    ; 3D9B ПВ
+check_translation_bound:
+    CALL check_digit_bound_with_50 ; 3D9B ПВ
     JMP repeat_bw1            ; 3D9D БП
 
 compare_b2_with_80:
@@ -142,7 +146,15 @@ compare_b2_with_80:
     XORI $80                  ; 3DA0 ДС
     ST B2                     ; 3DA2 ↑В
     JMP translator_arithmetic_common ; 3DA3 БП
-    .byte $1F, $E2, $2F, $1F, $1F, $DE ; 3DA5 unclassified
+
+; Observed from $39D1. See a-ge-0.
+check_extended_digit_bound:
+    CALL check_digit_bound_with_40 ; 3DA5 ПВ
+    JMP repeat_bw1            ; 3DA7 БП
+
+; Observed from $39D1. See a-eq-0.
+route_by_digit_bound:
+    CALL check_digit_bound_with_60 ; 3DA9 ПВ
 
 repeat_bw1_load_1_into_expression_flags:
     BW1 set_expression_flags  ; 3DAB УП1
@@ -156,27 +168,68 @@ save_sign_and_resume_translation:
 ; observed · Read the preceding field and adjust it before resuming translation
 read_field_and_adjust:
     CALL begin_read_previous_into_field ; 3DB3 ПВ
-    CALL begin_expressions_add_10 ; 3DB5 ПВ
+    CALL check_arithmetic_exponent ; 3DB5 ПВ
     JMP translator_dispatch_page_39 ; 3DB7 БП
 
 test_expression_mode_one:
     ADD [expression_mode]     ; 3DB9 +Я
     SUBK 1                    ; 3DBB −К
-    BW2 .addi_73              ; 3DBC УП2
+    BW2 .push_pointer_pair    ; 3DBC УП2
     DISPATCH $3C              ; 3DBE ПК
     .byte lo(begin_retreat_pointer_three_by_two) ; 3DC0 dispatch offset
 
-.addi_73:
+.push_pointer_pair:
     ADDI $73                  ; 3DC1 +С
     CALL push_pair            ; 3DC3 ПВ
     DISPATCH $3C              ; 3DC5 ПК
     .byte lo(begin_push_pointer_two) ; 3DC7 dispatch offset
-    .byte $38, $01, $95, $24, $42, $21, $01, $2F ; 3DC8 unclassified
-    .byte $AB, $01, $95, $68, $2C, $21, $2F, $E0 ; 3DD0 unclassified
-    .byte $38, $38, $38, $01, $95, $68, $2D, $21 ; 3DD8 unclassified
-    .byte $24, $42, $68, $2F, $AB, $01, $95, $68 ; 3DE0 unclassified
-    .byte $2D, $E0, $2F, $22, $6C, $30, $3F, $24 ; 3DE8 unclassified
-    .byte $2C                 ; 3DF0 unclassified
+    .byte $38                 ; 3DC8 unclassified
+
+; Observed from $39E4. See a-equiv-0.
+fetch_before_parity_test:
+    CALL read_previous_byte   ; 3DC9 ПВ
+
+; Observed from $39E4. See a-control-4.
+isolate_expression_parity:
+    ADD [expression_flags]    ; 3DCB +Я
+    ANDI $01                  ; 3DCD ∧
+    JMP repeat_bw1_load_1_into_expression_flags ; 3DCF БП
+
+; Observed from $39E4. See a-impl-0.
+test_previous_flag_one:
+    CALL read_previous_byte   ; 3DD1 ПВ
+    SUBK 1                    ; 3DD3 −К
+    BNW1 set_expression_flags ; 3DD4 УП0
+    JMP check_expression_flag_one ; 3DD6 БП
+    .byte $38, $38, $38       ; 3DD8 unclassified
+
+; Observed from $39E4. See a-or-0.
+compare_previous_flag:
+    CALL read_previous_byte   ; 3DDB ПВ
+    SUBK 1                    ; 3DDD −К
+    BW1 set_expression_flags  ; 3DDE УП1
+
+check_expression_flag_one:
+    ADD [expression_flags]    ; 3DE0 +Я
+    SUBK 1                    ; 3DE2 −К
+    JMP repeat_bw1_load_1_into_expression_flags ; 3DE3 БП
+
+; Observed from $39E4. See a-and-0.
+route_previous_flag:
+    CALL read_previous_byte   ; 3DE5 ПВ
+    SUBK 1                    ; 3DE7 −К
+    BW1 check_expression_flag_one ; 3DE8 УП1
+    JMP repeat_st_expression_flags ; 3DEA БП
+
+; Observed from $39E4. See a-diagnostic-5.
+advance_translation_selector:
+    ADDK 1                    ; 3DEC +К
+
+; Observed from $39E4. See a-diagnostic-5.
+route_translation_result:
+    DISPATCH $3F              ; 3DED ПК
+    .byte lo(check_expression_marker) ; 3DEF dispatch offset from $3DED
+    .byte lo(evaluate_previous_sign) ; 3DF0 dispatch offset from $3DED
 
 ; observed · Read the control flags before the $40 path
 read_flags_and_add_forty:
@@ -191,7 +244,7 @@ dispatch_to_page_3b:
 ; observed · Read the control flags before the $10 path
 read_flags_and_add_sixteen:
     CALL begin_read_previous_into_flags ; 3DFA ПВ
-    CALL translator_add_10    ; 3DFC ПВ
+    CALL check_digit_bound_with_50 ; 3DFC ПВ
     JMP repeat_bw1_load_1_into_expression_flags ; 3DFE БП
 
 ; Focus · Size calculation · Include the high byte when adjusting a pointer.
@@ -199,41 +252,41 @@ read_flags_and_add_sixteen:
 
 ; Static call candidate. Bank selection and return path need a trace.
 add_size_high:
-    ADD [size_high]           ; 3E00 +Я ?
-    ST A1                     ; 3E02 ↑А ?
-    ADD [size_low]            ; 3E03 +Я ?
-    ST A2                     ; 3E05 ↑А ?
-    ADD A1                    ; 3E06 +А ?
-    ST A3                     ; 3E07 ↑А ?
-    ADD A2                    ; 3E08 +А ?
-    ST A4                     ; 3E09 ↑А ?
-    CALL add_pointer_pairs    ; 3E0A ПВ ?
-    CALL add_pointer_pairs    ; 3E0C ПВ ?
-    ADD A3                    ; 3E0E +А ?
-    ST A1                     ; 3E0F ↑А ?
-    ADD A4                    ; 3E10 +А ?
-    ST A2                     ; 3E11 ↑А ?
-    CALL add_pointer_pairs    ; 3E12 ПВ ?
-    ADD [size_high]           ; 3E14 +Я ?
-    ST A1                     ; 3E16 ↑А ?
-    ADD [size_low]            ; 3E17 +Я ?
-    ST A2                     ; 3E19 ↑А ?
-    CALL add_pointer_pairs    ; 3E1A ПВ ?
-    RET                       ; 3E1C ВВ ?
+    ADD [size_high]           ; 3E00 +Я
+    ST A1                     ; 3E02 ↑А
+    ADD [size_low]            ; 3E03 +Я
+    ST A2                     ; 3E05 ↑А
+    ADD A1                    ; 3E06 +А
+    ST A3                     ; 3E07 ↑А
+    ADD A2                    ; 3E08 +А
+    ST A4                     ; 3E09 ↑А
+    CALL add_pointer_pairs    ; 3E0A ПВ
+    CALL add_pointer_pairs    ; 3E0C ПВ
+    ADD A3                    ; 3E0E +А
+    ST A1                     ; 3E0F ↑А
+    ADD A4                    ; 3E10 +А
+    ST A2                     ; 3E11 ↑А
+    CALL add_pointer_pairs    ; 3E12 ПВ
+    ADD [size_high]           ; 3E14 +Я
+    ST A1                     ; 3E16 ↑А
+    ADD [size_low]            ; 3E17 +Я
+    ST A2                     ; 3E19 ↑А
+    CALL add_pointer_pairs    ; 3E1A ПВ
+    RET                       ; 3E1C ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
 include_size_high:
-    CALL add_size_high        ; 3E1D ПВ ?
-    ADD [pointer_7_high]      ; 3E1F +Я ?
-    ST A1                     ; 3E21 ↑А ?
-    ADD [pointer_7_low]       ; 3E22 +Я ?
-    ST A2                     ; 3E24 ↑А ?
-    CALL add_pointer_pairs    ; 3E25 ПВ ?
-    ADD A3                    ; 3E27 +А ?
-    ST [pointer_7_high]       ; 3E28 ↑Я ?
-    ADD A4                    ; 3E2A +А ?
-    ST [pointer_7_low]        ; 3E2B ↑Я ?
-    RET                       ; 3E2D ВВ ?
+    CALL add_size_high        ; 3E1D ПВ
+    ADD [pointer_7_high]      ; 3E1F +Я
+    ST A1                     ; 3E21 ↑А
+    ADD [pointer_7_low]       ; 3E22 +Я
+    ST A2                     ; 3E24 ↑А
+    CALL add_pointer_pairs    ; 3E25 ПВ
+    ADD A3                    ; 3E27 +А
+    ST [pointer_7_high]       ; 3E28 ↑Я
+    ADD A4                    ; 3E2A +А
+    ST [pointer_7_low]        ; 3E2B ↑Я
+    RET                       ; 3E2D ВВ
 
 read_size_high:
     ADD [size_high]           ; 3E2E +Я
@@ -410,17 +463,22 @@ copy_digits_to_pointer_three:
 ; Static candidate | reads $5B,$6C,$6D | writes $18,$19,$1A,$24
 ; Static call candidate. Bank selection and return path need a trace.
 read_first_group_prefix:
-    CALL read_previous_byte   ; 3EDE ПВ ?
-    ST B2                     ; 3EE0 ↑В ?
-    ADDI $05                  ; 3EE1 +С ?
-    JMP fetch_pointer_three   ; 3EE3 БП ?
+    CALL read_previous_byte   ; 3EDE ПВ
+    ST B2                     ; 3EE0 ↑В
+    ADDI $05                  ; 3EE1 +С
+    JMP fetch_pointer_three   ; 3EE3 БП
 
 read_second_group_prefix:
     CALL read_previous_byte   ; 3EE5 ПВ
     ST B3                     ; 3EE7 ↑В
     ADDI $0D                  ; 3EE8 +С
     JMP fetch_pointer_three   ; 3EEA БП
-    .byte $01, $95, $25, $5F, $23, $95 ; 3EEC unclassified
+
+; Observed from $3C2A. See fortran-primes.
+save_byte_and_read_precision:
+    CALL read_previous_byte   ; 3EEC ПВ
+    ST [saved_execution_b2]   ; 3EEE ↑Я
+    ADDI $95                  ; 3EF0 +С
 
 fetch_pointer_three:
     ST A0                     ; 3EF2 ↑А
@@ -441,7 +499,7 @@ compare_b4_with_06:
     ADD B4                    ; 3F00 +В
     XORI $06                  ; 3F01 ДС
     BW1 .retreat_source       ; 3F03 УП1
-    SUBK 3                    ; 3F05 −К ?
+    SUBK 3                    ; 3F05 −К
 
 .retreat_source:
     ADD B0                    ; 3F06 +В
@@ -451,8 +509,8 @@ compare_b4_with_06:
     ADD A2                    ; 3F08 +А
     SUBK.ST 1                 ; 3F09 −К↑
     BW2 .fetch_paged_byte     ; 3F0A УП2
-    ADD A1                    ; 3F0C +А ?
-    SUBK.ST 1                 ; 3F0D −К↑ ?
+    ADD A1                    ; 3F0C +А
+    SUBK.ST 1                 ; 3F0D −К↑
 
 .fetch_paged_byte:
     ADD A1                    ; 3F0E +А
@@ -474,9 +532,28 @@ compare_b4_with_06:
     ADD A2                    ; 3F20 +А
     ST [pointer_3_low]        ; 3F21 ↑Я
     RET                       ; 3F23 ВВ
-    .byte $8F, $20, $DA, $2C, $39, $30, $36, $DA ; 3F24 unclassified
-    .byte $19, $FB, $14, $C0, $00, $B2, $19, $F5 ; 3F2C unclassified
-    .byte $31, $09, $7F, $1E, $BE, $30, $39, $50 ; 3F34 unclassified
+
+; Observed from $3DED. See a-eq-0.
+check_expression_marker:
+    ADD BF                    ; 3F24 +В
+    XORI $DA                  ; 3F25 ДС
+    BNW1 route_final_expression ; 3F27 УП0
+    DISPATCH $36              ; 3F29 ПК
+    .byte lo(add_low_digit_with_23) ; 3F2B dispatch offset from $3F29
+
+; Observed from $3DED. See a-diagnostic-5.
+evaluate_previous_sign:
+    CALL begin_read_previous_into_flags ; 3F2C ПВ
+    CALL check_arithmetic_sign ; 3F2E ПВ
+    CALL copy_pointer_three_to_eight ; 3F30 ПВ
+    CALL copy_long_operand    ; 3F32 ПВ
+    BANK                      ; 3F34 УСП
+    CALL save_b0_and_reset_page ; 3F35 ПВ
+    CALL copy_first_digit_group ; 3F37 ПВ
+
+route_final_expression:
+    DISPATCH $39              ; 3F39 ПК
+    .byte lo(compare_operator_precedence) ; 3F3B dispatch offset from $3F39
 
 begin_copy_pointer_three_to_eight:
     CALL copy_pointer_three_to_eight ; 3F3C ПВ
@@ -507,15 +584,15 @@ pop_stack_pointer:
     BW1 .clear_size           ; 3F61 УП1
     CALL decode_dimension     ; 3F63 ПВ
     CALL test_control_bit_six ; 3F65 ПВ
-    BNW1 .call                ; 3F67 УП0
+    BNW1 .include_high        ; 3F67 УП0
     ADD [precision_digits]    ; 3F69 +Я
     XORI $06                  ; 3F6B ДС
-    BNW1 .call                ; 3F6D УП0
+    BNW1 .include_high        ; 3F6D УП0
     CALL read_size_high       ; 3F6F ПВ
     JMP .clear_size           ; 3F71 БП
 
-.call:
-    CALL include_size_high    ; 3F73 ПВ ?
+.include_high:
+    CALL include_size_high    ; 3F73 ПВ
 
 .clear_size:
     ST [size_high]            ; 3F75 ↑Я
@@ -527,14 +604,14 @@ resume_dispatch_page_39:
 
 test_control_bit_five_and_test_w1:
     CALL test_control_bit_five ; 3F7C ПВ
-    BW1 .call                 ; 3F7E УП1
-    ADD [expression_flags]    ; 3F80 +Я ?
-    ST B0                     ; 3F82 ↑В ?
-    ADDI $74                  ; 3F83 +С ?
-    CALL write_pointed_byte   ; 3F85 ПВ ?
-    RET                       ; 3F87 ВВ ?
+    BW1 .check_flag           ; 3F7E УП1
+    ADD [expression_flags]    ; 3F80 +Я
+    ST B0                     ; 3F82 ↑В
+    ADDI $74                  ; 3F83 +С
+    CALL write_pointed_byte   ; 3F85 ПВ
+    RET                       ; 3F87 ВВ
 
-.call:
+.check_flag:
     CALL test_control_bit_four_and_test_w1 ; 3F88 ПВ
     ST [expression_flags]     ; 3F8A ↑Я
     ADDI $74                  ; 3F8C +С
@@ -550,12 +627,12 @@ test_control_bit_four_and_test_w1:
     ST [expression_bit_four]  ; 3F9B ↑Я
     ADD [expression_mode]     ; 3F9D +Я
     SUBK 1                    ; 3F9F −К
-    BW2 .call                 ; 3FA0 УП2
-    BANK                      ; 3FA2 УСП ?
-    CALL arithmetic_add_1     ; 3FA3 ПВ ?
-    RET                       ; 3FA5 ВВ ?
+    BW2 .divide               ; 3FA0 УП2
+    BANK                      ; 3FA2 УСП
+    CALL bias_digit_mode      ; 3FA3 ПВ
+    RET                       ; 3FA5 ВВ
 
-.call:
+.divide:
     BANK                      ; 3FA6 УСП
     CALL set_division_selector ; 3FA7 ПВ
 
@@ -564,24 +641,24 @@ test_control_bit_four_and_test_w1:
 
 ; Static call candidate. Bank selection and return path need a trace.
 compare_ba_with_1:
-    ADD BA                    ; 3FAA +В ?
-    SUBK 1                    ; 3FAB −К ?
-    BNW1 .done                ; 3FAC УП0 ?
-    CALL compare_selector_count ; 3FAE ПВ ?
+    ADD BA                    ; 3FAA +В
+    SUBK 1                    ; 3FAB −К
+    BNW1 .done                ; 3FAC УП0
+    CALL compare_selector_count ; 3FAE ПВ
 
 .done:
-    RET                       ; 3FB0 ВВ ?
+    RET                       ; 3FB0 ВВ
 
 ; inferred · Check the output mode then copy pointer three into pointer eight
 check_mode_and_copy_pointer:
-    CALL emit_percent_in_mode_two ; 3FB1 ПВ ?
-    CALL copy_pointer_three_to_eight ; 3FB3 ПВ ?
-    ADD [expression_flags]    ; 3FB5 +Я ?
-    ST A4                     ; 3FB7 ↑А ?
-    CALL select_by_control_bit_five ; 3FB8 ПВ ?
-    RET                       ; 3FBA ВВ ?
+    CALL emit_percent_in_mode_two ; 3FB1 ПВ
+    CALL copy_pointer_three_to_eight ; 3FB3 ПВ
+    ADD [expression_flags]    ; 3FB5 +Я
+    ST A4                     ; 3FB7 ↑А
+    CALL select_by_control_bit_five ; 3FB8 ПВ
+    RET                       ; 3FBA ВВ
 
-translator_add_8a:
+append_translation_marker:
     ADDI $8A                  ; 3FBB +С
     CALL append_byte_at_pointer_nine ; 3FBD ПВ
     RET                       ; 3FBF ВВ
@@ -595,7 +672,7 @@ copy_pointer_with_e3:
     ADDI (14 << 4) | 3        ; 3FC5 +С
     CALL copy_pointer         ; 3FC7 ПВ
 
-.addi_39:
+.compare_pointer_bounds:
     ADDI $39                  ; 3FC9 +С
     CALL compare_pointer_order ; 3FCB ПВ
     BW1 .expressions_subtract_1 ; 3FCD УП1
@@ -605,13 +682,18 @@ copy_pointer_with_e3:
     CALL expressions_subtract_1 ; 3FD0 ПВ
     ADD [precision_digits]    ; 3FD2 +Я
     XORI $06                  ; 3FD4 ДС
-    BNW1 .addi_39             ; 3FD6 УП0
+    BNW1 .compare_pointer_bounds ; 3FD6 УП0
     ADDI $33                  ; 3FD8 +С
     CALL add_low_digit        ; 3FDA ПВ
-    JMP .addi_39              ; 3FDC БП
-    .byte $23, $10            ; 3FDE unclassified
+    JMP .compare_pointer_bounds ; 3FDC БП
 
-translator_add_10:
+; Observed from $3D1D, $3DA9. See a-eq-0.
+; Equality comparisons reach $3FDE. With ACC zero the three entries
+; supply $60, $50 or $40 to the cross-bank bound check.
+check_digit_bound_with_60:
+    ADDI $10                  ; 3FDE +С
+
+check_digit_bound_with_50:
     ADDI $10                  ; 3FE0 +С
 
 check_digit_bound_with_40:
@@ -624,7 +706,7 @@ check_digit_bound_with_40:
 set_runtime_mode_high:
     ADDI $82                  ; 3FE9 +С
 
-save_runtime_mode_then_addk_4:
+save_mode_and_set_state_four:
     ST [runtime_mode]         ; 3FEB ↑Я
     ADDK 4                    ; 3FED +К
     ST [interpreter_state]    ; 3FEE ↑Я

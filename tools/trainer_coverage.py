@@ -377,7 +377,16 @@ def save_coverage(runs, groups, owners):
         or summary["all"]["both"] <= baseline["both"]
     ):
         raise ValueError("no coverage gains over baseline")
+    from .expanded import verify, write_reviews
+    from .firmware_trace import OUT as semantic
+
+    index = json.loads((semantic / "trainer.json").read_text())
+    report["recovery"] = verify(
+        report, groups["all"], entries, source["entries"], rom, index
+    )
+    write_reviews(semantic, report, index, rom)
     save("coverage.json", report)
+
     lines = [
         "# Trainer gaps",
         "",
@@ -461,6 +470,10 @@ def main():
             return
         comparison = compare(runs, pool)
         if args.action == "report":
+            if comparison["differences"]:
+                raise ValueError(
+                    "review circuit differences before publishing coverage"
+                )
             for run in runs:
                 run.pop("contacts")
             report.update(comparison=comparison)

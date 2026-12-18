@@ -14,13 +14,13 @@ save_and_compare_destination:
     ADD A2                    ; 2003 +А
     SUB B6                    ; 2004 −В
     SUBK 1                    ; 2005 −К
-    BW2 .call                 ; 2006 УП2
+    BW2 .retreat              ; 2006 УП2
     ADD B0                    ; 2008 +В
     SUB BB                    ; 2009 −В
     SUBK 1                    ; 200A −К
     BNW1 .done                ; 200B УП0
 
-.call:
+.retreat:
     CALL retreat_destination_pointer ; 200D ПВ
     ADD [statement_marker]    ; 200F +Я
     ST [A2]                   ; 2011 ↑(А)
@@ -36,32 +36,32 @@ copy_a7_low_to_saved_start:
     ADDK 3                    ; 2019 +К
     ST B5                     ; 201A ↑В
     ADD.H A7                  ; 201B +СА
-    CALL save_b4_then_sub_b4  ; 201C ПВ
+    CALL check_saved_offset   ; 201C ПВ
     ADDK 2                    ; 201E +К
     ST B5                     ; 201F ↑В
     ADD.L A1                  ; 2020 +МА
-    CALL save_b4_then_sub_b4  ; 2021 ПВ
+    CALL check_saved_offset   ; 2021 ПВ
     ADDK 1                    ; 2023 +К
     ST B5                     ; 2024 ↑В
     ADD.H A1                  ; 2025 +СА
-    CALL save_b4_then_sub_b4  ; 2026 ПВ
+    CALL check_saved_offset   ; 2026 ПВ
     ADD.H A1                  ; 2028 +СА
     ST B4                     ; 2029 ↑В
 
-.sub_b4:
+.compare_format:
     SUB B4                    ; 202A −В
-    BW2 .st_b5                ; 202B УП2
+    BW2 .save_format          ; 202B УП2
     ADDK 3                    ; 202D +К ?
     ADD [format_nibble]       ; 202E +Я ?
     ST [format_nibble]        ; 2030 ↑Я ?
     ADD B4                    ; 2032 +В ?
     SUBK.ST 1                 ; 2033 −К↑ ?
-    JMP .sub_b4               ; 2034 БП ?
+    JMP .compare_format       ; 2034 БП ?
 
-.st_b5:
+.save_format:
     ST B5                     ; 2036 ↑В
     ADD.L A4                  ; 2037 +МА
-    CALL save_b4_then_sub_b4  ; 2038 ПВ
+    CALL check_saved_offset   ; 2038 ПВ
     ADD.L A4                  ; 203A +МА
     ST B4                     ; 203B ↑В
     SUB B4                    ; 203C −В
@@ -105,7 +105,7 @@ load_operand_cursor:
     ST A5                     ; 209A ↑А
     BANK                      ; 209B УСП
     CALL decode_index_by_high_nibble ; 209C ПВ
-    BW2 .addi_c0              ; 209E УП2
+    BW2 .set_operand_descriptor ; 209E УП2
     ADD B2                    ; 20A0 +В
     ANDI sign_bit             ; 20A1 ∧
     BNW1 reject_negative_index_step ; 20A3 УП0
@@ -125,7 +125,7 @@ load_operand_cursor:
     CALL copy_b3_and_reset_index ; 20B6 ПВ
     JMP compare_limit         ; 20B8 БП
 
-.addi_c0:
+.set_operand_descriptor:
     ADDI $C0                  ; 20BA +С
     ST BF                     ; 20BC ↑В
     BANK                      ; 20BD УСП
@@ -146,7 +146,7 @@ load_operand_cursor:
 ; Focus · Editor continuations · Locate the copy, prompt and edit re-entry points.
 .org $2100
 
-save_a0_then_addi_0e:
+initialize_grammar_page:
     ST A0                     ; 2100 ↑А
     ADDI $0E                  ; 2101 +С
     ST [grammar_page_code]    ; 2103 ↑Я
@@ -194,7 +194,7 @@ retreat_destination_pointer:
     PAGE                      ; 213A УСМ
     RET                       ; 213B ВВ
 
-statements_add_b1:
+check_cursor_wrap:
     ADD B1                    ; 213C +В
     ADDK 1                    ; 213D +К
     BW2 finish_cursor_check   ; 213E УП2
@@ -210,18 +210,18 @@ statements_add_b1:
 
     ADD A4                    ; 2184 +А
     SUBK.ST 1                 ; 2185 −К↑
-    BW2 .add_a0               ; 2186 УП2
+    BW2 .retreat_copy_source  ; 2186 УП2
     ADD BA                    ; 2188 +В
     SUBK.ST 1                 ; 2189 −К↑
 
-.add_a0:
+.retreat_copy_source:
     ADD A0                    ; 218A +А
     SUBK.ST 1                 ; 218B −К↑
-    BW2 .add_b0               ; 218C УП2
+    BW2 .read_source_byte     ; 218C УП2
     ADD B0                    ; 218E +В ?
     SUBK.ST 1                 ; 218F −К↑ ?
 
-.add_b0:
+.read_source_byte:
     ADD B0                    ; 2190 +В
     PAGE                      ; 2191 УСМ
     ADD [A0]                  ; 2192 +(А)
@@ -247,7 +247,7 @@ statements_add_b1:
     ADD B2                    ; 21A9 +В
     SUB A1                    ; 21AA −А
     BW2 prompt_continue       ; 21AB УП2
-    CALL save_a0_then_addi_0e ; 21AD ПВ
+    CALL initialize_grammar_page ; 21AD ПВ
     SUBK 3                    ; 21AF −К
     ADD.H A3                  ; 21B0 +СА
     BW1 command_dispatch      ; 21B1 УП1
@@ -294,10 +294,10 @@ statements_store_a0:
     ADD.L A2                  ; 2210 +МА
     SUBK 1                    ; 2211 −К
     ST B5                     ; 2212 ↑В
-    BW2 .add_b5               ; 2213 УП2
+    BW2 .save_grammar_page    ; 2213 УП2
     CALL sum_b1_and_b1        ; 2215 ПВ
 
-.add_b5:
+.save_grammar_page:
     ADD B5                    ; 2217 +В
     ST [grammar_page_code]    ; 2218 ↑Я
     ADD.H A0                  ; 221A +СА
@@ -307,12 +307,12 @@ statements_store_a0:
     CALL begin_digit_clear    ; 221E ПВ
     ADDK 4                    ; 2220 +К
     SUB.H A4                  ; 2221 −СА
-    BW2 .addi_12              ; 2222 УП2
+    BW2 .write_transfer_header ; 2222 УП2
     ADDI $32                  ; 2224 +С
     CALL store_and_retreat_offset ; 2226 ПВ
     ADDI $64                  ; 2228 +С
 
-.addi_12:
+.write_transfer_header:
     ADDI $12                  ; 222A +С
     CALL store_and_retreat_offset ; 222C ПВ
     ADDI $80                  ; 222E +С
@@ -403,7 +403,7 @@ fetch_and_switch_bank:
     ADDI $80                  ; 2315 +С
     CALL statements_store_a0  ; 2317 ПВ
 
-begin_read_workspace_byte_into_b3:
+decode_workspace_field:
     CALL begin_read_workspace_byte ; 2319 ПВ
     ST B3                     ; 231B ↑В
     ADD B5                    ; 231C +В
@@ -425,18 +425,18 @@ begin_read_workspace_byte_into_b3:
     ADD.L A2                  ; 2331 +МА
     SUBK 1                    ; 2332 −К
     ST.L A2                   ; 2333 ↑МА
-    BW2 .add_l_a5             ; 2334 УП2
+    BW2 .write_low_nibble     ; 2334 УП2
     ADD.L A5                  ; 2336 +МА
     ST.H [A0]                 ; 2337 ↑С(А)
     ADDK 1                    ; 2338 +К
     ST.L A2                   ; 2339 ↑МА
-    JMP .sub_h_a2             ; 233A БП
+    JMP .check_high_nibble    ; 233A БП
 
-.add_l_a5:
+.write_low_nibble:
     ADD.L A5                  ; 233C +МА
     CALL translation_store_low_via_a0 ; 233D ПВ
 
-.sub_h_a2:
+.check_high_nibble:
     SUB.H A2                  ; 233F −СА
 
 .org $234B
@@ -452,9 +452,9 @@ read_workspace_into_a5:
     ST A5                     ; 2383 ↑А
     CALL load_be_into_a7      ; 2384 ПВ
 
-repeat_sub_l_a2:
+check_binary_low_nibble:
     SUB.L A2                  ; 2386 −МА
-    BW2 sub_a1                ; 2387 УП2
+    BW2 check_binary_value    ; 2387 УП2
 
 increase_b3_by_2:
     ADD B3                    ; 2389 +В
@@ -464,21 +464,21 @@ increase_b3_by_2:
     ADD.H A1                  ; 238D +СА
     CALL translation_store_low_via_a0 ; 238E ПВ
 
-add_l_a1:
+write_binary_high_nibble:
     ADD.L A1                  ; 2390 +МА
     ST.H [A0]                 ; 2391 ↑С(А)
     JMP repeat_begin_load_08_into_bf ; 2392 БП
 
-addi_40:
+mark_binary_group:
     ADDI $40                  ; 2394 +С
     ST B3                     ; 2396 ↑В
     JMP repeat_begin_load_08_into_bf ; 2397 БП
 
-sub_a1:
+check_binary_value:
     SUB A1                    ; 2399 −А
-    BW2 addi_40               ; 239A УП2
+    BW2 mark_binary_group     ; 239A УП2
     SUB.H A1                  ; 239C −СА
-    BW2 add_l_a1              ; 239D УП2
+    BW2 write_binary_high_nibble ; 239D УП2
 
     ADD B3                    ; 239F +В
     ADDK.ST 1                 ; 23A0 +К↑
@@ -495,7 +495,7 @@ read_binary_pair:
     PAGE                      ; 23AB УСМ
     CALL load_be_into_a7      ; 23AC ПВ
     SUB.L A4                  ; 23AE −МА
-    BW2 .sub_h_a2             ; 23AF УП2
+    BW2 .check_binary_prefix  ; 23AF УП2
     ADD.L A4                  ; 23B1 +МА
     ST.H [A0]                 ; 23B2 ↑С(А)
     ADD.H A2                  ; 23B3 +СА
@@ -503,9 +503,9 @@ read_binary_pair:
     ADDK 2                    ; 23B6 +К
     JMP increase_b3_by_2      ; 23B7 БП
 
-.sub_h_a2:
+.check_binary_prefix:
     SUB.H A2                  ; 23B9 −СА
-    BW2 repeat_sub_l_a2       ; 23BA УП2
+    BW2 check_binary_low_nibble ; 23BA УП2
     ADD A2                    ; 23BC +А ?
     CALL store_and_retreat_offset ; 23BD ПВ ?
     ADDK 2                    ; 23BF +К ?

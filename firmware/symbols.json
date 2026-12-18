@@ -2544,8 +2544,8 @@
     ],
     "0F0A": [
       "report_poll_error",
-      "inferred",
-      "A static path adds $15 before entering the diagnostic formatter."
+      "observed",
+      "Add $15 to the incoming diagnostic bias. Editor commands reach this tail with different offsets."
     ],
     "0F10": [
       "keyboard_poll",

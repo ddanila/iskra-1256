@@ -99,18 +99,19 @@ addresses come from `make boot-progress` at the revisions named in the
 | 87 | Transport ready | 005-33 §3.21 and П7 | Synchronous virtual time and logical limits | Controller latency, rewind speed and fault status | Measure X1:5 against poll 4 and status F during F04 |
 | 88 | Overlapping entries | П7 3009 → 23CD and trainer 0949 → 0808 | Static calls into operand bytes | Whether either entry is executable in context | Capture bank and caller on a natural path before splitting the instruction |
 | 89 | Transfer count branches | П7 2286 → 22F1 and 230C → 23C5 | Both destinations lie in A6 gaps | Conversion overflow paths | Exercise carry with boundary lengths and compare the two branches |
-| 90 | Trainer arithmetic branch | 0902 → 0950 | Static edge to two literal bytes before 0952 | Whether this is a live instruction boundary | Exercise both W2 outcomes with arithmetic inputs |
+| 90 | Trainer arithmetic branch | 0902 → 0950 | search-1256-600 confirms $0950 as the operand of JMP $0922 at $094F | Whether $0902 can also enter the operand as code | Exercise both W2 outcomes with arithmetic inputs |
 | 91 | П7 $0379–037B | Keyboard pool and $0378 RET | No table reader or entry found. $6C $23 $7F would add $80 if executed | Earlier code, data or unused space | Find another revision or an incoming edge before classifying |
 | 92 | Trainer function descriptors | $2B37–45 | Low nibbles match the lengths of 15 spellings. Bit four distinguishes the first 13 | Flag meaning | Compare SIGN and ENTIER against ABS at $2B90 |
-| 93 | Trainer token directory tail | $0BFC–FF | Tokens $BE–FC have matched lengths and offsets | Any use of the following four bytes | Capture a reference outside the observed token range |
+| 93 | Trainer token directory tail | $0BFC–FF | cold-editor-1 calls the banked pointer read at $0BFC from $103F | Any additional data use | Look for a table read beyond the final CALL token |
 | 94 | Shared arithmetic bytes | П7 $3D00 and trainer $0500 | 146 identical bytes copied through A0 | Constant boundaries and mathematical interpretation | Compare A1 strides and destination bytes for further functions |
-| 95 | Packed arithmetic selectors | П7 $3900 and trainer $0103 | The readers alternate high and low digits. Offsets $12–22 differ | Meaning of the differing sequences | Vary functions and precision, compare selector paths |
+| 95 | Packed arithmetic selectors | П7 $3900 and trainer $0103 | cold-record executes $0115–25 between the two matching spans | Whether these bytes also serve as selectors | Watch TABLE at $01F5 while varying functions and precision |
 | 96 | Grammar fields | П7 $2E07 and trainer $1700–1FFF | Paired programs narrow down specific spelling and selector ranges | Complete record boundaries and transition meanings | Change one token while holding the surrounding program fixed |
 | 97 | Function error 28 | П7 $13D5 | Negative square root reaches $3AF7 with ACC zero on the call | Conditions for the other call at $1AC8 | Capture that incoming edge with a stock calculation |
 | 98 | Arithmetic columns | П7 $3D00 and trainer $0500 | 29 short and 11 long columns. The final three match ln(10), π and π/2 | Scale and signs of other columns, including the final D in column $41 | Vary arguments across quadrants and trace the normalization after each copy |
 | 99 | Trainer negative powers | $3A9D | Both engines take $3AAE for FORTRAN 0**(-1) | W2 after logic | [Settled carry predicts zero](w2.md). Verify D10 timing and overrides on literal XOR |
 | 100 | Trainer coverage | П10 + П9 | 1,740 bytes unseen and eight candidate entries unvisited | Unreached code, tables, overlap or padding | Vary the witnesses in gaps.md and inspect remaining table readers |
 | 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Official meanings of the [three indices](w2.md) | Compare with an original trainer error list |
+| 102 | Trainer RECORD exchange | $1F51 and $0115 | Reply bit zero gates two exchanges through $1F5E before diagnostic 0143 | Physical meanings of $08 and $0F | Compare the I/O sequence with an instrumented drive |
 
 ## One capture that would settle several rows
 

@@ -31,6 +31,13 @@ until the unseen ranges and unvisited branch outcomes have been classified.
 A passing diagnostic checks the first reported error. It contributes
 separately from successful computations.
 
+The [extended disassembly](../firmware/reading-guide.md#follow-the-newly-recovered-paths)
+connects each newly recovered instruction and table to an example run.
+Use `make firmware-expanded RESTORED=1` for the integrated check.
+The optional `recovery` section of the coverage export contains address
+lists and incoming edges. Its addresses index the same role maps and
+workload witnesses as the coverage panel.
+
 ## Try the programs
 
 The [examples](../examples/trainer/) include ten additional runnable

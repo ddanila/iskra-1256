@@ -53,12 +53,12 @@ test_a5_low_against_0c:
     XORI $06                  ; 342D ДС
     BNW1 resume_previous_byte_across_banks ; 342F УП0
     CALL translation_add_workspace_offset ; 3431 ПВ
-    JMP .call                 ; 3433 БП
+    JMP .loop                 ; 3433 БП
 
 .store_workspace_control:
     CALL store_workspace_control ; 3435 ПВ
 
-.call:
+.loop:
     BANK                      ; 3437 УСП
     CALL load_inner_limit     ; 3438 ПВ
     CALL loop_body            ; 343A ПВ
@@ -89,7 +89,7 @@ append_and_advance_format:
 fetch_low_nibble:
     CALL previous_byte_across_banks ; 3451 ПВ
     SUB.L A5                  ; 3453 −МА
-    BW2 .call                 ; 3454 УП2
+    BW2 .fetch_byte           ; 3454 УП2
     BANK                      ; 3456 УСП
     CALL read_index_from_program ; 3457 ПВ
     BW2 .prepare_math_copy ; 3459 УП2
@@ -97,7 +97,7 @@ fetch_low_nibble:
     ST A5                     ; 345C ↑А
     JMP .measure_field_width  ; 345D БП
 
-.call:
+.fetch_byte:
     CALL previous_byte_across_banks ; 345F ПВ
 
 .measure_field_width:
@@ -110,11 +110,11 @@ fetch_low_nibble:
     BW2 format_previous_byte_across_banks ; 3468 УП2
     ADD [output_setting]      ; 346A +Я
     SUB A5                    ; 346C −А
-    BW2 .sub_a0               ; 346D УП2
+    BW2 .retreat_and_pad      ; 346D УП2
     CALL store_workspace_control ; 346F ПВ ?
     JMP format_previous_byte_across_banks ; 3471 БП ?
 
-.sub_a0:
+.retreat_and_pad:
     SUB A0                    ; 3473 −А
     SUBK.ST 1                 ; 3474 −К↑
 
@@ -190,7 +190,7 @@ decode_format_index:
     CALL store_decimal_carry  ; 34CE ПВ
     ADD [decimal_carry]       ; 34D0 +Я
     ANDI low_nibble_mask      ; 34D2 ∧
-    BW1 .call                 ; 34D4 УП1
+    BW1 .pad_field            ; 34D4 УП1
     ADD [decimal_carry]       ; 34D6 +Я
     CALL save_byte_for_digit_tag ; 34D8 ПВ
 
@@ -204,7 +204,7 @@ decode_format_index:
     JMP dispatch_by_a5_high   ; 34E1 БП
     .byte $3F                 ; 34E3 unclassified
 
-.call:
+.pad_field:
     CALL store_workspace_byte_with_20 ; 34E4 ПВ
     ST A1                     ; 34E6 ↑А
     ADD.H A2                  ; 34E7 +СА
@@ -329,15 +329,15 @@ resume_select_page_from_b3:
     ADD B3                    ; 3561 +В ?
     PAGE                      ; 3562 УСМ ?
     ADD.H [A2]                ; 3563 +С(А) ?
-    CALL save_b4_then_add_b4  ; 3564 ПВ ?
+    CALL classify_hex_digit   ; 3564 ПВ ?
     ADD B3                    ; 3566 +В ?
     PAGE                      ; 3567 УСМ ?
     ADD.L [A2]                ; 3568 +М(А) ?
-    CALL save_b4_then_add_b4  ; 3569 ПВ ?
+    CALL classify_hex_digit   ; 3569 ПВ ?
     ADD B5                    ; 356B +В ?
     SUBK.ST 1                 ; 356C −К↑ ?
     SUB B5                    ; 356D −В ?
-    BW2 call                  ; 356E УП2 ?
+    BW2 fetch_previous_format_byte ; 356E УП2 ?
     ADD A2                    ; 3570 +А ?
     SUBK.ST 1                 ; 3571 −К↑ ?
     BW2 resume_select_page_from_b3 ; 3572 УП2 ?
@@ -348,7 +348,7 @@ resume_select_page_from_b3:
 repeat_previous_byte_across_banks:
     CALL previous_byte_across_banks ; 3578 ПВ ?
     SUB A5                    ; 357A −А ?
-    BW2 call                  ; 357B УП2 ?
+    BW2 fetch_previous_format_byte ; 357B УП2 ?
     ADD A5                    ; 357D +А ?
 
 initialize_field_padding:
@@ -356,7 +356,7 @@ initialize_field_padding:
     ST B5                     ; 357F ↑В ?
     CALL adjust_format_and_increment_b2 ; 3580 ПВ ?
 
-call:
+fetch_previous_format_byte:
     CALL previous_byte_across_banks ; 3582 ПВ ?
 
 repeat_format_previous_byte_across_banks:
@@ -372,45 +372,45 @@ store_format_field:
     BW1 repeat_previous_byte_across_banks ; 358D УП1
     ADD A5                    ; 358F +А
     XORI $2A                  ; 3590 ДС
-    BW1 .addk_1               ; 3592 УП1
+    BW1 .save_field_count     ; 3592 УП1
     ADD A5                    ; 3594 +А
     XORI $1C                  ; 3595 ДС
-    BW1 .sub_bf               ; 3597 УП1
+    BW1 .check_field_count    ; 3597 УП1
     ADD A5                    ; 3599 +А
     ST A4                     ; 359A ↑А
     JMP .previous_byte_across_banks ; 359B БП
 
-.addk_1:
+.save_field_count:
     ADDK 1                    ; 359D +К
     ST BF                     ; 359E ↑В
     ADD A4                    ; 359F +А
     ST B4                     ; 35A0 ↑В
     JMP .previous_byte_across_banks ; 35A1 БП
 
-.sub_bf:
+.check_field_count:
     SUB BF                    ; 35A3 −В
-    BW2 .sub_a4               ; 35A4 УП2
+    BW2 .check_field_width    ; 35A4 УП2
     CALL test_b3_bit_six      ; 35A6 ПВ
-    BW1 .sub_b4               ; 35A8 УП1
+    BW1 .check_remaining_width ; 35A8 УП1
     ADD B4                    ; 35AA +В
     SUBK 1                    ; 35AB −К
     ST [format_field]         ; 35AC ↑Я
     BW2 .reduce_field         ; 35AE УП2
 
-.sub_a4:
+.check_field_width:
     SUB A4                    ; 35B0 −А ?
     BW2 repeat_format_previous_byte_across_banks ; 35B1 УП2 ?
     CALL test_b3_bit_six      ; 35B3 ПВ ?
-    BW1 .add_a4               ; 35B5 УП1 ?
+    BW1 .compare_width        ; 35B5 УП1 ?
     SUB BF                    ; 35B7 −В ?
-    BW2 .subk_1               ; 35B8 УП2 ?
+    BW2 .reduce_field_width   ; 35B8 УП2 ?
     JMP .load_a4_into_b5      ; 35BA БП ?
 
-.subk_1:
+.reduce_field_width:
     SUBK 1                    ; 35BC −К ?
     JMP .load_a4_into_b5      ; 35BD БП ?
 
-.add_a4:
+.compare_width:
     ADD A4                    ; 35BF +А ?
     SUBK 1                    ; 35C0 −К ?
     SUB B2                    ; 35C1 −В ?
@@ -437,20 +437,20 @@ store_format_field:
     CALL translation_store_high_a4 ; 35D4 ПВ
     CALL format_previous_byte_across_banks ; 35D6 ПВ
 
-.sub_b4:
+.check_remaining_width:
     SUB B4                    ; 35D8 −В
-    BW2 .sub                  ; 35D9 УП2
+    BW2 .check_width          ; 35D9 УП2
     ADD B2                    ; 35DB +В
     SUB B4                    ; 35DC −В
     ST BF                     ; 35DD ↑В
-    BW2 .add_b4               ; 35DE УП2
+    BW2 .adjust_field_bound   ; 35DE УП2
     SUB BF                    ; 35E0 −В
     SUBK 1                    ; 35E1 −К
     ST [format_field]         ; 35E2 ↑Я
     CALL decrement_format_field ; 35E4 ПВ
-    JMP .add_b2               ; 35E6 БП
+    JMP .combine_widths       ; 35E6 БП
 
-.add_b4:
+.adjust_field_bound:
     ADD B4                    ; 35E8 +В ?
     SUBK 1                    ; 35E9 −К ?
     ST B2                     ; 35EA ↑В ?
@@ -465,11 +465,11 @@ store_format_field:
     CALL store_format_and_adjust_b2 ; 35F2 ПВ
     CALL format_previous_byte_across_banks ; 35F4 ПВ
 
-.sub:
+.check_width:
     SUB A4                    ; 35F6 −А ?
     BW2 repeat_format_previous_byte_across_banks ; 35F7 УП2 ?
 
-.add_b2:
+.combine_widths:
     ADD B2                    ; 35F9 +В
 
 .save_combined_width:

@@ -133,3 +133,12 @@
 .reg source_character, BF
 .reg literal_exponent, BC
 .equ error_token, $DE
+
+; The execution path increments and decrements $45 and folds it into $44.
+; The stacked-code and device paths use the same physical cell.
+.equ execution_count, $45
+.equ run_digits, 6
+.equ double_run_digits, 12
+.equ editor_diagnostic_base, $13
+.equ poll_diagnostic_base, $15
+.equ selector_diagnostic_base, $2A

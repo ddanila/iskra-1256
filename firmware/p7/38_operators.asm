@@ -69,14 +69,14 @@ begin_copy_a7_low_to_saved_start:
 compare_operator_flag_with_1:
     ADD [operator_flag]       ; 385B +Я
     SUBK 1                    ; 385D −К
-    BNW1 .st_bf               ; 385E УП0
+    BNW1 .save_comparison     ; 385E УП0
     CALL skip_square_tokens   ; 3860 ПВ
 
-.st_bf:
+.save_comparison:
     ST BF                     ; 3862 ↑В
     RET                       ; 3863 ВВ
 
-operators_add_1:
+bias_operator_selector:
     ADDK 1                    ; 3864 +К
 
 ; observed · 9+3 enters here, also reached during editing
@@ -162,7 +162,7 @@ move_workspace_bytes:
     ADD BE                    ; 38AC +В ?
     SUB BD                    ; 38AD −В ?
     ORI $00                   ; 38AE ∨ ?
-    BW1 resume_add_a0         ; 38B0 УП1 ?
+    BW1 restore_operator_cursor ; 38B0 УП1 ?
 
 .retreat_destination:
     ADD A0                    ; 38B2 +А ?
@@ -179,7 +179,7 @@ move_workspace_bytes:
     SUBK.ST 1                 ; 38BE −К↑ ?
     JMP .copy_between_pages   ; 38BF БП ?
 
-resume_add_a0:
+restore_operator_cursor:
     ADD A0                    ; 38C1 +А ?
     ST A7                     ; 38C2 ↑А ?
     ADD [$39]                 ; 38C3 +Я ?

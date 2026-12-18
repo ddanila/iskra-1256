@@ -5,7 +5,7 @@
 ; Focus · Decimal workspace · Follow A0 and A1 through the byte transfer loop.
 .org $1000
 
-repeat_add_a0:
+retreat_source_and_copy:
     ADD A0                    ; 1000 +А
     SUBK.ST 1                 ; 1001 −К↑
 
@@ -16,7 +16,7 @@ load_via_a0_into_via_a1:
     SUBK.ST 1                 ; 1005 −К↑
     ADD A0                    ; 1006 +А
     ANDI $07                  ; 1007 ∧
-    BNW1 repeat_add_a0        ; 1009 УП0
+    BNW1 retreat_source_and_copy ; 1009 УП0
     RET                       ; 100B ВВ
 
 decimal_exchange_decimal_bytes:
@@ -133,7 +133,7 @@ decimal_sequence:
     SUBK.ST 1                 ; 108A −К↑
     BNW1 .begin_digit_clear   ; 108B УП0
     SUB B2                    ; 108D −В
-    BW2 .subk_1               ; 108E УП2
+    BW2 .reduce_digit_bias    ; 108E УП2
     JMP .store_high_quotient_digit ; 1090 БП
 
 .begin_digit_clear:
@@ -141,7 +141,7 @@ decimal_sequence:
     CALL fill_digit_group     ; 1094 ПВ ?
     ADD B2                    ; 1096 +В ?
 
-.subk_1:
+.reduce_digit_bias:
     SUBK 1                    ; 1097 −К
 
 .calculate_digit_span:
@@ -452,7 +452,7 @@ check_return_stack_limit:
     ST A0                     ; 11B9 ↑А
     ADD A0                    ; 11BA +А
     XORI $F0                  ; 11BB ДС
-    BW1 .call                 ; 11BD УП1
+    BW1 .save_offset          ; 11BD УП1
     PAGE                      ; 11BF УСМ
     ADD [A0]                  ; 11C0 +(А)
     ST BE                     ; 11C1 ↑В
@@ -490,7 +490,7 @@ check_return_stack_limit:
     ST [return_stack_cursor]  ; 11E5 ↑Я
     CALL add_three_to_input_mode ; 11E7 ПВ
 
-.call:
+.save_offset:
     CALL save_input_offset    ; 11E9 ПВ
 
 .retreat_saved_offset:
@@ -723,7 +723,7 @@ compare_a5_with_32_and_test_w1:
 
 ; Dispatch $129E index $03
 adjust_cursor_before_decimal:
-    CALL previous_program_byte_then_add_a7 ; 12B6 ПВ
+    CALL retreat_by_program_byte ; 12B6 ПВ
     JMP decimal_previous_program_byte ; 12B8 БП
 
 ; Dispatch $128A index $04
@@ -740,8 +740,8 @@ return_to_caller:
 
 begin_bias_cursor_by_minus_one:
     CALL bias_cursor_by_minus_one ; 12D8 ПВ
-    CALL previous_program_byte_then_add_a7 ; 12DA ПВ
-    CALL previous_program_byte_then_add_a7 ; 12DC ПВ
+    CALL retreat_by_program_byte ; 12DA ПВ
+    CALL retreat_by_program_byte ; 12DC ПВ
     ST A5                     ; 12DE ↑А
     ADDK.ST 2                 ; 12DF +К↑
     CALL retreat_cursor_by_byte_count ; 12E0 ПВ

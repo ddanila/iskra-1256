@@ -12,7 +12,7 @@ REVIEW = Path(__file__).resolve().parents[1] / "firmware/naming-review.json"
 RAW = re.compile(
     r"(?:^|_)(?:add|addi|addk|sub|subk|andi|ori|xori|st|xor)"
     r"(?:_[hl])?_(?:via_)?(?:[0-9a-f]{1,2})$"
-    r"|(?:^|_)(?:invoke|case)_|^(?:sub|call|loc|branch)_[0-9a-f]{4}$"
+    r"|^(?:add|call|sub|st)$|(?:^|_)(?:invoke|case)_|^(?:sub|call|loc|branch)_[0-9a-f]{4}$"
 )
 
 
@@ -57,15 +57,16 @@ def check_inventory(image, names):
     pending = check_literals(names, manifest["literal"])
     screened = {int(k, 16) for k in manifest["screened"].split()}
     changed = {int(k, 16) for k in manifest["changed"].split()}
-    if not (screened | changed) <= names.keys():
+    expanded = {int(k, 16) for k in manifest["expanded"].split()}
+    if not (screened | changed | expanded) <= names.keys():
         raise ValueError("reviewed label disappeared")
-    return screened, changed, pending
+    return screened, changed, pending, expanded
 
 
 def audit(index):
     image = index["image"]
     names = index["names"]
-    screened, changed, pending = check_inventory(image, names)
+    screened, changed, pending, expanded = check_inventory(image, names)
     records = index["records"]
     if image == "p7":
         verify_messages({pc: r["invocations"] for pc, r in records.items()})
@@ -80,6 +81,7 @@ def audit(index):
                 "line",
                 "screened",
                 "renamed",
+                "second_pass",
                 "literal",
                 "review",
                 "hits",
@@ -104,6 +106,7 @@ def audit(index):
                     line,
                     pc in screened,
                     pc in changed,
+                    pc in expanded,
                     pc in pending,
                     rec["review"],
                     sum(hits.values()),
@@ -116,6 +119,7 @@ def audit(index):
     stats = {
         "screened": len(screened),
         "renamed": len(changed),
+        "secondPass": len(expanded),
         "screenedRenamed": len(screened & changed),
         "literal": pending,
     }
