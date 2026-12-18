@@ -155,3 +155,6 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | П7 exponent −64 and negative zero | Obtain valid stored bytes through native operations. The trainer's signed zero cannot be assumed on П7. |
 | Shared math selector sequences | Separate normalization and argument reduction from approximation steps before assigning coefficient or convergence roles. |
 | 9 cubed | Trace how the trainer bypasses the packed selectors that П7 reads 152 times. |
+| П7 completion message at $1A45 | Find a keyboard path with A3.H nonzero, A4.L equal to one and B4 nonzero at $1827. Watch for the untaken successor $182A and reads of $0507–0509. |
+| П7 dispatch over the operand at $37C9 | Replay p7-318 with nearby selectors and compare the cassette state. Establish whether the overlapping slot is intentional. |
+| Remaining trainer entries | Trace the eight candidates and the predecessor conditions in the [byte audit](firmware-audit.md). Keep $0808 as a split operand. |

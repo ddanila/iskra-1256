@@ -2,6 +2,9 @@
 
 Hardware reconstruction for Danila’s Archive of Computing.
 
+[Explore firmware execution coverage](docs/firmware-audit.md) for both
+images, including the recovered ВЫПОЛНЕН path and FORTRAN format loops.
+
 **The functional emulator cold-boots to a keyboard prompt and runs
 unmodified programs from the manual.** After `make sources`, try
 `make demo` for Figures 31 and 32 or `make play` for the console.

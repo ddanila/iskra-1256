@@ -77,7 +77,9 @@ falling into `set_short_message_length`, which adds another 7. Both paths
 store through the local role of A4, `message_length`. ОСТАНОВ skips the
 17 characters of the free-memory message before adding the shared
 18-byte prefix. The call audit checks all six caller and result combinations.
-The bytes at $1A3A and $1A45 suggest further messages, but no session enters them.
+The [byte audit](../docs/firmware-audit.md) adds a separate F01 witness.
+It enters $1A3A, copies ВЫПОЛНЕН from $050A and displays it. The proposed
+НЕ ВЫПОЛНЕН path through $1A45 still lacks an execution witness.
 
 In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L65)
 and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
@@ -88,7 +90,10 @@ Read [the recovered paths](reading-guide.md#follow-the-newly-recovered-paths)
 for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
-images still contain 1,081 and 1,079 unclassified bytes respectively.
+images then contained 1,081 and 1,079 unclassified bytes respectively.
+The subsequent audit reduces these counts to 935 and 973. See
+[the byte-level results](../docs/firmware-audit.md) for role overlaps,
+the 153 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 

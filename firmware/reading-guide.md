@@ -246,7 +246,7 @@ The 604 sessions include the original trainer baseline. The 160 new
 call and dispatch entries bring the trainer total to 855. Of these, 847
 executed. The [coverage report](../docs/trainer-coverage.md) describes the
 eight exceptions. The 1,740 unseen bytes in that report include statically
-interpreted material. Only 1,079 trainer bytes remain marked unclassified.
+interpreted material. At this stage 1,079 trainer bytes remained unclassified.
 
 ## Original baseline review
 
@@ -272,7 +272,9 @@ Run [the firmware report](README.md#reproduce-the-review) to recreate the
 per-image files under `build/semantic/`. Use `entries.csv` for the first visit,
 `review.csv` for open purposes, `ram.csv` for physical sites and value ranges,
 and `regions.csv` for contiguous data, holes, interior readers and the next
-check. The current 491 unclassified ranges include 223 in П7 and 268 in the trainer.
+check. The 491 ranges in that review included 223 in П7 and 268 in the trainer.
+The [later byte audit](../docs/firmware-audit.md) records new evidence
+independently so these historical workloads can still be compared.
 The [source checks](../tools/firmware_evidence.py) list each remaining literal
 operand with its review reason. See [open questions](../docs/open-questions.md)
 for experiments that could change these interpretations.
