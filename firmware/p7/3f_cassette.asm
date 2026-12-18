@@ -20,7 +20,7 @@ read_program_image:
     CALL store_adjusted_bc_in_a7 ; 3F12 ПВ
     ADDK 1                    ; 3F14 +К
     BNW1 resume_at_workspace_offset ; 3F15 УП0
-    CALL load_line_and_workspace_offset ; 3F17 ПВ ?
+    CALL restore_media_workspace ; 3F17 ПВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
 save_loaded_program_position:
@@ -77,7 +77,7 @@ advance_tape_input:
 
 restart_after_tape_input:
     BANK                      ; 3F57 УСП
-    CALL initialize_program_and_prompt ; 3F58 ПВ
+    CALL start_next_numbered_line ; 3F58 ПВ
 
 read_load_parameters:
     CALL begin_previous_byte_across_banks ; 3F5A ПВ ?
@@ -132,7 +132,7 @@ check_tape_output_bounds:
     ADD A1                    ; 3F98 +А
     ST [workspace_offset]     ; 3F99 ↑Я
     BANK                      ; 3F9B УСП
-    CALL program_add_position_low ; 3F9C ПВ
+    CALL restore_cursor_for_scan ; 3F9C ПВ
     ADD [$31]                 ; 3F9E +Я
     XORI $01                  ; 3FA0 ДС
     BW1 write_workspace_record ; 3FA2 УП1
@@ -160,7 +160,7 @@ write_program_records:
 .finish_record_stream:
     SUBK 1                    ; 3FC0 −К
     ST A1                     ; 3FC1 ↑А
-    CALL grammar_add_05       ; 3FC2 ПВ
+    CALL write_editor_code_1c ; 3FC2 ПВ
     CALL select_tape_write_then_copy_tail ; 3FC4 ПВ
 
 finish_tape_transfer:

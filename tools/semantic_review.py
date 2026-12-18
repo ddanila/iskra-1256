@@ -29,6 +29,12 @@ PLACEHOLDER = re.compile(
 )
 CONTRACTS = {
     "p7": {
+        0x052A: "ЛИСТ from $1A1D, ACC zero → A4 = 17. Fall through $052E after adding ten.",
+        0x052E: "ОСТАНОВ and ОШИБКА enter directly with zero → A4 = 7. ЛИСТ shares the final seven.",
+        0x0532: "ОСТАНОВ → B4 = $23. Skip the 17 characters of the ЛИСТ message before the shared offset.",
+        0x0534: "ЛИСТ from $1A1F, ACC zero → B4 = $12. Offsets count from $0500.",
+        0x0539: "ACC → B4. From $0730, zero selects ОШИБКА at $0500.",
+        0x32CB: "With ACC zero the shared tape delay entries yield 255, 45, 40 or 27 counts. Duration unverified.",
         0x0375: "ACC zero and B4 offset → A5 receives the next expansion byte. $04AF then decrements B5.",
         0x2C26: "Store B5 through BD:A7 and retreat. With 4 KiB, $0FFE distinguishes + ($14), − ($15), × ($16) and / ($17).",
         0x2C95: "A5 supplies a character. A double quote terminates the copy. Follow the ИСКРА bytes at $2C9F.",
@@ -49,6 +55,8 @@ CONTRACTS = {
         0x2A20: "Index = RAM[$37] − 14. Slots $2A27–$2A2D select tables by index. A0 supplies the offset.",
     },
     "trainer": {
+        0x0D4B: "After $0DA8, emit bits 8–6, 5–3 and 2–0 of editor_control:BA as octal digits.",
+        0x0D82: "Save the diagnostic in BA and select ERROR. With editor_control zero, $4D prints as 0115.",
         0x0B6F: "Token in ACC → length in ACC via ($B5 + token) modulo 256.",
         0x0BB2: "B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.",
         0x3E67: "Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.",

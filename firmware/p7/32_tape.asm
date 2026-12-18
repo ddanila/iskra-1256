@@ -5,7 +5,7 @@
 ; Focus · Tape commands · Compare the returned status before testing transfer flags.
 .org $3200
 
-invoke_compare_tape_status:
+check_tape_reply:
     CALL compare_tape_status  ; 3200 ПВ ?
     RET                       ; 3202 ВВ ?
 
@@ -23,12 +23,12 @@ check_tape_input:
     ADD B5                    ; 320C +В
     XORI $0C                  ; 320D ДС
     BW1 check_tape_ready      ; 320F УП1
-    JMP invoke_compare_tape_status ; 3211 БП ?
+    JMP check_tape_reply      ; 3211 БП ?
     .byte $D0, $D0            ; 3213 unclassified
 
 ; Static candidate | writes $18,$19,$1C
 ; Static call candidate. Bank selection and return path need a trace.
-tape_add_1:
+send_tape_read_preamble:
     ADDK 1                    ; 3215 +К ?
     ST.H A0                   ; 3216 ↑СА ?
     ADDI $0D                  ; 3217 +С ?
@@ -36,7 +36,7 @@ tape_add_1:
     ADD B5                    ; 321A +В ?
     ST BF                     ; 321B ↑В ?
     CALL send_tape_control_byte ; 321C ПВ ?
-    CALL tape_add_05          ; 321E ПВ ?
+    CALL wait_extended_tape_interval ; 321E ПВ ?
     ADDI $0C                  ; 3220 +С ?
     IO                        ; 3222 Вызов ?
     ST.L A0                   ; 3223 ↑МА ?
@@ -56,7 +56,7 @@ tape_read_c:
     ADDI $0C                  ; 3232 +С
     ST BF                     ; 3234 ↑В
     CALL send_tape_control_byte ; 3235 ПВ
-    CALL add_1b_into_a0       ; 3237 ПВ
+    CALL wait_short_tape_interval ; 3237 ПВ
     ST.L A0                   ; 3239 ↑МА
     ADD B5                    ; 323A +В
     IO                        ; 323B Вызов
@@ -99,7 +99,7 @@ tape_read_d:
     CALL accept_tape_reply    ; 3264 ПВ
     ADD.H A0                  ; 3266 +СА
     DISPATCH $32              ; 3267 ПК
-    .byte lo(begin_add_1b_into_a0) ; 3269 dispatch offset
+    .byte lo(send_control_after_delay) ; 3269 dispatch offset
     .byte lo(dispatch_tape_input_phase) ; 326A dispatch offset
 
 ; observed · Use the high nibble of A1 to select a read phase
@@ -115,20 +115,20 @@ store_tape_data_byte:
     ADD.H A4                  ; 3272 +СА
     DISPATCH $32              ; 3273 ПК
     .byte lo(read_next_tape_block) ; 3275 dispatch offset
-    .byte lo(mark_and_read_tape_block) ; 3276 dispatch offset
+    .byte lo(continue_block_read) ; 3276 dispatch offset
 
 ; Dispatch $3273 index $01
-mark_and_read_tape_block:
+continue_block_read:
     ADDK 1                    ; 3277 +К
     ST.H A1                   ; 3278 ↑СА
     JMP read_next_tape_block  ; 3279 БП
 
-begin_add_1b_into_a0:
-    CALL add_1b_into_a0       ; 327B ПВ
+send_control_after_delay:
+    CALL wait_short_tape_interval ; 327B ПВ
     ADDI $08                  ; 327D +С
     ST BF                     ; 327F ↑В
     CALL send_tape_control_byte ; 3280 ПВ
-    CALL tape_add_0d          ; 3282 ПВ
+    CALL wait_medium_tape_interval ; 3282 ПВ
     RET                       ; 3284 ВВ
 
 ; observed · Read A5 via XCHG and dispatch on the status nibble
@@ -185,25 +185,28 @@ check_tape_ready:
     XCHG                      ; 32C1 Обмен
     ANDI $0D                  ; 32C2 ∧
     XORI $09                  ; 32C4 ДС
-    BNW1 .st_l_a0             ; 32C6 УП0
+    BNW1 .return_status       ; 32C6 УП0
     ADDK 1                    ; 32C8 +К
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 32C9 ↑МА
     RET                       ; 32CA ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-tape_add_b9:
+; inferred · With ACC zero the cumulative delay count is $FF. The shorter entries share this tail.
+wait_longest_tape_interval:
     ADDI $B9                  ; 32CB +С ?
     ADDI $19                  ; 32CD +С ?
 
-tape_add_05:
+; observed · With ACC zero add 5 + 13 + 27 before entering the cassette delay loop.
+wait_extended_tape_interval:
     ADDI $05                  ; 32CF +С
 
-tape_add_0d:
+; observed · With ACC zero the shared tail starts the delay counter at 40.
+wait_medium_tape_interval:
     ADDI $0D                  ; 32D1 +С
 
-add_1b_into_a0:
+; observed · Add 27 to ACC for the shortest entry. Initialize A0 and BE for the nested countdown.
+wait_short_tape_interval:
     ADDI $1B                  ; 32D3 +С
     ST A0                     ; 32D5 ↑А
     ST BE                     ; 32D6 ↑В
@@ -212,14 +215,14 @@ add_1b_into_a0:
 count_tape_delay:
     ADD A0                    ; 32D7 +А
     SUBK.ST 1                 ; 32D8 −К↑
-    BW2 .add_be               ; 32D9 УП2
+    BW2 .advance_inner_timer  ; 32D9 УП2
     RET                       ; 32DB ВВ
 
-.add_be:
+.advance_inner_timer:
     ADD BE                    ; 32DC +В
     ADDK.ST 2                 ; 32DD +К↑
     BW2 count_tape_delay      ; 32DE УП2
-    JMP .add_be               ; 32E0 БП
+    JMP .advance_inner_timer  ; 32E0 БП
 
 begin_tape_store_low_a0:
     CALL tape_store_low_a0    ; 32E2 ПВ ?
@@ -356,10 +359,10 @@ select_tape_command_nine:
 
 ; Dispatch $3371 index $01
 send_tape_control_five:
-    CALL tape_add_05          ; 337A ПВ
+    CALL wait_extended_tape_interval ; 337A ПВ
     ST BF                     ; 337C ↑В
     CALL send_tape_control_byte ; 337D ПВ
-    CALL tape_add_0d          ; 337F ПВ
+    CALL wait_medium_tape_interval ; 337F ПВ
     RET                       ; 3381 ВВ
     .byte $12, $BF, $90, $30, $33, $E5, $89, $6F ; 3382 unclassified
     .byte $D4, $2F, $60       ; 338A unclassified
@@ -389,10 +392,10 @@ test_tape_bit_four:
     XCHG                      ; 33A1 Обмен
     ANDI $10                  ; 33A2 ∧
     XORI $10                  ; 33A4 ДС
-    BNW1 .st_l_a0             ; 33A6 УП0
+    BNW1 .return_status       ; 33A6 УП0
     ADDK 1                    ; 33A8 +К ?
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 33A9 ↑МА
     RET                       ; 33AA ВВ
 
@@ -402,10 +405,10 @@ compare_tape_status:
     XCHG                      ; 33AD Обмен ?
     ANDI $0B                  ; 33AE ∧ ?
     XORI $09                  ; 33B0 ДС ?
-    BNW1 .st_l_a0             ; 33B2 УП0 ?
+    BNW1 .return_status       ; 33B2 УП0 ?
     ADDK 1                    ; 33B4 +К ?
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 33B5 ↑МА ?
     RET                       ; 33B6 ВВ ?
 
@@ -416,10 +419,10 @@ test_tape_flags:
     ANDI $42                  ; 33BA ∧
     PAGE                      ; 33BC УСМ
     PAGE                      ; 33BD УСМ
-    BW1 .st_l_a0              ; 33BE УП1
+    BW1 .return_status        ; 33BE УП1
     ADDK 1                    ; 33C0 +К ?
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 33C1 ↑МА
     RET                       ; 33C2 ВВ
 
@@ -429,10 +432,10 @@ test_tape_bit_zero:
     XCHG                      ; 33C5 Обмен
     ANDI $01                  ; 33C6 ∧
     XORI $01                  ; 33C8 ДС
-    BNW1 .st_l_a0             ; 33CA УП0
+    BNW1 .return_status       ; 33CA УП0
     ADDK 1                    ; 33CC +К
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 33CD ↑МА
     RET                       ; 33CE ВВ
 
@@ -442,10 +445,10 @@ test_tape_bit_three:
     XCHG                      ; 33D1 Обмен
     ANDI $08                  ; 33D2 ∧
     XORI $08                  ; 33D4 ДС
-    BNW1 .st_l_a0             ; 33D6 УП0
+    BNW1 .return_status       ; 33D6 УП0
     ADDK 1                    ; 33D8 +К ?
 
-.st_l_a0:
+.return_status:
     ST.L A0                   ; 33D9 ↑МА
     RET                       ; 33DA ВВ
     .byte $23, $0F, $CF, $3B  ; 33DB unclassified
@@ -465,7 +468,7 @@ signal_tape_error:
     IO                        ; 33E7 Вызов ?
     BANK                      ; 33E8 УСП ?
     CALL report_device_failure ; 33E9 ПВ ?
-    CALL tape_add_1           ; 33EB ПВ ?
+    CALL send_tape_read_preamble ; 33EB ПВ ?
     RET                       ; 33ED ВВ ?
     .byte $10, $50, $3B       ; 33EE unclassified
 

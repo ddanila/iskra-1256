@@ -488,6 +488,12 @@ def validate(rows):
         ):
             raise ValueError(("arithmetic", r["id"]))
         for e in ("fast", "edge"):
+            for event in r[e].get("trace", []):
+                fields = event.split()
+                if fields[2] == "0059" and "ERROR" in r[e]["out"]:
+                    value = int(fields[4], 16)
+                    if f"!{value:04o} ERROR" not in r[e]["out"]:
+                        raise ValueError(("octal diagnostic", r["id"], e, event))
             for line in r[e]["uses"]:
                 _, src, pc, a, b, _prior, _c4, c8, w1, w2, nxt, gap = line.split()
                 if (r["image"], src, pc, b, gap) != (

@@ -22,7 +22,7 @@ question_prompt:
     RET                       ; 1A0F ВВ
 
 ; observed · Stage ОСТАНОВ at offset $23, then prepare the editor position.
-display_stop_message:
+prepare_stop_message:
     CALL blank_and_back_up_editor ; 1A10 ПВ
     CALL set_short_message_length ; 1A12 ПВ
     CALL select_stop_message  ; 1A14 ПВ
@@ -201,7 +201,7 @@ load_b0_into_saved_start:
     ADDK.ST 4                 ; 1ADC +К↑
     RET                       ; 1ADD ВВ
 
-previous_program_byte_then_sub_h_a0:
+fetch_and_check_string_length:
     CALL previous_program_byte ; 1ADE ПВ
     SUB.H A0                  ; 1AE0 −СА
     BW1 .add_a5               ; 1AE1 УП1
@@ -218,13 +218,13 @@ previous_program_byte_then_sub_h_a0:
 .restore_b3:
     ADD [saved_prompt_b3]     ; 1AF0 +Я
     ST B3                     ; 1AF2 ↑В
-    JMP .sub_a6               ; 1AF3 БП
+    JMP .check_length         ; 1AF3 БП
 
 .add_a5:
     ADD A5                    ; 1AF5 +А
     ST A1                     ; 1AF6 ↑А
 
-.sub_a6:
+.check_length:
     SUB A6                    ; 1AF7 −А
     BW2 .done                 ; 1AF8 УП2
     SUB A1                    ; 1AFA −А
@@ -253,7 +253,7 @@ set_bits_08_in_a1:
     ST A1                     ; 1B08 ↑А
     ST A0                     ; 1B09 ↑А
 
-.add_via_a1:
+.swap_bytes:
     ADD [A1]                  ; 1B0A +(А)
     ST A2                     ; 1B0B ↑А
     ADD [A0]                  ; 1B0C +(А)
@@ -264,7 +264,7 @@ set_bits_08_in_a1:
     ADDK.ST 1                 ; 1B11 +К↑
     ADD A1                    ; 1B12 +А
     ADDK.ST 1                 ; 1B13 +К↑
-    BNW1 .add_via_a1          ; 1B14 УП0
+    BNW1 .swap_bytes          ; 1B14 УП0
     RET                       ; 1B16 ВВ
 
 test_a4_w2:
@@ -304,7 +304,7 @@ test_a5_low:
 .ori_0a:
     ORI $0A                   ; 1B3C ∨
     ADD.L A5                  ; 1B3E +МА
-    BW1 invoke_scientific_add_low_a5 ; 1B3F УП1
+    BW1 decode_math_digit_across_banks ; 1B3F УП1
     ADD.L A5                  ; 1B41 +МА
     ST.L A3                   ; 1B42 ↑МА
     ADD.L A5                  ; 1B43 +МА
@@ -340,21 +340,21 @@ test_a4_high:
     BW1 .use_digit_mode       ; 1B5E УП1
     ADD [format_symbol]       ; 1B60 +Я ?
     ANDI $FF                  ; 1B62 ∧ ?
-    BW1 resume_ori_c8         ; 1B64 УП1 ?
+    BW1 select_alternate_statement_mode ; 1B64 УП1 ?
     ADD B3                    ; 1B66 +В ?
     XORI $80                  ; 1B67 ДС ?
     ST B3                     ; 1B69 ↑В ?
-    JMP resume_ori_c8         ; 1B6A БП ?
+    JMP select_alternate_statement_mode ; 1B6A БП ?
 
 .use_digit_mode:
     ADD [digit_mode]          ; 1B6C +Я
     ANDI $FF                  ; 1B6E ∧
-    BW1 repeat_ori_c0         ; 1B70 УП1
+    BW1 set_statement_mode_flags ; 1B70 УП1
     ADD B2                    ; 1B72 +В
     XORI $80                  ; 1B73 ДС
-    JMP resume_st_b2          ; 1B75 БП
+    JMP resume_store_adjusted_exponent ; 1B75 БП
 
-repeat_ori_c0:
+set_statement_mode_flags:
     ORI $C0                   ; 1B77 ∨
     CALL store_statement_flags ; 1B79 ПВ
 
@@ -366,7 +366,7 @@ clear_sign_if_a4_nonzero:
     ANDI magnitude_mask       ; 1B7F ∧ ?
     ST B3                     ; 1B81 ↑В ?
 
-resume_ori_c8:
+select_alternate_statement_mode:
     ORI $C8                   ; 1B82 ∨ ?
     CALL store_statement_flags ; 1B84 ПВ ?
 
@@ -374,9 +374,9 @@ resume_add_b2:
     ADD B2                    ; 1B86 +В
     ANDI magnitude_mask       ; 1B87 ∧
 
-resume_st_b2:
+resume_store_adjusted_exponent:
     ST B2                     ; 1B89 ↑В
-    JMP repeat_ori_c0         ; 1B8A БП
+    JMP set_statement_mode_flags ; 1B8A БП
 
 editor_add_high_a5_then_add_b4:
     CALL decode_index_by_high_nibble ; 1B8C ПВ
@@ -471,7 +471,7 @@ begin_derive_operand_index:
 
 ; Dispatch $152A index $02
 prepare_device_dispatch:
-    CALL interpreter_add_06   ; 1BE6 ПВ
+    CALL bias_argument_digit  ; 1BE6 ПВ
 
 begin_dispatch_device_operation:
     CALL dispatch_device_operation ; 1BE8 ПВ
@@ -485,9 +485,9 @@ begin_test_a3_high_against_01:
 reject_parenthesis_limit:
     CALL report_parenthesis_limit ; 1BEE ПВ ?
 
-invoke_scientific_add_low_a5:
+decode_math_digit_across_banks:
     BANK                      ; 1BF0 УСП
-    CALL scientific_add_low_a5 ; 1BF1 ПВ
+    CALL lookup_adjusted_math_digit ; 1BF1 ПВ
 
 ; observed · Read the program operand then copy the A0 index
 fetch_operand_and_copy_index:
@@ -519,7 +519,7 @@ extract_sign:
     ST A0                     ; 1C03 ↑А
     SUB B3                    ; 1C04 −В
 
-prompts_math_add_b3:
+combine_operand_signs:
     ADD B3                    ; 1C05 +В
     ANDI sign_bit             ; 1C06 ∧
 
@@ -625,7 +625,7 @@ resume_compare_line_position:
 
 begin_mask_a2_with_f8:
     CALL mask_a2_with_f8      ; 1C73 ПВ
-    CALL decimal_add_high_a2  ; 1C75 ПВ
+    CALL emit_high_digit_as_text ; 1C75 ПВ
     ADD.L A2                  ; 1C77 +МА
     CALL process_table_character_with_20 ; 1C78 ПВ
     RET                       ; 1C7A ВВ
@@ -651,14 +651,14 @@ save_target_a0:
     CALL decode_string_index  ; 1C94 ПВ
     ADD A2                    ; 1C96 +А
     ST [saved_target_a2]      ; 1C97 ↑Я
-    CALL previous_program_byte_then_sub_h_a0 ; 1C99 ПВ
+    CALL fetch_and_check_string_length ; 1C99 ПВ
     ADD A1                    ; 1C9B +А
     ST A4                     ; 1C9C ↑А
     ADD [saved_inner_a0]      ; 1C9D +Я
     ST A0                     ; 1C9F ↑А
     ADD.L A0                  ; 1CA0 +МА
     ST.H A0                   ; 1CA1 ↑СА
-    CALL previous_program_byte_then_sub_h_a0 ; 1CA2 ПВ
+    CALL fetch_and_check_string_length ; 1CA2 ПВ
     SUB A4                    ; 1CA4 −А
     BW2 .add_a1               ; 1CA5 УП2
     SUB A1                    ; 1CA7 −А
@@ -733,7 +733,7 @@ resume_begin_copy_b3_and_reset_index:
     ST A5                     ; 1CEF ↑А
     SUB A4                    ; 1CF0 −А
     BW2 .sub_h_a5             ; 1CF1 УП2
-    CALL prompts_math_add_high_a3 ; 1CF3 ПВ
+    CALL check_direct_mode    ; 1CF3 ПВ
 
 .sub_h_a5:
     SUB.H A5                  ; 1CF5 −СА
@@ -749,7 +749,7 @@ reject_label_range:
 ; Focus · Decimal adjustment · Track the high-digit decrement through the loop.
 .org $1D00
 
-repeat_ori_64:
+add_hundred_to_index:
     ORI $64                   ; 1D00 ∨
     ADD [A5]                  ; 1D02 +(А)
     ST [A5]                   ; 1D03 ↑(А)
@@ -760,7 +760,7 @@ decrement_high_digit:
     ADD.H A1                  ; 1D06 +СА
     SUBK 1                    ; 1D07 −К
     ST.H A1                   ; 1D08 ↑СА
-    BW1 repeat_ori_64         ; 1D09 УП1
+    BW1 add_hundred_to_index  ; 1D09 УП1
     ADD.L A1                  ; 1D0B +МА
     ST.H A1                   ; 1D0C ↑СА
     ADD A0                    ; 1D0D +А
@@ -772,7 +772,7 @@ add_index_and_check_overflow:
     ADD A1                    ; 1D11 +А
     ADD [A5]                  ; 1D12 +(А)
 
-repeat_st_via_a5:
+store_index_or_report_overflow:
     ST [A5]                   ; 1D13 ↑(А)
     BW2 fail_index_value_range ; 1D14 УП2
     CALL interpreter_store_b4 ; 1D16 ПВ
@@ -780,13 +780,13 @@ repeat_st_via_a5:
 ; Dispatch $1BDD index $00
 store_high_digit_indirectly:
     ADD.H A1                  ; 1D18 +СА
-    JMP repeat_st_via_a5      ; 1D19 БП
+    JMP store_index_or_report_overflow ; 1D19 БП
 
 ; observed · Read the preceding program byte for a direct subroutine
 fetch_subroutine_operand:
     CALL previous_program_byte ; 1D1B ПВ
 
-prompts_math_add_high_a3:
+check_direct_mode:
     ADD.H A3                  ; 1D1D +СА
     XORI $01                  ; 1D1E ДС
     BW1 reject_direct_mode_forbidden ; 1D20 УП1
@@ -839,7 +839,7 @@ prepare_power_selector:
     ADD BE                    ; 1D56 +В
     ST [saved_statement_be]   ; 1D57 ↑Я
     BANK                      ; 1D59 УСП
-    CALL scientific_add_low_a5 ; 1D5A ПВ
+    CALL lookup_adjusted_math_digit ; 1D5A ПВ
 
 ; observed · Dispatch to the arithmetic page using the low nibble of A1
 dispatch_by_operand:
@@ -860,17 +860,17 @@ test_a3_high_against_01:
     ADD [statement_flag]      ; 1D6B +Я
     BW1 begin_compare_statement_flag ; 1D6D УП1
     ADDK 1                    ; 1D6F +К
-    CALL store_be_and_clear_b4 ; 1D70 ПВ
+    CALL initialize_interpreter_field ; 1D70 ПВ
 
 prepare_target_save:
     CALL save_target_a0       ; 1D72 ПВ
-    JMP repeat_st_statement_flag ; 1D74 БП
+    JMP initialize_statement_index ; 1D74 БП
 
 ; Dispatch $14F2 index $05
-save_previous_byte_and_advance:
+read_statement_index:
     CALL decode_string_index  ; 1D76 ПВ
 
-repeat_st_statement_flag:
+initialize_statement_index:
     ST [statement_flag]       ; 1D78 ↑Я
     ADDK.ST 1                 ; 1D7A +К↑
     ST B4                     ; 1D7B ↑В
@@ -909,7 +909,7 @@ prepare_subroutine_operand:
     ST B3                     ; 1DA2 ↑В
     ADDK 1                    ; 1DA3 +К
     ST B5                     ; 1DA4 ↑В
-    JMP repeat_st_statement_flag ; 1DA5 БП
+    JMP initialize_statement_index ; 1DA5 БП
 
 st_statement_flag:
     ST [statement_flag]       ; 1DA7 ↑Я
@@ -945,7 +945,7 @@ prompts_math_previous_program_byte:
     ADD BD                    ; 1DC4 +В
     ST B3                     ; 1DC5 ↑В
     CALL retreat_cursor_by_byte_count ; 1DC6 ПВ
-    JMP repeat_st_statement_flag ; 1DC8 БП
+    JMP initialize_statement_index ; 1DC8 БП
 
 use_statement_default:
     ADD [statement_default]   ; 1DCA +Я
@@ -957,9 +957,9 @@ use_statement_default:
 
 .add_a7:
     ADD A7                    ; 1DD6 +А
-    CALL save_acc_and_page    ; 1DD7 ПВ
-    CALL add_1_into_editor_origin ; 1DD9 ПВ
-    CALL restore_page_and_acc ; 1DDB ПВ
+    CALL save_acc_and_cursor_page ; 1DD7 ПВ
+    CALL initialize_input_buffer ; 1DD9 ПВ
+    CALL restore_cursor_page_and_acc ; 1DDB ПВ
     ST A7                     ; 1DDD ↑А
     SUB B2                    ; 1DDE −В
     SUBK 1                    ; 1DDF −К
@@ -975,7 +975,7 @@ use_statement_default:
 
 ; Dispatch $14F2 index $02
 read_return_stack_operand:
-    CALL decimal_add_return_stack_cursor ; 1DEB ПВ
+    CALL check_return_stack_limit ; 1DEB ПВ
 
 ; Dispatch $14F2 index $03
 fetch_before_range_check:

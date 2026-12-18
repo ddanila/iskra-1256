@@ -10,7 +10,7 @@ arithmetic_set_bits_08_in_a1:
 
 ; observed · Probe 9*3
 multiply_path:
-    CALL prompts_math_add_b3  ; 1602 ПВ
+    CALL combine_operand_signs ; 1602 ПВ
     CALL inspect_leading_digit ; 1604 ПВ
     ADD B3                    ; 1606 +В
     ADD B2                    ; 1607 +В
@@ -30,7 +30,7 @@ multiply_path:
     SUB B1                    ; 161A −В
     ST A2                     ; 161B ↑А
 
-.add_a0:
+.exchange_low_digits:
     ADD A0                    ; 161C +А
     ADDK.ST 1                 ; 161D +К↑
     ADD.L [A0]                ; 161E +М(А)
@@ -47,11 +47,11 @@ multiply_path:
     CALL begin_bcd_addition   ; 162A ПВ
     ADD A1                    ; 162C +А
     SUBK.ST 1                 ; 162D −К↑
-    BW1 .add_a0               ; 162E УП1
+    BW1 .exchange_low_digits  ; 162E УП1
     JMP check_first_digit     ; 1630 БП
 
 ; observed · Flip sign bit of B3 before falling through
-negate_then_add:
+toggle_operand_sign:
     ADD B3                    ; 1632 +В
     XORI $80                  ; 1633 ДС
     ST B3                     ; 1635 ↑В
@@ -65,18 +65,18 @@ add_path:
     ADD A0                    ; 163B +А
     ST B3                     ; 163C ↑В
     SUB A2                    ; 163D −А
-    BW2 .add_b3               ; 163E УП2
+    BW2 .choose_sign_path     ; 163E УП2
     ADD A2                    ; 1640 +А
     ADD A2                    ; 1641 +А
-    BW2 .sub_a2               ; 1642 УП2
+    BW2 .adjust_exponent      ; 1642 УП2
     ORI $08                   ; 1644 ∨
 
-.st_a1:
+.prepare_alignment:
     ST A1                     ; 1646 ↑А
     ADD A1                    ; 1647 +А
     ST A0                     ; 1648 ↑А
     SUB.H A2                  ; 1649 −СА
-    BW1 .begin_sum_a2_and_a2  ; 164A УП1
+    BW1 .scale_digit_offset   ; 164A УП1
     CALL transfer_second_digit_group ; 164C ПВ
     SUB.H A1                  ; 164E −СА
     BNW1 finish_arithmetic    ; 164F УП0
@@ -84,40 +84,40 @@ add_path:
     ST B4                     ; 1652 ↑В
     JMP finish_arithmetic     ; 1653 БП
 
-.sub_a2:
+.adjust_exponent:
     SUB A2                    ; 1655 −А
     ST A2                     ; 1656 ↑А
     ADD A2                    ; 1657 +А
     ADD B2                    ; 1658 +В
     ST B2                     ; 1659 ↑В
-    JMP .st_a1                ; 165A БП
+    JMP .prepare_alignment    ; 165A БП
 
-.begin_sum_a2_and_a2:
-    CALL sum_a2_and_a2        ; 165C ПВ
+.scale_digit_offset:
+    CALL scale_group_index_by_eight ; 165C ПВ
     ADD A0                    ; 165E +А
     ADD.H A2                  ; 165F +СА
     ST A0                     ; 1660 ↑А
     ADD.L A2                  ; 1661 +МА
     ADD.L A2                  ; 1662 +МА
-    BNW1 .st_a2               ; 1663 УП0
+    BNW1 .copy_aligned_group  ; 1663 УП0
     CALL copy_high_to_low     ; 1665 ПВ
-    JMP .add_a1               ; 1667 БП
+    JMP .advance_padding      ; 1667 БП
 
-.st_a2:
+.copy_aligned_group:
     ST A2                     ; 1669 ↑А
     CALL transfer_between_pages ; 166A ПВ
 
-.st_via_a1:
+.pad_group:
     ST [A1]                   ; 166C ↑(А)
 
-.add_a1:
+.advance_padding:
     ADD A1                    ; 166D +А
     ADDK.ST 1                 ; 166E +К↑
     ADD A1                    ; 166F +А
     ANDI $07                  ; 1670 ∧
-    BNW1 .st_via_a1           ; 1672 УП0
+    BNW1 .pad_group           ; 1672 УП0
 
-.add_b3:
+.choose_sign_path:
     ADD B3                    ; 1674 +В
     ADD B4                    ; 1675 +В
     SUBK 1                    ; 1676 −К
@@ -137,10 +137,10 @@ add_path:
 
 .sub_b4:
     SUB B4                    ; 1688 −В
-    BW2 .ori_08               ; 1689 УП2
+    BW2 .subtract_groups      ; 1689 УП2
     CALL set_bits_08_in_a1    ; 168B ПВ
 
-.ori_08:
+.subtract_groups:
     ORI $08                   ; 168D ∨
     BCDSUB                    ; 168F ЦВЧ
     BW2 .st_b4                ; 1690 УП2
@@ -157,23 +157,23 @@ check_first_digit:
     ADD A0                    ; 169A +А
     ST A1                     ; 169B ↑А
 
-.sub_via_a0:
+.test_leading_pair:
     SUB [A0]                  ; 169C −(А)
-    BW2 .add_b2               ; 169D УП2
+    BW2 .skip_zero_pair       ; 169D УП2
     ADD.H [A0]                ; 169F +С(А)
     SUBK 1                    ; 16A0 −К
     BW1 .ori_09               ; 16A1 УП1
     ADD B2                    ; 16A3 +В
     SUBK.ST 1                 ; 16A4 −К↑
     CALL shift_low_digit_in_place ; 16A5 ПВ
-    JMP .add_a1               ; 16A7 БП
+    JMP .retreat_padding      ; 16A7 БП
 
-.add_b2:
+.skip_zero_pair:
     ADD B2                    ; 16A9 +В
     SUBK.ST 2                 ; 16AA −К↑
     ADD A0                    ; 16AB +А
     SUBK.ST 1                 ; 16AC −К↑
-    BW2 .sub_via_a0           ; 16AD УП2
+    BW2 .test_leading_pair    ; 16AD УП2
     JMP resume_ori_40         ; 16AF БП
 
 .ori_09:
@@ -185,7 +185,7 @@ check_first_digit:
 .st_via_a1:
     ST [A1]                   ; 16B8 ↑(А)
 
-.add_a1:
+.retreat_padding:
     ADD A1                    ; 16B9 +А
     SUBK.ST 1                 ; 16BA −К↑
     BW1 .st_via_a1            ; 16BB УП1
@@ -193,10 +193,10 @@ check_first_digit:
 ; observed · Shared tail from addition, multiplication and division
 finish_arithmetic:
     SUB.L A3                  ; 16BD −МА
-    BW1 .ori_c0               ; 16BE УП1
+    BW1 .check_exponent       ; 16BE УП1
     CALL inspect_leading_digit ; 16C0 ПВ
 
-.ori_c0:
+.check_exponent:
     ORI $C0                   ; 16C2 ∨
     ADD B2                    ; 16C4 +В
     ANDI $C0                  ; 16C5 ∧
@@ -204,20 +204,20 @@ finish_arithmetic:
     BW1 fail_exponent_overflow ; 16C8 УП1
     ADD A1                    ; 16CA +А
     ADD A1                    ; 16CB +А
-    BW2 add_b2                ; 16CC УП2
+    BW2 merge_magnitude_and_sign ; 16CC УП2
     CALL begin_digit_clear    ; 16CE ПВ
     CALL fill_digit_group     ; 16D0 ПВ
 
 resume_ori_40:
     ORI $40                   ; 16D2 ∨
-    JMP st_b2                 ; 16D4 БП
+    JMP store_adjusted_exponent ; 16D4 БП
 
-add_b2:
+merge_magnitude_and_sign:
     ADD B2                    ; 16D6 +В
     ANDI magnitude_mask       ; 16D7 ∧
     ADD B4                    ; 16D9 +В
 
-st_b2:
+store_adjusted_exponent:
     ST B2                     ; 16DA ↑В
     RET                       ; 16DB ВВ
 
@@ -319,7 +319,7 @@ copy_digit_from_source_page:
     BNW1 retreat_digit_destination ; 1733 УП0
     ADD A0                    ; 1735 +А
     ADD A0                    ; 1736 +А
-    BW1 resume_add_via_a0     ; 1737 УП1
+    BW1 read_digit_for_group_fill ; 1737 УП1
     ADD [digit_page]          ; 1739 +Я
     PAGE                      ; 173B УСМ
     ADD [A1]                  ; 173C +(А)
@@ -346,18 +346,18 @@ arithmetic_store_b5:
     ADD [tail_high]           ; 1751 +Я
     ST A2                     ; 1753 ↑А
 
-.add_a1:
+.retreat_source:
     ADD A1                    ; 1754 +А
     SUB B4                    ; 1755 −В
     ST A1                     ; 1756 ↑А
-    BW2 .add_a0               ; 1757 УП2
+    BW2 .retreat_destination  ; 1757 УП2
     ADD A2                    ; 1759 +А
     SUBK.ST 1                 ; 175A −К↑
 
-.add_a0:
+.retreat_destination:
     ADD A0                    ; 175B +А
     SUBK.ST 1                 ; 175C −К↑
-    BW1 .add_a1               ; 175D УП1
+    BW1 .retreat_source       ; 175D УП1
     ADD BF                    ; 175F +В
     ANDI low_nibble_mask      ; 1760 ∧
     ADD B1                    ; 1762 +В
@@ -389,9 +389,9 @@ advance_paged_digit_source:
     ADD B1                    ; 177C +В
     ST A0                     ; 177D ↑А
 
-resume_add_via_a0:
+read_digit_for_group_fill:
     ADD [A0]                  ; 177E +(А)
-    JMP resume_st_b3          ; 177F БП
+    JMP save_group_fill_byte  ; 177F БП
 
 carry_digit_source_page:
     ADD A2                    ; 1781 +А
@@ -466,7 +466,7 @@ initialize_long_group:
 arithmetic_ori_40:
     ORI $40                   ; 17C0 ∨
 
-resume_st_b3:
+save_group_fill_byte:
     ST B3                     ; 17C2 ↑В
     JMP fill_digit_group      ; 17C3 БП
 
@@ -500,7 +500,7 @@ blank_editor_and_set_bound:
     ADD B2                    ; 17D9 +В
     ST [editor_boundary]      ; 17DA ↑Я
     ST B2                     ; 17DC ↑В
-    CALL program_add_position_low ; 17DD ПВ
+    CALL restore_cursor_for_scan ; 17DD ПВ
     ADD A1                    ; 17DF +А
     ADDK 1                    ; 17E0 +К
     ST B2                     ; 17E1 ↑В

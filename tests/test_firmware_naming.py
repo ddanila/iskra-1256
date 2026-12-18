@@ -1,0 +1,32 @@
+import unittest
+
+from tools.firmware_naming import check_literals, literal, verify_messages
+
+
+class NamingTest(unittest.TestCase):
+    def test_local_scope_and_wrappers(self):
+        for label in [
+            "editor_add_06",
+            "loop.add_l_a3",
+            "invoke_copy",
+            "resume_st_b4",
+            "branch_0950",
+        ]:
+            self.assertTrue(literal(label), label)
+        for label in [
+            "set_free_memory_message_length",
+            "test_transfer_count",
+            "add_pointer_pairs",
+        ]:
+            self.assertFalse(literal(label), label)
+
+    def test_allowance_bound_to_address_and_spelling(self):
+        allowed = {"0123": "addi_09"}
+        self.assertEqual(check_literals({0x123: "loop.addi_09"}, allowed), [0x123])
+        for names in [{0x124: "addi_09"}, {0x123: "addi_08"}, {}]:
+            with self.assertRaises(ValueError):
+                check_literals(names, allowed)
+
+    def test_requires_returning_witness_from_right_caller(self):
+        with self.assertRaisesRegex(ValueError, "1A1D"):
+            verify_messages({0x52A: [[0, 0x1A12, [[0x1C, 255, 17]]]]})

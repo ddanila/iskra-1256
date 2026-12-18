@@ -10,7 +10,7 @@ set_operator_mode:
     ST [operator_mode]        ; 3801 ↑Я
     RET                       ; 3803 ВВ
 
-operators_add_3:
+select_operator_class:
     ADDK 3                    ; 3804 +К
     ST.H A3                   ; 3805 ↑СА
     RET                       ; 3806 ВВ
@@ -112,7 +112,7 @@ restore_encoded_line_position:
     CALL compare_line_position ; 3876 ПВ ?
     RET                       ; 3878 ВВ ?
 
-invoke_save_work_position:
+save_and_switch_cursor:
     BANK                      ; 3879 УСП
     CALL save_work_position   ; 387A ПВ
     ADD A2                    ; 387C +А
@@ -120,7 +120,7 @@ invoke_save_work_position:
     ADD B3                    ; 387E +В
     ST BD                     ; 387F ↑В
 
-.add_a2:
+.reduce_buffer_count:
     ADD A2                    ; 3880 +А
     SUB B5                    ; 3881 −В
     ST A2                     ; 3882 ↑А
@@ -128,25 +128,25 @@ invoke_save_work_position:
     CALL subtract_1_from_b5   ; 3885 ПВ
     ADD A1                    ; 3887 +А
     SUBK.ST 1                 ; 3888 −К↑
-    BW2 .add_a2               ; 3889 УП2
-    CALL save_cursor_and_registers ; 388B ПВ
+    BW2 .reduce_buffer_count  ; 3889 УП2
+    CALL save_workspace_cursor ; 388B ПВ
     RET                       ; 388D ВВ
 
-subtract_a4_from_workspace_offset:
+move_workspace_bytes:
     ADD [workspace_offset]    ; 388E +Я
     SUB A4                    ; 3890 −А
     SUBK 1                    ; 3891 −К
-    BW2 .add                  ; 3892 УП2
+    BW2 .load_destination     ; 3892 УП2
     ADD [$39]                 ; 3894 +Я
     SUB BE                    ; 3896 −В
     ORI $00                   ; 3897 ∨
     BW1 adjust_operator_cursor ; 3899 УП1
 
-.add:
+.load_destination:
     ADD [workspace_offset]    ; 389B +Я ?
     ST A0                     ; 389D ↑А ?
 
-.add_be:
+.copy_between_pages:
     ADD BE                    ; 389E +В ?
     PAGE                      ; 389F УСМ ?
     ADD [A4]                  ; 38A0 +(А) ?
@@ -158,26 +158,26 @@ subtract_a4_from_workspace_offset:
     ADD A4                    ; 38A7 +А ?
     SUB A7                    ; 38A8 −А ?
     SUBK 1                    ; 38A9 −К ?
-    BW2 .add_a0               ; 38AA УП2 ?
+    BW2 .retreat_destination  ; 38AA УП2 ?
     ADD BE                    ; 38AC +В ?
     SUB BD                    ; 38AD −В ?
     ORI $00                   ; 38AE ∨ ?
     BW1 resume_add_a0         ; 38B0 УП1 ?
 
-.add_a0:
+.retreat_destination:
     ADD A0                    ; 38B2 +А ?
     SUBK.ST 1                 ; 38B3 −К↑ ?
-    BW2 .add_a4               ; 38B4 УП2 ?
+    BW2 .retreat_source       ; 38B4 УП2 ?
     ADD [$39]                 ; 38B6 +Я ?
     SUBK.ST 1                 ; 38B8 −К↑ ?
 
-.add_a4:
+.retreat_source:
     ADD A4                    ; 38B9 +А ?
     SUBK.ST 1                 ; 38BA −К↑ ?
-    BW2 .add_be               ; 38BB УП2 ?
+    BW2 .copy_between_pages   ; 38BB УП2 ?
     ADD BE                    ; 38BD +В ?
     SUBK.ST 1                 ; 38BE −К↑ ?
-    JMP .add_be               ; 38BF БП ?
+    JMP .copy_between_pages   ; 38BF БП ?
 
 resume_add_a0:
     ADD A0                    ; 38C1 +А ?
@@ -192,13 +192,13 @@ adjust_operator_cursor:
     ADD A7                    ; 38C9 +А
     SUB A2                    ; 38CA −А
     SUBK 1                    ; 38CB −К
-    BW2 .add_bd               ; 38CC УП2
+    BW2 .write_padding_space  ; 38CC УП2
     ADD BD                    ; 38CE +В
     SUB B3                    ; 38CF −В
     ORI $00                   ; 38D0 ∨
     BW1 resume_finish_tape_transfer ; 38D2 УП1
 
-.add_bd:
+.write_padding_space:
     ADD BD                    ; 38D4 +В ?
     PAGE                      ; 38D5 УСМ ?
     ADDI $20                  ; 38D6 +С ?
@@ -210,21 +210,21 @@ subtract_a4_from_a7:
     ADD A7                    ; 38DB +А ?
     SUB A4                    ; 38DC −А ?
     SUBK 1                    ; 38DD −К ?
-    BW2 .add_a7               ; 38DE УП2 ?
+    BW2 .retreat_cursor       ; 38DE УП2 ?
     ADD BD                    ; 38E0 +В ?
     SUB BE                    ; 38E1 −В ?
     ORI $00                   ; 38E2 ∨ ?
     BW1 .read_default         ; 38E4 УП1 ?
 
-.add_a7:
+.retreat_cursor:
     ADD A7                    ; 38E6 +А ?
     SUBK 1                    ; 38E7 −К ?
     ST A2                     ; 38E8 ↑А ?
-    BW2 .add_bd               ; 38E9 УП2 ?
+    BW2 .switch_cursors       ; 38E9 УП2 ?
     ADD BD                    ; 38EB +В ?
     SUBK.ST 1                 ; 38EC −К↑ ?
 
-.add_bd:
+.switch_cursors:
     ADD BD                    ; 38ED +В ?
     ST B3                     ; 38EE ↑В ?
     ADD A4                    ; 38EF +А ?

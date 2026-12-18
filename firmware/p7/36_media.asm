@@ -12,7 +12,7 @@ read_tape_variables:
     .byte $0E, $AD, $25, $72, $3F, $16, $DE, $24 ; 3610 unclassified
     .byte $78, $F1            ; 3618 unclassified
 
-addk_1:
+check_loaded_marker:
     ADDK 1                    ; 361A +К ?
     PAGE                      ; 361B УСМ ?
     ADD [A1]                  ; 361C +(А) ?
@@ -48,7 +48,7 @@ add_bd:
     CALL isolate_output_mode  ; 3642 ПВ ?
     ADD [$31]                 ; 3644 +Я ?
     ST BD                     ; 3646 ↑В ?
-    JMP addk_1                ; 3647 БП ?
+    JMP check_loaded_marker   ; 3647 БП ?
     .byte $0E, $CB, $6C, $3F, $B9, $20, $17, $2C ; 3649 unclassified
     .byte $61, $0F, $8E, $B5, $18, $1C, $2D, $64 ; 3651 unclassified
     .byte $16, $E6, $0F, $8A, $10, $00, $2F, $4B ; 3659 unclassified
@@ -72,7 +72,7 @@ write_tape_variables:
     ADD A5                    ; 3683 +А ?
     XORI $2F                  ; 3684 ДС ?
     BW1 .begin_fetch_and_save_a6 ; 3686 УП1 ?
-    CALL invoke_next_program_position ; 3688 ПВ ?
+    CALL advance_and_read_count ; 3688 ПВ ?
     ADD B5                    ; 368A +В ?
     ADDI $09                  ; 368B +С ?
     ST [transfer_limit]       ; 368D ↑Я ?
@@ -124,7 +124,7 @@ write_tape_variables:
     CALL select_page_from_b2  ; 36C6 ПВ ?
     ADD A2                    ; 36C8 +А ?
     ST A1                     ; 36C9 ↑А ?
-    CALL grammar_add_3        ; 36CA ПВ ?
+    CALL write_editor_code_1f ; 36CA ПВ ?
     ADD A1                    ; 36CC +А ?
     ST [workspace_offset]     ; 36CD ↑Я ?
     ADD A6                    ; 36CF +А ?
@@ -137,7 +137,7 @@ write_tape_variables:
     CALL write_program_records ; 36D6 ПВ ?
     CALL begin_read_last_editor_byte ; 36D8 ПВ ?
     CALL decrement_b2         ; 36DA ПВ ?
-    CALL advance_and_check_marker ; 36DC ПВ ?
+    CALL skip_pair_and_read_marker ; 36DC ПВ ?
     ADD [$41]                 ; 36DE +Я ?
     ST [expression_cell]      ; 36E0 ↑Я ?
     SUB A6                    ; 36E2 −А ?
@@ -154,7 +154,7 @@ add_a5_into_operator_flag:
     .byte $31, $09, $14, $95, $31, $13, $6A, $3B ; 36EF unclassified
 
 ; inferred · Read the program position and workspace offset for transfer
-load_line_and_workspace_offset:
+restore_media_workspace:
     CALL restore_encoded_line_position ; 36F7 ПВ ?
     CALL resume_at_workspace_offset ; 36F9 ПВ ?
 
@@ -168,7 +168,7 @@ subtract_1_from_b5:
 .org $3700
 
 ; observed · Write through A2 then select the page in BB
-store_and_restore_page:
+store_and_advance_destination:
     ST [A2]                   ; 3700 ↑(А)
     CALL advance_destination_pointer ; 3701 ПВ
     ADD BB                    ; 3703 +В
@@ -193,27 +193,27 @@ begin_read_tape_setting:
     CALL previous_byte_across_banks ; 3719 ПВ
     ADD A5                    ; 371B +А
     XORI $1F                  ; 371C ДС
-    BNW1 .st_be               ; 371E УП0
+    BNW1 .save_media_cursor   ; 371E УП0
     CALL previous_byte_across_banks ; 3720 ПВ ?
     ADD A5                    ; 3722 +А ?
 
-.st_be:
+.save_media_cursor:
     ST BE                     ; 3723 ↑В
     ADD A7                    ; 3724 +А
     ST A0                     ; 3725 ↑А
     ADD BD                    ; 3726 +В
     ST B2                     ; 3727 ↑В
 
-begin_read_editor_byte_and_retreat:
-    CALL read_editor_byte_and_retreat ; 3728 ПВ
+scan_to_record_separator:
+    CALL read_editor_byte_and_step ; 3728 ПВ
     ADD A5                    ; 372A +А
     XORI $1F                  ; 372B ДС
-    BW1 .add_a1               ; 372D УП1
+    BW1 .save_workspace_offset ; 372D УП1
     ADD B5                    ; 372F +В ?
     ADDK.ST 1                 ; 3730 +К↑ ?
-    JMP begin_read_editor_byte_and_retreat ; 3731 БП ?
+    JMP scan_to_record_separator ; 3731 БП ?
 
-.add_a1:
+.save_workspace_offset:
     ADD A1                    ; 3733 +А
     ST [workspace_offset]     ; 3734 ↑Я
     SUBK 1                    ; 3736 −К
@@ -256,13 +256,13 @@ read_tape_array:
     ST.L A1                   ; 375D ↑МА
     ADD A1                    ; 375E +А
     ANDI $01                  ; 375F ∧
-    BW1 .add_a1               ; 3761 УП1
+    BW1 .check_skip_bit       ; 3761 УП1
     CALL previous_byte_across_banks ; 3763 ПВ
     ADD A5                    ; 3765 +А
     SUBK 1                    ; 3766 −К
     ST [media_count]          ; 3767 ↑Я
 
-.add_a1:
+.check_skip_bit:
     ADD A1                    ; 3769 +А
     ANDI $02                  ; 376A ∧
     BW1 .mask_a1_with_04      ; 376C УП1
@@ -282,7 +282,7 @@ read_tape_array:
     ADD A1                    ; 377D +А
     ST [saved_media_a1]       ; 377E ↑Я
     CALL tape_program_previous_program_byte ; 3780 ПВ
-    CALL invoke_save_work_position ; 3782 ПВ
+    CALL save_and_switch_cursor ; 3782 ПВ
     ADD [saved_media_a1]      ; 3784 +Я
     ST A1                     ; 3786 ↑А
     ADD A1                    ; 3787 +А
@@ -297,7 +297,7 @@ read_tape_array:
     ST A1                     ; 3798 ↑А
 
 .restore_cursor_and_registers:
-    CALL restore_cursor_and_registers ; 3799 ПВ
+    CALL restore_workspace_cursor ; 3799 ПВ
     ADD [position_page]       ; 379B +Я
     ST B5                     ; 379D ↑В
     ADD [position_low]        ; 379E +Я
@@ -367,7 +367,7 @@ mask_a1_with_10:
     ADD A1                    ; 37EA +А
     ANDI $10                  ; 37EB ∧
     BW1 begin_subtract_a4_from_a7 ; 37ED УП1
-    CALL subtract_a4_from_workspace_offset ; 37EF ПВ
+    CALL move_workspace_bytes ; 37EF ПВ
 
 ; Static call candidate. Bank selection and return path need a trace.
 save_media_b4:

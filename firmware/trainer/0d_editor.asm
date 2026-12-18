@@ -63,8 +63,9 @@ restore_crt_position:
     RET                       ; 0D46 ВВ ?
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
-; observed · Combine BA with editor_control and emit the trailing digits. For $4D the last digit is 5.
-emit_diagnostic_digits:
+; observed · Output bits 8–6, 5–3 and 2–0 of editor_control:BA. With editor_control zero, $4D prints 115.
+emit_octal_code_digits:
+    ; The first octal digit was printed by $0DA8. BA holds the low byte.
     ADD BA                    ; 0D4B +В
     ST A4                     ; 0D4C ↑А
     ADD.H A4                  ; 0D4D +СА
@@ -82,6 +83,7 @@ emit_diagnostic_digits:
     ADD.H A4                  ; 0D5B +СА
     ADDI digit_zero           ; 0D5C +С
     CALL output_control_or_character ; 0D5E ПВ
+    ; Shift BA bits 5–3 into the high nibble for ADD.H.
     ADD BA                    ; 0D60 +В
     ANDI $38                  ; 0D61 ∧
     ST A4                     ; 0D63 ↑А
@@ -89,8 +91,9 @@ emit_diagnostic_digits:
     ADD A4                    ; 0D65 +А
     ST A4                     ; 0D66 ↑А
     ADD.H A4                  ; 0D67 +СА
-    ADDI $30                  ; 0D68 +С
+    ADDI digit_zero           ; 0D68 +С
     CALL output_control_or_character ; 0D6A ПВ
+    ; The final octal digit is already right aligned.
     ADD BA                    ; 0D6C +В
     ANDI $07                  ; 0D6D ∧
     ADDI digit_zero           ; 0D6F +С
@@ -105,15 +108,13 @@ initialize_diagnostic:
     ST [editor_control]       ; 0D78 ↑Я
     RET                       ; 0D7A ВВ
 
-; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
 ; Static call candidate. Bank selection and return path need a trace.
-add_pointer_1_low_into_ba:
+report_pointer_position:
     ADD [pointer_1_low]       ; 0D7B +Я ?
     ST BA                     ; 0D7D ↑В ?
     CALL mark_diagnostic_position ; 0D7E ПВ ?
     JMP select_error_token    ; 0D80 БП ?
 
-; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
 ; observed · Save the code in BA and select token $DE for ERROR. Reached via $214D for power diagnostics.
 report_diagnostic:
     CALL initialize_diagnostic ; 0D82 ПВ
@@ -149,9 +150,9 @@ format_diagnostic_line:
     ADD A4                    ; 0DA3 +А
     ST A4                     ; 0DA4 ↑А
     ADD.H A4                  ; 0DA5 +СА
-    ADDI $30                  ; 0DA6 +С
+    ADDI digit_zero           ; 0DA6 +С
     CALL output_control_or_character ; 0DA8 ПВ
-    CALL emit_diagnostic_digits ; 0DAA ПВ
+    CALL emit_octal_code_digits ; 0DAA ПВ
     CALL emit_space           ; 0DAC ПВ
     ADD B6                    ; 0DAE +В
     CALL prepare_token_output ; 0DAF ПВ
@@ -204,9 +205,9 @@ format_diagnostic_line:
 ; observed · Send carriage return and line feed through the same helper
 send_line_ending:
     ADDI $0D                  ; 0DED +С
-    CALL save_b0_and_read_device ; 0DEF ПВ
+    CALL route_character_to_device ; 0DEF ПВ
     ADDI $0A                  ; 0DF1 +С
-    CALL save_b0_and_read_device ; 0DF3 ПВ
+    CALL route_character_to_device ; 0DF3 ПВ
     RET                       ; 0DF5 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -215,7 +216,7 @@ compare_runtime_mode_with_1:
     SUBK 1                    ; 0DF8 −К ?
     BW2 .done                 ; 0DF9 УП2 ?
     ADDI $20                  ; 0DFB +С ?
-    CALL save_b0_and_read_device ; 0DFD ПВ ?
+    CALL route_character_to_device ; 0DFD ПВ ?
 
 .done:
     RET                       ; 0DFF ВВ ?
@@ -320,7 +321,7 @@ key_ready:
     ST BF                     ; 0F27 ↑В
     ADD [key_state]           ; 0F28 +Я
     SUBK 1                    ; 0F2A −К
-    BNW1 .add_console_mode    ; 0F2B УП0
+    BNW1 .check_console_mode  ; 0F2B УП0
     ST [key_state]            ; 0F2D ↑Я ?
     ADDI $0D                  ; 0F2F +С ?
     CALL select_crt           ; 0F31 ПВ ?
@@ -329,15 +330,15 @@ key_ready:
     ADDI $1B                  ; 0F37 +С ?
     ST A0                     ; 0F39 ↑А ?
 
-.addi_20:
+.clear_with_spaces:
     ADDI $20                  ; 0F3A +С ?
     CALL select_crt           ; 0F3C ПВ ?
     ADD A0                    ; 0F3E +А ?
     SUBK.ST 1                 ; 0F3F −К↑ ?
-    BW2 .addi_20              ; 0F40 УП2 ?
+    BW2 .clear_with_spaces    ; 0F40 УП2 ?
     CALL restore_crt_position ; 0F42 ПВ ?
 
-.add_console_mode:
+.check_console_mode:
     ADD [console_mode]        ; 0F44 +Я
     SUBK 1                    ; 0F46 −К
     BW1 report_poll_status    ; 0F47 УП1
@@ -368,11 +369,11 @@ save_key_code:
 compare_0b_with_bf:
     ADDI $0B                  ; 0F65 +С
     SUB BF                    ; 0F67 −В
-    BW2 .add_bf               ; 0F68 УП2
+    BW2 .dispatch_key         ; 0F68 УП2
     DISPATCH $10              ; 0F6A ПК
     .byte lo(dispatch_key_offset) ; 0F6C dispatch offset
 
-.add_bf:
+.dispatch_key:
     ADD BF                    ; 0F6D +В ?
     DISPATCH $0F              ; 0F6E ПК ?
     .byte $38, $7C, $8B, $99, $99, $99, $99, $99 ; 0F70 unclassified
@@ -380,7 +381,7 @@ compare_0b_with_bf:
     .byte $22, $F2, $6C, $25, $38, $31, $02, $8A ; 0F80 unclassified
     .byte $30, $25, $FC, $6D, $0D, $89 ; 0F88 unclassified
 
-invoke_compare_interpreter_state_with_01:
+compare_state_and_copy_pointer:
     BANK                      ; 0F8E УСП
     CALL compare_state_one    ; 0F8F ПВ
     ADDI $2F                  ; 0F91 +С

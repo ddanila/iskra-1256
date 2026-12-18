@@ -60,7 +60,7 @@ dispatch_decimal_lookup:
     .byte $0C, $1A            ; 0203 unclassified
     .byte $32, $D5, $F9, $2B  ; 0205 lookup
 
-runtime_add_1:
+increment_mode_and_clear:
     ADDK 1                    ; 0209 +К
 
 ; Dispatch $00F2 index $00
@@ -75,9 +75,9 @@ clear_before_decimal_lookup:
     .byte lo(runtime_store_via_a0) ; 0211 dispatch offset
     .byte lo(set_high_digit_one) ; 0212 dispatch offset
     .byte lo(set_high_digit_three) ; 0213 dispatch offset
-    .byte lo(add_5_via_ladder) ; 0214 dispatch offset
-    .byte lo(add_7_via_ladder) ; 0215 dispatch offset
-    .byte lo(add_9_via_ladder) ; 0216 dispatch offset
+    .byte lo(set_high_digit_five) ; 0214 dispatch offset
+    .byte lo(set_high_digit_seven) ; 0215 dispatch offset
+    .byte lo(set_high_digit_nine) ; 0216 dispatch offset
     .byte lo(subtract_b1_from_08) ; 0217 dispatch offset
     .byte lo(check_b5_threshold) ; 0218 dispatch offset
     .byte lo(fetch_decimal_table_entry) ; 0219 dispatch offset
@@ -92,15 +92,15 @@ clear_before_decimal_lookup:
 runtime_store_via_a0:
     ST [A0]                   ; 0221 ↑(А)
     ORI $40                   ; 0222 ∨
-    JMP resume_st_b3          ; 0224 БП
+    JMP finish_digit_group    ; 0224 БП
 
-add_9_via_ladder:
+set_high_digit_nine:
     ADDK 2                    ; 0226 +К
 
-add_7_via_ladder:
+set_high_digit_seven:
     ADDK 2                    ; 0227 +К
 
-add_5_via_ladder:
+set_high_digit_five:
     ADDK 2                    ; 0228 +К
 
 ; Dispatch $020F index $02
@@ -113,14 +113,14 @@ set_high_digit_one:
     ST.H [A0]                 ; 022B ↑С(А)
     SUB.L A3                  ; 022C −МА
 
-resume_st_b3:
+finish_digit_group:
     ST B3                     ; 022D ↑В
 
-runtime_store_low_via_a0:
+write_low_digit_and_step:
     ST.L [A0]                 ; 022E ↑М(А)
     CALL step_digit_group     ; 022F ПВ
 
-repeat_add_l_a5:
+dispatch_arithmetic_digit:
     ADD.L A5                  ; 0231 +МА
     DISPATCH $03              ; 0232 ПК
     .byte lo(combine_signs)   ; 0234 dispatch offset
@@ -166,7 +166,7 @@ subtract_b1_from_07:
     ST A1                     ; 025B ↑А
     CALL begin_long_clear     ; 025C ПВ
     CALL load_via_a1_into_via_a0 ; 025E ПВ
-    JMP repeat_add_l_a5       ; 0260 БП
+    JMP dispatch_arithmetic_digit ; 0260 БП
 
 ; Dispatch $020F index $0B
 advance_b5_and_copy_class:
@@ -358,7 +358,7 @@ multiply_decimal_operands:
     SUB B1                    ; 031A −В
     ST A2                     ; 031B ↑А
 
-.add_a0:
+.exchange_low_digits:
     ADD A0                    ; 031C +А
     ADDK.ST 1                 ; 031D +К↑
     ADD.L [A0]                ; 031E +М(А)
@@ -375,7 +375,7 @@ multiply_decimal_operands:
     CALL add_decimal_digits   ; 032A ПВ
     ADD A1                    ; 032C +А
     SUBK.ST 1                 ; 032D −К↑
-    BW1 .add_a0               ; 032E УП1
+    BW1 .exchange_low_digits  ; 032E УП1
     JMP clear_before_normalization ; 0330 БП
 
 ; observed · Mask B3 and subtract it from B2
@@ -401,20 +401,20 @@ extract_sign_then_add_a0:
     ADD A0                    ; 0340 +А
     ADD B4                    ; 0341 +В
     SUBK 1                    ; 0342 −К
-    BW2 .add_b4               ; 0343 УП2
+    BW2 .check_sign           ; 0343 УП2
     ADD B4                    ; 0345 +В
     ANDI high_nibble_mask     ; 0346 ∧
-    BW1 .add_b2               ; 0348 УП1
+    BW1 .compare_exponents    ; 0348 УП1
     CALL begin_load_b2_into_a2 ; 034A ПВ ?
 
-.add_b2:
+.compare_exponents:
     ADD B2                    ; 034C +В
     SUB B3                    ; 034D −В
     ST B4                     ; 034E ↑В
     SUB B4                    ; 034F −В
     BW2 .begin_digit_clear    ; 0350 УП2
 
-.add_b4:
+.check_sign:
     ADD B4                    ; 0352 +В
     ADD B4                    ; 0353 +В
     BW2 repeat_dispatch_page_08 ; 0354 УП2
@@ -425,7 +425,7 @@ extract_sign_then_add_a0:
     ORI $0F                   ; 035A ∨
     ST A1                     ; 035C ↑А
 
-.sub_via_a1:
+.compare_pair:
     SUB [A1]                  ; 035D −(А)
     SUBK 1                    ; 035E −К
     ADD [A0]                  ; 035F +(А)
@@ -438,7 +438,7 @@ extract_sign_then_add_a0:
     SUBK.ST 1                 ; 0368 −К↑ ?
     ADD A0                    ; 0369 +А ?
     SUBK.ST 1                 ; 036A −К↑ ?
-    BW1 .sub_via_a1           ; 036B УП1 ?
+    BW1 .compare_pair         ; 036B УП1 ?
 
 repeat_dispatch_page_08:
     DISPATCH $08              ; 036D ПК
@@ -454,7 +454,7 @@ initialize_decimal_pair:
     ADD B3                    ; 0376 +В
     ST [A1]                   ; 0377 ↑(А)
 
-.add_via_a0:
+.compare_digit_pairs:
     ADD [A0]                  ; 0378 +(А)
     SUB [A1]                  ; 0379 −(А)
     SUBK 1                    ; 037A −К
@@ -463,7 +463,7 @@ initialize_decimal_pair:
     ADDK.ST 1                 ; 037E +К↑ ?
     ADD A1                    ; 037F +А ?
     ADDK.ST 1                 ; 0380 +К↑ ?
-    BNW1 .add_via_a0          ; 0381 УП0 ?
+    BNW1 .compare_digit_pairs ; 0381 УП0 ?
 
 dispatch_to_page_07:
     DISPATCH $07              ; 0383 ПК
@@ -484,18 +484,18 @@ combine_signs:
     ADD A0                    ; 038F +А
     ST B3                     ; 0390 ↑В
     SUB A2                    ; 0391 −А
-    BW2 .add_b3               ; 0392 УП2
+    BW2 .choose_sign_path     ; 0392 УП2
     ADD A2                    ; 0394 +А
     ADD A2                    ; 0395 +А
-    BW2 .sub_a2               ; 0396 УП2
+    BW2 .adjust_exponent      ; 0396 УП2
     ORI $08                   ; 0398 ∨
 
-.st_a1:
+.prepare_alignment:
     ST A1                     ; 039A ↑А
     ADD A1                    ; 039B +А
     ST A0                     ; 039C ↑А
     SUB.H A2                  ; 039D −СА
-    BW1 .begin_sum_a2_and_a2  ; 039E УП1
+    BW1 .scale_digit_offset   ; 039E УП1
     CALL copy_second_digit_group_bytes ; 03A0 ПВ
     SUB.H A1                  ; 03A2 −СА
     BNW1 .route_digits        ; 03A3 УП0
@@ -505,15 +505,15 @@ combine_signs:
 .route_digits:
     JMP .dispatch_to_page_06  ; 03A7 БП
 
-.sub_a2:
+.adjust_exponent:
     SUB A2                    ; 03A9 −А
     ST A2                     ; 03AA ↑А
     ADD A2                    ; 03AB +А
     ADD B2                    ; 03AC +В
     ST B2                     ; 03AD ↑В
-    JMP .st_a1                ; 03AE БП
+    JMP .prepare_alignment    ; 03AE БП
 
-.begin_sum_a2_and_a2:
+.scale_digit_offset:
     CALL scale_group_index_by_eight ; 03B0 ПВ
     ADD A0                    ; 03B2 +А
     ADD.H A2                  ; 03B3 +СА
@@ -522,32 +522,32 @@ combine_signs:
     ADD.L A2                  ; 03B6 +МА
     BNW1 .load_via_a0_into_via_a1 ; 03B7 УП0
     CALL shift_high_digit_in_place ; 03B9 ПВ
-    JMP .add_a1               ; 03BB БП
+    JMP .advance_padding      ; 03BB БП
 
 .load_via_a0_into_via_a1:
     CALL copy_digit_group     ; 03BD ПВ
 
-.st_via_a1:
+.pad_group:
     ST [A1]                   ; 03BF ↑(А)
 
-.add_a1:
+.advance_padding:
     ADD A1                    ; 03C0 +А
     ADDK.ST 1                 ; 03C1 +К↑
     ADD A1                    ; 03C2 +А
     ANDI $07                  ; 03C3 ∧
-    BNW1 .st_via_a1           ; 03C5 УП0
+    BNW1 .pad_group           ; 03C5 УП0
 
-.add_b3:
+.choose_sign_path:
     ADD B3                    ; 03C7 +В
     ADD B4                    ; 03C8 +В
     SUBK 1                    ; 03C9 −К
-    BW2 resume_sub_b4         ; 03CA УП2
+    BW2 compare_decimal_groups ; 03CA УП2
     ORI $08                   ; 03CC ∨
     BCDADD                    ; 03CE ЦСЛ
-    BW2 .save_a0_and_copy_a0_to_a1 ; 03CF УП2
+    BW2 .shift_result         ; 03CF УП2
     JMP .dispatch_to_page_06  ; 03D1 БП
 
-.save_a0_and_copy_a0_to_a1:
+.shift_result:
     CALL start_forward_nibble_shift ; 03D3 ПВ
     ADDK 1                    ; 03D5 +К
     ST.H [A1]                 ; 03D6 ↑С(А)
@@ -561,23 +561,23 @@ combine_signs:
 ; Dispatch $0232 index $09
 dispatch_aligned_digits:
     DISPATCH $08              ; 03DC ПК
-    .byte lo(load_b3_into_b2_into_a1_and_dispatch) ; 03DE dispatch offset
+    .byte lo(copy_digits_and_dispatch) ; 03DE dispatch offset
     .byte $38, $07, $CD, $38  ; 03DF unclassified
 
-resume_sub_b4:
+compare_decimal_groups:
     SUB B4                    ; 03E3 −В
-    BW2 .ori_08               ; 03E4 УП2
+    BW2 .subtract_groups      ; 03E4 УП2
     CALL set_bits_08_in_a1    ; 03E6 ПВ
 
-.ori_08:
+.subtract_groups:
     ORI $08                   ; 03E8 ∨
     BCDSUB                    ; 03EA ЦВЧ
-    BW2 .st_b4                ; 03EB УП2
+    BW2 .clear_result_digits  ; 03EB УП2
     ST A0                     ; 03ED ↑А
     CALL find_complement_start ; 03EE ПВ
     ORI sign_bit              ; 03F0 ∨
 
-.st_b4:
+.clear_result_digits:
     ST B4                     ; 03F2 ↑В
 
 ; Dispatch $0682 index $00
@@ -610,7 +610,7 @@ lookup_arithmetic_byte:
 
 ; Dispatch $02E4 index $04
 move_exponent_to_be:
-    CALL decimal_add_b2       ; 041D ПВ
+    CALL split_sign_and_mode  ; 041D ПВ
     ADD B2                    ; 041F +В
     ST BE                     ; 0420 ↑В
     ST B2                     ; 0421 ↑В
@@ -628,23 +628,23 @@ move_exponent_to_be:
     .byte $41, $21, $7F, $23, $87, $23, $39, $2E ; 043F unclassified
     .byte $F6, $30, $02, $D7  ; 0447 unclassified
 
-runtime_add_a0:
+retreat_digit_source:
     ADD A0                    ; 044B +А
     SUBK.ST 1                 ; 044C −К↑
 
-runtime_add_via_a0:
+copy_digits_backward:
     ADD [A0]                  ; 044D +(А)
     ST [A1]                   ; 044E ↑(А)
     ADD A1                    ; 044F +А
     SUBK.ST 1                 ; 0450 −К↑
     ADD A0                    ; 0451 +А
     ANDI $07                  ; 0452 ∧
-    BNW1 runtime_add_a0       ; 0454 УП0
+    BNW1 retreat_digit_source ; 0454 УП0
     RET                       ; 0456 ВВ
     .byte $30, $02, $F2, $82, $22, $80, $2F, $9D ; 0457 unclassified
 
 decimal_add_b2_then_add_b2:
-    CALL decimal_add_b2       ; 045F ПВ
+    CALL split_sign_and_mode  ; 045F ПВ
     ADD B2                    ; 0461 +В
     ST A0                     ; 0462 ↑А
     ADDK 3                    ; 0463 +К
@@ -666,12 +666,12 @@ decimal_add_b2_then_add_b2:
 ; observed · Select the digit block then mask B2 with $3E
 prepare_and_test_exponent:
     CALL begin_digit_clear    ; 0476 ПВ
-    CALL decimal_add_b2       ; 0478 ПВ
+    CALL split_sign_and_mode  ; 0478 ПВ
     ADD B2                    ; 047A +В
     ANDI $3E                  ; 047B ∧
     BNW1 resume_dispatch_page_07 ; 047D УП0
     SUB B2                    ; 047F −В
-    BW1 .add_h_via_a0         ; 0480 УП1
+    BW1 .read_high_digit      ; 0480 УП1
     ORI $9D                   ; 0482 ∨ ?
     ADD [A0]                  ; 0484 +(А) ?
     BW2 resume_dispatch_page_07 ; 0485 УП2 ?
@@ -681,7 +681,7 @@ prepare_and_test_exponent:
     ADD A1                    ; 048B +А ?
     JMP .st_be                ; 048C БП ?
 
-.add_h_via_a0:
+.read_high_digit:
     ADD.H [A0]                ; 048E +С(А)
 
 .st_be:
@@ -716,14 +716,14 @@ mask_b2_with_80:
     ADDI $88                  ; 04B1 +С
     CALL start_copy_with_exponent ; 04B3 ПВ
     ST A6                     ; 04B5 ↑А
-    JMP add_b2_then_andi_7f   ; 04B6 БП
+    JMP clear_arithmetic_sign ; 04B6 БП
     .byte $25, $37, $2F, $ED  ; 04B8 unclassified
 
 increment_arithmetic_counter:
     ADD [arithmetic_counter]  ; 04BC +Я
     ADDK.ST 1                 ; 04BE +К↑
 
-add_b2_then_andi_7f:
+clear_arithmetic_sign:
     ADD B2                    ; 04BF +В
     ANDI magnitude_mask       ; 04C0 ∧
     ST B2                     ; 04C2 ↑В
@@ -745,17 +745,17 @@ isolate_sign_from_be:
     CALL mask_a2_with_f8      ; 04D6 ПВ
     CALL begin_long_clear     ; 04D8 ПВ
     SUB.H A2                  ; 04DA −СА
-    BW2 .add_l_a2             ; 04DB УП2
+    BW2 .duplicate_digit      ; 04DB УП2
     ADD B3                    ; 04DD +В ?
     ADDK.ST 1                 ; 04DE +К↑ ?
-    JMP .add_a2               ; 04DF БП ?
+    JMP .fill_digit_group     ; 04DF БП ?
 
-.add_l_a2:
+.duplicate_digit:
     ADD.L A2                  ; 04E1 +МА
     ST.H A2                   ; 04E2 ↑СА
     ST.L A2                   ; 04E3 ↑МА
 
-.add_a2:
+.fill_digit_group:
     ADD A2                    ; 04E4 +А
     CALL fill_digit_group     ; 04E5 ПВ
     DISPATCH $03              ; 04E7 ПК
@@ -807,7 +807,7 @@ math_copy_table:
     .bcd "82 41 63 98 81 34 88 09 40 97 49"      ; 057C long row
     .nibbles "07 97 38 78 77 77 67 6D 58 98 08"  ; 0587 long row
 
-repeat_add_a0:
+retreat_copy_destination:
     ADD A0                    ; 0592 +А
     SUBK.ST 1                 ; 0593 −К↑
 
@@ -819,7 +819,7 @@ load_via_a1_into_via_a0:
     ADD B1                    ; 0598 +В
     SUB A0                    ; 0599 −А
     ANDI $07                  ; 059A ∧
-    BNW1 repeat_add_a0        ; 059C УП0
+    BNW1 retreat_copy_destination ; 059C УП0
     ADD A0                    ; 059E +А
     ADD A0                    ; 059F +А
     BW1 resume_dispatch_page_08 ; 05A0 УП1
@@ -894,7 +894,7 @@ copy_math_table_byte:
     ANDI magnitude_mask       ; 05EF ∧
     ST B3                     ; 05F1 ↑В
     DISPATCH $02              ; 05F2 ПК
-    .byte lo(runtime_store_low_via_a0) ; 05F4 dispatch offset
+    .byte lo(write_low_digit_and_step) ; 05F4 dispatch offset
 
 .dispatch_to_page_08:
     DISPATCH $08              ; 05F5 ПК

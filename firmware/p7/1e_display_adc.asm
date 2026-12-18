@@ -199,25 +199,25 @@ test_b4_w1:
 compare_be_with_31:
     ADD BE                    ; 1EA1 +В
     XORI $31                  ; 1EA2 ДС
-    BW1 repeat_st_a4          ; 1EA4 УП1
+    BW1 select_display_class  ; 1EA4 УП1
     ADD BE                    ; 1EA6 +В
     XORI $C2                  ; 1EA7 ДС
-    BNW1 add_be               ; 1EA9 УП0
+    BNW1 extract_operand_high_nibble ; 1EA9 УП0
 
-repeat_st_a4:
+select_display_class:
     ST A4                     ; 1EAB ↑А
 
-repeat_addi_c0:
+initialize_display_flags:
     ADDI $C0                  ; 1EAC +С
-    JMP st_bf                 ; 1EAE БП
+    JMP classify_display_operand ; 1EAE БП
 
-add_be:
+extract_operand_high_nibble:
     ADD BE                    ; 1EB0 +В
     ANDI high_nibble_mask     ; 1EB1 ∧
     ST A4                     ; 1EB3 ↑А
     ADDI $08                  ; 1EB4 +С
 
-st_bf:
+classify_display_operand:
     ST BF                     ; 1EB6 ↑В
     ST BE                     ; 1EB7 ↑В
     CALL read_program_byte_at_cursor ; 1EB8 ПВ
@@ -262,12 +262,12 @@ display_adc_add_be:
     XORI $C2                  ; 1EE7 ДС
     BNW1 resume_test_a4_low   ; 1EE9 УП0
     SUB B4                    ; 1EEB −В
-    BW2 repeat_addi_c0        ; 1EEC УП2
+    BW2 initialize_display_flags ; 1EEC УП2
     ADD [operand_page]        ; 1EEE +Я
     PAGE                      ; 1EF0 УСМ
     ADD A4                    ; 1EF1 +А
     ST [A0]                   ; 1EF2 ↑(А)
-    JMP repeat_st_a4          ; 1EF3 БП
+    JMP select_display_class  ; 1EF3 БП
 
 reject_display_failure:
     CALL report_display_failure ; 1EF5 ПВ ?
@@ -315,8 +315,8 @@ dispatch_device_operation:
     DISPATCH $1F              ; 1F19 ПК
     .byte lo(read_input_count) ; 1F1B dispatch offset
     .byte lo(fetch_reverse_digit_index) ; 1F1C dispatch offset
-    .byte lo(invoke_fetch_and_switch_bank) ; 1F1D dispatch offset
-    .byte lo(invoke_begin_read_count) ; 1F1E dispatch offset
+    .byte lo(fetch_byte_across_banks) ; 1F1D dispatch offset
+    .byte lo(read_count_across_banks) ; 1F1E dispatch offset
     .byte $5A                 ; 1F1F unclassified
     .byte lo(prepare_expression_operand) ; 1F20 dispatch offset
     .byte $43                 ; 1F21 unclassified
@@ -411,7 +411,7 @@ begin_previous_program_byte:
 
 .addi_ee:
     ADDI $EE                  ; 1FB0 +С
-    CALL add_1_into_editor_origin ; 1FB2 ПВ
+    CALL initialize_input_buffer ; 1FB2 ПВ
 
 .add_b2:
     ADD B2                    ; 1FB4 +В
@@ -435,7 +435,7 @@ begin_previous_program_byte:
     ADDI $E4                  ; 1FCF +С
     ST BC                     ; 1FD1 ↑В
     ADDK 1                    ; 1FD2 +К
-    CALL store_ba_and_clear_b6 ; 1FD3 ПВ
+    CALL save_scan_digit      ; 1FD3 ПВ
     BANK                      ; 1FD5 УСП
     CALL load_1_into_b0       ; 1FD6 ПВ
     ST.L A3                   ; 1FD8 ↑МА
@@ -455,13 +455,13 @@ fail_byte_operand_range:
 
 ; Dispatch $1F19 index $00
 read_input_count:
-    CALL input_previous_program_byte ; 1FED ПВ
+    CALL scan_input_operand   ; 1FED ПВ
 
-invoke_begin_read_count:
+read_count_across_banks:
     BANK                      ; 1FEF УСП
     CALL begin_read_count     ; 1FF0 ПВ
 
-invoke_fetch_and_switch_bank:
+fetch_byte_across_banks:
     BANK                      ; 1FF2 УСП
     CALL fetch_and_switch_bank ; 1FF3 ПВ
 

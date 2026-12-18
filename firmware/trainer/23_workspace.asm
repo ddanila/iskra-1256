@@ -106,7 +106,7 @@ set_pair_to_a8_with_82:
     ST [key_state]            ; 2367 ↑Я
     CALL initialize_workspace_pointers ; 2369 ПВ
     DISPATCH $0F              ; 236B ПК
-    .byte lo(invoke_compare_interpreter_state_with_01) ; 236D dispatch offset
+    .byte lo(compare_state_and_copy_pointer) ; 236D dispatch offset
     .byte $12, $A0, $23, $6E, $02, $44, $6C, $25 ; 236E unclassified
     .byte $33, $30, $37, $33, $38, $01, $B9, $2F ; 2376 unclassified
     .byte $81                 ; 237E unclassified
@@ -528,7 +528,7 @@ form_biased_byte_index:
 classify_table_byte:
     ADD A0                    ; 2564 +А
     ANDI $E0                  ; 2565 ∧
-    BW1 .begin_advance_and_fetch ; 2567 УП1
+    BW1 .push_next_position   ; 2567 УП1
     ADD A0                    ; 2569 +А
     ANDI $C0                  ; 256A ∧
     XORI $80                  ; 256C ДС
@@ -536,7 +536,7 @@ classify_table_byte:
     ADD A0                    ; 2570 +А
     ANDI $10                  ; 2571 ∧
     BW1 .test_bit_five        ; 2573 УП1
-    CALL advance_and_fetch    ; 2575 ПВ
+    CALL translate_next_byte  ; 2575 ПВ
 
 .test_bit_five:
     ADD A0                    ; 2577 +А
@@ -552,8 +552,8 @@ classify_table_byte:
     DISPATCH $24              ; 2584 ПК
     .byte lo(dispatch_low_five_bits) ; 2586 dispatch offset
 
-.begin_advance_and_fetch:
-    CALL advance_and_fetch    ; 2587 ПВ
+.push_next_position:
+    CALL translate_next_byte  ; 2587 ПВ
     ADDI $69                  ; 2589 +С
     CALL push_pair            ; 258B ПВ
     ADD [workspace_offset]    ; 258D +Я
@@ -581,7 +581,7 @@ test_console_mode_one:
     SUBK 1                    ; 25A7 −К
     BW1 .load_bf_from_pointer_two ; 25A8 УП1
     DISPATCH $26              ; 25AA ПК
-    .byte lo(compare_pointer_equality_with_2e) ; 25AC dispatch offset
+    .byte lo(check_pointer_limit) ; 25AC dispatch offset
 
 .load_bf_from_pointer_two:
     CALL load_bf_from_pointer_two ; 25AD ПВ ?
@@ -590,24 +590,24 @@ test_console_mode_one:
 test_digit_bias:
     ADD BF                    ; 25AF +В
     ADDI $30                  ; 25B0 +С
-    BW2 .add_bf               ; 25B2 УП2
+    BW2 .read_spelling_length ; 25B2 УП2
     ADDK 1                    ; 25B4 +К
-    JMP .add_output_column    ; 25B5 БП
+    JMP .check_line_width     ; 25B5 БП
 
-.add_bf:
+.read_spelling_length:
     ADD BF                    ; 25B7 +В
     BANK                      ; 25B8 УСП
     CALL read_token_length    ; 25B9 ПВ
 
-.add_output_column:
+.check_line_width:
     ADD [output_column]       ; 25BB +Я
     ADDI $BF                  ; 25BD +С
-    BW2 .add_pointer_2_high   ; 25BF УП2
+    BW2 .save_output_position ; 25BF УП2
     ADD [output_column]       ; 25C1 +Я
     SUBK 1                    ; 25C3 −К
     BW2 .save_column          ; 25C4 УП2
 
-.add_pointer_2_high:
+.save_output_position:
     ADD [pointer_2_high]      ; 25C6 +Я
     ST [pointer_17_high]      ; 25C8 ↑Я
     ADD [pointer_2_low]       ; 25CA +Я
@@ -644,17 +644,17 @@ resume_dispatch_page_24:
     .byte lo(test_workspace_mode_one) ; 25EE dispatch offset
 
 ; observed · Add A1:A2 into A3:A4 with carry
-add_register_pairs:
+add_pointer_pairs:
     ADD A1                    ; 25EF +А
     ADD A3                    ; 25F0 +А
     ST A3                     ; 25F1 ↑А
     ADD A2                    ; 25F2 +А
     ADD A4                    ; 25F3 +А
     ST A4                     ; 25F4 ↑А
-    BW2 .add_a3               ; 25F5 УП2
+    BW2 .carry_high_byte      ; 25F5 УП2
     RET                       ; 25F7 ВВ
 
-.add_a3:
+.carry_high_byte:
     ADD A3                    ; 25F8 +А
     ADDK.ST 1                 ; 25F9 +К↑
     RET                       ; 25FA ВВ
@@ -663,10 +663,10 @@ add_register_pairs:
 ; Focus · Pointer equality · Compare the selected pair before filling digits.
 .org $2600
 
-compare_pointer_equality_with_2e:
+check_pointer_limit:
     ADDI $2E                  ; 2600 +С
     CALL compare_pointer_equality ; 2602 ПВ
-    BW1 .addi_83              ; 2604 УП1
+    BW1 .advance_pointer      ; 2604 УП1
     ADD [pointer_15_high]     ; 2606 +Я ?
     ST A3                     ; 2608 ↑А ?
     ADD [pointer_15_low]      ; 2609 +Я ?
@@ -677,7 +677,7 @@ compare_pointer_equality_with_2e:
 .addi_f2:
     ADDI $F2                  ; 2610 +С ?
     CALL compare_pointer_order ; 2612 ПВ ?
-    BW1 .add_a3               ; 2614 УП1 ?
+    BW1 .save_pointer_pair    ; 2614 УП1 ?
     ADDI $84                  ; 2616 +С ?
     CALL read_pointed_byte    ; 2618 ПВ ?
     ST B0                     ; 261A ↑В ?
@@ -689,21 +689,21 @@ compare_pointer_equality_with_2e:
     CALL subtract_low_digit   ; 2625 ПВ ?
     JMP .addi_f2              ; 2627 БП ?
 
-.add_a3:
+.save_pointer_pair:
     ADD A3                    ; 2629 +А ?
     ST [pointer_15_high]      ; 262A ↑Я ?
     ADD A4                    ; 262C +А ?
     ST [pointer_15_low]       ; 262D ↑Я ?
 
-.addi_83:
+.advance_pointer:
     ADDI $83                  ; 262F +С
     CALL increment_pointer    ; 2631 ПВ
     ADD [pointer_14_high]     ; 2633 +Я
     XORI $0E                  ; 2635 ДС
-    BNW1 .st_b0               ; 2637 УП0
+    BNW1 .write_workspace_byte ; 2637 УП0
     CALL report_pointer_limit ; 2639 ПВ ?
 
-.st_b0:
+.write_workspace_byte:
     ST B0                     ; 263B ↑В
     ADD BF                    ; 263C +В
     ST B0                     ; 263D ↑В
@@ -713,7 +713,7 @@ compare_pointer_equality_with_2e:
     .byte lo(test_digit_bias) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
 
-invoke_fill_digit_group:
+fill_and_restore_page:
     BANK                      ; 2646 УСП
     CALL fill_digit_group     ; 2647 ПВ
     ADD A1                    ; 2649 +А
@@ -735,13 +735,13 @@ check_workspace_space:
     CALL advance_pointer_two  ; 2659 ПВ
     ADD [console_mode]        ; 265B +Я
     SUBK 1                    ; 265D −К
-    BNW1 .add_interpreter_state ; 265E УП0
+    BNW1 .check_interpreter_mode ; 265E УП0
     ADDI $2E                  ; 2660 +С ?
     CALL compare_pointer_equality ; 2662 ПВ ?
-    BNW1 .add_interpreter_state ; 2664 УП0 ?
+    BNW1 .check_interpreter_mode ; 2664 УП0 ?
     ST [console_mode]         ; 2666 ↑Я ?
 
-.add_interpreter_state:
+.check_interpreter_mode:
     ADD [interpreter_state]   ; 2668 +Я
     SUBK 1                    ; 266A −К
     BW1 .dispatch_to_page_25  ; 266B УП1
@@ -759,14 +759,14 @@ check_workspace_space:
 .use_workspace_option:
     ADD [workspace_option]    ; 2679 +Я
     SUBK 1                    ; 267B −К
-    BW1 .begin_advance_and_fetch ; 267C УП1
+    BW1 .read_next_byte       ; 267C УП1
     ST B0                     ; 267E ↑В
     ADD BF                    ; 267F +В
     ST B0                     ; 2680 ↑В
     ADD [workspace_offset]    ; 2681 +Я
     SUB B0                    ; 2683 −В
     XORI $00                  ; 2684 ДС
-    BNW1 .add_workspace_mode  ; 2686 УП0
+    BNW1 .check_workspace_mode ; 2686 УП0
 
 .retry_increment_pair_68:
     CALL advance_pointer_one  ; 2688 ПВ
@@ -774,27 +774,27 @@ check_workspace_space:
     ST [workspace_mode]       ; 268C ↑Я
     JMP .retry_increment_pair_6a ; 268E БП
 
-.begin_advance_and_fetch:
-    CALL advance_and_fetch    ; 2690 ПВ
+.read_next_byte:
+    CALL translate_next_byte  ; 2690 ПВ
     ADD [current_byte]        ; 2692 +Я
     ST B0                     ; 2694 ↑В
     ST B1                     ; 2695 ↑В
     ADD BF                    ; 2696 +В
     SUB B0                    ; 2697 −В
-    BW2 .resume_advance_and_fetch ; 2698 УП2
+    BW2 .fetch_workspace_byte ; 2698 УП2
     CALL advance_pointer_one  ; 269A ПВ
 
-.add_workspace_mode:
+.check_workspace_mode:
     ADD [workspace_mode]      ; 269C +Я
     SUBK 1                    ; 269E −К
-    BW1 .addk_1               ; 269F УП1
+    BW1 .dispatch_space_result ; 269F УП1
     ADD [workspace_depth]     ; 26A1 +Я
     SUBK 1                    ; 26A3 −К
-    BW1 .addk_1               ; 26A4 УП1
-    CALL invoke_add_pointer_1_low_into_ba ; 26A6 ПВ ?
+    BW1 .dispatch_space_result ; 26A4 УП1
+    CALL report_pointer_across_banks ; 26A6 ПВ ?
     JMP .dispatch_to_page_23  ; 26A8 БП ?
 
-.addk_1:
+.dispatch_space_result:
     ADDK 1                    ; 26AA +К
 
 .dispatch_to_page_25:
@@ -803,12 +803,12 @@ check_workspace_space:
     .byte lo(enable_workspace_flag) ; 26AE dispatch offset
     .byte $38, $26, $3B       ; 26AF unclassified
 
-.resume_advance_and_fetch:
-    CALL advance_and_fetch    ; 26B2 ПВ
+.fetch_workspace_byte:
+    CALL translate_next_byte  ; 26B2 ПВ
     ADD [current_byte]        ; 26B4 +Я
     SUB BF                    ; 26B6 −В
     BW2 .retry_increment_pair_68 ; 26B7 УП2
-    JMP .add_workspace_mode   ; 26B9 БП
+    JMP .check_workspace_mode ; 26B9 БП
 
 compare_pointer_9_high_with_00:
     ADD [pointer_9_high]      ; 26BB +Я
@@ -833,10 +833,10 @@ compare_pointer_9_high_with_00:
 compare_state_one:
     ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
-    BW1 .st_interpreter_state ; 26DD УП1
+    BW1 .save_interpreter_state ; 26DD УП1
     CALL test_state_one       ; 26DF ПВ ?
 
-.st_interpreter_state:
+.save_interpreter_state:
     ST [interpreter_state]    ; 26E1 ↑Я
     ADDI (14 << 4) | 9        ; 26E3 +С
     CALL copy_pointer         ; 26E5 ПВ
@@ -846,10 +846,10 @@ compare_state_one:
     ADDK.ST 4                 ; 26ED +К↑
     ADD [pointer_2_high]      ; 26EE +Я
     ADDI $F2                  ; 26F0 +С
-    BW2 .addi_0e              ; 26F2 УП2
+    BW2 .select_workspace_page ; 26F2 УП2
     JMP .dispatch_to_page_27  ; 26F4 БП
 
-.addi_0e:
+.select_workspace_page:
     ADDI $0E                  ; 26F6 +С ?
     ST [pointer_2_high]       ; 26F8 ↑Я ?
     ST [pointer_2_low]        ; 26FA ↑Я ?
@@ -917,10 +917,10 @@ test_state_one:
     ADD [pointer_2_low]       ; 278A +Я ?
     ADDI $58                  ; 278C +С ?
     ST [saved_stack_low]      ; 278E ↑Я ?
-    BW2 .add_pointer_2_high   ; 2790 УП2 ?
+    BW2 .save_pointer_two     ; 2790 УП2 ?
     SUBK 1                    ; 2792 −К ?
 
-.add_pointer_2_high:
+.save_pointer_two:
     ADD [pointer_2_high]      ; 2793 +Я ?
     ST [saved_stack_high]     ; 2795 ↑Я ?
     ST B0                     ; 2797 ↑В ?

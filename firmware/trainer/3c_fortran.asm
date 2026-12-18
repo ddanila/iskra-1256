@@ -20,7 +20,7 @@ check_workspace_before_decode:
     BW2 fortran_dispatch_page_39 ; 3C08 УП2
     CALL read_first_group_prefix ; 3C0A ПВ ?
     CALL execution_add_2      ; 3C0C ПВ ?
-    CALL add_saved_execution_b2_into_b3 ; 3C0E ПВ ?
+    CALL prepare_saved_execution_state ; 3C0E ПВ ?
     CALL arithmetic_common    ; 3C10 ПВ ?
     JMP fortran_dispatch_page_39 ; 3C12 БП ?
 
@@ -32,7 +32,7 @@ compare_bf_with_94:
     ADD [expression_bit_four] ; 3C1B +Я
     ST [saved_expression_bit] ; 3C1D ↑Я
     BANK                      ; 3C1F УСП
-    CALL save_b2_and_reset_page ; 3C20 ПВ
+    CALL initialize_signed_unit ; 3C20 ПВ
     ST [expression_bit_four]  ; 3C22 ↑Я
     JMP .begin_save_operand_sign ; 3C24 БП
     .byte $01, $95, $25, $32, $1E, $EC ; 3C26 unclassified
@@ -128,7 +128,7 @@ adjust_expression_workspace:
     CALL read_numeric_mode    ; 3CC9 ПВ
     ADD [expression_bit_five] ; 3CCB +Я
     SUBK 1                    ; 3CCD −К
-    BW2 add_expression_flags  ; 3CCE УП2
+    BW2 check_fortran_expression_flags ; 3CCE УП2
 
 fortran_addk_1:
     ADDK 1                    ; 3CD0 +К
@@ -138,7 +138,7 @@ fortran_repeat_dispatch_page_39:
     .byte lo(dispatch_expression_selector) ; 3CD3 dispatch offset
     .byte lo(begin_decrement_pair_66) ; 3CD4 dispatch offset
 
-add_expression_flags:
+check_fortran_expression_flags:
     ADD [expression_flags]    ; 3CD5 +Я
     XORI $00                  ; 3CD7 ДС
     BW1 fortran_dispatch_page_29 ; 3CD9 УП1

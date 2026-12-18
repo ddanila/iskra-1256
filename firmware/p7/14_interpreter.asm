@@ -11,10 +11,10 @@ initialize_statement_scan:
     ADD BC                    ; 1400 +В
     SUBK 1                    ; 1401 −К
     ST [scan_top_low]         ; 1402 ↑Я
-    BW2 .add_ba               ; 1404 УП2
+    BW2 .save_scan_bounds     ; 1404 УП2
     SUBK 1                    ; 1406 −К
 
-.add_ba:
+.save_scan_bounds:
     ADD BA                    ; 1407 +В
     ST [scan_top_page]        ; 1408 ↑Я
     ADD [scan_top_low]        ; 140A +Я
@@ -110,10 +110,10 @@ check_loop_end:
     ST A5                     ; 147A ↑А
     ADD A7                    ; 147B +А
     ADDK.ST 1                 ; 147C +К↑
-    BW2 .add_bd               ; 147D УП2
+    BW2 .carry_cursor_page    ; 147D УП2
     JMP .select_page_from_bd  ; 147F БП
 
-.add_bd:
+.carry_cursor_page:
     ADD BD                    ; 1481 +В ?
     ADDK.ST 1                 ; 1482 +К↑ ?
 
@@ -206,7 +206,7 @@ restore_window_address:
     ST B8                     ; 14EF ↑В
     RET                       ; 14F0 ВВ
 
-interpreter_add_low_a1:
+dispatch_argument_digit:
     ADD.L A1                  ; 14F1 +МА
     DISPATCH $1D              ; 14F2 ПК
     .byte lo(prepare_subroutine_operand) ; 14F4 dispatch offset
@@ -214,7 +214,7 @@ interpreter_add_low_a1:
     .byte lo(read_return_stack_operand) ; 14F6 dispatch offset
     .byte lo(fetch_before_range_check) ; 14F7 dispatch offset
     .byte lo(use_statement_default) ; 14F8 dispatch offset
-    .byte lo(save_previous_byte_and_advance) ; 14F9 dispatch offset
+    .byte lo(read_statement_index) ; 14F9 dispatch offset
 
 reject_loop_nesting_limit:
     CALL report_loop_nesting_limit ; 14FA ПВ ?
@@ -248,9 +248,9 @@ dispatch_arithmetic_result:
     .byte lo(test_result_b4)  ; 1516 dispatch offset
     .byte lo(process_binary_result) ; 1517 dispatch offset
     .byte lo(reload_math_arguments) ; 1518 possible offset for $1512
-    .byte lo(invoke_load_a4_into_b3) ; 1519 dispatch offset
+    .byte lo(select_math_group_across_banks) ; 1519 dispatch offset
     .byte lo(set_result_control_bits) ; 151A dispatch offset
-    .byte lo(invoke_reload_power_operand) ; 151B dispatch offset
+    .byte lo(reload_power_across_banks) ; 151B dispatch offset
 
 interpreter_store_b4:
     ST B4                     ; 151C ↑В
@@ -296,11 +296,11 @@ dispatch_statement_nibble:
     .byte lo(prompts_math_add_high_a5) ; 153A dispatch offset
     .byte lo(prompts_math_add_high_a5) ; 153B dispatch offset
 
-interpreter_add_06:
+bias_argument_digit:
     ADDI $06                  ; 153C +С
     ADD.L A5                  ; 153E +МА
     ST A1                     ; 153F ↑А
-    BW1 begin_interpreter_add_low_a1 ; 1540 УП1
+    BW1 begin_dispatch_argument_digit ; 1540 УП1
     ADDI $12                  ; 1542 +С
     ST BE                     ; 1544 ↑В
     CALL initialize_digit_scan ; 1545 ПВ
@@ -323,7 +323,7 @@ dispatch_statement:
     .byte lo(save_program_to_tape) ; 1556 dispatch offset
     .byte $E8                 ; 1557 unclassified
     .byte lo(execute_direct_subroutine) ; 1558 dispatch offset
-    .byte lo(invoke_load_cursor_from_program) ; 1559 dispatch offset
+    .byte lo(load_operand_cursor) ; 1559 dispatch offset
     .byte lo(execute_loop_header) ; 155A dispatch offset
     .byte lo(execute_print)   ; 155B dispatch offset
     .byte lo(execute_computed_transfer) ; 155C dispatch offset
@@ -354,7 +354,7 @@ interpreter_subtract_3:
     ST.L A2                   ; 1573 ↑МА
     ADD A2                    ; 1574 +А
 
-store_be_and_clear_b4:
+initialize_interpreter_field:
     ST BE                     ; 1575 ↑В
     ST B4                     ; 1576 ↑В
     SUB.H A4                  ; 1577 −СА
@@ -371,18 +371,18 @@ test_a4_low:
     SUB.L A2                  ; 1582 −МА
     BNW1 begin_test_b4_w1     ; 1583 УП0
     SUB B4                    ; 1585 −В
-    BW1 .addk_3               ; 1586 УП1
-    CALL decimal_add_b2       ; 1588 ПВ
+    BW1 .route_argument_mode  ; 1586 УП1
+    CALL prepare_second_destination ; 1588 ПВ
     CALL select_preceding_digit_byte ; 158A ПВ
 
-.addk_3:
+.route_argument_mode:
     ADDK 3                    ; 158C +К
     ST.L A3                   ; 158D ↑МА
     ADD.H A4                  ; 158E +СА
     SUBK 4                    ; 158F −К
     DISPATCH $15              ; 1590 ПК
-    .byte lo(interpreter_add_path) ; 1592 dispatch offset
-    .byte lo(interpreter_negate_then_add) ; 1593 dispatch offset
+    .byte lo(add_and_dispatch_result) ; 1592 dispatch offset
+    .byte lo(subtract_and_dispatch_result) ; 1593 dispatch offset
     .byte lo(interpreter_multiply_path) ; 1594 dispatch offset
     .byte lo(execute_division) ; 1595 dispatch offset
     .byte lo(begin_power_operation) ; 1596 dispatch offset
@@ -390,12 +390,12 @@ test_a4_low:
     .byte lo(run_sign_helper) ; 1598 dispatch offset
     .byte lo(exchange_before_result) ; 1599 dispatch offset
 
-interpreter_add_path:
+add_and_dispatch_result:
     CALL add_path             ; 159A ПВ
     JMP dispatch_arithmetic_result ; 159C БП
 
-interpreter_negate_then_add:
-    CALL negate_then_add      ; 159E ПВ
+subtract_and_dispatch_result:
+    CALL toggle_operand_sign  ; 159E ПВ
     JMP dispatch_arithmetic_result ; 15A0 БП
 
 interpreter_multiply_path:
@@ -462,10 +462,10 @@ subtract_b7_from_b6:
     ADD B1                    ; 15D7 +В
     ADD B7                    ; 15D8 +В
     ST A0                     ; 15D9 ↑А
-    BW2 .add_bb               ; 15DA УП2
+    BW2 .select_operand_page  ; 15DA УП2
     SUBK 1                    ; 15DC −К ?
 
-.add_bb:
+.select_operand_page:
     ADD BB                    ; 15DD +В
     ST [operand_page]         ; 15DE ↑Я
     ADD [operand_page]        ; 15E0 +Я
@@ -477,8 +477,8 @@ subtract_b7_from_b6:
 begin_set_input_mode:
     CALL set_input_mode       ; 15E7 ПВ
 
-begin_interpreter_add_low_a1:
-    CALL interpreter_add_low_a1 ; 15E9 ПВ
+begin_dispatch_argument_digit:
+    CALL dispatch_argument_digit ; 15E9 ПВ
 
 begin_dispatch_by_operand:
     CALL dispatch_by_operand  ; 15EB ПВ
@@ -505,7 +505,7 @@ reset_index_and_select_digit:
     BANK                      ; 15F7 УСП
     CALL reload_math_arguments ; 15F8 ПВ
 
-invoke_select_math_digit:
+select_math_digit_across_banks:
     BANK                      ; 15FA УСП
     CALL select_math_digit    ; 15FB ПВ
 

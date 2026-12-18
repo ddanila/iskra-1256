@@ -36,29 +36,80 @@ Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
 [Decode stored programs and read the arithmetic columns](algorithms.md).
 [Follow 9+3 through both images](walkthroughs.md) or inspect the
-[655 annotated landmarks](symbols.json). The source also names 125 data
-locations. The 211 checked dispatch annotations include four entries with
+[704 annotated landmarks](symbols.json). The source also names 126 data
+locations. The 211 checked dispatch annotations include six entries with
 individual semantic notes. Each entry is counted once. A local action can be known while
 the corresponding language construct remains open.
 
 |Review outcome|П7 entries|Trainer entries|What supports it|
 |---|---:|---:|---|
-|Annotated|351|212|A specific note on the operation, experiment or hypothesis|
-|Operation|485|380|Instruction pattern or transfer at the entry|
-|Dispatch action|105|102|Observed table edge and local action|
+|Annotated|371|230|A specific note on the operation, experiment or hypothesis|
+|Operation|465|364|Instruction pattern or transfer at the entry|
+|Dispatch action|105|100|Observed table edge and local action|
 |Unresolved|1|1|An alternative entry inside an operand|
 
 The totals cover 1,637 entry points. Branches and other named locations
-bring the full inventory to 3,186 labels. Five address labels remain.
+bring the full inventory to 3,192 labels. Five address labels remain.
 П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
 Trainer $0950 is a static target without a verified instruction boundary.
 Use each image’s `review.csv` for the next experiment, incoming sites and
 highest-hit workload. A frequent caller can be a better starting point than
 a rarely visited instruction deep inside a handler.
 
+## Follow the message calls
+
+Open [the ЛИСТ path](p7/1a_prompts_math.asm#L36) and
+[the shared message builders](p7/03_editor.asm#L512). A label names what
+the caller needs. The first instruction alone cannot tell you the length.
+
+|Caller|Length entry|A4|Offset entry|B4|Text starts at|
+|---|---|---:|---|---|---|
+|ЛИСТ|$052A|17|$0534|$12|$0512|
+|ОСТАНОВ|$052E|7|$0532|$23|$0523|
+|ОШИБКА|$052E|7|$0539|$00|$0500|
+
+With ACC zero, `set_free_memory_message_length` adds 6, 3 and 1 before
+falling into `set_short_message_length`, which adds another 7. Both paths
+store through the local role of A4, `message_length`. ОСТАНОВ skips the
+17 characters of the free-memory message before adding the shared
+18-byte prefix. The call audit checks all six caller and result combinations.
+The bytes at $1A3A and $1A45 suggest further messages, but no session enters them.
+
+In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L65)
+and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
+
+## Naming review
+
+The [review manifest](naming-review.json) records addresses relative to
+the source at `24b1845`. The initial screen matched a whole underscore-separated
+component of a global or local label in the page modules. It covered
+`add/addi/addk`, `sub/subk`, `andi/ori/xori`, `load/store/test`, `invoke` and
+`case`. A match identifies a candidate for review. A name such as
+`test_transfer_count` already tells a reader what is being tested.
+
+|Image|Screened|Screened and renamed|All direct renames|Still instruction or address based|
+|---|---:|---:|---:|---:|
+|П7|712|376|501|140|
+|П10 + П9|490|262|351|84|
+
+Direct renames include helpers outside the screen. A local label whose
+parent alone changed is excluded. The last column uses the narrower
+[spelling check](../tools/firmware_naming.py) across the entire image.
+It overlaps the other columns. Dispatch labels and operation names may
+still lack a language-level meaning.
+
+Run `make firmware-assemble` to check the address and spelling of each
+remaining literal label and verify both images. When resolving a literal,
+remove its entry from `literal` and retain the historical address lists.
+Run `make firmware-report` for `build/semantic/{p7,trainer}/naming.csv`.
+Each row links the label to its source, incoming edges, workload, hit count,
+evidence and contract. Follow the busiest callers in `review.csv` and vary
+one input before promoting a hypothesis. In DAC search for
+`free memory message length` or use the labels under review button.
+
 ## Follow initialization into the prompt
 
-Start at [initialize_program_and_prompt](p7/00_startup.asm) at $01C1.
+Start at [start_next_numbered_line](p7/00_startup.asm) at $01C1.
 Its first call enters [initialize_program_cursor](p7/1e_display_adc.asm)
 at $1E90. BANK selects the reconstructed $23E3 helper. The shared entry
 at $1E93 accepts direct calls too. It takes A7 from ACC and BD from

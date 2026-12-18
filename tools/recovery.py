@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 
 from . import assembler as asm
 from .firmware_evidence import check_examples, direct_operands, evidence
+from .firmware_naming import audit, check_inventory
 from .firmware_trace import IMAGES, OUT
 from .functional import fragments
 from .functional import image as p7
@@ -232,6 +233,19 @@ def compare():
         )
 
 
+def source_names(a):
+    return {
+        x["value"]: x["name"].lower()
+        for x in a["defs"]
+        if x["type"] == "label"
+        or (
+            x["type"] == "constant"
+            and x["value"] >= 256
+            and not x["name"].startswith("ROM_")
+        )
+    }
+
+
 def assemble(image):
     file = SOURCE / ("standard.asm" if image == "p7" else "trainer.asm")
     result = asm.project(file)
@@ -249,6 +263,7 @@ def assemble(image):
     if expected != ({0x2080: 13, 0x2280: 31} if image == "p7" else {}):
         raise ValueError("unexpected retained operands")
     check_boundaries(image, result)
+    check_inventory(image, source_names(result))
     kinds = bytearray(result["kind"])
     for i, x in expected.items():
         if rom[i] != x or kinds[i] != 2:
@@ -284,16 +299,7 @@ def analyze(image):
         row = a["rows"][a["lines"][str(pc)] - 1]
         loc.append([list(files).index(row["file"]), row["line"]])
     anchors = {x["value"]: x for x in asm.reviewed(image)}
-    names = {
-        x["value"]: x["name"].lower()
-        for x in a["defs"]
-        if x["type"] == "label"
-        or (
-            x["type"] == "constant"
-            and x["value"] >= 256
-            and not x["name"].startswith("ROM_")
-        )
-    }
+    names = source_names(a)
     for x in a["defs"]:
         if (
             x["type"] == "constant"
@@ -406,6 +412,7 @@ def analyze(image):
                 if [n for n in operators if hits(addr, lang + n)] != [expected]:
                     raise ValueError("trainer arithmetic")
     review(d, index)
+    audit(index)
     check_examples(d)
     direct_operands(d, index, a["defs"])
     evidence(d, index)

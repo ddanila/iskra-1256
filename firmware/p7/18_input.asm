@@ -62,7 +62,7 @@ acknowledge_and_count_keys:
     CALL acknowledge_keyboard ; 1832 ПВ
     ADD [input_counter]       ; 1834 +Я
     ADDK.ST 1                 ; 1836 +К↑
-    BNW1 resume_add_selected_input ; 1837 УП0
+    BNW1 select_input_device  ; 1837 УП0
     SUBK.ST 1                 ; 1839 −К↑
 
 ; observed · POLL and BW2 at 183A–183B
@@ -71,7 +71,7 @@ keyboard_poll:
     BW2 key_ready             ; 183B УП2
 
 dispatch_after_keyboard_wait:
-    CALL restore_and_save_cursor ; 183D ПВ
+    CALL snapshot_work_cursor ; 183D ПВ
     ADD.H A3                  ; 183F +СА
     DISPATCH $18              ; 1840 ПК
     .byte lo(check_program_end_across_banks) ; 1842 dispatch offset
@@ -100,7 +100,7 @@ key_ready:
     ST A0                     ; 1853 ↑А
     IO                        ; 1854 Вызов
     XORI $06                  ; 1855 ДС
-    BNW1 .add_a7              ; 1857 УП0
+    BNW1 .check_retry         ; 1857 УП0
     ORI $FB                   ; 1859 ∨ ?
     ST [input_counter]        ; 185B ↑Я ?
     ADD.H A3                  ; 185D +СА ?
@@ -116,12 +116,12 @@ key_ready:
     CALL restore_work_position ; 1869 ПВ ?
     CALL push_return_cursor   ; 186B ПВ ?
 
-.add_a7:
+.check_retry:
     ADD A7                    ; 186D +А
     ADDK 3                    ; 186E +К
     BW1 .retry_previous_program_byte ; 186F УП1
 
-resume_add_selected_input:
+select_input_device:
     ADD [selected_input]      ; 1871 +Я
     XCHG                      ; 1873 Обмен
     ST A0                     ; 1874 ↑А
@@ -145,11 +145,11 @@ keyboard_status:
     XCHG                      ; 1882 Обмен
     XORI $4E                  ; 1883 ДС
     BNW1 dispatch_after_keyboard_wait ; 1885 УП0
-    CALL display_stop_message ; 1887 ПВ
+    CALL prepare_stop_message ; 1887 ПВ
     CALL begin_reset_cursor_for_edit ; 1889 ПВ
     PAGE                      ; 188B УСМ ?
 
-input_previous_program_byte:
+scan_input_operand:
     CALL previous_program_byte ; 188C ПВ
     CALL compare_a5_with_33   ; 188E ПВ
     BNW1 .compare_a5_with_2f  ; 1890 УП0
@@ -181,14 +181,14 @@ input_previous_program_byte:
     SUB B5                    ; 18AD −В
     BW2 .subk_st_1            ; 18AE УП2
 
-.add_b5:
+.count_input_bytes:
     ADD B5                    ; 18B0 +В
     SUBK.ST 1                 ; 18B1 −К↑
-    BW2 .add_b3               ; 18B2 УП2
+    BW2 .compare_input_byte   ; 18B2 УП2
     ST A1                     ; 18B4 ↑А
     JMP .add_a1               ; 18B5 БП
 
-.add_b3:
+.compare_input_byte:
     ADD B3                    ; 18B7 +В
     PAGE                      ; 18B8 УСМ
     ADD [A2]                  ; 18B9 +(А)
@@ -198,7 +198,7 @@ input_previous_program_byte:
     SUB B5                    ; 18BE −В
     BW2 .compare_be_with_00   ; 18BF УП2
 
-.add_be:
+.measure_remaining_span:
     ADD BE                    ; 18C1 +В
     SUB B5                    ; 18C2 −В
     ST A1                     ; 18C3 ↑А
@@ -228,12 +228,12 @@ input_previous_program_byte:
 
 .resume_decrement_a2:
     CALL retreat_second_text_pointer ; 18DC ПВ
-    JMP .add_b5               ; 18DE БП
+    JMP .count_input_bytes    ; 18DE БП
 
 .compare_be_with_00:
     ADD BE                    ; 18E0 +В ?
     XORI $00                  ; 18E1 ДС ?
-    BNW1 .add_be              ; 18E3 УП0 ?
+    BNW1 .measure_remaining_span ; 18E3 УП0 ?
     ST B2                     ; 18E5 ↑В ?
     JMP .repeat               ; 18E6 БП ?
 
@@ -248,7 +248,7 @@ input_previous_program_byte:
 
 .subk_st_1:
     SUBK.ST 1                 ; 18F4 −К↑ ?
-    JMP .add_b3               ; 18F5 БП ?
+    JMP .compare_input_byte   ; 18F5 БП ?
 
 begin_set_transfer_mode_one:
     CALL set_transfer_mode_one ; 18F7 ПВ ?
@@ -256,7 +256,7 @@ begin_set_transfer_mode_one:
 abort_byte_operand_range:
     CALL report_byte_operand_range ; 18F9 ПВ ?
 
-invoke_count_delete:
+count_delete_across_banks:
     BANK                      ; 18FB УСП
     CALL count_delete         ; 18FC ПВ
     RET                       ; 18FE ВВ
@@ -265,10 +265,10 @@ invoke_count_delete:
 ; Focus · Input indexing · Follow the saved A2 and its doubled offset.
 .org $1900
 
-save_a2_then_add_a2:
+scale_group_number:
     ST A2                     ; 1900 ↑А
 
-sum_a2_and_a2:
+scale_group_index_by_eight:
     ADD A2                    ; 1901 +А
     ADD A2                    ; 1902 +А
     ADD A2                    ; 1903 +А
@@ -355,7 +355,7 @@ add_1_into_b1:
     CALL previous_program_byte ; 1951 ПВ
     ADD A5                    ; 1953 +А
     ST [editor_limit_setting] ; 1954 ↑Я
-    CALL invoke_copy_tail     ; 1956 ПВ
+    CALL copy_tail_and_restore_offsets ; 1956 ПВ
 
 repeat_addk_3:
     ADDK 3                    ; 1958 +К
@@ -363,7 +363,7 @@ repeat_addk_3:
     ADD.H A3                  ; 195A +СА
     XORI $01                  ; 195B ДС
     BNW1 resume_preserve_input_position ; 195D УП0
-    CALL initialize_program_and_prompt ; 195F ПВ
+    CALL start_next_numbered_line ; 195F ПВ
 
 set_editor_setting:
     ADD A5                    ; 1961 +А

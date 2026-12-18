@@ -85,14 +85,14 @@ copy_a7_low_to_saved_start:
 
 .org $2081
 
-invoke_load_cursor_from_program:
+load_operand_cursor:
     BANK                      ; 2081 УСП
     CALL load_cursor_from_program ; 2082 ПВ
     CALL previous_byte_across_banks ; 2084 ПВ
     ADD A5                    ; 2086 +А
     ST [expression_cell]      ; 2087 ↑Я
     BANK                      ; 2089 УСП
-    CALL program_editor_add_high_a5 ; 208A ПВ
+    CALL decode_index_for_scan ; 208A ПВ
     BANK                      ; 208C УСП
     CALL copy_b3_and_reset_index ; 208D ПВ
     BANK                      ; 208F УСП
@@ -116,7 +116,7 @@ invoke_load_cursor_from_program:
     ANDI $40                  ; 20A9 ∧
     BNW1 compare_limit        ; 20AB УП0
     BANK                      ; 20AD УСП
-    CALL decimal_add_b2       ; 20AE ПВ
+    CALL prepare_second_destination ; 20AE ПВ
     BANK                      ; 20B0 УСП
     CALL mask_b3_with_3f      ; 20B1 ПВ
     ADD A1                    ; 20B3 +А
@@ -239,7 +239,7 @@ statements_add_b1:
     ADD [selected_input]      ; 219F +Я
     ST [expression_cell]      ; 21A1 ↑Я
     BANK                      ; 21A3 УСП
-    CALL add_1_into_editor_origin ; 21A4 ПВ
+    CALL initialize_input_buffer ; 21A4 ПВ
 
 ; edit_continue · take the saved editor boundary as the next offset.
     ADD [editor_boundary]     ; 21A6 +Я
@@ -286,7 +286,7 @@ begin_read_count:
 statements_store_a0:
     ST A0                     ; 2206 ↑А
     CALL previous_byte_across_banks ; 2207 ПВ
-    CALL invoke_save_work_position ; 2209 ПВ
+    CALL save_and_switch_cursor ; 2209 ПВ
     ADD A5                    ; 220B +А
     ST A2                     ; 220C ↑А
     BANK                      ; 220D УСП
@@ -309,14 +309,14 @@ statements_store_a0:
     SUB.H A4                  ; 2221 −СА
     BW2 .addi_12              ; 2222 УП2
     ADDI $32                  ; 2224 +С
-    CALL save_via_a0_then_add_a0 ; 2226 ПВ
+    CALL store_and_retreat_offset ; 2226 ПВ
     ADDI $64                  ; 2228 +С
 
 .addi_12:
     ADDI $12                  ; 222A +С
-    CALL save_via_a0_then_add_a0 ; 222C ПВ
+    CALL store_and_retreat_offset ; 222C ПВ
     ADDI $80                  ; 222E +С
-    CALL save_via_a0_then_add_a0 ; 2230 ПВ
+    CALL store_and_retreat_offset ; 2230 ПВ
     ADD BE                    ; 2232 +В
     ST BD                     ; 2233 ↑В
     ADD [$39]                 ; 2234 +Я
@@ -507,7 +507,7 @@ read_binary_pair:
     SUB.H A2                  ; 23B9 −СА
     BW2 repeat_sub_l_a2       ; 23BA УП2
     ADD A2                    ; 23BC +А ?
-    CALL save_via_a0_then_add_a0 ; 23BD ПВ ?
+    CALL store_and_retreat_offset ; 23BD ПВ ?
     ADDK 2                    ; 23BF +К ?
 
 .org $23C4

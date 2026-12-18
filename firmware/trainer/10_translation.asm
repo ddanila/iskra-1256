@@ -418,11 +418,11 @@ finalize_decimal_exponent:
     ADD literal_exponent      ; 1288 +В
     ANDI $C0                  ; 1289 ∧
     XORI $40                  ; 128B ДС
-    BW1 addk                  ; 128D УП1
+    BW1 bias_diagnostic_by_one ; 128D УП1
     ADD literal_exponent      ; 128F +В
     ANDI $C0                  ; 1290 ∧
     XORI $80                  ; 1292 ДС
-    BW1 addi_0b               ; 1294 УП1
+    BW1 bias_diagnostic_by_twelve ; 1294 УП1
     SUB BD                    ; 1296 −В
     BW2 .merge_exponent_field ; 1297 УП2
     ADDI $10                  ; 1299 +С
@@ -443,10 +443,11 @@ normalize_zero_literal:
     ST [translator_right]     ; 12A5 ↑Я
     JMP finish_translation_step ; 12A7 БП
 
-addi_0b:
+; From ACC zero these entries reach the shared $4B addition with 12, 1 or 0. No recorded caller here.
+bias_diagnostic_by_twelve:
     ADDI $0B                  ; 12A9 +С ?
 
-addk:
+bias_diagnostic_by_one:
     ADDK 1                    ; 12AB +К ?
 
 report_exponent_error:
@@ -546,10 +547,10 @@ mask_a0_with_80:
     ADD A0                    ; 1300 +А
     ANDI sign_bit             ; 1301 ∧
     XORI $80                  ; 1303 ДС
-    BNW1 .add_a0              ; 1305 УП0
+    BNW1 .check_zero          ; 1305 УП0
     RET                       ; 1307 ВВ
 
-.add_a0:
+.check_zero:
     ADD A0                    ; 1308 +А
     XORI $00                  ; 1309 ДС
     RET                       ; 130B ВВ
@@ -634,43 +635,43 @@ resume_compare_b2_with_40:
     BW1 .sub_a5               ; 135D УП1
     ADD A0                    ; 135F +А
     ANDI $40                  ; 1360 ∧
-    BW1 .add_a0               ; 1362 УП1
+    BW1 .test_sign            ; 1362 УП1
     ADD A5                    ; 1364 +А
     SUBK 1                    ; 1365 −К
-    BW2 .add_a0               ; 1366 УП2
+    BW2 .test_sign            ; 1366 УП2
 
 .sub_a5:
     SUB A5                    ; 1368 −А ?
     BW2 .sub_a1               ; 1369 УП2 ?
     SUB A1                    ; 136B −А ?
-    BW2 .translation_add_30   ; 136C УП2 ?
+    BW2 .emit_leading_zero    ; 136C УП2 ?
     ADD A2                    ; 136E +А ?
     SUBK 3                    ; 136F −К ?
     CALL repeat_spaces        ; 1370 ПВ ?
 
-.translation_add_30:
-    CALL translation_add_30   ; 1372 ПВ ?
+.emit_leading_zero:
+    CALL emit_zero_before_point ; 1372 ПВ ?
 
-.addi_30:
+.emit_zero:
     ADDI $30                  ; 1374 +С ?
     CALL gate_printer_character ; 1376 ПВ ?
     RET                       ; 1378 ВВ ?
 
 .sub_a1:
     SUB A1                    ; 1379 −А ?
-    BW2 .addi_30              ; 137A УП2 ?
+    BW2 .emit_zero            ; 137A УП2 ?
     ADD A2                    ; 137C +А ?
     SUBK 1                    ; 137D −К ?
     CALL repeat_spaces        ; 137E ПВ ?
-    JMP .addi_30              ; 1380 БП ?
+    JMP .emit_zero            ; 1380 БП ?
 
-.add_a0:
+.test_sign:
     ADD A0                    ; 1382 +А
     ANDI sign_bit             ; 1383 ∧
-    BW1 .st_a3                ; 1385 УП1
+    BW1 .split_sign           ; 1385 УП1
     ADDK 1                    ; 1387 +К
 
-.st_a3:
+.split_sign:
     ST A3                     ; 1388 ↑А
     ADD A0                    ; 1389 +А
     ANDI magnitude_mask       ; 138A ∧
@@ -711,28 +712,28 @@ resume_compare_b2_with_40:
 .add_a5:
     ADD A5                    ; 13B1 +А
     SUBK 1                    ; 13B2 −К
-    BW2 st_a6                 ; 13B3 УП2
+    BW2 prepare_number_output ; 13B3 УП2
     ADD [precision_digits]    ; 13B5 +Я
     SUB A0                    ; 13B7 −А
-    BW2 resume_sub_a1         ; 13B8 УП2
+    BW2 check_field_padding   ; 13B8 УП2
     ADD [precision_digits]    ; 13BA +Я ?
     JMP resume_repeat_dollar_sign ; 13BC БП ?
 
-resume_sub_a1:
+check_field_padding:
     SUB A1                    ; 13BE −А
-    BW2 .sub_a3               ; 13BF УП2
+    BW2 .emit_minus_if_needed ; 13BF УП2
     ADD A2                    ; 13C1 +А ?
     SUB A3                    ; 13C2 −А ?
     SUB A0                    ; 13C3 −А ?
     CALL repeat_spaces        ; 13C4 ПВ ?
 
-.sub_a3:
+.emit_minus_if_needed:
     SUB A3                    ; 13C6 −А
-    BW1 .addi_07              ; 13C7 УП1
+    BW1 .start_digit_output   ; 13C7 УП1
     ADDI $2D                  ; 13C9 +С ?
     CALL gate_printer_character ; 13CB ПВ ?
 
-.addi_07:
+.start_digit_output:
     ADDI $07                  ; 13CD +С
     ST A4                     ; 13CF ↑А
     ST BD                     ; 13D0 ↑В
@@ -745,7 +746,7 @@ resume_sub_a1:
     SUBK.ST 1                 ; 13D7 −К↑
     JMP .sub_a0               ; 13D8 БП
 
-st_a6:
+prepare_number_output:
     ST A6                     ; 13DA ↑А
     ADDI $10                  ; 13DB +С
     ST A7                     ; 13DD ↑А
@@ -756,11 +757,11 @@ st_a6:
     DISPATCH $14              ; 13E4 ПК
     .byte lo(test_mode_index) ; 13E6 dispatch offset
 
-translation_add_30:
+emit_zero_before_point:
     ADDI $30                  ; 13E7 +С
     CALL gate_printer_character ; 13E9 ПВ
 
-translation_add_2e:
+emit_decimal_point:
     ADDI $2E                  ; 13EB +С
     CALL gate_printer_character ; 13ED ПВ
     ADDK 1                    ; 13EF +К
@@ -770,7 +771,7 @@ translation_add_2e:
 resume_st_a7:
     ST A7                     ; 13F2 ↑А
     ADD BA                    ; 13F3 +В
-    CALL begin_arithmetic_save_a2_then_add_a2 ; 13F4 ПВ
+    CALL check_rounding_digit ; 13F4 ПВ
     ADD [saved_output_b2]     ; 13F6 +Я
     ADD B2                    ; 13F8 +В
     ANDI $01                  ; 13F9 ∧
@@ -783,7 +784,7 @@ resume_st_a7:
 ; Focus · Mode selection · Inspect the saved BB and the mode index.
 .org $1400
 
-save_bb_then_addi_30:
+repeat_zero_digits:
     ST BB                     ; 1400 ↑В
     ADDI $30                  ; 1401 +С
     CALL repeat_output_byte   ; 1403 ПВ
@@ -803,7 +804,7 @@ test_mode_index:
     ADD A2                    ; 1414 +А
     SUB B0                    ; 1415 −В
     ST B0                     ; 1416 ↑В
-    BW2 .add_b0               ; 1417 УП2
+    BW2 .pad_output_field     ; 1417 УП2
     ADD A2                    ; 1419 +А ?
     SUB A3                    ; 141A −А ?
     SUBK 3                    ; 141B −К ?
@@ -811,7 +812,7 @@ test_mode_index:
     ST BA                     ; 141D ↑В ?
     JMP .begin_test_a3_w1     ; 141E БП ?
 
-.add_b0:
+.pad_output_field:
     ADD B0                    ; 1420 +В
     CALL repeat_spaces        ; 1421 ПВ
     ADD [output_width]        ; 1423 +Я
@@ -820,13 +821,13 @@ test_mode_index:
 .begin_test_a3_w1:
     CALL test_a3_w1           ; 1426 ПВ
 
-.retry_translation_add_30:
-    CALL translation_add_30   ; 1428 ПВ
+.emit_zero:
+    CALL emit_zero_before_point ; 1428 ПВ
     ADD BA                    ; 142A +В
     XORI $00                  ; 142B ДС
     BW1 .sub_a1               ; 142D УП1
 
-.addi_07:
+.start_digit_output:
     ADDI $07                  ; 142F +С
     ST A4                     ; 1431 ↑А
     ST BD                     ; 1432 ↑В
@@ -835,15 +836,15 @@ test_mode_index:
     CALL emit_packed_digit    ; 1433 ПВ
     ADD A3                    ; 1435 +А
     SUBK 1                    ; 1436 −К
-    BW1 .add_ba               ; 1437 УП1
+    BW1 .count_digits         ; 1437 УП1
     ADD A0                    ; 1439 +А
     SUBK.ST 1                 ; 143A −К↑
     ADD A0                    ; 143B +А
     SUBK 1                    ; 143C −К
-    BW2 .add_ba               ; 143D УП2
-    CALL translation_add_2e   ; 143F ПВ
+    BW2 .count_digits         ; 143D УП2
+    CALL emit_decimal_point   ; 143F ПВ
 
-.add_ba:
+.count_digits:
     ADD BA                    ; 1441 +В
     SUBK.ST 1                 ; 1442 −К↑
     ADD A2                    ; 1443 +А
@@ -855,7 +856,7 @@ test_mode_index:
     SUBK 1                    ; 144B −К
     BW2 .retry_test_bd_w1     ; 144C УП2
     ADD BA                    ; 144E +В
-    CALL save_bb_then_addi_30 ; 144F ПВ
+    CALL repeat_zero_digits   ; 144F ПВ
     SUB A3                    ; 1451 −А
     BNW1 .sub_a1              ; 1452 УП0
     ADD A0                    ; 1454 +А
@@ -867,27 +868,27 @@ test_mode_index:
     BW2 .sub_a0               ; 1458 УП2
     ADD [translation_flag]    ; 145A +Я
     SUBK 1                    ; 145C −К
-    BW1 .addi_45              ; 145D УП1
+    BW1 .emit_exponent_marker ; 145D УП1
 
 .sub_a0:
     SUB A0                    ; 145F −А
     BW2 .addi_10              ; 1460 УП2
 
-.addi_45:
+.emit_exponent_marker:
     ADDI $45                  ; 1462 +С
     CALL gate_printer_character ; 1464 ПВ
     ADD.H A0                  ; 1466 +СА
     ADDK 4                    ; 1467 +К
-    BNW1 .addi_2b             ; 1468 УП0
+    BNW1 .positive_sign       ; 1468 УП0
     SUB A0                    ; 146A −А ?
     ST A0                     ; 146B ↑А ?
     ADDI $2D                  ; 146C +С ?
-    JMP .emit_and_test_state  ; 146E БП ?
+    JMP .emit_exponent_sign   ; 146E БП ?
 
-.addi_2b:
+.positive_sign:
     ADDI $2B                  ; 1470 +С
 
-.emit_and_test_state:
+.emit_exponent_sign:
     CALL gate_printer_character ; 1472 ПВ
     ADD A0                    ; 1474 +А
     ST A2                     ; 1475 ↑А
@@ -923,11 +924,11 @@ test_mode_index:
     ST BA                     ; 1498 ↑В
     CALL test_a3_w1           ; 1499 ПВ
     CALL mask_a0_with_80      ; 149B ПВ
-    BW1 .retry_translation_add_30 ; 149D УП1
+    BW1 .emit_zero            ; 149D УП1
 
 .st_a3:
     ST A3                     ; 149F ↑А
-    JMP .addi_07              ; 14A0 БП
+    JMP .start_digit_output   ; 14A0 БП
 
 .resume_mask_a0_with_80:
     CALL mask_a0_with_80      ; 14A2 ПВ
@@ -945,12 +946,12 @@ test_mode_index:
     ST BA                     ; 14AE ↑В
     ADD A2                    ; 14AF +А
     SUB BA                    ; 14B0 −В
-    BW2 .add_a2               ; 14B1 УП2
+    BW2 .pad_field            ; 14B1 УП2
     ADD A2                    ; 14B3 +А ?
     ST BA                     ; 14B4 ↑В ?
     JMP .subtract_a3_from_ba  ; 14B5 БП ?
 
-.add_a2:
+.pad_field:
     ADD A2                    ; 14B7 +А
     SUB BA                    ; 14B8 −В
     CALL repeat_spaces        ; 14B9 ПВ
@@ -963,25 +964,25 @@ test_mode_index:
     CALL test_a3_w1           ; 14BF ПВ
     CALL mask_a0_with_80      ; 14C1 ПВ
     BNW1 .st_a3               ; 14C3 УП0
-    CALL translation_add_30   ; 14C5 ПВ
+    CALL emit_zero_before_point ; 14C5 ПВ
     ADD BA                    ; 14C7 +В
     SUBK.ST 1                 ; 14C8 −К↑
     SUB BA                    ; 14C9 −В
     BW2 .addi_10              ; 14CA УП2
     SUB A0                    ; 14CC −А
     SUB BA                    ; 14CD −В
-    BW2 .add                  ; 14CE УП2
+    BW2 .pad_with_zeros       ; 14CE УП2
     SUB A0                    ; 14D0 −А
-    CALL save_bb_then_addi_30 ; 14D1 ПВ
+    CALL repeat_zero_digits   ; 14D1 ПВ
     ADD BA                    ; 14D3 +В
     ADD A0                    ; 14D4 +А
     ST BA                     ; 14D5 ↑В
     ST A0                     ; 14D6 ↑А
-    JMP .addi_07              ; 14D7 БП
+    JMP .start_digit_output   ; 14D7 БП
 
-.add:
+.pad_with_zeros:
     ADD BA                    ; 14D9 +В ?
-    CALL save_bb_then_addi_30 ; 14DA ПВ ?
+    CALL repeat_zero_digits   ; 14DA ПВ ?
     JMP .addi_10              ; 14DC БП ?
     .byte $F4, $F5, $F6, $F7, $B4, $75, $68, $2E ; 14DE unclassified
     .byte $E8, $3B, $22, $00, $22, $00, $B7, $5C ; 14E6 unclassified

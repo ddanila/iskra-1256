@@ -17,7 +17,7 @@ boot_dispatch:
     .byte $00                 ; 0006 unclassified
 
 ; observed · Copy a byte and rearrange nibbles between A0 and A2
-copy_byte_and_nibbles:
+copy_byte_and_repack_digit:
     ADD [A0]                  ; 0007 +(А)
     ST [A1]                   ; 0008 ↑(А)
     ADD A1                    ; 0009 +А
@@ -32,7 +32,7 @@ finish_shifted_digit_pair:
     ST.L [A2]                 ; 0010 ↑М(А)
     ADD A0                    ; 0011 +А
     ADDK.ST 1                 ; 0012 +К↑
-    BNW1 copy_byte_and_nibbles ; 0013 УП0
+    BNW1 copy_byte_and_repack_digit ; 0013 УП0
     ST [A1]                   ; 0015 ↑(А)
     ST.H [A2]                 ; 0016 ↑С(А)
     RET                       ; 0017 ВВ
@@ -86,13 +86,13 @@ lookup_digit_pair:
     ANDI magnitude_mask       ; 006E ∧
     ADDI $C0                  ; 0070 +С
     ADDI $C1                  ; 0072 +С
-    BW2 .st_a6                ; 0074 УП2
+    BW2 .initialize_sign      ; 0074 УП2
     ADD.L A5                  ; 0076 +МА
     XORI $03                  ; 0077 ДС
     BW1 .addi_19              ; 0079 УП1
     ADD.L A5                  ; 007B +МА
     XORI $05                  ; 007C ДС
-    BNW1 .st_a6               ; 007E УП0
+    BNW1 .initialize_sign     ; 007E УП0
     ADDK 1                    ; 0080 +К ?
 
 .addi_19:
@@ -101,7 +101,7 @@ lookup_digit_pair:
     ORI $CA                   ; 0084 ∨ ?
     ST B5                     ; 0086 ↑В ?
 
-.st_a6:
+.initialize_sign:
     ST A6                     ; 0087 ↑А
     ST A7                     ; 0088 ↑А
     ADD B2                    ; 0089 +В
@@ -130,8 +130,8 @@ decimal_dispatch_decimal_lookup:
     .byte lo(dispatch_decimal_lookup_and_dispatch) ; 00A6 dispatch offset
     .byte lo(test_a7_before_copy) ; 00A7 dispatch offset
     .byte lo(runtime_set_bits_7e) ; 00A8 dispatch offset
-    .byte lo(runtime_add_1)   ; 00A9 dispatch offset
-    .byte lo(runtime_add_1)   ; 00AA dispatch offset
+    .byte lo(increment_mode_and_clear)   ; 00A9 dispatch offset
+    .byte lo(increment_mode_and_clear)   ; 00AA dispatch offset
 
 ; observed · Select the page from ACC and invoke the arithmetic helper
 select_arithmetic_page:
@@ -148,25 +148,25 @@ mask_a2_with_f8:
     BW1 .done                 ; 00B5 УП1
     ADD.H A2                  ; 00B7 +СА
     ADD.H A2                  ; 00B8 +СА
-    BNW1 .sub_h_a2            ; 00B9 УП0
+    BNW1 .subtract_twice_high_digit ; 00B9 УП0
     ADD.H A2                  ; 00BB +СА ?
     ADDK 4                    ; 00BC +К ?
-    BNW1 .addi_fa             ; 00BD УП0 ?
+    BNW1 .subtract_six        ; 00BD УП0 ?
     ADDI $FA                  ; 00BF +С ?
 
-.addi_fa:
+.subtract_six:
     ADDI $FA                  ; 00C1 +С ?
 
-.sub_h_a2:
+.subtract_twice_high_digit:
     SUB.H A2                  ; 00C3 −СА
     SUB.H A2                  ; 00C4 −СА
     ADDI $06                  ; 00C5 +С
 
-.sum_fa_and_a2:
+.reduce_by_sixes:
     ADDI $FA                  ; 00C7 +С
     ADD A2                    ; 00C9 +А
     ST A2                     ; 00CA ↑А
-    BNW1 .sum_fa_and_a2       ; 00CB УП0
+    BNW1 .reduce_by_sixes     ; 00CB УП0
 
 .done:
     RET                       ; 00CD ВВ
@@ -196,7 +196,7 @@ mask_b3_with_80:
     ADD B3                    ; 00DA +В
     ANDI sign_bit             ; 00DB ∧
 
-decimal_add_b2:
+split_sign_and_mode:
     ADD B2                    ; 00DD +В
     ANDI sign_bit             ; 00DE ∧
     ST B4                     ; 00E0 ↑В

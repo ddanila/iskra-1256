@@ -34,7 +34,7 @@ read_editor_preserving_a1:
 
 ; observed · Read the editor byte and switch A1 to the saved grammar offset
 enter_grammar_lookup:
-    CALL read_editor_byte_and_retreat ; 2A18 ПВ
+    CALL read_editor_byte_and_step ; 2A18 ПВ
     ADD A1                    ; 2A1A +А
     ST [editor_offset]        ; 2A1B ↑Я
     ADD [saved_editor_a1]     ; 2A1D +Я
@@ -135,28 +135,28 @@ accept_grammar_byte:
     ADD remaining             ; 2A6F +В
     SUBK.ST 1                 ; 2A70 −К↑
     SUB.H A4                  ; 2A71 −СА
-    BW2 .sub_l_a4             ; 2A72 УП2
+    BW2 .check_grammar_state  ; 2A72 УП2
     ADD.H A4                  ; 2A74 +СА
     SUBK 2                    ; 2A75 −К
-    BNW1 .add_be              ; 2A76 УП0
+    BNW1 .save_grammar_offset ; 2A76 УП0
     ADD grammar_byte          ; 2A78 +В
     ST [position_page]        ; 2A79 ↑Я
     ADDK 1                    ; 2A7B +К
     JMP dispatch_grammar_page ; 2A7C БП
 
-.add_be:
+.save_grammar_offset:
     ADD grammar_byte          ; 2A7E +В
     ST [grammar_offset]       ; 2A7F ↑Я
     SUB remaining             ; 2A81 −В
     BW2 .retry_route_grammar_class ; 2A82 УП2
     JMP dispatch_grammar_page ; 2A84 БП
 
-.sub_l_a4:
+.check_grammar_state:
     SUB.L A4                  ; 2A86 −МА
     BW1 .isolate_top_bit      ; 2A87 УП1
     ADD.L A4                  ; 2A89 +МА
     ADDK 1                    ; 2A8A +К
-    BW1 .st_l_a4              ; 2A8B УП1
+    BW1 .advance_grammar_state ; 2A8B УП1
     ST.L A4                   ; 2A8D ↑МА
     ADD [$56]                 ; 2A8E +Я
     SUBK 1                    ; 2A90 −К
@@ -172,7 +172,7 @@ accept_grammar_byte:
     BW2 .route_grammar_class  ; 2A9D УП2
     JMP dispatch_grammar_page ; 2A9F БП
 
-.st_l_a4:
+.advance_grammar_state:
     ST.L A4                   ; 2AA1 ↑МА
     CALL subtract_b6_from_a2  ; 2AA2 ПВ
     JMP dispatch_grammar_page ; 2AA4 БП
@@ -186,7 +186,7 @@ accept_grammar_byte:
     CALL split_translation_payload ; 2AAD ПВ
     ADD [operator_mode]       ; 2AAF +Я
     XORI $01                  ; 2AB1 ДС
-    BNW1 .sub_b9              ; 2AB3 УП0
+    BNW1 .check_remaining     ; 2AB3 УП0
     ADD A5                    ; 2AB5 +А
     XORI $1F                  ; 2AB6 ДС
     BNW1 finish_token_translation ; 2AB8 УП0
@@ -195,7 +195,7 @@ accept_grammar_byte:
     CALL restore_translation_registers ; 2ABD ПВ
     RET                       ; 2ABF ВВ
 
-.sub_b9:
+.check_remaining:
     SUB remaining             ; 2AC0 −В
     BW2 .route_grammar_class  ; 2AC1 УП2
     JMP dispatch_grammar_page ; 2AC3 БП
@@ -209,7 +209,7 @@ accept_grammar_byte:
     ADD grammar_byte          ; 2ACC +В
     SUB A5                    ; 2ACD −А
     SUBK 1                    ; 2ACE −К
-    BW2 .sub_b2               ; 2ACF УП2
+    BW2 .check_grammar_match  ; 2ACF УП2
     ADDK 1                    ; 2AD1 +К
     ST B2                     ; 2AD2 ↑В
     CALL set_statement_marker ; 2AD3 ПВ
@@ -226,7 +226,7 @@ accept_grammar_byte:
     CALL route_grammar_class  ; 2ADF ПВ
     JMP dispatch_grammar_page ; 2AE1 БП
 
-.sub_b2:
+.check_grammar_match:
     SUB B2                    ; 2AE3 −В
     BW2 .restart_lookup       ; 2AE4 УП2
     SUB.L A3                  ; 2AE6 −МА ?
@@ -248,7 +248,7 @@ begin_select_tape_write:
     CALL return_after_transfer ; 2AF6 ПВ
     SUBK 1                    ; 2AF8 −К
     ST A1                     ; 2AF9 ↑А
-    CALL grammar_add_3        ; 2AFA ПВ
+    CALL write_editor_code_1f ; 2AFA ПВ
     RET                       ; 2AFC ВВ
 
 finish_token_translation:
@@ -265,7 +265,7 @@ split_translation_payload:
     ANDI $40                  ; 2B01 ∧
     ST B7                     ; 2B03 ↑В
     SUB B7                    ; 2B04 −В
-    BW2 .add_be               ; 2B05 УП2
+    BW2 .mask_descriptor      ; 2B05 УП2
     ADD BE                    ; 2B07 +В
     ANDI $3F                  ; 2B08 ∧
     ST [translation_byte]     ; 2B0A ↑Я
@@ -273,7 +273,7 @@ split_translation_payload:
     ST.L A4                   ; 2B0D ↑МА
     RET                       ; 2B0E ВВ
 
-.add_be:
+.mask_descriptor:
     ADD BE                    ; 2B0F +В
     ANDI $3F                  ; 2B10 ∧
     ST BE                     ; 2B12 ↑В
@@ -296,21 +296,21 @@ split_translation_payload:
     .byte lo(grammar_store_low_digit) ; 2B24 dispatch offset
     .byte lo(remember_translation_byte) ; 2B25 dispatch offset
     .byte $5F                 ; 2B26 unclassified
-    .byte lo(invoke_add_five_to_saved_start) ; 2B27 dispatch offset
-    .byte lo(invoke_add_6_via_ladder) ; 2B28 dispatch offset
-    .byte lo(invoke_add_seven_to_saved_start) ; 2B29 dispatch offset
-    .byte lo(invoke_compare_operator_flag_with_1) ; 2B2A dispatch offset
-    .byte lo(grammar_increment_by_two) ; 2B2B dispatch offset
-    .byte lo(invoke_add_10_via_ladder) ; 2B2C dispatch offset
+    .byte lo(route_selector_five) ; 2B27 dispatch offset
+    .byte lo(route_selector_six) ; 2B28 dispatch offset
+    .byte lo(route_selector_seven) ; 2B29 dispatch offset
+    .byte lo(check_operator_flag) ; 2B2A dispatch offset
+    .byte lo(route_selector_nine) ; 2B2B dispatch offset
+    .byte lo(route_selector_ten) ; 2B2C dispatch offset
     .byte $74                 ; 2B2D unclassified
-    .byte lo(invoke_add_12_via_ladder) ; 2B2E dispatch offset
-    .byte lo(invoke_add_13_via_ladder) ; 2B2F dispatch offset
-    .byte lo(invoke_add_fourteen_to_saved_start) ; 2B30 dispatch offset
-    .byte lo(grammar_increment_by_one) ; 2B31 dispatch offset
+    .byte lo(route_selector_twelve) ; 2B2E dispatch offset
+    .byte lo(route_selector_thirteen) ; 2B2F dispatch offset
+    .byte lo(route_selector_fourteen) ; 2B30 dispatch offset
+    .byte lo(route_selector_fifteen) ; 2B31 dispatch offset
     .byte lo(begin_translation_save) ; 2B32 dispatch offset
     .byte lo(check_translation_argument) ; 2B33 dispatch offset
-    .byte lo(invoke_load_1_into_bf) ; 2B34 dispatch offset
-    .byte lo(invoke_compare_end_marker_with_1) ; 2B35 dispatch offset
+    .byte lo(set_argument_pending) ; 2B34 dispatch offset
+    .byte lo(check_end_marker_one) ; 2B35 dispatch offset
     .byte lo(grammar_add_a1)  ; 2B36 dispatch offset
     .byte lo(grammar_add_line_marker) ; 2B37 dispatch offset
     .byte lo(grammar_set_high_digit) ; 2B38 dispatch offset
@@ -318,29 +318,29 @@ split_translation_payload:
     .byte lo(grammar_add_saved_digit) ; 2B3A dispatch offset
     .byte lo(grammar_advance_position) ; 2B3B dispatch offset
     .byte lo(grammar_add_workspace_byte) ; 2B3C dispatch offset
-    .byte lo(invoke_test_translation_count) ; 2B3D dispatch offset
-    .byte lo(invoke_compare_bf_with_01) ; 2B3E dispatch offset
-    .byte lo(invoke_store_selector) ; 2B3F dispatch offset
+    .byte lo(check_token_count) ; 2B3D dispatch offset
+    .byte lo(check_argument_one) ; 2B3E dispatch offset
+    .byte lo(commit_selector) ; 2B3F dispatch offset
     .byte lo(grammar_add_b1)  ; 2B40 dispatch offset
     .byte lo(grammar_add_bf)  ; 2B41 dispatch offset
-    .byte lo(invoke_dispatch_by_end_marker) ; 2B42 dispatch offset
+    .byte lo(route_end_marker) ; 2B42 dispatch offset
     .byte lo(grammar_select_operator_three) ; 2B43 dispatch offset
-    .byte lo(invoke_dispatch_by_bf) ; 2B44 dispatch offset
+    .byte lo(route_argument) ; 2B44 dispatch offset
     .byte lo(translate_string_literal) ; 2B45 dispatch offset
     .byte lo(enable_operator_mode) ; 2B46 dispatch offset
-    .byte lo(invoke_compare_bf_with_03) ; 2B47 dispatch offset
+    .byte lo(check_argument_three) ; 2B47 dispatch offset
     .byte lo(parse_slash)     ; 2B48 dispatch offset
     .byte lo(parse_asterisk)  ; 2B49 dispatch offset
     .byte lo(parse_minus)     ; 2B4A dispatch offset
     .byte lo(parse_plus)      ; 2B4B dispatch offset
     .byte lo(grammar_select_operator_one) ; 2B4C dispatch offset
-    .byte lo(invoke_encode_delimiters) ; 2B4D dispatch offset
-    .byte lo(invoke_compare_end_marker_with_02) ; 2B4E dispatch offset
-    .byte lo(invoke_load_1_into_operator_flag) ; 2B4F dispatch offset
+    .byte lo(emit_delimiter_pair) ; 2B4D dispatch offset
+    .byte lo(check_end_marker_two) ; 2B4E dispatch offset
+    .byte lo(enable_operator_flag) ; 2B4F dispatch offset
 
 ; Dispatch $2B1F index $00
 grammar_store_cursor_page:
-    CALL select_page_and_copy_bd_to_via_a6 ; 2B50 ПВ
+    CALL save_cursor_in_translation_buffer ; 2B50 ПВ
     RET                       ; 2B52 ВВ
 
 ; Dispatch $2B1F index $01
@@ -362,47 +362,47 @@ remember_translation_byte:
     RET                       ; 2B5E ВВ
     .byte $0C, $7D, $3B       ; 2B5F unclassified
 
-invoke_add_five_to_saved_start:
-    CALL add_five_to_saved_start ; 2B62 ПВ
+route_selector_five:
+    CALL select_translation_5 ; 2B62 ПВ
     RET                       ; 2B64 ВВ
 
-invoke_add_6_via_ladder:
-    CALL add_6_via_ladder     ; 2B65 ПВ
+route_selector_six:
+    CALL select_translation_6 ; 2B65 ПВ
     RET                       ; 2B67 ВВ
 
-invoke_add_seven_to_saved_start:
-    CALL add_seven_to_saved_start ; 2B68 ПВ
+route_selector_seven:
+    CALL select_translation_7 ; 2B68 ПВ
     RET                       ; 2B6A ВВ
 
-invoke_compare_operator_flag_with_1:
+check_operator_flag:
     CALL compare_operator_flag_with_1 ; 2B6B ПВ
     RET                       ; 2B6D ВВ
 
 ; Dispatch $2B1F index $0A
-grammar_increment_by_two:
-    CALL translation_add_2    ; 2B6E ПВ
+route_selector_nine:
+    CALL select_translation_9 ; 2B6E ПВ
     RET                       ; 2B70 ВВ
 
-invoke_add_10_via_ladder:
-    CALL add_10_via_ladder    ; 2B71 ПВ
+route_selector_ten:
+    CALL select_translation_10 ; 2B71 ПВ
     RET                       ; 2B73 ВВ
     .byte $0C, $77, $3B       ; 2B74 unclassified
 
-invoke_add_12_via_ladder:
-    CALL add_12_via_ladder    ; 2B77 ПВ
+route_selector_twelve:
+    CALL select_translation_12 ; 2B77 ПВ
     RET                       ; 2B79 ВВ
 
-invoke_add_13_via_ladder:
-    CALL add_13_via_ladder    ; 2B7A ПВ
+route_selector_thirteen:
+    CALL select_translation_13 ; 2B7A ПВ
     RET                       ; 2B7C ВВ
 
-invoke_add_fourteen_to_saved_start:
-    CALL add_fourteen_to_saved_start ; 2B7D ПВ
+route_selector_fourteen:
+    CALL select_translation_14 ; 2B7D ПВ
     RET                       ; 2B7F ВВ
 
 ; Dispatch $2B1F index $10
-grammar_increment_by_one:
-    CALL translation_add_1    ; 2B80 ПВ
+route_selector_fifteen:
+    CALL select_translation_15 ; 2B80 ПВ
     RET                       ; 2B82 ВВ
 
 begin_translation_save:
@@ -413,17 +413,17 @@ check_translation_argument:
     CALL select_argument_nibble ; 2B86 ПВ
     RET                       ; 2B88 ВВ
 
-invoke_load_1_into_bf:
+set_argument_pending:
     CALL load_1_into_bf       ; 2B89 ПВ
     RET                       ; 2B8B ВВ
 
-invoke_compare_end_marker_with_1:
+check_end_marker_one:
     CALL compare_end_marker_with_1 ; 2B8C ПВ
     RET                       ; 2B8E ВВ
 
 ; Dispatch $2B1F index $15
 grammar_add_a1:
-    CALL translation_add_a1   ; 2B8F ПВ
+    CALL select_token_from_index ; 2B8F ПВ
     RET                       ; 2B91 ВВ
 
 ; Dispatch $2B1F index $16
@@ -456,15 +456,15 @@ grammar_add_workspace_byte:
     CALL translation_add_operator_flag ; 2BA1 ПВ
     RET                       ; 2BA3 ВВ
 
-invoke_test_translation_count:
+check_token_count:
     CALL test_translation_count ; 2BA4 ПВ
     RET                       ; 2BA6 ВВ
 
-invoke_compare_bf_with_01:
+check_argument_one:
     CALL compare_bf_with_01   ; 2BA7 ПВ
     RET                       ; 2BA9 ВВ
 
-invoke_store_selector:
+commit_selector:
     CALL store_selector       ; 2BAA ПВ
     RET                       ; 2BAC ВВ
 
@@ -475,19 +475,19 @@ grammar_add_b1:
 
 ; Dispatch $2B1F index $20
 grammar_add_bf:
-    CALL translation_add_bf   ; 2BB0 ПВ
+    CALL dispatch_argument_class ; 2BB0 ПВ
     RET                       ; 2BB2 ВВ
 
-invoke_dispatch_by_end_marker:
+route_end_marker:
     CALL dispatch_by_end_marker ; 2BB3 ПВ
     RET                       ; 2BB5 ВВ
 
 ; Dispatch $2B1F index $22
 grammar_select_operator_three:
-    CALL operators_add_3      ; 2BB6 ПВ
+    CALL select_operator_class ; 2BB6 ПВ
     RET                       ; 2BB8 ВВ
 
-invoke_dispatch_by_bf:
+route_argument:
     CALL dispatch_by_bf       ; 2BB9 ПВ
     RET                       ; 2BBB ВВ
 
@@ -499,7 +499,7 @@ enable_operator_mode:
     CALL set_operator_mode    ; 2BBF ПВ
     RET                       ; 2BC1 ВВ
 
-invoke_compare_bf_with_03:
+check_argument_three:
     CALL compare_bf_with_03   ; 2BC2 ПВ
     RET                       ; 2BC4 ВВ
 
@@ -523,15 +523,15 @@ parse_plus:
     CALL plus_selector        ; 2BCE ПВ
     RET                       ; 2BD0 ВВ
 
-invoke_encode_delimiters:
+emit_delimiter_pair:
     CALL encode_delimiters    ; 2BD1 ПВ
     RET                       ; 2BD3 ВВ
 
-invoke_compare_end_marker_with_02:
+check_end_marker_two:
     CALL compare_end_marker_with_02 ; 2BD4 ПВ
     RET                       ; 2BD6 ВВ
 
-invoke_load_1_into_operator_flag:
+enable_operator_flag:
     CALL load_1_into_operator_flag ; 2BD7 ПВ
     RET                       ; 2BD9 ВВ
 
@@ -549,17 +549,17 @@ translation_save_work_position:
     RET                       ; 2BE5 ВВ
 
 ; observed · Write on page one and decrement A1
-write_editor_byte_and_retreat:
+write_editor_byte_and_step:
     BANK                      ; 2BE6 УСП
     CALL write_editor_byte    ; 2BE7 ПВ
-    JMP resume_add_a1         ; 2BE9 БП
+    JMP retreat_editor_offset ; 2BE9 БП
 
 ; observed · Read from page one and decrement A1
-read_editor_byte_and_retreat:
+read_editor_byte_and_step:
     BANK                      ; 2BEB УСП
     CALL read_editor_byte     ; 2BEC ПВ
 
-resume_add_a1:
+retreat_editor_offset:
     ADD A1                    ; 2BEE +А
     SUBK.ST 1                 ; 2BEF −К↑
     RET                       ; 2BF0 ВВ
@@ -586,7 +586,7 @@ test_b3_bit_six:
 ; Focus · Stored program · Follow the write at $2C2B down from the top of RAM.
 .org $2C00
 
-select_page_and_copy_bd_to_via_a6:
+save_cursor_in_translation_buffer:
     PAGE                      ; 2C00 УСМ
     ADD BD                    ; 2C01 +В
     ST [A6]                   ; 2C02 ↑(А)
@@ -670,7 +670,7 @@ load_translation_argument:
     ADDK 2                    ; 2C3E +К
     ST.H A1                   ; 2C3F ↑СА
 
-translation_add_a1:
+select_token_from_index:
     ADD A1                    ; 2C40 +А
     ST B5                     ; 2C41 ↑В
     RET                       ; 2C42 ВВ
@@ -721,37 +721,38 @@ save_translation_byte:
     ADDK 1                    ; 2C70 +К
     JMP translation_store_low_a3 ; 2C71 БП
 
-translation_add_1:
+; Count the increments down to the shared selector write. Direct entries assume ACC zero.
+select_translation_15:
     ADDK 1                    ; 2C73 +К
 
 ; observed · Add fourteen through the selector ladder ending at $58
-add_fourteen_to_saved_start:
+select_translation_14:
     ADDK 1                    ; 2C74 +К
 
-add_13_via_ladder:
+select_translation_13:
     ADDK 1                    ; 2C75 +К
 
-add_12_via_ladder:
+select_translation_12:
     ADDK 1                    ; 2C76 +К
 
-add_11_via_ladder:
+select_translation_11:
     ADDK 1                    ; 2C77 +К
 
-add_10_via_ladder:
+select_translation_10:
     ADDK 1                    ; 2C78 +К
 
-translation_add_2:
+select_translation_9:
     ADDK 2                    ; 2C79 +К
 
 ; observed · Add seven before storing at $58
-add_seven_to_saved_start:
+select_translation_7:
     ADDK 1                    ; 2C7A +К
 
-add_6_via_ladder:
+select_translation_6:
     ADDK 1                    ; 2C7B +К
 
 ; observed · Add five before storing at $58
-add_five_to_saved_start:
+select_translation_5:
     ADDK 1                    ; 2C7C +К
     ADDK 4                    ; 2C7D +К
     ST [translation_selector] ; 2C7E ↑Я
@@ -766,11 +767,11 @@ compare_end_marker_with_1:
     ADD [end_marker]          ; 2C89 +Я
     DISPATCH $2C              ; 2C8B ПК
     .byte $94                 ; 2C8D unclassified
-    .byte lo(translation_add_1) ; 2C8E dispatch offset
-    .byte lo(add_fourteen_to_saved_start) ; 2C8F dispatch offset
-    .byte lo(add_13_via_ladder) ; 2C90 dispatch offset
-    .byte lo(add_12_via_ladder) ; 2C91 dispatch offset
-    .byte lo(add_11_via_ladder) ; 2C92 dispatch offset
+    .byte lo(select_translation_15) ; 2C8E dispatch offset
+    .byte lo(select_translation_14) ; 2C8F dispatch offset
+    .byte lo(select_translation_13) ; 2C90 dispatch offset
+    .byte lo(select_translation_12) ; 2C91 dispatch offset
+    .byte lo(select_translation_11) ; 2C92 dispatch offset
     .byte $94                 ; 2C93 unclassified
 
 .done:
@@ -791,7 +792,7 @@ copy_quoted_characters:
     CALL bias_cursor_by_minus_one ; 2CA1 ПВ
     ADD [editor_offset]       ; 2CA3 +Я
     ST A1                     ; 2CA5 ↑А
-    CALL read_editor_byte_and_retreat ; 2CA6 ПВ
+    CALL read_editor_byte_and_step ; 2CA6 ПВ
     ADD A1                    ; 2CA8 +А
     ST [editor_offset]        ; 2CA9 ↑Я
     JMP copy_quoted_characters ; 2CAB БП
@@ -799,13 +800,13 @@ copy_quoted_characters:
 compare_bf_with_03:
     ADD BF                    ; 2CAD +В
     XORI $03                  ; 2CAE ДС
-    BW1 .st_bf                ; 2CB0 УП1
+    BW1 .save_token_state     ; 2CB0 УП1
     BANK                      ; 2CB2 УСП
     CALL arithmetic_subtract_high_a1 ; 2CB3 ПВ
     ADD A1                    ; 2CB5 +А
     ST B5                     ; 2CB6 ↑В
 
-.st_bf:
+.save_token_state:
     ST BF                     ; 2CB7 ↑В
     JMP store_token_and_retreat ; 2CB8 БП
 
@@ -851,7 +852,7 @@ sum_b1_and_b1:
 translation_subtract_1:
     SUBK 1                    ; 2CE0 −К
     ST A1                     ; 2CE1 ↑А
-    CALL add_1_into_a5        ; 2CE2 ПВ
+    CALL write_editor_code_01 ; 2CE2 ПВ
     CALL previous_byte_across_banks ; 2CE4 ПВ
     ADD A5                    ; 2CE6 +А
     XORI $1F                  ; 2CE7 ДС
@@ -860,21 +861,21 @@ translation_subtract_1:
     ADD A5                    ; 2CED +А ?
     ST B4                     ; 2CEE ↑В ?
 
-.sub_b4:
+.check_more_bytes:
     SUB B4                    ; 2CEF −В ?
-    BW2 .invoke_grammar_add_3 ; 2CF0 УП2 ?
+    BW2 .emit_code_1f ; 2CF0 УП2 ?
     CALL previous_byte_across_banks ; 2CF2 ПВ ?
-    CALL write_editor_byte_and_retreat ; 2CF4 ПВ ?
+    CALL write_editor_byte_and_step ; 2CF4 ПВ ?
     ADD B4                    ; 2CF6 +В ?
     SUBK.ST 1                 ; 2CF7 −К↑ ?
-    JMP .sub_b4               ; 2CF8 БП ?
+    JMP .check_more_bytes     ; 2CF8 БП ?
 
 .next_program_position:
     BANK                      ; 2CFA УСП
     CALL next_program_position ; 2CFB ПВ
 
-.invoke_grammar_add_3:
-    CALL grammar_add_3        ; 2CFD ПВ
+.emit_code_1f:
+    CALL write_editor_code_1f ; 2CFD ПВ
     RET                       ; 2CFF ВВ
 
 ; Focus · Marker handling · Compare the end marker and the saved cursor.
@@ -885,24 +886,24 @@ translation_subtract_1:
 save_b4_then_sub_b4:
     ST B4                     ; 2D04 ↑В
 
-.sub_b4:
+.next_field:
     SUB B4                    ; 2D05 −В
     BW2 .done                 ; 2D06 УП2
     ADD B5                    ; 2D08 +В
     TABLE                     ; 2D09 ТАБ
     ADD [translation_selector] ; 2D0A +Я
     ST [translation_selector] ; 2D0C ↑Я
-    BW2 .add_format_nibble    ; 2D0E УП2
-    JMP .add_b4               ; 2D10 БП
+    BW2 .advance_field        ; 2D0E УП2
+    JMP .count_fields         ; 2D10 БП
 
-.add_format_nibble:
+.advance_field:
     ADD [format_nibble]       ; 2D12 +Я ?
     ADDK.ST 1                 ; 2D14 +К↑ ?
 
-.add_b4:
+.count_fields:
     ADD B4                    ; 2D15 +В
     SUBK.ST 1                 ; 2D16 −К↑
-    JMP .sub_b4               ; 2D17 БП
+    JMP .next_field           ; 2D17 БП
 
 .done:
     RET                       ; 2D19 ВВ
@@ -964,10 +965,10 @@ translation_add_saved_start:
 compare_bf_with_01:
     ADD BF                    ; 2D4A +В
     XORI $01                  ; 2D4B ДС
-    BW1 .invoke_next_program_position ; 2D4D УП1
+    BW1 .advance_program ; 2D4D УП1
     JMP increase_a0_by_2      ; 2D4F БП
 
-.invoke_next_program_position:
+.advance_program:
     BANK                      ; 2D51 УСП
     CALL next_program_position ; 2D52 ПВ
     ST BF                     ; 2D54 ↑В
@@ -992,10 +993,10 @@ translation_add_operator_flag:
 test_translation_count:
     ADD [operator_flag]       ; 2D66 +Я
     SUBK 1                    ; 2D68 −К
-    BW2 .st_l_a1              ; 2D69 УП2
+    BW2 .pack_format_byte     ; 2D69 УП2
     JMP store_format_nibble   ; 2D6B БП
 
-.st_l_a1:
+.pack_format_byte:
     ST.L A1                   ; 2D6D ↑МА
     ADD [format_nibble]       ; 2D6E +Я
     ST.H A1                   ; 2D70 ↑СА
@@ -1008,7 +1009,7 @@ load_1_into_bf:
     RET                       ; 2D76 ВВ
     .byte $CF, $25, $07, $2F, $39 ; 2D77 unclassified
 
-translation_add_bf:
+dispatch_argument_class:
     ADD BF                    ; 2D7C +В
     DISPATCH $2D              ; 2D7D ПК
     .byte lo(initialize_marker_digit) ; 2D7F dispatch offset
@@ -1059,7 +1060,7 @@ translation_next_program_position:
 translation_add_workspace_offset:
     ADD [workspace_offset]    ; 2DA9 +Я
     ST A1                     ; 2DAB ↑А
-    CALL save_cursor_and_registers ; 2DAC ПВ
+    CALL save_workspace_cursor ; 2DAC ПВ
     SUBK 1                    ; 2DAE −К
     ST A7                     ; 2DAF ↑А
     ADD B2                    ; 2DB0 +В
@@ -1172,7 +1173,7 @@ add_1_into_b2:
     ST B2                     ; 2E3D ↑В
     CALL mask_b3_with_80      ; 2E3E ПВ
     ST.L A5                   ; 2E40 ↑МА
-    JMP add_a0_then_addk_1    ; 2E41 БП
+    JMP advance_digit_index   ; 2E41 БП
 
 ; observed · Replace B2 with $3F minus B2
 complement_exponent:
@@ -1184,33 +1185,33 @@ complement_exponent:
     CALL mask_b3_with_80      ; 2E49 ПВ
     ST A1                     ; 2E4B ↑А
     SUB B4                    ; 2E4C −В
-    BW2 resume_addk_1         ; 2E4D УП2
+    BW2 check_decimal_point_output ; 2E4D УП2
     CALL tag_digit_high_nibble ; 2E4F ПВ
 
-resume_addk_1:
+check_decimal_point_output:
     ADDK 1                    ; 2E51 +К
     ST B4                     ; 2E52 ↑В
     SUB.L A4                  ; 2E53 −МА
-    BW2 finish_translation_add_low_a2 ; 2E54 УП2
+    BW2 finish_append_lower_digit ; 2E54 УП2
     ADDI $2E                  ; 2E56 +С
     CALL store_workspace_byte ; 2E58 ПВ
     SUB.H A2                  ; 2E5A −СА
-    BNW1 resume_add_b5        ; 2E5B УП0
+    BNW1 check_exponent_output ; 2E5B УП0
 
-sub_b2:
+consume_leading_digits:
     SUB B2                    ; 2E5D −В
-    BW2 add_a0_then_addk_1    ; 2E5E УП2
+    BW2 advance_digit_index   ; 2E5E УП2
     ADD B2                    ; 2E60 +В
     SUBK.ST 1                 ; 2E61 −К↑
     SUB.H A2                  ; 2E62 −СА
-    BNW1 sub_b4               ; 2E63 УП0
+    BNW1 check_digit_tag      ; 2E63 УП0
     SUB B2                    ; 2E65 −В
-    BW2 resume_addk_1         ; 2E66 УП2
+    BW2 check_decimal_point_output ; 2E66 УП2
 
-add_a0_then_addk_1:
+advance_digit_index:
     ADD A0                    ; 2E68 +А
     ADDK 1                    ; 2E69 +К
-    BW2 sub_b4                ; 2E6A УП2
+    BW2 check_digit_tag       ; 2E6A УП2
     ADD.L A2                  ; 2E6C +МА
     SUBK 1                    ; 2E6D −К
     ST.L A2                   ; 2E6E ↑МА
@@ -1219,23 +1220,23 @@ add_a0_then_addk_1:
     ST.L A2                   ; 2E72 ↑МА
     ADD.H [A0]                ; 2E73 +С(А)
     ST A5                     ; 2E74 ↑А
-    JMP sub_b4                ; 2E75 БП
+    JMP check_digit_tag       ; 2E75 БП
 
 .begin_load_via_a0_into_a5:
     CALL load_via_a0_into_a5  ; 2E77 ПВ
 
-sub_b4:
+check_digit_tag:
     SUB B4                    ; 2E79 −В
-    BW2 resume_add_b5         ; 2E7A УП2
+    BW2 check_exponent_output ; 2E7A УП2
     CALL tag_digit_high_nibble ; 2E7C ПВ
 
-resume_add_b5:
+check_exponent_output:
     ADD B5                    ; 2E7E +В
     SUBK.ST 1                 ; 2E7F −К↑
-    BW2 sub_b2                ; 2E80 УП2
+    BW2 consume_leading_digits ; 2E80 УП2
     ADDK 1                    ; 2E82 +К
     SUB.H A4                  ; 2E83 −СА
-    BW2 finish_translation_add_low_a2 ; 2E84 УП2
+    BW2 finish_append_lower_digit ; 2E84 УП2
     ADDI $45                  ; 2E86 +С
     CALL store_workspace_byte ; 2E88 ПВ
     ADD B3                    ; 2E8A +В
@@ -1247,24 +1248,24 @@ resume_add_b5:
 
 .resume_select_cosine:
     CALL select_cosine        ; 2E93 ПВ
-    BW1 .invoke_mask_a2_with_f8 ; 2E95 УП1
+    BW1 .mask_token_bits ; 2E95 УП1
     SUB A2                    ; 2E97 −А
     ANDI $3F                  ; 2E98 ∧
     ST A2                     ; 2E9A ↑А
 
-.invoke_mask_a2_with_f8:
+.mask_token_bits:
     BANK                      ; 2E9B УСП
     CALL mask_a2_with_f8      ; 2E9C ПВ
 
-translation_add_high_a2:
+append_upper_digit:
     ADD.H A2                  ; 2E9E +СА
     CALL save_byte_for_digit_tag ; 2E9F ПВ
 
-translation_add_low_a2:
+append_lower_digit:
     ADD.L A2                  ; 2EA1 +МА
     CALL save_byte_for_digit_tag ; 2EA2 ПВ
 
-finish_translation_add_low_a2:
+finish_append_lower_digit:
     RET                       ; 2EA4 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -1276,7 +1277,7 @@ translation_store_expression_cell:
     RET                       ; 2EAC ВВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
-invoke_next_program_position:
+advance_and_read_count:
     BANK                      ; 2EAD УСП ?
     CALL next_program_position ; 2EAE ПВ ?
     CALL read_count           ; 2EB0 ПВ ?
@@ -1325,7 +1326,7 @@ store_b5_and_clear_be:
     ST BE                     ; 2EDE ↑В ?
     ADD A1                    ; 2EDF +А ?
     ST A0                     ; 2EE0 ↑А ?
-    CALL begin_read_editor_byte_and_retreat ; 2EE1 ПВ ?
+    CALL scan_to_record_separator ; 2EE1 ПВ ?
     RET                       ; 2EE3 ВВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -1376,14 +1377,14 @@ read_descriptor_and_test:
     SUB.H A4                  ; 2F11 −СА
     BNW1 begin_statement_marker ; 2F12 УП0
     SUB B2                    ; 2F14 −В
-    BW2 resume_sub_l_a3       ; 2F15 УП2
+    BW2 check_state_nibble    ; 2F15 УП2
     SUB.L A3                  ; 2F17 −МА
     BW1 resume_token_translation ; 2F18 УП1
 
 add_l_a3:
     ADD.L A3                  ; 2F1A +МА
     ADDK 1                    ; 2F1B +К
-    BW1 st_l_a3               ; 2F1C УП1
+    BW1 restore_grammar_position ; 2F1C УП1
     ADD B4                    ; 2F1E +В
     ST [saved_grammar_offset] ; 2F1F ↑Я
     ADD [grammar_page_code]   ; 2F21 +Я
@@ -1392,7 +1393,7 @@ add_l_a3:
 begin_statement_marker:
     CALL set_statement_marker ; 2F25 ПВ
     SUB B9                    ; 2F27 −В
-    BW2 add_b3                ; 2F28 УП2
+    BW2 check_grammar_marker  ; 2F28 УП2
     ADDK 1                    ; 2F2A +К
     ST B2                     ; 2F2B ↑В
     ADDK 1                    ; 2F2C +К
@@ -1401,14 +1402,14 @@ store_grammar_state:
     ST [grammar_state]        ; 2F2D ↑Я
     RET                       ; 2F2F ВВ
 
-resume_sub_l_a3:
+check_state_nibble:
     SUB.L A3                  ; 2F30 −МА
     BNW1 add_l_a3             ; 2F31 УП0
     ADD B4                    ; 2F33 +В
     ST A0                     ; 2F34 ↑А
     JMP store_grammar_state   ; 2F35 БП
 
-add_b3:
+check_grammar_marker:
     ADD B3                    ; 2F37 +В
     XORI $80                  ; 2F38 ДС
     BNW1 route_grammar_class  ; 2F3A УП0
@@ -1419,7 +1420,7 @@ resume_test_a3_low:
     SUB.L A3                  ; 2F3F −МА
     BW1 resume_token_translation ; 2F40 УП1
 
-st_l_a3:
+restore_grammar_position:
     ST.L A3                   ; 2F42 ↑МА
     CALL load_grammar_position ; 2F43 ПВ
     RET                       ; 2F45 ВВ
@@ -1440,34 +1441,34 @@ subtract_b6_from_a2:
     ADD B0                    ; 2F55 +В
     SUB BB                    ; 2F56 −В
     SUBK 1                    ; 2F57 −К
-    BNW1 sub_l_a3             ; 2F58 УП0
+    BNW1 update_grammar_nibble ; 2F58 УП0
 
 ; observed · Check the destination then update the low nibble of A3
 compare_and_update_nibble:
     CALL save_and_compare_destination ; 2F5A ПВ
 
-sub_l_a3:
+update_grammar_nibble:
     SUB.L A3                  ; 2F5C −МА
     ST.L A3                   ; 2F5D ↑МА
     CALL compare_cursor_and_destination ; 2F5E ПВ
     ADD BB                    ; 2F60 +В
     PAGE                      ; 2F61 УСМ
     ADD B4                    ; 2F62 +В
-    CALL store_and_restore_page ; 2F63 ПВ
+    CALL store_and_advance_destination ; 2F63 ПВ
     ADD A0                    ; 2F65 +А
-    CALL store_and_restore_page ; 2F66 ПВ
+    CALL store_and_advance_destination ; 2F66 ПВ
     ADD [grammar_page_code]   ; 2F68 +Я
-    CALL store_and_restore_page ; 2F6A ПВ
+    CALL store_and_advance_destination ; 2F6A ПВ
     ADD B9                    ; 2F6C +В
-    CALL store_and_restore_page ; 2F6D ПВ
+    CALL store_and_advance_destination ; 2F6D ПВ
     ADD B3                    ; 2F6F +В
-    CALL store_and_restore_page ; 2F70 ПВ
+    CALL store_and_advance_destination ; 2F70 ПВ
     ADD [grammar_offset]      ; 2F72 +Я
-    CALL store_and_restore_page ; 2F74 ПВ
+    CALL store_and_advance_destination ; 2F74 ПВ
     ADD [position_page]       ; 2F76 +Я
-    CALL store_and_restore_page ; 2F78 ПВ
+    CALL store_and_advance_destination ; 2F78 ПВ
     ADD B2                    ; 2F7A +В
-    CALL store_and_restore_page ; 2F7B ПВ
+    CALL store_and_advance_destination ; 2F7B ПВ
     ST [A2]                   ; 2F7D ↑(А)
     CALL advance_destination_pointer ; 2F7E ПВ
     ADD BE                    ; 2F80 +В
@@ -1486,18 +1487,18 @@ read_tape_setting:
 read_last_editor_byte:
     SUBK 1                    ; 2F8E −К
     ST A1                     ; 2F8F ↑А
-    CALL read_editor_byte_and_retreat ; 2F90 ПВ
+    CALL read_editor_byte_and_step ; 2F90 ПВ
     RET                       ; 2F92 ВВ
 
 grammar_add_16_then_add_a1:
-    CALL grammar_add_16       ; 2F93 ПВ
+    CALL write_editor_code_17 ; 2F93 ПВ
 
-.add_a1:
+.pad_next_column:
     ADD A1                    ; 2F95 +А
     ADDK 1                    ; 2F96 +К
     BW2 .done                 ; 2F97 УП2
     CALL grammar_store_a5     ; 2F99 ПВ
-    JMP .add_a1               ; 2F9B БП
+    JMP .pad_next_column      ; 2F9B БП
 
 .done:
     RET                       ; 2F9D ВВ
@@ -1575,7 +1576,7 @@ load_via_a0_into_a5:
     ST A5                     ; 2FDB ↑А
     ADD A5                    ; 2FDC +А
 
-save_via_a0_then_add_a0:
+store_and_retreat_offset:
     ST [A0]                   ; 2FDD ↑(А)
     ADD A0                    ; 2FDE +А
     SUBK.ST 1                 ; 2FDF −К↑

@@ -181,7 +181,7 @@ mask_control_bit_four:
     ANDI $EF                  ; 1FA4 ∧
     RET                       ; 1FA6 ВВ
 
-selectors_add_79:
+push_and_clear_workspace_mode:
     ADDI $79                  ; 1FA7 +С
     BANK                      ; 1FA9 УСП
     CALL push_pair            ; 1FAA ПВ
@@ -189,7 +189,7 @@ selectors_add_79:
     RET                       ; 1FAE ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-scan_for_nonzero_and_test_w1:
+normalize_digit_index:
     CALL scan_for_nonzero     ; 1FAF ПВ ?
     BNW1 .adjust_digit_index  ; 1FB1 УП0 ?
     RET                       ; 1FB3 ВВ ?

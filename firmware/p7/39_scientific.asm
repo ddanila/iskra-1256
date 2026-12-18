@@ -46,13 +46,13 @@ read_math_nibble:
     ADD.H A4                  ; 39F3 +СА
     XORI $01                  ; 39F4 ДС
     ST.H A4                   ; 39F6 ↑СА
-    BNW1 .add_h_a2            ; 39F7 УП0
+    BNW1 .read_high_nibble    ; 39F7 УП0
     ADD B5                    ; 39F9 +В
     ADDK.ST 1                 ; 39FA +К↑
     ADD.L A2                  ; 39FB +МА
     RET                       ; 39FC ВВ
 
-.add_h_a2:
+.read_high_nibble:
     ADD.H A2                  ; 39FD +СА
     RET                       ; 39FE ВВ
     .byte $00                 ; 39FF unclassified
@@ -81,7 +81,7 @@ prepare_scientific_output:
     ST [$56]                  ; 3A23 ↑Я
     RET                       ; 3A25 ВВ
 
-invoke_load_88_into_bf:
+prepare_math_copy:
     BANK                      ; 3A26 УСП
     CALL load_88_into_bf      ; 3A27 ПВ
     BANK                      ; 3A29 УСП
@@ -93,17 +93,17 @@ save_b4_then_add_b4:
     ST B4                     ; 3A2D ↑В ?
     ADD B4                    ; 3A2E +В ?
     ADDI $F6                  ; 3A2F +С ?
-    BW2 .addi_07              ; 3A31 УП2 ?
+    BW2 .adjust_hex_letter    ; 3A31 УП2 ?
 
-.add_b4:
+.emit_digit:
     ADD B4                    ; 3A33 +В ?
     ADDI $30                  ; 3A34 +С ?
     CALL store_workspace_byte ; 3A36 ПВ ?
     RET                       ; 3A38 ВВ ?
 
-.addi_07:
+.adjust_hex_letter:
     ADDI $07                  ; 3A39 +С ?
-    JMP .add_b4               ; 3A3B БП ?
+    JMP .emit_digit           ; 3A3B БП ?
 
 ; observed · Add mask $0A before writing the workspace byte
 store_workspace_control:
@@ -141,18 +141,18 @@ retreat_workspace_pointer:
     PAGE                      ; 3A60 УСМ
     ADD A1                    ; 3A61 +А
     SUBK.ST 1                 ; 3A62 −К↑
-    BW2 .add_a1               ; 3A63 УП2
+    BW2 .save_workspace_offset ; 3A63 УП2
     ADD BE                    ; 3A65 +В
     SUBK.ST 1                 ; 3A66 −К↑
 
-.add_a1:
+.save_workspace_offset:
     ADD A1                    ; 3A67 +А
     ST [workspace_offset]     ; 3A68 ↑Я
 
 finish_retreat_workspace_pointer:
     RET                       ; 3A6A ВВ
 
-scientific_add_low_a5:
+lookup_adjusted_math_digit:
     ADD.L A5                  ; 3A6B +МА
     SUB.L A3                  ; 3A6C −МА
     ST.L A5                   ; 3A6D ↑МА
@@ -189,7 +189,7 @@ mask_pending_lines_with_01:
     ST A4                     ; 3A94 ↑А
     ADD [position_low]        ; 3A95 +Я
     SUBK 3                    ; 3A97 −К
-    BW1 begin_select_page_and_st_via_a0 ; 3A98 УП1
+    BW1 begin_store_and_finish_math_group ; 3A98 УП1
     ADD [position_low]        ; 3A9A +Я
     ANDI sign_bit             ; 3A9C ∧
     ADD B2                    ; 3A9E +В
@@ -197,10 +197,10 @@ mask_pending_lines_with_01:
     ADD [position_low]        ; 3AA0 +Я
     ANDI low_nibble_mask      ; 3AA2 ∧
     XORI $01                  ; 3AA4 ДС
-    BNW1 begin_select_page_and_st_via_a0 ; 3AA6 УП0
+    BNW1 begin_store_and_finish_math_group ; 3AA6 УП0
     ADD B2                    ; 3AA8 +В
     ANDI sign_bit             ; 3AA9 ∧
-    BW1 begin_select_page_and_st_via_a0 ; 3AAB УП1
+    BW1 begin_store_and_finish_math_group ; 3AAB УП1
     ADDI $0E                  ; 3AAD +С ?
     CALL bias_long_column_index ; 3AAF ПВ ?
 
@@ -259,9 +259,9 @@ increase_a5_by_2:
     BANK                      ; 3AE6 УСП ?
     CALL begin_long_clear     ; 3AE7 ПВ ?
     ADDK 1                    ; 3AE9 +К ?
-    CALL store_high_digit_and_step ; 3AEA ПВ ?
+    CALL increment_high_digit_and_step ; 3AEA ПВ ?
 
-invoke_subtract_b1_from_10:
+fetch_paged_math_operand:
     BANK                      ; 3AEC УСП
     CALL subtract_b1_from_10  ; 3AED ПВ
     ADD [math_page]           ; 3AEF +Я
@@ -276,8 +276,8 @@ invoke_subtract_b1_from_10:
 begin_decrement_pending_lines:
     CALL decrement_pending_lines ; 3AF9 ПВ
 
-begin_select_page_and_st_via_a0:
-    CALL select_page_and_st_via_a0 ; 3AFB ПВ
+begin_store_and_finish_math_group:
+    CALL store_and_finish_math_group ; 3AFB ПВ
     CALL set_statement_marker ; 3AFD ПВ ?
     .byte $00                 ; 3AFF unclassified
 
@@ -358,7 +358,7 @@ scientific_lookup_by_b5:
     .byte lo(adjust_and_lookup_result) ; 3B62 dispatch offset
     .byte lo(begin_load_bb_into_a2) ; 3B63 dispatch offset
     .byte lo(begin_lookup_by_b5_into_a1) ; 3B64 dispatch offset
-    .byte lo(begin_lookup_by_b5_and_dispatch) ; 3B65 dispatch offset
+    .byte lo(begin_dispatch_math_nibble) ; 3B65 dispatch offset
     .byte lo(test_a7_before_translation) ; 3B66 dispatch offset
     .byte lo(translate_result_twice) ; 3B67 dispatch offset
     .byte lo(scientific_add_1) ; 3B68 dispatch offset
@@ -375,12 +375,12 @@ clear_and_read_math_selector:
     CALL begin_long_clear     ; 3B6D ПВ
     CALL read_math_nibble     ; 3B6F ПВ
     DISPATCH $3B              ; 3B71 ПК
-    .byte lo(select_page_and_st_via_a0) ; 3B73 dispatch offset
-    .byte lo(store_high_digit_and_step) ; 3B74 dispatch offset
-    .byte lo(add_3_via_ladder) ; 3B75 dispatch offset
-    .byte lo(add_5_via_ladder) ; 3B76 dispatch offset
-    .byte lo(add_7_via_ladder) ; 3B77 dispatch offset
-    .byte lo(add_9_via_ladder) ; 3B78 dispatch offset
+    .byte lo(store_and_finish_math_group) ; 3B73 dispatch offset
+    .byte lo(increment_high_digit_and_step) ; 3B74 dispatch offset
+    .byte lo(write_high_digit_three) ; 3B75 dispatch offset
+    .byte lo(write_high_digit_five) ; 3B76 dispatch offset
+    .byte lo(write_high_digit_seven) ; 3B77 dispatch offset
+    .byte lo(write_high_digit_nine) ; 3B78 dispatch offset
     .byte lo(subtract_b1_from_08) ; 3B79 dispatch offset
     .byte lo(check_b5_threshold) ; 3B7A dispatch offset
     .byte lo(translate_b5_twice_then_lookup_by_a4) ; 3B7B dispatch offset
@@ -390,28 +390,29 @@ clear_and_read_math_selector:
     .byte lo(begin_lookup_by_b5_then_increment_a4) ; 3B7F dispatch offset
     .byte lo(begin_increment_a4) ; 3B80 dispatch offset
     .byte lo(clear_and_read_math_selector) ; 3B81 dispatch offset
-    .byte lo(begin_invoke_subtract_b1_from_10) ; 3B82 dispatch offset
+    .byte lo(begin_fetch_paged_math_operand) ; 3B82 dispatch offset
 
-select_page_and_st_via_a0:
+store_and_finish_math_group:
     PAGE                      ; 3B83 УСМ
     ST [A0]                   ; 3B84 ↑(А)
     ADDI $40                  ; 3B85 +С
     JMP finish_math_digit_group ; 3B87 БП
 
-add_9_via_ladder:
+; Entries at $3B89–$3B8D add 9, 7, 5, 3 or 1 to incoming ACC before the high-nibble write.
+write_high_digit_nine:
     ADDK 2                    ; 3B89 +К
 
-add_7_via_ladder:
+write_high_digit_seven:
     ADDK 2                    ; 3B8A +К
 
-add_5_via_ladder:
+write_high_digit_five:
     ADDK 2                    ; 3B8B +К
 
-add_3_via_ladder:
+write_high_digit_three:
     ADDK 2                    ; 3B8C +К
 
 ; observed · Write through A0 and resume the digit loop
-store_high_digit_and_step:
+increment_high_digit_and_step:
     ADDK 1                    ; 3B8D +К
     ST.H [A0]                 ; 3B8E ↑С(А)
     SUB.L A3                  ; 3B8F −МА
@@ -425,8 +426,8 @@ finish_math_digit_group:
 dispatch_math_result:
     ADD.L A5                  ; 3B95 +МА
     DISPATCH $15              ; 3B96 ПК
-    .byte lo(interpreter_add_path) ; 3B98 dispatch offset
-    .byte lo(interpreter_negate_then_add) ; 3B99 dispatch offset
+    .byte lo(add_and_dispatch_result) ; 3B98 dispatch offset
+    .byte lo(subtract_and_dispatch_result) ; 3B99 dispatch offset
     .byte lo(interpreter_multiply_path) ; 3B9A dispatch offset
     .byte lo(run_digit_selector) ; 3B9B dispatch offset
     .byte lo(execute_division) ; 3B9C dispatch offset
@@ -435,7 +436,7 @@ dispatch_math_result:
     .byte lo(run_sign_helper) ; 3B9F dispatch offset
     .byte lo(interpreter_decimal_store_a0) ; 3BA0 dispatch offset
     .byte lo(reset_index_and_select_digit) ; 3BA1 dispatch offset
-    .byte lo(invoke_select_math_digit) ; 3BA2 dispatch offset
+    .byte lo(select_math_digit_across_banks) ; 3BA2 dispatch offset
     .byte lo(set_decimal_control_flags) ; 3BA3 possible offset for $3B96
     .byte lo(set_decimal_control_flags) ; 3BA4 dispatch offset
 
@@ -474,12 +475,12 @@ subtract_b1_from_07:
     ADD B7                    ; 3BC3 +В
     ST A1                     ; 3BC4 ↑А
     BW2 .addk_1               ; 3BC5 УП2
-    JMP .add_bb               ; 3BC7 БП
+    JMP .save_math_page       ; 3BC7 БП
 
 .addk_1:
     ADDK 1                    ; 3BC9 +К ?
 
-.add_bb:
+.save_math_page:
     ADD BB                    ; 3BCA +В
     ST [math_page]            ; 3BCB ↑Я
     BANK                      ; 3BCD УСП
@@ -502,7 +503,7 @@ process_binary_result:
     BANK                      ; 3BDA УСП
     CALL subtract_b7_from_b6  ; 3BDB ПВ
 
-invoke_load_a4_into_b3:
+select_math_group_across_banks:
     BANK                      ; 3BDD УСП
     CALL load_a4_into_b3      ; 3BDE ПВ
 
@@ -510,7 +511,7 @@ invoke_load_a4_into_b3:
 set_result_control_bits:
     CALL scientific_set_bits_c0 ; 3BE0 ПВ
 
-invoke_reload_power_operand:
+reload_power_across_banks:
     BANK                      ; 3BE2 УСП
     CALL reload_power_operand ; 3BE3 ПВ
 
@@ -524,8 +525,8 @@ begin_load_bb_into_a2:
 begin_lookup_by_b5_into_a1:
     CALL select_math_column   ; 3BE9 ПВ
 
-begin_lookup_by_b5_and_dispatch:
-    CALL lookup_by_b5_and_dispatch ; 3BEB ПВ
+begin_dispatch_math_nibble:
+    CALL dispatch_math_nibble ; 3BEB ПВ
 
 ; Dispatch $3B5F index $05
 test_a7_before_translation:
@@ -551,8 +552,8 @@ begin_lookup_by_b5_then_increment_a4:
 begin_increment_a4:
     CALL increment_a4         ; 3BF9 ПВ
 
-begin_invoke_subtract_b1_from_10:
-    CALL invoke_subtract_b1_from_10 ; 3BFB ПВ
+begin_fetch_paged_math_operand:
+    CALL fetch_paged_math_operand ; 3BFB ПВ
     CALL set_statement_marker ; 3BFD ПВ ?
     .byte $00                 ; 3BFF unclassified
 
@@ -592,7 +593,7 @@ read_destination_descriptor:
     ST B4                     ; 3C2F ↑В
     RET                       ; 3C30 ВВ
 
-invoke_mask_b2_with_80:
+save_and_clear_math_sign:
     BANK                      ; 3C31 УСП
     CALL mask_b2_with_80      ; 3C32 ПВ
     ADD B2                    ; 3C34 +В
@@ -608,7 +609,7 @@ invoke_mask_b2_with_80:
     PAGE                      ; 3C40 УСМ
     ORI $13                   ; 3C41 ∨
     SUB [A0]                  ; 3C43 −(А)
-    BW2 resume_ori_80         ; 3C44 УП2
+    BW2 tag_negative_argument ; 3C44 УП2
 
 scientific_set_bits_7e:
     ORI $7E                   ; 3C46 ∨
@@ -616,7 +617,7 @@ scientific_set_bits_7e:
     SUB B2                    ; 3C49 −В
     BW2 addi_07               ; 3C4A УП2
 
-resume_ori_80:
+tag_negative_argument:
     ORI sign_bit              ; 3C4C ∨
     ST A6                     ; 3C4E ↑А
     ADDK 3                    ; 3C4F +К
@@ -648,10 +649,10 @@ advance_math_selector:
     ST A1                     ; 3C65 ↑А
     ADD A1                    ; 3C66 +А
     XORI $8F                  ; 3C67 ДС
-    BW1 begin_store_high_digit_and_step ; 3C69 УП1
+    BW1 begin_increment_high_digit_and_step ; 3C69 УП1
     ADD A1                    ; 3C6B +А
     ADD A1                    ; 3C6C +А
-    BW2 resume_select_page_and_st_via_a0 ; 3C6D УП2
+    BW2 resume_store_and_finish_math_group ; 3C6D УП2
     ADDI $E0                  ; 3C6F +С
     ADD A1                    ; 3C71 +А
     BW2 select_long_column    ; 3C72 УП2
@@ -707,7 +708,7 @@ reset_expression_default:
     BW2 scientific_previous_byte_across_banks ; 3CA5 УП2
     BANK                      ; 3CA7 УСП ?
     CALL read_index_from_program ; 3CA8 ПВ ?
-    BW2 invoke_arithmetic_store_b5 ; 3CAA УП2 ?
+    BW2 save_math_mode_and_copy ; 3CAA УП2 ?
 
 add_a1_into_b2:
     ADD A1                    ; 3CAC +А ?
@@ -734,7 +735,7 @@ begin_read_last_editor_byte:
     JMP decrement_b2          ; 3CC6 БП ?
 
 ; inferred · Advance the cursor twice, fetch backwards and test for one
-advance_and_check_marker:
+skip_pair_and_read_marker:
     BANK                      ; 3CC8 УСП ?
     CALL advance_cursor_twice ; 3CC9 ПВ ?
     CALL previous_byte_across_banks ; 3CCB ПВ ?
@@ -748,10 +749,10 @@ decrement_b2:
     ADD B2                    ; 3CD2 +В ?
     SUBK.ST 1                 ; 3CD3 −К↑ ?
     SUB B2                    ; 3CD4 −В ?
-    BW2 .invoke_restore_work_position ; 3CD5 УП2 ?
+    BW2 .recover_work_position ; 3CD5 УП2 ?
     JMP load_static_operand   ; 3CD7 БП ?
 
-.invoke_restore_work_position:
+.recover_work_position:
     BANK                      ; 3CD9 УСП ?
     CALL restore_work_position ; 3CDA ПВ ?
     CALL loop_body            ; 3CDC ПВ ?
@@ -761,7 +762,7 @@ scientific_previous_byte_across_banks:
     ADD A5                    ; 3CE0 +А
     JMP repeat_st_b2          ; 3CE1 БП
 
-invoke_arithmetic_store_b5:
+save_math_mode_and_copy:
     BANK                      ; 3CE3 УСП ?
     CALL arithmetic_store_b5  ; 3CE4 ПВ ?
     BANK                      ; 3CE6 УСП ?
@@ -771,11 +772,11 @@ invoke_arithmetic_store_b5:
 begin_select_math_digit:
     CALL select_math_digit    ; 3CEB ПВ
 
-begin_store_high_digit_and_step:
-    CALL store_high_digit_and_step ; 3CED ПВ
+begin_increment_high_digit_and_step:
+    CALL increment_high_digit_and_step ; 3CED ПВ
 
-resume_select_page_and_st_via_a0:
-    CALL select_page_and_st_via_a0 ; 3CEF ПВ
+resume_store_and_finish_math_group:
+    CALL store_and_finish_math_group ; 3CEF ПВ
 
 ; observed · Set the high nibble of A3 and clear $66 before reading input
 select_prompt_input:
@@ -827,7 +828,7 @@ reload_cursor_before_operand:
     RET                       ; 3D99 ВВ
 
 ; observed · Save A7 and BD before falling through to save A2 and B3
-save_cursor_and_registers:
+save_workspace_cursor:
     ADD A7                    ; 3D9A +А
     ST [workspace_offset]     ; 3D9B ↑Я
     ADD BD                    ; 3D9D +В
@@ -843,7 +844,7 @@ save_a2_b3:
     RET                       ; 3DA6 ВВ
 
 ; observed · Restore A7 and BD before falling through to restore A2 and B3
-restore_cursor_and_registers:
+restore_workspace_cursor:
     ADD [workspace_offset]    ; 3DA7 +Я
     ST A7                     ; 3DA9 ↑А
     ADD [saved_cursor_page]   ; 3DAA +Я
@@ -923,7 +924,7 @@ scientific_test_a7:
     ST.H A4                   ; 3DE6 ↑СА
     CALL scientific_lookup_by_b5 ; 3DE7 ПВ
 
-.add_b4:
+.count_cursor_steps:
     ADD B4                    ; 3DE9 +В ?
     SUBK.ST 1                 ; 3DEA −К↑ ?
     BW2 .bias_cursor_by_minus_one ; 3DEB УП2 ?
@@ -935,11 +936,11 @@ scientific_test_a7:
     ADD A7                    ; 3DF2 +А ?
     SUB A2                    ; 3DF3 −А ?
     SUBK 1                    ; 3DF4 −К ?
-    BW2 .add_b4               ; 3DF5 УП2 ?
+    BW2 .count_cursor_steps   ; 3DF5 УП2 ?
     ADD BD                    ; 3DF7 +В ?
     SUB B3                    ; 3DF8 −В ?
     SUBK 1                    ; 3DF9 −К ?
-    BW2 .add_b4               ; 3DFA УП2 ?
+    BW2 .count_cursor_steps   ; 3DFA УП2 ?
     CALL store_adjusted_a2_in_a7 ; 3DFC ПВ ?
 
 .mask_pending_lines_with_01:
@@ -968,13 +969,13 @@ store_adjusted_bc_in_a7:
     ADD BA                    ; 3E22 +В
     ST BD                     ; 3E23 ↑В
 
-compare_window_page_to_cursor:
+check_cursor_bounds:
     ADD [window_page]         ; 3E24 +Я
     SUB BD                    ; 3E26 −В
-    BW2 .add_window_low       ; 3E27 УП2
+    BW2 .check_window_limit   ; 3E27 УП2
     JMP .subk_1               ; 3E29 БП ?
 
-.add_window_low:
+.check_window_limit:
     ADD [window_low]          ; 3E2B +Я
     SUB A7                    ; 3E2D −А
     BW2 .done                 ; 3E2E УП2
@@ -991,7 +992,7 @@ mask_b2_with_40:
     BNW1 mask_b2_with_7f      ; 3E35 УП0
     ADD B2                    ; 3E37 +В ?
     ANDI magnitude_mask       ; 3E38 ∧ ?
-    BNW1 resume_invoke_subtract_b1_from_10 ; 3E3A УП0 ?
+    BNW1 resume_fetch_paged_math_operand ; 3E3A УП0 ?
 
 mask_b2_with_7f:
     ADD B2                    ; 3E3C +В
@@ -1035,14 +1036,14 @@ scientific_subtract_b4:
     ADDK.ST 1                 ; 3E65 +К↑
     JMP select_math_digit     ; 3E66 БП
 
-lookup_by_b5_and_dispatch:
+dispatch_math_nibble:
     CALL read_math_nibble     ; 3E68 ПВ
     DISPATCH $3E              ; 3E6A ПК
     .byte lo(mask_b2_with_7f) ; 3E6C dispatch offset
     .byte lo(square_root_path) ; 3E6D dispatch offset
-    .byte lo(invoke_begin_digit_clear) ; 3E6E dispatch offset
+    .byte lo(prepare_math_magnitude) ; 3E6E dispatch offset
     .byte lo(sum_b2_and_be)   ; 3E6F dispatch offset
-    .byte lo(begin_invoke_mask_b2_with_80) ; 3E70 dispatch offset
+    .byte lo(begin_save_and_clear_math_sign) ; 3E70 dispatch offset
     .byte lo(mask_be_with_80) ; 3E71 dispatch offset
     .byte lo(cosine_path)     ; 3E72 dispatch offset
     .byte lo(power_path)      ; 3E73 dispatch offset
@@ -1067,12 +1068,12 @@ square_root_path:
     ST.L A4                   ; 3E83 ↑МА
     ADD.H A0                  ; 3E84 +СА
     BANK                      ; 3E85 УСП
-    CALL save_a2_then_add_a2  ; 3E86 ПВ
+    CALL scale_group_number   ; 3E86 ПВ
     ADD A2                    ; 3E88 +А
     ST A1                     ; 3E89 ↑А
     ADD.L A0                  ; 3E8A +МА
     BANK                      ; 3E8B УСП
-    CALL save_a2_then_add_a2  ; 3E8C ПВ
+    CALL scale_group_number   ; 3E8C ПВ
     ADD.H A2                  ; 3E8E +СА
     ADD A1                    ; 3E8F +А
     ST BE                     ; 3E90 ↑В
@@ -1081,7 +1082,7 @@ square_root_path:
     ST B2                     ; 3E94 ↑В
     JMP load_bb_into_a2       ; 3E95 БП
 
-invoke_begin_digit_clear:
+prepare_math_magnitude:
     BANK                      ; 3E97 УСП
     CALL begin_digit_clear    ; 3E98 ПВ
     BANK                      ; 3E9A УСП
@@ -1151,25 +1152,25 @@ mask_be_with_80:
     BANK                      ; 3EDC УСП
     CALL begin_long_clear     ; 3EDD ПВ
     SUB.H A2                  ; 3EDF −СА
-    BW2 .add_l_a2             ; 3EE0 УП2
+    BW2 .duplicate_digit      ; 3EE0 УП2
     ADD B3                    ; 3EE2 +В ?
     ADDK.ST 1                 ; 3EE3 +К↑ ?
-    JMP .add_a2               ; 3EE4 БП ?
+    JMP .fill_digit_group     ; 3EE4 БП ?
 
-.add_l_a2:
+.duplicate_digit:
     ADD.L A2                  ; 3EE6 +МА
     ST.H A2                   ; 3EE7 ↑СА
     ST.L A2                   ; 3EE8 ↑МА
 
-.add_a2:
+.fill_digit_group:
     ADD A2                    ; 3EE9 +А
     BANK                      ; 3EEA УСП
     CALL fill_digit_group     ; 3EEB ПВ
     BANK                      ; 3EED УСП
     CALL run_digit_selector   ; 3EEE ПВ
 
-resume_invoke_subtract_b1_from_10:
-    CALL invoke_subtract_b1_from_10 ; 3EF0 ПВ ?
+resume_fetch_paged_math_operand:
+    CALL fetch_paged_math_operand ; 3EF0 ПВ ?
 
 begin_mask_pending_lines_with_01:
     CALL mask_pending_lines_with_01 ; 3EF2 ПВ ?
@@ -1177,8 +1178,8 @@ begin_mask_pending_lines_with_01:
 resume_begin_lookup_by_b5:
     CALL begin_lookup_by_b5   ; 3EF4 ПВ
 
-begin_invoke_mask_b2_with_80:
-    CALL invoke_mask_b2_with_80 ; 3EF6 ПВ
+begin_save_and_clear_math_sign:
+    CALL save_and_clear_math_sign ; 3EF6 ПВ
 
 ; observed · 9^3 enters sign handling
 power_path:

@@ -21,12 +21,12 @@
       "Store BD in $50 before initialization"
     ],
     "006F": [
-      "compare_and_reset_cursor",
+      "check_statement_cursor",
       "observed",
       "Compare the offset then reset the program position"
     ],
     "0089": [
-      "restore_and_save_cursor",
+      "snapshot_work_cursor",
       "observed",
       "Restore the work position and save A7 and BD at $48 and $51"
     ],
@@ -36,12 +36,12 @@
       "Initialize BD:A7 in the editor"
     ],
     "00A5": [
-      "save_acc_and_page",
+      "save_acc_and_cursor_page",
       "observed",
       "Save ACC and BD at $73 and $5F"
     ],
     "00AB": [
-      "restore_page_and_acc",
+      "restore_cursor_page_and_acc",
       "observed",
       "Restore BD and return the saved accumulator"
     ],
@@ -141,12 +141,12 @@
       "Restore the cursor from BA and BC and save the RAM limit"
     ],
     "018D": [
-      "reload_tail_and_prompt",
+      "prepare_tail_prompt",
       "observed",
       "Load the tail pointers then jump to the prompt"
     ],
     "0195": [
-      "save_previous_and_rewind",
+      "count_before_cursor_reset",
       "observed",
       "Negate A5 into $81 and reinitialize the cursor"
     ],
@@ -156,7 +156,7 @@
       "Compare the cursor offset and fall through to initialization"
     ],
     "01C1": [
-      "initialize_program_and_prompt",
+      "start_next_numbered_line",
       "observed",
       "Reset the program cursor, advance the line number and fall through to the prompt"
     ],
@@ -261,7 +261,7 @@
       "Strip the extra-character flag before indexing the character pool."
     ],
     "04AF": [
-      "fetch_and_count_key_char",
+      "consume_next_key_character",
       "observed",
       "Read a character into A5 and decrement the remaining length in B5."
     ],
@@ -411,7 +411,7 @@
       "B4 tracks remaining output columns. The newline path reloads the display width before this decrement."
     ],
     "080F": [
-      "output_newline_and_reload",
+      "start_new_display_line",
       "observed",
       "Emit CR and LF then reload B4 from $45"
     ],
@@ -931,7 +931,7 @@
       "Probe 9*3"
     ],
     "1632": [
-      "negate_then_add",
+      "toggle_operand_sign",
       "observed",
       "Flip sign bit of B3 before falling through"
     ],
@@ -1086,7 +1086,7 @@
       "Input prompt '?'"
     ],
     "1A10": [
-      "display_stop_message",
+      "prepare_stop_message",
       "observed",
       "Stage ОСТАНОВ at offset $23, then prepare the editor position."
     ],
@@ -1561,12 +1561,12 @@
       "Dispatch from $2B1F selects addition"
     ],
     "2BE6": [
-      "write_editor_byte_and_retreat",
+      "write_editor_byte_and_step",
       "observed",
       "Write on page one and decrement A1"
     ],
     "2BEB": [
-      "read_editor_byte_and_retreat",
+      "read_editor_byte_and_step",
       "observed",
       "Read from page one and decrement A1"
     ],
@@ -1586,17 +1586,17 @@
       "Check the destination, write B5 at BD:A7 and retreat. In 9+3 the first bytes are $29 $14 $23."
     ],
     "2C74": [
-      "add_fourteen_to_saved_start",
+      "select_translation_14",
       "observed",
       "Add fourteen through the selector ladder ending at $58"
     ],
     "2C7A": [
-      "add_seven_to_saved_start",
+      "select_translation_7",
       "observed",
       "Add seven before storing at $58"
     ],
     "2C7C": [
-      "add_five_to_saved_start",
+      "select_translation_5",
       "observed",
       "Add five before storing at $58"
     ],
@@ -1835,6 +1835,26 @@
       "observed",
       "Mask cassette reply with $0D and compare with nine"
     ],
+    "32CB": [
+      "wait_longest_tape_interval",
+      "inferred",
+      "With ACC zero the cumulative delay count is $FF. The shorter entries share this tail."
+    ],
+    "32CF": [
+      "wait_extended_tape_interval",
+      "observed",
+      "With ACC zero add 5 + 13 + 27 before entering the cassette delay loop."
+    ],
+    "32D1": [
+      "wait_medium_tape_interval",
+      "observed",
+      "With ACC zero the shared tail starts the delay counter at 40."
+    ],
+    "32D3": [
+      "wait_short_tape_interval",
+      "observed",
+      "Add 27 to ACC for the shortest entry. Initialize A0 and BE for the nested countdown."
+    ],
     "32D7": [
       "count_tape_delay",
       "observed",
@@ -1931,7 +1951,7 @@
       "ПЕЧАТЬ formatting path"
     ],
     "3445": [
-      "fetch_and_decrement_count",
+      "consume_format_repeat",
       "observed",
       "Read the previous byte then decrement A2"
     ],
@@ -1961,12 +1981,12 @@
       "ВЫВОД А dispatch destination"
     ],
     "36F7": [
-      "load_line_and_workspace_offset",
+      "restore_media_workspace",
       "inferred",
       "Read the program position and workspace offset for transfer"
     ],
     "3700": [
-      "store_and_restore_page",
+      "store_and_advance_destination",
       "observed",
       "Write through A2 then select the page in BB"
     ],
@@ -2046,7 +2066,7 @@
       "Index the page table with the low nibble of A5 and store A4"
     ],
     "3B8D": [
-      "store_high_digit_and_step",
+      "increment_high_digit_and_step",
       "observed",
       "Write through A0 and resume the digit loop"
     ],
@@ -2096,7 +2116,7 @@
       "Set the stride to 11 and supply the long-copy bias."
     ],
     "3CC8": [
-      "advance_and_check_marker",
+      "skip_pair_and_read_marker",
       "inferred",
       "Advance the cursor twice, fetch backwards and test for one"
     ],
@@ -2106,7 +2126,7 @@
       "Set the high nibble of A3 and clear $66 before reading input"
     ],
     "3D9A": [
-      "save_cursor_and_registers",
+      "save_workspace_cursor",
       "observed",
       "Save A7 and BD before falling through to save A2 and B3"
     ],
@@ -2116,7 +2136,7 @@
       "Save A2 and B3 for the duration of a nested operation"
     ],
     "3DA7": [
-      "restore_cursor_and_registers",
+      "restore_workspace_cursor",
       "observed",
       "Restore A7 and BD before falling through to restore A2 and B3"
     ],
@@ -2178,7 +2198,7 @@
       "Inline table byte at 0005 selects 1640"
     ],
     "0007": [
-      "copy_byte_and_nibbles",
+      "copy_byte_and_repack_digit",
       "observed",
       "Copy a byte and rearrange nibbles between A0 and A2"
     ],
@@ -2488,9 +2508,9 @@
       "Send control 1, then advance by output_row line feeds and output_column tabs."
     ],
     "0D4B": [
-      "emit_diagnostic_digits",
+      "emit_octal_code_digits",
       "observed",
-      "Combine BA with editor_control and emit the trailing digits. For $4D the last digit is 5."
+      "Output bits 8–6, 5–3 and 2–0 of editor_control:BA. With editor_control zero, $4D prints 115."
     ],
     "0D76": [
       "initialize_diagnostic",
@@ -2888,7 +2908,7 @@
       "Subtract the digit base after comparing with $39"
     ],
     "20D5": [
-      "classify_digit_or_letter",
+      "classify_letter_or_digit",
       "observed",
       "Test a digit first then check the letter bounds"
     ],
@@ -2906,6 +2926,11 @@
       "read_pointed_byte",
       "observed",
       "Call $2127, read [A7] and restore page zero"
+    ],
+    "2148": [
+      "report_with_editor_switch",
+      "inferred",
+      "Preserve ACC while enabling editor_switch, then use the cross-bank diagnostic entry."
     ],
     "214D": [
       "report_diagnostic_across_banks",
@@ -2958,7 +2983,7 @@
       "Test both bytes of the pair addressed by ACC"
     ],
     "21B1": [
-      "advance_and_fetch",
+      "translate_next_byte",
       "observed",
       "Advance pointer one, fetch via the lower bank and save at $47"
     ],
@@ -3248,7 +3273,7 @@
       "Select a page $26 handler by the adjusted index"
     ],
     "25EF": [
-      "add_register_pairs",
+      "add_pointer_pairs",
       "observed",
       "Add A1:A2 into A3:A4 with carry"
     ],
@@ -3283,12 +3308,12 @@
       "Copy ACC into A0 and BF then return its value"
     ],
     "2964": [
-      "load_pair_and_rewind",
+      "rewind_indirect_pointer",
       "observed",
       "Undo the intermediate pointer increment after reading a pair"
     ],
     "2969": [
-      "load_pair_and_advance",
+      "advance_indirect_pointer",
       "observed",
       "Advance past both bytes of the pair"
     ],
@@ -3298,7 +3323,7 @@
       "Copy through A6 into the block at $90 and save B2"
     ],
     "29EE": [
-      "append_be_and_pair",
+      "append_expression_record",
       "observed",
       "Copy a pointer, append BE and pass the next pair to the writer"
     ],
@@ -3448,7 +3473,7 @@
       "Dispatch to page $39"
     ],
     "3AC4": [
-      "check_mode_and_resume_translation",
+      "finish_percent_output",
       "observed",
       "Check the mode before resuming translation"
     ],

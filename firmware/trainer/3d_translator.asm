@@ -92,7 +92,7 @@ begin_compare_runtime_mode_with_2:
     ADDI $7E                  ; 3D66 +С
     CALL test_pair_zero       ; 3D68 ПВ
     BW1 .use_code             ; 3D6A УП1
-    CALL invoke_compare_runtime_mode_with_1 ; 3D6C ПВ ?
+    CALL check_runtime_mode_across_banks ; 3D6C ПВ ?
     CALL begin_precision_test ; 3D6E ПВ ?
     JMP repeat_control_flag_test ; 3D70 БП ?
 
@@ -207,18 +207,18 @@ add_size_high:
     ST A3                     ; 3E07 ↑А ?
     ADD A2                    ; 3E08 +А ?
     ST A4                     ; 3E09 ↑А ?
-    CALL add_register_pairs   ; 3E0A ПВ ?
-    CALL add_register_pairs   ; 3E0C ПВ ?
+    CALL add_pointer_pairs    ; 3E0A ПВ ?
+    CALL add_pointer_pairs    ; 3E0C ПВ ?
     ADD A3                    ; 3E0E +А ?
     ST A1                     ; 3E0F ↑А ?
     ADD A4                    ; 3E10 +А ?
     ST A2                     ; 3E11 ↑А ?
-    CALL add_register_pairs   ; 3E12 ПВ ?
+    CALL add_pointer_pairs    ; 3E12 ПВ ?
     ADD [size_high]           ; 3E14 +Я ?
     ST A1                     ; 3E16 ↑А ?
     ADD [size_low]            ; 3E17 +Я ?
     ST A2                     ; 3E19 ↑А ?
-    CALL add_register_pairs   ; 3E1A ПВ ?
+    CALL add_pointer_pairs    ; 3E1A ПВ ?
     RET                       ; 3E1C ВВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -228,7 +228,7 @@ include_size_high:
     ST A1                     ; 3E21 ↑А ?
     ADD [pointer_7_low]       ; 3E22 +Я ?
     ST A2                     ; 3E24 ↑А ?
-    CALL add_register_pairs   ; 3E25 ПВ ?
+    CALL add_pointer_pairs    ; 3E25 ПВ ?
     ADD A3                    ; 3E27 +А ?
     ST [pointer_7_high]       ; 3E28 ↑Я ?
     ADD A4                    ; 3E2A +А ?
@@ -244,17 +244,17 @@ read_size_high:
     ST A3                     ; 3E35 ↑А
     ADD A2                    ; 3E36 +А
     ST A4                     ; 3E37 ↑А
-    CALL add_register_pairs   ; 3E38 ПВ
+    CALL add_pointer_pairs    ; 3E38 ПВ
     ADD A3                    ; 3E3A +А
     ST A1                     ; 3E3B ↑А
     ADD A4                    ; 3E3C +А
     ST A2                     ; 3E3D ↑А
-    CALL add_register_pairs   ; 3E3E ПВ
+    CALL add_pointer_pairs    ; 3E3E ПВ
     ADD [pointer_7_high]      ; 3E40 +Я
     ST A1                     ; 3E42 ↑А
     ADD [pointer_7_low]       ; 3E43 +Я
     ST A2                     ; 3E45 ↑А
-    CALL add_register_pairs   ; 3E46 ПВ
+    CALL add_pointer_pairs    ; 3E46 ПВ
     ADD A3                    ; 3E48 +А
     ST [pointer_7_high]       ; 3E49 ↑Я
     ADD A4                    ; 3E4B +А
@@ -272,9 +272,9 @@ copy_paged_digit_bytes:
     ST [A2]                   ; 3E55 ↑(А)
     ADD A2                    ; 3E56 +А
     ADDK.ST 1                 ; 3E57 +К↑
-    BW2 .add_a1               ; 3E58 УП2
+    BW2 .carry_page           ; 3E58 УП2
 
-.add_a0:
+.count_digit_pair:
     ADD A0                    ; 3E5A +А
     SUBK.ST 1                 ; 3E5B −К↑
     ADD B4                    ; 3E5C +В
@@ -284,10 +284,10 @@ copy_paged_digit_bytes:
     BW2 copy_paged_digit_bytes ; 3E60 УП2
     RET                       ; 3E62 ВВ
 
-.add_a1:
+.carry_page:
     ADD A1                    ; 3E63 +А
     ADDK.ST 1                 ; 3E64 +К↑
-    JMP .add_a0               ; 3E65 БП
+    JMP .count_digit_pair     ; 3E65 БП
 
 ; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
 ; Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.
@@ -296,10 +296,10 @@ store_numeric_result:
     ADD B2                    ; 3E68 +В
     ST B1                     ; 3E69 ↑В
     ADDI $07                  ; 3E6A +С
-    JMP .st_a0                ; 3E6C БП
+    JMP .load_precision       ; 3E6C БП
     .byte $F2, $83, $C1, $23, $0F ; 3E6E unclassified
 
-.st_a0:
+.load_precision:
     ST A0                     ; 3E73 ↑А
     ADD [precision_digits]    ; 3E74 +Я
     ST B4                     ; 3E76 ↑В
@@ -317,12 +317,12 @@ store_numeric_result:
     ST [A2]                   ; 3E83 ↑(А)
     RET                       ; 3E84 ВВ
 
-save_a2_then_addi_0f:
+read_pair_with_limit_15:
     ST A2                     ; 3E85 ↑А
     ADDI $0F                  ; 3E86 +С
     JMP save_a0_and_read_precision ; 3E88 БП
 
-save_a2_then_addi_07:
+read_pair_with_limit_7:
     ST A2                     ; 3E8A ↑А
     ADDI $07                  ; 3E8B +С
 
@@ -338,7 +338,7 @@ save_a0_and_read_precision:
     ADD [A2]                  ; 3E96 +(А)
     ST A2                     ; 3E97 ↑А
 
-.add_a1:
+.fetch_paged_pair:
     ADD A1                    ; 3E98 +А
     PAGE                      ; 3E99 УСМ
     ADD [A2]                  ; 3E9A +(А)
@@ -350,20 +350,20 @@ save_a0_and_read_precision:
     ADDK.ST 1                 ; 3EA0 +К↑
     BW2 .increment_a1         ; 3EA1 УП2
 
-.add_a0:
+.count_digit_pair:
     ADD A0                    ; 3EA3 +А
     SUBK.ST 1                 ; 3EA4 −К↑
     ADD B4                    ; 3EA5 +В
     SUBK.ST 2                 ; 3EA6 −К↑
     ADD B4                    ; 3EA7 +В
     SUBK 1                    ; 3EA8 −К
-    BW2 .add_a1               ; 3EA9 УП2
-    CALL invoke_fill_digit_group ; 3EAB ПВ
+    BW2 .fetch_paged_pair     ; 3EA9 УП2
+    CALL fill_and_restore_page ; 3EAB ПВ
     ADD [A2]                  ; 3EAD +(А)
     ST B0                     ; 3EAE ↑В
     ADD A0                    ; 3EAF +А
     ADDI $08                  ; 3EB0 +С
-    BNW1 .add_b0              ; 3EB2 УП0
+    BNW1 .return_saved_pair   ; 3EB2 УП0
     ADD B0                    ; 3EB4 +В
     ST B2                     ; 3EB5 ↑В
     RET                       ; 3EB6 ВВ
@@ -371,9 +371,9 @@ save_a0_and_read_precision:
 .increment_a1:
     ADD A1                    ; 3EB7 +А
     ADDK.ST 1                 ; 3EB8 +К↑
-    JMP .add_a0               ; 3EB9 БП
+    JMP .count_digit_pair     ; 3EB9 БП
 
-.add_b0:
+.return_saved_pair:
     ADD B0                    ; 3EBB +В
     ST B3                     ; 3EBC ↑В
     RET                       ; 3EBD ВВ
@@ -413,16 +413,16 @@ read_first_group_prefix:
     CALL read_previous_byte   ; 3EDE ПВ ?
     ST B2                     ; 3EE0 ↑В ?
     ADDI $05                  ; 3EE1 +С ?
-    JMP translator_st_a0      ; 3EE3 БП ?
+    JMP fetch_pointer_three   ; 3EE3 БП ?
 
 read_second_group_prefix:
     CALL read_previous_byte   ; 3EE5 ПВ
     ST B3                     ; 3EE7 ↑В
     ADDI $0D                  ; 3EE8 +С
-    JMP translator_st_a0      ; 3EEA БП
+    JMP fetch_pointer_three   ; 3EEA БП
     .byte $01, $95, $25, $5F, $23, $95 ; 3EEC unclassified
 
-translator_st_a0:
+fetch_pointer_three:
     ST A0                     ; 3EF2 ↑А
     ADD [precision_digits]    ; 3EF3 +Я
     ST B4                     ; 3EF5 ↑В
@@ -440,21 +440,21 @@ translator_st_a0:
 compare_b4_with_06:
     ADD B4                    ; 3F00 +В
     XORI $06                  ; 3F01 ДС
-    BW1 .add_b0               ; 3F03 УП1
+    BW1 .retreat_source       ; 3F03 УП1
     SUBK 3                    ; 3F05 −К ?
 
-.add_b0:
+.retreat_source:
     ADD B0                    ; 3F06 +В
     ST A0                     ; 3F07 ↑А
 
-.add_a2:
+.retreat_pointer:
     ADD A2                    ; 3F08 +А
     SUBK.ST 1                 ; 3F09 −К↑
-    BW2 .add_a1               ; 3F0A УП2
+    BW2 .fetch_paged_byte     ; 3F0A УП2
     ADD A1                    ; 3F0C +А ?
     SUBK.ST 1                 ; 3F0D −К↑ ?
 
-.add_a1:
+.fetch_paged_byte:
     ADD A1                    ; 3F0E +А
     PAGE                      ; 3F0F УСМ
     ADD [A2]                  ; 3F10 +(А)
@@ -468,7 +468,7 @@ compare_b4_with_06:
     SUBK.ST 2                 ; 3F18 −К↑
     ADD B4                    ; 3F19 +В
     SUBK 1                    ; 3F1A −К
-    BW2 .add_a2               ; 3F1B УП2
+    BW2 .retreat_pointer      ; 3F1B УП2
     ADD A1                    ; 3F1D +А
     ST [pointer_3_high]       ; 3F1E ↑Я
     ADD A2                    ; 3F20 +А
@@ -499,12 +499,12 @@ pop_stack_pointer:
     ST [expression_flag_b]    ; 3F55 ↑Я
     ADD [expression_mode]     ; 3F57 +Я
     XORI $00                  ; 3F59 ДС
-    BW1 .invoke_compare_b2_with_40 ; 3F5B УП1
+    BW1 .check_zero_exponent ; 3F5B УП1
     CALL mask_control_flags_with_0f ; 3F5D ПВ
 
-.invoke_compare_b2_with_40:
-    CALL invoke_compare_b2_with_40 ; 3F5F ПВ
-    BW1 .st_size_high         ; 3F61 УП1
+.check_zero_exponent:
+    CALL check_zero_exponent_code ; 3F5F ПВ
+    BW1 .clear_size           ; 3F61 УП1
     CALL decode_dimension     ; 3F63 ПВ
     CALL test_control_bit_six ; 3F65 ПВ
     BNW1 .call                ; 3F67 УП0
@@ -512,12 +512,12 @@ pop_stack_pointer:
     XORI $06                  ; 3F6B ДС
     BNW1 .call                ; 3F6D УП0
     CALL read_size_high       ; 3F6F ПВ
-    JMP .st_size_high         ; 3F71 БП
+    JMP .clear_size           ; 3F71 БП
 
 .call:
     CALL include_size_high    ; 3F73 ПВ ?
 
-.st_size_high:
+.clear_size:
     ST [size_high]            ; 3F75 ↑Я
     ST [size_low]             ; 3F77 ↑Я
 
@@ -567,7 +567,7 @@ compare_ba_with_1:
     ADD BA                    ; 3FAA +В ?
     SUBK 1                    ; 3FAB −К ?
     BNW1 .done                ; 3FAC УП0 ?
-    CALL execution_add_control_flags ; 3FAE ПВ ?
+    CALL compare_selector_count ; 3FAE ПВ ?
 
 .done:
     RET                       ; 3FB0 ВВ ?

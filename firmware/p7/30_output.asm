@@ -34,7 +34,7 @@ save_a0_then_add_expression_cell:
     ADD B3                    ; 301E +В
     SUBK.ST 1                 ; 301F −К↑
 
-repeat_st_a1:
+scale_buffer_index:
     ST A1                     ; 3020 ↑А
     ADD B4                    ; 3021 +В
     ADD B4                    ; 3022 +В
@@ -82,7 +82,7 @@ resume_sub_l_a2:
     CALL select_io_device_with_b4 ; 3052 ПВ ?
     RET                       ; 3054 ВВ ?
 
-invoke_set_buffer_flag:
+enable_buffer_flag:
     CALL set_buffer_flag      ; 3055 ПВ ?
     RET                       ; 3057 ВВ ?
 
@@ -116,7 +116,7 @@ test_single_buffer_flag:
     ST A1                     ; 3072 ↑А
     ADD B5                    ; 3073 +В
     XORI $01                  ; 3074 ДС
-    BNW1 invoke_set_buffer_flag ; 3076 УП0
+    BNW1 enable_buffer_flag   ; 3076 УП0
     ADDI $09                  ; 3078 +С
     ST BE                     ; 307A ↑В
     ADD BE                    ; 307B +В
@@ -131,12 +131,12 @@ finish_buffer_setup:
 resume_sub_a2:
     SUB A2                    ; 3081 −А
     BW2 .sub_b3               ; 3082 УП2
-    JMP repeat_st_a1          ; 3084 БП
+    JMP scale_buffer_index    ; 3084 БП
 
 .sub_b3:
     SUB B3                    ; 3086 −В
     BW2 finish_buffer_setup   ; 3087 УП2
-    JMP repeat_st_a1          ; 3089 БП
+    JMP scale_buffer_index    ; 3089 БП
 
 store_b5_and_clear_b5:
     ST B5                     ; 308B ↑В
@@ -185,11 +185,11 @@ store_b5_and_clear_b5:
     ADDI $07                  ; 30B8 +С ?
     ST B5                     ; 30BA ↑В ?
 
-.retry_tape_add_b9:
-    CALL tape_add_b9          ; 30BB ПВ ?
+.wait_for_tape:
+    CALL wait_longest_tape_interval ; 30BB ПВ ?
     ADD B5                    ; 30BD +В ?
     SUBK.ST 1                 ; 30BE −К↑ ?
-    BW2 .retry_tape_add_b9    ; 30BF УП2 ?
+    BW2 .wait_for_tape        ; 30BF УП2 ?
 
 .done:
     RET                       ; 30C1 ВВ
@@ -201,22 +201,22 @@ fetch_buffer_byte:
     CALL bias_cursor_by_minus_one ; 30C5 ПВ
     ADD A2                    ; 30C7 +А
     SUBK.ST 1                 ; 30C8 −К↑
-    BW2 .add_a2               ; 30C9 УП2
+    BW2 .check_buffer_sum     ; 30C9 УП2
     ADD B3                    ; 30CB +В
     SUBK.ST 1                 ; 30CC −К↑
-    BW2 .st_l_a1              ; 30CD УП2
+    BW2 .save_buffer_flag     ; 30CD УП2
 
-.add_a2:
+.check_buffer_sum:
     ADD A2                    ; 30CF +А
     ADD B3                    ; 30D0 +В
-    BW2 .st_l_a1              ; 30D1 УП2
+    BW2 .save_buffer_flag     ; 30D1 УП2
     ADD A2                    ; 30D3 +А
     ADD B3                    ; 30D4 +В
     XORI $00                  ; 30D5 ДС
-    BNW1 .st_l_a1             ; 30D7 УП0
+    BNW1 .save_buffer_flag    ; 30D7 УП0
     ADDK 1                    ; 30D9 +К
 
-.st_l_a1:
+.save_buffer_flag:
     ST.L A1                   ; 30DA ↑МА
     RET                       ; 30DB ВВ
 
@@ -357,7 +357,7 @@ check_buffer_command_limits:
     CALL dispatch_buffer_status ; 3171 ПВ
     ADD A1                    ; 3173 +А
     SUBK 1                    ; 3174 −К
-    BW2 invoke_store_buffer_byte ; 3175 УП2
+    BW2 commit_buffer_byte    ; 3175 УП2
     CALL store_buffer_byte    ; 3177 ПВ
     ADD A1                    ; 3179 +А
     SUBK 1                    ; 317A −К
@@ -379,7 +379,7 @@ issue_buffer_command:
     BNW1 signal_device_missing ; 3189 УП0
     CALL dispatch_buffer_status ; 318B ПВ
 
-invoke_store_buffer_byte:
+commit_buffer_byte:
     CALL store_buffer_byte    ; 318D ПВ
     RET                       ; 318F ВВ
 
@@ -406,19 +406,19 @@ select_io_device_with_b4:
     CALL fetch_buffer_byte    ; 31A5 ПВ ?
     ADD A1                    ; 31A7 +А ?
     SUBK 1                    ; 31A8 −К ?
-    BW2 .add_bf               ; 31A9 УП2 ?
+    BW2 .retry_status         ; 31A9 УП2 ?
 
-.add_b5:
+.dispatch_status:
     ADD B5                    ; 31AB +В ?
     DISPATCH $31              ; 31AC ПК ?
     .byte $B0, $B7, $23, $08, $F4, $6C, $C5, $2F ; 31AE unclassified
     .byte $BB, $23, $0A, $F4, $C5, $11, $44, $F0 ; 31B6 unclassified
     .byte $8F, $30, $31, $9F, $40 ; 31BE unclassified
 
-.add_bf:
+.retry_status:
     ADD BF                    ; 31C3 +В ?
     ADDK.ST 1                 ; 31C4 +К↑ ?
-    JMP .add_b5               ; 31C5 БП ?
+    JMP .dispatch_status      ; 31C5 БП ?
 
 dispatch_by_b5:
     ADD B5                    ; 31C7 +В
@@ -433,7 +433,7 @@ select_adc_operation:
     CALL select_io_device     ; 31CE ПВ
     ST B5                     ; 31D0 ↑В
 
-repeat_add_b5:
+dispatch_buffer_command:
     ADD B5                    ; 31D1 +В
     DISPATCH $31              ; 31D2 ПК
     .byte lo(issue_device_command_0c) ; 31D4 dispatch offset
@@ -466,12 +466,12 @@ sample_adc:
     CALL dispatch_buffer_status ; 31E8 ПВ
     ADD A1                    ; 31EA +А
     SUBK 1                    ; 31EB −К
-    BW2 invoke_store_buffer_byte ; 31EC УП2
+    BW2 commit_buffer_byte    ; 31EC УП2
     CALL store_buffer_byte    ; 31EE ПВ
     ADD A1                    ; 31F0 +А
     SUBK 1                    ; 31F1 −К
     BW2 dispatch_by_b5        ; 31F2 УП2
-    JMP repeat_add_b5         ; 31F4 БП
+    JMP dispatch_buffer_command ; 31F4 БП
 
 signal_device_missing:
     BANK                      ; 31F6 УСП ?

@@ -79,7 +79,7 @@ read_key_expansion_char:
     RET                       ; 0378 ВВ
 
 ; No recorded target or lookup here. RET ends the reader and the pool ends at
-; $0374. As code these bytes could carry_digit_source_page $80 before $037C, but no entry is known.
+; $0374. As code these bytes could add $80 before $037C, but no entry is known.
     .byte $6C, $23, $7F       ; 0379 –037B retained, purpose unresolved
 
 ; observed · Supply code $1E to the editor
@@ -106,12 +106,12 @@ emit_indexed_token:
 .add_l_a3:
     ADD.L A3                  ; 0393 +МА
     ADDI $07                  ; 0394 +С
-    BNW1 .invoke_begin_mask_a2_with_f8 ; 0396 УП0
+    BNW1 .mask_token_bits ; 0396 УП0
     ADD.L A3                  ; 0398 +МА
     ADDI $52                  ; 0399 +С
     CALL process_table_character ; 039B ПВ
 
-.invoke_begin_mask_a2_with_f8:
+.mask_token_bits:
     CALL begin_mask_a2_with_f8 ; 039D ПВ
     RET                       ; 039F ВВ
 
@@ -139,7 +139,7 @@ compare_b4_with_a1:
     ADD A1                    ; 03AF +А
     SUB B4                    ; 03B0 −В
     SUBK 1                    ; 03B1 −К
-    BW2 store_a1_and_return   ; 03B2 УП2
+    BW2 return_byte_in_a1     ; 03B2 УП2
     ADD BE                    ; 03B4 +В
     SUBK.ST 1                 ; 03B5 −К↑
     ADD B5                    ; 03B6 +В
@@ -155,7 +155,7 @@ check_first_text_length:
 
 .check_second_length:
     SUB B5                    ; 03C2 −В
-    BW2 st_a1                 ; 03C3 УП2
+    BW2 mark_comparison_result ; 03C3 УП2
     CALL retreat_second_text_pointer ; 03C5 ПВ ?
     ADD BE                    ; 03C7 +В ?
     ADDK.ST 1                 ; 03C8 +К↑ ?
@@ -175,11 +175,11 @@ check_first_text_length:
     ST A1                     ; 03D8 ↑А
     JMP compare_b4_with_a1    ; 03D9 БП
 
-store_a1_and_return:
+return_byte_in_a1:
     ST A1                     ; 03DB ↑А
     RET                       ; 03DC ВВ
 
-st_a1:
+mark_comparison_result:
     ST A1                     ; 03DD ↑А
     ADDK 1                    ; 03DE +К
     ST.H A1                   ; 03DF ↑СА
@@ -202,7 +202,7 @@ select_page_from_b2:
     ADD B5                    ; 03ED +В
     SUBK.ST 1                 ; 03EE −К↑
     SUB B5                    ; 03EF −В
-    BW2 store_a1_and_return   ; 03F0 УП2
+    BW2 return_byte_in_a1     ; 03F0 УП2
     SUB BE                    ; 03F2 −В
     BW2 .fill_trailing_space  ; 03F3 УП2
     JMP select_page_from_b2   ; 03F5 БП
@@ -305,7 +305,7 @@ read_expansion_descriptor:
 next_key_expansion_char:
     ADD expansion_offset      ; 0447 +В
     ADDK.ST 1                 ; 0448 +К↑
-    JMP fetch_and_count_key_char ; 0449 БП
+    JMP consume_next_key_character ; 0449 БП
 
 ; observed · Mask bit 7 of A5 and test the resulting character
 classify_editor_byte:
@@ -407,7 +407,7 @@ unpack_expansion_offset:
     ST expansion_offset       ; 04AE ↑В
 
 ; observed · Read a character into A5 and decrement the remaining length in B5.
-fetch_and_count_key_char:
+consume_next_key_character:
     CALL read_key_expansion_char ; 04AF ПВ
     JMP consume_key_character ; 04B1 БП
 
@@ -425,7 +425,7 @@ test_shifted_key:
     BANK                      ; 04BE УСП ?
     CALL add_a5_into_operator_flag ; 04BF ПВ ?
     ST.L A3                   ; 04C1 ↑МА ?
-    CALL output_newline_and_reload ; 04C2 ПВ ?
+    CALL start_new_display_line ; 04C2 ПВ ?
     CALL begin_load_saved_start_into_b0 ; 04C4 ПВ ?
 
 .apply_shifted_code:
@@ -449,21 +449,21 @@ check_editor_space:
     SUB A1                    ; 04D2 −А
     BW2 .addk_1               ; 04D3 УП2
     BANK                      ; 04D5 УСП
-    CALL write_editor_byte_and_retreat ; 04D6 ПВ
+    CALL write_editor_byte_and_step ; 04D6 ПВ
     ADD B2                    ; 04D8 +В
     SUB A1                    ; 04D9 −А
     BW2 .addk_1               ; 04DA УП2
 
-.sub_b5:
+.check_remaining_keys:
     SUB chars_left            ; 04DC −В
     BW2 .clear_editor_work    ; 04DD УП2
     CALL next_key_expansion_char ; 04DF ПВ
     BANK                      ; 04E1 УСП
-    CALL write_editor_byte_and_retreat ; 04E2 ПВ
+    CALL write_editor_byte_and_step ; 04E2 ПВ
     ADD B2                    ; 04E4 +В
     SUB A1                    ; 04E5 −А
     SUBK 1                    ; 04E6 −К
-    BW2 .sub_b5               ; 04E7 УП2
+    BW2 .check_remaining_keys ; 04E7 УП2
 
 .addk_1:
     ADDK 1                    ; 04E9 +К ?
@@ -491,7 +491,7 @@ retreat_second_text_pointer:
     RET                       ; 04F9 ВВ
 
 editor_decimal_add_b2:
-    CALL decimal_add_b2       ; 04FA ПВ
+    CALL prepare_second_destination ; 04FA ПВ
     CALL load_b3_into_a4      ; 04FC ПВ
 
 reject_numeric_index_range:
@@ -594,25 +594,25 @@ editor_subtract_1:
     ADD A2                    ; 0567 +А
     PAGE                      ; 0568 УСМ
     SUB [A0]                  ; 0569 −(А)
-    BW2 .addk_1               ; 056A УП2
+    BW2 .mark_found           ; 056A УП2
     ADD [A0]                  ; 056C +(А)
     ST BD                     ; 056D ↑В
     ADD A0                    ; 056E +А
     SUBK.ST 1                 ; 056F −К↑
-    BW2 .add_via_a0           ; 0570 УП2
+    BW2 .read_target_offset   ; 0570 УП2
     SUBK 1                    ; 0572 −К ?
     ADD A2                    ; 0573 +А ?
     PAGE                      ; 0574 УСМ ?
 
-.add_via_a0:
+.read_target_offset:
     ADD [A0]                  ; 0575 +(А)
     ST A7                     ; 0576 ↑А
-    JMP .st_target_flag       ; 0577 БП
+    JMP .save_match           ; 0577 БП
 
-.addk_1:
+.mark_found:
     ADDK 1                    ; 0579 +К
 
-.st_target_flag:
+.save_match:
     ST [target_flag]          ; 057A ↑Я
     RET                       ; 057C ВВ
 
@@ -638,22 +638,22 @@ reset_cursor_for_edit:
     CALL prepare_and_fill_editor ; 0595 ПВ
     RET                       ; 0597 ВВ
 
-compare_cursor_offset_then_add_bf:
+check_editor_cursor:
     CALL compare_cursor_offset ; 0598 ПВ
     ADD BF                    ; 059A +В
     SUBK 1                    ; 059B −К
-    BW2 .st_h_a3              ; 059C УП2
+    BW2 .start_cursor_scan    ; 059C УП2
     CALL previous_program_byte ; 059E ПВ ?
     ADD A5                    ; 05A0 +А ?
     XORI $12                  ; 05A1 ДС ?
     BNW1 resume_previous_program_byte ; 05A3 УП0 ?
     ADDK 2                    ; 05A5 +К ?
 
-.st_h_a3:
+.start_cursor_scan:
     ST.H A3                   ; 05A6 ↑СА
     CALL initialize_program_cursor ; 05A7 ПВ
     CALL initialize_statement_scan ; 05A9 ПВ
-    CALL save_a0_then_addk_2  ; 05AB ПВ
+    CALL initialize_editor_pair_scan ; 05AB ПВ
     CALL load_b9_into_a0      ; 05AD ПВ
     CALL set_cursor_at_ram_limit ; 05AF ПВ
     CALL clear_line_state     ; 05B1 ПВ
@@ -761,7 +761,7 @@ process_table_character:
     CALL process_editor_byte  ; 0663 ПВ
     RET                       ; 0665 ВВ
 
-save_a0_then_addk_2:
+initialize_editor_pair_scan:
     ST A0                     ; 0666 ↑А
     ADDK 2                    ; 0667 +К
     ST BF                     ; 0668 ↑В
@@ -778,7 +778,7 @@ save_a5_then_compare_a0_with_a1:
 
 ; observed · Test W2 before subtracting two from BE
 adjust_be_on_no_carry:
-    BW2 .add_be               ; 0674 УП2
+    BW2 .check_length         ; 0674 УП2
     ADD BE                    ; 0676 +В
     SUBK.ST 2                 ; 0677 −К↑
     ADD A6                    ; 0678 +А
@@ -789,7 +789,7 @@ adjust_be_on_no_carry:
 .bad_length:
     CALL report_string_length_mismatch ; 067D ПВ ?
 
-.add_be:
+.check_length:
     ADD BE                    ; 067F +В
     SUBK 2                    ; 0680 −К
     BW2 .bad_length           ; 0681 УП2
@@ -826,7 +826,7 @@ begin_inner_limit:
 .call:
     CALL enter_prompt         ; 06A2 ПВ
 
-store_ba_and_clear_b6:
+save_scan_digit:
     ST BA                     ; 06A4 ↑В
     ST B6                     ; 06A5 ↑В
     ADD.H A3                  ; 06A6 +СА
@@ -843,7 +843,7 @@ restore_a3_digit:
 
 save_input_offset:
     ST [saved_input_offset]   ; 06B8 ↑Я
-    CALL initialize_program_and_prompt ; 06BA ПВ
+    CALL start_next_numbered_line ; 06BA ПВ
 
 ; observed · Issue IO and test W1 for failure
 issue_keyboard_command:
@@ -859,7 +859,7 @@ issue_keyboard_command:
     RET                       ; 06C5 ВВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
-add_a7_into_b2:
+snapshot_editor_offset:
     ADD A7                    ; 06C6 +А ?
     ST B2                     ; 06C7 ↑В ?
     CALL load_saved_start_into_b0 ; 06C8 ПВ ?
@@ -1020,17 +1020,17 @@ fill_editor_with_spaces:
     ST [A1]                   ; 0775 ↑(А)
     ADD A1                    ; 0776 +А
     SUB A4                    ; 0777 −А
-    BW2 .add_a1               ; 0778 УП2
+    BW2 .save_boundary        ; 0778 УП2
     ADD A1                    ; 077A +А
     ADDK.ST 1                 ; 077B +К↑
     JMP .write_space          ; 077C БП
 
-.add_a1:
+.save_boundary:
     ADD A1                    ; 077E +А
     ST B2                     ; 077F ↑В
     RET                       ; 0780 ВВ
 
-editor_add_a1:
+measure_editor_span:
     ADD A1                    ; 0781 +А
     SUB B2                    ; 0782 −В
     ST B0                     ; 0783 ↑В
@@ -1038,7 +1038,7 @@ editor_add_a1:
     ST B1                     ; 0785 ↑В
     RET                       ; 0786 ВВ
 
-previous_program_byte_then_add_l_a5:
+expand_program_nibble:
     CALL previous_program_byte ; 0787 ПВ
     ADD.L A5                  ; 0789 +МА
     ST.L A2                   ; 078A ↑МА
@@ -1057,18 +1057,18 @@ editor_copy_tail:
     ST A2                     ; 0798 ↑А
     ST A1                     ; 0799 ↑А
     CALL read_output_limit    ; 079A ПВ
-    JMP .begin_sum_a1_and_b5  ; 079C БП
+    JMP .save_window_position ; 079C БП
     .byte $3F, $3F, $3F       ; 079E unclassified
 
-.begin_sum_a1_and_b5:
-    CALL sum_a1_and_b5        ; 07A1 ПВ
+.save_window_position:
+    CALL advance_window_by_stride ; 07A1 ПВ
     ADD A1                    ; 07A3 +А
     ST B9                     ; 07A4 ↑В
     ADD A2                    ; 07A5 +А
     ST [saved_program_a2]     ; 07A6 ↑Я
-    CALL save_a0_then_addk_2  ; 07A8 ПВ
+    CALL initialize_editor_pair_scan ; 07A8 ПВ
 
-invoke_copy_tail:
+copy_tail_and_restore_offsets:
     BANK                      ; 07AA УСП
     CALL copy_tail            ; 07AB ПВ
     ADD B9                    ; 07AD +В
@@ -1080,7 +1080,7 @@ invoke_copy_tail:
     ORI $07                   ; 07B5 ∨
     SUB B1                    ; 07B7 −В
     ST A0                     ; 07B8 ↑А
-    CALL sum_a1_and_b5        ; 07B9 ПВ
+    CALL advance_window_by_stride ; 07B9 ПВ
     ADD A1                    ; 07BB +А
     ST [tail_low]             ; 07BC ↑Я
     ADD A2                    ; 07BE +А
@@ -1107,11 +1107,11 @@ compare_line_position:
     ADD [line_position_page]  ; 07D0 +Я
     SUB BA                    ; 07D2 −В
     SUBK 1                    ; 07D3 −К
-    BW2 .add_ba               ; 07D4 УП2
+    BW2 .copy_paged_byte      ; 07D4 УП2
     ADD [line_position_low]   ; 07D6 +Я
     SUB A4                    ; 07D8 −А
     SUBK 1                    ; 07D9 −К
-    BW2 .add_ba               ; 07DA УП2
+    BW2 .copy_paged_byte      ; 07DA УП2
     PAGE                      ; 07DC УСМ
     ADD A0                    ; 07DD +А
     ST B7                     ; 07DE ↑В
@@ -1123,7 +1123,7 @@ compare_line_position:
     ST BC                     ; 07E4 ↑В
     RET                       ; 07E5 ВВ
 
-.add_ba:
+.copy_paged_byte:
     ADD BA                    ; 07E6 +В
     PAGE                      ; 07E7 УСМ
     ADD [A4]                  ; 07E8 +(А)
@@ -1134,10 +1134,10 @@ compare_line_position:
     ST [A0]                   ; 07ED ↑(А)
     ADD A0                    ; 07EE +А
     ADDK.ST 1                 ; 07EF +К↑
-    BW2 .add_b0               ; 07F0 УП2
+    BW2 .advance_pages        ; 07F0 УП2
     SUBK 1                    ; 07F2 −К
 
-.add_b0:
+.advance_pages:
     ADD B0                    ; 07F3 +В
     ADDK.ST 1                 ; 07F4 +К↑
     ADD A4                    ; 07F5 +А
@@ -1158,19 +1158,19 @@ resume_test_a3_w1:
 
 editor_output_with_bias_fourteen:
     CALL output_with_bias_fourteen ; 0800 ПВ
-    JMP invoke_output_with_bias_three ; 0802 БП
+    JMP finish_biased_output  ; 0802 БП
 
 begin_output_with_bias_fifteen:
     CALL output_with_bias_fifteen ; 0804 ПВ
 
-invoke_output_with_bias_three:
+finish_biased_output:
     CALL output_with_bias_three ; 0806 ПВ
     RET                       ; 0808 ВВ
 
 ; observed · Test B4 before decrementing the remaining count
 decrement_output_count:
     SUB B4                    ; 0809 −В
-    BW2 output_newline_and_reload ; 080A УП2
+    BW2 start_new_display_line ; 080A УП2
 
 ; observed · B4 tracks remaining output columns. The newline path reloads the display width before this decrement.
 consume_output_column:
@@ -1179,7 +1179,7 @@ consume_output_column:
     RET                       ; 080E ВВ
 
 ; observed · Emit CR and LF then reload B4 from $45
-output_newline_and_reload:
+start_new_display_line:
     CALL output_carriage_return ; 080F ПВ
     CALL output_line_feed     ; 0811 ПВ
     ADD [display_columns]     ; 0813 +Я
@@ -1203,7 +1203,7 @@ load_a5_into_a2:
     ST A2                     ; 0825 ↑А
     ADD.H A5                  ; 0826 +СА
     ANDI $0C                  ; 0827 ∧
-    BW1 add_a5                ; 0829 УП1
+    BW1 emit_and_route_character ; 0829 УП1
     SUB.H A5                  ; 082B −СА
     ADDK 4                    ; 082C +К
     BW1 begin_process_editor_byte_with_b7 ; 082D УП1
@@ -1212,7 +1212,7 @@ load_a5_into_a2:
 finish_load_a5_into_a2:
     RET                       ; 0831 ВВ
 
-add_a5:
+emit_and_route_character:
     ADD A5                    ; 0832 +А
     CALL process_table_character ; 0833 ПВ
     ADD.H A2                  ; 0835 +СА
@@ -1257,25 +1257,25 @@ dispatch_extended_digit:
     ADD.L A2                  ; 085D +МА
     ADDI $F6                  ; 085E +С
     DISPATCH $08              ; 0860 ПК
-    .byte lo(fetch_and_test_token_class) ; 0862 dispatch offset
+    .byte lo(fetch_indexed_editor_byte) ; 0862 dispatch offset
     .byte lo(finish_load_a5_into_a2) ; 0863 possible offset for $0860
     .byte $7D                 ; 0864 unclassified
     .byte lo(process_editor_byte_with_a1) ; 0865 possible offset for $0860
-    .byte lo(add_a2_then_addi_2a) ; 0866 possible offset for $0860
+    .byte lo(emit_biased_table_character) ; 0866 possible offset for $0860
     .byte lo(process_a2_token) ; 0867 dispatch offset
 
 ; Dispatch $0860 index $00
-fetch_and_test_token_class:
+fetch_indexed_editor_byte:
     CALL previous_program_byte ; 0868 ПВ
     ADD A5                    ; 086A +А
     ST A2                     ; 086B ↑А
     ADD.H A5                  ; 086C +СА
     XORI $06                  ; 086D ДС
-    BW1 .add_a1               ; 086F УП1
+    BW1 .emit_index_prefix    ; 086F УП1
     CALL next_program_position ; 0871 ПВ
     RET                       ; 0873 ВВ
 
-.add_a1:
+.emit_index_prefix:
     ADD A1                    ; 0874 +А ?
     ADDK.ST 1                 ; 0875 +К↑ ?
     ADDI $43                  ; 0876 +С ?
@@ -1284,7 +1284,7 @@ fetch_and_test_token_class:
     RET                       ; 087C ВВ ?
     .byte $0D, $6A, $3B       ; 087D unclassified
 
-add_a2_then_addi_2a:
+emit_biased_table_character:
     ADD A2                    ; 0880 +А
     ADDI $2A                  ; 0881 +С
     CALL process_table_character ; 0883 ПВ
@@ -1299,15 +1299,15 @@ process_editor_byte_with_a1:
 
 ; Dispatch $0860 index $05
 process_a2_token:
-    CALL program_add_a2       ; 088E ПВ
+    CALL emit_token_prefix    ; 088E ПВ
     RET                       ; 0890 ВВ
 
 test_a2_low:
     SUB.L A2                  ; 0891 −МА
-    BW1 add_a2_then_addi_2a   ; 0892 УП1
+    BW1 emit_biased_table_character ; 0892 УП1
     ADD.L A2                  ; 0894 +МА
     XORI $02                  ; 0895 ДС
-    BW1 addi_2a               ; 0897 УП1
+    BW1 emit_asterisk_and_read_count ; 0897 УП1
     ADD.L A2                  ; 0899 +МА
     XORI $03                  ; 089A ДС
     BNW1 finish_load_a5_into_a2 ; 089C УП0
@@ -1318,21 +1318,21 @@ test_a2_low:
     CALL process_editor_byte  ; 08A5 ПВ ?
     ADDI $2F                  ; 08A7 +С ?
     ST A2                     ; 08A9 ↑А ?
-    CALL program_add_a2       ; 08AA ПВ ?
+    CALL emit_token_prefix    ; 08AA ПВ ?
     CALL process_code_1e      ; 08AC ПВ ?
     ADD [$34]                 ; 08AE +Я ?
     ST A2                     ; 08B0 ↑А ?
     ADD.L A2                  ; 08B1 +МА ?
     ST [$34]                  ; 08B2 ↑Я ?
     SUB.H A2                  ; 08B4 −СА ?
-    BW1 .previous_program_byte_then_add_a1 ; 08B5 УП1 ?
+    BW1 .preserve_index       ; 08B5 УП1 ?
     CALL previous_program_byte ; 08B7 ПВ ?
     ADD A5                    ; 08B9 +А ?
     ST A2                     ; 08BA ↑А ?
     CALL emit_indexed_token   ; 08BB ПВ ?
     JMP .begin_process_code_1e ; 08BD БП ?
 
-.previous_program_byte_then_add_a1:
+.preserve_index:
     CALL process_previous_preserving_a1 ; 08BF ПВ ?
 
 .begin_process_code_1e:
@@ -1341,7 +1341,7 @@ test_a2_low:
     SUBK 1                    ; 08C5 −К ?
     BW2 retry_previous_program_byte ; 08C6 УП2 ?
     CALL process_previous_preserving_a1 ; 08C8 ПВ ?
-    JMP addi_2b               ; 08CA БП ?
+    JMP emit_plus             ; 08CA БП ?
 
 retry_previous_program_byte:
     CALL previous_program_byte ; 08CC ПВ ?
@@ -1349,12 +1349,12 @@ retry_previous_program_byte:
     ST A2                     ; 08CF ↑А ?
     CALL emit_indexed_token   ; 08D0 ПВ ?
 
-addi_2b:
+emit_plus:
     ADDI $2B                  ; 08D2 +С
     CALL process_editor_byte  ; 08D4 ПВ
     RET                       ; 08D6 ВВ
 
-addi_2a:
+emit_asterisk_and_read_count:
     ADDI $2A                  ; 08D7 +С
     CALL process_editor_byte  ; 08D9 ПВ
     CALL previous_program_byte ; 08DB ПВ
@@ -1362,12 +1362,12 @@ addi_2a:
     SUBK 1                    ; 08DE −К
     ST [$33]                  ; 08DF ↑Я
 
-.previous_program_byte_then_add_l_a5:
-    CALL previous_program_byte_then_add_l_a5 ; 08E1 ПВ
+.expand_next_digit:
+    CALL expand_program_nibble ; 08E1 ПВ
     ADD [$33]                 ; 08E3 +Я
     SUBK.ST 1                 ; 08E5 −К↑
-    BW2 .previous_program_byte_then_add_l_a5 ; 08E6 УП2
-    JMP addi_2b               ; 08E8 БП
+    BW2 .expand_next_digit    ; 08E6 УП2
+    JMP emit_plus             ; 08E8 БП
 
 begin_process_editor_byte_with_b7:
     CALL process_editor_byte_with_b7 ; 08EA ПВ
@@ -1377,7 +1377,7 @@ begin_process_editor_byte_with_b7:
     SUB A5                    ; 08F0 −А
     BNW1 retry_previous_program_byte ; 08F1 УП0
     CALL process_previous_preserving_a1 ; 08F3 ПВ
-    JMP addi_2b               ; 08F5 БП
+    JMP emit_plus             ; 08F5 БП
 
 decrement_a0:
     ADD A0                    ; 08F7 +А

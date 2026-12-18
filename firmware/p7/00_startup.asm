@@ -91,7 +91,7 @@ check_for_comma_across_banks:
     CALL end_check            ; 006D ПВ
 
 ; observed · Compare the offset then reset the program position
-compare_and_reset_cursor:
+check_statement_cursor:
     CALL compare_cursor_offset ; 006F ПВ
     ADD BF                    ; 0071 +В
     SUBK 1                    ; 0072 −К
@@ -114,7 +114,7 @@ clear_line_state:
     CALL load_ef_into_return_stack_cursor ; 0087 ПВ
 
 ; observed · Restore the work position and save A7 and BD at $48 and $51
-restore_and_save_cursor:
+snapshot_work_cursor:
     CALL restore_work_position ; 0089 ПВ
     ADD A7                    ; 008B +А
     ST [cursor_snapshot_low]  ; 008C ↑Я
@@ -140,14 +140,14 @@ enter_editor_across_banks:
     CALL edit_entry           ; 00A3 ПВ
 
 ; observed · Save ACC and BD at $73 and $5F
-save_acc_and_page:
+save_acc_and_cursor_page:
     ST [saved_acc]            ; 00A5 ↑Я
     ADD BD                    ; 00A7 +В
     ST [saved_page]           ; 00A8 ↑Я
     RET                       ; 00AA ВВ
 
 ; observed · Restore BD and return the saved accumulator
-restore_page_and_acc:
+restore_cursor_page_and_acc:
     ADD [saved_page]          ; 00AB +Я
     ST BD                     ; 00AD ↑В
     ADD [saved_acc]           ; 00AE +Я
@@ -169,7 +169,7 @@ require_program:
 .reject_no_program:
     CALL report_no_program    ; 00BC ПВ
 
-; inferred · Preserve the sign bit of B3 and carry_digit_source_page BF plus one
+; inferred · Preserve the sign bit of B3 and add BF plus one
 combine_sign_and_bf:
     ADD B3                    ; 00BE +В ?
     ANDI sign_bit             ; 00BF ∧ ?
@@ -220,7 +220,7 @@ reject_invalid_tape_statement:
 
 ; observed · Dispatch to the tail pointer initializer
 edit_from_tail:
-    CALL reload_tail_and_prompt ; 00EA ПВ
+    CALL prepare_tail_prompt  ; 00EA ПВ
 
 ; observed · Dispatch to the cursor comparison and prompt
 edit_from_cursor:
@@ -228,7 +228,7 @@ edit_from_cursor:
 
 ; observed · Enter the editor helper at $0598
 edit_via_character_handler:
-    CALL compare_cursor_offset_then_add_bf ; 00EE ПВ
+    CALL check_editor_cursor  ; 00EE ПВ
 
 ; observed · Compare the offset through the editor helper
 edit_via_offset_test:
@@ -236,7 +236,7 @@ edit_via_offset_test:
 
 ; observed · Enter the previous byte path during the factory editor test
 edit_from_previous_byte:
-    CALL save_previous_and_rewind ; 00F2 ПВ
+    CALL count_before_cursor_reset ; 00F2 ПВ
 
 ; observed · Call both lower bank helpers before returning
 finish_editor_dispatch:
@@ -257,7 +257,7 @@ reset_line:
     ADDK 1                    ; 0108 +К
     ST [selected_input]       ; 0109 ↑Я
     CALL check_editor_flags   ; 010B ПВ
-    JMP initialize_program_and_prompt ; 010D БП
+    JMP start_next_numbered_line ; 010D БП
 
 ; observed · Test the saved low nibble of the program byte from $3C99
 test_operand_selector:
@@ -376,20 +376,20 @@ load_cursor_from_ba_bc:
     .byte lo(edit_from_cursor) ; 0186 dispatch offset
     .byte lo(edit_via_character_handler) ; 0187 dispatch offset
     .byte lo(edit_via_offset_test) ; 0188 dispatch offset
-    .byte lo(compare_and_reset_cursor) ; 0189 dispatch offset
+    .byte lo(check_statement_cursor) ; 0189 dispatch offset
     .byte lo(restart_editor_cursor) ; 018A dispatch offset
     .byte lo(edit_from_previous_byte) ; 018B dispatch offset
     .byte $A5                 ; 018C unclassified
 
 ; observed · Load the tail pointers then jump to the prompt
-reload_tail_and_prompt:
+prepare_tail_prompt:
     CALL load_tail_pointers   ; 018D ПВ
-    CALL save_a0_then_addk_2  ; 018F ПВ
+    CALL initialize_editor_pair_scan ; 018F ПВ
     CALL load_b9_into_a0      ; 0191 ПВ
     JMP enter_prompt          ; 0193 БП
 
 ; observed · Negate A5 into $81 and reinitialize the cursor
-save_previous_and_rewind:
+count_before_cursor_reset:
     CALL previous_program_byte ; 0195 ПВ
     SUB A5                    ; 0197 −А
     ST [editor_counter]       ; 0198 ↑Я
@@ -425,7 +425,7 @@ compare_before_prompt:
 
 ; observed · Reset the program cursor, advance the line number and fall through to the prompt
 ; Initializes the cursor and increments the line counter to one. Falls through to enter_prompt.
-initialize_program_and_prompt:
+start_next_numbered_line:
     CALL initialize_program_cursor ; 01C1 ПВ
     CALL increment_line_number ; 01C3 ПВ
     ADD cursor_page           ; 01C5 +В

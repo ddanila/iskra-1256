@@ -173,7 +173,7 @@ grammar_previous_byte_across_banks:
     ADDI $DF                  ; 26F7 +С ?
     BANK                      ; 26F9 УСП ?
     CALL adjust_cursor_offset ; 26FA ПВ ?
-    CALL compare_window_page_to_cursor ; 26FC ПВ ?
+    CALL check_cursor_bounds  ; 26FC ПВ ?
     RET                       ; 26FE ВВ ?
     .byte $3F                 ; 26FF unclassified
 
@@ -240,21 +240,21 @@ read_grammar_table_3:
     TABLE                     ; 27ED ТАБ
     RET                       ; 27EE ВВ
 
-grammar_add_3:
+write_editor_code_1f:
     ADDK 3                    ; 27EF +К
 
-grammar_add_05:
+write_editor_code_1c:
     ADDI $05                  ; 27F0 +С
 
-grammar_add_16:
+write_editor_code_17:
     ADDI $16                  ; 27F2 +С
 
-add_1_into_a5:
+write_editor_code_01:
     ADDK 1                    ; 27F4 +К
 
 grammar_store_a5:
     ST A5                     ; 27F5 ↑А
-    CALL write_editor_byte_and_retreat ; 27F6 ПВ
+    CALL write_editor_byte_and_step ; 27F6 ПВ
     RET                       ; 27F8 ВВ
 
 ; observed · Save BC at $46 and BA at $47
@@ -437,7 +437,7 @@ fetch_program_pair:
 scan_to_separator:
     CALL read_last_editor_byte ; 29F4 ПВ ?
 
-.add_a5:
+.check_record_end:
     ADD A5                    ; 29F6 +А ?
     XORI $1C                  ; 29F7 ДС ?
     BNW1 .read_tape_setting   ; 29F9 УП0 ?
@@ -445,4 +445,4 @@ scan_to_separator:
 
 .read_tape_setting:
     CALL read_tape_setting    ; 29FC ПВ ?
-    JMP .add_a5               ; 29FE БП ?
+    JMP .check_record_end     ; 29FE БП ?

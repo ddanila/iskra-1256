@@ -173,24 +173,24 @@ compare_pointed_bytes:
 ; observed · Check high bytes before comparing low bytes
 compare_pointer_order:
     CALL compare_pointer_high ; 2082 ПВ
-    BW1 .add_a1               ; 2084 УП1
+    BW1 .compare_low_bytes    ; 2084 УП1
     ADD [A0]                  ; 2086 +(А)
     SUB [A1]                  ; 2087 −(А)
     RET                       ; 2088 ВВ
 
-.add_a1:
+.compare_low_bytes:
     ADD A1                    ; 2089 +А
     ADDK.ST 1                 ; 208A +К↑
     ADD A0                    ; 208B +А
     ADDK.ST 1                 ; 208C +К↑
     ADD [A1]                  ; 208D +(А)
     SUB [A0]                  ; 208E −(А)
-    BW2 .addk_1               ; 208F УП2
+    BW2 .return_one           ; 208F УП2
     SUBK 1                    ; 2091 −К
     ADDK 1                    ; 2092 +К
     RET                       ; 2093 ВВ
 
-.addk_1:
+.return_one:
     ADDK 1                    ; 2094 +К
     RET                       ; 2095 ВВ
 
@@ -259,32 +259,32 @@ decode_digit:
     ST B0                     ; 20CA ↑В
     ADDI $39                  ; 20CB +С
     SUB B0                    ; 20CD −В
-    BW2 .add_b0               ; 20CE УП2
+    BW2 .decode_digit_value   ; 20CE УП2
     RET                       ; 20D0 ВВ
 
-.add_b0:
+.decode_digit_value:
     ADD B0                    ; 20D1 +В
     ADDI $D0                  ; 20D2 +С
     RET                       ; 20D4 ВВ
 
 ; observed · Test a digit first then check the letter bounds
-classify_digit_or_letter:
+classify_letter_or_digit:
     CALL decode_digit         ; 20D5 ПВ
     BW2 .done                 ; 20D7 УП2
     ADDI $40                  ; 20D9 +С
     SUB B0                    ; 20DB −В
-    BW2 .add_b0               ; 20DC УП2
+    BW2 .test_lower_bound     ; 20DC УП2
     ADDI $5A                  ; 20DE +С
     SUB B0                    ; 20E0 −В
     BW2 .done                 ; 20E1 УП2
 
-.add_b0:
+.test_lower_bound:
     ADD B0                    ; 20E3 +В
     ADDI $A0                  ; 20E4 +С
-    BW2 .addi_7e              ; 20E6 УП2
+    BW2 .check_upper_bound    ; 20E6 УП2
     RET                       ; 20E8 ВВ
 
-.addi_7e:
+.check_upper_bound:
     ADDI $7E                  ; 20E9 +С
     SUB B0                    ; 20EB −В
 
@@ -305,7 +305,7 @@ report_pointer_limit:
     CALL poll_keyboard_across_banks ; 20FC ПВ ?
 
 .call:
-    CALL begin_store_ba_and_clear_a2_with_3 ; 20FE ПВ
+    CALL report_and_reset_precision ; 20FE ПВ
 
 ; Focus · Pointer resolution · Follow pair 15 into the address calculation.
 .org $2100
@@ -318,22 +318,22 @@ load_pointer_15_high_into_a3:
     ADDI pointer_4_low        ; 2106 +С
     CALL copy_pointer         ; 2108 ПВ
 
-.addi_85:
+.retreat_pointer:
     ADDI pointer_15_low       ; 210A +С
     CALL decrement_pointer    ; 210C ПВ
     ADDI pointer_15_high      ; 210E +С
     CALL read_pointed_byte    ; 2110 ПВ
-    CALL classify_digit_or_letter ; 2112 ПВ
-    BW2 .addi_85              ; 2114 УП2
+    CALL classify_letter_or_digit ; 2112 ПВ
+    BW2 .retreat_pointer      ; 2114 УП2
     ADDI pointer_15_low       ; 2116 +С
     CALL increment_pointer    ; 2118 ПВ
 
-.addi_84:
+.fetch_pointed_byte:
     ADDI pointer_15_high      ; 211A +С
     CALL read_pointed_byte    ; 211C ПВ
     CALL begin_emit_character_across_banks ; 211E ПВ
     CALL compare_pointer_equality ; 2120 ПВ
-    BNW1 .addi_84             ; 2122 УП0
+    BNW1 .fetch_pointed_byte  ; 2122 УП0
     CALL save_workspace_pointer ; 2124 ПВ
     RET                       ; 2126 ВВ
 
@@ -362,18 +362,18 @@ read_pointed_byte:
 
 begin_device_read:
     BANK                      ; 2138 УСП
-    CALL save_b0_and_read_device ; 2139 ПВ
+    CALL route_character_to_device ; 2139 ПВ
     RET                       ; 213B ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-add_1_into_editor_switch:
+enable_position_report:
     ADDK 1                    ; 213C +К ?
     ST [editor_switch]        ; 213D ↑Я ?
 
 ; Static call candidate. Bank selection and return path need a trace.
-invoke_add_pointer_1_low_into_ba:
+report_pointer_across_banks:
     BANK                      ; 213F УСП ?
-    CALL add_pointer_1_low_into_ba ; 2140 ПВ ?
+    CALL report_pointer_position ; 2140 ПВ ?
 
 set_pointer_flag:
     ADDK 1                    ; 2142 +К
@@ -381,8 +381,8 @@ set_pointer_flag:
     ST [console_mode]         ; 2145 ↑Я
     RET                       ; 2147 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-save_b0_then_addk_1:
+; inferred · Preserve ACC while enabling editor_switch, then use the cross-bank diagnostic entry.
+report_with_editor_switch:
     ST B0                     ; 2148 ↑В ?
     ADDK 1                    ; 2149 +К ?
     ST [editor_switch]        ; 214A ↑Я ?
@@ -480,11 +480,11 @@ test_pair_zero:
     ST A0                     ; 21A4 ↑А
     PAGE                      ; 21A5 УСМ
     SUB [A0]                  ; 21A6 −(А)
-    BW1 .add_a0               ; 21A7 УП1
+    BW1 .check_low_byte       ; 21A7 УП1
     RET                       ; 21A9 ВВ
     .byte $38                 ; 21AA unclassified
 
-.add_a0:
+.check_low_byte:
     ADD A0                    ; 21AB +А
     ADDK.ST 1                 ; 21AC +К↑
     ADD [A0]                  ; 21AD +(А)
@@ -492,7 +492,7 @@ test_pair_zero:
     RET                       ; 21B0 ВВ
 
 ; observed · Advance pointer one, fetch via the lower bank and save at $47
-advance_and_fetch:
+translate_next_byte:
     CALL advance_pointer_one  ; 21B1 ПВ
     BANK                      ; 21B3 УСП
     CALL fetch_translation_table ; 21B4 ПВ
@@ -586,12 +586,12 @@ compare_pointers:
     ADD [pointer_3_high]      ; 2203 +Я
     SUB A0                    ; 2205 −А
     XORI $00                  ; 2206 ДС
-    BW1 .add_pointer_0_low    ; 2208 УП1
+    BW1 .load_stack_pointer   ; 2208 УП1
     ADD [pointer_3_high]      ; 220A +Я
     SUB A0                    ; 220C −А
     RET                       ; 220D ВВ
 
-.add_pointer_0_low:
+.load_stack_pointer:
     ADD [pointer_0_low]       ; 220E +Я
     ST A0                     ; 2210 ↑А
     ADD [pointer_3_low]       ; 2211 +Я
@@ -796,7 +796,7 @@ copy_then_advance_pointer:
     RET                       ; 22D6 ВВ
 
 classify_workspace_byte:
-    CALL advance_and_fetch    ; 22D7 ПВ
+    CALL translate_next_byte  ; 22D7 ПВ
     ADD [current_byte]        ; 22D9 +Я
     ANDI $E0                  ; 22DB ∧
     BW1 .advance_pointer_one  ; 22DD УП1
