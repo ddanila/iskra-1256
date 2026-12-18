@@ -4,11 +4,19 @@ import { native } from "./asm-native.mjs";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const isa = JSON.parse(
-  execFileSync("python3", [
-    "-c",
-    "from tools.assembler import isa; import json;print(json.dumps(isa()))",
-  ]),
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      "from tools.assembler import isa; import json;print(json.dumps(isa()))",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  ),
 );
+// Exercise EOF on empty input and on both sides of the old 64 KiB cutoff.
+for (const source of ["", "\n", "; comment\n".repeat(8192)]) {
+  assert.deepEqual(native(source).defs, []);
+}
 const build = (source, files = {}, options = {}) => {
   const opts = {
     lint: true,

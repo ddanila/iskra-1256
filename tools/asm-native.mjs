@@ -21,22 +21,18 @@ export function native(source, opts = {}) {
   if (opts.wrap) flags.push("--wrap");
   const options = { encoding: "utf8", maxBuffer: 8 << 20 };
   let p;
-  if (Buffer.byteLength(source) < 65536) {
-    p = spawnSync(cli, flags, { ...options, input: source });
-  } else {
-    // Large synchronous stdin writes can stall with a child blocked in fread
-    // on macOS. A private regular file also gives the assembler a stable EOF.
-    const dir = mkdtempSync(resolve(tmpdir(), "iskra-asm-"));
-    let fd;
-    try {
-      const path = resolve(dir, "input");
-      writeFileSync(path, source, { mode: 0o600 });
-      fd = openSync(path, "r");
-      p = spawnSync(cli, flags, { ...options, stdio: [fd, "pipe", "pipe"] });
-    } finally {
-      if (fd !== undefined) closeSync(fd);
-      rmSync(dir, { recursive: true, force: true });
-    }
+  // A synchronous stdin pipe can stall in fread even for short input on
+  // restricted Linux hosts. A regular file gives the assembler a stable EOF.
+  const dir = mkdtempSync(resolve(tmpdir(), "iskra-asm-"));
+  let fd;
+  try {
+    const path = resolve(dir, "input");
+    writeFileSync(path, source, { mode: 0o600 });
+    fd = openSync(path, "r");
+    p = spawnSync(cli, flags, { ...options, stdio: [fd, "pipe", "pipe"] });
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
   }
   if (p.error) throw p.error;
   if (p.status !== 0) {
