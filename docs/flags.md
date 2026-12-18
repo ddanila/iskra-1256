@@ -6,6 +6,10 @@ the documented transfer for decimal subtraction. The new tests isolate two
 assumptions in the experimental **edge model**. They leave the shipping
 interpreter, both firmware images and pacing unchanged.
 
+The manual and the drawings call the two flag triggers ω1 and ω2
+(omega). These notes, the assembler and both models write W1 and W2
+because Verilog identifiers and typed mnemonics need ASCII.
+
 ## Binary flags and Reset
 
 The reference is 3.030.002 ТО, appendix 1 §§1.1–1.11, printed pages
