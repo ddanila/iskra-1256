@@ -98,6 +98,7 @@ select_grammar_table_5:
 .reg restart_offset, B4
 .equ payload_mask, $3F
 .equ class_mask, $C0
+; Contract · Save ACC in BE and advance A0. grammar_state determines how the class and payload bits are interpreted.
 accept_grammar_byte:
     ST grammar_byte           ; 2A48 ↑В
     ADD A0                    ; 2A49 +А
@@ -555,14 +556,18 @@ write_editor_byte_and_step:
     JMP retreat_editor_offset ; 2BE9 БП
 
 ; observed · Read from page one and decrement A1
+; Contract · Read the editor character at A1 into A5 through the other bank and decrement A1 after the read.
 read_editor_byte_and_step:
+.scope
+.reg editor_offset, A1
     BANK                      ; 2BEB УСП
     CALL read_editor_byte     ; 2BEC ПВ
 
 retreat_editor_offset:
-    ADD A1                    ; 2BEE +А
+    ADD editor_offset         ; 2BEE +А
     SUBK.ST 1                 ; 2BEF −К↑
     RET                       ; 2BF0 ВВ
+.endscope
 
 mask_b3_with_80:
     ADD B3                    ; 2BF1 +В
@@ -578,7 +583,8 @@ store_workspace_byte_with_20:
     CALL store_workspace_byte ; 2BFA ПВ
 
 ; observed · Return the bit selected by mask $40
-test_b3_bit_six:
+; Contract · With ACC zero, isolate bit six of B3. W1 reports whether the masked value is zero.
+test_translation_class_bit:
     ADD B3                    ; 2BFC +В
     ANDI $40                  ; 2BFD ∧
     RET                       ; 2BFF ВВ
@@ -647,7 +653,7 @@ store_token_and_retreat:
     ADD B5                    ; 2C2A +В
     ST [A7]                   ; 2C2B ↑(А)
     BANK                      ; 2C2C УСП
-    CALL bias_cursor_by_minus_one ; 2C2D ПВ
+    CALL retreat_program_cursor ; 2C2D ПВ
     RET                       ; 2C2F ВВ
 
 load_be_into_b7:
@@ -789,7 +795,7 @@ copy_quoted_characters:
     ADD A5                    ; 2C9E +А
     ST [A7]                   ; 2C9F ↑(А)
     BANK                      ; 2CA0 УСП
-    CALL bias_cursor_by_minus_one ; 2CA1 ПВ
+    CALL retreat_program_cursor ; 2CA1 ПВ
     ADD [editor_offset]       ; 2CA3 +Я
     ST A1                     ; 2CA5 ↑А
     CALL read_editor_byte_and_step ; 2CA6 ПВ
@@ -802,7 +808,7 @@ compare_bf_with_03:
     XORI $03                  ; 2CAE ДС
     BW1 .save_token_state     ; 2CB0 УП1
     BANK                      ; 2CB2 УСП
-    CALL arithmetic_subtract_high_a1 ; 2CB3 ПВ
+    CALL unpack_decimal_pair  ; 2CB3 ПВ
     ADD A1                    ; 2CB5 +А
     ST B5                     ; 2CB6 ↑В
 
@@ -822,7 +828,7 @@ select_argument_nibble:
     ADD [translation_argument] ; 2CC2 +Я
     ST.L A1                   ; 2CC4 ↑МА
     BANK                      ; 2CC5 УСП
-    CALL arithmetic_subtract_high_a1 ; 2CC6 ПВ
+    CALL unpack_decimal_pair  ; 2CC6 ПВ
     ST BF                     ; 2CC8 ↑В
     RET                       ; 2CC9 ВВ
 
@@ -839,7 +845,7 @@ load_b2_into_b3:
     ADDK 1                    ; 2CD4 +К
     ST.L A4                   ; 2CD5 ↑МА
     BANK                      ; 2CD6 УСП
-    CALL begin_digit_clear    ; 2CD7 ПВ
+    CALL select_first_digit_group ; 2CD7 ПВ
 
 sum_b1_and_b1:
     ADD B1                    ; 2CD9 +В
@@ -1047,7 +1053,7 @@ save_digit_mode:
     ADDK 3                    ; 2D9C +К
     ST BF                     ; 2D9D ↑В
     BANK                      ; 2D9E УСП
-    CALL arithmetic_subtract_high_a1 ; 2D9F ПВ
+    CALL unpack_decimal_pair  ; 2D9F ПВ
     BANK                      ; 2DA1 УСП
     CALL test_digit_mode_three ; 2DA2 ПВ
     RET                       ; 2DA4 ВВ
@@ -1081,7 +1087,7 @@ translation_add_workspace_offset:
     ST [saved_translation_b5] ; 2DC4 ↑Я
     ADD A4                    ; 2DC6 +А
     ST [translation_selector] ; 2DC7 ↑Я
-    CALL save_a0_then_add_expression_cell ; 2DC9 ПВ
+    CALL prepare_transfer_fields ; 2DC9 ПВ
     CALL restore_cursor       ; 2DCB ПВ
     CALL prepare_scientific_output ; 2DCD ПВ
     ADD [saved_translation_b2] ; 2DCF +Я
@@ -1096,7 +1102,7 @@ translation_add_workspace_offset:
     RET                       ; 2DDD ВВ
 
 test_b3_bit_six_and_test_w1:
-    CALL test_b3_bit_six      ; 2DDE ПВ
+    CALL test_translation_class_bit ; 2DDE ПВ
     BW1 compare_b5_with_b2    ; 2DE0 УП1
     SUB B2                    ; 2DE2 −В
     ANDI $3F                  ; 2DE3 ∧
@@ -1242,7 +1248,7 @@ check_exponent_output:
     ADD B3                    ; 2E8A +В
     ANDI $3F                  ; 2E8B ∧
     ST A2                     ; 2E8D ↑А
-    CALL test_b3_bit_six      ; 2E8E ПВ
+    CALL test_translation_class_bit ; 2E8E ПВ
     BNW1 .resume_select_cosine ; 2E90 УП0
     SUBK 2                    ; 2E92 −К
 
@@ -1515,20 +1521,26 @@ append_workspace_character:
     ADD A5                    ; 2FA1 +А
 
 ; observed · Write ACC at the address formed from BE and $78
+; Contract · Write ACC via A5 to page BE at workspace_offset. Retreat the workspace position after the store.
 store_workspace_byte:
-    ST A5                     ; 2FA2 ↑А
+.scope
+.reg output_byte, A5
+.reg destination_offset, A1
+.reg destination_page, BE
+    ST output_byte            ; 2FA2 ↑А
     ADD [workspace_offset]    ; 2FA3 +Я
-    ST A1                     ; 2FA5 ↑А
-    ADD BE                    ; 2FA6 +В
+    ST destination_offset     ; 2FA5 ↑А
+    ADD destination_page      ; 2FA6 +В
     PAGE                      ; 2FA7 УСМ
-    ADD A5                    ; 2FA8 +А
-    ST [A1]                   ; 2FA9 ↑(А)
+    ADD output_byte           ; 2FA8 +А
+    ST [destination_offset]   ; 2FA9 ↑(А)
     CALL retreat_workspace_pointer ; 2FAA ПВ
 
 ; observed · Compare the limits set at $3A15 and $3A18 with A1 and BE
 check_editor_bounds:
     ADD [editor_limit]        ; 2FAC +Я
-    SUB A1                    ; 2FAE −А
+    SUB destination_offset    ; 2FAE −А
+.endscope
     SUBK 1                    ; 2FAF −К
     BW2 finish_argument_copy  ; 2FB0 УП2
     ADD [editor_minimum]      ; 2FB2 +Я
@@ -1604,7 +1616,7 @@ load_be_into_a7:
     ADD A7                    ; 2FF4 +А
     ST BE                     ; 2FF5 ↑В
     BANK                      ; 2FF6 УСП
-    CALL begin_long_clear     ; 2FF7 ПВ
+    CALL select_long_digit_group ; 2FF7 ПВ
 
 load_08_into_bf:
     ADDI $08                  ; 2FF9 +С

@@ -27,6 +27,7 @@ load_pair_indirect:
     .byte $38, $38            ; 2815 unclassified
 
 ; observed · Write a pair through the low selector pointer
+; Contract · Split the packed offsets and stage the source byte in B0 before the indirect store.
 store_pair_indirect:
     CALL split_pair_offsets   ; 2817 ПВ
     ADD A0                    ; 2819 +А
@@ -167,7 +168,7 @@ translate_field_nibble:
     ANDI $0F                  ; 28CF ∧
     CALL read_nibble_translation ; 28D1 ПВ
     ADDI $20                  ; 28D3 +С
-    CALL add_low_digit        ; 28D5 ПВ
+    CALL advance_pointer_by_digit ; 28D5 ПВ
     JMP route_workspace_scan  ; 28D7 БП
 
 report_and_reset_precision:
@@ -235,10 +236,10 @@ fetch_execution_code:
     .byte lo(select_push_expression) ; 291C possible offset for $2919
     .byte lo(select_dispatch_by_a4) ; 291D dispatch offset
     .byte lo(route_expression_action) ; 291E dispatch offset
-    .byte lo(compare_numeric_mode_two) ; 291F dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 291F dispatch offset
     .byte lo(select_compare_a4_with_ten) ; 2920 dispatch offset
-    .byte lo(compare_numeric_mode_two) ; 2921 possible offset for $2919
-    .byte lo(compare_numeric_mode_two) ; 2922 possible offset for $2919
+    .byte lo(check_numeric_execution_mode) ; 2921 possible offset for $2919
+    .byte lo(check_numeric_execution_mode) ; 2922 possible offset for $2919
     .byte lo(dispatch_to_page_36) ; 2923 dispatch offset
     .byte lo(bias_execution_selector) ; 2924 dispatch offset
     .byte lo(select_store_current_byte) ; 2925 dispatch offset
@@ -246,9 +247,10 @@ fetch_execution_code:
     .byte lo(select_compare_a4_with_two) ; 2927 dispatch offset
     .byte lo(select_save_operand_class) ; 2928 dispatch offset
     .byte lo(route_marked_operand) ; 2929 dispatch offset
-    .byte lo(compare_numeric_mode_two) ; 292A dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 292A dispatch offset
 
-compare_numeric_mode_two:
+; Contract · Compare numeric_mode with two. Other modes resume keyboard polling before execution.
+check_numeric_execution_mode:
     ADD [numeric_mode]        ; 292B +Я
     XORI $02                  ; 292D ДС
     BNW1 poll_before_execution ; 292F УП0
@@ -284,7 +286,7 @@ output_workspace_character:
     ADD A0                    ; 2951 +А
 
 emit_and_resume_listing:
-    CALL emit_character_across_banks ; 2952 ПВ
+    CALL emit_encoded_byte    ; 2952 ПВ
     JMP poll_before_execution ; 2954 БП
     .byte $23, $2C, $2F       ; 2956 unclassified
     .byte $52                 ; 2959 unclassified
@@ -304,6 +306,7 @@ copy_acc_to_bf:
     RET                       ; 2963 ВВ
 
 ; observed · Undo the intermediate pointer increment after reading a pair
+; Contract · Fetch the indirect pair before decrementing the selected pointer through its low byte.
 rewind_indirect_pointer:
     CALL load_pair_indirect   ; 2964 ПВ
     CALL decrement_pointer    ; 2966 ПВ
@@ -450,7 +453,7 @@ pop_pair_with_68:
 
 add_low_digit_with_52:
     ADDI $52                  ; 29E2 +С
-    CALL add_low_digit        ; 29E4 ПВ
+    CALL advance_pointer_by_digit ; 29E4 ПВ
     ADDI $85                  ; 29E6 +С
     CALL store_pair_indirect  ; 29E8 ПВ
     RET                       ; 29EA ВВ
@@ -496,7 +499,7 @@ read_expression_mode_into_b6:
     .byte lo(restore_stacked_code) ; 2A11 dispatch offset
     .byte lo(retreat_workspace_pointer) ; 2A12 dispatch offset
     .byte lo(test_workspace_ready) ; 2A13 dispatch offset
-    .byte lo(store_selector_count_and_clear_workspace_mode) ; 2A14 dispatch offset
+    .byte lo(reset_workspace_selector) ; 2A14 dispatch offset
     .byte lo(increment_unless_wrapped) ; 2A15 dispatch offset
     .byte lo(pop_pair_with_76) ; 2A16 dispatch offset
     .byte lo(push_byte_with_selector_count) ; 2A17 dispatch offset
@@ -507,7 +510,7 @@ read_expression_mode_into_b6:
     .byte lo(route_by_current_token) ; 2A1C dispatch offset
     .byte lo(dispatch_to_page_2d) ; 2A1D dispatch offset
     .byte lo(decrement_pointer_with_79) ; 2A1E dispatch offset
-    .byte lo(load_current_byte_into_execution_mode) ; 2A1F dispatch offset
+    .byte lo(set_mode_from_current_byte) ; 2A1F dispatch offset
     .byte lo(select_saved_byte_into_a6) ; 2A20 dispatch offset
     .byte lo(select_current_byte_into_a6) ; 2A21 dispatch offset
 
@@ -526,11 +529,11 @@ test_bc_w2:
 begin_advance_pointer_four_by_two:
     CALL advance_pointer_four_by_two ; 2A30 ПВ
 
-repeat_begin_load_bf_from_pointer_four:
+scan_tagged_bytes:
     CALL begin_load_bf_from_pointer_four ; 2A32 ПВ
     ADDI $7F                  ; 2A34 +С
     SUB BF                    ; 2A36 −В
-    BW2 repeat_begin_load_bf_from_pointer_four ; 2A37 УП2
+    BW2 scan_tagged_bytes     ; 2A37 УП2
     ADD BF                    ; 2A39 +В
     XORI $83                  ; 2A3A ДС
     BNW1 load_pair_and_advance_with_c4 ; 2A3C УП0
@@ -539,8 +542,8 @@ repeat_begin_load_bf_from_pointer_four:
 ; Static call candidate. Bank selection and return path need a trace.
 add_low_digit_with_43:
     ADDI $43                  ; 2A3E +С
-    CALL add_low_digit        ; 2A40 ПВ
-    JMP repeat_begin_load_bf_from_pointer_four ; 2A42 БП
+    CALL advance_pointer_by_digit ; 2A40 ПВ
+    JMP scan_tagged_bytes     ; 2A42 БП
 
 load_pair_and_advance_with_c4:
     ADDI $C4                  ; 2A44 +С
@@ -548,7 +551,7 @@ load_pair_and_advance_with_c4:
     RET                       ; 2A48 ВВ
 
 execution_fetch_pair_66:
-    CALL fetch_stack_pointer  ; 2A49 ПВ
+    CALL pop_stack_byte       ; 2A49 ПВ
     ST [control_flags]        ; 2A4B ↑Я
     RET                       ; 2A4D ВВ
 
@@ -579,7 +582,7 @@ begin_unpack_expression_flags:
 copy_pointer_with_46:
     ADDI $46                  ; 2A62 +С
 
-copy_pointer_then_read_pointer_four:
+fetch_tag_and_advance:
     CALL copy_pointer         ; 2A64 ПВ
     CALL read_pointer_four    ; 2A66 ПВ
     ST [tagged_code]          ; 2A68 ↑Я
@@ -597,7 +600,7 @@ subtract_b7_from_execution_mode:
     SUB B7                    ; 2A78 −В
     SUBK 1                    ; 2A79 −К
     BW1 save_b0_then_addk_1_with_30 ; 2A7A УП1
-    CALL sum_expression_bit_five_and_control_flags ; 2A7C ПВ
+    CALL check_combined_bit_five ; 2A7C ПВ
     RET                       ; 2A7E ВВ
 
 save_b0_then_addk_1_with_30:
@@ -608,7 +611,7 @@ report_and_set_pointer_four:
     CALL set_pointer_four     ; 2A83 ПВ ?
     RET                       ; 2A85 ВВ ?
 
-sum_expression_bit_five_and_control_flags:
+check_combined_bit_five:
     ADD [expression_bit_five] ; 2A86 +Я
     ADD [control_flags]       ; 2A88 +Я
     ANDI $20                  ; 2A8A ∧
@@ -619,7 +622,7 @@ sum_expression_bit_five_and_control_flags:
 .done:
     RET                       ; 2A91 ВВ
 
-execution_load_bf_from_pointer_four:
+scan_execution_byte:
     CALL load_bf_from_pointer_four ; 2A92 ПВ
     ADDI $7F                  ; 2A94 +С
     SUB BF                    ; 2A96 −В
@@ -634,12 +637,12 @@ execution_load_bf_from_pointer_four:
     XORI $0E                  ; 2AA3 ДС
     BNW1 .done                ; 2AA5 УП0
     ADDI $43                  ; 2AA7 +С ?
-    CALL add_low_digit        ; 2AA9 ПВ ?
-    JMP execution_load_bf_from_pointer_four ; 2AAB БП ?
+    CALL advance_pointer_by_digit ; 2AA9 ПВ ?
+    JMP scan_execution_byte   ; 2AAB БП ?
 
 .advance:
     CALL advance_pointer_four ; 2AAD ПВ
-    JMP execution_load_bf_from_pointer_four ; 2AAF БП
+    JMP scan_execution_byte   ; 2AAF БП
 
 .done:
     RET                       ; 2AB1 ВВ
@@ -690,7 +693,7 @@ execution_pop_pointer_four:
     BW1 .repeat               ; 2AEC УП1 ?
 
 .combine_flags:
-    CALL sum_expression_bit_five_and_control_flags ; 2AEE ПВ
+    CALL check_combined_bit_five ; 2AEE ПВ
     RET                       ; 2AF0 ВВ
 
 update_control_selector:
@@ -759,7 +762,7 @@ store_bb_and_clear_bd:
     ST BD                     ; 2B47 ↑В
 
 .repeat:
-    CALL subtract_low_digit_with_82 ; 2B48 ПВ
+    CALL rewind_execution_pairs ; 2B48 ПВ
     SUB A3                    ; 2B4A −А
     BNW1 .compare_state       ; 2B4B УП0
     ADD BE                    ; 2B4D +В
@@ -784,7 +787,7 @@ store_bb_and_clear_bd:
     CALL copy_pointer         ; 2B63 ПВ
     ADD [expression_state]    ; 2B65 +Я
     ORI $40                   ; 2B67 ∨
-    CALL subtract_low_digit   ; 2B69 ПВ
+    CALL retreat_pointer_by_digit ; 2B69 ПВ
 
 .retry_read_pointer_four:
     CALL read_pointer_four    ; 2B6B ПВ
@@ -866,9 +869,10 @@ store_b3_and_clear_b5:
     ST B5                     ; 2BC9 ↑В
     JMP .check_table_index    ; 2BCA БП
 
-subtract_low_digit_with_82:
+; Contract · Retreat pointer eight by two with selector $82, fetch through $48 and adjust the following pair.
+rewind_execution_pairs:
     ADDI $82                  ; 2BCC +С
-    CALL subtract_low_digit   ; 2BCE ПВ
+    CALL retreat_pointer_by_digit ; 2BCE ПВ
     ADDI $48                  ; 2BD0 +С
     CALL rewind_indirect_pointer ; 2BD2 ПВ
     ADDI $77                  ; 2BD4 +С
@@ -878,7 +882,7 @@ subtract_low_digit_with_82:
     ST BE                     ; 2BDC ↑В
     ADD BE                    ; 2BDD +В
     XORI $80                  ; 2BDE ДС
-    BW1 subtract_low_digit_with_82 ; 2BE0 УП1
+    BW1 rewind_execution_pairs ; 2BE0 УП1
     ST A3                     ; 2BE2 ↑А
     ADD BE                    ; 2BE3 +В
     ST.L A3                   ; 2BE4 ↑МА
@@ -915,26 +919,26 @@ push_stacked_code:
     CALL push_byte            ; 2C04 ПВ
     ST [stacked_code]         ; 2C06 ↑Я
     ADDI $8B                  ; 2C08 +С
-    CALL append_byte_at_pointer_nine ; 2C0A ПВ
+    CALL append_translation_byte ; 2C0A ПВ
     ADDI (9 << 4) | 13        ; 2C0C +С
     CALL copy_pointer         ; 2C0E ПВ
     CALL append_pair_from_workspace ; 2C10 ПВ
     JMP append_expression_marker ; 2C12 БП
 
-execution_append_pair_from_workspace:
+append_workspace_and_resume:
     CALL append_pair_from_workspace ; 2C14 ПВ
 
-execution_dispatch_page_23:
+route_workspace_after_append:
     DISPATCH $23              ; 2C16 ПК
-    .byte lo(advance_and_dispatch) ; 2C18 dispatch offset
+    .byte lo(advance_workspace_cursor) ; 2C18 dispatch offset
 
 ; Dispatch $2A07 index $01
 append_marker_8d:
     ADDI $8D                  ; 2C19 +С
 
 repeat_append_byte_at_pointer_nine:
-    CALL append_byte_at_pointer_nine ; 2C1B ПВ
-    JMP execution_dispatch_page_23 ; 2C1D БП
+    CALL append_translation_byte ; 2C1B ПВ
+    JMP route_workspace_after_append ; 2C1D БП
 
 execution_add_expression_state:
     ADD [expression_state]    ; 2C1F +Я
@@ -950,7 +954,7 @@ prepare_selector_8a:
     ST B0                     ; 2C26 ↑В
     BANK                      ; 2C27 УСП
     CALL push_and_clear_workspace_mode ; 2C28 ПВ
-    JMP execution_append_pair_from_workspace ; 2C2A БП
+    JMP append_workspace_and_resume ; 2C2A БП
 
 ; Dispatch $2A07 index $05
 copy_pointer_nine_to_ten:
@@ -964,7 +968,7 @@ pop_four_then_read_ten_low:
     CALL advance_pointer_four ; 2C36 ПВ
     ADD [pointer_10_high]     ; 2C38 +Я
     CALL write_pointer_four   ; 2C3A ПВ
-    JMP execution_dispatch_page_23 ; 2C3C БП
+    JMP route_workspace_after_append ; 2C3C БП
 
 ; Dispatch $2A07 index $06
 decrement_before_translation:
@@ -978,12 +982,12 @@ append_tagged_expression:
     ORI $10                   ; 2C44 ∨
     ST BE                     ; 2C46 ↑В
     CALL append_expression_record ; 2C47 ПВ
-    JMP execution_dispatch_page_23 ; 2C49 БП
+    JMP route_workspace_after_append ; 2C49 БП
 
 restore_stacked_code:
-    CALL fetch_stack_pointer  ; 2C4B ПВ
+    CALL pop_stack_byte       ; 2C4B ПВ
     ST [stacked_code]         ; 2C4D ↑Я
-    JMP execution_dispatch_page_23 ; 2C4F БП
+    JMP route_workspace_after_append ; 2C4F БП
 
 ; Dispatch $2A07 index $09
 retreat_workspace_pointer:
@@ -1003,14 +1007,14 @@ append_expression_marker:
     ADDI $A2                  ; 2C62 +С
     JMP repeat_append_byte_at_pointer_nine ; 2C64 БП
 
-store_selector_count_and_clear_workspace_mode:
+reset_workspace_selector:
     ST [selector_count]       ; 2C66 ↑Я
     ST [workspace_mode]       ; 2C68 ↑Я
     ADDI $83                  ; 2C6A +С
-    CALL add_low_digit        ; 2C6C ПВ
+    CALL advance_pointer_by_digit ; 2C6C ПВ
     ADDI $77                  ; 2C6E +С
     CALL push_pair            ; 2C70 ПВ
-    JMP execution_dispatch_page_23 ; 2C72 БП
+    JMP route_workspace_after_append ; 2C72 БП
 
 ; Dispatch $2A07 index $0C
 increment_unless_wrapped:
@@ -1019,16 +1023,16 @@ increment_unless_wrapped:
     BW1 .report               ; 2C77 УП1
     ADD [selector_count]      ; 2C79 +Я
     ADDK.ST 1                 ; 2C7B +К↑
-    JMP execution_dispatch_page_23 ; 2C7C БП
+    JMP route_workspace_after_append ; 2C7C БП
 
 .report:
     CALL report_pointer_across_banks ; 2C7E ПВ ?
-    JMP execution_dispatch_page_23 ; 2C80 БП ?
+    JMP route_workspace_after_append ; 2C80 БП ?
 
 pop_pair_with_76:
     ADDI $76                  ; 2C82 +С
     CALL pop_pair             ; 2C84 ПВ
-    CALL subtract_low_digit_with_82 ; 2C86 ПВ
+    CALL rewind_execution_pairs ; 2C86 ПВ
     CALL mask_be_with_80      ; 2C88 ПВ
     SUB BA                    ; 2C8A −В
     BW2 .combine_flags        ; 2C8B УП2
@@ -1037,7 +1041,7 @@ pop_pair_with_76:
 
 .repeat:
     CALL begin_unpack_expression_flags ; 2C91 ПВ
-    JMP execution_dispatch_page_23 ; 2C93 БП
+    JMP route_workspace_after_append ; 2C93 БП
 
 .combine_flags:
     CALL update_control_selector ; 2C95 ПВ
@@ -1046,12 +1050,12 @@ pop_pair_with_76:
 push_byte_with_selector_count:
     ADD [selector_count]      ; 2C99 +Я
     CALL push_byte            ; 2C9B ПВ
-    JMP execution_dispatch_page_23 ; 2C9D БП
+    JMP route_workspace_after_append ; 2C9D БП
 
 fetch_pair_66_into_selector_count:
-    CALL fetch_stack_pointer  ; 2C9F ПВ
+    CALL pop_stack_byte       ; 2C9F ПВ
     ST [selector_count]       ; 2CA1 ↑Я
-    JMP execution_dispatch_page_23 ; 2CA3 БП
+    JMP route_workspace_after_append ; 2CA3 БП
 
 ; Dispatch $2A07 index $13
 route_by_current_token:
@@ -1066,7 +1070,7 @@ copy_pointer_with_95:
     ADDI (9 << 4) | 5         ; 2CAE +С
     CALL copy_pointer         ; 2CB0 ПВ
     CALL append_pair_from_workspace ; 2CB2 ПВ
-    JMP execution_append_pair_from_workspace ; 2CB4 БП
+    JMP append_workspace_and_resume ; 2CB4 БП
     .byte $18, $FC, $2F, $16, $12, $F4, $2F, $16 ; 2CB6 unclassified
 
 ; Observed from $2CA7. See f-common-integer.
@@ -1074,7 +1078,7 @@ store_decoded_dimension:
     CALL decode_dimension     ; 2CBE ПВ
     ADDI $C5                  ; 2CC0 +С
     CALL store_pair_indirect  ; 2CC2 ПВ
-    JMP execution_dispatch_page_23 ; 2CC4 БП
+    JMP route_workspace_after_append ; 2CC4 БП
 
 ; Observed from $2CA7. See f-common-integer.
 prepare_dimension_scan:
@@ -1091,10 +1095,10 @@ decrement_pointer_with_79:
     ADD [current_byte]        ; 2CD5 +Я
     JMP repeat_append_byte_at_pointer_nine ; 2CD7 БП
 
-load_current_byte_into_execution_mode:
+set_mode_from_current_byte:
     ADD [current_byte]        ; 2CD9 +Я
     ST [execution_mode]       ; 2CDB ↑Я
-    JMP execution_dispatch_page_23 ; 2CDD БП
+    JMP route_workspace_after_append ; 2CDD БП
 
 ; Dispatch $2A07 index $10
 select_next_token_action:
@@ -1161,20 +1165,20 @@ dispatch_by_current_byte:
     .byte lo(prepare_backward_scan) ; 2D0E dispatch offset from $2D02
     .byte lo(check_execution_tag) ; 2D0F dispatch offset from $2D02
     .byte lo(check_fourth_execution_mode) ; 2D10 dispatch offset from $2D02
-    .byte lo(compare_expression_bit_five_with_00) ; 2D11 dispatch offset
+    .byte lo(check_expression_class) ; 2D11 dispatch offset
     .byte lo(mark_execution_control) ; 2D12 dispatch offset from $2D02
     .byte $F2                 ; 2D13 unclassified
 
 ; Observed from $2D02. See a-diagnostic-10.
 append_expression_header:
     ADDI $80                  ; 2D14 +С
-    CALL append_byte_at_pointer_nine ; 2D16 ПВ
+    CALL append_translation_byte ; 2D16 ПВ
     ADD [expression_mode]     ; 2D18 +Я
-    CALL append_byte_at_pointer_nine ; 2D1A ПВ
+    CALL append_translation_byte ; 2D1A ПВ
 
-execution_repeat_dispatch_page_23:
+resume_workspace_execution:
     DISPATCH $23              ; 2D1C ПК
-    .byte lo(advance_and_dispatch) ; 2D1E dispatch offset
+    .byte lo(advance_workspace_cursor) ; 2D1E dispatch offset
 
 ; Observed from $2D02. See f-diagnostic-4.
 check_pair_four_for_zero:
@@ -1187,7 +1191,7 @@ check_pair_four_for_zero:
 
 ; Observed from $1F9F. See a-reference.
 fetch_before_saving_pairs:
-    CALL execution_load_bf_from_pointer_four ; 2D29 ПВ
+    CALL scan_execution_byte  ; 2D29 ПВ
 
 save_pointer_pairs:
     ADDI $6F                  ; 2D2B +С
@@ -1200,7 +1204,7 @@ save_pointer_pairs:
 copy_execution_pointer:
     ADDI $65                  ; 2D37 +С
     CALL copy_pointer         ; 2D39 ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2D3B БП
+    JMP resume_workspace_execution ; 2D3B БП
 
 ; Observed from $2D02. See f-diagnostic-4.
 restore_and_compare_pointer:
@@ -1213,38 +1217,38 @@ restore_and_compare_pointer:
 
 restore_pointer_four:
     CALL execution_pop_pointer_four ; 2D4A ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2D4C БП
+    JMP resume_workspace_execution ; 2D4C БП
 
 ; Observed from $2D02. See a-syntax-3.
 increment_execution_count:
     ADD [execution_count]     ; 2D4E +Я
     ADDK.ST 1                 ; 2D50 +К↑
-    JMP execution_repeat_dispatch_page_23 ; 2D51 БП
+    JMP resume_workspace_execution ; 2D51 БП
 
 ; Observed from $2D02. See a-syntax-7.
 decrement_execution_count:
     ADD [execution_count]     ; 2D53 +Я
     SUBK.ST 1                 ; 2D55 −К↑
-    JMP execution_repeat_dispatch_page_23 ; 2D56 БП
+    JMP resume_workspace_execution ; 2D56 БП
 
 compare_selector_count_with_1:
     ADD [selector_count]      ; 2D58 +Я
     SUBK 1                    ; 2D5A −К
-    BNW1 execution_repeat_dispatch_page_23 ; 2D5B УП0
+    BNW1 resume_workspace_execution ; 2D5B УП0
     ADDI $08                  ; 2D5D +С
-    CALL add_low_digit        ; 2D5F ПВ
+    CALL advance_pointer_by_digit ; 2D5F ПВ
     ADD [selector_count]      ; 2D61 +Я
     SUBK.ST 1                 ; 2D63 −К↑
     ADDI $68                  ; 2D64 +С
     CALL pop_pair             ; 2D66 ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2D68 БП
+    JMP resume_workspace_execution ; 2D68 БП
 
 ; Observed from $2D02. See a-control-0.
 advance_field_pointer:
     ADDI $9A                  ; 2D6A +С
     CALL copy_pointer         ; 2D6C ПВ
     ADDI $A4                  ; 2D6E +С
-    CALL add_low_digit        ; 2D70 ПВ
+    CALL advance_pointer_by_digit ; 2D70 ПВ
 
 dispatch_to_page_2c:
     DISPATCH $2C              ; 2D72 ПК
@@ -1261,7 +1265,7 @@ restore_pointer_and_write:
     CALL pop_pointer_four     ; 2D7C ПВ
     ADD [expression_state]    ; 2D7E +Я
     CALL write_pointer_four   ; 2D80 ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2D82 БП
+    JMP resume_workspace_execution ; 2D82 БП
 
 copy_pointer_with_9a:
     ADDI (9 << 4) | 10        ; 2D84 +С
@@ -1281,14 +1285,14 @@ prepare_backward_scan:
     CALL copy_pointer_three_to_eight ; 2D9A ПВ
 
 retreat_until_match:
-    CALL subtract_low_digit_with_82 ; 2D9C ПВ
+    CALL rewind_execution_pairs ; 2D9C ПВ
     SUB A3                    ; 2D9E −А
     BNW1 retreat_until_match  ; 2D9F УП0
     ADD BE                    ; 2DA1 +В
     ANDI $40                  ; 2DA2 ∧
     BNW1 unobserved_scan_exit ; 2DA4 УП0
     CALL append_pair_seven    ; 2DA6 ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2DA8 БП
+    JMP resume_workspace_execution ; 2DA8 БП
 
 ; Branch destination only. No observed entry.
 unobserved_scan_exit:
@@ -1312,7 +1316,7 @@ check_execution_tag:
     XORI $80                  ; 2DC0 ДС
     BW1 reset_execution_pointer ; 2DC2 УП1
     ADDI $43                  ; 2DC4 +С
-    CALL add_low_digit        ; 2DC6 ПВ
+    CALL advance_pointer_by_digit ; 2DC6 ПВ
     JMP copy_execution_pointer ; 2DC8 БП
 
 reset_execution_pointer:
@@ -1336,18 +1340,18 @@ fetch_and_store_pointer_low:
     ADD BF                    ; 2DE0 +В
     RET                       ; 2DE1 ВВ
 
-compare_expression_bit_five_with_00:
+check_expression_class:
     ADD [expression_bit_five] ; 2DE2 +Я
     XORI $00                  ; 2DE4 ДС
-    BW1 execution_repeat_dispatch_page_23 ; 2DE6 УП1
+    BW1 resume_workspace_execution ; 2DE6 УП1
     ADDI $80                  ; 2DE8 +С
     ST [expression_flag_b]    ; 2DEA ↑Я
-    JMP execution_repeat_dispatch_page_23 ; 2DEC БП
+    JMP resume_workspace_execution ; 2DEC БП
 
 ; Observed from $2D02. See a-diagnostic-10.
 mark_execution_control:
     CALL set_be_control_bit   ; 2DEE ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2DF0 БП
+    JMP resume_workspace_execution ; 2DF0 БП
     .byte $23, $24, $2F, $1A  ; 2DF2 unclassified
 
 append_byte_with_current_byte:
@@ -1357,7 +1361,7 @@ append_tagged_pair:
     CALL append_byte          ; 2DF8 ПВ
     ADDI $80                  ; 2DFA +С
     CALL append_pair          ; 2DFC ПВ
-    JMP execution_repeat_dispatch_page_23 ; 2DFE БП
+    JMP resume_workspace_execution ; 2DFE БП
 
 ; Focus · Appending operands · Follow the pointer flag and saved BE.
 .org $2E00
@@ -1374,7 +1378,7 @@ save_be_then_append_be_and_pair:
     CALL append_expression_record ; 2E09 ПВ
 
 .repeat:
-    CALL subtract_low_digit_with_82 ; 2E0B ПВ
+    CALL rewind_execution_pairs ; 2E0B ПВ
     SUB A3                    ; 2E0D −А
     BNW1 .repeat              ; 2E0E УП0
     ADDI (8 << 4) | 3         ; 2E10 +С
@@ -1384,7 +1388,7 @@ save_be_then_append_be_and_pair:
     ADDI (3 << 4) | 7         ; 2E18 +С
     CALL copy_pointer         ; 2E1A ПВ
     ADDI $73                  ; 2E1C +С
-    CALL add_low_digit        ; 2E1E ПВ
+    CALL advance_pointer_by_digit ; 2E1E ПВ
     ADD [current_byte]        ; 2E20 +Я
     SUBK 1                    ; 2E22 −К
     BW2 read_pointed_byte_with_74 ; 2E23 УП2
@@ -1447,12 +1451,12 @@ read_pair_backwards_with_71:
     CALL read_pair_backwards  ; 2E72 ПВ
     CALL add_low_digit_with_52 ; 2E74 ПВ
     ADDI $87                  ; 2E76 +С
-    CALL add_low_digit        ; 2E78 ПВ
+    CALL advance_pointer_by_digit ; 2E78 ПВ
     JMP compare_pointer_3_low_with_01 ; 2E7A БП
 
 resume_workspace_routing:
     DISPATCH $23              ; 2E7C ПК
-    .byte lo(advance_and_dispatch) ; 2E7E dispatch offset
+    .byte lo(advance_workspace_cursor) ; 2E7E dispatch offset
     .byte $38                 ; 2E7F unclassified
 
 ; observed · Copy pointer three to eight before resetting workspace cells
@@ -1579,6 +1583,7 @@ save_b0_then_addk_1_with_3c:
     CALL report_with_editor_switch ; 2F0F ПВ
 
 ; observed · Dispatch to page $2E
+; Contract · Use ACC to select the next execution action from the page $2E offsets.
 dispatch_execution_state:
     DISPATCH $2E              ; 2F11 ПК
     .byte lo(read_pointed_byte_with_74) ; 2F13 dispatch offset
@@ -1608,7 +1613,7 @@ resume_resume_test_control_bit_six:
     XORI $03                  ; 2F34 ДС
     BW1 begin_add_low_digit_with_43 ; 2F36 УП1
     ADDI $87                  ; 2F38 +С
-    CALL add_low_digit        ; 2F3A ПВ
+    CALL advance_pointer_by_digit ; 2F3A ПВ
     JMP dispatch_execution_state ; 2F3C БП
 
 begin_add_low_digit_with_43:
@@ -1637,7 +1642,7 @@ check_both_state_bytes:
     CALL copy_pointer_three_to_eight ; 2F59 ПВ
 
 .repeat:
-    CALL subtract_low_digit_with_82 ; 2F5B ПВ
+    CALL rewind_execution_pairs ; 2F5B ПВ
     ADDI $45                  ; 2F5D +С
     CALL compare_pointer_equality ; 2F5F ПВ
     BW1 compare_execution_limit ; 2F61 УП1
@@ -1749,7 +1754,7 @@ resume_test_control_bit_seven:
     SUB BB                    ; 2FDD −В
     BW2 append_byte_with_b2   ; 2FDE УП2
     ADDI $52                  ; 2FE0 +С ?
-    CALL add_low_digit        ; 2FE2 ПВ ?
+    CALL advance_pointer_by_digit ; 2FE2 ПВ ?
     ADD [execution_mode]      ; 2FE4 +Я ?
     XORI $09                  ; 2FE6 ДС ?
     BW1 append_byte_with_b2   ; 2FE8 УП1 ?
@@ -1796,7 +1801,7 @@ commit_execution_control:
 compare_bb_with_1_and_dispatch:
     CALL compare_bb_with_1    ; 300C ПВ
     DISPATCH $2C              ; 300E ПК
-    .byte lo(execution_append_pair_from_workspace) ; 3010 dispatch offset
+    .byte lo(append_workspace_and_resume) ; 3010 dispatch offset
 
 ; Observed from $2EB1. See a-diagnostic-7.
 include_execution_count:
@@ -1844,7 +1849,7 @@ report_expression_status:
 
 return_to_workspace_dispatch:
     DISPATCH $23              ; 304E ПК
-    .byte lo(advance_and_dispatch) ; 3050 dispatch offset
+    .byte lo(advance_workspace_cursor) ; 3050 dispatch offset
 
 mask_be_with_10:
     ADD BE                    ; 3051 +В
@@ -1910,9 +1915,9 @@ compare_bb_with_1:
     ADD [execution_mode]      ; 30AA +Я
     ST [tagged_code]          ; 30AC ↑Я
     ADD [tagged_code]         ; 30AE +Я
-    CALL append_byte_at_pointer_nine ; 30B0 ПВ
+    CALL append_translation_byte ; 30B0 ПВ
     ADD [control_flags]       ; 30B2 +Я
-    CALL append_byte_at_pointer_nine ; 30B4 ПВ
+    CALL append_translation_byte ; 30B4 ПВ
     RET                       ; 30B6 ВВ
     .byte $38, $38            ; 30B7 unclassified
 
@@ -1949,7 +1954,7 @@ save_low_control_nibble:
     CALL copy_pointer         ; 30E6 ПВ
     ADD [expression_state]    ; 30E8 +Я
     ORI $A0                   ; 30EA ∨
-    CALL subtract_low_digit   ; 30EC ПВ
+    CALL retreat_pointer_by_digit ; 30EC ПВ
     CALL store_bb_and_clear_bd ; 30EE ПВ
     RET                       ; 30F0 ВВ
 
@@ -1971,22 +1976,22 @@ test_b8_then_b6:
     SUB B8                    ; 3100 −В
     BW2 .compare_limit        ; 3101 УП2
     SUB B6                    ; 3103 −В
-    BW2 .dispatch_page_30     ; 3104 УП2
+    BW2 .copy_selector_pair   ; 3104 УП2
     ADD [expression_flag_a]   ; 3106 +Я
     XORI $00                  ; 3108 ДС
-    BW1 .dispatch_page_30     ; 310A УП1
+    BW1 .copy_selector_pair   ; 310A УП1
     CALL mask_be_with_7f      ; 310C ПВ
     DISPATCH $30              ; 310E ПК
     .byte lo(compare_bb_with_1_and_dispatch) ; 3110 dispatch offset
 
 .compare_limit:
     SUB BD                    ; 3111 −В
-    BW2 .dispatch_page_30     ; 3112 УП2
+    BW2 .copy_selector_pair   ; 3112 УП2
     ADD B7                    ; 3114 +В ?
     XORI $01                  ; 3115 ДС ?
     BNW1 report_selector_code_57 ; 3117 УП0 ?
 
-.dispatch_page_30:
+.copy_selector_pair:
     DISPATCH $30              ; 3119 ПК
     .byte lo(copy_pointer_eleven_to_nine) ; 311B dispatch offset
 
@@ -2002,7 +2007,7 @@ store_control_flags_and_clear_bb:
 reset_execution_selector:
     ST BB                     ; 3124 ↑В
 
-execution_dispatch_page_2e:
+route_selector_copy:
     DISPATCH $2E              ; 3125 ПК
     .byte lo(copy_pointer_with_96) ; 3127 dispatch offset
 
@@ -2052,7 +2057,7 @@ report_selector_code_52:
 ; observed · Select a handler on page $23
 resume_workspace_dispatch:
     DISPATCH $23              ; 3138 ПК
-    .byte lo(advance_and_dispatch) ; 313A dispatch offset
+    .byte lo(advance_workspace_cursor) ; 313A dispatch offset
     .byte $6C                 ; 313B unclassified
 
 ; DIMENSION probes reach this second table with ACC zero.
@@ -2089,7 +2094,7 @@ clear_control_class:
     ADD [control_flags]       ; 3159 +Я
     ANDI $3F                  ; 315B ∧
     ST [control_flags]        ; 315D ↑Я
-    JMP execution_dispatch_page_2e ; 315F БП
+    JMP route_selector_copy   ; 315F БП
 
 ; Dispatch $2E8C index $07
 test_flag_before_bias:
@@ -2098,7 +2103,7 @@ test_flag_before_bias:
 
 repeat_mask_be_with_7f:
     CALL mask_be_with_7f      ; 3165 ПВ
-    JMP execution_dispatch_page_2e ; 3167 БП
+    JMP route_selector_copy   ; 3167 БП
 
 ; Observed from $2E8C. See a-diagnostic-7.
 require_selector_seven:
@@ -2149,7 +2154,7 @@ compare_expression_bit_five_with_1:
     SUB B8                    ; 319E −В
     BW2 validate_selector_pair.check_mode ; 319F УП2
     CALL test_control_bit_five ; 31A1 ПВ
-    BW1 dispatch_page_30      ; 31A3 УП1
+    BW1 route_selector_transfer ; 31A3 УП1
     JMP store_control_flags_and_clear_bb ; 31A5 БП
 
 .check_count:
@@ -2157,7 +2162,7 @@ compare_expression_bit_five_with_1:
     BW2 add_12_via_ladder     ; 31A8 УП2
     CALL test_control_bit_five ; 31AA ПВ
     BW1 bias_selector_diagnostic ; 31AC УП1
-    JMP dispatch_page_30      ; 31AE БП
+    JMP route_selector_transfer ; 31AE БП
 
 ; Observed from $2E8C. See a-diagnostic-7.
 validate_selector_pair:
@@ -2174,7 +2179,7 @@ validate_selector_pair:
     ADD [$3E]                 ; 31BD +Я
     SUBK 1                    ; 31BF −К
     BW2 add_13_via_ladder     ; 31C0 УП2
-    JMP dispatch_page_30      ; 31C2 БП
+    JMP route_selector_transfer ; 31C2 БП
 
 ; Observed from $2E8C. See algol-procedure.
 check_tag_before_write:
@@ -2202,7 +2207,7 @@ combine_selector_fields:
     ADD [control_flags]       ; 31E0 +Я
     ADD [expression_bit_five] ; 31E2 +Я
 
-write_pointer_four_with_expression_bit_four:
+write_expression_class:
     ADD [expression_bit_four] ; 31E4 +Я
 
 commit_pointer_four:
@@ -2214,14 +2219,14 @@ dispatch_by_control_bit:
     CALL test_control_bit_four ; 31EA ПВ
     BW1 add_11_via_ladder     ; 31EC УП1
 
-dispatch_page_30:
+route_selector_transfer:
     DISPATCH $30              ; 31EE ПК
     .byte lo(copy_pointer_with_b9) ; 31F0 dispatch offset
 
 write_expression_mode:
     BANK                      ; 31F1 УСП
     CALL mask_control_bit_four ; 31F2 ПВ
-    JMP write_pointer_four_with_expression_bit_four ; 31F4 БП
+    JMP write_expression_class ; 31F4 БП
 
 ; Static call candidate. Bank selection and return path need a trace.
 check_runtime_mode_across_banks:

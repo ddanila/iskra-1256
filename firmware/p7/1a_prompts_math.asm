@@ -183,7 +183,8 @@ subtract_b1_from_10:
     ADDK.ST 1                 ; 1AC7 +К↑ ?
     CALL report_function_failure ; 1AC8 ПВ ?
 
-load_saved_start_into_b0:
+; Contract · Restore B0 and B1 from saved_math_b0 and saved_math_b1 before testing the editor flag.
+restore_math_registers:
     ADD [saved_math_b0]       ; 1ACA +Я
     ST B0                     ; 1ACC ↑В
     ADD [saved_math_b1]       ; 1ACD +Я
@@ -298,7 +299,7 @@ test_a5_low:
     SUB A4                    ; 1B34 −А
     BW2 .bias_math_digit      ; 1B35 УП2
     CALL load_b7_into_a1      ; 1B37 ПВ
-    CALL copy_b3_and_reset_index ; 1B39 ПВ
+    CALL prepare_second_group_copy ; 1B39 ПВ
     ST A4                     ; 1B3B ↑А
 
 .bias_math_digit:
@@ -420,7 +421,7 @@ bias_expression_token:
 
 ; Dispatch $152A index $06
 clear_long_and_test_bf_flag:
-    CALL begin_long_clear     ; 1BAF ПВ
+    CALL select_long_digit_group ; 1BAF ПВ
     ADD BF                    ; 1BB1 +В
     ANDI $40                  ; 1BB2 ∧
     BNW1 .st_expression_cell  ; 1BB4 УП0
@@ -432,7 +433,7 @@ clear_long_and_test_bf_flag:
     ST [expression_cell]      ; 1BBC ↑Я
     SUB.H A4                  ; 1BBE −СА
     BNW1 .extract_magnitude   ; 1BBF УП0
-    CALL begin_digit_clear    ; 1BC1 ПВ
+    CALL select_first_digit_group ; 1BC1 ПВ
     ADD B2                    ; 1BC3 +В
     SUB B3                    ; 1BC4 −В
 
@@ -499,7 +500,7 @@ save_index_before_range_error:
 
 reject_index_value_range:
     CALL report_index_value_range ; 1BF7 ПВ ?
-    CALL fetch_statement_byte ; 1BF9 ПВ ?
+    CALL dispatch_statement_byte ; 1BF9 ПВ ?
 
 begin_fetch_pair_and_dispatch:
     CALL fetch_pair_and_dispatch ; 1BFB ПВ
@@ -542,7 +543,8 @@ mask_b2_with_80:
     RET                       ; 1C1C ВВ
 
 ; observed · Set A0 to $0F through the constant ladder
-begin_long_clear:
+; Contract · ACC zero selects offset $0F in A0. The entry sets the starting index for a later clear.
+select_long_digit_group:
     ORI $07                   ; 1C1D ∨
 
 ; observed · Set A0 to $08
@@ -550,7 +552,8 @@ begin_short_clear:
     ADDK 1                    ; 1C1F +К
 
 ; observed · Set A0 to $07
-begin_digit_clear:
+; Contract · ACC zero selects offset $07 in A0. The shared store also accepts biased indices.
+select_first_digit_group:
     ADDI $07                  ; 1C20 +С
     ST A0                     ; 1C22 ↑А
     RET                       ; 1C23 ВВ
@@ -574,7 +577,7 @@ restore_line_and_copy_tail:
     ST B7                     ; 1C39 ↑В
 
 .repeat:
-    CALL load_pending_lines_into_a7 ; 1C3A ПВ
+    CALL restore_line_and_compare ; 1C3A ПВ
     ADD [program_difference]  ; 1C3C +Я
     SUBK 1                    ; 1C3E −К
     BNW1 .save_position       ; 1C3F УП0
@@ -768,7 +771,7 @@ decrement_high_digit:
 
 ; Dispatch $1BDD index $01
 add_index_and_check_overflow:
-    CALL arithmetic_subtract_high_a1 ; 1D0F ПВ
+    CALL unpack_decimal_pair  ; 1D0F ПВ
     ADD A1                    ; 1D11 +А
     ADD [A5]                  ; 1D12 +(А)
 
@@ -894,14 +897,14 @@ test_a1_high:
 
 .fetch_next_statement_byte:
     ST B4                     ; 1D96 ↑В
-    CALL fetch_statement_byte ; 1D97 ПВ
+    CALL dispatch_statement_byte ; 1D97 ПВ
     SUB A1                    ; 1D99 −А ?
     BW2 .fetch_next_statement_byte ; 1D9A УП2 ?
 
 .next_field:
     ST B4                     ; 1D9C ↑В
     ADDK.ST 1                 ; 1D9D +К↑
-    CALL fetch_statement_byte ; 1D9E ПВ
+    CALL dispatch_statement_byte ; 1D9E ПВ
 
 ; Dispatch $14F2 index $00
 prepare_subroutine_operand:
@@ -922,7 +925,7 @@ load_a2_into_a0:
     ST B2                     ; 1DAE ↑В
     ADD B5                    ; 1DAF +В
     ST BE                     ; 1DB0 ↑В
-    CALL fetch_statement_byte ; 1DB1 ПВ
+    CALL dispatch_statement_byte ; 1DB1 ПВ
 
 select_page_and_save_operand:
     CALL select_page_from_b2  ; 1DB3 ПВ

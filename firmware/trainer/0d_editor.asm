@@ -131,6 +131,7 @@ select_error_token:
     ST B6                     ; 0D86 ↑В
     JMP format_diagnostic_line ; 0D87 БП
 
+; Contract · Save the diagnostic in BA and add $BD to form the token in B6. The output column affects placement.
 select_diagnostic_token:
     CALL initialize_diagnostic ; 0D89 ПВ
     ADD BA                    ; 0D8B +В
@@ -521,6 +522,6 @@ reject_initial_state:
     CALL select_diagnostic_token ; 0FF2 ПВ
     BANK                      ; 0FF4 УСП
     CALL compare_state_one    ; 0FF5 ПВ
-    CALL restore_pointer_seventeen_to_fifteen ; 0FF7 ПВ
+    CALL restore_editor_pointer ; 0FF7 ПВ
     JMP route_workspace_command ; 0FF9 БП
     .byte $25, $5E, $2F, $1D, $38 ; 0FFB unclassified

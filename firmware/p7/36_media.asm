@@ -168,6 +168,7 @@ subtract_1_from_b5:
 .org $3700
 
 ; observed · Write through A2 then select the page in BB
+; Contract · Write ACC through A2, advance the destination pointer and select its new page from BB.
 store_and_advance_destination:
     ST [A2]                   ; 3700 ↑(А)
     CALL advance_destination_pointer ; 3701 ПВ
@@ -231,7 +232,7 @@ scan_to_record_separator:
     ST A7                     ; 3745 ↑А ?
     CALL restore_tape_page_and_offset ; 3746 ПВ ?
     BANK                      ; 3748 УСП ?
-    CALL bias_cursor_by_minus_one ; 3749 ПВ ?
+    CALL retreat_program_cursor ; 3749 ПВ ?
 
 .read_cursor:
     CALL read_cursor_across_banks ; 374B ПВ
@@ -291,7 +292,7 @@ read_tape_array:
     ADD [media_setting]       ; 378C +Я
     ST [expression_cell]      ; 378E ↑Я
     ST [transfer_flag]        ; 3790 ↑Я
-    CALL save_a0_then_add_expression_cell ; 3792 ПВ
+    CALL prepare_transfer_fields ; 3792 ПВ
     CALL return_after_transfer ; 3794 ПВ
     ADD [saved_media_a1]      ; 3796 +Я
     ST A1                     ; 3798 ↑А
@@ -373,7 +374,7 @@ mask_a1_with_10:
 save_media_b4:
     ST [saved_b4]             ; 37F1 ↑Я ?
     BANK                      ; 37F3 УСП ?
-    CALL bias_cursor_by_minus_one ; 37F4 ПВ ?
+    CALL retreat_program_cursor ; 37F4 ПВ ?
     RET                       ; 37F6 ВВ ?
     .byte $3F, $3F, $3F, $1D, $E9 ; 37F7 unclassified
 

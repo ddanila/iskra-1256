@@ -115,6 +115,22 @@ still lack a language-level meaning.
 Run `make firmware-assemble` to check the address and spelling of each
 remaining literal label and verify both images. When resolving a literal,
 remove its entry from `literal` and retain the historical address lists.
+The [expression walkthrough](reading-guide.md#trace-an-expression-from-the-keyboard)
+uses `make firmware-expanded RESTORED=1`. Its 16 separate runs contribute
+`algorithms` to the two JSON indexes. The fast trace supplies the first
+step and count for each selected event. Circuit replay compares the
+session observations and final state. The 50 trainer PCs outside the
+baseline byte map are already covered by the expanded corpus.
+
+There are 90 explicit contracts for П7 and 78 for the trainer. The review
+requires a contract for each routine record with five or more incoming
+sites. New contracts live on the line immediately before their labels.
+The effects summary counts net W1, W2 and RAM page changes across one
+returning sample per caller, including nested calls. Temporary changes
+can disappear by return. In `naming.csv`, `review_flags` marks register
+names, instruction sequences, continuations and long names for closer
+reading. These are review hints, including some useful low-level names.
+
 Run `make firmware-report` for `build/semantic/{p7,trainer}/naming.csv`.
 Each row links the label to its source, incoming edges, workload, hit count,
 evidence and contract. Follow the busiest callers in `review.csv` and vary
@@ -197,7 +213,7 @@ Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
 
 |Target|Result|
 |---|---|
-|firmware-expanded|Both baseline reports, 604 trainer runs, and 13 separate circuit comparisons|
+|firmware-expanded|Both baseline reports, 604 trainer runs, and 13 recovery probes and 16 algorithm replays|
 |firmware-assemble|Native assembly and byte ownership check including every explicit hole|
 |firmware-verify|Also rebuild both projects and load them as isolated overlays in WebAssembly|
 |firmware-trace|81 restored catalog runs and 64 differential probes including one save then load|

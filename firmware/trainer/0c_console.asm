@@ -26,6 +26,7 @@ read_keyboard:
     RET                       ; 0C11 ВВ
 
 ; inferred · Device 5 selection at 0C14 and 0C1F
+; Contract · Stage ACC in B0, clear B4 and select the CRT through the shared device routine.
 select_crt:
     ST B0                     ; 0C12 ↑В
     ST B4                     ; 0C13 ↑В
@@ -85,12 +86,15 @@ disable_printer_echo:
 
 ; observed · Check $62 before selecting the printer
 ; ACC supplies the character. Only printer_echo = 1 reaches select_printer. B1 is scratch.
+; Contract · Save the character in B1. Send it to the printer only when printer_echo equals one.
 print_if_enabled:
-    ST B1                     ; 0C46 ↑В
+.scope
+.reg printer_byte, B1
+    ST printer_byte           ; 0C46 ↑В
     ADD [printer_echo]        ; 0C47 +Я
     SUBK 1                    ; 0C49 −К
     BNW1 .done                ; 0C4A УП0
-    ADD B1                    ; 0C4C +В
+    ADD printer_byte          ; 0C4C +В
     CALL select_printer       ; 0C4D ПВ
 
 .done:
@@ -99,6 +103,7 @@ print_if_enabled:
 ; observed · Send carriage return and line feed through the printer gate
 print_newline:
     ADDI carriage_return      ; 0C50 +С
+.endscope
     CALL print_if_enabled     ; 0C52 ПВ
     ADDI line_feed            ; 0C54 +С
     CALL print_if_enabled     ; 0C56 ПВ
@@ -107,9 +112,12 @@ print_newline:
 ; observed · Test B5 for control characters before CRT output
 ; B5 holds the incoming character. The printable path advances the column
 ; modulo 64. Wrapping to zero emits a line ending.
+; Contract · Save ACC in B5. Newline controls reset the column. Printable characters advance it modulo 64.
 output_control_or_character:
-    ST B5                     ; 0C59 ↑В
-    ADD B5                    ; 0C5A +В
+.scope
+.reg output_byte, B5
+    ST output_byte            ; 0C59 ↑В
+    ADD output_byte           ; 0C5A +В
     XORI $03                  ; 0C5B ДС
     BNW1 .check_line_feed     ; 0C5D УП0
     CALL print_newline        ; 0C5F ПВ
@@ -117,8 +125,9 @@ output_control_or_character:
     ST [output_row]           ; 0C63 ↑Я
 
 .send_control_to_crt:
-    ADD B5                    ; 0C65 +В
+    ADD output_byte           ; 0C65 +В
     CALL select_crt           ; 0C66 ПВ
+.endscope
 
 .done:
     RET                       ; 0C68 ВВ
@@ -176,6 +185,7 @@ emit_newline:
     RET                       ; 0CAD ВВ
 
 ; observed · Decode the character in B6 before output
+; Contract · Save ACC in B6. Carry from adding $30 selects token expansion. The character path masks bit seven.
 emit_encoded_character:
     ST B6                     ; 0CAE ↑В
     ADD B6                    ; 0CAF +В

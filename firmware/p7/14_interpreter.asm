@@ -7,6 +7,7 @@
 
 ; Start the scan one byte below BA:BC. Preserve the top, then subtract 32
 ; with borrow to locate the lower edge of the window. $14BB reserves three more bytes.
+; Contract · Compute BA:BC minus one, including borrow, for the upper scan bound.
 initialize_statement_scan:
     ADD BC                    ; 1400 +В
     SUBK 1                    ; 1401 −К
@@ -46,8 +47,9 @@ initialize_statement_scan:
     ST [line_position_low]    ; 1433 ↑Я
 
 ; Dispatch $1440 index $00
+; Contract · Restore the line position before checking the span. scan_tag selects the continuation.
 inspect_pending_line_span:
-    CALL load_pending_lines_into_a7 ; 1435 ПВ
+    CALL restore_line_and_compare ; 1435 ПВ
     ADD [scan_tag]            ; 1437 +Я
     SUBK 1                    ; 1439 −К
     BW2 begin_test_b4_w2      ; 143A УП2
@@ -65,7 +67,7 @@ load_position_low_into_a7:
     ST A7                     ; 1449 ↑А
     ADD [position_page]       ; 144A +Я
     ST BD                     ; 144C ↑В
-    CALL bias_cursor_by_minus_one ; 144D ПВ
+    CALL retreat_program_cursor ; 144D ПВ
     ADD B4                    ; 144F +В
     ST A0                     ; 1450 ↑А
     ADD BE                    ; 1451 +В
@@ -128,15 +130,15 @@ check_loop_end:
     ST A7                     ; 148A ↑А
     ADD A1                    ; 148B +А
     ST BD                     ; 148C ↑В
-    CALL bias_cursor_by_minus_one ; 148D ПВ
+    CALL retreat_program_cursor ; 148D ПВ
     CALL retreat_by_program_byte ; 148F ПВ
     CALL retreat_by_program_byte ; 1491 ПВ
-    CALL bias_cursor_by_minus_one ; 1493 ПВ
+    CALL retreat_program_cursor ; 1493 ПВ
     ADD BD                    ; 1495 +В
     PAGE                      ; 1496 УСМ
     ADD [line_position_low]   ; 1497 +Я
     ST [A7]                   ; 1499 ↑(А)
-    CALL bias_cursor_by_minus_one ; 149A ПВ
+    CALL retreat_program_cursor ; 149A ПВ
     ADD BD                    ; 149C +В
     PAGE                      ; 149D УСМ
     ADD [line_position_page]  ; 149E +Я
@@ -239,6 +241,7 @@ test_b4_w2:
     RET                       ; 150F ВВ
 
 ; observed · Store B4 then dispatch to page $3B using the low nibble of A3
+; Contract · Save ACC in B4. A3.L chooses a result handler on page $3B.
 dispatch_arithmetic_result:
     ST B4                     ; 1510 ↑В
     ADD.L A3                  ; 1511 +МА
@@ -260,6 +263,7 @@ set_statement_flags:
     ORI $88                   ; 151D ∨
 
 ; observed · Write the statement flags to BF
+; Contract · Save ACC in BF and clear A3.L. Select page zero before checking expression_cell.
 store_statement_flags:
     ST BF                     ; 151F ↑В
 
@@ -272,7 +276,8 @@ test_expression_cell:
     BNW1 begin_set_input_mode ; 1525 УП0
 
 ; observed · Fetch the preceding program byte for dispatch
-fetch_statement_byte:
+; Contract · Fetch the preceding byte into A5. Its high nibble selects the statement decoder on page $1B.
+dispatch_statement_byte:
     CALL previous_program_byte ; 1527 ПВ
 
 ; observed · Dispatch to page $1B using the high nibble of A5

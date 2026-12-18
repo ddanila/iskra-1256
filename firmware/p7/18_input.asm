@@ -16,6 +16,7 @@ finish_input_translation:
     CALL warm_prompt          ; 180B ПВ
 
 ; observed · Enter the A4 mode ladder at offset three
+; Contract · Add three to ACC before writing the low mode nibble in A4. The next two entries share this tail.
 add_three_to_input_mode:
     ADDK 1                    ; 180D +К
 
@@ -403,7 +404,7 @@ sum_df_and_a5:
     .byte $D5, $B5, $25, $5E  ; 19A2 unclassified
 
 repeat_bias_cursor_by_minus_one:
-    CALL bias_cursor_by_minus_one ; 19A6 ПВ
+    CALL retreat_program_cursor ; 19A6 ПВ
     JMP resume_preserve_input_position ; 19A8 БП
     .byte $B5, $25, $43, $2F, $A6, $B5, $25, $61 ; 19AA unclassified
     .byte $09, $14, $B5, $25, $83, $18, $0D, $B5 ; 19B2 unclassified

@@ -134,3 +134,15 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 - **Colon on the screen.** The functional model reaches 1A00, loads
   3A at 1A02 and calls 125C. Trace the П11 signals at device 5 and
   check the cursor position on a real display.
+
+## Expression records and numerical probes
+
+* What consumes the trailing fields $AC through $A9 in the П7 infix
+  records? Trace their use beyond $25FD before generalizing the layout
+  to adjacent grammar entries. See the [operator comparison](../firmware/reading-guide.md#trace-an-expression-from-the-keyboard).
+* `make trainer-search TRAINER_SEED=1987 TRAINER_COUNT=512` retained no
+  additional coverage cases. Inspect the five numerical deviations in
+  `build/trainer-coverage/search.json` (17, 19, 231, 278 and 359).
+  For instance, case 17 prints −0.877775 for SIN(6×7−COS(9)) against
+  a host reference near −0.87776016. Compare intermediate precision and
+  range reduction before changing either the emulator or the tolerance.

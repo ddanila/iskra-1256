@@ -83,11 +83,13 @@ read_key_expansion_char:
     .byte $6C, $23, $7F       ; 0379 –037B retained, purpose unresolved
 
 ; observed · Supply code $1E to the editor
-process_code_1e:
+; Contract · Submit $1E in ACC to the editor. Return through the common byte handler.
+submit_editor_control:
     ADDI $1E                  ; 037C +С
     CALL process_editor_byte  ; 037E ПВ
     RET                       ; 0380 ВВ
 
+; Contract · A2.H selects the first table character. A3.L retains the index for the suffix check.
 emit_indexed_token:
     ADD.H A2                  ; 0381 +СА
     ADDI $3C                  ; 0382 +С
@@ -250,10 +252,12 @@ select_page_from_b2:
     .byte lo(key_select) + extra_character ; 041D СЕЛЕКТ(
     .byte lo(key_controls)    ; 041E $0C $18
 
+; Contract · Retreat the program cursor, fetch A5 and decode its high nibble at $0421.
 read_index_from_program:
     CALL previous_program_byte ; 041F ПВ
 
 ; observed · A5.H minus six selects a handler at $0424. Selector two adds sixteen before the bounds check.
+; Contract · A5.H minus six selects a page-four handler. Direct entry reuses the already fetched byte.
 decode_index_by_high_nibble:
     ADD.H A5                  ; 0421 +СА
     ADDI $FA                  ; 0422 +С
@@ -439,6 +443,7 @@ extend_key_expansion:
     JMP unpack_expansion_offset ; 04CC БП
 
 ; observed · Pass ACC through A5 to the character classifier
+; Contract · ACC supplies a character or control. Save it in A5, classify it and compare B2 with editor position A1.
 process_editor_byte:
     ST A5                     ; 04CE ↑А
     CALL classify_editor_byte ; 04CF ПВ
@@ -480,15 +485,20 @@ retreat_both_text_pointers:
     ADD B2                    ; 04F1 +В
     SUBK.ST 1                 ; 04F2 −К↑
 
+; Contract · Subtract one from B3:A2. A low-byte borrow decrements B3.
 retreat_second_text_pointer:
-    ADD A2                    ; 04F3 +А
+.scope
+.reg text_offset, A2
+.reg text_page, B3
+    ADD text_offset           ; 04F3 +А
     SUBK.ST 1                 ; 04F4 −К↑
     BW2 .done                 ; 04F5 УП2
-    ADD B3                    ; 04F7 +В
+    ADD text_page             ; 04F7 +В
     SUBK.ST 1                 ; 04F8 −К↑
 
 .done:
     RET                       ; 04F9 ВВ
+.endscope
 
 prepare_editor_destination:
     CALL prepare_second_destination ; 04FA ПВ
@@ -536,11 +546,15 @@ set_message_offset:
     ST message_offset         ; 0539 ↑В
     RET                       ; 053A ВВ
 
+; Contract · Read display_columns and return the last zero-based column in B4.
 set_column_limit:
+.scope
+.reg last_column, B4
     ADD [display_columns]     ; 053B +Я
     SUBK 1                    ; 053D −К
-    ST B4                     ; 053E ↑В
+    ST last_column            ; 053E ↑В
     RET                       ; 053F ВВ
+.endscope
 
 ; observed · Fill the editor and reduce A1 by eleven
 blank_and_back_up_editor:
@@ -660,7 +674,7 @@ check_editor_cursor:
 
 ; Static call candidate. Bank selection and return path need a trace.
 begin_load_saved_start_into_b0:
-    CALL load_saved_start_into_b0 ; 05B3 ПВ ?
+    CALL restore_math_registers ; 05B3 ПВ ?
     CALL editor_store_high_a3 ; 05B5 ПВ ?
     PAGE                      ; 05B7 УСМ ?
 
@@ -756,6 +770,7 @@ reject_missing_target:
     .byte $3A, $3A, $3A       ; 065F unclassified
 
 ; observed · Look up ACC in this page and send it to the editor
+; Contract · ACC indexes page $06. Pass the selected character to the common editor handler.
 process_table_character:
     TABLE                     ; 0662 ТАБ
     CALL process_editor_byte  ; 0663 ПВ
@@ -862,7 +877,7 @@ issue_keyboard_command:
 snapshot_editor_offset:
     ADD A7                    ; 06C6 +А ?
     ST B2                     ; 06C7 ↑В ?
-    CALL load_saved_start_into_b0 ; 06C8 ПВ ?
+    CALL restore_math_registers ; 06C8 ПВ ?
     RET                       ; 06CA ВВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -883,7 +898,7 @@ check_cursor_offset:
     CALL initialize_program_cursor ; 06D8 ПВ
 
 .repeat:
-    CALL load_pending_lines_into_a7 ; 06DA ПВ
+    CALL restore_line_and_compare ; 06DA ПВ
     ADD [$3A]                 ; 06DC +Я
     XORI $00                  ; 06DE ДС
     BNW1 begin_increment_line_number ; 06E0 УП0
@@ -998,6 +1013,7 @@ prepare_editor_index:
     RET                       ; 0766 ВВ
 
 ; observed · Subtract the low nibble of A5 from the decremented index
+; Contract · With ACC zero, read index $FF minus A5.L into A1 through A2 on page zero.
 read_reverse_digit_index:
     SUBK 1                    ; 0767 −К
     SUB.L A5                  ; 0768 −МА
@@ -1008,26 +1024,31 @@ read_reverse_digit_index:
     RET                       ; 076D ВВ
 
 ; observed · Write $20 through A1 on page one until the bound in A4
+; Contract · Select page one, start A1 at zero and fill the editor with spaces. A4 holds the bound.
 fill_editor_with_spaces:
+.scope
+.reg buffer_offset, A1
+.reg fill_limit, A4
     SUBK 1                    ; 076E −К
-    ST A4                     ; 076F ↑А
+    ST fill_limit             ; 076F ↑А
     ADDK 1                    ; 0770 +К
     PAGE                      ; 0771 УСМ
-    ST A1                     ; 0772 ↑А
+    ST buffer_offset          ; 0772 ↑А
 
 .write_space:
     ADDI $20                  ; 0773 +С
-    ST [A1]                   ; 0775 ↑(А)
-    ADD A1                    ; 0776 +А
-    SUB A4                    ; 0777 −А
+    ST [buffer_offset]        ; 0775 ↑(А)
+    ADD buffer_offset         ; 0776 +А
+    SUB fill_limit            ; 0777 −А
     BW2 .save_boundary        ; 0778 УП2
-    ADD A1                    ; 077A +А
+    ADD buffer_offset         ; 077A +А
     ADDK.ST 1                 ; 077B +К↑
     JMP .write_space          ; 077C БП
 
 .save_boundary:
-    ADD A1                    ; 077E +А
+    ADD buffer_offset         ; 077E +А
     ST B2                     ; 077F ↑В
+.endscope
     RET                       ; 0780 ВВ
 
 measure_editor_span:
@@ -1097,6 +1118,7 @@ copy_tail_and_restore_offsets:
     RET                       ; 07CB ВВ
 
 ; observed · Compare $38 and $37 with BA and the saved BC
+; Contract · Compare the saved line position with the cursor in BA:BC. Copy B6 and BC into A0 and A4 first.
 compare_line_position:
     ADD B6                    ; 07CC +В
     ST A0                     ; 07CD ↑А
@@ -1198,7 +1220,8 @@ output_counted_run:
 .done:
     RET                       ; 0823 ВВ
 
-load_a5_into_a2:
+; Contract · Preserve A5 in A2 and inspect the upper two bits before routing the character.
+classify_output_character:
     ADD A5                    ; 0824 +А
     ST A2                     ; 0825 ↑А
     ADD.H A5                  ; 0826 +СА
@@ -1319,7 +1342,7 @@ test_a2_low:
     ADDI $2F                  ; 08A7 +С ?
     ST A2                     ; 08A9 ↑А ?
     CALL emit_token_prefix    ; 08AA ПВ ?
-    CALL process_code_1e      ; 08AC ПВ ?
+    CALL submit_editor_control ; 08AC ПВ ?
     ADD [$34]                 ; 08AE +Я ?
     ST A2                     ; 08B0 ↑А ?
     ADD.L A2                  ; 08B1 +МА ?
@@ -1336,7 +1359,7 @@ test_a2_low:
     CALL process_previous_preserving_a1 ; 08BF ПВ ?
 
 .begin_process_code_1e:
-    CALL process_code_1e      ; 08C1 ПВ ?
+    CALL submit_editor_control ; 08C1 ПВ ?
     ADD [$34]                 ; 08C3 +Я ?
     SUBK 1                    ; 08C5 −К ?
     BW2 retry_previous_program_byte ; 08C6 УП2 ?

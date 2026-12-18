@@ -5,6 +5,7 @@
 ; Focus · Statement formats · Read retained bytes alongside the reconstructed selectors.
 .org $2000
 
+; Contract · With ACC zero, set statement_marker to one before comparing the offsets in A2 and B6.
 set_statement_marker:
     ADDK 1                    ; 2000 +К
 
@@ -94,7 +95,7 @@ load_operand_cursor:
     BANK                      ; 2089 УСП
     CALL decode_index_for_scan ; 208A ПВ
     BANK                      ; 208C УСП
-    CALL copy_b3_and_reset_index ; 208D ПВ
+    CALL prepare_second_group_copy ; 208D ПВ
     BANK                      ; 208F УСП
     CALL read_digit_prefix_and_operand ; 2090 ПВ
     ADD B3                    ; 2092 +В
@@ -122,7 +123,7 @@ load_operand_cursor:
     ADD A1                    ; 20B3 +А
     ST [A5]                   ; 20B4 ↑(А)
     BANK                      ; 20B5 УСП
-    CALL copy_b3_and_reset_index ; 20B6 ПВ
+    CALL prepare_second_group_copy ; 20B6 ПВ
     JMP compare_limit         ; 20B8 БП
 
 .set_operand_descriptor:
@@ -182,6 +183,7 @@ initialize_grammar_page:
     RET                       ; 2132 ВВ
 
 ; observed · Decrement BB:A2 with borrow and select the new page
+; Contract · Retreat BB:A2 and select the resulting destination page. Borrow crosses the page boundary.
 retreat_destination_pointer:
     ADD A2                    ; 2133 +А
     SUBK.ST 1                 ; 2134 −К↑
@@ -304,7 +306,7 @@ statements_store_a0:
     ADD.H A2                  ; 221B +СА
     ST.H A4                   ; 221C ↑СА
     BANK                      ; 221D УСП
-    CALL begin_digit_clear    ; 221E ПВ
+    CALL select_first_digit_group ; 221E ПВ
     ADDK 4                    ; 2220 +К
     SUB.H A4                  ; 2221 −СА
     BW2 .write_transfer_header ; 2222 УП2
@@ -349,7 +351,7 @@ load_bd_into_b4:
     BW2 branch_22F1           ; 2286 УП2
     JMP load_bd_into_b4       ; 2288 БП
 
-    CALL test_b3_bit_six      ; 228A ПВ
+    CALL test_translation_class_bit ; 228A ПВ
     BNW1 .resume_complement_exponent ; 228C УП0
     SUB B5                    ; 228E −В
     SUBK 1                    ; 228F −К

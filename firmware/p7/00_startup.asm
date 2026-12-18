@@ -204,7 +204,7 @@ read_count_preserving_registers:
 ; inferred · Call the buffer helper and test the low nibble of A4
 test_transfer_mode:
     BANK                      ; 00DA УСП ?
-    CALL scan_to_separator_into_statement_flag ; 00DB ПВ ?
+    CALL save_separator_state ; 00DB ПВ ?
     ADD.L A4                  ; 00DD +МА ?
     XORI $01                  ; 00DE ДС ?
     BW1 reject_invalid_tape_statement ; 00E0 УП1 ?
@@ -240,7 +240,7 @@ edit_from_previous_byte:
 
 ; observed · Call both lower bank helpers before returning
 finish_editor_dispatch:
-    CALL load_saved_start_into_b0 ; 00F4 ПВ
+    CALL restore_math_registers ; 00F4 ПВ
     CALL restore_line_and_copy_tail ; 00F6 ПВ
     RET                       ; 00F8 ВВ
     .byte $13, $57, $03, $7C, $3B, $00, $00 ; 00F9 unclassified
@@ -404,7 +404,7 @@ count_before_cursor_reset:
     ADD [editor_counter]      ; 01A6 +Я
     ADDK.ST 1                 ; 01A8 +К↑
     BW2 .compare_line_position ; 01A9 УП2
-    CALL load_pending_lines_into_a7 ; 01AB ПВ ?
+    CALL restore_line_and_compare ; 01AB ПВ ?
     ADD [$3A]                 ; 01AD +Я ?
     SUBK 1                    ; 01AF −К ?
     BW2 .compare_line_position ; 01B0 УП2 ?
@@ -458,7 +458,7 @@ prepare_editor_output:
     ST [display_columns]      ; 01E7 ↑Я ?
     ADD [saved_output_device] ; 01E9 +Я ?
     ST [output_device]        ; 01EB ↑Я ?
-    CALL load_pending_lines_into_a7 ; 01ED ПВ ?
+    CALL restore_line_and_compare ; 01ED ПВ ?
     ADD [$3A]                 ; 01EF +Я ?
     SUBK 1                    ; 01F1 −К ?
     BW2 .increment_line_number ; 01F2 УП2 ?

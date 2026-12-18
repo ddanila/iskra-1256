@@ -102,6 +102,7 @@ def check_boundaries(image, result):
 def calls(d):
     """Select one concrete example per caller and bank, preserving the session."""
     found = defaultdict(dict)
+    effects = defaultdict(lambda: {"flags": [0, 0], "pages": Counter()})
     for i, session in enumerate(d["sessions"]):
         with (OUT / d["image"] / (session["name"] + ".calls")).open() as stream:
             for line in stream:
@@ -127,6 +128,13 @@ def calls(d):
                 if src in found[entry]:
                     continue
                 changes = [list(map(int, s.split(":"))) for s in fields[10:]]
+                # Include the entire delta before truncating the example in DAC.
+                effect = effects[entry]
+                for bit in (0, 1):
+                    effect["flags"][bit] += ((before ^ after) >> (8 + bit)) & 1
+                effect["pages"].update(
+                    {addr >> 8 for addr, old, new in changes if old != new}
+                )
                 found[entry][src] = [
                     i,
                     src,
@@ -141,7 +149,7 @@ def calls(d):
                     len(changes),
                     changes[:32],
                 ]
-    return {entry: list(rows.values()) for entry, rows in found.items()}
+    return {entry: list(rows.values()) for entry, rows in found.items()}, effects
 
 
 def review_visits(d, index):
@@ -205,7 +213,7 @@ def review_visits(d, index):
 
 def review(d, index):
     image = d["image"]
-    samples = calls(d)
+    samples, effects = calls(d)
     names = index["names"]
     annotations = index["records"]
     counts = Counter()
@@ -220,10 +228,19 @@ def review(d, index):
     index["blocks"] = blocks
     # Validate explicit dispatch notes independently of the action names.
     routes = defaultdict(list)
+    contracts = CONTRACTS[image].copy()
     by_name = {v: k for k, v in names.items()}
     for source in index["files"].values():
         pending = []
-        for line in source.splitlines():
+        lines = source.splitlines()
+        for i, line in enumerate(lines):
+            if line.startswith("; Contract · "):
+                name = lines[i + 1].removesuffix(":") if i + 1 < len(lines) else ""
+                pc = by_name.get(name)
+                note = line.removeprefix("; Contract · ").strip()
+                if pc not in annotations or pc in contracts or not note:
+                    raise ValueError(f"invalid or duplicate contract for {name}")
+                contracts[pc] = note
             match = re.fullmatch(
                 r"; Dispatch \$([0-9A-F]{4}) index \$([0-9A-F]{2})", line
             )
@@ -298,11 +315,14 @@ def review(d, index):
         if not touched and level != "data":
             note += " No retirement in this corpus."
         if rec:
+            if len(rec["sources"]) >= 5 and pc not in contracts:
+                raise ValueError(f"missing routine contract at {pc:04X}")
             rec.update(
                 review=level,
                 evidence=note,
-                contract=CONTRACTS[image].get(pc, ""),
+                contract=contracts.get(pc, ""),
                 invocations=samples.get(pc, []),
+                effects=effects.get(pc),
             )
             if "A" in detail:
                 rec["acc"] = detail["A"][0][5:7]
@@ -355,7 +375,12 @@ def review(d, index):
         )
         writer.writerows(sorted(queue, reverse=True))
     review_visits(d, index)
-    index["review"] = {"labels": counts, "entries": entries, "unknown": UNKNOWN[image]}
+    index["review"] = {
+        "contracts": len(contracts),
+        "labels": counts,
+        "entries": entries,
+        "unknown": UNKNOWN[image],
+    }
     print(image, "label outcomes", dict(counts), "entries", dict(entries))
     if image == "p7":
         setter = d["details"][0x2F6]["A"][0][5:7]

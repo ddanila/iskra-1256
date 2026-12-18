@@ -153,7 +153,7 @@ add_path:
 
 ; observed · Start at digit seven and test the byte addressed by A0
 check_first_digit:
-    CALL begin_digit_clear    ; 1698 ПВ
+    CALL select_first_digit_group ; 1698 ПВ
     ADD A0                    ; 169A +А
     ST A1                     ; 169B ↑А
 
@@ -191,6 +191,7 @@ check_first_digit:
     BW1 .write_and_retreat    ; 16BB УП1
 
 ; observed · Shared tail from addition, multiplication and division
+; Contract · A3.L controls whether to inspect the leading digit before the exponent check.
 finish_arithmetic:
     SUB.L A3                  ; 16BD −МА
     BW1 .check_exponent       ; 16BE УП1
@@ -205,7 +206,7 @@ finish_arithmetic:
     ADD A1                    ; 16CA +А
     ADD A1                    ; 16CB +А
     BW2 merge_magnitude_and_sign ; 16CC УП2
-    CALL begin_digit_clear    ; 16CE ПВ
+    CALL select_first_digit_group ; 16CE ПВ
     CALL fill_digit_group     ; 16D0 ПВ
 
 mark_exponent:
@@ -242,6 +243,7 @@ load_cursor_from_program:
     RET                       ; 16EF ВВ
 
 ; observed · Save BD:A7 at $75:$74
+; Contract · Save BD:A7 in work_page and work_low. The matching restore is $16F7.
 save_work_position:
     ADD cursor_offset         ; 16F0 +А
     ST [work_low]             ; 16F1 ↑Я
@@ -250,6 +252,7 @@ save_work_position:
     RET                       ; 16F6 ВВ
 
 ; observed · Restore BD:A7 from the saved working pointer
+; Contract · Reload BD:A7 from the work position saved by $16F0. No program byte is consumed.
 restore_work_position:
     ADD [work_low]            ; 16F7 +Я
     ST cursor_offset          ; 16F9 ↑А
@@ -269,16 +272,20 @@ load_end_marker_into_a1:
     ADD [$06]                 ; 1706 +Я
     ST A1                     ; 1708 ↑А
 
-arithmetic_subtract_high_a1:
-    SUB.H A1                  ; 1709 −СА
-    SUB.H A1                  ; 170A −СА
-    SUB.H A1                  ; 170B −СА
-    SUB.H A1                  ; 170C −СА
-    SUB.H A1                  ; 170D −СА
-    SUB.H A1                  ; 170E −СА
-    ADD A1                    ; 170F +А
-    ST A1                     ; 1710 ↑А
+; Contract · With ACC zero, replace A1 by its packed byte minus six times the high digit.
+unpack_decimal_pair:
+.scope
+.reg packed_pair, A1
+    SUB.H packed_pair         ; 1709 −СА
+    SUB.H packed_pair         ; 170A −СА
+    SUB.H packed_pair         ; 170B −СА
+    SUB.H packed_pair         ; 170C −СА
+    SUB.H packed_pair         ; 170D −СА
+    SUB.H packed_pair         ; 170E −СА
+    ADD packed_pair           ; 170F +А
+    ST packed_pair            ; 1710 ↑А
     RET                       ; 1711 ВВ
+.endscope
 
 select_preceding_digit_byte:
     ADD B7                    ; 1712 +В
@@ -461,7 +468,7 @@ inspect_leading_digit:
 
 ; observed · Load $40 into B3 and fill the group starting at offset fifteen
 initialize_long_group:
-    CALL begin_long_clear     ; 17BE ПВ
+    CALL select_long_digit_group ; 17BE ПВ
 
 mark_group_before_fill:
     ORI $40                   ; 17C0 ∨
@@ -480,18 +487,22 @@ seed_leading_one:
     ORI $10                   ; 17C9 ∨
 
 ; observed · Store through A0 and walk down to the eight-byte boundary
+; Contract · Store ACC at [A0], then step down to the eight-byte boundary. Subsequent stores use cleared ACC.
 fill_digit_group:
-    ST [A0]                   ; 17CB ↑(А)
+.scope
+.reg digit_offset, A0
+    ST [digit_offset]         ; 17CB ↑(А)
 
 ; observed · Decrement A0 and test the next group boundary
 step_digit_group:
-    ADD A0                    ; 17CC +А
+    ADD digit_offset          ; 17CC +А
     SUBK.ST 1                 ; 17CD −К↑
-    ADD A0                    ; 17CE +А
+    ADD digit_offset          ; 17CE +А
     ADDK 1                    ; 17CF +К
     ANDI $07                  ; 17D0 ∧
     BNW1 fill_digit_group     ; 17D2 УП0
     RET                       ; 17D4 ВВ
+.endscope
 
 ; observed · Fill spaces then save B2 as the editor bound
 blank_editor_and_set_bound:
@@ -507,6 +518,7 @@ blank_editor_and_set_bound:
     RET                       ; 17E2 ВВ
 
 ; observed · Start at the final column. Read backward through the editor until A1 reaches the B2 bound.
+; Contract · Start with the final column in B4. Compare the descending offset in A1 with B2 while emitting the line.
 emit_buffered_line:
     CALL set_column_limit     ; 17E3 ПВ
     ST A1                     ; 17E5 ↑А
@@ -533,6 +545,7 @@ advance_cursor_twice:
     ADDK 1                    ; 17F4 +К ?
 
 ; observed · Advance BD:A7 with carry
+; Contract · With ACC zero, advance BD:A7 by one byte and propagate carry into BD.
 next_program_position:
     ADDK 1                    ; 17F5 +К
     ADD cursor_offset         ; 17F6 +А

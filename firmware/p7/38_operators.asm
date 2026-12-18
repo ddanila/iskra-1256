@@ -188,7 +188,7 @@ restore_operator_cursor:
 ; observed · Switch banks and adjust BD:A7
 adjust_operator_cursor:
     BANK                      ; 38C6 УСП
-    CALL bias_cursor_by_minus_one ; 38C7 ПВ
+    CALL retreat_program_cursor ; 38C7 ПВ
     ADD A7                    ; 38C9 +А
     SUB A2                    ; 38CA −А
     SUBK 1                    ; 38CB −К
@@ -237,7 +237,7 @@ subtract_a4_from_a7:
     ST [expression_cell]      ; 38F5 ↑Я ?
     ADDK 1                    ; 38F7 +К ?
     ST [transfer_flag]        ; 38F8 ↑Я ?
-    CALL save_a0_then_add_expression_cell ; 38FA ПВ ?
+    CALL prepare_transfer_fields ; 38FA ПВ ?
 
 resume_finish_tape_transfer:
     CALL finish_tape_transfer ; 38FC ПВ

@@ -5,6 +5,78 @@ example or [the trainer's array bound](trainer/23_workspace.asm) for a complete
 conversion. A word like “observed” describes an emulator run. The names are
 modern interpretations. They may change as new programs exercise the code.
 
+## Trace an expression from the keyboard
+
+Set B to 9 and compare four programs. In П7 the variable is А01 and the
+answer goes to А00. The trainer versions use real constants and print A.
+In DAC open **Compare program paths** in the firmware browser. Each row
+reports the first step and total occurrences of one event, so repeated
+visits can occur between rows. Click a ROM address to see the instruction
+or table. A RAM watch refers to the current lab machine.
+
+|Expression|Output|What changes|
+|---|---:|---|
+|(B+3)×2|24|Baseline grouping|
+|(B−3)×2|12|Only the sign changes|
+|B+3×2|15|Multiplication takes precedence|
+|(B+3.5)×2|25|Same operators with a fractional literal|
+
+### П7 turns signs into tokens
+
+Open [the grammar records](p7/24_grammar.asm) at $2530. The reader at
+$25FD encounters the spelling at offset 3. In the plus run it reads
+$2530–$2536. For minus it can leave the first record after $2533, then
+read $2537–$253D. The byte at offset 5 is the token.
+
+|Spelling|Record|Token|Last byte|
+|---|---|---|---|
+|+|$2530|$14|$AC|
+|−|$2537|$15|$AB|
+|×|$253E|$16|$AA|
+|÷|$2545|$17|$A9|
+
+In the grouped sign pair, $2C2B writes $14 or $15 to RAM $0FFB.
+Later [the interpreter](p7/14_interpreter.asm) dispatches at $1590.
+Follow $159A to addition or $159E to the sign change. The four final
+record bytes sum with their respective tokens to $C0. Their purpose
+remains open.
+
+### The trainer compares two priorities
+
+Open [the expression reader](trainer/32_expressions.asm) at $3949.
+The input lookup at $394D saves the priority in expression_state.
+After the stack pop, A5 holds the stacked selector and A6 the incoming
+priority. $3957 looks up the stack priority. $3958 subtracts A6.
+$3959 takes the stacked path at $399C on greater **or equal**, otherwise
+$395B restores the pointer. The replay checks each decision against
+the operands, W2 and successor.
+
+|Operation|Slot|Priority|
+|---|---|---:|
+|+ and −|$392B and $392D|9|
+|× and ÷|$392A and $390F|10|
+
+Division uses selector $0F here. Indexing the table by the printable
+slash would give $392F and the wrong priority. Both trainer languages
+use the same reader. Try the Euclidean algorithm for 48 and 18, then
+20 bisections for √2. Look for repeated stack comparisons as the loops
+run. The printed answers are 6 and 1.41422.
+
+### Read the workspace in context
+
+|RAM|Lifetime or role|Evidence|
+|---|---|---|
+|Trainer $1E|A6, incoming priority during the comparison|Read by $3958|
+|Trainer $66–$67|Descending stack pointer|[Pointer routines](trainer/20_pointers.asm)|
+|Trainer $68–$69 and $6A–$6B|Pointer pairs one and two, high byte first|$200A and $2000|
+|Trainer $0FF6 or $0FF8|Sign byte in the grouped ALGOL or FORTRAN example|$223F writes $2B or $2D|
+|П7 $0FFB|Sign token in the grouped example|$2C2B|
+
+Program layout changes with the input. Avoid assigning the last two
+rows global variable names. At $2038, the high nibble selects an offset
+from pointer_0_low and the low nibble advances the selected byte. A carry
+increments the preceding byte. Look at $2049 for the borrow counterpart.
+
 ## Find a subsystem
 
 |Question|П7|П10 + П9 trainer|

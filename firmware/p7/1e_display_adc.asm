@@ -198,7 +198,7 @@ test_b4_w1:
     SUB B4                    ; 1E9A −В
     BNW1 compare_be_with_31   ; 1E9B УП0
     CALL load_b7_into_a1      ; 1E9D ПВ
-    CALL copy_b3_and_reset_index ; 1E9F ПВ
+    CALL prepare_second_group_copy ; 1E9F ПВ
 
 compare_be_with_31:
     ADD BE                    ; 1EA1 +В
@@ -227,7 +227,7 @@ classify_display_operand:
     CALL read_program_byte_at_cursor ; 1EB8 ПВ
     ADD.H A5                  ; 1EBA +СА
     XORI $01                  ; 1EBB ДС
-    BW1 test_expression_cell_then_test_a4_w2 ; 1EBD УП1
+    BW1 check_expression_and_field ; 1EBD УП1
     SUB.H A5                  ; 1EBF −СА
     BW1 check_a4_for_missing_target ; 1EC0 УП1
     CALL use_low_index_digit  ; 1EC2 ПВ
@@ -253,7 +253,7 @@ compare_statement_flag:
 copy_a5_low_to_a4_high:
     ADD.L A5                  ; 1ED9 +МА
     ST.H A4                   ; 1EDA ↑СА
-    CALL fetch_statement_byte ; 1EDB ПВ
+    CALL dispatch_statement_byte ; 1EDB ПВ
 
 bias_display_operand:
     ADD BE                    ; 1EDD +В
@@ -276,7 +276,7 @@ bias_display_operand:
 reject_display_failure:
     CALL report_display_failure ; 1EF5 ПВ ?
 
-test_expression_cell_then_test_a4_w2:
+check_expression_and_field:
     CALL test_expression_cell ; 1EF7 ПВ
 
 check_a4_for_missing_target:

@@ -221,7 +221,7 @@
       "A5 ← ROM[$0300 + B4] with ACC zero. ПЕЧАТЬ uses offsets $66 through $6B."
     ],
     "037C": [
-      "process_code_1e",
+      "submit_editor_control",
       "observed",
       "Supply code $1E to the editor"
     ],
@@ -501,7 +501,7 @@
       "Enter the cursor offset ladder two steps before the sum"
     ],
     "0BC2": [
-      "bias_cursor_by_minus_one",
+      "retreat_program_cursor",
       "observed",
       "Subtract one from ACC before adding to the cursor"
     ],
@@ -561,7 +561,7 @@
       "Save A7 and BD at $35 and $36"
     ],
     "0E21": [
-      "dispatch_program_nibble",
+      "fetch_and_dispatch_program_byte",
       "observed",
       "Fetch the preceding program byte and dispatch on its high nibble"
     ],
@@ -636,7 +636,7 @@
       "Send the device number through XCHG and test the IO reply"
     ],
     "123C": [
-      "copy_b3_and_reset_index",
+      "prepare_second_group_copy",
       "observed",
       "Copy B3 into B2 and clear A1"
     ],
@@ -881,7 +881,7 @@
       "Check $60 before resuming the interpreter"
     ],
     "1527": [
-      "fetch_statement_byte",
+      "dispatch_statement_byte",
       "observed",
       "Fetch the preceding program byte for dispatch"
     ],
@@ -1126,7 +1126,7 @@
       "Mask B3 with $80 as at trainer $00D5"
     ],
     "1C1D": [
-      "begin_long_clear",
+      "select_long_digit_group",
       "observed",
       "Set A0 to $0F through the constant ladder"
     ],
@@ -1136,7 +1136,7 @@
       "Set A0 to $08"
     ],
     "1C20": [
-      "begin_digit_clear",
+      "select_first_digit_group",
       "observed",
       "Set A0 to $07"
     ],
@@ -1576,7 +1576,7 @@
       "Add selector thirteen on the COS probe"
     ],
     "2BFC": [
-      "test_b3_bit_six",
+      "test_translation_class_bit",
       "observed",
       "Return the bit selected by mask $40"
     ],
@@ -2213,7 +2213,7 @@
       "Select the page from ACC and invoke the arithmetic helper"
     ],
     "00CE": [
-      "begin_long_clear",
+      "select_long_digit_group",
       "observed",
       "Set A0 to $0F as at П7 $1C1D"
     ],
@@ -2223,7 +2223,7 @@
       "Set A0 to $08"
     ],
     "00D1": [
-      "begin_digit_clear",
+      "select_first_digit_group",
       "observed",
       "Set A0 to $07"
     ],
@@ -2818,7 +2818,7 @@
       "Select a pair by the high nibble and read its low byte"
     ],
     "2038": [
-      "add_low_digit",
+      "advance_pointer_by_digit",
       "observed",
       "Low nibble addition"
     ],
@@ -2828,7 +2828,7 @@
       "Packed selector $42 adds two to pointer four"
     ],
     "2049": [
-      "subtract_low_digit",
+      "retreat_pointer_by_digit",
       "observed",
       "Low nibble subtraction"
     ],
@@ -2938,7 +2938,7 @@
       "Switch banks to call $0D82 with the diagnostic code in ACC."
     ],
     "2152": [
-      "fetch_stack_pointer",
+      "pop_stack_byte",
       "observed",
       "Indirect fetch using $66"
     ],
@@ -2953,7 +2953,7 @@
       "Read two successive stack bytes into the pair at A1"
     ],
     "2187": [
-      "emit_character_across_banks",
+      "emit_encoded_byte",
       "observed",
       "Select the lower bank and output an encoded character"
     ],
@@ -3033,7 +3033,7 @@
       "Push the pair ending at $6B"
     ],
     "21EB": [
-      "append_byte_at_pointer_nine",
+      "append_translation_byte",
       "observed",
       "Write through pointer nine and check the new position"
     ],
@@ -3058,7 +3058,7 @@
       "Fetch the byte addressed by $6A"
     ],
     "2231": [
-      "load_bf_from_pointer_two",
+      "fetch_source_character",
       "observed",
       "Read pointer two into BF"
     ],
@@ -3193,7 +3193,7 @@
       "Select the next workspace handler on page $25"
     ],
     "237F": [
-      "advance_and_dispatch",
+      "advance_workspace_cursor",
       "observed",
       "Advance pointer one before dispatching to page $25"
     ],

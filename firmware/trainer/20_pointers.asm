@@ -7,6 +7,7 @@
 
 ; observed · Increment $6A:$6B
 ; Advance pointer two. Carry out of its low byte advances the page.
+; Contract · Advance pointer two at $6A:$6B. Carry into the page byte only when $6B wraps.
 advance_pointer_two:
     ADD [pointer_2_low]       ; 2000 +Я
     ADDK.ST 1                 ; 2002 +К↑
@@ -20,6 +21,7 @@ advance_pointer_two:
 
 ; observed · Increment $68:$69
 ; Advance pointer one. In translation this moves to the next grammar byte.
+; Contract · Advance pointer one at $68:$69. A wrap changes the page used by the translation reader.
 advance_pointer_one:
     ADD [pointer_1_low]       ; 200A +Я
     ADDK.ST 1                 ; 200C +К↑
@@ -32,28 +34,34 @@ advance_pointer_one:
     RET                       ; 2013 ВВ
 
 ; observed · Carry into the adjacent byte via A0
+; Contract · ACC identifies the low-byte cell on page zero. Increment it and propagate carry to the preceding cell.
 increment_pointer:
-    ST A0                     ; 2014 ↑А
+.scope
+.reg pair_cell, A0
+    ST pair_cell              ; 2014 ↑А
     PAGE                      ; 2015 УСМ
-    ADD [A0]                  ; 2016 +(А)
+    ADD [pair_cell]           ; 2016 +(А)
     ADDK.ST 1                 ; 2017 +К↑
     BW2 .carry                ; 2018 УП2
     RET                       ; 201A ВВ
 
 .carry:
-    ADD A0                    ; 201B +А
+    ADD pair_cell             ; 201B +А
     SUBK.ST 1                 ; 201C −К↑
-    ADD [A0]                  ; 201D +(А)
+    ADD [pair_cell]           ; 201D +(А)
     ADDK.ST 1                 ; 201E +К↑
     RET                       ; 201F ВВ
+.endscope
 
 ; observed · Increment the pair at $6E
+; Contract · Advance pointer four through the low-byte address at $6F. The shared helper uses A0.
 advance_pointer_four:
     ADDI pointer_4_low        ; 2020 +С
     CALL increment_pointer    ; 2022 ПВ
     RET                       ; 2024 ВВ
 
 ; observed · Increment the pair at $66
+; Contract · Advance the descending stack pointer after a read. Its low byte is at $67.
 advance_stack_pointer:
     ADDI pointer_0_low        ; 2025 +С
     CALL increment_pointer    ; 2027 ПВ
@@ -67,78 +75,94 @@ advance_pointer_two_twice:
 
 ; observed · Select a pair by the high nibble and read its low byte
 fetch_pointer_low:
-    ST A0                     ; 202F ↑А
-    ADD.H A0                  ; 2030 +СА
-    ADD.H A0                  ; 2031 +СА
+.scope
+.reg pointer_and_step, A0
+.reg pair_cell, A1
+    ST pointer_and_step       ; 202F ↑А
+    ADD.H pointer_and_step    ; 2030 +СА
+    ADD.H pointer_and_step    ; 2031 +СА
     ADDI pointer_0_low        ; 2032 +С
-    ST A1                     ; 2034 ↑А
+    ST pair_cell              ; 2034 ↑А
     PAGE                      ; 2035 УСМ
-    ADD [A1]                  ; 2036 +(А)
+    ADD [pair_cell]           ; 2036 +(А)
     RET                       ; 2037 ВВ
 
 ; observed · Low nibble addition
-add_low_digit:
+; Contract · ACC.H selects a pointer and ACC.L supplies the distance. Carry increments the adjacent high byte.
+advance_pointer_by_digit:
     CALL fetch_pointer_low    ; 2038 ПВ
-    ADD.L A0                  ; 203A +МА
-    ST [A1]                   ; 203B ↑(А)
+    ADD.L pointer_and_step    ; 203A +МА
+    ST [pair_cell]            ; 203B ↑(А)
     BW2 .carry                ; 203C УП2
     RET                       ; 203E ВВ
 
 .carry:
-    ADD A1                    ; 203F +А
+    ADD pair_cell             ; 203F +А
     SUBK.ST 1                 ; 2040 −К↑
-    ADD [A1]                  ; 2041 +(А)
+    ADD [pair_cell]           ; 2041 +(А)
     ADDK.ST 1                 ; 2042 +К↑
     RET                       ; 2043 ВВ
+.endscope
 
 ; observed · Packed selector $42 adds two to pointer four
 advance_pointer_four_by_two:
     ADDI $42                  ; 2044 +С
-    CALL add_low_digit        ; 2046 ПВ
+    CALL advance_pointer_by_digit ; 2046 ПВ
     RET                       ; 2048 ВВ
 
 ; observed · Low nibble subtraction
-subtract_low_digit:
+; Contract · ACC.H selects a pointer and ACC.L supplies the distance. Borrow decrements the adjacent high byte.
+retreat_pointer_by_digit:
+.scope
+.reg pointer_and_step, A0
+.reg pair_cell, A1
     CALL fetch_pointer_low    ; 2049 ПВ
-    SUB.L A0                  ; 204B −МА
-    ST [A1]                   ; 204C ↑(А)
+    SUB.L pointer_and_step    ; 204B −МА
+    ST [pair_cell]            ; 204C ↑(А)
     BW2 .done                 ; 204D УП2
-    ADD A1                    ; 204F +А
+    ADD pair_cell             ; 204F +А
     SUBK.ST 1                 ; 2050 −К↑
-    ADD [A1]                  ; 2051 +(А)
+    ADD [pair_cell]           ; 2051 +(А)
     SUBK.ST 1                 ; 2052 −К↑
 
 .done:
     RET                       ; 2053 ВВ
+.endscope
 
 ; observed · Packed selector $32 subtracts two from pointer three
 retreat_pointer_three_by_two:
     ADDI $32                  ; 2054 +С
-    CALL subtract_low_digit   ; 2056 ПВ
+    CALL retreat_pointer_by_digit ; 2056 ПВ
     RET                       ; 2058 ВВ
 
 ; observed · Borrow across bytes via A0
+; Contract · ACC identifies the low-byte cell. Decrement it and propagate borrow to the preceding cell on page zero.
 decrement_pointer:
-    ST A0                     ; 2059 ↑А
+.scope
+.reg pair_cell, A0
+    ST pair_cell              ; 2059 ↑А
     PAGE                      ; 205A УСМ
-    ADD [A0]                  ; 205B +(А)
+    ADD [pair_cell]           ; 205B +(А)
     SUBK.ST 1                 ; 205C −К↑
     BW2 .done                 ; 205D УП2
-    ADD A0                    ; 205F +А
+    ADD pair_cell             ; 205F +А
     SUBK.ST 1                 ; 2060 −К↑
-    ADD [A0]                  ; 2061 +(А)
+    ADD [pair_cell]           ; 2061 +(А)
     SUBK.ST 1                 ; 2062 −К↑
 
 .done:
     RET                       ; 2063 ВВ
+.endscope
 
 ; observed · Decrement $66:$67
+; Contract · Retreat pointer zero at $66:$67 to reserve the next stack byte.
 retreat_stack_pointer:
     ADDI pointer_0_low        ; 2064 +С
     CALL decrement_pointer    ; 2066 ПВ
     RET                       ; 2068 ВВ
 
 ; observed · Decrement the pair at $6A
+; Contract · Decrement pointer two through its low byte at $6B. Borrow propagates to $6A.
 retreat_pointer_two:
     ADDI pointer_2_low        ; 2069 +С
     CALL decrement_pointer    ; 206B ПВ
@@ -171,6 +195,7 @@ compare_pointed_bytes:
     RET                       ; 2081 ВВ
 
 ; observed · Check high bytes before comparing low bytes
+; Contract · Compare the two selected pointer pages before testing the offsets. W1 selects the equal-page path.
 compare_pointer_order:
     CALL compare_pointer_high ; 2082 ПВ
     BW1 .compare_low_bytes    ; 2084 УП1
@@ -195,6 +220,7 @@ compare_pointer_order:
     RET                       ; 2095 ВВ
 
 ; observed · Test low bytes only when the high bytes match
+; Contract · Compare the selected high bytes first. Only equal pages need a low-byte comparison.
 compare_pointer_equality:
     CALL compare_pointer_high ; 2096 ПВ
     BW1 .compare_low_bytes    ; 2098 УП1
@@ -229,6 +255,7 @@ copy_pointer_two_to_four:
     RET                       ; 20B1 ВВ
 
 ; observed · Use packed source and destination $38
+; Contract · Packed selector $38 copies the two bytes of pointer three to pointer eight.
 copy_pointer_three_to_eight:
     ADDI (3 << 4) | 8         ; 20B2 +С
     CALL copy_pointer         ; 20B4 ПВ
@@ -255,6 +282,7 @@ push_byte:
     CALL report_pointer_limit ; 20C8 ПВ ?
 
 ; observed · Subtract the digit base after comparing with $39
+; Contract · Preserve the character in B0 and compare it with the code for nine before converting the digit.
 decode_digit:
     ST B0                     ; 20CA ↑В
     ADDI $39                  ; 20CB +С
@@ -292,6 +320,7 @@ classify_letter_or_digit:
     RET                       ; 20EC ВВ
 
 ; inferred · Load error selector eleven and transfer to the lower bank
+; Contract · Select diagnostic token $0B through the opposite bank and inspect interpreter_state on return.
 report_pointer_limit:
     ADDI $0B                  ; 20ED +С
     BANK                      ; 20EF УСП
@@ -382,6 +411,7 @@ set_pointer_flag:
     RET                       ; 2147 ВВ
 
 ; inferred · Preserve ACC while enabling editor_switch, then use the cross-bank diagnostic entry.
+; Contract · Save the diagnostic in B0 and enable editor_switch before calling the reporter across banks.
 report_with_editor_switch:
     ST B0                     ; 2148 ↑В
     ADDK 1                    ; 2149 +К
@@ -395,7 +425,8 @@ report_diagnostic_across_banks:
     JMP set_pointer_flag      ; 2150 БП
 
 ; observed · Indirect fetch using $66
-fetch_stack_pointer:
+; Contract · Read through pointer zero into B0 and advance the stack. The caller receives the popped byte in ACC.
+pop_stack_byte:
     ADDI pointer_0_high       ; 2152 +С
     CALL read_pointed_byte    ; 2154 ПВ
     ST B0                     ; 2156 ↑В
@@ -404,23 +435,28 @@ fetch_stack_pointer:
     RET                       ; 215A ВВ
 
 ; observed · Push two adjacent bytes through descending pointer zero
+; Contract · ACC supplies a pair address in page zero. Retreat the stack for each byte and check the pointer limit.
 push_pair:
-    ST A2                     ; 215B ↑А
+.scope
+.reg source_cell, A2
+.reg stack_byte, B0
+    ST source_cell            ; 215B ↑А
     CALL retreat_stack_pointer ; 215C ПВ
-    ADD [A2]                  ; 215E +(А)
-    ST B0                     ; 215F ↑В
+    ADD [source_cell]         ; 215E +(А)
+    ST stack_byte             ; 215F ↑В
     ADDI pointer_0_high       ; 2160 +С
     CALL write_pointed_byte   ; 2162 ПВ
     CALL retreat_stack_pointer ; 2164 ПВ
     CALL compare_pointers     ; 2166 ПВ
     BW2 .resume_report_pointer_limit ; 2168 УП2
-    ADD A2                    ; 216A +А
+    ADD source_cell           ; 216A +А
     SUBK.ST 1                 ; 216B −К↑
-    ADD [A2]                  ; 216C +(А)
-    ST B0                     ; 216D ↑В
+    ADD [source_cell]         ; 216C +(А)
+    ST stack_byte             ; 216D ↑В
     ADDI pointer_0_high       ; 216E +С
     CALL write_pointed_byte   ; 2170 ПВ
     RET                       ; 2172 ВВ
+.endscope
 
 .resume_report_pointer_limit:
     CALL report_pointer_limit ; 2173 ПВ ?
@@ -428,21 +464,25 @@ push_pair:
 ; observed · Read two successive stack bytes into the pair at A1
 ; ACC supplies the destination offset. Read two consecutive bytes and advance pointer zero twice.
 pop_pair:
-    ST A1                     ; 2175 ↑А
+.scope
+.reg target_cell, A1
+    ST target_cell            ; 2175 ↑А
     ADDI pointer_0_high       ; 2176 +С
     CALL read_pointed_byte    ; 2178 ПВ
-    ST [A1]                   ; 217A ↑(А)
+    ST [target_cell]          ; 217A ↑(А)
     CALL advance_stack_pointer ; 217B ПВ
-    ADD A1                    ; 217D +А
+    ADD target_cell           ; 217D +А
     ADDK.ST 1                 ; 217E +К↑
     ADDI pointer_0_high       ; 217F +С
     CALL read_pointed_byte    ; 2181 ПВ
-    ST [A1]                   ; 2183 ↑(А)
+    ST [target_cell]          ; 2183 ↑(А)
     CALL advance_stack_pointer ; 2184 ПВ
     RET                       ; 2186 ВВ
+.endscope
 
 ; observed · Select the lower bank and output an encoded character
-emit_character_across_banks:
+; Contract · Switch banks to the token and character output routine at $0CAE. ACC supplies the encoded byte.
+emit_encoded_byte:
     BANK                      ; 2187 УСП
     CALL emit_encoded_character ; 2188 ПВ
     RET                       ; 218A ВВ
@@ -476,6 +516,7 @@ write_bf_at_pointer_nine:
     RET                       ; 21A3 ВВ
 
 ; observed · Test both bytes of the pair addressed by ACC
+; Contract · ACC supplies the first byte address on page zero. Test the second byte only if the first is zero.
 test_pair_zero:
     ST A0                     ; 21A4 ↑А
     PAGE                      ; 21A5 УСМ
@@ -492,6 +533,7 @@ test_pair_zero:
     RET                       ; 21B0 ВВ
 
 ; observed · Advance pointer one, fetch via the lower bank and save at $47
+; Contract · Advance pointer one, read a translation byte across banks and save it in current_byte.
 translate_next_byte:
     CALL advance_pointer_one  ; 21B1 ПВ
     BANK                      ; 21B3 УСП
@@ -499,7 +541,7 @@ translate_next_byte:
     ST [current_byte]         ; 21B6 ↑Я
     RET                       ; 21B8 ВВ
 
-pointers_editor_store_workspace_mode:
+reset_editor_across_banks:
     BANK                      ; 21B9 УСП
     CALL initialize_editor_state ; 21BA ПВ
     RET                       ; 21BC ВВ
@@ -524,12 +566,14 @@ pop_pointer_seven:
     RET                       ; 21CC ВВ
 
 ; observed · Push the byte held at $47
+; Contract · Push current_byte through the shared descending stack helper. The source cell is unchanged.
 push_current_byte:
     ADD [current_byte]        ; 21CD +Я
     CALL push_byte            ; 21CF ПВ
     RET                       ; 21D1 ВВ
 
 ; observed · Pop into $6E and $6F
+; Contract · Pop the two bytes of pointer four into the pair beginning at $6E.
 pop_pointer_four:
     ADDI pointer_4_high       ; 21D2 +С
     CALL pop_pair             ; 21D4 ПВ
@@ -560,7 +604,8 @@ push_pointer_two:
     RET                       ; 21EA ВВ
 
 ; observed · Write through pointer nine and check the new position
-append_byte_at_pointer_nine:
+; Contract · Stage ACC in B0, store through pointer nine and advance that pointer after the write.
+append_translation_byte:
     ST B0                     ; 21EB ↑В
     ADDI pointer_9_high       ; 21EC +С
     CALL write_pointed_byte   ; 21EE ПВ
@@ -614,6 +659,7 @@ read_pair_backwards:
     RET                       ; 2226 ВВ
 
 ; observed · Fetch the byte addressed by $6E
+; Contract · Select the pointer pair beginning at $6E and return the addressed byte in ACC.
 read_pointer_four:
     ADDI pointer_4_high       ; 2227 +С
     CALL read_pointed_byte    ; 2229 ПВ
@@ -626,7 +672,8 @@ read_pointer_two:
     RET                       ; 2230 ВВ
 
 ; observed · Read pointer two into BF
-load_bf_from_pointer_two:
+; Contract · Read through pointer two and save the byte in BF. This entry does not advance the pointer.
+fetch_source_character:
     CALL read_pointer_two     ; 2231 ПВ
     ST BF                     ; 2233 ↑В
     RET                       ; 2234 ВВ
@@ -640,16 +687,22 @@ load_bf_from_pointer_four:
     .byte $38                 ; 223A unclassified
 
 ; observed · Store B0 through [A7]
+; Contract · ACC supplies a pointer address. Store B0 through the resolved page and A7, then restore page zero.
 write_pointed_byte:
+.scope
+.reg output_byte, B0
+.reg target_offset, A7
     CALL resolve_pointer      ; 223B ПВ
     PAGE                      ; 223D УСМ
-    ADD B0                    ; 223E +В
-    ST [A7]                   ; 223F ↑(А)
+    ADD output_byte           ; 223E +В
+    ST [target_offset]        ; 223F ↑(А)
     PAGE                      ; 2240 УСМ
+.endscope
     RET                       ; 2241 ВВ
     .byte $38, $38            ; 2242 unclassified
 
 ; observed · Write two adjacent bytes through pointer three
+; Contract · ACC selects a page-zero source pair. Copy its bytes through pointer three in sequence.
 append_pair:
     ST A1                     ; 2244 ↑А
     PAGE                      ; 2245 УСМ
@@ -663,6 +716,7 @@ append_pair:
     ADD [A1]                  ; 2250 +(А)
 
 ; observed · Write B0 through pointer three and check the new position
+; Contract · Stage ACC in B0, write it through pointer three and advance the destination.
 append_byte:
     ST B0                     ; 2251 ↑В
     ADDI pointer_3_high       ; 2252 +С
@@ -681,17 +735,17 @@ append_pair_at_pointer_nine:
     ST A2                     ; 2260 ↑А
     PAGE                      ; 2261 УСМ
     ADD [A2]                  ; 2262 +(А)
-    CALL append_byte_at_pointer_nine ; 2263 ПВ
+    CALL append_translation_byte ; 2263 ПВ
     ADD A2                    ; 2265 +А
     ADDK.ST 1                 ; 2266 +К↑
     ADD [A2]                  ; 2267 +(А)
-    CALL append_byte_at_pointer_nine ; 2268 ПВ
+    CALL append_translation_byte ; 2268 ПВ
     RET                       ; 226A ВВ
 
 ; observed · Packed selector $35 subtracts five
 retreat_pointer_three_by_five:
     ADDI $35                  ; 226B +С
-    CALL subtract_low_digit   ; 226D ПВ
+    CALL retreat_pointer_by_digit ; 226D ПВ
     RET                       ; 226F ВВ
 
 ; Observed from $2DA6. See f-diagnostic-3.
@@ -746,6 +800,7 @@ set_pointer_four:
     RET                       ; 229B ВВ
 
 ; observed · Write ACC through pointer four
+; Contract · Write ACC through pointer four using B0 as the data register. Leave the pointer in place.
 write_pointer_four:
     ST B0                     ; 229C ↑В
     ADDI pointer_4_high       ; 229D +С
@@ -753,7 +808,7 @@ write_pointer_four:
     RET                       ; 22A1 ВВ
 
 begin_emit_character_across_banks:
-    CALL emit_character_across_banks ; 22A2 ПВ
+    CALL emit_encoded_byte    ; 22A2 ПВ
     ADDI pointer_15_low       ; 22A4 +С
     CALL increment_pointer    ; 22A6 ПВ
     ADDI $F6                  ; 22A8 +С
@@ -769,12 +824,14 @@ save_workspace_pointer:
     .byte $38                 ; 22B2 unclassified
 
 ; observed · Return bit seven from $44
+; Contract · With ACC zero, mask control_flags to bit seven. W1 reports a clear bit.
 test_control_bit_seven:
     ADD [control_flags]       ; 22B3 +Я
     ANDI sign_bit             ; 22B5 ∧
     RET                       ; 22B7 ВВ
 
 ; observed · Return bit five from $44
+; Contract · With ACC zero, mask control_flags to bit five. W1 reports a clear bit.
 test_control_bit_five:
     ADD [control_flags]       ; 22B8 +Я
     ANDI $20                  ; 22BA ∧
@@ -787,6 +844,7 @@ test_control_bit_six:
     RET                       ; 22C1 ВВ
 
 ; observed · Return bit four from $44
+; Contract · With ACC zero, test bit four of control_flags. The power routine uses it to select real arithmetic.
 test_control_bit_four:
     ADD [control_flags]       ; 22C2 +Я
     ANDI $10                  ; 22C4 ∧

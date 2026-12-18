@@ -74,10 +74,20 @@ load_grammar_position:
     .byte $0F, $0F, $2E, $80, $2A, $CF, $53, $B0 ; 2518 lookup
     .byte $84, $45, $D4, $28, $86, $7A, $48, $80 ; 2520 lookup
     .byte $3F, $B0, $C1, $05, $0F, $2B, $CF, $76 ; 2528 lookup
-    .byte $07, $0E, $69, $2B, $80, $14, $AC, $07 ; 2530 lookup
-    .byte $0E, $69, $2D, $80, $15, $AB, $07, $0E ; 2538 lookup
-    .byte $69, $2A, $80, $16, $AA, $07, $0E, $69 ; 2540 lookup
-    .byte $2F, $80, $17, $A9, $06, $14, $07, $5E ; 2548 lookup
+; Infix operators · $25FD reads the spelling at +3 and reaches the token at +5 on a match.
+; In the grouped probes $2C2B writes the token to $0FFB. The last field's role is open.
+.scope
+.equ record_size, 7
+.equ plus_token, $14
+.equ minus_token, $15
+.equ times_token, $16
+.equ divide_token, $17
+    .byte record_size, $0E, $69, $2B, $80, plus_token, $AC ; 2530 lookup +
+    .byte record_size, $0E, $69, $2D, $80, minus_token, $AB ; 2537 lookup -
+    .byte record_size, $0E, $69, $2A, $80, times_token, $AA ; 253E lookup *
+    .byte record_size, $0E, $69, $2F, $80, divide_token, $A9 ; 2545 lookup /
+.endscope
+    .byte $06, $14, $07, $5E ; 254C lookup
     .byte $80, $18, $C1, $07, $0F, $53, $CF, $E7 ; 2550 lookup
     .byte $84, $83, $C1, $84, $2B, $80, $14, $84 ; 2558 lookup
     .byte $2D, $80, $15       ; 2560 lookup
@@ -351,7 +361,7 @@ grammar_subtract_1:
     ADD A7                    ; 28F0 +А
     SUB A2                    ; 28F1 −А
     ST A2                     ; 28F2 ↑А
-    CALL save_a0_then_add_expression_cell ; 28F3 ПВ
+    CALL prepare_transfer_fields ; 28F3 ПВ
     RET                       ; 28F5 ВВ
 
 begin_read_workspace_byte:

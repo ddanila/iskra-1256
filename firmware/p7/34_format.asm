@@ -28,7 +28,8 @@ restore_translation_registers:
 format_print:
     CALL prepare_scientific_output ; 3416 ПВ
 
-format_previous_byte_across_banks:
+; Contract · Fetch the preceding byte across banks and use A5.H to select the page $34 formatter.
+dispatch_format_byte:
     CALL previous_byte_across_banks ; 3418 ПВ
 
 dispatch_by_a5_high:
@@ -39,7 +40,7 @@ dispatch_by_a5_high:
     .byte lo(begin_test_a5_low_against_0a) ; 341F dispatch offset
     .byte lo(test_a5_low_against_02) ; 3420 dispatch offset
     .byte lo(fetch_low_nibble) ; 3421 dispatch offset
-    .byte lo(format_previous_byte_across_banks) ; 3422 possible offset for $341B
+    .byte lo(dispatch_format_byte) ; 3422 possible offset for $341B
     .byte lo(decode_format_index) ; 3423 dispatch offset
     .byte lo(decode_format_index) ; 3424 dispatch offset
     .byte lo(decode_format_index) ; 3425 dispatch offset
@@ -107,12 +108,12 @@ fetch_low_nibble:
     SUB A5                    ; 3465 −А
     SUB A1                    ; 3466 −А
     ST A0                     ; 3467 ↑А
-    BW2 format_previous_byte_across_banks ; 3468 УП2
+    BW2 dispatch_format_byte  ; 3468 УП2
     ADD [output_setting]      ; 346A +Я
     SUB A5                    ; 346C −А
     BW2 .retreat_and_pad      ; 346D УП2
     CALL store_workspace_control ; 346F ПВ ?
-    JMP format_previous_byte_across_banks ; 3471 БП ?
+    JMP dispatch_format_byte  ; 3471 БП ?
 
 .retreat_and_pad:
     SUB A0                    ; 3473 −А
@@ -124,7 +125,7 @@ fetch_low_nibble:
     ADD A0                    ; 3479 +А
     SUBK.ST 1                 ; 347A −К↑
     BW2 .pad_with_spaces      ; 347B УП2
-    JMP format_previous_byte_across_banks ; 347D БП
+    JMP dispatch_format_byte  ; 347D БП
 
 .prepare_math_copy:
     CALL prepare_math_copy    ; 347F ПВ
@@ -268,7 +269,7 @@ decrement_format_field:
 test_a5_low_against_0a:
     ADD.L A5                  ; 351F +МА
     XORI $0A                  ; 3520 ДС
-    BW1 format_resume_previous_byte_across_banks ; 3522 УП1
+    BW1 read_reverse_format_index ; 3522 УП1
     BANK                      ; 3524 УСП
     CALL decode_string_index  ; 3525 ПВ
 
@@ -297,7 +298,7 @@ test_program_marker:
     SUBK.ST 1                 ; 3540 −К↑
     JMP .copy_field_byte      ; 3541 БП
 
-format_resume_previous_byte_across_banks:
+read_reverse_format_index:
     CALL previous_byte_across_banks ; 3543 ПВ
     SUBK 1                    ; 3545 −К
     SUB.L A5                  ; 3546 −МА
@@ -359,8 +360,8 @@ initialize_field_padding:
 fetch_previous_format_byte:
     CALL previous_byte_across_banks ; 3582 ПВ ?
 
-repeat_format_previous_byte_across_banks:
-    CALL format_previous_byte_across_banks ; 3584 ПВ ?
+decode_next_format_field:
+    CALL dispatch_format_byte ; 3584 ПВ ?
 
 store_format_field:
     ST [format_field]         ; 3586 ↑Я
@@ -390,7 +391,7 @@ store_format_field:
 .check_field_count:
     SUB BF                    ; 35A3 −В
     BW2 .check_field_width    ; 35A4 УП2
-    CALL test_b3_bit_six      ; 35A6 ПВ
+    CALL test_translation_class_bit ; 35A6 ПВ
     BW1 .check_remaining_width ; 35A8 УП1
     ADD B4                    ; 35AA +В
     SUBK 1                    ; 35AB −К
@@ -399,8 +400,8 @@ store_format_field:
 
 .check_field_width:
     SUB A4                    ; 35B0 −А ?
-    BW2 repeat_format_previous_byte_across_banks ; 35B1 УП2 ?
-    CALL test_b3_bit_six      ; 35B3 ПВ ?
+    BW2 decode_next_format_field ; 35B1 УП2 ?
+    CALL test_translation_class_bit ; 35B3 ПВ ?
     BW1 .compare_width        ; 35B5 УП1 ?
     SUB BF                    ; 35B7 −В ?
     BW2 .reduce_field_width   ; 35B8 УП2 ?
@@ -435,7 +436,7 @@ store_format_field:
 .save_field_width:
     ST B5                     ; 35D3 ↑В
     CALL translation_store_high_a4 ; 35D4 ПВ
-    CALL format_previous_byte_across_banks ; 35D6 ПВ
+    CALL dispatch_format_byte ; 35D6 ПВ
 
 .check_remaining_width:
     SUB B4                    ; 35D8 −В
@@ -463,11 +464,11 @@ store_format_field:
 
 .commit_format:
     CALL store_format_and_adjust_b2 ; 35F2 ПВ
-    CALL format_previous_byte_across_banks ; 35F4 ПВ
+    CALL dispatch_format_byte ; 35F4 ПВ
 
 .check_width:
     SUB A4                    ; 35F6 −А ?
-    BW2 repeat_format_previous_byte_across_banks ; 35F7 УП2 ?
+    BW2 decode_next_format_field ; 35F7 УП2 ?
 
 .combine_widths:
     ADD B2                    ; 35F9 +В

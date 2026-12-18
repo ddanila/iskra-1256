@@ -16,7 +16,7 @@ dispatch_to_page_39:
 
 add_low_digit_with_33:
     ADDI $33                  ; 3D0A +С
-    CALL add_low_digit        ; 3D0C ПВ
+    CALL advance_pointer_by_digit ; 3D0C ПВ
     ADDK 1                    ; 3D0E +К
     ST [expression_flags]     ; 3D0F ↑Я
     ADDI $6A                  ; 3D11 +С
@@ -41,7 +41,7 @@ repeat_st_expression_flags:
     ADDI $20                  ; 3D24 +С
     ST [expression_bit_five]  ; 3D26 ↑Я
 
-translator_dispatch_page_39:
+route_translation_precedence:
     DISPATCH $39              ; 3D28 ПК
     .byte lo(compare_operator_precedence) ; 3D2A dispatch offset
 
@@ -74,7 +74,7 @@ repeat_st_runtime_mode:
     ADD [execution_code]      ; 3D4E +Я
     XORI $96                  ; 3D50 ДС
     BW1 dispatch_to_page_39   ; 3D52 УП1
-    JMP translator_dispatch_page_39 ; 3D54 БП
+    JMP route_translation_precedence ; 3D54 БП
 
 begin_runtime_mode_high:
     CALL set_runtime_mode_high ; 3D56 ПВ
@@ -131,11 +131,11 @@ dispatch_to_page_37:
 
 translator_multiply_path:
     CALL multiply_path        ; 3D93 ПВ
-    JMP translator_dispatch_page_39 ; 3D95 БП
+    JMP route_translation_precedence ; 3D95 БП
 
 translator_arithmetic_common:
     CALL arithmetic_common    ; 3D97 ПВ
-    JMP translator_dispatch_page_39 ; 3D99 БП
+    JMP route_translation_precedence ; 3D99 БП
 
 check_translation_bound:
     CALL check_digit_bound_with_50 ; 3D9B ПВ
@@ -156,20 +156,20 @@ check_extended_digit_bound:
 route_by_digit_bound:
     CALL check_digit_bound_with_60 ; 3DA9 ПВ
 
-repeat_bw1_load_1_into_expression_flags:
+choose_expression_flag:
     BW1 set_expression_flags  ; 3DAB УП1
     JMP repeat_st_expression_flags ; 3DAD БП
 
 ; observed · Save the operand sign and resume at $3D28
 save_sign_and_resume_translation:
     CALL save_operand_sign    ; 3DAF ПВ
-    JMP translator_dispatch_page_39 ; 3DB1 БП
+    JMP route_translation_precedence ; 3DB1 БП
 
 ; observed · Read the preceding field and adjust it before resuming translation
 read_field_and_adjust:
     CALL begin_read_previous_into_field ; 3DB3 ПВ
     CALL check_arithmetic_exponent ; 3DB5 ПВ
-    JMP translator_dispatch_page_39 ; 3DB7 БП
+    JMP route_translation_precedence ; 3DB7 БП
 
 test_expression_mode_one:
     ADD [expression_mode]     ; 3DB9 +Я
@@ -193,7 +193,7 @@ fetch_before_parity_test:
 isolate_expression_parity:
     ADD [expression_flags]    ; 3DCB +Я
     ANDI $01                  ; 3DCD ∧
-    JMP repeat_bw1_load_1_into_expression_flags ; 3DCF БП
+    JMP choose_expression_flag ; 3DCF БП
 
 ; Observed from $39E4. See a-impl-0.
 test_previous_flag_one:
@@ -212,7 +212,7 @@ compare_previous_flag:
 check_expression_flag_one:
     ADD [expression_flags]    ; 3DE0 +Я
     SUBK 1                    ; 3DE2 −К
-    JMP repeat_bw1_load_1_into_expression_flags ; 3DE3 БП
+    JMP choose_expression_flag ; 3DE3 БП
 
 ; Observed from $39E4. See a-and-0.
 route_previous_flag:
@@ -235,7 +235,7 @@ route_translation_result:
 read_flags_and_add_forty:
     CALL begin_read_previous_into_flags ; 3DF1 ПВ
     CALL check_digit_bound_with_40 ; 3DF3 ПВ
-    JMP repeat_bw1_load_1_into_expression_flags ; 3DF5 БП
+    JMP choose_expression_flag ; 3DF5 БП
 
 dispatch_to_page_3b:
     DISPATCH $3B              ; 3DF7 ПК
@@ -245,7 +245,7 @@ dispatch_to_page_3b:
 read_flags_and_add_sixteen:
     CALL begin_read_previous_into_flags ; 3DFA ПВ
     CALL check_digit_bound_with_50 ; 3DFC ПВ
-    JMP repeat_bw1_load_1_into_expression_flags ; 3DFE БП
+    JMP choose_expression_flag ; 3DFE БП
 
 ; Focus · Size calculation · Include the high byte when adjusting a pointer.
 .org $3E00
@@ -563,7 +563,7 @@ begin_copy_pointer_three_to_eight:
     CALL copy_first_digit_group ; 3F43 ПВ
     ADD [expression_state]    ; 3F45 +Я
     SUBK 1                    ; 3F47 −К
-    BW2 resume_dispatch_page_39 ; 3F48 УП2
+    BW2 route_translated_selector ; 3F48 УП2
     DISPATCH $3C              ; 3F4A ПК
     .byte lo(fetch_pair_66_into_control_flags) ; 3F4C dispatch offset
 
@@ -598,7 +598,7 @@ pop_stack_pointer:
     ST [size_high]            ; 3F75 ↑Я
     ST [size_low]             ; 3F77 ↑Я
 
-resume_dispatch_page_39:
+route_translated_selector:
     DISPATCH $39              ; 3F79 ПК
     .byte lo(dispatch_expression_selector) ; 3F7B dispatch offset
 
@@ -660,7 +660,7 @@ check_mode_and_copy_pointer:
 
 append_translation_marker:
     ADDI $8A                  ; 3FBB +С
-    CALL append_byte_at_pointer_nine ; 3FBD ПВ
+    CALL append_translation_byte ; 3FBD ПВ
     RET                       ; 3FBF ВВ
 
 begin_precision_test:
@@ -684,7 +684,7 @@ copy_pointer_with_e3:
     XORI $06                  ; 3FD4 ДС
     BNW1 .compare_pointer_bounds ; 3FD6 УП0
     ADDI $33                  ; 3FD8 +С
-    CALL add_low_digit        ; 3FDA ПВ
+    CALL advance_pointer_by_digit ; 3FDA ПВ
     JMP .compare_pointer_bounds ; 3FDC БП
 
 ; Observed from $3D1D, $3DA9. See a-eq-0.

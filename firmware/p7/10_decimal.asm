@@ -28,7 +28,7 @@ divide_path:
     ADD B2                    ; 1010 +В
     SUB B3                    ; 1011 −В
     ST B2                     ; 1012 ↑В
-    CALL begin_long_clear     ; 1013 ПВ
+    CALL select_long_digit_group ; 1013 ПВ
     SUB [A0]                  ; 1015 −(А)
     BW2 reject_zero_divisor   ; 1016 УП2
     CALL prepare_bcd_subtraction ; 1018 ПВ
@@ -50,7 +50,7 @@ divide_path:
     CALL start_backward_nibble_shift ; 102E ПВ
 
 .begin_digit_clear_into_a1:
-    CALL begin_digit_clear    ; 1030 ПВ
+    CALL select_first_digit_group ; 1030 ПВ
     ST A1                     ; 1032 ↑А
     ADD A0                    ; 1033 +А
     ADD A0                    ; 1034 +А
@@ -86,7 +86,7 @@ divide_path:
 
 ; observed · Select A0 and fill the group before adjusting A3
 initialize_long_digits:
-    CALL begin_long_clear     ; 1055 ПВ
+    CALL select_long_digit_group ; 1055 ПВ
     CALL seed_leading_one     ; 1057 ПВ
     ST B3                     ; 1059 ↑В
     ADD A3                    ; 105A +А
@@ -137,7 +137,7 @@ decimal_sequence:
     JMP .store_high_quotient_digit ; 1090 БП
 
 .begin_digit_clear:
-    CALL begin_digit_clear    ; 1092 ПВ ?
+    CALL select_first_digit_group ; 1092 ПВ ?
     CALL fill_digit_group     ; 1094 ПВ ?
     ADD B2                    ; 1096 +В ?
 
@@ -387,7 +387,7 @@ begin_extract_sign:
     RET                       ; 117D ВВ
 
 .begin_digit_clear:
-    CALL begin_digit_clear    ; 117E ПВ
+    CALL select_first_digit_group ; 117E ПВ
     ORI $0F                   ; 1180 ∨
     ST A1                     ; 1182 ↑А
 
@@ -435,6 +435,7 @@ finish_decimal_store_a0:
     RET                       ; 11A9 ВВ
 
 ; observed · Send the device number through XCHG and test the IO reply
+; Contract · Exchange the device selector and sample the I/O reply in A3.L. Reject a missing device.
 select_io_device:
     XCHG                      ; 11AA Обмен
     ST.L A3                   ; 11AB ↑МА
@@ -590,7 +591,8 @@ check_transfer_mode:
     BNW1 finish_decimal_transfer ; 123A УП0
 
 ; observed · Copy B3 into B2 and clear A1
-copy_b3_and_reset_index:
+; Contract · Copy B3 into B2, clear A1 and fall through to the transfer from offset eight.
+prepare_second_group_copy:
     ADD B3                    ; 123C +В
     ST B2                     ; 123D ↑В
     ST A1                     ; 123E ↑А
@@ -635,6 +637,7 @@ finish_decimal_transfer:
     RET                       ; 125B ВВ
 
 ; observed · Call $1E49 then $0809
+; Contract · Select the output path for the current character and decrement the output count once.
 emit_character:
     CALL choose_output        ; 125C ПВ
     CALL decrement_output_count ; 125E ПВ
@@ -678,7 +681,8 @@ last_display_column:
 .done:
     RET                       ; 1286 ВВ
 
-decimal_previous_program_byte:
+; Contract · Read the preceding program byte and use A5.H to select a page $12 decimal handler.
+dispatch_decimal_byte:
     CALL previous_program_byte ; 1287 ПВ
     ADD.H A5                  ; 1289 +СА
     DISPATCH $12              ; 128A ПК
@@ -687,11 +691,11 @@ decimal_previous_program_byte:
     .byte lo(skip_byte_before_decimal) ; 128E dispatch offset
     .byte lo(compare_a5_with_32_and_test_w1) ; 128F dispatch offset
     .byte lo(skip_pair_before_decimal) ; 1290 dispatch offset
-    .byte lo(decimal_previous_program_byte) ; 1291 possible offset for $128A
-    .byte lo(decimal_previous_program_byte) ; 1292 dispatch offset
-    .byte lo(decimal_previous_program_byte) ; 1293 dispatch offset
-    .byte lo(decimal_previous_program_byte) ; 1294 dispatch offset
-    .byte lo(decimal_previous_program_byte) ; 1295 dispatch offset
+    .byte lo(dispatch_decimal_byte) ; 1291 possible offset for $128A
+    .byte lo(dispatch_decimal_byte) ; 1292 dispatch offset
+    .byte lo(dispatch_decimal_byte) ; 1293 dispatch offset
+    .byte lo(dispatch_decimal_byte) ; 1294 dispatch offset
+    .byte lo(dispatch_decimal_byte) ; 1295 dispatch offset
 
 compare_a5_with_16:
     ADD A5                    ; 1296 +А
@@ -701,35 +705,35 @@ compare_a5_with_16:
     ADDI $F4                  ; 129C +С
     DISPATCH $12              ; 129E ПК
     .byte lo(return_to_caller) ; 12A0 dispatch offset
-    .byte lo(match_previous_separator_and_test_w1) ; 12A1 dispatch offset
-    .byte lo(decimal_previous_program_byte) ; 12A2 possible offset for $129E
+    .byte lo(scan_decimal_separators) ; 12A1 dispatch offset
+    .byte lo(dispatch_decimal_byte) ; 12A2 possible offset for $129E
     .byte lo(adjust_cursor_before_decimal) ; 12A3 dispatch offset
 
-match_previous_separator_and_test_w1:
+scan_decimal_separators:
     CALL match_previous_separator ; 12A4 ПВ
-    BW1 decimal_previous_program_byte ; 12A6 УП1
-    JMP match_previous_separator_and_test_w1 ; 12A8 БП
+    BW1 dispatch_decimal_byte ; 12A6 УП1
+    JMP scan_decimal_separators ; 12A8 БП
 
 ; Dispatch $128A index $02
 skip_byte_before_decimal:
-    CALL bias_cursor_by_minus_one ; 12AA ПВ
-    JMP decimal_previous_program_byte ; 12AC БП
+    CALL retreat_program_cursor ; 12AA ПВ
+    JMP dispatch_decimal_byte ; 12AC БП
 
 compare_a5_with_32_and_test_w1:
     CALL compare_a5_with_32   ; 12AE ПВ
     BW1 adjust_cursor_before_decimal ; 12B0 УП1
     CALL subtract_4_via_ladder ; 12B2 ПВ
-    JMP decimal_previous_program_byte ; 12B4 БП
+    JMP dispatch_decimal_byte ; 12B4 БП
 
 ; Dispatch $129E index $03
 adjust_cursor_before_decimal:
     CALL retreat_by_program_byte ; 12B6 ПВ
-    JMP decimal_previous_program_byte ; 12B8 БП
+    JMP dispatch_decimal_byte ; 12B8 БП
 
 ; Dispatch $128A index $04
 skip_pair_before_decimal:
     CALL retreat_cursor_two   ; 12BA ПВ
-    JMP decimal_previous_program_byte ; 12BC БП
+    JMP dispatch_decimal_byte ; 12BC БП
 
 return_to_caller:
     RET                       ; 12BE ВВ
@@ -739,7 +743,7 @@ return_to_caller:
     .byte $3B                 ; 12D7 unclassified
 
 begin_bias_cursor_by_minus_one:
-    CALL bias_cursor_by_minus_one ; 12D8 ПВ
+    CALL retreat_program_cursor ; 12D8 ПВ
     CALL retreat_by_program_byte ; 12DA ПВ
     CALL retreat_by_program_byte ; 12DC ПВ
     ST A5                     ; 12DE ↑А
@@ -877,14 +881,14 @@ load_be_into_a1:
     CALL program_store_decimal_carry ; 1351 ПВ
 
 copy_b3_and_reset_index_into_bf:
-    CALL copy_b3_and_reset_index ; 1353 ПВ
+    CALL prepare_second_group_copy ; 1353 ПВ
     ST BF                     ; 1355 ↑В
     RET                       ; 1356 ВВ
 
 ; observed · Read the previous program byte and copy A5 to A2
 fetch_previous_into_a2:
     CALL previous_program_byte ; 1357 ПВ
-    CALL load_a5_into_a2      ; 1359 ПВ
+    CALL classify_output_character ; 1359 ПВ
     RET                       ; 135B ВВ
 
 process_editor_byte_with_b7:
@@ -931,7 +935,8 @@ decimal_subtract_low_a5:
     ST [A0]                   ; 1393 ↑(А)
     RET                       ; 1394 ВВ
 
-load_pending_lines_into_a7:
+; Contract · Restore BD:A7 from the saved line position and continue into the page comparison with BA.
+restore_line_and_compare:
     ADD [line_position_low]   ; 1395 +Я
     ST A7                     ; 1397 ↑А
     ADD [line_position_page]  ; 1398 +Я
@@ -1102,6 +1107,7 @@ report_direct_mode_forbidden:
     ADDK 1                    ; 13E3 +К
 
 ; inferred · ОШИБКА 13 · missing target with ACC zero. Table 16, pp. 145–146.
+; Contract · ACC zero selects ОШИБКА 13. Fallthrough adds the incoming bias to the diagnostic number.
 report_missing_target:
     ADDK 1                    ; 13E4 +К
     ADDK 1                    ; 13E5 +К

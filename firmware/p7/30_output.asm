@@ -15,7 +15,8 @@ isolate_output_mode:
     CALL scan_to_separator    ; 3007 ПВ ?
     CALL entry_23CD           ; 3009 ПВ ?
 
-save_a0_then_add_expression_cell:
+; Contract · Copy expression_cell into B4 and the low transfer_flag nibble into B5. Clear output_flags.
+prepare_transfer_fields:
     ST A0                     ; 300B ↑А
     ADD [expression_cell]     ; 300C +Я
     ST B4                     ; 300E ↑В
@@ -198,7 +199,7 @@ store_b5_and_clear_b5:
 fetch_buffer_byte:
     CALL read_cursor_across_banks ; 30C2 ПВ
     BANK                      ; 30C4 УСП
-    CALL bias_cursor_by_minus_one ; 30C5 ПВ
+    CALL retreat_program_cursor ; 30C5 ПВ
     ADD A2                    ; 30C7 +А
     SUBK.ST 1                 ; 30C8 −К↑
     BW2 .check_buffer_sum     ; 30C9 УП2
@@ -227,7 +228,7 @@ store_buffer_byte:
     ADD A5                    ; 30DE +А
     ST [A7]                   ; 30DF ↑(А)
     BANK                      ; 30E0 УСП
-    CALL bias_cursor_by_minus_one ; 30E1 ПВ
+    CALL retreat_program_cursor ; 30E1 ПВ
     ADD A2                    ; 30E3 +А
     SUBK 3                    ; 30E4 −К
     BW2 .save_flag            ; 30E5 УП2
@@ -255,7 +256,7 @@ decrement_buffer_high_if_needed:
     RET                       ; 30F9 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-scan_to_separator_into_statement_flag:
+save_separator_state:
     CALL scan_to_separator    ; 30FA ПВ ?
     ST [statement_flag]       ; 30FC ↑Я ?
     RET                       ; 30FE ВВ ?
@@ -478,9 +479,10 @@ signal_device_missing:
     CALL report_device_missing ; 31F7 ПВ ?
 
 ; observed · Bank switch to adjust the cursor then fall through to read
+; Contract · Switch banks for the retreat and again for the read. Return the preceding byte in A5 through $31FF.
 previous_byte_across_banks:
     BANK                      ; 31F9 УСП
-    CALL bias_cursor_by_minus_one ; 31FA ПВ
+    CALL retreat_program_cursor ; 31FA ПВ
 
 ; observed · Bank switch to read the current program byte
 read_cursor_across_banks:

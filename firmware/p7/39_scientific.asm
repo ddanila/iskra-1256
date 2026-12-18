@@ -39,22 +39,28 @@ math_selectors:
 
 ; B5 selects a packed byte. Toggle A4.H between 0 and 1. Return the high
 ; nibble for 0 → 1. Return the low nibble and advance B5 for 1 → 0. A2 holds the byte.
+; Contract · B5 indexes packed selectors. Toggle A4.H and advance B5 only after consuming the low nibble.
 read_math_nibble:
-    ADD B5                    ; 39F0 +В
+.scope
+.reg selector_offset, B5
+.reg selector_pair, A2
+.reg nibble_phase, A4
+    ADD selector_offset       ; 39F0 +В
     TABLE                     ; 39F1 ТАБ
-    ST A2                     ; 39F2 ↑А
-    ADD.H A4                  ; 39F3 +СА
+    ST selector_pair          ; 39F2 ↑А
+    ADD.H nibble_phase        ; 39F3 +СА
     XORI $01                  ; 39F4 ДС
-    ST.H A4                   ; 39F6 ↑СА
+    ST.H nibble_phase         ; 39F6 ↑СА
     BNW1 .read_high_nibble    ; 39F7 УП0
-    ADD B5                    ; 39F9 +В
+    ADD selector_offset       ; 39F9 +В
     ADDK.ST 1                 ; 39FA +К↑
-    ADD.L A2                  ; 39FB +МА
+    ADD.L selector_pair       ; 39FB +МА
     RET                       ; 39FC ВВ
 
 .read_high_nibble:
-    ADD.H A2                  ; 39FD +СА
+    ADD.H selector_pair       ; 39FD +СА
     RET                       ; 39FE ВВ
+.endscope
     .byte $00                 ; 39FF unclassified
 
 ; Focus · Math workspace · Trace output settings across the helper calls.
@@ -85,7 +91,7 @@ prepare_math_copy:
     BANK                      ; 3A26 УСП
     CALL load_88_into_bf      ; 3A27 ПВ
     BANK                      ; 3A29 УСП
-    CALL copy_b3_and_reset_index ; 3A2A ПВ
+    CALL prepare_second_group_copy ; 3A2A ПВ
     RET                       ; 3A2C ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
@@ -127,6 +133,7 @@ begin_load_08_into_bf:
     CALL copy_translation_argument ; 3A55 ПВ
 
 ; observed · Read through BE and the offset at $78
+; Contract · Load A1 from workspace_offset and check its bounds before selecting page BE for the read.
 read_workspace_byte:
     ADD [workspace_offset]    ; 3A57 +Я
     ST A1                     ; 3A59 ↑А
@@ -184,7 +191,7 @@ mask_pending_lines_with_01:
     ADDI $06                  ; 3A8D +С
     ST.L A3                   ; 3A8F ↑МА
     BANK                      ; 3A90 УСП
-    CALL begin_long_clear     ; 3A91 ПВ
+    CALL select_long_digit_group ; 3A91 ПВ
     ST.L A5                   ; 3A93 ↑МА
     ST A4                     ; 3A94 ↑А
     ADD [position_low]        ; 3A95 +Я
@@ -222,7 +229,7 @@ save_power_sign:
     BANK                      ; 3AC1 УСП
     CALL decimal_store_a1     ; 3AC2 ПВ
     BANK                      ; 3AC4 УСП
-    CALL copy_b3_and_reset_index ; 3AC5 ПВ
+    CALL prepare_second_group_copy ; 3AC5 ПВ
     BANK                      ; 3AC7 УСП
     CALL prompts_math_set_bits_08 ; 3AC8 ПВ
     BANK                      ; 3ACA УСП
@@ -257,7 +264,7 @@ increase_a5_by_2:
     ADD A5                    ; 3AE4 +А ?
     ADDK.ST 2                 ; 3AE5 +К↑ ?
     BANK                      ; 3AE6 УСП ?
-    CALL begin_long_clear     ; 3AE7 ПВ ?
+    CALL select_long_digit_group ; 3AE7 ПВ ?
     ADDK 1                    ; 3AE9 +К ?
     CALL increment_high_digit_and_step ; 3AEA ПВ ?
 
@@ -372,7 +379,7 @@ test_a3_low:
 
 clear_and_read_math_selector:
     BANK                      ; 3B6C УСП
-    CALL begin_long_clear     ; 3B6D ПВ
+    CALL select_long_digit_group ; 3B6D ПВ
     CALL read_math_nibble     ; 3B6F ПВ
     DISPATCH $3B              ; 3B71 ПК
     .byte lo(store_and_finish_math_group) ; 3B73 dispatch offset
@@ -383,11 +390,11 @@ clear_and_read_math_selector:
     .byte lo(write_high_digit_nine) ; 3B78 dispatch offset
     .byte lo(subtract_b1_from_08) ; 3B79 dispatch offset
     .byte lo(check_b5_threshold) ; 3B7A dispatch offset
-    .byte lo(translate_b5_twice_then_lookup_by_a4) ; 3B7B dispatch offset
+    .byte lo(translate_digit_pair) ; 3B7B dispatch offset
     .byte lo(begin_lookup_by_b5_into_a1) ; 3B7C dispatch offset
     .byte lo(begin_lookup_by_a4) ; 3B7D dispatch offset
     .byte lo(prepare_result_table_index) ; 3B7E dispatch offset
-    .byte lo(begin_lookup_by_b5_then_increment_a4) ; 3B7F dispatch offset
+    .byte lo(advance_math_lookup) ; 3B7F dispatch offset
     .byte lo(begin_increment_a4) ; 3B80 dispatch offset
     .byte lo(clear_and_read_math_selector) ; 3B81 dispatch offset
     .byte lo(begin_fetch_paged_math_operand) ; 3B82 dispatch offset
@@ -442,7 +449,7 @@ dispatch_math_result:
 
 reload_math_arguments:
     BANK                      ; 3BA5 УСП
-    CALL copy_b3_and_reset_index ; 3BA6 ПВ
+    CALL prepare_second_group_copy ; 3BA6 ПВ
     JMP scientific_lookup_by_b5 ; 3BA8 БП
 
 ; Dispatch $3B71 index $07
@@ -484,7 +491,7 @@ subtract_b1_from_07:
     ADD BB                    ; 3BCA +В
     ST [math_page]            ; 3BCB ↑Я
     BANK                      ; 3BCD УСП
-    CALL begin_long_clear     ; 3BCE ПВ
+    CALL select_long_digit_group ; 3BCE ПВ
     BANK                      ; 3BD0 УСП
     CALL copy_digit_from_source_page ; 3BD1 ПВ
     PAGE                      ; 3BD3 УСМ
@@ -536,7 +543,7 @@ test_a7_before_translation:
 translate_result_twice:
     CALL scientific_set_bits_7e ; 3BEF ПВ
 
-translate_b5_twice_then_lookup_by_a4:
+translate_digit_pair:
     CALL translate_b5_twice   ; 3BF1 ПВ
 
 begin_lookup_by_a4:
@@ -546,7 +553,7 @@ begin_lookup_by_a4:
 prepare_result_table_index:
     CALL store_adjusted_b5_in_a7 ; 3BF5 ПВ
 
-begin_lookup_by_b5_then_increment_a4:
+advance_math_lookup:
     CALL begin_lookup_by_b5   ; 3BF7 ПВ
 
 begin_increment_a4:
@@ -605,7 +612,7 @@ save_and_clear_math_sign:
     PAGE                      ; 3C3B УСМ
     ST [A0]                   ; 3C3C ↑(А)
     BANK                      ; 3C3D УСП
-    CALL begin_digit_clear    ; 3C3E ПВ
+    CALL select_first_digit_group ; 3C3E ПВ
     PAGE                      ; 3C40 УСМ
     ORI $13                   ; 3C41 ∨
     SUB [A0]                  ; 3C43 −(А)
@@ -649,7 +656,7 @@ advance_math_selector:
     ST A1                     ; 3C65 ↑А
     ADD A1                    ; 3C66 +А
     XORI $8F                  ; 3C67 ДС
-    BW1 begin_increment_high_digit_and_step ; 3C69 УП1
+    BW1 complete_high_digit   ; 3C69 УП1
     ADD A1                    ; 3C6B +А
     ADD A1                    ; 3C6C +А
     BW2 resume_store_and_finish_math_group ; 3C6D УП2
@@ -666,7 +673,7 @@ prepare_column_copy:
     ADDK 1                    ; 3C77 +К
     ST B4                     ; 3C78 ↑В
     BANK                      ; 3C79 УСП
-    CALL begin_long_clear     ; 3C7A ПВ
+    CALL select_long_digit_group ; 3C7A ПВ
     CALL copy_math_table_byte ; 3C7C ПВ
     ADDK 3                    ; 3C7E +К ?
     ST.L A5                   ; 3C7F ↑МА ?
@@ -705,7 +712,7 @@ reset_expression_default:
     ST [transfer_flag]        ; 3CA0 ↑Я
     CALL previous_byte_across_banks ; 3CA2 ПВ
     SUB A5                    ; 3CA4 −А
-    BW2 scientific_previous_byte_across_banks ; 3CA5 УП2
+    BW2 fetch_math_operand    ; 3CA5 УП2
     BANK                      ; 3CA7 УСП ?
     CALL read_index_from_program ; 3CA8 ПВ ?
     BW2 save_math_mode_and_copy ; 3CAA УП2 ?
@@ -757,7 +764,7 @@ decrement_b2:
     CALL restore_work_position ; 3CDA ПВ ?
     CALL loop_body            ; 3CDC ПВ ?
 
-scientific_previous_byte_across_banks:
+fetch_math_operand:
     CALL previous_byte_across_banks ; 3CDE ПВ
     ADD A5                    ; 3CE0 +А
     JMP save_and_check_operand ; 3CE1 БП
@@ -772,7 +779,7 @@ save_math_mode_and_copy:
 begin_select_math_digit:
     CALL select_math_digit    ; 3CEB ПВ
 
-begin_increment_high_digit_and_step:
+complete_high_digit:
     CALL increment_high_digit_and_step ; 3CED ПВ
 
 resume_store_and_finish_math_group:
@@ -824,7 +831,7 @@ reload_cursor_before_operand:
     ADD BA                    ; 3D94 +В
     ST BD                     ; 3D95 ↑В
     BANK                      ; 3D96 УСП
-    CALL bias_cursor_by_minus_one ; 3D97 ПВ
+    CALL retreat_program_cursor ; 3D97 ПВ
     RET                       ; 3D99 ВВ
 
 ; observed · Save A7 and BD before falling through to save A2 and B3
@@ -932,7 +939,7 @@ scientific_test_a7:
 
 .bias_cursor_by_minus_one:
     BANK                      ; 3DEF УСП ?
-    CALL bias_cursor_by_minus_one ; 3DF0 ПВ ?
+    CALL retreat_program_cursor ; 3DF0 ПВ ?
     ADD A7                    ; 3DF2 +А ?
     SUB A2                    ; 3DF3 −А ?
     SUBK 1                    ; 3DF4 −К ?
@@ -1023,6 +1030,7 @@ load_bb_into_a2:
     CALL decimal_store_a1     ; 3E59 ПВ
 
 ; observed · Select a page and put nine in the low nibble of A5
+; Contract · Select the page supplied in ACC. Set the digit mode in A5.L and use the A3 test to choose a lookup.
 select_math_digit:
     PAGE                      ; 3E5B УСМ
     ORI $09                   ; 3E5C ∨
@@ -1056,7 +1064,7 @@ dispatch_math_nibble:
 cosine_path:
     ADD B2                    ; 3E78 +В
     ORI sign_bit              ; 3E79 ∨
-    JMP save_b2_then_scientific_lookup_by_b5 ; 3E7B БП
+    JMP save_math_lookup_input ; 3E7B БП
 
 ; observed · SQR enters the lower bank and splits B2
 square_root_path:
@@ -1084,7 +1092,7 @@ square_root_path:
 
 prepare_math_magnitude:
     BANK                      ; 3E97 УСП
-    CALL begin_digit_clear    ; 3E98 ПВ
+    CALL select_first_digit_group ; 3E98 ПВ
     BANK                      ; 3E9A УСП
     CALL mask_b2_with_80      ; 3E9B ПВ
     ADD B2                    ; 3E9D +В
@@ -1099,7 +1107,7 @@ prepare_math_magnitude:
     ADD [A0]                  ; 3EAB +(А)
     ST A1                     ; 3EAC ↑А
     BANK                      ; 3EAD УСП
-    CALL arithmetic_subtract_high_a1 ; 3EAE ПВ
+    CALL unpack_decimal_pair  ; 3EAE ПВ
     ADD A1                    ; 3EB0 +А
     JMP save_and_select_math_digit ; 3EB1 БП
 
@@ -1132,7 +1140,7 @@ sum_b2_and_be:
     ANDI magnitude_mask       ; 3EC8 ∧
     ADD [pending_lines]       ; 3ECA +Я
 
-save_b2_then_scientific_lookup_by_b5:
+save_math_lookup_input:
     ST B2                     ; 3ECC ↑В
     CALL scientific_lookup_by_b5 ; 3ECD ПВ
 
@@ -1150,7 +1158,7 @@ mask_be_with_80:
     BANK                      ; 3ED9 УСП
     CALL mask_a2_with_f8      ; 3EDA ПВ
     BANK                      ; 3EDC УСП
-    CALL begin_long_clear     ; 3EDD ПВ
+    CALL select_long_digit_group ; 3EDD ПВ
     SUB.H A2                  ; 3EDF −СА
     BW2 .duplicate_digit      ; 3EE0 УП2
     ADD B3                    ; 3EE2 +В ?

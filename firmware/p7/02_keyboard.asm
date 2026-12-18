@@ -80,7 +80,7 @@ check_editor_flags:
     ADD [editor_flags]        ; 02D5 +Я
     ANDI $04                  ; 02D7 ∧
     BW1 .done                 ; 02D9 УП1
-    CALL load_saved_start_into_b0 ; 02DB ПВ ?
+    CALL restore_math_registers ; 02DB ПВ ?
 
 .done:
     RET                       ; 02DD ВВ

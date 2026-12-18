@@ -156,6 +156,7 @@ execute_loop_header:
     JMP      enter_loop  ; 207B БП
 
 .org $207E  ; surviving 2080 completes call to 180d
+; Contract · The reconstructed bank switch calls the mode ladder at $180D. The low operand at $2080 is retained.
 loop_body:
     BANK                                          ; 207E УСП
     CALL13   rom_add_three_to_input_mode & $1FFF  ; 207F ПВ
@@ -281,6 +282,7 @@ save_start:
     RET                     ; 21FE ВВ
 
 .org $216A  ; copy edited tail back via 2184
+; Contract · Seed A0 from B6 and A4 from BC. Compare tail_low with the destination before continuing the copy.
 copy_tail:
     ADD      B6                             ; 216A +В
     ST       A0                             ; 216B ↑А

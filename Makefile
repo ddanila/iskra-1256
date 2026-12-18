@@ -571,3 +571,4 @@ convergence-report: cpu-lockstep trainer-report w2-report circuit-library
 .PHONY: firmware-expanded
 firmware-expanded: firmware-report trainer-report
 	$(PYTHON) -m tools.recovery_probes
+	$(PYTHON) -m tools.algorithm_paths

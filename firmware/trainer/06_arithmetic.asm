@@ -31,7 +31,7 @@ subtract_then_prepare_short:
     CALL start_backward_nibble_shift ; 061A ПВ
 
 .begin_digit_clear:
-    CALL begin_digit_clear    ; 061C ПВ
+    CALL select_first_digit_group ; 061C ПВ
     ST A1                     ; 061E ↑А
     ADD A0                    ; 061F +А
     ADD A0                    ; 0620 +А
@@ -62,7 +62,7 @@ subtract_then_prepare_short:
     ADD B4                    ; 063A +В
     ANDI sign_bit             ; 063B ∧
     ST B4                     ; 063D ↑В
-    CALL begin_digit_clear    ; 063E ПВ
+    CALL select_first_digit_group ; 063E ПВ
 
 ; Dispatch $03F7 index $00
 ; observed · Scan packed digits from A0. Skip zero bytes in pairs and adjust B2 for a leading zero nibble.
@@ -110,7 +110,7 @@ test_a3_low:
     ADD B2                    ; 0668 +В
     ANDI $C0                  ; 0669 ∧
     ST A1                     ; 066B ↑А
-    BW1 dispatch_page_08      ; 066C УП1
+    BW1 route_arithmetic_tail ; 066C УП1
     ADD A1                    ; 066E +А
     ADD A1                    ; 066F +А
     BW2 resume_dispatch_to_page_08 ; 0670 УП2
@@ -129,7 +129,7 @@ resume_dispatch_to_page_08:
     DISPATCH $08              ; 067C ПК
     .byte lo(mask_b2_with_7f) ; 067E dispatch offset
 
-dispatch_page_08:
+route_arithmetic_tail:
     DISPATCH $08              ; 067F ПК ?
     .byte $B3                 ; 0681 unclassified
 
@@ -183,7 +183,7 @@ decimal_sequence:
     JMP .retry_load_b3_into_a0 ; 06BA БП
 
 .begin_digit_clear:
-    CALL begin_digit_clear    ; 06BC ПВ ?
+    CALL select_first_digit_group ; 06BC ПВ ?
     CALL fill_digit_group     ; 06BE ПВ ?
     ADD B2                    ; 06C0 +В ?
 
@@ -230,7 +230,8 @@ decimal_sequence:
     ST B2                     ; 06E6 ↑В
     JMP dispatch_to_page_03   ; 06E7 БП
 
-begin_load_b2_into_a2:
+; Contract · Save B2 in A2, exchange B2 and B3, then set the group offset in A1.
+exchange_decimal_operands:
     CALL load_b2_into_a2      ; 06E9 ПВ
     ADD B3                    ; 06EB +В
     ST B2                     ; 06EC ↑В
@@ -299,18 +300,22 @@ continue_digit_fill:
     .byte $22, $40, $C3       ; 0722 unclassified
 
 ; observed · Store through A0 down to the eight-byte boundary
+; Contract · Write ACC at [A0] and descend to the group boundary. Later iterations store cleared ACC.
 fill_digit_group:
-    ST [A0]                   ; 0725 ↑(А)
+.scope
+.reg digit_offset, A0
+    ST [digit_offset]         ; 0725 ↑(А)
 
 ; observed · Decrement A0 and test the next group boundary
 step_digit_group:
-    ADD A0                    ; 0726 +А
+    ADD digit_offset          ; 0726 +А
     SUBK.ST 1                 ; 0727 −К↑
-    ADD A0                    ; 0728 +А
+    ADD digit_offset          ; 0728 +А
     ADDK 1                    ; 0729 +К
     ANDI $07                  ; 072A ∧
     BNW1 fill_digit_group     ; 072C УП0
     RET                       ; 072E ВВ
+.endscope
 
 ; observed · Enter the BCDADD loop with a digit selector
 add_decimal_digits:
@@ -572,7 +577,7 @@ entry_0808:
     .byte $42                 ; 0808 overlap
     ADDK 4                    ; 0809 +К
     ST.L A3                   ; 080A ↑МА
-    CALL begin_long_clear     ; 080B ПВ
+    CALL select_long_digit_group ; 080B ПВ
     ADD [A0]                  ; 080D +(А)
 ; ALGOL 0**(-8) loads $80 here, 0**(-9) loads $90 and carries to $0842.
     ADDI $70                  ; 080E +С
@@ -612,7 +617,7 @@ entry_0808:
 
 .multiply_decimal_operands:
     CALL multiply_decimal_operands ; 0836 ПВ
-    CALL begin_long_clear     ; 0838 ПВ
+    CALL select_long_digit_group ; 0838 ПВ
     ADD A0                    ; 083A +А
     ST A1                     ; 083B ↑А
     CALL retreat_digit_source ; 083C ПВ
@@ -665,7 +670,7 @@ add_80_into_b2:
 initialize_signed_unit:
     ST B2                     ; 086C ↑В
     PAGE                      ; 086D УСМ
-    CALL begin_digit_clear    ; 086E ПВ
+    CALL select_first_digit_group ; 086E ПВ
     CALL seed_leading_one     ; 0870 ПВ
 
 return_from_sign_check:
@@ -692,14 +697,14 @@ resume_digit_page:
     JMP mask_b2_with_40       ; 087C БП
     .byte $2F, $B9, $B8, $C2  ; 087E unclassified
 
-repeat_dispatch_page_07:
+route_group_fill:
     DISPATCH $07              ; 0882 ПК
     .byte lo(fill_digit_group) ; 0884 dispatch offset
 
 load_via_a0_into_b3:
     ADD [A0]                  ; 0885 +(А)
     ST B3                     ; 0886 ↑В
-    JMP repeat_dispatch_page_07 ; 0887 БП
+    JMP route_group_fill      ; 0887 БП
 
 load_1_into_b4:
     ADDK 1                    ; 0889 +К
@@ -737,9 +742,9 @@ retreat_math_destination:
 
 ; Dispatch $0600 index $00
 clear_and_test_divisor:
-    CALL begin_long_clear     ; 08A3 ПВ
+    CALL select_long_digit_group ; 08A3 ПВ
     SUB [A0]                  ; 08A5 −(А)
-    BW2 arithmetic_dispatch_page_02 ; 08A6 УП2
+    BW2 route_arithmetic_error ; 08A6 УП2
     DISPATCH $06              ; 08A8 ПК
     .byte lo(subtract_then_prepare_short) ; 08AA dispatch offset
 
@@ -751,7 +756,7 @@ mask_b2_with_7f:
     DISPATCH $07              ; 08B0 ПК
     .byte lo(save_digit_mode) ; 08B2 dispatch offset
 
-arithmetic_dispatch_page_02:
+route_arithmetic_error:
     DISPATCH $02              ; 08B3 ПК
     .byte lo(route_arithmetic_diagnostic) ; 08B5 dispatch offset from $08B3
     .byte $38, $38, $38       ; 08B6 unclassified
@@ -768,12 +773,13 @@ mask_b2_with_40:
     BW1 check_digit_mode      ; 08C5 УП1
 
 ; observed · Select a page before filling the short group
+; Contract · Select the page in ACC, clear the first group of digits and leave B2 at $40.
 select_page_and_clear_digits:
     PAGE                      ; 08C7 УСМ
 
 ; observed · Fill the digit group and load $40 into B2
 clear_digits_and_set_exponent:
-    CALL begin_digit_clear    ; 08C8 ПВ
+    CALL select_first_digit_group ; 08C8 ПВ
     CALL fill_digit_group     ; 08CA ПВ
     ORI $40                   ; 08CC ∨
     ST B2                     ; 08CE ↑В
@@ -823,7 +829,7 @@ adjust_digit_index:
 ; A0 is the adjusted destination on return. See catalog-dryer.
 clear_and_align_digit_group:
     CALL scale_group_number   ; 08F5 ПВ
-    CALL begin_digit_clear    ; 08F7 ПВ
+    CALL select_first_digit_group ; 08F7 ПВ
     ADD A0                    ; 08F9 +А
     SUB.H A2                  ; 08FA −СА
     ST A0                     ; 08FB ↑А
@@ -929,7 +935,7 @@ check_rounding_digit:
     ADDI $07                  ; 095E +С
     ST A0                     ; 0960 ↑А
     SUB [A0]                  ; 0961 −(А)
-    BW2 arithmetic_dispatch_page_08 ; 0962 УП2
+    BW2 route_group_clear     ; 0962 УП2
     RET                       ; 0964 ВВ
 
 .check_low_digit:
@@ -958,7 +964,7 @@ round_leading_digit:
     CALL scan_packed_digits   ; 0979 ПВ
     RET                       ; 097B ВВ
 
-arithmetic_dispatch_page_08:
+route_group_clear:
     DISPATCH $08              ; 097C ПК ?
     .byte $C7                 ; 097E unclassified
 
@@ -1023,7 +1029,7 @@ dispatch_by_biased_a6:
 ; observed · Select the page and set up the longer digit group
 initialize_long_digits:
     PAGE                      ; 09C7 УСМ
-    CALL begin_long_clear     ; 09C8 ПВ
+    CALL select_long_digit_group ; 09C8 ПВ
     CALL seed_leading_one     ; 09CA ПВ
     ST B3                     ; 09CC ↑В
     RET                       ; 09CD ВВ

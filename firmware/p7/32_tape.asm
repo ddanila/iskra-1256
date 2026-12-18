@@ -231,6 +231,7 @@ begin_signal_tape_error:
     CALL signal_tape_error    ; 32E4 ПВ ?
 
 ; observed · Issue command 15 at $32EA
+; Contract · Issue command $0F. The reply in A0.L controls the tape status branch.
 tape_control:
     ST.L A0                   ; 32E6 ↑МА
     ST.L A0                   ; 32E7 ↑МА
@@ -373,6 +374,7 @@ begin_tape_read:
     RET                       ; 338F ВВ
 
 ; observed · Exchange BF and issue command eleven
+; Contract · Exchange the byte in BF and issue command $0B. The low reply nibble goes to A0.
 send_tape_control_byte:
     ADD BF                    ; 3390 +В
     XCHG                      ; 3391 Обмен

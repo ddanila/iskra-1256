@@ -39,7 +39,7 @@ emit_newline_and_token:
 advance_and_copy_pointer_two:
     ADDI $23                  ; 161D +С
     BANK                      ; 161F УСП
-    CALL add_low_digit        ; 1620 ПВ
+    CALL advance_pointer_by_digit ; 1620 ПВ
     ADDI $2A                  ; 1622 +С
     BANK                      ; 1624 УСП
     CALL copy_pointer         ; 1625 ПВ
@@ -50,7 +50,7 @@ advance_and_copy_pointer_two:
 retreat_and_save_current:
     ADDI $62                  ; 162F +С
     BANK                      ; 1631 УСП
-    CALL subtract_low_digit   ; 1632 ПВ
+    CALL retreat_pointer_by_digit ; 1632 ПВ
     ADD [current_byte]        ; 1634 +Я
     ST [execution_mode]       ; 1636 ↑Я
     RET                       ; 1638 ВВ

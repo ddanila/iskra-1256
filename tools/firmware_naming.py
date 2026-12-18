@@ -70,6 +70,23 @@ def audit(index):
     records = index["records"]
     if image == "p7":
         verify_messages({pc: r["invocations"] for pc, r in records.items()})
+    flags = {}
+    for pc, name in names.items():
+        local = name.split(".")[-1]
+        if local.startswith("dispatch_page_"):
+            raise ValueError(f"describe the selector at {pc:04X}")
+        reasons = [
+            kind
+            for kind, pattern in (
+                ("register", r"(?:^|_)[ab][0-9a-f](?:_|$)"),
+                ("sequence", r"_(?:into|via|then)_"),
+                ("continuation", r"^(?:begin|repeat|resume)_"),
+                ("long", r"^.{35}"),
+            )
+            if re.search(pattern, local)
+        ]
+        if reasons:
+            flags[pc] = reasons
     files = list(index["files"])
     with (OUT / image / "naming.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
@@ -89,6 +106,7 @@ def audit(index):
                 "incoming",
                 "evidence",
                 "contract",
+                "review_flags",
             ]
         )
         for pc, name in sorted(names.items()):
@@ -114,6 +132,7 @@ def audit(index):
                     " ".join(f"{n:04X}" for n in rec["sources"]),
                     rec["evidence"],
                     rec.get("contract", ""),
+                    " ".join(flags.get(pc, [])),
                 ]
             )
     stats = {
@@ -122,6 +141,7 @@ def audit(index):
         "secondPass": len(expanded),
         "screenedRenamed": len(screened & changed),
         "literal": pending,
+        "flagged": len(flags),
     }
     index["review"]["naming"] = stats
     print(image, "naming", {**stats, "literal": len(pending)})

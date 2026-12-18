@@ -7,7 +7,7 @@
 
 ; Observed from $0FF7. See cold-recall.
 ; RECALL copies $88:$89 into $84:$85 without moving the source.
-restore_pointer_seventeen_to_fifteen:
+restore_editor_pointer:
     ADD [pointer_17_high]     ; 1000 +Я
     ST [pointer_15_high]      ; 1002 ↑Я
     ADD [pointer_17_low]      ; 1004 +Я
@@ -232,6 +232,7 @@ check_third_editor_state:
 .org $1100
 
 ; observed · State three polls the keyboard. Otherwise read via pointer two across banks, preserving A7.
+; Contract · BE equal to three selects a keyboard poll. The alternate path uses A7 and the pointer reader.
 fetch_translation_character:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
@@ -239,7 +240,7 @@ fetch_translation_character:
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
-    CALL load_bf_from_pointer_two ; 1108 ПВ
+    CALL fetch_source_character ; 1108 ПВ
     ADD B0                    ; 110A +В
     ST A7                     ; 110B ↑А
     BANK                      ; 110C УСП
@@ -261,6 +262,7 @@ mark_diagnostic_position:
     .byte $00                 ; 111C unclassified
 
 ; observed · State three echoes BF directly. Other states gate output on interpreter_state and numeric_mode.
+; Contract · BE equal to three echoes the current character directly. Other states check the echo mode.
 echo_translation_character:
     ADD BE                    ; 111D +В
     XORI $03                  ; 111E ДС
@@ -640,6 +642,7 @@ emit_space:
     RET                       ; 12BF ВВ
 
 ; observed · Save B0 and check $31 and $45 before selecting the printer
+; Contract · Stage the character in B0. State four performs an additional position check before output.
 gate_printer_character:
     ST B0                     ; 12C0 ↑В
     ADD [interpreter_state]   ; 12C1 +Я
@@ -672,6 +675,7 @@ emit_packed_digit:
     ADD B0                    ; 12E1 +В
     JMP emit_decimal_digit    ; 12E2 БП
 
+; Contract · Save the repetition count in BB and select a space for the common repeat loop.
 repeat_spaces:
     ST BB                     ; 12E4 ↑В
     JMP select_space          ; 12E5 БП

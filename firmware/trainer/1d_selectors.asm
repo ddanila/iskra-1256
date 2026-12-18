@@ -228,7 +228,7 @@ prepare_pointer_pairs:
 advance_before_execution:
     ADDI $43                  ; 1F9A +С
     BANK                      ; 1F9C УСП
-    CALL add_low_digit        ; 1F9D ПВ
+    CALL advance_pointer_by_digit ; 1F9D ПВ
     DISPATCH $2D              ; 1F9F ПК
     .byte lo(fetch_before_saving_pairs) ; 1FA1 dispatch offset from $1F9F
 

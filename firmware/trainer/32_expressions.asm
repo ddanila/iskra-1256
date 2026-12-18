@@ -79,9 +79,9 @@ store_expression_flag_b:
 begin_read_previous_into_field:
     CALL read_previous_into_field ; 3258 ПВ
     CALL retreat_pointer_three_by_two ; 325A ПВ
-    CALL expressions_read_previous_into_flags ; 325C ПВ
+    CALL restore_flags_and_pointer ; 325C ПВ
     ADDI $35                  ; 325E +С
-    CALL add_low_digit        ; 3260 ПВ
+    CALL advance_pointer_by_digit ; 3260 ПВ
 
 read_pair_74_long:
     ADDI $74                  ; 3262 +С
@@ -148,7 +148,7 @@ read_expression_mode:
     SUB BA                    ; 32B1 −В
     BW2 .skip_pair            ; 32B2 УП2
     ADDI $64                  ; 32B4 +С ?
-    CALL copy_pointer_then_read_pointer_four ; 32B6 ПВ ?
+    CALL fetch_tag_and_advance ; 32B6 ПВ ?
     CALL advance_pointer_four ; 32B8 ПВ ?
 
 .skip_pair:
@@ -198,7 +198,7 @@ test_six_digit_precision:
 .bias_pointer_step:
     ADDK 4                    ; 32EE +К
     ADDI $70                  ; 32EF +С
-    CALL add_low_digit        ; 32F1 ПВ
+    CALL advance_pointer_by_digit ; 32F1 ПВ
     RET                       ; 32F3 ВВ
 
 ; observed · FORTRAN and ALGOL multiplication probes
@@ -251,12 +251,13 @@ store_pair_indirect_with_34:
     CALL expressions_subtract_1 ; 331C ПВ
     RET                       ; 331E ВВ
 
-read_numeric_mode:
+; Contract · Compare numeric_mode with two before deciding whether to emit BF or enable evaluation.
+check_numeric_output_mode:
     ADD [numeric_mode]        ; 331F +Я
     SUBK 2                    ; 3321 −К
     BNW1 finish_enable_evaluation ; 3322 УП0
     ADD BF                    ; 3324 +В
-    CALL emit_character_across_banks ; 3325 ПВ
+    CALL emit_encoded_byte    ; 3325 ПВ
 
 ; Static call candidate. Bank selection and return path need a trace.
 enable_evaluation:
@@ -273,13 +274,14 @@ emit_ampersand_in_mode_two:
     BNW1 finish_emit_expression_space ; 332E УП0
     CALL emit_expression_space ; 3330 ПВ
     ADDI $26                  ; 3332 +С
-    CALL emit_character_across_banks ; 3334 ПВ
+    CALL emit_encoded_byte    ; 3334 ПВ
     CALL enable_evaluation    ; 3336 ПВ
 
 ; Static call candidate. Bank selection and return path need a trace.
+; Contract · Send an ASCII space through the banked token and character output path.
 emit_expression_space:
     ADDI $20                  ; 3338 +С
-    CALL emit_character_across_banks ; 333A ПВ
+    CALL emit_encoded_byte    ; 333A ПВ
 
 finish_emit_expression_space:
     RET                       ; 333C ВВ
@@ -317,7 +319,7 @@ emit_percent_in_mode_two:
     BW2 .done                 ; 3363 УП2
     CALL emit_expression_space ; 3365 ПВ
     ADDI $25                  ; 3367 +С
-    CALL emit_character_across_banks ; 3369 ПВ
+    CALL emit_encoded_byte    ; 3369 ПВ
     BANK                      ; 336B УСП
     CALL read_translator_left ; 336C ПВ
     CALL emit_expression_space ; 336E ПВ
@@ -333,11 +335,11 @@ emit_in_numeric_mode:
     BW1 .done                 ; 3376 УП1
     CALL emit_expression_space ; 3378 ПВ
     ADD BE                    ; 337A +В
-    CALL emit_character_across_banks ; 337B ПВ
+    CALL emit_encoded_byte    ; 337B ПВ
     ADD BE                    ; 337D +В
-    CALL emit_character_across_banks ; 337E ПВ
+    CALL emit_encoded_byte    ; 337E ПВ
     ADDI $20                  ; 3380 +С
-    CALL emit_character_across_banks ; 3382 ПВ
+    CALL emit_encoded_byte    ; 3382 ПВ
 
 .done:
     RET                       ; 3384 ВВ
@@ -349,7 +351,7 @@ load_a5_into_be:
     SUBK 2                    ; 3389 −К
     BW1 .check_percent        ; 338A УП1
     ADDI $20                  ; 338C +С
-    CALL emit_character_across_banks ; 338E ПВ
+    CALL emit_encoded_byte    ; 338E ПВ
     CALL load_pointer_15_high_into_a3 ; 3390 ПВ
     ADD [control_flags]       ; 3392 +Я
     ANDI low_nibble_mask      ; 3394 ∧
@@ -364,7 +366,7 @@ load_a5_into_be:
     SUBK 1                    ; 33A4 −К
     BW2 .emit_open_paren      ; 33A5 УП2
     ADDI $5B                  ; 33A7 +С ?
-    CALL emit_character_across_banks ; 33A9 ПВ ?
+    CALL emit_encoded_byte    ; 33A9 ПВ ?
     BANK                      ; 33AB УСП ?
     CALL save_a5_and_copy_b2_to_a0 ; 33AC ПВ ?
     ADDI $5D                  ; 33AE +С ?
@@ -372,13 +374,13 @@ load_a5_into_be:
 
 .emit_open_paren:
     ADDI $28                  ; 33B2 +С
-    CALL emit_character_across_banks ; 33B4 ПВ
+    CALL emit_encoded_byte    ; 33B4 ПВ
     BANK                      ; 33B6 УСП
     CALL save_a5_and_copy_b2_to_a0 ; 33B7 ПВ
     ADDI $29                  ; 33B9 +С
 
 .emit_character_across_banks:
-    CALL emit_character_across_banks ; 33BB ПВ
+    CALL emit_encoded_byte    ; 33BB ПВ
 
 .check_percent:
     ADD BE                    ; 33BD +В
@@ -388,13 +390,13 @@ load_a5_into_be:
 
 .emit_equals:
     ADDI $3D                  ; 33C4 +С
-    CALL emit_character_across_banks ; 33C6 ПВ
+    CALL emit_encoded_byte    ; 33C6 ПВ
     RET                       ; 33C8 ВВ
 
 test_dimension_zero:
     ADDI $7E                  ; 33C9 +С
     CALL test_pair_zero       ; 33CB ПВ
-    BNW1 resume_test_control_bit_five_and_test_w1 ; 33CD УП0
+    BNW1 check_control_class  ; 33CD УП0
     ADDI $7F                  ; 33CF +С ?
     CALL increment_pointer    ; 33D1 ПВ ?
 
@@ -404,7 +406,7 @@ expressions_subtract_4:
     CALL report_and_clear_result ; 33D4 ПВ ?
     RET                       ; 33D6 ВВ ?
 
-resume_test_control_bit_five_and_test_w1:
+check_control_class:
     CALL test_control_bit_five_and_test_w1 ; 33D7 ПВ
     RET                       ; 33D9 ВВ
 
@@ -565,7 +567,7 @@ compare_bf_with_27:
     CALL copy_pointer         ; 34B7 ПВ ?
     JMP prepare_pointer_with_cr ; 34B9 БП ?
 
-expressions_read_previous_into_flags:
+restore_flags_and_pointer:
     CALL read_previous_into_flags ; 34BB ПВ
     CALL pop_pointer_seven    ; 34BD ПВ
     RET                       ; 34BF ВВ
@@ -620,7 +622,7 @@ read_pair_backwards_with_6b:
     CALL read_pair_backwards  ; 34EE ПВ
     CALL retreat_pointer_two  ; 34F0 ПВ
     ADDI $32                  ; 34F2 +С
-    CALL add_low_digit        ; 34F4 ПВ
+    CALL advance_pointer_by_digit ; 34F4 ПВ
     ST [expression_flags]     ; 34F6 ↑Я
     RET                       ; 34F8 ВВ
 
@@ -640,7 +642,7 @@ dispatch_current_expression_byte:
     DISPATCH $35              ; 3504 ПК
     .byte $29                 ; 3506 unclassified
     .byte lo(test_ba_before_push) ; 3507 dispatch offset
-    .byte lo(expressions_push_current_byte) ; 3508 dispatch offset
+    .byte lo(push_and_route_operand) ; 3508 dispatch offset
     .byte lo(push_adjusted_expression) ; 3509 dispatch offset
     .byte lo(check_operand_delimiter) ; 350A dispatch offset from $3504
     .byte lo(append_numeric_operand) ; 350B dispatch offset from $3504
@@ -661,8 +663,8 @@ push_expression_flag_a:
     ADD [expression_flag_a]   ; 351A +Я
     CALL push_byte            ; 351C ПВ
     ADDI $42                  ; 351E +С
-    CALL subtract_low_digit   ; 3520 ПВ
-    JMP expressions_push_current_byte ; 3522 БП
+    CALL retreat_pointer_by_digit ; 3520 ПВ
+    JMP push_and_route_operand ; 3522 БП
 
 ; Dispatch $3504 index $03
 push_adjusted_expression:
@@ -672,9 +674,10 @@ push_adjusted_expression:
 push_byte_and_dispatch:
     CALL push_byte            ; 3527 ПВ
 
-expressions_dispatch_page_29:
+; Contract · Use ACC to dispatch to page $29. The first slot checks numeric execution mode.
+route_operand_evaluation:
     DISPATCH $29              ; 3529 ПК
-    .byte lo(compare_numeric_mode_two) ; 352B dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 352B dispatch offset
 
 ; Observed from $3504. See f-external.
 check_operand_delimiter:
@@ -682,10 +685,10 @@ check_operand_delimiter:
     CALL retreat_pointer_two  ; 352E ПВ
     ADD BF                    ; 3530 +В
     XORI $DD                  ; 3531 ДС
-    BW1 expressions_dispatch_page_29 ; 3533 УП1
+    BW1 route_operand_evaluation ; 3533 УП1
     ADD BF                    ; 3535 +В
     XORI $3D                  ; 3536 ДС
-    BW1 expressions_dispatch_page_29 ; 3538 УП1
+    BW1 route_operand_evaluation ; 3538 УП1
 
 ; Observed from $3504. See a-reference.
 append_numeric_operand:
@@ -693,7 +696,7 @@ append_numeric_operand:
     CALL append_pointer_seven ; 353C ПВ
     CALL append_control_flags ; 353E ПВ
     ADDI $45                  ; 3540 +С
-    CALL add_low_digit        ; 3542 ПВ
+    CALL advance_pointer_by_digit ; 3542 ПВ
     CALL compare_ba_with_1    ; 3544 ПВ
     BW1 report_operand_error  ; 3546 УП1
     ADD [expression_flag_a]   ; 3548 +Я
@@ -702,7 +705,7 @@ append_numeric_operand:
 push_pair_with_6d:
     ADDI $6D                  ; 354C +С
     CALL push_pair            ; 354E ПВ
-    JMP expressions_push_current_byte ; 3550 БП
+    JMP push_and_route_operand ; 3550 БП
 
 report_operand_error:
     ADDK 1                    ; 3552 +К ?
@@ -721,38 +724,39 @@ save_operand_context:
 begin_append_control_flags:
     CALL append_control_flags ; 355E ПВ
 
-expressions_push_current_byte:
+; Contract · Push current_byte, then continue with the operand dispatch at $3529.
+push_and_route_operand:
     CALL push_current_byte    ; 3560 ПВ
-    JMP expressions_dispatch_page_29 ; 3562 БП
+    JMP route_operand_evaluation ; 3562 БП
 
 ; Dispatch $3504 index $07
 check_ba_before_dispatch:
     SUB BA                    ; 3564 −В
-    BW2 expressions_dispatch_page_29 ; 3565 УП2
+    BW2 route_operand_evaluation ; 3565 УП2
     ADDI (4 << 4) | 6         ; 3567 +С ?
     CALL copy_pointer         ; 3569 ПВ ?
     ADDI $62                  ; 356B +С ?
-    CALL subtract_low_digit   ; 356D ПВ ?
-    JMP expressions_dispatch_page_29 ; 356F БП ?
+    CALL retreat_pointer_by_digit ; 356D ПВ ?
+    JMP route_operand_evaluation ; 356F БП ?
 
 dispatch_by_a4:
     ADD A4                    ; 3571 +А
     DISPATCH $35              ; 3572 ПК
-    .byte lo(expressions_dispatch_page_29) ; 3574 dispatch offset
-    .byte lo(expressions_dispatch_page_29) ; 3575 dispatch offset
-    .byte lo(expressions_dispatch_page_29) ; 3576 possible offset for $3572
+    .byte lo(route_operand_evaluation) ; 3574 dispatch offset
+    .byte lo(route_operand_evaluation) ; 3575 dispatch offset
+    .byte lo(route_operand_evaluation) ; 3576 possible offset for $3572
     .byte lo(dispatch_byte_in_bf) ; 3577 dispatch offset from $3572
     .byte lo(load_1_into_evaluation_flag) ; 3578 dispatch offset
-    .byte lo(expressions_dispatch_page_29) ; 3579 possible offset for $3572
-    .byte lo(expressions_dispatch_page_29) ; 357A possible offset for $3572
+    .byte lo(route_operand_evaluation) ; 3579 possible offset for $3572
+    .byte lo(route_operand_evaluation) ; 357A possible offset for $3572
     .byte $84                 ; 357B unclassified
     .byte lo(push_expression_marker) ; 357C dispatch offset
     .byte lo(clear_expression_selector) ; 357D dispatch offset
     .byte lo(dispatch_byte_in_bf) ; 357E dispatch offset
     .byte lo(dispatch_byte_in_bf) ; 357F dispatch offset
-    .byte lo(expressions_dispatch_page_29) ; 3580 dispatch offset
+    .byte lo(route_operand_evaluation) ; 3580 dispatch offset
     .byte lo(dispatch_byte_in_bf) ; 3581 dispatch offset
-    .byte lo(expressions_dispatch_page_29) ; 3582 possible offset for $3572
+    .byte lo(route_operand_evaluation) ; 3582 possible offset for $3572
     .byte lo(load_0f_into_current_byte) ; 3583 dispatch offset
     .byte $13, $1F, $14, $DF, $00, $25, $13, $1F ; 3584 unclassified
     .byte $2F, $29            ; 358C unclassified
@@ -790,13 +794,13 @@ load_1_into_evaluation_flag:
     BANK                      ; 35A9 УСП
     CALL select_diagnostic_token ; 35AA ПВ
     ST [console_mode]         ; 35AC ↑Я
-    JMP expressions_dispatch_page_29 ; 35AE БП
+    JMP route_operand_evaluation ; 35AE БП
 
 ; Dispatch $29C0 index $00
 compare_a4_with_ten:
     ADDI $0A                  ; 35B0 +С
     SUB A4                    ; 35B2 −А
-    BW1 expressions_dispatch_page_29 ; 35B3 УП1
+    BW1 route_operand_evaluation ; 35B3 УП1
     ADD A4                    ; 35B5 +А
     ADDI $F5                  ; 35B6 +С
     DISPATCH $35              ; 35B8 ПК
@@ -814,7 +818,7 @@ route_operand_class:
 compare_0a_with_a4:
     ADDI $0A                  ; 35C2 +С
     SUB A4                    ; 35C4 −А
-    BW1 expressions_dispatch_page_29 ; 35C5 УП1
+    BW1 route_operand_evaluation ; 35C5 УП1
     ADD A4                    ; 35C7 +А
     XORI $0B                  ; 35C8 ДС
     BNW1 clear_expression_selector ; 35CA УП0
@@ -846,7 +850,7 @@ push_byte_with_0b:
 set_expression_sign_flag:
     ADDI $80                  ; 35F0 +С
     ST [expression_flag_b]    ; 35F2 ↑Я
-    JMP expressions_dispatch_page_29 ; 35F4 БП
+    JMP route_operand_evaluation ; 35F4 БП
     .byte $38, $38            ; 35F6 unclassified
 
 ; observed · Check output mode then set BF to $21
@@ -854,7 +858,7 @@ set_exclamation_after_mode_check:
     CALL emit_ampersand_in_mode_two ; 35F8 ПВ
     ADDI $21                  ; 35FA +С
     ST BF                     ; 35FC ↑В
-    CALL read_numeric_mode    ; 35FD ПВ
+    CALL check_numeric_output_mode ; 35FD ПВ
     RET                       ; 35FF ВВ
 
 ; Focus · Workspace pointers · Inspect the digit test and the pair transfers.
@@ -900,11 +904,11 @@ save_expression_mode:
     ST [expression_mode]      ; 362B ↑Я
     ADD [expression_mode]     ; 362D +Я
     XORI $00                  ; 362F ДС
-    BW1 repeat_dispatch_page_29 ; 3631 УП1
+    BW1 route_operand_mode    ; 3631 УП1
     ST B0                     ; 3633 ↑В
     ADD A5                    ; 3634 +А
     XORI $08                  ; 3635 ДС
-    BW1 repeat_dispatch_page_29 ; 3637 УП1
+    BW1 route_operand_mode    ; 3637 УП1
     DISPATCH $35              ; 3639 ПК
     .byte lo(push_expression_marker) ; 363B dispatch offset from $3639
 
@@ -927,16 +931,16 @@ check_workspace_before_copy:
 repeat_advance_pointer_two_twice:
     CALL advance_pointer_two_twice ; 364F ПВ
 
-repeat_dispatch_page_29:
+route_operand_mode:
     DISPATCH $29              ; 3651 ПК
-    .byte lo(compare_numeric_mode_two) ; 3653 dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 3653 dispatch offset
 
 push_pair_with_6b_and_dispatch:
     CALL push_pair_with_6b    ; 3654 ПВ
 
-repeat_dispatch_page_35:
+route_operand_push:
     DISPATCH $35              ; 3656 ПК
-    .byte lo(expressions_push_current_byte) ; 3658 dispatch offset
+    .byte lo(push_and_route_operand) ; 3658 dispatch offset
 
 ; Observed from $360D. See f-external.
 select_operand_pointer:
@@ -966,8 +970,8 @@ begin_copy_pointer_with_26:
     CALL advance_pointer_two_twice ; 367D ПВ
     CALL test_numeric_mode_one ; 367F ПВ
     CALL test_control_bit_five ; 3681 ПВ
-    BW1 repeat_dispatch_page_29 ; 3683 УП1
-    JMP repeat_dispatch_page_35 ; 3685 БП
+    BW1 route_operand_mode    ; 3683 УП1
+    JMP route_operand_push    ; 3685 БП
 
 ; Dispatch $360D index $0A
 fetch_pointer_four_low:
@@ -978,7 +982,7 @@ fetch_pointer_four_low:
 ; observed · Check for mode two before resuming the output path
 check_mode_and_resume_output:
     CALL emit_ampersand_in_mode_two ; 368D ПВ
-    JMP repeat_dispatch_page_29 ; 368F БП
+    JMP route_operand_mode    ; 368F БП
     .byte $38                 ; 3691 unclassified
 
 append_pair_with_66:
@@ -999,20 +1003,20 @@ set_expression_flag_a:
     BW2 .store_expression_flag_b ; 36A9 УП2
     ST [expression_flag_b]    ; 36AB ↑Я
     CALL retreat_pointer_two  ; 36AD ПВ
-    JMP repeat_dispatch_page_29 ; 36AF БП
+    JMP route_operand_mode    ; 36AF БП
 
 .store_expression_flag_b:
     CALL store_expression_flag_b ; 36B1 ПВ
     ADD [current_byte]        ; 36B3 +Я
     XORI $03                  ; 36B5 ДС
-    BNW1 repeat_dispatch_page_29 ; 36B7 УП0
+    BNW1 route_operand_mode   ; 36B7 УП0
     CALL read_expression_mode ; 36B9 ПВ
-    JMP repeat_dispatch_page_29 ; 36BB БП
+    JMP route_operand_mode    ; 36BB БП
 
 ; Dispatch $360D index $0D
 reload_be_and_dispatch:
     CALL fetch_interpreter_state ; 36BD ПВ
-    JMP repeat_dispatch_page_29 ; 36BF БП
+    JMP route_operand_mode    ; 36BF БП
 
 ; Observed from $360D. See a-comment.
 save_operand_pointer:
@@ -1022,7 +1026,7 @@ save_operand_pointer:
     SUBK 2                    ; 36C7 −К
     BW1 unobserved_numeric_mode_exit ; 36C8 УП1
     CALL copy_pointer_four_to_two ; 36CA ПВ
-    BNW1 repeat_dispatch_page_29 ; 36CC УП0
+    BNW1 route_operand_mode   ; 36CC УП0
 
 ; Branch destination only. No observed entry.
 unobserved_numeric_mode_exit:
@@ -1032,8 +1036,8 @@ unobserved_numeric_mode_exit:
 
 add_low_digit_with_23:
     ADDI $23                  ; 36DA +С
-    CALL add_low_digit        ; 36DC ПВ
-    JMP repeat_dispatch_page_29 ; 36DE БП
+    CALL advance_pointer_by_digit ; 36DC ПВ
+    JMP route_operand_mode    ; 36DE БП
 
 copy_pointer_with_26:
     ADDI (2 << 4) | 6         ; 36E0 +С
@@ -1062,7 +1066,7 @@ load_bf_into_pointer_4_low:
     ST [pointer_4_low]        ; 36F9 ↑Я
 
 begin_load_bf_from_pointer_two:
-    CALL load_bf_from_pointer_two ; 36FB ПВ
+    CALL fetch_source_character ; 36FB ПВ
     CALL advance_pointer_two  ; 36FD ПВ
     RET                       ; 36FF ВВ
 
@@ -1087,7 +1091,7 @@ test_six_before_dispatch:
 ; Observed from $3788. See a-expr-9.
 route_operand_result:
     DISPATCH $35              ; 3710 ПК
-    .byte lo(expressions_push_current_byte) ; 3712 dispatch offset
+    .byte lo(push_and_route_operand) ; 3712 dispatch offset
 
 ; Dispatch $398C index $01
 copy_b2_and_check_workspace:
@@ -1110,7 +1114,7 @@ check_expression_flags:
     BW2 route_operand_result  ; 3727 УП2
     CALL begin_advance_stack_pointer ; 3729 ПВ
     ADDI $23                  ; 372B +С
-    CALL add_low_digit        ; 372D ПВ
+    CALL advance_pointer_by_digit ; 372D ПВ
     ADDI $6A                  ; 372F +С
     CALL append_pair          ; 3731 ПВ
 
@@ -1119,7 +1123,7 @@ reposition_operand_pointer:
     ADDI $62                  ; 3733 +С
     CALL copy_pointer         ; 3735 ПВ
     ADDI $02                  ; 3737 +С
-    CALL subtract_low_digit   ; 3739 ПВ
+    CALL retreat_pointer_by_digit ; 3739 ПВ
     ADDI $15                  ; 373B +С
 
 repeat_push_byte:
@@ -1128,7 +1132,7 @@ repeat_push_byte:
 ; Dispatch $398C index $05
 route_expression_comparison:
     DISPATCH $29              ; 373F ПК
-    .byte lo(compare_numeric_mode_two) ; 3741 dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 3741 dispatch offset
 
 dispatch_to_page_38:
     DISPATCH $38              ; 3742 ПК
@@ -1142,11 +1146,11 @@ copy_first_operand_group:
 ; Dispatch $398C index $06
 pop_and_resume_evaluation:
     CALL retreat_stack_pointer ; 3749 ПВ
-    JMP resume_dispatch_page_38 ; 374B БП
+    JMP route_operand_flags   ; 374B БП
 
 begin_read_pair_backwards_with_6b:
     CALL read_pair_backwards_with_6b ; 374D ПВ
-    CALL read_numeric_mode    ; 374F ПВ
+    CALL check_numeric_output_mode ; 374F ПВ
     DISPATCH $36              ; 3751 ПК
     .byte lo(check_mode_and_resume_output) ; 3753 dispatch offset
 
@@ -1194,8 +1198,8 @@ load_a4_into_current_byte:
     ST [current_byte]         ; 3785 ↑Я
     ADD A4                    ; 3787 +А
     DISPATCH $37              ; 3788 ПК
-    .byte lo(expressions_dispatch_page_35) ; 378A dispatch offset
-    .byte lo(expressions_dispatch_page_35) ; 378B dispatch offset
+    .byte lo(route_operand_state) ; 378A dispatch offset
+    .byte lo(route_operand_state) ; 378B dispatch offset
     .byte lo(test_expression_count) ; 378C dispatch offset
     .byte lo(route_expression_comparison) ; 378D possible offset for $3788
     .byte lo(route_expression_comparison) ; 378E possible offset for $3788
@@ -1209,7 +1213,7 @@ load_a4_into_current_byte:
     .byte lo(advance_expression_state) ; 3796 dispatch offset from $3788
     .byte lo(route_operand_result) ; 3797 dispatch offset from $3788
 
-expressions_dispatch_page_35:
+route_operand_state:
     DISPATCH $35              ; 3798 ПК
     .byte lo(set_expression_state) ; 379A dispatch offset
 
@@ -1217,7 +1221,7 @@ expressions_dispatch_page_35:
 test_expression_count:
     ADD [expression_mode]     ; 379B +Я
     SUBK 1                    ; 379D −К
-    BW2 expressions_dispatch_page_35 ; 379E УП2
+    BW2 route_operand_state   ; 379E УП2
     JMP route_expression_comparison ; 37A0 БП
 
 push_byte_with_28:
@@ -1226,13 +1230,13 @@ push_byte_with_28:
 
 ; Observed from $3975. See a-error-2.
 save_operand_pointers:
-    CALL execution_load_bf_from_pointer_four ; 37A6 ПВ
+    CALL scan_execution_byte  ; 37A6 ПВ
     ADDI $6F                  ; 37A8 +С
     CALL push_pair            ; 37AA ПВ
     ADDI $0C                  ; 37AC +С
     CALL push_byte            ; 37AE ПВ
 
-resume_dispatch_page_38:
+route_operand_flags:
     DISPATCH $38              ; 37B0 ПК
     .byte lo(store_expression_flag_a) ; 37B2 dispatch offset
 
@@ -1244,9 +1248,9 @@ advance_expression_state:
     .byte lo(select_three_unit_field) ; 37B8 dispatch offset from $37B6
 
 resume_numeric_mode:
-    CALL read_numeric_mode    ; 37B9 ПВ
+    CALL check_numeric_output_mode ; 37B9 ПВ
     CALL check_operand_space  ; 37BB ПВ
-    CALL read_numeric_mode    ; 37BD ПВ
+    CALL check_numeric_output_mode ; 37BD ПВ
 
 route_expression_result:
     DISPATCH $39              ; 37BF ПК
@@ -1327,9 +1331,9 @@ compare_a4_with_02:
 expressions_push_byte:
     CALL push_byte            ; 3809 ПВ
 
-expressions_repeat_dispatch_page_29:
+route_expression_mode:
     DISPATCH $29              ; 380B ПК
-    .byte lo(compare_numeric_mode_two) ; 380D dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 380D dispatch offset
 
 dispatch_tagged_selector:
     ADD A4                    ; 380E +А
@@ -1396,7 +1400,7 @@ push_byte_with_0e:
     ADDI $0E                  ; 3845 +С
     CALL push_byte            ; 3847 ПВ
 
-expressions_repeat_dispatch_page_35:
+route_expression_sign:
     DISPATCH $35              ; 3849 ПК
     .byte lo(set_expression_sign_flag) ; 384B dispatch offset
 
@@ -1418,20 +1422,20 @@ check_workspace_before_push:
     SUBK 1                    ; 385E −К
     BW2 .advance_pointer      ; 385F УП2
     CALL begin_advance_stack_pointer ; 3861 ПВ
-    JMP expressions_repeat_dispatch_page_29 ; 3863 БП
+    JMP route_expression_mode ; 3863 БП
 
 .advance_pointer:
     ADDI $23                  ; 3865 +С
-    CALL add_low_digit        ; 3867 ПВ
+    CALL advance_pointer_by_digit ; 3867 ПВ
 
 dispatch_to_page_35:
     DISPATCH $35              ; 3869 ПК
-    .byte lo(expressions_push_current_byte) ; 386B dispatch offset
+    .byte lo(push_and_route_operand) ; 386B dispatch offset
 
 test_expression_mode_zero:
     ADD [expression_mode]     ; 386C +Я
     XORI $00                  ; 386E ДС
-    BW1 expressions_repeat_dispatch_page_29 ; 3870 УП1
+    BW1 route_expression_mode ; 3870 УП1
     DISPATCH $35              ; 3872 ПК ?
     .byte $98                 ; 3874 unclassified
 
@@ -1477,10 +1481,10 @@ dispatch_marked_operand:
     .byte lo(dispatch_to_page_35) ; 38A2 dispatch offset
     .byte lo(initialize_expression_class) ; 38A3 dispatch offset from $3897
     .byte lo(rewind_operand_pair) ; 38A4 dispatch offset from $3897
-    .byte lo(expressions_repeat_dispatch_page_29) ; 38A5 dispatch offset from $3897
+    .byte lo(route_expression_mode) ; 38A5 dispatch offset from $3897
     .byte lo(advance_operand_selector) ; 38A6 dispatch offset
-    .byte lo(expressions_repeat_dispatch_page_29) ; 38A7 dispatch offset from $3897
-    .byte lo(expressions_repeat_dispatch_page_29) ; 38A8 dispatch offset from $3897
+    .byte lo(route_expression_mode) ; 38A7 dispatch offset from $3897
+    .byte lo(route_expression_mode) ; 38A8 dispatch offset from $3897
 
 set_expression_mode_high_bit:
     ADDI $80                  ; 38A9 +С
@@ -1496,7 +1500,7 @@ expressions_push_pointer_two:
 test_workspace_for_operand:
     ADD [expression_mode]     ; 38B5 +Я
     SUBK 1                    ; 38B7 −К
-    BW2 expressions_repeat_dispatch_page_29 ; 38B8 УП2
+    BW2 route_expression_mode ; 38B8 УП2
     ADD [expression_flag_b]   ; 38BA +Я
     CALL append_byte          ; 38BC ПВ
     ADDI $28                  ; 38BE +С
@@ -1512,14 +1516,14 @@ set_device_code:
 
 ; Dispatch $3C93 index $00
 prepare_line_output:
-    CALL read_numeric_mode    ; 38CD ПВ
+    CALL check_numeric_output_mode ; 38CD ПВ
     BANK                      ; 38CF УСП
     CALL send_line_ending     ; 38D0 ПВ
     ST B0                     ; 38D2 ↑В
 
 store_expression_flag_a:
     ST [expression_flag_a]    ; 38D3 ↑Я
-    JMP expressions_repeat_dispatch_page_35 ; 38D5 БП
+    JMP route_expression_sign ; 38D5 БП
 
 ; Observed from $3897. See a-and-1.
 enable_expression_flag:
@@ -1530,7 +1534,7 @@ initialize_expression_class:
     ST [expression_flags]     ; 38D8 ↑Я
     ADDI $20                  ; 38DA +С
     ST [expression_bit_five]  ; 38DC ↑Я
-    JMP expressions_repeat_dispatch_page_29 ; 38DE БП
+    JMP route_expression_mode ; 38DE БП
 
 ; Observed from $3897. See f-external.
 rewind_operand_pair:
@@ -1548,14 +1552,14 @@ load_pair_and_rewind_with_37:
     ADDI $67                  ; 38F1 +С
     CALL read_pair_backwards  ; 38F3 ПВ
     ADDI $32                  ; 38F5 +С
-    CALL add_low_digit        ; 38F7 ПВ
+    CALL advance_pointer_by_digit ; 38F7 ПВ
     RET                       ; 38F9 ВВ
 
 ; observed · FORTRAN and ALGOL division probes
 divide_path:
     CALL begin_read_previous_into_flags ; 38FA ПВ
     BANK                      ; 38FC УСП
-    CALL begin_load_b2_into_a2 ; 38FD ПВ
+    CALL exchange_decimal_operands ; 38FD ПВ
     RET                       ; 38FF ВВ
 
 ; Focus · Expression selector · Follow the shared increment ladder to dispatch.
@@ -1567,7 +1571,11 @@ divide_path:
     .byte $0C                 ; 3908 unclassified
     .byte $01, $0B, $01, $01  ; 3909 lookup
     .byte $0A                 ; 390D lookup via $3957
-    .byte $01, $0A, $01, $01  ; 390E lookup
+; Operator priority · $394D reads the input, $3957 the stack. Division uses selector $0F.
+.scope
+.equ sum_priority, 9
+.equ product_priority, 10
+    .byte $01, product_priority, $01, $01 ; 390E lookup
     .byte $01                 ; 3912 lookup via $3957
     .byte $01                 ; 3913 lookup
     .byte $01, $02            ; 3914 lookup via $3957
@@ -1577,8 +1585,11 @@ divide_path:
     .byte $00, $00, $00       ; 3919 lookup via $3957
     .byte $01, $00, $00, $00, $00, $00, $01 ; 391C lookup
     .byte $08                 ; 3923 lookup via $394D,$3957
-    .byte $01, $01, $01, $01, $00, $01, $0A, $09 ; 3924 lookup
-    .byte $08, $09            ; 392C lookup
+    .byte $01, $01, $01, $01 ; 3924 lookup
+    .byte $00, $01 ; 3928 lookup parentheses
+    .byte product_priority, sum_priority ; 392A lookup * +
+    .byte $08, sum_priority ; 392C lookup comma and minus
+.endscope
     .byte $08, $08            ; 392E lookup via $394D,$3957
     .byte $01, $01            ; 3930 lookup
     .byte $01                 ; 3932 lookup via $394D,$3957
@@ -1615,22 +1626,28 @@ translate_expression_token:
     ST [expression_state]     ; 394E ↑Я
 
 ; inferred · Use the stack byte as a table index and compare the result to expression_state before operator dispatch.
+; Contract · Pop a selector into A5. Compare the table byte at $3900 plus A5 with expression_state in A6.
 compare_operator_precedence:
-    CALL fetch_stack_pointer  ; 3950 ПВ
-    ST A5                     ; 3952 ↑А
+.scope
+.reg stacked_operator, A5
+.reg incoming_priority, A6
+    CALL pop_stack_byte       ; 3950 ПВ
+    ST stacked_operator       ; 3952 ↑А
     ADD [expression_state]    ; 3953 +Я
-    ST A6                     ; 3955 ↑А
-    ADD A5                    ; 3956 +А
+    ST incoming_priority      ; 3955 ↑А
+    ADD stacked_operator      ; 3956 +А
     TABLE                     ; 3957 ТАБ
-    SUB A6                    ; 3958 −А
-    BW2 dispatch_by_a5_high   ; 3959 УП2
+    SUB incoming_priority     ; 3958 −А
+; A tie takes the stacked path too. A lower stack priority restores the pointer at $395B.
+    BW2 route_stacked_operator_class ; 3959 УП2
 
-begin_decrement_pair_66:
+restore_stacked_operator:
     CALL retreat_stack_pointer ; 395B ПВ
 
 dispatch_expression_selector:
     ADD [expression_selector] ; 395D +Я
     DISPATCH $39              ; 395F ПК
+.endscope
     .byte lo(prepare_current_token) ; 3961 dispatch offset
     .byte lo(dispatch_saved_operand_class) ; 3962 dispatch offset
     .byte lo(dispatch_to_page_29) ; 3963 dispatch offset
@@ -1649,7 +1666,7 @@ prepare_current_token:
 
 dispatch_to_page_29:
     DISPATCH $29              ; 3972 ПК
-    .byte lo(compare_numeric_mode_two) ; 3974 dispatch offset
+    .byte lo(check_numeric_execution_mode) ; 3974 dispatch offset
 
 ; Observed from $395F. See triangle.
 route_stack_operation:
@@ -1670,7 +1687,7 @@ dispatch_saved_operand_class:
     .byte lo(append_next_field_byte) ; 3983 dispatch offset from $397A
     .byte lo(append_next_field_byte) ; 3984 dispatch offset from $397A
     .byte lo(dispatch_to_page_35) ; 3985 dispatch offset from $397A
-    .byte lo(expressions_repeat_dispatch_page_29) ; 3986 dispatch offset from $397A
+    .byte lo(route_expression_mode) ; 3986 dispatch offset from $397A
     .byte lo(fetch_previous_operand) ; 3987 dispatch offset from $397A
     .byte lo(select_pair_push) ; 3988 dispatch offset
     .byte lo(set_expression_flag_b) ; 3989 dispatch offset
@@ -1695,13 +1712,13 @@ route_result_operand:
     DISPATCH $35              ; 3999 ПК
     .byte lo(set_expression_state) ; 399B dispatch offset from $3999
 
-dispatch_by_a5_high:
+route_stacked_operator_class:
     ADD.H A5                  ; 399C +СА
     DISPATCH $39              ; 399D ПК
     .byte lo(decode_low_operator_digit) ; 399F dispatch offset
     .byte lo(decode_low_operand_digit) ; 39A0 dispatch offset
     .byte lo(compare_29_with_a5) ; 39A1 dispatch offset
-    .byte lo(dispatch_by_a5_low) ; 39A2 dispatch offset
+    .byte lo(route_stacked_operator_digit) ; 39A2 dispatch offset
 
 ; Dispatch $399D index $00
 decode_low_operator_digit:
@@ -1738,7 +1755,7 @@ decode_low_operand_digit:
     .byte $73                 ; 39C0 unclassified
     .byte lo(copy_pointer_with_4b) ; 39C1 dispatch offset
     .byte lo(restore_operand_pairs) ; 39C2 dispatch offset from $39B7
-    .byte lo(fortran_repeat_dispatch_page_39) ; 39C3 dispatch offset from $39B7
+    .byte lo(route_fortran_expression) ; 39C3 dispatch offset from $39B7
     .byte lo(fetch_pair_66_into_control_flags) ; 39C4 dispatch offset from $39B7
     .byte lo(advance_fortran_selector) ; 39C5 dispatch offset
     .byte lo(dispatch_to_page_3f) ; 39C6 dispatch offset
@@ -1771,14 +1788,14 @@ compare_29_with_a5:
     .byte lo(check_extended_digit_bound) ; 39E1 dispatch offset from $39D1
     .byte lo(route_by_digit_bound) ; 39E2 dispatch offset from $39D1
 
-dispatch_by_a5_low:
+route_stacked_operator_digit:
     ADD.L A5                  ; 39E3 +МА
     DISPATCH $3D              ; 39E4 ПК
     .byte lo(save_sign_and_resume_translation) ; 39E6 dispatch offset
     .byte lo(read_field_and_adjust) ; 39E7 dispatch offset
-    .byte lo(translator_dispatch_page_39) ; 39E8 dispatch offset from $39E4
+    .byte lo(route_translation_precedence) ; 39E8 dispatch offset from $39E4
     .byte lo(test_expression_mode_one) ; 39E9 dispatch offset
-    .byte lo(translator_dispatch_page_39) ; 39EA possible offset for $39E4
+    .byte lo(route_translation_precedence) ; 39EA possible offset for $39E4
     .byte lo(fetch_before_parity_test) ; 39EB dispatch offset from $39E4
     .byte lo(test_previous_flag_one) ; 39EC dispatch offset from $39E4
     .byte lo(compare_previous_flag) ; 39ED dispatch offset from $39E4
@@ -1806,18 +1823,18 @@ begin_read_previous_into_flags:
 
 ; Observed from $39A4. See a-reference.
 restore_stacked_mode:
-    CALL fetch_stack_pointer  ; 3A00 ПВ
+    CALL pop_stack_byte       ; 3A00 ПВ
     ST [expression_mode]      ; 3A02 ↑Я
     ADDI $6A                  ; 3A04 +С
     CALL pop_pair             ; 3A06 ПВ
     CALL retreat_pointer_two  ; 3A08 ПВ
-    CALL fetch_stack_pointer  ; 3A0A ПВ
+    CALL pop_stack_byte       ; 3A0A ПВ
     ST A5                     ; 3A0C ↑А
     ADDI $6C                  ; 3A0D +С
     CALL pop_pair             ; 3A0F ПВ
-    CALL fetch_stack_pointer  ; 3A11 ПВ
+    CALL pop_stack_byte       ; 3A11 ПВ
     ST [expression_flag_a]    ; 3A13 ↑Я
-    CALL expressions_read_previous_into_flags ; 3A15 ПВ
+    CALL restore_flags_and_pointer ; 3A15 ПВ
     ADD A5                    ; 3A17 +А
     XORI $08                  ; 3A18 ДС
     BW1 unobserved_output_exit ; 3A1A УП1
@@ -1827,14 +1844,14 @@ restore_stacked_mode:
     CALL expressions_test_control_bit_five ; 3A21 ПВ
 
 emit_numeric_delimiter:
-    CALL read_numeric_mode    ; 3A23 ПВ
+    CALL check_numeric_output_mode ; 3A23 ПВ
     ST [expression_flag_b]    ; 3A25 ↑Я
     ADDI $3E                  ; 3A27 +С
 
 output_and_resume_execution:
     CALL emit_in_numeric_mode ; 3A29 ПВ
     DISPATCH $29              ; 3A2B ПК
-    .byte lo(compare_numeric_mode_two) ; 3A2D dispatch offset from $3A2B
+    .byte lo(check_numeric_execution_mode) ; 3A2D dispatch offset from $3A2B
 
 ; Branch destination only. No observed entry.
 unobserved_output_exit:
@@ -1842,7 +1859,7 @@ unobserved_output_exit:
     .byte $6C, $25, $33, $2F, $25 ; 3A30 unclassified
 
 copy_stack_pointer_byte:
-    CALL fetch_stack_pointer  ; 3A35 ПВ
+    CALL pop_stack_byte       ; 3A35 ПВ
     ST [expression_flag_a]    ; 3A37 ↑Я
     CALL unpack_expression_flags ; 3A39 ПВ
     ST [expression_flag_b]    ; 3A3B ↑Я
@@ -1855,6 +1872,7 @@ copy_stack_pointer_byte:
     CALL dispatch_by_biased_a6 ; 3A46 ПВ
 
 ; observed · Dispatch to page $39
+; Contract · Use ACC to select a page $39 expression action. The first slot compares precedence at $3950.
 dispatch_expression_state:
     DISPATCH $39              ; 3A48 ПК
     .byte lo(compare_operator_precedence) ; 3A4A dispatch offset
@@ -1880,7 +1898,7 @@ reposition_stack_pointer:
     ADDI $25                  ; 3A5B +С
     CALL copy_pointer         ; 3A5D ПВ
     CALL retreat_stack_pointer ; 3A5F ПВ
-    CALL execution_load_bf_from_pointer_four ; 3A61 ПВ
+    CALL scan_execution_byte  ; 3A61 ПВ
     CALL copy_pointer_four_to_two ; 3A63 ПВ
     ADDK 1                    ; 3A65 +К
     ST [evaluation_flag]      ; 3A66 ↑Я
@@ -2032,7 +2050,7 @@ begin_pop_pointer_four:
     ADDI $74                  ; 3B06 +С
     CALL rewind_indirect_pointer ; 3B08 ПВ
 
-expressions_dispatch_page_39:
+route_scan_precedence:
     DISPATCH $39              ; 3B0A ПК
     .byte lo(compare_operator_precedence) ; 3B0C dispatch offset
 
@@ -2053,7 +2071,7 @@ copy_expression_pair:
 .copy_back:
     ADDI (13 << 4) | 12       ; 3B25 +С
     CALL copy_pointer         ; 3B27 ПВ
-    JMP expressions_dispatch_page_39 ; 3B29 БП
+    JMP route_scan_precedence ; 3B29 БП
 
 .store_pair:
     CALL store_pair_indirect_with_34 ; 3B2B ПВ
@@ -2096,14 +2114,14 @@ report_operand_diagnostic:
     ADDI $43                  ; 3B58 +С
     CALL report_with_editor_switch ; 3B5A ПВ
     ADDI $03                  ; 3B5C +С
-    CALL add_low_digit        ; 3B5E ПВ
-    JMP expressions_dispatch_page_39 ; 3B60 БП
+    CALL advance_pointer_by_digit ; 3B5E ПВ
+    JMP route_scan_precedence ; 3B60 БП
 
 restore_scan_pointer:
     ADDI $6A                  ; 3B62 +С
     CALL pop_pair             ; 3B64 ПВ
     ADDI $25                  ; 3B66 +С
-    CALL add_low_digit        ; 3B68 ПВ
+    CALL advance_pointer_by_digit ; 3B68 ПВ
 
 skip_control_bytes:
     CALL begin_load_bf_from_pointer_two ; 3B6A ПВ
@@ -2120,7 +2138,7 @@ skip_control_bytes:
 continue_expression_scan:
     CALL copy_then_advance_pointer ; 3B7A ПВ
     CALL begin_expression_scan ; 3B7C ПВ
-    JMP expressions_dispatch_page_39 ; 3B7E БП
+    JMP route_scan_precedence ; 3B7E БП
 
 test_expression_flag_a:
     ADD [expression_flag_a]   ; 3B80 +Я
@@ -2133,7 +2151,7 @@ test_expression_flag_a:
 .pop_pointer:
     CALL execution_pop_pointer_four ; 3B8C ПВ
     ADDI $02                  ; 3B8E +С
-    CALL subtract_low_digit   ; 3B90 ПВ
+    CALL retreat_pointer_by_digit ; 3B90 ПВ
     ADDI $6E                  ; 3B92 +С
     CALL test_pair_zero       ; 3B94 ПВ
     BW1 dispatch_to_page_28   ; 3B96 УП1
@@ -2158,10 +2176,10 @@ test_expression_flag_a:
 
 .advance_operand:
     ADDI $43                  ; 3BB7 +С
-    CALL add_low_digit        ; 3BB9 ПВ
+    CALL advance_pointer_by_digit ; 3BB9 ПВ
     ADDI $19                  ; 3BBB +С
     CALL push_byte            ; 3BBD ПВ
-    JMP expressions_dispatch_page_39 ; 3BBF БП
+    JMP route_scan_precedence ; 3BBF БП
 
 .check_argument:
     ADD [expression_flag_a]   ; 3BC1 +Я
@@ -2192,14 +2210,14 @@ test_expression_flag_a:
 resume_emit_percent_in_mode_two:
     CALL emit_percent_in_mode_two ; 3BE6 ПВ
     ADDI $02                  ; 3BE8 +С
-    CALL add_low_digit        ; 3BEA ПВ
-    JMP expressions_dispatch_page_39 ; 3BEC БП
+    CALL advance_pointer_by_digit ; 3BEA ПВ
+    JMP route_scan_precedence ; 3BEC БП
 
 test_expression_state_two:
     ADD [expression_state]    ; 3BEE +Я
     XORI $02                  ; 3BF0 ДС
     BW1 .dispatch_to_page_39  ; 3BF2 УП1
-    CALL expressions_read_previous_into_flags ; 3BF4 ПВ
+    CALL restore_flags_and_pointer ; 3BF4 ПВ
     CALL test_control_bit_five_and_test_w1 ; 3BF6 ПВ
     CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК

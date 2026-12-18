@@ -127,7 +127,7 @@ decimal_dispatch_decimal_lookup:
     ORI $09                   ; 0097 ∨
     ADD.L A5                  ; 0099 +МА
     ST.L A2                   ; 009A ↑МА
-    BNW1 resume_dispatch_page_02 ; 009B УП0
+    BNW1 route_decimal_mode   ; 009B УП0
     ADD.L A2                  ; 009D +МА
     ST.L A5                   ; 009E ↑МА
     ADD.L A2                  ; 009F +МА
@@ -136,7 +136,7 @@ decimal_dispatch_decimal_lookup:
     .byte lo(adjust_digit_pointer) ; 00A3 dispatch offset
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 00A4 dispatch offset
     .byte lo(select_math_column) ; 00A5 dispatch offset
-    .byte lo(dispatch_decimal_lookup_and_dispatch) ; 00A6 dispatch offset
+    .byte lo(select_exponent_path) ; 00A6 dispatch offset
     .byte lo(test_a7_before_copy) ; 00A7 dispatch offset
     .byte lo(runtime_set_bits_7e) ; 00A8 dispatch offset
     .byte lo(increment_mode_and_clear)   ; 00A9 dispatch offset
@@ -181,7 +181,8 @@ mask_a2_with_f8:
     RET                       ; 00CD ВВ
 
 ; observed · Set A0 to $0F as at П7 $1C1D
-begin_long_clear:
+; Contract · ACC zero selects $0F in A0. The entry sets the starting offset for a later group clear.
+select_long_digit_group:
     ORI $07                   ; 00CE ∨
 
 ; observed · Set A0 to $08
@@ -189,7 +190,8 @@ begin_short_clear:
     ADDK 1                    ; 00D0 +К
 
 ; observed · Set A0 to $07
-begin_digit_clear:
+; Contract · ACC zero selects $07 in A0. A caller entering earlier contributes a bias.
+select_first_digit_group:
     ADDI $07                  ; 00D1 +С
     ST A0                     ; 00D3 ↑А
     RET                       ; 00D4 ВВ
@@ -223,7 +225,7 @@ split_sign_and_mode:
     ST B3                     ; 00F0 ↑В
     RET                       ; 00F1 ВВ
 
-resume_dispatch_page_02:
+route_decimal_mode:
     DISPATCH $02              ; 00F2 ПК
     .byte lo(set_mode_and_clear_digits) ; 00F4 dispatch offset
 
@@ -234,7 +236,7 @@ test_b4_before_increment:
     ADD B5                    ; 00F8 +В
     ADDK.ST 1                 ; 00F9 +К↑
     DISPATCH $02              ; 00FA ПК
-    .byte lo(runtime_set_bits_09) ; 00FC dispatch offset
+    .byte lo(select_decimal_mode) ; 00FC dispatch offset
 
 .dispatch_to_page_02:
     DISPATCH $02              ; 00FD ПК
