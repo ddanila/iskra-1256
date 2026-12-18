@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from tools.firmware_audit import Map, findings, validate_message
 from tools.firmware_search import CORPUS, generate, profile, trap
+from tools.firmware_words import runs
 
 
 class AuditTest(unittest.TestCase):
@@ -30,10 +31,34 @@ class AuditTest(unittest.TestCase):
             run["contacts"], json.loads(CORPUS.read_text())["p7"][0]["contacts"]
         )
         _, events = profile(run)
-        validate_message(events)
+        validate_message(run["id"], events)
         del events["E", 0x182E, 0x1A3A]
         with self.assertRaises(ValueError):
-            validate_message(events)
+            validate_message(run["id"], events)
+
+    def test_word_pairs(self):
+        corpus = json.loads(CORPUS.read_text())
+        for image in ("p7", "trainer"):
+            for run in runs(image):
+                with self.subTest(name=run["id"]):
+                    fresh, events = profile(run)
+                    self.assertTrue(events)
+                    recorded = next(r for r in corpus[image] if r["id"] == run["id"])
+                    self.assertEqual(
+                        fresh, {k: v for k, v in recorded.items() if k != "sha256"}
+                    )
+
+    def test_missing_word_trigger(self):
+        for image in ("p7", "trainer"):
+            hit, control = runs(image)
+            with self.subTest(image=image), self.assertRaises(ValueError):
+                profile(dict(hit, contacts=control["contacts"]))
+
+    def test_missed_trainer_key(self):
+        hit, _ = runs("trainer")
+        # A cold editor returns to the keyboard before a slice is complete.
+        _, events = profile(dict(hit, contacts=["52@6000"]))
+        self.assertIsNone(events)
 
     def test_seed(self):
         for image in ["p7", "trainer"]:

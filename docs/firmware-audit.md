@@ -10,13 +10,13 @@ The older machine-code lab and trainer panel retain their original corpora.
 | Image and sessions | Starts | Operands | Table reads | Distinct bytes | Unseen | Coverage |
 |---|---:|---:|---:|---:|---:|---:|
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
-| П7 audit, 244 | 7,740 | 3,476 | 2,555 | 13,770 | 2,614 | 84.05% |
+| П7 audit, 246 | 7,764 | 3,498 | 2,562 | 13,823 | 2,561 | 84.37% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 624 | 6,767 | 4,093 | 3,909 | 14,769 | 1,615 | 90.14% |
+| Trainer audit, 626 | 6,767 | 4,093 | 3,916 | 14,776 | 1,608 | 90.19% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 515 and 125 distinct bytes. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 202 and 151 still have a
+added 568 and 132 distinct bytes. The 90% and 95% exploration targets
+remain open. Of the visited conditional sites, 199 and 150 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -29,6 +29,96 @@ On П7, 301 reconstructed instruction starts and 142 reconstructed operands
 were reached. Twelve experimental bytes remain unseen. All 57 missing
 bytes remain guarded. The two CPU models share the image, so agreement
 cannot recover the historical values of missing bits.
+
+## Follow the two word lookups
+
+On the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit),
+choose **Compare listings** for П7 or select the trainer and choose
+**Compare PAUSE and STOP**. Each pair starts from reset with 4 KiB.
+The buttons above the comparison open the corresponding ROM bytes.
+
+### П7 lists the remaining statements
+
+Enter each line with ПУСК. The two СТОП statements make the extent of
+the listing visible without running a program.
+
+```text
+#СТОП
+#СТОП
+ПРОГР 1 ПЕЧАТЬ
+```
+
+The [programming appendix](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§5.6.9 (scan 32) describes this listing command. With the default
+screen selected, `word-print` lists lines 1 and 2. Omit ПЕЧАТЬ and
+`word-line` displays only line 1. Both reach the colon prompt.
+The factory-04 recording had already tested ПРОГР 2.
+
+* The keyboard expands ПЕЧАТЬ from $0366 via $0376. The separate
+  [grammar spelling](../firmware/p7/24_grammar.asm) is read on ПУСК.
+  Both runs reach $28A3 via $2A42 and $28DE. With the suffix present,
+  A0 advances from $A3 through $AA as B9 counts down from 8 to 1.
+  Grammar state is 1 and B4 holds $AB. Six letters occupy $28A3–28A8,
+  followed by $80 and $09. Without the suffix the parser leaves this
+  record after the first letter.
+* At $06F3 the listing branches to $06FB and calls
+  [the output routine](../firmware/p7/00_startup.asm) at $01D3.
+  It saves and restores the device and width. The first pass reaches
+  $01F4 → $01CF for another line. The second takes $01F2 → $01F6
+  and returns to the prompt via $01F8. The control goes to $06F5.
+* The two runs retire 38,622 and 34,397 instructions respectively.
+  The listing adds 24 starts and 22 operands from existing static
+  disassembly plus seven table bytes. Every declared П7 text byte now
+  has a witnessed read. Undiscovered strings may still exist.
+
+### Trainer reports a key during CHAR
+
+Enter this FORTRAN program, terminate it with two dollar signs and
+press CHAR after `!0003 RUN`.
+
+```text
+PROGRAM
+A=2**3.
+END$$
+```
+
+In `word-stop` the trainer finishes with `!0017 STOP` after 98,718
+retirements. In `word-pause`, a second key during calculation produces
+`!0015 PAUSE` after 98,699 retirements. The word is a console diagnostic
+in this experiment. Typing PAUSE as FORTRAN source did not establish
+a language statement. The [007-30 manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=5)
+appendix I, execution 3, identifies S83 as CHAR and S79 as DEBUG.
+
+* In the recording, `52@6000` means contact $52 followed by $4E after
+  6,000 retired instructions, one paced browser slice. Both models
+  accept CHAR after retirement 63,201 and show $4E pending at 69,202.
+  The delay measures emulated work. Physical keyboard timing is unknown.
+  Removing both line breaks also works. The compact pair retires 97,775
+  and 97,794 instructions respectively for PAUSE and STOP. DAC keeps
+  the line breaks so the source is easy to read.
+* $10C9 sets console mode 1. With a pending key,
+  [the poll handler](../firmware/trainer/0d_editor.asm) takes
+  $0F47 → $0F1C before the normal key lookup at $0F4A. The sum
+  1 + 2 + 2 + 8 is 13 (octal 15). $0F21 calls $0D89 and the $BD bias
+  produces $CA in B6 at $0D8E. BUST enters one byte earlier at $0F1B.
+* $0DAF calls $0CE7. The [dictionary](../firmware/trainer/0a_tables.asm)
+  supplies length 5 at $0B7F via $0B71 and offset $29 at $0BC9 via
+  $0BBB. The five ordered $0A07 reads cover $0A29–0A2D. These seven
+  bytes are newly witnessed data. The control selects token $CC.
+
+### Native reproduction
+
+```sh
+make firmware-word-search TARGET=pause
+make firmware-word-search TARGET=print
+make firmware-words
+```
+
+The directed searches score matching table slots and the selecting
+branch. Both succeeded before broad mutation was needed. Search results
+and chronological traces go in `build/firmware-words/`. The paired checks
+verify the final contact separately from keyboard echo. The full audit
+also compares circuit digests and tests the WebAssembly display.
 
 ## Reproduce both jump messages
 
@@ -105,7 +195,7 @@ error 1, so this message does not establish that the expression succeeded.
 The [boundary manifest](../firmware/audit-boundaries.json) checks 58 newly
 decoded starts in П7 and 38 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
-their validity masks must be unchanged. The sources still contain 920 and
+their validity masks must be unchanged. The sources still contain 918 and
 973 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
@@ -177,7 +267,7 @@ retired instruction. This procedure does not guarantee a global minimum.
 
 The first search excluded 117 П7 inputs that did not finish at a keyboard
 wait. The circuit runner supports 4 and 8 KiB. Searches at larger RAM
-sizes must reproduce a gain at 8 KiB to qualify. Handwritten F01, jump and
+sizes must reproduce a gain at 8 KiB to qualify. Handwritten F01, jump, word and
 FORTRAN probes supplement the search. Keep both jump outcomes and the
 short example even when they share coverage. No promoted input forces a PC,
 patches memory or bypasses startup. The verification target replays the

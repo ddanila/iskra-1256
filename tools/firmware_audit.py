@@ -11,9 +11,9 @@ from itertools import groupby
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import recovery
-from .completion import PROGRAMS, jumps, validate_message
+from . import firmware_words, recovery
 from .assembler import SIZE, isa
+from .completion import PROGRAMS, jumps, validate_message
 from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, verify
 from .trainer_coverage import next_byte
 
@@ -307,8 +307,12 @@ def main():
     ):
         raise ValueError("incomplete audit corpus")
     if not args.baseline:
-        recorded = {r["id"]: r for r in corpus["p7"]}
-        for run in jumps():
+        recorded = {r["id"]: r for image in IMAGES for r in corpus[image]}
+        for run in [
+            *jumps(),
+            *firmware_words.runs("p7"),
+            *firmware_words.runs("trainer"),
+        ]:
             if not run.items() <= recorded.get(run["id"], {}).items():
                 raise ValueError(f"missing or changed contacts for {run['id']}")
     circuit.FOLDER.mkdir(exist_ok=True, parents=True)

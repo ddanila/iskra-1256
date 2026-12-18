@@ -12,8 +12,30 @@ for (const [image, sessions] of Object.entries(runs)) {
     cpu.adc_demo(Number(!!run.adc));
     assert.equal(cpu.configure(run.ramKiB), 0);
     for (const key of ["", ...run.contacts]) {
+      if (key.includes("@")) {
+        assert.match(key, /^[0-9a-f]{2}@6000$/);
+        assert.equal(image, "trainer");
+        cpu.pace(1);
+        assert.equal(cpu.slice(parseInt(key, 16), 0), 1, run.id);
+        cpu.pace(0);
+        assert.equal(cpu.advance(-4, 0), 0, run.id);
+        continue;
+      }
       const [code, delay] = key.split("+");
       assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, run.id);
+    }
+    if (run.id.startsWith("word-")) {
+      const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
+      const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
+      const lines = Array.from({length: cpu.height()}, (_, y) =>
+        Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
+      ).filter(Boolean);
+      if (image === "trainer") {
+        assert.equal(lines.at(-1), run.id === "word-pause" ? "!0015 PAUSE" : "!0017 STOP");
+      } else {
+        const listing = lines.filter(line => /^[12] CTOП$/.test(line));
+        assert.deepEqual(listing, run.id === "word-print" ? ["1 CTOП", "2 CTOП"] : ["1 CTOП"], run.id);
+      }
     }
     const skipped = run.id === "jump-skipped" || run.id === "jump-short";
     if (skipped || run.id === "trap-1" || run.id === "jump-taken") {

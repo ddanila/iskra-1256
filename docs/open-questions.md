@@ -155,5 +155,6 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | П7 exponent −64 and negative zero | Obtain valid stored bytes through native operations. The trainer's signed zero cannot be assumed on П7. |
 | Shared math selector sequences | Separate normalization and argument reduction from approximation steps before assigning coefficient or convergence roles. |
 | 9 cubed | Trace how the trainer bypasses the packed selectors that П7 reads 152 times. |
+| Trainer CHAR timing | The [PAUSE replay](firmware-audit.md#trainer-reports-a-key-during-char) queues S79 one paced slice after S83. On hardware, measure how long CHAR keeps the keyboard armed before the next poll and compare key acceptance. |
 | П7 dispatch over the operand at $37C9 | Replay p7-318 with nearby selectors and compare the cassette state. Establish whether the overlapping slot is intentional. |
 | Remaining trainer entries | Trace the eight candidates and the predecessor conditions in the [byte audit](firmware-audit.md). Keep $0808 as a split operand. |

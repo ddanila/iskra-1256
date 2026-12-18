@@ -3,6 +3,7 @@
 #include "isa.h"
 #include "cassette.h"
 #include "screen.h"
+#include "contact_schedule.h"
 #include <assert.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -60,7 +61,7 @@ static void press(iskra_keyboard *k,unsigned key) {
   assert(k->ready);
 }
 static bool wait_key(iskra_keyboard *k,unsigned pc) {
-  if(!k->armed || until_stop || stopping) {
+  if(!k->armed || until_stop || stopping || interrupt_at) {
     printf("S %u %04x unexpected_wait\n",retired,pc);
     return true;
   }
@@ -72,7 +73,7 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
   char token[40];
   if(scanf("%39s",token)==EOF) return true;
   unsigned key;
-  assert(sscanf(token,"%2x+%9u",&key,&until_stop)>=1);
+  if(!parse_contact(token,trainer,retired,&key,&until_stop)) exit(2);
   press(k,key);
   active=retired;
   return false;
@@ -131,6 +132,7 @@ static void run(unsigned kib) {
       exit(3);
     }
 #endif
+    check_interrupt(retired,&stopping);
     if(stopping && m.keys.armed) {press(&m.keys,0x4e); stopping=false;}
     bool quiet=rally && !stopping && !until_stop && interrupt_idle(&m,active);
     iskra_functional_result result=quiet ? ISKRA_F_WAIT : iskra_functional_step(&m);
@@ -229,6 +231,7 @@ static void run(unsigned kib) {
     unsigned ev=s->events;
     if(ev&ISKRA_EV_CAPTURE) {
       pc=iskra_machine_observe(&m).address;
+      check_interrupt(retired,&stopping);
       if(stopping && k->armed) {press(k,0x4e); stopping=false;}
       if(rally && !stopping && !until_stop && k->armed && k->irq_enable && retired-active>=150000)
         if(wait_key(k,pc)) return;

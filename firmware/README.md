@@ -93,9 +93,9 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 920 and 973. See
+The subsequent audit reduces these counts to 918 and 973. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 156 additional sessions and the distinction between unclassified and unseen.
+the 160 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 

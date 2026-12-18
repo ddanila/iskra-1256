@@ -14,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
+from . import firmware_words
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -41,7 +42,7 @@ def observations(path):
     return hits
 
 
-def profile(run):
+def profile(run, journey=None):
     image = run["image"]
     trainer = image == "trainer"
     root = Path("build/trainer" if trainer else "build/functional")
@@ -54,8 +55,9 @@ def profile(run):
             ISKRA_PRINTER=str(path / "paper"),
         )
         jump = run["id"] in PROGRAMS
-        if jump:
-            env["ISKRA_JOURNEY"] = str(path / "journey")
+        word = run["id"] in firmware_words.WORDS
+        if jump or word:
+            env["ISKRA_JOURNEY"] = str(journey or path / "journey")
         if trainer:
             env["ISKRA_TRAINER"] = "1"
         if run.get("adc"):
@@ -82,6 +84,8 @@ def profile(run):
             check_jump(
                 run["id"], path / "journey", p.stdout, (root / "p7.bin").read_bytes()
             )
+        if word:
+            firmware_words.validate(run["id"], Path(env["ISKRA_JOURNEY"]), p.stdout)
         if run["id"] == "trap-1":
             message = (root / "p7.bin").read_bytes()[0x50A:0x512]
             if not p.stdout.endswith(message + b"\r\n:"):
@@ -366,13 +370,13 @@ def prepare(image, jobs):
             if events and events.keys() - seen:
                 chosen.append(run)
                 seen.update(events)
-        if image == "p7":
-            # Retain both outcomes even if the positive control adds no coverage.
-            for run in jumps():
-                fresh, events = profile(run)
-                if not events:
-                    raise ValueError(run["id"])
-                chosen.append(fresh)
+        # Keep matched controls even if one outcome adds no coverage.
+        controls = list(jumps()) if image == "p7" else []
+        for run in [*controls, *firmware_words.runs(image)]:
+            fresh, events = profile(run)
+            if not events:
+                raise ValueError(run["id"])
+            chosen.append(fresh)
         circuit.FOLDER.mkdir(exist_ok=True, parents=True)
         for fresh, _, digest in bounded(pool, verify, chosen):
             fresh["sha256"] = digest

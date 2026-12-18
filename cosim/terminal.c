@@ -15,6 +15,7 @@
 #include "sample.h"
 #include "semantic.h"
 #include "journey.h"
+#include "contact_schedule.h"
 
 enum { BUDGET = 20000000, HISTORY = 128 };
 
@@ -167,6 +168,7 @@ int main(int argc, char **argv) {
   const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
   for (;;) {
     iskra_functional_result result;
+    check_interrupt(m.instructions,&stopping);
     if (stopping && m.keys.armed) {
       press(&m.keys, 0x4e);
       irq+=m.keys.request;
@@ -175,7 +177,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || profile || flow || rally || semantic || chronology.out) {
+    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -267,10 +269,10 @@ int main(int argc, char **argv) {
       }
       if (trainer && trainer_continue(&m, &last_poll)) continue;
       unsigned key;
-      char token[40], extra;
+      char token[40];
       if (paper && fflush(paper)) return 2;
       fflush(stdout);
-      if (until_stop || stopping) {
+      if (until_stop || stopping || interrupt_at) {
         fprintf(stderr,"scheduled stop missed\n");
         break;
       }
@@ -279,8 +281,7 @@ int main(int argc, char **argv) {
         fprintf(stderr,"keyboard wait %04x after %" PRIu64 " instructions\n",m.pc,m.instructions);
         break;
       }
-      if (sscanf(token,"%2x+%9u%c",&key,&until_stop,&extra) != 2 &&
-          sscanf(token,"%2x%c",&key,&extra) != 1) return 2;
+      if (!parse_contact(token,trainer,m.instructions,&key,&until_stop)) return 2;
       if ((key & 127) >= ISKRA_RESET-1) return 2;
       if (!log.phase) log.phase=1;
       if (key==(trainer?0x4d:0x4c)) log.phase=2;

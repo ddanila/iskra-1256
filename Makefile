@@ -584,6 +584,11 @@ firmware-numerics: firmware-layouts
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
 
+.PHONY: firmware-words firmware-word-search
+firmware-words firmware-word-search: functional
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) -m tools.firmware_words $(if $(filter firmware-word-search,$@),--target "$(TARGET)")
+
 .PHONY: firmware-completion
 firmware-completion: functional
 	$(PYTHON) -m tools.completion
