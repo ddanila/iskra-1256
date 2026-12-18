@@ -64,7 +64,7 @@ select_mode_diagnostic:
 emit_arithmetic_diagnostic:
     TABLE                     ; 0059 ТАБ
     BANK                      ; 005A УСП
-    CALL invoke_editor_store_ba_and_clear_a2 ; 005B ПВ
+    CALL report_diagnostic_across_banks ; 005B ПВ
     RET                       ; 005D ВВ
     .byte $38                 ; 005E unclassified
 

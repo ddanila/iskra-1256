@@ -153,7 +153,7 @@ load_interpreter_state:
 
 .addi_5f:
     ADDI $5F                  ; 1158 +С ?
-    CALL editor_store_ba_and_clear_a2 ; 115A ПВ ?
+    CALL report_diagnostic    ; 115A ПВ ?
     JMP .retry_translation_add_be ; 115C БП ?
 
 .call:
@@ -329,11 +329,11 @@ resume_add_2_via_ladder:
     ADDK 1                    ; 1224 +К ?
     ADDK 1                    ; 1225 +К ?
     ADDI $47                  ; 1226 +С ?
-    CALL editor_store_ba_and_clear_a2 ; 1228 ПВ ?
+    CALL report_diagnostic    ; 1228 ПВ ?
 
 addi_0a:
     ADDI $0A                  ; 122A +С ?
-    CALL begin_store_ba_and_clear_a2 ; 122C ПВ ?
+    CALL select_diagnostic_token ; 122C ПВ ?
     DISPATCH $11              ; 122E ПК ?
     .byte $5E                 ; 1230 unclassified
 
@@ -447,7 +447,7 @@ addk:
 addi_4b:
     ADDI $4B                  ; 12AC +С ?
     BANK                      ; 12AE УСП ?
-    CALL invoke_editor_store_ba_and_clear_a2 ; 12AF ПВ ?
+    CALL report_diagnostic_across_banks ; 12AF ПВ ?
     ADD BE                    ; 12B1 +В ?
     XORI $03                  ; 12B2 ДС ?
     BW1 addi_0a               ; 12B4 УП1 ?

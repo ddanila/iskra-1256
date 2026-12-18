@@ -706,7 +706,7 @@ reset_expression_default:
     SUB A5                    ; 3CA4 −А
     BW2 scientific_previous_byte_across_banks ; 3CA5 УП2
     BANK                      ; 3CA7 УСП ?
-    CALL previous_program_byte_then_add_h_a5 ; 3CA8 ПВ ?
+    CALL read_index_from_program ; 3CA8 ПВ ?
     BW2 invoke_arithmetic_store_b5 ; 3CAA УП2 ?
 
 add_a1_into_b2:

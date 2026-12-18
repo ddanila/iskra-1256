@@ -59,10 +59,10 @@ crt_status:
 send_output_character:
     ADDI $5F                  ; 0C2B +С
     SUB B0                    ; 0C2D −В
-    BW2 .add_b0               ; 0C2E УП2
+    BW2 .send_device_byte     ; 0C2E УП2
     ADDI $80                  ; 0C30 +С
 
-.add_b0:
+.send_device_byte:
     ADD B0                    ; 0C32 +В
     XCHG                      ; 0C33 Обмен
     ST B0                     ; 0C34 ↑В
@@ -79,7 +79,7 @@ disable_printer_echo:
     ST [console_state]        ; 0C3B ↑Я ?
     ST [printer_echo]         ; 0C3D ↑Я ?
     ADDI $62                  ; 0C3F +С ?
-    CALL editor_store_ba_and_clear_a2 ; 0C41 ПВ ?
+    CALL report_diagnostic    ; 0C41 ПВ ?
     ST [console_mode]         ; 0C43 ↑Я ?
     RET                       ; 0C45 ВВ ?
 
@@ -111,45 +111,45 @@ output_control_or_character:
     ST B5                     ; 0C59 ↑В
     ADD B5                    ; 0C5A +В
     XORI $03                  ; 0C5B ДС
-    BNW1 .compare_b5_with_0a  ; 0C5D УП0
+    BNW1 .check_line_feed     ; 0C5D УП0
     CALL print_newline        ; 0C5F ПВ
     ST [output_column]        ; 0C61 ↑Я
     ST [output_row]           ; 0C63 ↑Я
 
-.add_b5:
+.send_control_to_crt:
     ADD B5                    ; 0C65 +В
     CALL select_crt           ; 0C66 ПВ
 
 .done:
     RET                       ; 0C68 ВВ
 
-.compare_b5_with_0a:
+.check_line_feed:
     ADD B5                    ; 0C69 +В
-    XORI $0A                  ; 0C6A ДС
-    BNW1 .compare_b5_with_0d  ; 0C6C УП0
+    XORI line_feed            ; 0C6A ДС
+    BNW1 .check_cr            ; 0C6C УП0
 
-.addi_0a:
+.advance_output_row:
     ADDI $0A                  ; 0C6E +С
     CALL print_if_enabled     ; 0C70 ПВ
     ADD [output_row]          ; 0C72 +Я
     XORI $0F                  ; 0C74 ДС
-    BW1 .st_output_column     ; 0C76 УП1
+    BW1 .reset_output_column  ; 0C76 УП1
     ADD [output_row]          ; 0C78 +Я
     ADDK.ST 1                 ; 0C7A +К↑
-    JMP .add_b5               ; 0C7B БП
+    JMP .send_control_to_crt  ; 0C7B БП
 
-.compare_b5_with_0d:
+.check_cr:
     ADD B5                    ; 0C7D +В
-    XORI $0D                  ; 0C7E ДС
-    BNW1 .add                 ; 0C80 УП0
+    XORI carriage_return      ; 0C7E ДС
+    BNW1 .print_character     ; 0C80 УП0
     ADDI carriage_return      ; 0C82 +С
     CALL print_if_enabled     ; 0C84 ПВ
 
-.st_output_column:
+.reset_output_column:
     ST [output_column]        ; 0C86 ↑Я
-    JMP .add_b5               ; 0C88 БП
+    JMP .send_control_to_crt  ; 0C88 БП
 
-.add:
+.print_character:
     ADD B5                    ; 0C8A +В
     CALL print_if_enabled     ; 0C8B ПВ
     ADD [output_column]       ; 0C8D +Я
@@ -165,7 +165,7 @@ output_control_or_character:
     ST B5                     ; 0C9E ↑В
     ADDI carriage_return      ; 0C9F +С
     CALL print_if_enabled     ; 0CA1 ПВ
-    JMP .addi_0a              ; 0CA3 БП
+    JMP .advance_output_row   ; 0CA3 БП
 
 ; observed · Output carriage return and line feed
 emit_newline:
@@ -186,22 +186,22 @@ emit_encoded_character:
     ST B6                     ; 0CB7 ↑В
     ADD B6                    ; 0CB8 +В
     XORI $21                  ; 0CB9 ДС
-    BW1 resume_emit_newline   ; 0CBB УП1
+    BW1 newline_and_check_mode ; 0CBB УП1
     ADD B6                    ; 0CBD +В
     CALL output_control_or_character ; 0CBE ПВ
 
 check_console_mode:
     ADD [console_mode]        ; 0CC0 +Я
     XORI $01                  ; 0CC2 ДС
-    BW1 .st_console_mode      ; 0CC4 УП1
+    BW1 .clear_console_mode   ; 0CC4 УП1
     ADD [console_mode]        ; 0CC6 +Я
     XORI $02                  ; 0CC8 ДС
-    BNW1 .add_console_mode    ; 0CCA УП0
+    BNW1 .check_last_row_mode ; 0CCA УП0
     ADD [output_column]       ; 0CCC +Я ?
     XORI $00                  ; 0CCE ДС ?
-    BW1 .st_console_mode      ; 0CD0 УП1 ?
+    BW1 .clear_console_mode   ; 0CD0 УП1 ?
 
-.add_console_mode:
+.check_last_row_mode:
     ADD [console_mode]        ; 0CD2 +Я
     XORI $03                  ; 0CD4 ДС
     BNW1 .done                ; 0CD6 УП0
@@ -212,7 +212,7 @@ check_console_mode:
     SUBK 1                    ; 0CE0 −К ?
     BW2 .done                 ; 0CE1 УП2 ?
 
-.st_console_mode:
+.clear_console_mode:
     ST [console_mode]         ; 0CE3 ↑Я ?
 
 .done:
@@ -225,21 +225,21 @@ expand_console_token:
 ; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
 prepare_token_output:
     CALL read_token_length    ; 0CE7 ПВ
-    ST B7                     ; 0CE9 ↑В
+    ST token_remaining        ; 0CE9 ↑В
     CALL locate_token_text    ; 0CEA ПВ
-    ST B8                     ; 0CEC ↑В
+    ST token_offset           ; 0CEC ↑В
     ADD [output_column]       ; 0CED +Я
-    ADD B7                    ; 0CEF +В
+    ADD token_remaining       ; 0CEF +В
     ADDI $BF                  ; 0CF0 +С
-    BW2 .resume_emit_newline  ; 0CF2 УП2
+    BW2 .wrap_before_token    ; 0CF2 УП2
     DISPATCH $0D              ; 0CF4 ПК
     .byte lo(fetch_console_character) ; 0CF6 dispatch offset
 
-.resume_emit_newline:
+.wrap_before_token:
     CALL emit_newline         ; 0CF7 ПВ ?
     DISPATCH $0D              ; 0CF9 ПК ?
     .byte $1D                 ; 0CFB unclassified
 
-resume_emit_newline:
+newline_and_check_mode:
     CALL emit_newline         ; 0CFC ПВ
     JMP check_console_mode    ; 0CFE БП

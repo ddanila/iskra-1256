@@ -10,60 +10,61 @@ fetch_console_character:
     ST B6                     ; 0D02 ↑В
     ADD [expression_mode]     ; 0D03 +Я
     XORI $00                  ; 0D05 ДС
-    BW1 .add_b6               ; 0D07 УП1
+    BW1 .emit_token_byte      ; 0D07 УП1
     ADD B6                    ; 0D09 +В
     XORI $27                  ; 0D0A ДС
-    BNW1 .add_b6              ; 0D0C УП0
+    BNW1 .emit_token_byte     ; 0D0C УП0
     ADDI $F9                  ; 0D0E +С
 
-.add_b6:
+.emit_token_byte:
     ADD B6                    ; 0D10 +В
     CALL output_control_or_character ; 0D11 ПВ
-    ADD B8                    ; 0D13 +В
+    ADD token_offset          ; 0D13 +В
     ADDK.ST 1                 ; 0D14 +К↑
-    ADD B7                    ; 0D15 +В
+    ADD token_remaining       ; 0D15 +В
     SUBK.ST 1                 ; 0D16 −К↑
-    SUB B7                    ; 0D17 −В
+    SUB token_remaining       ; 0D17 −В
     BNW1 fetch_console_character ; 0D18 УП0
     DISPATCH $0C              ; 0D1A ПК
     .byte lo(check_console_mode) ; 0D1C dispatch offset
     .byte $24, $60, $20, $02, $2C, $00, $25, $60 ; 0D1D unclassified
     .byte $2F, $00            ; 0D25 unclassified
 
-; Static call candidate. Bank selection and return path need a trace.
-select_crt_with_1:
+; inferred · Send control 1, then advance by output_row line feeds and output_column tabs.
+restore_crt_position:
     ADDK 1                    ; 0D27 +К ?
     CALL select_crt           ; 0D28 ПВ ?
     ADD [output_row]          ; 0D2A +Я ?
     ST B5                     ; 0D2C ↑В ?
 
-.sub_b5:
+.advance_to_row:
     SUB B5                    ; 0D2D −В ?
-    BW2 .add_output_column    ; 0D2E УП2 ?
+    BW2 .prepare_column_tabs  ; 0D2E УП2 ?
     ADDI $0A                  ; 0D30 +С ?
     CALL select_crt           ; 0D32 ПВ ?
     ADD B5                    ; 0D34 +В ?
     SUBK.ST 1                 ; 0D35 −К↑ ?
-    JMP .sub_b5               ; 0D36 БП ?
+    JMP .advance_to_row       ; 0D36 БП ?
 
-.add_output_column:
+.prepare_column_tabs:
     ADD [output_column]       ; 0D38 +Я ?
     ST B5                     ; 0D3A ↑В ?
 
-.repeat:
+.advance_to_column:
     SUB B5                    ; 0D3B −В ?
     BW2 .done                 ; 0D3C УП2 ?
     ADDI $09                  ; 0D3E +С ?
     CALL select_crt           ; 0D40 ПВ ?
     ADD B5                    ; 0D42 +В ?
     SUBK.ST 1                 ; 0D43 −К↑ ?
-    JMP .repeat               ; 0D44 БП ?
+    JMP .advance_to_column    ; 0D44 БП ?
 
 .done:
     RET                       ; 0D46 ВВ ?
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
-load_ba_into_a4:
+; observed · Combine BA with editor_control and emit the trailing digits. For $4D the last digit is 5.
+emit_diagnostic_digits:
     ADD BA                    ; 0D4B +В
     ST A4                     ; 0D4C ↑А
     ADD.H A4                  ; 0D4D +СА
@@ -79,7 +80,7 @@ load_ba_into_a4:
     ADD A4                    ; 0D59 +А
     ST A4                     ; 0D5A ↑А
     ADD.H A4                  ; 0D5B +СА
-    ADDI $30                  ; 0D5C +С
+    ADDI digit_zero           ; 0D5C +С
     CALL output_control_or_character ; 0D5E ПВ
     ADD BA                    ; 0D60 +В
     ANDI $38                  ; 0D61 ∧
@@ -92,12 +93,13 @@ load_ba_into_a4:
     CALL output_control_or_character ; 0D6A ПВ
     ADD BA                    ; 0D6C +В
     ANDI $07                  ; 0D6D ∧
-    ADDI $30                  ; 0D6F +С
+    ADDI digit_zero           ; 0D6F +С
     CALL output_control_or_character ; 0D71 ПВ
     RET                       ; 0D73 ВВ
     .byte $38, $38            ; 0D74 unclassified
 
-store_ba_and_clear_a2:
+; observed · Save the code in BA and clear A2 and editor_control.
+initialize_diagnostic:
     ST BA                     ; 0D76 ↑В
     ST A2                     ; 0D77 ↑А
     ST [editor_control]       ; 0D78 ↑Я
@@ -109,25 +111,27 @@ add_pointer_1_low_into_ba:
     ADD [pointer_1_low]       ; 0D7B +Я ?
     ST BA                     ; 0D7D ↑В ?
     CALL add_1_into_a2        ; 0D7E ПВ ?
-    JMP add_de_into_b6        ; 0D80 БП ?
+    JMP select_error_token    ; 0D80 БП ?
 
 ; Static candidate | reads 8 addresses | writes $1C,$1D,$5A
-; Static call candidate. Bank selection and return path need a trace.
-editor_store_ba_and_clear_a2:
-    CALL store_ba_and_clear_a2 ; 0D82 ПВ
+; observed · Save the code in BA and select token $DE for ERROR. Reached via $214D for power diagnostics.
+report_diagnostic:
+    CALL initialize_diagnostic ; 0D82 ПВ
 
-add_de_into_b6:
-    ADDI $DE                  ; 0D84 +С
+; observed · Set B6 to the ERROR token and fall through to the line formatter.
+select_error_token:
+    ADDI error_token          ; 0D84 +С
     ST B6                     ; 0D86 ↑В
-    JMP read_output_column    ; 0D87 БП
+    JMP format_diagnostic_line ; 0D87 БП
 
-begin_store_ba_and_clear_a2:
-    CALL store_ba_and_clear_a2 ; 0D89 ПВ
+select_diagnostic_token:
+    CALL initialize_diagnostic ; 0D89 ПВ
     ADD BA                    ; 0D8B +В
     ADDI $BD                  ; 0D8C +С
     ST B6                     ; 0D8E ↑В
 
-read_output_column:
+; observed · Save the output column in A5, start a line with ! and emit the numeric code and selected text.
+format_diagnostic_line:
     ADD [output_column]       ; 0D8F +Я
     ST A5                     ; 0D91 ↑А
     CALL emit_newline         ; 0D92 ПВ
@@ -147,33 +151,33 @@ read_output_column:
     ADD.H A4                  ; 0DA5 +СА
     ADDI $30                  ; 0DA6 +С
     CALL output_control_or_character ; 0DA8 ПВ
-    CALL load_ba_into_a4      ; 0DAA ПВ
+    CALL emit_diagnostic_digits ; 0DAA ПВ
     CALL translation_add_20   ; 0DAC ПВ
     ADD B6                    ; 0DAE +В
     CALL prepare_token_output ; 0DAF ПВ
     ADD [editor_switch]       ; 0DB1 +Я
     SUBK 1                    ; 0DB3 −К
-    BNW1 .sub_a2              ; 0DB4 УП0
+    BNW1 .check_suffix        ; 0DB4 УП0
     BANK                      ; 0DB6 УСП ?
     CALL load_pointer_15_high_into_a3 ; 0DB7 ПВ ?
-    JMP .st_editor_switch     ; 0DB9 БП ?
+    JMP .finish_line          ; 0DB9 БП ?
 
-.sub_a2:
+.check_suffix:
     SUB A2                    ; 0DBB −А
-    BW1 .st_editor_switch     ; 0DBC УП1
+    BW1 .finish_line          ; 0DBC УП1
     ST B0                     ; 0DBE ↑В ?
     ADD BF                    ; 0DBF +В ?
     XORI $21                  ; 0DC0 ДС ?
-    BW1 .st_editor_switch     ; 0DC2 УП1 ?
+    BW1 .finish_line          ; 0DC2 УП1 ?
     ST B0                     ; 0DC4 ↑В ?
     ADD BF                    ; 0DC5 +В ?
     CALL emit_encoded_character ; 0DC6 ПВ ?
 
-.st_editor_switch:
+.finish_line:
     ST [editor_switch]        ; 0DC8 ↑Я
     CALL emit_newline         ; 0DCA ПВ
     SUB A2                    ; 0DCC −А
-    BNW1 .add_a5              ; 0DCD УП0
+    BNW1 .restore_cursor      ; 0DCD УП0
     ADD [interpreter_state]   ; 0DCF +Я
     ADDI $FE                  ; 0DD1 +С
     BW2 .done                 ; 0DD3 УП2
@@ -184,12 +188,12 @@ read_output_column:
     XORI $0C                  ; 0DDA ДС ?
     BW1 .done                 ; 0DDC УП1 ?
 
-.add_a5:
+.restore_cursor:
     ADD A5                    ; 0DDE +А ?
     ST [output_column]        ; 0DDF ↑Я ?
     ADD [output_row]          ; 0DE1 +Я ?
     SUBK.ST 2                 ; 0DE3 −К↑ ?
-    CALL select_crt_with_1    ; 0DE4 ПВ ?
+    CALL restore_crt_position ; 0DE4 ПВ ?
     ADDK 1                    ; 0DE6 +К ?
     ST [key_state]            ; 0DE7 ↑Я ?
 
@@ -281,9 +285,10 @@ initialize_stack_page:
     .byte $16, $00, $2F, $0E, $00, $00, $6D, $6D ; 0F00 unclassified
     .byte $6C, $6D            ; 0F08 unclassified
 
-repeat_addi_15:
+; inferred · A static path adds $15 before entering the diagnostic formatter.
+report_poll_error:
     ADDI $15                  ; 0F0A +С ?
-    CALL editor_store_ba_and_clear_a2 ; 0F0C ПВ ?
+    CALL report_diagnostic    ; 0F0C ПВ ?
 
 resume_console_poll:
     ST [console_mode]         ; 0F0E ↑Я ?
@@ -301,12 +306,12 @@ dispatch_to_page_15:
     .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
     .byte $6C                 ; 0F1B unclassified
 
-repeat_addk_1:
+report_poll_status:
     ADDK 1                    ; 0F1C +К ?
     ADDK 2                    ; 0F1D +К ?
     ADDK 2                    ; 0F1E +К ?
     ADDI $08                  ; 0F1F +С ?
-    CALL begin_store_ba_and_clear_a2 ; 0F21 ПВ ?
+    CALL select_diagnostic_token ; 0F21 ПВ ?
     JMP resume_console_poll   ; 0F23 БП ?
 
 ; observed · Taken branch at 0F11 calls 0C00
@@ -330,12 +335,12 @@ key_ready:
     ADD A0                    ; 0F3E +А ?
     SUBK.ST 1                 ; 0F3F −К↑ ?
     BW2 .addi_20              ; 0F40 УП2 ?
-    CALL select_crt_with_1    ; 0F42 ПВ ?
+    CALL restore_crt_position ; 0F42 ПВ ?
 
 .add_console_mode:
     ADD [console_mode]        ; 0F44 +Я
     SUBK 1                    ; 0F46 −К
-    BW1 repeat_addk_1         ; 0F47 УП1
+    BW1 report_poll_status    ; 0F47 УП1
     ADD BF                    ; 0F49 +В
     CALL read_keyboard_map    ; 0F4A ПВ
     ST BF                     ; 0F4C ↑В
@@ -353,7 +358,7 @@ key_ready:
 test_pointer_flag:
     ADD [pointer_flag]        ; 0F5B +Я
     SUBK 1                    ; 0F5D −К
-    BW1 repeat_addi_15        ; 0F5E УП1
+    BW1 report_poll_error     ; 0F5E УП1
 
 save_key_code:
     ADD BF                    ; 0F60 +В

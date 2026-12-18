@@ -115,7 +115,7 @@ emit_indexed_token:
     CALL begin_mask_a2_with_f8 ; 039D ПВ
     RET                       ; 039F ВВ
 
-editor_add_b2:
+read_first_text_byte:
     ADD B2                    ; 03A0 +В
     PAGE                      ; 03A1 УСМ
     ADD [A0]                  ; 03A2 +(А)
@@ -130,12 +130,12 @@ select_page_from_b3:
 compare_b4_with_a1:
     ADD B4                    ; 03A8 +В
     SUB A1                    ; 03A9 −А
-    BW2 .add_a1               ; 03AA УП2
+    BW2 .compare_first_to_second ; 03AA УП2
     ST A1                     ; 03AC ↑А
     ADDK.ST 1                 ; 03AD +К↑
     RET                       ; 03AE ВВ
 
-.add_a1:
+.compare_first_to_second:
     ADD A1                    ; 03AF +А
     SUB B4                    ; 03B0 −В
     SUBK 1                    ; 03B1 −К
@@ -145,26 +145,26 @@ compare_b4_with_a1:
     ADD B5                    ; 03B6 +В
     SUBK.ST 1                 ; 03B7 −К↑
 
-test_be_w2:
+check_first_text_length:
     SUB BE                    ; 03B8 −В
-    BW2 .sub_b5               ; 03B9 УП2
+    BW2 .check_second_length  ; 03B9 УП2
     SUB B5                    ; 03BB −В
-    BW2 .begin_editor_add_a0  ; 03BC УП2
-    CALL editor_add_a0        ; 03BE ПВ
-    JMP editor_add_b2         ; 03C0 БП
+    BW2 .pad_second_with_space ; 03BC УП2
+    CALL retreat_both_text_pointers ; 03BE ПВ
+    JMP read_first_text_byte  ; 03C0 БП
 
-.sub_b5:
+.check_second_length:
     SUB B5                    ; 03C2 −В
     BW2 st_a1                 ; 03C3 УП2
-    CALL decrement_a2         ; 03C5 ПВ ?
+    CALL retreat_second_text_pointer ; 03C5 ПВ ?
     ADD BE                    ; 03C7 +В ?
     ADDK.ST 1                 ; 03C8 +К↑ ?
     ADDI $20                  ; 03C9 +С ?
     ST A1                     ; 03CB ↑А ?
     JMP select_page_from_b3   ; 03CC БП ?
 
-.begin_editor_add_a0:
-    CALL editor_add_a0        ; 03CE ПВ
+.pad_second_with_space:
+    CALL retreat_both_text_pointers ; 03CE ПВ
     ADD B5                    ; 03D0 +В
     ADDK.ST 1                 ; 03D1 +К↑
     ADDI $20                  ; 03D2 +С
@@ -194,26 +194,26 @@ select_page_from_b2:
     PAGE                      ; 03E6 УСМ
     ADD A1                    ; 03E7 +А
     ST [A2]                   ; 03E8 ↑(А)
-    CALL editor_add_a0        ; 03E9 ПВ
+    CALL retreat_both_text_pointers ; 03E9 ПВ
     ADD BE                    ; 03EB +В
     SUBK.ST 1                 ; 03EC −К↑
 
-.add_b5:
+.count_down_destination:
     ADD B5                    ; 03ED +В
     SUBK.ST 1                 ; 03EE −К↑
     SUB B5                    ; 03EF −В
     BW2 store_a1_and_return   ; 03F0 УП2
     SUB BE                    ; 03F2 −В
-    BW2 .add_b3               ; 03F3 УП2
+    BW2 .fill_trailing_space  ; 03F3 УП2
     JMP select_page_from_b2   ; 03F5 БП
 
-.add_b3:
+.fill_trailing_space:
     ADD B3                    ; 03F7 +В
     PAGE                      ; 03F8 УСМ
     ADDI $20                  ; 03F9 +С
     ST [A2]                   ; 03FB ↑(А)
-    CALL decrement_a2         ; 03FC ПВ
-    JMP .add_b5               ; 03FE БП
+    CALL retreat_second_text_pointer ; 03FC ПВ
+    JMP .count_down_destination ; 03FE БП
 
 ; Focus · Program navigation · Walk back through stored bytes and inspect packed digits.
 .org $0400
@@ -250,47 +250,48 @@ select_page_from_b2:
     .byte lo(key_select) + extra_character ; 041D СЕЛЕКТ(
     .byte lo(key_controls)    ; 041E $0C $18
 
-previous_program_byte_then_add_h_a5:
+read_index_from_program:
     CALL previous_program_byte ; 041F ПВ
 
-editor_add_high_a5:
+; observed · A5.H minus six selects a handler at $0424. Selector two adds sixteen before the bounds check.
+decode_index_by_high_nibble:
     ADD.H A5                  ; 0421 +СА
     ADDI $FA                  ; 0422 +С
     DISPATCH $04              ; 0424 ПК
-    .byte lo(invoke_read_reverse_digit_index) ; 0426 dispatch offset
-    .byte lo(editor_add_low_a5) ; 0427 dispatch offset
+    .byte lo(read_prior_digit_index) ; 0426 dispatch offset
+    .byte lo(use_low_index_digit) ; 0427 dispatch offset
     .byte lo(check_numeric_variable_index) ; 0428 dispatch offset
-    .byte lo(begin_read_reverse_digit_index) ; 0429 dispatch offset
+    .byte lo(combine_reversed_index) ; 0429 dispatch offset
 
-begin_read_reverse_digit_index:
+combine_reversed_index:
     CALL read_reverse_digit_index ; 042A ПВ
     ADD A1                    ; 042C +А
-    JMP add_1_into_b4         ; 042D БП
+    JMP check_one_based_index ; 042D БП
 
 ; Dispatch $0424 index $02
 check_numeric_variable_index:
     ADDI $10                  ; 042F +С
 
-editor_add_low_a5:
+use_low_index_digit:
     ADD.L A5                  ; 0431 +МА
 
-add_1_into_b4:
+check_one_based_index:
     ADDK 1                    ; 0432 +К
     ST B4                     ; 0433 ↑В
     BW2 reject_numeric_index_range ; 0434 УП2
     ADD [editor_limit_setting] ; 0436 +Я
     SUB B4                    ; 0438 −В
     ST A0                     ; 0439 ↑А
-    BW2 finish_invoke_read_reverse_digit_index ; 043A УП2
+    BW2 return_digit_index    ; 043A УП2
     CALL report_numeric_index_range ; 043C ПВ ?
 
-editor_previous_program_byte:
+fetch_reversed_index:
     CALL previous_program_byte ; 043E ПВ
 
-invoke_read_reverse_digit_index:
+read_prior_digit_index:
     CALL read_reverse_digit_index ; 0440 ПВ
 
-finish_invoke_read_reverse_digit_index:
+return_digit_index:
     RET                       ; 0442 ВВ
 
 ; observed · B4 indexes the page-four directory. A5 receives the offset and extra-character flag.
@@ -315,32 +316,32 @@ classify_editor_byte:
     ST A0                     ; 0450 ↑А
     ADD.H A0                  ; 0451 +СА
     ANDI low_nibble_mask      ; 0452 ∧
-    BW1 .add_a0               ; 0454 УП1
+    BW1 .translate_control_code ; 0454 УП1
     ADD A0                    ; 0456 +А
     XORI $6A                  ; 0457 ДС
-    BW1 resume_add            ; 0459 УП1
+    BW1 translate_biased_key  ; 0459 УП1
     ADD A0                    ; 045B +А
     ADDI $A5                  ; 045C +С
     BW2 test_shifted_key      ; 045E УП2
     ADD A0                    ; 0460 +А
     ADDI $B5                  ; 0461 +С
-    BW2 .add_a0               ; 0463 УП2
+    BW2 .translate_control_code ; 0463 УП2
     ADD A5                    ; 0465 +А
     ADDI $80                  ; 0466 +С
-    BW2 .add_a5               ; 0468 УП2
+    BW2 .rebase_key_code      ; 0468 УП2
 
-.add_a0:
+.translate_control_code:
     ADD A0                    ; 046A +А
-    JMP st_b4                 ; 046B БП
+    JMP translate_key_index   ; 046B БП
 
-.add_a5:
+.rebase_key_code:
     ADD A5                    ; 046D +А
     ADDI $DB                  ; 046E +С
 
-addi_f1:
+subtract_key_bias:
     ADDI $F1                  ; 0470 +С
 
-st_b4:
+translate_key_index:
     ST B4                     ; 0472 ↑В
     CALL translate_b4_key     ; 0473 ПВ
     ADD A5                    ; 0475 +А
@@ -353,9 +354,9 @@ consume_key_character:
     SUBK.ST 1                 ; 047B −К↑
     RET                       ; 047C ВВ
 
-resume_add:
+translate_biased_key:
     ADD A0                    ; 047D +А
-    JMP addi_f1               ; 047E БП
+    JMP subtract_key_bias     ; 047E БП
 
 ; $C0 and above pass through. $80, $90 and $A0 select groups of
 ; two, four and six characters. $B0 selects the control pair at $0373.
@@ -417,7 +418,7 @@ select_control_pair:
 test_shifted_key:
     ADD key_character         ; 04B7 +А ?
     ADDI $80                  ; 04B8 +С ?
-    BW2 .addi_35              ; 04BA УП2 ?
+    BW2 .apply_shifted_code   ; 04BA УП2 ?
     ADDI $A6                  ; 04BC +С ?
 
 .apply_operator:
@@ -427,7 +428,7 @@ test_shifted_key:
     CALL output_newline_and_reload ; 04C2 ПВ ?
     CALL begin_load_saved_start_into_b0 ; 04C4 ПВ ?
 
-.addi_35:
+.apply_shifted_code:
     ADDI $35                  ; 04C6 +С ?
     JMP .apply_operator       ; 04C8 БП ?
 
@@ -471,14 +472,15 @@ check_editor_space:
     ST [$31]                  ; 04EA ↑Я
     RET                       ; 04EC ВВ
 
-editor_add_a0:
+; observed · Decrement B2:A0 then B3:A2, borrowing into each page on offset wrap.
+retreat_both_text_pointers:
     ADD A0                    ; 04ED +А
     SUBK.ST 1                 ; 04EE −К↑
-    BW2 decrement_a2          ; 04EF УП2
+    BW2 retreat_second_text_pointer ; 04EF УП2
     ADD B2                    ; 04F1 +В
     SUBK.ST 1                 ; 04F2 −К↑
 
-decrement_a2:
+retreat_second_text_pointer:
     ADD A2                    ; 04F3 +А
     SUBK.ST 1                 ; 04F4 −К↑
     BW2 .done                 ; 04F5 УП2
@@ -507,26 +509,31 @@ message_free_memory:
 message_stop:
     .iskra "ОСТАНОВ"          ; 0523
 
-editor_add_06:
+; observed · ЛИСТ enters with ACC zero. Add 6 + 3 + 1 and fall through for 17 characters in A4.
+set_free_memory_message_length:
     ADDI $06                  ; 052A +С
     ADDK 3                    ; 052C +К
     ADDK 1                    ; 052D +К
 
-add_07_into_a4:
-    ADDI $07                  ; 052E +С
-    ST A4                     ; 0530 ↑А
+; observed · Direct entry with ACC zero counts seven characters for ОШИБКА or ОСТАНОВ. Fallthrough adds seven to ACC.
+set_short_message_length:
+    ADDI short_message_length ; 052E +С
+    ST message_length         ; 0530 ↑А
     RET                       ; 0531 ВВ
 
-editor_add_11:
-    ADDI $11                  ; 0532 +С
+; observed · With ACC zero, skip the 17 free-memory characters in addition to the shared prefix. B4 becomes $23.
+select_stop_message:
+    ADDI free_memory_length   ; 0532 +С
 
-editor_add_08:
+; observed · Direct entry adds 8 + 3 + 7 to zero for offset $12. From $0532 it adds the same displacement to 17.
+select_free_memory_message:
     ADDI $08                  ; 0534 +С
     ADDK 3                    ; 0536 +К
-    ADDI $07                  ; 0537 +С
+    ADDI short_message_length ; 0537 +С
 
-store_b4_and_return:
-    ST B4                     ; 0539 ↑В
+; observed · Save ACC in B4. The error path at $0730 enters with zero to select ОШИБКА.
+set_message_offset:
+    ST message_offset         ; 0539 ↑В
     RET                       ; 053A ВВ
 
 set_column_limit:
@@ -545,26 +552,27 @@ blank_and_back_up_editor:
 
 ; observed · Read a byte of ОШИБКА, СВОБОДНАЯ ПАМЯТЬ or ОСТАНОВ into A5.
 read_message_character:
-    ADD B4                    ; 0547 +В
+    ADD message_offset        ; 0547 +В
     TABLE                     ; 0548 ТАБ
-    ST A5                     ; 0549 ↑А
+    ST message_character      ; 0549 ↑А
     RET                       ; 054A ВВ
 
-load_1_into_a7:
-    ADDK 1                    ; 054B +К
+; observed · Set A7 to one and copy A4 characters from $0500 + B4 into the descending editor buffer.
+copy_message_to_editor:
+    ADDK to_editor            ; 054B +К
 
-; observed · Save ACC in A7 and emit A4 characters starting at B4.
+; observed · Save ACC in A7. Zero selects display output and one selects the editor. Consume A4 characters from $0500 + B4.
 emit_message_span:
-    ST A7                     ; 054C ↑А
+    ST message_destination    ; 054C ↑А
 
 .next_message_char:
     CALL read_message_character ; 054D ПВ
-    CALL test_a7_w2           ; 054F ПВ
-    ADD A4                    ; 0551 +А
+    CALL route_character_by_destination ; 054F ПВ
+    ADD message_length        ; 0551 +А
     SUBK.ST 1                 ; 0552 −К↑
-    SUB A4                    ; 0553 −А
+    SUB message_length        ; 0553 −А
     BW2 .done                 ; 0554 УП2
-    ADD B4                    ; 0556 +В
+    ADD message_offset        ; 0556 +В
     ADDK.ST 1                 ; 0557 +К↑
     JMP .next_message_char    ; 0558 БП
 
@@ -944,9 +952,9 @@ report_syntax:
     ADDI $0A                  ; 0727 +С
     ST B5                     ; 0729 ↑В
     CALL test_b5_w2           ; 072A ПВ
-    CALL add_07_into_a4       ; 072C ПВ
-    CALL save_b4_load_editor_value ; 072E ПВ
-    CALL store_b4_and_return  ; 0730 ПВ
+    CALL set_short_message_length ; 072C ПВ
+    CALL use_saved_editor_offset ; 072E ПВ
+    CALL set_message_offset   ; 0730 ПВ
     CALL emit_message_span    ; 0732 ПВ
     CALL binary_to_packed_decimal ; 0734 ПВ
     CALL begin_leading_digit_test ; 0736 ПВ

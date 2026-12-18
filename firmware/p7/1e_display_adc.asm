@@ -226,7 +226,7 @@ st_bf:
     BW1 test_expression_cell_then_test_a4_w2 ; 1EBD УП1
     SUB.H A5                  ; 1EBF −СА
     BW1 check_a4_for_missing_target ; 1EC0 УП1
-    CALL editor_add_low_a5    ; 1EC2 ПВ
+    CALL use_low_index_digit  ; 1EC2 ПВ
     CALL load_b4_into_a5      ; 1EC4 ПВ
 
 test_a5_high_against_0a:

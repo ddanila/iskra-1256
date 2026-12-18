@@ -196,16 +196,16 @@ read_editor_byte:
     ST A5                     ; 0A08 ↑А
     RET                       ; 0A09 ВВ
 
-; observed · Save B4 at $30 and load it from $57
-save_b4_load_editor_value:
+; observed · Save B4 at $30 and load the editor offset from $57.
+use_saved_editor_offset:
     ADD B4                    ; 0A0A +В
     ST [saved_program_b4]     ; 0A0B ↑Я
     ADD [saved_b4]            ; 0A0D +Я
     ST B4                     ; 0A0F ↑В
     RET                       ; 0A10 ВВ
 
-; observed · Save B4 at $57 and restore it from $30
-save_editor_value_restore_b4:
+; observed · Save B4 at $57 and restore the output cursor from $30.
+restore_output_cursor:
     ADD B4                    ; 0A11 +В
     ST [saved_b4]             ; 0A12 ↑Я
     ADD [saved_program_b4]    ; 0A14 +Я
@@ -396,7 +396,7 @@ fill_backwards:
 .org $0B00
 
 program_editor_add_high_a5:
-    CALL editor_add_high_a5   ; 0B00 ПВ
+    CALL decode_index_by_high_nibble ; 0B00 ПВ
     BW2 load_88_into_bf       ; 0B02 УП2
     CALL program_store_decimal_carry ; 0B04 ПВ
     RET                       ; 0B06 ВВ
@@ -668,9 +668,9 @@ load_expression_cell_into_a5:
     SUBK 1                    ; 0C12 −К
     BW2 st_transfer_flag      ; 0C13 УП2
     CALL exchange_keyboard_status ; 0C15 ПВ
-    CALL save_b4_load_editor_value ; 0C17 ПВ
+    CALL use_saved_editor_offset ; 0C17 ПВ
     CALL classify_editor_byte ; 0C19 ПВ
-    CALL save_editor_value_restore_b4 ; 0C1B ПВ
+    CALL restore_output_cursor ; 0C1B ПВ
 
 add_h_a5:
     ADD.H A5                  ; 0C1D +СА
@@ -679,20 +679,20 @@ add_h_a5:
     ADD [editor_origin]       ; 0C22 +Я
     SUB A1                    ; 0C24 −А
     SUBK 1                    ; 0C25 −К
-    BW2 .begin_test_a7_w2     ; 0C26 УП2
+    BW2 .buffer_and_echo_character ; 0C26 УП2
     JMP load_expression_cell_into_a5 ; 0C28 БП ?
 
-.begin_test_a7_w2:
-    CALL test_a7_w2           ; 0C2A ПВ
+.buffer_and_echo_character:
+    CALL route_character_by_destination ; 0C2A ПВ
     CALL emit_character       ; 0C2C ПВ
 
 ; observed · Test B5 after emitting a character
 test_remaining_characters:
     SUB B5                    ; 0C2E −В
     BW2 load_expression_cell_into_a5 ; 0C2F УП2
-    CALL save_b4_load_editor_value ; 0C31 ПВ
+    CALL use_saved_editor_offset ; 0C31 ПВ
     CALL next_key_expansion_char ; 0C33 ПВ
-    CALL save_editor_value_restore_b4 ; 0C35 ПВ
+    CALL restore_output_cursor ; 0C35 ПВ
     JMP add_h_a5              ; 0C37 БП
 
 st_transfer_flag:
@@ -1107,7 +1107,7 @@ save_b4_then_subk_1:
     ADD B5                    ; 0DF3 +В
     SUBK.ST 1                 ; 0DF4 −К↑
     BW2 .subtract_step        ; 0DF5 УП2
-    CALL decrement_a2         ; 0DF7 ПВ
+    CALL retreat_second_text_pointer ; 0DF7 ПВ
     ADD [editor_setting]      ; 0DF9 +Я
     ST B5                     ; 0DFB ↑В
     RET                       ; 0DFC ВВ
@@ -1123,9 +1123,10 @@ add_30_into_a5:
     ADDI $30                  ; 0E00 +С
     ST A5                     ; 0E02 ↑А
 
-test_a7_w2:
+; observed · A7 zero routes A5 through the display cursor. Otherwise write it to the editor and retreat A1.
+route_character_by_destination:
     SUB A7                    ; 0E03 −А
-    BW2 begin_save_editor_value_restore_b4 ; 0E04 УП2
+    BW2 emit_with_display_cursor ; 0E04 УП2
     CALL write_editor_byte    ; 0E06 ПВ
     ADD B2                    ; 0E08 +В
     SUB A1                    ; 0E09 −А
@@ -1141,10 +1142,11 @@ decrement_a1:
     ST B2                     ; 0E12 ↑В
     RET                       ; 0E13 ВВ
 
-begin_save_editor_value_restore_b4:
-    CALL save_editor_value_restore_b4 ; 0E14 ПВ
+; observed · Switch B4 to the display cursor, emit A5 and restore the caller's B4.
+emit_with_display_cursor:
+    CALL restore_output_cursor ; 0E14 ПВ
     CALL emit_character       ; 0E16 ПВ
-    CALL save_b4_load_editor_value ; 0E18 ПВ
+    CALL use_saved_editor_offset ; 0E18 ПВ
     RET                       ; 0E1A ВВ
 
 ; observed · Save A7 and BD at $35 and $36

@@ -7,13 +7,13 @@
 
 ; observed · Use B9 to select the text page and B8 for the offset.
 read_token_character:
-    SUB B9                    ; 0A00 −В
-    BW1 .add_b8               ; 0A01 УП1
+    SUB token_page            ; 0A00 −В
+    BW1 .read_lower_page      ; 0A01 УП1
     DISPATCH $0B              ; 0A03 ПК
     .byte lo(read_upper_token_character) ; 0A05 dispatch offset
 
-.add_b8:
-    ADD B8                    ; 0A06 +В
+.read_lower_page:
+    ADD token_offset          ; 0A06 +В
     TABLE                     ; 0A07 ТАБ
     RET                       ; 0A08 ВВ
 
@@ -117,7 +117,7 @@ suffix_format:
 
 ; observed · Read the second console text pool at $0B00 + B8.
 read_upper_token_character:
-    ADD B8                    ; 0B00 +В
+    ADD token_offset          ; 0B00 +В
     TABLE                     ; 0B01 ТАБ
     RET                       ; 0B02 ВВ
 
@@ -230,10 +230,10 @@ token_lengths:
 locate_token_text:
     ADDI $EE                  ; 0BB2 +С
     SUB B6                    ; 0BB4 −В
-    BW2 .st_b9                ; 0BB5 УП2
+    BW2 .fetch_offset         ; 0BB5 УП2
     ADDK 1                    ; 0BB7 +К
 
-.st_b9:
+.fetch_offset:
     ST B9                     ; 0BB8 ↑В
     ADD B6                    ; 0BB9 +В
     SUBK 1                    ; 0BBA −К

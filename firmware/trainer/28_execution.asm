@@ -86,7 +86,7 @@ begin_add_size_high_into_a1:
 begin_store_ba_and_clear_a2_with_3:
     ADDK 3                    ; 28D9 +К
     BANK                      ; 28DA УСП
-    CALL begin_store_ba_and_clear_a2 ; 28DB ПВ
+    CALL select_diagnostic_token ; 28DB ПВ
     ADDI $06                  ; 28DD +С
     ST [precision_digits]     ; 28DF ↑Я
     JMP .call                 ; 28E1 БП

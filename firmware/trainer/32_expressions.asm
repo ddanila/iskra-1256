@@ -557,7 +557,7 @@ expressions_expressions_add_10:
 ; Static call candidate. Bank selection and return path need a trace.
 expressions_add_45:
     ADDI $45                  ; 34C6 +С ?
-    CALL invoke_editor_store_ba_and_clear_a2 ; 34C8 ПВ ?
+    CALL report_diagnostic_across_banks ; 34C8 ПВ ?
     BANK                      ; 34CA УСП ?
     CALL select_page_and_clear_digits ; 34CB ПВ ?
 
@@ -741,7 +741,7 @@ load_1_into_evaluation_flag:
     CALL retreat_pointer_two  ; 35A5 ПВ
     ADDI $0F                  ; 35A7 +С
     BANK                      ; 35A9 УСП
-    CALL begin_store_ba_and_clear_a2 ; 35AA ПВ
+    CALL select_diagnostic_token ; 35AA ПВ
     ST [console_mode]         ; 35AC ↑Я
     JMP expressions_dispatch_page_29 ; 35AE БП
 

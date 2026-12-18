@@ -225,6 +225,11 @@
       "observed",
       "Supply code $1E to the editor"
     ],
+    "0421": [
+      "decode_index_by_high_nibble",
+      "observed",
+      "A5.H minus six selects a handler at $0424. Selector two adds sixteen before the bounds check."
+    ],
     "0443": [
       "read_expansion_descriptor",
       "observed",
@@ -275,6 +280,36 @@
       "observed",
       "Compare the B2 bound with A1 before writing a character"
     ],
+    "04ED": [
+      "retreat_both_text_pointers",
+      "observed",
+      "Decrement B2:A0 then B3:A2, borrowing into each page on offset wrap."
+    ],
+    "052A": [
+      "set_free_memory_message_length",
+      "observed",
+      "ЛИСТ enters with ACC zero. Add 6 + 3 + 1 and fall through for 17 characters in A4."
+    ],
+    "052E": [
+      "set_short_message_length",
+      "observed",
+      "Direct entry with ACC zero counts seven characters for ОШИБКА or ОСТАНОВ. Fallthrough adds seven to ACC."
+    ],
+    "0532": [
+      "select_stop_message",
+      "observed",
+      "With ACC zero, skip the 17 free-memory characters in addition to the shared prefix. B4 becomes $23."
+    ],
+    "0534": [
+      "select_free_memory_message",
+      "observed",
+      "Direct entry adds 8 + 3 + 7 to zero for offset $12. From $0532 it adds the same displacement to 17."
+    ],
+    "0539": [
+      "set_message_offset",
+      "observed",
+      "Save ACC in B4. The error path at $0730 enters with zero to select ОШИБКА."
+    ],
     "0540": [
       "blank_and_back_up_editor",
       "observed",
@@ -285,10 +320,15 @@
       "observed",
       "Read a byte of ОШИБКА, СВОБОДНАЯ ПАМЯТЬ or ОСТАНОВ into A5."
     ],
+    "054B": [
+      "copy_message_to_editor",
+      "observed",
+      "Set A7 to one and copy A4 characters from $0500 + B4 into the descending editor buffer."
+    ],
     "054C": [
       "emit_message_span",
       "observed",
-      "Save ACC in A7 and emit A4 characters starting at B4."
+      "Save ACC in A7. Zero selects display output and one selects the editor. Consume A4 characters from $0500 + B4."
     ],
     "057D": [
       "reset_cursor_for_edit",
@@ -411,14 +451,14 @@
       "Select page one and read through A1 into A5"
     ],
     "0A0A": [
-      "save_b4_load_editor_value",
+      "use_saved_editor_offset",
       "observed",
-      "Save B4 at $30 and load it from $57"
+      "Save B4 at $30 and load the editor offset from $57."
     ],
     "0A11": [
-      "save_editor_value_restore_b4",
+      "restore_output_cursor",
       "observed",
-      "Save B4 at $57 and restore it from $30"
+      "Save B4 at $57 and restore the output cursor from $30."
     ],
     "0A18": [
       "move_editor_index_back",
@@ -479,6 +519,16 @@
       "process_previous_preserving_a1",
       "observed",
       "Save A1 at $33 while processing the preceding byte"
+    ],
+    "0E03": [
+      "route_character_by_destination",
+      "observed",
+      "A7 zero routes A5 through the display cursor. Otherwise write it to the editor and retreat A1."
+    ],
+    "0E14": [
+      "emit_with_display_cursor",
+      "observed",
+      "Switch B4 to the display cursor, emit A5 and restore the caller's B4."
     ],
     "0E1B": [
       "save_program_position",
@@ -991,9 +1041,9 @@
       "Input prompt '?'"
     ],
     "1A10": [
-      "prepare_blank_editor_line",
+      "display_stop_message",
       "observed",
-      "Fill spaces and select the starting offset for editing"
+      "Stage ОСТАНОВ at offset $23, then prepare the editor position."
     ],
     "1A1B": [
       "list_capacity",
@@ -2367,6 +2417,36 @@
       "observed",
       "Fetch length into B7 and offset into B8. Check the output width before emitting."
     ],
+    "0D27": [
+      "restore_crt_position",
+      "inferred",
+      "Send control 1, then advance by output_row line feeds and output_column tabs."
+    ],
+    "0D4B": [
+      "emit_diagnostic_digits",
+      "observed",
+      "Combine BA with editor_control and emit the trailing digits. For $4D the last digit is 5."
+    ],
+    "0D76": [
+      "initialize_diagnostic",
+      "observed",
+      "Save the code in BA and clear A2 and editor_control."
+    ],
+    "0D82": [
+      "report_diagnostic",
+      "observed",
+      "Save the code in BA and select token $DE for ERROR. Reached via $214D for power diagnostics."
+    ],
+    "0D84": [
+      "select_error_token",
+      "observed",
+      "Set B6 to the ERROR token and fall through to the line formatter."
+    ],
+    "0D8F": [
+      "format_diagnostic_line",
+      "observed",
+      "Save the output column in A5, start a line with ! and emit the numeric code and selected text."
+    ],
     "0DED": [
       "send_line_ending",
       "observed",
@@ -2376,6 +2456,11 @@
       "read_keyboard_map",
       "observed",
       "ACC indexes the two contact maps. Return the selected character or control byte."
+    ],
+    "0F0A": [
+      "report_poll_error",
+      "inferred",
+      "A static path adds $15 before entering the diagnostic formatter."
     ],
     "0F10": [
       "keyboard_poll",
@@ -2721,6 +2806,11 @@
       "read_pointed_byte",
       "observed",
       "Call $2127, read [A7] and restore page zero"
+    ],
+    "214D": [
+      "report_diagnostic_across_banks",
+      "observed",
+      "Switch banks to call $0D82 with the diagnostic code in ACC."
     ],
     "2152": [
       "fetch_stack_pointer",

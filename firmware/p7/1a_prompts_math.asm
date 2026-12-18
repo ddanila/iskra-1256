@@ -21,21 +21,21 @@ question_prompt:
     CALL emit_character       ; 1A0D ПВ
     RET                       ; 1A0F ВВ
 
-; observed · Fill spaces and select the starting offset for editing
-prepare_blank_editor_line:
+; observed · Stage ОСТАНОВ at offset $23, then prepare the editor position.
+display_stop_message:
     CALL blank_and_back_up_editor ; 1A10 ПВ
-    CALL add_07_into_a4       ; 1A12 ПВ
-    CALL editor_add_11        ; 1A14 ПВ
-    CALL load_1_into_a7       ; 1A16 ПВ
+    CALL set_short_message_length ; 1A12 ПВ
+    CALL select_stop_message  ; 1A14 ПВ
+    CALL copy_message_to_editor ; 1A16 ПВ
     CALL prepare_editor_index ; 1A18 ПВ
     RET                       ; 1A1A ВВ
 
 ; observed · ЛИСТ shows 2912 free initially and 2908 with a line stored
 list_capacity:
     CALL blank_and_back_up_editor ; 1A1B ПВ
-    CALL editor_add_06        ; 1A1D ПВ
-    CALL editor_add_08        ; 1A1F ПВ
-    CALL load_1_into_a7       ; 1A21 ПВ
+    CALL set_free_memory_message_length ; 1A1D ПВ
+    CALL select_free_memory_message ; 1A1F ПВ
+    CALL copy_message_to_editor ; 1A21 ПВ
     ADD [tail_high]           ; 1A23 +Я
     ST BF                     ; 1A25 ↑В
     ADD BA                    ; 1A26 +В
@@ -55,6 +55,10 @@ list_capacity:
     CALL begin_leading_digit_test ; 1A35 ПВ
     CALL prepare_editor_index ; 1A37 ПВ
     RET                       ; 1A39 ВВ
+
+; Possible message builders at $1A3A and $1A45. No observed entry.
+; Decoding as CALLs would select 8 bytes at $050A (ВЫПОЛНЕН)
+; and 11 at $0507 (НЕ ВЫПОЛНЕН). Keep the bytes pending an actual execution.
     .byte $05, $40, $05, $2D, $05, $36, $05, $4B ; 1A3A unclassified
     .byte $07, $62, $3B, $05, $40, $05, $2C, $05 ; 1A42 unclassified
     .byte $37, $05, $4B, $07, $62, $3B ; 1A4A unclassified
@@ -203,7 +207,7 @@ previous_program_byte_then_sub_h_a0:
     BW1 .add_a5               ; 1AE1 УП1
     ADD B3                    ; 1AE3 +В
     ST [saved_prompt_b3]      ; 1AE4 ↑Я
-    CALL editor_add_high_a5   ; 1AE6 ПВ
+    CALL decode_index_by_high_nibble ; 1AE6 ПВ
     BW2 .call                 ; 1AE8 УП2
     JMP .restore_b3           ; 1AEA БП
 
@@ -375,7 +379,7 @@ resume_st_b2:
     JMP repeat_ori_c0         ; 1B8A БП
 
 editor_add_high_a5_then_add_b4:
-    CALL editor_add_high_a5   ; 1B8C ПВ
+    CALL decode_index_by_high_nibble ; 1B8C ПВ
 
 load_b4_into_a5:
     ADD B4                    ; 1B8E +В
@@ -715,7 +719,7 @@ process_computed_transfer:
     ADDK.ST 1                 ; 1CE1 +К↑
 
 .call:
-    CALL previous_program_byte_then_add_h_a5 ; 1CE2 ПВ
+    CALL read_index_from_program ; 1CE2 ПВ
     BW2 .arithmetic_store_b5  ; 1CE4 УП2
     CALL program_store_decimal_carry ; 1CE6 ПВ
     JMP resume_begin_copy_b3_and_reset_index ; 1CE8 БП
@@ -875,7 +879,7 @@ repeat_st_statement_flag:
     ADD.H A4                  ; 1D7F +СА
     XORI $03                  ; 1D80 ДС
     BW1 select_page_and_save_operand ; 1D82 УП1
-    CALL editor_add_b2        ; 1D84 ПВ
+    CALL read_first_text_byte ; 1D84 ПВ
     ADD.H A4                  ; 1D86 +СА
     ADDI $F7                  ; 1D87 +С
     DISPATCH $1D              ; 1D89 ПК
@@ -901,7 +905,7 @@ test_a1_high:
 
 ; Dispatch $14F2 index $00
 prepare_subroutine_operand:
-    CALL editor_previous_program_byte ; 1DA0 ПВ
+    CALL fetch_reversed_index ; 1DA0 ПВ
     ST B3                     ; 1DA2 ↑В
     ADDK 1                    ; 1DA3 +К
     ST B5                     ; 1DA4 ↑В

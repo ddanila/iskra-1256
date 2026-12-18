@@ -104,7 +104,7 @@ invoke_load_cursor_from_program:
     ADD [expression_cell]     ; 2098 +Я
     ST A5                     ; 209A ↑А
     BANK                      ; 209B УСП
-    CALL editor_add_high_a5   ; 209C ПВ
+    CALL decode_index_by_high_nibble ; 209C ПВ
     BW2 .addi_c0              ; 209E УП2
     ADD B2                    ; 20A0 +В
     ANDI sign_bit             ; 20A1 ∧

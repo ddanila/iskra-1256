@@ -13,7 +13,7 @@
 ; 13 bits. The bank comes from execution. $20DE is a static candidate.
 .equ rom_check_editor_boundary, $016B
 .equ rom_enter_prompt, $01CC
-.equ rom_previous_program_byte_then_add_h_a5, $041F
+.equ rom_read_index_from_program, $041F
 .equ rom_report_program_entry_overflow, $0713
 .equ rom_load_expression_cell_into_a5, $0C0C
 .equ rom_increment_line_number, $0FE0
@@ -126,7 +126,7 @@ reject_transfer_mismatch:
 .org $205F  ; numeric variable at 041F, R4 to RE, then read the count
 read_count:
     BANK                                                      ; 205F УСП
-    CALL13   rom_previous_program_byte_then_add_h_a5 & $1FFF  ; 2060 ПВ
+    CALL13   rom_read_index_from_program & $1FFF ; 2060 ПВ
     ADD      B4                                               ; 2062 +В
     ST       BE                                               ; 2063 ↑В
     JMP      check_count                                      ; 2064 БП

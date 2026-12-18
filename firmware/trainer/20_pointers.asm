@@ -295,7 +295,7 @@ classify_digit_or_letter:
 report_pointer_limit:
     ADDI $0B                  ; 20ED +С
     BANK                      ; 20EF УСП
-    CALL begin_store_ba_and_clear_a2 ; 20F0 ПВ
+    CALL select_diagnostic_token ; 20F0 ПВ
     ADD [interpreter_state]   ; 20F2 +Я
     SUBK 2                    ; 20F4 −К
     BW2 .call                 ; 20F5 УП2
@@ -388,10 +388,10 @@ save_b0_then_addk_1:
     ST [editor_switch]        ; 214A ↑Я ?
     ADD B0                    ; 214C +В ?
 
-; Static call candidate. Bank selection and return path need a trace.
-invoke_editor_store_ba_and_clear_a2:
+; observed · Switch banks to call $0D82 with the diagnostic code in ACC.
+report_diagnostic_across_banks:
     BANK                      ; 214D УСП
-    CALL editor_store_ba_and_clear_a2 ; 214E ПВ
+    CALL report_diagnostic    ; 214E ПВ
     JMP set_pointer_flag      ; 2150 БП
 
 ; observed · Indirect fetch using $66

@@ -210,3 +210,12 @@
 .equ static_operand, $83
 .equ startup_flag, $FE
 .equ saved_token, $31
+
+; Message builder at $052A. Register roles end after the output loop.
+.reg message_length, A4
+.reg message_offset, B4
+.reg message_character, A5
+.reg message_destination, A7
+.equ to_editor, 1
+.equ short_message_length, 7
+.equ free_memory_length, 17

@@ -87,7 +87,7 @@ decode_three_digits:
 ; Four-digit DIMENSION X(1000) reaches this path and prints !0013 ERROR.
 reject_long_dimension:
     ADDI $0B                  ; 2352 +С
-    CALL invoke_editor_store_ba_and_clear_a2 ; 2354 ПВ
+    CALL report_diagnostic_across_banks ; 2354 ПВ
     RET                       ; 2356 ВВ
     .byte $26, $3B            ; 2357 unclassified
 

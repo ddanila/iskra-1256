@@ -145,7 +145,7 @@ keyboard_status:
     XCHG                      ; 1882 Обмен
     XORI $4E                  ; 1883 ДС
     BNW1 begin_restore_and_save_cursor ; 1885 УП0
-    CALL prepare_blank_editor_line ; 1887 ПВ
+    CALL display_stop_message ; 1887 ПВ
     CALL begin_reset_cursor_for_edit ; 1889 ПВ
     PAGE                      ; 188B УСМ ?
 
@@ -163,7 +163,7 @@ input_previous_program_byte:
     JMP .add_a2               ; 189C БП
 
 .call:
-    CALL editor_previous_program_byte ; 189E ПВ ?
+    CALL fetch_reversed_index ; 189E ПВ ?
     ST B3                     ; 18A0 ↑В ?
     ADDK 1                    ; 18A1 +К ?
     ST B5                     ; 18A2 ↑В ?
@@ -173,7 +173,7 @@ input_previous_program_byte:
     ST BE                     ; 18A4 ↑В
     SUBK 1                    ; 18A5 −К
     ST B2                     ; 18A6 ↑В
-    CALL editor_previous_program_byte ; 18A7 ПВ
+    CALL fetch_reversed_index ; 18A7 ПВ
     ADD BE                    ; 18A9 +В
     ST A2                     ; 18AA ↑А
     ADD B5                    ; 18AB +В
@@ -208,7 +208,7 @@ input_previous_program_byte:
     ST BE                     ; 18C5 ↑В
 
 .repeat:
-    CALL previous_program_byte_then_add_h_a5 ; 18C6 ПВ
+    CALL read_index_from_program ; 18C6 ПВ
     BW2 .sub_b2               ; 18C8 УП2
     SUB B2                    ; 18CA −В ?
     BW2 abort_byte_operand_range ; 18CB УП2 ?
@@ -227,7 +227,7 @@ input_previous_program_byte:
     JMP input_store_low_a4    ; 18DA БП
 
 .resume_decrement_a2:
-    CALL decrement_a2         ; 18DC ПВ
+    CALL retreat_second_text_pointer ; 18DC ПВ
     JMP .add_b5               ; 18DE БП
 
 .compare_be_with_00:

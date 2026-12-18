@@ -223,7 +223,7 @@ begin_read_editor_byte_and_retreat:
     SUB BE                    ; 373A −В
     BW2 .call                 ; 373B УП2
     BANK                      ; 373D УСП ?
-    CALL test_be_w2           ; 373E ПВ ?
+    CALL check_first_text_length ; 373E ПВ ?
     ADDK 1                    ; 3740 +К ?
     SUB A1                    ; 3741 −А ?
     BW2 begin_read_tape_setting ; 3742 УП2 ?

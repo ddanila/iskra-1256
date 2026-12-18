@@ -91,7 +91,7 @@ fetch_low_nibble:
     SUB.L A5                  ; 3453 −МА
     BW2 .call                 ; 3454 УП2
     BANK                      ; 3456 УСП
-    CALL previous_program_byte_then_add_h_a5 ; 3457 ПВ
+    CALL read_index_from_program ; 3457 ПВ
     BW2 .invoke_load_88_into_bf ; 3459 УП2
     ADD A1                    ; 345B +А
     ST A5                     ; 345C ↑А
@@ -184,7 +184,7 @@ read_format_field:
 
 format_editor_add_high_a5:
     BANK                      ; 34C8 УСП
-    CALL editor_add_high_a5   ; 34C9 ПВ
+    CALL decode_index_by_high_nibble ; 34C9 ПВ
     BW2 begin_invoke_load_88_into_bf ; 34CB УП2
     BANK                      ; 34CD УСП
     CALL store_decimal_carry  ; 34CE ПВ

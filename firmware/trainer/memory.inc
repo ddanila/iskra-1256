@@ -120,3 +120,10 @@
 .reg leading_pair, A0
 .reg tens_units, A1
 .reg trailing_pair, A2
+
+; Console vocabulary reader and diagnostic output
+.reg token_remaining, B7
+.reg token_offset, B8
+.reg token_page, B9
+.equ digit_zero, $30
+.equ error_token, $DE

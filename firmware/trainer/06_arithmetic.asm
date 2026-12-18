@@ -776,7 +776,7 @@ compute_arithmetic_limit_minus_one:
 
 .repeat:
     BANK                      ; 08EB УСП ?
-    CALL invoke_editor_store_ba_and_clear_a2 ; 08EC ПВ ?
+    CALL report_diagnostic_across_banks ; 08EC ПВ ?
     RET                       ; 08EE ВВ ?
 
 .addi_58:
