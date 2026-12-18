@@ -1105,7 +1105,15 @@ restore_saved_exponent:
     ST B2                     ; 09E5 ↑В
     PAGE                      ; 09E6 УСМ
     RET                       ; 09E7 ВВ
-    .byte $27, $C0, $23, $09, $29, $15, $5B, $3B ; 09E8 unclassified
+
+; cassette-record · Send continuation data or the final sum via command $09.
+send_next_record_byte:
+    XCHG                      ; 09E8 Обмен
+    ST B0                     ; 09E9 ↑В
+    ADDI $09                  ; 09EA +С
+    IO                        ; 09EC Вызов
+    CALL poll_transfer_status ; 09ED ПВ
+    RET                       ; 09EF ВВ
     .byte $38                 ; 09F0 unclassified
 
 ; Contract · Keep the character in B0 and check for device six before emission.

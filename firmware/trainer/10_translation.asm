@@ -1215,16 +1215,60 @@ finish_console_transfer:
 read_console_reply:
     CALL read_and_check_console ; 150F ПВ
     BW1 finish_console_transfer ; 1511 УП1
-    .byte $23, $0F, $29, $27, $21 ; 1513 unclassified
-    .byte $10, $2D, $21, $23, $64, $0D, $82, $2F ; 1518 unclassified
-    .byte $0C, $6F, $1F, $5E, $23, $05, $14, $DE ; 1520 unclassified
-    .byte $F6, $F7, $F5, $24, $00, $F4, $15, $CE ; 1528 unclassified
-    .byte $B4, $27, $C0, $23, $08, $29, $15, $5B ; 1530 unclassified
-    .byte $2D, $0C, $B6, $20, $10, $2D, $4A, $B6 ; 1538 unclassified
-    .byte $3F, $BF, $F4, $15, $CE, $B4, $09, $E8 ; 1540 unclassified
-    .byte $2F, $38, $B5, $09, $E8, $6C, $14, $DE ; 1548 unclassified
-    .byte $1F, $5E, $6C, $15, $72, $15, $B2, $2D ; 1550 unclassified
-    .byte $0F, $2F, $0C       ; 1558 unclassified
+
+; cassette-record · Device 8 status bit $10 was clear on all three attempts.
+    ADDI $0F                  ; 1513 +С
+    IO                        ; 1515 Вызов
+    XCHG                      ; 1516 Обмен
+    ANDI $10                  ; 1517 ∧
+    BW1 start_record_block    ; 1519 УП1
+    .byte $23, $64, $0D, $82, $2F, $0C ; 151B unclassified
+
+; Send RAM $0000–0017 and $0020–0FFF. The adapter accepts only 256 bytes.
+start_record_block:
+    ADDK 4                    ; 1521 +К
+    CALL exchange_console_parameter ; 1522 ПВ
+    ADDI $05                  ; 1524 +С
+    CALL transfer_delay       ; 1526 ПВ
+    ST A6                     ; 1528 ↑А
+    ST A7                     ; 1529 ↑А
+    ST A5                     ; 152A ↑А
+    ADD [$00]                 ; 152B +Я
+    ST A4                     ; 152D ↑А
+    CALL update_transfer_sum  ; 152E ПВ
+    ADD A4                    ; 1530 +А
+    XCHG                      ; 1531 Обмен
+    ST B0                     ; 1532 ↑В
+    ADDI $08                  ; 1533 +С
+    IO                        ; 1535 Вызов
+    CALL poll_transfer_status ; 1536 ПВ
+
+check_record_progress:
+    BW1 finish_console_transfer ; 1538 УП1
+    ADD A6                    ; 153A +А
+    XORI $10                  ; 153B ДС
+    BW1 send_record_sum       ; 153D УП1
+    ADD A6                    ; 153F +А
+    PAGE                      ; 1540 УСМ
+    ADD [A7]                  ; 1541 +(А)
+    ST A4                     ; 1542 ↑А
+    CALL update_transfer_sum  ; 1543 ПВ
+    ADD A4                    ; 1545 +А
+    CALL send_next_record_byte ; 1546 ПВ
+    JMP check_record_progress ; 1548 БП
+
+; Send A5 modulo 256, then read back with A2 set to 1 for comparison.
+send_record_sum:
+    ADD A5                    ; 154A +А
+    CALL send_next_record_byte ; 154B ПВ
+    ADDK 1                    ; 154D +К
+    CALL transfer_delay       ; 154E ПВ
+    CALL exchange_console_parameter ; 1550 ПВ
+    ADDK 1                    ; 1552 +К
+    CALL save_input_and_read_status ; 1553 ПВ
+    CALL test_transfer_result ; 1555 ПВ
+    BW1 read_console_reply    ; 1557 УП1
+    JMP finish_console_transfer ; 1559 БП
 
 ; Command $0F checks device status. Command $04 selects the dispatch slot.
 poll_transfer_status:
@@ -1240,7 +1284,9 @@ poll_transfer_status:
     .byte $6C, $01, $15       ; 1569 unclassified
 
 alternate_transfer_exit:
-    .byte $6C, $68, $3B       ; 156C unclassified
+    ADDK 1                    ; 156C +К
+    SUBK 1                    ; 156D −К
+    RET                       ; 156E ВВ
 
 return_zero_status:
     ADDI $00                  ; 156F +С
@@ -1280,7 +1326,12 @@ read_transfer_byte:
     PAGE                      ; 1597 УСМ
     SUB A2                    ; 1598 −А
     BW1 store_transfer_byte   ; 1599 УП1
-    .byte $BF, $74, $68, $2E, $6C ; 159B unclassified
+
+; At $0020 the adapter returned $02 at $158A but A4 holds zero after polling.
+    ADD [A7]                  ; 159B +(А)
+    SUB A4                    ; 159C −А
+    SUBK 1                    ; 159D −К
+    BW2 alternate_transfer_exit ; 159E УП2
 
 advance_transfer:
     CALL update_transfer_sum  ; 15A0 ПВ
@@ -1314,9 +1365,21 @@ test_transfer_result:
 compare_transfer_value:
     SUB A3                    ; 15BA −А
     BNW1 return_zero_status   ; 15BB УП0
-    .byte $B0, $20, $02       ; 15BD unclassified
-    .byte $2D, $C6, $B0, $5C, $2F, $6C, $15, $A8 ; 15C0 unclassified
-    .byte $23, $65, $0D, $82, $2F, $6F ; 15C8 unclassified
+
+; Retry with A0 incremented until the third mismatch (A0 = 2).
+    ADD A0                    ; 15BD +А
+    XORI $02                  ; 15BE ДС
+    BW1 report_record_failure ; 15C0 УП1
+    ADD A0                    ; 15C2 +А
+    ADDK.ST 1                 ; 15C3 +К↑
+    JMP alternate_transfer_exit ; 15C4 БП
+
+; Stop the transfer and report $65 (octal 0145).
+report_record_failure:
+    CALL finish_transfer_block ; 15C6 ПВ
+    ADDI $65                  ; 15C8 +С
+    CALL report_diagnostic    ; 15CA ПВ
+    JMP return_zero_status    ; 15CC БП
 
 ; Skip $0018–$001F when advancing the destination. A5 accumulates the sum.
 update_transfer_sum:

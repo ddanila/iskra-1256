@@ -45,6 +45,11 @@ EXPORT(trainer_mode) void trainer_mode(int enabled) { trainer = enabled != 0; }
 static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
 static iskra_tape tape = {.data=media, .capacity=sizeof media};
+static bool cassette_attached = true;
+EXPORT(attach_cassette) void attach_cassette(int attached) {
+  cassette_attached = attached != 0;
+  cpu.tape = cassette_attached ? &tape : NULL;
+}
 EXPORT(configure) int configure(unsigned kib) {
   if (kib != 4 && kib != 8 && kib != 16 && kib != 32 && kib != 48 && kib != 64) return -1;
   ram_bytes = kib * 1024;
@@ -56,7 +61,7 @@ EXPORT(tape_position) unsigned tape_position(void) { return tape.position; }
 EXPORT(mount) int mount(unsigned length) {
   if (length > sizeof media || length % 256) return -1;
   tape = (iskra_tape){.data=media, .capacity=sizeof media, .length=length};
-  cpu.tape = &tape;
+  attach_cassette(1);
   return 0;
 }
 
@@ -101,7 +106,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     memcpy(ram, cpu.ram, sizeof ram);
     iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
-    cpu.tape = &tape;
+    attach_cassette(cassette_attached);
     cpu.printer = true;
     if (simulate_adc) cpu.adc = &adc;
     memcpy(cpu.ram, ram, sizeof ram);
@@ -111,7 +116,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     if (simulate_adc) demo_adc(&adc);
     iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
-    cpu.tape = &tape;
+    attach_cassette(cassette_attached);
     cpu.printer = true;
     if (simulate_adc) cpu.adc = &adc;
     iskra_screen_init(&screen);
