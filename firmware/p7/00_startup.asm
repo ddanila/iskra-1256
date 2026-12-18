@@ -439,32 +439,33 @@ enter_prompt:
     BANK                      ; 01CC УСП
     CALL prompt_continue      ; 01CD ПВ
 
+; ПРОГР 1 ПЕЧАТЬ repeats here for the second statement in word-print.
 repeat_save_program_position:
-    CALL save_program_position ; 01CF ПВ ?
-    CALL increment_line_number ; 01D1 ПВ ?
+    CALL save_program_position ; 01CF ПВ
+    CALL increment_line_number ; 01D1 ПВ
 
-; inferred · Save output settings, prepare the editor, then restore settings
+; observed · $06FB starts the listing here. Temporarily use the selected output and width.
 prepare_editor_output:
-    ADD [display_columns]     ; 01D3 +Я ?
-    ST [saved_output_setting] ; 01D5 ↑Я ?
-    ADD [output_device]       ; 01D7 +Я ?
-    ST [saved_output_device]  ; 01D9 ↑Я ?
-    ADD [selected_output]     ; 01DB +Я ?
-    ST [output_device]        ; 01DD ↑Я ?
-    ADD [output_setting]      ; 01DF +Я ?
-    ST [display_columns]      ; 01E1 ↑Я ?
-    CALL prepare_and_fill_editor ; 01E3 ПВ ?
-    ADD [saved_output_setting] ; 01E5 +Я ?
-    ST [display_columns]      ; 01E7 ↑Я ?
-    ADD [saved_output_device] ; 01E9 +Я ?
-    ST [output_device]        ; 01EB ↑Я ?
-    CALL restore_line_and_compare ; 01ED ПВ ?
-    ADD [$3A]                 ; 01EF +Я ?
-    SUBK 1                    ; 01F1 −К ?
-    BW2 .increment_line_number ; 01F2 УП2 ?
-    JMP repeat_save_program_position ; 01F4 БП ?
+    ADD [display_columns]     ; 01D3 +Я
+    ST [saved_output_setting] ; 01D5 ↑Я
+    ADD [output_device]       ; 01D7 +Я
+    ST [saved_output_device]  ; 01D9 ↑Я
+    ADD [selected_output]     ; 01DB +Я
+    ST [output_device]        ; 01DD ↑Я
+    ADD [output_setting]      ; 01DF +Я
+    ST [display_columns]      ; 01E1 ↑Я
+    CALL prepare_and_fill_editor ; 01E3 ПВ
+    ADD [saved_output_setting] ; 01E5 +Я
+    ST [display_columns]      ; 01E7 ↑Я
+    ADD [saved_output_device] ; 01E9 +Я
+    ST [output_device]        ; 01EB ↑Я
+    CALL restore_line_and_compare ; 01ED ПВ
+    ADD [$3A]                 ; 01EF +Я
+    SUBK 1                    ; 01F1 −К
+    BW2 .increment_line_number ; 01F2 УП2
+    JMP repeat_save_program_position ; 01F4 БП
 
 .increment_line_number:
-    CALL increment_line_number ; 01F6 ПВ ?
-    JMP enter_prompt          ; 01F8 БП ?
+    CALL increment_line_number ; 01F6 ПВ
+    JMP enter_prompt          ; 01F8 БП
     .byte $3F, $3F, $31, $16, $EF, $3B ; 01FA unclassified

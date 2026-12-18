@@ -328,6 +328,8 @@ route_keyboard_state:
 select_console_token_16:
     ADDK 1                    ; 0F1B +К
 
+; word-pause · $0F47 enters with ACC zero during CHAR. The sum is
+; $0D (octal 15), selecting PAUSE through $0D89. BUST enters one byte earlier.
 report_poll_status:
     ADDK 1                    ; 0F1C +К
     ADDK 2                    ; 0F1D +К

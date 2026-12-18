@@ -918,7 +918,7 @@ check_cursor_offset:
     CALL compare_cursor_offset ; 06D1 ПВ
     SUB BF                    ; 06D3 −В
     BNW1 .save_and_reset_cursor ; 06D4 УП0
-    SUBK 1                    ; 06D6 −К ?
+    SUBK 1                    ; 06D6 −К · word-print
 
 .save_and_reset_cursor:
     ST BF                     ; 06D7 ↑В
@@ -948,7 +948,7 @@ check_cursor_offset:
     CALL enter_prompt         ; 06F9 ПВ
 
 resume_prepare_editor_output:
-    CALL prepare_editor_output ; 06FB ПВ ?
+    CALL prepare_editor_output ; 06FB ПВ · word-print
     PAGE                      ; 06FD УСМ ?
     PAGE                      ; 06FE УСМ ?
     .byte $00                 ; 06FF unclassified

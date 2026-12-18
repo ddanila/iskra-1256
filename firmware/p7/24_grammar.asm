@@ -325,8 +325,8 @@ select_tape_write_then_copy_tail:
     .byte $3F, $3F, $3F, $3F, $3F, $3F, $3F, $3F ; 2891 unclassified
     .byte $08, $12, $A2, $D3, $DA, $9C, $80, $A3 ; 2899 lookup
     .byte $C1, $89            ; 28A1 lookup
-    .iskra7 "ПЕЧАТЬ"          ; 28A3 grammar spelling
-    .byte $80, $09            ; 28A9 unclassified
+    .iskra7 "ПЕЧАТЬ"          ; 28A3 ПРОГР n ПЕЧАТЬ via $28DE
+    .byte $80, $09            ; 28A9 lookup via $28DE · word-print
     .byte $C1, $84, $29, $80, $1C, $85, $2C, $29 ; 28AB lookup
     .byte $80, $16            ; 28B3 lookup
     .byte $41                 ; 28B5 lookup via $28DE

@@ -34,7 +34,7 @@ suffix_tran:
 word_bust:
     .iskra "BUST"             ; 0A25
 word_pause:
-    .iskra "PAUSE"            ; 0A29
+    .iskra "PAUSE"            ; 0A29 word-pause · $0A07 reads all five bytes
 suffix_end_of_file:
     .iskra "ND OF FILE"       ; 0A2E
 suffix_erase:
