@@ -175,18 +175,31 @@ read_translation_table_9:
 
 ; Observed from $150F, $1573. See cold-record.
 read_and_check_console:
-    CALL read_device_fifteen  ; 1F36 ПВ
+    CALL read_device_status  ; 1F36 ПВ
     BW1 return_console_status ; 1F38 УП1
-    .byte $B1, $21, $02, $2C  ; 1F3A unclassified
-    .byte $4B, $23, $0F, $1F, $5E, $23, $0F, $29 ; 1F3E unclassified
-    .byte $27, $21, $08, $2C, $43, $6C, $14, $DE ; 1F46 unclassified
-    .byte $1F, $51            ; 1F4E unclassified
+    ADD A1                    ; 1F3A +А
+    ANDI $02                  ; 1F3B ∧
+    BNW1 delay_before_status  ; 1F3D УП0
+    ADDI $0F                  ; 1F3F +С
+    CALL exchange_console_parameter ; 1F41 ПВ
+
+poll_device_bit_three:
+    ADDI $0F                  ; 1F43 +С
+    IO                        ; 1F45 Вызов
+    XCHG                      ; 1F46 Обмен
+    ANDI $08                  ; 1F47 ∧
+    BNW1 poll_device_bit_three ; 1F49 УП0
+
+delay_before_status:
+    ADDK 1                    ; 1F4B +К
+    CALL transfer_delay       ; 1F4C ПВ
+    CALL read_device_status   ; 1F4E ПВ
 
 return_console_status:
     RET                       ; 1F50 ВВ
 
 ; Observed from $1F36. See cold-record.
-read_device_fifteen:
+read_device_status:
     ADDI $0F                  ; 1F51 +С
     IO                        ; 1F53 Вызов
     XCHG                      ; 1F54 Обмен

@@ -36,7 +36,7 @@ word_bust:
 word_pause:
     .iskra "PAUSE"            ; 0A29 word-pause · $0A07 reads all five bytes
 suffix_end_of_file:
-    .iskra "ND OF FILE"       ; 0A2E
+    .iskra "ND OF FILE"       ; 0A2E dictionary-eof reads from the final E of PAUSE through the first E of ERASE
 suffix_erase:
     .iskra "RASE"             ; 0A38
 suffix_exec:
@@ -80,7 +80,7 @@ suffix_then:
 word_quoted_stop:
     .iskra "STOP "            ; 0A97
 word_program:
-    .iskra "PROGRAM "         ; 0A9C
+    .iskra "PROGRAM "         ; 0A9C PROGRAM shares PR. No observed selection of token $DF.
 word_assign:
     .iskra ":="               ; 0AA4
 word_begin:

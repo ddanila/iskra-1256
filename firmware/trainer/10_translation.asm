@@ -1158,11 +1158,40 @@ test_mode_index:
     ADD BA                    ; 14D9 +В ?
     CALL repeat_zero_digits   ; 14DA ПВ ?
     JMP .reset_output_indices ; 14DC БП ?
-    .byte $F4, $F5, $F6, $F7, $B4, $75, $68, $2E ; 14DE unclassified
-    .byte $E8, $3B, $22, $00, $22, $00, $B7, $5C ; 14E6 unclassified
-    .byte $2E, $F2, $2F, $E8, $B6, $5C, $2E, $F8 ; 14EE unclassified
-    .byte $2F, $E8, $B5, $5C, $2F, $E2, $38, $38 ; 14F6 unclassified
-    .byte $26, $3B            ; 14FE unclassified
+
+; dictionary-eof · Delay with nested A5–A7 counters.
+transfer_delay:
+    ST A4                     ; 14DE ↑А
+    ST A5                     ; 14DF ↑А
+    ST A6                     ; 14E0 ↑А
+    ST A7                     ; 14E1 ↑А
+
+test_delay_count:
+    ADD A4                    ; 14E2 +А
+    SUB A5                    ; 14E3 −А
+    SUBK 1                    ; 14E4 −К
+    BW2 delay_inner           ; 14E5 УП2
+    RET                       ; 14E7 ВВ
+
+delay_inner:
+    ORI $00                   ; 14E8 ∨
+    ORI $00                   ; 14EA ∨
+    ADD A7                    ; 14EC +А
+    ADDK.ST 1                 ; 14ED +К↑
+    BW2 delay_middle          ; 14EE УП2
+    JMP delay_inner           ; 14F0 БП
+
+delay_middle:
+    ADD A6                    ; 14F2 +А
+    ADDK.ST 1                 ; 14F3 +К↑
+    BW2 delay_outer           ; 14F4 УП2
+    JMP delay_inner           ; 14F6 БП
+
+delay_outer:
+    ADD A5                    ; 14F8 +А
+    ADDK.ST 1                 ; 14F9 +К↑
+    JMP test_delay_count      ; 14FA БП
+    .byte $38, $38, $26, $3B  ; 14FC unclassified
 
 ; Focus · Interpreter selection · Trace the state dispatch at $15F0.
 .org $1500
@@ -1195,28 +1224,80 @@ read_console_reply:
     .byte $3F, $BF, $F4, $15, $CE, $B4, $09, $E8 ; 1540 unclassified
     .byte $2F, $38, $B5, $09, $E8, $6C, $14, $DE ; 1548 unclassified
     .byte $1F, $5E, $6C, $15, $72, $15, $B2, $2D ; 1550 unclassified
-    .byte $0F, $2F, $0C, $C0, $1F, $51, $2D, $71 ; 1558 unclassified
-    .byte $6F, $29, $21, $03, $30, $15, $6A, $5B ; 1560 unclassified
-    .byte $6F, $6C, $01, $15, $6C, $68, $3B ; 1568 unclassified
+    .byte $0F, $2F, $0C       ; 1558 unclassified
+
+; Command $0F checks device status. Command $04 selects the dispatch slot.
+poll_transfer_status:
+    ST B0                     ; 155B ↑В
+    CALL read_device_status   ; 155C ПВ
+    BW1 return_transfer_status ; 155E УП1
+    ADDK 4                    ; 1560 +К
+    IO                        ; 1561 Вызов
+    ANDI $03                  ; 1562 ∧
+    DISPATCH $15              ; 1564 ПК
+    .byte $6A, $5B            ; 1566 unclassified
+    .byte lo(return_zero_status) ; 1568 dispatch offset from $1564
+    .byte $6C, $01, $15       ; 1569 unclassified
+
+alternate_transfer_exit:
+    .byte $6C, $68, $3B       ; 156C unclassified
 
 return_zero_status:
     ADDI $00                  ; 156F +С
+return_transfer_status:
     RET                       ; 1571 ВВ
 
-; Observed from $1506. See cold-editor-0.
+; Observed from $1506. See cold-editor-0 and dictionary-eof.
 save_input_and_read_status:
     ST A2                     ; 1572 ↑А
     CALL read_and_check_console ; 1573 ПВ
     BW1 finish_status_read    ; 1575 УП1
-    .byte $23                 ; 1577 unclassified
-    .byte $0C, $1F, $5E, $6D, $14, $DE, $23, $0C ; 1578 unclassified
-    .byte $29, $15, $5B, $2D, $B1, $F6, $F7, $F5 ; 1580 unclassified
-    .byte $23, $0D, $29, $15, $5B, $2D, $B1, $27 ; 1588 unclassified
-    .byte $F4, $B6, $20, $10, $2D, $A8, $B6, $3F ; 1590 unclassified
-    .byte $72, $2D, $A4, $BF, $74, $68, $2E, $6C ; 1598 unclassified
-    .byte $15, $CE, $2F, $88, $B4, $FF, $2F, $A0 ; 15A0 unclassified
-    .byte $23, $08, $1F, $5E, $B4, $75, $68, $2E ; 15A8 unclassified
-    .byte $6C                 ; 15B0 unclassified
+
+; dictionary-eof · Synthetic empty tape supplies 4088 zero bytes and a final zero.
+    ADDI $0C                  ; 1577 +С
+    CALL exchange_console_parameter ; 1579 ПВ
+    ADDK 2                    ; 157B +К
+    CALL transfer_delay       ; 157C ПВ
+    ADDI $0C                  ; 157E +С
+    IO                        ; 1580 Вызов
+    CALL poll_transfer_status ; 1581 ПВ
+    BW1 finish_status_read    ; 1583 УП1
+    ST A6                     ; 1585 ↑А
+    ST A7                     ; 1586 ↑А
+    ST A5                     ; 1587 ↑А
+
+read_transfer_byte:
+    ADDI $0D                  ; 1588 +С
+    IO                        ; 158A Вызов
+    CALL poll_transfer_status ; 158B ПВ
+    BW1 finish_status_read    ; 158D УП1
+    XCHG                      ; 158F Обмен
+    ST A4                     ; 1590 ↑А
+    ADD A6                    ; 1591 +А
+    XORI $10                  ; 1592 ДС
+    BW1 finish_transfer_block ; 1594 УП1
+    ADD A6                    ; 1596 +А
+    PAGE                      ; 1597 УСМ
+    SUB A2                    ; 1598 −А
+    BW1 store_transfer_byte   ; 1599 УП1
+    .byte $BF, $74, $68, $2E, $6C ; 159B unclassified
+
+advance_transfer:
+    CALL update_transfer_sum  ; 15A0 ПВ
+    JMP read_transfer_byte    ; 15A2 БП
+
+store_transfer_byte:
+    ADD A4                    ; 15A4 +А
+    ST [A7]                   ; 15A5 ↑(А)
+    JMP advance_transfer      ; 15A6 БП
+
+finish_transfer_block:
+    ADDI $08                  ; 15A8 +С
+    CALL exchange_console_parameter ; 15AA ПВ
+    ADD A4                    ; 15AC +А
+    SUB A5                    ; 15AD −А
+    SUBK 1                    ; 15AE −К
+    BW2 alternate_transfer_exit ; 15AF УП2
 
 finish_status_read:
     RET                       ; 15B1 ВВ
@@ -1224,18 +1305,43 @@ finish_status_read:
 ; Observed from $1508. See cold-editor-0.
 test_transfer_result:
     BW1 compare_transfer_value ; 15B2 УП1
-    .byte $23, $12, $0D, $89  ; 15B4 unclassified
-    .byte $2F, $6F            ; 15B8 unclassified
+
+; $15AF and $15B2 fall through. Diagnostic $12 + $BD selects END OF FILE.
+    ADDI $12                  ; 15B4 +С
+    CALL select_diagnostic_token ; 15B6 ПВ
+    JMP return_zero_status    ; 15B8 БП
 
 compare_transfer_value:
     SUB A3                    ; 15BA −А
     BNW1 return_zero_status   ; 15BB УП0
     .byte $B0, $20, $02       ; 15BD unclassified
     .byte $2D, $C6, $B0, $5C, $2F, $6C, $15, $A8 ; 15C0 unclassified
-    .byte $23, $65, $0D, $82, $2F, $6F, $76, $2C ; 15C8 unclassified
-    .byte $D9, $B7, $20, $17, $2C, $D9, $23, $1F ; 15D0 unclassified
-    .byte $F7, $B5, $B4, $F5, $B7, $5C, $2E, $E1 ; 15D8 unclassified
-    .byte $3B, $B6, $5C, $3B, $38, $38, $38, $38 ; 15E0 unclassified
+    .byte $23, $65, $0D, $82, $2F, $6F ; 15C8 unclassified
+
+; Skip $0018–$001F when advancing the destination. A5 accumulates the sum.
+update_transfer_sum:
+    SUB A6                    ; 15CE −А
+    BNW1 add_transfer_byte    ; 15CF УП0
+    ADD A7                    ; 15D1 +А
+    XORI $17                  ; 15D2 ДС
+    BNW1 add_transfer_byte    ; 15D4 УП0
+    ADDI $1F                  ; 15D6 +С
+    ST A7                     ; 15D8 ↑А
+
+add_transfer_byte:
+    ADD A5                    ; 15D9 +А
+    ADD A4                    ; 15DA +А
+    ST A5                     ; 15DB ↑А
+    ADD A7                    ; 15DC +А
+    ADDK.ST 1                 ; 15DD +К↑
+    BW2 next_transfer_page    ; 15DE УП2
+    RET                       ; 15E0 ВВ
+
+next_transfer_page:
+    ADD A6                    ; 15E1 +А
+    ADDK.ST 1                 ; 15E2 +К↑
+    RET                       ; 15E3 ВВ
+    .byte $38, $38, $38, $38  ; 15E4 unclassified
     .byte $38, $38, $38, $0C, $50, $30, $0F, $10 ; 15E8 unclassified
 
 dispatch_interpreter_state:
