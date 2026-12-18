@@ -49,7 +49,7 @@ At 1804 adding FF from cell 66 produces FE and C8 high. Without a W
 clock at the reply, W2 stays clear. The clock alone changes the 1806
 branch. Seven immediate resets then reach 0168 (unmodeled D4 nibble
 store), five reach 2170 and unknown RAM stops at 02CB. The AND at 02C9
-can produce a different W2, explicitly unspecified under §1.6.
+now agrees on [reconstructed W2](w2.md), unspecified under §1.6.
 The comparator verifies the origin of these differences and checks
 branches independently. Resolving the model disagreement does not prove
 the physical timing.

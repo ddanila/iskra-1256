@@ -48,7 +48,9 @@ static unsigned watch(unsigned pc,unsigned next,unsigned acc,unsigned w1,unsigne
       if(!w2) exit(3);
     }
   } else if(writes_high(op)) writer=0xffff;
-  if(verbose_power && trainer && pc>=0x3a93 && pc<=0x3abe)
+  if(verbose_power && trainer && ((pc>=0x3a93 && pc<=0x3abe) ||
+      (pc>=0x0800 && pc<=0x0812) || (pc>=0x004e && pc<=0x0059) ||
+      (pc>=0x02f2 && pc<=0x02fa)))
     printf("V %u %04x %04x %02x %u %u %02x %02x %02x %02x\n",
            retired+1,pc,next,acc,w1,w2,cells[0x23],cells[0x38],cells[0x3d],cells[0x44]);
   previous_acc=acc;

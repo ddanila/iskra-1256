@@ -92,8 +92,14 @@ def compare(item):
     fast = run(item, "fast")
     edge = run(item, "edge")
     same = fast["digest"] == edge["digest"]
-    if not same and not (fast["uses"] and edge["uses"]):
-        raise ValueError(("unrelated difference", item["id"]))
+    if (
+        not same
+        or fast["uses"] != edge["uses"]
+        or fast.get("trace") != edge.get("trace")
+    ):
+        raise ValueError(
+            ("CPU disagreement", item["id"], fast["uses"][:1], edge["uses"][:1])
+        )
     result = {k: v for k, v in item.items() if k not in ("contacts", "budget")}
     result.update(fast=fast, edge=edge, matched=same, keys=len(item["contacts"]))
     if fast["uses"]:
@@ -101,12 +107,13 @@ def compare(item):
         # Replay every distinct alternative and check both native policies.
         trials = [edge if i == 4 else run(item, "fast", i) for i in range(6)]
         if (
-            trials[0]["digest"] != fast["digest"]
+            trials[1]["digest"] != fast["digest"]
             or trials[1]["digest"] != edge["digest"]
             or trials[4]["uses"] != trials[1]["uses"]
             or trials[5]["out"] != "unknown"
         ):
             raise ValueError(("unexplained replay", item["id"]))
+        result["legacy"] = trials[0]
         result["rules"] = [t.get("out", t.get("digest")) for t in trials]
     return result
 
@@ -307,28 +314,10 @@ def synthetic():
 def starts():
     from . import circuit
 
-    rows = []
-    for name in circuit.IMAGES:
-        for i, seed in enumerate(circuit.SEEDS):
-            for j, stage in enumerate(circuit.STAGES):
-                log = circuit.run(name, i, j, True)
-                writer = None
-                for l in log.splitlines():
-                    if not l.startswith("R "):
-                        continue
-                    _, pc, raw, *_ = l.split()
-                    op = semantic(int(raw, 16))
-                    if 32 <= op <= 34:
-                        writer = pc
-                    elif writes(op):
-                        writer = None
-                    elif op == 46 and writer:
-                        raise ValueError(
-                            ("new boot consumer", name, seed, stage, writer, pc)
-                        )
-                rows.append(
-                    dict(image=name, seed=seed, stage=stage, **circuit.outcome(log))
-                )
+    # circuit-matrix checks all retirements, including the long Reset tails.
+    rows = json.loads((circuit.OUT / "matrix.json").read_text())
+    if len(rows) != 78 or not all("digest" in r or "witnesses" in r for r in rows):
+        raise ValueError("Run make circuit-matrix for the extended startup audit")
     save("starts", rows)
     return rows
 
@@ -447,6 +436,9 @@ def summarize(rows):
         "timing": sum(r["fast"]["steps"] != r["edge"]["steps"] for r in rows),
         "consumed": sum(bool(r["fast"]["uses"]) for r in rows),
     }
+    result["legacyDifferences"] = sum(
+        r.get("legacy", r["fast"]).get("out") != r["fast"].get("out") for r in rows
+    )
     if not grid:
         return result
     for lang in "af":
@@ -461,8 +453,32 @@ def summarize(rows):
     return result
 
 
+def check_diagnostic(row):
+    # Pin observed table data and control flow independently of engine agreement.
+    probes = {
+        "0**(-1)": ("0115", "4d", "0812"),
+        "(1-1)**(-1)": ("0114", "4c", "0812"),
+        "0**(1-2)": ("0114", "4c", "0812"),
+        "0**(-8)": ("0115", "4d", "0812"),
+        "0**(-9)": ("0116", "4e", "0842"),
+        "0**(-1.)": ("0116", "4e", None),
+    }
+    if row.get("mode") != "literal" or row["expr"] not in probes:
+        return
+    code, value, target = probes[row["expr"]]
+    result = row["fast"]
+    if row["lang"] == "f" and row["expr"] != "0**(-1.)":
+        assert result["out"] == "0.0" and result["uses"][0].split()[10] == "3aae"
+        return
+    trace = {v.split()[2]: v.split()[3:5] for v in result["trace"]}
+    assert result["out"] == "!" + code + " ERROR", row["id"]
+    assert trace["0059"][1] == value, row["id"]
+    assert trace.get("0810", [None])[0] == target, row["id"]
+
+
 def validate(rows):
     for r in rows:
+        check_diagnostic(r)
         # Positive powers, zero exponents and ALGOL arithmetic constrain both models.
         # The FORTRAN negative integer cases are the experiment.
         if (
@@ -495,7 +511,9 @@ def validate(rows):
 def compact(row):
     result = {k: row[k] for k in ("id", "lang", "mode", "source", "expr", "commands")}
     result.update(reference=oracle(row), rules=row.get("rules"))
-    for key in ("edge", "fast"):
+    for key in ("edge", "fast", "legacy"):
+        if key not in row:
+            continue
         side = row[key]
         result[key] = {
             "out": side["out"],
@@ -523,7 +541,9 @@ def publish(p, lib, boots, sites):
         "I**(-1), I=2",
         "1/(2**3)",
         "(0)**(-1)",
+        "0**(-8)",
         "0**(-9)",
+        "0**(1-2)",
     ]
     cases = [
         compact(r) for r in p if r["expr"] in examples and r["mode"] != "assignment"

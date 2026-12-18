@@ -60,9 +60,8 @@ The harness compares ordered records including known state, masks, stack
 top, terminal traffic and all screen cells at every display write. Edge
 counts have no instruction-level equivalent. Initial W latches remain
 unknown for 1 and 9 retirements, respectively. RAM page is unknown for 2
-and 86. The tool pins those prefixes. Logical operations leave W2
-unspecified (3.030.002 ТО, appendix §1.6). The trainer has 111 different
-samples in those intervals. A branch consuming that value fails the test.
+and 86. The tool pins those prefixes. Both models agree on [logical W2](w2.md)
+from the first write. This includes all 111 previously different samples.
 
 The manual ties W1 to Ответ ВВ (§1.9). At 1854 П7 selects absent device
 zero four times. The fast CPU previously returned W1 high. Both engines
@@ -102,9 +101,21 @@ For each seed the cold run includes the key. Immediate Reset starts at
 the Reset vector before initialization. Reset after run preserves RAM
 from a separate run to the first wait or stop. Both Reset stages end at
 the next wait or stop without injecting a key. All cold and post-run
-trials reached a wait. Immediate Reset reached a wait in 9 of 26 cases,
-hit an unknown condition twice and exhausted the 50,000-instruction or
-1,500,000-tick bound 15 times. A wait alone does not establish a correct
+trials reached a wait. Immediate Reset reached a wait in 22 of 26 cases.
+The longest, trainer FF, retired 10,618,194 instructions. The limit is
+14 million. No case exhausted it.
+
+For 76 runs the two independent executions produce matching rolling
+digests and outcomes. Two immediate П7 Resets repeat full CPU and RAM
+state, checked by direct comparison within each engine. Only elapsed
+counters are normalized. Device 5 is output-only and neither cycle writes
+a frame. AA repeats at $0A06 after instruction 128 with period 74.
+Seed rng7 repeats at $13D3 after 131,072 with period 1,424.
+
+Immediate Reset with unknown RAM stops on a condition in each image.
+The tool checks all known prefix bits against fast runs with 00 and FF.
+At П7 $02CB the successors are $02CD and $02FD. At trainer $0C4A
+they are $0C4F and $0C4C. Both guards are intentional. A wait alone does not establish a correct
 screen or initialized workspace. Only the two zero-filled cold runs gate
 the boot claim. See [open questions 71–74](open-questions.md).
 
@@ -149,7 +160,7 @@ interval. The first difference and recent history go to a session-specific
   initialized RAM page and defined W flags. Local RAM accesses contribute
   direction, address, mask and selected data in bus order. The machines
   compare checksums every 4,096 instructions and at every input wait.
-  Unknown startup fields and unspecified logical W2 follow the boot
+  Only unknown startup fields follow the boot
   exclusions above. These checksums can collide. They do not prove
   identity of every internal signal.
 - CRT and printer bytes and their positions in the instruction stream

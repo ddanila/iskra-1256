@@ -139,7 +139,12 @@ def cases():
                 ("LOG(1)", "0050" if lang == "a" else "0074"),
             ]
         ):
-            yield Case(f"{lang}-error-{i}", lang, expression(lang, text), error=error)
+            if lang == "f" and text == "0**(-1)":
+                # Observed FORTRAN integer shortcut. This is a hardware
+                # prediction, not a mathematical reference value.
+                yield Case("f-negative-zero-base", lang, expression(lang, text), (0,))
+            else:
+                yield Case(f"{lang}-error-{i}", lang, expression(lang, text), error=error)
         for op, fn in [
             ("=", operator.eq),
             ("#", operator.ne),

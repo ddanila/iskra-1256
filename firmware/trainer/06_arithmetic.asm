@@ -562,6 +562,7 @@ entry_0808:
     ST.L A3                   ; 080A ↑МА
     CALL begin_long_clear     ; 080B ПВ
     ADD [A0]                  ; 080D +(А)
+; ALGOL 0**(-8) loads $80 here, 0**(-9) loads $90 and carries to $0842.
     ADDI $70                  ; 080E +С
     BW2 .addi_0e              ; 0810 УП2
     ADD.H [A0]                ; 0812 +С(А)

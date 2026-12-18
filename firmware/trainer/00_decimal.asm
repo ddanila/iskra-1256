@@ -45,10 +45,28 @@ copy_via_a0_high_to_via_a2_low:
     .byte $12, $0C, $1C, $08, $00, $00, $10 ; 002F unclassified
     .byte $00                 ; 0036 lookup
     .byte $13, $55, $56, $38, $54, $54, $54, $50 ; 0037 unclassified
-    .byte $52, $38, $38, $53, $51, $38, $38, $4E ; 003F unclassified
-    .byte $4D, $4C, $4C, $4F, $53, $2E, $53, $A3 ; 0047 unclassified
-    .byte $23, $47, $2F, $59, $24, $35, $21, $0F ; 004F unclassified
-    .byte $23, $38, $26, $31, $01, $4D, $3B, $38 ; 0057 unclassified
+    .byte $52, $38, $38, $53, $51, $38, $38 ; 003F unclassified
+    .byte $4E                 ; 0046 diagnostic 0116
+power_diagnostic_codes:
+    .byte $4D, $4C            ; 0047 literal 0115, computed 0114
+    .byte $4C, $4F, $53, $2E, $53 ; 0049 unclassified
+
+; ALGOL integer powers, docs/w2.md. High A3 distinguishes the two zero probes.
+select_power_diagnostic:
+    ADD.H A3                  ; 004E +СА
+    ADDI lo(power_diagnostic_codes) ; 004F +С
+    JMP emit_arithmetic_diagnostic ; 0051 БП
+
+select_mode_diagnostic:
+    ADD [workspace_mode]      ; 0053 +Я
+    ANDI $0F                  ; 0055 ∧
+    ADDI $38                  ; 0057 +С
+emit_arithmetic_diagnostic:
+    TABLE                     ; 0059 ТАБ
+    BANK                      ; 005A УСП
+    CALL invoke_editor_store_ba_and_clear_a2 ; 005B ПВ
+    RET                       ; 005D ВВ
+    .byte $38                 ; 005E unclassified
 
 ; observed · Index two tables from the low nibble of A5
 lookup_digit_pair:

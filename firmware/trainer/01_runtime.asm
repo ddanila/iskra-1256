@@ -314,8 +314,15 @@ dispatch_decimal_lookup_and_dispatch:
     .byte lo(mask_b2_with_80) ; 02ED dispatch offset
     .byte $B8                 ; 02EE unclassified
     .byte lo(increment_arithmetic_counter) ; 02EF dispatch offset
-    .byte $C5, $30, $53, $2C, $F8, $00, $53, $3B ; 02F0 unclassified
-    .byte $00, $4E, $3B       ; 02F8 unclassified
+    .byte $C5, $30            ; 02F0 unclassified
+route_arithmetic_diagnostic:
+    SUB.L A3                  ; 02F2 −МА
+    BNW1 .power               ; 02F3 УП0
+    CALL select_mode_diagnostic ; 02F5 ПВ
+    RET                       ; 02F7 ВВ
+.power:
+    CALL select_power_diagnostic ; 02F8 ПВ
+    RET                       ; 02FA ВВ
 
 dispatch_to_page_05:
     DISPATCH $05              ; 02FB ПК

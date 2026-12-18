@@ -1674,7 +1674,7 @@ route_integer_power:
     SUBK 1                    ; 3A97 −К
     BW2 .report_digit_limit   ; 3A98 УП2
 ; With settled carry, XORI $80 sets W2 exactly when B3 bit 7 is set.
-; Manual §1.6 leaves W2 unspecified. The fast core always falls through.
+; Manual §1.6 leaves W2 unspecified. Both engines model the D10 carry sample.
     ADD B3                    ; 3A9A +В
     XORI $80                  ; 3A9B ДС
     BW2 .check_negative_exponent ; 3A9D УП2

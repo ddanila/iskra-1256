@@ -7,16 +7,16 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from undocumented import PAIRS
 from cpu_diff import OUT, circuit, compare, functional, sample
 from logic_manual import ROWS, encodings
+from undocumented import PAIRS
 
 
 def rule(op):
     if op < 32 or op in (37, 44, 45, 46, 47, 49, 59) or op >= 192:
         return "hold", "hold"
     if 32 <= op <= 34:
-        return "zero", "unspecified"
+        return "zero", "C8 reconstructed"
     special = {
         38: ("unspecified", "unspecified"),
         39: ("unverified", "unverified"),
@@ -125,26 +125,15 @@ def trial(name, flags):
             assert r["reason"] == "P4_D27_M2" and not r["flags"]
         else:
             assert r["reason"] in ("firmware hole", "P4_D5_condition")
-        if flags == "48" and r["flags"]:
-            # Reject any discrepancy after a defined write, even if an earlier
-            # unspecified result already set the "first difference" field.
-            source = None
-            captures = (row for row in rows if row["event"] == "capture")
-            for row, (before, _, _, _, events) in zip(captures, traces[key]):
-                if int(row["w2"]) and int(row["w2"]) - 1 != before.w2:
-                    assert source == "unspecified", (key, row, source)
-                effect = rule(events[0].value)[1]
-                if effect != "hold":
-                    source = effect
-            # 21 is the AND literal at 02C9. W2 is unspecified (§1.6).
-            assert set(r["flags"]) == {"w2"} and r["flags"]["w2"]["first"] == "02cb"
+        if flags == "48":
+            assert not r["flags"], (key, r["flags"])
     with log.open() as f:
         for record in csv.DictReader(f):
             if record["read"] == "1" and "8" not in flags:
                 assert (record["old1"], record["old2"]) == (record["w1"], record["w2"])
-            elif int(record["op"], 16) not in (32, 33, 34):
+            else:
                 assert record["w2"] == record["c8"]
-                if "4" in flags:
+                if "4" in flags and int(record["op"], 16) not in (32, 33, 34):
                     assert record["w1"] == record["c4"]
             if record["stage"] == "immediate_reset" and record["pc"] == "1804":
                 result = data[record["seed"] + " immediate_reset"]

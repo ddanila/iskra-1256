@@ -58,7 +58,7 @@ ROM reader offsets                    RAM addresses
 3FFF ─ last ROM byte                  0FFF ─ end of 4 KiB
 ```
 
-The 8-bit accumulator ACC, two flags W1 and W2, RAM page register and ROM call-bank latch are separate. Arithmetic uses W1 for the low half and W2 for the whole byte. Logical operations set W1 for zero. See the [flag study](flags.md) for the limits of the hardware evidence.
+The 8-bit accumulator ACC, two flags W1 and W2, RAM page register and ROM call-bank latch are separate. Arithmetic uses W1 for the low half and W2 for the whole byte. Logical operations set W1 for zero. Both cores model W2 as [the sampled carry](w2.md), which the manual leaves unspecified. See the [flag study](flags.md) for the limits of the hardware evidence.
 
 | Transfer | Rule |
 |---|---|

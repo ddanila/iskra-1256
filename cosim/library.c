@@ -79,22 +79,26 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
 }
 static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned bank,
                    unsigned in,unsigned out,const iskra_keyboard *k,
-                   unsigned w1,unsigned w2,unsigned page) {
+                   unsigned w1,unsigned w2,unsigned page,unsigned live,unsigned top,unsigned addr,unsigned device) {
   static bool low,high,paged;
   if(collect && !sites[pc]) {
     sites[pc]=true;
     printf("C %u\n",pc);
   }
   unsigned op=iskra_semantic(rom[pc]);
-  if(op>=0x20 && op<=0x22) {low=true; high=false;}
+  if(op>=0x20 && op<=0x22) low=high=true;
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
      op==0x36 || (op>=0x40 && op<0xc0)) low=high=true;
   if(op==0x3f) paged=true;
-  /* The manual does not define W2 after logical operations. The
-   * successor PC still checks branch behavior in those intervals. */
+  /* Only power-on fields before the first defining write are unknown. */
   if(!low) w1=0;
   if(!high) w2=0;
   if(!paged) page=0;
+  mix(live|((uint64_t)top<<16)|((uint64_t)addr<<32)|((uint64_t)device<<40)|
+      ((uint64_t)k->irq_enable<<48)|((uint64_t)k->code<<49));
+  if(detail && retired+1>=detail)
+    printf("A %u live=%04x top=%04x addr=%02x device=%02x irq=%u code=%02x\n",
+           retired+1,live,top,addr,device,k->irq_enable,k->code);
   ++retired;
   mix(pc|((uint64_t)next<<16)|((uint64_t)acc<<32)|((uint64_t)sp<<40)|
       ((uint64_t)bank<<44)|((uint64_t)in<<48)|((uint64_t)out<<56));
@@ -152,7 +156,8 @@ static void run(unsigned kib) {
 #ifdef W2_RESEARCH
     m.w2=watch(pc,m.pc,m.acc,1+m.w1,1+m.w2)==2;
 #endif
-    record(pc,m.pc,m.acc,m.sp,m.bank>>13,m.input,m.output,&m.keys,1+m.w1,1+m.w2,m.page);
+    record(pc,m.pc,m.acc,m.sp,m.bank>>13,m.input,m.output,&m.keys,1+m.w1,1+m.w2,m.page,
+           m.written,m.written>>m.sp&1 ? m.stack[m.sp] : 0,m.address&255,m.device);
   }
 }
 #else
@@ -206,7 +211,7 @@ static void run(unsigned kib) {
   iskra_state *s=&m.state;
   iskra_keyboard *k=&s->keyboard;
   fill(&s->ram,1); fill(&s->expansion,1);
-  unsigned pc=entry,last=0;
+  unsigned pc=entry,last=0,live=0;
   bool polled=false;
   uint64_t ticks=0;
   while(retired<limit) {
@@ -261,14 +266,19 @@ static void run(unsigned kib) {
       if(s->io.device==1 && s->io.command==4 && k->armed && wait_key(k,pc)) return;
       reply();
     }
+    if(ev&ISKRA_EV_STACK) live|=1u<<s->seq.sp;
+    if(ev&ISKRA_EV_DOWN) live&=~(1u<<((s->seq.sp+1)&15));
     if(ev&ISKRA_EV_RETIRE) {
       if(s->regs.rgcm.known!=255) {printf("S %u %04x unknown_acc\n",retired,pc); return;}
 #ifdef W2_RESEARCH
       s->regs.w2=(iskra_level)watch(pc,iskra_machine_observe(&m).address,
           255-s->regs.rgcm.value,s->regs.w1,s->regs.w2);
 #endif
+      unsigned top=s->seq.stack[s->seq.sp];
       record(pc,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->seq.sp,
-             s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value);
+             s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value,
+             live, live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,
+             255-s->address_latch.value,s->io.device);
       /* A guard can stop the next fetch before EV_CAPTURE. */
       pc=iskra_machine_observe(&m).address;
     }

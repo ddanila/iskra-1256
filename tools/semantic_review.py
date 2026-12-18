@@ -69,9 +69,11 @@ CONTRACTS = {
 def check_boundaries(image, result):
     starts = result["starts"].copy()
     if image == "trainer":
-        # DIMENSION probes reached formerly opaque bytes. Keep the original
+        # DIMENSION and power probes reached formerly opaque bytes. Keep the original
         # hash over all other boundaries and check each new width explicitly.
         for start, widths in [
+            (0x004E, "1222221121"),
+            (0x02F2, "122121"),
             (0x2332, "21112111212121112221211"),
             (0x3094, "222222"),
             (0x313C, "2"),

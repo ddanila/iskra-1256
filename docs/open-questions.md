@@ -83,7 +83,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 71 | Reset nibble store | П7 0168 D4 | Seven reads now lead through 18F7 | Lane mask works in the boot profile | Trace П2 write enables and retained high half |
 | 72 | Indexed ROM | Trainer 0003, П6 AP and П3 | [30 and 26 reach both idle loops](circuit-boot.md) | Preset strobes and AP save path hypothetical | Probe M2, AP, page and УСП during dispatch |
 | 73 | Device service | П7 1854 and keyboard reselect | W1 tracks Ответ ВВ, four absent selections | Reply delay and key retention | Capture ВВ and request through reissued read |
-| 74 | Immediate Reset | Both 4 KiB images | 17 of 26 runs stop or exhaust the bound | Required initial RAM and peripheral state | Compare hardware Reset before and after cold initialization |
+| 74 | Immediate Reset | Both 4 KiB images | 22 waits, two repeated states and two unknown branches in [26 runs](circuit-boot.md) | Required initial RAM and peripheral state | Compare hardware Reset before and after cold initialization |
 | 75 | Decimal correction | §1.10 and П3 digit slice | [All exported sessions agree](circuit-boot.md#whole-library-regression) | Correction timing and invalid digits remain open | Probe correction inputs and IV.t2 on 35 and 36 |
 | 76 | Expansion select | Life and Piton in 8 KiB | Separate second P1 bank matches both sessions | Select and response delay modeled logically | Verify physical expansion decode and wait behavior |
 | 77 | Unlisted decoder outputs | П4 D1 and D3, П5 D1, both drawings | [Six bytes have no visible output load](undocumented.md) | Common pulses may still change state | Capture AP, РгСМ, W, RAM and ВВ for 2A, 2B, 32, 34, 3A, 3C |
@@ -108,9 +108,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 96 | Grammar fields | П7 $2E07 and trainer $1700–1FFF | Paired programs narrow down specific spelling and selector ranges | Complete record boundaries and transition meanings | Change one token while holding the surrounding program fixed |
 | 97 | Function error 28 | П7 $13D5 | Negative square root reaches $3AF7 with ACC zero on the call | Conditions for the other call at $1AC8 | Capture that incoming edge with a stock calculation |
 | 98 | Arithmetic columns | П7 $3D00 and trainer $0500 | 29 short and 11 long columns. The final three match ln(10), π and π/2 | Scale and signs of other columns, including the final D in column $41 | Vary arguments across quadrants and trace the normalization after each copy |
-| 99 | Trainer negative powers | $3A9D | Ten [replay differences](trainer-coverage.md) after XORI. FORTRAN 0**(-1) changes visible output | W2 after logic | [Settled carry predicts zero](w2.md). Verify D10 timing and overrides on literal XOR |
-| 100 | Trainer coverage | П10 + П9 | 1,758 bytes unseen and eight candidate entries unvisited | Unreached code, tables, overlap or padding | Vary the witnesses in gaps.md and inspect remaining table readers |
-| 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Diagnostic meanings and why the cutoff changes at −9 | Trace normalized operands at $0800 and locate a trainer error table |
+| 99 | Trainer negative powers | $3A9D | Both engines take $3AAE for FORTRAN 0**(-1) | W2 after logic | [Settled carry predicts zero](w2.md). Verify D10 timing and overrides on literal XOR |
+| 100 | Trainer coverage | П10 + П9 | 1,740 bytes unseen and eight candidate entries unvisited | Unreached code, tables, overlap or padding | Vary the witnesses in gaps.md and inspect remaining table readers |
+| 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Official meanings of the [three indices](w2.md) | Compare with an original trainer error list |
 
 ## One capture that would settle several rows
 

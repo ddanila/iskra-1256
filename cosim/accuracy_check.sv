@@ -23,7 +23,7 @@ module accuracy_check;
             endcase
             #1;
             if(kind==3 ? take!==e1 :
-               (~f!==y || (kind==2 ? eq!==e1 : {c4,c8}!=={e1,e2})))
+               (~f!==y || (kind==2 ? {eq,c8}!=={e1,e2} : {c4,c8}!=={e1,e2})))
                 $fatal(1,"vector %d op %h a %h b %h expected %h %b%b got %h %b%b",n,op,a,b,y,e1,e2,~f,c4,c8);
             n=n+1;
         end

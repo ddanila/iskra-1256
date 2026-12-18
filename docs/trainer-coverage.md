@@ -9,17 +9,17 @@ starts at power-on and enters through keyboard contacts.
 
 | Observation | Previous 37 sessions | Extended 604 sessions |
 | --- | ---: | ---: |
-| Instruction starts | 5,059 | 6,708 |
-| Operand addresses | 2,894 | 4,048 |
+| Instruction starts | 5,059 | 6,718 |
+| Operand addresses | 2,894 | 4,056 |
 | Table bytes read | 2,383 | 3,870 |
-| Distinct ROM bytes touched | 10,336 | 14,626 |
-| Bytes with no observed role | 6,048 | 1,758 |
-| Visited conditional sites with two observed successors | 274 / 488 | 500 / 665 |
+| Distinct ROM bytes touched | 10,336 | 14,644 |
+| Bytes with no observed role | 6,048 | 1,740 |
+| Visited conditional sites with two observed successors | 274 / 488 | 503 / 667 |
 | Dispatch selections | 442 | 644 |
 
-**89.27% of the 16 KiB image has an observed role.** Roles can overlap.
-The ALGOL sessions retire 5,807 distinct instruction addresses and FORTRAN
-5,880, both including startup. Their union includes shared translation,
+**89.38% of the 16 KiB image has an observed role.** Roles can overlap.
+The ALGOL sessions retire 5,812 distinct instruction addresses and FORTRAN
+5,890, both including startup. Their union includes shared translation,
 arithmetic, editor and I/O paths. The original 37 sessions remain the
 baseline for the museum's CPU comparison.
 
@@ -87,17 +87,11 @@ Under `build/trainer-coverage/`, inspect `search.json`, `comparison.json`,
 one-sided branches. The combined DAC artifact is `trainer-coverage.json`.
 Raw disagreement traces stay under `build/circuit/library/trainer-*.txt`.
 
-## Open discrepancy at $3A9D
+## Agreement at $3A9D
 
-See [the power and W2 investigation](w2.md) for the extended grid and circuit evidence.
-
-594 sessions match the circuit replay checks. Ten negative-exponent tests
-first diverge at [BW2 after XORI $80](../firmware/trainer/32_expressions.asm).
-The fast core continues at $3A9F and the edge model branches to $3AAE.
-Nine end with identical screen text. FORTRAN `0**(-1)` reports
-`!0115 ERROR` on the fast core and prints `0.0` followed by `!0017 STOP`
-on the edge model. Section 1.6 leaves W2 unspecified after logical operations.
-The comparison checks the affected cases and first divergent transfer,
-and rejects new differences. Neither engine has been changed to force
-agreement. Hardware evidence for the flag or a real trainer run of this
-expression would help decide the rule.
+All 604 sessions pass the same replay checks. The old clear rule
+diverged on ten negative exponent cases, including one visible change.
+Both engines now branch to $3AAE on the FORTRAN `0**(-1)` probe, print
+`0.0` and stop normally. See [the flag and diagnostic study](w2.md)
+for the previous traces, independent checks and remaining uncertainty.
+The scheduled search replays its minimized corpus on both engines.

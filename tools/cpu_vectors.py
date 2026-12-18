@@ -6,8 +6,8 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from undocumented import PAIRS
 from cpu_diff import OUT, Access, sample
+from undocumented import PAIRS
 
 PROFILE = Path("build/isa-profile")
 with Path("build/asm/isa.tsv").open() as f:
@@ -54,8 +54,14 @@ def check(line, group, session):
         )
     elif op <= 34:
         y = (a ^ arg, a & arg, a | arg)[op - 32]
-        vector(2, arg, y, y == 0, 0)
-        d.update(a=y, w1=y == 0, w2=0)
+        # Propagate the active-low carry through eight IP3 bit cells.
+        carry = 1
+        for bit in range(8):
+            x, z = (~a >> bit) & 1, (~arg >> bit) & 1
+            g, p = ((x & z, x | z), (x, x | (1-z)), (x & z, 1))[op - 32]
+            carry = g | (p & carry)
+        vector(2, arg, y, y == 0, 1 - carry)
+        d.update(a=y, w1=y == 0, w2=1 - carry)
     elif op == 0x26:
         d.update(a=read(2, page + a))
     elif op == 0x27:

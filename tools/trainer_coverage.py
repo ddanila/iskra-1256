@@ -258,62 +258,14 @@ def fixed():
     return [*baseline(), *((c, None) for c in cases())]
 
 
-def terminal_result(engine, run):
-    args = [
-        circuit.OUT / ("library-" + engine),
-        "1",
-        "0",
-        "0",
-        str(run["ram"]),
-        str(run["retired"] + 100000),
-        "0",
-    ]
-    data = circuit.image("trainer") + " ".join(run["contacts"]).encode()
-    log = (
-        subprocess.run(args, input=data, capture_output=True, check=True, timeout=60)
-        .stdout.decode()
-        .splitlines()
-    )
-    stops = [s for s in log if s.startswith("W ")]
-    if len(stops) != len(run["contacts"]) + 1 or any(s.startswith("S ") for s in log):
-        raise ValueError(f"{engine} {run['id']} incomplete after divergence")
-    output = bytes(int(l.split()[2], 16) for l in log if l.startswith("D "))
-    return {
-        "text": display(output).split("!0003 RUN")[-1].strip(),
-        "steps": int(stops[-1].split()[1]),
-    }
-
-
 def differential(run):
     item = {**run, "id": "trainer-" + run["id"], "ramKiB": run["ram"]}
     result = circuit.replay(item, True, run["retired"])
     if result["matched"]:
-        return None
+        return
     trace = (circuit.FOLDER / (item["id"] + ".txt")).read_text().splitlines()[1:]
     first = next(l for l in trace if l.split(" | ")[0] != l.split(" | ")[1])
-    # Bound the exception to observed cases and the precise first differing edge.
-    if not (
-        re.fullmatch(r"[af]-(expr-4|error-7|power-[012])", run["id"])
-        and "3a9d 2e -> 3aae" in first.split(" | ")[0]
-        and "3a9d 2e -> 3a9f" in first.split(" | ")[1]
-    ):
-        raise ValueError(f"{run['id']} new divergence {first}")
-    result = {
-        "id": run["id"],
-        "first": first,
-        "reference": terminal_result("reference", run),
-        "edge": terminal_result("edge", run),
-    }
-    if (result["reference"]["text"] != result["edge"]["text"]) != (
-        run["id"] == "f-error-7"
-    ):
-        raise ValueError(result)
-    if run["id"] == "f-error-7" and (
-        result["reference"]["text"] != "!0115 ERROR"
-        or result["edge"]["text"].splitlines() != ["0.0", "!0017 STOP"]
-    ):
-        raise ValueError(result)
-    return result
+    raise ValueError(f"{run['id']} divergence {first}")
 
 
 def compare(runs, pool):
@@ -325,7 +277,7 @@ def compare(runs, pool):
         "differences": divergent,
     }
     save("comparison.json", report)
-    print(report["matched"], "matched,", len(divergent), "open W2 differences")
+    print(report["matched"], "matched,", len(divergent), "differences")
     return report
 
 
