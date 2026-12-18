@@ -12,6 +12,8 @@ jobs:
   trainer:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CC: clang
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation

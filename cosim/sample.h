@@ -28,5 +28,5 @@ static unsigned old_byte(iskra_functional *m) {
   unsigned op=m->image[m->pc];
   if(op<0xd0 || op>=0xf0) return 0;
   unsigned a=24+(op&7);
-  return m->ram[op&8 ? (m->page<<8)|m->ram[a] : a];
+  return m->ram[op&8 ? ((unsigned)m->page<<8)|m->ram[a] : a];
 }
