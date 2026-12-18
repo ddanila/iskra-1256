@@ -12,11 +12,11 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 246 | 7,764 | 3,498 | 2,562 | 13,823 | 2,561 | 84.37% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 627 | 6,864 | 4,140 | 3,928 | 14,932 | 1,452 | 91.14% |
+| Trainer audit, 629 | 6,930 | 4,173 | 3,928 | 15,031 | 1,353 | 91.74% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 568 and 288 distinct bytes. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 199 and 153 still have a
+added 568 and 387 distinct bytes. The 90% and 95% exploration targets
+remain open. Of the visited conditional sites, 199 and 152 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -198,7 +198,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 627 sessions demonstrate **62 of 63** entries. The native batch
+The 629 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -211,7 +211,7 @@ Start with 4 KiB and an empty virtual cassette, then press TAPE once
 wait at 1,366,056 retirements. The browser repeats the result in
 `dictionary-eof`. The control with the cassette disconnected prints
 `!0143 ERROR` after 3,058 retirements. Both models reproduce that
-control too. The browser always attaches the cassette.
+control too. The audit worker explicitly disconnects the drive for this control.
 
 1. $1506 calls $1572, which calls $1F36. Command $0F at $1F53 queries
    **device 8**. A disconnected device gives a zero low bit and $1F59
@@ -285,13 +285,110 @@ PR controls and first inputs per observed event, and the complete
 `dictionary.md` and `dictionary.json`. Run the full audit below to
 verify the retained inputs independently.
 
+## RECORD and automatic verification
+
+Select the trainer on the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
+and choose **Replay all three**. The first column shows disconnected TAPE,
+the second shows TAPE with an empty drive, and the third records to a new
+empty drive. Each worker starts with its own 4 KiB RAM and media. Expand
+**Recorded zone** to inspect the bytes from the third worker.
+
+| Session | Contact | Last line | Retirements |
+|---|---|---|---:|
+| dictionary-disconnected | $27 | !0143 ERROR | 3,058 |
+| dictionary-eof | $27 | !0022 END OF FILE | 1,366,056 |
+| cassette-record | $29 | !0145 ERROR | 12,369,059 |
+
+One press of RECORD produces `!0021 RECORD` and starts three write
+and readback attempts. The native and circuit logs agree through the
+last keyboard wait, including RAM and the bytes left on the cassette.
+This run adds 66 instruction starts and 33 operands to the audit.
+
+1. **Write.** The [transfer loop](../firmware/trainer/10_translation.asm)
+   sends RAM $0000–0017 and $0020–0FFF in order. It skips A0–A7 at
+   $0018–001F. $1535 sends the first byte with command $08.
+   [The helper at $09E8](../firmware/trainer/06_arithmetic.asm) sends
+   the remaining bytes with $09. $154A reads A5, the sum of all 4,088
+   bytes modulo 256, and $154B sends it as byte 4,089. The cold sum is
+   $23. Entering the FORTRAN and ALGOL examples changes it to $DA and
+   $C7 respectively. The transfer length stays the same with 8 KiB RAM.
+2. **Media.** On each cold attempt the logical adapter accepts 256
+   bytes, then returns zero for 3,833 more writes including the sum.
+   Its command $04 still returns 2, sending $1564 to $156F. The saved
+   zone matches the first 256 RAM reads byte for byte. Its sum is $9E.
+3. **Compare.** The call at $1553 sets up readback with A2 = 1.
+   $1599 falls through to the comparison at $159B. The first 24 bytes
+   are zero. On byte 25 command $0D at $158A actually returns $02 from
+   zone offset $18, matching RAM $0020. However the status query at
+   $1F53 and poll at $1561 replace the adapter input before $158F
+   exchanges it. A4 therefore holds zero. Subtracting zero and then
+   one from $02 leaves $01 with W2 set. $159E branches to $156C.
+4. **Retry.** $15B2 takes $15BA with W1 set. A3 is zero. $15C0 tests
+   A0 against 2. At 0 and 1, $15C3 increments A0 and $1557 restarts at
+   $150F. At 2, $15C6 calls $15A8 to finish the transfer. $15CA calls
+   $0D82 with ACC = $65 (octal 0145), increasing stack depth from 3 to
+   4. $0DE9 returns to $15CC at depth 3. The last $1557 falls through.
+
+### Reachable cassette branches
+
+| Selector | Destination | Evidence |
+|---|---|---|
+| $1566, status 0 | $156A | Unseen. A disconnected device exits earlier. The ready adapter returns 1 or 2 for command $04. |
+| $1567, status 1 | $155B | Observed busy loop after 256 reads, only in bounded runs. Excluded from the published byte map. |
+| $1568, status 2 | $156F | Verified with empty TAPE and RECORD. |
+| $1569, status 3 | $156C | No implementation of this command $04 reply in the current adapter. |
+| $15AF, W2 clear | $15B1 | Verified for EOF and final RECORD cleanup. |
+| $15AF, W2 set | $156C | Unseen at this branch. RECORD reaches $156C from $159E and $15C4. |
+
+At $15AC the firmware computes the byte difference A4 − A5, then
+subtracts one. A nonzero difference would set W2 on that last subtraction
+and reach $156C. Both EOF and the third mismatch enter this test with
+A4 = A5 = 0. A genuine nonzero checksum mismatch remains unobserved.
+
+The [drive manual and controller evidence](cassette.md#evidence) describe
+physical framing, transport and write protection. They leave the timing
+of the trainer input latch unresolved. The 256-byte adapter comes from
+П7 observations. The trainer sends a continuous block with a final sum.
+This alone cannot establish the physical zone format. Both CPU models
+share the same adapter. A hardware capture of device 8 commands $0D,
+$0F and $04 with nonzero data is needed before changing it.
+
+### Reproduce the cassette investigation
+
+```sh
+make firmware-cassette-search
+make firmware-cassette-verify
+```
+
+The first target runs 32 native cases. Of these, 25 reach keyboard
+waits. Seven hit the 20 million instruction limit per contact, including
+the attempt to read a trainer-generated zone. After the first 256 bytes
+the adapter stays busy. A queued second TAPE contact is never consumed.
+Protected RECORD leaves the medium empty and first mismatches at RAM
+$0026. The timed transport gives the same final diagnostics as the
+instant adapter. No successful trainer round trip has been demonstrated.
+
+Under `build/firmware-cassette/`, `matrix.json` records each case,
+command/status counts in decimal, dispatch counts in slot order and
+checksum successors. Each case has an aggregate `events` file and a
+`transfer` trace. The first two columns are hexadecimal PC and successor.
+The remaining decimal columns give input ACC with W1/W2 in bits 8/9,
+output ACC, stack depths, device input and output, last RAM address
+(65536 if absent) and value, A4, A5 and media position. Detailed rows
+stop at 150,000. C, D and T summarize all commands, dispatches and final
+media state. `record.tap` contains the single captured zone.
+
+The second target checks the three retained runs against circuit digests.
+The full audit additionally checks the browser screen and zone SHA-256.
+No run supplies a PC, patches RAM or forces device replies.
+
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) checks 58 newly
-decoded starts in П7 and 135 in the trainer. The assembler verifies the
+decoded starts in П7 and 201 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 918 and
-828 bytes marked unclassified. Unseen regions also contain plausible
+729 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -379,5 +476,7 @@ ordinary sequential execution. Witnesses use corpus order.
 
 For DAC, publish the verified p7.json and trainer.json from this directory
 as roles-p7.json and roles-trainer.json alongside the existing exhibit.
+Copy the same build’s `build/browser/iskra.wasm` to `audit.wasm`.
+The historical exhibit retains its original module and measurement reports.
 Generate them from a committed checkout for permanent source links.
 The panel verifies their digests and requires the same WebAssembly hash.

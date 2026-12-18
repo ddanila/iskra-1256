@@ -22,6 +22,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
       - run: python3 -m unittest discover -s tests -p test_w2.py
       - run: make trainer-diff CIRCUIT_JOBS=2
+      - run: make firmware-cassette-verify
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000

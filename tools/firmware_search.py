@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
-from . import dictionary, firmware_words
+from . import dictionary, firmware_words, trainer_cassette
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -56,6 +56,8 @@ def profile(run, journey=None):
         )
         jump = run["id"] in PROGRAMS
         word = run["id"] in firmware_words.WORDS
+        if run["id"] == trainer_cassette.RECORD["id"]:
+            env["ISKRA_TRANSFER"] = str(path / "transfer")
         if run.get("emptyTape"):
             env["ISKRA_TAPE_OUT"] = str(path / "empty.tap")
         if (
@@ -89,6 +91,10 @@ def profile(run, journey=None):
         if jump:
             check_jump(
                 run["id"], path / "journey", p.stdout, (root / "p7.bin").read_bytes()
+            )
+        if run["id"] == trainer_cassette.RECORD["id"]:
+            trainer_cassette.validate_record(
+                path / "transfer", p.stdout, (path / "empty.tap").read_bytes()
             )
         if run["id"] == dictionary.EOF_RUN["id"]:
             dictionary.validate_eof(Path(env["ISKRA_JOURNEY"]), p.stdout)
@@ -384,7 +390,7 @@ def prepare(image, jobs):
         controls = list(jumps()) if image == "p7" else []
         controls.extend(firmware_words.runs(image))
         if image == "trainer":
-            controls.append(dictionary.EOF_RUN)
+            controls.extend(trainer_cassette.RUNS)
         for run in controls:
             fresh, events = profile(run)
             if not events:

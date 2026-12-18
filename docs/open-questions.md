@@ -159,4 +159,5 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | П7 dispatch over the operand at $37C9 | Replay p7-318 with nearby selectors and compare the cassette state. Establish whether the overlapping slot is intentional. |
 | Remaining trainer entries | Trace the eight candidates and the predecessor conditions in the [byte audit](firmware-audit.md). Keep $0808 as a split operand. |
 | Trainer cassette | Capture device 8 command replies for a valid trainer block, its end and an empty cassette. Compare $1564 and $15AF with [the virtual EOF replay](firmware-audit.md#end-of-file). |
+| Trainer RECORD | Trace a nonzero read through commands $0D, $0F and $04. Which register retains data until $158F? Identify physical boundaries in the [4,089-byte write](firmware-audit.md#record-and-automatic-verification). |
 | Trainer PR | Trace BF and editor byte writes before recall. Look for $DF at $0CAE or $22 at $0D89 and verify both [directory slots](firmware-audit.md#pr-remains-open). |

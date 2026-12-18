@@ -41,9 +41,19 @@ def replay(item, trainer, count):
 
     ref = execute("reference")
     waits = [x for x in ref if x.startswith("W ")]
+    if media:
+        if item.get("zoneSha256"):
+            prefix = "T 256 0 25 1 0 0 "
+            if (
+                not ref[-1].startswith(prefix)
+                or hashlib.sha256(bytes.fromhex(ref[-1][len(prefix) :])).hexdigest()
+                != item["zoneSha256"]
+            ):
+                raise ValueError(f"{name} cassette state changed")
+        elif ref[-1].strip() != "T 0 0 0 1 0 0":
+            raise ValueError(f"{name} expected an empty cassette")
     if (
-        (media and ref[-1].strip() != "T 0 0 0 1 0 0")
-        or not ref[-kib * 16 - (3 if media else 1)].startswith(f"W {count} ")
+        not ref[-kib * 16 - (3 if media else 1)].startswith(f"W {count} ")
         or len(waits) != len(item["contacts"]) + 1
     ):
         raise ValueError(f"{name} reference did not reproduce the catalog profile")

@@ -588,6 +588,12 @@ build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/t
 	mkdir -p build/functional
 	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
 
+.PHONY: firmware-cassette-search firmware-cassette-verify
+firmware-cassette-verify: circuit-library-tools
+firmware-cassette-search firmware-cassette-verify: functional
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) -m tools.trainer_cassette $(if $(filter firmware-cassette-verify,$@),--verify)
+
 .PHONY: firmware-dictionary
 firmware-dictionary: build/functional/dictionary
 	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'

@@ -15,6 +15,7 @@
 #include "sample.h"
 #include "semantic.h"
 #include "journey.h"
+#include "transfer.h"
 #include "contact_schedule.h"
 
 enum { BUDGET = 20000000, HISTORY = 128 };
@@ -159,7 +160,13 @@ int main(int argc, char **argv) {
     if (!chronology.out || m.ram_size>sizeof chronology.ram) return 2;
     memcpy(chronology.ram,m.ram,m.ram_size);
   }
-  if(vectors || semantic || chronology.out) m.observe=&obs;
+  transfer_log transfer={0};
+  if (getenv("ISKRA_TRANSFER")) {
+    if (!trainer) return 2;
+    transfer.out=fopen(getenv("ISKRA_TRANSFER"),"w");
+    if (!transfer.out) return 2;
+  }
+  if(vectors || semantic || chronology.out || transfer.out) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
   int status = 1;
@@ -177,7 +184,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out) {
+    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -193,6 +200,7 @@ int main(int argc, char **argv) {
       if(vectors) { b=snapshot(&m); old=old_byte(&m); }
       unsigned input_state=semantic_state(&m), old_sp=m.sp;
       result = iskra_functional_step(&m);
+      if (transfer.out && m.instructions!=before) transfer_step(&transfer,&m,pc,input_state,old_sp);
       if (chronology.out && m.instructions!=before) journey_step(&chronology,&m,pc,input_state,old_sp);
       if (semantic && m.instructions!=before) semantic_step(&log,&m,pc,input_state,old_sp);
       if(vectors) {
@@ -302,6 +310,7 @@ int main(int argc, char **argv) {
             why,m.pc,m.fault,m.instructions);
     break;
   }
+  if (transfer.out && !transfer_save(&transfer,m.tape)) return 2;
   if (chronology.out && (ferror(chronology.out) || fclose(chronology.out))) return 2;
   if (semantic && !semantic_save(&log,semantic)) return 2;
   if (trace && tail) {

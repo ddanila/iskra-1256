@@ -196,6 +196,10 @@ $1F53 sends command $0F to device 8. An attached empty virtual cassette
 takes the other branch at $1F59, reaching the transfer loop at $1588
 and the END OF FILE diagnostic call at $15B6.
 
+With RECORD and an attached drive, follow [the three attempts](../docs/firmware-audit.md#record-and-automatic-verification)
+from $1513 through $154A, $159E and $15C0. Compare the adapter byte at
+$158A with A4 at $159B before interpreting the error at $15CA.
+
 ### Editor, token lookup and diagnostics
 
 The last token offset in [the directory](trainer/0a_tables.asm#L305)

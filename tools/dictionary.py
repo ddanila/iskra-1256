@@ -23,7 +23,13 @@ EOF_RUN = {
 }
 
 
-CONTROL = dict(EOF_RUN, id="dictionary-disconnected", emptyTape=False, retired=3058)
+CONTROL = dict(
+    EOF_RUN,
+    id="dictionary-disconnected",
+    emptyTape=False,
+    disconnected=True,
+    retired=3058,
+)
 
 
 def batch(runs):

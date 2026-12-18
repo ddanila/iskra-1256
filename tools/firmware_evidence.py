@@ -317,6 +317,7 @@ RAW_SITES = {
     },
     "trainer": {
         "Console or translation state without a confirmed owner": "1160 133B 1F73",
+        "First RAM byte of the RECORD block, independent of workspace ownership": "152B",
         "Unexecuted workspace path": "2781 279E 27AA 27DF",
         "Runtime scratch with no stable role across calls": "29AB 29B4 2BF5 2EA9 31BD 3C91",
     },
