@@ -123,6 +123,7 @@ add_path:
     SUBK 1                    ; 1676 −К
     BW2 .compare_signs        ; 1677 УП2
     ORI $08                   ; 1679 ∨
+; A carry out of the packed group inserts a leading one and increases the exponent.
     BCDADD                    ; 167B ЦСЛ
     BW2 .begin_initialize_nibble_copy ; 167C УП2
     JMP finish_arithmetic     ; 167E БП
@@ -180,7 +181,7 @@ check_first_digit:
     ORI $09                   ; 16B1 ∨
     ADD A0                    ; 16B3 +А
     BW1 finish_arithmetic     ; 16B4 УП1
-    CALL load_via_a0_into_via_a1 ; 16B6 ПВ
+    CALL copy_digit_backwards ; 16B6 ПВ
 
 .write_and_retreat:
     ST [A1]                   ; 16B8 ↑(А)
@@ -227,7 +228,7 @@ read_digit_prefix_and_operand:
     ADD A5                    ; 16DE +А
     ST BE                     ; 16DF ↑В
     CALL previous_program_byte ; 16E0 ПВ
-    CALL compare_be_with_01   ; 16E2 ПВ
+    CALL check_index_prefix_mode ; 16E2 ПВ
     RET                       ; 16E4 ВВ
 
 ; observed · Read two previous bytes and install the new BD:A7
@@ -436,6 +437,7 @@ advance_result_destination:
     ANDI $07                  ; 179A ∧
     BNW1 copy_numeric_result_byte ; 179C УП0
     ST [expression_cell]      ; 179E ↑Я
+; Short assignment probes reach this return with A2:A1 one byte past the stored value.
     RET                       ; 17A0 ВВ
 
 carry_result_page:

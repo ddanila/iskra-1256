@@ -368,6 +368,8 @@ store_numeric_result:
     PAGE                      ; 3E81 УСМ
     ADD B1                    ; 3E82 +В
     ST [A2]                   ; 3E83 ↑(А)
+; For precision six, A1:A2 points to the header after three packed digit pairs.
+; $40 also encodes exponent −64. Inspect all three digit pairs before identifying zero.
     RET                       ; 3E84 ВВ
 
 read_pair_with_limit_15:

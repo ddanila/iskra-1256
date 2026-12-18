@@ -145,6 +145,7 @@ def extract(image, path, steps):
             0x2154,
             0x2133,
             0x1647,
+            0x164A,
             0x2389,
             0x238B,
             0x2564,
@@ -223,10 +224,16 @@ def extract(image, path, steps):
                 stack_op = None
             if pc == 0x2389:
                 head = None
-            if not native and kind == 4 and 0x1700 <= r[7] < 0x2000:
+            if pc == 0x1647:
+                offset = r[4] & 255
+            if pc == 0x164A:
+                cursor = 0x1600 + 256 * (r[4] & 255) + offset
+            if not native and kind == 4 and 0x1600 <= r[7] < 0x2000:
                 head = [step, pc, r[7], r[8]]
             if pc == 0x238B:
-                pending = head if head and head[3] == r[3] & 255 else None
+                if not head or head[2] != cursor or head[3] != r[3] & 255:
+                    raise ValueError(f"descriptor mismatch at {step}")
+                pending = head
             if pc == 0x2564:
                 val = r[4] & 255
                 if pending and pending[3] == val:

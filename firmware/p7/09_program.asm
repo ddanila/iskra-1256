@@ -1280,12 +1280,12 @@ check_program_low_nibble:
 ; observed · Compare the preceding program byte with $2F
 match_program_slash:
     CALL previous_program_byte ; 0E95 ПВ
-    CALL compare_a5_with_2f   ; 0E97 ПВ
+    CALL test_marker_2f       ; 0E97 ПВ
     BW1 program_bias_cursor_by_minus_one ; 0E99 УП1
     ADD A5                    ; 0E9B +А
     XORI $2A                  ; 0E9C ДС
     BW1 program_bias_cursor_by_minus_one ; 0E9E УП1
-    CALL compare_a5_with_33   ; 0EA0 ПВ
+    CALL test_marker_33       ; 0EA0 ПВ
     BNW1 save_line_position   ; 0EA2 УП0
     CALL subtract_4_via_ladder ; 0EA4 ПВ
     JMP save_line_position    ; 0EA6 БП
@@ -1304,9 +1304,9 @@ adjust_and_dispatch_low_digit:
 
 ; Dispatch $0E24 index $03
 match_token_32_or_33:
-    CALL compare_a5_with_32   ; 0EB3 ПВ
+    CALL test_marker_32       ; 0EB3 ПВ
     BW1 fetch_and_dispatch_nibble ; 0EB5 УП1
-    CALL compare_a5_with_33   ; 0EB7 ПВ
+    CALL test_marker_33       ; 0EB7 ПВ
     BW1 repeat_subtract_4_via_ladder ; 0EB9 УП1
     JMP fetch_and_dispatch_program_byte ; 0EBB БП
 
@@ -1318,7 +1318,7 @@ retreat_and_mark_three:
 
 ; Dispatch $0E3B index $08
 retreat_and_mark_one:
-    CALL begin_bias_cursor_by_minus_one ; 0EC2 ПВ
+    CALL inspect_previous_program_byte ; 0EC2 ПВ
     ADDK 1                    ; 0EC4 +К
     JMP save_line_position    ; 0EC5 БП
 
@@ -1344,7 +1344,7 @@ dispatch_by_a5_low:
 ; observed · Compare the preceding program byte with $33 during the find session
 find_code_33:
     CALL previous_program_byte ; 0EDA ПВ
-    CALL compare_a5_with_33   ; 0EDC ПВ
+    CALL test_marker_33       ; 0EDC ПВ
     BNW1 program_retreat_cursor_three ; 0EDE УП0
     CALL retreat_cursor_three ; 0EE0 ПВ ?
 

@@ -292,7 +292,7 @@ statements_store_a0:
     ADD A5                    ; 220B +А
     ST A2                     ; 220C ↑А
     BANK                      ; 220D УСП
-    CALL mask_a2_with_f8      ; 220E ПВ
+    CALL find_group_base ; 220E ПВ
     ADD.L A2                  ; 2210 +МА
     SUBK 1                    ; 2211 −К
     ST B5                     ; 2212 ↑В
@@ -391,7 +391,7 @@ branch_22F1:
     CALL read_workspace_byte  ; 2305 ПВ ?
 
 repeat_begin_load_08_into_bf:
-    CALL begin_load_08_into_bf ; 2307 ПВ
+    CALL start_eight_byte_transfer ; 2307 ПВ
     ADD [transfer_count_flag] ; 2309 +Я
     ADDK 1                    ; 230B +К
     BW2 branch_23C5           ; 230C УП2

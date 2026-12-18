@@ -5,7 +5,8 @@
 ; Focus · Arithmetic routing · Follow the transfer to page $08 and the short operand path.
 .org $0600
 
-dispatch_to_page_08:
+; Contract · Enter the page eight arithmetic table. The first entry tests the divisor.
+dispatch_divisor_check:
     DISPATCH $08              ; 0600 ПК
     .byte lo(clear_and_test_divisor) ; 0602 dispatch offset
     .byte $38                 ; 0603 unclassified
@@ -68,23 +69,27 @@ subtract_then_prepare_short:
 ; observed · Scan packed digits from A0. Skip zero bytes in pairs and adjust B2 for a leading zero nibble.
 ; ACC zero. Scan [A0] from most significant digits. A zero byte costs two places in B2 and decrements A0. A zero high digit costs one. A1 tracks the destination.
 normalize_decimal_digits:
-    SUB [A0]                  ; 0640 −(А)
+.scope
+.reg exponent, B2
+.reg pair_index, A0
+    SUB [pair_index]          ; 0640 −(А)
     BW2 .skip_zero_pair       ; 0641 УП2
-    ADD.H [A0]                ; 0643 +С(А)
+    ADD.H [pair_index]        ; 0643 +С(А)
     SUBK 1                    ; 0644 −К
     BW1 .high_digit_present   ; 0645 УП1
-    ADD B2                    ; 0647 +В
+    ADD exponent              ; 0647 +В
     SUBK.ST 1                 ; 0648 −К↑
     CALL shift_low_digit_in_place ; 0649 ПВ
     JMP .retreat_destination  ; 064B БП
 
 .skip_zero_pair:
-    ADD B2                    ; 064D +В
+    ADD exponent              ; 064D +В
     SUBK.ST 2                 ; 064E −К↑
-    ADD A0                    ; 064F +А
+    ADD pair_index            ; 064F +А
     SUBK.ST 1                 ; 0650 −К↑
     BW2 normalize_decimal_digits ; 0651 УП2
     JMP mark_exponent_and_dispatch ; 0653 БП
+.endscope
 
 .high_digit_present:
     ORI $09                   ; 0655 ∨
@@ -100,6 +105,7 @@ normalize_decimal_digits:
     SUBK.ST 1                 ; 065E −К↑
     BW1 .write_digit          ; 065F УП1
 
+; Contract · Compare the low mode digit in A3 before inspecting the leading exponent.
 test_a3_low:
     SUB.L A3                  ; 0661 −МА
     BW1 .check_exponent       ; 0662 УП1
@@ -123,11 +129,11 @@ mark_exponent_and_dispatch:
 save_exponent_and_dispatch:
     ST B2                     ; 0678 ↑В
     DISPATCH $09              ; 0679 ПК
-    .byte lo(test_a3_low_against_04) ; 067B dispatch offset
+    .byte lo(check_mode_four) ; 067B dispatch offset
 
 resume_dispatch_to_page_08:
     DISPATCH $08              ; 067C ПК
-    .byte lo(mask_b2_with_7f) ; 067E dispatch offset
+    .byte lo(adjust_unsigned_exponent) ; 067E dispatch offset
 
 route_arithmetic_tail:
     DISPATCH $08              ; 067F ПК ?
@@ -232,13 +238,14 @@ decimal_sequence:
 
 ; Contract · Save B2 in A2, exchange B2 and B3, then set the group offset in A1.
 exchange_decimal_operands:
-    CALL load_b2_into_a2      ; 06E9 ПВ
+    CALL save_active_exponent ; 06E9 ПВ
     ADD B3                    ; 06EB +В
     ST B2                     ; 06EC ↑В
     ADD A2                    ; 06ED +А
     ST B3                     ; 06EE ↑В
 
-set_bits_08_in_a1:
+; Contract · Select the digit area with bit three set and read the first pair into A2.
+select_second_group:
     ORI $08                   ; 06EF ∨
     ST A1                     ; 06F1 ↑А
     ST A0                     ; 06F2 ↑А
@@ -260,15 +267,18 @@ set_bits_08_in_a1:
 ; Focus · Operand staging · Trace the register transfer into the A0 pointer.
 .org $0700
 
+; Contract · Use B1 as the start of the packed group for a leading-digit test.
 inspect_leading_digit:
     ADD B1                    ; 0700 +В
     ST A0                     ; 0701 ↑А
 
+; Contract · Inspect the high digit before continuing the fill path.
 test_leading_nibble:
     ORI $0B                   ; 0702 ∨
     ADD.H [A0]                ; 0704 +С(А)
     BNW1 continue_digit_fill  ; 0705 УП0
 
+; Contract · Advance the pair index and test its doubled value for wrap.
 scan_packed_digits:
     ADD A0                    ; 0707 +А
     ADDK.ST 1                 ; 0708 +К↑
@@ -292,6 +302,7 @@ scan_packed_digits:
     ADD A0                    ; 071C +А
     SUBK.ST 1                 ; 071D −К↑
 
+; Contract · Set the leading unit digit before entering the common group fill.
 seed_leading_one:
     ORI $10                   ; 071E ∨
 
@@ -357,6 +368,7 @@ shift_high_digit_backward:
     ADD A1                    ; 074B +А
     SUBK.ST 1                 ; 074C −К↑
 
+; Contract · Copy the low digit to the high half of the destination and walk backwards.
 shift_low_digit_in_place:
     ADD.L [A0]                ; 074D +М(А)
     ST.H [A1]                 ; 074E ↑С(А)
@@ -366,6 +378,7 @@ shift_low_digit_in_place:
     ST.L [A1]                 ; 0753 ↑М(А)
     RET                       ; 0754 ВВ
 
+; Contract · ACC supplies the destination, B1 the source and B2 the first byte to copy.
 start_copy_with_exponent:
     ST A1                     ; 0755 ↑А
     ADD B1                    ; 0756 +В
@@ -377,6 +390,7 @@ start_copy_with_exponent:
 copy_digit_group:
     ADD [A0]                  ; 075B +(А)
 
+; Contract · Write one pair and advance both byte cursors.
 write_digit_and_advance:
     ST [A1]                   ; 075C ↑(А)
     ADD A0                    ; 075D +А
@@ -388,13 +402,16 @@ write_digit_and_advance:
     BNW1 copy_digit_group     ; 0764 УП0
     RET                       ; 0766 ВВ
 
+; Contract · Adopt the saved exponent and copy from the second digit group.
 prepare_digit_group_copy:
-    CALL load_b3_into_b2      ; 0767 ПВ
+    CALL restore_saved_exponent ; 0767 ПВ
     ST A1                     ; 0769 ↑А
 
+; Contract · Begin the copy at offset eight in the digit area.
 copy_second_digit_group_bytes:
     ADDI $08                  ; 076A +С
 
+; Contract · Start the common digit copy at the source offset in ACC.
 select_digit_copy_source:
     ST A0                     ; 076C ↑А
     JMP copy_digit_group      ; 076D БП
@@ -409,6 +426,7 @@ compare_arithmetic_limit:
 scale_group_number:
     ST A2                     ; 0775 ↑А
 
+; Contract · Eight bytes separate successive groups. Scale the group index before lookup.
 scale_group_index_by_eight:
     ADD A2                    ; 0776 +А
     ADD A2                    ; 0777 +А
@@ -420,6 +438,7 @@ scale_group_index_by_eight:
     ST A2                     ; 077D ↑А
     RET                       ; 077E ВВ
 
+; Contract · Start both cursors at the same offset for an in-place digit shift.
 start_forward_nibble_shift:
     ST A0                     ; 077F ↑А
     ADD A0                    ; 0780 +А
@@ -432,6 +451,7 @@ shift_low_digit_forward:
     ADD A1                    ; 0786 +А
     ADDK.ST 1                 ; 0787 +К↑
 
+; Contract · Move each high digit into a low half and walk the group forwards.
 shift_high_digit_in_place:
     ADD.H [A0]                ; 0788 +С(А)
     ST.L [A1]                 ; 0789 ↑М(А)
@@ -443,6 +463,7 @@ shift_high_digit_in_place:
     ST.H [A1]                 ; 0791 ↑С(А)
     RET                       ; 0792 ВВ
 
+; Contract · Toggle the group-select bit before using the pair as the dividend.
 select_decimal_dividend:
     ADDK 3                    ; 0793 +К
     ST.H A1                   ; 0794 ↑СА
@@ -461,6 +482,7 @@ decimal_loop:
     ADDK.ST 1                 ; 079D +К↑
     BW1 .return_adjusted_quotient ; 079E УП1
     ADD A1                    ; 07A0 +А
+; A successful subtraction takes the loop at $07A2. On borrow, $07A5 restores the remainder.
     BCDSUB                    ; 07A1 ЦВЧ
     BW2 decimal_loop          ; 07A2 УП2
     ADD A1                    ; 07A4 +А
@@ -483,6 +505,7 @@ arithmetic_subtract_high_a1:
     ST A1                     ; 07B1 ↑А ?
     RET                       ; 07B2 ВВ ?
 
+; Contract · Start decimal subtraction at the saved offset in B3.
 divide_saved_digit_group:
     ADD B3                    ; 07B3 +В
     ST A0                     ; 07B4 ↑А
@@ -492,6 +515,7 @@ skip_zero_digit_pair:
     ADD A0                    ; 07B7 +А
     ADDK.ST 1                 ; 07B8 +К↑
 
+; Contract · Scan for the first digit that requires complement carry handling.
 find_complement_start:
     SUB [A0]                  ; 07B9 −(А)
     BNW1 .include_carry       ; 07BA УП0
@@ -514,15 +538,17 @@ find_complement_start:
     .byte $22, $C8, $C0, $64, $2C, $66, $2F, $67 ; 07CD unclassified
     .byte $C2                 ; 07D5 unclassified
 
+; Contract · Preserve the incoming mode in B4 before selecting a low-nibble action.
 save_digit_mode:
     ST B4                     ; 07D6 ↑В
 
-dispatch_by_a3_low:
+; Contract · The low nibble of A3 chooses the next arithmetic continuation.
+dispatch_arithmetic_mode:
     ADD.L A3                  ; 07D7 +МА
     DISPATCH $07              ; 07D8 ПК
     .byte lo(dispatch_decimal_continuation) ; 07DA dispatch offset
-    .byte lo(dispatch_to_page_00) ; 07DB dispatch offset
-    .byte lo(dispatch_to_page_02) ; 07DC dispatch offset
+    .byte lo(resume_increment_check) ; 07DB dispatch offset
+    .byte lo(resume_zero_sign_check) ; 07DC dispatch offset
     .byte $38                 ; 07DD unclassified
     .byte lo(return_decimal_result) ; 07DE dispatch offset
     .byte lo(return_decimal_result) ; 07DF possible offset for $07D8
@@ -534,14 +560,17 @@ dispatch_decimal_continuation:
     DISPATCH $00              ; 07E2 ПК
     .byte lo(decimal_dispatch_decimal_lookup) ; 07E4 dispatch offset
 
-dispatch_to_page_02:
+; Contract · Resume the page two sign check for a zero B4.
+resume_zero_sign_check:
     DISPATCH $02              ; 07E5 ПК
     .byte lo(clear_sign_if_b4_zero) ; 07E7 dispatch offset
 
-dispatch_to_page_00:
+; Contract · Resume the page zero check before incrementing the group.
+resume_increment_check:
     DISPATCH $00              ; 07E8 ПК
     .byte lo(test_b4_before_increment) ; 07EA dispatch offset
 
+; Contract · Set the upper control bits and clear the low mode digit before resetting the page.
 set_bits_c0_in_b0:
     ORI $C0                   ; 07EB ∨
     ST B0                     ; 07ED ↑В
@@ -658,7 +687,7 @@ check_digit_bound:
 
 ; Observed from $09C2. See a-double-sign-0.
 check_exponent_and_sign:
-    CALL compare_b2_with_40   ; 0861 ПВ
+    CALL check_zero_exponent  ; 0861 ПВ
     BW1 return_from_sign_check ; 0863 УП1
     ADD B2                    ; 0865 +В
     ANDI $80                  ; 0866 ∧
@@ -667,6 +696,7 @@ check_exponent_and_sign:
 add_80_into_b2:
     ADDI $80                  ; 086A +С
 
+; Contract · Preserve the signed exponent in B2 before selecting the first digit group.
 initialize_signed_unit:
     ST B2                     ; 086C ↑В
     PAGE                      ; 086D УСМ
@@ -676,6 +706,7 @@ initialize_signed_unit:
 return_from_sign_check:
     RET                       ; 0872 ВВ
 
+; Contract · Remove the sign bit while keeping all seven exponent bits.
 clear_exponent_sign:
     ADD B2                    ; 0873 +В
     ANDI magnitude_mask       ; 0874 ∧
@@ -701,17 +732,20 @@ route_group_fill:
     DISPATCH $07              ; 0882 ПК
     .byte lo(fill_digit_group) ; 0884 dispatch offset
 
-load_via_a0_into_b3:
+; Contract · Fetch the indexed byte into B3 for the group-fill path.
+fetch_group_fill_byte:
     ADD [A0]                  ; 0885 +(А)
     ST B3                     ; 0886 ↑В
     JMP route_group_fill      ; 0887 БП
 
-load_1_into_b4:
+; Contract · Set B4 to one from zero ACC before the page seven continuation.
+select_first_fill_mode:
     ADDK 1                    ; 0889 +К
     ST B4                     ; 088A ↑В
     DISPATCH $07              ; 088B ПК
-    .byte lo(dispatch_by_a3_low) ; 088D dispatch offset
+    .byte lo(dispatch_arithmetic_mode) ; 088D dispatch offset
 
+; Contract · Finish the digit group copy before selecting the next arithmetic action.
 copy_digits_and_dispatch:
     CALL prepare_digit_group_copy ; 088E ПВ
     DISPATCH $00              ; 0890 ПК
@@ -748,7 +782,8 @@ clear_and_test_divisor:
     DISPATCH $06              ; 08A8 ПК
     .byte lo(subtract_then_prepare_short) ; 08AA dispatch offset
 
-mask_b2_with_7f:
+; Contract · Strip the sign from B2 and apply the B4 exponent adjustment.
+adjust_unsigned_exponent:
     ADD B2                    ; 08AB +В
     ANDI magnitude_mask       ; 08AC ∧
     ADD B4                    ; 08AE +В
@@ -827,6 +862,7 @@ adjust_digit_index:
 
 ; Scale the group index, clear a digit group, then back up A0 by A2.H.
 ; A0 is the adjusted destination on return. See catalog-dryer.
+; Contract · Scale the group selector before aligning and clearing the chosen digits.
 clear_and_align_digit_group:
     CALL scale_group_number   ; 08F5 ПВ
     CALL select_first_digit_group ; 08F7 ПВ
@@ -839,6 +875,7 @@ clear_and_align_digit_group:
 ; Focus · Digit count · Track the remaining digits through the arithmetic loop.
 .org $0900
 
+; Contract · Compare the mode digit with two before entering the overlapping $0950 path.
 arithmetic_add_low_a3:
     ADD.L A3                  ; 0900 +МА
     SUBK 2                    ; 0901 −К
@@ -851,7 +888,7 @@ arithmetic_add_low_a3:
     ADD.L A2                  ; 0909 +МА
     ADDI $08                  ; 090A +С
     BNW1 .fill_remaining_digits ; 090C УП0
-    CALL arithmetic_store_low_via_a0 ; 090E ПВ
+    CALL store_low_digit_and_step ; 090E ПВ
     RET                       ; 0910 ВВ
 
 .fill_remaining_digits:
@@ -926,6 +963,7 @@ branch_0950:
     JMP remaining_digit_count ; 0952 БП ?
     .byte $69                 ; 0954 unclassified
 
+; Contract · Align the group before examining the low rounding digit.
 check_rounding_digit:
     CALL clear_and_align_digit_group ; 0955 ПВ
     ADD.L A2                  ; 0957 +МА
@@ -943,13 +981,15 @@ check_rounding_digit:
     ADDI $0B                  ; 0966 +С
     BW1 round_leading_digit   ; 0968 УП1
 
-arithmetic_store_low_via_a0:
+; Contract · Update only the low digit at A0 before stepping the digit group.
+store_low_digit_and_step:
     ST.L [A0]                 ; 096A ↑М(А)
 
 advance_digit_fill:
     CALL step_digit_group     ; 096B ПВ
     RET                       ; 096D ВВ
 
+; Contract · Read the high digit and add seven before testing the remaining digits.
 round_leading_digit:
     ADD.H [A0]                ; 096E +С(А)
     ADDI $07                  ; 096F +С
@@ -968,10 +1008,11 @@ route_group_clear:
     DISPATCH $08              ; 097C ПК ?
     .byte $C7                 ; 097E unclassified
 
+; Contract · Preserve the input in B0 and reset the page before checking for decimal zero.
 save_b0_and_reset_page:
     ST B0                     ; 097F ↑В
     PAGE                      ; 0980 УСМ
-    CALL compare_b2_with_40   ; 0981 ПВ
+    CALL check_zero_exponent  ; 0981 ПВ
     BNW1 .begin_adjust_digit_index ; 0983 УП0
     CALL initialize_signed_unit ; 0985 ПВ
     RET                       ; 0987 ВВ
@@ -988,7 +1029,8 @@ save_b0_and_reset_page:
     CALL round_leading_digit  ; 0992 ПВ
     RET                       ; 0994 ВВ
 
-compare_b2_with_40:
+; Contract · Only the zero exponent code $40 reaches the leading digit check.
+check_zero_exponent:
     ADD B2                    ; 0995 +В
     XORI $40                  ; 0996 ДС
     BNW1 .done                ; 0998 УП0
@@ -998,6 +1040,7 @@ compare_b2_with_40:
 .done:
     RET                       ; 099E ВВ
 
+; Contract · Scale the arithmetic limit to select a digit group.
 read_arithmetic_limit:
     ADD [arithmetic_limit]    ; 099F +Я
     CALL scale_group_number   ; 09A1 ПВ
@@ -1008,6 +1051,7 @@ read_arithmetic_limit:
     .byte $93, $20, $04, $2D, $B0, $30, $07, $D6 ; 09A8 unclassified
     .byte $23, $57, $31, $01, $4D, $3B ; 09B0 unclassified
 
+; Contract · Space and exclamation mark have separate control paths from ordinary digits.
 check_space_or_exclamation:
     ADD BF                    ; 09B6 +В
     XORI $20                  ; 09B7 ДС
@@ -1018,6 +1062,7 @@ check_space_or_exclamation:
 .done:
     RET                       ; 09BE ВВ
 
+; Contract · Subtract twelve modulo 256 from A6 for the page eight dispatch.
 dispatch_by_biased_a6:
     ADD A6                    ; 09BF +А
     ADDI $F4                  ; 09C0 +С
@@ -1034,7 +1079,8 @@ initialize_long_digits:
     ST B3                     ; 09CC ↑В
     RET                       ; 09CD ВВ
 
-test_a3_low_against_04:
+; Contract · A mode digit of four returns without the following page seven dispatch.
+check_mode_four:
     ADD.L A3                  ; 09CE +МА
     XORI $04                  ; 09CF ДС
     BW1 .done                 ; 09D1 УП1
@@ -1046,13 +1092,15 @@ test_a3_low_against_04:
     .byte $00, $D1, $07, $25, $22, $40, $C2, $2F ; 09D7 unclassified
     .byte $A8                 ; 09DF unclassified
 
-load_b2_into_a2:
+; Contract · Save the active exponent in A2 and restore page zero.
+save_active_exponent:
     ADD B2                    ; 09E0 +В
     ST A2                     ; 09E1 ↑А
     PAGE                      ; 09E2 УСМ
     RET                       ; 09E3 ВВ
 
-load_b3_into_b2:
+; Contract · Adopt the saved exponent in B3 and restore page zero.
+restore_saved_exponent:
     ADD B3                    ; 09E4 +В
     ST B2                     ; 09E5 ↑В
     PAGE                      ; 09E6 УСМ
@@ -1060,6 +1108,7 @@ load_b3_into_b2:
     .byte $27, $C0, $23, $09, $29, $15, $5B, $3B ; 09E8 unclassified
     .byte $38                 ; 09F0 unclassified
 
+; Contract · Keep the character in B0 and check for device six before emission.
 route_character_to_device:
     ST B0                     ; 09F1 ↑В
     ADD [device_code]         ; 09F2 +Я

@@ -578,5 +578,8 @@ firmware-grammar: firmware-report trainer-report
 .PHONY: firmware-grammar firmware-layouts firmware-semantic
 firmware-layouts: firmware-grammar
 	$(PYTHON) -m tools.interpreters --layouts
-firmware-semantic: firmware-layouts
+.PHONY: firmware-numerics
+firmware-numerics: firmware-layouts
+	$(PYTHON) -m tools.numerics
+firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic

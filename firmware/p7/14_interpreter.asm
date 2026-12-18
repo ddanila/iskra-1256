@@ -413,7 +413,7 @@ execute_division:
     JMP dispatch_arithmetic_result ; 15A8 БП
 
 interpreter_decimal_store_a0:
-    CALL decimal_store_a0     ; 15AA ПВ
+    CALL select_other_digits ; 15AA ПВ
     JMP dispatch_arithmetic_result ; 15AC БП
 
 ; Dispatch $1590 index $07
@@ -433,7 +433,7 @@ run_digit_selector:
 
 ; Dispatch $3B96 index $05
 swap_decimal_result:
-    CALL decimal_exchange_decimal_bytes ; 15BA ПВ
+    CALL exchange_division_operands ; 15BA ПВ
     JMP dispatch_arithmetic_result ; 15BC БП
 
 ; Dispatch $3B96 index $06

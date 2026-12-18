@@ -17,7 +17,7 @@ read_program_image:
     XORI $1C                  ; 3F0C ДС
     BNW1 read_load_parameters ; 3F0E УП0
     CALL test_a3_high         ; 3F10 ПВ
-    CALL store_adjusted_bc_in_a7 ; 3F12 ПВ
+    CALL retreat_cursor_by_record ; 3F12 ПВ
     ADDK 1                    ; 3F14 +К
     BNW1 resume_at_workspace_offset ; 3F15 УП0
     CALL restore_media_workspace ; 3F17 ПВ ?

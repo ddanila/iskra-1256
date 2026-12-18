@@ -1245,7 +1245,7 @@ read_pair_and_control:
 advance_and_check_exponent:
     CALL advance_stack_pointer ; 3779 ПВ
     BANK                      ; 377B УСП
-    CALL compare_b2_with_40   ; 377C ПВ
+    CALL check_zero_exponent  ; 377C ПВ
     BW1 read_pair_and_control ; 377E УП1
     ADDI $29                  ; 3780 +С
     JMP repeat_push_byte      ; 3782 БП
@@ -2015,7 +2015,7 @@ restore_precision:
     CALL invert_sign_mask     ; 3A80 ПВ
     BW1 .restore_execution_b2 ; 3A82 УП1
     BANK                      ; 3A84 УСП
-    CALL compare_b2_with_40   ; 3A85 ПВ
+    CALL check_zero_exponent  ; 3A85 ПВ
     BW1 .restore_execution_b2 ; 3A87 УП1
     CALL report_and_clear_result ; 3A89 ПВ
     CALL copy_to_decimal_workspace ; 3A8B ПВ

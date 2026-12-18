@@ -152,13 +152,13 @@ keyboard_status:
 
 scan_input_operand:
     CALL previous_program_byte ; 188C ПВ
-    CALL compare_a5_with_33   ; 188E ПВ
+    CALL test_marker_33       ; 188E ПВ
     BNW1 .compare_a5_with_2f  ; 1890 УП0
     CALL save_target_a0       ; 1892 ПВ ?
     JMP .read_index_and_restore ; 1894 БП ?
 
 .compare_a5_with_2f:
-    CALL compare_a5_with_2f   ; 1896 ПВ
+    CALL test_marker_2f       ; 1896 ПВ
     BNW1 .read_index          ; 1898 УП0
     CALL decode_string_index  ; 189A ПВ
     JMP .read_index_and_restore ; 189C БП
@@ -215,13 +215,13 @@ scan_input_operand:
     BW2 abort_byte_operand_range ; 18CB УП2 ?
     ADD BE                    ; 18CD +В ?
     ST [A2]                   ; 18CE ↑(А) ?
-    CALL load_be_into_a1      ; 18CF ПВ ?
+    CALL prepare_program_store ; 18CF ПВ ?
     JMP set_input_mode        ; 18D1 БП ?
 
 .compare_input_limit:
     SUB B2                    ; 18D3 −В
     BW2 .prepare_carry        ; 18D4 УП2
-    CALL load_be_into_a1      ; 18D6 ПВ
+    CALL prepare_program_store ; 18D6 ПВ
 
 .load_1_into_b5:
     CALL load_1_into_b5       ; 18D8 ПВ
@@ -244,7 +244,7 @@ scan_input_operand:
     ADDI $56                  ; 18EB +С ?
     ST A2                     ; 18ED ↑А ?
     CALL load_long_digit_pair ; 18EE ПВ ?
-    CALL copy_b3_and_reset_index_into_bf ; 18F0 ПВ ?
+    CALL prepare_copy_and_reset_index ; 18F0 ПВ ?
     JMP .load_1_into_b5       ; 18F2 БП ?
 
 .retreat_and_retry:

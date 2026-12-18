@@ -805,7 +805,7 @@ finish_translation_test:
     RET                       ; 135A ВВ
 
 resume_compare_b2_with_40:
-    CALL compare_b2_with_40   ; 135B ПВ
+    CALL check_zero_exponent  ; 135B ПВ
     BW1 .check_leading_field  ; 135D УП1
     ADD A0                    ; 135F +А
     ANDI $40                  ; 1360 ∧

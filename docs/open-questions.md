@@ -152,3 +152,6 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 |---|---|
 | П7 $A2 after the print delimiter | Compare the final writer and subsequent reader with another line appended and with different print arguments. |
 | Trainer workspace option at $2597 | Vary the grammar page and track the masked result through the next workspace consumer. |
+| П7 exponent −64 and negative zero | Obtain valid stored bytes through native operations. The trainer's signed zero cannot be assumed on П7. |
+| Shared math selector sequences | Separate normalization and argument reduction from approximation steps before assigning coefficient or convergence roles. |
+| 9 cubed | Trace how the trainer bypasses the packed selectors that П7 reads 152 times. |

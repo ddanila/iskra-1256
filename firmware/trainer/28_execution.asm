@@ -1493,7 +1493,7 @@ compare_pointer_3_low_with_01:
 ; Contract · Compare B2 with the zero marker $40 across banks.
 check_zero_exponent_code:
     BANK                      ; 2E6C УСП
-    CALL compare_b2_with_40   ; 2E6D ПВ
+    CALL check_zero_exponent  ; 2E6D ПВ
     RET                       ; 2E6F ВВ
 
 read_pair_backwards_with_71:

@@ -11,6 +11,7 @@ reset_line:
     .byte $00                 ; 0102 unclassified
 ; Two selectors per byte. B5 = 0 begins here. Compare П7 $3900, with a different middle segment.
 math_selectors:
+; SQRT starts here for 2 and 9. The next 61 selector reads follow the same slots as П7.
     .nibbles "697F0BE0E7937B17" ; 0103 packed selectors
     .nibbles "090A187467A28DEA" ; 010B packed selectors
     .byte $6B, $3C            ; 0113 lookup via $01F5
@@ -360,13 +361,14 @@ dispatch_to_page_05:
 .org $0300
 
 runtime_set_bits_08_in_a1:
-    CALL set_bits_08_in_a1    ; 0300 ПВ
+    CALL select_second_group  ; 0300 ПВ
 
 ; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
 ; A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
 multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
     CALL inspect_leading_digit ; 0304 ПВ
+; Combine operand exponents, allowing one extra digit before normalization.
     ADD B3                    ; 0306 +В
     ADD B2                    ; 0307 +В
     ADDK.ST 1                 ; 0308 +К↑
@@ -414,10 +416,11 @@ combine_sign_and_exponent:
 divide_decimal_operands:
     CALL mask_b3_with_80      ; 0334 ПВ
     ADD B2                    ; 0336 +В
+; Quotient exponent = dividend exponent minus divisor exponent before normalization.
     SUB B3                    ; 0337 −В
     ST B2                     ; 0338 ↑В
     DISPATCH $06              ; 0339 ПК
-    .byte lo(dispatch_to_page_08) ; 033B dispatch offset
+    .byte lo(dispatch_divisor_check) ; 033B dispatch offset
 
 ; Dispatch $0854 index $05
 prepare_sign_and_digit_index:
@@ -469,7 +472,7 @@ extract_and_check_sign:
 
 route_digit_setup:
     DISPATCH $08              ; 036D ПК
-    .byte lo(load_1_into_b4)  ; 036F dispatch offset
+    .byte lo(select_first_fill_mode) ; 036F dispatch offset
 
 ; Dispatch $0232 index $08
 initialize_decimal_pair:
@@ -594,7 +597,7 @@ dispatch_aligned_digits:
 compare_decimal_groups:
     SUB B4                    ; 03E3 −В
     BW2 .subtract_groups      ; 03E4 УП2
-    CALL set_bits_08_in_a1    ; 03E6 ПВ
+    CALL select_second_group  ; 03E6 ПВ
 
 .subtract_groups:
     ORI $08                   ; 03E8 ∨
@@ -902,7 +905,7 @@ load_a0_into_b0:
 
 route_digit_fetch:
     DISPATCH $08              ; 05AA ПК
-    .byte lo(load_via_a0_into_b3) ; 05AC dispatch offset
+    .byte lo(fetch_group_fill_byte) ; 05AC dispatch offset
 
 test_counter_parity:
     ADD [arithmetic_counter]  ; 05AD +Я

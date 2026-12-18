@@ -1332,7 +1332,7 @@ check_exponent_output:
 
 .mask_token_bits:
     BANK                      ; 2E9B УСП
-    CALL mask_a2_with_f8      ; 2E9C ПВ
+    CALL find_group_base ; 2E9C ПВ
 
 ; Contract · Append the upper digit before processing the lower digit.
 append_upper_digit:
@@ -1647,7 +1647,7 @@ prepare_long_group_across_banks:
     CALL initialize_long_group ; 2FCB ПВ ?
 
 .repeat:
-    CALL begin_load_08_into_bf ; 2FCD ПВ ?
+    CALL start_eight_byte_transfer ; 2FCD ПВ ?
     ADD BD                    ; 2FCF +В ?
     ST B4                     ; 2FD0 ↑В ?
     JMP .repeat               ; 2FD1 БП ?
