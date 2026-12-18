@@ -108,8 +108,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 96 | Grammar fields | П7 $2E07 and trainer $1700–1FFF | Paired programs narrow down specific spelling and selector ranges | Complete record boundaries and transition meanings | Change one token while holding the surrounding program fixed |
 | 97 | Function error 28 | П7 $13D5 | Negative square root reaches $3AF7 with ACC zero on the call | Conditions for the other call at $1AC8 | Capture that incoming edge with a stock calculation |
 | 98 | Arithmetic columns | П7 $3D00 and trainer $0500 | 29 short and 11 long columns. The final three match ln(10), π and π/2 | Scale and signs of other columns, including the final D in column $41 | Vary arguments across quadrants and trace the normalization after each copy |
-| 99 | Trainer negative powers | $3A9D | Ten [replay differences](trainer-coverage.md) after XORI. FORTRAN 0**(-1) changes visible output | W2 after logic | Compare a trainer printout and the ALU flag circuit |
+| 99 | Trainer negative powers | $3A9D | Ten [replay differences](trainer-coverage.md) after XORI. FORTRAN 0**(-1) changes visible output | W2 after logic | [Settled carry predicts zero](w2.md). Verify D10 timing and overrides on literal XOR |
 | 100 | Trainer coverage | П10 + П9 | 1,758 bytes unseen and eight candidate entries unvisited | Unreached code, tables, overlap or padding | Vary the witnesses in gaps.md and inspect remaining table readers |
+| 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Diagnostic meanings and why the cutoff changes at −9 | Trace normalized operands at $0800 and locate a trainer error table |
 
 ## One capture that would settle several rows
 

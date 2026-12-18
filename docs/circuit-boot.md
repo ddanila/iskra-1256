@@ -61,7 +61,7 @@ top, terminal traffic and all screen cells at every display write. Edge
 counts have no instruction-level equivalent. Initial W latches remain
 unknown for 1 and 9 retirements, respectively. RAM page is unknown for 2
 and 86. The tool pins those prefixes. Logical operations leave W2
-unspecified (3.030.002 ТО, appendix §1.7). The trainer has 111 different
+unspecified (3.030.002 ТО, appendix §1.6). The trainer has 111 different
 samples in those intervals. A branch consuming that value fails the test.
 
 The manual ties W1 to Ответ ВВ (§1.9). At 1854 П7 selects absent device

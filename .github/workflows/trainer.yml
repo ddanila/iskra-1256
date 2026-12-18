@@ -19,13 +19,20 @@ jobs:
       - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
       - run: make trainer-test assembler
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
+      - run: python3 -m unittest discover -s tests -p test_w2.py
       - run: make trainer-diff CIRCUIT_JOBS=2
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog
+          make logic-flags power-test CIRCUIT_JOBS=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: trainer-evidence
           path: |
+            build/w2/*.json
             build/trainer-coverage/*.json
             build/circuit/library/trainer-*.txt

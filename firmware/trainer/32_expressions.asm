@@ -1505,7 +1505,7 @@ decode_low_operator_digit:
     .byte lo(dispatch_to_page_3c) ; 39AD dispatch offset
     .byte $5B                 ; 39AE unclassified
     .byte lo(reset_and_pop_pointer) ; 39AF dispatch offset
-    .byte lo(divide_and_check_remaining) ; 39B0 dispatch offset
+    .byte lo(route_integer_power) ; 39B0 dispatch offset
     .byte lo(reset_expression_control) ; 39B1 dispatch offset
     .byte lo(route_expression_test) ; 39B2 dispatch offset
     .byte $CF                 ; 39B3 unclassified
@@ -1663,42 +1663,47 @@ reset_and_pop_pointer:
     JMP dispatch_expression_state ; 3A91 БП
 
 ; Dispatch $39A4 index $0A
-divide_and_check_remaining:
+; Integer exponent path, see docs/w2.md
+; After $38FA, B3 bit 7 carries the exponent sign. $38 is $80 in
+; FORTRAN and zero in ALGOL here. $44 bit 4 selects the real path.
+; Resume the expression dispatcher after selecting the result mode
+; in $3D or preparing a zero result at $08C7.
+route_integer_power:
     CALL divide_path          ; 3A93 ПВ
     ADD [expression_bit_four] ; 3A95 +Я
     SUBK 1                    ; 3A97 −К
-    BW2 .addi_0e              ; 3A98 УП2
-; A negative integer exponent reaches this test in both languages.
-; W2 after XORI is unspecified in §1.7. The fast model falls through.
-; The edge model branches to $3AAE, changing FORTRAN 0**(-1).
+    BW2 .report_digit_limit   ; 3A98 УП2
+; With settled carry, XORI $80 sets W2 exactly when B3 bit 7 is set.
+; Manual §1.6 leaves W2 unspecified. The fast core always falls through.
     ADD B3                    ; 3A9A +В
     XORI $80                  ; 3A9B ДС
-    BW2 .check_power_mode     ; 3A9D УП2
+    BW2 .check_negative_exponent ; 3A9D УП2
     ADD [control_flags]       ; 3A9F +Я
     ANDI $10                  ; 3AA1 ∧
 
-.store_bit_four:
+.store_power_mode:
     ST [expression_bit_four]  ; 3AA3 ↑Я
     BANK                      ; 3AA5 УСП
     CALL select_page_and_mask_exponent ; 3AA6 ПВ
     JMP dispatch_expression_state ; 3AA8 БП
 
-.addi_0e:
+.report_digit_limit:
     ADDI $0E                  ; 3AAA +С
     JMP invoke_check_digit_bound ; 3AAC БП
 
-.check_power_mode:
+.check_negative_exponent:
     ADD [expression_mode]     ; 3AAE +Я ?
     SUBK 1                    ; 3AB0 −К ?
-    BW2 .call                 ; 3AB1 УП2 ?
+    BW2 .check_fortran_base   ; 3AB1 УП2 ?
 
-.addi_10:
+.use_real_result:
     ADDI $10                  ; 3AB3 +С ?
-    JMP .store_bit_four       ; 3AB5 БП ?
+    JMP .store_power_mode     ; 3AB5 БП ?
 
-.call:
+.check_fortran_base:
     CALL test_control_bit_four ; 3AB7 ПВ ?
-    BNW1 .addi_10             ; 3AB9 УП0 ?
+    BNW1 .use_real_result     ; 3AB9 УП0 ?
+; FORTRAN with bit 4 clear bypasses the reciprocal, even for ±1 and 0.
     BANK                      ; 3ABB УСП ?
     CALL select_page_and_clear_digits ; 3ABC ПВ ?
     JMP dispatch_expression_state ; 3ABE БП ?

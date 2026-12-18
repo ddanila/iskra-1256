@@ -33,7 +33,13 @@ static void mix(uint64_t value) {
   value=(value^(value>>27))*UINT64_C(0x94d049bb133111eb);
   digest=(digest^value^(value>>31))*1099511628211ULL;
 }
+#ifdef W2_RESEARCH
+#include "w2.h"
+#endif
 static void memory_event(bool write,unsigned address,unsigned value,unsigned mask) {
+#ifdef W2_RESEARCH
+  if(address<256) cells[address]=(cells[address]&~mask)|(value&mask);
+#endif
   mix(address | (uint64_t)(value&mask)<<16 | (uint64_t)mask<<24 | (uint64_t)write<<32);
   if(detail && retired+1>=detail)
     printf("%c %u %04x %02x %02x\n",write?'w':'r',retired+1,address,value&mask,mask);
@@ -114,6 +120,12 @@ static void run(unsigned kib) {
   uint64_t last=0;
   while(retired<limit) {
     unsigned pc=m.pc;
+#ifdef W2_RESEARCH
+    if(rule==5 && writer!=0xffff && rom[pc]==I_BW2) {
+      printf("L %04x %04x unknown\n",writer,pc);
+      exit(3);
+    }
+#endif
     if(stopping && m.keys.armed) {press(&m.keys,0x4e); stopping=false;}
     bool quiet=rally && !stopping && !until_stop && interrupt_idle(&m,active);
     iskra_functional_result result=quiet ? ISKRA_F_WAIT : iskra_functional_step(&m);
@@ -137,6 +149,9 @@ static void run(unsigned kib) {
       printf("S %u %04x %02x %s\n",retired,pc,pc<16384 ? rom[pc] : 0,why);
       return;
     }
+#ifdef W2_RESEARCH
+    m.w2=watch(pc,m.pc,m.acc,1+m.w1,1+m.w2)==2;
+#endif
     record(pc,m.pc,m.acc,m.sp,m.bank>>13,m.input,m.output,&m.keys,1+m.w1,1+m.w2,m.page);
   }
 }
@@ -222,6 +237,18 @@ static void run(unsigned kib) {
         polled=!k->request;
       }
     }
+#ifdef W2_RESEARCH
+    if(rom[pc]>=I_XOR && rom[pc]<=I_OR) {
+      if(s->sampled) {
+        sampled=s->sample.c8_n;
+        sample_tick=ticks;
+      }
+      if(ev&ISKRA_EV_WRITE) {
+        latched=s->regs.w2;
+        latch_tick=ticks;
+      }
+    }
+#endif
     if(ev&ISKRA_EV_ANSWER) {
       iskra_memory_request r=s->memory.request;
       iskra_word data=r.write ? r.data : s->memory.response;
@@ -236,6 +263,10 @@ static void run(unsigned kib) {
     }
     if(ev&ISKRA_EV_RETIRE) {
       if(s->regs.rgcm.known!=255) {printf("S %u %04x unknown_acc\n",retired,pc); return;}
+#ifdef W2_RESEARCH
+      s->regs.w2=(iskra_level)watch(pc,iskra_machine_observe(&m).address,
+          255-s->regs.rgcm.value,s->regs.w1,s->regs.w2);
+#endif
       record(pc,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->seq.sp,
              s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value);
       /* A guard can stop the next fetch before EV_CAPTURE. */
@@ -257,6 +288,11 @@ int main(int argc,char **argv) {
     if(tape.length>sizeof medium || tape.length%256 || fread(medium,1,tape.length,stdin)!=tape.length) return 2;
     tape.data=medium;
   }
+#ifdef W2_RESEARCH
+  if(getenv("W2_RULE")) rule=atoi(getenv("W2_RULE"));
+  if(rule < -1 || rule>5) return 2;
+  verbose_power=getenv("W2_POWER")!=NULL;
+#endif
   collect=getenv("ISKRA_SITES")!=NULL;
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);

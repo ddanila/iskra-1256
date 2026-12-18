@@ -89,12 +89,14 @@ Raw disagreement traces stay under `build/circuit/library/trainer-*.txt`.
 
 ## Open discrepancy at $3A9D
 
+See [the power and W2 investigation](w2.md) for the extended grid and circuit evidence.
+
 594 sessions match the circuit replay checks. Ten negative-exponent tests
 first diverge at [BW2 after XORI $80](../firmware/trainer/32_expressions.asm).
 The fast core continues at $3A9F and the edge model branches to $3AAE.
 Nine end with identical screen text. FORTRAN `0**(-1)` reports
 `!0115 ERROR` on the fast core and prints `0.0` followed by `!0017 STOP`
-on the edge model. Section 1.7 leaves W2 unspecified after logical operations.
+on the edge model. Section 1.6 leaves W2 unspecified after logical operations.
 The comparison checks the affected cases and first divergent transfer,
 and rejects new differences. Neither engine has been changed to force
 agreement. Hardware evidence for the flag or a real trainer run of this

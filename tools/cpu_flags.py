@@ -136,7 +136,7 @@ def trial(name, flags):
                 effect = rule(events[0].value)[1]
                 if effect != "hold":
                     source = effect
-            # 21 is the AND literal at 02C9. W2 is unspecified (§1.7).
+            # 21 is the AND literal at 02C9. W2 is unspecified (§1.6).
             assert set(r["flags"]) == {"w2"} and r["flags"]["w2"]["first"] == "02cb"
     with log.open() as f:
         for record in csv.DictReader(f):
