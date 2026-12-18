@@ -211,6 +211,7 @@ static void run(unsigned kib) {
   }
   iskra_state *s=&m.state;
   iskra_keyboard *k=&s->keyboard;
+  (void)seeds; /* This replay uses only the zero-filled power state. */
   fill(&s->ram,1); fill(&s->expansion,1);
   unsigned pc=entry,last=0,live=0;
   bool polled=false;
