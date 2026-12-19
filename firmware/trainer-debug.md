@@ -177,7 +177,7 @@ COMMENT A;A:=1;
 END
 ```
 
-[read_comment_end](trainer/32_expressions.asm#L1149) receives pointer
+[read_comment_end](trainer/32_expressions.asm#L1155) receives pointer
 two just after $8E. The records in this example are laid out as follows.
 
 | Address | Bytes | Read as |

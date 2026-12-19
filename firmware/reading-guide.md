@@ -202,7 +202,7 @@ $158A with A4 at $159B before interpreting the error at $15CA.
 
 ### Editor, token lookup and diagnostics
 
-The last token offset in [the directory](trainer/0a_tables.asm#L308)
+The last token offset in [the directory](trainer/0a_tables.asm#L313)
 belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
 opposite bank, reads through a pointer and returns at $0BFF. That four-byte
 tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L309)

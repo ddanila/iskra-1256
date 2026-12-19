@@ -14,7 +14,8 @@ The [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
 distinguishes instruction, operand and table reads. Count the union
 to measure byte coverage. A change to a previously seen role can
 leave that total unchanged. Compare П7 $37C9 with trainer $0808 and
-$0950. Each gained a second use.
+$0950. Each gained a second use. At trainer $0B01 the TABLE
+instruction can even read its own opcode as a character.
 
 A retirement proves that this emulator completed the instruction. We infer
 the second byte from the instruction width, wrapping within its 256-byte
@@ -213,8 +214,9 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-Only the PR token still lacks a complete lookup. The native batch
-probe checks the retirement total for each session against the audit.
+The [empty name](#how-the-trainer-prints-pr) provides a complete PR
+lookup. The native batch probe checks the retirement total for each
+session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
 
@@ -262,43 +264,70 @@ from the original controller.
 A П7 save is a format control. No verified trainer recording is available
 here, so an exhausted valid trainer file remains untested.
 
-### PR remains open
+### How the trainer prints PR
 
-Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
-was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in every complete lookup. Contact $63
-alone reaches that expansion from $2188. Contact $DF means shifted
-$5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
-contains $DF. Contact $20 maps to $5F on both planes.
+Open **Trainer dictionary** in the [trainer map](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0B94#machine-code).
+Choose **$DF · PR** and **Replay token-tail-pr**. The final screen
+ends in `FUNCTION )` and `!0003 RUN`. PR scrolled past much earlier.
 
-The native search tried 100,000 distinct inputs from reset with 4 KiB.
-It covered all singles and ordered pairs on both planes, then mutated
-FORTRAN, ALGOL, editing, printer, listing and diagnostic sequences with
-seed 1256. Of these, 89,561 reached idle and 10,439 reached the
-200,000-instruction cap. No trace selected $DF or read either slot.
-The last five batches of 10,000 added no caller/input or dictionary
-events, so the search stopped there. Longer runs remain possible.
+The [input](../tools/token_tail.py) passes a bare parameterless F
+and then an unassigned A. After the class mismatch, the [name scan](../firmware/trainer-links.md#a-missing-name-prints-pr)
+starts at the end of the name. The equality test comes after a read
+and an advance. Only a full 16-bit wrap brings the cursor back.
+The firmware treats a byte of an address as the token $DF.
 
-The encoded output path needs $DF at $0CAE. The diagnostic path would
-need $22 at $0D89 before the $BD bias. The variable BF inputs observed
-in this search were $03–07 at $0F9F, $09 at $0FBD and $10–11 at $1611.
-Next, trace writes to BF and the stored editor byte feeding $2188
-during line replacement and recall. Check whether a high bit can
-survive on $5F. The expansion gate at $0CAE accepts bytes from $D0 up.
+| Step from power on | Event in token-tail-pr |
+|---|---|
+| 91,138 | $223F stores $DF at $0E1E during translation. |
+| 264,041 | $2A7A branches to $2A7F. |
+| 705,581 | The name scan reads $DF at $0E1E. |
+| 705,589 | $2188 enters the encoded character routine at $0CAE. |
+| 705,597 | $0B71 reads length $02 at $0B94. |
+| 705,607 | $0BBB reads offset $9C at $0BDE. |
+| 705,619 and 705,690 | $0A07 reads $50 and $52 from $0A9C and $0A9D. |
+| 705,672 and 705,743 | Device five receives P and R. |
+| 8,797,054 | The full replay reaches the keyboard wait. |
 
-Reproduce with the fast C core from the repository root.
+The ` PROGRAM ` token $E0 starts at $0A9B and shares these letters.
+Contact $63 expands PROGRAM. Contact $DF means shifted $5F and
+produces ARRAY ($F3). Neither keyboard plane contains $DF. The
+earlier native search with seed 1256 and a 200,000-instruction cap
+missed this lookup. The diagnostic itself comes after that limit.
+
+**Beyond the directory.** Add a space after each PROCEDURE contact
+and put 28, 29 or 30 spaces after `REAL A;`. This changes the low
+address byte at $0E1E to $FD, $FE or $FF respectively. The gate at
+$0CAE accepts all three. The length reader adds $B5 modulo 256,
+the offset reader subtracts one. Both read on page $0B.
+
+| Replay | Length byte | Offset byte | Text starts at |
+|---|---|---|---|
+| **token-tail-fd** | $0BB2 → $23 | $0BFC → $31 | $0B31 |
+| **token-tail-fe** | $0BB3 → $EE | $0BFD → $01 | $0B01 |
+| **token-tail-ff** | $0BB4 → $46 | $0BFE → $30 | $0B30 |
+
+These slots are [instructions and operands](../firmware/trainer/0a_tables.asm).
+In **token-tail-fe** even the TABLE and RET at $0B01–02 supply
+character bytes. The last ordinary directory entry remains CALL
+at $FC. The audit checks the number of reads at $211C, the exit
+after the wrap and the actual table accesses. Static range checks
+in the reader do not add coverage.
+
+Reproduce from the repository root. The full audit checks the
+power-on streams. The two Python commands compare bus events in
+shorter windows and the related address-zero scans.
 
 ```sh
-make firmware-word-search TARGET=eof
-make firmware-word-search TARGET=pr
-make firmware-words
+make firmware-audit-verify RESTORED=1
 make firmware-dictionary
+python3 -m tools.token_tail
+python3 -m tools.argument_scans
 ```
 
-See `build/firmware-words/` for the two TAPE traces, media comparisons,
-PR controls and first inputs per observed event, and the complete
-`dictionary.md` and `dictionary.json`. Run the full audit below to
-verify the retained inputs independently.
+Open `build/firmware-words/dictionary.md` for the first complete
+lookup per entry. Use `make firmware-words` for the ordinary message
+controls and `make firmware-word-search TARGET=pr` or `TARGET=eof`
+to repeat the earlier keyboard searches.
 
 ## RECORD and automatic verification
 
@@ -404,6 +433,15 @@ against the prior hashes. Both 16 KiB images and their validity masks
 must be unchanged. Unseen regions also contain plausible
 static instructions, tables and text.
 
+Open `build/firmware-audit/<image>/listing.asm` after the audit.
+It uses the same reviewed starts and full role map as the stock
+disassembler in DAC. The audit assembles this listing again and
+compares instruction widths, bytes and validity flags with the
+source. Look for `executed + table` at $0B01, $0B02, $0BB2, $0BB4,
+$0BFC and $0BFD. The shared instruction bytes have both a retirement
+and a table witness. For example, $0BFD is a CALL. $0BFE is its
+operand and a table slot. Neither byte needs a separate data line.
+
 * At П7 $37C9 the branch at $37C8 owns the operand in
   catalog-manual-delimiter. Session p7-318 also uses that byte as a
   dispatch slot at $37BA. Preserve both observations. Intent is unknown.
@@ -448,8 +486,10 @@ Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
   **return-small** and **return-inferred** past 0104. The
   [reader checks](../tools/call-algorithms.mjs) predict the selected
   built-in, argument count, saved assignment and packed result reads.
-  Compare **nullary-number** with **nullary-group** before treating
-  a read at $00A9 as a numeric variable.
+  Compare **formal-inner** with **formal-evaluate** to see how
+  [the link in T](../firmware/trainer-links.md) changes. The
+  [additional predictions](../tools/link-algorithms.mjs) check both
+  type bits in an addition and the final header of a shared slot.
 * [COMMON](../firmware/trainer-storage.md) shows how an array element can
   overwrite another variable. In the [editor](../firmware/trainer-editor.md),
   compare the DELETE cursor sequence with the final text. Separate

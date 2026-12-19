@@ -193,6 +193,20 @@ For a different ordering question, select **chain-index** and
 different times. [The stack comparison](trainer-calls.md#when-is-a-destination-chosen)
 shows why the earlier destination survives.
 
+## Watch a link change
+
+At [$3C96](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3C96#machine-code)
+choose **inspect-inner** and **formal-evaluate**. Compare **Link in the
+formal**, then **Actual address**. Both parameter records start with
+the same link. Only one recording has already entered P when the
+link is replaced. [Follow the second DISPLAY](trainer-links.md#what-display-resumes-after-0102)
+to see why the result changes again.
+
+For a second example of storage reuse, align **common-pad** and
+**common-align** at **Second initializer**, **Indexed read** and
+**Header on readback**. Only one of the reads finds the original
+tag selected at **Name tag**.
+
 ## Follow a cassette field in both directions
 
 Select **String cassette round trip** or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).

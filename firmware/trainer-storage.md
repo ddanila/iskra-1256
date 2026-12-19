@@ -43,7 +43,7 @@ before it changes the program's result.
 
 The grammar reader at $1BDD fetches [the comma path](trainer/1a_shared_tables.asm#L387).
 In `COMMON X(2,2)` the workspace action at
-[$2CA5](trainer/28_execution.asm#L1178) runs with selectors **0, 4, 1, 4, 2, 3**.
+[$2CA5](trainer/28_execution.asm#L1181) runs with selectors **0, 4, 1, 4, 2, 3**.
 Each selection uses the low-byte offset at $2CA9 + selector on page $2C.
 
 | Selector | Entry | Effect |
@@ -96,7 +96,7 @@ In **alias-b**, [$2854](trainer/28_execution.asm#L78) advances $0106 by
 28 to $0122. The scan does **not** visit $2F1C. At $2E57 it reloads $0106.
 The pending records receive $0106 and $010D. X(2,1) also uses $010D.
 In **separate-b**, $011E + 28 gives $013A. The scan visits
-[$2F14](trainer/28_execution.asm#L1745) and saves that end. $2E57 now
+[$2F14](trainer/28_execution.asm#L1752) and saves that end. $2E57 now
 reloads $013A, keeping the pending records past all four slots of X.
 
 ## When the overwritten bytes are bounds
@@ -131,7 +131,8 @@ so $34C6 reports $44, octal 0104. **common-vector** and
 [Repeated initializers](trainer-declarations.md#a-header-lands-on-a-bound)
 show how the collision can involve only the last byte of a numeric
 record. The six-digit initializer loop and subsequent COMMON lookup
-use different strides.
+use different strides. [Compare the header after a second unit](trainer-links.md#a-separate-unit-moves-the-bounds)
+to see how the last tag read at $2E40 can affect a later numeric result.
 
 These runs establish the address collision. They leave the intended
 single-unit COMMON convention open. See [question 111](../docs/open-questions.md).
@@ -140,15 +141,15 @@ single-unit COMMON convention open. See [question 111](../docs/open-questions.md
 
 * **array-single** and **array-extra** give one or two initializers to
   `DIMENSION X(1)`. The first store succeeds in both. The second value
-  reaches [$33CD](trainer/32_expressions.asm#L427) with a zero 12-bit
+  reaches [$33CD](trainer/32_expressions.asm#L429) with a zero 12-bit
   count. $33D1 increments the pair to one, then $33D3 passes −4.
   The result is $41, octal 0101, with no second store.
 * **heading-fifteen** accepts fifteen formal names and calls the procedure.
   In **heading-sixteen**, $2C76 tests 15 + 1. Its low carry sets W1.
-  [$2C7E](trainer/28_execution.asm#L1142) reports position 1070 on the
+  [$2C7E](trainer/28_execution.asm#L1145) reports position 1070 on the
   closing parenthesis. The count remains 15.
 * **external-dimension** tries to dimension a name already declared
-  EXTERNAL. B7 = 9 takes $3080 to [$3048](trainer/28_execution.asm#L2031).
+  EXTERNAL. B7 = 9 takes $3080 to [$3048](trainer/28_execution.asm#L2042).
   That first increment adds one to the **value-unknown** path, so the
   diagnostic changes from 0051 to 0052. **external-call** and
   **external-unresolved** show two routes to 0074, naming F and P.

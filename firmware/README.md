@@ -117,7 +117,9 @@ six-letter LABEL parameter with a six-letter actual argument.
 checks and return value. [Follow the next read](trainer-calls.md)
 to see how DISPLAY resumes execution after 0104. Compare a bare function
 name with a parenthesized call, and watch two assignments select their
-destinations before either write.
+destinations before either write. [Trace the link in a formal](trainer-links.md)
+to see why the trainer sometimes reads a block header as a number
+and how an empty diagnostic name makes it print PR.
 
 [Compare packed scales](trainer-scales.md)
 across both images, including the carry that changes the result of a

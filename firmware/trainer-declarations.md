@@ -68,7 +68,7 @@ $00B8 reads as follows at the start of RUN.
 | $00BA | C2 02 | Repetition marker and binary count |
 | $00BC | 8D 33 2E | Number marker and the text `3.` |
 
-The [class C handler](trainer/32_expressions.asm#L1484) reads $02 from
+The [class C handler](trainer/32_expressions.asm#L1490) reads $02 from
 $00BB, stores it at $48, advances pointer two and pushes $17. The stack
 priority at $3917 is one. When the marker is popped, $39B7 subtracts the
 $10 base from the selector and reads slot seven at $39C0. This enters
@@ -79,7 +79,7 @@ $10 base from the selector and reads slot seven at $39C0. This enters
 | 152,128 | Enter $3C73 with two slots and two copies left. |
 | 152,179 | Start the four bytes `30 00 00 00` at $0102. |
 | 152,233 | Decrement $48 to one. The second subtraction does not borrow. |
-| 152,237 | [Advance one record](trainer/3d_translator.asm#L716) and reduce the slot count to one. |
+| 152,237 | [Advance one record](trainer/3d_translator.asm#L721) and reduce the slot count to one. |
 | 152,271 | Enter $3C73 again with pointer seven at $0106. |
 | 152,379 | Zero minus one borrows. Discard one stack byte and compare priorities again. |
 
@@ -91,7 +91,7 @@ second $C2 supplies three copies of −1 after the two threes.
 $0108 and $010F. **repeat-limit** writes all 219 records from $010A
 through the header at $0475.
 
-Compare the two counters in [the space test](trainer/32_expressions.asm#L427).
+Compare the two counters in [the space test](trainer/32_expressions.asm#L429).
 
 * **repeat-long** has one slot and two copies. The second call finds
   $7E:$7F zero, increments it to one and reports 0101. It returns at
@@ -117,9 +117,9 @@ after the base. See [the placement of the pending scalar](trainer-storage.md#whe
 | repeat-preserve-first | `2*3.E16` | $00F7 | $00FE ← $10 | X(1) returns 3 × 10¹⁶ |
 
 The first digit pair of the lower bound changes from $10 to zero in
-**repeat-common**. The [first difference](trainer/32_expressions.asm#L2123)
+**repeat-common**. The [first difference](trainer/32_expressions.asm#L2129)
 is 2 − 0. Adding one and subtracting the second bound gives 3 − 2 = 1.
-The difference is positive. [$3A89](trainer/32_expressions.asm#L2137)
+The difference is positive. [$3A89](trainer/32_expressions.asm#L2143)
 reports 0105. The same calculation for X(1) gives zero and passes. Its
 offset is one, so the subsequent read at $00FB sees the zero just written.
 
@@ -133,6 +133,11 @@ The circuit and reference agree through 153,461 instructions. At $03EA
 the circuit model stops before subtracting the invalid digit. There is
 no verified output or coverage claim for the rest of that run.
 
+[Compare RUN with D-RUN](trainer-links.md#which-header-belongs-to-x2)
+to separate the overlap with a bound from the leftover name tag in
+a partially written element. **common-pad** and **common-align**
+use the same source with an extra unit.
+
 ## Returning from a statement function
 
 Open [the return in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3A2E#machine-code).
@@ -145,16 +150,16 @@ The implementation details below come from the Iskra recordings.
    the class byte following F is $88. $360D uses $3617 to skip the
    definition. At the call, $3504 reads $350E and enters $353A.
 2. The priority at $3908 is twelve. Selector eight at $39A4 dispatches
-   through $39AE to [the shared body entry](trainer/32_expressions.asm#L2101).
+   through $39AE to [the shared body entry](trainer/32_expressions.asm#L2107).
    It saves $00D1 in pointer five and sets pointer two to $00BA, the
    body. $3A29 passes $3C to the trace routine. Mode zero suppresses output.
-3. [The return](trainer/32_expressions.asm#L2021) starts with the seven
+3. [The return](trainer/32_expressions.asm#L2027) starts with the seven
    bytes `80 00 D1 08 01 03 00` at $0FF3. Read them as mode $80, cursor
    $00D1, selector eight, workspace $0103 and flag zero. Retreat the
    cursor to $00D0. Read backwards from $0103 to restore $44 = $11
    and pointer seven = $0000.
 4. The selector in A5 survives those reads. XOR $08 sets W1, so $3A1A
-   [skips the operand reload](trainer/32_expressions.asm#L2056).
+   [skips the operand reload](trainer/32_expressions.asm#L2062).
    Bit four of $44 prevents conversion. Set $33 to one and use cleared
    ACC to zero $3B. The return marker is $3E. A receives `30 00 00 00`
    at $00F4.

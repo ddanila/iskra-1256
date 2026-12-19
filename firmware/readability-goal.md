@@ -36,10 +36,10 @@ table reads. A table read can improve byte coverage without proving code.
    Keep unsupported interpretations open.
 3. Use the [caller’s next read](trainer-calls.md#after-error-0104)
    to check which errors resume through the execution cursor and which
-   return on the hardware stack. Follow [a bare procedure name passed
-   by value](trainer-calls.md#a-function-name-passed-by-value) through
-   the pending formal. Identify the conditions for the read at $00A9
-   and compare nested [argument bindings](trainer-arguments.md).
+   return on the hardware stack. Check [the link at $00A9](trainer-links.md)
+   against a moved block and a second DISPLAY. Trace the saved
+   selector and the last referenced name through the new body
+   search. Compare nested [argument bindings](trainer-arguments.md).
 4. Check the remaining [scale limits](trainer-scales.md) and unobserved
    table slots. Keep the [ENTIER example](alternate-paths.md) as a check
    on all 255 products through the separate mode-zero path.
@@ -78,9 +78,14 @@ letter key to its display code. Compare the two assignments that
 produce 1571 and the page test in **nest-self-28**. Check the
 unobserved class-one slots separately from the observed letter slots.
 
+[The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
+shows why coverage of the letters in PROGRAM is insufficient.
+The reads after CALL overlap instructions. Check the directory
+limit and the branch that lets the name scan cross it.
+
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–120](../docs/open-questions.md). The archive comparison and the
+See [questions 88–90 and 104–122](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions in the report.
@@ -130,7 +135,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/f264b9a/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/5260802/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

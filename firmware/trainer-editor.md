@@ -18,7 +18,7 @@ addresses below come from the trainer ROMs and their replays.
 
 ## From STOP to source
 
-In [enter_source_editor](trainer/20_pointers.asm#L894), XOR with one
+In [enter_source_editor](trainer/20_pointers.asm#L898), XOR with one
 tests the whole state. After STOP it is two. A second EDIT while already
 in state one bypasses reconstruction, as **repeat-edit** shows after
 typing A.
@@ -53,7 +53,7 @@ character. The resulting listing in this example occupies five bytes.
 
 The [end test](trainer/23_workspace.asm#L824) inherits W1 from a
 comparison of pointers two and fourteen in П9. DISPLAY clears mode three
-only after passing the second $24 in this example. [The console](trainer/0c_console.asm#L209)
+only after passing the second $24 in this example. [The console](trainer/0c_console.asm#L211)
 can stop it earlier at row fifteen. LINE uses mode two and stops when the
 column returns to zero. A token that wraps before emission has a separate
 [LINE exit](trainer/0d_editor.asm#L35).

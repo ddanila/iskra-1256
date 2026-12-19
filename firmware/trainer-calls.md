@@ -38,6 +38,9 @@ END
    $00E4. The display says `A=100000E+01`. This establishes that a
    later statement can use the bytes written during the error.
 
+[Compare `1` with `1.0`](trainer-links.md#what-survives-a-conversion-error)
+to see how the type of either operand can request another conversion.
+
 Now put the assignment in an INTEGER function. In each row, compare
 **Recover the result** with the second DISPLAY. A function result has
 its own storage, distinct from the caller’s destination.
@@ -105,9 +108,9 @@ restricts the variables and procedures used in bounds to those
 non-local to the block. The following test shows how far the trainer
 can make this distinction.
 
-The grammar at $17E1 introduces marker $60. The [backward scan](trainer/28_execution.asm#L847)
+The grammar at $17E1 introduces marker $60. The [backward scan](trainer/28_execution.asm#L848)
 keeps its $20 bit in BD at $2B50. The $40 bit lets the scan continue.
-An intervening block boundary clears BD. At [$3100](trainer/28_execution.asm#L2188),
+An intervening block boundary clears BD. At [$3100](trainer/28_execution.asm#L2201),
 subtracting the unresolved bit from zero takes $3111 for a resolved
 name. Subtracting BD from zero then has two outcomes.
 
@@ -124,9 +127,9 @@ directory search runs out of spellings at $2B8B, leading to 0050.
 
 ## How many arguments does ABS take?
 
-The [directory](trainer/28_execution.asm#L800) stores the spellings
+The [directory](trainer/28_execution.asm#L801) stores the spellings
 consecutively from $2B00. Each entry at $2B37 has a length in the low
-digit and a result type bit at $10. The [search](trainer/28_execution.asm#L913)
+digit and a result type bit at $10. The [search](trainer/28_execution.asm#L914)
 accumulates lengths in B5. At index twelve the offset is $2A and the
 length byte is $13. Comparing A, B and S succeeds. The control byte
 is the type bit plus the index, $1C. SIGN follows at offset $2D with
@@ -144,7 +147,7 @@ sees `84 91 00 EB` at $00C2. It saves class four and argument count
 one at $51 and $4E before following the address. The actual record
 begins `81 1C` at $00EB. Its low control digit is twelve, the ABS
 index. Reusing that digit as an argument count would reject the
-call. Instead, [check_builtin_call](trainer/32_expressions.asm#L738)
+call. Instead, [check_builtin_call](trainer/32_expressions.asm#L744)
 compares the saved count with one. **call-abs-empty** and **call-abs-two**
 both name T in error 0063 and restart RUN.
 
@@ -160,17 +163,17 @@ P(F);
 END
 ```
 
-The translation test at [$2ADD](trainer/28_execution.asm#L766)
+The translation test at [$2ADD](trainer/28_execution.asm#L767)
 accepts a class-four name with count zero after comparing the Boolean
-flags. During execution, [bind_actual_argument](trainer/32_expressions.asm#L2361)
+flags. During execution, [bind_actual_argument](trainer/32_expressions.asm#L2367)
 restores the formal record into pointer four. In this example T is
 at $00DC.
 
 Follow **Named function** and **Use the saved formal**. The test at
-$3BCB branches to [$3BDC](trainer/32_expressions.asm#L2420). Retreating
+$3BCB branches to [$3BDC](trainer/32_expressions.asm#L2426). Retreating
 the stack restores marker $0C. The store of one to $33 clears ACC, so
 the following store clears the name flag $3A. Slot $3BE5 enters
-[save_call_context](trainer/32_expressions.asm#L779). The pointer
+[save_call_context](trainer/32_expressions.asm#L785). The pointer
 still addresses T. Advancing by five puts it at $00E1. The body
 search finds P at $00E9. F’s body at $00C3 has not run.
 
@@ -201,8 +204,12 @@ Try these changes separately.
 * **resume-nullary-unused** replaces `A:=T` with `A:=7`. The
   unset result alone suffices for 0102. A second DISPLAY shows seven.
 
-These observations leave the intended meaning of the path through
-$3BDC open. See [the question about a bare function name](../docs/open-questions.md).
+[Moving the declarations](trainer-links.md#where-00a9-comes-from)
+shows that $00A9 is the enclosing block link left in the formal.
+Compare **inspect-inner** and **inspect-action** after a second
+DISPLAY. The saved selector initiates another body search, and the
+last name read determines where the search starts. See also
+[the question about a bare function name](../docs/open-questions.md).
 
 ## When is a destination chosen?
 
@@ -212,10 +219,10 @@ The following examples pass that check.
 
 In **chain-two**, `A:=B:=2` supplies $DD twice. $384C saves the
 low digit D and forms $3D. The priority at $393D is two. On the second
-assignment the [comparison](trainer/32_expressions.asm#L1815) finds
+assignment the [comparison](trainer/32_expressions.asm#L1821) finds
 equal priorities. A tie normally processes the stacked operator.
 Here that operator routes through $39F3 and $3DF7 to
-[reduce_assignment](trainer/32_expressions.asm#L2445).
+[reduce_assignment](trainer/32_expressions.asm#L2451).
 
 ```text
 if incoming priority = 2
@@ -227,7 +234,7 @@ else
     unpack the next flags
 ```
 
-Slot $3BFF leads to the [same retreat](trainer/32_expressions.asm#L1830)
+Slot $3BFF leads to the [same retreat](trainer/32_expressions.asm#L1836)
 as a lower priority. The stack byte is still in RAM. The first
 destination remains pending while the firmware reads the second.
 Once the value is available, B at $00D9 receives two before A at $00D5.
@@ -261,17 +268,17 @@ is followed by END. It omits RETURN. The calling expression
 `P(3.)+P(4.)` gives nine. Compare **explicit-function** and
 **implicit-function** at **Remove the marker**.
 
-* The explicit [RETURN path](trainer/32_expressions.asm#L1713)
+* The explicit [RETURN path](trainer/32_expressions.asm#L1719)
   supplies priority zero and continuation five. Marker $28 has
   priority zero too. $39D1 selects $3D07. The pending continuation
   uses $3966 to reach $3999.
 * END supplies $34, priority zero and continuation one. After the same
   marker, $397A uses the saved low digit four to reach
-  [finish_block_or_subprogram](trainer/32_expressions.asm#L1603).
+  [finish_block_or_subprogram](trainer/32_expressions.asm#L1609).
   The language byte $80 selects the offset at $3874.
-* Both paths reach [$3598](trainer/32_expressions.asm#L879), store
+* Both paths reach [$3598](trainer/32_expressions.asm#L885), store
   priority one and continue with selector two. Now a stacked zero
-  leads through $39A6 to [the return at $3A00](trainer/32_expressions.asm#L2021).
+  leads through $39A6 to [the return at $3A00](trainer/32_expressions.asm#L2027).
   A function reloads the value via $3A21. **explicit-sub** and
   **implicit-sub** return from a subroutine without that reload.
 

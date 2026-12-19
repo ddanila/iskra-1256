@@ -96,7 +96,10 @@ Read the **Stored value** checkpoint to distinguish a reported error
 from an abandoned write. In **resume-count-limit** and
 **resume-fortran-limit**, a second DISPLAY lets an assignment read those
 same records. [Follow the read](trainer-calls.md#why-the-header-comes-last)
-through the digit groups and the separate header byte.
+through the digit groups and the separate header byte. In
+[an addition after 0104](trainer-links.md#what-survives-a-conversion-error)
+the saved left operand can restore the real bit even when the
+right operand is an INTEGER result.
 
 ## Where the indexed result goes
 
