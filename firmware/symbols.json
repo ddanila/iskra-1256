@@ -2373,9 +2373,9 @@
       "Save ACC in A0 and compare it with fourteen"
     ],
     "0879": [
-      "select_mode_one",
+      "truncate_fortran_integer",
       "observed",
-      "Enter directly with zero for mode one, or fall through from $0878 for mode two"
+      "Enter with zero to truncate a FORTRAN integer. ALGOL enters one byte earlier to select mode two."
     ],
     "089B": [
       "retreat_math_destination",
@@ -3333,9 +3333,9 @@
       "Set bit six of BE in ACC and rejoin the control path"
     ],
     "2DB1": [
-      "store_workspace_pair",
-      "inferred",
-      "Store the helper result at $7E and clear $7F"
+      "space_before_literal",
+      "observed",
+      "Emit the preceding space, then clear the remaining count at $7E:$7F for a single literal."
     ],
     "2DDC": [
       "fetch_and_store_pointer_low",
@@ -3418,9 +3418,9 @@
       "Check $58 and $3B before passing $25 to the output helper"
     ],
     "34DF": [
-      "check_operand_quote",
+      "stream_quoted_text",
       "observed",
-      "Compare the fetched BF with $27"
+      "Read through pointer two and emit bytes up to the closing quote, which is consumed."
     ],
     "35F8": [
       "set_exclamation_after_mode_check",
@@ -3478,9 +3478,9 @@
       "Check the mode before resuming translation"
     ],
     "3D5F": [
-      "repeat_control_flag_test",
+      "write_next_element",
       "observed",
-      "Revisit the control flag test before comparing $5C"
+      "Load an array element, print it and advance by one record while the remaining count is nonzero."
     ],
     "3DAF": [
       "save_sign_and_resume_translation",

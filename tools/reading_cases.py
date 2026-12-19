@@ -1,9 +1,17 @@
-"""Matched controls for alternate arithmetic entries and short string records."""
+"""Cold-start readings shared by the search, audit, reader and browser."""
 
 import hashlib
+import json
+from pathlib import Path
 
 from .console import display, encode
 from .trainer_cases import Case, expression
+
+# Keep each source and expected output in plain text. The audit independently
+# checks the encoded contacts and the two model transcripts against saved hashes.
+TRAINER = json.loads(
+    (Path(__file__).resolve().parents[1] / "firmware/trainer-replays.json").read_text()
+)
 
 ENTIER = {
     "entier-tail": ("-1.01", "13.0000"),
@@ -49,6 +57,15 @@ def runs(image):
                 "ramKiB": 4,
                 "contacts": Case(name, "a", source).stream(),
             }
+        for name, example in TRAINER.items():
+            source = example["source"]
+            lang = "f" if source.startswith("PROGRAM") else "a"
+            if example.get("partial"):
+                # The last contact itself provokes the syntax diagnostic.
+                case = Case(name, lang, "", keys=source)
+            else:
+                case = Case(name, lang, source, keys=example.get("keys", "<DISPLAY>"))
+            yield dict(id=name, image=image, ramKiB=4, contacts=case.stream())
     elif image == "p7":
         for name, (label, written, requested) in FIELDS.items():
             lines = [
@@ -80,6 +97,14 @@ def validate(run, output, path):
         CONVERSIONS[name][1]
     ):
         raise ValueError(f"{name} conversion changed")
+    if name in TRAINER:
+        expected = "\r\n" + "\r\n".join(TRAINER[name]["output"])
+        text = display(output).rstrip()
+        # The editor repositions its cursor with SOH, LF and tabs on this error.
+        if name == "missing-index":
+            expected += "\r\n<01>"
+        if not text.endswith(expected):
+            raise ValueError(f"{name} terminal changed: {text[-120:]!r}")
     if name in FIELDS:
         tape = (path / "empty.tap").read_bytes()
         last = b"TWO" if name == "fields-pair" else b"OLD"

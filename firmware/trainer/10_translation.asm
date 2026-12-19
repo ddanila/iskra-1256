@@ -284,7 +284,8 @@ echo_translation_character:
 .done:
     RET                       ; 1130 ВВ
 
-start_number_scan:
+; Contract · Enter with ACC zero. Copy interpreter_state to BE. In state 3 with control bit five set, read a Boolean into $42. All other paths initialize a decimal scan.
+read_typed_field:
     ADD [interpreter_state]   ; 1131 +Я
     ST BE                     ; 1133 ↑В
     ADD BE                    ; 1134 +В
@@ -293,32 +294,35 @@ start_number_scan:
     BANK                      ; 1139 УСП
     CALL test_control_bit_five ; 113A ПВ
     BW1 .reset_mantissa       ; 113C УП1
-    ADDI $20                  ; 113E +С ?
-    ST [translator_left]      ; 1140 ↑Я ?
+    ADDI $20                  ; 113E +С
+    ST [boolean_field]        ; 1140 ↑Я
 
-.read_translation_flag:
-    CALL fetch_translation_character ; 1142 ПВ ?
-    CALL echo_translation_character ; 1144 ПВ ?
-    ADD BF                    ; 1146 +В ?
-    XORI $EA                  ; 1147 ДС ?
-    BNW1 .check_alternate_flag ; 1149 УП0 ?
+.read_boolean_token:
+; BF holds the keyboard token after echo. The conditional jumps clear
+; ACC. FALSE therefore stores zero, TRUE supplies one at $1155.
+; Any other token reports 0137 and retries without leaving the field.
+    CALL fetch_translation_character ; 1142 ПВ
+    CALL echo_translation_character ; 1144 ПВ
+    ADD BF                    ; 1146 +В
+    XORI false_token          ; 1147 ДС
+    BNW1 .check_true          ; 1149 УП0
 
-.save_translation_flag:
-    ST [translator_first]     ; 114B ↑Я ?
-    CALL emit_space           ; 114D ПВ ?
-    RET                       ; 114F ВВ ?
+.store_boolean:
+    ST [boolean_value]        ; 114B ↑Я
+    CALL emit_space           ; 114D ПВ
+    RET                       ; 114F ВВ
 
-.check_alternate_flag:
-    ADD BF                    ; 1150 +В ?
-    XORI $E8                  ; 1151 ДС ?
-    BNW1 .reject_unknown_flag ; 1153 УП0 ?
-    ADDK 1                    ; 1155 +К ?
-    JMP .save_translation_flag ; 1156 БП ?
+.check_true:
+    ADD BF                    ; 1150 +В
+    XORI true_token           ; 1151 ДС
+    BNW1 .retry_boolean       ; 1153 УП0
+    ADDK 1                    ; 1155 +К
+    JMP .store_boolean        ; 1156 БП
 
-.reject_unknown_flag:
-    ADDI $5F                  ; 1158 +С ?
-    CALL report_diagnostic    ; 115A ПВ ?
-    JMP .read_translation_flag ; 115C БП ?
+.retry_boolean:
+    ADDI invalid_boolean      ; 1158 +С
+    CALL report_diagnostic    ; 115A ПВ
+    JMP .read_boolean_token   ; 115C БП
 
 .reset_mantissa:
     CALL clear_digits_and_set_exponent ; 115E ПВ
@@ -360,9 +364,9 @@ start_number_scan:
     ADD BF                    ; 118C +В
     XORI exponent_marker      ; 118D ДС
     BNW1 scan_decimal_point   ; 118F УП0
-    CALL echo_translation_character ; 1191 ПВ ?
-    DISPATCH $12              ; 1193 ПК ?
-    .byte $26                 ; 1195 unclassified
+    CALL echo_translation_character ; 1191 ПВ
+    DISPATCH $12              ; 1193 ПК
+    .byte lo(report_initial_exponent) ; 1195 dispatch offset · input-e
 
 ; observed · A dot sets BD to $FF before consuming the next character. Decimal digits enter the packing loop.
 scan_decimal_point:
@@ -459,7 +463,7 @@ scan_decimal_point:
 ; Observed from $2CCD. See f-common-integer.
 set_precision_and_scan:
     ST [arithmetic_limit]     ; 11F8 ↑Я
-    CALL start_number_scan    ; 11FA ПВ
+    CALL read_typed_field     ; 11FA ПВ
     RET                       ; 11FC ВВ
     .byte $38, $26, $3B       ; 11FD unclassified
 
@@ -503,6 +507,8 @@ reject_number_terminator:
 ; Observed from $11B0. See a-input-error-0.
 report_number_scan_error:
     ADDK 1                    ; 1225 +К
+; With no leading digit, $1193 sends E here with zero ACC (0107).
+report_initial_exponent:
     ADDI $47                  ; 1226 +С
     CALL report_diagnostic    ; 1228 ПВ
 
@@ -510,7 +516,7 @@ report_translation_status:
     ADDI $0A                  ; 122A +С
     CALL select_diagnostic_token ; 122C ПВ
     DISPATCH $11              ; 122E ПК
-    .byte lo(start_number_scan.reset_mantissa) ; 1230 dispatch offset from $122E
+    .byte lo(read_typed_field.reset_mantissa) ; 1230 dispatch offset from $122E
 
 ; observed · Consume E and accept an optional plus or minus before the required decimal digit.
 scan_exponent_sign:
@@ -750,24 +756,28 @@ test_a3_w1:
     ADD BA                    ; 131F +В
     JMP save_offset_and_round ; 1320 БП
 
-read_translator_left:
-    ADD [translator_left]     ; 1322 +Я
+; Contract · ACC zero. Nonzero $3C selects the Boolean in $42. Emit TRUE for a nonzero byte or FALSE for zero. Otherwise load A5 from $3D for numeric formatting.
+write_typed_field:
+    ADD [boolean_field]       ; 1322 +Я
     XORI $00                  ; 1324 ДС
     BW1 .add_expression_bit_four ; 1326 УП1
-    ADD [translator_first]    ; 1328 +Я ?
-    SUBK 1                    ; 132A −К ?
-    BW2 .emit_biased_character ; 132B УП2 ?
-    ADDK 2                    ; 132D +К ?
+; Zero borrows at $132A, so it adds two to $E8. With a nonzero
+; value the branch skips that increment and sends $E8 unchanged.
+    ADD [boolean_value]       ; 1328 +Я
+    SUBK 1                    ; 132A −К
+    BW2 .emit_biased_character ; 132B УП2
+    ADDK 2                    ; 132D +К
 
 .emit_biased_character:
-    ADDI $E8                  ; 132E +С ?
-    CALL emit_encoded_character ; 1330 ПВ ?
-    RET                       ; 1332 ВВ ?
+    ADDI true_token           ; 132E +С
+    CALL emit_encoded_character ; 1330 ПВ
+    RET                       ; 1332 ВВ
 
 .add_expression_bit_four:
     ADD [translator_right]    ; 1333 +Я
 
-save_a5_and_copy_b2_to_a0:
+; Contract · Save ACC in A5. A5 zero requests integer digits. Load the signed exponent into A0, mode into A1 and width into A2. Print the field or a run of currency marks.
+format_numeric_field:
     ST A5                     ; 1335 ↑А
     ADD B2                    ; 1336 +В
     ST A0                     ; 1337 ↑А
@@ -776,9 +786,9 @@ save_a5_and_copy_b2_to_a0:
     ADD [$4B]                 ; 133B +Я
     ST A2                     ; 133D ↑А
     SUB A1                    ; 133E −А
-    BW2 resume_compare_b2_with_40 ; 133F УП2
+    BW2 classify_numeric_field ; 133F УП2
     SUB A5                    ; 1341 −А
-    BW2 resume_compare_b2_with_40 ; 1342 УП2
+    BW2 classify_numeric_field ; 1342 УП2
     ADD [translation_flag]    ; 1344 +Я
     SUBK 1                    ; 1346 −К
     BNW1 .add_translation_flag ; 1347 УП0
@@ -789,22 +799,22 @@ save_a5_and_copy_b2_to_a0:
 .add_translation_flag:
     ADD [translation_flag]    ; 134E +Я
     SUBK 1                    ; 1350 −К
-    BW1 resume_compare_b2_with_40 ; 1351 УП1
+    BW1 classify_numeric_field ; 1351 УП1
     ADD A2                    ; 1353 +А
     SUBK 3                    ; 1354 −К
-    BW2 resume_compare_b2_with_40 ; 1355 УП2
+    BW2 classify_numeric_field ; 1355 УП2
 
 repeat_currency_marker:
     ADD A2                    ; 1357 +А
 
-resume_repeat_dollar_sign:
+emit_overflow_markers:
     CALL repeat_dollar_sign   ; 1358 ПВ
 
 ; observed · Return to the translator caller
 finish_translation_test:
     RET                       ; 135A ВВ
 
-resume_compare_b2_with_40:
+classify_numeric_field:
     CALL check_zero_exponent  ; 135B ПВ
     BW1 .check_leading_field  ; 135D УП1
     ADD A0                    ; 135F +А
@@ -832,12 +842,14 @@ resume_compare_b2_with_40:
     RET                       ; 1378 ВВ
 
 .check_padding:
-    SUB A1                    ; 1379 −А ?
-    BW2 .emit_zero            ; 137A УП2 ?
-    ADD A2                    ; 137C +А ?
-    SUBK 1                    ; 137D −К ?
-    CALL repeat_spaces        ; 137E ПВ ?
-    JMP .emit_zero            ; 1380 БП ?
+; The zero integer needs one column. Unformatted mode skips padding.
+; For I8 the field width in A2 requests seven spaces and a single 0.
+    SUB A1                    ; 1379 −А
+    BW2 .emit_zero            ; 137A УП2
+    ADD A2                    ; 137C +А
+    SUBK 1                    ; 137D −К
+    CALL repeat_spaces        ; 137E ПВ
+    JMP .emit_zero            ; 1380 БП
 
 .test_sign:
     ADD A0                    ; 1382 +А
@@ -890,8 +902,10 @@ resume_compare_b2_with_40:
     ADD [precision_digits]    ; 13B5 +Я
     SUB A0                    ; 13B7 −А
     BW2 check_field_padding   ; 13B8 УП2
-    ADD [precision_digits]    ; 13BA +Я ?
-    JMP resume_repeat_dollar_sign ; 13BC БП ?
+; The integer part needs more digits than were retained. Count
+; markers by precision here. I8 with 12345678.0 prints six.
+    ADD [precision_digits]    ; 13BA +Я
+    JMP emit_overflow_markers ; 13BC БП
 
 check_field_padding:
     SUB A1                    ; 13BE −А
@@ -1121,9 +1135,11 @@ test_mode_index:
     ADD A2                    ; 14AF +А
     SUB BA                    ; 14B0 −В
     BW2 .pad_field            ; 14B1 УП2
-    ADD A2                    ; 14B3 +А ?
-    ST BA                     ; 14B4 ↑В ?
-    JMP .subtract_a3_from_ba  ; 14B5 БП ?
+; The requested layout is wider than A2. Cap BA at the available
+; width before allowing for the sign. See format-wide.
+    ADD A2                    ; 14B3 +А
+    ST BA                     ; 14B4 ↑В
+    JMP .subtract_a3_from_ba  ; 14B5 БП
 
 .pad_field:
     ADD A2                    ; 14B7 +А
@@ -1155,9 +1171,11 @@ test_mode_index:
     JMP .start_digit_output   ; 14D7 БП
 
 .pad_with_zeros:
-    ADD BA                    ; 14D9 +В ?
-    CALL repeat_zero_digits   ; 14DA ПВ ?
-    JMP .reset_output_indices ; 14DC БП ?
+; The significant digits are beyond this field. Fill the remaining
+; BA positions with zeros and restore the saved exponent at $1489.
+    ADD BA                    ; 14D9 +В
+    CALL repeat_zero_digits   ; 14DA ПВ
+    JMP .reset_output_indices ; 14DC БП
 
 ; dictionary-eof · Delay with nested A5–A7 counters.
 transfer_delay:

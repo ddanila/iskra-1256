@@ -69,7 +69,7 @@ read_nibble_translation:
 
 ; Static call candidate. Bank selection and return path need a trace.
 begin_add_size_high_into_a1:
-    CALL add_size_high        ; 2854 ПВ
+    CALL scale_index_by_seven ; 2854 ПВ
     ADD [pointer_8_high]      ; 2856 +Я
     ST A1                     ; 2858 ↑А
     ADD [pointer_8_low]       ; 2859 +Я
@@ -1347,12 +1347,12 @@ unobserved_scan_exit:
     .byte $23, $46            ; 2DAA unclassified
     .byte $00, $A2, $2F, $A0, $38 ; 2DAC unclassified
 
-; inferred · Store the helper result at $7E and clear $7F
-store_workspace_pair:
-    CALL begin_device_read    ; 2DB1 ПВ ?
-    ST [size_high]            ; 2DB3 ↑Я ?
-    ST [size_low]             ; 2DB5 ↑Я ?
-    RET                       ; 2DB7 ВВ ?
+; Contract · Emit the space in ACC, then zero $7E:$7F on the observed path. This makes the literal the only item. Return to $3D8A.
+space_before_literal:
+    CALL write_character_across_banks ; 2DB1 ПВ
+    ST [items_left_high]      ; 2DB3 ↑Я
+    ST [items_left_low]       ; 2DB5 ↑Я
+    RET                       ; 2DB7 ВВ
 
 ; Observed from $2D02. See f-diagnostic-4.
 check_execution_tag:
@@ -2295,11 +2295,11 @@ write_expression_mode:
     CALL mask_control_bit_four ; 31F2 ПВ
     JMP write_expression_class ; 31F4 БП
 
-; Static call candidate. Bank selection and return path need a trace.
-check_runtime_mode_across_banks:
-    BANK                      ; 31F6 УСП ?
-    CALL compare_runtime_mode_with_1 ; 31F7 ПВ ?
-    RET                       ; 31F9 ВВ ?
+; Contract · After a nonfinal array field, call П10 with ACC zero. $0DF6 decides whether to emit a space. Return to $3D6E to advance the record pointer.
+separate_array_items:
+    BANK                      ; 31F6 УСП
+    CALL space_if_unformatted ; 31F7 ПВ
+    RET                       ; 31F9 ВВ
 
 ; Dispatch $2E8C index $0B
 route_on_control_bit_four:

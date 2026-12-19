@@ -56,12 +56,12 @@ begin_load_a5_into_be:
 
 .load_interpreter_state:
     BANK                      ; 3D36 УСП
-    CALL start_number_scan    ; 3D37 ПВ
-    CALL test_control_bit_five_and_test_w1 ; 3D39 ПВ
-    ADDI $7E                  ; 3D3B +С
+    CALL read_typed_field     ; 3D37 ПВ
+    CALL store_typed_value    ; 3D39 ПВ
+    ADDI items_left_high      ; 3D3B +С
     CALL test_pair_zero       ; 3D3D ПВ
     BW1 .check_mode           ; 3D3F УП1
-    CALL begin_precision_test ; 3D41 ПВ
+    CALL advance_array_item   ; 3D41 ПВ
     JMP .load_interpreter_state ; 3D43 БП
 
 .check_mode:
@@ -77,29 +77,30 @@ repeat_st_runtime_mode:
     BW1 route_expression_selection ; 3D52 УП1
     JMP route_translation_precedence ; 3D54 БП
 
-begin_runtime_mode_high:
+start_formatted_output:
     CALL set_runtime_mode_high ; 3D56 ПВ
     ADD [expression_flag_b]   ; 3D58 +Я
     SUBK 1                    ; 3D5A −К
-    BW2 resume_call           ; 3D5B УП2
+    BW2 finish_format_control ; 3D5B УП2
 
 begin_test_pair_zero_with_7e:
     CALL test_pair_zero_with_7e ; 3D5D ПВ
 
-; observed · Revisit the control flag test before comparing $5C
-repeat_control_flag_test:
-    CALL expressions_test_control_bit_five ; 3D5F ПВ
+; Contract · Load and print through pointer seven. When $7E:$7F is nonzero, separate fields, advance the pointer, decrement the count and repeat. A zero count exits through $3D72.
+write_next_element:
+    CALL load_typed_value     ; 3D5F ПВ
 
-begin_compare_runtime_mode_with_2:
+; Entry · Both direct and named output call the formatter in П10 and test $7E:$7F for another item. See boolean-literal and array-io.
+write_current_field:
     CALL compare_runtime_mode_with_2 ; 3D61 ПВ
     BANK                      ; 3D63 УСП
-    CALL read_translator_left ; 3D64 ПВ
-    ADDI $7E                  ; 3D66 +С
+    CALL write_typed_field    ; 3D64 ПВ
+    ADDI items_left_high      ; 3D66 +С
     CALL test_pair_zero       ; 3D68 ПВ
     BW1 .use_code             ; 3D6A УП1
-    CALL check_runtime_mode_across_banks ; 3D6C ПВ ?
-    CALL begin_precision_test ; 3D6E ПВ ?
-    JMP repeat_control_flag_test ; 3D70 БП ?
+    CALL separate_array_items ; 3D6C ПВ
+    CALL advance_array_item   ; 3D6E ПВ
+    JMP write_next_element    ; 3D70 БП
 
 .use_code:
     ADD [execution_code]      ; 3D72 +Я
@@ -108,19 +109,20 @@ begin_compare_runtime_mode_with_2:
     ADDK 1                    ; 3D78 +К
     ST [expression_flag_b]    ; 3D79 ↑Я
 
-resume_call:
+finish_format_control:
     CALL compare_runtime_mode_with_2 ; 3D7B ПВ
     JMP repeat_st_runtime_mode ; 3D7D БП
 
 ; Dispatch $39D1 index $07
-save_and_check_expression:
+; Contract · Select output state four. A nonzero $3A routes through the named field. With $3A zero, emit a space and clear the remaining count for an immediate value.
+select_output_source:
     CALL save_mode_and_set_state_four ; 3D7F ПВ
-    ADD [expression_flag_a]   ; 3D81 +Я
+    ADD [named_field]         ; 3D81 +Я
     SUBK 1                    ; 3D83 −К
     BW2 .load_a5_into_be      ; 3D84 УП2
-    ADDI $20                  ; 3D86 +С ?
-    CALL store_workspace_pair ; 3D88 ПВ ?
-    JMP begin_compare_runtime_mode_with_2 ; 3D8A БП ?
+    ADDI $20                  ; 3D86 +С
+    CALL space_before_literal ; 3D88 ПВ
+    JMP write_current_field   ; 3D8A БП
 
 .load_a5_into_be:
     CALL load_a5_into_be      ; 3D8C ПВ
@@ -248,11 +250,11 @@ read_flags_and_add_sixteen:
     CALL check_digit_bound_with_50 ; 3DFC ПВ
     JMP choose_expression_flag ; 3DFE БП
 
-; Focus · Size calculation · Include the high byte when adjusting a pointer.
+; Focus · Array stride · Compare element 65 at four and seven bytes per numeric record.
 .org $3E00
 
-; Static call candidate. Bank selection and return path need a trace.
-add_size_high:
+; Contract · Page zero, ACC zero, n in $7E:$7F. Use A1:A2 and A3:A4 for n → 2n → 3n → 6n → 7n. Return the 16-bit sum in A3:A4. Leave n and pointer seven intact.
+scale_index_by_seven:
     ADD [size_high]           ; 3E00 +Я
     ST A1                     ; 3E02 ↑А
     ADD [size_low]            ; 3E03 +Я
@@ -275,9 +277,9 @@ add_size_high:
     CALL add_pointer_pairs    ; 3E1A ПВ
     RET                       ; 3E1C ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-include_size_high:
-    CALL add_size_high        ; 3E1D ПВ
+; Contract · For a twelve-digit numeric array, add seven times the zero-based index to pointer seven. A1:A2 holds the base, A3:A4 the new address. See array-long.
+offset_long_element:
+    CALL scale_index_by_seven ; 3E1D ПВ
     ADD [pointer_7_high]      ; 3E1F +Я
     ST A1                     ; 3E21 ↑А
     ADD [pointer_7_low]       ; 3E22 +Я
@@ -289,7 +291,8 @@ include_size_high:
     ST [pointer_7_low]        ; 3E2B ↑Я
     RET                       ; 3E2D ВВ
 
-read_size_high:
+; Contract · For a six-digit numeric array, double the index twice and add the base. Write A3:A4 back to pointer seven. See array-stride.
+offset_short_element:
     ADD [size_high]           ; 3E2E +Я
     ST A1                     ; 3E30 ↑А
     ADD [size_low]            ; 3E31 +Я
@@ -599,16 +602,19 @@ pop_stack_pointer:
     CALL check_zero_exponent_code ; 3F5F ПВ
     BW1 .clear_size           ; 3F61 УП1
     CALL decode_dimension     ; 3F63 ПВ
+; For numeric indexing with bit six clear, six digits need three
+; pairs and one header. Twelve digits need six pairs and one header.
+; Both paths clear the index after adding the displacement.
     CALL test_control_bit_six ; 3F65 ПВ
     BNW1 .include_high        ; 3F67 УП0
     ADD [precision_digits]    ; 3F69 +Я
     XORI $06                  ; 3F6B ДС
     BNW1 .include_high        ; 3F6D УП0
-    CALL read_size_high       ; 3F6F ПВ
+    CALL offset_short_element ; 3F6F ПВ
     JMP .clear_size           ; 3F71 БП
 
 .include_high:
-    CALL include_size_high    ; 3F73 ПВ
+    CALL offset_long_element  ; 3F73 ПВ
 
 .clear_size:
     ST [size_high]            ; 3F75 ↑Я
@@ -618,10 +624,11 @@ route_translated_selector:
     DISPATCH $39              ; 3F79 ПК
     .byte lo(dispatch_expression_selector) ; 3F7B dispatch offset
 
-test_control_bit_five_and_test_w1:
+; Contract · Control bit five selects a one-byte Boolean from $42 to pointer seven. Otherwise apply any pending conversion and write the packed pairs followed by B2. Return at $3F87 or $3F90.
+store_typed_value:
     CALL test_control_bit_five ; 3F7C ПВ
     BW1 .check_flag           ; 3F7E УП1
-    ADD [expression_flags]    ; 3F80 +Я
+    ADD [boolean_value]       ; 3F80 +Я
     ST B0                     ; 3F82 ↑В
     ADDI $74                  ; 3F83 +С
     CALL write_pointed_byte   ; 3F85 ПВ
@@ -634,24 +641,26 @@ test_control_bit_five_and_test_w1:
     CALL store_numeric_result ; 3F8E ПВ
     RET                       ; 3F90 ВВ
 
-; Contract · With ACC zero, leave the value alone if control bit four is set or no conversion is pending. Otherwise consume expression_bit_four and use expression_mode to select the lower-bank conversion.
+; Contract · ACC zero. Preserve the value if control bit four is set or $3D is zero. Otherwise clear $3D and select ALGOL mode two ($38 zero) or FORTRAN mode one ($38 nonzero).
 apply_pending_conversion:
     CALL test_control_bit_four ; 3F91 ПВ
     BNW1 .done                ; 3F93 УП0
-    ADD [expression_bit_four] ; 3F95 +Я
+    ADD [pending_real]        ; 3F95 +Я
     XORI $00                  ; 3F97 ДС
     BW1 .done                 ; 3F99 УП1
-    ST [expression_bit_four]  ; 3F9B ↑Я
-    ADD [expression_mode]     ; 3F9D +Я
+    ST [pending_real]         ; 3F9B ↑Я
+; At this point $38 is the language selector, zero for ALGOL
+; and $80 for FORTRAN. The destination can be scalar or indexed.
+    ADD [language_mode]       ; 3F9D +Я
     SUBK 1                    ; 3F9F −К
     BW2 .mode_one             ; 3FA0 УП2
     BANK                      ; 3FA2 УСП
-    CALL select_integer_assignment ; 3FA3 ПВ
+    CALL convert_algol_integer ; 3FA3 ПВ
     RET                       ; 3FA5 ВВ
 
 .mode_one:
     BANK                      ; 3FA6 УСП
-    CALL select_mode_one ; 3FA7 ПВ
+    CALL truncate_fortran_integer ; 3FA7 ПВ
 
 .done:
     RET                       ; 3FA9 ВВ
@@ -680,8 +689,9 @@ append_translation_marker:
     CALL append_translation_byte ; 3FBD ПВ
     RET                       ; 3FBF ВВ
 
-begin_precision_test:
-    CALL test_six_digit_precision ; 3FC0 ПВ
+; Contract · Advance pointer seven by one numeric record, decrement $7E:$7F and return. The input and output loops call this only after a nonzero remaining count.
+advance_array_item:
+    CALL advance_numeric_record ; 3FC0 ПВ
     CALL decrement_pointer_with_7f ; 3FC2 ПВ
     RET                       ; 3FC4 ВВ
 
@@ -743,5 +753,5 @@ finish_decrement_pointer_with_7f:
 
 fetch_interpreter_state:
     BANK                      ; 3FFC УСП
-    CALL start_number_scan    ; 3FFD ПВ
+    CALL read_typed_field     ; 3FFD ПВ
     RET                       ; 3FFF ВВ

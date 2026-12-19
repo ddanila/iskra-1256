@@ -291,6 +291,12 @@ def check_promotions(image, m):
     elif (m.roles[0x950:0x952] != bytes([3, 2]) or m.edges[0x902] != {0x904, 0x950}
           or m.edges[0x952] != {0x922} or m.edges[0x8E7] != {0x8E9, 0x8EF}):
         raise ValueError("lost integer conversion or range error path")
+    elif m.edges[0x926] != {0x928, 0x92B} or m.edges[0x928] != {0x8E6}:
+        raise ValueError("lost double precision count error")
+    elif m.edges[0x916] != {0x909, 0x918} or m.edges[0x90C] != {0x90E, 0x911}:
+        raise ValueError("lost rounding or truncation path")
+    elif 0x3584 not in m.edges[0x3572] or 0x3572 not in m.readers[0x357B]:
+        raise ValueError("lost quoted field dispatch")
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
 
@@ -363,6 +369,8 @@ def record_path(run):
     if len(rows) != run["retired"] or [f"{k:02x}" for _, k in keys] != run["contacts"]:
         raise ValueError("incomplete audit recording")
     meta = pack(image, name, run["id"], rows, keys)
+    if image == "trainer" and name in reading_cases.TRAINER:
+        meta["example"] = reading_cases.TRAINER[name]
     return dict(meta, auditSteps=len(rows))
 
 

@@ -417,7 +417,7 @@ def analyze(image):
             for addr, expected in [(0x32F4, "mul"), (0x38FA, "div")]:
                 if [n for n in operators if hits(addr, lang + n)] != [expected]:
                     raise ValueError("trainer arithmetic")
-    review(d, index)
+    review(d, index, {int(pc) for pc in a["starts"]})
     audit(index)
     check_examples(d)
     direct_operands(d, index, a["defs"])

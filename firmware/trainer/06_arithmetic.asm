@@ -723,19 +723,18 @@ clear_exponent_sign:
 ; INTEGER I and I:=3/2 enter here from $3FA3 with zero ACC and bank zero.
 ; Fall through both increments. Direct calls at $0879 skip the first.
 ; Contract · From $3FA3 select mode two in A3.low and page zero. Test the exponent in B2 before storing the assignment. The normal return resumes at $3FA5.
-select_integer_assignment:
+convert_algol_integer:
     ADDK 1                    ; 0878 +К
 
-; observed · Enter directly with zero for mode one, or fall through from $0878 for mode two
-; Contract · Direct calls with ACC zero select mode one. The integer assignment falls through with one in ACC. Both paths preserve A3.high and select page zero.
-select_mode_one:
+; Contract · $3FA7 and $3AEC enter with zero to truncate in mode one. ALGOL falls through with one in ACC for mode two. Preserve A3.high, set A3.low and select page zero.
+truncate_fortran_integer:
     ADDK 1                    ; 0879 +К
 
-; Observed from $09C2. See a-diagnostic-2.
-resume_digit_page:
+; Entry · ENTIER reaches $087A through slot $09C6 with ACC zero. All three modes write A3.low and clear PAGE before reading the digits.
+store_conversion_mode:
     ST.L A3                   ; 087A ↑МА
     PAGE                      ; 087B УСМ
-    JMP test_exponent_bit_six       ; 087C БП
+    JMP split_exponent_sign   ; 087C БП
     .byte $2F, $B9, $B8, $C2  ; 087E unclassified
 
 route_group_fill:
@@ -806,7 +805,7 @@ route_arithmetic_error:
     .byte lo(route_arithmetic_diagnostic) ; 08B5 dispatch offset from $08B3
     .byte $38, $38, $38       ; 08B6 unclassified
 
-test_exponent_bit_six:
+split_exponent_sign:
     ADD B2                    ; 08B9 +В
     ANDI $40                  ; 08BA ∧
     BW1 check_conversion_range ; 08BC УП1
@@ -815,7 +814,7 @@ test_exponent_bit_six:
     ADD B2                    ; 08C1 +В
     ADDK 1                    ; 08C2 +К
     ANDI magnitude_mask       ; 08C3 ∧
-    BW1 route_subunit_mode      ; 08C5 УП1
+    BW1 route_subunit_mode    ; 08C5 УП1
 
 ; observed · Select a page before filling the short group
 ; Contract · Select the page in ACC, clear the first group of digits and leave B2 at $40.
@@ -850,16 +849,22 @@ check_power_exponent_sign:
     JMP select_page_and_clear_digits ; 08DE БП
 
 ; With ACC zero, the low digit of limit − 1 must cover B2.low.
-; Limit six permits exponents 0…5. On borrow, mode zero selects $58
-; (octal 0130, ENTIER), mode two $44 (octal 0104, INTEGER assignment).
+; Limit six admits low digits 0…5. On borrow, mode zero selects $58
+; (octal 0130, ENTIER), modes one and two $44 (0104, INTEGER).
+; Entry · ACC zero. W1 at $08E4 compares the low digits of precision minus one and B2. With precision six, exponents 6 and 16 take opposite routes.
 check_conversion_range:
-    ADD [arithmetic_limit]    ; 08E0 +Я
+    ADD [precision_digits]    ; 08E0 +Я
     SUBK 1                    ; 08E2 −К
     SUB B2                    ; 08E3 −В
     BW1 dispatch_adjusted_digit ; 08E4 УП1
+
+; The tests at $08E4 and $0926 share this diagnostic. The latter
+; dispatch supplies ACC zero even though SUBK left $5F in count-limit.
+; Entry · Subtract A3.low from zero. ENTIER selects 0130. The other modes select 0104. Cross into П9 at $214D and return via $08EE.
+report_conversion_range:
     SUB.L A3                  ; 08E6 −МА · integer-limit
     BW2 .report_entier_limit  ; 08E7 УП2 · integer-limit
-    ADDI $44                  ; 08E9 +С · integer-limit
+    ADDI integer_range_error  ; 08E9 +С · integer-limit
 
 .send_range_error:
     BANK                      ; 08EB УСП · integer-limit
@@ -867,18 +872,19 @@ check_conversion_range:
     RET                       ; 08EE ВВ · integer-limit
 
 .report_entier_limit:
-    ADDI $58                  ; 08EF +С · floor-limit
+    ADDI entier_range_error   ; 08EF +С · floor-limit
     JMP .send_range_error     ; 08F1 БП · floor-limit
 
-; observed · Start the digit helper with B2 plus one
+; Contract · With ACC zero, place eight times (B2 + 1) modulo 256 in A2, then return the fractional pair offset in A0. The sign bit drops out.
 adjust_digit_index:
     ADD B2                    ; 08F3 +В
     ADDK 1                    ; 08F4 +К
 
-; Scale the group index, clear a digit group, then back up A0 by A2.H.
-; A0 is the adjusted destination on return. See catalog-dryer.
-; Contract · Scale the group selector before aligning and clearing the chosen digits.
-clear_and_align_digit_group:
+; Every two decimal digits occupy one byte. For d retained digits,
+; byte(8d) has floor(d/2) modulo 16 in its high half and parity in
+; bit three. The first pair is at 7. $00D1 selects it without writing it.
+; Contract · ACC = d. Return A2 = byte(8d), A0 = byte(7 − A2.high), ACC zero and the flags of that subtraction. Leave the digit group intact.
+locate_fraction_pair:
     CALL scale_group_number   ; 08F5 ПВ
     CALL select_first_digit_group ; 08F7 ПВ
     ADD A0                    ; 08F9 +А
@@ -894,12 +900,15 @@ clear_and_align_digit_group:
 route_conversion_mode:
     ADD.L A3                  ; 0900 +МА
     SUBK 2                    ; 0901 −К
-    BW2 bias_integer_count ; 0902 УП2
+    BW2 bias_integer_count    ; 0902 УП2
     ADD B2                    ; 0904 +В
     ADDI $80                  ; 0905 +С
     BW2 .check_rounding_mode  ; 0907 УП2
 
 .check_digit_fill:
+; Mode one discards the fraction for either sign. An odd digit
+; count (A2.low = 8) carries at $090A. Clear just the low half first
+; for −1.5. For 12.5 clear entire pairs starting at $06.
     ADD.L A2                  ; 0909 +МА
     ADDI $08                  ; 090A +С
     BNW1 .fill_remaining_digits ; 090C УП0
@@ -911,6 +920,8 @@ route_conversion_mode:
     RET                       ; 0913 ВВ
 
 .check_rounding_mode:
+; The sign test sent negative values here. Mode one rejoins
+; truncation. Only mode zero continues into the ENTIER scan.
     ADD.L A3                  ; 0914 +МА
     SUBK 1                    ; 0915 −К
     BW2 .check_digit_fill     ; 0916 УП2
@@ -921,20 +932,24 @@ route_conversion_mode:
     SUB B9                    ; 091F −В
     CALL scan_packed_digits   ; 0920 ПВ
 
+; Entry · Subtract the exponent and one from ACC plus precision. A low-digit borrow on that last subtraction dispatches to $08E6, otherwise return. See count-limit.
 remaining_digit_count:
-    ADD [arithmetic_limit]    ; 0922 +Я
+    ADD [precision_digits]    ; 0922 +Я
     SUB B2                    ; 0924 −В
     SUBK 1                    ; 0925 −К
     BW1 .done                 ; 0926 УП1
-    DISPATCH $08              ; 0928 ПК ?
-    .byte $E6                 ; 092A unclassified
+; The shared ORI contributes seven to the low digit. With D-RUN
+; precision twelve, 7 + 12 − 3 ends in zero. Subtracting one
+; borrows at $0925 even though the earlier range test passed.
+    DISPATCH $08              ; 0928 ПК
+    .byte lo(report_conversion_range) ; 092A dispatch offset · count-limit
 
 .done:
     RET                       ; 092B ВВ
 
 read_first_fraction_digit:
     ADD.L [A0]                ; 092C +М(А)
-    JMP check_fractional_tail       ; 092D БП
+    JMP check_fractional_tail ; 092D БП
     .byte $38                 ; 092F unclassified
 
 ; Toggle A4.H. Return the high nibble of A2 on 0 → 1 or the low nibble
@@ -984,7 +999,7 @@ check_fractional_tail:
 
 ; Contract · Align the group before examining the low rounding digit.
 check_rounding_digit:
-    CALL clear_and_align_digit_group ; 0955 ПВ
+    CALL locate_fraction_pair ; 0955 ПВ
     ADD.L A2                  ; 0957 +МА
     ADDI $08                  ; 0958 +С
     BW1 .check_low_digit      ; 095A УП1
@@ -1024,8 +1039,10 @@ round_leading_digit:
     RET                       ; 097B ВВ
 
 route_group_clear:
-    DISPATCH $08              ; 097C ПК ?
-    .byte $C7                 ; 097E unclassified
+; format-exp · A zero at the computed offset dispatches to the
+; page and digit reset. Return from $08CF to $13F6.
+    DISPATCH $08              ; 097C ПК
+    .byte lo(select_page_and_clear_digits) ; 097E dispatch offset · format-exp
 
 ; Contract · Preserve the input in B0 and reset the page before checking for decimal zero.
 save_b0_and_reset_page:
@@ -1088,7 +1105,7 @@ dispatch_by_biased_a6:
     DISPATCH $08              ; 09C2 ПК
     .byte lo(clear_exponent_sign) ; 09C4 dispatch offset
     .byte lo(check_exponent_and_sign) ; 09C5 dispatch offset from $09C2
-    .byte lo(resume_digit_page) ; 09C6 dispatch offset from $09C2
+    .byte lo(store_conversion_mode) ; 09C6 dispatch offset from $09C2
 
 ; observed · Select the page and set up the longer digit group
 initialize_long_digits:

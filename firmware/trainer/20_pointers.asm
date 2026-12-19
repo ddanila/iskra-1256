@@ -389,7 +389,8 @@ read_pointed_byte:
     ADD A0                    ; 2136 +А
     RET                       ; 2137 ВВ
 
-begin_device_read:
+; Contract · ACC is an output character. Select П10 and call $09F1. In quoted-text the three calls send Y, E and S. The return at $213B resumes the П9 caller.
+write_character_across_banks:
     BANK                      ; 2138 УСП
     CALL route_character_to_device ; 2139 ПВ
     RET                       ; 213B ВВ

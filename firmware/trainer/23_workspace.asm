@@ -235,8 +235,10 @@ advance_workspace_selector:
     ADDK 1                    ; 23FA +К
 
 select_workspace_switch:
+; The missing-index example reaches this dispatch with ACC zero
+; from $23C4. The adjacent two inputs each increment the selector.
     DISPATCH $24              ; 23FB ПК
-    .byte $4B                 ; 23FD unclassified
+    .byte lo(restore_workspace_pair) ; 23FD dispatch offset · missing-index
     .byte lo(set_workspace_switch) ; 23FE dispatch offset
     .byte lo(select_workspace_action) ; 23FF dispatch offset
 

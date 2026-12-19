@@ -1,0 +1,352 @@
+{
+  "algol-indexed": {
+    "group": "Integer conversion",
+    "title": "X[1] ← -1.5",
+    "source": "BEGIN\nINTEGER ARRAY X[1:2];REAL A;\nX[1]:=-1.5;A:=X[1];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.50000",
+      "!0017 STOP"
+    ]
+  },
+  "fortran-indexed": {
+    "group": "Integer conversion",
+    "title": "I(1) ← -1.5",
+    "source": "PROGRAM\nDIMENSION I(2)\nI(1)=-1.5\nA=I(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      " -0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "fortran-even": {
+    "group": "Integer conversion",
+    "title": "I ← 12.5",
+    "source": "PROGRAM\nI=12.5\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.120000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "fortran-half": {
+    "group": "Integer conversion",
+    "title": "I ← 0.5",
+    "source": "PROGRAM\nI=0.5\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "fortran-limit": {
+    "group": "Integer conversion",
+    "title": "I ← 1.0E6",
+    "source": "PROGRAM\nI=1.0E6\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "count-small": {
+    "group": "Integer conversion",
+    "title": "D-RUN · I ← 100.0",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=100.0;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=100.000000000",
+      "!0017 STOP"
+    ]
+  },
+  "count-limit": {
+    "group": "Integer conversion",
+    "title": "D-RUN · I ← 1000.0",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1000.0;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "count-pass": {
+    "group": "Integer conversion",
+    "title": "D-RUN · I ← 10000.0",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=10000.0;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=10000.0000000",
+      "!0017 STOP"
+    ]
+  },
+  "count-repeat": {
+    "group": "Integer conversion",
+    "title": "D-RUN · I ← 1.0E19",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E19;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "boolean-true": {
+    "group": "Boolean I/O",
+    "title": "Read TRUE",
+    "source": "BEGIN\nBOOLEAN B;ВВОД(B);ВЫВОД(B)\nEND",
+    "keys": "<DISPLAY>TRUE",
+    "output": [
+      " B:='TRUE' ",
+      " B='TRUE'",
+      "!0017 STOP"
+    ]
+  },
+  "boolean-false": {
+    "group": "Boolean I/O",
+    "title": "Read FALSE",
+    "source": "BEGIN\nBOOLEAN B;ВВОД(B);ВЫВОД(B)\nEND",
+    "keys": "<DISPLAY>FALSE",
+    "output": [
+      " B:='FALSE' ",
+      " B='FALSE'",
+      "!0017 STOP"
+    ]
+  },
+  "boolean-retry": {
+    "group": "Boolean I/O",
+    "title": "Read 1 then TRUE",
+    "source": "BEGIN\nBOOLEAN B;ВВОД(B);ВЫВОД(B)\nEND",
+    "keys": "<DISPLAY>1TRUE",
+    "output": [
+      " B:=1",
+      "!0137 ERROR  ",
+      "'TRUE' ",
+      " B='TRUE'",
+      "!0017 STOP"
+    ]
+  },
+  "boolean-literal": {
+    "group": "Boolean I/O",
+    "title": "Print TRUE directly",
+    "source": "BEGIN\nВЫВОД(TRUE)\nEND",
+    "output": [
+      " 'TRUE'",
+      "!0017 STOP"
+    ]
+  },
+  "quoted-text": {
+    "group": "Text output",
+    "title": "Print a quoted string",
+    "source": "BEGIN\nВЫВОД('YES')\nEND",
+    "output": [
+      "YES",
+      "!0017 STOP"
+    ]
+  },
+  "array-subscript": {
+    "group": "Arrays and storage",
+    "title": "Print one element",
+    "source": "BEGIN\nARRAY X[1:2];X[1]:=2;ВЫВОД(X[1])\nEND",
+    "output": [
+      " X[1]=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "array-double": {
+    "group": "Arrays and storage",
+    "title": "D-RUN · second element",
+    "source": "BEGIN\nARRAY X[1:2];X[1]:=1;X[2]:=2;ВЫВОД(X[2])\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " X[2]=2.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "array-io": {
+    "group": "Arrays and storage",
+    "title": "Read and print X twice",
+    "source": "BEGIN\nARRAY X[1:2];ВВОД(X,X);ВЫВОД(X,X)\nEND",
+    "keys": "<DISPLAY>1 2 3 4 ",
+    "output": [
+      " X:=1 2  X:=3 4 ",
+      " X=3.00000 4.00000 X=3.00000 4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "format-reversion": {
+    "group": "Arrays and storage",
+    "title": "Reuse the format for X,X",
+    "source": "PROGRAM\nDIMENSION X(2)\nX(1)=1.25\nX(2)=2.5\nWRITE(7,1)X,X\n1FORMAT(2F10.2)\nSTOP\nEND",
+    "output": [
+      "      1.25      2.50",
+      "      1.25      2.50",
+      "!0017 STOP"
+    ]
+  },
+  "missing-index": {
+    "group": "Arrays and storage",
+    "title": "Empty index · 2060",
+    "source": "BEGIN\nARRAY X[1:2];ВЫВОД(X[]",
+    "partial": true,
+    "output": [
+      "!2060 ERROR  ]"
+    ]
+  },
+  "fraction-index": {
+    "group": "Arrays and storage",
+    "title": "Fractional index · 0104",
+    "source": "BEGIN\nARRAY X[1:2];ВЫВОД(X[1.1])\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "unset-number": {
+    "group": "Arrays and storage",
+    "title": "Unassigned real · 0102",
+    "source": "BEGIN\nREAL A;ВЫВОД(A)\nEND",
+    "output": [
+      " A=",
+      "!0102 ERROR  ",
+      "0.0"
+    ]
+  },
+  "unset-boolean": {
+    "group": "Arrays and storage",
+    "title": "Unassigned Boolean · 0102",
+    "source": "BEGIN\nBOOLEAN B;ВЫВОД(B)\nEND",
+    "output": [
+      " B=",
+      "!0102 ERROR  ",
+      "'FALSE'"
+    ]
+  },
+  "algol-zero-field": {
+    "group": "Number display",
+    "title": "Integer zero",
+    "source": "BEGIN\nINTEGER I;I:=0;ВЫВОД(I)\nEND",
+    "output": [
+      " I=0",
+      "!0017 STOP"
+    ]
+  },
+  "format-zero-field": {
+    "group": "Number display",
+    "title": "0 with I8",
+    "source": "PROGRAM\nA=0\nWRITE(7,1)A\n1FORMAT(I8)\nSTOP\nEND",
+    "output": [
+      "       0",
+      "!0017 STOP"
+    ]
+  },
+  "format-subunit": {
+    "group": "Number display",
+    "title": "-0.1 with I8",
+    "source": "PROGRAM\nA=-0.1\nWRITE(7,1)A\n1FORMAT(I8)\nSTOP\nEND",
+    "output": [
+      "       0",
+      "!0017 STOP"
+    ]
+  },
+  "format-i8-limit": {
+    "group": "Number display",
+    "title": "12345678.0 with I8",
+    "source": "PROGRAM\nA=12345678.0\nWRITE(7,1)A\n1FORMAT(I8)\nSTOP\nEND",
+    "output": [
+      "$$$$$$",
+      "!0017 STOP"
+    ]
+  },
+  "format-exp": {
+    "group": "Number display",
+    "title": "-0.1 with E7.1",
+    "source": "PROGRAM\nA=-0.1\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "-0.E+01",
+      "!0017 STOP"
+    ]
+  },
+  "format-no-places": {
+    "group": "Number display",
+    "title": "-0.1 with F3.0",
+    "source": "PROGRAM\nA=-0.1\nWRITE(7,1)A\n1FORMAT(F3.0)\nSTOP\nEND",
+    "output": [
+      "-0.",
+      "!0017 STOP"
+    ]
+  },
+  "format-tiny": {
+    "group": "Number display",
+    "title": "1.0E-6 with F4.1",
+    "source": "PROGRAM\nA=1.0E-6\nWRITE(7,1)A\n1FORMAT(F4.1)\nSTOP\nEND",
+    "output": [
+      " 0.0",
+      "!0017 STOP"
+    ]
+  },
+  "format-wide": {
+    "group": "Number display",
+    "title": "12345678.0 with F20.14",
+    "source": "PROGRAM\nA=12345678.0\nWRITE(7,1)A\n1FORMAT(F20.14)\nSTOP\nEND",
+    "output": [
+      "1234560000000000000E-11",
+      "!0017 STOP"
+    ]
+  },
+  "input-plus": {
+    "group": "Number input",
+    "title": "Read +1",
+    "source": "BEGIN\nREAL A;ВВОД(A);ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>+1 ",
+    "output": [
+      " A:=+1 ",
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "input-e": {
+    "group": "Number input",
+    "title": "Read E",
+    "source": "BEGIN\nREAL A;ВВОД(A);ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>E ",
+    "output": [
+      " A:=E",
+      "!0107 ERROR  ",
+      "",
+      "!0012 ERASE"
+    ]
+  },
+  "input-exponent": {
+    "group": "Number input",
+    "title": "Read 1.2E+",
+    "source": "BEGIN\nREAL A;ВВОД(A);ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1.2E+ ",
+    "output": [
+      " A:=1.2E+ ",
+      "!0112 ERROR  ",
+      "",
+      "!0012 ERASE"
+    ]
+  },
+  "quoted-prompt": {
+    "group": "Text output",
+    "title": "Prompt before reading A",
+    "source": "BEGIN\nREAL A;ВВОД('YES',A);ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>3 ",
+    "output": [
+      "YES A:=3 ",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "array-stride": {
+    "group": "Arrays and storage",
+    "title": "X[65] across pages",
+    "source": "BEGIN\nARRAY X[1:65];X[65]:=2;ВЫВОД(X[65])\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " X[65]=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "array-long": {
+    "group": "Arrays and storage",
+    "title": "D-RUN · X[65] across pages",
+    "source": "BEGIN\nARRAY X[1:65];X[65]:=2;ВЫВОД(X[65])\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " X[65]=2.00000000000",
+      "!0017 STOP"
+    ]
+  }
+}

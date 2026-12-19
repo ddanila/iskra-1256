@@ -215,7 +215,7 @@ def review_visits(d, index):
             )
 
 
-def review(d, index):
+def review(d, index, instruction_starts):
     image = d["image"]
     samples, effects = calls(d)
     names = index["names"]
@@ -233,11 +233,28 @@ def review(d, index):
     # Validate explicit dispatch notes independently of the action names.
     routes = defaultdict(list)
     contracts = CONTRACTS[image].copy()
+    # A branch or dispatch entry can have a checked reading even when it
+    # isn't a catalog routine. Keep this count separate from call contracts.
+    entry_notes = {}
     by_name = {v: k for k, v in names.items()}
     for source in index["files"].values():
         pending = []
         lines = source.splitlines()
         for i, line in enumerate(lines):
+            if line.startswith("; Entry · "):
+                label = lines[i + 1] if i + 1 < len(lines) else ""
+                pc = by_name.get(label.removesuffix(":"))
+                note = line.removeprefix("; Entry · ").strip()
+                if (
+                    not label.endswith(":")
+                    or pc not in instruction_starts
+                    or pc in annotations
+                    or pc in UNKNOWN[image]
+                    or pc in entry_notes
+                    or not note
+                ):
+                    raise ValueError(f"invalid or duplicate entry note for {label}")
+                entry_notes[pc] = note
             if line.startswith("; Contract · "):
                 name = lines[i + 1].removesuffix(":") if i + 1 < len(lines) else ""
                 pc = by_name.get(name)
@@ -298,6 +315,9 @@ def review(d, index):
         elif pc in UNKNOWN[image]:
             level = "unresolved"
             note = UNKNOWN[image][pc]
+        elif pc in entry_notes:
+            level = "annotated"
+            note = entry_notes[pc]
         elif rec and rec["evidence"] != "Unresolved purpose":
             level = "annotated"
             note = rec["evidence"]
@@ -383,6 +403,7 @@ def review(d, index):
     review_visits(d, index)
     index["review"] = {
         "contracts": len(contracts),
+        "entryNotes": len(entry_notes),
         "labels": counts,
         "entries": entries,
         "unknown": UNKNOWN[image],

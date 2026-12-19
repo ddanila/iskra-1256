@@ -217,16 +217,16 @@ send_line_ending:
     CALL route_character_to_device ; 0DF3 ПВ
     RET                       ; 0DF5 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-compare_runtime_mode_with_1:
-    ADD [runtime_mode]        ; 0DF6 +Я ?
-    SUBK 1                    ; 0DF8 −К ?
-    BW2 .done                 ; 0DF9 УП2 ?
-    ADDI $20                  ; 0DFB +С ?
-    CALL route_character_to_device ; 0DFD ПВ ?
+; Contract · Enter from $31F7 with ACC zero. For mode zero send one space via $09F1. A nonzero mode returns without output. Both paths rejoin $31F9.
+space_if_unformatted:
+    ADD [runtime_mode]        ; 0DF6 +Я
+    SUBK 1                    ; 0DF8 −К
+    BW2 .done                 ; 0DF9 УП2
+    ADDI $20                  ; 0DFB +С
+    CALL route_character_to_device ; 0DFD ПВ
 
 .done:
-    RET                       ; 0DFF ВВ ?
+    RET                       ; 0DFF ВВ
 
 ; Focus · Key map · Use the keyboard reader to interpret the primary table.
 .org $0E00

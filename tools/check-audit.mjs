@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const runs = JSON.parse(readFileSync("firmware/audit-runs.json", "utf8"));
+const readings = JSON.parse(readFileSync("firmware/trainer-replays.json", "utf8"));
+const trainerIds = new Set(runs.trainer.map(r => r.id));
+for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
 for (const [image, sessions] of Object.entries(runs)) {
   for (const run of sessions) {
@@ -32,13 +35,19 @@ for (const [image, sessions] of Object.entries(runs)) {
       "integer-limit": ["!0104 ERROR"],
       "floor-limit": ["!0130 ERROR"],
     };
-    if (conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    const example = image === "trainer" && readings[run.id];
+    if (example || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (conversions[run.id]) {
+      if (example) {
+        // The display chip renders terminal byte $24 as a currency sign.
+        const expected = example.output
+          .map(line => line.replaceAll("$", "¤").trim()).filter(Boolean);
+        assert.deepEqual(lines.slice(-expected.length), expected, run.id);
+      } else if (conversions[run.id]) {
         const expected = conversions[run.id];
         assert.deepEqual(lines.slice(-expected.length), expected);
       } else if (run.id.startsWith("entier-")) {

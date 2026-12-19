@@ -102,7 +102,7 @@ save_operand_sign:
     SUBK 1                    ; 3272 −К
     BW2 .use_saved_sign       ; 3273 УП2
     CALL arithmetic_common    ; 3275 ПВ
-    CALL test_control_bit_five_and_test_w1 ; 3277 ПВ
+    CALL store_typed_value    ; 3277 ПВ
     ADD [numeric_mode]        ; 3279 +Я
     SUBK 2                    ; 327B −К
     BNW1 .use_saved_sign      ; 327C УП0
@@ -162,18 +162,20 @@ read_expression_mode:
     CALL begin_advance_pointer_four_by_two ; 32BA ПВ
     RET                       ; 32BC ВВ
 
-; Contract · Control bit five selects the short or extended pair path.
-expressions_test_control_bit_five:
+; $FF in the Boolean byte or leading packed pair marks an unset
+; variable. Store zero for the Boolean before reporting $45 − 3.
+; Contract · Read pointer seven as a Boolean byte when control bit five is set, otherwise load a numeric record. An unset value reports 0102 and clears the result before unpacking flags.
+load_typed_value:
     CALL test_control_bit_five ; 32BD ПВ
     BW1 .short_pair      ; 32BF УП1
     ADDI $74                  ; 32C1 +С
     CALL read_pointed_byte    ; 32C3 ПВ
-    ST [expression_flags]     ; 32C5 ↑Я
-    ADD [expression_flags]    ; 32C7 +Я
+    ST [boolean_value]        ; 32C5 ↑Я
+    ADD [boolean_value]       ; 32C7 +Я
     XORI $FF                  ; 32C9 ДС
     BNW1 .unpack              ; 32CB УП0
-    ST [expression_flags]     ; 32CD ↑Я ?
-    JMP .adjust_code          ; 32CF БП ?
+    ST [boolean_value]        ; 32CD ↑Я
+    JMP .adjust_code          ; 32CF БП
 
 .short_pair:
     ADDI $74                  ; 32D1 +С
@@ -183,8 +185,8 @@ expressions_test_control_bit_five:
     BNW1 .unpack              ; 32D9 УП0
 
 .adjust_code:
-    SUBK 3                    ; 32DB −К ?
-    CALL report_and_clear_result ; 32DC ПВ ?
+    SUBK 3                    ; 32DB −К
+    CALL report_value_error   ; 32DC ПВ
 
 .unpack:
     CALL unpack_expression_flags ; 32DE ПВ
@@ -199,12 +201,12 @@ copy_pointer_with_78:
 bias_precision_index:
     CALL read_pair_74_long    ; 32E5 ПВ
 
-; Contract · Six digits skips the extra three-byte displacement.
-test_six_digit_precision:
+; Contract · With ACC zero, advance pointer seven by four bytes at six digits or seven at twelve. The high selector nibble names pointer seven, the low nibble gives the stride.
+advance_numeric_record:
     ADD [precision_digits]    ; 32E7 +Я
     XORI $06                  ; 32E9 ДС
     BW1 .bias_pointer_step ; 32EB УП1
-    ADDK 3                    ; 32ED +К ?
+    ADDK 3                    ; 32ED +К
 
 .bias_pointer_step:
     ADDK 4                    ; 32EE +К
@@ -336,7 +338,7 @@ emit_percent_in_mode_two:
     ADDI $25                  ; 3367 +С
     CALL emit_encoded_byte    ; 3369 ПВ
     BANK                      ; 336B УСП
-    CALL read_translator_left ; 336C ПВ
+    CALL write_typed_field    ; 336C ПВ
     CALL emit_expression_space ; 336E ПВ
 
 .done:
@@ -378,21 +380,23 @@ load_a5_into_be:
     ST B0                     ; 339E ↑В
     BANK                      ; 339F УСП
     CALL save_b0_and_reset_page ; 33A0 ПВ
-    ADD [expression_mode]     ; 33A2 +Я
+; ALGOL prints the subscript inside square brackets. FORTRAN
+; uses parentheses. Both call the same numeric formatter with ACC zero.
+    ADD [language_mode]       ; 33A2 +Я
     SUBK 1                    ; 33A4 −К
     BW2 .emit_open_paren      ; 33A5 УП2
-    ADDI $5B                  ; 33A7 +С ?
-    CALL emit_encoded_byte    ; 33A9 ПВ ?
-    BANK                      ; 33AB УСП ?
-    CALL save_a5_and_copy_b2_to_a0 ; 33AC ПВ ?
-    ADDI $5D                  ; 33AE +С ?
-    JMP .emit_character_across_banks ; 33B0 БП ?
+    ADDI $5B                  ; 33A7 +С
+    CALL emit_encoded_byte    ; 33A9 ПВ
+    BANK                      ; 33AB УСП
+    CALL format_numeric_field ; 33AC ПВ
+    ADDI $5D                  ; 33AE +С
+    JMP .emit_character_across_banks ; 33B0 БП
 
 .emit_open_paren:
     ADDI $28                  ; 33B2 +С
     CALL emit_encoded_byte    ; 33B4 ПВ
     BANK                      ; 33B6 УСП
-    CALL save_a5_and_copy_b2_to_a0 ; 33B7 ПВ
+    CALL format_numeric_field ; 33B7 ПВ
     ADDI $29                  ; 33B9 +С
 
 .emit_character_across_banks:
@@ -420,11 +424,11 @@ test_dimension_zero:
 ; Static call candidate. Bank selection and return path need a trace.
 report_adjusted_result:
     SUBK 4                    ; 33D3 −К ?
-    CALL report_and_clear_result ; 33D4 ПВ ?
+    CALL report_value_error   ; 33D4 ПВ ?
     RET                       ; 33D6 ВВ ?
 
 check_control_class:
-    CALL test_control_bit_five_and_test_w1 ; 33D7 ПВ
+    CALL store_typed_value    ; 33D7 ПВ
     RET                       ; 33D9 ВВ
 
 ; Contract · Reuse a nonzero cached flag or extract $10 from control_flags.
@@ -438,6 +442,9 @@ restore_control_bit_four:
     ADD [expression_bit_four] ; 33E5 +Я
     SUBK 1                    ; 33E7 −К
     BW2 .done                 ; 33E8 УП2
+; Only the integer path with no cached real marker checks this
+; result. In X[1.1] the subtraction for the lower bound leaves
+; 0.1, so (B2 & $3F) is 63 and the six-digit test fails.
     ADD [precision_digits]    ; 33EA +Я
     ST B0                     ; 33EC ↑В
     ADD B2                    ; 33ED +В
@@ -449,9 +456,9 @@ restore_control_bit_four:
     RET                       ; 33F3 ВВ
 
 .reduce_code:
-    SUBK 1                    ; 33F4 −К ?
-    CALL report_and_clear_result ; 33F5 ПВ ?
-    RET                       ; 33F7 ВВ ?
+    SUBK 1                    ; 33F4 −К
+    CALL report_value_error   ; 33F5 ПВ
+    RET                       ; 33F7 ВВ
 
 ; Contract · Only numeric mode two takes the following pointer path.
 test_numeric_mode_two:
@@ -534,9 +541,9 @@ test_format_repeat:
 ; Dispatch $342A index $03
 prepare_pointer_with_cr:
     ADDI $0D                  ; 3455 +С
-    CALL begin_device_read    ; 3457 ПВ
+    CALL write_character_across_banks ; 3457 ПВ
     ADDI $0A                  ; 3459 +С
-    CALL begin_device_read    ; 345B ПВ
+    CALL write_character_across_banks ; 345B ПВ
     JMP scan_expression_tokens ; 345D БП
 
 ; Contract · Consume the next byte into $4C before copying the cursor.
@@ -563,7 +570,7 @@ prepare_expression_input:
 
 read_expression_device:
     ADDI $20                  ; 3472 +С
-    CALL begin_device_read    ; 3474 ПВ
+    CALL write_character_across_banks ; 3474 ПВ
     ADD [expression_count]    ; 3476 +Я
     SUBK.ST 1                 ; 3478 −К↑
     ADD [expression_count]    ; 3479 +Я
@@ -579,7 +586,7 @@ consume_hollerith_field:
 copy_hollerith_character:
     CALL begin_load_bf_from_pointer_two ; 3482 ПВ
     ADD BF                     ; 3484 +В
-    CALL begin_device_read     ; 3485 ПВ
+    CALL write_character_across_banks ; 3485 ПВ
     ADD [expression_count]     ; 3487 +Я
     SUBK.ST 1                  ; 3489 −К↑
     ADD [expression_count]     ; 348A +Я
@@ -608,7 +615,7 @@ compare_bf_with_27:
     ADD BF                    ; 34A2 +В
     XORI $27                  ; 34A3 ДС
     BNW1 .check_close_paren   ; 34A5 УП0
-    CALL check_operand_quote  ; 34A7 ПВ
+    CALL stream_quoted_text   ; 34A7 ПВ
     JMP scan_expression_tokens ; 34A9 БП
 
 .check_close_paren:
@@ -618,9 +625,11 @@ compare_bf_with_27:
     ADD [expression_flag_b]   ; 34B0 +Я
     SUBK 1                    ; 34B2 −К
     BW2 copy_pointer_with_2b  ; 34B3 УП2
-    ADDI (10 << 4) | 2        ; 34B5 +С ?
-    CALL copy_pointer         ; 34B7 ПВ ?
-    JMP prepare_pointer_with_cr ; 34B9 БП ?
+; format-reversion · WRITE(7,1)X,X needs another line after
+; the first two fields. Restore pointer two from ten and start a line.
+    ADDI (10 << 4) | 2        ; 34B5 +С
+    CALL copy_pointer         ; 34B7 ПВ
+    JMP prepare_pointer_with_cr ; 34B9 БП
 
 ; Contract · Recover flags from the preceding byte before restoring the saved pointer.
 restore_flags_and_pointer:
@@ -634,8 +643,8 @@ check_arithmetic_sign:
     CALL invert_sign_mask     ; 34C2 ПВ
     BNW1 return_after_diagnostic ; 34C4 УП0
 
-; Static call candidate. Bank selection and return path need a trace.
-report_and_clear_result:
+; Contract · Add $45 to ACC modulo 256 and report in the lower bank. The offsets −3 and −1 give 0102 and 0104. Call $08C7 to clear the result and set B2 to $40.
+report_value_error:
     ADDI $45                  ; 34C6 +С
     CALL report_diagnostic_across_banks ; 34C8 ПВ
     BANK                      ; 34CA УСП
@@ -664,15 +673,15 @@ consume_two_field_bytes:
     CALL consume_pointed_byte ; 34DC ПВ
     RET                       ; 34DE ВВ
 
-; observed · Compare the fetched BF with $27
-check_operand_quote:
+; Contract · Read through pointer two into BF and advance past each byte. Send characters via $2138 until BF is a quote. Consume the delimiter and return without writing it.
+stream_quoted_text:
     CALL begin_load_bf_from_pointer_two ; 34DF ПВ
     ADD BF                    ; 34E1 +В
     XORI $27                  ; 34E2 ДС
     BW1 .done                 ; 34E4 УП1
     ADD BF                    ; 34E6 +В
-    CALL begin_device_read    ; 34E7 ПВ
-    JMP check_operand_quote   ; 34E9 БП
+    CALL write_character_across_banks ; 34E7 ПВ
+    JMP stream_quoted_text    ; 34E9 БП
 
 .done:
     RET                       ; 34EB ВВ
@@ -815,7 +824,7 @@ dispatch_operand_action:
     .byte lo(load_1_into_evaluation_flag) ; 3578 dispatch offset
     .byte lo(route_operand_evaluation) ; 3579 possible offset for $3572
     .byte lo(route_operand_evaluation) ; 357A possible offset for $3572
-    .byte $84                 ; 357B unclassified
+    .byte lo(emit_quoted_field) ; 357B dispatch offset · quote selector seven
     .byte lo(push_expression_marker) ; 357C dispatch offset
     .byte lo(clear_expression_selector) ; 357D dispatch offset
     .byte lo(dispatch_saved_selector) ; 357E dispatch offset
@@ -824,8 +833,17 @@ dispatch_operand_action:
     .byte lo(dispatch_saved_selector) ; 3581 dispatch offset
     .byte lo(route_operand_evaluation) ; 3582 possible offset for $3572
     .byte lo(supply_division_selector) ; 3583 dispatch offset
-    .byte $13, $1F, $14, $DF, $00, $25, $13, $1F ; 3584 unclassified
-    .byte $2F, $29            ; 358C unclassified
+
+; quoted-text and quoted-prompt enter with BF = $27 and A4 = 7.
+; The two mode checks bracket the text. In mode zero the delimiters
+; stay off the display. $34DF consumes the closing quote as well.
+; Entry · Selector seven at $3572 brackets the character loop with two numeric mode checks. Advance the stack pointer once before resuming evaluation at $3529.
+emit_quoted_field:
+    CALL check_numeric_output_mode ; 3584 ПВ
+    CALL stream_quoted_text   ; 3586 ПВ
+    CALL advance_stack_pointer ; 3588 ПВ
+    CALL check_numeric_output_mode ; 358A ПВ
+    JMP route_operand_evaluation ; 358C БП
 
 ; Contract · Supply selector $0F to the current-byte path. The priority table uses this slot for division.
 supply_division_selector:
@@ -1173,7 +1191,7 @@ tag_evaluation_selector:
 
 ; Dispatch $398C index $00
 test_six_before_dispatch:
-    CALL begin_precision_test ; 370E ПВ
+    CALL advance_array_item   ; 370E ПВ
 
 ; Observed from $3788. See a-expr-9.
 route_operand_result:
@@ -1897,8 +1915,8 @@ check_closing_marker:
     .byte lo(check_previous_expression_bound) ; 39D6 dispatch offset from $39D1
     .byte lo(begin_load_a5_into_be) ; 39D7 dispatch offset
     .byte lo(begin_load_a5_into_be) ; 39D8 dispatch offset
-    .byte lo(begin_runtime_mode_high) ; 39D9 dispatch offset
-    .byte lo(save_and_check_expression) ; 39DA dispatch offset
+    .byte lo(start_formatted_output) ; 39D9 dispatch offset
+    .byte lo(select_output_source) ; 39DA dispatch offset
     .byte lo(route_expression_selection) ; 39DB dispatch offset
     .byte lo(route_pair_and_control) ; 39DC dispatch offset
     .byte lo(translator_multiply_path) ; 39DD dispatch offset
@@ -1964,7 +1982,7 @@ restore_stacked_mode:
     ADD A5                    ; 3A1C +А
     XORI $04                  ; 3A1D ДС
     BNW1 emit_numeric_delimiter ; 3A1F УП0
-    CALL expressions_test_control_bit_five ; 3A21 ПВ
+    CALL load_typed_value     ; 3A21 ПВ
 
 emit_numeric_delimiter:
     CALL check_numeric_output_mode ; 3A23 ПВ
@@ -2014,7 +2032,7 @@ test_expression_selector_two:
     ADD [expression_state]    ; 3A51 +Я
     XORI $02                  ; 3A53 ДС
     BW1 dispatch_expression_state ; 3A55 УП1
-    CALL expressions_test_control_bit_five ; 3A57 ПВ
+    CALL load_typed_value     ; 3A57 ПВ
     JMP dispatch_expression_state ; 3A59 БП
 
 ; Observed from $39A4. See a-reference.
@@ -2050,7 +2068,7 @@ restore_precision:
     BANK                      ; 3A84 УСП
     CALL check_zero_exponent  ; 3A85 ПВ
     BW1 .restore_execution_b2 ; 3A87 УП1
-    CALL report_and_clear_result ; 3A89 ПВ
+    CALL report_value_error   ; 3A89 ПВ
     CALL copy_to_decimal_workspace ; 3A8B ПВ
     JMP dispatch_expression_state ; 3A8D БП
 
@@ -2151,7 +2169,7 @@ begin_divide_path:
     SUBK 1                    ; 3AE8 −К
     BW2 .use_real_mode        ; 3AE9 УП2
     BANK                      ; 3AEB УСП
-    CALL select_mode_one ; 3AEC ПВ
+    CALL truncate_fortran_integer ; 3AEC ПВ
     JMP dispatch_expression_state ; 3AEE БП
 
 .use_real_mode:
@@ -2318,7 +2336,7 @@ test_expression_flag_a:
     ADD [execution_mode]      ; 3BC7 +Я ?
     XORI $04                  ; 3BC9 ДС ?
     BW1 .begin_decrement_pair_66 ; 3BCB УП1 ?
-    CALL expressions_test_control_bit_five ; 3BCD ПВ ?
+    CALL load_typed_value     ; 3BCD ПВ ?
 
 .check_percent_mode:
     ADD B7                    ; 3BCF +В
@@ -2349,7 +2367,7 @@ test_expression_state_two:
     XORI $02                  ; 3BF0 ДС
     BW1 .route_state ; 3BF2 УП1
     CALL restore_flags_and_pointer ; 3BF4 ПВ
-    CALL test_control_bit_five_and_test_w1 ; 3BF6 ПВ
+    CALL store_typed_value    ; 3BF6 ПВ
     CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК
     .byte lo(finish_percent_output) ; 3BFC dispatch offset

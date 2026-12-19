@@ -37,6 +37,19 @@
 .equ workspace_mode, $35
 .equ arithmetic_counter, $37
 .equ expression_mode, $38
+; During typed transfers the trainer reuses the translator workspace.
+.equ language_mode, $38
+.equ named_field, $3A
+.equ boolean_field, $3C
+.equ pending_real, $3D
+.equ boolean_value, $42
+.equ items_left_high, $7E
+.equ items_left_low, $7F
+.equ false_token, $EA
+.equ true_token, $E8
+.equ invalid_boolean, $5F
+.equ integer_range_error, $44
+.equ entier_range_error, $58
 .equ expression_flag_a, $3A
 .equ workspace_byte, $3B
 .equ expression_flag_b, $3B

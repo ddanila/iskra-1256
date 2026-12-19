@@ -115,7 +115,7 @@ read_algol_first_grammar:
     .byte $28, $3A, $81       ; 1782 lookup
     grammar_action $00        ; 1785 lookup
     .byte $3C, $7E            ; 1786 lookup
-    .byte $82                 ; 1788 lookup
+    grammar_action $02        ; 1788 descriptor · quoted-text
     grammar_argument $01      ; 1789 lookup
     .byte $04                 ; 178A lookup
     grammar_argument $01      ; 178B lookup
@@ -148,13 +148,13 @@ read_algol_first_grammar:
     .byte $15                 ; 17A6 lookup
     grammar_action $01        ; 17A7 lookup
     grammar_option $F6        ; 17A8 lookup
-    .byte $91                 ; 17A9 lookup
+    grammar_argument $01      ; 17A9 descriptor · boolean-true
     .byte $24                 ; 17AA lookup via $1744
-    .byte $82                 ; 17AB lookup
+    grammar_action $02        ; 17AB descriptor · boolean-true
     grammar_option $F3        ; 17AC lookup
-    .byte $01                 ; 17AD lookup
+    grammar_call $01          ; 17AD descriptor · algol-indexed
     .byte $C2                 ; 17AE lookup via $1744
-    .byte $81                 ; 17AF lookup
+    grammar_action $01        ; 17AF descriptor · algol-indexed
     grammar_option $F7        ; 17B0 lookup
     .byte $B6                 ; 17B1 lookup
     .byte $04                 ; 17B2 lookup via $1744
@@ -656,9 +656,9 @@ read_algol_third_grammar:
     .byte $00                 ; 19E5 lookup
     grammar_call $03          ; 19E6 lookup
     .byte $FB                 ; 19E7 lookup via $192F
-    .byte $91                 ; 19E8 lookup
+    grammar_argument $01      ; 19E8 descriptor · boolean-literal
     .byte $83                 ; 19E9 lookup via $192F
-    .byte $81                 ; 19EA lookup
+    grammar_action $01        ; 19EA descriptor · boolean-literal
     grammar_call $08          ; 19EB lookup
     .byte $B4                 ; 19EC lookup
     grammar_argument_depth $04 ; 19ED lookup
@@ -670,7 +670,7 @@ read_algol_third_grammar:
     grammar_action $01        ; 19F3 lookup
     .byte $91, $04, $8B, $04, $2A, $8C, $82 ; 19F4 lookup via $192F
     grammar_option $E8        ; 19FB lookup via $192F
-    .byte $81                 ; 19FC lookup via $192F
+    grammar_action $01        ; 19FC descriptor · boolean-literal
     grammar_option $EA        ; 19FD lookup via $192F
     .byte $82                 ; 19FE lookup via $192F
     grammar_option $3D        ; 19FF lookup

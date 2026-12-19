@@ -210,7 +210,7 @@ read_translation_table_4:
     .byte $86                 ; 1AEA lookup
     grammar_action $02        ; 1AEB lookup
     grammar_option $2C        ; 1AEC lookup
-    .byte $81                 ; 1AED lookup
+    grammar_action $01        ; 1AED descriptor · array-io
     grammar_option $29        ; 1AEE lookup
     grammar_action $02        ; 1AEF lookup
     grammar_depth $0B         ; 1AF0 lookup
@@ -271,7 +271,9 @@ read_translation_table_4:
     .byte $2E                 ; 1B26 lookup
     grammar_action $05        ; 1B27 lookup
     grammar_option $45        ; 1B28 lookup
-    .byte $05, $47, $86       ; 1B29 lookup
+    grammar_call $05          ; 1B29 descriptor · fortran-limit
+    .byte $47                 ; 1B2A lookup
+    grammar_action $06        ; 1B2B descriptor · fortran-limit
     grammar_action $0A        ; 1B2C lookup
     grammar_action $02        ; 1B2D lookup
     grammar_call $05          ; 1B2E lookup
@@ -297,24 +299,34 @@ read_translation_table_4:
     .byte $30, $39            ; 1B43 lookup
     grammar_action $04        ; 1B45 lookup
     grammar_action $02        ; 1B46 lookup
-    .byte $85, $04, $38       ; 1B47 lookup
-    .byte $86, $80, $30, $39, $85, $80, $30 ; 1B4A lookup
+    grammar_action $05        ; 1B47 descriptor · fortran-limit
+    grammar_call $04          ; 1B48 descriptor · fortran-limit
+    .byte $38                 ; 1B49 lookup
+    grammar_action $06        ; 1B4A descriptor · format-tiny
+    grammar_action $00        ; 1B4B descriptor · fortran-limit
+    .byte $30                 ; 1B4C lookup
+    .byte $39                 ; 1B4D lookup
+    grammar_action $05        ; 1B4E descriptor · fortran-limit
+    grammar_action $00        ; 1B4F descriptor · fortran-limit
+    .byte $30                 ; 1B50 lookup
     .byte $39                 ; 1B51 lookup via $1BDD
-    .byte $86, $82            ; 1B52 lookup
+    grammar_action $06        ; 1B52 descriptor · count-repeat
+    grammar_action $02        ; 1B53 descriptor · fortran-limit
     grammar_call $05          ; 1B54 lookup
     .byte $5E                 ; 1B55 lookup
     grammar_action $03        ; 1B56 lookup
     grammar_option $2C        ; 1B57 lookup
-    .byte $B5                 ; 1B58 lookup
-    .byte $96                 ; 1B59 unclassified
-    .byte $05                 ; 1B5A lookup
-    .byte $5E                 ; 1B5B unclassified
-    .byte $84                 ; 1B5C lookup
+    grammar_argument_depth $05 ; 1B58 descriptor · array-io
+    .byte $96                 ; 1B59 $1B58 argument for the input comma
+    grammar_call $05          ; 1B5A descriptor · array-io
+    .byte $5E                 ; 1B5B cursor $05:$5E for another input item
+    grammar_action $04        ; 1B5C descriptor · array-io
     grammar_action $02        ; 1B5D lookup
     grammar_option $27        ; 1B5E lookup
-    .byte $08                 ; 1B5F lookup
-    .byte $AD                 ; 1B60 unclassified
-    .byte $27, $81            ; 1B61 lookup
+    grammar_call $08          ; 1B5F descriptor · quoted-prompt
+    .byte $AD                 ; 1B60 cursor $08:$AD for the input prompt
+    grammar_option $27        ; 1B61 descriptor · quoted-prompt
+    grammar_action $01        ; 1B62 descriptor · quoted-prompt
     grammar_depth $06         ; 1B63 lookup
     grammar_call $08          ; 1B64 lookup
     .byte $BB                 ; 1B65 lookup
@@ -325,16 +337,17 @@ read_translation_table_4:
     .byte $73                 ; 1B6A lookup
     grammar_action $03        ; 1B6B lookup
     grammar_option $2C        ; 1B6C lookup
-    .byte $B5                 ; 1B6D lookup
-    .byte $96                 ; 1B6E unclassified
-    .byte $05                 ; 1B6F lookup
-    .byte $73                 ; 1B70 unclassified
-    .byte $84                 ; 1B71 lookup
+    grammar_argument_depth $05 ; 1B6D descriptor · array-io
+    .byte $96                 ; 1B6E $1B6D argument for the output comma
+    grammar_call $05          ; 1B6F descriptor · array-io
+    .byte $73                 ; 1B70 cursor $05:$73 for another output item
+    grammar_action $04        ; 1B71 descriptor · array-io
     grammar_action $02        ; 1B72 lookup
     grammar_option $27        ; 1B73 lookup
-    .byte $08                 ; 1B74 lookup
-    .byte $AD                 ; 1B75 unclassified
-    .byte $27, $81            ; 1B76 lookup
+    grammar_call $08          ; 1B74 descriptor · quoted-text
+    .byte $AD                 ; 1B75 cursor $08:$AD for quoted output
+    grammar_option $27        ; 1B76 descriptor · quoted-text
+    grammar_action $01        ; 1B77 descriptor · quoted-text
     grammar_action $07        ; 1B78 lookup
     grammar_call $08          ; 1B79 lookup
     .byte $C6                 ; 1B7A lookup
@@ -349,11 +362,14 @@ read_translation_table_4:
     grammar_call $05          ; 1B83 lookup
     .byte $89                 ; 1B84 lookup
     grammar_action $01        ; 1B85 lookup
-    .byte $04, $E5, $82       ; 1B86 lookup via $1BDD
+    grammar_call $04          ; 1B86 descriptor · boolean-literal
+    .byte $E5                 ; 1B87 lookup via $1BDD
+    grammar_action $02        ; 1B88 descriptor · boolean-literal
     grammar_option $5B        ; 1B89 lookup
-    .byte $04                 ; 1B8A lookup
-    .byte $F0                 ; 1B8B unclassified
-    .byte $5D, $81            ; 1B8C lookup
+    grammar_call $04          ; 1B8A descriptor · array-subscript
+    .byte $F0                 ; 1B8B cursor $04:$F0 after the left bracket
+    grammar_option $5D        ; 1B8C descriptor · array-subscript
+    grammar_action $01        ; 1B8D descriptor · array-subscript
     grammar_argument_depth $07 ; 1B8E lookup
     .byte $03                 ; 1B8F lookup
     grammar_action $01        ; 1B90 lookup

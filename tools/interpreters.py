@@ -6,13 +6,29 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import circuit_library as circuit
+from . import circuit_library as circuit, reading_cases
 from .console import encode
 from .firmware_trace import OUT, run, tests
 from .trainer_coverage import check, fixed
 
 ROOT = Path("firmware")
 OPERATORS = ("add", "sub", "mul", "div")
+# Each of these later audit runs supplies at least one new descriptor head.
+READINGS = {
+    "algol-indexed",
+    "array-io",
+    "array-subscript",
+    "boolean-literal",
+    "boolean-true",
+    "count-repeat",
+    "format-no-places",
+    "format-reversion",
+    "format-tiny",
+    "format-zero-field",
+    "fortran-limit",
+    "quoted-text",
+    "quoted-prompt",
+}
 EXTRA = {
     "a-control-0",
     "a-control-1",
@@ -76,6 +92,12 @@ def deck(image):
             lines = [f"#{expr}=>А{var}", f"#ПЕЧАТЬ(А{var},)", "СЧЕТ"]
             yield tag, lines, b"".join(map(encode, lines)).decode().split(), None
     else:
+        for item in reading_cases.runs("trainer"):
+            name = item["id"]
+            if name in READINGS:
+                example = reading_cases.TRAINER[name]
+                src = [example["source"], example.get("keys", "<DISPLAY>")]
+                yield name, src, item["contacts"], None
         for c, keys in fixed():
             if c.name in EXTRA:
                 yield c.name, [*c.source.splitlines(), c.keys], keys or c.stream(), c
@@ -323,7 +345,9 @@ def trace_image(image):
 def verify(image, layout, paths):
     native = image == "p7"
     rom = (OUT / image / "rom.bin").read_bytes()
-    if len(paths) != (21 if native else 30):
+    if len(paths) != (21 if native else 30 + len(READINGS)) or (
+        not native and not READINGS <= paths.keys()
+    ):
         raise ValueError("Incomplete contrast deck")
     for name, p in paths.items():
         for step, reader, addr, value, use, _ in p["descriptors"]:
