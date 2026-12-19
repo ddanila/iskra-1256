@@ -1,5 +1,6 @@
 """Reproducible, power-on keyboard sessions for the ROM role audit."""
 
+import hashlib
 import json
 import os
 import random
@@ -24,6 +25,16 @@ from .trainer_coverage import fixed
 OUT = Path("build/firmware-audit")
 CORPUS = Path("firmware/audit-runs.json")
 IMAGES = ("p7", "trainer")
+
+
+def string_rewind():
+    """The string transfer regression also reaches both ВВОД А and ВЫВОД А."""
+    lines = ['"TEST"=>СА01', 'ВЫВОДА(,СА01,1)', 'F04(2)', 'ВВОДА(,СА02,1)', 'ПЕЧАТЬ(СА02,)']
+    return dict(
+        id="p7-string-rewind", image="p7", ramKiB=4, emptyTape=True,
+        contacts=b"".join(map(encode, lines)).decode().split(),
+        tapeSha256="0c02ef781ffe47383c7f93578eda53109477486e845c786e69e28a6356a64973",
+    )
 
 
 def observations(path, reader=False):
@@ -63,7 +74,8 @@ def profile(run, journey=None, *, reader=False):
         if run.get("emptyTape"):
             env["ISKRA_TAPE_OUT"] = str(path / "empty.tap")
         if (
-            jump
+            journey is not None
+            or jump
             or word
             or run["id"] in (dictionary.EOF_RUN["id"], dictionary.CONTROL["id"])
         ):
@@ -102,6 +114,11 @@ def profile(run, journey=None, *, reader=False):
             dictionary.validate_eof(Path(env["ISKRA_JOURNEY"]), p.stdout)
         if run["id"] == dictionary.CONTROL["id"] and b"!0143 ERROR" not in p.stdout:
             raise ValueError("unexpected disconnected display")
+        if run["id"] == "p7-string-rewind":
+            tape = (path / "empty.tap").read_bytes()
+            if (not p.stdout.endswith(b"TEST    \n\r:")
+                    or hashlib.sha256(tape).hexdigest() != run["tapeSha256"]):
+                raise ValueError("string cassette round trip changed")
         if word:
             firmware_words.validate(run["id"], Path(env["ISKRA_JOURNEY"]), p.stdout)
         if run["id"] == "trap-1":
@@ -391,6 +408,8 @@ def prepare(image, jobs):
         # Keep matched controls even if one outcome adds no coverage.
         controls = list(jumps()) if image == "p7" else []
         controls.extend(firmware_words.runs(image))
+        if image == "p7":
+            controls.append(string_rewind())
         if image == "trainer":
             controls.extend(trainer_cassette.RUNS)
         for run in controls:

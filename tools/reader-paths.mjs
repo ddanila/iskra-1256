@@ -91,6 +91,12 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    0x1f75:
+      "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
+    0x3649:
+      "fetch count into A6\nrepeat on page 1\n  if RAM[1:A1] = $17 go to $3652\n  copy field at $3661\n  restore A1 from workspace offset\n  A6 ← byte(A6 − 1)\nuntil borrow",
+    0x36c6:
+      "with B2:A0 at the source and B3:A2 at the destination\nrepeat B5 times, walking both offsets downward\n  copy a source byte while BE remains, else insert a space\nappend $1F and save the new offset",
     0x375:
       "A5 ← ROM[$03:B4] when ACC = 0\ncaller decrements B5 and advances B4 for the next glyph",
     0x2a20:
@@ -181,6 +187,38 @@ export function checkAlgorithms(image, steps, counts) {
           (row[4] & 512 ? (p7 ? 0x1680 : 0x3d3) : p7 ? 0x167e : 0x3d1),
       );
     if (p7) {
+      if (pc === 0x1f75) {
+        check(
+          acc === 0 &&
+            at(2)[9] === 15 &&
+            at(5)[7] === 8 &&
+            (at(5)[3] & 255) === 11,
+        );
+        check(at(6).at(-1) === 2 && dest(7) === 0x1f80 && dest(13) === 0x1f8a);
+      }
+      if (pc === 0x3649) {
+        const first = steps.findIndex((s, j) => j > i && s[0] === 0x364d);
+        check(
+          first > i &&
+            steps[first].at(-1) === 0x54 &&
+            steps[first + 2][1] === 0x3661,
+        );
+      }
+      if (pc === 0x366a || pc === 0x36c6) {
+        const input = pc === 0x366a;
+        check(
+          dest(0) === (input ? 0x3f2 : 0x3e1) &&
+            ram[37] === 8 &&
+            ram[46] === 8 &&
+            ram[input ? 34 : 35] === 1,
+        );
+        const stores = [];
+        for (let j = i + 1; j < steps.length && steps[j][0] !== pc + 2; ++j)
+          if (steps[j][0] === 0x3e8) stores.push(steps[j].at(-1));
+        check(String.fromCharCode(...stores) === "TEST    ");
+      }
+      if (pc === 0x3670)
+        check(acc === 0 && at(0).at(-1) === 255 && dest(1) === 0x3673);
       if (pc === 0x375)
         check(
           acc === 0 &&

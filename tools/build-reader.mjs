@@ -267,6 +267,16 @@ function build(image) {
     if (["W1", "!W1", "W2"].includes(code[pc].op))
       requireThat(effects.flags[pc], "Unexplained branch " + hex(pc));
   }
+  if (image === "p7") {
+    const meta = read("build/firmware-audit/p7/recording.json");
+    const run = audit.discoveries.find((r) => r.id === meta.session);
+    requireThat(
+      run && run.retired === meta.auditSteps,
+      "Missing audit recording",
+    );
+    data.paths = data.paths.filter((p) => p.session !== meta.session);
+    data.paths.push(meta);
+  }
   const checked = recordings(data, rom, code, effects.flags);
   const links = routes(image, code, checked, audit);
   const heads = {};

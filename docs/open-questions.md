@@ -164,3 +164,5 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | П7 transfer at $3630 | Static analysis selects $223F. Record the bank latch, ACC, BD and A4 before the call in a media transfer that reaches $3630. Does the same index convention hold as at $230E? |
 | Trainer grammar depth | At $2564, bit five routes action-family descriptors to a depth check. Compare two paths with equal depth and distinct low nibbles. Trace reads of the saved descriptor after $2597 before assigning a role to that payload. |
 | П7 format index | $34CB has two observed writer and value combinations. Vary field width and index near a page boundary. Can $0438 borrow or $076B carry on a path returning here? |
+| П7 cassette variable count | The single-field case at $3670 borrows and exits. Try two adjacent fields and a short final field. Does $3671 loop back to $364B and does $3650 fall through on a $17 marker? |
+| П7 rewind status | F04(2) returns 2 at $1F7C. Compare a busy and an absent device, checking W1 after the store and the low reply nibble at $1F83 and $1F88. |

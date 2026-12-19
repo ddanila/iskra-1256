@@ -137,7 +137,8 @@
 {"id":"jump-taken","image":"p7","ramKiB":4,"contacts":["53","01","9b","01","bb","44","00","01","51","53","44","00","01","51","4c","01","c6","51"],"retired":69103,"sha256":"00cbc1ff00d9a5d318e8d1e51b14ada25f724b01b1aeec96d86d9f0b8e7900c6"},
 {"id":"jump-short","image":"p7","ramKiB":4,"contacts":["53","01","9b","02","bb","44","00","01","51","4c","c6","51"],"retired":67397,"sha256":"611605551b6f21ad95d3d17945e085a3d89a93c910a21a28b3f32f2dbba0e3a0"},
 {"id":"word-print","image":"p7","ramKiB":4,"contacts":["53","c6","51","53","c6","51","4b","01","c2","51"],"retired":38622,"sha256":"6547b500becba7b0aeafa9b51d04f824a5068b58ce7541a4d4e617599bd2a5d9"},
-{"id":"word-line","image":"p7","ramKiB":4,"contacts":["53","c6","51","53","c6","51","4b","01","51"],"retired":34397,"sha256":"01b310467264d8b6a7ce0118a4f32b7364fa2e8ac9eb7aaaf6fc5f32cefd19ac"}
+{"id":"word-line","image":"p7","ramKiB":4,"contacts":["53","c6","51","53","c6","51","4b","01","51"],"retired":34397,"sha256":"01b310467264d8b6a7ce0118a4f32b7364fa2e8ac9eb7aaaf6fc5f32cefd19ac"},
+{"id":"p7-string-rewind","image":"p7","ramKiB":4,"emptyTape":true,"contacts":["92","46","30","c3","46","92","21","43","3a","00","01","51","b8","3a","2a","1e","43","3a","00","01","1e","01","2b","51","b7","00","04","2a","02","2b","51","b9","3a","2a","1e","43","3a","00","02","1e","01","2b","51","c2","2a","43","3a","00","02","1e","2b","51"],"retired":472953,"sha256":"909ad9f9290e80d3e246d78fe14f411321df64ea36adeed0bb1e324192c90f7b","tapeSha256":"0c02ef781ffe47383c7f93578eda53109477486e845c786e69e28a6356a64973"}
 ],
 "trainer":[
 {"image":"trainer","id":"trainer-68","contacts":["51","ba","69","53","54","50"],"ramKiB":4,"retired":17722,"sha256":"bb2db32ff5712240fd7bf7f4c8091df2e8c6c4aa2d1c7cec3eb82b31dcecb908"},

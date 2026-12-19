@@ -2,13 +2,28 @@
 ; Variable and program transfers on cassette
 ; ==========================================
 
-; Focus · ВВОД М · Follow the first variable read through the transfer loop.
+; Focus · ВВОД А · Follow the first variable read through the transfer loop.
 .org $3600
 
-; inferred · ВВОД А dispatch destination
+.equ variable_output_device, $42
+; observed · ВВОД А through reconstructed $20DE. The rewind example
+; reads device 8, saves the setting and selects string input on token $2F.
+; Contract · With ACC zero, select the input device from $41 and transfer $4D to $30. For tag $2F, read a page-one field into B3:A2 via the editor copy. The count in A6 exits on borrow.
 read_tape_variables:
-    .byte $24, $41, $0E, $A5, $24, $4D, $17, $06 ; 3600 unclassified
-    .byte $6D, $25, $5F, $B5, $20, $2F, $2D, $49 ; 3608 unclassified
+.equ variable_input_device, $41
+.equ variable_read_setting, $4D
+.equ string_operand_tag, $2F
+.equ tape_end_marker, $17
+.equ saved_read_bias, $5F
+    ADD [variable_input_device] ; 3600 +Я
+    CALL translation_store_expression_cell ; 3602 ПВ
+    ADD [variable_read_setting] ; 3604 +Я
+    CALL media_store_tape_read_setting ; 3606 ПВ
+    ADDK 2                    ; 3608 +К
+    ST [saved_read_bias]       ; 3609 ↑Я
+    ADD A5                    ; 360B +А
+    XORI string_operand_tag   ; 360C ДС
+    BW1 read_tape_string      ; 360E УП1
     .byte $0E, $AD, $25, $72, $3F, $16, $DE, $24 ; 3610 unclassified
     .byte $78, $F1            ; 3618 unclassified
 
@@ -49,29 +64,56 @@ save_media_page:
     ADD [$31]                 ; 3644 +Я ?
     ST BD                     ; 3646 ↑В ?
     JMP check_loaded_marker   ; 3647 БП ?
-    .byte $0E, $CB, $6C, $3F, $B9, $20, $17, $2C ; 3649 unclassified
-    .byte $61, $0F, $8E, $B5, $18, $1C, $2D, $64 ; 3651 unclassified
+
+; Page 1 holds the input zone. $17 ends a record. In the rewind
+; example the first payload byte is $54 (T), so copy the field.
+read_tape_string:
+    CALL fetch_and_save_a6    ; 3649 ПВ
+
+read_next_tape_field:
+    ADDK 1                    ; 364B +К
+    PAGE                      ; 364C УСМ
+    ADD [A1]                  ; 364D +(А)
+    XORI tape_end_marker      ; 364E ДС
+    BNW1 copy_tape_field      ; 3650 УП0
+    .byte $0F, $8E, $B5, $18, $1C, $2D, $64 ; 3652 unclassified
     .byte $16, $E6, $0F, $8A, $10, $00, $2F, $4B ; 3659 unclassified
-    .byte $0E, $DD, $85, $CE, $6C, $C2, $0E, $E4 ; 3661 unclassified
-    .byte $31, $03, $F2, $24, $78, $F1, $B6, $58 ; 3669 unclassified
-    .byte $2E, $4B            ; 3671 unclassified
+
+; BE takes the width in B5. B2 supplies source page 1. BANK selects
+; the shared editor copy at $03F2. Its return restores the upper bank.
+; Restore the saved offset, then repeat only when A6 did not borrow.
+copy_tape_field:
+    CALL store_b5_and_clear_be ; 3661 ПВ
+    ADD B5                    ; 3663 +В
+    ST BE                     ; 3664 ↑В
+    ADDK 1                    ; 3665 +К
+    ST B2                     ; 3666 ↑В
+    CALL read_saved_token     ; 3667 ПВ
+    BANK                      ; 3669 УСП
+    CALL copy_or_pad_text     ; 366A ПВ
+    ADD [workspace_offset]    ; 366C +Я
+    ST A1                     ; 366E ↑А
+    ADD A6                    ; 366F +А
+    SUBK.ST 1                 ; 3670 −К↑
+    BW2 read_next_tape_field  ; 3671 УП2
 
 begin_scan_to_separator:
-    CALL scan_to_separator    ; 3673 ПВ ?
-    CALL copy_translation_argument ; 3675 ПВ ?
+    CALL scan_to_separator    ; 3673 ПВ
+    CALL copy_translation_argument ; 3675 ПВ
 
-; inferred · ВЫВОД А dispatch destination
+; observed · ВЫВОД А through reconstructed $20E4 in the rewind example
+; Contract · With ACC zero and tag $2F, select output via $42. Copy B5 bytes from B3:A2 into the page-one buffer and append $1F. Update workspace_offset and repeat until decrementing A6 borrows.
 write_tape_variables:
-    ADD [$42]                 ; 3677 +Я ?
-    CALL translation_store_expression_cell ; 3679 ПВ ?
-    CALL reduce_pending_value ; 367B ПВ ?
-    ADD A1                    ; 367D +А ?
-    ST [workspace_offset]     ; 367E ↑Я ?
-    BANK                      ; 3680 УСП ?
-    CALL previous_program_byte ; 3681 ПВ ?
-    ADD A5                    ; 3683 +А ?
-    XORI $2F                  ; 3684 ДС ?
-    BW1 .begin_fetch_and_save_a6 ; 3686 УП1 ?
+    ADD [variable_output_device] ; 3677 +Я
+    CALL translation_store_expression_cell ; 3679 ПВ
+    CALL reduce_pending_value ; 367B ПВ
+    ADD A1                    ; 367D +А
+    ST [workspace_offset]     ; 367E ↑Я
+    BANK                      ; 3680 УСП
+    CALL previous_program_byte ; 3681 ПВ
+    ADD A5                    ; 3683 +А
+    XORI string_operand_tag   ; 3684 ДС
+    BW1 .begin_fetch_and_save_a6 ; 3686 УП1
     CALL advance_and_read_count ; 3688 ПВ ?
     ADD B5                    ; 368A +В ?
     ADDI $09                  ; 368B +С ?
@@ -95,46 +137,49 @@ write_tape_variables:
     JMP .set_media_type       ; 36A5 БП ?
 
 .begin_fetch_and_save_a6:
-    CALL fetch_and_save_a6    ; 36A7 ПВ ?
-    ADD B5                    ; 36A9 +В ?
-    ADDK 2                    ; 36AA +К ?
-    ST [transfer_limit]       ; 36AB ↑Я ?
+    CALL fetch_and_save_a6    ; 36A7 ПВ
+    ; Reserve the field width plus two bytes before testing free space.
+    ADD B5                    ; 36A9 +В
+    ADDK 2                    ; 36AA +К
+    ST [transfer_limit]       ; 36AB ↑Я
 
 .retry_limit:
-    CALL compare_workspace_with_limit ; 36AD ПВ ?
-    BW2 .read_saved_token     ; 36AF УП2 ?
+    CALL compare_workspace_with_limit ; 36AD ПВ
+    BW2 .read_saved_token     ; 36AF УП2
     CALL emit_code_and_check_boundary ; 36B1 ПВ ?
     CALL begin_select_tape_write ; 36B3 ПВ ?
     ADD A1                    ; 36B5 +А ?
     ST [workspace_offset]     ; 36B6 ↑Я ?
 
 .read_saved_token:
-    CALL read_saved_token     ; 36B8 ПВ ?
-    ADD A2                    ; 36BA +А ?
-    ST A0                     ; 36BB ↑А ?
-    ADD B3                    ; 36BC +В ?
-    ST B2                     ; 36BD ↑В ?
-    ADD B5                    ; 36BE +В ?
-    ST BE                     ; 36BF ↑В ?
-    ADD [workspace_offset]    ; 36C0 +Я ?
-    ST A2                     ; 36C2 ↑А ?
-    ADDK 1                    ; 36C3 +К ?
-    ST B3                     ; 36C4 ↑В ?
-    BANK                      ; 36C5 УСП ?
-    CALL select_page_from_b2  ; 36C6 ПВ ?
-    ADD A2                    ; 36C8 +А ?
-    ST A1                     ; 36C9 ↑А ?
-    CALL write_editor_code_1f ; 36CA ПВ ?
-    ADD A1                    ; 36CC +А ?
-    ST [workspace_offset]     ; 36CD ↑Я ?
-    ADD A6                    ; 36CF +А ?
-    SUBK.ST 1                 ; 36D0 −К↑ ?
-    BW2 .retry_limit          ; 36D1 УП2 ?
+    ; Save the original B3:A2 as B2:A0 before reusing B3:A2 for the
+    ; descending destination on page 1. BE and B5 both start at eight.
+    CALL read_saved_token     ; 36B8 ПВ
+    ADD A2                    ; 36BA +А
+    ST A0                     ; 36BB ↑А
+    ADD B3                    ; 36BC +В
+    ST B2                     ; 36BD ↑В
+    ADD B5                    ; 36BE +В
+    ST BE                     ; 36BF ↑В
+    ADD [workspace_offset]    ; 36C0 +Я
+    ST A2                     ; 36C2 ↑А
+    ADDK 1                    ; 36C3 +К
+    ST B3                     ; 36C4 ↑В
+    BANK                      ; 36C5 УСП
+    CALL select_page_from_b2  ; 36C6 ПВ
+    ADD A2                    ; 36C8 +А
+    ST A1                     ; 36C9 ↑А
+    CALL write_editor_code_1f ; 36CA ПВ
+    ADD A1                    ; 36CC +А
+    ST [workspace_offset]     ; 36CD ↑Я
+    ADD A6                    ; 36CF +А
+    SUBK.ST 1                 ; 36D0 −К↑
+    BW2 .retry_limit          ; 36D1 УП2
 
 .check_argument:
-    ADD [$3A]                 ; 36D3 +Я ?
-    ST A6                     ; 36D5 ↑А ?
-    CALL write_program_records ; 36D6 ПВ ?
+    ADD [$3A]                 ; 36D3 +Я
+    ST A6                     ; 36D5 ↑А
+    CALL write_program_records ; 36D6 ПВ
     CALL begin_read_last_editor_byte ; 36D8 ПВ ?
     CALL decrement_b2         ; 36DA ПВ ?
     CALL skip_pair_and_read_marker ; 36DC ПВ ?
@@ -210,9 +255,9 @@ scan_to_record_separator:
     ADD A5                    ; 372A +А
     XORI $1F                  ; 372B ДС
     BW1 .save_workspace_offset ; 372D УП1
-    ADD B5                    ; 372F +В ?
-    ADDK.ST 1                 ; 3730 +К↑ ?
-    JMP scan_to_record_separator ; 3731 БП ?
+    ADD B5                    ; 372F +В
+    ADDK.ST 1                 ; 3730 +К↑
+    JMP scan_to_record_separator ; 3731 БП
 
 .save_workspace_offset:
     ADD A1                    ; 3733 +А

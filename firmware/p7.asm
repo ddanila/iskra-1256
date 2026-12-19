@@ -10,7 +10,7 @@
 .equ magnitude_continue, $239F
 
 ; Physical targets for the standalone fragment build. CALL13 keeps the low
-; 13 bits. The bank comes from execution. $20DE is a static candidate.
+; 13 bits. The bank comes from execution. The rewind run confirms $20DE → $3600.
 .equ rom_check_editor_boundary, $016B
 .equ rom_enter_prompt, $01CC
 .equ rom_read_index_from_program, $041F

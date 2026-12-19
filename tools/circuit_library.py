@@ -42,7 +42,13 @@ def replay(item, trainer, count):
     ref = execute("reference")
     waits = [x for x in ref if x.startswith("W ")]
     if media:
-        if item.get("zoneSha256"):
+        if item.get("tapeSha256"):
+            prefix = "T 512 512 256 1 0 0 "
+            if (not ref[-1].startswith(prefix)
+                    or hashlib.sha256(bytes.fromhex(ref[-1][len(prefix):])).hexdigest()
+                    != item["tapeSha256"]):
+                raise ValueError(f"{name} cassette round trip changed")
+        elif item.get("zoneSha256"):
             prefix = "T 256 0 25 1 0 0 "
             if (
                 not ref[-1].startswith(prefix)

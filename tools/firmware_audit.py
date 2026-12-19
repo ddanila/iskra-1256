@@ -15,7 +15,7 @@ from pathlib import Path
 from . import dictionary, firmware_words, recovery, trainer_cassette
 from .assembler import SIZE, isa
 from .completion import PROGRAMS, jumps, validate_message
-from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, verify
+from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, string_rewind, verify
 from .trainer_coverage import next_byte
 
 EXPECTED = {
@@ -328,6 +328,28 @@ def audit(image, pool, discoveries):
     return result
 
 
+def record_string(run):
+    """Keep the audit recording separate from the historical catalog."""
+    from .firmware_search import profile
+    from .journeys import pack
+
+    trace = OUT / "p7" / "string-rewind.trace"
+    fresh, events = profile(run, trace)
+    if not events or fresh != run:
+        raise ValueError("changed string recording")
+    rows, keys = [], []
+    with trace.open() as stream:
+        for line in stream:
+            if line.startswith("K "):
+                keys.append([len(rows), int(line[2:])])
+            else:
+                rows.append(list(map(int, line.split())))
+    if len(rows) != run["retired"] or [f"{k:02x}" for _, k in keys] != run["contacts"]:
+        raise ValueError("incomplete string recording")
+    meta = pack("p7", "string-rewind", run["id"], rows, keys)
+    return dict(meta, auditSteps=len(rows))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=6)
@@ -345,6 +367,7 @@ def main():
         for run in [
             *trainer_cassette.RUNS,
             *jumps(),
+            string_rewind(),
             *firmware_words.runs("p7"),
             *firmware_words.runs("trainer"),
         ]:
@@ -354,6 +377,8 @@ def main():
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
         for image in IMAGES:
             result = audit(image, pool, corpus[image])
+            if image == "p7" and not args.baseline:
+                recovery.save(OUT / "p7" / "recording.json", record_string(recorded["p7-string-rewind"]))
             recovery.save(OUT / (image + ".json"), result)
 
 

@@ -58,7 +58,7 @@ the corresponding language construct remains open.
 |Unresolved|1|1|An alternative entry inside an operand|
 
 The baseline totals cover 1,637 entry points. Branches and other named locations
-bring the current inventory to 3,471 named locations. Five targets still
+bring the current inventory to 3,479 named locations. Five targets still
 need evidence. Their names describe the incoming path or enclosing operand.
 П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
 Trainer $0950 is an observed operand and an unverified alternative target.
@@ -99,9 +99,9 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 918 and 729. See
+The subsequent audit reduces these counts to 850 and 729. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 163 additional sessions and the distinction between unclassified and unseen.
+the 164 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 
@@ -142,7 +142,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 283 explicit contracts for П7 and 288 for the trainer. The review
+There are 285 explicit contracts for П7 and 288 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one

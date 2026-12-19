@@ -7,9 +7,9 @@ This goal covers [П7](standard.asm), the [П10 + П9 trainer](trainer.asm)
 and the [DAC firmware explorer](https://ddanila.github.io/dac/iskra-1256.html#machine-code).
 
 See [reading paths](reading-paths.md) for the checked examples and evidence
-limits. The current naming reports flag 298 П7 and 200 trainer labels.
-The reader covers 1,796 and 1,531 named code entries through their first
-transfer. Those summaries and the 283 and 288 handwritten contracts cover
+limits. The current naming reports flag 297 П7 and 200 trainer labels.
+The reader covers 1,805 and 1,531 named code entries through their first
+transfer. Those summaries and the 285 and 288 handwritten contracts cover
 different scopes. Full routine semantics remain open where a caller,
 exit or data interpretation is unresolved.
 

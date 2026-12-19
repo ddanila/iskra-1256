@@ -32,7 +32,13 @@ for (const [image, sessions] of Object.entries(runs)) {
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (run.id === "cassette-record") {
+      if (run.id === "p7-string-rewind") {
+        assert.equal(lines.at(-2), "TEST");
+        assert.equal(cpu.tape_size(), 512);
+        assert.equal(cpu.tape_position(), 512);
+        const tape = Buffer.from(cpu.memory.buffer, cpu.tape_data(), 512);
+        assert.equal(createHash("sha256").update(tape).digest("hex"), run.tapeSha256);
+      } else if (run.id === "cassette-record") {
         assert.equal(lines.at(-1), "!0145 ERROR");
         assert.equal(cpu.tape_size(), 256);
         assert.equal(cpu.tape_position(), 0);

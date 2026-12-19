@@ -79,12 +79,30 @@ another context. Never infer the next record merely by scanning forward.
 On П7, follow $2A20 and $2B1D instead. Page codes have a bias of 14 and
 action payloads reserve 0 and 1. Inspect both roles of $37C9.
 
+## Follow a cassette field in both directions
+
+Select **String cassette round trip** or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).
+At $36C6 predict eight stores to $01FD down to $01F6. The editor loop
+uses B2:A0 for the source, B3:A2 for the destination, BE for remaining
+source bytes and B5 for destination positions. $03E1 copies a byte before
+testing the remaining counts. $03F2 tests BE first. With zero in ACC,
+subtracting a zero BE sets W2 and selects space padding. Each output
+position decrements B5 even when padding. A count of eight terminates
+after eight stores. At $366A the same code copies the eight bytes back
+to $03EF down to $03E8. The four spaces were already present in the field.
+
+For a change to the width, inspect the limit at $36AB and both counts
+before changing the editor loop. For a change to device status handling,
+inspect $1F7E before $1F83. The first decision uses W1 from IO across a
+store, the second tests whether the low reply nibble equals one. The
+recording follows the alternative through $1F88 with status two.
+
 ## Reproduce the checks
 
 Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).
 [The executable operations](../tools/reader.mjs) drive the instruction
-text and independently reproduce 2,629,774 П7 and 1,542,548 trainer
-steps in 35 recordings. External replies and memory presence come from
+text and independently reproduce 3,102,727 П7 and 1,542,548 trainer
+steps in 36 recordings. External replies and memory presence come from
 the recordings. [Path checks](../tools/reader-paths.mjs) additionally
 predict selected multi-instruction outcomes. The trainer $0594 example
 uses catalog events. Replay covers a subset of the audit. An unobserved

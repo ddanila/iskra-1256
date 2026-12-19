@@ -200,11 +200,15 @@ select_page_from_b2:
     ADD BE                    ; 03EB +В
     SUBK.ST 1                 ; 03EC −К↑
 
-.count_down_destination:
+count_text_destination:
     ADD B5                    ; 03ED +В
     SUBK.ST 1                 ; 03EE −К↑
     SUB B5                    ; 03EF −В
     BW2 return_byte_in_a1     ; 03F0 УП2
+; ACC zero. BE counts remaining source bytes, B5 counts destination
+; positions. With no source left, pad with spaces until B5 reaches zero.
+; The cassette reader enters here with BE = B5 = 8, B2 = 1.
+copy_or_pad_text:
     SUB BE                    ; 03F2 −В
     BW2 .fill_trailing_space  ; 03F3 УП2
     JMP select_page_from_b2   ; 03F5 БП
@@ -215,7 +219,7 @@ select_page_from_b2:
     ADDI $20                  ; 03F9 +С
     ST [A2]                   ; 03FB ↑(А)
     CALL retreat_second_text_pointer ; 03FC ПВ
-    JMP .count_down_destination ; 03FE БП
+    JMP count_text_destination ; 03FE БП
 
 ; Focus · Program navigation · Walk back through stored bytes and inspect packed digits.
 .org $0400

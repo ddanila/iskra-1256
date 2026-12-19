@@ -1972,12 +1972,12 @@
     ],
     "3600": [
       "read_tape_variables",
-      "inferred",
+      "observed",
       "ВВОД А dispatch destination"
     ],
     "3677": [
       "write_tape_variables",
-      "inferred",
+      "observed",
       "ВЫВОД А dispatch destination"
     ],
     "36F7": [

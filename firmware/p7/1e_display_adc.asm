@@ -365,29 +365,51 @@ receive_device_byte:
     XCHG                      ; 1F55 Обмен ?
     ST [io_data]              ; 1F56 ↑Я ?
     CALL add_one_to_input_mode ; 1F58 ПВ ?
-    ADD [$43]                 ; 1F5A +Я ?
-    CALL select_io_device     ; 1F5C ПВ ?
+    ADD [$43]                 ; 1F5A +Я
+    CALL select_io_device     ; 1F5C ПВ
 
 .read_device_status:
-    ADDK 4                    ; 1F5E +К ?
-    IO                        ; 1F5F Вызов ?
-    ST A2                     ; 1F60 ↑А ?
-    ADD.L A2                  ; 1F61 +МА ?
-    XORI $02                  ; 1F62 ДС ?
-    BW1 .begin_previous_program_byte ; 1F64 УП1 ?
+    ADDK 4                    ; 1F5E +К
+    IO                        ; 1F5F Вызов
+    ST A2                     ; 1F60 ↑А
+    ADD.L A2                  ; 1F61 +МА
+    XORI $02                  ; 1F62 ДС
+    BW1 fetch_device_operand ; 1F64 УП1
     ADD.L A2                  ; 1F66 +МА ?
     XORI $01                  ; 1F67 ДС ?
     BW1 .read_device_status   ; 1F69 УП1 ?
+
+fail_device_status:
     CALL report_device_failure ; 1F6B ПВ ?
 
-.begin_previous_program_byte:
-    CALL previous_program_byte ; 1F6D ПВ ?
-    ADD.L A5                  ; 1F6F +МА ?
-    DISPATCH $1F              ; 1F70 ПК ?
-    .byte $76, $76, $75, $6C, $23, $0E, $27, $F0 ; 1F72 unclassified
-    .byte $23, $0B, $29, $F0, $2C, $FA, $90, $20 ; 1F7A unclassified
-    .byte $01, $2D, $8A, $90, $20, $02, $2C, $6B ; 1F82 unclassified
-    .byte $C4, $18, $0F       ; 1F8A unclassified
+fetch_device_operand:
+    CALL previous_program_byte ; 1F6D ПВ
+    ADD.L A5                  ; 1F6F +МА
+    DISPATCH $1F              ; 1F70 ПК
+    .byte $76, $76            ; 1F72 unclassified
+    .byte lo(rewind_cassette) ; 1F74 dispatch offset for F04(2)
+
+; F04(2) enters with zero. Exchange puts $0F on OUT. Command $0B
+; returns status 2 in the rewind example. ST leaves the IO flags intact.
+rewind_cassette:
+    ADDK 1                    ; 1F75 +К
+    ADDI $0E                  ; 1F76 +С
+    XCHG                      ; 1F78 Обмен
+    ST A0                     ; 1F79 ↑А
+    ADDI $0B                  ; 1F7A +С
+    IO                        ; 1F7C Вызов
+    ST A0                     ; 1F7D ↑А
+    BNW1 fail_missing_device  ; 1F7E УП0
+    ADD.L A0                  ; 1F80 +МА
+    XORI $01                  ; 1F81 ДС
+    BW1 .finish_rewind        ; 1F83 УП1
+    ADD.L A0                  ; 1F85 +МА
+    XORI $02                  ; 1F86 ДС
+    BNW1 fail_device_status   ; 1F88 УП0
+
+.finish_rewind:
+    ST B4                     ; 1F8A ↑В
+    CALL add_one_to_input_mode ; 1F8B ПВ
 
 ; Dispatch $1F19 index $01
 fetch_reverse_digit_index:
@@ -476,6 +498,8 @@ prepare_expression_operand:
 
 resume_test_a3_high_against_01:
     CALL test_a3_high_against_01 ; 1FF8 ПВ ?
+
+fail_missing_device:
     CALL report_device_missing ; 1FFA ПВ ?
 
 test_a3_w1_then_power_on:

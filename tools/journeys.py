@@ -438,6 +438,15 @@ def guide(name, rows, keys, trainer):
                 "Store the final numeric byte at the destination pointer.",
             )
         ],
+        "string-rewind": [
+            (0x20E4, "Write string", "The reconstructed call selects $3677 for ВЫВОД А."),
+            (0x1F75, "Rewind", "F04(2) selects slot $1F74. Send $0F through OUT and issue command $0B."),
+            (0x1F7D, "Rewind status", "Save reply 2 in A0. W1 still comes from IO."),
+            (0x3600, "Read string", "ВВОД А enters from $20DE. A5 will select the string path."),
+            (0x364D, "Record marker", "The first payload byte is $54 (T), distinct from $17."),
+            (0x366A, "Copy field", "BANK selects $03F2. Copy eight bytes, including four spaces."),
+            (0x3670, "Field count", "Zero minus one borrows. Leave the loop at $3673."),
+        ],
         "list-line": [
             (0x2C2B, "Insert", "Write the first byte of 9+3=>А00."),
             (
@@ -498,11 +507,15 @@ def capture(job, data, ref):
             name + " entry " + address,
         )
     track_calls(rows, data, name)
+    return pack(image, name, session["name"], rows, keys)
+
+
+def pack(image, name, session_name, rows, keys):
     checkpoints, screen = guide(name, rows, keys, image == "trainer")
     raw = json.dumps(
         {
             "image": image,
-            "session": session["name"],
+            "session": session_name,
             "steps": rows,
             "keys": keys,
             "guide": checkpoints,
@@ -516,7 +529,7 @@ def capture(job, data, ref):
     print(image, name, len(rows), len(packed), flush=True)
     return {
         "name": name,
-        "session": session["name"],
+        "session": session_name,
         "file": filename,
         "sha256": hashlib.sha256(packed).hexdigest(),
     }
