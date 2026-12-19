@@ -812,3 +812,8 @@ $(GUARDED_CASES): build/guarded-cases.vvp
 	vvp $< +$(subst -integrated-diff,,$@)
 
 test: $(GUARDED_CASES)
+
+.PHONY: trainer-program-diff trainer-program-provenance trainer-program-verify
+trainer-program-diff trainer-program-provenance trainer-program-verify: trainer
+	$(PYTHON) -m tools.trainer_program $(subst trainer-program-,,$@) $(if $(filter trainer-program-verify,$@),--jobs $(CIRCUIT_JOBS))
+trainer-program-verify: circuit-library-tools

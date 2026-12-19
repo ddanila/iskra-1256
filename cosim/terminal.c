@@ -180,7 +180,13 @@ int main(int argc, char **argv) {
     transfer.out=fopen(getenv("ISKRA_TRANSFER"),"w");
     if (!transfer.out) return 2;
   }
-  if(vectors || semantic || chronology.out || transfer.out) m.observe=&obs;
+  /* A compact, ordered view of the trainer program and translation area.
+   * Keep RAM masks and physical addresses from the functional bus observer. */
+  FILE *program = NULL;
+  if (getenv("ISKRA_PROGRAM_TRACE")) {
+    if (!trainer || !(program=fopen(getenv("ISKRA_PROGRAM_TRACE"),"w"))) return 2;
+  }
+  if(vectors || semantic || chronology.out || transfer.out || program) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
   /* A complete prefix of a cold recording can end in a loop. Never
@@ -213,7 +219,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out) {
+    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -229,6 +235,17 @@ int main(int argc, char **argv) {
       if(vectors) { b=snapshot(&m); old=old_byte(&m); }
       unsigned input_state=semantic_state(&m), old_sp=m.sp;
       result = iskra_functional_step(&m);
+      if (program && m.instructions!=before) {
+        for (unsigned i=0; i<obs.count; ++i) {
+          iskra_access a=obs.access[i];
+          if (!a.present || (a.kind!=ISKRA_RAM_READ && a.kind!=ISKRA_RAM_WRITE) ||
+              a.address<0xa8 || a.address>=0x1000) continue;
+          fprintf(program,"%" PRIu64 " %04x %c %04x %02x %02x %04x %04x %04x %04x\n",
+                  m.instructions,pc,a.kind==ISKRA_RAM_WRITE?'W':'R',a.address,a.value,a.mask,
+                  (m.ram[0x74]<<8)|m.ram[0x75],
+                  m.stack[m.sp],m.stack[(m.sp+15)&15],m.stack[(m.sp+14)&15]);
+        }
+      }
       if (transfer.out && m.instructions!=before) transfer_step(&transfer,&m,pc,input_state,old_sp);
       if (chronology.out && m.instructions!=before) journey_step(&chronology,&m,pc,input_state,old_sp);
       if (semantic && m.instructions!=before) semantic_step(&log,&m,pc,input_state,old_sp);
@@ -337,6 +354,7 @@ int main(int argc, char **argv) {
       if (key==(trainer?0x4d:0x4c)) log.phase=2;
       if (trainer && key==0x53) log.phase=3;
       if (chronology.out) fprintf(chronology.out,"K %u\n",key);
+      if (program) fprintf(program,"K %02x\n",key);
       press(&m.keys,key);
       irq+=m.keys.request;
       active = start = m.instructions;
@@ -404,5 +422,6 @@ int main(int argc, char **argv) {
     size_t written = fwrite(media,1,tape.length,f);
     if (fclose(f) || written != tape.length) return 2;
   }
+  if (program && fclose(program)) return 2;
   return status;
 }

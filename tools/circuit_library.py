@@ -102,7 +102,9 @@ def check_unmapped_pair(rows, target):
     raise ValueError(f"Missing read at ${pending:04X}")
 
 
-def replay(item, trainer, count):
+def replay(item, trainer, count, *, media_in=None, media_out=None):
+    if (media_in is None) != (media_out is None) or (media_in is not None and "p12" not in item):
+        raise ValueError("explicit media require both input and output on a П12 run")
     name = item["id"]
     trace = FOLDER / (name + ".txt")
     trace.unlink(missing_ok=True)
@@ -124,7 +126,7 @@ def replay(item, trainer, count):
         from . import trainer_block
 
         env["ISKRA_P12"] = trainer_block.settings(item)
-        block = trainer_block.input_block(item)
+        block = trainer_block.input_block(item) if media_in is None else media_in
         options = [int(not item.get("printerDisconnected")), 0, len(block)]
         data = image("trainer") + block + " ".join(item["contacts"]).encode()
 
@@ -161,9 +163,10 @@ def replay(item, trainer, count):
         elif ref[-1].strip() != "T 0 0 0 1 0 0":
             raise ValueError(f"{name} expected an empty cassette")
     if "p12" in item:
+        expected = trainer_block.expected_block(item) if media_out is None else media_out
         media = ref[-1].split()
         if (media[0] != "T" or len(media) not in (7, 8)
-                or bytes.fromhex("".join(media[7:])) != trainer_block.expected_block(item)):
+                or bytes.fromhex("".join(media[7:])) != expected):
             raise ValueError(f"{name} changed trainer block")
     footer = 1 + bool(options) + (len(options) == 3)
     if (
