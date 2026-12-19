@@ -9,7 +9,9 @@ endmodule
 
 // Keep clk stable while hold_cpu is high. Continue pulsing commit for
 // service steps. The direct local byte and pull-up trials are opt-in.
-module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)(input clk,clear,commit,reset_key,x30_low,
+module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
+                      parameter GROUP_K=0, ARITHMETIC_C4=0,
+                      parameter [5:0] PIN15=6'bxxxxxx)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
                output usp, output reg request, output reg [18:0] events,
@@ -59,7 +61,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     wire pin5;
     and p5_d30b(pin5,p5a[4],p5a[5]);
     wire transfer_en,skip;
-    reg w0,prev_literal_t1,flags_valid,flag_clock;
+    reg w0,prev_alu_t1,flags_valid,flag_clock;
     wire cell_w1,cell_w2;
     wire w1=flags_valid ? cell_w1 : 1'bx;
     wire w2=flags_valid ? cell_w2 : 1'bx;
@@ -93,6 +95,11 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     wire group_k,k_n,group_k_n,k_minus;
     p5_group_k constants(p5c,group_k_n,k_minus);
     not p6_d22d(group_k,group_k_n);
+    // П5 D18 sign and candidate П4 D33.2 preset, matching the C trial modes.
+    localparam K_PRESET_PLUS=1, K_PRESET_MINUS=2;
+    wire k_trial = group_k && (GROUP_K==K_PRESET_PLUS || GROUP_K==K_PRESET_MINUS);
+    wire k_preset = GROUP_K==K_PRESET_PLUS ? ~k_minus : k_minus;
+    wire k_transfer = k_trial && t[1];
     nand p6_d30a(k_n,group_k,phase[0]);
     nand p6_d32b(sel[2],pv_n,short_n,k_n);
 
@@ -159,7 +166,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     // commit. Leave unverified bus drivers and the M2 feedback path open.
     wire [7:0] m3,mux_bus;
     p6_mux bus_mux(sel,p3_sel==2 ? m2 : 8'hxx,8'hxx,~data,8'hxx,rgm,usp,
-                   6'hxx,pin14,4'hx,mux_bus);
+                   PIN15,pin14,4'hx,mux_bus);
     assign m3=(sel==0 || sel==2 || sel==4 || sel==5) ? mux_bus : 8'hxx;
     bus_route sources(consume ? 9'h1df : commands_n,m3,
                       8'hxx,8'hxx,8'hxx,rio,rso,m4,m1,p3_sel);
@@ -171,18 +178,21 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     wire m_cm = direct & u[4];
     nand d28(plus_n,m_cm,avdc_n);
     wire [5:0] alu_pins = consume ? (read_mode==READ_PLUS ? 6'h3d : 6'h3f)
+                                  : k_transfer ? {4'hf,k_minus,~k_minus}
                                   : {~u[4],p5a[1],p5a[2],p5a[0],plus_n,1'b1};
     p3_data path(alu_pins,
                  p3_sel,m1,8'hxx,acc,w0,m2,s,logic_mode,f,c4,c8,eq);
     reg [7:0] saved_m2,saved_f;
-    reg saved_c8,saved_eq,saved_avdc;
-    // Literal writeback only. No IV.t2 qualification or async overrides.
-    p3_flags flags(flag_clock,1'b0,saved_avdc,saved_eq,1'bx,saved_c8,
+    reg saved_c4,saved_c8,saved_eq,saved_avdc;
+    // D14.1 qualification is optional for non-AVDC writes, including 23.
+    p3_flags flags(flag_clock,ARITHMETIC_C4!=0,saved_avdc,saved_eq,saved_c4,saved_c8,
                    2'b11,2'b11,cell_w1,cell_w2);
     reg [4:0] saved_mode;
     wire literal = ~(&d1[3:0]);
     wire condition = ~(&d1[14:12]);
-    wire unsupported = ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire sample_k = k_transfer && f0 && sel==4 && p3_sel==0;
+    wire sample_alu = (operand & literal & m_cm) | sample_k;
+    wire unsupported = ~k_trial & ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     wire invalidate = (t[0] & f0 & unsupported) |
                       (!LOCAL_BYTE & events[11] & (~d1[4] | short_a));
     wire load_rio = !hold_cpu && access_set && p3_sel[1];
@@ -199,23 +209,25 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
             {ao_n,acc,w0} <= 'x;
             flags_valid <= 0;
             flag_clock <= 0;
-            prev_literal_t1 <= 0;
+            prev_alu_t1 <= 0;
         end else if (hold_cpu) begin
             flag_clock <= 0;
             if (consume) acc <= f;
         end else begin
             if (~ao_load_n) ao_n <= m1;
             else if (t[0] & f0 & unsupported) ao_n <= 'x;
-            prev_literal_t1 <= literal & t[0];
-            if (prev_literal_t1 & ~t[0]) w0 <= 0;
+            prev_alu_t1 <= (literal | k_trial) & t[0];
+            if (prev_alu_t1 & ~t[0]) w0 <= 0;
+            if (k_transfer) w0 <= k_preset;
             if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n & ~(select_cm & t[0]),2'b11};
-            sampled <= operand & literal & m_cm;
-            if (operand & literal & m_cm) begin
+            sampled <= sample_alu;
+            if (sample_alu) begin
                 saved_m2 <= m2;
                 saved_mode <= {logic_mode,s};
                 saved_f <= f;
                 saved_eq <= eq;
-                saved_avdc <= ~avdc_n;
+                saved_avdc <= ~avdc_n & ~sample_k;
+                saved_c4 <= c4;
                 saved_c8 <= c8;
             end
             flag_clock <= write_result;
