@@ -191,14 +191,44 @@ def guide_media(name, rows, mark):
             stop(
                 0x2389,
                 "Resume the workspace scan",
-                "Pointer one comes from the medium. Read the next grammar action through П10.",
+                "Pointer one comes from the medium. It points into a two-byte record.",
                 dest=0x1647,
             )
             stop(
                 0x16C6,
                 "Look up offset $87",
-                "The page-zero selector reads zero from $1687.",
+                "The argument of $1686 becomes a descriptor. Zero means a call on page $16.",
                 slot=(0x1687, 0),
+            )
+            stop(
+                0x16C6,
+                "Read the destination",
+                "In an ordinary scan $1688 is an option. Here it supplies the low byte of a call.",
+                slot=(0x1688, 0x3F),
+            )
+            stop(
+                0x2593,
+                "Redirect the grammar cursor",
+                "The saved position is on the offset. Pointer one now holds $003F relative to ROM page $16.",
+                write=(0x69, 0x3F),
+            )
+            stop(
+                0x16C6,
+                "Read the byte before startup",
+                "The byte just before $1640 is $38. The processor reads it as data.",
+                slot=(0x163F, 0x38),
+            )
+            stop(
+                0x2597,
+                "Clear the workspace option",
+                "The descriptor takes the option path. The branch clears ACC before the store.",
+                write=(0x5B, 0),
+            )
+            stop(
+                0x25A3,
+                "Wait for another key",
+                "Pointers two and fifteen match. The next CALL goes back through the same wrapper.",
+                dest=0x2293,
             )
         elif case == "run":
             stop(

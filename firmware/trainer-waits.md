@@ -119,7 +119,7 @@ same keys. Each control rejects the digit with 0032.
 |---|---|---|
 | $25A3, cold start | $25A5 | [Insert the digit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-cold#machine-code) at $00A8 and echo it |
 | $20FC, TOO BIG | $20FE | [Announce RUN](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-reject#machine-code) and restore state two |
-| $2386, incomplete array bound | $2388 | [Read a grammar action](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-bound#machine-code) from $1687 using the loaded pointer one |
+| $2386, incomplete array bound | $2388 | [Start a grammar call](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-bound#machine-code) at $1687 using the loaded pointer one |
 | $2908, translated FORTRAN | $290A | [Fetch $8B](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-run#machine-code) at $00A8 from the loaded ALGOL program |
 
 **p12-wait-sum** changes just the recorded sum. The display reports
@@ -127,6 +127,16 @@ same keys. Each control rejects the digit with 0032.
 presses DISPLAY. State three reports 0031 for the command and leaves
 both returns pending. The bit change and the kind of input both matter.
 Whether an intact source alone can produce this path remains open.
+
+In **p12-wait-bound**, the restored cursor lands on the argument of
+[$1686](trainer/16_startup.asm#L164). Read $00 as a descriptor and
+the next option $3F becomes its offset. The grammar call saves the
+position on $1688 and installs $003F in pointer one. The TABLE at
+$16C6 consequently reads [$38 just before boot_entry](trainer/16_startup.asm#L70).
+The decoder takes the option path. The branch at $256E clears ACC,
+so $2597 writes zero to $5B. Pointers two and fifteen match and
+$25A3 calls the keyboard wrapper again. The instruction fetch
+for TABLE is at $16C6. $163F is data on this path.
 
 ## The increment survives TOO BIG
 

@@ -67,7 +67,7 @@ copy_pointer_three_to_seven:
     BANK                      ; 163B УСП
     CALL copy_pointer         ; 163C ПВ
     RET                       ; 163E ВВ
-    .byte $38                 ; 163F unclassified
+    .byte $38                 ; 163F grammar option via $16C6 after the $1687 call in p12-wait-bound
 
 ; observed · Boot dispatch destination calls 1607
 boot_entry:
@@ -161,8 +161,8 @@ select_translation_table_9:
     grammar_argument $01, $00 ; 1680 lookup
     grammar_argument_depth $00, $00 ; 1682 lookup
     grammar_call $1688        ; 1684 lookup
-    grammar_argument_depth $01, $00 ; 1686 lookup
-    grammar_option $3F        ; 1688 lookup
+    grammar_argument_depth $01, $00 ; 1686 lookup · entering at $1687 takes $00 $3F as a call to $163F
+    grammar_option $3F        ; 1688 lookup · also the offset when the cursor starts one byte earlier
     .byte $90                 ; 1689 lookup
     .byte $00                 ; 168A unclassified
     .byte $81                 ; 168B lookup
