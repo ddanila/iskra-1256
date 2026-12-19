@@ -817,3 +817,7 @@ test: $(GUARDED_CASES)
 trainer-program-diff trainer-program-provenance trainer-program-verify: trainer
 	$(PYTHON) -m tools.trainer_program $(subst trainer-program-,,$@) $(if $(filter trainer-program-verify,$@),--jobs $(CIRCUIT_JOBS))
 trainer-program-verify: circuit-library-tools
+
+.PHONY: trainer-program-inspect
+trainer-program-inspect: trainer-program-diff
+	$(PYTHON) -m tools.trainer_program inspect build/trainer-program/a-base.block --execution build/trainer-program/execution.json

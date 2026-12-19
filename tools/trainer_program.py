@@ -392,10 +392,34 @@ def execution(rows):
                 "runtime binding",
             )
         results[name] = {
+            "blockSha256": hashlib.sha256(data).hexdigest(),
             "output": lines[-2],
             "cursorReads": cursor,
             "writes": [e for e in events if e["op"] == "W"],
         }
+    from .trainer_program_inspect import inspect_block
+
+    for name in rows:
+        block = (OUT / (name + ".block")).read_bytes()
+        report = inspect_block(block, results)
+        require(report["assignmentReads"], name, "missing observed assignment")
+        if name.endswith("-goto"):
+            require(
+                len(report["assignmentReads"]) == 2
+                and any(f["kind"] == "jump" for f in report["fields"]),
+                name,
+                "jump",
+            )
+        if name.endswith("-loop"):
+            require(
+                report["assignmentReads"].count(
+                    "A:=A+I" if name.startswith("a") else "A=A+I"
+                )
+                == 3,
+                name,
+                "loop visits",
+            )
+        save(name + ".json", report)
     save("execution.json", results)
     return trials
 
@@ -406,7 +430,27 @@ def main():
     commands.add_parser("diff")
     commands.add_parser("provenance")
     commands.add_parser("verify").add_argument("--jobs", type=int, default=4)
+    inspector = commands.add_parser("inspect")
+    inspector.add_argument("block", type=Path)
+    inspector.add_argument("--json", action="store_true")
+    inspector.add_argument(
+        "--execution", type=Path, help="attach matching reads from execution.json"
+    )
     args = parser.parse_args()
+    if args.command == "inspect":
+        from .trainer_program_inspect import inspect_block, render
+
+        try:
+            runs = json.loads(args.execution.read_text()) if args.execution else None
+            report = inspect_block(args.block.read_bytes(), runs)
+        except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
+            parser.error(str(exc))
+        print(
+            json.dumps(report, indent=2, ensure_ascii=False)
+            if args.json
+            else "\n".join(render(report))
+        )
+        return
     if args.command == "diff":
         rows = differential()
         execution(rows)
