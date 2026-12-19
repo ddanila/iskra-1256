@@ -4,7 +4,14 @@ import hashlib
 import re
 
 from .trainer_block import ADDRESSES
-from .trainer_control import completed_stores, controls, decisions, explain, timeline
+from .trainer_control import (
+    completed_stores,
+    controls,
+    decisions,
+    explain,
+    saved_cursors,
+    timeline,
+)
 
 BASE = 0xA8
 TEXT = BASE + 0x400
@@ -290,6 +297,20 @@ def inspect_block(block, executions=None):
                     decision["taken"] = (arms[selected] or ["continue"])[0]
                     decision["skipped"] = (arms[not selected] or ["—"])[0]
             report["loops"] = timeline(report["controls"], reads, report["updates"])
+            saved = list(saved_cursors(match["writes"], match.get("stackReads", [])))
+            for loop in report["loops"]:
+                control = next(c for c in report["controls"] if c["ram"] == loop["ram"])
+                loop["savedCursors"] = sorted(
+                    (
+                        pair
+                        for pair in saved
+                        if loop["ram"] < pair["cursor"] < control["body"]
+                        and loop["start"]["step"]
+                        <= pair["writes"][0]["step"]
+                        <= loop.get("exit", {"step": float("inf")})["step"]
+                    ),
+                    key=lambda pair: pair["writes"][0]["step"],
+                )
     region(end, TEXT, "workspace")
     stop = ram.find(b"\xd4$$", TEXT)
     if stop >= 0 and ram[TEXT] == (0xE1 if lang == "ALGOL" else 0xE0):

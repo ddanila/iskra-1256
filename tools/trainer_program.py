@@ -59,7 +59,7 @@ def corpus(lang):
         yield "goto", fortran("A=0.\nGO TO2\nA=1.\n2A=A+2")
 
 
-def run(name, keys, block=b"", watch=False):
+def run(name, keys, block=b"", watch=False, *, compact=False):
     """Cold start every trial. Only contacts and the mounted medium survive."""
     OUT.mkdir(parents=True, exist_ok=True)
     stream = [f"{k:02x}" for k in contacts(keys)]
@@ -78,6 +78,10 @@ def run(name, keys, block=b"", watch=False):
         if block:
             (root / "in").write_bytes(block)
             env["ISKRA_TAPE_IN"] = str(root / "in")
+        if compact:
+            # The two-copy trials only observe program bytes. LIST spends
+            # millions of steps polling the printer in low workspace.
+            env["ISKRA_PROGRAM_COMPACT"] = "1"
         if watch:
             env["ISKRA_PROGRAM_TRACE"] = str(OUT / (name + ".trace"))
         proc = subprocess.run(
@@ -241,7 +245,9 @@ def provenance():
                     )
                 for action, keys in actions.items():
                     name = f"{lang}-{mask}-{'bad' if bad else 'ok'}-{action}"
-                    item, result = run(name, "<TAPE>" + keys, medium, True)
+                    item, result = run(
+                        name, "<TAPE>" + keys, medium, True, compact=True
+                    )
                     out = item["output"]
                     require(
                         ("!0145 ERROR" if bad else "!0022 END OF FILE") in out,
@@ -345,6 +351,13 @@ def execution_record(data, output, events):
         "blockSha256": hashlib.sha256(data).hexdigest(),
         "output": output,
         "cursorReads": [e["ram"] for e in reads],
+        "stackReads": [
+            e
+            for e in events
+            if e["pc"] == "2133"
+            and e["op"] == "R"
+            and e["stack"][0] in ("217a", "2183")
+        ],
         "cursorEvents": reads,
         "writes": [e for e in events if e["op"] == "W"],
     }

@@ -355,7 +355,7 @@ copy_paged_digit_bytes:
     JMP .count_digit_pair     ; 3E65 БП
 .endscope
 
-; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
+; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DD and ALGOL A at $D0 in the recorded 9+3 programs.
 ; Contract · ACC selects a destination pair. Store three or six packed digit pairs through it, then append B1. The 9+3 runs write 12 00 00 01 in hex.
 store_numeric_result:
 .scope
@@ -384,7 +384,7 @@ store_numeric_result:
     ADD A1                    ; 3E80 +А
     PAGE                      ; 3E81 УСМ
     ADD result_header         ; 3E82 +В
-    ST [A2]                   ; 3E83 ↑(А)
+    ST [A2]                   ; 3E83 ↑(А) · header completes a six-digit store after three writes at $3E55
 ; For precision six, A1:A2 points to the header after three packed digit pairs.
 ; $40 also encodes exponent −64. Inspect all three digit pairs before identifying zero.
     RET                       ; 3E84 ВВ
@@ -716,7 +716,7 @@ check_mode_and_copy_pointer:
     CALL append_typed_value   ; 3FB8 ПВ
     RET                       ; 3FBA ВВ
 
-append_translation_marker:
+append_forward_address_tag:
     ADDI $8A                  ; 3FBB +С
     CALL append_translation_byte ; 3FBD ПВ
     RET                       ; 3FBF ВВ

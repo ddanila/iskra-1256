@@ -71,6 +71,9 @@ is 00BC then 00C5. Both reach the addition and print two. The loop
 examples revisit the addition three times. Cursor reads can include
 lookahead. An operator read alone cannot establish that a store completed.
 
+[Follow FOR, DO and IF](trainer-control-flow.md) to compare operator
+reads with completed numeric stores, body entries and skipped branches.
+
 ## Reproduce
 
 Run from the Iskra root with the pinned submodules initialized.

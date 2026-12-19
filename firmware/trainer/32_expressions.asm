@@ -108,7 +108,7 @@ save_operand_sign:
     SUBK 1                    ; 3272 −К
     BW2 .use_saved_sign       ; 3273 УП2
     CALL arithmetic_common    ; 3275 ПВ
-    CALL store_typed_value    ; 3277 ПВ
+    CALL store_typed_value    ; 3277 ПВ · step update, including the terminal DO candidate
     ADD [numeric_mode]        ; 3279 +Я
     SUBK 2                    ; 327B −К
     BNW1 .use_saved_sign      ; 327C УП0
@@ -1230,7 +1230,7 @@ load_bf_into_pointer_4_low:
 
 ; Contract · Fetch the source character before advancing the cursor.
 begin_load_bf_from_pointer_two:
-    CALL fetch_source_character ; 36FB ПВ
+    CALL fetch_source_character ; 36FB ПВ · reads the low then high bytes when following an $8A patch
     CALL advance_pointer_two  ; 36FD ПВ
     RET                       ; 36FF ВВ
 
@@ -1703,7 +1703,7 @@ set_expression_mode_high_bit:
 
 ; Contract · Preserve pointer two before stacking marker $16.
 expressions_push_pointer_two:
-    CALL push_pointer_two     ; 38AF ПВ
+    CALL push_pointer_two     ; 38AF ПВ · save $00C9 for the outer FOR in a-flow-list
     ADDI $16                  ; 38B1 +С
     JMP expressions_push_byte ; 38B3 БП
 ; Entry · $C0 and $C5 select $B4 at $3816. The JMP operand supplies $09 and the ADD below supplies $24. Bank one makes the destination clear_registers_in_class_table. Save $38B6 on the stack. No return observed.
@@ -2493,7 +2493,7 @@ reduce_assignment:
     XORI assignment_priority  ; 3BF0 ДС
     BW1 .defer_assignment     ; 3BF2 УП1 · chain-two
     CALL restore_flags_and_pointer ; 3BF4 ПВ
-    CALL store_typed_value    ; 3BF6 ПВ
+    CALL store_typed_value    ; 3BF6 ПВ · assignment path, also used to bind each ALGOL list value
     CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК
     .byte lo(finish_percent_output) ; 3BFC dispatch offset

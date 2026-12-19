@@ -150,12 +150,20 @@ def check(name, lang, report, total):
     actual = []
     for visit in report["loops"]:
         lab.require("exit" in visit, name, "unclosed loop")
+        lab.require(visit["savedCursors"], name, "no matching cursor push/pop")
         actual.append(
             [int(steps[row["counter"]]["value"]) for row in visit["iterations"]]
         )
     expected = [BODY[name]] if name in BODY else []
     if name == "bound":
         expected = [[1, 2]] if lang == "a" else [[1]]
+    if name == "list":
+        lab.require(
+            [s["cursor"] for s in report["loops"][0]["savedCursors"]]
+            == [0xC9, 0xCD, 0xD2, 0xD7],
+            name,
+            "list cursors",
+        )
     if name == "double":
         expected = [[1, 2], [1, 2], [1, 2]]
         outer, *inner = report["loops"]
@@ -239,23 +247,28 @@ def generate(group, jobs):
         ]
         report["translationWrites"] = writes
         for control in report["controls"]:
-            if control["kind"] == "if":
-                continue
-            start = control["ram"]
-            end = control.get("exitPatch", control["end"])
-            for i in range(start, end):
-                val = block[i - 8]
-                if val not in (0x92, 0x93, 0x94, 0x98, 0x99):
-                    continue
-                # A pointer byte can look like a separator. Only the marker
-                # writer's stack identifies a translated selector.
-                for event in writes:
-                    if (
-                        event["ram"] == i
-                        and event["byte"] == val
-                        and event["stack"][1] == "2c1d"
-                    ):
-                        control.setdefault("markers", []).append(event)
+            for i in control.get("selectors", []):
+                val = block[lab.tape.ADDRESSES.index(i)]
+                # The shared append helper also emits literal digits. Distinguish
+                # translated separators from input tokens by the saved return PC.
+                ret = "2676" if val in (0xD0, 0xD1, 0xD2) else "2c1d"
+                marker = next(
+                    (
+                        e
+                        for e in writes
+                        if e["ram"] == i
+                        and e["byte"] == val
+                        and e["stack"][:2] == ["21f0", ret]
+                    ),
+                    None,
+                )
+                readers = [
+                    e for e in run["cursorEvents"] if e["ram"] == i and e["byte"] == val
+                ]
+                lab.require(marker is not None, key, ("selector writer", i))
+                control.setdefault("markers", []).append(
+                    {"writer": marker, "readers": readers}
+                )
         lab.save(key + ".json", report)
     lab.save(group + "-execution.json", runs)
     if group == "verify":

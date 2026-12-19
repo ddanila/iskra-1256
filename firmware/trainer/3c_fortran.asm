@@ -86,7 +86,7 @@ push_indirect_operand:
     CALL read_pair_backwards  ; 3C67 ПВ
 
 begin_push_pointer_two:
-    CALL push_pointer_two     ; 3C69 ПВ
+    CALL push_pointer_two     ; 3C69 ПВ · ALGOL list operand cursor or FORTRAN DO control record, before marker $22
     ADDI $22                  ; 3C6B +С
     CALL push_byte            ; 3C6D ПВ
     JMP route_fortran_expression ; 3C6F БП
