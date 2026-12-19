@@ -134,7 +134,7 @@ def differential():
     rows = {}
     for lang in "af":
         for name, source in corpus(lang):
-            item, data = record(lang, name, source, name == "base")
+            item, data = record(lang, name, source, True)
             _, repeat = record(lang, name, source)
             if data != repeat:
                 raise ValueError((item["id"], "unstable RECORD", changes(data, repeat)))
@@ -385,7 +385,12 @@ def execution(rows):
                 if e["op"] == "W":
                     ram[e["ram"]] = e["byte"]
             require(
-                (ram[tag + 2] << 8 | ram[tag + 3]) == cell
+                int.from_bytes(
+                    data[tape.ADDRESSES.index(tag + 2) : tape.ADDRESSES.index(tag + 4)],
+                    "big",
+                )
+                == (0xA9 if lang == "a" else 0xDD)
+                and (ram[tag + 2] << 8 | ram[tag + 3]) == cell
                 and bytes(ram[i] for i in range(cell, cell + 4))
                 == bytes.fromhex("12000001"),
                 name,
@@ -403,6 +408,40 @@ def execution(rows):
         block = (OUT / (name + ".block")).read_bytes()
         report = inspect_block(block, results)
         require(report["assignmentReads"], name, "missing observed assignment")
+        # Follow the originating stores through the shared pointer writer.
+        writes = [
+            e
+            for e in observations(name, range(BASE, 0x4A8))
+            if e["op"] == "W" and e["contact"] != "29"
+        ]
+        for field in report["fields"]:
+            if field["kind"] == "patch":
+                pos = field["ram"]
+                for offset, ret in [(1, "2c36"), (2, "2c3c")]:
+                    require(
+                        any(
+                            e["ram"] == pos + offset
+                            and ret in e["stack"]
+                            and e["byte"] == block[tape.ADDRESSES.index(pos + offset)]
+                            for e in writes
+                        ),
+                        name,
+                        field,
+                    )
+        if name.endswith(("-loop", "-if")):
+            require(
+                any(f["kind"] == "patch" for f in report["fields"]),
+                name,
+                "missing forward address",
+            )
+        if name.endswith("-base"):
+            for value, ret in [(0x8B, "2c0c"), (0x82, "30b2"), (0x8D, "2c1d")]:
+                require(
+                    any(e["byte"] == value and ret in e["stack"] for e in writes),
+                    name,
+                    ("record marker", value),
+                )
+        report["translationWrites"] = writes
         if name.endswith("-goto"):
             require(
                 len(report["assignmentReads"]) == 2

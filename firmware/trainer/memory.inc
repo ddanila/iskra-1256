@@ -174,6 +174,9 @@
 .equ token_width_bias, $30
 .equ display_columns, 64
 .equ listing_origin, $A8
+; Tags in the translated stream. See trainer-program.md for digit controls.
+.equ translation_block_tag, $8B
+.equ numeric_text_tag, $8D
 .equ copy_verbatim, $39
 .equ saw_name_letter, $64
 

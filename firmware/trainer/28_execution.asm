@@ -549,7 +549,7 @@ read_expression_mode_into_b6:
     ADDI $60                  ; 2A05 +С
     DISPATCH $2C              ; 2A07 ПК
     .byte lo(open_translation_block) ; 2A09 dispatch offset
-    .byte lo(append_marker_8d) ; 2A0A dispatch offset
+    .byte lo(append_numeric_text_tag) ; 2A0A dispatch offset
     .byte lo(execution_add_expression_state) ; 2A0B dispatch offset
     .byte lo(prepare_selector_8a) ; 2A0C dispatch offset
     .byte lo(prepare_workspace_push) ; 2A0D dispatch offset from $2A07
@@ -1029,7 +1029,7 @@ open_translation_block:
     ADD [stacked_code]        ; 2C02 +Я
     CALL push_byte            ; 2C04 ПВ
     ST [stacked_code]         ; 2C06 ↑Я
-    ADDI $8B                  ; 2C08 +С
+    ADDI translation_block_tag ; 2C08 +С
     CALL append_translation_byte ; 2C0A ПВ
     ADDI (9 << 4) | 13        ; 2C0C +С
 ; Pointer thirteen now supplies the default link for declarations in
@@ -1047,8 +1047,8 @@ route_workspace_after_append:
     .byte lo(advance_workspace_cursor) ; 2C18 dispatch offset
 
 ; Dispatch $2A07 index $01
-append_marker_8d:
-    ADDI $8D                  ; 2C19 +С
+append_numeric_text_tag:
+    ADDI numeric_text_tag     ; 2C19 +С · precedes 39 and 33 in both 9+3 recordings
 
 emit_translation_marker:
     CALL append_translation_byte ; 2C1B ПВ
@@ -1089,7 +1089,7 @@ patch_forward_address:
 ; Dispatch $2A07 index $06
 decrement_before_translation:
     SUBK 1                    ; 2C3E −К
-    JMP append_marker_8d      ; 2C3F БП
+    JMP append_numeric_text_tag      ; 2C3F БП
 
 ; Observed from $2A07. See a-syntax-4.
 append_tagged_expression:

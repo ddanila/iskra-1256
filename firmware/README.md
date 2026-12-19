@@ -17,6 +17,7 @@ Step through a CALL built from the preceding JMP and the following ADD.
 
 [Save and reload a trainer program](trainer-block.md) to compare the
 cassette controllers, the working registers and recovery after an error.
+[Inspect the recorded program](trainer-program.md) to follow a digit from translation through DISPLAY.
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.

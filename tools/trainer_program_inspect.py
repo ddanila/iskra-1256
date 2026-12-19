@@ -117,7 +117,7 @@ def decode_program(data, language):
             variables[tag] = {
                 "name": name[1].decode(),
                 "tag": tag,
-                "class": name[2][0],
+                "control": name[2][0],
                 "link": word(data, tag + 2),
                 "references": [],
             }
@@ -147,7 +147,7 @@ def decode_program(data, language):
                 emit(
                     end,
                     "assignment",
-                    var["name"] + ("=" if assign == 61 else ":=") + expr,
+                    var["name"] + ("=" if language == "FORTRAN" else ":=") + expr,
                     tag=tag,
                     expression=expr,
                     operator=start - 1,
@@ -163,7 +163,12 @@ def decode_program(data, language):
         elif c == 0x8B and pos + 4 <= len(data) and data[pos + 3] == 0xA2:
             emit(pos + 4, "header", "block", link=word(data, pos + 1))
         elif c == 0x8A and pos + 3 <= len(data):
-            emit(pos + 3, "raw", "unknown")
+            # patch_forward_address writes the low byte first, unlike GO TO.
+            target = int.from_bytes(data[pos + 1 : pos + 3], "little")
+            if pos + 3 <= target < len(data):
+                emit(pos + 3, "patch", "forward address", target=target)
+            else:
+                emit(pos + 3, "raw", "unknown")
         elif c == 0x8C and pos + 3 <= len(data) and word(data, pos + 1) in variables:
             ref = word(data, pos + 1)
             variables[ref]["references"].append(pos + 1)

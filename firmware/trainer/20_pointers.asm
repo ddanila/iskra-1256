@@ -788,7 +788,7 @@ reset_source_cursor:
     ST [A0]                   ; 2283 ↑(А)
     ADD A0                    ; 2284 +А
     ADDK.ST 1                 ; 2285 +К↑
-    ADDI $A8                  ; 2286 +С
+    ADDI listing_origin       ; 2286 +С
     ST [A0]                   ; 2288 ↑(А)
     RET                       ; 2289 ВВ
 

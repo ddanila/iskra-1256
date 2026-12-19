@@ -260,7 +260,7 @@ fetch_translation_character:
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
-    CALL fetch_source_character ; 1108 ПВ
+    CALL fetch_source_character ; 1108 ПВ · DISPLAY reads the digit through $2133 at $00C2 (ALGOL) or $00B8 (FORTRAN) in 9+3
     ADD B0                    ; 110A +В
     ST A7                     ; 110B ↑А
     BANK                      ; 110C УСП
@@ -1395,7 +1395,7 @@ advance_transfer:
 
 store_transfer_byte:
     ADD transfer_byte         ; 15A4 +А
-    ST [block_offset]         ; 15A5 ↑(А)
+    ST [block_offset]         ; 15A5 ↑(А) · each retry overwrites RAM before the checksum decision at $15AF
     JMP advance_transfer      ; 15A6 БП
 
 ; Entry · Stop playback. Subtract the sum in A5 from the received byte in A4 modulo 256. Subtract one. Only equal bytes borrow and reach $15B1 with W1 clear. The third failure calls here once more for cleanup.

@@ -792,7 +792,7 @@ insert_source_character:
     ADD BF                    ; 263C +В
     ST B0                     ; 263D ↑В
     ADDI pointer_2_high       ; 263E +С
-    CALL write_pointed_byte   ; 2640 ПВ
+    CALL write_pointed_byte   ; 2640 ПВ · BF to the input area, $04B3 for the final 3 in ALGOL 9+3
     DISPATCH $25              ; 2642 ПК
     .byte lo(measure_source_width) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
@@ -838,7 +838,7 @@ check_workspace_space:
     BW1 .route_operation      ; 2670 УП1
     ST B0                     ; 2672 ↑В
     ADD BF                    ; 2673 +В
-    CALL append_translation_byte ; 2674 ПВ
+    CALL append_translation_byte ; 2674 ПВ · the same digit enters the translated stream at $00C2 via $21EE
 
 .route_operation:
     DISPATCH $23              ; 2676 ПК
