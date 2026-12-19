@@ -166,3 +166,5 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | П7 format index | $34CB has two observed writer and value combinations. Vary field width and index near a page boundary. Can $0438 borrow or $076B carry on a path returning here? |
 | П7 cassette variable count | The single-field case at $3670 borrows and exits. Try two adjacent fields and a short final field. Does $3671 loop back to $364B and does $3650 fall through on a $17 marker? |
 | П7 rewind status | F04(2) returns 2 at $1F7C. Compare a busy and an absent device, checking W1 after the store and the low reply nibble at $1F83 and $1F88. |
+| Trainer workspace mode | The original catalog has only 0 and 1 at $2465. Does any natural path reach $2463 with a different value in $35? Compare the low nibble and the stores to $8C and $8D. |
+| Trainer workspace selector | No audit session reads selector 4 at $2401. Trace writes to A0 on the incoming path from $23FB and compare the action codes for nested and empty expressions. |

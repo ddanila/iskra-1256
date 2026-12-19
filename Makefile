@@ -628,6 +628,7 @@ firmware-audit-report: firmware-audit-verify
 firmware-reader: override RESTORED = 1
 firmware-reader: firmware-expanded firmware-listings firmware-audit-report reader-test
 	node tools/build-reader.mjs
+	node tools/check-decisions.mjs
 
 reader-test:
 	node --test tools/reader.test.mjs

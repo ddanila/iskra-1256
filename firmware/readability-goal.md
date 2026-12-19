@@ -13,6 +13,38 @@ transfer. Those summaries and the 285 and 288 handwritten contracts cover
 different scopes. Full routine semantics remain open where a caller,
 exit or data interpretation is unresolved.
 
+## Verified checkpoint
+
+[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/a355f3c)
+and [the DAC explorer](https://github.com/ddanila/dac/commit/d1c8e6a)
+share the same source revision. The following counts are reproducible
+with `make firmware-reader RESTORED=1`.
+
+| Evidence | П7 | Trainer |
+|---|---:|---:|
+| Declared instruction starts in source and stock listing | 8,817 | 7,209 |
+| Distinct instructions retired in the audit | 7,911 | 6,930 |
+| Retired starts still represented as raw bytes | 0 | 0 |
+| Conditional sites with recorded flag writers | 726 | 690 |
+| Conditional sites with no recorded visit | 69 | 24 |
+| Visited decisions missing a distinct second successor | 207 | 152 |
+| Entries with a recorded example through return | 791 | 487 |
+| Unclassified bytes | 850 | 729 |
+
+The 36 step recordings check 4,645,275 instructions. The larger audit has
+876 sessions. Its reach extends beyond those step recordings. See
+[interpreter decisions](decisions.md) for predictions on 14 busy sites.
+The [cassette example](reading-paths.md#follow-a-cassette-field-in-both-directions)
+shows why the corpus matters. One additional regression exposed 44
+instructions that previously appeared as data.
+
+The remaining review includes higher-level contracts for entries currently
+described by operation, the unobserved decisions above and five disputed
+targets. П7 $22F1 and $23C5 lie in missing bytes. П7 $23CD and trainer
+$0808 and $0950 have established operand uses. A second use as an
+instruction would need independent evidence. See [questions 88–90](../docs/open-questions.md)
+before changing those boundaries.
+
 ## Start with names and routine contracts
 
 At [revision 4e25ef7](https://github.com/ddanila/iskra-1256/commit/4e25ef7),
@@ -56,9 +88,12 @@ images.
 - [ ] **Pseudocode.** Pair complex routines with structured pseudocode tied
   to source labels. Preserve relevant machine details such as wraparound,
   flag effects and bank selection. Check the pseudocode against recorded runs.
-- [ ] **DAC navigation.** Let readers follow callers, callees and branch
+- [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
+  The [browser checks](https://github.com/ddanila/dac/blob/d1c8e6a/tests/deployment-smoke.spec.js)
+  exercise both condition writers, contextual aliases, cross-ROM links,
+  a shared return, unobserved decisions and the cassette round trip.
 
 ## Evidence and completion
 

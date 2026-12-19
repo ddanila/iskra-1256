@@ -2,6 +2,8 @@
 
 See [reading paths](reading-paths.md) for entry contracts, condition writers,
 algorithm comparisons and the checks behind the DAC instruction reader.
+Follow [interpreter decisions](decisions.md) for the editor, cursor comparisons,
+buffered output and trainer workspace scans.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.
 
