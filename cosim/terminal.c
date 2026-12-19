@@ -242,10 +242,17 @@ int main(int argc, char **argv) {
           iskra_access a=obs.access[i];
           if (!a.present || (a.kind!=ISKRA_RAM_READ && a.kind!=ISKRA_RAM_WRITE) ||
               (!display_trace && a.address<0xa8) || a.address>=0x1000) continue;
-          fprintf(program,"%" PRIu64 " %04x %c %04x %02x %02x %04x %04x %04x %04x\n",
+          fprintf(program,"%" PRIu64 " %04x %c %04x %02x %02x %04x %04x %04x %04x",
                   m.instructions,pc,a.kind==ISKRA_RAM_WRITE?'W':'R',a.address,a.value,a.mask,
                   (m.ram[0x74]<<8)|m.ram[0x75],
                   m.stack[m.sp],m.stack[(m.sp+15)&15],m.stack[(m.sp+14)&15]);
+          /* Before the lower-bound subtraction, preserve the packed operand. */
+          if (pc==0x3a6f && a.kind==ISKRA_RAM_WRITE) {
+            fprintf(program," %02x:",m.ram[0x5b]);
+            for (int j=7;j>=2;--j) fprintf(program,"%02x",m.ram[j]);
+            fprintf(program,"%02x",m.ram[0x22]);
+          }
+          fputc('\n',program);
         }
       }
       if (transfer.out && m.instructions!=before) transfer_step(&transfer,&m,pc,input_state,old_sp);

@@ -168,7 +168,8 @@ def observations(name, addresses):
                     "byte": int(byte, 16),
                     "mask": mask,
                     "pointer7": cursor,
-                    "stack": stack,
+                    "stack": stack[:3],
+                    **({"operand": stack[3]} if len(stack) > 3 else {}),
                 }
 
 
@@ -337,7 +338,11 @@ def display_events(run_id):
         e
         for e in observations(run_id, range(4096))
         if e["contact"] == "53"
-        and (e["ram"] >= BASE or e["ram"] in (0x6A, 0x6B, 0x74, 0x75))
+        and (
+            e["pc"] in ("3a6f", "3f75")
+            or e["ram"] >= BASE
+            or e["ram"] in (0x6A, 0x6B, 0x74, 0x75)
+        )
     ]
 
 
