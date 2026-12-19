@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { decode, describe, hex, replay, segment } from "./reader.mjs";
-import { routes, checkAlgorithms } from "./reader-paths.mjs";
+import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
 
 const root = "build/semantic/";
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -82,6 +82,7 @@ function recordings(data, rom, code, flags) {
     const pending = new Set();
     total += steps.length;
     const algorithm = checkAlgorithms(image, steps, counts);
+    const tail = session === "entier-tail" && checkTailProducts(steps);
     replay(steps, code, rom, (i, ram, d, writer) => {
       const row = steps[i],
         pc = d.pc;
@@ -98,6 +99,7 @@ function recordings(data, rom, code, flags) {
         }
       }
       algorithm(i, ram);
+      if (tail) tail(i, ram);
       const frame = slots[row[5]];
       if (
         frame &&

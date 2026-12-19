@@ -105,8 +105,8 @@ For a verified instruction inside an operand see [ENTIER](alternate-paths.md).
 
 Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).
 [The executable operations](../tools/reader.mjs) drive the instruction
-text and independently reproduce 4,686,769 П7 and 2,092,878 trainer
-steps in 42 recordings. External replies and memory presence come from
+text and independently reproduce 4,686,769 П7 and 2,691,373 trainer
+steps in 46 recordings. External replies and memory presence come from
 the recordings. [Path checks](../tools/reader-paths.mjs) additionally
 predict selected multi-instruction outcomes. The trainer $0594 example
 uses catalog events. Replay covers a subset of the audit. An unobserved

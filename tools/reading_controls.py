@@ -1,4 +1,4 @@
-"""Follow-up contrasts for the published ENTIER and cassette recordings.
+"""Follow-up contrasts for the published conversion, ENTIER and cassette recordings.
 
 Run after make firmware-reader. These comparisons do not extend the audit.
 Fail if one would introduce a new instruction, transfer or table slot.
@@ -24,6 +24,20 @@ def cases():
     ):
         source = expression("a", f"ENTIER({value})")
         yield "trainer", value, Case("a", "a", source).stream(), result, products
+    for assignment, expected, entry in (
+        ("I:=1.5", "1.50000", 0x950),
+        ("I:=-1.5", "-1.50000", 0x950),
+        ("A:=1.5;I:=A", "1.50000", 0x950),
+        ("I:=15.0E-1", "1.50000", 0x950),
+        ("I:=0.5", "0.0", 0x8D0),
+        ("I:=-0.5", "0.0", 0x8D0),
+        ("I:=1.0E-2", "0.0", 0x8C7),
+        ("I:=1.0E5", "100000.", 0x950),
+        ("I:=1.0E16", "100000E+11", 0x950),
+    ):
+        source = f"BEGIN\nINTEGER I;REAL A;{assignment};A:=I;ВЫВОД(A)\nEND"
+        keys = Case("a", "a", source).stream()
+        yield "trainer", assignment, keys, expected, 0, entry
     for name in ('"ABC"', ""):
         for second in ("", "DEF", "XYZ"):
             lines = [
@@ -44,7 +58,7 @@ def cases():
             )
 
 
-def check(image, label, keys, expected, count, trace):
+def check(image, label, keys, expected, count, entry=None, *, trace):
     trainer = image == "trainer"
     job = {
         "image": image,
@@ -56,6 +70,11 @@ def check(image, label, keys, expected, count, trace):
     run, events = profile(job, trace)
     if not events or events["P", 0x836 if trainer else 0x3652] != count:
         raise ValueError(f"{label} loop count changed")
+    if entry is not None:
+        for pc in (0x950, 0x8D0, 0x8C7):
+            visits = int(pc == entry or (pc == 0x8C7 and entry == 0x8D0))
+            if events["P", pc] != visits:
+                raise ValueError(f"{label} changed path at {pc:04X}")
     audit = json.loads((OUT / (image + ".json")).read_text())
     for tag, pc, *rest in events:
         if (
@@ -113,4 +132,4 @@ def check(image, label, keys, expected, count, trace):
 if __name__ == "__main__":
     with TemporaryDirectory(dir=OUT) as work:
         for case in cases():
-            check(*case, Path(work) / "control.trace")
+            check(*case, trace=Path(work) / "control.trace")

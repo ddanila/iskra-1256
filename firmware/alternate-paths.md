@@ -58,9 +58,92 @@ count_products at $0822
 
 Zero therefore gives 255 multiplications and 256 tests. The call from
 $0949 takes 152,040 instructions from $0808 through the return at $0835.
-The replay verifies the count and the return to $094B. The trace explains
-the extra work. It leaves open why the result disagrees with ALGOL.
-No ROM patch is part of this test.
+The replay checks the count and the return to $094B. To predict the
+answer, start with the two packed pairs $10 $10 at $07 and $06. The
+second operand at $0F and $0E stays at $10 $10. A3.low selects four
+significant digits. Represent the magnitude as m × 10^e / 1000.
+
+```text
+m ← 1010, e ← 0, sign ← negative
+repeat 255 times
+    p ← m × 101
+    scale ← 100
+    if p ≥ 999950
+        scale ← 1000
+        e ← e + 1
+    m ← floor((p + scale / 2) / scale)
+    reverse sign
+```
+
+Multiplication by 1.01 divides the product by 100. At 999950 that
+quotient would round to 10000, so the extra factor of ten goes into
+the exponent. The [independent calculation](../tools/reader-paths.mjs)
+checks both groups, B2 and BE at all 256 visits to $0822. The magnitude
+goes from 9.955 after 230 products to 10.05 after 231. The final product
+is **+12.76**, packed as $12 $76 with exponent one.
+
+At **Round product** ($0833), B1 is back at six. The call to $0700
+adds $0B to the high digit seven of $76. The carry out of the low
+digit advances A0 to seven. Adding $67 to $12 gives $79 without a
+carry. The path through $0716 increments $12 to $13 and clears the
+lower pairs. At $0835 the pointer has retreated to $FF. Consequently
+$094C writes to $00FF. The call at $094D leaves $10 there and clears
+$00FE down to $00F8. The result at $07 through $00 survives as **13**.
+The historical reason for this behavior remains open.
+
+## Integer assignment
+
+Open [the shared byte at $0950](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0950#machine-code)
+and select **integer-real**. Use this ALGOL program for the first three
+rows, substituting the indicated expression for 3/2. The fourth assigns
+the function result directly to REAL A.
+
+```text
+BEGIN
+INTEGER I;REAL A;I:=3/2;A:=I;ВЫВОД(A)
+END
+```
+
+| Replay | Expression | Decision | Display |
+|---|---|---|---|
+| integer-real | 3/2 | $0902 enters $0950 | A=1.50000 |
+| integer-half | 1/2 | $08D2 selects $08C7 | A=0.0 |
+| integer-limit | 1.0E6 | $08E7 falls through to $08E9 | !0104 ERROR |
+| floor-limit | ENTIER(1.0E6) | $08E7 selects $08EF | !0130 ERROR |
+
+In П9 [apply_pending_conversion](trainer/3d_translator.asm), a clear
+control bit four and a pending expression marker let the assignment
+consume that marker. With expression_mode zero, BANK and CALL at
+$3FA2–03 enter П10 [select_integer_assignment](trainer/06_arithmetic.asm).
+ACC starts at zero. Two increments give mode two in A3.low at $087A.
+Entering one instruction later would give mode one. ENTIER goes via
+$3A46 and $09BF to $087A with mode zero.
+
+* **3/2.** B2 is zero. Bit six is clear, so $08E0 tests the low digit
+  of B2 against the low digit of the limit minus one. With limit six
+  the accepted low digits are zero through five. W1 measures a nibble
+  borrow here. The test alone says nothing about higher digits. The
+  call at $08D4 and dispatch via $08D8 reach $0900 with ACC zero.
+  Mode two minus two sets W2. The branch at $0902 enters $0950.
+* **1/2.** B2 is $7F. With bit six set, $08BE subtracts the mode from
+  zero. Only a nonzero mode can fall through $08BF. The calculation
+  `(B2 + 1) & $7F` gives zero and $08C5 selects $08D0. No intervening
+  instruction writes A3. The only known path into $08D2 therefore
+  subtracts one from a digit in 1…15. W2 must be set on this path.
+  $08C7 selects page zero, clears the first group and leaves B2 at $40.
+* **1.0E6.** B2 is six, so $08E4 falls through. At $08E6 zero minus
+  mode two borrows, selecting $44. Zero minus mode zero selects $58.
+  Both paths use the bank change at $08EB and call $214D. The display
+  prints these codes in octal.
+
+The bytes at $094F–53 are `2F 22 57 2F 22`. In **entier-tail** the
+first two form a jump to $0922. In **integer-real** the CPU starts at
+the first $22, executes ORI $57, then jumps from $0952 to $0922.
+The biased count is $57 + 6 − 0 − 1 = $5C. W1 selects the return at
+$092B to $3FA5, leaving the fractional digit intact. Both decodings
+are required to explain the readback. The four examples establish the
+observed behavior for these inputs. The reason for choosing $57
+remains open.
 
 ## When the cassette runs out of fields
 
@@ -116,10 +199,17 @@ For the ordinary path see [the string round trip](reading-paths.md#follow-a-cass
 
 ## Separate the name, length and arithmetic effects
 
-Run `python3 -m tools.reading_controls` after the reader build. These ten
+Run `python3 -m tools.reading_controls` after the reader build. These 19
 additional comparisons check both models. They reuse the existing
 instruction, transfer and table coverage and stay outside the audit totals.
 
+* Assign 1.5, −1.5, the REAL variable A holding 1.5, or 15.0E−1 to
+  INTEGER I. Each enters $0950 and preserves the fractional digit.
+  Both 0.5 and −0.5 enter $08D0 and clear the group. With 1.0E−2 the
+  test at $08C5 falls straight through to $08C7 and also gives zero.
+* Compare 1.0E5 and 1.0E16 with the error for 1.0E6. The first two
+  reach $0950 and print `100000.` and `100000E+11`. Exponent 16
+  has low digit zero, so it passes the same test as exponent zero.
 * Keep one field in the first record and request two. With or without
   the first name ABC, the result is 46 and OLD when no record follows.
   Before rewinding, add `ВЫВОДА("DEF",СА02,1)`. The second destination
@@ -140,5 +230,5 @@ The [retained inputs](audit-runs.json) include retirement totals and
 circuit comparison hashes. The reader checks RAM, flags, calls and
 returns against the step recordings. Check the browser output and the
 two full tape hashes with `node tools/check-audit.mjs` after the build.
-See [questions 88–90 and 104–105](../docs/open-questions.md) for what
+See [questions 88–90 and 104–107](../docs/open-questions.md) for what
 the checks leave open.

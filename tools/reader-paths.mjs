@@ -130,6 +130,10 @@ const algorithms = {
       "if A3.low ≥ 2 enter $0950\nelse test the sign in B2 at $0904",
     0x950:
       "shared byte $22 is ORI on this path\nACC ← $57\njoin $0922 with a bias of $57\nif low($57 + limit − B2) ≠ 0 return at $092B",
+    0x833:
+      "entier-tail only, after 255 multiplications\nB1 = 6 selects $76 below $12\n7 + $B carries, so advance A0 to 7\nstore $13 and clear pairs 6…0\nB2 stays 1, giving +13",
+    0x94b:
+      "after the alternate call in entier-tail, A0 is $FF\nclear A3 and the low digit at $FF\n$094D rounds outside the result at $00…$07\nthe result was already 13 at $0835",
     0x822:
       "repeat\n  BE ← byte(BE − 1)\n  if BE = 0 leave at $0828\n  multiply and retreat the digit source\n  restore B3 from A4\na zero initial count gives 255 products",
     0x940:
@@ -172,6 +176,50 @@ export function routes(image, code, checked, audit) {
 
 // Independent predictions across multiple instructions. The single-step
 // checks also cover calls, wrap, stores, flags and restored bank state.
+// Independent decimal prediction for the negative fractional tail. Work in
+// four significant digits and round half up after each multiplication.
+// Never seed the prediction from a recorded intermediate result.
+export function checkTailProducts(steps) {
+  let digits = 1010, exponent = 0, pass = 0;
+  let active = false, rounded = false, resumed = false;
+  const pair = n => 16 * Math.floor(n / 10) + n % 10;
+  return (i, ram) => {
+    const pc = steps[i][0];
+    const require = ok => {
+      if (!ok) throw Error("ENTIER product " + pass + " at step " + (i + 1));
+    };
+    if (pc === 0x808) active = true;
+    if (active && pc === 0x822) {
+      require(ram[7] === pair(Math.floor(digits / 100)) &&
+        ram[6] === pair(digits % 100) && ram.subarray(0, 6).every(x => !x) &&
+        ram[15] === 0x10 && ram[14] === 0x10 && ram.subarray(8, 14).every(x => !x) &&
+        ram[34] === (exponent | (pass % 2 ? 0 : 128)) &&
+        ram[46] === ((-pass) & 255));
+      if (pass < 255) {
+        const product = digits * 101;
+        const scale = product >= 999950 ? 1000 : 100;
+        if (scale === 1000) exponent++;
+        digits = Math.floor((product + scale / 2) / scale);
+      }
+      pass++;
+    }
+    if (active && pc === 0x833)
+      require(pass === 256 && exponent === 1 && digits === 1276 && ram[33] === 6);
+    if (active && pc === 0x835) {
+      require(pass === 256 && ram[7] === pair(Math.floor((digits + 50) / 100)) &&
+        ram.subarray(0, 7).every(x => !x) && ram[34] === 1 && ram[24] === 255);
+      rounded = true;
+      active = false;
+    }
+    if (rounded && pc === 0x94f) {
+      require(ram[255] === 0x10 && ram[24] === 0xf7 && ram[7] === 0x13 &&
+        ram.subarray(0, 7).every(x => !x) && ram[34] === 1);
+      resumed = true;
+    }
+    if (i === steps.length - 1) require(resumed);
+  };
+}
+
 export function checkAlgorithms(image, steps, counts) {
   const p7 = image === "p7";
   return (i, ram) => {

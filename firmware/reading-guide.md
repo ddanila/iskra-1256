@@ -244,10 +244,11 @@ already supplied a bias can obtain a different code.
 
 The [boundary manifest](trainer-recovery.json) records 886 starts
 as sequences of instruction widths. At
-[$094F](trainer/06_arithmetic.asm#L954), `search-1256-600` executes
+[$094F](trainer/06_arithmetic.asm#L979), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
-BW2 at $0902. Only the fallthrough was observed at $0902. The alias
-`rounding_jump_operand` preserves this alternative without splitting the jump.
+BW2 at $0902. Only the fallthrough appeared in those 604 sessions.
+The later [integer-real replay](alternate-paths.md#integer-assignment) takes
+the branch and executes ORI $57 at $0950. Both statements share $22.
 
 The 604 sessions include the original trainer baseline. The 160 new
 call and dispatch entries bring the trainer total to 855. Of these, 847

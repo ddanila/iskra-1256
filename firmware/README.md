@@ -62,11 +62,11 @@ the corresponding language construct remains open.
 |Unresolved|1|0|An alternative entry inside an operand|
 
 The baseline totals cover 1,637 entry points. Branches and other named locations
-bring the current inventory to 3,484 named locations. Four targets still
+bring the current inventory to 3,484 named locations. Three targets still
 need evidence. Their names describe the incoming path or enclosing operand.
 П7 $22F1 and $23C5 are holes. $23CD is a potential call into an operand.
 Trainer $0808 is both an instruction and the operand of $0807.
-Trainer $0950 is an observed operand and an unverified alternative target.
+Trainer $0950 is both the operand of $094F and [ORI $57](alternate-paths.md#integer-assignment).
 Use each image’s `review.csv` for the next experiment, incoming sites and
 highest-hit workload. A frequent caller can be a better starting point than
 a rarely visited instruction deep inside a handler.
@@ -104,9 +104,9 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 790 and 729. See
+The subsequent audit reduces these counts to 790 and 728. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 170 additional sessions and the distinction between unclassified and unseen.
+the 174 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 
@@ -147,7 +147,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 285 explicit contracts for П7 and 291 for the trainer. The review
+There are 285 explicit contracts for П7 and 294 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one

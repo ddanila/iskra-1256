@@ -17,22 +17,22 @@ Keep cross-ROM comparisons and DAC synchronized throughout.
 
 ### Trainer baseline
 
-The [verified checkpoint](#verified-checkpoint) covers 632 trainer sessions.
+The [verified checkpoint](#verified-checkpoint) covers 636 trainer sessions.
 Addresses below are offsets in the combined image. Instruction coverage
 counts distinct retired starts divided by declared starts. Byte coverage
 counts each address once across instruction, operand and table reads.
 
 | Evidence | П10 ($0000–$1FFF) | П9 ($2000–$3FFF) | Combined |
 |---|---:|---:|---:|
-| Retired / declared instruction starts | 2,852 / 2,960 | 4,080 / 4,250 | 6,932 / 7,210 |
-| Instruction coverage | 96.35% | 96.00% | 96.14% |
-| Declared starts never executed | 108 | 170 | 278 |
-| Byte coverage | 91.63% | 91.88% | 91.75% |
-| Unclassified bytes | 391 | 338 | 729 |
-| Conditional sites never visited | 9 | 15 | 24 |
-| Visited decisions missing a distinct second successor | 54 | 97 | 151 |
-| Names flagged for review | 60 | 140 | 200 |
-| Handwritten routine contracts | 75 | 216 | 291 |
+| Retired / declared instruction starts | 2,865 / 2,961 | 4,080 / 4,250 | 6,945 / 7,211 |
+| Instruction coverage | 96.76% | 96.00% | 96.31% |
+| Declared starts never executed | 96 | 170 | 266 |
+| Byte coverage | 91.87% | 91.88% | 91.88% |
+| Unclassified bytes | 390 | 338 | 728 |
+| Conditional sites never visited | 7 | 15 | 22 |
+| Visited decisions missing a distinct second successor | 52 | 97 | 149 |
+| Names flagged for review | 59 | 140 | 199 |
+| Handwritten routine contracts | 77 | 217 | 294 |
 
 ### What remains for the trainer
 
@@ -46,10 +46,11 @@ counts each address once across instruction, operand and table reads.
    to design inputs. For each missing branch outcome, record a replay or
    demonstrate from the callers and flag writers why it cannot occur.
    Keep unsupported interpretations open.
-3. Resolve whether $0902 can enter $0950 as code. Preserve its verified
-   use as the operand of the jump at $094F. The [dual use of $0808](alternate-paths.md)
-   shows why both roles matter. Explain the unexpected ENTIER result
-   separately from proving that the instruction ran.
+3. Explain how the translator chooses integer conversion modes across
+   callers. The [conversion replays](alternate-paths.md#integer-assignment)
+   establish both uses of $0950 and reproduce the unexpected ENTIER
+   result through all 255 products. Compare scalar and indexed destinations
+   before generalizing the observed behavior.
 
 Use the existing manuals, public archives and reproducible emulator runs
 without making progress depend on access to physical hardware. Keep the
@@ -60,32 +61,32 @@ that a reader can predict the behavior.
 ## Progress across both images
 
 See [reading paths](reading-paths.md) for the checked examples and evidence
-limits. The current naming reports flag 297 П7 and 200 trainer labels.
-The reader covers 1,810 and 1,532 named code entries through their first
-transfer. Those summaries and the 285 and 291 handwritten contracts cover
+limits. The current naming reports flag 297 П7 and 199 trainer labels.
+The reader covers 1,810 and 1,533 named code entries through their first
+transfer. Those summaries and the 285 and 294 handwritten contracts cover
 different scopes. Full routine semantics remain open where a caller,
 exit or data interpretation is unresolved.
 
 ## Verified checkpoint
 
-[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/2f150e4)
-and [the DAC explorer](https://github.com/ddanila/dac/commit/5e19ce7)
+[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/2b96e21)
+and [the DAC explorer](https://github.com/ddanila/dac/commit/c60c382)
 share the same source revision. The following counts are reproducible
 with `make firmware-reader RESTORED=1`.
 
 | Evidence | П7 | Trainer |
 |---|---:|---:|
-| Declared instruction starts in source and stock listing | 8,828 | 7,210 |
-| Distinct instructions retired in the audit | 7,964 | 6,932 |
+| Declared instruction starts in source and stock listing | 8,828 | 7,211 |
+| Distinct instructions retired in the audit | 7,964 | 6,945 |
 | Retired starts still represented as raw bytes | 0 | 0 |
-| Conditional sites with recorded flag writers | 729 | 690 |
-| Conditional sites with no recorded visit | 67 | 24 |
-| Visited decisions missing a distinct second successor | 201 | 151 |
-| Entries with a recorded example through return | 812 | 513 |
-| Unclassified bytes | 790 | 729 |
+| Conditional sites with recorded flag writers | 729 | 692 |
+| Conditional sites with no recorded visit | 67 | 22 |
+| Visited decisions missing a distinct second successor | 201 | 149 |
+| Entries with a recorded example through return | 812 | 531 |
+| Unclassified bytes | 790 | 728 |
 
-The 42 step recordings check 6,779,647 instructions. The larger audit has
-882 sessions. Its reach extends beyond those step recordings. See
+The 46 step recordings check 7,378,142 instructions. The larger audit has
+886 sessions. Its reach extends beyond those step recordings. See
 [interpreter decisions](decisions.md) for predictions on 14 busy sites.
 The [cassette example](reading-paths.md#follow-a-cassette-field-in-both-directions)
 shows why the corpus matters. One additional regression exposed 44
@@ -96,10 +97,9 @@ establish both roles of trainer $0808 and 11 more П7 instructions. The
 audit rejects unclassified directives at observed table locations and
 stale question marks on executed instructions.
 
-Four disputed targets remain. П7 $22F1 and $23C5 lie in missing bytes.
-П7 $23CD and trainer $0950 have established operand uses. No observed
-transfer enters either as an instruction. See [questions 88–90 and
-104–106](../docs/open-questions.md). The archive comparison and the
+Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
+missing bytes. $23CD is an operand with no observed instruction entry.
+See [questions 88–90 and 104–107](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions above.
@@ -150,7 +150,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/5e19ce7/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/c60c382/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

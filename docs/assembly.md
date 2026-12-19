@@ -225,11 +225,13 @@ $0808 enters the low address byte of the preceding conditional.
 ```
 
 The two statements must agree on $42. Put the directive immediately after
-the owner and follow it with a standalone one-byte instruction using
-built-in operands. The front end assembles that line separately and
+the owner and follow it with a standalone instruction using built-in
+operands. The front end assembles that line separately and
 rejects a hole, a data owner, an address mismatch, a page wrap or a
-different encoding. The second entry has its own source line and consumes
-no additional ROM space. The next instruction starts at $0809. Only use
+different encoding. The one-byte entry above needs no additional space.
+The next instruction starts at $0809. A two-byte ORI, ANDI, XORI or ADDI
+can also share its opcode. For example, `.overlap $0950` after the jump
+at $094F lets `ORI $57` reuse $22 and supply $57 at $0951. Only use
 this form with evidence for both entries. A possible branch alone leaves
 the operand intact.
 

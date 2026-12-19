@@ -433,6 +433,7 @@ def guide(name, rows, keys, trainer):
             visit(0x949, "Call", "Bank zero selects $0808. The return address is $094B.")
             visit(0x808, "Alternate entry", "Opcode $42 subtracts B2 ($80) from zero. The same byte selects $0842 at $0807.")
             start = visit(0x822, "Product count", "BE starts at zero. Decrementing before the test wraps it to 255.")
+            visit(0x833, "Round product", "The 255 products leave +12.76. The high digit of $76 is seven, so increment $12 and clear the lower pairs.", start)
             end = visit(0x835, "Return", "Resume at $094B after 255 multiplications.", start)
             if (rows[start][-1] != 0 or rows[end][1] != 0x94B
                     or sum(r[0] == 0x836 for r in rows[start:end]) != 255):

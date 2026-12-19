@@ -12,12 +12,12 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 250 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 632 | 6,932 | 4,174 | 3,928 | 15,033 | 1,351 | 91.75% |
+| Trainer audit, 636 | 6,945 | 4,182 | 3,928 | 15,053 | 1,331 | 91.88% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 908 and 389 distinct bytes. DAC shows 909 and 390 changed
-roles because $37C9 and $0808 each gained a second use. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 201 and 151 still have a
+added 908 and 409 distinct bytes. DAC shows 909 and 411 changed
+roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use. The 90% and 95% exploration targets
+remain open. Of the visited conditional sites, 201 and 149 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -224,7 +224,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 632 sessions demonstrate **62 of 63** entries. The native batch
+The 636 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -411,10 +411,10 @@ No run supplies a PC, patches RAM or forces device replies.
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) checks 113 newly
-decoded starts in П7 and 203 in the trainer. The assembler verifies the
+decoded starts in П7 and 204 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 790 and
-729 bytes marked unclassified. Unseen regions also contain plausible
+728 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -433,8 +433,8 @@ static instructions, tables and text.
   [negative ENTIER case](../firmware/alternate-paths.md) also enters
   that byte as SUB B2. The role value is 3. The audit requires both
   uses and checks the call from $0949 and the full-byte read of B2.
-  At $094F the jump to $0922 still owns $0950. No taken $0902 branch
-  has been seen. The audit rejects executed data directives and stale
+  At $094F the jump to $0922 still owns $0950. The [integer-real replay](../firmware/alternate-paths.md#integer-assignment)
+  enters $0950 from $0902 and fetches the immediate at $0951. The audit rejects executed data directives and stale
   uncertainty markers on witnessed instructions and table reads.
 * [The short read](../firmware/alternate-paths.md#when-the-cassette-runs-out-of-fields)
   exposes 11 П7 instructions and explains the zero reply slot at $328A.
