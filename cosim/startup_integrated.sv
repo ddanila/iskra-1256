@@ -1,0 +1,164 @@
+// The ROM and initial chip contents are the only data inputs. Each committed
+// half-cycle or memory service step is compared after the circuit settles.
+module startup_integrated;
+    reg clk=0,clear=0,commit=0,ready=1;
+    reg [7:0] rom[0:32767];
+    wire [14:0] address;
+    wire [7:0] data,rgm;
+    assign #1 data=rom[address];
+    wire hold_cpu,request,usp;
+    wire [3:0] sp;
+    machine_core #(.WRITEBACK(1),.LOCAL_BYTE(1),.RELEASED_HIGH(1),.EMPTY_EXPANSION(1),
+                   .GROUP_K(1),.PIN15(6'h3f),.PIN13(4'hf)) dut(
+        .clk(clk),.clear(clear),.commit(commit),.reset_key(1'b0),.x30_low(1'b0),
+        .data(data),.pin14(4'hf),.address(address),.rgm(rgm),.sp(sp),.usp(usp),
+        .request(request),.ready(ready),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu));
+
+    integer fd,image,seed,tick,n,latency;
+    reg [31:0] rng;
+    reg [15:0] cells[0:2047];
+    reg init=0;
+    // Chip coordinates follow power.h, before byte reversal and XY wiring.
+    for (genvar bank=0;bank<2;bank++) for (genvar lane=0;lane<16;lane++) begin: chip
+        integer xy;
+        always @(posedge init)
+            for (xy=0;xy<1024;xy++)
+                dut.ram.array.banks[bank].lanes[lane].chip.bits[xy]=cells[bank*1024+xy][lane];
+    end
+    integer index;
+    wire [15:0] word_at_index;
+    for (genvar bitno=0;bitno<16;bitno++) begin: peek
+        assign word_at_index[bitno]=index<1024 ?
+            dut.ram.array.banks[0].lanes[bitno].chip.bits[index] :
+            dut.ram.array.banks[1].lanes[bitno].chip.bits[index-1024];
+    end
+    task snapshot;
+        reg [15:0] expected;
+        begin
+            for (index=0;index<2048;index++) begin
+                #1;
+                if ($fscanf(fd,"%b",expected)!=1 || word_at_index!==expected)
+                    $fatal(1,"tick %d chip word %h got %b expected %b",tick,index,word_at_index,expected);
+            end
+        end
+    endtask
+    reg [14:0] ap;
+    reg [7:0] op,timer,acc,ao,latch,rio,rso;
+    reg [19:0] events;
+    reg [3:0] slot;
+    reg high;
+    reg [15:0] written;
+    reg [13:0] top;
+    reg [2:0] flags;
+    wire [2:0] w={dut.w0,dut.w1,dut.w2};
+    wire [7:0] timing={dut.period,dut.phase,clk,dut.q1,dut.q2,request};
+    wire [19:0] ev=dut.all_events;
+    reg [15:0] addr;
+    reg wr;
+    reg [7:0] payload,m1,m2,f;
+    reg [4:0] fn;
+    reg [1:0] carries;
+    reg [30:0] sample;
+    reg [79:0] decode;
+    reg [3:0] mux,bus_select;
+    reg [1:0] p3_select;
+    reg [14:0] last_pc,prev_pc;
+    reg [15:0] last_access;
+    wire [7:0] transferred=dut.ram.write ? dut.ram.data[7:0] : dut.response[7:0];
+    task compare;
+        begin
+            if ($fscanf(fd,"%h %h %h %h %h %h %h %h %b %b %b %b %b %b",ap,op,events,timer,
+                 slot,high,written,top,flags,acc,ao,latch,rio,rso)!=14) $fatal(1,"trace at %d",tick);
+            if ({address,rgm,ev,timing,sp,usp,dut.written,w,dut.acc,dut.ao_n,dut.address_latch,dut.rio,dut.rso}
+                !=={ap,op,events,timer,slot,high,written,flags,acc,ao,latch,rio,rso} ||
+                (written[slot] && dut.top!==top)) begin
+                $display("edge %0d PC %h -> %h last access %h AP %h/%h op %h/%h event %h/%h timer %h/%h",
+                         tick,prev_pc,last_pc,last_access,address,ap,rgm,op,ev,events,timing,timer);
+                $fatal(1,"W %b/%b ACC %h/%h AO %h/%h latch %h/%h RIO %h/%h RSO %h/%h SP %h/%h top %h/%h",
+                       w,flags,dut.acc,acc,dut.ao_n,ao,dut.address_latch,latch,dut.rio,rio,dut.rso,sp,slot,dut.top,top);
+            end
+            if (ev[0] && ($fscanf(fd,"%h",decode)!=1 || dut.decoded!==decode))
+                $fatal(1,"PC %h decoder %h/%h",address,dut.decoded,decode);
+            if (ev[10] && ($fscanf(fd,"%h %b",mux,m1)!=2 ||
+                {bus_select,sample[30:23]}!=={mux,m1}))
+                $fatal(1,"PC %h AO source %h/%h M1 %b/%b",last_pc,bus_select,mux,sample[30:23],m1);
+            if (ev[11]) begin
+                if ($fscanf(fd,"%h %b",addr,wr)!=2 || {~dut.pins_n,dut.write,p3_select}!=={addr,wr,wr,1'b0})
+                    $fatal(1,"tick %d PC %h pins %h/%h write %b/%b",tick,last_pc,~dut.pins_n,addr,dut.write,wr);
+                last_access=~dut.pins_n;
+            end
+            if (ev[13] && ($fscanf(fd,"%h %b %b",addr,wr,payload)!=3 ||
+                {dut.ram.a,dut.ram.hi,dut.ram.write,transferred}!=={addr[11:0],wr,payload}))
+                $fatal(1,"tick %d PC %h address %h payload %b/%b",tick,last_pc,last_access,transferred,payload);
+            if (dut.sampled || ev[17]) begin
+                if ($fscanf(fd,"%b %b %b %h %b",m1,m2,f,fn,carries)!=5 ||
+                    sample!=={m1,m2,f,fn,carries})
+                    $fatal(1,"tick %d PC %h sample %b/%b",tick,last_pc,sample,{m1,m2,f,fn,carries});
+            end
+            if (ev[19] && (dut.pending || dut.answered || ev[13] || ev[12]))
+                $fatal(1,"local response during timeout");
+        end
+    endtask
+    task pulse;
+        begin commit=1; #3; commit=0; #3; end
+    endtask
+    wire [127:0] cpu_state={address,rgm,timing,sp,usp,dut.written,w,dut.acc,dut.ao_n,
+                            dut.address_latch,dut.rio,dut.rso,dut.commands_n,dut.pins_n};
+    task wait_for_ram;
+        reg [127:0] frozen;
+        begin
+            frozen=cpu_state;
+            ready=0;
+            repeat(1+tick%latency) begin
+                pulse();
+                if (cpu_state!==frozen || ev!==0 || !dut.pending || dut.answered || !hold_cpu)
+                    $fatal(1,"RAM stall at PC %h address %h tick %d",last_pc,last_access,tick);
+            end
+            ready=1;
+        end
+    endtask
+    reg cleared=0;
+    string tracefile;
+    initial begin
+        if (!$value$plusargs("seed=%d",seed)) seed=0;
+        if (!$value$plusargs("latency=%d",latency)) latency=0;
+        if (!$value$plusargs("trace=%s",tracefile)) tracefile="build/startup-edges.txt";
+        image=$fopen("build/candidate/rom.bin","rb");
+        if (!image || $fread(rom,image)!=32768) $fatal(1,"ROM");
+        $fclose(image);
+        fd=$fopen(tracefile,"r");
+        if (!fd) $fatal(1,"trace");
+        rng=seed-4;
+        for (n=0;n<2048;n++) begin
+            rng=rng^(rng<<13); rng=rng^(rng>>17); rng=rng^(rng<<5);
+            case (seed)
+                0: cells[n]='x;
+                1: cells[n]=0;
+                2: cells[n]='1;
+                3: cells[n]='haaaa;
+                4: cells[n]='h5555;
+                default: cells[n]=rng[15:0];
+            endcase
+        end
+        #2; init=1; clear=1; #3; clear=0; #3;
+        tick=0;
+        do begin
+            if (dut.blocked || dut.strict_gap || tick>27000)
+                $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick);
+            if (latency && dut.pending && !dut.answered) wait_for_ram();
+            if (!hold_cpu) clk=~clk;
+            #3;
+            bus_select=dut.sources.a ? 4'd8 : {1'b0,dut.sel};
+            p3_select=dut.p3_sel;
+            sample={dut.m1,dut.m2,dut.f,dut.logic_mode,dut.s,dut.c4,dut.c8};
+            pulse(); tick++;
+            if (ev[0]) begin prev_pc=last_pc; last_pc=address; end
+            compare();
+            if (!cleared && ev[0] && address==8) begin snapshot(); cleared=1; end
+        end while (!(ev[0] && address=='h2e2));
+        snapshot();
+        if ({sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
+        if (!cleared || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");
+        $display("PASS integrated startup seed %0d latency %0d through 02E2 in %0d steps",seed,latency,tick);
+    end
+endmodule

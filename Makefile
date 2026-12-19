@@ -324,7 +324,29 @@ startup-check: startup netlist-check
 	iverilog -g2012 -Wall -s startup_check -o build/startup.vvp build/pins.sv rtl/alu.sv rtl/datapath.sv rtl/memory.sv rtl/ram.sv cosim/startup_check.sv
 	vvp build/startup.vvp
 
-boot-progress: startup-check
+.PHONY: startup-integrated-diff startup-integrated-matrix
+build/startup-edges: cosim/startup_edges.c cosim/power.h $(MACHINE)
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+
+build/startup-integrated.vvp: cosim/startup_integrated.sv $(wildcard rtl/*.sv)
+	mkdir -p build
+	iverilog -g2012 -Wall -s startup_integrated -o $@ rtl/*.sv $<
+
+startup-integrated-diff: rom-analysis build/startup-edges build/startup-integrated.vvp
+	./build/startup-edges 0 <build/candidate/rom.bin >build/startup-edges.txt
+	vvp build/startup-integrated.vvp
+
+startup-integrated-matrix: rom-analysis build/startup-edges build/startup-integrated.vvp
+	@set -e; seeds=$$(./build/startup-edges --seeds); for seed in $$seeds; do \
+	  trace=build/startup-seed-$$seed.txt; \
+	  ./build/startup-edges $$seed <build/candidate/rom.bin >$$trace; \
+	  for latency in 0 4; do \
+	    vvp build/startup-integrated.vvp +seed=$$seed +latency=$$latency +trace=$$trace; \
+	  done; \
+	done
+
+boot-progress: startup-check startup-integrated-diff
 
 .PHONY: p7-reconstruct
 p7-reconstruct:
