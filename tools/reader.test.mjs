@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decode, describe, next, replay } from "./reader.mjs";
+import { checkTransfer } from "./transfer-algorithms.mjs";
 import { checkEditor } from "./editor-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
@@ -109,4 +110,41 @@ test("EDIT uses the full record length and only the low nibble for text", () => 
   assert.throws(verify, assert.AssertionError);
   steps[2][7]--;
   verify();
+});
+
+test("the signature test compares counts modulo sixteen before taking the error exit", () => {
+  const ram = new Uint8Array(256);
+  ram[0x44] = 0xd1;
+  ram[0x4e] = 1;
+  const steps = Array.from({length: 8}, () => []);
+  steps[0] = [0x2fb6, 0x29f8, 1, 0];
+  steps[7] = [0x2fb8, 0x2f97, 0, 0xff];
+  const verify = () => checkTransfer(steps, 0, ram, assert.ok);
+  verify();
+  ram[0x4e] = 2;
+  assert.throws(verify, assert.AssertionError);
+  steps[7] = [0x2fb8, 0x2fba, 0, 0x300];
+  verify();
+  ram[0x4e] = 17;
+  steps[7] = [0x2fb8, 0x2f97, 0, 0x20f];
+  verify();
+});
+
+test("a compound statement restores a descending three-byte jump frame", () => {
+  const ram = new Uint8Array(256);
+  ram[0x44] = 0x11;
+  ram.set([1, 1], 0x66);
+  ram.set([0, 0xf1], 0x6c);
+  ram.set([0, 0xd0], 0x72);
+  const write = (pc, a, v) => [pc, 0, 0, 0, 0, 0, 0, 1, a, 255, 0, v];
+  const steps = [
+    [0x375c, 0x375d, 0, 0], [], write(0x375f, 30, 1), [],
+    [0x3761, 0x3763], [], write(0x3764, 30, 0),
+    write(0x223f, 0x100, 0xf1), write(0x223f, 0xff, 0), write(0x223f, 0xfe, 0x21),
+    [0x3761, 0x376f], write(0x20a5, 0x6a, 0), write(0x20ab, 0x6b, 0xd0),
+  ];
+  const verify = () => checkTransfer(steps, 0, ram, assert.ok);
+  verify();
+  steps[9][11] = 0x22;
+  assert.throws(verify, assert.AssertionError);
 });

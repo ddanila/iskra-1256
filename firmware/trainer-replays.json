@@ -1473,5 +1473,383 @@
     "output": [
       "!4075 ERROR  )"
     ]
+  },
+  "jump-out": {
+    "title": "Leave a DO loop",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nDO3I=1,2\nGO TO2\n3CONTINUE\n2A=3.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "jump-out-two": {
+    "title": "Leave two nested DO loops",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nDO3I=1,2\nDO4J=1,2\nGO TO2\n4CONTINUE\n3CONTINUE\n2A=3.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "jump-in": {
+    "title": "Try to enter a DO loop",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO2\nDO3I=1,2\n2A",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  2"
+    ]
+  },
+  "jump-in-two": {
+    "title": "Try to enter two nested DO loops",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO2\nDO3I=1,2\nDO4J=1,2\n2A",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  2"
+    ]
+  },
+  "jump-within": {
+    "title": "Stay inside a DO loop",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nDO3I=1,2\nGO TO2\n2A=3.\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "jump-past": {
+    "title": "Skip a whole DO loop",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO2\nDO3I=1,2\n3CONTINUE\n2A=3.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "computed-jump": {
+    "title": "Read two targets before the DO error",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO(2,2),I\nDO3I=1,2\n2A",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  2"
+    ]
+  },
+  "goto-for": {
+    "title": "Refer to a label inside a finished FOR",
+    "group": "Loop boundaries",
+    "source": "BEGIN\nREAL A;INTEGER I;\nA:=1;FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;END;IF A<2 THEN GO TO L;",
+    "partial": true,
+    "output": [
+      "!0072 ERROR  L"
+    ]
+  },
+  "goto-after": {
+    "title": "Move the label after the FOR",
+    "group": "Loop boundaries",
+    "source": "BEGIN\nREAL A;INTEGER I;\nA:=1;FOR I:=1 STEP 1 UNTIL 2 DO BEGIN A:=A+1;END;L:IF A<2 THEN GO TO L;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "enter-compound": {
+    "title": "Enter a compound statement",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;GO TO L;BEGIN A:=2;L:A:=3;END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "enter-two": {
+    "title": "Enter two compound statements",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;GO TO L;BEGIN BEGIN A:=2;L:A:=3;END;END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "enter-block": {
+    "title": "Add a declaration before the target",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;GO TO L;BEGIN REAL B;A:=2;L:A:=3;END;\nВЫВОД(A)\nEND$",
+    "partial": true,
+    "output": [
+      "!0076 ERROR  L"
+    ]
+  },
+  "leave-compound": {
+    "title": "Leave a compound statement",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;BEGIN GO TO L;A:=9;END;L:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "leave-block": {
+    "title": "Leave a block with a local variable",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;BEGIN REAL B;GO TO L;A:=9;END;L:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "leave-blocks": {
+    "title": "Leave two nested blocks",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;BEGIN REAL B;BEGIN REAL C;GO TO L;A:=9;END;END;L:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-compound": {
+    "title": "Enter through a switch",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;SWITCH S:=L;\nA:=1;GO TO S[1];BEGIN A:=2;L:A:=3;END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-outer": {
+    "title": "Declare a switch before leaving the block",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;SWITCH S:=L;\nA:=1;BEGIN REAL B;GO TO L;A:=9;END;L:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "absent-label": {
+    "title": "Pass an undefined label",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);LABEL T;GO TO T;A:=1;P(F);ВЫВОД(A)\nEND$",
+    "partial": true,
+    "output": [
+      "!0076 ERROR  F"
+    ]
+  },
+  "present-label": {
+    "title": "Define the label after the call",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);LABEL T;GO TO T;A:=1;P(F);F:A:=4;ВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "plain-heading": {
+    "title": "Specify a real parameter",
+    "group": "Procedure headings",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL X;X:=X*3;\nA:=2;P(A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "comment-heading": {
+    "title": "Insert COMMENT before REAL",
+    "group": "Procedure headings",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);COMMENT A;REAL X;X:=X*3;\nA:=2;P(A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "comment-pair": {
+    "title": "Insert two comments before REAL",
+    "group": "Procedure headings",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);COMMENT A;COMMENT B;REAL X;X:=X*3;\nA:=2;P(A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "same-arity": {
+    "title": "Use one argument in both units",
+    "group": "External references",
+    "source": "PROGRAM\nA=F(1.)\nSTOP\nEND$\nSUBROUTINE P(T)\nT=F(1.)\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "other-arity": {
+    "title": "Use two arguments in the second unit",
+    "group": "External references",
+    "source": "PROGRAM\nA=F(1.)\nSTOP\nEND$\nSUBROUTINE P(T)\nT=F(1.,2.)\nRETURN\nEND",
+    "partial": true,
+    "output": [
+      "!0077 ERROR  F"
+    ]
+  },
+  "named-external": {
+    "title": "Declare EXTERNAL in the second unit",
+    "group": "External references",
+    "source": "PROGRAM\nA=F(1.)\nSTOP\nEND$\nSUBROUTINE P(T)\nEXTERNAL F\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "used-external": {
+    "title": "Call the declared function",
+    "group": "External references",
+    "source": "PROGRAM\nA=F(1.)\nSTOP\nEND$\nSUBROUTINE P(T)\nEXTERNAL F\nT=F(1.)\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "formal-forward": {
+    "title": "Declare EXTERNAL in the main program",
+    "group": "External references",
+    "source": "PROGRAM\nEXTERNAL F\nSTOP\nEND$\nSUBROUTINE P(T)\nT=F(1.)\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "external-function": {
+    "title": "Call F through a subroutine",
+    "group": "External references",
+    "source": "PROGRAM\nEXTERNAL F\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nSUBROUTINE P(T)\nT=F(1.)\nRETURN\nEND$",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "switch-loop": {
+    "title": "Keep the SWITCH entry across FOR",
+    "group": "Loop boundaries",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-direct": {
+    "title": "Add a direct jump to the SWITCH target",
+    "group": "Loop boundaries",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;GO TO L;FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  L"
+    ]
+  },
+  "switch-escape": {
+    "title": "Reach the FOR body through SWITCH",
+    "group": "Loop boundaries",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;GO TO S[1];FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;GO TO M;END;M:A:=A;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "jump-end": {
+    "title": "Target the DO terminator",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO3\nDO3I",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  3"
+    ]
+  },
+  "computed-end": {
+    "title": "Put the terminator in a list of targets",
+    "group": "Loop boundaries",
+    "source": "PROGRAM\nGO TO(3,2),I\nDO3I",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  3"
+    ]
+  },
+  "label-twice": {
+    "title": "Define a label twice",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;L:A:=2;L:",
+    "partial": true,
+    "output": [
+      "!0064 ERROR  L"
+    ]
+  },
+  "long-formal": {
+    "title": "Use a six-letter LABEL parameter",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;PROCEDURE P(TARGET);LABEL TARGET;GO TO TARGET;A:=1;P(F);F:A:=4;ВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "long-label": {
+    "title": "Pass a six-letter label to T",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);LABEL T;GO TO T;A:=1;P(TARGET);TARGET:A:=4;ВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "goto-real": {
+    "title": "Use a REAL parameter as a label",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL T;GO TO T;",
+    "partial": true,
+    "output": [
+      "!0076 ERROR  T"
+    ]
+  },
+  "define-real": {
+    "title": "Use a variable name as a label",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;REAL T;\nA:=0;BEGIN T:",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "switch-real": {
+    "title": "Use a variable in a switch list",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;REAL T;SWITCH S:=T;",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "goto-then": {
+    "title": "Jump into the false branch’s THEN statement",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;GO TO L;IF A<0 THEN L:A:=2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "if-false": {
+    "title": "Leave the false condition in control",
+    "group": "Label scope",
+    "source": "BEGIN\nREAL A;\nA:=1;IF A<0 THEN L:A:=2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-heading": {
+    "title": "Put a SWITCH declaration after the heading",
+    "group": "Procedure headings",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL T;SWITCH S:=",
+    "partial": true,
+    "output": [
+      "!0051 ERROR  S"
+    ]
   }
 }

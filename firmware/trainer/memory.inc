@@ -174,4 +174,21 @@
 .equ poll_diagnostic_base, $15
 .equ printer_missing, $62
 .equ selector_diagnostic_base, $2A
+
+; Name search in the translator. These bits belong to different bytes.
+; BE holds a tag, $44 holds control flags and $3E holds BE bit four.
+.reg spelling_length, A3
+.reg reference_class, B7
+.reg unresolved_tag, B8
+.reg name_match, BB
+.reg crossed_loops, BC
+.reg boundary_flag, BD
+.reg name_tag, BE
+.equ candidate_length, $43
+.equ saved_tag_bit_four, $3E
+.equ external_class, 9
+.equ procedure_comment, $0E
+.equ label_marker, $A2
+.equ error_loop_entry, $39
+.equ reference_error_base, $3C
 .equ format_repeat_count, $49

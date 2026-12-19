@@ -1,24 +1,26 @@
-; Single-byte descriptor heads consumed at $2564. The same bytes can also
-; serve as arguments on other paths. Do not infer the next record by size.
-; The caller at $2389 reads with pointer 1. $238B saves the head in A0.
-; For cursor changes, $2587 reads the next byte and $258B saves the return.
-.macro grammar_call page_code
-    .byte page_code
+; $2389 reads pointer one and $238B saves the descriptor in A0 for $2564.
+; A call stores a page relative to $1600 and an offset. $2587 advances
+; before reading the offset. $258B saves the cursor on that byte, then
+; $258F and $2593 install the destination. The source shows the ROM address.
+; The call at $16FF reads its offset from another TABLE reader on page $17.
+.macro grammar_call destination
+    .byte hi(destination) - $16, lo(destination)
 .endmacro
 ; Bit four requests an argument and also belongs to the five-bit selector.
 .macro grammar_action selector
     .byte $80 | selector
 .endmacro
-.macro grammar_argument selector
-    .byte $90 | selector
+; $2575 fetches the second byte through the same advance and read helper.
+.macro grammar_argument selector, argument
+    .byte $90 | selector, argument
 .endmacro
 ; Bit five routes to the depth test, bypassing normal action dispatch.
 ; Keep the low nibble visible even when the depth check ignores it.
 .macro grammar_depth payload
     .byte $A0 | payload
 .endmacro
-.macro grammar_argument_depth payload
-    .byte $B0 | payload
+.macro grammar_argument_depth payload, argument
+    .byte $B0 | payload, argument
 .endmacro
 ; Remaining classes reach $2597. Keep the whole byte pending further decoding.
 .macro grammar_option value

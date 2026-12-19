@@ -288,8 +288,14 @@ function build(image) {
   const links = routes(image, code, checked, audit);
   const heads = {};
   for (const [name, run] of Object.entries(data.interpreter.runs))
-    for (const [step, reader, slot, value, use, meaning] of run.descriptors)
-      heads[slot] ??= { name, step, reader, value, use, meaning };
+    for (const [step, reader, slot, value, use, meaning, operand] of run.descriptors)
+      heads[slot] ??= { name, step, reader, value, use, meaning, operand };
+  for (const pc of keys(heads)) {
+    const target = heads[pc].operand?.[6];
+    if (target === undefined) continue;
+    requireThat(heads[target], "Missing grammar destination");
+    (heads[target].callers ??= []).push(pc);
+  }
   const segments = {};
   for (const pc of keys(lines)) {
     if (data.names[pc] || data.records[pc]) segments[pc] = segment(code, pc);

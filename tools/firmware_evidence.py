@@ -319,7 +319,7 @@ RAW_SITES = {
     "trainer": {
         "Console or translation state without a confirmed owner": "1160 133B",
         "First RAM byte of the RECORD block, independent of workspace ownership": "152B",
-        "Runtime scratch with no stable role across calls": "29AB 29B4 2BF5 2EA9 31BD 3C91",
+        "Runtime scratch with no stable role across calls": "29AB 29B4 3C91",
     },
 }
 
@@ -366,11 +366,23 @@ def lint_source(d, index):
         for i, line in enumerate(lines):
             if line.startswith("; Focus · "):
                 _, title, goal = line.split(" · ")
-                match = search(r"^\.org \$([0-9A-F]{2})00$", lines[i + 1])
+                match = search(r"^\.org \$([0-9A-F]{4})$", lines[i + 1])
                 if not match or not title or not goal:
                     raise ValueError(f"invalid reading route {line}")
-                page = int(match[1], 16)
-                if page in pages or index["loc"][page * 256][0] != f:
+                origin = int(match[1], 16)
+                page, offset = divmod(origin, 256)
+                # A verified multi-byte record can extend across a page boundary.
+                # Every byte before the origin must still belong to that same
+                # source line. A new record must begin exactly at the origin.
+                loc = index["loc"]
+                base = page * 256
+                if offset and (
+                    not base
+                    or any(loc[pc] != loc[base - 1] for pc in range(base, origin))
+                    or loc[origin] == loc[base - 1]
+                ):
+                    raise ValueError(f"unexplained page prefix for {line}")
+                if page in pages or loc[origin][0] != f:
                     raise ValueError(f"wrong page for {line}")
                 pages[page] = [title, goal]
     if set(pages) != set(range(64)):

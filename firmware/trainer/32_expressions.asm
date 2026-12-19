@@ -1270,23 +1270,29 @@ check_sign_before_advance:
     BNW1 route_expression_comparison ; 3756 УП0
     CALL advance_stack_pointer ; 3758 ПВ
 
-; Contract · Rewind the indirect pointer before recovering the control field.
-read_pair_and_control:
+; Contract · Load the saved pair via pointer seven. The low nibble of $44 counts compound levels to rebuild. Push pointer three and $21 per level on the descending stack, then copy pointer six to two. Test numeric mode before dispatch. Uses A6, B0 and the pointer helpers.
+restore_jump_context:
     CALL load_pair_and_rewind_with_37 ; 375A ПВ
-    ST A6                     ; 375C ↑А
+.scope
+.reg levels_left, A6
+    ST levels_left            ; 375C ↑А
     ADD [control_flags]       ; 375D +Я
-    ST.L A6                   ; 375F ↑МА
+    ST.L levels_left          ; 375F ↑МА
 
 .check_pair_count:
-    SUB A6                    ; 3760 −А
+    SUB levels_left           ; 3760 −А
     BW1 .restore_pair         ; 3761 УП1
-    ADD A6                    ; 3763 +А ?
-    SUBK.ST 1                 ; 3764 −К↑ ?
-    ADDI $6D                  ; 3765 +С ?
-    CALL push_pair            ; 3767 ПВ ?
-    ADDI $21                  ; 3769 +С ?
-    CALL push_byte            ; 376B ПВ ?
-    JMP .check_pair_count     ; 376D БП ?
+    ADD levels_left           ; 3763 +А · enter-compound
+    SUBK.ST 1                 ; 3764 −К↑ · enter-compound
+; Push the low byte at $6D, then the high byte at $6C, then $21.
+; The stack grows down, so each new frame reads $21, high, low.
+; enter-two builds two such frames for the jump to L.
+    ADDI $6D                  ; 3765 +С · enter-compound
+    CALL push_pair            ; 3767 ПВ · enter-compound
+    ADDI $21                  ; 3769 +С · enter-compound
+    CALL push_byte            ; 376B ПВ · enter-compound
+    JMP .check_pair_count     ; 376D БП · enter-compound
+.endscope
 
 .restore_pair:
     ADDI (6 << 4) | 2         ; 376F +С
@@ -1300,7 +1306,7 @@ advance_and_check_exponent:
     CALL advance_stack_pointer ; 3779 ПВ
     BANK                      ; 377B УСП
     CALL check_zero_exponent  ; 377C ПВ
-    BW1 read_pair_and_control ; 377E УП1
+    BW1 restore_jump_context  ; 377E УП1
     ADDI $29                  ; 3780 +С
     JMP repeat_push_byte      ; 3782 БП
 
@@ -1344,7 +1350,7 @@ stack_open_parenthesis:
 
 ; Observed from $3975. See a-error-2.
 save_operand_pointers:
-    CALL scan_execution_byte  ; 37A6 ПВ
+    CALL find_declaration_tag ; 37A6 ПВ
     ADDI $6F                  ; 37A8 +С
     CALL push_pair            ; 37AA ПВ
     ADDI $0C                  ; 37AC +С
@@ -2045,7 +2051,7 @@ reposition_stack_pointer:
     ADDI $25                  ; 3A5B +С
     CALL copy_pointer         ; 3A5D ПВ
     CALL retreat_stack_pointer ; 3A5F ПВ
-    CALL scan_execution_byte  ; 3A61 ПВ
+    CALL find_declaration_tag ; 3A61 ПВ
     CALL copy_pointer_four_to_two ; 3A63 ПВ
     ADDK 1                    ; 3A65 +К
     ST [evaluation_flag]      ; 3A66 ↑Я

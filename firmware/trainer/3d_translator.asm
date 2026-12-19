@@ -130,7 +130,7 @@ select_output_source:
 
 route_pair_and_control:
     DISPATCH $37              ; 3D90 ПК
-    .byte lo(read_pair_and_control) ; 3D92 dispatch offset
+    .byte lo(restore_jump_context) ; 3D92 dispatch offset
 
 translator_multiply_path:
     CALL multiply_path        ; 3D93 ПВ

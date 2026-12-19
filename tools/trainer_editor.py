@@ -1,26 +1,12 @@
 """Follow retained keyboard edits and the two directions of source recovery."""
 
+from .reading_stops import ordered_stops
+
 EDITOR = {"Editing keys", "Rebuilding the listing"}
 
 
 def guide_editor(name, rows, mark):
-    cursor = 0
-
-    def stop(pc, title, note, *, dest=None, acc=None, write=None, slot=None):
-        nonlocal cursor
-        for i in range(cursor, len(rows)):
-            r = rows[i]
-            if r[0] != pc or dest is not None and r[1] != dest:
-                continue
-            if acc is not None and r[3] & 255 != acc:
-                continue
-            if write and (r[-5] != 1 or (r[-4], r[-1]) != write):
-                continue
-            if slot and (r[2] != 4 or tuple(r[7:9]) != slot):
-                continue
-            cursor = mark(i, title, note) + 1
-            return
-        raise ValueError(f"{name} missing {title} at {pc:04X} after step {cursor}")
+    stop = ordered_stops(name, rows, mark)
 
     def length(code, size, purpose):
         index = (code & 15) + (16 if code >= 0xC0 else 0)

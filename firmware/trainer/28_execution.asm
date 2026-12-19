@@ -555,17 +555,20 @@ read_expression_mode_into_b6:
     .byte lo(select_saved_byte_into_a6) ; 2A20 dispatch offset
     .byte lo(select_current_byte_into_a6) ; 2A21 dispatch offset
 
-; Contract · Use the borrow from subtracting BC to decide whether to clear the sign bit.
-test_bc_w2:
-    SUB BC                    ; 2A22 −В
-    BW2 .clear_sign_bit       ; 2A23 УП2
-    CALL test_control_bit_four ; 2A25 ПВ ?
-    BNW1 .clear_sign_bit      ; 2A27 УП0 ?
-    ADDI $39                  ; 2A29 +С ?
-    CALL report_with_editor_switch ; 2A2B ПВ ?
+; Contract · With ACC zero, BC counts loop boundaries crossed in the backward name search. A nonzero count with control bit four clear reports octal 0071 at the editor. All paths bind the record, including return from the diagnostic.
+validate_label_crossing:
+    SUB crossed_loops         ; 2A22 −В
+; W2 is set on 0 minus 0. One or more crossed loops clear it.
+; The later AND with $10 sets W1 for a direct jump and clears it
+; for a SWITCH reference. Both records occur in switch-direct.
+    BW2 .bind                 ; 2A23 УП2
+    CALL test_control_bit_four ; 2A25 ПВ · jump-in
+    BNW1 .bind                ; 2A27 УП0 · jump-in
+    ADDI error_loop_entry     ; 2A29 +С · jump-in
+    CALL report_with_editor_switch ; 2A2B ПВ · jump-in
 
-.clear_sign_bit:
-    CALL write_untagged_byte  ; 2A2D ПВ
+.bind:
+    CALL bind_name_record     ; 2A2D ПВ
     RET                       ; 2A2F ВВ
 
 ; Contract · Step over a two-byte field through pointer four before continuing.
@@ -677,28 +680,30 @@ check_combined_bit_five:
 .done:
     RET                       ; 2A91 ВВ
 
-; Contract · Fetch the execution byte through pointer four and compare with $7F.
-scan_execution_byte:
+; Contract · Scan pointer four to a byte in $80…$8F. Skip $8E and its two link bytes, then scan the comment body a byte at a time. Return with BF holding the tag, B7 its low nibble, ACC zero and W1 clear. Pointer four still selects the tag.
+find_declaration_tag:
     CALL load_bf_from_pointer_four ; 2A92 ПВ
     ADDI $7F                  ; 2A94 +С
     SUB BF                    ; 2A96 −В
     BW2 .advance              ; 2A97 УП2
+; BF now exceeds $7F. Adding $70 carries for $90…$FF.
+; The remaining sixteen codes encode a class in the low nibble.
     ADD BF                    ; 2A99 +В
     ADDI $70                  ; 2A9A +С
     BW2 .advance              ; 2A9C УП2
     ADD BF                    ; 2A9E +В
     ANDI low_nibble_mask      ; 2A9F ∧
-    ST B7                     ; 2AA1 ↑В
-    ADD B7                    ; 2AA2 +В
-    XORI $0E                  ; 2AA3 ДС
+    ST reference_class        ; 2AA1 ↑В
+    ADD reference_class       ; 2AA2 +В
+    XORI procedure_comment    ; 2AA3 ДС
     BNW1 .done                ; 2AA5 УП0
-    ADDI $43                  ; 2AA7 +С ?
-    CALL advance_pointer_by_digit ; 2AA9 ПВ ?
-    JMP scan_execution_byte   ; 2AAB БП ?
+    ADDI (4 << 4) | 3         ; 2AA7 +С · comment-heading
+    CALL advance_pointer_by_digit ; 2AA9 ПВ · comment-heading
+    JMP find_declaration_tag  ; 2AAB БП · comment-heading
 
 .advance:
     CALL advance_pointer_four ; 2AAD ПВ
-    JMP scan_execution_byte   ; 2AAF БП
+    JMP find_declaration_tag  ; 2AAF БП
 
 .done:
     RET                       ; 2AB1 ВВ
@@ -761,8 +766,8 @@ execution_pop_pointer_four:
     CALL check_combined_bit_five ; 2AEE ПВ
     RET                       ; 2AF0 ВВ
 
-; Contract · Combine the saved control flags and selector count.
-update_control_selector:
+; Contract · Add $4E to $44 modulo 256 and store in both $44 and the byte at pointer four. Tag the pair and return to the reference update. The addition can carry out of the low nibble.
+add_reference_arity:
     ADD [control_flags]       ; 2AF1 +Я
     ADD [selector_count]      ; 2AF3 +Я
     ST [control_flags]        ; 2AF5 ↑Я
@@ -823,36 +828,44 @@ function_lengths:
     .byte $04                 ; 2B44 SIGN
     .byte $06                 ; 2B45 ENTIER
 
-; Contract · Store the incoming value in BB and clear BD before rewinding.
-store_bb_and_clear_bd:
-    ST BB                     ; 2B46 ↑В
-    ST BD                     ; 2B47 ↑В
+; Contract · Search backwards from pointer eight for the spelling at pointer ten, length $43. ACC initializes BB, BD clears and BC keeps its caller’s count. Return $80 in BB with the tag unpacked on a match, or the initial BB at a boundary. Uses A3, A4, BE and pointers four and twelve as scratch.
+find_matching_name:
+    ST name_match             ; 2B46 ↑В
+    ST boundary_flag          ; 2B47 ↑В
 
 .repeat:
-    CALL rewind_execution_pairs ; 2B48 ПВ
-    SUB A3                    ; 2B4A −А
+    CALL previous_name_record ; 2B48 ПВ
+    SUB spelling_length       ; 2B4A −А
     BNW1 .compare_state       ; 2B4B УП0
-    ADD BE                    ; 2B4D +В
+; Each row at pointer eight has a tag and a big-endian address.
+; A zero length marks a boundary. $40 counts a loop and continues
+; the search. Otherwise leave the caller’s initial match byte intact.
+    ADD name_tag              ; 2B4D +В
     ANDI $20                  ; 2B4E ∧
-    ST BD                     ; 2B50 ↑В
-    ADD BE                    ; 2B51 +В
+    ST boundary_flag          ; 2B50 ↑В
+    ADD name_tag              ; 2B51 +В
     ANDI $40                  ; 2B52 ∧
     BNW1 .advance_count       ; 2B54 УП0
     RET                       ; 2B56 ВВ
 
 .advance_count:
-    ADD BC                    ; 2B57 +В
+    ADD crossed_loops         ; 2B57 +В
     ADDK.ST 1                 ; 2B58 +К↑
     JMP .repeat               ; 2B59 БП
 
 .compare_state:
-    ADD [expression_state]    ; 2B5B +Я
-    SUB A3                    ; 2B5D −А
+; Subtract the record length, then one. W1 is clear exactly when
+; the two lengths agree modulo 16. The search compares only the low nibbles.
+    ADD [candidate_length]    ; 2B5B +Я
+    SUB spelling_length       ; 2B5D −А
     SUBK 1                    ; 2B5E −К
     BW1 .repeat               ; 2B5F УП1
+; Compare the spelling before pointer four with the bytes at ten.
+; Use twelve as the moving copy of ten. Subtracting one sets W2
+; for any nonzero byte difference, including a wrapped difference.
     ADDI (10 << 4) | 12       ; 2B61 +С
     CALL copy_pointer         ; 2B63 ПВ
-    ADD [expression_state]    ; 2B65 +Я
+    ADD [candidate_length]    ; 2B65 +Я
     ORI $40                   ; 2B67 ∨
     CALL retreat_pointer_by_digit ; 2B69 ПВ
 
@@ -867,13 +880,13 @@ store_bb_and_clear_bd:
     CALL advance_pointer_four ; 2B76 ПВ
     ADDI $7F                  ; 2B78 +С
     CALL increment_pointer    ; 2B7A ПВ
-    ADD A3                    ; 2B7C +А
+    ADD spelling_length       ; 2B7C +А
     SUBK.ST 1                 ; 2B7D −К↑
-    SUB A3                    ; 2B7E −А
+    SUB spelling_length       ; 2B7E −А
     BNW1 .retry_read_pointer_four ; 2B7F УП0
-    CALL split_execution_tag_flags ; 2B81 ПВ
+    CALL unpack_name_tag      ; 2B81 ПВ
     ADDI $80                  ; 2B83 +С
-    ST BB                     ; 2B85 ↑В
+    ST name_match             ; 2B85 ↑В
     RET                       ; 2B86 ВВ
 
 ; Contract · Save the incoming byte in B3 and clear B5 before testing for $FF.
@@ -937,8 +950,8 @@ store_b3_and_clear_b5:
     ST B5                     ; 2BC9 ↑В
     JMP .check_table_index    ; 2BCA БП
 
-; Contract · Retreat pointer eight by two with selector $82, fetch through $48 and adjust the following pair.
-rewind_execution_pairs:
+; Contract · Step pointer eight back two bytes, copy that address into four, then retreat eight by one more byte for the tag. Skip bare $80 records. Return BE = tag, A3 = low nibble and ACC zero. Pointer four addresses the byte after the spelling.
+previous_name_record:
     ADDI $82                  ; 2BCC +С
     CALL retreat_pointer_by_digit ; 2BCE ПВ
     ADDI $48                  ; 2BD0 +С
@@ -947,29 +960,29 @@ rewind_execution_pairs:
     CALL decrement_pointer    ; 2BD6 ПВ
     ADDI $76                  ; 2BD8 +С
     CALL read_pointed_byte    ; 2BDA ПВ
-    ST BE                     ; 2BDC ↑В
-    ADD BE                    ; 2BDD +В
+    ST name_tag               ; 2BDC ↑В
+    ADD name_tag              ; 2BDD +В
     XORI $80                  ; 2BDE ДС
-    BW1 rewind_execution_pairs ; 2BE0 УП1
-    ST A3                     ; 2BE2 ↑А
-    ADD BE                    ; 2BE3 +В
-    ST.L A3                   ; 2BE4 ↑МА
+    BW1 previous_name_record  ; 2BE0 УП1
+    ST spelling_length        ; 2BE2 ↑А
+    ADD name_tag              ; 2BE3 +В
+    ST.L spelling_length      ; 2BE4 ↑МА
     RET                       ; 2BE5 ВВ
 
-; Contract · Save the high bit of BE in B8 and inspect the $40 flag separately.
-split_execution_tag_flags:
-    ADD BE                    ; 2BE6 +В
+; Contract · Split BE into B8, B9, BA and $3E as separate masks $80, $40, $20 and $10. Save pointer four in six. Fetch class and control into $46 and $44, leaving four on the control byte, B7 holding the class nibble and ACC zero.
+unpack_name_tag:
+    ADD name_tag              ; 2BE6 +В
     ANDI sign_bit             ; 2BE7 ∧
-    ST B8                     ; 2BE9 ↑В
-    ADD BE                    ; 2BEA +В
+    ST unresolved_tag         ; 2BE9 ↑В
+    ADD name_tag              ; 2BEA +В
     ANDI $40                  ; 2BEB ∧
     ST B9                     ; 2BED ↑В
-    ADD BE                    ; 2BEE +В
+    ADD name_tag              ; 2BEE +В
     ANDI $20                  ; 2BEF ∧
     ST BA                     ; 2BF1 ↑В
-    ADD BE                    ; 2BF2 +В
+    ADD name_tag              ; 2BF2 +В
     ANDI $10                  ; 2BF3 ∧
-    ST [$3E]                  ; 2BF5 ↑Я
+    ST [saved_tag_bit_four]   ; 2BF5 ↑Я
     CALL copy_pointer_with_46 ; 2BF7 ПВ
     RET                       ; 2BF9 ВВ
 
@@ -1111,8 +1124,8 @@ count_selector_or_report:
 pop_pair_with_76:
     ADDI $76                  ; 2C82 +С
     CALL pop_pair             ; 2C84 ПВ
-    CALL rewind_execution_pairs ; 2C86 ПВ
-    CALL split_execution_tag_flags ; 2C88 ПВ
+    CALL previous_name_record ; 2C86 ПВ
+    CALL unpack_name_tag      ; 2C88 ПВ
     SUB BA                    ; 2C8A −В
     BW2 .combine_flags        ; 2C8B УП2
     CALL compare_selector_count ; 2C8D ПВ
@@ -1123,7 +1136,7 @@ pop_pair_with_76:
     JMP route_workspace_after_append ; 2C93 БП
 
 .combine_flags:
-    CALL update_control_selector ; 2C95 ПВ
+    CALL add_reference_arity  ; 2C95 ПВ
     JMP .repeat               ; 2C97 БП
 
 ; Contract · Save the selector count across the following workspace operation.
@@ -1228,7 +1241,7 @@ select_execution_field:
     .byte lo(resume_enable_position_report) ; 2CEA dispatch offset from $2CE8
     .byte lo(extract_current_byte_index) ; 2CEB dispatch offset
     .byte lo(load_execution_mode_into_a6) ; 2CEC dispatch offset
-    .byte lo(copy_and_reset_workspace) ; 2CED dispatch offset
+    .byte lo(resolve_source_name) ; 2CED dispatch offset
     .byte lo(save_be_then_append_be_and_pair) ; 2CEE dispatch offset
 
 ; Contract · Split control_flags into the $20 and $10 fields and the low selector count.
@@ -1291,7 +1304,7 @@ check_pair_four_for_zero:
 
 ; Observed from $1F9F. See a-reference.
 fetch_before_saving_pairs:
-    CALL scan_execution_byte  ; 2D29 ПВ
+    CALL find_declaration_tag ; 2D29 ПВ
 
 save_pointer_pairs:
     ADDI $6F                  ; 2D2B +С
@@ -1390,7 +1403,7 @@ prepare_backward_scan:
     CALL copy_pointer_three_to_eight ; 2D9A ПВ
 
 retreat_until_match:
-    CALL rewind_execution_pairs ; 2D9C ПВ
+    CALL previous_name_record ; 2D9C ПВ
     SUB A3                    ; 2D9E −А
     BNW1 retreat_until_match  ; 2D9F УП0
     ADD BE                    ; 2DA1 +В
@@ -1486,7 +1499,7 @@ save_be_then_append_be_and_pair:
     CALL append_expression_record ; 2E09 ПВ
 
 .repeat:
-    CALL rewind_execution_pairs ; 2E0B ПВ
+    CALL previous_name_record ; 2E0B ПВ
     SUB A3                    ; 2E0D −А
     BNW1 .repeat              ; 2E0E УП0
     ADDI (8 << 4) | 3         ; 2E10 +С
@@ -1516,7 +1529,7 @@ read_next_declaration_tag:
     BW2 .add_current_byte     ; 2E37 УП2
     ADDI $47                  ; 2E39 +С
     CALL advance_indirect_pointer ; 2E3B ПВ
-    CALL split_execution_tag_flags ; 2E3D ПВ
+    CALL unpack_name_tag      ; 2E3D ПВ
     ADD BE                    ; 2E3F +В
     ST B2                     ; 2E40 ↑В
     ADDI (6 << 4) | 5         ; 2E41 +С
@@ -1528,8 +1541,8 @@ read_next_declaration_tag:
     .byte lo(increment_current_byte) ; 2E4B dispatch offset from $2E47
     .byte lo(resolve_argument_record) ; 2E4C dispatch offset
     .byte lo(increment_current_byte) ; 2E4D dispatch offset from $2E47
-    .byte lo(test_b8_before_control_flag) ; 2E4E dispatch offset
-    .byte lo(compare_b8_with_1) ; 2E4F dispatch offset
+    .byte lo(resolve_external_reference) ; 2E4E dispatch offset
+    .byte lo(append_label_attribute) ; 2E4F dispatch offset
 
 .add_current_byte:
     ADD [current_byte]        ; 2E50 +Я
@@ -1572,13 +1585,13 @@ resume_workspace_routing:
     .byte lo(advance_workspace_cursor) ; 2E7E dispatch offset
     .byte $38                 ; 2E7F unclassified
 
-; observed · Copy pointer three to eight before resetting workspace cells
-copy_and_reset_workspace:
+; Contract · Clear $3F and BC. Search from pointer three via eight with BB initially zero. A match dispatches the current action on page $31. A miss builds $44 from the two input bits, clears the tag masks and dispatches on $30.
+resolve_source_name:
     CALL copy_pointer_three_to_eight ; 2E80 ПВ
     ST [translation_flag]     ; 2E82 ↑Я
-    ST BC                     ; 2E84 ↑В
-    CALL store_bb_and_clear_bd ; 2E85 ПВ
-    SUB BB                    ; 2E87 −В
+    ST crossed_loops          ; 2E84 ↑В
+    CALL find_matching_name   ; 2E85 ПВ
+    SUB name_match            ; 2E87 −В
     BW2 .test_bit_five        ; 2E88 УП2
     ADD [current_byte]        ; 2E8A +Я
     DISPATCH $31              ; 2E8C ПК
@@ -1590,11 +1603,11 @@ copy_and_reset_workspace:
     .byte lo(check_selector_wrap) ; 2E93 dispatch offset from $2E8C
     .byte lo(check_selector_count) ; 2E94 dispatch offset from $2E8C
     .byte lo(test_flag_before_bias) ; 2E95 dispatch offset
-    .byte lo(require_selector_seven) ; 2E96 dispatch offset from $2E8C
-    .byte lo(test_b8_before_bias) ; 2E97 dispatch offset
+    .byte lo(define_algol_label) ; 2E96 dispatch offset from $2E8C
+    .byte lo(define_statement_number) ; 2E97 dispatch offset
     .byte lo(report_selector_code_52) ; 2E98 dispatch offset from $2E8C
     .byte lo(route_on_control_bit_four) ; 2E99 dispatch offset
-    .byte lo(validate_selector_pair) ; 2E9A dispatch offset from $2E8C
+    .byte lo(validate_switch_target) ; 2E9A dispatch offset from $2E8C
     .byte lo(check_tag_before_write) ; 2E9B dispatch offset from $2E8C
     .byte lo(count_selector)  ; 2E9C dispatch offset from $2E8C
     .byte lo(test_b8_then_b6) ; 2E9D dispatch offset from $2E8C
@@ -1605,10 +1618,10 @@ copy_and_reset_workspace:
     ADD [expression_bit_five] ; 2EA0 +Я
     ADD [expression_bit_four] ; 2EA2 +Я
     ST [control_flags]        ; 2EA4 ↑Я
-    ST B8                     ; 2EA6 ↑В
+    ST unresolved_tag         ; 2EA6 ↑В
     ST B9                     ; 2EA7 ↑В
     ST BA                     ; 2EA8 ↑В
-    ST [$3E]                  ; 2EA9 ↑Я
+    ST [saved_tag_bit_four]   ; 2EA9 ↑Я
 
 ; Contract · Apply pointer copy selector $96 before the following workspace read.
 copy_pointer_with_96:
@@ -1630,7 +1643,7 @@ copy_pointer_with_96:
     .byte lo(load_80_into_b8) ; 2EBE dispatch offset
     .byte lo(load_80_into_b8) ; 2EBF dispatch offset from $2EB1
     .byte lo(report_unknown_formal) ; 2EC0 dispatch offset from $2EB1
-    .byte $49                 ; 2EC1 unclassified
+    .byte lo(report_unknown_formal) ; 2EC1 dispatch offset · switch-heading
     .byte lo(resolve_saved_class) ; 2EC2 dispatch offset from $2EB1
     .byte lo(load_80_into_b8) ; 2EC3 dispatch offset
     .byte lo(compare_bb_with_1_and_dispatch) ; 2EC4 dispatch offset
@@ -1651,7 +1664,7 @@ load_execution_mode_into_a6:
     BNW1 resume_enable_position_report ; 2ED6 УП0
     ADD [current_byte]        ; 2ED8 +Я
     ST [execution_mode]       ; 2EDA ↑Я
-    CALL extract_tagged_class ; 2EDC ПВ
+    CALL write_reference_class ; 2EDC ПВ
     JMP resume_workspace_routing ; 2EDE БП
 
 ; Contract · Keep the full current byte in A6 before extracting its low nibble.
@@ -1691,12 +1704,13 @@ compare_be_with_80:
     BW1 allocate_tagged_record ; 2F03 УП1
     ADD B8                    ; 2F05 +В
     SUBK 1                    ; 2F06 −К
-    BW2 save_b0_then_addk_1_with_3c ; 2F07 УП2
+    BW2 report_reference_error ; 2F07 УП2
     CALL test_control_bit_seven ; 2F09 ПВ
     BW1 save_larger_workspace_end ; 2F0B УП1
 
-save_b0_then_addk_1_with_3c:
-    ADDI $3C                  ; 2F0D +С
+; Entry · Add the incoming bias to $3C, then pass ACC to the editor diagnostic. Biases 0…3 select octal 0074…0077. Resume the declaration scan at $2F11.
+report_reference_error:
+    ADDI reference_error_base ; 2F0D +С
     CALL report_with_editor_switch ; 2F0F ПВ
 
 ; observed · Dispatch to page $2E
@@ -1752,10 +1766,10 @@ increment_current_byte:
     SUBK 1                    ; 2F4D −К
     BW2 dispatch_execution_state ; 2F4E УП2
     ADDK 1                    ; 2F50 +К
-    JMP save_b0_then_addk_1_with_3c ; 2F51 БП
+    JMP report_reference_error ; 2F51 БП
 
 ; Dispatch $2E47 index $03
-; Contract · With zero ACC, B8 zero returns to dispatch. With B8 nonzero and B9 zero prepare the append control. Otherwise search backward through execution pairs and compare pointers four and five.
+; Contract · B8 zero returns to dispatch. A set B8 with B9 zero looks up the label. With both bits set, search backward through record pairs and compare pointers four and five.
 resolve_argument_record:
     SUB B8                    ; 2F53 −В
     BW2 dispatch_execution_state ; 2F54 УП2
@@ -1764,7 +1778,7 @@ resolve_argument_record:
     CALL copy_pointer_three_to_eight ; 2F59 ПВ
 
 .repeat:
-    CALL rewind_execution_pairs ; 2F5B ПВ
+    CALL previous_name_record ; 2F5B ПВ
     ADDI $45                  ; 2F5D +С
     CALL compare_pointer_equality ; 2F5F ПВ
     BW1 compare_execution_limit ; 2F61 УП1
@@ -1788,24 +1802,27 @@ compare_execution_limit:
     CALL tag_pair_for_write   ; 2F72 ПВ
     JMP dispatch_execution_state ; 2F74 БП
 
-; Entry · Save the low nibble of BE in $43. BB zero selects the ordinary append. Otherwise compare the class with B7 and test B8 before opening the marker span.
+; Entry · Look up a label spelling. An absent outer match leaves BB zero and takes the ordinary append. Otherwise compare the class at $51 with B7 modulo 16. A mismatch reports 0076. The matched path tests the tag before writing markers.
 prepare_label_reference:
     CALL prepare_reference_span ; 2F76 ПВ · label-scalar
-    SUB BB                    ; 2F78 −В · label-scalar
+    SUB name_match            ; 2F78 −В · label-scalar
     BW2 append_byte_with_b2   ; 2F79 УП2 · label-scalar
     ADD [execution_mode]      ; 2F7B +Я · label-scalar
-    SUB B7                    ; 2F7D −В · label-scalar
+    SUB reference_class       ; 2F7D −В · label-scalar
     SUBK 1                    ; 2F7E −К · label-scalar
     BNW1 fill_label_markers   ; 2F7F УП0 · label-scalar
 
-bias_append_selector:
+; Entry · Add two to the cleared accumulator for 0076. The GO TO T of goto-real takes this path with class seven requested and class two found.
+report_reference_class:
+; The two one-unit increments reach 0076. The mismatch at $2FBA
+; uses three units for an inconsistent argument count instead.
     ADDK 1                    ; 2F81 +К
     ADDK 1                    ; 2F82 +К
-    JMP save_b0_then_addk_1_with_3c ; 2F83 БП
+    JMP report_reference_error ; 2F83 БП
 
-; Entry · B8 nonzero uses the ordinary append. Otherwise load A3 and pointer four from $43 and pointer ten via П10. Write $A2 at least once, advancing pointer four and decrementing A3 until zero.
+; Entry · B8 set appends the ordinary record. Otherwise BANK calls П10 to set pointer four from ten and A3 from $43. Overwrite each byte of the formal name with $A2, advancing pointer four. TARGET in long-formal takes five back edges, T in long-label takes none.
 fill_label_markers:
-    ADD B8                    ; 2F85 +В · label-scalar
+    ADD unresolved_tag        ; 2F85 +В · label-scalar
     SUBK 1                    ; 2F86 −К · label-scalar
     BW2 append_byte_with_b2   ; 2F87 УП2 · label-scalar
     BANK                      ; 2F89 УСП · label-scalar
@@ -1814,7 +1831,7 @@ fill_label_markers:
 .write_marker:
 .scope
 .reg markers_left, A3
-    ADDI $A2                  ; 2F8C +С · label-scalar
+    ADDI label_marker         ; 2F8C +С · label-scalar
     CALL write_pointer_four   ; 2F8E ПВ · label-scalar
     CALL advance_pointer_four ; 2F90 ПВ · label-scalar
     ADD markers_left          ; 2F92 +А · label-scalar
@@ -1830,42 +1847,49 @@ commit_reference_pair:
     JMP dispatch_execution_state ; 2F9B БП · label-scalar
 
 ; Dispatch $2E47 index $05
-test_b8_before_control_flag:
-    SUB B8                    ; 2F9D −В
-    BW2 resume_test_control_bit_six ; 2F9E УП2
-    ADD B7                    ; 2FA0 +В
+; Contract · For a tagged record check the control bits at $2FC3. For an untagged record accept class four or five, else report 0076. Search earlier names for this spelling. An absent match takes the ordinary append, a match checks the old signature.
+resolve_external_reference:
+    SUB unresolved_tag        ; 2F9D −В
+    BW2 check_reference_flags ; 2F9E УП2
+    ADD reference_class       ; 2FA0 +В
     XORI $04                  ; 2FA1 ДС
     BW1 .check_control        ; 2FA3 УП1
-    ADD B7                    ; 2FA5 +В
+    ADD reference_class       ; 2FA5 +В
     XORI $05                  ; 2FA6 ДС
-    BNW1 bias_append_selector ; 2FA8 УП0
+    BNW1 report_reference_class ; 2FA8 УП0
 
 .check_control:
     CALL prepare_reference_span ; 2FAA ПВ
-    SUB BB                    ; 2FAC −В
+    SUB name_match            ; 2FAC −В
     BW2 append_byte_with_b2   ; 2FAD УП2
 
-check_tagged_class:
-    ADD B7                    ; 2FAF +В ?
-    XORI $09                  ; 2FB0 ДС ?
-    BW1 resume_tagged_class   ; 2FB2 УП1 ?
-    CALL check_argument_class ; 2FB4 ПВ ?
-    CALL compare_selector_count ; 2FB6 ПВ ?
-    BNW1 commit_reference_pair ; 2FB8 УП0 ?
-    ADDK 3                    ; 2FBA +К ?
-    JMP save_b0_then_addk_1_with_3c ; 2FBB БП ?
+; Entry · B7 = 9 means an unspecialized EXTERNAL. Otherwise check the argument class and compare $4E with the low nibble of $44. Equal counts commit the reference via $2F97. A mismatch reports 0077 before the final link check.
+match_external_signature:
+    ADD reference_class       ; 2FAF +В · same-arity
+    XORI external_class       ; 2FB0 ДС · same-arity
+    BW1 specialize_external   ; 2FB2 УП1 · same-arity
+    CALL check_argument_class ; 2FB4 ПВ · same-arity
+; Earlier F(1.) has $44 = $11. Another F(1.) gives $FF after
+; subtracting the saved one and another one. F(1.,2.) gives zero
+; with W1 set and falls through to 0077.
+    CALL compare_selector_count ; 2FB6 ПВ · same-arity
+    BNW1 commit_reference_pair ; 2FB8 УП0 · same-arity
+    ADDK 3                    ; 2FBA +К · other-arity
+    JMP report_reference_error ; 2FBB БП · other-arity
 
-resume_tagged_class:
-    CALL extract_tagged_class ; 2FBD ПВ ?
-    CALL update_control_selector ; 2FBF ПВ ?
-    JMP commit_reference_pair ; 2FC1 БП ?
+; Entry · Take the class from the use at $51, retaining the high nibble of $46. Add its arity to $44 and write the new pair. formal-forward changes $89 to $84 and $D0 to $D1.
+specialize_external:
+    CALL write_reference_class ; 2FBD ПВ · formal-forward
+    CALL add_reference_arity  ; 2FBF ПВ · formal-forward
+    JMP commit_reference_pair ; 2FC1 БП · formal-forward
 
-resume_test_control_bit_six:
+; Entry · Bit six set checks bit seven at $2FD7. With bit six clear, emit $80 only for nonzero B6, class two and bit seven clear. The other paths continue with the next declaration.
+check_reference_flags:
     CALL test_control_bit_six ; 2FC3 ПВ
-    BNW1 resume_test_control_bit_seven ; 2FC5 УП0
+    BNW1 resolve_external_class ; 2FC5 УП0
     SUB B6                    ; 2FC7 −В
     BW2 dispatch_execution_state ; 2FC8 УП2
-    ADD B7                    ; 2FCA +В
+    ADD reference_class       ; 2FCA +В
     XORI $02                  ; 2FCB ДС
     BNW1 dispatch_execution_state ; 2FCD УП0
     CALL test_control_bit_seven ; 2FCF ПВ
@@ -1875,26 +1899,27 @@ append_sign_marker:
     ADDI $80                  ; 2FD3 +С
     JMP begin_append_byte     ; 2FD5 БП
 
-resume_test_control_bit_seven:
+; Entry · Bit seven clear appends $80. Otherwise find the older declaration. If present, advance pointer five by two. Class nine at $51 still permits a plain append. Other classes enter the signature check.
+resolve_external_class:
     CALL test_control_bit_seven ; 2FD7 ПВ
     BW1 append_sign_marker    ; 2FD9 УП1
     CALL prepare_reference_span ; 2FDB ПВ
-    SUB BB                    ; 2FDD −В
+    SUB name_match            ; 2FDD −В
     BW2 append_byte_with_b2   ; 2FDE УП2
-    ADDI $52                  ; 2FE0 +С ?
-    CALL advance_pointer_by_digit ; 2FE2 ПВ ?
-    ADD [execution_mode]      ; 2FE4 +Я ?
-    XORI $09                  ; 2FE6 ДС ?
-    BW1 append_byte_with_b2   ; 2FE8 УП1 ?
-    JMP check_tagged_class    ; 2FEA БП ?
+    ADDI (5 << 4) | 2         ; 2FE0 +С · named-external
+    CALL advance_pointer_by_digit ; 2FE2 ПВ · named-external
+    ADD [execution_mode]      ; 2FE4 +Я · named-external
+    XORI external_class       ; 2FE6 ДС · named-external
+    BW1 append_byte_with_b2   ; 2FE8 УП1 · named-external
+    JMP match_external_signature ; 2FEA БП · used-external
 
-; Contract · Compare B8 with one before deciding whether to append B2.
-compare_b8_with_1:
-    ADD B8                    ; 2FEC +В
+; Contract · Append B2 and the pair from $70. Set bit four in the appended byte only for a class seven label with B8 clear. jump-out reaches both outcomes of the B8 test.
+append_label_attribute:
+    ADD unresolved_tag        ; 2FEC +В
     SUBK 1                    ; 2FED −К
     BW2 append_byte_with_b2   ; 2FEE УП2
-    ADD B7                    ; 2FF0 +В
-    XORI $07                  ; 2FF1 ДС
+    ADD reference_class       ; 2FF0 +В
+    XORI label_class          ; 2FF1 ДС
     BNW1 append_byte_with_b2  ; 2FF3 УП0
     ADD B2                    ; 2FF5 +В
     ORI $10                   ; 2FF6 ∨
@@ -1999,14 +2024,14 @@ return_to_workspace_dispatch:
 mask_be_with_10:
     ADD BE                    ; 3051 +В
     ANDI $10                  ; 3052 ∧
-    BW1 .begin_store_bb_and_clear_bd ; 3054 УП1
+    BW1 .search_previous_names ; 3054 УП1
     ADDI $10                  ; 3056 +С
     ST B2                     ; 3058 ↑В
     ADD B2                    ; 3059 +В
     ST [translation_flag]     ; 305A ↑Я
 
-.begin_store_bb_and_clear_bd:
-    CALL store_bb_and_clear_bd ; 305C ПВ
+.search_previous_names:
+    CALL find_matching_name   ; 305C ПВ
     SUB BB                    ; 305E −В
     BW2 test_pointer_four     ; 305F УП2
     SUB B2                    ; 3061 −В
@@ -2039,11 +2064,11 @@ bind_array_parameter:
     ADD B7                    ; 307E +В · array-parameter
     ADDK 1                    ; 307F +К · array-parameter
     BNW1 report_array_name_conflict ; 3080 УП0 · array-parameter
-    CALL extract_tagged_class ; 3082 ПВ · array-parameter
+    CALL write_reference_class ; 3082 ПВ · array-parameter
     ADDI (6 << 4) | 5         ; 3084 +С · array-parameter
     CALL copy_pointer         ; 3086 ПВ · array-parameter
     CALL advance_pointer_four_by_two ; 3088 ПВ · array-parameter
-    CALL write_untagged_byte  ; 308A ПВ · array-parameter
+    CALL bind_name_record     ; 308A ПВ · array-parameter
     CALL compare_bb_with_1    ; 308C ПВ · array-parameter
     ADDI $70                  ; 308E +С · array-parameter
     CALL append_pair_at_pointer_nine ; 3090 ПВ · array-parameter
@@ -2080,17 +2105,17 @@ compare_bb_with_1:
     RET                       ; 30B6 ВВ
     .byte $38, $38            ; 30B7 unclassified
 
-; Contract · Clear the high bit in BE and write the remaining seven bits through pointer eight.
-write_untagged_byte:
-    ADD BE                    ; 30B9 +В
+; Contract · Strip bit seven from BE and write through pointer eight. Copy nine to six, clear B8 and retreat six by one. Write the pair selected by $64, then store the pair selected by $67 after advancing the copy of eight in seven. Return zero.
+bind_name_record:
+    ADD name_tag              ; 30B9 +В
     ANDI magnitude_mask       ; 30BA ∧
-    ST BE                     ; 30BC ↑В
-    ADD BE                    ; 30BD +В
+    ST name_tag               ; 30BC ↑В
+    ADD name_tag              ; 30BD +В
     ST B0                     ; 30BE ↑В
     CALL write_pointed_byte_with_76 ; 30BF ПВ
     ADDI (9 << 4) | 6         ; 30C1 +С
     CALL copy_pointer         ; 30C3 ПВ
-    ST B8                     ; 30C5 ↑В
+    ST unresolved_tag         ; 30C5 ↑В
     ADDI $6F                  ; 30C6 +С
     CALL decrement_pointer    ; 30C8 ПВ
     ADDI $64                  ; 30CA +С
@@ -2103,23 +2128,23 @@ write_untagged_byte:
     CALL store_pair_indirect  ; 30D8 ПВ
     RET                       ; 30DA ВВ
 
-; Contract · Unpack the control flags, cache BE.low at $43, copy pointer three into eight and six into ten. Retreat pointer ten by the saved count and load BB, clearing BD. Return with ACC zero.
+; Contract · Unpack the expression flags and save the spelling length BE.low in $43. Copy three to eight and six to ten. Retreat ten by the length, then search previous records. Return ACC zero with BB indicating a match and BD holding the last boundary bit.
 prepare_reference_span:
     CALL begin_unpack_expression_flags ; 30DB ПВ
-    ADD BE                    ; 30DD +В
+    ADD name_tag              ; 30DD +В
     ANDI low_nibble_mask      ; 30DE ∧
-    ST [expression_state]     ; 30E0 ↑Я
+    ST [candidate_length]     ; 30E0 ↑Я
     CALL copy_pointer_three_to_eight ; 30E2 ПВ
     ADDI (6 << 4) | 10        ; 30E4 +С
     CALL copy_pointer         ; 30E6 ПВ
-    ADD [expression_state]    ; 30E8 +Я
+    ADD [candidate_length]    ; 30E8 +Я
     ORI $A0                   ; 30EA ∨
     CALL retreat_pointer_by_digit ; 30EC ПВ
-    CALL store_bb_and_clear_bd ; 30EE ПВ
+    CALL find_matching_name   ; 30EE ПВ
     RET                       ; 30F0 ВВ
 
-; Contract · Extract the upper nibble of tagged_code before testing its class.
-extract_tagged_class:
+; Contract · Keep the upper nibble at $46 and add the class at $51. Write the sum through the pair at $72 via B0. Return to $2FBF with ACC zero.
+write_reference_class:
     ADD [tagged_code]         ; 30F1 +Я
     ANDI high_nibble_mask     ; 30F3 ∧
     ADD [execution_mode]      ; 30F5 +Я
@@ -2141,7 +2166,7 @@ test_b8_then_b6:
     ADD [expression_flag_a]   ; 3106 +Я
     XORI $00                  ; 3108 ДС
     BW1 .copy_selector_pair   ; 310A УП1
-    CALL write_untagged_byte  ; 310C ПВ
+    CALL bind_name_record     ; 310C ПВ
     DISPATCH $30              ; 310E ПК
     .byte lo(compare_bb_with_1_and_dispatch) ; 3110 dispatch offset
 
@@ -2172,26 +2197,27 @@ route_selector_copy:
     DISPATCH $2E              ; 3125 ПК
     .byte lo(copy_pointer_with_96) ; 3127 dispatch offset
 
-add_13_via_ladder:
-    ADDK 1                    ; 3128 +К ?
+; Each entry adds its own increment and falls through to $3134.
+; The suffixes are octal totals from ACC zero, including the $2A base.
+; goto-for enters at $3128. jump-end joins one step later at $3129.
+report_selector_code_72:
+    ADDK 1                    ; 3128 +К · goto-for
 
-bias_selector_diagnostic:
-    ADDK 2                    ; 3129 +К ?
+report_selector_code_71:
+    ADDK 2                    ; 3129 +К · goto-for
 
-add_12_via_ladder:
-    ADDK 1                    ; 312A +К ?
+report_selector_code_67:
+    ADDK 1                    ; 312A +К · goto-for
 
-test_b8_then_b6_retry:
+report_selector_code_66:
     ADDK 1                    ; 312B +К · trainer-1068
 
-add_11_via_ladder:
+report_selector_code_65:
     ADDK 1                    ; 312C +К · trainer-1068
 
-add_10_via_ladder:
+report_selector_code_64:
     ADDK 4                    ; 312D +К
 
-; These diagnostic suffixes are octal sums from ACC zero.
-; Fallthrough from an earlier entry adds its bias to that sum.
 report_selector_code_60:
     ADDK 1                    ; 312E +К
 
@@ -2249,7 +2275,7 @@ check_selector_count:
 
 ; Entry · Write the untagged byte. If B7 equals nine, skip the argument class check. Otherwise call $3157 before clearing the top two class bits in control_flags. See external-unresolved.
 strip_selector_tag:
-    CALL write_untagged_byte  ; 3150 ПВ
+    CALL bind_name_record     ; 3150 ПВ
     ADD B7                    ; 3152 +В
     XORI $09                  ; 3153 ДС
     BW1 clear_control_class   ; 3155 УП1
@@ -2264,41 +2290,45 @@ clear_control_class:
 ; Dispatch $2E8C index $07
 test_flag_before_bias:
     CALL test_control_bit_four ; 3161 ПВ
-    BW1 add_11_via_ladder     ; 3163 УП1
+    BW1 report_selector_code_65 ; 3163 УП1
 
-repeat_mask_be_with_7f:
-    CALL write_untagged_byte  ; 3165 ПВ
+; Entry · Bind the selected record, then copy pointer nine to six and dispatch on the current byte. The DO exit at $3197 first saves BC as the selector count.
+finish_name_resolution:
+    CALL bind_name_record     ; 3165 ПВ
     JMP route_selector_copy   ; 3167 БП
 
 ; Observed from $2E8C. See a-diagnostic-7.
-require_selector_seven:
-    ADD B7                    ; 3169 +В
-    XORI $07                  ; 316A ДС
+; Entry · A class other than seven gives 0060. B8 clear gives 0064 on a duplicate definition. Otherwise bind the forward references until the name search runs out.
+define_algol_label:
+    ADD reference_class       ; 3169 +В
+    XORI label_class          ; 316A ДС
     BNW1 report_selector_code_60 ; 316C УП0
-    SUB B8                    ; 316E −В
-    BW2 add_10_via_ladder     ; 316F УП2
+    SUB unresolved_tag        ; 316E −В
+    BW2 report_selector_code_64 ; 316F УП2
 
-repeat_selector_check:
-    CALL test_bc_w2           ; 3171 ПВ
-    CALL store_bb_and_clear_bd ; 3173 ПВ
-    ADD BB                    ; 3175 +В
+; Entry · Check BC and the switch bit for this reference, bind it and continue looking backwards while BB is set. In switch-direct the same spelling has a direct reference and a switch reference with different control bits.
+resolve_algol_references:
+    CALL validate_label_crossing ; 3171 ПВ
+    CALL find_matching_name   ; 3173 ПВ
+    ADD name_match            ; 3175 +В
     SUBK 1                    ; 3176 −К
-    BW2 repeat_selector_check ; 3177 УП2
+    BW2 resolve_algol_references ; 3177 УП2
     JMP mark_selector_sign    ; 3179 БП
 
 ; Dispatch $2E8C index $09
-test_b8_before_bias:
-    SUB B8                    ; 317B −В
-    BW2 add_10_via_ladder     ; 317C УП2
+; Contract · B8 clear reports 0064 and control bit four set reports 0066. Bit five selects the saved pair exit. Otherwise check the loop count, bind this reference and repeat for each earlier one.
+define_statement_number:
+    SUB unresolved_tag        ; 317B −В
+    BW2 report_selector_code_64 ; 317C УП2
     CALL test_control_bit_four ; 317E ПВ
-    BNW1 test_b8_then_b6_retry ; 3180 УП0
+    BNW1 report_selector_code_66 ; 3180 УП0
 
 .repeat:
     CALL test_control_bit_five ; 3182 ПВ
     BNW1 mark_selector_sign.pop_pair_with_68 ; 3184 УП0
-    CALL test_bc_w2           ; 3186 ПВ
-    CALL store_bb_and_clear_bd ; 3188 ПВ
-    ADD BB                    ; 318A +В
+    CALL validate_label_crossing ; 3186 ПВ
+    CALL find_matching_name   ; 3188 ПВ
+    ADD name_match            ; 318A +В
     SUBK 1                    ; 318B −К
     BW2 .repeat               ; 318C УП2
 
@@ -2308,42 +2338,46 @@ mark_selector_sign:
 
 .pop_pair_with_68:
     CALL pop_pair_with_68     ; 3192 ПВ
-    ADD BC                    ; 3194 +В
+    ADD crossed_loops         ; 3194 +В
     ST [selector_count]       ; 3195 ↑Я
-    JMP repeat_mask_be_with_7f ; 3197 БП
+    JMP finish_name_resolution ; 3197 БП
 
-compare_expression_bit_five_with_1:
+; Entry · With bit five set in $3C, a resolved tag reports 0067. For an unresolved tag, missing control bit five reports 0071 at the DO name. With $3C zero, a resolved tag takes the shared bit-four test at $31BD.
+check_statement_target:
     ADD [expression_bit_five] ; 3199 +Я
     SUBK 1                    ; 319B −К
     BW2 .check_count          ; 319C УП2
-    SUB B8                    ; 319E −В
-    BW2 validate_selector_pair.check_mode ; 319F УП2
+    SUB unresolved_tag        ; 319E −В
+    BW2 validate_switch_target.check_mode ; 319F УП2
     CALL test_control_bit_five ; 31A1 ПВ
     BW1 route_selector_transfer ; 31A3 УП1
     JMP store_control_flags_and_clear_bb ; 31A5 БП
 
 .check_count:
-    SUB B8                    ; 31A7 −В
-    BW2 add_12_via_ladder     ; 31A8 УП2
+    SUB unresolved_tag        ; 31A7 −В
+    BW2 report_selector_code_67 ; 31A8 УП2
     CALL test_control_bit_five ; 31AA ПВ
-    BW1 bias_selector_diagnostic ; 31AC УП1
+    BW1 report_selector_code_71 ; 31AC УП1
     JMP route_selector_transfer ; 31AE БП
 
 ; Observed from $2E8C. See a-diagnostic-7.
-validate_selector_pair:
-    ADD B7                    ; 31B0 +В
-    XORI $07                  ; 31B1 ДС
+; Entry · Check for class seven. A different class reports 0060. An unresolved reference uses bit four from $3D. A resolved target with bit four in its tag reports 0072, as in goto-for.
+validate_switch_target:
+    ADD reference_class       ; 31B0 +В
+    XORI label_class          ; 31B1 ДС
     BNW1 report_selector_code_60 ; 31B3 УП0
-    SUB B8                    ; 31B5 −В
+    SUB unresolved_tag        ; 31B5 −В
     BW2 .check_mode           ; 31B6 УП2
     ST B0                     ; 31B8 ↑В
     ADD [expression_bit_four] ; 31B9 +Я
     JMP store_control_flags_and_clear_bb ; 31BB БП
 
 .check_mode:
-    ADD [$3E]                 ; 31BD +Я
+; The tag came from $2BF5. Bit four distinguishes goto-for
+; from goto-after even though the IF need never run.
+    ADD [saved_tag_bit_four]  ; 31BD +Я
     SUBK 1                    ; 31BF −К
-    BW2 add_13_via_ladder     ; 31C0 УП2
+    BW2 report_selector_code_72 ; 31C0 УП2
     JMP route_selector_transfer ; 31C2 БП
 
 ; Observed from $2E8C. See algol-procedure.
@@ -2368,7 +2402,7 @@ count_selector:
     BW1 report_selector_code_56 ; 31DC УП1
 
 combine_selector_fields:
-    CALL extract_tagged_class ; 31DE ПВ
+    CALL write_reference_class ; 31DE ПВ
     ADD [control_flags]       ; 31E0 +Я
     ADD [expression_bit_five] ; 31E2 +Я
 
@@ -2382,7 +2416,7 @@ commit_pointer_four:
 ; Observed from $2E8C. See triangle.
 dispatch_by_control_bit:
     CALL test_control_bit_four ; 31EA ПВ
-    BW1 add_11_via_ladder     ; 31EC УП1
+    BW1 report_selector_code_65 ; 31EC УП1
 
 route_selector_transfer:
     DISPATCH $30              ; 31EE ПК
@@ -2403,5 +2437,5 @@ separate_array_items:
 ; Dispatch $2E8C index $0B
 route_on_control_bit_four:
     CALL test_control_bit_four ; 31FA ПВ
-    BNW1 test_b8_then_b6_retry ; 31FC УП0
-    JMP compare_expression_bit_five_with_1 ; 31FE БП
+    BNW1 report_selector_code_66 ; 31FC УП0
+    JMP check_statement_target ; 31FE БП

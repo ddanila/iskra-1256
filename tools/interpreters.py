@@ -6,9 +6,11 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import circuit_library as circuit, reading_cases
+from . import circuit_library as circuit
+from . import reading_cases
 from .console import encode
 from .firmware_trace import OUT, run, tests
+from .trainer import contacts
 from .trainer_coverage import check, fixed
 
 ROOT = Path("firmware")
@@ -61,6 +63,8 @@ READINGS = {
     "edit-label-pair",
     "edit-line",
     "format-slash",
+    "computed-jump",
+    "goto-then",
 }
 EXTRA = {
     "a-control-0",
@@ -83,6 +87,37 @@ EXTRA = {
     "f-gcd",
     "a-bisect",
     "f-bisect",
+    "a-and-1",
+    "a-control-4",
+    "a-control-8",
+    "a-diagnostic-10",
+    "a-syntax-4",
+    "a-syntax-5",
+    "a-syntax-7",
+    "a-syntax-8",
+    "algol-primes",
+    "catalog-boiler",
+    "catalog-calibration2",
+    "f-comment",
+    "f-common-scalar",
+    "f-diagnostic-12",
+    "f-ge-0",
+    "f-ne-1",
+    "f-syntax-0",
+    "f-syntax-1",
+    "f-syntax-2",
+    "fortran-primes",
+}
+# Exact contact sequences from the audit. Some stop partway through a line.
+# Appending the usual two dollar signs would change the experiment.
+PROBES = {
+    "partial-ch": ("trainer-1308", "BEGIN\nREAL A;\nA:=CH(.8)"),
+    "recall-and-delete": ("trainer-68", "\nA:=<DISPLAY><RECALL><DELETE>"),
+    "if-format-prefix": ("trainer-1424", "PROGRAM\nA=0.\nIF(1=1)A=1.FORMAT(7,"),
+    "format-hollerith": (
+        "format-hollerith",
+        "PROGRAM\nWRITE(7,1)\n1FORMAT(5HHELLO)\nSTOP\nEND$$<DISPLAY>",
+    ),
 }
 
 
@@ -133,6 +168,15 @@ def deck(image):
                 if not example.get("partial"):
                     src.append(example.get("keys", "<DISPLAY>"))
                 yield name, src, item["contacts"], None
+        audited = {
+            r["id"]: r["contacts"]
+            for r in json.loads((ROOT / "audit-runs.json").read_text())["trainer"]
+        }
+        for name, (audit_id, keys) in PROBES.items():
+            stream = [f"{v:02x}" for v in contacts(keys)]
+            if stream != audited[audit_id]:
+                raise ValueError(f"{name} keyboard script changed")
+            yield name, [keys], stream, None
         for c, keys in fixed():
             if c.name in EXTRA:
                 yield c.name, [*c.source.splitlines(), c.keys], keys or c.stream(), c
@@ -142,7 +186,8 @@ def replay(image, name, keys, read):
     item = {"contacts": keys, "id": "decode-" + name}
     with TemporaryDirectory() as work:
         path = Path(work) / "run"
-        result = run((image, item, "probe"), path)
+        # A long run can scroll the first diagnostic or RUN off the last screen.
+        result = run((image, item, "probe"), path, full_output=True)
         evidence = read(path, result["steps"])
         comparison = circuit.replay(item, image == "trainer", result["steps"])
         if not comparison["matched"]:
@@ -155,14 +200,15 @@ def replay(image, name, keys, read):
         }
 
 
-def descriptor_source(value):
+def descriptor_source(value, tail):
     """Match the order of the class, argument and depth tests at $2564."""
     if value < 32:
-        return f"grammar_call ${value:02X}"
+        return f"grammar_call ${0x1600 + 256 * value + tail:04X}"
     if value & 0xC0 != 0x80:
         return f"grammar_option ${value:02X}"
     action = ("action", "argument", "depth", "argument_depth")[(value >> 4) & 3]
-    return f"grammar_{action} ${value & 15:02X}"
+    suffix = f", ${tail:02X}" if value & 16 else ""
+    return f"grammar_{action} ${value & 15:02X}{suffix}"
 
 
 def descriptor_path(v):
@@ -189,6 +235,7 @@ def extract(image, path, steps):
     descriptors = {}
     head = None
     pending = None
+    operand = None
     chars = 0
     step = 0
     ram = {}
@@ -221,6 +268,10 @@ def extract(image, path, steps):
             0x2573,
             0x257A,
             0x257F,
+            0x2575,
+            0x2587,
+            0x258F,
+            0x2593,
             0x21B6,
             0x223F,
             0x394D,
@@ -231,8 +282,6 @@ def extract(image, path, steps):
             0x3E83,
             0xC38,
             0x2A68,
-            0x258F,
-            0x2593,
             0x2354,
         }
     )
@@ -307,7 +356,43 @@ def extract(image, path, steps):
                     descriptors.setdefault(
                         pending[2], [*pending, step, descriptor_path(val)]
                     )
+                operand = (
+                    pending
+                    if pending
+                    and pending[3] == val
+                    and (val < 32 or val & 0xD0 == 0x90)
+                    else None
+                )
                 pending = None
+            if operand and pc in (0x2575, 0x2587, 0x21B6, 0x258F, 0x2593):
+                addr, code = operand[2:4]
+                is_call = code < 32
+                if pc in (0x2575, 0x2587):
+                    if (pc == 0x2587) != is_call:
+                        raise ValueError(f"wrong operand reader at {step}")
+                elif pc == 0x21B6:
+                    if (
+                        head[2] != addr + 1
+                        or cursor != head[2]
+                        or head[3] != r[3] & 255
+                    ):
+                        raise ValueError(f"wrong descriptor operand at {step}")
+                    row = descriptors[addr]
+                    if len(row) == 6:
+                        row.append([*head, step])
+                    if not is_call:
+                        operand = None
+                elif pc == 0x258F:
+                    if not is_call or r[3] & 255 != code:
+                        raise ValueError(f"wrong grammar page at {step}")
+                else:
+                    if r[3] & 255 != head[3]:
+                        raise ValueError(f"wrong grammar offset at {step}")
+                    if len(descriptors[addr][6]) == 5:
+                        descriptors[addr][6].extend(
+                            [step, 0x1600 + 256 * code + head[3]]
+                        )
+                    operand = None
             if pc in (0x2567, 0x256E, 0x2573, 0x257A):
                 yes, no, mask, match = {
                     0x2567: (0x2587, 0x2569, 224, 0),
@@ -380,14 +465,32 @@ def trace_image(image):
 def verify(image, layout, paths):
     native = image == "p7"
     rom = (OUT / image / "rom.bin").read_bytes()
-    if len(paths) != (21 if native else 30 + len(READINGS)) or (
-        not native and not READINGS <= paths.keys()
+    supplements = READINGS | EXTRA | PROBES.keys()
+    if len(paths) != (21 if native else 10 + len(supplements)) or (
+        not native and not supplements <= paths.keys()
     ):
         raise ValueError("Incomplete contrast deck")
     for name, p in paths.items():
-        for step, reader, addr, value, use, _ in p["descriptors"]:
+        for step, reader, addr, value, use, _, *extra in p["descriptors"]:
             if not (step < use and rom[addr] == value and 0x1658 <= reader < 0x2000):
                 raise ValueError(f"{name} descriptor origin")
+            if value < 32 or value & 0xD0 == 0x90:
+                read, site, pos, byte, store, *transfer = extra[0]
+                if not (
+                    use < read < store <= p["steps"]
+                    and 0x1658 <= site < 0x2000
+                    and pos == addr + 1
+                    and rom[pos] == byte
+                ):
+                    raise ValueError(f"{name} descriptor operand")
+                if value < 32:
+                    written, target = transfer
+                    if written <= store or target != 0x1600 + 256 * value + byte:
+                        raise ValueError(f"{name} grammar cursor")
+                elif transfer:
+                    raise ValueError(f"{name} unexpected grammar call")
+            elif extra:
+                raise ValueError(f"{name} unexpected descriptor operand")
     for i, op in enumerate(OPERATORS):
         for prefix in [""] if native else ["a-", "f-"]:
             p = paths[prefix + op]
@@ -465,13 +568,29 @@ def check_layouts(image):
             ) or any(d["loc"][a] != [f, n] for a in range(start, start + 7)):
                 raise ValueError(f"lost record source at {start:04X}")
     else:
-        heads = {row[2]: row[3] for r in runs.values() for row in r["descriptors"]}
+        heads = {row[2]: row for r in runs.values() for row in r["descriptors"]}
         lines = [text.splitlines() for text in d["files"].values()]
         for addr, (f, n) in enumerate(d["loc"]):
             stmt = lines[f][n - 1].split(";")[0].strip()
-            if addr in heads or stmt.startswith("grammar_") and " " in stmt:
-                if addr not in heads or stmt != descriptor_source(heads[addr]):
+            if addr in heads:
+                row = heads[addr]
+                tail = row[6][3] if len(row) > 6 else None
+                if stmt != descriptor_source(row[3], tail):
                     raise ValueError(f"unverified grammar descriptor at {addr:04X}")
+                if tail is not None and d["loc"][addr + 1] != [f, n]:
+                    raise ValueError(f"detached grammar operand at {addr:04X}")
+                if row[3] < 32 and row[6][-1] not in heads:
+                    raise ValueError(f"unobserved grammar target at {addr:04X}")
+            elif (
+                stmt.startswith("grammar_")
+                and " " in stmt
+                and (
+                    addr - 1 not in heads
+                    or len(heads[addr - 1]) != 7
+                    or d["loc"][addr - 1] != [f, n]
+                )
+            ):
+                raise ValueError(f"unobserved grammar record at {addr:04X}")
         classes = {
             descriptor_path(x[3]) for r in runs.values() for x in r["descriptors"]
         }

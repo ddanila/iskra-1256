@@ -3343,7 +3343,7 @@
       "Fetch through pointer two then save the low byte of pointer four"
     ],
     "2E80": [
-      "copy_and_reset_workspace",
+      "resolve_source_name",
       "observed",
       "Copy pointer three to eight before resetting workspace cells"
     ],

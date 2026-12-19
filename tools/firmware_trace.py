@@ -107,7 +107,7 @@ def tests(data):
             )
 
 
-def run(job, journey=None):
+def run(job, journey=None, *, full_output=False):
     image, item, group = job
     root = OUT / image
     name = group + "-" + item["id"]
@@ -156,7 +156,9 @@ def run(job, journey=None):
         "name": name,
         "steps": int(count[1]),
         "result": p.stderr.decode().splitlines()[-1],
-        "text": display(p.stdout)[-140:] if group == "probe" else "",
+        "text": display(p.stdout)[0 if full_output else -140 :]
+        if group == "probe"
+        else "",
     }
 
 
