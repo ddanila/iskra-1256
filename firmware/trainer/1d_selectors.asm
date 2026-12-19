@@ -329,6 +329,9 @@ read_translation_table_8:
     grammar_argument_depth $02, $00 ; 1EC1 lookup
     grammar_argument_depth $08, $07 ; 1EC3 lookup
     grammar_action $02        ; 1EC5 lookup
+; Name grammar. $0E clears $43. $0F counts the initial letter
+; and each later digit ($1ED1) or letter ($1ED5). The latter two
+; positions print as 4321 and 4325 on overflow.
     grammar_option $20        ; 1EC6 lookup
     .byte $81                 ; 1EC7 lookup
     grammar_action $09        ; 1EC8 lookup
@@ -347,6 +350,8 @@ read_translation_table_8:
     grammar_action $0A        ; 1ED7 lookup
     grammar_argument $01, $02 ; 1ED8 lookup
     grammar_action $02        ; 1EDA lookup
+; Try the initial I–N range before the general letter rule.
+; The argument at $1EE3 differs by $10 from $1EEE.
     grammar_action $00        ; 1EDB lookup
     .byte $49                 ; 1EDC lookup
     .byte $4E                 ; 1EDD lookup
@@ -377,6 +382,8 @@ read_translation_table_8:
 
 ; Focus · Translation 9 · Separate grammar reads from the pointer-copy helper.
 .org $1F00
+; FORTRAN statement number. Start at 1–9, repeat 0–9. The
+; sixteenth digit fails at $1F0C, offset $090C or octal 4414.
     grammar_option $20        ; 1F00 lookup
     .byte $81                 ; 1F01 lookup
     grammar_action $09        ; 1F02 lookup
@@ -395,6 +402,8 @@ read_translation_table_8:
     grammar_argument $01, $04 ; 1F11 lookup
     grammar_argument $01, $05 ; 1F13 lookup
     grammar_action $02        ; 1F15 lookup
+; Letter intervals include Й ($6A) and У ($75). Ъ at $5F
+; is outside both intervals.
     grammar_action $00        ; 1F16 lookup
     .byte $41                 ; 1F17 lookup
     .byte $5A                 ; 1F18 lookup

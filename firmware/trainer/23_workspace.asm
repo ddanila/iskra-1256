@@ -163,7 +163,7 @@ fetch_workspace_byte:
     DISPATCH $23              ; 23AB ПК
     .byte lo(skip_workspace_byte) ; 23AD dispatch offset
     .byte lo(test_workspace_mode) ; 23AE dispatch offset
-    .byte lo(select_workspace_pointer) ; 23AF dispatch offset
+    .byte lo(return_from_grammar_rule) ; 23AF dispatch offset
     .byte lo(bias_workspace_selector) ; 23B0 dispatch offset
     .byte lo(bias_workspace_selector) ; 23B1 dispatch offset
     .byte lo(bias_workspace_selector) ; 23B2 dispatch offset
@@ -192,7 +192,8 @@ test_workspace_mode:
     JMP advance_workspace_cursor ; 23C8 БП
 
 ; Dispatch $23AB index $02
-select_workspace_pointer:
+; Contract · Grammar return with ACC zero. Except at the active saved stack position, pop the two-byte return cursor into pointer one and advance it. At that position resume after clearing mode if depth.low is nonzero, otherwise pop and report the position. B0 and the pop helper registers are scratch.
+return_from_grammar_rule:
     ADD [workspace_mode]      ; 23CA +Я
     SUBK 1                    ; 23CC −К
     BNW1 .pop_workspace_pointer ; 23CD УП0
@@ -201,12 +202,17 @@ select_workspace_pointer:
     ADD [pointer_0_high]      ; 23D2 +Я
     SUB B0                    ; 23D4 −В
     SUBK 1                    ; 23D5 −К
+; SUBK 1 borrows only for a zero difference. A different page
+; skips the low-byte comparison. In nest-self-28 the subtraction
+; $0E − $0F wraps to $FF and $FF − 1 has no borrow.
     BW2 .pop_workspace_pointer ; 23D6 УП2
     ADD [saved_stack_low]     ; 23D8 +Я
     ST B0                     ; 23DA ↑В
     ADD [pointer_0_low]       ; 23DB +Я
     SUB B0                    ; 23DD −В
     SUBK 1                    ; 23DE −К
+; On the same page use the same test for unequal low bytes.
+; Only an exact match needs the depth check.
     BW2 .pop_workspace_pointer ; 23DF УП2
     ADD [workspace_depth]     ; 23E1 +Я
     SUBK 1                    ; 23E3 −К
@@ -291,7 +297,7 @@ scan_to_action_marker:
 enter_workspace_mode:
     ADDK 1                    ; 2428 +К
     ST [workspace_mode]       ; 2429 ↑Я
-    JMP pop_pair_with_8c      ; 242B БП
+    JMP restore_grammar_alternative ; 242B БП
 
 ; observed · Mask A0 to a five-bit index for page $24
 dispatch_low_five_bits:
@@ -301,19 +307,19 @@ dispatch_low_five_bits:
     .byte lo(enable_workspace_option) ; 2432 dispatch offset
     .byte lo(restore_workspace_pair) ; 2433 dispatch offset
     .byte lo(restore_workspace_pair) ; 2434 dispatch offset
-    .byte lo(rewind_and_push_pointer_one) ; 2435 dispatch offset
+    .byte lo(save_grammar_retry) ; 2435 dispatch offset
     .byte lo(restore_workspace_pair) ; 2436 dispatch offset
     .byte lo(advance_translation_cursor) ; 2437 dispatch offset
     .byte lo(reset_workspace_flags) ; 2438 dispatch offset
-    .byte lo(test_workspace_depth) ; 2439 dispatch offset
-    .byte lo(pop_pair_with_8c) ; 243A dispatch offset
+    .byte lo(save_grammar_alternative) ; 2439 dispatch offset
+    .byte lo(restore_grammar_alternative) ; 243A dispatch offset
     .byte lo(copy_pointer_with_9b) ; 243B dispatch offset
     .byte lo(set_workspace_switch) ; 243C dispatch offset
-    .byte lo(push_workspace_aux) ; 243D dispatch offset
-    .byte lo(save_stack_pointer_byte) ; 243E dispatch offset
-    .byte lo(test_workspace_byte) ; 243F dispatch offset
-    .byte lo(save_workspace_selector) ; 2440 dispatch offset
-    .byte lo(advance_workspace_index) ; 2441 dispatch offset
+    .byte lo(save_expression_class) ; 243D dispatch offset
+    .byte lo(restore_expression_class) ; 243E dispatch offset
+    .byte lo(check_assignment_class) ; 243F dispatch offset
+    .byte lo(clear_grammar_counter) ; 2440 dispatch offset
+    .byte lo(count_name_character) ; 2441 dispatch offset
     .byte lo(route_biased_table_byte) ; 2442 dispatch offset
     .byte lo(route_current_byte) ; 2443 dispatch offset
     .byte lo(select_byte_handler) ; 2444 dispatch offset
@@ -337,9 +343,10 @@ update_workspace_state:
 ; Dispatch $2430 index $05
 advance_translation_cursor:
     CALL advance_pointer_one  ; 2453 ПВ
-    JMP test_workspace_mode_one ; 2455 БП
+    JMP remember_grammar_stack ; 2455 БП
 
-rewind_and_push_pointer_one:
+; Contract · Action three saves the cursor one byte before this action. Decrement pointer one, push the pair through $69, advance twice and enter the mode check with the cursor one byte past this action. A retry can read the action again.
+save_grammar_retry:
     ADDI $69                  ; 2457 +С
     CALL decrement_pointer    ; 2459 ПВ
     ADDI $69                  ; 245B +С
@@ -347,7 +354,8 @@ rewind_and_push_pointer_one:
     CALL advance_pointer_one  ; 245F ПВ
     CALL advance_pointer_one  ; 2461 ПВ
 
-test_workspace_mode_one:
+; Contract · If workspace_mode.low is zero, save the current grammar stack address at $8C:$8D and set mode one. Otherwise keep the older address. Re-enter the descriptor loop with ACC zero. The return at $23CA tests this address.
+remember_grammar_stack:
     ADD [workspace_mode]      ; 2463 +Я
     SUBK 1                    ; 2465 −К
     BW1 .route_operation      ; 2466 УП1
@@ -362,7 +370,8 @@ test_workspace_mode_one:
     DISPATCH $23              ; 2473 ПК
     .byte lo(dispatch_workspace_operation) ; 2475 dispatch offset
 
-test_workspace_depth:
+; Contract · Save pointer two at $8E:$8F only on the first level. Increment the depth byte, then push pointer two followed by the saved grammar stack position. Both words grow down from pointer zero. Continue through $2411 unless the stack collides with the workspace.
+save_grammar_alternative:
     ADD [workspace_depth]     ; 2476 +Я
     SUBK 1                    ; 2478 −К
     BW2 .use_workspace_depth  ; 2479 УП2
@@ -380,7 +389,8 @@ test_workspace_depth:
     CALL push_pair            ; 248C ПВ
     JMP dispatch_workspace_action ; 248E БП
 
-pop_pair_with_8c:
+; Contract · Read the saved stack position from the top of the grammar stack and then the prior input cursor. Restore $8C:$8D and pointer two, advance pointer zero by four and decrement the depth byte. Continue with the next grammar action.
+restore_grammar_alternative:
     ADDI $8C                  ; 2490 +С
     CALL pop_pair             ; 2492 ПВ
     ADDI $6A                  ; 2494 +С
@@ -403,57 +413,68 @@ set_workspace_switch:
     JMP dispatch_workspace_action ; 24AC БП
 
 ; Dispatch $2430 index $0E
-save_workspace_selector:
+; Contract · Action $0E enters with ACC zero. Clear the byte at $43 before counting name characters or accumulating decimal digits. The grammar chooses the next use. Resume through $2411.
+clear_grammar_counter:
     ST [workspace_index]      ; 24AE ↑Я
     JMP dispatch_workspace_action ; 24B0 БП
 
-test_workspace_byte:
-    ADD [workspace_byte]      ; 24B2 +Я
+; Contract · Action $0D consumes a marker and a class from the grammar stack. If the current marker is nonzero compare the saved class with $3C via B0. Equality accepts. A zero marker uses $24C7 instead. Both paths advance pointer zero by two.
+check_assignment_class:
+    ADD [boolean_marker]      ; 24B2 +Я
     XORI $00                  ; 24B4 ДС
-    BW1 resume_fetch_pair_66  ; 24B6 УП1
+    BW1 check_unmarked_class  ; 24B6 УП1
     CALL advance_stack_pointer ; 24B8 ПВ
     CALL pop_stack_byte       ; 24BA ПВ
     ST B0                     ; 24BC ↑В
-    ADD [workspace_aux]       ; 24BD +Я
+    ADD [boolean_class]       ; 24BD +Я
     SUB B0                    ; 24BF −В
     XORI $00                  ; 24C0 ДС
+; For A:=B:= with B Boolean, $20 − $00 is nonzero. XOR
+; with zero clears W1. Fall through to reject at $0379 (1571).
     BW1 dispatch_workspace_action ; 24C2 УП1
 
-route_workspace_mode_check:
+; Entry · ACC zero. Transfer to $269C. A pending alternative can defer a grammar failure. At depth and mode zero, $26A6 reports pointer one in octal.
+reject_grammar_match:
     DISPATCH $26              ; 24C4 ПК
     .byte lo(check_workspace_space.check_workspace_mode) ; 24C6 dispatch offset from $24C4
 
-resume_fetch_pair_66:
+; Entry · Restore the saved marker in $3B and discard the saved class. Accept if the marker is zero or $3C is nonzero. For B:=A:= the saved marker is $80, the new class is zero and subtraction borrows at $24D5.
+check_unmarked_class:
     CALL pop_stack_byte       ; 24C7 ПВ
-    ST [workspace_byte]       ; 24C9 ↑Я
+    ST [boolean_marker]       ; 24C9 ↑Я
     CALL advance_stack_pointer ; 24CB ПВ
-    ADD [workspace_byte]      ; 24CD +Я
+    ADD [boolean_marker]      ; 24CD +Я
     XORI $00                  ; 24CF ДС
     BW1 dispatch_workspace_action ; 24D1 УП1
-    ADD [workspace_aux]       ; 24D3 +Я
+    ADD [boolean_class]       ; 24D3 +Я
     SUBK 1                    ; 24D5 −К
+; W2 would accept a nonzero class with a zero current marker
+; and nonzero saved marker. No retained example does so.
     BW2 dispatch_workspace_action ; 24D6 УП2
-    JMP route_workspace_mode_check ; 24D8 БП
+    JMP reject_grammar_match  ; 24D8 БП
 
-save_stack_pointer_byte:
+; Contract · Pop the marker into $3B then the class into $3C. Pointer zero advances twice, undoing the two pushes at $24E4. Return to the grammar loop with ACC zero.
+restore_expression_class:
     CALL pop_stack_byte       ; 24DA ПВ
-    ST [workspace_byte]       ; 24DC ↑Я
+    ST [boolean_marker]       ; 24DC ↑Я
     CALL pop_stack_byte       ; 24DE ПВ
-    ST [workspace_aux]        ; 24E0 ↑Я
+    ST [boolean_class]        ; 24E0 ↑Я
     JMP dispatch_workspace_action ; 24E2 БП
 
-push_workspace_aux:
-    ADD [workspace_aux]       ; 24E4 +Я
+; Contract · Push the class at $3C and then the marker at $3B. After both pushes clear the marker and workspace_mode. On a chained assignment the next destination supplies its own class before $24B2 checks the pair.
+save_expression_class:
+    ADD [boolean_class]       ; 24E4 +Я
     CALL push_byte            ; 24E6 ПВ
-    ADD [workspace_byte]      ; 24E8 +Я
+    ADD [boolean_marker]      ; 24E8 +Я
     CALL push_byte            ; 24EA ПВ
-    ST [workspace_byte]       ; 24EC ↑Я
+    ST [boolean_marker]       ; 24EC ↑Я
     JMP update_workspace_state ; 24EE БП
 
-advance_workspace_index:
-    ADD [workspace_index]     ; 24F0 +Я
+; Contract · Action $0F counts an accepted character in $43. Increment the whole byte. W1 from ADDK.ST tests the low nibble, so $0F becomes $10 and fails even though W2 is clear. Otherwise continue through $2411. Pointer one still identifies the action.
+count_name_character:
+    ADD [name_length]         ; 24F0 +Я
     ADDK.ST 1                 ; 24F2 +К↑
-    BW1 route_workspace_mode_check ; 24F3 УП1
+    BW1 reject_grammar_match  ; 24F3 УП1
     JMP dispatch_workspace_action ; 24F5 БП
 
 ; Dispatch $2430 index $10
@@ -686,7 +707,7 @@ dispatch_workspace_index:
 
 route_workspace_mode:
     DISPATCH $24              ; 25EC ПК
-    .byte lo(test_workspace_mode_one) ; 25EE dispatch offset
+    .byte lo(remember_grammar_stack) ; 25EE dispatch offset
 
 ; observed · Add A1:A2 into A3:A4 with carry
 ; Contract · Add A1:A2 to A3:A4, including low-byte carry. The sum replaces A3:A4.
@@ -849,6 +870,9 @@ check_workspace_space:
     CALL advance_pointer_one  ; 269A ПВ
 
 .check_workspace_mode:
+; Each SUBK 1 tests the low digit with W1. If either is nonzero,
+; set workspace_flag at $250C without a diagnostic. In length-goto-x
+; the same $08D5 action is retried at depth zero after the semicolon.
     ADD [workspace_mode]      ; 269C +Я
     SUBK 1                    ; 269E −К
     BW1 report_workspace.dispatch_space_result ; 269F УП1
@@ -856,7 +880,7 @@ check_workspace_space:
     SUBK 1                    ; 26A3 −К
     BW1 report_workspace.dispatch_space_result ; 26A4 УП1
 
-; Observed from $23F2. See cold-recall.
+; Entry · Call П10 to display the grammar position and error token through $213F, then route the next operation. The number printed is the octal cursor, relative to $1600.
 report_workspace:
     CALL report_pointer_across_banks ; 26A6 ПВ
     JMP check_workspace_space.route_operation ; 26A8 БП
@@ -1083,8 +1107,8 @@ initialize_workspace_scan:
     .byte lo(.advance_scan)   ; 27B7 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B8 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B9 high nibble 5 · edit-format
-    .byte lo(.advance_scan)   ; 27BA high nibble 6 · static slot
-    .byte lo(.advance_scan)   ; 27BB high nibble 7 · static slot
+    .byte lo(.advance_scan)   ; 27BA high nibble 6 · keys-edit
+    .byte lo(.advance_scan)   ; 27BB high nibble 7 · keys-edit
     .byte lo(route_listing_record) ; 27BC dispatch offset from $27B2
     .byte lo(.restore_comma)  ; 27BD high nibble 9 · edit-if
     .byte lo(copy_unquoted_character) ; 27BE dispatch offset from $27B2

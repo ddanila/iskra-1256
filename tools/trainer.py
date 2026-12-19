@@ -6,16 +6,20 @@ import re
 import subprocess
 
 if __package__:
-    from .console import display
+    from .console import LETTERS, display
     from .rom import PARTS, ROOT, SOFTWARE, assemble
 else:
-    from console import display
+    from console import LETTERS, display
     from rom import PARTS, ROOT, SOFTWARE, assemble
 
 BUILD = ROOT / "build/trainer"
 EXAMPLES = ROOT / "examples/trainer"
 # Hex keyboard codes, including SHIFT in bit 7. S111 released.
 KEYS = {c: i for i, c in enumerate("0123456789.-+/* ;")}
+# Keep the two physical contacts distinct even where the trainer maps
+# them to the same glyph. For example, Х uses $36 and X uses $C7.
+KEYS.update({c: code for c, code in LETTERS.items() if not c.isascii()})
+KEYS["Ъ"] = 0x20
 KEYS.update({c: i for i, c in enumerate("JCUKENG[]ZHFYWAPROLDV  SMITXB@Q", 0xac)
              if c != " "})
 KEYS.update({"(": 0x2a, ")": 0x2b, ",": 0x1e, "=": 0x9b, "<": 0x9e, ">": 0x9d,

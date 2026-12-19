@@ -78,7 +78,7 @@ begin_retreat_pointer_three_by_two:
 
 route_stacked_mode:
     DISPATCH $29              ; 3C62 ПК
-    .byte lo(check_numeric_execution_mode) ; 3C64 dispatch offset
+    .byte lo(list_execution_code) ; 3C64 dispatch offset
 
 ; Observed from $39B7. See a-control-0.
 push_indirect_operand:

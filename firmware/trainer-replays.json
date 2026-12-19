@@ -3311,5 +3311,790 @@
       "  0.100000E+07",
       "!0017 STOP"
     ]
+  },
+  "debug-comment": {
+    "group": "DEBUG listing",
+    "title": "Read an ALGOL comment under DEBUG",
+    "source": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' A;A:=1;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "skip-comment": {
+    "group": "DEBUG listing",
+    "title": "Skip an ALGOL comment at RUN",
+    "source": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "trace-comment": {
+    "group": "DEBUG listing",
+    "title": "Skip an ALGOL comment under TRACE",
+    "source": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<TRACE><DISPLAY>",
+    "output": [
+      "!0006 TRACE",
+      "",
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "debug-empty": {
+    "group": "DEBUG listing",
+    "title": "Compare equal comment pointers",
+    "source": "BEGIN\nREAL A;COMMENT;A:=1\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;'COMMENT';A:=1",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-twice": {
+    "group": "DEBUG listing",
+    "title": "Print two separate comment bodies",
+    "source": "BEGIN\nREAL A;\nCOMMENT A;A:=1;COMMENT B;A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' A;A:=1;'COMMENT' B;A:=A+1 %2.00 ;",
+      "'BЫBOД'(",
+      "A=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-names": {
+    "group": "DEBUG listing",
+    "title": "Show commas between names",
+    "source": "BEGIN\nREAL A,B;A:=1;B:=2;ВЫВОД(A,B)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A,B;A:=1;B:=2;'BЫBOД'(",
+      "A=1.00000,B=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-fields": {
+    "group": "DEBUG listing",
+    "title": "Show two input and output fields",
+    "source": "BEGIN\nREAL A,B;ВВОД(A,B);ВЫВОД(A,B)\nEND",
+    "keys": "<DEBUG><DISPLAY>1 2 ",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A,B;'BBOД'(",
+      "A:=1 ,B:=2 );'BЫBOД'(",
+      "A=1.00000,B=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-literal": {
+    "group": "DEBUG listing",
+    "title": "Separate literal text from a value",
+    "source": "BEGIN\nREAL A;A:=2;ВЫВОД('A',A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;A:=2;'BЫBOД'(",
+      "'A',A=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-vector": {
+    "group": "DEBUG listing",
+    "title": "Read a whole array and print it twice",
+    "source": "BEGIN\nARRAY X[1:2];ВВОД(X);ВЫВОД(X,X)\nEND",
+    "keys": "<DEBUG><DISPLAY>1 2 ",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'ARRAY' X[1:2];'BBOД'(",
+      "X:=1 2 );'BЫBOД'(",
+      "X=1.00000 2.00000,X=1.00000 2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-array": {
+    "group": "DEBUG listing",
+    "title": "Overwrite an array before printing it twice",
+    "source": "BEGIN\nARRAY X[1:2];ВВОД(X,X);ВЫВОД(X,X)\nEND",
+    "keys": "<DEBUG><DISPLAY>1 2 3 4 ",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'ARRAY' X[1:2];'BBOД'(",
+      "X:=1 2 ,X:=3 4 );'BЫBOД'(",
+      "X=3.00000 4.00000,X=3.00000 4.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-write": {
+    "group": "DEBUG listing",
+    "title": "Show both fields across FORMAT reversion",
+    "source": "PROGRAM\nA=2.\nB=3.\nWRITE(7,1)A,B\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      " PROGRAM ",
+      "A=2.",
+      "B=3.",
+      " WRITE(7,1)",
+      "A  0.200000E+01,B",
+      "  0.300000E+01",
+      "1 FORMAT( & )",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "debug-middle": {
+    "group": "DEBUG listing",
+    "title": "Show a comment between assignments",
+    "source": "BEGIN\nREAL A;\nA:=1;COMMENT TEST;A:=2;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "A:=1;'COMMENT' TEST;A:=2;",
+      "'BЫBOД'(",
+      "A=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "debug-fortran": {
+    "group": "DEBUG listing",
+    "title": "Read a FORTRAN comment under DEBUG",
+    "source": "PROGRAM\nCOMMENT SAMPLE\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      " PROGRAM ",
+      " COMMENT  SAMPLE",
+      "A=1.",
+      " WRITE(7,1)",
+      "A  0.100000E+01",
+      "1 FORMAT( & )",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "skip-fortran": {
+    "group": "DEBUG listing",
+    "title": "Skip a FORTRAN comment at RUN",
+    "source": "PROGRAM\nCOMMENT SAMPLE\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "trace-fortran": {
+    "group": "DEBUG listing",
+    "title": "Skip a FORTRAN comment under TRACE",
+    "source": "PROGRAM\nCOMMENT SAMPLE\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<TRACE><DISPLAY>",
+    "output": [
+      "!0006 TRACE",
+      "",
+      "  0.100000E+01 1",
+      "!0017 STOP"
+    ]
+  },
+  "debug-page": {
+    "group": "DEBUG listing",
+    "title": "List a comment across a page boundary",
+    "source": "BEGIN\nREAL A;\nCOMMENT ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' ABABABABABABABABABABABABABABABABABABABABABABABABABABAB\nABABABABABABABABABABABABABABABABABABAB;A:=1;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "skip-page": {
+    "group": "DEBUG listing",
+    "title": "Skip a comment across a page boundary",
+    "source": "BEGIN\nREAL A;\nCOMMENT ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "keys-pair": {
+    "group": "Trainer letter keys",
+    "title": "Follow ЙУ through a comment in DEBUG",
+    "source": "BEGIN\nREAL A;\nCOMMENT ЙУ;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' ЙУ;A:=1;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "keys-edit": {
+    "group": "Trainer letter keys",
+    "title": "Restore ЙУ in EDIT",
+    "source": "BEGIN\nREAL A;\nCOMMENT ЙУ;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP",
+      "",
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A;",
+      " COMMENT  ЙУ;A:=1;",
+      " BЫBOД (A)"
+    ]
+  },
+  "keys-variable": {
+    "group": "Trainer letter keys",
+    "title": "Use ЙУ as a variable",
+    "source": "BEGIN\nREAL A,ЙУ;\nЙУ:=2;A:=ЙУ;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A,ЙУ;",
+      "ЙУ:=2;A:=ЙУ %2.00 ;",
+      "'BЫBOД'(",
+      "A=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "keys-restore": {
+    "group": "Trainer letter keys",
+    "title": "Restore ЙУ in three name positions",
+    "source": "BEGIN\nREAL A,ЙУ;\nЙУ:=2;A:=ЙУ;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP",
+      "",
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A,ЙУ;",
+      "ЙУ:=2;A:=ЙУ;",
+      " BЫBOД (A)"
+    ]
+  },
+  "keys-format": {
+    "group": "Trainer letter keys",
+    "title": "Print ЙУ with a Hollerith field",
+    "source": "PROGRAM\nWRITE(7,1)\n1FORMAT(2HЙУ)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "ЙУ",
+      "!0017 STOP"
+    ]
+  },
+  "keys-quoted": {
+    "group": "Trainer letter keys",
+    "title": "Print ЙУ in quotes",
+    "source": "BEGIN\nВЫВОД('ЙУ')\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "ЙУ",
+      "!0017 STOP"
+    ]
+  },
+  "keys-hard": {
+    "group": "Trainer letter keys",
+    "title": "Follow Ъ to CRT code $5F",
+    "source": "BEGIN\nВЫВОД('Ъ')\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "_",
+      "!0017 STOP"
+    ]
+  },
+  "keys-row": {
+    "group": "Trainer letter keys",
+    "title": "Print the unshifted letter row",
+    "source": "BEGIN\nВЫВОД('ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ')\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "ЙЦУKEHГШЩЗXФЫBAПPOЛДЖЭЧCMИTЬБЮЯ",
+      "!0017 STOP"
+    ]
+  },
+  "keys-identify": {
+    "group": "Trainer letter keys",
+    "title": "Dispatch the unshifted letters in DEBUG",
+    "source": "BEGIN\nREAL A;\nCOMMENT ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' ЙЦУKEHГШЩЗXФЫBAПPOЛДЖЭЧCMИTЬБЮЯ;A:=1;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "keys-listing": {
+    "group": "Trainer letter keys",
+    "title": "Restore the unshifted letters in EDIT",
+    "source": "BEGIN\nREAL A;\nCOMMENT ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP",
+      "",
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A;",
+      " COMMENT  ЙЦУKEHГШЩЗXФЫBAПPOЛДЖЭЧCMИTЬБЮЯ;A:=1;",
+      " BЫBOД (A)"
+    ]
+  },
+  "keys-conflict": {
+    "group": "Trainer letter keys",
+    "title": "Assign with Х and read with X",
+    "source": "BEGIN\nREAL A,X;\nX:=1;Х:=2;A:=X;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "keys-latin": {
+    "group": "Trainer letter keys",
+    "title": "Use Latin X throughout",
+    "source": "BEGIN\nREAL A,X;\nX:=1;X:=2;A:=X;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "keys-above": {
+    "group": "Trainer letter keys",
+    "title": "Display both X spellings in DEBUG",
+    "source": "BEGIN\nREAL A,X;\nX:=1;Х:=2;A:=X;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A,X;",
+      "X:=1;X:=2;A:=X %2.00 ;",
+      "'BЫBOД'(",
+      "A=2.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "keys-single": {
+    "group": "Trainer letter keys",
+    "title": "Distinguish Й from J at the same key",
+    "source": "BEGIN\nREAL A,Й,J;\nЙ:=1;J:=2;A:=Й;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A,Й,J;",
+      "Й:=1;J:=2;A:=Й %1.00 ;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "length-name-x": {
+    "group": "Name and label lengths",
+    "title": "Enter sixteen letters in ALGOL",
+    "source": "BEGIN\nREAL XXXXXXXXXXXXXXXX",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  X"
+    ]
+  },
+  "length-fortran-x": {
+    "group": "Name and label lengths",
+    "title": "Enter sixteen letters in FORTRAN",
+    "source": "PROGRAM\nREAL XXXXXXXXXXXXXXXX",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  X"
+    ]
+  },
+  "length-goto-x": {
+    "group": "Name and label lengths",
+    "title": "Retry an overlong GO TO name",
+    "source": "BEGIN\nREAL A;GO TO XXXXXXXXXXXXXXXX;",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  X"
+    ]
+  },
+  "length-print-x": {
+    "group": "Name and label lengths",
+    "title": "Read a fifteen-letter name in ALGOL",
+    "source": "BEGIN\nREAL A,XXXXXXXXXXXXXXX;\nXXXXXXXXXXXXXXX:=1;A:=XXXXXXXXXXXXXXX;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "length-name-mixed": {
+    "group": "Name and label lengths",
+    "title": "Enter sixteen Cyrillic letters in ALGOL",
+    "source": "BEGIN\nREAL ЙУЙУЙУЙУЙУЙУЙУЙУ",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  У"
+    ]
+  },
+  "length-fortran-mixed": {
+    "group": "Name and label lengths",
+    "title": "Enter sixteen Cyrillic letters in FORTRAN",
+    "source": "PROGRAM\nREAL ЙУЙУЙУЙУЙУЙУЙУЙУ",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  У"
+    ]
+  },
+  "length-print-mixed": {
+    "group": "Name and label lengths",
+    "title": "Read fifteen Cyrillic letters in ALGOL",
+    "source": "BEGIN\nREAL A,ЙУЙУЙУЙУЙУЙУЙУЙ;\nЙУЙУЙУЙУЙУЙУЙУЙ:=1;A:=ЙУЙУЙУЙУЙУЙУЙУЙ;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "length-name-distinct": {
+    "group": "Name and label lengths",
+    "title": "Finish a long name with Z",
+    "source": "BEGIN\nREAL ABCDEF123456789Z",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  Z"
+    ]
+  },
+  "length-digit": {
+    "group": "Name and label lengths",
+    "title": "Finish a long name with a digit",
+    "source": "BEGIN\nREAL X123456789012345",
+    "partial": true,
+    "output": [
+      "!4321 ERROR  5"
+    ]
+  },
+  "length-fortran-digit": {
+    "group": "Name and label lengths",
+    "title": "Finish an I name with a digit",
+    "source": "PROGRAM\nREAL I123456789012345",
+    "partial": true,
+    "output": [
+      "!4321 ERROR  5"
+    ]
+  },
+  "length-fifteen": {
+    "group": "Name and label lengths",
+    "title": "Read a name ending in fourteen digits",
+    "source": "PROGRAM\nREAL X12345678901234\nX12345678901234=2.\nA=X12345678901234\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "length-goto-digit": {
+    "group": "Name and label lengths",
+    "title": "Retry a GO TO name ending in a digit",
+    "source": "BEGIN\nREAL A;GO TO X123456789012345",
+    "partial": true,
+    "output": [
+      "!4321 ERROR  5"
+    ]
+  },
+  "length-goto-mixed": {
+    "group": "Name and label lengths",
+    "title": "Retry a Cyrillic GO TO name",
+    "source": "BEGIN\nREAL A;GO TO ЙУЙУЙУЙУЙУЙУЙУЙУ;",
+    "partial": true,
+    "output": [
+      "!4325 ERROR  У"
+    ]
+  },
+  "length-goto-fifteen": {
+    "group": "Name and label lengths",
+    "title": "Jump to a fifteen-letter name",
+    "source": "BEGIN\nREAL A;\nGO TO XXXXXXXXXXXXXXX;XXXXXXXXXXXXXXX:A:=1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "length-statement": {
+    "group": "Name and label lengths",
+    "title": "Follow sixteen label digits with A",
+    "source": "PROGRAM\n1234567890123456A",
+    "partial": true,
+    "output": [
+      "!4414 ERROR  6"
+    ]
+  },
+  "length-branch": {
+    "group": "Name and label lengths",
+    "title": "Use sixteen label digits after GO TO",
+    "source": "PROGRAM\nGO TO 1234567890123456",
+    "partial": true,
+    "output": [
+      "!4414 ERROR  6"
+    ]
+  },
+  "length-label": {
+    "group": "Name and label lengths",
+    "title": "Branch to a fifteen-digit label",
+    "source": "PROGRAM\nGO TO 123456789012345\n123456789012345A=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "length-clear": {
+    "group": "Name and label lengths",
+    "title": "Start a statement with fifteen digits",
+    "source": "PROGRAM\n123456789012345A=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "types-mixed": {
+    "group": "Assignment classes",
+    "title": "Chain REAL then BOOLEAN",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nA:=B:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-reverse": {
+    "group": "Assignment classes",
+    "title": "Chain BOOLEAN then REAL",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nB:=A:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-integer": {
+    "group": "Assignment classes",
+    "title": "Chain INTEGER then BOOLEAN",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nI:=C:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-r-integer": {
+    "group": "Assignment classes",
+    "title": "Chain BOOLEAN then INTEGER",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nC:=I:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-stack": {
+    "group": "Assignment classes",
+    "title": "Use two Boolean destinations before REAL",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nB:=C:=A:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-stack2": {
+    "group": "Assignment classes",
+    "title": "Use two numeric destinations before BOOLEAN",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nA:=I:=C:=",
+    "partial": true,
+    "output": [
+      "!1571 ERROR  :="
+    ]
+  },
+  "types-to-real": {
+    "group": "Assignment classes",
+    "title": "Give TRUE to a REAL destination",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nA:=TRUE",
+    "partial": true,
+    "output": [
+      "!2060 ERROR  'TRUE'"
+    ]
+  },
+  "types-to-bool": {
+    "group": "Assignment classes",
+    "title": "Give a number to a Boolean destination",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nB:=1;",
+    "partial": true,
+    "output": [
+      "!1700 ERROR  ;"
+    ]
+  },
+  "types-bool": {
+    "group": "Assignment classes",
+    "title": "Set B and then use it in IF",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nB:=TRUE;A:=IF B THEN 1 ELSE 0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "types-pair": {
+    "group": "Assignment classes",
+    "title": "Give TRUE to both B and C",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nB:=C:=TRUE;A:=IF B AND C THEN 2 ELSE 0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "types-numeric": {
+    "group": "Assignment classes",
+    "title": "Give one to both A and I",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nA:=I:=1;A:=A+I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "types-eq": {
+    "group": "Assignment classes",
+    "title": "Store a comparison in B",
+    "source": "BEGIN\nREAL A;INTEGER I;BOOLEAN B,C;\nA:=1;B:=A=1;A:=IF B THEN 3 ELSE 0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-self-27": {
+    "group": "Grammar stack pages",
+    "title": "Nest 27 ALGOL additions",
+    "source": "BEGIN\nREAL A;\nA:=1;A:=A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(1)))))))))))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=28.0000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-self-28": {
+    "group": "Grammar stack pages",
+    "title": "Nest 28 ALGOL additions",
+    "source": "BEGIN\nREAL A;\nA:=1;A:=A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(A+(1))))))))))))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=29.0000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-fortran-28": {
+    "group": "Grammar stack pages",
+    "title": "Nest 28 FORTRAN additions",
+    "source": "PROGRAM\nX=1.\nA=X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(1))))))))))))))))))))))))))))\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.290000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "nest-fortran-29": {
+    "group": "Grammar stack pages",
+    "title": "Nest 29 FORTRAN additions",
+    "source": "PROGRAM\nX=1.\nA=X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(X+(1)))))))))))))))))))))))))))))\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "nest-element-15": {
+    "group": "Grammar stack pages",
+    "title": "Nest 15 subscript expressions",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY X[1:1];\nX[1]:=1;A:=X[X[X[X[X[X[X[X[X[X[X[X[X[X[X[1]]]]]]]]]]]]]]];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-element-16": {
+    "group": "Grammar stack pages",
+    "title": "Nest 16 subscript expressions",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY X[1:1];\nX[1]:=1;A:=X[X[X[X[X[X[X[X[X[X[X[X[X[X[X[X[1]]]]]]]]]]]]]]]];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-function-18": {
+    "group": "Grammar stack pages",
+    "title": "Nest 18 calls of ABS",
+    "source": "BEGIN\nREAL A;REAL X;\nX:=1;A:=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-function-19": {
+    "group": "Grammar stack pages",
+    "title": "Nest 19 calls of ABS",
+    "source": "BEGIN\nREAL A;REAL X;\nX:=1;A:=ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(ABS(1)))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-bracket-36": {
+    "group": "Grammar stack pages",
+    "title": "Nest 36 pairs of parentheses",
+    "source": "BEGIN\nREAL A;REAL X;\nX:=1;A:=((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nest-bracket-37": {
+    "group": "Grammar stack pages",
+    "title": "Nest 37 pairs of parentheses",
+    "source": "BEGIN\nREAL A;REAL X;\nX:=1;A:=(((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
   }
 }

@@ -1,8 +1,8 @@
 """Find measured events in order, even when a routine runs more than once."""
 
 
-def ordered_stops(name, rows, mark):
-    cursor = 0
+def ordered_stops(name, rows, mark, *, start=0):
+    cursor = start
 
     def stop(
         pc,

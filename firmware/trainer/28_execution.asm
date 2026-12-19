@@ -259,13 +259,13 @@ fetch_execution_code:
     ADD.H A0                  ; 2918 +СА
     DISPATCH $29              ; 2919 ПК
     .byte lo(select_push_expression) ; 291B dispatch offset
-    .byte lo(select_push_expression) ; 291C possible offset for $2919
+    .byte lo(select_push_expression) ; 291C high nibble 1 · static slot
     .byte lo(route_field_token) ; 291D dispatch offset
     .byte lo(route_expression_action) ; 291E dispatch offset
-    .byte lo(check_numeric_execution_mode) ; 291F dispatch offset
+    .byte lo(list_execution_code) ; 291F dispatch offset
     .byte lo(route_subscript_token) ; 2920 dispatch offset
-    .byte lo(check_numeric_execution_mode) ; 2921 possible offset for $2919
-    .byte lo(check_numeric_execution_mode) ; 2922 possible offset for $2919
+    .byte lo(list_execution_code) ; 2921 high nibble 6 · keys-pair
+    .byte lo(list_execution_code) ; 2922 high nibble 7 · keys-pair
     .byte lo(route_operand_action_nine) ; 2923 dispatch offset
     .byte lo(bias_execution_selector) ; 2924 dispatch offset
     .byte lo(select_store_current_byte) ; 2925 dispatch offset
@@ -273,12 +273,14 @@ fetch_execution_code:
     .byte lo(select_class_c_record) ; 2927 dispatch offset
     .byte lo(select_save_operand_class) ; 2928 dispatch offset
     .byte lo(route_marked_operand) ; 2929 dispatch offset
-    .byte lo(check_numeric_execution_mode) ; 292A dispatch offset
+    .byte lo(list_execution_code) ; 292A dispatch offset
 
-; Contract · Compare numeric_mode with two. Other modes resume keyboard polling before execution.
-check_numeric_execution_mode:
-    ADD [numeric_mode]        ; 292B +Я
-    XORI $02                  ; 292D ДС
+; $2914 stores A0.high. The interpreter also uses this saved class on
+; re-entry from $3651, after A0 has served as a pointer offset.
+; Contract · With ACC zero list one execution code in DEBUG only. If evaluation_flag.low is nonzero, clear the flag and poll without listing. Otherwise restore A0 from $40 and dispatch on $52. Every output path rejoins $2908.
+list_execution_code:
+    ADD [listing_mode]        ; 292B +Я
+    XORI debug_mode           ; 292D ДС
     BNW1 poll_before_execution ; 292F УП0
     ADD [evaluation_flag]     ; 2931 +Я
     SUBK 1                    ; 2933 −К
@@ -290,35 +292,42 @@ check_numeric_execution_mode:
     ADD [execution_code]      ; 293A +Я
     ST A0                     ; 293C ↑А
     ADD [code_high]           ; 293D +Я
+; 0,1 and 8 skip. Classes 2–7 and D–F emit one byte, 9 emits
+; a comma, A and B mask the quote bit, C indexes $2983.
     DISPATCH $29              ; 293F ПК
     .byte lo(poll_before_execution) ; 2941 dispatch offset from $293F
-    .byte $08                 ; 2942 unclassified
-    .byte lo(output_workspace_character) ; 2943 dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 2944 dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 2945 dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 2946 dispatch offset from $293F
-    .byte $51, $51            ; 2947 unclassified
+    .byte lo(poll_before_execution) ; 2942 high nibble 1 · static slot
+    .byte lo(list_single_character) ; 2943 dispatch offset from $293F
+    .byte lo(list_single_character) ; 2944 dispatch offset from $293F
+    .byte lo(list_single_character) ; 2945 dispatch offset from $293F
+    .byte lo(list_single_character) ; 2946 dispatch offset from $293F
+    .byte lo(list_single_character) ; 2947 high nibble 6 · keys-pair
+    .byte lo(list_single_character) ; 2948 high nibble 7 · keys-pair
     .byte lo(poll_before_execution) ; 2949 dispatch offset from $293F
-    .byte $56                 ; 294A unclassified
+    .byte lo(list_separator)  ; 294A high nibble 9 · debug-fields
     .byte lo(normalize_listing_quote) ; 294B dispatch offset from $293F
     .byte lo(normalize_listing_quote) ; 294C dispatch offset from $293F
-    .byte lo(output_translated_nibble) ; 294D dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 294E dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 294F dispatch offset from $293F
-    .byte lo(output_workspace_character) ; 2950 dispatch offset from $293F
+    .byte lo(list_record_character) ; 294D dispatch offset from $293F
+    .byte lo(list_single_character) ; 294E dispatch offset from $293F
+    .byte lo(list_single_character) ; 294F dispatch offset from $293F
+    .byte lo(list_single_character) ; 2950 dispatch offset from $293F
 
-; Observed from $293F. See a-debug.
-output_workspace_character:
+; Entry · A0 supplies the literal character or encoded keyword. Classes six and seven include Й ($6A) and У ($75). A non-delimiter can also arrive from $299C after masking.
+list_single_character:
     ADD A0                    ; 2951 +А
 
+; Entry · ACC is one encoded byte. Call П10 through $2187 to emit its spelling or character. Return to the keyboard poll in П9.
 emit_and_resume_listing:
     CALL emit_encoded_byte    ; 2952 ПВ
     JMP poll_before_execution ; 2954 БП
-    .byte $23, $2C, $2F       ; 2956 unclassified
-    .byte $52                 ; 2959 unclassified
 
-; Observed from $293F. See f-debug-array.
-output_translated_nibble:
+; Entry · DEBUG turns a class-nine code into a comma. In debug-fields, $95 separates declared names and $96 separates fields at input and output. Leave the stored code unchanged.
+list_separator:
+    ADDI comma_character      ; 2956 +С · debug-fields
+    JMP emit_and_resume_listing ; 2958 БП
+
+; Entry · For a class-C record take the low digit of A0 as the index into $2983. Emit the corresponding single character and poll again.
+list_record_character:
     ADD.L A0                  ; 295A +МА
     CALL lookup_listing_character ; 295B ПВ
     JMP emit_and_resume_listing ; 295D БП
@@ -379,7 +388,7 @@ listing_characters:
     .iskra7 "[["              ; 298D $CA–CB
     .iskra7 "(((("            ; 298F $CC–CF
 
-; Observed from $293F. See a-debug.
+; Entry · Clear bit seven in A0 for class A or B. Suppress the resulting $22 delimiter, otherwise send the character through $2951. Both paths poll before executing the next code.
 normalize_listing_quote:
     ADD A0                    ; 2993 +А
     ANDI $7F                  ; 2994 ∧
@@ -387,7 +396,7 @@ normalize_listing_quote:
     ADD A0                    ; 2997 +А
     XORI $22                  ; 2998 ДС
     BW1 poll_before_execution ; 299A УП1
-    JMP output_workspace_character ; 299C БП
+    JMP list_single_character ; 299C БП
 
 ; observed · Copy through A6 into the block at $90 and save B2
 copy_to_decimal_workspace:
@@ -1464,20 +1473,20 @@ check_fourth_execution_mode:
     ADDI $10                  ; 2DD8 +С
     JMP append_tagged_pair    ; 2DDA БП
 
-; observed · Fetch through pointer two then save the low byte of pointer four
+; Contract · With ACC zero read a little-endian address through pointer two and advance it twice. Store the first byte at $6F. Return the second in BF and ACC so the caller can store the high byte. Used by the COMMENT record at $36C1.
 fetch_and_store_pointer_low:
     CALL begin_load_bf_from_pointer_two ; 2DDC ПВ
     CALL load_bf_into_pointer_4_low ; 2DDE ПВ
     ADD BF                    ; 2DE0 +В
     RET                       ; 2DE1 ВВ
 
-; Contract · A zero cached bit-five field takes the alternate expression path.
+; Contract · A Boolean reference has bit five at $3C. Mark it by storing $80 at $3B. A zero class leaves the marker untouched. Both routes continue through the workspace loop. Compare types-mixed and types-reverse.
 check_expression_class:
-    ADD [expression_bit_five] ; 2DE2 +Я
+    ADD [boolean_class]       ; 2DE2 +Я
     XORI $00                  ; 2DE4 ДС
     BW1 resume_workspace_execution ; 2DE6 УП1
-    ADDI $80                  ; 2DE8 +С
-    ST [expression_flag_b]    ; 2DEA ↑Я
+    ADDI mark_boolean         ; 2DE8 +С
+    ST [boolean_marker]       ; 2DEA ↑Я
     JMP resume_workspace_execution ; 2DEC БП
 
 ; Observed from $2D02. See a-diagnostic-10.

@@ -26,6 +26,15 @@ class Trainer(unittest.TestCase):
         self.assertIn(b"45756.0", self.execute("product"))
         self.execute("assignment")
 
+    def test_primary_letters_and_shifted_keys(self):
+        layout = "ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ"
+        self.assertEqual(list(contacts(layout)), list(range(0x2C, 0x4B)))
+        self.assertEqual(list(contacts("ЪХXЙJУU")), [0x20, 0x36, 0xC7, 0x2C, 0xAC, 0x2E, 0xAE])
+        self.assertEqual(list(contacts("ВВОД(ВЫВОД(")), [0xD9, 0xD8])
+        self.assertEqual(list(contacts("'ВВОД('")), [0x97, 0x39, 0x39, 0x3D, 0x3F, 0x2A, 0x97])
+        out = replay("BEGIN\nВЫВОД('ЪХXЙJУU')\nEND$$<DISPLAY>")
+        self.assertIn(b"\r\n_XX\xeaJ\xf5U\r\n!0017 STOP", out)
+
     def fit(self, number, readings, expected):
         out = self.execute("calibration" + str(number), "4 1 2 3 4 " + readings + "\n")
         report = out.split(b"YA(2)=")[-1].split(b"\r\n", 1)[1]

@@ -139,6 +139,16 @@
 .equ saved_pointer_two_low, $8F
 .equ digit_cursor, $98
 
+; While the grammar checks an identifier or a statement number, action
+; $0E clears this byte and $0F counts the accepted characters.
+.equ name_length, $43
+.equ boolean_marker, $3B
+.equ boolean_class, $3C
+.equ mark_boolean, $80
+; Execution listing and comment records
+.equ listing_mode, $58
+.equ debug_mode, 2
+.equ comma_character, $2C
 .equ key_code, $50
 .equ saved_column, $54
 

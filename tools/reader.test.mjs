@@ -6,6 +6,7 @@ import { checkEditor } from "./editor-algorithms.mjs";
 import { checkCapacity } from "./capacity-algorithms.mjs";
 import { checkCall } from "./call-algorithms.mjs";
 import { checkDeclaration } from "./declaration-algorithms.mjs";
+import { checkDebug } from "./debug-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);
@@ -435,5 +436,80 @@ test("FORTRAN END enters RETURN via the saved priority and continuation", () => 
   steps[2][1] = 0x3872;
   verify();
   steps[8][5] = 1;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("the name counter checks nibble carry before the byte can wrap", () => {
+  const ram = new Uint8Array(256);
+  ram[0x43] = 15;
+  const steps = [
+    [0x24f0, 0x24f2, 0, 0, 15],
+    [0x24f2, 0x24f3, 0, 15, 256, 0, 0, 1, 0x43, 255, 15, 16],
+    [0x24f3, 0x24c4],
+  ];
+  const verify = () => checkDebug(steps, 0, ram, assert.ok);
+  verify();
+  steps[1][4] = 512;
+  assert.throws(verify, assert.AssertionError);
+  steps[1][4] = 256;
+  steps[2][1] = 0x24f5;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("marked assignment compares the class under the stack marker", () => {
+  const ram = new Uint8Array(256);
+  ram[0x67] = 0xe9;
+  ram[0x3b] = 0x80;
+  ram[0x3c] = 0x20;
+  const steps = [
+    [0x24b2, 0x24b4, 0, 0], [], [, 0x24b8],
+    [0x24bc, 1, 0x20, 255, 0, 0], [], [], [], [, 0x24c4],
+  ];
+  const verify = () => checkDebug(steps, 0, ram, assert.ok);
+  verify();
+  ram[0xea] = 0x20;
+  steps[3][5] = 0x20;
+  assert.throws(verify, assert.AssertionError);
+  steps[7][1] = 0x2411;
+  verify();
+  ram[0x3b] = 0;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("DEBUG uses the stored execution class and restores the literal byte", () => {
+  const ram = new Uint8Array(256);
+  ram[0x40] = 0x75;
+  ram[0x52] = 7;
+  ram[0x58] = 2;
+  const steps = [
+    [0x292b, 0, 0, 0], [], [, 0x2931], [], [], [, 0x293a], [],
+    [0x293c, 1, 0x18, 255, 0, 0x75], [],
+    [0x293f, 0x2951, 3, 7, 0, 0, 0, 0x2948, 0x51],
+  ];
+  const verify = () => checkDebug(steps, 0, ram, assert.ok);
+  verify();
+  steps[9][7] = 0x2947;
+  assert.throws(verify, assert.AssertionError);
+  steps[9][7] = 0x2948;
+  ram[0x33] = 1;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("an empty comment and one ending on the following page both keep the cursor", () => {
+  const ram = new Uint8Array(256);
+  ram[0x6b] = ram[0x6f] = 0xba;
+  const steps = [
+    [0x36ce, 0, 0, 0],
+    [0x36d0, 0x2082, 1, 0x42],
+    [0x36d2, 0x3651, 0, 1],
+  ];
+  const verify = () => checkDebug(steps, 0, ram, assert.ok);
+  verify();
+  ram[0x6e] = 1;
+  ram[0x6f] = 0x18;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][3] = 255;
+  verify();
+  steps[2][1] = 0x36d4;
   assert.throws(verify, assert.AssertionError);
 });

@@ -762,7 +762,7 @@ push_byte_and_dispatch:
 ; Contract · Use ACC to dispatch to page $29. The first slot checks numeric execution mode.
 route_operand_evaluation:
     DISPATCH $29              ; 3529 ПК
-    .byte lo(check_numeric_execution_mode) ; 352B dispatch offset
+    .byte lo(list_execution_code) ; 352B dispatch offset
 
 ; Entry · A function name can stand on the left of an assignment. Read the next byte and restore pointer two. $DD (ALGOL) and $3D (FORTRAN) bypass the call setup. Every other delimiter continues at $353A.
 distinguish_function_assignment:
@@ -1003,7 +1003,7 @@ test_operand_action_nine:
     .byte lo(save_block_context) ; 361A dispatch offset
     .byte lo(set_expression_flag_a) ; 361B dispatch offset
     .byte lo(reload_be_and_dispatch) ; 361C dispatch offset
-    .byte lo(save_operand_pointer) ; 361D dispatch offset from $360D
+    .byte lo(read_comment_end) ; 361D dispatch offset from $360D
     .byte $DA                 ; 361E unclassified
 
 ; Observed from $360D. See a-reference.
@@ -1047,7 +1047,7 @@ skip_operand_pair:
 
 route_operand_mode:
     DISPATCH $29              ; 3651 ПК
-    .byte lo(check_numeric_execution_mode) ; 3653 dispatch offset
+    .byte lo(list_execution_code) ; 3653 dispatch offset
 
 ; Contract · Save and advance pointer two before the next operand dispatch.
 push_pair_with_6b_and_dispatch:
@@ -1141,21 +1141,28 @@ reload_be_and_dispatch:
     CALL fetch_interpreter_state ; 36BD ПВ
     JMP route_operand_mode    ; 36BF БП
 
-; Observed from $360D. See a-comment.
-save_operand_pointer:
+; $8E followed by the two-byte end address, then the comment body.
+; For debug-comment the bytes BD 00 at $00B9 give $00BD. The first body byte
+; is at $00BB. Skipping two bytes of text leaves the separator at $00BD.
+; Entry · Read the end into pointer four and leave two on the body. DEBUG keeps that position. RUN and TRACE copy the end to two. Both paths return to the listing decision at $3651.
+read_comment_end:
     CALL fetch_and_store_pointer_low ; 36C1 ПВ
     ST [pointer_4_high]       ; 36C3 ↑Я
-    ADD [numeric_mode]        ; 36C5 +Я
-    SUBK 2                    ; 36C7 −К
-    BW1 unobserved_numeric_mode_exit ; 36C8 УП1
+    ADD [listing_mode]        ; 36C5 +Я
+    SUBK debug_mode           ; 36C7 −К
+; W1 from $36C7 means low(listing_mode) ≥ 2.
+    BW1 compare_comment_cursors ; 36C8 УП1
     CALL copy_pointer_four_to_two ; 36CA ПВ
+; The last arithmetic in the copy is $20AA. It adds the low
+; byte to zero, clearing W1. The store and returns preserve it.
     BNW1 route_operand_mode   ; 36CC УП0
 
-; Branch destination only. No observed entry.
-unobserved_numeric_mode_exit:
-    .byte $23, $42, $00       ; 36CE unclassified
-    .byte $82, $2C, $51, $0B, $FA, $13, $1F, $2F ; 36D1 unclassified
-    .byte $CE                 ; 36D9 unclassified
+; Entry · Compare end (four) against the current position (two) on page zero. In 4 KiB RAM W1 clear includes an empty body and a later end page. Resume at $3651 with two unchanged. No retained record ends before its body.
+compare_comment_cursors:
+    ADDI (4 << 4) | 2         ; 36CE +С · debug-comment
+    CALL compare_pointer_order ; 36D0 ПВ
+    BNW1 route_operand_mode   ; 36D2 УП0
+    .byte $0B, $FA, $13, $1F, $2F, $CE ; 36D4 unclassified
 
 ; Contract · Advance the low-byte cell at $6B by three via packed selector $23.
 advance_pointer_two_by_three:
@@ -1261,7 +1268,7 @@ repeat_push_byte:
 ; Dispatch $398C index $05
 route_expression_comparison:
     DISPATCH $29              ; 373F ПК
-    .byte lo(check_numeric_execution_mode) ; 3741 dispatch offset
+    .byte lo(list_execution_code) ; 3741 dispatch offset
 
 ; Contract · Enter the page $38 field-append dispatch.
 route_field_append:
@@ -1482,7 +1489,7 @@ expressions_push_byte:
 
 route_expression_mode:
     DISPATCH $29              ; 380B ПК
-    .byte lo(check_numeric_execution_mode) ; 380D dispatch offset
+    .byte lo(list_execution_code) ; 380D dispatch offset
 
 dispatch_tagged_selector:
     ADD A4                    ; 380E +А
@@ -1847,7 +1854,7 @@ prepare_current_token:
 ; Contract · Continue at the numeric execution mode check on page $29.
 resume_numeric_execution:
     DISPATCH $29              ; 3972 ПК
-    .byte lo(check_numeric_execution_mode) ; 3974 dispatch offset
+    .byte lo(list_execution_code) ; 3974 dispatch offset
 
 ; Observed from $395F. See triangle.
 route_stack_operation:
@@ -2042,7 +2049,7 @@ save_result_context:
 output_and_resume_execution:
     CALL emit_doubled_marker  ; 3A29 ПВ
     DISPATCH $29              ; 3A2B ПК
-    .byte lo(check_numeric_execution_mode) ; 3A2D dispatch offset from $3A2B
+    .byte lo(list_execution_code) ; 3A2D dispatch offset from $3A2B
 
 ; Entry · After restoring selector eight, apply any conversion required by the caller. Set $33 to one. The store clears ACC, so $3A25 clears $3B. Continue with $3E via the shared result path. statement-twice uses this exit twice.
 finish_statement_function:

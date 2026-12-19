@@ -238,6 +238,8 @@ space_if_unformatted:
 primary_key_map:
     .iskra7 "0123456789.-+/* " ; 0E00 contact characters
     .iskra7 ";1234567890-:.,/" ; 0E10 contact characters
+; The first byte is the Ъ glyph on the CRT. The ASCII transcript
+; uses underscore for $5F. Compare keys-hard and keys-row.
     .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0E20 contact codes
     .byte $09, $11, $28, $29  ; 0E28 contact codes
     .iskra7 "ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ" ; 0E2C contact characters
@@ -247,7 +249,7 @@ primary_key_map:
     .byte $E0, $D4, $E3, $DB, $FB, $E2, $DD, $D0 ; 0E63 contact codes
     .byte $12                 ; 0E6B contact codes
 
-; ACC indexes the two contact maps. Return the selected character or control byte.
+; Contract · At $0F4A ACC is the contact including the shift bit. Return ROM[$0E00 + ACC] in ACC. Neither RAM nor the cursor changes. $36 and $C7 give the same X, while $2C and $AC distinguish Й from J.
 read_keyboard_map:
     TABLE                     ; 0E6C ТАБ
     RET                       ; 0E6D ВВ
