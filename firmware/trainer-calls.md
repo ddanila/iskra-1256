@@ -30,7 +30,7 @@ END
    $00DD now contains `10 00 00 06`. A poll at $0F10 waits for a key.
 3. Pressing DISPLAY again supplies $0F. The path through $100C and
    $10E2 sets console mode three. Interpreter state **two** at
-   [$15F2](trainer/10_translation.asm#L1452) selects $15FD. That
+   [$15F2](trainer/10_translation.asm#L1471) selects $15FD. That
    dispatch reads $0A from $15FF and goes directly to $290A. Pointer
    two still designates the next execution byte. The saved return
    address $2296 plays no part in this continuation.

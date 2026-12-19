@@ -6281,5 +6281,148 @@
       "",
       "!0017 STOP"
     ]
+  },
+  "p12-record-algol": {
+    "group": "Reading and writing a trainer block",
+    "title": "Save ALGOL 9+3 and verify every byte",
+    "source": "BEGIN\nREAL A;\nA:=9+3;\nВЫВОД(A)\nEND",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 2
+    },
+    "output": [
+      "!0021 RECORD",
+      "",
+      "!0022 END OF FILE"
+    ]
+  },
+  "p12-separator": {
+    "group": "Reading and writing a trainer block",
+    "title": "Reject a misplaced separator after byte 25",
+    "source": "",
+    "keys": "<TAPE>",
+    "p12": {
+      "badFrame": 27,
+      "loadFrom": "p12-record-fortran"
+    },
+    "output": [
+      "!0145 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0020 TAPE",
+      "\r\n<01>\r\n",
+      "!0145 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-checksum": {
+    "group": "Reading and writing a trainer block",
+    "title": "Run ALGOL after a failed checksum",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "badChecksum": true,
+      "atBeginning": true,
+      "rewindPolls": 1,
+      "loadFrom": "p12-record-algol"
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      " A=12.0000",
+      "!0017 STOP"
+    ]
+  },
+  "p12-load-algol": {
+    "group": "Reading and writing a trainer block",
+    "title": "Cold load of ALGOL 9+3",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-algol",
+      "rewindPolls": 2
+    },
+    "output": [
+      "!0022 END OF FILE",
+      "",
+      " A=12.0000",
+      "!0017 STOP"
+    ]
+  },
+  "p12-load-fortran": {
+    "group": "Reading and writing a trainer block",
+    "title": "Cold load of FORTRAN 9+3 with a busy poll",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-fortran",
+      "bytePolls": 1,
+      "atBeginning": true
+    },
+    "output": [
+      "!0022 END OF FILE",
+      "",
+      "  0.120000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "p12-protected": {
+    "group": "Reading and writing a trainer block",
+    "title": "Interlock before the first byte",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "protectedMedia": true,
+      "rewindPolls": 1
+    },
+    "output": [
+      "!0144 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>\r\n",
+      "!0144 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-drive": {
+    "group": "Reading and writing a trainer block",
+    "title": "Lose drive readiness after the separator request",
+    "source": "",
+    "keys": "<TAPE>",
+    "p12": {
+      "lossAt": 1,
+      "loadFrom": "p12-record-algol",
+      "atBeginning": true
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0020 TAPE",
+      "\r\n<01>\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-interface": {
+    "group": "Reading and writing a trainer block",
+    "title": "Lose the interface before the first poll",
+    "source": "",
+    "keys": "<TAPE>",
+    "p12": {
+      "disconnectAfter": 6,
+      "loadFrom": "p12-record-algol",
+      "atBeginning": true
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0020 TAPE",
+      "\r\n<01>\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
   }
 }

@@ -92,6 +92,8 @@ def runs(image):
                 run["printerDisconnected"] = True
             if "daro" in example:
                 run["daro"] = example["daro"]
+            if "p12" in example:
+                run["p12"] = example["p12"]
             yield run
     elif image == "p7":
         yield from p7_quotes.runs()

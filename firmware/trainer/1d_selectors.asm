@@ -432,50 +432,51 @@ read_translation_table_9:
     TABLE                     ; 1F34 ТАБ
     RET                       ; 1F35 ВВ
 
-; Observed from $150F, $1573. See cold-record.
-read_and_check_console:
-    CALL read_device_status  ; 1F36 ПВ
-    BW1 return_console_status ; 1F38 УП1
-    ADD A1                    ; 1F3A +А
-    ANDI $02                  ; 1F3B ∧
-    BNW1 delay_before_status  ; 1F3D УП0
-    ADDI $0F                  ; 1F3F +С
-    CALL exchange_console_parameter ; 1F41 ПВ
+; Entry · Device eight selected, ACC zero. Return W1 set on loss of readiness. Otherwise skip rewind for the beginning marker in A1. After motion stops delay one interval and retest ready. Overwrite A1, A4…A7 and B0. Preserve A0 and A2.
+rewind_if_needed:
+    CALL test_drive_ready     ; 1F36 ПВ
+    BW1 return_rewind_status  ; 1F38 УП1
+    ADD drive_flags           ; 1F3A +А
+    ANDI start_marker_mask    ; 1F3B ∧
+    BNW1 settle_drive         ; 1F3D УП0
+    ADDI rewind_motion        ; 1F3F +С
+    CALL send_tape_motion     ; 1F41 ПВ
 
-poll_device_bit_three:
-    ADDI $0F                  ; 1F43 +С
+; Entry · Repeat status $0F while bit three is set on IN. No count limit. This loop tests motion alone. Readiness is checked after the delay.
+wait_for_rewind:
+    ADDI drive_status_command ; 1F43 +С
     IO                        ; 1F45 Вызов
     XCHG                      ; 1F46 Обмен
-    ANDI $08                  ; 1F47 ∧
-    BNW1 poll_device_bit_three ; 1F49 УП0
+    ANDI drive_moving_mask    ; 1F47 ∧
+    BNW1 wait_for_rewind      ; 1F49 УП0
 
-delay_before_status:
+settle_drive:
     ADDK 1                    ; 1F4B +К
     CALL transfer_delay       ; 1F4C ПВ
-    CALL read_device_status   ; 1F4E ПВ
+    CALL test_drive_ready     ; 1F4E ПВ
 
-return_console_status:
+return_rewind_status:
     RET                       ; 1F50 ВВ
 
-; Observed from $1F36. See cold-record.
-read_device_status:
-    ADDI $0F                  ; 1F51 +С
+; Entry · Read $0F into A1. Bit zero set returns ACC zero, W1 clear, leaving the full input available in A1. Otherwise report 0143 and return W1 set with A3 = 1.
+test_drive_ready:
+    ADDI drive_status_command ; 1F51 +С
     IO                        ; 1F53 Вызов
     XCHG                      ; 1F54 Обмен
-    ST A1                     ; 1F55 ↑А
-    ADD A1                    ; 1F56 +А
-    ANDI $01                  ; 1F57 ∧
+    ST drive_flags            ; 1F55 ↑А
+    ADD drive_flags           ; 1F56 +А
+    ANDI drive_ready_mask     ; 1F57 ∧
     BNW1 return_device_reply  ; 1F59 УП0
-    CALL send_console_setup_sequence ; 1F5B ПВ
+    CALL report_tape_offline  ; 1F5B ПВ
 
 return_device_reply:
     RET                       ; 1F5D ВВ
 
-; Observed from $0117, $011B. See cold-record.
-exchange_console_parameter:
+; Entry · With device eight selected, send ACC on OUT using command $0B. The callers supply zero or four for stop or start write, eight or twelve for stop or start playback, fifteen for rewind. Return ACC zero, reply in B0 and flags from IO. Preserve A and PAGE.
+send_tape_motion:
     XCHG                      ; 1F5E Обмен
     ST B0                     ; 1F5F ↑В
-    ADDI $0B                  ; 1F60 +С
+    ADDI motion_command       ; 1F60 +С
     IO                        ; 1F62 Вызов
     ST B0                     ; 1F63 ↑В
     RET                       ; 1F64 ВВ

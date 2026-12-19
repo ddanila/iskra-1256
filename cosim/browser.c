@@ -78,6 +78,22 @@ EXPORT(mount) int mount(unsigned length) {
   return 0;
 }
 
+/* The block length includes the checksum. Never round it to a TAP zone. */
+EXPORT(mount_p12) int mount_p12(unsigned length, unsigned byte_polls, unsigned rewind_polls,
+                                unsigned bad_frame, unsigned loss_at, unsigned disconnect_after,
+                                int at_beginning, int protected_media) {
+  static iskra_p12 drive;
+  if (length > sizeof media) return -1;
+  drive = (iskra_p12){
+    .byte_polls=byte_polls, .rewind_polls=rewind_polls, .bad_frame=bad_frame,
+    .loss_at=loss_at, .disconnect_after=disconnect_after,
+    .at_beginning=at_beginning!=0, .protected_media=protected_media!=0
+  };
+  tape = (iskra_tape){.data=media, .capacity=sizeof media, .length=length, .p12=&drive};
+  attach_cassette(1);
+  return 0;
+}
+
 static void press(unsigned code) {
   unsigned key = (code & 127) + 1;
   if (code & 128) iskra_contact(&cpu.keys, ISKRA_SHIFT, true);

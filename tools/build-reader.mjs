@@ -11,7 +11,8 @@ import { checkCallTables } from "./call-algorithms.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { decode, describe, hex, replay, segment } from "./reader.mjs";
+import { decode, describe, expandRows, hex, replay, segment } from "./reader.mjs";
+import { checkBlockTables } from "./block-algorithms.mjs";
 import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
 import { checkEditorTables } from "./editor-algorithms.mjs";
 
@@ -97,7 +98,7 @@ function recordings(data, rom, code, flags, audit) {
       session,
       guide,
       keys: contacts,
-    } = JSON.parse(gunzipSync(bytes));
+    } = expandRows(JSON.parse(gunzipSync(bytes)));
     requireThat(
       data.image === image && data.paths[path].session === session,
       file,
@@ -338,6 +339,7 @@ function build(image) {
   checkKeyboardTables(image, rom, audit);
   if (image === "trainer") {
     checkLinkTables(rom);
+    checkBlockTables(rom);
     checkPositionTables(rom);
   }
   requireThat(

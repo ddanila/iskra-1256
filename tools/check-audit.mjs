@@ -10,11 +10,29 @@ const p7Ids = new Set(runs.p7.map(r => r.id));
 for (const name of Object.keys(printing)) assert.ok(p7Ids.has(name), name);
 const trainerIds = new Set(runs.trainer.map(r => r.id));
 for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
+const { p12Blocks } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
+const recorded = new Map();
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
 for (const [image, sessions] of Object.entries(runs)) {
-  for (const run of sessions) {
+  // A regenerated search can put the loads before their source recordings.
+  const saves = (run) => Object.hasOwn(p12Blocks, run.id);
+  for (const run of [...sessions.filter(saves), ...sessions.filter(run => !saves(run))]) {
     const { exports: cpu } = await WebAssembly.instantiate(wasm);
     cpu._initialize();
+    let input = Buffer.alloc(0);
+    if (run.p12) {
+      const { loadFrom, badChecksum, bytePolls, rewindPolls, badFrame, lossAt,
+        disconnectAfter, atBeginning, protectedMedia } = run.p12;
+      if (loadFrom) {
+        // Use the previous browser's actual RECORD in a fresh instance.
+        // The negative control must leave that recording untouched.
+        input = Buffer.from(recorded.get(loadFrom));
+        if (badChecksum) input[input.length - 1]++;
+      }
+      assert.equal(cpu.mount_p12(input.length, bytePolls, rewindPolls, badFrame,
+        lossAt, disconnectAfter, atBeginning, protectedMedia), 0);
+      Buffer.from(cpu.memory.buffer, cpu.tape_data(), input.length).set(input);
+    }
     if (run.disconnected) cpu.attach_cassette(0);
     if (run.printerDisconnected) cpu.attach_printer(0);
     if (run.daro) {
@@ -50,6 +68,21 @@ for (const [image, sessions] of Object.entries(runs)) {
     };
     const example = image === "trainer" && readings[run.id];
     const printer = image === "p7" && printing[run.id];
+    if (run.p12) {
+      const saved = p12Blocks[run.id];
+      const block = Buffer.from(cpu.memory.buffer, cpu.tape_data(), cpu.tape_size());
+      if (saved) {
+        assert.equal(block.length, 4089);
+        assert.equal(block.subarray(0, -1).reduce((a, b) => a + b, 0) & 255, block.at(-1));
+        assert.equal(createHash("sha256").update(block).digest("hex"), saved.sha256);
+        assert.deepEqual(block, Buffer.from(saved.hex, "hex"), run.id);
+        recorded.set(run.id, Buffer.from(block));
+      } else assert.deepEqual(block, input, run.id);
+      const { badFrame, disconnectAfter, lossAt } = run.p12;
+      const end = badFrame ? Math.max(0, badFrame - 2) :
+        disconnectAfter || lossAt ? 0 : block.length;
+      assert.equal(cpu.tape_position(), end, run.id);
+    }
     if (printer || example?.paper !== undefined) {
       const expected = printer ? Buffer.from(printer.paperHex, "hex") : Buffer.from(example.paper, "ascii");
       const paper = Buffer.from(cpu.memory.buffer, cpu.print_data(), cpu.take_print());
@@ -57,7 +90,7 @@ for (const [image, sessions] of Object.entries(runs)) {
     }
     const quoted = run.id.startsWith("p7-quote-");
     const emptyName = run.id.startsWith("token-tail-");
-    if (printer || example || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    if (printer || example || run.p12 || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
@@ -72,6 +105,11 @@ for (const [image, sessions] of Object.entries(runs)) {
         const expected = example.output.flatMap(line => line.split("\n"))
           .map(line => line.replaceAll("$", "¤").replaceAll("_", "Ъ").trim()).filter(Boolean);
         assert.deepEqual(lines.slice(-expected.length), expected, run.id);
+      } else if (run.p12) {
+        const { badFrame, badChecksum, lossAt } = run.p12;
+        const ending = badChecksum ? ["!0145 ERROR", "A=12.0000", "!0017 STOP"] :
+          [lossAt ? "!0143 ERROR" : badFrame ? "!0145 ERROR" : "!0022 END OF FILE"];
+        assert.deepEqual(lines.slice(-ending.length), ending, run.id);
       } else if (emptyName) {
         // The text at the end of the walk is rotated by the spacing
         // in the source. PR was printed earlier and is off screen.

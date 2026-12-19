@@ -19,6 +19,7 @@ from . import (
     reading_cases,
     recovery,
     token_tail,
+    trainer_block,
     trainer_cassette,
     trainer_prefixes,
 )
@@ -370,6 +371,8 @@ def audit(image, pool, discoveries):
             token_tail.validate(run["id"], events)
         m.add(run, events)
     result = report(image, m, mask, old, discoveries)
+    if image == "trainer" and any("p12" in item for item in discoveries):
+        result["p12Blocks"] = trainer_block.blocks()
     audited_listing(result, OUT / image)
     for pc, hits in m.hits.items():
         if 44 <= rom[pc] <= 46:
@@ -428,6 +431,7 @@ def main():
         recorded = {r["id"]: r for image in IMAGES for r in corpus[image]}
         for run in [
             *trainer_cassette.RUNS,
+            *trainer_block.controls(),
             *token_tail.RUNS.values(),
             *reading_cases.runs("trainer"),
             *reading_cases.runs("p7"),

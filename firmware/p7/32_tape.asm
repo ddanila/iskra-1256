@@ -131,7 +131,7 @@ send_control_after_delay:
     CALL wait_medium_tape_interval ; 3282 ПВ
     RET                       ; 3284 ВВ
 
-; observed · Read A5 via XCHG and dispatch on the status nibble
+; Contract · At $3241, $3264 and $32B6 take the input byte into A5 before dispatching on the reply in A0.low. One requests another check. Two copies the read phase into A4.high and returns. Compare the trainer at $155B, which polls before taking the byte.
 accept_tape_reply:
     XCHG                      ; 3285 Обмен
     ST A5                     ; 3286 ↑А
@@ -165,7 +165,7 @@ increase_b4_by_2:
 issue_command_4:
     ADDK 4                    ; 32B1 +К
 
-; observed · Cassette status command 4
+; Contract · Poll the selected cassette with ACC four. Save the status in A0.low without changing W1. A missing reply branches immediately. On a reply, pass IN and the status to $3285. Compare the trainer status-zero slot at $1566.
 tape_poll:
     IO                        ; 32B2 Вызов
     ST.L A0                   ; 32B3 ↑МА

@@ -17,19 +17,16 @@ math_selectors:
     .nibbles "090A187467A28DEA" ; 010B packed selectors
     .byte $6B, $3C            ; 0113 lookup via $01F5
 
-; Observed from $1F5B. See cold-record.
-; RECORD reaches this path from the low-bit test on the device $0F reply.
-; Exchange $08 and $0F through $1F5E, then request diagnostic $63 (0143).
-; Code interrupts the packed selector data. Table reads resume at $0126.
-send_console_setup_sequence:
-    ADDI $08                  ; 0115 +С
-    CALL exchange_console_parameter ; 0117 ПВ
-    ADDI $0F                  ; 0119 +С
-    CALL exchange_console_parameter ; 011B ПВ
-    ADDI $63                  ; 011D +С
+; Entry · From $1F5B on a clear ready bit or $156A on status zero. Send stop playback and rewind, print 0143 and set A3 to suppress retries. Return ACC zero with both flags set by one minus one.
+report_tape_offline:
+    ADDI stop_playback        ; 0115 +С
+    CALL send_tape_motion     ; 0117 ПВ
+    ADDI rewind_motion        ; 0119 +С
+    CALL send_tape_motion     ; 011B ПВ
+    ADDI error_tape_offline   ; 011D +С
     CALL report_diagnostic    ; 011F ПВ
     ADDK 1                    ; 0121 +К
-    ST A3                     ; 0122 ↑А
+    ST tape_offline           ; 0122 ↑А
     ADDK 1                    ; 0123 +К
     SUBK 1                    ; 0124 −К
     RET                       ; 0125 ВВ

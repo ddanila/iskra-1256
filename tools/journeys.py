@@ -576,11 +576,21 @@ def capture(job, data, ref):
 
 def pack(image, name, session_name, rows, keys, *, prefix=None):
     checkpoints, screen = guide(name, rows, keys, image == "trainer", prefix=prefix)
+    # A single cassette delay can run through the same instruction with
+    # identical machine and bus state thousands of times. Store one index
+    # per retirement. Do not elide repetitions or shift any event numbers.
+    steps = rows
+    pool = {}
+    if name.startswith("p12-"):
+        steps = [pool.setdefault(tuple(row), len(pool)) for row in rows]
+        dictionary = list(pool)
+        require(all(dictionary[i] == tuple(row) for i, row in zip(steps, rows, strict=True)), name)
     raw = json.dumps(
         {
             "image": image,
             "session": session_name,
-            "steps": rows,
+            "steps": steps,
+            **({"rowPool": dictionary} if pool else {}),
             "keys": keys,
             "guide": checkpoints,
             "screen": screen[-300:],

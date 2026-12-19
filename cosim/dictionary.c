@@ -2,6 +2,7 @@
  * renderer reads separately from editor width probes and caller inputs. */
 #include "functional.h"
 #include "daro.h"
+#include "p12_trial.h"
 #include "trainer.h"
 #include "contact_schedule.h"
 #include <inttypes.h>
@@ -61,8 +62,8 @@ static int session(char *line, const uint8_t *rom, const uint8_t *valid) {
   iskra_functional_init(&m,rom,valid);
   m.ram_size=kib*1024;
   m.printer=printer!=0;
-  uint8_t media[512]={0};
-  iskra_tape tape={.data=media,.capacity=sizeof media};
+  uint8_t media[4096]={0};
+  iskra_tape tape={.data=media,.capacity=512};
   if (mounted) m.tape=&tape;
   uint64_t poll=0;
   bool stopping=false;
@@ -72,6 +73,22 @@ static int session(char *line, const uint8_t *rom, const uint8_t *valid) {
   iskra_daro daro={0};
   if (key && !strncmp(key, "daro=", 5)) {
     m.daro=parse_daro(&daro, m.printer, key+5);
+    key=strtok(NULL," \n");
+  }
+  iskra_p12 p12={0};
+  if (key && !strncmp(key,"p12=",4)) {
+    if (mounted) return 2;
+    tape.p12=parse_p12(&p12,key+4);
+    tape.capacity=sizeof media;
+    m.tape=&tape;
+    key=strtok(NULL," \n");
+    if (!key || strncmp(key,"block=",6)) return 2;
+    const char *hex=key+6;
+    size_t n=strspn(hex,"0123456789abcdef");
+    if (hex[n] || n%2 || n/2>sizeof media) return 2;
+    tape.length=n/2;
+    for (size_t i=0;i<tape.length;i++)
+      if (sscanf(hex+2*i,"%2hhx",media+i)!=1) return 2;
     key=strtok(NULL," \n");
   }
   const char *status="limit";

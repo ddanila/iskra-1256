@@ -664,3 +664,40 @@ test("a dispatch must read the selected slot even when neighbors agree", async (
   dispatch[7]++;
   assert.throws(() => checkPosition([dispatch], 0, ram, assert.ok));
 });
+
+test("repeated cassette delay rows preserve all retirement numbers", async () => {
+  const { expandRows } = await import("./reader.mjs");
+  const a = [0x14e8, 0x14ea, 0, 0, 256, 2, 2];
+  const b = [0x14ea, 0x14ec, 0, 256, 256, 2, 2];
+  const path = expandRows({ steps: [0, 1, 0, 1], rowPool: [a, b] });
+  assert.deepEqual(path.steps, [a, b, a, b]);
+  assert.equal(path.steps[0], path.steps[2]);
+  assert.deepEqual(expandRows({ steps: [a] }).steps, [a]);
+  for (const id of [-1, 1, 0.5, "0"])
+    assert.throws(() => expandRows({ steps: [0, id], rowPool: [a] }), /step 2/);
+});
+
+test("command four picks the cassette reply and retains the data byte", async () => {
+  const { checkBlock } = await import("./block-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  const rows = [
+    [0x1561, 0x1562, 5, 4, 258, 3, 3, 8, 0xa2, 2],
+    [0x1562, 0x1564, 0, 258, 2, 3, 3],
+    [0x1564, 0x156f, 3, 2, 0, 3, 3, 0x1568, 0x6f],
+    [0x156f, 0x1571, 0, 0, 0, 3, 3],
+    [0x1571, 0x158d, 2, 0, 0, 3, 2],
+    [0x158d, 0x158f, 0, 0, 0, 2, 2],
+    [0x158f, 0x1590, 7, 0, 0xa2, 2, 2, 8, 0, 0],
+    [0x1590, 0x1591, 0, 0xa2, 0, 2, 2, 1, 28, 255, 0, 0xa2],
+  ];
+  const verify = () => {
+    checkBlock(rows, 1, ram, assert.ok);
+    checkBlock(rows, 6, ram, assert.ok);
+  };
+  verify();
+  rows[2][7]--;
+  assert.throws(verify, assert.AssertionError);
+  rows[2][7]++;
+  rows[0][8] = 0;
+  assert.throws(verify, assert.AssertionError);
+});

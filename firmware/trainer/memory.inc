@@ -252,3 +252,37 @@
 .equ error_loop_entry, $39
 .equ reference_error_base, $3C
 .equ format_repeat_count, $49
+
+; П12, device eight. The $0B command takes motion on OUT. $04 and $0F
+; return different inputs. See trainer-block.md and 3.030.002 ТО, tables 10–11.
+.reg tape_retries, A0
+.reg drive_flags, A1
+.reg verify_only, A2
+.reg tape_offline, A3
+.reg transfer_byte, A4
+.reg block_sum, A5
+.reg block_page, A6
+.reg block_offset, A7
+.reg tape_command, BF
+.equ tape_device, $08
+.equ tape_key, $10
+.equ drive_status_command, $0F
+.equ motion_command, $0B
+.equ first_write_command, $08
+.equ next_write_command, $09
+.equ read_separator_command, $0C
+.equ read_byte_command, $0D
+.equ stop_playback, $08
+.equ play_forward, $0C
+.equ rewind_motion, $0F
+.equ drive_ready_mask, $01
+.equ start_marker_mask, $02
+.equ drive_moving_mask, $08
+.equ write_protect_mask, $10
+.equ request_status_mask, $03
+.equ block_page_limit, $10
+.equ last_before_working_registers, $17
+.equ last_working_register, $1F
+.equ error_tape_offline, $63
+.equ error_write_protected, $64
+.equ error_bad_block, $65

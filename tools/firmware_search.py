@@ -15,7 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
-from . import dictionary, firmware_words, reading_cases, token_tail, trainer_cassette
+from . import dictionary, firmware_words, reading_cases, token_tail, trainer_block, trainer_cassette
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -77,6 +77,8 @@ def profile(run, journey=None, *, reader=False):
             env["ISKRA_TRANSFER"] = str(path / "transfer")
         if run.get("emptyTape"):
             env["ISKRA_TAPE_OUT"] = str(path / "empty.tap")
+        if "p12" in run:
+            trainer_block.setup(run, path, env)
         if (
             journey is not None
             or jump
@@ -119,6 +121,8 @@ def profile(run, journey=None, *, reader=False):
         if run["id"] == dictionary.CONTROL["id"] and b"!0143 ERROR" not in p.stdout:
             raise ValueError("unexpected disconnected display")
         reading_cases.validate(run, p.stdout, path)
+        if "p12" in run:
+            trainer_block.validate(run, p.stdout, path)
         if run["id"] == "p7-string-rewind":
             tape = (path / "empty.tap").read_bytes()
             if (not p.stdout.endswith(b"TEST    \n\r:")
@@ -417,6 +421,7 @@ def prepare(image, jobs):
             controls.append(string_rewind())
         if image == "trainer":
             controls.extend(trainer_cassette.RUNS)
+            controls.extend(trainer_block.controls())
             controls.extend(token_tail.RUNS.values())
         controls.extend(reading_cases.runs(image))
         for run in controls:

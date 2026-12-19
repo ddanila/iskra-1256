@@ -21,20 +21,20 @@ clear_boot_state:
     ST [editor_switch]        ; 160A ↑Я
     RET                       ; 160C ВВ
 
-; Observed from $10FB. See cold-record.
-emit_newline_and_token:
+; Entry · From $10FB via $10FD in П10, emit control three and announce BF ($10 TAPE or $11 RECORD). Clear the offline flag A3. Put eight on OUT, select it with command zero, save the reply in B0 and dispatch with ACC zero to $1500.
+select_tape_device:
     ADDK 3                    ; 160D +К
     CALL output_control_or_character ; 160E ПВ
-    ADD BF                    ; 1610 +В
+    ADD tape_command          ; 1610 +В
     CALL select_diagnostic_token ; 1611 ПВ
-    ST A3                     ; 1613 ↑А
-    ADDI $08                  ; 1614 +С
+    ST tape_offline           ; 1613 ↑А
+    ADDI tape_device          ; 1614 +С
     XCHG                      ; 1616 Обмен
     ST B0                     ; 1617 ↑В
     IO                        ; 1618 Вызов
     ST B0                     ; 1619 ↑В
     DISPATCH $15              ; 161A ПК
-    .byte lo(check_input_control) ; 161C dispatch offset from $161A
+    .byte lo(route_tape_command) ; 161C dispatch offset from $161A
 
 ; observed · Advance pointer two by three and copy it to pointer ten
 advance_and_copy_pointer_two:

@@ -10,6 +10,7 @@ from itertools import islice, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import trainer_block
 from .circuit_library import printer_settings
 from .console import display, encode
 from .trainer import BUILD, contacts
@@ -42,6 +43,7 @@ def batch(runs):
             int(not r.get("printerDisconnected")),
             r.get("limit", 600000000),
             ("daro=" + printer_settings(r) + " " if "daro" in r else "")
+            + (f"p12={trainer_block.settings(r)} block={trainer_block.input_block(r).hex()} " if "p12" in r else "")
             + " ".join(r["contacts"]),
         )
         for r in runs

@@ -705,7 +705,7 @@ firmware-numerics: firmware-layouts
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
 
-build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/trainer.h cosim/daro.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/trainer.h cosim/daro.h cosim/p12_trial.h cosim/device_option.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
 	mkdir -p build/functional
 	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
 
@@ -714,6 +714,7 @@ firmware-cassette-verify: circuit-library-tools
 firmware-cassette-search firmware-cassette-verify: functional
 	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
 	$(PYTHON) -m tools.trainer_cassette $(if $(filter firmware-cassette-verify,$@),--verify)
+	$(if $(filter firmware-cassette-verify,$@),$(PYTHON) -m tools.trainer_block --jobs $(CIRCUIT_JOBS))
 
 .PHONY: firmware-dictionary
 firmware-dictionary: build/functional/dictionary

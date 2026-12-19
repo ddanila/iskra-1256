@@ -1,5 +1,6 @@
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
+import { blockAlgorithms, checkBlock } from "./block-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -18,6 +19,18 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x3288,
+    0x1562,
+    "Decode the cassette reply",
+    "П7 takes IN before dispatching on A0.low. The trainer checks readiness and polls with command four. Status two leaves the data in IN until $158F. Compare the busy loops at $32A6 and $155B.",
+  ],
+  [
+    0x32b2,
+    0x155b,
+    "Distinguish a missing interface from a busy drive",
+    "П7 preserves W1 from command four and branches on a missing reply. The trainer masks the result instead. Zero selects $156A, one sends it back through $155B and changes B0.",
+  ],
   [
     0x44b,
     0x0f49,
@@ -217,6 +230,7 @@ const algorithms = {
     ...debugAlgorithms,
     ...linkAlgorithms,
     ...positionAlgorithms,
+    ...blockAlgorithms,
     ...trainerPrinter,
     ...trainerKeys,
     ...declarationAlgorithms,
@@ -383,6 +397,7 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if ((p7 ? standardKeys : trainerKeys)[pc]) checkKeys(p7, steps, i, ram, check);
     if (!p7 && linkAlgorithms[pc]) checkLink(steps, i, ram, check);
     if (!p7 && positionAlgorithms[pc]) checkPosition(steps, i, ram, check);
+    if (!p7 && blockAlgorithms[pc]) checkBlock(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

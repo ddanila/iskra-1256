@@ -16,7 +16,9 @@
 #else
 #include "power.h"
 #include "stop.h"
+#define ISKRA_P12_CIRCUIT
 #endif
+#include "p12_trial.h"
 
 static uint8_t rom[32768],valid[32768];
 static iskra_screen screen;
@@ -184,6 +186,7 @@ static void run(unsigned kib) {
 }
 #else
 static iskra_machine m;
+static p12_lines port;
 static void reply(void) {
   iskra_state *s=&m.state;
   iskra_io_port p=s->io;
@@ -222,6 +225,8 @@ static void reply(void) {
     bool print=cmd>=8 && cmd<=10;
     r.status=(!cmd || cmd==4 || print) ? 2 : 0;
     if(print) emit(p.output,true);
+  } else if(tape.p12 && (p.device&127)==8) {
+    r=p12_reply(&port,&tape,cmd,p.output);
   } else if(tape.data && (p.device&127)==8) {
     r.data=0;
     r.valid_mask=255;
@@ -345,6 +350,9 @@ static void run(unsigned kib) {
 #endif
 
 int main(int argc,char **argv) {
+  iskra_p12 p12={0};
+  tape.p12=p12_settings(&p12);
+  if(tape.p12 && (argc!=10 || !atoi(argv[1]))) return 2;
   if((argc!=7 && argc!=9 && argc!=10) || fread(rom,1,16384,stdin)!=16384 || fread(valid,1,16384,stdin)!=16384) return 2;
   if(argc>=9) {
     printer=atoi(argv[7]);
@@ -353,7 +361,8 @@ int main(int argc,char **argv) {
   }
   if(argc==10) {
     tape.length=strtoul(argv[9],NULL,10);
-    if(tape.length>sizeof medium || tape.length%256 || fread(medium,1,tape.length,stdin)!=tape.length) return 2;
+    if(tape.length>sizeof medium || (!tape.p12 && tape.length%256) ||
+       fread(medium,1,tape.length,stdin)!=tape.length) return 2;
     tape.data=medium;
   }
 #ifdef W2_RESEARCH

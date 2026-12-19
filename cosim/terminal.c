@@ -8,6 +8,7 @@
 #include "screen.h"
 #include "adc.h"
 #include "daro.h"
+#include "p12_trial.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,15 +68,25 @@ int main(int argc, char **argv) {
   }
   static uint8_t media[1024 * 1024];
   iskra_tape tape = {.data=media, .capacity=sizeof media};
+  iskra_p12 p12 = {0};
+  tape.p12 = p12_settings(&p12);
   const char *input = getenv("ISKRA_TAPE_IN"), *output = getenv("ISKRA_TAPE_OUT");
   if (input) {
     FILE *f = fopen(input,"rb");
     if (!f) { perror(input); return 2; }
     tape.length = fread(media,1,sizeof media,f);
-    bool ok = tape.length && !(tape.length % 256) && fgetc(f)==EOF && !ferror(f);
-    if (fclose(f) || !ok) { fprintf(stderr,"Expected complete 256-byte zones up to 1 MiB\n"); return 2; }
+    bool ok = tape.length && (tape.p12 || !(tape.length % 256)) && fgetc(f)==EOF && !ferror(f);
+    if (fclose(f) || !ok) {
+      fprintf(stderr, "Expected %s up to 1 MiB\n", tape.p12 ? "a block" : "complete 256-byte zones");
+      return 2;
+    }
   }
   const char *model=getenv("ISKRA_TAPE_MODEL");
+  if (tape.p12 && ((!input && !output) || model || getenv("ISKRA_TAPE_PROTECT") ||
+                  !getenv("ISKRA_TRAINER"))) {
+    fprintf(stderr, "ISKRA_P12 needs trainer media and its own transport settings\n");
+    return 2;
+  }
   iskra_transport drive={.inserted=true,.protected_media=getenv("ISKRA_TAPE_PROTECT")!=NULL};
   if (model && !strcmp(model,"transport")) tape.drive=&drive;
   else if (model && strcmp(model,"instant")) {

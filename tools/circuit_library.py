@@ -34,6 +34,7 @@ def window(data, start, end, *, trainer=True, daro=None):
     """Match the two models from cold start and return the detailed bus window."""
     env = os.environ.copy()
     env.pop("ISKRA_DARO", None)
+    env.pop("ISKRA_P12", None)
     if daro:
         env["ISKRA_DARO"] = printer_settings(daro)
 
@@ -116,8 +117,16 @@ def replay(item, trainer, count):
         options = [int(not item.get("printerDisconnected")), 0, 0]
     env = os.environ.copy()
     env.pop("ISKRA_DARO", None)
+    env.pop("ISKRA_P12", None)
     if "daro" in item:
         env["ISKRA_DARO"] = printer_settings(item)
+    if "p12" in item:
+        from . import trainer_block
+
+        env["ISKRA_P12"] = trainer_block.settings(item)
+        block = trainer_block.input_block(item)
+        options = [int(not item.get("printerDisconnected")), 0, len(block)]
+        data = image("trainer") + block + " ".join(item["contacts"]).encode()
 
     def execute(engine, limit=count + 1, detail=0):
         proc = subprocess.run(
@@ -151,7 +160,12 @@ def replay(item, trainer, count):
                 raise ValueError(f"{name} cassette state changed")
         elif ref[-1].strip() != "T 0 0 0 1 0 0":
             raise ValueError(f"{name} expected an empty cassette")
-    footer = 1 + bool(options) + bool(item.get("emptyTape"))
+    if "p12" in item:
+        media = ref[-1].split()
+        if (media[0] != "T" or len(media) not in (7, 8)
+                or bytes.fromhex("".join(media[7:])) != trainer_block.expected_block(item)):
+            raise ValueError(f"{name} changed trainer block")
+    footer = 1 + bool(options) + (len(options) == 3)
     if (
         not ref[-kib * 16 - footer].startswith(f"W {count} ")
         or len(waits) != len(item["contacts"]) + 1

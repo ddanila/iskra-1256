@@ -3,6 +3,21 @@
 export const hex = (x, width = 4) =>
   "$" + x.toString(16).toUpperCase().padStart(width, "0");
 export const next = (pc, n) => (pc & 0x3f00) | ((pc + n) & 255);
+
+// Keep the event index stable even when a recording shares identical rows.
+export function expandRows(path) {
+  const { rowPool, steps } = path;
+  if (rowPool) {
+    for (let i = 0; i < steps.length; ++i) {
+      const id = steps[i];
+      if (!Number.isInteger(id) || !Array.isArray(rowPool[id]))
+        throw Error("Invalid retirement row at step " + (i + 1));
+      steps[i] = rowPool[id];
+    }
+    delete path.rowPool;
+  }
+  return path;
+}
 export const cell = (a) =>
   a < 24 || a > 47
     ? hex(a)

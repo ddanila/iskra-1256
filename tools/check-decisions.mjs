@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { decode, hex, replay } from "./reader.mjs";
+import { decode, expandRows, hex, replay } from "./reader.mjs";
 
 const read = (file) => JSON.parse(readFileSync(file));
 for (const image of ["p7", "trainer"]) {
@@ -18,9 +18,9 @@ for (const image of ["p7", "trainer"]) {
   );
   const counts = new Map();
   for (const path of data.paths) {
-    const { steps, keys } = JSON.parse(
+    const { steps, keys } = expandRows(JSON.parse(
       gunzipSync(readFileSync("build/semantic/" + path.file)),
-    );
+    ));
     replay(steps, code, rom, (i, ram, { pc }) => {
       const row = steps[i],
         acc = row[3] & 255;

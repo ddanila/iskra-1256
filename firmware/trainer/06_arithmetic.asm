@@ -1199,11 +1199,11 @@ restore_saved_exponent:
     PAGE                      ; 09E6 УСМ
     RET                       ; 09E7 ВВ
 
-; cassette-record · Send continuation data or the final sum via command $09.
+; Entry · Put ACC on OUT. Discard old IN in B0 and send command nine to the selected drive. Return through $155B with ACC zero and W1 set on failure. Used for both data and the checksum.
 send_next_record_byte:
     XCHG                      ; 09E8 Обмен
     ST B0                     ; 09E9 ↑В
-    ADDI $09                  ; 09EA +С
+    ADDI next_write_command   ; 09EA +С
     IO                        ; 09EC Вызов
     CALL poll_transfer_status ; 09ED ПВ
     RET                       ; 09EF ВВ
