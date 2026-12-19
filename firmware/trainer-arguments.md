@@ -170,6 +170,19 @@ Compare [count-limit](trainer-fields.md), which uses an integer assignment
 and reports 0104. These examples establish when this particular check
 applies. They do not establish the language designers’ intended rounding.
 
+## Which value reaches the caller?
+
+The [return examples](trainer-calls.md#after-error-0104) repeat the
+INTEGER procedure with larger inputs. Compare **return-small** with
+**return-inferred**. Both store the value after 0104. They reach the
+second DISPLAY on opposite sides of the result read at $3A21.
+
+For a procedure parameter compare **call-abs** with **call-abs-empty**.
+The [link from T to ABS](trainer-calls.md#how-many-arguments-does-abs-take)
+preserves the arity in $4E when the function index replaces $44.
+For a scalar VALUE parameter, [passing F and passing (F)](trainer-calls.md#a-function-name-passed-by-value)
+select different bodies before either result check.
+
 ## Where the circuit model stops
 
 Run `python3 -m tools.trainer_limits` after building the firmware reader.

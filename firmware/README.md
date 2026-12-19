@@ -112,7 +112,12 @@ loop and block checks, and the final address transfer. Compare a
 six-letter LABEL parameter with a six-letter actual argument.
 
 [Follow a procedure call](trainer-arguments.md) through its parameter
-checks and return value. [Compare packed scales](trainer-scales.md)
+checks and return value. [Follow the next read](trainer-calls.md)
+to see how DISPLAY resumes execution after 0104. Compare a bare function
+name with a parenthesized call, and watch two assignments select their
+destinations before either write.
+
+[Compare packed scales](trainer-scales.md)
 across both images, including the carry that changes the result of a
 power.
 

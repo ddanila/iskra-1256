@@ -21,7 +21,7 @@ would keep editing the line and could obscure the original error.
 
 ## How the translator finds the name
 
-[find_matching_name](trainer/28_execution.asm#L832) searches three-byte
+[find_matching_name](trainer/28_execution.asm#L838) searches three-byte
 rows backwards. The first byte is a tag. The other two give an address
 in the encoded program, high byte first. The spelling ends just before
 that address. The tag and the class byte at that address are different
@@ -108,7 +108,7 @@ works. Each closing block reaches $2F79 with BB zero and passes the
 reference outwards. Defining L outside then binds the reference.
 Both programs skip the assignment of nine and print 2.
 
-[restore_jump_context](trainer/32_expressions.asm#L1281) rebuilds the
+[restore_jump_context](trainer/32_expressions.asm#L1295) rebuilds the
 runtime stack. The low nibble of $44 becomes A6. Each pass decrements
 A6, pushes the low and high bytes of pointer three, then pushes $21.
 **enter-two** starts with $44 = 2 and pointer three = $00F1. The
@@ -118,7 +118,7 @@ The zero test at $3761 then sends pointer six to pointer two. In
 the jump reaches the assignment of two even though `A<0` is false.
 Without that jump, **if-false** prints 1.
 
-A FOR body has another check. Follow [validate_label_crossing](trainer/28_execution.asm#L559)
+A FOR body has another check. Follow [validate_label_crossing](trainer/28_execution.asm#L564)
 with **switch-direct**. The translator finds two references to L. Both
 cross a loop and have BC = 1. The direct jump has $44 = 0. AND with
 $10 sets W1, so $2A27 falls through and reports 0071. After the editor
@@ -133,7 +133,7 @@ diagnostic.
   specific to the replay.
 - **goto-for** defines L inside the body and refers back to it after
   the loop. Here the saved tag bit at $3E selects $3128. The shared
-  [diagnostic sequence](trainer/28_execution.asm#L2203) adds $10 to
+  [diagnostic sequence](trainer/28_execution.asm#L2224) adds $10 to
   the $2A base, giving $3A or octal 0072. Moving L after the loop in
   **goto-after** clears that bit and allows the program to print 3.
 
@@ -153,14 +153,14 @@ Both executed programs print `A=2.00000`. Compare the next listing.
 
 A translated block starts with $8B and a word pointing to that very
 word. In **edit-direct**, the body starts at $00EA. On entry,
-[save_block_context](trainer/32_expressions.asm#L1097) writes the stack
+[save_block_context](trainer/32_expressions.asm#L1111) writes the stack
 pointer $0FF3 at $012E, then replaces the link at $00EB with the new
 workspace end $0130. The words are big-endian.
 
 In **edit-cross** the extra jump shifts the corresponding addresses
 by eight. At RUN the bytes at $00F1–FE are
 `01 8B 00 F3 A2 20 E1 20 4C 87 11 00 F3 3A`. The jump skips the
-save. Here is what [restore_block_context](trainer/32_expressions.asm#L1704)
+save. Here is what [restore_block_context](trainer/32_expressions.asm#L1722)
 and the following assignment do.
 
 1. L points at $00F3 through the pair at $00FC. Reading the word at
@@ -187,7 +187,7 @@ that the jump uses as a stack pointer.
 
 ## Formal names and comments
 
-[find_declaration_tag](trainer/28_execution.asm#L684) advances one byte
+[find_declaration_tag](trainer/28_execution.asm#L689) advances one byte
 at a time except for tags in $80…$8F. The first subtraction rejects
 values below $80. Adding $70 carries for values at least $90. For
 $8E the scanner moves three bytes over the COMMENT header before
@@ -209,7 +209,7 @@ of F leads to 0076 only at the end of the enclosing block.
 
 ## FORTRAN references between units
 
-[match_external_signature](trainer/28_execution.asm#L1867) checks the
+[match_external_signature](trainer/28_execution.asm#L1880) checks the
 class, then the argument count. In **same-arity** two uses of `F(1.)`
 give $44 = $11 and $4E = 1. Subtract the saved low nibble and then
 one. The result is $FF and W1 is clear. $2FB8 commits the reference.
@@ -223,7 +223,7 @@ sign. The comparison sees only the low four bits. Compare the
 before extrapolating beyond fifteen.
 
 **formal-forward** declares EXTERNAL F in the main program. A later
-function use encounters class nine. [specialize_external](trainer/28_execution.asm#L1881)
+function use encounters class nine. [specialize_external](trainer/28_execution.asm#L1894)
 updates $00AD from $89 to $84 and $00AE from $D0 to $D1. These are
 the function class and one argument. The declaration still needs a
 definition. In **external-function** a FUNCTION and a SUBROUTINE
@@ -267,7 +267,7 @@ in **index-one**.
 
 1. At step 252,994, $290E saves $86 from $00BC in `execution_code`
    at RAM $0040. Dispatch by class six reaches
-   [apply_mode_to_skip](trainer/32_expressions.asm#L1064).
+   [apply_mode_to_skip](trainer/32_expressions.asm#L1078).
 2. $366F adds $80 from $38 to a zero ACC. XOR with zero, a jump
    and two calls preserve the value. At step 253,051,
    [advance_pointer_two](trainer/20_pointers.asm#L23) adds it to
@@ -294,7 +294,7 @@ the list moved the destination by three.
 Run `python3 -m tools.computed_goto` after building the circuit
 libraries. It removes `INTEGER I` from **index-one** and **index-two**.
 The low byte starts at $B9 instead of $BE. The two increments write
-$3A and $3B. The [link scan](trainer/32_expressions.asm#L12) reaches
+$3A and $3B. The [link scan](trainer/32_expressions.asm#L17) reaches
 $3202 with an address of zero. It reads a zero low byte at $0001 and
 then a zero high byte at $0000. That value is below $20, so $3212
 takes the repeat path and $323D returns to $3202.

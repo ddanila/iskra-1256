@@ -72,12 +72,12 @@ and RUN.
 
 ## Why the editor says RECALL
 
-[relocate_edit_buffer](trainer/23_workspace.asm#L901) starts with
+[relocate_edit_buffer](trainer/23_workspace.asm#L902) starts with
 the end of the source at pointer fourteen ($82:$83). The first source
 cell is $00A8. After EDIT, TRAN proposes to move the text four pages
 higher. Adding $F2 to the proposed page carries for pages $0E and
 above. The two stores at $26F8 and $26FA then replace **both** bytes.
-[finish_buffer_relocation](trainer/23_workspace.asm#L936) saves that
+[finish_buffer_relocation](trainer/23_workspace.asm#L937) saves that
 upper bound, copies backwards and leaves pointer two at the first
 unread character.
 

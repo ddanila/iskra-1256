@@ -438,6 +438,12 @@ Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
   $07AA, **pass-label** at $1F6E and **short-argument** at $33D3 before
   RUN restarts. Use `python3 -m tools.trainer_limits` for cases stopped by
   the decimal guard and `make firmware-digits` for directed register tests.
+* The [call and return controls](../firmware/trainer-calls.md) follow
+  **return-small** and **return-inferred** past 0104. The
+  [reader checks](../tools/call-algorithms.mjs) predict the selected
+  built-in, argument count, saved assignment and packed result reads.
+  Compare **nullary-number** with **nullary-group** before treating
+  a read at $00A9 as a numeric variable.
 * [COMMON](../firmware/trainer-storage.md) shows how an array element can
   overwrite another variable. In the [editor](../firmware/trainer-editor.md),
   compare the DELETE cursor sequence with the final text. Separate

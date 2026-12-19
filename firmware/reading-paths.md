@@ -162,6 +162,20 @@ and **power-large** at **Scale check**. [The power examples](trainer-scales.md)
 explain why one more power triggers 0116. The [additional predictions](../tools/trainer-algorithms.mjs)
 check the packed digits and selected branch outcomes.
 
+## Read the result after an error
+
+At [$3A21](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3A21#machine-code)
+choose **return-small** and compare it with **return-inferred**.
+Compare the step at **Read the same header** with **Press DISPLAY**.
+The order reverses. [The call guide](trainer-calls.md) follows the
+store through the diagnostic, key dispatch and readback.
+
+For a different ordering question, select **chain-index** and
+**chain-next**. At **Write $0124**, compare the two step numbers with
+**Write $0118**. Both runs use X[1] even though they write I at
+different times. [The stack comparison](trainer-calls.md#when-is-a-destination-chosen)
+shows why the earlier destination survives.
+
 ## Follow a cassette field in both directions
 
 Select **String cassette round trip** or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).

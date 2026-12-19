@@ -93,7 +93,10 @@ at error 0104, yet the assignment still writes all seven bytes to
 $00DE–00E4. In **fortran-limit** the earlier $08E4 test selects
 the same diagnostic and the store writes `10 00 00 06` to $00EE.
 Read the **Stored value** checkpoint to distinguish a reported error
-from an abandoned write.
+from an abandoned write. In **resume-count-limit** and
+**resume-fortran-limit**, a second DISPLAY lets an assignment read those
+same records. [Follow the read](trainer-calls.md#why-the-header-comes-last)
+through the digit groups and the separate header byte.
 
 ## Where the indexed result goes
 

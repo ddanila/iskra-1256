@@ -34,13 +34,15 @@ table reads. A table read can improve byte coverage without proving code.
    inputs. For each missing branch outcome, record a replay or
    demonstrate from the callers and flag writers why it cannot occur.
    Keep unsupported interpretations open.
-3. Follow the [procedure arguments and results](trainer-arguments.md)
-   through nested calls. The named VALUE argument bypasses $3F9B, while
-   an INTEGER procedure result reaches mode two and retains 2.5. Trace
-   the caller's next read after an out-of-range assignment. Check the
-   remaining [scale limits](trainer-scales.md) and unobserved table slots.
-   Keep the [ENTIER example](alternate-paths.md) as a check on all 255
-   products through the separate mode-zero path.
+3. Use the [caller’s next read](trainer-calls.md#after-error-0104)
+   to check which errors resume through the execution cursor and which
+   return on the hardware stack. Follow [a bare procedure name passed
+   by value](trainer-calls.md#a-function-name-passed-by-value) through
+   the pending formal. Identify the conditions for the read at $00A9
+   and compare nested [argument bindings](trainer-arguments.md).
+4. Check the remaining [scale limits](trainer-scales.md) and unobserved
+   table slots. Keep the [ENTIER example](alternate-paths.md) as a check
+   on all 255 products through the separate mode-zero path.
 
 Use the existing manuals, public archives and reproducible emulator runs
 without making progress depend on access to physical hardware. Keep the
@@ -73,7 +75,7 @@ explains why a jump into a loop changes the next listing.
 
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–116](../docs/open-questions.md). The archive comparison and the
+See [questions 88–90 and 104–117](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions in the report.
@@ -123,7 +125,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/c786595/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/28ecc0a/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 
