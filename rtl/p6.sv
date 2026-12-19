@@ -10,16 +10,29 @@ module up193(input up, clear, load_n, input [3:0] d,
         else q <= q + 1'b1;
 endmodule
 
+// D1..D8 physical levels before consumer inversion. Net 137 is S0.
+// The upper inputs for K, short A and B have no implicit bias.
+module p6_mux(input [2:0] sel,input [7:0] m2,stack_n,rom_n,ap,rgm,input usp,
+              input [5:0] pin15,input [3:0] pin14,pin13,output [7:0] y);
+    wire [7:0] k={pin15,~rgm[1:0]};
+    wire [7:0] short_a={pin14,1'b0,~rgm[2:0]};
+    wire [7:0] group_b={pin13,~rgm[3:0]};
+    wire [7:0] page={2'bxx,~usp,~rgm[4:0]};
+    for (genvar i=0;i<8;i++) begin: chip
+        wire [7:0] pins={page[i],group_b[i],short_a[i],k[i],~ap[i],rom_n[i],stack_n[i],m2[i]};
+        assign y[i]=pins[sel];
+    end
+endmodule
+
 module p6(input up, clear, load_n, input [2:0] sel,
           input [7:0] m2, stack, rom_n, output [7:0] low);
-    wire [7:0] preset;
-    wire [7:0] ap_n = ~low;
+    wire [7:0] y;
+    p6_mux mux(sel,m2,stack,rom_n,low,8'hxx,1'bx,6'hxx,4'hx,4'hx,y);
+    p6_counter counter(up,clear,load_n,~y,low);
+endmodule
+
+module p6_counter(input up,clear,load_n,input [7:0] preset,output [7:0] low);
     wire carry_n;
-    // D1..D8. Net 137 is the least significant select input.
-    for (genvar i=0; i<8; i=i+1) begin: mux
-        wire [7:0] pins = {4'bxxxx, ap_n[i], rom_n[i], stack[i], m2[i]};
-        assign preset[i] = ~pins[sel];
-    end
     up193 d11(up, clear, load_n, preset[3:0], low[3:0], carry_n);
     up193 d12(carry_n, clear, load_n, preset[7:4], low[7:4], );
 endmodule

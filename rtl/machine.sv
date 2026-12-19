@@ -155,10 +155,12 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
         end
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
-    // D1..D4 input 5 (pin 14). No level assigned to the open upper inputs.
-    wire [7:0] m3=sel==4 ? {6'bxxxxxx,~rgm[1:0]} :
-                  sel==5 ? {pin14,1'b0,~rgm[2:0]} :
-                  sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx;
+    // M3 sees the live select. The sequencer holds its select across
+    // commit. Leave unverified bus drivers and the M2 feedback path open.
+    wire [7:0] m3,mux_bus;
+    p6_mux bus_mux(sel,p3_sel==2 ? m2 : 8'hxx,8'hxx,~data,8'hxx,rgm,usp,
+                   6'hxx,pin14,4'hx,mux_bus);
+    assign m3=(sel==0 || sel==2 || sel==4 || sel==5) ? mux_bus : 8'hxx;
     bus_route sources(consume ? 9'h1df : commands_n,m3,
                       8'hxx,8'hxx,8'hxx,rio,rso,m4,m1,p3_sel);
     wire [3:0] s;

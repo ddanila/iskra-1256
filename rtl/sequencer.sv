@@ -20,22 +20,18 @@ module sequencer #(parameter RESET_USP=1'bx)(input clear,reset_key,x30_low,latch
     always @(posedge clear or posedge latch)
         if (clear) rgm <= 'x; else rgm <= ~rom_n;
 
-    wire [5:0] mux_y;
-    wire [5:0] in7 = {~usp, ~rgm[4:0]};
-    for (genvar n=0; n<6; n=n+1) begin: page_mux
-        wire [7:0] inputs = {in7[n],3'bxxx,~ap[n],rom_n[n],stack_n[n],m2[n]};
-        assign mux_y[n] = inputs[sel];
-    end
+    wire [7:0] mux_y;
+    p6_mux mux(sel,m2,stack_n,rom_n,ap,rgm,usp,6'hxx,4'hx,4'hx,mux_y);
     always @(posedge clear or posedge load_page)
         if (clear) page_n <= {5'b11111,~reset_key};
-        else page_n <= mux_y;
+        else page_n <= mux_y[5:0];
     always @(posedge clear or posedge load_page or posedge set_usp or posedge clear_usp)
         if (clear) usp <= RESET_USP;
         else if (set_usp) usp <= 1;
         else if (clear_usp) usp <= 0;
         else usp <= ~mux_y[5];
 
-    p6 counter(up,clear,~load_ap,sel,m2,stack_n,rom_n,ap);
+    p6_counter counter(up,clear,~load_ap,~mux_y,ap);
     reader connector(ap,~page_n,~x30_low,address);
     p6_strobes decoder(rgm,strobes);
 endmodule

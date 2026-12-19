@@ -98,6 +98,14 @@ trace-nested: trace-diff
 	./build/trace < build/nested/rom.bin > build/nested/trace.csv
 	vvp build/trace.vvp +prefix=build/nested
 
+.PHONY: p6-mux-diff
+p6-mux-diff:
+	mkdir -p build
+	iverilog -g2012 -Wall -s p6_mux_check -o build/p6-mux.vvp rtl/p6.sv cosim/p6_mux_check.sv
+	vvp build/p6-mux.vvp
+
+boot-progress: p6-mux-diff
+
 .PHONY: trace-nested
 
 .PHONY: alu
