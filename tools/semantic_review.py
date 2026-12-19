@@ -22,7 +22,6 @@ UNKNOWN = {
         0x23CD: "Operand of XORI at 23CC. Confirm the bank and target of the proposed call at 3009.",
     },
     "trainer": {
-        0x0808: "Operand of BW2 at 0807. Observe the bank and target of the proposed call at 0949.",
         0x0950: "Operand of JMP $0922 at $094F in search-1256-600. No taken $0902 branch to this byte observed.",
     },
 }
@@ -57,6 +56,7 @@ CONTRACTS = {
         0x2A20: "Index = RAM[$37] − 14. Slots $2A27–$2A2D select tables by index. A0 supplies the offset.",
     },
     "trainer": {
+        0x0808: "From $0949 with bank and ACC zero, subtract B2 then join $0809. In entier-tail, B2 = $80. A3.low becomes 4 and BE wraps through 255 multiplications before $0835 returns to $094B.",
         0x0D4B: "After $0DA8, emit bits 8–6, 5–3 and 2–0 of editor_control:BA as octal digits.",
         0x0D82: "Save the diagnostic in BA and select ERROR. With editor_control zero, $4D prints as 0115.",
         0x0B6F: "Token in ACC → length in ACC via ($B5 + token) modulo 256.",

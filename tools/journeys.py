@@ -408,6 +408,29 @@ def guide(name, rows, keys, trainer):
                 f"Array element {n}",
                 f"ЦИКЛ writes PI into five bytes beginning at ${rows[j][-4]:04X}.",
             )
+    if name.startswith("entier-"):
+        visit(0x940, "Fraction", "Test the low digit. Five skips the backward scan. Zero requires a closer look.")
+        if name != "entier-half":
+            visit(0x944, "Scan", "Retreat A0 and look for a nonzero pair before crossing the group boundary.")
+            visit(0x946, "Tail", "W1 set returns immediately. W1 clear calls the shared byte.")
+        if name == "entier-tail":
+            visit(0x949, "Call", "Bank zero selects $0808. The return address is $094B.")
+            visit(0x808, "Alternate entry", "Opcode $42 subtracts B2 ($80) from zero. The same byte selects $0842 at $0807.")
+            start = visit(0x822, "Product count", "BE starts at zero. Decrementing before the test wraps it to 255.")
+            end = visit(0x835, "Return", "Resume at $094B after 255 multiplications.", start)
+            if (rows[start][-1] != 0 or rows[end][1] != 0x94B
+                    or sum(r[0] == 0x836 for r in rows[start:end]) != 255):
+                raise ValueError("changed ENTIER product loop")
+    if name.startswith("fields-"):
+        visit(0x36C6, "Write field", "Copy TEST and its trailing spaces into the tape buffer.")
+        visit(0x1F75, "Rewind", "F04(2) returns to the beginning.")
+        visit(0x366A, "Read field", "Copy eight bytes into СА05.")
+        visit(0x3670, "Count", "Subtract one. A borrow ends the request, otherwise try another field.")
+        if name == "fields-short":
+            visit(0x3652, "Early marker", "$17 arrives in place of the second field.")
+            visit(0x36E6, "Retry", "Set the workspace offset to $FE. Error 46 follows and СА06 still prints OLD.")
+        if name == "fields-pair":
+            visit(0x366A, "Second field", "Copy TWO and its padding into СА06.", find(0x3670))
     for pc, title, note in {
         "manual-branch": [(0x1CDA, "ПМ", "Use А02 to choose a computed transfer.")],
         "manual-input": [

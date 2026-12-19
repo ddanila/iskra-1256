@@ -37,6 +37,9 @@ save_operator_cursor:
     ST.L A7                   ; 3819 ↑МА
     ADDK 1                    ; 381A +К
     ST BF                     ; 381B ↑В
+; Enter directly from $3655 with A5 in ACC or fall through with zero.
+; Return immediately if ACC + high(A5) equals three.
+check_operator_sum:
     ADD.H A5                  ; 381C +СА
     XORI $03                  ; 381D ДС
     BNW1 begin_copy_a7_low_to_saved_start ; 381F УП0

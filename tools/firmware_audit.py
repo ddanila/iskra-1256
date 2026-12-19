@@ -12,7 +12,7 @@ from itertools import groupby
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import dictionary, firmware_words, recovery, trainer_cassette
+from . import dictionary, firmware_words, reading_cases, recovery, trainer_cassette
 from .assembler import SIZE, isa
 from .completion import PROGRAMS, jumps, validate_message
 from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, string_rewind, verify
@@ -86,11 +86,16 @@ class Map:
         ]
 
 
+def conflict(kind, role):
+    return ((role & 1 and kind not in ("instruction", "instruction+operand"))
+            or (role & 2 and kind not in ("operand", "instruction+operand")))
+
+
 def findings(kind, role):
     notes = []
-    if role & 1 and kind != "instruction":
+    if role & 1 and kind not in ("instruction", "instruction+operand"):
         notes.append("executed " + kind)
-    if role & 2 and kind != "operand":
+    if role & 2 and kind not in ("operand", "instruction+operand"):
         notes.append("operand in " + kind)
     if role & (role - 1):
         notes.append("multiple roles")
@@ -111,7 +116,8 @@ def declarations(a, files):
         path, n = origin["file"], origin["line"]
         stmt = lines[path][n - 1].strip()
         if str(i) in a["starts"]:
-            kind = "instruction"
+            kind = ("instruction+operand" if a["starts"].get(str(next_byte(i, -1))) == 2
+                    else "instruction")
         elif a["starts"].get(str(next_byte(i, -1))) == 2:
             kind = "operand"
         elif stmt.startswith((".iskra", ".bosgi")):
@@ -152,7 +158,7 @@ def report(image, m, mask, old, discoveries):
     for pc, (path, n, stmt, kind) in enumerate(layout):
         role = m.roles[pc]
         notes = findings(kind, role)
-        if role & 1 and kind != "instruction" or role & 2 and kind != "operand":
+        if conflict(kind, role):
             raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
         if not mask[pc] and role:
             raise ValueError(f"touched hole {pc:04X}")
@@ -277,6 +283,8 @@ def check_promotions(image, m):
     if image == "p7":
         if m.roles[0x37C9] != 6 or 0x37BA not in m.readers[0x37C9]:
             raise ValueError("lost operand and dispatch overlap at 37C9")
+    elif m.roles[0x808] != 3 or m.edges[0x949] != {0x808} or m.access[0x808] != {("R", 34, 255)}:
+        raise ValueError("lost alternate entry through the operand of 0807")
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
 
@@ -328,15 +336,17 @@ def audit(image, pool, discoveries):
     return result
 
 
-def record_string(run):
+def record_path(run):
     """Keep the audit recording separate from the historical catalog."""
     from .firmware_search import profile
     from .journeys import pack
 
-    trace = OUT / "p7" / "string-rewind.trace"
+    image = run["image"]
+    name = run["id"].removeprefix("p7-")
+    trace = OUT / image / (name + ".trace")
     fresh, events = profile(run, trace)
     if not events or fresh != run:
-        raise ValueError("changed string recording")
+        raise ValueError("changed audit recording")
     rows, keys = [], []
     with trace.open() as stream:
         for line in stream:
@@ -345,8 +355,8 @@ def record_string(run):
             else:
                 rows.append(list(map(int, line.split())))
     if len(rows) != run["retired"] or [f"{k:02x}" for _, k in keys] != run["contacts"]:
-        raise ValueError("incomplete string recording")
-    meta = pack("p7", "string-rewind", run["id"], rows, keys)
+        raise ValueError("incomplete audit recording")
+    meta = pack(image, name, run["id"], rows, keys)
     return dict(meta, auditSteps=len(rows))
 
 
@@ -366,6 +376,8 @@ def main():
         recorded = {r["id"]: r for image in IMAGES for r in corpus[image]}
         for run in [
             *trainer_cassette.RUNS,
+            *reading_cases.runs("trainer"),
+            *reading_cases.runs("p7"),
             *jumps(),
             string_rewind(),
             *firmware_words.runs("p7"),
@@ -377,8 +389,11 @@ def main():
     with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
         for image in IMAGES:
             result = audit(image, pool, corpus[image])
-            if image == "p7" and not args.baseline:
-                recovery.save(OUT / "p7" / "recording.json", record_string(recorded["p7-string-rewind"]))
+            if not args.baseline:
+                cases = [string_rewind()] if image == "p7" else []
+                cases.extend(reading_cases.runs(image))
+                recovery.save(OUT / image / "recordings.json",
+                              [record_path(recorded[r["id"]]) for r in cases])
             recovery.save(OUT / (image + ".json"), result)
 
 

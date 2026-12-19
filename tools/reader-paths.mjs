@@ -93,6 +93,8 @@ const algorithms = {
   p7: {
     0x1f75:
       "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
+    0x3652:
+      "set A1 to $FF and read backwards\ncall $381C with ACC = A5\nif W1 go to $3664\nsave $FE at page offset $78\nread tape setting and output mode, retry at $364B",
     0x3649:
       "fetch count into A6\nrepeat on page 1\n  if RAM[1:A1] = $17 go to $3652\n  copy field at $3661\n  restore A1 from workspace offset\n  A6 ← byte(A6 − 1)\nuntil borrow",
     0x36c6:
@@ -116,6 +118,12 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    0x822:
+      "repeat\n  BE ← byte(BE − 1)\n  if BE = 0 leave at $0828\n  multiply and retreat the digit source\n  restore B3 from A4\na zero initial count gives 255 products",
+    0x940:
+      "if ACC ≠ 0 go to $094B\nscan preceding pairs until a nonzero pair or group boundary\nif W1 return\ncall $0808, then continue at $094B",
+    0x808:
+      "alternate entry from $0949\nACC ← byte(ACC − B2)\njoin $0809 to add four and write A3.low",
     0x1647:
       "B0 ← byte(ACC + RAM[$69])\nselector ← RAM[$68]\nselect reader via $164E + selector\nreturn ROM[($16 + selector):B0]",
     0x2564:
@@ -215,10 +223,16 @@ export function checkAlgorithms(image, steps, counts) {
         const stores = [];
         for (let j = i + 1; j < steps.length && steps[j][0] !== pc + 2; ++j)
           if (steps[j][0] === 0x3e8) stores.push(steps[j].at(-1));
-        check(String.fromCharCode(...stores) === "TEST    ");
+        const source = Array.from({ length: ram[37] }, (_, j) =>
+          ram[256 * ram[34] + ((ram[24] - j) & 255)]);
+        check(stores.length === source.length && stores.every((v, j) => v === source[j]));
       }
       if (pc === 0x3670)
-        check(acc === 0 && at(0).at(-1) === 255 && dest(1) === 0x3673);
+        check(row.at(-1) === ((acc - 1) & 255) && dest(1) === (acc ? 0x364b : 0x3673));
+      if (pc === 0x364d)
+        check(!acc && dest(2) === (ram[256 + ram[25]] === 0x17 ? 0x3652 : 0x3661));
+      if (pc === 0x36e6)
+        check(!acc && at(1).at(-4) === 0x78 && at(1).at(-1) === 0xfe);
       if (pc === 0x375)
         check(
           acc === 0 &&
@@ -265,6 +279,20 @@ export function checkAlgorithms(image, steps, counts) {
       if (pc === 0x15cc)
         check(dest(3) === (ram[38] === ram[39] ? 0x15d1 : 0x15d3));
     } else {
+      if (pc === 0x822) {
+        const remaining = (ram[46] - 1) & 255;
+        check(!acc && at(1).at(-1) === remaining &&
+          dest(4) === (remaining ? 0x836 : 0x828));
+      }
+      if (pc === 0x1fbf)
+        check(!acc && dest(4) === (ram[24] & 15 ? 0x1fb9 : 0x1fc5));
+      if (pc === 0x940)
+        check(dest(1) === (acc ? 0x94b : 0x944));
+      if (pc === 0x946)
+        check(dest(0) === (row[3] & 256 ? 0x948 : 0x949));
+      if (pc === 0x949)
+        check(!(row[3] & 1024) && dest(0) === 0x808 && dest(1) === 0x809 &&
+          (at(2)[4] & 255) === ((4 - ram[34]) & 255));
       if (pc === 0x1647)
         check(
           at(3)[7] === 0x1600 + ((0x4e + ram[0x68]) & 255) &&

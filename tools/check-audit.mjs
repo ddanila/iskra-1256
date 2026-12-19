@@ -26,14 +26,19 @@ for (const [image, sessions] of Object.entries(runs)) {
       const [code, delay] = key.split("+");
       assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, run.id);
     }
-    if (run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    if (run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (run.id === "p7-string-rewind") {
-        assert.equal(lines.at(-2), "TEST");
+      if (run.id.startsWith("entier-")) {
+        const value = {"entier-tail":"13.0000", "entier-half":"-2.00000", "entier-whole":"-1.00000"};
+        assert.deepEqual(lines.slice(-2), ["A=" + value[run.id], "!0017 STOP"]);
+      } else if (run.id === "p7-string-rewind" || run.id.startsWith("fields-")) {
+        const expected = run.id === "fields-pair" ? "TEST    TWO" : "TEST    OLD";
+        assert.equal(lines.at(-2), run.id === "p7-string-rewind" ? "TEST" : expected);
+        assert.equal(lines.includes("OШИБKA 46"), run.id === "fields-short");
         assert.equal(cpu.tape_size(), 512);
         assert.equal(cpu.tape_position(), 512);
         const tape = Buffer.from(cpu.memory.buffer, cpu.tape_data(), 512);

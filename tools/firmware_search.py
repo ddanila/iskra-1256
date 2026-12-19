@@ -15,7 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
-from . import dictionary, firmware_words, trainer_cassette
+from . import dictionary, firmware_words, reading_cases, trainer_cassette
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -114,6 +114,7 @@ def profile(run, journey=None, *, reader=False):
             dictionary.validate_eof(Path(env["ISKRA_JOURNEY"]), p.stdout)
         if run["id"] == dictionary.CONTROL["id"] and b"!0143 ERROR" not in p.stdout:
             raise ValueError("unexpected disconnected display")
+        reading_cases.validate(run, p.stdout, path)
         if run["id"] == "p7-string-rewind":
             tape = (path / "empty.tap").read_bytes()
             if (not p.stdout.endswith(b"TEST    \n\r:")
@@ -408,6 +409,7 @@ def prepare(image, jobs):
         # Keep matched controls even if one outcome adds no coverage.
         controls = list(jumps()) if image == "p7" else []
         controls.extend(firmware_words.runs(image))
+        controls.extend(reading_cases.runs(image))
         if image == "p7":
             controls.append(string_rewind())
         if image == "trainer":

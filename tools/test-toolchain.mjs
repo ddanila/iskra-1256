@@ -241,3 +241,22 @@ assert.deepEqual(
   build(aliases).bytes,
   build('ADD A2\nADD A2\n.iskra "STEP"').bytes,
 );
+
+// A confirmed alternate entry must assemble to its owner's operand.
+{
+  const source = "BW2 $42\n.overlap $0001\nSUB B2\nRET";
+  const a = build(source);
+  assert.deepEqual(a.starts, { 0: 2, 1: 1, 2: 1 });
+  assert.equal(a.lines[1], 3);
+  const listing = disassemble(a.bytes, a.kind, isa, {
+    ...a, retained: {}, roles: [1, 3, 1],
+  });
+  assert.equal(listing.decoded[1], "SUB B2");
+  const b = build(listing.source);
+  assert.deepEqual(b.bytes, a.bytes);
+  assert.deepEqual(b.starts, a.starts);
+  for (const bad of ["SUB B1", ".byte $42", "ADDI 0", "RET", ""])
+    assert.match(build(source.replace("SUB B2", bad)).issues[0].code, /^E110[12]$/);
+  for (const bad of [".byte $2E,$42", ".hole 2", "BW2 $42\nRET"])
+    assert.equal(build(source.replace("BW2 $42", bad)).issues[0].code, "E1102");
+}

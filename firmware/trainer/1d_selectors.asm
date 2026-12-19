@@ -561,14 +561,16 @@ normalize_digit_index:
     DISPATCH $09              ; 1FB6 ПК · trainer-966
     .byte $20                 ; 1FB8 dispatch offset via $1FB6
 
-; inferred · Check bytes through A0 for a nonzero value
+; Contract · With ACC zero, scan the current page backwards from A0. Return on a nonzero byte with W1 clear or at a group boundary with W1 set.
 scan_for_nonzero:
     ADD [A0]                  ; 1FB9 +(А)
     XORI $00                  ; 1FBA ДС
     BW1 retreat_scan_pointer  ; 1FBC УП1
     RET                       ; 1FBE ВВ · trainer-966
 
-; inferred · Decrement the scan offset in A0
+; After decrement, adding one tests the old low nibble. A carry means
+; the old pointer ended in zero. Stop before reading the previous group.
+; Contract · Predecrement A0 with ACC zero, then scan within the same 16-byte group. A0 keeps the final offset. Both exits clear ACC.
 retreat_scan_pointer:
     ADD A0                    ; 1FBF +А
     SUBK.ST 1                 ; 1FC0 −К↑

@@ -598,8 +598,11 @@ select_page_and_mask_exponent:
     ADD B3                    ; 0803 +В
     ANDI magnitude_mask       ; 0804 ∧
     SUBK 1                    ; 0806 −К
+; From $0806, $42 selects $0842 on no borrow. From $0949, the same
+; byte subtracts B2 from zero ($80 in entier-tail) before adding four.
     BW2 .lookup_limit_pair    ; 0807 УП2
-; The unobserved CALL at $0949 points into this branch (exponent_branch_operand).
+.overlap $0808
+    SUB B2                    ; 0808 −В
     ADDK 4                    ; 0809 +К
     ST.L A3                   ; 080A ↑МА
     CALL select_long_digit_group ; 080B ПВ
@@ -622,6 +625,9 @@ select_page_and_mask_exponent:
     ST A0                     ; 081F ↑А
     CALL copy_digit_group     ; 0820 ПВ
 
+; Count down before testing. The second subtraction sets W2 without
+; changing BE. A starting count of zero wraps to $FF and takes 255
+; multiplication passes in ENTIER(-1.01). Return via $0835 to $094B.
 .count_products:
     ADD BE                    ; 0822 +В
     SUBK.ST 1                 ; 0823 −К↑
@@ -897,7 +903,7 @@ check_rounding_digit_mode:
     BW2 .check_digit_fill     ; 0916 УП2
     ADD.L A2                  ; 0918 +МА
     ADDI $08                  ; 0919 +С
-    BW1 read_low_digit_for_test ; 091B УП1
+    BW1 read_first_fraction_digit ; 091B УП1
     CALL normalize_digit_index ; 091D ПВ
     SUB B9                    ; 091F −В
     CALL scan_packed_digits   ; 0920 ПВ
@@ -913,9 +919,9 @@ remaining_digit_count:
 .done:
     RET                       ; 092B ВВ
 
-read_low_digit_for_test:
+read_first_fraction_digit:
     ADD.L [A0]                ; 092C +М(А)
-    JMP test_against_00       ; 092D БП
+    JMP check_fractional_tail       ; 092D БП
     .byte $38                 ; 092F unclassified
 
 ; Toggle A4.H. Return the high nibble of A2 on 0 → 1 or the low nibble
@@ -935,15 +941,20 @@ select_math_nibble:
     RET                       ; 093B ВВ
     .byte $26, $3B, $38, $38  ; 093C unclassified
 
-test_against_00:
+; ENTIER of a negative real. In −1.5 the low digit is five, so adjust
+; immediately. In −1.0 the scan crosses the group boundary with W1 set.
+; In −1.01 the preceding pair is $10, so the scan clears W1 at $1FBA.
+check_fractional_tail:
     XORI $00                  ; 0940 ДС
     BNW1 .clear_low_and_round ; 0942 УП0
     CALL retreat_scan_pointer ; 0944 ПВ
-    BNW1 .unverified_call     ; 0946 УП0
+    BNW1 .adjust_nonzero_tail ; 0946 УП0
     RET                       ; 0948 ВВ
 
-.unverified_call:
-    CALL exponent_branch_operand ; 0949 ПВ ?
+.adjust_nonzero_tail:
+; The first fractional digit was zero but the backward scan found a
+; later nonzero digit. Enter the operand of $0807 with bank zero.
+    CALL enter_product_from_tail     ; 0949 ПВ
 
 .clear_low_and_round:
     ST A3                     ; 094B ↑А

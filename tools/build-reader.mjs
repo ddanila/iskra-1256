@@ -267,8 +267,7 @@ function build(image) {
     if (["W1", "!W1", "W2"].includes(code[pc].op))
       requireThat(effects.flags[pc], "Unexplained branch " + hex(pc));
   }
-  if (image === "p7") {
-    const meta = read("build/firmware-audit/p7/recording.json");
+  for (const meta of read("build/firmware-audit/" + image + "/recordings.json")) {
     const run = audit.discoveries.find((r) => r.id === meta.session);
     requireThat(
       run && run.retired === meta.auditSteps,

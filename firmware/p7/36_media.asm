@@ -76,8 +76,17 @@ read_next_tape_field:
     ADD [A1]                  ; 364D +(А)
     XORI tape_end_marker      ; 364E ДС
     BNW1 copy_tape_field      ; 3650 УП0
-    .byte $0F, $8E, $B5, $18, $1C, $2D, $64 ; 3652 unclassified
-    .byte $16, $E6, $0F, $8A, $10, $00, $2F, $4B ; 3659 unclassified
+
+; End marker before all requested fields. The short read takes the
+; W1-clear exit from the A5 check and retries with offset $FE.
+    CALL read_last_editor_byte ; 3652 ПВ
+    ADD A5                    ; 3654 +А
+    CALL check_operator_sum   ; 3655 ПВ
+    BW1 set_tape_copy_width   ; 3657 УП1
+    CALL reset_zone_offset    ; 3659 ПВ
+    CALL read_tape_setting    ; 365B ПВ
+    CALL isolate_output_mode  ; 365D ПВ
+    JMP read_next_tape_field  ; 365F БП
 
 ; BE takes the width in B5. B2 supplies source page 1. BANK selects
 ; the shared editor copy at $03F2. Its return restores the upper bank.
@@ -85,6 +94,7 @@ read_next_tape_field:
 copy_tape_field:
     CALL store_b5_and_clear_be ; 3661 ПВ
     ADD B5                    ; 3663 +В
+set_tape_copy_width:
     ST BE                     ; 3664 ↑В
     ADDK 1                    ; 3665 +К
     ST B2                     ; 3666 ↑В
@@ -188,7 +198,12 @@ write_tape_variables:
     SUB A6                    ; 36E2 −А ?
     BW2 begin_scan_to_separator ; 36E3 УП2 ?
     RET                       ; 36E5 ВВ ?
-    .byte $69, $25, $78, $3B  ; 36E6 unclassified
+
+; From $3659 with ACC zero, save −2 modulo 256 in the current page.
+reset_zone_offset:
+    SUBK 2                    ; 36E6 −К
+    ST [workspace_offset]     ; 36E7 ↑Я
+    RET                       ; 36E9 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
 add_a5_into_operator_flag:
