@@ -3458,16 +3458,16 @@
     "source": "PROGRAM\nA=2.\nB=3.\nWRITE(7,1)A,B\n1FORMAT(E14.6)\nSTOP\nEND",
     "keys": "<DEBUG><DISPLAY><DISPLAY>",
     "output": [
-      "!0007 DEBUG",
-      " PROGRAM ",
-      "A=2.",
-      "B=3.",
-      " WRITE(7,1)",
-      "A  0.200000E+01,B",
-      "  0.300000E+01",
       "1 FORMAT( & )",
       "",
       "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "!0007 DEBUG\r\n PROGRAM \r\nA=2.\r\nB=3.\r\n WRITE(7,1)\r\nA  0.200000E+01,B\r\n  0.300000E+01\r\n",
+      {
+        "clear": true
+      },
+      "1 FORMAT( & )\r\n\r\n!0017 STOP\r\n"
     ]
   },
   "debug-middle": {
@@ -3492,15 +3492,16 @@
     "source": "PROGRAM\nCOMMENT SAMPLE\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
     "keys": "<DEBUG><DISPLAY><DISPLAY>",
     "output": [
-      "!0007 DEBUG",
-      " PROGRAM ",
-      " COMMENT  SAMPLE",
-      "A=1.",
-      " WRITE(7,1)",
-      "A  0.100000E+01",
       "1 FORMAT( & )",
       "",
       "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "!0007 DEBUG\r\n PROGRAM \r\n COMMENT  SAMPLE\r\nA=1.\r\n WRITE(7,1)\r\nA  0.100000E+01\r\n",
+      {
+        "clear": true
+      },
+      "1 FORMAT( & )\r\n\r\n!0017 STOP\r\n"
     ]
   },
   "skip-fortran": {
@@ -3531,14 +3532,15 @@
     "source": "BEGIN\nREAL A;\nCOMMENT ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB;A:=1;\nВЫВОД(A)\nEND",
     "keys": "<DEBUG><DISPLAY><DISPLAY>",
     "output": [
-      "!0007 DEBUG",
-      "'BEGIN'",
-      "'REAL' A;",
-      "'COMMENT' ABABABABABABABABABABABABABABABABABABABABABABABABABABAB\nABABABABABABABABABABABABABABABABABABAB;A:=1;",
-      "'BЫBOД'(",
-      "A=1.00000)",
       "'END'",
       "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "!0007 DEBUG\r\n'BEGIN'\r\n'REAL' A;\r\n'COMMENT' ABABABABABABABABABABABABABABABABABABABABABABABABABABAB\nABABABABABABABABABABABABABABABABABABAB;A:=1;\r\n'BЫBOД'(\r\nA=1.00000)\r\n",
+      {
+        "clear": true
+      },
+      "'END'\r\n!0017 STOP\r\n"
     ]
   },
   "skip-page": {
@@ -3641,8 +3643,11 @@
     "source": "BEGIN\nВЫВОД('Ъ')\nEND",
     "keys": "<DISPLAY>",
     "output": [
-      "_",
+      "Ъ",
       "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "_\r\n!0017 STOP\r\n"
     ]
   },
   "keys-row": {
