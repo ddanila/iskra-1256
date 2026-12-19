@@ -103,13 +103,21 @@ read_algol_first_grammar:
     grammar_option $3B        ; 176B lookup
     grammar_action $03        ; 176C lookup
     grammar_call $00          ; 176D lookup
-    .byte $C1, $84            ; 176E lookup
+    .byte $C1                 ; 176E lookup
+    grammar_action $04        ; 176F descriptor · edit-comment
     grammar_action $02        ; 1770 lookup
-    .byte $A4, $83, $01, $78, $84, $A5, $82 ; 1771 lookup via $1744
+    grammar_depth $04         ; 1771 descriptor · edit-comment
+    grammar_action $03        ; 1772 descriptor · edit-comment
+    grammar_call $01          ; 1773 descriptor · edit-comment
+    .byte $78                 ; 1774 $1773 call · COMMENT path
+    grammar_action $04        ; 1775 descriptor · edit-comment
+    grammar_depth $05         ; 1776 descriptor · edit-comment
+    grammar_action $02        ; 1777 descriptor · edit-comment
     grammar_option $27        ; 1778 lookup
     .byte $81                 ; 1779 lookup
     grammar_call $01          ; 177A lookup
-    .byte $7D, $82            ; 177B lookup
+    .byte $7D                 ; 177B lookup
+    grammar_action $02        ; 177C descriptor · edit-format
     grammar_option $20        ; 177D lookup
     .byte $81                 ; 177E lookup
     grammar_option $23        ; 177F lookup
@@ -575,7 +583,7 @@ read_algol_third_grammar:
     .byte $69                 ; 1954 lookup
     grammar_option $29        ; 1955 lookup
     grammar_action $01        ; 1956 lookup
-    .byte $82                 ; 1957 lookup via $192F
+    grammar_action $02        ; 1957 descriptor · edit-line
     grammar_action $07        ; 1958 lookup via $192F
     grammar_call $08          ; 1959 lookup via $192F
     .byte $C6                 ; 195A lookup via $192F

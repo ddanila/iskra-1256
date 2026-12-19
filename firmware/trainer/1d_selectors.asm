@@ -267,23 +267,28 @@ read_translation_table_7:
     grammar_action $02        ; 1E36 lookup
     grammar_action $03        ; 1E37 lookup
     grammar_option $2F        ; 1E38 lookup
-    .byte $B5                 ; 1E39 lookup
-    .byte $C3                 ; 1E3A unclassified
-    .byte $84                 ; 1E3B lookup
+    grammar_argument_depth $05 ; 1E39 descriptor · format-slash
+    .byte $C3                 ; 1E3A $1E39 argument · encode slash as $C3 before 4075 in format-slash
+    grammar_action $04        ; 1E3B descriptor · format-slash
     grammar_call $08          ; 1E3C lookup
     .byte $43                 ; 1E3D lookup
     grammar_action $03        ; 1E3E lookup
     grammar_call $08          ; 1E3F lookup
-    .byte $43, $84            ; 1E40 lookup
+    .byte $43                 ; 1E40 lookup
+    grammar_action $04        ; 1E41 descriptor · edit-format
     grammar_action $02        ; 1E42 lookup
     grammar_call $08          ; 1E43 lookup
     .byte $50                 ; 1E44 lookup
     grammar_action $03        ; 1E45 lookup
     grammar_option $2C        ; 1E46 lookup
-    .byte $08, $50, $84       ; 1E47 lookup
+    grammar_call $08          ; 1E47 descriptor · edit-format
+    .byte $50                 ; 1E48 lookup
+    grammar_action $04        ; 1E49 descriptor · edit-format
     grammar_action $03        ; 1E4A lookup
     grammar_option $2F        ; 1E4B lookup
-    .byte $B5, $C3, $84       ; 1E4C lookup
+    grammar_argument_depth $05 ; 1E4C descriptor · edit-format
+    .byte $C3                 ; 1E4D $1E4C argument · slash between I4 and F6.2 in edit-format
+    grammar_action $04        ; 1E4E descriptor · edit-format
     grammar_action $02        ; 1E4F lookup
     grammar_option $27        ; 1E50 lookup
     .byte $08, $AD            ; 1E51 lookup
@@ -303,32 +308,35 @@ read_translation_table_8:
     TABLE                     ; 1E5E ТАБ
     RET                       ; 1E5F ВВ
     grammar_option $48        ; 1E60 descriptor · format-reversion
-    .byte $A9                 ; 1E61 lookup
-    .byte $A2                 ; 1E62 lookup
-    .byte $08                 ; 1E63 lookup
+    grammar_depth $09         ; 1E61 descriptor · edit-format
+    grammar_depth $02         ; 1E62 descriptor · edit-format
+    grammar_call $08          ; 1E63 descriptor · edit-format
     .byte $9D                  ; 1E64 lookup via $1E5E
-    .byte $81                 ; 1E65 lookup
+    grammar_action $01        ; 1E65 descriptor · edit-format
     grammar_call $08          ; 1E66 descriptor · format-reversion
     .byte $69                 ; 1E67 lookup
     grammar_action $02        ; 1E68 descriptor · format-reversion
     grammar_option $58        ; 1E69 lookup
-    .byte $B5                 ; 1E6A lookup
-    .byte $C7                 ; 1E6B lookup via $1E5E
-    .byte $A2, $81            ; 1E6C lookup
+    grammar_argument_depth $05 ; 1E6A descriptor · edit-format
+    .byte $C7                 ; 1E6B $1E6A argument · X record
+    grammar_depth $02         ; 1E6C descriptor · edit-format
+    grammar_action $01        ; 1E6D descriptor · edit-format
     grammar_argument $02      ; 1E6E lookup
     .byte $03                 ; 1E6F lookup
     grammar_option $28        ; 1E70 lookup
-    .byte $B5                 ; 1E71 lookup
-    .byte $C0                  ; 1E72 lookup via $1E5E
-    .byte $A2, $91            ; 1E73 lookup
+    grammar_argument_depth $05 ; 1E71 descriptor · edit-format
+    .byte $C0                 ; 1E72 $1E71 argument · inner opening parenthesis
+    grammar_depth $02         ; 1E73 descriptor · edit-format
+    grammar_argument $01      ; 1E74 descriptor · edit-format
     .byte $83                  ; 1E75 lookup via $1E5E
-    .byte $08                 ; 1E76 lookup
+    grammar_call $08          ; 1E76 descriptor · edit-format
     .byte $37                  ; 1E77 lookup via $1E5E
-    .byte $91                 ; 1E78 lookup
+    grammar_argument $01      ; 1E78 descriptor · edit-format
     .byte $03                  ; 1E79 lookup via $1E5E
-    .byte $29, $B5            ; 1E7A lookup
-    .byte $C1                  ; 1E7C lookup via $1E5E
-    .byte $81                 ; 1E7D lookup
+    grammar_option $29        ; 1E7A descriptor · edit-format
+    grammar_argument_depth $05 ; 1E7B descriptor · edit-format
+    .byte $C1                 ; 1E7C $1E7B argument · inner closing parenthesis
+    grammar_action $01        ; 1E7D descriptor · edit-format
     grammar_option $49        ; 1E7E lookup
     grammar_depth $09         ; 1E7F descriptor · format-zero-field
     grammar_depth $02         ; 1E80 descriptor · format-zero-field
@@ -359,22 +367,22 @@ read_translation_table_8:
     grammar_argument_depth $04 ; 1E9A lookup
     .byte $08                 ; 1E9B lookup
     grammar_action $02        ; 1E9C lookup
-    .byte $89                  ; 1E9D lookup via $1E5E
-    .byte $83                  ; 1E9E lookup via $1E5E
-    .byte $08                  ; 1E9F lookup via $1E5E
+    grammar_action $09        ; 1E9D descriptor · edit-format
+    grammar_action $03        ; 1E9E descriptor · edit-format
+    grammar_call $08          ; 1E9F descriptor · edit-format
     .byte $A8                  ; 1EA0 lookup via $1E5E
-    .byte $90                  ; 1EA1 lookup via $1E5E
+    grammar_argument $00      ; 1EA1 descriptor · edit-format
     .byte $01                  ; 1EA2 lookup via $1E5E
-    .byte $81                  ; 1EA3 lookup via $1E5E
-    .byte $21                  ; 1EA4 lookup via $1E5E
+    grammar_action $01        ; 1EA3 descriptor · edit-format
+    grammar_option $21        ; 1EA4 descriptor · edit-format
     .byte $84                  ; 1EA5 lookup via $1E5E
-    .byte $8A                  ; 1EA6 lookup via $1E5E
-    .byte $82                  ; 1EA7 lookup via $1E5E
-    .byte $3B                  ; 1EA8 lookup via $1E5E
+    grammar_action $0A        ; 1EA6 descriptor · edit-format
+    grammar_action $02        ; 1EA7 descriptor · edit-format
+    grammar_option $3B        ; 1EA8 descriptor · edit-format
     .byte $81                  ; 1EA9 lookup via $1E5E
-    .byte $01                  ; 1EAA lookup via $1E5E
+    grammar_call $01          ; 1EAA descriptor · edit-format
     .byte $78                  ; 1EAB lookup via $1E5E
-    .byte $82                  ; 1EAC lookup via $1E5E
+    grammar_action $02        ; 1EAC descriptor · edit-format
     grammar_action $03        ; 1EAD descriptor · quoted-text
     grammar_option $3B        ; 1EAE descriptor · quoted-text
     .byte $81                 ; 1EAF lookup
@@ -466,7 +474,10 @@ read_translation_table_8:
     grammar_action $0F        ; 1F07 lookup
     grammar_action $03        ; 1F08 lookup
     grammar_action $00        ; 1F09 lookup
-    .byte $30, $39, $8F, $84  ; 1F0A lookup
+    .byte $30                 ; 1F0A lookup
+    .byte $39                 ; 1F0B lookup
+    grammar_action $0F        ; 1F0C descriptor · edit-label-pair
+    grammar_action $04        ; 1F0D descriptor · edit-label-pair
     grammar_action $0A        ; 1F0E lookup
     grammar_argument_depth $06 ; 1F0F lookup
     .byte $07                 ; 1F10 lookup

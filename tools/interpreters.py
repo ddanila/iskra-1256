@@ -56,6 +56,11 @@ READINGS = {
     "external-call",
     "shared-row",
     "alias-b",
+    "edit-comment",
+    "edit-format",
+    "edit-label-pair",
+    "edit-line",
+    "format-slash",
 }
 EXTRA = {
     "a-control-0",

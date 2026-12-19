@@ -612,7 +612,8 @@ compare_pointer_two_and_fifteen:
 .poll:
     CALL poll_keyboard_across_banks ; 25A3 ПВ
 
-test_console_mode_one:
+; Contract · SUBK 1 sets W1 for any nonzero low mode nibble. A stored-source request fetches BF through pointer two. Zero takes the $25AA dispatch.
+select_stored_input:
     ADD [console_mode]        ; 25A5 +Я
     SUBK 1                    ; 25A7 −К
     BW1 .load_bf_from_pointer_two ; 25A8 УП1
@@ -620,18 +621,19 @@ test_console_mode_one:
     .byte lo(check_pointer_limit) ; 25AC dispatch offset
 
 .load_bf_from_pointer_two:
-    CALL fetch_source_character ; 25AD ПВ ?
+    CALL fetch_source_character ; 25AD ПВ · edit-line
 
 ; Dispatch $2642 index $00
-test_digit_bias:
-    ADD BF                    ; 25AF +В
-    ADDI $30                  ; 25B0 +С
+; Contract · Measure one column for BF below $D0. Otherwise call П10 with the original token to get its width. Full carry after adding column and $BF detects overflow at 65. At column zero or on overflow save pointer two as the start of this line.
+measure_source_width:
+    ADD listing_code          ; 25AF +В
+    ADDI token_width_bias     ; 25B0 +С
     BW2 .read_spelling_length ; 25B2 УП2
     ADDK 1                    ; 25B4 +К
     JMP .check_line_width     ; 25B5 БП
 
 .read_spelling_length:
-    ADD BF                    ; 25B7 +В
+    ADD listing_code          ; 25B7 +В
     BANK                      ; 25B8 УСП
     CALL read_token_length    ; 25B9 ПВ
 
@@ -759,7 +761,7 @@ check_pointer_limit:
     ADDI $6A                  ; 263E +С
     CALL write_pointed_byte   ; 2640 ПВ
     DISPATCH $25              ; 2642 ПК
-    .byte lo(test_digit_bias) ; 2644 dispatch offset
+    .byte lo(measure_source_width) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
 
 fill_and_restore_page:
@@ -782,13 +784,16 @@ check_workspace_space:
 
 .retry_increment_pair_6a:
     CALL advance_pointer_two  ; 2659 ПВ
+; For stored-source modes compare the advanced pointer with the end.
+; $2664 inherits equality in W1 from П9 $2096. The second $24 in END $$
+; clears DISPLAY in edit-display. A line break can clear LINE earlier.
     ADD [console_mode]        ; 265B +Я
     SUBK 1                    ; 265D −К
     BNW1 .check_interpreter_mode ; 265E УП0
-    ADDI $2E                  ; 2660 +С ?
-    CALL compare_pointer_equality ; 2662 ПВ ?
-    BNW1 .check_interpreter_mode ; 2664 УП0 ?
-    ST [console_mode]         ; 2666 ↑Я ?
+    ADDI (2 << 4) | 14        ; 2660 +С · edit-display
+    CALL compare_pointer_equality ; 2662 ПВ · edit-display
+    BNW1 .check_interpreter_mode ; 2664 УП0 · edit-display
+    ST [console_mode]         ; 2666 ↑Я · edit-display
 
 .check_interpreter_mode:
     ADD [interpreter_state]   ; 2668 +Я
@@ -862,12 +867,13 @@ report_workspace:
     BW2 check_workspace_space.retry_increment_pair_68 ; 26B7 УП2
     JMP check_workspace_space.check_workspace_mode ; 26B9 БП
 
-compare_pointer_9_high_with_00:
+; Contract · With ACC zero copy [$00A8, pointer nine) backwards to just below pointer two. Predecrement both before each read and write. An empty range does nothing. At return nine is $00A8, two is the relocated start and W1 indicates equality. B0 and the indirect address cells are scratch.
+move_source_backwards:
     ADD [pointer_9_high]      ; 26BB +Я
     XORI $00                  ; 26BD ДС
     BNW1 .retreat             ; 26BF УП0
     ADD [pointer_9_low]       ; 26C1 +Я
-    XORI $A8                  ; 26C3 ДС
+    XORI listing_origin       ; 26C3 ДС
     BNW1 .retreat             ; 26C5 УП0
     RET                       ; 26C7 ВВ
 
@@ -880,9 +886,10 @@ compare_pointer_9_high_with_00:
     ST B0                     ; 26D2 ↑В
     ADDI $6A                  ; 26D3 +С
     CALL write_pointed_byte   ; 26D5 ПВ
-    JMP compare_pointer_9_high_with_00 ; 26D7 БП
+    JMP move_source_backwards ; 26D7 БП
 
-compare_state_one:
+; Contract · Rebuild the source unless already in state one. Clear the state, copy pointer fourteen to nine and two, then add four pages to two. The second addition tests the result against page $0E. Clamp at $0E00 on full carry. Continue through $2700.
+relocate_edit_buffer:
     ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
     BW1 .save_interpreter_state ; 26DD УП1
@@ -908,23 +915,25 @@ compare_state_one:
 
 .route_pointer_copy:
     DISPATCH $27              ; 26FC ПК
-    .byte lo(copy_pointer_with_2e) ; 26FE dispatch offset
+    .byte lo(finish_buffer_relocation) ; 26FE dispatch offset
     .byte $38                 ; 26FF unclassified
 
 ; Focus · Pointer transfer · Follow the packed selector into the state test.
 .org $2700
 
-copy_pointer_with_2e:
+; Contract · Save the new upper bound from pointer two into fourteen. Copy the text backwards, clear pointer thirteen and call the editor reset in П10. Return to the caller of $26D9.
+finish_buffer_relocation:
     ADDI (2 << 4) | 14        ; 2700 +С
     CALL copy_pointer         ; 2702 ПВ
-    CALL compare_pointer_9_high_with_00 ; 2704 ПВ
+    CALL move_source_backwards ; 2704 ПВ
     ST [pointer_13_high]      ; 2706 ↑Я
     ST [pointer_13_low]       ; 2708 ↑Я
     CALL reset_editor_across_banks ; 270A ПВ
     RET                       ; 270C ВВ
 
 ; Observed from $28CB. See key-tran.
-subtract_saved_stack_position:
+; Entry · Copy pointer two to seven. Subtract the saved relocation offset, including a high-byte correction for low borrow. Append the resulting original address to the map at pointer three. Scan backwards from the last output byte to find its spelling. The second pair records the spelling start.
+remember_record_spelling:
     ADDI $27                  ; 270D +С
     CALL copy_pointer         ; 270F ПВ
     ADD [saved_stack_low]     ; 2711 +Я
@@ -932,49 +941,57 @@ subtract_saved_stack_position:
     ADD [pointer_7_low]       ; 2714 +Я
     SUB B0                    ; 2716 −В
     ST [pointer_7_low]        ; 2717 ↑Я
-    BW2 subtract_stack_high_byte ; 2719 УП2
+    BW2 finish_record_address ; 2719 УП2
     ADDK 1                    ; 271B +К
 
-subtract_stack_high_byte:
+; Entry · ACC is one for low borrow and zero otherwise. Include it in the high subtrahend. Append the address, clear the letter flag and set pointer ten to pointer nine minus one. Pointer eleven holds the start of the spelling.
+finish_record_address:
     ADD [saved_stack_high]    ; 271C +Я
     ST B0                     ; 271E ↑В
     ADD [pointer_7_high]      ; 271F +Я
     SUB B0                    ; 2721 −В
     ST [pointer_7_high]       ; 2722 ↑Я
     CALL append_pointer_seven ; 2724 ПВ
-    ST [workspace_switch]     ; 2726 ↑Я
+    ST [saw_name_letter]      ; 2726 ↑Я
     ADDI $9A                  ; 2728 +С
     CALL copy_pointer         ; 272A ПВ
     ADDI $7B                  ; 272C +С
     CALL decrement_pointer    ; 272E ПВ
 
-classify_workspace_character:
+; Entry · Read through pointer ten. W2 clear from $20D5 ends the scan and appends pointer eleven. Otherwise B0 holds a digit or a name character. The RET after $273A returns through the call to $270D.
+scan_spelling_backwards:
     ADDI $7A                  ; 2730 +С
     CALL read_pointed_byte    ; 2732 ПВ
     CALL classify_letter_or_digit ; 2734 ПВ
-    BW2 enable_switch_for_digit ; 2736 УП2
+    BW2 distinguish_leading_digits ; 2736 УП2
     ADDI $7C                  ; 2738 +С
     CALL append_pair          ; 273A ПВ
     RET                       ; 273C ВВ
 
-enable_switch_for_digit:
+; Entry · Enter with B0 in the accepted set. A letter sets saw_name_letter. A digit can move the spelling start only while that flag is clear. In 23A the scan of A stops extending the start before 3 and 2.
+distinguish_leading_digits:
     ADD B0                    ; 273D +В
     CALL decode_digit         ; 273E ПВ
-    BW2 unobserved_digit_exit ; 2740 УП2
+    BW2 test_leading_digit    ; 2740 УП2
     ADDK 1                    ; 2742 +К
-    ST [workspace_switch]     ; 2743 ↑Я
-    JMP retreat_workspace_scan ; 2745 БП
+    ST [saw_name_letter]      ; 2743 ↑Я
+    JMP extend_spelling_left  ; 2745 БП
 
-; Branch destination only. No observed entry.
-unobserved_digit_exit:
-    .byte $24, $64, $68, $2D, $50 ; 2747 unclassified
+; Entry · A digit to the left of a recorded letter belongs to the preceding field. Keep pointer eleven fixed but continue looking for a delimiter. A run of digits alone extends the numeric label.
+test_leading_digit:
+    ADD [saw_name_letter]     ; 2747 +Я · edit-label-pair
+    SUBK 1                    ; 2749 −К
+    BW1 extend_spelling_left.previous ; 274A УП1
 
-retreat_workspace_scan:
+; Entry · Copy pointer ten to eleven as the earliest byte to reproduce. The entry at $2750 only decrements ten. Both paths test the next character to the left.
+extend_spelling_left:
     ADDI $AB                  ; 274C +С
     CALL copy_pointer         ; 274E ПВ
+
+.previous:
     ADDI $7B                  ; 2750 +С
     CALL decrement_pointer    ; 2752 ПВ
-    JMP classify_workspace_character ; 2754 БП
+    JMP scan_spelling_backwards ; 2754 БП
 
 ; Contract · With ACC zero a nonzero low state nibble saves pointer fourteen to nine and initializes pointer two to $0E00. Otherwise restore pointer two only when depth is nonzero. Copy two to one and scan using the workspace loop at $2798.
 initialize_workspace_scan:
@@ -1000,11 +1017,11 @@ initialize_workspace_scan:
 .copy_scan_pointer:
     ADDI (2 << 4) | 1         ; 2775 +С
     CALL copy_pointer         ; 2777 ПВ
-    CALL compare_pointer_9_high_with_00 ; 2779 ПВ
+    CALL move_source_backwards ; 2779 ПВ
     ADDI $0E                  ; 277B +С
     ST [pointer_3_high]       ; 277D ↑Я
     ST [pointer_3_low]        ; 277F ↑Я
-    ST [$39]                  ; 2781 ↑Я
+    ST [copy_verbatim]        ; 2781 ↑Я
     ADDI $0F                  ; 2783 +С
     ST [pointer_0_high]       ; 2785 ↑Я
     SUBK 1                    ; 2787 −К
@@ -1024,51 +1041,64 @@ initialize_workspace_scan:
     ADDI $21                  ; 2798 +С
     CALL compare_pointer_order ; 279A ПВ
     BW1 .read_scan_byte       ; 279C УП1
-    ADD [$39]                 ; 279E +Я
+    ADD [copy_verbatim]       ; 279E +Я
     SUBK 1                    ; 27A0 −К
-    BNW1 strip_sign_and_check_quote.mark_workspace ; 27A1 УП0
+    BNW1 copy_unquoted_character.mark_workspace ; 27A1 УП0
     ADDI (9 << 4) | 14        ; 27A3 +С
     CALL copy_pointer         ; 27A5 ПВ
     RET                       ; 27A7 ВВ
 
 .read_scan_byte:
     CALL fetch_source_character ; 27A8 ПВ
-    ADD [$39]                 ; 27AA +Я
+    ADD [copy_verbatim]       ; 27AA +Я
     SUBK 1                    ; 27AC −К
     BW1 .advance_scan         ; 27AD УП1
-    ADD BF                    ; 27AF +В
+    ADD listing_code          ; 27AF +В
     ST A0                     ; 27B0 ↑А
+; A0 holds the record code. The high nibble supplies exactly sixteen
+; slots, $27B4–C3. A set copy_verbatim bypasses this classification.
+; Ordinary text advances the input and output once. Multi-byte records
+; consume a different number of bytes from the number they produce.
     ADD.H A0                  ; 27B1 +СА
     DISPATCH $27              ; 27B2 ПК
-    .byte lo(rewind_before_execution) ; 27B4 dispatch offset from $27B2
-    .byte $F6                 ; 27B5 unclassified
+    .byte lo(read_listing_reference) ; 27B4 dispatch offset from $27B2
+    .byte lo(read_listing_reference) ; 27B5 high nibble 1 · static slot
     .byte lo(.advance_scan)   ; 27B6 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B7 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B8 dispatch offset from $27B2
-    .byte $C7, $C7, $C7       ; 27B9 unclassified
-    .byte lo(route_execution_byte) ; 27BC dispatch offset from $27B2
-    .byte $C4                 ; 27BD unclassified
-    .byte lo(strip_sign_and_check_quote) ; 27BE dispatch offset from $27B2
-    .byte lo(strip_sign_and_check_quote) ; 27BF dispatch offset from $27B2
-    .byte $E7                 ; 27C0 unclassified
+    .byte lo(.advance_scan)   ; 27B9 high nibble 5 · edit-format
+    .byte lo(.advance_scan)   ; 27BA high nibble 6 · static slot
+    .byte lo(.advance_scan)   ; 27BB high nibble 7 · static slot
+    .byte lo(route_listing_record) ; 27BC dispatch offset from $27B2
+    .byte lo(.restore_comma)  ; 27BD high nibble 9 · edit-if
+    .byte lo(copy_unquoted_character) ; 27BE dispatch offset from $27B2
+    .byte lo(copy_unquoted_character) ; 27BF dispatch offset from $27B2
+    .byte lo(restore_listing_character) ; 27C0 high nibble C · edit-format
     .byte lo(.advance_scan)   ; 27C1 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27C2 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27C3 dispatch offset from $27B2
-    .byte $23, $2C, $CF       ; 27C4 unclassified
+
+; The editor restores a comma for each class-nine record in IF(A)2,2,2.
+.restore_comma:
+    ADDI $2C                  ; 27C4 +С · edit-if
+    ST listing_code           ; 27C6 ↑В
 
 .advance_scan:
     CALL advance_pointer_two  ; 27C7 ПВ
+
+.emit:
     CALL write_bf_at_pointer_nine ; 27C9 ПВ
     ADDI $79                  ; 27CB +С
     CALL increment_pointer    ; 27CD ПВ
     JMP .repeat               ; 27CF БП
 
 ; Observed from $27B2. See cold-editor-3.
-strip_sign_and_check_quote:
-    ADD BF                    ; 27D1 +В
+; Entry · For classes A and B clear bit seven of BF. Skip a double quote entirely. Other bytes take the one-byte copy path. The separate entry at $27DE sets verbatim mode for the remaining source.
+copy_unquoted_character:
+    ADD listing_code          ; 27D1 +В
     ANDI $7F                  ; 27D2 ∧
-    ST BF                     ; 27D4 ↑В
-    ADD BF                    ; 27D5 +В
+    ST listing_code           ; 27D4 ↑В
+    ADD listing_code          ; 27D5 +В
     XORI $22                  ; 27D6 ДС
     BNW1 initialize_workspace_scan.advance_scan ; 27D8 УП0
     CALL advance_pointer_two  ; 27DA ПВ
@@ -1076,22 +1106,34 @@ strip_sign_and_check_quote:
 
 .mark_workspace:
     ADDK 1                    ; 27DE +К
-    ST [$39]                  ; 27DF ↑Я
+    ST [copy_verbatim]        ; 27DF ↑Я
     ADDI (14 << 4) | 1        ; 27E1 +С
     CALL copy_pointer         ; 27E3 ПВ
     JMP initialize_workspace_scan.repeat ; 27E5 БП
-    .byte $8F, $23, $50, $08, $30, $23, $20, $00 ; 27E7 unclassified
-    .byte $38, $8F, $09, $7D, $CF, $2F, $C9 ; 27EF unclassified
+
+; Entry · For $C0–CF add $50 modulo 256 to select length indices 16–31. Advance pointer two by that length. Use the original low nibble to recover a single source character. Join the write after the normal increment.
+restore_listing_character:
+    ADD listing_code          ; 27E7 +В · edit-format
+    ADDI $50                  ; 27E8 +С
+    CALL read_record_length   ; 27EA ПВ
+    ADDI (2 << 4)             ; 27EC +С
+    CALL advance_pointer_by_digit ; 27EE ПВ
+    ADD listing_code          ; 27F0 +В
+    CALL lookup_listing_character ; 27F1 ПВ
+    ST listing_code           ; 27F3 ↑В
+    JMP initialize_workspace_scan.emit ; 27F4 БП
 
 ; Observed from $27B2. See key-tran.
-rewind_before_execution:
+; Entry · Read the two-byte reference at pointer two into seven. Undo the single advance made while fetching the low byte. Dispatch index one to search the address map. Class eight enters $27FB directly with index zero.
+read_listing_reference:
     ADDI $72                  ; 27F6 +С
     CALL rewind_indirect_pointer ; 27F8 ПВ
     ADDK 1                    ; 27FA +К
 
 ; Observed from $27B2. See cold-editor-3.
-route_execution_byte:
+; Entry · Index zero processes a class-eight record. Index one resolves a two-byte reference. DISPATCH selects page $28 and clears ACC.
+route_listing_record:
     DISPATCH $28              ; 27FB ПК
-    .byte lo(check_field_upper_bound) ; 27FD dispatch offset from $27FB
-    .byte lo(initialize_pointer_ten) ; 27FE dispatch offset from $27FB
+    .byte lo(select_named_record) ; 27FD dispatch offset from $27FB
+    .byte lo(find_reference_spelling) ; 27FE dispatch offset from $27FB
     .byte $38                 ; 27FF unclassified

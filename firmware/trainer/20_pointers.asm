@@ -286,7 +286,7 @@ push_byte:
     CALL report_pointer_limit ; 20C8 ПВ ?
 
 ; observed · Subtract the digit base after comparing with $39
-; Contract · Preserve the character in B0 and compare it with the code for nine before converting the digit.
+; Contract · Save ACC in B0. Above $39 return with W2 clear. At or below it return byte(B0 − $30). The second addition sets W2 only for $30–39. W1 is the low carry of the last operation.
 decode_digit:
     ST B0                     ; 20CA ↑В
     ADDI $39                  ; 20CB +С
@@ -300,6 +300,7 @@ decode_digit:
     RET                       ; 20D4 ВВ
 
 ; observed · Test a digit first then check the letter bounds
+; Contract · ACC is the source byte. Return it in B0. W2 accepts $30–39, $41–5A and $60–7E. The latter range uses byte(B0 + $A0) to test its lower bound. Callers test W2 before reloading B0 to distinguish digits. No pointer changes.
 classify_letter_or_digit:
     CALL decode_digit         ; 20D5 ПВ
     BW2 .done                 ; 20D7 УП2
@@ -585,6 +586,7 @@ pop_pointer_four:
     RET                       ; 21D6 ВВ
 
 ; observed · Append the pair starting at $74
+; Contract · ACC zero. Append both bytes of pointer seven in high-first order at pointer three and advance it twice. $2724 uses them for a record address. Shares the space check and possible diagnostic with append_pair.
 append_pointer_seven:
     ADDI pointer_7_high       ; 21D7 +С
     CALL append_pair          ; 21D9 ПВ
@@ -888,13 +890,15 @@ classify_workspace_byte:
     JMP classify_workspace_byte ; 22F0 БП
 
 ; Observed from $0F7F. See cold-editor-3.
-check_before_state_change:
+; Entry · EDIT compares the entire state with one. Only the first request after a run rebuilds the listing. In repeat-edit the second request jumps over $22F8 and keeps the inserted byte.
+enter_source_editor:
     ADD [interpreter_state]   ; 22F2 +Я
     XORI $01                  ; 22F4 ДС
-    BW1 set_next_interpreter_state ; 22F6 УП1
+    BW1 activate_source_editor ; 22F6 УП1
     CALL initialize_workspace_scan ; 22F8 ПВ
 
-set_next_interpreter_state:
+; Entry · Both paths supply ACC zero. Select editor state one and dispatch to П10 to reset the input pointers.
+activate_source_editor:
     ADDK 1                    ; 22FA +К
     ST [interpreter_state]    ; 22FB ↑Я
     DISPATCH $0F              ; 22FD ПК

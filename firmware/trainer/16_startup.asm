@@ -218,9 +218,10 @@ select_translation_table_9:
     grammar_depth $08         ; 16BF lookup
     grammar_action $02        ; 16C0 lookup
     grammar_option $EC        ; 16C1 lookup
-    .byte $01                 ; 16C2 lookup
-    .byte $71                 ; 16C3 lookup via $16C6
-    .byte $3B, $82            ; 16C4 lookup
+    grammar_call $01          ; 16C2 descriptor · edit-comment
+    .byte $71                 ; 16C3 $16C2 call · COMMENT path
+    grammar_option $3B        ; 16C4 descriptor · edit-comment
+    grammar_action $02        ; 16C5 descriptor · edit-comment
 
 ; observed · Read the indexed byte on ROM page $16
 read_translation_table_0:

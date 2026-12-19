@@ -134,6 +134,18 @@
 .equ key_code, $50
 .equ saved_column, $54
 
+; EDIT and DELETE use source codes in BF. The screen position is zero based.
+.reg listing_code, BF
+.reg columns_to_blank, B6
+.reg copied_character, B4
+.reg numeric_label, B5
+.equ source_newline, $21
+.equ token_width_bias, $30
+.equ display_columns, 64
+.equ listing_origin, $A8
+.equ copy_verbatim, $39
+.equ saw_name_letter, $64
+
 ; Converting the FORTRAN array bound at $2312–$2351
 .reg bound_exponent, B2
 .reg leading_pair, A0

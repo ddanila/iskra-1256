@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { decode, describe, hex, replay, segment } from "./reader.mjs";
 import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
+import { checkEditorTables } from "./editor-algorithms.mjs";
 
 const root = "build/semantic/";
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -190,6 +191,7 @@ function build(image) {
   const effects = read("build/firmware-audit/" + image + "/effects.json");
   const { starts } = read("build/asm/" + image + ".map.json");
   const rom = Buffer.from(audit.rom, "hex");
+  if (image === "trainer") checkEditorTables(rom);
   requireThat(
     data.research === audit.revision &&
       data.mask === audit.mask &&

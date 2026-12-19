@@ -1178,5 +1178,300 @@
       "  0.300000E+01",
       "!0017 STOP"
     ]
+  },
+  "edit-line": {
+    "title": "Read the first line",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT><LINE>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN"
+    ]
+  },
+  "edit-display": {
+    "title": "Read to the end of source",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " END $$"
+    ]
+  },
+  "edit-break": {
+    "title": "Type 2 before LINE",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT>2<LINE>",
+    "output": [
+      "!0001 EDIT",
+      "2 BEGIN"
+    ]
+  },
+  "delete-break": {
+    "title": "Delete a line break",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT>2<LINE><DELETE>",
+    "output": [
+      "!0001 EDIT",
+      "2 BEGIN"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n2 BEGIN \r\n",
+      {
+        "row": 7,
+        "column": 8
+      }
+    ]
+  },
+  "delete-letter": {
+    "title": "Erase one character",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT>A<DELETE>",
+    "output": [
+      "!0001 EDIT"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\nA",
+      {
+        "row": 7,
+        "column": 0
+      },
+      " ",
+      {
+        "row": 7,
+        "column": 0
+      }
+    ]
+  },
+  "repeat-edit": {
+    "title": "Repeat EDIT after typing A",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT>A<EDIT>",
+    "output": [
+      "!0001 EDIT",
+      "A",
+      "!0001 EDIT"
+    ]
+  },
+  "delete-assign": {
+    "title": "Erase the assignment token",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT>A:=<DELETE>",
+    "output": [
+      "!0001 EDIT",
+      "A"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\nA:=",
+      {
+        "row": 7,
+        "column": 1
+      },
+      "  ",
+      {
+        "row": 7,
+        "column": 1
+      }
+    ]
+  },
+  "delete-empty": {
+    "title": "Delete at the left margin, then LINE",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT><DELETE><LINE>",
+    "output": [
+      "!0001 EDIT",
+      "BEGIN"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n",
+      {
+        "row": 6,
+        "column": 63
+      },
+      " ",
+      {
+        "row": 6,
+        "column": 63
+      },
+      "\r\n BEGIN "
+    ]
+  },
+  "edit-recall": {
+    "title": "Recall while editing",
+    "group": "Editing keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT><RECALL>",
+    "output": [
+      "!0001 EDIT",
+      "",
+      "!0014 RECALL"
+    ]
+  },
+  "edit-format": {
+    "title": "Reconstruct FORMAT punctuation and letters",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\n1FORMAT((I3),2HXY,1X,I4/F6.2,E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "1 FORMAT((I3),2HXY,1X,I4/F6.2,E14.6)",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-if": {
+    "title": "Restore the commas in arithmetic IF",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\nA=1.\nIF(A)2,2,2\n2A=3.\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "A=1.",
+      " IF (A)2,2,2",
+      "2A=3."
+    ]
+  },
+  "edit-sine": {
+    "title": "Restore a built-in function",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\nA=SIN(0.)\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "A=SIN(0.)",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-dimension": {
+    "title": "Restore a dimension and a subscript",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\nDIMENSION X(2)\nX(1)=1.\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      " DIMENSION  X(2)",
+      "X(1)=1.",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-comment": {
+    "title": "Preserve COMMENT text",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nREAL A;COMMENT A;A:=1\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; COMMENT  A;A:=1",
+      " END $$"
+    ]
+  },
+  "edit-array": {
+    "title": "Restore an array subscript",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nARRAY X[1:2];X[1]:=1\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " ARRAY  X[1:2];X[1]:=1",
+      " END $$"
+    ]
+  },
+  "edit-switch": {
+    "title": "Restore a switch subscript",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nREAL A;SWITCH S:=L;GO TO S[1];L:A:=2\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; SWITCH  S:=L; GO TO  S[1];L:A:=2",
+      " END $$"
+    ]
+  },
+  "edit-procedure": {
+    "title": "Restore a procedure call",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nREAL A;PROCEDURE P;A:=1;P\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; PROCEDURE  P;A:=1;P",
+      " END $$"
+    ]
+  },
+  "edit-function": {
+    "title": "Restore a function call",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=2;A:=F\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; REAL   PROCEDURE  F;F:=2;A:=F",
+      " END $$"
+    ]
+  },
+  "edit-label": {
+    "title": "Separate a one-digit label from A",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\n2A=1.\nIF(A>2.)GO TO2\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "2A=1.",
+      " IF (A>2.) GO TO 2",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-label-pair": {
+    "title": "Separate a two-digit label from A",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\n23A=1.\nIF(A>2.)GO TO23\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "23A=1.",
+      " IF (A>2.) GO TO 23",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-copy": {
+    "title": "Copy a program across a page boundary",
+    "group": "Rebuilding the listing",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2];PROCEDURE P(T);ARRAY T;A:=T[1];\nX[1]:=3;P(X);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT>",
+    "output": [
+      "!0001 EDIT"
+    ]
+  },
+  "format-slash": {
+    "title": "Close FORMAT after a slash",
+    "group": "Rebuilding the listing",
+    "source": "PROGRAM\n1FORMAT(/)",
+    "partial": true,
+    "output": [
+      "!4075 ERROR  )"
+    ]
   }
 }

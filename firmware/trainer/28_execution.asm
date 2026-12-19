@@ -6,6 +6,7 @@
 .org $2800
 
 ; observed · Read two consecutive bytes via the low selector into the high selector pair
+; Contract · ACC.H selects the destination pair, ACC.L the indirect source pointer. Fetch the high byte then increment the pointer for the low byte. Return its direct low-cell offset in ACC. A0–A2 and the indirect access cells are scratch. The two wrappers choose whether to undo or complete the advance.
 load_pair_indirect:
     CALL split_pair_offsets   ; 2800 ПВ
     ADD A0                    ; 2802 +А
@@ -51,21 +52,26 @@ store_pair_indirect:
     RET                       ; 282F ВВ
 
 ; Observed from $28D1. See cold-editor-3.
-read_nibble_translation:
-    ADDI $34                  ; 2830 +С
+; Entry · ACC = 0–31. Return the encoded record length from $2834 + ACC. Only $27EA uses the upper half. TABLE reads the ROM page containing $2832, independent of the current RAM page. RET preserves the length.
+read_record_length:
+    ADDI lo(execution_record_lengths) ; 2830 +С
     TABLE                     ; 2832 ТАБ
     RET                       ; 2833 ВВ
-    .byte $02, $02            ; 2834 unclassified
-    .byte $04                 ; 2836 lookup via $2832
-    .byte $04                 ; 2837 unclassified
-    .byte $04, $04, $04       ; 2838 unclassified
-    .byte $04                 ; 283B lookup via $2832
-    .byte $04, $04, $03       ; 283C unclassified
-    .byte $03                 ; 283F lookup via $2832
-    .byte $01                 ; 2840 lookup via $2832
-    .byte $01, $03, $04, $02, $01, $02, $01 ; 2841 unclassified
-    .byte $02, $03, $03, $02, $02, $03, $01, $05 ; 2848 unclassified
-    .byte $05, $01, $01, $01  ; 2850 unclassified
+
+; One length byte per record code. $28D1 indexes the first sixteen
+; entries with BF & 15. $27EA uses byte(BF + $50) for $C0 through $CF.
+; The length includes the code. No sentinel. See trainer-editor.md.
+execution_record_lengths:
+    .byte 2, 2, 4, 4          ; 2834 $80–83 · call, built-in, scalar, dimension paths
+    .byte 4, 4, 4, 4          ; 2838 $84–87 · function, procedure, switch, label
+    .byte 4, 4, 3, 3          ; 283C $88–8B · $88 and $89 not yet selected in EDIT
+    .byte 1, 1, 3, 4          ; 2840 $8C–8F · $8E in COMMENT, $8F not yet selected
+
+listing_record_lengths:
+    .byte 2, 1, 2, 1          ; 2844 $C0–C3 · ( ) * / · $C2 from static index only
+    .byte 2, 3, 3, 2          ; 2848 $C4–C7 · . E F X
+    .byte 2, 3, 1, 5          ; 284C $C8–CB · H I and two opening brackets
+    .byte 5, 1, 1, 1          ; 2850 $CC–CF · four opening parentheses, $CF static only
 
 ; Contract · With ACC zero add seven times the unsigned pair at $7E:$7F to pointer eight. A1:A2 and A3:A4 are scratch. The result wraps at 16 bits and the final low-byte store leaves ACC zero.
 advance_seven_byte_records:
@@ -82,26 +88,31 @@ advance_seven_byte_records:
     RET                       ; 2864 ВВ
 
 ; Observed from $27FB. See key-tran.
-initialize_pointer_ten:
+; Entry · Pointer seven is the sought record address. Search four-byte rows at $0E00 up to pointer three. Ten advances past the address as eight receives it. W1 set at $2879 selects the matching spelling. Otherwise skip its two-byte address and test for the end again.
+find_reference_spelling:
     ADDI $0E                  ; 2865 +С
     ST [pointer_10_high]      ; 2867 ↑Я
     ST [pointer_10_low]       ; 2869 ↑Я
-    ADDI $A3                  ; 286B +С
+
+.next_record:
+    ADDI (10 << 4) | 3        ; 286B +С
     CALL compare_pointer_equality ; 286D ПВ
-    BW1 unobserved_pointer_match ; 286F УП1
-    ADDI $8A                  ; 2871 +С
+    BW1 remember_new_reference ; 286F УП1
+    ADDI (8 << 4) | 10        ; 2871 +С
     CALL advance_indirect_pointer ; 2873 ПВ
-    ADDI $78                  ; 2875 +С
+    ADDI (7 << 4) | 8         ; 2875 +С
     CALL compare_pointer_equality ; 2877 ПВ
-    BW1 fetch_indirect_workspace_field ; 2879 УП1
-    .byte $23, $A2            ; 287B unclassified
-    .byte $00, $38, $2F, $6B  ; 287D unclassified
+    BW1 load_reference_spelling ; 2879 УП1
+    ADDI (10 << 4) | 2        ; 287B +С · edit-label
+    CALL advance_pointer_by_digit ; 287D ПВ
+    JMP .next_record          ; 287F БП
 
-; Branch destination only. No observed entry.
-unobserved_pointer_match:
-    .byte $07, $0D            ; 2881 unclassified
+; Entry · Pointer ten reached the end without a matching address. Register the current reference and the spelling just written, then consume the two-byte reference. This path does not copy another spelling.
+remember_new_reference:
+    CALL remember_record_spelling ; 2881 ПВ · edit-if
 
-skip_pair_before_translation:
+; Entry · Advance pointer two by two regardless of the copied spelling length. Clear ACC through B0 for the single-slot dispatch back to $2798. Both missing and matched references share this exit.
+consume_listing_reference:
     CALL advance_pointer_two_twice ; 2883 ПВ
     ST B0                     ; 2885 ↑В
 
@@ -109,67 +120,78 @@ route_workspace_scan:
     DISPATCH $27              ; 2886 ПК
     .byte lo(initialize_workspace_scan.repeat) ; 2888 dispatch offset from $2886
 
-fetch_indirect_workspace_field:
-    ADDI $4A                  ; 2889 +С
+; Entry · Pointer ten is just past the matching record address. Read its spelling address into four. Clear B4 and B5 to distinguish the first character and a numeric label. Append characters through pointer nine.
+load_reference_spelling:
+    ADDI (4 << 4) | 10        ; 2889 +С
     CALL advance_indirect_pointer ; 288B ПВ
-    ST B4                     ; 288D ↑В
-    ST B5                     ; 288E ↑В
+    ST copied_character       ; 288D ↑В
+    ST numeric_label          ; 288E ↑В
 
-classify_field_character:
+; Entry · Read the next spelling byte through four into BF. On W2 clear discard the delimiter and finish the reference. Otherwise classify the accepted byte again at $2899 to separate digits from letters.
+scan_spelling_forwards:
     CALL load_bf_from_pointer_four ; 288F ПВ
     ST B0                     ; 2891 ↑В
-    ADD BF                    ; 2892 +В
+    ADD listing_code          ; 2892 +В
     CALL classify_letter_or_digit ; 2893 ПВ
-    BW2 check_field_digit     ; 2895 УП2
-    JMP skip_pair_before_translation ; 2897 БП
+    BW2 copy_reference_character ; 2895 УП2
+    JMP consume_listing_reference ; 2897 БП
 
-check_field_digit:
-    ADD BF                    ; 2899 +В
+; Entry · A letter ends a digit-led reference without being copied. All other accepted characters set copied_character, write BF at pointer nine and increment nine and four. In edit-label-pair this stops after 23 in 23A.
+copy_reference_character:
+    ADD listing_code          ; 2899 +В
     CALL decode_digit         ; 289A ПВ
-    BW2 unobserved_field_exit ; 289C УП2
-    ADD B5                    ; 289E +В
+    BW2 copy_reference_digit  ; 289C УП2
+    ADD numeric_label         ; 289E +В
     SUBK 1                    ; 289F −К
-    BW1 skip_pair_before_translation ; 28A0 УП1
+    BW1 consume_listing_reference ; 28A0 УП1
+
+.copy_character:
     ADDK 1                    ; 28A2 +К
-    ST B4                     ; 28A3 ↑В
-    ADD BF                    ; 28A4 +В
+    ST copied_character       ; 28A3 ↑В
+    ADD listing_code          ; 28A4 +В
     ST B0                     ; 28A5 ↑В
     ADDI $78                  ; 28A6 +С
     CALL write_pointed_byte   ; 28A8 ПВ
     ADDI $79                  ; 28AA +С
     CALL increment_pointer    ; 28AC ПВ
     CALL advance_pointer_four ; 28AE ПВ
-    JMP classify_field_character ; 28B0 БП
+    JMP scan_spelling_forwards ; 28B0 БП
 
-; Branch destination only. No observed entry.
-unobserved_field_exit:
-    .byte $84, $68, $2D       ; 28B2 unclassified
-    .byte $A2, $6C, $C5, $2F, $A2 ; 28B5 unclassified
+; Entry · W2 from decode_digit identifies $30–39. Only an initial digit sets numeric_label. Further digits, including those in a name, keep the first character’s classification.
+copy_reference_digit:
+    ADD copied_character      ; 28B2 +В · edit-label-pair
+    SUBK 1                    ; 28B3 −К
+    BW1 copy_reference_character.copy_character ; 28B4 УП1
+    ADDK 1                    ; 28B6 +К
+    ST numeric_label          ; 28B7 ↑В
+    JMP copy_reference_character.copy_character ; 28B8 БП
 
 ; Observed from $27FB. See cold-editor-3.
-check_field_upper_bound:
+; Entry · For a class-eight code in A0, register a spelling for $81–89 or $8F. The explicit $8F arm has no retained example. $80 and $8A–8E only skip the record. BF retains the code for the length lookup.
+select_named_record:
     ADD A0                    ; 28BA +А
     XORI $8F                  ; 28BB ДС
-    BW1 adjust_field_by_stack ; 28BD УП1
+    BW1 index_record_name     ; 28BD УП1
     ADDI $89                  ; 28BF +С
     SUB A0                    ; 28C1 −А
-    BW2 check_field_lower_bound ; 28C2 УП2
-    JMP translate_field_nibble ; 28C4 БП
+    BW2 exclude_plain_call    ; 28C2 УП2
+    JMP skip_execution_record ; 28C4 БП
 
-check_field_lower_bound:
+exclude_plain_call:
     ADD A0                    ; 28C6 +А
     XORI $80                  ; 28C7 ДС
-    BW1 translate_field_nibble ; 28C9 УП1
+    BW1 skip_execution_record ; 28C9 УП1
 
-adjust_field_by_stack:
-    CALL subtract_saved_stack_position ; 28CB ПВ
+index_record_name:
+    CALL remember_record_spelling ; 28CB ПВ
 
-translate_field_nibble:
+; Entry · Clear ACC through B0. Index the lower sixteen lengths with BF.low, advance pointer two by the result and dispatch to $2798. No output byte is produced.
+skip_execution_record:
     ST B0                     ; 28CD ↑В
-    ADD BF                    ; 28CE +В
+    ADD listing_code          ; 28CE +В
     ANDI $0F                  ; 28CF ∧
-    CALL read_nibble_translation ; 28D1 ПВ
-    ADDI $20                  ; 28D3 +С
+    CALL read_record_length   ; 28D1 ПВ
+    ADDI (2 << 4)             ; 28D3 +С
     CALL advance_pointer_by_digit ; 28D5 ПВ
     JMP route_workspace_scan  ; 28D7 БП
 
@@ -318,6 +340,7 @@ rewind_indirect_pointer:
     RET                       ; 2968 ВВ
 
 ; observed · Advance past both bytes of the pair
+; Contract · The pair read at $2800 advances its source by one. Use the returned cell offset to advance once more, carrying into the high byte if needed. The EDIT map scan thus consumes exactly two bytes. Return zero.
 advance_indirect_pointer:
     CALL load_pair_indirect   ; 2969 ПВ
     CALL increment_pointer    ; 296B ПВ
@@ -342,16 +365,19 @@ load_08_into_b0:
     RET                       ; 297C ВВ
 
 ; Observed from $295B. See f-debug-array.
+; Entry · Take the low nibble of ACC. Return the source character at $2983 + index. No RAM writes. Used both to render during execution and to reconstruct text in EDIT.
 lookup_listing_character:
     ANDI $0F                  ; 297D ∧
-    ADDI $83                  ; 297F +С
+    ADDI lo(listing_characters) ; 297F +С
     TABLE                     ; 2981 ТАБ
     RET                       ; 2982 ВВ
-    .byte $28, $29            ; 2983 unclassified
-    .byte $2A, $2F, $2E, $45, $46, $58, $48, $49 ; 2985 unclassified
-    .byte $5B, $5B            ; 298D unclassified
-    .byte $28, $28            ; 298F lookup via $2981
-    .byte $28, $28            ; 2991 unclassified
+
+; Both EDIT and the execution listing use this exact 16-character map.
+; ANDI $0F bounds the index. The two unobserved slots are $C2 and $CF.
+listing_characters:
+    .iskra7 "()*/.EFXHI"      ; 2983 $C0–C9
+    .iskra7 "[["              ; 298D $CA–CB
+    .iskra7 "(((("            ; 298F $CC–CF
 
 ; Observed from $293F. See a-debug.
 normalize_listing_quote:

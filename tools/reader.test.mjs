@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decode, describe, next, replay } from "./reader.mjs";
+import { checkEditor } from "./editor-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);
@@ -85,4 +86,27 @@ test("S108 interrupts only after the idle loop and preserves the previous succes
   assert.throws(() => replay(steps, code, rom), /entry state/);
   steps[5][1] = 0x100;
   assert.throws(() => run(6), /exit state/);
+});
+
+test("EDIT uses the full record length and only the low nibble for text", () => {
+  const ram = new Uint8Array(4096);
+  const steps = [[0x2830, 0x2832, 0, 28], [0x2832, 0x2833, 4, 80, 5, 0, 0, 0x2850, 5]];
+  const verify = () => checkEditor(steps, 0, ram, assert.ok);
+  verify();
+  // $CC and $CD both emit '(' but only the first consumes five bytes.
+  steps[1][8] = 1;
+  assert.throws(verify, assert.AssertionError);
+  steps[0][3]++;
+  steps[1][7]++;
+  verify();
+  steps[0][0] = 0x297d;
+  steps.splice(1, 0, [0x297f]);
+  steps[2][7] = 0x2990;
+  steps[2][8] = 40;
+  steps[0][3] = 0xcd;
+  verify();
+  steps[0][3] = 0xcc;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][7]--;
+  verify();
 });

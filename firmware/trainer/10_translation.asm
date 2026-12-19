@@ -7,7 +7,8 @@
 
 ; Observed from $0FF7. See cold-recall.
 ; RECALL copies $88:$89 into $84:$85 without moving the source.
-restore_editor_pointer:
+; Entry · ACC zero. Copy the high and low bytes at $88:$89 into $84:$85. Preserve the saved pair, page and bank. Return zero with flags from adding pointer_17_low to zero.
+restore_line_start:
     ADD [pointer_17_high]     ; 1000 +Я
     ST [pointer_15_high]      ; 1002 ↑Я
     ADD [pointer_17_low]      ; 1004 +Я
@@ -15,6 +16,7 @@ restore_editor_pointer:
     RET                       ; 1008 ВВ
 
 ; observed · Add $F4 to BF and use the result as dispatch index
+; Contract · On entry ACC is zero. Subtract twelve from the translated key in BF modulo 256. Index zero selects DELETE, one and two derive a mode from BF, three selects DISPLAY. The last two observed slots share a state test.
 dispatch_key_offset:
     ADD BF                    ; 1009 +В
     ADDI $F4                  ; 100A +С
@@ -54,6 +56,7 @@ resume_console_dispatch:
     .byte lo(resume_console_poll) ; 101F dispatch offset from $101D
 
 ; Observed from $100C. See cold-editor-1.
+; Entry · DELETE rejects a low state nibble of at least two with 0026. Test the $88:$89 boundary against $84:$85 before retreating. Error 0024 prevents reading through an equal boundary. See delete-empty for the older saved address that permits a wrap.
 check_edit_state:
     ADD [interpreter_state]   ; 1020 +Я
     SUBK 2                    ; 1022 −К
@@ -71,55 +74,65 @@ check_edit_state:
     XORI $00                  ; 1034 ДС
     BW1 report_editor_code_24 ; 1036 УП1
 
+; Entry · Decrement pointer fifteen in П9 and read through it into BF. XOR $21 sets W1 for a newline. Otherwise test the whole output column. At zero, borrow one row and start at column 64 before measuring the character.
 retreat_and_read_editor_byte:
     ADDI $85                  ; 1038 +С
     BANK                      ; 103A УСП
     CALL decrement_pointer    ; 103B ПВ
     ADDI $84                  ; 103D +С
     CALL fetch_across_banks   ; 103F ПВ
-    ST BF                     ; 1041 ↑В
-    ADD BF                    ; 1042 +В
-    XORI $21                  ; 1043 ДС
-    BW1 unobserved_position_adjustment ; 1045 УП1
+    ST listing_code           ; 1041 ↑В
+    ADD listing_code          ; 1042 +В
+    XORI source_newline       ; 1043 ДС
+    BW1 undo_source_newline   ; 1045 УП1
     ADD [output_column]       ; 1047 +Я
     SUBK 1                    ; 1049 −К
     BW2 compute_erasure_width ; 104A УП2
-    ADDI $40                  ; 104C +С
+    ADDI display_columns      ; 104C +С
     ST [output_column]        ; 104E ↑Я
     ADD [output_row]          ; 1050 +Я
     SUBK.ST 1                 ; 1052 −К↑
 
+; Entry · BF holds one source byte. Below $D0 blank a single column. At or above $D0 use the dictionary length. Both paths set B6 without consuming another byte.
 compute_erasure_width:
-    ADD BF                    ; 1053 +В
-    ADDI $30                  ; 1054 +С
-    BW2 unobserved_width_carry ; 1056 УП2
+    ADD listing_code          ; 1053 +В
+    ADDI token_width_bias     ; 1054 +С
+    BW2 measure_deleted_token ; 1056 УП2
     ADDK 1                    ; 1058 +К
-    ST B6                     ; 1059 ↑В
+    ST columns_to_blank       ; 1059 ↑В
     JMP retreat_output_column ; 105A БП
 
-; Branch destination only. No observed entry.
-unobserved_width_carry:
-    .byte $8F, $0B, $6F, $C6  ; 105C unclassified
+; Entry · The full carry of BF + $30 means BF ≥ $D0. Look up the spelling length. Token $DD for := reads two at $0B92. ST clears ACC before subtraction.
+measure_deleted_token:
+    ADD listing_code          ; 105C +В · delete-assign
+    CALL read_token_length    ; 105D ПВ
+    ST columns_to_blank       ; 105F ↑В
 
+; Entry · Subtract B6 from the column modulo 256, move the CRT there and leave B6 intact for the space loop. The row adjustment, if any, has already happened.
 retreat_output_column:
     ADD [output_column]       ; 1060 +Я
-    SUB B6                    ; 1062 −В
+    SUB columns_to_blank      ; 1062 −В
     ST [output_column]        ; 1063 ↑Я
     CALL restore_crt_position ; 1065 ПВ
 
+; Entry · With ACC zero, SUB B6 gives zero only when all spaces have been sent. The CRT advances for each $20. The saved coordinates stay fixed so $1079 can reposition the cursor.
 erase_columns:
-    SUB B6                    ; 1067 −В
+    SUB columns_to_blank      ; 1067 −В
     BW1 finish_column_erasure ; 1068 УП1
     ADDI $20                  ; 106A +С
     CALL select_crt           ; 106C ПВ
-    ADD B6                    ; 106E +В
+    ADD columns_to_blank      ; 106E +В
     SUBK.ST 1                 ; 106F −К↑
     JMP erase_columns         ; 1070 БП
 
-; Branch destination only. No observed entry.
-unobserved_position_adjustment:
-    .byte $24, $54, $25, $53, $24, $55, $58 ; 1072 unclassified
+; Entry · The source newline occupies no printable cells. Recover the previous column and decrement the row modulo 256. In delete-break the cursor moves from (8,0) to (7,8).
+undo_source_newline:
+    ADD [saved_column]        ; 1072 +Я · delete-break
+    ST [output_column]        ; 1074 ↑Я
+    ADD [output_row]          ; 1076 +Я
+    SUBK.ST 1                 ; 1078 −К↑
 
+; Entry · Restore the cursor. The printer path can add a newline, !D and a newline. With a nonzero low state nibble retreat pointer two in П9. Otherwise rebuild the workspace before updating the editor boundaries.
 finish_column_erasure:
     CALL restore_crt_position ; 1079 ПВ
     CALL print_newline        ; 107B ПВ
@@ -132,7 +145,7 @@ finish_column_erasure:
     SUBK 1                    ; 1089 −К
     BW1 retreat_before_edit   ; 108A УП1
     BANK                      ; 108C УСП
-    CALL compare_state_one    ; 108D ПВ
+    CALL relocate_edit_buffer ; 108D ПВ
     JMP copy_editor_pointers  ; 108F БП
 
 retreat_before_edit:
@@ -184,6 +197,7 @@ decode_console_mode:
     ST [console_mode]         ; 10C9 ↑Я
 
 ; observed · Dispatch using the byte at $31
+; Contract · ACC zero. States zero and one test pointer_flag and the end address. State two resumes input directly. State three reports 0031. DISPATCH clears ACC on all four exits.
 dispatch_console_state:
     ADD [interpreter_state]   ; 10CB +Я
     DISPATCH $10              ; 10CD ПК
@@ -193,6 +207,7 @@ dispatch_console_state:
     .byte lo(report_editor_code_31) ; 10D2 dispatch offset from $10CD
 
 ; Observed from $10CD. See cold-editor-2.
+; Entry · Reject a nonzero low pointer_flag nibble with 0025. П9 compares pointers two and fourteen. W1 set here means the end has already been reached, so report 0023. Otherwise continue with input.
 require_pointer_flag:
     ADD [pointer_flag]        ; 10D3 +Я
     SUBK 1                    ; 10D5 −К
@@ -202,10 +217,12 @@ require_pointer_flag:
     CALL compare_pointer_equality ; 10DB ПВ
     BW1 report_editor_code_23 ; 10DD УП1
 
+; Contract · Enter with ACC zero and dispatch back through $0F18. LINE and DISPLAY can now fetch stored source via $25AD.
 route_keyboard_input:
     DISPATCH $0F              ; 10DF ПК
     .byte lo(route_keyboard_state) ; 10E1 dispatch offset
 
+; Contract · DISPLAY sets mode three. Row fifteen and a clear low printer_echo nibble send control three through the console before state dispatch. Other rows bypass that test.
 set_console_mode_three:
     ADDK 3                    ; 10E2 +К
     ST [console_mode]         ; 10E3 ↑Я
@@ -1440,7 +1457,7 @@ return_to_caller:
 ; Dispatch $15F2 index $00
 dispatch_workspace_comparison:
     DISPATCH $25              ; 15FA ПК
-    .byte lo(test_console_mode_one) ; 15FC dispatch offset
+    .byte lo(select_stored_input) ; 15FC dispatch offset
 
 ; Dispatch $15F2 index $02
 dispatch_pointer_comparison:

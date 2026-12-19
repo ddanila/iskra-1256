@@ -204,6 +204,7 @@ emit_encoded_character:
     ADD B6                    ; 0CBD +В
     CALL output_control_or_character ; 0CBE ПВ
 
+; Contract · After a character or token, mode one ends immediately. LINE ends at column zero. DISPLAY ends at row fifteen unless printer_echo is positive. Other modes return unchanged. All exits leave ACC zero.
 check_console_mode:
     ADD [console_mode]        ; 0CC0 +Я
     XORI $01                  ; 0CC2 ДС
@@ -237,6 +238,7 @@ expand_console_token:
     ADD B6                    ; 0CE6 +В
 
 ; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
+; Contract · The token in ACC selects its width in B7 and offset in B8. Add width to column, then $BF. Full carry on that second add means at least 65 columns. Wrap before emitting the token and check LINE in П10 $0D1D.
 prepare_token_output:
     CALL read_token_length    ; 0CE7 ПВ
     ST token_remaining        ; 0CE9 ↑В
@@ -252,7 +254,7 @@ prepare_token_output:
 .wrap_before_token:
     CALL emit_newline         ; 0CF7 ПВ
     DISPATCH $0D              ; 0CF9 ПК
-    .byte lo(check_console_mode_two) ; 0CFB dispatch offset from $0CF9
+    .byte lo(stop_line_after_wrap) ; 0CFB dispatch offset from $0CF9
 
 newline_and_check_mode:
     CALL emit_newline         ; 0CFC ПВ

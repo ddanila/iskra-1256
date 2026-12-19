@@ -439,7 +439,8 @@ read_translation_table_4:
     .byte $9E                 ; 1BBA lookup via $1BDD
     grammar_action $01        ; 1BBB descriptor · common-scalar
     grammar_call $06          ; 1BBC lookup
-    .byte $66, $82            ; 1BBD lookup
+    .byte $66                 ; 1BBD lookup
+    grammar_action $02        ; 1BBE descriptor · edit-format
     grammar_argument_depth $06 ; 1BBF lookup via $1BDD
     .byte $09                 ; 1BC0 lookup via $1BDD
     grammar_call $08          ; 1BC1 lookup via $1BDD

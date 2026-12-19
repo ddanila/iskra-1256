@@ -5,6 +5,7 @@
 ; Focus · Character fetch · Track a console byte into the editor.
 .org $0D00
 
+; Contract · With the token offset and remaining length set, fetch one byte into B6. For nonzero expression mode turn apostrophe into space. Emit it, advance the offset and count down. A zero count dispatches to check_console_mode at $0CC0.
 fetch_console_character:
     CALL read_token_character ; 0D00 ПВ
     ST B6                     ; 0D02 ↑В
@@ -29,14 +30,15 @@ fetch_console_character:
     .byte lo(check_console_mode) ; 0D1C dispatch offset
 
 ; Observed from $0CF9. See a-gcd.
-check_console_mode_two:
+; Entry · After the wrap path from $0CF9, stop LINE by clearing mode two before emitting the token. Other modes keep their setting. Both enter $0D00 with ACC zero.
+stop_line_after_wrap:
     ADD [console_mode]        ; 0D1D +Я
     XORI $02                  ; 0D1F ДС
     BNW1 fetch_console_character ; 0D21 УП0
-    .byte $25, $60            ; 0D23 unclassified
-    .byte $2F, $00            ; 0D25 unclassified
+    ST [console_mode]         ; 0D23 ↑Я · delete-empty
+    JMP fetch_console_character ; 0D25 БП
 
-; inferred · Send control 1, then advance by output_row line feeds and output_column tabs.
+; Contract · ACC zero. Write SOH to the CRT, then output_row line feeds and output_column tabs. SUB B5 tests zero with W2 since only 0 − 0 has no borrow. Preserve both coordinates. B5 ends at zero, ACC zero and W2 set.
 restore_crt_position:
     ADDK 1                    ; 0D27 +К
     CALL select_crt           ; 0D28 ПВ
@@ -338,6 +340,9 @@ select_console_token_16:
 ; $0D (octal 15), selecting PAUSE through $0D89. BUST enters one byte earlier.
 report_poll_status:
     ADDK 1                    ; 0F1C +К
+
+; Entry · From $0FFD, ACC zero gains 2 + 2 + 8. The sum $0C selects octal 0014 RECALL on the CRT. Fallthrough from $0F1C adds one more for PAUSE.
+announce_recall:
     ADDK 2                    ; 0F1D +К
 
 select_console_token_12:
@@ -420,14 +425,14 @@ compare_0b_with_bf:
     .byte lo(enable_printer_echo) ; 0F78 dispatch offset from $0F6E
     .byte lo(set_echo_after_token) ; 0F79 dispatch offset from $0F6E
     .byte lo(check_state_for_command) ; 0F7A dispatch offset from $0F6E
-    .byte lo(check_initial_console_state) ; 0F7B dispatch offset from $0F6E
+    .byte lo(recall_editor_position) ; 0F7B dispatch offset from $0F6E
 
 ; Observed from $0F6E. See cold-editor-3.
 select_next_console_token:
     ADDK 1                    ; 0F7C +К
     CALL select_diagnostic_token ; 0F7D ПВ
     DISPATCH $22              ; 0F7F ПК
-    .byte lo(check_before_state_change) ; 0F81 dispatch offset from $0F7F
+    .byte lo(enter_source_editor) ; 0F81 dispatch offset from $0F7F
 
 ; Observed from $22FD. See cold-editor-3.
 set_mode_and_reset_pointers:
@@ -445,7 +450,7 @@ select_console_token_pair:
 
 compare_state_and_copy_pointer:
     BANK                      ; 0F8E УСП
-    CALL compare_state_one    ; 0F8F ПВ
+    CALL relocate_edit_buffer ; 0F8F ПВ
     ADDI $2F                  ; 0F91 +С
     BANK                      ; 0F93 УСП
     CALL copy_pointer         ; 0F94 ПВ
@@ -515,21 +520,30 @@ check_state_for_command:
     .byte $00, $00, $00       ; 0FD9 unclassified
 
 ; Observed from $0F6E. See cold-recall.
-check_initial_console_state:
+; Entry · RECALL in state one restores pointer seventeen into fifteen, then copies fifteen to two in П9. Clear pointer_flag and report 0014. Other states use $0FEB, where SUBK 1 tests the low nibble before the alternate recall path.
+recall_editor_position:
     ADD [interpreter_state]   ; 0FDC +Я
     XORI $01                  ; 0FDE ДС
-    BNW1 reject_initial_state ; 0FE0 УП0
-    .byte $10, $00, $23, $F2, $31, $00, $A2 ; 0FE2 unclassified
-    .byte $2F, $FB            ; 0FE9 unclassified
+    BNW1 recall_outside_editor ; 0FE0 УП0
+    CALL restore_line_start   ; 0FE2 ПВ · edit-recall
+    ADDI (15 << 4) | 2        ; 0FE4 +С
+    BANK                      ; 0FE6 УСП
+    CALL copy_pointer         ; 0FE7 ПВ
+    JMP reset_recall_flag     ; 0FE9 БП
 
-reject_initial_state:
+recall_outside_editor:
     ADD [interpreter_state]   ; 0FEB +Я
     SUBK 1                    ; 0FED −К
     BW1 report_console_code_27 ; 0FEE УП1
     ADDI $0C                  ; 0FF0 +С
     CALL select_diagnostic_token ; 0FF2 ПВ
     BANK                      ; 0FF4 УСП
-    CALL compare_state_one    ; 0FF5 ПВ
-    CALL restore_editor_pointer ; 0FF7 ПВ
+    CALL relocate_edit_buffer ; 0FF5 ПВ
+    CALL restore_line_start   ; 0FF7 ПВ
     JMP route_workspace_command ; 0FF9 БП
-    .byte $25, $5E, $2F, $1D, $38 ; 0FFB unclassified
+
+; Entry · The copy in П9 returns zero. Allow the next display request to compare pointers two and fourteen at $10DB.
+reset_recall_flag:
+    ST [pointer_flag]         ; 0FFB ↑Я
+    JMP announce_recall       ; 0FFD БП
+    .byte $38                 ; 0FFF unclassified

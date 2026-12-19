@@ -105,7 +105,18 @@ def validate(run, output, path):
         CONVERSIONS[name][1]
     ):
         raise ValueError(f"{name} conversion changed")
-    if name in TRAINER:
+    if name in TRAINER and "cursorOutput" in TRAINER[name]:
+        # DELETE overwrites cells. Check every SOH, LF, tab and space here.
+        # The browser checks the remaining visible text in output separately.
+        expected = "\r\n" + "".join(
+            item
+            if isinstance(item, str)
+            else "<01>" + "\n" * item["row"] + "\t" * item["column"]
+            for item in TRAINER[name]["cursorOutput"]
+        )
+        if not display(output).endswith(expected):
+            raise ValueError(f"{name} cursor sequence changed")
+    elif name in TRAINER:
         expected = "\r\n" + "\r\n".join(TRAINER[name]["output"])
         text = display(output).rstrip()
         # The editor repositions its cursor with SOH, LF and tabs on entry errors.
