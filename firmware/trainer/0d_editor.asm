@@ -290,7 +290,11 @@ initialize_stack_page:
 
 ; Focus · Console poll · Follow the retry path back to the device.
 .org $0F00
-    .byte $16, $00, $2F, $0E, $00, $00, $6D ; 0F00 unclassified
+; Entry · S108 reaches this path through $0100. Clear the display and consume one key into B0. With ACC zero, bypass cold initialization and clear console_mode. See reset-read and reset-rerun.
+resume_after_reset:
+    CALL boot_keyboard_exchange ; 0F00 ПВ · reset-rerun
+    JMP resume_console_poll   ; 0F02 БП · reset-rerun
+    .byte $00, $00, $6D       ; 0F04 unclassified
 
 ; Observed from $0F54. See a-editor-1.
 ; The three direct entries below produce 0032, 0030 and 0027 in octal.
@@ -309,10 +313,12 @@ report_poll_error:
     ADDI poll_diagnostic_base ; 0F0A +С
     CALL report_diagnostic    ; 0F0C ПВ
 
+; Entry · Store ACC at $60 and enter the poll with ACC zero. Reset and the error return both supply zero. The RUN path can later change this mode.
 resume_console_poll:
     ST [console_mode]         ; 0F0E ↑Я
 
 ; observed · Trainer five-instruction polling loop
+; Contract · ACC zero. POLL sets W2 from the keyboard request. A request enters $0F25. Otherwise subtract one from console_mode. Only a low digit of zero borrows and repeats. Nonzero enters $0F18 with ACC cleared by the branch. A stable idle round costs five retirements.
 keyboard_poll:
     POLL                      ; 0F10 Опрос
     BW2 key_ready             ; 0F11 УП2

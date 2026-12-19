@@ -460,7 +460,7 @@ pop_pair_with_68:
     RET                       ; 29E1 ВВ
 
 ; Contract · Advance the pointer whose low byte is at $71 by two.
-add_low_digit_with_52:
+write_record_address:
     ADDI $52                  ; 29E2 +С
     CALL advance_pointer_by_digit ; 29E4 ПВ
     ADDI $85                  ; 29E6 +С
@@ -515,14 +515,14 @@ read_expression_mode_into_b6:
     .byte lo(retreat_workspace_pointer) ; 2A12 dispatch offset
     .byte lo(test_workspace_ready) ; 2A13 dispatch offset
     .byte lo(reset_workspace_selector) ; 2A14 dispatch offset
-    .byte lo(increment_unless_wrapped) ; 2A15 dispatch offset
+    .byte lo(count_selector_or_report) ; 2A15 dispatch offset
     .byte lo(pop_pair_with_76) ; 2A16 dispatch offset
     .byte lo(push_byte_with_selector_count) ; 2A17 dispatch offset
     .byte lo(restore_selector_count) ; 2A18 dispatch offset
     .byte lo(select_next_token_action) ; 2A19 dispatch offset
     .byte lo(select_append_be_and_pair) ; 2A1A dispatch offset
     .byte lo(select_reset_workspace) ; 2A1B dispatch offset
-    .byte lo(route_by_current_token) ; 2A1C dispatch offset
+    .byte lo(dispatch_dimension_action) ; 2A1C dispatch offset
     .byte lo(resume_record_dispatch) ; 2A1D dispatch offset
     .byte lo(decrement_pointer_with_79) ; 2A1E dispatch offset
     .byte lo(test_doubled_count_for_fourteen) ; 2A1F dispatch offset
@@ -1068,7 +1068,8 @@ reset_workspace_selector:
     JMP route_workspace_after_append ; 2C72 БП
 
 ; Dispatch $2A07 index $0C
-increment_unless_wrapped:
+; Contract · With ACC zero, test the low carry of selector_count + 1 before writing $4E. At $0F report the current grammar position without changing the count. Otherwise reload and increment the byte. Both routes rejoin $2C16. In heading-sixteen the closing parenthesis produces 1070.
+count_selector_or_report:
     ADD [selector_count]      ; 2C74 +Я
     ADDK 1                    ; 2C76 +К
     BW1 .report               ; 2C77 УП1
@@ -1077,8 +1078,8 @@ increment_unless_wrapped:
     JMP route_workspace_after_append ; 2C7C БП
 
 .report:
-    CALL report_pointer_across_banks ; 2C7E ПВ ?
-    JMP route_workspace_after_append ; 2C80 БП ?
+    CALL report_pointer_across_banks ; 2C7E ПВ · heading-sixteen
+    JMP route_workspace_after_append ; 2C80 БП · heading-sixteen
 
 ; Contract · Restore the pair at $76 before rewinding execution pointers.
 pop_pair_with_76:
@@ -1112,23 +1113,35 @@ restore_selector_count:
     JMP route_workspace_after_append ; 2CA3 БП
 
 ; Dispatch $2A07 index $13
-route_by_current_token:
+; Contract · With ACC zero, current_byte selects one of five offsets at $2CA9. For COMMON X(2,2), save the record (0), scan 2 (4), exchange (1), scan 2 (4), multiply (2), then store the decoded product (3). Each action resumes the workspace loop.
+dispatch_dimension_action:
     ADD [current_byte]        ; 2CA5 +Я
     DISPATCH $2C              ; 2CA7 ПК
-    .byte lo(copy_pointer_with_95) ; 2CA9 dispatch offset
-    .byte $B6, $BA            ; 2CAA unclassified
+    .byte lo(start_dimension_record) ; 2CA9 dispatch offset
+    .byte lo(hold_first_extent) ; 2CAA dispatch offset from $2CA7
+    .byte lo(multiply_extents) ; 2CAB dispatch offset from $2CA7
     .byte lo(store_decoded_dimension) ; 2CAC dispatch offset from $2CA7
     .byte lo(prepare_dimension_scan) ; 2CAD dispatch offset from $2CA7
 
-; Contract · Apply pointer copy selector $95 before continuing the record operation.
-copy_pointer_with_95:
+; Contract · Start the dimension record by saving pointer nine in pointer five. Append the workspace pair and continue at $2CB4. The subsequent scans change the count and digit groups.
+start_dimension_record:
     ADDI (9 << 4) | 5         ; 2CAE +С
     CALL copy_pointer         ; 2CB0 ПВ
     CALL append_pair_from_workspace ; 2CB2 ПВ
     JMP append_workspace_and_resume ; 2CB4 БП
-    .byte $18, $FC, $2F, $16, $12, $F4, $2F, $16 ; 2CB6 unclassified
+
+; Entry · After scanning the first COMMON extent, save it in the second digit group so the next scan can reuse the first. Enter $38FC past the division setup. RET restores П9.
+hold_first_extent:
+    CALL swap_for_next_operand ; 2CB6 ПВ · common-row
+    JMP route_workspace_after_append ; 2CB8 БП · common-row
+
+; Entry · The two scans supply the factors. Reuse arithmetic mode $30 across banks. COMMON X(2,2) leaves four for $2CBE. Resume the workspace loop with the product in the active group.
+multiply_extents:
+    CALL multiply_path        ; 2CBA ПВ · common-row
+    JMP route_workspace_after_append ; 2CBC БП · common-row
 
 ; Observed from $2CA7. See f-common-integer.
+; Entry · Decode the active digit group into the size pair at $7E:$7F. Selector $C5 writes the pair through pointer five. In common-row the two bytes are $00 $04.
 store_decoded_dimension:
     CALL decode_dimension     ; 2CBE ПВ
     ADDI $C5                  ; 2CC0 +С
@@ -1136,13 +1149,14 @@ store_decoded_dimension:
     JMP route_workspace_after_append ; 2CC4 БП
 
 ; Observed from $2CA7. See f-common-integer.
+; Entry · Copy pointer ten to two. Pass six to П10 for a six-digit scan, then increment selector_count once per extent via $2C74.
 prepare_dimension_scan:
     ADDI $A2                  ; 2CC6 +С
     CALL copy_pointer         ; 2CC8 ПВ
     ADDI $06                  ; 2CCA +С
     BANK                      ; 2CCC УСП
     CALL set_precision_and_scan ; 2CCD ПВ
-    JMP increment_unless_wrapped ; 2CCF БП
+    JMP count_selector_or_report ; 2CCF БП
 
 ; Contract · Decrement the pointer ending at $79 before reading the current byte.
 decrement_pointer_with_79:
@@ -1459,14 +1473,14 @@ save_be_then_append_be_and_pair:
     CALL advance_pointer_by_digit ; 2E1E ПВ
     ADD [current_byte]        ; 2E20 +Я
     SUBK 1                    ; 2E22 −К
-    BW2 read_pointed_byte_with_74 ; 2E23 УП2
+    BW2 read_next_declaration_tag ; 2E23 УП2
     ADDI (9 << 4) | 8         ; 2E25 +С
     CALL copy_pointer         ; 2E27 ПВ
     ADDI (9 << 4) | 14        ; 2E29 +С
     CALL copy_pointer         ; 2E2B ПВ
 
-; Contract · Read through the pair at $74 and keep the result in BE.
-read_pointed_byte_with_74:
+; Contract · Read through pointer seven and advance it once. Zero terminates the list. Otherwise decode the tag into B registers, copy pointer six to five and use current_byte to dispatch at $2E47. Continue at $2F11 for the next tag.
+read_next_declaration_tag:
     ADDI $74                  ; 2E2D +С
     CALL read_pointed_byte    ; 2E2F ПВ
     ST BE                     ; 2E31 ↑В
@@ -1495,16 +1509,19 @@ read_pointed_byte_with_74:
     ADD [current_byte]        ; 2E50 +Я
     SUBK 1                    ; 2E52 −К
     BW2 resume_workspace_routing ; 2E53 УП2
+; End of pass zero. Reload the saved end even when no $2F1C ran.
+; In common-row this restores $00FD and the bounds overlap X(2,1).
     ADDI (9 << 4) | 8         ; 2E55 +С
     CALL copy_pointer         ; 2E57 ПВ
 
-compare_pointer_3_low_with_01:
+; Entry · At pointer three = $0E01 copy the final end to pointer nine, then test pointer_flag. Otherwise pop a pending descriptor address into five. Patch the field two bytes in with pointer eight and add seven to eight. Each pair popped moves three down by two.
+reserve_pending_records:
     ADD [pointer_3_low]       ; 2E59 +Я
     XORI $01                  ; 2E5B ДС
-    BNW1 read_pair_backwards_with_71 ; 2E5D УП0
+    BNW1 assign_pending_record ; 2E5D УП0
     ADD [pointer_3_high]      ; 2E5F +Я
     XORI $0E                  ; 2E61 ДС
-    BNW1 read_pair_backwards_with_71 ; 2E63 УП0
+    BNW1 assign_pending_record ; 2E63 УП0
     ADDI (8 << 4) | 9         ; 2E65 +С
     CALL copy_pointer         ; 2E67 ПВ
     JMP check_pointer_flag    ; 2E69 БП
@@ -1516,13 +1533,13 @@ check_zero_exponent_code:
     CALL check_zero_exponent  ; 2E6D ПВ
     RET                       ; 2E6F ВВ
 
-read_pair_backwards_with_71:
+assign_pending_record:
     ADDI $71                  ; 2E70 +С
     CALL read_pair_backwards  ; 2E72 ПВ
-    CALL add_low_digit_with_52 ; 2E74 ПВ
+    CALL write_record_address ; 2E74 ПВ
     ADDI $87                  ; 2E76 +С
     CALL advance_pointer_by_digit ; 2E78 ПВ
-    JMP compare_pointer_3_low_with_01 ; 2E7A БП
+    JMP reserve_pending_records ; 2E7A БП
 
 resume_workspace_routing:
     DISPATCH $23              ; 2E7C ПК
@@ -1645,12 +1662,12 @@ enable_workspace_routing:
 compare_be_with_80:
     ADD BE                    ; 2F00 +В
     XORI $80                  ; 2F01 ДС
-    BW1 resume_resume_test_control_bit_six ; 2F03 УП1
+    BW1 allocate_tagged_record ; 2F03 УП1
     ADD B8                    ; 2F05 +В
     SUBK 1                    ; 2F06 −К
     BW2 save_b0_then_addk_1_with_3c ; 2F07 УП2
     CALL test_control_bit_seven ; 2F09 ПВ
-    BW1 compare_execution_pointers ; 2F0B УП1
+    BW1 save_larger_workspace_end ; 2F0B УП1
 
 save_b0_then_addk_1_with_3c:
     ADDI $3C                  ; 2F0D +С
@@ -1660,12 +1677,14 @@ save_b0_then_addk_1_with_3c:
 ; Contract · Use ACC to select the next execution action from the page $2E offsets.
 dispatch_execution_state:
     DISPATCH $2E              ; 2F11 ПК
-    .byte lo(read_pointed_byte_with_74) ; 2F13 dispatch offset
+    .byte lo(read_next_declaration_tag) ; 2F13 dispatch offset
 
-compare_execution_pointers:
+; Entry · In the COMMON scan compare pointer nine with eight. If eight extends the reserved range, save its end in nine. In both cases restart eight from fourteen. B7 and bit five then decide whether to append a pair. No RAM block is moved.
+save_larger_workspace_end:
     ADDI $98                  ; 2F14 +С
     CALL compare_pointer_order ; 2F16 ПВ
     BNW1 .copy_upper_pair     ; 2F18 УП0
+; In shared-row the extra unit saves $015C here, keeping the bounds above X.
     ADDI (8 << 4) | 9         ; 2F1A +С
     CALL copy_pointer         ; 2F1C ПВ
 
@@ -1679,10 +1698,10 @@ compare_execution_pointers:
     BNW1 dispatch_execution_state ; 2F29 УП0
     JMP append_pair_with_70   ; 2F2B БП
 
-resume_resume_test_control_bit_six:
+allocate_tagged_record:
     CALL test_control_bit_six ; 2F2D ПВ
     BW1 append_pair_with_70   ; 2F2F УП1
-    CALL add_low_digit_with_52 ; 2F31 ПВ
+    CALL write_record_address ; 2F31 ПВ
     ADD B7                    ; 2F33 +В
     XORI $03                  ; 2F34 ДС
     BW1 advance_array_record  ; 2F36 УП1
@@ -1690,6 +1709,7 @@ resume_resume_test_control_bit_six:
     CALL advance_pointer_by_digit ; 2F3A ПВ
     JMP dispatch_execution_state ; 2F3C БП
 
+; Entry · For B7 = 3, skip the shape and add seven times the element count to pointer eight. In common-row, $00FD becomes $0119. The later $2E57 reloads eight from nine, so this alone does not reserve the space.
 advance_array_record:
     CALL skip_array_shape     ; 2F3E ПВ
     CALL advance_seven_byte_records ; 2F40 ПВ
@@ -1934,10 +1954,9 @@ resume_compare_bb_with_1:
     CALL compare_bb_with_1    ; 3044 ПВ
     JMP return_to_workspace_dispatch ; 3046 БП
 
-; $3080 also encodes a transfer to the preceding byte. No observed
-; entry at $3048. Slot $2EC0 selects only the final increment.
-possible_argument_bias:
-    .byte $6C                 ; 3048 unclassified
+; Entry · EXTERNAL T followed by DIMENSION T( leaves B7 = 9. The increment at $307F has no low carry. Enter here with ACC zero for two increments before the $28 bias. Report $2A (0052) and resume at $304E.
+report_array_name_conflict:
+    ADDK 1                    ; 3048 +К · external-dimension
 
 ; Entry · The VALUE list names U outside the procedure heading. Add one to the diagnostic base at $304A for octal 0051.
 report_unknown_formal:
@@ -1993,7 +2012,7 @@ copy_pointer_with_b9:
 bind_array_parameter:
     ADD B7                    ; 307E +В · array-parameter
     ADDK 1                    ; 307F +К · array-parameter
-    BNW1 possible_argument_bias ; 3080 УП0 · array-parameter
+    BNW1 report_array_name_conflict ; 3080 УП0 · array-parameter
     CALL extract_tagged_class ; 3082 ПВ · array-parameter
     ADDI (6 << 4) | 5         ; 3084 +С · array-parameter
     CALL copy_pointer         ; 3086 ПВ · array-parameter
@@ -2202,6 +2221,7 @@ check_selector_count:
     BW1 report_selector_code_52 ; 314C УП1
     CALL advance_pointer_four_by_two ; 314E ПВ
 
+; Entry · Write the untagged byte. If B7 equals nine, skip the argument class check. Otherwise call $3157 before clearing the top two class bits in control_flags. See external-unresolved.
 strip_selector_tag:
     CALL write_untagged_byte  ; 3150 ПВ
     ADD B7                    ; 3152 +В

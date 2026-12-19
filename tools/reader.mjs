@@ -174,7 +174,7 @@ export function describe(d, operand) {
 
 // Independent execution of the reader operations. Replay supplies external
 // device replies and installed-memory presence, never arithmetic results.
-export function replay(steps, code, rom, visit = () => {}) {
+export function replay(steps, code, rom, visit = () => {}, keys = []) {
   const ram = new Uint8Array(65536),
     stack = Array(16).fill(-1);
   let sp = 0,
@@ -189,7 +189,28 @@ export function replay(steps, code, rom, visit = () => {}) {
     last = 0,
     producer = 16384;
   const packed = () => a | (w1 << 8) | (w2 << 9) | (bank << 10) | (page << 11);
+  const resets = new Set();
+  for (const [i, contact] of keys) {
+    if (contact !== "reset") continue;
+    if (!Number.isInteger(i) || i < 5 || i >= steps.length || resets.has(i))
+      throw Error("Invalid S108 boundary");
+    resets.add(i);
+  }
   for (let i = 0; i < steps.length; ++i) {
+    if (resets.has(i)) {
+      // The host drives S108 only in the trainer idle loop. Leave the
+      // previous instruction's real successor intact. No branch to $0100.
+      const idle = [0x0f10, 0x0f11, 0x0f13, 0x0f15, 0x0f16];
+      if (pc !== idle[0] || idle.some((p, n) => steps[i - 5 + n][0] !== p))
+        throw Error("S108 outside idle poll");
+      pc = 0x0100;
+      sp = bank = a = input = output = 0;
+      w1 = w2 = false;
+      producer = 16384;
+      stack.fill(-1);
+      last = 0xff;
+      // P2 PAGE and the RAM array survive.
+    }
     const row = steps[i],
       d = code[pc];
     function fail(why) {

@@ -35,9 +35,10 @@ CONTROL = dict(
 def batch(runs):
     """C = caller input, S = selection, L/O = directory reads, R = completed text."""
     lines = [
-        "{} {} {} {}".format(
+        "{} {} {} {} {}".format(
             r["ramKiB"],
             int(r.get("emptyTape", False)),
+            int(not r.get("printerDisconnected")),
             r.get("limit", 600000000),
             " ".join(r["contacts"]),
         )

@@ -18,7 +18,7 @@ for (const image of ["p7", "trainer"]) {
   );
   const counts = new Map();
   for (const path of data.paths) {
-    const { steps } = JSON.parse(
+    const { steps, keys } = JSON.parse(
       gunzipSync(readFileSync("build/semantic/" + path.file)),
     );
     replay(steps, code, rom, (i, ram, { pc }) => {
@@ -126,7 +126,7 @@ for (const image of ["p7", "trainer"]) {
             break;
         }
       }
-    });
+    }, keys);
   }
   assert.equal(counts.size, image === "p7" ? 8 : 6);
   for (const [pc, n] of counts)

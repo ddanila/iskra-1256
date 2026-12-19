@@ -5,7 +5,8 @@
 ; Focus · Console devices · Follow keyboard input and CRT selection separately.
 .org $0C00
 
-; inferred · Called from 0F25, device 1 input through B1
+; The reset path calls here too. A wait at $0C06 does not retire until a reply.
+; Contract · ACC zero. Select device 1, read command 4 into B1, acknowledge with 2 and rearm with $0D. Return the key byte in ACC with B0 holding the last reply. The ADD B1 sets the final carries. No page change.
 read_keyboard:
     ADDK keyboard_device      ; 0C00 +К
     XCHG                      ; 0C01 Обмен
@@ -33,7 +34,8 @@ select_crt:
     ADDI crt_device           ; 0C14 +С
     JMP select_device         ; 0C16 БП
 
-; inferred · Load device twelve and select the printer command offset
+; The carriage return and line feed at $09F9 make separate selections.
+; Contract · Stage the character in B0 and one in B4. Device 12 shares the CRT selection code. A normal write uses command ten. With the printer absent, the selection itself reports 0142 and returns without sending the byte.
 select_printer:
     ST B0                     ; 0C18 ↑В
     ADDK 1                    ; 0C19 +К
@@ -41,6 +43,7 @@ select_printer:
     ADDI printer_device       ; 0C1B +С
 
 ; observed · Exchange output and issue device selection
+; Contract · ACC selects the device. XCHG moves it to OUT and saves the previous IN in B1. IO command zero sets W1 for a reply. A reply continues through $1FC6 to the status poll. Silence clears the printer settings. Both paths use the original caller’s return slot.
 select_device:
     XCHG                      ; 0C1D Обмен
     ST B1                     ; 0C1E ↑В
@@ -76,13 +79,14 @@ crt_write:
     ST B0                     ; 0C39 ↑В
     RET                       ; 0C3A ВВ
 
+; Entry · W1 clear at $0C20 supplies ACC zero. Clear console_state and printer_echo, report $62 (octal 0142) on the CRT, clear console_mode and return. In printer-offline both calls resume at $09FB.
 disable_printer_echo:
-    ST [console_state]        ; 0C3B ↑Я ?
-    ST [printer_echo]         ; 0C3D ↑Я ?
-    ADDI $62                  ; 0C3F +С ?
-    CALL report_diagnostic    ; 0C41 ПВ ?
-    ST [console_mode]         ; 0C43 ↑Я ?
-    RET                       ; 0C45 ВВ ?
+    ST [console_state]        ; 0C3B ↑Я · printer-offline
+    ST [printer_echo]         ; 0C3D ↑Я · printer-offline
+    ADDI printer_missing      ; 0C3F +С · printer-offline
+    CALL report_diagnostic    ; 0C41 ПВ · printer-offline
+    ST [console_mode]         ; 0C43 ↑Я · printer-offline
+    RET                       ; 0C45 ВВ · printer-offline
 
 ; observed · Check $62 before selecting the printer
 ; ACC supplies the character. Only printer_echo = 1 reaches select_printer. B1 is scratch.

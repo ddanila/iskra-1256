@@ -60,12 +60,20 @@ def runs(image):
         for name, example in TRAINER.items():
             source = example["source"]
             lang = "f" if source.startswith("PROGRAM") else "a"
+            reset = False
             if example.get("partial"):
                 # The last contact itself provokes the syntax diagnostic.
                 case = Case(name, lang, "", keys=source)
             else:
-                case = Case(name, lang, source, keys=example.get("keys", "<DISPLAY>"))
-            yield dict(id=name, image=image, ramKiB=4, contacts=case.stream())
+                # S108 is a dedicated line, outside the encoded key matrix.
+                before, reset, after = example.get("keys", "<DISPLAY>").partition("<RESET>")
+                case = Case(name, lang, source, keys=before)
+            run = dict(id=name, image=image, ramKiB=4, contacts=case.stream())
+            if reset:
+                run["contacts"] += ["reset", *Case(name, lang, "", keys=after).stream()]
+            if example.get("printerDisconnected"):
+                run["printerDisconnected"] = True
+            yield run
     elif image == "p7":
         for name, (label, written, requested) in FIELDS.items():
             lines = [

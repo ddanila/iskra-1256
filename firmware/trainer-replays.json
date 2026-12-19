@@ -891,5 +891,292 @@
       " A=1.00000",
       "!0017 STOP"
     ]
+  },
+  "printer-offline": {
+    "group": "Keyboard and printer",
+    "title": "WRITE(6,1) without a printer",
+    "source": "PROGRAM\nA=2.\nWRITE(6,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "printerDisconnected": true,
+    "output": [
+      "!0142 ERROR  ",
+      "",
+      "!0142 ERROR"
+    ]
+  },
+  "reset-rerun": {
+    "group": "Keyboard and printer",
+    "title": "Reset · two RUN keys",
+    "source": "BEGIN\nREAL A;\nA:=9+3;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><RESET><RUN><RUN><DISPLAY>",
+    "output": [
+      " A=12.0000",
+      "!0017 STOP"
+    ]
+  },
+  "reset-read": {
+    "group": "Keyboard and printer",
+    "title": "Reset · one RUN key",
+    "source": "BEGIN\nREAL A;\nA:=9+3;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><RESET><RUN><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "heading-fifteen": {
+    "group": "Parameter limits and names",
+    "title": "15 formal parameters",
+    "source": "BEGIN\nREAL A;PROCEDURE X(B,C,D,E,F,G,H,I,J,K,L,M,N,O,P);REAL B,C,D,E,F,G,H,I,J,K,L,M,N,O,P;A:=B;\nA:=2;X(A,A,A,A,A,A,A,A,A,A,A,A,A,A,A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "heading-sixteen": {
+    "group": "Parameter limits and names",
+    "title": "16 formal parameters · 1070",
+    "source": "BEGIN\nREAL A;PROCEDURE X(B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q)",
+    "partial": true,
+    "output": [
+      "!1070 ERROR  )"
+    ]
+  },
+  "external-call": {
+    "group": "Parameter limits and names",
+    "title": "Unresolved EXTERNAL call",
+    "source": "PROGRAM\nEXTERNAL F\nCALL F\nSTOP\nEND$$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "external-unresolved": {
+    "group": "Parameter limits and names",
+    "title": "FUNCTION F leaves P unresolved",
+    "source": "PROGRAM\nEXTERNAL F\nA=P(1.)\nSTOP\nEND$\nFUNCTION F(X)\nF=X\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  P"
+    ]
+  },
+  "external-dimension": {
+    "group": "Parameter limits and names",
+    "title": "DIMENSION after EXTERNAL",
+    "source": "PROGRAM\nEXTERNAL T\nDIMENSION T(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  T"
+    ]
+  },
+  "array-extra": {
+    "group": "Array initialization",
+    "title": "Two values for one slot",
+    "source": "PROGRAM\nDIMENSION X(1)=1.,2.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0101 ERROR"
+    ]
+  },
+  "array-single": {
+    "group": "Array initialization",
+    "title": "One value for one slot",
+    "source": "PROGRAM\nDIMENSION X(1)=1.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-single": {
+    "group": "Array initialization",
+    "title": "Initialize one COMMON slot",
+    "source": "PROGRAM\nCOMMON X(1)=1.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-row": {
+    "group": "COMMON storage",
+    "title": "COMMON · X(2,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(2,1)=3\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "dimension-row": {
+    "group": "COMMON storage",
+    "title": "DIMENSION · X(2,1)",
+    "source": "PROGRAM\nDIMENSION X(2,2)\nX(2,1)=3\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "shared-row": {
+    "group": "COMMON storage",
+    "title": "COMMON with CALL P · X(2,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(2,1)=3\nCALL P\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2,2)\nX(2,1)=X(2,1)*2\nRETURN\nEND$",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-column": {
+    "group": "COMMON storage",
+    "title": "COMMON · X(1,2)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(1,2)=3\nA=X(1,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "dimension-column": {
+    "group": "COMMON storage",
+    "title": "DIMENSION · X(1,2)",
+    "source": "PROGRAM\nDIMENSION X(2,2)\nX(1,2)=3\nA=X(1,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "shared-column": {
+    "group": "COMMON storage",
+    "title": "COMMON with CALL P · X(1,2)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(1,2)=3\nCALL P\nA=X(1,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2,2)\nX(1,2)=X(1,2)*2\nRETURN\nEND$",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-first": {
+    "group": "COMMON storage",
+    "title": "COMMON · X(1,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(1,1)=3\nA=X(1,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "dimension-first": {
+    "group": "COMMON storage",
+    "title": "DIMENSION · X(1,1)",
+    "source": "PROGRAM\nDIMENSION X(2,2)\nX(1,1)=3\nA=X(1,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "shared-first": {
+    "group": "COMMON storage",
+    "title": "COMMON with CALL P · X(1,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(1,1)=3\nCALL P\nA=X(1,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2,2)\nX(1,1)=X(1,1)*2\nRETURN\nEND$",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-last": {
+    "group": "COMMON storage",
+    "title": "COMMON · X(2,2)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(2,2)=3\nA=X(2,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "dimension-last": {
+    "group": "COMMON storage",
+    "title": "DIMENSION · X(2,2)",
+    "source": "PROGRAM\nDIMENSION X(2,2)\nX(2,2)=3\nA=X(2,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "shared-last": {
+    "group": "COMMON storage",
+    "title": "COMMON with CALL P · X(2,2)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(2,2)=3\nCALL P\nA=X(2,2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2,2)\nX(2,2)=X(2,2)*2\nRETURN\nEND$",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-unused-unit": {
+    "group": "COMMON storage",
+    "title": "Add an unused SUBROUTINE",
+    "source": "PROGRAM\nCOMMON X(2,2)\nX(2,1)=3\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-scalar": {
+    "group": "COMMON storage",
+    "title": "Add INTEGER B after COMMON",
+    "source": "PROGRAM\nCOMMON X(2,2)\nINTEGER B\nX(2,1)=3\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-vector": {
+    "group": "COMMON storage",
+    "title": "One subscript · 0105",
+    "source": "PROGRAM\nCOMMON X(3)\nX(2)=3\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "common-vector-unit": {
+    "group": "COMMON storage",
+    "title": "One subscript and another unit",
+    "source": "PROGRAM\nCOMMON X(3)\nX(2)=3\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-other": {
+    "group": "COMMON storage",
+    "title": "Add a COMMON scalar · 0105",
+    "source": "PROGRAM\nCOMMON X(2,2)\nCOMMON B\nX(2,1)=3\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "alias-b": {
+    "group": "COMMON storage",
+    "title": "B ← 9 then X(2,1) ← 3 · read B",
+    "source": "PROGRAM\nCOMMON X(2,2)\nREAL B\nB=9\nX(2,1)=3\nA=B\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "alias-x": {
+    "group": "COMMON storage",
+    "title": "X(2,1) ← 3 then B ← 9 · read X(2,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nREAL B\nX(2,1)=3\nB=9\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.900000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "separate-b": {
+    "group": "COMMON storage",
+    "title": "Second unit · read B",
+    "source": "PROGRAM\nCOMMON X(2,2)\nREAL B\nB=9\nX(2,1)=3\nA=B\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "  0.900000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "separate-x": {
+    "group": "COMMON storage",
+    "title": "Second unit · read X(2,1)",
+    "source": "PROGRAM\nCOMMON X(2,2)\nREAL B\nX(2,1)=3\nB=9\nA=X(2,1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
   }
 }

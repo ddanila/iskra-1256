@@ -4,7 +4,7 @@
 
 ; Focus · FORTRAN grammar · Locate the FORTRAN-specific byte fetch.
 .org $1C00
-    .byte $82                 ; 1C00 lookup via $1CA3
+    grammar_action $02        ; 1C00 descriptor · common-single
     grammar_call $08          ; 1C01 lookup
     .byte $C6                 ; 1C02 lookup
     grammar_argument_depth $06 ; 1C03 lookup
@@ -22,34 +22,70 @@
     grammar_depth $0C         ; 1C0F lookup
     grammar_action $03        ; 1C10 lookup
     grammar_option $2C        ; 1C11 lookup
-    .byte $B5, $96, $05, $00, $AC, $84 ; 1C12 lookup
+    grammar_argument_depth $05 ; 1C12 descriptor · dimension-row
+    .byte $96                 ; 1C13 lookup
+    grammar_call $05          ; 1C14 descriptor · dimension-row
+    .byte $00                 ; 1C15 lookup
+    grammar_depth $0C         ; 1C16 descriptor · dimension-row
+    grammar_action $04        ; 1C17 descriptor · dimension-row
     grammar_option $29        ; 1C18 lookup
     grammar_depth $0D         ; 1C19 lookup
     grammar_action $02        ; 1C1A lookup
-    .byte $06, $25, $83, $2C, $B5, $90 ; 1C1B lookup
-    .byte $06, $25, $84, $82, $87, $08, $F2, $2A ; 1C21 lookup
+    grammar_call $06          ; 1C1B descriptor · array-extra
+    .byte $25                 ; 1C1C lookup
+    grammar_action $03        ; 1C1D descriptor · array-extra
+    grammar_option $2C        ; 1C1E descriptor · array-extra
+    grammar_argument_depth $05 ; 1C1F descriptor · array-extra
+    .byte $90                 ; 1C20 lookup
+    grammar_call $06          ; 1C21 descriptor · array-extra
+    .byte $25                 ; 1C22 lookup
+    grammar_action $04        ; 1C23 descriptor · array-extra
+    grammar_action $02        ; 1C24 descriptor · array-extra
+    grammar_action $07        ; 1C25 descriptor · array-extra
+    grammar_call $08          ; 1C26 descriptor · array-extra
+    .byte $F2                 ; 1C27 lookup
+    grammar_option $2A        ; 1C28 descriptor · array-extra
     .byte $88, $08            ; 1C29 lookup
     .byte $F2                 ; 1C2B unclassified
     .byte $2A, $B5            ; 1C2C lookup
     .byte $C2                 ; 1C2E unclassified
     .byte $A2, $06            ; 1C2F lookup
     .byte $36                 ; 1C31 unclassified
-    .byte $81, $06, $36, $82, $92, $04, $85, $04 ; 1C32 lookup
-    .byte $38, $A9, $86, $04, $5A, $81 ; 1C3A lookup
+    .byte $81                 ; 1C32 lookup
+    grammar_call $06          ; 1C33 descriptor · array-extra
+    .byte $36                 ; 1C34 lookup
+    grammar_action $02        ; 1C35 descriptor · array-extra
+    grammar_argument $02      ; 1C36 descriptor · array-extra
+    .byte $04                 ; 1C37 lookup
+    grammar_action $05        ; 1C38 descriptor · array-extra
+    grammar_call $04          ; 1C39 descriptor · array-extra
+    .byte $38                 ; 1C3A lookup
+    .byte $A9                 ; 1C3B lookup
+    .byte $86                 ; 1C3C lookup
+    grammar_call $04          ; 1C3D descriptor · array-extra
+    .byte $5A                 ; 1C3E lookup
+    grammar_action $01        ; 1C3F descriptor · array-extra
     .byte $03                 ; 1C40 lookup via $1CA3
     .byte $FB                 ; 1C41 lookup via $1CA3
     .byte $82                 ; 1C42 lookup via $1CA3
     grammar_call $06          ; 1C43 descriptor · common-parameter
     .byte $55                 ; 1C44 lookup via $1CA3
-    .byte $83                 ; 1C45 lookup via $1CA3
-    .byte $2C                 ; 1C46 lookup via $1CA3
+    grammar_action $03        ; 1C45 descriptor · common-single
+    grammar_option $2C        ; 1C46 descriptor · common-single
     .byte $B5                 ; 1C47 lookup via $1CA3
-    .byte $95, $06, $55, $84, $85, $B7, $03, $3D ; 1C48 lookup via $1CA3
-    .byte $06                 ; 1C50 lookup via $1CA3
-    .byte $1B                 ; 1C51 unclassified
-    .byte $86                 ; 1C52 lookup via $1CA3
-    .byte $AA                 ; 1C53 lookup via $1CA3
-    .byte $82                 ; 1C54 lookup via $1CA3
+    .byte $95                 ; 1C48 lookup via $1CA3
+    .byte $06                 ; 1C49 lookup via $1CA3
+    .byte $55                 ; 1C4A lookup via $1CA3
+    .byte $84                 ; 1C4B lookup via $1CA3
+    grammar_action $05        ; 1C4C descriptor · common-single
+    grammar_argument_depth $07 ; 1C4D descriptor · common-single
+    .byte $03                 ; 1C4E lookup via $1CA3
+    grammar_option $3D        ; 1C4F descriptor · common-single
+    grammar_call $06          ; 1C50 descriptor · common-single
+    .byte $1B                 ; 1C51 cursor $06:$1B for the initializer
+    grammar_action $06        ; 1C52 descriptor · common-single
+    grammar_depth $0A         ; 1C53 descriptor · common-single
+    grammar_action $02        ; 1C54 descriptor · common-single
     grammar_action $07        ; 1C55 descriptor · common-parameter
     grammar_call $08          ; 1C56 descriptor · common-parameter
     .byte $C6                 ; 1C57 lookup via $1CA3
@@ -57,11 +93,16 @@
     grammar_action $08        ; 1C59 descriptor · common-parameter
     grammar_call $05          ; 1C5A descriptor · common-parameter
     .byte $DF                 ; 1C5B lookup via $1CA3
-    .byte $81                 ; 1C5C lookup via $1CA3
-    .byte $08                 ; 1C5D lookup via $1CA3
+    grammar_action $01        ; 1C5C descriptor · common-single
+    grammar_call $08          ; 1C5D descriptor · common-other
     .byte $C6                 ; 1C5E lookup via $1CA3
-    .byte $B6                 ; 1C5F lookup via $1CA3
-    .byte $02, $B2, $05, $07, $5A, $82 ; 1C60 lookup via $1CA3
+    grammar_argument_depth $06 ; 1C5F descriptor · common-other
+    .byte $02                 ; 1C60 lookup via $1CA3
+    grammar_argument_depth $02 ; 1C61 descriptor · common-other
+    .byte $05                 ; 1C62 lookup via $1CA3
+    grammar_call $07          ; 1C63 descriptor · common-other
+    .byte $5A                 ; 1C64 lookup via $1CA3
+    grammar_action $02        ; 1C65 descriptor · common-other
     grammar_option $EC        ; 1C66 lookup
     .byte $06                 ; 1C67 lookup
     .byte $78                 ; 1C68 lookup via $1CA3
@@ -163,9 +204,9 @@ read_fortran_grammar:
     grammar_option $FB        ; 1CD4 lookup
     .byte $81                 ; 1CD5 lookup
     grammar_option $FC        ; 1CD6 lookup
-    .byte $07                 ; 1CD7 lookup
+    grammar_call $07          ; 1CD7 descriptor · external-call
     .byte $CC                 ; 1CD8 lookup via $1CA3
-    .byte $81                 ; 1CD9 lookup
+    grammar_action $01        ; 1CD9 descriptor · external-call
     grammar_argument $01      ; 1CDA lookup
     .byte $01                 ; 1CDB lookup
     grammar_option $E4        ; 1CDC lookup

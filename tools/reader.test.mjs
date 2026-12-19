@@ -60,3 +60,29 @@ test("the first transfer ends the entry contract and STORE preserves the produce
   assert.ok(result.writes.includes("B4"));
   assert.equal(code[2].addr, 6);
 });
+
+test("S108 interrupts only after the idle loop and preserves the previous successor", () => {
+  const rom = new Uint8Array(16384);
+  rom.set([0x30, 0x0f, 0x10]);
+  rom.set([0x28, 0x2e, 0x25, 0x24, 0x60, 0x68, 0x2c, 0x10], 0xf10);
+  rom.set([0x30, 0x0f, 0], 0x100);
+  const steps = [
+    [0, 0xf10, 3, 0, 0, 0, 0, 2, 0x10],
+    [0xf10, 0xf11, 6, 0, 256, 0, 0, 0, 0, 0],
+    [0xf11, 0xf13, 0, 256, 256, 0, 0],
+    [0xf13, 0xf15, 0, 256, 0, 0, 0, 0, 0x60, 255, 0, 0],
+    [0xf15, 0xf16, 0, 0, 255, 0, 0],
+    [0xf16, 0xf10, 0, 255, 0, 0, 0],
+    [0x100, 0xf00, 3, 0, 0, 0, 0, 0x102, 0],
+  ];
+  const code = Object.fromEntries(steps.map(([pc]) => [
+    pc, decode(pc, rom, pc === 0xf10 || pc === 0xf15 ? 1 : 2),
+  ]));
+  const run = (boundary) => replay(steps, code, rom, undefined, [[boundary, "reset"]]);
+  run(6);
+  assert.throws(() => run(5), /outside idle poll/);
+  assert.throws(() => run(7), /Invalid S108/);
+  assert.throws(() => replay(steps, code, rom), /entry state/);
+  steps[5][1] = 0x100;
+  assert.throws(() => run(6), /exit state/);
+});

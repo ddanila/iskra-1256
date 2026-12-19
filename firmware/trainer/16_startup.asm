@@ -6,6 +6,7 @@
 .org $1600
 
 ; observed · Send character three then read the keyboard
+; Contract · ACC and bank zero. Send $03 through $0C59 to clear the CRT, read device 1, save the reply in B0 and return with ACC zero. Power returns to $1644 with B0 zero. S108 returns to $0F02 with the first contact, $4D in reset-read. B1, B4, B5 and the I/O latches are scratch.
 boot_keyboard_exchange:
     ADDK 3                    ; 1600 +К
     CALL output_control_or_character ; 1601 ПВ
@@ -226,7 +227,11 @@ read_translation_table_0:
     TABLE                     ; 16C6 ТАБ
     RET                       ; 16C7 ВВ
     grammar_option $F8        ; 16C8 lookup via $16C6
-    .byte $B6, $05, $00, $F2, $81 ; 16C9 lookup via $16C6
+    grammar_argument_depth $06 ; 16C9 descriptor · shared-row
+    .byte $05                 ; 16CA lookup via $16C6
+    grammar_call $00          ; 16CB descriptor · shared-row
+    .byte $F2                 ; 16CC lookup via $16C6
+    grammar_action $01        ; 16CD descriptor · shared-row
     grammar_option $F9        ; 16CE lookup via $16C6
     grammar_argument_depth $06 ; 16CF lookup via $16C6
     .byte $04                 ; 16D0 lookup via $16C6

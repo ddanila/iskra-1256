@@ -429,13 +429,15 @@ read_translation_table_4:
     grammar_option $EF        ; 1BB0 lookup
     grammar_call $06          ; 1BB1 descriptor · common-parameter
     .byte $43                 ; 1BB2 lookup via $1BDD
-    .byte $81                 ; 1BB3 lookup
+    grammar_action $01        ; 1BB3 descriptor · common-single
     grammar_option $F4        ; 1BB4 lookup
-    .byte $07, $88, $81       ; 1BB5 lookup
+    grammar_call $07          ; 1BB5 descriptor · alias-b
+    .byte $88                 ; 1BB6 lookup
+    grammar_action $01        ; 1BB7 descriptor · alias-b
     grammar_option $F5        ; 1BB8 lookup
-    .byte $07                 ; 1BB9 lookup
+    grammar_call $07          ; 1BB9 descriptor · common-scalar
     .byte $9E                 ; 1BBA lookup via $1BDD
-    .byte $81                 ; 1BBB lookup
+    grammar_action $01        ; 1BBB descriptor · common-scalar
     grammar_call $06          ; 1BBC lookup
     .byte $66, $82            ; 1BBD lookup
     grammar_argument_depth $06 ; 1BBF lookup via $1BDD
@@ -460,7 +462,9 @@ read_translation_table_4:
     .byte $84                 ; 1BD5 lookup
     grammar_action $05        ; 1BD6 lookup
     grammar_option $3D        ; 1BD7 lookup
-    .byte $06, $1B, $86       ; 1BD8 lookup
+    grammar_call $06          ; 1BD8 descriptor · array-extra
+    .byte $1B                 ; 1BD9 lookup
+    grammar_action $06        ; 1BDA descriptor · array-extra
     grammar_depth $0A         ; 1BDB lookup
     grammar_action $02        ; 1BDC lookup
 
@@ -474,18 +478,30 @@ read_translation_table_5:
     .byte $03                 ; 1BE2 lookup via $1BDD
     grammar_argument_depth $02 ; 1BE3 descriptor · common-parameter
     .byte $05                 ; 1BE4 lookup via $1BDD
-    .byte $28                 ; 1BE5 lookup via $1BDD
-    .byte $B5                 ; 1BE6 lookup via $1BDD
-    .byte $CC, $B3, $00, $AB, $09, $1E, $B3, $04 ; 1BE7 lookup via $1BDD
-    .byte $83, $2C, $B5       ; 1BEF lookup via $1BDD
-    .byte $96                 ; 1BF2 unclassified
-    .byte $B3                 ; 1BF3 lookup via $1BDD
-    .byte $01                 ; 1BF4 unclassified
-    .byte $09                 ; 1BF5 lookup via $1BDD
-    .byte $1E                 ; 1BF6 unclassified
-    .byte $B3                 ; 1BF7 lookup via $1BDD
-    .byte $04                 ; 1BF8 unclassified
-    .byte $B3                 ; 1BF9 lookup via $1BDD
-    .byte $02                 ; 1BFA unclassified
-    .byte $84, $29, $AD, $B3  ; 1BFB lookup via $1BDD
+    grammar_option $28        ; 1BE5 descriptor · common-single
+    grammar_argument_depth $05 ; 1BE6 descriptor · common-single
+    .byte $CC                 ; 1BE7 lookup via $1BDD
+    grammar_argument_depth $03 ; 1BE8 descriptor · common-single
+    .byte $00                 ; 1BE9 lookup via $1BDD
+    grammar_depth $0B         ; 1BEA descriptor · common-single
+    grammar_call $09          ; 1BEB descriptor · common-single
+    .byte $1E                 ; 1BEC lookup via $1BDD
+    grammar_argument_depth $03 ; 1BED descriptor · common-single
+    .byte $04                 ; 1BEE lookup via $1BDD
+    grammar_action $03        ; 1BEF descriptor · common-single
+    grammar_option $2C        ; 1BF0 descriptor · common-single
+    grammar_argument_depth $05 ; 1BF1 descriptor · common-row
+    .byte $96                 ; 1BF2 $1BF1 argument on the comma path
+    grammar_argument_depth $03 ; 1BF3 descriptor · common-row
+    .byte $01                 ; 1BF4 $1BF3 argument · exchange the first extent into the second digit group
+    grammar_call $09          ; 1BF5 descriptor · common-row
+    .byte $1E                 ; 1BF6 cursor $09:$1E for the following extent
+    grammar_argument_depth $03 ; 1BF7 descriptor · common-row
+    .byte $04                 ; 1BF8 $1BF7 argument · scan the next extent
+    grammar_argument_depth $03 ; 1BF9 descriptor · common-row
+    .byte $02                 ; 1BFA $1BF9 argument · multiply extents
+    grammar_action $04        ; 1BFB descriptor · common-row
+    grammar_option $29        ; 1BFC descriptor · common-single
+    grammar_depth $0D         ; 1BFD descriptor · common-single
+    grammar_argument_depth $03 ; 1BFE descriptor · common-single
     .byte $03                 ; 1BFF lookup via $1BDD

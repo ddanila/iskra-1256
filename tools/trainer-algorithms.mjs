@@ -16,6 +16,24 @@ export const trainerAlgorithms = {
     "BANK, call $20A2 in П9 with $A4\npointer_4 ← pointer_10\nA3 ← RAM[$43] (marker count)\nreturn to $2F8C in П9",
   0x1f92:
     "seen ← selector_count.low\nlimit ← A5.low from the control byte\nif seen < limit advance pointer four by three\nelse slot $1F99 selects $2EF5 for a position report",
+  0x100:
+    "S108 after an idle loop, RAM and P2 page retained\nempty stack, bank 0, ACC 0\ndispatch via $0102 to $0F00\nclear the CRT and read one key into B0\nresume at $0F0E with ACC 0, skipping cold initialization",
+  0xc1f:
+    "select device in OUT with command 0\nif it replies (W1 set) continue at $0C22\nelse clear console_state and printer_echo\nreport $62 (0142) on the CRT\nclear console_mode and return",
+  0x2082:
+    "left ← pointer selected by ACC.high\nright ← pointer selected by ACC.low\nif pages differ return byte(right.page − left.page)\n  W1 compares the low nibbles, W2 the full pages\nif left.offset < right.offset return 0 with both carries\nelse return 1 with neither carry",
+  0x2c74:
+    "n ← selector_count\nif low(n) = 15 report grammar position via П10\nelse write byte(n + 1) to selector_count\nresume the workspace loop at $2C16",
+  0x2ca5:
+    "step ← current_byte\n0  start the record\n1  exchange digit groups through П10\n2  multiply the two extents\n3  store the size through pointer five\n4  scan an extent and count it\nCOMMON X(2,2) uses 0, 4, 1, 4, 2, 3",
+  0x2e57:
+    "end of pass zero, ACC = $98\npointer_8 ← pointer_9\nwhile pointer_3 ≠ $0E01 process a pending pair and advance pointer_8 by 7\npointer_9 ← pointer_8\nIn common-row this reload loses the temporary end $0119.",
+  0x2e59:
+    "if pointer_3 = $0E01 save pointer_8 into pointer_9 and finish\nelse pop the descriptor address into pointer_5\nwrite pointer_8 at descriptor + 2\npointer_8 ← pointer_8 + 7 and repeat",
+  0x2f14:
+    "compare pointer_9 with pointer_8 at $2082\nif W1 then pointer_9 ← pointer_8\npointer_8 ← pointer_14\nif B7 = 4 and bit 5 of control_flags is clear append a pair\nelse continue at $2F11",
+  0x33c9:
+    "test size_high.low then the full size_low\nif either is nonzero store the next typed value\nelse increment size_high:size_low and enter $33D3\nbyte($45 − 4) = $41, report 0101",
   0x2854:
     "n ← size_high:size_low\ndelta ← 7n via $3E00\npointer_8 ← (pointer_8 + delta) mod 65536",
   0x2a76:
@@ -145,6 +163,112 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
           dest(2) === ((ram[0x4e] & 15) < (ram[29] & 15) ? 0x1f9a : 0x1f97),
       );
       break;
+    case 0x100: {
+      const key = find(0xc06, 1, 100);
+      const save = find(0x1605, key, key + 16);
+      check(
+        !acc && !at(0)[5] && !(at(0)[3] & 1024) && at(0)[7] === 0x102 &&
+        dest(0) === 0xf00 && dest(1) === 0x1600 &&
+        at(key)[7] === 1 && (at(key)[3] & 255) === 4 &&
+        stored(save, 0x20, at(key)[8]) && dest(save + 1) === 0xf02 &&
+        dest(save + 2) === 0xf0e && stored(save + 3, 0x60, 0)
+      );
+      break;
+    }
+    case 0xc1f: {
+      const reply = at(0)[4] & 256;
+      check(!acc && at(0)[7] === at(0)[9] && dest(1) === (reply ? 0xc22 : 0xc3b));
+      if (!reply) {
+        const clear = find(0xc43, 6, 4000);
+        check(stored(2, 0x86, 0) && stored(3, 0x62, 0) &&
+          dest(5) === 0xd82 && (at(5)[3] & 255) === 0x62 &&
+          stored(clear, 0x60, 0) && at(clear + 1)[2] === 2);
+      }
+      break;
+    }
+    case 0x2082: {
+      const l = 0x66 + 2 * (acc >> 4), r = 0x66 + 2 * (acc & 15);
+      const left = ram[l], right = ram[r], equal = left === right;
+      const branch = find(0x2084, 1, 30);
+      const less = ram[l + 1] < ram[r + 1];
+      const result = equal
+        ? (less ? 0x300 : 1)
+        : ((right - left) & 255) | ((right & 15) >= (left & 15) ? 256 : 0) |
+          (right >= left ? 512 : 0);
+      const end = branch + (equal ? (less ? 10 : 9) : 3);
+      check(dest(branch) === (equal ? 0x2089 : 0x2086) &&
+        at(end)[2] === 2 && (at(end)[4] & 1023) === result);
+      break;
+    }
+    case 0x2c74: {
+      const n = ram[0x4e], full = (n & 15) === 15;
+      check(!acc && dest(2) === (full ? 0x2c7e : 0x2c79));
+      if (full) check(dest(3) === 0x213f && dest(find(0x2c80, 4, 10000)) === 0x2c16);
+      else check(stored(4, 0x4e, n + 1) && dest(5) === 0x2c16);
+      break;
+    }
+    case 0x2ca5: {
+      const step = ram[0x47];
+      check(!acc && at(1)[7] === 0x2ca9 + step &&
+        dest(1) === [0x2cae, 0x2cb6, 0x2cba, 0x2cbe, 0x2cc6][step]);
+      break;
+    }
+    case 0x2e57: {
+      const write = find(0x20a5, 1, 24);
+      check(acc === 0x98 && stored(write, 0x76, ram[0x78]) &&
+        stored(find(0x20ab, write, write + 8), 0x77, ram[0x79]));
+      const loop = find(0x2e59, write, write + 10);
+      check(dest(loop + 2) === (ram[0x6d] === 1 ? 0x2e5f : 0x2e70));
+      break;
+    }
+    case 0x2e59: {
+      const cursor = pair(0x6c), end = pair(0x76);
+      check(!acc && dest(2) === ((cursor & 255) === 1 ? 0x2e5f : 0x2e70));
+      if ((cursor & 255) === 1)
+        check(dest(5) === (cursor === 0xe01 ? 0x2e65 : 0x2e70));
+      if (cursor === 0xe01) {
+        const save = find(0x20a5, 6, 32);
+        check(stored(save, 0x78, end >> 8) &&
+          stored(find(0x20ab, save, save + 8), 0x79, end & 255));
+      } else {
+        const field = (pair(cursor - 2) + 2) & 65535;
+        const patch = find(0x29e8, 3, 140);
+        const first = find(0x223f, patch, patch + 80);
+        const second = find(0x223f, first + 1, first + 80);
+        const advance = find(0x203b, second, second + 60);
+        check(stored(first, field, end >> 8) &&
+          stored(second, (field + 1) & 65535, end & 255) &&
+          stored(advance, 0x77, (end + 7) & 255));
+      }
+      break;
+    }
+    case 0x2f14: {
+      const save = ram[0x76] === ram[0x78]
+        ? ram[0x77] > ram[0x79]
+        : (ram[0x76] & 15) >= (ram[0x78] & 15);
+      const choose = find(0x2f18, 2, 40);
+      check(!acc && dest(choose) === (save ? 0x2f1a : 0x2f1e));
+      if (save) {
+        const write = find(0x20a5, choose, choose + 24);
+        check(stored(write, 0x78, ram[0x76]) &&
+          stored(find(0x20ab, write, write + 8), 0x79, ram[0x77]));
+      }
+      const restart = find(0x2f20, choose, choose + 32);
+      check(stored(find(0x20a5, restart, restart + 24), 0x76, ram[0x82]) &&
+        stored(find(0x20ab, restart, restart + 24), 0x77, ram[0x83]));
+      break;
+    }
+    case 0x33c9: {
+      const test = find(0x33cd, 2, 18);
+      const empty = !(pair(0x7e) & 0x0fff);
+      check(!acc && dest(test) === (empty ? 0x33cf : 0x33d7));
+      if (empty) {
+        const offset = find(0x33d4, test, test + 16);
+        check((at(offset)[3] & 255) === 0xfc && dest(offset) === 0x34c6 &&
+          (at(offset + 1)[4] & 255) === 0x41);
+      }
+      break;
+    }
     case 0x2854: {
       const value = (pair(0x76) + 7 * pair(0x7e)) & 65535;
       const n = find(0x285f, 1, 100);

@@ -363,10 +363,12 @@ def record_path(run):
     with trace.open() as stream:
         for line in stream:
             if line.startswith("K "):
-                keys.append([len(rows), int(line[2:])])
+                key = line[2:].strip()
+                keys.append([len(rows), key if key == "reset" else int(key)])
             else:
                 rows.append(list(map(int, line.split())))
-    if len(rows) != run["retired"] or [f"{k:02x}" for _, k in keys] != run["contacts"]:
+    contacts = [k if k == "reset" else f"{k:02x}" for _, k in keys]
+    if len(rows) != run["retired"] or contacts != run["contacts"]:
         raise ValueError("incomplete audit recording")
     meta = pack(image, name, run["id"], rows, keys)
     if image == "trainer" and name in reading_cases.TRAINER:

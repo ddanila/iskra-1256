@@ -13,10 +13,16 @@ for (const [image, sessions] of Object.entries(runs)) {
     const { exports: cpu } = await WebAssembly.instantiate(wasm);
     cpu._initialize();
     if (run.disconnected) cpu.attach_cassette(0);
+    if (run.printerDisconnected) cpu.attach_printer(0);
     cpu.trainer_mode(Number(image === "trainer"));
     cpu.adc_demo(Number(!!run.adc));
     assert.equal(cpu.configure(run.ramKiB), 0);
     for (const key of ["", ...run.contacts]) {
+      if (key === "reset") {
+        assert.equal(image, "trainer");
+        assert.equal(cpu.advance(-2, 0), 0, run.id);
+        continue;
+      }
       if (key.includes("@")) {
         assert.match(key, /^[0-9a-f]{2}@6000$/);
         assert.equal(image, "trainer");

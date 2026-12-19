@@ -25,11 +25,15 @@ def replay(item, trainer, count):
     kib = item.get("ramKiB", 4)
     args = [int(trainer), int(bool(item.get("rally"))), int(bool(item.get("adc"))), kib]
 
-    media = [1, 0, 0] if item.get("emptyTape") else []
+    # Extra arguments select printer presence and entry mode. Only a
+    # third argument mounts the cassette and adds a trailing tape record.
+    options = [0, 0] if item.get("printerDisconnected") else []
+    if item.get("emptyTape"):
+        options = [int(not item.get("printerDisconnected")), 0, 0]
 
     def execute(engine, limit=count + 1, detail=0):
         proc = subprocess.run(
-            [OUT / ("library-" + engine), *map(str, [*args, limit, detail, *media])],
+            [OUT / ("library-" + engine), *map(str, [*args, limit, detail, *options])],
             input=data,
             capture_output=True,
             check=False,
@@ -41,7 +45,7 @@ def replay(item, trainer, count):
 
     ref = execute("reference")
     waits = [x for x in ref if x.startswith("W ")]
-    if media:
+    if item.get("emptyTape"):
         if item.get("tapeSha256"):
             prefix = "T 512 512 256 1 0 0 "
             if (not ref[-1].startswith(prefix)
@@ -58,8 +62,9 @@ def replay(item, trainer, count):
                 raise ValueError(f"{name} cassette state changed")
         elif ref[-1].strip() != "T 0 0 0 1 0 0":
             raise ValueError(f"{name} expected an empty cassette")
+    footer = 1 + bool(options) + bool(item.get("emptyTape"))
     if (
-        not ref[-kib * 16 - (3 if media else 1)].startswith(f"W {count} ")
+        not ref[-kib * 16 - footer].startswith(f"W {count} ")
         or len(waits) != len(item["contacts"]) + 1
     ):
         raise ValueError(f"{name} reference did not reproduce the catalog profile")

@@ -97,9 +97,11 @@ read_translation_table_7:
     .byte $14                 ; 1D57 lookup via $1D20
     .byte $86                 ; 1D58 lookup
     grammar_action $02        ; 1D59 lookup
-    .byte $3D, $06            ; 1D5A lookup
+    grammar_option $3D        ; 1D5A descriptor · common-scalar
+    .byte $06                 ; 1D5B lookup
     .byte $36                 ; 1D5C lookup via $1D20
-    .byte $81, $82            ; 1D5D lookup
+    .byte $81                 ; 1D5D lookup
+    grammar_action $02        ; 1D5E descriptor · common-scalar
     grammar_call $09          ; 1D5F lookup
     .byte $00                 ; 1D60 lookup
     grammar_argument_depth $02 ; 1D61 lookup
@@ -114,15 +116,50 @@ read_translation_table_7:
     .byte $B2                 ; 1D84 lookup via $1D20
     .byte $0B                 ; 1D85 unclassified
     .byte $AC, $82            ; 1D86 lookup via $1D20
-    .byte $07, $93, $83, $2C, $B5, $95, $07, $93 ; 1D88 lookup
-    .byte $84, $AA, $82, $08, $C6, $B6, $02, $91 ; 1D90 lookup
-    .byte $15, $B2, $11, $07, $5A, $82 ; 1D98 lookup
-    .byte $07, $A9, $83, $2C, $B5 ; 1D9E lookup via $1D20
+    grammar_call $07          ; 1D88 descriptor · alias-b
+    .byte $93                 ; 1D89 lookup
+    grammar_action $03        ; 1D8A descriptor · alias-b
+    grammar_option $2C        ; 1D8B descriptor · alias-b
+    .byte $B5                 ; 1D8C lookup
+    .byte $95                 ; 1D8D lookup
+    .byte $07                 ; 1D8E lookup
+    .byte $93                 ; 1D8F lookup
+    .byte $84                 ; 1D90 lookup
+    grammar_depth $0A         ; 1D91 descriptor · alias-b
+    grammar_action $02        ; 1D92 descriptor · alias-b
+    grammar_call $08          ; 1D93 descriptor · alias-b
+    .byte $C6                 ; 1D94 lookup
+    grammar_argument_depth $06 ; 1D95 descriptor · alias-b
+    .byte $02                 ; 1D96 lookup
+    grammar_argument $01      ; 1D97 descriptor · alias-b
+    .byte $15                 ; 1D98 lookup
+    grammar_argument_depth $02 ; 1D99 descriptor · alias-b
+    .byte $11                 ; 1D9A lookup
+    grammar_call $07          ; 1D9B descriptor · alias-b
+    .byte $5A                 ; 1D9C lookup
+    grammar_action $02        ; 1D9D descriptor · alias-b
+    grammar_call $07          ; 1D9E descriptor · common-scalar
+    .byte $A9                 ; 1D9F lookup via $1D20
+    grammar_action $03        ; 1DA0 descriptor · common-scalar
+    grammar_option $2C        ; 1DA1 descriptor · common-scalar
+    .byte $B5                 ; 1DA2 lookup via $1D20
     .byte $95                 ; 1DA3 unclassified
     .byte $07                 ; 1DA4 lookup via $1D20
     .byte $A9                 ; 1DA5 unclassified
-    .byte $84, $AA, $82, $08, $C6, $B6, $02, $91 ; 1DA6 lookup via $1D20
-    .byte $05, $B2, $11, $07, $5A, $82 ; 1DAE lookup via $1D20
+    .byte $84                 ; 1DA6 lookup via $1D20
+    grammar_depth $0A         ; 1DA7 descriptor · common-scalar
+    grammar_action $02        ; 1DA8 descriptor · common-scalar
+    grammar_call $08          ; 1DA9 descriptor · common-scalar
+    .byte $C6                 ; 1DAA lookup via $1D20
+    grammar_argument_depth $06 ; 1DAB descriptor · common-scalar
+    .byte $02                 ; 1DAC lookup via $1D20
+    grammar_argument $01      ; 1DAD descriptor · common-scalar
+    .byte $05                 ; 1DAE lookup via $1D20
+    grammar_argument_depth $02 ; 1DAF descriptor · common-scalar
+    .byte $11                 ; 1DB0 lookup via $1D20
+    grammar_call $07          ; 1DB1 descriptor · common-scalar
+    .byte $5A                 ; 1DB2 lookup via $1D20
+    grammar_action $02        ; 1DB3 descriptor · common-scalar
     grammar_option $28        ; 1DB4 lookup
     grammar_argument_depth $05 ; 1DB5 lookup
     .byte $CD                 ; 1DB6 lookup
@@ -152,9 +189,9 @@ read_translation_table_7:
     grammar_action $05        ; 1DCE lookup
     grammar_argument_depth $07 ; 1DCF lookup
     .byte $09                 ; 1DD0 lookup via $1D20
-    .byte $B6                 ; 1DD1 lookup
-    .byte $0F                 ; 1DD2 unclassified
-    .byte $86                 ; 1DD3 lookup
+    grammar_argument_depth $06 ; 1DD1 descriptor · external-call
+    .byte $0F                 ; 1DD2 $1DD1 argument in CALL F after EXTERNAL F
+    grammar_action $06        ; 1DD3 descriptor · external-call
     grammar_argument_depth $07 ; 1DD4 lookup
     .byte $05                 ; 1DD5 lookup via $1D20
     grammar_argument_depth $08 ; 1DD6 lookup
@@ -444,7 +481,14 @@ read_translation_table_8:
     grammar_action $01        ; 1F19 lookup
     grammar_action $00        ; 1F1A lookup
     .byte $60, $7E, $82       ; 1F1B lookup
-    .byte $20, $81, $A1, $89, $05, $3E, $8A, $82 ; 1F1E lookup via $1F34
+    grammar_option $20        ; 1F1E descriptor · common-single
+    .byte $81                 ; 1F1F lookup via $1F34
+    grammar_depth $01         ; 1F20 descriptor · common-single
+    grammar_action $09        ; 1F21 descriptor · common-single
+    grammar_call $05          ; 1F22 descriptor · common-single
+    .byte $3E                 ; 1F23 lookup via $1F34
+    grammar_action $0A        ; 1F24 descriptor · common-single
+    grammar_action $02        ; 1F25 descriptor · common-single
     grammar_call $08          ; 1F26 lookup
     .byte $F2                 ; 1F27 lookup
     grammar_action $01        ; 1F28 lookup

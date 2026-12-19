@@ -25,6 +25,7 @@ static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
 static bool collect, sites[16384];
 static bool printer=true;
+static bool pulse,low,high,paged;
 static unsigned entry;
 static unsigned retired,active,until_stop,limit,detail;
 static uint64_t digest=14695981039346656037ULL;
@@ -72,6 +73,11 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
          retired,pc,digest,frame,screen.x,screen.y,screen.width,screen.height,screen.bells);
   char token[40];
   if(scanf("%39s",token)==EOF) return true;
+  if(trainer && pc==0x0f10 && !strcmp(token,"reset")) {
+    pulse=true;
+    active=retired;
+    return false;
+  }
   unsigned key;
   if(!parse_contact(token,trainer,retired,&key,&until_stop)) exit(2);
   press(k,key);
@@ -81,7 +87,6 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
 static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned bank,
                    unsigned in,unsigned out,const iskra_keyboard *k,
                    unsigned w1,unsigned w2,unsigned page,unsigned live,unsigned top,unsigned addr,unsigned device) {
-  static bool low,high,paged;
   if(collect && !sites[pc]) {
     sites[pc]=true;
     printf("C %u\n",pc);
@@ -91,7 +96,7 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
      op==0x36 || (op>=0x40 && op<0xc0)) low=high=true;
   if(op==0x3f) paged=true;
-  /* Only power-on fields before the first defining write are unknown. */
+  /* Power and S108 clear flag knowledge. Only power clears P2. */
   if(!low) w1=0;
   if(!high) w2=0;
   if(!paged) page=0;
@@ -139,6 +144,11 @@ static void run(unsigned kib) {
     if(result==ISKRA_F_WAIT && m.keys.armed) {
       if(trainer && trainer_continue(&m,&last)) continue;
       if(wait_key(&m.keys,pc)) return;
+      if(pulse) {
+        trainer_reset(&m);
+        last=0;
+        pulse=low=high=false;
+      }
       continue;
     }
     for(unsigned i=1;i<obs.count;i++) {
@@ -243,6 +253,16 @@ static void run(unsigned kib) {
             last=retired;
           }
           if(idle && wait_key(k,pc)) return;
+          if(pulse) {
+            /* The captured POLL never retires. Drive the switch after
+             * the same completed idle loop as on the native runner. */
+            assert(iskra_machine_contact(&m,ISKRA_RESET,true));
+            assert(iskra_machine_tick(&m)==ISKRA_HELD_RESET);
+            assert(iskra_machine_contact(&m,ISKRA_RESET,false));
+            last=live=0;
+            pulse=polled=low=high=false;
+            continue;
+          }
         }
         polled=!k->request;
       }

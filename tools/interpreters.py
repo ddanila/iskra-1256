@@ -47,6 +47,15 @@ READINGS = {
     "value-array-formal",
     "value-function",
     "value-list",
+    "array-extra",
+    "common-other",
+    "common-row",
+    "common-scalar",
+    "common-single",
+    "dimension-row",
+    "external-call",
+    "shared-row",
+    "alias-b",
 }
 EXTRA = {
     "a-control-0",

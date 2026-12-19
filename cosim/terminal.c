@@ -289,6 +289,19 @@ int main(int argc, char **argv) {
         fprintf(stderr,"keyboard wait %04x after %" PRIu64 " instructions\n",m.pc,m.instructions);
         break;
       }
+      if (trainer && m.pc==0x0f10 && !strcmp(token,"reset")) {
+        if (chronology.out) fputs("K reset\n",chronology.out);
+        trainer_reset(&m);
+        last_poll = log.phase = 0;
+        log.previous = log.flag_writer = 16384;
+        for (int i=0; i<16; ++i) {
+          free(log.active[i].before);
+          log.active[i]=(invocation){0};
+          log.valid[i]=false;
+        }
+        active = start = m.instructions;
+        continue;
+      }
       if (!parse_contact(token,trainer,m.instructions,&key,&until_stop)) return 2;
       if ((key & 127) >= ISKRA_RESET-1) return 2;
       if (!log.phase) log.phase=1;

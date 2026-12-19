@@ -2,6 +2,7 @@
 
 from .reading_cases import TRAINER
 from .trainer_arguments import GROUPS, guide_arguments
+from .trainer_storage import STORAGE, guide_storage
 
 
 def guide_trainer(name, rows, visit, mark):
@@ -41,6 +42,8 @@ def guide_trainer(name, rows, visit, mark):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
 
+    if TRAINER[name]["group"] in STORAGE:
+        return guide_storage(name, rows, mark, result)
     if TRAINER[name]["group"] in GROUPS:
         return guide_arguments(name, rows, mark, result)
 

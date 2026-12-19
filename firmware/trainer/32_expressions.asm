@@ -414,13 +414,13 @@ load_a5_into_be:
     CALL emit_encoded_byte    ; 33C6 ПВ
     RET                       ; 33C8 ВВ
 
-; Contract · Test the pair at $7E for zero before checking the control state.
-test_dimension_zero:
+; Contract · Test the low 12 bits of the remaining slot count at $7E:$7F. When nonzero, call store_typed_value and return at $33D9. At zero, increment the pair to one, enter $33D3 with ACC zero and signal $45 − 4 = $41 (0101). Return after clearing the digit group.
+check_initializer_space:
     ADDI $7E                  ; 33C9 +С
     CALL test_pair_zero       ; 33CB ПВ
-    BNW1 check_control_class  ; 33CD УП0
-    ADDI $7F                  ; 33CF +С ?
-    CALL increment_pointer    ; 33D1 ПВ ?
+    BNW1 store_next_initializer ; 33CD УП0
+    ADDI $7F                  ; 33CF +С · array-extra
+    CALL increment_pointer    ; 33D1 ПВ · array-extra
 
 ; Contract · Subtract four from ACC and pass the offset to $34C6. In short-argument the preceding subtraction at $3B39 gives −1. Adding −5 to $45 selects 0100. Clear the digit group and return at $33D6.
 report_adjusted_result:
@@ -428,7 +428,7 @@ report_adjusted_result:
     CALL report_value_error   ; 33D4 ПВ · short-argument
     RET                       ; 33D6 ВВ · short-argument
 
-check_control_class:
+store_next_initializer:
     CALL store_typed_value    ; 33D7 ПВ
     RET                       ; 33D9 ВВ
 
@@ -1691,6 +1691,8 @@ load_pair_and_rewind_with_37:
 ; observed · FORTRAN and ALGOL division probes
 divide_path:
     CALL begin_read_previous_into_flags ; 38FA ПВ
+; COMMON calls directly here. The division entry first reads the previous operand.
+swap_for_next_operand:
     BANK                      ; 38FC УСП
     CALL exchange_decimal_operands ; 38FD ПВ
     RET                       ; 38FF ВВ

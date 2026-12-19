@@ -52,13 +52,14 @@ static void press(iskra_keyboard *keys, unsigned key) {
 }
 
 static int session(char *line, const uint8_t *rom, const uint8_t *valid) {
-  unsigned kib, mounted, limit, delay=0;
+  unsigned kib, mounted, printer, limit, delay=0;
   int pos;
-  if (sscanf(line,"%u %u %u%n",&kib,&mounted,&limit,&pos)!=3 || !kib || kib>64) return 2;
+  if (sscanf(line,"%u %u %u %u%n",&kib,&mounted,&printer,&limit,&pos)!=4 ||
+      !kib || kib>64 || printer>1 || mounted>1) return 2;
   iskra_functional m;
   iskra_functional_init(&m,rom,valid);
   m.ram_size=kib*1024;
-  m.printer=true;
+  m.printer=printer!=0;
   uint8_t media[512]={0};
   iskra_tape tape={.data=media,.capacity=sizeof media};
   if (mounted) m.tape=&tape;
@@ -87,6 +88,13 @@ static int session(char *line, const uint8_t *rom, const uint8_t *valid) {
     if (trainer_continue(&m,&poll)) continue;
     if (stopping || delay || interrupt_at) { status="missed"; break; }
     if (!key) { status="idle"; break; }
+    if (m.pc==0x0f10 && !strcmp(key,"reset")) {
+      trainer_reset(&m);
+      r=(render){0};
+      poll=0;
+      key=strtok(NULL," \n");
+      continue;
+    }
     unsigned code;
     if (!parse_contact(key,true,m.instructions,&code,&delay) || (code&127)>=ISKRA_RESET-1) return 2;
     press(&m.keys,code);

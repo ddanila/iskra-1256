@@ -73,7 +73,7 @@ function recordings(data, rom, code, flags) {
   for (const [path, { file, sha256 }] of data.paths.entries()) {
     const bytes = readFileSync(root + file);
     requireThat(digest(bytes) === sha256, file + " checksum");
-    const { steps, image, session, guide } = JSON.parse(gunzipSync(bytes));
+    const { steps, image, session, guide, keys: contacts } = JSON.parse(gunzipSync(bytes));
     requireThat(
       data.image === image && data.paths[path].session === session,
       file,
@@ -86,6 +86,10 @@ function recordings(data, rom, code, flags) {
     replay(steps, code, rom, (i, ram, d, writer) => {
       const row = steps[i],
         pc = d.pc;
+      if (image === "trainer" && pc === 0x100) {
+        slots.fill(null);
+        pending.clear();
+      }
       visits[pc] ??= [path, i + 1];
       if (flags[pc]) {
         const bit = (row[3] >> (d.op === "W2" ? 9 : 8)) & 1;
@@ -126,7 +130,7 @@ function recordings(data, rom, code, flags) {
         }
         slots[row[5]] = null;
       }
-    });
+    }, contacts);
     // Prefer the display of the result over the first prompt or echoed key.
     for (const [i, title] of guide)
       if (

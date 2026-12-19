@@ -160,5 +160,6 @@
 .equ double_run_digits, 12
 .equ editor_diagnostic_base, $13
 .equ poll_diagnostic_base, $15
+.equ printer_missing, $62
 .equ selector_diagnostic_base, $2A
 .equ format_repeat_count, $49

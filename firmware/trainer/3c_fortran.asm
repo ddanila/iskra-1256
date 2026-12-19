@@ -7,7 +7,7 @@
 
 ; Dispatch $39B7 index $00
 bias_expression_and_dispatch:
-    CALL test_dimension_zero  ; 3C00 ПВ
+    CALL check_initializer_space ; 3C00 ПВ
 
 route_operand_precedence:
     DISPATCH $39              ; 3C02 ПК

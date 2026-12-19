@@ -45,6 +45,11 @@ EXPORT(trainer_mode) void trainer_mode(int enabled) { trainer = enabled != 0; }
 static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
 static iskra_tape tape = {.data=media, .capacity=sizeof media};
+static bool printer_attached = true;
+EXPORT(attach_printer) void attach_printer(int attached) {
+  printer_attached = attached != 0;
+  cpu.printer = printer_attached;
+}
 static bool cassette_attached = true;
 EXPORT(attach_cassette) void attach_cassette(int attached) {
   cassette_attached = attached != 0;
@@ -100,14 +105,16 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     last_poll = 0;
     pending = 0;
   }
-  if (code == -2) {
+  if (code == -2 && trainer) {
+    trainer_reset(&cpu);
+  } else if (code == -2) {
     /* X1:30 high, keyboard Reset at 0100. Retain the physical RAM. */
     static uint8_t ram[sizeof cpu.ram];
     memcpy(ram, cpu.ram, sizeof ram);
     iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
     attach_cassette(cassette_attached);
-    cpu.printer = true;
+    attach_printer(printer_attached);
     if (simulate_adc) cpu.adc = &adc;
     memcpy(cpu.ram, ram, sizeof ram);
     cpu.pc = 0x100;
@@ -117,7 +124,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;
     attach_cassette(cassette_attached);
-    cpu.printer = true;
+    attach_printer(printer_attached);
     if (simulate_adc) cpu.adc = &adc;
     iskra_screen_init(&screen);
   } else if (code >= 0) {

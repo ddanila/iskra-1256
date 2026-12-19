@@ -195,7 +195,11 @@ compare_pointed_bytes:
     RET                       ; 2081 ВВ
 
 ; observed · Check high bytes before comparing low bytes
-; Contract · Compare the two selected pointer pages before testing the offsets. W1 selects the equal-page path.
+; Equal page, left offset smaller. The subtraction borrows. BW2 clears
+; ACC either way. SUBK 1 followed by ADDK 1 carries out of both digits.
+; Otherwise $2094 adds one to zero and clears both carries. Across pages
+; W1 compares only the low nibbles of the page numbers. W2 uses all bits.
+; Contract · Packed ACC selects left and right pointers. A1 and A0 receive their offsets on page zero. For 4 KiB addresses W1 returns set when left < right. Unequal high bytes use right − left and return the difference. Equal high bytes compare left.low − right.low and return zero if less, one otherwise.
 compare_pointer_order:
     CALL compare_pointer_high ; 2082 ПВ
     BW1 .compare_low_bytes    ; 2084 УП1
@@ -517,7 +521,7 @@ write_bf_at_pointer_nine:
     RET                       ; 21A3 ВВ
 
 ; observed · Test both bytes of the pair addressed by ACC
-; Contract · ACC supplies the first byte address on page zero. Test the second byte only if the first is zero.
+; Contract · ACC selects a pair on page zero. W1 from 0 minus the first byte tests only its low nibble. A nonzero nibble returns immediately. Otherwise advance A0 and test all eight bits of the second byte with XORI. Together W1 reports a zero 12-bit count.
 test_pair_zero:
     ST A0                     ; 21A4 ↑А
     PAGE                      ; 21A5 УСМ

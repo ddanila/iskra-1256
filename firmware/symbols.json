@@ -2434,8 +2434,8 @@
     ],
     "0C00": [
       "read_keyboard",
-      "inferred",
-      "Called from 0F25, device 1 input through B1"
+      "observed",
+      "Read device 1 into B1, acknowledge, rearm and return the key byte"
     ],
     "0C12": [
       "select_crt",
@@ -2444,8 +2444,8 @@
     ],
     "0C18": [
       "select_printer",
-      "inferred",
-      "Load device twelve and select the printer command offset"
+      "observed",
+      "Stage the character for device 12 or report 0142 if selection fails"
     ],
     "0C1D": [
       "select_device",

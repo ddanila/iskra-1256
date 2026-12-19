@@ -11,8 +11,11 @@
     grammar_call $02          ; 1704 lookup via $1744
     .byte $21                 ; 1705 lookup via $1744
     grammar_action $01        ; 1706 lookup via $1744
-    .byte $B7                 ; 1707 lookup via $1744
-    .byte $05, $AB, $AD, $82  ; 1708 lookup via $1744
+    grammar_argument_depth $07 ; 1707 descriptor · shared-row
+    .byte $05                 ; 1708 lookup via $1744
+    grammar_depth $0B         ; 1709 descriptor · shared-row
+    grammar_depth $0D         ; 170A descriptor · shared-row
+    grammar_action $02        ; 170B descriptor · shared-row
     grammar_action $07        ; 170C lookup
     grammar_call $00          ; 170D lookup
     .byte $E4, $08            ; 170E lookup

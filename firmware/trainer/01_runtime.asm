@@ -6,9 +6,10 @@
 .org $0100
 
 ; observed · Trainer reset vector
+; Contract · S108 resets AP and the call stack. With X1:30 high, ACC and bank zero, use the offset at $0102 to enter $0F00. RAM and the P2 page survive the switch pulse. Power takes $0000 instead.
 reset_line:
-    DISPATCH $0F              ; 0100 ПК ?
-    .byte $00                 ; 0102 unclassified
+    DISPATCH $0F              ; 0100 ПК · reset-rerun
+    .byte lo(resume_after_reset) ; 0102 dispatch offset from $0100
 ; Two selectors per byte. B5 = 0 begins here. Compare П7 $3900, with a different middle segment.
 math_selectors:
 ; SQRT starts here for 2 and 9. The next 61 selector reads follow the same slots as П7.
