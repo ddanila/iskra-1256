@@ -25,6 +25,9 @@ module k_check_integrated #(parameter PRESET=1, C4=0, parameter [5:0] PINS=`K_PI
     reg [2:0] flags;
     reg sampled;
     reg [4:0] fn;
+    reg [10:0] word_addr;
+    reg [1:0] lane_write;
+    reg [7:0] store_data;
     wire [2:0] w={dut.w0,dut.w1,dut.w2};
 
     task start(input warm);
@@ -58,6 +61,49 @@ module k_check_integrated #(parameter PRESET=1, C4=0, parameter [5:0] PINS=`K_PI
                     {3'd4,2'd0,m4,m4,m1,m2,f,fn,carry})
                     $fatal(1,"K %h input %h AP %h tick %d M1 %b/%b F %b/%b carry %b/%b",rgm,
                            j[7:0],address,tick,dut.m1,m1,dut.saved_f,f,{dut.saved_c4,dut.saved_c8},carry);
+            end
+            if (events[12]) begin
+                if ($fscanf(fd,"%h %b",word_addr,lane_write)!=2 ||
+                    {dut.ram.a,dut.ram.hi,dut.ram.write,dut.ram.word_mode} !==
+                    {word_addr,lane_write,1'b0})
+                    $fatal(1,"AP %h tick %d RAM address %h/%h lane/write %b/%b",address,tick,
+                           dut.ram.a,word_addr,{dut.ram.hi,dut.ram.write},lane_write);
+                if (lane_write[0] && ($fscanf(fd,"%b",store_data)!=1 ||
+                    dut.ram.data[7:0]!==store_data))
+                    $fatal(1,"AP %h tick %d write %b/%b",address,tick,dut.ram.data[7:0],store_data);
+            end
+        end
+    endtask
+
+    task boot;
+        integer image,replies;
+        begin
+            image=$fopen("build/candidate/rom.bin","rb");
+            if (!image || $fread(rom,image)!=32768) $fatal(1,"candidate ROM");
+            $fclose(image);
+            for (j=0;j<4;j++) begin
+                if (j==3) begin
+                    for (i=10;i>=0;i--) rom[258+i]=rom[256+i];
+                    rom[256]='h21; rom[257]=0;
+                    rom['h10d]='h21; rom['h10e]=0;
+                    rom['h10f]='h24; rom['h110]='h7e;
+                end
+                mode=j==1 ? 2 : 1;
+                start(j>=2);
+                replies=0;
+                do begin
+                    step(); compare();
+                    if (events[14]) begin
+                        replies++;
+                        if (j>=2 && replies==3 && (word_addr!==11'h03f || lane_write!==2'b01))
+                            $fatal(1,"missing 7E store");
+                    end
+                    if (tick>240 || dut.blocked) $fatal(1,"boot stalled at %h",address);
+                end while (j<2 ? !dut.strict_gap : replies<(j==3 ? 4 : 3));
+                if (j<2 && (tick!=42 || rgm!==8'hf8 || address!==3))
+                    $fatal(1,"wrong stop AP %h tick %d",address,tick);
+                if (j==3 && ~dut.rio!==(PRESET==1 ? 8'h46 : 8'h45))
+                    $fatal(1,"7E readback %h",~dut.rio);
             end
         end
     endtask
@@ -100,12 +146,16 @@ module k_check_integrated #(parameter PRESET=1, C4=0, parameter [5:0] PINS=`K_PI
         end
     endtask
     initial begin
+        $display("K profile preset=%0d C4=%0d pins=%b",PRESET,C4,PINS);
         if (!$value$plusargs("trace=%s",file)) $fatal(1,"trace required");
         fd=$fopen(file,"r");
         if (!fd) $fatal(1,"missing C vectors");
-        exclusions();
-        arithmetic();
+        if ($test$plusargs("boot")) boot();
+        else begin
+            exclusions();
+            arithmetic();
+        end
         if ($fscanf(fd,"%h",ap)==1) $fatal(1,"extra vectors");
-        $display("PASS integrated K preset %d C4 %d pins %b",PRESET,C4,PINS);
+        $display("PASS integrated K %s",file);
     end
 endmodule

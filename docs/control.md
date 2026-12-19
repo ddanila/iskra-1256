@@ -216,5 +216,15 @@ X10:20 to X8:19. The [trial](boot-trials.md) assumes D8.4 drives
 minus for the negative term, D28.3 drives plus otherwise and AVDC
 is inactive. The D20 product on pins 13 and 10 through D6.4 and
 D24 suggests preset on plus. Inverting that choice tests sensitivity.
-Check D33.2 preset, D26/D29 and D18.3 release against f0 before
-enabling writes in strict mode.
+
+In `machine_core`, `GROUP_K=0` keeps the strict stop. Modes 1 and 2
+clear W0 on exit from I.t1 and preset it on plus or minus respectively
+during I.t2. `PIN15` supplies the six upper mux inputs, unknown by
+default. The trial samples the ALU at f0 and clocks the accumulator
+and flags at the following fC. With AVDC inactive W1 defaults low.
+`ARITHMETIC_C4=1` instead samples the low carry pin for non-AVDC
+writes, including opcode 23. W2 uses the upper carry pin.
+
+The [integrated replays](boot-trials.md#integrated-group-k) give
+different observable results for the two presets. Measure D33.2,
+D26/D29 and D18.3 relative to f0 before enabling strict writes.

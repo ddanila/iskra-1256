@@ -17,12 +17,12 @@ addresses come from `make boot-progress` at the revisions named in the
 | 5 | RSO contents after Reset | П2 D9–D12, П5 D33 via X10:27 and X10:17 | Written on the power path, retained across Reset, written by Reset | First indirect transfer after Reset, direct 25 has RSO disabled | Find every `37`/`3F` before the store. Check for Reset write pulses |
 | 6 | Initial accumulator and carry at Reset | П3 РгСМ, П4 D33.2, D24 presets | Cleared, preset, retained | Data of both Reset stores | Trace asynchronous sets and clears on Reset |
 | 7 | Upper mux inputs for select 4 | П6 3.055.150 (1, 2), D3–D8 pin 15 | Open, or untraced source | Group K (`58`, `6C`) data, M4 bits 2–7 | Continuity from each pin 15 |
-| 8 | Destination and flag strobes for group K | П5 D3 into D18 and D14, X10:20 to П4 X8:19, D26/D29 | Accumulator write, flag write, neither | `0001 58`, `0108 6C` | Scope the release relative to f0 |
+| 8 | Destination and flag strobes for group K | П5 D3 into D18 and D14, X10:20 to П4 X8:19, D26/D29 | [Integrated trial](boot-trials.md#integrated-group-k) clocks both after f0. Physical strobes remain unverified | `0001 58`, `0108 6C` | Scope the release relative to f0 |
 | 9 | M2 source for the first I.t2 address load | П4 D27, D34 (+8) | Unknown | `4003 30`, `4100 30` with X1:30 low | Trace the TAB and PK terms |
 | 10 | Installed ROM selection | X1:30, П7 J1 | High (entries `0000`, `0100`), low (`4000`, `4100`) | Which half boots | Read the jumper on the specimen. See [board evidence](p6.md) |
 | 11 | Net 234 | П3 | [Feedback trial](undocumented.md#cycle-latch) under assumed carry (see 79) | Timing decisions that depend on it | Trace on 3.093.356 |
 | 12 | Service timing | П3 D15 delays, call to answer | Uncalibrated | Edge counts, the one-minute window | Scope call, answer and clock together |
-| 13 | W0 preset polarity for group K | П4 D20, D6.4, D24, D33.2 | Plus or minus | RSO value at power 3F | Capture W0 across 58 and 6C |
+| 13 | W0 preset polarity for group K | П4 D20, D6.4, D24, D33.2 | Plus or minus | RSO value at power 3F | Capture W0 across 58 and 6C. With the known-accumulator fixture, check 7E for 46 or 45 |
 | 14 | Indirect transfer at F8 | П5 D2 Q15, П6 mux, П2 address | Read short pointer then store through RSO and AO | Experimental power at 0003 | Capture address, access and data through B0 |
 | 15 | Source of logical 8A | П1 word 045 lower lane under page zero, П2 read port | F8 at 0003 in writeback trial, unknown at immediate Reset | Three Reset tests | Trace every writer before 02C7 |
 | 16 | Other effects of page operation 31 | П4 D3 pin 10, П6 D16 | USP alone or additional data effects | Trial at 1E90 | Verify bus and destination strobes |

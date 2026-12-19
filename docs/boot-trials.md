@@ -17,6 +17,25 @@ pulls, every X1:30 high trial in this matrix writes unknown bytes at
 460 edges. Plus reads stop on W1 at 02CB. Immediate Reset shows the
 same dependency. X1:30 low stops at 4000 C0 or 4100 30.
 
+## Integrated group K
+
+`make k-integrated-diff` initializes the accumulator through 21 and 23,
+then compares the Verilog machine with the C circuit model on every
+K edge. The sweep covers both W0 presets and W1 sources. The
+`build/k-<preset>-<C4>-<pins>.txt` traces use `x` for unknown bits.
+
+`make k-boot-diff` replays the X1:30 high candidate ROM with local
+byte transfers, released lines high and high mux inputs on pins 14
+and 15. The traces in `build/k-boot-<preset>.txt` reproduce the
+power-on RSO results above and stop at F8. On immediate Reset,
+6C at 0108 and the following store leave byte 7E unknown.
+
+A separate fixture prefixes the Reset sequence with `21 00` to
+establish raw FF. It then reads back byte 7E after the store.
+Preset on plus gives 46 and preset on minus gives 45. This test
+distinguishes the hypotheses without changing the candidate ROM.
+Neither replay enables K1 memory writeback.
+
 ## Reproduction and limits
 
 - `make variant-diff k-diff` checks the [pin slice](pins.csv). The variant
@@ -31,8 +50,7 @@ same dependency. X1:30 low stops at 4000 C0 or 4100 30.
 - The generated HDL checks the sign, group and mux logic with the existing
   П3 ALU and registers. It assumes transfer asserted for K and other
   products idle. The test supplies the commit edge. It cannot verify
-  physical preset or write timing. Each of 24 bytes, 256 accumulator
-  inputs and two preset choices is checked, including eight exclusions.
+  physical preset or write timing.
 - `make boot-trials` emits `trials.csv` with captures, transactions,
   writes and stops. Events are hexadecimal machine.h bits. W012 uses
   0 for unknown, 1 for low and 2 for high. Edge counts restart per stage.
