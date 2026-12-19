@@ -12,12 +12,12 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 250 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 733 | 7,183 | 4,343 | 3,991 | 15,515 | 869 | 94.70% |
+| Trainer audit, 765 | 7,201 | 4,359 | 4,001 | 15,559 | 825 | 94.96% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 908 and 871 distinct bytes. DAC shows 909 and 873 changed
+added 908 and 915 distinct bytes. DAC shows 909 and 917 changed
 roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 201 and 94 still have a
+remain open. Of the visited conditional sites, 201 and 89 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -224,7 +224,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 733 sessions demonstrate **62 of 63** entries. The native batch
+The 765 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -277,7 +277,7 @@ here, so an exhausted valid trainer file remains untested.
 
 Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
 was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in all 322 complete lookups. Contact $63
+same P and R at $0A9C–0A9D in all 350 complete lookups. Contact $63
 alone reaches that expansion from $2188. Contact $DF means shifted
 $5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
 contains $DF. Contact $20 maps to $5F on both planes.
@@ -411,10 +411,10 @@ No run supplies a PC, patches RAM or forces device replies.
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) checks 113 newly
-decoded starts in П7 and 261 in the trainer. The assembler verifies the
+decoded starts in П7 and 268 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 790 and
-574 bytes marked unclassified. Unseen regions also contain plausible
+551 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -461,11 +461,62 @@ Run `python3 -m tools.trainer_limits` to reproduce three excluded cases
 that hit the invalid decimal input guard. Run `make firmware-digits`
 for the separate register tests.
 
-### Trainer entries still awaiting execution
+The [storage comparisons](../firmware/trainer-storage.md) and device
+controls add another 32 trainer sessions, 18 retired starts, 16 operands
+and ten table slots. Seven of the starts previously appeared as raw data.
+All eight candidate entries from the 604-session comparison now have
+witnesses. Other static instructions remain unvisited.
 
-| Candidate | Next experiment |
-|---|---|
-| $0100 | Compare reset-line entry with a cold boot. Keep a forced reset vector outside keyboard coverage. |
+### Keyboard Reset after a run
+
+Open [the Reset dispatch in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0100#machine-code).
+Compare **reset-rerun** and **reset-read**. Both enter the ALGOL 9+3
+program at power and reach STOP. The first run writes 12 00 00 01 at
+$00D0. Both sessions then pulse S108 after the idle loop. The
+[007-30 manual](https://djvu.online/file/7erjlkQ0PFdIe) identifies this
+switch in appendix 1. The [logic-unit manual](logic-unit.md#hardware-and-execution)
+distinguishes power at page zero from Reset at page one.
+
+The circuit runner closes S108, checks a held-reset tick and releases
+the switch. The native runner models the same page preset from the
+keyboard contact. Both use a rebased trainer image. Offset $0100 here
+corresponds to $4100 in the [combined 32 KiB fetch test](fetch.md).
+The socket selection on a particular machine remains open.
+
+* $0F16 still branches to $0F10. The switch intervenes before another
+  POLL retires. There is no branch edge to $0100. The independent
+  replay rejects an invented jump, a missing pulse or a pulse outside
+  the idle loop.
+* ACC zero indexes $0102. Its zero offset selects
+  [$0F00](../firmware/trainer/0d_editor.asm#L295). The call there and
+  [power entry $1642](../firmware/trainer/16_startup.asm#L75) both
+  reach $1600. This clears the screen with $03. After Reset, command
+  four at $0C06 waits for a new key.
+* The first RUN supplies $4D. $1605 saves that byte in B0 and returns
+  with ACC zero. $0F02 goes to $0F0E to clear console_mode. The
+  initialization following the power call is skipped.
+* In **reset-read**, DISPLAY now produces STOP, with no second assignment
+  through $3F8E. In **reset-rerun**, a second RUN followed by DISPLAY
+  executes the saved program and writes the same four bytes at $00D0.
+  The totals are 113,323 and 121,312 retirements respectively.
+
+These are modeled idle-boundary results. They establish neither reset
+timing during an active transfer nor the routing of the front panel control.
+
+### Printer selection without a reply
+
+**printer-offline** uses the same 29 contacts as **f-printer**. Only
+the reply from device 12 changes. The connected printer accepts
+`WRITE(6,1)A` for A = 2 and prints `0.200000E+01`. With it disconnected,
+the newline call at $09F9 tries a carriage return and a line feed
+separately. Each selection at [$0C1F](../firmware/trainer/0c_console.asm#L50)
+leaves W1 clear. $0C20 then takes $0C3B, clearing console_state at $86
+and printer_echo at $62. The immediate $62 sent to the diagnostic routine
+is a separate number, octal 0142. The CRT displays the error twice.
+$0C43 clears console_mode and $0C45 returns to $09FB both times.
+
+This run reaches the missing-device path before the ready poll.
+It provides no evidence for slots $0C28 or $0C29 of that later dispatch.
 
 ## Run the investigation
 

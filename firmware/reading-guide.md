@@ -184,9 +184,9 @@ the corresponding byte on the coverage map.
 
 ### RECORD inside a selector table
 
-The [selector stream](trainer/01_runtime.asm#L12) has a 17-byte interruption.
+The [selector stream](trainer/01_runtime.asm#L13) has a 17-byte interruption.
 In `cold-record`, the device reply test at $1F59 falls through to a call
-at $1F5B. The [routine at $0115](trainer/01_runtime.asm#L24) exchanges $08
+at $1F5B. The [routine at $0115](trainer/01_runtime.asm#L25) exchanges $08
 and $0F through $1F5E, then supplies $63 to the diagnostic reporter.
 The screen prints 0143 in octal. A different run, `a-double-cos-0`,
 reads $0126 as data. This establishes the boundary. The recording path
@@ -205,7 +205,7 @@ $158A with A4 at $159B before interpreting the error at $15CA.
 The last token offset in [the directory](trainer/0a_tables.asm#L308)
 belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
 opposite bank, reads through a pointer and returns at $0BFF. That four-byte
-tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L298)
+tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L302)
 from $0F07, $0F08 and $0F09 to the shared addition of $15. Starting at zero,
 the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L73)
 prints 0032, 0030 and 0027. These are entry-dependent results. A caller that

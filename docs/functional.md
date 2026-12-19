@@ -130,9 +130,11 @@ the full language, physical tape transport and the complete factory suite remain
 unverified. The missing bytes cannot be authenticated from the two
 mirrored reads.
 
-The museum adapter models S108 by retaining RAM, resetting CPU and device
+The П7 museum adapter models S108 by retaining RAM, resetting CPU and device
 state and entering the [0100 Reset vector](fetch.md) with X1:30 high.
 The browser test checks that a stored line and an assigned value survive
 at the prompt. Behavior during an edit or transfer and the physical reset
-timing remain unverified. ОСТАН uses the next armed poll. The worker yields
+timing remain unverified. The [trainer audit](firmware-audit.md#keyboard-reset-after-a-run)
+separately pulses S108 at an idle boundary and records the first key read
+by the restart path. ОСТАН uses the next armed poll. The worker yields
 between instruction batches to accept the interrupt.

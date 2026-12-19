@@ -74,7 +74,7 @@ In the FORTRAN dimension-123 recording, step 287 reads $91 at $1680.
 Step 297 reaches $2564. The top bits place it in the action family.
 Bit four requests an argument and contributes to selector $11. Bit five
 is clear, so follow action dispatch. The [six source forms](trainer/grammar.inc)
-describe 1,158 witnessed heads. An argument can itself serve as a head in
+describe 1,260 witnessed heads. An argument can itself serve as a head in
 another context. Never infer the next record merely by scanning forward.
 On П7, follow $2A20 and $2B1D instead. Page codes have a bias of 14 and
 action payloads reserve 0 and 1. Inspect both roles of $37C9.
@@ -85,6 +85,19 @@ In [the trainer examples](trainer-fields.md), select the two indexed
 assignments. Compare **Stored value** and **Stored value · 2** for
 each language. The first is the array, the second is A. Matching the
 occurrence of a repeated milestone matters when both paths loop.
+
+## Check the address of a read
+
+Compare **alias-b** and **separate-b** at **Read B**. Follow the write
+history of the first packed pair. In one run X(2,1) and B share the same
+four bytes. See [how the trainer allocates COMMON](trainer-storage.md).
+For a separate limit on procedure declarations, **heading-sixteen**
+takes $2C77 to the diagnostic while **heading-fifteen** calls the procedure.
+
+Select **reset-rerun** at **Keyboard Reset**. The previous branch targets
+$0F10. The switch clears the return stack and selects $0100 between
+instructions. Compare **First RUN** with **Second RUN** to see why only
+the latter reaches the command dispatcher.
 
 ## Compare calls and scale limits
 
@@ -122,8 +135,8 @@ For a verified instruction inside an operand see [ENTIER](alternate-paths.md).
 
 Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).
 [The executable operations](../tools/reader.mjs) drive the instruction
-text and independently reproduce 4,686,769 П7 and 19,272,701 trainer
-steps in 143 recordings. External replies and memory presence come from
+text and independently reproduce 4,686,769 П7 and 26,668,509 trainer
+steps in 175 recordings. External replies and memory presence come from
 the recordings. [Path checks](../tools/reader-paths.mjs) additionally
 predict selected multi-instruction outcomes. The trainer $0594 example
 uses catalog events. Replay covers a subset of the audit. An unobserved

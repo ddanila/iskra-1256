@@ -93,10 +93,15 @@ for a label in the respective examples. The word in the source alone
 does not identify the reader. Confirm the slot at $183A and the later
 class comparison at $2A7A.
 
+Follow the [COMMON selector sequence](trainer-storage.md#from-the-first-comma-to-four-slots)
+from $1BF3 to $2CA7. Nine more inputs expose 102 additional descriptor
+heads, including the CALL descriptor in **external-call** and the extent
+actions in **common-row**.
+
 ## Evidence and reproduction
 
 Run `make firmware-layouts RESTORED=1`. The grammar target produces
-83 independent recordings. The layout target checks addresses, source
+92 independent recordings. The layout target checks addresses, source
 mapping, all decoder routes and the array conversions. The circuit engine
 replays each contact stream and checks the session observations and final
 state. Intermediate step numbers come from the fast core. Historical and
