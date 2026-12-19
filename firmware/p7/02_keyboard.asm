@@ -118,7 +118,7 @@ load_tail_pointers:
     ADDK 1                    ; 02F5 +К
 
 ; observed · Store ACC as line_low, then store zero as line_high
-; RAM[$4E] ← ACC, RAM[$4F] ← 0. Direct calls and fallthrough supply different initial values.
+; Contract · RAM[$4E] ← ACC, RAM[$4F] ← 0. Direct calls and fallthrough supply different initial values.
 set_line_number:
     ST [line_low]             ; 02F6 ↑Я
     ST [line_high]            ; 02F8 ↑Я

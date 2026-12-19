@@ -72,6 +72,7 @@ restore_crt_position:
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
 ; observed · Output bits 8–6, 5–3 and 2–0 of editor_control:BA. With editor_control zero, $4D prints 115.
+; Contract · After $0DA8, emit bits 8–6, 5–3 and 2–0 of editor_control:BA as octal digits.
 emit_octal_code_digits:
     ; The first octal digit was printed by $0DA8. BA holds the low byte.
     ADD BA                    ; 0D4B +В
@@ -124,6 +125,7 @@ report_pointer_position:
     JMP select_error_token    ; 0D80 БП
 
 ; observed · Save the code in BA and select token $DE for ERROR. Reached via $214D for power diagnostics.
+; Contract · Save ACC in BA and select ERROR at $DE. With editor_control zero, $4D prints as 0115. Continue at $0D8F. The entry at $0D89 instead chooses text from the code.
 report_diagnostic:
     CALL initialize_diagnostic ; 0D82 ПВ
 
@@ -169,7 +171,7 @@ format_diagnostic_line:
     SUBK 1                    ; 0DB3 −К
     BNW1 .check_suffix        ; 0DB4 УП0
     BANK                      ; 0DB6 УСП
-    CALL load_pointer_15_high_into_a3 ; 0DB7 ПВ
+    CALL print_reference_name ; 0DB7 ПВ
     JMP .finish_line          ; 0DB9 БП
 
 .check_suffix:
@@ -276,6 +278,7 @@ alternate_key_map:
     .byte $E1, $D4, $E3, $DB, $DA, $E2, $DD, $D0 ; 0EE3 contact codes
     .byte $12                 ; 0EEB contact codes
 
+; Entry · ACC supplies the page of pointer zero. The first store clears ACC, so subtracting one supplies $FF. Initialize pointer one to $0080 and three to $0E01. Return with ACC zero. On entry from $0E7E the stack begins at $0FFF.
 initialize_stack_page:
     ST [pointer_0_high]       ; 0EEC ↑Я
     SUBK 1                    ; 0EEE −К

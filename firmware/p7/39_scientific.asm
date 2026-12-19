@@ -882,7 +882,7 @@ save_workspace_cursor:
     ST [saved_cursor_page]    ; 3D9E ↑Я
 
 ; observed · Save A2 and B3 for the duration of a nested operation
-; ACC zero → $72 ← A2, $73 ← B3. Also reached by fallthrough after saving the cursor.
+; Contract · ACC zero → $72 ← A2, $73 ← B3. Also reached by fallthrough after saving the cursor.
 save_a2_b3:
     ADD A2                    ; 3DA0 +А
     ST [saved_a2]             ; 3DA1 ↑Я
@@ -898,7 +898,7 @@ restore_workspace_cursor:
     ST BD                     ; 3DAC ↑В
 
 ; observed · Recover A2 and B3 from the same scratch pair
-; ACC zero → A2 ← $72, B3 ← $73. The cursor restore at $3DA7 shares this tail.
+; Contract · ACC zero → A2 ← $72, B3 ← $73. The cursor restore at $3DA7 shares this tail.
 restore_a2_b3:
     ADD [saved_a2]            ; 3DAD +Я
     ST A2                     ; 3DAF ↑А

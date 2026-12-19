@@ -209,6 +209,7 @@ execute_direct_subroutine:
 
 .org $20ED  ; PRINT dispatch to formatter
 ; Dispatch $1550 index $09
+; Contract · ПЕЧАТЬ transfers to the formatter at $3416 through the banked CALL at $20ED.
 execute_print:
     CALL13   rom_format_print & $1FFF  ; 20ED ПВ
 
@@ -332,6 +333,7 @@ end_check:
     JMP      check_return_stack           ; 21D5 БП
 
 .org $21D8  ; compiler cleanup and error 2
+; Contract · From $2A0F with ACC zero restore the saved translator state at $3400, then switch banks for error 2 at $0713 and prompt entry at $01CC. In quote-limit the failed byte at $012C is never stored by $2C9F. Neither call resumes the interrupted copy.
 compiler_cleanup:
     CALL13   rom_restore_translation_registers & $1FFF  ; 21D8 ПВ
     BANK                                                ; 21DA УСП
@@ -586,7 +588,7 @@ binary_magnitude:
 ; compiler cleanup (3400) before error 32, otherwise resume via 2BEB.
 
 .org $23C7
-; hypothesis · Advance A6 and check the difference from A7
+; Contract · With ACC zero select page zero. Advance A6. Compare the saved end offset with A7 + 1 modulo 256. Equality routes to empty-string cleanup. Otherwise restore A6 and step the editor reader before returning. The instruction at $23CC still owns its operand at $23CD.
 check_next_offset:
     PAGE           ; 23C7 УСМ
     ADD      A6    ; 23C8 +А

@@ -193,6 +193,7 @@ check_tape_ready:
     RET                       ; 32CA ВВ
 
 ; inferred · With ACC zero the cumulative delay count is $FF. The shorter entries share this tail.
+; Contract · With ACC zero the shared tape delay entries yield 255, 45, 40 or 27 counts. Duration remains unverified.
 wait_longest_tape_interval:
     ADDI $B9                  ; 32CB +С ?
     ADDI $19                  ; 32CD +С ?

@@ -180,13 +180,13 @@ test_via_a0_w1:
     RET                       ; 1E8F ВВ
 
 ; observed · Restore the reconstructed program start before setting BD:A7 and the line counter
-; Calls reconstructed code at $23E3. Continues at $1E93 with ACC zero in these runs.
+; Contract · Calls reconstructed code at $23E3. Continues at $1E93 with ACC zero in these runs.
 initialize_program_cursor:
     BANK                      ; 1E90 УСП
     CALL restore_program_start ; 1E91 ПВ
 
 ; observed · Set A7 from ACC and BD from ram_limit, then zero the line number
-; A7 ← ACC, BD ← RAM[$50]. ST clears ACC before set_line_number.
+; Contract · A7 ← ACC, BD ← RAM[$50]. ST clears ACC before set_line_number.
 set_cursor_at_ram_limit:
     ST cursor_offset          ; 1E93 ↑А
     ADD [ram_limit]           ; 1E94 +Я

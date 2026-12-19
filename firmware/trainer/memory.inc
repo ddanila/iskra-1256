@@ -122,6 +122,7 @@
 .equ pointer_13_high, $80
 .equ pointer_13_low, $81
 .equ pointer_14_high, $82
+.equ pointer_14_low, $83
 .equ console_state, $86
 .equ pointer_17_high, $88
 .equ pointer_17_low, $89

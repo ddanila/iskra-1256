@@ -32,7 +32,7 @@ copy_high_to_low:
     RET                       ; 0913 ВВ
 
 ; observed · Decrement BD:A7 with borrow, fetch [A7] into A5 and restore page zero
-; Decrements BD:A7, then shares the read at $091A.
+; Contract · Decrements BD:A7, then shares the read at $091A.
 previous_program_byte:
     ADD cursor_offset         ; 0914 +А
     SUBK.ST 1                 ; 0915 −К↑
@@ -41,7 +41,7 @@ previous_program_byte:
     SUBK.ST 1                 ; 0919 −К↑
 
 ; observed · Read BD:A7 into A5 and restore page zero
-; BD:A7 → A5. Restores page zero and leaves the cursor in place.
+; Contract · BD:A7 → A5. Restores page zero and leaves the cursor in place.
 read_program_byte_at_cursor:
     ADD cursor_page           ; 091A +В
     PAGE                      ; 091B УСМ
@@ -670,6 +670,7 @@ initialize_input_buffer:
     CALL load_b0_into_saved_start ; 0C0A ПВ
 
 ; observed · Compare selected_input with expression_cell before keyboard exchange and key expansion.
+; Contract · Compare expression_cell with selected_input before a keyboard read. On equality obtain and classify a character, then restore the output position. A5 holds the next expanded character and A1 is the descending input offset. Control bytes branch at $0C20.
 read_and_expand_input:
     ADD [expression_cell]     ; 0C0C +Я
     ST A5                     ; 0C0E ↑А
@@ -682,12 +683,15 @@ read_and_expand_input:
     CALL classify_editor_byte ; 0C19 ПВ
     CALL restore_output_cursor ; 0C1B ПВ
 
+; Entry · A5 below $20 is a control. For other bytes only equality between editor_origin and A1 blocks the echo. Compare quote-close, quote-short and quote-limit. The final two contacts discarded in quote-limit are the closing quote and right parenthesis.
 check_input_space:
-    ADD.H A5                  ; 0C1D +СА
+    ADD.H key_character       ; 0C1D +СА
     ANDI $0E                  ; 0C1E ∧
     BW1 classify_input_control ; 0C20 УП1
     ADD [editor_origin]       ; 0C22 +Я
-    SUB A1                    ; 0C24 −А
+; Form a byte difference before subtracting one. Only zero borrows
+; here, even when the first subtraction itself had wrapped.
+    SUB input_offset          ; 0C24 −А
     SUBK 1                    ; 0C25 −К
     BW2 .buffer_and_echo_character ; 0C26 УП2
     JMP read_and_expand_input ; 0C28 БП · p7-1932

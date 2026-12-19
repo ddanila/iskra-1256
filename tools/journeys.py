@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from . import p7_quotes
 from .console import display
 from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
@@ -412,6 +413,8 @@ def guide(name, rows, keys, trainer):
             )
     if trainer:
         guide_trainer(name, rows, visit, mark)
+    elif name in p7_quotes.WORDS:
+        p7_quotes.guide(name, rows, mark)
     if name in CONVERSIONS:
         if name.startswith("integer-"):
             visit(0x3FA3, "Assignment", "BANK selects $0878. Two increments give mode two.")

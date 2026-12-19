@@ -28,7 +28,7 @@ add_low_digit_with_33:
 
 ; Observed from $39D1. See a-ne-0.
 check_previous_expression_bound:
-    CALL begin_read_previous_into_flags ; 3D1B ПВ
+    CALL unwind_control_flags ; 3D1B ПВ
     CALL check_digit_bound_with_60 ; 3D1D ПВ
 
 repeat_bw1:
@@ -170,7 +170,7 @@ save_sign_and_resume_translation:
 
 ; observed · Read the preceding field and adjust it before resuming translation
 read_field_and_adjust:
-    CALL begin_read_previous_into_field ; 3DB3 ПВ
+    CALL unwind_program_byte  ; 3DB3 ПВ
     CALL check_arithmetic_exponent ; 3DB5 ПВ
     JMP route_translation_precedence ; 3DB7 БП
 
@@ -236,7 +236,7 @@ route_translation_result:
 
 ; observed · Read the control flags before the $40 path
 read_flags_and_add_forty:
-    CALL begin_read_previous_into_flags ; 3DF1 ПВ
+    CALL unwind_control_flags ; 3DF1 ПВ
     CALL check_digit_bound_with_40 ; 3DF3 ПВ
     JMP choose_expression_flag ; 3DF5 БП
 
@@ -246,7 +246,7 @@ route_expression_state_test:
 
 ; observed · Read the control flags before the $10 path
 read_flags_and_add_sixteen:
-    CALL begin_read_previous_into_flags ; 3DFA ПВ
+    CALL unwind_control_flags ; 3DFA ПВ
     CALL check_digit_bound_with_50 ; 3DFC ПВ
     JMP choose_expression_flag ; 3DFE БП
 
@@ -355,7 +355,7 @@ copy_paged_digit_bytes:
 .endscope
 
 ; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
-; Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.
+; Contract · ACC selects a destination pair. Store three or six packed digit pairs through it, then append B1. The 9+3 runs write 12 00 00 01 in hex.
 store_numeric_result:
 .scope
 .reg result_header, B1
@@ -561,7 +561,7 @@ check_expression_marker:
 
 ; Observed from $3DED. See a-diagnostic-5.
 evaluate_previous_sign:
-    CALL begin_read_previous_into_flags ; 3F2C ПВ
+    CALL unwind_control_flags ; 3F2C ПВ
     CALL check_arithmetic_sign ; 3F2E ПВ
     CALL copy_pointer_three_to_eight ; 3F30 ПВ
     CALL copy_long_operand    ; 3F32 ПВ

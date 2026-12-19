@@ -185,7 +185,7 @@ test_cursor_page_one:
     RET                       ; 00C8 ВВ
 
 ; observed · Read count minus one into A6 while preserving A1 via B3 and A2/B3 via scratch RAM
-; ACC zero on entry. Returns count minus one in A6 via $205F. Saves A1 in B3 and A2/B3 at $72/$73. Error 23 bypasses the normal return.
+; Contract · ACC zero on entry. Returns count minus one in A6 via $205F. Saves A1 in B3 and A2/B3 at $72/$73. Error 23 bypasses the normal return.
 read_count_preserving_registers:
     BANK                      ; 00C9 УСП
     CALL save_a2_b3           ; 00CA ПВ
@@ -424,7 +424,7 @@ compare_before_prompt:
     PAGE                      ; 01C0 УСМ
 
 ; observed · Reset the program cursor, advance the line number and fall through to the prompt
-; Initializes the cursor and increments the line counter to one. Falls through to enter_prompt.
+; Contract · Initializes the cursor and increments the line counter to one. Falls through to enter_prompt.
 start_next_numbered_line:
     CALL initialize_program_cursor ; 01C1 ПВ
     CALL increment_line_number ; 01C3 ПВ
@@ -434,7 +434,7 @@ start_next_numbered_line:
     CALL compare_line_position ; 01CA ПВ
 
 ; observed · Cross banks to the colon prompt via $219A
-; Selects the opposite bank for prompt_continue. No paired return in the corpus.
+; Contract · Selects the opposite bank for prompt_continue. No paired return in the corpus.
 enter_prompt:
     BANK                      ; 01CC УСП
     CALL prompt_continue      ; 01CD ПВ

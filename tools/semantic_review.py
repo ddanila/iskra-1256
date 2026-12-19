@@ -27,50 +27,17 @@ UNKNOWN = {
 PLACEHOLDER = re.compile(
     r"^(?:call|sub|loop|case|branch|entry|loc|return|store|lookup|dispatch|device_io)_(?:\w+_)?[a-f0-9]{4}$"
 )
-CONTRACTS = {
+# Keep the review floor for the first handwritten contracts. Their text
+# lives with the code, including the second use of trainer $0808.
+CORE_CONTRACTS = {
     "p7": {
-        0x052A: "ЛИСТ from $1A1D, ACC zero → A4 = 17. Fall through $052E after adding ten.",
-        0x052E: "ОСТАНОВ and ОШИБКА enter directly with zero → A4 = 7. ЛИСТ shares the final seven.",
-        0x0532: "ОСТАНОВ → B4 = $23. Skip the 17 characters of the ЛИСТ message before the shared offset.",
-        0x0534: "ЛИСТ from $1A1F, ACC zero → B4 = $12. Offsets count from $0500.",
-        0x0539: "ACC → B4. From $0730, zero selects ОШИБКА at $0500.",
-        0x32CB: "With ACC zero the shared tape delay entries yield 255, 45, 40 or 27 counts. Duration unverified.",
-        0x0375: "ACC zero and B4 offset → A5 receives the next expansion byte. $04AF then decrements B5.",
-        0x2C26: "Store B5 through BD:A7 and retreat. With 4 KiB, $0FFE distinguishes + ($14), − ($15), × ($16) and / ($17).",
-        0x2C95: "A5 supplies a character. A double quote terminates the copy. Follow the ИСКРА bytes at $2C9F.",
-        0x00C9: "ACC zero on entry. Returns count minus one in A6 via $205F. Saves A1 in B3 and A2/B3 at $72/$73. Error 23 bypasses the normal return.",
-        0x3DA0: "ACC zero → $72 ← A2, $73 ← B3. Also reached by fallthrough after saving the cursor.",
-        0x3DAD: "ACC zero → A2 ← $72, B3 ← $73. The cursor restore at $3DA7 shares this tail.",
-        0x13DC: "ACC + 21 → BE via $13EC and $0710. Empty ВЫВОД П enters with 0. Division by zero passes with 4.",
-        0x13D8: "ACC + 25 → BE. The zero-divisor path bypasses normal arithmetic result dispatch.",
-        0x20ED: "ПЕЧАТЬ transfers to the formatter at $3416 through the banked CALL at $20ED.",
-        0x1A50: "BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.",
-        0x01C1: "Initializes the cursor and increments the line counter to one. Falls through to enter_prompt.",
-        0x01CC: "Selects the opposite bank for prompt_continue. No paired return in the corpus.",
-        0x1E90: "Calls reconstructed code at $23E3. Continues at $1E93 with ACC zero in these runs.",
-        0x1E93: "A7 ← ACC, BD ← RAM[$50]. ST clears ACC before set_line_number.",
-        0x02F6: "RAM[$4E] ← ACC, RAM[$4F] ← 0. Direct calls and fallthrough supply different initial values.",
-        0x091A: "BD:A7 → A5. Restores page zero and leaves the cursor in place.",
-        0x0914: "Decrements BD:A7, then shares the read at $091A.",
-        0x2A20: "Index = RAM[$37] − 14. Slots $2A27–$2A2D select tables by index. A0 supplies the offset.",
+        0x00C9, 0x01C1, 0x01CC, 0x02F6, 0x0375, 0x052A, 0x052E, 0x0532,
+        0x0534, 0x0539, 0x0914, 0x091A, 0x13D8, 0x13DC, 0x1A50, 0x1E90,
+        0x1E93, 0x20ED, 0x2A20, 0x2C26, 0x2C95, 0x32CB, 0x3DA0, 0x3DAD,
     },
     "trainer": {
-        0x0808: "From $0949 with bank and ACC zero, subtract B2 then join $0809. In entier-tail, B2 = $80. A3.low becomes 4 and BE wraps through 255 multiplications before $0835 returns to $094B.",
-        0x0D4B: "After $0DA8, emit bits 8–6, 5–3 and 2–0 of editor_control:BA as octal digits.",
-        0x0D82: "Save the diagnostic in BA and select ERROR. With editor_control zero, $4D prints as 0115.",
-        0x0B6F: "Token in ACC → length in ACC via ($B5 + token) modulo 256.",
-        0x0BB2: "B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.",
-        0x3E67: "Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.",
-        0x0640: "ACC zero. Scan [A0] from most significant digits. A zero byte costs two places in B2 and decrements A0. A zero high digit costs one. A1 tracks the destination.",
-        0x038A: "Shared signed arithmetic path from $0854 with A0.H = 1 for both 9+3 and 9−3. Follow $03D3 versus $03E6.",
-        0x0302: "A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.",
-        0x0334: "A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.",
-        0x1647: "RAM[$68] selects the translation table, RAM[$69] supplies its offset. The byte returns in ACC.",
-        0x206E: "Packed ACC selects offsets from $66. High nibble → A1, low nibble → A0.",
-        0x20A2: "Copy two bytes from the high selector pair to the low selector pair. Both offsets advance once.",
-        0x20BC: "ACC → B0, decrement pointer zero, check against pointer three and write B0 on success.",
-        0x2175: "ACC supplies the destination offset. Read two consecutive bytes and advance pointer zero twice.",
-        0x2130: "ACC selects a two-byte pointer. Returns the addressed byte in ACC with page zero restored.",
+        0x0302, 0x0334, 0x038A, 0x0640, 0x0808, 0x0B6F, 0x0BB2, 0x0D4B,
+        0x0D82, 0x1647, 0x206E, 0x20A2, 0x20BC, 0x2130, 0x2175, 0x3E67,
     },
 }
 
@@ -232,7 +199,7 @@ def review(d, index, instruction_starts):
     index["blocks"] = blocks
     # Validate explicit dispatch notes independently of the action names.
     routes = defaultdict(list)
-    contracts = CONTRACTS[image].copy()
+    contracts = {}
     # A branch or dispatch entry can have a checked reading even when it
     # isn't a catalog routine. Keep this count separate from call contracts.
     entry_notes = {}
@@ -241,27 +208,26 @@ def review(d, index, instruction_starts):
         pending = []
         lines = source.splitlines()
         for i, line in enumerate(lines):
-            if line.startswith("; Entry · "):
+            if line.startswith(("; Entry · ", "; Contract · ")):
                 label = lines[i + 1] if i + 1 < len(lines) else ""
-                pc = by_name.get(label.removesuffix(":"))
-                note = line.removeprefix("; Entry · ").strip()
+                overlap = re.fullmatch(r"\.overlap \$([0-9A-F]{4})", label)
+                if overlap:
+                    pc = int(overlap[1], 16)
+                else:
+                    pc = by_name.get(label[:-1]) if label.endswith(":") else None
+                note = line.split(" · ", 1)[1].strip()
+                routine = line.startswith("; Contract · ")
                 if (
-                    not label.endswith(":")
-                    or pc not in instruction_starts
-                    or pc in annotations
+                    pc not in instruction_starts
+                    or pc not in names
+                    or (pc in annotations) != routine
                     or pc in UNKNOWN[image]
                     or pc in entry_notes
+                    or pc in contracts
                     or not note
                 ):
-                    raise ValueError(f"invalid or duplicate entry note for {label}")
-                entry_notes[pc] = note
-            if line.startswith("; Contract · "):
-                name = lines[i + 1].removesuffix(":") if i + 1 < len(lines) else ""
-                pc = by_name.get(name)
-                note = line.removeprefix("; Contract · ").strip()
-                if pc not in annotations or pc in contracts or not note:
-                    raise ValueError(f"invalid or duplicate contract for {name}")
-                contracts[pc] = note
+                    raise ValueError(f"invalid or duplicate source note for {label}")
+                (contracts if routine else entry_notes)[pc] = note
             match = re.fullmatch(
                 r"; Dispatch \$([0-9A-F]{4}) index \$([0-9A-F]{2})", line
             )
@@ -281,6 +247,8 @@ def review(d, index, instruction_starts):
                 pending = []
         if pending:
             raise ValueError("orphaned dispatch comment")
+    if missing := CORE_CONTRACTS[image] - contracts.keys():
+        raise ValueError(f"{image} missing core contracts {sorted(missing)}")
     if len(routes) != {"p7": 105, "trainer": 106}[image]:
         raise ValueError("dispatch review coverage changed")
     files = [s.splitlines() for s in index["files"].values()]

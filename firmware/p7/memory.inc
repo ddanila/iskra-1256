@@ -51,6 +51,13 @@
 .reg expansion_offset, B4
 .reg chars_left, B5
 .reg key_character, A5
+.reg input_offset, A1
+
+; Translation on pages $2A, $2C and $35. The code cursor descends.
+.reg destination_page, BB
+.reg destination_offset, A2
+.reg quoted_character, A5
+.reg translation_token, B5
 .equ extra_character, $80
 
 ; Keyboard tokens. The class encodes the base length, the low digit selects text.

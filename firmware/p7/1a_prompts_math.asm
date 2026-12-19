@@ -78,7 +78,7 @@ emit_not_completed_message:
     RET                       ; 1A4F ВВ
 
 ; observed · Count BF:BE down while carrying decimal digits into A0, A2 and the low nibble of A4
-; BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.
+; Contract · BF:BE → packed decimal in A4 low, A2 and A0. ЛИСТ converts $0B60 to $2912 and $0B5C to $2908.
 binary_to_packed_decimal:
     ST A0                     ; 1A50 ↑А
     ST A0                     ; 1A51 ↑А

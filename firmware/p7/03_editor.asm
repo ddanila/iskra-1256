@@ -72,6 +72,7 @@ key_controls:
 ; Read one character of a keyboard expansion. ПЕЧАТЬ uses offsets $66–$6B.
 ; Input    expansion_offset (B4), ACC zero
 ; Output   A5 receives ROM[$0300 + B4]. The caller decrements B5 at $04AF.
+; Contract · ACC zero and B4 offset → A5 receives the next expansion byte. $04AF then decrements B5.
 read_key_expansion_char:
     ADD expansion_offset      ; 0375 +В
     TABLE                     ; 0376 ТАБ
@@ -524,6 +525,7 @@ message_stop:
     .iskra "ОСТАНОВ"          ; 0523
 
 ; observed · ЛИСТ enters with ACC zero. Add 6 + 3 + 1 and fall through for 17 characters in A4.
+; Contract · ЛИСТ from $1A1D, ACC zero → A4 = 17. Fall through $052E after adding ten.
 set_free_memory_message_length:
     ADDI $06                  ; 052A +С
 set_not_completed_length:
@@ -532,16 +534,19 @@ set_completed_length:
     ADDK 1                    ; 052D +К
 
 ; observed · Direct entry with ACC zero counts seven characters for ОШИБКА or ОСТАНОВ. Fallthrough adds seven to ACC.
+; Contract · ОСТАНОВ and ОШИБКА enter directly with zero → A4 = 7. ЛИСТ shares the final seven.
 set_short_message_length:
     ADDI short_message_length ; 052E +С
     ST message_length         ; 0530 ↑А
     RET                       ; 0531 ВВ
 
 ; observed · With ACC zero, skip the 17 free-memory characters in addition to the shared prefix. B4 becomes $23.
+; Contract · ОСТАНОВ → B4 = $23. Skip the 17 characters of the ЛИСТ message before the shared offset.
 select_stop_message:
     ADDI free_memory_length   ; 0532 +С
 
 ; observed · Direct entry adds 8 + 3 + 7 to zero for offset $12. From $0532 it adds the same displacement to 17.
+; Contract · ЛИСТ from $1A1F, ACC zero → B4 = $12. Offsets count from $0500.
 select_free_memory_message:
     ADDI $08                  ; 0534 +С
 select_completed_message:
@@ -550,6 +555,7 @@ select_not_completed_message:
     ADDI short_message_length ; 0537 +С
 
 ; observed · Save ACC in B4. The error path at $0730 enters with zero to select ОШИБКА.
+; Contract · ACC → B4. From $0730, zero selects ОШИБКА at $0500.
 set_message_offset:
     ST message_offset         ; 0539 ↑В
     RET                       ; 053A ВВ

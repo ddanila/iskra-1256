@@ -129,7 +129,7 @@ load_reference_spelling:
 
 ; Entry · Read the next spelling byte through four into BF. On W2 clear discard the delimiter and finish the reference. Otherwise classify the accepted byte again at $2899 to separate digits from letters.
 scan_spelling_forwards:
-    CALL load_bf_from_pointer_four ; 288F ПВ
+    CALL peek_record_byte     ; 288F ПВ
     ST B0                     ; 2891 ↑В
     ADD listing_code          ; 2892 +В
     CALL classify_letter_or_digit ; 2893 ПВ
@@ -576,7 +576,7 @@ begin_advance_pointer_four_by_two:
     CALL advance_pointer_four_by_two ; 2A30 ПВ
 
 scan_tagged_bytes:
-    CALL begin_load_bf_from_pointer_four ; 2A32 ПВ
+    CALL consume_record_byte  ; 2A32 ПВ
     ADDI $7F                  ; 2A34 +С
     SUB BF                    ; 2A36 −В
     BW2 scan_tagged_bytes     ; 2A37 УП2
@@ -682,7 +682,7 @@ check_combined_bit_five:
 
 ; Contract · Scan pointer four to a byte in $80…$8F. Skip $8E and its two link bytes, then scan the comment body a byte at a time. Return with BF holding the tag, B7 its low nibble, ACC zero and W1 clear. Pointer four still selects the tag.
 find_declaration_tag:
-    CALL load_bf_from_pointer_four ; 2A92 ПВ
+    CALL peek_record_byte     ; 2A92 ПВ
     ADDI $7F                  ; 2A94 +С
     SUB BF                    ; 2A96 −В
     BW2 .advance              ; 2A97 УП2
@@ -987,8 +987,8 @@ unpack_name_tag:
     RET                       ; 2BF9 ВВ
 
 ; Contract · Read and advance pointer four before the next record operation.
-begin_load_bf_from_pointer_four:
-    CALL load_bf_from_pointer_four ; 2BFA ПВ
+consume_record_byte:
+    CALL peek_record_byte     ; 2BFA ПВ
     CALL advance_pointer_four ; 2BFC ПВ
     RET                       ; 2BFE ВВ
     .byte $38                 ; 2BFF unclassified
@@ -1409,7 +1409,7 @@ retreat_until_match:
     ADD BE                    ; 2DA1 +В
     ANDI $40                  ; 2DA2 ∧
     BNW1 unobserved_scan_exit ; 2DA4 УП0
-    CALL append_pair_seven    ; 2DA6 ПВ
+    CALL append_reference_address ; 2DA6 ПВ
     JMP resume_workspace_execution ; 2DA8 БП
 
 ; Branch destination only. No observed entry.

@@ -67,7 +67,7 @@ subtract_then_prepare_short:
 
 ; Dispatch $03F7 index $00
 ; observed · Scan packed digits from A0. Skip zero bytes in pairs and adjust B2 for a leading zero nibble.
-; ACC zero. Scan [A0] from most significant digits. A zero byte costs two places in B2 and decrements A0. A zero high digit costs one. A1 tracks the destination.
+; Contract · ACC zero. Scan [A0] from most significant digits. A zero byte costs two places in B2 and decrements A0. A zero high digit costs one. A1 tracks the destination.
 normalize_decimal_digits:
 .scope
 .reg exponent, B2
@@ -624,6 +624,7 @@ select_page_and_mask_exponent:
 ; From $0806, $42 selects $0842 on no borrow. From $0949, the same
 ; byte subtracts B2 from zero ($80 in entier-tail) before adding four.
     BW2 .lookup_limit_pair    ; 0807 УП2
+; Contract · From $0949 with bank and ACC zero, subtract B2 then join $0809. In entier-tail, B2 = $80. A3.low becomes 4 and BE wraps through 255 multiplications before $0835 returns to $094B.
 .overlap $0808
     SUB B2                    ; 0808 −В
     ADDK 4                    ; 0809 +К
@@ -1015,6 +1016,7 @@ check_fractional_tail:
 ; is ORI. With ACC zero, limit six and B2 zero, $57 + 6 − 0 − 1
 ; gives $5C. W1 selects the return at $092B without rounding 3/2.
     JMP remaining_digit_count ; 094F БП
+; Entry · From $0902 use the operand of the preceding jump as ORI $57. With zero ACC, pass $57 to $0922 with W1 and W2 clear. See integer-real for the resulting count test.
 .overlap $0950
     ORI $57                   ; 0950 ∨ · integer-real
     JMP remaining_digit_count ; 0952 БП · integer-real

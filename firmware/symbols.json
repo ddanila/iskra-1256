@@ -2914,8 +2914,8 @@
     ],
     "20ED": [
       "report_pointer_limit",
-      "inferred",
-      "Load error selector eleven and transfer to the lower bank"
+      "observed",
+      "Select diagnostic $0B or $0C and recover according to interpreter state"
     ],
     "2127": [
       "resolve_pointer",
@@ -2973,8 +2973,8 @@
       "Retreat pointer three before fetching a byte"
     ],
     "219C": [
-      "write_bf_at_pointer_nine",
-      "inferred",
+      "place_listing_character",
+      "observed",
       "Store BF via B0 through pointer nine"
     ],
     "21A4": [
@@ -2988,12 +2988,12 @@
       "Advance pointer one, fetch via the lower bank and save at $47"
     ],
     "21BE": [
-      "read_previous_into_field",
+      "restore_program_byte",
       "observed",
       "Read through pointer three into $42"
     ],
     "21C3": [
-      "read_previous_into_flags",
+      "restore_control_flags",
       "observed",
       "Read through pointer three into $44"
     ],
@@ -3038,7 +3038,7 @@
       "Write through pointer nine and check the new position"
     ],
     "2200": [
-      "compare_pointers",
+      "compare_workspace_to_stack",
       "observed",
       "Compare pairs at $66 and $6C"
     ],
@@ -3063,7 +3063,7 @@
       "Read pointer two into BF"
     ],
     "2236": [
-      "load_bf_from_pointer_four",
+      "peek_record_byte",
       "observed",
       "Read pointer four into BF"
     ],
@@ -3098,7 +3098,7 @@
       "Append two bytes from $80 and $81"
     ],
     "2280": [
-      "set_pair_to_a8",
+      "reset_source_cursor",
       "observed",
       "Initialize an indirect pair to $00A8"
     ],
@@ -3114,7 +3114,7 @@
     ],
     "2297": [
       "set_pointer_four",
-      "inferred",
+      "observed",
       "Store ACC and zero in $6E and $6F"
     ],
     "229C": [
@@ -3123,7 +3123,7 @@
       "Write ACC through pointer four"
     ],
     "22AB": [
-      "save_workspace_pointer",
+      "restore_spelling_cursor",
       "observed",
       "Save A3 and A4 at $84 and $85"
     ],
@@ -3153,7 +3153,7 @@
       "Isolate and toggle bit seven in B2"
     ],
     "22D2": [
-      "copy_then_advance_pointer",
+      "save_program_position",
       "observed",
       "Copy pointer two to four and advance pointer two"
     ],

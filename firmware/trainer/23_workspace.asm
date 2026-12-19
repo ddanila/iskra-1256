@@ -98,9 +98,9 @@ dispatch_workspace_state:
 
 set_pair_to_a8_with_82:
     ADDI $82                  ; 235C +С
-    CALL set_pair_to_a8       ; 235E ПВ
+    CALL reset_source_cursor  ; 235E ПВ
     ADDI $78                  ; 2360 +С
-    CALL set_pair_to_a8       ; 2362 ПВ
+    CALL reset_source_cursor  ; 2362 ПВ
     ADDK 1                    ; 2364 +К
     ST [interpreter_state]    ; 2365 ↑Я
     ST [key_state]            ; 2367 ↑Я
@@ -618,7 +618,7 @@ select_stored_input:
     SUBK 1                    ; 25A7 −К
     BW1 .load_bf_from_pointer_two ; 25A8 УП1
     DISPATCH $26              ; 25AA ПК
-    .byte lo(check_pointer_limit) ; 25AC dispatch offset
+    .byte lo(insert_source_character) ; 25AC dispatch offset
 
 .load_bf_from_pointer_two:
     CALL fetch_source_character ; 25AD ПВ · edit-line
@@ -714,10 +714,11 @@ save_pointer_flag:
 ; Focus · Pointer equality · Compare the selected pair before filling digits.
 .org $2600
 
-check_pointer_limit:
-    ADDI $2E                  ; 2600 +С
+; Contract · With ACC zero compare pointer two with fourteen. If inserting inside the text shift the suffix up by one, using fifteen as a temporary descending cursor and saving it in A3:A4. Increment fourteen. Page $0E reports 0013 before the final store. Otherwise put BF at pointer two and dispatch to the width calculation.
+insert_source_character:
+    ADDI (2 << 4) | 14        ; 2600 +С
     CALL compare_pointer_equality ; 2602 ПВ
-    BW1 .advance_pointer      ; 2604 УП1
+    BW1 .extend_source        ; 2604 УП1
     ADD [pointer_15_high]     ; 2606 +Я
     ST A3                     ; 2608 ↑А
     ADD [pointer_15_low]      ; 2609 +Я
@@ -726,39 +727,41 @@ check_pointer_limit:
     CALL copy_pointer         ; 260E ПВ
 
 .compare_workspace_end:
-    ADDI $F2                  ; 2610 +С
+    ADDI (15 << 4) | 2        ; 2610 +С
     CALL compare_pointer_order ; 2612 ПВ
-    BW1 .save_pointer_pair    ; 2614 УП1
-    ADDI $84                  ; 2616 +С
+    BW1 .restore_cursor       ; 2614 УП1
+    ADDI pointer_15_high      ; 2616 +С
     CALL read_pointed_byte    ; 2618 ПВ
     ST B0                     ; 261A ↑В
-    ADDI $85                  ; 261B +С
+    ADDI pointer_15_low       ; 261B +С
     CALL increment_pointer    ; 261D ПВ
-    ADDI $84                  ; 261F +С
+    ADDI pointer_15_high      ; 261F +С
     CALL write_pointed_byte   ; 2621 ПВ
-    ADDI $F2                  ; 2623 +С
+    ADDI (15 << 4) | 2        ; 2623 +С
     CALL retreat_pointer_by_digit ; 2625 ПВ
     JMP .compare_workspace_end ; 2627 БП
 
-.save_pointer_pair:
+.restore_cursor:
     ADD A3                    ; 2629 +А
     ST [pointer_15_high]      ; 262A ↑Я
     ADD A4                    ; 262C +А
     ST [pointer_15_low]       ; 262D ↑Я
 
-.advance_pointer:
-    ADDI $83                  ; 262F +С
+.extend_source:
+    ADDI pointer_14_low       ; 262F +С
     CALL increment_pointer    ; 2631 ПВ
     ADD [pointer_14_high]     ; 2633 +Я
     XORI $0E                  ; 2635 ДС
-    BNW1 .write_workspace_byte ; 2637 УП0
-    CALL report_pointer_limit ; 2639 ПВ ?
+; After 3,415 characters from $00A8, the free cell is $0DFF.
+; The next increment reaches $0E00 and prevents the store.
+    BNW1 .put_character       ; 2637 УП0
+    CALL report_pointer_limit ; 2639 ПВ · layout-edit-full
 
-.write_workspace_byte:
+.put_character:
     ST B0                     ; 263B ↑В
     ADD BF                    ; 263C +В
     ST B0                     ; 263D ↑В
-    ADDI $6A                  ; 263E +С
+    ADDI pointer_2_high       ; 263E +С
     CALL write_pointed_byte   ; 2640 ПВ
     DISPATCH $25              ; 2642 ПК
     .byte lo(measure_source_width) ; 2644 dispatch offset
@@ -905,15 +908,17 @@ relocate_edit_buffer:
     ADDK.ST 4                 ; 26ED +К↑
     ADD [pointer_2_high]      ; 26EE +Я
     ADDI $F2                  ; 26F0 +С
-    BW2 .select_workspace_page ; 26F2 УП2
-    JMP .route_pointer_copy   ; 26F4 БП
+; Carry comes from adding $F2 to the proposed page. In layout-recall
+; $0DFF + $0400 = $11FF. The two stores replace it with $0E00.
+    BW2 .clamp_at_workspace   ; 26F2 УП2
+    JMP .move_text            ; 26F4 БП
 
-.select_workspace_page:
-    ADDI $0E                  ; 26F6 +С ?
-    ST [pointer_2_high]       ; 26F8 ↑Я ?
-    ST [pointer_2_low]        ; 26FA ↑Я ?
+.clamp_at_workspace:
+    ADDI $0E                  ; 26F6 +С · layout-clamp
+    ST [pointer_2_high]       ; 26F8 ↑Я · layout-clamp
+    ST [pointer_2_low]        ; 26FA ↑Я · layout-recall
 
-.route_pointer_copy:
+.move_text:
     DISPATCH $27              ; 26FC ПК
     .byte lo(finish_buffer_relocation) ; 26FE dispatch offset
     .byte $38                 ; 26FF unclassified
@@ -925,6 +930,8 @@ relocate_edit_buffer:
 finish_buffer_relocation:
     ADDI (2 << 4) | 14        ; 2700 +С
     CALL copy_pointer         ; 2702 ПВ
+; The source ends just before pointer nine. The destination ends
+; just before pointer fourteen. Copy high addresses first to handle overlap.
     CALL move_source_backwards ; 2704 ПВ
     ST [pointer_13_high]      ; 2706 ↑Я
     ST [pointer_13_low]       ; 2708 ↑Я
@@ -1087,7 +1094,7 @@ initialize_workspace_scan:
     CALL advance_pointer_two  ; 27C7 ПВ
 
 .emit:
-    CALL write_bf_at_pointer_nine ; 27C9 ПВ
+    CALL place_listing_character ; 27C9 ПВ
     ADDI $79                  ; 27CB +С
     CALL increment_pointer    ; 27CD ПВ
     JMP .repeat               ; 27CF БП

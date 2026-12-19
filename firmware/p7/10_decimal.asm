@@ -1111,7 +1111,7 @@ report_exponent_overflow:
     ADDK 1                    ; 13D7 +К
 
 ; observed · ОШИБКА 25 · division by zero with ACC zero. Table 16, pp. 145–146.
-; ACC + 25 → BE. The zero-divisor path bypasses normal arithmetic result dispatch.
+; Contract · ACC + 25 → BE. The zero-divisor path bypasses normal arithmetic result dispatch.
 report_division_by_zero:
     ADDK 1                    ; 13D8 +К
     ADDK 1                    ; 13D9 +К
@@ -1125,7 +1125,7 @@ report_byte_operand_range:
     ADDK 1                    ; 13DB +К
 
 ; observed · ОШИБКА 21 · no program with ACC zero. Table 16, pp. 145–146.
-; ACC + 21 → BE via $13EC and $0710. Empty ВЫВОД П enters with 0. Division by zero passes with 4.
+; Contract · ACC + 21 → BE via $13EC and $0710. Empty ВЫВОД П enters with 0. Division by zero passes with 4.
 report_no_program:
     ADDK 1                    ; 13DC +К
 

@@ -7,6 +7,7 @@
 
 ; Recover B2, B9 and B1 saved at $2126–$212E. Rebuild the editor position
 ; and decrement the nesting byte before returning.
+; Contract · ACC zero. Restore B2, B9 and B1 from the saved translation context, set A1 from editor_offset + 1 and rebuild the window via the other bank. Decrement editor_flags modulo 256. In quote-limit return to $21DA with ACC zero.
 restore_translation_registers:
     ADD [translation_b2]      ; 3400 +Я
     ST B2                     ; 3402 ↑В
@@ -246,14 +247,15 @@ begin_format_field_store:
     RET                       ; 3509 ВВ ?
 
 ; observed · Advance BB:A2 then compare it with the program cursor
+; Contract · ACC zero. Advance BB:A2 modulo 65536. Without a low carry subtract one before adding BB and one, so the page stays put. Test the new address against BD:A7 at $2A00 and return on success. A collision during text copying uses the same comparison from $2C9A.
 advance_destination_pointer:
-    ADD A2                    ; 350A +А
+    ADD destination_offset    ; 350A +А
     ADDK.ST 1                 ; 350B +К↑
     BW2 .apply_carry          ; 350C УП2
     SUBK 1                    ; 350E −К
 
 .apply_carry:
-    ADD BB                    ; 350F +В
+    ADD destination_page      ; 350F +В
     ADDK.ST 1                 ; 3510 +К↑
     CALL compare_cursor_and_destination ; 3511 ПВ
     RET                       ; 3513 ВВ

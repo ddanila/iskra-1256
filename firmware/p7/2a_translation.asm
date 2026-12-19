@@ -5,20 +5,25 @@
 ; Focus · Grammar records · Split class and payload, saving a retry offset in B4.
 .org $2A00
 
-; observed · Compare BD:A7 and BB:A2
+; The caller at $2C9A writes at $012D in quote-limit, then retreats
+; to $012C. Both addresses are on page one. The second comparison
+; falls through at $2A0D. The different-page error at $2A04 is unvisited.
+; Contract · ACC zero. Compare descending BD:A7 against growing BB:A2. A lower page or, on equal pages, a lower offset calls cleanup. Equality returns with W2 set and ACC zero. Preserve both cursors. The four callers include a check after destination growth at $3511.
 compare_cursor_and_destination:
-    ADD BD                    ; 2A00 +В
-    SUB BB                    ; 2A01 −В
+    ADD cursor_page           ; 2A00 +В
+    SUB destination_page      ; 2A01 −В
     BW2 .compare_pages        ; 2A02 УП2
     CALL compiler_cleanup     ; 2A04 ПВ ?
 
 .compare_pages:
-    ADD BD                    ; 2A06 +В
-    SUB BB                    ; 2A07 −В
+    ADD cursor_page           ; 2A06 +В
+    SUB destination_page      ; 2A07 −В
+; $2A02 already excluded a lower cursor page. Subtracting one again
+; now distinguishes strictly higher from equal pages.
     SUBK 1                    ; 2A08 −К
     BW2 .done                 ; 2A09 УП2
-    ADD A7                    ; 2A0B +А
-    SUB A2                    ; 2A0C −А
+    ADD cursor_offset         ; 2A0B +А
+    SUB destination_offset    ; 2A0C −А
     BW2 .done                 ; 2A0D УП2
     CALL compiler_cleanup     ; 2A0F ПВ · p7-1932
 
@@ -42,6 +47,7 @@ enter_grammar_lookup:
 
 ; observed · Bias the page selector by $F2 before dispatch
 ; Subtract the first page code modulo 256. A0 is the offset within the selected page.
+; Contract · Put ACC.low in A4.high and add the page bias $F2 to RAM[$37]. Slots $2A27–$2A2D select readers by index. A0 supplies the offset. Compare the trainer’s zero-based page at $1647.
 dispatch_grammar_page:
     ST.H A4                   ; 2A20 ↑СА
     ADD [grammar_page_code]   ; 2A21 +Я
@@ -682,12 +688,13 @@ write_translation_byte:
 ; observed · Check the destination, write B5 at BD:A7 and retreat. In 9+3 the first bytes are $29 $14 $23.
 ; Later stores can replace provisional bytes. For А00, $13 becomes $B0.
 ; А01 and А10 change this byte and the corresponding $70 print reference.
+; Contract · With ACC zero check BD:A7 against BB:A2, write B5 and retreat the cursor through the other bank. Equality permits the store here. Compare trainer $21EB, where equality after advancing reports RECALL. On П7 with 4 KiB, $0FFE distinguishes + ($14), − ($15), × ($16) and / ($17).
 store_token_and_retreat:
     CALL compare_cursor_and_destination ; 2C26 ПВ
-    ADD BD                    ; 2C28 +В
+    ADD cursor_page           ; 2C28 +В
     PAGE                      ; 2C29 УСМ
-    ADD B5                    ; 2C2A +В
-    ST [A7]                   ; 2C2B ↑(А)
+    ADD translation_token     ; 2C2A +В
+    ST [cursor_offset]        ; 2C2B ↑(А)
     BANK                      ; 2C2C УСП
     CALL retreat_program_cursor ; 2C2D ПВ
     RET                       ; 2C2F ВВ
@@ -720,7 +727,8 @@ select_token_from_index:
     ST B5                     ; 2C41 ↑В
     RET                       ; 2C42 ВВ
 
-begin_check_next_offset:
+; Entry · The closing quote reaches this check with ACC zero. $23C7 checks for an empty field. On return save the updated input offset from A1, then advance the translation cursor.
+finish_quoted_text:
     CALL check_next_offset    ; 2C43 ПВ
     ADD A1                    ; 2C45 +А
     ST [editor_offset]        ; 2C46 ↑Я
@@ -833,16 +841,18 @@ compare_end_marker_with_1:
     RET                       ; 2C94 ВВ
 
 ; observed · Copy A5 into the descending program buffer until a closing quote. See ИСКРА in manual-strings.
-; A5 supplies a character. A double quote terminates the copy. Follow the ИСКРА bytes at $2C9F.
+; Contract · A5 supplies the next character and A1 follows the editor read. A closing quote ends the copy. Otherwise check the descending cursor, write through BD:A7, retreat and read the next byte. An absent quote in quote-limit reaches cleanup at $21D8 after 180 writes.
 copy_quoted_characters:
-    ADD A5                    ; 2C95 +А
+    ADD quoted_character      ; 2C95 +А
     XORI '"'                  ; 2C96 ДС
-    BW1 begin_check_next_offset ; 2C98 УП1
+    BW1 finish_quoted_text    ; 2C98 УП1
+; Only accepted editor characters can supply a closing quote. If the
+; editor suppressed it, reads continue into earlier buffer contents.
     CALL compare_cursor_and_destination ; 2C9A ПВ
-    ADD BD                    ; 2C9C +В
+    ADD cursor_page           ; 2C9C +В
     PAGE                      ; 2C9D УСМ
-    ADD A5                    ; 2C9E +А
-    ST [A7]                   ; 2C9F ↑(А)
+    ADD quoted_character      ; 2C9E +А
+    ST [cursor_offset]        ; 2C9F ↑(А)
     BANK                      ; 2CA0 УСП
     CALL retreat_program_cursor ; 2CA1 ПВ
     ADD [editor_offset]       ; 2CA3 +Я

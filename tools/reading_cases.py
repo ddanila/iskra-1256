@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from . import p7_quotes
 from .console import display, encode
 from .trainer_cases import Case, expression
 
@@ -68,13 +69,14 @@ def runs(image):
                 # S108 is a dedicated line, outside the encoded key matrix.
                 before, reset, after = example.get("keys", "<DISPLAY>").partition("<RESET>")
                 case = Case(name, lang, source, keys=before)
-            run = dict(id=name, image=image, ramKiB=4, contacts=case.stream())
+            run = {"id": name, "image": image, "ramKiB": 4, "contacts": case.stream()}
             if reset:
                 run["contacts"] += ["reset", *Case(name, lang, "", keys=after).stream()]
             if example.get("printerDisconnected"):
                 run["printerDisconnected"] = True
             yield run
     elif image == "p7":
+        yield from p7_quotes.runs()
         for name, (label, written, requested) in FIELDS.items():
             lines = [
                 '"TEST"=>СА01',
@@ -106,15 +108,18 @@ def validate(run, output, path):
     ):
         raise ValueError(f"{name} conversion changed")
     if name in TRAINER and "cursorOutput" in TRAINER[name]:
-        # DELETE overwrites cells. Check every SOH, LF, tab and space here.
-        # The browser checks the remaining visible text in output separately.
-        expected = "\r\n" + "".join(
-            item
-            if isinstance(item, str)
-            else "<01>" + "\n" * item["row"] + "\t" * item["column"]
-            for item in TRAINER[name]["cursorOutput"]
-        )
-        if not display(output).endswith(expected):
+        # Cursor commands overwrite cells. Keep clears visible in this
+        # comparison. The browser separately checks the final screen.
+        def command(item):
+            if isinstance(item, str):
+                return item
+            if item == {"clear": True}:
+                return "<03>"
+            return "<01>" + "\n" * item["row"] + "\t" * item["column"]
+
+        expected = "\r\n" + "".join(map(command, TRAINER[name]["cursorOutput"]))
+        transcript = "<03>".join(map(display, output.split(b"\x03")))
+        if not transcript.endswith(expected):
             raise ValueError(f"{name} cursor sequence changed")
     elif name in TRAINER:
         expected = "\r\n" + "\r\n".join(TRAINER[name]["output"])
@@ -124,6 +129,8 @@ def validate(run, output, path):
             expected += "\r\n<01>"
         if not text.endswith(expected):
             raise ValueError(f"{name} terminal changed: {text[-120:]!r}")
+    if run["image"] == "p7" and name.removeprefix("p7-") in p7_quotes.WORDS:
+        p7_quotes.validate(name.removeprefix("p7-"), output)
     if name in FIELDS:
         tape = (path / "empty.tap").read_bytes()
         last = b"TWO" if name == "fields-pair" else b"OLD"

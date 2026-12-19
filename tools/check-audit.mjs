@@ -42,7 +42,8 @@ for (const [image, sessions] of Object.entries(runs)) {
       "floor-limit": ["!0130 ERROR"],
     };
     const example = image === "trainer" && readings[run.id];
-    if (example || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    const quoted = run.id.startsWith("p7-quote-");
+    if (example || quoted || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
@@ -53,6 +54,16 @@ for (const [image, sessions] of Object.entries(runs)) {
         const expected = example.output
           .map(line => line.replaceAll("$", "¤").trim()).filter(Boolean);
         assert.deepEqual(lines.slice(-expected.length), expected, run.id);
+      } else if (quoted) {
+        const echoed = {
+          "p7-quote-close": 'TOЧT")',
+          "p7-quote-short": 'TOЧTA"',
+          "p7-quote-limit": 'TOЧTAM',
+        };
+        const code = run.id === "p7-quote-limit" ? 2 : 1;
+        assert.deepEqual(lines.slice(-3), [
+          '?1 ПEЧATЬ("' + echoed[run.id], "OШИБKA " + code, ":1",
+        ], run.id);
       } else if (conversions[run.id]) {
         const expected = conversions[run.id];
         assert.deepEqual(lines.slice(-expected.length), expected);

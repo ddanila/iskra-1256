@@ -82,6 +82,7 @@ select_boot_workspace:
 ; observed · Read low offset $69 into B0 and select the ROM page from $68
 ; ROM address = $1600 + 256 × RAM[$68] + RAM[$69]. The byte returns in ACC.
 ; Page selector zero reads this very page through $16C6. Selectors one to nine reach pages $17–1F.
+; Contract · On page zero $68 selects a grammar page and $69 its offset. One of ten TABLE readers returns the requested byte in ACC. The cursor is unchanged, so an operand needs a separate increment before fetching.
 fetch_translation_table:
     ADD [pointer_1_low]       ; 1647 +Я
     ST B0                     ; 1649 ↑В

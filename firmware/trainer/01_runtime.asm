@@ -371,7 +371,7 @@ runtime_set_bits_08_in_a1:
     CALL select_second_group  ; 0300 ПВ
 
 ; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
-; A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
+; Contract · A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
 multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
     CALL inspect_leading_digit ; 0304 ПВ
@@ -419,7 +419,7 @@ combine_sign_and_exponent:
     CALL exchange_decimal_operands ; 0332 ПВ
 
 ; observed · Both languages route 9/3 here through $0854 with A0.H = 0.
-; A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.
+; Contract · A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.
 divide_decimal_operands:
     CALL mask_b3_with_80      ; 0334 ПВ
     ADD B2                    ; 0336 +В
@@ -512,7 +512,7 @@ compare_b3_with_80:
     ST B3                     ; 0389 ↑В
 
 ; observed · Both languages route addition and subtraction here through $0854.
-; Shared signed arithmetic path from $0854 with A0.H = 1 for both 9+3 and 9−3. Follow $03D3 versus $03E6.
+; Contract · Shared signed arithmetic path from $0854 with A0.H = 1 for both 9+3 and 9−3. Follow $03D3 versus $03E6.
 combine_signs:
     CALL extract_sign         ; 038A ПВ
     ADD B2                    ; 038C +В

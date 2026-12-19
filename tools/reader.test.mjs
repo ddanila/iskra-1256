@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { decode, describe, next, replay } from "./reader.mjs";
 import { checkTransfer } from "./transfer-algorithms.mjs";
 import { checkEditor } from "./editor-algorithms.mjs";
+import { checkCapacity } from "./capacity-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);
@@ -165,4 +166,70 @@ test("advance_pointer_two propagates the increment carry alone", () => {
   verify();
   steps[4][11] = 1;
   assert.throws(verify, assert.AssertionError);
+});
+
+test("the trainer stack comparison sets W2 when the low bytes meet", () => {
+  const ram = new Uint8Array(256);
+  ram.set([15, 243], 0x66);
+  ram.set([15, 243], 0x6c);
+  const steps = Array.from({length: 11}, () => []);
+  steps[0] = [0x2200, 0x2202, 0, 0];
+  steps[5] = [0x2208, 0x220e];
+  steps[10] = [0x2214, 0x225a, 2, 512];
+  const verify = () => checkCapacity(false, steps, 0, ram, assert.ok);
+  verify();
+  steps[10][3] = 0;
+  assert.throws(verify, assert.AssertionError);
+  ram[0x6d]--;
+  steps[10][3] = 255;
+  verify();
+  ram[0x6c]++;
+  assert.throws(verify, assert.AssertionError);
+  steps[5][1] = 0x220a;
+  steps[8] = [0x220d, 0x225a, 2, 513];
+  verify();
+});
+
+test("П7 accepts equal cursors and distinguishes the two cleanup sites", () => {
+  const ram = new Uint8Array(256);
+  ram[45] = ram[43] = 1;
+  ram[31] = ram[26] = 45;
+  const steps = Array.from({length: 10}, () => []);
+  steps[0] = [0x2a00, 0x2a01, 0, 0];
+  steps[2] = [0x2a02, 0x2a06];
+  steps[6] = [0x2a09, 0x2a0b];
+  steps[9] = [0x2a0d, 0x2a11];
+  const verify = () => checkCapacity(true, steps, 0, ram, assert.ok);
+  verify();
+  ram[31]--;
+  assert.throws(verify, assert.AssertionError);
+  steps[9][1] = 0x2a0f;
+  verify();
+  ram[45] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][1] = 0x2a04;
+  verify();
+});
+
+test("adding four pages to the editor end saturates at $0E00", () => {
+  const ram = new Uint8Array(256);
+  const write = (pc, a, v) => [pc, 0, 0, 0, 0, 0, 0, 1, a, 255, 0, v];
+  ram.set([13, 255], 0x6a);
+  const steps = [
+    [0x26eb, 0x26ed, 0, 0], write(0x26ed, 0x6a, 17), [], [],
+    [0x26f2, 0x26f6], [], write(0x26f8, 0x6a, 14), write(0x26fa, 0x6b, 0),
+    write(0x20a5, 0x82, 14), write(0x20ab, 0x83, 0),
+  ];
+  const verify = () => checkCapacity(false, steps, 0, ram, assert.ok);
+  verify();
+  steps[7][11] = 255;
+  assert.throws(verify, assert.AssertionError);
+  ram[0x6a] = 9;
+  steps[1][11] = 13;
+  steps[4][1] = 0x26f4;
+  steps.splice(5, 3);
+  assert.throws(verify, assert.AssertionError);
+  steps[5][11] = 13;
+  steps[6][11] = 255;
+  verify();
 });

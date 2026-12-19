@@ -153,7 +153,7 @@ suffix_call:
     .iskra "CALL "            ; 0B6A
 
 ; observed · Add $B5 modulo 256 to select a length for tokens $BE–$FC.
-; Token in ACC → length in ACC via ($B5 + token) modulo 256.
+; Contract · Token in ACC → length in ACC via ($B5 + token) modulo 256.
 read_token_length:
     ADDI $B5                  ; 0B6F +С
     TABLE                     ; 0B71 ТАБ
@@ -226,7 +226,7 @@ token_lengths:
     .byte 6                   ; 0BB1 token $FC " CALL "
 
 ; observed · Select the page in B9 and return the spelling offset for B6.
-; B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.
+; Contract · B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.
 locate_token_text:
     ADDI $EE                  ; 0BB2 +С
     SUB B6                    ; 0BB4 −В

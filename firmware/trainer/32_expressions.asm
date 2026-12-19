@@ -22,7 +22,7 @@ begin_expression_scan:
     CALL copy_pointer         ; 320B ПВ
 
 .scan_control_byte:
-    CALL begin_load_bf_from_pointer_four ; 320D ПВ
+    CALL consume_record_byte  ; 320D ПВ
     ADDI $1F                  ; 320F +С
     SUB BF                    ; 3211 −В
     BW2 .advance_scan_index   ; 3212 УП2
@@ -59,7 +59,7 @@ begin_expression_scan:
 ; Contract · Latch the incoming flag before copying and advancing the operand pointer.
 store_expression_flag_b:
     ST [expression_flag_b]    ; 323F ↑Я
-    CALL copy_then_advance_pointer ; 3241 ПВ
+    CALL save_program_position ; 3241 ПВ
     CALL begin_expression_scan ; 3243 ПВ
     ADD BF                    ; 3245 +В
     ANDI low_nibble_mask      ; 3246 ∧
@@ -79,8 +79,8 @@ store_expression_flag_b:
     RET                       ; 3257 ВВ
 
 ; Contract · Read the preceding field before retreating the operand cursor.
-begin_read_previous_into_field:
-    CALL read_previous_into_field ; 3258 ПВ
+unwind_program_byte:
+    CALL restore_program_byte ; 3258 ПВ
     CALL retreat_pointer_three_by_two ; 325A ПВ
     CALL restore_flags_and_pointer ; 325C ПВ
     ADDI $35                  ; 325E +С
@@ -95,7 +95,7 @@ read_pair_74_long:
 
 ; observed · Save the sign of B2 at $30 after reading the previous field
 save_operand_sign:
-    CALL begin_read_previous_into_field ; 3269 ПВ
+    CALL unwind_program_byte  ; 3269 ПВ
     ADD B2                    ; 326B +В
     ANDI sign_bit             ; 326C ∧
     ST [saved_sign]           ; 326E ↑Я
@@ -372,7 +372,7 @@ load_a5_into_be:
     BW1 .check_percent        ; 338A УП1
     ADDI $20                  ; 338C +С
     CALL emit_encoded_byte    ; 338E ПВ
-    CALL load_pointer_15_high_into_a3 ; 3390 ПВ
+    CALL print_reference_name ; 3390 ПВ
     ADD [control_flags]       ; 3392 +Я
     ANDI low_nibble_mask      ; 3394 ∧
     BW1 .check_percent        ; 3396 УП1
@@ -467,7 +467,7 @@ test_numeric_mode_two:
     ADD [numeric_mode]        ; 33F8 +Я
     SUBK 2                    ; 33FA −К
     BNW1 .done                ; 33FB УП0
-    CALL load_pointer_15_high_into_a3 ; 33FD ПВ
+    CALL print_reference_name ; 33FD ПВ
 
 .done:
     RET                       ; 33FF ВВ
@@ -635,7 +635,7 @@ compare_bf_with_27:
 
 ; Contract · Recover flags from the preceding byte before restoring the saved pointer.
 restore_flags_and_pointer:
-    CALL read_previous_into_flags ; 34BB ПВ
+    CALL restore_control_flags ; 34BB ПВ
     CALL pop_pointer_seven    ; 34BD ПВ
     RET                       ; 34BF ВВ
 
@@ -1164,7 +1164,7 @@ test_numeric_mode_one:
     XORI $01                  ; 36EF ДС
     BNW1 .done                ; 36F1 УП0
     CALL emit_expression_space ; 36F3 ПВ
-    CALL load_pointer_15_high_into_a3 ; 36F5 ПВ
+    CALL print_reference_name ; 36F5 ПВ
 
 .done:
     RET                       ; 36F7 ВВ
@@ -1699,7 +1699,7 @@ load_pair_and_rewind_with_37:
 
 ; observed · FORTRAN and ALGOL division probes
 divide_path:
-    CALL begin_read_previous_into_flags ; 38FA ПВ
+    CALL unwind_control_flags ; 38FA ПВ
 ; COMMON calls directly here. The division entry first reads the previous operand.
 swap_for_next_operand:
     BANK                      ; 38FC УСП
@@ -1918,7 +1918,7 @@ check_closing_marker:
     ADDI $29                  ; 39C9 +С
     SUB A5                    ; 39CB −А
     BW2 .dispatch_operator_digit ; 39CC УП2
-    CALL begin_read_previous_into_flags ; 39CE ПВ
+    CALL unwind_control_flags ; 39CE ПВ
 
 .dispatch_operator_digit:
     ADD.L A5                  ; 39D0 +МА
@@ -1968,8 +1968,8 @@ copy_long_operand:
     RET                       ; 39FA ВВ
 
 ; Contract · Recover the preceding flags before reading the second digit group.
-begin_read_previous_into_flags:
-    CALL read_previous_into_flags ; 39FB ПВ
+unwind_control_flags:
+    CALL restore_control_flags ; 39FB ПВ
     CALL read_second_group_prefix ; 39FD ПВ
     RET                       ; 39FF ВВ
 
@@ -2221,7 +2221,7 @@ compare_array_extent:
     CALL copy_pointer         ; 3B0F ПВ
     CALL test_control_bit_seven ; 3B11 ПВ
     BW1 .store_pair           ; 3B13 УП1
-    CALL begin_load_bf_from_pointer_four ; 3B15 ПВ · array-parameter
+    CALL consume_record_byte  ; 3B15 ПВ · array-parameter
     CALL begin_expression_scan ; 3B17 ПВ · array-parameter
     CALL begin_advance_pointer_four_by_two ; 3B19 ПВ · array-parameter
     ADDI $7F                  ; 3B1B +С · array-parameter
@@ -2301,7 +2301,7 @@ skip_control_bytes:
     JMP skip_control_bytes    ; 3B78 БП
 
 continue_expression_scan:
-    CALL copy_then_advance_pointer ; 3B7A ПВ
+    CALL save_program_position ; 3B7A ПВ
     CALL begin_expression_scan ; 3B7C ПВ
     JMP route_scan_precedence ; 3B7E БП
 
