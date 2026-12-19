@@ -7,6 +7,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .assembler import bounded_starts
 from .expanded import recovered_starts
 from .firmware_trace import OUT
 
@@ -48,11 +49,10 @@ def check_boundaries(image, result):
     for address, width in audit[image].items():
         if starts.pop(str(int(address, 16)), None) != width:
             raise ValueError(f"changed audit instruction at {address}")
+    for pc, width in bounded_starts(image).items():
+        if starts.pop(pc, None) != width:
+            raise ValueError(f"changed bounded instruction at {int(pc):04X}")
     if image == "trainer":
-        # A cold, bounded computed GO TO reaches the operand of the CALL
-        # at $3500 as PAGE. The three-step loop never completes a session.
-        if starts.pop(str(0x3501), None) != 1:
-            raise ValueError("missing bounded PAGE entry at 3501")
         for pc, width in recovered_starts().items():
             if starts.pop(str(pc), None) != width:
                 raise ValueError(f"recovered trainer instruction changed at {pc:04X}")

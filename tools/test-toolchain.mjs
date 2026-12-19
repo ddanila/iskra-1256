@@ -296,3 +296,39 @@ assert.deepEqual(
   assert.equal(build(src.replace("ORI", "XORI")).issues[0].code, "E1102");
   assert.equal(build(src.replace("094F", "09FE").replace("0950", "09FF")).issues[0].code, "E1101");
 }
+
+// In the bounded $C0 recording, both bytes of the CALL also belong to
+// instructions on the primary path. Neither neighbor can be dropped.
+{
+  const src = ".org $38B3\nJMP $3809\n.overlap $38B4\nCALL13 $0924\nADD [$38]\nRET";
+  const a = build(src);
+  assert.deepEqual(a.starts, { 0x38b3: 2, 0x38b4: 2, 0x38b5: 2, 0x38b7: 1 });
+  assert.equal(a.lines[0x38b4], 4);
+  assert.equal(a.lines[0x38b5], 5);
+  const roles = { 0x38b3: 1, 0x38b4: 2, 0x38b5: 1, 0x38b6: 2, 0x38b7: 1 };
+  const listing = disassemble(a.bytes, a.kind, isa, {
+    ...a, retained: {}, roles, bounded: { 0x38b4: 2 }, edges: { 0x38b4: [0x2924] },
+  });
+  assert.equal(listing.decoded[0x38b4], "CALL13 $0924");
+  assert.equal(listing.decoded[0x38b5], "ADD [$38]");
+  assert.ok(listing.references.some(r => r.pc === 0x38b4 && r.target === 0x2924));
+  const b = build(listing.source);
+  assert.deepEqual(b.bytes, a.bytes);
+  assert.deepEqual(b.starts, a.starts);
+  assert.equal(build(src.replace("0924", "0824")).issues[0].code, "E1102");
+  assert.equal(build(src.replace("0924", "0925")).issues[0].code, "E1103");
+  assert.equal(build(src.replace("ADD [$38]", ".byte $24")).issues[0].code, "E1103");
+  assert.equal(build(src.replace("38B3", "38FE").replace("38B4", "38FF")).issues[0].code, "E1101");
+}
+
+// A completed table read cannot justify introducing a store on its own.
+{
+  const a = build("ST B9\nRET");
+  const opts = { ...a, retained: {}, roles: [4, 1] };
+  for (const bounded of [{}, { 0: 2 }])
+    assert.equal(disassemble(a.bytes, a.kind, isa, { ...opts, bounded }).decoded[0], undefined);
+  const listing = disassemble(a.bytes, a.kind, isa, { ...opts, bounded: { 0: 1 } });
+  assert.equal(listing.decoded[0], "ST B9");
+  assert.match(listing.source, /bounded \+ table/);
+  assert.deepEqual(build(listing.source).starts, a.starts);
+}

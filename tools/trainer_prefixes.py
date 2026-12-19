@@ -14,6 +14,7 @@ from . import circuit_library as circuit
 from .console import display
 from .reading_cases import TRAINER
 from .trainer_cases import Case
+from . import trainer_position_paths
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,8 @@ class Prefix:
     target: int
     title: str
     tail: int = 12
+    table: int | None = None
+    guard: tuple[int, int] | None = None
 
     @property
     def end(self):
@@ -152,6 +155,7 @@ def examples():
         "Follow class one beyond installed RAM",
         475,
     )
+    yield from trainer_position_paths.examples()
 
 
 def class_one_case():
@@ -202,8 +206,10 @@ def check_window(prefix, rows):
     bus = circuit.trainer_window(prefix.case, prefix.step - 1200, prefix.end)
     if prefix.target == 0x3501:
         check_loop(bus, prefix.step, via_name=prefix.case.name == "scan-page")
-    elif prefix.reader == 0x2919:
+    elif prefix.case.name == "revisit-with-x":
         circuit.check_unmapped_pair(bus, 0x1001)
+    if prefix.guard:
+        trainer_position_paths.check_end(prefix)
     n = prefix.step - 1200
     for event in bus:
         if event[0] != b"R":
@@ -232,9 +238,10 @@ def check_window(prefix, rows):
     if n != prefix.end + 1:
         raise ValueError("Missing steps in paired trace")
     focused = rows[prefix.step - 1]
-    if focused[:3] != [prefix.reader, prefix.target, 3] or focused[7:9] != [
+    table = prefix.table is not None
+    if focused[:3] != [prefix.reader, prefix.target, 4 if table else 3] or focused[7:9] != [
         prefix.slot,
-        prefix.target & 255,
+        prefix.table if table else prefix.target & 255,
     ]:
         raise ValueError(f"{prefix.case.name} changed dispatch")
 
@@ -289,6 +296,8 @@ def record(prefix):
 
 
 def guide(prefix, rows, mark):
+    if prefix.case.name.startswith("place-"):
+        return trainer_position_paths.guide_prefix(prefix, rows, mark)
     i = prefix.step - 1
     site = prefix.reader
     acc = rows[i][3] & 255
@@ -407,6 +416,10 @@ def pack_prefix(prefix):
         "target": prefix.target,
         "end": prefix.end,
     }
+    if prefix.table is not None:
+        meta["prefix"]["table"] = prefix.table
+    if prefix.guard:
+        meta["prefix"]["guard"], meta["prefix"]["opcode"] = prefix.guard
     meta["example"] = {
         "group": "Bounded circuit recordings",
         "title": prefix.title,

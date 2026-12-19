@@ -223,7 +223,7 @@ compares `output` with the cells still visible after STOP.
 $2919 selects the execution handler with the high digit of A0. The
 interpreter saves that digit at $52 before advancing the cursor.
 When the mode is DEBUG and the low digit of evaluation_flag is zero,
-[$293F](trainer/28_execution.asm#L297) uses the saved digit to choose
+[$293F](trainer/28_execution.asm#L301) uses the saved digit to choose
 the listing action. That distinction matters after a handler has used
 A0 as a pointer offset.
 
@@ -246,7 +246,7 @@ reads the same offset for $1D. Neither control returns to a keyboard
 wait. The listing slot $2942 still lacks a read.
 
 In **debug-fields** a declaration separator $95 and the input and
-output separators $96 all select [list_separator](trainer/28_execution.asm#L326).
+output separators $96 all select [list_separator](trainer/28_execution.asm#L330).
 The listing prints a comma for each. Compare **debug-array**. The
 second input overwrites the first in the same array. The repeated
 output is `X=3.00000 4.00000,X=3.00000 4.00000`. To change only the

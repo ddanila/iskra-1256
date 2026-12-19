@@ -114,7 +114,7 @@ letters](trainer-debug.md#two-tables-for-the-same-byte).
 between $C0 and $CF. Adding $50 modulo 256 selects indices 16–31 in
 the [length table](trainer/28_execution.asm#L57). Advance pointer two
 by that many bytes, including the code. Then mask the original code with
-$0F, read [one character](trainer/28_execution.asm#L379), and write it at
+$0F, read [one character](trainer/28_execution.asm#L383), and write it at
 pointer nine. The normal single-byte input increment must be skipped.
 
 | Recording | Record | Length slot → bytes | Character slot → text |

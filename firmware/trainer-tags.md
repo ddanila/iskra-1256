@@ -116,7 +116,7 @@ Now $007D holds $29. The nine takes the same tag slot as I. The point
 takes tag E and enters $3520. Both subsequently use action nine for
 the $29. Only the point example takes the following route to STOP.
 
-1. [Restore the jump context](trainer/32_expressions.asm#L1332).
+1. [Restore the jump context](trainer/32_expressions.asm#L1335).
    Pointer zero, the descending stack, and pointer three are both zero.
    The low digit of $21 at $44 asks for one frame.
 2. The attempted stores of 00 00 21 go to $FFFF, $FFFE, $FFFD in that
@@ -143,7 +143,7 @@ leaves the message unchanged. Here are the values that determine it.
   left bracket, so class five receives digit B.
 * [The check at $35CC](trainer/32_expressions.asm#L959) uses BA.low = 3.
   This enables [the argument comparison](trainer/3d_translator.asm#L702).
-  [Zero minus two](trainer/28_execution.asm#L533) gives $FE. Subtract
+  [Zero minus two](trainer/28_execution.asm#L537) gives $FE. Subtract
   one more to test whether the low digit was nonzero. E needs no borrow,
   so W1 is set. Both returns preserve it.
 * $35CE branches with ACC cleared. Adding $32 at $3553 starts the
@@ -166,7 +166,7 @@ fetches only its value on this step.
 | **scan-bank** | $BF saves $2F but indexes with F | $37C8 | $37D9, BANK | $3731 |
 | **scan-wrap** | $C1 gives byte(1 − 10) = $F7 | $3816 | $380F, ORI | $3822 |
 
-For [class C](trainer/32_expressions.asm#L1527) $18 + $F7 wraps to $0F
+For [class C](trainer/32_expressions.asm#L1530) $18 + $F7 wraps to $0F
 within page $38. Digit two takes the repetition path at $3805 first.
 It cannot select $3810 through this entry.
 

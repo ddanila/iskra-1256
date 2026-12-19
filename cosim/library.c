@@ -28,6 +28,10 @@ static bool collect, sites[16384];
 static bool printer=true;
 static iskra_daro settings, *daro;
 static bool pulse,low,high,paged;
+/* Find instructions that touch one cell without logging every intervening
+ * retirement. The normal detailed window remains independent of this filter. */
+static unsigned focus_address = 65536;
+static bool focused;
 static unsigned entry;
 static unsigned retired,active,until_stop,limit,detail;
 static uint64_t digest=14695981039346656037ULL;
@@ -45,7 +49,8 @@ static void memory_event(bool write,unsigned address,unsigned value,unsigned mas
   if(address<256) cells[address]=(cells[address]&~mask)|(value&mask);
 #endif
   mix(address | (uint64_t)(value&mask)<<16 | (uint64_t)mask<<24 | (uint64_t)write<<32);
-  if(detail && retired+1>=detail)
+  if(address==focus_address) focused=true;
+  if((detail && retired+1>=detail) || address==focus_address)
     printf("%c %u %04x %02x %02x\n",write?'w':'r',retired+1,address,value&mask,mask);
 }
 static void emit(unsigned value,bool paper) {
@@ -111,9 +116,10 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
   mix(pc|((uint64_t)next<<16)|((uint64_t)acc<<32)|((uint64_t)sp<<40)|
       ((uint64_t)bank<<44)|((uint64_t)in<<48)|((uint64_t)out<<56));
   mix(k->armed|k->ready<<1|k->request<<2|w1<<3|w2<<5|page<<8);
-  if(detail && retired>=detail) {
+  if((detail && retired>=detail) || focused) {
     printf("R %u %04x %02x -> %04x A=%02x SP=%x B=%x IN=%02x OUT=%02x K=%d%d%d W=%u%u PAGE=%02x\n",
            retired,pc,rom[pc],next,acc,sp,bank,in,out,k->armed,k->ready,k->request,w1,w2,page);
+    focused=false;
   }
   if(!(retired%4096)) printf("H %u %016" PRIx64 "\n",retired,digest);
 }
@@ -357,6 +363,13 @@ int main(int argc,char **argv) {
 #endif
   daro=daro_settings(&settings,printer);
   collect=getenv("ISKRA_SITES")!=NULL;
+  const char *focus=getenv("ISKRA_WATCH_ADDRESS");
+  if(focus) {
+    char *end;
+    unsigned long value=strtoul(focus,&end,16);
+    if(end==focus || *end || value>65535) return 2;
+    focus_address=(unsigned)value;
+  }
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);
   if(analog) demo_adc(&adc);

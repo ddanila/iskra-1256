@@ -5,6 +5,8 @@ import csv
 import json
 from pathlib import Path
 
+from .assembler import bounded_starts
+
 
 def load(image):
     folder = Path("build/semantic")
@@ -48,9 +50,9 @@ def load(image):
                 raise ValueError(f"{image} invalid bounded step at {address:04X}")
             if role == "instruction":
                 extra.add(address)
-            elif role not in ("reader", "table"):
+            elif role not in ("reader", "table", "operand"):
                 raise ValueError(f"{image} invalid bounded role at {address:04X}")
-    if extra - declared or extra & (unknown | retired):
+    if extra != set(map(int, bounded_starts(image))) or extra - declared or extra & (unknown | retired):
         raise ValueError(f"{image} misclassified bounded instruction")
     return {
         "source": data["research"],

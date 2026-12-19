@@ -267,13 +267,17 @@ fetch_execution_code:
     .byte lo(list_execution_code) ; 2921 high nibble 6 · keys-pair
     .byte lo(list_execution_code) ; 2922 high nibble 7 · keys-pair
     .byte lo(route_class_eight) ; 2923 dispatch offset
-    .byte lo(bias_execution_selector) ; 2924 dispatch offset
-    .byte lo(select_store_current_byte) ; 2925 dispatch offset
-    .byte lo(route_marked_expression) ; 2926 dispatch offset
-    .byte lo(select_class_c_record) ; 2927 dispatch offset
-    .byte lo(select_save_operand_class) ; 2928 dispatch offset
-    .byte lo(route_marked_operand) ; 2929 dispatch offset
-    .byte lo(list_execution_code) ; 292A dispatch offset
+; The high digits 9..E read offsets here. The exceptional $C0 and $C5
+; paths instead CALL this address through the JMP operand at $38B4.
+; Entry · Bank one, ACC zero. Clear B9–BB and just the low digits of A0–A2. The stores leave ACC zero. The recording ends with $38B6 still on the stack, before the unlisted $2B at $292A.
+clear_registers_in_class_table:
+    ST B9                     ; 2924 ↑В · 9 → bias_execution_selector
+    ST BA                     ; 2925 ↑В · A → select_store_current_byte
+    ST BB                     ; 2926 ↑В · B → route_marked_expression
+    ST.L A0                   ; 2927 ↑МА · C → select_class_c_record
+    ST.L A1                   ; 2928 ↑МА · D → select_save_operand_class
+    ST.L A2                   ; 2929 ↑МА · E → route_marked_operand
+    .byte lo(list_execution_code) ; 292A dispatch offset · F → $292B · no retirement at $292A
 
 ; $2914 stores A0.high. The interpreter also uses this saved class on
 ; re-entry from $3651, after A0 has served as a pointer offset.

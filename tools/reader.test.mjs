@@ -632,3 +632,35 @@ test("the header is written even when the next address is the stack", () => {
   steps[8] = [0x3edd, 0x330b, 2, 0];
   verify();
 });
+
+test("the alternate CALL uses the bank and the class offsets use two write masks", async () => {
+  const { checkPosition } = await import("./position-algorithms.mjs");
+  const ram = new Uint8Array(256).fill(0xc3);
+  const stores = [41, 42, 43, 24, 25, 26].map((addr, n) => [
+    0x2924+n, 0x2925+n, 0, 1024, 1024, 15, 15,
+    1, addr, n<3 ? 255 : 15, 0xc3, n<3 ? 0 : 0xc0,
+  ]);
+  const call = [0x38b4,0x2924,1,1024,1024,14,15];
+  const check = () => {
+    checkPosition([call], 0, ram, assert.ok);
+    checkPosition(stores, 0, ram, assert.ok);
+  };
+  check();
+  call[1] = 0x924;
+  assert.throws(check);
+  call[1] = 0x2924;
+  stores[3][9] = 255;
+  assert.throws(check);
+  stores[3][9] = 15;
+  stores[3][11] = 0;
+  assert.throws(check);
+});
+
+test("a dispatch must read the selected slot even when neighbors agree", async () => {
+  const { checkPosition } = await import("./position-algorithms.mjs");
+  const ram = new Uint8Array(256);
+  const dispatch = [0x2919,0x29be,3,0,0,3,3,0x291b,0xbe];
+  checkPosition([dispatch], 0, ram, assert.ok);
+  dispatch[7]++;
+  assert.throws(() => checkPosition([dispatch], 0, ram, assert.ok));
+});

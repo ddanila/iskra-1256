@@ -521,12 +521,13 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         visit(pc, title, note)
     if outputs and not result:
         mark(outputs[-1], "Output", "Last recorded display command.")
-    mark(
-        len(rows) - 1,
-        "End of recording",
-        "Recording stopped at the selected instruction limit. The terminal has not returned to a keyboard wait."
-        if prefix else "Last retired instruction before the terminal stopped.",
-    )
+    if not prefix or not prefix.guard:
+        mark(
+            len(rows) - 1,
+            "End of recording",
+            "Recording stopped at the selected instruction limit. The terminal has not returned to a keyboard wait."
+            if prefix else "Last retired instruction before the terminal stopped.",
+        )
     return sorted(checkpoints), screen
 
 

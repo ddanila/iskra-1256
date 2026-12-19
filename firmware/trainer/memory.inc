@@ -13,6 +13,8 @@
 .equ enter_product_from_tail, $0808
 .equ bias_integer_count, $0950
 .equ reload_zero_page, $3501
+.equ use_pair_at_page_end, $3730
+.equ call_through_jump_operand, $38B4
 
 ; Additional direct offsets used by the reviewed helpers.
 .var control_flags = $44

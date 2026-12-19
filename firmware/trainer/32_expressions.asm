@@ -1281,6 +1281,9 @@ check_expression_flags:
     ADDI $23                  ; 372B +С
     CALL advance_pointer_by_digit ; 372D ПВ
     ADDI $6A                  ; 372F +С
+; Entry · $AE selects the operand of ADDI through $3798. With ACC zero subtract three to get $FD. Pass this offset to append_pair, which reads $00FD and $00FE instead of pointer two.
+.overlap $3730
+    SUBK 3                    ; 3730 −К · use_pair_at_page_end
     CALL append_pair          ; 3731 ПВ
 
 ; Observed from $2377. See a-control-0.
@@ -1380,13 +1383,13 @@ dispatch_plain_operator:
     .byte lo(route_operand_state) ; 378A dispatch offset
     .byte lo(route_operand_state) ; 378B dispatch offset
     .byte lo(test_expression_count) ; 378C dispatch offset
-    .byte lo(route_expression_comparison) ; 378D possible offset for $3788
-    .byte lo(route_expression_comparison) ; 378E possible offset for $3788
-    .byte lo(route_expression_comparison) ; 378F possible offset for $3788
-    .byte lo(route_expression_comparison) ; 3790 possible offset for $3788
-    .byte lo(route_expression_comparison) ; 3791 possible offset for $3788
+    .byte lo(route_expression_comparison) ; 378D bounded dispatch offset via $3788
+    .byte lo(route_expression_comparison) ; 378E bounded dispatch offset via $3788
+    .byte lo(route_expression_comparison) ; 378F bounded dispatch offset via $3788
+    .byte lo(route_expression_comparison) ; 3790 bounded dispatch offset via $3788
+    .byte lo(route_expression_comparison) ; 3791 bounded dispatch offset via $3788
     .byte lo(stack_open_parenthesis) ; 3792 dispatch offset
-    .byte lo(advance_expression_state) ; 3793 possible offset for $3788
+    .byte lo(advance_expression_state) ; 3793 bounded dispatch offset via $3788
     .byte lo(resume_numeric_mode) ; 3794 dispatch offset
     .byte $3F                 ; 3795 dispatch offset via $3788
     .byte lo(advance_expression_state) ; 3796 dispatch offset from $3788
@@ -1394,7 +1397,7 @@ dispatch_plain_operator:
 
 ; Contract · Resume operand processing through the page $35 state table.
 route_operand_state:
-    DISPATCH $35              ; 3798 ПК · scan-priority reads $3799 as offset $35
+    DISPATCH $35              ; 3798 ПК · $AE reads $30 here, $AF reads $35 at $3799
     .byte lo(resume_at_priority_one) ; 379A dispatch offset
 
 ; observed · Test $38 against one before the backward transfer
@@ -1448,15 +1451,15 @@ dispatch_marked_expression:
     .byte lo(clear_result_across_banks) ; 37CA dispatch offset
     .byte lo(expressions_save_b2_and_reset_page) ; 37CB dispatch offset
     .byte lo(initialize_leading_digits) ; 37CC dispatch offset
-    .byte lo(route_expression_comparison) ; 37CD possible offset for $37C8
-    .byte lo(route_expression_comparison) ; 37CE possible offset for $37C8
+    .byte lo(route_expression_comparison) ; 37CD bounded dispatch offset via $37C8
+    .byte lo(route_expression_comparison) ; 37CE bounded dispatch offset via $37C8
     .byte lo(save_expression_index) ; 37CF dispatch offset
     .byte lo(save_expression_index) ; 37D0 dispatch offset from $37C8
     .byte lo(save_expression_index) ; 37D1 dispatch offset
-    .byte lo(route_expression_comparison) ; 37D2 possible offset for $37C8
-    .byte lo(route_expression_comparison) ; 37D3 possible offset for $37C8
+    .byte lo(route_expression_comparison) ; 37D2 bounded dispatch offset via $37C8
+    .byte lo(route_expression_comparison) ; 37D3 bounded dispatch offset via $37C8
     .byte lo(select_colon_byte) ; 37D4 dispatch offset from $37C8
-    .byte lo(route_expression_comparison) ; 37D5 possible offset for $37C8
+    .byte lo(route_expression_comparison) ; 37D5 bounded dispatch offset via $37C8
     .byte lo(resume_numeric_mode) ; 37D6 dispatch offset
     .byte lo(select_slash_byte) ; 37D7 dispatch offset from $37C8
     .byte lo(resume_numeric_mode) ; 37D8 dispatch offset from $37C8
@@ -1525,14 +1528,14 @@ route_expression_mode:
     .byte lo(list_execution_code) ; 380D dispatch offset
 ; Entry · Mark A4 with bit four at $47. Subtract ten from the original low digit. $CA–CF select the six offsets at $3818. Smaller digits index the code of this very reader. $C2 cannot reach this entry from $3803. DISPATCH clears ACC.
 dispatch_tagged_selector:
-    ADD A4                    ; 380E +А
+    ADD A4                    ; 380E +А · $C0 reads $B4 → $38B4
     ORI $10                   ; 380F ∨ · scan-wrap reads $22 through $3816
-    ST [current_byte]         ; 3811 ↑Я
-    ADD A4                    ; 3813 +А
-    ADDI $F6                  ; 3814 +С
+    ST [current_byte]         ; 3811 ↑Я · $C3 reads $25, $C4 reads $47
+    ADD A4                    ; 3813 +А · $C5 reads $B4 → $38B4
+    ADDI $F6                  ; 3814 +С · $C6 reads $23, $C7 reads $F6
 ; In scan-wrap the low digit of $C1 is one. Adding $F6 gives
 ; $F7. The low byte $18 + $F7 wraps to $0F in the same page.
-    DISPATCH $38              ; 3816 ПК
+    DISPATCH $38              ; 3816 ПК · $C8 reads $30 here, $C9 reads $38 at $3817
     .byte lo(push_before_operation) ; 3818 dispatch offset from $3816
     .byte lo(begin_push_pair_with_6b) ; 3819 dispatch offset from $3816
     .byte lo(begin_push_pair_with_6b) ; 381A dispatch offset
@@ -1574,7 +1577,9 @@ dispatch_expression_page:
     .byte lo(push_expression_marker) ; 3835 dispatch offset
     .byte lo(announce_program_stop) ; 3836 dispatch offset
     .byte lo(push_call_workspace) ; 3837 dispatch offset
-    .byte lo(push_reference_marker) ; 3838 dispatch offset
+; Entry · $C9 reaches the last offset of $3832 as an instruction. A4 is nine and the RAM page is zero. Clear the high digit at $0009 before checking the operation flag. As data $EC selects push_reference_marker.
+clear_high_digit_before_flag:
+    ST.H [A4]                 ; 3838 ↑С(А) · 4 → $35EC
 
 ; Observed from $397A. See a-control-8.
 check_operation_flag:
@@ -1701,10 +1706,13 @@ expressions_push_pointer_two:
     CALL push_pointer_two     ; 38AF ПВ
     ADDI $16                  ; 38B1 +С
     JMP expressions_push_byte ; 38B3 БП
+; Entry · $C0 and $C5 select $B4 at $3816. The JMP operand supplies $09 and the ADD below supplies $24. Bank one makes the destination clear_registers_in_class_table. Save $38B6 on the stack. No return observed.
+.overlap $38B4
+    CALL13 $0924              ; 38B4 ПВ · call_through_jump_operand
 
 ; Dispatch $3897 index $03
 test_workspace_for_operand:
-    ADD [expression_mode]     ; 38B5 +Я
+    ADD [expression_mode]     ; 38B5 +Я · also the low byte of CALL at $38B4
     SUBK 1                    ; 38B7 −К
     BW2 route_expression_mode ; 38B8 УП2
     ADD [expression_flag_b]   ; 38BA +Я
@@ -1812,7 +1820,7 @@ swap_for_next_operand:
     .byte $01, $00            ; 3933 lookup
     .byte $03, $04, $05, $06, $07, $01, $01 ; 3935 lookup via $394D,$3957
     .byte $08, $02, $08       ; 393C lookup
-    .byte $00                 ; 393F unclassified
+    .byte $00                 ; 393F lookup · $DF → incoming priority zero at $394D
 
 ; Entry · With ACC zero, add five in all. After reducing the stack, resume the explicit RETURN through $3966.
 schedule_explicit_return:
@@ -1918,7 +1926,7 @@ dispatch_saved_operand_class:
 
 ; Contract · Use the saved evaluation selector to choose a page $37 handler.
 dispatch_evaluation_selector:
-    ADD [evaluation_selector] ; 398A +Я
+    ADD [evaluation_selector] ; 398A +Я · $397A also reads this opcode as $24 → $3824
     DISPATCH $37              ; 398C ПК
     .byte lo(test_six_before_dispatch) ; 398E dispatch offset
     .byte lo(copy_b2_and_check_workspace) ; 398F dispatch offset

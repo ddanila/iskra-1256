@@ -32,24 +32,24 @@ Follow these changes to RAM, with the pointer numbers from
 [memory.inc](trainer/memory.inc). A pointer occupies two bytes,
 high first, starting at $66 plus twice its number.
 
-1. [Open a block](trainer/28_execution.asm#L1024). $2C02 saves and
+1. [Open a block](trainer/28_execution.asm#L1028). $2C02 saves and
    clears the preceding code. $2C0A appends $8B through pointer nine.
    At $2C0E the selector $9D copies nine to thirteen. In the outer
    block nine has just advanced to $00A9. In the inner block it is
    $00B8. $2C10 appends this very address at that position. The
    reader can check both writes at $223F.
-2. [Declare T](trainer/28_execution.asm#L1988). $3004 and $3006 each
+2. [Declare T](trainer/28_execution.asm#L1992). $3004 and $3006 each
    add $40 to ACC. $3008 adds the old control and $300A stores the
-   result. At [$30A0](trainer/28_execution.asm#L2122)
+   result. At [$30A0](trainer/28_execution.asm#L2126)
    the new name uses class $0F, so the tag is $8F. Write $8F and
    $80 at $00E2 and $00E3. ACC returns zero. Slot $3010 selects
-   [$2C14](trainer/28_execution.asm#L1038) to append the current
+   [$2C14](trainer/28_execution.asm#L1042) to append the current
    block address at $00E4 and $00E5. The record now reads
    `8F 80 00 B8`.
 3. `VALUE T` clears the top control bit. `REAL T` installs class
    two and control $10 through $31DE and $31E6. The record becomes
    `82 10 00 B8`. Its last two bytes have not changed. Closing the
-   scope [restores thirteen](trainer/28_execution.asm#L1523) from
+   scope [restores thirteen](trainer/28_execution.asm#L1527) from
    pointer four. The copy in the record survives.
 4. [Enter the block](trainer/32_expressions.asm#L1139). $3694 appends
    the stack address at pointer three. $3698 replaces the word that
@@ -62,11 +62,11 @@ high first, starting at $66 plus twice its number.
    $353A with pointer four at $00E3, the control byte of **T**. The
    result address saved from pointer seven is $011C, belonging to
    **F**. Adding five to four leaves $00E8. From there
-   [the declaration scan](trainer/28_execution.asm#L699) reaches
+   [the declaration scan](trainer/28_execution.asm#L703) reaches
    $80 at $00F0, the entry for **P**.
 6. `A:=T` follows the pair at $00E4 through $321C and $2964.
    Pointer seven becomes $00B8. $3E9A reads $01 there. The copy
-   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2055)
+   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2063)
    still requests the result of F. The first pair at $011C is $FF,
    so $32DC reports 0102.
 
@@ -125,7 +125,7 @@ The following sequence explains the second entry to P.
 | 257,656 | The precedence table at $3928 gives zero for the $28 marker. Execution then resumes at the following byte. |
 | 257,716 | $290E stores $3B, the semicolon following the inner END. |
 | 257,778 | The next stacked selector is $05. The table at $3905 returns one. The subtraction at $3958 gives zero with full carry. |
-| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2135). |
+| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2143). |
 | 257,818 | $3A61 starts at $00E6, just beyond T’s four-byte record. |
 | 258,231 | $3A63 copies $00F0 to pointer two. This time P reads the cleared argument and writes zero to A. |
 
@@ -161,7 +161,7 @@ Both produce 1001. Changing the left operand from `1` to `1.0` adds
 another 0104 and requires another DISPLAY.
 
 The first 0104 happens inside P. Reading T [unpacks its control
-byte](trainer/28_execution.asm#L1273), leaving $10 in $3D. At $3F99
+byte](trainer/28_execution.asm#L1277), leaving $10 in $3D. At $3F99
 the INTEGER destination sees the bit and $3F9B clears it before
 calling П10. [The digit count](trainer/06_arithmetic.asm#L971) at
 $0925 changes from $60 to $5F. Its **low nibble** borrows. $0926
@@ -234,7 +234,7 @@ $0113. Compare the same program in RUN and D-RUN.
 
 | Event | RUN | D-RUN |
 |---|---|---|
-| $2E40 last [name tag](trainer/28_execution.asm#L1548) copied into B2 | $21 | $21 |
+| $2E40 last [name tag](trainer/28_execution.asm#L1552) copied into B2 | $21 | $21 |
 | Reserve X(2) | $FF at $0113, $21 at $0116 | $FF at $0113, $21 at $0119 |
 | First initializer | $010C–010F | $010C–0112 |
 | Second initializer | $0110–0113 | $0113–0119 |
@@ -280,7 +280,7 @@ introduce a new keyword.
    save its result address and control. For the next actual,
    $3B8C and $2AB2 pop an address just beyond that control. Here
    pointer six becomes $012A. The class check at
-   [$2A7A](trainer/28_execution.asm#L664) selects $2A7F. The
+   [$2A7A](trainer/28_execution.asm#L668) selects $2A7F. The
    error number is $30, octal 0060.
 3. $0DB7 calls [the name printer](trainer/20_pointers.asm#L349).
    It copies six to fifteen, scans backward and finds $10 at $0129.

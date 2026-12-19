@@ -1,6 +1,6 @@
 """Follow the raw key through BF into text storage or a console dispatch."""
 
-from .reading_stops import ordered_stops
+from .reading_stops import last_write, ordered_stops
 
 PAD = "The two keyboard registers"
 EXAMPLES = {
@@ -156,6 +156,15 @@ def guide_scans(name, rows, mark):
             dispatch=(0x3506, 0x29),
         )
     elif name in ("scan-arity", "scan-reverse"):
+        compare = next(i for i, row in enumerate(rows) if row[0] == 0x35CC)
+        stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x2A, compare))
+        stop(
+            0x0D76,
+            "Leave three in BA",
+            "The low digit survives until the link flag check at $3FAA.",
+            write=(0x2A, 3),
+        )
+        stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x4E, compare))
         stop(
             0x2CFD,
             "Clear the count",
@@ -167,6 +176,12 @@ def guide_scans(name, rows, mark):
             "Read the field after GO TO",
             "Use $02 as a control byte. Its low digit will be compared with the cleared count.",
             read=(0xEA, 2),
+        )
+        stop(
+            0x34D4,
+            "Keep the control byte",
+            "Save two at $44 for the test after the next execution byte.",
+            write=(0x44, 2),
         )
         stop(
             0x2133,
@@ -212,6 +227,8 @@ def guide_scans(name, rows, mark):
         )
         stop(0x3557, "Restart RUN", "Index zero uses the return to $28D9.", dest=0x28D9)
     else:
+        dispatch = next(i for i, row in enumerate(rows) if row[0] == 0x3504)
+        stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x7D, dispatch))
         stop(
             0x20AB,
             "Keep a low byte",
@@ -267,19 +284,22 @@ def guide_buffer(name, rows, mark):
         }[key]
     )
     tag = ord(char)
-    stop = ordered_stops(name, rows, mark)
+    dispatch = next(i for i, row in enumerate(rows) if row[0] == 0x3504)
+    stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x501, dispatch))
     stop(
         0x223F,
         f"Store {char} at $0501",
         "This is the last character of the assignment in the keyboard buffer.",
         write=(0x501, tag),
     )
+    stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x7C, dispatch))
     stop(
         0x20A5,
         "Save the translated position",
         "Copy the high byte of pointer nine into $7C. This is the first half of pointer eleven.",
         write=(0x7C, 1),
     )
+    stop = ordered_stops(name, rows, mark, start=last_write(rows, 0x7B, dispatch))
     stop(
         0x20AB,
         "Save the source position",

@@ -6186,5 +6186,100 @@
       "",
       "!0003 RUN"
     ]
+  },
+  "place-dollar": {
+    "group": "The low byte of pointer three",
+    "title": "Stop at a dollar from a pointer",
+    "source": "PROGRAM\nDIMENSION X(66)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP   \nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "place-dollar-long": {
+    "group": "The low byte of pointer three",
+    "title": "Stop at a dollar from a pointer in D-RUN",
+    "source": "PROGRAM\nDIMENSION X(37)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP  \nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0004 D-RUN",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "place-repeat": {
+    "group": "The low byte of pointer three",
+    "title": "Skip twice and reach 0013",
+    "source": "PROGRAM\nDIMENSION X(91)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP \nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "place-repeat-long": {
+    "group": "The low byte of pointer three",
+    "title": "Skip twice and reach 0013 in D-RUN",
+    "source": "PROGRAM\nDIMENSION X(51)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP  \nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0004 D-RUN",
+      "",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "place-self": {
+    "group": "The low byte of pointer three",
+    "title": "Read the opcode of DISPATCH",
+    "source": "PROGRAM\nDIMENSION X(107)\n                           I=5\nGO TO(2),I\n2STOP\n3STOP   \nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "place-self-long": {
+    "group": "The low byte of pointer three",
+    "title": "Read the opcode of DISPATCH in D-RUN",
+    "source": "PROGRAM\nDIMENSION X(60)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP     \nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0004 D-RUN",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "place-priority": {
+    "group": "The low byte of pointer three",
+    "title": "Stop after comparing priorities",
+    "source": "PROGRAM\nDIMENSION X(112)\n                           I=5\nGO TO(2),I\n2STOP\n3STOP   \nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "place-priority-long": {
+    "group": "The low byte of pointer three",
+    "title": "Stop after comparing priorities in D-RUN",
+    "source": "PROGRAM\nDIMENSION X(63)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP    \nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0004 D-RUN",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "place-add": {
+    "group": "The low byte of pointer three",
+    "title": "Read an ADD opcode as an operand action",
+    "source": "PROGRAM\nDIMENSION X(12)\n                            I=5\nGO TO(2),I\n2STOP\n3STOP                     \nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0004 D-RUN",
+      "",
+      "!0017 STOP"
+    ]
   }
 }

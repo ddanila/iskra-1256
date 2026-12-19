@@ -1,6 +1,16 @@
 """Find measured events in order, even when a routine runs more than once."""
 
 
+def last_write(rows, address, before):
+    """Find the writer supplying this read, even if an earlier value matched."""
+    for i in range(before - 1, -1, -1):
+        row = rows[i]
+        start = 7 if row[2] < 3 else 9 if row[2] < 5 else 10
+        if any(row[k] == 1 and row[k + 1] == address for k in range(start, len(row), 5)):
+            return i
+    raise ValueError(f"No write at {address:04X} before step {before + 1}")
+
+
 def ordered_stops(name, rows, mark, *, start=0):
     cursor = start
 

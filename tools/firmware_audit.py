@@ -22,7 +22,7 @@ from . import (
     trainer_cassette,
     trainer_prefixes,
 )
-from .assembler import SIZE, audited_listing, isa
+from .assembler import SIZE, audited_listing, bounded_starts, isa
 from .completion import PROGRAMS, jumps, validate_message
 from .firmware_search import (
     CORPUS,
@@ -172,10 +172,19 @@ def report(image, m, mask, old, discoveries):
             for loc in a["xref"].get(symbol["name"], []):
                 refs[symbol["value"]].update(sites[loc["file"], loc["line"]])
     issues = {}
+    bounded = set(map(int, bounded_starts(image))) if discoveries else set()
     rows = []
     for pc, (path, n, stmt, kind) in enumerate(layout):
         role = m.roles[pc]
         notes = findings(kind, role)
+        if pc in bounded:
+            if role & 1 or not kind.startswith("instruction"):
+                raise ValueError(f"{image} stale bounded boundary at {pc:04X}")
+            notes = ["bounded instruction"]
+            if role & 4:
+                notes.append("table in completed sessions")
+            if role & 2:
+                notes.append("operand in completed sessions")
         if conflict(kind, role):
             raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
         if role and ("unclassified" in stmt or "possible offset" in stmt
@@ -316,6 +325,9 @@ def check_promotions(image, m):
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
     if image == "trainer":
+        for pc, slot, dest in [(0x3816, 0x3816, 0x3830), (0x397A, 0x398A, 0x3824)]:
+            if m.roles[slot] != 5 or pc not in m.readers[slot] or dest not in m.edges[pc]:
+                raise ValueError(f"lost opcode used as an offset at {slot:04X}")
         expected = {base + code for base in (0xE00, 0xE80) for code in range(107)}
         actual = {slot for slot, sites in m.readers.items() if 0xE6C in sites}
         if actual != expected:

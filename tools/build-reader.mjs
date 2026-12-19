@@ -4,6 +4,7 @@ import {
   compareContacts,
 } from "./keyboard-algorithms.mjs";
 import { checkLink, checkLinkTables } from "./link-algorithms.mjs";
+import { checkPosition, checkPositionTables, positionAlgorithms } from "./position-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
 import { checkCallTables } from "./call-algorithms.mjs";
 // Build the instruction reader only after semantic replay and byte audit.
@@ -78,6 +79,8 @@ function recordings(data, rom, code, flags, audit) {
     outcomes = {},
     counts = {},
     prefixes = {},
+    prefixCounts = {},
+    prefixCalls = {},
     traceSizes = new Map(audit.discoveries.map((r) => [r.id, r.ramKiB])),
     seen = new Set();
   let total = 0,
@@ -122,7 +125,7 @@ function recordings(data, rom, code, flags, audit) {
     if (meta.prefix) {
       // Re-execute every instruction. Keep these observed starts and table
       // reads apart from completed runs, outcomes and CALL/RET examples.
-      const { reader, slot, target, step, end } = meta.prefix;
+      const { reader, slot, target, step, end, table, guard, opcode } = meta.prefix;
       const selected = steps[step - 1];
       // Only run multi-step predictions through the selected dispatch.
       // Other calls may not have returned by the recording boundary.
@@ -138,8 +141,12 @@ function recordings(data, rom, code, flags, audit) {
         steps.length === end &&
           selected[0] === reader &&
           selected[1] === target &&
-          selected[7] === slot,
-        "Changed bounded dispatch",
+          selected[2] === (table === undefined ? 3 : 4) &&
+          selected[7] === slot &&
+          selected[8] === (table ?? (target & 255)) &&
+          (guard === undefined ? step < end :
+            steps.at(-1)[1] === guard && rom[guard] === opcode),
+        "Changed bounded ROM read or final fetch",
       );
       replay(
         steps,
@@ -159,6 +166,17 @@ function recordings(data, rom, code, flags, audit) {
               uses.push([path, i + 1, role]);
           }
           if (!audit.hits[d.pc]) evidence(d.pc, "instruction");
+          if (d.op === "call" && !audit.hits[d.pc]) {
+            if (!(audit.roles[d.pc + 1] & 2)) evidence(d.pc + 1, "operand");
+            const targets = (prefixCalls[d.pc] ??= []);
+            if (!targets.includes(row[1])) targets.push(row[1]);
+          }
+          if (positionAlgorithms[d.pc] && (d.pc !== 0x3501 || i + 2 < steps.length)
+              && (d.pc !== 0x394d || i + 1 < steps.length))
+            checkPosition(steps, i, ram, (ok) => {
+              requireThat(ok, "Bounded prediction at " + hex(d.pc) + " in " + session + " #" + (i + 1));
+              prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
+            });
           if (
             (row[2] === 3 || row[2] === 4) &&
             !audit.readers[row[7]]?.includes(d.pc)
@@ -257,7 +275,12 @@ function recordings(data, rom, code, flags, audit) {
       "Missing overlap through the CALL operand",
     );
   }
-  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps };
+  const bounded = keys(prefixes).filter(pc => prefixes[pc].some(r => r[2] === "instruction"));
+  const expected = Object.keys(read("firmware/bounded-boundaries.json")[data.image])
+    .map(address => parseInt(address, 16));
+  requireThat(bounded.length === expected.length && expected.every(pc => bounded.includes(pc)),
+    "Unreviewed or missing bounded instructions " + bounded.map(pc => hex(pc)).join(", "));
+  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps, prefixCounts, prefixCalls };
 }
 
 // These observations come from the original catalog. The expanded audit
@@ -313,7 +336,10 @@ function build(image) {
   if (image === "trainer") checkDebugTables(rom);
   checkDeviceTables(image, rom);
   checkKeyboardTables(image, rom, audit);
-  if (image === "trainer") checkLinkTables(rom);
+  if (image === "trainer") {
+    checkLinkTables(rom);
+    checkPositionTables(rom);
+  }
   requireThat(
     data.research === audit.revision &&
       data.mask === audit.mask &&

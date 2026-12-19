@@ -1,6 +1,7 @@
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
+import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
 import { callAlgorithms, checkCall } from "./call-algorithms.mjs";
 import { declarationAlgorithms, checkDeclaration } from "./declaration-algorithms.mjs";
@@ -215,6 +216,7 @@ const algorithms = {
     ...callAlgorithms,
     ...debugAlgorithms,
     ...linkAlgorithms,
+    ...positionAlgorithms,
     ...trainerPrinter,
     ...trainerKeys,
     ...declarationAlgorithms,
@@ -286,8 +288,10 @@ export function routes(image, code, checked, audit) {
   links[p7 ? 0x167b : 0x3ce].algorithm =
     "for each aligned pair, least significant first\n  add low digits and incoming carry\n  add high digits and low carry\n  retain each digit modulo 10\nif final carry insert leading 1 and increment B2";
   for (const [pc, item] of Object.entries(links)) {
-    if (!code[pc] || !audit.hits[pc]) throw Error("Missing route " + hex(+pc));
-    if (item.algorithm && !checked.visits[pc]) item.auditOnly = true;
+    if (!code[pc] || (!audit.hits[pc] && !checked.prefixCounts[pc]))
+      throw Error("Missing route " + hex(+pc));
+    if (item.algorithm && !checked.visits[pc] && !checked.prefixCounts[pc])
+      item.auditOnly = true;
   }
   return links;
 }
@@ -378,6 +382,7 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if ((p7 ? standardPrinter : trainerPrinter)[pc]) checkDevice(p7, steps, i, ram, check);
     if ((p7 ? standardKeys : trainerKeys)[pc]) checkKeys(p7, steps, i, ram, check);
     if (!p7 && linkAlgorithms[pc]) checkLink(steps, i, ram, check);
+    if (!p7 && positionAlgorithms[pc]) checkPosition(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

@@ -160,6 +160,12 @@ def reviewed(image):
     ]
 
 
+def bounded_starts(image):
+    """Widths independently required by the retained circuit recordings."""
+    manifest = json.loads((ROOT / "firmware/bounded-boundaries.json").read_text())
+    return {str(int(pc, 16)): width for pc, width in manifest[image].items()}
+
+
 def firmware_project(image):
     """Expose the actual source names without turning every label into an annotation."""
     symbols = reviewed(image)
@@ -180,6 +186,7 @@ def firmware_project(image):
         "definitions": symbols,
         "starts": result["starts"],
         "retained": result["expected"],
+        "bounded": bounded_starts(image),
         "bytes": result["bytes"],
         "kind": result["kind"],
     }
@@ -242,6 +249,7 @@ def lab_profiles():
             "edges": edges,
             "starts": source["starts"],
             "retained": source["retained"],
+            "bounded": source["bounded"],
         }
     (OUT / "iskra-flow.json").write_text(
         json.dumps(profiles, separators=(",", ":")) + "\n"
@@ -267,12 +275,14 @@ def listing(data, mask, flow=None, experimental=False, symbols=None, *, audit=No
         defs=symbols.get("definitions", []),
         starts=symbols.get("starts"),
         retained=symbols.get("retained"),
+        bounded=symbols.get("bounded", {}),
         rows=symbols.get("source", []),
         lines=symbols.get("lines", {}),
     )
     if "retained" in symbols:
         for pc, role in enumerate(roles):
-            if role & 1 and str(pc) not in result["decoded"]:
+            bounded = str(pc) in symbols.get("bounded", {}) and mask[pc]
+            if (role & 1 or bounded) and str(pc) not in result["decoded"]:
                 raise ValueError(f"executed byte left undecoded at {pc:04X}")
     return result
 
@@ -435,7 +445,7 @@ if __name__ == "__main__":
                         mask, source["kind"], data, source["bytes"]
                     )
                 ):
-                    symbols.update(starts=source["starts"], retained=source["retained"])
+                    symbols.update({k: source[k] for k in ("starts", "retained", "bounded")})
             art = listing(
                 data,
                 mask,

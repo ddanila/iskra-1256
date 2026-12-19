@@ -44,6 +44,17 @@ def export(kind, build=Path("build")):
                 raise ValueError(f"{path} differs from the browser revision or image")
             if not data["discoveries"]:
                 raise ValueError(f"{path} contains only baseline observations")
+            if data.get("prefixes"):
+                # The byte map can be opened without loading the explorer.
+                # Include links to each additional use, even the instructions
+                # between the selected dispatch and the last retirement.
+                index = json.loads((build / "semantic" / f"{data['image']}.json").read_text())
+                if index["research"] != data["revision"] or index["reader"]["runs"] != data["runs"]:
+                    raise ValueError(f"{path} differs from the firmware reader")
+                data["prefixUses"] = {
+                    pc: [[index["paths"][i]["name"], step, role] for i, step, role in entries]
+                    for pc, entries in index["reader"]["prefixes"].items()
+                }
         else:
             keys = (
                 ("research", "core", "hardware")
