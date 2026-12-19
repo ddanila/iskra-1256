@@ -9,9 +9,9 @@ set. They leave the physical ROM selection and processor revision open.
 
 ## Reproduce the comparison
 
-Follow the [browser build](../README.md#museum-browser-build) instructions,
-then run `make isa-profile RESTORED=1` with the same WASI_CC. Without
-RESTORED the manifest omits examples whose source files require local
+Prepare the [restored inputs](../README.md#native-firmware-research)
+and run `make isa-profile RESTORED=1`. Without
+RESTORED the catalog omits examples whose source files require local
 preparation. Check the printed session counts before comparing results.
 Per-session counts go to `build/isa-profile/sessions.json`.
 

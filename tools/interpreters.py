@@ -126,7 +126,7 @@ PROBES = {
 
 
 def deck(image):
-    machine = json.loads(Path("build/browser/machine.json").read_text())
+    machine = json.loads(Path("build/workloads.json").read_text())
     for im, item, _ in tests(machine):
         name = item["id"]
         if im != image:

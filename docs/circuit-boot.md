@@ -26,13 +26,13 @@ From the repository root with the pinned submodules initialized, run
 make circuit-boot FIRMWARE=trainer
 make circuit-diff circuit-matrix
 make circuit-memory circuit-dispatch circuit-io
-make circuit-report RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
+make circuit-report RESTORED=1
 ```
 
 Omit FIRMWARE to run both. The last target includes the full
-[CPU report](accuracy.md) and needs the [museum inputs](../README.md#museum-browser-build).
-Raw traces and JSON are in build/circuit. The browser report includes the
-ordered terminal events, input and trace SHA-256 digests and all 78 outcomes.
+[CPU report](accuracy.md) and needs the [restored inputs](../README.md#native-firmware-research).
+Raw traces and JSON are in build/circuit. The CPU report includes the
+ordered terminal events, input and trace SHA-256 digests and startup outcomes.
 For example, reproduce the П7 trace alone with
 
 ```sh
@@ -126,12 +126,12 @@ their scheduled stops. They
 cover a sample of each program's possible inputs.
 
 ```sh
-make circuit-library RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
+make circuit-library RESTORED=1
 python3 tools/circuit_library.py life pong adc
 ```
 
-The first command prepares the browser catalog and ISA profile. See
-[the museum inputs](../README.md#museum-browser-build) for restored
+The first command prepares the workload catalog and ISA profile. See
+[the restored inputs](../README.md#native-firmware-research) for restored
 listings. Omit RESTORED for the offline catalog. The second command
 reuses that build for individual session IDs. Omit the IDs to time
 the entire replay without preparation. Six workers on an Apple M3 Pro

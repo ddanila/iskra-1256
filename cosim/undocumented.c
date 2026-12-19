@@ -128,7 +128,7 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
       if(r==ISKRA_PROGRESS) {
         assert(f.pc==iskra_machine_observe(&a).address && f.acc==255-s->regs.rgcm.value);
         assert(f.sp==s->seq.sp && f.bank==(s->seq.usp<<13));
-        assert(f.w1+1==s->regs.w1 && f.w2+1==s->regs.w2);
+        assert(f.w1+1u==s->regs.w1 && f.w2+1u==s->regs.w2);
         assert(f.page==255-s->p2.rso.value);
         if(op==0x3d || op==0x3e) assert(memory==obs.count);
         ++retired;

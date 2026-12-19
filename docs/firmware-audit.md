@@ -393,7 +393,7 @@ stop at 150,000. C, D and T summarize all commands, dispatches and final
 media state. `record.tap` contains the single captured zone.
 
 The second target checks the three retained runs against circuit digests.
-The full audit additionally checks the browser screen and zone SHA-256.
+The DAC export additionally checks the browser screen and zone SHA-256.
 No run supplies a PC, patches RAM or forces device replies.
 
 ## Source decisions
@@ -508,25 +508,12 @@ It provides no evidence for slots $0C28 or $0C29 of that later dispatch.
 
 ## Run the investigation
 
-Use the [restored build prerequisites](../firmware/README.md#reproduce-the-review)
-and WASI SDK 34. If the restored workbook inputs are absent, this example
-recovers them from a sibling DAC checkout. The browser build checks all
-three expected SHA-256 digests before tracing.
+Initialize the pinned submodules and prepare the [restored inputs](../README.md#native-firmware-research).
+The terminal and circuit runners use native C. The full audit also uses
+the local Node assembler driver. The workload catalog lives in
+`build/workloads.json`. All commands below run without DAC or a WASI SDK.
 
 ```sh
-python3 - <<'PY'
-import json
-from pathlib import Path
-root = Path("build/compatibility")
-root.mkdir(parents=True, exist_ok=True)
-data = json.loads(Path("../dac/public/iskra-1256/machine.json").read_text())
-for item in data["programs"]:
-    if item["id"] in {"workbook-error", "workbook-fit", "bottles-adapted"}:
-        path = root / (item["id"] + ".txt")
-        if not path.exists():
-            path.write_text("\n".join(item["lines"]) + "\n")
-PY
-export WASI_CC=/path/to/wasi-sdk/bin/clang
 make firmware-audit
 make firmware-search FIRMWARE_SEED=1256 FIRMWARE_COUNT=2048
 cmp firmware/audit-runs.json build/firmware-audit/audit-runs.json
@@ -551,7 +538,7 @@ FORTRAN probes supplement the search. Keep both jump outcomes and the
 short example even when they share coverage. No promoted input forces a PC,
 patches memory or bypasses startup. The verification target replays the
 retained contacts on the functional and circuit models, checks the recorded
-digest and retirement count, and exercises the browser build. A mismatch
+digest and retirement count. A mismatch
 fails verification. Inspect the first divergent trace in build/circuit/library.
 
 Under build/firmware-audit, each image has bytes.csv, bytes.json, map.svg
@@ -561,18 +548,24 @@ Addresses in the address column are hexadecimal. Reference arrays contain
 decimal ROM offsets. Edges cover observed control transfers, excluding
 ordinary sequential execution. Witnesses use corpus order.
 
-For DAC, publish the verified p7.json and trainer.json from this directory
-as roles-p7.json and roles-trainer.json alongside the existing exhibit.
-Copy the same build’s `build/browser/iskra.wasm` to `audit.wasm`.
-The historical exhibit retains its original module and measurement reports.
-Generate them from a committed checkout for permanent source links.
-The panel verifies their digests and requires the same WebAssembly hash.
+## Publish to DAC
+
+From a committed checkout with the [browser toolchain](../README.md#museum-browser-build),
+run `make firmware-export WASI_CC=/path/to/wasi-sdk/bin/clang`. This builds
+the reader, verifies assembly overlays and replays the retained contacts
+in WebAssembly. The exporter checks the catalog, revision and module digest
+before writing DAC copies of the native maps.
+
+Copy `roles-p7.json` and `roles-trainer.json` from `build/browser/` and
+the same directory’s `iskra.wasm` as `audit.wasm` to DAC’s
+`public/iskra-1256/`. Keep the historical exhibit and its measured module
+intact. The panel requires both maps to identify the same WebAssembly binary.
 
 ## From audit events to the instruction reader
 
 Run `make firmware-reader RESTORED=1` with the same toolchain as the audit.
-It regenerates the semantic recordings, listings, audit and browser replay
-checks before joining them. The search keeps its smaller event set.
+It joins the semantic recordings, listings and native audit after checking
+the recorded steps. The search keeps its smaller event set.
 Each image's `effects.json` under `build/firmware-audit/` retains physical
 read and write masks, device commands and an entry per conditional PC,
 flag writer and tested bit. The last two fields of each flag row are a hit

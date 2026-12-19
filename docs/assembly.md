@@ -287,10 +287,10 @@ cmp build/asm/count.valid build/asm/rebuilt.valid
 
 The disassembler uses the supplied instruction starts, names, registers and variable locations. A binary alone cannot recover comments, macro boundaries or original identifier names. The generated cross-reference file lists control transfers. Supply `--firmware p7` or `--firmware trainer` for [reviewed names](../firmware/symbols.json) and `--flow` for measured roles and transfers.
 
-With the project environment and WASI SDK installed, run the full catalog profiler and round-trip checks.
+Run the native profiler and round-trip checks with the [restored catalog](../README.md#native-firmware-research). Only the browser check needs WASI.
 
 ```sh
-make firmware-listings RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
+make firmware-listings RESTORED=1
 make check-browser RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 ```
 

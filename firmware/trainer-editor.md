@@ -180,5 +180,6 @@ checks the visible rows after overwriting. **edit-recall** takes a
 [separate route](trainer/0d_editor.asm#L528) through П9 to restore
 $04AA to pointers fifteen and two before announcing 0014 RECALL.
 
-Run `make firmware-reader RESTORED=1` for the CPU comparison, browser
-replay and [checked reading stops](../tools/trainer_editor.py).
+Run `make firmware-reader RESTORED=1` for the CPU comparison and
+[checked reading stops](../tools/trainer_editor.py). Use `make firmware-export`
+for the browser replay.

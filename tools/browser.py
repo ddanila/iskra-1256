@@ -4,14 +4,11 @@ import hashlib
 import json
 import subprocess
 import sys
-from pathlib import Path
 
-from assembler import firmware_symbols, isa, project
-from compatibility import BOTTLES, cases
-from workbook import DIGEST
 import trainer
 import trainer_catalog
-from console import KEYS, display, encode, screen_text
+from assembler import firmware_symbols, isa, project
+from console import KEYS, display, screen_text
 from functional import ROOT, image
 
 out = ROOT / "build/browser"
@@ -39,7 +36,11 @@ rom, mask = image()
         + "[16384] = {"
         + ",".join(map(str, data))
         + "};\n"
-        for name, data in [("image", rom), ("valid", mask), ("upper", trainer.upper_rom())]
+        for name, data in [
+            ("image", rom),
+            ("valid", mask),
+            ("upper", trainer.upper_rom()),
+        ]
     )
 )
 subprocess.run(
@@ -67,168 +68,7 @@ subprocess.run(
     check=True,
 )
 
-# The checked-in examples run offline. Keep expected output out of the CPU.
-notes = {
-    "manual-pack": "Convert variables 10 through 24 into six-digit fields, clear numeric storage and read them back.",
-    "manual-plot": "Seven rows plot 40 sin(x) for x from 0 through 1.2 in steps of 0.2.",
-    "manual-59": "Combine text and numbers. Expect measurement 37 and 45.47 radians.",
-    "manual-tabs": "Look for headings starting in columns 4, 10 and 17, counting from zero.",
-    "manual-trap": "F01 catches the letter X. The second entry prints 12 and returns to input.",
-    "manual-convert": "F03 writes 12.34 and −56.78 to a string. F02 reads both back.",
-    "manual-exponent": "Convert −0.12 and 5600 through scientific notation, then read them back.",
-    "manual-binary": "Decode ABCD as four single bytes and then as 16706 and 17220.",
-    "manual-find": "К is third in ИСКРА. Searching for Я gives zero.",
-    "manual-buffer": "Use a temporary string to insert a space in ИСКРА 1256.",
-    "manual-index": "The stored index is zero. Immediate mode displays 0.5.",
-    "manual-power": "Expect error 28 at 2^210. Multiplying 2^209 by two gives 1.6455045E+63.",
-    "manual-rounding": "At four significant digits, 2815 divided by 256 rounds to 11.00.",
-    "manual-shift": "F05 shifts FA left five positions. The extracted bit is 1 and the remaining byte is 64.",
-    "manual-zero-step": "An index step of 0.3 becomes zero. The replay presses ОСТАН after six zeroes.",
-    "manual-table": "Serialize 30 values, reset numeric storage and restore the sequence from 1 through 30.",
-    "manual-05": "Square root and addition give 302.91608.",
-    "manual-28": "Look for 10, 22 and 8.1830695.",
-    "manual-32": "Restart at line two. The first value changes from 10 to 0.",
-    "manual-48": "Trace the assignments through 8.1830695, then stop on line four.",
-    "manual-49": "Powers of two overflow at exponent 210. Error 28 is expected.",
-    "manual-53": "The branch stops at 205 before overflow.",
-    "manual-56": "Test (2,2) inside and (0,0) outside. Enter more coordinates at the prompts.",
-    "manual-58": "Each of 10, 20 and 30 starts a nested count from 1 to 4.",
-    "manual-numbers": "Number formats, trigonometry and π to twelve significant digits.",
-    "manual-errors": "Expect errors 1, 25, 28 and 28, then a successful result of 56.",
-    "manual-boundaries": "Trigger errors 32, 31, 7, 8, 13, 9, 16 and 33. Finish with 56.",
-    "manual-editor": "Insert a logarithm and change the print format. Removing the line changes 4.7106 to 8.1830.",
-    "manual-input": "Raw contacts 41, 42 and 43 produce ABC.",
-    "manual-delimiter": "A missing end marker gives error 37. The next calculation returns 56.",
-    "manual-branch": "The computed jump skips division and prints 3.27.",
-    "manual-calls": "A nested call returns to the multiplication. Look for 2.4 and 0.3090170.",
-    "manual-array": "Read π back from three indexed variables.",
-    "manual-strings": "Print a table label, the machine name and a single letter.",
-    "factory-01": "Check arithmetic, calls and memory. Expect ТЕСТ 1 ПРОШЕЛ.",
-    "factory-02": "Compare five precisions of 20/3. Expect ТЕСТ 2 ПРОШЕЛ.",
-    "factory-04": "The first failure is intentional. The editor repairs the listing before ТЕСТ 4 ПРОШЕЛ.",
-    "factory-06": "Display diagnostic · physical CRT comparison pending. Restart & run stops on the X grid. For the manual test press ПУСК four times to inspect the alphabet and H fill at both sizes, then reset.",
-    "factory-07": "The firmware should report the configured RAM size and a successful memory test.",
-    "factory-keyboard": "The sweep sends codes 0–106 and 128–234. Expect ТЕСТ КЛАВ ПРОШЕЛ.",
-}
-book = dict(
-    source="Клещев et al. · Задачник по аналитической химии (1993), Appendix I",
-    url="https://djvu.online/file/01OsfwuyKHvhp",
-)
-restored = {
-    "workbook-error": dict(
-        **book,
-        title="§1.4 Measurement statistics",
-        expected="Discard 13.10. The four remaining readings give 12.570 ± 0.056 and 0.45% relative error.",
-        corrections="We repaired OCR punctuation, indexing and the Q test, restored squared terms and the sample deviation formula, and corrected the Student factor lookup and percentage calculation. Line 86 now prints the absolute interval from А20 to three decimal places. А22 holds the percentage. These readings still need checking against the page images.",
-    ),
-    "workbook-fit": dict(
-        **book,
-        title="§1.5 Linear calibration",
-        expected="The six pairs give a displayed intercept of −0.0025 and slope of 0.5144.",
-        corrections="We restored keyboard input, initialized А02, added the call to П40 and repaired indexing, squares, cross products and both least-squares formulas. The last column contains products despite its plus sign. An independent fit agrees with the display for these inputs. The workbook text gives −0.0008 and 0.508. The source data still need checking against the page images.",
-    ),
-    "bottles-adapted": dict(
-        title="99 Bottles · adapted",
-        source="Евгений Степанищев · 99 бутылок (2025)",
-        url=BOTTLES,
-        expected="Count down from 99 to zero, then return from the store with 99.",
-        corrections="The published listing triggers error 32 on an empty string. We changed the loop step from 0 to 1, reversed И01−99 to 99−И01, and used a space for the singular suffix and S for the plural. Only this adaptation completes the countdown in our tests.",
-    ),
-} if "--restored" in sys.argv[2:] else {}
-digests = {f"workbook-{key}": value for key, value in DIGEST.items()}
-digests["bottles-adapted"] = "1883319522d89a35438a7eb0761df0c6cf10ec03d6be45a890cd3f4b6135edf5"
-
-restored["treasure-island"] = dict(
-    source="Пётр Гангнус · Вычислительная техника, № 3 (1988), pp. 86–92",
-    url="https://ru.djvu.online/file/OqY0VCUnFdx93",
-    expected="Move * to Ж in the lower right. Avoid mines (M), pirates (♦) and the edges. Seed 123 gives 19 visible mines after 20 placements.",
-    corrections="We transcribed all 222 lines. We restored the assignment on line 14, closed HEX on 33 and used two-digit subroutine numbers. Lines 5–6 supply 63 right steps and 15 down steps after the initial control byte. The article reverses left and right. The program moves left on 4 and right on 6. The diamond approximates character 19 hex.",
-)
-restored["adc"] = dict(
-    source="А. В. Германенко, Г. М. Миньков · Микропроцессорные средства и системы, № 1 (1988), pp. 62–63, fig. 2",
-    url="https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-01.pdf#page=37",
-    adc=True,
-    expected="Two simulated inputs feed 512 bytes each. The CRT shows nine sample pairs, from 0 and 510 to 510 and 0.",
-    corrections="The article gives a subroutine. We kept its setup at line 1 and П01 at lines 12–21. Our caller and П02 display selected words. The device replays synthetic ramps on the ±5 V channels. Values are test codes. The original acquisition hardware and timing are absent.",
-)
-restored["life"] = dict(
-    source="Е. Шушарина · Вычислительная техника, № 12 (1989), pp. 40–41 · 1989-12.djvu",
-    url="https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1989.rar",
-    ramKiB=8,
-    expected="Three cells across row 7 become a vertical line in column 31. The demo presses ОСТАН during generation 2.",
-    corrections="All 92 statements are present. We normalized STR and assignments, including line 50, and kept the two tests for М03. Use 8 KiB or more. In the editor, enter 1, column, row for each cell, then 2 ~1800 to run with a timed stop.",
-)
-for n, mode in [(1, "Enter both measured lengths."), (2, "Enter the first horizontal projection directly.")]:
-    restored[f"survey{n}"] = dict(
-        source="Mine surveying guidelines (1986) · Appendix 7, tables 20–22",
-        url="https://rags.ru/documents/prod/akt_forma/1/metod_27209.html",
-        printer=True,
-        expected=f"{mode} See the printer for five stations ending at 132 with settlement 1.089 and movement −0.786.",
-        corrections="We followed the prose for the 1Ш and 2Ш names. The scans appear reversed and the endings overlap or break off. We rebuilt the common print routine and used А38 for the final length. Inputs inferred from table 22 assume zero corrections. Some lengths and deformations differ in the last digit.",
-    )
-for key, page, expected, repair in [
-    ("acid", 189, "pH rises from 2.27 to 11.39.", "We paired the two output columns to prevent erasure. Enter 1 for indicators."),
-    ("base", 196, "pH falls from 11.72 to 2.60.", "We mirrored the acid routine, reversing pH and indicator comparisons. Enter 1 for indicators."),
-    ("redox", 202, "The iron and permanganate example gives 1.409 V at F = 1.", "We read the hydrogen terms as powers and used LN / 2.3 in both directions. The example uses illustrative potentials of 0.77 and 1.51 V."),
-    ("complex", 207, "The EDTA example displays pM 8.909 at F = 1.", "We used the pH register А04 and widened pM. Line 72 is uncertain. We retained its apparent excess volume term. The two logarithms 25.1 and 10 are illustrative."),
-]:
-    restored["workbook-" + key] = dict(
-        source=f"{book['source']}, p. {page}",
-        url=book["url"],
-        expected=expected + " The last reply selects 1 for screen or 2 for printer.",
-        corrections="Experimental OCR reconstruction. We shortened prompts and repaired operators and branch labels. " + repair + " For historical demonstration only.",
-    )
-
-games = {
-    "ochko": dict(
-        expected="The sample hand wins 25. Enter ДА to play again or НЕТ to exit. For a new game enter a seven-digit seed, ДА, a stake and a number from 1 to 36 for each draw. Enter 0 to stand.",
-        corrections="All 153 statements are represented. We normalized subroutine numbers and spacing. Folds obscure parts of the jokes on lines 90 and 139. The dealer and card generator follow the printout.",
-    ),
-    "pong": dict(
-        rally=True,
-        expected="АЛЕКС serves from the left. Tap Serve, then press Return as the ball reaches the opposite goal. Two people share the same button. A miss awards a point. Use ОСТАН to end the victory display.",
-        corrections="The title is descriptive. All 97 statements are represented. We read line 25 as 2ЗН and encode #--# as HEX. The ROM responds to asynchronous keyboard interrupts. The museum slows the flight and pauses between serves.",
-    ),
-    "piton": dict(
-        ramKiB=8,
-        expected="Steer Ж to the numbered mouse before it counts down. Use 1–9 or the arrow keys. 5 and 0 keep the current direction. At the replay prompt enter Н to leave or Д to try again.",
-        corrections="8 KiB. The photographed title and several right edges are cut off. Lines 183 onward are new code that uses the surviving direction table and shifts the coordinate strings. The function of П01 is unknown. Use the direction keys during play.",
-    ),
-    "bega": dict(
-        expected="With seed 1256, lane 9 wins two tickets. For a new race enter a seed, a symbol or lane (0 for 10), a ticket count, then 1 for another bet or 0 to start.",
-        corrections="Only lines 1–72 survive. Some symbols are uncertain and decorative runs are normalized. The seed prompt, ticket handling, movement and result after line 72 are a modern completion in the Iskra language. The original race rules are unknown.",
-    ),
-}
-for game, info in games.items():
-    restored[game] = dict(info, game=True, source="ISKRA · photographed listings, author and date unknown",
-        url="https://github.com/ddanila/iskra-1256/blob/main/docs/games.md#" + game)
-
-programs = []
-for case in cases():
-    if case.name in digests and case.name in restored:
-        if not case.path.is_file() or hashlib.sha256(case.path.read_bytes()).hexdigest() != digests[case.name]:
-            sys.exit(f"Missing or changed {case.path}. See docs/compatibility.md.")
-    elif not case.path or not (case.name.startswith("library-") or case.name in notes or case.name in restored):
-        continue
-    lines = case.path.read_text().splitlines()
-    contacts = b"".join(map(encode, lines)).decode().split()
-    editable = case.name.startswith(("library-", "workbook-")) or case.name == "manual-56"
-    entry = dict(
-        id=case.name,
-        title=case.description,
-        lines=lines,
-        contacts=contacts,
-        expected=case.expected or notes.get(case.name),
-    )
-    if case.name in restored:
-        entry.update(restored[case.name])
-    if editable or case.name in games or case.name in ("factory-06", "factory-keyboard"):
-        cut = lines.index("СЧЕТ") + 1
-        entry["start"] = sum(len(encode(s).split()) for s in lines[:cut])
-        if editable:
-            entry["inputs"] = [s.split(" ~")[0] for s in lines[cut:]]
-    programs.append(entry)
-
+catalog = json.loads((ROOT / "build/workloads.json").read_text())
 
 
 def lesson(path):
@@ -240,7 +80,9 @@ def lesson(path):
         "id": path.stem,
         "experimental": experimental,
         "source": path.read_text(),
-        "files": {name: (path.parent / name).read_text() for name in result["dependencies"]},
+        "files": {
+            name: (path.parent / name).read_text() for name in result["dependencies"]
+        },
         "mode": "overlay" if result["expected"] else "standalone",
     }
 
@@ -249,25 +91,30 @@ def lesson(path):
     "// Exported by Iskra tools/browser.py from tools/toolchain.mjs. Edit upstream.\n"
     + (ROOT / "tools/toolchain.mjs").read_text()
 )
-data = dict(
-    instructions=isa(),
-    firmwareSymbols={name: firmware_symbols(name) for name in ("p7", "trainer")},
-    research=revision(ROOT),
-    core=revision(core),
-    hardware=revision(hw),
-    compiler=capture(clang, "--version").splitlines()[0],
-    sha256=hashlib.sha256(wasm.read_bytes()).hexdigest(),
-    experimental=mask.count(2),
-    unresolved=mask.count(0),
-    assembly=[lesson(f) for f in sorted((ROOT / "examples/assembly").glob("*.asm"))],
-    keys=KEYS,
-    screenGlyphs=[screen_text(bytes([i])) for i in range(128)],
-    glyphs=[display(bytes([i])) for i in range(256)],
-    programs=programs,
-    trainer=dict(keys=trainer.KEYS, programs=trainer_catalog.programs(), exercises=trainer_catalog.exercises()),
-    mooring=(ROOT / "examples/mooring/listing.txt").read_text() + "ЛИСТ\nСЧЕТ\n"
-        + (ROOT / "examples/mooring/inputs.txt").read_text(),
-)
+data = {
+    "instructions": isa(),
+    "firmwareSymbols": {name: firmware_symbols(name) for name in ("p7", "trainer")},
+    "research": revision(ROOT),
+    "core": revision(core),
+    "hardware": revision(hw),
+    "compiler": capture(clang, "--version").splitlines()[0],
+    "sha256": hashlib.sha256(wasm.read_bytes()).hexdigest(),
+    "experimental": mask.count(2),
+    "unresolved": mask.count(0),
+    "assembly": [lesson(f) for f in sorted((ROOT / "examples/assembly").glob("*.asm"))],
+    "keys": KEYS,
+    "screenGlyphs": [screen_text(bytes([i])) for i in range(128)],
+    "glyphs": [display(bytes([i])) for i in range(256)],
+    "programs": catalog["programs"],
+    "trainer": {
+        "keys": trainer.KEYS,
+        "programs": catalog["trainer"]["programs"],
+        "exercises": trainer_catalog.exercises(),
+    },
+    "mooring": (ROOT / "examples/mooring/listing.txt").read_text()
+    + "ЛИСТ\nСЧЕТ\n"
+    + (ROOT / "examples/mooring/inputs.txt").read_text(),
+}
 (out / "machine.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 (out / "NOTICE.txt").write_text(
     "DAC Emulation\n"

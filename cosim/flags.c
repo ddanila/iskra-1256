@@ -31,7 +31,7 @@ static void binary(void) {
     iskra_registers r={.w1=1+m.w1,.w2=1+m.w2};
     assert(iskra_functional_step(&m)==ISKRA_F_STEP);
     assert(m.pc==(iskra_p4_condition(r,op)==ISKRA_HIGH ? 0x55 : 2));
-    assert(m.w1+2*m.w2==mask);
+    assert(m.w1+2u*m.w2==mask);
   }
   puts("PASS binary P3 inputs 262144, functional byte pairs 131072, branch conditions 16");
 }
@@ -87,8 +87,8 @@ static void banks(void) {
           }
           assert(m.state.seq.usp_valid && m.state.seq.usp==(f.bank!=0));
           assert(f.bank==(i==2 ? pc : pc^8192));
-          assert(m.state.regs.w1==1+f.w1 && m.state.regs.w2==1+f.w2);
-          assert(f.w1+2*f.w2==flags && m.state.seq.sp==f.sp);
+          assert(m.state.regs.w1==1u+f.w1 && m.state.regs.w2==1u+f.w2);
+          assert(f.w1+2u*f.w2==flags && m.state.seq.sp==f.sp);
         }
         assert(pulses==1);
       }

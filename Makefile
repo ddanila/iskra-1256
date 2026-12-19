@@ -287,11 +287,14 @@ software-index:
 compatibility compatibility-report: functional
 	$(PYTHON) tools/compatibility.py $(if $(CASE),--case "$(CASE)") $(if $(filter 1,$(FETCH)),--fetch-bottles)
 
-.PHONY: browser
+.PHONY: workload-catalog browser
+workload-catalog:
+	$(PYTHON) tools/workloads.py $(if $(filter 1,$(RESTORED)),--restored)
+
 WASI_CC ?= wasm32-wasi-clang
-browser: build/bosgi/reference
+browser: workload-catalog build/bosgi/reference
 	$(PYTHON) tools/bosgi_atlas.py
-	$(PYTHON) tools/browser.py "$(WASI_CC)" $(if $(filter 1,$(RESTORED)),--restored)
+	$(PYTHON) tools/browser.py "$(WASI_CC)"
 
 .PHONY: check-browser
 check-browser: asm-test trainer browser compatibility build/bosgi/reference
@@ -307,7 +310,7 @@ mooring: functional
 	$(PYTHON) tools/mooring.py
 
 .PHONY: isa-profile
-isa-profile: functional browser
+isa-profile: functional workload-catalog
 	$(PYTHON) tools/isa_profile.py
 
 .PHONY: bosgi
@@ -467,7 +470,7 @@ $(AUDIT)/runner: cosim/p7_audit.c cosim/rally.h cosim/adc.h $(CORE)/functional.c
 
 AUDIT_JOBS ?= 6
 .PHONY: p7-audit-baseline p7-audit p7-audit-alternatives p7-audit-circuit p7-audit-report
-p7-audit-baseline: $(AUDIT)/runner functional browser
+p7-audit-baseline: $(AUDIT)/runner functional workload-catalog
 	$(PYTHON) -m tools.p7_corpus
 	$(PYTHON) -m tools.p7_audit baseline --jobs $(AUDIT_JOBS)
 
@@ -523,7 +526,7 @@ firmware-analyze: firmware-compare assembler
 	$(PYTHON) -m tools.recovery analyze
 firmware-docs: firmware-analyze
 	@echo "See build/semantic/{p7,trainer}/reference.md"
-firmware-report: firmware-docs firmware-verify
+firmware-report: firmware-docs firmware-assemble
 	$(PYTHON) -m tools.journeys
 
 # Keep the trainer research workload separate from the historical ISA baseline.
@@ -613,16 +616,28 @@ FIRMWARE_SEED ?= 1256
 FIRMWARE_COUNT ?= 2048
 .PHONY: firmware-audit firmware-search firmware-audit-verify firmware-audit-report
 firmware-audit firmware-search firmware-audit-verify: override RESTORED = 1
-firmware-audit firmware-search firmware-audit-verify: trainer-coverage circuit-library-tools build/functional/dictionary
+firmware-search: firmware-trace circuit-library-tools
+firmware-audit firmware-audit-verify: trainer-coverage circuit-library-tools build/functional/dictionary
 firmware-audit:
 	$(PYTHON) -m tools.firmware_audit --baseline --jobs $(CIRCUIT_JOBS)
 firmware-search:
 	$(PYTHON) -m tools.firmware_search --seed $(FIRMWARE_SEED) --count $(FIRMWARE_COUNT) --jobs $(CIRCUIT_JOBS)
 firmware-audit-verify:
 	$(PYTHON) -m tools.firmware_audit --jobs $(CIRCUIT_JOBS)
-	node tools/check-audit.mjs
 firmware-audit-report: firmware-audit-verify
 	@echo "See build/firmware-audit/{p7,trainer}/report.md"
+
+.PHONY: firmware-export p7-audit-export cpu-accuracy-export
+cpu-accuracy-export: cpu-accuracy-report browser
+	$(PYTHON) -m tools.export_audit accuracy
+
+firmware-export: override RESTORED = 1
+firmware-export: firmware-reader firmware-verify
+	node tools/check-audit.mjs
+	$(PYTHON) -m tools.export_audit firmware
+
+p7-audit-export: p7-audit-report browser
+	$(PYTHON) -m tools.export_audit p7
 
 .PHONY: firmware-reader reader-test
 firmware-reader: override RESTORED = 1

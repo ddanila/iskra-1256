@@ -61,14 +61,14 @@ cases. Rounding before range reduction can affect the final digits.
 ## Reproduce the evidence
 
 After `make sources`, run the following from the repository root.
-The last target also needs the browser build's WASI compiler.
+The last target uses the [restored inputs](../README.md#native-firmware-research).
 
 ```sh
 make trainer-test
 make trainer-diff
 make trainer-search TRAINER_SEED=1256 TRAINER_COUNT=768
 make trainer-diff TRAINER_CORPUS=build/trainer-coverage/search.json
-make trainer-report RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
+make trainer-report RESTORED=1
 ```
 
 [Cases](../tools/trainer_cases.py) specify results, printer text, status

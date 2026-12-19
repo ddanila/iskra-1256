@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import hashlib
 import json
 import subprocess
 from collections import Counter, defaultdict
@@ -246,7 +245,6 @@ def report(image, m, mask, old, discoveries):
         flush=True,
     )
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    wasm = hashlib.sha256(Path("build/browser/iskra.wasm").read_bytes()).hexdigest()
     paths = list(files)
     source = [
         [paths.index(r["file"]), r["line"], r["source"], r["label"]] for r in rows
@@ -254,7 +252,6 @@ def report(image, m, mask, old, discoveries):
     return dict(
         image=image,
         revision=revision,
-        wasm=wasm,
         paths=paths,
         source=source,
         static={k: sorted(v) for k, v in refs.items() if v},

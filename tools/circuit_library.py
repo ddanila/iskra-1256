@@ -107,7 +107,7 @@ def main():
         in subprocess.check_output(["nm", OUT / "library-edge"]).decode()
     ):
         raise RuntimeError("Functional CPU linked into circuit executable")
-    manifest = json.loads(Path("build/browser/machine.json").read_text())
+    manifest = json.loads(Path("build/workloads.json").read_text())
     sessions = json.loads(Path("build/isa-profile/sessions.json").read_text())
     items = [
         (item, trainer)

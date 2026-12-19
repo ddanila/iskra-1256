@@ -19,11 +19,15 @@ workload generation and analysis here. Replay retained discoveries on the
 circuit model before using them to revise the assembly. Preserve the inputs
 so others can reproduce the evidence.
 
-Keep DAC and browser builds out of the per-candidate search loop. The
-current [audit workflow](docs/firmware-audit.md) still uses the browser
-catalog during setup. Treat DAC as an essential part of presenting the
-research. When significant findings are verified, update its coverage
-maps, source links and replayable examples together.
+Iskra owns the research. Keep native profiling, search, circuit replay,
+Verilog checks, firmware analysis and reports runnable without a DAC checkout,
+browser artifacts, WASI or WebAssembly. Use `build/workloads.json` for shared
+inputs. Node may run local assembler and trace checks. Keep browser digests
+and display verification in explicit export targets.
+
+DAC is the human workbench and museum. Publish verified findings with
+`make firmware-export` from a committed revision. Update coverage maps,
+source links and replayable examples together. See the [audit workflow](docs/firmware-audit.md).
 
 ## Documentation
 

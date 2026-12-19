@@ -590,7 +590,7 @@ def pack(image, name, session_name, rows, keys):
 
 
 def main():
-    jobs = list(tests(json.loads(Path("build/browser/machine.json").read_text())))
+    jobs = list(tests(json.loads(Path("build/workloads.json").read_text())))
     images = {}
     for image in IMAGES:
         source = OUT / (image + ".json")

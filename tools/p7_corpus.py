@@ -71,7 +71,7 @@ def collect():
     # Catalog contact streams and configurations are the exported ones.
     import tempfile
 
-    for item in json.loads(Path("build/browser/machine.json").read_text())["programs"]:
+    for item in json.loads(Path("build/workloads.json").read_text())["programs"]:
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(
                 os.environ,

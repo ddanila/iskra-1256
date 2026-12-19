@@ -162,8 +162,8 @@ static int latch(int prev,bool set,bool reset) {
 }
 
 static unsigned duration(unsigned offset) {
-  int q=-1;
-  unsigned elapsed=0,period=0;
+  int q=-1,period=0;
+  unsigned elapsed=0;
   do {
     for(unsigned phase=0;phase<3;phase++) {
       bool end=period==3 && phase==1 && ++offset==8;

@@ -115,10 +115,10 @@ Run `make cpu-flags` for the RAM matrix and binary checks. Under
 CSV per trial. Each CSV records the two incoming flags, sampled carries,
 outgoing flags and read source. Levels 0, 1, 2 mean unknown, low, high.
 
-Run `make cpu-decimal` with the [museum build options](accuracy.md#reproduce)
+Run `make cpu-decimal` with the [native profile options](accuracy.md#reproduce)
 for the full catalog. `decimal.json` identifies distinguishing samples,
 `loops.json` pairs both predicted paths, and `build/isa-profile/*.loops`
 contains the continuous observed suffixes. Addresses in JSON loop records
 are integer reader offsets. Result strings retain leading zeros.
-`make cpu-accuracy-report` runs all three checks and publishes the compact
+`make cpu-accuracy-report` runs all three checks and records the compact
 trial summaries and paired loop traces with the existing measurements.

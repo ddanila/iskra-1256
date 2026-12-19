@@ -1,7 +1,6 @@
-"""Generate reproducible museum evidence from fresh traces."""
+"""Generate native CPU comparison evidence from fresh traces."""
 
 import csv
-import hashlib
 import json
 import os
 import subprocess
@@ -14,7 +13,6 @@ from .p7 import acquisition_evidence
 
 OUT = Path("build/accuracy")
 PROFILE = Path("build/isa-profile")
-BROWSER = Path("build/browser")
 
 
 def probes():
@@ -203,38 +201,23 @@ def timing(sessions):
 
 def main():
     probes()
-    manifest = json.loads((BROWSER / "machine.json").read_text())
+    manifest = json.loads(Path("build/workloads.json").read_text())
     sessions = json.loads((PROFILE / "sessions.json").read_text())
     vectors = json.loads((OUT / "vectors.json").read_text())
     assert set(sessions) == {
         p["id"] for bank in (manifest, manifest["trainer"]) for p in bank["programs"]
     }
-    assert (
-        hashlib.sha256((BROWSER / "iskra.wasm").read_bytes()).hexdigest()
-        == manifest["sha256"]
-    )
-    report = {k: manifest[k] for k in ("research", "core", "hardware", "sha256")}
-    for k, repo in [
-        ("research", "."),
-        ("core", "third_party/dac-emulation"),
-        ("hardware", "third_party/hardware"),
-    ]:
-        assert (
-            report[k]
-            == subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"])
-            .decode()
-            .strip()
-        ), k
-    report["schematics"] = (
-        subprocess.check_output(
-            ["git", "-C", "third_party/schematics", "rev-parse", "HEAD"]
-        )
-        .decode()
-        .strip()
-    )
-    report["manifest"] = hashlib.sha256(
-        (BROWSER / "machine.json").read_bytes()
-    ).hexdigest()
+    report = {
+        key: subprocess.check_output(
+            ["git", "-C", repo, "rev-parse", "HEAD"], text=True
+        ).strip()
+        for key, repo in [
+            ("research", "."),
+            ("core", "third_party/dac-emulation"),
+            ("hardware", "third_party/hardware"),
+            ("schematics", "third_party/schematics"),
+        ]
+    }
     rows = subprocess.check_output(
         ["build/asm/assembler", "--isa", "--experimental"], text=True
     ).splitlines()
@@ -247,10 +230,6 @@ def main():
         runs = json.loads((OUT / (name + ".json")).read_text())
         cold[name] = runs["unknown power"]
     reach = coverage()
-    assert (
-        reach["experimental"] == manifest["experimental"]
-        and reach["holes"] == manifest["unresolved"]
-    )
     flags = json.loads((OUT / "flag-report.json").read_text())
     loops = json.loads((OUT / "decimal-report.json").read_text())
     decoder = json.loads((OUT / "decode.json").read_text())
@@ -296,7 +275,7 @@ def main():
             )
         },
     )
-    save(BROWSER / "accuracy.json", report)
+    save(OUT / "accuracy.json", report)
     lines = [
         "# Iskra CPU comparison",
         "",

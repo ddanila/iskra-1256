@@ -119,7 +119,7 @@ def compare(item):
 
 
 def library():
-    data = json.loads(Path("build/browser/machine.json").read_text())
+    data = json.loads(Path("build/workloads.json").read_text())
     sessions = json.loads(Path("build/isa-profile/sessions.json").read_text())
     for item in data["programs"]:
         yield {

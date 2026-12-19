@@ -165,7 +165,7 @@ def run(job, journey=None, *, full_output=False):
 def main():
     for image in IMAGES:
         (OUT / image).mkdir(exist_ok=True, parents=True)
-    jobs = list(tests(json.loads(Path("build/browser/machine.json").read_text())))
+    jobs = list(tests(json.loads(Path("build/workloads.json").read_text())))
     load = [j for j in jobs if j[1]["id"] == "tape-load"]
     with ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(run, [j for j in jobs if j not in load])) + list(

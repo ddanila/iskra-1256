@@ -137,10 +137,10 @@ After `make sources`, run
 make undocumented
 make undocumented OPCODE=3e
 make undocumented-hdl
-make undocumented-report RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
+make undocumented-report RESTORED=1
 ```
 
-Only the report needs the [browser catalog inputs](../README.md#museum-browser-build).
+Only the report needs the [restored catalog inputs](../README.md#native-firmware-research).
 The CPU accuracy report includes it automatically. Results go under
 build/undocumented. Each lowercase hex log contains the representative
 trial, starting at 12FF with ACC=01. T records give edge, zero-based

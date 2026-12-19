@@ -128,13 +128,11 @@ The trainer provides no replacement bytes.
 
 ## Reproduction
 
-Use the [museum build prerequisites](../README.md#museum-browser-build).
-Set RESTORED=1 and WASI_CC to the WASI compiler for the full catalog.
-Run from the research root.
+Prepare the [restored inputs](../README.md#native-firmware-research)
+and run from the research root.
 
 ```sh
 export RESTORED=1
-export WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 make p7-audit-baseline
 make p7-audit ADDRESS=216A BIT=3
 make p7-audit
@@ -143,7 +141,10 @@ make p7-audit-circuit
 make p7-audit-report AUDIT_JOBS=6
 ```
 
-The last target includes the preceding stages. A focused sweep uses a
+For DAC, `make p7-audit-export RESTORED=1` also builds the browser module
+with `WASI_CC` and writes a copy with its digest to `build/browser/p7-audit.json`.
+
+The report target includes the preceding stages. A focused sweep uses a
 separate cache. Tests capture actual keyboard streams, ADC samples and
 tape inputs. Baseline display, paper and successful tape outputs are
 checked against the native terminal. Mutations branch from a complete

@@ -203,7 +203,7 @@ def generate(image, seed, count):
             )
         elif i % 3 == 0:
             if samples is None:
-                programs = json.loads(Path("build/browser/machine.json").read_text())[
+                programs = json.loads(Path("build/workloads.json").read_text())[
                     "programs"
                 ]
                 samples = [

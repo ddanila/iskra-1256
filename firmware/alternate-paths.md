@@ -230,6 +230,6 @@ Run `make firmware-reader RESTORED=1` with the
 The [retained inputs](audit-runs.json) include retirement totals and
 circuit comparison hashes. The reader checks RAM, flags, calls and
 returns against the step recordings. Check the browser output and the
-two full tape hashes with `node tools/check-audit.mjs` after the build.
+two full tape hashes with [the DAC export](../docs/firmware-audit.md#publish-to-dac).
 See [questions 88–90 and 104–107](../docs/open-questions.md) for what
 the checks leave open.

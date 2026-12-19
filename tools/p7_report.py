@@ -199,7 +199,6 @@ def report():
     summary = Counter(r["result"] for r in single)
     result = {
         "version": 1,
-        "wasm": json.loads(Path("build/browser/machine.json").read_text())["sha256"],
         "research": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True
         ).strip(),

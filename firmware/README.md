@@ -233,16 +233,18 @@ bytes between pointers. Look for its callers when following a moving cursor.
 
 ## Reproduce the review
 
-Use the [repository build prerequisites](../README.md) with the pinned
-submodules, Node and the WASI compiler. Run `make firmware-expanded RESTORED=1`.
-Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
+Prepare the [restored inputs](../README.md#native-firmware-research) and
+install Node for the local assembler driver and reader. Run
+`make firmware-expanded RESTORED=1`. Outputs stay under `build/semantic/`.
+Only the browser checks and DAC export require the WASI compiler.
 
 |Target|Result|
 |---|---|
 |firmware-expanded|Baseline reports, trainer workloads, recovery probes and algorithm replays|
 |firmware-reader|Checked recordings, listings and the coverage summary in `readability.md`|
 |firmware-assemble|Native assembly and byte ownership check including every explicit hole|
-|firmware-verify|Also rebuild both projects and load them as isolated overlays in WebAssembly|
+|firmware-verify|Check both overlays in WebAssembly for the browser|
+|firmware-export|[Check browser replays and package DAC maps](../docs/firmware-audit.md#publish-to-dac)|
 |firmware-trace|Restored catalog runs and differential probes including one save then load|
 |firmware-inventory|Combine retirement, operand and lookup evidence with static control flow|
 |firmware-compare|Rank cross-image prefix candidates in pairs.json|

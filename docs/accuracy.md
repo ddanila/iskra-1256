@@ -15,17 +15,16 @@ for the extended profile, terminal traces, Reset outcomes and [whole-library reg
 
 Run `make cpu-diff` for both cold starts, or add `FIRMWARE=trainer`,
 `p7` or `sparse` to select one new comparison. The earlier startup
-regression also runs. For museum coverage, follow the
-[browser prerequisites](../README.md#museum-browser-build) and run
+regression also runs. For the full native comparison, prepare the
+[restored inputs](../README.md#native-firmware-research) and run
+`make cpu-accuracy-report RESTORED=1`. The report and traces live in
+`build/accuracy/`. Use `make cpu-vectors RESTORED=1` for the session
+and instruction checks alone.
 
-```sh
-make cpu-accuracy-report RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang
-```
-
-`make cpu-vectors` runs the session and instruction checks alone with
-the same variables. Local evidence lives in `build/accuracy/`. The report
-also exports `build/browser/accuracy.json` tied to the exact manifest,
-module and source revisions. Repeat the export after committing.
+For DAC, run `make cpu-accuracy-export RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang`
+after committing. This checks the native evidence against the browser
+catalog, ROM mask counts and revisions, then writes `build/browser/accuracy.json`
+with the manifest and module digests.
 
 ## Startup
 

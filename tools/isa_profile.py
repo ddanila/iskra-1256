@@ -89,7 +89,7 @@ def measure(item, trainer):
 
 def main():
     prepare()
-    data = json.loads((BUILD / "browser/machine.json").read_text())
+    data = json.loads((BUILD / "workloads.json").read_text())
     OUT.mkdir(exist_ok=True)
     for name in ("trainer.flow", "p7.flow"):
         (OUT / name).write_bytes(b"")

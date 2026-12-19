@@ -59,6 +59,7 @@ Run `make museum` for the [1982 archive, factory checks and guided calculation](
 ## Reproduce
 
 Use Git, Make, Python 3.11+ with venv, a C11 compiler and Icarus Verilog.
+Install Node for the local assembler and reader tests in `make test`.
 On a Mac with an older system Python pass PYTHON=/opt/homebrew/bin/python3
 to make sources. The setup installs the pinned viewer's declared dependencies
 in a local virtual environment.
@@ -161,8 +162,22 @@ Run `make undocumented` for the [undocumented opcode investigation](docs/undocum
 The extended sequence and SAT checks (`make undocumented-deep`) and
 the full CPU accuracy report also require Yosys. Both engines execute
 244 documented bytes and six inferred aliases. Six remain guarded.
-Run `make alias-replay` with the browser build options below to compare
-one-site firmware overlays on both engines.
+Run `make alias-replay` to compare one-site firmware overlays on both engines.
+
+## Native firmware research
+
+Run `make isa-profile` for the offline examples. The native tools and the
+browser exporter use the same keyboard streams from `build/workloads.json`.
+For the full research baseline, prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993)
+and run `make compatibility FETCH=1` for the community listing. The catalog
+checks the restored inputs against their pinned digests.
+
+Use `make firmware-search` to explore inputs on the fast C core and replay
+retained candidates on the circuit model. Run `make firmware-audit-report`
+to verify the checked-in evidence or `make firmware-reader` to build the
+annotated traces. These targets select the restored catalog automatically.
+The assembler and reader use Node locally. See the [audit guide](docs/firmware-audit.md#run-the-investigation)
+for reproduction and [DAC publication](docs/firmware-audit.md#publish-to-dac).
 
 ## Museum browser build
 
@@ -173,12 +188,9 @@ This builds the pinned C core with the guarded image and compares the
 browser screen and cursor with the native machine at every standard keyboard wait.
 See [БОСГИ](docs/bosgi.md) for the raster comparison, character atlas and
 the partial Д15 display diagnostic.
-For the DAC release with restored examples,
-prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993),
-run `make compatibility FETCH=1` for the community listing, then add
-`RESTORED=1` to the check-browser command. The exporter checks the session
-digests before including the corrections and sources.
-Run [the CPU comparison](docs/accuracy.md) with the same options. This includes
+For the DAC release, prepare the [restored inputs](#native-firmware-research)
+and add `RESTORED=1` to the check-browser command.
+Run [`make cpu-accuracy-export`](docs/accuracy.md) with the same options. This includes
 [standalone circuit boots](docs/circuit-boot.md) and startup trials, plus the
 [parallel catalog regression](docs/circuit-boot.md#whole-library-regression).
 Copy `accuracy.json`, `bosgi.svg`, `island.tap`, `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to

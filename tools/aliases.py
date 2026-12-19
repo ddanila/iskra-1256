@@ -7,7 +7,7 @@ import subprocess
 from circuit import OUT, image
 from undocumented import PAIRS
 
-manifest = json.loads(Path("build/browser/machine.json").read_text())
+manifest = json.loads(Path("build/workloads.json").read_text())
 sessions = json.loads(Path("build/isa-profile/sessions.json").read_text())
 images = {k: image(k) for k in ("p7", "trainer")}
 cases = {item["id"]: (key, item) for key in images
