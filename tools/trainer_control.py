@@ -6,20 +6,20 @@ from decimal import Decimal
 
 
 def number(raw):
-    """Three packed pairs and a signed leading-digit exponent, in store order."""
-    if len(raw) != 4:
+    """Three or six packed pairs and a signed leading-digit exponent, in store order."""
+    if len(raw) not in (4, 7):
         return None
-    digits = raw[:3].hex()
-    exponent = raw[3] & 127
+    digits = raw[:-1].hex()
+    exponent = raw[-1] & 127
     if not digits.isdigit() or (digits[0] == "0" and (int(digits) or exponent != 64)):
         return None
     if exponent >= 64:
         exponent -= 128
-    magnitude = Decimal(digits).scaleb(exponent - 5)
+    magnitude = Decimal(digits).scaleb(exponent + 1 - len(digits))
     value = format(magnitude, "f")
     if "." in value:
         value = value.rstrip("0").rstrip(".")
-    return ("-" if raw[3] & 128 else "") + value
+    return ("-" if raw[-1] & 128 else "") + value
 
 
 def completed_stores(variables, writes):

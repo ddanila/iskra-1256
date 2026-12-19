@@ -3,6 +3,7 @@
 import hashlib
 import re
 
+from . import trainer_arrays as arrays
 from .trainer_block import ADDRESSES
 from .trainer_control import (
     completed_stores,
@@ -19,6 +20,9 @@ TEXT = BASE + 0x400
 SOURCE = {
     0xE0: "PROGRAM",
     0xE1: "BEGIN",
+    0xF3: "ARRAY",
+    0xFA: "DIMENSION",
+    0xF6: "BOOLEAN",
     0xF4: "REAL",
     0xF5: "INTEGER",
     0xDD: ":=",
@@ -124,6 +128,11 @@ def decode_program(data, language):
 
     while pos < len(data):
         c = data[pos]
+        found = arrays.declaration(data, pos, language)
+        if found:
+            end, array = found
+            emit(end, "array", array["name"], descriptor=array)
+            continue
         name = NAME.match(data, pos)
         jump = JUMP.match(data, pos)
         label = LABEL.match(data, pos)
@@ -218,6 +227,7 @@ def inspect_block(block, executions=None):
         },
         "language": None,
         "variables": [],
+        "arrays": [],
         "fields": [],
         "regions": [],
     }
@@ -240,14 +250,21 @@ def inspect_block(block, executions=None):
     region(32, BASE, "workspace")
     end = word(ram, 0x82)
     lang = next((k for k, v in HEADER.items() if ram.startswith(v, BASE)), None)
+    if ram.startswith(b"\xe0\x21\xfa ", BASE):
+        lang = "FORTRAN"
     if not lang or not BASE + 3 <= end <= TEXT or ram[end - 3 : end] != b"\xd4$$":
         region(BASE, len(ram), "unknown")
         return report
     report["language"] = lang
     region(BASE, end, "translated")
     report["fields"], report["variables"] = decode_program(bytes(ram[:end]), lang)
+    report["arrays"] = [
+        f["descriptor"] for f in report["fields"] if f["kind"] == "array"
+    ]
     report["controls"] = list(controls(bytes(ram[:end]), report))
     if executions is not None:
+        for array in report["arrays"]:
+            arrays.allocate(array, match["writes"], end)
         assignments = {
             f["operator"]: f["text"]
             for f in report["fields"]
@@ -340,6 +357,7 @@ def render(report):
     for f in report["fields"]:
         target = f" -> {f['target']:04X}" if "target" in f else ""
         yield f"{f['ram']:04X}  {f['hex']:<20} {f['kind']:<12} {f['text']}{target}"
+    yield from arrays.describe(report)
     yield from explain(report)
     if "execution" in report:
         yield "Displayed " + report["execution"]["output"].strip()

@@ -829,3 +829,7 @@ trainer-control-flow: trainer
 	$(PYTHON) -m tools.trainer_flow flow
 trainer-control-flow-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_flow verify --jobs $(CIRCUIT_JOBS)
+
+.PHONY: trainer-array-layout
+trainer-array-layout: trainer
+	$(PYTHON) -m tools.trainer_array_cases layout
