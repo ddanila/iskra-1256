@@ -4,7 +4,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
                output usp, output wire request, output wire [18:0] events);
-    machine_core core(.carry225(1'bx),.ready(1'b0),.read_mode(2'b00),.hold_cpu(),.read_stop(),.*);
+    machine_core core(.rom_valid(1'b1),.rom_hole(),.carry225(1'bx),.ready(1'b0),.read_mode(2'b00),.hold_cpu(),.read_stop(),.*);
 endmodule
 
 // Keep clk stable while hold_cpu is high. Continue pulsing commit for
@@ -12,12 +12,13 @@ endmodule
 module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                       parameter GROUP_K=0, ARITHMETIC_C4=0,
                       parameter [5:0] PIN15=6'bxxxxxx,
-                      parameter WRITEBACK=0, EMPTY_EXPANSION=0,
+                      parameter WRITEBACK=0, EMPTY_EXPANSION=0, GUARD_ROM=0,
                       parameter [3:0] PIN13=4'hx)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
                output usp, output reg request, output reg [18:0] events,
-               input ready,carry225,input [1:0] read_mode,output hold_cpu,read_stop);
+               input ready,carry225,input [1:0] read_mode,output hold_cpu,read_stop,
+               input rom_valid,output rom_hole);
     localparam READ_IDLE=1, READ_PLUS=2;
     wire start_call,drop_call,consume,blocked,pointer_reply,timeout;
     reg timed_out;
@@ -208,7 +209,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire condition = ~(&d1[14:12]);
     wire sample_k = k_transfer && f0 && sel==4 && p3_sel==0;
     wire sample_alu = (operand & literal & m_cm) | sample_k;
-    wire unsupported = ~indexed & ~k_trial & ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire unsupported = !(WRITEBACK && !d3[10]) & ~indexed & ~k_trial & ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     wire invalidate = (t[0] & f0 & unsupported) |
                       (!LOCAL_BYTE & events[11] & (~d1[4] | short_a));
     wire load_rio = !hold_cpu && access_set && p3_sel[1];
@@ -282,7 +283,11 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     assign pointer_reply = read_wait && indirect && period==0;
     assign consume = read_wait && !pointer_reply && (read_mode==READ_IDLE || read_mode==READ_PLUS);
     assign read_stop = read_wait && !pointer_reply && !consume;
-    assign hold_cpu = access_wait || pending || read_wait;
+    // Guard the settled bus before committing a ROM strobe.
+    wire lookup = 1'b0;
+    wire rom_access = gate || operand || lookup;
+    assign rom_hole = GUARD_ROM && rom_access && rom_valid!==1'b1;
+    assign hold_cpu = rom_hole || access_wait || pending || read_wait;
     p2_transaction ram(commit,clear,call,ready,~pins_n[11:1],write,1'b0,~pins_n[0],
                        {8'hxx,~rio},2'b00,pending,answered,response);
     always @(posedge commit or posedge clear) begin

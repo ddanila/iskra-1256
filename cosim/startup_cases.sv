@@ -12,7 +12,7 @@ module startup_cases #(parameter ALLOW=1);
                    .GROUP_K(1),.PIN15(6'h3f),.PIN13(4'hf)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(key),.x30_low(1'b0),
         .data(data),.pin14(4'hf),.address(address),.rgm(rgm),.events(ev),
-        .ready(ready),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu),.request(request));
+        .ready(ready),.rom_valid(1'b1),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu),.request(request));
     integer tick,i,j,calls,timeouts;
     reg [7:0] result;
     reg [1:0] flags;

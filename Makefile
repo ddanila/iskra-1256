@@ -337,6 +337,11 @@ startup-integrated-diff: rom-analysis build/startup-edges build/startup-integrat
 	./build/startup-edges 0 <build/candidate/rom.bin >build/startup-edges.txt
 	vvp build/startup-integrated.vvp
 
+.PHONY: raw-boot-diff
+raw-boot-diff: rom-analysis build/startup-edges build/startup-integrated.vvp
+	./build/startup-edges raw <build/candidate/rom.bin >build/raw-boot.txt
+	vvp build/startup-integrated.vvp +raw +trace=build/raw-boot.txt
+
 startup-integrated-matrix: rom-analysis build/startup-edges build/startup-integrated.vvp
 	@set -e; seeds=$$(./build/startup-edges --seeds); for seed in $$seeds; do \
 	  trace=build/startup-seed-$$seed.txt; \

@@ -75,20 +75,32 @@ int main(int argc,char **argv) {
     return 0;
   }
   if (argc!=2 || fread(rom,1,sizeof rom,stdin)!=sizeof rom) return 2;
-  unsigned seed=atoi(argv[1]);
+  bool raw=!strcmp(argv[1],"raw");
+  unsigned seed=raw ? 0 : atoi(argv[1]);
   if (seed>=sizeof seeds/sizeof *seeds) return 2;
   iskra_machine m;
   iskra_profile profile={.strict_data=true,.experiment={.writeback=true,.empty_expansion=true,
       .local_cpu_byte=true,.released_high=true,.select4={252,252},.select5={240,240},
       .read=ISKRA_READ_PLUS,.group_k=ISKRA_K_PRESET_PLUS}};
   if (!iskra_machine_init(&m,rom,sizeof rom,profile)) return 1;
+  static uint8_t present[ISKRA_ROM_SIZE];
+  if (raw) {
+    for (unsigned i=0;i<sizeof present;i++)
+      present[i]=i<0x2000 || i>=0x2400 || !(i&64);
+    m.valid=present;
+  }
   iskra_state *s=&m.state;
   fill(&s->ram,seed);
   unsigned stores=0,timeouts=0;
   bool cleared=false,capacity=false;
-  for (unsigned edge=1;edge<=27000;edge++) {
+  for (unsigned edge=1;edge<=28000;edge++) {
     unsigned before=iskra_machine_observe(&m).address;
-    if (iskra_machine_tick(&m)!=ISKRA_PROGRESS) return 1;
+    iskra_result result=iskra_machine_tick(&m);
+    if (raw && result==ISKRA_ROM_HOLE) {
+      assert(before==0x216a && cleared && capacity);
+      return ferror(stdout);
+    }
+    if (result!=ISKRA_PROGRESS) return 1;
     trace(&m);
     if (s->events & ISKRA_EV_TIMEOUT) {
       assert(s->seq.rgm==(timeouts%2 ? 0xb9 : 0xf9));
@@ -117,7 +129,7 @@ int main(int argc,char **argv) {
     if (before==0x2e2) {
       assert(cleared && capacity && timeouts==30 && s->seq.sp==1 && s->seq.stack[1]==0x1b);
       snapshot(&s->ram);
-      return ferror(stdout);
+      if (!raw) return ferror(stdout);
     }
   }
   return 1;

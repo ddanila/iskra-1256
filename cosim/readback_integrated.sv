@@ -12,7 +12,7 @@ module readback_integrated;
     machine_core #(.LOCAL_BYTE(1),.RELEASED_HIGH(1)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(1'b0),.x30_low(1'b0),
         .data(data),.pin14(4'hx),.address(address),.rgm(rgm),.request(request),
-        .sp(),.usp(),.events(events),.carry225(1'bx),.ready(ready),.read_mode(mode),
+        .sp(),.usp(),.events(events),.rom_valid(1'b1),.carry225(1'bx),.ready(ready),.read_mode(mode),
         .hold_cpu(hold_cpu),.read_stop(read_stop));
 
     integer fd,i,j,k,base,steps,reads,calls,taken=0;

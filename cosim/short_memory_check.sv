@@ -22,7 +22,7 @@ module short_trial #(parameter FULL=0)(output reg done=0);
     machine_core #(.LOCAL_BYTE(1),.RELEASED_HIGH(FULL)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(key),.x30_low(1'b0),
         .data(data),.pin14(upper),.address(address),.rgm(rgm),.events(events),
-        .ready(ready),.carry225(1'bx),.read_mode(mode),.hold_cpu(hold_cpu),.read_stop(read_stop));
+        .ready(ready),.rom_valid(1'b1),.carry225(1'bx),.read_mode(mode),.hold_cpu(hold_cpu),.read_stop(read_stop));
     integer fd,i,j,n,steps;
     reg [15:0] pins,mask;
     reg allowed;

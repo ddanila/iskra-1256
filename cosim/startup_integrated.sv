@@ -6,13 +6,16 @@ module startup_integrated;
     wire [14:0] address;
     wire [7:0] data,rgm;
     assign #1 data=rom[address];
+    reg raw;
+    wire hole;
+    wire valid=!(raw && address[14:10]==5'b01000 && address[6]);
     wire hold_cpu,request,usp;
     wire [3:0] sp;
-    machine_core #(.WRITEBACK(1),.LOCAL_BYTE(1),.RELEASED_HIGH(1),.EMPTY_EXPANSION(1),
+    machine_core #(.GUARD_ROM(1),.WRITEBACK(1),.LOCAL_BYTE(1),.RELEASED_HIGH(1),.EMPTY_EXPANSION(1),
                    .GROUP_K(1),.PIN15(6'h3f),.PIN13(4'hf)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(1'b0),.x30_low(1'b0),
         .data(data),.pin14(4'hf),.address(address),.rgm(rgm),.sp(sp),.usp(usp),
-        .request(request),.ready(ready),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu));
+        .request(request),.ready(ready),.rom_valid(valid),.rom_hole(hole),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu));
 
     integer fd,image,seed,tick,n,latency;
     reg [31:0] rng;
@@ -120,6 +123,7 @@ module startup_integrated;
     reg cleared=0;
     string tracefile;
     initial begin
+        raw=$test$plusargs("raw");
         if (!$value$plusargs("seed=%d",seed)) seed=0;
         if (!$value$plusargs("latency=%d",latency)) latency=0;
         if (!$value$plusargs("trace=%s",tracefile)) tracefile="build/startup-edges.txt";
@@ -143,11 +147,17 @@ module startup_integrated;
         #2; init=1; clear=1; #3; clear=0; #3;
         tick=0;
         do begin
-            if (dut.blocked || dut.strict_gap || tick>27000)
+            if (dut.blocked || dut.strict_gap || tick>28000)
                 $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick);
             if (latency && dut.pending && !dut.answered) wait_for_ram();
             if (!hold_cpu) clk=~clk;
             #3;
+            if (hole) begin
+                if (!raw || address!==15'h216a || !dut.gate || $fscanf(fd,"%h",ap)==1)
+                    $fatal(1,"unexpected ROM gap %h",address);
+                $display("PASS stopped before untrusted opcode at %h after %0d steps",address,tick);
+                $finish;
+            end
             bus_select=dut.sources.a ? 4'd8 : {1'b0,dut.sel};
             p3_select=dut.p3_sel;
             sample={dut.m1,dut.m2,dut.f,dut.logic_mode,dut.s,dut.c4,dut.c8};
@@ -155,7 +165,8 @@ module startup_integrated;
             if (ev[0]) begin prev_pc=last_pc; last_pc=address; end
             compare();
             if (!cleared && ev[0] && address==8) begin snapshot(); cleared=1; end
-        end while (!(ev[0] && address=='h2e2));
+            if (raw && ev[0] && address=='h2e2) snapshot();
+        end while (raw || !(ev[0] && address=='h2e2));
         snapshot();
         if ({sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
         if (!cleared || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");

@@ -14,7 +14,7 @@ module k_check_integrated #(parameter PRESET=1, C4=0, parameter [5:0] PINS=`K_PI
                    .LOCAL_BYTE(1),.RELEASED_HIGH(1)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(key),.x30_low(1'b0),
         .data(data),.pin14(4'hf),.address(address),.rgm(rgm),.events(events),
-        .ready(1'b1),.carry225(1'bx),.read_mode(mode),.hold_cpu(hold_cpu),.request(request));
+        .ready(1'b1),.rom_valid(1'b1),.carry225(1'bx),.read_mode(mode),.hold_cpu(hold_cpu),.request(request));
 
     integer fd,i,j,tick;
     string file;
