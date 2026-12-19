@@ -216,6 +216,16 @@ boot-smoke: rom-analysis
 memory-auto-diff: memory-diff cold-start-diff electrical-diff
 read-consumer-diff: readback-diff boot-smoke
 
+.PHONY: short-memory-diff
+short-memory-diff:
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/short_memory.c $(MACHINE) -o build/short-memory
+	./build/short-memory > build/short-memory.txt
+	iverilog -g2012 -Wall -s short_memory_check -o build/short-memory.vvp rtl/*.sv cosim/short_memory_check.sv
+	vvp build/short-memory.vvp
+
+boot-progress: short-memory-diff
+
 .PHONY: electrical-diff reset-diff
 electrical-diff:
 	mkdir -p build

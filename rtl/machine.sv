@@ -232,7 +232,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     wire [15:0] drive_mask = access_set ? {{8{rso_enable}},{4{tgr_n}},4'hf} : 0;
     wire [15:0] port_n = {rso,address_latch};
     wire [15:0] active_n = (drive_mask & port_n) | (~drive_mask & 16'hxxxx);
-    wire write = (access_set && !pin5) ? p3_sel[1] : 1'bx;
+    wire write = (access_set && (!pin5 || (LOCAL_BYTE && short_a))) ? p3_sel[1] : 1'bx;
     wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
     wire [15:0] pins_n;
     p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);
