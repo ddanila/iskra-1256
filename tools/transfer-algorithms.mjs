@@ -35,8 +35,12 @@ export const transferAlgorithms = {
     "pointer_6 ← BF × 256 + RAM[pointer_4]\npointer_4 ← pointer_6\nBF ← RAM[pointer_4], advance pointer_4\nif BF < $20 set B9 to one and follow the next link\nelse read the following control byte",
   0x366f:
     "ACC ← expression_mode\nkeep ACC across XOR $00 and two calls\nadvance_pointer_two adds ACC as well as one\nadvance_pointer_two again with zero ACC",
+  0x3692:
+    "append pointer_0 high then low at pointer_3\nadvance pointer_3 by two\nstore the new pointer_3 in the word at pointer_2\nadvance pointer_2 past that word",
   0x375c:
     "A6 ← $44 & 15\nwhile A6 ≠ 0\n  decrement A6\n  push low(pointer_3), high(pointer_3), $21 on the descending stack\npointer_2 ← pointer_6\ntest numeric mode and dispatch",
+  0x38ed:
+    "pointer_3 ← big-endian word at pointer_7\npointer_0 ← word at pointer_3 − 2\nleave pointer_7 and the new pointer_3 in place\nif the block entry was skipped, even a self-reference is used",
 };
 
 export function checkTransfer(steps, i, ram, check) {
@@ -247,6 +251,25 @@ export function checkTransfer(steps, i, ram, check) {
           before(5) === ram[0x38],
       );
       break;
+    case 0x3692: {
+      const saved = pointer(0),
+        target = pointer(2),
+        base = pointer(3);
+      const end = (base + 2) & 65535;
+      check(!acc && before(1) === 0x66 && dest(1) === 0x2244);
+      let n = 1;
+      for (const [addr, value] of [
+        [base, saved >> 8],
+        [(base + 1) & 65535, saved & 255],
+        [target, end >> 8],
+        [(target + 1) & 65535, end & 255],
+      ]) {
+        n = find(0x223f, n + 1, 120);
+        check(stored(n, addr, value));
+      }
+      check(dest(find(0x369a, n, 40)) === 0x364f);
+      break;
+    }
     case 0x375c: {
       const count = ram[0x44] & 15,
         target = pointer(6);
@@ -265,6 +288,23 @@ export function checkTransfer(steps, i, ram, check) {
       check(dest(j) === 0x376f);
       check(stored(find(0x20a5, j, 32), 0x6a, target >> 8));
       check(stored(find(0x20ab, j, 36), 0x6b, target & 255));
+      break;
+    }
+    case 0x38ed: {
+      const end = word(pointer(7)),
+        saved = word((end - 2) & 65535);
+      check(!acc && before(1) === 0x37 && dest(1) === 0x2964);
+      let n = 1;
+      for (const [site, addr, value] of [
+        [0x2807, 0x6c, end >> 8],
+        [0x2811, 0x6d, end & 255],
+        [0x221c, 0x67, saved & 255],
+        [0x2225, 0x66, saved >> 8],
+        [0x203b, 0x6d, end & 255],
+      ]) {
+        n = find(site, n + 1, 80);
+        check(stored(n, addr, value));
+      }
       break;
     }
   }

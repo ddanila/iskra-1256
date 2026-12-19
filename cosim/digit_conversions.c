@@ -7,6 +7,52 @@
 
 static uint8_t rom[0x4000];
 
+/* Enter the actual selector with index two. Non-digits test the limit of
+ * the argument about W2 at $2560. They are not examples of legal input. */
+static void check_prefix(void) {
+    iskra_functional m;
+    iskra_functional_init(&m, rom, NULL);
+    iskra_observation bus;
+    m.observe = &bus;
+    unsigned carries = 0;
+    for (unsigned x = 0; x < 256; ++x)
+        for (unsigned ch = 0; ch < 256; ++ch)
+            for (unsigned flags = 0; flags < 4; ++flags) {
+                m.pc = 0x2521;
+                m.acc = 2;
+                m.w1 = flags & 1;
+                m.w2 = flags & 2;
+                m.ram[0x2f] = ch;
+                m.ram[0x43] = x;
+                unsigned d = (ch - 0x30) & 255, sum = 10 * x + d;
+                unsigned prefix_writes = 0;
+                assert(iskra_functional_step(&m) == ISKRA_F_STEP && m.pc == 0x2549);
+                for (unsigned step = 0; m.pc != 0x250f && m.pc != 0x25df; ++step) {
+                    assert(step < 24);
+                    if (m.pc == 0x2560) {
+                        assert(x < 22 && m.w2 == (sum >= 256));
+                        if (d < 10) assert(!m.w2);
+                        carries += m.w2;
+                    }
+                    assert(iskra_functional_step(&m) == ISKRA_F_STEP);
+                    for (unsigned i = 0; i < bus.count; ++i) {
+                        const iskra_access *a = &bus.access[i];
+                        if (a->kind != ISKRA_RAM_WRITE) continue;
+                        assert(a->address == 0x18 || a->address == 0x20 || a->address == 0x43);
+                        prefix_writes += a->address == 0x43;
+                    }
+                }
+                assert(!m.acc && m.bank == 0x2000 && !m.sp && !m.page);
+                assert(prefix_writes == (x < 22));
+                assert(m.ram[0x18] == (x < 22 ? x * 2 : x) && m.ram[0x20] == d);
+                assert(m.ram[0x43] == (x < 22 ? sum & 255 : x));
+                assert(m.pc == (x < 22 && sum < 256 ? 0x250f : 0x25df));
+            }
+    /* For each prefix below 22 exactly 10x byte values cause overflow. */
+    assert(carries == 4 * 10 * 21 * 22 / 2);
+    puts("PASS directed trainer decimal prefix, 256 prefixes × 256 BF values × 4 flag states");
+}
+
 static void convert(unsigned call, unsigned entry, unsigned reg, unsigned input,
                     unsigned output, unsigned flags) {
     iskra_functional m;
@@ -49,6 +95,7 @@ static void verify(const char *path, unsigned pack, unsigned unpack,
 int main(int argc, char **argv) {
     assert(argc == 3);
     verify(argv[1], 0x00af, 0x07aa, 0x04d6, 0x0489);
+    check_prefix();
     verify(argv[2], 0x1321, 0x1709, 0x1c73, 0x1d0f);
     puts("PASS directed digit conversions, 2 images × 100 inputs × 2 directions × 4 flag states");
 }

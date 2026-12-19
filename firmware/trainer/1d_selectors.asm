@@ -118,11 +118,9 @@ read_translation_table_7:
     grammar_call $1DA9        ; 1D9E descriptor · common-scalar
     grammar_action $03        ; 1DA0 descriptor · common-scalar
     grammar_option $2C        ; 1DA1 descriptor · common-scalar
-    .byte $B5                 ; 1DA2 lookup via $1D20
-    .byte $95                 ; 1DA3 unclassified
-    .byte $07                 ; 1DA4 lookup via $1D20
-    .byte $A9                 ; 1DA5 unclassified
-    .byte $84                 ; 1DA6 lookup via $1D20
+    grammar_argument_depth $05, $95 ; 1DA2 descriptor · statement-int
+    grammar_call $1DA9        ; 1DA4 descriptor · statement-int
+    grammar_action $04        ; 1DA6 descriptor · statement-int
     grammar_depth $0A         ; 1DA7 descriptor · common-scalar
     grammar_action $02        ; 1DA8 descriptor · common-scalar
     grammar_call $1EC6        ; 1DA9 descriptor · common-scalar

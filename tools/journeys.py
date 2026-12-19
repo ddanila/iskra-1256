@@ -49,6 +49,12 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def arithmetic_probe(name):
+    # Only the 9 and 3 probes have the fixed results in OPS. Other programs
+    # such as statement-mul exercise the same operations on different data.
+    return name[2:] if name.startswith(("a-", "f-")) else name
+
+
 def guide(name, rows, keys, trainer):
     checkpoints = []
 
@@ -85,7 +91,7 @@ def guide(name, rows, keys, trainer):
             slots == [0x302, 0x303, *range(0x366, 0x36C), *range(0x33A, 0x33F)],
             "key expansions",
         )
-    op = name.split("-")[-1]
+    op = arithmetic_probe(name)
     result = None
     if op in OPS or name == "zero":
         if trainer:
@@ -597,7 +603,7 @@ def main():
             mode, item, group = job
             name = item["id"]
             if mode != image or not (
-                name in OTHER or group == "probe" and name.split("-")[-1] in OPS
+                name in OTHER or group == "probe" and arithmetic_probe(name) in OPS
             ):
                 continue
             ref = next(

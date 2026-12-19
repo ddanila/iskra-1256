@@ -109,6 +109,13 @@
 .equ execution_code, $40
 .equ saved_program_byte, $42
 .equ expression_count, $48
+; Decimal source counts, assignment records and statement function return.
+.equ decimal_prefix, $43
+.equ initializer_repetitions, $48
+.equ repeat_initial_value, $17
+.equ statement_function_tag, $08
+.reg execution_class, A4
+.reg restored_selector, A5
 .equ workspace_offset, $4A
 .equ output_width, $4C
 .equ code_high, $52

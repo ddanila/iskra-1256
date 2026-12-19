@@ -33,20 +33,23 @@
     grammar_action $07        ; 1C25 descriptor · array-extra
     grammar_call $1EF2        ; 1C26 descriptor · array-extra
     grammar_option $2A        ; 1C28 descriptor · array-extra
-    .byte $88, $08            ; 1C29 lookup
-    .byte $F2                 ; 1C2B unclassified
-    .byte $2A, $B5            ; 1C2C lookup
-    .byte $C2                 ; 1C2E unclassified
-    .byte $A2, $06            ; 1C2F lookup
-    .byte $36                 ; 1C31 unclassified
-    .byte $81                 ; 1C32 lookup
+; Asterisk after a decimal count. Read the digits again through
+; $1EF2, replace '*' with $C2 and append the binary count before
+; returning to $1C36 for the signed value. See repeat-two.
+    grammar_action $08        ; 1C29 descriptor · repeat-two
+    grammar_call $1EF2        ; 1C2A descriptor · repeat-two
+    grammar_option $2A        ; 1C2C descriptor · repeat-two
+    grammar_argument_depth $05, $C2 ; 1C2D descriptor · repeat-two
+    grammar_depth $02         ; 1C2F descriptor · repeat-two
+    grammar_call $1C36        ; 1C30 descriptor · repeat-two
+    grammar_action $01        ; 1C32 descriptor · repeat-two
     grammar_call $1C36        ; 1C33 descriptor · array-extra
     grammar_action $02        ; 1C35 descriptor · array-extra
     grammar_argument $02, $04 ; 1C36 descriptor · array-extra
     grammar_action $05        ; 1C38 descriptor · array-extra
     grammar_call $1A38        ; 1C39 descriptor · array-extra
-    .byte $A9                 ; 1C3B lookup
-    .byte $86                 ; 1C3C lookup
+    grammar_depth $09         ; 1C3B descriptor · repeat-many
+    grammar_action $06        ; 1C3C descriptor · repeat-many
     grammar_call $1A5A        ; 1C3D descriptor · array-extra
     grammar_action $01        ; 1C3F descriptor · array-extra
     grammar_call $19FB        ; 1C40 descriptor · a-syntax-5
@@ -110,15 +113,14 @@
     grammar_depth $07         ; 1C92 descriptor · f-syntax-2
     grammar_call $1821        ; 1C93 descriptor · f-syntax-2
     grammar_option $3D        ; 1C95 descriptor · f-syntax-2
-    .byte $B4                 ; 1C96 lookup
-    .byte $00                 ; 1C97 unclassified
-    .byte $04                 ; 1C98 lookup
-    .byte $14                 ; 1C99 unclassified
-    .byte $B1                 ; 1C9A lookup
-    .byte $03                 ; 1C9B unclassified
-    .byte $B4                 ; 1C9C lookup
-    .byte $09                 ; 1C9D unclassified
-    .byte $AA, $81            ; 1C9E lookup
+; Collect formal names in F(T)=T. The $1A14 call handles the name
+; inside the parentheses. Compare edit-header before the equals sign.
+    grammar_argument_depth $04, $00 ; 1C96 descriptor · statement-id
+    grammar_call $1A14        ; 1C98 descriptor · statement-id
+    grammar_argument_depth $01, $03 ; 1C9A descriptor · statement-id
+    grammar_argument_depth $04, $09 ; 1C9C descriptor · statement-id
+    grammar_depth $0A         ; 1C9E descriptor · statement-id
+    grammar_action $01        ; 1C9F descriptor · statement-id
     grammar_call $1C66        ; 1CA0 lookup
     .byte $82                 ; 1CA2 lookup
 

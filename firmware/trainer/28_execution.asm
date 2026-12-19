@@ -28,7 +28,7 @@ load_pair_indirect:
     .byte $38, $38            ; 2815 unclassified
 
 ; observed · Write a pair through the low selector pointer
-; Contract · Split the packed offsets and stage the source byte in B0 before the indirect store.
+; Contract · ACC.H selects a source pair and ACC.L the destination pointer. Write high then low, advancing the destination once between writes, then retreat it. Selector $32 at $3698 saves the workspace end at the current block link. A0–A2, A7 and B0 are scratch.
 store_pair_indirect:
     CALL split_pair_offsets   ; 2817 ПВ
     ADD A0                    ; 2819 +А
@@ -64,14 +64,14 @@ read_record_length:
 execution_record_lengths:
     .byte 2, 2, 4, 4          ; 2834 $80–83 · call, built-in, scalar, dimension paths
     .byte 4, 4, 4, 4          ; 2838 $84–87 · function, procedure, switch, label
-    .byte 4, 4, 3, 3          ; 283C $88–8B · $88 and $89 not yet selected in EDIT
-    .byte 1, 1, 3, 4          ; 2840 $8C–8F · $8E in COMMENT, $8F not yet selected
+    .byte 4, 4, 3, 3          ; 283C $88–8B · $88 in edit-header, $89 in edit-pending
+    .byte 1, 1, 3, 4          ; 2840 $8C–8F · $8E in COMMENT, $8F in edit-header
 
 listing_record_lengths:
-    .byte 2, 1, 2, 1          ; 2844 $C0–C3 · ( ) * / · $C2 from static index only
+    .byte 2, 1, 2, 1          ; 2844 $C0–C3 · ( ) * / · $C2 in edit-initializer
     .byte 2, 3, 3, 2          ; 2848 $C4–C7 · . E F X
     .byte 2, 3, 1, 5          ; 284C $C8–CB · H I and two opening brackets
-    .byte 5, 1, 1, 1          ; 2850 $CC–CF · four opening parentheses, $CF static only
+    .byte 5, 1, 1, 1          ; 2850 $CC–CF · four opening parentheses, $CF in edit-loop
 
 ; Contract · With ACC zero add seven times the unsigned pair at $7E:$7F to pointer eight. A1:A2 and A3:A4 are scratch. The result wraps at 16 bits and the final low-byte store leaves ACC zero.
 advance_seven_byte_records:
@@ -167,7 +167,7 @@ copy_reference_digit:
     JMP copy_reference_character.copy_character ; 28B8 БП
 
 ; Observed from $27FB. See cold-editor-3.
-; Entry · For a class-eight code in A0, register a spelling for $81–89 or $8F. The explicit $8F arm has no retained example. $80 and $8A–8E only skip the record. BF retains the code for the length lookup.
+; Entry · For a class-eight code in A0, register a spelling for $81–89 or $8F. The pending formal in edit-header takes the explicit $8F branch. $80 and $8A–8E only skip the record. BF retains the code for the length lookup.
 select_named_record:
     ADD A0                    ; 28BA +А
     XORI $8F                  ; 28BB ДС
@@ -270,7 +270,7 @@ fetch_execution_code:
     .byte lo(bias_execution_selector) ; 2924 dispatch offset
     .byte lo(select_store_current_byte) ; 2925 dispatch offset
     .byte lo(route_marked_expression) ; 2926 dispatch offset
-    .byte lo(select_compare_a4_with_two) ; 2927 dispatch offset
+    .byte lo(select_class_c_record) ; 2927 dispatch offset
     .byte lo(select_save_operand_class) ; 2928 dispatch offset
     .byte lo(route_marked_operand) ; 2929 dispatch offset
     .byte lo(check_numeric_execution_mode) ; 292A dispatch offset
@@ -373,7 +373,7 @@ lookup_listing_character:
     RET                       ; 2982 ВВ
 
 ; Both EDIT and the execution listing use this exact 16-character map.
-; ANDI $0F bounds the index. The two unobserved slots are $C2 and $CF.
+; ANDI $0F bounds the index. All 16 slots have reads, including $C2 and $CF.
 listing_characters:
     .iskra7 "()*/.EFXHI"      ; 2983 $C0–C9
     .iskra7 "[["              ; 298D $CA–CB
@@ -461,7 +461,7 @@ route_marked_expression:
     .byte lo(tag_evaluation_selector) ; 29CF dispatch offset
 
 ; Dispatch $2919 index $0C
-select_compare_a4_with_two:
+select_class_c_record:
     ADDK 1                    ; 29D0 +К
 
 ; Dispatch $2919 index $0D
@@ -473,7 +473,7 @@ route_marked_operand:
     DISPATCH $38              ; 29D2 ПК
     .byte lo(dispatch_marked_operand) ; 29D4 dispatch offset
     .byte lo(tag_operand_class) ; 29D5 dispatch offset
-    .byte lo(compare_a4_with_02) ; 29D6 dispatch offset
+    .byte lo(decode_class_c_record) ; 29D6 dispatch offset
 
 ; Contract · Restore the pair at $68 before marking the workspace active.
 pop_pair_with_68:
@@ -550,7 +550,7 @@ read_expression_mode_into_b6:
     .byte lo(select_reset_workspace) ; 2A1B dispatch offset
     .byte lo(dispatch_dimension_action) ; 2A1C dispatch offset
     .byte lo(resume_record_dispatch) ; 2A1D dispatch offset
-    .byte lo(decrement_pointer_with_79) ; 2A1E dispatch offset
+    .byte lo(replace_translation_marker) ; 2A1E dispatch offset
     .byte lo(test_doubled_count_for_fourteen) ; 2A1F dispatch offset
     .byte lo(select_saved_byte_into_a6) ; 2A20 dispatch offset
     .byte lo(select_current_byte_into_a6) ; 2A21 dispatch offset
@@ -1021,14 +1021,14 @@ route_workspace_after_append:
 append_marker_8d:
     ADDI $8D                  ; 2C19 +С
 
-repeat_append_byte_at_pointer_nine:
+emit_translation_marker:
     CALL append_translation_byte ; 2C1B ПВ
     JMP route_workspace_after_append ; 2C1D БП
 
 ; Contract · Include the expression state when continuing the append operation.
 execution_add_expression_state:
     ADD [expression_state]    ; 2C1F +Я
-    JMP repeat_append_byte_at_pointer_nine ; 2C21 БП
+    JMP emit_translation_marker ; 2C21 БП
 
 ; Observed from $2A07. See a-syntax-7.
 prepare_workspace_push:
@@ -1084,7 +1084,7 @@ retreat_workspace_pointer:
     ADDI $78                  ; 2C55 +С
     CALL read_pointed_byte    ; 2C57 ПВ
     ORI sign_bit              ; 2C59 ∨
-    JMP repeat_append_byte_at_pointer_nine ; 2C5B БП
+    JMP emit_translation_marker ; 2C5B БП
 
 ; Contract · Test readiness before retreating the workspace cursor.
 test_workspace_ready:
@@ -1094,7 +1094,7 @@ test_workspace_ready:
 
 append_expression_marker:
     ADDI $A2                  ; 2C62 +С
-    JMP repeat_append_byte_at_pointer_nine ; 2C64 БП
+    JMP emit_translation_marker ; 2C64 БП
 
 ; Contract · Initialize selector_count from ACC and clear workspace_mode.
 reset_workspace_selector:
@@ -1197,12 +1197,12 @@ prepare_dimension_scan:
     CALL set_precision_and_scan ; 2CCD ПВ
     JMP count_selector_or_report ; 2CCF БП
 
-; Contract · Decrement the pointer ending at $79 before reading the current byte.
-decrement_pointer_with_79:
-    ADDI $79                  ; 2CD1 +С
+; Contract · With ACC zero retreat pointer nine, then overwrite the preceding translation byte with $47 and advance again via $21EB. In repeat-two the $2A from the source becomes $C2. The normal space check still applies to the replacement.
+replace_translation_marker:
+    ADDI pointer_9_low        ; 2CD1 +С
     CALL decrement_pointer    ; 2CD3 ПВ
     ADD [current_byte]        ; 2CD5 +Я
-    JMP repeat_append_byte_at_pointer_nine ; 2CD7 БП
+    JMP emit_translation_marker ; 2CD7 БП
 
 ; Contract · Use the current byte as the next execution mode.
 test_doubled_count_for_fourteen:

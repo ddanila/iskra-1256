@@ -106,9 +106,8 @@
     grammar_call $1A9F        ; 1A80 lookup
     grammar_action $02        ; 1A82 lookup
     grammar_argument_depth $07, $08 ; 1A83 lookup
-    .byte $04                 ; 1A85 lookup
-    .byte $A7                 ; 1A86 unclassified
-    .byte $81                 ; 1A87 lookup
+    grammar_call $1AA7        ; 1A85 descriptor · statement-id
+    grammar_action $01        ; 1A87 descriptor · statement-id
     grammar_argument_depth $07, $03 ; 1A88 lookup
     grammar_option $28        ; 1A8A lookup
     grammar_argument_depth $05, $CD ; 1A8B lookup
@@ -321,7 +320,7 @@ read_translation_table_4:
     grammar_action $04        ; 1B99 lookup
     grammar_action $03        ; 1B9A lookup
     grammar_call $1C84        ; 1B9B lookup
-    .byte $84                 ; 1B9D lookup
+    grammar_action $04        ; 1B9D descriptor · statement-id
     grammar_depth $00         ; 1B9E lookup
     grammar_call $1CA5        ; 1B9F lookup
     grammar_action $03        ; 1BA1 lookup

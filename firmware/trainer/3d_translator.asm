@@ -688,7 +688,7 @@ append_translation_marker:
     CALL append_translation_byte ; 3FBD ПВ
     RET                       ; 3FBF ВВ
 
-; Contract · Advance pointer seven by one numeric record, decrement $7E:$7F and return. The input and output loops call this only after a nonzero remaining count.
+; Contract · Advance pointer seven by one numeric record, decrement $7E:$7F and return. $3C81 uses the repeat count, independently of $7E:$7F. At precision six the stride is four even in COMMON, where a later indexed access uses seven.
 advance_array_item:
     CALL advance_numeric_record ; 3FC0 ПВ
     CALL decrement_pointer_with_7f ; 3FC2 ПВ

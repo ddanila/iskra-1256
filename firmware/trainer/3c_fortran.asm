@@ -6,7 +6,8 @@
 .org $3C00
 
 ; Dispatch $39B7 index $00
-bias_expression_and_dispatch:
+; Contract · From marker $10, check for one free array slot and store the current typed value or report 0101. Continue with the precedence comparison. Unlike $3C73 this entry does not consume $48.
+store_single_initializer:
     CALL check_initializer_space ; 3C00 ПВ
 
 route_operand_precedence:
@@ -89,9 +90,27 @@ begin_push_pointer_two:
     ADDI $22                  ; 3C6B +С
     CALL push_byte            ; 3C6D ПВ
     JMP route_fortran_expression ; 3C6F БП
-    .byte $38, $38, $13, $C9, $24, $48, $58, $24 ; 3C71 unclassified
-    .byte $48, $68, $2E, $81, $00, $25, $2F, $02 ; 3C79 unclassified
-    .byte $1F, $C0, $2F, $73  ; 3C81 unclassified
+    .byte $38, $38            ; 3C71 unclassified
+
+; $39B7 selects index seven when the popped marker is $17. The loop
+; preserves the current number across elements. In repeat-two the
+; writes start at $0102 and $0106. The last iteration leaves the
+; element cursor on $0106 and the slot count at one. See $3FC0.
+; Entry · With ACC zero and a positive repeat count in $48, call $33C9 once per copy. Decrement $48 even after 0101. For a nonzero result advance pointer seven by one record and decrement $7E:$7F. When zero, discard one stack byte and compare priorities again. See repeat-two and repeat-long.
+store_repeated_initializer:
+    CALL check_initializer_space ; 3C73 ПВ · repeat-two
+    ADD [initializer_repetitions] ; 3C75 +Я
+    SUBK.ST 1                 ; 3C77 −К↑
+    ADD [initializer_repetitions] ; 3C78 +Я
+; Test the updated byte. A count of one must still perform one store.
+    SUBK 1                    ; 3C7A −К
+    BW2 .next_element         ; 3C7B УП2
+    CALL advance_stack_pointer ; 3C7D ПВ
+    JMP route_operand_precedence ; 3C7F БП
+
+.next_element:
+    CALL advance_array_item   ; 3C81 ПВ
+    JMP store_repeated_initializer ; 3C83 БП
 
 copy_pointer_with_4b:
     ADDI (4 << 4) | 11        ; 3C85 +С

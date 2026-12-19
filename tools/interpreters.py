@@ -17,6 +17,10 @@ ROOT = Path("firmware")
 OPERATORS = ("add", "sub", "mul", "div")
 # Each of these later audit runs supplies at least one new descriptor head.
 READINGS = {
+    "repeat-two",
+    "repeat-many",
+    "statement-id",
+    "statement-int",
     "algol-indexed",
     "array-io",
     "array-subscript",

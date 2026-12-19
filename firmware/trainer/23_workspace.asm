@@ -512,7 +512,7 @@ dispatch_current_byte_value:
     DISPATCH $25              ; 2521 ПК
     .byte $26                  ; 2523 unclassified
     .byte lo(decrement_format_index) ; 2524 dispatch offset via $2521
-    .byte lo(form_biased_byte_index) ; 2525 dispatch offset
+    .byte lo(accumulate_decimal_count) ; 2525 dispatch offset
     .byte $31, $0C, $A5, $28, $2E, $2E, $2F, $29 ; 2526 unclassified
     .byte $31, $0C, $00, $CA, $25, $41, $31, $0D ; 252E unclassified
     .byte $4B, $31, $12, $BB, $2F, $29 ; 2536 unclassified
@@ -529,13 +529,17 @@ decrement_format_index:
     JMP enable_workspace_flag  ; 2547 БП
 
 ; Dispatch $2521 index $02
-form_biased_byte_index:
+; Contract · ACC zero. BF is an encoded digit. Save its value in B0. If the unsigned prefix at $43 exceeds 21, take the grammar failure path at $25DF. Otherwise form 10 × prefix + digit, write $43 and test W2 from the last add. A0 holds twice the old prefix on success.
+accumulate_decimal_count:
     ADD BF                    ; 2549 +В
     ADDI $D0                  ; 254A +С
     ST B0                     ; 254C ↑В
-    ADD [workspace_index]     ; 254D +Я
+    ADD [decimal_prefix]      ; 254D +Я
     ST A0                     ; 254F ↑А
     ADD A0                    ; 2550 +А
+; Adding $EA carries at 22. Check BEFORE multiplying by ten.
+; The prefix 21 followed by 9 yields 219. Prefix 22 fails even
+; before a zero, as in repeat-high.
     ADDI $EA                  ; 2551 +С
     BW2 add_one_to_workspace_index ; 2553 УП2
     ADD A0                    ; 2555 +А
@@ -547,7 +551,9 @@ form_biased_byte_index:
     ADD A0                    ; 255B +А
     ADD A0                    ; 255C +А
     ADD B0                    ; 255D +В
-    ST [workspace_index]      ; 255E ↑Я
+; A0 is now twice the prefix. Five adds plus the digit cannot
+; carry for a decimal input (5 × 42 + 9 = 219). ST preserves W2.
+    ST [decimal_prefix]       ; 255E ↑Я
     BW2 add_one_to_workspace_index ; 2560 УП2
     JMP resume_workspace_scan ; 2562 БП
 
@@ -1064,12 +1070,14 @@ initialize_workspace_scan:
     ST A0                     ; 27B0 ↑А
 ; A0 holds the record code. The high nibble supplies exactly sixteen
 ; slots, $27B4–C3. A set copy_verbatim bypasses this classification.
+; After the SWITCH jump in edit-cross, $10 and $11 also reach the
+; reference reader. The original source has no such references.
 ; Ordinary text advances the input and output once. Multi-byte records
 ; consume a different number of bytes from the number they produce.
     ADD.H A0                  ; 27B1 +СА
     DISPATCH $27              ; 27B2 ПК
     .byte lo(read_listing_reference) ; 27B4 dispatch offset from $27B2
-    .byte lo(read_listing_reference) ; 27B5 high nibble 1 · static slot
+    .byte lo(read_listing_reference) ; 27B5 dispatch offset · edit-cross
     .byte lo(.advance_scan)   ; 27B6 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B7 dispatch offset from $27B2
     .byte lo(.advance_scan)   ; 27B8 dispatch offset from $27B2

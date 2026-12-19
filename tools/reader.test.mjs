@@ -4,6 +4,7 @@ import { decode, describe, next, replay } from "./reader.mjs";
 import { checkTransfer } from "./transfer-algorithms.mjs";
 import { checkEditor } from "./editor-algorithms.mjs";
 import { checkCapacity } from "./capacity-algorithms.mjs";
+import { checkDeclaration } from "./declaration-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);
@@ -232,4 +233,111 @@ test("adding four pages to the editor end saturates at $0E00", () => {
   steps[5][11] = 13;
   steps[6][11] = 255;
   verify();
+});
+
+test("the decimal prefix guard rejects 220 before multiplying", () => {
+  const ram = new Uint8Array(256);
+  const steps = Array.from({ length: 20 }, () => []);
+  const write = (addr, x) => [1, addr, 255, 0, x];
+  ram[0x43] = 21;
+  ram[47] = 57;
+  steps[0] = [0x2549, 0x254a, 0, 0];
+  steps[2] = write(32, 9);
+  steps[4] = write(24, 21);
+  steps[7] = [0x2553, 0x2555];
+  steps[10] = write(24, 42);
+  steps[17] = write(0x43, 219);
+  steps[18] = [0x2560, 0x2562, 0, 0];
+  steps[19] = [0x2562, 0x250f];
+  const verify = () => checkDeclaration(steps, 0, ram, assert.ok);
+  verify();
+  steps[17][4] = 218;
+  assert.throws(verify, assert.AssertionError);
+  steps[17][4] = 219;
+  steps[18][3] = 512;
+  assert.throws(verify, assert.AssertionError);
+  ram[0x43] = 22;
+  ram[47] = 48;
+  steps[2] = write(32, 0);
+  steps[4] = write(24, 22);
+  steps[7][1] = 0x25df;
+  steps.length = 8;
+  verify();
+  ram[47] = 47;
+  steps[2] = write(32, 255);
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("one repetition still writes all four bytes and leaves the cursor in place", () => {
+  const ram = new Uint8Array(256);
+  ram[7] = 0x30;
+  ram[0x48] = ram[0x7f] = 1;
+  ram[0x44] = 16;
+  ram[0x5b] = 6;
+  ram.set([1, 2], 0x74);
+  const steps = [
+    [0x3c73, 0x33c9, 1, 0],
+    [0x3e55, 1, 258, 255, 0, 48],
+    [0x3e55, 1, 259, 255, 0, 0],
+    [0x3e55, 1, 260, 255, 0, 0],
+    [0x3e83, 1, 261, 255, 0, 0],
+    [0x33d9, 0x3c75],
+    [0x3c75],
+    [0x3c77, 1, 72, 255, 1, 0],
+    [0x3c78],
+    [0x3c7a],
+    [0x3c7b, 0x3c7d],
+    [0x3c7d, 0x2025],
+    [0x3c7f, 0x3c02],
+  ];
+  const verify = () => checkDeclaration(steps, 0, ram, assert.ok);
+  verify();
+  steps[4][5] = 1;
+  assert.throws(verify, assert.AssertionError);
+  steps[4][5] = 0;
+  steps[10][1] = 0x3c81;
+  assert.throws(verify, assert.AssertionError);
+  ram[0x48] = 2;
+  steps[7][5] = 1;
+  steps[11] = [0x3c81, 0x3fc0];
+  steps[12] = [0x3c83, 0x3c73];
+  verify();
+});
+
+test("statement function exit sets $33 and uses the cleared ACC at $3A25", () => {
+  const ram = new Uint8Array(256);
+  ram[0x44] = 16;
+  const steps = Array.from({ length: 13 }, () => []);
+  steps[0] = [0x3a2e, 0x3f91, 1, 0];
+  steps[5] = [0x3f93, 0x3fa9];
+  steps[8] = [0x3a31, 1, 51, 255, 0, 1];
+  steps[9] = [0x3a33, 0x3a25];
+  steps[10] = [0x3a25, 1, 59, 255, 128, 0];
+  steps[12] = [0x3a29, 0x3371, 1, 62];
+  const verify = () => checkDeclaration(steps, 0, ram, assert.ok);
+  verify();
+  steps[10][5] = 1;
+  assert.throws(verify, assert.AssertionError);
+  steps[10][5] = 0;
+  steps[12][3] = 60;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("a skipped block restores the stack from the two bytes before its link", () => {
+  const ram = new Uint8Array(4096);
+  ram[0x75] = 0xf3;
+  ram.set([1, 0x8b, 0, 0xf3], 0xf1);
+  const steps = [
+    [0x38ed, 0x38ef, 0, 0],
+    [0x38ef, 0x2964, 1, 0x37],
+    [0x2807, 1, 0x6c, 255, 1, 0],
+    [0x2811, 1, 0x6d, 255, 49, 0xf3],
+    [0x221c, 1, 0x67, 255, 249, 0x8b],
+    [0x2225, 1, 0x66, 255, 15, 1],
+    [0x203b, 1, 0x6d, 255, 241, 0xf3],
+  ];
+  const verify = () => checkTransfer(steps, 0, ram, assert.ok);
+  verify();
+  ram[0xf2] = 0x8a;
+  assert.throws(verify, assert.AssertionError);
 });

@@ -1,4 +1,4 @@
-"""Reproduce the first unsupported decimal operation in three trainer calls.
+"""Reproduce the first unsupported decimal operation in trainer programs.
 
 These cold starts do not contribute any evidence to firmware-audit. Compare
 the entire observable prefix and the RAM snapshot before the bad operation.
@@ -11,7 +11,7 @@ from . import circuit_library as circuit
 from .trainer_cases import Case
 
 # Name, source, number of completed instructions, next PC, group base,
-# expected input pairs in increasing address order.
+# expected input pairs in increasing address order, opcode (default BCDADD).
 LIMITS = (
     (
         "procedure-sine",
@@ -43,10 +43,22 @@ LIMITS = (
         0x08,
         "00000000000000ff",
     ),
+    (
+        "repeat-below",
+        (
+            "PROGRAM\nCOMMON X(2)=2*3.E15\nA=X(2)\n"
+            "WRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND"
+        ),
+        153461,
+        0x03EA,
+        0x08,
+        "000000000000000f",
+        0x36,
+    ),
 )
 
 
-def check(name, source, retired, pc, base, expected):
+def check(name, source, retired, pc, base, expected, opcode=0x35):
     language = "f" if source.startswith("PROGRAM") else "a"
     keys = Case(name, language, source).stream()
     data = circuit.image("trainer") + " ".join(keys).encode()
@@ -70,7 +82,7 @@ def check(name, source, retired, pc, base, expected):
     group = bytes.fromhex(snapshot[3].decode())[base : base + 8]
     if group.hex() != expected or not any(b > 0x99 or b & 15 > 9 for b in group):
         raise ValueError(f"{name} expected invalid packed digits, got {group.hex()}")
-    stop = f"S {retired} {pc:04x} 35 P3_D12_D13_inputs".encode()
+    stop = f"S {retired} {pc:04x} {opcode:02x} P3_D12_D13_inputs".encode()
     if [r for r in run("edge", retired + 1) if r.startswith(b"S ")] != [stop]:
         raise ValueError(f"{name} changed guard, review the new circuit behavior")
     print(

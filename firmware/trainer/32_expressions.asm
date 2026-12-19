@@ -655,7 +655,7 @@ report_value_error:
 return_after_diagnostic:
     RET                       ; 34CD ВВ
 
-; Contract · Use $48 as the destination of the next byte from pointer two.
+; Contract · With ACC zero use $48 as the destination of the next byte from pointer two. $3805 reads an initializer repeat count. $34D8 also uses the cell for a field. A6 receives $48, pointer two advances once and ACC returns zero.
 consume_first_field_byte:
     ADDI $48                  ; 34CE +С
 
@@ -721,7 +721,7 @@ dispatch_current_expression_byte:
     .byte lo(append_numeric_operand) ; 350B dispatch offset from $3504
     .byte lo(save_operand_context) ; 350C dispatch offset from $3504
     .byte lo(select_jump_target) ; 350D dispatch offset
-    .byte $3A                 ; 350E unclassified
+    .byte lo(append_numeric_operand) ; 350E dispatch offset · statement-id
 
 ; Dispatch $3504 index $01
 test_ba_before_push:
@@ -797,7 +797,7 @@ save_operand_context:
     ADDI $6F                  ; 355A +С
     CALL push_pair            ; 355C ПВ
 
-; Contract · Append the control flags and preserve the current byte on the stack.
+; Contract · Append $44 to the workspace, push the current byte on the stack and dispatch via $3529. In edit-cross this writes $10 at $00F5 in place of the old $A2 marker.
 begin_append_control_flags:
     CALL append_control_flags ; 355E ПВ
 
@@ -983,10 +983,10 @@ test_operand_action_nine:
     .byte lo(skip_operand_pair) ; 3614 dispatch offset from $360D
     .byte lo(apply_mode_to_skip) ; 3615 dispatch offset from $360D
     .byte lo(begin_copy_pointer_with_26) ; 3616 dispatch offset
-    .byte lo(skip_operand_pair) ; 3617 possible offset for $360D
+    .byte lo(skip_operand_pair) ; 3617 dispatch offset · statement-id
     .byte lo(skip_operand_pair) ; 3618 dispatch offset · external-function
     .byte lo(fetch_pointer_four_low) ; 3619 dispatch offset
-    .byte lo(append_pair_with_66) ; 361A dispatch offset
+    .byte lo(save_block_context) ; 361A dispatch offset
     .byte lo(set_expression_flag_a) ; 361B dispatch offset
     .byte lo(reload_be_and_dispatch) ; 361C dispatch offset
     .byte lo(save_operand_pointer) ; 361D dispatch offset from $360D
@@ -1088,8 +1088,12 @@ check_mode_and_resume_output:
     JMP route_operand_mode    ; 368F БП
     .byte $38                 ; 3691 unclassified
 
-; Contract · Append the stack pointer pair before storing through selector $32.
-append_pair_with_66:
+; A translated BEGIN starts with $8B and its own link address.
+; In edit-direct, entering the FOR body saves $0FF3 at $012E and
+; replaces $00EB at $00EB with $0130. The SWITCH in edit-cross
+; skips the matching save. See $38ED for the effect on the return.
+; Contract · Class eleven. Append the current stack pointer to the workspace at pointer three. Save the new end in the two-byte link at pointer two, high byte first. Leave pointer three there and advance two past the link. ACC zero on the dispatch through $3651.
+save_block_context:
     ADDI $66                  ; 3692 +С
     CALL append_pair          ; 3694 ПВ
     ADDI $32                  ; 3696 +С
@@ -1273,9 +1277,9 @@ check_sign_before_advance:
     BNW1 route_expression_comparison ; 3756 УП0
     CALL advance_stack_pointer ; 3758 ПВ
 
-; Contract · Load the saved pair via pointer seven. The low nibble of $44 counts compound levels to rebuild. Push pointer three and $21 per level on the descending stack, then copy pointer six to two. Test numeric mode before dispatch. Uses A6, B0 and the pointer helpers.
+; Contract · Restore the workspace and stack from the link at pointer seven. The low nibble of $44 counts compound levels to rebuild. Push pointer three and $21 per level on the descending stack, then copy pointer six to two. Test numeric mode before dispatch. Uses A6, B0 and the pointer helpers.
 restore_jump_context:
-    CALL load_pair_and_rewind_with_37 ; 375A ПВ
+    CALL restore_block_context ; 375A ПВ
 .scope
 .reg levels_left, A6
     ST levels_left            ; 375C ↑А
@@ -1448,13 +1452,16 @@ select_slash_byte:
 ; Focus · Stack bytes · Follow the A4 test and the byte push.
 .org $3800
 
-; Contract · Only selector two bypasses the immediate tagged dispatch.
-compare_a4_with_02:
-    ADD A4                    ; 3800 +А
+; The high nibble C selects this handler via $2919 and $29D2.
+; Contract · ACC zero. A4 is the low nibble of the execution code. For $C2 read the binary count at pointer two into $48, advance two and push marker $17. The remaining observed codes $CA–CF enter $380E with A4 unchanged. Continue in the expression evaluator.
+decode_class_c_record:
+    ADD execution_class       ; 3800 +А
     XORI $02                  ; 3801 ДС
     BNW1 dispatch_tagged_selector ; 3803 УП0
-    CALL consume_first_field_byte ; 3805 ПВ ?
-    ADDI $17                  ; 3807 +С ?
+; In DIMENSION X(2)=2*3. the asterisk becomes $C2 and the following
+; byte is $02. Multiplication uses a different code, $2A.
+    CALL consume_first_field_byte ; 3805 ПВ · repeat-two
+    ADDI repeat_initial_value ; 3807 +С · repeat-two
 
 expressions_push_byte:
     CALL push_byte            ; 3809 ПВ
@@ -1682,13 +1689,18 @@ rewind_operand_pair:
     CALL advance_pointer_two  ; 38E0 ПВ
     ADDI $72                  ; 38E2 +С
     CALL rewind_indirect_pointer ; 38E4 ПВ
-    CALL load_pair_and_rewind_with_37 ; 38E6 ПВ
+    CALL restore_block_context ; 38E6 ПВ
     ST [expression_state]     ; 38E8 ↑Я
     DISPATCH $39              ; 38EA ПК
     .byte lo(select_five_unit_field) ; 38EC dispatch offset from $38EA
 
-; Contract · Rewind using selector $37 before reading the pair ending at $67.
-load_pair_and_rewind_with_37:
+; The word at pointer seven normally holds the end saved by $3698.
+; edit-cross reaches L without executing its BEGIN. The link still
+; points to itself at $00F3. Reading backwards treats the two preceding
+; program bytes $01 $8B as a saved stack pointer. The writes through
+; pointer three at $388C and $355E then overwrite the program.
+; Contract · Enter with ACC zero. Read the word at pointer seven into pointer three. Leave seven unchanged. Fetch the preceding word backwards into pointer zero. Advance three by two to undo the retreat. A0–A2, A7 and B0 are scratch. Return with ACC and page zero. The $375A caller uses both restored pointers.
+restore_block_context:
     ADDI $37                  ; 38ED +С
     CALL rewind_indirect_pointer ; 38EF ПВ
     ADDI $67                  ; 38F1 +С
@@ -1712,7 +1724,7 @@ swap_for_next_operand:
     .byte $0C, $0C, $0C       ; 3901 lookup
     .byte $0C, $01, $01       ; 3904 lookup via $3957
     .byte $01                 ; 3907 lookup
-    .byte $0C                 ; 3908 unclassified
+    .byte 12                  ; 3908 lookup · statement function, marker $08
     .byte $01, $0B, $01, $01  ; 3909 lookup
     .byte $0A                 ; 390D lookup via $3957
 ; Operator priority · $394D reads the input, $3957 the stack. Division uses selector $0F.
@@ -1724,7 +1736,7 @@ swap_for_next_operand:
     .byte $01                 ; 3913 lookup
     .byte $01, $02            ; 3914 lookup via $3957
     .byte $02                 ; 3916 lookup
-    .byte $01                 ; 3917 unclassified
+    .byte 1                   ; 3917 lookup · repeated initializer, marker $17
     .byte $00                 ; 3918 lookup
     .byte $00, $00, $00       ; 3919 lookup via $3957
     .byte $01, $00, $00, $00, $00, $00, $01 ; 391C lookup
@@ -1879,12 +1891,12 @@ decode_low_operator_digit:
     .byte lo(restore_expression_flag_a) ; 39A7 dispatch offset
     .byte lo(test_expression_selector_two) ; 39A8 dispatch offset
     .byte lo(add_2_via_ladder) ; 39A9 dispatch offset
-    .byte lo(reposition_stack_pointer) ; 39AA dispatch offset from $39A4
-    .byte lo(reposition_stack_pointer) ; 39AB dispatch offset from $39A4
+    .byte lo(enter_declared_body) ; 39AA dispatch offset from $39A4
+    .byte lo(enter_declared_body) ; 39AB dispatch offset from $39A4
     .byte lo(advance_result_selector) ; 39AC dispatch offset from $39A4
     .byte lo(route_pointer_retreat) ; 39AD dispatch offset
-    .byte $5B                 ; 39AE unclassified
-    .byte lo(restore_precision) ; 39AF dispatch offset
+    .byte lo(enter_declared_body) ; 39AE dispatch offset · statement-id
+    .byte lo(check_subscript_bounds) ; 39AF dispatch offset
     .byte lo(route_integer_power) ; 39B0 dispatch offset
     .byte lo(reset_expression_control) ; 39B1 dispatch offset
     .byte lo(route_expression_test) ; 39B2 dispatch offset
@@ -1896,14 +1908,14 @@ decode_low_operator_digit:
 decode_low_operand_digit:
     ADD.L A5                  ; 39B6 +МА
     DISPATCH $3C              ; 39B7 ПК
-    .byte lo(bias_expression_and_dispatch) ; 39B9 dispatch offset
+    .byte lo(store_single_initializer) ; 39B9 dispatch offset
     .byte lo(check_workspace_before_decode) ; 39BA dispatch offset
     .byte lo(begin_retreat_pointer_three_by_two) ; 39BB dispatch offset from $39B7
     .byte lo(compare_bf_with_94) ; 39BC dispatch offset
     .byte lo(save_operand_bits) ; 39BD dispatch offset from $39B7
     .byte lo(push_indirect_operand) ; 39BE dispatch offset from $39B7
     .byte lo(begin_push_pointer_two) ; 39BF dispatch offset
-    .byte $73                 ; 39C0 unclassified
+    .byte lo(store_repeated_initializer) ; 39C0 dispatch offset · repeat-two
     .byte lo(copy_pointer_with_4b) ; 39C1 dispatch offset
     .byte lo(restore_operand_pairs) ; 39C2 dispatch offset from $39B7
     .byte lo(route_fortran_expression) ; 39C3 dispatch offset from $39B7
@@ -1977,6 +1989,7 @@ unwind_control_flags:
 .org $3A00
 
 ; Observed from $39A4. See a-reference.
+; Entry · ACC zero. Recover mode, pointer two, the selector in A5, pointer three and the saved expression flag from the descending stack. Retreat the restored pointer two before testing the selector. Eight returns a statement function, four reloads the operand, and other selectors join at $3A23.
 restore_stacked_mode:
     CALL pop_stack_byte       ; 3A00 ПВ
     ST [expression_mode]      ; 3A02 ↑Я
@@ -1984,22 +1997,25 @@ restore_stacked_mode:
     CALL pop_pair             ; 3A06 ПВ
     CALL retreat_pointer_two  ; 3A08 ПВ
     CALL pop_stack_byte       ; 3A0A ПВ
-    ST A5                     ; 3A0C ↑А
+    ST restored_selector      ; 3A0C ↑А
     ADDI $6C                  ; 3A0D +С
     CALL pop_pair             ; 3A0F ПВ
     CALL pop_stack_byte       ; 3A11 ПВ
     ST [expression_flag_a]    ; 3A13 ↑Я
     CALL restore_flags_and_pointer ; 3A15 ПВ
-    ADD A5                    ; 3A17 +А
-    XORI $08                  ; 3A18 ДС
-    BW1 unobserved_output_exit ; 3A1A УП1
-    ADD A5                    ; 3A1C +А
+; The saved selector survives the calls at $3A0F–15. A statement
+; function returns through $3A2E, skipping the operand reload at $3A21.
+    ADD restored_selector     ; 3A17 +А
+    XORI statement_function_tag ; 3A18 ДС
+    BW1 finish_statement_function ; 3A1A УП1
+    ADD restored_selector     ; 3A1C +А
     XORI $04                  ; 3A1D ДС
     BNW1 emit_numeric_delimiter ; 3A1F УП0
     CALL load_typed_value     ; 3A21 ПВ
 
 emit_numeric_delimiter:
     CALL check_numeric_output_mode ; 3A23 ПВ
+save_result_context:
     ST [expression_flag_b]    ; 3A25 ↑Я
     ADDI $3E                  ; 3A27 +С
 
@@ -2008,10 +2024,12 @@ output_and_resume_execution:
     DISPATCH $29              ; 3A2B ПК
     .byte lo(check_numeric_execution_mode) ; 3A2D dispatch offset from $3A2B
 
-; Branch destination only. No observed entry.
-unobserved_output_exit:
-    .byte $1F, $91            ; 3A2E unclassified
-    .byte $6C, $25, $33, $2F, $25 ; 3A30 unclassified
+; Entry · After restoring selector eight, apply any conversion required by the caller. Set $33 to one. The store clears ACC, so $3A25 clears $3B. Continue with $3E via the shared result path. statement-twice uses this exit twice.
+finish_statement_function:
+    CALL apply_pending_conversion ; 3A2E ПВ · statement-id
+    ADDK 1                    ; 3A30 +К
+    ST [evaluation_flag]      ; 3A31 ↑Я
+    JMP save_result_context   ; 3A33 БП
 
 ; Contract · Pop the saved expression flag A before restoring the rest of the frame.
 restore_expression_flag_a:
@@ -2050,7 +2068,8 @@ test_expression_selector_two:
     JMP dispatch_expression_state ; 3A59 БП
 
 ; Observed from $39A4. See a-reference.
-reposition_stack_pointer:
+; Entry · Markers four (f-external), five (a-reference) and eight (statement-id) share this entry. Save pointer two in five. Retreat the stack, scan for the declaration and copy its address from four to two. Set $33 to one and resume via $3A29 with $3C. Only eight takes $3A2E on return.
+enter_declared_body:
     ADDI $25                  ; 3A5B +С
     CALL copy_pointer         ; 3A5D ПВ
     CALL retreat_stack_pointer ; 3A5F ПВ
@@ -2067,7 +2086,12 @@ route_pointer_retreat:
     .byte lo(begin_retreat_pointer_three_by_two) ; 3A6E dispatch offset
 
 ; Dispatch $39A4 index $09
-restore_precision:
+; For X(i), compare i − lower with zero, then i − lower + 1
+; with the upper value stored in the following record. In repeat-common
+; the first difference is two and the second is 3 − 2. A positive
+; result reaches $3A89. See also common-row for a negative first result.
+; Contract · Restore pointer seven, read the first bound and check the sign of the difference at $34C4. Save the adjusted index, then check the next bound. Negative or zero at $3A82–87 restores B2. A positive difference reports 0105 and copies the cleared value. Resume at $3A48.
+check_subscript_bounds:
     ST [control_flags]        ; 3A6F ↑Я
     CALL pop_pointer_seven    ; 3A71 ПВ
     CALL bias_precision_index ; 3A73 ПВ

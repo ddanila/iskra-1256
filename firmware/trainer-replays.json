@@ -2052,5 +2052,415 @@
       },
       "'BEGIN'\r\n!0014 RECALL\r\n"
     ]
+  },
+  "repeat-plain": {
+    "group": "Repeated initializers",
+    "title": "Two explicit array elements",
+    "source": "PROGRAM\nDIMENSION X(2)=3.,3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-two": {
+    "group": "Repeated initializers",
+    "title": "Use one value twice",
+    "source": "PROGRAM\nDIMENSION X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-first": {
+    "group": "Repeated initializers",
+    "title": "Read the first repeated element",
+    "source": "PROGRAM\nDIMENSION X(2)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-many": {
+    "group": "Repeated initializers",
+    "title": "Three copies of −1.5",
+    "source": "PROGRAM\nDIMENSION X(3)=3*-1.5\nA=X(3)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " -0.150000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-trailing": {
+    "group": "Repeated initializers",
+    "title": "A single value after the repeated pair",
+    "source": "PROGRAM\nDIMENSION X(3)=2*3.,4.\nA=X(3)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.400000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-before": {
+    "group": "Repeated initializers",
+    "title": "A single value before the repeated pair",
+    "source": "PROGRAM\nDIMENSION X(3)=1.,2*3.\nA=X(3)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-single": {
+    "group": "Repeated initializers",
+    "title": "Repeat count one",
+    "source": "PROGRAM\nDIMENSION X(1)=1*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-short": {
+    "group": "Repeated initializers",
+    "title": "Two stores leave a third element empty",
+    "source": "PROGRAM\nDIMENSION X(3)=2*3.\nA=X(3)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "repeat-mixed": {
+    "group": "Repeated initializers",
+    "title": "Two different repeat counts",
+    "source": "PROGRAM\nDIMENSION X(5)=2*3.,3*-1.\nA=X(5)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " -0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-double": {
+    "group": "Repeated initializers",
+    "title": "Repeat at twelve digits",
+    "source": "PROGRAM\nDIMENSION X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-common": {
+    "group": "Repeated initializers",
+    "title": "Repeat in a COMMON declaration",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "repeat-cplain": {
+    "group": "Repeated initializers",
+    "title": "Initialize COMMON without repetition",
+    "source": "PROGRAM\nCOMMON X(2)=3.,3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "repeat-empty": {
+    "group": "Repeated initializers",
+    "title": "A zero cannot start a count",
+    "source": "PROGRAM\nDIMENSION X(2)=0*",
+    "partial": true,
+    "output": [
+      "!2640 ERROR  *"
+    ]
+  },
+  "repeat-long": {
+    "group": "Repeated initializers",
+    "title": "A second store with no room",
+    "source": "PROGRAM\nDIMENSION X(1)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0101 ERROR"
+    ]
+  },
+  "edit-loop": {
+    "group": "Relisting a program",
+    "title": "Restore the implied loop in READ",
+    "source": "PROGRAM\nDIMENSION X(2)\nREAD(5)(X(I),I=1,2)\nSTOP\nEND",
+    "keys": "<EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      " DIMENSION  X(2)",
+      " READ(5)(X(I),I=1,2)",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "edit-stride": {
+    "group": "Relisting a program",
+    "title": "Restore an explicit step in READ",
+    "source": "PROGRAM\nDIMENSION X(2)\nREAD(5)(X(I),I=1,2,1)\nSTOP\nEND",
+    "keys": "<EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      " DIMENSION  X(2)",
+      " READ(5)(X(I),I=1,2,1)",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "repeat-limit": {
+    "group": "Repeated initializers",
+    "title": "219 repetitions of six",
+    "source": "PROGRAM\nDIMENSION X(219)=219*6.\nA=X(219)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-high": {
+    "group": "Repeated initializers",
+    "title": "Why 220 fails",
+    "source": "PROGRAM\nDIMENSION X(219)=220*",
+    "partial": true,
+    "output": [
+      "!4375 ERROR  0"
+    ]
+  },
+  "repeat-leading": {
+    "group": "Repeated initializers",
+    "title": "A leading zero before two",
+    "source": "PROGRAM\nDIMENSION X(2)=02*",
+    "partial": true,
+    "output": [
+      "!2640 ERROR  *"
+    ]
+  },
+  "statement-id": {
+    "group": "Statement functions",
+    "title": "Return the only argument",
+    "source": "PROGRAM\nF(T)=T\nA=F(3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "statement-mul": {
+    "group": "Statement functions",
+    "title": "Multiply two arguments",
+    "source": "PROGRAM\nF(T,S)=T*S\nA=F(2.,3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.600000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "statement-square": {
+    "group": "Statement functions",
+    "title": "Use T twice in T*T",
+    "source": "PROGRAM\nF(T)=T*T\nA=F(4.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.160000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "statement-twice": {
+    "group": "Statement functions",
+    "title": "Two calls in one sum",
+    "source": "PROGRAM\nF(T)=T*T\nA=F(3.)+F(4.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.250000E+02",
+      "!0017 STOP"
+    ]
+  },
+  "statement-half": {
+    "group": "Statement functions",
+    "title": "Return a fractional value",
+    "source": "PROGRAM\nF(T)=T\nA=F(2.5)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.250000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "statement-in": {
+    "group": "Statement functions",
+    "title": "Declare the dummy variable INTEGER",
+    "source": "PROGRAM\nINTEGER T\nF(T)=T\nA=F(2.5)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.250000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "statement-value": {
+    "group": "Statement functions",
+    "title": "Compute an argument before returning",
+    "source": "PROGRAM\nF(T)=T+1.\nA=F(1.+2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.400000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "edit-function-short": {
+    "group": "Relisting a program",
+    "title": "List a statement function after STOP",
+    "source": "PROGRAM\nF(T)=T\nA=F(3.)\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "F(T)=T",
+      "A=F(3.)",
+      " STOP ",
+      " END $$"
+    ]
+  },
+  "statement-int": {
+    "group": "Statement functions",
+    "title": "Reject a previously declared F",
+    "source": "PROGRAM\nINTEGER F,T\nF(",
+    "partial": true,
+    "output": [
+      "!2362 ERROR  F"
+    ]
+  },
+  "statement-inner": {
+    "group": "Statement functions",
+    "title": "Name F inside a second definition",
+    "source": "PROGRAM\nF(T)=T*T\nG(U)=F(U)+1.\nA",
+    "partial": true,
+    "output": [
+      "!0076 ERROR  F"
+    ]
+  },
+  "statement-err": {
+    "group": "Statement functions",
+    "title": "Omit the argument",
+    "source": "PROGRAM\nF(T)=T*T\nA=F()",
+    "partial": true,
+    "output": [
+      "!2060 ERROR  )"
+    ]
+  },
+  "edit-header": {
+    "group": "Relisting a program",
+    "title": "Inspect a pending function definition",
+    "source": "",
+    "keys": "PROGRAM\nX(I)<EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      "X(I)"
+    ]
+  },
+  "edit-pending": {
+    "group": "Relisting a program",
+    "title": "Recover EXTERNAL after a diagnostic",
+    "source": "",
+    "keys": "PROGRAM\nEXTERNAL F\nEND<EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      " EXTERNAL  F",
+      " END"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n PROGRAM \r\n EXTERNAL  F\r\n END "
+    ]
+  },
+  "edit-cross-before": {
+    "group": "Relisting a program",
+    "title": "List the FOR body before running",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;GO TO S[1];FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;GO TO M;END;M:A:=A;\nВЫВОД(A)\nEND",
+    "keys": "<EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; INTEGER  I; SWITCH  S:=L;",
+      "A:=1; GO TO  S[1]; FOR  I:=1  STEP  1  UNTIL  2  DO   BEGIN  L:A",
+      ":=A+1; GO TO  M; END ;M:A:=A;",
+      " BЫBOД (A)",
+      " END $$"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n BEGIN \r\n REAL  A; INTEGER  I; SWITCH  S:=L;\r\nA:=1; GO TO  S[1]; FOR  I:=1  STEP  1  UNTIL  2  DO   BEGIN  L:A\n:=A+1; GO TO  M; END ;M:A:=A;\r\n BЫBOД (A)\r\n END $$"
+    ]
+  },
+  "edit-cross": {
+    "group": "Relisting a program",
+    "title": "List the FOR body after entry through SWITCH",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;GO TO S[1];FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;GO TO M;END;M:A:=A;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; INTEGER  I; SWITCH  S:=L;",
+      "A:=1; GO TO  S[1]; FOR  I:=1  STEP  1  UNTIL  2  DO  ARRAY :A:=A"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n BEGIN \r\n REAL  A; INTEGER  I; SWITCH  S:=L;\r\nA:=1; GO TO  S[1]; FOR  I:=1  STEP  1  UNTIL  2  DO  ARRAY :A:=A\n"
+    ]
+  },
+  "edit-direct": {
+    "group": "Relisting a program",
+    "title": "List the FOR body after ordinary entry",
+    "source": "BEGIN\nREAL A;INTEGER I;SWITCH S:=L;\nA:=1;FOR I:=1 STEP 1 UNTIL 2 DO BEGIN L:A:=A+1;GO TO M;END;M:A:=A;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " BEGIN ",
+      " REAL  A; INTEGER  I; SWITCH  S:=L;",
+      "A:=1; FOR  I:=1  STEP  1  UNTIL  2  DO   BEGIN  L:A:=A+1; GO TO"
+    ],
+    "cursorOutput": [
+      "!0001 EDIT\r\n BEGIN \r\n REAL  A; INTEGER  I; SWITCH  S:=L;\r\nA:=1; FOR  I:=1  STEP  1  UNTIL  2  DO   BEGIN  L:A:=A+1; GO TO \n"
+    ]
+  },
+  "edit-initializer": {
+    "group": "Relisting a program",
+    "title": "List the asterisk and its repeat count",
+    "source": "PROGRAM\nDIMENSION X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><EDIT><DISPLAY>",
+    "output": [
+      "!0001 EDIT",
+      " PROGRAM ",
+      " DIMENSION  X(2)=2*3."
+    ]
+  },
+  "repeat-cfirst": {
+    "group": "Repeated initializers",
+    "title": "Read X(1) with a changed lower bound",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.000000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-preserve": {
+    "group": "Repeated initializers",
+    "title": "Preserve the bound with exponent sixteen",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.E16\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "repeat-preserve-first": {
+    "group": "Repeated initializers",
+    "title": "Read X(1) with the original bound",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.E16\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+17",
+      "!0017 STOP"
+    ]
   }
 }
