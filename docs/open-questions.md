@@ -198,3 +198,4 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | Trainer workspace mode | The original catalog has only 0 and 1 at $2465. Does any natural path reach $2463 with a different value in $35? Compare the low nibble and the stores to $8C and $8D. |
 | Trainer workspace selector | No audit session reads selector 4 at $2401. Trace writes to A0 on the incoming path from $23FB and compare the action codes for nested and empty expressions. |
 | Trainer program layout | [Short recordings](../firmware/trainer-program.md) preserve input tokens at $04A8. Across the relocation clamp, which saved pointer reliably identifies their start after a cold TAPE load? |
+| Trainer mixed FOR list | [Explicit items and STEP ranges](../firmware/trainer-control-flow.md) use different cursor saves. Which pair survives when a range is followed by a single value in the same list? |

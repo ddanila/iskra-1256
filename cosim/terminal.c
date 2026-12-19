@@ -184,6 +184,7 @@ int main(int argc, char **argv) {
    * Keep RAM masks and physical addresses from the functional bus observer. */
   FILE *program = NULL;
   bool display_trace=false;
+  const bool full_display=getenv("ISKRA_PROGRAM_COMPACT")==NULL;
   if (getenv("ISKRA_PROGRAM_TRACE")) {
     if (!trainer || !(program=fopen(getenv("ISKRA_PROGRAM_TRACE"),"w"))) return 2;
   }
@@ -355,7 +356,7 @@ int main(int argc, char **argv) {
       if (key==(trainer?0x4d:0x4c)) log.phase=2;
       if (trainer && key==0x53) log.phase=3;
       if (chronology.out) fprintf(chronology.out,"K %u\n",key);
-      display_trace=key==0x53;
+      display_trace=full_display && key==0x53;
       if (program) fprintf(program,"K %02x\n",key);
       press(&m.keys,key);
       irq+=m.keys.request;

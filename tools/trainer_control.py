@@ -127,6 +127,7 @@ def controls(data, report):
                 }
             elif not algol:
                 targets = {}
+                selectors = []
                 pos = patch
                 for sign, separator in [
                     ("negative", None),
@@ -136,6 +137,7 @@ def controls(data, report):
                     if separator is not None:
                         if data[pos : pos + 1] != bytes([separator]):
                             break
+                        selectors.append(pos)
                         pos += 1
                     label = re.match(rb"[0-9]+", data[pos:])
                     if not label:
@@ -153,6 +155,7 @@ def controls(data, report):
                         "condition": expr,
                         "test": stop,
                         "targets": targets,
+                        "selectors": selectors,
                         "end": pos,
                     }
         if (algol and data[p] != 0xE2) or (not algol and data[p] != 0xD3):
@@ -186,25 +189,40 @@ def controls(data, report):
         else:
             separators = {0x93: ",", 0x94: ","}
         parts = []
+        selectors = []
         pos = start
         while pos <= limit:
+            if pos + 2 <= limit and int.from_bytes(data[pos : pos + 2], "big") in names:
+                pos += 2
+                continue
             if pos == limit or data[pos] in separators:
                 text = token_text(data, start, pos, names)
                 if text is None:
                     break
                 parts.append(text)
                 if pos == limit:
+                    codes = bytes(data[i] for i in selectors)
+                    if algol and not (
+                        all(c == 0x92 for c in codes) or codes in (b"\xd0\xd1", b"\xd2")
+                    ):
+                        break
+                    if not algol and codes not in (b"\x93", b"\x93\x94"):
+                        break
+                    if patches[patch] <= body:
+                        break
                     yield {
                         "kind": "loop",
                         "ram": p,
                         "tag": assign["tag"],
                         "variable": names[assign["tag"]],
                         "spec": "".join(parts),
+                        "selectors": selectors,
                         "body": body,
                         "exitPatch": patch,
                         "end": patches[patch],
                     }
                     break
+                selectors.append(pos)
                 parts.append(separators[data[pos]])
                 if data[pos] == 0x92:
                     if patches.get(pos + 1) != body:
@@ -263,6 +281,37 @@ def decisions(structures, reads):
             }
 
 
+def saved_cursors(writes, stack_reads):
+    """Match low-first pushes with high-first reads from the same two cells."""
+    pending = {}
+    last = {}
+    for e in sorted(writes + stack_reads, key=lambda e: e["step"]):
+        addr = e["ram"]
+        if e["op"] == "W":
+            pending.pop(addr, None)
+            pending.pop(addr - 1, None)
+            last[addr] = e
+            if e["stack"][:2] != ["2172", "21ea"] or e["stack"][2] not in (
+                "38b1",
+                "3c6b",
+            ):
+                continue
+            low = last.get(addr + 1)
+            if low and low["stack"] == ["2164", *e["stack"][1:]]:
+                pending[addr] = {
+                    "cursor": (e["byte"] << 8) | low["byte"],
+                    "writes": [low, e],
+                }
+        elif e["stack"][0] == "217a" and addr in pending:
+            pending[addr]["high"] = e
+        elif e["stack"][0] == "2183" and addr - 1 in pending:
+            pair = pending.pop(addr - 1)
+            high = pair.pop("high", None)
+            if high and pair["cursor"] == (high["byte"] << 8) | e["byte"]:
+                pair["reads"] = [high, e]
+                yield pair
+
+
 def timeline(structures, reads, updates):
     loops = [s for s in structures if s["kind"] == "loop"]
     active = []
@@ -271,6 +320,7 @@ def timeline(structures, reads, updates):
     events = [(e["step"], False, e) for e in reads] + [
         (u["step"], True, u) for u in updates
     ]
+    successors = {a["step"]: b for a, b in itertools.pairwise(reads)}
     for _, write, e in sorted(events, key=lambda entry: entry[0]):
         if write:
             values[e["tag"]] = e
@@ -306,8 +356,15 @@ def timeline(structures, reads, updates):
                     {"entry": e, "counter": counter["step"], "updates": []}
                 )
         elif e["ram"] == loop["exitPatch"] + 2:
-            visit["exit"] = e
-            active.pop()
+            following = successors.get(e["step"])
+            if (
+                following
+                and following["ram"] == loop["end"]
+                and e["stack"][-1] == "36fd"
+            ):
+                visit["exit"] = e
+                visit["resume"] = following
+                active.pop()
     return visits
 
 
@@ -340,6 +397,10 @@ def explain(report):
         c = by_address[visit["ram"]]
         parent = f"  parent step {visit['parent']}" if visit["parent"] else ""
         yield f"Loop {c['ram']:04X}  step {visit['start']['step']}{parent}"
+        if visit.get("savedCursors"):
+            yield "  Saved and restored cursors  " + " ".join(
+                f"{e['cursor']:04X}" for e in visit["savedCursors"]
+            )
         yield f"  Pass  {c['variable']:>6}  Body stores (before → after)"
         for i, row in enumerate(visit["iterations"], 1):
             changes = [stores[s] for s in row["updates"]]

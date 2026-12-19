@@ -551,7 +551,7 @@ read_expression_mode_into_b6:
     .byte lo(open_translation_block) ; 2A09 dispatch offset
     .byte lo(append_numeric_text_tag) ; 2A0A dispatch offset
     .byte lo(execution_add_expression_state) ; 2A0B dispatch offset
-    .byte lo(prepare_selector_8a) ; 2A0C dispatch offset
+    .byte lo(open_forward_patch) ; 2A0C dispatch offset
     .byte lo(prepare_workspace_push) ; 2A0D dispatch offset from $2A07
     .byte lo(copy_pointer_nine_to_ten) ; 2A0E dispatch offset
     .byte lo(decrement_before_translation) ; 2A0F dispatch offset
@@ -1051,7 +1051,7 @@ append_numeric_text_tag:
     ADDI numeric_text_tag     ; 2C19 +С · precedes 39 and 33 in both 9+3 recordings
 
 emit_translation_marker:
-    CALL append_translation_byte ; 2C1B ПВ
+    CALL append_translation_byte ; 2C1B ПВ · list $92, DO $93/$94 and arithmetic IF $98/$99 also use this writer
     JMP route_workspace_after_append ; 2C1D БП
 
 ; Contract · Include the expression state when continuing the append operation.
@@ -1064,8 +1064,8 @@ prepare_workspace_push:
     ADDK 4                    ; 2C23 +К
 
 ; Dispatch $2A07 index $03
-prepare_selector_8a:
-    CALL append_translation_marker ; 2C24 ПВ
+open_forward_patch:
+    CALL append_forward_address_tag ; 2C24 ПВ
     ST B0                     ; 2C26 ↑В
     BANK                      ; 2C27 УСП
     CALL push_and_clear_workspace_mode ; 2C28 ПВ
@@ -1426,7 +1426,7 @@ copy_pointer_with_9a:
 
 ; Observed from $2D02. See f-diagnostic-3.
 prepare_backward_scan:
-    CALL append_translation_marker ; 2D94 ПВ
+    CALL append_forward_address_tag ; 2D94 ПВ
     ADDI $D6                  ; 2D96 +С
     CALL copy_pointer         ; 2D98 ПВ
     CALL copy_pointer_three_to_eight ; 2D9A ПВ
