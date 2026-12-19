@@ -5,12 +5,10 @@
 ; Focus · ВВОД А · Follow the first variable read through the transfer loop.
 .org $3600
 
-.equ variable_output_device, $42
 ; observed · ВВОД А through reconstructed $20DE. The rewind example
 ; reads device 8, saves the setting and selects string input on token $2F.
 ; Contract · With ACC zero, select the input device from $41 and transfer $4D to $30. For tag $2F, read a page-one field into B3:A2 via the editor copy. The count in A6 exits on borrow.
 read_tape_variables:
-.equ variable_input_device, $41
 .equ variable_read_setting, $4D
 .equ string_operand_tag, $2F
 .equ tape_end_marker, $17

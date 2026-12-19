@@ -191,6 +191,8 @@
 .equ statement_default, $63
 .equ media_setting, $64
 .equ statement_flag, $66
+.equ variable_input_device, $41
+.equ variable_output_device, $42
 .equ function_device, $43
 .equ output_flags, $68
 .equ transfer_flag, $6B

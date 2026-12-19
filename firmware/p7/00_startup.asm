@@ -43,7 +43,7 @@ record_ram_limit:
     ADDI $08                  ; 001F +С
     ST A0                     ; 0021 ↑А
     ADD A0                    ; 0022 +А
-    ST [$41]                  ; 0023 ↑Я
+    ST [variable_input_device] ; 0023 ↑Я
     ADD A0                    ; 0025 +А
     ST [function_device]      ; 0026 ↑Я
     BANK                      ; 0028 УСП
@@ -57,7 +57,7 @@ record_ram_limit:
     ADDI $40                  ; 0035 +С
     ST [output_setting]       ; 0037 ↑Я
     ADDI $88                  ; 0039 +С
-    ST [$42]                  ; 003B ↑Я
+    ST [variable_output_device] ; 003B ↑Я
     ADDI $88                  ; 003D +С
     ST [program_output_setting] ; 003F ↑Я
     ADDI $05                  ; 0041 +С

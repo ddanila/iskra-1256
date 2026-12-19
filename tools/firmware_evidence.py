@@ -309,9 +309,9 @@ def check_examples(d):
 # to name the storage consistently. Key each decision to its instruction.
 RAW_SITES = {
     "p7": {
-        "Startup defaults with no confirmed owner": "0023 0026 003B 0047",
+        "Startup defaults with no confirmed owner": "0047",
         "Editor and program scan scratch with multiple lifetimes": "01AD 01EF 04EA 05BD 05CA 06DC 08A1 08AE 08B2 08C3 08DF 08E3",
-        "Short-lived numeric or I/O scratch, including static paths": "10A3 10A9 1706 1863 19C9 1F5A 1FB7 1FE4",
+        "Short-lived numeric or I/O scratch, including static paths": "10A3 10A9 1706 1863 19C9 1FB7 1FE4",
         "Statement initialization and incomplete transfer paths": "2113 2119 211B 2234 2A8E",
         "Formatter storage without established field boundaries": "3491 3500 3503 3506",
         "Media and operator workspace overlays": "3626 3633 3644 3696 36A2 36D3 36DE 36EB 3713 3870 3873 3894 38A2 38B6 38C3 38F3 3A23 3F5C 3F9E 3FD8 3FF2",
