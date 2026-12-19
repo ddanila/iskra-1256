@@ -83,7 +83,7 @@ at the zero tag ending pass zero
     saved ← running                           $2E67
 ```
 
-[$2082](trainer/20_pointers.asm#L205) compares pointers nine and eight
+[$2082](trainer/20_pointers.asm#L208) compares pointers nine and eight
 for $2F18. For unequal pages the firmware subtracts the left page from
 the right. W1 compares the low nibbles, which are the complete page
 numbers here. On the same page the byte subtraction goes the other way.

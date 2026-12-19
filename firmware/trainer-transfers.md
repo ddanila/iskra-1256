@@ -222,7 +222,7 @@ in **index-one**.
    [apply_mode_to_skip](trainer/32_expressions.asm#L1064).
 2. $366F adds $80 from $38 to a zero ACC. XOR with zero, a jump
    and two calls preserve the value. At step 253,051,
-   [advance_pointer_two](trainer/20_pointers.asm#L12) adds it to
+   [advance_pointer_two](trainer/20_pointers.asm#L23) adds it to
    $BE. The low byte wraps to $3E. The increment at $2002 writes
    $3F and replaces the carry. The high byte stays zero.
 3. Another increment reaches $0040, so $2133 reads the saved $86.
@@ -267,6 +267,6 @@ predict matches from RAM before the backwards search, verify the masks,
 and compare each stack write with the frame expected at the destination.
 The separate [interpreter checks](../tools/interpreters.py) pair each
 grammar head with the next read when it takes an operand. The
-[call across $16FF](trainer/16_startup.asm#L246) is a useful check on
+[call across $16FF](trainer/16_startup.asm#L247) is a useful check on
 page transitions. In **external-list** $16C6 reads $05 and $1744 reads
 $96 at $1700. The destination is $1B96.

@@ -74,7 +74,7 @@ a rarely visited instruction deep inside a handler.
 ## Follow the message calls
 
 Open [the ЛИСТ path](p7/1a_prompts_math.asm#L36) and
-[the shared message builders](p7/03_editor.asm#L512). A label names what
+[the shared message builders](p7/03_editor.asm#L517). A label names what
 the caller needs. The first instruction alone cannot tell you the length.
 
 |Caller|Length entry|A4|Offset entry|B4|Text starts at|
@@ -94,7 +94,7 @@ mode a skipped jump calls $1A45 and reads all eleven characters of
 НЕ ВЫПОЛНЕН from $0507. A taken jump calls $1A3A. Reproduce both with
 `make firmware-completion`.
 
-In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L75)
+In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L76)
 and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
 
 See the [typed input and storage walkthrough](trainer-fields.md) for
@@ -112,7 +112,11 @@ entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
 The subsequent audit reduces these counts to 790 and 418. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 375 additional sessions and the distinction between unclassified and unseen.
+the 390 additional sessions and the distinction between unclassified and unseen.
+
+[Compare space checks](capacity.md) before and after a write. Follow a
+failed address push on the trainer and trace a П7 quoted string as the
+read cursor crosses the first write.
 
 [Trace a jump](trainer-transfers.md) through the grammar, name search,
 loop and block checks, and the final address transfer. Compare a
@@ -168,9 +172,11 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 285 explicit contracts for П7 and 366 for the trainer. The review
+There are 297 explicit contracts for П7 and 405 for the trainer. The review
 requires a contract for each routine record with five or more incoming
-sites. New contracts live on the line immediately before their labels.
+sites. The assembly carries the text immediately before each label
+or explicit overlapping entry. The reader also checks the addresses
+of the 40 contracts originally supplied separately.
 The effects summary counts net W1, W2 and RAM page changes across one
 returning sample per caller, including nested calls. Temporary changes
 can disappear by return. In `naming.csv`, `review_flags` marks register

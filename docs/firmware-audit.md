@@ -10,15 +10,15 @@ The older machine-code lab and trainer panel retain their original corpora.
 | Image and sessions | Starts | Operands | Table reads | Distinct bytes | Unseen | Coverage |
 |---|---:|---:|---:|---:|---:|---:|
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
-| П7 audit, 250 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
+| П7 audit, 253 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 837 | 7,280 | 4,418 | 4,058 | 15,754 | 630 | 96.15% |
+| Trainer audit, 849 | 7,292 | 4,428 | 4,058 | 15,776 | 608 | 96.29% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 908 and 1,110 distinct bytes. DAC shows 909 and 1,112 changed
+added 908 and 1,132 distinct bytes. DAC shows 909 and 1,134 changed
 roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use.
 The trainer has crossed the 95% byte exploration target. The П7 target
-of 90% remains open. Of the visited conditional sites, 201 and 58 still
+of 90% remains open. Of the visited conditional sites, 201 and 52 still
 have a distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -225,7 +225,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 837 sessions demonstrate **62 of 63** entries. The native batch
+The 849 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -278,7 +278,7 @@ here, so an exhausted valid trainer file remains untested.
 
 Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
 was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in all 386 complete lookups. Contact $63
+same P and R at $0A9C–0A9D in all 391 complete lookups. Contact $63
 alone reaches that expansion from $2188. Contact $DF means shifted
 $5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
 contains $DF. Contact $20 maps to $5F on both planes.
@@ -482,6 +482,13 @@ run `python3 -m tools.computed_goto`. It checks matching circuit and
 reference events and three cycles of 87 instructions in each deck. No
 bounded run contributes to the totals above.
 
+The [capacity checks](../firmware/capacity.md) add 12 trainer sessions
+and three П7 sessions. The trainer reaches 12 more declared starts and
+ten operand bytes. The last three instructions at $26F6–26FA replace
+an out-of-range upper bound with $0E00. The П7 recordings add no new
+instruction starts. They show how the closing quote can disappear
+and predict the 180 writes in **quote-limit**.
+
 ### Keyboard Reset after a run
 
 Open [the Reset dispatch in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0100#machine-code).
@@ -503,7 +510,7 @@ The socket selection on a particular machine remains open.
   replay rejects an invented jump, a missing pulse or a pulse outside
   the idle loop.
 * ACC zero indexes $0102. Its zero offset selects
-  [$0F00](../firmware/trainer/0d_editor.asm#L297). The call there and
+  [$0F00](../firmware/trainer/0d_editor.asm#L300). The call there and
   [power entry $1642](../firmware/trainer/16_startup.asm#L75) both
   reach $1600. This clears the screen with $03. After Reset, command
   four at $0C06 waits for a new key.
