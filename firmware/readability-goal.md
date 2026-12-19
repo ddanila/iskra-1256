@@ -95,6 +95,11 @@ $291C](trainer-cursors.md#reaching-the-class-one-entry).
 faults and busy polls. Compare the interrupted LIST with a direct
 WRITE, then follow both the console and buffer paths in П7.
 
+Save 9+3 in each language and [load the bytes into a fresh trainer](trainer-block.md).
+Check why B0 enters the checksum but A0…A7 do not. In the
+[changed checksum recording](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=15AF&recording=p12-checksum#machine-code)
+predict what DISPLAY does after 0145 from the order of the stores.
+
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.
 The reads after CALL overlap instructions. Check the directory
@@ -152,7 +157,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/c0b2802/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/b0e2fc0/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 
