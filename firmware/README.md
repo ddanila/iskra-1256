@@ -91,6 +91,8 @@ Boolean tokens, quoted prompts, integer conversion and array offsets.
 
 Follow [the editor](trainer-editor.md) from STOP to the reconstructed
 listing, the address map for labels and DELETE on a multi-column token.
+[Follow a letter through DEBUG](trainer-debug.md) to compare the
+execution listing with EDIT and to locate a diagnostic in the grammar.
 
 ## Extended review
 

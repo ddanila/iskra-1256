@@ -127,6 +127,23 @@ The [two additions](trainer-transfers.md#where-does-computed-go-to-land)
 at $2000 and $2002 have different carry effects. Inspect **Repeated
 label** in **index-tail** to see a link to a previous reference.
 
+## Follow a name from the keyboard
+
+Compare **keys-conflict** and **keys-latin** at **Second assignment**,
+then **Same storage**. Two keyboard contacts return the same byte.
+In **keys-single** the shift bit changes the name instead. See
+[the contact table and CRT codes](trainer-debug.md#what-makes-two-names-the-same).
+
+At **Sixteenth character**, **length-digit** and **length-name-x**
+both store $10. At **Grammar address** predict why they print
+different diagnostic numbers. [The retry](trainer-debug.md#why-the-diagnostic-can-wait-for-another-key)
+explains why **length-goto-x** accepts another key first.
+
+Compare **debug-comment** and **skip-comment** at **End address**
+and **debug-page** with **debug-empty** at **Resume without copying**.
+[Follow the record](trainer-debug.md#three-ways-to-handle-a-comment)
+from $36C1 through the two dispatches on page $29.
+
 ## Follow an edit
 
 Compare **edit-label** with **edit-label-pair** at **Keep A separate**.

@@ -438,6 +438,12 @@ Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
   $07AA, **pass-label** at $1F6E and **short-argument** at $33D3 before
   RUN restarts. Use `python3 -m tools.trainer_limits` for cases stopped by
   the decimal guard and `make firmware-digits` for directed register tests.
+* The [grammar and DEBUG examples](../firmware/trainer-debug.md)
+  compare a failure at $24F3 with its eventual report and follow a
+  comment through its end address. **nest-self-28** restores a
+  grammar cursor after pointer zero has crossed into page $0E.
+  The [listing checks](../tools/debug-algorithms.mjs) bound both
+  class-one slots separately from the input coverage.
 * The [call and return controls](../firmware/trainer-calls.md) follow
   **return-small** and **return-inferred** past 0104. The
   [reader checks](../tools/call-algorithms.mjs) predict the selected
@@ -482,7 +488,7 @@ The socket selection on a particular machine remains open.
   replay rejects an invented jump, a missing pulse or a pulse outside
   the idle loop.
 * ACC zero indexes $0102. Its zero offset selects
-  [$0F00](../firmware/trainer/0d_editor.asm#L300). The call there and
+  [$0F00](../firmware/trainer/0d_editor.asm#L302). The call there and
   [power entry $1642](../firmware/trainer/16_startup.asm#L75) both
   reach $1600. This clears the screen with $03. After Reset, command
   four at $0C06 waits for a new key.

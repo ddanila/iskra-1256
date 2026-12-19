@@ -23,7 +23,7 @@ tests the whole state. After STOP it is two. A second EDIT while already
 in state one bypasses reconstruction, as **repeat-edit** shows after
 typing A.
 
-[initialize_workspace_scan](trainer/23_workspace.asm#L1012) uses two
+[initialize_workspace_scan](trainer/23_workspace.asm#L1036) uses two
 different address spaces within RAM. It moves the encoded program out
 of the way, then writes the listing from $00A8 up. In **edit-display**
 the encoded program ends at $00B1, one past the last byte.
@@ -35,12 +35,12 @@ the encoded program ends at $00B1, one past the last byte.
 | 9 at $78 | Original end $00B1 | $00A8, now the output cursor |
 | 14 at $82 | Saved end | Receives $00AD after reconstruction |
 
-[move_source_backwards](trainer/23_workspace.asm#L882) decrements both
+[move_source_backwards](trainer/23_workspace.asm#L906) decrements both
 pointers before copying each byte. It tests the high byte before the low
 byte. **edit-copy** starts with $010C and copies 100 bytes. Reaching
 $00FF is the first opportunity to compare the low byte with $A8.
 
-[Classify a byte](trainer/23_workspace.asm#L1070) by its upper nibble.
+[Classify a byte](trainer/23_workspace.asm#L1094) by its upper nibble.
 The $8B record occupies three input bytes and contributes no printable
 character. The resulting listing in this example occupies five bytes.
 
@@ -51,7 +51,7 @@ character. The resulting listing in this example occupies five bytes.
 | $00AA | $D4 | END, five columns |
 | $00AB–AC | $24 $24 | End markers, shown as currency signs by the display |
 
-The [end test](trainer/23_workspace.asm#L803) inherits W1 from a
+The [end test](trainer/23_workspace.asm#L824) inherits W1 from a
 comparison of pointers two and fourteen in П9. DISPLAY clears mode three
 only after passing the second $24 in this example. [The console](trainer/0c_console.asm#L209)
 can stop it earlier at row fifteen. LINE uses mode two and stops when the
@@ -74,7 +74,7 @@ END
 
 The editor needs the spelling of A in the condition and of 23 after
 GO TO. It keeps two addresses per name, high byte first, starting at
-$0E00. [remember_record_spelling](trainer/23_workspace.asm#L951)
+$0E00. [remember_record_spelling](trainer/23_workspace.asm#L975)
 subtracts the relocation offset at $8C:$8D from pointer two. When the low
 subtraction borrows, it adds one to the high byte being subtracted. Here
 $0DDD − $0D2D gives $00B0.
@@ -85,7 +85,7 @@ $0DDD − $0D2D gives $00B0.
 | $0E04 | $00B5 | $00AC | $41 $3D … |
 
 1. Scan left over 3 and 2. Neither is a letter, so
-   [each digit extends the label](trainer/23_workspace.asm#L996).
+   [each digit extends the label](trainer/23_workspace.asm#L1020).
    The preceding line break ends the scan at $00AA.
 2. Scan left again after A. This time the letter sets $64. The same
    digits no longer move the start. The next row points at $00AC.
@@ -102,13 +102,19 @@ the same target before its definition. A miss at $286F creates a row,
 then the next two references find it. Each class-nine record restores
 a comma. The same search recovers array names, procedures and switches.
 
+**keys-edit** restores the comment ЙУ. Unlike a label reference,
+each letter goes through the single-byte copy at $27C7. High digits
+six and seven read $27BA and $27BB. **keys-restore** uses the same
+two slots for a variable name. Compare [how DEBUG lists these
+letters](trainer-debug.md#two-tables-for-the-same-byte).
+
 ## How many bytes make one character?
 
-[restore_listing_character](trainer/23_workspace.asm#L1132) gets a code
+[restore_listing_character](trainer/23_workspace.asm#L1156) gets a code
 between $C0 and $CF. Adding $50 modulo 256 selects indices 16–31 in
 the [length table](trainer/28_execution.asm#L57). Advance pointer two
 by that many bytes, including the code. Then mask the original code with
-$0F, read [one character](trainer/28_execution.asm#L370), and write it at
+$0F, read [one character](trainer/28_execution.asm#L379), and write it at
 pointer nine. The normal single-byte input increment must be skipped.
 
 | Recording | Record | Length slot → bytes | Character slot → text |
@@ -144,7 +150,7 @@ completed definition `F(T)=T` uses $88 then $82, of lengths four and
 three. In **edit-pending** the declaration `EXTERNAL F` contributes
 $89, the upper endpoint of the usual registration range.
 
-The separate [high-nibble dispatch](trainer/23_workspace.asm#L1079)
+The separate [high-nibble dispatch](trainer/23_workspace.asm#L1103)
 has two slots with no read, $27BA and $27BB. **edit-cross** reaches
 $27B5 twice [after a jump into a loop](trainer-transfers.md#how-a-jump-changes-the-next-listing).
 
@@ -177,7 +183,7 @@ This describes that saved state. A matched boundary reports 0024.
 feed for each row and a tab for each column. The native audit checks the
 control sequence including trailing tabs. The browser independently
 checks the visible rows after overwriting. **edit-recall** takes a
-[separate route](trainer/0d_editor.asm#L528) through П9 to restore
+[separate route](trainer/0d_editor.asm#L530) through П9 to restore
 $04AA to pointers fifteen and two before announcing 0014 RECALL.
 
 Run `make firmware-reader RESTORED=1` for the CPU comparison and

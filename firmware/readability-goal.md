@@ -73,9 +73,14 @@ to distinguish observed execution from directed tests. For example,
 a FORTRAN initializer can run the store more than once. The [SWITCH comparison](trainer-transfers.md#how-a-jump-changes-the-next-listing)
 explains why a jump into a loop changes the next listing.
 
+[The grammar and execution listing](trainer-debug.md) connect a
+letter key to its display code. Compare the two assignments that
+produce 1571 and the page test in **nest-self-28**. Check the
+unobserved class-one slots separately from the observed letter slots.
+
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–117](../docs/open-questions.md). The archive comparison and the
+See [questions 88–90 and 104–120](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions in the report.
@@ -125,7 +130,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/28ecc0a/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/f264b9a/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

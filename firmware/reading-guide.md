@@ -205,7 +205,7 @@ $158A with A4 at $159B before interpreting the error at $15CA.
 The last token offset in [the directory](trainer/0a_tables.asm#L308)
 belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
 opposite bank, reads through a pointer and returns at $0BFF. That four-byte
-tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L307)
+tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L309)
 from $0F07, $0F08 and $0F09 to the shared addition of $15. Starting at zero,
 the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L76)
 prints 0032, 0030 and 0027. These are entry-dependent results. A caller that
