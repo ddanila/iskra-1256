@@ -18,14 +18,25 @@
     grammar_argument $02      ; 1A14 lookup
     .byte $00                 ; 1A15 lookup
     grammar_option $E3        ; 1A16 lookup
-    .byte $04                 ; 1A17 lookup
+    grammar_call $04          ; 1A17 descriptor · pass-boolean-array
     .byte $1D                 ; 1A18 lookup via $1AC5
-    .byte $81                 ; 1A19 lookup
+    grammar_action $01        ; 1A19 descriptor · pass-boolean-array
     grammar_call $04          ; 1A1A lookup
     .byte $2A                 ; 1A1B lookup
     grammar_action $02        ; 1A1C lookup
-    .byte $03, $A3, $DB, $A3, $04, $2A, $A5, $DA ; 1A1D lookup via $1AC5
-    .byte $A3, $04, $14, $A5, $82 ; 1A25 lookup via $1AC5
+    grammar_call $03          ; 1A1D descriptor · pass-boolean-array
+    .byte $A3                 ; 1A1E lookup via $1AC5
+    grammar_option $DB        ; 1A1F descriptor · pass-boolean-array
+    grammar_depth $03         ; 1A20 descriptor · pass-boolean-array
+    grammar_call $04          ; 1A21 descriptor · pass-boolean-array
+    .byte $2A                 ; 1A22 lookup via $1AC5
+    grammar_depth $05         ; 1A23 descriptor · pass-boolean-array
+    grammar_option $DA        ; 1A24 descriptor · pass-boolean-array
+    grammar_depth $03         ; 1A25 descriptor · pass-boolean-array
+    grammar_call $04          ; 1A26 descriptor · pass-boolean-array
+    .byte $14                 ; 1A27 lookup via $1AC5
+    grammar_depth $05         ; 1A28 descriptor · pass-boolean-array
+    grammar_action $02        ; 1A29 descriptor · pass-boolean-array
     grammar_action $05        ; 1A2A lookup
     grammar_call $04          ; 1A2B lookup
     .byte $38                 ; 1A2C lookup
@@ -50,7 +61,11 @@
     grammar_action $07        ; 1A3F lookup
     grammar_option $2A        ; 1A40 lookup
     grammar_option $2A        ; 1A41 lookup
-    .byte $88, $2A, $A9, $2A, $81 ; 1A42 lookup
+    grammar_action $08        ; 1A42 descriptor · odd-power
+    grammar_option $2A        ; 1A43 descriptor · odd-power
+    grammar_depth $09         ; 1A44 descriptor · odd-power
+    grammar_option $2A        ; 1A45 descriptor · odd-power
+    grammar_action $01        ; 1A46 descriptor · odd-power
     grammar_option $2A        ; 1A47 lookup
     grammar_action $01        ; 1A48 lookup
     grammar_option $2F        ; 1A49 lookup
@@ -103,9 +118,10 @@
     grammar_option $5D        ; 1A79 lookup
     grammar_action $01        ; 1A7A lookup
     grammar_argument_depth $07 ; 1A7B lookup
-    .byte $04, $04            ; 1A7C lookup
+    .byte $04                 ; 1A7C lookup
+    grammar_call $04          ; 1A7D descriptor · pass-function
     .byte $A7                 ; 1A7E lookup via $1AC5
-    .byte $81                 ; 1A7F lookup
+    grammar_action $01        ; 1A7F descriptor · pass-function
     grammar_call $04          ; 1A80 lookup
     .byte $9F                 ; 1A81 lookup
     grammar_action $02        ; 1A82 lookup
@@ -156,7 +172,10 @@
     .byte $BB                 ; 1AB0 lookup via $1AC5
     grammar_action $03        ; 1AB1 lookup via $1AC5
     grammar_call $02          ; 1AB2 lookup via $1AC5
-    .byte $3C, $04, $BB, $84  ; 1AB3 lookup via $1AC5
+    .byte $3C                 ; 1AB3 lookup via $1AC5
+    grammar_call $04          ; 1AB4 descriptor · argument-comma
+    .byte $BB                 ; 1AB5 lookup via $1AC5
+    grammar_action $04        ; 1AB6 descriptor · value-list
     grammar_option $29        ; 1AB7 lookup via $1AC5
     grammar_action $06        ; 1AB8 lookup via $1AC5
     grammar_depth $0D         ; 1AB9 lookup via $1AC5
@@ -195,8 +214,12 @@ read_translation_table_4:
     .byte $06                 ; 1AD7 lookup via $1AC5
     grammar_action $01        ; 1AD8 lookup via $1AC5
     grammar_argument $02      ; 1AD9 lookup via $1AC5
-    .byte $00, $04, $E5, $91, $02 ; 1ADA lookup via $1AC5
-    .byte $81                 ; 1ADF lookup via $1AC5
+    .byte $00                 ; 1ADA lookup via $1AC5
+    grammar_call $04          ; 1ADB descriptor · argument-element
+    .byte $E5                 ; 1ADC lookup via $1AC5
+    grammar_argument $01      ; 1ADD descriptor · argument-element
+    .byte $02                 ; 1ADE lookup via $1AC5
+    grammar_action $01        ; 1ADF descriptor · argument-element
     grammar_call $04          ; 1AE0 lookup via $1AC5
     .byte $14                 ; 1AE1 lookup via $1AC5
     grammar_argument $01      ; 1AE2 lookup via $1AC5
@@ -404,7 +427,7 @@ read_translation_table_4:
     .byte $CD                 ; 1BAE lookup
     grammar_action $01        ; 1BAF lookup
     grammar_option $EF        ; 1BB0 lookup
-    .byte $06                 ; 1BB1 lookup
+    grammar_call $06          ; 1BB1 descriptor · common-parameter
     .byte $43                 ; 1BB2 lookup via $1BDD
     .byte $81                 ; 1BB3 lookup
     grammar_option $F4        ; 1BB4 lookup
@@ -423,11 +446,11 @@ read_translation_table_4:
     .byte $0A                 ; 1BC4 lookup via $1BDD
     grammar_action $03        ; 1BC5 lookup via $1BDD
     grammar_option $2C        ; 1BC6 lookup via $1BDD
-    .byte $08                 ; 1BC7 lookup via $1BDD
-    .byte $C6                 ; 1BC8 unclassified
-    .byte $B2                 ; 1BC9 lookup via $1BDD
-    .byte $0A                 ; 1BCA unclassified
-    .byte $84                 ; 1BCB lookup via $1BDD
+    grammar_call $08          ; 1BC7 descriptor · external-list
+    .byte $C6                 ; 1BC8 cursor $08:$C6 for another EXTERNAL name
+    grammar_argument_depth $02 ; 1BC9 descriptor · external-list
+    .byte $0A                 ; 1BCA $1BC9 argument for the EXTERNAL list
+    grammar_action $04        ; 1BCB descriptor · external-list
     grammar_action $02        ; 1BCC lookup via $1BDD
     grammar_call $06          ; 1BCD lookup
     .byte $01                 ; 1BCE lookup
@@ -445,7 +468,14 @@ read_translation_table_4:
 read_translation_table_5:
     TABLE                     ; 1BDD ТАБ
     RET                       ; 1BDE ВВ
-    .byte $08, $C6, $B6, $03, $B2, $05, $28, $B5 ; 1BDF lookup via $1BDD
+    grammar_call $08          ; 1BDF descriptor · common-parameter
+    .byte $C6                 ; 1BE0 lookup via $1BDD
+    grammar_argument_depth $06 ; 1BE1 descriptor · common-parameter
+    .byte $03                 ; 1BE2 lookup via $1BDD
+    grammar_argument_depth $02 ; 1BE3 descriptor · common-parameter
+    .byte $05                 ; 1BE4 lookup via $1BDD
+    .byte $28                 ; 1BE5 lookup via $1BDD
+    .byte $B5                 ; 1BE6 lookup via $1BDD
     .byte $CC, $B3, $00, $AB, $09, $1E, $B3, $04 ; 1BE7 lookup via $1BDD
     .byte $83, $2C, $B5       ; 1BEF lookup via $1BDD
     .byte $96                 ; 1BF2 unclassified

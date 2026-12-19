@@ -479,8 +479,7 @@ copy_digits_to_pointer_three:
     CALL append_byte          ; 3EDB ПВ
     RET                       ; 3EDD ВВ
 
-; Static candidate | reads $5B,$6C,$6D | writes $18,$19,$1A,$24
-; Static call candidate. Bank selection and return path need a trace.
+; Contract · Read the preceding byte into B2, start at A0 = 5 and load the precision from $5B into B4. Fetch digits using pointer three. The second entry at $3EE5 uses B3 and starts eight bytes higher.
 read_first_group_prefix:
     CALL read_previous_byte   ; 3EDE ПВ
     ST B2                     ; 3EE0 ↑В
@@ -665,8 +664,8 @@ apply_pending_conversion:
 .done:
     RET                       ; 3FA9 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-compare_ba_with_1:
+; Contract · With ACC zero, BA.low zero returns with W1 clear. Otherwise compare selector_count with the low nibble of control_flags at $29F8. A6 receives the flags byte. W1 then tests a nonzero low-nibble difference.
+check_argument_arity:
     ADD BA                    ; 3FAA +В
     SUBK 1                    ; 3FAB −К
     BNW1 .done                ; 3FAC УП0

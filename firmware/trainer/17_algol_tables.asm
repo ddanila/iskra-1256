@@ -138,9 +138,9 @@ read_algol_first_grammar:
     .byte $FC                 ; 179C lookup via $1744
     grammar_action $01        ; 179D lookup
     grammar_option $F2        ; 179E lookup
-    .byte $02                 ; 179F lookup
+    grammar_call $02          ; 179F descriptor · pass-switch
     .byte $AA                 ; 17A0 lookup via $1744
-    .byte $82                 ; 17A1 lookup
+    grammar_action $02        ; 17A1 descriptor · pass-switch
     grammar_option $F5        ; 17A2 lookup
     grammar_action $01        ; 17A3 lookup
     grammar_option $F4        ; 17A4 lookup
@@ -156,11 +156,11 @@ read_algol_first_grammar:
     .byte $C2                 ; 17AE lookup via $1744
     grammar_action $01        ; 17AF descriptor · algol-indexed
     grammar_option $F7        ; 17B0 lookup
-    .byte $B6                 ; 17B1 lookup
+    grammar_argument_depth $06 ; 17B1 descriptor · value-function
     .byte $04                 ; 17B2 lookup via $1744
-    .byte $01                 ; 17B3 lookup
+    grammar_call $01          ; 17B3 descriptor · value-function
     .byte $FC                 ; 17B4 lookup via $1744
-    .byte $81                 ; 17B5 lookup
+    grammar_action $01        ; 17B5 descriptor · value-function
     grammar_argument_depth $06 ; 17B6 lookup
     .byte $02                 ; 17B7 lookup
     grammar_call $01          ; 17B8 lookup
@@ -179,11 +179,11 @@ read_algol_first_grammar:
     .byte $D3                 ; 17C5 lookup via $1744
     grammar_action $03        ; 17C6 lookup via $1744
     grammar_option $2C        ; 17C7 lookup via $1744
-    .byte $B5                 ; 17C8 lookup via $1744
-    .byte $95                 ; 17C9 unclassified
-    .byte $01                 ; 17CA lookup via $1744
-    .byte $D3                 ; 17CB unclassified
-    .byte $84                 ; 17CC lookup via $1744
+    grammar_argument_depth $05 ; 17C8 descriptor · two-arrays
+    .byte $95                 ; 17C9 $17C8 argument between array declarations
+    grammar_call $01          ; 17CA descriptor · two-arrays
+    .byte $D3                 ; 17CB cursor $01:$D3 for the next declaration
+    grammar_action $04        ; 17CC descriptor · two-arrays
     grammar_action $05        ; 17CD lookup via $1744
     grammar_option $DD        ; 17CE lookup via $1744
     .byte $06                 ; 17CF lookup via $1744
@@ -200,9 +200,9 @@ read_algol_first_grammar:
     grammar_depth $0D         ; 17DA lookup via $1744
     grammar_action $02        ; 17DB lookup via $1744
     grammar_option $2C        ; 17DC lookup via $1744
-    .byte $01                 ; 17DD lookup via $1744
-    .byte $D3                 ; 17DE unclassified
-    .byte $81                 ; 17DF lookup via $1744
+    grammar_call $01          ; 17DD descriptor · input-multidecl
+    .byte $D3                 ; 17DE cursor $01:$D3 for an additional array name
+    grammar_action $01        ; 17DF descriptor · input-multidecl
     grammar_option $5B        ; 17E0 lookup via $1744
     grammar_argument_depth $00 ; 17E1 lookup via $1744
     .byte $60                 ; 17E2 lookup via $1744
@@ -266,8 +266,11 @@ read_algol_first_grammar:
     grammar_call $02          ; 1819 lookup via $183A
     .byte $56                 ; 181A lookup via $183A
     grammar_action $01        ; 181B lookup via $183A
-    .byte $AB, $AD, $01, $6B  ; 181C lookup via $183A
-    .byte $82                 ; 1820 lookup via $183A
+    grammar_depth $0B         ; 181C descriptor · argument-missing
+    grammar_depth $0D         ; 181D descriptor · argument-missing
+    grammar_call $01          ; 181E descriptor · argument-missing
+    .byte $6B                 ; 181F lookup via $183A
+    grammar_action $02        ; 1820 descriptor · argument-missing
     grammar_option $28        ; 1821 lookup via $183A
     grammar_argument_depth $06 ; 1822 lookup via $183A
     .byte $0F                 ; 1823 lookup via $183A
@@ -280,8 +283,10 @@ read_algol_first_grammar:
     .byte $34                 ; 182A lookup via $183A
     grammar_action $03        ; 182B lookup via $183A
     grammar_call $02          ; 182C lookup via $183A
-    .byte $3C, $02, $34       ; 182D lookup via $183A
-    .byte $84                 ; 1830 lookup via $183A
+    .byte $3C                 ; 182D lookup via $183A
+    grammar_call $02          ; 182E descriptor · value-list
+    .byte $34                 ; 182F lookup via $183A
+    grammar_action $04        ; 1830 descriptor · value-list
     grammar_option $29        ; 1831 lookup via $183A
     grammar_depth $0D         ; 1832 lookup via $183A
     grammar_action $02        ; 1833 lookup via $183A
@@ -297,7 +302,8 @@ read_algol_second_grammar:
     TABLE                     ; 183A ТАБ
     RET                       ; 183B ВВ
     grammar_option $2C        ; 183C lookup via $183A
-    .byte $A9, $81            ; 183D lookup via $183A
+    grammar_depth $09         ; 183D descriptor · argument-comma
+    grammar_action $01        ; 183E descriptor · argument-comma
     grammar_action $07        ; 183F lookup via $183A
     grammar_argument $02      ; 1840 lookup via $183A
     .byte $00                 ; 1841 lookup via $183A
@@ -312,25 +318,35 @@ read_algol_second_grammar:
     grammar_depth $0B         ; 1856 lookup via $183A
     grammar_action $05        ; 1857 lookup via $183A
     grammar_option $F0        ; 1858 lookup via $183A
-    .byte $02, $68, $86       ; 1859 lookup via $183A
+    grammar_call $02          ; 1859 descriptor · value-array
+    .byte $68                 ; 185A lookup via $183A
+    grammar_action $06        ; 185B descriptor · value-array
     grammar_call $02          ; 185C lookup via $183A
     .byte $76                 ; 185D lookup via $183A
     grammar_call $02          ; 185E lookup via $183A
     .byte $9C                 ; 185F lookup via $183A
     grammar_action $03        ; 1860 lookup via $183A
     grammar_call $02          ; 1861 lookup via $183A
-    .byte $76, $02            ; 1862 lookup via $183A
-    .byte $9C                 ; 1864 unclassified
-    .byte $84                 ; 1865 lookup via $183A
+    .byte $76                 ; 1862 lookup via $183A
+    grammar_call $02          ; 1863 descriptor · value-list
+    .byte $9C                 ; 1864 cursor $02:$9C in the formal parameter list
+    grammar_action $04        ; 1865 descriptor · value-list
     grammar_depth $0D         ; 1866 lookup via $183A
     grammar_action $02        ; 1867 lookup via $183A
-    .byte $08, $C6, $B2, $0D  ; 1868 lookup via $183A
-    .byte $83, $2C, $08       ; 186C lookup via $183A
-    .byte $C6                 ; 186F unclassified
-    .byte $B2                 ; 1870 lookup via $183A
-    .byte $0D                 ; 1871 unclassified
-    .byte $84, $01            ; 1872 lookup via $183A
-    .byte $6B, $82            ; 1874 lookup via $183A
+    grammar_call $08          ; 1868 descriptor · value-array
+    .byte $C6                 ; 1869 lookup via $183A
+    grammar_argument_depth $02 ; 186A descriptor · value-array
+    .byte $0D                 ; 186B lookup via $183A
+    grammar_action $03        ; 186C descriptor · value-array
+    grammar_option $2C        ; 186D descriptor · value-array
+    grammar_call $08          ; 186E descriptor · value-list
+    .byte $C6                 ; 186F cursor $08:$C6 for another VALUE parameter
+    grammar_argument_depth $02 ; 1870 descriptor · value-list
+    .byte $0D                 ; 1871 $1870 argument for the VALUE list
+    grammar_action $04        ; 1872 descriptor · value-list
+    grammar_call $01          ; 1873 descriptor · value-array
+    .byte $6B                 ; 1874 lookup via $183A
+    grammar_action $02        ; 1875 descriptor · value-array
     grammar_argument $01      ; 1876 lookup via $183A
     .byte $04                 ; 1877 lookup via $183A
     grammar_argument $01      ; 1878 lookup via $183A
@@ -341,31 +357,31 @@ read_algol_second_grammar:
     .byte $91                 ; 187D lookup via $183A
     grammar_action $01        ; 187E lookup via $183A
     grammar_option $F3        ; 187F lookup via $183A
-    .byte $91                 ; 1880 lookup via $183A
-    .byte $15                 ; 1881 unclassified
-    .byte $B6                 ; 1882 lookup via $183A
-    .byte $03                 ; 1883 unclassified
-    .byte $81                 ; 1884 lookup via $183A
+    grammar_argument $01      ; 1880 descriptor · value-array-formal
+    .byte $15                 ; 1881 $1880 argument after ARRAY
+    grammar_argument_depth $06 ; 1882 descriptor · value-array-formal
+    .byte $03                 ; 1883 $1882 argument for ARRAY
+    grammar_action $01        ; 1884 descriptor · value-array-formal
     grammar_option $F7        ; 1885 lookup via $183A
-    .byte $B6                 ; 1886 lookup via $183A
-    .byte $05                 ; 1887 unclassified
-    .byte $81                 ; 1888 lookup via $183A
+    grammar_argument_depth $06 ; 1886 descriptor · pass-procedure
+    .byte $05                 ; 1887 $1886 argument for PROCEDURE
+    grammar_action $01        ; 1888 descriptor · pass-procedure
     grammar_option $F2        ; 1889 lookup via $183A
-    .byte $B6                 ; 188A lookup via $183A
-    .byte $06                 ; 188B unclassified
-    .byte $81                 ; 188C lookup via $183A
+    grammar_argument_depth $06 ; 188A descriptor · pass-switch
+    .byte $06                 ; 188B $188A argument for SWITCH
+    grammar_action $01        ; 188C descriptor · pass-switch
     grammar_option $F1        ; 188D lookup via $183A
-    .byte $B6                 ; 188E lookup via $183A
-    .byte $07                 ; 188F unclassified
-    .byte $82                 ; 1890 lookup via $183A
+    grammar_argument_depth $06 ; 188E descriptor · label-scalar
+    .byte $07                 ; 188F $188E argument for LABEL
+    grammar_action $02        ; 1890 descriptor · label-scalar
     grammar_option $F3        ; 1891 lookup via $183A
-    .byte $B6                 ; 1892 lookup via $183A
-    .byte $03                 ; 1893 unclassified
-    .byte $81                 ; 1894 lookup via $183A
+    grammar_argument_depth $06 ; 1892 descriptor · pass-integer-array
+    .byte $03                 ; 1893 $1892 argument for a typed array
+    grammar_action $01        ; 1894 descriptor · pass-integer-array
     grammar_option $F7        ; 1895 lookup via $183A
-    .byte $B6                 ; 1896 lookup via $183A
-    .byte $04                 ; 1897 unclassified
-    .byte $81                 ; 1898 lookup via $183A
+    grammar_argument_depth $06 ; 1896 descriptor · pass-function
+    .byte $04                 ; 1897 $1896 argument for a typed procedure
+    grammar_action $01        ; 1898 descriptor · pass-function
     grammar_argument_depth $06 ; 1899 lookup via $183A
     .byte $02                 ; 189A lookup via $183A
     grammar_action $02        ; 189B lookup via $183A
@@ -375,19 +391,41 @@ read_algol_second_grammar:
     .byte $0E                 ; 189F lookup via $183A
     grammar_action $03        ; 18A0 lookup via $183A
     grammar_option $2C        ; 18A1 lookup via $183A
-    .byte $08                 ; 18A2 lookup via $183A
-    .byte $C6                 ; 18A3 unclassified
-    .byte $B2                 ; 18A4 lookup via $183A
-    .byte $0E                 ; 18A5 unclassified
-    .byte $84                 ; 18A6 lookup via $183A
+    grammar_call $08          ; 18A2 descriptor · value-list
+    .byte $C6                 ; 18A3 cursor $08:$C6 for another parameter name
+    grammar_argument_depth $02 ; 18A4 descriptor · value-list
+    .byte $0E                 ; 18A5 $18A4 argument for the type specification
+    grammar_action $04        ; 18A6 descriptor · value-list
     grammar_call $01          ; 18A7 lookup via $183A
     .byte $6B                 ; 18A8 lookup via $183A
     grammar_action $02        ; 18A9 lookup via $183A
-    .byte $B6, $06            ; 18AA lookup via $183A
-    .byte $08, $C6, $B2, $02, $A3, $DD, $AB, $02 ; 18AC lookup via $183A
-    .byte $BD, $83, $2C, $02, $BD, $84, $AD, $A5 ; 18B4 lookup via $183A
-    .byte $82, $09, $2B, $91, $15, $B2, $0C, $AC ; 18BC lookup via $183A
-    .byte $82                 ; 18C4 lookup via $183A
+    grammar_argument_depth $06 ; 18AA descriptor · pass-switch
+    .byte $06                 ; 18AB lookup via $183A
+    grammar_call $08          ; 18AC descriptor · pass-switch
+    .byte $C6                 ; 18AD lookup via $183A
+    grammar_argument_depth $02 ; 18AE descriptor · pass-switch
+    .byte $02                 ; 18AF lookup via $183A
+    grammar_depth $03         ; 18B0 descriptor · pass-switch
+    grammar_option $DD        ; 18B1 descriptor · pass-switch
+    grammar_depth $0B         ; 18B2 descriptor · pass-switch
+    grammar_call $02          ; 18B3 descriptor · pass-switch
+    .byte $BD                 ; 18B4 lookup via $183A
+    grammar_action $03        ; 18B5 descriptor · pass-switch
+    grammar_option $2C        ; 18B6 descriptor · pass-switch
+    grammar_call $02          ; 18B7 descriptor · pass-switch
+    .byte $BD                 ; 18B8 lookup via $183A
+    grammar_action $04        ; 18B9 descriptor · pass-switch
+    grammar_depth $0D         ; 18BA descriptor · pass-switch
+    grammar_depth $05         ; 18BB descriptor · pass-switch
+    grammar_action $02        ; 18BC descriptor · pass-switch
+    grammar_call $09          ; 18BD descriptor · pass-switch
+    .byte $2B                 ; 18BE lookup via $183A
+    grammar_argument $01      ; 18BF descriptor · pass-switch
+    .byte $15                 ; 18C0 lookup via $183A
+    grammar_argument_depth $02 ; 18C1 descriptor · pass-switch
+    .byte $0C                 ; 18C2 lookup via $183A
+    grammar_depth $0C         ; 18C3 descriptor · pass-switch
+    grammar_action $02        ; 18C4 descriptor · pass-switch
     grammar_depth $00         ; 18C5 lookup
     grammar_call $02          ; 18C6 lookup
     .byte $CA                 ; 18C7 lookup
@@ -539,9 +577,18 @@ read_algol_third_grammar:
     grammar_call $08          ; 1959 lookup via $192F
     .byte $C6                 ; 195A lookup via $192F
     grammar_option $5B        ; 195B lookup via $192F
-    .byte $88, $08, $B4       ; 195C lookup via $192F
-    .byte $B7, $06, $5B, $B5, $CA, $05, $00, $5D ; 195F lookup via $192F
-    .byte $81                 ; 1967 lookup via $192F
+    grammar_action $08        ; 195C descriptor · pass-switch
+    grammar_call $08          ; 195D descriptor · pass-switch
+    .byte $B4                 ; 195E lookup via $192F
+    grammar_argument_depth $07 ; 195F descriptor · pass-switch
+    .byte $06                 ; 1960 lookup via $192F
+    grammar_option $5B        ; 1961 descriptor · pass-switch
+    grammar_argument_depth $05 ; 1962 descriptor · pass-switch
+    .byte $CA                 ; 1963 lookup via $192F
+    grammar_call $05          ; 1964 descriptor · pass-switch
+    .byte $00                 ; 1965 lookup via $192F
+    grammar_option $5D        ; 1966 descriptor · pass-switch
+    grammar_action $01        ; 1967 descriptor · pass-switch
     grammar_call $09          ; 1968 lookup via $192F
     .byte $2B                 ; 1969 lookup via $192F
     grammar_argument_depth $02 ; 196A lookup via $192F
@@ -668,7 +715,13 @@ read_algol_third_grammar:
     .byte $64                 ; 19F1 lookup
     grammar_action $0C        ; 19F2 lookup
     grammar_action $01        ; 19F3 lookup
-    .byte $91, $04, $8B, $04, $2A, $8C, $82 ; 19F4 lookup via $192F
+    grammar_argument $01      ; 19F4 descriptor · pass-procedure
+    .byte $04                 ; 19F5 lookup via $192F
+    grammar_action $0B        ; 19F6 descriptor · pass-procedure
+    grammar_call $04          ; 19F7 descriptor · pass-procedure
+    .byte $2A                 ; 19F8 lookup via $192F
+    grammar_action $0C        ; 19F9 descriptor · pass-procedure
+    grammar_action $02        ; 19FA descriptor · pass-procedure
     grammar_option $E8        ; 19FB lookup via $192F
     grammar_action $01        ; 19FC descriptor · boolean-literal
     grammar_option $EA        ; 19FD lookup via $192F

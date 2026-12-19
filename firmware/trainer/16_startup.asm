@@ -233,7 +233,10 @@ read_translation_table_0:
     grammar_call $00          ; 16D1 lookup via $16C6
     .byte $F2                 ; 16D2 lookup via $16C6
     grammar_action $01        ; 16D3 lookup via $16C6
-    .byte $91, $00, $00, $E4  ; 16D4 unclassified
+    grammar_argument $01      ; 16D4 descriptor · real-function
+    .byte $00                 ; 16D5 $16D4 argument after REAL FUNCTION
+    grammar_call $00          ; 16D6 descriptor · real-function
+    .byte $E4                 ; 16D7 cursor $00:$E4 after typed heading
     .byte $08, $C6, $B2, $06, $B0, $00, $02, $07 ; 16D8 unclassified
     .byte $B1, $04, $3B, $82  ; 16E0 unclassified
     grammar_argument $01      ; 16E4 lookup

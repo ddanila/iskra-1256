@@ -150,7 +150,13 @@ select_arithmetic_page:
     CALL read_arithmetic_limit ; 00AC ПВ
     RET                       ; 00AE ВВ
 
-mask_a2_with_f8:
+; Contract · ACC zero, A2 in 0…99. Return the tens and units in A2.high and A2.low with ACC zero. Page, bank and all other bytes survive. Used by LN at $04D6 and by the E field at $1476.
+pack_exponent_digits:
+; For x = 8q + r the first store gives 16q + r. Treat the high
+; nibble as q. Subtract 2q, then correct a low digit below zero
+; by subtracting six for each decimal borrow. At x = 64, q = 8
+; and r = 0. The carry at $00B9 adds an extra correction. The
+; loop finishes with $64. The second test needs q ≥ 12 (x ≥ 96).
     ADD A2                    ; 00AF +А
     ANDI $F8                  ; 00B0 ∧
     ADD A2                    ; 00B2 +А
@@ -160,13 +166,13 @@ mask_a2_with_f8:
     ADD.H A2                  ; 00B7 +СА
     ADD.H A2                  ; 00B8 +СА
     BNW1 .subtract_twice_high_digit ; 00B9 УП0
-    ADD.H A2                  ; 00BB +СА ?
-    ADDK 4                    ; 00BC +К ?
-    BNW1 .subtract_six        ; 00BD УП0 ?
+    ADD.H A2                  ; 00BB +СА · minimum-log
+    ADDK 4                    ; 00BC +К · minimum-log
+    BNW1 .subtract_six        ; 00BD УП0 · minimum-log
     ADDI $FA                  ; 00BF +С ?
 
 .subtract_six:
-    ADDI $FA                  ; 00C1 +С ?
+    ADDI $FA                  ; 00C1 +С · minimum-log
 
 .subtract_twice_high_digit:
     SUB.H A2                  ; 00C3 −СА

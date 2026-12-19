@@ -515,14 +515,14 @@ exchange_console_parameter:
     .byte $80                 ; 1F65 unclassified
     .byte $31, $0C, $00, $3B, $80, $11, $FE, $3B ; 1F66 unclassified
 
-; Static call candidate. Bank selection and return path need a trace.
-copy_pointer_with_a4:
-    ADDI $A4                  ; 1F6E +С ?
-    BANK                      ; 1F70 УСП ?
-    CALL copy_pointer         ; 1F71 ПВ ?
-    ADD [$43]                 ; 1F73 +Я ?
-    ST A3                     ; 1F75 ↑А ?
-    RET                       ; 1F76 ВВ ?
+; Contract · From $2F8A select П9 and copy pointer ten to four. Load A3 from $43. The caller writes that many $A2 markers, starting at $00D4 in pass-label. Return at $1F76 with ACC zero.
+open_label_marker_span:
+    ADDI (10 << 4) | 4        ; 1F6E +С · label-scalar
+    BANK                      ; 1F70 УСП · label-scalar
+    CALL copy_pointer         ; 1F71 ПВ · label-scalar
+    ADD [expression_state]    ; 1F73 +Я · label-scalar
+    ST A3                     ; 1F75 ↑А · label-scalar
+    RET                       ; 1F76 ВВ · label-scalar
     grammar_action $07        ; 1F77 lookup
     grammar_call $08          ; 1F78 lookup
     .byte $C6                 ; 1F79 lookup
@@ -536,6 +536,7 @@ copy_pointer_with_a4:
     grammar_action $02        ; 1F81 lookup
 
 ; Observed from $2D26. See a-reference.
+; Entry · Select pointer twelve from five, increment $7E:$7F and fetch the addressed control byte. If selector_count.low is at least the control byte’s low nibble at the comma, dispatch via $1F99 to report the source position. Otherwise continue at $1F9A.
 prepare_pointer_pairs:
     ADDI $5C                  ; 1F82 +С
     BANK                      ; 1F84 УСП
@@ -550,7 +551,8 @@ prepare_pointer_pairs:
     ADD [selector_count]      ; 1F92 +Я
     SUB.L A5                  ; 1F94 −МА
     BNW1 advance_before_execution ; 1F95 УП0
-    .byte $30, $2E, $F5       ; 1F97 unclassified
+    DISPATCH $2E              ; 1F97 ПК · argument-comma
+    .byte lo(resume_enable_position_report) ; 1F99 dispatch offset from $1F97
 
 advance_before_execution:
     ADDI $43                  ; 1F9A +С
@@ -572,8 +574,8 @@ push_and_clear_workspace_mode:
     ST [workspace_mode]       ; 1FAC ↑Я
     RET                       ; 1FAE ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-normalize_digit_index:
+; Contract · From $091D scan backward in the digit group with A0. Return via $1FB3 if every tested pair is zero. Otherwise reload the cutoff from B2, then use $1FB8 to resume at $0920. A0, A2 and flags change.
+find_fraction_tail:
     CALL scan_for_nonzero     ; 1FAF ПВ
     BNW1 .adjust_digit_index  ; 1FB1 УП0
     RET                       ; 1FB3 ВВ

@@ -36,12 +36,31 @@
     .byte $36                 ; 1C31 unclassified
     .byte $81, $06, $36, $82, $92, $04, $85, $04 ; 1C32 lookup
     .byte $38, $A9, $86, $04, $5A, $81 ; 1C3A lookup
-    .byte $03, $FB, $82, $06, $55, $83, $2C, $B5 ; 1C40 lookup via $1CA3
+    .byte $03                 ; 1C40 lookup via $1CA3
+    .byte $FB                 ; 1C41 lookup via $1CA3
+    .byte $82                 ; 1C42 lookup via $1CA3
+    grammar_call $06          ; 1C43 descriptor · common-parameter
+    .byte $55                 ; 1C44 lookup via $1CA3
+    .byte $83                 ; 1C45 lookup via $1CA3
+    .byte $2C                 ; 1C46 lookup via $1CA3
+    .byte $B5                 ; 1C47 lookup via $1CA3
     .byte $95, $06, $55, $84, $85, $B7, $03, $3D ; 1C48 lookup via $1CA3
     .byte $06                 ; 1C50 lookup via $1CA3
     .byte $1B                 ; 1C51 unclassified
-    .byte $86, $AA, $82, $87, $08, $C6 ; 1C52 lookup via $1CA3
-    .byte $28, $88, $05, $DF, $81, $08, $C6, $B6 ; 1C58 lookup via $1CA3
+    .byte $86                 ; 1C52 lookup via $1CA3
+    .byte $AA                 ; 1C53 lookup via $1CA3
+    .byte $82                 ; 1C54 lookup via $1CA3
+    grammar_action $07        ; 1C55 descriptor · common-parameter
+    grammar_call $08          ; 1C56 descriptor · common-parameter
+    .byte $C6                 ; 1C57 lookup via $1CA3
+    grammar_option $28        ; 1C58 descriptor · common-parameter
+    grammar_action $08        ; 1C59 descriptor · common-parameter
+    grammar_call $05          ; 1C5A descriptor · common-parameter
+    .byte $DF                 ; 1C5B lookup via $1CA3
+    .byte $81                 ; 1C5C lookup via $1CA3
+    .byte $08                 ; 1C5D lookup via $1CA3
+    .byte $C6                 ; 1C5E lookup via $1CA3
+    .byte $B6                 ; 1C5F lookup via $1CA3
     .byte $02, $B2, $05, $07, $5A, $82 ; 1C60 lookup via $1CA3
     grammar_option $EC        ; 1C66 lookup
     .byte $06                 ; 1C67 lookup

@@ -19,8 +19,8 @@ check_workspace_before_decode:
     SUBK 1                    ; 3C07 −К
     BW2 route_operand_precedence ; 3C08 УП2
     CALL read_first_group_prefix ; 3C0A ПВ
-    CALL multiply_long_pair   ; 3C0C ПВ
-    CALL prepare_saved_execution_state ; 3C0E ПВ
+    CALL multiply_saved_pair  ; 3C0C ПВ
+    CALL restore_second_operand ; 3C0E ПВ
     CALL arithmetic_common    ; 3C10 ПВ
     JMP route_operand_precedence ; 3C12 БП
 

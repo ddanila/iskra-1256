@@ -28,6 +28,25 @@ READINGS = {
     "fortran-limit",
     "quoted-text",
     "quoted-prompt",
+    "argument-comma",
+    "argument-element",
+    "argument-missing",
+    "common-parameter",
+    "external-list",
+    "input-multidecl",
+    "label-scalar",
+    "odd-power",
+    "pass-boolean-array",
+    "pass-function",
+    "pass-integer-array",
+    "pass-procedure",
+    "pass-switch",
+    "real-function",
+    "two-arrays",
+    "value-array",
+    "value-array-formal",
+    "value-function",
+    "value-list",
 }
 EXTRA = {
     "a-control-0",
@@ -96,7 +115,9 @@ def deck(image):
             name = item["id"]
             if name in READINGS:
                 example = reading_cases.TRAINER[name]
-                src = [example["source"], example.get("keys", "<DISPLAY>")]
+                src = [example["source"]]
+                if not example.get("partial"):
+                    src.append(example.get("keys", "<DISPLAY>"))
                 yield name, src, item["contacts"], None
         for c, keys in fixed():
             if c.name in EXTRA:

@@ -395,12 +395,12 @@ write_character_across_banks:
     CALL route_character_to_device ; 2139 ПВ
     RET                       ; 213B ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
+; Contract · With ACC zero set editor_switch to one before reporting the position in pointer one. The shared exit sets pointer_flag and clears console_mode. Entered via $2EF5 on excess arguments.
 enable_position_report:
     ADDK 1                    ; 213C +К
     ST [editor_switch]        ; 213D ↑Я
 
-; Static call candidate. Bank selection and return path need a trace.
+; Contract · Switch to П10 for $0D7B, which prints the position and ERROR. Resume in П9 at $2142, set pointer_flag to one, clear console_mode and return with ACC zero.
 report_pointer_across_banks:
     BANK                      ; 213F УСП
     CALL report_pointer_position ; 2140 ПВ
@@ -888,7 +888,7 @@ check_before_state_change:
     ADD [interpreter_state]   ; 22F2 +Я
     XORI $01                  ; 22F4 ДС
     BW1 set_next_interpreter_state ; 22F6 УП1
-    CALL test_state_one       ; 22F8 ПВ
+    CALL initialize_workspace_scan ; 22F8 ПВ
 
 set_next_interpreter_state:
     ADDK 1                    ; 22FA +К

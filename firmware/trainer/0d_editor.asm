@@ -114,7 +114,7 @@ initialize_diagnostic:
     ST [editor_control]       ; 0D78 ↑Я
     RET                       ; 0D7A ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
+; Contract · From $2140 with ACC zero use pointer one low as the diagnostic byte BA. Save the high byte in editor_control, set A2 to one, then print ERROR through $0D84 and return across banks.
 report_pointer_position:
     ADD [pointer_1_low]       ; 0D7B +Я
     ST BA                     ; 0D7D ↑В

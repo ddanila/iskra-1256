@@ -49,6 +49,8 @@
 .equ true_token, $E8
 .equ invalid_boolean, $5F
 .equ integer_range_error, $44
+.equ underflow_error, $57
+.equ label_class, $07
 .equ entier_range_error, $58
 .equ expression_flag_a, $3A
 .equ workspace_byte, $3B

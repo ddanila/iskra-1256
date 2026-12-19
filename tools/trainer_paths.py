@@ -1,6 +1,7 @@
 """Checked reading stops for the trainer examples with published source."""
 
 from .reading_cases import TRAINER
+from .trainer_arguments import GROUPS, guide_arguments
 
 
 def guide_trainer(name, rows, visit, mark):
@@ -39,6 +40,9 @@ def guide_trainer(name, rows, visit, mark):
         if writes != list(enumerate(bytes.fromhex(packed), address)):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
+
+    if TRAINER[name]["group"] in GROUPS:
+        return guide_arguments(name, rows, mark, result)
 
     conversions = {
         "algol-indexed": (0x00F7, "15 00 00 80"),

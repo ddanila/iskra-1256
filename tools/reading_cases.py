@@ -100,8 +100,8 @@ def validate(run, output, path):
     if name in TRAINER:
         expected = "\r\n" + "\r\n".join(TRAINER[name]["output"])
         text = display(output).rstrip()
-        # The editor repositions its cursor with SOH, LF and tabs on this error.
-        if name == "missing-index":
+        # The editor repositions its cursor with SOH, LF and tabs on entry errors.
+        if TRAINER[name].get("partial"):
             expected += "\r\n<01>"
         if not text.endswith(expected):
             raise ValueError(f"{name} terminal changed: {text[-120:]!r}")

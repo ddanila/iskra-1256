@@ -2293,7 +2293,7 @@
       "Read the byte indexed by ACC on page four"
     ],
     "0476": [
-      "prepare_and_test_exponent",
+      "select_power_scale",
       "observed",
       "Select the digit block then mask B2 with $3E"
     ],
@@ -3363,7 +3363,7 @@
       "Restore pointer one, then copy A → 2 and B → 9."
     ],
     "30DB": [
-      "save_low_control_nibble",
+      "prepare_reference_span",
       "inferred",
       "Store the low four bits of BE at $43"
     ],

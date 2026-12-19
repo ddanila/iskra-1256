@@ -252,7 +252,7 @@ fetch_translation_character:
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
+; Contract · With ACC zero set A2 to one, then copy pointer one high to editor_control. Preserve BA for the low byte. ACC returns zero and the flags come from the ADD at $1117.
 mark_diagnostic_position:
     ADDK 1                    ; 1115 +К
     ST A2                     ; 1116 ↑А
@@ -686,8 +686,8 @@ repeat_spaces:
     ST BB                     ; 12E4 ↑В
     JMP select_space          ; 12E5 БП
 
-; Static call candidate. Bank selection and return path need a trace.
-repeat_dollar_sign:
+; Contract · ACC is the repeat count, including zero. Set BC to $24 and count BB down to zero, routing one currency sign through $12F0 per iteration. $12E4 skips the bias of four and emits spaces instead.
+repeat_currency_sign:
     ST BB                     ; 12E7 ↑В
     ADDK 4                    ; 12E8 +К
 
@@ -808,7 +808,7 @@ repeat_currency_marker:
     ADD A2                    ; 1357 +А
 
 emit_overflow_markers:
-    CALL repeat_dollar_sign   ; 1358 ПВ
+    CALL repeat_currency_sign ; 1358 ПВ
 
 ; observed · Return to the translator caller
 finish_translation_test:
@@ -1080,7 +1080,7 @@ test_mode_index:
     CALL gate_printer_character ; 1472 ПВ
     ADD A0                    ; 1474 +А
     ST A2                     ; 1475 ↑А
-    CALL mask_a2_with_f8      ; 1476 ПВ
+    CALL pack_exponent_digits ; 1476 ПВ
     ADD.H A2                  ; 1478 +СА
     ADDI $30                  ; 1479 +С
     CALL gate_printer_character ; 147B ПВ

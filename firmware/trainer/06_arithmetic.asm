@@ -119,9 +119,13 @@ test_a3_low:
     BW1 route_arithmetic_tail ; 066C УП1
     ADD A1                    ; 066E +А
     ADD A1                    ; 066F +А
+; After masking at $0669, A1 can be $00, $40, $80 or $C0.
+; $00 has already left at $066C. Doubling $80 or $C0 carries.
+; Only $40 can fall through to the underflow dispatch.
     BW2 route_exponent_adjustment ; 0670 УП2
-    DISPATCH $09              ; 0672 ПК ?
-    .byte $D7, $25            ; 0674 unclassified
+    DISPATCH $09              ; 0672 ПК · tiny-product
+    .byte lo(clear_underflow_result) ; 0674 dispatch offset from $0672
+    .byte $25                 ; 0675 unclassified
 
 mark_exponent_and_dispatch:
     ORI $40                   ; 0676 ∨
@@ -173,25 +177,28 @@ decimal_sequence:
 .retry_load_b3_into_a0:
     CALL divide_saved_digit_group ; 06A6 ПВ
     ST.H [A2]                 ; 06A8 ↑С(А)
-    CALL save_digit_offset_and_shift ; 06A9 ПВ
+    CALL save_quotient_digit_and_shift ; 06A9 ПВ
     SUB B2                    ; 06AB −В
     BW2 .calculate_digit_span ; 06AC УП2
 
 .begin_load_b3_into_a0:
     CALL divide_saved_digit_group ; 06AE ПВ
     ST.L [A2]                 ; 06B0 ↑М(А)
-    CALL save_digit_offset_and_shift ; 06B1 ПВ
+    CALL save_quotient_digit_and_shift ; 06B1 ПВ
     ADD A2                    ; 06B3 +А
     SUBK.ST 1                 ; 06B4 −К↑
+; The previous instruction decrements A2. A low-nibble borrow
+; exhausts the digit positions. In large-exp this leads to the
+; group clear before the eventual 0122 diagnostic.
     BNW1 .begin_digit_clear   ; 06B5 УП0
     SUB B2                    ; 06B7 −В
     BW2 .reduce_digit_bias    ; 06B8 УП2
     JMP .retry_load_b3_into_a0 ; 06BA БП
 
 .begin_digit_clear:
-    CALL select_first_digit_group ; 06BC ПВ ?
-    CALL fill_digit_group     ; 06BE ПВ ?
-    ADD B2                    ; 06C0 +В ?
+    CALL select_first_digit_group ; 06BC ПВ · large-exp
+    CALL fill_digit_group     ; 06BE ПВ · large-exp
+    ADD B2                    ; 06C0 +В · large-exp
 
 .reduce_digit_bias:
     SUBK 1                    ; 06C1 −К
@@ -347,8 +354,8 @@ add_decimal_digits:
     BW2 .add_next_group       ; 073B УП2
     RET                       ; 073D ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-save_digit_offset_and_shift:
+; Contract · With ACC zero save A0 in B3 and decrement B2. Shift the first eight pairs one digit toward $07. A0, A1 and both flags change. The last low digit is cleared at $0753.
+save_quotient_digit_and_shift:
     ADD A0                    ; 073E +А
     ST B3                     ; 073F ↑В
     ADD B2                    ; 0740 +В
@@ -420,7 +427,12 @@ select_digit_copy_source:
 compare_arithmetic_limit:
     SUB B4                    ; 076F −В
     BW2 route_arithmetic_result ; 0770 УП2
-    .byte $94, $2F, $F2       ; 0772 unclassified
+
+; With the negative sign path and A4.low = 2, the sum is $14.
+; The lookup at $041B then supplies $BE instead of $93.
+select_negative_limit:
+    ADD.L A4                  ; 0772 +МА · power-small
+    JMP read_limit_selector   ; 0773 БП · power-small
 
 ; observed · Save ACC in A2, then multiply by eight to obtain the group offset.
 scale_group_number:
@@ -493,17 +505,17 @@ decimal_loop:
     ADD B3                    ; 07A8 +В
     RET                       ; 07A9 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-remove_packed_decimal_bias:
-    SUB.H A1                  ; 07AA −СА ?
-    SUB.H A1                  ; 07AB −СА ?
-    SUB.H A1                  ; 07AC −СА ?
-    SUB.H A1                  ; 07AD −СА ?
-    SUB.H A1                  ; 07AE −СА ?
-    SUB.H A1                  ; 07AF −СА ?
-    ADD A1                    ; 07B0 +А ?
-    ST A1                     ; 07B1 ↑А ?
-    RET                       ; 07B2 ВВ ?
+; Contract · With ACC zero convert the packed byte in A1 to a binary count. Subtract its high nibble six times, so 16t + u becomes 10t + u. Only A1 and flags change. ST clears ACC before returning to $048B.
+unpack_scale_digits:
+    SUB.H A1                  ; 07AA −СА · power-index
+    SUB.H A1                  ; 07AB −СА · power-index
+    SUB.H A1                  ; 07AC −СА · power-index
+    SUB.H A1                  ; 07AD −СА · power-index
+    SUB.H A1                  ; 07AE −СА · power-index
+    SUB.H A1                  ; 07AF −СА · power-index
+    ADD A1                    ; 07B0 +А · power-index
+    ST A1                     ; 07B1 ↑А · power-index
+    RET                       ; 07B2 ВВ · power-index
 
 ; Contract · Start decimal subtraction at the saved offset in B3.
 divide_saved_digit_group:
@@ -581,7 +593,14 @@ set_bits_c0_in_b0:
 ; Dispatch $07D8 index $04
 return_decimal_result:
     RET                       ; 07F1 ВВ
-    .byte $B4, $04, $1B, $C5, $30, $02, $7D ; 07F2 unclassified
+
+; Entry · Add A4 to the low-digit contribution from $0772. Read ROM[$04:ACC] into B5 and join the shared A4.high clear.
+read_limit_selector:
+    ADD A4                    ; 07F2 +А · power-small
+    CALL lookup_arithmetic_byte ; 07F3 ПВ · power-small
+    ST B5                     ; 07F5 ↑В · power-small
+    DISPATCH $02              ; 07F6 ПК · power-small
+    .byte lo(clear_selector_high) ; 07F8 dispatch offset from $07F6
 
 route_arithmetic_result:
     DISPATCH $02              ; 07F9 ПК
@@ -928,7 +947,7 @@ route_conversion_mode:
     ADD.L A2                  ; 0918 +МА
     ADDI $08                  ; 0919 +С
     BW1 read_first_fraction_digit ; 091B УП1
-    CALL normalize_digit_index ; 091D ПВ
+    CALL find_fraction_tail   ; 091D ПВ
     SUB B9                    ; 091F −В
     CALL scan_packed_digits   ; 0920 ПВ
 
@@ -1084,8 +1103,20 @@ read_arithmetic_limit:
     SUB.H A2                  ; 09A5 −СА
     ST B1                     ; 09A6 ↑В
     RET                       ; 09A7 ВВ
-    .byte $93, $20, $04, $2D, $B0, $30, $07, $D6 ; 09A8 unclassified
-    .byte $23, $57, $31, $01, $4D, $3B ; 09B0 unclassified
+
+; Entry · After group clear, direct arithmetic (A3.low = 4) reports 0127. The internal product in EXP(1.0E−63) has mode zero and resumes via $07D6.
+finish_underflow:
+    ADD.L A3                  ; 09A8 +МА · tiny-product
+    XORI $04                  ; 09A9 ДС · tiny-product
+    BW1 report_underflow      ; 09AB УП1 · tiny-product
+    DISPATCH $07              ; 09AD ПК · tiny-exp
+    .byte lo(save_digit_mode) ; 09AF dispatch offset from $09AD
+
+report_underflow:
+    ADDI underflow_error      ; 09B0 +С · tiny-product
+    BANK                      ; 09B2 УСП · tiny-product
+    CALL report_diagnostic_across_banks ; 09B3 ПВ · tiny-product
+    RET                       ; 09B5 ВВ · tiny-product
 
 ; Contract · Space and exclamation mark have separate control paths from ordinary digits.
 check_space_or_exclamation:
@@ -1125,8 +1156,14 @@ check_mode_four:
 
 .done:
     RET                       ; 09D6 ВВ
-    .byte $00, $D1, $07, $25, $22, $40, $C2, $2F ; 09D7 unclassified
-    .byte $A8                 ; 09DF unclassified
+
+; Entry · The carry test at $0670 selects this dispatch when A1 = $40. Replace all eight packed pairs by zero, set B2 to $40 and keep the mode in A3.low.
+clear_underflow_result:
+    CALL select_first_digit_group ; 09D7 ПВ · tiny-product
+    CALL fill_digit_group     ; 09D9 ПВ · tiny-product
+    ORI $40                   ; 09DB ∨ · tiny-product
+    ST B2                     ; 09DD ↑В · tiny-product
+    JMP finish_underflow      ; 09DE БП · tiny-product
 
 ; Contract · Save the active exponent in A2 and restore page zero.
 save_active_exponent:

@@ -133,6 +133,9 @@ set_high_digit_three:
 set_high_digit_one:
     ADDK 1                    ; 022A +К
     ST.H [A0]                 ; 022B ↑С(А)
+
+; The $04FD dispatch reaches the same mode test with a leading 2.
+test_mode_after_digit:
     SUB.L A3                  ; 022C −МА
 
 finish_digit_group:
@@ -220,6 +223,9 @@ lookup_arithmetic_byte_with_a4:
     ADD A4                    ; 0279 +А
     CALL lookup_arithmetic_byte ; 027A ПВ
     ST B5                     ; 027C ↑В
+
+; The $07F6 dispatch also enters here, with B5 already loaded.
+clear_selector_high:
     ST.H A4                   ; 027D ↑СА
     JMP select_decimal_mode   ; 027E БП
 
@@ -333,15 +339,15 @@ select_exponent_path:
     DISPATCH $04              ; 02E4 ПК
     .byte lo(strip_exponent_sign) ; 02E6 dispatch offset from $02E4
     .byte lo(prepare_exponent_group) ; 02E7 dispatch offset
-    .byte lo(prepare_and_test_exponent) ; 02E8 dispatch offset
+    .byte lo(select_power_scale) ; 02E8 dispatch offset
     .byte lo(sum_b2_and_be)   ; 02E9 dispatch offset
     .byte lo(move_exponent_to_be) ; 02EA dispatch offset
     .byte lo(isolate_sign_from_be) ; 02EB dispatch offset
     .byte lo(mark_negative_exponent) ; 02EC dispatch offset from $02E4
     .byte lo(extract_sign_and_extend) ; 02ED dispatch offset
-    .byte $B8                 ; 02EE unclassified
+    .byte lo(clear_power_parity) ; 02EE dispatch offset from $02E4
     .byte lo(increment_arithmetic_counter) ; 02EF dispatch offset
-    .byte $C5                 ; 02F0 unclassified
+    .byte lo(seed_power_two)  ; 02F0 dispatch offset from $02E4
     .byte lo(check_exponent_range) ; 02F1 dispatch offset from $02E4
 route_arithmetic_diagnostic:
     SUB.L A3                  ; 02F2 −МА
@@ -634,9 +640,13 @@ route_decimal_result:
     .byte $C1                 ; 0403 lookup via $041B
     .byte $0B, $0B, $0B, $10  ; 0404 lookup
     .byte $49, $4A, $4C, $4D, $4F, $50, $4F, $50 ; 0408 lookup via $041B
-    .byte $93, $93            ; 0410 unclassified
+    .byte $93                 ; 0410 lookup via $041B · SH at −143 and 146
+    .byte $93                 ; 0411 lookup via $041B · CH at 146
     .byte $93                 ; 0412 lookup via $041B
-    .byte $C0, $BE, $93, $BF  ; 0413 unclassified
+    .byte $C0                 ; 0413 lookup via $041B · TH at 146
+    .byte $BE                 ; 0414 lookup via $041B · 0.5 raised to 210
+    .byte $93                 ; 0415 unclassified
+    .byte $BF                 ; 0416 lookup via $041B · TH at −143
     .byte $7D                 ; 0417 lookup via $041B
     .byte $7B, $D1, $D2       ; 0418 lookup via $041B
 
@@ -669,7 +679,7 @@ check_exponent_range:
     BNW1 strip_exponent_sign  ; 0433 УП0
     ADD B2                    ; 0435 +В
     ANDI $7F                  ; 0436 ∧
-    BNW1 unobserved_range_exit ; 0438 УП0
+    BNW1 route_arcsin_range_error ; 0438 УП0
 
 ; Observed from $02E4. See a-error-3.
 strip_exponent_sign:
@@ -681,7 +691,7 @@ strip_exponent_sign:
     ANDI $7F                  ; 0440 ∧
     ADDI $87                  ; 0442 +С
     ADDI $39                  ; 0444 +С
-    BW2 unobserved_exponent_exit ; 0446 УП2
+    BW2 route_small_argument_parity ; 0446 УП2
     DISPATCH $02              ; 0448 ПК
     .byte lo(adjust_digit_pointer) ; 044A dispatch offset from $0448
 
@@ -699,9 +709,10 @@ copy_digits_backward:
     BNW1 retreat_digit_source ; 0454 УП0
     RET                       ; 0456 ВВ
 
-; Branch destination only. No observed entry.
-unobserved_range_exit:
-    .byte $30, $02, $F2       ; 0457 unclassified
+; Entry · At $0438 a nonzero magnitude selects the diagnostic dispatch. See large-arcsin.
+route_arcsin_range_error:
+    DISPATCH $02              ; 0457 ПК · large-arcsin
+    .byte lo(route_arithmetic_diagnostic) ; 0459 dispatch offset from $0457
 
 ; Observed from $02E4. See a-double-cos-0.
 mark_negative_exponent:
@@ -729,8 +740,8 @@ prepare_exponent_group:
     ST B2                     ; 0473 ↑В
     JMP route_group_copy      ; 0474 БП
 
-; observed · Select the digit block then mask B2 with $3E
-prepare_and_test_exponent:
+; Contract · From $02E4 split the sign into B4. B2 bits 1…5 nonzero go to $04EA. Otherwise convert the leading one or two digits at $07 to a signed byte in BE, or take the limit path. A0 and A1 are scratch.
+select_power_scale:
     CALL select_first_digit_group ; 0476 ПВ
     CALL split_sign_and_mode  ; 0478 ПВ
     ADD B2                    ; 047A +В
@@ -738,19 +749,25 @@ prepare_and_test_exponent:
     BNW1 route_limit_check    ; 047D УП0
     SUB B2                    ; 047F −В
     BW1 .read_high_digit      ; 0480 УП1
-    ORI $9D                   ; 0482 ∨ ?
-    ADD [A0]                  ; 0484 +(А) ?
-    BW2 route_limit_check     ; 0485 УП2 ?
-    ADD [A0]                  ; 0487 +(А) ?
-    ST A1                     ; 0488 ↑А ?
-    CALL remove_packed_decimal_bias ; 0489 ПВ ?
-    ADD A1                    ; 048B +А ?
-    JMP .check_group_limit    ; 048C БП ?
+; A two-digit decimal order can use packed pairs through $62.
+; $9D + $62 leaves $FF, but $9D + $63 carries to the limit check.
+; Compare power-within and power-large. These are decimal scales,
+; not the source exponents 209 and 210.
+    ORI $9D                   ; 0482 ∨ · power-index
+    ADD [A0]                  ; 0484 +(А) · power-index
+    BW2 route_limit_check     ; 0485 УП2 · power-index
+    ADD [A0]                  ; 0487 +(А) · power-index
+    ST A1                     ; 0488 ↑А · power-index
+    CALL unpack_scale_digits  ; 0489 ПВ · power-index
+    ADD A1                    ; 048B +А · power-index
+    JMP .check_group_limit    ; 048C БП · power-index
 
 .read_high_digit:
     ADD.H [A0]                ; 048E +С(А)
 
 .check_group_limit:
+; With B4 zero the result is positive. A sign flag of $80 makes
+; zero minus B4 borrow. In that case write the negated scale.
     ST BE                     ; 048F ↑В
     SUB B4                    ; 0490 −В
     BW2 route_decimal_mode_bits ; 0491 УП2
@@ -785,7 +802,11 @@ extract_sign_and_extend:
     CALL start_copy_with_exponent ; 04B3 ПВ
     ST A6                     ; 04B5 ↑А
     JMP clear_arithmetic_sign ; 04B6 БП
-    .byte $25, $37, $2F, $ED  ; 04B8 unclassified
+
+; Entry · From slot $02EE, clear the parity counter at $37. Even-power then resumes decimal mode selection at $04ED.
+clear_power_parity:
+    ST [arithmetic_counter]   ; 04B8 ↑Я · even-power
+    JMP route_decimal_mode_bits ; 04BA БП · even-power
 
 increment_arithmetic_counter:
     ADD [arithmetic_counter]  ; 04BC +Я
@@ -796,7 +817,14 @@ clear_arithmetic_sign:
     ANDI magnitude_mask       ; 04C0 ∧
     ST B2                     ; 04C2 ↑В
     JMP route_group_copy      ; 04C3 БП
-    .byte $B5, $5D, $00, $CE, $6D, $2F, $FC ; 04C5 unclassified
+
+; Entry · From slot $02F0, advance A5 by two and write 2 in the high digit at $0F. The following dispatch shares the mode test after $022B.
+seed_power_two:
+    ADD A5                    ; 04C5 +А · odd-power
+    ADDK.ST 2                 ; 04C6 +К↑ · odd-power
+    CALL select_long_digit_group ; 04C7 ПВ · odd-power
+    ADDK 2                    ; 04C9 +К · odd-power
+    JMP write_power_two       ; 04CA БП · odd-power
 
 ; Dispatch $02E4 index $05
 isolate_sign_from_be:
@@ -810,13 +838,17 @@ isolate_sign_from_be:
 .mask_group_index:
     ADD BE                    ; 04D4 +В
     ST A2                     ; 04D5 ↑А
-    CALL mask_a2_with_f8      ; 04D6 ПВ
+; BE now holds the magnitude. Convert it to two decimal digits.
+; For 63 the pair is $63, so $04DB falls through to add one to
+; the sign and position byte in B3. A one-digit magnitude instead
+; moves the low digit to the high half before filling.
+    CALL pack_exponent_digits ; 04D6 ПВ
     CALL select_long_digit_group ; 04D8 ПВ
     SUB.H A2                  ; 04DA −СА
     BW2 .duplicate_digit      ; 04DB УП2
-    ADD B3                    ; 04DD +В ?
-    ADDK.ST 1                 ; 04DE +К↑ ?
-    JMP .fill_digit_group     ; 04DF БП ?
+    ADD B3                    ; 04DD +В · tiny-log
+    ADDK.ST 1                 ; 04DE +К↑ · tiny-log
+    JMP .fill_digit_group     ; 04DF БП · tiny-log
 
 .duplicate_digit:
     ADD.L A2                  ; 04E1 +МА
@@ -845,14 +877,19 @@ route_group_copy:
     DISPATCH $02              ; 04F3 ПК
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 04F5 dispatch offset
 
-; Branch destination only. No observed entry.
-unobserved_exponent_exit:
-    .byte $30, $05, $AD       ; 04F6 unclassified
+; Entry · In tiny-arcsin the last byte addition carries. Continue at the parity test on $37.
+route_small_argument_parity:
+    DISPATCH $05              ; 04F6 ПК · tiny-arcsin
+    .byte lo(test_counter_parity) ; 04F8 dispatch offset from $04F6
 
 return_to_decimal_lookup:
     DISPATCH $00              ; 04F9 ПК
     .byte lo(decimal_dispatch_decimal_lookup) ; 04FB dispatch offset
-    .byte $E8, $30, $02, $2C  ; 04FC unclassified
+
+write_power_two:
+    ST.H [A0]                 ; 04FC ↑С(А) · odd-power
+    DISPATCH $02              ; 04FD ПК · odd-power
+    .byte lo(test_mode_after_digit) ; 04FF dispatch offset from $04FD
 
 ; Focus · Math constants · Compare TABLE at $05E6 with П7 at $3DBB.
 .org $0500

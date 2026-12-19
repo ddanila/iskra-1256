@@ -886,7 +886,7 @@ compare_state_one:
     ADD [interpreter_state]   ; 26D9 +Я
     XORI $01                  ; 26DB ДС
     BW1 .save_interpreter_state ; 26DD УП1
-    CALL test_state_one       ; 26DF ПВ
+    CALL initialize_workspace_scan ; 26DF ПВ
 
 .save_interpreter_state:
     ST [interpreter_state]    ; 26E1 ↑Я
@@ -976,8 +976,8 @@ retreat_workspace_scan:
     CALL decrement_pointer    ; 2752 ПВ
     JMP classify_workspace_character ; 2754 БП
 
-; Static call candidate. Bank selection and return path need a trace.
-test_state_one:
+; Contract · With ACC zero a nonzero low state nibble saves pointer fourteen to nine and initializes pointer two to $0E00. Otherwise restore pointer two only when depth is nonzero. Copy two to one and scan using the workspace loop at $2798.
+initialize_workspace_scan:
     ADD [interpreter_state]   ; 2756 +Я
     SUBK 1                    ; 2758 −К
     BW1 .copy_workspace_pair  ; 2759 УП1
@@ -1023,7 +1023,7 @@ test_state_one:
 .repeat:
     ADDI $21                  ; 2798 +С
     CALL compare_pointer_order ; 279A ПВ
-    BW1 .load_bf_from_pointer_two ; 279C УП1
+    BW1 .read_scan_byte       ; 279C УП1
     ADD [$39]                 ; 279E +Я
     SUBK 1                    ; 27A0 −К
     BNW1 strip_sign_and_check_quote.mark_workspace ; 27A1 УП0
@@ -1031,32 +1031,32 @@ test_state_one:
     CALL copy_pointer         ; 27A5 ПВ
     RET                       ; 27A7 ВВ
 
-.load_bf_from_pointer_two:
+.read_scan_byte:
     CALL fetch_source_character ; 27A8 ПВ
     ADD [$39]                 ; 27AA +Я
     SUBK 1                    ; 27AC −К
-    BW1 .begin_increment_pair_6a ; 27AD УП1
+    BW1 .advance_scan         ; 27AD УП1
     ADD BF                    ; 27AF +В
     ST A0                     ; 27B0 ↑А
     ADD.H A0                  ; 27B1 +СА
     DISPATCH $27              ; 27B2 ПК
     .byte lo(rewind_before_execution) ; 27B4 dispatch offset from $27B2
     .byte $F6                 ; 27B5 unclassified
-    .byte lo(.begin_increment_pair_6a) ; 27B6 dispatch offset from $27B2
-    .byte lo(.begin_increment_pair_6a) ; 27B7 dispatch offset from $27B2
-    .byte lo(.begin_increment_pair_6a) ; 27B8 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27B6 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27B7 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27B8 dispatch offset from $27B2
     .byte $C7, $C7, $C7       ; 27B9 unclassified
     .byte lo(route_execution_byte) ; 27BC dispatch offset from $27B2
     .byte $C4                 ; 27BD unclassified
     .byte lo(strip_sign_and_check_quote) ; 27BE dispatch offset from $27B2
     .byte lo(strip_sign_and_check_quote) ; 27BF dispatch offset from $27B2
     .byte $E7                 ; 27C0 unclassified
-    .byte lo(.begin_increment_pair_6a) ; 27C1 dispatch offset from $27B2
-    .byte lo(.begin_increment_pair_6a) ; 27C2 dispatch offset from $27B2
-    .byte lo(.begin_increment_pair_6a) ; 27C3 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27C1 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27C2 dispatch offset from $27B2
+    .byte lo(.advance_scan)   ; 27C3 dispatch offset from $27B2
     .byte $23, $2C, $CF       ; 27C4 unclassified
 
-.begin_increment_pair_6a:
+.advance_scan:
     CALL advance_pointer_two  ; 27C7 ПВ
     CALL write_bf_at_pointer_nine ; 27C9 ПВ
     ADDI $79                  ; 27CB +С
@@ -1070,16 +1070,16 @@ strip_sign_and_check_quote:
     ST BF                     ; 27D4 ↑В
     ADD BF                    ; 27D5 +В
     XORI $22                  ; 27D6 ДС
-    BNW1 test_state_one.begin_increment_pair_6a ; 27D8 УП0
+    BNW1 initialize_workspace_scan.advance_scan ; 27D8 УП0
     CALL advance_pointer_two  ; 27DA ПВ
-    JMP test_state_one.repeat ; 27DC БП
+    JMP initialize_workspace_scan.repeat ; 27DC БП
 
 .mark_workspace:
     ADDK 1                    ; 27DE +К
     ST [$39]                  ; 27DF ↑Я
     ADDI (14 << 4) | 1        ; 27E1 +С
     CALL copy_pointer         ; 27E3 ПВ
-    JMP test_state_one.repeat               ; 27E5 БП
+    JMP initialize_workspace_scan.repeat ; 27E5 БП
     .byte $8F, $23, $50, $08, $30, $23, $20, $00 ; 27E7 unclassified
     .byte $38, $8F, $09, $7D, $CF, $2F, $C9 ; 27EF unclassified
 

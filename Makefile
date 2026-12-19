@@ -626,10 +626,20 @@ firmware-audit-report: firmware-audit-verify
 
 .PHONY: firmware-reader reader-test
 firmware-reader: override RESTORED = 1
-firmware-reader: firmware-expanded firmware-listings firmware-audit-report reader-test
+firmware-reader: firmware-expanded firmware-listings firmware-audit-report reader-test build/functional/trainer-digits
+	build/functional/trainer-digits build/trainer/rom.bin
 	node tools/build-reader.mjs
 	node tools/check-decisions.mjs
 
 reader-test:
 	node --test tools/reader.test.mjs
 test: reader-test
+
+# Directed register experiments stay separate from firmware-audit sessions.
+build/functional/trainer-digits: cosim/trainer_digits.c $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p build/functional
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+.PHONY: trainer-digits
+trainer-digits: trainer build/functional/trainer-digits
+	build/functional/trainer-digits build/trainer/rom.bin

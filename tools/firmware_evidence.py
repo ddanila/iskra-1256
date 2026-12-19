@@ -317,7 +317,7 @@ RAW_SITES = {
         "Media and operator workspace overlays": "3626 3633 3644 3696 36A2 36D3 36DE 36EB 3713 3870 3873 3894 38A2 38B6 38C3 38F3 3A23 3F5C 3F9E 3FD8 3FF2",
     },
     "trainer": {
-        "Console or translation state without a confirmed owner": "1160 133B 1F73",
+        "Console or translation state without a confirmed owner": "1160 133B",
         "First RAM byte of the RECORD block, independent of workspace ownership": "152B",
         "Unexecuted workspace path": "2781 279E 27AA 27DF",
         "Runtime scratch with no stable role across calls": "29AB 29B4 2BF5 2EA9 31BD 3C91",

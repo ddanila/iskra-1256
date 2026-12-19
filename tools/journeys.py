@@ -10,6 +10,7 @@ from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
 from .firmware_trace import IMAGES, OUT, run, tests
 from .trainer_paths import guide_trainer
+from .reading_cases import CONVERSIONS
 
 # Each instruction records pc, successor, event kind, packed state before/after
 # and stack slots before/after. The suffix holds a table read or peripheral
@@ -411,7 +412,7 @@ def guide(name, rows, keys, trainer):
             )
     if trainer:
         guide_trainer(name, rows, visit, mark)
-    if name.startswith("integer-") or name == "floor-limit":
+    if name in CONVERSIONS:
         if name.startswith("integer-"):
             visit(0x3FA3, "Assignment", "BANK selects $0878. Two increments give mode two.")
         else:

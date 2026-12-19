@@ -348,5 +348,548 @@
       " X[65]=2.00000000000",
       "!0017 STOP"
     ]
+  },
+  "pass-array": {
+    "group": "Procedure arguments",
+    "title": "Read X through ARRAY T",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2];PROCEDURE P(T);ARRAY T;A:=T[1];\nX[1]:=3;P(X);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-integer-array": {
+    "group": "Procedure arguments",
+    "title": "Read Y through INTEGER ARRAY T",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY Y[1:2];PROCEDURE P(T);INTEGER ARRAY T;A:=T[1];\nY[1]:=2;P(Y);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-boolean-array": {
+    "group": "Procedure arguments",
+    "title": "Branch on a Boolean array element",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY C[1:2];PROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[1] THEN 1 ELSE 0;\nC[1]:=TRUE;P(C);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-procedure": {
+    "group": "Procedure arguments",
+    "title": "Pass Q and call T(1)",
+    "source": "BEGIN\nREAL A;PROCEDURE Q(U);REAL U;A:=U*3;PROCEDURE P(T);PROCEDURE T;T(1);\nP(Q);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-function": {
+    "group": "Procedure arguments",
+    "title": "Pass F and evaluate T(1)",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F(U);REAL U;F:=2*U;PROCEDURE P(T);REAL PROCEDURE T;A:=T(1);\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "argument-none": {
+    "group": "Procedure arguments",
+    "title": "Call a procedure without arguments",
+    "source": "BEGIN\nREAL A;PROCEDURE Q;A:=2;PROCEDURE P(T);PROCEDURE T;T;\nP(Q);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "argument-missing": {
+    "group": "Procedure arguments",
+    "title": "Extra argument to Q · 0063",
+    "source": "BEGIN\nREAL A;PROCEDURE Q;A:=2;PROCEDURE P(T);PROCEDURE T;T(1);\nP(Q);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0063 ERROR  T",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "value-integer": {
+    "group": "Procedure arguments",
+    "title": "VALUE INTEGER T with 2.5",
+    "source": "BEGIN\nREAL A;REAL R;PROCEDURE P(T);VALUE T;INTEGER T;A:=T+1;\nR:=2.5;P(R);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.50000",
+      "!0017 STOP"
+    ]
+  },
+  "value-list": {
+    "group": "Procedure arguments",
+    "title": "VALUE T,U,V · three arguments",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T,U,V);VALUE T,U,V;REAL T;INTEGER U,V;A:=T+U+V;\nP(2,3,4);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=9.00000",
+      "!0017 STOP"
+    ]
+  },
+  "integer-result": {
+    "group": "Procedure arguments",
+    "title": "Return 2.5 from an INTEGER procedure",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=2.5;A:=P(R);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.50000",
+      "!0017 STOP"
+    ]
+  },
+  "parameter-limit": {
+    "group": "Procedure arguments",
+    "title": "D-RUN · pass 1000.0 by value",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);VALUE T;INTEGER T;A:=T+1;\nP(1000.0);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-label": {
+    "group": "Names and jumps",
+    "title": "GO TO a formal LABEL",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);LABEL T;GO TO T;\nA:=1;P(L);L:A:=A+1;M:A:=A+2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pass-switch": {
+    "group": "Names and jumps",
+    "title": "GO TO a formal SWITCH",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;PROCEDURE P(T);SWITCH T;GO TO T[1];\nA:=1;P(S);L:A:=A+1;M:A:=A+2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-first": {
+    "group": "Names and jumps",
+    "title": "Select the first label",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[1];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switch-negative": {
+    "group": "Names and jumps",
+    "title": "Negative switch index · 0103",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[-1];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switch-zero": {
+    "group": "Names and jumps",
+    "title": "Zero switch index · 0103",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[0];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "input-multidecl": {
+    "group": "Names and jumps",
+    "title": "X and Y share one shape",
+    "source": "BEGIN\nARRAY X,Y[1:2];X[1]:=1;X[2]:=2;ВЫВОД(X)\nEND",
+    "output": [
+      " X=1.00000 2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "two-arrays": {
+    "group": "Names and jumps",
+    "title": "Two array declarations",
+    "source": "BEGIN\nARRAY X[1:2],Y[1:2];X[1]:=3;Y[1]:=X[1]+1;ВЫВОД(Y[1])\nEND",
+    "output": [
+      " Y[1]=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "argument-array": {
+    "group": "Argument errors",
+    "title": "Pass an array instead of a scalar · 0060",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY Y[1:2];PROCEDURE P(T);REAL T;A:=T+1;\nY[1]:=2;P(Y)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "value-array": {
+    "group": "Argument errors",
+    "title": "Pass an array by value · 0060",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY Y[1:2];PROCEDURE P(T);VALUE T;REAL T;A:=T+1;\nY[1]:=2;P(Y)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "value-function": {
+    "group": "Argument errors",
+    "title": "Pass a function by value · 0060",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F(U);REAL U;F:=2*U;PROCEDURE P(T);VALUE T;REAL T;A:=T+1;\nP(F)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "argument-forward": {
+    "group": "Argument errors",
+    "title": "Unresolved L at the call · 0050",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL T;A:=T+1;\nA:=1;P(L)",
+    "partial": true,
+    "output": [
+      "!0050 ERROR  L"
+    ]
+  },
+  "argument-element": {
+    "group": "Argument errors",
+    "title": "Pass a subscripted element · 0073",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY Y[1:2];PROCEDURE P(T);REAL T;A:=T+1;\nY[1]:=2;P(Y[1])",
+    "partial": true,
+    "output": [
+      "!0073 ERROR  T"
+    ]
+  },
+  "value-boolean": {
+    "group": "Argument errors",
+    "title": "Boolean element for REAL T · 0061",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY C[1:2];PROCEDURE P(T);VALUE T;REAL T;A:=T+1;\nC[1]:=TRUE;P(C[1])",
+    "partial": true,
+    "output": [
+      "!0061 ERROR  T"
+    ]
+  },
+  "argument-sine": {
+    "group": "Argument errors",
+    "title": "SIN as a scalar argument · 0060",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL T;A:=T+1;\nP(SIN)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "argument-self": {
+    "group": "Argument errors",
+    "title": "Pass P to itself · 2301",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);INTEGER T;A:=T+1;\nP(P)",
+    "partial": true,
+    "output": [
+      "!2301 ERROR  P"
+    ]
+  },
+  "value-array-formal": {
+    "group": "Argument errors",
+    "title": "Declare ARRAY T by value · 0056",
+    "source": "BEGIN\nREAL A;REAL R;PROCEDURE P(T);VALUE T;ARRAY T;",
+    "partial": true,
+    "output": [
+      "!0056 ERROR  T"
+    ]
+  },
+  "label-scalar": {
+    "group": "Argument errors",
+    "title": "Pass a number for LABEL T · 0060",
+    "source": "BEGIN\nREAL A;REAL R;PROCEDURE P(T);LABEL T;GO TO T;\nR:=2.5;P(R)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  T"
+    ]
+  },
+  "argument-comma": {
+    "group": "Argument errors",
+    "title": "Too many arguments · 2275",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2];PROCEDURE P(T);ARRAY T;A:=1;\nX[1]:=3;P(X,",
+    "partial": true,
+    "output": [
+      "!2275 ERROR  T"
+    ]
+  },
+  "value-unknown": {
+    "group": "Argument errors",
+    "title": "VALUE names an unknown U · 0051",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);VALUE U;",
+    "partial": true,
+    "output": [
+      "!0051 ERROR  U"
+    ]
+  },
+  "formal-repeated": {
+    "group": "Argument errors",
+    "title": "Repeat T in the heading · 0053",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T,T)",
+    "partial": true,
+    "output": [
+      "!0053 ERROR  T"
+    ]
+  },
+  "nested-forward": {
+    "group": "Argument errors",
+    "title": "Forward U to a nested call · 0060",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F(U);REAL U;F:=2*U;PROCEDURE P(T);REAL T;A:=T+1;PROCEDURE R(U);REAL U;P(U);\nR(F)",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  U"
+    ]
+  },
+  "array-parameter": {
+    "group": "FORTRAN program units",
+    "title": "Pass X to a function expecting T(2)",
+    "source": "PROGRAM\nDIMENSION X(2)\nX(1)=1.0\nA=P(X)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nDIMENSION T(2)\nP=T(1)\nRETURN\nEND$",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "short-argument": {
+    "group": "FORTRAN program units",
+    "title": "Pass X(1) where T needs two elements · 0100",
+    "source": "PROGRAM\nDIMENSION X(1)\nX(1)=1.0\nA=P(X)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nDIMENSION T(2)\nP=T(1)\nRETURN\nEND$",
+    "output": [
+      "!0100 ERROR  ",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "array-constant": {
+    "group": "FORTRAN program units",
+    "title": "Scalar constant for an array · 0073",
+    "source": "PROGRAM\nA=P(1.0)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nDIMENSION T(2)\nP=T(1)\nRETURN\nEND$",
+    "output": [
+      "!0073 ERROR  T",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "external-array": {
+    "group": "FORTRAN program units",
+    "title": "EXTERNAL T for array X · 0052",
+    "source": "PROGRAM\nDIMENSION X(2)\nX(1)=1.0\nA=P(X)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nEXTERNAL T\n",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  T"
+    ]
+  },
+  "external-scalar": {
+    "group": "FORTRAN program units",
+    "title": "Use external F as a scalar · 0074",
+    "source": "PROGRAM\nEXTERNAL F\nA=P(F)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nP=T\nRETURN\nEND$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  F"
+    ]
+  },
+  "external-list": {
+    "group": "FORTRAN program units",
+    "title": "Two EXTERNAL names · 0052",
+    "source": "PROGRAM\nEXTERNAL P,F\nA=P(F)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nEXTERNAL T\n",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  T"
+    ]
+  },
+  "common-parameter": {
+    "group": "FORTRAN program units",
+    "title": "COMMON names a formal · 0055",
+    "source": "PROGRAM\nDIMENSION X(2)\nX(1)=1.0\nA=P(X)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nCOMMON T(",
+    "partial": true,
+    "output": [
+      "!0055 ERROR  T"
+    ]
+  },
+  "real-function": {
+    "group": "FORTRAN program units",
+    "title": "Typed function heading · 0360",
+    "source": "PROGRAM\nEXTERNAL F\nA=X(1.,2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL FUNCTION",
+    "partial": true,
+    "output": [
+      "!0360 ERROR   FUNCTION "
+    ]
+  },
+  "bad-constant": {
+    "group": "FORTRAN program units",
+    "title": "Missing exponent digits in source · 2515",
+    "source": "PROGRAM\nA=1.2E+\n",
+    "partial": true,
+    "output": [
+      "!2515 ERROR  "
+    ]
+  },
+  "tiny-product": {
+    "group": "Precision limits",
+    "title": "Below the exponent range · 0127",
+    "source": "BEGIN\nREAL A;\nA:=0.1*(1.0E-64);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0127 ERROR"
+    ]
+  },
+  "tiny-exp": {
+    "group": "Precision limits",
+    "title": "EXP(1.0E−63)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(1.0E-63);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "tiny-log": {
+    "group": "Precision limits",
+    "title": "LN(1.0E−63)",
+    "source": "BEGIN\nREAL A;\nA:=LN(1.0E-63);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-145.063",
+      "!0017 STOP"
+    ]
+  },
+  "minimum-log": {
+    "group": "Precision limits",
+    "title": "LN(1.0E−64)",
+    "source": "BEGIN\nREAL A;\nA:=LN(1.0E-64);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-147.365",
+      "!0017 STOP"
+    ]
+  },
+  "large-exp": {
+    "group": "Precision limits",
+    "title": "EXP(1.0E63) · 0122",
+    "source": "BEGIN\nREAL A;\nA:=EXP(1.0E63);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0122 ERROR"
+    ]
+  },
+  "large-arcsin": {
+    "group": "Precision limits",
+    "title": "ARCSIN(1.0E63) · 0125",
+    "source": "BEGIN\nREAL A;\nA:=ARCSIN(1.0E63);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0125 ERROR"
+    ]
+  },
+  "tiny-arcsin": {
+    "group": "Precision limits",
+    "title": "ARCSIN(1.0E−32)",
+    "source": "BEGIN\nREAL A;\nA:=ARCSIN(1.0E-32);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.100000E-31",
+      "!0017 STOP"
+    ]
+  },
+  "overflow-sum": {
+    "group": "Precision limits",
+    "title": "Add across the exponent limit · 0114",
+    "source": "BEGIN\nREAL A;\nA:=9.0E63+(1.0E63);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "odd-power": {
+    "group": "Powers and hyperbolic functions",
+    "title": "(−1.0) ** 9",
+    "source": "BEGIN\nREAL A;\nA:=(-1.0)**(9);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "even-power": {
+    "group": "Powers and hyperbolic functions",
+    "title": "(−1.0) ** 10",
+    "source": "BEGIN\nREAL A;\nA:=(-1.0)**(10);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "power-index": {
+    "group": "Powers and hyperbolic functions",
+    "title": "0.5 ** 31",
+    "source": "BEGIN\nREAL A;\nA:=(0.5)**(31);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.465660E-09",
+      "!0017 STOP"
+    ]
+  },
+  "power-within": {
+    "group": "Powers and hyperbolic functions",
+    "title": "2.0 ** 209",
+    "source": "BEGIN\nREAL A;\nA:=(2.0)**(209);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=822750E+57",
+      "!0017 STOP"
+    ]
+  },
+  "power-large": {
+    "group": "Powers and hyperbolic functions",
+    "title": "2.0 ** 210 · 0116",
+    "source": "BEGIN\nREAL A;\nA:=(2.0)**(210);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0116 ERROR"
+    ]
+  },
+  "power-small": {
+    "group": "Powers and hyperbolic functions",
+    "title": "0.5 ** 210",
+    "source": "BEGIN\nREAL A;\nA:=(0.5)**(210);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "negative-sh": {
+    "group": "Powers and hyperbolic functions",
+    "title": "SH(−143) · 0124",
+    "source": "BEGIN\nREAL A;\nA:=SH(-143);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0124 ERROR"
+    ]
+  },
+  "negative-ch": {
+    "group": "Powers and hyperbolic functions",
+    "title": "CH(−143) · 0124",
+    "source": "BEGIN\nREAL A;\nA:=CH(-143);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0124 ERROR"
+    ]
+  },
+  "negative-th": {
+    "group": "Powers and hyperbolic functions",
+    "title": "TH(−143)",
+    "source": "BEGIN\nREAL A;\nA:=TH(-143);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "positive-sh": {
+    "group": "Powers and hyperbolic functions",
+    "title": "SH(146) · 0124",
+    "source": "BEGIN\nREAL A;\nA:=SH(146);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0124 ERROR"
+    ]
+  },
+  "positive-ch": {
+    "group": "Powers and hyperbolic functions",
+    "title": "CH(146) · 0124",
+    "source": "BEGIN\nREAL A;\nA:=CH(146);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0124 ERROR"
+    ]
+  },
+  "positive-th": {
+    "group": "Powers and hyperbolic functions",
+    "title": "TH(146)",
+    "source": "BEGIN\nREAL A;\nA:=TH(146);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
   }
 }
