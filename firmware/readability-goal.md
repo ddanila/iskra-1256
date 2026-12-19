@@ -72,7 +72,10 @@ without a step recording.
 The [bounded recordings](trainer-tags.md#how-to-verify-the-boundary)
 are checked separately. Require a source instruction even if the only
 retirement is in a bounded trace. At $3501 that means retaining both
-the CALL operand and the PAGE entry. Count only completed sessions in
+the CALL operand and the PAGE entry. Follow [the shared CALL at
+$38B4](trainer-position.md#the-instruction-between-two-instructions)
+through the stores at $2924…$2929. Check the last retirement separately
+from the next fetch. Count only completed sessions in
 the coverage percentages. Compare [the keyboard maps](keyboard.md)
 before attributing an unused offset to a physical switch.
 
@@ -149,7 +152,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/da4ffe4/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/c0b2802/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 
