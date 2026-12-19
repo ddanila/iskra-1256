@@ -584,7 +584,7 @@ translation_save_work_position:
     CALL test_a3_high         ; 2BE3 ПВ
     RET                       ; 2BE5 ВВ
 
-; observed · Write on page one and decrement A1
+; Contract · With ACC zero select the other bank and store A5 at $0100 + A1 via $0A00. Decrement A1 modulo 256. Return ACC zero, W2 clear on wrap. In quote-limit $04D6 and $04E2 write the arrow through this entry.
 write_editor_byte_and_step:
     BANK                      ; 2BE6 УСП
     CALL write_editor_byte    ; 2BE7 ПВ
@@ -846,8 +846,10 @@ copy_quoted_characters:
     ADD quoted_character      ; 2C95 +А
     XORI '"'                  ; 2C96 ДС
     BW1 finish_quoted_text    ; 2C98 УП1
-; Only accepted editor characters can supply a closing quote. If the
-; editor suppressed it, reads continue into earlier buffer contents.
+; In quote-limit the editor suppressed the closing quote. The read
+; at $01EF finds the appended '='. The source at $01F5 starts 21
+; bytes above the destination at $01E0. Both retreat by one, so
+; the 22nd read repeats the first write. See firmware/capacity.md.
     CALL compare_cursor_and_destination ; 2C9A ПВ
     ADD cursor_page           ; 2C9C +В
     PAGE                      ; 2C9D УСМ

@@ -59,6 +59,36 @@ def guide(name, rows, mark):
     size = 180 if name == "quote-limit" else len(WORDS[name])
     if len(writes) != size or any(r[-4] != 0x1E0 - i for i, r in enumerate(writes)):
         raise ValueError(f"{name} wrong descending string span")
+    if name == "quote-limit":
+        # 21 bytes from the first source at $01F5 down to $01E1. The next
+        # source is $01E0, which already holds the first character.
+        period = b"TO\xfeTAM=>A01\x1f      \x09\x1f "
+        if any(r[-1] != period[i % len(period)] for i, r in enumerate(writes)):
+            raise ValueError(f"{name} wrong overlap contents")
+        stop(
+            0x0376,
+            "Expand the assignment arrow",
+            "The editor reads $3D from $0302 after refusing the last two characters.",
+            slot=(0x302, 61),
+        )
+        stop(
+            0x0A03,
+            "Append the equals sign",
+            "B2 is zero here. The other writer can still use $01EF.",
+            write=(0x1EF, 61),
+        )
+        stop(
+            0x0A03,
+            "Finish the arrow",
+            "Write $3E in the next lower cell. A01 and $1F follow.",
+            write=(0x1EE, 62),
+        )
+        stop(
+            0x0A07,
+            "First source byte",
+            "The first letter is at $01F5, 21 bytes above the destination.",
+            read=(0x1F5, 84),
+        )
     stop(
         0x2C9F,
         "First letter",
@@ -78,6 +108,18 @@ def guide(name, rows, mark):
         "Beyond the word",
         "After six letters the reader copies $3D. The closing quote never reached the buffer.",
         write=(0x1DA, 61),
+    )
+    stop(
+        0x0A07,
+        "Read the first write",
+        "Both cursors descend. On the 22nd read the source is $01E0, where the copy began.",
+        read=(0x1E0, 84),
+    )
+    stop(
+        0x2C9F,
+        "Repeat every 21 bytes",
+        "Copy $54 again, now to $01CB. The 21-byte sequence contains no quote.",
+        write=(0x1CB, 84),
     )
     stop(
         0x2A0D,

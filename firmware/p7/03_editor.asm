@@ -71,8 +71,8 @@ key_controls:
 
 ; Read one character of a keyboard expansion. ПЕЧАТЬ uses offsets $66–$6B.
 ; Input    expansion_offset (B4), ACC zero
-; Output   A5 receives ROM[$0300 + B4]. The caller decrements B5 at $04AF.
-; Contract · ACC zero and B4 offset → A5 receives the next expansion byte. $04AF then decrements B5.
+; Output   A5 receives ROM[$0300 + B4]. The caller decrements B5 at $047B.
+; Contract · With ACC zero and B4 indexing the expansion pool, return the character in A5 and zero ACC. B4 and B5 stay intact until the caller resumes at $04B1. In quote-limit the two reads at offsets 2 and 3 supply the assignment arrow.
 read_key_expansion_char:
     ADD expansion_offset      ; 0375 +В
     TABLE                     ; 0376 ТАБ
@@ -303,14 +303,14 @@ read_prior_digit_index:
 return_digit_index:
     RET                       ; 0442 ВВ
 
-; observed · B4 indexes the page-four directory. A5 receives the offset and extra-character flag.
+; Contract · With ACC zero and B4 indexing the page-four directory, load A5 from ROM[$0400 + B4]. Bit seven adds one character to the base length at $04A9. The low seven bits are the start offset in the $0300 pool. Return zero ACC, leaving both B4 and B5 intact.
 read_expansion_descriptor:
     ADD expansion_offset      ; 0443 +В
     TABLE                     ; 0444 ТАБ
     ST key_character          ; 0445 ↑А
     RET                       ; 0446 ВВ
 
-; observed · Advance B4 to the next character and continue at $04AF.
+; Contract · ACC zero. Advance the expansion offset B4 modulo 256. Tail-call $04AF for the next byte in A5. The count B5 excludes that byte on return. Both the prompt at $0C33 and the editor at $04DF enter here.
 next_key_expansion_char:
     ADD expansion_offset      ; 0447 +В
     ADDK.ST 1                 ; 0448 +К↑
@@ -357,7 +357,7 @@ translate_key_index:
     ADDI $80                  ; 0476 +С
     BW2 classify_expansion_length ; 0478 УП2
 
-; observed · Decrement B5 after producing one editor character.
+; Contract · ACC zero. Consume the character in A5 by decrementing B5 modulo 256. Return with zero ACC and W2 set unless the count wrapped. Callers test B5 again before requesting another character.
 consume_key_character:
     ADD chars_left            ; 047A +В
     SUBK.ST 1                 ; 047B −К↑
@@ -415,7 +415,7 @@ unpack_expansion_offset:
     ANDI magnitude_mask       ; 04AC ∧
     ST expansion_offset       ; 04AE ↑В
 
-; observed · Read a character into A5 and decrement the remaining length in B5.
+; Contract · With ACC zero, read the character at expansion offset B4 via $0375. Jump to $047A to reduce B5 by one. Return the character in A5 with B4 unchanged. See quote-limit for both bytes of the assignment arrow.
 consume_next_key_character:
     CALL read_key_expansion_char ; 04AF ПВ
     JMP consume_key_character ; 04B1 БП
@@ -453,7 +453,9 @@ process_editor_byte:
     ST A5                     ; 04CE ↑А
     CALL classify_editor_byte ; 04CF ПВ
 
-; observed · Compare the B2 bound with A1 before writing a character
+; The prompt stopped accepting keys at A1 = $EF in quote-limit.
+; This writer has a different bound, B2 = 0. It appends =>A01 and $1F.
+; Contract · ACC zero. Compare B2 with descending A1 before and after the first page-one store. While B5 is nonzero, expand the next character into A5, store it and retreat A1. Write $31 = 0 on exhaustion or 1 at the bound. B4 advances through the expansion. ACC returns zero.
 check_editor_space:
     ADD B2                    ; 04D1 +В
     SUB A1                    ; 04D2 −А
@@ -472,6 +474,8 @@ check_editor_space:
     CALL write_editor_byte_and_step ; 04E2 ПВ
     ADD B2                    ; 04E4 +В
     SUB A1                    ; 04E5 −А
+; After a continuation byte, only an exact match borrows here.
+; This differs from the initial unsigned comparison at $04D3.
     SUBK 1                    ; 04E6 −К
     BW2 .check_remaining_keys ; 04E7 УП2
 
