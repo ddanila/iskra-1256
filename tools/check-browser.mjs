@@ -1,5 +1,6 @@
 // Compare every browser example at each input wait with the native terminal.
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
@@ -10,19 +11,23 @@ cpu._initialize();
 const native = fileURLToPath(new URL('../build/bosgi/reference', import.meta.url));
 const inputs = [], outputs = [];
 let comparisons = 0;
-function compare() {
-  const output = execFileSync(native, {input: Buffer.concat(inputs), maxBuffer: 2**21});
-  assert.ok(output.equals(Buffer.concat(outputs)), 'native/Wasm raster at frame ' + comparisons);
+const render = promisify(execFile);
+async function compare() {
+  // Drain raster output while feeding the next screen. Either pipe can fill.
+  const result = render(native, {encoding: 'buffer', maxBuffer: 2**21});
+  result.child.stdin.end(Buffer.concat(inputs));
+  const { stdout } = await result;
+  assert.ok(stdout.equals(Buffer.concat(outputs)), 'native/Wasm raster at frame ' + comparisons);
   inputs.length = outputs.length = 0;
 }
-function raster(cursor) {
+async function raster(cursor) {
   const w = cpu.width();
   const cells = new Uint8Array(cpu.memory.buffer, cpu.cells(), 1024);
   inputs.push(Buffer.from([w, cpu.x(), cpu.y(), cursor]), Buffer.from(cells));
   const offset = cpu.raster(cursor);
   outputs.push(Buffer.from(new Uint8Array(cpu.memory.buffer, offset, w*cpu.height()*12)));
   ++comparisons;
-  if (outputs.length === 96) compare();
+  if (outputs.length === 96) await compare();
 }
 for (const { id, contacts, ramKiB = 4, printer, adc, rally } of programs) {
   cpu.rally_mode(Number(!!rally));
@@ -30,10 +35,10 @@ for (const { id, contacts, ramKiB = 4, printer, adc, rally } of programs) {
   assert.equal(cpu.configure(ramKiB), 0);
   const frames = JSON.parse(read('compatibility/' + id + '/screens.json'));
   assert.equal(frames.length, contacts.length + 1, id);
-  ['', ...contacts].forEach((token, i) => {
+  for (const [i, token] of ['', ...contacts].entries()) {
     const [code, delay] = token.split('+');
     assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, id);
-    raster(1);
+    await raster(1);
     const frame = frames[i];
     assert.deepEqual([cpu.x(), cpu.y()], frame.cursor, id);
     assert.deepEqual([cpu.width(), cpu.height()], [frame.width, frame.height], id);
@@ -41,7 +46,7 @@ for (const { id, contacts, ramKiB = 4, printer, adc, rally } of programs) {
       const row = new Uint8Array(cpu.memory.buffer, cpu.cells()+64*y, cpu.width());
       assert.equal(Array.from(row, b => glyphs[b]).join('').trimEnd(), frame.rows[y], id);
     }
-  });
+  }
   const length = cpu.take_print();
   if (printer) {
     const paper = new Uint8Array(cpu.memory.buffer, cpu.print_data(), length);
@@ -120,13 +125,13 @@ const { trainer } = JSON.parse(read('browser/machine.json'));
 cpu.trainer_mode(1);
 for (const { id, contacts } of [...trainer.programs, ...trainer.exercises]) {
   const screen = type([-1, ...contacts.map(key => parseInt(key, 16))]);
-  raster(0);
-  raster(1);
+  await raster(0);
+  await raster(1);
   assert.match(screen, /!0017 STOP/, id);
   assert.doesNotMatch(screen, /ERROR|BUST/, id);
   console.log(id, screen.trim().slice(-135));
 }
 cpu.trainer_mode(0);
 assert.equal(type([-1]).trim(), ':');
-if (outputs.length) compare();
+if (outputs.length) await compare();
 console.log('Native and Wasm raster match for', comparisons, 'frames');
