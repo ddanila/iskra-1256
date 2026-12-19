@@ -1,6 +1,7 @@
 /* Trainer-only native batch probe. One cold boot per line. Record ordered
  * renderer reads separately from editor width probes and caller inputs. */
 #include "functional.h"
+#include "daro.h"
 #include "trainer.h"
 #include "contact_schedule.h"
 #include <inttypes.h>
@@ -68,6 +69,11 @@ static int session(char *line, const uint8_t *rom, const uint8_t *valid) {
   interrupt_at=0;
   render r={0};
   char *key=strtok(line+pos," \n");
+  iskra_daro daro={0};
+  if (key && !strncmp(key, "daro=", 5)) {
+    m.daro=parse_daro(&daro, m.printer, key+5);
+    key=strtok(NULL," \n");
+  }
   const char *status="limit";
   while (m.instructions<limit) {
     check_interrupt(m.instructions,&stopping);

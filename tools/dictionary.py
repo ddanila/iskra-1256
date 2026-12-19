@@ -10,6 +10,7 @@ from itertools import islice, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .circuit_library import printer_settings
 from .console import display, encode
 from .trainer import BUILD, contacts
 
@@ -40,7 +41,8 @@ def batch(runs):
             int(r.get("emptyTape", False)),
             int(not r.get("printerDisconnected")),
             r.get("limit", 600000000),
-            " ".join(r["contacts"]),
+            ("daro=" + printer_settings(r) + " " if "daro" in r else "")
+            + " ".join(r["contacts"]),
         )
         for r in runs
     ]

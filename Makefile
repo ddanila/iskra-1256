@@ -587,7 +587,7 @@ firmware-numerics: firmware-layouts
 firmware-semantic: firmware-numerics
 firmware-expanded: firmware-semantic
 
-build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/trainer.h cosim/daro.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
 	mkdir -p build/functional
 	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
 

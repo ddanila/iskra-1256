@@ -23,8 +23,7 @@ static bool read_daro_field(const char **config, unsigned *out, char delimiter) 
 
 /* Specify how many busy replies precede completion after a reset
  * and a byte, followed by the paper-out input. No time units. */
-static iskra_daro *daro_settings(iskra_daro *d, bool attached) {
-  const char *config = getenv("ISKRA_DARO");
+static iskra_daro *parse_daro(iskra_daro *d, bool attached, const char *config) {
   if (!config) return NULL;
   unsigned fault;
   if (!attached || !read_daro_field(&config, &d->reset_polls, ',') ||
@@ -35,6 +34,10 @@ static iskra_daro *daro_settings(iskra_daro *d, bool attached) {
   }
   d->paper_out = fault;
   return d;
+}
+
+static inline iskra_daro *daro_settings(iskra_daro *d, bool attached) {
+  return parse_daro(d, attached, getenv("ISKRA_DARO"));
 }
 
 #endif
