@@ -4,6 +4,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
 import subprocess
 import time
 from itertools import zip_longest
@@ -15,6 +16,42 @@ else:
     from circuit import OUT, image
 
 FOLDER = OUT / "library"
+
+
+def printer_settings(item):
+    profile = item["daro"]
+    polls = (profile["resetPolls"], profile["bytePolls"])
+    if (
+        item.get("printerDisconnected")
+        or type(profile["paperOut"]) is not bool
+        or any(type(n) is not int or not 0 <= n < 2**32 for n in polls)
+    ):
+        raise ValueError(f"{item['id']} invalid 015-30 configuration")
+    return ",".join(map(str, (*polls, int(profile["paperOut"]))))
+
+
+def window(data, start, end, *, trainer=True, daro=None):
+    """Match the two models from cold start and return the detailed bus window."""
+    env = os.environ.copy()
+    env.pop("ISKRA_DARO", None)
+    if daro:
+        env["ISKRA_DARO"] = printer_settings(daro)
+
+    def records(engine):
+        args = [int(trainer), 0, 0, 4, end, start]
+        return subprocess.check_output(
+            [OUT / ("library-" + engine), *map(str, args)],
+            input=data,
+            env=env,
+            timeout=120,
+        ).splitlines()
+
+    trace = records("reference")
+    if trace != records("edge") or trace[-1] != f"S {end} budget".encode():
+        raise ValueError(f"Model disagreement or early exit through step {end}")
+    return [
+        line.split() for line in trace if line.startswith((b"R ", b"r ", b"w ", b"D ", b"P "))
+    ]
 
 
 def replay(item, trainer, count):
@@ -30,11 +67,16 @@ def replay(item, trainer, count):
     options = [0, 0] if item.get("printerDisconnected") else []
     if item.get("emptyTape"):
         options = [int(not item.get("printerDisconnected")), 0, 0]
+    env = os.environ.copy()
+    env.pop("ISKRA_DARO", None)
+    if "daro" in item:
+        env["ISKRA_DARO"] = printer_settings(item)
 
     def execute(engine, limit=count + 1, detail=0):
         proc = subprocess.run(
             [OUT / ("library-" + engine), *map(str, [*args, limit, detail, *options])],
             input=data,
+            env=env,
             capture_output=True,
             check=False,
             timeout=180,

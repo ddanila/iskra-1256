@@ -1,5 +1,6 @@
 /* Compile separately. Neither run receives any state from its counterpart. */
 #include "adc.h"
+#include "daro.h"
 #include "isa.h"
 #include "cassette.h"
 #include "screen.h"
@@ -25,6 +26,7 @@ static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
 static bool collect, sites[16384];
 static bool printer=true;
+static iskra_daro settings, *daro;
 static bool pulse,low,high,paged;
 static unsigned entry;
 static unsigned retired,active,until_stop,limit,detail;
@@ -124,6 +126,7 @@ static void run(unsigned kib) {
   iskra_observation obs;
   m.observe=&obs;
   m.printer=printer;
+  m.daro=daro;
   if(tape.data) m.tape=&tape;
   m.pc=entry;
   if(entry==0x100) m.address=0xff; /* Same unknown latch completion as circuit.c. */
@@ -185,6 +188,30 @@ static void reply(void) {
   if(p.device==5) {
     r.status=2;
     if(cmd==9) emit(p.output,false);
+  } else if(daro && p.device==12) {
+    /* Independently drive the circuit pins from table 3 of 015-30.
+     * The circuit has no knowledge of the functional CPU's responses. */
+    r.status=0;
+    if(!cmd) r.status=2;
+    else if(!daro->paper_out) {
+      switch(cmd) {
+      case 1:
+        daro->remaining=daro->reset_polls;
+        r.status=1;
+        break;
+      case 4:
+        r.status=daro->remaining ? 1 : 2;
+        if(daro->remaining) --daro->remaining;
+        break;
+      case 8: case 9: case 10:
+        r.status=1;
+        if(!daro->remaining) {
+          emit(p.output,true);
+          daro->remaining=daro->byte_polls;
+        }
+        break;
+      }
+    }
   } else if(printer && p.device==12) {
     bool print=cmd>=8 && cmd<=10;
     r.status=(!cmd || cmd==4 || print) ? 2 : 0;
@@ -328,6 +355,7 @@ int main(int argc,char **argv) {
   if(rule < -1 || rule>5) return 2;
   verbose_power=getenv("W2_POWER")!=NULL;
 #endif
+  daro=daro_settings(&settings,printer);
   collect=getenv("ISKRA_SITES")!=NULL;
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);

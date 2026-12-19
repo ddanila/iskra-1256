@@ -46,9 +46,17 @@ static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
 static iskra_tape tape = {.data=media, .capacity=sizeof media};
 static bool printer_attached = true;
+static iskra_daro daro;
+static bool use_daro;
+EXPORT(printer_handshake) void printer_handshake(unsigned reset, unsigned byte, int out) {
+  daro = (iskra_daro){.reset_polls=reset, .byte_polls=byte, .paper_out=out != 0};
+  use_daro = true;
+  cpu.daro = &daro;
+}
 EXPORT(attach_printer) void attach_printer(int attached) {
   printer_attached = attached != 0;
   cpu.printer = printer_attached;
+  cpu.daro = use_daro ? &daro : NULL;
 }
 static bool cassette_attached = true;
 EXPORT(attach_cassette) void attach_cassette(int attached) {
@@ -120,6 +128,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     cpu.pc = 0x100;
     iskra_screen_init(&screen);
   } else if (code == -1) {
+    daro.remaining = 0;
     if (simulate_adc) demo_adc(&adc);
     iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
     cpu.ram_size = ram_bytes;

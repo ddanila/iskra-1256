@@ -69,6 +69,8 @@ def profile(run, journey=None, *, reader=False):
         )
         if run.get("printerDisconnected"):
             del env["ISKRA_PRINTER"]
+        if "daro" in run:
+            env["ISKRA_DARO"] = circuit.printer_settings(run)
         jump = run["id"] in PROGRAMS
         word = run["id"] in firmware_words.WORDS
         if run["id"] == trainer_cassette.RECORD["id"]:

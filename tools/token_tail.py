@@ -4,8 +4,6 @@ Use the audit for the full power-on runs. This module also compares bus
 cycles at the declaration, fault and first lookup beyond the directory.
 """
 
-import subprocess
-
 from . import circuit_library as circuit
 from .trainer_cases import Case, algol
 
@@ -60,33 +58,16 @@ def validate(name, events):
             )
 
 
-def window(data, start, end):
-    def records(engine):
-        args = [1, 0, 0, 4, end, start]
-        return subprocess.check_output(
-            [circuit.OUT / ("library-" + engine), *map(str, args)],
-            input=data,
-            timeout=120,
-        ).splitlines()
-
-    trace = records("reference")
-    if trace != records("edge") or trace[-1] != f"S {end} budget".encode():
-        raise ValueError(f"Model disagreement or early exit through step {end}")
-    return [
-        line.split() for line in trace if line.startswith((b"R ", b"r ", b"w ", b"D "))
-    ]
-
-
 def check(token, write, fault, first):
     data = circuit.image("trainer") + " ".join(run(token)["contacts"]).encode()
-    saved = window(data, write - 1, write)
+    saved = circuit.window(data, write - 1, write)
     if [b"w", str(write).encode(), b"0e1e", b"%02x" % token, b"ff"] not in saved:
         raise ValueError("Missing address saved by the declaration")
 
     # The byte immediately before the popped address is the control
     # byte of F. It cannot be the final letter of an identifier.
     before = 0x0147 + token - 0xFD
-    error = window(data, fault - 980, fault + 1140)
+    error = circuit.window(data, fault - 980, fault + 1140)
     expected = iter(
         [
             (b"w", before, 0x10),
@@ -107,7 +88,7 @@ def check(token, write, fault, first):
     if event:
         raise ValueError(f"Unexpected spelling scan, missing {event}")
 
-    lookup = window(data, first - 18, first + 480)
+    lookup = circuit.window(data, first - 18, first + 480)
     if [b"r", str(first - 16).encode(), b"0e1e", b"%02x" % token, b"ff"] not in lookup:
         raise ValueError("The diagnostic did not read back the saved address")
     loads = [

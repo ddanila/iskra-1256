@@ -7,6 +7,7 @@
 #include "rally.h"
 #include "screen.h"
 #include "adc.h"
+#include "daro.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -115,6 +116,8 @@ int main(int argc, char **argv) {
   FILE *paper = spool ? fopen(spool, "wbx") : NULL;
   if (spool && !paper) { perror(spool); return 2; }
   m.printer = paper != NULL;
+  iskra_daro daro = {0};
+  m.daro = daro_settings(&daro, m.printer);
   iskra_screen screen;
   iskra_screen_init(&screen);
   unsigned until_stop = 0;
