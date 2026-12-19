@@ -25,12 +25,12 @@ dispatch_key_offset:
     .byte lo(decode_console_mode) ; 100F dispatch offset from $100C
     .byte lo(decode_console_mode) ; 1010 dispatch offset from $100C
     .byte lo(set_console_mode_three) ; 1011 dispatch offset
-    .byte lo(check_third_editor_state) ; 1012 dispatch offset from $100C
-    .byte lo(check_third_editor_state) ; 1013 dispatch offset from $100C
+    .byte lo(check_tape_command_during_input) ; 1012 dispatch offset from $100C
+    .byte lo(check_tape_command_during_input) ; 1013 dispatch offset from $100C
 
-; Branch destination only. No observed entry.
-unobserved_console_diagnostic:
-    .byte $6F                 ; 1014 unclassified
+; Entry · TAPE or RECORD during numeric input. Enter with ACC zero. Add four before the 0031 ladder. Report 0035 without consuming the field or starting a cassette operation. Return to command dispatch at $101D.
+report_editor_code_35:
+    ADDK 4                    ; 1014 +К
 
 ; Observed from $10CD. See a-input-error-2.
 ; With ACC zero, the following entry labels give the octal diagnostic.
@@ -231,16 +231,19 @@ set_console_mode_three:
     BNW1 dispatch_console_state ; 10E9 УП0
     ADD [printer_echo]        ; 10EB +Я
     SUBK 1                    ; 10ED −К
+; Unlike $0CE1 this uses W1. A nonzero low nibble resumes
+; without clearing the screen. See echo-during-busy.
     BW1 dispatch_console_state ; 10EE УП1
     ADDK 3                    ; 10F0 +К
     CALL output_control_or_character ; 10F1 ПВ
     JMP dispatch_console_state ; 10F3 БП
 
 ; Observed from $100C. See cold-record.
-check_third_editor_state:
+; Entry · TAPE and RECORD supply BF $10 and $11 through $100C. State three reports 0035 and keeps the numeric field open. Other states dispatch through $10FD to announce the command.
+check_tape_command_during_input:
     ADD [interpreter_state]   ; 10F5 +Я
     XORI $03                  ; 10F7 ДС
-    BW1 unobserved_console_diagnostic ; 10F9 УП1
+    BW1 report_editor_code_35 ; 10F9 УП1
     DISPATCH $16              ; 10FB ПК
     .byte lo(emit_newline_and_token) ; 10FD dispatch offset from $10FB
     .byte $38, $38            ; 10FE unclassified
@@ -266,6 +269,8 @@ fetch_translation_character:
 
 .poll_source:
     ST [console_mode]         ; 1110 ↑Я
+; State three waits here throughout input-a-record-next. The
+; field reader sees 1, 2 and space. RECORD does not end the call.
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 

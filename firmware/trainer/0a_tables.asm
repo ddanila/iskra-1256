@@ -134,7 +134,7 @@ suffix_label:
 suffix_switch:
     .iskra "SWITCH'"          ; 0B17
 suffix_array:
-    .iskra "ARRAY'"           ; 0B1E
+    .iskra "ARRAY'"           ; 0B1E · $0B1F doubles as offset $52 on a LIST fault
 suffix_real:
     .iskra "REAL'"            ; 0B24
 suffix_integer:
@@ -272,7 +272,7 @@ token_offsets:
     .byte lo(suffix_do) - 1   ; 0BD2 token $D3 "'DO'"
     .byte lo(suffix_end) - 1  ; 0BD3 token $D4 "'END'"
     .byte lo(suffix_equiv) - 1 ; 0BD4 token $D5 "'EQUIV'"
-    .byte lo(suffix_impl) - 1 ; 0BD5 token $D6 "'IMPL'"
+    .byte lo(suffix_impl) - 1 ; 0BD5 token $D6 "'IMPL'" · also width $7C on a LIST fault
     .byte lo(suffix_or) - 1   ; 0BD6 token $D7 "'OR'"
     .byte lo(suffix_and) - 1  ; 0BD7 token $D8 "'AND'"
     .byte lo(suffix_not) - 1  ; 0BD8 token $D9 "'NOT'"

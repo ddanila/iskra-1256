@@ -1,3 +1,4 @@
+import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
 import { callAlgorithms, checkCall } from "./call-algorithms.mjs";
@@ -15,6 +16,42 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x1308,
+    0x000f,
+    "Form the two shifted operands",
+    "Both start on the high digit of $08 and stop when A0 reaches $10. Multiplication and division exchange the two output addresses. The first low digit is never copied.",
+  ],
+  [
+    0x1b06,
+    0x06ef,
+    "Exchange digit groups",
+    "Swap eight pairs in place. Enter six bytes earlier in either ROM to exchange the two headers first. П7 saves B2 inline. П10 calls a helper.",
+  ],
+  [
+    0x11ac,
+    0x0c1f,
+    "Select an output device",
+    "Both issue command zero with the device number in OUT. П7 requires a reply of two and separates errors 43 and 44. The trainer checks W1 before letting the status poll distinguish busy and fault.",
+  ],
+  [
+    0x312c,
+    0x0c26,
+    "Poll before a transfer",
+    "Status one polls again. Two lets П7 fetch another character and lets the trainer send the pending byte. Zero reaches error 44 in П7 and 0142 in the trainer.",
+  ],
+  [
+    0x3100,
+    0x1fc6,
+    "Choose a printer command",
+    "П7 frames the buffer with commands eight and ten. П10 enters once per byte and chooses a bias for command nine from the device replies. Compare print-busy and paper-list-first.",
+  ],
+  [
+    0x1e6b,
+    0x0c2b,
+    "Send a console character",
+    "П7 sends command nine even for a redirected prompt and tests the reply. The trainer maps codes above $5F, sends nine plus B4 and saves the reply without testing it.",
+  ],
   [
     0x1321,
     0x00af,
@@ -129,6 +166,7 @@ const algorithms = {
   p7: {
     ...p7DigitAlgorithms,
     ...p7Capacity,
+    ...standardPrinter,
     0x1f75:
       "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
     0x3288:
@@ -163,6 +201,7 @@ const algorithms = {
     ...callAlgorithms,
     ...debugAlgorithms,
     ...linkAlgorithms,
+    ...trainerPrinter,
     ...declarationAlgorithms,
     0x3f91:
       "if control_flags & $10 or pending_real = 0 return\npending_real ← 0\nif language_mode = 0 enter $0878 (ALGOL, two increments)\nelse enter $0879 (FORTRAN, one increment)\nboth calls switch from П9 to П10",
@@ -321,6 +360,7 @@ export function checkAlgorithms(image, steps, counts) {
     if ((p7 ? p7Capacity : trainerCapacity)[pc]) checkCapacity(p7, steps, i, ram, check);
     if (!p7 && callAlgorithms[pc]) checkCall(steps, i, ram, check);
     if (!p7 && debugAlgorithms[pc]) checkDebug(steps, i, ram, check);
+    if ((p7 ? standardPrinter : trainerPrinter)[pc]) checkDevice(p7, steps, i, ram, check);
     if (!p7 && linkAlgorithms[pc]) checkLink(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);

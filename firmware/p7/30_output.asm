@@ -199,6 +199,7 @@ store_b5_and_clear_b5:
     RET                       ; 30C1 ВВ
 
 ; observed · Buffered output source
+; Contract · Use BD:A7 to fetch a character across banks into A5 and retreat the cursor. Decrement B3:A2 with borrow. A1.low becomes one only when both remaining count bytes are zero. Return zero at $30DB. A carry from their sum rejects a false zero such as $01 + $FF.
 fetch_buffer_byte:
     CALL read_cursor_across_banks ; 30C2 ПВ
     BANK                      ; 30C4 УСП
@@ -268,78 +269,97 @@ save_separator_state:
 ; Focus · Printer buffer · Follow a buffered character through the readiness poll.
 .org $3100
 
-; observed · Select the printer and issue buffered output
+.scope
+.reg buffer_exhausted, A1
+.reg send_command, A4
+.reg final_command, BE
+.reg transfer_byte, A5
+.reg device_reply, A0
+; The device number in B4 is the selected print destination.
+; Contract · At $3064 enter with ACC zero, B4 the device, BD:A7 pointing at the next byte and B3:A2 the count. Select through $11AA and poll before each fetch. Send eight first and nine thereafter, replacing either by ten when A1 marks the last byte. Return zero via $3122 or $3140. A0 and A3–A5, BE and the I/O latches are scratch. Errors 43 and 44 abandon the transfer.
 write_printer_buffer:
     ADD B4                    ; 3100 +В
     BANK                      ; 3101 УСП
     CALL select_io_device     ; 3102 ПВ
-    ADDI $08                  ; 3104 +С
-    ST A4                     ; 3106 ↑А
-    ADDI $0A                  ; 3107 +С
-    ST BE                     ; 3109 ↑В
+    ADDI first_character      ; 3104 +С
+    ST send_command           ; 3106 ↑А
+    ADDI last_character       ; 3107 +С
+    ST final_command          ; 3109 ↑В
 
 .retry_poll_buffer_status:
     CALL poll_buffer_status   ; 310A ПВ
-    ADD A1                    ; 310C +А
+    ADD buffer_exhausted      ; 310C +А
     SUBK 1                    ; 310D −К
     BW2 finish_buffer_transfer ; 310E УП2
     CALL fetch_buffer_byte    ; 3110 ПВ
-    ADD A1                    ; 3112 +А
+    ADD buffer_exhausted      ; 3112 +А
     SUBK 1                    ; 3113 −К
     BW2 .send_final_command   ; 3114 УП2
     CALL send_buffer_byte     ; 3116 ПВ
-    ST A4                     ; 3118 ↑А
-    ADDI $09                  ; 3119 +С
-    ST A4                     ; 311B ↑А
+    ST send_command           ; 3118 ↑А
+    ADDI write_character      ; 3119 +С
+    ST send_command           ; 311B ↑А
     JMP .retry_poll_buffer_status ; 311C БП
 
 .send_final_command:
-    ADD BE                    ; 311E +В
-    ST A4                     ; 311F ↑А
+    ADD final_command         ; 311E +В
+    ST send_command           ; 311F ↑А
     CALL send_buffer_byte     ; 3120 ПВ
     RET                       ; 3122 ВВ
 
 ; observed · Issue command four and test the selected device
+; Contract · Clear ACC via A0, poll the selected device with command four and test W1 for a reply. Silence transfers to error 43 via $31F6. On success $3129 also moves IN into A5. The final RET is shared with the byte sender.
 poll_buffer_status:
-    ST A0                     ; 3123 ↑А
-    ADDK 4                    ; 3124 +К
+    ST device_reply           ; 3123 ↑А
+    ADDK query_ready          ; 3124 +К
 
 ; observed · Poll selected device
+; Contract · ACC four. IO samples status into A0 and sets W1 on a reply. ST clears ACC without disturbing W1. Continue to $3129 on reply or abandon the call through $31F6 on silence.
 query_output_status:
     IO                        ; 3125 Вызов
-    ST A0                     ; 3126 ↑А
+    ST device_reply           ; 3126 ↑А
     BNW1 signal_device_missing ; 3127 УП0
 
 ; observed · Exchange the reply into A5 and dispatch on the status nibble
+; Contract · With ACC zero exchange IN into A5, then index $312E with A0.low. Zero signals fault 44. One reissues command four. Two returns zero. In print-busy the next poll sees two busy replies after every accepted character. Other devices also use this entry.
 dispatch_buffer_status:
     XCHG                      ; 3129 Обмен
-    ST A5                     ; 312A ↑А
-    ADD.L A0                  ; 312B +МА
+    ST transfer_byte          ; 312A ↑А
+    ADD.L device_reply        ; 312B +МА
     DISPATCH $31              ; 312C ПК
-    .byte $36                 ; 312E unclassified
+    .byte lo(signal_device_fault) ; 312E fault · print-fault
     .byte lo(poll_buffer_status) ; 312F dispatch offset
     .byte lo(finish_buffer_transfer) ; 3130 dispatch offset
-    .byte $39, $36, $36, $36, $41, $31, $13, $C5 ; 3131 unclassified
+    .byte $39, $36, $36, $36, $41 ; 3131 unclassified
+
+; Entry · From $312C status zero, ACC zero. Use the other bank to start the error ladder at 44. The character is still in the buffer. This path does not resume the write at $310C.
+signal_device_fault:
+    BANK                      ; 3136 УСП · print-fault
+    CALL report_device_failure ; 3137 ПВ · print-fault
     .byte $D0, $24, $68, $22, $01, $25, $68 ; 3139 unclassified
 
 ; observed · Return from a shared buffered transfer path
+; Contract · Return zero to the latest hardware caller. A readiness test resumes before a fetch, an accepted byte resumes after a send and a finished buffer resumes in its caller. No register or flag writes here.
 finish_buffer_transfer:
     RET                       ; 3140 ВВ
     .byte $F1, $5C, $3B       ; 3141 unclassified
 
 ; observed · Transfer A5 via XCHG and A4, CRT or printer
+; Contract · Enter with zero. Exchange the A5 character into OUT, send A4 and save status in A0. No W1 reply selects error 43. Use the low digit to dispatch through $314F. Both one and two return zero. The caller polls before fetching another character.
 send_buffer_byte:
-    ADD A5                    ; 3144 +А
+    ADD transfer_byte         ; 3144 +А
     XCHG                      ; 3145 Обмен
-    ST A0                     ; 3146 ↑А
-    ADD A4                    ; 3147 +А
+    ST device_reply           ; 3146 ↑А
+    ADD send_command          ; 3147 +А
     IO                        ; 3148 Вызов
-    ST A0                     ; 3149 ↑А
+    ST device_reply           ; 3149 ↑А
     BNW1 signal_device_missing ; 314A УП0
-    ADD.L A0                  ; 314C +МА
+    ADD.L device_reply        ; 314C +МА
     DISPATCH $31              ; 314D ПК
-    .byte $36, $40            ; 314F unclassified
+    .byte lo(signal_device_fault) ; 314F status zero · static match to $312E
+    .byte lo(finish_buffer_transfer) ; 3150 accepted, busy · print-busy
     .byte lo(finish_buffer_transfer) ; 3151 dispatch offset
+.endscope
     .byte $39, $36, $36, $36, $41, $84, $31, $11 ; 3152 unclassified
     .byte $AA, $23, $0C, $F4, $23, $0E, $CE ; 315A unclassified
 
@@ -477,6 +497,7 @@ sample_adc:
     BW2 dispatch_by_b5        ; 31F2 УП2
     JMP dispatch_buffer_command ; 31F4 БП
 
+; Entry · A missing reply after command four or a byte transfer takes the banked call to error 43. Selection itself detects silence separately at $11AE. The latter is the path in print-off.
 signal_device_missing:
     BANK                      ; 31F6 УСП ?
     CALL report_device_missing ; 31F7 ПВ ?

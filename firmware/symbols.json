@@ -1226,9 +1226,9 @@
       "Poll command 4 before character transfer"
     ],
     "1E6B": [
-      "crt_write",
+      "write_console_character",
       "observed",
-      "Device 5 command 9"
+      "Command nine on the selected console"
     ],
     "1E90": [
       "initialize_program_cursor",
@@ -2453,9 +2453,9 @@
       "Exchange output and issue device selection"
     ],
     "0C25": [
-      "crt_status",
+      "read_output_status",
       "observed",
-      "Poll command 4"
+      "Poll the selected CRT or printer"
     ],
     "0C2B": [
       "send_output_character",
@@ -2463,9 +2463,9 @@
       "Exchange the character and issue command nine plus B4"
     ],
     "0C38": [
-      "crt_write",
+      "write_selected_character",
       "observed",
-      "Device 5 command 9"
+      "Issue command nine plus the printer bias"
     ],
     "0C46": [
       "print_if_enabled",
@@ -2778,9 +2778,9 @@
       "Decrement the scan offset in A0"
     ],
     "1FC6": [
-      "dispatch_output_status",
+      "prepare_printer_command",
       "observed",
-      "Test B4 and dispatch on $86"
+      "Choose the printer command bias from the initial reply and later polls"
     ],
     "2000": [
       "advance_pointer_two",

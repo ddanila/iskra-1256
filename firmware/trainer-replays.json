@@ -4880,5 +4880,797 @@
       " A=1.00000",
       "!0017 STOP"
     ]
+  },
+  "revisit-two": {
+    "group": "Resuming a local call",
+    "title": "Resume after two local assignments",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-late": {
+    "group": "Resuming a local call",
+    "title": "Put both variables after the procedures",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;REAL Z;REAL W;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-space": {
+    "group": "Resuming a local call",
+    "title": "Indent the final output by one space",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0102 ERROR"
+    ]
+  },
+  "revisit-zero": {
+    "group": "Resuming a local call",
+    "title": "Reach $80 with five spaces",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n     ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0102 ERROR"
+    ]
+  },
+  "revisit-four": {
+    "group": "Resuming a local call",
+    "title": "Reach $84 with nine spaces",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n         ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-pair": {
+    "group": "Resuming a local call",
+    "title": "Declare the locals together",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z,W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-moved-zero": {
+    "group": "Resuming a local call",
+    "title": "Reach $80 after the shorter declaration",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z,W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n       ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0102 ERROR"
+    ]
+  },
+  "index-stop": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Stop at $0050 with an INTEGER declaration",
+    "source": "PROGRAM\nINTEGER I\n                I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ]
+  },
+  "index-stop-two": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Stop at $0050 with INTEGER I set to two",
+    "source": "PROGRAM\nINTEGER I\n                I=2\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ]
+  },
+  "index-shift": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Pause before output with I set to one",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "index-shift-two": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Pause before output with I set to two",
+    "source": "PROGRAM\n     I=2\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "index-spaces": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Replace INTEGER I by more spaces",
+    "source": "PROGRAM\n                     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "index-spaces-two": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Use more spaces with I set to two",
+    "source": "PROGRAM\n                     I=2\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "index-input": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Reach the input pointer in low memory",
+    "source": "PROGRAM\n                                                    I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "index-redirect": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Move to the next pointer in low memory",
+    "source": "PROGRAM\n                                                      I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "index-redirect-again": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Move to the third pointer",
+    "source": "PROGRAM\n                                                        I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "revisit-group": {
+    "group": "Resuming a local call",
+    "title": "Evaluate F before passing its value",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P((F));ВЫВОД(Z,W) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " Z=4.00000 W=7.00000",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "revisit-first": {
+    "group": "Resuming a local call",
+    "title": "Display Z without W",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(Z) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-reverse": {
+    "group": "Resuming a local call",
+    "title": "Display W before Z",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F);ВЫВОД(W,Z) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " W=7.00000 Z=4.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "revisit-assigned": {
+    "group": "Resuming a local call",
+    "title": "Assign A before calling P",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;A:=1;P(F);ВЫВОД(Z,W) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0102 ERROR"
+    ]
+  },
+  "revisit-no-output": {
+    "group": "Resuming a local call",
+    "title": "Leave the inner block without displaying the locals",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;Z:=4;W:=7;P(F); END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "index-resume": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Resume to see the last alternative",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n",
+      {
+        "clear": true
+      },
+      "  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "index-resume-key": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Press 1 while the output waits",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 ",
+    "output": [
+      "!0032 ERROR  ",
+      "",
+      "!0032 ERROR"
+    ]
+  },
+  "index-resume-two": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Resume with I set to two",
+    "source": "PROGRAM\n     I=2\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n",
+      {
+        "clear": true
+      },
+      "  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "index-key": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Press 1 at the input pointer",
+    "source": "PROGRAM\n                                                    I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 ",
+    "output": [
+      "!0032 ERROR  ",
+      "",
+      "!0032 ERROR"
+    ]
+  },
+  "index-other-key": {
+    "group": "Computed GO TO and the cursor",
+    "title": "Press 1 at the next pointer",
+    "source": "PROGRAM\n                                                      I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 ",
+    "output": [
+      "!0032 ERROR  ",
+      "",
+      "!0032 ERROR"
+    ]
+  },
+  "input-a-record-empty": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL RECORD before any digit",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><RECORD>",
+    "output": [
+      " A:=",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-a-record-digit": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL RECORD after one digit",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1<RECORD>",
+    "output": [
+      " A:=1",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-a-record-done": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL RECORD after the space",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1 <RECORD>",
+    "output": [
+      "!0021 RECORD",
+      "",
+      "!0143 ERROR"
+    ],
+    "cursorOutput": [
+      "\r\n A:=1 \r\n A=1.00000\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0021 RECORD\r\n\r\n!0143 ERROR  \r\n"
+    ],
+    "disconnected": true
+  },
+  "input-a-record-next": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL RECORD between digits",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1<RECORD>2 ",
+    "output": [
+      " A:=1",
+      "!0035 ERROR  ",
+      "2 ",
+      " A=12.0000",
+      "!0017 STOP"
+    ],
+    "disconnected": true
+  },
+  "input-a-tape-empty": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL TAPE before any digit",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><TAPE>",
+    "output": [
+      " A:=",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-a-tape-digit": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL TAPE after one digit",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1<TAPE>",
+    "output": [
+      " A:=1",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-a-tape-done": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL TAPE after the space",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1 <TAPE>",
+    "output": [
+      "!0020 TAPE",
+      "",
+      "!0143 ERROR"
+    ],
+    "cursorOutput": [
+      "\r\n A:=1 \r\n A=1.00000\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0020 TAPE\r\n\r\n!0143 ERROR  \r\n"
+    ],
+    "disconnected": true
+  },
+  "input-a-tape-next": {
+    "group": "Commands during numeric input",
+    "title": "ALGOL TAPE between digits",
+    "source": "BEGIN\nREAL A;\nВВОД(A);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>1<TAPE>2 ",
+    "output": [
+      " A:=1",
+      "!0035 ERROR  ",
+      "2 ",
+      " A=12.0000",
+      "!0017 STOP"
+    ],
+    "disconnected": true
+  },
+  "input-f-record-empty": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN RECORD before any digit",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><RECORD>",
+    "output": [
+      " A=",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-f-record-digit": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN RECORD after one digit",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1<RECORD>",
+    "output": [
+      " A=1",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-f-record-done": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN RECORD after the space",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 <RECORD>",
+    "output": [
+      "!0021 RECORD",
+      "",
+      "!0143 ERROR"
+    ],
+    "cursorOutput": [
+      "\r\n A=1 \r\n  0.100000E+01\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0021 RECORD\r\n\r\n!0143 ERROR  \r\n"
+    ],
+    "disconnected": true
+  },
+  "input-f-record-next": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN RECORD between digits",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1<RECORD>2 ",
+    "output": [
+      " A=1",
+      "!0035 ERROR  ",
+      "2 ",
+      "  0.120000E+02",
+      "!0017 STOP"
+    ],
+    "disconnected": true
+  },
+  "input-f-tape-empty": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN TAPE before any digit",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><TAPE>",
+    "output": [
+      " A=",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-f-tape-digit": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN TAPE after one digit",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1<TAPE>",
+    "output": [
+      " A=1",
+      "!0035 ERROR"
+    ],
+    "disconnected": true
+  },
+  "input-f-tape-done": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN TAPE after the space",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 <TAPE>",
+    "output": [
+      "!0020 TAPE",
+      "",
+      "!0143 ERROR"
+    ],
+    "cursorOutput": [
+      "\r\n A=1 \r\n  0.100000E+01\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0020 TAPE\r\n\r\n!0143 ERROR  \r\n"
+    ],
+    "disconnected": true
+  },
+  "input-f-tape-next": {
+    "group": "Commands during numeric input",
+    "title": "FORTRAN TAPE between digits",
+    "source": "PROGRAM\nREAD(5)A\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>1<TAPE>2 ",
+    "output": [
+      " A=1",
+      "!0035 ERROR  ",
+      "2 ",
+      "  0.120000E+02",
+      "!0017 STOP"
+    ],
+    "disconnected": true
+  },
+  "echo-before-busy": {
+    "group": "Trainer printer selection",
+    "title": "LIST before DISPLAY with a busy start",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n  0.300000E+01\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "echo-before-first": {
+    "group": "Trainer printer selection",
+    "title": "LIST before DISPLAY with a ready start",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 0,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n  0.300000E+01\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "echo-before-fault": {
+    "group": "Trainer printer selection",
+    "title": "LIST before DISPLAY with a printer fault",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "paper": "",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n!0142 ERROR  \r\n\n\n!0142 \r\nDEBUGSUPPRES\r\n",
+      {
+        "clear": true
+      },
+      "\r\n  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "echo-during-busy": {
+    "group": "Trainer printer selection",
+    "title": "LIST at the last row with a busy start",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n  0.300000E+01\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "echo-during-first": {
+    "group": "Trainer printer selection",
+    "title": "LIST at the last row with a ready start",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 0,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n  0.300000E+01\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "echo-during-fault": {
+    "group": "Trainer printer selection",
+    "title": "LIST at the last row with a printer fault",
+    "source": "PROGRAM\n     I=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "paper": "",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n\r\n!0142 ERROR  \r\n\n\n!0142 \r\nDEBUGSUPPRES\r\n",
+      {
+        "clear": true
+      },
+      "  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "paper-list-busy": {
+    "group": "Trainer printer selection",
+    "title": "Echo a short run with a busy start",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n A=2.00000\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "paper-list-first": {
+    "group": "Trainer printer selection",
+    "title": "Echo a short run with a ready start",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 0,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n A=2.00000\r\n!0017 STOP\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "paper-list-fault": {
+    "group": "Trainer printer selection",
+    "title": "Echo a short run with a printer fault",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "paper": "",
+    "output": [
+      "!0142 ERROR  ",
+      "\n\n!0142 ",
+      "DEBUGSUPPRES",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "paper-clear-busy": {
+    "group": "Trainer printer selection",
+    "title": "Cancel LIST with SUPPRES with a busy start",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "keys": "<LIST><SUPPRES><DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n!0011 SUPPRES\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      "!0011 SUPPRES",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "paper-report-busy": {
+    "group": "Trainer printer selection",
+    "title": "Send WRITE to unit 6 with a busy start",
+    "source": "PROGRAM\nA=2.\nWRITE(6,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n  0.200000E+01",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "paper-report-first": {
+    "group": "Trainer printer selection",
+    "title": "Send WRITE to unit 6 with a ready start",
+    "source": "PROGRAM\nA=2.\nWRITE(6,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "daro": {
+      "resetPolls": 0,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n  0.200000E+01",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "paper-report-fault": {
+    "group": "Trainer printer selection",
+    "title": "Send WRITE to unit 6 with a printer fault",
+    "source": "PROGRAM\nA=2.\nWRITE(6,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "paper": "",
+    "output": [
+      "!0142 ERROR  ",
+      "",
+      "!0142 ERROR"
+    ]
+  },
+  "paper-list-off": {
+    "group": "Trainer printer selection",
+    "title": "Echo a short run without a printer",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "keys": "<LIST><DISPLAY>",
+    "printerDisconnected": true,
+    "paper": "",
+    "output": [
+      "!0142 ERROR  ",
+      "\n\n!0142 ",
+      "DEBUGSUPPRES",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
   }
 }

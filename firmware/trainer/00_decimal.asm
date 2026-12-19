@@ -8,7 +8,7 @@
 ; observed · Trainer cold start in circuit boot
 power_on:
     ST B0                     ; 0000 ↑В
-    ST [console_state]        ; 0001 ↑Я
+    ST [printer_state]        ; 0001 ↑Я
 
 ; observed · Inline table byte at 0005 selects 1640
 boot_dispatch:
@@ -17,25 +17,42 @@ boot_dispatch:
     .byte $00                 ; 0006 unclassified
 
 ; observed · Copy a byte and rearrange nibbles between A0 and A2
+; Contract · Loop body. ACC and page zero. Copy the next pair to A1 before changing either digit. Its low digit completes the byte at A2. Advance both destinations, then fall through with A0 unchanged.
 copy_byte_and_repack_digit:
-    ADD [A0]                  ; 0007 +(А)
-    ST [A1]                   ; 0008 ↑(А)
-    ADD A1                    ; 0009 +А
+.scope
+.reg source_pair, A0
+.reg whole_pair, A1
+.reg split_pair, A2
+    ADD [source_pair]         ; 0007 +(А)
+    ST [whole_pair]           ; 0008 ↑(А)
+    ADD whole_pair            ; 0009 +А
     ADDK.ST 1                 ; 000A +К↑
-    ADD.L [A0]                ; 000B +М(А)
-    ST.H [A2]                 ; 000C ↑С(А)
-    ADD A2                    ; 000D +А
+    ADD.L [source_pair]       ; 000B +М(А)
+    ST.H [split_pair]         ; 000C ↑С(А)
+    ADD split_pair            ; 000D +А
     ADDK.ST 1                 ; 000E +К↑
+.endscope
 
+; Contract · Call with A0 = $08 and destinations $08 and $10. Multiply at $0310 uses A1 = $08. Divide at $060F uses A2 = $08. Start with the high digit only. Stop on the low carry from $0F + 1 in A0. Clear the last whole byte and the last high digit. Return ACC zero, W1 set and W2 clear. Compare П7 $1308.
 finish_shifted_digit_pair:
-    ADD.H [A0]                ; 000F +С(А)
-    ST.L [A2]                 ; 0010 ↑М(А)
-    ADD A0                    ; 0011 +А
+.scope
+.reg source_pair, A0
+.reg whole_pair, A1
+.reg split_pair, A2
+; The other half of the byte will come from the NEXT source pair.
+; In the guarded SIN examples $0F holds $FF. Its low digit goes
+; to the high half at $16 and the high digit to the low half at $17.
+    ADD.H [source_pair]       ; 000F +С(А)
+    ST.L [split_pair]         ; 0010 ↑М(А)
+    ADD source_pair           ; 0011 +А
     ADDK.ST 1                 ; 0012 +К↑
-    BNW1 copy_byte_and_repack_digit ; 0013 УП0
-    ST [A1]                   ; 0015 ↑(А)
-    ST.H [A2]                 ; 0016 ↑С(А)
+; Eight pairs in ascending address order. A1 and A2 end on
+; $0F and $17 in one order or the other.
+    BNW1 copy_byte_and_repack_digit; 0013 УП0
+    ST [whole_pair]           ; 0015 ↑(А)
+    ST.H [split_pair]         ; 0016 ↑С(А)
     RET                       ; 0017 ВВ
+.endscope
     .byte $58, $5E, $68, $A5, $A5, $A5 ; 0018 lookup via $0064
     .byte $00                 ; 001E lookup
     .byte $A5, $26, $23, $27, $90 ; 001F lookup via $0064

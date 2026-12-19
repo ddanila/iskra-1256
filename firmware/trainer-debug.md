@@ -16,7 +16,7 @@ zero. A record in the program can put the low byte first.
 The [007-30 manual](https://djvu.online/file/7erjlkQ0PFdIe), §6.2.10
 and appendix 1, describes the register selection and the execution 3
 keyboard. The [input encoder](../tools/trainer.py) keeps the shift bit
-in the contact. [read_keyboard_map](trainer/0d_editor.asm#L254) indexes
+in the contact. [read_keyboard_map](trainer/0d_editor.asm#L260) indexes
 page $0E with the whole byte. The results below come from the ROM and the
 recordings.
 
@@ -42,10 +42,10 @@ shift bits. The two values go to $00E7 and $00EB. Reading Й gives 1.
 The difference survives both translation and execution.
 
 The [П7 row at $022C](p7/02_keyboard.asm#L14) and the [trainer row at
-$0E2C](trainer/0d_editor.asm#L245) have the same ordering. Compare
+$0E2C](trainer/0d_editor.asm#L251) have the same ordering. Compare
 [П7 key_lookup](p7/02_keyboard.asm#L93) with П10 $0E6C. П7 stores
 $EA and $F5 directly for Й and У. The trainer uses seven-bit codes.
-On output [П10 $0C2B](trainer/0c_console.asm#L64) subtracts B0 from
+On output [П10 $0C2B](trainer/0c_console.asm#L69) subtracts B0 from
 $5F. A borrow causes the addition of $80 before command 9 to device 5.
 This explains the difference between **Pass Й to П10** in **keys-pair**
 and **Display Й** in **keys-quoted**. **keys-format** supplies the
@@ -80,7 +80,7 @@ The [statement-number rule](trainer/1d_selectors.asm#L387) starts with
 Read **Grammar address** in each recording. The subtraction of the
 grammar base $1600 converts a ROM address to the two-byte position.
 [П9 $26A6](trainer/23_workspace.asm#L885) calls $213F, which switches
-banks. [П10 $0D7B](trainer/0d_editor.asm#L122) takes the low byte for
+banks. [П10 $0D7B](trainer/0d_editor.asm#L125) takes the low byte for
 BA and saves the high byte in editor_control. The diagnostic prints
 this offset in octal. A change to the shared counter affects all these
 rules. A change to one letter interval belongs in the grammar instead.
@@ -177,7 +177,7 @@ COMMENT A;A:=1;
 END
 ```
 
-[read_comment_end](trainer/32_expressions.asm#L1155) receives pointer
+[read_comment_end](trainer/32_expressions.asm#L1160) receives pointer
 two just after $8E. The records in this example are laid out as follows.
 
 | Address | Bytes | Read as |
@@ -213,7 +213,7 @@ and the next code is $21, the line break. Compare **skip-fortran** and
 To see why the comment disappears from the final screen, follow both
 DISPLAY presses. In **debug-fortran** and **debug-write** the terminal
 receives $03 just before `1 FORMAT( & )`. In **debug-page** it receives
-$03 just before `'END'`. The [control handler](trainer/0c_console.asm#L120)
+$03 just before `'END'`. The [control handler](trainer/0c_console.asm#L127)
 resets both coordinates. The [replay inputs](trainer-replays.json)
 keep the earlier lines and the clear in `cursorOutput`. The browser
 compares `output` with the cells still visible after STOP.

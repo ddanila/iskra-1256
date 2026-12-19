@@ -255,6 +255,7 @@ reject_string_length_mismatch:
 .org $1B00
 
 ; observed · Exchange B2 and B3
+; Contract · Enter on page zero. Save B2 in A2. Exchange B2 and B3 before falling through to exchange all eight digit pairs.
 exchange_decimal_bytes:
     ADD B2                    ; 1B00 +В
     ST A2                     ; 1B01 ↑А
@@ -263,24 +264,31 @@ exchange_decimal_bytes:
     ADD A2                    ; 1B04 +А
     ST B3                     ; 1B05 ↑В
 
-set_bits_08_in_a1:
+; Contract · ACC and page zero. Exchange $00…07 with $08…0F. Leave the headers unchanged at this entry. Stop on W1 from incrementing A1 to $10. A0 ends at eight, A2 holds the original $0F. Return ACC zero and W2 clear. Compare trainer $06EF.
+exchange_digit_groups:
+.scope
+.reg left_pair, A0
+.reg right_pair, A1
+.reg saved_pair, A2
     ORI $08                   ; 1B06 ∨
-    ST A1                     ; 1B08 ↑А
-    ST A0                     ; 1B09 ↑А
+    ST right_pair             ; 1B08 ↑А
+    ST left_pair              ; 1B09 ↑А
 
 .swap_bytes:
-    ADD [A1]                  ; 1B0A +(А)
-    ST A2                     ; 1B0B ↑А
-    ADD [A0]                  ; 1B0C +(А)
-    ST [A1]                   ; 1B0D ↑(А)
-    ADD A2                    ; 1B0E +А
-    ST [A0]                   ; 1B0F ↑(А)
-    ADD A0                    ; 1B10 +А
+    ADD [right_pair]          ; 1B0A +(А)
+    ST saved_pair             ; 1B0B ↑А
+    ADD [left_pair]           ; 1B0C +(А)
+    ST [right_pair]           ; 1B0D ↑(А)
+    ADD saved_pair            ; 1B0E +А
+    ST [left_pair]            ; 1B0F ↑(А)
+    ADD left_pair             ; 1B10 +А
     ADDK.ST 1                 ; 1B11 +К↑
-    ADD A1                    ; 1B12 +А
+    ADD right_pair            ; 1B12 +А
     ADDK.ST 1                 ; 1B13 +К↑
+; W1 belongs to the second increment. W2 stays clear.
     BNW1 .swap_bytes          ; 1B14 УП0
     RET                       ; 1B16 ВВ
+.endscope
 
 test_a4_w2:
     SUB A4                    ; 1B17 −А

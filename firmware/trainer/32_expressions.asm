@@ -247,6 +247,8 @@ append_unassigned_value:
     SUBK 1                    ; 3300 −К
     ST A4                     ; 3301 ↑А
     ADD A4                    ; 3302 +А
+; Only the leading pair is marked. In the guarded SIN examples
+; it remains here until exchange_digit_groups reads $07.
     ST [leading_digits]       ; 3303 ↑Я
 
 ; observed · Branch on bit five of the control flags
@@ -724,7 +726,7 @@ dispatch_current_expression_byte:
     CALL store_expression_flag_b ; 3500 ПВ
     ADD [current_byte]        ; 3502 +Я
     DISPATCH $35              ; 3504 ПК
-    .byte $29                 ; 3506 unclassified
+    .byte lo(route_operand_evaluation) ; 3506 zero tag · bounded computed GO TO
     .byte lo(check_builtin_call) ; 3507 dispatch offset
     .byte lo(push_and_route_operand) ; 3508 dispatch offset
     .byte lo(push_adjusted_expression) ; 3509 dispatch offset
@@ -982,10 +984,13 @@ set_exclamation_after_mode_check:
 ; Focus · Workspace pointers · Inspect the digit test and the pair transfers.
 .org $3600
 
-; Contract · Selector nine receives special handling before dispatch.
-test_operand_action_nine:
+; Contract · A4 holds the low digit of a class-eight tag. W1 on nine minus A4 admits zero through nine. Save the digit at $47 and consume the next byte via pointer two into $44. Ten through fifteen dispatch directly. Index the sixteen offsets at $360F with A4.
+dispatch_class_eight:
     ADDI $09                  ; 3600 +С
     SUB A4                    ; 3602 −А
+; For $88 consume the following byte before $364F. For $8F
+; leave it in place. The selector comes from RAM, even if the
+; scan has reached a declaration link instead of a stored tag.
     BNW1 .dispatch_selector   ; 3603 УП0
     ADD A4                    ; 3605 +А
     ST [current_byte]         ; 3606 ↑Я
@@ -1010,7 +1015,7 @@ test_operand_action_nine:
     .byte lo(set_expression_flag_a) ; 361B dispatch offset
     .byte lo(reload_be_and_dispatch) ; 361C dispatch offset
     .byte lo(read_comment_end) ; 361D dispatch offset from $360D
-    .byte $DA                 ; 361E unclassified
+    .byte lo(advance_pointer_two_by_three) ; 361E selector fifteen · revisit-two
 
 ; Observed from $360D. See a-reference.
 save_expression_mode:
@@ -1170,7 +1175,7 @@ compare_comment_cursors:
     BNW1 route_operand_mode   ; 36D2 УП0
     .byte $0B, $FA, $13, $1F, $2F, $CE ; 36D4 unclassified
 
-; Contract · Advance the low-byte cell at $6B by three via packed selector $23.
+; Contract · Selector fifteen at $360D skips the control read. Enter with ACC zero. Add three to pointer two via packed selector $23 and continue at route_operand_mode. In revisit-two the low byte of a link has become $8F.
 advance_pointer_two_by_three:
     ADDI $23                  ; 36DA +С
     CALL advance_pointer_by_digit ; 36DC ПВ
@@ -2288,6 +2293,9 @@ compare_array_extent:
 ; Compare pointer thirteen (required) with pointer twelve (supplied + 1).
 ; T(2) with X(2) compares 2 and 3. T(2) with X(1) compares 2 and 2.
 ; Follow W1 from the last low-byte comparison in these recordings.
+; With unequal pages W1 compares only their low digits. In
+; revisit-late, $20 minus zero gives ACC $20 and both carries.
+; The copy below follows even though these are no longer sizes.
     CALL compare_pointer_order ; 3B21 ПВ · array-parameter
     BNW1 .adjust_result_count ; 3B23 УП0 · array-parameter
 

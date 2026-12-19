@@ -3,7 +3,11 @@
 ; П11 devices and command values at IO boundaries
 .equ keyboard_device, 1
 .equ crt_device, 5
+; Commands 8, 9 and 10 mark first, subsequent and last bytes at device 12.
+; Command 9 alone sends a character to device 5.
+.equ first_character, 8
 .equ write_character, 9
+.equ last_character, 10
 .equ query_ready, 4
 .equ sign_bit, $80
 .equ printer_device, 12

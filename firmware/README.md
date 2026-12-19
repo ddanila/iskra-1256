@@ -83,7 +83,7 @@ mode a skipped jump calls $1A45 and reads all eleven characters of
 НЕ ВЫПОЛНЕН from $0507. A taken jump calls $1A3A. Reproduce both with
 `make firmware-completion`.
 
-In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L76)
+In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L79)
 and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
 
 See the [typed input and storage walkthrough](trainer-fields.md) for

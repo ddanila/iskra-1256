@@ -35,7 +35,7 @@ select_crt:
     JMP select_device         ; 0C16 БП
 
 ; The carriage return and line feed at $09F9 make separate selections.
-; Contract · Stage the character in B0 and one in B4. Device 12 shares the CRT selection code. A normal write uses command ten. With the printer absent, the selection itself reports 0142 and returns without sending the byte.
+; Contract · Stage the character in B0 and one in B4. Select device 12 through the shared CRT code. $1FC6 can clear the command bias. A missing reply or status zero reports 0142 without sending the byte. Return zero to the original caller.
 select_printer:
     ST B0                     ; 0C18 ↑В
     ADDK 1                    ; 0C19 +К
@@ -49,17 +49,22 @@ select_device:
     ST B1                     ; 0C1E ↑В
     IO                        ; 0C1F Вызов
     BNW1 disable_printer_echo ; 0C20 УП0
-    CALL dispatch_output_status ; 0C22 ПВ
+    CALL prepare_printer_command ; 0C22 ПВ
+; Entry · The command preparer returns with ACC zero. A busy reply loops here. Do not select the device again.
+poll_device_status:
     ADDK query_ready          ; 0C24 +К
 
 ; observed · Poll command 4
-crt_status:
+; Contract · With command four in ACC, read the selected device. Status zero enters the fault handler. One repeats the poll. Two sends B0. Neither busy nor ready consumes another return slot.
+read_output_status:
     IO                        ; 0C25 Вызов
     DISPATCH $0C              ; 0C26 ПК
-    .byte $3B, $24            ; 0C28 unclassified
+    .byte lo(disable_printer_echo) ; 0C28 fault
+    .byte lo(poll_device_status) ; 0C29 busy
     .byte lo(send_output_character) ; 0C2A dispatch offset
 
 ; observed · Exchange the character and issue command nine plus B4
+; Contract · ACC zero, B0 the seven-bit code. Full carry on $5F minus B0 passes codes through $5F unchanged. Otherwise add $80 for the upper alphabet. Move the result to OUT, issue command nine plus B4 and return zero with the reply in B0.
 send_output_character:
     ADDI $5F                  ; 0C2B +С
     SUB B0                    ; 0C2D −В
@@ -73,15 +78,16 @@ send_output_character:
     ADD B4                    ; 0C35 +В
     ADDI write_character      ; 0C36 +С
 
-; observed · Device 5 command 9
-crt_write:
+; The acknowledgement is saved in B0. Unlike П7 $314D no reply dispatch follows.
+; Contract · Send OUT to the selected device. Command nine for the CRT, nine or ten in the recorded printer runs. Save the reply in B0 and return zero with the I/O flags.
+write_selected_character:
     IO                        ; 0C38 Вызов
     ST B0                     ; 0C39 ↑В
     RET                       ; 0C3A ВВ
 
-; Entry · W1 clear at $0C20 supplies ACC zero. Clear console_state and printer_echo, report $62 (octal 0142) on the CRT, clear console_mode and return. In printer-offline both calls resume at $09FB.
+; Entry · Enter with zero from silence at $0C20 or status zero at $0C26. Clear printer_state and printer_echo, report octal 0142 on the CRT and clear console_mode. Direct WRITE resumes at $09FB. LIST returns to $0C4F with B6 changed by the diagnostic.
 disable_printer_echo:
-    ST [console_state]        ; 0C3B ↑Я · printer-offline
+    ST [printer_state]        ; 0C3B ↑Я · printer-offline
     ST [printer_echo]         ; 0C3D ↑Я · printer-offline
     ADDI printer_missing      ; 0C3F +С · printer-offline
     CALL report_diagnostic    ; 0C41 ПВ · printer-offline
@@ -90,7 +96,7 @@ disable_printer_echo:
 
 ; observed · Check $62 before selecting the printer
 ; ACC supplies the character. Only printer_echo = 1 reaches select_printer. B1 is scratch.
-; Contract · Save the character in B1. Send it to the printer only when printer_echo equals one.
+; Contract · Save the character in B1. Test the low nibble of printer_echo with W1 after subtracting one. Zero bypasses the printer. One selects device 12. B0, B1 and B4 are scratch on that path. Both exits return ACC zero.
 print_if_enabled:
 .scope
 .reg printer_byte, B1
@@ -105,6 +111,7 @@ print_if_enabled:
     RET                       ; 0C4F ВВ
 
 ; observed · Send carriage return and line feed through the printer gate
+; Contract · Send CR then LF through the echo gate. If CR fails, $0C3D clears the gate before LF. Return zero, with the same scratch registers as print_if_enabled.
 print_newline:
     ADDI carriage_return      ; 0C50 +С
 .endscope
@@ -146,6 +153,8 @@ output_control_or_character:
     CALL print_if_enabled     ; 0C70 ПВ
     ADD [output_row]          ; 0C72 +Я
     XORI $0F                  ; 0C74 ДС
+; Line feeds still reach the CRT at row fifteen. Only the RAM
+; row counter saturates. See index-shift and echo-before-busy.
     BW1 .reset_output_column  ; 0C76 УП1
     ADD [output_row]          ; 0C78 +Я
     ADDK.ST 1                 ; 0C7A +К↑
@@ -227,6 +236,8 @@ check_console_mode:
     BNW1 .done                ; 0CDC УП0
     ADD [printer_echo]        ; 0CDE +Я
     SUBK 1                    ; 0CE0 −К
+; W2 reads the full subtraction. With LIST enabled keep DISPLAY
+; active on the last row. Otherwise the next key must resume it.
     BW2 .done                 ; 0CE1 УП2
 
 .clear_console_mode:
@@ -242,6 +253,8 @@ expand_console_token:
 ; observed · Fetch length into B7 and offset into B8. Check the output width before emitting.
 ; Contract · The token in ACC selects its width in B7 and offset in B8. Add width to column, then $BF. Full carry on that second add means at least 65 columns. Wrap before emitting the token and check LINE in П10 $0D1D.
 prepare_token_output:
+; After a fault during LIST, the nested diagnostic leaves B6 at
+; $20. The length and offset come from $0BD5 and $0B1F.
     CALL read_token_length    ; 0CE7 ПВ
     ST token_remaining        ; 0CE9 ↑В
     CALL locate_token_text    ; 0CEA ПВ

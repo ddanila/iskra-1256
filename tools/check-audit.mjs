@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 
 const runs = JSON.parse(readFileSync("firmware/audit-runs.json", "utf8"));
 const readings = JSON.parse(readFileSync("firmware/trainer-replays.json", "utf8"));
+const printing = JSON.parse(readFileSync("firmware/p7-printer-replays.json", "utf8"));
+const p7Ids = new Set(runs.p7.map(r => r.id));
+for (const name of Object.keys(printing)) assert.ok(p7Ids.has(name), name);
 const trainerIds = new Set(runs.trainer.map(r => r.id));
 for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
@@ -14,6 +17,10 @@ for (const [image, sessions] of Object.entries(runs)) {
     cpu._initialize();
     if (run.disconnected) cpu.attach_cassette(0);
     if (run.printerDisconnected) cpu.attach_printer(0);
+    if (run.daro) {
+      const { resetPolls, bytePolls, paperOut } = run.daro;
+      cpu.printer_handshake(resetPolls, bytePolls, Number(paperOut));
+    }
     cpu.trainer_mode(Number(image === "trainer"));
     cpu.adc_demo(Number(!!run.adc));
     assert.equal(cpu.configure(run.ramKiB), 0);
@@ -42,17 +49,26 @@ for (const [image, sessions] of Object.entries(runs)) {
       "floor-limit": ["!0130 ERROR"],
     };
     const example = image === "trainer" && readings[run.id];
+    const printer = image === "p7" && printing[run.id];
+    if (printer || example?.paper !== undefined) {
+      const expected = printer ? Buffer.from(printer.paperHex, "hex") : Buffer.from(example.paper, "ascii");
+      const paper = Buffer.from(cpu.memory.buffer, cpu.print_data(), cpu.take_print());
+      assert.deepEqual(paper, expected, run.id);
+    }
     const quoted = run.id.startsWith("p7-quote-");
     const emptyName = run.id.startsWith("token-tail-");
-    if (example || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    if (printer || example || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (example) {
+      if (printer) {
+        const expected = printer.display.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+        assert.deepEqual(lines, expected, run.id);
+      } else if (example) {
         // The display chip renders terminal byte $24 as a currency sign.
-        const expected = example.output
+        const expected = example.output.flatMap(line => line.split("\n"))
           .map(line => line.replaceAll("$", "¤").trim()).filter(Boolean);
         assert.deepEqual(lines.slice(-expected.length), expected, run.id);
       } else if (emptyName) {

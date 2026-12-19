@@ -14,6 +14,7 @@ from pathlib import Path
 from . import (
     dictionary,
     firmware_words,
+    p7_printer,
     reading_cases,
     recovery,
     token_tail,
@@ -389,6 +390,8 @@ def record_path(run):
     meta = pack(image, name, run["id"], rows, keys)
     if image == "trainer" and name in reading_cases.TRAINER:
         meta["example"] = reading_cases.TRAINER[name]
+    if run["id"] in p7_printer.EXAMPLES:
+        meta["example"] = p7_printer.EXAMPLES[run["id"]]
     return dict(meta, auditSteps=len(rows))
 
 

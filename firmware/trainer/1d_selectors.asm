@@ -577,61 +577,75 @@ retreat_scan_pointer:
 
 .endscope
 
-; observed · Test B4 and dispatch on $86
-dispatch_output_status:
-    SUB B4                    ; 1FC6 −В
-    BW2 unobserved_console_reply.done                 ; 1FC7 УП2
+; Compare an immediately ready printer with a busy one.
+.scope
+.reg pending_byte, B0
+.reg poll_low, B1
+.reg command_bias, B4
+.equ poll_high_limit, $A8
+; The cold start at $0001 and a failure at $0C3B clear printer_state.
+; Contract · From $0C22 in П10 with ACC zero, B0 the output byte and B4 zero for CRT or one for printer. Full carry on zero minus B4 bypasses printer setup. Otherwise use state $86 and commands one and four to choose B4. B1 is scratch. Return zero at $1FFD without changing page or bank.
+prepare_printer_command:
+    SUB command_bias          ; 1FC6 −В
+    BW2 finish_printer_selection ; 1FC7 УП2
 
-route_console_state:
-    ADD [console_state]       ; 1FC9 +Я
+; Entry · Read printer_state. Zero initializes the device. One keeps the bias. Two counts ready replies. The initial poll at $1FD4 fixes this choice until an error or restart.
+route_printer_state:
+    ADD [printer_state]       ; 1FC9 +Я
     DISPATCH $1F              ; 1FCB ПК
-    .byte lo(read_console_channels) ; 1FCD dispatch offset from $1FCB
-    .byte $FD                 ; 1FCE unclassified
-    .byte lo(check_console_reply) ; 1FCF dispatch offset from $1FCB
+    .byte lo(initialize_printer) ; 1FCD dispatch offset from $1FCB
+    .byte lo(finish_printer_selection) ; 1FCE no initial ready reply
+    .byte lo(count_ready_replies) ; 1FCF dispatch offset from $1FCB
 
-; Observed from $1FCB. See key-list.
-read_console_channels:
+; Entry · Send initialization command one and seed poll_low from its reply. Query immediately. Only reply two takes both increments and selects state two. Busy and fault both choose one. $0C25 distinguishes them.
+initialize_printer:
     ADDK 1                    ; 1FD0 +К
     IO                        ; 1FD1 Вызов
-    ST B1                     ; 1FD2 ↑В
-    ADDK 4                    ; 1FD3 +К
+    ST poll_low               ; 1FD2 ↑В
+    ADDK query_ready          ; 1FD3 +К
     IO                        ; 1FD4 Вызов
     XORI $02                  ; 1FD5 ДС
-    BNW1 advance_console_state ; 1FD7 УП0
+    BNW1 store_printer_state  ; 1FD7 УП0
     ADDK 1                    ; 1FD9 +К
 
-advance_console_state:
+store_printer_state:
     ADDK 1                    ; 1FDA +К
-    ST [console_state]        ; 1FDB ↑Я
-    JMP route_console_state   ; 1FDD БП
+    ST [printer_state]        ; 1FDB ↑Я
+    JMP route_printer_state   ; 1FDD БП
 
-; Observed from $1FCB. See key-list.
-check_console_reply:
-    ADDK 4                    ; 1FDF +К
+; Entry · In state two poll command four. While ready, count up in command_bias:poll_low. B1 overflow sets W2 and advances B4. A nonready reply branches to $1FF8 before incrementing either byte.
+count_ready_replies:
+    ADDK query_ready          ; 1FDF +К
     IO                        ; 1FE0 Вызов
     XORI $02                  ; 1FE1 ДС
-    BNW1 unobserved_console_reply ; 1FE3 УП0
-    ADD B1                    ; 1FE5 +В
+    BNW1 select_printer_byte_command ; 1FE3 УП0
+    ADD poll_low              ; 1FE5 +В
     ADDK.ST 1                 ; 1FE6 +К↑
-    BW2 count_console_transfers ; 1FE7 УП2
-    JMP dispatch_output_status ; 1FE9 БП
+    BW2 advance_ready_counter ; 1FE7 УП2
+    JMP prepare_printer_command ; 1FE9 БП
 
-count_console_transfers:
-    ADD B4                    ; 1FEB +В
+; Entry · On each wrap of B1 increment B4. At $A8 send command one again, save the reply in B1 and use command nine. From $0100 this takes $A700 ready replies.
+advance_ready_counter:
+    ADD command_bias          ; 1FEB +В
     ADDK.ST 1                 ; 1FEC +К↑
-    ADD B4                    ; 1FED +В
-    XORI $A8                  ; 1FEE ДС
-    BNW1 dispatch_output_status ; 1FF0 УП0
+    ADD command_bias          ; 1FED +В
+    XORI poll_high_limit      ; 1FEE ДС
+    BNW1 prepare_printer_command ; 1FF0 УП0
     ADDK 1                    ; 1FF2 +К
     IO                        ; 1FF3 Вызов
-    ST B1                     ; 1FF4 ↑В
-    ST B4                     ; 1FF5 ↑В
-    JMP unobserved_console_reply.done ; 1FF6 БП
+    ST poll_low               ; 1FF4 ↑В
+clear_printer_command_bias:
+    ST command_bias           ; 1FF5 ↑В
+    JMP finish_printer_selection ; 1FF6 БП
 
-; Branch destination only. No observed entry.
-unobserved_console_reply:
-    .byte $80, $20, $0D, $2C, $F5 ; 1FF8 unclassified
+; Entry · A nonready poll at $1FE3 clears ACC. Preserve the bias for CR and clear it for all other characters. With two busy polls per byte the bias is still one. See paper-list-first.
+select_printer_byte_command:
+    ADD pending_byte          ; 1FF8 +В
+    XORI carriage_return      ; 1FF9 ДС
+    BNW1 clear_printer_command_bias ; 1FFB УП0
 
-.done:
+; Entry · ACC zero. Return to $0C24 to poll for completion. B0 is unchanged. The write command at $0C36 is nine plus B4.
+finish_printer_selection:
     RET                       ; 1FFD ВВ
+.endscope
     .byte $00, $00            ; 1FFE unclassified

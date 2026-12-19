@@ -51,11 +51,11 @@ high first, starting at $66 plus twice its number.
    `82 10 00 B8`. Its last two bytes have not changed. Closing the
    scope [restores thirteen](trainer/28_execution.asm#L1523) from
    pointer four. The copy in the record survives.
-4. [Enter the block](trainer/32_expressions.asm#L1116). $3694 appends
+4. [Enter the block](trainer/32_expressions.asm#L1121). $3694 appends
    the stack address at pointer three. $3698 replaces the word that
    referred to itself with the advanced pointer three, here $011C.
    The bytes at $00B8 now begin `01 1C A2 E1`. Ordinary scalar
-   declarations receive [addresses of new slots](trainer/32_expressions.asm#L274)
+   declarations receive [addresses of new slots](trainer/32_expressions.asm#L276)
    through $365F. T is still waiting for its argument.
 5. In `P(F)`, $3BCB recognizes class four. $3BDC retreats the stack,
    sets the evaluation flag and clears the name flag. $3BE3 goes to
@@ -66,7 +66,7 @@ high first, starting at $66 plus twice its number.
    $80 at $00F0, the entry for **P**.
 6. `A:=T` follows the pair at $00E4 through $321C and $2964.
    Pointer seven becomes $00B8. $3E9A reads $01 there. The copy
-   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2026)
+   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2031)
    still requests the result of F. The first pair at $011C is $FF,
    so $32DC reports 0102.
 
@@ -125,7 +125,7 @@ The following sequence explains the second entry to P.
 | 257,656 | The precedence table at $3928 gives zero for the $28 marker. Execution then resumes at the following byte. |
 | 257,716 | $290E stores $3B, the semicolon following the inner END. |
 | 257,778 | The next stacked selector is $05. The table at $3905 returns one. The subtraction at $3958 gives zero with full carry. |
-| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2106). |
+| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2111). |
 | 257,818 | $3A61 starts at $00E6, just beyond T’s four-byte record. |
 | 258,231 | $3A63 copies $00F0 to pointer two. This time P reads the cleared argument and writes zero to A. |
 
@@ -159,14 +159,14 @@ another 0104 and requires another DISPLAY.
 The first 0104 happens inside P. Reading T [unpacks its control
 byte](trainer/28_execution.asm#L1273), leaving $10 in $3D. At $3F99
 the INTEGER destination sees the bit and $3F9B clears it before
-calling П10. [The digit count](trainer/06_arithmetic.asm#L960) at
+calling П10. [The digit count](trainer/06_arithmetic.asm#L971) at
 $0925 changes from $60 to $5F. Its **low nibble** borrows. $0926
 therefore falls through to $0928 and the diagnostic. $08EE returns,
 the header $03 reaches P’s result, and $3A21 reads it back.
 Unpacking the INTEGER result clears $3D again. The keyboard poll
 comes after that read.
 
-[The type merge](trainer/32_expressions.asm#L444) uses two sources.
+[The type merge](trainer/32_expressions.asm#L446) uses two sources.
 The right operand leaves $3D. The left operand’s flags come back
 from the stack through $21C5 into $44. For the additions here the
 two subtract-one tests give the following rule.
@@ -201,9 +201,9 @@ orders give 1100. **recover-difference** gives 900.
 Use `COMMON X(2)=2*3.` followed by `A=X(2)`. There are three
 separate decisions to inspect.
 
-* [Reserve the slots](trainer/3d_translator.asm#L726). $3FC5 copies
+* [Reserve the slots](trainer/3d_translator.asm#L729). $3FC5 copies
   pointer fourteen to three. While three is below nine, $3300 sets
-  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L477)
+  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L480)
   includes the header in B2. RUN appends four bytes and then skips
   three more. D-RUN appends seven. Both reach the next numeric slot
   seven bytes later.
@@ -285,7 +285,7 @@ introduce a new keyword.
    succeeds again. This is a property of the 16-bit cursor on the
    4 KiB model. Most of the addresses have no installed RAM.
 5. [Character output](trainer/20_pointers.asm#L823) encounters $DF
-   at $0E1E. [The expansion](trainer/0c_console.asm#L244) uses
+   at $0E1E. [The expansion](trainer/0c_console.asm#L255) uses
    [length two](trainer/0a_tables.asm#L159) and
    [offset $9C](trainer/0a_tables.asm#L232). P and R go to device five.
    By the time the keyboard waits, these characters have scrolled away.

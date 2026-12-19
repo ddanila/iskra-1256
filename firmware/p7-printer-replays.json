@@ -1,0 +1,156 @@
+{
+  "p7-print-busy": {
+    "group": "Printing in П7",
+    "title": "Send ABC and a line ending",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"ABC\",)\r\n:",
+    "paperHex": "4142430a0d"
+  },
+  "p7-print-instant": {
+    "group": "Printing in П7",
+    "title": "Accept each character immediately",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"ABC\",)\r\n:",
+    "paperHex": "4142430a0d"
+  },
+  "p7-print-off": {
+    "group": "Printing in П7",
+    "title": "Try the same print without a reply",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "printerDisconnected": true,
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"ABC\",)\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 43\r\n:",
+    "paperHex": ""
+  },
+  "p7-print-fault": {
+    "group": "Printing in П7",
+    "title": "Report an answered fault",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"ABC\",)\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 44\r\n:",
+    "paperHex": ""
+  },
+  "p7-print-single": {
+    "group": "Printing in П7",
+    "title": "Send one character",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"A\",,)"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"A\",,)\r\n:",
+    "paperHex": "41"
+  },
+  "p7-print-short": {
+    "group": "Printing in П7",
+    "title": "Omit the line ending",
+    "lines": [
+      "СЕЛЕКТ(3,12,100)",
+      "ПЕЧАТЬ(\"ABC\",,)"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":CEЛEKT(3,12,100)\r\n:ПEЧATЬ(\"ABC\",,)\r\n:",
+    "paperHex": "414243"
+  },
+  "p7-print-program": {
+    "group": "Printing in П7",
+    "title": "Print from a stored program",
+    "lines": [
+      "#СЕЛЕКТ(3,12,100)",
+      "#ПЕЧАТЬ(\"ABC\",)",
+      "СЧЕТ"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":1 CEЛEKT(3,12,100)\r\n:2 ПEЧATЬ(\"ABC\",)\r\n:CЧET \r\n:",
+    "paperHex": "4142430a0d"
+  },
+  "p7-print-fault-program": {
+    "group": "Printing in П7",
+    "title": "Display the failing program line",
+    "lines": [
+      "#СЕЛЕКТ(3,12,100)",
+      "#ПЕЧАТЬ(\"ABC\",)",
+      "СЧЕТ"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": true
+    },
+    "display": ":1 CEЛEKT(3,12,100)\r\n:2 ПEЧATЬ(\"ABC\",)\r\n:CЧET \r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 44\r\n2 ПEЧATЬ(\"ABC\",)\r\n:",
+    "paperHex": ""
+  },
+  "p7-print-console": {
+    "group": "Printing in П7",
+    "title": "Move the keyboard echo to the printer",
+    "lines": [
+      "СЕЛЕКТ(16,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":CEЛEKT(16,12,100)\r\nABC\n\r",
+    "paperHex": "0f033af045fe4154f82822414243222c290d0a3a"
+  },
+  "p7-print-display": {
+    "group": "Printing in П7",
+    "title": "Redirect the console without busy replies",
+    "lines": [
+      "СЕЛЕКТ(16,12,100)",
+      "ПЕЧАТЬ(\"ABC\",)"
+    ],
+    "display": ":CEЛEKT(16,12,100)\r\nABC\n\r",
+    "paperHex": "0f033af045fe4154f82822414243222c290d0a3a"
+  },
+  "p7-print-console-program": {
+    "group": "Printing in П7",
+    "title": "Redirect the console from a stored program",
+    "lines": [
+      "#СЕЛЕКТ(16,12,100)",
+      "#ПЕЧАТЬ(\"ABC\",)",
+      "СЧЕТ"
+    ],
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "display": ":1 CEЛEKT(16,12,100)\r\n:2 ПEЧATЬ(\"ABC\",)\r\n:CЧET \r\nABC\n\r",
+    "paperHex": "0f033a"
+  }
+}

@@ -54,6 +54,53 @@ def window(data, start, end, *, trainer=True, daro=None):
     ]
 
 
+def trainer_window(case, start, end):
+    """Compare a bounded keyboard run from power-on. Collect no audit credit."""
+    if case.ram != 4:
+        raise ValueError("These windows require a 4 KiB trainer")
+    return window(image("trainer") + " ".join(case.stream()).encode(), start, end)
+
+
+def expect_events(rows, *events):
+    """Check selected transfers or accesses in order within a matched bus window."""
+    pending = iter(events)
+    expected = next(pending)
+    for row in rows:
+        if row[0] in (b"D", b"P"):
+            continue
+        kind, _, addr, value, *_ = row
+        observed = (
+            kind.decode(),
+            int(addr, 16),
+            int(row[5] if kind == b"R" else value, 16),
+        )
+        if observed == expected:
+            expected = next(pending, None)
+            if expected is None:
+                return
+    raise ValueError(f"Missing event {expected} in matched trace")
+
+
+def check_unmapped_pair(rows, target):
+    """At $2133 a missing page supplies zero without a physical RAM read."""
+    if target < 4096:
+        raise ValueError("Expected a target outside 4 KiB")
+    pending = target
+    offset = None
+    for row in rows:
+        if row[0] == b"r" and row[2] == b"001f":
+            offset = int(row[3], 16)
+        if row[0] == b"R" and row[2] == b"2133":
+            page = int(row[-1].removeprefix(b"PAGE="), 16)
+            if offset == pending & 255 and page == pending >> 8:
+                if row[6] != b"A=00":
+                    raise ValueError(f"Unexpected reply from ${pending:04X}")
+                if pending == target + 1:
+                    return
+                pending += 1
+    raise ValueError(f"Missing read at ${pending:04X}")
+
+
 def replay(item, trainer, count):
     name = item["id"]
     trace = FOLDER / (name + ".txt")

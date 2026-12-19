@@ -5,10 +5,12 @@
 ; Focus · Multiplication · Enter at multiply_path and follow the decimal work area.
 .org $1600
 
-arithmetic_set_bits_08_in_a1:
-    CALL set_bits_08_in_a1    ; 1600 ПВ
+; Contract · With ACC and page zero, exchange only the digits. Multiplication combines the signs and exponents symmetrically. Fall through with A0 = $08 and A1 = $10.
+exchange_and_multiply:
+    CALL exchange_digit_groups; 1600 ПВ
 
 ; observed · Probe 9*3
+; Contract · Combine the operand signs in B4 and add their scales in B2 with a bias of one. B1 bounds the active pairs. Prepare both shifts of the second factor, then process the low and high digits of the first factor in turn. B3 holds each multiplier digit. Continue to normalization.
 multiply_path:
     CALL combine_operand_signs ; 1602 ПВ
     CALL inspect_leading_digit ; 1604 ПВ
@@ -20,6 +22,8 @@ multiply_path:
     ST A1                     ; 160C ↑А
     ORI $10                   ; 160D ∨
     ST A2                     ; 160F ↑А
+; A1 receives the pairs starting at $09. A2 starts with the high
+; digit at $08. Division exchanges the two destinations.
     CALL finish_shifted_digit_pair ; 1610 ПВ
     ADD B1                    ; 1612 +В
     ST A0                     ; 1613 ↑А
@@ -139,7 +143,7 @@ add_path:
 .compare_signs:
     SUB B4                    ; 1688 −В
     BW2 .subtract_groups      ; 1689 УП2
-    CALL set_bits_08_in_a1    ; 168B ПВ
+    CALL exchange_digit_groups; 168B ПВ
 
 .subtract_groups:
     ORI $08                   ; 168D ∨

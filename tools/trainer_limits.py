@@ -58,10 +58,98 @@ LIMITS = (
 )
 
 
-def check(name, source, retired, pc, base, expected, opcode=0x35):
+def verify_origin(case, retired):
+    """Trace the marker to the exact pair(s) present at the guard."""
+    rows = circuit.trainer_window(case, retired - 4500, retired)
+    if case.name in ("repeat-below", "array-scalar"):
+        address, byte = (0xFE, 15) if case.name == "repeat-below" else (0x11A, 255)
+        circuit.expect_events(
+            rows,
+            ("r", address, byte),
+            ("R", 0x3E9A, 0x3E9B),
+            ("w", 15, byte),
+            ("R", 0x3E9E, 0x3E9F),
+        )
+        return
+    if case.name.startswith("revisit-"):
+        low = 0xC9 if case.name == "revisit-moved-one" else 0xCB
+        circuit.expect_events(
+            rows,
+            ("w", low, 0x81),
+            ("r", low, 0x81),
+            ("r", low, 0x81),
+            ("R", 0x360D, 0x363C),
+            ("w", 7, 255),
+            ("R", 0x3303, 0x3305),
+            ("r", 7, 255),
+            ("w", 0xA1, 255),
+            ("R", 0x075C, 0x075D),
+            ("r", 0xA1, 255),
+            ("w", 15, 255),
+            ("R", 0x0595, 0x0596),
+            ("r", 15, 255),
+            ("w", 7, 255),
+            ("R", 0x075C, 0x075D),
+            ("r", 0xA1, 255),
+            ("w", 15, 255),
+            ("R", 0x0595, 0x0596),
+        )
+    else:
+        circuit.expect_events(
+            rows,
+            ("w", 7, 255),
+            ("R", 0x3303, 0x3305),
+            ("R", 0x0300, 0x06EF),
+            ("r", 7, 255),
+            ("w", 15, 255),
+            ("R", 0x06F6, 0x06F7),
+        )
+    circuit.expect_events(
+        rows,
+        ("R", 0x0310, 0x000F),
+        ("r", 15, 255),
+        ("w", 14, 255),
+        ("R", 8, 9),
+        ("r", 15, 15),
+        ("w", 22, 0xF0),
+        ("R", 12, 13),
+        ("r", 15, 0xF0),
+        ("w", 23, 15),
+        ("R", 16, 17),
+    )
+
+
+def resumed_inputs():
+    from .reading_cases import TRAINER
+
+    for name, base, retired in (
+        ("revisit-one", "revisit-zero", 425283),
+        ("revisit-moved-one", "revisit-moved-zero", 421709),
+        ("revisit-alone", "revisit-two", 413525),
+    ):
+        control = TRAINER[base]
+        s = control["source"]
+        source = (
+            s.replace("ВЫВОД(Z,W)", "ВЫВОД(W)")
+            if name == "revisit-alone"
+            else s.replace("ВЫВОД(A)", " ВЫВОД(A)")
+        )
+        check(
+            name,
+            source,
+            retired,
+            0x0738,
+            0x10,
+            "000000000000f00f",
+            keys=control["keys"],
+        )
+
+
+def check(name, source, retired, pc, base, expected, opcode=0x35, *, keys="<DISPLAY>"):
     language = "f" if source.startswith("PROGRAM") else "a"
-    keys = Case(name, language, source).stream()
-    data = circuit.image("trainer") + " ".join(keys).encode()
+    case = Case(name, language, source, keys=keys)
+    verify_origin(case, retired)
+    data = circuit.image("trainer") + " ".join(case.stream()).encode()
 
     def run(engine, limit):
         return subprocess.check_output(
@@ -93,3 +181,4 @@ def check(name, source, retired, pc, base, expected, opcode=0x35):
 if __name__ == "__main__":
     for case in LIMITS:
         check(*case)
+    resumed_inputs()

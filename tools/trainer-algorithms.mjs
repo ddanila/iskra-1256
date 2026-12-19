@@ -1,6 +1,10 @@
 // Inputs are the pre-instruction state from the independent reader replay.
 // The directed 00AF / 07AA experiment in cosim never enters these counts.
 export const trainerAlgorithms = {
+  0xf:
+    "S ← snapshot of pairs $08…$0F, followed by zero\nfor i = 0…7\n  write S[i].high to the low digit at A2\n  advance A0, testing W1 for $0F → $10\n  copy S[i+1] to A1 and its low digit to the high digit at A2\n  if last return, else advance A1 and A2\nmultiply uses A1 = $08, divide uses A2 = $08",
+  0x6ef:
+    "A0 ← 0, A1 ← 8\nrepeat\n  A2 ← RAM[A1]\n  RAM[A1] ← RAM[A0]\n  RAM[A0] ← A2\n  advance A0 and A1\nuntil the increment of A1 carries out of its low digit\nreturn without exchanging B2 and B3 again",
   0xaf: "x ← A2 in 0…99, ACC = 0\nq ← x div 8, r ← x mod 8\nA2 ← 16q + r\nif q = 0 return\ncorrection ← −2q − 6[q ≥ 8] − 6[q ≥ 12]\nrepeat\n  A2 ← byte(A2 + correction)\n  correction ← −6\nuntil the low digit carries\nreturn packed tens and units",
   0x7aa:
     "t ← A1.high, u ← A1.low\nACC ← −6t from six subtractions\nA1 ← byte(16t + u + ACC) = 10t + u\nreturn with ACC zero",
@@ -19,7 +23,7 @@ export const trainerAlgorithms = {
   0x100:
     "S108 after an idle loop, RAM and P2 page retained\nempty stack, bank 0, ACC 0\ndispatch via $0102 to $0F00\nclear the CRT and read one key into B0\nresume at $0F0E with ACC 0, skipping cold initialization",
   0xc1f:
-    "select device in OUT with command 0\nif it replies (W1 set) continue at $0C22\nelse clear console_state and printer_echo\nreport $62 (0142) on the CRT\nclear console_mode and return",
+    "select device in OUT with command 0\nif it replies (W1 set) continue at $0C22\nelse clear printer_state and printer_echo\nreport $62 (0142) on the CRT\nclear console_mode and return",
   0x2082:
     "left ← pointer selected by ACC.high\nright ← pointer selected by ACC.low\nif pages differ return byte(right.page − left.page)\n  W1 compares the low nibbles, W2 the full pages\nif left.offset < right.offset return 0 with both carries\nelse return 1 with neither carry",
   0x2c74:
@@ -43,14 +47,14 @@ export const trainerAlgorithms = {
   0x2f85:
     "if B8 ≠ 0 append normally at $2F66\ncall $1F6E across banks\nrepeat\n  RAM[pointer_4] ← $A2\n  advance pointer_4\n  A3 ← byte(A3 − 1)\nuntil A3 = 0\ncommit the pair at $2F97",
   0x3b21:
-    "pointer_13 holds required size\npointer_12 holds supplied size + 1 modulo 65536\ncompare the two pairs at $2082 with ACC = $DC\nif required < pointer_12 restore the size at $3B25\nelse enter $3B39 and report 0100",
+    "pointer_13 holds required size\npointer_12 holds supplied size + 1 modulo 65536\ncompare the two pairs at $2082 with ACC = $DC\nif pages equal use required.offset < pointer_12.offset\nelse use low(pointer_12.page) ≥ low(required.page)\nif W1 restore the size at $3B25\nelse enter $3B39 and report 0100",
   0x3faa:
     "if BA.low = 0 return with W1 clear\nA6 ← control_flags\ndifference ← byte(selector_count − A6.low)\nW1 ← low(difference) ≠ 0 from SUBK 1\nreturn with that flag",
 };
 
-// These three blocks have the same instruction sequence in the two ROMs.
+// These blocks have the same instruction sequence in the two ROMs.
 // Only the page-local branch offsets move. Keep one prediction for both.
-const counterpart = { 0x1321: 0xaf, 0x1709: 0x7aa, 0x1100: 0x73e };
+const counterpart = { 0x1308: 0xf, 0x1b06: 0x6ef, 0x1321: 0xaf, 0x1709: 0x7aa, 0x1100: 0x73e };
 export const p7DigitAlgorithms = Object.fromEntries(
   Object.entries(counterpart).map(([pc, peer]) => [
     pc,
@@ -78,6 +82,37 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
     return row.at(-5) === 1 && row.at(-4) === addr && row.at(-1) === value;
   }
   switch (pc) {
+    case 0xf: {
+      // One iteration per visit, including the shared entry on the
+      // second instruction group. One output aliases the source.
+      const src = ram[24], whole = ram[25], split = ram[26];
+      check(!acc && !page && src >= 8 && src <= 15 &&
+        ((whole === src && split === src + 8) ||
+         (split === src && whole === src + 8)));
+      const first = ram[src] >> 4, last = src === 15;
+      const next = last ? 0 : ram[src + 1];
+      check(stored(1, split, (ram[split] & 240) | first) &&
+        stored(3, 24, src + 1) &&
+        dest(4) === (last ? 0x15 : 0x07));
+      check(stored(last ? 5 : 6, whole, next) &&
+        stored(last ? 6 : 10, split, ((next & 15) << 4) | first));
+      if (last) check(at(7)[2] === 2);
+      else check(stored(8, 25, whole + 1) && stored(12, 26, split + 1) &&
+        dest(12) === 0xf);
+      break;
+    }
+    case 0x6ef: {
+      check(!acc && !page && stored(1, 25, 8) && stored(2, 24, 0));
+      for (let k = 0; k < 8; ++k) {
+        const n = 3 + 11 * k;
+        check(stored(n + 1, 26, ram[8 + k]) &&
+          stored(n + 3, 8 + k, ram[k]) && stored(n + 5, k, ram[8 + k]) &&
+          stored(n + 7, 24, k + 1) && stored(n + 9, 25, k + 9) &&
+          dest(n + 10) === (k === 7 ? 0x6ff : 0x6f3));
+      }
+      check(at(91)[2] === 2);
+      break;
+    }
     case 0xaf: {
       const x = ram[26],
         q = x >> 3;
@@ -304,11 +339,15 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
     }
     case 0x3b21: {
       const needed = pair(0x80),
-        bound = pair(0x7e);
+        bound = pair(0x7e),
+        same = needed >> 8 === bound >> 8,
+        fits = same ? needed < bound : ((bound >> 8) & 15) >= ((needed >> 8) & 15),
+        branch = find(0x3b23, 1, 40);
       check(
         acc === 0xdc &&
           dest(0) === 0x2082 &&
-          dest(find(0x3b23, 1, 40)) === (needed < bound ? 0x3b25 : 0x3b39),
+          !!(at(branch)[3] & 256) === fits &&
+          dest(branch) === (fits ? 0x3b25 : 0x3b39),
       );
       break;
     }

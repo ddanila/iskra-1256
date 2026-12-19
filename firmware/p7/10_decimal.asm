@@ -823,26 +823,41 @@ load_a4_into_b3:
 .org $1300
 
 ; observed · Copy each source byte at A0 to A1 and repack its nibbles through A2 until A0 wraps.
+; Contract · Loop body. ACC and page zero. Copy the next pair to A1 before changing either digit. Its low digit completes the byte at A2. Advance both destinations, then fall through with A0 unchanged.
 copy_and_shift_digit_group:
-    ADD [A0]                  ; 1300 +(А)
-    ST [A1]                   ; 1301 ↑(А)
-    ADD A1                    ; 1302 +А
+.scope
+.reg source_pair, A0
+.reg whole_pair, A1
+.reg split_pair, A2
+    ADD [source_pair]         ; 1300 +(А)
+    ST [whole_pair]           ; 1301 ↑(А)
+    ADD whole_pair            ; 1302 +А
     ADDK.ST 1                 ; 1303 +К↑
-    ADD.L [A0]                ; 1304 +М(А)
-    ST.H [A2]                 ; 1305 ↑С(А)
-    ADD A2                    ; 1306 +А
+    ADD.L [source_pair]       ; 1304 +М(А)
+    ST.H [split_pair]         ; 1305 ↑С(А)
+    ADD split_pair            ; 1306 +А
     ADDK.ST 1                 ; 1307 +К↑
+.endscope
 
-; Contract · Move the high digit from A0 into the low half at A2.
+; Contract · Call with A0 = $08 and destinations $08 and $10. Multiply at $1610 uses A1 = $08. Divide at $1023 uses A2 = $08. Start with the high digit only. Stop on the low carry from $0F + 1 in A0. Clear the last whole byte and the last high digit. Return ACC zero, W1 set and W2 clear. Compare trainer $000F.
 finish_shifted_digit_pair:
-    ADD.H [A0]                ; 1308 +С(А)
-    ST.L [A2]                 ; 1309 ↑М(А)
-    ADD A0                    ; 130A +А
+.scope
+.reg source_pair, A0
+.reg whole_pair, A1
+.reg split_pair, A2
+; If the source ends with $23 and $45, the last two shifted bytes
+; are $52 and $04. Read the low digit before replacing it.
+    ADD.H [source_pair]       ; 1308 +С(А)
+    ST.L [split_pair]         ; 1309 ↑М(А)
+    ADD source_pair           ; 130A +А
     ADDK.ST 1                 ; 130B +К↑
-    BNW1 copy_and_shift_digit_group ; 130C УП0
-    ST [A1]                   ; 130E ↑(А)
-    ST.H [A2]                 ; 130F ↑С(А)
+; Eight pairs in ascending address order. A1 and A2 end on
+; $0F and $17 in one order or the other.
+    BNW1 copy_and_shift_digit_group; 130C УП0
+    ST [whole_pair]           ; 130E ↑(А)
+    ST.H [split_pair]         ; 130F ↑С(А)
     RET                       ; 1310 ВВ
+.endscope
 
 bias_decimal_destination:
     ORI $9C                   ; 1311 ∨

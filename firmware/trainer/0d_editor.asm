@@ -5,7 +5,7 @@
 ; Focus · Character fetch · Track a console byte into the editor.
 .org $0D00
 
-; Contract · With the token offset and remaining length set, fetch one byte into B6. For nonzero expression mode turn apostrophe into space. Emit it, advance the offset and count down. A zero count dispatches to check_console_mode at $0CC0.
+; Contract · With the token offset and remaining length set, fetch one byte into B6. For nonzero expression mode turn apostrophe into space. Emit it, advance B8 and decrement B7. A zero low nibble dispatches to check_console_mode at $0CC0. The whole byte need not be zero.
 fetch_console_character:
     CALL read_token_character ; 0D00 ПВ
     ST B6                     ; 0D02 ↑В
@@ -24,6 +24,9 @@ fetch_console_character:
     ADDK.ST 1                 ; 0D14 +К↑
     ADD token_remaining       ; 0D15 +В
     SUBK.ST 1                 ; 0D16 −К↑
+; ACC is zero after SUBK.ST. W1 sees no borrow from the low
+; nibble for B7 = $70, so a width of $7C emits just 12 bytes.
+; This also means a starting width with low digit zero emits 16.
     SUB token_remaining       ; 0D17 −В
     BNW1 fetch_console_character ; 0D18 УП0
     DISPATCH $0C              ; 0D1A ПК
@@ -165,6 +168,9 @@ format_diagnostic_line:
     CALL output_control_or_character ; 0DA8 ПВ
     CALL emit_octal_code_digits ; 0DAA ПВ
     CALL emit_space           ; 0DAC ПВ
+; This reads B6 again after the newline and digits. If the printer
+; failed on that newline, BA is now $62 and the last character in
+; ERROR is a space. The interrupted LIST thus emits DEBUGSUPPRES.
     ADD B6                    ; 0DAE +В
     CALL prepare_token_output ; 0DAF ПВ
     ADD [editor_switch]       ; 0DB1 +Я

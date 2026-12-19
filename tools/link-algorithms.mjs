@@ -1,9 +1,17 @@
+const expressionTargets = [
+  0x29, 0x0f, 0x60, 0x24, 0x2c, 0x3a, 0x5a, 0x64, 0x3a,
+];
+const declarationTargets = [
+  0x1f, 0x3c, 0x43, 0x54, 0x59, 0x4f, 0x6f, 0x7b, 0x4f, 0x4f, 0x87, 0x92, 0x9c,
+  0xbd, 0xc1, 0xda,
+];
+
 // Check the in-range directory separately from reads past its end.
 // No static check is counted as a retired instruction or a table read.
 export function checkLinkTables(rom) {
   const expect = (pc, bytes) => {
     if (bytes.some((b, k) => rom[pc + k] !== b))
-      throw Error("Unexpected token reader at $" + pc.toString(16));
+      throw Error("Unexpected trainer reader at $" + pc.toString(16));
   };
   expect(0xa00, [0x49, 0x2d, 6, 0x30, 11, 0, 0x88, 0x26, 0x3b]);
   expect(0xb00, [0x88, 0x26, 0x3b]);
@@ -27,6 +35,28 @@ export function checkLinkTables(rom) {
   expect(0xb94, [2]);
   expect(0xbde, [0x9c]);
   expect(0xa9c, [0x50, 0x52]);
+  // $3504 can read bytes beyond the named slots if a record is damaged.
+  // Only $360D has an offset for every value of a four-bit selector.
+  expect(0x3502, [0x24, 0x47, 0x30, 0x35, ...expressionTargets]);
+  expect(0x3600, [
+    0x23,
+    9,
+    0x74,
+    0x2c,
+    0x0c,
+    0xb4,
+    0x25,
+    0x47,
+    0x23,
+    0x44,
+    0x14,
+    0xd0,
+    0xb4,
+    0x30,
+    0x36,
+    ...declarationTargets,
+  ]);
+  expect(0x36da, [0x23, 0x23, 0, 0x38, 0x2f, 0x51]);
 }
 
 export const linkAlgorithms = {
@@ -50,6 +80,14 @@ export const linkAlgorithms = {
     "if name_match = 0 save a reference through $29EB\ntagged_code ← byte((unresolved_tag XOR $80) + execution_mode)\nappend tagged_code and control_flags through pointer_9\nreturn with ACC zero\n$300E may append the block link next",
   0x33da:
     "if pending_real ≠ 0 return\npending_real ← control_flags AND $10\nif pending_real ≠ 0 return\nif (B2 AND $3F) ≥ precision_digits\n  report 0104 at $33F4\nelse return without conversion",
+  0x3502:
+    "tag ← current_byte saved by $324A\nread offset at $3506 + tag\njump within page $35\nzero selects $3529, five and eight share $353A\nthere is no range check at the table",
+  0x3600:
+    "digit ← A4\nif low(9 − digit) has no borrow\n  current_byte ← digit\n  control_flags ← RAM[pointer_2]\n  increment pointer_2 including page carry\njump to $3600 + ROM[$360F + digit]\n$88 consumes the control byte, $8F leaves it in place",
+  0x36da:
+    "selector $23 means pointer two and step three\nadd three to pointer_2.low\nif W2 increment pointer_2.high\ncontinue at route_operand_mode",
+  0x3a61:
+    "p ← pointer_4, even after a delayed binding\nwhile RAM[p] outside $80…$8F or equal to $8E\n  p ← word_address(p + (3 if RAM[p] = $8E else 1))\npointer_4 ← p\npointer_2 ← p\nevaluation_flag ← 1\nenter output_and_resume_execution with $3C",
   0x3c96:
     "pointer_7 ← pop_word()  (actual)\npointer_5 ← pop_word()  (formal)\npointer_5 ← word(pointer_5 + 2)\nwrite pointer_7 high then low at pointer_5\nrestore the address of the high byte\ncontinue at route_operand_precedence",
   0x3ebe:
@@ -214,6 +252,66 @@ export function checkLink(steps, i, ram, check) {
       if (left) break;
       const fault = (ram[34] & 63) >= ram[91];
       check(stored(10, 32, ram[91]) && dest(14) === (fault ? 0x33f4 : 0x33f3));
+      break;
+    }
+    case 0x3502: {
+      const digit = ram[0x47];
+      check(
+        acc(1) === digit &&
+          at(1)[7] === 0x3506 + digit &&
+          dest(1) === 0x3500 + expressionTargets[digit],
+      );
+      break;
+    }
+    case 0x3600: {
+      const digit = ram[0x1c],
+        addr = pair(0x6a);
+      check(digit < 16 && acc(1) === 9 && !!(at(2)[3] & 256) === digit <= 9);
+      check(dest(2) === (digit <= 9 ? 0x3605 : 0x360c));
+      let n = 3;
+      if (digit <= 9) {
+        check(stored(4, 0x47, digit) && acc(6) === 0x44 && dest(6) === 0x34d0);
+        const put = write(0x34d4, 7, 0x44, ram[addr]);
+        const low = write(0x2002, put, 0x6b, (addr + 1) & 255);
+        const carry = (addr & 255) === 255;
+        check(dest(low) === (carry ? 0x2006 : 0x2005));
+        if (carry) check(stored(low + 2, 0x6a, ((addr + 1) >> 8) & 255));
+        n = find(0x360c, low, 8);
+      }
+      check(
+        acc(n + 1) === digit &&
+          at(n + 1)[7] === 0x360f + digit &&
+          dest(n + 1) === 0x3600 + declarationTargets[digit],
+      );
+      break;
+    }
+    case 0x36da: {
+      const addr = pair(0x6a),
+        carry = (addr & 255) >= 253;
+      check(acc(1) === 0x23 && dest(1) === 0x2038);
+      const low = write(0x203b, 2, 0x6b, (addr + 3) & 255);
+      check(dest(low) === (carry ? 0x203f : 0x203e));
+      if (carry) check(stored(low + 4, 0x6a, ((addr + 3) >> 8) & 255));
+      check(dest(find(0x36de, low, 8)) === 0x3651);
+      break;
+    }
+    case 0x3a61: {
+      let p = pair(0x6e),
+        scan = 1;
+      check(dest(0) === 0x2a92);
+      for (;;) {
+        const read = find(0x2133, scan, 24),
+          b = ram[p];
+        check(at(read).at(-4) === p && at(read).at(-1) === b);
+        if (b >= 0x80 && b <= 0x8f && b !== 0x8e) break;
+        p = (p + (b === 0x8e ? 3 : 1)) & 65535;
+        scan = find(0x2a92, read, 65);
+      }
+      const copy = find(0x3a63, scan, 60);
+      const high = write(0x20a5, copy, 0x6a, p >> 8);
+      const low = write(0x20ab, high, 0x6b, p & 255);
+      check(stored(find(0x3a66, low), 0x33, 1));
+      check(acc(find(0x3a6a, low)) === 0x3c);
       break;
     }
     case 0x3c96: {

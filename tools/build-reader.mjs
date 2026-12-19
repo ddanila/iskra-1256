@@ -1,3 +1,4 @@
+import { checkDeviceTables } from "./printer-algorithms.mjs";
 import { checkLinkTables } from "./link-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
 import { checkCallTables } from "./call-algorithms.mjs";
@@ -197,6 +198,7 @@ function build(image) {
   if (image === "trainer") checkEditorTables(rom);
   if (image === "trainer") checkCallTables(rom);
   if (image === "trainer") checkDebugTables(rom);
+  checkDeviceTables(image,rom);
   if (image === "trainer") checkLinkTables(rom);
   requireThat(
     data.research === audit.revision &&

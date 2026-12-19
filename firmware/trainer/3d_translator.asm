@@ -433,6 +433,9 @@ load_packed_field:
 ; ST cleared ACC. PAGE now selects page zero for the digit store.
     PAGE                      ; 3E9C УСМ
     ADD pair_or_header        ; 3E9D +В
+; The guard cases array-scalar and repeat-below transfer $FF from
+; $011A and $0F from $00FE respectively. This copy does not test
+; whether either digit is above nine.
     ST [group_cursor]         ; 3E9E ↑(А)
     ADD value_offset          ; 3E9F +А
     ADDK.ST 1                 ; 3EA0 +К↑

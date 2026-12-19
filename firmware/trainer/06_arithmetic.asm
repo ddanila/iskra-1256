@@ -244,7 +244,7 @@ decimal_sequence:
     ST B2                     ; 06E6 ↑В
     JMP route_normalization_setup ; 06E7 БП
 
-; Contract · Save B2 in A2, exchange B2 and B3, then set the group offset in A1.
+; Contract · Save B2 in A2 and restore page zero. Exchange B2 and B3 before falling through to exchange all eight digit pairs.
 exchange_decimal_operands:
     CALL save_active_exponent ; 06E9 ПВ
     ADD B3                    ; 06EB +В
@@ -252,25 +252,33 @@ exchange_decimal_operands:
     ADD A2                    ; 06ED +А
     ST B3                     ; 06EE ↑В
 
-; Contract · Select the digit area with bit three set and read the first pair into A2.
-select_second_group:
+; Contract · ACC and page zero. Exchange $00…07 with $08…0F. Leave the headers unchanged at this entry. Stop on W1 from incrementing A1 to $10. A0 ends at eight, A2 holds the original $0F. Return ACC zero and W2 clear. Compare П7 $1B06.
+exchange_digit_groups:
+.scope
+.reg left_pair, A0
+.reg right_pair, A1
+.reg saved_pair, A2
     ORI $08                   ; 06EF ∨
-    ST A1                     ; 06F1 ↑А
-    ST A0                     ; 06F2 ↑А
+    ST right_pair             ; 06F1 ↑А
+    ST left_pair              ; 06F2 ↑А
 
 .exchange_pair:
-    ADD [A1]                  ; 06F3 +(А)
-    ST A2                     ; 06F4 ↑А
-    ADD [A0]                  ; 06F5 +(А)
-    ST [A1]                   ; 06F6 ↑(А)
-    ADD A2                    ; 06F7 +А
-    ST [A0]                   ; 06F8 ↑(А)
-    ADD A0                    ; 06F9 +А
+    ADD [right_pair]          ; 06F3 +(А)
+    ST saved_pair             ; 06F4 ↑А
+    ADD [left_pair]           ; 06F5 +(А)
+; In procedure-sine the last pair transfers the unassigned marker
+; from $07 to $0F. Follow the split at $0310.
+    ST [right_pair]           ; 06F6 ↑(А)
+    ADD saved_pair            ; 06F7 +А
+    ST [left_pair]            ; 06F8 ↑(А)
+    ADD left_pair             ; 06F9 +А
     ADDK.ST 1                 ; 06FA +К↑
-    ADD A1                    ; 06FB +А
+    ADD right_pair            ; 06FB +А
     ADDK.ST 1                 ; 06FC +К↑
+; W1 belongs to the second increment. W2 stays clear.
     BNW1 .exchange_pair       ; 06FD УП0
     RET                       ; 06FF ВВ
+.endscope
 
 ; Focus · Operand staging · Trace the register transfer into the A0 pointer.
 .org $0700
@@ -395,11 +403,14 @@ start_copy_with_exponent:
     JMP write_digit_and_advance ; 0759 БП
 
 ; observed · Copy from A0 through A1 and stop when A0 reaches the next eight-byte boundary.
+; Contract · Start with ACC zero, source in A0 and destination in A1. Copy ascending pairs to the next source boundary divisible by eight. Return both cursors past the last byte. The copy treats $FF like any pair.
 copy_digit_group:
     ADD [A0]                  ; 075B +(А)
 
-; Contract · Write one pair and advance both byte cursors.
+; Contract · Use ACC instead of reading the first pair. Write at A1, advance A0 and A1, then continue copying if the low three bits of A0 are nonzero. Return ACC zero.
 write_digit_and_advance:
+; In revisit-one the leading $FF travels through $A1 and back via
+; $0595. The digit copy itself never checks the marker.
     ST [A1]                   ; 075C ↑(А)
     ADD A0                    ; 075D +А
     ADDK.ST 1                 ; 075E +К↑

@@ -53,10 +53,10 @@ character. The resulting listing in this example occupies five bytes.
 
 The [end test](trainer/23_workspace.asm#L824) inherits W1 from a
 comparison of pointers two and fourteen in П9. DISPLAY clears mode three
-only after passing the second $24 in this example. [The console](trainer/0c_console.asm#L211)
+only after passing the second $24 in this example. [The console](trainer/0c_console.asm#L220)
 can stop it earlier at row fifteen. LINE uses mode two and stops when the
 column returns to zero. A token that wraps before emission has a separate
-[LINE exit](trainer/0d_editor.asm#L35).
+[LINE exit](trainer/0d_editor.asm#L38).
 
 ## Why 23A becomes two spellings
 
@@ -179,11 +179,11 @@ saved boundary is $04AA and the live cursor is $00A8, so the equality
 test allows a read at $00A7. The following LINE must wrap to show BEGIN.
 This describes that saved state. A matched boundary reports 0024.
 
-[restore_crt_position](trainer/0d_editor.asm#L43) sends SOH, then a line
+[restore_crt_position](trainer/0d_editor.asm#L46) sends SOH, then a line
 feed for each row and a tab for each column. The native audit checks the
 control sequence including trailing tabs. The browser independently
 checks the visible rows after overwriting. **edit-recall** takes a
-[separate route](trainer/0d_editor.asm#L530) through П9 to restore
+[separate route](trainer/0d_editor.asm#L536) through П9 to restore
 $04AA to pointers fifteen and two before announcing 0014 RECALL.
 
 Run `make firmware-reader RESTORED=1` for the CPU comparison and

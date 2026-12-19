@@ -79,6 +79,47 @@ def check(index, first):
         raise ValueError(f"Unexpected pointer path {writes}")
 
 
+def shifted(index, spaces, first):
+    original = TRAINER["index-one" if index == 1 else "index-two"]["source"]
+    source = original.replace("INTEGER I\n", " " * spaces)
+    case = Case(f"I={index}, {spaces} spaces", "f", source)
+    rows = circuit.trainer_window(case, first - 740, first)
+    destination = 0x3B + spaces
+    circuit.expect_events(
+        rows,
+        ("r", 0x38, 0x80),
+        ("w", 0x6B, destination - 1),
+        ("w", 0x6B, destination),
+        ("r", destination, 0x00 if spaces == 14 else 0x1D),
+    )
+    if spaces == 14:
+        circuit.expect_events(
+            rows,
+            ("r", 0x4A, 0xB1),
+            ("r", 0xB1, 0x20),
+            ("r", 0xB2, 0x20),
+            ("w", 0x47, 0),
+            ("r", 0x47, 0),
+            ("R", 0x3504, 0x3529),
+            ("r", 0x4B, 0),
+            ("r", 0x4C, 0),
+        )
+    else:
+        circuit.expect_events(
+            rows,
+            ("w", 0x40, 0x1D),
+            ("R", 0x2919, 0x29BE),
+            ("r", 0x80, 0),
+            ("w", 0x6E, 0x1D),
+            ("w", 0x6F, 0),
+        )
+        circuit.check_unmapped_pair(rows, 0x1D00)
+    check_scan(case, first)
+
+
 if __name__ == "__main__":
-    check(1, 245064)
-    check(2, 245066)
+    for index in (1, 2):
+        delta = 2 * (index - 1)
+        check(index, 245064 + delta)
+        shifted(index, 14, 251213 + delta)
+        shifted(index, 68, 274420 + delta)

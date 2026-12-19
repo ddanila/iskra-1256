@@ -152,7 +152,7 @@ dispatch_arithmetic_digit:
     .byte lo(combine_signs)   ; 0234 dispatch offset
     .byte lo(compare_b3_with_80) ; 0235 dispatch offset
     .byte lo(multiply_decimal_operands) ; 0236 dispatch offset
-    .byte lo(runtime_set_bits_08_in_a1) ; 0237 dispatch offset
+    .byte lo(exchange_and_multiply) ; 0237 dispatch offset
     .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
     .byte lo(route_decimal_sequence) ; 023A dispatch offset
@@ -367,11 +367,12 @@ route_counter_parity:
 ; Focus · Multiplication · Follow both packed decimal operands through the runtime.
 .org $0300
 
-runtime_set_bits_08_in_a1:
-    CALL select_second_group  ; 0300 ПВ
+; Contract · With ACC and page zero, exchange only the digits. Multiplication combines the signs and exponents symmetrically. Fall through with A0 = $08 and A1 = $10.
+exchange_and_multiply:
+    CALL exchange_digit_groups; 0300 ПВ
 
 ; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
-; Contract · A0.H = 3 at $0854 in both 9*3 runs. Isolate B3 sign and load the digit pointer from B1.
+; Contract · Combine the operand signs in B4 and add their scales in B2 with a bias of one. B1 bounds the active pairs. Prepare both shifts of the second factor, then process the low and high digits of the first factor in turn. B3 holds each multiplier digit. Continue to normalization.
 multiply_decimal_operands:
     CALL mask_b3_with_80      ; 0302 ПВ
     CALL inspect_leading_digit ; 0304 ПВ
@@ -384,6 +385,8 @@ multiply_decimal_operands:
     ST A1                     ; 030C ↑А
     ORI $10                   ; 030D ∨
     ST A2                     ; 030F ↑А
+; A1 receives the pairs starting at $09. A2 starts with the high
+; digit at $08. Division exchanges the two destinations.
     CALL finish_shifted_digit_pair ; 0310 ПВ
     ADD B1                    ; 0312 +В
     ST A0                     ; 0313 ↑А
@@ -604,7 +607,7 @@ dispatch_aligned_digits:
 compare_decimal_groups:
     SUB B4                    ; 03E3 −В
     BW2 .subtract_groups      ; 03E4 УП2
-    CALL select_second_group  ; 03E6 ПВ
+    CALL exchange_digit_groups; 03E6 ПВ
 
 .subtract_groups:
     ORI $08                   ; 03E8 ∨
@@ -866,7 +869,7 @@ isolate_sign_from_be:
     ADD A2                    ; 04E4 +А
     CALL fill_digit_group     ; 04E5 ПВ
     DISPATCH $03              ; 04E7 ПК
-    .byte lo(runtime_set_bits_08_in_a1) ; 04E9 dispatch offset
+    .byte lo(exchange_and_multiply) ; 04E9 dispatch offset
 
 route_limit_check:
     DISPATCH $07              ; 04EA ПК
@@ -933,6 +936,8 @@ copy_group_backwards:
 .reg pair_destination, A0
 .reg group_boundary, B1
     ADD [pair_source]         ; 0594 +(А)
+; In revisit-one the last pair comes from $A1. Its $FF reaches $0F
+; unchanged before multiplication.
     ST [pair_destination]     ; 0595 ↑(А)
     ADD pair_source           ; 0596 +А
     SUBK.ST 1                 ; 0597 −К↑

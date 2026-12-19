@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import p7_quotes
+from . import p7_printer, p7_quotes
 from .console import display, encode
 from .trainer_cases import Case, expression
 
@@ -72,11 +72,16 @@ def runs(image):
             run = {"id": name, "image": image, "ramKiB": 4, "contacts": case.stream()}
             if reset:
                 run["contacts"] += ["reset", *Case(name, lang, "", keys=after).stream()]
+            if example.get("disconnected"):
+                run["disconnected"] = True
             if example.get("printerDisconnected"):
                 run["printerDisconnected"] = True
+            if "daro" in example:
+                run["daro"] = example["daro"]
             yield run
     elif image == "p7":
         yield from p7_quotes.runs()
+        yield from p7_printer.runs()
         for name, (label, written, requested) in FIELDS.items():
             lines = [
                 '"TEST"=>СА01',
@@ -99,6 +104,12 @@ def runs(image):
 
 def validate(run, output, path):
     name = run["id"]
+    if name in p7_printer.EXAMPLES or "paper" in TRAINER.get(name, {}):
+        paper = b"" if run.get("printerDisconnected") else (path / "paper").read_bytes()
+        if name in p7_printer.EXAMPLES:
+            p7_printer.validate(name, output, paper)
+        elif paper != TRAINER[name]["paper"].encode("ascii"):
+            raise ValueError(f"{name} printer contents changed")
     if name in ENTIER and not display(output).endswith(
         f" A={ENTIER[name][1]}\r\n!0017 STOP\r\n"
     ):

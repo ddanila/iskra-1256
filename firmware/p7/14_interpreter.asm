@@ -428,7 +428,7 @@ run_sign_helper:
 
 ; observed · Call the A1 mask path before rejoining the interpreter
 run_digit_selector:
-    CALL arithmetic_set_bits_08_in_a1 ; 15B6 ПВ
+    CALL exchange_and_multiply ; 15B6 ПВ
     JMP dispatch_arithmetic_result ; 15B8 БП
 
 ; Dispatch $3B96 index $05

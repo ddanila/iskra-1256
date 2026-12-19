@@ -205,9 +205,9 @@ $158A with A4 at $159B before interpreting the error at $15CA.
 The last token offset in [the directory](trainer/0a_tables.asm#L313)
 belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
 opposite bank, reads through a pointer and returns at $0BFF. That four-byte
-tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L309)
+tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L315)
 from $0F07, $0F08 and $0F09 to the shared addition of $15. Starting at zero,
-the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L76)
+the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L79)
 prints 0032, 0030 and 0027. These are entry-dependent results. A caller that
 already supplied a bias can obtain a different code.
 
@@ -235,7 +235,7 @@ already supplied a bias can obtain a different code.
 
 The [boundary manifest](trainer-recovery.json) records instruction widths.
 A single byte can play different roles in different runs. At
-[$094F](trainer/06_arithmetic.asm#L1018), `search-1256-600` executes
+[$094F](trainer/06_arithmetic.asm#L1029), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
 BW2 at $0902. The original trainer suite took only the fallthrough.
 The later [integer-real replay](alternate-paths.md#integer-assignment) takes

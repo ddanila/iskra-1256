@@ -108,6 +108,7 @@ output_with_bias_three:
     ST A5                     ; 1E48 ↑А
 
 ; observed · Read output selector $7F and call $11AA
+; Contract · Save ACC in A2, select the console at $7F with command zero and continue with A5 unchanged. Device five normally carries the prompt. СЕЛЕКТ(16,12,100) moves the prompt to twelve while program output can still go to five.
 choose_output:
     ST A2                     ; 1E49 ↑А
     ADD [output_device]       ; 1E4A +Я
@@ -123,37 +124,43 @@ fetch_previous_minus_one:
     RET                       ; 1E55 ВВ
     .byte $3F                 ; 1E56 unclassified
 
+.scope
+.reg console_reply, A2
+.reg console_character, A5
 ; observed · Poll command 4 before character transfer
+; Contract · With ACC zero, poll the selected console. Save the reply in A2 and loop on low digit one. Only two lets A5 pass to OUT. Silence or any other digit calls the error 42 ladder at $1EF5.
 wait_output_ready:
-    ADDK 4                    ; 1E57 +К
+    ADDK query_ready          ; 1E57 +К
     IO                        ; 1E58 Вызов
-    ST A2                     ; 1E59 ↑А
+    ST console_reply          ; 1E59 ↑А
     BNW1 reject_display_failure ; 1E5A УП0
-    ADD.L A2                  ; 1E5C +МА
+    ADD.L console_reply       ; 1E5C +МА
     XORI $01                  ; 1E5D ДС
     BW1 wait_output_ready     ; 1E5F УП1
-    ADD.L A2                  ; 1E61 +МА
+    ADD.L console_reply       ; 1E61 +МА
     XORI $02                  ; 1E62 ДС
     BNW1 reject_display_failure ; 1E64 УП0
-    ADD A5                    ; 1E66 +А
+    ADD console_character     ; 1E66 +А
     XCHG                      ; 1E67 Обмен
-    ST A2                     ; 1E68 ↑А
+    ST console_reply          ; 1E68 ↑А
     ADDI write_character      ; 1E69 +С
 
-; observed · Device 5 command 9
-crt_write:
+; Command nine is common to the CRT and redirected console.
+; Contract · Command nine sends OUT on the selected console. Save status in A2 and require W1. Either low digit one or two returns zero at $1E79, with W1 set by XORI. Other replies use $1EF5. A5 and the RAM page survive a successful write.
+write_console_character:
     IO                        ; 1E6B Вызов
-    ST A2                     ; 1E6C ↑А
+    ST console_reply          ; 1E6C ↑А
     BNW1 reject_display_failure ; 1E6D УП0
-    ADD.L A2                  ; 1E6F +МА
+    ADD.L console_reply       ; 1E6F +МА
     XORI $01                  ; 1E70 ДС
     BW1 .done                 ; 1E72 УП1
-    ADD.L A2                  ; 1E74 +МА
+    ADD.L console_reply       ; 1E74 +МА
     XORI $02                  ; 1E75 ДС
     BNW1 reject_display_failure ; 1E77 УП0
 
 .done:
     RET                       ; 1E79 ВВ
+.endscope
 
 increment_a0:
     ADD A0                    ; 1E7A +А
@@ -273,8 +280,9 @@ bias_display_operand:
     ST [A0]                   ; 1EF2 ↑(А)
     JMP select_display_class  ; 1EF3 БП
 
+; Entry · Call error 42 with ACC zero. If the console itself keeps reporting a fault the error formatter retries that same device. The bounded console fault reaches $1EF5 again after 103 instructions.
 reject_display_failure:
-    CALL report_display_failure ; 1EF5 ПВ ?
+    CALL report_display_failure ; 1EF5 ПВ · bounded console fault
 
 check_expression_and_field:
     CALL test_expression_cell ; 1EF7 ПВ

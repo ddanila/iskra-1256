@@ -4,9 +4,11 @@ from .reading_cases import TRAINER
 from .trainer_arguments import GROUPS, guide_arguments
 from .trainer_calls import CALLS, guide_calls
 from .trainer_capacity import CAPACITY, guide_capacity
+from .trainer_cursors import CURSORS, guide_cursors
 from .trainer_debug import DEBUG, guide_debug
 from .trainer_declarations import DECLARATIONS, guide_declarations
 from .trainer_editor import EDITOR, guide_editor
+from .trainer_devices import DEVICES, guide_devices
 from .trainer_links import LINKS, guide_links
 from .trainer_storage import STORAGE, guide_storage
 from .trainer_transfers import TRANSFERS, guide_transfers
@@ -49,6 +51,10 @@ def guide_trainer(name, rows, visit, mark):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
 
+    if TRAINER[name]["group"] in CURSORS:
+        return guide_cursors(name, rows, mark)
+    if TRAINER[name]["group"] in DEVICES:
+        return guide_devices(name, rows, mark)
     if TRAINER[name]["group"] in LINKS:
         return guide_links(name, rows, mark)
     if TRAINER[name]["group"] in DEBUG:

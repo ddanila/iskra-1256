@@ -259,14 +259,14 @@ fetch_execution_code:
     ADD.H A0                  ; 2918 +СА
     DISPATCH $29              ; 2919 ПК
     .byte lo(select_push_expression) ; 291B dispatch offset
-    .byte lo(select_push_expression) ; 291C high nibble 1 · static slot
+    .byte lo(select_push_expression) ; 291C high nibble 1 · bounded argument and GO TO scans
     .byte lo(route_field_token) ; 291D dispatch offset
     .byte lo(route_expression_action) ; 291E dispatch offset
     .byte lo(list_execution_code) ; 291F dispatch offset
     .byte lo(route_subscript_token) ; 2920 dispatch offset
     .byte lo(list_execution_code) ; 2921 high nibble 6 · keys-pair
     .byte lo(list_execution_code) ; 2922 high nibble 7 · keys-pair
-    .byte lo(route_operand_action_nine) ; 2923 dispatch offset
+    .byte lo(route_class_eight) ; 2923 dispatch offset
     .byte lo(bias_execution_selector) ; 2924 dispatch offset
     .byte lo(select_store_current_byte) ; 2925 dispatch offset
     .byte lo(route_marked_expression) ; 2926 dispatch offset
@@ -453,10 +453,10 @@ route_expression_action:
     .byte lo(dispatch_current_expression_byte) ; 29C4 dispatch offset
     .byte lo(test_operand_action_ten) ; 29C5 dispatch offset
 
-; Contract · Enter the selector-nine comparison on page $36.
-route_operand_action_nine:
+; Contract · Class eight at $2919. Use slot $29C8 with ACC zero. Page $36 tests A4 before deciding whether to read a control byte.
+route_class_eight:
     DISPATCH $36              ; 29C6 ПК
-    .byte lo(test_operand_action_nine) ; 29C8 dispatch offset
+    .byte lo(dispatch_class_eight) ; 29C8 dispatch offset
 
 ; Dispatch $2919 index $09
 bias_execution_selector:
