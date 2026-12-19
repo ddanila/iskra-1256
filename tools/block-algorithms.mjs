@@ -1,8 +1,35 @@
 // Predict cassette effects from caller inputs, RAM and the controller lines.
 // Count the delay in retired instructions, independently of any tape speed.
+import { decode } from "./reader.mjs";
+
 const replies = [0x6a, 0x5b, 0x6f, 0x6c];
 
+// Check the dependency on IN even for status/input pairs absent from
+// the recordings. No IO status survives XCHG in ACC. ADD replaces the
+// IO flags, AND replaces them again before BNW1. No branch intervenes.
+export function checkReadyTest(rom) {
+  const path = [
+    [2, "add", { value: 15 }],
+    [1, "io"],
+    [1, "exchange"],
+    [1, "store", { addr: 25, mask: 255, indirect: false }],
+    [1, "add", { addr: 25, mask: 255, indirect: false }],
+    [2, "and", { value: 1 }],
+    [2, "!W1", { addr: 0x1f5d }],
+    [2, "call", { addr: 0x0115 }],
+    [1, "return"],
+  ];
+  let pc = 0x1f51;
+  for (const [width, op, fields = {}] of path) {
+    const d = decode(pc, rom, width);
+    if (d.op !== op || Object.entries(fields).some(([k, v]) => d[k] !== v))
+      throw Error("Readiness input path changed at $" + pc.toString(16));
+    pc = d.fall;
+  }
+}
+
 export function checkBlockTables(rom) {
+  checkReadyTest(rom);
   for (const [at, bytes] of [
     [0x150c, [0x30, 0x0f, 0x10]],
     [0x1562, [0x21, 3, 0x30, 0x15, ...replies]],
@@ -14,6 +41,10 @@ export function checkBlockTables(rom) {
 }
 
 export const blockAlgorithms = {
+  0x0115:
+    "send $08 and $0F through command $0B to the selected device\nreport $63 (0143), selecting the CRT\nset tape_offline to one and return with both carries set",
+  0x0122:
+    "after the diagnostic, device 5 is still selected\ntape_offline ← 1\nACC ← 1 − 1, W1 ← 1, W2 ← 1\nreturn without reselecting device 8",
   0x09e8:
     "OUT ← ACC (payload byte or final sum)\nB0 ← old IN\nsend command 9 to device 8\ncall poll_transfer_status before returning",
   0x14de:
@@ -24,6 +55,8 @@ export const blockAlgorithms = {
     "protected ← (IN from command $0F) & $10\nif protected ≠ 0, report $64 (0144) and go to keyboard_poll\notherwise send motion 4 to start writing",
   0x1538:
     "if W1 return to the keyboard\nif block_page = $10 send block_sum\nelse PAGE ← block_page, transfer_byte ← RAM[PAGE:block_offset]\ncall update_transfer_sum before sending the saved byte",
+  0x154d:
+    "ignore W1 after the checksum, use ACC + 1 as the delay count\nsend stop write to the current device (5 after 0143, otherwise 8)\nignore the stop reply\ncall read_or_verify_block with one",
   0x155b:
     "B0 ← initiating reply, or zero on a busy retry\ncheck drive_flags via $0F\nif ready, send command 4 and select its status slot\nRAM[$0020] is this same B0",
   0x1562:
@@ -43,9 +76,9 @@ export const blockAlgorithms = {
   0x1f47:
     "moving ← (IN from $0F) & 8\nif moving ≠ 0 poll again\notherwise start the settling delay",
   0x1f55:
-    "drive_flags ← IN from $0F\nif drive_flags & 1 return with W1 clear\notherwise call report_tape_offline and set A3 to one",
+    "drive_flags ← IN after $0F on the selected device\nif drive_flags & 1 return with W1 clear\notherwise call report_tape_offline and set A3 to one\nafter 0143 the CRT leaves the cleared IN latch at zero",
   0x1f5e:
-    "OUT ← ACC, B0 ← old IN\nsend motion via command $0B\nB0 ← reply, ACC ← 0\nreturn with IO flags intact",
+    "OUT ← ACC, B0 ← old IN\nsend command $0B without changing devices\nB0 ← reply, ACC ← 0\nreturn with IO flags intact",
 };
 
 export function checkBlock(steps, i, ram, check) {
@@ -58,14 +91,43 @@ export function checkBlock(steps, i, ram, check) {
     at(n).at(-5) === 1 && at(n).at(-4) === a && at(n).at(-1) === v;
   const read = (n, a) =>
     at(n).at(-5) === 0 && at(n).at(-4) === a && at(n).at(-1) === ram[a];
-  const cmd = (n, k) =>
-    at(n)[2] === 5 && at(n)[7] === 8 && (at(n)[3] & 255) === k;
+  const cmd = (n, k, device = 8) =>
+    at(n)[2] === 5 && at(n)[7] === device && (at(n)[3] & 255) === k;
+  // A3 records the earlier diagnostic. It does not select the device.
+  const recipient = ram[27] === 1 ? 5 : 8;
   const byte = ram[28],
     sum = ram[29],
     page = ram[30],
     offset = ram[31],
     address = page * 256 + offset;
   switch (pc) {
+    case 0x0115:
+      check(
+        !acc &&
+          cmd(5, 11, recipient) &&
+          at(5)[9] === 8 &&
+          cmd(13, 11, recipient) &&
+          at(13)[9] === 15 &&
+          (at(17)[3] & 255) === 0x63 &&
+          to(17, 0x0d82),
+      );
+      return;
+    case 0x0122: {
+      let n = -1;
+      while (i + n > 0 && !cmd(n, 0, 5)) {
+        if (at(n)[2] === 5) check(at(n)[7] === 5 && (at(n)[3] & 255) !== 0);
+        n--;
+      }
+      check(
+        cmd(n, 0, 5) &&
+          at(n)[0] === 0x0c1f &&
+          at(n)[9] === 5 &&
+          w(0, 27, 1) &&
+          at(3)[2] === 2 &&
+          (at(3)[4] & 1023) === 768,
+      );
+      return;
+    }
     case 0x09e8:
       check(row[9] === acc && cmd(3, 9) && at(3)[9] === acc && to(4, 0x155b));
       return;
@@ -104,6 +166,22 @@ export function checkBlock(steps, i, ram, check) {
           check(read(6, address) && w(7, 28, ram[address]) && to(8, 0x15ce));
       }
       return;
+    case 0x154d: {
+      // ADDK, CALL, then the whole one-interval delay through its RET.
+      const stop = 2 + 9 + 393990;
+      check(
+        at(-1)[0] === 0x09ef &&
+          (row[3] & 1023) === (ram[27] ? 768 : 0) &&
+          (row[4] & 1023) === 1 &&
+          to(1, 0x14de) &&
+          to(stop, 0x1f5e) &&
+          cmd(stop + 4, 11, recipient) &&
+          at(stop + 4)[9] === 0 &&
+          to(stop + 8, 0x1572) &&
+          (at(stop + 8)[3] & 255) === 1,
+      );
+      return;
+    }
     case 0x155b: {
       const busy = at(-1)[0] === 0x1564;
       check(
@@ -188,7 +266,8 @@ export function checkBlock(steps, i, ram, check) {
       return;
     case 0x1f55:
       check(
-        cmd(-2, 15) &&
+        cmd(-2, 15, recipient) &&
+          (recipient !== 5 || (!acc && (at(-2)[4] & 511) === 258)) &&
           acc === at(-2)[8] &&
           w(0, 25, acc) &&
           to(3, acc & 1 ? 0x1f5d : 0x1f5b),
@@ -197,8 +276,9 @@ export function checkBlock(steps, i, ram, check) {
     case 0x1f5e:
       check(
         [0, 4, 8, 12, 15].includes(acc) &&
+          row[7] === recipient &&
           row[9] === acc &&
-          cmd(3, 11) &&
+          cmd(3, 11, recipient) &&
           at(3)[9] === acc &&
           w(4, 32, at(3)[4] & 255) &&
           at(5)[4] >> 8 === at(3)[4] >> 8,

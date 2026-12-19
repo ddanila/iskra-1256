@@ -201,6 +201,7 @@ export function replay(steps, code, rom, visit = () => {}, keys = [], capacity) 
     page = 0;
   let input = 0,
     output = 0,
+    device = 0,
     last = 0,
     producer = 16384;
   const packed = () => a | (w1 << 8) | (w2 << 9) | (bank << 10) | (page << 11);
@@ -219,7 +220,7 @@ export function replay(steps, code, rom, visit = () => {}, keys = [], capacity) 
       if (pc !== idle[0] || idle.some((p, n) => steps[i - 5 + n][0] !== p))
         throw Error("S108 outside idle poll");
       pc = 0x0100;
-      sp = bank = a = input = output = 0;
+      sp = bank = a = input = output = device = 0;
       w1 = w2 = false;
       producer = 16384;
       stack.fill(-1);
@@ -347,6 +348,7 @@ export function replay(steps, code, rom, visit = () => {}, keys = [], capacity) 
         producer = pc;
         if (op === "io") {
           event = 5;
+          if (!a) device = output;
           input = row[8];
           a = row[4] & 255;
           w1 = !!(row[4] & 256);
@@ -358,6 +360,7 @@ export function replay(steps, code, rom, visit = () => {}, keys = [], capacity) 
           w2 = !!(row[4] & 512);
         } else fail("unsupported operation");
       }
+      if (device !== row[7]) fail("selected device");
       if (input !== row[8] || output !== row[9]) fail("I/O latches");
     }
     if (

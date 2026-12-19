@@ -17,16 +17,16 @@ math_selectors:
     .nibbles "090A187467A28DEA" ; 010B packed selectors
     .byte $6B, $3C            ; 0113 lookup via $01F5
 
-; Entry · From $1F5B on a clear ready bit or $156A on status zero. Send stop playback and rewind, print 0143 and set A3 to suppress retries. Return ACC zero with both flags set by one minus one.
+; Entry · From $1F5B on a clear input bit or $156A on status zero. Send stop playback and rewind to the current device. Reporting 0143 selects the CRT and leaves it selected. Set A3 to suppress retries. Return ACC zero with both flags set by one minus one.
 report_tape_offline:
     ADDI stop_playback        ; 0115 +С
     CALL send_tape_motion     ; 0117 ПВ
     ADDI rewind_motion        ; 0119 +С
     CALL send_tape_motion     ; 011B ПВ
     ADDI error_tape_offline   ; 011D +С
-    CALL report_diagnostic    ; 011F ПВ
+    CALL report_diagnostic    ; 011F ПВ · $0C1F selects five, including for the final cursor home
     ADDK 1                    ; 0121 +К
-    ST tape_offline           ; 0122 ↑А
+    ST tape_offline           ; 0122 ↑А · $15BA tests this after the second 0143 in p12-end-poll
     ADDK 1                    ; 0123 +К
     SUBK 1                    ; 0124 −К
     RET                       ; 0125 ВВ

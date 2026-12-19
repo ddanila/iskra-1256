@@ -97,6 +97,15 @@ waits separately. The museum test reads back the Ю pixels in both modes.
 
 ## Configuration boundary
 
+The [3.055.162 Э3 interface drawing](https://github.com/ddanila/iskra-1256-schematics/blob/6749c4c3f8a7d5751302bee5dd6a17efa2816667/Терминал%20(БОСГИ)/3.055.162%20Э3%20Блок%20интерфейсный.jpg)
+shows the eight information lines at D5…D8 and separate state and
+answer lines at contacts 30, 65 and 31. This distinction matters
+when [RECORD sends a cassette command to the CRT](../firmware/trainer-block.md#two-reports-of-0143-in-one-record).
+The CPU checks the low information bit after $0F. The model
+leaves the input latch clear. Predicting that bit from the
+drawing also requires the bus enable conditions and the
+receiver state on П11. An answer on contact 31 alone cannot fix it.
+
 Table 6 of 3.050.187 ТО (printed p. 21) assigns addresses 4–7 to
 character CRTs and 16–19 to character/graphics CRTs. The functional
 diagram labels a separate graphics path. Drawing 5.104.144 Э3 shows

@@ -10,7 +10,7 @@ const p7Ids = new Set(runs.p7.map(r => r.id));
 for (const name of Object.keys(printing)) assert.ok(p7Ids.has(name), name);
 const trainerIds = new Set(runs.trainer.map(r => r.id));
 for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
-const { p12Blocks } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
+const { p12Blocks, p12Ends } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
 const recorded = new Map();
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
 for (const [image, sessions] of Object.entries(runs)) {
@@ -70,6 +70,7 @@ for (const [image, sessions] of Object.entries(runs)) {
     const printer = image === "p7" && printing[run.id];
     if (run.p12) {
       const saved = p12Blocks[run.id];
+      const fault = p12Ends[run.id];
       const block = Buffer.from(cpu.memory.buffer, cpu.tape_data(), cpu.tape_size());
       if (saved) {
         assert.equal(block.length, 4089);
@@ -77,9 +78,12 @@ for (const [image, sessions] of Object.entries(runs)) {
         assert.equal(createHash("sha256").update(block).digest("hex"), saved.sha256);
         assert.deepEqual(block, Buffer.from(saved.hex, "hex"), run.id);
         recorded.set(run.id, Buffer.from(block));
+      } else if (fault) {
+        assert.deepEqual(run.p12, fault.p12, run.id);
+        assert.deepEqual(block, recorded.get(fault.source).subarray(0, fault.accepted), run.id);
       } else assert.deepEqual(block, input, run.id);
       const { badFrame, disconnectAfter, lossAt } = run.p12;
-      const end = badFrame ? Math.max(0, badFrame - 2) :
+      const end = fault ? fault.position : badFrame ? Math.max(0, badFrame - 2) :
         disconnectAfter || lossAt ? 0 : block.length;
       assert.equal(cpu.tape_position(), end, run.id);
     }

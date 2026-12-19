@@ -1305,14 +1305,17 @@ check_record_progress:
     CALL send_next_record_byte ; 1546 ПВ
     JMP check_record_progress ; 1548 БП
 
-; Entry · Send A5 modulo 256 with nine. Wait one interval, stop writing with motion zero and verify with ACC = 1. The checksum write skips the $1538 test. Its flags are overwritten before the delay. A retry restarts RECORD at $150F.
+; Entry · Send A5 modulo 256 with nine. The return goes to $154D instead of the payload test via $1548. A write failure can leave the CRT selected.
 send_record_sum:
     ADD block_sum             ; 154A +А
     CALL send_next_record_byte ; 154B ПВ
-    ADDK 1                    ; 154D +К
+
+; Entry · ACC zero on success or 0143. Ignore both carries. Wait one interval, send motion zero to the selected device and attempt verification with A2 = 1. On W1 set after the retry decision restart RECORD at $150F.
+verify_after_checksum:
+    ADDK 1                    ; 154D +К · overwrite W1 and W2 even on failure
     CALL transfer_delay       ; 154E ПВ
-    CALL send_tape_motion     ; 1550 ПВ
-    ADDK 1                    ; 1552 +К
+    CALL send_tape_motion     ; 1550 ПВ · device eight on success, five after 0143
+    ADDK 1                    ; 1552 +К · ignore stop reply and IO flags
     CALL read_or_verify_block ; 1553 ПВ
     CALL decide_block_retry   ; 1555 ПВ
     BW1 prepare_record        ; 1557 УП1
@@ -1348,7 +1351,7 @@ complete_block_request:
 return_transfer_status:
     RET                       ; 1571 ВВ
 
-; Entry · Save ACC in A2. Zero loads, one verifies. After rewind, play forward, delay twice and request the separator with $0C. W1 set after any poll returns failure. Otherwise read the payload and checksum with $0D. Use A1 and A3…A7, B0 and PAGE. Return ACC zero, W1 clear only on success.
+; Entry · Save ACC in A2. Zero loads, one verifies. The caller supplies the device. After rewind, play forward, delay twice and request the separator with $0C. W1 set after any poll returns failure. Otherwise read the payload and checksum with $0D. Use A1 and A3…A7, B0 and PAGE. Return ACC zero, W1 clear only on success.
 read_or_verify_block:
     ST verify_only            ; 1572 ↑А
     CALL rewind_if_needed     ; 1573 ПВ

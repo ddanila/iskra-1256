@@ -432,7 +432,7 @@ read_translation_table_9:
     TABLE                     ; 1F34 ТАБ
     RET                       ; 1F35 ВВ
 
-; Entry · Device eight selected, ACC zero. Return W1 set on loss of readiness. Otherwise skip rewind for the beginning marker in A1. After motion stops delay one interval and retest ready. Overwrite A1, A4…A7 and B0. Preserve A0 and A2.
+; Entry · ACC zero. Test the device left selected by the caller. A clear ready bit reports 0143 and returns W1 set. Otherwise skip rewind for the beginning marker in A1. After motion stops delay one interval and retest ready. Use A1, A4…A7 and B0. Preserve A0 and A2 on success.
 rewind_if_needed:
     CALL test_drive_ready     ; 1F36 ПВ
     BW1 return_rewind_status  ; 1F38 УП1
@@ -458,11 +458,11 @@ settle_drive:
 return_rewind_status:
     RET                       ; 1F50 ВВ
 
-; Entry · Read $0F into A1. Bit zero set returns ACC zero, W1 clear, leaving the full input available in A1. Otherwise report 0143 and return W1 set with A3 = 1.
+; Entry · Test IN after $0F, ignoring the reply code. Bit zero set returns ACC zero, W1 clear, leaving the full input in A1. Otherwise report 0143 and return W1 set with A3 = 1. After a checksum write error the selected device is the CRT and IN stays zero in the model.
 test_drive_ready:
     ADDI drive_status_command ; 1F51 +С
     IO                        ; 1F53 Вызов
-    XCHG                      ; 1F54 Обмен
+    XCHG                      ; 1F54 Обмен · move the status code to OUT, read IN instead
     ST drive_flags            ; 1F55 ↑А
     ADD drive_flags           ; 1F56 +А
     ANDI drive_ready_mask     ; 1F57 ∧
@@ -472,12 +472,12 @@ test_drive_ready:
 return_device_reply:
     RET                       ; 1F5D ВВ
 
-; Entry · With device eight selected, send ACC on OUT using command $0B. The callers supply zero or four for stop or start write, eight or twelve for stop or start playback, fifteen for rewind. Return ACC zero, reply in B0 and flags from IO. Preserve A and PAGE.
+; Entry · Send ACC on OUT using command $0B without reselecting a device. For the cassette zero or four stop or start writing, eight or twelve stop or start playback, fifteen rewinds. Return ACC zero, reply in B0 and flags from IO. Preserve A and PAGE.
 send_tape_motion:
     XCHG                      ; 1F5E Обмен
     ST B0                     ; 1F5F ↑В
     ADDI motion_command       ; 1F60 +С
-    IO                        ; 1F62 Вызов
+    IO                        ; 1F62 Вызов · in p12-end-sum the last three calls go to device five
     ST B0                     ; 1F63 ↑В
     RET                       ; 1F64 ВВ
     .byte $80                 ; 1F65 unclassified

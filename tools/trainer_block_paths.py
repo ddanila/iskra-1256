@@ -1,6 +1,7 @@
 """Link a cold TAPE or RECORD to the byte and the flags it consumes."""
 
 from . import trainer_block
+from . import trainer_record_end as ending
 from .reading_stops import ordered_stops
 
 GROUP = trainer_block.GROUP
@@ -10,9 +11,10 @@ def guide_block(name, rows, mark):
     stop = ordered_stops(name, rows, mark)
     protected = name == "p12-protected"
     saving = name == "p12-record-algol"
+    last_write = name in ending.CASES
     bad_frame = name == "p12-separator"
     bad_sum = name == "p12-checksum"
-    writing = protected or saving
+    writing = protected or saving or last_write
     fortran = name == "p12-load-fortran"
     stopped = name in {"p12-drive", "p12-interface"}
 
@@ -68,7 +70,10 @@ def guide_block(name, rows, mark):
             "The first status has bit one set. Skip rewind but still wait for the drive to settle.",
             dest=0x1F4B,
         )
-    if saving:
+    if last_write:
+        guide_end(name, stop, rows)
+    elif saving:
+        ending.verify_delays(rows)
         guide_save(stop, io)
     elif protected:
         io(
@@ -425,4 +430,207 @@ def guide_retries(stop, bad_sum):
         "The diagnostic uses $65. Earlier stores remain in RAM.",
         acc=0x65,
         dest=0xD82,
+    )
+
+
+def guide_end(name, stop, rows):
+    case = ending.CASES[name]
+    redirected = case["messages"] == 2
+    if redirected:
+        # Check the whole interval between calls, including the absence of
+        # any intervening re-selection of device eight.
+        first, second = [i for i, row in enumerate(rows) if row[0] == 0x11F]
+        commands = [
+            (row[0], row[3] & 255, row[7], row[8], row[9], row[4] & 511)
+            for i in range(first, second)
+            if (row := rows[i])[2] == 5
+        ]
+        if commands[-7:] != [
+            (0x0C1F, 0, 5, 0, 5, 258),
+            (0x0C25, 4, 5, 0, 5, 258),
+            (0x0C38, 9, 5, 0, 1, 258),
+            (0x1F62, 11, 5, 0, 0, 258),
+            (0x1F53, 15, 5, 0, 0, 258),
+            (0x1F62, 11, 5, 0, 8, 258),
+            (0x1F62, 11, 5, 0, 15, 258),
+        ]:
+            raise ValueError(f"{name} changed device after the first 0143")
+    stop(
+        0x1541,
+        "Take the last payload byte",
+        "The page is $0F and A7 is $FF. The next increment reaches the checksum page.",
+        read=(0xFFF, 0),
+    )
+    if not case["readback"]:
+        stop(
+            0x1F5B,
+            "Lose ready before the sum",
+            "The final payload request has started. The drive reports zero on IN before the completion poll.",
+            dest=0x115,
+        )
+        stop(
+            0x11F,
+            "One 0143",
+            "The handler sets A3 and both flags before it returns.",
+            acc=0x63,
+            dest=0xD82,
+        )
+        stop(
+            0x09EF,
+            "Return from the byte sender",
+            "The saved address is $1548. Its jump preserves W1.",
+            dest=0x1548,
+        )
+        stop(
+            0x1538,
+            "Use the error flag",
+            "W1 is still set. Return directly to the keyboard with no checksum or verification.",
+            dest=0x150C,
+        )
+        return
+    stop(
+        0x154A,
+        "Take the checksum",
+        "The cold recording contains one at B0. Its sum is $22.",
+        read=(0x1D, 0x22),
+    )
+    stop(
+        0x154B,
+        "Change the return address",
+        "Use the same sender but push $154D instead of $1548.",
+        dest=0x9E8,
+        acc=0x22,
+    )
+    if redirected:
+        if name == "p12-end-poll":
+            stop(
+                0x156A,
+                "Time out on the sum",
+                "Ready was still set. A missing completion reply takes the zero slot.",
+                dest=0x115,
+            )
+        else:
+            stop(
+                0x1F5B,
+                "Lose ready on the sum",
+                "The transfer request was accepted. The next $0F says the drive is offline.",
+                dest=0x115,
+            )
+        stop(
+            0x11F,
+            "First 0143",
+            "Print the error. The console routine selects device five before sending each character.",
+            acc=0x63,
+            dest=0xD82,
+        )
+        stop(
+            0x0C1F,
+            "Select the CRT",
+            "Command zero selects device five. Nothing reselects eight after the message.",
+            acc=0,
+        )
+        stop(
+            0x0122,
+            "Remember the first error",
+            "The diagnostic ends with cursor home. A3 holds one across the following delay.",
+            write=(0x1B, 1),
+        )
+        if name == "p12-end-poll":
+            stop(
+                0x156E,
+                "Return from the timeout",
+                "After $0115 the timeout slot falls through to one minus one. Return with W1 and W2 set.",
+                dest=0x9EF,
+            )
+        stop(
+            0x09EF,
+            "Return to the checksum caller",
+            "The caller never tests the two flags.",
+            dest=0x154D,
+        )
+        r = stop(
+            0x154D,
+            "Replace the error flags",
+            "ADDK produces one from zero, clearing both carries. The delay uses the result.",
+            acc=0,
+        )
+        if (r[3] & 1023, r[4] & 1023) != (768, 1):
+            raise ValueError(f"{name} expected both carries to be overwritten")
+    else:
+        stop(
+            0x154D,
+            "Finish the sum",
+            "The poll succeeded. Add one to set up the settling delay.",
+            acc=0,
+        )
+    stop(
+        0x1550,
+        "Issue stop write",
+        "Send motion zero through command $0B. This caller does not test the reply.",
+        acc=0,
+        dest=0x1F5E,
+    )
+    if redirected:
+        stop(
+            0x1F62,
+            "Send stop write to the CRT",
+            "OUT is zero. Device five receives command $0B and the model answers two. The drive sees nothing.",
+            acc=11,
+        )
+    elif name == "p12-end-stop":
+        r = stop(
+            0x1F62,
+            "Lose the stop reply",
+            "The sum is complete. The interface stops answering at command $0B.",
+            acc=11,
+        )
+        if r[4] & 511:
+            raise ValueError("Unexpected stop response")
+    stop(
+        0x1553,
+        "Try verification",
+        "Enter the reader with A2 about to receive one.",
+        dest=0x1572,
+        acc=1,
+    )
+    if name == "p12-end-verify":
+        stop(
+            0x1580,
+            "Reach playback",
+            "The drive still answered the rewind checks. It drops ready on the separator request.",
+            acc=12,
+        )
+    if redirected:
+        stop(
+            0x1F53,
+            "Read status from the CRT",
+            "Device five answers $0F with two and IN zero in this model. The firmware tests the low bit of IN.",
+            acc=15,
+        )
+    stop(
+        0x1F5B,
+        "Reject the readback",
+        "Zero from the CRT looks like a clear ready bit. The handler also sends stop and rewind to device five."
+        if redirected
+        else "Device eight has supplied zero on IN. The low bit is clear, so the handler reports 0143.",
+        dest=0x115,
+    )
+    stop(
+        0x11F,
+        "Second 0143" if redirected else "One 0143",
+        "Home returns the cursor to the same location. Count the diagnostic calls separately from the visible lines.",
+        acc=0x63,
+        dest=0xD82,
+    )
+    stop(
+        0x15BB,
+        "End without retrying",
+        "A3 is one, so zero minus A3 borrows and exits without incrementing A0.",
+        dest=0x156F,
+    )
+    stop(
+        0x1557,
+        "Leave RECORD",
+        "The caller now sees W1 clear. The whole operation ran only once.",
+        dest=0x1559,
     )

@@ -22,6 +22,7 @@ from . import (
     trainer_block,
     trainer_cassette,
     trainer_prefixes,
+    trainer_record_end,
 )
 from .assembler import SIZE, audited_listing, bounded_starts, isa
 from .completion import PROGRAMS, jumps, validate_message
@@ -373,6 +374,7 @@ def audit(image, pool, discoveries):
     result = report(image, m, mask, old, discoveries)
     if image == "trainer" and any("p12" in item for item in discoveries):
         result["p12Blocks"] = trainer_block.blocks()
+        result["p12Ends"] = trainer_record_end.CASES
     audited_listing(result, OUT / image)
     for pc, hits in m.hits.items():
         if 44 <= rom[pc] <= 46:

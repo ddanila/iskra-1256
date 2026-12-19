@@ -791,6 +791,11 @@
 {"id":"p12-load-fortran","image":"trainer","ramKiB":4,"contacts":["27","53"],"p12":{"loadFrom":"p12-record-fortran","bytePolls":1,"atBeginning":true},"retired":1436206,"sha256":"d7395386f1f84bd3dcdb66bc4511f92d0a4cd601ba6e4f19b1819ba91d6a1e73"},
 {"id":"p12-protected","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"protectedMedia":true,"rewindPolls":1},"retired":397205,"sha256":"bdf4a81e2a26beb94e58811f3e9010ceb977c1a99aac8140e08573345790bc04"},
 {"id":"p12-drive","image":"trainer","ramKiB":4,"contacts":["27"],"p12":{"lossAt":1,"loadFrom":"p12-record-algol","atBeginning":true},"retired":1185086,"sha256":"71d10d361946b1734a806a989e2c77e2a454e85ecea2b200eab91d5295358803"},
-{"id":"p12-interface","image":"trainer","ramKiB":4,"contacts":["27"],"p12":{"disconnectAfter":6,"loadFrom":"p12-record-algol","atBeginning":true},"retired":1185092,"sha256":"be84e2cb5806a10b7e3df5a6dc97d11fe079eb8e77229581a9307a207106ac17"}
+{"id":"p12-interface","image":"trainer","ramKiB":4,"contacts":["27"],"p12":{"disconnectAfter":6,"loadFrom":"p12-record-algol","atBeginning":true},"retired":1185092,"sha256":"be84e2cb5806a10b7e3df5a6dc97d11fe079eb8e77229581a9307a207106ac17"},
+{"id":"p12-end-payload","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"rewindPolls":1,"lossAt":4088},"retired":2547835,"sha256":"2e382fd9d78128c2c2646741c0dfe7e5957f50e16851f8afdc9a140674d6e57f"},
+{"id":"p12-end-sum","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"rewindPolls":1,"lossAt":4089},"retired":2943098,"sha256":"4170efa17413f12078e11be05aebf0d179bee27c08192df12793ef49673787ad"},
+{"id":"p12-end-poll","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"rewindPolls":1,"disconnectAfter":12274},"retired":2943104,"sha256":"c0a194bc5c6b8fd4add969e14cc1ae95b32e7c001069a95e550a80783ba833ca"},
+{"id":"p12-end-stop","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"rewindPolls":1,"disconnectAfter":12275},"retired":2941901,"sha256":"0b99bfd51bb50e53483d4ef0435d034b272358760d36e42b3202ae4dc7ed3e2f"},
+{"id":"p12-end-verify","image":"trainer","ramKiB":4,"contacts":["29"],"p12":{"rewindPolls":1,"lossAt":4090},"retired":4123947,"sha256":"92e59034702b24f69f985213219849f162019ada7a90af5dcb5d430ebf9cfa6b"}
 ]
 }

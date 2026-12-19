@@ -6424,5 +6424,111 @@
       "!0143 ERROR  ",
       "\r\n<01>"
     ]
+  },
+  "p12-end-payload": {
+    "group": "Reading and writing a trainer block",
+    "title": "Lose readiness on the last payload byte",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 1,
+      "lossAt": 4088
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-end-sum": {
+    "group": "Reading and writing a trainer block",
+    "title": "Report 0143 twice on the checksum",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 1,
+      "lossAt": 4089
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-end-poll": {
+    "group": "Reading and writing a trainer block",
+    "title": "Time out at the checksum poll",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 1,
+      "disconnectAfter": 12274
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-end-stop": {
+    "group": "Reading and writing a trainer block",
+    "title": "Stop answering after the final write poll",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 1,
+      "disconnectAfter": 12275
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
+  },
+  "p12-end-verify": {
+    "group": "Reading and writing a trainer block",
+    "title": "Lose readiness on the verification separator",
+    "source": "",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 1,
+      "lossAt": 4090
+    },
+    "output": [
+      "!0143 ERROR  "
+    ],
+    "cursorOutput": [
+      "!0021 RECORD",
+      "\r\n<01>",
+      "\r\n",
+      "!0143 ERROR  ",
+      "\r\n<01>"
+    ]
   }
 }

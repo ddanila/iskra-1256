@@ -53,7 +53,7 @@ Status three reports a framing fault. An unanswered request is a
 [processor timeout](circuit-boot.md), a different condition.
 
 Section 6.9.3 (p. 33) gates the input bus with the third command
-bit. In `6.9.9–11 and table 11 (scan 18), the forward direction
+bit. In §§6.9.9–11 and table 11 (scan 18), the forward direction
 selects bits 2…9 of Рг2 for ordinary data. ВУС selects the extended
 status instead. Compare the [trainer block](../firmware/trainer-block.md)
 at $1F53, $1561 and $158F. On writes, table 10 specifies 5.5 ms for

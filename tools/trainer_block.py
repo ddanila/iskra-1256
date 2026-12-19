@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import trainer_record_end as ending
 from .trainer_cases import Case, expression
 
 GROUP = "Reading and writing a trainer block"
@@ -140,6 +141,8 @@ def input_block(item):
 
 
 def expected_block(item):
+    if end := ending.CASES.get(item["id"]):
+        return record(end["source"])[: end["accepted"]]
     return record(item["id"]) if item["id"] in SOURCES else input_block(item)
 
 
@@ -151,6 +154,7 @@ def validate(item, output, path):
     final = path / "end.block"
     block = final.read_bytes() if final.exists() else b""
     sent = name in SOURCES
+    last_write = name in ending.CASES
     protected = cfg.get("protectedMedia")
     fault = cfg.get("badFrame")
     checksum = cfg.get("badChecksum")
@@ -160,7 +164,7 @@ def validate(item, output, path):
         expected_position(item),
     ]:
         raise ValueError(f"{name} incomplete transfer")
-    if not sent and input_block(item) != block:
+    if not sent and not last_write and input_block(item) != block:
         raise ValueError(f"{name} changed the medium")
     if sent:
         if not recorder(name).items() <= item.items():
@@ -178,7 +182,12 @@ def validate(item, output, path):
             or report["mismatches"]
         ):
             raise ValueError(f"{name} changed write or comparison")
-    if protected:
+    errors = int(bool(protected or error or checksum or fault))
+    if last_write:
+        errors = ending.validate_end(
+            item, output, steps, report, block, record(ending.BASE)
+        )
+    elif protected:
         if steps[0x1515][0].reply & 16 == 0 or steps[0x1535] or block:
             raise ValueError(f"{name} ignored write protection")
     elif error:
@@ -242,14 +251,13 @@ def validate(item, output, path):
         if fault or checksum
         else b"!0022 END OF FILE"
     )
-    if message not in output or output.count(b"ERROR") != int(
-        message != b"!0022 END OF FILE"
-    ):
+    if message not in output or output.count(b"ERROR") != errors:
         raise ValueError(f"{name} wrong terminal message")
     if checksum and b"A=12.0000" not in output:
         raise ValueError(f"{name} DISPLAY did not run the program after 0145")
     return {
         "bytes": len(block),
+        "errors": errors,
         "position": report["media"][1],
         "commands": report["commands"],
         "dispatch": report["dispatch"],
@@ -260,6 +268,8 @@ def validate(item, output, path):
 
 
 def expected_position(item):
+    if end := ending.CASES.get(item["id"]):
+        return end["position"]
     cfg = item["p12"]
     if cfg.get("protectedMedia") or cfg.get("disconnectAfter"):
         return 0
@@ -326,6 +336,9 @@ def main():
         (out / (name + ".block")).write_bytes(record(name))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = dict(pool.map(check, selected.values()))
+    results["p12-record-algol"]["delayByCount"] = {
+        n: ending.delay_time(n) for n in (1, 2, 5)
+    }
     report = out / "p12.json"
     report.write_text(json.dumps(results, indent=2) + "\n")
     print(

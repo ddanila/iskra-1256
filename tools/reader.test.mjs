@@ -701,3 +701,54 @@ test("command four picks the cassette reply and retains the data byte", async ()
   rows[0][8] = 0;
   assert.throws(verify, assert.AssertionError);
 });
+
+test("a reply cannot silently reselect the cassette after printing", () => {
+  const rom = Uint8Array.from([0x23, 5, 0x27, 0x29, 0xc0, 0x23, 15, 0x29]);
+  const rows = [
+    [0, 2, 0, 0, 5, 0, 0],
+    [2, 3, 7, 5, 0, 0, 0, 0, 0, 5],
+    [3, 4, 5, 0, 258, 0, 0, 5, 0, 5],
+    [4, 5, 0, 258, 256, 0, 0, 1, 32, 255, 0, 2],
+    [5, 7, 0, 256, 15, 0, 0],
+    [7, 8, 5, 15, 258, 0, 0, 5, 0, 5],
+  ];
+  const code = Object.fromEntries(
+    rows.map(([pc, next]) => [pc, decode(pc, rom, next - pc)]),
+  );
+  replay(rows, code, rom);
+  rows[5][7] = 8;
+  assert.throws(() => replay(rows, code, rom), /selected device/);
+});
+
+test("drive readiness takes bit zero from the input latch", async () => {
+  const { checkReadyTest, checkBlock } = await import("./block-algorithms.mjs");
+  const rom = new Uint8Array(0x2000);
+  rom.set(
+    [0x23, 15, 0x29, 0x27, 0xf1, 0xb1, 0x21, 1, 0x2c, 0x5d, 1, 0x15, 0x3b],
+    0x1f51,
+  );
+  checkReadyTest(rom);
+  for (const address of [0x1f54, 0x1f58, 0x1f59]) {
+    rom[address] ^= 1;
+    assert.throws(() => checkReadyTest(rom), /Readiness input/);
+    rom[address] ^= 1;
+  }
+  const ram = new Uint8Array(4096);
+  ram[27] = 1;
+  const rows = [
+    [0x1f53, 0x1f54, 5, 15, 258, 5, 5, 5, 0, 0],
+    [0x1f54, 0x1f55, 7, 258, 256, 5, 5, 5, 0, 2],
+    [0x1f55, 0x1f56, 0, 256, 256, 5, 5, 1, 25, 255, 9, 0],
+    [0x1f56, 0x1f57, 0, 256, 0, 5, 5, 0, 25, 255, 0, 0],
+    [0x1f57, 0x1f59, 0, 0, 256, 5, 5],
+    [0x1f59, 0x1f5b, 0, 256, 256, 5, 5],
+  ];
+  const verify = () => checkBlock(rows, 2, ram, assert.ok);
+  verify();
+  ram[27] = 0;
+  assert.throws(verify, assert.AssertionError);
+  rows[0][7] = 8;
+  verify();
+  rows[5][1] = 0x1f5d;
+  assert.throws(verify, assert.AssertionError);
+});
