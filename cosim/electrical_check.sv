@@ -9,9 +9,10 @@ module electrical_check;
     wire [18:0] events;
     assign #1 data=rom[address];
     machine dut(clk,clear,commit,key,1'b0,data,pin14,address,rgm,sp,usp,req,events);
-    reg [15:0] up,expected,known;
+    reg released_high;
+    reg [15:0] expected,known;
     wire [15:0] pins;
-    p2_pins bus(dut.core.port_n,dut.core.drive_mask,up,16'b0,pins);
+    p2_board bus(dut.core.port_n,dut.core.drive_mask,dut.core.access_set,released_high,pins);
     reg [3:0] testbits;
     wire [15:0] line_value;
     p2_pins probe({16{testbits[1] ? 1'bx : testbits[0]}},{16{testbits[1:0]!=3}},
@@ -40,7 +41,7 @@ module electrical_check;
         for (integer i=0;i<256;i=i+1) begin
             rom[0]={5'b11110,i[2:0]};
             pin14=i[6:3];
-            up=i[7] ? 16'hff00 : 16'b1001_1110_0000_0000;
+            released_high=i[7];
             cold();
             repeat (10) step();
             if ($fscanf(fd,"%h %h %d %d %d",expected,known,allowed,wr,byte_mode)!=5 ||

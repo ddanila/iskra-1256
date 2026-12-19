@@ -235,7 +235,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)
     wire write = (access_set && !pin5) ? p3_sel[1] : 1'bx;
     wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
     wire [15:0] pins_n;
-    p2_pins resolve(port_n,drive_mask,RELEASED_HIGH ? 16'hff00 : 16'h0000,16'b0,pins_n);
+    p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);
     // Only accept fully resolved direct addresses on the local 4 KiB board.
     wire eligible = (^{pins_n,write} !== 1'bx) && (&pins_n[15:12]);
     wire access_wait = LOCAL_BYTE && events[11];

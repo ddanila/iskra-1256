@@ -112,3 +112,12 @@ module p2_pins(input [15:0] source,drive,up,down,output wire [15:0] pins);
         bufif1 (pull1,pull0) low(pins[n],1'b0,down[n]);
     end
 endmodule
+
+// П2 3.055.147 (1), R9/R12/R13/R14/R17. Bit 0 is the lane.
+// Unknown RSO enable precludes inferring a released upper bus.
+module p2_board(input [15:0] source,drive,input access,released_high,
+                output [15:0] pins);
+    wire [15:0] pulls = access && (^drive[15:8] !== 1'bx)
+                         ? (released_high ? 16'hff00 : 16'h9e00) : 0;
+    p2_pins resolve(source,drive,pulls,16'b0,pins);
+endmodule
