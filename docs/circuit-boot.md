@@ -91,10 +91,39 @@ read-plus and preset K paths. The experiment switches are in machine.h.
 - `retire` marks the completion boundary and guards unlisted opcodes
   except the experimental 39 alias. Unknown conditions still stop.
 
-SystemVerilog independently exercises 1,024 RAM transfers, 65,536 pairs
-through П3 subtraction and indexed П6 presets, and 35 + 68 I/O events
-from the reference runs with delayed acknowledgment. The HDL checks
-components. Only the C edge model performs the complete circuit boot.
+## Integrated Verilog
+
+`make boot-integrated-diff` clocks the guarded П7 image from 0000 to
+the first armed wait at 183A. `make keyboard-integrated-diff` continues
+through an S2 press and release. The fixture latches code 01. The CPU
+reads the key, sends 31 after the initial 3A to device 5 and rearms at
+02BA. The host detects a repeated armed poll or a pending blocking read.
+It checks the PCs only after detecting the waits.
+
+Both runs load `build/functional/p7.bin` and `valid.bin`. The latter
+permits retained and reconstructed bytes and blocks missing opcodes,
+operands and lookup slots. See the [original reader trial](startup.md#independent-verilog-checks)
+for the independent stop at 216A. Agreement here tests the experimental
+profile and leaves the original contents of D6 unresolved.
+
+The RTL generates its own bus cycles. `cosim/keyboard_edges.c` supplies
+expected observations after each half-cycle or service step. Checks
+include the active stack entry, accumulator, carries, RAM transfers,
+device transactions and the full RAM image at each wait. The device
+fixture covers the unshifted S2 path and observes CRT bytes. The trainer
+and Reset matrix below use the native models.
+
+Run `make -j4 boot-integrated-matrix` to delay RAM and device replies
+across the power patterns in `cosim/power.h`. Inserted service pulses
+must leave the CPU and outstanding request stable. For short diagnostic
+ROMs run
+
+```sh
+make subtract-integrated-diff fields-integrated-diff
+make peripheral-integrated-diff dispatch-integrated-diff
+```
+
+## Native matrix
 
 The matrix uses unknown RAM, 00, FF, AA, 55 and xorshift seeds 1–8.
 For each seed the cold run includes the key. Immediate Reset starts at
