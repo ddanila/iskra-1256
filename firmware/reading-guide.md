@@ -205,9 +205,9 @@ $158A with A4 at $159B before interpreting the error at $15CA.
 The last token offset in [the directory](trainer/0a_tables.asm#L308)
 belongs to CALL. In `cold-editor-1`, $103F calls $0BFC, which selects the
 opposite bank, reads through a pointer and returns at $0BFF. That four-byte
-tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L302)
+tail is executable. Follow [the editor error ladder](trainer/0d_editor.asm#L304)
 from $0F07, $0F08 and $0F09 to the shared addition of $15. Starting at zero,
-the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L73)
+the respective sums are 26, 24 and 23 decimal. The [octal formatter](trainer/0d_editor.asm#L75)
 prints 0032, 0030 and 0027. These are entry-dependent results. A caller that
 already supplied a bias can obtain a different code.
 
@@ -216,7 +216,7 @@ already supplied a bias can obtain a different code.
 1. Read [the number scanner](trainer/10_translation.asm) at $11F8.
    The caller supplies the precision. Follow `source_character` through the
    sign, mantissa and exponent checks to see how text becomes a number.
-2. Compare [RUN and D-RUN](trainer/28_execution.asm#L186). The entries at
+2. Compare [RUN and D-RUN](trainer/28_execution.asm#L208). The entries at
    $28DD and $28E3 set $5B to six and twelve respectively. Both continue
    at $28E7 with pointer initialization. The execution path also reuses
    $45 as a counter at $2D4E and $2D53. Other callers use $45 for device

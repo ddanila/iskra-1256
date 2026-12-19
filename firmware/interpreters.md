@@ -98,10 +98,15 @@ from $1BF3 to $2CA7. Nine more inputs expose 102 additional descriptor
 heads, including the CALL descriptor in **external-call** and the extent
 actions in **common-row**.
 
+The [editor recordings](trainer-editor.md) identify 48 more descriptor
+heads from five inputs. Compare **edit-format** and **format-slash**.
+The former restores a slash between two fields. The latter reads the
+same record code at $1E3A before rejecting a closing parenthesis.
+
 ## Evidence and reproduction
 
 Run `make firmware-layouts RESTORED=1`. The grammar target produces
-92 independent recordings. The layout target checks addresses, source
+97 independent recordings. The layout target checks addresses, source
 mapping, all decoder routes and the array conversions. The circuit engine
 replays each contact stream and checks the session observations and final
 state. Intermediate step numbers come from the fast core. Historical and
