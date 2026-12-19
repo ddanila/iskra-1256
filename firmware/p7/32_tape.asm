@@ -137,7 +137,7 @@ accept_tape_reply:
     ST A5                     ; 3286 ↑А
     ADD.L A0                  ; 3287 +МА
     DISPATCH $32              ; 3288 ПК
-    .byte $E4                 ; 328A unclassified
+    .byte lo(begin_signal_tape_error) ; 328A dispatch offset for reply zero
     .byte lo(begin_check_tape_input) ; 328B dispatch offset
     .byte lo(copy_a1_low_to_a4_high) ; 328C dispatch offset
     .byte $95, $E4, $E4, $E4, $E4 ; 328D unclassified
@@ -228,7 +228,7 @@ handle_missing_tape_device:
     CALL issue_tape_device_error ; 32E2 ПВ ?
 
 begin_signal_tape_error:
-    CALL signal_tape_error    ; 32E4 ПВ ?
+    CALL signal_tape_error    ; 32E4 ПВ · fields-short
 
 ; observed · Issue command 15 at $32EA
 ; Contract · Issue command $0F. The reply in A0.L controls the tape status branch.
@@ -464,12 +464,15 @@ issue_tape_device_error:
     CALL report_device_missing ; 33E3 ПВ ?
 
 ; inferred · Issue command one before entering the error ladder
+; In fields-short the read command at $323B returned zero. The low
+; nibble of A0 selects $328A. Command one here returns two, so $13C5
+; adds its bias of 44 to two and reports I/O data failure (table 16).
 signal_tape_error:
-    ST.L A0                   ; 33E5 ↑МА ?
-    ADDK 1                    ; 33E6 +К ?
-    IO                        ; 33E7 Вызов ?
-    BANK                      ; 33E8 УСП ?
-    CALL report_device_failure ; 33E9 ПВ ?
+    ST.L A0                   ; 33E5 ↑МА · fields-short
+    ADDK 1                    ; 33E6 +К · fields-short
+    IO                        ; 33E7 Вызов · fields-short
+    BANK                      ; 33E8 УСП · fields-short
+    CALL report_device_failure ; 33E9 ПВ · fields-short
     CALL send_tape_read_preamble ; 33EB ПВ ?
     RET                       ; 33ED ВВ ?
     .byte $10, $50, $3B       ; 33EE unclassified

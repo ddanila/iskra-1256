@@ -160,6 +160,9 @@ def report(image, m, mask, old, discoveries):
         notes = findings(kind, role)
         if conflict(kind, role):
             raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
+        if role and ("unclassified" in stmt or "possible offset" in stmt
+                     or stmt.endswith(" ?")):
+            raise ValueError(f"{image} stale source annotation at {pc:04X}")
         if not mask[pc] and role:
             raise ValueError(f"touched hole {pc:04X}")
         if role & 1 and 44 <= m.rom[pc] <= 46 and len(m.edges[pc]) == 1:

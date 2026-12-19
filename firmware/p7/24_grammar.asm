@@ -149,7 +149,7 @@ read_grammar_table_1:
     .byte $A0, $2C, $D0, $9A, $2C, $B0, $D0, $9A ; 2671 lookup
     .byte $86, $29, $81, $87, $41, $80, $2F, $D0 ; 2679 lookup
     .byte $8D, $83, $89, $43, $41, $AF ; 2681 lookup
-    .byte $80, $2F            ; 2687 unclassified
+    .byte $80, $2F            ; 2687 lookup via $26EB
     .byte $D0, $8D, $83, $81, $85, $D0, $A3, $94 ; 2689 lookup
     .byte $97, $87, $69, $89, $CE, $52, $94, $93 ; 2691 lookup
     .byte $41                 ; 2699 lookup via $26EB
@@ -204,8 +204,8 @@ grammar_previous_byte_across_banks:
     .byte $90, $70, $80, $01, $9F, $80, $04, $28 ; 2711 lookup
     .byte $D1, $66, $2C, $D1, $53, $29, $80, $1C ; 2719 lookup
     .byte $91, $41            ; 2721 lookup
-    .byte $80, $00, $9F, $80, $03, $28, $D1, $66 ; 2723 unclassified
-    .byte $2C, $D1, $5A, $2C, $D4, $23, $29 ; 272B unclassified
+    .byte $80, $00, $9F, $80, $03, $28, $D1, $66 ; 2723 lookup via $27ED
+    .byte $2C, $D1, $5A, $2C, $D4, $23, $29 ; 272B lookup via $27ED
     .byte $A0, $4D, $80, $02, $9F ; 2732 lookup
     .byte $80, $05            ; 2737 unclassified
     .byte $28, $82, $81, $01, $D2, $C9, $A1, $A8 ; 2739 lookup
@@ -219,11 +219,12 @@ grammar_previous_byte_across_banks:
     .byte $D4                 ; 2757 lookup via $27ED
     .byte $23                 ; 2758 lookup via $27ED
     .byte $C1                 ; 2759 lookup
-    .byte $83, $CE, $4B, $83, $D0, $7C, $41 ; 275A unclassified
+    .byte $83, $CE, $4B, $83, $D0, $7C ; 275A lookup via $27ED
+    .byte $41                 ; 2760 unclassified
     .byte $84, $D0, $28       ; 2761 lookup
     .byte $A9                 ; 2764 unclassified
     .byte $C1, $88, $22       ; 2765 lookup
-    .byte $80, $1F, $82, $81, $01, $A6 ; 2768 unclassified
+    .byte $80, $1F, $82, $81, $01, $A6 ; 2768 lookup via $27ED
     .byte $C1, $06, $11, $76  ; 276E lookup
     .iskra7 "ИКЛ"             ; 2772 grammar spelling
     .byte $41                 ; 2775 lookup via $27ED
@@ -399,7 +400,7 @@ begin_read_workspace_byte:
     .byte $D0, $83, $2C, $D4, $23, $2C, $D4, $23 ; 2948 lookup
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $29 ; 2950 lookup
     .byte $8A, $34            ; 2958 lookup
-    .byte $80, $44, $28, $CF, $E7, $84, $83, $29 ; 295A unclassified
+    .byte $80, $44, $28, $CF, $E7, $84, $83, $29 ; 295A lookup via $29E2
     .byte $92, $35, $80, $45, $28, $CF, $E7, $84 ; 2962 lookup
     .byte $83, $2C, $82, $81, $01, $B0, $D0, $9A ; 296A lookup
     .byte $29, $86, $8C, $36  ; 2972 lookup
@@ -456,14 +457,14 @@ fetch_program_pair:
 
 ; inferred · Read editor bytes until code $1C
 scan_to_separator:
-    CALL read_last_editor_byte ; 29F4 ПВ ?
+    CALL read_last_editor_byte ; 29F4 ПВ · p7-string-rewind
 
 .check_record_end:
-    ADD A5                    ; 29F6 +А ?
-    XORI $1C                  ; 29F7 ДС ?
-    BNW1 .read_tape_setting   ; 29F9 УП0 ?
-    RET                       ; 29FB ВВ ?
+    ADD A5                    ; 29F6 +А · p7-string-rewind
+    XORI $1C                  ; 29F7 ДС · p7-string-rewind
+    BNW1 .read_tape_setting   ; 29F9 УП0 · p7-string-rewind
+    RET                       ; 29FB ВВ · p7-string-rewind
 
 .read_tape_setting:
-    CALL read_tape_setting    ; 29FC ПВ ?
-    JMP .check_record_end     ; 29FE БП ?
+    CALL read_tape_setting    ; 29FC ПВ · p7-string-rewind
+    JMP .check_record_end     ; 29FE БП · p7-string-rewind

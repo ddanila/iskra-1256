@@ -628,12 +628,15 @@ select_page_and_mask_exponent:
 ; Count down before testing. The second subtraction sets W2 without
 ; changing BE. A starting count of zero wraps to $FF and takes 255
 ; multiplication passes in ENTIER(-1.01). Return via $0835 to $094B.
+.scope
+.reg product_count, BE
+.reg saved_exponent, A4
 .count_products:
-    ADD BE                    ; 0822 +В
+    ADD product_count         ; 0822 +В
     SUBK.ST 1                 ; 0823 −К↑
-    ADD BE                    ; 0824 +В
+    ADD product_count         ; 0824 +В
     SUBK 1                    ; 0825 −К
-    BW2 .multiply_digits ; 0826 УП2
+    BW2 .multiply_digits      ; 0826 УП2
     ADD B5                    ; 0828 +В
     ANDI sign_bit             ; 0829 ∧
     BW1 .normalize_product    ; 082B УП1
@@ -652,9 +655,11 @@ select_page_and_mask_exponent:
     ADD A0                    ; 083A +А
     ST A1                     ; 083B ↑А
     CALL retreat_digit_source ; 083C ПВ
-    ADD A4                    ; 083E +А
+    ADD saved_exponent        ; 083E +А
     ST B3                     ; 083F ↑В
     JMP .count_products       ; 0840 БП
+
+.endscope
 
 .lookup_limit_pair:
     ADDI $0E                  ; 0842 +С
@@ -877,6 +882,8 @@ clear_and_align_digit_group:
 ; Focus · Digit count · Track the remaining digits through the arithmetic loop.
 .org $0900
 
+; With ACC zero, A3.low of two or more would set W2 and enter the
+; operand of $094F. All 44 audited visits instead reach $0904.
 ; Contract · Compare the mode digit with two before testing W2. Only fallthrough is observed.
 check_rounding_digit_mode:
     ADD.L A3                  ; 0900 +МА

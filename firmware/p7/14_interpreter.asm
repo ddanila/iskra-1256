@@ -321,10 +321,10 @@ check_argument_class:
 ; observed · Inline selectors include ПЕЧАТЬ and cassette operations
 dispatch_statement:
     DISPATCH $20              ; 1550 ПК
-    .byte $DE                 ; 1552 unclassified
+    .byte lo(tape_input)      ; 1552 dispatch offset via $1550
     .byte lo(load_program_from_tape) ; 1553 dispatch offset
     .byte lo(input_tape_array) ; 1554 dispatch offset
-    .byte lo(tape_output)     ; 1555 possible offset for $1550
+    .byte lo(tape_output)     ; 1555 dispatch offset for $1550
     .byte lo(save_program_to_tape) ; 1556 dispatch offset
     .byte $E8                 ; 1557 unclassified
     .byte lo(execute_direct_subroutine) ; 1558 dispatch offset

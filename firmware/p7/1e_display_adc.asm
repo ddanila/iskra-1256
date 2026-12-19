@@ -321,7 +321,7 @@ dispatch_device_operation:
     .byte lo(fetch_reverse_digit_index) ; 1F1C dispatch offset
     .byte lo(fetch_byte_across_banks) ; 1F1D dispatch offset
     .byte lo(read_count_across_banks) ; 1F1E dispatch offset
-    .byte $5A                 ; 1F1F unclassified
+    .byte lo(select_function_device) ; 1F1F dispatch offset via $1F19
     .byte lo(prepare_expression_operand) ; 1F20 dispatch offset
     .byte $43                 ; 1F21 unclassified
     .byte lo(send_device_byte) ; 1F22 dispatch offset
@@ -365,7 +365,11 @@ receive_device_byte:
     XCHG                      ; 1F55 Обмен ?
     ST [io_data]              ; 1F56 ↑Я ?
     CALL add_one_to_input_mode ; 1F58 ПВ ?
-    ADD [$43]                 ; 1F5A +Я
+
+; F04(2) enters through selector four. The power-on default is device
+; eight. Request status with command four before reading the operand.
+select_function_device:
+    ADD [function_device]     ; 1F5A +Я
     CALL select_io_device     ; 1F5C ПВ
 
 .read_device_status:

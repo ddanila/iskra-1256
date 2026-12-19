@@ -52,12 +52,12 @@ copy_a7_low_to_saved_start:
 .compare_format:
     SUB B4                    ; 202A −В
     BW2 .save_format          ; 202B УП2
-    ADDK 3                    ; 202D +К ?
-    ADD [format_nibble]       ; 202E +Я ?
-    ST [format_nibble]        ; 2030 ↑Я ?
-    ADD B4                    ; 2032 +В ?
-    SUBK.ST 1                 ; 2033 −К↑ ?
-    JMP .compare_format       ; 2034 БП ?
+    ADDK 3                    ; 202D +К · fields-short
+    ADD [format_nibble]       ; 202E +Я · fields-short
+    ST [format_nibble]        ; 2030 ↑Я · fields-short
+    ADD B4                    ; 2032 +В · fields-short
+    SUBK.ST 1                 ; 2033 −К↑ · fields-short
+    JMP .compare_format       ; 2034 БП · fields-short
 
 .save_format:
     ST B5                     ; 2036 ↑В
@@ -347,6 +347,8 @@ stage_variable_index:
 .org $2281
     CALL store_workspace_byte ; 2281 ПВ ?
 
+; Only $FF in ACC before ADDK carries into the A6 gap at $22F1.
+; The 60 completed visits continue at $2288 and repeat without a call.
     ADD [transfer_count_flag] ; 2283 +Я
     ADDK 1                    ; 2285 +К
     BW2 missing_output_count_carry ; 2286 УП2
@@ -393,6 +395,8 @@ missing_output_count_carry:
 
 begin_input_transfer:
     CALL start_eight_byte_transfer ; 2307 ПВ
+; Same carry test as $2285. This side calls $223F on no carry,
+; saving $2310 as its continuation. The $23C5 bytes remain unknown.
     ADD [transfer_count_flag] ; 2309 +Я
     ADDK 1                    ; 230B +К
     BW2 missing_input_count_carry ; 230C УП2

@@ -561,9 +561,11 @@ normalize_digit_index:
     DISPATCH $09              ; 1FB6 ПК · trainer-966
     .byte $20                 ; 1FB8 dispatch offset via $1FB6
 
+.scope
+.reg pair_cursor, A0
 ; Contract · With ACC zero, scan the current page backwards from A0. Return on a nonzero byte with W1 clear or at a group boundary with W1 set.
 scan_for_nonzero:
-    ADD [A0]                  ; 1FB9 +(А)
+    ADD [pair_cursor]         ; 1FB9 +(А)
     XORI $00                  ; 1FBA ДС
     BW1 retreat_scan_pointer  ; 1FBC УП1
     RET                       ; 1FBE ВВ · trainer-966
@@ -572,12 +574,14 @@ scan_for_nonzero:
 ; the old pointer ended in zero. Stop before reading the previous group.
 ; Contract · Predecrement A0 with ACC zero, then scan within the same 16-byte group. A0 keeps the final offset. Both exits clear ACC.
 retreat_scan_pointer:
-    ADD A0                    ; 1FBF +А
+    ADD pair_cursor           ; 1FBF +А
     SUBK.ST 1                 ; 1FC0 −К↑
-    ADD A0                    ; 1FC1 +А
+    ADD pair_cursor           ; 1FC1 +А
     ADDK 1                    ; 1FC2 +К
     BNW1 scan_for_nonzero     ; 1FC3 УП0
     RET                       ; 1FC5 ВВ
+
+.endscope
 
 ; observed · Test B4 and dispatch on $86
 dispatch_output_status:

@@ -45,7 +45,7 @@ record_ram_limit:
     ADD A0                    ; 0022 +А
     ST [$41]                  ; 0023 ↑Я
     ADD A0                    ; 0025 +А
-    ST [$43]                  ; 0026 ↑Я
+    ST [function_device]      ; 0026 ↑Я
     BANK                      ; 0028 УСП
     CALL initialize_editor_setting ; 0029 ПВ
     ADD A0                    ; 002B +А

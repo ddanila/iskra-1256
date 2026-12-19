@@ -70,15 +70,22 @@ save_media_page:
 read_tape_string:
     CALL fetch_and_save_a6    ; 3649 ПВ
 
+.scope
+.reg zone_cursor, A1
+.reg field_width, B5
+.reg source_length, BE
+.reg source_page, B2
+.reg fields_after_current, A6
 read_next_tape_field:
     ADDK 1                    ; 364B +К
     PAGE                      ; 364C УСМ
-    ADD [A1]                  ; 364D +(А)
+    ADD [zone_cursor]         ; 364D +(А)
     XORI tape_end_marker      ; 364E ДС
     BNW1 copy_tape_field      ; 3650 УП0
 
 ; End marker before all requested fields. The short read takes the
 ; W1-clear exit from the A5 check and retries with offset $FE.
+retry_short_record:
     CALL read_last_editor_byte ; 3652 ПВ
     ADD A5                    ; 3654 +А
     CALL check_operator_sum   ; 3655 ПВ
@@ -93,19 +100,21 @@ read_next_tape_field:
 ; Restore the saved offset, then repeat only when A6 did not borrow.
 copy_tape_field:
     CALL store_b5_and_clear_be ; 3661 ПВ
-    ADD B5                    ; 3663 +В
+    ADD field_width           ; 3663 +В
 set_tape_copy_width:
-    ST BE                     ; 3664 ↑В
+    ST source_length          ; 3664 ↑В
     ADDK 1                    ; 3665 +К
-    ST B2                     ; 3666 ↑В
+    ST source_page            ; 3666 ↑В
     CALL read_saved_token     ; 3667 ПВ
     BANK                      ; 3669 УСП
     CALL copy_or_pad_text     ; 366A ПВ
     ADD [workspace_offset]    ; 366C +Я
-    ST A1                     ; 366E ↑А
-    ADD A6                    ; 366F +А
+    ST zone_cursor            ; 366E ↑А
+    ADD fields_after_current  ; 366F +А
     SUBK.ST 1                 ; 3670 −К↑
     BW2 read_next_tape_field  ; 3671 УП2
+
+.endscope
 
 begin_scan_to_separator:
     CALL scan_to_separator    ; 3673 ПВ
@@ -255,8 +264,8 @@ begin_read_tape_setting:
     ADD A5                    ; 371B +А
     XORI $1F                  ; 371C ДС
     BNW1 .save_media_cursor   ; 371E УП0
-    CALL previous_byte_across_banks ; 3720 ПВ ?
-    ADD A5                    ; 3722 +А ?
+    CALL previous_byte_across_banks ; 3720 ПВ · fields-pair
+    ADD A5                    ; 3722 +А · fields-pair
 
 .save_media_cursor:
     ST BE                     ; 3723 ↑В
@@ -283,16 +292,16 @@ scan_to_record_separator:
     ST B3                     ; 3739 ↑В
     SUB BE                    ; 373A −В
     BW2 .read_cursor          ; 373B УП2
-    BANK                      ; 373D УСП ?
-    CALL check_first_text_length ; 373E ПВ ?
-    ADDK 1                    ; 3740 +К ?
-    SUB A1                    ; 3741 −А ?
-    BW2 begin_read_tape_setting ; 3742 УП2 ?
-    ADD A0                    ; 3744 +А ?
-    ST A7                     ; 3745 ↑А ?
-    CALL restore_tape_page_and_offset ; 3746 ПВ ?
-    BANK                      ; 3748 УСП ?
-    CALL retreat_program_cursor ; 3749 ПВ ?
+    BANK                      ; 373D УСП · fields-pair
+    CALL check_first_text_length ; 373E ПВ · fields-pair
+    ADDK 1                    ; 3740 +К · fields-pair
+    SUB A1                    ; 3741 −А · fields-pair
+    BW2 begin_read_tape_setting ; 3742 УП2 · fields-pair
+    ADD A0                    ; 3744 +А · fields-pair
+    ST A7                     ; 3745 ↑А · fields-pair
+    CALL restore_tape_page_and_offset ; 3746 ПВ · fields-pair
+    BANK                      ; 3748 УСП · fields-pair
+    CALL retreat_program_cursor ; 3749 ПВ · fields-pair
 
 .read_cursor:
     CALL read_cursor_across_banks ; 374B ПВ

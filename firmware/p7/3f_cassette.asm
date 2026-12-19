@@ -210,11 +210,11 @@ adjust_statement_flag:
 
 ; Static call candidate. Bank selection and return path need a trace.
 restore_tape_page_and_offset:
-    ADD B2                    ; 3FF8 +В ?
-    ST BD                     ; 3FF9 ↑В ?
-    ADD [workspace_offset]    ; 3FFA +Я ?
-    ST A1                     ; 3FFC ↑А ?
-    RET                       ; 3FFD ВВ ?
+    ADD B2                    ; 3FF8 +В · fields-pair
+    ST BD                     ; 3FF9 ↑В · fields-pair
+    ADD [workspace_offset]    ; 3FFA +Я · fields-pair
+    ST A1                     ; 3FFC ↑А · fields-pair
+    RET                       ; 3FFD ВВ · fields-pair
 
 resume_at_tape_line:
     CALL load_tape_line_position ; 3FFE ПВ ?

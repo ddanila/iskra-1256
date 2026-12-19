@@ -1038,7 +1038,7 @@ report_invalid_tape_statement:
 
 ; inferred · ОШИБКА 44 · device failure with ACC zero. Table 16, pp. 145–146.
 report_device_failure:
-    ADDK 1                    ; 13C5 +К ?
+    ADDK 1                    ; 13C5 +К · fields-short
 
 ; inferred · ОШИБКА 43 · device missing with ACC zero. Table 16, pp. 145–146.
 report_device_missing:

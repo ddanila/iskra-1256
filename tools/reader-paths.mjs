@@ -93,6 +93,8 @@ const algorithms = {
   p7: {
     0x1f75:
       "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
+    0x3288:
+      "slot ← $328A + low(A0)\nreply 0 selects $32E4, 1 selects $32A6, 2 selects $3292\nfor reply 0 issue command 1 and pass the result to $13C5",
     0x3652:
       "set A1 to $FF and read backwards\ncall $381C with ACC = A5\nif W1 go to $3664\nsave $FE at page offset $78\nread tape setting and output mode, retry at $364B",
     0x3649:
@@ -203,6 +205,13 @@ export function checkAlgorithms(image, steps, counts) {
             (at(5)[3] & 255) === 11,
         );
         check(at(6).at(-1) === 2 && dest(7) === 0x1f80 && dest(13) === 0x1f8a);
+      }
+      if (pc === 0x3288) {
+        const reply = ram[24] & 15;
+        check(row[7] === 0x328a + reply && dest(0) === [0x32e4, 0x32a6, 0x3292][reply]);
+        if (!reply)
+          check(at(4)[0] === 0x33e7 && (at(4)[3] & 255) === 1 &&
+            dest(6) === 0x13c5 && (at(7)[3] & 255) === (at(4)[4] & 255));
       }
       if (pc === 0x3649) {
         const first = steps.findIndex((s, j) => j > i && s[0] === 0x364d);

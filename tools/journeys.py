@@ -429,6 +429,7 @@ def guide(name, rows, keys, trainer):
         if name == "fields-short":
             visit(0x3652, "Early marker", "$17 arrives in place of the second field.")
             visit(0x36E6, "Retry", "Set the workspace offset to $FE. Error 46 follows and СА06 still prints OLD.")
+            visit(0x33E7, "I/O failure", "Reply zero selected $328A. Command one now returns two, giving diagnostic 44 + 2.")
         if name == "fields-pair":
             visit(0x366A, "Second field", "Copy TWO and its padding into СА06.", find(0x3670))
     for pc, title, note in {

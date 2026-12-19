@@ -743,7 +743,7 @@ classify_input_control:
     .byte lo(begin_finish_editor_dispatch) ; 0C62 dispatch offset
     .byte lo(convert_remaining_line_number) ; 0C63 dispatch offset
     .byte lo(read_and_expand_input) ; 0C64 possible offset for $0C60
-    .byte lo(test_remaining_characters) ; 0C65 possible offset for $0C60
+    .byte lo(test_remaining_characters) ; 0C65 dispatch offset for $0C60
     .byte lo(read_and_expand_input) ; 0C66 possible offset for $0C60
     .byte lo(read_and_expand_input) ; 0C67 possible offset for $0C60
     .byte lo(read_and_expand_input) ; 0C68 possible offset for $0C60

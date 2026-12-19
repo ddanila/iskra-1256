@@ -5,6 +5,9 @@
 ; Focus · Output mode · Trace the expression cell into the output routine.
 .org $3000
 
+; With zero ACC, either low flag bit set enters the separator scan.
+; All audited visits return at $3006. No evidence yet that $3007 can
+; return to the call into the XORI operand at $23CD.
 isolate_output_mode:
     ADD [output_flags]        ; 3000 +Я
     ANDI $03                  ; 3002 ∧

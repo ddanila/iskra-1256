@@ -409,11 +409,11 @@ def prepare(image, jobs):
         # Keep matched controls even if one outcome adds no coverage.
         controls = list(jumps()) if image == "p7" else []
         controls.extend(firmware_words.runs(image))
-        controls.extend(reading_cases.runs(image))
         if image == "p7":
             controls.append(string_rewind())
         if image == "trainer":
             controls.extend(trainer_cassette.RUNS)
+        controls.extend(reading_cases.runs(image))
         for run in controls:
             fresh, events = profile(run)
             if not events:

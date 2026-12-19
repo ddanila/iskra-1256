@@ -917,18 +917,18 @@ reduce_pending_value:
     ADD A5                    ; 2CE6 +А
     XORI $1F                  ; 2CE7 ДС
     BNW1 .next_program_position ; 2CE9 УП0
-    CALL previous_byte_across_banks ; 2CEB ПВ ?
-    ADD A5                    ; 2CED +А ?
-    ST B4                     ; 2CEE ↑В ?
+    CALL previous_byte_across_banks ; 2CEB ПВ · fields-pair
+    ADD A5                    ; 2CED +А · fields-pair
+    ST B4                     ; 2CEE ↑В · fields-pair
 
 .check_more_bytes:
-    SUB B4                    ; 2CEF −В ?
-    BW2 .emit_code_1f ; 2CF0 УП2 ?
-    CALL previous_byte_across_banks ; 2CF2 ПВ ?
-    CALL write_editor_byte_and_step ; 2CF4 ПВ ?
-    ADD B4                    ; 2CF6 +В ?
-    SUBK.ST 1                 ; 2CF7 −К↑ ?
-    JMP .check_more_bytes     ; 2CF8 БП ?
+    SUB B4                    ; 2CEF −В · fields-pair
+    BW2 .emit_code_1f ; 2CF0 УП2 · fields-pair
+    CALL previous_byte_across_banks ; 2CF2 ПВ · fields-pair
+    CALL write_editor_byte_and_step ; 2CF4 ПВ · fields-pair
+    ADD B4                    ; 2CF6 +В · fields-pair
+    SUBK.ST 1                 ; 2CF7 −К↑ · fields-pair
+    JMP .check_more_bytes     ; 2CF8 БП · fields-pair
 
 .next_program_position:
     BANK                      ; 2CFA УСП
@@ -940,7 +940,8 @@ reduce_pending_value:
 
 ; Focus · Marker handling · Compare the end marker and the saved cursor.
 .org $2D00
-    .byte $10, $E8            ; 2D00 unclassified
+    .byte $10                 ; 2D00 unclassified
+    .byte $E8                 ; 2D01 lookup via $2D09
     .byte $64                 ; 2D02 lookup via $2D09
     .byte $0A                 ; 2D03 lookup
 
@@ -959,8 +960,8 @@ check_saved_offset:
     JMP .count_fields         ; 2D10 БП
 
 .advance_field:
-    ADD [format_nibble]       ; 2D12 +Я ?
-    ADDK.ST 1                 ; 2D14 +К↑ ?
+    ADD [format_nibble]       ; 2D12 +Я · fields-short
+    ADDK.ST 1                 ; 2D14 +К↑ · fields-short
 
 .count_fields:
     ADD B4                    ; 2D15 +В
@@ -1356,11 +1357,11 @@ finish_append_lower_digit:
 
 ; Static call candidate. Bank selection and return path need a trace.
 translation_store_expression_cell:
-    ST [expression_cell]      ; 2EA5 ↑Я ?
-    ST [output_flags]         ; 2EA7 ↑Я ?
-    SUBK 1                    ; 2EA9 −К ?
-    ST [translation_byte]     ; 2EAA ↑Я ?
-    RET                       ; 2EAC ВВ ?
+    ST [expression_cell]      ; 2EA5 ↑Я · p7-string-rewind
+    ST [output_flags]         ; 2EA7 ↑Я · p7-string-rewind
+    SUBK 1                    ; 2EA9 −К · p7-string-rewind
+    ST [translation_byte]     ; 2EAA ↑Я · p7-string-rewind
+    RET                       ; 2EAC ВВ · p7-string-rewind
 
 ; Static call candidate. Bank selection and return path need a trace.
 advance_and_read_count:
@@ -1382,48 +1383,48 @@ advance_and_read_count:
 
 ; inferred · Load the transfer limit into B3, set BE to one and subtract B3 from the workspace offset
 compare_workspace_with_limit:
-    ADD [transfer_limit]      ; 2EC2 +Я ?
-    ST B3                     ; 2EC4 ↑В ?
-    ADDK 1                    ; 2EC5 +К ?
-    ST BE                     ; 2EC6 ↑В ?
-    ADD [workspace_offset]    ; 2EC7 +Я ?
-    SUB B3                    ; 2EC9 −В ?
-    RET                       ; 2ECA ВВ ?
+    ADD [transfer_limit]      ; 2EC2 +Я · p7-string-rewind
+    ST B3                     ; 2EC4 ↑В · p7-string-rewind
+    ADDK 1                    ; 2EC5 +К · p7-string-rewind
+    ST BE                     ; 2EC6 ↑В · p7-string-rewind
+    ADD [workspace_offset]    ; 2EC7 +Я · p7-string-rewind
+    SUB B3                    ; 2EC9 −В · p7-string-rewind
+    RET                       ; 2ECA ВВ · p7-string-rewind
 
 ; inferred · Read the program byte then store A6 at $3A
 fetch_and_save_a6:
-    CALL tape_program_previous_program_byte ; 2ECB ПВ ?
-    ADD A6                    ; 2ECD +А ?
-    ST [translation_argument] ; 2ECE ↑Я ?
-    PAGE                      ; 2ED0 УСМ ?
-    ADD A1                    ; 2ED1 +А ?
-    ST A6                     ; 2ED2 ↑А ?
-    ADD B4                    ; 2ED3 +В ?
-    ST [saved_token]          ; 2ED4 ↑Я ?
-    BANK                      ; 2ED6 УСП ?
-    CALL save_work_position   ; 2ED7 ПВ ?
-    ADD [workspace_offset]    ; 2ED9 +Я ?
-    ST A1                     ; 2EDB ↑А ?
-    RET                       ; 2EDC ВВ ?
+    CALL tape_program_previous_program_byte ; 2ECB ПВ · p7-string-rewind
+    ADD A6                    ; 2ECD +А · p7-string-rewind
+    ST [translation_argument] ; 2ECE ↑Я · p7-string-rewind
+    PAGE                      ; 2ED0 УСМ · p7-string-rewind
+    ADD A1                    ; 2ED1 +А · p7-string-rewind
+    ST A6                     ; 2ED2 ↑А · p7-string-rewind
+    ADD B4                    ; 2ED3 +В · p7-string-rewind
+    ST [saved_token]          ; 2ED4 ↑Я · p7-string-rewind
+    BANK                      ; 2ED6 УСП · p7-string-rewind
+    CALL save_work_position   ; 2ED7 ПВ · p7-string-rewind
+    ADD [workspace_offset]    ; 2ED9 +Я · p7-string-rewind
+    ST A1                     ; 2EDB ↑А · p7-string-rewind
+    RET                       ; 2EDC ВВ · p7-string-rewind
 
 ; Static call candidate. Bank selection and return path need a trace.
 store_b5_and_clear_be:
-    ST B5                     ; 2EDD ↑В ?
-    ST BE                     ; 2EDE ↑В ?
-    ADD A1                    ; 2EDF +А ?
-    ST A0                     ; 2EE0 ↑А ?
-    CALL scan_to_record_separator ; 2EE1 ПВ ?
-    RET                       ; 2EE3 ВВ ?
+    ST B5                     ; 2EDD ↑В · p7-string-rewind
+    ST BE                     ; 2EDE ↑В · p7-string-rewind
+    ADD A1                    ; 2EDF +А · p7-string-rewind
+    ST A0                     ; 2EE0 ↑А · p7-string-rewind
+    CALL scan_to_record_separator ; 2EE1 ПВ · p7-string-rewind
+    RET                       ; 2EE3 ВВ · p7-string-rewind
 
 ; Static call candidate. Bank selection and return path need a trace.
 read_saved_token:
-    ADD [saved_token]         ; 2EE4 +Я ?
-    BANK                      ; 2EE6 УСП ?
-    CALL check_string_index_limit ; 2EE7 ПВ ?
-    ADD B4                    ; 2EE9 +В ?
-    ADDK 1                    ; 2EEA +К ?
-    ST [saved_token]          ; 2EEB ↑Я ?
-    RET                       ; 2EED ВВ ?
+    ADD [saved_token]         ; 2EE4 +Я · p7-string-rewind
+    BANK                      ; 2EE6 УСП · p7-string-rewind
+    CALL check_string_index_limit ; 2EE7 ПВ · p7-string-rewind
+    ADD B4                    ; 2EE9 +В · p7-string-rewind
+    ADDK 1                    ; 2EEA +К · p7-string-rewind
+    ST [saved_token]          ; 2EEB ↑Я · p7-string-rewind
+    RET                       ; 2EED ВВ · p7-string-rewind
 
 ; Contract · Copy the assembled pair into B5 and clear the pending operator flag.
 commit_pair_and_clear_operator:
