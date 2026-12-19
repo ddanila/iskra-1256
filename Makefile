@@ -821,3 +821,11 @@ trainer-program-verify: circuit-library-tools
 .PHONY: trainer-program-inspect
 trainer-program-inspect: trainer-program-diff
 	$(PYTHON) -m tools.trainer_program inspect build/trainer-program/a-base.block --execution build/trainer-program/execution.json
+
+.PHONY: trainer-loops trainer-branches trainer-control-flow trainer-control-flow-verify
+trainer-loops trainer-branches: trainer
+	$(PYTHON) -m tools.trainer_flow $(subst trainer-,,$@)
+trainer-control-flow: trainer
+	$(PYTHON) -m tools.trainer_flow flow
+trainer-control-flow-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_flow verify --jobs $(CIRCUIT_JOBS)

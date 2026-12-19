@@ -4,6 +4,7 @@ import hashlib
 import re
 
 from .trainer_block import ADDRESSES
+from .trainer_control import completed_stores, controls, decisions, explain, timeline
 
 BASE = 0xA8
 TEXT = BASE + 0x400
@@ -25,6 +26,9 @@ SOURCE = {
     0xDB: "THEN",
     0xDA: "ELSE",
     0xD3: "DO",
+    0xD0: "STEP",
+    0xD1: "UNTIL",
+    0xD2: "WHILE",
     0x21: "\n",
 }
 HEADER = {"ALGOL": b"\x8b\x00\xa9\xa2\xe1", "FORTRAN": b"\xe0\x21\x8b\x00\xab\xa2"}
@@ -66,6 +70,10 @@ def expression(data, pos, variables):
     while pos < len(data):
         c = data[pos]
         if need_operand:
+            if c == 0xAD:
+                parts.append("-")
+                pos += 1
+                continue
             if c == 40:
                 depth += 1
                 parts.append("(")
@@ -231,6 +239,7 @@ def inspect_block(block, executions=None):
     report["language"] = lang
     region(BASE, end, "translated")
     report["fields"], report["variables"] = decode_program(bytes(ram[:end]), lang)
+    report["controls"] = list(controls(bytes(ram[:end]), report))
     if executions is not None:
         assignments = {
             f["operator"]: f["text"]
@@ -245,6 +254,42 @@ def inspect_block(block, executions=None):
             live[e["ram"]] = e["byte"]
         for var in report["variables"]:
             var["finalLink"] = word(live, var["tag"] + 2)
+        report["updates"] = list(completed_stores(report["variables"], match["writes"]))
+        if "cursorEvents" in match:
+            reads = match["cursorEvents"]
+            report["decisions"] = sorted(
+                decisions(report["controls"], reads), key=lambda e: e["step"]
+            )
+            for decision in report["decisions"]:
+                control = next(
+                    c for c in report["controls"] if c["ram"] == decision["ram"]
+                )
+                if control["kind"] != "if":
+                    continue
+                # Only name single, straight-line arms. A nested arm may contain
+                # multiple candidate assignments whose stores must be tracked separately.
+                if any(
+                    control["true"] <= c["ram"] < control["end"]
+                    for c in report["controls"]
+                ):
+                    continue
+                arms = []
+                for lo, hi in [
+                    (control["true"], control["false"]),
+                    (control["false"], control["end"]),
+                ]:
+                    arms.append(
+                        [
+                            f["text"]
+                            for f in report["fields"]
+                            if f["kind"] == "assignment" and lo <= f["ram"] < hi
+                        ]
+                    )
+                if len(arms[0]) == 1 and len(arms[1]) == int(control["else"]):
+                    selected = decision["outcome"] == "false"
+                    decision["taken"] = (arms[selected] or ["continue"])[0]
+                    decision["skipped"] = (arms[not selected] or ["—"])[0]
+            report["loops"] = timeline(report["controls"], reads, report["updates"])
     region(end, TEXT, "workspace")
     stop = ram.find(b"\xd4$$", TEXT)
     if stop >= 0 and ram[TEXT] == (0xE1 if lang == "ALGOL" else 0xE0):
@@ -274,11 +319,8 @@ def render(report):
     for f in report["fields"]:
         target = f" -> {f['target']:04X}" if "target" in f else ""
         yield f"{f['ram']:04X}  {f['hex']:<20} {f['kind']:<12} {f['text']}{target}"
+    yield from explain(report)
     if "execution" in report:
-        yield "Assignment operators read in order"
-        yield "  →  ".join(report.get("assignmentReads", []))
-        yield "Observed cursor reads"
-        yield " ".join(f"{a:04X}" for a in report["execution"]["cursorReads"])
         yield "Displayed " + report["execution"]["output"].strip()
     if "relocatedInput" in report:
         yield "Relocated input"

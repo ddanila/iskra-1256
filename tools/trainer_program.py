@@ -306,7 +306,7 @@ def provenance():
     return trials
 
 
-def verify(trials, jobs):
+def verify(trials, jobs, filename="circuit.json"):
     from concurrent.futures import ThreadPoolExecutor
 
     from . import circuit_library as circuit
@@ -323,7 +323,31 @@ def verify(trials, jobs):
         return result
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        save("circuit.json", list(pool.map(check, trials)))
+        save(filename, list(pool.map(check, trials)))
+
+
+def display_events(run_id):
+    return [
+        e
+        for e in observations(run_id, range(4096))
+        if e["contact"] == "53"
+        and (e["ram"] >= BASE or e["ram"] in (0x6A, 0x6B, 0x74, 0x75))
+    ]
+
+
+def execution_record(data, output, events):
+    reads = [
+        e
+        for e in events
+        if e["pc"] == "2133" and e["op"] == "R" and e["stack"][0] == "2230"
+    ]
+    return {
+        "blockSha256": hashlib.sha256(data).hexdigest(),
+        "output": output,
+        "cursorReads": [e["ram"] for e in reads],
+        "cursorEvents": reads,
+        "writes": [e for e in events if e["op"] == "W"],
+    }
 
 
 def execution(rows):
@@ -364,15 +388,9 @@ def execution(rows):
             name,
             lines,
         )
-        end = int.from_bytes(data[112:114], "big")
-        events = [
-            e
-            for e in observations(run_id, range(BASE, end + 32))
-            if e["contact"] == "53"
-        ]
-        cursor = [
-            e["ram"] for e in events if e["pc"] == "2133" and e["stack"][0] == "2230"
-        ]
+        events = display_events(run_id)
+        results[name] = execution_record(data, lines[-2], events)
+        cursor = results[name]["cursorReads"]
         if case == "goto":
             source, target = (0xC5, 0xCC) if lang == "a" else (0xBC, 0xC5)
             require(
@@ -396,12 +414,6 @@ def execution(rows):
                 name,
                 "runtime binding",
             )
-        results[name] = {
-            "blockSha256": hashlib.sha256(data).hexdigest(),
-            "output": lines[-2],
-            "cursorReads": cursor,
-            "writes": [e for e in events if e["op"] == "W"],
-        }
     from .trainer_program_inspect import inspect_block
 
     for name in rows:

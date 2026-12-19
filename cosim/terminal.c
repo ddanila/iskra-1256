@@ -183,6 +183,7 @@ int main(int argc, char **argv) {
   /* A compact, ordered view of the trainer program and translation area.
    * Keep RAM masks and physical addresses from the functional bus observer. */
   FILE *program = NULL;
+  bool display_trace=false;
   if (getenv("ISKRA_PROGRAM_TRACE")) {
     if (!trainer || !(program=fopen(getenv("ISKRA_PROGRAM_TRACE"),"w"))) return 2;
   }
@@ -239,7 +240,7 @@ int main(int argc, char **argv) {
         for (unsigned i=0; i<obs.count; ++i) {
           iskra_access a=obs.access[i];
           if (!a.present || (a.kind!=ISKRA_RAM_READ && a.kind!=ISKRA_RAM_WRITE) ||
-              a.address<0xa8 || a.address>=0x1000) continue;
+              (!display_trace && a.address<0xa8) || a.address>=0x1000) continue;
           fprintf(program,"%" PRIu64 " %04x %c %04x %02x %02x %04x %04x %04x %04x\n",
                   m.instructions,pc,a.kind==ISKRA_RAM_WRITE?'W':'R',a.address,a.value,a.mask,
                   (m.ram[0x74]<<8)|m.ram[0x75],
@@ -354,6 +355,7 @@ int main(int argc, char **argv) {
       if (key==(trainer?0x4d:0x4c)) log.phase=2;
       if (trainer && key==0x53) log.phase=3;
       if (chronology.out) fprintf(chronology.out,"K %u\n",key);
+      display_trace=key==0x53;
       if (program) fprintf(program,"K %02x\n",key);
       press(&m.keys,key);
       irq+=m.keys.request;
