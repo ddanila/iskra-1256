@@ -1851,5 +1851,77 @@
     "output": [
       "!0051 ERROR  S"
     ]
+  },
+  "index-one": {
+    "group": "Computed GO TO",
+    "title": "Select with I equal to one",
+    "source": "PROGRAM\nINTEGER I\nI=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-two": {
+    "group": "Computed GO TO",
+    "title": "Select with I equal to two",
+    "source": "PROGRAM\nINTEGER I\nI=2\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-zero": {
+    "group": "Computed GO TO",
+    "title": "Try a zero selector",
+    "source": "PROGRAM\nINTEGER I\nI=0\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-reverse": {
+    "group": "Computed GO TO",
+    "title": "Reverse the list with I equal to one",
+    "source": "PROGRAM\nINTEGER I\nI=1\nGO TO(3,2),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-reversed-two": {
+    "group": "Computed GO TO",
+    "title": "Reverse the list with I equal to two",
+    "source": "PROGRAM\nINTEGER I\nI=2\nGO TO(3,2),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-real": {
+    "group": "Computed GO TO",
+    "title": "Declare the selector REAL",
+    "source": "PROGRAM\nREAL I\nI=1\nGO TO(2,3),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-tail": {
+    "group": "Computed GO TO",
+    "title": "Append a third target",
+    "source": "PROGRAM\nINTEGER I\nI=1\nGO TO(2,3,2),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "index-middle": {
+    "group": "Computed GO TO",
+    "title": "Select with two in a three-item list",
+    "source": "PROGRAM\nINTEGER I\nI=2\nGO TO(2,3,2),I\nA=0.\nGO TO4\n2A=2.\nGO TO4\n3A=3.\n4CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
   }
 }

@@ -1,6 +1,8 @@
 // These predictions start from RAM on entry. The replay engine independently
 // checks instruction effects, the return stack, banking and all memory events.
 export const transferAlgorithms = {
+  0x2000:
+    "low ← byte(pointer_2.low + ACC)\ndiscard the carry from that sum\npointer_2.low ← byte(low + 1)\nif low = $FF increment pointer_2.high modulo 256\nreturn with ACC zero",
   0x2a22:
     "if BC ≠ 0 and ($44 & $10) = 0 report octal 0071 via П10\nclear bit seven of the name tag\nbind the reference even after the diagnostic",
   0x2a92:
@@ -29,6 +31,10 @@ export const transferAlgorithms = {
     "if B8 = 0 report 0067\nelse if ($44 & $20) = 0 report 0071\nelse take the ordinary transfer",
   0x31bd:
     "if the saved bit four at $3E is nonzero report 0072\nelse take the ordinary transfer",
+  0x3202:
+    "pointer_6 ← BF × 256 + RAM[pointer_4]\npointer_4 ← pointer_6\nBF ← RAM[pointer_4], advance pointer_4\nif BF < $20 set B9 to one and follow the next link\nelse read the following control byte",
+  0x366f:
+    "ACC ← expression_mode\nkeep ACC across XOR $00 and two calls\nadvance_pointer_two adds ACC as well as one\nadvance_pointer_two again with zero ACC",
   0x375c:
     "A6 ← $44 & 15\nwhile A6 ≠ 0\n  decrement A6\n  push low(pointer_3), high(pointer_3), $21 on the descending stack\npointer_2 ← pointer_6\ntest numeric mode and dispatch",
 };
@@ -51,6 +57,15 @@ export function checkTransfer(steps, i, ram, check) {
     );
   }
   switch (pc) {
+    case 0x2000: {
+      const low = (ram[0x6b] + acc) & 255;
+      check(
+        stored(1, 0x6b, (low + 1) & 255) &&
+          dest(2) === (low === 255 ? 0x2006 : 0x2005),
+      );
+      if (low === 255) check(stored(4, 0x6a, (ram[0x6a] + 1) & 255));
+      break;
+    }
     case 0x2a22: {
       const crossed = ram[44],
         throughSwitch = ram[0x44] & 16;
@@ -212,6 +227,25 @@ export function checkTransfer(steps, i, ram, check) {
       break;
     case 0x31bd:
       check(!acc && dest(2) === (ram[0x3e] ? 0x3128 : 0x31c2));
+      break;
+    case 0x3202: {
+      const link = (ram[47] << 8) | ram[pointer(4)];
+      const tag = ram[link];
+      check(!acc && stored(1, 0x72, link >> 8));
+      check(stored(find(0x3207, 2, 30), 0x73, link & 255));
+      const n = find(0x3212, 1, 160);
+      check(dest(n) === (tag < 32 ? 0x323b : 0x3214));
+      if (tag < 32) check(stored(n + 2, 41, 1) && dest(n + 3) === pc);
+      break;
+    }
+    case 0x366f:
+      check(
+        !acc &&
+          before(2) === ram[0x38] &&
+          dest(2) === 0x364f &&
+          at(5)[0] === 0x2000 &&
+          before(5) === ram[0x38],
+      );
       break;
     case 0x375c: {
       const count = ram[0x44] & 15,

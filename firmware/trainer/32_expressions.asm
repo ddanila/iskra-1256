@@ -5,9 +5,10 @@
 ; Focus · Expression scan · Build pair six and move it into the active pair four.
 .org $3200
 
-; Save the incoming accumulator in B9 and reset BA. Form pair six from
-; BF and the pointer-four read, then copy 6 → 4 for the scan at $320D.
-; The alternate entry at $3202 keeps B9 and BA.
+; The alternate entry at $3202 keeps B9 and BA. With zero bytes at
+; RAM $0000 and $0001, a pointer to zero repeatedly rebuilds itself.
+; See tools.computed_goto for the bounded FORTRAN comparison.
+; Contract · Set B9 from ACC and clear BA. Read the address formed by BF and the next byte at pointer four. A first byte below $20 supplies a new high byte and repeats at $3202. Otherwise collect the control byte, test bit seven and return or follow the saved pair.
 begin_expression_scan:
     ST B9                     ; 3200 ↑В
     ST BA                     ; 3201 ↑В
@@ -979,11 +980,11 @@ test_operand_action_nine:
     .byte lo(check_workspace_before_copy) ; 3611 dispatch offset
     .byte lo(push_pair_with_6b_and_dispatch) ; 3612 dispatch offset
     .byte lo(select_operand_pointer) ; 3613 dispatch offset from $360D
-    .byte lo(repeat_advance_pointer_two_twice) ; 3614 dispatch offset from $360D
-    .byte lo(compare_expression_mode) ; 3615 dispatch offset from $360D
+    .byte lo(skip_operand_pair) ; 3614 dispatch offset from $360D
+    .byte lo(apply_mode_to_skip) ; 3615 dispatch offset from $360D
     .byte lo(begin_copy_pointer_with_26) ; 3616 dispatch offset
-    .byte lo(repeat_advance_pointer_two_twice) ; 3617 possible offset for $360D
-    .byte lo(repeat_advance_pointer_two_twice) ; 3618 possible offset for $360D
+    .byte lo(skip_operand_pair) ; 3617 possible offset for $360D
+    .byte lo(skip_operand_pair) ; 3618 dispatch offset · external-function
     .byte lo(fetch_pointer_four_low) ; 3619 dispatch offset
     .byte lo(append_pair_with_66) ; 361A dispatch offset
     .byte lo(set_expression_flag_a) ; 361B dispatch offset
@@ -1026,7 +1027,8 @@ check_workspace_before_copy:
     CALL rewind_indirect_pointer ; 364B ПВ
     CALL copy_pointer_with_26 ; 364D ПВ
 
-repeat_advance_pointer_two_twice:
+; Entry · Pass ACC to the double advance of pointer two. Class nine in external-function skips two bytes. From $3673 the first low-byte add also includes the expression mode. Dispatch with ACC zero at $3651.
+skip_operand_pair:
     CALL advance_pointer_two_twice ; 364F ПВ
 
 route_operand_mode:
@@ -1049,19 +1051,20 @@ select_operand_pointer:
 begin_copy_pointer_two_to_four:
     CALL copy_pointer_two_to_four ; 365D ПВ
     CALL store_pair_indirect_with_34 ; 365F ПВ
-    JMP repeat_advance_pointer_two_twice ; 3661 БП
+    JMP skip_operand_pair     ; 3661 БП
 
 check_operand_control:
     CALL test_control_bit_five ; 3663 ПВ
-    BW1 repeat_advance_pointer_two_twice ; 3665 УП1
+    BW1 skip_operand_pair     ; 3665 УП1
     .byte $23, $42, $09, $64  ; 3667 unclassified
     .byte $00, $44, $2F, $5F  ; 366B unclassified
 
 ; Observed from $360D. See a-diagnostic-7.
-compare_expression_mode:
+; Entry · Class six from $360D. Load $38, set W1 by XOR with zero and jump unconditionally. ACC survives JMP and both calls into $2000. In index-one this redirects the read from the encoded program to $0040.
+apply_mode_to_skip:
     ADD [expression_mode]     ; 366F +Я
     XORI $00                  ; 3671 ДС
-    JMP repeat_advance_pointer_two_twice ; 3673 БП
+    JMP skip_operand_pair     ; 3673 БП
     .byte $14, $F9, $01, $E1, $2F, $51 ; 3675 unclassified
 
 ; Contract · Copy pointers with selector $26 and then advance pointer two.
@@ -1091,7 +1094,7 @@ append_pair_with_66:
     CALL append_pair          ; 3694 ПВ
     ADDI $32                  ; 3696 +С
     CALL store_pair_indirect  ; 3698 ПВ
-    JMP repeat_advance_pointer_two_twice ; 369A БП
+    JMP skip_operand_pair     ; 369A БП
 
 ; Contract · Set flag A to $80 and clear the size workspace.
 set_expression_flag_a:

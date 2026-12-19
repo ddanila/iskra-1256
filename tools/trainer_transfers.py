@@ -7,6 +7,7 @@ TRANSFERS = {
     "Loop boundaries",
     "Procedure headings",
     "External references",
+    "Computed GO TO",
 }
 
 
@@ -102,6 +103,74 @@ def guide_transfers(name, rows, mark):
             dest=0x30B9,
         )
 
+    if name.startswith("index-"):
+        third = name in {"index-tail", "index-middle"}
+        reversed_list = name in {"index-reverse", "index-reversed-two"}
+        stop(
+            0x366F,
+            "Mode enters the pointer sum",
+            "Class six loads $80 into ACC. The jump and calls preserve it.",
+            read=(0x38, 0x80),
+        )
+        stop(
+            0x2002,
+            "Discard the first carry",
+            "$BE + $80 wraps to $3E. Increment that low byte before testing carry.",
+            acc=0x3E,
+            write=(0x6B, 0x3F),
+        )
+        stop(
+            0x2002,
+            "Point at execution_code",
+            "The next increment starts with zero in ACC and reaches $0040.",
+            write=(0x6B, 0x40),
+        )
+        stop(
+            0x2133,
+            "Read the same class",
+            "The saved $86 at $0040 selects class six again.",
+            read=(0x40, 0x86),
+        )
+        stop(
+            0x366F,
+            "Apply mode again",
+            "$80 is still the expression mode. This time pointer two starts at $0042.",
+            read=(0x38, 0x80),
+        )
+        stop(
+            0x2002,
+            "Return to the list",
+            "The increments reach $00C4, past the GO TO opcode and opening parenthesis.",
+            write=(0x6B, 0xC4),
+        )
+        for j, label in enumerate("32" if reversed_list else "23"):
+            stop(
+                0x2133,
+                f"Target {j + 1}",
+                "Read the spelling of statement " + label + " in the list.",
+                read=(0xC4 + j * 4, ord(label)),
+            )
+        if third:
+            stop(
+                0x2133,
+                "Repeated label",
+                "The third entry is a pointer to $00C5, where the first entry holds its address.",
+                read=(0xCD, 0xC5),
+            )
+            stop(
+                0x2133,
+                "Follow the link",
+                "Use the second byte of the address at $00C5.",
+                read=(0xC6, 0xE3),
+            )
+        address = 0xE3 if third else 0xE0 if reversed_list else 0xF0
+        stop(
+            0x20AB,
+            "Use the last address",
+            f"Pointer six supplies $00{address:02X} to pointer two. Compare the same list with another value of I.",
+            write=(0x6B, address),
+        )
+        return
     if name.startswith("computed-"):
         stop(
             0x1D20,

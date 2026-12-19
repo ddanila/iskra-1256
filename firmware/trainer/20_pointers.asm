@@ -5,9 +5,10 @@
 ; Focus · Pointer pairs · Split source and destination indices before copying both bytes.
 .org $2000
 
-; observed · Increment $6A:$6B
-; Advance pointer two. Carry out of its low byte advances the page.
-; Contract · Advance pointer two at $6A:$6B. Carry into the page byte only when $6B wraps.
+; $366F can supply $80. In index-one, $BE + $80 gives $3E.
+; $2002 overwrites both carry flags, so $2003 sees $3E + 1 and
+; leaves the page alone. The following increment reaches $0040.
+; Contract · Add ACC to the low byte of pointer two, truncating to eight bits. Increment that result and propagate only the second carry to $6A. Return with ACC zero. With ACC zero on entry this is a normal 16-bit increment.
 advance_pointer_two:
     ADD [pointer_2_low]       ; 2000 +Я
     ADDK.ST 1                 ; 2002 +К↑
@@ -67,7 +68,7 @@ advance_stack_pointer:
     CALL increment_pointer    ; 2027 ПВ
     RET                       ; 2029 ВВ
 
-; observed · Increment the pair at $6A twice
+; Contract · The first call folds incoming ACC into $6B before incrementing. The second call always starts at zero. With input $80 and pointer two at $0042 the two increments reach $00C4. Both calls return ACC zero.
 advance_pointer_two_twice:
     CALL advance_pointer_two  ; 202A ПВ
     CALL advance_pointer_two  ; 202C ПВ

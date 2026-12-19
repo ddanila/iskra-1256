@@ -148,3 +148,21 @@ test("a compound statement restores a descending three-byte jump frame", () => {
   steps[9][11] = 0x22;
   assert.throws(verify, assert.AssertionError);
 });
+
+test("advance_pointer_two propagates the increment carry alone", () => {
+  const ram = new Uint8Array(256);
+  ram.set([0xff, 0xbe], 0x6a);
+  const steps = [
+    [0x2000, 0x2002, 0, 128], [0x2002, 0x2003, 0, 62, 0, 0, 0, 1, 0x6b, 255, 190, 63],
+    [0x2003, 0x2005], [], [0x2008, 0x2009, 0, 255, 0, 0, 0, 1, 0x6a, 255, 255, 0],
+  ];
+  const verify = () => checkTransfer(steps, 0, ram, assert.ok);
+  verify();
+  steps[2][1] = 0x2006;
+  assert.throws(verify, assert.AssertionError);
+  ram[0x6b] = 127;
+  steps[1][11] = 0;
+  verify();
+  steps[4][11] = 1;
+  assert.throws(verify, assert.AssertionError);
+});
