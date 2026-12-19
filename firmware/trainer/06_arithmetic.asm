@@ -121,7 +121,8 @@ test_a3_low:
     ADD A1                    ; 066F +А
 ; After masking at $0669, A1 can be $00, $40, $80 or $C0.
 ; $00 has already left at $066C. Doubling $80 or $C0 carries.
-; Only $40 can fall through to the underflow dispatch.
+; Only $40 can fall through to the underflow dispatch. П7 $16CC
+; checks the same carry and clears the group without a dispatch.
     BW2 route_exponent_adjustment ; 0670 УП2
     DISPATCH $09              ; 0672 ПК · tiny-product
     .byte lo(clear_underflow_result) ; 0674 dispatch offset from $0672
@@ -354,7 +355,7 @@ add_decimal_digits:
     BW2 .add_next_group       ; 073B УП2
     RET                       ; 073D ВВ
 
-; Contract · With ACC zero save A0 in B3 and decrement B2. Shift the first eight pairs one digit toward $07. A0, A1 and both flags change. The last low digit is cleared at $0753.
+; Contract · With ACC zero save A0 in B3 and decrement B2. Shift the first eight pairs one digit toward $07. A0, A1 and both flags change. The last low digit is cleared at $0753. Compare П7 $1100.
 save_quotient_digit_and_shift:
     ADD A0                    ; 073E +А
     ST B3                     ; 073F ↑В
@@ -505,17 +506,20 @@ decimal_loop:
     ADD B3                    ; 07A8 +В
     RET                       ; 07A9 ВВ
 
-; Contract · With ACC zero convert the packed byte in A1 to a binary count. Subtract its high nibble six times, so 16t + u becomes 10t + u. Only A1 and flags change. ST clears ACC before returning to $048B.
+; Contract · With ACC zero convert the packed byte in A1 to a binary count. Subtract its high nibble six times, so 16t + u becomes 10t + u. Only A1 and flags change. ST clears ACC before returning to $048B. All nine bytes match П7 $1709.
 unpack_scale_digits:
-    SUB.H A1                  ; 07AA −СА · power-index
-    SUB.H A1                  ; 07AB −СА · power-index
-    SUB.H A1                  ; 07AC −СА · power-index
-    SUB.H A1                  ; 07AD −СА · power-index
-    SUB.H A1                  ; 07AE −СА · power-index
-    SUB.H A1                  ; 07AF −СА · power-index
-    ADD A1                    ; 07B0 +А · power-index
-    ST A1                     ; 07B1 ↑А · power-index
+.scope
+.reg packed_pair, A1
+    SUB.H packed_pair         ; 07AA −СА · power-index
+    SUB.H packed_pair         ; 07AB −СА · power-index
+    SUB.H packed_pair         ; 07AC −СА · power-index
+    SUB.H packed_pair         ; 07AD −СА · power-index
+    SUB.H packed_pair         ; 07AE −СА · power-index
+    SUB.H packed_pair         ; 07AF −СА · power-index
+    ADD packed_pair           ; 07B0 +А · power-index
+    ST packed_pair            ; 07B1 ↑А · power-index
     RET                       ; 07B2 ВВ · power-index
+.endscope
 
 ; Contract · Start decimal subtraction at the saved offset in B3.
 divide_saved_digit_group:
@@ -1106,9 +1110,12 @@ read_arithmetic_limit:
 
 ; Entry · After group clear, direct arithmetic (A3.low = 4) reports 0127. The internal product in EXP(1.0E−63) has mode zero and resumes via $07D6.
 finish_underflow:
-    ADD.L A3                  ; 09A8 +МА · tiny-product
+.scope
+.reg arithmetic_mode, A3
+    ADD.L arithmetic_mode     ; 09A8 +МА · tiny-product
     XORI $04                  ; 09A9 ДС · tiny-product
     BW1 report_underflow      ; 09AB УП1 · tiny-product
+.endscope
     DISPATCH $07              ; 09AD ПК · tiny-exp
     .byte lo(save_digit_mode) ; 09AF dispatch offset from $09AD
 

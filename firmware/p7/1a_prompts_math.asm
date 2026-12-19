@@ -642,7 +642,7 @@ resume_compare_line_position:
     RET                       ; 1C72 ВВ ?
 
 begin_mask_a2_with_f8:
-    CALL find_group_base ; 1C73 ПВ
+    CALL pack_decimal_digits  ; 1C73 ПВ
     CALL emit_high_digit_as_text ; 1C75 ПВ
     ADD.L A2                  ; 1C77 +МА
     CALL process_table_character_with_20 ; 1C78 ПВ

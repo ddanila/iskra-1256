@@ -49,7 +49,10 @@ finish_shifted_digit_pair:
     .byte $00                 ; 0036 lookup
     .byte $13                 ; 0037 unclassified
     .byte $55, $56            ; 0038 lookup via $0059
-    .byte $38, $54, $54, $54  ; 003A unclassified
+    .byte $38                 ; 003A unclassified
+    .byte $54                 ; 003B lookup via $0059 · SH reports 0124
+    .byte $54                 ; 003C lookup via $0059 · CH reports 0124
+    .byte $54                 ; 003D unclassified
     .byte $50                 ; 003E lookup via $0059
     .byte $52                 ; 003F lookup via $0059
     .byte $38, $38, $53       ; 0040 unclassified
@@ -57,7 +60,8 @@ finish_shifted_digit_pair:
     .byte $38, $38            ; 0044 unclassified
     .byte $4E                 ; 0046 diagnostic 0116
 power_diagnostic_codes:
-    .byte $4D, $4C            ; 0047 literal 0115, computed 0114
+    .byte $4D                 ; 0047 literal zero in power · 0115
+    .byte $4C                 ; 0048 computed zero or overflowing sum · 0114
     .byte $4C                  ; 0049 unclassified
     .byte $4F                  ; 004A lookup via $0059
     .byte $53, $2E, $53        ; 004B unclassified
@@ -152,21 +156,23 @@ select_arithmetic_page:
 
 ; Contract · ACC zero, A2 in 0…99. Return the tens and units in A2.high and A2.low with ACC zero. Page, bank and all other bytes survive. Used by LN at $04D6 and by the E field at $1476.
 pack_exponent_digits:
-; For x = 8q + r the first store gives 16q + r. Treat the high
+; As at П7 $1321, x = 8q + r gives 16q + r. Treat the high
 ; nibble as q. Subtract 2q, then correct a low digit below zero
 ; by subtracting six for each decimal borrow. At x = 64, q = 8
 ; and r = 0. The carry at $00B9 adds an extra correction. The
 ; loop finishes with $64. The second test needs q ≥ 12 (x ≥ 96).
-    ADD A2                    ; 00AF +А
+.scope
+.reg packed_count, A2
+    ADD packed_count          ; 00AF +А
     ANDI $F8                  ; 00B0 ∧
-    ADD A2                    ; 00B2 +А
-    ST A2                     ; 00B3 ↑А
-    SUB.H A2                  ; 00B4 −СА
+    ADD packed_count          ; 00B2 +А
+    ST packed_count           ; 00B3 ↑А
+    SUB.H packed_count        ; 00B4 −СА
     BW1 .done                 ; 00B5 УП1
-    ADD.H A2                  ; 00B7 +СА
-    ADD.H A2                  ; 00B8 +СА
+    ADD.H packed_count        ; 00B7 +СА
+    ADD.H packed_count        ; 00B8 +СА
     BNW1 .subtract_twice_high_digit ; 00B9 УП0
-    ADD.H A2                  ; 00BB +СА · minimum-log
+    ADD.H packed_count        ; 00BB +СА · minimum-log
     ADDK 4                    ; 00BC +К · minimum-log
     BNW1 .subtract_six        ; 00BD УП0 · minimum-log
     ADDI $FA                  ; 00BF +С ?
@@ -175,18 +181,19 @@ pack_exponent_digits:
     ADDI $FA                  ; 00C1 +С · minimum-log
 
 .subtract_twice_high_digit:
-    SUB.H A2                  ; 00C3 −СА
-    SUB.H A2                  ; 00C4 −СА
+    SUB.H packed_count        ; 00C3 −СА
+    SUB.H packed_count        ; 00C4 −СА
     ADDI $06                  ; 00C5 +С
 
 .reduce_by_sixes:
     ADDI $FA                  ; 00C7 +С
-    ADD A2                    ; 00C9 +А
-    ST A2                     ; 00CA ↑А
+    ADD packed_count          ; 00C9 +А
+    ST packed_count           ; 00CA ↑А
     BNW1 .reduce_by_sixes     ; 00CB УП0
 
 .done:
     RET                       ; 00CD ВВ
+.endscope
 
 ; observed · Set A0 to $0F as at П7 $1C1D
 ; Contract · ACC zero selects $0F in A0. The entry sets the starting offset for a later group clear.

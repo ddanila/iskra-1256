@@ -292,7 +292,7 @@ read_transfer_pair:
     ADD A5                    ; 220B +А
     ST A2                     ; 220C ↑А
     BANK                      ; 220D УСП
-    CALL find_group_base ; 220E ПВ
+    CALL pack_decimal_digits  ; 220E ПВ
     ADD.L A2                  ; 2210 +МА
     SUBK 1                    ; 2211 −К
     ST B5                     ; 2212 ↑В

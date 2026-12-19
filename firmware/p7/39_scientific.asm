@@ -1217,7 +1217,7 @@ extract_operand_sign:
     ADD BE                    ; 3ED7 +В
     ST A2                     ; 3ED8 ↑А
     BANK                      ; 3ED9 УСП
-    CALL find_group_base ; 3EDA ПВ
+    CALL pack_decimal_digits  ; 3EDA ПВ
     BANK                      ; 3EDC УСП
     CALL select_long_digit_group ; 3EDD ПВ
     SUB.H A2                  ; 3EDF −СА

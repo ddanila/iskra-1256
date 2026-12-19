@@ -642,7 +642,7 @@ route_decimal_result:
     .byte $49, $4A, $4C, $4D, $4F, $50, $4F, $50 ; 0408 lookup via $041B
     .byte $93                 ; 0410 lookup via $041B · SH at −143 and 146
     .byte $93                 ; 0411 lookup via $041B · CH at 146
-    .byte $93                 ; 0412 lookup via $041B
+    .byte $93                 ; 0412 lookup via $041B · CH at −143 or 2 raised to 210
     .byte $C0                 ; 0413 lookup via $041B · TH at 146
     .byte $BE                 ; 0414 lookup via $041B · 0.5 raised to 210
     .byte $93                 ; 0415 unclassified
@@ -753,27 +753,33 @@ select_power_scale:
 ; $9D + $62 leaves $FF, but $9D + $63 carries to the limit check.
 ; Compare power-within and power-large. These are decimal scales,
 ; not the source exponents 209 and 210.
+.scope
+.reg scale_pair_offset, A0
+.reg scale_magnitude, A1
+.reg signed_scale, BE
+.reg scale_sign, B4
     ORI $9D                   ; 0482 ∨ · power-index
-    ADD [A0]                  ; 0484 +(А) · power-index
+    ADD [scale_pair_offset]   ; 0484 +(А) · power-index
     BW2 route_limit_check     ; 0485 УП2 · power-index
-    ADD [A0]                  ; 0487 +(А) · power-index
-    ST A1                     ; 0488 ↑А · power-index
+    ADD [scale_pair_offset]   ; 0487 +(А) · power-index
+    ST scale_magnitude        ; 0488 ↑А · power-index
     CALL unpack_scale_digits  ; 0489 ПВ · power-index
-    ADD A1                    ; 048B +А · power-index
+    ADD scale_magnitude       ; 048B +А · power-index
     JMP .check_group_limit    ; 048C БП · power-index
 
 .read_high_digit:
-    ADD.H [A0]                ; 048E +С(А)
+    ADD.H [scale_pair_offset] ; 048E +С(А)
 
 .check_group_limit:
 ; With B4 zero the result is positive. A sign flag of $80 makes
 ; zero minus B4 borrow. In that case write the negated scale.
-    ST BE                     ; 048F ↑В
-    SUB B4                    ; 0490 −В
+    ST signed_scale           ; 048F ↑В
+    SUB scale_sign            ; 0490 −В
     BW2 route_decimal_mode_bits ; 0491 УП2
-    SUB BE                    ; 0493 −В
-    ST BE                     ; 0494 ↑В
+    SUB signed_scale          ; 0493 −В
+    ST signed_scale           ; 0494 ↑В
     JMP route_decimal_mode_bits ; 0495 БП
+.endscope
 
 sum_b2_and_be:
     ADD B2                    ; 0497 +В

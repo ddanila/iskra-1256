@@ -253,7 +253,7 @@ reject_zero_divisor:
 ; Focus · Operand selection · Track the saved A0 value before changing its low bits.
 .org $1100
 
-; Contract · Save the digit offset and decrement the exponent before shifting one place.
+; Contract · With ACC zero, save A0 in B3 and decrement B2. Shift eight pairs toward $07 and clear the low half at $00. A0 and A1 walk backward on the current page. Compare trainer $073E.
 save_digit_offset_and_shift:
     ADD A0                    ; 1100 +А
     ST B3                     ; 1101 ↑В
@@ -860,18 +860,23 @@ store_decimal_carry:
     ADD A1                    ; 131F +А
     ST A2                     ; 1320 ↑А
 
-; Contract · Mask off the three group offset bits before combining with A2.
-find_group_base:
-    ADD A2                    ; 1321 +А
+; For x = 8q + r the first store gives 16q + r. The same loop at
+; trainer $00AF subtracts 2q and corrects each decimal borrow by six.
+; The high-count path at $1331 needs x ≥ 96 in the two-digit range.
+; Contract · With ACC zero, pack a binary count from 0 to 99 into the two digits of A2. Return with zero ACC and unchanged page. See the display at $1C73, transfer at $220E, translation at $2E9C and long group at $3EDA.
+pack_decimal_digits:
+.scope
+.reg packed_count, A2
+    ADD packed_count          ; 1321 +А
     ANDI $F8                  ; 1322 ∧
-    ADD A2                    ; 1324 +А
-    ST A2                     ; 1325 ↑А
-    SUB.H A2                  ; 1326 −СА
+    ADD packed_count          ; 1324 +А
+    ST packed_count           ; 1325 ↑А
+    SUB.H packed_count        ; 1326 −СА
     BW1 .done                 ; 1327 УП1
-    ADD.H A2                  ; 1329 +СА
-    ADD.H A2                  ; 132A +СА
+    ADD.H packed_count        ; 1329 +СА
+    ADD.H packed_count        ; 132A +СА
     BNW1 .subtract_twice_high_digit ; 132B УП0
-    ADD.H A2                  ; 132D +СА
+    ADD.H packed_count        ; 132D +СА
     ADDK 4                    ; 132E +К
     BNW1 .subtract_six        ; 132F УП0
     ADDI $FA                  ; 1331 +С
@@ -880,18 +885,19 @@ find_group_base:
     ADDI $FA                  ; 1333 +С
 
 .subtract_twice_high_digit:
-    SUB.H A2                  ; 1335 −СА
-    SUB.H A2                  ; 1336 −СА
+    SUB.H packed_count        ; 1335 −СА
+    SUB.H packed_count        ; 1336 −СА
     ADDI $06                  ; 1337 +С
 
 .reduce_by_sixes:
     ADDI $FA                  ; 1339 +С
-    ADD A2                    ; 133B +А
-    ST A2                     ; 133C ↑А
+    ADD packed_count          ; 133B +А
+    ST packed_count           ; 133C ↑А
     BNW1 .reduce_by_sixes     ; 133D УП0
 
 .done:
     RET                       ; 133F ВВ
+.endscope
 
 ; observed · Set the high digit selector and enter BCDADD
 begin_bcd_addition:

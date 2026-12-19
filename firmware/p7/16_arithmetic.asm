@@ -279,7 +279,7 @@ load_end_marker_into_a1:
     ADD [$06]                 ; 1706 +Я
     ST A1                     ; 1708 ↑А
 
-; Contract · With ACC zero, replace A1 by its packed byte minus six times the high digit.
+; Contract · With ACC zero, convert packed A1 to binary. For tens t and units u, 16t + u − 6t = 10t + u. Only A1 and flags change. All nine bytes match trainer $07AA.
 unpack_decimal_pair:
 .scope
 .reg packed_pair, A1

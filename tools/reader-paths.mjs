@@ -1,8 +1,37 @@
 import { hex } from "./reader.mjs";
+import {
+  trainerAlgorithms,
+  p7DigitAlgorithms,
+  checkArgumentOrDigits,
+} from "./trainer-algorithms.mjs";
 
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x1321,
+    0x00af,
+    "Pack two decimal digits",
+    "Both convert a binary count in A2 to packed digits. The branches move with the block. П7 also uses it for program fields, while the trainer packs scales at $04D6 and $1476.",
+  ],
+  [
+    0x1709,
+    0x07aa,
+    "Unpack two decimal digits",
+    "All nine bytes match. Both subtract the tens digit six times. П7 has several callers. The trainer calls from $0489 after the scale check.",
+  ],
+  [
+    0x1100,
+    0x073e,
+    "Shift the quotient one place",
+    "Both save A0 in B3 and decrement B2. The shift drops the high digit at $07 and fills the low digit at $00 with zero.",
+  ],
+  [
+    0x16cc,
+    0x0670,
+    "Test for exponent underflow",
+    "Both double the nonzero masked exponent. With $40, П7 calls the group clear directly. The trainer dispatches to $09D7 and tests the mode after the clear.",
+  ],
   [
     0x02ba,
     0x0c0e,
@@ -91,6 +120,7 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    ...p7DigitAlgorithms,
     0x1f75:
       "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
     0x3288:
@@ -120,6 +150,7 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    ...trainerAlgorithms,
     0x3f91:
       "if control_flags & $10 or pending_real = 0 return\npending_real ← 0\nif language_mode = 0 enter $0878 (ALGOL, two increments)\nelse enter $0879 (FORTRAN, one increment)\nboth calls switch from П9 to П10",
     0x8f3:
@@ -274,6 +305,8 @@ export function checkAlgorithms(image, steps, counts) {
         dest(1) ===
           (row[4] & 512 ? (p7 ? 0x1680 : 0x3d3) : p7 ? 0x167e : 0x3d1),
       );
+    if ((p7 ? p7DigitAlgorithms : trainerAlgorithms)[pc])
+      checkArgumentOrDigits(image, steps, i, ram, check);
     if (p7) {
       if (pc === 0x1f75) {
         check(

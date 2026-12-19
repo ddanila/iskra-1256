@@ -483,12 +483,15 @@ append_expression_record:
 
 ; Contract · Keep control_flags in A6 for the selector-count comparison.
 compare_selector_count:
+.scope
+.reg formal_control, A6
     ADD [control_flags]       ; 29F8 +Я
-    ST A6                     ; 29FA ↑А
+    ST formal_control         ; 29FA ↑А
     ADD [selector_count]      ; 29FB +Я
-    SUB.L A6                  ; 29FD −МА
+    SUB.L formal_control      ; 29FD −МА
     SUBK 1                    ; 29FE −К
     RET                       ; 29FF ВВ
+.endscope
 
 ; Focus · Expression mode · Track B6 through the execution tests.
 .org $2A00
@@ -615,14 +618,17 @@ fetch_tag_and_advance:
 
 ; Contract · With ACC zero compare the low nibbles of $51 and B7. If unequal, report octal 0060 and reset pointer four. If equal, check the Boolean flag at $2A86. Both successful paths leave ACC zero.
 check_argument_class:
+.scope
+.reg formal_class, B7
     ADD [execution_mode]      ; 2A76 +Я
-    SUB B7                    ; 2A78 −В
+    SUB formal_class          ; 2A78 −В
     SUBK 1                    ; 2A79 −К
 ; The first subtraction wraps on an undershoot. The second subtracts
 ; one. W1 is set precisely when the difference has a nonzero low nibble.
     BW1 report_argument_mismatch ; 2A7A УП1
     CALL check_combined_bit_five ; 2A7C ПВ
     RET                       ; 2A7E ВВ
+.endscope
 
 ; Entry · Zero input reports 0060. The bias of one from $2A8E gives 0061 when the Boolean flags disagree. Both use the shared pointer reset at $2A83.
 report_argument_mismatch:
@@ -1760,13 +1766,16 @@ fill_label_markers:
     CALL open_label_marker_span ; 2F8A ПВ · label-scalar
 
 .write_marker:
+.scope
+.reg markers_left, A3
     ADDI $A2                  ; 2F8C +С · label-scalar
     CALL write_pointer_four   ; 2F8E ПВ · label-scalar
     CALL advance_pointer_four ; 2F90 ПВ · label-scalar
-    ADD A3                    ; 2F92 +А · label-scalar
+    ADD markers_left          ; 2F92 +А · label-scalar
     SUBK.ST 1                 ; 2F93 −К↑ · label-scalar
-    SUB A3                    ; 2F94 −А · label-scalar
+    SUB markers_left          ; 2F94 −А · label-scalar
     BNW1 .write_marker        ; 2F95 УП0 · label-scalar
+.endscope
 
 ; Entry · Pass $65 to store_pair_indirect, then dispatch at $2F11. In pass-label pointer four now addresses the first byte after the marker.
 commit_reference_pair:

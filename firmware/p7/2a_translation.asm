@@ -1340,7 +1340,7 @@ check_exponent_output:
 
 .mask_token_bits:
     BANK                      ; 2E9B УСП
-    CALL find_group_base ; 2E9C ПВ
+    CALL pack_decimal_digits  ; 2E9C ПВ
 
 ; Contract · Append the upper digit before processing the lower digit.
 append_upper_digit:

@@ -520,8 +520,11 @@ open_label_marker_span:
     ADDI (10 << 4) | 4        ; 1F6E +С · label-scalar
     BANK                      ; 1F70 УСП · label-scalar
     CALL copy_pointer         ; 1F71 ПВ · label-scalar
+.scope
+.reg markers_left, A3
     ADD [expression_state]    ; 1F73 +Я · label-scalar
-    ST A3                     ; 1F75 ↑А · label-scalar
+    ST markers_left           ; 1F75 ↑А · label-scalar
+.endscope
     RET                       ; 1F76 ВВ · label-scalar
     grammar_action $07        ; 1F77 lookup
     grammar_call $08          ; 1F78 lookup
@@ -547,10 +550,13 @@ prepare_pointer_pairs:
     ADDI $7E                  ; 1F8C +С
     BANK                      ; 1F8E УСП
     CALL read_pointed_byte    ; 1F8F ПВ
-    ST A5                     ; 1F91 ↑А
+.scope
+.reg formal_control, A5
+    ST formal_control         ; 1F91 ↑А
     ADD [selector_count]      ; 1F92 +Я
-    SUB.L A5                  ; 1F94 −МА
+    SUB.L formal_control      ; 1F94 −МА
     BNW1 advance_before_execution ; 1F95 УП0
+.endscope
     DISPATCH $2E              ; 1F97 ПК · argument-comma
     .byte lo(resume_enable_position_report) ; 1F99 dispatch offset from $1F97
 

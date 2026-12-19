@@ -1,0 +1,200 @@
+// Inputs are the pre-instruction state from the independent reader replay.
+// The directed 00AF / 07AA experiment in cosim never enters these counts.
+export const trainerAlgorithms = {
+  0xaf: "x ← A2 in 0…99, ACC = 0\nq ← x div 8, r ← x mod 8\nA2 ← 16q + r\nif q = 0 return\ncorrection ← −2q − 6[q ≥ 8] − 6[q ≥ 12]\nrepeat\n  A2 ← byte(A2 + correction)\n  correction ← −6\nuntil the low digit carries\nreturn packed tens and units",
+  0x7aa:
+    "t ← A1.high, u ← A1.low\nACC ← −6t from six subtractions\nA1 ← byte(16t + u + ACC) = 10t + u\nreturn with ACC zero",
+  0x482:
+    "pair ← RAM[PAGE:A0]\nif $9D + pair ≥ 256 go to $04EA\nA1 ← pair\ncall $07AA to recover the binary scale\nstore the magnitude in BE at $048F",
+  0x670:
+    "A1 ← exponent & $C0 at $0669…$066B\nzero already left at $066C\nif 2 × A1 carries go to $067C\nelse A1 = $40, dispatch through $0674 to $09D7",
+  0x9d7:
+    "A0 ← 7\nclear pairs 7…0 on the current page\nB2 ← $40 (zero)\nif A3.low = 4 report 0127 through П9\nelse dispatch via $09AF to $07D6",
+  0x73e:
+    "B3 ← A0, B2 ← byte(B2 − 1)\nshift pairs 7…0 one digit toward pair 7\nkeep each old low digit in the new high half\nbring in the high digit from the preceding pair\nclear the low half of pair 0",
+  0x1f6e:
+    "BANK, call $20A2 in П9 with $A4\npointer_4 ← pointer_10\nA3 ← RAM[$43] (marker count)\nreturn to $2F8C in П9",
+  0x1f92:
+    "seen ← selector_count.low\nlimit ← A5.low from the control byte\nif seen < limit advance pointer four by three\nelse slot $1F99 selects $2EF5 for a position report",
+  0x2854:
+    "n ← size_high:size_low\ndelta ← 7n via $3E00\npointer_8 ← (pointer_8 + delta) mod 65536",
+  0x2a76:
+    "actual ← low(RAM[$51])\nformal ← B7.low\nif low(actual − formal) ≠ 0 report 0060 and reset pointer four\nelse test the Boolean flags at $2A86",
+  0x2a86:
+    "flags ← byte(RAM[$3C] + control_flags)\nif flags & $20 = 0 return\nelse add one to the diagnostic bias\nreport 0061 through $2A7F",
+  0x2f85:
+    "if B8 ≠ 0 append normally at $2F66\ncall $1F6E across banks\nrepeat\n  RAM[pointer_4] ← $A2\n  advance pointer_4\n  A3 ← byte(A3 − 1)\nuntil A3 = 0\ncommit the pair at $2F97",
+  0x3b21:
+    "pointer_13 holds required size\npointer_12 holds supplied size + 1 modulo 65536\ncompare the two pairs at $2082 with ACC = $DC\nif required < pointer_12 restore the size at $3B25\nelse enter $3B39 and report 0100",
+  0x3faa:
+    "if BA.low = 0 return with W1 clear\nA6 ← control_flags\ndifference ← byte(selector_count − A6.low)\nW1 ← low(difference) ≠ 0 from SUBK 1\nreturn with that flag",
+};
+
+// These three blocks have the same instruction sequence in the two ROMs.
+// Only the page-local branch offsets move. Keep one prediction for both.
+const counterpart = { 0x1321: 0xaf, 0x1709: 0x7aa, 0x1100: 0x73e };
+export const p7DigitAlgorithms = Object.fromEntries(
+  Object.entries(counterpart).map(([pc, peer]) => [
+    pc,
+    trainerAlgorithms[peer],
+  ]),
+);
+
+export function checkArgumentOrDigits(image, steps, i, ram, check) {
+  const address = steps[i][0];
+  const pc = image === "p7" ? counterpart[address] : address;
+  const offset = address - pc;
+  const at = (n) => steps[i + n];
+  const dest = (n) => at(n)[1] - offset;
+  const acc = at(0)[3] & 255,
+    page = (at(0)[3] >> 11) << 8;
+  const pair = (k) => 256 * ram[k] + ram[k + 1];
+  // Bound each search by the longest path through this particular routine.
+  function find(target, start, limit) {
+    for (let n = start; n <= limit && i + n < steps.length; ++n)
+      if (at(n)[0] === target + offset) return n;
+    throw Error("Missing $" + target.toString(16) + " after step " + (i + 1));
+  }
+  function stored(n, addr, value) {
+    const row = at(n);
+    return row.at(-5) === 1 && row.at(-4) === addr && row.at(-1) === value;
+  }
+  switch (pc) {
+    case 0xaf: {
+      const x = ram[26],
+        q = x >> 3;
+      let digits = (q << 4) + (x & 7);
+      check(!acc && x < 100 && stored(3, 26, digits));
+      check(dest(5) === (q ? 0xb7 : 0xcd));
+      if (!q) break;
+      check(dest(8) === (q < 8 ? 0xc3 : 0xbb));
+      if (q >= 8) check(dest(11) === (q < 12 ? 0xc1 : 0xbf));
+      let delta = -2 * q - (q >= 8 ? 6 : 0) - (q >= 12 ? 6 : 0);
+      let j = find(0xca, 9, 21);
+      for (;;) {
+        const carry = (digits & 15) + (delta & 15) >= 16;
+        digits = (digits + delta) & 255;
+        check(stored(j, 26, digits) && dest(j + 1) === (carry ? 0xcd : 0xc7));
+        if (carry) break;
+        delta = -6;
+        j += 4;
+      }
+      check(digits === 16 * Math.floor(x / 10) + (x % 10));
+      break;
+    }
+    case 0x7aa: {
+      const tens = ram[25] >> 4;
+      check(!acc && (at(5)[4] & 255) === ((-6 * tens) & 255));
+      check(stored(7, 25, tens * 10 + (ram[25] & 15)) && !(at(8)[3] & 255));
+      break;
+    }
+    case 0x482: {
+      const digits = ram[page + ram[24]];
+      check(!acc && dest(2) === (digits >= 0x63 ? 0x4ea : 0x487));
+      if (digits < 0x63)
+        check(
+          stored(4, 25, digits) &&
+            dest(5) === 0x7aa &&
+            stored(17, 46, 10 * (digits >> 4) + (digits & 15)),
+        );
+      break;
+    }
+    case 0x670:
+      check([64, 128, 192].includes(ram[25]) && acc === ((2 * ram[25]) & 255));
+      check(dest(0) === (ram[25] === 64 ? 0x672 : 0x67c));
+      break;
+    case 0x9d7:
+      for (let n = 0; n < 8; ++n) check(stored(5 + 7 * n, page + 7 - n, 0));
+      check(stored(find(0x9dd, 61, 65), 34, 64));
+      check(
+        dest(find(0x9ab, 64, 70)) === ((ram[27] & 15) === 4 ? 0x9b0 : 0x9ad),
+      );
+      break;
+    case 0x73e: {
+      check(
+        !acc && stored(1, 35, ram[24]) && stored(3, 34, (ram[34] - 1) & 255),
+      );
+      let n = 4;
+      for (let k = 7; k >= 0; --k) {
+        const address = page + k,
+          high = (ram[address] & 15) << 4;
+        n = find(0x74e, n, n + 10);
+        check(stored(n, address, high | (ram[address] & 15)));
+        n = find(k ? 0x74a : 0x753, n, n + 8);
+        check(stored(n, address, high | (k ? ram[address - 1] >> 4 : 0)));
+      }
+      break;
+    }
+    case 0x1f6e: {
+      const n = find(0x1f75, 4, 32);
+      check(
+        !acc &&
+          dest(2) === 0x20a2 &&
+          stored(n, 27, ram[0x43]) &&
+          dest(n + 1) === 0x2f8c,
+      );
+      check(
+        stored(find(0x20a5, 3, n), 0x6e, ram[0x7a]) &&
+          stored(find(0x20ab, 3, n), 0x6f, ram[0x7b]),
+      );
+      break;
+    }
+    case 0x1f92:
+      check(
+        !acc &&
+          dest(2) === ((ram[0x4e] & 15) < (ram[29] & 15) ? 0x1f9a : 0x1f97),
+      );
+      break;
+    case 0x2854: {
+      const value = (pair(0x76) + 7 * pair(0x7e)) & 65535;
+      const n = find(0x285f, 1, 100);
+      check(
+        !acc &&
+          dest(0) === 0x3e00 &&
+          stored(n, 0x76, value >> 8) &&
+          stored(n + 2, 0x77, value & 255),
+      );
+      break;
+    }
+    case 0x2a76:
+      check(!acc && dest(3) === ((ram[0x51] - ram[39]) & 15 ? 0x2a7f : 0x2a7c));
+      break;
+    case 0x2a86:
+      check(
+        !acc && dest(3) === ((ram[0x3c] + ram[0x44]) & 32 ? 0x2a8e : 0x2a91),
+      );
+      break;
+    case 0x2f85: {
+      check(!acc && dest(2) === (ram[40] ? 0x2f66 : 0x2f89));
+      if (ram[40]) break;
+      const count = ram[0x43] || 256,
+        start = pair(0x7a);
+      let n = 3;
+      for (let k = 0; k < count; ++k) {
+        n = find(0x223f, n, n + 64);
+        check(stored(n, (start + k) & 65535, 0xa2));
+        n = find(0x2f95, n, n + 32);
+        check(dest(n) === (k + 1 === count ? 0x2f97 : 0x2f8c));
+      }
+      break;
+    }
+    case 0x3b21: {
+      const needed = pair(0x80),
+        bound = pair(0x7e);
+      check(
+        acc === 0xdc &&
+          dest(0) === 0x2082 &&
+          dest(find(0x3b23, 1, 40)) === (needed < bound ? 0x3b25 : 0x3b39),
+      );
+      break;
+    }
+    case 0x3faa: {
+      const counted = ram[42] & 15;
+      check(!acc && dest(2) === (counted ? 0x3fae : 0x3fb0));
+      if (counted) check(stored(5, 30, ram[0x44]));
+      const mismatch = counted && (ram[0x4e] - ram[0x44]) & 15;
+      check(!!(at(counted ? 10 : 3)[3] & 256) === !!mismatch);
+      break;
+    }
+  }
+}
