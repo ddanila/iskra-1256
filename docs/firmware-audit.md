@@ -575,6 +575,31 @@ and [trainer deck](../firmware/trainer-replays.json) include the
 completed printer and interrupted input runs. The reader and browser
 check the printed bytes separately from the CRT.
 
+### Bounded circuit recordings
+
+Some programs enter a repeatable loop. Others lead to a new table
+slot before a long scan. Keep the exact contacts in
+[the bounded case generator](../tools/trainer_prefixes.py). Record the
+dispatch step, reader, slot, destination and final step. Stop the
+native recorder at that boundary, starting with the same power-on
+state and 4 KiB used by the circuit. Reject a missing key, early
+wait, unexpected dispatch or mismatched processor state.
+
+The native recording includes every instruction. The detailed
+circuit comparison begins before the selected operation. The
+instruction reader replays the full recording, checking the memory
+size, absent accesses, flags, stack and effects. The generated
+report separates these steps from the sessions that reached a wait.
+The byte map retains the completed-session role bits. Its
+**Bounded dispatches** filter shows the readers, slots and destinations
+of the selected transfers without recoloring them.
+
+Use [the $3501 case](../firmware/trainer-tags.md) as an example.
+The listing contains PAGE under the CALL operand even though this
+entry has no completed visit. Trace the [keyboard map](../firmware/keyboard.md)
+separately. A host test of SHIFT or LOCK alone does not demonstrate a
+ROM lookup.
+
 ## Run the investigation
 
 Initialize the pinned submodules and prepare the [restored inputs](../README.md#native-firmware-research).

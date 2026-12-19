@@ -129,6 +129,12 @@ label** in **index-tail** to see a link to a previous reference.
 
 ## Follow a name from the keyboard
 
+Start in **pad-primary**. In **pad-ops** use **Look up +**. The first
+lookup reads $0E0C, the other $0E90. Both store $2B in BF. In П7,
+compare **Shift S106** and **Shift S107**. Predict which one uses
+the [compact table](keyboard.md#why-п7-can-skip-the-table) and which
+one calls $36EA.
+
 Compare **keys-conflict** and **keys-latin** at **Second assignment**,
 then **Same storage**. Two keyboard contacts return the same byte.
 In **keys-single** the shift bit changes the name instead. See
@@ -208,6 +214,13 @@ For a second example of storage reuse, align **common-pad** and
 tag selected at **Name tag**.
 
 ## Read a program byte out of an address
+
+In [the letter comparison](trainer-tags.md#vary-just-the-letter),
+look at the writes to $007B and $007C. Change S to L and predict
+why $3504 will select a different slot but still arrive at $3524.
+Then open **scan-page** in **Bounded circuit recordings**. Step from
+the dispatch to the instruction at $3501 and watch the same tag
+return. The byte map counts completed sessions separately.
 
 Start **revisit-two** at $3A61. Read the word at $00CA and predict
 what the scanner will accept when the word becomes $018F. The

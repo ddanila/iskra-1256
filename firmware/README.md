@@ -8,6 +8,9 @@ buffered output and trainer workspace scans.
 To see why an extra space can change a jump or why a local call can
 repeat, follow [the execution cursor](trainer-cursors.md). For a comparison
 of both ROMs, follow [a character to device 12](printer.md).
+Compare [both keyboard registers](keyboard.md) in П7 and the trainer.
+Then follow [a letter into a CALL operand](trainer-tags.md) to see why
+one byte can be both a destination and part of another instruction.
 
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 

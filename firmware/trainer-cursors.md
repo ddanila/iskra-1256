@@ -186,6 +186,13 @@ The same 87-instruction scan follows both paths. These observations
 explain the dependence on layout. They do not establish an intended
 FORTRAN rule for this trainer.
 
+Another layout starts a reference at $007B. It reads through two
+different saved words to reach the input buffer. [Vary the final
+letter](trainer-tags.md#vary-just-the-letter) to predict the slot at
+$3504. With O this leads to the PAGE loop, which has no RAM write.
+With a [period in the assignment](trainer-tags.md#which-zero-did-the-firmware-read)
+the cursor returns to the same byte in a different role.
+
 ## Interrupting a number
 
 In **input-a-tape-next** enter `ВВОД(A)`. Compare
