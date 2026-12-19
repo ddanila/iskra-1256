@@ -97,12 +97,16 @@ inspect $1F7E before $1F83. The first decision uses W1 from IO across a
 store, the second tests whether the low reply nibble equals one. The
 recording follows the alternative through $1F88 with status two.
 
+For the two-field loop and an early marker, follow the
+[short cassette record](alternate-paths.md#when-the-cassette-runs-out-of-fields).
+For a verified instruction inside an operand see [ENTIER](alternate-paths.md).
+
 ## Reproduce the checks
 
 Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).
 [The executable operations](../tools/reader.mjs) drive the instruction
-text and independently reproduce 3,102,727 П7 and 1,542,548 trainer
-steps in 36 recordings. External replies and memory presence come from
+text and independently reproduce 4,686,769 П7 and 2,092,878 trainer
+steps in 42 recordings. External replies and memory presence come from
 the recordings. [Path checks](../tools/reader-paths.mjs) additionally
 predict selected multi-instruction outcomes. The trainer $0594 example
 uses catalog events. Replay covers a subset of the audit. An unobserved

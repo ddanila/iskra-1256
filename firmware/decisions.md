@@ -28,7 +28,7 @@ XOR with 1 at $00C6 produces the W1 used after return at $1813.
 
 | Test | True | False |
 |---|---|---|
-| BD equals 1 | Restore editor position at $1815, 250 visits | Skip to $1817, 65,043 visits |
+| BD equals 1 | Restore editor position at $1815, 250 visits | Skip to $1817, 65,063 visits |
 | A3.high equals 0 after saving work position | Acknowledge and count keys at $1832 | Dispatch on A4.low through $181D |
 
 The second comparison subtracts A3.high from zero. Only zero avoids
@@ -58,7 +58,7 @@ It leaves the difference in ACC until the conditional clears it.
 [buffered_output at $226C](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=226C#machine-code)
 fetches at $30C2 and sends at $3144 **before** testing A1. At $2270 ACC
 is zero in the recordings. Subtracting one from the loaded A1 sets W2
-for any nonzero byte. The audit shows 5,397 returns and 59,517 repeats.
+for any nonzero byte. The audit shows 5,403 returns and 59,565 repeats.
 The subtraction has no store. Moving it before the send would change
 which byte the loop sends last.
 
@@ -78,7 +78,7 @@ if low(RAM[$35]) = 0
 dispatch via ROM[$2475] into page $23
 ```
 
-The save path ran 50,666 times. The other 88,245 visits skipped the save.
+The save path ran 50,877 times. The other 88,614 visits skipped the save.
 A hypothetical value of 2 would skip the save too. A value of $10 would
 take it. These last two cases follow from the instruction semantics.
 

@@ -28,6 +28,7 @@ observed destinations), 847 executed. The remaining addresses are
 `0100 07AA 0808 0DF6 1F6E 2DB1 31F6 33D3`. Some may overlap other
 instructions or data. No claim of complete reachable coverage is possible
 until the unseen ranges and unvisited branch outcomes have been classified.
+The later [audit](firmware-audit.md) confirms $0808 via ENTIER(−1.01).
 A passing diagnostic checks the first reported error. It contributes
 separately from successful computations.
 

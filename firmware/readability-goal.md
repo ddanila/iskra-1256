@@ -8,42 +8,48 @@ and the [DAC firmware explorer](https://ddanila.github.io/dac/iskra-1256.html#ma
 
 See [reading paths](reading-paths.md) for the checked examples and evidence
 limits. The current naming reports flag 297 П7 and 200 trainer labels.
-The reader covers 1,805 and 1,531 named code entries through their first
-transfer. Those summaries and the 285 and 288 handwritten contracts cover
+The reader covers 1,810 and 1,532 named code entries through their first
+transfer. Those summaries and the 285 and 291 handwritten contracts cover
 different scopes. Full routine semantics remain open where a caller,
 exit or data interpretation is unresolved.
 
 ## Verified checkpoint
 
-[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/a355f3c)
-and [the DAC explorer](https://github.com/ddanila/dac/commit/d1c8e6a)
+[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/2f150e4)
+and [the DAC explorer](https://github.com/ddanila/dac/commit/5e19ce7)
 share the same source revision. The following counts are reproducible
 with `make firmware-reader RESTORED=1`.
 
 | Evidence | П7 | Trainer |
 |---|---:|---:|
-| Declared instruction starts in source and stock listing | 8,817 | 7,209 |
-| Distinct instructions retired in the audit | 7,911 | 6,930 |
+| Declared instruction starts in source and stock listing | 8,828 | 7,210 |
+| Distinct instructions retired in the audit | 7,964 | 6,932 |
 | Retired starts still represented as raw bytes | 0 | 0 |
-| Conditional sites with recorded flag writers | 726 | 690 |
-| Conditional sites with no recorded visit | 69 | 24 |
-| Visited decisions missing a distinct second successor | 207 | 152 |
-| Entries with a recorded example through return | 791 | 487 |
-| Unclassified bytes | 850 | 729 |
+| Conditional sites with recorded flag writers | 729 | 690 |
+| Conditional sites with no recorded visit | 67 | 24 |
+| Visited decisions missing a distinct second successor | 201 | 151 |
+| Entries with a recorded example through return | 812 | 513 |
+| Unclassified bytes | 790 | 729 |
 
-The 36 step recordings check 4,645,275 instructions. The larger audit has
-876 sessions. Its reach extends beyond those step recordings. See
+The 42 step recordings check 6,779,647 instructions. The larger audit has
+882 sessions. Its reach extends beyond those step recordings. See
 [interpreter decisions](decisions.md) for predictions on 14 busy sites.
 The [cassette example](reading-paths.md#follow-a-cassette-field-in-both-directions)
 shows why the corpus matters. One additional regression exposed 44
 instructions that previously appeared as data.
 
-The remaining review includes higher-level contracts for entries currently
-described by operation, the unobserved decisions above and five disputed
-targets. П7 $22F1 and $23C5 lie in missing bytes. П7 $23CD and trainer
-$0808 and $0950 have established operand uses. A second use as an
-instruction would need independent evidence. See [questions 88–90](../docs/open-questions.md)
-before changing those boundaries.
+The [negative ENTIER and short cassette cases](alternate-paths.md)
+establish both roles of trainer $0808 and 11 more П7 instructions. The
+audit rejects unclassified directives at observed table locations and
+stale question marks on executed instructions.
+
+Four disputed targets remain. П7 $22F1 and $23C5 lie in missing bytes.
+П7 $23CD and trainer $0950 have established operand uses. No observed
+transfer enters either as an instruction. See [questions 88–90 and
+104–106](../docs/open-questions.md). The archive comparison and the
+manual specify behavior and provenance. Neither provides missing opcodes.
+The remaining work also includes higher-level contracts and the unobserved
+decisions above.
 
 ## Start with names and routine contracts
 
@@ -91,7 +97,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/d1c8e6a/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/5e19ce7/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

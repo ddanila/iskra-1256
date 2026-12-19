@@ -5,6 +5,8 @@ algorithm comparisons and the checks behind the DAC instruction reader.
 Follow [interpreter decisions](decisions.md) for the editor, cursor comparisons,
 buffered output and trainer workspace scans.
 
+See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
+
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.
 
 Follow [the interpreter guide](interpreters.md) to trace a stored expression, grammar descriptor or stack operation.
@@ -55,14 +57,15 @@ the corresponding language construct remains open.
 |Review outcome|П7 entries|Trainer entries|What supports it|
 |---|---:|---:|---|
 |Annotated|371|230|A specific note on the operation, experiment or hypothesis|
-|Operation|465|364|Instruction pattern or transfer at the entry|
+|Operation|465|365|Instruction pattern or transfer at the entry|
 |Dispatch action|105|100|Observed table edge and local action|
-|Unresolved|1|1|An alternative entry inside an operand|
+|Unresolved|1|0|An alternative entry inside an operand|
 
 The baseline totals cover 1,637 entry points. Branches and other named locations
-bring the current inventory to 3,479 named locations. Five targets still
+bring the current inventory to 3,484 named locations. Four targets still
 need evidence. Their names describe the incoming path or enclosing operand.
-П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
+П7 $22F1 and $23C5 are holes. $23CD is a potential call into an operand.
+Trainer $0808 is both an instruction and the operand of $0807.
 Trainer $0950 is an observed operand and an unverified alternative target.
 Use each image’s `review.csv` for the next experiment, incoming sites and
 highest-hit workload. A frequent caller can be a better starting point than
@@ -101,9 +104,9 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 850 and 729. See
+The subsequent audit reduces these counts to 790 and 729. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 164 additional sessions and the distinction between unclassified and unseen.
+the 170 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 
@@ -144,7 +147,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 285 explicit contracts for П7 and 288 for the trainer. The review
+There are 285 explicit contracts for П7 and 291 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one
@@ -254,9 +257,8 @@ Including dispatch and vectors gives 942 and 695 entries. Every entry gets
 a mechanical review of incoming edges, reachable instructions, outgoing calls,
 tail exits, paired returns, masks, devices and session counts. Some entries
 share code. Only the catalog has individual semantic annotations. The remainder
-still need interpretation. In particular 23CD in П7 and 0808 in the trainer
-are potential calls into operands. Preserve the bytes until a trace resolves
-them. The trace corpus does not exercise every hardware configuration.
+still need interpretation. П7 $23CD remains a potential call into an
+operand. The larger audit resolves the trainer call to $0808. The trace corpus does not exercise every hardware configuration.
 
 The two `entries.csv` files include all 1,637 entries. Of these, 885 on П7 and
 655 on the trainer have at least one first-visit record. The remaining 97

@@ -210,6 +210,31 @@ Automatic allocation below `$30` requires explicit `.ram $00, $2F, workspace` ac
 
 ## Projects
 
+### When an operand is also executed
+
+The project front end can verify a second entry inside a two-byte
+instruction. In the [trainer](../firmware/alternate-paths.md), a call to
+$0808 enters the low address byte of the preceding conditional.
+
+```asm
+.org $0807
+    BW2 $0842
+.overlap $0808
+    SUB B2
+    ADDK 4
+```
+
+The two statements must agree on $42. Put the directive immediately after
+the owner and follow it with a standalone one-byte instruction using
+built-in operands. The front end assembles that line separately and
+rejects a hole, a data owner, an address mismatch, a page wrap or a
+different encoding. The second entry has its own source line and consumes
+no additional ROM space. The next instruction starts at $0809. Only use
+this form with evidence for both entries. A possible branch alone leaves
+the operand intact.
+
+### Files and expansion
+
 [Try a macro](https://ddanila.github.io/dac/iskra-1256.html?lesson=16-macros#machine-code) or [open a two-file CRT program](https://ddanila.github.io/dac/iskra-1256.html?lesson=17-library#machine-code).
 
 ```asm

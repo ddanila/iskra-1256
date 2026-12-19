@@ -97,7 +97,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 85 | Command return | 21F8–21F9 | Only synthetic branch coverage | Required caller flags and natural reachability | Find a real return path through 016B |
 | 86 | П12 word format | 3.055.146 Э3 and 3.060.048 ТО §3.21 | Nine slots follow Р | Bit order, ninth bit, block checks and trailer remain inferred | Capture РГ2, СЧ БИТ and both write lines with known bytes |
 | 87 | Transport ready | 005-33 §3.21 and П7 | Synchronous virtual time and logical limits | Controller latency, rewind speed and fault status | Measure X1:5 against poll 4 and status F during F04 |
-| 88 | Overlapping entries | П7 3009 → 23CD and trainer 0949 → 0808 | Static calls into operand bytes | Whether either entry is executable in context | Capture bank and caller on a natural path before splitting the instruction |
+| 88 | Overlapping entries | П7 3009 → 23CD | Trainer 0949 → 0808 [confirmed](../firmware/alternate-paths.md). All seven П7 tests at 3004 return at 3006 | Whether the separator scan returns to 3009 | Vary the low two output flags through program commands, then check the call bank |
 | 89 | Transfer count branches | П7 2286 → 22F1 and 230C → 23C5 | Both destinations lie in A6 gaps | Conversion overflow paths | Exercise carry with boundary lengths and compare the two branches |
 | 90 | Trainer arithmetic branch | 0902 → 0950 | search-1256-600 confirms $0950 as the operand of JMP $0922 at $094F | Whether $0902 can also enter the operand as code | Exercise both W2 outcomes with arithmetic inputs |
 | 91 | П7 $0379–037B | Keyboard pool and $0378 RET | No table reader or entry found. $6C $23 $7F would add $80 if executed | Earlier code, data or unused space | Find another revision or an incoming edge before classifying |
@@ -113,6 +113,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 101 | Power diagnostics | П10 + П9 | 0114 for computed zero, 0115 for literal zero and for overflow, 0116 for a real negative exponent | Official meanings of the [three indices](w2.md) | Compare with an original trainer error list |
 | 102 | Trainer RECORD exchange | $1F51 and $0115 | Reply bit zero gates two exchanges through $1F5E before diagnostic 0143 | Physical meanings of $08 and $0F | Compare the I/O sequence with an instrumented drive |
 | 103 | Signal equations in 3.030.002 ТО | Tables 2–4 on printed pp. 14–17 and section 6 prose on pp. 13–28 | Tesseract text, unchecked. A seven-reading local vote exists for nine prose pages. It fails on the sideways formula tables | Citing a control-signal condition or a designation from the manual text instead of the scan | Check the flagged designations of pp. 20–21 by eye first, then transcribe tables 2–4 from single-row strips |
+| 104 | Negative ENTIER | П10 0949 → 0808 | [entier-tail](../firmware/alternate-paths.md) prints 13 after 255 multiplications, both archived reads agree on the bytes | Why the result differs from ALGOL 60 §3.2.5 | Compare packed digit groups at 0813 across negative fractions and equivalent computed inputs |
+| 105 | Short string record | П7 3652 → 328A via the read retry | [fields-short](../firmware/alternate-paths.md#when-the-cassette-runs-out-of-fields) reports I/O failure 46 and leaves OLD. Manual §5.12.6 describes space fill | Which record or controller condition permits successful padding | The [controls](../firmware/alternate-paths.md#separate-the-name-length-and-arithmetic-effects) copy the following name when present. Compare the offset at 366A with the expected record boundary |
+| 106 | Cassette grammar fields | П7 2687–88, 2723–31, 275A–5F, 2768–6D, 295A–61 | Four cassette cases identify the table readers | Descriptor boundaries and individual field meanings | Vary one token at a time and follow each byte into the decoder |
 
 ## One capture that would settle several rows
 
@@ -157,7 +160,7 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | 9 cubed | Trace how the trainer bypasses the packed selectors that П7 reads 152 times. |
 | Trainer CHAR timing | The [PAUSE replay](firmware-audit.md#trainer-reports-a-key-during-char) queues S79 one paced slice after S83. On hardware, measure how long CHAR keeps the keyboard armed before the next poll and compare key acceptance. |
 | П7 dispatch over the operand at $37C9 | Replay p7-318 with nearby selectors and compare the cassette state. Establish whether the overlapping slot is intentional. |
-| Remaining trainer entries | Trace the eight candidates and the predecessor conditions in the [byte audit](firmware-audit.md). Keep $0808 as the operand of BW2 until an alternate entry retires. |
+| Remaining trainer entries | Trace the seven remaining candidates and predecessor conditions in the [byte audit](firmware-audit.md). Keep both verified roles at $0808. |
 | Trainer cassette | Capture device 8 command replies for a valid trainer block, its end and an empty cassette. Compare $1564 and $15AF with [the virtual EOF replay](firmware-audit.md#end-of-file). |
 | Trainer RECORD | Trace a nonzero read through commands $0D, $0F and $04. Which register retains data until $158F? Identify physical boundaries in the [4,089-byte write](firmware-audit.md#record-and-automatic-verification). |
 | Trainer PR | Trace BF and editor byte writes before recall. Look for $DF at $0CAE or $22 at $0D89 and verify both [directory slots](firmware-audit.md#pr-remains-open). |

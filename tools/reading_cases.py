@@ -25,28 +25,45 @@ def runs(image):
     if image == "trainer":
         for name, (value, _) in ENTIER.items():
             source = expression("a", f"ENTIER({value})")
-            yield dict(id=name, image=image, contacts=Case("a", "a", source).stream(), ramKiB=4)
+            yield {
+                "id": name,
+                "image": image,
+                "contacts": Case("a", "a", source).stream(),
+                "ramKiB": 4,
+            }
     elif image == "p7":
         for name, (label, written, requested) in FIELDS.items():
             lines = [
-                '"TEST"=>СА01', '"TWO"=>СА02', '"OLD"=>СА06',
-                f"ВЫВОДА({label},СА01,{written})", "F04(2)",
-                f"ВВОДА({label},СА05,{requested})", "ПЕЧАТЬ(СА05,СА06,)",
+                '"TEST"=>СА01',
+                '"TWO"=>СА02',
+                '"OLD"=>СА06',
+                f"ВЫВОДА({label},СА01,{written})",
+                "F04(2)",
+                f"ВВОДА({label},СА05,{requested})",
+                "ПЕЧАТЬ(СА05,СА06,)",
             ]
-            yield dict(id=name, image=image, ramKiB=4, emptyTape=True,
-                       contacts=b"".join(map(encode, lines)).decode().split(),
-                       tapeSha256=TAPES[written])
+            yield {
+                "id": name,
+                "image": image,
+                "ramKiB": 4,
+                "emptyTape": True,
+                "contacts": b"".join(map(encode, lines)).decode().split(),
+                "tapeSha256": TAPES[written],
+            }
 
 
 def validate(run, output, path):
     name = run["id"]
-    if name in ENTIER:
-        if not display(output).endswith(f" A={ENTIER[name][1]}\r\n!0017 STOP\r\n"):
-            raise ValueError(f"{name} result changed")
+    if name in ENTIER and not display(output).endswith(
+        f" A={ENTIER[name][1]}\r\n!0017 STOP\r\n"
+    ):
+        raise ValueError(f"{name} result changed")
     if name in FIELDS:
         tape = (path / "empty.tap").read_bytes()
         last = b"TWO" if name == "fields-pair" else b"OLD"
-        if (hashlib.sha256(tape).hexdigest() != run["tapeSha256"]
-                or not output.endswith(b"TEST    " + last + b"     \n\r:")
-                or ("OШИБKA 46" in display(output)) != (name == "fields-short")):
+        if (
+            hashlib.sha256(tape).hexdigest() != run["tapeSha256"]
+            or not output.endswith(b"TEST    " + last + b"     \n\r:")
+            or ("OШИБKA 46" in display(output)) != (name == "fields-short")
+        ):
             raise ValueError(f"{name} record or output changed")
