@@ -234,12 +234,12 @@ route_decimal_mode:
 ; Dispatch $07E8 index $00
 test_b4_before_increment:
     SUB B4                    ; 00F5 −В
-    BW2 .dispatch_to_page_02  ; 00F6 УП2
+    BW2 .route_decimal_lookup ; 00F6 УП2
     ADD B5                    ; 00F8 +В
     ADDK.ST 1                 ; 00F9 +К↑
     DISPATCH $02              ; 00FA ПК
     .byte lo(select_decimal_mode) ; 00FC dispatch offset
 
-.dispatch_to_page_02:
+.route_decimal_lookup:
     DISPATCH $02              ; 00FD ПК
     .byte lo(begin_dispatch_decimal_lookup) ; 00FF dispatch offset

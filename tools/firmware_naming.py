@@ -12,12 +12,13 @@ REVIEW = Path(__file__).resolve().parents[1] / "firmware/naming-review.json"
 RAW = re.compile(
     r"(?:^|_)(?:add|addi|addk|sub|subk|andi|ori|xori|st|xor)"
     r"(?:_[hl])?_(?:via_)?(?:[0-9a-f]{1,2})$"
-    r"|^(?:add|call|sub|st)$|(?:^|_)(?:invoke|case)_|^(?:sub|call|loc|branch)_[0-9a-f]{4}$"
+    r"|^(?:add|call|sub|st)$|(?:^|_)(?:invoke|case|dispatch_to_page)_"
+    r"|^_*(?:sub|call|loc|branch|entry|l|rom)_?[0-9a-f]{4}$"
 )
 
 
 def literal(name):
-    return bool(RAW.search(name.split(".")[-1]))
+    return bool(RAW.search(name.lower().split(".")[-1]))
 
 
 def verify_messages(samples):

@@ -284,7 +284,7 @@ set_bits_08_in_a1:
 
 test_a4_w2:
     SUB A4                    ; 1B17 −А
-    BW2 begin_interpreter_store_b4 ; 1B18 УП2
+    BW2 save_argument_and_test ; 1B18 УП2
     ADD A4                    ; 1B1A +А
     ADDK.ST 1                 ; 1B1B +К↑
     BW1 reject_parenthesis_limit ; 1B1C УП1
@@ -342,13 +342,13 @@ prompts_math_set_bits_c8_in_bf:
     CALL set_bits_c8_in_bf    ; 1B52 ПВ
     CALL test_expression_cell ; 1B54 ПВ
 
-prompts_math_add_high_a5:
+decode_upper_argument:
     ADD.H A5                  ; 1B56 +СА
     SUBK 4                    ; 1B57 −К
     SUBK 4                    ; 1B58 −К
     ST.H A2                   ; 1B59 ↑СА
     ADD.H A2                  ; 1B5A +СА
-    CALL interpreter_subtract_3 ; 1B5B ПВ
+    CALL lookup_statement_field ; 1B5B ПВ
 
 test_a4_high:
     SUB.H A4                  ; 1B5D −СА
@@ -402,7 +402,7 @@ load_b4_into_a5:
     ADD BF                    ; 1B90 +В
     ANDI $40                  ; 1B91 ∧
     BNW1 begin_load_1_into_b5 ; 1B93 УП0
-    CALL arithmetic_store_b5  ; 1B95 ПВ
+    CALL position_digits_at_tail ; 1B95 ПВ
 
 begin_check_transfer_mode:
     CALL check_transfer_mode  ; 1B97 ПВ
@@ -412,8 +412,8 @@ begin_check_transfer_mode:
 begin_load_1_into_b5:
     CALL load_1_into_b5       ; 1B9D ПВ
 
-begin_interpreter_store_b4:
-    CALL interpreter_store_b4 ; 1B9F ПВ
+save_argument_and_test:
+    CALL save_statement_argument ; 1B9F ПВ
 
 ; Dispatch $1B4A index $02
 test_expression_with_eight:
@@ -467,7 +467,7 @@ clear_long_and_test_bf_flag:
     ST [A5]                   ; 1BD2 ↑(А)
     ADD A2                    ; 1BD3 +А
     ANDI $40                  ; 1BD4 ∧
-    BNW1 begin_interpreter_store_b4 ; 1BD6 УП0
+    BNW1 save_argument_and_test ; 1BD6 УП0
     ADD A2                    ; 1BD8 +А
     SUBK 3                    ; 1BD9 −К
     BW2 reject_index_value_range ; 1BDA УП2
@@ -479,7 +479,7 @@ clear_long_and_test_bf_flag:
 
 ; Dispatch $152A index $00
 decode_statement_operand:
-    CALL interpreter_add_low_a5 ; 1BE2 ПВ
+    CALL check_argument_class ; 1BE2 ПВ
 
 begin_derive_operand_index:
     CALL derive_operand_index ; 1BE4 ПВ
@@ -737,12 +737,12 @@ process_computed_transfer:
 
 .read_index:
     CALL read_index_from_program ; 1CE2 ПВ
-    BW2 .arithmetic_store_b5  ; 1CE4 УП2
+    BW2 .prepare_label_digits ; 1CE4 УП2
     CALL program_store_decimal_carry ; 1CE6 ПВ
     JMP validate_label_range  ; 1CE8 БП
 
-.arithmetic_store_b5:
-    CALL arithmetic_store_b5  ; 1CEA ПВ
+.prepare_label_digits:
+    CALL position_digits_at_tail ; 1CEA ПВ
 
 validate_label_range:
     CALL begin_copy_b3_and_reset_index ; 1CEC ПВ
@@ -792,7 +792,7 @@ add_index_and_check_overflow:
 store_index_or_report_overflow:
     ST [A5]                   ; 1D13 ↑(А)
     BW2 fail_index_value_range ; 1D14 УП2
-    CALL interpreter_store_b4 ; 1D16 ПВ
+    CALL save_statement_argument ; 1D16 ПВ
 
 ; Dispatch $1BDD index $00
 store_high_digit_indirectly:

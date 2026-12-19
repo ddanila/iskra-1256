@@ -11,7 +11,7 @@ pop_pair_with_6c:
     ADDI $6C                  ; 3D03 +С
     CALL pop_pair             ; 3D05 ПВ
 
-dispatch_to_page_39:
+route_expression_selection:
     DISPATCH $39              ; 3D07 ПК
     .byte lo(dispatch_expression_selector) ; 3D09 dispatch offset
 
@@ -24,7 +24,7 @@ add_low_digit_with_33:
     CALL append_pair          ; 3D13 ПВ
     ADDI $1F                  ; 3D15 +С
     CALL push_byte            ; 3D17 ПВ
-    JMP dispatch_to_page_39   ; 3D19 БП
+    JMP route_expression_selection ; 3D19 БП
 
 ; Observed from $39D1. See a-ne-0.
 check_previous_expression_bound:
@@ -74,7 +74,7 @@ repeat_st_runtime_mode:
     ST [interpreter_state]    ; 3D4C ↑Я
     ADD [execution_code]      ; 3D4E +Я
     XORI $96                  ; 3D50 ДС
-    BW1 dispatch_to_page_39   ; 3D52 УП1
+    BW1 route_expression_selection ; 3D52 УП1
     JMP route_translation_precedence ; 3D54 БП
 
 begin_runtime_mode_high:
@@ -126,7 +126,7 @@ save_and_check_expression:
     CALL load_a5_into_be      ; 3D8C ПВ
     JMP begin_test_pair_zero_with_7e ; 3D8E БП
 
-dispatch_to_page_37:
+route_pair_and_control:
     DISPATCH $37              ; 3D90 ПК
     .byte lo(read_pair_and_control) ; 3D92 dispatch offset
 
@@ -238,7 +238,7 @@ read_flags_and_add_forty:
     CALL check_digit_bound_with_40 ; 3DF3 ПВ
     JMP choose_expression_flag ; 3DF5 БП
 
-dispatch_to_page_3b:
+route_expression_state_test:
     DISPATCH $3B              ; 3DF7 ПК
     .byte lo(test_expression_state_two) ; 3DF9 dispatch offset
 
@@ -678,11 +678,11 @@ copy_pointer_with_e3:
 .compare_pointer_bounds:
     ADDI $39                  ; 3FC9 +С
     CALL compare_pointer_order ; 3FCB ПВ
-    BW1 .expressions_subtract_1 ; 3FCD УП1
+    BW1 .check_six_digit_precision ; 3FCD УП1
     RET                       ; 3FCF ВВ
 
-.expressions_subtract_1:
-    CALL expressions_subtract_1 ; 3FD0 ПВ
+.check_six_digit_precision:
+    CALL set_leading_digit_count ; 3FD0 ПВ
     ADD [precision_digits]    ; 3FD2 +Я
     XORI $06                  ; 3FD4 ДС
     BNW1 .compare_pointer_bounds ; 3FD6 УП0

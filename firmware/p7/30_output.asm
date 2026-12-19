@@ -13,7 +13,7 @@ isolate_output_mode:
 
 .begin_scan_to_separator:
     CALL scan_to_separator    ; 3007 ПВ ?
-    CALL entry_23CD           ; 3009 ПВ ?
+    CALL output_xor_operand    ; 3009 ПВ ?
 
 ; Contract · Copy expression_cell into B4 and the low transfer_flag nibble into B5. Clear output_flags.
 prepare_transfer_fields:

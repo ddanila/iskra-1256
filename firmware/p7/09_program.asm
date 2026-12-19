@@ -254,7 +254,7 @@ move_editor_index_forward:
     ADDK.ST 1                 ; 0A37 +К↑
     ADDK 1                    ; 0A38 +К
     ST B5                     ; 0A39 ↑В
-    CALL decimal_test_b5      ; 0A3A ПВ
+    CALL check_output_remainder ; 0A3A ПВ
     ADD [saved_scan_b5]       ; 0A3C +Я
     ST B5                     ; 0A3E ↑В
     RET                       ; 0A3F ВВ
@@ -411,7 +411,7 @@ decode_index_for_scan:
 load_88_into_bf:
     ADDI $88                  ; 0B07 +С
     ST BF                     ; 0B09 ↑В
-    CALL arithmetic_store_b5  ; 0B0A ПВ
+    CALL position_digits_at_tail ; 0B0A ПВ
     RET                       ; 0B0C ВВ
 
 dispatch_scan_digit:
@@ -917,7 +917,7 @@ compare_b2_with_a1:
     ADDK.ST 2                 ; 0D16 +К↑
     ADDK 2                    ; 0D17 +К
     ST B5                     ; 0D18 ↑В
-    CALL decimal_test_b5      ; 0D19 ПВ
+    CALL check_output_remainder ; 0D19 ПВ
     ADD B1                    ; 0D1B +В
     SUBK.ST 1                 ; 0D1C −К↑
     JMP .shift_remaining_text ; 0D1D БП
@@ -931,7 +931,7 @@ compare_b2_with_a1:
     CALL emit_character       ; 0D26 ПВ
     ADDK 1                    ; 0D28 +К
     ST B5                     ; 0D29 ↑В
-    CALL decimal_test_b5      ; 0D2A ПВ
+    CALL check_output_remainder ; 0D2A ПВ
     ADD B2                    ; 0D2C +В
     SUBK.ST 1                 ; 0D2D −К↑
 
@@ -1526,7 +1526,7 @@ step_and_restore_digit_state:
     ST.L A3                   ; 0F7C ↑МА
     RET                       ; 0F7D ВВ
 
-repeat_begin_long_clear:
+select_long_group_page:
     CALL select_long_digit_group ; 0F7E ПВ ?
     JMP select_page           ; 0F80 БП ?
 
@@ -1590,7 +1590,7 @@ mask_b3_with_40:
     ADD A4                    ; 0FBA +А
     ANDI $C0                  ; 0FBB ∧
     XORI $80                  ; 0FBD ДС
-    BW1 repeat_begin_long_clear ; 0FBF УП1
+    BW1 select_long_group_page ; 0FBF УП1
     ADD A4                    ; 0FC1 +А
     ANDI $C0                  ; 0FC2 ∧
     XORI $40                  ; 0FC4 ДС

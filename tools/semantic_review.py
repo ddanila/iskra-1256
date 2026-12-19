@@ -268,11 +268,13 @@ def review(d, index):
     if len(routes) != {"p7": 105, "trainer": 106}[image]:
         raise ValueError("dispatch review coverage changed")
     files = [s.splitlines() for s in index["files"].values()]
+    if not UNKNOWN[image].keys() <= names.keys():
+        raise ValueError(f"{image} missing unresolved target")
     for pc, name in sorted(names.items()):
         if re.search(r"_case_[a-f0-9]+$|add_error_offset_|raise_error_\d+", name):
             raise ValueError(f"unnamed action {name}")
         rec = annotations.get(pc)
-        if bool(PLACEHOLDER.match(name)) != (pc in UNKNOWN[image]):
+        if PLACEHOLDER.match(name):
             raise ValueError(f"review placeholder at {image} {pc:04X} {name}")
         detail = d["details"].get(pc, {})
         touched = pc in d["hits"]

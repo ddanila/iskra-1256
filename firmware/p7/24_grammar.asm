@@ -273,7 +273,7 @@ write_editor_code_17:
 write_editor_code_01:
     ADDK 1                    ; 27F4 +К
 
-grammar_store_a5:
+append_editor_code:
     ST A5                     ; 27F5 ↑А
     CALL write_editor_byte_and_step ; 27F6 ПВ
     RET                       ; 27F8 ВВ
@@ -358,16 +358,16 @@ select_tape_read:
 resume_start_input_transfer:
     ST [transfer_flag]        ; 28E5 ↑Я
 
-grammar_subtract_1:
+prepare_grammar_offset:
     SUBK 1                    ; 28E7 −К
     ST A7                     ; 28E8 ↑А
     ADDK 1                    ; 28E9 +К
     ST BD                     ; 28EA ↑В
     SUB A2                    ; 28EB −А
-    BW2 .save_grammar_displacement ; 28EC УП2
+    BW2 .save_displacement ; 28EC УП2
     ADDK 1                    ; 28EE +К ?
 
-.save_grammar_displacement:
+.save_displacement:
     ST B3                     ; 28EF ↑В
     ADD A7                    ; 28F0 +А
     SUB A2                    ; 28F1 −А

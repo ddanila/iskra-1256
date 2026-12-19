@@ -267,7 +267,16 @@ make firmware-listings RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 make check-browser RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang
 ```
 
-Inspect `build/asm/p7.asm`, `trainer.asm` and `sparse.asm`. The first two use execution profiles. Sparse П7 uses static analysis. A generated L label identifies an address. Executed and inferred instructions are distinguished. Conflicting uses, tables, wrapped operands and unclassified bytes remain literal. Ambiguous banked calls keep CALL13. The program and validity map must both round-trip.
+Inspect `build/asm/p7.asm`, `trainer.asm` and `sparse.asm`. Each uses the
+reviewed names and instruction boundaries. The first two mark retirements
+from their execution profiles. A `source` marker means that the instruction
+comes from the reviewed assembly without a retirement in that profile.
+Sparse П7 omits reconstructed bytes and has no execution profile.
+Uncertain banked calls keep CALL13. An alias inside an instruction is
+declared with `.equ`. A table read can share an operand. For the two
+mixed-provenance calls or immediates, `.expect` checks the retained byte
+against the base image. The build compares all starts, bytes and validity
+flags after reassembly.
 
 The [handwritten П7 reconstruction](../firmware/p7.asm) supplies 455 experimental bytes. It checks retained operands at 2080 and 2280 and preserves 15,872 retained bytes and 57 holes. The audit uses emitted fragment origins. To try the [overlay lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=08-p7#machine-code) locally, provide `--base build/functional/p7.bin --valid build/functional/valid.bin`.
 

@@ -160,7 +160,7 @@ def reviewed(image):
     ]
 
 
-def firmware_symbols(image):
+def firmware_project(image):
     """Expose the actual source names without turning every label into an annotation."""
     symbols = reviewed(image)
     known = {item["value"] for item in symbols}
@@ -176,7 +176,17 @@ def firmware_symbols(image):
             item["type"] == "label" or (item["type"] == "constant" and pc >= 256)
         ):
             symbols.append({"type": "label", "name": item["name"].lower(), "value": pc})
-    return symbols
+    return {
+        "definitions": symbols,
+        "starts": result["starts"],
+        "retained": result["expected"],
+        "bytes": result["bytes"],
+        "kind": result["kind"],
+    }
+
+
+def firmware_symbols(image):
+    return firmware_project(image)["definitions"]
 
 
 def driver(**request):
@@ -226,7 +236,13 @@ def lab_profiles():
     profiles = {}
     for name in ("p7", "trainer"):
         roles, edges = profile(ROOT / "build/isa-profile" / (name + ".flow"))
-        profiles[name] = {"roles": roles, "edges": edges}
+        source = firmware_project(name)
+        profiles[name] = {
+            "roles": roles,
+            "edges": edges,
+            "starts": source["starts"],
+            "retained": source["retained"],
+        }
     (OUT / "iskra-flow.json").write_text(
         json.dumps(profiles, separators=(",", ":")) + "\n"
     )
@@ -237,7 +253,7 @@ def listing(data, mask, flow=None, experimental=False, symbols=None):
         raise ValueError("Expected a 16 KiB ROM and validity map")
     roles, edges = profile(flow)
     symbols = symbols or {}
-    return driver(
+    result = driver(
         action="disassemble",
         bytes=list(data),
         kind=list(mask),
@@ -247,9 +263,15 @@ def listing(data, mask, flow=None, experimental=False, symbols=None):
         experimental=experimental,
         defs=symbols.get("definitions", []),
         starts=symbols.get("starts"),
+        retained=symbols.get("retained"),
         rows=symbols.get("source", []),
         lines=symbols.get("lines", {}),
     )
+    if "retained" in symbols:
+        for pc, role in enumerate(roles):
+            if role & 1 and str(pc) not in result["decoded"]:
+                raise ValueError(f"executed byte left undecoded at {pc:04X}")
+    return result
 
 
 def save_listing(out, result):
@@ -273,18 +295,27 @@ def firmware():
                 if k == 2:
                     mask[i] = data[i] = 0
         flow = ROOT / "build/isa-profile" / ("trainer.flow" if trainer else "p7.flow")
+        source_map = firmware_project("trainer" if trainer else "p7")
         result = listing(
             data,
             mask,
             flow if name != "sparse" else None,
-            symbols={"definitions": firmware_symbols("trainer" if trainer else "p7")},
+            symbols=source_map,
         )
         (OUT / name).with_suffix(".asm").write_text(result["source"])
         source = result["source"]
         compiled = project((OUT / name).with_suffix(".asm"))
         if compiled["issues"]:
             raise ValueError(compiled["issues"][:2])
-        if write(OUT / name, compiled["source"], result=compiled) != (data, mask):
+        expected = {
+            pc: width for pc, width in source_map["starts"].items()
+            if all(mask[int(pc):int(pc) + width])
+        }
+        if compiled["starts"] != expected or len(compiled["lines"]) != SIZE:
+            raise ValueError(name + " listing changed reviewed boundaries")
+        if write(
+            OUT / name, compiled["source"], base=(data, mask), result=compiled
+        ) != (data, mask):
             raise ValueError(name + " failed round trip")
         save_listing(OUT / name, result)
         print(
@@ -370,11 +401,23 @@ if __name__ == "__main__":
             p.error("missing file")
         elif args.action == "disassemble":
             symbols = json.loads(args.symbols.read_text()) if args.symbols else {}
+            data = args.file.read_bytes()
+            mask = args.valid.read_bytes() if args.valid else bytes([1]) * SIZE
             if args.firmware:
-                symbols.setdefault("definitions", []).extend(firmware_symbols(args.firmware))
+                source = firmware_project(args.firmware)
+                symbols.setdefault("definitions", []).extend(source["definitions"])
+                # Only apply stock boundaries to matching ROMs. Edited images
+                # and user-supplied project maps retain their own analysis.
+                if "starts" not in symbols and all(
+                    not kind or (known and value == original)
+                    for kind, known, value, original in zip(
+                        mask, source["kind"], data, source["bytes"]
+                    )
+                ):
+                    symbols.update(starts=source["starts"], retained=source["retained"])
             art = listing(
-                args.file.read_bytes(),
-                args.valid.read_bytes() if args.valid else bytes([1]) * SIZE,
+                data,
+                mask,
                 args.flow,
                 args.experimental,
                 symbols,

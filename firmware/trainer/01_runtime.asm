@@ -151,7 +151,7 @@ dispatch_arithmetic_digit:
     .byte lo(runtime_set_bits_08_in_a1) ; 0237 dispatch offset
     .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
-    .byte lo(dispatch_to_page_06) ; 023A dispatch offset
+    .byte lo(route_decimal_sequence) ; 023A dispatch offset
     .byte lo(extract_and_check_sign) ; 023B dispatch offset
     .byte lo(initialize_decimal_pair) ; 023C dispatch offset
     .byte lo(dispatch_aligned_digits) ; 023D dispatch offset
@@ -304,7 +304,7 @@ select_long_column:
 ; Dispatch $00A0 index $05
 test_a7_before_copy:
     SUB A7                    ; 02CC −А
-    BW2 dispatch_to_page_05   ; 02CD УП2
+    BW2 route_counter_parity  ; 02CD УП2
     ADD A7                    ; 02CF +А
     ST B5                     ; 02D0 ↑В
     ST A7                     ; 02D1 ↑А
@@ -352,7 +352,7 @@ route_arithmetic_diagnostic:
     CALL select_power_diagnostic ; 02F8 ПВ
     RET                       ; 02FA ВВ
 
-dispatch_to_page_05:
+route_counter_parity:
     DISPATCH $05              ; 02FB ПК
     .byte lo(test_counter_parity) ; 02FD dispatch offset
     .byte $26, $3B            ; 02FE unclassified
@@ -448,7 +448,7 @@ extract_and_check_sign:
     ADD B4                    ; 0352 +В
     ADD B4                    ; 0353 +В
     BW2 route_digit_setup     ; 0354 УП2
-    JMP dispatch_to_page_07   ; 0356 БП
+    JMP route_digit_mode_save ; 0356 БП
 
 .begin_digit_clear:
     CALL select_first_digit_group ; 0358 ПВ
@@ -459,7 +459,7 @@ extract_and_check_sign:
     SUB [A1]                  ; 035D −(А)
     SUBK 1                    ; 035E −К
     ADD [A0]                  ; 035F +(А)
-    BW2 dispatch_to_page_07   ; 0360 УП2
+    BW2 route_digit_mode_save ; 0360 УП2
     SUB [A0]                  ; 0362 −(А)
     SUBK 1                    ; 0363 −К
     ADD [A1]                  ; 0364 +(А)
@@ -495,7 +495,7 @@ initialize_decimal_pair:
     ADDK.ST 1                 ; 0380 +К↑
     BNW1 .compare_digit_pairs ; 0381 УП0
 
-dispatch_to_page_07:
+route_digit_mode_save:
     DISPATCH $07              ; 0383 ПК
     .byte lo(save_digit_mode) ; 0385 dispatch offset
 
@@ -533,7 +533,7 @@ combine_signs:
     ST B4                     ; 03A6 ↑В
 
 .route_digits:
-    JMP .dispatch_to_page_06  ; 03A7 БП
+    JMP .route_digit_test     ; 03A7 БП
 
 .adjust_exponent:
     SUB A2                    ; 03A9 −А
@@ -575,7 +575,7 @@ combine_signs:
     ORI $08                   ; 03CC ∨
     BCDADD                    ; 03CE ЦСЛ
     BW2 .shift_result         ; 03CF УП2
-    JMP .dispatch_to_page_06  ; 03D1 БП
+    JMP .route_digit_test     ; 03D1 БП
 
 .shift_result:
     CALL start_forward_nibble_shift ; 03D3 ПВ
@@ -584,7 +584,7 @@ combine_signs:
     ADD B2                    ; 03D7 +В
     ADDK.ST 1                 ; 03D8 +К↑
 
-.dispatch_to_page_06:
+.route_digit_test:
     DISPATCH $06              ; 03D9 ПК
     .byte lo(test_a3_low)     ; 03DB dispatch offset
 
@@ -618,7 +618,7 @@ clear_before_normalization:
     DISPATCH $06              ; 03F7 ПК
     .byte lo(normalize_decimal_digits) ; 03F9 dispatch offset
 
-dispatch_to_page_06:
+route_decimal_sequence:
     DISPATCH $06              ; 03FA ПК
     .byte lo(decimal_sequence) ; 03FC dispatch offset
 
@@ -743,7 +743,7 @@ prepare_and_test_exponent:
     BW2 route_limit_check     ; 0485 УП2 ?
     ADD [A0]                  ; 0487 +(А) ?
     ST A1                     ; 0488 ↑А ?
-    CALL arithmetic_subtract_high_a1 ; 0489 ПВ ?
+    CALL remove_packed_decimal_bias ; 0489 ПВ ?
     ADD A1                    ; 048B +А ?
     JMP .check_group_limit    ; 048C БП ?
 
@@ -959,7 +959,7 @@ copy_math_table_byte:
     ST [destination]          ; 05E7 ↑(А)
     ADD destination           ; 05E8 +А
     ADD stop_bias             ; 05E9 +В
-    BW1 .dispatch_to_page_08  ; 05EA УП1
+    BW1 .route_destination_step ; 05EA УП1
 .endscope
     ORI $F8                   ; 05EC ∨
     ADD.L [A0]                ; 05EE +М(А)
@@ -968,7 +968,7 @@ copy_math_table_byte:
     DISPATCH $02              ; 05F2 ПК
     .byte lo(write_low_digit_and_step) ; 05F4 dispatch offset
 
-.dispatch_to_page_08:
+.route_destination_step:
     DISPATCH $08              ; 05F5 ПК
     .byte lo(retreat_math_destination)    ; 05F7 dispatch offset
 

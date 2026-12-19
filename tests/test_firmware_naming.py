@@ -11,6 +11,11 @@ class NamingTest(unittest.TestCase):
             "invoke_copy",
             "resume_st_b4",
             "branch_0950",
+            "entry_23CD",
+            "L0808",
+            "_L0F00",
+            "resume_dispatch_to_page_08",
+            "scope.loc_A001",
         ]:
             self.assertTrue(literal(label), label)
         for label in [

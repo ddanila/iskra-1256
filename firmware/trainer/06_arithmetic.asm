@@ -119,7 +119,7 @@ test_a3_low:
     BW1 route_arithmetic_tail ; 066C УП1
     ADD A1                    ; 066E +А
     ADD A1                    ; 066F +А
-    BW2 resume_dispatch_to_page_08 ; 0670 УП2
+    BW2 route_exponent_adjustment ; 0670 УП2
     DISPATCH $09              ; 0672 ПК ?
     .byte $D7, $25            ; 0674 unclassified
 
@@ -131,7 +131,7 @@ save_exponent_and_dispatch:
     DISPATCH $09              ; 0679 ПК
     .byte lo(check_mode_four) ; 067B dispatch offset
 
-resume_dispatch_to_page_08:
+route_exponent_adjustment:
     DISPATCH $08              ; 067C ПК
     .byte lo(adjust_unsigned_exponent) ; 067E dispatch offset
 
@@ -139,7 +139,7 @@ route_arithmetic_tail:
     DISPATCH $08              ; 067F ПК · format-overflow
     .byte lo(route_arithmetic_error) ; 0681 dispatch offset via $067F
 
-dispatch_to_page_03:
+route_normalization_setup:
     DISPATCH $03              ; 0682 ПК
     .byte lo(clear_before_normalization) ; 0684 dispatch offset
     .byte $38                 ; 0685 unclassified
@@ -234,7 +234,7 @@ decimal_sequence:
     ADD B2                    ; 06E4 +В
     ADD B3                    ; 06E5 +В
     ST B2                     ; 06E6 ↑В
-    JMP dispatch_to_page_03   ; 06E7 БП
+    JMP route_normalization_setup ; 06E7 БП
 
 ; Contract · Save B2 in A2, exchange B2 and B3, then set the group offset in A1.
 exchange_decimal_operands:
@@ -494,7 +494,7 @@ decimal_loop:
     RET                       ; 07A9 ВВ
 
 ; Static call candidate. Bank selection and return path need a trace.
-arithmetic_subtract_high_a1:
+remove_packed_decimal_bias:
     SUB.H A1                  ; 07AA −СА ?
     SUB.H A1                  ; 07AB −СА ?
     SUB.H A1                  ; 07AC −СА ?
@@ -598,12 +598,8 @@ select_page_and_mask_exponent:
     ADD B3                    ; 0803 +В
     ANDI magnitude_mask       ; 0804 ∧
     SUBK 1                    ; 0806 −К
-    .byte $2E                 ; 0807 overlap
-
-; Static call at 0949 lands on the operand of BW2 at 0807. Keep both bytes literal.
-; Static call candidate. Bank selection and return path need a trace.
-entry_0808:
-    .byte $42                 ; 0808 overlap
+    BW2 .lookup_limit_pair    ; 0807 УП2
+; The unobserved CALL at $0949 points into this branch (exponent_branch_operand).
     ADDK 4                    ; 0809 +К
     ST.L A3                   ; 080A ↑МА
     CALL select_long_digit_group ; 080B ПВ
@@ -631,7 +627,7 @@ entry_0808:
     SUBK.ST 1                 ; 0823 −К↑
     ADD BE                    ; 0824 +В
     SUBK 1                    ; 0825 −К
-    BW2 .multiply_decimal_operands ; 0826 УП2
+    BW2 .multiply_digits ; 0826 УП2
     ADD B5                    ; 0828 +В
     ANDI sign_bit             ; 0829 ∧
     BW1 .normalize_product    ; 082B УП1
@@ -644,7 +640,7 @@ entry_0808:
     CALL inspect_leading_digit ; 0833 ПВ
     RET                       ; 0835 ВВ
 
-.multiply_decimal_operands:
+.multiply_digits:
     CALL multiply_decimal_operands ; 0836 ПВ
     CALL select_long_digit_group ; 0838 ПВ
     ADD A0                    ; 083A +А
@@ -829,7 +825,7 @@ check_digit_mode:
 dispatch_adjusted_digit:
     CALL adjust_digit_index   ; 08D4 ПВ
     DISPATCH $09              ; 08D6 ПК
-    .byte lo(arithmetic_add_low_a3) ; 08D8 dispatch offset
+    .byte lo(check_rounding_digit_mode) ; 08D8 dispatch offset
 
 check_power_exponent_sign:
     ADD B2                    ; 08D9 +В
@@ -875,11 +871,11 @@ clear_and_align_digit_group:
 ; Focus · Digit count · Track the remaining digits through the arithmetic loop.
 .org $0900
 
-; Contract · Compare the mode digit with two before entering the overlapping $0950 path.
-arithmetic_add_low_a3:
+; Contract · Compare the mode digit with two before testing W2. Only fallthrough is observed.
+check_rounding_digit_mode:
     ADD.L A3                  ; 0900 +МА
     SUBK 2                    ; 0901 −К
-    BW2 branch_0950           ; 0902 УП2
+    BW2 rounding_jump_operand ; 0902 УП2
     ADD B2                    ; 0904 +В
     ADDI $80                  ; 0905 +С
     BW2 .check_rounding_mode  ; 0907 УП2
@@ -947,18 +943,15 @@ test_against_00:
     RET                       ; 0948 ВВ
 
 .unverified_call:
-    CALL entry_0808           ; 0949 ПВ ?
+    CALL exponent_branch_operand ; 0949 ПВ ?
 
 .clear_low_and_round:
     ST A3                     ; 094B ↑А
     ST.L [A0]                 ; 094C ↑М(А)
     CALL round_leading_digit  ; 094D ПВ
-; search-1256-600 executes JMP $0922. Keep the operand separately
-; addressable because BW2 at $0902 also names it as a possible entry.
-    .byte $2F                 ; 094F overlap · JMP $0922 at $094F
-
-branch_0950:
-    .byte $22                 ; 0950 overlap · JMP $0922 at $094F
+; search-1256-600 returns to the count test. The mode branch at $0902
+; names the operand (rounding_jump_operand) but has never entered it.
+    JMP remaining_digit_count ; 094F БП
     .byte $57                 ; 0951 unclassified
     JMP remaining_digit_count ; 0952 БП ?
     .byte $69                 ; 0954 unclassified

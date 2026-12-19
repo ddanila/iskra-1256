@@ -235,19 +235,19 @@ already supplied a bias can obtain a different code.
 
 |Trainer source at b1ef705|Bytes|Current interpretation|
 |---|---:|---|
-|Unclassified|872|Instruction starts, including the split jump at $094F|
+|Unclassified|872|Instruction starts, including the jump at $094F|
 |Unclassified|646|Instruction operands|
 |Unclassified|909|Confirmed lookup or dispatch reads|
 |Unclassified|1,079|Still awaiting evidence|
 |Packed selectors and token directory tail|21|14 instruction starts and seven operands|
 |Candidate dispatch offsets|17|Confirmed table reads|
 
-The [boundary manifest](trainer-recovery.json) records 885 ordinary starts
-as sequences of instruction widths and one split jump. At
-[$094F](trainer/06_arithmetic.asm#L913), `search-1256-600` executes
+The [boundary manifest](trainer-recovery.json) records 886 starts
+as sequences of instruction widths. At
+[$094F](trainer/06_arithmetic.asm#L954), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
-BW2 at $0902. Only the fallthrough was observed at $0902. The source keeps
-the bytes split so this alternate interpretation remains addressable.
+BW2 at $0902. Only the fallthrough was observed at $0902. The alias
+`rounding_jump_operand` preserves this alternative without splitting the jump.
 
 The 604 sessions include the original trainer baseline. The 160 new
 call and dispatch entries bring the trainer total to 855. Of these, 847

@@ -55,15 +55,14 @@ def verify(report, events, entries, baseline, rom, source):
         if kind == "T":
             readers[event[2]].add(pc)
     starts = recovered_starts()
-    overlaps = {int(k, 16): int(n) for k, n in manifest["overlap"].items()}
-    for pc, width in (starts | overlaps).items():
+    for pc, width in starts.items():
         check_role(roles, owners, pc, 1)
         if isa()[rom[pc]]["size"] != width:
             raise ValueError(f"wrong width at {pc:04X}")
         if width == 2:
             operand = (pc & 0x3F00) | ((pc + 1) & 255)
             check_role(roles, owners, operand, 2)
-            if pc not in overlaps and source["loc"][pc] != source["loc"][operand]:
+            if source["loc"][pc] != source["loc"][operand]:
                 raise ValueError(f"split instruction at {pc:04X}")
         if rom[pc] < 32:
             # CALL13 has an implicit bank. Verify the symbolic destination too.
@@ -100,7 +99,7 @@ def verify(report, events, entries, baseline, rom, source):
     if any(roles[pc] != "0" for pc in unknown):
         raise ValueError("new evidence in unclassified trainer ranges")
     return {
-        "instructions": sorted(starts.keys() | overlaps.keys()),
+        "instructions": sorted(starts),
         "tables": sorted(tables),
         "entries": sorted(extra),
         "overlaps": [0x0808, 0x0950],

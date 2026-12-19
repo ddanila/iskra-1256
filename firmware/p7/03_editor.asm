@@ -597,7 +597,7 @@ emit_message_span:
 .done:
     RET                       ; 055A ВВ
 
-editor_subtract_1:
+locate_saved_field:
     SUBK 1                    ; 055B −К
     SUB.L A5                  ; 055C −МА
     SUB.L A5                  ; 055D −МА
@@ -679,7 +679,7 @@ check_editor_cursor:
 ; Static call candidate. Bank selection and return path need a trace.
 begin_load_saved_start_into_b0:
     CALL restore_math_registers ; 05B3 ПВ · p7-91
-    CALL editor_store_high_a3 ; 05B5 ПВ · p7-91
+    CALL set_statement_scan_mode ; 05B5 ПВ · p7-91
     PAGE                      ; 05B7 УСМ ?
 
 resume_previous_program_byte:
@@ -690,11 +690,11 @@ resume_previous_program_byte:
     ST [$10]                  ; 05BD ↑Я ?
     CALL compare_cursor_offset ; 05BF ПВ ?
     SUB BF                    ; 05C1 −В ?
-    BNW1 editor_store_high_a3 ; 05C2 УП0 ?
+    BNW1 set_statement_scan_mode ; 05C2 УП0 ?
     ADDK 2                    ; 05C4 +К ?
 
 ; Static call candidate. Bank selection and return path need a trace.
-editor_store_high_a3:
+set_statement_scan_mode:
     ST.H A3                   ; 05C5 ↑СА · p7-91
     CALL initialize_program_cursor ; 05C6 ПВ · p7-91
     CALL initialize_statement_scan ; 05C8 ПВ · p7-91

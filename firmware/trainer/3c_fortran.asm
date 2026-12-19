@@ -136,7 +136,7 @@ fetch_pair_66_into_control_flags:
 advance_fortran_selector:
     ADDK 1                    ; 3CC4 +К
 
-dispatch_to_page_3f:
+select_fortran_stack_action:
     DISPATCH $3F              ; 3CC5 ПК
     .byte lo(pop_stack_pointer) ; 3CC7 dispatch offset
     .byte lo(begin_copy_pointer_three_to_eight) ; 3CC8 dispatch offset

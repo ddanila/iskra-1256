@@ -187,7 +187,7 @@ skip_workspace_byte:
 test_workspace_mode:
     ADD [workspace_mode]      ; 23C1 +Я
     SUBK 1                    ; 23C3 −К
-    BNW1 dispatch_to_page_24  ; 23C4 УП0
+    BNW1 select_workspace_switch ; 23C4 УП0
     ST [workspace_flag]       ; 23C6 ↑Я
     JMP advance_workspace_cursor ; 23C8 БП
 
@@ -234,7 +234,7 @@ bias_workspace_selector:
 advance_workspace_selector:
     ADDK 1                    ; 23FA +К
 
-dispatch_to_page_24:
+select_workspace_switch:
     DISPATCH $24              ; 23FB ПК
     .byte $4B                 ; 23FD unclassified
     .byte lo(set_workspace_switch) ; 23FE dispatch offset
@@ -314,7 +314,7 @@ dispatch_low_five_bits:
     .byte lo(advance_workspace_index) ; 2441 dispatch offset
     .byte lo(route_biased_table_byte) ; 2442 dispatch offset
     .byte lo(route_current_byte) ; 2443 dispatch offset
-    .byte lo(dispatch_to_page_25) ; 2444 dispatch offset
+    .byte lo(select_byte_handler) ; 2444 dispatch offset
 
 enable_workspace_option:
     ADDK 1                    ; 2445 +К
@@ -348,7 +348,7 @@ rewind_and_push_pointer_one:
 test_workspace_mode_one:
     ADD [workspace_mode]      ; 2463 +Я
     SUBK 1                    ; 2465 −К
-    BW1 .dispatch_to_page_23  ; 2466 УП1
+    BW1 .route_operation      ; 2466 УП1
     ADD [pointer_0_high]      ; 2468 +Я
     ST [saved_stack_high]     ; 246A ↑Я
     ADD [pointer_0_low]       ; 246C +Я
@@ -356,7 +356,7 @@ test_workspace_mode_one:
     ADDK 1                    ; 2470 +К
     ST [workspace_mode]       ; 2471 ↑Я
 
-.dispatch_to_page_23:
+.route_operation:
     DISPATCH $23              ; 2473 ПК
     .byte lo(dispatch_workspace_operation) ; 2475 dispatch offset
 
@@ -417,7 +417,7 @@ test_workspace_byte:
     XORI $00                  ; 24C0 ДС
     BW1 dispatch_workspace_action ; 24C2 УП1
 
-dispatch_to_page_26:
+route_workspace_mode_check:
     DISPATCH $26              ; 24C4 ПК
     .byte lo(check_workspace_space.check_workspace_mode) ; 24C6 dispatch offset from $24C4
 
@@ -431,7 +431,7 @@ resume_fetch_pair_66:
     ADD [workspace_aux]       ; 24D3 +Я
     SUBK 1                    ; 24D5 −К
     BW2 dispatch_workspace_action ; 24D6 УП2
-    JMP dispatch_to_page_26   ; 24D8 БП
+    JMP route_workspace_mode_check ; 24D8 БП
 
 save_stack_pointer_byte:
     CALL pop_stack_byte       ; 24DA ПВ
@@ -451,7 +451,7 @@ push_workspace_aux:
 advance_workspace_index:
     ADD [workspace_index]     ; 24F0 +Я
     ADDK.ST 1                 ; 24F2 +К↑
-    BW1 dispatch_to_page_26   ; 24F3 УП1
+    BW1 route_workspace_mode_check ; 24F3 УП1
     JMP dispatch_workspace_action ; 24F5 БП
 
 ; Dispatch $2430 index $10
@@ -462,7 +462,7 @@ route_biased_table_byte:
 route_current_byte:
     ADDK 1                    ; 24F8 +К
 
-dispatch_to_page_25:
+select_byte_handler:
     DISPATCH $25              ; 24F9 ПК
     .byte lo(index_low_digit_from_byte) ; 24FB dispatch offset
     .byte lo(store_tag_by_low_nibble) ; 24FC dispatch offset
@@ -791,15 +791,15 @@ check_workspace_space:
 .check_interpreter_mode:
     ADD [interpreter_state]   ; 2668 +Я
     SUBK 1                    ; 266A −К
-    BW1 report_workspace.dispatch_to_page_25  ; 266B УП1
+    BW1 report_workspace.route_space_check ; 266B УП1
     ADD [workspace_depth]     ; 266D +Я
     SUBK 1                    ; 266F −К
-    BW1 .dispatch_to_page_23  ; 2670 УП1
+    BW1 .route_operation      ; 2670 УП1
     ST B0                     ; 2672 ↑В
     ADD BF                    ; 2673 +В
     CALL append_translation_byte ; 2674 ПВ
 
-.dispatch_to_page_23:
+.route_operation:
     DISPATCH $23              ; 2676 ПК
     .byte lo(dispatch_workspace_operation) ; 2678 dispatch offset
 
@@ -842,12 +842,12 @@ check_workspace_space:
 ; Observed from $23F2. See cold-recall.
 report_workspace:
     CALL report_pointer_across_banks ; 26A6 ПВ
-    JMP check_workspace_space.dispatch_to_page_23  ; 26A8 БП
+    JMP check_workspace_space.route_operation ; 26A8 БП
 
 .dispatch_space_result:
     ADDK 1                    ; 26AA +К
 
-.dispatch_to_page_25:
+.route_space_check:
     DISPATCH $25              ; 26AB ПК
     .byte lo(compare_pointer_two_and_fifteen.poll) ; 26AD dispatch offset from $26AB
     .byte lo(enable_workspace_flag) ; 26AE dispatch offset
@@ -897,14 +897,14 @@ compare_state_one:
     ADD [pointer_2_high]      ; 26EE +Я
     ADDI $F2                  ; 26F0 +С
     BW2 .select_workspace_page ; 26F2 УП2
-    JMP .dispatch_to_page_27  ; 26F4 БП
+    JMP .route_pointer_copy   ; 26F4 БП
 
 .select_workspace_page:
     ADDI $0E                  ; 26F6 +С ?
     ST [pointer_2_high]       ; 26F8 ↑Я ?
     ST [pointer_2_low]        ; 26FA ↑Я ?
 
-.dispatch_to_page_27:
+.route_pointer_copy:
     DISPATCH $27              ; 26FC ПК
     .byte lo(copy_pointer_with_2e) ; 26FE dispatch offset
     .byte $38                 ; 26FF unclassified

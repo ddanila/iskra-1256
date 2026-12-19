@@ -142,6 +142,8 @@ def report(image, m, mask, old, discoveries):
     for pc, (path, n, stmt, kind) in enumerate(layout):
         role = m.roles[pc]
         notes = findings(kind, role)
+        if role & 1 and kind != "instruction" or role & 2 and kind != "operand":
+            raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
         if not mask[pc] and role:
             raise ValueError(f"touched hole {pc:04X}")
         if role & 1 and 44 <= m.rom[pc] <= 46 and len(m.edges[pc]) == 1:
@@ -172,7 +174,7 @@ def report(image, m, mask, old, discoveries):
             )
         )
     if discoveries:
-        check_promotions(image, m, rows)
+        check_promotions(image, m)
     root = OUT / image
     root.mkdir(exist_ok=True, parents=True)
     with (root / "bytes.csv").open("w") as f:
@@ -256,18 +258,12 @@ def report(image, m, mask, old, discoveries):
     )
 
 
-def check_promotions(image, m, rows):
+def check_promotions(image, m):
     widths = json.loads(Path("firmware/audit-boundaries.json").read_text())[image]
     for addr, width in widths.items():
         pc = int(addr, 16)
         if not m.roles[pc] & 1 or isa()[m.rom[pc]]["size"] != width:
             raise ValueError(f"{image} missing retirement at {addr}")
-    split = {0x807, 0x808, 0x94F, 0x950} if image == "trainer" else set()
-    for pc, row in enumerate(rows):
-        if pc not in split and any(
-            x.startswith(("executed ", "operand in ")) for x in row["findings"]
-        ):
-            raise ValueError(f"{image} unexpected source conflict at {pc:04X}")
     if image == "p7":
         if m.roles[0x37C9] != 6 or 0x37BA not in m.readers[0x37C9]:
             raise ValueError("lost operand and dispatch overlap at 37C9")

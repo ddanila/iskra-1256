@@ -462,7 +462,7 @@ dispatch_math_result:
     .byte lo(swap_decimal_result) ; 3B9D dispatch offset
     .byte lo(evaluate_decimal_sequence) ; 3B9E dispatch offset
     .byte lo(run_sign_helper) ; 3B9F dispatch offset
-    .byte lo(interpreter_decimal_store_a0) ; 3BA0 dispatch offset
+    .byte lo(return_other_digits) ; 3BA0 dispatch offset
     .byte lo(reset_index_and_select_digit) ; 3BA1 dispatch offset
     .byte lo(select_math_digit_across_banks) ; 3BA2 dispatch offset
     .byte lo(set_decimal_control_flags) ; 3BA3 possible offset for $3B96
@@ -523,11 +523,11 @@ subtract_b1_from_07:
 
 ; Dispatch $1512 index $01
 subtract_b4_from_result:
-    CALL scientific_subtract_b4 ; 3BD6 ПВ
+    CALL check_math_index_limit ; 3BD6 ПВ
 
 ; Dispatch $1512 index $02
 test_result_b4:
-    CALL scientific_test_b4   ; 3BD8 ПВ
+    CALL check_math_digit_sign ; 3BD8 ПВ
 
 ; observed · All four 9 op 3 runs reach this via $1512 with selector three. Division by zero exits earlier.
 process_binary_result:
@@ -566,7 +566,7 @@ run_math_action:
 
 ; Dispatch $3B5F index $05
 test_a7_before_translation:
-    CALL scientific_test_a7   ; 3BED ПВ
+    CALL compare_math_selector ; 3BED ПВ
 
 ; Dispatch $3B5F index $06
 translate_result_twice:
@@ -678,7 +678,7 @@ translate_b5_twice:
     JMP advance_math_selector ; 3C58 БП
 
 ; Contract · Compare the pending value with B4 before selecting a math group.
-scientific_test_b4:
+check_math_digit_sign:
     SUB B4                    ; 3C5A −В
     BNW1 begin_select_math_digit ; 3C5B УП0
     ADD B2                    ; 3C5D +В
@@ -766,7 +766,7 @@ save_and_check_operand:
 load_static_operand:
     ADD [static_operand]      ; 3CB1 +Я ?
     ST A2                     ; 3CB3 ↑А ?
-    CALL grammar_subtract_1   ; 3CB4 ПВ ?
+    CALL prepare_grammar_offset ; 3CB4 ПВ ?
     ADD [operand_selector]    ; 3CB6 +Я ?
     DISPATCH $36              ; 3CB8 ПК ?
     .byte $D8, $D8, $DA, $DC, $DA ; 3CBA unclassified
@@ -809,7 +809,7 @@ fetch_math_operand:
 
 save_math_mode_and_copy:
     BANK                      ; 3CE3 УСП ?
-    CALL arithmetic_store_b5  ; 3CE4 ПВ ?
+    CALL position_digits_at_tail ; 3CE4 ПВ ?
     BANK                      ; 3CE6 УСП ?
     CALL begin_copy_b3_and_reset_index ; 3CE7 ПВ ?
     JMP add_a1_into_b2        ; 3CE9 БП ?
@@ -965,9 +965,9 @@ begin_clear_and_read_math_selector:
     CALL clear_and_read_math_selector ; 3DDD ПВ
 
 ; Contract · Use the borrow from subtracting A7 to choose the pending-count path.
-scientific_test_a7:
+compare_math_selector:
     SUB A7                    ; 3DDF −А
-    BW2 .mask_pending_lines_with_01 ; 3DE0 УП2
+    BW2 .check_line_parity ; 3DE0 УП2
     ADD A7                    ; 3DE2 +А
     ST B5                     ; 3DE3 ↑В
     ST A7                     ; 3DE4 ↑А
@@ -994,7 +994,7 @@ scientific_test_a7:
     BW2 .count_cursor_steps   ; 3DFA УП2 ?
     CALL store_adjusted_a2_in_a7 ; 3DFC ПВ ?
 
-.mask_pending_lines_with_01:
+.check_line_parity:
     CALL test_pending_parity  ; 3DFE ПВ
 
 ; Focus · Window comparison · Check the adjusted cursor against the window page.
@@ -1093,7 +1093,7 @@ select_math_digit:
     CALL test_a3_low          ; 3E5F ПВ
 
 ; Contract · Compare against B4 before returning to the lookup sequence.
-scientific_subtract_b4:
+check_math_index_limit:
     SUB B4                    ; 3E61 −В
     BW2 resume_begin_lookup_by_b5 ; 3E62 УП2
     ADD B5                    ; 3E64 +В

@@ -435,7 +435,7 @@ store_format_field:
 
 .save_field_width:
     ST B5                     ; 35D3 ↑В
-    CALL translation_store_high_a4 ; 35D4 ПВ
+    CALL save_digit_and_complement ; 35D4 ПВ
     CALL dispatch_format_byte ; 35D6 ПВ
 
 .check_remaining_width:

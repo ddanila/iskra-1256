@@ -9,6 +9,10 @@
 .var pointer_3_high = $6C
 .var pointer_3_low = $6D
 
+; Possible alternate entries. Only the enclosing instructions have retired.
+.equ exponent_branch_operand, $0808
+.equ rounding_jump_operand, $0950
+
 ; Additional direct offsets used by the reviewed helpers.
 .var control_flags = $44
 .var current_byte = $47

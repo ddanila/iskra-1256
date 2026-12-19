@@ -53,7 +53,8 @@ the corresponding language construct remains open.
 |Unresolved|1|1|An alternative entry inside an operand|
 
 The baseline totals cover 1,637 entry points. Branches and other named locations
-bring the full inventory to 3,428 labels. Five address labels remain.
+bring the current inventory to 3,471 named locations. Five targets still
+need evidence. Their names describe the incoming path or enclosing operand.
 П7 $22F1 and $23C5 are holes. $23CD and trainer $0808 overlap operands.
 Trainer $0950 is an observed operand and an unverified alternative target.
 Use each image’s `review.csv` for the next experiment, incoming sites and
@@ -112,8 +113,10 @@ component of a global or local label in the page modules. It covered
 |П10 + П9|490|262|351|84|
 
 The second pass changed 170 П7 and 104 trainer names, including 221 of
-the original 224 literal labels. The remaining three point to the two
-П7 holes and the trainer overlap at $0950. The `expanded` list records
+the original 224 literal labels. The final pass named both П7 gaps by
+the transfer-count test and named alternate targets by their enclosing
+instructions. It also replaced page-only dispatch names with descriptions
+of the selectors or destinations. The `expanded` list records
 second-pass addresses separately. A descriptive name may express a local
 operation while its full role in the language remains uncertain.
 
@@ -123,9 +126,10 @@ parent alone changed is excluded. The last column uses the narrower
 It overlaps the other columns. Dispatch labels and operation names may
 still lack a language-level meaning.
 
-Run `make firmware-assemble` to check the address and spelling of each
-remaining literal label and verify both images. When resolving a literal,
-remove its entry from `literal` and retain the historical address lists.
+Run `make firmware-assemble` to reject placeholder names and verify both
+images. The historical address lists remain in the naming manifest.
+Run `make firmware-listings RESTORED=1` to round-trip all three exports
+and check their instruction boundaries against the reviewed sources.
 The [expression walkthrough](reading-guide.md#trace-an-expression-from-the-keyboard)
 uses `make firmware-expanded RESTORED=1`. Its 16 separate runs contribute
 `algorithms` to the two JSON indexes. The fast trace supplies the first

@@ -97,7 +97,11 @@ def collect(image):
         for pc, targets in sorted(edges.items()):
             for dest in sorted(targets):
                 print("E", pc, dest, file=stream)
-    result = asm.listing(rom, mask, full, symbols={"definitions": asm.reviewed(image)})
+    # Freeze the original static entry census independently of later source
+    # discoveries. The readable inventory itself uses every reviewed boundary.
+    historical = asm.listing(rom, mask, full, symbols={"definitions": asm.reviewed(image)})
+    result = asm.listing(rom, mask, full, symbols=asm.firmware_project(image))
+    result["baselineReferences"] = historical["references"]
     (OUT / image / "inventory.asm").write_text(result.pop("source"))
     save(OUT / image / "inventory.json", result)
     print(
@@ -121,7 +125,7 @@ def load(image):
     data["sources"] = defaultdict(set)
     data["entries"] = {0, 256}
     data["called"] = set()
-    for ref in data["references"]:
+    for ref in data["baselineReferences"]:
         pc, target = ref["pc"], ref["target"]
         data["edges"][pc].add(target)
         data["sources"][target].add(pc)

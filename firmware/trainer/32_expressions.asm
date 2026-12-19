@@ -232,7 +232,7 @@ arithmetic_common:
 .org $3300
 
 ; Contract · Subtract one from the supplied count and remember the leading digits.
-expressions_subtract_1:
+set_leading_digit_count:
     SUBK 1                    ; 3300 −К
     ST A4                     ; 3301 ↑А
     ADD A4                    ; 3302 +А
@@ -262,7 +262,7 @@ check_operand_space:
 store_pair_indirect_with_34:
     ADDI $34                  ; 3318 +С
     CALL store_pair_indirect  ; 331A ПВ
-    CALL expressions_subtract_1 ; 331C ПВ
+    CALL set_leading_digit_count ; 331C ПВ
     RET                       ; 331E ВВ
 
 ; Contract · Compare numeric_mode with two before deciding whether to emit BF or enable evaluation.
@@ -418,7 +418,7 @@ test_dimension_zero:
     CALL increment_pointer    ; 33D1 ПВ ?
 
 ; Static call candidate. Bank selection and return path need a trace.
-expressions_subtract_4:
+report_adjusted_result:
     SUBK 4                    ; 33D3 −К ?
     CALL report_and_clear_result ; 33D4 ПВ ?
     RET                       ; 33D6 ВВ ?
@@ -1222,7 +1222,7 @@ route_expression_comparison:
     .byte lo(check_numeric_execution_mode) ; 3741 dispatch offset
 
 ; Contract · Enter the page $38 field-append dispatch.
-dispatch_to_page_38:
+route_field_append:
     DISPATCH $38              ; 3742 ПК
     .byte lo(begin_append_field_byte) ; 3744 dispatch offset
 
@@ -1521,7 +1521,7 @@ tag_operand_class:
 check_workspace_before_push:
     ADD [expression_mode]     ; 3857 +Я
     SUBK 1                    ; 3859 −К
-    BW2 dispatch_to_page_35   ; 385A УП2
+    BW2 dispatch_operand_push    ; 385A УП2
     ADD [expression_flags]    ; 385C +Я
     SUBK 1                    ; 385E −К
     BW2 .advance_pointer      ; 385F УП2
@@ -1533,7 +1533,7 @@ check_workspace_before_push:
     CALL advance_pointer_by_digit ; 3867 ПВ
 
 ; Contract · Dispatch to the page $35 operand stack handler.
-dispatch_to_page_35:
+dispatch_operand_push:
     DISPATCH $35              ; 3869 ПК
     .byte lo(push_and_route_operand) ; 386B dispatch offset
 
@@ -1548,7 +1548,7 @@ test_expression_mode_zero:
 ; Observed from $397A. See a-and-0.
 append_next_field_byte:
     CALL append_field_byte    ; 3875 ПВ
-    JMP dispatch_to_page_35   ; 3877 БП
+    JMP dispatch_operand_push    ; 3877 БП
 
 ; Observed from $397A. See a-control-4.
 fetch_previous_operand:
@@ -1557,7 +1557,7 @@ fetch_previous_operand:
     ST [expression_flag_b]    ; 387D ↑Я
     ADD [expression_flags]    ; 387F +Я
     XORI $00                  ; 3881 ДС
-    BW1 dispatch_to_page_35   ; 3883 УП1
+    BW1 dispatch_operand_push    ; 3883 УП1
     DISPATCH $36              ; 3885 ПК
     .byte lo(advance_pointer_two_by_three) ; 3887 dispatch offset from $3885
 
@@ -1580,12 +1580,12 @@ dispatch_marked_operand:
     .byte lo(add_3_via_ladder) ; 389A dispatch offset
     .byte lo(expressions_push_pointer_two) ; 389B dispatch offset
     .byte lo(test_workspace_for_operand) ; 389C dispatch offset
-    .byte lo(dispatch_to_page_35) ; 389D dispatch offset
+    .byte lo(dispatch_operand_push) ; 389D dispatch offset
     .byte lo(set_device_code) ; 389E dispatch offset
-    .byte lo(dispatch_to_page_35) ; 389F dispatch offset
+    .byte lo(dispatch_operand_push) ; 389F dispatch offset
     .byte lo(set_device_code) ; 38A0 dispatch offset
     .byte lo(enable_expression_flag) ; 38A1 dispatch offset from $3897
-    .byte lo(dispatch_to_page_35) ; 38A2 dispatch offset
+    .byte lo(dispatch_operand_push) ; 38A2 dispatch offset
     .byte lo(initialize_expression_class) ; 38A3 dispatch offset from $3897
     .byte lo(rewind_operand_pair) ; 38A4 dispatch offset from $3897
     .byte lo(route_expression_mode) ; 38A5 dispatch offset from $3897
@@ -1597,7 +1597,7 @@ dispatch_marked_operand:
 set_expression_mode_high_bit:
     ADDI $80                  ; 38A9 +С
     ST [expression_mode]      ; 38AB ↑Я
-    JMP dispatch_to_page_35   ; 38AD БП
+    JMP dispatch_operand_push    ; 38AD БП
 
 ; Contract · Preserve pointer two before stacking marker $16.
 expressions_push_pointer_two:
@@ -1804,7 +1804,7 @@ dispatch_saved_operand_class:
     .byte lo(append_next_field_byte) ; 3982 dispatch offset from $397A
     .byte lo(append_next_field_byte) ; 3983 dispatch offset from $397A
     .byte lo(append_next_field_byte) ; 3984 dispatch offset from $397A
-    .byte lo(dispatch_to_page_35) ; 3985 dispatch offset from $397A
+    .byte lo(dispatch_operand_push) ; 3985 dispatch offset from $397A
     .byte lo(route_expression_mode) ; 3986 dispatch offset from $397A
     .byte lo(fetch_previous_operand) ; 3987 dispatch offset from $397A
     .byte lo(select_pair_push) ; 3988 dispatch offset
@@ -1817,7 +1817,7 @@ dispatch_evaluation_selector:
     .byte lo(test_six_before_dispatch) ; 398E dispatch offset
     .byte lo(copy_b2_and_check_workspace) ; 398F dispatch offset
     .byte lo(check_expression_flags) ; 3990 dispatch offset from $398C
-    .byte lo(dispatch_to_page_38) ; 3991 dispatch offset
+    .byte lo(route_field_append) ; 3991 dispatch offset
     .byte lo(copy_first_operand_group) ; 3992 dispatch offset from $398C
     .byte lo(route_expression_comparison) ; 3993 dispatch offset
     .byte lo(pop_and_resume_evaluation) ; 3994 dispatch offset
@@ -1850,7 +1850,7 @@ decode_low_operator_digit:
     .byte lo(reposition_stack_pointer) ; 39AA dispatch offset from $39A4
     .byte lo(reposition_stack_pointer) ; 39AB dispatch offset from $39A4
     .byte lo(advance_result_selector) ; 39AC dispatch offset from $39A4
-    .byte lo(dispatch_to_page_3c) ; 39AD dispatch offset
+    .byte lo(route_pointer_retreat) ; 39AD dispatch offset
     .byte $5B                 ; 39AE unclassified
     .byte lo(restore_precision) ; 39AF dispatch offset
     .byte lo(route_integer_power) ; 39B0 dispatch offset
@@ -1877,7 +1877,7 @@ decode_low_operand_digit:
     .byte lo(route_fortran_expression) ; 39C3 dispatch offset from $39B7
     .byte lo(fetch_pair_66_into_control_flags) ; 39C4 dispatch offset from $39B7
     .byte lo(advance_fortran_selector) ; 39C5 dispatch offset
-    .byte lo(dispatch_to_page_3f) ; 39C6 dispatch offset
+    .byte lo(select_fortran_stack_action) ; 39C6 dispatch offset
     .byte lo(adjust_expression_workspace) ; 39C7 dispatch offset
     .byte lo(test_expression_flags) ; 39C8 dispatch offset
 
@@ -1899,8 +1899,8 @@ check_closing_marker:
     .byte lo(begin_load_a5_into_be) ; 39D8 dispatch offset
     .byte lo(begin_runtime_mode_high) ; 39D9 dispatch offset
     .byte lo(save_and_check_expression) ; 39DA dispatch offset
-    .byte lo(dispatch_to_page_39) ; 39DB dispatch offset
-    .byte lo(dispatch_to_page_37) ; 39DC dispatch offset
+    .byte lo(route_expression_selection) ; 39DB dispatch offset
+    .byte lo(route_pair_and_control) ; 39DC dispatch offset
     .byte lo(translator_multiply_path) ; 39DD dispatch offset
     .byte lo(translator_arithmetic_common) ; 39DE dispatch offset
     .byte lo(check_translation_bound) ; 39DF dispatch offset
@@ -1925,7 +1925,7 @@ route_stacked_operator_digit:
     .byte lo(advance_translation_selector) ; 39F0 dispatch offset from $39E4
     .byte lo(route_translation_result) ; 39F1 dispatch offset from $39E4
     .byte lo(read_flags_and_add_forty) ; 39F2 dispatch offset
-    .byte lo(dispatch_to_page_3b) ; 39F3 dispatch offset
+    .byte lo(route_expression_state_test) ; 39F3 dispatch offset
     .byte lo(read_flags_and_add_sixteen) ; 39F4 dispatch offset
 
 ; Contract · Read the long operand with a two-unit bias and copy the second digit group.
@@ -2030,7 +2030,7 @@ reposition_stack_pointer:
     JMP output_and_resume_execution ; 3A6A БП
 
 ; Contract · Route to the page $3C pointer-retreat path.
-dispatch_to_page_3c:
+route_pointer_retreat:
     DISPATCH $3C              ; 3A6C ПК
     .byte lo(begin_retreat_pointer_three_by_two) ; 3A6E dispatch offset
 
@@ -2215,9 +2215,9 @@ copy_expression_pair:
 
 .adjust_result_count:
     SUBK 1                    ; 3B39 −К ?
-    CALL expressions_subtract_4 ; 3B3A ПВ ?
+    CALL report_adjusted_result ; 3B3A ПВ ?
 
-dispatch_to_page_28:
+resume_execution_after_result:
     DISPATCH $28              ; 3B3C ПК ?
     .byte $D9                 ; 3B3E unclassified
 
@@ -2284,7 +2284,7 @@ test_expression_flag_a:
     CALL retreat_pointer_by_digit ; 3B90 ПВ
     ADDI $6E                  ; 3B92 +С
     CALL test_pair_zero       ; 3B94 ПВ
-    BW1 dispatch_to_page_28   ; 3B96 УП1
+    BW1 resume_execution_after_result ; 3B96 УП1
     CALL test_control_bit_seven ; 3B98 ПВ
     BW1 .check_argument       ; 3B9A УП1
     ADD [expression_flag_a]   ; 3B9C +Я
@@ -2347,13 +2347,13 @@ resume_emit_percent_in_mode_two:
 test_expression_state_two:
     ADD [expression_state]    ; 3BEE +Я
     XORI $02                  ; 3BF0 ДС
-    BW1 .dispatch_to_page_39  ; 3BF2 УП1
+    BW1 .route_state ; 3BF2 УП1
     CALL restore_flags_and_pointer ; 3BF4 ПВ
     CALL test_control_bit_five_and_test_w1 ; 3BF6 ПВ
     CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК
     .byte lo(finish_percent_output) ; 3BFC dispatch offset
 
-.dispatch_to_page_39:
+.route_state:
     DISPATCH $39              ; 3BFD ПК ?
     .byte $5B                 ; 3BFF unclassified

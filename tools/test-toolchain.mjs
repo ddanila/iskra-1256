@@ -96,6 +96,25 @@ assert.equal(
   formatted("main.asm", () => ".var bad", native).formatted,
   undefined,
 );
+// A possible alternate branch entry must not split an observed instruction.
+// The operand can also serve as a table slot. Neither fact proves execution.
+{
+  const a = build("test: BW2 test\nJMP 1");
+  const opts = {
+    ...a,
+    retained: {},
+    roles: [1, 6, 1, 2],
+    defs: [...a.defs, { type: "label", name: "test_operand", value: 1 }],
+  };
+  const listing = disassemble(a.bytes, a.kind, isa, opts);
+  assert.match(listing.source, /\.equ test_operand, \$0001/);
+  assert.equal(listing.decoded[0], "BW2 TEST");
+  assert.equal(listing.decoded[2], "JMP test_operand");
+  assert.deepEqual(native(listing.source).bytes, a.bytes);
+  const conflict = disassemble(a.bytes, a.kind, isa, { ...opts, roles: [1, 3] });
+  assert.equal(conflict.decoded[0], undefined);
+  assert.deepEqual(native(conflict.source).bytes, a.bytes);
+}
 for (const src of [
   "BANK\nCALL foo\ndone: JMP done\n.org $2100\nfoo: RET",
   ".reg ptr,A0\n.var buf[3]=$F0\nADD [ptr]\nST [buf+2]\nJMP 0",

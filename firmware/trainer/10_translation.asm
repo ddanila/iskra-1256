@@ -189,7 +189,7 @@ dispatch_console_state:
     DISPATCH $10              ; 10CD ПК
     .byte lo(require_pointer_flag) ; 10CF dispatch offset from $10CD
     .byte lo(require_pointer_flag) ; 10D0 dispatch offset from $10CD
-    .byte lo(dispatch_to_page_0f) ; 10D1 dispatch offset
+    .byte lo(route_keyboard_input) ; 10D1 dispatch offset
     .byte lo(report_editor_code_31) ; 10D2 dispatch offset from $10CD
 
 ; Observed from $10CD. See cold-editor-2.
@@ -202,7 +202,7 @@ require_pointer_flag:
     CALL compare_pointer_equality ; 10DB ПВ
     BW1 report_editor_code_23 ; 10DD УП1
 
-dispatch_to_page_0f:
+route_keyboard_input:
     DISPATCH $0F              ; 10DF ПК
     .byte lo(route_keyboard_state) ; 10E1 dispatch offset
 

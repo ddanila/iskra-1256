@@ -357,7 +357,7 @@ fetch_translation_argument:
 
 ; Dispatch $2B1F index $03
 grammar_store_low_digit:
-    CALL translation_store_low_a3 ; 2B59 ПВ
+    CALL advance_translation_cursor ; 2B59 ПВ
     RET                       ; 2B5B ВВ
 
 ; Contract · Save the translated byte through the grammar trampoline.
@@ -724,7 +724,7 @@ begin_check_next_offset:
     ST [editor_offset]        ; 2C46 ↑Я
 
 ; Contract · Update only the low half of the packed A3 field.
-translation_store_low_a3:
+advance_translation_cursor:
     ST.L A3                   ; 2C48 ↑МА
     ADD A6                    ; 2C49 +А
     ADDK.ST 1                 ; 2C4A +К↑
@@ -764,7 +764,7 @@ save_translation_byte:
     ST [translation_byte]     ; 2C6C ↑Я
     ST [end_marker]           ; 2C6E ↑Я
     ADDK 1                    ; 2C70 +К
-    JMP translation_store_low_a3 ; 2C71 БП
+    JMP advance_translation_cursor ; 2C71 БП
 
 ; Count the increments down to the shared selector write. Direct entries assume ACC zero.
 ; Contract · Select action fifteen from zero ACC. The ladder ends at $2C7E.
@@ -1178,7 +1178,7 @@ branch_on_translation_class:
     ST A1                     ; 2DE5 ↑А
     ADD B5                    ; 2DE6 +В
     SUB A1                    ; 2DE7 −А
-    BW2 translation_store_high_a4 ; 2DE8 УП2
+    BW2 save_digit_and_complement ; 2DE8 УП2
 
 ; observed · Increase the high nibble selector by two then update B2
 adjust_format_and_increment_b2:
@@ -1188,7 +1188,7 @@ adjust_format_and_increment_b2:
     RET                       ; 2DEE ВВ
 
 ; Contract · Replace the upper half of the packed field in A4.
-translation_store_high_a4:
+save_digit_and_complement:
     ST.H A4                   ; 2DEF ↑СА
     CALL complement_exponent  ; 2DF0 ПВ
     RET                       ; 2DF2 ВВ
@@ -1586,7 +1586,7 @@ emit_code_and_check_boundary:
     ADD A1                    ; 2F95 +А
     ADDK 1                    ; 2F96 +К
     BW2 .done                 ; 2F97 УП2
-    CALL grammar_store_a5     ; 2F99 ПВ
+    CALL append_editor_code   ; 2F99 ПВ
     JMP .pad_next_column      ; 2F9B БП
 
 .done:

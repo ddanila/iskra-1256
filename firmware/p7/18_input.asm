@@ -125,7 +125,7 @@ key_ready:
     ST [$10]                  ; 1863 ↑Я ?
     SUBK 1                    ; 1865 −К ?
     ST.L A3                   ; 1866 ↑МА ?
-    CALL editor_store_high_a3 ; 1867 ПВ ?
+    CALL set_statement_scan_mode ; 1867 ПВ ?
 
 .begin_restore_work_position:
     CALL restore_work_position ; 1869 ПВ ?

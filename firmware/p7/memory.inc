@@ -16,7 +16,7 @@
 .equ finish_cursor_check, $2152
 .equ compare_tail_low, $216E
 ; Static call at 3009 overlaps the operand of XORI at 23CC in p7.asm.
-.equ entry_23CD, $23CD
+.equ output_xor_operand, $23CD
 
 ; Additional direct offsets used by the reviewed helpers.
 .var editor_flags = $8A

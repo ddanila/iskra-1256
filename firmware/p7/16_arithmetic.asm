@@ -344,7 +344,7 @@ copy_digit_from_source_page:
 load_1_into_b5:
     ADDK 1                    ; 1748 +К
 
-arithmetic_store_b5:
+position_digits_at_tail:
     ST B5                     ; 1749 ↑В
     ORI $07                   ; 174A ∨
     SUB B1                    ; 174C −В

@@ -402,10 +402,13 @@ static instructions, tables and text.
   $3480. The second additionally visits the repeat paths at $3436 and
   $3444. The new names describe these examples. An input may contribute
   coverage even if it ends in a diagnostic.
-* The only remaining executed starts stored as data directives are the
-  deliberately split trainer BW2 at $0807 and JMP at $094F. The second
-  bytes $0808 and $0950 have possible alternative incoming transfers.
-  Neither has retired as an instruction in these runs.
+* Every observed start has an instruction in the reviewed sources. The
+  trainer branches from [$0807](../firmware/trainer/06_arithmetic.asm#L601)
+  to $0842 or falls through to $0809. At [$094F](../firmware/trainer/06_arithmetic.asm#L954)
+  it jumps to $0922. The aliases `exponent_branch_operand` and
+  `rounding_jump_operand` preserve the possible incoming transfers at $0808
+  and $0950. Neither operand has retired as an instruction. The audit rejects
+  any executed data directive or separately declared operand.
 
 ### Trainer entries still awaiting execution
 

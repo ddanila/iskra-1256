@@ -40,7 +40,7 @@ send_tape_read_preamble:
     ADDI $0C                  ; 3220 +С ?
     IO                        ; 3222 Вызов ?
     ST.L A0                   ; 3223 ↑МА ?
-    BNW1 begin_tape_store_low_a0 ; 3224 УП0 ?
+    BNW1 handle_missing_tape_device ; 3224 УП0 ?
     ADDK 1                    ; 3226 +К ?
     ST.L A4                   ; 3227 ↑МА ?
     CALL accept_tape_reply    ; 3228 ПВ ?
@@ -61,7 +61,7 @@ tape_read_c:
     ADD B5                    ; 323A +В
     IO                        ; 323B Вызов
     ST.L A0                   ; 323C ↑МА
-    BNW1 begin_tape_store_low_a0 ; 323D УП0
+    BNW1 handle_missing_tape_device ; 323D УП0
     ADDK 1                    ; 323F +К
     ST.L A4                   ; 3240 ↑МА
     CALL accept_tape_reply    ; 3241 ПВ
@@ -95,7 +95,7 @@ read_next_tape_block:
 tape_read_d:
     IO                        ; 3260 Вызов
     ST.L A0                   ; 3261 ↑МА
-    BNW1 begin_tape_store_low_a0 ; 3262 УП0
+    BNW1 handle_missing_tape_device ; 3262 УП0
     CALL accept_tape_reply    ; 3264 ПВ
     ADD.H A0                  ; 3266 +СА
     DISPATCH $32              ; 3267 ПК
@@ -169,7 +169,7 @@ issue_command_4:
 tape_poll:
     IO                        ; 32B2 Вызов
     ST.L A0                   ; 32B3 ↑МА
-    BNW1 begin_tape_store_low_a0 ; 32B4 УП0
+    BNW1 handle_missing_tape_device ; 32B4 УП0
     JMP accept_tape_reply     ; 32B6 БП
 
 test_a4_low_against_00:
@@ -224,8 +224,8 @@ count_tape_delay:
     BW2 count_tape_delay      ; 32DE УП2
     JMP .advance_inner_timer  ; 32E0 БП
 
-begin_tape_store_low_a0:
-    CALL tape_store_low_a0    ; 32E2 ПВ ?
+handle_missing_tape_device:
+    CALL issue_tape_device_error ; 32E2 ПВ ?
 
 begin_signal_tape_error:
     CALL signal_tape_error    ; 32E4 ПВ ?
@@ -238,7 +238,7 @@ tape_control:
     ADDI $0F                  ; 32E8 +С
     IO                        ; 32EA Вызов
     ST.L A0                   ; 32EB ↑МА
-    BNW1 begin_tape_store_low_a0 ; 32EC УП0
+    BNW1 handle_missing_tape_device ; 32EC УП0
     ADD.L A0                  ; 32EE +МА
     XORI $02                  ; 32EF ДС
     BNW1 begin_signal_tape_error ; 32F1 УП0
@@ -339,7 +339,7 @@ send_next_tape_byte:
 tape_write_io:
     IO                        ; 3361 Вызов
     ST.L A0                   ; 3362 ↑МА
-    BNW1 tape_store_low_a0    ; 3363 УП0
+    BNW1 issue_tape_device_error ; 3363 УП0
     ADD.L A0                  ; 3365 +МА
     DISPATCH $33              ; 3366 ПК
     .byte $E5, $82            ; 3368 unclassified
@@ -382,7 +382,7 @@ send_tape_control_byte:
     ADDI $0B                  ; 3393 +С
     IO                        ; 3395 Вызов
     ST.L A0                   ; 3396 ↑МА
-    BNW1 tape_store_low_a0    ; 3397 УП0
+    BNW1 issue_tape_device_error ; 3397 УП0
     ADD.L A0                  ; 3399 +МА
     XORI $02                  ; 339A ДС
     BNW1 signal_tape_error    ; 339C УП0
@@ -456,7 +456,7 @@ test_tape_bit_three:
     .byte $23, $0F, $CF, $3B  ; 33DB unclassified
 
 ; Static call candidate. Bank selection and return path need a trace.
-tape_store_low_a0:
+issue_tape_device_error:
     ST.L A0                   ; 33DF ↑МА ?
     ADDK 1                    ; 33E0 +К ?
     IO                        ; 33E1 Вызов ?

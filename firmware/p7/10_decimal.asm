@@ -409,7 +409,7 @@ begin_extract_sign:
     SUB [A1]                  ; 1184 −(А)
     SUBK 1                    ; 1185 −К
     ADD [A0]                  ; 1186 +(А)
-    BW2 finish_decimal_store_a0 ; 1187 УП2
+    BW2 finish_digit_comparison ; 1187 УП2
     SUB [A0]                  ; 1189 −(А)
     SUBK 1                    ; 118A −К
     ADD [A1]                  ; 118B +(А)
@@ -445,7 +445,7 @@ select_other_digits:
     ADDK.ST 1                 ; 11A6 +К↑
     BNW1 .compare_digit_pairs ; 11A7 УП0
 
-finish_decimal_store_a0:
+finish_digit_comparison:
     RET                       ; 11A9 ВВ
 
 ; observed · Send the device number through XCHG and test the IO reply
@@ -670,7 +670,7 @@ output_with_bias_twelve_into_b4:
     ST B4                     ; 1263 ↑В
 
 ; Contract · Compare against B5 before decrementing the remaining count.
-decimal_test_b5:
+check_output_remainder:
     SUB B5                    ; 1264 −В
     BW2 .done                 ; 1265 УП2
     ADD B5                    ; 1267 +В
@@ -684,7 +684,7 @@ decimal_test_b5:
     BW2 output_with_bias_twelve_into_b4 ; 1271 УП2
     ADD B4                    ; 1273 +В
     ADDK.ST 1                 ; 1274 +К↑
-    JMP decimal_test_b5       ; 1275 БП
+    JMP check_output_remainder ; 1275 БП
 
 .done:
     RET                       ; 1277 ВВ
@@ -954,7 +954,7 @@ process_table_character_with_20:
     .byte $3B, $13, $57, $2F, $73 ; 1377 unclassified
 
 ; Contract · Subtract twice the low digit of A5 and one before adjusting the position.
-decimal_subtract_low_a5:
+locate_scan_field:
     SUB.L A5                  ; 137C −МА
     SUB.L A5                  ; 137D −МА
     SUBK 1                    ; 137E −К

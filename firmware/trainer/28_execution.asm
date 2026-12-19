@@ -244,7 +244,7 @@ fetch_execution_code:
     .byte lo(select_compare_a4_with_ten) ; 2920 dispatch offset
     .byte lo(check_numeric_execution_mode) ; 2921 possible offset for $2919
     .byte lo(check_numeric_execution_mode) ; 2922 possible offset for $2919
-    .byte lo(dispatch_to_page_36) ; 2923 dispatch offset
+    .byte lo(route_operand_action_nine) ; 2923 dispatch offset
     .byte lo(bias_execution_selector) ; 2924 dispatch offset
     .byte lo(select_store_current_byte) ; 2925 dispatch offset
     .byte lo(route_marked_expression) ; 2926 dispatch offset
@@ -415,7 +415,7 @@ route_expression_action:
     .byte lo(test_operand_action_ten) ; 29C5 dispatch offset
 
 ; Contract · Enter the selector-nine comparison on page $36.
-dispatch_to_page_36:
+route_operand_action_nine:
     DISPATCH $36              ; 29C6 ПК
     .byte lo(test_operand_action_nine) ; 29C8 dispatch offset
 
@@ -1073,7 +1073,7 @@ pop_pair_with_76:
     SUB BA                    ; 2C8A −В
     BW2 .combine_flags        ; 2C8B УП2
     CALL compare_selector_count ; 2C8D ПВ
-    BW1 dispatch_to_page_2e   ; 2C8F УП1
+    BW1 select_execution_field ; 2C8F УП1
 
 .repeat:
     CALL begin_unpack_expression_flags ; 2C91 ПВ
@@ -1167,7 +1167,7 @@ select_saved_byte_into_a6:
 select_current_byte_into_a6:
     ADDK 1                    ; 2CE7 +К
 
-dispatch_to_page_2e:
+select_execution_field:
     DISPATCH $2E              ; 2CE8 ПК
     .byte lo(resume_enable_position_report) ; 2CEA dispatch offset from $2CE8
     .byte lo(extract_current_byte_index) ; 2CEB dispatch offset
@@ -1295,7 +1295,7 @@ advance_field_pointer:
     ADDI $A4                  ; 2D6E +С
     CALL advance_pointer_by_digit ; 2D70 ПВ
 
-dispatch_to_page_2c:
+route_operand_stack_read:
     DISPATCH $2C              ; 2D72 ПК
     .byte lo(pop_four_then_read_ten_low) ; 2D74 dispatch offset
 
@@ -1319,10 +1319,10 @@ copy_pointer_with_9a:
     CALL copy_pointer         ; 2D86 ПВ
     ADD [workspace_ready]     ; 2D88 +Я
     XORI $00                  ; 2D8A ДС
-    BW1 dispatch_to_page_2c   ; 2D8C УП1
+    BW1 route_operand_stack_read ; 2D8C УП1
     ADDI $7B                  ; 2D8E +С
     CALL decrement_pointer    ; 2D90 ПВ
-    JMP dispatch_to_page_2c   ; 2D92 БП
+    JMP route_operand_stack_read ; 2D92 БП
 
 ; Observed from $2D02. See f-diagnostic-3.
 prepare_backward_scan:

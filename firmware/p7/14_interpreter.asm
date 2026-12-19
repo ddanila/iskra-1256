@@ -194,7 +194,7 @@ reopen_scan_window:
 
 ; Dispatch $1440 index $04
 adjust_low_digit_before_scan:
-    CALL decimal_subtract_low_a5 ; 14E4 ПВ
+    CALL locate_scan_field    ; 14E4 ПВ
     JMP inspect_pending_line_span ; 14E6 БП
 
 begin_test_b4_w2:
@@ -255,7 +255,7 @@ dispatch_arithmetic_result:
     .byte lo(set_result_control_bits) ; 151A dispatch offset
     .byte lo(reload_power_across_banks) ; 151B dispatch offset
 
-interpreter_store_b4:
+save_statement_argument:
     ST B4                     ; 151C ↑В
 
 ; observed · Set bits seven and three before storing BF
@@ -295,11 +295,11 @@ dispatch_statement_nibble:
     .byte lo(decode_statement_index) ; 1534 dispatch offset
     .byte lo(decode_statement_index) ; 1535 dispatch offset
     .byte lo(begin_test_a3_high_against_01) ; 1536 dispatch offset
-    .byte lo(prompts_math_add_high_a5) ; 1537 dispatch offset
-    .byte lo(prompts_math_add_high_a5) ; 1538 dispatch offset
-    .byte lo(prompts_math_add_high_a5) ; 1539 dispatch offset
-    .byte lo(prompts_math_add_high_a5) ; 153A dispatch offset
-    .byte lo(prompts_math_add_high_a5) ; 153B dispatch offset
+    .byte lo(decode_upper_argument) ; 1537 dispatch offset
+    .byte lo(decode_upper_argument) ; 1538 dispatch offset
+    .byte lo(decode_upper_argument) ; 1539 dispatch offset
+    .byte lo(decode_upper_argument) ; 153A dispatch offset
+    .byte lo(decode_upper_argument) ; 153B dispatch offset
 
 bias_argument_digit:
     ADDI $06                  ; 153C +С
@@ -312,7 +312,7 @@ bias_argument_digit:
     CALL set_bits_c8_in_bf    ; 1547 ПВ
     JMP dispatch_statement_nibble ; 1549 БП
 
-interpreter_add_low_a5:
+check_argument_class:
     ADD.L A5                  ; 154B +МА
     ADDK 4                    ; 154C +К
     BW1 toggle_argument_class ; 154D УП1
@@ -353,7 +353,7 @@ derive_operand_index:
     BW1 begin_copy_a5_low_to_a4_high ; 156E УП1
     ADD.L A5                  ; 1570 +МА
 
-interpreter_subtract_3:
+lookup_statement_field:
     SUBK 3                    ; 1571 −К
     TABLE                     ; 1572 ТАБ
     ST.L A2                   ; 1573 ↑МА
@@ -391,7 +391,7 @@ test_a4_low:
     .byte lo(interpreter_multiply_path) ; 1594 dispatch offset
     .byte lo(execute_division) ; 1595 dispatch offset
     .byte lo(begin_power_operation) ; 1596 dispatch offset
-    .byte lo(interpreter_decimal_store_a0) ; 1597 dispatch offset
+    .byte lo(return_other_digits) ; 1597 dispatch offset
     .byte lo(run_sign_helper) ; 1598 dispatch offset
     .byte lo(exchange_before_result) ; 1599 dispatch offset
 
@@ -412,7 +412,7 @@ execute_division:
     CALL divide_path          ; 15A6 ПВ
     JMP dispatch_arithmetic_result ; 15A8 БП
 
-interpreter_decimal_store_a0:
+return_other_digits:
     CALL select_other_digits ; 15AA ПВ
     JMP dispatch_arithmetic_result ; 15AC БП
 

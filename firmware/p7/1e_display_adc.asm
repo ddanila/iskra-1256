@@ -242,7 +242,7 @@ compare_statement_flag:
     ST [statement_flag]       ; 1ECB ↑Я
     SUB B4                    ; 1ECD −В
     BNW1 .add_one_to_input_mode ; 1ECE УП0
-    CALL editor_subtract_1    ; 1ED0 ПВ
+    CALL locate_saved_field   ; 1ED0 ПВ
     SUBK 1                    ; 1ED2 −К
     ADD [target_flag]         ; 1ED3 +Я
     BW2 stop_on_missing_target ; 1ED5 УП2

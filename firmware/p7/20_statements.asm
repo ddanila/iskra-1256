@@ -285,7 +285,7 @@ begin_read_count:
     ST A6                     ; 2203 ↑А
     CALL tape_program_previous_program_byte ; 2204 ПВ
 
-statements_store_a0:
+read_transfer_pair:
     ST A0                     ; 2206 ↑А
     CALL previous_byte_across_banks ; 2207 ПВ
     CALL save_and_switch_cursor ; 2209 ПВ
@@ -348,7 +348,7 @@ load_bd_into_b4:
 
     ADD [transfer_count_flag] ; 2283 +Я
     ADDK 1                    ; 2285 +К
-    BW2 branch_22F1           ; 2286 УП2
+    BW2 missing_output_count_carry ; 2286 УП2
     JMP load_bd_into_b4       ; 2288 БП
 
     CALL test_translation_class_bit ; 228A ПВ
@@ -376,7 +376,7 @@ load_bd_into_b4:
 .org $22F0
     .hole 1                   ; 22F0 unresolved A6
 
-branch_22F1:
+missing_output_count_carry:
     .hole 2                   ; 22F1 unresolved A6
 
 .org $22FF
@@ -387,14 +387,14 @@ branch_22F1:
 
     ADD.H A4                  ; 2300 +СА
     ANDI $01                  ; 2301 ∧
-    BW1 repeat_begin_load_08_into_bf ; 2303 УП1
+    BW1 begin_input_transfer ; 2303 УП1
     CALL read_workspace_byte  ; 2305 ПВ ?
 
-repeat_begin_load_08_into_bf:
+begin_input_transfer:
     CALL start_eight_byte_transfer ; 2307 ПВ
     ADD [transfer_count_flag] ; 2309 +Я
     ADDK 1                    ; 230B +К
-    BW2 branch_23C5           ; 230C УП2
+    BW2 missing_input_count_carry ; 230C УП2
     CALL load_bd_into_b4      ; 230E ПВ
 
 ; observed · Read a byte through the upper bank helper before switching banks
@@ -403,7 +403,7 @@ fetch_and_switch_bank:
     BANK                      ; 2312 УСП
     CALL read_count_preserving_registers ; 2313 ПВ
     ADDI $80                  ; 2315 +С
-    CALL statements_store_a0  ; 2317 ПВ
+    CALL read_transfer_pair ; 2317 ПВ
 
 decode_workspace_field:
     CALL begin_read_workspace_byte ; 2319 ПВ
@@ -469,12 +469,12 @@ increase_b3_by_2:
 write_binary_high_nibble:
     ADD.L A1                  ; 2390 +МА
     ST.H [A0]                 ; 2391 ↑С(А)
-    JMP repeat_begin_load_08_into_bf ; 2392 БП
+    JMP begin_input_transfer ; 2392 БП
 
 mark_binary_group:
     ADDI $40                  ; 2394 +С
     ST B3                     ; 2396 ↑В
-    JMP repeat_begin_load_08_into_bf ; 2397 БП
+    JMP begin_input_transfer ; 2397 БП
 
 check_binary_value:
     SUB A1                    ; 2399 −А
@@ -486,7 +486,7 @@ check_binary_value:
     ADDK.ST 1                 ; 23A0 +К↑
     ADD A1                    ; 23A1 +А
     ST [A0]                   ; 23A2 ↑(А)
-    JMP repeat_begin_load_08_into_bf ; 23A3 БП
+    JMP begin_input_transfer ; 23A3 БП
 
 ; observed · Read a workspace byte into BF followed by another through BE
 read_binary_pair:
@@ -515,7 +515,7 @@ read_binary_pair:
 .org $23C4
     .hole 1                   ; 23C4 unresolved A6
 
-branch_23C5:
+missing_input_count_carry:
     .hole 2                   ; 23C5 unresolved A6
 
 .org $23DF
