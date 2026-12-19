@@ -4,9 +4,12 @@
 
 ; Focus · Keyboard exchange · Separate the status transaction from the received key.
 .org $0200
-; Contact translation at $02DF. Printable keys return one glyph. Tagged
-; keys select an expansion in the $0400 directory. Offsets with no recorded
-; keypress are inferred from the layout. The adjacent code starts at $0297.
+; The table is dense. S1–S91 use their zero-based positions.
+; S107 follows them at index $5B. Only S17–S75 need a second row.
+; Their shifted forms use $5C–$96. No ordinary key indexes $0297.
+; S92–S106 bypass this table in both registers. See $04B7.
+; The keyboard matrix check exercises every position on both models.
+; Compare the two full rows at trainer $0E00 and $0E80.
     .iskra "0123456789.-+/*"  ; 0200 numeric keys
     .iskra " ;1234567890-:.,/ " ; 020F punctuation and number row
     .byte expand_assign, expand_sign, expand_sin, expand_cos, expand_tan, expand_arc, expand_hip ; 0221
@@ -85,14 +88,14 @@ check_editor_flags:
 .done:
     RET                       ; 02DD ВВ
 
-; observed · Translate the byte in B4 through the keyboard page
+; Contract · Called from $0473 with ACC zero, B4 in $00–$96 and the raw contact in A5. Add the compact index, then share the return at $02E1. B4 is intact. The caller tests bit seven of the translated result.
 translate_b4_key:
-    ADD B4                    ; 02DE +В
+    ADD key_index             ; 02DE +В
 
-; observed · Translate input through a page table
+; Contract · Use ACC as a page-two offset, store the byte in A5 and return ACC zero. A set high bit selects an expansion through the $0400 directory. Compare trainer $0E6C, which returns the byte in ACC.
 key_lookup:
     TABLE                     ; 02DF ТАБ
-    ST A5                     ; 02E0 ↑А
+    ST key_character          ; 02E0 ↑А
     RET                       ; 02E1 ВВ
 
 ; observed · Store ACC at $EF before initializing BA and the tail pointers

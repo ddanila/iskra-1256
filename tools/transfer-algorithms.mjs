@@ -38,12 +38,12 @@ export const transferAlgorithms = {
   0x3692:
     "append pointer_0 high then low at pointer_3\nadvance pointer_3 by two\nstore the new pointer_3 in the word at pointer_2\nadvance pointer_2 past that word",
   0x375c:
-    "A6 ← $44 & 15\nwhile A6 ≠ 0\n  decrement A6\n  push low(pointer_3), high(pointer_3), $21 on the descending stack\npointer_2 ← pointer_6\ntest numeric mode and dispatch",
+    "A6 ← $44 & 15\nwhile A6 ≠ 0\n  decrement A6\n  push low(pointer_3), high(pointer_3), $21 on the descending stack\n  wrap at zero, writes outside installed memory have no effect\npointer_2 ← pointer_6\ntest numeric mode and dispatch",
   0x38ed:
     "pointer_3 ← big-endian word at pointer_7\npointer_0 ← word at pointer_3 − 2\nleave pointer_7 and the new pointer_3 in place\nif the block entry was skipped, even a self-reference is used",
 };
 
-export function checkTransfer(steps, i, ram, check) {
+export function checkTransfer(steps, i, ram, check, capacity = 65536) {
   const at = (n) => steps[i + n];
   const pc = at(0)[0],
     acc = at(0)[3] & 255;
@@ -52,7 +52,7 @@ export function checkTransfer(steps, i, ram, check) {
   const word = (a) => (ram[a] << 8) | ram[(a + 1) & 65535];
   const pointer = (n) => word(0x66 + n * 2);
   const stored = (n, addr, byte) =>
-    at(n).at(-5) === 1 && at(n).at(-4) === addr && at(n).at(-1) === byte;
+    at(n).at(-5) === (addr < capacity ? 1 : 3) && at(n).at(-4) === addr && at(n).at(-1) === byte;
   function find(target, start, span) {
     for (let n = start; n <= start + span && i + n < steps.length; n++)
       if (at(n)[0] === target) return n;

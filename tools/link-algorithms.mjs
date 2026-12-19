@@ -1,10 +1,58 @@
 const expressionTargets = [
   0x29, 0x0f, 0x60, 0x24, 0x2c, 0x3a, 0x5a, 0x64, 0x3a,
+  // The next seven offsets are also the beginning of check_builtin_call.
+  0x4a, 0x2e, 0x1a, 0x24, 0x4e, 0x20, 0x01,
 ];
 const declarationTargets = [
   0x1f, 0x3c, 0x43, 0x54, 0x59, 0x4f, 0x6f, 0x7b, 0x4f, 0x4f, 0x87, 0x92, 0x9c,
   0xbd, 0xc1, 0xda,
 ];
+// Entry, instruction count to DISPATCH, first slot, bias, tag bits at
+// $47 (null means no write), and the destination offsets. In class C the
+// first ten bytes are the reader itself. Digit 2 is intercepted at $3803.
+const operators = {
+  0x3571: [
+    1,
+    0x3574,
+    0,
+    null,
+    [
+      0x29, 0x29, 0x29, 0x95, 0xa2, 0x29, 0x29, 0x84, 0x9e, 0x99, 0x95, 0x95,
+      0x29, 0x95, 0x29, 0x8e,
+    ],
+  ],
+  0x35b0: [5, 0x35ba, 11, null, [0x98, 0x95, 0xbf, 0x95, 0x29]],
+  0x3784: [
+    3,
+    0x378a,
+    0,
+    0,
+    [
+      0x98, 0x98, 0x9b, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0xa2, 0xb3, 0xb9, 0x3f,
+      0xb3, 0x10, 0x30, 0x35,
+    ],
+  ],
+  0x37c2: [
+    4,
+    0x37ca,
+    0,
+    0x20,
+    [
+      0xd9, 0xe2, 0xe7, 0x3f, 0x3f, 0xf0, 0xf0, 0xf0, 0x3f, 0x3f, 0xf7, 0x3f,
+      0xb9, 0xf9, 0xb9, 0x31,
+    ],
+  ],
+  0x380e: [
+    5,
+    0x3818,
+    10,
+    0x10,
+    [
+      0xb4, 0x22, 0x10, 0x25, 0x47, 0xb4, 0x23, 0xf6, 0x30, 0x38, 0x2c, 0x1e,
+      0x1e, 0x32, 0x43, 0xaf,
+    ],
+  ],
+};
 
 // Check the in-range directory separately from reads past its end.
 // No static check is counted as a retired instruction or a table read.
@@ -36,8 +84,12 @@ export function checkLinkTables(rom) {
   expect(0xbde, [0x9c]);
   expect(0xa9c, [0x50, 0x52]);
   // $3504 can read bytes beyond the named slots if a record is damaged.
-  // Only $360D has an offset for every value of a four-bit selector.
+  // Only $360D has a dedicated offset for every four-bit value.
   expect(0x3502, [0x24, 0x47, 0x30, 0x35, ...expressionTargets]);
+  for (const [, base, , , offsets] of Object.values(operators)) {
+    expect(base - 2, [0x30, base >> 8]);
+    expect(base === 0x3818 ? base - 10 : base, offsets);
+  }
   expect(0x3600, [
     0x23,
     9,
@@ -60,6 +112,16 @@ export function checkLinkTables(rom) {
 }
 
 export const linkAlgorithms = {
+  0x3571:
+    "digit ← A4 from class two\njump to $3500 + ROM[$3574 + digit]\n$24 stops execution, $27 introduces a string\n$2E in buffer-dot returns to evaluation",
+  0x35b0:
+    "digit ← A4 from class three\nif 10 − digit needs no low borrow, resume at $3529\nelse jump to $3500 + ROM[$35BA + digit − 11]\n$3D enters the assignment route through $35BF",
+  0x3784:
+    "current_byte ← A4 from class A\njump to $3700 + ROM[$378A + A4]\n$AE and $AF read both bytes of the next DISPATCH",
+  0x37c2:
+    "current_byte ← A4 OR $20 for class B\njump to $3700 + ROM[$37CA + A4]\n$BF uses the BANK opcode at $37D9 as the offset",
+  0x380e:
+    "current_byte ← A4 OR $10 for class C except $C2\nindex ← byte(A4 − 10)\nslot ← $3800 + byte($18 + index)\njump to $3800 + ROM[slot]\nwhen A4 = 1, index $F7 reads ORI at $380F",
   0xa00:
     "page ← $0A if B9 = 0 else $0B\nreturn ROM[page × 256 + B8]\nthe caller advances B8 without carrying into the page",
   0xb6f:
@@ -81,7 +143,7 @@ export const linkAlgorithms = {
   0x33da:
     "if pending_real ≠ 0 return\npending_real ← control_flags AND $10\nif pending_real ≠ 0 return\nif (B2 AND $3F) ≥ precision_digits\n  report 0104 at $33F4\nelse return without conversion",
   0x3502:
-    "tag ← current_byte saved by $324A\nread offset at $3506 + tag\njump within page $35\nzero selects $3529, five and eight share $353A\nthere is no range check at the table",
+    "tag ← last reference byte AND $0F, saved at $324A\nslot ← $3506 + tag\nif tag ≥ 9 this reads inside check_builtin_call\njump to $3500 + ROM[slot] with ACC = 0\n$F reads $01 at $3515, so PAGE runs at $3501",
   0x3600:
     "digit ← A4\nif low(9 − digit) has no borrow\n  current_byte ← digit\n  control_flags ← RAM[pointer_2]\n  increment pointer_2 including page carry\njump to $3600 + ROM[$360F + digit]\n$88 consumes the control byte, $8F leaves it in place",
   0x36da:
@@ -139,6 +201,27 @@ export function checkLink(steps, i, ram, check) {
     return ok ? test + 1 : 0;
   }
   if (pc !== 0xb6f) check(acc(0) === 0);
+  if (operators[pc]) {
+    const [n, base, bias, mask, targets] = operators[pc];
+    const digit = ram[28],
+      index = digit - bias;
+    check(digit < 16);
+    if (pc === 0x35b0) {
+      check(!!(at(2)[3] & 256) === digit <= 10);
+      check(dest(2) === (digit <= 10 ? 0x3529 : 0x35b5));
+      if (digit <= 10) return;
+    }
+    if (pc === 0x380e) check(digit !== 2);
+    if (mask !== null) check(stored(mask ? 2 : 1, 0x47, digit | mask));
+    const offset = targets[pc === 0x35b0 ? index : digit];
+    check(
+      acc(n) === (index & 255) &&
+        at(n)[7] === base + index &&
+        dest(n) === (base & 0xff00) + offset &&
+        (at(n)[4] & 255) === 0,
+    );
+    return;
+  }
   switch (pc) {
     case 0xa00: {
       const upper = ram[41] !== 0;

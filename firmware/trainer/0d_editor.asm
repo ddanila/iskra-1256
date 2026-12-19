@@ -240,20 +240,26 @@ space_if_unformatted:
 
 ; Focus · Key map · Use the keyboard reader to interpret the primary table.
 .org $0E00
-; Contact offsets $00–$6B. Control codes and tagged tokens retain their raw values.
+; S1–S107 supply offsets $00–$6A. SHIFT or the latch adds $80.
+; Both rows use the keypad in positions 0–15. The number row puts
+; zero after nine, so pad-primary and pad-top read $0E00 and $0E1A.
+; The letter rows start at S45. A letter can also be a Latin code
+; in the first register. The row at $0EAC is not a case conversion.
 primary_key_map:
     .iskra7 "0123456789.-+/* " ; 0E00 contact characters
     .iskra7 ";1234567890-:.,/" ; 0E10 contact characters
 ; The first byte is the Ъ glyph on the CRT. The ASCII transcript
 ; uses underscore for $5F. Compare keys-hard and keys-row.
-    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0E20 contact codes
-    .byte $09, $11, $28, $29  ; 0E28 contact codes
+    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0E20 Ъ COMMENT D-RUN TRAN EDIT ERASE LIST TAPE
+    .byte $09, $11, $28, $29  ; 0E28 SUPPRES RECORD ( )
     .iskra7 "ЙЦУКЕНГШЩЗХФЫВАПРОЛДЖЭЧСМИТЬБЮЯ" ; 0E2C contact characters
-    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0E4B contact codes
-    .byte $0F, $0B, $D1, $D3, $FC, $E6, $E4, $E9 ; 0E53 contact codes
+    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0E4B EXEC TRACE RUN DEBUG LINE DELETE ENTER CHAR
+    .byte $0F, $0B, $D1, $D3, $FC, $E6, $E4, $E9 ; 0E53 DISPLAY RECALL UNTIL DO then language tokens
     .byte $F8, $F9, $EB, $DC, $FA, $EE, $EF, $ED ; 0E5B contact codes
-    .byte $E0, $D4, $E3, $DB, $FB, $E2, $DD, $D0 ; 0E63 contact codes
-    .byte $12                 ; 0E6B contact codes
+    .byte $E0, $D4, $E3, $DB, $FB, $E2, $DD, $D0 ; 0E63 PROGRAM END IF THEN CONTINUE FOR assignment STEP
+; 3.040.259 ТО appendix 1 prints the RESET code here. Drawing
+; 3.040.261 Э3 routes reset separately. No ordinary code in the model.
+    .byte $12                 ; 0E6B beyond the matrix
 
 ; Contract · At $0F4A ACC is the contact including the shift bit. Return ROM[$0E00 + ACC] in ACC. Neither RAM nor the cursor changes. $36 and $C7 give the same X, while $2C and $AC distinguish Й from J.
 read_keyboard_map:
@@ -270,21 +276,23 @@ initialize_editor_state:
     ST [console_mode]         ; 0E7A ↑Я
     ADDI $0F                  ; 0E7C +С
     JMP initialize_stack_page ; 0E7E БП
-; Contact offsets $00–$6B. Control codes and tagged tokens retain their raw values.
+; The same S numbers with the high bit set. S17 now gives plus.
+; The trainer fixes the command offsets in both registers, including
+; ENTER as text ($21). Compare the compact П7 table at $0200.
 alternate_key_map:
     .iskra7 "0123456789.-+/* " ; 0E80 contact characters
     .byte $2B, $E8, $D9, $23, $24, $D7, $D8, $27 ; 0E90 contact codes
     .byte $28, $29, $EA, $3D, $2A, $3E, $3C, $3F ; 0E98 contact codes
-    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0EA0 contact codes
-    .byte $09, $11, $28, $29  ; 0EA8 contact codes
+    .byte $5F, $EC, $04, $02, $01, $0A, $08, $10 ; 0EA0 Ъ COMMENT D-RUN TRAN EDIT ERASE LIST TAPE
+    .byte $09, $11, $28, $29  ; 0EA8 SUPPRES RECORD ( )
     .iskra7 "JCUKENG[]ZHFYWAPROLDV" ; 0EAC contact characters
     .byte $D5, $D6            ; 0EC1 contact codes
     .iskra7 "SMITXB@Q"        ; 0EC3 contact characters
-    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0ECB contact codes
-    .byte $0F, $0B, $D1, $D3, $D2, $E7, $E5, $E9 ; 0ED3 contact codes
+    .byte $05, $06, $03, $07, $0E, $0C, $21, $0D ; 0ECB EXEC TRACE RUN DEBUG LINE DELETE ENTER CHAR
+    .byte $0F, $0B, $D1, $D3, $D2, $E7, $E5, $E9 ; 0ED3 DISPLAY RECALL UNTIL DO then language tokens
     .byte $F7, $F0, $F2, $F1, $F3, $F4, $F5, $F6 ; 0EDB contact codes
-    .byte $E1, $D4, $E3, $DB, $DA, $E2, $DD, $D0 ; 0EE3 contact codes
-    .byte $12                 ; 0EEB contact codes
+    .byte $E1, $D4, $E3, $DB, $DA, $E2, $DD, $D0 ; 0EE3 BEGIN END IF THEN ELSE FOR assignment STEP
+    .byte $12                 ; 0EEB beyond the shifted matrix
 
 ; Entry · ACC supplies the page of pointer zero. The first store clears ACC, so subtracting one supplies $FF. Initialize pointer one to $0080 and three to $0E01. Return with ACC zero. On entry from $0E7E the stack begins at $0FFF.
 initialize_stack_page:
@@ -364,10 +372,10 @@ select_console_token_10:
     CALL select_diagnostic_token ; 0F21 ПВ
     JMP resume_console_poll   ; 0F23 БП
 
-; observed · Taken branch at 0F11 calls 0C00
+; Contract · Poll success at $0F11 gives a raw contact. Hold it in BF while handling display state. In normal entry $0F49 reads it back and $0F4C replaces it with the translated byte. Output may overwrite the other raw copy in B1. Text reaches $50 or the state error. A command bypasses $50 and dispatches through $0F65.
 key_ready:
     CALL read_keyboard        ; 0F25 ПВ
-    ST BF                     ; 0F27 ↑В
+    ST raw_contact            ; 0F27 ↑В
     ADD [key_state]           ; 0F28 +Я
     SUBK 1                    ; 0F2A −К
     BNW1 .check_console_mode  ; 0F2B УП0
@@ -391,12 +399,13 @@ key_ready:
     ADD [console_mode]        ; 0F44 +Я
     SUBK 1                    ; 0F46 −К
     BW1 report_poll_status    ; 0F47 УП1
-    ADD BF                    ; 0F49 +В
+    ADD raw_contact           ; 0F49 +В
     CALL read_keyboard_map    ; 0F4A ПВ
-    ST BF                     ; 0F4C ↑В
-    ADDI $1F                  ; 0F4D +С
-    SUB BF                    ; 0F4F −В
-    BW2 compare_0b_with_bf    ; 0F50 УП2
+    ST translated_key         ; 0F4C ↑В
+    ADDI last_console_control ; 0F4D +С
+    SUB translated_key        ; 0F4F −В
+; No full borrow means code <= $1F. ENTER ($21) goes to text.
+    BW2 route_console_command ; 0F50 УП2
     ADD [interpreter_state]   ; 0F52 +Я
     DISPATCH $0F              ; 0F54 ПК
     .byte lo(test_pointer_flag) ; 0F56 dispatch offset
@@ -410,22 +419,24 @@ test_pointer_flag:
     SUBK 1                    ; 0F5D −К
     BW1 report_poll_error     ; 0F5E УП1
 
+; Contract · Save the translated byte in $50. State three accepts typed input without testing $5E. States zero and one first require a clear pointer flag. Resume the state dispatcher with ACC zero.
 save_key_code:
-    ADD BF                    ; 0F60 +В
+    ADD translated_key        ; 0F60 +В
     ST [key_code]             ; 0F61 ↑Я
     JMP route_keyboard_state  ; 0F63 БП
 
-compare_0b_with_bf:
-    ADDI $0B                  ; 0F65 +С
-    SUB BF                    ; 0F67 −В
+; Entry · Compare the command with RECALL. W2 set selects the first table with BF unchanged. DELETE through RECORD go to $1009, which subtracts twelve. The matrix contains neither command zero nor any command above $11. The two bytes $12 outside the matrix have no ordinary witness.
+route_console_command:
+    ADDI recall_command       ; 0F65 +С
+    SUB translated_key        ; 0F67 −В
     BW2 .dispatch_key         ; 0F68 УП2
     DISPATCH $10              ; 0F6A ПК
     .byte lo(dispatch_key_offset) ; 0F6C dispatch offset
 
 .dispatch_key:
-    ADD BF                    ; 0F6D +В
+    ADD translated_key        ; 0F6D +В
     DISPATCH $0F              ; 0F6E ПК
-    .byte $38                 ; 0F70 unclassified
+    .byte $38                 ; 0F70 slot zero · no contact maps to zero
     .byte lo(select_next_console_token) ; 0F71 dispatch offset from $0F6E
     .byte lo(select_console_token_pair) ; 0F72 dispatch offset from $0F6E
     .byte lo(require_second_state) ; 0F73 dispatch offset from $0F6E

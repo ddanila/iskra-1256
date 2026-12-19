@@ -51,6 +51,49 @@ static int museum_keys(iskra_keyboard *k, const uint8_t *rom) {
   return 0;
 }
 
+/* 3.040.259 ТО appendix 1 supplies the S numbers for the API.
+ * The matrix in 3.040.261 Э3 stops at S107. Exercise the special
+ * lines while a character read is pending, including latched SHIFT. */
+static int check_matrix(void) {
+  iskra_keyboard k = {0};
+  if (iskra_keyboard_command(&k, 0, 1).status != 2)
+    return 1;
+  for (unsigned sw = 1; sw <= 107; ++sw) {
+    unsigned code = sw - 1;
+    if (read_key(&k, sw) != code ||
+        !iskra_contact(&k, ISKRA_SHIFT, true) ||
+        read_key(&k, sw) != (code | 0x80) ||
+        !iskra_contact(&k, ISKRA_SHIFT, false) ||
+        !iskra_contact(&k, ISKRA_LOCK, true) ||
+        !iskra_contact(&k, ISKRA_LOCK, false) ||
+        read_key(&k, sw) != (code | 0x80) ||
+        !iskra_contact(&k, ISKRA_SHIFT, true) ||
+        !iskra_contact(&k, ISKRA_SHIFT, false) ||
+        read_key(&k, sw) != code) {
+      fprintf(stderr, "incorrect keyboard register at S%u\n", sw);
+      return 1;
+    }
+  }
+  for (unsigned sw = ISKRA_RESET; sw <= ISKRA_LAT; ++sw) {
+    if (iskra_keyboard_command(&k, 0xd, 0).status != 1)
+      return 1;
+    for (int down = 1; down >= 0; --down) {
+      if (!iskra_contact(&k, sw, down) ||
+          iskra_reset_pressed(&k) != (down && sw == ISKRA_RESET))
+        return 1;
+      iskra_reply lang = iskra_keyboard_command(&k, 0xf, 0);
+      iskra_reply key = iskra_keyboard_command(&k, 4, 0);
+      if (lang.status != 2 || lang.valid_mask != 0x80 ||
+          lang.data != (down && sw == ISKRA_LAT ? 0x80 : 0) ||
+          key.status != 1 || key.valid_mask != 0) {
+        fprintf(stderr, "special contact S%u changed pending read\n", sw);
+        return 1;
+      }
+    }
+  }
+  return 0;
+}
+
 int main(void) {
   iskra_keyboard k = {0};
   uint8_t rom[32768];
@@ -76,5 +119,5 @@ int main(void) {
            rom[base + keys[12]], rom[base + keys[3]]);
     ++count;
   }
-  return count ? museum_keys(&k, rom) : 1;
+  return !count || check_matrix() || museum_keys(&k, rom);
 }

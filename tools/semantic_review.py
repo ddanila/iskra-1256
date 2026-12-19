@@ -49,6 +49,10 @@ def check_boundaries(image, result):
         if starts.pop(str(int(address, 16)), None) != width:
             raise ValueError(f"changed audit instruction at {address}")
     if image == "trainer":
+        # A cold, bounded computed GO TO reaches the operand of the CALL
+        # at $3500 as PAGE. The three-step loop never completes a session.
+        if starts.pop(str(0x3501), None) != 1:
+            raise ValueError("missing bounded PAGE entry at 3501")
         for pc, width in recovered_starts().items():
             if starts.pop(str(pc), None) != width:
                 raise ValueError(f"recovered trainer instruction changed at {pc:04X}")

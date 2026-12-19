@@ -67,7 +67,7 @@ a rarely visited instruction deep inside a handler.
 ## Follow the message calls
 
 Open [the ЛИСТ path](p7/1a_prompts_math.asm#L36) and
-[the shared message builders](p7/03_editor.asm#L517). A label names what
+[the shared message builders](p7/03_editor.asm#L521). A label names what
 the caller needs. The first instruction alone cannot tell you the length.
 
 |Caller|Length entry|A4|Offset entry|B4|Text starts at|

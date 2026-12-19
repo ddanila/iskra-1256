@@ -5672,5 +5672,519 @@
       " A=2.00000",
       "!0017 STOP"
     ]
+  },
+  "pad-primary": {
+    "group": "The two keyboard registers",
+    "title": "Unshifted arithmetic keys",
+    "source": "BEGIN\nВЫВОД('0123456789.-+/* @Ъ()')\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "0123456789.-+/* @_()",
+      "!0017 STOP"
+    ]
+  },
+  "pad-same": {
+    "group": "The two keyboard registers",
+    "title": "Shift the arithmetic keys",
+    "source": "BEGIN\nВЫВОД('0123456789.-+/* @Ъ()')\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "00": "80",
+      "01": "81",
+      "02": "82",
+      "03": "83",
+      "04": "84",
+      "05": "85",
+      "06": "86",
+      "07": "87",
+      "08": "88",
+      "09": "89",
+      "0a": "8a",
+      "0b": "8b",
+      "0c": "8c",
+      "0d": "8d",
+      "0e": "8e",
+      "0f": "8f",
+      "20": "a0",
+      "2a": "aa",
+      "2b": "ab",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4"
+    },
+    "output": [
+      "0123456789.-+/* @_()",
+      "!0017 STOP"
+    ]
+  },
+  "pad-top": {
+    "group": "The two keyboard registers",
+    "title": "Use the number row instead",
+    "source": "BEGIN\nВЫВОД('0123456789.-+/* @Ъ()')\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "00": "1a",
+      "01": "11",
+      "02": "12",
+      "03": "13",
+      "04": "14",
+      "05": "15",
+      "06": "16",
+      "07": "17",
+      "08": "18",
+      "09": "19",
+      "0a": "1d",
+      "0b": "1b",
+      "0d": "1f"
+    },
+    "output": [
+      "0123456789.-+/* @_()",
+      "!0017 STOP"
+    ]
+  },
+  "pad-ops": {
+    "group": "The two keyboard registers",
+    "title": "Use the shifted number row for symbols",
+    "source": "BEGIN\nВЫВОД('0123456789.-+/* @Ъ()')\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "0c": "90",
+      "0e": "9c",
+      "2a": "98",
+      "2b": "99"
+    },
+    "output": [
+      "0123456789.-+/* @_()",
+      "!0017 STOP"
+    ]
+  },
+  "pad-digits": {
+    "group": "The two keyboard registers",
+    "title": "Arithmetic after shifted D-RUN",
+    "source": "BEGIN\nREAL A;\nA:=(20+3)*4/5-6.7;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "substitute": {
+      "00": "80",
+      "02": "82",
+      "03": "83",
+      "04": "84",
+      "05": "85",
+      "06": "86",
+      "07": "87",
+      "0a": "8a",
+      "0b": "8b",
+      "0c": "8c",
+      "0d": "8d",
+      "0e": "8e",
+      "0f": "8f",
+      "22": "a2",
+      "2a": "aa",
+      "2b": "ab",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4",
+      "69": "e9"
+    },
+    "output": [
+      "!0004 D-RUN",
+      "",
+      " A=11.7000000000",
+      "!0017 STOP"
+    ]
+  },
+  "pad-loop": {
+    "group": "The two keyboard registers",
+    "title": "FOR through DO with shifted contacts",
+    "source": "BEGIN\nINTEGER I;REAL A;\nA:=0;FOR I:=1 STEP 1 UNTIL 3 DO A:=A+I;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "00": "80",
+      "01": "81",
+      "03": "83",
+      "0c": "8c",
+      "0f": "8f",
+      "2b": "ab",
+      "51": "d1",
+      "53": "d3",
+      "55": "d5",
+      "56": "d6",
+      "64": "e4",
+      "68": "e8",
+      "69": "e9",
+      "6a": "ea"
+    },
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pad-ift": {
+    "group": "The two keyboard registers",
+    "title": "IF and THEN in the other register",
+    "source": "BEGIN\nREAL A;\nA:=1;IF A<2 THEN A:=7;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "01": "81",
+      "02": "82",
+      "07": "87",
+      "0f": "8f",
+      "2b": "ab",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4",
+      "65": "e5",
+      "66": "e6",
+      "69": "e9"
+    },
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pad-jump": {
+    "group": "The two keyboard registers",
+    "title": "GO TO and END in the other register",
+    "source": "PROGRAM\nA=2.\nGO TO3\nA=0.\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "substitute": {
+      "00": "80",
+      "01": "81",
+      "02": "82",
+      "03": "83",
+      "04": "84",
+      "06": "86",
+      "07": "87",
+      "0a": "8a",
+      "2b": "ab",
+      "51": "d1",
+      "53": "d3",
+      "5a": "da",
+      "64": "e4"
+    },
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "pad-rec": {
+    "group": "The two keyboard registers",
+    "title": "Recall a program using shifted keys",
+    "source": "BEGIN\nEND",
+    "keys": "<DISPLAY><EDIT><RECALL>",
+    "substitute": {
+      "24": "a4",
+      "51": "d1",
+      "53": "d3",
+      "54": "d4",
+      "64": "e4"
+    },
+    "output": [
+      "!0017 STOP",
+      "",
+      "!0001 EDIT",
+      "",
+      "!0014 RECALL"
+    ]
+  },
+  "pad-commands": {
+    "group": "The two keyboard registers",
+    "title": "Compare EXEC, TRACE, RUN and DEBUG",
+    "source": "BEGIN\nEND",
+    "keys": "<EXEC><TRACE><RUN><DEBUG><DISPLAY>",
+    "substitute": {
+      "4b": "cb",
+      "4c": "cc",
+      "4d": "cd",
+      "4e": "ce",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4"
+    },
+    "output": [
+      "!0005 EXEC",
+      "",
+      "!0006 TRACE",
+      "",
+      "!0003 RUN",
+      "",
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "pad-prune": {
+    "group": "The two keyboard registers",
+    "title": "Try to delete outside EDIT",
+    "source": "BEGIN\nEND",
+    "keys": "<DELETE><ERASE>",
+    "substitute": {
+      "25": "a5",
+      "50": "d0",
+      "51": "d1",
+      "64": "e4"
+    },
+    "output": [
+      "!0026 ERROR  ",
+      "",
+      "!0030 ERROR"
+    ]
+  },
+  "pad-line": {
+    "group": "The two keyboard registers",
+    "title": "Run by line",
+    "source": "BEGIN\nEND",
+    "keys": "<LINE>",
+    "substitute": {
+      "4f": "cf",
+      "51": "d1",
+      "64": "e4"
+    },
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "pad-char": {
+    "group": "The two keyboard registers",
+    "title": "Run by character",
+    "source": "BEGIN\nEND",
+    "keys": "<CHAR>",
+    "substitute": {
+      "51": "d1",
+      "52": "d2",
+      "64": "e4"
+    },
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "pad-trans": {
+    "group": "The two keyboard registers",
+    "title": "Translate the short block again",
+    "source": "BEGIN\nEND",
+    "keys": "<TRAN>",
+    "substitute": {
+      "23": "a3",
+      "51": "d1",
+      "64": "e4"
+    },
+    "output": [
+      "!0002 TRAN"
+    ]
+  },
+  "pad-tape": {
+    "group": "The two keyboard registers",
+    "title": "Select TAPE, then RECORD",
+    "source": "BEGIN\nEND",
+    "keys": "<TAPE><RECORD>",
+    "substitute": {
+      "27": "a7",
+      "29": "a9",
+      "51": "d1",
+      "64": "e4"
+    },
+    "disconnected": true,
+    "output": [
+      "!0021 RECORD",
+      "",
+      "!0143 ERROR"
+    ],
+    "cursorOutput": [
+      "",
+      {
+        "clear": true
+      },
+      "\r\n!0020 TAPE\r\n\r\n!0143 ERROR  \r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0021 RECORD\r\n\r\n!0143 ERROR  \r\n"
+    ]
+  },
+  "pad-echo": {
+    "group": "The two keyboard registers",
+    "title": "Echo through the printer, then cancel",
+    "source": "BEGIN\nEND",
+    "keys": "<LIST><SUPPRES><DISPLAY>",
+    "substitute": {
+      "26": "a6",
+      "28": "a8",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4"
+    },
+    "daro": {
+      "resetPolls": 2,
+      "bytePolls": 2,
+      "paperOut": false
+    },
+    "paper": "\r\n!0010 LIST\r\n\r\n!0011 SUPPRES\r\n",
+    "output": [
+      "!0010 LIST",
+      "",
+      "!0011 SUPPRES",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "pad-comment": {
+    "group": "The two keyboard registers",
+    "title": "Compare the two COMMENT contacts",
+    "source": "BEGIN\nREAL A;\nCOMMENT ЙУ;A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DEBUG><DISPLAY>",
+    "substitute": {
+      "01": "81",
+      "0f": "8f",
+      "21": "a1",
+      "2b": "ab",
+      "4e": "ce",
+      "51": "d1",
+      "53": "d3",
+      "64": "e4",
+      "69": "e9"
+    },
+    "output": [
+      "!0007 DEBUG",
+      "'BEGIN'",
+      "'REAL' A;",
+      "'COMMENT' ЙУ;A:=1;",
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "scan-zero": {
+    "group": "Expression readers in the workspace",
+    "title": "Follow a link to tag $40",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL W;SWITCH S:=L;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;L:Z:=4;W:=7;P(F);ВЫВОД(Z,W) END;\n        ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " Z=4.00000 W=7.00000",
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "scan-percent": {
+    "group": "Expression readers in the workspace",
+    "title": "Reach action five through a pointer",
+    "source": "PROGRAM\n                                                                I=1\nGO TO(2,3),I\n2I=I+1\n3I=3\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "scan-debug": {
+    "group": "Expression readers in the workspace",
+    "title": "Trace action five in DEBUG",
+    "source": "PROGRAM\n                                                                I=1\nGO TO(2,3),I\n2I=I+1\n3I=3\nSTOP\nEND",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n!0007 DEBUG\r\n PROGRAM \r\n                                                                \nI=1\r\n GO TO %\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ]
+  },
+  "letter-i": {
+    "group": "Tags in the input buffer",
+    "title": "Use I as digit 9",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2I=I\n3A=+I\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "letter-l": {
+    "group": "Tags in the input buffer",
+    "title": "Use L as digit 12",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2L=I\n3A=+L\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "letter-s": {
+    "group": "Tags in the input buffer",
+    "title": "Use S as digit 3",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2S=I\n3A=+S\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "buffer-dot": {
+    "group": "Tags in the input buffer",
+    "title": "End the assignment in a decimal point",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2A=I\n3A=1.\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "buffer-nine": {
+    "group": "Tags in the input buffer",
+    "title": "Change the point to nine",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2A=I\n3A=19\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "buffer-six": {
+    "group": "Tags in the input buffer",
+    "title": "Reach action six after L",
+    "source": "PROGRAM\n                                                                I=1\nGO TO(2,3),I\n2STOP\n   3L=+L\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "buffer-n": {
+    "group": "Tags in the input buffer",
+    "title": "Move the assignment to N",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2N=I\n3N=+N\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "buffer-p": {
+    "group": "Tags in the input buffer",
+    "title": "Follow P through slot zero",
+    "source": "PROGRAM\n                                                               I=3\nGO TO(3,3,3),I\n2I=I\n3P=+P\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "scan-arity": {
+    "group": "Expression readers in the workspace",
+    "title": "Test the count on a displaced reference",
+    "source": "PROGRAM\nDIMENSION X(2)\n                                   I=1\nGO TO(2,3),I\n2A=2.\n3A=3.\nWRITE(7,4)A\n4FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0062 ERROR  I",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "scan-reverse": {
+    "group": "Expression readers in the workspace",
+    "title": "Exchange the two targets before the count test",
+    "source": "PROGRAM\nDIMENSION X(2)\n                                   I=1\nGO TO(3,2),I\n2A=2.\n3A=3.\nWRITE(7,4)A\n4FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0062 ERROR  I",
+      "",
+      "!0003 RUN"
+    ]
   }
 }

@@ -313,7 +313,7 @@ dispatch_low_five_bits:
     .byte lo(reset_workspace_flags) ; 2438 dispatch offset
     .byte lo(save_grammar_alternative) ; 2439 dispatch offset
     .byte lo(restore_grammar_alternative) ; 243A dispatch offset
-    .byte lo(copy_pointer_with_9b) ; 243B dispatch offset
+    .byte lo(save_translation_cursors) ; 243B dispatch offset
     .byte lo(set_workspace_switch) ; 243C dispatch offset
     .byte lo(save_expression_class) ; 243D dispatch offset
     .byte lo(restore_expression_class) ; 243E dispatch offset
@@ -399,7 +399,10 @@ restore_grammar_alternative:
     SUBK.ST 1                 ; 249A −К↑
     JMP dispatch_workspace_action ; 249B БП
 
-copy_pointer_with_9b:
+; In letter-l the saved pairs are 05 05 and 01 2C. A displaced
+; execution cursor later starts at $007B, so $3202 reads 05 01.
+; Contract · From action $243B copy the translated position (9) to pointer eleven and the input position (2) to ten. Set $64 to one and resume the workspace actions. The copy helper uses A0 and A1. Page zero on return.
+save_translation_cursors:
     ADDI (9 << 4) | 11        ; 249D +С
     CALL copy_pointer         ; 249F ПВ
     ADDI (2 << 4) | 10        ; 24A1 +С

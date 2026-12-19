@@ -67,9 +67,10 @@ for (const [image, sessions] of Object.entries(runs)) {
         const expected = printer.display.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
         assert.deepEqual(lines, expected, run.id);
       } else if (example) {
-        // The display chip renders terminal byte $24 as a currency sign.
+        // The native transcript uses ASCII for $24 and $5F. The CRT
+        // renders the currency sign and the Cyrillic hard sign there.
         const expected = example.output.flatMap(line => line.split("\n"))
-          .map(line => line.replaceAll("$", "¤").trim()).filter(Boolean);
+          .map(line => line.replaceAll("$", "¤").replaceAll("_", "Ъ").trim()).filter(Boolean);
         assert.deepEqual(lines.slice(-expected.length), expected, run.id);
       } else if (emptyName) {
         // The text at the end of the walk is rotated by the spacing

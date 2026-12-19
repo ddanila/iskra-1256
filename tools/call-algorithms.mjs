@@ -55,12 +55,12 @@ export const callAlgorithms = {
   0x3bc1:
     "if $3A = 0 continue at $3BCF\nif actual_class ≠ 4 read the typed value\nelse undo the stack pop, set $33 to one and $3A to zero\n  keep pointer_4 on the formal and set up a call via $353A",
   0x3e8d:
-    "end ← ACC (7 or 15)\nsrc ← word at RAM[A2]\nfor each pair of precision digits\n  RAM[end] ← RAM[src]\n  advance src, carrying into its high byte\n  decrease end by one\nclear the remaining bytes of that group of eight in П10\nrestore the source page\nread the next byte as B2 (first group) or B3 (second)",
+    "end ← ACC (7 or 15)\nsrc ← word at RAM[A2]\nfor each pair of precision digits\n  RAM[end] ← RAM[src]\n  advance src, carrying into its high byte\n  a missing memory page returns zero\n  decrease end by one\nclear the remaining bytes of that group of eight in П10\nrestore the source page\nread the next byte as B2 (first group) or B3 (second)",
   0x3bee:
     "if incoming priority = 2\n  defer the assignment by putting the stack byte back\n  dispatch the next action at $395D\nelse restore the destination and flags\n  write the value and unpack the next flags",
 };
 
-export function checkCall(steps, i, ram, check) {
+export function checkCall(steps, i, ram, check, capacity = 65536) {
   const at = (n) => steps[i + n],
     dest = (n) => at(n)[1],
     before = (n) => at(n)[3] & 255;
@@ -276,17 +276,20 @@ export function checkCall(steps, i, ram, check) {
           stored(5, 25, start >> 8) &&
           stored(9, 26, start & 255),
       );
+      // The last installed byte and the first missing byte can occur
+      // in one number. In letter-i the operand starts at $0FFF.
+      const value = (address) => address < capacity ? ram[address] : 0;
       const read = (n, address) =>
-        at(n).at(-5) === 0 &&
+        at(n).at(-5) === (address < capacity ? 0 : 2) &&
         at(n).at(-4) === address &&
-        at(n).at(-1) === ram[address];
+        at(n).at(-1) === value(address);
       let n = 10;
       for (let k = 0; k < count; ++k) {
         const src = (start + k) & 65535;
         const carry = (src & 255) === 255;
         check(
           read(n + 2, src) &&
-            stored(n + 6, acc - k, ram[src]) &&
+            stored(n + 6, acc - k, value(src)) &&
             stored(n + 8, 26, (src + 1) & 255) &&
             dest(n + 9) === (carry ? 0x3eb7 : 0x3ea3),
         );
@@ -311,7 +314,7 @@ export function checkCall(steps, i, ram, check) {
       check(
         read(n, header) &&
           dest(n + 4) === (first ? 0x3eb4 : 0x3ebb) &&
-          stored(n + 6, first ? 34 : 35, ram[header]),
+          stored(n + 6, first ? 34 : 35, value(header)),
       );
       break;
     }

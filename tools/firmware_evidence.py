@@ -314,7 +314,7 @@ RAW_SITES = {
         "Short-lived numeric or I/O scratch, including static paths": "10A3 10A9 1706 1863 19C9 1FB7 1FE4",
         "Statement initialization and incomplete transfer paths": "2113 2119 211B 2234 2A8E",
         "Formatter storage without established field boundaries": "3491 3500 3503 3506",
-        "Media and operator workspace overlays": "3626 3633 3644 3696 36A2 36D3 36DE 36EB 3713 3870 3873 3894 38A2 38B6 38C3 38F3 3A23 3F5C 3F9E 3FD8 3FF2",
+        "Media and operator workspace overlays": "3626 3633 3644 3696 36A2 36D3 36DE 3713 3870 3873 3894 38A2 38B6 38C3 38F3 3A23 3F5C 3F9E 3FD8 3FF2",
     },
     "trainer": {
         "Console or translation state without a confirmed owner": "1160 133B",

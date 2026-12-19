@@ -212,10 +212,10 @@ reset_zone_offset:
     ST [workspace_offset]     ; 36E7 ↑Я
     RET                       ; 36E9 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-add_a5_into_operator_flag:
-    ADD A5                    ; 36EA +А · p7-91
-    ST [$10]                  ; 36EB ↑Я · p7-91
+; Contract · $04BF supplies $A6 or $35. Add A5 modulo 256 and save the operator number at $10. S92 gives one ($5B + $A6) or sixteen ($DB + $35). ST clears ACC before subtracting one. Return $FF with both carry flags clear to $04C1.
+save_keyboard_operator:
+    ADD contact_byte          ; 36EA +А · p7-91
+    ST [operator_number]      ; 36EB ↑Я · p7-91
     SUBK 1                    ; 36ED −К · p7-91
     RET                       ; 36EE ВВ · p7-91
     .byte $31, $09, $14, $95, $31, $13, $6A, $3B ; 36EF unclassified

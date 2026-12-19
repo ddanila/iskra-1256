@@ -18,8 +18,8 @@ restore_line_start:
 ; observed · Add $F4 to BF and use the result as dispatch index
 ; Contract · On entry ACC is zero. Subtract twelve from the translated key in BF modulo 256. Index zero selects DELETE, one and two derive a mode from BF, three selects DISPLAY. The last two observed slots share a state test.
 dispatch_key_offset:
-    ADD BF                    ; 1009 +В
-    ADDI $F4                  ; 100A +С
+    ADD translated_key        ; 1009 +В
+    ADDI $100 - delete_command ; 100A +С
     DISPATCH $10              ; 100C ПК
     .byte lo(check_edit_state) ; 100E dispatch offset from $100C
     .byte lo(decode_console_mode) ; 100F dispatch offset from $100C

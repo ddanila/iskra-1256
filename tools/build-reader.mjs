@@ -1,5 +1,9 @@
 import { checkDeviceTables } from "./printer-algorithms.mjs";
-import { checkLinkTables } from "./link-algorithms.mjs";
+import {
+  checkKeyboardTables,
+  compareContacts,
+} from "./keyboard-algorithms.mjs";
+import { checkLink, checkLinkTables } from "./link-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
 import { checkCallTables } from "./call-algorithms.mjs";
 // Build the instruction reader only after semantic replay and byte audit.
@@ -68,74 +72,173 @@ function sample(steps, start, end, path) {
   };
 }
 
-function recordings(data, rom, code, flags) {
+function recordings(data, rom, code, flags, audit) {
   const visits = {},
     samples = {},
     outcomes = {},
     counts = {},
+    prefixes = {},
+    traceSizes = new Map(audit.discoveries.map((r) => [r.id, r.ramKiB])),
     seen = new Set();
-  let total = 0;
+  let total = 0,
+    prefixSteps = 0,
+    keypad;
+  const equivalents = new Set(["pad-same", "pad-ops", "pad-top"]);
+  const letters = new Set();
   for (const [path, { file, sha256 }] of data.paths.entries()) {
     const bytes = readFileSync(root + file);
     requireThat(digest(bytes) === sha256, file + " checksum");
-    const { steps, image, session, guide, keys: contacts } = JSON.parse(gunzipSync(bytes));
+    const {
+      steps,
+      image,
+      session,
+      guide,
+      keys: contacts,
+    } = JSON.parse(gunzipSync(bytes));
     requireThat(
       data.image === image && data.paths[path].session === session,
       file,
     );
+    const meta = data.paths[path];
+    if (image === "trainer" && session === "pad-primary")
+      keypad = { steps, keys: contacts };
+    if (image === "trainer" && equivalents.delete(session)) {
+      requireThat(keypad, "Missing keypad reference");
+      compareContacts(
+        keypad,
+        { steps, keys: contacts },
+        meta.example.substitute,
+      );
+    }
+    if (image === "trainer" && session.startsWith("letter-")) {
+      const byte = session.at(-1).toUpperCase().charCodeAt(0);
+      const select = steps.find((row) => row[0] === 0x3504);
+      requireThat(
+        select?.[7] === 0x3506 + (byte & 15),
+        "Unexpected letter tag",
+      );
+      letters.add(byte & 15);
+    }
+    if (meta.prefix) {
+      // Re-execute every instruction. Keep these observed starts and table
+      // reads apart from completed runs, outcomes and CALL/RET examples.
+      const { reader, slot, target, step, end } = meta.prefix;
+      const selected = steps[step - 1];
+      // Only run multi-step predictions through the selected dispatch.
+      // Other calls may not have returned by the recording boundary.
+      const prediction = {
+        0x3504: [0x3502, 1],
+        0x3572: [0x3571, 1],
+        0x35b8: [0x35b0, 5],
+        0x3788: [0x3784, 3],
+        0x37c8: [0x37c2, 4],
+        0x3816: [0x380e, 5],
+      }[reader];
+      requireThat(
+        steps.length === end &&
+          selected[0] === reader &&
+          selected[1] === target &&
+          selected[7] === slot,
+        "Changed bounded dispatch",
+      );
+      replay(
+        steps,
+        code,
+        rom,
+        (i, ram, d) => {
+          const row = steps[i];
+          if (prediction && i === step - 1 - prediction[1]) {
+            requireThat(d.pc === prediction[0], "Changed bounded caller");
+            checkLink(steps, i, ram, (ok) =>
+              requireThat(ok, "Wrong selector in " + session),
+            );
+          }
+          function evidence(address, role) {
+            const uses = (prefixes[address] ??= []);
+            if (!uses.some((v) => v[0] === path && v[2] === role))
+              uses.push([path, i + 1, role]);
+          }
+          if (!audit.hits[d.pc]) evidence(d.pc, "instruction");
+          if (
+            (row[2] === 3 || row[2] === 4) &&
+            !audit.readers[row[7]]?.includes(d.pc)
+          ) {
+            evidence(row[7], "table");
+            evidence(d.pc, "reader");
+          }
+          if (d.pc === 0x3501)
+            requireThat(
+              ram[0x47] === 15 && row[1] === 0x3502 && row[4] >> 11 === 0,
+              "Invalid PAGE entry",
+            );
+        },
+        contacts,
+        4096,
+      );
+      prefixSteps += end;
+      continue;
+    }
     const slots = Array(16);
     const pending = new Set();
     total += steps.length;
-    const algorithm = checkAlgorithms(image, steps, counts);
+    const ramKiB = traceSizes.get(session);
+    const algorithm = checkAlgorithms(image, steps, counts, ramKiB);
     const tail = session === "entier-tail" && checkTailProducts(steps);
-    replay(steps, code, rom, (i, ram, d, writer) => {
-      const row = steps[i],
-        pc = d.pc;
-      if (image === "trainer" && pc === 0x100) {
-        slots.fill(null);
-        pending.clear();
-      }
-      visits[pc] ??= [path, i + 1];
-      if (flags[pc]) {
-        const bit = (row[3] >> (d.op === "W2" ? 9 : 8)) & 1;
-        const key = pc + "/" + writer + "/" + bit;
-        if (!outcomes[key]) {
-          requireThat(
-            flags[pc].some(([w, b]) => w === writer && bit === b),
-            file + " flag writer at " + hex(pc),
-          );
-          outcomes[key] = [path, i + 1];
+    replay(
+      steps,
+      code,
+      rom,
+      (i, ram, d, writer) => {
+        const row = steps[i],
+          pc = d.pc;
+        if (image === "trainer" && pc === 0x100) {
+          slots.fill(null);
+          pending.clear();
         }
-      }
-      algorithm(i, ram);
-      if (tail) tail(i, ram);
-      const frame = slots[row[5]];
-      if (
-        frame &&
-        (data.names[pc] || data.records[pc]) &&
-        !seen.has(pc) &&
-        !pending.has(pc)
-      ) {
-        frame.starts.push(i);
-        pending.add(pc);
-      }
-      if (row[2] === 1) {
-        // A wrap invalidates this slot. Never pair an overwritten return.
-        const old = slots[row[6]];
-        if (old) for (const j of old.starts) pending.delete(steps[j][0]);
-        slots[row[6]] = { resume: d.fall, starts: [] };
-      }
-      if (row[2] === 2) {
-        requireThat(frame?.resume === row[1], file + " return stack at " + i);
-        for (const j of frame.starts) {
-          const entry = steps[j][0];
-          pending.delete(entry);
-          seen.add(entry);
-          samples[entry] = sample(steps, j, i, path);
+        visits[pc] ??= [path, i + 1];
+        if (flags[pc]) {
+          const bit = (row[3] >> (d.op === "W2" ? 9 : 8)) & 1;
+          const key = pc + "/" + writer + "/" + bit;
+          if (!outcomes[key]) {
+            requireThat(
+              flags[pc].some(([w, b]) => w === writer && bit === b),
+              file + " flag writer at " + hex(pc),
+            );
+            outcomes[key] = [path, i + 1];
+          }
         }
-        slots[row[5]] = null;
-      }
-    }, contacts);
+        algorithm(i, ram);
+        if (tail) tail(i, ram);
+        const frame = slots[row[5]];
+        if (
+          frame &&
+          (data.names[pc] || data.records[pc]) &&
+          !seen.has(pc) &&
+          !pending.has(pc)
+        ) {
+          frame.starts.push(i);
+          pending.add(pc);
+        }
+        if (row[2] === 1) {
+          // A wrap invalidates this slot. Never pair an overwritten return.
+          const old = slots[row[6]];
+          if (old) for (const j of old.starts) pending.delete(steps[j][0]);
+          slots[row[6]] = { resume: d.fall, starts: [] };
+        }
+        if (row[2] === 2) {
+          requireThat(frame?.resume === row[1], file + " return stack at " + i);
+          for (const j of frame.starts) {
+            const entry = steps[j][0];
+            pending.delete(entry);
+            seen.add(entry);
+            samples[entry] = sample(steps, j, i, path);
+          }
+          slots[row[5]] = null;
+        }
+      },
+      contacts,
+      ramKiB === undefined ? undefined : ramKiB * 1024,
+    );
     // Prefer the display of the result over the first prompt or echoed key.
     for (const [i, title] of guide)
       if (
@@ -144,7 +247,17 @@ function recordings(data, rom, code, flags) {
       )
         visits[steps[i][0]] = [path, i + 1];
   }
-  return { visits, samples, outcomes, counts, total };
+  if (data.image === "trainer") {
+    requireThat(
+      !equivalents.size && letters.size === 16,
+      "Missing contact or letter control",
+    );
+    requireThat(
+      prefixes[0x3501]?.length && prefixes[0x3515]?.length,
+      "Missing overlap through the CALL operand",
+    );
+  }
+  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps };
 }
 
 // These observations come from the original catalog. The expanded audit
@@ -198,7 +311,8 @@ function build(image) {
   if (image === "trainer") checkEditorTables(rom);
   if (image === "trainer") checkCallTables(rom);
   if (image === "trainer") checkDebugTables(rom);
-  checkDeviceTables(image,rom);
+  checkDeviceTables(image, rom);
+  checkKeyboardTables(image, rom, audit);
   if (image === "trainer") checkLinkTables(rom);
   requireThat(
     data.research === audit.revision &&
@@ -283,20 +397,41 @@ function build(image) {
     if (["W1", "!W1", "W2"].includes(code[pc].op))
       requireThat(effects.flags[pc], "Unexplained branch " + hex(pc));
   }
-  for (const meta of read("build/firmware-audit/" + image + "/recordings.json")) {
+  for (const meta of read(
+    "build/firmware-audit/" + image + "/recordings.json",
+  )) {
     const run = audit.discoveries.find((r) => r.id === meta.session);
-    requireThat(
-      run && run.retired === meta.auditSteps,
-      "Missing audit recording",
-    );
+    if (meta.prefix) {
+      const stamp = audit.prefixes?.find((p) => p.name === meta.session);
+      requireThat(
+        !run &&
+          !audit.runs.includes(meta.session) &&
+          stamp &&
+          Object.entries(meta.prefix).every(([k, v]) => stamp[k] === v),
+        "Missing or mixed bounded recording",
+      );
+    } else {
+      requireThat(
+        run && run.retired === meta.auditSteps,
+        "Missing audit recording",
+      );
+    }
     data.paths = data.paths.filter((p) => p.session !== meta.session);
     data.paths.push(meta);
   }
-  const checked = recordings(data, rom, code, effects.flags);
+  const checked = recordings(data, rom, code, effects.flags, audit);
   const links = routes(image, code, checked, audit);
   const heads = {};
   for (const [name, run] of Object.entries(data.interpreter.runs))
-    for (const [step, reader, slot, value, use, meaning, operand] of run.descriptors)
+    for (const [
+      step,
+      reader,
+      slot,
+      value,
+      use,
+      meaning,
+      operand,
+    ] of run.descriptors)
       heads[slot] ??= { name, step, reader, value, use, meaning, operand };
   for (const pc of keys(heads)) {
     const target = heads[pc].operand?.[6];

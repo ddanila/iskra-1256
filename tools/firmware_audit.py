@@ -14,11 +14,13 @@ from pathlib import Path
 from . import (
     dictionary,
     firmware_words,
+    p7_keys,
     p7_printer,
     reading_cases,
     recovery,
     token_tail,
     trainer_cassette,
+    trainer_prefixes,
 )
 from .assembler import SIZE, audited_listing, isa
 from .completion import PROGRAMS, jumps, validate_message
@@ -313,6 +315,17 @@ def check_promotions(image, m):
         raise ValueError("lost quoted field dispatch")
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
+    if image == "trainer":
+        expected = {base + code for base in (0xE00, 0xE80) for code in range(107)}
+        actual = {slot for slot, sites in m.readers.items() if 0xE6C in sites}
+        if actual != expected:
+            raise ValueError(f"matrix contacts changed at {sorted(actual ^ expected)}")
+        for name, example in reading_cases.TRAINER.items():
+            for raw, replacement in example.get("substitute", {}).items():
+                if m.rom[0xE00 + int(raw, 16)] != m.rom[0xE00 + int(replacement, 16)]:
+                    raise ValueError(f"{name} changes the translated key")
+        if m.edges[0x35CE] != {0x35D0, 0x3553}:
+            raise ValueError("lost the selector-count mismatch in scan-arity")
 
 
 def audit(image, pool, discoveries):
@@ -376,22 +389,14 @@ def record_path(run):
     fresh, events = profile(run, trace)
     if not events or fresh != run:
         raise ValueError("changed audit recording")
-    rows, keys = [], []
-    with trace.open() as stream:
-        for line in stream:
-            if line.startswith("K "):
-                key = line[2:].strip()
-                keys.append([len(rows), key if key == "reset" else int(key)])
-            else:
-                rows.append(list(map(int, line.split())))
-    contacts = [k if k == "reset" else f"{k:02x}" for _, k in keys]
-    if len(rows) != run["retired"] or contacts != run["contacts"]:
-        raise ValueError("incomplete audit recording")
+    rows, keys = trainer_prefixes.read_trace(trace, run["retired"], run["contacts"])
     meta = pack(image, name, run["id"], rows, keys)
     if image == "trainer" and name in reading_cases.TRAINER:
         meta["example"] = reading_cases.TRAINER[name]
     if run["id"] in p7_printer.EXAMPLES:
         meta["example"] = p7_printer.EXAMPLES[run["id"]]
+    if run["id"] in p7_keys.EXAMPLES:
+        meta["example"] = p7_keys.example(run["id"])
     return dict(meta, auditSteps=len(rows))
 
 
@@ -428,8 +433,17 @@ def main():
             if not args.baseline:
                 cases = [string_rewind()] if image == "p7" else []
                 cases.extend(reading_cases.runs(image))
-                recovery.save(OUT / image / "recordings.json",
-                              [record_path(recorded[r["id"]]) for r in cases])
+                # Preserve input order even if long traces finish last.
+                recordings = list(pool.map(record_path, (recorded[r["id"]] for r in cases)))
+                if image == "trainer":
+                    extra = list(pool.map(trainer_prefixes.pack_prefix, trainer_prefixes.examples()))
+                    # Index the separate evidence in DAC without adding
+                    # sessions, hits, role bits or edges to the audit.
+                    result["prefixes"] = [
+                        dict(name=meta["name"], **meta["prefix"]) for meta in extra
+                    ]
+                    recordings.extend(extra)
+                recovery.save(OUT / image / "recordings.json", recordings)
             recovery.save(OUT / (image + ".json"), result)
 
 

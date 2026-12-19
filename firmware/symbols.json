@@ -198,7 +198,7 @@
     "02DF": [
       "key_lookup",
       "observed",
-      "Translate input through a page table"
+      "Translate the compact key position through the table at $0200"
     ],
     "02E2": [
       "save_status_and_load_tail",
@@ -243,7 +243,7 @@
     "044B": [
       "classify_editor_byte",
       "observed",
-      "Mask bit 7 of A5 and test the resulting character"
+      "Separate operator keys from the shared and shifted rows before looking up an editor character"
     ],
     "047A": [
       "consume_key_character",
@@ -1979,6 +1979,11 @@
       "write_tape_variables",
       "observed",
       "ВЫВОД А dispatch destination"
+    ],
+    "36EA": [
+      "save_keyboard_operator",
+      "observed",
+      "BANK at $04BE selects this addition. S92 through S106 supply operator numbers 1 through 30 across both registers."
     ],
     "36F7": [
       "restore_media_workspace",

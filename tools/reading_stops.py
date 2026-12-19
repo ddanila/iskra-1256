@@ -13,6 +13,8 @@ def ordered_stops(name, rows, mark, *, start=0):
         acc=None,
         read=None,
         write=None,
+        unmapped_read=None,
+        unmapped_write=None,
         slot=None,
         dispatch=None,
     ):
@@ -26,6 +28,10 @@ def ordered_stops(name, rows, mark, *, start=0):
             if read and (r[-5] != 0 or (r[-4], r[-1]) != read):
                 continue
             if write and (r[-5] != 1 or (r[-4], r[-1]) != write):
+                continue
+            if unmapped_read and (r[-5] != 2 or (r[-4], r[-1]) != unmapped_read):
+                continue
+            if unmapped_write and (r[-5] != 3 or (r[-4], r[-1]) != unmapped_write):
                 continue
             if slot and (r[2] != 4 or tuple(r[7:9]) != slot):
                 continue

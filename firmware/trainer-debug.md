@@ -16,7 +16,7 @@ zero. A record in the program can put the low byte first.
 The [007-30 manual](https://djvu.online/file/7erjlkQ0PFdIe), §6.2.10
 and appendix 1, describes the register selection and the execution 3
 keyboard. The [input encoder](../tools/trainer.py) keeps the shift bit
-in the contact. [read_keyboard_map](trainer/0d_editor.asm#L260) indexes
+in the contact. [read_keyboard_map](trainer/0d_editor.asm#L266) indexes
 page $0E with the whole byte. The results below come from the ROM and the
 recordings.
 
@@ -41,9 +41,9 @@ In **keys-single** Й and J use the same physical key with different
 shift bits. The two values go to $00E7 and $00EB. Reading Й gives 1.
 The difference survives both translation and execution.
 
-The [П7 row at $022C](p7/02_keyboard.asm#L14) and the [trainer row at
-$0E2C](trainer/0d_editor.asm#L251) have the same ordering. Compare
-[П7 key_lookup](p7/02_keyboard.asm#L93) with П10 $0E6C. П7 stores
+The [П7 row at $022C](p7/02_keyboard.asm#L17) and the [trainer row at
+$0E2C](trainer/0d_editor.asm#L255) have the same ordering. Compare
+[П7 key_lookup](p7/02_keyboard.asm#L96) with П10 $0E6C. П7 stores
 $EA and $F5 directly for Й and У. The trainer uses seven-bit codes.
 On output [П10 $0C2B](trainer/0c_console.asm#L69) subtracts B0 from
 $5F. A borrow causes the addition of $80 before command 9 to device 5.
@@ -61,7 +61,7 @@ not put $5F in either range.
 
 Compare **length-name-x** and **length-digit** at **Sixteenth
 character**. Both counter values change from $0F to $10. Only the
-low digit carries. [count_name_character](trainer/23_workspace.asm#L475)
+low digit carries. [count_name_character](trainer/23_workspace.asm#L478)
 tests W1, so changing a byte-overflow test would miss this limit.
 
 The starting point is the [name rule](trainer/1d_selectors.asm#L335).
@@ -79,7 +79,7 @@ The [statement-number rule](trainer/1d_selectors.asm#L387) starts with
 
 Read **Grammar address** in each recording. The subtraction of the
 grammar base $1600 converts a ROM address to the two-byte position.
-[П9 $26A6](trainer/23_workspace.asm#L885) calls $213F, which switches
+[П9 $26A6](trainer/23_workspace.asm#L888) calls $213F, which switches
 banks. [П10 $0D7B](trainer/0d_editor.asm#L125) takes the low byte for
 BA and saves the high byte in editor_control. The diagnostic prints
 this offset in octal. A change to the shared counter affects all these
@@ -138,10 +138,10 @@ Type `A:=B:=` in **types-mixed**, then reverse the destinations in
 action $0D at $1979](trainer/17_algol_tables.asm#L463). Execution has
 not started.
 
-[save_expression_class](trainer/23_workspace.asm#L465) pushes the class
+[save_expression_class](trainer/23_workspace.asm#L468) pushes the class
 at $3C and then the marker at $3B. It clears the marker for the next
 destination. A Boolean name gives $20 at $3C. In that case $2DEA sets
-the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L423)
+the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L426)
 both paths consume two stack bytes.
 
 | Input | Current marker and class | Saved marker and class | Decision |
@@ -177,7 +177,7 @@ COMMENT A;A:=1;
 END
 ```
 
-[read_comment_end](trainer/32_expressions.asm#L1160) receives pointer
+[read_comment_end](trainer/32_expressions.asm#L1178) receives pointer
 two just after $8E. The records in this example are laid out as follows.
 
 | Address | Bytes | Read as |

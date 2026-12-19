@@ -1,4 +1,5 @@
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
+import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
 import { callAlgorithms, checkCall } from "./call-algorithms.mjs";
@@ -16,6 +17,18 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x44b,
+    0x0f49,
+    "Turn a contact into a program byte",
+    "П7 strips bit seven and packs the shifted characters after the shared controls. The trainer keeps that bit in the ROM index and tests the resulting byte for a command.",
+  ],
+  [
+    0x2df,
+    0x0e6c,
+    "Read a key from ROM",
+    "П7 stores the answer in A5. The trainer returns it in ACC and overwrites BF at $0F4C. Compare S17 in both registers.",
+  ],
   [
     0x1308,
     0x000f,
@@ -167,6 +180,7 @@ const algorithms = {
     ...p7DigitAlgorithms,
     ...p7Capacity,
     ...standardPrinter,
+    ...standardKeys,
     0x1f75:
       "OUT ← $0F via exchange with ACC initially zero\nissue device command $0B\nA0 ← reply\nif !W1 report missing device\nif low(A0) is neither 1 nor 2 report device failure\nB4 ← 0 and advance input mode",
     0x3288:
@@ -202,6 +216,7 @@ const algorithms = {
     ...debugAlgorithms,
     ...linkAlgorithms,
     ...trainerPrinter,
+    ...trainerKeys,
     ...declarationAlgorithms,
     0x3f91:
       "if control_flags & $10 or pending_real = 0 return\npending_real ← 0\nif language_mode = 0 enter $0878 (ALGOL, two increments)\nelse enter $0879 (FORTRAN, one increment)\nboth calls switch from П9 to П10",
@@ -323,7 +338,7 @@ export function checkTailProducts(steps) {
   };
 }
 
-export function checkAlgorithms(image, steps, counts) {
+export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
   const p7 = image === "p7";
   return (i, ram) => {
     const row = steps[i],
@@ -357,14 +372,15 @@ export function checkAlgorithms(image, steps, counts) {
         dest(1) ===
           (row[4] & 512 ? (p7 ? 0x1680 : 0x3d3) : p7 ? 0x167e : 0x3d1),
       );
-    if ((p7 ? p7Capacity : trainerCapacity)[pc]) checkCapacity(p7, steps, i, ram, check);
-    if (!p7 && callAlgorithms[pc]) checkCall(steps, i, ram, check);
+    if ((p7 ? p7Capacity : trainerCapacity)[pc]) checkCapacity(p7, steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && callAlgorithms[pc]) checkCall(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && debugAlgorithms[pc]) checkDebug(steps, i, ram, check);
     if ((p7 ? standardPrinter : trainerPrinter)[pc]) checkDevice(p7, steps, i, ram, check);
+    if ((p7 ? standardKeys : trainerKeys)[pc]) checkKeys(p7, steps, i, ram, check);
     if (!p7 && linkAlgorithms[pc]) checkLink(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
-    if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check);
+    if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);
     if ((p7 ? p7DigitAlgorithms : trainerAlgorithms)[pc])
       checkArgumentOrDigits(image, steps, i, ram, check);
     if (p7) {

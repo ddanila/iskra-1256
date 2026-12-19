@@ -316,44 +316,47 @@ next_key_expansion_char:
     ADDK.ST 1                 ; 0448 +К↑
     JMP consume_next_key_character ; 0449 БП
 
-; observed · Mask bit 7 of A5 and test the resulting character
+; Contract · From $04CF or $0C19 with ACC zero, keep a character count of one and strip bit seven of the raw contact into A0. The keypad, command row and S107 need no shift test. For a table key set B4 and replace A5. Return the first character after consuming one count or start an expansion. S92–S106 start an operator transfer instead of returning a character.
 classify_editor_byte:
     ADDK 1                    ; 044B +К
-    ST B5                     ; 044C ↑В
-    ADD A5                    ; 044D +А
+    ST chars_left             ; 044C ↑В
+    ADD contact_byte          ; 044D +А
     ANDI magnitude_mask       ; 044E ∧
-    ST A0                     ; 0450 ↑А
-    ADD.H A0                  ; 0451 +СА
+    ST key_position           ; 0450 ↑А
+    ADD.H key_position        ; 0451 +СА
     ANDI low_nibble_mask      ; 0452 ∧
     BW1 .translate_control_code ; 0454 УП1
-    ADD A0                    ; 0456 +А
-    XORI $6A                  ; 0457 ДС
-    BW1 translate_biased_key  ; 0459 УП1
-    ADD A0                    ; 045B +А
-    ADDI $A5                  ; 045C +С
-    BW2 test_shifted_key      ; 045E УП2
-    ADD A0                    ; 0460 +А
-    ADDI $B5                  ; 0461 +С
+    ADD key_position          ; 0456 +А
+    XORI final_key_position   ; 0457 ДС
+    BW1 translate_last_control ; 0459 УП1
+    ADD key_position          ; 045B +А
+    ADDI $100 - first_operator_position ; 045C +С
+    BW2 select_keyboard_operator ; 045E УП2
+    ADD key_position          ; 0460 +А
+    ADDI $100 - first_command_position ; 0461 +С
     BW2 .translate_control_code ; 0463 УП2
-    ADD A5                    ; 0465 +А
+    ADD contact_byte          ; 0465 +А
     ADDI $80                  ; 0466 +С
     BW2 .rebase_key_code      ; 0468 УП2
 
 .translate_control_code:
-    ADD A0                    ; 046A +А
+    ADD key_position          ; 046A +А
     JMP translate_key_index   ; 046B БП
 
 .rebase_key_code:
-    ADD A5                    ; 046D +А
+; $DB + $F1 adds $CC modulo 256. S17 shifted gives $90,
+; so $90 − $34 = $5C. Here the number row starts with plus.
+    ADD contact_byte          ; 046D +А
     ADDI $DB                  ; 046E +С
 
+; Entry · Subtract fifteen modulo 256. S107 skips all fifteen operator positions in one step. The shifted number and letter rows have already taken the $DB adjustment.
 subtract_key_bias:
     ADDI $F1                  ; 0470 +С
 
 translate_key_index:
-    ST B4                     ; 0472 ↑В
+    ST key_index              ; 0472 ↑В
     CALL translate_b4_key     ; 0473 ПВ
-    ADD A5                    ; 0475 +А
+    ADD key_character         ; 0475 +А
     ADDI $80                  ; 0476 +С
     BW2 classify_expansion_length ; 0478 УП2
 
@@ -363,8 +366,8 @@ consume_key_character:
     SUBK.ST 1                 ; 047B −К↑
     RET                       ; 047C ВВ
 
-translate_biased_key:
-    ADD A0                    ; 047D +А
+translate_last_control:
+    ADD key_position          ; 047D +А
     JMP subtract_key_bias     ; 047E БП
 
 ; $C0 and above pass through. $80, $90 and $A0 select groups of
@@ -424,15 +427,16 @@ select_control_pair:
     ADDI $1E                  ; 04B3 +С
     JMP load_key_expansion    ; 04B5 БП
 
-test_shifted_key:
-    ADD key_character         ; 04B7 +А · p7-91
+; Entry · With A5 from $5B–$69 or $DB–$E9, test the full carry on adding $80. Use $A6 for the first register and $35 for the second. BANK selects $36EA to form numbers 1–15 and 16–30. Set A3.low to F and start a line. With no stored target, the transfer reports ОШИБКА 13.
+select_keyboard_operator:
+    ADD contact_byte         ; 04B7 +А · p7-91
     ADDI $80                  ; 04B8 +С · p7-91
     BW2 .apply_shifted_code   ; 04BA УП2 · p7-91
     ADDI $A6                  ; 04BC +С · p7-91
 
 .apply_operator:
     BANK                      ; 04BE УСП · p7-91
-    CALL add_a5_into_operator_flag ; 04BF ПВ · p7-91
+    CALL save_keyboard_operator ; 04BF ПВ · p7-91
     ST.L A3                   ; 04C1 ↑МА · p7-91
     CALL start_new_display_line ; 04C2 ПВ · p7-91
     CALL begin_load_saved_start_into_b0 ; 04C4 ПВ · p7-91

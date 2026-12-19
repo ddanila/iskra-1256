@@ -29,10 +29,36 @@ def load(image):
     }
     if retired - declared or unknown & retired:
         raise ValueError(f"{image} retired instruction outside declared code")
+    bounded = {
+        i: dict(name=meta["session"], **meta["prefix"])
+        for i, meta in enumerate(data["paths"])
+        if "prefix" in meta
+    }
+    if list(bounded.values()) != audit.get("prefixes", []) or any(
+        entry["name"] in audit["runs"] for entry in bounded.values()
+    ):
+        raise ValueError(f"{image} mixed completed and bounded recordings")
+    if reader["prefixSteps"] != sum(entry["end"] for entry in bounded.values()):
+        raise ValueError(f"{image} stale bounded step total")
+    extra = set()
+    for pc, events in reader["prefixes"].items():
+        address = int(pc)
+        for path, step, role in events:
+            if path not in bounded or not 1 <= step <= bounded[path]["end"]:
+                raise ValueError(f"{image} invalid bounded step at {address:04X}")
+            if role == "instruction":
+                extra.add(address)
+            elif role not in ("reader", "table"):
+                raise ValueError(f"{image} invalid bounded role at {address:04X}")
+    if extra - declared or extra & (unknown | retired):
+        raise ValueError(f"{image} misclassified bounded instruction")
     return {
         "source": data["research"],
         "sessions": len(audit["runs"]),
-        "paths": len(data["paths"]),
+        "paths": len(data["paths"]) - len(bounded),
+        "bounded": len(bounded),
+        "prefix_steps": reader["prefixSteps"],
+        "extra": extra,
         "steps": reader["total"],
         "declared": declared,
         "retired": retired,
@@ -66,7 +92,8 @@ def counts(data, lo=0, hi=16384):
     return {
         "Retired / declared instruction starts": f"{retired:,} / {declared:,}",
         "Instruction coverage": f"{retired / declared:.2%}",
-        "Declared starts never executed": f"{declared - retired:,}",
+        "Declared starts absent from completed sessions": f"{declared - retired:,}",
+        "Of these, executed in bounded recordings": f"{count('extra'):,}",
         "Byte coverage": f"{count('bytes') / (hi - lo):.2%}",
         "Unclassified bytes": f"{count('unknown'):,}",
         "Conditional sites never visited": f"{count('conditions') - count('flags'):,}",
@@ -91,8 +118,11 @@ def coverage(roles):
 def checkpoint(data):
     return {
         "Audit sessions": f"{data['sessions']:,}",
-        "Step recordings": f"{data['paths']:,}",
-        "Recorded steps": f"{data['steps']:,}",
+        "Completed step recordings": f"{data['paths']:,}",
+        "Steps in completed recordings": f"{data['steps']:,}",
+        "Separate bounded recordings": f"{data['bounded']:,}",
+        "Steps in bounded recordings": f"{data['prefix_steps']:,}",
+        "Starts seen only in bounded recordings": f"{len(data['extra']):,}",
         "Named entries": f"{len(data['segments']):,}",
         "Declared instruction starts in source and stock listing": f"{len(data['declared']):,}",
         "Distinct instructions retired in the audit": f"{len(data['retired']):,}",
@@ -129,7 +159,8 @@ Research revision `{p7["source"]}`
 
 ## Byte roles
 
-A byte can have several roles. Coverage counts it once.
+A byte can have several roles. Coverage counts it once. Bounded recordings
+are checked separately and do not contribute to any coverage percentage.
 
 | Evidence | П7 baseline | П7 audit | Trainer baseline | Trainer audit |
 |---|---:|---:|---:|---:|

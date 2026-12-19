@@ -174,7 +174,7 @@ export function describe(d, operand) {
 
 // Independent execution of the reader operations. Replay supplies external
 // device replies and installed-memory presence, never arithmetic results.
-export function replay(steps, code, rom, visit = () => {}, keys = []) {
+export function replay(steps, code, rom, visit = () => {}, keys = [], capacity) {
   const ram = new Uint8Array(65536),
     stack = Array(16).fill(-1);
   let sp = 0,
@@ -227,6 +227,8 @@ export function replay(steps, code, rom, visit = () => {}, keys = []) {
     function access(address, bits, store) {
       const write = store !== undefined,
         present = row[pos] < 2;
+      if (capacity !== undefined && present !== (address < capacity))
+        fail("installed memory at " + hex(address));
       const old = present ? ram[address] : 0;
       const val = write
         ? (old & ~bits) | ((store << (bits === 240 ? 4 : 0)) & bits)

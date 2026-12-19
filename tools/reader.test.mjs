@@ -8,6 +8,49 @@ import { checkCall } from "./call-algorithms.mjs";
 import { checkDeclaration } from "./declaration-algorithms.mjs";
 import { checkDebug } from "./debug-algorithms.mjs";
 import { checkLink } from "./link-algorithms.mjs";
+import { compareContacts } from "./keyboard-algorithms.mjs";
+
+test("a write beyond installed RAM disappears at the next read", () => {
+  const rom = Uint8Array.from([0x23, 16, 0x3f, 0x23, 0x21, 0xf8, 0xb8]);
+  const code = {};
+  for (const pc of [0, 2, 3, 5, 6])
+    code[pc] = decode(pc, rom, pc === 0 || pc === 3 ? 2 : 1);
+  const page = 16 << 11;
+  const steps = [
+    [0, 2, 0, 0, 16, 0, 0],
+    [2, 3, 0, 16, page, 0, 0],
+    [3, 5, 0, page, page + 33, 0, 0],
+    [5, 6, 0, page + 33, page, 0, 0, 0, 24, 255, 0, 0, 3, 4096, 255, 0, 33],
+    [6, 7, 0, page, page, 0, 0, 0, 24, 255, 0, 0, 2, 4096, 255, 0, 0],
+  ];
+  replay(steps, code, rom, undefined, [], 4096);
+  assert.throws(
+    () => replay(steps, code, rom, undefined, [], 8192),
+    /installed memory/,
+  );
+  steps[4][12] = 0;
+  assert.throws(
+    () => replay(steps, code, rom, undefined, [], 4096),
+    /installed memory/,
+  );
+});
+
+test("the register bit may change a keypad address but not its result", () => {
+  const key = (n) => ({
+    keys: [[0, n]],
+    steps: [[0xe6c, 0xe6e, 4, n, 48, 0, 0, 0xe00 + n, 48]],
+  });
+  const primary = key(0),
+    shifted = key(128);
+  const replace = { "00": "80" };
+  compareContacts(primary, shifted, replace);
+  assert.throws(
+    () => compareContacts(primary, key(1), replace),
+    /substitution/,
+  );
+  shifted.steps[0][8] = 49;
+  assert.throws(() => compareContacts(primary, shifted, replace), /leaked/);
+});
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);

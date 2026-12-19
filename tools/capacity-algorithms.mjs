@@ -8,7 +8,7 @@ export const trainerCapacity = {
   0x2100:
     "save pointer_15 in A3:A4\npointer_15 ← pointer_6\nretreat until the byte is outside $30–39, $41–5A and $60–7E\nadvance past this delimiter\nprint bytes forwards up to but excluding pointer_6\nrestore pointer_15",
   0x215b:
-    "A2 ← ACC, the offset of the low byte\nretreat pointer_0 and store RAM[A2]\nretreat pointer_0 again\nif pointer_3 ≥ pointer_0 report 0013 with one byte written\nelse decrement A2 and store RAM[A2]",
+    "A2 ← ACC, the offset of the low byte\nretreat pointer_0 and store RAM[A2]\nretreat pointer_0 again\nif pointer_3 ≥ pointer_0 report 0013 with one byte written\nelse decrement A2 and store RAM[A2]\nretreat wraps modulo 65536, writes beyond RAM are ignored",
   0x21eb:
     "RAM[pointer_9] ← ACC\nadvance pointer_9\nif pointer_9 < pointer_2 return\nelse set ACC to one for 0014 RECALL",
   0x2200:
@@ -32,13 +32,13 @@ export const p7Capacity = {
     "while A5 differs from the quote character\n  if BD:A7 < BB:A2 call cleanup\n  RAM[BD:A7] ← A5\n  retreat BD:A7 and read the next editor byte\non a quote continue at $2C43",
 };
 
-export function checkCapacity(p7, steps, i, ram, check) {
+export function checkCapacity(p7, steps, i, ram, check, capacity = 65536) {
   const at = (n) => steps[i + n];
   const pc = at(0)[0],
     acc = at(0)[3] & 255;
   const dest = (n) => at(n)[1];
   const stored = (n, addr, b) =>
-    at(n).at(-5) === 1 && at(n).at(-4) === addr && at(n).at(-1) === b;
+    at(n).at(-5) === (addr < capacity ? 1 : 3) && at(n).at(-4) === addr && at(n).at(-1) === b;
   function find(site, start, span) {
     for (let n = start; n <= start + span && i + n < steps.length; n++)
       if (at(n)[0] === site) return n;

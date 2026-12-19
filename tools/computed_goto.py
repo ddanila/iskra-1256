@@ -5,6 +5,7 @@ import subprocess
 from . import circuit_library as circuit
 from .reading_cases import TRAINER
 from .trainer_cases import Case
+from .trainer_prefixes import check_loop, examples
 
 
 def check_scan(case, first):
@@ -117,7 +118,28 @@ def shifted(index, spaces, first):
     check_scan(case, first)
 
 
+def page_variants():
+    """Verify entry through a CALL operand at three more stack depths or sites."""
+    catalog = {p.case.name: p.case for p in examples()}
+    shorter = catalog["scan-page"].source.replace("2A=1", "2A=I")
+    longer = TRAINER["index-one"]["source"].replace("INTEGER I", "B=1+2")
+    for case, step in (
+        (Case("copy-I", "f", shorter), 129163),
+        (Case("sum-B", "f", longer, keys="<DISPLAY><DISPLAY>"), 282257),
+        (catalog["scan-tag-b"], 144392),
+    ):
+        rows = circuit.trainer_window(case, step - 600, step + 18)
+        if case.name == "scan-tag-b":
+            circuit.expect_events(rows, ("R", 0x3504, 0x351A))
+        circuit.expect_events(
+            rows, ("w", 0x47, 15), ("r", 0x47, 15), ("R", 0x3504, 0x3501)
+        )
+        check_loop(rows, step, via_name=False)
+        print(f"{case.name} after {step} steps, six matching turns through PAGE")
+
+
 if __name__ == "__main__":
+    page_variants()
     for index in (1, 2):
         delta = 2 * (index - 1)
         check(index, 245064 + delta)

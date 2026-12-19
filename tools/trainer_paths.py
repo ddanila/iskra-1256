@@ -9,6 +9,7 @@ from .trainer_debug import DEBUG, guide_debug
 from .trainer_declarations import DECLARATIONS, guide_declarations
 from .trainer_editor import EDITOR, guide_editor
 from .trainer_devices import DEVICES, guide_devices
+from .trainer_keys import BUFFER, PAD, SCANS, guide_buffer, guide_keys, guide_scans
 from .trainer_links import LINKS, guide_links
 from .trainer_storage import STORAGE, guide_storage
 from .trainer_transfers import TRANSFERS, guide_transfers
@@ -51,6 +52,12 @@ def guide_trainer(name, rows, visit, mark):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
 
+    if TRAINER[name]["group"] == BUFFER:
+        return guide_buffer(name,rows,mark)
+    if TRAINER[name]["group"] == PAD:
+        return guide_keys(name, rows, mark)
+    if TRAINER[name]["group"] == SCANS:
+        return guide_scans(name, rows, mark)
     if TRAINER[name]["group"] in CURSORS:
         return guide_cursors(name, rows, mark)
     if TRAINER[name]["group"] in DEVICES:

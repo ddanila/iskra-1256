@@ -4,6 +4,7 @@ from . import circuit_library as circuit
 from .computed_goto import check_scan
 from .reading_cases import TRAINER
 from .trainer_cases import Case
+from .trainer_prefixes import class_one_case
 
 
 def read_sequence(address, hex_bytes):
@@ -78,14 +79,7 @@ def both_arguments(case, first):
 
 
 def class_one():
-    # Keep both the extra declaration and the semicolon before END.
-    base = TRAINER["revisit-two"]
-    source = (
-        base["source"]
-        .replace("REAL W;", "REAL W,X;")
-        .replace("ВЫВОД(Z,W) END", "ВЫВОД(Z,W); END")
-    )
-    case = Case("revisit-with-X", "a", source, keys=base["keys"])
+    case = class_one_case()
     first = 444691
     trace = circuit.trainer_window(case, 443800, first)
     circuit.expect_events(

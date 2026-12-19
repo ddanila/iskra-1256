@@ -14,6 +14,16 @@ from .trainer_cases import Case
 # expected input pairs in increasing address order, opcode (default BCDADD).
 LIMITS = (
     (
+        "buffer-count",
+        "PROGRAM\nX=0.375\n" + " " * 38 +
+        "I=3\nGO TO(2,3,2),I\n2CONTINUE\n3CONTINUE\nSTOP\nEND",
+        182526,
+        0x07A1,
+        0x00,
+        "000000000000fb0f",
+        0x36,
+    ),
+    (
         "procedure-sine",
         "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(1);\nP(SIN);\nВЫВОД(A)\nEND",
         210771,
@@ -61,6 +71,20 @@ LIMITS = (
 def verify_origin(case, retired):
     """Trace the marker to the exact pair(s) present at the guard."""
     rows = circuit.trainer_window(case, retired - 4500, retired)
+    if case.name == "buffer-count":
+        entry = circuit.trainer_window(case, 162500, 162530)
+        circuit.expect_events(entry, ("r", 0x47, 10), ("R", 0x3504, 0x352E))
+        circuit.expect_events(
+            rows,
+            ("w", 0x9B, 0xFB),
+            ("r", 0x9B, 0xFB),
+            ("w", 14, 0xFB),
+            ("r", 14, 0xFB),
+            ("w", 6, 0xFB),
+            ("r", 15, 0x0F),
+            ("w", 7, 0x0F),
+        )
+        return
     if case.name in ("repeat-below", "array-scalar"):
         address, byte = (0xFE, 15) if case.name == "repeat-below" else (0x11A, 255)
         circuit.expect_events(

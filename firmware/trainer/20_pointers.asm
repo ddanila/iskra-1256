@@ -453,6 +453,8 @@ push_pair:
 .scope
 .reg source_cell, A2
 .reg stack_byte, B0
+; Retreat is a 16-bit subtraction. In buffer-dot zero becomes $FFFF.
+; The pointer changes even when the target byte is absent.
     ST source_cell            ; 215B ↑А
     CALL retreat_stack_pointer ; 215C ПВ
     ADD [source_cell]         ; 215E +(А)

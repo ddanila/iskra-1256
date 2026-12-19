@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import p7_printer, p7_quotes
+from . import p7_keys, p7_printer, p7_quotes
 from .console import display
 from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
@@ -55,7 +55,7 @@ def arithmetic_probe(name):
     return name[2:] if name.startswith(("a-", "f-")) else name
 
 
-def guide(name, rows, keys, trainer):
+def guide(name, rows, keys, trainer, *, prefix=None):
     checkpoints = []
 
     def mark(i, title, explanation):
@@ -417,10 +417,16 @@ def guide(name, rows, keys, trainer):
                 f"Array element {n}",
                 f"ЦИКЛ writes PI into five bytes beginning at ${rows[j][-4]:04X}.",
             )
-    if trainer:
+    if prefix:
+        from .trainer_prefixes import guide as guide_prefix
+
+        guide_prefix(prefix, rows, mark)
+    elif trainer:
         guide_trainer(name, rows, visit, mark)
     elif "p7-" + name in p7_printer.EXAMPLES:
         p7_printer.guide(name, rows, mark)
+    elif "p7-" + name in p7_keys.EXAMPLES:
+        p7_keys.guide("p7-" + name, rows, mark)
     elif name in p7_quotes.WORDS:
         p7_quotes.guide(name, rows, mark)
     if name in CONVERSIONS:
@@ -518,7 +524,8 @@ def guide(name, rows, keys, trainer):
     mark(
         len(rows) - 1,
         "End of recording",
-        "Last retired instruction before the terminal stopped.",
+        "Recording stopped at the selected instruction limit. The terminal has not returned to a keyboard wait."
+        if prefix else "Last retired instruction before the terminal stopped.",
     )
     return sorted(checkpoints), screen
 
@@ -566,8 +573,8 @@ def capture(job, data, ref):
     return pack(image, name, session["name"], rows, keys)
 
 
-def pack(image, name, session_name, rows, keys):
-    checkpoints, screen = guide(name, rows, keys, image == "trainer")
+def pack(image, name, session_name, rows, keys, *, prefix=None):
+    checkpoints, screen = guide(name, rows, keys, image == "trainer", prefix=prefix)
     raw = json.dumps(
         {
             "image": image,

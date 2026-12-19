@@ -532,7 +532,7 @@ The socket selection on a particular machine remains open.
   replay rejects an invented jump, a missing pulse or a pulse outside
   the idle loop.
 * ACC zero indexes $0102. Its zero offset selects
-  [$0F00](../firmware/trainer/0d_editor.asm#L308). The call there and
+  [$0F00](../firmware/trainer/0d_editor.asm#L316). The call there and
   [power entry $1642](../firmware/trainer/16_startup.asm#L75) both
   reach $1600. This clears the screen with $03. After Reset, command
   four at $0C06 waits for a new key.

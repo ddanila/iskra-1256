@@ -172,12 +172,27 @@ int main(int argc, char **argv) {
   if(vectors || semantic || chronology.out || transfer.out) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
+  /* A complete prefix of a cold recording can end in a loop. Never
+   * report it as a keyboard wait or change the normal per-key limit. */
+  uint64_t record_end = 0;
+  if (getenv("ISKRA_RECORD_STEPS")) {
+    const char *value = getenv("ISKRA_RECORD_STEPS");
+    if (!chronology.out || !*value || strspn(value,"0123456789") != strlen(value))
+      return 2;
+    record_end = strtoull(value, NULL, 10);
+    if (!record_end || record_end > BUDGET) return 2;
+  }
   int status = 1;
   const bool rally = getenv("ISKRA_RALLY") != NULL;
   uint64_t active = 0;
   const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
   for (;;) {
     iskra_functional_result result;
+    if (record_end && m.instructions == record_end) {
+      fprintf(stderr, "recording boundary after %" PRIu64 " instructions\n", record_end);
+      status = 0;
+      break;
+    }
     check_interrupt(m.instructions,&stopping);
     if (stopping && m.keys.armed) {
       press(&m.keys, 0x4e);

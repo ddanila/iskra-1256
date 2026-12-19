@@ -9,9 +9,10 @@
 .var pointer_3_high = $6C
 .var pointer_3_low = $6D
 
-; Both entries share the preceding instruction’s operand.
+; Alternate entries that also supply the preceding instruction’s operand.
 .equ enter_product_from_tail, $0808
 .equ bias_integer_count, $0950
+.equ reload_zero_page, $3501
 
 ; Additional direct offsets used by the reviewed helpers.
 .var control_flags = $44
@@ -127,6 +128,8 @@
 .equ pointer_6_low, $73
 .equ pointer_10_high, $7A
 .equ pointer_10_low, $7B
+.equ pointer_11_high, $7C
+.equ pointer_11_low, $7D
 .equ pointer_13_high, $80
 .equ pointer_13_low, $81
 .equ pointer_14_high, $82
@@ -150,6 +153,13 @@
 .equ listing_mode, $58
 .equ debug_mode, 2
 .equ comma_character, $2C
+; The two keyboard registers have separate ROM rows. BF holds a matrix
+; contact up to $0F4C and a translated token or character afterwards.
+.reg raw_contact, BF
+.reg translated_key, BF
+.equ last_console_control, $1F
+.equ recall_command, $0B
+.equ delete_command, $0C
 .equ key_code, $50
 .equ saved_column, $54
 

@@ -426,6 +426,8 @@ load_packed_field:
     ST value_offset           ; 3E97 ↑А
 
 .fetch_paged_pair:
+; In letter-i the first pair is at $0FFF. Carry advances the
+; page too. The next pair and the header read zero beyond 4 KiB.
     ADD value_page            ; 3E98 +А
     PAGE                      ; 3E99 УСМ
     ADD [value_offset]        ; 3E9A +(А)

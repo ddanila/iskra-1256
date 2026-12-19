@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import p7_printer, p7_quotes
+from . import p7_keys, p7_printer, p7_quotes
 from .console import display, encode
 from .trainer_cases import Case, expression
 
@@ -34,6 +34,18 @@ TAPES = {
     1: "0c02ef781ffe47383c7f93578eda53109477486e845c786e69e28a6356a64973",
     2: "34754c68c7443a764f7c9b5eb3631567241914135e927f842f49f4153154d044",
 }
+
+
+def substitute_contacts(contacts, changes):
+    """Select equivalent keys after tokenization. Check the ROM at audit time."""
+    for raw, replacement in changes.items():
+        if raw not in contacts or raw == replacement:
+            raise ValueError(f"Unused keyboard substitution {raw} to {replacement}")
+        for value in (raw, replacement):
+            code = int(value, 16)
+            if not 0 <= code <= 255 or code & 127 >= 107 or value != f"{code:02x}":
+                raise ValueError(f"Outside the key matrix at {value}")
+    return [changes.get(raw, raw) for raw in contacts]
 
 
 def runs(image):
@@ -72,6 +84,8 @@ def runs(image):
             run = {"id": name, "image": image, "ramKiB": 4, "contacts": case.stream()}
             if reset:
                 run["contacts"] += ["reset", *Case(name, lang, "", keys=after).stream()]
+            if "substitute" in example:
+                run["contacts"] = substitute_contacts(run["contacts"], example["substitute"])
             if example.get("disconnected"):
                 run["disconnected"] = True
             if example.get("printerDisconnected"):
@@ -82,6 +96,7 @@ def runs(image):
     elif image == "p7":
         yield from p7_quotes.runs()
         yield from p7_printer.runs()
+        yield from p7_keys.EXAMPLES.values()
         for name, (label, written, requested) in FIELDS.items():
             lines = [
                 '"TEST"=>СА01',
@@ -104,6 +119,8 @@ def runs(image):
 
 def validate(run, output, path):
     name = run["id"]
+    if name in p7_keys.EXAMPLES:
+        p7_keys.validate(name, output)
     if name in p7_printer.EXAMPLES or "paper" in TRAINER.get(name, {}):
         paper = b"" if run.get("printerDisconnected") else (path / "paper").read_bytes()
         if name in p7_printer.EXAMPLES:

@@ -47,6 +47,16 @@
 .equ editor_limit, $72
 .equ editor_minimum, $73
 
+; Before the expansion loop A5 still holds the complete keyboard reply.
+; S92–S106 have no table index. They use $10 as a number from 1 to 30.
+.reg contact_byte, A5
+.reg key_position, A0
+.reg key_index, B4
+.equ operator_number, $10
+.equ first_command_position, $4B
+.equ first_operator_position, $5B
+.equ final_key_position, $6A
+
 ; Keyboard expansion loop only. A descriptor reuses A5 before the first read.
 .reg expansion_offset, B4
 .reg chars_left, B5

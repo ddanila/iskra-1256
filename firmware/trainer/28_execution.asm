@@ -470,7 +470,7 @@ select_store_current_byte:
 route_marked_expression:
     DISPATCH $37              ; 29CB ПК
     .byte lo(dispatch_marked_expression) ; 29CD dispatch offset
-    .byte lo(load_a4_into_current_byte) ; 29CE dispatch offset
+    .byte lo(dispatch_plain_operator) ; 29CE dispatch offset
     .byte lo(tag_evaluation_selector) ; 29CF dispatch offset
 
 ; Dispatch $2919 index $0C
