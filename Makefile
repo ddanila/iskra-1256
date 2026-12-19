@@ -98,6 +98,15 @@ trace-nested: trace-diff
 	./build/trace < build/nested/rom.bin > build/nested/trace.csv
 	vvp build/trace.vvp +prefix=build/nested
 
+.PHONY: stack-diff
+stack-diff: trace-nested
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/stack_trace.c $(MACHINE) -o build/stack-trace
+	./build/stack-trace < build/nested/stack.bin > build/nested/stack.txt
+	iverilog -g2012 -Wall -s stack_check -o build/stack.vvp rtl/*.sv cosim/stack_check.sv
+	vvp build/stack.vvp
+
+test: stack-diff
+
 .PHONY: p6-mux-diff
 p6-mux-diff:
 	mkdir -p build

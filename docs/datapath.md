@@ -222,7 +222,7 @@ to the AMP connector labels on 5.282.351 sheet 1.
 | 12 | 145 | R14 |
 | 15 | 140 | R17 |
 
-This gives mask 9E00 with the lane at bit zero. The F0 driven
+The machine uses mask 9E00 with the lane at bit zero. The F0 driven
 pins are 0007/000F and the resolved pins are 9E07/9E0F. The C
 resolver and HDL strength model preserve a driven unknown under a
 pull. Opposing pulls without a driver also give unknown. The trace
@@ -248,6 +248,13 @@ an inactive upper data port and no DMA. The separate 8/16 command
 in manual §7 has no verified generator here. In particular the
 П5 D33 ML and ST lines alone cannot establish its level. The
 experiment rejects a mixture of the local model and external pins.
+
+`make short-memory-diff` sweeps F0–F7 and the П6 pin 14 inputs.
+The schematic mask leaves the call blocked. With `RELEASED_HIGH`
+and `LOCAL_BYTE`, each trial stores 35 and CA in opposite lanes
+before the short read. Compare the reply in RIO with the inverted
+stored byte. The check covers delayed answers, Reset during a call
+and all [read modes](#read-consumer-experiment).
 
 Confirm D5 port timing against X6:29 to X4:29, call X6:20 to
 X4:28 and reply X4:10 to X6:12. Establish the timing of П5 D34

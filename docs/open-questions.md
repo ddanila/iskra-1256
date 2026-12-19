@@ -11,8 +11,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | # | Question | Drawing and pins | Candidates | Blocks | How to resolve |
 |---|---|---|---|---|---|
 | 1 | Source of the upper mux inputs for select 5 | П6 3.055.150 (1, 2), D5–D8 pin 14 | Open (reads high on К155), or a source missing from the modeled subset | Word address of the `F0` access at power, 16 completions | Continuity from each pin 14. Compare variant (2) |
-| 2 | Level of released address lines during a short access | П2 3.055.147, AMP8, AMP13, AMP14 | Pull-up, pull-down, undefined | Same access as 1 | Resistor bank fit and values on the board |
-| 3 | Direction and width of the `F0`–`F7` transfer | П3 D5 write trigger, X6:20 to X4:28, D15 inhibit | Byte read, byte write, word | First memory transaction | Trace D5 inputs. Scope the write and width pins on `F0` |
+| 2 | Level of released address lines during a short access | П2 3.055.147, AMP8, AMP13, AMP14 | [9E00 mask](datapath.md#electrical-resolution-and-local-byte-experiment) leaves these pins unresolved. FF00 assumes pull-ups | Same access as 1 | Resistor bank fit and values on the board |
+| 3 | Direction and width of the `F0`–`F7` transfer | П3 D5 write trigger, X6:20 to X4:28, D15 inhibit | Local byte trial reads under idle competing inputs. Direction and width still need measurement | First memory transaction | Trace D5 inputs. Scope the write and width pins on `F0` |
 | 4 | Read consumer | П5 D34 read strobe into П3 | [Integrated trial](datapath.md#read-consumer-experiment) distinguishes idle from plus by branch outcome | `NEED_READ_PATH`, hence W1 at `02CB` | Trace the D34 terms to the accumulator write |
 | 5 | RSO contents after Reset | П2 D9–D12, П5 D33 via X10:27 and X10:17 | Written on the power path, retained across Reset, written by Reset | First indirect transfer after Reset, direct 25 has RSO disabled | Find every `37`/`3F` before the store. Check for Reset write pulses |
 | 6 | Initial accumulator and carry at Reset | П3 РгСМ, П4 D33.2, D24 presets | Cleared, preset, retained | Data of both Reset stores | Trace asynchronous sets and clears on Reset |

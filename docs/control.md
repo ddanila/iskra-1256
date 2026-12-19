@@ -84,6 +84,12 @@ The machine extends the free-running timing case with immediate ROM,
 no external stack transfer, relative SP zero and cleared USP. A withheld
 ready flag freezes a pending request. D15 delays remain unresolved.
 
+`make p6-mux-diff` checks the shared D1–D8 physical levels. AP
+inverts the selected pins. The page register samples the low six
+pins directly. M3 uses the live selector while the sequencer holds
+its selection through commit. Testing select 6 leaves group B
+execution disabled.
+
 - П5 3.093.358 sheet 2 D30.2 combines active-low outputs 4 and 5.
   X10:11 reaches X8:12. Reading this as group Я at П4 D13.2 enables
   the extra count at II.t2 through D23.1, D22.3 and D23.2. This
@@ -92,7 +98,11 @@ ready flag freezes a pending request. D15 delays remain unresolved.
   at the end of t3. D29–D33 select the requested ROM byte at II.t1
   and РгМ/USP at II.t2. П4 D29.1 qualifies page loading with fC.
   Return uses stack select 1 in I.t2 and I.t3, then decrements SP.
-  An unwritten stack slot stops execution.
+  `make stack-diff` checks each written slot across both X1:30 settings.
+  The seventeenth nested call overwrites the first saved operand
+  address. Reset clears the simulated validity mask, so a return
+  stops before reading an unwritten slot. This does not establish
+  whether Reset erases the physical stack.
 - П4 D3 pin 9 reaches П3 net 227. П5 D14.1 drives 231 from the
   arithmetic decodes. Net 234 stays unknown in strict mode.
   `make cycle-feedback-diff` enables the [feedback trial](undocumented.md#cycle-latch)
