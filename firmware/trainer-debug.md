@@ -239,8 +239,11 @@ In **keys-pair**, the execution slots $2921 and $2922 for Й and У
 lead to $292B. Listing slots $2947 and $2948 both select $2951.
 **keys-edit** uses $27BA and $27BB instead. Both lead to $27C7 in
 the reconstruction loop. The index ranges of the two execution tables
-include class one. The slots $291C and $2942 are static interpretations
-without recorded reads.
+include class one. In the [bounded test with X](trainer-cursors.md#reaching-the-class-one-entry)
+the interpreter reads $291C for a control byte at $00CF. A
+[shifted GO TO](trainer-cursors.md#moving-the-computed-go-to)
+reads the same offset for $1D. Neither control returns to a keyboard
+wait. The listing slot $2942 still lacks a read.
 
 In **debug-fields** a declaration separator $95 and the input and
 output separators $96 all select [list_separator](trainer/28_execution.asm#L326).

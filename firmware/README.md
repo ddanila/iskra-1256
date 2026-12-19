@@ -5,6 +5,10 @@ algorithm comparisons and the checks behind the DAC instruction reader.
 Follow [interpreter decisions](decisions.md) for the editor, cursor comparisons,
 buffered output and trainer workspace scans.
 
+To see why an extra space can change a jump or why a local call can
+repeat, follow [the execution cursor](trainer-cursors.md). For a comparison
+of both ROMs, follow [a character to device 12](printer.md).
+
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.

@@ -36,13 +36,15 @@ table reads. A table read can improve byte coverage without proving code.
    Keep unsupported interpretations open.
 3. Use the [caller’s next read](trainer-calls.md#after-error-0104)
    to check which errors resume through the execution cursor and which
-   return on the hardware stack. Check [the link at $00A9](trainer-links.md)
-   against a moved block and a second DISPLAY. Trace the saved
-   selector and the last referenced name through the new body
-   search. Compare nested [argument bindings](trainer-arguments.md).
+   return on the hardware stack. Use [the moved block](trainer-links.md)
+   and [the last displayed name](trainer-cursors.md) as controls.
+   Compare the return from a typed field with the waits after an
+   allocation failure. Explain which callers can resume at $2296.
 4. Check the remaining [scale limits](trainer-scales.md) and unobserved
    table slots. Keep the [ENTIER example](alternate-paths.md) as a check
-   on all 255 products through the separate mode-zero path.
+   on all 255 products through the separate mode-zero path. Follow
+   [out-of-range digits](trainer-arguments.md#where-the-invalid-digits-come-from)
+   as far as the circuit evidence permits.
 
 Use the existing manuals, public archives and reproducible emulator runs
 without making progress depend on access to physical hardware. Keep the
@@ -76,7 +78,12 @@ explains why a jump into a loop changes the next listing.
 [The grammar and execution listing](trainer-debug.md) connect a
 letter key to its display code. Compare the two assignments that
 produce 1571 and the page test in **nest-self-28**. Check the
-unobserved class-one slots separately from the observed letter slots.
+class-one listing slot at $2942 separately from the [bounded read at
+$291C](trainer-cursors.md#reaching-the-class-one-entry).
+
+[The printer controls](printer.md) distinguish missing replies,
+faults and busy polls. Compare the interrupted LIST with a direct
+WRITE, then follow both the console and buffer paths in П7.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.
@@ -85,7 +92,7 @@ limit and the branch that lets the name scan cross it.
 
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–122](../docs/open-questions.md). The archive comparison and the
+See [questions 88–90 and 104–124](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions in the report.
@@ -135,7 +142,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/5260802/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/9af8272/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

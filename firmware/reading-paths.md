@@ -207,6 +207,22 @@ For a second example of storage reuse, align **common-pad** and
 **Header on readback**. Only one of the reads finds the original
 tag selected at **Name tag**.
 
+## Read a program byte out of an address
+
+Start **revisit-two** at $3A61. Read the word at $00CA and predict
+what the scanner will accept when the word becomes $018F. The
+[execution cursor](trainer-cursors.md) goes to $00CB. Now compare
+the other order of Z and W in **revisit-reverse**.
+
+## Tell a busy printer from a failed selection
+
+Compare **paper-list-busy** with **paper-list-fault** at $0C26.
+The offset for one repeats the poll. Zero resumes a formatter with
+a different word to print. In П7 try **print-busy** at $312C and
+$314D. Reply one means different things before and after the write.
+Use [the 015-30 command table](printer.md) to predict which reply
+will send a second character.
+
 ## Follow a cassette field in both directions
 
 Select **String cassette round trip** or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).

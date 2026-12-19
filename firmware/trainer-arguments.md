@@ -196,6 +196,39 @@ contains an input nibble above nine.
 | procedure-sine | 210,771 | $0738 | $16–17 contain F0 0F |
 | function-sine | 198,877 | $0738 | $16–17 contain F0 0F |
 | array-scalar | 236,654 | $03CE | $0F contains FF |
+| repeat-below | 153,461 | $03EA | $0F contains 0F |
+| revisit-one | 425,283 | $0738 | $16–17 contain F0 0F |
+
+### Where the invalid digits come from
+
+In the SIN controls, $3303 marks an unassigned value with $FF
+at $07. The extra entry to [multiplication](trainer/01_runtime.asm)
+at $0300 exchanges just the digits. The final store at $06F6 moves
+the marker to $0F. The header swap at $06E9 has been bypassed.
+
+In **revisit-one**, add one more space to [revisit-zero](trainer-cursors.md#the-low-byte-at-00cb).
+The scan accepts the $81 in $0181. Selector one at $360D enters
+$363C, and $3303 again supplies $FF. This time $075C copies it
+through $A1 and $0595 brings it back to $0F. The next copies
+leave it at both $07 and $0F. Moving the declaration or printing
+W alone reproduces the same digit pair.
+
+At [$0310](trainer/01_runtime.asm), multiplication calls
+[finish_shifted_digit_pair](trainer/00_decimal.asm) with A0 and
+A1 at $08 and A2 at $10. For the original bytes S at $08…0F,
+extend S with one zero. For each i from zero through seven the
+whole pair is S[i+1]. The other output has S[i+1]’s low digit on
+the left and S[i]’s high digit on the right. The low digit of S[0]
+is discarded. For a final $FF preceded by zero, $0008 copies $FF
+to $0E, $000C puts $F0 at $16 and $0010 puts $0F at $17.
+Division at $060F reverses the output groups. [П7 $1308](p7/10_decimal.asm)
+uses the same shift. The [reader](../tools/trainer-algorithms.mjs)
+checks each partial store in both images.
+
+In **array-scalar** and **repeat-below** the invalid digit takes
+a shorter route. The [paged read](trainer/3d_translator.asm) at
+$3E9A gets $FF from $011A and $0F from $00FE respectively. The
+page-zero store at $3E9E writes the byte intact to $0F.
 
 The circuit guard stops before completing the operation. None of these
 runs contributes to the audit. See [question 110](../docs/open-questions.md)

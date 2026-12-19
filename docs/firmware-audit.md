@@ -481,7 +481,9 @@ Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
   comment through its end address. **nest-self-28** restores a
   grammar cursor after pointer zero has crossed into page $0E.
   The [listing checks](../tools/debug-algorithms.mjs) bound both
-  class-one slots separately from the input coverage.
+  class-one slots separately from the input coverage. The
+  [bounded execution checks](../firmware/trainer-cursors.md#reaching-the-class-one-entry)
+  also reach $291C before the link scan repeats.
 * The [call and return controls](../firmware/trainer-calls.md) follow
   **return-small** and **return-inferred** past 0104. The
   [reader checks](../tools/call-algorithms.mjs) predict the selected
@@ -496,8 +498,10 @@ Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
   [selector checks](../tools/editor-algorithms.mjs) bound unread indexes.
 * For [computed jumps](../firmware/trainer-transfers.md), run
   `python3 -m tools.computed_goto` to compare circuit and reference events
-  over three cycles of the 87-instruction link scan. Bounded runs and
-  directed checks stay outside audit coverage.
+  over three cycles of the 87-instruction link scan. Use
+  `python3 -m tools.argument_scans` to trace [the saved grammar cursor
+  and the extra returns](../firmware/trainer-cursors.md) into that
+  same scan. Bounded runs and directed checks stay outside audit coverage.
 * The [capacity checks](../firmware/capacity.md) show how $26F6–26FA
   replaces an out-of-range upper bound with $0E00 and why a missing
   closing quote leads to 180 writes in П7 **quote-limit**.
@@ -550,13 +554,26 @@ the reply from device 12 changes. The connected printer accepts
 `WRITE(6,1)A` for A = 2 and prints `0.200000E+01`. With it disconnected,
 the newline call at $09F9 tries a carriage return and a line feed
 separately. Each selection at [$0C1F](../firmware/trainer/0c_console.asm#L50)
-leaves W1 clear. $0C20 then takes $0C3B, clearing console_state at $86
+leaves W1 clear. $0C20 then takes $0C3B, clearing printer_state at $86
 and printer_echo at $62. The immediate $62 sent to the diagnostic routine
 is a separate number, octal 0142. The CRT displays the error twice.
 $0C43 clears console_mode and $0C45 returns to $09FB both times.
 
-This run reaches the missing-device path before the ready poll.
-It provides no evidence for slots $0C28 or $0C29 of that later dispatch.
+### Busy and fault replies
+
+The [015-30 comparison](../firmware/printer.md) reaches $0C28 in
+**paper-report-fault** and $0C29 in **paper-report-busy**. The
+optional `daro` field supplies two counts of busy polls and a paper
+fault flag. With a printer file attached the terminal accepts the
+same controls as `ISKRA_DARO=2,2,0`. Omit this variable for the
+original always-ready device. Each search starts with a fresh device.
+
+Run `python3 -m tools.trainer_devices` to check the long always-ready
+control. Run `python3 -m tools.p7_printer` for the bounded comparison
+with a failed redirected console. The [П7 deck](../firmware/p7-printer-replays.json)
+and [trainer deck](../firmware/trainer-replays.json) include the
+completed printer and interrupted input runs. The reader and browser
+check the printed bytes separately from the CRT.
 
 ## Run the investigation
 

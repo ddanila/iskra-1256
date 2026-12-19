@@ -148,6 +148,10 @@ new assignment supplies seven before each inner output. Grouping
 the argument in **formal-action-group** gives three on both sides
 of the inner END.
 
+Change the last name read to a local. The [Z and W comparison](trainer-cursors.md#why-printing-w-changes-a-call)
+follows the same saved selector until the new storage address
+itself becomes a declaration tag.
+
 ## What survives a conversion error?
 
 In D-RUN let R be 1000.0, S be 100.0 and P an INTEGER procedure with
@@ -260,6 +264,8 @@ the parentheses around F can leave the pending argument scan at
 address zero. [A bounded check](../tools/argument_scans.py)
 compares RAM and the events in successive 87-instruction cycles
 after `P(F,4)` and `P(F,F)`. These runs stay outside the audit.
+Follow [the stack words](trainer-cursors.md#where-the-extra-returns-come-from)
+to see which case uses a saved grammar position as a declaration.
 
 Now try `P(F,A)`, where A is an unassigned scalar. The
 [token-tail-pr input](../tools/token_tail.py) uses a PROCEDURE

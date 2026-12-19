@@ -307,6 +307,14 @@ These bounded comparisons contribute no completed session to the
 audit. Whether other layouts can reach a selector test remains open
 in [question 113](../docs/open-questions.md).
 
+### Keep the program and move the operands
+
+[Leading spaces](trainer-cursors.md#moving-the-computed-go-to)
+move the next read to the saved execution byte, the last dollar
+key or one of the pointer words. Compare **index-stop** with
+**index-spaces**. Both use the same dollar key, with and without
+the explicit declaration of I.
+
 ## Reproduce the checks
 
 Run `make firmware-reader RESTORED=1`. The [stops](../tools/trainer_transfers.py)
