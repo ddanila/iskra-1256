@@ -6,6 +6,59 @@ change it without having to reconstruct the meaning of each instruction.
 This goal covers [П7](standard.asm), the [П10 + П9 trainer](trainer.asm)
 and the [DAC firmware explorer](https://ddanila.github.io/dac/iskra-1256.html#machine-code).
 
+## First priority — complete the П10 + П9 trainer
+
+Apply the [full checklist](#readability-checklist) to the shared ALGOL 60
+and FORTRAN IV firmware first. Both 8 KiB ROMs are present in full.
+The [archived r3 and r4 reads](https://github.com/radioegor146/iskra-1256/tree/64263032c38410bc8ebd4e150c11459c2753809b/p-rom-dumper-firmware/software/dumps)
+agree byte for byte for each ROM. This lets us investigate every address
+without filling gaps. П7 remains in scope and is the next priority.
+Keep cross-ROM comparisons and DAC synchronized throughout.
+
+### Trainer baseline
+
+The [verified checkpoint](#verified-checkpoint) covers 632 trainer sessions.
+Addresses below are offsets in the combined image. Instruction coverage
+counts distinct retired starts divided by declared starts. Byte coverage
+counts each address once across instruction, operand and table reads.
+
+| Evidence | П10 ($0000–$1FFF) | П9 ($2000–$3FFF) | Combined |
+|---|---:|---:|---:|
+| Retired / declared instruction starts | 2,852 / 2,960 | 4,080 / 4,250 | 6,932 / 7,210 |
+| Instruction coverage | 96.35% | 96.00% | 96.14% |
+| Declared starts never executed | 108 | 170 | 278 |
+| Byte coverage | 91.63% | 91.88% | 91.75% |
+| Unclassified bytes | 391 | 338 | 729 |
+| Conditional sites never visited | 9 | 15 | 24 |
+| Visited decisions missing a distinct second successor | 54 | 97 | 151 |
+| Names flagged for review | 60 | 140 | 200 |
+| Handwritten routine contracts | 75 | 216 | 291 |
+
+### What remains for the trainer
+
+1. Follow one program in each language from keyboard input through
+   translation, execution and display. Start with the [9+3 walkthrough](walkthroughs.md).
+   Trace calls across the bank boundary and explain where the two languages
+   share routines or supply different inputs. Review the flagged names in
+   context and document complete routines through their exits.
+2. Account for every unclassified byte and unexecuted start. Use the
+   [audit candidates](../docs/firmware-audit.md#trainer-entries-still-awaiting-execution)
+   to design inputs. For each missing branch outcome, record a replay or
+   demonstrate from the callers and flag writers why it cannot occur.
+   Keep unsupported interpretations open.
+3. Resolve whether $0902 can enter $0950 as code. Preserve its verified
+   use as the operand of the jump at $094F. The [dual use of $0808](alternate-paths.md)
+   shows why both roles matter. Explain the unexpected ENTIER result
+   separately from proving that the instruction ran.
+
+Use the existing manuals, public archives and reproducible emulator runs
+without making progress depend on access to physical hardware. Keep the
+trainer milestone open while any routine, byte role or branch outcome
+remains unexplained. A high coverage percentage alone cannot establish
+that a reader can predict the behavior.
+
+## Progress across both images
+
 See [reading paths](reading-paths.md) for the checked examples and evidence
 limits. The current naming reports flag 297 П7 and 200 trainer labels.
 The reader covers 1,810 and 1,532 named code entries through their first
