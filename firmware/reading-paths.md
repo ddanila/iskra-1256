@@ -244,6 +244,11 @@ will send a second character.
 
 ## Follow a cassette field in both directions
 
+For П10, start with [RECORD and a fresh TAPE](trainer-block.md). Compare
+$155B with П7 $3285 and $32B2. Follow the byte at $0020 before and
+after a busy reply. On a working load, DISPLAY can use RAM immediately.
+On a damaged checksum it can use RAM even after 0145.
+
 Select **String cassette round trip** or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).
 At $36C6 predict eight stores to $01FD down to $01F6. The editor loop
 uses B2:A0 for the source, B3:A2 for the destination, BE for remaining

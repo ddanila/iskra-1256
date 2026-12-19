@@ -42,6 +42,26 @@ The system manual 1.320.118 ТО describes the larger installation.
   Scan 24 contains the execution chart (appendix 3) and block diagram
   (appendix 2). Use the chart for future comparisons with the HDL.
 
+## Cassette interface
+
+For the П12 cassette board 3.055.146, read §6.9 on pp. 28–35.
+Table 10 (scans 16–17) gives the hexadecimal command codes. $0B
+takes a motion code, $0F supplies extended status and $04 polls
+the unfinished request. The information and state lines are separate.
+On a read, $0C seeks the separator before $0D requests a byte.
+Status three reports a framing fault. An unanswered request is a
+[processor timeout](circuit-boot.md), a different condition.
+
+Section 6.9.3 (p. 33) gates the input bus with the third command
+bit. In `6.9.9–11 and table 11 (scan 18), the forward direction
+selects bits 2…9 of Рг2 for ordinary data. ВУС selects the extended
+status instead. Compare the [trainer block](../firmware/trainer-block.md)
+at $1F53, $1561 and $158F. On writes, table 10 specifies 5.5 ms for
+the first request and ties the next completion to the preceding byte.
+Section 6.9.16 specifies 100 μs pulses with a 500 μs period.
+The byte experiment varies the number of busy polls independently of
+these durations.
+
 ## Table 12 and the measured workloads
 
 Scan 23, printed p. 44, left half rotated clockwise, is the binary

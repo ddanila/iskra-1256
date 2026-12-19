@@ -6,6 +6,13 @@ A sound-card capture of a magnetic head may require different equalization,
 filtering, speed correction and transition detection. Historical interchange
 has not been demonstrated.
 
+For the trainer’s TAPE and RECORD keys, use the [П12 block
+experiment](../firmware/trainer-block.md). It exercises the command
+and reply lines in [3.030.002 ТО](logic-unit.md#cassette-interface).
+Its `.block` files hold one forward payload and checksum.
+The audio tools below expect П7 zones and cannot infer physical
+framing from that block.
+
 ## Try a round trip
 
 Use Python 3, NumPy, a C11 compiler and Make. The tests also need Icarus

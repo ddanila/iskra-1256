@@ -189,16 +189,19 @@ In `cold-record`, the device reply test at $1F59 falls through to a call
 at $1F5B. The [routine at $0115](trainer/01_runtime.asm#L22) exchanges $08
 and $0F through $1F5E, then supplies $63 to the diagnostic reporter.
 The screen prints 0143 in octal. A different run, `a-double-cos-0`,
-reads $0126 as data. This establishes the boundary. The recording path
-still needs hardware evidence before assigning physical tape operations
-to those device values. In [dictionary-eof](../docs/firmware-audit.md#end-of-file),
+reads $0126 as data. This establishes the boundary.
+[Table 10](../docs/logic-unit.md#cassette-interface) identifies the two
+motion codes as stop playback and rewind. The [timeout slot at $1566](trainer-block.md#what-the-drive-reports)
+also reaches $0115. In [dictionary-eof](../docs/firmware-audit.md#end-of-file),
 $1F53 sends command $0F to device 8. An attached empty virtual cassette
 takes the other branch at $1F59, reaching the transfer loop at $1588
 and the END OF FILE diagnostic call at $15B6.
 
-With RECORD and an attached drive, follow [the three attempts](../docs/firmware-audit.md#record-and-automatic-verification)
+With the short TAP adapter, follow [the three attempts](../docs/firmware-audit.md#record-and-automatic-verification)
 from $1513 through $154A, $159E and $15C0. Compare the adapter byte at
-$158A with A4 at $159B before interpreting the error at $15CA.
+$158A with A4 at $159B before interpreting the error at $15CA. Compare a
+[successful verification](trainer-block.md#one-reader-two-uses) where
+the completion poll puts the requested data on IN.
 
 ### Editor, token lookup and diagnostics
 

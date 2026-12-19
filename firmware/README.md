@@ -15,6 +15,8 @@ In [the pointer-three experiment](trainer-position.md), vary the array
 bound and the number of literal spaces to select any execution byte.
 Step through a CALL built from the preceding JMP and the following ADD.
 
+[Save and reload a trainer program](trainer-block.md) to compare the
+cassette controllers, the working registers and recovery after an error.
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.

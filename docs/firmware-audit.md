@@ -247,11 +247,11 @@ control too. The audit worker explicitly disconnects the drive for this control.
    begins ERASE. $0DE9 returns to $15B8 with stack depth restored.
 
 The [logical cassette adapter](../third_party/dac-emulation/machines/iskra1256/cassette.h)
-models 256-byte zones inferred from П7. Both processors use that adapter.
-The [drive documentation](cassette.md) leaves the trainer controller
-protocol unresolved. The observed execution depends on synthetic
-conditions. Identifying the physical EOF condition requires a capture
-from the original controller.
+has a 256-byte service inferred from П7. Both processors use that
+service in this comparison. The [separate П12 model](../firmware/trainer-block.md)
+uses the command and data selection in the [logic-unit manual](logic-unit.md#cassette-interface).
+It also reaches END OF FILE after a nonzero, verified block. The
+message alone cannot identify the physical end of a recording.
 
 | Additional native control | Observation |
 |---|---|
@@ -331,6 +331,11 @@ to repeat the earlier keyboard searches.
 
 ## RECORD and automatic verification
 
+To save a program and run it in a fresh machine, use [the П12
+experiment](../firmware/trainer-block.md). To reproduce the earlier
+256-byte adapter behavior at revision `356078b`, run the matched
+controls below. Both services remain selectable on the same map.
+
 Select the trainer on the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
 and choose **Replay all three**. The first column shows disconnected TAPE,
 the second shows TAPE with an empty drive, and the third records to a new
@@ -376,25 +381,19 @@ last keyboard wait, including RAM and the bytes left on the cassette.
 
 | Selector | Destination | Evidence |
 |---|---|---|
-| $1566, status 0 | $156A | Unseen. A disconnected device exits earlier. The ready adapter returns 1 or 2 for command $04. |
-| $1567, status 1 | $155B | Observed busy loop after 256 reads, only in bounded runs. Excluded from the published byte map. |
-| $1568, status 2 | $156F | Verified with empty TAPE and RECORD. |
-| $1569, status 3 | $156C | No implementation of this command $04 reply in the current adapter. |
-| $15AF, W2 clear | $15B1 | Verified for EOF and final RECORD cleanup. |
-| $15AF, W2 set | $156C | Unseen at this branch. RECORD reaches $156C from $159E and $15C4. |
+| $1566, status 0 | $156A | `p12-interface` loses the interface after six answered requests. `p12-drive` loses readiness earlier and bypasses this slot. |
+| $1567, status 1 | $155B | `p12-load-fortran` repeats once for every read and completes. |
+| $1568, status 2 | $156F | Both adapters reach this slot. Compare IN at $158F with `p12-load-algol`. |
+| $1569, status 3 | $156C | `p12-leading` rejects the first frame and `p12-separator` rejects frame 27. |
+| $15AF, W2 clear | $15B1 | `p12-record-algol` verifies $60 against $60. |
+| $15AF, W2 set | $156C | `p12-checksum` compares the changed $61 against $60. |
 
-At $15AC the firmware computes the byte difference A4 − A5, then
-subtracts one. A nonzero difference would set W2 on that last subtraction
-and reach $156C. Both EOF and the third mismatch enter this test with
-A4 = A5 = 0. A genuine nonzero checksum mismatch remains unobserved.
-
-The [drive manual and controller evidence](cassette.md#evidence) describe
-physical framing, transport and write protection. They leave the timing
-of the trainer input latch unresolved. The 256-byte adapter comes from
-П7 observations. The trainer sends a continuous block with a final sum.
-This alone cannot establish the physical zone format. Both CPU models
-share the same adapter. A hardware capture of device 8 commands $0D,
-$0F and $04 with nonzero data is needed before changing it.
+[The checksum walk](../firmware/trainer-block.md#why-display-works-after-0145)
+explains why the last subtraction sets W2 even when the arithmetic
+result is zero. Compare [the drive manual](cassette.md#evidence)
+with [the interface table](logic-unit.md#cassette-interface) before
+interpreting the media. These trials test a logical stream and
+explicit reply sequences. They leave the physical zone format open.
 
 ### Reproduce the cassette investigation
 
@@ -403,13 +402,12 @@ make firmware-cassette-search
 make firmware-cassette-verify
 ```
 
-The first target runs 32 native cases. Of these, 25 reach keyboard
-waits. Seven hit the 20 million instruction limit per contact, including
-the attempt to read a trainer-generated zone. After the first 256 bytes
+The first target searches the short adapter. The attempt to read
+a trainer-generated zone hits the 20 million instruction limit per contact. After the first 256 bytes
 the adapter stays busy. A queued second TAPE contact is never consumed.
 Protected RECORD leaves the medium empty and first mismatches at RAM
 $0026. The timed transport gives the same final diagnostics as the
-instant adapter. No successful trainer round trip has been demonstrated.
+instant adapter. Use the separate П12 service to complete the round trip.
 
 Under `build/firmware-cassette/`, `matrix.json` records each case,
 command/status counts in decimal, dispatch counts in slot order and
@@ -421,8 +419,11 @@ output ACC, stack depths, device input and output, last RAM address
 stop at 150,000. C, D and T summarize all commands, dispatches and final
 media state. `record.tap` contains the single captured zone.
 
-The second target checks the three retained runs against circuit digests.
-The DAC export additionally checks the browser screen and zone SHA-256.
+The second target checks the retained TAP controls against circuit
+digests and runs [the independent П12 comparison](../firmware/trainer-block.md#reproduce-the-comparison).
+Inspect `p12.json` and the generated `.block` files in the same folder.
+The DAC export also checks the browser display, cassette position and
+exact bytes. It feeds the actual RECORD output to a fresh instance.
 No run supplies a PC, patches RAM or forces device replies.
 
 ## Source decisions
