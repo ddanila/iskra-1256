@@ -625,7 +625,7 @@ def guide_arguments(name, rows, mark, result):
             if name == "array-parameter":
                 stop(
                     0x3B23,
-                    "Enough elements",
+                    "Compare extents",
                     "Two is less than three. Copy the required extent back to pointer twelve.",
                     dest=0x3B25,
                 )
@@ -638,7 +638,7 @@ def guide_arguments(name, rows, mark, result):
                 return
             stop(
                 0x3B23,
-                "Insufficient extent",
+                "Compare extents",
                 "Two equals one plus one. Equality fails the strict comparison.",
                 dest=0x3B39,
             )
@@ -680,7 +680,7 @@ def guide_arguments(name, rows, mark, result):
         if name == "tiny-product":
             stop(
                 0x9AB,
-                "Mode four",
+                "Underflow mode",
                 "A3.low equals four. Report the underflow directly.",
                 dest=0x9B0,
             )
@@ -688,8 +688,8 @@ def guide_arguments(name, rows, mark, result):
         else:
             stop(
                 0x9AB,
-                "Mode zero",
-                "The exponential calculation can continue with the zero intermediate.",
+                "Underflow mode",
+                "A3.low is zero. The exponential calculation can continue with the zero intermediate.",
                 dest=0x9AD,
             )
             stop(
@@ -809,7 +809,7 @@ def guide_arguments(name, rows, mark, result):
         negative = name == "power-index"
         stop(
             0x485,
-            "Two-digit scale",
+            "Scale check",
             "$9D plus $10 gives $AD."
             if negative
             else "$9D plus $62 gives $FF. The scale still fits.",
@@ -850,7 +850,7 @@ def guide_arguments(name, rows, mark, result):
         negative = name.startswith("negative") or name == "power-small"
         stop(
             0x485,
-            "Scale limit",
+            "Scale check",
             "$9D plus $64 carries."
             if name == "power-small"
             else "$9D plus $63 carries. The normal unpacking path is skipped.",

@@ -244,7 +244,7 @@ already supplied a bias can obtain a different code.
 
 The [boundary manifest](trainer-recovery.json) records 886 starts
 as sequences of instruction widths. At
-[$094F](trainer/06_arithmetic.asm#L994), `search-1256-600` executes
+[$094F](trainer/06_arithmetic.asm#L1017), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
 BW2 at $0902. Only the fallthrough appeared in those 604 sessions.
 The later [integer-real replay](alternate-paths.md#integer-assignment) takes

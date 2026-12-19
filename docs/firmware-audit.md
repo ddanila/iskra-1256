@@ -12,12 +12,12 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 250 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 672 | 7,029 | 4,243 | 3,940 | 15,210 | 1,174 | 92.83% |
+| Trainer audit, 733 | 7,183 | 4,343 | 3,991 | 15,515 | 869 | 94.70% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 908 and 566 distinct bytes. DAC shows 909 and 568 changed
+added 908 and 871 distinct bytes. DAC shows 909 and 873 changed
 roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use. The 90% and 95% exploration targets
-remain open. Of the visited conditional sites, 201 and 124 still have a
+remain open. Of the visited conditional sites, 201 and 94 still have a
 distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -224,7 +224,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 672 sessions demonstrate **62 of 63** entries. The native batch
+The 733 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -277,7 +277,7 @@ here, so an exhausted valid trainer file remains untested.
 
 Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
 was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in all 313 complete lookups. Contact $63
+same P and R at $0A9C–0A9D in all 322 complete lookups. Contact $63
 alone reaches that expansion from $2188. Contact $DF means shifted
 $5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
 contains $DF. Contact $20 maps to $5F on both planes.
@@ -411,10 +411,10 @@ No run supplies a PC, patches RAM or forces device replies.
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) checks 113 newly
-decoded starts in П7 and 209 in the trainer. The assembler verifies the
+decoded starts in П7 and 261 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 790 and
-706 bytes marked unclassified. Unseen regions also contain plausible
+574 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -451,14 +451,21 @@ $3D6A. **boolean-literal** reaches $2DB1 through an unnamed output field.
 The source for each example, subsequent keys and expected output are in
 [trainer-replays.json](../firmware/trainer-replays.json).
 
+The [argument](../firmware/trainer-arguments.md) and
+[scale](../firmware/trainer-scales.md) cases add 61 recordings to that
+checkpoint, with 154 new instruction starts, 100 operand addresses and
+51 table slots. Of the starts, 52 previously appeared as raw bytes. The
+rest were static decodes. **power-within** calls $07AA, **pass-label**
+enters $1F6E and **short-argument** calls $33D3 before restarting RUN.
+Run `python3 -m tools.trainer_limits` to reproduce three excluded cases
+that hit the invalid decimal input guard. Run `make firmware-digits`
+for the separate register tests.
+
 ### Trainer entries still awaiting execution
 
 | Candidate | Next experiment |
 |---|---|
 | $0100 | Compare reset-line entry with a cold boot. Keep a forced reset vector outside keyboard coverage. |
-| $07AA | Vary exponent limits and inspect the carry at $0485 before the $0489 call. |
-| $1F6E | Vary field and buffer lengths across the B8 threshold at $2F87. |
-| $33D3 | Vary nested expression result counts and watch for the adjustment at $3B39. |
 
 ## Run the investigation
 

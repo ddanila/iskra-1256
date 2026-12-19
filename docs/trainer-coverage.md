@@ -28,7 +28,10 @@ observed destinations), 847 executed. The remaining addresses are
 `0100 07AA 0808 0DF6 1F6E 2DB1 31F6 33D3`. Some may overlap other
 instructions or data. No claim of complete reachable coverage is possible
 until the unseen ranges and unvisited branch outcomes have been classified.
-The later [audit](firmware-audit.md) confirms $0808 via ENTIER(−1.01).
+The later [audit](firmware-audit.md) confirms $0808 via ENTIER(−1.01),
+$0DF6, $2DB1 and $31F6 through typed I/O, $07AA in the power scale,
+$1F6E through LABEL and $33D3 in the short array call. The table above
+retains the original 604-session comparison.
 A passing diagnostic checks the first reported error. It contributes
 separately from successful computations.
 

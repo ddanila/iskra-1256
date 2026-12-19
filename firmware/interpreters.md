@@ -87,10 +87,16 @@ The list arguments differ, but both reach $1EAD and the handler at
 $3584. **array-io** and **format-reversion** show the separator call
 when another array element remains.
 
+Follow the formal declarations in the [argument guide](trainer-arguments.md).
+The grammar reads $1887 for a procedure, $188B for a switch and $188F
+for a label in the respective examples. The word in the source alone
+does not identify the reader. Confirm the slot at $183A and the later
+class comparison at $2A7A.
+
 ## Evidence and reproduction
 
 Run `make firmware-layouts RESTORED=1`. The grammar target produces
-64 independent recordings. The layout target checks addresses, source
+83 independent recordings. The layout target checks addresses, source
 mapping, all decoder routes and the array conversions. The circuit engine
 replays each contact stream and checks the session observations and final
 state. Intermediate step numbers come from the fast core. Historical and
