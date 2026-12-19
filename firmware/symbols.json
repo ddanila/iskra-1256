@@ -2373,9 +2373,9 @@
       "Save ACC in A0 and compare it with fourteen"
     ],
     "0879": [
-      "set_division_selector",
+      "select_mode_one",
       "observed",
-      "Set the low nibble of A3 before the division continuation"
+      "Enter directly with zero for mode one, or fall through from $0878 for mode two"
     ],
     "089B": [
       "retreat_math_destination",

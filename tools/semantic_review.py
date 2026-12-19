@@ -22,7 +22,6 @@ UNKNOWN = {
         0x23CD: "Operand of XORI at 23CC. Confirm the bank and target of the proposed call at 3009.",
     },
     "trainer": {
-        0x0950: "Operand of JMP $0922 at $094F in search-1256-600. No taken $0902 branch to this byte observed.",
     },
 }
 PLACEHOLDER = re.compile(

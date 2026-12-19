@@ -2107,7 +2107,7 @@ route_integer_power:
 ; Dispatch $39A4 index $0B
 reset_expression_control:
     ST [control_flags]        ; 3AC0 ↑Я
-    CALL test_control_bit_four_and_test_w1 ; 3AC2 ПВ
+    CALL apply_pending_conversion ; 3AC2 ПВ
 
 ; observed · Check the mode before resuming translation
 finish_percent_output:
@@ -2151,7 +2151,7 @@ begin_divide_path:
     SUBK 1                    ; 3AE8 −К
     BW2 .use_real_mode        ; 3AE9 УП2
     BANK                      ; 3AEB УСП
-    CALL set_division_selector ; 3AEC ПВ
+    CALL select_mode_one ; 3AEC ПВ
     JMP dispatch_expression_state ; 3AEE БП
 
 .use_real_mode:

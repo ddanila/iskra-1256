@@ -288,6 +288,9 @@ def check_promotions(image, m):
             raise ValueError("lost operand and dispatch overlap at 37C9")
     elif m.roles[0x808] != 3 or m.edges[0x949] != {0x808} or m.access[0x808] != {("R", 34, 255)}:
         raise ValueError("lost alternate entry through the operand of 0807")
+    elif (m.roles[0x950:0x952] != bytes([3, 2]) or m.edges[0x902] != {0x904, 0x950}
+          or m.edges[0x952] != {0x922} or m.edges[0x8E7] != {0x8E9, 0x8EF}):
+        raise ValueError("lost integer conversion or range error path")
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
 

@@ -628,13 +628,14 @@ test_control_bit_five_and_test_w1:
     RET                       ; 3F87 ВВ
 
 .check_flag:
-    CALL test_control_bit_four_and_test_w1 ; 3F88 ПВ
+    CALL apply_pending_conversion ; 3F88 ПВ
     ST [expression_flags]     ; 3F8A ↑Я
     ADDI $74                  ; 3F8C +С
     CALL store_numeric_result ; 3F8E ПВ
     RET                       ; 3F90 ВВ
 
-test_control_bit_four_and_test_w1:
+; Contract · With ACC zero, leave the value alone if control bit four is set or no conversion is pending. Otherwise consume expression_bit_four and use expression_mode to select the lower-bank conversion.
+apply_pending_conversion:
     CALL test_control_bit_four ; 3F91 ПВ
     BNW1 .done                ; 3F93 УП0
     ADD [expression_bit_four] ; 3F95 +Я
@@ -643,14 +644,14 @@ test_control_bit_four_and_test_w1:
     ST [expression_bit_four]  ; 3F9B ↑Я
     ADD [expression_mode]     ; 3F9D +Я
     SUBK 1                    ; 3F9F −К
-    BW2 .divide               ; 3FA0 УП2
+    BW2 .mode_one             ; 3FA0 УП2
     BANK                      ; 3FA2 УСП
-    CALL bias_digit_mode      ; 3FA3 ПВ
+    CALL select_integer_assignment ; 3FA3 ПВ
     RET                       ; 3FA5 ВВ
 
-.divide:
+.mode_one:
     BANK                      ; 3FA6 УСП
-    CALL set_division_selector ; 3FA7 ПВ
+    CALL select_mode_one ; 3FA7 ПВ
 
 .done:
     RET                       ; 3FA9 ВВ

@@ -720,19 +720,22 @@ clear_exponent_sign:
     ST B2                     ; 0876 ↑В
     RET                       ; 0877 ВВ
 
-; Static call candidate. Bank selection and return path need a trace.
-bias_digit_mode:
+; INTEGER I and I:=3/2 enter here from $3FA3 with zero ACC and bank zero.
+; Fall through both increments. Direct calls at $0879 skip the first.
+; Contract · From $3FA3 select mode two in A3.low and page zero. Test the exponent in B2 before storing the assignment. The normal return resumes at $3FA5.
+select_integer_assignment:
     ADDK 1                    ; 0878 +К
 
-; observed · Set the low nibble of A3 before the division continuation
-set_division_selector:
+; observed · Enter directly with zero for mode one, or fall through from $0878 for mode two
+; Contract · Direct calls with ACC zero select mode one. The integer assignment falls through with one in ACC. Both paths preserve A3.high and select page zero.
+select_mode_one:
     ADDK 1                    ; 0879 +К
 
 ; Observed from $09C2. See a-diagnostic-2.
 resume_digit_page:
     ST.L A3                   ; 087A ↑МА
     PAGE                      ; 087B УСМ
-    JMP mask_b2_with_40       ; 087C БП
+    JMP test_exponent_bit_six       ; 087C БП
     .byte $2F, $B9, $B8, $C2  ; 087E unclassified
 
 route_group_fill:
@@ -803,16 +806,16 @@ route_arithmetic_error:
     .byte lo(route_arithmetic_diagnostic) ; 08B5 dispatch offset from $08B3
     .byte $38, $38, $38       ; 08B6 unclassified
 
-mask_b2_with_40:
+test_exponent_bit_six:
     ADD B2                    ; 08B9 +В
     ANDI $40                  ; 08BA ∧
-    BW1 compute_arithmetic_limit_minus_one ; 08BC УП1
+    BW1 check_conversion_range ; 08BC УП1
     SUB.L A3                  ; 08BE −МА
     BW2 check_power_exponent_sign ; 08BF УП2
     ADD B2                    ; 08C1 +В
     ADDK 1                    ; 08C2 +К
     ANDI magnitude_mask       ; 08C3 ∧
-    BW1 check_digit_mode      ; 08C5 УП1
+    BW1 route_subunit_mode      ; 08C5 УП1
 
 ; observed · Select a page before filling the short group
 ; Contract · Select the page in ACC, clear the first group of digits and leave B2 at $40.
@@ -827,16 +830,18 @@ clear_digits_and_set_exponent:
     ST B2                     ; 08CE ↑В
     RET                       ; 08CF ВВ
 
-check_digit_mode:
-    ADD.L A3                  ; 08D0 +МА ?
-    SUBK 1                    ; 08D1 −К ?
-    BW2 select_page_and_clear_digits ; 08D2 УП2 ?
+; Here (B2 + 1) & $7F was zero and mode was nonzero. An unchanged
+; mode cannot borrow on subtracting one. The half case clears the group.
+route_subunit_mode:
+    ADD.L A3                  ; 08D0 +МА · integer-half
+    SUBK 1                    ; 08D1 −К · integer-half
+    BW2 select_page_and_clear_digits ; 08D2 УП2 · integer-half
 
 ; observed · Adjust the digit index and select a page nine handler
 dispatch_adjusted_digit:
     CALL adjust_digit_index   ; 08D4 ПВ
     DISPATCH $09              ; 08D6 ПК
-    .byte lo(check_rounding_digit_mode) ; 08D8 dispatch offset
+    .byte lo(route_conversion_mode) ; 08D8 dispatch offset
 
 check_power_exponent_sign:
     ADD B2                    ; 08D9 +В
@@ -844,23 +849,26 @@ check_power_exponent_sign:
     BW2 add_80_into_b2        ; 08DC УП2
     JMP select_page_and_clear_digits ; 08DE БП
 
-compute_arithmetic_limit_minus_one:
+; With ACC zero, the low digit of limit − 1 must cover B2.low.
+; Limit six permits exponents 0…5. On borrow, mode zero selects $58
+; (octal 0130, ENTIER), mode two $44 (octal 0104, INTEGER assignment).
+check_conversion_range:
     ADD [arithmetic_limit]    ; 08E0 +Я
     SUBK 1                    ; 08E2 −К
     SUB B2                    ; 08E3 −В
     BW1 dispatch_adjusted_digit ; 08E4 УП1
-    SUB.L A3                  ; 08E6 −МА ?
-    BW2 .retry_bias           ; 08E7 УП2 ?
-    ADDI $44                  ; 08E9 +С ?
+    SUB.L A3                  ; 08E6 −МА · integer-limit
+    BW2 .report_entier_limit  ; 08E7 УП2 · integer-limit
+    ADDI $44                  ; 08E9 +С · integer-limit
 
-.repeat:
-    BANK                      ; 08EB УСП ?
-    CALL report_diagnostic_across_banks ; 08EC ПВ ?
-    RET                       ; 08EE ВВ ?
+.send_range_error:
+    BANK                      ; 08EB УСП · integer-limit
+    CALL report_diagnostic_across_banks ; 08EC ПВ · integer-limit
+    RET                       ; 08EE ВВ · integer-limit
 
-.retry_bias:
-    ADDI $58                  ; 08EF +С ?
-    JMP .repeat               ; 08F1 БП ?
+.report_entier_limit:
+    ADDI $58                  ; 08EF +С · floor-limit
+    JMP .send_range_error     ; 08F1 БП · floor-limit
 
 ; observed · Start the digit helper with B2 plus one
 adjust_digit_index:
@@ -882,13 +890,11 @@ clear_and_align_digit_group:
 ; Focus · Digit count · Track the remaining digits through the arithmetic loop.
 .org $0900
 
-; With ACC zero, A3.low of two or more would set W2 and enter the
-; operand of $094F. All 44 audited visits instead reach $0904.
-; Contract · Compare the mode digit with two before testing W2. Only fallthrough is observed.
-check_rounding_digit_mode:
+; Contract · A3.low at least two enters the operand at $0950. Modes zero and one continue through the sign test at $0904.
+route_conversion_mode:
     ADD.L A3                  ; 0900 +МА
     SUBK 2                    ; 0901 −К
-    BW2 rounding_jump_operand ; 0902 УП2
+    BW2 bias_integer_count ; 0902 УП2
     ADD B2                    ; 0904 +В
     ADDI $80                  ; 0905 +С
     BW2 .check_rounding_mode  ; 0907 УП2
@@ -967,11 +973,13 @@ check_fractional_tail:
     ST A3                     ; 094B ↑А
     ST.L [A0]                 ; 094C ↑М(А)
     CALL round_leading_digit  ; 094D ПВ
-; search-1256-600 returns to the count test. The mode branch at $0902
-; names the operand (rounding_jump_operand) but has never entered it.
+; From $094F the low byte $22 selects $0922. From $0902 the same byte
+; is ORI. With ACC zero, limit six and B2 zero, $57 + 6 − 0 − 1
+; gives $5C. W1 selects the return at $092B without rounding 3/2.
     JMP remaining_digit_count ; 094F БП
-    .byte $57                 ; 0951 unclassified
-    JMP remaining_digit_count ; 0952 БП ?
+.overlap $0950
+    ORI $57                   ; 0950 ∨ · integer-real
+    JMP remaining_digit_count ; 0952 БП · integer-real
     .byte $69                 ; 0954 unclassified
 
 ; Contract · Align the group before examining the low rounding digit.

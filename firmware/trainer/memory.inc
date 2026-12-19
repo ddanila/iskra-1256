@@ -9,9 +9,9 @@
 .var pointer_3_high = $6C
 .var pointer_3_low = $6D
 
-; Alternate entry from $0949. The entry at $0950 remains hypothetical.
+; Both entries share the preceding instruction’s operand.
 .equ enter_product_from_tail, $0808
-.equ rounding_jump_operand, $0950
+.equ bias_integer_count, $0950
 
 ; Additional direct offsets used by the reviewed helpers.
 .var control_flags = $44

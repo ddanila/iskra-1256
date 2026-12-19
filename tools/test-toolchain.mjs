@@ -260,3 +260,21 @@ assert.deepEqual(
   for (const bad of [".byte $2E,$42", ".hole 2", "BW2 $42\nRET"])
     assert.equal(build(source.replace("BW2 $42", bad)).issues[0].code, "E1102");
 }
+
+// A shared opcode may own an immediate of its own. The owner must
+// consume only the shared byte, leaving the following JMP at $0952.
+{
+  const src = ".org $094F\nJMP $0922\n.overlap $0950\nORI $57\nJMP $0922";
+  const a = build(src);
+  const roles = { 0x94f: 1, 0x950: 3, 0x951: 2, 0x952: 1, 0x953: 2 };
+  assert.deepEqual(a.starts, { 0x94f: 2, 0x950: 2, 0x952: 2 });
+  assert.equal(a.lines[0x950], a.lines[0x951]);
+  const listing = disassemble(a.bytes, a.kind, isa, { ...a, retained: {}, roles });
+  assert.equal(listing.decoded[0x950], "ORI $57");
+  assert.equal(listing.decoded[0x951], undefined);
+  const b = build(listing.source);
+  assert.deepEqual(b.bytes, a.bytes);
+  assert.deepEqual(b.starts, a.starts);
+  assert.equal(build(src.replace("ORI", "XORI")).issues[0].code, "E1102");
+  assert.equal(build(src.replace("094F", "09FE").replace("0950", "09FF")).issues[0].code, "E1101");
+}

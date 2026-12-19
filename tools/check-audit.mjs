@@ -26,13 +26,22 @@ for (const [image, sessions] of Object.entries(runs)) {
       const [code, delay] = key.split("+");
       assert.equal(cpu.advance(code ? parseInt(code, 16) : -1, Number(delay || 0)), 0, run.id);
     }
-    if (run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    const conversions = {
+      "integer-real": ["A=1.50000", "!0017 STOP"],
+      "integer-half": ["A=0.0", "!0017 STOP"],
+      "integer-limit": ["!0104 ERROR"],
+      "floor-limit": ["!0130 ERROR"],
+    };
+    if (conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
         Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
       ).filter(Boolean);
-      if (run.id.startsWith("entier-")) {
+      if (conversions[run.id]) {
+        const expected = conversions[run.id];
+        assert.deepEqual(lines.slice(-expected.length), expected);
+      } else if (run.id.startsWith("entier-")) {
         const value = {"entier-tail":"13.0000", "entier-half":"-2.00000", "entier-whole":"-1.00000"};
         assert.deepEqual(lines.slice(-2), ["A=" + value[run.id], "!0017 STOP"]);
       } else if (run.id === "p7-string-rewind" || run.id.startsWith("fields-")) {

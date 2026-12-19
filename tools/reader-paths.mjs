@@ -120,6 +120,16 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    0x878:
+      "with ACC zero, set A3.low to 2 and select page zero\nif B2 & $40 go to $08BE\nelse test the exponent at $08E0",
+    0x8d0:
+      "entry from $08C5 already excludes mode zero at $08BF\nA3.low is unchanged, so subtracting one cannot borrow\nclear the group at $08C7",
+    0x8e0:
+      "if low(limit − 1) ≥ low(B2) go to $08D4\nelse report octal 0130 for mode zero, 0104 otherwise",
+    0x900:
+      "if A3.low ≥ 2 enter $0950\nelse test the sign in B2 at $0904",
+    0x950:
+      "shared byte $22 is ORI on this path\nACC ← $57\njoin $0922 with a bias of $57\nif low($57 + limit − B2) ≠ 0 return at $092B",
     0x822:
       "repeat\n  BE ← byte(BE − 1)\n  if BE = 0 leave at $0828\n  multiply and retreat the digit source\n  restore B3 from A4\na zero initial count gives 255 products",
     0x940:
@@ -288,6 +298,26 @@ export function checkAlgorithms(image, steps, counts) {
       if (pc === 0x15cc)
         check(dest(3) === (ram[38] === ram[39] ? 0x15d1 : 0x15d3));
     } else {
+      if (pc === 0x878)
+        check(!acc && (at(2).at(-1) & 15) === 2 && dest(7) === (ram[34] & 64 ? 0x8be : 0x8e0));
+      if (pc === 0x8d0)
+        check(!acc && (ram[27] & 15) !== 0 && dest(2) === 0x8c7);
+      if (pc === 0x8e0) {
+        const fits = ((ram[0x5b] - 1) & 15) >= (ram[34] & 15);
+        check(!acc && dest(3) === (fits ? 0x8d4 : 0x8e6));
+        if (!fits) {
+          const mode = ram[27] & 15;
+          check(dest(5) === (mode ? 0x8e9 : 0x8ef) &&
+            (at(6)[4] & 255) === (mode ? 0x44 : 0x58));
+        }
+      }
+      if (pc === 0x900)
+        check(!acc && dest(2) === ((ram[27] & 15) >= 2 ? 0x950 : 0x904));
+      if (pc === 0x950) {
+        const count = 0x57 + ram[0x5b] - ram[34];
+        check(!acc && dest(1) === 0x922 && (at(4)[4] & 255) === ((count - 1) & 255) &&
+          dest(5) === (count & 15 ? 0x92b : 0x928));
+      }
       if (pc === 0x822) {
         const remaining = (ram[46] - 1) & 255;
         check(!acc && at(1).at(-1) === remaining &&

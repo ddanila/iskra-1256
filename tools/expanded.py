@@ -62,7 +62,15 @@ def verify(report, events, entries, baseline, rom, source):
         if width == 2:
             operand = (pc & 0x3F00) | ((pc + 1) & 255)
             check_role(roles, owners, operand, 2)
-            if source["loc"][pc] != source["loc"][operand]:
+            if pc == 0x094F:
+                # The older 604 runs see only the jump. The full audit
+                # independently verifies the two-byte alternate entry.
+                if (rom[pc:pc + 3] != bytes.fromhex("2F 22 57")
+                        or not text(pc).startswith("JMP remaining_digit_count ")
+                        or not text(operand).startswith("ORI $57 ")
+                        or source["loc"][operand] != source["loc"][operand + 1]):
+                    raise ValueError("changed shared jump operand at 0950")
+            elif source["loc"][pc] != source["loc"][operand]:
                 raise ValueError(f"split instruction at {pc:04X}")
         if rom[pc] < 32:
             # CALL13 has an implicit bank. Verify the symbolic destination too.

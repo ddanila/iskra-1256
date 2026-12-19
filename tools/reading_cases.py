@@ -10,6 +10,12 @@ ENTIER = {
     "entier-half": ("-1.5", "-2.00000"),
     "entier-whole": ("-1.0", "-1.00000"),
 }
+CONVERSIONS = {
+    "integer-real": ("3/2", "A=1.50000\r\n!0017 STOP"),
+    "integer-half": ("1/2", "A=0.0\r\n!0017 STOP"),
+    "integer-limit": ("1.0E6", "!0104 ERROR"),
+    "floor-limit": ("ENTIER(1.0E6)", "!0130 ERROR"),
+}
 FIELDS = {
     "fields-pair": ('"ABC"', 2, 2),
     "fields-short": ("", 1, 2),
@@ -30,6 +36,18 @@ def runs(image):
                 "image": image,
                 "contacts": Case("a", "a", source).stream(),
                 "ramKiB": 4,
+            }
+        for name, (value, _) in CONVERSIONS.items():
+            source = (
+                expression("a", value)
+                if name == "floor-limit"
+                else f"BEGIN\nINTEGER I;REAL A;I:={value};A:=I;ВЫВОД(A)\nEND"
+            )
+            yield {
+                "id": name,
+                "image": image,
+                "ramKiB": 4,
+                "contacts": Case(name, "a", source).stream(),
             }
     elif image == "p7":
         for name, (label, written, requested) in FIELDS.items():
@@ -58,6 +76,10 @@ def validate(run, output, path):
         f" A={ENTIER[name][1]}\r\n!0017 STOP\r\n"
     ):
         raise ValueError(f"{name} result changed")
+    if name in CONVERSIONS and not display(output).rstrip().endswith(
+        CONVERSIONS[name][1]
+    ):
+        raise ValueError(f"{name} conversion changed")
     if name in FIELDS:
         tape = (path / "empty.tap").read_bytes()
         last = b"TWO" if name == "fields-pair" else b"OLD"

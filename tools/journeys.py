@@ -408,6 +408,22 @@ def guide(name, rows, keys, trainer):
                 f"Array element {n}",
                 f"ЦИКЛ writes PI into five bytes beginning at ${rows[j][-4]:04X}.",
             )
+    if name.startswith("integer-") or name == "floor-limit":
+        if name.startswith("integer-"):
+            visit(0x3FA3, "Assignment", "BANK selects $0878. Two increments give mode two.")
+        else:
+            visit(0x9C2, "ENTIER", "Slot $09C6 enters $087A with zero in ACC.")
+        visit(0x8B9, "Exponent", "Bit six selects the subunit path. Otherwise compare against the precision limit.")
+        if name == "integer-real":
+            visit(0x902, "Mode two", "Two minus two sets W2. Enter the operand of the jump at $094F.")
+            visit(0x950, "Shared opcode", "ORI $57 supplies a bias for the count check at $0922.")
+            visit(0x926, "Count", "ACC is $5C. W1 returns without clearing the fractional digit.")
+        elif name == "integer-half":
+            visit(0x8D0, "Subunit", "B2 is $7F. Mode two selects the group clear.")
+            visit(0x8CE, "Zero", "Set B2 to $40 after filling the group.")
+        else:
+            visit(0x8E7, "Range error", "Mode zero selects $58. A nonzero mode selects $44.")
+            visit(0x8EC, "Diagnostic", "The upper bank formats the error index in octal.")
     if name.startswith("entier-"):
         visit(0x940, "Fraction", "Test the low digit. Five skips the backward scan. Zero requires a closer look.")
         if name != "entier-half":
