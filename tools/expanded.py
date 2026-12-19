@@ -30,7 +30,7 @@ def verify(report, events, entries, baseline, rom, source):
     import hashlib
     from collections import defaultdict
 
-    from .assembler import isa
+    from .assembler import bounded_starts, isa
 
     if report["rom"] != hashlib.sha256(rom).hexdigest():
         raise ValueError("trainer evidence belongs to a different ROM")
@@ -55,6 +55,17 @@ def verify(report, events, entries, baseline, rom, source):
         if kind == "T":
             readers[event[2]].add(pc)
     starts = recovered_starts()
+    bounded = bounded_starts("trainer")
+    # This profile witnesses the original ADDI. The separate circuit
+    # recordings also enter its immediate through the class A directory.
+    # Check every byte and both source statements before accepting a split.
+    if (rom[0x372F:0x3733] != bytes.fromhex("23 6A 02 44")
+            or not text(0x372F).startswith("ADDI $6A ")
+            or not text(0x3730).startswith("SUBK 3 ")
+            or names.get(0x3730) != "use_pair_at_page_end"
+            or bounded.get(str(0x3730)) != 1
+            or not text(0x3731).startswith("CALL append_pair ")):
+        raise ValueError("changed shared ADDI operand at 3730")
     for pc, width in starts.items():
         check_role(roles, owners, pc, 1)
         if isa()[rom[pc]]["size"] != width:
@@ -70,7 +81,7 @@ def verify(report, events, entries, baseline, rom, source):
                         or not text(operand).startswith("ORI $57 ")
                         or source["loc"][operand] != source["loc"][operand + 1]):
                     raise ValueError("changed shared jump operand at 0950")
-            elif source["loc"][pc] != source["loc"][operand]:
+            elif pc != 0x372F and source["loc"][pc] != source["loc"][operand]:
                 raise ValueError(f"split instruction at {pc:04X}")
         if rom[pc] < 32:
             # CALL13 has an implicit bank. Verify the symbolic destination too.
