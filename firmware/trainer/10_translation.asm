@@ -1442,24 +1442,28 @@ next_transfer_page:
     .byte $38, $38, $38, $38  ; 15E4 unclassified
     .byte $38, $38, $38, $0C, $50, $30, $0F, $10 ; 15E8 unclassified
 
+; Contract · ACC zero. Index $15F4 by $31. The first two states resume source input via $25A5. State two goes directly to execution at $290A. Only state three selects a hardware RET. The two DISPATCH instructions to П9 cross banks without saving a return address.
 dispatch_interpreter_state:
     ADD [interpreter_state]   ; 15F0 +Я
     DISPATCH $15              ; 15F2 ПК
-    .byte lo(dispatch_workspace_comparison) ; 15F4 dispatch offset
-    .byte lo(dispatch_workspace_comparison) ; 15F5 dispatch offset from $15F2
-    .byte lo(dispatch_pointer_comparison) ; 15F6 dispatch offset
-    .byte lo(return_to_caller) ; 15F7 dispatch offset
+    .byte lo(resume_source_input) ; 15F4 dispatch offset
+    .byte lo(resume_source_input) ; 15F5 dispatch offset from $15F2
+    .byte lo(resume_execution_cursor) ; 15F6 dispatch offset
+    .byte lo(return_from_keyboard_request) ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
-return_to_caller:
+; Contract · In state three return to the saved caller on the hardware stack. Do not infer this destination from a key alone. The DISPLAY in return-inferred reaches $15FD in state two.
+return_from_keyboard_request:
     RET                       ; 15F9 ВВ
 
 ; Dispatch $15F2 index $00
-dispatch_workspace_comparison:
+; Contract · State zero or one enters with ACC zero. Use $15FC to resume the stored-input test at $25A5.
+resume_source_input:
     DISPATCH $25              ; 15FA ПК
     .byte lo(select_stored_input) ; 15FC dispatch offset
 
 ; Dispatch $15F2 index $02
-dispatch_pointer_comparison:
+; Contract · State two enters with ACC zero. Read $0A from $15FF and fetch the next byte through pointer two. The execution cursor survived the wait for DISPLAY.
+resume_execution_cursor:
     DISPATCH $29              ; 15FD ПК
     .byte lo(fetch_execution_code) ; 15FF dispatch offset

@@ -241,11 +241,11 @@ set_stack_top:
     ST [pointer_0_low]        ; 2905 ↑Я
     RET                       ; 2907 ВВ
 
-; Contract · Poll the keyboard across banks before consuming the next execution record.
+; Contract · With ACC zero ask П10 for a key or permission to continue. The CALL saves $290A. State two also reaches $290A directly through $15FD, including after DISPLAY in resume-single.
 poll_before_execution:
     CALL poll_keyboard_across_banks ; 2908 ПВ
 
-; observed · Read pointer two, split the code into selector nibbles and advance the pointer.
+; Contract · Read one execution byte through pointer two. Keep it in A0 and $40. Put the low digit in A4 and the high digit in $52. Advance two before dispatching by the high digit at $2919. For $DD both digits are thirteen and slot $2928 enters $29D1.
 fetch_execution_code:
     CALL read_pointer_two     ; 290A ПВ
     CALL mirror_argument      ; 290C ПВ
@@ -260,10 +260,10 @@ fetch_execution_code:
     DISPATCH $29              ; 2919 ПК
     .byte lo(select_push_expression) ; 291B dispatch offset
     .byte lo(select_push_expression) ; 291C possible offset for $2919
-    .byte lo(select_dispatch_by_a4) ; 291D dispatch offset
+    .byte lo(route_field_token) ; 291D dispatch offset
     .byte lo(route_expression_action) ; 291E dispatch offset
     .byte lo(check_numeric_execution_mode) ; 291F dispatch offset
-    .byte lo(select_compare_a4_with_ten) ; 2920 dispatch offset
+    .byte lo(route_subscript_token) ; 2920 dispatch offset
     .byte lo(check_numeric_execution_mode) ; 2921 possible offset for $2919
     .byte lo(check_numeric_execution_mode) ; 2922 possible offset for $2919
     .byte lo(route_operand_action_nine) ; 2923 dispatch offset
@@ -421,21 +421,25 @@ initialize_execution_window:
     RET                       ; 29BC ВВ
 
 ; Dispatch $2919 index $05
-select_compare_a4_with_ten:
+; Contract · For a $5x code, add three in all. Slot $29C5 tests digit ten on page $35.
+route_subscript_token:
     ADDK 1                    ; 29BD +К
 
 ; Dispatch $2919 index $00
+; Contract · For a $0x or $1x code, add two in all. Slot $29C4 selects the current expression byte.
 select_push_expression:
     ADDK 1                    ; 29BE +К
 
 ; Dispatch $2919 index $02
-select_dispatch_by_a4:
+; Contract · For a $2x code, add one. Slot $29C3 routes the low digit to a separate operand table.
+route_field_token:
     ADDK 1                    ; 29BF +К
 
 ; Dispatch $2919 index $03
+; Contract · A $3x code enters with ACC zero and reaches $35B0. The preceding entries add one, two or three to select the other page $35 actions.
 route_expression_action:
     DISPATCH $35              ; 29C0 ПК
-    .byte lo(compare_a4_with_ten) ; 29C2 dispatch offset
+    .byte lo(decode_expression_operator) ; 29C2 dispatch offset
     .byte lo(dispatch_operand_action) ; 29C3 dispatch offset
     .byte lo(dispatch_current_expression_byte) ; 29C4 dispatch offset
     .byte lo(test_operand_action_ten) ; 29C5 dispatch offset
@@ -465,6 +469,7 @@ select_class_c_record:
     ADDK 1                    ; 29D0 +К
 
 ; Dispatch $2919 index $0D
+; Contract · For a $Dx code, add one. Slot $29D5 passes A4 to $384C. END and ALGOL assignment differ in that low digit.
 select_save_operand_class:
     ADDK 1                    ; 29D1 +К
 
@@ -749,16 +754,17 @@ execution_pop_pointer_four:
     RET                       ; 2ADC ВВ
 
 .check_argument:
-    ADD [expression_flag_a]   ; 2ADD +Я
+    ADD [named_actual]        ; 2ADD +Я
     XORI $00                  ; 2ADF ДС
     BW1 .combine_flags        ; 2AE1 УП1
-; For a named actual passed by value, only mode four reaches the
-; count test. With at least one selector, value-function branches
-; from $2AEC to the common class comparison.
-    ADD [execution_mode]      ; 2AE3 +Я · value-array
-    XORI $04                  ; 2AE5 ДС · value-array
+; A named VALUE argument of class four reaches the count test.
+; A nonzero low digit means there are arguments (value-function).
+; Zero borrows on subtracting one. Skip class equality and check
+; the Boolean bit directly. At RUN see $3BCB in nullary-number.
+    ADD [actual_class]        ; 2AE3 +Я · value-array
+    XORI function_class       ; 2AE5 ДС · value-array
     BNW1 .repeat              ; 2AE7 УП0 · value-array
-    ADD [selector_count]      ; 2AE9 +Я · value-function
+    ADD [argument_count]      ; 2AE9 +Я · value-function
     SUBK 1                    ; 2AEB −К · value-function
     BW1 .repeat               ; 2AEC УП1 · value-function
 
@@ -841,10 +847,10 @@ find_matching_name:
 ; A zero length marks a boundary. $40 counts a loop and continues
 ; the search. Otherwise leave the caller’s initial match byte intact.
     ADD name_tag              ; 2B4D +В
-    ANDI $20                  ; 2B4E ∧
+    ANDI bound_edge_bit       ; 2B4E ∧
     ST boundary_flag          ; 2B50 ↑В
     ADD name_tag              ; 2B51 +В
-    ANDI $40                  ; 2B52 ∧
+    ANDI continue_search_bit  ; 2B52 ∧
     BNW1 .advance_count       ; 2B54 УП0
     RET                       ; 2B56 ВВ
 
@@ -889,52 +895,59 @@ find_matching_name:
     ST name_match             ; 2B85 ↑В
     RET                       ; 2B86 ВВ
 
-; Contract · Save the incoming byte in B3 and clear B5 before testing for $FF.
-store_b3_and_clear_b5:
-    ST B3                     ; 2B87 ↑В
-    ST B5                     ; 2B88 ↑В
+; $2B00…36 holds the spellings end to end. Only the low nibble of
+; each directory byte at $2B37…45 is a length. Bit four distinguishes
+; the real functions through ABS from SIGN and ENTIER. For ABS, read
+; $13 at $2B43, then A B S at $2B2A…2C. $10 + index $0C gives $1C.
+; Contract · Called by $3033 with zero ACC and pointer ten on the spelling, $43 its length. Scan B3 = 0…14. Return $51 = 1 and $44 = type bit + B3 on a match, B3 = 15 on exhaustion. Changes B5, BE, A3, A4, pointer twelve and the two type bits on success. ACC zero at $2BC4. The caller retests B3.low + 1.
+find_builtin_function:
+    ST function_index         ; 2B87 ↑В
+    ST spelling_offset        ; 2B88 ↑В
 
 .check_table_index:
-    ADD B3                    ; 2B89 +В
+; ADDK sets W1 on low carry. The sentinel here is index fifteen.
+    ADD function_index        ; 2B89 +В
     ADDK 1                    ; 2B8A +К
     BW1 .done                 ; 2B8B УП1
-    ADDI $37                  ; 2B8D +С
-    ADD B3                    ; 2B8F +В
+    ADDI lo(function_lengths) ; 2B8D +С
+    ADD function_index        ; 2B8F +В
     TABLE                     ; 2B90 ТАБ
-    ST BE                     ; 2B91 ↑В
-    ST A3                     ; 2B92 ↑А
-    ADD BE                    ; 2B93 +В
-    ST.L A3                   ; 2B94 ↑МА
-    ADD [expression_state]    ; 2B95 +Я
-    SUB A3                    ; 2B97 −А
+    ST directory_entry        ; 2B91 ↑В
+    ST letters_left           ; 2B92 ↑А
+    ADD directory_entry       ; 2B93 +В
+    ST.L letters_left         ; 2B94 ↑МА
+    ADD [candidate_length]    ; 2B95 +Я
+    SUB letters_left          ; 2B97 −А
     SUBK 1                    ; 2B98 −К
-    BW1 .increment_b3         ; 2B99 УП1
+    BW1 .next_spelling        ; 2B99 УП1
     ADDI (10 << 4) | 12       ; 2B9B +С
     CALL copy_pointer         ; 2B9D ПВ
 
-.lookup_digit_limit:
-    ADD B5                    ; 2B9F +В
+.compare_letter:
+    ADD spelling_offset       ; 2B9F +В
     TABLE                     ; 2BA0 ТАБ
-    ST A4                     ; 2BA1 ↑А
-    ADDI $7E                  ; 2BA2 +С
+    ST expected_letter        ; 2BA1 ↑А
+    ADDI pointer_12_high      ; 2BA2 +С
     CALL read_pointed_byte    ; 2BA4 ПВ
-    SUB A4                    ; 2BA6 −А
+    SUB expected_letter       ; 2BA6 −А
+; After subtraction, a zero difference alone borrows on subtracting
+; one. On mismatch skip the remaining letters, including this one.
     SUBK 1                    ; 2BA7 −К
-    BW2 .increment_b3         ; 2BA8 УП2
-    ADDI $7F                  ; 2BAA +С
+    BW2 .next_spelling        ; 2BA8 УП2
+    ADDI pointer_12_low       ; 2BAA +С
     CALL increment_pointer    ; 2BAC ПВ
-    ADD B5                    ; 2BAE +В
+    ADD spelling_offset       ; 2BAE +В
     ADDK.ST 1                 ; 2BAF +К↑
-    ADD A3                    ; 2BB0 +А
+    ADD letters_left          ; 2BB0 +А
     SUBK.ST 1                 ; 2BB1 −К↑
-    SUB A3                    ; 2BB2 −А
-    BNW1 .lookup_digit_limit  ; 2BB3 УП0
+    SUB letters_left          ; 2BB2 −А
+    BNW1 .compare_letter      ; 2BB3 УП0
     ST [expression_bit_five]  ; 2BB5 ↑Я
-    ADD BE                    ; 2BB7 +В
+    ADD directory_entry       ; 2BB7 +В
     ANDI $10                  ; 2BB8 ∧
     ST [expression_bit_four]  ; 2BBA ↑Я
     ADD [expression_bit_four] ; 2BBC +Я
-    ADD B3                    ; 2BBE +В
+    ADD function_index        ; 2BBE +В
     ST [control_flags]        ; 2BBF ↑Я
     ADDK 1                    ; 2BC1 +К
     ST [execution_mode]       ; 2BC2 ↑Я
@@ -942,12 +955,12 @@ store_b3_and_clear_b5:
 .done:
     RET                       ; 2BC4 ВВ
 
-.increment_b3:
-    ADD B3                    ; 2BC5 +В
+.next_spelling:
+    ADD function_index        ; 2BC5 +В
     ADDK.ST 1                 ; 2BC6 +К↑
-    ADD B5                    ; 2BC7 +В
-    ADD A3                    ; 2BC8 +А
-    ST B5                     ; 2BC9 ↑В
+    ADD spelling_offset       ; 2BC7 +В
+    ADD letters_left          ; 2BC8 +А
+    ST spelling_offset        ; 2BC9 ↑В
     JMP .check_table_index    ; 2BCA БП
 
 ; Contract · Step pointer eight back two bytes, copy that address into four, then retreat eight by one more byte for the tag. Skip bare $80 records. Return BE = tag, A3 = low nibble and ACC zero. Pointer four addresses the byte after the spelling.
@@ -1595,7 +1608,7 @@ resolve_source_name:
     BW2 .test_bit_five        ; 2E88 УП2
     ADD [current_byte]        ; 2E8A +Я
     DISPATCH $31              ; 2E8C ПК
-    .byte lo(test_b8_then_b6) ; 2E8E dispatch offset
+    .byte lo(check_name_scope) ; 2E8E dispatch offset
     .byte lo(check_saved_console_mode) ; 2E8F dispatch offset from $2E8C
     .byte lo(report_selector_code_52) ; 2E90 dispatch offset from $2E8C
     .byte lo(select_formal_array) ; 2E91 dispatch offset from $2E8C
@@ -1610,7 +1623,7 @@ resolve_source_name:
     .byte lo(validate_switch_target) ; 2E9A dispatch offset from $2E8C
     .byte lo(check_tag_before_write) ; 2E9B dispatch offset from $2E8C
     .byte lo(count_selector)  ; 2E9C dispatch offset from $2E8C
-    .byte lo(test_b8_then_b6) ; 2E9D dispatch offset from $2E8C
+    .byte lo(check_name_scope) ; 2E9D dispatch offset from $2E8C
     .byte lo(dispatch_by_control_bit) ; 2E9E dispatch offset from $2E8C
     .byte lo(write_expression_mode) ; 2E9F dispatch offset
 
@@ -1928,7 +1941,7 @@ append_label_attribute:
 ; Contract · With ACC zero form $76 from two plus $74 for the long read at $3262. Then call $32F4 to multiply the loaded operand. Return via $2FFF to $3C0E, which stages the next operand.
 multiply_saved_pair:
     ADDK 2                    ; 2FFA +К
-    CALL read_pair_74_long    ; 2FFB ПВ
+    CALL load_second_operand  ; 2FFB ПВ
     CALL multiply_path        ; 2FFD ПВ
     RET                       ; 2FFF ВВ
 
@@ -1986,11 +1999,11 @@ test_pointer_four:
     ADD [pointer_4_low]       ; 302D +Я
     XORI $00                  ; 302F ДС
     BNW1 mask_be_with_10      ; 3031 УП0
-    CALL store_b3_and_clear_b5 ; 3033 ПВ
-    ADD B3                    ; 3035 +В
+    CALL find_builtin_function ; 3033 ПВ
+    ADD function_index        ; 3035 +В
     ADDK 1                    ; 3036 +К
     BNW1 resume_compare_bb_with_1 ; 3037 УП0
-    SUB B6                    ; 3039 −В
+    SUB translation_language  ; 3039 −В
     BW2 report_expression_status ; 303A УП2
     ADD [expression_flag_a]   ; 303C +Я
     SUBK 1                    ; 303E −К
@@ -1999,7 +2012,7 @@ test_pointer_four:
 ; Contract · Set the top bit in B8 before the mode comparison.
 load_80_into_b8:
     ADDI $80                  ; 3041 +С
-    ST B8                     ; 3043 ↑В
+    ST unresolved_tag         ; 3043 ↑В
 
 resume_compare_bb_with_1:
     CALL compare_bb_with_1    ; 3044 ПВ
@@ -2154,28 +2167,36 @@ write_reference_class:
     RET                       ; 30FC ВВ
     .byte $38, $38, $38       ; 30FD unclassified
 
-; Focus · Control flags · Track the B8 and B6 tests into the flag store.
+; Focus · Reusing a name · A local declaration is unavailable in the bounds of its own block.
 .org $3100
 
 ; Dispatch $2E8C index $00
-test_b8_then_b6:
-    SUB B8                    ; 3100 −В
-    BW2 .compare_limit        ; 3101 УП2
-    SUB B6                    ; 3103 −В
+; The action at $2E9D shares this entry. On a hit, B8 is tag bit
+; seven. B6 still holds the language from $2A02. Unresolved ALGOL
+; names take $3119. A nonzero language and $3A can rebind at $310C.
+; Contract · With ACC zero, reuse the name from $2B46. On a resolved name test BD and B7 for the array-bound exception. Reject a local non-intrinsic with 0057. The ordinary exit sends pointer six, flags and class through $3072. The rebind exit calls $30A0 through $3110.
+check_name_scope:
+    SUB unresolved_tag        ; 3100 −В
+    BW2 .check_bound_scope    ; 3101 УП2
+    SUB translation_language  ; 3103 −В
     BW2 .copy_selector_pair   ; 3104 УП2
-    ADD [expression_flag_a]   ; 3106 +Я
+    ADD [named_actual]        ; 3106 +Я
     XORI $00                  ; 3108 ДС
     BW1 .copy_selector_pair   ; 310A УП1
     CALL bind_name_record     ; 310C ПВ
     DISPATCH $30              ; 310E ПК
     .byte lo(compare_bb_with_1_and_dispatch) ; 3110 dispatch offset
 
-.compare_limit:
-    SUB BD                    ; 3111 −В
+.check_bound_scope:
+; Marker $60 comes from the grammar at $17E1. $2B50 saves its
+; $20 bit. An intervening ordinary block boundary ends the search
+; and clears BD. With a local hit only a built-in can be reused.
+; Compare bound-same (I, class 2) and bound-builtin (ABS, class 1).
+    SUB boundary_flag         ; 3111 −В
     BW2 .copy_selector_pair   ; 3112 УП2
-    ADD B7                    ; 3114 +В ?
-    XORI $01                  ; 3115 ДС ?
-    BNW1 report_selector_code_57 ; 3117 УП0 ?
+    ADD reference_class       ; 3114 +В · bound-same
+    XORI intrinsic_class      ; 3115 ДС
+    BNW1 report_selector_code_57 ; 3117 УП0 · bound-builtin falls through
 
 .copy_selector_pair:
     DISPATCH $30              ; 3119 ПК

@@ -8,10 +8,15 @@
 ; The alternate entry at $3202 keeps B9 and BA. With zero bytes at
 ; RAM $0000 and $0001, a pointer to zero repeatedly rebuilds itself.
 ; See tools.computed_goto for the bounded FORTRAN comparison.
-; Contract · Set B9 from ACC and clear BA. Read the address formed by BF and the next byte at pointer four. A first byte below $20 supplies a new high byte and repeats at $3202. Otherwise collect the control byte, test bit seven and return or follow the saved pair.
-begin_expression_scan:
-    ST B9                     ; 3200 ↑В
-    ST BA                     ; 3201 ↑В
+; BF with the next byte at pointer four identifies a record. A byte
+; below $20 links to another address. For a tagged name, bit seven of
+; the control byte links a formal to its actual. Save only the FIRST
+; formal's class and count. A second link must not overwrite them.
+; In call-abs follow $00C2 (84 91 00 EB) to $00EB (81 1C).
+; Contract · ACC initializes B9 and BA clears. Follow addresses into pointer six. Return the final tag in BF, its control in $44, four at the payload and seven holding its first pair. W1 set and ACC zero on the $3222 return. A formal link sets BA and saves $51 and $4E. A cycle can prevent return.
+follow_execution_reference:
+    ST followed_link          ; 3200 ↑В
+    ST linked_formal          ; 3201 ↑В
 
 .build_scan_pointer:
     ADD BF                    ; 3202 +В
@@ -25,7 +30,7 @@ begin_expression_scan:
     CALL consume_record_byte  ; 320D ПВ
     ADDI $1F                  ; 320F +С
     SUB BF                    ; 3211 −В
-    BW2 .advance_scan_index   ; 3212 УП2
+    BW2 .follow_address       ; 3212 УП2
     CALL read_pointer_four    ; 3214 ПВ
     ST [control_flags]        ; 3216 ↑Я
     CALL advance_pointer_four ; 3218 ПВ
@@ -38,7 +43,7 @@ begin_expression_scan:
 .copy_scan_pair:
     ADDI (7 << 4) | 4         ; 3223 +С
     CALL copy_pointer         ; 3225 ПВ
-    ADD BA                    ; 3227 +В
+    ADD linked_formal         ; 3227 +В
     SUBK 1                    ; 3228 −К
     BW2 .scan_control_byte    ; 3229 УП2
     ADD BF                    ; 322B +В
@@ -46,21 +51,21 @@ begin_expression_scan:
     ST [execution_mode]       ; 322E ↑Я
     ADD [control_flags]       ; 3230 +Я
     ANDI low_nibble_mask      ; 3232 ∧
-    ST [selector_count]       ; 3234 ↑Я
+    ST [argument_count]       ; 3234 ↑Я
     ADDI $01                  ; 3236 +С
-    ST BA                     ; 3238 ↑В
+    ST linked_formal          ; 3238 ↑В
     JMP .scan_control_byte    ; 3239 БП
 
-.advance_scan_index:
+.follow_address:
     ADDK 1                    ; 323B +К
-    ST B9                     ; 323C ↑В
+    ST followed_link          ; 323C ↑В
     JMP .build_scan_pointer   ; 323D БП
 
 ; Contract · Latch the incoming flag before copying and advancing the operand pointer.
 store_expression_flag_b:
     ST [expression_flag_b]    ; 323F ↑Я
     CALL save_program_position ; 3241 ПВ
-    CALL begin_expression_scan ; 3243 ПВ
+    CALL follow_execution_reference ; 3243 ПВ
     ADD BF                    ; 3245 +В
     ANDI low_nibble_mask      ; 3246 ∧
     ST B7                     ; 3248 ↑В
@@ -86,10 +91,10 @@ unwind_program_byte:
     ADDI $35                  ; 325E +С
     CALL advance_pointer_by_digit ; 3260 ПВ
 
-; Contract · Read the pair at $74 with the fifteen-digit limit.
-read_pair_74_long:
-    ADDI $74                  ; 3262 +С
-    CALL read_pair_with_limit_15 ; 3264 ПВ
+; Contract · Use pointer seven to load the second digit group at $0F downwards and the header in B3. The starting offset is fifteen. Precision still comes from $5B. Return with the source page selected.
+load_second_operand:
+    ADDI pointer_7_high       ; 3262 +С
+    CALL load_second_digit_group ; 3264 ПВ
     RET                       ; 3266 ВВ
     .byte $38, $38            ; 3267 unclassified
 
@@ -181,8 +186,8 @@ load_typed_value:
     JMP .adjust_code          ; 32CF БП
 
 .short_pair:
-    ADDI $74                  ; 32D1 +С
-    CALL read_pair_with_limit_7 ; 32D3 ПВ
+    ADDI pointer_7_high       ; 32D1 +С
+    CALL load_first_digit_group ; 32D3 ПВ
     ADD [leading_digits]      ; 32D5 +Я
     XORI $FF                  ; 32D7 ДС
     BNW1 .unpack              ; 32D9 УП0
@@ -202,7 +207,7 @@ copy_pointer_with_78:
 
 ; Contract · Read the long operand before choosing the precision-dependent step.
 bias_precision_index:
-    CALL read_pair_74_long    ; 32E5 ПВ
+    CALL load_second_operand  ; 32E5 ПВ
 
 ; Contract · With ACC zero, advance pointer seven by four bytes at six digits or seven at twelve. The high selector nibble names pointer seven, the low nibble gives the stride.
 advance_numeric_record:
@@ -714,29 +719,35 @@ dispatch_current_expression_byte:
     ADD [current_byte]        ; 3502 +Я
     DISPATCH $35              ; 3504 ПК
     .byte $29                 ; 3506 unclassified
-    .byte lo(test_ba_before_push) ; 3507 dispatch offset
+    .byte lo(check_builtin_call) ; 3507 dispatch offset
     .byte lo(push_and_route_operand) ; 3508 dispatch offset
     .byte lo(push_adjusted_expression) ; 3509 dispatch offset
-    .byte lo(check_operand_delimiter) ; 350A dispatch offset from $3504
-    .byte lo(append_numeric_operand) ; 350B dispatch offset from $3504
+    .byte lo(distinguish_function_assignment) ; 350A dispatch offset from $3504
+    .byte lo(save_call_context) ; 350B dispatch offset from $3504
     .byte lo(save_operand_context) ; 350C dispatch offset from $3504
     .byte lo(select_jump_target) ; 350D dispatch offset
-    .byte lo(append_numeric_operand) ; 350E dispatch offset · statement-id
+    .byte lo(save_call_context) ; 350E dispatch offset · statement-id
 
 ; Dispatch $3504 index $01
-test_ba_before_push:
-    SUB BA                    ; 350F −В
+; The second ABS in bound-double arrives with BA zero. The first
+; reaches $351A through $3640. For T(-3) in P(ABS), use
+; the argument count saved by $3234. The low nibble of $44 now
+; identifies ABS ($C), so the general comparison at $3FAA would
+; compare one with twelve. Both T and T(1,2) report 0063 here.
+; Contract · With ACC zero and class one, accept a direct call or a formal with exactly one argument. Only the latter tests trace mode at $36ED. Success pushes $3A and the class through $351A. A mismatch restarts RUN via $3552.
+check_builtin_call:
+    SUB linked_formal         ; 350F −В
     BW2 push_expression_flag_a ; 3510 УП2
-    ADD [selector_count]      ; 3512 +Я ?
-    XORI $01                  ; 3514 ДС ?
-    BNW1 report_extra_argument ; 3516 УП0 ?
-    CALL test_numeric_mode_one ; 3518 ПВ ?
+    ADD [argument_count]      ; 3512 +Я · call-abs
+    XORI $01                  ; 3514 ДС
+    BNW1 report_call_arity    ; 3516 УП0 · call-abs-two
+    CALL test_numeric_mode_one ; 3518 ПВ · call-abs
 
-; Contract · Stack expression flag A before the following saved fields.
+; Contract · Push the name flag $3A to the descending stack. Retreat pointer four by two, then push $47 at $3560 and resume evaluation via $3529. The earlier count check at $350F may have been bypassed.
 push_expression_flag_a:
     ADD [expression_flag_a]   ; 351A +Я
     CALL push_byte            ; 351C ПВ
-    ADDI $42                  ; 351E +С
+    ADDI (4 << 4) | 2         ; 351E +С
     CALL retreat_pointer_by_digit ; 3520 ПВ
     JMP push_and_route_operand ; 3522 БП
 
@@ -753,41 +764,42 @@ route_operand_evaluation:
     DISPATCH $29              ; 3529 ПК
     .byte lo(check_numeric_execution_mode) ; 352B dispatch offset
 
-; Observed from $3504. See f-external.
-check_operand_delimiter:
+; Entry · A function name can stand on the left of an assignment. Read the next byte and restore pointer two. $DD (ALGOL) and $3D (FORTRAN) bypass the call setup. Every other delimiter continues at $353A.
+distinguish_function_assignment:
     CALL check_operand_space  ; 352C ПВ
     CALL retreat_pointer_two  ; 352E ПВ
     ADD BF                    ; 3530 +В
-    XORI $DD                  ; 3531 ДС
+    XORI algol_assignment     ; 3531 ДС
     BW1 route_operand_evaluation ; 3533 УП1
     ADD BF                    ; 3535 +В
-    XORI $3D                  ; 3536 ДС
+    XORI assignment_token     ; 3536 ДС
     BW1 route_operand_evaluation ; 3538 УП1
 
-; Observed from $3504. See a-reference.
-append_numeric_operand:
+; Entry · Prepare a procedure or statement function call. Optionally trace the name. Append pointer seven and $44 to the workspace, advance four by five and check arity. On success push $3A, pointer three and $47. A mismatch reports 0063 after the append.
+save_call_context:
     CALL test_numeric_mode_one ; 353A ПВ
     CALL append_pointer_seven ; 353C ПВ
     CALL append_control_flags ; 353E ПВ
-    ADDI $45                  ; 3540 +С
+    ADDI (4 << 4) | 5         ; 3540 +С
     CALL advance_pointer_by_digit ; 3542 ПВ
     CALL check_argument_arity ; 3544 ПВ
-    BW1 report_extra_argument ; 3546 УП1
+    BW1 report_call_arity     ; 3546 УП1
     ADD [expression_flag_a]   ; 3548 +Я
     CALL push_byte            ; 354A ПВ
 
 ; Contract · Save the pair ending at $6D before routing the operand.
-push_pair_with_6d:
+push_call_workspace:
     ADDI $6D                  ; 354C +С
     CALL push_pair            ; 354E ПВ
     JMP push_and_route_operand ; 3550 БП
 
-; Entry · ACC zero adds one and $32 to report octal 0063. The dispatch restarts RUN at $28D9. Compare the argument count of Q with the call of T in argument-missing.
-report_extra_argument:
+; Entry · With ACC zero add one before the $32 bias for octal 0063. The dispatch restarts RUN at $28D9. This includes both extra arguments and missing ones. Compare call-abs-empty and call-abs-two.
+report_call_arity:
     ADDK 1                    ; 3552 +К · argument-missing
 
-save_b0_then_addk_1_with_32:
-    ADDI $32                  ; 3553 +С · argument-missing
+; Entry · The second entry at $3553 receives zero from the array count test at $35CE on a mismatch. Report 0062, then share the restart with 0063.
+report_array_arity:
+    ADDI array_arity_error    ; 3553 +С · argument-missing
     CALL report_with_editor_switch ; 3555 ПВ · argument-missing
     DISPATCH $28              ; 3557 ПК · argument-missing
     .byte lo(report_and_reset_precision) ; 3559 dispatch offset from $3557
@@ -798,7 +810,7 @@ save_operand_context:
     CALL push_pair            ; 355C ПВ
 
 ; Contract · Append $44 to the workspace, push the current byte on the stack and dispatch via $3529. In edit-cross this writes $10 at $00F5 in place of the old $A2 marker.
-begin_append_control_flags:
+save_control_and_class:
     CALL append_control_flags ; 355E ПВ
 
 ; Contract · Push current_byte, then continue with the operand dispatch at $3529.
@@ -825,12 +837,12 @@ dispatch_operand_action:
     .byte lo(route_operand_evaluation) ; 3575 dispatch offset
     .byte lo(route_operand_evaluation) ; 3576 possible offset for $3572
     .byte lo(dispatch_saved_selector) ; 3577 dispatch offset from $3572
-    .byte lo(load_1_into_evaluation_flag) ; 3578 dispatch offset
+    .byte lo(announce_program_stop) ; 3578 dispatch offset
     .byte lo(route_operand_evaluation) ; 3579 possible offset for $3572
     .byte lo(route_operand_evaluation) ; 357A possible offset for $3572
     .byte lo(emit_quoted_field) ; 357B dispatch offset · quote selector seven
     .byte lo(push_expression_marker) ; 357C dispatch offset
-    .byte lo(clear_expression_selector) ; 357D dispatch offset
+    .byte lo(use_supplied_priority) ; 357D dispatch offset
     .byte lo(dispatch_saved_selector) ; 357E dispatch offset
     .byte lo(dispatch_saved_selector) ; 357F dispatch offset
     .byte lo(route_operand_evaluation) ; 3580 dispatch offset
@@ -863,23 +875,24 @@ dispatch_saved_selector:
     ADD BF                    ; 3595 +В
     JMP dispatch_saved_byte   ; 3596 БП
 
-; Contract · Set expression state one with zero ACC and enter the page $39 dispatch.
-set_expression_state:
+; Contract · Supply priority one at $43 and continuation two at $4D. Resume the precedence comparison. Explicit RETURN and FORTRAN END inside a subprogram both enter here with zero ACC. The following entry accepts a priority directly.
+resume_at_priority_one:
     ADDK 1                    ; 3598 +К
 
 ; Dispatch $3572 index $09
-clear_expression_selector:
-    ST [expression_state]     ; 3599 ↑Я
+; Contract · Store the supplied priority at $43. ST resets ACC, so $359B takes slot zero. The continuation at $3943 writes two to $4D.
+use_supplied_priority:
+    ST [token_priority]       ; 3599 ↑Я
     DISPATCH $39              ; 359B ПК
-    .byte lo(advance_precedence_selector) ; 359D dispatch offset
+    .byte lo(schedule_execution_resume) ; 359D dispatch offset
 
 ; Contract · Push the opening-parenthesis marker $28 before resuming dispatch.
 push_expression_marker:
     ADDI $28                  ; 359E +С
     JMP push_byte_and_dispatch ; 35A0 БП
 
-; Contract · Mark evaluation active before rewinding the operand.
-load_1_into_evaluation_flag:
+; Contract · From ACC zero mark evaluation active and retreat pointer two by one. Issue STOP ($0F or octal 0017) through П10, clear console_mode and repoll. The saved position lets another DISPLAY encounter the same stop.
+announce_program_stop:
     ADDK 1                    ; 35A2 +К
     ST [evaluation_flag]      ; 35A3 ↑Я
     CALL retreat_pointer_two  ; 35A5 ПВ
@@ -890,14 +903,15 @@ load_1_into_evaluation_flag:
     JMP route_operand_evaluation ; 35AE БП
 
 ; Dispatch $29C0 index $00
-compare_a4_with_ten:
+; Contract · For a $3x execution byte, ignore digit ten and subtract eleven modulo 256 to select the action at $35BA. Digit thirteen takes $384C for assignment. A branch to $3529 skips the subtraction.
+decode_expression_operator:
     ADDI $0A                  ; 35B0 +С
     SUB A4                    ; 35B2 −А
     BW1 route_operand_evaluation ; 35B3 УП1
     ADD A4                    ; 35B5 +А
     ADDI $F5                  ; 35B6 +С
     DISPATCH $35              ; 35B8 ПК
-    .byte lo(set_expression_state) ; 35BA dispatch offset
+    .byte lo(resume_at_priority_one) ; 35BA dispatch offset
     .byte lo(dispatch_saved_selector) ; 35BB dispatch offset
     .byte lo(route_operand_class) ; 35BC dispatch offset
     .byte lo(dispatch_saved_selector) ; 35BD dispatch offset
@@ -915,9 +929,9 @@ test_operand_action_ten:
     BW1 route_operand_evaluation ; 35C5 УП1
     ADD A4                    ; 35C7 +А
     XORI $0B                  ; 35C8 ДС
-    BNW1 clear_expression_selector ; 35CA УП0
+    BNW1 use_supplied_priority ; 35CA УП0
     CALL check_argument_arity ; 35CC ПВ
-    BW1 save_b0_then_addk_1_with_32 ; 35CE УП1
+    BW1 report_array_arity    ; 35CE УП1
 
 ; Contract · Stack the pairs ending at $73 and $75 in that order.
 push_pair_with_73:
@@ -1162,7 +1176,7 @@ save_expression_pointers:
     CALL copy_pointer_three_to_seven ; 36E9 ПВ
     JMP begin_copy_pointer_two_to_four ; 36EB БП
 
-; Contract · Only numeric mode one takes the following emission path.
+; Contract · Inspect $58 with zero ACC. In mode one emit a space and the name via $2100. Other modes return at $36F7 with ACC clear. The control byte $44 and the caller’s argument count are distinct from this mode.
 test_numeric_mode_one:
     ADD [numeric_mode]        ; 36ED +Я
     XORI $01                  ; 36EF ДС
@@ -1197,7 +1211,7 @@ tag_evaluation_selector:
     ADDK 1                    ; 3708 +К
     ST [expression_state]     ; 3709 ↑Я
     DISPATCH $39              ; 370B ПК
-    .byte lo(advance_selector_twice) ; 370D dispatch offset
+    .byte lo(schedule_evaluation_action) ; 370D dispatch offset
 
 ; Dispatch $398C index $00
 test_six_before_dispatch:
@@ -1341,7 +1355,7 @@ load_a4_into_current_byte:
 ; Contract · Resume operand processing through the page $35 state table.
 route_operand_state:
     DISPATCH $35              ; 3798 ПК
-    .byte lo(set_expression_state) ; 379A dispatch offset
+    .byte lo(resume_at_priority_one) ; 379A dispatch offset
 
 ; observed · Test $38 against one before the backward transfer
 test_expression_count:
@@ -1372,7 +1386,7 @@ advance_expression_state:
     ADDK 1                    ; 37B3 +К
     ST [expression_state]     ; 37B4 ↑Я
     DISPATCH $39              ; 37B6 ПК
-    .byte lo(select_three_unit_field) ; 37B8 dispatch offset from $37B6
+    .byte lo(schedule_operand_save) ; 37B8 dispatch offset from $37B6
 
 ; Contract · Check numeric output mode and operand state before continuing.
 resume_numeric_mode:
@@ -1516,8 +1530,8 @@ dispatch_expression_page:
     DISPATCH $35              ; 3832 ПК
     .byte lo(push_pair_with_73) ; 3834 dispatch offset
     .byte lo(push_expression_marker) ; 3835 dispatch offset
-    .byte lo(load_1_into_evaluation_flag) ; 3836 dispatch offset
-    .byte lo(push_pair_with_6d) ; 3837 dispatch offset
+    .byte lo(announce_program_stop) ; 3836 dispatch offset
+    .byte lo(push_call_workspace) ; 3837 dispatch offset
     .byte lo(push_byte_with_0b) ; 3838 dispatch offset
 
 ; Observed from $397A. See a-control-8.
@@ -1544,7 +1558,7 @@ route_expression_sign:
     DISPATCH $35              ; 3849 ПК
     .byte lo(set_expression_sign_flag) ; 384B dispatch offset
 
-; Contract · Save the untagged A4 selector before adding the $30 class bits.
+; Contract · With ACC zero save A4 in $34, form the precedence index $30 OR A4 at $47 and dispatch with continuation one. Thus $D4 (END) reads $3934 and $DD (ALGOL assignment) reads $393D. Both retain the original digit for $397A.
 tag_operand_class:
     ADD A4                    ; 384C +А
     ST [evaluation_selector]  ; 384D ↑Я
@@ -1574,13 +1588,17 @@ dispatch_operand_push:
     DISPATCH $35              ; 3869 ПК
     .byte lo(push_and_route_operand) ; 386B dispatch offset
 
-; Contract · Zero expression mode takes the direct route without the following setup.
-test_expression_mode_zero:
-    ADD [expression_mode]     ; 386C +Я
+; The $34 priority is zero. In implicit-algol, $39D1 took $39D4
+; for marker $21, then popped a pair. In implicit-function, $39DB
+; discarded $28. Restoring priority one now exposes the return at
+; $3A00. Main-program END sees $20 instead and stops via $3D00.
+; Contract · After the END marker has reduced a block, inspect $38 with ACC zero. ALGOL resumes via $380B. FORTRAN takes $3874 to the RETURN continuation at $3598. No stack or workspace store in this test.
+finish_block_or_subprogram:
+    ADD [language_mode]       ; 386C +Я
     XORI $00                  ; 386E ДС
     BW1 route_expression_mode ; 3870 УП1
-    DISPATCH $35              ; 3872 ПК ?
-    .byte $98                 ; 3874 unclassified
+    DISPATCH $35              ; 3872 ПК · implicit-function
+    .byte lo(resume_at_priority_one) ; 3874 dispatch offset from $3872
 
 ; Observed from $397A. See a-and-0.
 append_next_field_byte:
@@ -1604,7 +1622,7 @@ set_expression_flag_b:
     ST [expression_flag_b]    ; 388A ↑Я
     CALL append_pointer_seven ; 388C ПВ
     DISPATCH $35              ; 388E ПК
-    .byte lo(begin_append_control_flags) ; 3890 dispatch offset
+    .byte lo(save_control_and_class) ; 3890 dispatch offset
 
 ; observed · Set bit five in the byte stored at $47 and dispatch to page $38
 dispatch_marked_operand:
@@ -1624,7 +1642,7 @@ dispatch_marked_operand:
     .byte lo(enable_expression_flag) ; 38A1 dispatch offset from $3897
     .byte lo(dispatch_operand_push) ; 38A2 dispatch offset
     .byte lo(initialize_expression_class) ; 38A3 dispatch offset from $3897
-    .byte lo(rewind_operand_pair) ; 38A4 dispatch offset from $3897
+    .byte lo(begin_explicit_return) ; 38A4 dispatch offset from $3897
     .byte lo(route_expression_mode) ; 38A5 dispatch offset from $3897
     .byte lo(advance_operand_selector) ; 38A6 dispatch offset
     .byte lo(route_expression_mode) ; 38A7 dispatch offset from $3897
@@ -1684,15 +1702,15 @@ initialize_expression_class:
     ST [expression_bit_five]  ; 38DC ↑Я
     JMP route_expression_mode ; 38DE БП
 
-; Observed from $3897. See f-external.
-rewind_operand_pair:
+; Entry · An explicit FORTRAN RETURN advances pointer two, rewinds six and restores the block. Priority zero removes marker $28. Selector five at $395F reaches $3999 directly. Both RETURN and END rejoin at $3598.
+begin_explicit_return:
     CALL advance_pointer_two  ; 38E0 ПВ
-    ADDI $72                  ; 38E2 +С
+    ADDI pointer_6_high       ; 38E2 +С
     CALL rewind_indirect_pointer ; 38E4 ПВ
     CALL restore_block_context ; 38E6 ПВ
-    ST [expression_state]     ; 38E8 ↑Я
+    ST [token_priority]       ; 38E8 ↑Я
     DISPATCH $39              ; 38EA ПК
-    .byte lo(select_five_unit_field) ; 38EC dispatch offset from $38EA
+    .byte lo(schedule_explicit_return) ; 38EC dispatch offset from $38EA
 
 ; The word at pointer seven normally holds the end saved by $3698.
 ; edit-cross reaches L without executing its BEGIN. The link still
@@ -1754,20 +1772,20 @@ swap_for_next_operand:
     .byte $08, $02, $08       ; 393C lookup
     .byte $00                 ; 393F unclassified
 
-; Observed from $38EA. See f-external.
-select_five_unit_field:
+; Entry · With ACC zero, add five in all. After reducing the stack, resume the explicit RETURN through $3966.
+schedule_explicit_return:
     ADDK 1                    ; 3940 +К
 
-; Contract · Add four in total before storing the continuation selector at $3944.
-advance_selector_twice:
+; Contract · With ACC zero, add four in all. After reducing the stack, use the saved digit at $34 to select a page $37 action via $398A.
+schedule_evaluation_action:
     ADDK 1                    ; 3941 +К
 
-; Observed from $37B6. See a-elimination.
-select_three_unit_field:
+; Entry · With ACC zero, add three in all. Continuation three saves operand pointers via $3975.
+schedule_operand_save:
     ADDK 1                    ; 3942 +К
 
-; Contract · Add two to the continuation selector and compare priorities.
-advance_precedence_selector:
+; Contract · Store ACC + 2 at $4D and pop the stack to compare priorities. Zero selects the execution-mode check at $3972 when the stack has lower priority.
+schedule_execution_resume:
     ADDK 2                    ; 3943 +К
     ST [expression_selector]  ; 3944 ↑Я
     JMP compare_operator_precedence ; 3946 БП
@@ -1778,21 +1796,22 @@ begin_priority_lookup:
 
 ; Dispatch $3592 index $00
 ; Dispatch $37BF index $00
+; Contract · Save ACC in $4D as the continuation. Index page $39 by $47 and store its priority at $43, then compare the top of stack. The preceding entry adds one to the continuation.
 translate_expression_token:
     ST [expression_selector]  ; 3949 ↑Я
     ADD [current_byte]        ; 394B +Я
     TABLE                     ; 394D ТАБ
-    ST [expression_state]     ; 394E ↑Я
+    ST [token_priority]       ; 394E ↑Я
 
 ; inferred · Use the stack byte as a table index and compare the result to expression_state before operator dispatch.
-; Contract · Pop a selector into A5. Compare the table byte at $3900 plus A5 with expression_state in A6.
+; Contract · Pop one byte from the descending stack into A5. Compare its priority at $3900 + A5 with the incoming priority $43 in A6. W2 means equal or greater. Dispatch by A5.high on that path. Otherwise restore the stack pointer before continuing at $395D.
 compare_operator_precedence:
 .scope
 .reg stacked_operator, A5
 .reg incoming_priority, A6
     CALL pop_stack_byte       ; 3950 ПВ
     ST stacked_operator       ; 3952 ↑А
-    ADD [expression_state]    ; 3953 +Я
+    ADD [token_priority]      ; 3953 +Я
     ST incoming_priority      ; 3955 ↑А
     ADD stacked_operator      ; 3956 +А
     TABLE                     ; 3957 ТАБ
@@ -1800,7 +1819,7 @@ compare_operator_precedence:
 ; A tie takes the stacked path too. A lower stack priority restores the pointer at $395B.
     BW2 route_stacked_operator_class ; 3959 УП2
 
-; Contract · A lower stack priority puts the popped selector back by retreating the stack.
+; Contract · Undo one pop by decrementing pointer zero. The byte is still in RAM. A lower stack priority falls through here. With two assignments of equal priority, $3BFD reaches this same entry. Both dispatch through the pending $4D continuation.
 restore_stacked_operator:
     CALL retreat_stack_pointer ; 395B ПВ
 
@@ -1814,7 +1833,7 @@ dispatch_expression_selector:
     .byte lo(resume_numeric_execution) ; 3963 dispatch offset
     .byte lo(route_stack_operation) ; 3964 dispatch offset from $395F
     .byte lo(dispatch_evaluation_selector) ; 3965 dispatch offset
-    .byte lo(route_result_operand) ; 3966 dispatch offset from $395F
+    .byte lo(complete_explicit_return) ; 3966 dispatch offset from $395F
 
 ; Dispatch $395F index $00
 prepare_current_token:
@@ -1836,6 +1855,7 @@ route_stack_operation:
     .byte lo(save_operand_pointers) ; 3977 dispatch offset from $3975
 
 ; Dispatch $395F index $01
+; Contract · Continuation one uses the low selector saved at $384D. With ACC zero, read $397C plus $34. END uses slot four, assignment slot thirteen. The example in chain-two visits slot thirteen twice before either store.
 dispatch_saved_operand_class:
     ADD [evaluation_selector] ; 3978 +Я
     DISPATCH $38              ; 397A ПК
@@ -1843,7 +1863,7 @@ dispatch_saved_operand_class:
     .byte lo(begin_append_field_byte) ; 397D dispatch offset
     .byte lo(check_operation_flag) ; 397E dispatch offset from $397A
     .byte lo(check_workspace_before_push) ; 397F dispatch offset
-    .byte lo(test_expression_mode_zero) ; 3980 dispatch offset
+    .byte lo(finish_block_or_subprogram) ; 3980 dispatch offset
     .byte lo(append_next_field_byte) ; 3981 dispatch offset from $397A
     .byte lo(append_next_field_byte) ; 3982 dispatch offset from $397A
     .byte lo(append_next_field_byte) ; 3983 dispatch offset from $397A
@@ -1870,10 +1890,10 @@ dispatch_evaluation_selector:
     .byte lo(advance_and_check_exponent) ; 3997 dispatch offset from $398C
     .byte $38                 ; 3998 unclassified
 
-; Observed from $395F. See f-external.
-route_result_operand:
+; Entry · After explicit RETURN has removed the marker, select priority one and execution continuation two through $3598. Compare implicit-function at $3872.
+complete_explicit_return:
     DISPATCH $35              ; 3999 ПК
-    .byte lo(set_expression_state) ; 399B dispatch offset from $3999
+    .byte lo(resume_at_priority_one) ; 399B dispatch offset from $3999
 
 route_stacked_operator_class:
     ADD.H A5                  ; 399C +СА
@@ -1889,7 +1909,7 @@ decode_low_operator_digit:
     DISPATCH $3A              ; 39A4 ПК
     .byte lo(restore_stacked_mode) ; 39A6 dispatch offset from $39A4
     .byte lo(restore_expression_flag_a) ; 39A7 dispatch offset
-    .byte lo(test_expression_selector_two) ; 39A8 dispatch offset
+    .byte lo(load_scalar_unless_target) ; 39A8 dispatch offset
     .byte lo(add_2_via_ladder) ; 39A9 dispatch offset
     .byte lo(enter_declared_body) ; 39AA dispatch offset from $39A4
     .byte lo(enter_declared_body) ; 39AB dispatch offset from $39A4
@@ -1969,13 +1989,13 @@ route_stacked_operator_digit:
     .byte lo(advance_translation_selector) ; 39F0 dispatch offset from $39E4
     .byte lo(route_translation_result) ; 39F1 dispatch offset from $39E4
     .byte lo(read_flags_and_add_forty) ; 39F2 dispatch offset
-    .byte lo(route_expression_state_test) ; 39F3 dispatch offset
+    .byte lo(route_assignment) ; 39F3 dispatch offset
     .byte lo(read_flags_and_add_sixteen) ; 39F4 dispatch offset
 
 ; Contract · Read the long operand with a two-unit bias and copy the second digit group.
 copy_long_operand:
     ADDK 2                    ; 39F5 +К
-    CALL read_pair_74_long    ; 39F6 ПВ
+    CALL load_second_operand  ; 39F6 ПВ
     CALL copy_second_digit_group ; 39F8 ПВ
     RET                       ; 39FA ВВ
 
@@ -2009,7 +2029,7 @@ restore_stacked_mode:
     XORI statement_function_tag ; 3A18 ДС
     BW1 finish_statement_function ; 3A1A УП1
     ADD restored_selector     ; 3A1C +А
-    XORI $04                  ; 3A1D ДС
+    XORI function_class       ; 3A1D ДС
     BNW1 emit_numeric_delimiter ; 3A1F УП0
     CALL load_typed_value     ; 3A21 ПВ
 
@@ -2060,9 +2080,10 @@ check_expression_digit_limit:
     JMP dispatch_expression_state ; 3A4F БП
 
 ; Dispatch $39A4 index $02
-test_expression_selector_two:
-    ADD [expression_state]    ; 3A51 +Я
-    XORI $02                  ; 3A53 ДС
+; Contract · A scalar before an assignment is a destination. With priority two, preserve its address and skip the value read. Other priorities call $32BD, where a leading $FF reports 0102. Both resume the comparison at $3950.
+load_scalar_unless_target:
+    ADD [token_priority]      ; 3A51 +Я
+    XORI assignment_priority  ; 3A53 ДС
     BW1 dispatch_expression_state ; 3A55 УП1
     CALL load_typed_value     ; 3A57 ПВ
     JMP dispatch_expression_state ; 3A59 БП
@@ -2181,7 +2202,7 @@ advance_result_selector:
 ; Dispatch $39A4 index $0C
 route_expression_test:
     DISPATCH $3B              ; 3ACA ПК
-    .byte lo(test_expression_flag_a) ; 3ACC dispatch offset
+    .byte lo(bind_actual_argument) ; 3ACC dispatch offset
     .byte lo(check_previous_operand_sign) ; 3ACD dispatch offset from $3ACA
     .byte lo(begin_pop_pointer_four) ; 3ACE dispatch offset
 
@@ -2246,7 +2267,7 @@ compare_array_extent:
     CALL test_control_bit_seven ; 3B11 ПВ
     BW1 .store_pair           ; 3B13 УП1
     CALL consume_record_byte  ; 3B15 ПВ · array-parameter
-    CALL begin_expression_scan ; 3B17 ПВ · array-parameter
+    CALL follow_execution_reference ; 3B17 ПВ · array-parameter
     CALL begin_advance_pointer_four_by_two ; 3B19 ПВ · array-parameter
     ADDI $7F                  ; 3B1B +С · array-parameter
     CALL increment_pointer    ; 3B1D ПВ · array-parameter
@@ -2326,12 +2347,12 @@ skip_control_bytes:
 
 continue_expression_scan:
     CALL save_program_position ; 3B7A ПВ
-    CALL begin_expression_scan ; 3B7C ПВ
+    CALL follow_execution_reference ; 3B7C ПВ
     JMP route_scan_precedence ; 3B7E БП
 
-; Contract · Zero flag A selects the pointer restoration path.
-test_expression_flag_a:
-    ADD [expression_flag_a]   ; 3B80 +Я
+; Contract · For a named actual ($3A nonzero) preserve six in five and unpack its class. Pop the formal record into four, retreat the stack by two and check for a null pointer. Match a reference through $3B9C or a VALUE through $3BC1. Errors return through $3B3C.
+bind_actual_argument:
+    ADD [named_actual]        ; 3B80 +Я
     XORI $00                  ; 3B82 ДС
     BW1 .pop_pointer          ; 3B84 УП1
     ADDI (6 << 4) | 5         ; 3B86 +С
@@ -2347,7 +2368,7 @@ test_expression_flag_a:
     BW1 resume_execution_after_result ; 3B96 УП1
     CALL test_control_bit_seven ; 3B98 ПВ
     BW1 .check_argument       ; 3B9A УП1
-    ADD [expression_flag_a]   ; 3B9C +Я
+    ADD [named_actual]        ; 3B9C +Я
     SUBK 1                    ; 3B9E −К
     BW2 .push_operand_pair    ; 3B9F УП2
     CALL check_mode_and_copy_pointer ; 3BA1 ПВ
@@ -2372,12 +2393,12 @@ test_expression_flag_a:
     JMP route_scan_precedence ; 3BBF БП
 
 .check_argument:
-    ADD [expression_flag_a]   ; 3BC1 +Я
+    ADD [named_actual]        ; 3BC1 +Я
     XORI $00                  ; 3BC3 ДС
     BW1 .check_percent_mode   ; 3BC5 УП1
-    ADD [execution_mode]      ; 3BC7 +Я · value-integer
-    XORI $04                  ; 3BC9 ДС · value-integer
-    BW1 .begin_decrement_pair_66 ; 3BCB УП1 · value-integer
+    ADD [actual_class]        ; 3BC7 +Я · value-integer
+    XORI function_class       ; 3BC9 ДС · value-integer
+    BW1 .evaluate_procedure   ; 3BCB УП1 · nullary-number
     CALL load_typed_value     ; 3BCD ПВ · value-integer
 
 .check_percent_mode:
@@ -2389,13 +2410,18 @@ test_expression_flag_a:
     CALL push_pair            ; 3BD8 ПВ
     JMP .advance_operand      ; 3BDA БП
 
-.begin_decrement_pair_66:
-    CALL retreat_stack_pointer ; 3BDC ПВ ?
-    ADDK 1                    ; 3BDE +К ?
-    ST [evaluation_flag]      ; 3BDF ↑Я ?
-    ST [expression_flag_a]    ; 3BE1 ↑Я ?
-    DISPATCH $35              ; 3BE3 ПК ?
-    .byte $3A                 ; 3BE5 unclassified
+.evaluate_procedure:
+; The named VALUE argument denotes a function with no parameters.
+; Restore marker $0C without rewriting it. Set $33 to one, then ST
+; clears ACC, so $3A receives zero. Pointer four still addresses T.
+; In nullary-number $3A61 finds P’s body. F remains uncalled. The class-four
+; return reads F’s unset result. Parenthesizing F avoids this path.
+    CALL retreat_stack_pointer ; 3BDC ПВ · nullary-number
+    ADDK 1                    ; 3BDE +К
+    ST [evaluation_flag]      ; 3BDF ↑Я
+    ST [named_actual]         ; 3BE1 ↑Я
+    DISPATCH $35              ; 3BE3 ПК
+    .byte lo(save_call_context) ; 3BE5 dispatch offset from $3BE3
 
 resume_emit_percent_in_mode_two:
     CALL emit_percent_in_mode_two ; 3BE6 ПВ
@@ -2403,17 +2429,22 @@ resume_emit_percent_in_mode_two:
     CALL advance_pointer_by_digit ; 3BEA ПВ
     JMP route_scan_precedence ; 3BEC БП
 
-; Contract · State two chooses a separate continuation for the stacked expression.
-test_expression_state_two:
-    ADD [expression_state]    ; 3BEE +Я
-    XORI $02                  ; 3BF0 ДС
-    BW1 .route_state ; 3BF2 УП1
+; $3959 accepts a priority tie. The stacked operator here is $3D.
+; Another assignment has priority two. Defer the older destination
+; so that A:=B:=2 saves B first and then A. On a delimiter, restore
+; each destination in turn. $3F9B can clear the pending conversion
+; during the first store, as in chain-low.
+; Contract · Test $43 with ACC zero. Priority two reinstates the popped assignment and continues with $4D. Otherwise recover $44 and pointer seven, write the Boolean or numeric value, unpack flags and resume through $3BFC.
+reduce_assignment:
+    ADD [token_priority]      ; 3BEE +Я
+    XORI assignment_priority  ; 3BF0 ДС
+    BW1 .defer_assignment     ; 3BF2 УП1 · chain-two
     CALL restore_flags_and_pointer ; 3BF4 ПВ
     CALL store_typed_value    ; 3BF6 ПВ
     CALL unpack_expression_flags ; 3BF8 ПВ
     DISPATCH $3A              ; 3BFA ПК
     .byte lo(finish_percent_output) ; 3BFC dispatch offset
 
-.route_state:
-    DISPATCH $39              ; 3BFD ПК ?
-    .byte $5B                 ; 3BFF unclassified
+.defer_assignment:
+    DISPATCH $39              ; 3BFD ПК · chain-two
+    .byte lo(restore_stacked_operator) ; 3BFF dispatch offset from $3BFD

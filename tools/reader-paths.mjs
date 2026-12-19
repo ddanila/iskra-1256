@@ -1,3 +1,4 @@
+import { callAlgorithms, checkCall } from "./call-algorithms.mjs";
 import { declarationAlgorithms, checkDeclaration } from "./declaration-algorithms.mjs";
 import { p7Capacity, trainerCapacity, checkCapacity } from "./capacity-algorithms.mjs";
 import { transferAlgorithms, checkTransfer } from "./transfer-algorithms.mjs";
@@ -157,6 +158,7 @@ const algorithms = {
     ...editorAlgorithms,
     ...transferAlgorithms,
     ...trainerCapacity,
+    ...callAlgorithms,
     ...declarationAlgorithms,
     0x3f91:
       "if control_flags & $10 or pending_real = 0 return\npending_real ← 0\nif language_mode = 0 enter $0878 (ALGOL, two increments)\nelse enter $0879 (FORTRAN, one increment)\nboth calls switch from П9 to П10",
@@ -313,6 +315,7 @@ export function checkAlgorithms(image, steps, counts) {
           (row[4] & 512 ? (p7 ? 0x1680 : 0x3d3) : p7 ? 0x167e : 0x3d1),
       );
     if ((p7 ? p7Capacity : trainerCapacity)[pc]) checkCapacity(p7, steps, i, ram, check);
+    if (!p7 && callAlgorithms[pc]) checkCall(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check);

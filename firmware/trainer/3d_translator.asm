@@ -5,7 +5,7 @@
 ; Focus · Result transfer · Follow the stacked pointer pair across the page boundary.
 .org $3D00
     DISPATCH $35              ; 3D00 ПК
-    .byte lo(load_1_into_evaluation_flag) ; 3D02 dispatch offset via $3D00
+    .byte lo(announce_program_stop) ; 3D02 dispatch offset via $3D00
 
 pop_pair_with_6c:
     ADDI $6C                  ; 3D03 +С
@@ -240,9 +240,10 @@ read_flags_and_add_forty:
     CALL check_digit_bound_with_40 ; 3DF3 ПВ
     JMP choose_expression_flag ; 3DF5 БП
 
-route_expression_state_test:
+; Contract · The stacked assignment at $39F3 enters with zero ACC. Slot $3DF9 selects $3BEE. The next comparison decides when the pending destination can be written.
+route_assignment:
     DISPATCH $3B              ; 3DF7 ПК
-    .byte lo(test_expression_state_two) ; 3DF9 dispatch offset
+    .byte lo(reduce_assignment) ; 3DF9 dispatch offset
 
 ; observed · Read the control flags before the $10 path
 read_flags_and_add_sixteen:
@@ -389,66 +390,88 @@ store_numeric_result:
     RET                       ; 3E84 ВВ
 .endscope
 
-read_pair_with_limit_15:
+; Digit groups in RAM run backwards. The leading byte is $0F for
+; the second operand or $07 for the first. Both use the same source
+; format, with the exponent and sign AFTER the packed digits.
+; Contract · Enter from $3264 with ACC pointing to the high byte of a pointer. Save that address in A2, select group two and join $3E8D. The caller uses pointer seven. The returned header is in B3.
+load_second_digit_group:
     ST A2                     ; 3E85 ↑А
     ADDI $0F                  ; 3E86 +С
-    JMP save_a0_and_read_precision ; 3E88 БП
+    JMP load_packed_field     ; 3E88 БП
 
-read_pair_with_limit_7:
+; Contract · Enter from $32D3 with ACC $74. Load group one and B2 via $3E8D. The caller tests $07 for the unassigned marker $FF before using the value.
+load_first_digit_group:
     ST A2                     ; 3E8A ↑А
     ADDI $07                  ; 3E8B +С
 
-save_a0_and_read_precision:
-    ST A0                     ; 3E8D ↑А
+; Entry · ACC selects the group end. Follow the big-endian pointer at A2 in page zero. Read one byte per two digits, then clear unused places via П10. Leave A1:A2 and PAGE on the header. B0 and B2 or B3 retain that byte. ACC and B4 return zero. Preserve the pointer in RAM.
+load_packed_field:
+.scope
+.reg group_cursor, A0
+.reg value_page, A1
+.reg value_offset, A2
+.reg digits_left, B4
+.reg pair_or_header, B0
+.reg first_header, B2
+.reg second_header, B3
+    ST group_cursor           ; 3E8D ↑А
     ADD [precision_digits]    ; 3E8E +Я
-    ST B4                     ; 3E90 ↑В
+    ST digits_left            ; 3E90 ↑В
     PAGE                      ; 3E91 УСМ
-    ADD [A2]                  ; 3E92 +(А)
-    ST A1                     ; 3E93 ↑А
-    ADD A2                    ; 3E94 +А
+    ADD [value_offset]        ; 3E92 +(А)
+    ST value_page             ; 3E93 ↑А
+    ADD value_offset          ; 3E94 +А
     ADDK.ST 1                 ; 3E95 +К↑
-    ADD [A2]                  ; 3E96 +(А)
-    ST A2                     ; 3E97 ↑А
+    ADD [value_offset]        ; 3E96 +(А)
+    ST value_offset           ; 3E97 ↑А
 
 .fetch_paged_pair:
-    ADD A1                    ; 3E98 +А
+    ADD value_page            ; 3E98 +А
     PAGE                      ; 3E99 УСМ
-    ADD [A2]                  ; 3E9A +(А)
-    ST B0                     ; 3E9B ↑В
+    ADD [value_offset]        ; 3E9A +(А)
+    ST pair_or_header         ; 3E9B ↑В
+; ST cleared ACC. PAGE now selects page zero for the digit store.
     PAGE                      ; 3E9C УСМ
-    ADD B0                    ; 3E9D +В
-    ST [A0]                   ; 3E9E ↑(А)
-    ADD A2                    ; 3E9F +А
+    ADD pair_or_header        ; 3E9D +В
+    ST [group_cursor]         ; 3E9E ↑(А)
+    ADD value_offset          ; 3E9F +А
     ADDK.ST 1                 ; 3EA0 +К↑
-    BW2 .increment_a1         ; 3EA1 УП2
+; W2 is the carry from adding one to A2. A low digit carry alone
+; does not change pages. Either path counts exactly one pair.
+    BW2 .carry_into_page      ; 3EA1 УП2
 
 .count_digit_pair:
-    ADD A0                    ; 3EA3 +А
+    ADD group_cursor          ; 3EA3 +А
     SUBK.ST 1                 ; 3EA4 −К↑
-    ADD B4                    ; 3EA5 +В
+    ADD digits_left           ; 3EA5 +В
     SUBK.ST 2                 ; 3EA6 −К↑
-    ADD B4                    ; 3EA7 +В
+    ADD digits_left           ; 3EA7 +В
     SUBK 1                    ; 3EA8 −К
+; B4 was six or twelve and lost two per pair. Subtracting one
+; borrows at zero. There are still five or two places to clear.
     BW2 .fetch_paged_pair     ; 3EA9 УП2
     CALL fill_and_restore_page ; 3EAB ПВ
-    ADD [A2]                  ; 3EAD +(А)
-    ST B0                     ; 3EAE ↑В
-    ADD A0                    ; 3EAF +А
+    ADD [value_offset]        ; 3EAD +(А)
+    ST pair_or_header         ; 3EAE ↑В
+    ADD group_cursor          ; 3EAF +А
     ADDI $08                  ; 3EB0 +С
-    BNW1 .return_saved_pair   ; 3EB2 УП0
-    ADD B0                    ; 3EB4 +В
-    ST B2                     ; 3EB5 ↑В
+; The clear stopped with A0 at $FF or $07. Only $FF + 8 carries
+; out of the low digit, so group one falls through to B2.
+    BNW1 .save_second_header  ; 3EB2 УП0
+    ADD pair_or_header        ; 3EB4 +В
+    ST first_header           ; 3EB5 ↑В
     RET                       ; 3EB6 ВВ
 
-.increment_a1:
-    ADD A1                    ; 3EB7 +А
+.carry_into_page:
+    ADD value_page            ; 3EB7 +А
     ADDK.ST 1                 ; 3EB8 +К↑
     JMP .count_digit_pair     ; 3EB9 БП
 
-.return_saved_pair:
-    ADD B0                    ; 3EBB +В
-    ST B3                     ; 3EBC ↑В
+.save_second_header:
+    ADD pair_or_header        ; 3EBB +В
+    ST second_header          ; 3EBC ↑В
     RET                       ; 3EBD ВВ
+.endscope
 
 copy_first_digit_group:
     ADD B2                    ; 3EBE +В

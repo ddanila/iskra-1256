@@ -1,3 +1,4 @@
+import { checkCallTables } from "./call-algorithms.mjs";
 // Build the instruction reader only after semantic replay and byte audit.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -192,6 +193,7 @@ function build(image) {
   const { starts } = read("build/asm/" + image + ".map.json");
   const rom = Buffer.from(audit.rom, "hex");
   if (image === "trainer") checkEditorTables(rom);
+  if (image === "trainer") checkCallTables(rom);
   requireThat(
     data.research === audit.revision &&
       data.mask === audit.mask &&

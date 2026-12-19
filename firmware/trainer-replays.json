@@ -2462,5 +2462,854 @@
       "  0.300000E+17",
       "!0017 STOP"
     ]
+  },
+  "chain-two": {
+    "group": "Chained assignments",
+    "title": "Assign 2 twice",
+    "source": "BEGIN\nREAL A,B;\nA:=B:=2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-show": {
+    "group": "Chained assignments",
+    "title": "Add both destinations",
+    "source": "BEGIN\nREAL A,B;\nA:=B:=2;A:=A+B;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-three": {
+    "group": "Chained assignments",
+    "title": "Use three destinations",
+    "source": "BEGIN\nREAL A,B,C;\nA:=B:=C:=2;A:=A+B+C;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-old": {
+    "group": "Chained assignments",
+    "title": "Read both values before writing",
+    "source": "BEGIN\nREAL A,B;\nA:=1;B:=2;A:=B:=A+B;A:=A+B;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-array": {
+    "group": "Chained assignments",
+    "title": "Store the same number in an array",
+    "source": "BEGIN\nREAL A;INTEGER I;ARRAY X[1:2];\nI:=1;A:=X[I]:=3;A:=A+X[1];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-bool": {
+    "group": "Chained assignments",
+    "title": "Share a Boolean result",
+    "source": "BEGIN\nREAL A;BOOLEAN B,C;\nB:=C:=TRUE;A:=IF B AND C THEN 1 ELSE 0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-half": {
+    "group": "Chained assignments",
+    "title": "Use an INTEGER on the right",
+    "source": "BEGIN\nREAL A;INTEGER I;\nA:=I:=2.5;A:=A+I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-reverse": {
+    "group": "Chained assignments",
+    "title": "Use an INTEGER on the left",
+    "source": "BEGIN\nREAL A;INTEGER I;\nI:=A:=2.5;A:=A+I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-plain": {
+    "group": "Chained assignments",
+    "title": "Two separate assignments",
+    "source": "BEGIN\nREAL A,B;\nB:=2;A:=B;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-double": {
+    "group": "Chained assignments",
+    "title": "Assign one third at twelve digits",
+    "source": "BEGIN\nREAL A,B;\nA:=B:=1/3;A:=A+B;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=0.666666666666",
+      "!0017 STOP"
+    ]
+  },
+  "call-abs": {
+    "group": "Built-in procedures",
+    "title": "Pass ABS to T",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(-3);\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "call-sign": {
+    "group": "Built-in procedures",
+    "title": "Pass SIGN to T",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(-3);\nP(SIGN);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "call-abs-empty": {
+    "group": "Built-in procedures",
+    "title": "Omit the argument of T",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T;\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0063 ERROR  T",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "call-abs-two": {
+    "group": "Built-in procedures",
+    "title": "Give T two arguments",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(1,2);\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0063 ERROR  T",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "call-abs-int": {
+    "group": "Built-in procedures",
+    "title": "Pass ABS to an INTEGER procedure parameter",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);INTEGER PROCEDURE T;A:=T(-2.5);\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.50000",
+      "!0017 STOP"
+    ]
+  },
+  "call-abs-real": {
+    "group": "Built-in procedures",
+    "title": "Pass ABS to a REAL procedure parameter",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(-2.5);\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.50000",
+      "!0017 STOP"
+    ]
+  },
+  "call-abs-direct": {
+    "group": "Built-in procedures",
+    "title": "Call ABS directly",
+    "source": "BEGIN\nREAL A;\nA:=ABS(-3);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "call-sign-direct": {
+    "group": "Built-in procedures",
+    "title": "Call SIGN directly",
+    "source": "BEGIN\nREAL A;\nA:=SIGN(-3);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "call-abs-forward": {
+    "group": "Built-in procedures",
+    "title": "Forward ABS through U to T",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;A:=T(-2);PROCEDURE Q(U);REAL PROCEDURE U;P(U);\nQ(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-number": {
+    "group": "Procedures without arguments",
+    "title": "Supply F to a numeric VALUE parameter",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "nullary-integer": {
+    "group": "Procedures without arguments",
+    "title": "Supply F to an INTEGER VALUE parameter",
+    "source": "BEGIN\nREAL A;INTEGER PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;INTEGER T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "nullary-boolean": {
+    "group": "Procedures without arguments",
+    "title": "Supply F to a BOOLEAN VALUE parameter",
+    "source": "BEGIN\nREAL A;BOOLEAN PROCEDURE F;F:=TRUE;PROCEDURE P(T);VALUE T;BOOLEAN T;A:=IF T THEN 1 ELSE 0;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "nullary-preset": {
+    "group": "Procedures without arguments",
+    "title": "Set A before passing F by value",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nA:=5;P(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "nullary-direct": {
+    "group": "Procedures without arguments",
+    "title": "Evaluate F directly",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;\nA:=F;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-declared": {
+    "group": "Procedures without arguments",
+    "title": "Declare T as a REAL procedure",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);REAL PROCEDURE T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "implicit-function": {
+    "group": "Returns at END",
+    "title": "End a function without RETURN",
+    "source": "PROGRAM\nA=P(3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nP=T\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "explicit-function": {
+    "group": "Returns at END",
+    "title": "Use RETURN in a function",
+    "source": "PROGRAM\nA=P(3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nP=T\nRETURN\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "implicit-sub": {
+    "group": "Returns at END",
+    "title": "End a subroutine without RETURN",
+    "source": "PROGRAM\nCALL P(3.,A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P(T,A)\nA=T\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "explicit-sub": {
+    "group": "Returns at END",
+    "title": "Use RETURN in a subroutine",
+    "source": "PROGRAM\nCALL P(3.,A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P(T,A)\nA=T\nRETURN\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "implicit-twice": {
+    "group": "Returns at END",
+    "title": "Return twice through END",
+    "source": "PROGRAM\nA=P(3.)+P(4.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION P(T)\nP=T+1.\nEND$",
+    "output": [
+      "  0.900000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "implicit-main": {
+    "group": "Returns at END",
+    "title": "End the main program without STOP",
+    "source": "PROGRAM\nA=3.\nWRITE(7,1)A\n1FORMAT(E14.6)\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "implicit-algol": {
+    "group": "Returns at END",
+    "title": "Leave an ALGOL block",
+    "source": "BEGIN\nREAL A;\nA:=2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-same": {
+    "group": "Names in array bounds",
+    "title": "Use local I in an upper bound",
+    "source": "BEGIN\nINTEGER I;REAL A;ARRAY X[1:I]",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  I"
+    ]
+  },
+  "bound-real": {
+    "group": "Names in array bounds",
+    "title": "Use local A in an upper bound",
+    "source": "BEGIN\nREAL A;ARRAY X[1:A]",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  A"
+    ]
+  },
+  "bound-self": {
+    "group": "Names in array bounds",
+    "title": "Name an array in its own bound",
+    "source": "BEGIN\nREAL A;ARRAY X[1:X]",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  X"
+    ]
+  },
+  "bound-row": {
+    "group": "Names in array bounds",
+    "title": "Use a local array in a bound",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2];ARRAY Y[1:X[",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  X"
+    ]
+  },
+  "bound-local": {
+    "group": "Names in array bounds",
+    "title": "Declare K in the same nested block",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=2;BEGIN INTEGER K;ARRAY X[1:K]",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  K"
+    ]
+  },
+  "bound-procedure": {
+    "group": "Names in array bounds",
+    "title": "Call a local procedure in a bound",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE P(T);INTEGER T;P:=T;ARRAY X[1:P(",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  P"
+    ]
+  },
+  "bound-undeclared": {
+    "group": "Names in array bounds",
+    "title": "Use an undeclared name in a bound",
+    "source": "BEGIN\nREAL A;ARRAY X[1:M]",
+    "partial": true,
+    "output": [
+      "!0050 ERROR  M"
+    ]
+  },
+  "bound-shadow": {
+    "group": "Names in array bounds",
+    "title": "Declare ABS as a local variable",
+    "source": "BEGIN\nREAL A;REAL ABS;ARRAY Y[1:ABS(",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  ABS"
+    ]
+  },
+  "bound-lower": {
+    "group": "Names in array bounds",
+    "title": "Use local I in a lower bound",
+    "source": "BEGIN\nINTEGER I;REAL A;ARRAY X[I:",
+    "partial": true,
+    "output": [
+      "!0057 ERROR  I"
+    ]
+  },
+  "bound-actual": {
+    "group": "Names in array bounds",
+    "title": "Use I from an enclosing block",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=2;BEGIN ARRAY X[1:I];X[2]:=7;A:=X[2] END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-nested": {
+    "group": "Names in array bounds",
+    "title": "Add one to the enclosing I",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=2;BEGIN ARRAY X[1:I+1];X[2]:=7;A:=X[2] END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-abs": {
+    "group": "Names in array bounds",
+    "title": "Use ABS of the enclosing I",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=2;BEGIN ARRAY X[1:ABS(I)];X[2]:=7;A:=X[2] END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-actual-proc": {
+    "group": "Names in array bounds",
+    "title": "Use a VALUE argument in a bound",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);VALUE T;INTEGER T;BEGIN ARRAY X[1:T];X[2]:=7;A:=X[2] END;\nP(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-result": {
+    "group": "Names in array bounds",
+    "title": "Call a procedure parameter in a bound",
+    "source": "BEGIN\nREAL A;PROCEDURE P(T);REAL PROCEDURE T;BEGIN ARRAY X[1:T(2)];X[2]:=7;A:=X[2] END;\nP(ABS);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-extern": {
+    "group": "Names in array bounds",
+    "title": "Use an array from an enclosing block",
+    "source": "BEGIN\nARRAY Y[1:2];REAL A;\nY[1]:=2;BEGIN ARRAY X[1:Y[1]];X[2]:=7;A:=X[2] END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-double": {
+    "group": "Names in array bounds",
+    "title": "Use ABS twice inside one bound",
+    "source": "BEGIN\nREAL A;ARRAY X[1:ABS(-2)+ABS(-3)];\nA:=2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-builtin": {
+    "group": "Names in array bounds",
+    "title": "Use ABS in two array declarations",
+    "source": "BEGIN\nREAL A;ARRAY X[1:ABS(-1)];ARRAY Y[1:ABS(-2)];\nY[2]:=7;A:=Y[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-comma": {
+    "group": "Names in array bounds",
+    "title": "Use ABS on both sides of the comma",
+    "source": "BEGIN\nREAL A;ARRAY X[1:ABS(-2)],Y[1:ABS(-2)];\nY[2]:=7;A:=Y[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-sign": {
+    "group": "Names in array bounds",
+    "title": "Use SIGN in two array declarations",
+    "source": "BEGIN\nREAL A;ARRAY X[1:SIGN(1)];ARRAY Y[1:SIGN(2)];\nY[1]:=7;A:=Y[1];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-unused": {
+    "group": "Procedures without arguments",
+    "title": "Ignore T and assign a constant",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=7;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "nullary-group": {
+    "group": "Procedures without arguments",
+    "title": "Put F inside a second pair of parentheses",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP((F));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-expr": {
+    "group": "Procedures without arguments",
+    "title": "Evaluate F plus zero before passing it",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F+0);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-stub": {
+    "group": "Procedures without arguments",
+    "title": "Initialize F and ignore T",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=7;\nA:=F;P(F);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-prior": {
+    "group": "Procedures without arguments",
+    "title": "Call F before using it as a VALUE argument",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nA:=F;P(F);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.0114:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-state": {
+    "group": "Procedures without arguments",
+    "title": "Insert an assignment before P(F)",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nA:=F;A:=5;P(F);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.011::2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "nullary-constant": {
+    "group": "Procedures without arguments",
+    "title": "Pass three as a literal",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(3);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-index": {
+    "group": "Chained assignments",
+    "title": "Update I after selecting X[I]",
+    "source": "BEGIN\nREAL A;INTEGER I;INTEGER ARRAY X[1:2];\nI:=1;X[1]:=7;X[2]:=8;I:=X[I]:=2;A:=X[1]+X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=10.0000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-next": {
+    "group": "Chained assignments",
+    "title": "Update I before storing the selected X[I]",
+    "source": "BEGIN\nREAL A;INTEGER I;INTEGER ARRAY X[1:2];\nI:=1;X[1]:=7;X[2]:=8;X[I]:=I:=2;A:=X[1]+X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=10.0000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-all": {
+    "group": "Chained assignments",
+    "title": "Assign 2.5 to two INTEGER variables",
+    "source": "BEGIN\nREAL A;INTEGER I,J;\nI:=J:=2.5;A:=I+J;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "chain-low": {
+    "group": "Chained assignments",
+    "title": "Exceed both INTEGER ranges",
+    "source": "BEGIN\nREAL A;INTEGER I,J;\nI:=J:=1.0E6;A:=I+J;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "chain-part": {
+    "group": "Chained assignments",
+    "title": "Exceed the left INTEGER range",
+    "source": "BEGIN\nREAL A;INTEGER I;\nI:=A:=1.0E6;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "chain-part2": {
+    "group": "Chained assignments",
+    "title": "Exceed the right INTEGER range",
+    "source": "BEGIN\nREAL A;INTEGER I;\nA:=I:=1.0E6;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "chain-spin": {
+    "group": "Chained assignments",
+    "title": "Assign one third to two INTEGER variables",
+    "source": "BEGIN\nREAL A;INTEGER I,J;\nI:=J:=1/3;A:=I+J;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "resume-single": {
+    "group": "Continue after an error",
+    "title": "Display the INTEGER after 0104",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "resume-fortran-limit": {
+    "group": "Continue after an error",
+    "title": "Display the FORTRAN INTEGER after 0104",
+    "source": "PROGRAM\nI=1.0E6\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "  0.100000E+07",
+      "!0017 STOP"
+    ]
+  },
+  "resume-count-limit": {
+    "group": "Continue after an error",
+    "title": "Read 1000 after the count diagnostic",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1000.0;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1000.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "resume-count-repeat": {
+    "group": "Continue after an error",
+    "title": "Read the wrapped count case",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E19;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000000000E+08",
+      "!0017 STOP"
+    ]
+  },
+  "resume-chain-part2": {
+    "group": "Continue after an error",
+    "title": "Read I after two stores",
+    "source": "BEGIN\nREAL A;INTEGER I;\nA:=I:=1.0E6;A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "resume-chain-low": {
+    "group": "Continue after an error",
+    "title": "Add the two out-of-range integers",
+    "source": "BEGIN\nREAL A;INTEGER I,J;\nI:=J:=1.0E6;A:=I+J;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR"
+    ]
+  },
+  "resume-debug": {
+    "group": "Continue after an error",
+    "title": "Select DEBUG at the error",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DEBUG><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0007 DEBUG",
+      "A:=I %100E+04 ;'BЫBOД'(",
+      "A=100000E+01)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "resume-restart": {
+    "group": "Continue after an error",
+    "title": "Choose RUN instead of continuing",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><RUN><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0003 RUN",
+      "",
+      "!0104 ERROR"
+    ]
+  },
+  "resume-precision": {
+    "group": "Continue after an error",
+    "title": "Restart with twelve digits",
+    "source": "BEGIN\nINTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><D-RUN><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0004 D-RUN",
+      "",
+      " A=1000000.00000",
+      "!0017 STOP"
+    ]
+  },
+  "resume-nullary-number": {
+    "group": "Continue after an error",
+    "title": "Continue from the unset result",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.010>:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "resume-nullary-boolean": {
+    "group": "Continue after an error",
+    "title": "Use the first byte as a Boolean",
+    "source": "BEGIN\nREAL A;BOOLEAN PROCEDURE F;F:=TRUE;PROCEDURE P(T);VALUE T;BOOLEAN T;A:=IF T THEN 1 ELSE 0;\nP(F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "resume-nullary-unused": {
+    "group": "Continue after an error",
+    "title": "Read the constant after 0102",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=7;\nP(F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=7.00000",
+      "!0017 STOP"
+    ]
+  },
+  "resume-repeat-common": {
+    "group": "Continue after an error",
+    "title": "Inspect X(2) after the bound diagnostic",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0105 ERROR  ",
+      "",
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "return-limit": {
+    "group": "Returning an INTEGER",
+    "title": "Read P after the range check",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1.0E6;A:=P(R);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "return-small": {
+    "group": "Returning an INTEGER",
+    "title": "Read P after a count fault at 1000",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;A:=P(R);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1000.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "return-high": {
+    "group": "Returning an INTEGER",
+    "title": "Read P after a count fault at 10¹⁹",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1.0E19;A:=P(R);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000000000E+08",
+      "!0017 STOP"
+    ]
+  },
+  "return-plus": {
+    "group": "Returning an INTEGER",
+    "title": "Add one at six-digit precision",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1.0E6;A:=P(R)+1.;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "return-left": {
+    "group": "Returning an INTEGER",
+    "title": "Add the result to one",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;A:=1.+P(R);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "return-add": {
+    "group": "Returning an INTEGER",
+    "title": "Add one to the result",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;A:=P(R)+1.;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "return-caller": {
+    "group": "Returning an INTEGER",
+    "title": "Return through a second procedure",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;REAL PROCEDURE Q(U);REAL U;Q:=P(U);\nR:=1.0E6;A:=Q(R);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "return-whole": {
+    "group": "Returning an INTEGER",
+    "title": "Assign the result to another INTEGER",
+    "source": "BEGIN\nINTEGER I;REAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1.0E6;I:=P(R);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "return-inferred": {
+    "group": "Returning an INTEGER",
+    "title": "Use I as a FORTRAN function name",
+    "source": "PROGRAM\nA=I(1.0E6)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION I(T)\nI=T\nRETURN\nEND$",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "  0.100000E+07",
+      "!0017 STOP"
+    ]
   }
 }

@@ -196,6 +196,35 @@
 .equ saved_tag_bit_four, $3E
 .equ external_class, 9
 .equ procedure_comment, $0E
+
+; ALGOL bounds and the built-in function directory. A block edge stops
+; the local search. Both an array-bound edge ($60) and a loop edge
+; ($40) allow it to continue, but only the first leaves $20 in BD.
+.equ pointer_12_high, $7E
+.equ pointer_12_low, $7F
+.equ bound_edge_bit, $20
+.equ continue_search_bit, $40
+.equ intrinsic_class, $01
+.reg function_index, B3
+.reg spelling_offset, B5
+.reg directory_entry, BE
+.reg letters_left, A3
+.reg expected_letter, A4
+
+; Procedure references at RUN. $3A denotes a name rather than a value
+; on the argument path. $51 holds the class and $4E the argument count.
+.reg linked_formal, BA
+.reg followed_link, B9
+.reg translation_language, B6
+.equ named_actual, $3A
+.equ actual_class, $51
+.equ argument_count, $4E
+.equ function_class, $04
+.equ assignment_priority, $02
+.equ token_priority, $43
+.equ assignment_token, $3D
+.equ algol_assignment, $DD
+.equ array_arity_error, $32
 .equ label_marker, $A2
 .equ error_loop_entry, $39
 .equ reference_error_base, $3C

@@ -4,6 +4,7 @@ import { decode, describe, next, replay } from "./reader.mjs";
 import { checkTransfer } from "./transfer-algorithms.mjs";
 import { checkEditor } from "./editor-algorithms.mjs";
 import { checkCapacity } from "./capacity-algorithms.mjs";
+import { checkCall } from "./call-algorithms.mjs";
 import { checkDeclaration } from "./declaration-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
@@ -339,5 +340,100 @@ test("a skipped block restores the stack from the two bytes before its link", ()
   const verify = () => checkTransfer(steps, 0, ram, assert.ok);
   verify();
   ram[0xf2] = 0x8a;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("a local array bound admits a built-in across the marker", () => {
+  const ram = new Uint8Array(256);
+  const steps = [[0x3100, 0x3101, 0, 0], [, 0x3111], [], [, 0x3114], [], [], [, 0x312f, 0, 3]];
+  const verify = () => checkCall(steps, 0, ram, assert.ok);
+  ram[45] = 32;
+  ram[39] = 2;
+  verify();
+  ram[39] = 1;
+  steps[6][3] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[6][1] = 0x3119;
+  verify();
+  ram[45] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[3][1] = 0x3119;
+  verify();
+});
+
+test("only the low count digit matters for passing a nullary function", () => {
+  const ram = new Uint8Array(256);
+  const steps = [[0x2add, 0x2adf, 0, 0], [], [, 0x2ae3], [], [], [, 0x2ae9], [], [], [, 0x2aee]];
+  const verify = () => checkCall(steps, 0, ram, assert.ok);
+  ram[58] = 128;
+  ram[81] = 4;
+  ram[78] = 16;
+  verify();
+  ram[78]++;
+  assert.throws(verify, assert.AssertionError);
+  steps[8][1] = 0x2ada;
+  verify();
+  ram[81] = 2;
+  assert.throws(verify, assert.AssertionError);
+  steps[5][1] = 0x2ada;
+  verify();
+});
+
+test("a built-in through a formal uses the saved count before tracing", () => {
+  const ram = new Uint8Array(256);
+  const steps = [[0x350f, 0x3510, 0, 0], [, 0x351a], [], [], [, 0x3552, 0, 1],
+    [, 0x36ed], [], [, 0x2148, 0, 0x33], [, 0x36f7]];
+  const verify = () => checkCall(steps, 0, ram, assert.ok);
+  ram[68] = 0x1c;
+  verify();
+  ram[42] = 1;
+  assert.throws(verify, assert.AssertionError);
+  steps[1][1] = 0x3512;
+  verify();
+  ram[78] = 1;
+  steps[4][3] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[4][1] = 0x3518;
+  verify();
+  ram[0x58] = 1;
+  assert.throws(verify, assert.AssertionError);
+  steps[8][1] = 0x36f3;
+  verify();
+});
+
+test("an equal priority assignment restores both bytes after a page crossing", () => {
+  const ram = new Uint8Array(256);
+  ram[0x66] = 15;
+  ram[67] = 2;
+  ram[77] = 1;
+  const steps = [
+    [0x3bee, 0x3bf0, 0, 0], [], [, 0x3bfd],
+    [0x3bfd, 0x395b, 3, 0, 0, 0, 0, 0x3bff, 0x5b],
+    [0x395b, 0x2064], [0x205c, 1, 103, 255, 0, 255], [0x2062, 1, 102, 255, 15, 14],
+    [0x395f, 0, 3, 1, 0, 0, 0, 0x3962],
+  ];
+  const verify = () => checkCall(steps, 0, ram, assert.ok);
+  verify();
+  steps[6][5] = 15;
+  assert.throws(verify, assert.AssertionError);
+  steps[6][5] = 14;
+  ram[77] = 2;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("FORTRAN END enters RETURN via the saved priority and continuation", () => {
+  const ram = new Uint8Array(256);
+  const steps = [
+    [0x386c, 0x386e, 0, 0], [], [, 0x380b],
+    [0x3872, 0x3598, 3, 0, 0, 0, 0, 0x3874, 0x98], [],
+    [0x3599, 1, 67, 255, 0, 1], [, 0x3943], [], [0x3944, 1, 77, 255, 1, 2], [, 0x3950],
+  ];
+  const verify = () => checkCall(steps, 0, ram, assert.ok);
+  verify();
+  ram[56] = 0x80;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][1] = 0x3872;
+  verify();
+  steps[8][5] = 1;
   assert.throws(verify, assert.AssertionError);
 });

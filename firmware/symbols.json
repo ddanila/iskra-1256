@@ -3378,7 +3378,7 @@
       "Selector four at $2E8C reaches a second dispatch to $3094."
     ],
     "3200": [
-      "begin_expression_scan",
+      "follow_execution_reference",
       "observed",
       "Preserve the incoming value in B9 and initialize the scan through pointer four."
     ],

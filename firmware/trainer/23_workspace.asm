@@ -773,6 +773,7 @@ insert_source_character:
     .byte lo(measure_source_width) ; 2644 dispatch offset
     .byte $38                 ; 2645 unclassified
 
+; Contract · With ACC zero and A0 at the next unused position, call П10 $0725 to clear through the first position of this eight-byte group. A0 ends one below it. Reselect the page in A1 for the header read at $3EAD. A2 still holds its offset.
 fill_and_restore_page:
     BANK                      ; 2646 УСП
     CALL fill_digit_group     ; 2647 ПВ

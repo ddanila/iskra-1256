@@ -2,6 +2,7 @@
 
 from .reading_cases import TRAINER
 from .trainer_arguments import GROUPS, guide_arguments
+from .trainer_calls import CALLS, guide_calls
 from .trainer_capacity import CAPACITY, guide_capacity
 from .trainer_declarations import DECLARATIONS, guide_declarations
 from .trainer_editor import EDITOR, guide_editor
@@ -46,6 +47,8 @@ def guide_trainer(name, rows, visit, mark):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
 
+    if TRAINER[name]["group"] in CALLS:
+        return guide_calls(name, rows, mark)
     if TRAINER[name]["group"] in DECLARATIONS:
         return guide_declarations(name, rows, mark)
     if TRAINER[name]["group"] in CAPACITY:
