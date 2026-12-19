@@ -283,7 +283,17 @@ k-integrated-diff: build/k-trace
 	    vvp $$out.vvp +trace=$$out.txt; \
 	  done; done; done
 
-boot-progress: k-integrated-diff
+.PHONY: k-boot-diff
+k-boot-diff: build/k-trace rom-analysis
+	@set -e; for preset in 1 2; do \
+	  out=build/k-boot-$$preset; \
+	  ./build/k-trace $$preset 0 111111 boot < build/candidate/rom.bin > $$out.txt; \
+	  iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$$preset \
+	    -o $$out.vvp rtl/*.sv cosim/k_check_integrated.sv; \
+	  vvp $$out.vvp +boot +trace=$$out.txt; \
+	done
+
+boot-progress: k-integrated-diff k-boot-diff
 
 .PHONY: boot-trials
 boot-trials: rom-analysis netlist-check
