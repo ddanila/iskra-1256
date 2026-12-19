@@ -248,10 +248,13 @@ def lab_profiles():
     )
 
 
-def listing(data, mask, flow=None, experimental=False, symbols=None):
+def listing(data, mask, flow=None, experimental=False, symbols=None, *, audit=None):
     if len(data) != SIZE or len(mask) != SIZE or any(k > 3 for k in mask):
         raise ValueError("Expected a 16 KiB ROM and validity map")
-    roles, edges = profile(flow)
+    if audit is None:
+        roles, edges = profile(flow)
+    else:
+        roles, edges = list(map(int, audit["roles"])), audit["edges"]
     symbols = symbols or {}
     result = driver(
         action="disassemble",
@@ -282,6 +285,24 @@ def save_listing(out, result):
         )
         + "\n"
     )
+
+
+def audited_listing(report, folder):
+    """Round-trip the stock listing with every discovery in the audit."""
+    image = report["image"]
+    data = bytes.fromhex(report["rom"])
+    mask = bytes(map(int, report["mask"]))
+    symbols = firmware_project(image)
+    result = listing(data, mask, symbols=symbols, audit=report)
+    out = folder / "listing"
+    save_listing(out, result)
+    compiled = project(out.with_suffix(".asm"))
+    if compiled["issues"]:
+        raise ValueError(compiled["issues"][:2])
+    if compiled["starts"] != symbols["starts"] or len(compiled["lines"]) != SIZE:
+        raise ValueError(image + " audit listing changed reviewed boundaries")
+    if write(out, compiled["source"], base=(data, mask), result=compiled) != (data, mask):
+        raise ValueError(image + " audit listing failed round trip")
 
 
 def firmware():

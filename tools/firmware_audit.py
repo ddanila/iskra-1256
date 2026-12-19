@@ -19,7 +19,7 @@ from . import (
     token_tail,
     trainer_cassette,
 )
-from .assembler import SIZE, isa
+from .assembler import SIZE, audited_listing, isa
 from .completion import PROGRAMS, jumps, validate_message
 from .firmware_search import (
     CORPUS,
@@ -344,6 +344,7 @@ def audit(image, pool, discoveries):
             token_tail.validate(run["id"], events)
         m.add(run, events)
     result = report(image, m, mask, old, discoveries)
+    audited_listing(result, OUT / image)
     for pc, hits in m.hits.items():
         if 44 <= rom[pc] <= 46:
             if sum(m.flags[pc].values()) != hits:

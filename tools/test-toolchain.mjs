@@ -96,6 +96,24 @@ assert.equal(
   formatted("main.asm", () => ".var bad", native).formatted,
   undefined,
 );
+// The trainer can read all of an instruction through a dictionary
+// lookup, including the TABLE and RET on the text page itself.
+{
+  const a = build("TABLE\nRET\nADDI $EE\nSUB B6");
+  const roles = [5, 5, 5, 6, 5];
+  const opts = { ...a, retained: {}, roles };
+  const listing = disassemble(a.bytes, a.kind, isa, opts);
+  assert.deepEqual(listing.decoded, { 0: "TABLE", 1: "RET", 2: "ADDI $EE", 4: "SUB B6" });
+  assert.equal(listing.counts.executed, 4);
+  assert.equal(listing.source.match(/executed \+ table/g).length, 4);
+  const rebuilt = build(listing.source);
+  assert.deepEqual(rebuilt.bytes, a.bytes);
+  assert.deepEqual(rebuilt.starts, a.starts);
+  const table = disassemble(a.bytes, a.kind, isa, { ...opts, roles: [4, 5, 5, 6, 5] });
+  assert.equal(table.decoded[0], undefined);
+  const bad = disassemble(a.bytes, a.kind, isa, { ...opts, starts: { ...a.starts, 2: 1 } });
+  assert.equal(bad.decoded[2], undefined);
+}
 // A possible alternate branch entry must not split an observed instruction.
 // The operand can also serve as a table slot. Neither fact proves execution.
 {
