@@ -127,7 +127,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
                   sel==5 ? {pin14,1'b0,~rgm[2:0]} :
                   sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx;
     bus_route sources(commands_n,m3,
-                      8'hxx,8'hxx,8'hxx,8'hxx,8'hxx,m4,m1,p3_sel);
+                      8'hxx,8'hxx,8'hxx,rio,rso,m4,m1,p3_sel);
     wire [3:0] s;
     wire logic_mode,c4,c8,eq;
     reg [7:0] acc;

@@ -159,6 +159,8 @@ boot-long: trace
 .PHONY: memory-diff
 memory-diff:
 	mkdir -p build
+	iverilog -g2012 -s p2_route_check -o build/p2-route.vvp rtl/*.sv cosim/p2_route_check.sv
+	vvp build/p2-route.vvp
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/memory_cpu.c $(MACHINE) -o build/cpu-memory
 	./build/cpu-memory > build/cpu-memory.txt
 	iverilog -g2012 -Wall -s memory_cpu_check -o build/cpu-memory.vvp rtl/*.sv cosim/memory_cpu_check.sv
