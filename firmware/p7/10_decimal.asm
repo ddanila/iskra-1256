@@ -36,7 +36,7 @@ divide_path:
     CALL prepare_bcd_subtraction ; 1018 ПВ
     ADD B4                    ; 101A +В
     ST B4                     ; 101B ↑В
-    CALL begin_short_clear    ; 101C ПВ
+    CALL select_second_group_start ; 101C ПВ
     ADD A0                    ; 101E +А
     ST A2                     ; 101F ↑А
     ORI $10                   ; 1020 ∨
@@ -96,7 +96,7 @@ initialize_long_digits:
 
 ; observed · Prefix shared with trainer $0686
 decimal_sequence:
-    CALL mask_b2_with_80      ; 105C ПВ
+    CALL extract_sign_and_extend ; 105C ПВ
     ORI $17                   ; 105E ∨
     ST A0                     ; 1060 ↑А
     ADD A0                    ; 1061 +А

@@ -226,7 +226,7 @@ poll_before_execution:
 ; observed · Read pointer two, split the code into selector nibbles and advance the pointer.
 fetch_execution_code:
     CALL read_pointer_two     ; 290A ПВ
-    CALL copy_acc_to_bf       ; 290C ПВ
+    CALL mirror_argument      ; 290C ПВ
     ST [execution_code]       ; 290E ↑Я
     ADD.L A0                  ; 2910 +МА
     ST A4                     ; 2911 ↑А
@@ -302,7 +302,8 @@ output_translated_nibble:
     JMP emit_and_resume_listing ; 295D БП
 
 ; observed · Copy ACC into A0 and BF then return its value
-copy_acc_to_bf:
+; Contract · ACC is both input and output. A0 and BF receive the same byte. Adding it to zero clears both carries. No indirect accesses.
+mirror_argument:
     ST A0                     ; 295F ↑А
     ADD A0                    ; 2960 +А
     ST BF                     ; 2961 ↑В

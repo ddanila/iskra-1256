@@ -16,7 +16,7 @@ subtract_then_prepare_short:
     CALL begin_decimal_subtraction ; 0604 ПВ
     ADD B4                    ; 0606 +В
     ST B4                     ; 0607 ↑В
-    CALL begin_short_clear    ; 0608 ПВ
+    CALL select_second_group_start ; 0608 ПВ
     ADD A0                    ; 060A +А
     ST A2                     ; 060B ↑А
     ORI $10                   ; 060C ∨

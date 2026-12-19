@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
   static unsigned char seen[256][256];
   iskra_observation obs;
   const char *semantic=getenv("ISKRA_SEMANTIC");
-  semantic_log log={.watch=-1,.previous=16384};
+  semantic_log log={.watch=-1,.previous=16384,.flag_writer=16384};
   if (semantic && getenv("ISKRA_ENTRIES")) {
     log.entries=fopen(getenv("ISKRA_ENTRIES"),"w");
     if (!log.entries) return 2;

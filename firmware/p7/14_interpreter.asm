@@ -285,7 +285,7 @@ dispatch_statement_nibble:
     ADD.H A5                  ; 1529 +СА
     DISPATCH $1B              ; 152A ПК
     .byte lo(decode_statement_operand) ; 152C dispatch offset
-    .byte lo(begin_derive_operand_index) ; 152D dispatch offset
+    .byte lo(index_device_operand) ; 152D dispatch offset
     .byte lo(prepare_device_dispatch) ; 152E dispatch offset
     .byte lo(test_a5_low)     ; 152F dispatch offset
     .byte lo(begin_dispatch_device_operation) ; 1530 dispatch offset
@@ -363,7 +363,7 @@ initialize_interpreter_field:
     ST BE                     ; 1575 ↑В
     ST B4                     ; 1576 ↑В
     SUB.H A4                  ; 1577 −СА
-    BW1 subtract_b7_from_b6   ; 1578 УП1
+    BW1 check_operand_index_match ; 1578 УП1
 
 test_a4_low:
     SUB.L A4                  ; 157A −МА
@@ -453,12 +453,13 @@ reload_power_operand:
     ADD [saved_statement_be]  ; 15C9 +Я
     ST BE                     ; 15CB ↑В
 
-subtract_b7_from_b6:
+; Contract · With ACC zero, subtract one from the wrapped difference. Only equality borrows and calls the class test. Both paths adjust the index.
+check_operand_index_match:
     ADD B6                    ; 15CC +В
     SUB B7                    ; 15CD −В
     SUBK 1                    ; 15CE −К
     BW2 .adjust_operand_index ; 15CF УП2
-    CALL test_a5_high_against_0a ; 15D1 ПВ
+    CALL test_argument_class_ten ; 15D1 ПВ
 
 .adjust_operand_index:
     ADDK 1                    ; 15D3 +К

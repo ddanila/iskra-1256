@@ -1,6 +1,7 @@
 ; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
 .include "shared.inc"
 .include "trainer/memory.inc"
+.include "trainer/grammar.inc"
 .kind 1
 .include "trainer/00_decimal.asm"
 .include "trainer/01_runtime.asm"

@@ -623,3 +623,12 @@ firmware-audit-verify:
 	node tools/check-audit.mjs
 firmware-audit-report: firmware-audit-verify
 	@echo "See build/firmware-audit/{p7,trainer}/report.md"
+
+.PHONY: firmware-reader reader-test
+firmware-reader: override RESTORED = 1
+firmware-reader: firmware-expanded firmware-listings firmware-audit-report reader-test
+	node tools/build-reader.mjs
+
+reader-test:
+	node --test tools/reader.test.mjs
+test: reader-test

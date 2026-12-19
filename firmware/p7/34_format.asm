@@ -186,6 +186,9 @@ read_format_field:
 decode_format_index:
     BANK                      ; 34C8 УСП
     CALL decode_index_by_high_nibble ; 34C9 ПВ
+    ; The call returns W2 from two paths. $0438 SUB B4 without a borrow
+    ; repeats field setup. $076B ADD [A2] without carry falls into padding.
+    ; These are the observed combinations. See firmware/reading-paths.md.
     BW2 begin_prepare_math_copy ; 34CB УП2
     BANK                      ; 34CD УСП
     CALL store_decimal_carry  ; 34CE ПВ

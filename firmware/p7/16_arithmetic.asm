@@ -15,7 +15,7 @@ multiply_path:
     ADD B3                    ; 1606 +В
     ADD B2                    ; 1607 +В
     ADDK.ST 1                 ; 1608 +К↑
-    CALL begin_short_clear    ; 1609 ПВ
+    CALL select_second_group_start ; 1609 ПВ
     ADD A0                    ; 160B +А
     ST A1                     ; 160C ↑А
     ORI $10                   ; 160D ∨
@@ -153,43 +153,49 @@ add_path:
     ST B4                     ; 1697 ↑В
 
 ; observed · Start at digit seven and test the byte addressed by A0
+; Contract · With ACC zero, scan from pair seven. Each empty pair costs two decimal positions in B2. With no pairs left, mark the exponent. Compare trainer $0640.
 check_first_digit:
+.scope
+.reg pair_index, A0
+.reg padding_end, A1
+.reg exponent, B2
     CALL select_first_digit_group ; 1698 ПВ
-    ADD A0                    ; 169A +А
-    ST A1                     ; 169B ↑А
+    ADD pair_index            ; 169A +А
+    ST padding_end            ; 169B ↑А
 
 .test_leading_pair:
-    SUB [A0]                  ; 169C −(А)
+    SUB [pair_index]          ; 169C −(А)
     BW2 .skip_zero_pair       ; 169D УП2
-    ADD.H [A0]                ; 169F +С(А)
+    ADD.H [pair_index]        ; 169F +С(А)
     SUBK 1                    ; 16A0 −К
     BW1 .check_group_boundary ; 16A1 УП1
-    ADD B2                    ; 16A3 +В
+    ADD exponent              ; 16A3 +В
     SUBK.ST 1                 ; 16A4 −К↑
     CALL shift_low_digit_in_place ; 16A5 ПВ
     JMP .retreat_padding      ; 16A7 БП
 
 .skip_zero_pair:
-    ADD B2                    ; 16A9 +В
+    ADD exponent              ; 16A9 +В
     SUBK.ST 2                 ; 16AA −К↑
-    ADD A0                    ; 16AB +А
+    ADD pair_index            ; 16AB +А
     SUBK.ST 1                 ; 16AC −К↑
     BW2 .test_leading_pair    ; 16AD УП2
     JMP mark_exponent         ; 16AF БП
 
 .check_group_boundary:
     ORI $09                   ; 16B1 ∨
-    ADD A0                    ; 16B3 +А
+    ADD pair_index            ; 16B3 +А
     BW1 finish_arithmetic     ; 16B4 УП1
     CALL copy_digit_backwards ; 16B6 ПВ
 
 .write_and_retreat:
-    ST [A1]                   ; 16B8 ↑(А)
+    ST [padding_end]          ; 16B8 ↑(А)
 
 .retreat_padding:
-    ADD A1                    ; 16B9 +А
+    ADD padding_end           ; 16B9 +А
     SUBK.ST 1                 ; 16BA −К↑
     BW1 .write_and_retreat    ; 16BB УП1
+.endscope
 
 ; observed · Shared tail from addition, multiplication and division
 ; Contract · A3.L controls whether to inspect the leading digit before the exponent check.
@@ -417,32 +423,39 @@ sum_a0_and_a0:
     SUB [A0]                  ; 178B −(А)
 
 ; observed · Copy a digit byte through B4 to A2:A1. The assignment path writes five bytes for А00.
+; Contract · Store ACC + [A0] modulo 256 through A2:A1. When entered with ACC zero this copies one byte. Advance the destination, reset PAGE to zero and repeat until the source reaches an eight-byte boundary.
 copy_numeric_result_byte:
-    ADD [A0]                  ; 178C +(А)
-    ST B4                     ; 178D ↑В
-    ADD A2                    ; 178E +А
+.scope
+.reg result_source, A0
+.reg result_offset, A1
+.reg result_page, A2
+.reg result_byte, B4
+    ADD [result_source]       ; 178C +(А)
+    ST result_byte            ; 178D ↑В
+    ADD result_page           ; 178E +А
     PAGE                      ; 178F УСМ
-    ADD B4                    ; 1790 +В
-    ST [A1]                   ; 1791 ↑(А)
+    ADD result_byte           ; 1790 +В
+    ST [result_offset]        ; 1791 ↑(А)
     PAGE                      ; 1792 УСМ
-    ADD A1                    ; 1793 +А
+    ADD result_offset         ; 1793 +А
 
 ; observed · Increment through the register latch and test W2
 advance_result_destination:
     ADDK.ST 1                 ; 1794 +К↑
     BW2 carry_result_page     ; 1795 УП2
-    ADD A0                    ; 1797 +А
+    ADD result_source         ; 1797 +А
     ADDK.ST 1                 ; 1798 +К↑
-    ADD A0                    ; 1799 +А
+    ADD result_source         ; 1799 +А
     ANDI $07                  ; 179A ∧
     BNW1 copy_numeric_result_byte ; 179C УП0
     ST [expression_cell]      ; 179E ↑Я
-; Short assignment probes reach this return with A2:A1 one byte past the stored value.
+; Short assignment probes reach this return with result_page:result_offset one byte past the stored value.
     RET                       ; 17A0 ВВ
 
 carry_result_page:
-    ADD A2                    ; 17A1 +А
+    ADD result_page           ; 17A1 +А
     JMP advance_result_destination ; 17A2 БП
+.endscope
 
 inspect_leading_digit:
     ADD B1                    ; 17A4 +В

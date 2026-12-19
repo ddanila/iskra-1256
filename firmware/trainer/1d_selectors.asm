@@ -4,42 +4,107 @@
 
 ; Focus · Translation 7 · Inspect the selectors used by the page reader.
 .org $1D00
-    .byte $92, $04, $85, $86, $09 ; 1D00 lookup
+    grammar_argument $02      ; 1D00 lookup
+    .byte $04                 ; 1D01 lookup
+    grammar_action $05        ; 1D02 lookup
+    grammar_action $06        ; 1D03 lookup
+    grammar_call $09          ; 1D04 lookup
     .byte $00                 ; 1D05 lookup via $1D20
-    .byte $B2                 ; 1D06 lookup
+    grammar_argument_depth $02 ; 1D06 lookup
     .byte $0B                 ; 1D07 lookup via $1D20
-    .byte $2C, $B5            ; 1D08 lookup
+    grammar_option $2C        ; 1D08 lookup
+    grammar_argument_depth $05 ; 1D09 lookup
     .byte $98                 ; 1D0A lookup via $1D20
-    .byte $09                 ; 1D0B lookup
+    grammar_call $09          ; 1D0B lookup
     .byte $00                 ; 1D0C lookup via $1D20
-    .byte $B2                 ; 1D0D lookup
+    grammar_argument_depth $02 ; 1D0D lookup
     .byte $0B                 ; 1D0E lookup via $1D20
-    .byte $2C, $B5            ; 1D0F lookup
+    grammar_option $2C        ; 1D0F lookup
+    grammar_argument_depth $05 ; 1D10 lookup
     .byte $99                 ; 1D11 lookup via $1D20
-    .byte $09                 ; 1D12 lookup
+    grammar_call $09          ; 1D12 lookup
     .byte $00                 ; 1D13 lookup via $1D20
-    .byte $B2                 ; 1D14 lookup
+    grammar_argument_depth $02 ; 1D14 lookup
     .byte $0B                 ; 1D15 lookup via $1D20
-    .byte $85, $20, $86, $81, $A3, $06, $B4, $B4 ; 1D16 lookup
-    .byte $09, $82            ; 1D1E lookup
+    grammar_action $05        ; 1D16 lookup
+    grammar_option $20        ; 1D17 lookup
+    .byte $86                 ; 1D18 lookup
+    grammar_action $01        ; 1D19 lookup
+    grammar_depth $03         ; 1D1A lookup
+    grammar_call $06          ; 1D1B lookup
+    .byte $B4                 ; 1D1C lookup
+    grammar_argument_depth $04 ; 1D1D lookup
+    .byte $09                 ; 1D1E lookup
+    grammar_action $02        ; 1D1F lookup
 
 ; observed · Read the indexed byte on ROM page $1D
 read_translation_table_7:
     TABLE                     ; 1D20 ТАБ
     RET                       ; 1D21 ВВ
-    .byte $B0, $40, $09, $00, $91, $24, $B2, $0B ; 1D22 lookup
-    .byte $85, $20, $86, $AA, $07, $46, $AA, $A3 ; 1D2A lookup
-    .byte $A0, $07, $3D, $A8, $B4, $09, $B1, $06 ; 1D32 lookup
-    .byte $B4, $05, $82, $83, $06, $A5, $84, $AE ; 1D3A lookup
-    .byte $06, $B4, $AF, $82, $08, $BB, $B7, $02 ; 1D42 lookup
-    .byte $3D, $04, $14, $2C, $B5, $93, $04, $14 ; 1D4A lookup
-    .byte $85, $2C, $B5       ; 1D52 lookup
+    grammar_argument_depth $00 ; 1D22 lookup
+    .byte $40                 ; 1D23 lookup
+    grammar_call $09          ; 1D24 lookup
+    .byte $00                 ; 1D25 lookup
+    grammar_argument $01      ; 1D26 lookup
+    .byte $24                 ; 1D27 lookup
+    grammar_argument_depth $02 ; 1D28 lookup
+    .byte $0B                 ; 1D29 lookup
+    grammar_action $05        ; 1D2A lookup
+    grammar_option $20        ; 1D2B lookup
+    .byte $86                 ; 1D2C lookup
+    grammar_depth $0A         ; 1D2D lookup
+    grammar_call $07          ; 1D2E lookup
+    .byte $46                 ; 1D2F lookup
+    grammar_depth $0A         ; 1D30 lookup
+    grammar_depth $03         ; 1D31 lookup
+    grammar_depth $00         ; 1D32 lookup
+    grammar_call $07          ; 1D33 lookup
+    .byte $3D                 ; 1D34 lookup
+    grammar_depth $08         ; 1D35 lookup
+    grammar_argument_depth $04 ; 1D36 lookup
+    .byte $09                 ; 1D37 lookup
+    grammar_argument_depth $01 ; 1D38 lookup
+    .byte $06                 ; 1D39 lookup
+    grammar_argument_depth $04 ; 1D3A lookup
+    .byte $05                 ; 1D3B lookup
+    grammar_action $02        ; 1D3C lookup
+    grammar_action $03        ; 1D3D lookup
+    grammar_call $06          ; 1D3E lookup
+    .byte $A5                 ; 1D3F lookup
+    grammar_action $04        ; 1D40 lookup
+    grammar_depth $0E         ; 1D41 lookup
+    grammar_call $06          ; 1D42 lookup
+    .byte $B4                 ; 1D43 lookup
+    grammar_depth $0F         ; 1D44 lookup
+    grammar_action $02        ; 1D45 lookup
+    grammar_call $08          ; 1D46 lookup
+    .byte $BB                 ; 1D47 lookup
+    grammar_argument_depth $07 ; 1D48 lookup
+    .byte $02                 ; 1D49 lookup
+    grammar_option $3D        ; 1D4A lookup
+    grammar_call $04          ; 1D4B lookup
+    .byte $14                 ; 1D4C lookup
+    grammar_option $2C        ; 1D4D lookup
+    grammar_argument_depth $05 ; 1D4E lookup
+    .byte $93                 ; 1D4F lookup
+    grammar_call $04          ; 1D50 lookup
+    .byte $14                 ; 1D51 lookup
+    grammar_action $05        ; 1D52 lookup
+    grammar_option $2C        ; 1D53 lookup
+    .byte $B5                 ; 1D54 lookup
     .byte $94                 ; 1D55 lookup via $1D20
     .byte $04                 ; 1D56 lookup
     .byte $14                 ; 1D57 lookup via $1D20
-    .byte $86, $82, $3D, $06  ; 1D58 lookup
+    .byte $86                 ; 1D58 lookup
+    grammar_action $02        ; 1D59 lookup
+    .byte $3D, $06            ; 1D5A lookup
     .byte $36                 ; 1D5C lookup via $1D20
-    .byte $81, $82, $09, $00, $B2, $0B, $81 ; 1D5D lookup
+    .byte $81, $82            ; 1D5D lookup
+    grammar_call $09          ; 1D5F lookup
+    .byte $00                 ; 1D60 lookup
+    grammar_argument_depth $02 ; 1D61 lookup
+    .byte $0B                 ; 1D62 lookup
+    grammar_action $01        ; 1D63 lookup
     .byte $91, $04, $91, $05, $8F, $B6, $06, $B2 ; 1D64 lookup via $1D20
     .byte $02, $A3, $AB, $28, $07, $82 ; 1D6C lookup via $1D20
     .byte $83, $2C            ; 1D72 unclassified
@@ -58,29 +123,89 @@ read_translation_table_7:
     .byte $A9                 ; 1DA5 unclassified
     .byte $84, $AA, $82, $08, $C6, $B6, $02, $91 ; 1DA6 lookup via $1D20
     .byte $05, $B2, $11, $07, $5A, $82 ; 1DAE lookup via $1D20
-    .byte $28, $B5, $CD, $04, $F0, $29, $81, $07 ; 1DB4 lookup
-    .byte $BE, $82, $B7, $04, $85, $86, $B8, $16 ; 1DBC lookup
-    .byte $B4, $0E, $81, $85, $86, $B7, $02, $82 ; 1DC4 lookup
-    .byte $08, $B4, $85, $B7  ; 1DCC lookup
+    grammar_option $28        ; 1DB4 lookup
+    grammar_argument_depth $05 ; 1DB5 lookup
+    .byte $CD                 ; 1DB6 lookup
+    grammar_call $04          ; 1DB7 lookup
+    .byte $F0                 ; 1DB8 lookup
+    grammar_option $29        ; 1DB9 lookup
+    grammar_action $01        ; 1DBA lookup
+    grammar_call $07          ; 1DBB lookup
+    .byte $BE                 ; 1DBC lookup
+    grammar_action $02        ; 1DBD lookup
+    grammar_argument_depth $07 ; 1DBE lookup
+    .byte $04                 ; 1DBF lookup
+    grammar_action $05        ; 1DC0 lookup
+    grammar_action $06        ; 1DC1 lookup
+    grammar_argument_depth $08 ; 1DC2 lookup
+    .byte $16                 ; 1DC3 lookup
+    grammar_argument_depth $04 ; 1DC4 lookup
+    .byte $0E                 ; 1DC5 lookup
+    grammar_action $01        ; 1DC6 lookup
+    grammar_action $05        ; 1DC7 lookup
+    grammar_action $06        ; 1DC8 lookup
+    grammar_argument_depth $07 ; 1DC9 lookup
+    .byte $02                 ; 1DCA lookup
+    grammar_action $02        ; 1DCB lookup
+    grammar_call $08          ; 1DCC lookup
+    .byte $B4                 ; 1DCD lookup
+    grammar_action $05        ; 1DCE lookup
+    grammar_argument_depth $07 ; 1DCF lookup
     .byte $09                 ; 1DD0 lookup via $1D20
     .byte $B6                 ; 1DD1 lookup
     .byte $0F                 ; 1DD2 unclassified
-    .byte $86, $B7            ; 1DD3 lookup
+    .byte $86                 ; 1DD3 lookup
+    grammar_argument_depth $07 ; 1DD4 lookup
     .byte $05                 ; 1DD5 lookup via $1D20
-    .byte $B8                 ; 1DD6 lookup
+    grammar_argument_depth $08 ; 1DD6 lookup
     .byte $07                 ; 1DD7 lookup via $1D20
-    .byte $04                 ; 1DD8 lookup
+    grammar_call $04          ; 1DD8 lookup
     .byte $A7                 ; 1DD9 lookup via $1D20
-    .byte $82, $07, $E5, $83, $2C, $B5, $96, $07 ; 1DDA lookup
-    .byte $E5, $84, $82, $28, $08, $0A, $29, $81 ; 1DE2 lookup
-    .byte $07, $ED, $82, $92, $81, $A6, $08, $BB ; 1DEA lookup
-    .byte $07, $FB, $81, $A6, $08, $B4, $07, $FB ; 1DF2 lookup
-    .byte $82, $28, $B5, $CD, $04, $F0 ; 1DFA lookup
+    grammar_action $02        ; 1DDA lookup
+    grammar_call $07          ; 1DDB lookup
+    .byte $E5                 ; 1DDC lookup
+    grammar_action $03        ; 1DDD lookup
+    grammar_option $2C        ; 1DDE lookup
+    .byte $B5, $96, $07       ; 1DDF lookup
+    .byte $E5, $84            ; 1DE2 lookup
+    grammar_action $02        ; 1DE4 lookup
+    grammar_option $28        ; 1DE5 lookup
+    .byte $08, $0A, $29, $81  ; 1DE6 lookup
+    grammar_call $07          ; 1DEA lookup
+    .byte $ED                 ; 1DEB lookup
+    grammar_action $02        ; 1DEC lookup
+    grammar_argument $02      ; 1DED lookup
+    .byte $81                 ; 1DEE lookup
+    grammar_depth $06         ; 1DEF lookup
+    grammar_call $08          ; 1DF0 lookup
+    .byte $BB                 ; 1DF1 lookup
+    grammar_call $07          ; 1DF2 lookup
+    .byte $FB                 ; 1DF3 lookup
+    grammar_action $01        ; 1DF4 lookup
+    grammar_depth $06         ; 1DF5 lookup
+    grammar_call $08          ; 1DF6 lookup
+    .byte $B4                 ; 1DF7 lookup
+    grammar_call $07          ; 1DF8 lookup
+    .byte $FB                 ; 1DF9 lookup
+    grammar_action $02        ; 1DFA lookup
+    grammar_option $28        ; 1DFB lookup
+    grammar_argument_depth $05 ; 1DFC lookup
+    .byte $CD                 ; 1DFD lookup
+    grammar_call $04          ; 1DFE lookup
+    .byte $F0                 ; 1DFF lookup
 
 ; Focus · Translation 8 · Compare the page offsets used by each language.
 .org $1E00
-    .byte $29, $81, $B7, $03, $81, $85, $86, $B7 ; 1E00 lookup
-    .byte $02, $82, $B5, $CF, $A3, $07, $E5, $2C ; 1E08 lookup
+    grammar_option $29        ; 1E00 lookup
+    grammar_action $01        ; 1E01 lookup
+    grammar_argument_depth $07 ; 1E02 lookup
+    .byte $03, $81            ; 1E03 lookup
+    grammar_action $05        ; 1E05 lookup
+    grammar_action $06        ; 1E06 lookup
+    grammar_argument_depth $07 ; 1E07 lookup
+    .byte $02                 ; 1E08 lookup
+    grammar_action $02        ; 1E09 lookup
+    .byte $B5, $CF, $A3, $07, $E5, $2C ; 1E0A lookup
     .byte $B5, $96, $83, $08, $1F, $2C, $B5 ; 1E10 lookup
     .byte $96                 ; 1E17 unclassified
     .byte $84, $B5, $97, $A5, $07, $46, $82, $28 ; 1E18 lookup
@@ -89,14 +214,45 @@ read_translation_table_7:
     .byte $29, $81, $87, $08, $C6, $07, $FB, $2C ; 1E22 lookup
     .byte $88, $07            ; 1E2A lookup
     .byte $ED                 ; 1E2C unclassified
-    .byte $82, $ED, $A3, $91, $03, $08, $37, $A5 ; 1E2D lookup
-    .byte $29, $82, $83, $2F, $B5 ; 1E35 lookup
+    .byte $82                 ; 1E2D lookup
+    grammar_option $ED        ; 1E2E lookup
+    grammar_depth $03         ; 1E2F lookup
+    grammar_argument $01      ; 1E30 lookup
+    .byte $03                 ; 1E31 lookup
+    grammar_call $08          ; 1E32 lookup
+    .byte $37                 ; 1E33 lookup
+    grammar_depth $05         ; 1E34 lookup
+    grammar_option $29        ; 1E35 lookup
+    grammar_action $02        ; 1E36 lookup
+    grammar_action $03        ; 1E37 lookup
+    grammar_option $2F        ; 1E38 lookup
+    .byte $B5                 ; 1E39 lookup
     .byte $C3                 ; 1E3A unclassified
-    .byte $84, $08, $43, $83, $08, $43, $84, $82 ; 1E3B lookup
-    .byte $08, $50, $83, $2C, $08, $50, $84, $83 ; 1E43 lookup
-    .byte $2F, $B5, $C3, $84, $82, $27, $08, $AD ; 1E4B lookup
-    .byte $27, $81, $08, $F2, $08, $60, $81, $8F ; 1E53 lookup
-    .byte $08, $69, $82       ; 1E5B lookup
+    .byte $84                 ; 1E3B lookup
+    grammar_call $08          ; 1E3C lookup
+    .byte $43                 ; 1E3D lookup
+    grammar_action $03        ; 1E3E lookup
+    grammar_call $08          ; 1E3F lookup
+    .byte $43, $84            ; 1E40 lookup
+    grammar_action $02        ; 1E42 lookup
+    grammar_call $08          ; 1E43 lookup
+    .byte $50                 ; 1E44 lookup
+    grammar_action $03        ; 1E45 lookup
+    grammar_option $2C        ; 1E46 lookup
+    .byte $08, $50, $84       ; 1E47 lookup
+    grammar_action $03        ; 1E4A lookup
+    grammar_option $2F        ; 1E4B lookup
+    .byte $B5, $C3, $84       ; 1E4C lookup
+    grammar_action $02        ; 1E4F lookup
+    grammar_option $27        ; 1E50 lookup
+    .byte $08, $AD            ; 1E51 lookup
+    .byte $27, $81            ; 1E53 lookup
+    grammar_call $08          ; 1E55 lookup
+    .byte $F2, $08, $60, $81  ; 1E56 lookup
+    grammar_action $0F        ; 1E5A lookup
+    grammar_call $08          ; 1E5B lookup
+    .byte $69                 ; 1E5C lookup
+    grammar_action $02        ; 1E5D lookup
 
 ; observed · Read the indexed byte on ROM page $1E
 read_translation_table_8:
@@ -104,9 +260,15 @@ read_translation_table_8:
     RET                       ; 1E5F ВВ
     .byte $48, $A9, $A2, $08  ; 1E60 lookup
     .byte $9D                  ; 1E64 lookup via $1E5E
-    .byte $81, $08, $69, $82, $58, $B5 ; 1E65 lookup
+    .byte $81, $08, $69, $82  ; 1E65 lookup
+    grammar_option $58        ; 1E69 lookup
+    .byte $B5                 ; 1E6A lookup
     .byte $C7                 ; 1E6B lookup via $1E5E
-    .byte $A2, $81, $92, $03, $28, $B5 ; 1E6C lookup
+    .byte $A2, $81            ; 1E6C lookup
+    grammar_argument $02      ; 1E6E lookup
+    .byte $03                 ; 1E6F lookup
+    grammar_option $28        ; 1E70 lookup
+    .byte $B5                 ; 1E71 lookup
     .byte $C0                  ; 1E72 lookup via $1E5E
     .byte $A2, $91            ; 1E73 lookup
     .byte $83                  ; 1E75 lookup via $1E5E
@@ -116,15 +278,35 @@ read_translation_table_8:
     .byte $03                  ; 1E79 lookup via $1E5E
     .byte $29, $B5            ; 1E7A lookup
     .byte $C1                  ; 1E7C lookup via $1E5E
-    .byte $81, $49, $A9, $A2, $B4 ; 1E7D lookup
+    .byte $81                 ; 1E7D lookup
+    grammar_option $49        ; 1E7E lookup
+    .byte $A9, $A2, $B4       ; 1E7F lookup
     .byte $07                 ; 1E82 lookup via $1E5E
     .byte $08                 ; 1E83 lookup
     .byte $F2                 ; 1E84 lookup via $1E5E
     .byte $B4                 ; 1E85 lookup
     .byte $08                 ; 1E86 lookup via $1E5E
-    .byte $81, $80, $45, $46, $A9, $A2, $B4, $07 ; 1E87 lookup
-    .byte $08, $F2, $B4, $08, $2E, $B5, $C4, $B4 ; 1E8F lookup
-    .byte $07, $09, $26, $B4, $08, $82 ; 1E97 lookup
+    .byte $81                 ; 1E87 lookup
+    grammar_action $00        ; 1E88 lookup
+    .byte $45, $46            ; 1E89 lookup
+    grammar_depth $09         ; 1E8B lookup
+    grammar_depth $02         ; 1E8C lookup
+    grammar_argument_depth $04 ; 1E8D lookup
+    .byte $07                 ; 1E8E lookup
+    grammar_call $08          ; 1E8F lookup
+    .byte $F2                 ; 1E90 lookup
+    grammar_argument_depth $04 ; 1E91 lookup
+    .byte $08                 ; 1E92 lookup
+    grammar_option $2E        ; 1E93 lookup
+    grammar_argument_depth $05 ; 1E94 lookup
+    .byte $C4                 ; 1E95 lookup
+    grammar_argument_depth $04 ; 1E96 lookup
+    .byte $07                 ; 1E97 lookup
+    grammar_call $09          ; 1E98 lookup
+    .byte $26                 ; 1E99 lookup
+    grammar_argument_depth $04 ; 1E9A lookup
+    .byte $08                 ; 1E9B lookup
+    grammar_action $02        ; 1E9C lookup
     .byte $89                  ; 1E9D lookup via $1E5E
     .byte $83                  ; 1E9E lookup via $1E5E
     .byte $08                  ; 1E9F lookup via $1E5E
@@ -141,32 +323,120 @@ read_translation_table_8:
     .byte $01                  ; 1EAA lookup via $1E5E
     .byte $78                  ; 1EAB lookup via $1E5E
     .byte $82                  ; 1EAC lookup via $1E5E
-    .byte $83, $3B, $81, $01, $7D, $84, $82, $08 ; 1EAD lookup
-    .byte $C6, $B6, $0F, $B2, $00, $82, $08, $C6 ; 1EB5 lookup
-    .byte $B6, $02, $91, $82, $B2, $00, $B8, $07 ; 1EBD lookup
-    .byte $82, $20, $81, $89, $8E, $08, $DB, $8F ; 1EC5 lookup
-    .byte $83, $80, $30, $39, $8F, $81, $09, $16 ; 1ECD lookup
-    .byte $8F, $84, $8A, $91, $02, $82, $80, $49 ; 1ED5 lookup
-    .byte $4E, $85, $92, $80, $91, $04, $91, $05 ; 1EDD lookup
-    .byte $86, $81, $09, $16, $85, $92, $80, $91 ; 1EE5 lookup
-    .byte $04, $91, $15, $86, $82, $8E, $80, $31 ; 1EED lookup
-    .byte $39, $90, $02, $83, $80, $30, $39, $90 ; 1EF5 lookup
-    .byte $02, $84, $82       ; 1EFD lookup
+    .byte $83, $3B, $81, $01, $7D, $84, $82 ; 1EAD lookup
+    grammar_call $08          ; 1EB4 lookup
+    .byte $C6                 ; 1EB5 lookup
+    grammar_argument_depth $06 ; 1EB6 lookup
+    .byte $0F                 ; 1EB7 lookup
+    grammar_argument_depth $02 ; 1EB8 lookup
+    .byte $00                 ; 1EB9 lookup
+    grammar_action $02        ; 1EBA lookup
+    grammar_call $08          ; 1EBB lookup
+    .byte $C6                 ; 1EBC lookup
+    grammar_argument_depth $06 ; 1EBD lookup
+    .byte $02                 ; 1EBE lookup
+    grammar_argument $01      ; 1EBF lookup
+    .byte $82                 ; 1EC0 lookup
+    grammar_argument_depth $02 ; 1EC1 lookup
+    .byte $00                 ; 1EC2 lookup
+    grammar_argument_depth $08 ; 1EC3 lookup
+    .byte $07                 ; 1EC4 lookup
+    grammar_action $02        ; 1EC5 lookup
+    grammar_option $20        ; 1EC6 lookup
+    .byte $81                 ; 1EC7 lookup
+    grammar_action $09        ; 1EC8 lookup
+    grammar_action $0E        ; 1EC9 lookup
+    grammar_call $08          ; 1ECA lookup
+    .byte $DB                 ; 1ECB lookup
+    grammar_action $0F        ; 1ECC lookup
+    grammar_action $03        ; 1ECD lookup
+    grammar_action $00        ; 1ECE lookup
+    .byte $30, $39, $8F, $81  ; 1ECF lookup
+    grammar_call $09          ; 1ED3 lookup
+    .byte $16                 ; 1ED4 lookup
+    grammar_action $0F        ; 1ED5 lookup
+    grammar_action $04        ; 1ED6 lookup
+    grammar_action $0A        ; 1ED7 lookup
+    grammar_argument $01      ; 1ED8 lookup
+    .byte $02                 ; 1ED9 lookup
+    grammar_action $02        ; 1EDA lookup
+    grammar_action $00        ; 1EDB lookup
+    .byte $49                 ; 1EDC lookup
+    .byte $4E                 ; 1EDD lookup
+    grammar_action $05        ; 1EDE lookup
+    grammar_argument $02      ; 1EDF lookup
+    .byte $80                 ; 1EE0 lookup
+    grammar_argument $01      ; 1EE1 lookup
+    .byte $04                 ; 1EE2 lookup
+    grammar_argument $01      ; 1EE3 lookup
+    .byte $05                 ; 1EE4 lookup
+    grammar_action $06        ; 1EE5 lookup
+    grammar_action $01        ; 1EE6 lookup
+    grammar_call $09          ; 1EE7 lookup
+    .byte $16                 ; 1EE8 lookup
+    grammar_action $05        ; 1EE9 lookup
+    grammar_argument $02      ; 1EEA lookup
+    .byte $80                 ; 1EEB lookup
+    grammar_argument $01      ; 1EEC lookup
+    .byte $04                 ; 1EED lookup
+    grammar_argument $01      ; 1EEE lookup
+    .byte $15                 ; 1EEF lookup
+    grammar_action $06        ; 1EF0 lookup
+    grammar_action $02        ; 1EF1 lookup
+    grammar_action $0E        ; 1EF2 lookup
+    grammar_action $00        ; 1EF3 lookup
+    .byte $31                 ; 1EF4 lookup
+    .byte $39                 ; 1EF5 lookup
+    grammar_argument $00      ; 1EF6 lookup
+    .byte $02                 ; 1EF7 lookup
+    grammar_action $03        ; 1EF8 lookup
+    grammar_action $00        ; 1EF9 lookup
+    .byte $30, $39            ; 1EFA lookup
+    grammar_argument $00      ; 1EFC lookup
+    .byte $02                 ; 1EFD lookup
+    grammar_action $04        ; 1EFE lookup
+    grammar_action $02        ; 1EFF lookup
 
 ; Focus · Translation 9 · Separate grammar reads from the pointer-copy helper.
 .org $1F00
-    .byte $20, $81, $89, $8E, $80, $31, $39, $8F ; 1F00 lookup
-    .byte $83, $80, $30, $39, $8F, $84, $8A, $B6 ; 1F08 lookup
-    .byte $07, $91, $04, $91, $05, $82, $80, $41 ; 1F10 lookup
-    .byte $5A, $81, $80, $60, $7E, $82 ; 1F18 lookup
+    grammar_option $20        ; 1F00 lookup
+    .byte $81                 ; 1F01 lookup
+    grammar_action $09        ; 1F02 lookup
+    grammar_action $0E        ; 1F03 lookup
+    grammar_action $00        ; 1F04 lookup
+    .byte $31, $39            ; 1F05 lookup
+    grammar_action $0F        ; 1F07 lookup
+    grammar_action $03        ; 1F08 lookup
+    grammar_action $00        ; 1F09 lookup
+    .byte $30, $39, $8F, $84  ; 1F0A lookup
+    grammar_action $0A        ; 1F0E lookup
+    grammar_argument_depth $06 ; 1F0F lookup
+    .byte $07                 ; 1F10 lookup
+    grammar_argument $01      ; 1F11 lookup
+    .byte $04                 ; 1F12 lookup
+    grammar_argument $01      ; 1F13 lookup
+    .byte $05                 ; 1F14 lookup
+    grammar_action $02        ; 1F15 lookup
+    grammar_action $00        ; 1F16 lookup
+    .byte $41                 ; 1F17 lookup
+    .byte $5A                 ; 1F18 lookup
+    grammar_action $01        ; 1F19 lookup
+    grammar_action $00        ; 1F1A lookup
+    .byte $60, $7E, $82       ; 1F1B lookup
     .byte $20, $81, $A1, $89, $05, $3E, $8A, $82 ; 1F1E lookup via $1F34
-    .byte $08, $F2, $81, $30, $82, $08, $C6, $91 ; 1F26 lookup
+    grammar_call $08          ; 1F26 lookup
+    .byte $F2                 ; 1F27 lookup
+    grammar_action $01        ; 1F28 lookup
+    .byte $30, $82            ; 1F29 lookup
+    grammar_call $08          ; 1F2B lookup
+    .byte $C6                 ; 1F2C lookup
+    grammar_argument $01      ; 1F2D lookup
     .byte $04                 ; 1F2E lookup via $1F34
-    .byte $91                 ; 1F2F lookup
+    grammar_argument $01      ; 1F2F lookup
     .byte $05                 ; 1F30 lookup via $1F34
-    .byte $B6                 ; 1F31 lookup
+    grammar_argument_depth $06 ; 1F31 lookup
     .byte $07                 ; 1F32 lookup via $1F34
-    .byte $82                 ; 1F33 lookup
+    grammar_action $02        ; 1F33 lookup
 
 ; observed · Read the indexed byte on ROM page $1F
 read_translation_table_9:
@@ -231,9 +501,17 @@ copy_pointer_with_a4:
     ADD [$43]                 ; 1F73 +Я ?
     ST A3                     ; 1F75 ↑А ?
     RET                       ; 1F76 ВВ ?
-    .byte $87, $08, $C6, $5B, $88, $03 ; 1F77 lookup
+    grammar_action $07        ; 1F77 lookup
+    grammar_call $08          ; 1F78 lookup
+    .byte $C6                 ; 1F79 lookup
+    grammar_option $5B        ; 1F7A lookup
+    grammar_action $08        ; 1F7B lookup
+    grammar_call $03          ; 1F7C lookup
     .byte $74                 ; 1F7D lookup via $1F34
-    .byte $81, $03, $6D, $82  ; 1F7E lookup
+    grammar_action $01        ; 1F7E lookup
+    grammar_call $03          ; 1F7F lookup
+    .byte $6D                 ; 1F80 lookup
+    grammar_action $02        ; 1F81 lookup
 
 ; Observed from $2D26. See a-reference.
 prepare_pointer_pairs:

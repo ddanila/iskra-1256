@@ -188,7 +188,8 @@ select_long_digit_group:
     ORI $07                   ; 00CE ∨
 
 ; observed · Set A0 to $08
-begin_short_clear:
+; Contract · A0 gets (ACC + 8) modulo 256. Direct calls with zero select $08. Falling through from ORI with seven selects $0F. The shared store clears ACC and retains the final addition flags.
+select_second_group_start:
     ADDK 1                    ; 00D0 +К
 
 ; observed · Set A0 to $07

@@ -16,7 +16,7 @@ typedef struct {
 typedef struct {
   FILE *calls, *entries;
   bool visited[16384];
-  unsigned previous;
+  unsigned previous, flag_writer;
   bool sampled[2][16384];
   int watch;
   invocation active[16];
@@ -69,6 +69,16 @@ static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned p
             pc,m->instructions,s->previous,m->pc,state,semantic_state(m),sp);
   }
   s->previous=pc;
+  /* Both conditions survive stores, table reads, bank changes and transfers.
+   * Track the last definition even when it wrote the same two bits. Record
+   * the tested value rather than deducing it from potentially equal PCs. */
+  if (op>=I_BNW1 && op<=I_BW2) {
+    unsigned bit=(state>>(op==I_BW2 ? 9 : 8))&1;
+    observe_event(s,pc,'F',s->flag_writer,bit,m->pc);
+  }
+  if ((op>=I_XOR && op<=I_ADD_RAM) || op==I_POLL || op==I_IO ||
+      op==I_BCDADD || op==I_BCDSUB || (op>=I_SUB_B && op<I_STORE_B))
+    s->flag_writer=pc;
   observe_event(s,pc,'P',s->phase,0,state);
   observe_event(s,pc,'A',0,0,state&255);
   observe_event(s,pc,'B',state>>10&1,state>>8&3,semantic_state(m));

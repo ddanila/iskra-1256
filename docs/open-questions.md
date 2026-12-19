@@ -161,3 +161,6 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | Trainer cassette | Capture device 8 command replies for a valid trainer block, its end and an empty cassette. Compare $1564 and $15AF with [the virtual EOF replay](firmware-audit.md#end-of-file). |
 | Trainer RECORD | Trace a nonzero read through commands $0D, $0F and $04. Which register retains data until $158F? Identify physical boundaries in the [4,089-byte write](firmware-audit.md#record-and-automatic-verification). |
 | Trainer PR | Trace BF and editor byte writes before recall. Look for $DF at $0CAE or $22 at $0D89 and verify both [directory slots](firmware-audit.md#pr-remains-open). |
+| П7 transfer at $3630 | Static analysis selects $223F. Record the bank latch, ACC, BD and A4 before the call in a media transfer that reaches $3630. Does the same index convention hold as at $230E? |
+| Trainer grammar depth | At $2564, bit five routes action-family descriptors to a depth check. Compare two paths with equal depth and distinct low nibbles. Trace reads of the saved descriptor after $2597 before assigning a role to that payload. |
+| П7 format index | $34CB has two observed writer and value combinations. Vary field width and index near a page boundary. Can $0438 borrow or $076B carry on a path returning here? |

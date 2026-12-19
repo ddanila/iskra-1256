@@ -7,7 +7,7 @@ import re
 import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache
+from functools import cache, partial
 from itertools import islice
 from multiprocessing import get_context
 from pathlib import Path
@@ -26,23 +26,25 @@ CORPUS = Path("firmware/audit-runs.json")
 IMAGES = ("p7", "trainer")
 
 
-def observations(path):
+def observations(path, reader=False):
+    # The additional evidence must never alter candidate selection.
+    tags = b"PETFRWD" if reader else b"PET"
     hits = Counter()
     with path.open("rb") as stream:
         for line in stream:
-            if line[:1] not in (b"P", b"E", b"T"):
+            if line[:1] not in tags:
                 continue
             tag, pc, addr, mask, n, _ = line.split(maxsplit=5)
             key = (tag.decode(), int(pc))
             if tag != b"P":
                 key += (int(addr),)
-            if tag == b"T":
+            if tag in (b"T", b"F", b"R", b"W", b"D"):
                 key += (int(mask),)
             hits[key] += int(n)
     return hits
 
 
-def profile(run, journey=None):
+def profile(run, journey=None, *, reader=False):
     image = run["image"]
     trainer = image == "trainer"
     root = Path("build/trainer" if trainer else "build/functional")
@@ -106,7 +108,7 @@ def profile(run, journey=None):
             message = (root / "p7.bin").read_bytes()[0x50A:0x512]
             if not p.stdout.endswith(message + b"\r\n:"):
                 raise ValueError("unexpected F01 display")
-        return dict(run, retired=int(stop[1])), observations(path / "events")
+        return dict(run, retired=int(stop[1])), observations(path / "events", reader)
 
 
 def bounded(pool, fn, items):
@@ -116,13 +118,13 @@ def bounded(pool, fn, items):
         yield from pool.map(fn, batch)
 
 
-def baseline(image, pool):
+def baseline(image, pool, *, reader=False):
     if image == "p7":
         for row in json.loads((TRACES / "sessions.json").read_text()):
             if row["image"] == image:
                 yield (
                     {"id": row["name"], "retired": row["steps"]},
-                    observations(TRACES / image / row["name"]),
+                    observations(TRACES / image / row["name"], reader),
                 )
     else:
         deck = [
@@ -135,7 +137,7 @@ def baseline(image, pool):
             )
             for c, keys in fixed()
         ]
-        yield from bounded(pool, profile, deck)
+        yield from bounded(pool, partial(profile, reader=reader), deck)
 
 
 def generate(image, seed, count):
@@ -319,8 +321,8 @@ def main():
     publish_candidate(args.jobs)
 
 
-def verify(run):
-    fresh, events = profile(run)
+def verify(run, *, reader=False):
+    fresh, events = profile(run, reader=reader)
     if events is None or fresh["retired"] != run["retired"]:
         raise ValueError(f"{run['id']} retirement count changed")
     result = circuit.replay(run, run["image"] == "trainer", run["retired"])

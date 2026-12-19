@@ -483,3 +483,20 @@ Copy the same build’s `build/browser/iskra.wasm` to `audit.wasm`.
 The historical exhibit retains its original module and measurement reports.
 Generate them from a committed checkout for permanent source links.
 The panel verifies their digests and requires the same WebAssembly hash.
+
+## From audit events to the instruction reader
+
+Run `make firmware-reader RESTORED=1` with the same toolchain as the audit.
+It regenerates the semantic recordings, listings, audit and browser replay
+checks before joining them. The search keeps its smaller event set.
+Each image's `effects.json` under `build/firmware-audit/` retains physical
+read and write masks, device commands and an entry per conditional PC,
+flag writer and tested bit. The last two fields of each flag row are a hit
+count and a zero-based witness index in the audit run list. A store,
+call or return can separate a writer from its test. The builder checks
+counts against visits and each decision against the recorded successors.
+
+The [reader guide](../firmware/reading-paths.md) describes the separate
+instruction replay. Publish the two enriched semantic JSON files with
+their matching audit maps. Keep the path and RAM files whose hashes those
+reports reference. A byte map by itself carries no machine state.

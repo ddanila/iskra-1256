@@ -44,7 +44,12 @@ advance_and_copy_pointer_two:
     BANK                      ; 1624 УСП
     CALL copy_pointer         ; 1625 ПВ
     RET                       ; 1627 ВВ
-    .byte $89, $21, $8A, $81, $07, $DB, $82 ; 1628 lookup
+    grammar_action $09        ; 1628 lookup
+    grammar_option $21        ; 1629 lookup
+    .byte $8A, $81            ; 162A lookup
+    grammar_call $07          ; 162C lookup
+    .byte $DB                 ; 162D lookup
+    grammar_action $02        ; 162E lookup
 
 ; observed · Retreat pointer six by two and save $47 at $51
 retreat_and_save_current:
@@ -151,23 +156,68 @@ select_translation_table_9:
     ADD B0                    ; 167C +В
     CALL read_translation_table_9 ; 167D ПВ
     RET                       ; 167F ВВ
-    .byte $91, $00, $B0, $00, $00, $88, $B1, $00 ; 1680 lookup
-    .byte $3F, $90            ; 1688 lookup
+    grammar_argument $01      ; 1680 lookup
+    .byte $00                 ; 1681 lookup
+    grammar_argument_depth $00 ; 1682 lookup
+    .byte $00                 ; 1683 lookup
+    grammar_call $00          ; 1684 lookup
+    .byte $88                 ; 1685 lookup
+    grammar_argument_depth $01 ; 1686 lookup
+    .byte $00                 ; 1687 lookup
+    grammar_option $3F        ; 1688 lookup
+    .byte $90                 ; 1689 lookup
     .byte $00                 ; 168A unclassified
-    .byte $81, $E7, $05       ; 168B lookup
+    .byte $81                 ; 168B lookup
+    grammar_option $E7        ; 168C lookup
+    .byte $05                 ; 168D lookup
     .byte $69                 ; 168E unclassified
     .byte $29, $B4            ; 168F lookup
     .byte $0F                 ; 1691 unclassified
-    .byte $81, $B0, $00, $00, $A7, $24, $B1, $05 ; 1692 lookup
-    .byte $83, $91, $80, $87, $80, $F4 ; 169A lookup
+    .byte $81                 ; 1692 lookup
+    grammar_argument_depth $00 ; 1693 lookup
+    .byte $00                 ; 1694 lookup
+    grammar_call $00          ; 1695 lookup
+    .byte $A7                 ; 1696 lookup
+    grammar_option $24        ; 1697 lookup
+    grammar_argument_depth $01 ; 1698 lookup
+    .byte $05                 ; 1699 lookup
+    grammar_action $03        ; 169A lookup
+    grammar_argument $01      ; 169B lookup
+    .byte $80                 ; 169C lookup
+    grammar_action $07        ; 169D lookup
+    grammar_action $00        ; 169E lookup
+    .byte $F4                 ; 169F lookup
     .byte $F9                 ; 16A0 lookup via $16C6
-    .byte $88, $00            ; 16A1 lookup
+    grammar_action $08        ; 16A1 lookup
+    grammar_call $00          ; 16A2 lookup
     .byte $C8                 ; 16A3 lookup via $16C6
-    .byte $84, $24, $82, $E0, $91, $80, $05, $96 ; 16A4 lookup
-    .byte $81, $A0, $83, $09, $2B, $B2 ; 16AC lookup
+    grammar_action $04        ; 16A4 lookup
+    grammar_option $24        ; 16A5 lookup
+    grammar_action $02        ; 16A6 lookup
+    grammar_option $E0        ; 16A7 lookup
+    grammar_argument $01      ; 16A8 lookup
+    .byte $80                 ; 16A9 lookup
+    grammar_call $05          ; 16AA lookup
+    .byte $96                 ; 16AB lookup
+    grammar_action $01        ; 16AC lookup
+    grammar_depth $00         ; 16AD lookup
+    grammar_action $03        ; 16AE lookup
+    grammar_call $09          ; 16AF lookup
+    .byte $2B, $B2            ; 16B0 lookup
     .byte $08                 ; 16B2 lookup via $16C6
-    .byte $3A, $84, $E1, $83, $01, $0C, $81, $00 ; 16B3 lookup
-    .byte $C1, $84, $01, $35, $A8, $82, $EC, $01 ; 16BB lookup
+    .byte $3A, $84            ; 16B3 lookup
+    grammar_option $E1        ; 16B5 lookup
+    grammar_action $03        ; 16B6 lookup
+    grammar_call $01          ; 16B7 lookup
+    .byte $0C, $81            ; 16B8 lookup
+    grammar_call $00          ; 16BA lookup
+    .byte $C1, $84            ; 16BB lookup
+    grammar_call $01          ; 16BD lookup
+    .byte $35                 ; 16BE lookup
+    grammar_depth $08         ; 16BF lookup
+    grammar_action $02        ; 16C0 lookup
+    grammar_option $EC        ; 16C1 lookup
+    .byte $01                 ; 16C2 lookup
     .byte $71                 ; 16C3 lookup via $16C6
     .byte $3B, $82            ; 16C4 lookup
 
@@ -175,12 +225,42 @@ select_translation_table_9:
 read_translation_table_0:
     TABLE                     ; 16C6 ТАБ
     RET                       ; 16C7 ВВ
-    .byte $F8, $B6, $05, $00, $F2, $81, $F9, $B6 ; 16C8 lookup via $16C6
-    .byte $04, $00, $F2, $81  ; 16D0 lookup via $16C6
+    grammar_option $F8        ; 16C8 lookup via $16C6
+    .byte $B6, $05, $00, $F2, $81 ; 16C9 lookup via $16C6
+    grammar_option $F9        ; 16CE lookup via $16C6
+    grammar_argument_depth $06 ; 16CF lookup via $16C6
+    .byte $04                 ; 16D0 lookup via $16C6
+    grammar_call $00          ; 16D1 lookup via $16C6
+    .byte $F2                 ; 16D2 lookup via $16C6
+    grammar_action $01        ; 16D3 lookup via $16C6
     .byte $91, $00, $00, $E4  ; 16D4 unclassified
     .byte $08, $C6, $B2, $06, $B0, $00, $02, $07 ; 16D8 unclassified
     .byte $B1, $04, $3B, $82  ; 16E0 unclassified
-    .byte $91, $04, $91, $05, $B6, $05, $85, $01 ; 16E4 lookup
-    .byte $A2, $B6, $04, $86, $F7, $82 ; 16EC lookup
-    .byte $08, $C6, $B2, $06, $A3, $B0, $00, $A7 ; 16F2 lookup via $16C6
-    .byte $01, $04, $A5, $B4, $00, $05 ; 16FA lookup via $16C6
+    grammar_argument $01      ; 16E4 lookup
+    .byte $04                 ; 16E5 lookup
+    grammar_argument $01      ; 16E6 lookup
+    .byte $05                 ; 16E7 lookup
+    grammar_argument_depth $06 ; 16E8 lookup
+    .byte $05                 ; 16E9 lookup
+    grammar_action $05        ; 16EA lookup
+    grammar_call $01          ; 16EB lookup
+    .byte $A2                 ; 16EC lookup
+    grammar_argument_depth $06 ; 16ED lookup
+    .byte $04                 ; 16EE lookup
+    grammar_action $06        ; 16EF lookup
+    grammar_option $F7        ; 16F0 lookup
+    .byte $82                 ; 16F1 lookup
+    grammar_call $08          ; 16F2 lookup via $16C6
+    .byte $C6                 ; 16F3 lookup via $16C6
+    grammar_argument_depth $02 ; 16F4 lookup via $16C6
+    .byte $06                 ; 16F5 lookup via $16C6
+    grammar_depth $03         ; 16F6 lookup via $16C6
+    grammar_argument_depth $00 ; 16F7 lookup via $16C6
+    .byte $00                 ; 16F8 lookup via $16C6
+    grammar_depth $07         ; 16F9 lookup via $16C6
+    grammar_call $01          ; 16FA lookup via $16C6
+    .byte $04                 ; 16FB lookup via $16C6
+    grammar_depth $05         ; 16FC lookup via $16C6
+    grammar_argument_depth $04 ; 16FD lookup via $16C6
+    .byte $00                 ; 16FE lookup via $16C6
+    grammar_call $05          ; 16FF lookup via $16C6

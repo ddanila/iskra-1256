@@ -1,0 +1,319 @@
+// Build the instruction reader only after semantic replay and byte audit.
+import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
+import { decode, describe, hex, replay, segment } from "./reader.mjs";
+import { routes, checkAlgorithms } from "./reader-paths.mjs";
+
+const root = "build/semantic/";
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const requireThat = (ok, message) => {
+  if (!ok) throw Error(message);
+};
+const keys = (obj) => Object.keys(obj).map(Number);
+const sorted = (set) => [...set].sort((a, b) => a - b);
+const digest = (data) => createHash("sha256").update(data).digest("hex");
+
+// A sample starts at the selected label and ends at the matching hardware
+// return, including nested work. Keep live-in masks distinct from writes,
+// including same-value stores and stores to just one half of a byte.
+function sample(steps, start, end, path) {
+  const inputs = new Map(),
+    writes = new Map(),
+    commands = new Set();
+  for (let j = start; j <= end; ++j) {
+    const row = steps[j],
+      type = row[2];
+    if (type === 5) commands.add(row[7] * 256 + (row[3] & 255));
+    for (let k = type < 3 ? 7 : type < 5 ? 9 : 10; k < row.length; k += 5) {
+      const kind = row[k],
+        a = row[k + 1],
+        mask = row[k + 2];
+      if (kind > 1) continue;
+      const written = writes.get(a);
+      if (kind === 1) {
+        writes.set(a, [
+          (written?.[0] || 0) | mask,
+          written?.[1] ?? row[k + 3],
+          row[k + 4],
+        ]);
+      } else {
+        const needed = mask & ~(written?.[0] || 0);
+        if (!needed) continue;
+        const old = inputs.get(a);
+        inputs.set(a, [
+          (old?.[0] || 0) | needed,
+          (old?.[1] || 0) | (row[k + 3] & needed),
+        ]);
+      }
+    }
+  }
+  const flatten = (m) => sorted(m.keys()).map((a) => [a, ...m.get(a)]);
+  return {
+    path,
+    start: start + 1,
+    end: end + 1,
+    before: steps[start][3],
+    after: steps[end][4],
+    exit: steps[end][0],
+    resume: steps[end][1],
+    inputs: flatten(inputs),
+    writes: flatten(writes),
+    commands: sorted(commands),
+  };
+}
+
+function recordings(data, rom, code, flags) {
+  const visits = {},
+    samples = {},
+    outcomes = {},
+    counts = {},
+    seen = new Set();
+  let total = 0;
+  for (const [path, { file, sha256 }] of data.paths.entries()) {
+    const bytes = readFileSync(root + file);
+    requireThat(digest(bytes) === sha256, file + " checksum");
+    const { steps, image, session, guide } = JSON.parse(gunzipSync(bytes));
+    requireThat(
+      data.image === image && data.paths[path].session === session,
+      file,
+    );
+    const slots = Array(16);
+    const pending = new Set();
+    total += steps.length;
+    const algorithm = checkAlgorithms(image, steps, counts);
+    replay(steps, code, rom, (i, ram, d, writer) => {
+      const row = steps[i],
+        pc = d.pc;
+      visits[pc] ??= [path, i + 1];
+      if (flags[pc]) {
+        const bit = (row[3] >> (d.op === "W2" ? 9 : 8)) & 1;
+        const key = pc + "/" + writer + "/" + bit;
+        if (!outcomes[key]) {
+          requireThat(
+            flags[pc].some(([w, b]) => w === writer && bit === b),
+            file + " flag writer at " + hex(pc),
+          );
+          outcomes[key] = [path, i + 1];
+        }
+      }
+      algorithm(i, ram);
+      const frame = slots[row[5]];
+      if (
+        frame &&
+        (data.names[pc] || data.records[pc]) &&
+        !seen.has(pc) &&
+        !pending.has(pc)
+      ) {
+        frame.starts.push(i);
+        pending.add(pc);
+      }
+      if (row[2] === 1) {
+        // A wrap invalidates this slot. Never pair an overwritten return.
+        const old = slots[row[6]];
+        if (old) for (const j of old.starts) pending.delete(steps[j][0]);
+        slots[row[6]] = { resume: d.fall, starts: [] };
+      }
+      if (row[2] === 2) {
+        requireThat(frame?.resume === row[1], file + " return stack at " + i);
+        for (const j of frame.starts) {
+          const entry = steps[j][0];
+          pending.delete(entry);
+          seen.add(entry);
+          samples[entry] = sample(steps, j, i, path);
+        }
+        slots[row[5]] = null;
+      }
+    });
+    // Prefer the display of the result over the first prompt or echoed key.
+    for (const [i, title] of guide)
+      if (
+        title === "Display result" &&
+        ["add", "f-add"].includes(data.paths[path].name)
+      )
+        visits[steps[i][0]] = [path, i + 1];
+  }
+  return { visits, samples, outcomes, counts, total };
+}
+
+// These observations come from the original catalog. The expanded audit
+// includes additional inputs, so its counts must not be substituted here.
+function checkCatalog(image) {
+  const d = read(root + image + "/observations.json").details;
+  function expect(pc, tag, expected) {
+    const rows = d[pc][tag].map((row) => row.slice(0, 3));
+    requireThat(
+      JSON.stringify(rows) === JSON.stringify(expected),
+      image + " " + hex(pc) + " " + tag,
+    );
+  }
+  if (image === "p7") {
+    expect(0x223f, "R", [[45, 255, 126]]);
+    expect(0x2240, "W", [[36, 255, 126]]);
+    expect(0x2241, "R", [[28, 240, 126]]);
+    expect(0x2244, "E", [
+      [0x2246, 0, 102],
+      [0x22fa, 0, 24],
+    ]);
+    expect(0x2249, "E", [
+      [0x224b, 0, 53],
+      [0x2263, 0, 49],
+    ]);
+  } else {
+    // Five copies in each of 663 passes, exiting with A0 = 11.
+    expect(0x594, "A", [[0, 0, 3315]]);
+    requireThat(d[0x594].A[0][6] === 0, "nonzero copy bias");
+    expect(
+      0x595,
+      "W",
+      [11, 12, 13, 14, 15].map((a) => [a, 255, 663]),
+    );
+    expect(0x597, "W", [[25, 255, 3315]]);
+    expect(0x59c, "F", [
+      [0x59a, 0, 2652],
+      [0x59a, 1, 663],
+    ]);
+    expect(0x5a0, "F", [[0x59f, 1, 663]]);
+  }
+}
+
+function build(image) {
+  checkCatalog(image);
+  const data = read(root + image + ".json");
+  const audit = read("build/firmware-audit/" + image + ".json");
+  const effects = read("build/firmware-audit/" + image + "/effects.json");
+  const { starts } = read("build/asm/" + image + ".map.json");
+  const rom = Buffer.from(audit.rom, "hex");
+  requireThat(
+    data.research === audit.revision &&
+      data.mask === audit.mask &&
+      digest(
+        Buffer.concat([rom, Buffer.from(Array.from(audit.mask, Number))]),
+      ) === data.sha256 &&
+      JSON.stringify(effects.runs) === JSON.stringify(audit.runs),
+    "Source/audit mismatch",
+  );
+  const code = {},
+    lines = {},
+    incoming = {},
+    dispatch = {},
+    origins = {};
+  const files = Object.values(data.files).map((text) => text.split("\n"));
+  const at = (pc) => {
+    const [f, n] = data.loc[pc];
+    return files[f][n - 1].trim();
+  };
+  for (const pc of keys(starts)) {
+    const d = (code[pc] = decode(pc, rom, starts[pc]));
+    requireThat(at(pc) === audit.source[pc][2], "Stale source " + hex(pc));
+    const { line, note, tests } = describe(
+      d,
+      at(pc).split(";")[0].trim().split(/\s+/)[1],
+    );
+    const entry = (lines[pc] = { line, fall: d.fall, op: d.op });
+    if (["W1", "!W1", "W2"].includes(d.op)) entry.taken = d.addr;
+    if (note) entry.note = note;
+    if (tests) entry.tests = tests;
+    const edges = new Set(audit.edges[pc] || []);
+    if (["W1", "!W1", "W2", "jump"].includes(d.op)) edges.add(d.addr);
+    if (!["jump", "return", "call", "dispatch"].includes(d.op))
+      edges.add(d.fall);
+    if (d.op === "call") {
+      // The bank is latched. Preserve the alternatives independently of
+      // measured edges. The continuation is not evidence that the call returns.
+      entry.banks = [d.addr, d.addr + 8192];
+      for (const target of entry.banks)
+        if (audit.static[target]?.includes(pc)) edges.add(target);
+    }
+    entry.targets = sorted(edges);
+    if (audit.edges[pc]) entry.observed = audit.edges[pc];
+    for (const dest of edges) (incoming[dest] ??= []).push(pc);
+    if (audit.hits[pc]) {
+      entry.hits = audit.hits[pc];
+      entry.run = audit.witness[pc][1];
+    }
+    if (starts[pc] === 2) origins[(pc & 0x3f00) | ((pc + 1) & 255)] = pc;
+  }
+  for (const [slot, readers] of Object.entries(audit.readers)) {
+    for (const pc of readers) {
+      const d = code[pc],
+        offset = +slot & 255;
+      if (d.op === "dispatch") {
+        const dest = d.value * 256 + rom[slot];
+        requireThat(
+          audit.edges[pc].includes(dest),
+          "Dispatch mismatch at " + hex(pc),
+        );
+        (dispatch[pc] ??= []).push([(offset - d.fall) & 255, +slot, dest]);
+      } else {
+        requireThat(d.op === "table", "Unexpected reader " + hex(pc));
+        (dispatch[pc] ??= []).push([offset, +slot, rom[slot]]);
+      }
+    }
+  }
+  for (const pc of keys(effects.flags)) {
+    requireThat(
+      effects.flags[pc].reduce((n, r) => n + r[2], 0) === audit.hits[pc],
+      "Lost branch",
+    );
+    for (const [writer] of effects.flags[pc])
+      requireThat(
+        writer === 16384 || lines[writer]?.tests,
+        "Flag producer " + hex(writer),
+      );
+  }
+  for (const pc of keys(audit.hits)) {
+    requireThat(code[pc], "Undecoded PC " + hex(pc));
+    if (["W1", "!W1", "W2"].includes(code[pc].op))
+      requireThat(effects.flags[pc], "Unexplained branch " + hex(pc));
+  }
+  const checked = recordings(data, rom, code, effects.flags);
+  const links = routes(image, code, checked, audit);
+  const heads = {};
+  for (const [name, run] of Object.entries(data.interpreter.runs))
+    for (const [step, reader, slot, value, use, meaning] of run.descriptors)
+      heads[slot] ??= { name, step, reader, value, use, meaning };
+  const segments = {};
+  for (const pc of keys(lines)) {
+    if (data.names[pc] || data.records[pc]) segments[pc] = segment(code, pc);
+  }
+  data.reader = {
+    segments,
+    lines,
+    incoming,
+    dispatch,
+    origins,
+    links,
+    heads,
+    readers: audit.readers,
+    flags: effects.flags,
+    access: effects.access,
+    runs: audit.runs,
+    ...checked,
+  };
+  console.log(
+    image,
+    keys(lines).length,
+    "instructions,",
+    keys(effects.flags).length,
+    "branch sites,",
+    keys(checked.samples).length,
+    "return samples,",
+    checked.total,
+    "checked steps",
+    checked.counts,
+  );
+  return data;
+}
+
+const images = ["p7", "trainer"].map(build);
+for (const data of images) {
+  const other = images.find((x) => x !== data);
+  for (const [pc, route] of Object.entries(data.reader.links))
+    if (route.peer !== undefined)
+      requireThat(
+        other.reader.links[route.peer]?.peer === +pc,
+        "Asymmetric comparison " + pc,
+      );
+  writeFileSync(root + data.image + ".json", JSON.stringify(data) + "\n");
+}

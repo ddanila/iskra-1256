@@ -325,13 +325,14 @@ read_transfer_pair:
     ST BE                     ; 2236 ↑В
     ADDK 1                    ; 2237 +К
     ST [transfer_count_flag]  ; 2238 ↑Я
-    JMP load_bd_into_b4       ; 223A БП
+    JMP stage_variable_index  ; 223A БП
 
 signal_invalid_binary_format:
     BANK                      ; 223C УСП ?
     CALL report_invalid_binary_format ; 223D ПВ ?
 
-load_bd_into_b4:
+; Contract · ACC zero and BD = numeric index. Fall through to reconstructed $2240, which saves the index in B4. The output loop jumps here, while $230E calls with a return address.
+stage_variable_index:
     ADD BD                    ; 223F +В
 
 .org $226B
@@ -349,7 +350,7 @@ load_bd_into_b4:
     ADD [transfer_count_flag] ; 2283 +Я
     ADDK 1                    ; 2285 +К
     BW2 missing_output_count_carry ; 2286 УП2
-    JMP load_bd_into_b4       ; 2288 БП
+    JMP stage_variable_index  ; 2288 БП
 
     CALL test_translation_class_bit ; 228A ПВ
     BNW1 .resume_complement_exponent ; 228C УП0
@@ -395,7 +396,7 @@ begin_input_transfer:
     ADD [transfer_count_flag] ; 2309 +Я
     ADDK 1                    ; 230B +К
     BW2 missing_input_count_carry ; 230C УП2
-    CALL load_bd_into_b4      ; 230E ПВ
+    CALL stage_variable_index ; 230E ПВ
 
 ; observed · Read a byte through the upper bank helper before switching banks
 fetch_and_switch_bank:

@@ -1131,7 +1131,7 @@
       "Set A0 to $0F through the constant ladder"
     ],
     "1C1F": [
-      "begin_short_clear",
+      "select_second_group_start",
       "observed",
       "Set A0 to $08"
     ],
@@ -2218,7 +2218,7 @@
       "Set A0 to $0F as at П7 $1C1D"
     ],
     "00D0": [
-      "begin_short_clear",
+      "select_second_group_start",
       "observed",
       "Set A0 to $08"
     ],
@@ -3303,7 +3303,7 @@
       "Read pointer two, split the code into selector nibbles and advance the pointer."
     ],
     "295F": [
-      "copy_acc_to_bf",
+      "mirror_argument",
       "observed",
       "Copy ACC into A0 and BF then return its value"
     ],

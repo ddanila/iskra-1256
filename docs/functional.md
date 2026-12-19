@@ -91,7 +91,10 @@ The archived reads and sparse HEX exports remain unchanged.
   exponent digits and reaches the p. 104 overflow path.
 * 205F calls 041F for the numeric index. 2067 checks the requested span
   against B0 for both variable types. The string span uses 32F4. The
-  flags in the high nibble of B4 select conversion direction and format.
+  tests at $2241, $2246 and $2258 read A4.H for format and direction.
+  In 126 baseline visits to $223F, ACC starts at zero and BD ranges from
+  1 to 32. The store at $2240 puts the index in B4. The transfer advances
+  BD at $227A. The possible call from $3630 has no baseline witness.
   2240 routes F03 through 3A26, 2CCA and the surviving decimal formatter.
   2340 continues the F02 digit loop from 2319, tracks the decimal point,
   skips leading zeroes, decodes signed exponents and reuses 2300 to store

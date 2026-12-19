@@ -481,7 +481,7 @@ clear_long_and_test_bf_flag:
 decode_statement_operand:
     CALL check_argument_class ; 1BE2 ПВ
 
-begin_derive_operand_index:
+index_device_operand:
     CALL derive_operand_index ; 1BE4 ПВ
 
 ; Dispatch $152A index $02
@@ -538,7 +538,7 @@ combine_operand_signs:
     ADD B3                    ; 1C05 +В
     ANDI sign_bit             ; 1C06 ∧
 
-mask_b2_with_80:
+extract_sign_and_extend:
     ADD B2                    ; 1C08 +В
     ANDI sign_bit             ; 1C09 ∧
     ST B4                     ; 1C0B ↑В
@@ -562,7 +562,8 @@ select_long_digit_group:
     ORI $07                   ; 1C1D ∨
 
 ; observed · Set A0 to $08
-begin_short_clear:
+; Contract · A0 gets (ACC + 8) modulo 256. Direct calls with zero select $08. Falling through from ORI with seven selects $0F. The shared store clears ACC and retains the final addition flags.
+select_second_group_start:
     ADDK 1                    ; 1C1F +К
 
 ; observed · Set A0 to $07

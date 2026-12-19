@@ -98,6 +98,16 @@ def replay(image, name, keys, read):
         }
 
 
+def descriptor_source(value):
+    """Match the order of the class, argument and depth tests at $2564."""
+    if value < 32:
+        return f"grammar_call ${value:02X}"
+    if value & 0xC0 != 0x80:
+        return f"grammar_option ${value:02X}"
+    action = ("action", "argument", "depth", "argument_depth")[(value >> 4) & 3]
+    return f"grammar_{action} ${value & 15:02X}"
+
+
 def descriptor_path(v):
     if v < 32:
         return "Save return position and replace grammar cursor"
@@ -396,6 +406,13 @@ def check_layouts(image):
             ) or any(d["loc"][a] != [f, n] for a in range(start, start + 7)):
                 raise ValueError(f"lost record source at {start:04X}")
     else:
+        heads = {row[2]: row[3] for r in runs.values() for row in r["descriptors"]}
+        lines = [text.splitlines() for text in d["files"].values()]
+        for addr, (f, n) in enumerate(d["loc"]):
+            stmt = lines[f][n - 1].split(";")[0].strip()
+            if addr in heads or stmt.startswith("grammar_") and " " in stmt:
+                if addr not in heads or stmt != descriptor_source(heads[addr]):
+                    raise ValueError(f"unverified grammar descriptor at {addr:04X}")
         classes = {
             descriptor_path(x[3]) for r in runs.values() for x in r["descriptors"]
         }

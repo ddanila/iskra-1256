@@ -188,7 +188,7 @@ subtract_b1_from_07:
     ADD B7                    ; 025A +В
     ST A1                     ; 025B ↑А
     CALL select_long_digit_group ; 025C ПВ
-    CALL load_via_a1_into_via_a0 ; 025E ПВ
+    CALL copy_group_backwards ; 025E ПВ
     JMP dispatch_arithmetic_digit ; 0260 БП
 
 ; Dispatch $020F index $0B
@@ -338,7 +338,7 @@ select_exponent_path:
     .byte lo(move_exponent_to_be) ; 02EA dispatch offset
     .byte lo(isolate_sign_from_be) ; 02EB dispatch offset
     .byte lo(mark_negative_exponent) ; 02EC dispatch offset from $02E4
-    .byte lo(mask_b2_with_80) ; 02ED dispatch offset
+    .byte lo(extract_sign_and_extend) ; 02ED dispatch offset
     .byte $B8                 ; 02EE unclassified
     .byte lo(increment_arithmetic_counter) ; 02EF dispatch offset
     .byte $C5                 ; 02F0 unclassified
@@ -372,7 +372,7 @@ multiply_decimal_operands:
     ADD B3                    ; 0306 +В
     ADD B2                    ; 0307 +В
     ADDK.ST 1                 ; 0308 +К↑
-    CALL begin_short_clear    ; 0309 ПВ
+    CALL select_second_group_start ; 0309 ПВ
     ADD A0                    ; 030B +А
     ST A1                     ; 030C ↑А
     ORI $10                   ; 030D ∨
@@ -768,7 +768,7 @@ commit_exponent:
     ST B2                     ; 049D ↑В
     JMP return_to_decimal_lookup ; 049E БП
 
-mask_b2_with_80:
+extract_sign_and_extend:
     ADD B2                    ; 04A0 +В
     ANDI sign_bit             ; 04A1 ∧
     ST [arithmetic_counter]   ; 04A3 ↑Я
@@ -882,20 +882,27 @@ retreat_copy_destination:
     ADD A0                    ; 0592 +А
     SUBK.ST 1                 ; 0593 −К↑
 
-load_via_a1_into_via_a0:
-    ADD [A1]                  ; 0594 +(А)
-    ST [A0]                   ; 0595 ↑(А)
-    ADD A1                    ; 0596 +А
+; Contract · ACC zero. Copy [A1] to [A0], decrement A1 and stop when A0 and B1 agree modulo eight. Otherwise retreat A0 as well. Doubling A0 tests bit 3 via W1.
+copy_group_backwards:
+.scope
+.reg pair_source, A1
+.reg pair_destination, A0
+.reg group_boundary, B1
+    ADD [pair_source]         ; 0594 +(А)
+    ST [pair_destination]     ; 0595 ↑(А)
+    ADD pair_source           ; 0596 +А
     SUBK.ST 1                 ; 0597 −К↑
-    ADD B1                    ; 0598 +В
-    SUB A0                    ; 0599 −А
+    ADD group_boundary        ; 0598 +В
+    SUB pair_destination      ; 0599 −А
     ANDI $07                  ; 059A ∧
     BNW1 retreat_copy_destination ; 059C УП0
-    ADD A0                    ; 059E +А
-    ADD A0                    ; 059F +А
+    ADD pair_destination      ; 059E +А
+    ADD pair_destination      ; 059F +А
     BW1 route_digit_fetch     ; 05A0 УП1
+.endscope
 
-load_a0_into_b0:
+; Contract · Save the destination offset in B0 for the filler, then use the returned selector for page $3F.
+fill_from_group_boundary:
     ADD A0                    ; 05A2 +А
     ST B0                     ; 05A3 ↑В
     CALL fill_digit_group     ; 05A4 ПВ

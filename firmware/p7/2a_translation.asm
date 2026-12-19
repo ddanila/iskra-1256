@@ -281,14 +281,16 @@ split_translation_payload:
     ST BE                     ; 2B12 ↑В
     ADD BE                    ; 2B13 +В
     SUBK 2                    ; 2B14 −К
-    BW2 .subtract_2_from_be   ; 2B15 УП2
+    BW2 .dispatch_action      ; 2B15 УП2
     ADDK 1                    ; 2B17 +К
     ST.L A4                   ; 2B18 ↑МА
     ADD BE                    ; 2B19 +В
     ST [translation_byte]     ; 2B1A ↑Я
     RET                       ; 2B1C ВВ
 
-.subtract_2_from_be:
+; BE holds an action in 2..63. Subtract the two reserved values to
+; index the inline offsets at $2B21. DISPATCH clears ACC on entry.
+.dispatch_action:
     ADD BE                    ; 2B1D +В
     SUBK 2                    ; 2B1E −К
     DISPATCH $2B              ; 2B1F ПК
@@ -1461,7 +1463,7 @@ route_grammar_class:
 read_descriptor_and_test:
     CALL read_destination_descriptor ; 2F0F ПВ
     SUB.H A4                  ; 2F11 −СА
-    BNW1 begin_statement_marker ; 2F12 УП0
+    BNW1 test_statement_marker ; 2F12 УП0
     SUB B2                    ; 2F14 −В
     BW2 check_state_nibble    ; 2F15 УП2
     SUB.L A3                  ; 2F17 −МА
@@ -1476,7 +1478,7 @@ check_grammar_wrap:
     ADD [grammar_page_code]   ; 2F21 +Я
     ST [saved_grammar_page]   ; 2F23 ↑Я
 
-begin_statement_marker:
+test_statement_marker:
     CALL set_statement_marker ; 2F25 ПВ
     SUB B9                    ; 2F27 −В
     BW2 check_grammar_marker  ; 2F28 УП2

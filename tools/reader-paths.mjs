@@ -1,0 +1,269 @@
+import { hex } from "./reader.mjs";
+
+// A comparison links algorithmic roles, not interchangeable entry points.
+// Each address is the place to inspect or to break in its own image.
+const pairs = [
+  [
+    0x02ba,
+    0x0c0e,
+    "Keyboard command",
+    "Device 1 exchanges status and character bytes. A poll can wait without retiring. Inspect the first contact in the recording before interpreting the reply.",
+  ],
+  [
+    0x2a20,
+    0x1647,
+    "Choose a grammar page",
+    "П7 biases the page code by −14 and indexes with A0. The trainer uses a zero-based page and offset in pointer 1. Both jump to a page-local TABLE reader.",
+  ],
+  [
+    0x2b1d,
+    0x2564,
+    "Decode a grammar action",
+    "П7 reserves payloads 0 and 1 before the action table. The trainer checks the descriptor family before fetching an argument or testing workspace depth.",
+  ],
+  [
+    0x2c26,
+    0x21eb,
+    "Append translated input",
+    "П7 checks a descending BD:A7 cursor. The trainer appends through workspace pointer nine. A temporary token can be overwritten later.",
+  ],
+  [
+    0x1590,
+    0x0854,
+    "Choose the arithmetic operation",
+    "П7 assigns separate slots to addition and subtraction. Both trainer languages reach the same sign handler for these examples. The slot number is local to each table.",
+  ],
+  [
+    0x167b,
+    0x03ce,
+    "Add aligned packed digits",
+    "For 9+3, ACC = $08 selects all eight pairs from group $08. The top digits 9 and 3 produce 2 and a carry. Both routines insert 1 and increment B2, yielding 12.",
+  ],
+  [
+    0x169c,
+    0x0640,
+    "Normalize the magnitude",
+    "Both scans start at the most significant pair. Only a zero pair makes 0 minus the pair succeed without a borrow. A zero high digit needs a one-place shift.",
+  ],
+  [
+    0x178c,
+    0x3e67,
+    "Assign the result",
+    "П7 writes the header first and then ascending pairs. The trainer copies descending pairs and appends the header. For 9+3 the increasing RAM bytes are 01 00 00 00 12 and 12 00 00 01.",
+  ],
+  [
+    0x1791,
+    0x3e55,
+    "Write a byte and advance",
+    "П7 selects page A2 and writes through A1. The trainer selects page A1 and writes through A2. Both propagate a low-byte carry to the destination page.",
+  ],
+  [
+    0x3148,
+    0x0c38,
+    "Send the result",
+    "For device 5, command 9 sends OUT to the screen. The recorded renderings are 12.000000 on П7, 12.0 in FORTRAN and A=12.0000 in ALGOL.",
+  ],
+  [
+    0x1c1d,
+    0x00ce,
+    "Select the long group",
+    "With ACC zero the OR and two additions yield $0F. The earlier the entry, the more bias accumulates. No digits are cleared here.",
+  ],
+  [
+    0x1c1f,
+    0x00d0,
+    "Select the second group",
+    "Direct calls with zero select $08. Fallthrough with seven selects $0F. The final store clears ACC and preserves the flags from adding seven.",
+  ],
+  [
+    0x1c20,
+    0x00d1,
+    "Select the first group",
+    "The shared tail adds seven to the incoming bias. Only the direct zero-input case selects $07.",
+  ],
+  [
+    0x3dbb,
+    0x05e6,
+    "Read a mathematical column",
+    "П7 reads page $3D and the trainer page $05. Both store through A0 and use low-digit carry from A0 + B4 as the continuation test.",
+  ],
+];
+
+const algorithms = {
+  p7: {
+    0x375:
+      "A5 ← ROM[$03:B4] when ACC = 0\ncaller decrements B5 and advances B4 for the next glyph",
+    0x2a20:
+      "A4.high ← low(ACC)\nselector ← byte(RAM[$37] − 14)\nselect reader via $2A27 + selector\nread page-local byte at offset A0",
+    0x2b1d: "selector ← byte(BE − 2)\ngo to $2B:ROM[$2B:byte($21 + selector)]",
+    0x2c26:
+      "check cursor against destination\non success RAM[BD:A7] ← B5\nswitch call bank and retreat the cursor",
+    0x1590:
+      "slot ← byte($92 + A4.high − 4)\ngo to $15:ROM[$15:slot]\nslots $92…$95 select +, −, ×, ÷",
+    0x178c:
+      "repeat\n  B4 ← byte(ACC + RAM[PAGE:A0])\n  RAM[A2:A1] ← B4\n  PAGE ← 0\n  increment A1 and propagate carry through A2\n  A0 ← byte(A0 + 1)\n  ACC ← 0\nuntil A0 & 7 = 0\nclear expression cell and return",
+    0x223f:
+      "B4 ← byte(ACC + BD)\nmode ← A4.high\nif mode & 4 go to binary conversion\nelse if mode & 8 read input\nelse decrement count and select numeric output",
+    0x15cc:
+      "with ACC = 0, difference ← byte(B6 − B7)\nif difference = 0 test argument class ten\ncontinue at $15D3",
+    0x13d8:
+      "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
+  },
+  trainer: {
+    0x1647:
+      "B0 ← byte(ACC + RAM[$69])\nselector ← RAM[$68]\nselect reader via $164E + selector\nreturn ROM[($16 + selector):B0]",
+    0x2564:
+      "head ← A0 with ACC = 0\nif head < $20 save return cursor and replace it\nelse if (head & $C0) ≠ $80 enter option path\nelse\n  if head & $10 fetch argument\n  if head & $20 test depth\n  else dispatch low five bits",
+    0x0854:
+      "slot ← byte($56 + A0.high)\ngo to $03:ROM[$08:slot]\n$56 divides, $57 combines signs, $59 multiplies",
+    0x3e67:
+      "pair ← ACC\nB1 ← B2\nA0 ← 7   B4 ← RAM[$5B]\nA1:A2 ← RAM[0:pair], RAM[0:byte(pair+1)]\ncopy pairs at $3E4F\nRAM[A1:A2] ← B1",
+    0x3e4f:
+      "with positive even B4, repeat\n  RAM[A1:A2] ← RAM[0:A0]\n  increment A2 and carry into A1\n  A0 ← byte(A0 − 1)\n  B4 ← byte(B4 − 2)\nuntil B4 = 0",
+    0x594:
+      "with ACC = 0, repeat\n  RAM[PAGE:A0] ← RAM[PAGE:A1]\n  A1 ← byte(A1 − 1)\n  if (B1 − A0) & 7 = 0 break\n  A0 ← byte(A0 − 1)\nif A0 & 8 fetch another byte, else fill",
+    0x295f: "A0 ← ACC\nBF ← A0\nreturn A0 in ACC with W1 and W2 clear",
+  },
+};
+
+export function routes(image, code, checked, audit) {
+  const links = {};
+  const p7 = image === "p7";
+  for (const [left, right, title, why] of pairs)
+    links[p7 ? left : right] = { peer: p7 ? right : left, title, why };
+  for (const [pc, algorithm] of Object.entries(algorithms[image]))
+    (links[pc] ??= {}).algorithm = algorithm;
+  links[p7 ? 0x169c : 0x640].algorithm =
+    "while RAM[PAGE:A0] = 0\n  B2 ← byte(B2 − 2)\n  decrement A0, exit on borrow\nif high digit = 0\n  decrement B2 and shift one digit\nelse check the group boundary";
+  links[p7 ? 0x167b : 0x3ce].algorithm =
+    "for each aligned pair, least significant first\n  add low digits and incoming carry\n  add high digits and low carry\n  retain each digit modulo 10\nif final carry insert leading 1 and increment B2";
+  for (const [pc, item] of Object.entries(links)) {
+    if (!code[pc] || !audit.hits[pc]) throw Error("Missing route " + hex(+pc));
+    if (item.algorithm && !checked.visits[pc]) item.auditOnly = true;
+  }
+  return links;
+}
+
+// Independent predictions across multiple instructions. The single-step
+// checks also cover calls, wrap, stores, flags and restored bank state.
+export function checkAlgorithms(image, steps, counts) {
+  const p7 = image === "p7";
+  return (i, ram) => {
+    const row = steps[i],
+      pc = row[0],
+      acc = row[3] & 255;
+    function check(ok) {
+      if (!ok)
+        throw Error(
+          image + " algorithm mismatch at " + hex(pc) + " step " + (i + 1),
+        );
+      counts[pc] = (counts[pc] || 0) + 1;
+    }
+    const at = (n) => steps[i + n];
+    const dest = (n) => at(n)[1];
+    if (pc === (p7 ? 0x1c1f : 0xd0))
+      check(at(2).at(-1) === ((acc + 8) & 255) && at(2).at(-4) === 24);
+    if (pc === (p7 ? 0x169c : 0x640)) {
+      const pair = ram[((row[3] >> 11) << 8) + ram[24]];
+      check(
+        acc === 0 &&
+          dest(1) === (pair ? (p7 ? 0x169f : 0x643) : p7 ? 0x16a9 : 0x64d),
+      );
+      if (pair)
+        check(
+          dest(4) ===
+            (pair >= 16 ? (p7 ? 0x16b1 : 0x655) : p7 ? 0x16a3 : 0x647),
+        );
+    }
+    if (pc === (p7 ? 0x167b : 0x3ce))
+      check(
+        dest(1) ===
+          (row[4] & 512 ? (p7 ? 0x1680 : 0x3d3) : p7 ? 0x167e : 0x3d1),
+      );
+    if (p7) {
+      if (pc === 0x375)
+        check(
+          acc === 0 &&
+            at(1)[7] === 0x300 + ram[36] &&
+            at(2).at(-4) === 29 &&
+            at(2).at(-1) === at(1)[8],
+        );
+      if (pc === 0x13d8)
+        check(at(26)[0] === 0x715 && at(26).at(-1) === ((acc + 25) & 255));
+      if (pc === 0x2c26) {
+        const target = ram[45] * 256 + ram[31];
+        for (let j = i + 1; j < Math.min(i + 128, steps.length); ++j) {
+          const s = steps[j];
+          if (s[0] === 0x2c2b)
+            check(s.at(-4) === target && s.at(-1) === ram[37]);
+          if (s[0] === 0x2c2f || s[0] === 0x2c26) break;
+        }
+      }
+      if (pc === 0x223f) {
+        const mode = ram[28] >> 4;
+        check(
+          acc === 0 &&
+            at(1).at(-1) === ram[45] &&
+            dest(4) === (mode & 4 ? 0x22fa : 0x2246),
+        );
+        if (!(mode & 4)) check(dest(7) === (mode & 8 ? 0x2263 : 0x224b));
+      }
+      if (pc === 0x178c) {
+        const target = ram[26] * 256 + ram[25];
+        const value = (acc + ram[(row[3] >> 11) * 256 + ram[24]]) & 255;
+        check(
+          at(5)[0] === 0x1791 &&
+            at(5).at(-4) === target &&
+            at(5).at(-1) === value,
+        );
+        check(dest(9) === (ram[25] === 255 ? 0x17a1 : 0x1797));
+      }
+      if (pc === 0x2b1d)
+        check(at(2)[7] === 0x2b00 + ((0x21 + ram[46] - 2) & 255));
+      if (pc === 0x2a20)
+        check(at(3)[7] === 0x2a00 + ((0x27 + ram[0x37] - 14) & 255));
+      if (pc === 0x1590)
+        check(row[7] === 0x1500 + ((0x92 + (ram[28] >> 4) - 4) & 255));
+      if (pc === 0x15cc)
+        check(dest(3) === (ram[38] === ram[39] ? 0x15d1 : 0x15d3));
+    } else {
+      if (pc === 0x1647)
+        check(
+          at(3)[7] === 0x1600 + ((0x4e + ram[0x68]) & 255) &&
+            at(1).at(-1) === ((acc + ram[0x69]) & 255),
+        );
+      if (pc === 0x854) check(row[7] === 0x856 + (ram[24] >> 4));
+      if (pc === 0x2564) {
+        const v = ram[24];
+        check(acc === 0 && dest(2) === (v < 32 ? 0x2587 : 0x2569));
+        if (v >= 32) check(dest(6) === ((v & 192) === 128 ? 0x2570 : 0x2597));
+        if ((v & 192) === 128) check(dest(9) === (v & 16 ? 0x2575 : 0x2577));
+      }
+      if (pc === 0x295f)
+        check(at(2).at(-1) === acc && (at(4)[4] & 1023) === acc);
+      if (pc === 0x3e4f && ram[36] && !(ram[36] & 1)) {
+        const target = ram[25] * 256 + ram[26];
+        check(
+          acc === 0 &&
+            at(6)[0] === 0x3e55 &&
+            at(6).at(-4) === target &&
+            at(6).at(-1) === ram[ram[24]],
+        );
+      }
+      if (pc === 0x3e67 && ram[0x5b] === 6) {
+        const start = ram[acc] * 256 + ram[(acc + 1) & 255];
+        let n = 0;
+        for (let j = i; j < steps.length && steps[j][0] !== 0x3e84; ++j) {
+          const s = steps[j];
+          if (s[0] !== 0x3e55 && s[0] !== 0x3e83) continue;
+          check(
+            s.at(-4) === start + n &&
+              s.at(-1) === (n === 3 ? ram[34] : ram[7 - n]),
+          );
+          ++n;
+        }
+        check(n === 4);
+      }
+    }
+  };
+}

@@ -1,5 +1,8 @@
 # Reading the Iskra firmware
 
+See [reading paths](reading-paths.md) for entry contracts, condition writers,
+algorithm comparisons and the checks behind the DAC instruction reader.
+
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.
 
 Follow [the interpreter guide](interpreters.md) to trace a stored expression, grammar descriptor or stack operation.
@@ -139,7 +142,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 278 explicit contracts for П7 and 283 for the trainer. The review
+There are 283 explicit contracts for П7 and 288 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one

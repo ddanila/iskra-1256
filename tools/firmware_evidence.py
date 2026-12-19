@@ -128,6 +128,7 @@ def regions(d, index):
         if not line.startswith(
             (
                 "infix ",
+                "grammar_",
                 ".byte ",
                 ".fill ",
                 ".nibbles ",
@@ -145,7 +146,7 @@ def regions(d, index):
             else "packed"
             if line.startswith((".nibbles ", ".bcd "))
             else "text"
-            if not line.startswith((".byte ", ".fill ", "infix "))
+            if not line.startswith((".byte ", ".fill ", "infix ", "grammar_"))
             else "possible offset"
             if "possible offset for $" in line
             else "dispatch"

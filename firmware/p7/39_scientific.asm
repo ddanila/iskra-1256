@@ -532,7 +532,7 @@ test_result_b4:
 ; observed · All four 9 op 3 runs reach this via $1512 with selector three. Division by zero exits earlier.
 process_binary_result:
     BANK                      ; 3BDA УСП
-    CALL subtract_b7_from_b6  ; 3BDB ПВ
+    CALL check_operand_index_match ; 3BDB ПВ
 
 ; Contract · Restore the saved group state across banks before selecting the next group.
 select_math_group_across_banks:
@@ -637,7 +637,7 @@ read_destination_descriptor:
 ; Contract · Extract the sign across banks before operating on the unsigned exponent.
 save_and_clear_math_sign:
     BANK                      ; 3C31 УСП
-    CALL mask_b2_with_80      ; 3C32 ПВ
+    CALL extract_sign_and_extend ; 3C32 ПВ
     ADD B2                    ; 3C34 +В
     ST BE                     ; 3C35 ↑В
     ST B2                     ; 3C36 ↑В
@@ -1126,7 +1126,7 @@ cosine_path:
 ; observed · SQR enters the lower bank and splits B2
 square_root_path:
     BANK                      ; 3E7D УСП
-    CALL mask_b2_with_80      ; 3E7E ПВ
+    CALL extract_sign_and_extend ; 3E7E ПВ
     ADD B2                    ; 3E80 +В
     ST A0                     ; 3E81 ↑А
     ADDK 3                    ; 3E82 +К
@@ -1152,7 +1152,7 @@ prepare_math_magnitude:
     BANK                      ; 3E97 УСП
     CALL select_first_digit_group ; 3E98 ПВ
     BANK                      ; 3E9A УСП
-    CALL mask_b2_with_80      ; 3E9B ПВ
+    CALL extract_sign_and_extend ; 3E9B ПВ
     ADD B2                    ; 3E9D +В
     ANDI $3E                  ; 3E9E ∧
     BNW1 .compare_index       ; 3EA0 УП0

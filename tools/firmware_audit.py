@@ -7,6 +7,7 @@ import json
 import subprocess
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from itertools import groupby
 from multiprocessing import get_context
 from pathlib import Path
@@ -43,6 +44,9 @@ class Map:
         self.edges = defaultdict(set)
         self.runs = []
         self.retired = {}
+        self.flags = defaultdict(Counter)
+        self.examples = {}
+        self.access = defaultdict(set)
 
     def mark(self, pc, bit):
         self.roles[pc] |= bit
@@ -63,6 +67,12 @@ class Map:
             elif tag == "T":
                 self.mark(rest[0], 4)
                 self.readers[rest[0]].add(pc)
+            elif tag == "F":
+                writer, bit = rest
+                self.flags[pc][writer, bit] += count
+                self.examples.setdefault((pc, writer, bit), len(self.runs) - 1)
+            elif tag in ("R", "W", "D"):
+                self.access[pc].add((tag, *rest))
             elif tag == "E":
                 self.edges[pc].add(rest[0])
         if total != run["retired"]:
@@ -274,7 +284,7 @@ def check_promotions(image, m):
 def audit(image, pool, discoveries):
     rom, mask = recovery.baseline(image)
     m = Map(rom)
-    for run, events in baseline(image, pool):
+    for run, events in baseline(image, pool, reader=True):
         m.add(run, events)
     if tuple(m.summary()) != EXPECTED[image]:
         raise ValueError((image, m.summary()))
@@ -288,7 +298,7 @@ def audit(image, pool, discoveries):
     )
     if "".join(map(str, old)) != expected:
         raise ValueError("baseline role map changed")
-    for run, events, digest in bounded(pool, verify, discoveries):
+    for run, events, digest in bounded(pool, partial(verify, reader=True), discoveries):
         if digest != run["sha256"] or run["image"] != image or run["id"] in m.runs:
             raise ValueError(run["id"])
         if run["id"] == dictionary.CONTROL["id"] and (
@@ -298,7 +308,24 @@ def audit(image, pool, discoveries):
         if run["id"] == "trap-1" or run["id"] in PROGRAMS:
             validate_message(run["id"], events)
         m.add(run, events)
-    return report(image, m, mask, old, discoveries)
+    result = report(image, m, mask, old, discoveries)
+    for pc, hits in m.hits.items():
+        if 44 <= rom[pc] <= 46:
+            if sum(m.flags[pc].values()) != hits:
+                raise ValueError(f"{image} missing flag history at {pc:04X}")
+            for writer, bit in m.flags[pc]:
+                taken = bit == (rom[pc] != 44)
+                target = (pc & 0x3F00) | rom[next_byte(pc, 1)] if taken else next_byte(pc, 2)
+                if target not in m.edges[pc]:
+                    raise ValueError(f"{image} branch outcome at {pc:04X}")
+    recovery.save(OUT / image / "effects.json", {
+        "runs": m.runs,
+        "flags": {pc: [[w, b, n, m.examples[pc, w, b]]
+                       for (w, b), n in sorted(rows.items())]
+                  for pc, rows in m.flags.items()},
+        "access": {pc: sorted(rows) for pc, rows in m.access.items()},
+    })
+    return result
 
 
 def main():

@@ -196,11 +196,11 @@ set_cursor_at_ram_limit:
 
 test_b4_w1:
     SUB B4                    ; 1E9A −В
-    BNW1 compare_be_with_31   ; 1E9B УП0
+    BNW1 classify_display_code ; 1E9B УП0
     CALL load_b7_into_a1      ; 1E9D ПВ
     CALL prepare_second_group_copy ; 1E9F ПВ
 
-compare_be_with_31:
+classify_display_code:
     ADD BE                    ; 1EA1 +В
     XORI $31                  ; 1EA2 ДС
     BW1 select_display_class  ; 1EA4 УП1
@@ -233,10 +233,10 @@ classify_display_operand:
     CALL use_low_index_digit  ; 1EC2 ПВ
     CALL load_b4_into_a5      ; 1EC4 ПВ
 
-test_a5_high_against_0a:
+test_argument_class_ten:
     ADD.H A5                  ; 1EC6 +СА
     XORI $0A                  ; 1EC7 ДС
-    BNW1 compare_be_with_31   ; 1EC9 УП0
+    BNW1 classify_display_code ; 1EC9 УП0
 
 compare_statement_flag:
     ST [statement_flag]       ; 1ECB ↑Я

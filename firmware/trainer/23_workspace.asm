@@ -238,12 +238,12 @@ select_workspace_switch:
     DISPATCH $24              ; 23FB ПК
     .byte $4B                 ; 23FD unclassified
     .byte lo(set_workspace_switch) ; 23FE dispatch offset
-    .byte lo(dispatch_by_a0)  ; 23FF dispatch offset
+    .byte lo(select_workspace_action) ; 23FF dispatch offset
 
 ; Focus · Workspace selection · Follow the current byte through the mode tests.
 .org $2400
 
-dispatch_by_a0:
+select_workspace_action:
     ADD A0                    ; 2400 +А
     DISPATCH $24              ; 2401 ПК
     .byte lo(scan_to_workspace_marker) ; 2403 dispatch offset

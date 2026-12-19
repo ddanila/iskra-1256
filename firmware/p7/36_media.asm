@@ -29,8 +29,8 @@ check_loaded_marker:
     ADDI $0B                  ; 362D +С ?
     ST.H A4                   ; 362F ↑СА ?
 
-begin_load_bd_into_b4:
-    CALL load_bd_into_b4      ; 3630 ПВ ?
+transfer_media_variable:
+    CALL stage_variable_index ; 3630 ПВ ?
 
 save_media_page:
     ADD BD                    ; 3632 +В ?
@@ -81,7 +81,7 @@ write_tape_variables:
     ADDK 3                    ; 368F +К ?
     ST.H A4                   ; 3690 ↑СА ?
     CALL compare_workspace_with_limit ; 3691 ПВ ?
-    BW2 begin_load_bd_into_b4 ; 3693 УП2 ?
+    BW2 transfer_media_variable ; 3693 УП2 ?
     ADD BD                    ; 3695 +В ?
     ST [$31]                  ; 3696 ↑Я ?
     SUB A6                    ; 3698 −А ?

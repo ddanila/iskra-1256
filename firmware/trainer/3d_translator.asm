@@ -316,39 +316,51 @@ read_size_high:
     RET                       ; 3E4E ВВ
 
 ; observed · Read through A0 and write through A1:A2. Advance the destination page on wrap.
+; Contract · ACC zero. Copy pairs from page zero downward through A0 to ascending A1:A2. Entry assumes positive even precision in B4. Return after B4 reaches zero, leaving A1:A2 at the header.
 copy_paged_digit_bytes:
+.scope
+.reg result_source, A0
+.reg result_page, A1
+.reg result_offset, A2
+.reg result_byte, B0
+.reg digits_left, B4
     PAGE                      ; 3E4F УСМ
-    ADD [A0]                  ; 3E50 +(А)
-    ST B0                     ; 3E51 ↑В
-    ADD A1                    ; 3E52 +А
+    ADD [result_source]       ; 3E50 +(А)
+    ST result_byte            ; 3E51 ↑В
+    ADD result_page           ; 3E52 +А
     PAGE                      ; 3E53 УСМ
-    ADD B0                    ; 3E54 +В
-    ST [A2]                   ; 3E55 ↑(А)
-    ADD A2                    ; 3E56 +А
+    ADD result_byte           ; 3E54 +В
+    ST [result_offset]        ; 3E55 ↑(А)
+    ADD result_offset         ; 3E56 +А
     ADDK.ST 1                 ; 3E57 +К↑
     BW2 .carry_page           ; 3E58 УП2
 
 .count_digit_pair:
-    ADD A0                    ; 3E5A +А
+    ADD result_source         ; 3E5A +А
     SUBK.ST 1                 ; 3E5B −К↑
-    ADD B4                    ; 3E5C +В
+    ADD digits_left           ; 3E5C +В
     SUBK.ST 2                 ; 3E5D −К↑
-    ADD B4                    ; 3E5E +В
+    ADD digits_left           ; 3E5E +В
     SUBK 1                    ; 3E5F −К
     BW2 copy_paged_digit_bytes ; 3E60 УП2
     RET                       ; 3E62 ВВ
 
 .carry_page:
-    ADD A1                    ; 3E63 +А
+    ADD result_page           ; 3E63 +А
     ADDK.ST 1                 ; 3E64 +К↑
     JMP .count_digit_pair     ; 3E65 БП
+.endscope
 
 ; observed · Copy the packed digits and append B1 at $3E83. Compare FORTRAN A at $DC and ALGOL A at $D0 in the 9+3 runs.
 ; Store packed digits through a destination pair and append B1. The 9+3 runs write 12 00 00 01 in hex.
 store_numeric_result:
+.scope
+.reg result_header, B1
+.reg signed_exponent, B2
+.reg digits_left, B4
     ST A2                     ; 3E67 ↑А
-    ADD B2                    ; 3E68 +В
-    ST B1                     ; 3E69 ↑В
+    ADD signed_exponent       ; 3E68 +В
+    ST result_header          ; 3E69 ↑В
     ADDI $07                  ; 3E6A +С
     JMP .load_precision       ; 3E6C БП
     .byte $F2, $83, $C1, $23, $0F ; 3E6E unclassified
@@ -356,7 +368,7 @@ store_numeric_result:
 .load_precision:
     ST A0                     ; 3E73 ↑А
     ADD [precision_digits]    ; 3E74 +Я
-    ST B4                     ; 3E76 ↑В
+    ST digits_left            ; 3E76 ↑В
     PAGE                      ; 3E77 УСМ
     ADD [A2]                  ; 3E78 +(А)
     ST A1                     ; 3E79 ↑А
@@ -367,11 +379,12 @@ store_numeric_result:
     CALL copy_paged_digit_bytes ; 3E7E ПВ
     ADD A1                    ; 3E80 +А
     PAGE                      ; 3E81 УСМ
-    ADD B1                    ; 3E82 +В
+    ADD result_header         ; 3E82 +В
     ST [A2]                   ; 3E83 ↑(А)
 ; For precision six, A1:A2 points to the header after three packed digit pairs.
 ; $40 also encodes exponent −64. Inspect all three digit pairs before identifying zero.
     RET                       ; 3E84 ВВ
+.endscope
 
 read_pair_with_limit_15:
     ST A2                     ; 3E85 ↑А
@@ -492,7 +505,7 @@ fetch_pointer_three:
     ADD [pointer_3_low]       ; 3EF9 +Я
     ST A2                     ; 3EFB ↑А
     DISPATCH $05              ; 3EFC ПК
-    .byte lo(load_a0_into_b0) ; 3EFE dispatch offset
+    .byte lo(fill_from_group_boundary) ; 3EFE dispatch offset
     .byte $38                 ; 3EFF unclassified
 
 ; Focus · Pointer setup · Follow the B4 test and the transfer from pair three to eight.

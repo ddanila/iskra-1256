@@ -366,19 +366,25 @@ command_dispatch:
     BANK                                        ; 21F5 УСП
     CALL13   rom_check_editor_boundary & $1FFF  ; 21F6 ПВ
     JMP      prompt_continue                    ; 21F8 БП
-; 223F loads the one-based numeric index from RD. B4 high carries
-; direction (8) and format (0..5). The original reader uses RE:78.
+; $223F reads the numeric index from BD. $2240 saves it in B4.
+; A4.H supplies the mode. Test bit 2 first (binary), then bit 3
+; (input), then bit 1 on output (exponential). See docs/functional.md.
 ; 228A formats fixed-point values. 2E3C also handles E notation.
 
 .org $2240
 ; hypothesis · Decode direction and format from A4
 select_transfer_format:
-    ST       B4                    ; 2240 ↑В
-    ADD.H    A4                    ; 2241 +СА
-    ANDI     $04                   ; 2242 ∧
+.reg staged_index, B4
+.reg transfer_mode, A4
+.equ binary_mode_bit, $04
+.equ input_mode_bit, $08
+.equ exponent_mode_bit, $02
+    ST       staged_index          ; 2240 ↑В
+    ADD.H    transfer_mode         ; 2241 +СА
+    ANDI     binary_mode_bit       ; 2242 ∧
     BNW1     check_binary          ; 2244 УП0
-    ADD.H    A4                    ; 2246 +СА
-    ANDI     $08                   ; 2247 ∧
+    ADD.H    transfer_mode         ; 2246 +СА
+    ANDI     input_mode_bit        ; 2247 ∧
     BNW1     begin_variable_input  ; 2249 УП0
 
 .org $224B
@@ -396,8 +402,8 @@ select_numeric_format:
     CALL13   rom_extract_grammar_count & $1FFF  ; 2253 ПВ
     ADD      [pending_lines]                    ; 2255 +Я
     ST       B5                                 ; 2257 ↑В
-    ADD.H    A4                                 ; 2258 +СА
-    ANDI     $02                                ; 2259 ∧
+    ADD.H    transfer_mode                      ; 2258 +СА
+    ANDI     exponent_mode_bit                  ; 2259 ∧
     BW1      format_fixed_point                 ; 225B УП1
     ADDK     1                                  ; 225D +К
     ST       B2                                 ; 225E ↑В

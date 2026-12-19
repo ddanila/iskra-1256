@@ -1,0 +1,91 @@
+# Reading a firmware path
+
+Start with the [input programs and expected displays](walkthroughs.md).
+In DAC choose **All instructions** under firmware evidence and enter a
+four-digit address. Follow the selected instruction, then use **Back** to
+return to a decision. A comparison takes you to the corresponding operation
+in the other ROM. The two programs can use different representations.
+
+## What you can predict
+
+The assembly contract describes intent. The straight-line summary starts
+at the selected label and stops **at** the next transfer, including a call.
+It lists inputs read before assignment and possible clobbers, including
+temporary writes. Names like A0 denote page-zero registers. PAGE only
+qualifies indirect data. A high nibble read shifts right four places.
+A high nibble store uses the low four bits of ACC and preserves the other
+half. The address latch called `last` matters for ADDK.ST and SUBK.ST.
+They write the result to page zero at its saved low offset and clear ACC.
+Indirect references can alias other inputs. A symbolic summary cannot
+establish that two such addresses are distinct.
+
+The return example covers a different interval, from the selected entry
+through its enclosing return, including nested work. Follow the start and
+end steps to see ACC, W1, W2, PAGE, BANK and SP. Masks identify the bits
+read before a write and the bits written at least once. Values on writes
+show the whole cell before its first and after its last write. A matching
+value can hide a temporary clobber. A return restores the call bank from
+the saved continuation. It does not restore PAGE. A static call continuation
+alone gives no guarantee of return.
+
+## Predict a change before editing
+
+| Operation | П7 | Trainer | Expected consequence |
+|---|---|---|---|
+| Choose + or − | $1590 | $0854 | П7 uses separate dispatch slots. In the trainer follow the shared sign handler before changing a slot. |
+| Add 9 and 3 | $167B | $03CE | ACC $08 selects eight pairs. The high-digit sum 12 leaves 2 and W2 set. Insert 1 and increment B2. Compare 9−3, which needs no leading 1. |
+| Normalize | $169C | $0640 | With ACC zero, subtracting a zero pair sets W2. Skip two digits and subtract two from B2. A nonzero pair $06 needs one shift, $60 needs none. |
+| Store 12 | $178C | $3E67 | Expect increasing bytes 01 00 00 00 12 and 12 00 00 01 respectively. A change to digit order also affects readers of the saved value. |
+| Select a group | $1C1F | $00D0 | Predict A0 = 8 for direct entry with zero, 15 after the preceding OR with seven. Changing the shared bias also changes the longer path. |
+
+П7 starts its result copy with ACC = 1 and zero at offset 3 in the
+addition example. The first stored byte includes that bias. Later
+iterations start with zero. A1 wrapping from $FF to zero carries into A2.
+The trainer uses A1 as the page and A2 as the offset. It walks the source
+backward and writes the saved header last. At trainer $0594 a different
+copy loop stops when destination A0 and boundary B1 agree modulo eight.
+In the original catalog, 663 passes each wrote offsets 15 through 11.
+Doubling 11 carries out of the low nibble, so $05A0 takes $05AA. The
+alternative at $05A2 fills from the boundary.
+
+## Three traps when following branches
+
+* At [П7 $223F](p7/20_statements.asm), BD supplies the variable index.
+  The original 108 sessions include 126 visits, all with ACC zero.
+  [The next block](p7.asm) saves the index in B4 and reads A4.high.
+  Bit 2 routes 24 visits to binary conversion. Of the remaining 102,
+  bit 3 selects input 49 times and output 53 times. For output, follow
+  the count check before interpreting bit 1 as exponential format.
+  The expanded audit has 162 visits. $3630 remains a static caller.
+* At [П7 $34CB](p7/34_format.asm), the decoder call preserves the
+  condition established on its return path. In the expanded audit,
+  $0438 produced W2 = 1 on 1,687 visits and $076B produced W2 = 0 on 434.
+  The first is a subtraction without borrow, the second an addition
+  without carry. Follow $34B3 to repeat setup or $34CD to process padding.
+* At [П7 $13D8](p7/10_decimal.asm), twenty increments precede five more
+  at $0710. A zero-divisor entry with ACC zero reports 25. An earlier
+  entry reaching the same code with ACC = 3 reports 28. Changing the
+  shared tail affects both diagnostics.
+
+## Read a grammar byte
+
+Trainer $1647 uses pointer 1 to choose a page reader and supply its offset.
+In the FORTRAN dimension-123 recording, step 287 reads $91 at $1680.
+Step 297 reaches $2564. The top bits place it in the action family.
+Bit four requests an argument and contributes to selector $11. Bit five
+is clear, so follow action dispatch. The [six source forms](trainer/grammar.inc)
+describe 982 witnessed heads. An argument can itself serve as a head in
+another context. Never infer the next record merely by scanning forward.
+On П7, follow $2A20 and $2B1D instead. Page codes have a bias of 14 and
+action payloads reserve 0 and 1. Inspect both roles of $37C9.
+
+## Reproduce the checks
+
+Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).
+[The executable operations](../tools/reader.mjs) drive the instruction
+text and independently reproduce 2,629,774 П7 and 1,542,548 trainer
+steps in 35 recordings. External replies and memory presence come from
+the recordings. [Path checks](../tools/reader-paths.mjs) additionally
+predict selected multi-instruction outcomes. The trainer $0594 example
+uses catalog events. Replay covers a subset of the audit. An unobserved
+outcome and an impossible outcome have different meanings.
