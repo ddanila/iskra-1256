@@ -1,6 +1,6 @@
 """Checked reading stops for the trainer examples with published source."""
 
-from . import trainer_block_paths, trainer_position_paths
+from . import trainer_block_paths, trainer_position_paths, trainer_wait_media, trainer_wait_paths
 from .reading_cases import TRAINER
 from .trainer_arguments import GROUPS, guide_arguments
 from .trainer_calls import CALLS, guide_calls
@@ -53,6 +53,10 @@ def guide_trainer(name, rows, visit, mark):
             raise ValueError(f"{name} unexpected writes {writes}")
         return end
 
+    if TRAINER[name]["group"] == trainer_wait_media.GROUP:
+        return trainer_wait_media.guide_media(name, rows, mark)
+    if TRAINER[name]["group"] in trainer_wait_paths.GROUPS:
+        return trainer_wait_paths.guide_wait(name, rows, mark)
     if TRAINER[name]["group"] == trainer_block_paths.GROUP:
         return trainer_block_paths.guide_block(name, rows, mark)
     if TRAINER[name]["group"] == trainer_position_paths.GROUP:

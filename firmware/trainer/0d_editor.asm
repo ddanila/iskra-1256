@@ -347,6 +347,7 @@ keyboard_poll:
     SUBK 1                    ; 0F15 −К
     BNW1 keyboard_poll        ; 0F16 УП0
 
+; Contract · ACC zero after an accepted character, a display request or the nonzero mode test. Follow $15F0 with no extra return on the stack. The original caller is relevant only to the RET in state three.
 route_keyboard_state:
     DISPATCH $15              ; 0F18 ПК
     .byte lo(dispatch_interpreter_state) ; 0F1A dispatch offset
@@ -406,6 +407,8 @@ key_ready:
     SUB translated_key        ; 0F4F −В
 ; No full borrow means code <= $1F. ENTER ($21) goes to text.
     BW2 route_console_command ; 0F50 УП2
+; The first two states test the edit lock. State two rejects the text.
+; In state three bypass the lock so the field can read a digit or space.
     ADD [interpreter_state]   ; 0F52 +Я
     DISPATCH $0F              ; 0F54 ПК
     .byte lo(test_pointer_flag) ; 0F56 dispatch offset
@@ -437,20 +440,20 @@ route_console_command:
     ADD translated_key        ; 0F6D +В
     DISPATCH $0F              ; 0F6E ПК
     .byte $38                 ; 0F70 slot zero · no contact maps to zero
-    .byte lo(select_next_console_token) ; 0F71 dispatch offset from $0F6E
-    .byte lo(select_console_token_pair) ; 0F72 dispatch offset from $0F6E
-    .byte lo(require_second_state) ; 0F73 dispatch offset from $0F6E
-    .byte lo(require_second_state) ; 0F74 dispatch offset from $0F6E
-    .byte lo(require_second_state) ; 0F75 dispatch offset from $0F6E
-    .byte lo(require_second_state) ; 0F76 dispatch offset from $0F6E
-    .byte lo(require_second_state) ; 0F77 dispatch offset from $0F6E
+    .byte lo(announce_edit)   ; 0F71 dispatch offset from $0F6E
+    .byte lo(announce_translation) ; 0F72 dispatch offset from $0F6E
+    .byte lo(check_run_or_mode_command) ; 0F73 dispatch offset from $0F6E
+    .byte lo(check_run_or_mode_command) ; 0F74 dispatch offset from $0F6E
+    .byte lo(check_run_or_mode_command) ; 0F75 dispatch offset from $0F6E
+    .byte lo(check_run_or_mode_command) ; 0F76 dispatch offset from $0F6E
+    .byte lo(check_run_or_mode_command) ; 0F77 dispatch offset from $0F6E
     .byte lo(enable_printer_echo) ; 0F78 dispatch offset from $0F6E
     .byte lo(set_echo_after_token) ; 0F79 dispatch offset from $0F6E
     .byte lo(check_state_for_command) ; 0F7A dispatch offset from $0F6E
     .byte lo(recall_editor_position) ; 0F7B dispatch offset from $0F6E
 
 ; Observed from $0F6E. See cold-editor-3.
-select_next_console_token:
+announce_edit:
     ADDK 1                    ; 0F7C +К
     CALL select_diagnostic_token ; 0F7D ПВ
     DISPATCH $22              ; 0F7F ПК
@@ -466,11 +469,11 @@ set_mode_and_reset_pointers:
     .byte lo(save_pointer_flag) ; 0F8A dispatch offset from $0F88
 
 ; Observed from $0F6E. See key-tran.
-select_console_token_pair:
+announce_translation:
     ADDK 2                    ; 0F8B +К
     CALL select_diagnostic_token ; 0F8C ПВ
 
-compare_state_and_copy_pointer:
+prepare_workspace_scan:
     BANK                      ; 0F8E УСП
     CALL relocate_edit_buffer ; 0F8F ПВ
     ADDI $2F                  ; 0F91 +С
@@ -481,8 +484,8 @@ route_workspace_command:
     DISPATCH $23              ; 0F96 ПК
     .byte lo(dispatch_workspace_operation) ; 0F98 dispatch offset
 
-; Observed from $0F6E. See cold-editor-1.
-require_second_state:
+; Entry · BF codes three through seven arrive with ACC zero. SUBK tests the low digit of the state. Zero and one report 0016. Both execution and a pending field accept these commands. Announce BF and select the next action by BF minus three. RUN and D-RUN abandon the old control path, while a mode change keeps the field open.
+check_run_or_mode_command:
     ADD [interpreter_state]   ; 0F99 +Я
     SUBK 2                    ; 0F9B −К
     BNW1 select_console_token_16 ; 0F9C УП0
@@ -491,23 +494,23 @@ require_second_state:
     ADD BF                    ; 0FA1 +В
     SUBK 3                    ; 0FA2 −К
     DISPATCH $0F              ; 0FA3 ПК
-    .byte lo(enter_execution_dispatch) ; 0FA5 dispatch offset from $0FA3
-    .byte lo(resume_execution_dispatch) ; 0FA6 dispatch offset from $0FA3
+    .byte lo(dispatch_run)    ; 0FA5 dispatch offset from $0FA3
+    .byte lo(dispatch_double_run) ; 0FA6 dispatch offset from $0FA3
     .byte lo(decode_numeric_mode) ; 0FA7 dispatch offset from $0FA3
     .byte lo(decode_numeric_mode) ; 0FA8 dispatch offset from $0FA3
     .byte lo(decode_numeric_mode) ; 0FA9 dispatch offset from $0FA3
 
 ; Observed from $0FA3. See key-again.
-enter_execution_dispatch:
+dispatch_run:
     DISPATCH $28              ; 0FAA ПК
     .byte lo(select_six_digit_precision) ; 0FAC dispatch offset from $0FAA
 
 ; Observed from $0FA3. See key-d-run.
-resume_execution_dispatch:
+dispatch_double_run:
     DISPATCH $28              ; 0FAD ПК
     .byte lo(select_twelve_digit_precision) ; 0FAF dispatch offset from $0FAD
 
-; Observed from $0FA3. See key-debug.
+; Entry · EXEC, TRACE and DEBUG enter with BF five through seven. Store BF minus five in numeric_mode and jump to POLL with ACC zero. No change to $31, the stack or the pending digits here.
 decode_numeric_mode:
     ADD BF                    ; 0FB0 +В
     SUBK 4                    ; 0FB1 −К

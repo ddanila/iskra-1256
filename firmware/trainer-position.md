@@ -159,8 +159,8 @@ To find out why, inspect the **last store** at the address being
 followed. [The allocation loop](trainer/32_expressions.asm#L2340)
 repeats [an unassigned numeric value](trainer/32_expressions.asm#L245).
 Only the leading pair is set to $FF. The other pairs and the header
-can keep earlier values. [The pair copy](trainer/3d_translator.asm#L337)
-writes the digits at $3E55. [The pointed store](trainer/20_pointers.asm#L711)
+can keep earlier values. [The pair copy](trainer/3d_translator.asm#L342)
+writes the digits at $3E55. [The pointed store](trainer/20_pointers.asm#L713)
 writes the header at $223F.
 
 * **place-02** reads the first pair of the slot starting at $0200.

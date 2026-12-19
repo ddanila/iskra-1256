@@ -106,7 +106,7 @@ set_pair_to_a8_with_82:
     ST [key_state]            ; 2367 ↑Я
     CALL initialize_workspace_pointers ; 2369 ПВ
     DISPATCH $0F              ; 236B ПК
-    .byte lo(compare_state_and_copy_pointer) ; 236D dispatch offset
+    .byte lo(prepare_workspace_scan) ; 236D dispatch offset
 
 ; Observed from $383E. See a-control-8.
 append_stack_pair:
@@ -643,14 +643,14 @@ compare_pointer_two_and_fifteen:
     CALL poll_keyboard_across_banks ; 25A3 ПВ
 
 ; Contract · SUBK 1 sets W1 for any nonzero low mode nibble. A stored-source request fetches BF through pointer two. Zero takes the $25AA dispatch.
-select_stored_input:
+select_source_or_keyboard:
     ADD [console_mode]        ; 25A5 +Я
     SUBK 1                    ; 25A7 −К
-    BW1 .load_bf_from_pointer_two ; 25A8 УП1
+    BW1 .fetch_stored ; 25A8 УП1
     DISPATCH $26              ; 25AA ПК
     .byte lo(insert_source_character) ; 25AC dispatch offset
 
-.load_bf_from_pointer_two:
+.fetch_stored:
     CALL fetch_source_character ; 25AD ПВ · edit-line
 
 ; Dispatch $2642 index $00
@@ -741,7 +741,7 @@ save_pointer_flag:
     ST [pointer_flag]         ; 25FC ↑Я
     JMP compare_pointer_two_and_fifteen.poll ; 25FE БП
 
-; Focus · Pointer equality · Compare the selected pair before filling digits.
+; Focus · Inserting a character · Compare cursor and end before shifting the suffix.
 .org $2600
 
 ; Contract · With ACC zero compare pointer two with fourteen. If inserting inside the text shift the suffix up by one, using fifteen as a temporary descending cursor and saving it in A3:A4. Increment fourteen. Page $0E reports 0013 before the final store. Otherwise put BF at pointer two and dispatch to the width calculation.
@@ -759,6 +759,8 @@ insert_source_character:
 .compare_workspace_end:
     ADDI (15 << 4) | 2        ; 2610 +С
     CALL compare_pointer_order ; 2612 ПВ
+; Equal pages compare the full offsets. Different pages use the low
+; carry from $2087. Even $10 looks earlier than $0D to this test.
     BW1 .restore_cursor       ; 2614 УП1
     ADDI pointer_15_high      ; 2616 +С
     CALL read_pointed_byte    ; 2618 ПВ
@@ -784,6 +786,8 @@ insert_source_character:
     XORI $0E                  ; 2635 ДС
 ; After 3,415 characters from $00A8, the free cell is $0DFF.
 ; The next increment reaches $0E00 and prevents the store.
+; The end increment and any shifted bytes stay in RAM. After further
+; RECALL and Z attempts $0F00 passes this equality test in wait-through.
     BNW1 .put_character       ; 2637 УП0
     CALL report_pointer_limit ; 2639 ПВ · layout-edit-full
 

@@ -205,9 +205,9 @@ orders give 1100. **recover-difference** gives 900.
 Use `COMMON X(2)=2*3.` followed by `A=X(2)`. There are three
 separate decisions to inspect.
 
-* [Reserve the slots](trainer/3d_translator.asm#L731). $3FC5 copies
+* [Reserve the slots](trainer/3d_translator.asm#L736). $3FC5 copies
   pointer fourteen to three. While three is below nine, $3300 sets
-  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L482)
+  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L487)
   includes the header in B2. RUN appends four bytes and then skips
   three more. D-RUN appends seven. Both reach the next numeric slot
   seven bytes later.
@@ -282,7 +282,7 @@ introduce a new keyword.
    pointer six becomes $012A. The class check at
    [$2A7A](trainer/28_execution.asm#L668) selects $2A7F. The
    error number is $30, octal 0060.
-3. $0DB7 calls [the name printer](trainer/20_pointers.asm#L349).
+3. $0DB7 calls [the name printer](trainer/20_pointers.asm#L351).
    It copies six to fifteen, scans backward and finds $10 at $0129.
    This control byte cannot end a spelling. $2118 advances fifteen
    to $012A. The start and end already agree.
@@ -290,7 +290,7 @@ introduce a new keyword.
    must therefore traverse all 65,536 addresses before the comparison
    succeeds again. This is a property of the 16-bit cursor on the
    4 KiB model. Most of the addresses have no installed RAM.
-5. [Character output](trainer/20_pointers.asm#L825) encounters $DF
+5. [Character output](trainer/20_pointers.asm#L829) encounters $DF
    at $0E1E. [The expansion](trainer/0c_console.asm#L255) uses
    [length two](trainer/0a_tables.asm#L159) and
    [offset $9C](trainer/0a_tables.asm#L232). P and R go to device five.

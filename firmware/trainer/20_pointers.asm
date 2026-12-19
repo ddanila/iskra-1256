@@ -208,6 +208,8 @@ compare_pointer_order:
     CALL compare_pointer_high ; 2082 ПВ
     BW1 .compare_low_bytes    ; 2084 УП1
     ADD [A0]                  ; 2086 +(А)
+; In the editor boundary trial the right page is $0D and the left
+; page is $10. Subtraction gives $FD with W1 set and W2 clear.
     SUB [A1]                  ; 2087 −(А)
     RET                       ; 2088 ВВ
 
@@ -800,13 +802,15 @@ initialize_workspace_pointers:
     CALL reset_source_cursor  ; 2290 ПВ
     RET                       ; 2292 ВВ
 
-; Contract · Select П10 for $0F10. With no key and console_mode zero, five instructions lead back to the poll. A request dispatches through the key reader. No recorded call resumes at $2296. The CALL still pushes that address on the hardware stack.
+; Contract · Select П10 for $0F10. Save the operand address $2295 above the caller. Its low byte increments on RET. With no key and console_mode zero, five instructions lead back to POLL. States zero through two resume by dispatch. If TAPE restores state three here, accepting text can pop both saved words through $15F9 and $2296.
 poll_keyboard_across_banks:
     BANK                      ; 2293 УСП
     CALL keyboard_poll        ; 2294 ПВ
-; The call at $2294 saves this address. A keyboard wait itself
-; never retires a return. Keep this RET as an unvisited instruction.
-    RET                       ; 2296 ВВ ?
+; p12-wait-reject → $20FE, p12-wait-bound → $2388,
+; p12-wait-cold → $25A5 and p12-wait-run → $290A.
+; Each has one flipped cassette bit and the original checksum. The
+; intact controls report 0032. See trainer-waits.md for the trace.
+    RET                       ; 2296 ВВ · p12-wait-cold
 
 ; Contract · Write the incoming ACC as the page at $6E and zero as the offset at $6F. The first store clears ACC. Preserve the flags. From $2DCA both bytes become zero.
 set_pointer_four:

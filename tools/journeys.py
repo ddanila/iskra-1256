@@ -576,12 +576,12 @@ def capture(job, data, ref):
 
 def pack(image, name, session_name, rows, keys, *, prefix=None):
     checkpoints, screen = guide(name, rows, keys, image == "trainer", prefix=prefix)
-    # A single cassette delay can run through the same instruction with
+    # A cassette delay or repeated editor shift can run the same instruction with
     # identical machine and bus state thousands of times. Store one index
     # per retirement. Do not elide repetitions or shift any event numbers.
     steps = rows
     pool = {}
-    if name.startswith("p12-"):
+    if name.startswith(("p12-", "wait-")):
         steps = [pool.setdefault(tuple(row), len(pool)) for row in rows]
         dictionary = list(pool)
         require(all(dictionary[i] == tuple(row) for i, row in zip(steps, rows, strict=True)), name)

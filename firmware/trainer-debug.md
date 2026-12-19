@@ -79,7 +79,7 @@ The [statement-number rule](trainer/1d_selectors.asm#L387) starts with
 
 Read **Grammar address** in each recording. The subtraction of the
 grammar base $1600 converts a ROM address to the two-byte position.
-[П9 $26A6](trainer/23_workspace.asm#L888) calls $213F, which switches
+[П9 $26A6](trainer/23_workspace.asm#L892) calls $213F, which switches
 banks. [П10 $0D7B](trainer/0d_editor.asm#L125) takes the low byte for
 BA and saves the high byte in editor_control. The diagnostic prints
 this offset in octal. A change to the shared counter affects all these

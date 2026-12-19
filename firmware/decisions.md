@@ -113,6 +113,9 @@ Values 0 and 1 share $15FA, 2 selects $15FD and 3 returns at $15F9.
 The dispatch clears ACC and sets the call bank from the target page.
 Changing one of the first two slots can separate two states that now
 share a handler.
+In [the typed field and the loaded block](trainer-waits.md), the same
+state selects $15F9 twice. Look at the saved word to predict whether
+its RET will reach $1114 or $2296.
 
 [select_workspace_action at $2400](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2400#machine-code)
 uses A0 instead. With ACC zero, the slot is $2400 plus the low byte of

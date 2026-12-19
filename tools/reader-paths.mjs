@@ -1,6 +1,7 @@
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
 import { blockAlgorithms, checkBlock } from "./block-algorithms.mjs";
+import { waitAlgorithms, checkWait } from "./wait-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -231,6 +232,7 @@ const algorithms = {
     ...linkAlgorithms,
     ...positionAlgorithms,
     ...blockAlgorithms,
+    ...waitAlgorithms,
     ...trainerPrinter,
     ...trainerKeys,
     ...declarationAlgorithms,
@@ -398,6 +400,7 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if (!p7 && linkAlgorithms[pc]) checkLink(steps, i, ram, check);
     if (!p7 && positionAlgorithms[pc]) checkPosition(steps, i, ram, check);
     if (!p7 && blockAlgorithms[pc]) checkBlock(steps, i, ram, check);
+    if (!p7 && waitAlgorithms[pc]) checkWait(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

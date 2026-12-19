@@ -47,7 +47,7 @@ $0E0C with $0E90. The number row also has its own zero after nine.
 Compare **pad-top** with **pad-same** for S27 and shifted S1.
 
 1. [Read the device](trainer/0c_console.asm#L10). IO at $0C06 and XCHG
-   put the reply into B1. [Key handling](trainer/0d_editor.asm#L376)
+   put the reply into B1. [Key handling](trainer/0d_editor.asm#L377)
    copies it to BF at $0F27. A zero here is S1.
 2. On normal entry pass BF unchanged to TABLE at $0E6C. Its page is
    $0E. The whole reply selects the offset, including the register bit.
@@ -56,7 +56,7 @@ Compare **pad-top** with **pad-same** for S27 and shifted S1.
    through $0F52. States zero and one test the pointer flag before
    storing text at $50. State three accepts typed input directly.
    State two takes a diagnostic path.
-4. With W2 set, [compare BF with RECALL](trainer/0d_editor.asm#L429).
+4. With W2 set, [compare BF with RECALL](trainer/0d_editor.asm#L432).
    Values 1 through 11 use the table at $0F70 with no bias. For 12 through
    17, [subtract twelve](trainer/10_translation.asm#L20) and use $100E.
    No ordinary switch selects the zero slot at $0F70. ENTER gives $21,

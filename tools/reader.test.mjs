@@ -752,3 +752,28 @@ test("drive readiness takes bit zero from the input latch", async () => {
   rows[5][1] = 0x1f5d;
   assert.throws(verify, assert.AssertionError);
 });
+
+test("the keyboard RET takes the newest word in the wrapping slot", async () => {
+  const { savedCall } = await import("./wait-algorithms.mjs");
+  const calls = Array.from({length: 16}, (_, k) => [
+    0x1100 + 2*k, 0x0f10, 1, 0, 0, k, (k + 1) & 15,
+  ]);
+  const steps = [...calls, [0x2294, 0x0f10, 1, 0, 0, 0, 1],
+    [0x15f9, 0x2296, 2, 0, 0, 1, 0], [0x2296, 0x1110, 2, 0, 0, 0, 15]];
+  assert.equal(savedCall(steps, 17), 0x2294);
+  assert.equal(savedCall(steps, 18), 0x111e);
+  steps.push([0x15f9, 0x1114, 2, 0, 0, 1, 0]);
+  assert.throws(() => savedCall(steps, 19), /No saved return/);
+});
+
+test("unequal editor pages use low carry and equal pages use full borrow", async () => {
+  const {beforeCursor} = await import("./wait-algorithms.mjs");
+  for (let high = 0; high < 256; high++)
+    for (let low = 0; low < 256; low++) {
+      const cursor = 0x0de8;
+      const expected = high === 13 ? low < 232 : (high % 16) <= 13;
+      assert.equal(beforeCursor(256 * high + low, cursor), expected);
+    }
+  assert.equal(beforeCursor(0x0fff, 0x0de8), false);
+  assert.equal(beforeCursor(0x1000, 0x0de8), true);
+});

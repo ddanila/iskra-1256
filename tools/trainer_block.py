@@ -2,7 +2,8 @@
 
 Each input comes from a fresh RECORD of a keyboard program. A cold read
 gets only the bytes of that block. It inherits no CPU or keyboard state.
-The checksum trial changes the last byte only.
+The checksum control changes the last byte only. A payload fault flips
+one bit of the copy before mounting it, leaving the sum untouched.
 """
 
 import argparse
@@ -32,11 +33,23 @@ SWITCHES = ("atBeginning", "protectedMedia")
 
 def settings(item):
     cfg = item["p12"]
+    if "flipBit" in cfg:
+        flip = cfg["flipBit"]
+        if (
+            "loadFrom" not in cfg
+            or cfg.get("badChecksum")
+            or not isinstance(flip, dict)
+            or set(flip) != {"offset", "bit"}
+            or any(type(v) is not int for v in flip.values())
+            or not 0 <= flip["offset"] < len(ADDRESSES)
+            or not 0 <= flip["bit"] < 8
+        ):
+            raise ValueError(f"{item['id']} invalid cassette payload bit")
     if (
         item["image"] != "trainer"
         or item.get("emptyTape")
         or item.get("disconnected")
-        or cfg.keys() - set(FIELDS + SWITCHES + ("loadFrom", "badChecksum"))
+        or cfg.keys() - set(FIELDS + SWITCHES + ("loadFrom", "badChecksum", "flipBit"))
         or any(
             type(cfg.get(k, 0)) is not int or not 0 <= cfg.get(k, 0) < 2**32
             for k in FIELDS
@@ -135,6 +148,12 @@ def input_block(item):
     if "loadFrom" not in cfg:
         return b""
     stored = record(cfg["loadFrom"])
+    if "flipBit" in cfg:
+        settings(item)
+        flip = cfg["flipBit"]
+        medium = bytearray(stored)
+        medium[flip["offset"]] ^= 1 << flip["bit"]
+        return bytes(medium)
     if cfg.get("badChecksum"):
         return stored[:-1] + bytes([(stored[-1] + 1) & 255])
     return stored
@@ -157,7 +176,7 @@ def validate(item, output, path):
     last_write = name in ending.CASES
     protected = cfg.get("protectedMedia")
     fault = cfg.get("badFrame")
-    checksum = cfg.get("badChecksum")
+    checksum = cfg.get("badChecksum") or "flipBit" in cfg
     error = cfg.get("lossAt") or cfg.get("disconnectAfter")
     if report["truncated"] or report["media"][:2] != [
         len(block),
@@ -251,9 +270,17 @@ def validate(item, output, path):
         if fault or checksum
         else b"!0022 END OF FILE"
     )
+    if name.startswith("p12-wait-"):
+        # These replays also provoke a separate keyboard error before or
+        # after TAPE. Check the transfer on its own and check the complete
+        # terminal suffix independently in reading_cases.validate.
+        _, banner, response = output.rpartition(b"!0020 TAPE")
+        if not banner or response.count(message) != 1:
+            raise ValueError(f"{name} missing transfer report")
+        output = response[:response.index(message) + len(message)]
     if message not in output or output.count(b"ERROR") != errors:
         raise ValueError(f"{name} wrong terminal message")
-    if checksum and b"A=12.0000" not in output:
+    if name == "p12-checksum" and b"A=12.0000" not in output:
         raise ValueError(f"{name} DISPLAY did not run the program after 0145")
     return {
         "bytes": len(block),

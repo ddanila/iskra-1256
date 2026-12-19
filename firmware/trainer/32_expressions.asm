@@ -272,8 +272,8 @@ check_operand_space:
     BW1 check_operand_space   ; 3315 УП1
     RET                       ; 3317 ВВ
 
-; Contract · Write pointer three, high byte first, through four as the address of a new value. The next call appends the $FF marker and the remaining field through three. This replaces the original scope link in a scalar declaration.
 ; For a translated $83 array, this binds tag+2 to the first element.
+; Contract · Write pointer three, high byte first, through four as the address of a new value. The next call appends the $FF marker and the remaining field through three. This replaces the original scope link in a scalar declaration.
 bind_unassigned_slot:
     ADDI (3 << 4) | 4         ; 3318 +С
     CALL store_pair_indirect  ; 331A ПВ
@@ -373,8 +373,8 @@ emit_doubled_marker:
 .done:
     RET                       ; 3384 ВВ
 
-; Contract · Preserve A5 in BE while choosing the numeric mode path.
-load_a5_into_be:
+; Contract · ACC zero. Save the operation from A5 in BE. Unless the low digit of numeric_mode is at least two, print the name through $2100 and a subscript for an indexed scalar. The delimiter is emitted in either mode. A5 = $25 selects the ALGOL assignment token $DD, otherwise emit $3D. A0, A1, A7 and B0 are scratch. The next field scan replaces BE with the interpreter state.
+print_field_prompt:
     ADD A5                    ; 3385 +А
     ST BE                     ; 3386 ↑В
     ADD [numeric_mode]        ; 3387 +Я
@@ -386,7 +386,7 @@ load_a5_into_be:
     ADD [control_flags]       ; 3392 +Я
     ANDI low_nibble_mask      ; 3394 ∧
     BW1 .check_percent        ; 3396 УП1
-    ADDI $7E                  ; 3398 +С
+    ADDI items_left_high      ; 3398 +С
     CALL test_pair_zero       ; 339A ПВ
     BNW1 .check_percent       ; 339C УП0
     ST B0                     ; 339E ↑В
@@ -1032,7 +1032,7 @@ dispatch_class_eight:
     .byte lo(fetch_pointer_four_low) ; 3619 dispatch offset
     .byte lo(save_block_context) ; 361A dispatch offset
     .byte lo(set_expression_flag_a) ; 361B dispatch offset
-    .byte lo(reload_be_and_dispatch) ; 361C dispatch offset
+    .byte lo(read_inline_field) ; 361C dispatch offset
     .byte lo(read_comment_end) ; 361D dispatch offset from $360D
     .byte lo(advance_pointer_two_by_three) ; 361E selector fifteen · revisit-two
 
@@ -1167,8 +1167,8 @@ set_expression_flag_a:
     JMP route_operand_mode    ; 36BB БП
 
 ; Dispatch $360D index $0D
-reload_be_and_dispatch:
-    CALL fetch_interpreter_state ; 36BD ПВ
+read_inline_field:
+    CALL scan_stored_field_across_banks ; 36BD ПВ
     JMP route_operand_mode    ; 36BF БП
 
 ; $8E followed by the two-byte end address, then the comment body.
@@ -2010,8 +2010,8 @@ check_closing_marker:
     .byte lo(pop_pair_with_6c) ; 39D4 dispatch offset
     .byte lo(add_low_digit_with_33) ; 39D5 dispatch offset
     .byte lo(check_previous_expression_bound) ; 39D6 dispatch offset from $39D1
-    .byte lo(begin_load_a5_into_be) ; 39D7 dispatch offset
-    .byte lo(begin_load_a5_into_be) ; 39D8 dispatch offset
+    .byte lo(read_named_fields) ; 39D7 READ
+    .byte lo(read_named_fields) ; 39D8 ВВОД
     .byte lo(start_formatted_output) ; 39D9 dispatch offset
     .byte lo(select_output_source) ; 39DA dispatch offset
     .byte lo(route_expression_selection) ; 39DB dispatch offset
@@ -2162,9 +2162,9 @@ route_pointer_retreat:
 ; with the upper value stored in the following record. In repeat-common
 ; the first difference is two and the second is 3 − 2. A positive
 ; result reaches $3A89. See also common-row for a negative first result.
-; Contract · Restore pointer seven, read the first bound and check the sign of the difference at $34C4. Save the adjusted index, then check the next bound. Negative or zero at $3A82–87 restores B2. A positive difference reports 0105 and copies the cleared value. Resume at $3A48.
 ; At entry the index is in descending pairs from $07 with header $22.
 ; Pointer seven may still address the index variable until $3A71.
+; Contract · Restore pointer seven, read the first bound and check the sign of the difference at $34C4. Save the adjusted index, then check the next bound. Negative or zero at $3A82–87 restores B2. A positive difference reports 0105 and copies the cleared value. Resume at $3A48.
 check_subscript_bounds:
     ST [control_flags]        ; 3A6F ↑Я
     CALL pop_pointer_seven    ; 3A71 ПВ
@@ -2343,7 +2343,7 @@ compare_array_extent:
     CALL bind_unassigned_slot ; 3B2B ПВ
 
 .repeat:
-    CALL decrement_pointer_with_7f ; 3B2D ПВ
+    CALL decrement_item_count ; 3B2D ПВ
     ADDI $7E                  ; 3B2F +С
     CALL test_pair_zero       ; 3B31 ПВ
     BW1 .copy_back            ; 3B33 УП1

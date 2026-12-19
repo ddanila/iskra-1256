@@ -62,7 +62,7 @@ def guide_capacity(name, rows, mark):
             stop(
                 0x2294,
                 "Wait for a key",
-                "The lower bank polls for the next contact. The RET at $2296 has no recorded visit.",
+                "The lower bank polls for the next contact. Compare the return through $2296 after a damaged block in p12-wait-reject.",
                 dest=0x0F10,
             )
 

@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { decode, describe, expandRows, hex, replay, segment } from "./reader.mjs";
 import { checkBlockTables } from "./block-algorithms.mjs";
+import { checkWaitTables } from "./wait-algorithms.mjs";
 import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
 import { checkEditorTables } from "./editor-algorithms.mjs";
 
@@ -340,6 +341,7 @@ function build(image) {
   if (image === "trainer") {
     checkLinkTables(rom);
     checkBlockTables(rom);
+    checkWaitTables(rom, audit);
     checkPositionTables(rom);
   }
   requireThat(

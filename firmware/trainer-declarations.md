@@ -79,7 +79,7 @@ $10 base from the selector and reads slot seven at $39C0. This enters
 | 152,128 | Enter $3C73 with two slots and two copies left. |
 | 152,179 | Start the four bytes `30 00 00 00` at $0102. |
 | 152,233 | Decrement $48 to one. The second subtraction does not borrow. |
-| 152,237 | [Advance one record](trainer/3d_translator.asm#L726) and reduce the slot count to one. |
+| 152,237 | [Advance one record](trainer/3d_translator.asm#L731) and reduce the slot count to one. |
 | 152,271 | Enter $3C73 again with pointer seven at $0106. |
 | 152,379 | Zero minus one borrows. Discard one stack byte and compare priorities again. |
 

@@ -30,10 +30,11 @@ END
    $00DD now contains `10 00 00 06`. A poll at $0F10 waits for a key.
 3. Pressing DISPLAY again supplies $0F. The path through $100C and
    $10E2 sets console mode three. Interpreter state **two** at
-   [$15F2](trainer/10_translation.asm#L1474) selects $15FD. That
+   [$15F2](trainer/10_translation.asm#L1475) selects $15FD. That
    dispatch reads $0A from $15FF and goes directly to $290A. Pointer
    two still designates the next execution byte. The saved return
-   address $2296 plays no part in this continuation.
+   address $2296 plays no part in this continuation. Compare [the
+   same stack after TAPE changes the state](trainer-waits.md#how-tape-reaches-2296).
 4. `A:=I` reads $00DD through $00E0, then writes $00E1 through
    $00E4. The display says `A=100000E+01`. This establishes that a
    later statement can use the bytes written during the error.
@@ -66,7 +67,7 @@ has already cleared $3D. There is no second conversion on this route.
 
 ### Why the header comes last
 
-[load_packed_field](trainer/3d_translator.asm#L408) reads from a
+[load_packed_field](trainer/3d_translator.asm#L413) reads from a
 storage record in ascending order into one of two groups in descending
 order. ACC supplies the final offset of the group, either $07 or $0F.
 The number of useful digits comes from $5B. The program can request

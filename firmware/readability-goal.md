@@ -38,8 +38,9 @@ table reads. A table read can improve byte coverage without proving code.
    to check which errors resume through the execution cursor and which
    return on the hardware stack. Use [the moved block](trainer-links.md)
    and [the last displayed name](trainer-cursors.md) as controls.
-   Compare the return from a typed field with the waits after an
-   allocation failure. Explain which callers can resume at $2296.
+   Compare the [ordinary field return](trainer-waits.md#interrupt-a-number)
+   with the [return through $2296](trainer-waits.md#how-tape-reaches-2296).
+   Preserve the distinction between an intact medium and a payload fault.
 4. Check the remaining [scale limits](trainer-scales.md) and unobserved
    table slots. Keep the [ENTIER example](alternate-paths.md) as a check
    on all 255 products through the separate mode-zero path. Follow

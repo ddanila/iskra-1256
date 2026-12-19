@@ -46,29 +46,33 @@ route_translation_precedence:
     DISPATCH $39              ; 3D28 ПК
     .byte lo(compare_operator_precedence) ; 3D2A dispatch offset
 
-begin_load_a5_into_be:
-    CALL load_a5_into_be      ; 3D2B ПВ
-    CALL test_pair_zero_with_7e ; 3D2D ПВ
+; $39D7 selects FORTRAN READ with A5 = $24. $39D8 selects ALGOL ВВОД
+; with A5 = $25. See wait-f-trace and wait-trace. Neither entry pops a PC.
+; Contract · ACC and page zero. Print the prompt, reduce the item count, select state three and save console_mode. Each field crosses to П10 for conversion and returns at $3D39 for storage through pointer seven. The scanner uses BE, BF and the digit group. More items advance the numeric address and reduce the count. Otherwise restore console_mode and join the output exit. A new EDIT, TRAN, RUN or D-RUN can abandon the scan.
+read_named_fields:
+    CALL print_field_prompt   ; 3D2B ПВ
+    CALL reserve_first_item   ; 3D2D ПВ
     ADDK 3                    ; 3D2F +К
     ST [interpreter_state]    ; 3D30 ↑Я
     ADD [console_mode]        ; 3D32 +Я
     ST [saved_console_mode]   ; 3D34 ↑Я
 
-.load_interpreter_state:
+.read_next_field:
     BANK                      ; 3D36 УСП
     CALL read_typed_field     ; 3D37 ПВ
     CALL store_typed_value    ; 3D39 ПВ
     ADDI items_left_high      ; 3D3B +С
     CALL test_pair_zero       ; 3D3D ПВ
-    BW1 .check_mode           ; 3D3F УП1
+    BW1 .restore_console_mode ; 3D3F УП1
     CALL advance_array_item   ; 3D41 ПВ
-    JMP .load_interpreter_state ; 3D43 БП
+    JMP .read_next_field      ; 3D43 БП
 
-.check_mode:
+.restore_console_mode:
     ADD [saved_console_mode]  ; 3D45 +Я
     ST [console_mode]         ; 3D47 ↑Я
 
-repeat_st_runtime_mode:
+; Entry · With ACC zero clear runtime_mode and put the interpreter back into state two. Both formatted and named output can enter here without restoring console_mode. XOR sets W1 for execution code $96. Fetch another selector in that case, otherwise resume the precedence comparison.
+resume_after_field_io:
     ST [runtime_mode]         ; 3D49 ↑Я
     ADDK 2                    ; 3D4B +К
     ST [interpreter_state]    ; 3D4C ↑Я
@@ -83,8 +87,9 @@ start_formatted_output:
     SUBK 1                    ; 3D5A −К
     BW2 finish_format_control ; 3D5B УП2
 
-begin_test_pair_zero_with_7e:
-    CALL test_pair_zero_with_7e ; 3D5D ПВ
+; Entry · A named output has already printed its prefix at $3D8C. Formatted output also reserves the first element here. Literal output at $3D8A enters after this call.
+write_record_fields:
+    CALL reserve_first_item   ; 3D5D ПВ
 
 ; Contract · Load and print through pointer seven. When $7E:$7F is nonzero, separate fields, advance the pointer, decrement the count and repeat. A zero count exits through $3D72.
 write_next_element:
@@ -105,13 +110,13 @@ write_current_field:
 .use_code:
     ADD [execution_code]      ; 3D72 +Я
     XORI $A1                  ; 3D74 ДС
-    BNW1 repeat_st_runtime_mode ; 3D76 УП0
+    BNW1 resume_after_field_io ; 3D76 УП0
     ADDK 1                    ; 3D78 +К
     ST [expression_flag_b]    ; 3D79 ↑Я
 
 finish_format_control:
     CALL compare_runtime_mode_with_2 ; 3D7B ПВ
-    JMP repeat_st_runtime_mode ; 3D7D БП
+    JMP resume_after_field_io ; 3D7D БП
 
 ; Dispatch $39D1 index $07
 ; Contract · Select output state four. A nonzero $3A routes through the named field. With $3A zero, emit a space and clear the remaining count for an immediate value.
@@ -119,14 +124,14 @@ select_output_source:
     CALL save_mode_and_set_state_four ; 3D7F ПВ
     ADD [named_field]         ; 3D81 +Я
     SUBK 1                    ; 3D83 −К
-    BW2 .load_a5_into_be      ; 3D84 УП2
+    BW2 .print_field_prompt   ; 3D84 УП2
     ADDI $20                  ; 3D86 +С
     CALL space_before_literal ; 3D88 ПВ
     JMP write_current_field   ; 3D8A БП
 
-.load_a5_into_be:
-    CALL load_a5_into_be      ; 3D8C ПВ
-    JMP begin_test_pair_zero_with_7e ; 3D8E БП
+.print_field_prompt:
+    CALL print_field_prompt   ; 3D8C ПВ
+    JMP write_record_fields   ; 3D8E БП
 
 route_pair_and_control:
     DISPATCH $37              ; 3D90 ПК
@@ -724,7 +729,7 @@ append_forward_address_tag:
 ; Contract · Advance pointer seven by one numeric record, decrement $7E:$7F and return. $3C81 uses the repeat count, independently of $7E:$7F. At precision six the stride is four even in COMMON, where a later indexed access uses seven.
 advance_array_item:
     CALL advance_numeric_record ; 3FC0 ПВ
-    CALL decrement_pointer_with_7f ; 3FC2 ПВ
+    CALL decrement_item_count ; 3FC2 ПВ
     RET                       ; 3FC4 ВВ
 
 ; Contract · At RUN copy fourteen to three. While the pointer comparison at $2082 puts three below nine, append an unassigned value. For six digits skip three more bytes. A numeric slot therefore occupies seven bytes at either precision. Return zero at $3FCF with three at the end in the COMMON examples.
@@ -775,19 +780,22 @@ save_mode_and_set_state_four:
     ST [interpreter_state]    ; 3FEE ↑Я
     RET                       ; 3FF0 ВВ
 
-test_pair_zero_with_7e:
-    ADDI $7E                  ; 3FF1 +С
+; Contract · ACC and page zero. Test the low twelve bits at items_left_high and items_left_low. If zero keep the pair for a single field. Otherwise spend one item now so the count after the field measures the remaining transfers. A0 and the flags are scratch.
+reserve_first_item:
+    ADDI items_left_high                  ; 3FF1 +С
     CALL test_pair_zero       ; 3FF3 ПВ
-    BW1 finish_decrement_pointer_with_7f ; 3FF5 УП1
+    BW1 return_from_item_count ; 3FF5 УП1
 
-decrement_pointer_with_7f:
-    ADDI $7F                  ; 3FF7 +С
+; Contract · Direct entry from $3B2D or $3FC2 skips the zero test. Decrement the pair with borrow into its high byte and return through the original caller.
+decrement_item_count:
+    ADDI items_left_low       ; 3FF7 +С
     CALL decrement_pointer    ; 3FF9 ПВ
 
-finish_decrement_pointer_with_7f:
+return_from_item_count:
     RET                       ; 3FFB ВВ
 
-fetch_interpreter_state:
+; Contract · $36BD enters with ACC zero. Select П10 to read a field from the stored program. The scanner copies $31 to BE. With state two it advances pointer two instead of waiting for a key. Return through $3FFF to $36BF.
+scan_stored_field_across_banks:
     BANK                      ; 3FFC УСП
     CALL read_typed_field     ; 3FFD ПВ
     RET                       ; 3FFF ВВ

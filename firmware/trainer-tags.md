@@ -63,7 +63,7 @@ The program never requested a reference to that address. Here is how the
 firmware constructs it.
 
 [Save the cursors](trainer/23_workspace.asm#L405) copies pointer nine
-to eleven, then pointer two to ten. [The copy routine](trainer/20_pointers.asm#L247)
+to eleven, then pointer two to ten. [The copy routine](trainer/20_pointers.asm#L249)
 stores the high byte first. In **letter-s** and **letter-l** the resulting
 words are $0505 and $012C.
 
@@ -104,7 +104,7 @@ eventually reaches the keyboard.
 
 ## Which zero did the firmware read?
 
-In **letter-i**, [the packed reader](trainer/3d_translator.asm#L417)
+In **letter-i**, [the packed reader](trainer/3d_translator.asm#L422)
 starts at $0FFF. The first pair is an installed byte containing zero.
 At $3E9A the next pair comes from $1000. The carry into the page was
 real. This second zero comes from an **absent** byte. The input field
@@ -120,7 +120,7 @@ the $29. Only the point example takes the following route to STOP.
    Pointer zero, the descending stack, and pointer three are both zero.
    The low digit of $21 at $44 asks for one frame.
 2. The attempted stores of 00 00 21 go to $FFFF, $FFFE, $FFFD in that
-   order. Each [retreat](trainer/20_pointers.asm#L458) changes the
+   order. Each [retreat](trainer/20_pointers.asm#L460) changes the
    pointer. No target byte is installed. Memory contains no saved frame.
 3. At $376F copy pointer six to two. The cursor is back at $0501.
    The period $2E now selects [action fourteen](trainer/32_expressions.asm#L856)
@@ -142,7 +142,7 @@ leaves the message unchanged. Here are the values that determine it.
   byte of pointer three. The pointer is $015B. The byte $5B looks like a
   left bracket, so class five receives digit B.
 * [The check at $35CC](trainer/32_expressions.asm#L959) uses BA.low = 3.
-  This enables [the argument comparison](trainer/3d_translator.asm#L702).
+  This enables [the argument comparison](trainer/3d_translator.asm#L707).
   [Zero minus two](trainer/28_execution.asm#L537) gives $FE. Subtract
   one more to test whether the low digit was nonzero. E needs no borrow,
   so W1 is set. Both returns preserve it.

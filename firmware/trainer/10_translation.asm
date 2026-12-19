@@ -251,12 +251,11 @@ check_tape_command_during_input:
 ; Focus · Translator cursor · Follow BE through the offset adjustment.
 .org $1100
 
-; observed · State three polls the keyboard. Otherwise read via pointer two across banks, preserving A7.
-; Contract · BE equal to three selects a keyboard poll. The alternate path uses A7 and the pointer reader.
+; Contract · Enter П10 with ACC zero and the saved state in BE. State three clears console_mode and polls for BF, also copying the accepted code to key_code. Other states use pointer two on page zero, holding A7 in B0 across the read, then increment the pointer with carry. A0 and flags are scratch. Both routes return with ACC zero.
 fetch_translation_character:
     ADD BE                    ; 1100 +В
     XORI $03                  ; 1101 ДС
-    BW1 .poll_source          ; 1103 УП1
+    BW1 .poll_for_field       ; 1103 УП1
     ADD A7                    ; 1105 +А
     ST B0                     ; 1106 ↑В
     BANK                      ; 1107 УСП
@@ -267,10 +266,12 @@ fetch_translation_character:
     CALL advance_pointer_two  ; 110D ПВ
     RET                       ; 110F ВВ
 
-.poll_source:
+.poll_for_field:
     ST [console_mode]         ; 1110 ↑Я
-; State three waits here throughout input-a-record-next. The
-; field reader sees 1, 2 and space. RECORD does not end the call.
+; On the second request in wait-trace the pending $1114 survives TRACE.
+; In wait-restart, RUN leaves it pending until $222E reuses the slot.
+; $15F9 returns here. This second RET resumes the caller of $1100,
+; e.g. $1173 for the first digit, $11CF for another or $1144 for Boolean.
     CALL keyboard_poll        ; 1112 ПВ
     RET                       ; 1114 ВВ
 
@@ -1479,7 +1480,7 @@ dispatch_interpreter_state:
     .byte lo(return_from_keyboard_request) ; 15F7 dispatch offset
     .byte $26                 ; 15F8 unclassified
 
-; Contract · In state three return to the saved caller on the hardware stack. Do not infer this destination from a key alone. The DISPLAY in return-inferred reaches $15FD in state two.
+; Contract · State three selects a hardware RET. Pop the bank and PC without a RAM write. A field call at $1112 resumes at $1114. A TAPE load can set state three while $2295 is on top, giving $2296 on return. In p12-wait-cold the second RET then selects $25A5. State two instead sends DISPLAY to $15FD.
 return_from_keyboard_request:
     RET                       ; 15F9 ВВ
 
@@ -1487,7 +1488,7 @@ return_from_keyboard_request:
 ; Contract · State zero or one enters with ACC zero. Use $15FC to resume the stored-input test at $25A5.
 resume_source_input:
     DISPATCH $25              ; 15FA ПК
-    .byte lo(select_stored_input) ; 15FC dispatch offset
+    .byte lo(select_source_or_keyboard) ; 15FC dispatch offset
 
 ; Dispatch $15F2 index $02
 ; Contract · State two enters with ACC zero. Read $0A from $15FF and fetch the next byte through pointer two. The execution cursor survived the wait for DISPLAY.

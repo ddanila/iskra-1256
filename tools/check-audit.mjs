@@ -21,13 +21,19 @@ for (const [image, sessions] of Object.entries(runs)) {
     cpu._initialize();
     let input = Buffer.alloc(0);
     if (run.p12) {
-      const { loadFrom, badChecksum, bytePolls, rewindPolls, badFrame, lossAt,
+      const { loadFrom, badChecksum, flipBit, bytePolls, rewindPolls, badFrame, lossAt,
         disconnectAfter, atBeginning, protectedMedia } = run.p12;
       if (loadFrom) {
         // Use the previous browser's actual RECORD in a fresh instance.
         // The negative control must leave that recording untouched.
         input = Buffer.from(recorded.get(loadFrom));
         if (badChecksum) input[input.length - 1]++;
+        if (flipBit) {
+          assert.ok(!badChecksum && Number.isInteger(flipBit.bit) && flipBit.bit >= 0 &&
+            flipBit.bit < 8 && Number.isInteger(flipBit.offset) && flipBit.offset >= 0 &&
+            flipBit.offset < input.length - 1, run.id);
+          input[flipBit.offset] ^= 1 << flipBit.bit;
+        }
       }
       assert.equal(cpu.mount_p12(input.length, bytePolls, rewindPolls, badFrame,
         lossAt, disconnectAfter, atBeginning, protectedMedia), 0);
