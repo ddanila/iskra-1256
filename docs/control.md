@@ -87,8 +87,9 @@ ready flag freezes a pending request. D15 delays remain unresolved.
 `make p6-mux-diff` checks the shared D1–D8 physical levels. AP
 inverts the selected pins. The page register samples the low six
 pins directly. M3 uses the live selector while the sequencer holds
-its selection through commit. Testing select 6 leaves group B
-execution disabled.
+its selection through commit. The startup trial enables
+select 6 for group B and supplies the upper levels through `PIN13`.
+They default to unknown.
 
 - П5 3.093.358 sheet 2 D30.2 combines active-low outputs 4 and 5.
   X10:11 reaches X8:12. Reading this as group Я at П4 D13.2 enables
@@ -114,7 +115,11 @@ to X9:24 and X7:30 to X9:29. These are physical pins 5 and 6.
 П5 D1 output 1 instead runs to П3 D2 via X10:41 and X6:44.
 Consequently 21 does not select period III. The F8 projection treats
 П5 D2 outputs 7 and 15 as indirect accesses without a second AP
-increment. This leaves their data effects unresolved.
+increment. With [startup writeback](startup.md#independent-verilog-checks)
+enabled, the first answer waits in RIO until II.t1 loads AO. The
+second exchange uses the RSO page at II.t3. Only a final read can
+reach the accumulator. Unknown pointer bits block the exchange.
+Strict mode still stops before relying on these effects.
 
 
 ## Diagnostic boundaries
@@ -224,6 +229,11 @@ default. The trial samples the ALU at f0 and clocks the accumulator
 and flags at the following fC. With AVDC inactive W1 defaults low.
 `ARITHMETIC_C4=1` instead samples the low carry pin for non-AVDC
 writes, including opcode 23. W2 uses the upper carry pin.
+
+In the separate startup trial, K1 (58–5F) retains AO, selects the
+updated accumulator before I.t3 and writes through П2. The idle
+accumulator load after the store preserves the arithmetic flags
+used by 2E. The 68–6F group leaves memory alone.
 
 The [integrated replays](boot-trials.md#integrated-group-k) give
 different observable results for the two presets. Measure D33.2,

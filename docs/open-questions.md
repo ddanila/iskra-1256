@@ -23,16 +23,16 @@ addresses come from `make boot-progress` at the revisions named in the
 | 11 | Net 234 | П3 | [Feedback trial](undocumented.md#cycle-latch) under assumed carry (see 79) | Timing decisions that depend on it | Trace on 3.093.356 |
 | 12 | Service timing | П3 D15 delays, call to answer | Uncalibrated | Edge counts, the one-minute window | Scope call, answer and clock together |
 | 13 | W0 preset polarity for group K | П4 D20, D6.4, D24, D33.2 | Plus or minus | RSO value at power 3F | Capture W0 across 58 and 6C. With the known-accumulator fixture, check 7E for 46 or 45 |
-| 14 | Indirect transfer at F8 | П5 D2 Q15, П6 mux, П2 address | Read short pointer then store through RSO and AO | Experimental power at 0003 | Capture address, access and data through B0 |
+| 14 | Indirect transfer at F8 | П5 D2 Q15, П6 mux, П2 address | [Clocked trial](startup.md#independent-verilog-checks) transfers RIO to AO at II.t1 and stores at II.t3 | Physical sequence at 0003 | Capture address, access and data through B0 |
 | 15 | Source of logical 8A | П1 word 045 lower lane under page zero, П2 read port | F8 at 0003 in writeback trial, unknown at immediate Reset | Three Reset tests | Trace every writer before 02C7 |
 | 16 | Other effects of page operation 31 | П4 D3 pin 10, П6 D16 | USP alone or additional data effects | Trial at 1E90 | Verify bus and destination strobes |
 | 17 | Conflicting instruction boundaries | Projected 0100 walk at 112A, 112B, 178C | Inferred lengths, speculative paths or overlapping code | Bank comparison | Check predecessor arcs against fetches |
 | 18 | Power entry C0 | П6 group B and source commands | Unverified data controls | X1:30 low at 4000 | Observe bus during first I.t2 |
 | 19 | A6 mirror in 2000–23FF | П7 v3 X1:22, D2 pins 3/4, D6 pin 20 | Reported hardware fault, [512 bytes absent](p7.md) | Original power 216A and Reset 23E3 | Obtain independent D6 contents and compare surviving bytes |
-| 20 | Idle accumulator load | П4 D26/D29 nets 144, 07 and П3 shift registers | Entry, conditional and post-store clock | Known data in RAM clear loop | Observe parallel load and ALU function at each edge |
-| 21 | K1 writeback | П5 D20.2, D32, П4 D14/D34 | Retain AO and write modified accumulator | Loop count at 0006 | Observe second write to 0008 and W2 |
-| 22 | Missing memory response | П3 D15, П2 MP and answer pins | Timeout with released high data, indefinite wait or other bias | FF00 down to 1F00 | Measure call and reply when expansion is absent |
-| 23 | B addressing | П6 D1–D8 pin 13, П5 group B | Four low bits and released upper inputs | 8D and CD at memory sizing | Confirm omitted inputs and direction |
+| 20 | Idle accumulator load | П4 D26/D29 nets 144, 07 and П3 shift registers | Trial clocks logic C at entry, conditional transfer and after stores and RSO loads | Known data in RAM clear loop | Observe parallel load and ALU function at each edge |
+| 21 | K1 writeback | П5 D20.2, D32, П4 D14/D34 | Trial retains AO and writes the result at I.t3 without changing W2 | Loop count at 0006 | Observe second write to 0008 and W2 |
+| 22 | Missing memory response | П3 D15, П2 MP and answer pins | Trial times out with released high data. Delay and bias unknown | FF00 down to 1F00 | Measure call and reply when expansion is absent |
+| 23 | B addressing | П6 D1–D8 pin 13, П5 group B | Select 6 trial assumes high upper inputs | 8D and CD at memory sizing | Confirm omitted inputs and direction |
 | 24 | E4 and 41 effects | П5 D2 and group B | Unknown data controls, possibly wrong path | 2A20 and 174C after suspect fetches | Recheck reachability with independent П7 read |
 | 25 | Surviving D6 half | П7 v3 D6 pin 20 | Reader A6 low favored by branch distances, physical level unconfirmed | Placement of all eight gaps | Check an independent read against both placements |
 | 26 | Front НУ and keyboard RESET | 007-30 S108 and processor initial setup | Separate controls, routing into the CPU unresolved | [Retention and readiness](museum.md) | Trace both lines and compare memory after each |

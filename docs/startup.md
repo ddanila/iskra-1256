@@ -22,20 +22,34 @@ upper-left colon and cursor. The museum boot criterion remains open.
 | 0795 | Call to 216A. The first suspect fetch is capture 1257 at edge 27544. |
 | 2A20 | E4 needs unverified bus controls. This stop is downstream of the suspect fetch. |
 
-Run `make startup-check` for the comparison and RAM trials. The HDL
-fetches the same ROM independently from zero. It computes its own
-branches, uses the generated mux wiring, П3 ALU and П1/П2 memory and
-checks the PC, opcode, accumulator and W2 at each capture plus address,
-direction and data for each transaction through the first PV. The
-1,106 transactions include 30 simulated timeouts. This compares
-instruction boundaries and logical memory effects. It cannot verify
-the physical clocks, absent-device timing or the shared assumptions.
+## Independent Verilog checks
 
-`build/candidate/startup.csv` includes separate Reset diagnostics for
-unknown RAM, four repeated byte patterns and eight pseudorandom seeds.
+`make startup-integrated-diff` starts the clocked machine at 0000 with
+unknown RAM. The RTL fetches its own ROM, clocks the accumulator and
+flags, branches on W2 and issues its own memory calls. The C trace
+in `build/startup-edges.txt` supplies expected observations only.
+The comparison covers each settled half-cycle and service step,
+including a full chip-by-chip RAM comparison on first entry to
+0008 and 02E2. At 02E2 stack slot 1 holds the operand address 001B.
+
+The trial uses X1:30 high, `WRITEBACK`, `LOCAL_BYTE`, `RELEASED_HIGH`
+and `EMPTY_EXPANSION`. It assumes high inputs on П6 pins 13–15,
+preset on plus, a plus read consumer, and no W1 carry qualification
+or flag writes on reads. These are the assumptions of `cosim/startup.c`.
+The physical strobes, pin levels and reply delays still need measurement.
+
+`make startup-integrated-matrix` repeats the run with immediate and
+delayed RAM answers for each power seed. Extra wait pulses must
+leave the CPU frozen. All seeds must give the same execution trace
+even when untouched RAM differs. The focused checks are
+`make writeback-diff indirect-diff group-b-diff timeout-diff`.
+
+`make startup-check` retains the separate instruction-level HDL
+comparison of captures and memory effects through the first PV.
+The C matrix in `build/candidate/startup.csv` also covers Reset.
 Addresses and data are logical bytes. Accumulator and RSO are raw levels
 with known masks. Flag values 0, 1 and 2 mean unknown, low and high.
-The power paths agree for all 13 seeds. Pressing Reset **at the stop**
+The power paths agree across seeds. Pressing Reset **at the stop**
 retains the cleared RAM. All three reads of 008A then yield known zero.
 The path reaches 23E3 via 1E91 and stops at 174C on 41. Immediate Reset
 with unknown RAM stops on W1 at 02CB. Concrete seeds take different
@@ -52,7 +66,7 @@ accesses leave the RSO drivers off. The remaining unresolved pulls
 therefore affect Reset too. The idle versus plus comparison in
 [earlier experiments](boot-trials.md) has been updated accordingly.
 
-The following interpretations remain exclusive to the new experiment.
+The following interpretations remain experimental.
 
 - П4 D26 and D29, including the initialization input on net 144 and
   the conditional term on net 07, suggest a parallel load of РгСМ.

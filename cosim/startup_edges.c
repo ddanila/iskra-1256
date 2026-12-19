@@ -85,14 +85,29 @@ int main(int argc,char **argv) {
   iskra_state *s=&m.state;
   fill(&s->ram,seed);
   unsigned stores=0,timeouts=0;
-  bool cleared=false;
+  bool cleared=false,capacity=false;
   for (unsigned edge=1;edge<=27000;edge++) {
     unsigned before=iskra_machine_observe(&m).address;
     if (iskra_machine_tick(&m)!=ISKRA_PROGRESS) return 1;
     trace(&m);
-    if (s->events & ISKRA_EV_TIMEOUT) timeouts++;
-    if ((s->events & ISKRA_EV_ANSWER) && s->memory.request.write && s->seq.rgm==0xf8)
-      stores++;
+    if (s->events & ISKRA_EV_TIMEOUT) {
+      assert(s->seq.rgm==(timeouts%2 ? 0xb9 : 0xf9));
+      assert(s->p2.rso.value==16*(timeouts/2) && s->address_latch.value==255);
+      timeouts++;
+    }
+    if ((s->events & ISKRA_EV_ANSWER) && s->memory.request.write) {
+      iskra_memory_request r=s->memory.request;
+      unsigned addr=2*r.address+r.upper;
+      assert((r.data.known & 255)==255);
+      if (s->seq.rgm==0xf8) {
+        assert(addr==255-stores && !(r.data.data & 255));
+        stores++;
+      }
+      if (s->seq.rgm==0x25 && addr==0x50) {
+        assert((r.data.data & 255)==0x10);
+        capacity=true;
+      }
+    }
     if (!(s->events & ISKRA_EV_CAPTURE)) continue;
     if (!cleared && before==8) {
       assert(stores==248);
@@ -100,7 +115,7 @@ int main(int argc,char **argv) {
       cleared=true;
     }
     if (before==0x2e2) {
-      assert(cleared && timeouts==30 && s->seq.sp==1 && s->seq.stack[1]==0x1b);
+      assert(cleared && capacity && timeouts==30 && s->seq.sp==1 && s->seq.stack[1]==0x1b);
       snapshot(&s->ram);
       return ferror(stdout);
     }
