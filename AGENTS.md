@@ -41,3 +41,9 @@ to the source, command or DAC view instead of copying counts of routines,
 tests, sessions, labels or coverage into prose. Check consistency in code.
 Adding a routine, test or replay should only need a documentation edit
 when it changes what a reader needs to know or do.
+
+## Working on main
+
+Work directly on `main` by default. Keep commits scoped to the task and
+preserve concurrent work. Use a separate branch only when the user asks
+or a specific, exceptional need requires isolation.
