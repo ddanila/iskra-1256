@@ -44,6 +44,13 @@ leave the CPU frozen. All seeds must give the same execution trace
 even when untouched RAM differs. The focused checks are
 `make writeback-diff indirect-diff group-b-diff timeout-diff`.
 
+`make raw-boot-diff` continues the same profile through the banked
+calls. It treats every A6-high byte of 2000–23FF as missing and stops
+before accepting the opcode at 216A. The mirrored byte never reaches
+the instruction register. The [guarded keyboard run](circuit-boot.md#integrated-verilog)
+starts again at power-on with different address biases and an explicit
+reconstruction map.
+
 `make startup-check` retains the separate instruction-level HDL
 comparison of captures and memory effects through the first PV.
 The C matrix in `build/candidate/startup.csv` also covers Reset.

@@ -46,6 +46,10 @@ The C and Verilog models agree through RAM clearing and sizing. Power
 then reaches a suspect mirrored П7 region at `216A`. An independent
 16 KiB reader file can be tested with `make boot P7=/path/to/read.bin`.
 
+Use `make raw-boot-diff` to check the stop before that fetch. With
+reconstructed П7, `make keyboard-integrated-diff` checks the
+[integrated Verilog boot and S2 response](docs/circuit-boot.md#integrated-verilog).
+
 Run `make p7-reconstruct` to export [sparse П7 images and test D6 placement](docs/p7.md).
 Use `make p7-audit-report` for the [reconstruction sensitivity audit](docs/p7-audit.md).
 

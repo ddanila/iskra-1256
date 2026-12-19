@@ -325,7 +325,7 @@ startup-check: startup netlist-check
 	vvp build/startup.vvp
 
 .PHONY: startup-integrated-diff startup-integrated-matrix
-build/startup-edges: cosim/startup_edges.c cosim/power.h $(MACHINE)
+build/startup-edges: cosim/startup_edges.c cosim/edge_trace.h cosim/power.h $(MACHINE)
 	mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
 
@@ -777,3 +777,37 @@ build/functional/firmware-digits: cosim/digit_conversions.c $(CORE)/functional.c
 .PHONY: firmware-digits
 firmware-digits: trainer functional build/functional/firmware-digits
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
+
+build/keyboard-edges: cosim/keyboard_edges.c cosim/edge_trace.h cosim/power.h $(MACHINE)
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+
+build/keyboard.vvp: cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv)
+	mkdir -p build
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -o $@ $^
+
+.PHONY: boot-integrated-diff keyboard-integrated-diff
+boot-integrated-diff keyboard-integrated-diff: functional build/keyboard-edges build/keyboard.vvp
+	cat build/functional/p7.bin build/functional/valid.bin | ./build/keyboard-edges 1 $(if $(filter keyboard-integrated-diff,$@),1,0) >build/$@.txt
+	vvp build/keyboard.vvp +seed=1 +trace=build/$@.txt $(if $(filter keyboard-integrated-diff,$@),+contact)
+
+test: raw-boot-diff keyboard-integrated-diff
+
+.PHONY: boot-integrated-matrix
+boot-integrated-matrix: functional build/keyboard-edges build/keyboard.vvp build/startup-edges
+	$(MAKE) $$(./build/startup-edges --seeds | sed 's/^/boot-seed-/')
+
+boot-seed-%: build/keyboard-edges build/keyboard.vvp
+	cat build/functional/p7.bin build/functional/valid.bin | ./build/keyboard-edges $* 1 >build/$@.txt
+	vvp build/keyboard.vvp +seed=$* +trace=build/$@.txt +contact +latency=3 +io_delay=2
+
+build/guarded-cases.vvp: cosim/guarded_cases.sv $(wildcard rtl/*.sv)
+	mkdir -p build
+	iverilog -g2012 -Wall -s guarded_cases -o $@ $^
+
+GUARDED_CASES = subtract-integrated-diff fields-integrated-diff peripheral-integrated-diff dispatch-integrated-diff
+.PHONY: $(GUARDED_CASES)
+$(GUARDED_CASES): build/guarded-cases.vvp
+	vvp $< +$(subst -integrated-diff,,$@)
+
+test: $(GUARDED_CASES)
