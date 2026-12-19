@@ -17,22 +17,22 @@ Keep cross-ROM comparisons and DAC synchronized throughout.
 
 ### Trainer baseline
 
-The [verified checkpoint](#verified-checkpoint) covers 849 trainer sessions.
-Addresses below are offsets in the combined image. Instruction coverage
+For the workload at [the verified checkpoint](#verified-checkpoint),
+addresses below are offsets in the combined image. Instruction coverage
 counts distinct retired starts divided by declared starts. Byte coverage
 counts each address once across instruction, operand and table reads.
 
 | Evidence | П10 ($0000–$1FFF) | П9 ($2000–$3FFF) | Combined |
 |---|---:|---:|---:|
-| Retired / declared instruction starts | 3,004 / 3,010 | 4,288 / 4,305 | 7,292 / 7,315 |
-| Instruction coverage | 99.80% | 99.61% | 99.69% |
-| Declared starts never executed | 6 | 17 | 23 |
-| Byte coverage | 95.59% | 96.98% | 96.29% |
-| Unclassified bytes | 235 | 183 | 418 |
+| Retired / declared instruction starts | 3,004 / 3,010 | 4,304 / 4,319 | 7,308 / 7,329 |
+| Instruction coverage | 99.80% | 99.65% | 99.71% |
+| Declared starts never executed | 6 | 15 | 21 |
+| Byte coverage | 95.72% | 97.51% | 96.61% |
+| Unclassified bytes | 225 | 153 | 378 |
 | Conditional sites never visited | 0 | 2 | 2 |
-| Visited decisions missing a distinct second successor | 20 | 32 | 52 |
-| Names flagged for review | 54 | 93 | 147 |
-| Handwritten routine contracts | 105 | 300 | 405 |
+| Visited decisions missing a distinct second successor | 20 | 28 | 48 |
+| Names flagged for review | 54 | 90 | 144 |
+| Handwritten routine contracts | 105 | 303 | 408 |
 
 ### What remains for the trainer
 
@@ -63,38 +63,42 @@ that a reader can predict the behavior.
 ## Progress across both images
 
 See [reading paths](reading-paths.md) for the checked examples and evidence
-limits. The current naming reports flag 296 П7 and 147 trainer labels.
-The reader covers 1,810 and 1,569 named code entries through their first
-transfer. Those summaries and the 297 and 405 handwritten contracts cover
-different scopes. Two П7 and 90 trainer entry notes describe
+limits. The [generated report](../tools/readability.py) distinguishes
+named entries through their first transfer from handwritten contracts.
+The latter describe the routine as a whole. Separate entry notes describe
 alternate entries outside the catalog routine records. Full routine semantics remain
 open where a caller, exit or data interpretation is unresolved.
 
 ## Verified checkpoint
 
-[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/354e968)
-and [the DAC explorer](https://github.com/ddanila/dac/commit/6cfff31)
-share the same source revision. The following counts are reproducible
+[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/056332e)
+and [the DAC explorer](https://github.com/ddanila/dac/commit/c786595)
+share the same source revision. At that revision, reproduce the tables
 with `make firmware-reader RESTORED=1`. Run `python3 -m tools.readability --check`
-to compare both tables with the generated reader and audit.
+to check the report against the generated reader and audit.
 
 | Evidence | П7 | Trainer |
 |---|---:|---:|
-| Declared instruction starts in source and stock listing | 8,828 | 7,315 |
-| Distinct instructions retired in the audit | 7,964 | 7,292 |
+| Declared instruction starts in source and stock listing | 8,828 | 7,329 |
+| Distinct instructions retired in the audit | 7,964 | 7,308 |
 | Retired starts still represented as raw bytes | 0 | 0 |
-| Conditional sites with recorded flag writers | 729 | 717 |
+| Conditional sites with recorded flag writers | 729 | 718 |
 | Conditional sites with no recorded visit | 67 | 2 |
-| Visited decisions missing a distinct second successor | 201 | 52 |
-| Entries with a recorded example through return | 820 | 860 |
-| Unclassified bytes | 790 | 418 |
+| Visited decisions missing a distinct second successor | 201 | 48 |
+| Entries with a recorded example through return | 820 | 861 |
+| Unclassified bytes | 790 | 378 |
 
-The 262 step recordings check 49,715,401 instructions. The larger audit has
-1,102 sessions. Its reach extends beyond those step recordings. See
-[interpreter decisions](decisions.md) for predictions on 14 busy sites.
+Step recordings cover a subset of the full audit. See
+[interpreter decisions](decisions.md) for checked predictions.
 The [cassette example](reading-paths.md#follow-a-cassette-field-in-both-directions)
 shows why the corpus matters. One additional regression exposed 44
 instructions that previously appeared as data.
+
+[Following a declaration](trainer-declarations.md) shows why the
+asterisk in a FORTRAN initializer can run the store more than once.
+All 32 listing lengths and 16
+character entries have reads. A [SWITCH comparison](trainer-transfers.md#how-a-jump-changes-the-next-listing)
+explains a changed listing after a jump into a loop.
 
 The [capacity comparisons](capacity.md) show which writes precede a
 collision. Twelve trainer programs add 12 instruction starts and six
@@ -132,7 +136,7 @@ stale question marks on executed instructions.
 
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–115](../docs/open-questions.md). The archive comparison and the
+See [questions 88–90 and 104–116](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions above.
@@ -183,7 +187,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/6cfff31/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/c786595/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 

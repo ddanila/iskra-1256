@@ -41,7 +41,7 @@ before it changes the program's result.
 
 ## From the first comma to four slots
 
-The grammar reader at $1BDD fetches [the comma path](trainer/1a_shared_tables.asm#L388).
+The grammar reader at $1BDD fetches [the comma path](trainer/1a_shared_tables.asm#L387).
 In `COMMON X(2,2)` the workspace action at
 [$2CA5](trainer/28_execution.asm#L1156) runs with selectors **0, 4, 1, 4, 2, 3**.
 Each selection uses the low-byte offset at $2CA9 + selector on page $2C.
@@ -127,6 +127,11 @@ and **common-last** the masked exponent at $33F0 is $30 or $3C.
 Subtracting the precision of six does not borrow. $33F4 supplies −1,
 so $34C6 reports $44, octal 0104. **common-vector** and
 **common-vector-unit** isolate the overlap with a single subscript.
+
+[Repeated initializers](trainer-declarations.md#a-header-lands-on-a-bound)
+show how the collision can involve only the last byte of a numeric
+record. The six-digit initializer loop and subsequent COMMON lookup
+use different strides.
 
 These runs establish the address collision. They leave the intended
 single-unit COMMON convention open. See [question 111](../docs/open-questions.md).

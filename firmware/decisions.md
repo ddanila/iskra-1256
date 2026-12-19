@@ -78,7 +78,7 @@ if low(RAM[$35]) = 0
 dispatch via ROM[$2475] into page $23
 ```
 
-The save path ran 69,061 times. The other 121,119 visits skipped the save.
+Inspect the two rows at $2466 in the reader to see both outcomes.
 A hypothetical value of 2 would skip the save too. A value of $10 would
 take it. These last two cases follow from the instruction semantics.
 
@@ -122,7 +122,7 @@ $2418 and 5 with $2428. It gives no destination witness for selector 4.
 ## Verification
 
 Run `make firmware-reader RESTORED=1`. The [decision checks](../tools/check-decisions.mjs)
-predict stores and successors from the incoming state across 262 recordings.
+predict stores and successors from the incoming state across the recorded steps.
 The script checks every recorded occurrence of each listed test site and
 requires all 14 sites to occur. Audit totals include sessions outside those
 recordings. A site with a single recorded successor can have other exits.

@@ -7,19 +7,13 @@ The older machine-code lab and trainer panel retain their original corpora.
 
 ## Observations
 
-| Image and sessions | Starts | Operands | Table reads | Distinct bytes | Unseen | Coverage |
-|---|---:|---:|---:|---:|---:|---:|
-| П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
-| П7 audit, 253 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
-| Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 849 | 7,292 | 4,428 | 4,058 | 15,776 | 608 | 96.29% |
-
-The 37 original trainer sessions are included in the 604. The search
-added 908 and 1,132 distinct bytes. DAC shows 909 and 1,134 changed
-roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use.
-The trainer has crossed the 95% byte exploration target. The П7 target
-of 90% remains open. Of the visited conditional sites, 201 and 52 still
-have a distinct second successor that the audit did not see.
+For the current totals run `python3 -m tools.readability --check`
+after [building the reader](#from-audit-events-to-the-instruction-reader).
+The [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
+distinguishes instruction, operand and table reads. Count the union
+to measure byte coverage. A change to a previously seen role can
+leave that total unchanged. Compare П7 $37C9 with trainer $0808 and
+$0950. Each gained a second use.
 
 A retirement proves that this emulator completed the instruction. We infer
 the second byte from the instruction width, wrapping within its 256-byte
@@ -225,7 +219,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 849 sessions demonstrate **62 of 63** entries. The native batch
+Only the PR token still lacks a complete lookup. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -278,7 +272,7 @@ here, so an exhausted valid trainer file remains untested.
 
 Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
 was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in all 391 complete lookups. Contact $63
+same P and R at $0A9C–0A9D in every complete lookup. Contact $63
 alone reaches that expansion from $2188. Contact $DF means shifted
 $5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
 contains $DF. Contact $20 maps to $5F on both planes.
@@ -411,11 +405,10 @@ No run supplies a PC, patches RAM or forces device replies.
 
 ## Source decisions
 
-The [boundary manifest](../firmware/audit-boundaries.json) checks 113 newly
-decoded starts in П7 and 308 in the trainer. The assembler verifies the
-remaining boundaries against the prior hashes. Both 16 KiB images and
-their validity masks must be unchanged. The sources still contain 790 and
-418 bytes marked unclassified. Unseen regions also contain plausible
+The [boundary manifest](../firmware/audit-boundaries.json) records newly
+decoded starts. The assembler verifies the remaining boundaries
+against the prior hashes. Both 16 KiB images and their validity masks
+must be unchanged. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -458,9 +451,10 @@ checkpoint, with 154 new instruction starts, 100 operand addresses and
 51 table slots. Of the starts, 52 previously appeared as raw bytes. The
 rest were static decodes. **power-within** calls $07AA, **pass-label**
 enters $1F6E and **short-argument** calls $33D3 before restarting RUN.
-Run `python3 -m tools.trainer_limits` to reproduce three excluded cases
+Run `python3 -m tools.trainer_limits` to reproduce excluded cases
 that hit the invalid decimal input guard. Run `make firmware-digits`
-for the separate register tests.
+for the separate register tests, including the repeated initializer
+count check across all incoming byte and flag combinations.
 
 The [storage comparisons](../firmware/trainer-storage.md) and device
 controls add another 32 trainer sessions, 18 retired starts, 16 operands
@@ -488,6 +482,11 @@ ten operand bytes. The last three instructions at $26F6–26FA replace
 an out-of-range upper bound with $0E00. The П7 recordings add no new
 instruction starts. They show how the closing quote can disappear
 and predict the 180 writes in **quote-limit**.
+
+The [declaration and listing comparisons](../firmware/trainer-declarations.md)
+trace an asterisk from П10 into the П9 copy loop. **repeat-below**
+reaches the decimal guard after 153,461 matching instructions. This
+bounded comparison stays outside the totals.
 
 ### Keyboard Reset after a run
 

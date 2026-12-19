@@ -110,9 +110,12 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 790 and 418. See
-[the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 390 additional sessions and the distinction between unclassified and unseen.
+See [the byte-level results](../docs/firmware-audit.md) for role
+overlaps and the distinction between unclassified and unseen.
+
+[Trace a declaration](trainer-declarations.md) through the decimal
+count reader, a repeated store and an indexed load. Compare the
+statement function return with the other body selectors.
 
 [Compare space checks](capacity.md) before and after a write. Follow a
 failed address push on the trainer and trace a П7 quoted string as the
@@ -172,7 +175,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 297 explicit contracts for П7 and 405 for the trainer. The review
+The review
 requires a contract for each routine record with five or more incoming
 sites. The assembly carries the text immediately before each label
 or explicit overlapping entry. The reader also checks the addresses

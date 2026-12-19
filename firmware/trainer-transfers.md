@@ -108,7 +108,7 @@ works. Each closing block reaches $2F79 with BB zero and passes the
 reference outwards. Defining L outside then binds the reference.
 Both programs skip the assignment of nine and print 2.
 
-[restore_jump_context](trainer/32_expressions.asm#L1277) rebuilds the
+[restore_jump_context](trainer/32_expressions.asm#L1281) rebuilds the
 runtime stack. The low nibble of $44 becomes A6. Each pass decrements
 A6, pushes the low and high bytes of pointer three, then pushes $21.
 **enter-two** starts with $44 = 2 and pointer three = $00F1. The
@@ -136,6 +136,54 @@ diagnostic.
   [diagnostic sequence](trainer/28_execution.asm#L2203) adds $10 to
   the $2A base, giving $3A or octal 0072. Moving L after the loop in
   **goto-after** clears that bit and allows the program to print 3.
+
+## How a jump changes the next listing
+
+In [the block restore recording](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=38ED#machine-code)
+choose **edit-cross**. This is **switch-escape** with EDIT and DISPLAY
+after STOP. **edit-cross-before** uses the same text without RUN.
+**edit-direct** removes `GO TO S[1]` and executes the FOR normally.
+Both executed programs print `A=2.00000`. Compare the next listing.
+
+| Program | Entry to L | Text after DO |
+|---|---|---|
+| edit-cross-before | No execution | BEGIN L:A… |
+| edit-direct | First iteration | BEGIN L:A… |
+| edit-cross | Through SWITCH | ARRAY :A… |
+
+A translated block starts with $8B and a word pointing to that very
+word. In **edit-direct**, the body starts at $00EA. On entry,
+[save_block_context](trainer/32_expressions.asm#L1097) writes the stack
+pointer $0FF3 at $012E, then replaces the link at $00EB with the new
+workspace end $0130. The words are big-endian.
+
+In **edit-cross** the extra jump shifts the corresponding addresses
+by eight. At RUN the bytes at $00F1–FE are
+`01 8B 00 F3 A2 20 E1 20 4C 87 11 00 F3 3A`. The jump skips the
+save. Here is what [restore_block_context](trainer/32_expressions.asm#L1704)
+and the following assignment do.
+
+1. L points at $00F3 through the pair at $00FC. Reading the word at
+   $00F3 still gives $00F3. This becomes pointer three. Reading backwards
+   from there gives $8B then $01. The stack pointer becomes $018B.
+   The low digit of $44 is one, so the stack receives a $21 frame.
+2. `A:=A+1` now uses part of the program as workspace. At steps
+   354,837 and 354,868 $388C appends A's address $0127 over the link.
+   $355E appends $10 over $A2. Saving one and its flags replaces
+   `20 E1 20 4C 87` with `10 00 00 00 10`. The label's final three
+   bytes `11 00 F3` survive.
+3. EDIT moves $00F5 to $0DD0. Instead of skipping $A2 as in the
+   controls, it treats $10 as the start of a two-byte reference.
+   Four pair reads consume `10 10 00 00 00 10 11 00`. At $0DD8 the
+   remaining $F3 becomes a token. The [length](trainer/0a_tables.asm#L217)
+   and [offset](trainer/0a_tables.asm#L299) select ARRAY.
+
+The [checks](../tools/transfer-algorithms.mjs) predict both saved words
+on entry and recover the stack from the two bytes preceding the link.
+The [listing guide](../tools/trainer_declarations.py) compares the eight
+overwritten bytes, including each old value. This accounts for this
+particular listing. A different program layout can change the bytes
+that the jump uses as a stack pointer.
 
 ## Formal names and comments
 
