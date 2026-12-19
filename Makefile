@@ -341,6 +341,8 @@ startup-integrated-matrix: rom-analysis build/startup-edges build/startup-integr
 	@set -e; seeds=$$(./build/startup-edges --seeds); for seed in $$seeds; do \
 	  trace=build/startup-seed-$$seed.txt; \
 	  ./build/startup-edges $$seed <build/candidate/rom.bin >$$trace; \
+	  awk 'NF>1' $$trace >build/startup-path-$$seed.txt; \
+	  cmp build/startup-path-0.txt build/startup-path-$$seed.txt; \
 	  for latency in 0 4; do \
 	    vvp build/startup-integrated.vvp +seed=$$seed +latency=$$latency +trace=$$trace; \
 	  done; \

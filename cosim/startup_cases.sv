@@ -94,10 +94,10 @@ module startup_cases #(parameter ALLOW=1);
     task indirect;
         begin
             // The first pointer has never been initialized.
-            rom[0]='hf8;
+            rom[0]='h3f; rom[1]='hf8;
             start(); expect_call(8,0,0);
             do step(); while (!dut.blocked);
-            if (calls!=1 || timeouts || !$isunknown(dut.pins_n)) $fatal(1,"unknown pointer");
+            if (calls!=1 || timeouts || dut.rso!==8'hff || !$isunknown(dut.pins_n[7:0])) $fatal(1,"unknown pointer");
             for (i=0;i<8;i++) begin
                 rom[0]='h23; rom[1]=2; rom[2]='h3f; // RSO page 02
                 rom[3]='h23; rom[4]='h40+i; rom[5]='hf0+i;
