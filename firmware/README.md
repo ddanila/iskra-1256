@@ -13,6 +13,8 @@ navigation. A page may serve several subsystems.
 See the [subsystem guide and review results](reading-guide.md) for entry points,
 RAM lifetimes, table formats and the FORTRAN array example.
 
+For future work, see the [firmware readability goal and review checklist](readability-goal.md).
+
 ## Provenance
 
 These are modern reverse-engineered works containing historical machine code.
