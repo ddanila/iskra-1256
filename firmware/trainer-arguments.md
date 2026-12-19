@@ -112,8 +112,9 @@ ten into four. Back in П10, $1F73 loads the saved count. The return
 at $1F76 re-enters П9 at $2F8C.
 
 The loop writes $A2 through pointer four at $00D4, advances the pointer,
-then decrements A3. This example writes one marker. The branch at $2F95
-would repeat for a nonzero remaining count. $3022 stores class seven at
+then decrements A3. This example writes one marker. In
+[long-formal](trainer-transfers.md) the six letters of TARGET cause six
+writes and five branches back at $2F95. $3022 stores class seven at
 $51. When GO TO uses the formal, BA is nonzero at $3565 and pointer six
 recovers the jump target. L adds one and M adds two to the initial one.
 

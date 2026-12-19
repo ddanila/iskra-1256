@@ -12,13 +12,13 @@ The older machine-code lab and trainer panel retain their original corpora.
 | П7 baseline, 108 | 7,495 | 3,343 | 2,417 | 13,255 | 3,129 | 80.90% |
 | П7 audit, 250 | 7,964 | 3,595 | 2,605 | 14,163 | 2,221 | 86.44% |
 | Trainer baseline, 604 | 6,718 | 4,056 | 3,870 | 14,644 | 1,740 | 89.38% |
-| Trainer audit, 787 | 7,246 | 4,391 | 4,040 | 15,675 | 709 | 95.67% |
+| Trainer audit, 837 | 7,280 | 4,418 | 4,058 | 15,754 | 630 | 96.15% |
 
 The 37 original trainer sessions are included in the 604. The search
-added 908 and 1,031 distinct bytes. DAC shows 909 and 1,033 changed
+added 908 and 1,110 distinct bytes. DAC shows 909 and 1,112 changed
 roles because П7 $37C9 and trainer $0808 and $0950 each gained a second use.
 The trainer has crossed the 95% byte exploration target. The П7 target
-of 90% remains open. Of the visited conditional sites, 201 and 73 still
+of 90% remains open. Of the visited conditional sites, 201 and 58 still
 have a distinct second successor that the audit did not see.
 
 A retirement proves that this emulator completed the instruction. We infer
@@ -225,7 +225,7 @@ reads each successive byte via $0A07 or $0B01. The editor also calls
 the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
 
-The 787 sessions demonstrate **62 of 63** entries. The native batch
+The 837 sessions demonstrate **62 of 63** entries. The native batch
 probe checks the retirement total for each session against the audit.
 It records the first session for each caller, the text ranges shared by
 entries and which of the verified extra sessions can be replayed in DAC.
@@ -278,7 +278,7 @@ here, so an exhausted valid trainer file remains untested.
 
 Token $DF needs the length at $0B94 and offset at $0BDE. Neither slot
 was read. The ` PROGRAM ` token $E0 starts at $0A9B and includes the
-same P and R at $0A9C–0A9D in all 363 complete lookups. Contact $63
+same P and R at $0A9C–0A9D in all 386 complete lookups. Contact $63
 alone reaches that expansion from $2188. Contact $DF means shifted
 $5F and produces ARRAY ($F3). Neither 107-contact keyboard plane
 contains $DF. Contact $20 maps to $5F on both planes.
@@ -415,7 +415,7 @@ The [boundary manifest](../firmware/audit-boundaries.json) checks 113 newly
 decoded starts in П7 and 308 in the trainer. The assembler verifies the
 remaining boundaries against the prior hashes. Both 16 KiB images and
 their validity masks must be unchanged. The sources still contain 790 and
-435 bytes marked unclassified. Unseen regions also contain plausible
+418 bytes marked unclassified. Unseen regions also contain plausible
 static instructions, tables and text.
 
 * At П7 $37C9 the branch at $37C8 owns the operand in
@@ -474,6 +474,13 @@ were previously raw data. The length and character tables have separate
 [checks](../tools/editor-algorithms.mjs) for masked selectors without
 a read. Those checks add no audit coverage. Four DELETE examples verify
 both the raw cursor sequence and the final text in the browser.
+
+The [label and procedure comparisons](../firmware/trainer-transfers.md)
+add 50 sessions. They reach 34 more declared instructions, 27 operands
+and 18 table slots. To inspect the two decks that repeat the link scan,
+run `python3 -m tools.computed_goto`. It checks matching circuit and
+reference events and three cycles of 87 instructions in each deck. No
+bounded run contributes to the totals above.
 
 ### Keyboard Reset after a run
 

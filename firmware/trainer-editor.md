@@ -123,7 +123,7 @@ pointer nine. The normal single-byte input increment must be skipped.
 | edit-if | $CE | $2852 → 1 | $2991 → ( |
 
 Compare the slash between I4 and F6.2 in **edit-format** with the leading
-slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L270)
+slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L232)
 but stops during entry with 4075 at the closing parenthesis.
 
 The [table checks](../tools/editor-algorithms.mjs) cover the mask, bias

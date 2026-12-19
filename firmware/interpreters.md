@@ -103,10 +103,18 @@ heads from five inputs. Compare **edit-format** and **format-slash**.
 The former restores a slash between two fields. The latter reads the
 same record code at $1E3A before rejecting a closing parenthesis.
 
+The [scope and signature checks](trainer-transfers.md) add 123 more
+heads from 26 inputs. Among all 1,431 trainer heads the 340 calls
+have 146 different destinations. Another 254 heads read an argument.
+Select $16FF in the reader to see a call with its second byte on the
+next page. The listing groups each witnessed operand with its head.
+The reader links the offset at $1700 to the caller, and the caller to
+$1B96. All three are backed by the same recording.
+
 ## Evidence and reproduction
 
 Run `make firmware-layouts RESTORED=1`. The grammar target produces
-97 independent recordings. The layout target checks addresses, source
+123 independent recordings. The layout target checks addresses, source
 mapping, all decoder routes and the array conversions. The circuit engine
 replays each contact stream and checks the session observations and final
 state. Intermediate step numbers come from the fast core. Historical and

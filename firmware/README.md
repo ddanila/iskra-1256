@@ -110,9 +110,13 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 790 and 435. See
+The subsequent audit reduces these counts to 790 and 418. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 325 additional sessions and the distinction between unclassified and unseen.
+the 375 additional sessions and the distinction between unclassified and unseen.
+
+[Trace a jump](trainer-transfers.md) through the grammar, name search,
+loop and block checks, and the final address transfer. Compare a
+six-letter LABEL parameter with a six-letter actual argument.
 
 [Follow a procedure call](trainer-arguments.md) through its parameter
 checks and return value. [Compare packed scales](trainer-scales.md)
@@ -164,7 +168,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 285 explicit contracts for П7 and 361 for the trainer. The review
+There are 285 explicit contracts for П7 and 366 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one
