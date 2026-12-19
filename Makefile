@@ -267,6 +267,24 @@ k-diff: netlist-check
 	iverilog -g2012 -Wall -s k_check -o build/group_k.vvp build/pins.sv rtl/control.sv rtl/datapath.sv rtl/alu.sv cosim/group_k.sv
 	vvp build/group_k.vvp
 
+.PHONY: k-integrated-diff
+build/k-trace: cosim/k_trace.c $(MACHINE)
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $^ -o $@
+
+k-integrated-diff: build/k-trace
+	@set -e; for preset in 1 2; do for c4 in 0 1; do \
+	  for pins in xxxxxx 000000 101010 1x01x0 111111; do \
+	    out=build/k-$$preset-$$c4-$$pins; echo $$out; \
+	    ./build/k-trace $$preset $$c4 $$pins > $$out.txt; \
+	    iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$$preset \
+	      -Pk_check_integrated.C4=$$c4 "-DK_PINS=6'b$$pins" \
+	      -o $$out.vvp rtl/*.sv cosim/k_check_integrated.sv; \
+	    vvp $$out.vvp +trace=$$out.txt; \
+	  done; done; done
+
+boot-progress: k-integrated-diff
+
 .PHONY: boot-trials
 boot-trials: rom-analysis netlist-check
 	$(CC) -Ibuild -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/boot_trials.c $(MACHINE) -o build/boot_trials
