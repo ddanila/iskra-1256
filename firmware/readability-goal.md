@@ -69,6 +69,13 @@ totals. Run `python3 -m tools.readability --check` to compare the report
 with the local audit and reader inputs. The audit includes sessions
 without a step recording.
 
+The [bounded recordings](trainer-tags.md#how-to-verify-the-boundary)
+are checked separately. Require a source instruction even if the only
+retirement is in a bounded trace. At $3501 that means retaining both
+the CALL operand and the PAGE entry. Count only completed sessions in
+the coverage percentages. Compare [the keyboard maps](keyboard.md)
+before attributing an unused offset to a physical switch.
+
 Use the [source decisions](../docs/firmware-audit.md#source-decisions)
 to distinguish observed execution from directed tests. For example,
 [following a declaration](trainer-declarations.md) shows why an asterisk in
@@ -92,7 +99,7 @@ limit and the branch that lets the name scan cross it.
 
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
-See [questions 88–90 and 104–124](../docs/open-questions.md). The archive comparison and the
+See [the open questions](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
 decisions in the report.
@@ -142,7 +149,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/9af8272/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/da4ffe4/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   a shared return, unobserved decisions and the cassette round trip.
 
