@@ -1,3 +1,4 @@
+import { checkLinkTables } from "./link-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
 import { checkCallTables } from "./call-algorithms.mjs";
 // Build the instruction reader only after semantic replay and byte audit.
@@ -196,6 +197,7 @@ function build(image) {
   if (image === "trainer") checkEditorTables(rom);
   if (image === "trainer") checkCallTables(rom);
   if (image === "trainer") checkDebugTables(rom);
+  if (image === "trainer") checkLinkTables(rom);
   requireThat(
     data.research === audit.revision &&
       data.mask === audit.mask &&

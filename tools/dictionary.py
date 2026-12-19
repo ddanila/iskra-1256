@@ -362,17 +362,17 @@ def report(discoveries, totals=None):
     if discoveries:
         missing = [k for k, v in entries.items() if not v["count"]]
         eof = entries[0xCF]
+        pr = entries[0xDF]
         if (
-            missing != [0xDF]
-            or entries[0xDF]["lengths"]
-            or entries[0xDF]["offsets"]
-            or entries[0xDF]["selections"]
+            missing
+            or "token-tail-pr" not in pr["replays"]
+            or 0x2188 not in pr["callers"]
             or eof["callers"] != {0x15B6: EOF_RUN["id"]}
             or eof["text"] != "END OF FILE"
-            or entries[0xDF]["text"] != "PR"
-            or entries[0xDF]["start"] != entries[0xE0]["start"] + 1
+            or pr["text"] != "PR"
+            or pr["start"] != entries[0xE0]["start"] + 1
         ):
-            raise ValueError(("trainer dictionary coverage changed", missing, eof))
+            raise ValueError(("trainer dictionary coverage changed", missing, eof, pr))
     rows = list(entries.values())
     for item in rows:
         item["shared"] = [

@@ -7,6 +7,7 @@ import { checkCapacity } from "./capacity-algorithms.mjs";
 import { checkCall } from "./call-algorithms.mjs";
 import { checkDeclaration } from "./declaration-algorithms.mjs";
 import { checkDebug } from "./debug-algorithms.mjs";
+import { checkLink } from "./link-algorithms.mjs";
 
 test("branch after store still sees the XOR result", () => {
   const rom = Uint8Array.from([32, 0, 192, 45, 7]);
@@ -512,4 +513,79 @@ test("an empty comment and one ending on the following page both keep the cursor
   verify();
   steps[2][1] = 0x36d4;
   assert.throws(verify, assert.AssertionError);
+});
+
+test("a word after the directory uses code for both length and address", () => {
+  const ram = new Uint8Array(256);
+  const length = [
+    [0xb6f, 0xb71, 0, 0xfe],
+    [0xb71, 0xb72, 4, 0xb3, 0xee, 0, 0, 0xbb3, 0xee],
+    [0xb72, 0xce9, 2, 0xee],
+  ];
+  checkLink(length, 0, ram, assert.ok);
+  length[1][7] = 0xbb1;
+  assert.throws(() => checkLink(length, 0, ram, assert.ok), assert.AssertionError);
+  ram[38] = 0xfe;
+  const offset = [
+    [0xbb2, 0xbb4, 0, 0], [], [, 0xbb7], [],
+    [0xbb8, 1, 41, 255, 0, 1], [], [],
+    [0xbbb, 0xbbc, 4, 0xfd, 1, 0, 0, 0xbfd, 1],
+    [0xbbc, 0xcec, 2, 1],
+  ];
+  checkLink(offset, 0, ram, assert.ok);
+  offset[4][5] = 0;
+  assert.throws(() => checkLink(offset, 0, ram, assert.ok), assert.AssertionError);
+});
+
+test("integer conversion in a sum depends on both operand types", () => {
+  const ram = new Uint8Array(256);
+  ram[91] = 12;
+  ram[34] = 3;
+  const steps = [
+    [0x33da, 0x33dc, 0, 0], [], [, 0x33df], [], [],
+    [0x33e3, 1, 61, 255, 0, 0], [], [], [, 0x33ea], [],
+    [0x33ec, 1, 32, 255, 0, 12], [], [], [], [, 0x33f3],
+  ];
+  const verify = () => checkLink(steps, 0, ram, assert.ok);
+  verify();
+  ram[34] = 0x8c;
+  assert.throws(verify, assert.AssertionError);
+  steps[14][1] = 0x33f4;
+  verify();
+  ram[68] = 16;
+  assert.throws(verify, assert.AssertionError);
+  steps[5][5] = 16;
+  steps[8][1] = 0x33f3;
+  verify();
+  ram[61] = 16;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][1] = 0x33f3;
+  verify();
+  ram[68] = 0;
+  verify();
+});
+
+test("the header is written even when the next address is the stack", () => {
+  const ram = new Uint8Array(512);
+  ram[7] = 255;
+  ram[34] = 0x21;
+  ram[91] = 6;
+  ram[0x66] = ram[0x6c] = 1;
+  ram[0x67] = 4;
+  const steps = [
+    [0x3ebe, 0x3ebf, 0, 0], [0x3ebf, 1, 33, 255, 0, 0x21], [],
+    [0x3e55, 1, 256, 255, 0, 255], [0x3e55, 1, 257, 255, 0, 0],
+    [0x3e55, 1, 258, 255, 0, 0], [0x223f, 1, 259, 255, 0, 0x21],
+    [0x225a, 0x225d], [0x225d, 0x20ed],
+  ];
+  const verify = () => checkLink(steps, 0, ram, assert.ok);
+  verify();
+  steps[6][5] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[6][5] = 0x21;
+  ram[0x67]++;
+  assert.throws(verify, assert.AssertionError);
+  steps[7][1] = 0x225c;
+  steps[8] = [0x3edd, 0x330b, 2, 0];
+  verify();
 });

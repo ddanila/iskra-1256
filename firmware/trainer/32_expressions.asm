@@ -231,25 +231,27 @@ select_arithmetic_mode_20:
     ADDI $10                  ; 32F6 +С
 
 ; observed · Shared by plus, minus and multiplication in both languages
+; Contract · Adding $10 here completes the selector for П10 $0847. The entries at $32F4, $32F6 and $32F8 send $30, $20 and $10. On return merge the operand type bits at $33DA, checking the exponent only for an INTEGER pair.
 arithmetic_common:
     ADDI $10                  ; 32F8 +С
     BANK                      ; 32FA УСП
     CALL check_digit_bound    ; 32FB ПВ
-    CALL restore_control_bit_four ; 32FD ПВ
+    CALL merge_numeric_types  ; 32FD ПВ
     RET                       ; 32FF ВВ
 
 ; Focus · Expression flags · Follow bit five through the selector.
 .org $3300
 
-; Contract · Subtract one from the supplied count and remember the leading digits.
-set_leading_digit_count:
+; Contract · Enter with ACC zero. Subtract one and put $FF in A4 and the leading pair at $07. Continue at $3305 to reserve the unassigned value through pointer three. Other digit pairs and the header are not cleared here.
+append_unassigned_value:
     SUBK 1                    ; 3300 −К
     ST A4                     ; 3301 ↑А
     ADD A4                    ; 3302 +А
     ST [leading_digits]       ; 3303 ↑Я
 
 ; observed · Branch on bit five of the control flags
-select_by_control_bit_five:
+; Contract · For a Boolean control append only A4. Otherwise append the first digit group and B2 through three. A later numeric read tests the first byte for $FF at $32D9 before accepting the value.
+append_typed_value:
     CALL test_control_bit_five ; 3305 ПВ
     BNW1 .append_selector     ; 3307 УП0
     CALL copy_first_digit_group ; 3309 ПВ
@@ -268,11 +270,11 @@ check_operand_space:
     BW1 check_operand_space   ; 3315 УП1
     RET                       ; 3317 ВВ
 
-; Contract · Store the pair indirectly through selector $34 before resuming the digit path.
-store_pair_indirect_with_34:
-    ADDI $34                  ; 3318 +С
+; Contract · Write pointer three, high byte first, through four as the address of a new value. The next call appends the $FF marker and the remaining field through three. This replaces the original scope link in a scalar declaration.
+bind_unassigned_slot:
+    ADDI (3 << 4) | 4         ; 3318 +С
     CALL store_pair_indirect  ; 331A ПВ
-    CALL set_leading_digit_count ; 331C ПВ
+    CALL append_unassigned_value ; 331C ПВ
     RET                       ; 331E ВВ
 
 ; Contract · Compare numeric_mode with two before deciding whether to emit BF or enable evaluation.
@@ -438,15 +440,19 @@ store_next_initializer:
     CALL store_typed_value    ; 33D7 ПВ
     RET                       ; 33D9 ВВ
 
-; Contract · Reuse a nonzero cached flag or extract $10 from control_flags.
-restore_control_bit_four:
-    ADD [expression_bit_four] ; 33DA +Я
+; Contract · ACC zero. Keep the right operand’s nonzero $3D. Otherwise recover bit four of the left operand from $44. If both are clear, compare B2 masked to six bits with precision_digits. A full carry reports 0104 at $33F5. The ordinary exit preserves B2 and returns zero. B0 is scratch.
+merge_numeric_types:
+    ADD [pending_real]        ; 33DA +Я
     SUBK 1                    ; 33DC −К
+; After P(R)+1.0, the right literal alone requests conversion.
+; After 1.0+P(R), $39FB has restored the left control instead.
     BW2 .done                 ; 33DD УП2
     ADD [control_flags]       ; 33DF +Я
     ANDI $10                  ; 33E1 ∧
-    ST [expression_bit_four]  ; 33E3 ↑Я
-    ADD [expression_bit_four] ; 33E5 +Я
+; The two INTEGER results in recover-sum-integer leave zero here.
+; The later store to I takes $3F99 without a third conversion.
+    ST [pending_real]         ; 33E3 ↑Я
+    ADD [pending_real]        ; 33E5 +Я
     SUBK 1                    ; 33E7 −К
     BW2 .done                 ; 33E8 УП2
 ; Only the integer path with no cached real marker checks this
@@ -1064,7 +1070,7 @@ select_operand_pointer:
 
 begin_copy_pointer_two_to_four:
     CALL copy_pointer_two_to_four ; 365D ПВ
-    CALL store_pair_indirect_with_34 ; 365F ПВ
+    CALL bind_unassigned_slot ; 365F ПВ
     JMP skip_operand_pair     ; 3661 БП
 
 check_operand_control:
@@ -1944,7 +1950,7 @@ decode_low_operand_digit:
     .byte lo(begin_push_pointer_two) ; 39BF dispatch offset
     .byte lo(store_repeated_initializer) ; 39C0 dispatch offset · repeat-two
     .byte lo(copy_pointer_with_4b) ; 39C1 dispatch offset
-    .byte lo(restore_operand_pairs) ; 39C2 dispatch offset from $39B7
+    .byte lo(bind_formal_address) ; 39C2 dispatch offset from $39B7
     .byte lo(route_fortran_expression) ; 39C3 dispatch offset from $39B7
     .byte lo(fetch_pair_66_into_control_flags) ; 39C4 dispatch offset from $39B7
     .byte lo(advance_fortran_selector) ; 39C5 dispatch offset
@@ -2291,14 +2297,14 @@ compare_array_extent:
     JMP route_scan_precedence ; 3B29 БП
 
 .store_pair:
-    CALL store_pair_indirect_with_34 ; 3B2B ПВ
+    CALL bind_unassigned_slot ; 3B2B ПВ
 
 .repeat:
     CALL decrement_pointer_with_7f ; 3B2D ПВ
     ADDI $7E                  ; 3B2F +С
     CALL test_pair_zero       ; 3B31 ПВ
     BW1 .copy_back            ; 3B33 УП1
-    CALL select_by_control_bit_five ; 3B35 ПВ
+    CALL append_typed_value   ; 3B35 ПВ
     JMP .repeat               ; 3B37 БП
 
 .adjust_result_count:
@@ -2364,7 +2370,7 @@ bind_actual_argument:
     BW1 .pop_pointer          ; 3B84 УП1
     ADDI (6 << 4) | 5         ; 3B86 +С
     CALL copy_pointer         ; 3B88 ПВ
-    CALL begin_unpack_expression_flags ; 3B8A ПВ
+    CALL unpack_reference_class ; 3B8A ПВ
 
 .pop_pointer:
     CALL execution_pop_pointer_four ; 3B8C ПВ

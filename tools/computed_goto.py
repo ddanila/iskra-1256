@@ -1,4 +1,4 @@
-"""Bound the address-zero scan in two computed GO TO decks outside the audit."""
+"""Check address-zero scans outside the audit, including computed GO TO."""
 
 import subprocess
 
@@ -7,11 +7,9 @@ from .reading_cases import TRAINER
 from .trainer_cases import Case
 
 
-def check(index, first):
-    original = TRAINER["index-one" if index == 1 else "index-two"]["source"]
-    assert original.count("INTEGER I\n") == 1
-    source = original.replace("INTEGER I\n", "")
-    keys = Case("computed", "f", source).stream()
+def check_scan(case, first):
+    """Compare each scan with both neighbors and the circuit, including RAM."""
+    keys = case.stream()
     data = circuit.image("trainer") + " ".join(keys).encode()
 
     def run(engine, limit):
@@ -28,7 +26,7 @@ def check(index, first):
         stop = first + lap * period
         trace = run("reference", stop)
         if trace != run("edge", stop) or trace[-1] != f"S {stop} budget".encode():
-            raise ValueError(f"I={index} model disagreement or early exit at {stop}")
+            raise ValueError(f"{case.name} model disagreement or early exit at {stop}")
         memory = [line.split()[2:] for line in trace if line.startswith(b"M ")]
         if len(memory) != 64 or not bytes.fromhex(memory[0][1].decode()).startswith(
             b"\0\0"
@@ -41,18 +39,18 @@ def check(index, first):
     # Compare complete per-instruction records including writes and the
     # machine state reported by the harness. Only the step numbers move.
     cycles = [[] for _ in range(3)]
-    redirect = []
+    writes = {addr: [] for addr in [0x66, 0x67, 0x6B, 0x6F]}
     for line in trace:
         kind, step, *fields = line.split()
         n = int(step)
-        if kind == b"w" and fields[0] == b"006b" and n <= first:
-            redirect.append(int(fields[1], 16))
+        if kind == b"w" and n <= first:
+            address = int(fields[0], 16)
+            if address in writes:
+                writes[address].append(int(fields[1], 16))
         if n <= first or kind in (b"H", b"M", b"S"):
             continue
         lap, phase = divmod(n - first - 1, period)
         cycles[lap].append((phase, kind, fields))
-    if redirect[:3] != [0xB9, 0x3A, 0x3B]:
-        raise ValueError(f"Unexpected pointer path {redirect}")
     if not cycles[0] == cycles[1] == cycles[2]:
         raise ValueError("Different events in successive iterations")
     pcs = [v for _, k, v in cycles[0] if k == b"R"]
@@ -68,7 +66,17 @@ def check(index, first):
         or links != [(b"0001", b"00"), (b"0000", b"00")]
     ):
         raise ValueError("Missing address-zero scan")
-    print(f"I={index} after {first} steps, three matching {period}-instruction scans")
+    print(f"{case.name} after {first} steps, three matching {period}-instruction scans")
+    return writes
+
+
+def check(index, first):
+    original = TRAINER["index-one" if index == 1 else "index-two"]["source"]
+    assert original.count("INTEGER I\n") == 1
+    source = original.replace("INTEGER I\n", "")
+    writes = check_scan(Case(f"I={index}", "f", source), first)
+    if writes[0x6B][:3] != [0xB9, 0x3A, 0x3B]:
+        raise ValueError(f"Unexpected pointer path {writes}")
 
 
 if __name__ == "__main__":

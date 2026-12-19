@@ -6,6 +6,7 @@
 .org $0A00
 
 ; observed · Use B9 to select the text page and B8 for the offset.
+; Contract · With ACC zero, subtract B9. A zero result selects page $0A. A nonzero selector dispatches through $0A05 to $0B00. Both read at B8 and return the character in ACC. The caller advances B8, so a wrap stays on the selected page.
 read_token_character:
     SUB token_page            ; 0A00 −В
     BW1 .read_lower_page      ; 0A01 УП1
@@ -80,7 +81,7 @@ suffix_then:
 word_quoted_stop:
     .iskra "STOP "            ; 0A97
 word_program:
-    .iskra "PROGRAM "         ; 0A9C PROGRAM shares PR. No observed selection of token $DF.
+    .iskra "PROGRAM "         ; 0A9C P and R also read separately by token $DF in token-tail-pr.
 word_assign:
     .iskra ":="               ; 0AA4
 word_begin:
@@ -116,6 +117,7 @@ suffix_format:
 .org $0B00
 
 ; observed · Read the second console text pool at $0B00 + B8.
+; Contract · The dispatch clears ACC. Read page $0B at B8 without changing B7 or B8. In token-tail-fe the TABLE and RET here supply the first two characters, $26 and $3B.
 read_upper_token_character:
     ADD token_offset          ; 0B00 +В
     TABLE                     ; 0B01 ТАБ
@@ -153,7 +155,7 @@ suffix_call:
     .iskra "CALL "            ; 0B6A
 
 ; observed · Add $B5 modulo 256 to select a length for tokens $BE–$FC.
-; Contract · Token in ACC → length in ACC via ($B5 + token) modulo 256.
+; Contract · Add $B5 to ACC modulo 256. Return the byte at that offset on page $0B. The directory ends at token $FC. The routine has no upper bound check. The next three inputs read the instructions at $0BB2–B4.
 read_token_length:
     ADDI $B5                  ; 0B6F +С
     TABLE                     ; 0B71 ТАБ
@@ -226,8 +228,11 @@ token_lengths:
     .byte 6                   ; 0BB1 token $FC " CALL "
 
 ; observed · Select the page in B9 and return the spelling offset for B6.
-; Contract · B6 selects text. B9 selects page $0A for tokens up to $EE or $0B above. ACC returns the low address.
+; Contract · Enter with ACC zero. Full carry on $EE minus B6 sets B9 to zero, selecting page $0A. A borrow selects one for $0B. Use B6 minus one modulo 256 to read the offset on page $0B and return it in ACC. B6 and B7 survive.
 locate_token_text:
+; The empty spelling in token-tail-fd, -fe and -ff reaches these
+; bytes via the length reader at $0B71. $23, $EE and $46 count
+; 35, 238 and 70 characters. These are outside the dictionary.
     ADDI $EE                  ; 0BB2 +С
     SUB B6                    ; 0BB4 −В
     BW2 .fetch_offset         ; 0BB5 УП2
@@ -308,7 +313,10 @@ token_offsets:
     .byte lo(suffix_call) - 1 ; 0BFB token $FC " CALL "
 
 ; Observed from $103F. See cold-editor-1.
+; Entry · At $103F, take the page-zero pointer cell in ACC across to П9. Return the pointed byte via $0BFF to $1041. A0 and A7 are scratch. The offset reader at $0BBB also reads $0BFC–FE as data for inputs $FD–FF.
 fetch_across_banks:
+; As offsets on page $0B the bytes are $31, $01 and $30.
+; Only the call from $103F executes the BANK and CALL here.
     BANK                      ; 0BFC УСП
     CALL read_pointed_byte    ; 0BFD ПВ
     RET                       ; 0BFF ВВ

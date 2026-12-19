@@ -193,6 +193,8 @@ emit_newline:
 emit_encoded_character:
     ST B6                     ; 0CAE ↑В
     ADD B6                    ; 0CAF +В
+; Adding $30 recognizes $D0 and above. Even $FD–FF get through
+; when $211E sends memory contents past the end of a name.
     ADDI $30                  ; 0CB0 +С
     BW2 expand_console_token  ; 0CB2 УП2
     ADD B6                    ; 0CB4 +В

@@ -15,7 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
-from . import dictionary, firmware_words, reading_cases, trainer_cassette
+from . import dictionary, firmware_words, reading_cases, token_tail, trainer_cassette
 from .completion import PROGRAMS, check_jump, jumps
 from .console import encode
 from .firmware_trace import OUT as TRACES
@@ -415,6 +415,7 @@ def prepare(image, jobs):
             controls.append(string_rewind())
         if image == "trainer":
             controls.extend(trainer_cassette.RUNS)
+            controls.extend(token_tail.RUNS.values())
         controls.extend(reading_cases.runs(image))
         for run in controls:
             fresh, events = profile(run)

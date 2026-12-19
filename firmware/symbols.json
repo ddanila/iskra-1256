@@ -3398,7 +3398,7 @@
       "Shared by plus, minus and multiplication in both languages"
     ],
     "3305": [
-      "select_by_control_bit_five",
+      "append_typed_value",
       "observed",
       "Branch on bit five of the control flags"
     ],

@@ -43,7 +43,8 @@ for (const [image, sessions] of Object.entries(runs)) {
     };
     const example = image === "trainer" && readings[run.id];
     const quoted = run.id.startsWith("p7-quote-");
-    if (example || quoted || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
+    const emptyName = run.id.startsWith("token-tail-");
+    if (example || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
       const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
       const lines = Array.from({length: cpu.height()}, (_, y) =>
@@ -54,6 +55,11 @@ for (const [image, sessions] of Object.entries(runs)) {
         const expected = example.output
           .map(line => line.replaceAll("$", "¤").trim()).filter(Boolean);
         assert.deepEqual(lines.slice(-expected.length), expected, run.id);
+      } else if (emptyName) {
+        // The text at the end of the walk is rotated by the spacing
+        // in the source. PR was printed earlier and is off screen.
+        const prefix = { pr: "", fd: "<", fe: "=", ff: ">" }[run.id.slice(-2)];
+        assert.deepEqual(lines.slice(-2), [prefix + "FUNCTION )", "!0003 RUN"], run.id);
       } else if (quoted) {
         const echoed = {
           "p7-quote-close": 'TOЧT")',

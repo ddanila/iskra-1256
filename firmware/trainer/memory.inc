@@ -122,6 +122,7 @@
 .equ workspace_ready, $5D
 .equ saved_execution_b2, $5F
 .equ saved_output_b2, $65
+.equ pointer_5_high, $70
 .equ pointer_6_high, $72
 .equ pointer_6_low, $73
 .equ pointer_10_high, $7A

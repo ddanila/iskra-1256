@@ -956,7 +956,7 @@ prepare_number_output:
     ADDI $10                  ; 13DB +С
     ST A7                     ; 13DD ↑А
     BANK                      ; 13DE УСП
-    CALL load_08_into_b0      ; 13DF ПВ
+    CALL copy_eight_byte_group ; 13DF ПВ
     ADD B2                    ; 13E1 +В
     ST [saved_output_b2]      ; 13E2 ↑Я
     DISPATCH $14              ; 13E4 ПК
@@ -1110,7 +1110,7 @@ test_mode_index:
     ST A6                     ; 1484 ↑А
     ST A7                     ; 1485 ↑А
     BANK                      ; 1486 УСП
-    CALL load_08_into_b0      ; 1487 ПВ
+    CALL copy_eight_byte_group ; 1487 ПВ
     ADD [saved_output_b2]     ; 1489 +Я
     ST B2                     ; 148B ↑В
     RET                       ; 148C ВВ

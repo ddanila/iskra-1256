@@ -345,7 +345,7 @@ report_pointer_limit:
 ; Focus · Pointer resolution · Follow pair 15 into the address calculation.
 .org $2100
 
-; Contract · ACC zero. Preserve pointer fifteen in A3:A4, copy six to fifteen and scan backwards to the first non-name byte. Print the spelling forwards through П10 up to but excluding pointer six. Restore fifteen and return zero. The caller must supply a nonempty spelling. A0, A1, A7 and B0 are scratch.
+; Contract · ACC zero. Save pointer fifteen in A3:A4, copy six into fifteen and scan backward past letters and digits. Emit from the next byte through П10, advancing before testing equality with six. A zero-length name emits 65536 source bytes. Restore fifteen and return zero. A0, A1, A7 and B0 are scratch.
 print_reference_name:
     ADD [pointer_15_high]     ; 2100 +Я
     ST A3                     ; 2102 ↑А
@@ -364,6 +364,8 @@ print_reference_name:
 ; W2 comes from the range test, not the preceding read.
 ; Skip back over digits, uppercase letters and bytes $60…7E.
     BW2 .find_name_start      ; 2114 УП2
+; If the first byte tested was already a delimiter, this increment
+; returns fifteen to six. In token-tail-pr both equal $012A.
     ADDI pointer_15_low       ; 2116 +С
     CALL increment_pointer    ; 2118 ПВ
 
@@ -372,6 +374,8 @@ print_reference_name:
     CALL read_pointed_byte    ; 211C ПВ
     CALL emit_name_character  ; 211E ПВ
     CALL compare_pointer_equality ; 2120 ПВ
+; A nonempty spelling finishes at six on its first pass. An empty
+; one must wrap through $FFFF first. Equality compares both bytes.
     BNW1 .print_next_character ; 2122 УП0
     CALL restore_spelling_cursor ; 2124 ПВ
     RET                       ; 2126 ВВ
@@ -815,7 +819,7 @@ write_pointer_four:
     CALL write_pointed_byte   ; 229F ПВ
     RET                       ; 22A1 ВВ
 
-; Contract · Print ACC via П10 $0CAE. Advance pointer fifteen and return $F6 in ACC, selecting fifteen and six for the following comparison at $2120.
+; Contract · Emit the byte in ACC via $2187, then increment fifteen including a carry into its high byte. Return packed selectors $F6 for the comparison at $2120. Keep six fixed.
 emit_name_character:
     CALL emit_encoded_byte    ; 22A2 ПВ
     ADDI pointer_15_low       ; 22A4 +С

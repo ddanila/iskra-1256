@@ -124,15 +124,18 @@ copy_pointer_with_4b:
     DISPATCH $38              ; 3C93 ПК
     .byte lo(prepare_line_output) ; 3C95 dispatch offset
 
-; Observed from $39B7. See a-reference.
-restore_operand_pairs:
-    ADDI $74                  ; 3C96 +С
+; In inspect-inner the four bytes at the stack top are 01 25 00 E2.
+; The old link at $00E4 is $00B8. Only after DISPLAY does the caller
+; replace it with $0125, where it has stored a cleared argument.
+; Entry · Selector nine at $39B7 supplies ACC zero. Pop the actual address into seven and the formal into five, advancing pointer zero by four. Skip the formal tag and control, then write the actual high byte first through five. $282D restores five to the first byte written. Page and ACC return to zero. A0–A2, A7 and B0 are scratch. Rejoin precedence dispatch at $3C02.
+bind_formal_address:
+    ADDI pointer_7_high       ; 3C96 +С
     CALL pop_pair             ; 3C98 ПВ
-    ADDI $70                  ; 3C9A +С
+    ADDI pointer_5_high       ; 3C9A +С
     CALL pop_pair             ; 3C9C ПВ
-    ADDI $52                  ; 3C9E +С
+    ADDI (5 << 4) | 2         ; 3C9E +С
     CALL advance_pointer_by_digit ; 3CA0 ПВ
-    ADDI $75                  ; 3CA2 +С
+    ADDI (7 << 4) | 5         ; 3CA2 +С
     CALL store_pair_indirect  ; 3CA4 ПВ
     JMP route_operand_precedence ; 3CA6 БП
 

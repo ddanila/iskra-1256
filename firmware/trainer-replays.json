@@ -4101,5 +4101,784 @@
       " A=1.00000",
       "!0017 STOP"
     ]
+  },
+  "formal-shift": {
+    "group": "Links in a procedure call",
+    "title": "Move the declarations by inserting B",
+    "source": "BEGIN\nREAL B;REAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-second": {
+    "group": "Links in a procedure call",
+    "title": "Pass 4 before the bare function",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=T;\nP(4,F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-group": {
+    "group": "Links in a procedure call",
+    "title": "Pass 4 before the evaluated function",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=T;\nP(4,(F));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-name": {
+    "group": "Links in a procedure call",
+    "title": "Spell T as TARGET",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(TARGET);VALUE TARGET;REAL TARGET;A:=TARGET;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-inner": {
+    "group": "Links in a procedure call",
+    "title": "Declare F and P in an inner block",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-evaluate": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate F in the inner block",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P((F)) END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-after-store": {
+    "group": "Links in a procedure call",
+    "title": "Assign seven before entering the block",
+    "source": "BEGIN\nREAL A;A:=7;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-outer": {
+    "group": "Links in a procedure call",
+    "title": "Move the block with a second outer variable",
+    "source": "BEGIN\nREAL A;REAL Z;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-nested": {
+    "group": "Links in a procedure call",
+    "title": "Declare F and P two blocks down",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;BEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END END;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-local": {
+    "group": "Links in a procedure call",
+    "title": "Add a scalar inside the block",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-nested-group": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate F two blocks down",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;BEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P((F)) END END;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-third": {
+    "group": "Links in a procedure call",
+    "title": "Pass the function after two constants",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,V,T);VALUE U,V,T;REAL U,V,T;A:=T;\nP(4,7,F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-first": {
+    "group": "Links in a procedure call",
+    "title": "Read the first of two pending parameters",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=U;\nP(4,F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-first-group": {
+    "group": "Links in a procedure call",
+    "title": "Read the first after evaluating the second",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=U;\nP(4,(F));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-reference": {
+    "group": "Links in a procedure call",
+    "title": "Use a name for the first parameter",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE T;REAL U,T;A:=T;\nP(A,F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-body": {
+    "group": "Links in a procedure call",
+    "title": "Read T from a new block in P",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;BEGIN REAL C;C:=T;A:=C END;\nP(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-eval-first": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate F first and use it in P",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T,U);VALUE T,U;REAL T,U;A:=T;\nP((F),4);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-eval-next": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate F before passing the constant",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T,U);VALUE T,U;REAL T,U;A:=U;\nP((F),4);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-eval-both": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate the same function twice",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=T;\nP((F),(F));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "formal-swap": {
+    "group": "Links in a procedure call",
+    "title": "Reverse the order of the specifications",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE T,U;REAL T,U;A:=T;\nP(4,F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "formal-keep": {
+    "group": "Links in a procedure call",
+    "title": "Use a different variable inside P",
+    "source": "BEGIN\nREAL Z;REAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=Z+0;\nZ:=4;P(F);\nВЫВОД(A)\nEND",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "inspect-shift": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume after moving the declarations",
+    "source": "BEGIN\nREAL B;REAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.0116:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-name": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume with the longer formal name",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(TARGET);VALUE TARGET;REAL TARGET;A:=TARGET;\nP(F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.011=:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-second": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume after passing 4 and F",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=T;\nP(4,F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.011;:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-first": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume after reading the first formal",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(U,T);VALUE U,T;REAL U,T;A:=U;\nP(4,F);\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.011;:2E-30",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-inner": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Reenter P in the inner block",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-local": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume with a local variable",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-nested": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume two blocks down",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL Z;BEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-after-store": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Resume after presetting A to seven",
+    "source": "BEGIN\nREAL A;A:=7;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "common-long": {
+    "group": "COMMON initialization",
+    "title": "Read X(2) after two seven-byte copies",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "common-long-first": {
+    "group": "COMMON initialization",
+    "title": "Read X(1) after two seven-byte copies",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0105 ERROR"
+    ]
+  },
+  "common-pad": {
+    "group": "COMMON initialization",
+    "title": "Move the bound with another unit",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.000000E+34",
+      "!0017 STOP"
+    ]
+  },
+  "common-align": {
+    "group": "COMMON initialization",
+    "title": "Use seven bytes for both copies and reads",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-pad-first": {
+    "group": "COMMON initialization",
+    "title": "Read the first four-byte copy",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-align-first": {
+    "group": "COMMON initialization",
+    "title": "Read the first seven-byte copy",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(1)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-split": {
+    "group": "COMMON initialization",
+    "title": "Store three and five separately",
+    "source": "PROGRAM\nCOMMON X(2)=3.,5.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.000000E+34",
+      "!0017 STOP"
+    ]
+  },
+  "common-split-long": {
+    "group": "COMMON initialization",
+    "title": "Read the separate five in D-RUN",
+    "source": "PROGRAM\nCOMMON X(2)=3.,5.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.500000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-once": {
+    "group": "COMMON initialization",
+    "title": "Leave X(2) uninitialized in RUN",
+    "source": "PROGRAM\nCOMMON X(2)=1*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "common-once-long": {
+    "group": "COMMON initialization",
+    "title": "Leave X(2) uninitialized in D-RUN",
+    "source": "PROGRAM\nCOMMON X(2)=1*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0102 ERROR"
+    ]
+  },
+  "common-scale": {
+    "group": "COMMON initialization",
+    "title": "Try to preserve the bound in D-RUN",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.E16\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0104 ERROR"
+    ]
+  },
+  "common-pad-scale": {
+    "group": "COMMON initialization",
+    "title": "Read a different trailing byte in RUN",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.E16\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      "  0.100000E+34",
+      "!0017 STOP"
+    ]
+  },
+  "common-align-scale": {
+    "group": "COMMON initialization",
+    "title": "Read three times ten to the sixteenth",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.E16\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+17",
+      "!0017 STOP"
+    ]
+  },
+  "common-sub-call": {
+    "group": "COMMON initialization",
+    "title": "Call a subroutine sharing X",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nCALL P\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2)\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      {
+        "clear": true
+      },
+      "\r\n  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "common-sub-extra": {
+    "group": "COMMON initialization",
+    "title": "Declare another variable before COMMON",
+    "source": "PROGRAM\nCOMMON X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nREAL Y\nCOMMON X(2)\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      {
+        "clear": true
+      },
+      "\r\n  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "common-sub-five": {
+    "group": "COMMON initialization",
+    "title": "Read the second five in RUN",
+    "source": "PROGRAM\nCOMMON X(2)=2*5.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2)\nRETURN\nEND$",
+    "keys": "<DISPLAY>",
+    "output": [
+      " -0.000000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "common-sub-align": {
+    "group": "COMMON initialization",
+    "title": "Read the second five in D-RUN",
+    "source": "PROGRAM\nCOMMON X(2)=2*5.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(2)\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "  0.500000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n",
+      {
+        "clear": true
+      },
+      "  0.500000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "common-sub-three": {
+    "group": "COMMON initialization",
+    "title": "Share three elements and supply two",
+    "source": "PROGRAM\nCOMMON X(3)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nSUBROUTINE P\nCOMMON X(3)\nRETURN\nEND$",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n",
+      {
+        "clear": true
+      },
+      "  0.300000E+01\r\n!0017 STOP\r\n"
+    ]
+  },
+  "dimension-long": {
+    "group": "COMMON initialization",
+    "title": "Compare DIMENSION in D-RUN",
+    "source": "PROGRAM\nDIMENSION X(2)=2*3.\nA=X(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "recover-sum": {
+    "group": "Conversion in a sum",
+    "title": "Resume both calls in a sum",
+    "source": "BEGIN\nREAL A;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;A:=P(R)+P(R);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR  ",
+      "",
+      " A=2000.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-sum-integer": {
+    "group": "Conversion in a sum",
+    "title": "Store both results in an INTEGER sum",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;I:=P(R)+P(R);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR  ",
+      "",
+      " A=2000.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-right": {
+    "group": "Conversion in a sum",
+    "title": "Resume before adding the smaller result",
+    "source": "BEGIN\nREAL A;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;A:=P(R)+P(S);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1100.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-left": {
+    "group": "Conversion in a sum",
+    "title": "Save the smaller result before the error",
+    "source": "BEGIN\nREAL A;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;A:=P(S)+P(R);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1100.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-assigned": {
+    "group": "Conversion in a sum",
+    "title": "Assign the sum to a second INTEGER",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(R)+P(S);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1100.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-both": {
+    "group": "Conversion in a sum",
+    "title": "Keep both operands below the count limit",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(S)+P(S);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=200.000000000",
+      "!0017 STOP"
+    ]
+  },
+  "recover-difference": {
+    "group": "Conversion in a sum",
+    "title": "Subtract the smaller result after DISPLAY",
+    "source": "BEGIN\nREAL A;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;A:=P(R)-P(S);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=900.000000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-one": {
+    "group": "Conversion in a sum",
+    "title": "Add one after the fault",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(R)+1;A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-real": {
+    "group": "Conversion in a sum",
+    "title": "Add a real one after the fault",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(R)+1.0;A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-before": {
+    "group": "Conversion in a sum",
+    "title": "Add the faulting result to one",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=1+P(R);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-restore": {
+    "group": "Conversion in a sum",
+    "title": "Recover the type of the first operand",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=1.0+P(R);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR  ",
+      "",
+      " A=1001.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-safe": {
+    "group": "Conversion in a sum",
+    "title": "Keep an INTEGER result with no faults",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(S)+1;A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=101.000000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-safe-real": {
+    "group": "Conversion in a sum",
+    "title": "Convert the sum without a count fault",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(S)+1.0;A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=101.000000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-triple": {
+    "group": "Conversion in a sum",
+    "title": "Convert three results separately",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(R)+P(R)-P(R);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      " A=1000.00000000",
+      "!0017 STOP"
+    ],
+    "cursorOutput": [
+      "\r\n!0104 ERROR  \r\n\r\n!0104 ERROR  \r\n\r\n!0104 ERROR  \r\n",
+      {
+        "clear": true
+      },
+      "\r\n A=1000.00000000\r\n!0017 STOP\r\n"
+    ]
+  },
+  "add-bridge": {
+    "group": "Conversion in a sum",
+    "title": "Carry a real sum through another function",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=P(R)+S+P(S);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0104 ERROR  ",
+      "",
+      "!0104 ERROR  ",
+      "",
+      " A=1200.00000000",
+      "!0017 STOP"
+    ]
+  },
+  "add-million": {
+    "group": "Conversion in a sum",
+    "title": "Convert a sum with exponent six",
+    "source": "BEGIN\nREAL A;INTEGER I;REAL R,S;INTEGER PROCEDURE P(T);REAL T;P:=T;\nR:=1000.0;S:=100.0;I:=1.0E6+P(S);A:=I;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1000100.00000",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-separated": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Keep the semicolon before the inner END",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F);END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-block": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Call outer procedures from an inner block",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nBEGIN P(F) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "formal-block-group": {
+    "group": "Links in a procedure call",
+    "title": "Evaluate an outer F from the inner block",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nBEGIN P((F)) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-final": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Finish at the outermost END",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-action": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Display the value again before the inner END",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F);ВЫВОД(A) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=-0.0122:2E-30",
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0102 ERROR"
+    ]
+  },
+  "formal-action-group": {
+    "group": "Links in a procedure call",
+    "title": "Compare both displays after evaluating F",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P((F));ВЫВОД(A) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY>",
+    "output": [
+      " A=3.00000",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "inspect-change": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Assign seven before the next diagnostic",
+    "source": "BEGIN\nREAL A;\nBEGIN REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;P(F);A:=7;ВЫВОД(A) END;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=7.00000",
+      "!0102 ERROR  ",
+      "",
+      " A=7.00000",
+      "!0102 ERROR"
+    ]
+  },
+  "inspect-next": {
+    "group": "Second DISPLAY in ALGOL",
+    "title": "Assign one after the top-level call",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE F;F:=3;PROCEDURE P(T);VALUE T;REAL T;A:=T;\nP(F);A:=1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=1.00000",
+      "!0017 STOP"
+    ]
   }
 }

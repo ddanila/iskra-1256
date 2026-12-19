@@ -473,18 +473,21 @@ load_packed_field:
     RET                       ; 3EBD ВВ
 .endscope
 
+; Contract · Save B2 in B1 and enter $3EC8 with offset seven. A numeric placeholder copies its header too. In common-pad that header is still $21 from $2E40.
 copy_first_digit_group:
     ADD B2                    ; 3EBE +В
     ST B1                     ; 3EBF ↑В
     ADDI $07                  ; 3EC0 +С
     JMP copy_digits_to_pointer_three ; 3EC2 БП
 
+; Contract · Save B3 in B1. Fall into $3EC8 with offset fifteen for the second group. Like the first group, the digit pairs are read from high to low offsets.
 copy_second_digit_group:
     ADD B3                    ; 3EC4 +В
     ST B1                     ; 3EC5 ↑В
     ADDI $0F                  ; 3EC6 +С
 
 ; observed · Fetch pointer three into A1:A2 and copy the requested precision from the selected digit group.
+; Contract · With the last group offset in ACC and the header in B1, copy precision_digits divided by two pairs in descending order to ascending addresses at pointer three. Advance three and append B1. A0–A2, A7, B0 and B4 are scratch. Return zero on page zero or report 0013 at $225D if three has reached the stack. Even the header is already in RAM in layout-full.
 copy_digits_to_pointer_three:
     ST A0                     ; 3EC8 ↑А
     ADD [precision_digits]    ; 3EC9 +Я
@@ -669,6 +672,8 @@ apply_pending_conversion:
     BNW1 .done                ; 3F93 УП0
     ADD [pending_real]        ; 3F95 +Я
     XORI $00                  ; 3F97 ДС
+; A stored INTEGER result can carry zero through $32DE. After
+; addition $33DA merges the two type bits before this test.
     BW1 .done                 ; 3F99 УП1
     ST [pending_real]         ; 3F9B ↑Я
 ; At this point $38 is the language selector, zero for ALGOL
@@ -703,7 +708,7 @@ check_mode_and_copy_pointer:
     CALL copy_pointer_three_to_eight ; 3FB3 ПВ
     ADD [expression_flags]    ; 3FB5 +Я
     ST A4                     ; 3FB7 ↑А
-    CALL select_by_control_bit_five ; 3FB8 ПВ
+    CALL append_typed_value   ; 3FB8 ПВ
     RET                       ; 3FBA ВВ
 
 append_translation_marker:
@@ -717,24 +722,28 @@ advance_array_item:
     CALL decrement_pointer_with_7f ; 3FC2 ПВ
     RET                       ; 3FC4 ВВ
 
-copy_pointer_with_e3:
+; Contract · At RUN copy fourteen to three. While the pointer comparison at $2082 puts three below nine, append an unassigned value. For six digits skip three more bytes. A numeric slot therefore occupies seven bytes at either precision. Return zero at $3FCF with three at the end in the COMMON examples.
+initialize_shared_slots:
     ADDI (14 << 4) | 3        ; 3FC5 +С
     CALL copy_pointer         ; 3FC7 ПВ
 
-.compare_pointer_bounds:
+.test_end:
     ADDI $39                  ; 3FC9 +С
     CALL compare_pointer_order ; 3FCB ПВ
-    BW1 .check_six_digit_precision ; 3FCD УП1
+    BW1 .fill_slot            ; 3FCD УП1
     RET                       ; 3FCF ВВ
 
-.check_six_digit_precision:
-    CALL set_leading_digit_count ; 3FD0 ПВ
+.fill_slot:
+    CALL append_unassigned_value ; 3FD0 ПВ
     ADD [precision_digits]    ; 3FD2 +Я
     XORI $06                  ; 3FD4 ДС
-    BNW1 .compare_pointer_bounds ; 3FD6 УП0
-    ADDI $33                  ; 3FD8 +С
+    BNW1 .test_end            ; 3FD6 УП0
+; A six-digit placeholder writes four bytes. Adding three more
+; keeps X(2) at X(1) plus seven. The initializer at $3C81 uses
+; only the four-byte step in RUN.
+    ADDI (3 << 4) | 3         ; 3FD8 +С
     CALL advance_pointer_by_digit ; 3FDA ПВ
-    JMP .compare_pointer_bounds ; 3FDC БП
+    JMP .test_end             ; 3FDC БП
 
 ; Observed from $3D1D, $3DA9. See a-eq-0.
 ; Equality comparisons reach $3FDE. With ACC zero the three entries

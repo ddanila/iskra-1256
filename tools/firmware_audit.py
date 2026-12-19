@@ -11,10 +11,26 @@ from itertools import groupby
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import dictionary, firmware_words, reading_cases, recovery, trainer_cassette
+from . import (
+    dictionary,
+    firmware_words,
+    reading_cases,
+    recovery,
+    token_tail,
+    trainer_cassette,
+)
 from .assembler import SIZE, isa
 from .completion import PROGRAMS, jumps, validate_message
-from .firmware_search import CORPUS, IMAGES, OUT, baseline, bounded, circuit, string_rewind, verify
+from .firmware_search import (
+    CORPUS,
+    IMAGES,
+    OUT,
+    baseline,
+    bounded,
+    circuit,
+    string_rewind,
+    verify,
+)
 from .trainer_coverage import next_byte
 
 EXPECTED = {
@@ -324,6 +340,8 @@ def audit(image, pool, discoveries):
             raise ValueError("disconnected TAPE control changed")
         if run["id"] == "trap-1" or run["id"] in PROGRAMS:
             validate_message(run["id"], events)
+        if run["id"] in token_tail.RUNS:
+            token_tail.validate(run["id"], events)
         m.add(run, events)
     result = report(image, m, mask, old, discoveries)
     for pc, hits in m.hits.items():
@@ -389,6 +407,7 @@ def main():
         recorded = {r["id"]: r for image in IMAGES for r in corpus[image]}
         for run in [
             *trainer_cassette.RUNS,
+            *token_tail.RUNS.values(),
             *reading_cases.runs("trainer"),
             *reading_cases.runs("p7"),
             *jumps(),
