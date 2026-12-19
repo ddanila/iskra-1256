@@ -113,10 +113,10 @@ END
 
 In П9 [apply_pending_conversion](trainer/3d_translator.asm), a clear
 control bit four and a pending expression marker let the assignment
-consume that marker. With expression_mode zero, BANK and CALL at
-$3FA2–03 enter П10 [select_integer_assignment](trainer/06_arithmetic.asm).
+consume that marker. With language_mode zero, BANK and CALL at
+$3FA2–03 enter П10 [convert_algol_integer](trainer/06_arithmetic.asm).
 ACC starts at zero. Two increments give mode two in A3.low at $087A.
-Entering one instruction later would give mode one. ENTIER goes via
+FORTRAN enters one instruction later at $0879 for mode one. ENTIER goes via
 $3A46 and $09BF to $087A with mode zero.
 
 * **3/2.** B2 is zero. Bit six is clear, so $08E0 tests the low digit
@@ -141,9 +141,10 @@ first two form a jump to $0922. In **integer-real** the CPU starts at
 the first $22, executes ORI $57, then jumps from $0952 to $0922.
 The biased count is $57 + 6 − 0 − 1 = $5C. W1 selects the return at
 $092B to $3FA5, leaving the fractional digit intact. Both decodings
-are required to explain the readback. The four examples establish the
-observed behavior for these inputs. The reason for choosing $57
-remains open.
+are required to explain the readback. The [indexed assignments and
+D-RUN experiments](trainer-fields.md) also take the other exit at $0926.
+A low-nibble borrow selects a diagnostic via $092A. The original
+value is still written. The reason for choosing $57 remains open.
 
 ## When the cassette runs out of fields
 

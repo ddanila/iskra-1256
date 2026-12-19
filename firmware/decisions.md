@@ -78,7 +78,7 @@ if low(RAM[$35]) = 0
 dispatch via ROM[$2475] into page $23
 ```
 
-The save path ran 51,197 times. The other 89,191 visits skipped the save.
+The save path ran 53,200 times. The other 93,023 visits skipped the save.
 A hypothetical value of 2 would skip the save too. A value of $10 would
 take it. These last two cases follow from the instruction semantics.
 

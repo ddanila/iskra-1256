@@ -81,10 +81,16 @@ for a two-dimensional array and **a-bounds** and **f-bounds** for error 0105.
 In **f-dimension-257** the declaration produces $0101 in $7E:$7F before
 subsequent conversions reuse that pair. **f-dimension-123** needs no carry.
 
+The [input and output examples](trainer-fields.md) include a shared
+quoted-text target. Compare **quoted-prompt** and **quoted-text**.
+The list arguments differ, but both reach $1EAD and the handler at
+$3584. **array-io** and **format-reversion** show the separator call
+when another array element remains.
+
 ## Evidence and reproduction
 
 Run `make firmware-layouts RESTORED=1`. The grammar target produces
-51 independent recordings. The layout target checks addresses, source
+64 independent recordings. The layout target checks addresses, source
 mapping, all decoder routes and the array conversions. The circuit engine
 replays each contact stream and checks the session observations and final
 state. Intermediate step numbers come from the fast core. Historical and

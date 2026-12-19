@@ -9,6 +9,7 @@ from .console import display
 from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
 from .firmware_trace import IMAGES, OUT, run, tests
+from .trainer_paths import guide_trainer
 
 # Each instruction records pc, successor, event kind, packed state before/after
 # and stack slots before/after. The suffix holds a table read or peripheral
@@ -408,6 +409,8 @@ def guide(name, rows, keys, trainer):
                 f"Array element {n}",
                 f"ЦИКЛ writes PI into five bytes beginning at ${rows[j][-4]:04X}.",
             )
+    if trainer:
+        guide_trainer(name, rows, visit, mark)
     if name.startswith("integer-") or name == "floor-limit":
         if name.startswith("integer-"):
             visit(0x3FA3, "Assignment", "BANK selects $0878. Two increments give mode two.")

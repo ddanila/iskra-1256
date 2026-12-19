@@ -94,8 +94,11 @@ mode a skipped jump calls $1A45 and reads all eleven characters of
 НЕ ВЫПОЛНЕН from $0507. A taken jump calls $1A3A. Reproduce both with
 `make firmware-completion`.
 
-In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L65)
+In the trainer, follow [the diagnostic formatter](trainer/0d_editor.asm#L73)
 and the [power experiments](../docs/w2.md). Diagnostic digits are octal.
+
+See the [typed input and storage walkthrough](trainer-fields.md) for
+Boolean tokens, quoted prompts, integer conversion and array offsets.
 
 ## Extended review
 
@@ -104,9 +107,9 @@ for RECORD, the token directory boundary, RUN and D-RUN, expression
 evaluation and decimal output. The extended inventory adds 160 trainer
 entries and assigns roles to 2,427 formerly unclassified bytes. The two
 images then contained 1,081 and 1,079 unclassified bytes respectively.
-The subsequent audit reduces these counts to 790 and 728. See
+The subsequent audit reduces these counts to 790 and 706. See
 [the byte-level results](../docs/firmware-audit.md) for role overlaps,
-the 174 additional sessions and the distinction between unclassified and unseen.
+the 210 additional sessions and the distinction between unclassified and unseen.
 
 ## Naming review
 
@@ -147,7 +150,7 @@ step and count for each selected event. Circuit replay compares the
 session observations and final state. The 50 trainer PCs outside the
 baseline byte map are already covered by the expanded corpus.
 
-There are 285 explicit contracts for П7 and 294 for the trainer. The review
+There are 285 explicit contracts for П7 and 311 for the trainer. The review
 requires a contract for each routine record with five or more incoming
 sites. New contracts live on the line immediately before their labels.
 The effects summary counts net W1, W2 and RAM page changes across one

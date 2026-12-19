@@ -120,6 +120,26 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    0x3f91:
+      "if control_flags & $10 or pending_real = 0 return\npending_real ← 0\nif language_mode = 0 enter $0878 (ALGOL, two increments)\nelse enter $0879 (FORTRAN, one increment)\nboth calls switch from П9 to П10",
+    0x8f3:
+      "A2 ← byte(8 × (B2 + 1))\nA0 ← byte(7 − A2.high)\nA0 indexes the pair at the cutoff\nA2.low distinguishes a split pair from a whole pair",
+    0x909:
+      "add 8 to A2.low\nif nibble carry clear the low digit at A0 and step back\nelse start with the whole pair at A0\nclear the remaining pairs to the group boundary",
+    0x1146:
+      "if BF = $EA set boolean_value to 0\nelse if BF = $E8 set it to 1\nelse report octal 0137 and retry at $1142\nemit a space after an accepted token",
+    0x1328:
+      "if boolean_value = 0 use $E8 + 2 (FALSE)\nelse use $E8 (TRUE)\nsend the token to $0CAE",
+    0x3f80:
+      "B0 ← boolean_value\npass $74 to $223B\nRAM[pointer_7] ← B0\nrestore page zero and return",
+    0x3d66:
+      "if items_left = 0 resume the list at $3D72\nelse insert a space in mode zero\nadvance pointer seven and decrement items_left\nrepeat at $3D5F",
+    0x3e00:
+      "n ← size_high:size_low\nA3:A4 ← n\nadd n twice to make 3n\ndouble to 6n, then add n\nreturn 7n modulo 65536",
+    0x3e1d:
+      "displacement ← 7 × size_high:size_low\npointer_7 ← (pointer_7 + displacement) mod 65536\nused for twelve digits and one header",
+    0x3e2e:
+      "displacement ← size_high:size_low\ndouble twice, carrying from A4 into A3\npointer_7 ← (pointer_7 + displacement) mod 65536\nused for six digits and one header",
     0x878:
       "with ACC zero, set A3.low to 2 and select page zero\nif B2 & $40 go to $08BE\nelse test the exponent at $08E0",
     0x8d0:
@@ -129,7 +149,7 @@ const algorithms = {
     0x900:
       "if A3.low ≥ 2 enter $0950\nelse test the sign in B2 at $0904",
     0x950:
-      "shared byte $22 is ORI on this path\nACC ← $57\njoin $0922 with a bias of $57\nif low($57 + limit − B2) ≠ 0 return at $092B",
+      "shared byte $22 is ORI on this path\nACC ← $57\njoin $0922 with a bias of $57\nif low($57 + limit − B2) ≠ 0 return at $092B\nelse dispatch via $092A to the range diagnostic at $08E6",
     0x833:
       "entier-tail only, after 255 multiplications\nB1 = 6 selects $76 below $12\n7 + $B carries, so advance A0 to 7\nstore $13 and clear pairs 6…0\nB2 stays 1, giving +13",
     0x94b:
@@ -346,6 +366,70 @@ export function checkAlgorithms(image, steps, counts) {
       if (pc === 0x15cc)
         check(dest(3) === (ram[38] === ram[39] ? 0x15d1 : 0x15d3));
     } else {
+      if (pc === 0x3f91) {
+        const skip = ram[0x44] & 16, pending = ram[0x3d], language = ram[0x38];
+        check(!acc && dest(4) === (skip ? 0x3fa9 : 0x3f95));
+        if (!skip) {
+          check(dest(7) === (pending ? 0x3f9b : 0x3fa9));
+          if (pending) {
+            check(at(8).at(-4) === 0x3d && !at(8).at(-1));
+            check(dest(13) === (language ? 0x879 : 0x878));
+            const store = at(language ? 15 : 16);
+            check(store[0] === 0x87a && (store.at(-1) & 15) === (language ? 1 : 2));
+          }
+        }
+      }
+      if (pc === 0x8f3) {
+        const scaled = ((ram[34] + 1) * 8) & 255;
+        check(!acc && at(11).at(-1) === scaled && at(19).at(-1) === ((7 - (scaled >> 4)) & 255));
+      }
+      if (pc === 0x909) {
+        const split = ram[26] & 8;
+        check(!acc && dest(2) === (split ? 0x90e : 0x911));
+        if (split) check(at(4).at(-4) === ram[24] && at(4).at(-1) === (ram[ram[24]] & 240));
+      }
+      if (pc === 0x1146) {
+        const token = ram[47];
+        check(!acc && dest(2) === (token === 0xea ? 0x114b : 0x1150));
+        if (token !== 0xea) check(dest(5) === (token === 0xe8 ? 0x1155 : 0x1158));
+        if (token === 0xea || token === 0xe8) {
+          const store = at(token === 0xea ? 3 : 8);
+          check(store[0] === 0x114b && store.at(-4) === 0x42 && store.at(-1) === +(token === 0xe8));
+        } else check(dest(7) === 0xd82 && (at(7)[3] & 255) === 0x5f);
+      }
+      if (pc === 0x1328) {
+        const value = ram[0x42], call = at(value ? 4 : 5);
+        check(!acc && dest(2) === (value ? 0x132e : 0x132d));
+        check(call[1] === 0xcae && (call[3] & 255) === (value ? 0xe8 : 0xea));
+      }
+      if (pc === 0x3f80) {
+        const target = ram[0x74] * 256 + ram[0x75];
+        const store = at(16);
+        check(!acc && store[0] === 0x223f && store.at(-4) === target && store.at(-1) === ram[0x42] && !(at(18)[3] >> 11));
+      }
+      if (pc === 0x3d66) {
+        const left = ram[0x7e] * 256 + ram[0x7f];
+        const branch = ram[0x7e] ? 7 : 11;
+        check(!acc && at(branch)[0] === 0x3d6a && dest(branch) === (left ? 0x3d6c : 0x3d72));
+        if (left) check(at(branch+4)[0] === 0xdf6 && dest(branch+6) === (ram[0x5c] ? 0xdff : 0xdfb));
+      }
+      if (pc === 0x3e00 || pc === 0x3e1d || pc === 0x3e2e) {
+        const n = ram[0x7e] * 256 + ram[0x7f];
+        const base = pc === 0x3e00 ? 0 : ram[0x74] * 256 + ram[0x75];
+        const value = (base + n * (pc === 0x3e2e ? 4 : 7)) & 65535;
+        const end = pc === 0x3e00 ? 0x3e1c : pc === 0x3e1d ? 0x3e2d : 0x3e4e;
+        // Carries change the number of instructions, so inspect the last
+        // writes to the pair before its own return.
+        const pair = pc === 0x3e00 ? 27 : 0x74;
+        let high, low, j = i;
+        for (; j < steps.length && steps[j][0] !== end; ++j) {
+          const s = steps[j];
+          if (s.length < 12 || s.at(-5) !== 1) continue;
+          if (s.at(-4) === pair) high = s.at(-1);
+          if (s.at(-4) === pair+1) low = s.at(-1);
+        }
+        check(!acc && j < steps.length && high === value >> 8 && low === (value & 255));
+      }
       if (pc === 0x878)
         check(!acc && (at(2).at(-1) & 15) === 2 && dest(7) === (ram[34] & 64 ? 0x8be : 0x8e0));
       if (pc === 0x8d0)
@@ -403,19 +487,21 @@ export function checkAlgorithms(image, steps, counts) {
             at(6).at(-1) === ram[ram[24]],
         );
       }
-      if (pc === 0x3e67 && ram[0x5b] === 6) {
+      if (pc === 0x3e67) {
+        const pairs = ram[0x5b] / 2;
+        check(pairs === 3 || pairs === 6);
         const start = ram[acc] * 256 + ram[(acc + 1) & 255];
         let n = 0;
         for (let j = i; j < steps.length && steps[j][0] !== 0x3e84; ++j) {
           const s = steps[j];
           if (s[0] !== 0x3e55 && s[0] !== 0x3e83) continue;
           check(
-            s.at(-4) === start + n &&
-              s.at(-1) === (n === 3 ? ram[34] : ram[7 - n]),
+            s.at(-4) === ((start + n) & 65535) &&
+              s.at(-1) === (n === pairs ? ram[34] : ram[7 - n]),
           );
           ++n;
         }
-        check(n === 4);
+        check(n === pairs + 1);
       }
     }
   };
