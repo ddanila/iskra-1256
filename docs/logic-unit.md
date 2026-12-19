@@ -53,8 +53,8 @@ scan being present.
 
 The text states **45** micro-operators in §3.4 and on p. 37. We count
 **44** rows on p. 44 (24 left, 20 right), covering 244 possible byte
-encodings when variable fields are expanded. The 73 П7 sessions and
-the trainer sessions together exercise 214 of these bytes. Each of the
+encodings when variable fields are expanded. The [profiled workloads](isa-profile.md)
+together exercise 214 of these bytes. Each of the
 three workload groups (П7, FORTRAN, ALGOL) reaches all 44 visible rows.
 No observed opcode is outside the table. The other 30 listed encodings
 and individual operands, data paths and flag conditions remain separate

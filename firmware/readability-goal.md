@@ -17,22 +17,10 @@ Keep cross-ROM comparisons and DAC synchronized throughout.
 
 ### Trainer baseline
 
-For the workload at [the verified checkpoint](#verified-checkpoint),
-addresses below are offsets in the combined image. Instruction coverage
-counts distinct retired starts divided by declared starts. Byte coverage
-counts each address once across instruction, operand and table reads.
-
-| Evidence | П10 ($0000–$1FFF) | П9 ($2000–$3FFF) | Combined |
-|---|---:|---:|---:|
-| Retired / declared instruction starts | 3,004 / 3,010 | 4,304 / 4,319 | 7,308 / 7,329 |
-| Instruction coverage | 99.80% | 99.65% | 99.71% |
-| Declared starts never executed | 6 | 15 | 21 |
-| Byte coverage | 95.72% | 97.51% | 96.61% |
-| Unclassified bytes | 225 | 153 | 378 |
-| Conditional sites never visited | 0 | 2 | 2 |
-| Visited decisions missing a distinct second successor | 20 | 28 | 48 |
-| Names flagged for review | 54 | 90 | 144 |
-| Handwritten routine contracts | 105 | 303 | 408 |
+Use the [generated report](#verified-checkpoint) to compare П10 and П9.
+Instruction coverage divides distinct retired starts by declared starts.
+Byte coverage counts each address once across instruction, operand and
+table reads. A table read can improve byte coverage without proving code.
 
 ### What remains for the trainer
 
@@ -62,91 +50,39 @@ that a reader can predict the behavior.
 
 ## Progress across both images
 
-See [reading paths](reading-paths.md) for the checked examples and evidence
-limits. The [generated report](../tools/readability.py) distinguishes
-named entries through their first transfer from handwritten contracts.
-The latter describe the routine as a whole. Separate entry notes describe
-alternate entries outside the catalog routine records. Full routine semantics remain
-open where a caller, exit or data interpretation is unresolved.
+Follow the [reading paths](reading-paths.md) to compare the evidence for
+each image. A named entry describes a path through its first transfer.
+A routine contract also needs callers, effects and exits. Check predictions
+against [recorded decisions](decisions.md) and vary the input. For example,
+the [cassette replay](reading-paths.md#follow-a-cassette-field-in-both-directions)
+revealed instructions previously represented as data.
 
 ## Verified checkpoint
 
-[The assembly and replay inputs](https://github.com/ddanila/iskra-1256/commit/056332e)
-and [the DAC explorer](https://github.com/ddanila/dac/commit/c786595)
-share the same source revision. At that revision, reproduce the tables
-with `make firmware-reader RESTORED=1`. Run `python3 -m tools.readability --check`
-to check the report against the generated reader and audit.
+Run `make firmware-reader RESTORED=1` and open
+`build/semantic/readability.md` for the revision, coverage and review
+totals. Run `python3 -m tools.readability --check` to compare the report
+with the local audit and reader inputs. The audit includes sessions
+without a step recording.
 
-| Evidence | П7 | Trainer |
-|---|---:|---:|
-| Declared instruction starts in source and stock listing | 8,828 | 7,329 |
-| Distinct instructions retired in the audit | 7,964 | 7,308 |
-| Retired starts still represented as raw bytes | 0 | 0 |
-| Conditional sites with recorded flag writers | 729 | 718 |
-| Conditional sites with no recorded visit | 67 | 2 |
-| Visited decisions missing a distinct second successor | 201 | 48 |
-| Entries with a recorded example through return | 820 | 861 |
-| Unclassified bytes | 790 | 378 |
-
-Step recordings cover a subset of the full audit. See
-[interpreter decisions](decisions.md) for checked predictions.
-The [cassette example](reading-paths.md#follow-a-cassette-field-in-both-directions)
-shows why the corpus matters. One additional regression exposed 44
-instructions that previously appeared as data.
-
-[Following a declaration](trainer-declarations.md) shows why the
-asterisk in a FORTRAN initializer can run the store more than once.
-All 32 listing lengths and 16
-character entries have reads. A [SWITCH comparison](trainer-transfers.md#how-a-jump-changes-the-next-listing)
-explains a changed listing after a jump into a loop.
-
-The [capacity comparisons](capacity.md) show which writes precede a
-collision. Twelve trainer programs add 12 instruction starts and six
-second outcomes. Three П7 prompts explain the 21-byte repetition that
-turns six letters into 180 writes. The assembly now holds the routine
-contracts that the reader previously supplied separately.
-
-[Following a jump](trainer-transfers.md) covers 50 more trainer inputs.
-They reach 34 additional instruction starts. The step recordings link
-grammar calls to their targets and show how the same name can be legal
-in a SWITCH and rejected in a direct GO TO. Two bounded comparisons
-check a repeating link scan and stay outside the session count.
-
-[Reconstructing a listing](trainer-editor.md) follows the name map in
-both directions. The editor examples account for 45 additional retired
-starts. Forty appeared as raw bytes in the previous source. The character
-and length tables have checked index bounds even for slots without reads.
-
-The [COMMON comparisons](trainer-storage.md) explain a collision between
-an array element and another variable. The [Reset recordings](../docs/firmware-audit.md#keyboard-reset-after-a-run)
-reach $0100 through the modeled keyboard switch after a cold start.
-All eight entry candidates from the original trainer comparison have
-witnesses. The unvisited starts above still need separate explanations.
-
-The [argument and result recordings](trainer-arguments.md) include a
-successful FORTRAN array call and a shorter array that restarts RUN.
-The [digit conversions](trainer-scales.md) have a separate directed
-test for all two-digit inputs in both images. That test cannot promote
-an unobserved instruction.
-
-The [negative ENTIER and short cassette cases](alternate-paths.md)
-establish both roles of trainer $0808 and 11 more П7 instructions. The
-audit rejects unclassified directives at observed table locations and
-stale question marks on executed instructions.
+Use the [source decisions](../docs/firmware-audit.md#source-decisions)
+to distinguish observed execution from directed tests. For example,
+[following a declaration](trainer-declarations.md) shows why an asterisk in
+a FORTRAN initializer can run the store more than once. The [SWITCH comparison](trainer-transfers.md#how-a-jump-changes-the-next-listing)
+explains why a jump into a loop changes the next listing.
 
 Three disputed targets remain, all in П7. $22F1 and $23C5 lie in
 missing bytes. $23CD is an operand with no observed instruction entry.
 See [questions 88–90 and 104–116](../docs/open-questions.md). The archive comparison and the
 manual specify behavior and provenance. Neither provides missing opcodes.
 The remaining work also includes higher-level contracts and the unobserved
-decisions above.
+decisions in the report.
 
 ## Start with names and routine contracts
 
-At [revision 4e25ef7](https://github.com/ddanila/iskra-1256/commit/4e25ef7),
-the naming review flagged 308 П7 names and 206 trainer names for inspection.
-These are review hints. A hardware-level name can be the clearest description
-when a register serves different purposes in different callers.
+Treat naming flags as review hints. A hardware-level name can be the
+clearest description when a register serves different purposes in
+different callers.
 
 Use the per-image `build/semantic/<image>/naming.csv` from
 `make firmware-report RESTORED=1`. Start with frequently called routines.

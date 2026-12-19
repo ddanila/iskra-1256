@@ -1,4 +1,4 @@
-"""Reproduce the two tables in firmware/readability-goal.md after firmware-reader."""
+"""Summarize firmware-reader evidence by image and trainer ROM."""
 
 import argparse
 import csv
@@ -36,6 +36,8 @@ def load(image):
         "steps": reader["total"],
         "declared": declared,
         "retired": retired,
+        "baseline": audit["baseline"],
+        "roles": audit["roles"],
         "bytes": [pc for pc, bits in enumerate(audit["roles"]) if bits != "0"],
         "unknown": unknown,
         "flags": set(map(int, reader["flags"])),
@@ -74,8 +76,24 @@ def counts(data, lo=0, hi=16384):
     }
 
 
+def coverage(roles):
+    seen = len(roles) - roles.count("0")
+    return {
+        "Instruction starts": f"{sum(bool(int(bits) & 1) for bits in roles):,}",
+        "Operand bytes": f"{sum(bool(int(bits) & 2) for bits in roles):,}",
+        "Table bytes": f"{sum(bool(int(bits) & 4) for bits in roles):,}",
+        "Distinct bytes": f"{seen:,}",
+        "Unseen bytes": f"{len(roles) - seen:,}",
+        "Byte coverage": f"{seen / len(roles):.2%}",
+    }
+
+
 def checkpoint(data):
     return {
+        "Audit sessions": f"{data['sessions']:,}",
+        "Step recordings": f"{data['paths']:,}",
+        "Recorded steps": f"{data['steps']:,}",
+        "Named entries": f"{len(data['segments']):,}",
         "Declared instruction starts in source and stock listing": f"{len(data['declared']):,}",
         "Distinct instructions retired in the audit": f"{len(data['retired']):,}",
         "Retired starts still represented as raw bytes": f"{len(data['retired'] - data['declared']):,}",
@@ -94,34 +112,51 @@ def rows(*columns):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="reject stale goal tables")
-    args = parser.parse_args()
+def report():
     p7, trainer = map(load, ("p7", "trainer"))
     if p7["source"] != trainer["source"]:
         raise ValueError("Mixed source revisions")
-    tables = [
-        rows(counts(trainer, 0, 8192), counts(trainer, 8192), counts(trainer)),
-        rows(checkpoint(p7), checkpoint(trainer)),
+    maps = [
+        coverage(data[key]) for data in (p7, trainer) for key in ("baseline", "roles")
     ]
-    print(*tables, sep="\n\n")
-    for image, data in zip(("П7", "Trainer"), (p7, trainer)):
-        print(
-            image,
-            data["source"][:7],
-            data["sessions"],
-            "sessions,",
-            data["paths"],
-            "recordings,",
-            f"{data['steps']:,} steps,",
-            len(data["segments"]),
-            "named entries",
-        )
+    return f"""# Firmware readability
+
+Research revision `{p7["source"]}`
+
+| Evidence | П7 | Trainer |
+|---|---:|---:|
+{rows(checkpoint(p7), checkpoint(trainer))}
+
+## Byte roles
+
+A byte can have several roles. Coverage counts it once.
+
+| Evidence | П7 baseline | П7 audit | Trainer baseline | Trainer audit |
+|---|---:|---:|---:|---:|
+{rows(*maps)}
+
+## Trainer by ROM
+
+| Evidence | П10 ($0000–$1FFF) | П9 ($2000–$3FFF) | Combined |
+|---|---:|---:|---:|
+{rows(counts(trainer, 0, 8192), counts(trainer, 8192), counts(trainer))}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="reject a stale report")
+    parser.add_argument("--output", type=Path, help="write the report to this file")
+    args = parser.parse_args()
+    result = report()
     if args.check:
-        goal = Path("firmware/readability-goal.md").read_text()
-        if not all(table in goal for table in tables):
-            raise SystemExit("Readability goal tables differ from this build")
+        path = args.output or Path("build/semantic/readability.md")
+        if not path.is_file() or path.read_text() != result:
+            raise SystemExit(f"Missing or stale {path}. Run make firmware-reader.")
+    elif args.output:
+        args.output.write_text(result)
+    else:
+        print(result, end="")
 
 
 if __name__ == "__main__":

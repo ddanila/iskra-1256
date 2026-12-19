@@ -7,32 +7,18 @@ starts at power-on and enters through keyboard contacts.
 
 ## What the tests reach
 
-| Observation | Previous 37 sessions | Extended 604 sessions |
-| --- | ---: | ---: |
-| Instruction starts | 5,059 | 6,718 |
-| Operand addresses | 2,894 | 4,056 |
-| Table bytes read | 2,383 | 3,870 |
-| Distinct ROM bytes touched | 10,336 | 14,644 |
-| Bytes with no observed role | 6,048 | 1,740 |
-| Visited conditional sites with two observed successors | 274 / 488 | 503 / 667 |
-| Dispatch selections | 442 | 644 |
+Use the DAC coverage panel or the [generated reports](#reproduce-the-evidence)
+to compare the original examples with the expanded test suite. Both languages
+share startup, translation, arithmetic, editor and I/O paths. Count a shared
+address once when combining workloads. A byte may serve several roles.
 
-**89.38% of the 16 KiB image has an observed role.** Roles can overlap.
-The ALGOL sessions retire 5,812 distinct instruction addresses and FORTRAN
-5,890, both including startup. Their union includes shared translation,
-arithmetic, editor and I/O paths. The original 37 sessions remain the
-baseline for the museum's CPU comparison.
-
-Of 855 candidate entries (695 from the original analysis plus newly
-observed destinations), 847 executed. The remaining addresses are
-`0100 07AA 0808 0DF6 1F6E 2DB1 31F6 33D3`. Some may overlap other
-instructions or data. No claim of complete reachable coverage is possible
-until the unseen ranges and unvisited branch outcomes have been classified.
+The museum CPU comparison keeps its original workload. An entry absent
+from that workload can still be reached by a different program.
 The later [audit](firmware-audit.md) confirms $0808 via ENTIER(−1.01),
 $0DF6, $2DB1 and $31F6 through typed I/O, $07AA in the power scale,
 $1F6E through LABEL, $33D3 in the short array call and $0100 after
-[keyboard Reset](firmware-audit.md#keyboard-reset-after-a-run). The table above
-retains the original 604-session comparison.
+[keyboard Reset](firmware-audit.md#keyboard-reset-after-a-run).
+
 A passing diagnostic checks the first reported error. It contributes
 separately from successful computations.
 
@@ -45,8 +31,7 @@ workload witnesses as the coverage panel.
 
 ## Try the programs
 
-The [examples](../examples/trainer/) include ten additional runnable
-exercises. Two adapt published algorithms to the trainer dialect.
+Try these [trainer adaptations](../examples/trainer/) of published algorithms.
 
 * [Euler](../examples/trainer/euler.txt) specializes the
   [Revised Report on ALGOL 60, §5.4.4](https://cseweb.ucsd.edu/~goguen/courses/130/algol60.html)
@@ -101,8 +86,7 @@ Raw disagreement traces stay under `build/circuit/library/trainer-*.txt`.
 
 ## Agreement at $3A9D
 
-All 604 sessions pass the same replay checks. The old clear rule
-diverged on ten negative exponent cases, including one visible change.
+The old clear rule diverged on negative exponents and could change the display.
 Both engines now branch to $3AAE on the FORTRAN `0**(-1)` probe, print
 `0.0` and stop normally. See [the flag and diagnostic study](w2.md)
 for the previous traces, independent checks and remaining uncertainty.

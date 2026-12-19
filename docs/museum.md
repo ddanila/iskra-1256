@@ -11,17 +11,16 @@ and does not establish the version of the reader dumps.
 
 ## Local archive
 
-`make museum` downloads 253 photographs, 12 PDFs and 10 cover GIFs to
-`build/retro/`. Open `index.html` there. `manifest.json` records source
-URLs, titles, byte lengths and SHA-256 digests. The item file and
-external link lists were empty. The four related exhibits are separate
-catalog entries. The archive covers the 1982 entry only.
+`make museum` downloads the photographs, manuals and cover images for
+the 1982 entry to `build/retro/`. Open `index.html` there. See `manifest.json`
+for the inventory, source URLs, titles, byte lengths and SHA-256 digests.
+Related exhibits have separate catalog entries.
 
 `make museum OCR=1` also uses Poppler, ImageMagick and Tesseract with Russian language
 data. Pass `TESSDATA=/directory/containing/traineddata` for a local model.
 Search `build/retro/text/<id>-<scan>.txt` for individual pages. OCR of
 tables, circuit labels, two-page spreads and microfilm is unreliable.
-Verify against the PDFs. The current archive contains 605 scanned pages.
+Verify against the PDFs.
 The script reuses cached metadata and originals. Move the archive aside
 before refreshing it. The museum retains its photo credits.
 

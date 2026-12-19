@@ -7,8 +7,9 @@ The older machine-code lab and trainer panel retain their original corpora.
 
 ## Observations
 
-For the current totals run `python3 -m tools.readability --check`
-after [building the reader](#from-audit-events-to-the-instruction-reader).
+Run `make firmware-audit-report RESTORED=1` for the per-image maps and
+totals in `build/firmware-audit/<image>/report.md`. [Build the reader](#from-audit-events-to-the-instruction-reader)
+to compare instruction coverage with byte coverage in `build/semantic/readability.md`.
 The [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
 distinguishes instruction, operand and table reads. Count the union
 to measure byte coverage. A change to a previously seen role can
@@ -21,9 +22,8 @@ page. A table observation records the actual slot read. These roles can
 overlap. Static targets, failed polls and bytes merely decoded by the
 assembler do not count as executed instructions.
 
-On П7, 303 reconstructed instruction starts and 144 reconstructed operands
-were reached. Eight experimental bytes remain unseen. All 57 missing
-bytes remain guarded. The two CPU models share the image, so agreement
+The emulator guards missing П7 bytes even when nearby reconstructed
+instructions run. The two CPU models share the image, so agreement
 cannot recover the historical values of missing bits.
 
 ## Store and reload a string
@@ -43,8 +43,7 @@ F04(2)
 The native run retires 472,953 instructions. The circuit comparison
 matches the display, checkpoints, final RAM and both 256-byte zones.
 The browser test checks the printed TEST and the complete tape digest.
-The additional session contributes 147 starts, 72 operands and 35 table
-reads. Of the starts, 44 previously appeared as raw data. At $1F70 the
+This replay revealed instructions previously marked as data. At $1F70 the
 selector 2 reads $1F74 and enters $1F75. The reconstructed calls at
 $20E4 and $20DE reach $3677 and $3600. See the [copy loop](../firmware/reading-paths.md#follow-a-cassette-field-in-both-directions).
 The string tag $2F bypasses the numeric path at $3610. This example
@@ -87,10 +86,7 @@ The factory-04 recording had already tested ПРОГР 2.
   It saves and restores the device and width. The first pass reaches
   $01F4 → $01CF for another line. The second takes $01F2 → $01F6
   and returns to the prompt via $01F8. The control goes to $06F5.
-* The two runs retire 38,622 and 34,397 instructions respectively.
-  The listing adds 24 starts and 22 operands from existing static
-  disassembly plus seven table bytes. Every declared П7 text byte now
-  has a witnessed read. Undiscovered strings may still exist.
+* Every declared П7 text byte now has a witnessed read. Undiscovered strings may still exist.
 
 ### Trainer reports a key during CHAR
 
@@ -190,12 +186,10 @@ The false condition skips the jump, so the target can be absent.
 Run `make firmware-completion` for all three native checks. They use the
 fast C core and verify the display, selector state, stack, transfers and
 ordered reads. The [audit corpus](../firmware/audit-runs.json) includes
-the circuit-checked contacts and digests. The pair adds 18 observed bytes,
-including eight instruction starts, seven operands and the three-byte
-prefix `НЕ `. Omitting the start number also exercises five previously
-decoded instructions at $059E–05A5. The comparison with $12 succeeds
-and $05A5 supplies 2 for A3.H. These eight bytes bring the total gain
-to 26. The assembler produces the same ROM and validity mask.
+the circuit-checked contacts and digests. Both the prefix `НЕ ` and the
+shared suffix have witnessed reads. Omitting the start number also
+exercises the instructions at $059E–05A5. The comparison with $12 succeeds
+and $05A5 supplies 2 for A3.H. The assembler produces the same ROM and validity mask.
 
 ### Separate F01 example
 
@@ -253,9 +247,9 @@ control too. The audit worker explicitly disconnects the drive for this control.
 The [logical cassette adapter](../third_party/dac-emulation/machines/iskra1256/cassette.h)
 models 256-byte zones inferred from П7. Both processors use that adapter.
 The [drive documentation](cassette.md) leaves the trainer controller
-protocol unresolved. This experiment establishes execution of 97 new
-instruction starts under synthetic conditions. A capture from the
-original controller is needed to identify the physical EOF condition.
+protocol unresolved. The observed execution depends on synthetic
+conditions. Identifying the physical EOF condition requires a capture
+from the original controller.
 
 | Additional native control | Observation |
 |---|---|
@@ -323,7 +317,6 @@ empty drive. Each worker starts with its own 4 KiB RAM and media. Expand
 One press of RECORD produces `!0021 RECORD` and starts three write
 and readback attempts. The native and circuit logs agree through the
 last keyboard wait, including RAM and the bytes left on the cassette.
-This run adds 66 instruction starts and 33 operands to the audit.
 
 1. **Write.** The [transfer loop](../firmware/trainer/10_translation.asm)
    sends RAM $0000–0017 and $0020–0FFF in order. It skips A0–A7 at
@@ -431,57 +424,31 @@ static instructions, tables and text.
   enters $0950 from $0902 and fetches the immediate at $0951. The audit rejects executed data directives and stale
   uncertainty markers on witnessed instructions and table reads.
 * [The short read](../firmware/alternate-paths.md#when-the-cassette-runs-out-of-fields)
-  exposes 11 П7 instructions and explains the zero reply slot at $328A.
-  The four cassette recordings identify 41 previously unclassified
-  table bytes, including $1552, $1F1F and $328A. The grammar ranges
-  have observed readers. Their individual field meanings remain open.
+  explains the zero reply slot at $328A. The cassette runs also read
+  $1552 and $1F1F. The grammar ranges have observed readers, but individual
+  field meanings remain open.
 
-The [typed program cases](../firmware/trainer-fields.md) add 36 sessions,
-84 retired starts, 61 operand roles and 12 table reads at distinct new
-slots. Five of those starts were still raw bytes in the previous source.
-The remaining 79 confirm previously declared instructions. **array-io**
-and **format-reversion** reach $31F6 and $0DF6 via the nonzero count at
-$3D6A. **boolean-literal** reaches $2DB1 through an unnamed output field.
-The source for each example, subsequent keys and expected output are in
-[trainer-replays.json](../firmware/trainer-replays.json).
+Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
 
-The [argument](../firmware/trainer-arguments.md) and
-[scale](../firmware/trainer-scales.md) cases add 61 recordings to that
-checkpoint, with 154 new instruction starts, 100 operand addresses and
-51 table slots. Of the starts, 52 previously appeared as raw bytes. The
-rest were static decodes. **power-within** calls $07AA, **pass-label**
-enters $1F6E and **short-argument** calls $33D3 before restarting RUN.
-Run `python3 -m tools.trainer_limits` to reproduce excluded cases
-that hit the invalid decimal input guard. Run `make firmware-digits`
-for the separate register tests, including the repeated initializer
-count check across all incoming byte and flag combinations.
-
-The [storage comparisons](../firmware/trainer-storage.md) and device
-controls add another 32 trainer sessions, 18 retired starts, 16 operands
-and ten table slots. Seven of the starts previously appeared as raw data.
-All eight candidate entries from the 604-session comparison now have
-witnesses. Other static instructions remain unvisited.
-
-The [source editor](../firmware/trainer-editor.md) adds 22 sessions,
-45 retired starts, 32 operand bytes and 39 table slots. Forty starts
-were previously raw data. The length and character tables have separate
-[checks](../tools/editor-algorithms.mjs) for masked selectors without
-a read. Those checks add no audit coverage. Four DELETE examples verify
-both the raw cursor sequence and the final text in the browser.
-
-The [label and procedure comparisons](../firmware/trainer-transfers.md)
-add 50 sessions. They reach 34 more declared instructions, 27 operands
-and 18 table slots. To inspect the two decks that repeat the link scan,
-run `python3 -m tools.computed_goto`. It checks matching circuit and
-reference events and three cycles of 87 instructions in each deck. No
-bounded run contributes to the totals above.
-
-The [capacity checks](../firmware/capacity.md) add 12 trainer sessions
-and three П7 sessions. The trainer reaches 12 more declared starts and
-ten operand bytes. The last three instructions at $26F6–26FA replace
-an out-of-range upper bound with $0E00. The П7 recordings add no new
-instruction starts. They show how the closing quote can disappear
-and predict the 180 writes in **quote-limit**.
+* [Typed fields](../firmware/trainer-fields.md) show how **array-io** and
+  **format-reversion** reach $31F6 and $0DF6 via the nonzero count at $3D6A.
+  **boolean-literal** reaches $2DB1 through an unnamed output field.
+* For [arguments](../firmware/trainer-arguments.md) and
+  [scales](../firmware/trainer-scales.md), compare **power-within** at
+  $07AA, **pass-label** at $1F6E and **short-argument** at $33D3 before
+  RUN restarts. Use `python3 -m tools.trainer_limits` for cases stopped by
+  the decimal guard and `make firmware-digits` for directed register tests.
+* [COMMON](../firmware/trainer-storage.md) shows how an array element can
+  overwrite another variable. In the [editor](../firmware/trainer-editor.md),
+  compare the DELETE cursor sequence with the final text. Separate
+  [selector checks](../tools/editor-algorithms.mjs) bound unread indexes.
+* For [computed jumps](../firmware/trainer-transfers.md), run
+  `python3 -m tools.computed_goto` to compare circuit and reference events
+  over three cycles of the 87-instruction link scan. Bounded runs and
+  directed checks stay outside audit coverage.
+* The [capacity checks](../firmware/capacity.md) show how $26F6–26FA
+  replaces an out-of-range upper bound with $0E00 and why a missing
+  closing quote leads to 180 writes in П7 **quote-limit**.
 
 The [declaration and listing comparisons](../firmware/trainer-declarations.md)
 trace an asterisk from П10 into the П9 copy loop. **repeat-below**

@@ -24,3 +24,16 @@ current [audit workflow](docs/firmware-audit.md) still uses the browser
 catalog during setup. Treat DAC as an essential part of presenting the
 research. When significant findings are verified, update its coverage
 maps, source links and replayable examples together.
+
+## Documentation
+
+Write for someone trying to understand or reproduce the machine’s behavior.
+Explain decisions, evidence, uncertainty and how to verify a claim. Keep
+addresses, limits, worked values and measurements that explain a finding.
+For a historical comparison, identify the revision or workload.
+
+Keep changing inventories and progress totals in generated reports. Link
+to the source, command or DAC view instead of copying counts of routines,
+tests, sessions, labels or coverage into prose. Check consistency in code.
+Adding a routine, test or replay should only need a documentation edit
+when it changes what a reader needs to know or do.

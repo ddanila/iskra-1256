@@ -49,21 +49,10 @@ Observed table offsets use `lo(label)`. An unclassified byte may still be code.
 
 [Decode stored programs and read the arithmetic columns](algorithms.md).
 [Follow 9+3 through both images](walkthroughs.md) or inspect the
-[704 annotated landmarks](symbols.json). The source also names 138 data
-locations. The 211 checked dispatch annotations include six entries with
-individual semantic notes. Each entry is counted once. A local action can be known while
+[annotated landmarks](symbols.json). Distinguish an observed dispatch
+edge from the operation at its destination. Both can be known while
 the corresponding language construct remains open.
 
-|Review outcome|П7 entries|Trainer entries|What supports it|
-|---|---:|---:|---|
-|Annotated|371|230|A specific note on the operation, experiment or hypothesis|
-|Operation|465|365|Instruction pattern or transfer at the entry|
-|Dispatch action|105|100|Observed table edge and local action|
-|Unresolved|1|0|An alternative entry inside an operand|
-
-The baseline totals cover 1,637 entry points. Branches and other named locations
-bring the current inventory to 3,484 named locations. Three targets still
-need evidence. Their names describe the incoming path or enclosing operand.
 П7 $22F1 and $23C5 are holes. $23CD is a potential call into an operand.
 Trainer $0808 is both an instruction and the operand of $0807.
 Trainer $0950 is both the operand of $094F and [ORI $57](alternate-paths.md#integer-assignment).
@@ -107,11 +96,8 @@ listing, the address map for labels and DELETE on a multi-column token.
 
 Read [the recovered paths](reading-guide.md#follow-the-newly-recovered-paths)
 for RECORD, the token directory boundary, RUN and D-RUN, expression
-evaluation and decimal output. The extended inventory adds 160 trainer
-entries and assigns roles to 2,427 formerly unclassified bytes. The two
-images then contained 1,081 and 1,079 unclassified bytes respectively.
-See [the byte-level results](../docs/firmware-audit.md) for role
-overlaps and the distinction between unclassified and unseen.
+evaluation and decimal output. See [the byte audit](../docs/firmware-audit.md)
+for overlapping roles and the distinction between unclassified and unseen.
 
 [Trace a declaration](trainer-declarations.md) through the decimal
 count reader, a repeated store and an indexed load. Compare the
@@ -145,41 +131,26 @@ component of a global or local label in the page modules. It covered
 `case`. A match identifies a candidate for review. A name such as
 `test_transfer_count` already tells a reader what is being tested.
 
-|Image|Screened|Screened and renamed|All direct renames|Literal after first pass|
-|---|---:|---:|---:|---:|
-|П7|712|376|501|140|
-|П10 + П9|490|262|351|84|
-
-The second pass changed 170 П7 and 104 trainer names, including 221 of
-the original 224 literal labels. The final pass named both П7 gaps by
-the transfer-count test and named alternate targets by their enclosing
-instructions. It also replaced page-only dispatch names with descriptions
-of the selectors or destinations. The `expanded` list records
-second-pass addresses separately. A descriptive name may express a local
-operation while its full role in the language remains uncertain.
-
-Direct renames include helpers outside the screen. A local label whose
-parent alone changed is excluded. The last column uses the narrower
-[spelling check](../tools/firmware_naming.py) across the entire image.
-It overlaps the other columns. Dispatch labels and operation names may
-still lack a language-level meaning.
+The manifest records second-pass addresses under `expanded`. The
+[spelling check](../tools/firmware_naming.py) identifies literal labels.
+For gaps, name the incoming test. For alternate targets, identify the
+enclosing instruction. For dispatch labels, describe the selector or
+destination when the language-level meaning is uncertain.
 
 Run `make firmware-assemble` to reject placeholder names and verify both
 images. The historical address lists remain in the naming manifest.
 Run `make firmware-listings RESTORED=1` to round-trip all three exports
 and check their instruction boundaries against the reviewed sources.
 The [expression walkthrough](reading-guide.md#trace-an-expression-from-the-keyboard)
-uses `make firmware-expanded RESTORED=1`. Its 16 separate runs contribute
+uses `make firmware-expanded RESTORED=1`. Its replays contribute
 `algorithms` to the two JSON indexes. The fast trace supplies the first
 step and count for each selected event. Circuit replay compares the
-session observations and final state. The 50 trainer PCs outside the
-baseline byte map are already covered by the expanded corpus.
+session observations and final state.
 
-The review
-requires a contract for each routine record with five or more incoming
+The review requires a contract for each routine record with five or more incoming
 sites. The assembly carries the text immediately before each label
 or explicit overlapping entry. The reader also checks the addresses
-of the 40 contracts originally supplied separately.
+of the contracts originally supplied separately.
 The effects summary counts net W1, W2 and RAM page changes across one
 returning sample per caller, including nested calls. Temporary changes
 can disappear by return. In `naming.csv`, `review_flags` marks register
@@ -268,10 +239,11 @@ Set `WASI_CC` as for the museum build. Outputs stay under `build/semantic/`.
 
 |Target|Result|
 |---|---|
-|firmware-expanded|Both baseline reports, 604 trainer runs, and 13 recovery probes and 16 algorithm replays|
+|firmware-expanded|Baseline reports, trainer workloads, recovery probes and algorithm replays|
+|firmware-reader|Checked recordings, listings and the coverage summary in `readability.md`|
 |firmware-assemble|Native assembly and byte ownership check including every explicit hole|
 |firmware-verify|Also rebuild both projects and load them as isolated overlays in WebAssembly|
-|firmware-trace|81 restored catalog runs and 64 differential probes including one save then load|
+|firmware-trace|Restored catalog runs and differential probes including one save then load|
 |firmware-inventory|Combine retirement, operand and lookup evidence with static control flow|
 |firmware-compare|Rank cross-image prefix candidates in pairs.json|
 |firmware-analyze, firmware-docs|Validate probes, build p7.json, trainer.json and each image's reference.md|
@@ -281,20 +253,13 @@ and tables to example runs. The per-image `gaps.csv` prioritizes incoming
 edges, then nearby table reads and code. This ordering suggests experiments.
 It does not classify the gaps.
 
-The 145 baseline runs reach 7,495 П7 and 5,059 trainer instruction addresses. There
-are 564 and 300 observed call destinations, plus 93 and 42 static candidates.
-Including dispatch and vectors gives 942 and 695 entries. Every entry gets
-a mechanical review of incoming edges, reachable instructions, outgoing calls,
-tail exits, paired returns, masks, devices and session counts. Some entries
-share code. Only the catalog has individual semantic annotations. The remainder
-still need interpretation. П7 $23CD remains a potential call into an
-operand. The larger audit resolves the trainer call to $0808. The trace corpus does not exercise every hardware configuration.
+Use `entries.csv` to compare incoming edges, reachable instructions,
+outgoing calls, tail exits, paired returns and device activity. Some
+entries share code. A static candidate may have no recorded visit.
 
-The two `entries.csv` files include all 1,637 entries. Of these, 885 on П7 and
-655 on the trainer have at least one first-visit record. The remaining 97
-have no retirement in this corpus. Each `.entries` row records PC, one-based
+Each `.entries` row records PC, one-based
 step, predecessor (16384 at power on), successor, packed states before and
-after and the incoming stack slot. The 35 compressed recordings generated by
+after and the incoming stack slot. The compressed recordings generated by
 `firmware-report` include all retired steps of their selected sessions.
 The DAC viewer fetches them on demand. A selected session can have first-visit
 evidence even if there is no returning CALL sample or full recording.
@@ -321,8 +286,8 @@ first 32 changed bytes, with the full count.
 
 The comparison requires at least five matching instructions with three
 distinct tokens. It preserves repeated targets, tries register renaming and
-caps prefixes at 24 instructions. Very common prefixes are skipped. The 565
-candidates overlap. A match suggests where to read next. It cannot identify
+caps prefixes at 24 instructions. Very common prefixes are skipped. Candidates
+can overlap. A match suggests where to read next. It cannot identify
 missing П7 bytes on its own. No reconstruction changed. Require independent
 evidence, a separate overlay trial, the complete regression and circuit suite
 and an explicit review of the pinned digest before updating a fragment.

@@ -14,9 +14,9 @@ The [logic-unit manual and OCR](docs/logic-unit.md) document the shared CPU.
 See [instruction coverage](docs/isa-profile.md) for the comparison of П7
 with the П10 + П9 trainer.
 
-The [functional reconstruction](docs/functional.md) supplies 455 experimental
-bytes in the damaged П7 region. The remaining 57 gaps stop execution
-on access. The original dumps stay unchanged.
+The [functional reconstruction](docs/functional.md) uses experimental
+bytes in the damaged П7 region. Access to an unresolved byte stops the
+emulator. The original dumps stay unchanged.
 
 Play Пётр Гангнус’s 1988 magazine game with `make play PROGRAM=treasure-island`.
 Enter `@06` to move right or `@02` to move down. See [cassettes and RAM](docs/media.md)
@@ -28,7 +28,7 @@ Try `make play PROGRAM=library-03` to enter the vector product example
 from Д14, including its six inputs.
 
 Try `make trainer` for the [П10/П9 programming trainer](docs/trainer.md),
-including FORTRAN, ALGOL, two 1987 engineering studies and two 1988 calibration examples.
+including FORTRAN, ALGOL, engineering studies and calibration examples.
 See [trainer coverage and circuit comparisons](docs/trainer-coverage.md).
 Run `make convergence-report` for the [logical carry study](docs/w2.md),
 strict replay of both images and [Reset matrix](docs/circuit-boot.md).
@@ -173,13 +173,13 @@ This builds the pinned C core with the guarded image and compares the
 browser screen and cursor with the native machine at every standard keyboard wait.
 See [БОСГИ](docs/bosgi.md) for the raster comparison, character atlas and
 the partial Д15 display diagnostic.
-The offline build includes 70 sessions. For the full 73-session DAC release,
+For the DAC release with restored examples,
 prepare both [workbook readings](docs/compatibility.md#analytical-chemistry-workbook-1993),
 run `make compatibility FETCH=1` for the community listing, then add
-`RESTORED=1` to the check-browser command. The exporter checks the three
-session digests before including the corrections and sources.
+`RESTORED=1` to the check-browser command. The exporter checks the session
+digests before including the corrections and sources.
 Run [the CPU comparison](docs/accuracy.md) with the same options. This includes
-[standalone circuit boots](docs/circuit-boot.md) and 78 startup trials, plus the
+[standalone circuit boots](docs/circuit-boot.md) and startup trials, plus the
 [parallel catalog regression](docs/circuit-boot.md#whole-library-regression).
 Copy `accuracy.json`, `bosgi.svg`, `island.tap`, `iskra.wasm`, `machine.json` and `NOTICE.txt` from `build/browser/` to
 the museum's `public/iskra-1256/` after committing the source and rebuilding.

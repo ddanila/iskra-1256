@@ -74,11 +74,10 @@ first flag differences, pending accesses and edge counts.
 
 ## Instruction evidence
 
-[81 sessions](isa-profile.md) retire 210,104,124 instructions across 214
-listed encodings. Per session the sampler retains the first retired
-instance per opcode, profiling detail and incoming flag pair. Empty boots
-are recorded separately. The resulting 106,156 П7 and 6,598 trainer
-samples include those boots. The directed set adds 32 states per byte
+The [instruction profile](isa-profile.md) breaks down coverage by workload.
+For each session the sampler retains the first retired instance per
+opcode, profiling detail and incoming flag pair. It records empty boots
+separately. The directed set adds 32 states per byte
 at PC 12FF, including return-stack wrap, nonzero retained addresses,
 missing RAM and the 30 unused listed encodings. Six unlisted bytes
 trap. Six [experimental aliases](undocumented.md) execute in both engines. See `vectors.json` for all twelve decoder results.

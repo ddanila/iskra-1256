@@ -630,6 +630,7 @@ firmware-reader: firmware-expanded firmware-listings firmware-audit-report reade
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
 	node tools/build-reader.mjs
 	node tools/check-decisions.mjs
+	$(PYTHON) -m tools.readability --output build/semantic/readability.md
 
 reader-test:
 	node --test tools/reader.test.mjs

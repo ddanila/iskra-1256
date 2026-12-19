@@ -233,54 +233,27 @@ already supplied a bias can obtain a different code.
 
 ### What the extended evidence changed
 
-|Trainer source at b1ef705|Bytes|Current interpretation|
-|---|---:|---|
-|Unclassified|872|Instruction starts, including the jump at $094F|
-|Unclassified|646|Instruction operands|
-|Unclassified|909|Confirmed lookup or dispatch reads|
-|Unclassified|1,079|Still awaiting evidence|
-|Packed selectors and token directory tail|21|14 instruction starts and seven operands|
-|Candidate dispatch offsets|17|Confirmed table reads|
-
-The [boundary manifest](trainer-recovery.json) records 886 starts
-as sequences of instruction widths. At
+The [boundary manifest](trainer-recovery.json) records instruction widths.
+A single byte can play different roles in different runs. At
 [$094F](trainer/06_arithmetic.asm#L1018), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
-BW2 at $0902. Only the fallthrough appeared in those 604 sessions.
+BW2 at $0902. The original trainer suite took only the fallthrough.
 The later [integer-real replay](alternate-paths.md#integer-assignment) takes
 the branch and executes ORI $57 at $0950. Both statements share $22.
 
-The 604 sessions include the original trainer baseline. The 160 new
-call and dispatch entries bring the trainer total to 855. Of these, 847
-executed. The [coverage report](../docs/trainer-coverage.md) describes the
-eight exceptions. The 1,740 unseen bytes in that report include statically
-interpreted material. At this stage 1,079 trainer bytes remained unclassified.
-
 ## Original baseline review
 
-|Measure|Before|After|
-|---|---:|---:|
-|Sessions|121|145|
-|Complete recordings|29|35|
-|Entry points|1,633|1,637|
-|Entries visited|1,533|1,540|
-|Entries with individual annotations|540|563|
-|Literal direct RAM operands|1,041|68|
-|Labels containing cell plus a hex address|299|0|
-|Page-module bytes marked unclassified|5,195|4,615|
-
-The 35 recordings include 276,043 matched CALL/RET pairs at 575 entries.
-A further 97 entries have static evidence only. Most entries still have
-a local operation or dispatch description. Some aliases describe just one
-observed use. In particular, inferred modes and flags need more exercises.
-The 57 remaining possible offsets between observed dispatch slots remain hypotheses.
-Byte identity does not establish their use or the original values of lost П7 bits.
+The [trainer coverage report](../docs/trainer-coverage.md) explains how
+later runs reached entries missing from the baseline. Unseen bytes may
+already have a static interpretation. A gap between dispatch slots alone
+does not establish that the intervening bytes are offsets. Byte identity
+cannot establish the original values of lost П7 bits.
 
 Run [the firmware report](README.md#reproduce-the-review) to recreate the
 per-image files under `build/semantic/`. Use `entries.csv` for the first visit,
 `review.csv` for open purposes, `ram.csv` for physical sites and value ranges,
 and `regions.csv` for contiguous data, holes, interior readers and the next
-check. The 491 ranges in that review included 223 in П7 and 268 in the trainer.
+check.
 The [later byte audit](../docs/firmware-audit.md) records new evidence
 independently so these historical workloads can still be compared.
 The [source checks](../tools/firmware_evidence.py) list each remaining literal

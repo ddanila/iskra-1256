@@ -121,10 +121,8 @@ the boot claim. See [open questions 71–74](open-questions.md).
 
 ## Whole-library regression
 
-The full museum export has 73 П7 sessions and eight trainer sessions.
-Both engines completed all 81 with 210,104,124 retirements per engine,
-51,980 contact tokens, 127,278 CRT bytes and 4,070 printer bytes.
-These are the exported scenarios, including their scheduled stops. They
+Both engines completed the exported П7 and trainer scenarios through
+their scheduled stops. They
 cover a sample of each program's possible inputs.
 
 ```sh
