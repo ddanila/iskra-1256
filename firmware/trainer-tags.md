@@ -170,6 +170,11 @@ For [class C](trainer/32_expressions.asm#L1530) $18 + $F7 wraps to $0F
 within page $38. Digit two takes the repetition path at $3805 first.
 It cannot select $3810 through this entry.
 
+Now [vary the low byte of pointer three](trainer-position.md).
+With $C8 the same calculation reads the DISPATCH opcode. $C0 and
+$C5 instead read two different ADD instructions with the same
+encoding. Both enter the operand at $38B4.
+
 ## How to verify the boundary
 
 After `make firmware-reader RESTORED=1` run the following commands.
@@ -178,6 +183,7 @@ keep their exact spaces and keys.
 
 ```
 python3 -m tools.trainer_prefixes
+python3 -m tools.trainer_position
 python3 -m tools.computed_goto
 python3 -m tools.trainer_limits
 python3 -m tools.readability --check

@@ -11,6 +11,9 @@ of both ROMs, follow [a character to device 12](printer.md).
 Compare [both keyboard registers](keyboard.md) in П7 and the trainer.
 Then follow [a letter into a CALL operand](trainer-tags.md) to see why
 one byte can be both a destination and part of another instruction.
+In [the pointer-three experiment](trainer-position.md), vary the array
+bound and the number of literal spaces to select any execution byte.
+Step through a CALL built from the preceding JMP and the following ADD.
 
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 

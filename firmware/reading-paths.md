@@ -222,6 +222,12 @@ Then open **scan-page** in **Bounded circuit recordings**. Step from
 the dispatch to the instruction at $3501 and watch the same tag
 return. The byte map counts completed sessions separately.
 
+To see [a CALL inside a jump](trainer-position.md#the-instruction-between-two-instructions),
+start **place-c0** at $3816. Step to $38B4, then into the class
+directory at $2924. Predict which digits survive the last three
+stores. Compare **place-self** at the same dispatch. The offset
+now comes from the DISPATCH opcode itself.
+
 Start **revisit-two** at $3A61. Read the word at $00CA and predict
 what the scanner will accept when the word becomes $018F. The
 [execution cursor](trainer-cursors.md) goes to $00CB. Now compare

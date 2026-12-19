@@ -580,7 +580,8 @@ check the printed bytes separately from the CRT.
 Some programs enter a repeatable loop. Others lead to a new table
 slot before a long scan. Keep the exact contacts in
 [the bounded case generator](../tools/trainer_prefixes.py). Record the
-dispatch step, reader, slot, destination and final step. Stop the
+read step, reader, slot, next PC and final step. For TABLE also record
+the loaded byte, including zero. Stop the
 native recorder at that boundary, starting with the same power-on
 state and 4 KiB used by the circuit. Reject a missing key, early
 wait, unexpected dispatch or mismatched processor state.
@@ -591,8 +592,17 @@ instruction reader replays the full recording, checking the memory
 size, absent accesses, flags, stack and effects. The generated
 report separates these steps from the sessions that reached a wait.
 The byte map retains the completed-session role bits. Its
-**Bounded dispatches** filter shows the readers, slots and destinations
-of the selected transfers without recoloring them.
+**Bounded recordings** filter includes the readers and slots, the
+instructions reached only here, and the operand of the shared CALL.
+Use [the separate boundaries](../firmware/bounded-boundaries.json)
+to check that these retirements still have their exact source widths.
+The reader compares this set with the recordings on every build.
+
+Run `python3 -m tools.trainer_position --jobs 8` to reproduce
+[the pointer sweep](../firmware/trainer-position.md). In a guarded
+recording, both models also attempt the next fetch. Its opcode
+and address identify where the evidence ends. A selected destination
+can be unlisted even when the dispatch itself retired correctly.
 
 Use [the $3501 case](../firmware/trainer-tags.md) as an example.
 The listing contains PAGE under the CALL operand even though this

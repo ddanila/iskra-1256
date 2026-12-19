@@ -235,6 +235,24 @@ at $094F lets `ORI $57` reuse $22 and supply $57 at $0951. Only use
 this form with evidence for both entries. A possible branch alone leaves
 the operand intact.
 
+With `CALL13` the low byte must also match the **next instruction**.
+The trainer uses both bytes again on the ordinary path.
+
+```asm
+.org $38B3
+    JMP $3809
+.overlap $38B4
+    CALL13 $0924
+    ADD [$38]
+```
+
+The resulting bytes are `2F 09 24 38`. The two middle bytes encode
+the call. In bank one the destination is $2924. Changing either
+neighbor can invalidate the shared instruction. The assembler
+checks the following opcode independently and rejects a data byte
+in its place. [Follow the measured path](../firmware/trainer-position.md#the-instruction-between-two-instructions)
+to see which registers it writes.
+
 ### Files and expansion
 
 [Try a macro](https://ddanila.github.io/dac/iskra-1256.html?lesson=16-macros#machine-code) or [open a two-file CRT program](https://ddanila.github.io/dac/iskra-1256.html?lesson=17-library#machine-code).

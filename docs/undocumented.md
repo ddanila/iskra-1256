@@ -106,8 +106,10 @@ bus conflicts outside the selected terms and delays remain open.
 
 ## Firmware and historical search
 
-The catalog traces record no instruction fetch of any of the twelve
-values. Among known П7 bytes, 450 match, with 251 observed operands,
+The original catalog traces record no instruction fetch of any of the
+twelve values. The [bounded keyboard programs](#firmware-witnesses)
+now reach some of them as the next PC. Among known П7 bytes in the
+catalog analysis, 450 match, with 251 observed operands,
 111 lookup sites and 88 unobserved. The trainer has 573 matches, 209
 operands, 94 lookup sites and 270 unobserved. Counts describe distinct
 locations. The six reconstructed matches at 20C5, 2256, 2260, 2267,
@@ -263,6 +265,29 @@ resolve the physical timing and priority.
 
 ## Firmware witnesses
 
+The [pointer-three programs](../firmware/trainer-position.md#where-both-models-stop)
+now give a way to reach the guard from power on without changing the
+ROM or inserting an instruction. In both precisions the circuit and
+interpreter stop with the same next address, byte and last retirement.
+
+| Program | Last retired PC | Next fetch | Existing use of that byte |
+|---|---|---|---|
+| place-c0, place-c5 | $2929 | $292A = $2B | Directory entry for class F |
+| place-c3 | $3816 | $3825 = $34 | ADDI operand |
+| place-c6 | $3816 | $3823 = $2A | CALL operand |
+| place-c7 | $3816 | $38F6 = $32 | ADDI operand |
+
+These are reachable decoder inputs. They give no evidence for the
+result **after** the fetch. In particular, treating the unconnected
+output as a no-op would introduce an unmeasured continuation.
+In [the scanned table](logic-unit.md#table-12-and-the-measured-workloads)
+on printed p. 44, $29 and $2C…$2F leave a gap at $2A…$2B. The
+entries $30, $31, $35 and $36 leave $32 and $34 unassigned.
+Keep the offset or operand in the source until an operation is established.
+Use `python3 -m tools.trainer_position` for the paired fetch boundaries.
+
+### Earlier static searches
+
 The loose walk allows both banks at executed addresses and assumes calls
 return. The second walk starts at 0000 and 0100, tracks УСП, wraps AP
 within a page, follows both branch outcomes, and propagates returns only
@@ -270,7 +295,7 @@ from reachable ВВ within the corresponding callee and depth. It stops
 before overwriting the 16-entry ring. Both use observed dispatch edges,
 respect known operand-only and lookup-only locations and stop at holes.
 
-None of the 15 loose candidates survives that second walk. П7 stops at
+None of the 15 loose candidates in that workload survives the second walk. П7 stops at
 22F1, 22FF and 23C5 on speculative paths. The walks cut calls at 292
 distinct П7 sites and 55 trainer sites at the depth limit. Unknown
 dispatch slots and missing bytes preclude a proof of unreachability.
