@@ -150,7 +150,7 @@ fetch_pair_66_into_control_flags:
     CALL decode_dimension     ; 3CB6 ПВ
     CALL pop_pointer_four     ; 3CB8 ПВ
     ADDI $C4                  ; 3CBA +С
-    CALL store_pair_indirect  ; 3CBC ПВ
+    CALL store_pair_indirect  ; 3CBC ПВ · tag+5 receives the element count (six in f-array-order)
     ADDI (7 << 4) | 3         ; 3CBE +С
     CALL copy_pointer         ; 3CC0 ПВ
     JMP route_fortran_expression ; 3CC2 БП

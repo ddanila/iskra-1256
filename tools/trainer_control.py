@@ -1,4 +1,4 @@
-"""Control records and evidence from the trainer's six-digit scalar interpreter."""
+"""Control records and evidence from the trainer's numeric interpreter."""
 
 import itertools
 import re
@@ -22,7 +22,7 @@ def number(raw):
     return ("-" if raw[-1] & 128 else "") + value
 
 
-def completed_stores(variables, writes):
+def completed_stores(variables, writes, width=4):
     """Track links at store time. Scratch copies and allocations lack the result header."""
     links = {v["tag"]: bytearray(v["link"].to_bytes(2, "big")) for v in variables}
     recent = {}
@@ -35,7 +35,7 @@ def completed_stores(variables, writes):
         recent[address] = event
         if event["pc"] != "3e83" or event["stack"][:1] != ["3f90"]:
             continue
-        base = address - 3
+        base = address + 1 - width
         bound = [v for v in variables if int.from_bytes(links[v["tag"]], "big") == base]
         if len(bound) != 1:
             continue
@@ -312,17 +312,26 @@ def saved_cursors(writes, stack_reads):
                 yield pair
 
 
-def timeline(structures, reads, updates):
+def timeline(structures, reads, updates, accesses=()):
     loops = [s for s in structures if s["kind"] == "loop"]
     active = []
     visits = []
     values = {}
-    events = [(e["step"], False, e) for e in reads] + [
-        (u["step"], True, u) for u in updates
+    events = [(e["step"], "cursor", e) for e in reads] + [
+        (u["step"], "scalar", u) for u in updates
     ]
+    events.extend((e["step"], "array", e) for e in accesses)
     successors = {a["step"]: b for a, b in itertools.pairwise(reads)}
-    for _, write, e in sorted(events, key=lambda entry: entry[0]):
-        if write:
+    for _, kind, e in sorted(events, key=lambda entry: entry[0]):
+        if kind == "array":
+            for visit in active:
+                if visit["iterations"]:
+                    row = visit["iterations"][-1]
+                    if not row.get("closed"):
+                        row.setdefault("arrayEvents", []).append(e["step"])
+                        e.setdefault("loopCounters", []).append(row["counter"])
+            continue
+        if kind == "scalar":
             values[e["tag"]] = e
             for visit in active:
                 row = visit["iterations"][-1] if visit["iterations"] else None
@@ -389,9 +398,14 @@ def explain(report):
     if "updates" not in report:
         return
     stores = {e["step"]: e for e in report["updates"]}
-    if stores:
-        yield "Completed numeric stores"
-    for u in stores.values():
+    accesses = {e["step"]: e for e in report.get("arrayEvents", [])}
+    if stores or accesses:
+        yield "Execution timeline" if accesses else "Completed numeric stores"
+    for step in sorted(stores.keys() | accesses.keys()):
+        if step in accesses:
+            yield f"  {step:>9}  {accesses[step]['summary']}"
+            continue
+        u = stores[step]
         yield f"  {u['step']:>9}  {u['kind']:<10} {u['name']} = {u['value'] or '?'}  RAM {u['address']:04X}  {u['hex']}"
     for visit in report.get("loops", []):
         c = by_address[visit["ram"]]
@@ -409,6 +423,11 @@ def explain(report):
                 for u in changes
             )
             value = stores[row["counter"]]["value"] or "?"
+            if row.get("arrayEvents"):
+                text = ", ".join(
+                    [accesses[s]["summary"] for s in row["arrayEvents"]]
+                    + ([text] if text else [])
+                )
             yield f"  {i:4}  {value:>6}  {text or '—'}"
         if "exit" in visit:
             yield f"  Exit through patch {c['exitPatch']:04X} at step {visit['exit']['step']}"

@@ -830,6 +830,10 @@ trainer-control-flow: trainer
 trainer-control-flow-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_flow verify --jobs $(CIRCUIT_JOBS)
 
-.PHONY: trainer-array-layout
-trainer-array-layout: trainer
-	$(PYTHON) -m tools.trainer_array_cases layout
+.PHONY: trainer-array-layout trainer-array-execution trainer-array-errors trainer-arrays trainer-arrays-verify
+trainer-array-layout trainer-array-execution trainer-array-errors: trainer
+	$(PYTHON) -m tools.trainer_array_cases $(subst trainer-array-,,$@)
+trainer-arrays: trainer
+	$(PYTHON) -m tools.trainer_array_cases arrays
+trainer-arrays-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_array_cases verify --jobs $(CIRCUIT_JOBS)

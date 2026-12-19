@@ -73,6 +73,7 @@ lookahead. An operator read alone cannot establish that a store completed.
 
 [Follow FOR, DO and IF](trainer-control-flow.md) to compare operator
 reads with completed numeric stores, body entries and skipped branches.
+See [array addressing](trainer-arrays.md) for indexed reads and writes.
 
 ## Reproduce
 

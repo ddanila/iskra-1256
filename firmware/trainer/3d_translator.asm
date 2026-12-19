@@ -647,7 +647,7 @@ pop_stack_pointer:
     CALL offset_long_element  ; 3F73 ПВ
 
 .clear_size:
-    ST [size_high]            ; 3F75 ↑Я
+    ST [size_high]            ; 3F75 ↑Я · pointer seven holds the indexed address before the transfer
     ST [size_low]             ; 3F77 ↑Я
 
 route_translated_selector:

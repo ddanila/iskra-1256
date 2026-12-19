@@ -364,6 +364,18 @@ def execution_record(data, output, events):
             and e["stack"][0] in ("217a", "2183")
         ],
         "cursorEvents": reads,
+        "arrayReads": [
+            e
+            for e in events
+            if e["op"] == "R"
+            and e["ram"] >= BASE
+            and (
+                e["pc"] in ("3e9a", "3ead")
+                or (e["pc"] == "2133" and e["stack"][:1] == ["32c5"])
+            )
+        ]
+        if any("operand" in e for e in events)
+        else [],
         "writes": [e for e in events if e["op"] == "W"],
     }
 

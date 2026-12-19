@@ -273,6 +273,7 @@ check_operand_space:
     RET                       ; 3317 ВВ
 
 ; Contract · Write pointer three, high byte first, through four as the address of a new value. The next call appends the $FF marker and the remaining field through three. This replaces the original scope link in a scalar declaration.
+; For a translated $83 array, this binds tag+2 to the first element.
 bind_unassigned_slot:
     ADDI (3 << 4) | 4         ; 3318 +С
     CALL store_pair_indirect  ; 331A ПВ
@@ -1549,7 +1550,7 @@ begin_push_pair_with_6b:
     CALL copy_pointer_two_to_four ; 3820 ПВ
     CALL advance_pointer_two_twice ; 3822 ПВ
     ADDI $34                  ; 3824 +С
-    CALL store_pair_indirect  ; 3826 ПВ
+    CALL store_pair_indirect  ; 3826 ПВ · tag+7 points at lower/extent pairs in a-array-order
     ADD [control_flags]       ; 3828 +Я
     CALL push_byte            ; 382A ПВ
 
@@ -2162,6 +2163,8 @@ route_pointer_retreat:
 ; the first difference is two and the second is 3 − 2. A positive
 ; result reaches $3A89. See also common-row for a negative first result.
 ; Contract · Restore pointer seven, read the first bound and check the sign of the difference at $34C4. Save the adjusted index, then check the next bound. Negative or zero at $3A82–87 restores B2. A positive difference reports 0105 and copies the cleared value. Resume at $3A48.
+; At entry the index is in descending pairs from $07 with header $22.
+; Pointer seven may still address the index variable until $3A71.
 check_subscript_bounds:
     ST [control_flags]        ; 3A6F ↑Я
     CALL pop_pointer_seven    ; 3A71 ПВ

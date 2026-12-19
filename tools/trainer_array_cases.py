@@ -69,6 +69,12 @@ def cases():
         ("integer", "INTEGER ARRAY X[1:3];", "X[2]:=7;A:=X[2]", 7),
         ("boolean", "BOOLEAN ARRAY X[1:3];", "X[1]:=TRUE;A:=IF X[1] THEN 1 ELSE 0", 1),
         ("alias", "BOOLEAN ARRAY X[1:3];", "X[2]:=TRUE;A:=IF X[2] THEN 1 ELSE 0", 1),
+        (
+            "alias-wide",
+            "BOOLEAN ARRAY X[1:4];",
+            "X[2]:=TRUE;A:=IF X[2] THEN 1 ELSE 0",
+            1,
+        ),
         ("two", "ARRAY X[1:2];ARRAY Y[1:3];", "X[1]:=2;Y[2]:=4;A:=X[1]+Y[2]", 6),
     ]:
         yield "layout", "a", n, algol(b, d + "REAL A;"), t
@@ -116,7 +122,7 @@ def capture(group):
         item, block = lab.record(lang, "array-" + name, source, True)
         key = item["id"]
         (lab.OUT / (key + ".block")).write_bytes(block)
-        keys = "<TAPE>" + ("<D-RUN>" if name == "wide" else "") + "<DISPLAY>"
+        keys = "<TAPE>" + ("<D-RUN>" if name.endswith("wide") else "") + "<DISPLAY>"
         play, after = lab.run("play-" + key, keys, block, True)
         lines = play["output"].strip().splitlines()
         lab.require(block == after, key, "medium changed")
@@ -141,6 +147,110 @@ def capture(group):
     return trials, runs
 
 
+def check(key, name, report):
+    events = report["arrayEvents"]
+    array = report["arrays"][0]
+    if "ERROR" in report["execution"]["output"]:
+        lab.require(len(events) == 1, key, "expected one failure")
+        failure = events[0]
+        if name == "unset":
+            lab.require(
+                failure["kind"] == "array-uninitialized" and failure["code"] == "0102",
+                key,
+                "unset",
+            )
+            return
+        expected = {
+            "row": "3",
+            "column": "4",
+            "fraction": "1.1",
+            "above": "4",
+            "below": "0",
+        }
+        lab.require(
+            failure["kind"] == "array-bounds-error"
+            and failure["dimension"] == (2 if name == "column" else 1)
+            and failure["index"] == expected[name],
+            key,
+            failure["summary"],
+        )
+        first = failure["checks"][0]["operand"]["step"]
+        lab.require(
+            not any(
+                w["step"] >= first
+                and array["base"] <= w["ram"] < array["base"] + array["storageBytes"]
+                for w in report["execution"]["writes"]
+            ),
+            key,
+            "rejected write modified array",
+        )
+        return
+    if name.startswith("alias"):
+        lab.require(
+            len(events) == 2
+            and [e["transfer"][0]["op"] for e in events] == ["W", "R"]
+            and all(
+                e["kind"] == "array-address-mismatch"
+                and e["address"] == array["base"] + (7 if name.endswith("wide") else 4)
+                and e["hex"] == "01"
+                for e in events
+            ),
+            key,
+            "BOOLEAN displacement",
+        )
+        return
+    values = {
+        "matrix": "1241224",
+        "sum": "258258",
+        "order": "7575",
+        "two": "2424",
+        "nested": "2525",
+        "rewrite": "22244",
+    }.get(name, "77")
+    expected = list(values) if name != "boolean" else ["TRUE", "TRUE"]
+    lab.require([e.get("value") for e in events] == expected, key, "element values")
+    ops = (
+        "wrrwr"
+        if name == "rewrite"
+        else "w" * (3 if name in ("matrix", "sum") else len(values) // 2)
+    )
+    ops = ops.ljust(len(values), "r")
+    lab.require(
+        [e["kind"] for e in events]
+        == ["array-write" if op == "w" else "array-read" for op in ops],
+        key,
+        "transfer order",
+    )
+    if name == "rewrite":
+        lab.require(events[3]["before"] == "2", key, "lost previous value")
+    if name in ("matrix", "sum", "nested"):
+        totals = [u["value"] for u in report["updates"] if u["name"] == "A"]
+        lab.require(
+            totals
+            == {
+                "matrix": ["0", "2", "10"],
+                "sum": ["0", "2", "7", "15"],
+                "nested": ["0", "2", "7"],
+            }[name],
+            key,
+            totals,
+        )
+        for e in events:
+            if e["kind"] == "array-read":
+                lab.require(
+                    len(e.get("loopCounters", [])) == (2 if name == "nested" else 1),
+                    key,
+                    "loop attribution",
+                )
+        if name == "nested":
+            lab.require(
+                [e.get("decisions") for e in events[-2:]]
+                == [[d["step"]] for d in report["decisions"] if d["outcome"] == "true"],
+                key,
+                "arm attribution",
+            )
+
+
 def analyze(runs, group):
     from .trainer_program_inspect import inspect_block
 
@@ -158,7 +268,9 @@ def analyze(runs, group):
         lab.require(len(arrays) == (2 if name == "two" else 1), key, "declaration")
         for a in arrays:
             lab.require(
-                "base" in a and a["precision"] == (12 if name == "wide" else 6), key, a
+                "base" in a and a["precision"] == (12 if name.endswith("wide") else 6),
+                key,
+                a,
             )
         if name == "order":
             offsets = [1, 3] if key[0] == "a" else [2, 1]
@@ -170,6 +282,7 @@ def analyze(runs, group):
                 key,
                 pointers,
             )
+        check(key, name, report)
         report.update(info)
         lab.save(key + ".json", report)
     lab.save(

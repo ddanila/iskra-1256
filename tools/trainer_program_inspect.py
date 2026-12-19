@@ -278,7 +278,10 @@ def inspect_block(block, executions=None):
             live[e["ram"]] = e["byte"]
         for var in report["variables"]:
             var["finalLink"] = word(live, var["tag"] + 2)
-        report["updates"] = list(completed_stores(report["variables"], match["writes"]))
+        width = 7 if any(a.get("precision") == 12 for a in report["arrays"]) else 4
+        report["updates"] = list(
+            completed_stores(report["variables"], match["writes"], width)
+        )
         if "cursorEvents" in match:
             reads = match["cursorEvents"]
             report["decisions"] = sorted(
@@ -313,7 +316,15 @@ def inspect_block(block, executions=None):
                     selected = decision["outcome"] == "false"
                     decision["taken"] = (arms[selected] or ["continue"])[0]
                     decision["skipped"] = (arms[not selected] or ["—"])[0]
-            report["loops"] = timeline(report["controls"], reads, report["updates"])
+            if report["arrays"]:
+                report["arrayEvents"] = list(arrays.transfers(report))
+                arrays.annotate(report)
+            report["loops"] = timeline(
+                report["controls"],
+                reads,
+                report["updates"],
+                report.get("arrayEvents", []),
+            )
             saved = list(saved_cursors(match["writes"], match.get("stackReads", [])))
             for loop in report["loops"]:
                 control = next(c for c in report["controls"] if c["ram"] == loop["ram"])
