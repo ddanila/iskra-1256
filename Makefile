@@ -348,6 +348,21 @@ startup-integrated-matrix: rom-analysis build/startup-edges build/startup-integr
 
 boot-progress: startup-check startup-integrated-diff
 
+.PHONY: writeback-diff indirect-diff group-b-diff timeout-diff
+build/startup-cases.vvp: cosim/startup_cases.sv $(wildcard rtl/*.sv)
+	mkdir -p build
+	iverilog -g2012 -Wall -s startup_cases -o $@ rtl/*.sv $<
+
+writeback-diff indirect-diff group-b-diff: build/startup-cases.vvp
+	vvp $< +$(subst -diff,,$@)
+
+timeout-diff: build/startup-cases.vvp
+	vvp $< +timeout
+	iverilog -g2012 -Wall -s startup_cases -Pstartup_cases.ALLOW=0 -o build/no-timeout.vvp rtl/*.sv cosim/startup_cases.sv
+	vvp build/no-timeout.vvp +timeout
+
+test: writeback-diff indirect-diff group-b-diff timeout-diff
+
 .PHONY: p7-reconstruct
 p7-reconstruct:
 	$(PYTHON) tools/p7.py $(if $(DONOR),--donor "$(DONOR)")
