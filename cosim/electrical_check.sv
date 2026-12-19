@@ -11,16 +11,16 @@ module electrical_check;
     machine dut(clk,clear,commit,key,1'b0,data,pin14,address,rgm,sp,usp,req,events);
     reg [15:0] up,expected,known;
     wire [15:0] pins;
-    p2_pins bus(dut.port_n,dut.drive_mask,up,16'b0,pins);
+    p2_pins bus(dut.core.port_n,dut.core.drive_mask,up,16'b0,pins);
     reg [3:0] testbits;
     wire [15:0] line_value;
     p2_pins probe({16{testbits[1] ? 1'bx : testbits[0]}},{16{testbits[1:0]!=3}},
                   {16{testbits[2]}},{16{testbits[3]}},line_value);
     wire m22_n,write;
-    not d8b(m22_n,dut.p3_sel[1]);
+    not d8b(m22_n,dut.core.p3_sel[1]);
     not d21(write,m22_n);
     // Local byte hypothesis. Only the RIO data port is selected.
-    wire eligible=dut.access_set && (^pins!==1'bx) && (&pins[15:12]);
+    wire eligible=dut.core.access_set && (^pins!==1'bx) && (&pins[15:12]);
     reg allowed,wr,byte_mode;
     integer fd;
     task cold;
@@ -44,7 +44,7 @@ module electrical_check;
             cold();
             repeat (10) step();
             if ($fscanf(fd,"%h %h %d %d %d",expected,known,allowed,wr,byte_mode)!=5 ||
-                !dut.access_set || !byte_mode || eligible!==allowed || wr!==write ||
+                !dut.core.access_set || !byte_mode || eligible!==allowed || wr!==write ||
                 (pins & known)!==expected) $fatal(1,"short address %d %h/%h",i,pins,expected);
             for (integer n=0;n<16;n=n+1)
                 if ((!$isunknown(pins[n]))!==known[n]) $fatal(1,"mask %d bit %d",i,n);
@@ -53,12 +53,12 @@ module electrical_check;
         for (integer i=0;i<16;i=i+1) begin
             rom[3]=i;
             cold();
-            if ({dut.rso,dut.rio}!==16'hxxxx) $fatal(1,"power retention");
+            if ({dut.core.rso,dut.core.rio}!==16'hxxxx) $fatal(1,"power retention");
             repeat (82) step();
-            if (!dut.access_set || !write) $fatal(1,"missing store");
+            if (!dut.core.access_set || !write) $fatal(1,"missing store");
             key=1; #1; clear=1; #2; clk=0; #2; clear=0; #2;
             if ($fscanf(fd,"%h %h",expected,known)!=2 ||
-                {dut.rio,dut.rso,address}!=={expected[7:0],known[7:0],15'h100})
+                {dut.core.rio,dut.core.rso,address}!=={expected[7:0],known[7:0],15'h100})
                 $fatal(1,"Reset %d",i);
         end
         $display("PASS strong/weak resolution, 256 short memory control cases and 16 warm Resets");

@@ -3,7 +3,23 @@
 module machine(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
-               output usp, output reg request, output reg [18:0] events);
+               output usp, output wire request, output wire [18:0] events);
+    machine_core core(.carry225(1'bx),.ready(1'b0),.read_mode(2'b00),.hold_cpu(),.read_stop(),.*);
+endmodule
+
+// Keep clk stable while hold_cpu is high. Continue pulsing commit for
+// service steps. The direct local byte and pull-up trials are opt-in.
+module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0)(input clk,clear,commit,reset_key,x30_low,
+               input [7:0] data, input [3:0] pin14,
+               output [14:0] address, output [7:0] rgm, output [3:0] sp,
+               output usp, output reg request, output reg [18:0] events,
+               input ready,carry225,input [1:0] read_mode,output hold_cpu,read_stop);
+    localparam READ_IDLE=1, READ_PLUS=2;
+    wire start_call,drop_call,consume,blocked;
+    wire [15:0] response;
+    wire pending,answered;
+    reg withdrawn,read_wait;
+
     wire q1,q2;
     wire [1:0] phase,period;
     wire [15:0] t,u;
@@ -16,7 +32,19 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     cycle_pin decision(rgm,decoded,cycle_n);
     wire arithmetic;
     nand p5_d14a(arithmetic,d3[6],d3[5]);
-    timing p3(clk,clear,{1'bx,arithmetic,d3[9],cycle_n},q1,q2,phase,period,t,u);
+    wire net234;
+    generate if (CYCLE_FEEDBACK) begin : feedback
+        reg held;
+        wire next_hold;
+        cycle_latch latch(held,arithmetic,t[0],t[10],t[13],carry225,next_hold);
+        // Sample before f0 falls. Service commits alone never move the latch.
+        always @(posedge clk or posedge clear)
+            if (clear) held <= 1'bx;
+            else if (q1 && q2) held <= next_hold;
+        assign net234=held;
+    end else assign net234=1'bx;
+    endgenerate
+    timing p3(clk,clear,{net234,arithmetic,d3[9],cycle_n},q1,q2,phase,period,t,u);
 
     wire f0 = q1 & q2;
     wire fc = clk & q2;
@@ -31,7 +59,10 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire pin5;
     and p5_d30b(pin5,p5a[4],p5a[5]);
     wire transfer_en,skip;
-    reg w0,w1,w2,prev_literal_t1;
+    reg w0,prev_literal_t1,flags_valid,flag_clock;
+    wire cell_w1,cell_w2;
+    wire w1=flags_valid ? cell_w1 : 1'bx;
+    wire w2=flags_valid ? cell_w2 : 1'bx;
     reg [7:0] ao_n;
     p4_condition d5(d1,w1,w2,transfer_en,skip);
     wire extra_enable;
@@ -59,8 +90,8 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     nand p6_d30c(short_n,short_a,phase[0]);
     nand p6_d33a(sel[0],return_n,pv_n,short_n);
     nand p6_d33b(sel[1],read_n,pv_n);
-    wire group_k,k_n,group_k_n;
-    p5_group_k constants(p5c,group_k_n);
+    wire group_k,k_n,group_k_n,k_minus;
+    p5_group_k constants(p5c,group_k_n,k_minus);
     not p6_d22d(group_k,group_k_n);
     nand p6_d30a(k_n,group_k,phase[0]);
     nand p6_d32b(sel[2],pv_n,short_n,k_n);
@@ -94,7 +125,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire store_rgcm_n;
     nand store_driver(store_rgcm_n,~d1[5],t[5]);
     reg [8:0] commands_n;
-    reg [7:0] rio,rso;
+    wire [7:0] rio,rso;
     reg rso_n,tgr_n,previous_t2;
     reg [7:0] address_latch;
     wire [7:0] latch_input;
@@ -104,7 +135,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             previous_t2 <= 0;
             tgr_n <= 'x;
             address_latch <= 'x;
-        end else begin
+        end else if (!hold_cpu) begin
             previous_t2 <= t[1];
             if (t[9]) tgr_n <= 0;
             else if (t[5] || (previous_t2 && !t[1])) tgr_n <= 1;
@@ -118,15 +149,17 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     not p2_d30f(rso_enable,rso_n);
     always @(posedge commit or posedge clear)
         if (clear) rso_n <= 1'bx;
-        else if (!preset_n) rso_n <= 0;
-        else if (t[1]) rso_n <= 1;
+        else if (!hold_cpu) begin
+            if (!preset_n) rso_n <= 0;
+            else if (t[1]) rso_n <= 1;
+        end
     wire [7:0] m4,m1,m2,f;
     wire [1:0] p3_sel;
     // D1..D4 input 5 (pin 14). No level assigned to the open upper inputs.
     wire [7:0] m3=sel==4 ? {6'bxxxxxx,~rgm[1:0]} :
                   sel==5 ? {pin14,1'b0,~rgm[2:0]} :
                   sel==2 ? ~data : sel==0 && p3_sel==2 ? m2 : 8'hxx;
-    bus_route sources(commands_n,m3,
+    bus_route sources(consume ? 9'h1df : commands_n,m3,
                       8'hxx,8'hxx,8'hxx,rio,rso,m4,m1,p3_sel);
     wire [3:0] s;
     wire logic_mode,c4,c8,eq;
@@ -135,44 +168,62 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     nand d11(direct,avdc_n,p5a[3],p5a[6]);
     wire m_cm = direct & u[4];
     nand d28(plus_n,m_cm,avdc_n);
-    p3_data path({~u[4],p5a[1],p5a[2],p5a[0],plus_n,1'b1},
+    wire [5:0] alu_pins = consume ? (read_mode==READ_PLUS ? 6'h3d : 6'h3f)
+                                  : {~u[4],p5a[1],p5a[2],p5a[0],plus_n,1'b1};
+    p3_data path(alu_pins,
                  p3_sel,m1,8'hxx,acc,w0,m2,s,logic_mode,f,c4,c8,eq);
     reg [7:0] saved_m2,saved_f;
-    reg saved_c8,saved_compare;
+    reg saved_c8,saved_eq,saved_avdc;
+    // Literal writeback only. No IV.t2 qualification or async overrides.
+    p3_flags flags(flag_clock,1'b0,saved_avdc,saved_eq,1'bx,saved_c8,
+                   2'b11,2'b11,cell_w1,cell_w2);
     reg [4:0] saved_mode;
     wire literal = ~(&d1[3:0]);
     wire condition = ~(&d1[14:12]);
     wire unsupported = ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire invalidate = (t[0] & f0 & unsupported) |
+                      (!LOCAL_BYTE & events[11] & (~d1[4] | short_a));
+    wire load_rio = !hold_cpu && access_set && p3_sel[1];
+    wire load_rso = !hold_cpu && !rso_load_n;
+    wire read_reply = drop_call && !write;
+    wire [1:0] rio_port = read_reply ? 2 : load_rio || (!hold_cpu && invalidate) ? 1 : 0;
+    wire [1:0] rso_port = load_rso || (!hold_cpu && invalidate) ? 1 : 0;
+    p2_cells registers(commit,clear && !reset_key,rio_port,rso_port,
+                       (load_rio || load_rso) ? m4 : 8'hxx,~response,{rso,rio});
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             sampled <= 0;
             commands_n <= 9'h1ff;
-            if (!reset_key) {rso,rio} <= 'x;
-            {ao_n,acc,w0,w1,w2} <= 'x;
+            {ao_n,acc,w0} <= 'x;
+            flags_valid <= 0;
+            flag_clock <= 0;
             prev_literal_t1 <= 0;
+        end else if (hold_cpu) begin
+            flag_clock <= 0;
+            if (consume) acc <= f;
         end else begin
             if (~ao_load_n) ao_n <= m1;
             else if (t[0] & f0 & unsupported) ao_n <= 'x;
             prev_literal_t1 <= literal & t[0];
             if (prev_literal_t1 & ~t[0]) w0 <= 0;
             if (fc) commands_n <= source_pins & {6'b111111,store_rgcm_n & ~(select_cm & t[0]),2'b11};
-            if (!rso_load_n) rso <= m4;
-            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rso <= 'x;
-            // D4 input on the group Я access is P3 select bit 1.
-            if (access_set && p3_sel[1]) rio <= m4;
-            else if ((events[11] & (~d1[4] | short_a)) | (t[0] & f0 & unsupported)) rio <= 'x;
             sampled <= operand & literal & m_cm;
             if (operand & literal & m_cm) begin
                 saved_m2 <= m2;
                 saved_mode <= {logic_mode,s};
                 saved_f <= f;
-                saved_compare <= eq & ~avdc_n;
+                saved_eq <= eq;
+                saved_avdc <= ~avdc_n;
                 saved_c8 <= c8;
             end
-            if (write_result)
-                {acc,w1,w2} <= {saved_f,saved_compare,saved_c8};
-            else if ((t[0] & f0 & unsupported) | (events[11] & (~d1[4] | short_a)))
-                {acc,w0,w1,w2} <= 'x;
+            flag_clock <= write_result;
+            if (write_result) begin
+                acc <= saved_f;
+                flags_valid <= 1;
+            end else if (invalidate) begin
+                {acc,w0} <= 'x;
+                flags_valid <= 0;
+            end
         end
     end
     reg [15:0] written;
@@ -182,7 +233,37 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     wire [15:0] port_n = {rso,address_latch};
     wire [15:0] active_n = (drive_mask & port_n) | (~drive_mask & 16'hxxxx);
     wire write = (access_set && !pin5) ? p3_sel[1] : 1'bx;
-    wire wide_n = 1'bx; // no external width in ROM traces
+    wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
+    wire [15:0] pins_n;
+    p2_pins resolve(port_n,drive_mask,RELEASED_HIGH ? 16'hff00 : 16'h0000,16'b0,pins_n);
+    // Only accept fully resolved direct addresses on the local 4 KiB board.
+    wire eligible = (^{pins_n,write} !== 1'bx) && (&pins_n[15:12]);
+    wire access_wait = LOCAL_BYTE && events[11];
+    assign blocked = access_wait && !eligible;
+    assign start_call = access_wait && eligible;
+    wire call = start_call || (pending && !withdrawn);
+    assign drop_call = pending && answered && !withdrawn;
+    assign consume = read_wait && (read_mode==READ_IDLE || read_mode==READ_PLUS);
+    assign read_stop = read_wait && !consume;
+    assign hold_cpu = access_wait || pending || read_wait;
+    p2_transaction ram(commit,clear,call,ready,~pins_n[11:1],write,1'b0,~pins_n[0],
+                       {8'hxx,~rio},2'b00,pending,answered,response);
+    always @(posedge commit or posedge clear) begin
+        if (clear) begin
+            withdrawn <= 0;
+            read_wait <= 0;
+        end else begin
+            if (drop_call) withdrawn <= 1;
+            if (withdrawn) begin
+                withdrawn <= 0;
+                read_wait <= !write;
+            end
+            if (consume) read_wait <= 0;
+        end
+    end
+    // Event bit positions match the independent circuit trace.
+    wire [18:0] service_events = {1'b0,consume,drop_call,1'b0,withdrawn,
+                                  pending && !answered && ready,start_call,12'b0};
     wire strict_memory = access_set && (^{active_n,write,wide_n} === 1'bx);
     wire strict_short = access_set & short_a;
     wire strict_gap = before_f0 & t[0] & unsupported;
@@ -198,6 +279,8 @@ module machine(input clk,clear,commit,reset_key,x30_low,
             {prev_up,prev_n223,prev_n243,prev_t3} <= 4'b0110;
             events <= 0;
             written <= 0;
+        end else if (hold_cpu) begin
+            if (!blocked) events <= service_events;
         end else begin
             if (!req_clear_n) request <= 0;
             else if (prev_t3 && !t3) request <= 1;
@@ -212,7 +295,7 @@ module machine(input clk,clear,commit,reset_key,x30_low,
     reg [8:0] drive;
     reg [2:0] selection;
     always @(posedge commit or negedge commit or posedge clear) begin
-        if (clear || !commit) drive <= 0;
+        if (clear || !commit || hold_cpu) drive <= 0;
         else begin drive <= pulses[8:0]; selection <= sel; end
     end
     wire [13:0] top = {seq.d18_19[sp],seq.d20_21[sp]};

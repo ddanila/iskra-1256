@@ -184,6 +184,23 @@ readback-diff:
 	iverilog -g2012 -Wall -s readback_check -o build/readback.vvp rtl/*.sv cosim/readback_check.sv
 	vvp build/readback.vvp
 
+.PHONY: readback-integrated-diff
+readback-integrated-diff:
+	mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/readback_trace.c $(MACHINE) -o build/readback-trace
+	./build/readback-trace > build/readback-integrated.txt
+	iverilog -g2012 -Wall -s readback_integrated -o build/readback-integrated.vvp rtl/*.sv cosim/readback_integrated.sv
+	vvp build/readback-integrated.vvp >build/readback-integrated.log 2>&1 || { cat build/readback-integrated.log; exit 1; }
+	cat build/readback-integrated.log
+
+.PHONY: cycle-feedback-diff
+cycle-feedback-diff:
+	mkdir -p build
+	iverilog -g2012 -Wall -s cycle_feedback_check -o build/cycle-feedback.vvp rtl/*.sv cosim/cycle_feedback_check.sv
+	vvp build/cycle-feedback.vvp
+
+boot-progress: readback-integrated-diff cycle-feedback-diff
+
 memory-control-diff: memory-diff boot-diff
 
 cold-start-diff: boot-diff

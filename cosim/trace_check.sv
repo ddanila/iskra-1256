@@ -25,11 +25,11 @@ module trace_check;
     reg [14:0] amp,amp_mask;
     reg [15:0] drive,active,active_mask,resolved_n,resolved_mask;
     wire [15:0] resolved;
-    p2_pins pins(dut.port_n,dut.drive_mask,dut.access_set ? 16'h9e00 : 16'b0,16'b0,resolved);
+    p2_pins pins(dut.core.port_n,dut.core.drive_mask,dut.core.access_set ? 16'h9e00 : 16'b0,16'b0,resolved);
     reg [1:0] write_pin,wide_n;
     wire [14:0] amp_n;
     wire upper_n;
-    p2_address candidate(dut.ao_n,dut.rso,amp_n,upper_n);
+    p2_address candidate(dut.core.ao_n,dut.core.rso,amp_n,upper_n);
     function automatic [1:0] level(input v);
         level = v===1 ? 2 : v===0 ? 1 : 0;
     endfunction
@@ -64,49 +64,49 @@ module trace_check;
             end else begin
                 clk=~clk; #2; commit=1; #3; commit=0; #2;
             end
-            if ({clk,dut.q1,dut.q2,dut.phase,dut.period,req,address,data,events,sp,dut.written} !==
+            if ({clk,dut.core.q1,dut.core.q2,dut.core.phase,dut.core.period,req,address,data,events,sp,dut.core.written} !==
                 {c,a,b,phase,period,request,addr,bus,actions,slot,written} ||
                 (idx>0 && (usp!==high || rgm!==latch)) || valid!=(idx>0) ||
-                (written[slot] && dut.top!==top))
+                (written[slot] && dut.core.top!==top))
                 $fatal(1,"profile %0d edge %0d addr %h/%h RgM %h/%h phase %d/%d period %d/%d request %b/%b events %h/%h sp %h/%h USP %b/%b",
-                     profiles,idx,address,addr,rgm,latch,dut.phase,phase,dut.period,period,req,request,events,actions,sp,slot,usp,high);
-            if (sample!==dut.sampled || (sample && (m2!==dut.saved_m2 ||
-                mode[4:0]!==dut.saved_mode || mask(dut.saved_f)!==known || (dut.saved_f & known)!==result)))
+                     profiles,idx,address,addr,rgm,latch,dut.core.phase,phase,dut.core.period,period,req,request,events,actions,sp,slot,usp,high);
+            if (sample!==dut.core.sampled || (sample && (m2!==dut.core.saved_m2 ||
+                mode[4:0]!==dut.core.saved_mode || mask(dut.core.saved_f)!==known || (dut.core.saved_f & known)!==result)))
                 $fatal(1,"P3 profile %0d edge %0d mode %h/%h F %h/%h known %h",profiles,idx,
-                       mode,dut.saved_mode,result,dut.saved_f,known);
-            if ((dut.ao_n & ao_mask)!==ao_n || mask(dut.ao_n)!==ao_mask)
-                $fatal(1,"P2 AO edge %0d expected %h observed %h",idx,ao_n,dut.ao_n);
+                       mode,dut.core.saved_mode,result,dut.core.saved_f,known);
+            if ((dut.core.ao_n & ao_mask)!==ao_n || mask(dut.core.ao_n)!==ao_mask)
+                $fatal(1,"P2 AO edge %0d expected %h observed %h",idx,ao_n,dut.core.ao_n);
             if ((amp_n & amp_mask)!==amp || {mask({1'bx,amp_n[14:8]}),mask(amp_n[7:0])}!=={1'b0,amp_mask}
                 || level(upper_n)!==lane)
                 $fatal(1,"P2 direct pins edge %0d",idx);
-            if (actions[18] && (mask(dut.m4)!==k_mask || (dut.m4 & k_mask)!==k_m4))
+            if (actions[18] && (mask(dut.core.m4)!==k_mask || (dut.core.m4 & k_mask)!==k_m4))
                 $fatal(1,"group K M4 edge %d",idx);
             if (resolved_n!==(resolved & resolved_mask) ||
                 resolved_mask!=={mask(resolved[15:8]),mask(resolved[7:0])})
                 $fatal(1,"P2 resolved edge %d %h/%h",idx,resolved_n,resolved);
-            if (drive!==dut.drive_mask || active!==(dut.active_n & active_mask) ||
-                active_mask!=={mask(dut.active_n[15:8]),mask(dut.active_n[7:0])} ||
-                write_pin!==level(dut.write) || wide_n!==level(dut.wide_n))
-                $fatal(1,"P2 active pins edge %d drive %h/%h data %h/%h",idx,drive,dut.drive_mask,active,dut.active_n);
-            if (mask(dut.rso)!==rso_mask || (dut.rso & rso_mask)!==rso ||
-                level(dut.rso_enable)!==rso_enable)
-                $fatal(1,"P2 RSO edge %d %h/%h enable %b/%d",idx,dut.rso,rso,dut.rso_enable,rso_enable);
-            if (mask(dut.rio)!==rio_mask || (dut.rio & rio_mask)!==rio ||
-                (actions[11] && dut.p3_sel!==src))
-                $fatal(1,"P2 RIO edge %0d data %h/%h select %d/%d",idx,rio,dut.rio,src,dut.p3_sel);
-            if (mask(dut.acc)!==acc_mask || (dut.acc & acc_mask)!==acc)
+            if (drive!==dut.core.drive_mask || active!==(dut.core.active_n & active_mask) ||
+                active_mask!=={mask(dut.core.active_n[15:8]),mask(dut.core.active_n[7:0])} ||
+                write_pin!==level(dut.core.write) || wide_n!==level(dut.core.wide_n))
+                $fatal(1,"P2 active pins edge %d drive %h/%h data %h/%h",idx,drive,dut.core.drive_mask,active,dut.core.active_n);
+            if (mask(dut.core.rso)!==rso_mask || (dut.core.rso & rso_mask)!==rso ||
+                level(dut.core.rso_enable)!==rso_enable)
+                $fatal(1,"P2 RSO edge %d %h/%h enable %b/%d",idx,dut.core.rso,rso,dut.core.rso_enable,rso_enable);
+            if (mask(dut.core.rio)!==rio_mask || (dut.core.rio & rio_mask)!==rio ||
+                (actions[11] && dut.core.p3_sel!==src))
+                $fatal(1,"P2 RIO edge %0d data %h/%h select %d/%d",idx,rio,dut.core.rio,src,dut.core.p3_sel);
+            if (mask(dut.core.acc)!==acc_mask || (dut.core.acc & acc_mask)!==acc)
                 $fatal(1,"accumulator edge %0d",idx);
-            if (w0!==level(dut.w0)) $fatal(1,"W0 edge %0d",idx);
-            if (w1!==level(dut.w1) || w2!==level(dut.w2))
-                $fatal(1,"W flags at edge %0d expected %d%d observed %b%b",idx,w1,w2,dut.w1,dut.w2);
+            if (w0!==level(dut.core.w0)) $fatal(1,"W0 edge %0d",idx);
+            if (w1!==level(dut.core.w1) || w2!==level(dut.core.w2))
+                $fatal(1,"W flags at edge %0d expected %d%d observed %b%b",idx,w1,w2,dut.core.w1,dut.core.w2);
             predicted="step";
-            if (strict && dut.strict_short) predicted="P2_short_access";
-            else if (strict && dut.strict_memory) predicted="P2_address_and_call";
-            else if (strict && dut.strict_gap) predicted="unverified_bus_controls";
-            else if (dut.missing_m2) predicted="P4_D27_M2";
-            else if (dut.missing_stack) predicted="P6_D18_D21_unwritten";
-            else if (dut.missing_flag) predicted="P4_D5_condition";
-            else if (dut.missing_ii) predicted="unresolved_period_II";
+            if (strict && dut.core.strict_short) predicted="P2_short_access";
+            else if (strict && dut.core.strict_memory) predicted="P2_address_and_call";
+            else if (strict && dut.core.strict_gap) predicted="unverified_bus_controls";
+            else if (dut.core.missing_m2) predicted="P4_D27_M2";
+            else if (dut.core.missing_stack) predicted="P6_D18_D21_unwritten";
+            else if (dut.core.missing_flag) predicted="P4_D5_condition";
+            else if (dut.core.missing_ii) predicted="unresolved_period_II";
             if (status!="break" && status!="budget" && predicted!==status)
                 $fatal(1,"profile %0d edge %0d HDL=%0s C=%0s",profiles,idx,predicted,status);
             count=count+1;

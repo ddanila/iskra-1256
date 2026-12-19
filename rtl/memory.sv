@@ -3,10 +3,18 @@
 module p2_memory(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
                  input [15:0] bus,output wire pending,answered,
                  output wire [15:0] response);
-    p2_fields lanes_bus(clk,call,ready,addr,wr,wide,upper,bus,2'b00,pending,answered,response);
+    p2_transaction lanes_bus(clk,1'b0,call,ready,addr,wr,wide,upper,bus,2'b00,pending,answered,response);
 endmodule
 
 module p2_fields(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
+                 input [15:0] bus,input [1:0] field,output wire pending,answered,
+                 output wire [15:0] response);
+    p2_transaction lanes_bus(clk,1'b0,call,ready,addr,wr,wide,upper,bus,field,
+                             pending,answered,response);
+endmodule
+
+// Clearing the handshake cancels an outstanding request without erasing RAM.
+module p2_transaction(input clk,clear,call,ready,input [10:0] addr,input wr,wide,upper,
                  input [15:0] bus,input [1:0] field,output reg pending=0,answered=0,
                  output reg [15:0] response);
     reg [1:0] part;
@@ -28,10 +36,14 @@ module p2_fields(input clk,call,ready,input [10:0] addr,input wr,wide,upper,
     end
     // Qualify writes on the service edge. Gating clk with pending would
     // also pulse when a new request is latched with ready already high.
-    wire service=pending & ready & call & ~answered;
+    wire service=!clear & pending & ready & call & ~answered;
     p1_ram array(clk,cs_n,service ? wr_n : 4'hf,xy,di_n,dout_n);
-    always @(posedge clk) begin
-        if (!pending && call) begin
+    always @(posedge clk or posedge clear) begin
+        if (clear) begin
+            pending<=0;
+            answered<=0;
+            response<='x;
+        end else if (!pending && call) begin
             part<=field;
             {a,write,word_mode,hi,data}<={addr,wr,wide,upper,bus};
             pending<=1;
@@ -50,11 +62,18 @@ endmodule
 // Two storage cells per K155XL1, selected ports after decode. The
 // processor byte is shared. Each MP pin connects to a distinct bit.
 module p2_registers(input clk,input [1:0] low,high,input [7:0] m4,
+                    input [15:0] mp_n,output wire [15:0] stored);
+    p2_cells cells(clk,1'b0,low,high,m4,mp_n,stored);
+endmodule
+
+// Power-on invalidates simulator knowledge. Keyboard Reset retains the cells.
+module p2_cells(input clk,power,input [1:0] low,high,input [7:0] m4,
                     input [15:0] mp_n,output reg [15:0] stored);
     for (genvar pair=0;pair<8;pair=pair+1) begin: chip
         wire [1:0] src = pair<4 ? low : high;
-        always @(posedge clk) begin
-            case (src)
+        always @(posedge clk or posedge power) begin
+            if (power) stored[pair*2+:2] <= 'x;
+            else case (src)
                 1: stored[pair*2+:2] <= m4[(pair%4)*2+:2];
                 2: stored[pair*2+:2] <= mp_n[pair*2+:2];
             endcase

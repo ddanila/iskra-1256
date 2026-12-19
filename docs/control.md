@@ -94,8 +94,10 @@ ready flag freezes a pending request. D15 delays remain unresolved.
   Return uses stack select 1 in I.t2 and I.t3, then decrements SP.
   An unwritten stack slot stops execution.
 - П4 D3 pin 9 reaches П3 net 227. П5 D14.1 drives 231 from the
-  arithmetic decodes. Net 234 has a [separate feedback trial](undocumented.md#cycle-latch). The strict timing model accepts
-  only decisions independent of its value.
+  arithmetic decodes. Net 234 stays unknown in strict mode.
+  `make cycle-feedback-diff` enables the [feedback trial](undocumented.md#cycle-latch)
+  in `machine_core` and supplies carry on 225. It checks the first return
+  to I.t1 for 35, 36, 3D and 3E at each offset.
 
 П5 D14.1 receives both active-low П4 D3 outputs through X7:23
 to X9:24 and X7:30 to X9:29. These are physical pins 5 and 6.
@@ -198,7 +200,8 @@ from the old C and HDL group K decode. The remaining bytes are
 
 D18 combines outputs 6 and 10 for the negative term (pins 10,9 to 8
 in drawing 1 and 4,5 to 6 in drawing 2). D9.2 drives the complement.
-Trace the sign through X10:30 to П4 X8:29 and transfer through
+`make k-diff` checks the RTL sign against both variants and uses it
+in the ALU trial. Trace the sign through X10:30 to П4 X8:29 and transfer through
 X10:20 to X8:19. The [trial](boot-trials.md) assumes D8.4 drives
 minus for the negative term, D28.3 drives plus otherwise and AVDC
 is inactive. The D20 product on pins 13 and 10 through D6.4 and

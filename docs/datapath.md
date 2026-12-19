@@ -66,7 +66,10 @@ past it. The model stops when the controlling flag is unknown. The
 For 20–23, П5 D11 and D8 enable the II.t1 transfer. П4 D28
 inhibits the plus input for the three AVDC operations. Both models
 sample at f0 and commit the saved result and flags as f0 falls
-under the D26/D29 and D18.3 interpretation. The trace compares
+under the D26/D29 and D18.3 interpretation. Verilog clocks the
+saved comparison inputs and carry through `p3_flags` at literal
+writeback. Invalidating simulator knowledge leaves the physical
+preset and clear pins inactive. The trace compares
 the accumulator and its known mask separately from the ALU sample.
 This subset assumes idle external overrides, idle П5 D33 source
 terms and no asynchronous flag set or clear. The decoded П4 D34
@@ -186,23 +189,24 @@ the read consumer before extending strict execution beyond that boundary.
 
 ### Read consumer experiment
 
-`make readback-diff` runs synthetic 21 00, 3F, 23 xx, 25 8A, 21 00,
-24 8A for all 256 values using ROM-loaded RSO and the local CPU
-byte hypothesis. The second 21 00 establishes raw accumulator FF and W0 low.
-The baseline stops at NEED_READ_PATH. Two fresh machines run from
-power with an experimental RIO consumer. One service step after
-release, each routes RIO through M1 and M2 and clocks the result
-into the accumulator with II.t1 disabled.
-With both arithmetic commands idle the ALU selects C in logic mode,
-giving FF regardless of RIO. Asserting plus selects arithmetic 9 and
-passes RIO for this particular accumulator and carry. The following
-21 01 and 2C FD take zero and 128 transfers respectively. The HDL
-checks both pulses independently. An exhaustive sweep over both raw
-bytes, W0 and both candidate pulses checks 262144 combinations.
-The idle case always yields W1 high. With plus asserted, W1 after
-the OR equals A[0] XOR B[0] XOR inverted W0. The actual read
-strobe remains unresolved. The branch uses the W1 value produced by
-the next literal operation.
+Run `make readback-integrated-diff` to compare independent C and
+Verilog executions of `21 00 3F 23 xx 25 8A 21 00 24 8A 21 01 2C FD`.
+The test sweeps every byte. A second program stores its complement
+at 8B before reading 8A, so stale RIO data fails the comparison.
+It also delays the RAM answer. The C trace in
+`build/readback-integrated.txt` supplies expected observations only.
+
+The trial enables `LOCAL_BYTE` and `RELEASED_HIGH` on `machine_core`.
+Hold `clk` steady while `hold_cpu` is high and pulse `commit` to service
+the call. Unresolved or out-of-range addresses block service. After
+release, mode 0 stops with the reply in RIO. Modes 1 and 2 route
+the physical RIO byte through M1, M2 and the ALU to the accumulator
+with II.t1 disabled. The following 21 01 produces W1 for 2C FD.
+
+With raw accumulator FF and W0 low, idle controls (mode 1) give FF
+and the branch falls through. Plus (mode 2) passes RIO and takes
+the branch for odd stored bytes. `make readback-diff` sweeps both
+ALU inputs and W0 separately. The actual read strobe remains unresolved.
 
 ### Electrical resolution and local byte experiment
 

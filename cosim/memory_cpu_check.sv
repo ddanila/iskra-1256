@@ -15,18 +15,18 @@ module memory_cpu_check;
     wire pending,answered;
     wire [15:0] response,stored;
     wire wr,m22;
-    not p3_d8b(m22,dut.p3_sel[1]);
+    not p3_d8b(m22,dut.core.p3_sel[1]);
     not direction(wr,m22);
-    always @(posedge dut.access_set or posedge service or posedge clear)
+    always @(posedge dut.core.access_set or posedge service or posedge clear)
         if (clear || answered) call <= 0;
-        else if (!pending) call <= dut.access_set;
+        else if (!pending) call <= dut.core.access_set;
     wire [14:0] amp_n;
     wire lane_n;
-    p2_address control(dut.address_latch,dut.rso,amp_n,lane_n);
-    wire [10:0] word_addr=direct ? {4'b0,~amp_n[6:0]} : ~{amp[2:0],dut.ao_n};
+    p2_address control(dut.core.address_latch,dut.core.rso,amp_n,lane_n);
+    wire [10:0] word_addr=direct ? {4'b0,~amp_n[6:0]} : ~{amp[2:0],dut.core.ao_n};
     p2_memory ram(service,call,ready,word_addr,wr,1'b0,direct ? ~lane_n : upper,
-                  {8'hxx,~dut.rio},pending,answered,response);
-    p2_registers ports(service,(answered && call && !wr) ? 2'd2 : pending ? 2'd0 : 2'd1,2'd0,dut.rio,~response,stored);
+                  {8'hxx,~dut.core.rio},pending,answered,response);
+    p2_registers ports(service,(answered && call && !wr) ? 2'd2 : pending ? 2'd0 : 2'd1,2'd0,dut.core.rio,~response,stored);
     integer fd,edges,expected;
     reg [10:0] addr;
     reg write,hi;
@@ -54,12 +54,12 @@ module memory_cpu_check;
                     clk=~clk; #2; commit=1; #3; commit=0; #2;
                     edges=edges+1;
                     if (edges>210) $fatal(1,"missing access");
-                end while (!dut.access_set);
+                end while (!dut.core.access_set);
                 ready=0; pulse(); edges=edges+1;
                 pulse();
-                if (dut.drive_mask!==16'h00ff || (direct && dut.rso!==~rom[3]) || !pending || answered || edges!=expected ||
+                if (dut.core.drive_mask!==16'h00ff || (direct && dut.core.rso!==~rom[3]) || !pending || answered || edges!=expected ||
                     {ram.lanes_bus.a,ram.lanes_bus.write,ram.lanes_bus.hi}!=={addr,write,hi} ||
-                    mask(dut.rio)!==bmask || (dut.rio & bmask)!==before_data)
+                    mask(dut.core.rio)!==bmask || (dut.core.rio & bmask)!==before_data)
                     $fatal(1,"call %d edge %d/%d addr %h/%h",i,edges,expected,ram.lanes_bus.a,addr);
                 ready=1; pulse();
                 if (!answered) $fatal(1,"no answer");
