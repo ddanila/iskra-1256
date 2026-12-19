@@ -2,7 +2,16 @@
 
 from .reading_cases import TRAINER
 from .reading_stops import last_write, ordered_stops
-from .trainer_position import CLASSES, UNLISTED, case_for, layout, program, selection
+from .trainer_position import (
+    CLASSES,
+    SLOTS,
+    UNLISTED,
+    case_for,
+    layout,
+    numeric_slot,
+    program,
+    selection,
+)
 
 GROUP = "The low byte of pointer three"
 COMPLETED = {
@@ -112,7 +121,7 @@ def origin(name, rows, mark, code, goal):
     stop(
         0x2133,
         "Read pointer three",
-        f"The cursor now reads ${code:02X} from $006D, the byte written at the first stop.",
+        f"The cursor now reads ${code:02X} from $006D, the byte written when the stack end was set.",
         read=(0x6D, code),
     )
     if rows[read + 24][0] != 0x2919:
@@ -297,6 +306,35 @@ def check_end(prefix):
     check_guard(code, prefix, rows)
 
 
+def slot_stop(name, rows, mark, code, double, first):
+    address, start, contents = numeric_slot(code, double)
+    offset = address - start
+    value = contents[offset]
+    read = next(
+        i
+        for i in range(first + 1, len(rows))
+        if rows[i][0] == 0x2133 and rows[i][-4] == address
+    )
+    writer = last_write(rows, address, read)
+    header = offset == len(contents) - 1
+    pc = 0x223F if header else 0x3E55
+    if (
+        rows[writer][0] != pc
+        or rows[writer][-1] != value
+        or (writer > first) != (code == 0x83)
+    ):
+        raise ValueError(f"{name} lost the last write at {address:04X}")
+    which = "header" if header else "leading pair" if offset == 0 else "interior pair"
+    when = "after the jump" if writer > first else "before the jump"
+    mark(
+        writer,
+        f"Write the {which}",
+        f"The numeric slot at ${start:04X} holds {contents.hex(' ').upper()} when complete. "
+        f"This store {when} supplies ${value:02X} at ${address:04X} for the read at step {read + 1:,}.",
+    )
+    return address, value, writer
+
+
 def guide_prefix(prefix, rows, mark):
     name = prefix.case.name
     code = int(name.split("-")[1], 16)
@@ -311,7 +349,8 @@ def guide_prefix(prefix, rows, mark):
     ):
         raise ValueError(f"{name} lost selector timing")
     class_stop(stop, code)
-    if code in (2, 0x83, 0x88):
+    if code in SLOTS:
+        address, value, writer = slot_stop(name, rows, mark, code, double, first)
         if code != 2:
             stop(
                 0x2133,
@@ -332,7 +371,6 @@ def guide_prefix(prefix, rows, mark):
                 f"The low byte of pointer seven is now ${page:02X}. Combine it with $01 at $0076.",
                 read=(0x75, page),
             )
-            address = page * 256 + 1
         else:
             stop(
                 0x2133,
@@ -340,16 +378,13 @@ def guide_prefix(prefix, rows, mark):
                 "The byte after $02 is zero. Read through $0200 in either precision.",
                 read=(0x6E, 0),
             )
-            address = 0x200
-        tag = (code == 2) != double
-        value = 255 if tag else (1 if code == 0x88 else 0)
         stop(
             0x2133,
             "Compare the same address",
-            f"At ${address:04X} this layout gives ${value:02X}. The other precision changes the contents of the array at this address.",
+            f"At ${address:04X} read ${value:02X} from step {writer + 1:,}. The other precision puts a different part of a numeric slot here.",
             read=(address, value),
         )
-        if tag:
+        if value == 255:
             stop(
                 0x3504,
                 "Use the low digit of $FF",

@@ -31,6 +31,15 @@ UNLISTED = {
 }
 WAITS = {0x24, 0x86, 0xC8, 0xDC}
 
+# Indirect read address and full surrounding numeric slots. RUN has three
+# digit pairs and a header. D-RUN has six pairs and a header. At $83 the
+# slots come from a second allocation, after the jump.
+SLOTS = {
+    0x02: (0x0200, (0x0200, "ff200002"), (0x01FD, "ff000000000001")),
+    0x83: (0x0301, (0x02FF, "ff000000"), (0x0301, "ff000000830000")),
+    0x88: (0x0201, (0x01FE, "ff000001"), (0x0201, "ff000000000001")),
+}
+
 # Distance from $2919, instruction, slot for digit zero, page of the
 # destination (None for TABLE), expected offsets including shared opcodes.
 SELECTORS = {
@@ -269,9 +278,69 @@ def long_tail(code, double, data, dispatch, digest):
     return "3202 period 87 after wrap", end
 
 
-def check_precision(code, double, rows, dispatch):
-    if code not in (2, 0x83, 0x88):
-        return
+def numeric_slot(code, double):
+    address, single, extended = SLOTS[code]
+    start, contents = extended if double else single
+    digits = bytes.fromhex(contents)
+    if len(digits) != (7 if double else 4) or digits[0] != 255:
+        raise ValueError(f"Incorrect slot at {start:04X}")
+    return address, start, digits
+
+
+def supplying_slot(code, double, data, dispatch, read, digest):
+    """Prove which write supplied the read and check the whole slot around it."""
+    address, start, contents = numeric_slot(code, double)
+    # Watch the address from power on. Never infer the writer from another
+    # write of the same value or from the final contents of RAM.
+    trace = run(data, "reference", read, focus=address)
+    if trace != run(data, "edge", read, focus=address):
+        raise ValueError(f"Unmatched accesses to {address:04X}")
+    digest.update(trace)
+    accesses = [
+        row.split() for row in trace.splitlines() if row.startswith((b"r ", b"w "))
+    ]
+    observed = [a for a in accesses if int(a[2], 16) == address]
+    store = next(a for a in reversed(observed) if a[0] == b"w")
+    written = int(store[1])
+    if (
+        observed[-1][:2] != [b"r", str(read).encode()]
+        or int(store[3], 16) != contents[address - start]
+        or store[4] != b"ff"
+        or (written > dispatch) != (code == 0x83)
+    ):
+        raise ValueError(f"Changed allocation at {address:04X}")
+    window = run(data, "edge", written + 160, written - 220)
+    if window != run(data, "reference", written + 160, written - 220):
+        raise ValueError(f"Unmatched full slot at {start:04X}")
+    digest.update(window)
+    events = [line.split() for line in window.splitlines()]
+    pcs = {int(r[1]): int(r[2], 16) for r in events if r[0] == b"R"}
+    writes = [
+        (int(r[1]), int(r[2], 16), int(r[3], 16))
+        for r in events
+        if r[0] == b"w" and int(r[2], 16) >= 0x100
+    ]
+    offset = writes.index((written, address, contents[address - start])) - (
+        address - start
+    )
+    slot = writes[offset : offset + len(contents)]
+    if offset < 0 or [(addr, value, pcs[step]) for step, addr, value in slot] != [
+        (start + i, value, 0x223F if i == len(contents) - 1 else 0x3E55)
+        for i, value in enumerate(contents)
+    ]:
+        raise ValueError(f"Changed numeric slot at {start:04X}")
+    return [
+        f"{start:04X}",
+        contents.hex().upper(),
+        written,
+        f"{pcs[written]:04X}",
+        read,
+    ]
+
+
+def check_precision(code, double, rows, dispatch, data, digest):
+    if code not in SLOTS:
+        return [""] * 5
     if code == 2:
         expected = [(0x6E, 0), (0x200, 255 if not double else 0)]
     else:
@@ -287,15 +356,19 @@ def check_precision(code, double, rows, dispatch):
         if code == 0x88 and not double:
             expected += [(0x202, 255), (0x1FF, 0), (0x200, 0)]
     reads = [
-        (int(r[2], 16), int(r[3], 16))
+        (int(r[1]), int(r[2], 16), int(r[3], 16))
         for i, r in enumerate(rows)
         if r[0] == b"r"
         and int(r[1]) > dispatch
         and rows[i + 2][:3] == [b"R", r[1], b"2133"]
     ]
     it = iter(reads)
-    if not all(e in it for e in expected):
+    steps = [next((n for n, a, v in it if (a, v) == e), None) for e in expected]
+    if None in steps:
         raise ValueError(f"Unexpected precision-dependent scan at {code:02X}")
+    return supplying_slot(
+        code, double, data, dispatch, steps[1 if code == 2 else 4], digest
+    )
 
 
 def result(code, rows, end, visits):
@@ -370,8 +443,8 @@ def check(inputs):
         raise ValueError("Changed timing of execution byte")
     selected = selection(code, dispatch)
     check_selection(code, selected, rows)
-    check_precision(code, double, rows, dispatch)
     digest = hashlib.sha256(actual)
+    supplied = check_precision(code, double, rows, dispatch, data, digest)
     if code in (0x27, 0xC9):
         outcome, last = long_tail(code, double, data, dispatch, digest)
     else:
@@ -391,6 +464,7 @@ def check(inputs):
         f"{selected.slot:04X}",
         f"{selected.byte:02X}",
         f"{selected.target:04X}",
+        *supplied,
         outcome,
         last,
         digest.hexdigest(),
@@ -431,6 +505,11 @@ def main():
                 "selected_slot",
                 "byte",
                 "next",
+                "numeric_start",
+                "numeric_bytes",
+                "writer_step",
+                "writer_pc",
+                "indirect_read_step",
                 "outcome",
                 "last",
                 "sha256",
