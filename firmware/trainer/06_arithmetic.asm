@@ -321,7 +321,10 @@ exchange_digit_groups:
 ; Focus · Operand staging · Trace the register transfer into the A0 pointer.
 .org $0700
 
-; Contract · Use B1 as the start of the packed group for a leading-digit test.
+; Contract · ACC zero. Copy the first discarded pair offset from B1 to A0.
+;   Round at five using the high digit, filling down to an eight-byte
+;   boundary. For 3.**12, $0304 retains eight digits with B1 = 3 and
+;   $0664 retains six with B1 = 4. D-RUN uses zero and one. See П7 $17A4.
 inspect_leading_digit:
     ADD B1                    ; 0700 +В
     ST A0                     ; 0701 ↑А
@@ -335,25 +338,29 @@ test_leading_nibble:
     ADD.H [A0]                ; 0704 +С(А)
     BNW1 continue_digit_fill  ; 0705 УП0
 
-; Contract · Advance the pair index and test its doubled value for wrap.
-scan_packed_digits:
+; Contract · Carry one from the preceding pair. Increment A0. If its
+;   low digit doubles with carry, raise B2 and seed the leading pair
+;   with $10. Otherwise $67 + pair sets W2 for $99 and W1 for units nine.
+;   Skip each $99. To correct the next pair add seven for a units carry
+;   or one otherwise. Write it and clear below it. Compare П7 $17AB.
+round_pair_up:
     ADD A0                    ; 0707 +А
     ADDK.ST 1                 ; 0708 +К↑
     ADD A0                    ; 0709 +А
     ADD A0                    ; 070A +А
-    BW1 .carry_into_exponent  ; 070B УП1
+    BW1 .raise_scale  ; 070B УП1
     ORI $67                   ; 070D ∨
     ADD [A0]                  ; 070F +(А)
-    BW2 scan_packed_digits    ; 0710 УП2
-    BNW1 .finish_digit_correction ; 0712 УП0
+    BW2 round_pair_up    ; 0710 УП2
+    BNW1 .add_unit ; 0712 УП0
     ORI $06                   ; 0714 ∨
 
-.finish_digit_correction:
+.add_unit:
     ADDK 1                    ; 0716 +К
     ADD [A0]                  ; 0717 +(А)
     JMP continue_digit_fill   ; 0718 БП
 
-.carry_into_exponent:
+.raise_scale:
     ADD B2                    ; 071A +В
     ADDK.ST 1                 ; 071B +К↑
     ADD A0                    ; 071C +А
@@ -674,8 +681,13 @@ route_arithmetic_result:
 ; Focus · Exponent handling · Follow the masked exponent through normalization.
 .org $0800
 
-; observed · Select a page and isolate the magnitude of B3
-select_page_and_mask_exponent:
+; Contract · Integer power from $3AA6. Select page zero with empty ACC.
+;   B2 and the first group hold the base. B3 and the second hold the
+;   exponent. A nonzero scale or a leading pair at least $90 selects
+;   sequence fourteen at $0842. Otherwise set mode four at $080A,
+;   count products and take the reciprocal for a negative exponent.
+;   Return the result in group zero with header B2. See trainer-power.md.
+raise_to_integer_power:
     PAGE                      ; 0800 УСМ
     CALL read_arithmetic_limit ; 0801 ПВ
     ADD B3                    ; 0803 +В
@@ -683,7 +695,7 @@ select_page_and_mask_exponent:
     SUBK 1                    ; 0806 −К
 ; From $0806, $42 selects $0842 on no borrow. From $0949, the same
 ; byte subtracts B2 from zero ($80 in entier-tail) before adding four.
-    BW2 .lookup_limit_pair    ; 0807 УП2
+    BW2 .general_power    ; 0807 УП2
 ; Contract · From $0949 with bank and ACC zero, subtract B2.
 ;   Store low(4 − B2) in A3. The next group controls BE. A zero count
 ;   wraps to 255 products. A one skips every product in operand-pair.
@@ -696,7 +708,7 @@ select_page_and_mask_exponent:
     ADD [A0]                  ; 080D +(А)
 ; ALGOL 0**(-8) loads $80 here, 0**(-9) loads $90 and carries to $0842.
     ADDI $70                  ; 080E +С
-    BW2 .lookup_limit_pair    ; 0810 УП2
+    BW2 .general_power    ; 0810 УП2
     ADD.H [A0]                ; 0812 +С(А)
     ST BE                     ; 0813 ↑В
     ADD B1                    ; 0814 +В
@@ -748,7 +760,10 @@ select_page_and_mask_exponent:
 
 .endscope
 
-.lookup_limit_pair:
+; Entry · Both integer tests clear ACC. Select the general power sequence
+;   and return its result to $3AA8. The real-exponent caller selects
+;   fourteen separately through $3AAA.
+.general_power:
     ADDI $0E                  ; 0842 +С
     CALL lookup_digit_pair    ; 0844 ПВ
     RET                       ; 0846 ВВ
@@ -1017,7 +1032,7 @@ route_conversion_mode:
     BW1 read_first_fraction_digit ; 091B УП1
     CALL find_fraction_tail   ; 091D ПВ
     SUB B9                    ; 091F −В
-    CALL scan_packed_digits   ; 0920 ПВ
+    CALL round_pair_up   ; 0920 ПВ
 
 ; Entry · Subtract the exponent and one from ACC plus precision. A low-digit borrow on that last subtraction dispatches to $08E6, otherwise return. See count-limit.
 remaining_digit_count:
@@ -1113,7 +1128,10 @@ advance_digit_fill:
     CALL step_digit_group     ; 096B ПВ
     RET                       ; 096D ВВ
 
-; Contract · Read the high digit and add seven before testing the remaining digits.
+; Contract · Round the high digit at [A0] upward by one. Adding seven
+;   sets W1 for nine and for nondecimal digits A…F. Carry at $0979 or
+;   write the incremented digit over a low zero and clear below it.
+;   A0 = $FF in operand-one. The type $10 becomes Boolean $20.
 round_leading_digit:
     ADD.H [A0]                ; 096E +С(А)
     ADDI $07                  ; 096F +С
@@ -1125,7 +1143,7 @@ round_leading_digit:
     JMP advance_digit_fill    ; 0977 БП
 
 .scan_remaining_digits:
-    CALL scan_packed_digits   ; 0979 ПВ
+    CALL round_pair_up   ; 0979 ПВ
     RET                       ; 097B ВВ
 
 route_group_clear:
@@ -1148,7 +1166,7 @@ save_b0_and_reset_page:
     ADD.L A2                  ; 098A +МА
     ADDI $08                  ; 098B +С
     BW1 .round_digit          ; 098D УП1
-    CALL scan_packed_digits   ; 098F ПВ
+    CALL round_pair_up   ; 098F ПВ
     RET                       ; 0991 ВВ
 
 .round_digit:

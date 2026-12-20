@@ -1251,7 +1251,10 @@ resume_begin_lookup_by_b5:
 begin_save_and_clear_math_sign:
     CALL save_and_clear_math_sign ; 3EF6 ПВ
 
-; observed · 9^3 enters sign handling
+; Contract · The general power sequence calls $3AB6 to save the base
+;   sign before processing the exponent. The 3^8 and 3^12 recordings
+;   both multiply a logarithm at $1602 and divide by ln(10) at $105C.
+;   Compare the trainer shortcut at $0800 and the square rewrite at $2E09.
 power_path:
     CALL save_power_sign      ; 3EF8 ПВ
     CALL scientific_store_pending_lines ; 3EFA ПВ ?

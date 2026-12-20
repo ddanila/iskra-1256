@@ -475,13 +475,24 @@ read_algol_third_grammar:
     grammar_action $01        ; 198A lookup
     grammar_argument $02, $00 ; 198B lookup
     grammar_option $E3        ; 198D lookup
-    .byte $03                 ; 198E lookup
-    .byte $94                 ; 198F unclassified
-    .byte $81                 ; 1990 lookup
+    grammar_call $1994        ; 198E conditional Boolean value
+    grammar_action $01        ; 1990
     grammar_call $19AA        ; 1991 lookup
     grammar_action $02        ; 1993 lookup
-    .byte $8B, $03, $A3, $8C, $DB, $A3, $03, $AA ; 1994 unclassified
-    .byte $A5, $DA, $A3, $03, $86, $A5, $82 ; 199C unclassified
+; B:=IF TRUE THEN TRUE ELSE FALSE in choose-yes. The test re-enters
+; through $19A3. The last arm can start another IF (choose-chain).
+    grammar_action $0B        ; 1994
+    grammar_call $19A3        ; 1995 condition
+    grammar_action $0C        ; 1997
+    grammar_option $DB        ; 1998 THEN
+    grammar_depth $03         ; 1999
+    grammar_call $19AA        ; 199A first arm
+    grammar_depth $05         ; 199C
+    grammar_option $DA        ; 199D ELSE
+    grammar_depth $03         ; 199E
+    grammar_call $1986        ; 199F second arm
+    grammar_depth $05         ; 19A1
+    grammar_action $02        ; 19A2
     grammar_argument $01, $83 ; 19A3 lookup via $192F
     grammar_argument $01, $24 ; 19A5 lookup via $192F
     grammar_call $1986        ; 19A7 lookup via $192F

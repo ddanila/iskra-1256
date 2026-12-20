@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { callerConditions } from "./decision-proofs.mjs";
 import { decode, expandRows, hex, replay } from "./reader.mjs";
 
 const read = (file) => JSON.parse(readFileSync(file));
@@ -16,6 +17,32 @@ for (const image of ["p7", "trainer"]) {
   const code = Object.fromEntries(
     Object.entries(starts).map(([p, width]) => [p, decode(+p, rom, width)]),
   );
+  if (image === "trainer") {
+    const { reader } = data;
+    const prove = (changes = {}) => callerConditions(
+      changes.rom || rom, code, changes.lines || reader.lines,
+      changes.incoming || reader.incoming, { ...reader, ...changes },
+    );
+    const { claims, verify } = prove();
+    assert.deepEqual(reader.conditions, claims);
+    // Negative controls exercise the assumptions without adding a trace.
+    const extra = { ...reader.incoming, [0x08d0]: [0x08c5, 0x08bf] };
+    assert.throws(() => prove({ incoming: extra }), /new predecessor/);
+    const flags = { ...reader.flags, [0x36cc]: [[0x20aa, 1]] };
+    assert.throws(() => prove({ flags }), /changed flag evidence/);
+    const lines = { ...reader.lines, [0x2560]: {
+      ...reader.lines[0x2560], observed: [0x25df, 0x2562],
+    } };
+    assert.throws(() => prove({ lines }), /check paths/);
+    const different = Buffer.from(rom);
+    different[0x06c8] ^= 1;
+    assert.throws(() => prove({ rom: different }), /instruction changed/);
+    const ram = new Uint8Array(256);
+    ram[27] = 2;
+    ram[29] = 6;
+    assert.throws(() => verify([0x0836, 0x0302, 1, 0], ram, code[0x0836]),
+      /review product call|mode 2 and operation 6/);
+  }
   const counts = new Map();
   for (const path of data.paths) {
     const { steps, keys } = expandRows(JSON.parse(

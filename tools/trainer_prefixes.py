@@ -11,10 +11,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import circuit_library as circuit
+from . import trainer_fraction, trainer_position_paths
 from .console import display
 from .reading_cases import TRAINER
 from .trainer_cases import Case
-from . import trainer_fraction, trainer_position_paths
+from .trainer_periods import PERIODS, verify_period
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,9 @@ def examples():
     yield from trainer_position_paths.examples()
     yield from trainer_fraction.examples()
 
+    from .trainer_selections import zero_index
+    yield zero_index()
+
 
 def class_one_case():
     base = TRAINER["revisit-two"]
@@ -218,8 +222,8 @@ def check_window(prefix, rows):
         )
     elif prefix.guard:
         trainer_position_paths.check_end(prefix)
-    if prefix.case.name in trainer_fraction.PERIODS:
-        trainer_fraction.verify_period(prefix.case.name, rows)
+    if prefix.case.name in PERIODS:
+        verify_period(prefix.case.name, rows)
     n = prefix.step - 1200
     for event in bus:
         if event[0] != b"R":
@@ -314,6 +318,9 @@ def record(prefix):
 
 
 def guide(prefix, rows, mark):
+    if prefix.case.name == "switchprev-zero":
+        from .trainer_selections import guide_switch
+        return guide_switch(prefix.case.name, rows, mark)
     if prefix.case.name.startswith("tail-"):
         return trainer_fraction.guide_prefix(prefix, rows, mark)
     if prefix.case.name.startswith("place-"):
@@ -442,8 +449,8 @@ def pack_prefix(prefix):
         meta["prefix"]["guard"], meta["prefix"]["opcode"] = prefix.guard
         if prefix.guard == trainer_fraction.DECIMAL_GUARD:
             meta["prefix"]["reason"] = "P3_D12_D13_inputs"
-    if case.name in trainer_fraction.PERIODS:
-        meta["prefix"]["repeatStep"], meta["prefix"]["period"] = trainer_fraction.PERIODS[case.name]
+    if case.name in PERIODS:
+        meta["prefix"]["repeatStep"], meta["prefix"]["period"] = PERIODS[case.name]
     meta["example"] = {
         "group": "Bounded circuit recordings",
         "title": prefix.title,

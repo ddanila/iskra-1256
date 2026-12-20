@@ -1,3 +1,4 @@
+import { standardPower, trainerPower, checkPower } from "./power-algorithms.mjs";
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
 import { blockAlgorithms, checkBlock } from "./block-algorithms.mjs";
@@ -6,6 +7,7 @@ import { formatAlgorithms, checkFormat } from "./format-algorithms.mjs";
 import { standardQuotient, trainerQuotient, checkQuotient } from "./quotient-algorithms.mjs";
 import { fractionAlgorithms, checkFraction } from "./fraction-algorithms.mjs";
 import { operandAlgorithms, checkOperand } from "./operand-algorithms.mjs";
+import { selectionAlgorithms, checkSelection } from "./selection-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -24,6 +26,24 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x1602,
+    0x0302,
+    "Round before multiplying",
+    "Both round the first group before the product. For 3 to the twelfth power П7 retains ten digits of the logarithm here. The trainer keeps eight with RUN and fourteen with D-RUN.",
+  ],
+  [
+    0x17a4,
+    0x0700,
+    "Discard pairs at B1",
+    "Both add eleven to the high digit of the first discarded pair. Five or more increments the next pair. The two ROMs use different instructions to put eleven in the empty accumulator.",
+  ],
+  [
+    0x17ab,
+    0x0707,
+    "Propagate a decimal carry",
+    "Adding $67 tests for both a units carry and a pair of nines. In П7 the final rounding for 3^12 crosses the pair $99 and changes $40 to $41. Compare the trainer runs at both precisions.",
+  ],
   [
     0x3288,
     0x1562,
@@ -226,6 +246,7 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    ...standardPower,
     ...standardQuotient,
     ...p7DigitAlgorithms,
     ...p7Capacity,
@@ -258,9 +279,11 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    ...trainerPower,
     ...trainerQuotient,
     ...fractionAlgorithms,
     ...operandAlgorithms,
+    ...selectionAlgorithms,
     ...trainerAlgorithms,
     ...editorAlgorithms,
     ...transferAlgorithms,
@@ -444,6 +467,8 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if ((p7 ? standardQuotient : trainerQuotient)[pc]) checkQuotient(p7, steps, i, ram, check);
     if (!p7 && fractionAlgorithms[pc]) checkFraction(steps, i, ram, check);
     if (!p7 && operandAlgorithms[pc]) checkOperand(steps, i, ram, check);
+    if ((p7 ? standardPower : trainerPower)[pc]) checkPower(p7, steps, i, ram, check);
+    if (!p7 && selectionAlgorithms[pc]) checkSelection(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

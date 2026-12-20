@@ -93,7 +93,7 @@ been saved separately. A carry from incrementing the destination after
 the header would enter $10CB. Here the offset starts at $A0.
 
 On the trainer B1 also determines the last destination of the
-[backwards copy](trainer/01_runtime.asm#L943). $025B clears ACC and
+[backwards copy](trainer/01_runtime.asm#L946). $025B clears ACC and
 $025C calls $00CE to set A0 to $0F. The copy stops on the first
 equality modulo eight with B1. That leaves A0 at `8 + (B1 & 7)`
 for **every** byte in B1. For RUN this is $0B and for D-RUN $08.
@@ -129,7 +129,7 @@ offset to zero. The quotient header is saved in $5A while A2 serves
 as a page. All eight pairs overwrite the first group. $10AB puts the
 header in B2 and the routine returns directly.
 
-In П10 the [second dispatch](trainer/01_runtime.asm#L637) selects
+In П10 the [second dispatch](trainer/01_runtime.asm#L640) selects
 $0686 without the INT setup. At [the mode test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=06C9&recording=split-high-a&step=123781#machine-code)
 the low digit of A3 is zero. $06CB…$06D1 would copy the quotient back
 on the same page. This reading comes from the instructions and the

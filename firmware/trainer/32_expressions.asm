@@ -1110,21 +1110,41 @@ route_operand_push:
     DISPATCH $35              ; 3656 ПК
     .byte lo(push_and_route_operand) ; 3658 dispatch offset
 
-; Observed from $360D. See f-external.
+; In f-external the translated declaration starts at $00AD.
+; P12 stores 84 D1 00 EA. Keep the unaltered recording as a control.
+; Entry · Class four has consumed the control byte at pointer two minus one.
+;   Bit six clear binds a slot directly through the next two bytes.
+;   If set, test bit five before deciding whether to follow their address.
+;   Both tests use $44 on page zero. The normal $D1 leaves the link alone.
 select_operand_pointer:
     CALL test_control_bit_six ; 3659 ПВ
     BNW1 check_operand_control ; 365B УП0
 
 begin_copy_pointer_two_to_four:
     CALL copy_pointer_two_to_four ; 365D ПВ
+
+; Entry · Four names the word to overwrite with the current pointer three.
+;   Call $3318 to bind it and append the unassigned marker. Bit five set
+;   selects a single byte. Finish by advancing two past the original word.
+bind_operand_slot:
     CALL bind_unassigned_slot ; 365F ПВ
     JMP skip_operand_pair     ; 3661 БП
 
+; Entry · Bit six is set. ANDI $20 at $22BA sets W1 for a clear bit five.
+;   Skip the two bytes in that case. The $F1 in p12-field-flag has both
+;   bits set after a one-bit fault on the medium.
 check_operand_control:
     CALL test_control_bit_five ; 3663 ПВ
     BW1 skip_operand_pair     ; 3665 УП1
-    .byte $23, $42, $09, $64  ; 3667 unclassified
-    .byte $00, $44, $2F, $5F  ; 366B unclassified
+
+; Entry · Load the high-first address at pointer two into four, restoring
+;   two after reading the low byte. Advance four by two to the payload
+;   word. In p12-field-flag this changes the binding at $00EC to $011D.
+bind_linked_operand:
+    ADDI (4 << 4) | 2         ; 3667 +С
+    CALL rewind_indirect_pointer ; 3669 ПВ
+    CALL advance_pointer_four_by_two ; 366B ПВ
+    JMP bind_operand_slot     ; 366D БП
 
 ; Observed from $360D. See a-diagnostic-7.
 ; Entry · Class six from $360D. Load $38, set W1 by XOR with zero and jump unconditionally. ACC survives JMP and both calls into $2000. In index-one this redirects the read from the encoded program to $0040.
@@ -1210,12 +1230,23 @@ read_comment_end:
 ; byte to zero, clearing W1. The store and returns preserve it.
     BNW1 route_operand_mode   ; 36CC УП0
 
-; Entry · Compare end (four) against the current position (two) on page zero. In 4 KiB RAM W1 clear includes an empty body and a later end page. Resume at $3651 with two unchanged. No retained record ends before its body.
+; Entry · Compare end (four) with the fixed start of the body (two).
+;   Within 4 KiB, W1 clear includes equality and a later end page.
+;   Unequal pages compare only their low digits for W1. A damaged end
+;   of $10BD therefore continues at $36D4 until four reaches $1100.
 compare_comment_cursors:
     ADDI (4 << 4) | 2         ; 36CE +С · debug-comment
     CALL compare_pointer_order ; 36D0 ПВ
     BNW1 route_operand_mode   ; 36D2 УП0
-    .byte $0B, $FA, $13, $1F, $2F, $CE ; 36D4 unclassified
+
+; Entry · If the comparison puts four before two, read BF through four
+;   and advance it. Mode two sends BF through $2187 to П10 and sets
+;   evaluation_flag. Test the updated address again. In p12-field-short
+;   a changed end word makes DEBUG read that same word as two characters.
+list_bytes_before_body:
+    CALL consume_record_byte  ; 36D4 ПВ
+    CALL check_numeric_output_mode ; 36D6 ПВ
+    JMP compare_comment_cursors ; 36D8 БП
 
 ; Contract · Selector fifteen at $360D skips the control read. Enter with ACC zero. Add three to pointer two via packed selector $23 and continue at route_operand_mode. In revisit-two the low byte of a link has become $8F.
 advance_pointer_two_by_three:
@@ -2002,7 +2033,7 @@ decode_low_operator_digit:
     .byte lo(route_pointer_retreat) ; 39AD dispatch offset
     .byte lo(enter_declared_body) ; 39AE dispatch offset · statement-id
     .byte lo(check_subscript_bounds) ; 39AF dispatch offset
-    .byte lo(route_integer_power) ; 39B0 dispatch offset
+    .byte lo(choose_power_algorithm) ; 39B0 dispatch offset
     .byte lo(reset_expression_control) ; 39B1 dispatch offset
     .byte lo(route_expression_test) ; 39B2 dispatch offset
     .byte lo(negate_result_sign) ; 39B3 dispatch offset from $39A4
@@ -2223,16 +2254,17 @@ check_subscript_bounds:
     JMP dispatch_expression_state ; 3A91 БП
 
 ; Dispatch $39A4 index $0A
-; Integer exponent path, see docs/w2.md
-; After $38FA, B3 bit 7 carries the exponent sign. $38 is $80 in
-; FORTRAN and zero in ALGOL here. $44 bit 4 selects the real path.
-; Resume the expression dispatcher after selecting the result mode
-; in $3D or preparing a zero result at $08C7.
-route_integer_power:
+; Contract · Load the second operand through $38FA. A real exponent
+;   ($3D nonzero) skips the integer tests, using selector fourteen.
+;   Otherwise use B3 bit seven for the sign. A nonnegative exponent
+;   keeps the base type from $44. A negative one forces a real result
+;   except for a FORTRAN integer base, which takes the zero path at
+;   $08C7. Store the result mode in $3D before $3AA6. See docs/w2.md.
+choose_power_algorithm:
     CALL divide_path          ; 3A93 ПВ
     ADD [expression_bit_four] ; 3A95 +Я
     SUBK 1                    ; 3A97 −К
-    BW2 .report_digit_limit   ; 3A98 УП2
+    BW2 .real_exponent   ; 3A98 УП2
 ; With settled carry, XORI $80 sets W2 exactly when B3 bit 7 is set.
 ; Manual §1.6 leaves W2 unspecified. Both engines model the D10 carry sample.
     ADD B3                    ; 3A9A +В
@@ -2244,10 +2276,10 @@ route_integer_power:
 .store_power_mode:
     ST [expression_bit_four]  ; 3AA3 ↑Я
     BANK                      ; 3AA5 УСП
-    CALL select_page_and_mask_exponent ; 3AA6 ПВ
+    CALL raise_to_integer_power ; 3AA6 ПВ
     JMP dispatch_expression_state ; 3AA8 БП
 
-.report_digit_limit:
+.real_exponent:
     ADDI $0E                  ; 3AAA +С
     JMP check_expression_digit_limit ; 3AAC БП
 
@@ -2290,7 +2322,7 @@ advance_result_selector:
 route_expression_test:
     DISPATCH $3B              ; 3ACA ПК
     .byte lo(bind_actual_argument) ; 3ACC dispatch offset
-    .byte lo(check_previous_operand_sign) ; 3ACD dispatch offset from $3ACA
+    .byte lo(select_switch_entry) ; 3ACD dispatch offset from $3ACA
     .byte lo(begin_pop_pointer_four) ; 3ACE dispatch offset
 
 ; Observed from $39A4. See a-expr-9.
@@ -2392,50 +2424,66 @@ resume_execution_after_result:
     DISPATCH $28              ; 3B3C ПК · array-constant
     .byte lo(report_and_reset_precision) ; 3B3E dispatch offset from $3B3C
 
-; Observed from $3ACA. See a-diagnostic-7.
-check_previous_operand_sign:
+; Entry · SWITCH at $3ACA index one. Pop the list length from pointer three
+;   into A3. Reject a set sign or the zero code ($40 with $07 zero). Convert
+;   the integer part into $7E:$7F, which also serves as pointer twelve.
+;   A nonzero high byte or a low byte above the list length gives 0103.
+;   On return from 0013 both bytes are stale. A zero there passes these tests.
+select_switch_entry:
     CALL read_previous_byte   ; 3B3F ПВ
-    ST A3                     ; 3B41 ↑А
+    ST switch_length          ; 3B41 ↑А
     CALL invert_sign_mask     ; 3B42 ПВ
-    BW1 report_operand_diagnostic ; 3B44 УП1
+    BW1 reject_switch_index ; 3B44 УП1
     CALL check_zero_exponent_code ; 3B46 ПВ
-    BW1 report_operand_diagnostic ; 3B48 УП1
+    BW1 reject_switch_index ; 3B48 УП1
     CALL decode_dimension     ; 3B4A ПВ
     ADD [dimension_high]      ; 3B4C +Я
     SUBK 1                    ; 3B4E −К
-    BW2 report_operand_diagnostic ; 3B4F УП2
+    BW2 reject_switch_index ; 3B4F УП2
     ADD [dimension_low]       ; 3B51 +Я
-    ST A6                     ; 3B53 ↑А
-    ADD A3                    ; 3B54 +А
-    SUB A6                    ; 3B55 −А
-    BW2 restore_scan_pointer  ; 3B56 УП2
+    ST entries_left           ; 3B53 ↑А
+    ADD switch_length         ; 3B54 +А
+    SUB entries_left          ; 3B55 −А
+    BW2 restore_switch_list  ; 3B56 УП2
 
-report_operand_diagnostic:
-    ADDI $43                  ; 3B58 +С
+; Entry · Pass $43 to the diagnostic and display the name of the switch.
+;   Advance pointer zero by three and resume precedence scanning. In
+;   switchafter-carry a second DISPLAY starts at the statement after GO TO.
+reject_switch_index:
+    ADDI invalid_switch       ; 3B58 +С
     CALL report_with_editor_switch ; 3B5A ПВ
     ADDI $03                  ; 3B5C +С
     CALL advance_pointer_by_digit ; 3B5E ПВ
     JMP route_scan_precedence ; 3B60 БП
 
-restore_scan_pointer:
+; Entry · The word at pointer zero identifies the list. Pop it into two
+;   and advance five bytes past the header. A6 still counts references.
+restore_switch_list:
     ADDI $6A                  ; 3B62 +С
     CALL pop_pair             ; 3B64 ПВ
     ADDI $25                  ; 3B66 +С
     CALL advance_pointer_by_digit ; 3B68 ПВ
 
-skip_control_bytes:
+; Entry · Read BF and advance two. W2 skips spelling and punctuation at
+;   or above $20. A smaller byte begins an address. Count it once and skip
+;   its low byte unless it is the target. SUBK.ST clears ACC, so $3B73 sets
+;   W2 only for zero left. A stale zero takes 256 decrements in switchprev-zero.
+scan_switch_references:
     CALL begin_load_bf_from_pointer_two ; 3B6A ПВ
-    ADD BF                    ; 3B6C +В
-    ADDI $E0                  ; 3B6D +С
-    BW2 skip_control_bytes    ; 3B6F УП2
-    ADD A6                    ; 3B71 +А
+    ADD reference_page        ; 3B6C +В
+    ADDI $100 - reference_limit ; 3B6D +С
+    BW2 scan_switch_references    ; 3B6F УП2
+    ADD entries_left          ; 3B71 +А
     SUBK.ST 1                 ; 3B72 −К↑
-    SUB A6                    ; 3B73 −А
-    BW2 continue_expression_scan ; 3B74 УП2
+    SUB entries_left          ; 3B73 −А
+    BW2 follow_switch_reference ; 3B74 УП2
     CALL advance_pointer_two  ; 3B76 ПВ
-    JMP skip_control_bytes    ; 3B78 БП
+    JMP scan_switch_references    ; 3B78 БП
 
-continue_expression_scan:
+; Entry · BF holds the page. Copy two to four at the offset byte, then
+;   advance two past it. Build six from BF and the byte at four. Follow
+;   the label record through $3200, returning to the precedence scan at $3B0A.
+follow_switch_reference:
     CALL save_program_position ; 3B7A ПВ
     CALL follow_execution_reference ; 3B7C ПВ
     JMP route_scan_precedence ; 3B7E БП

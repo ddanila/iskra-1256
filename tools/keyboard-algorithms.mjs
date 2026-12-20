@@ -139,6 +139,18 @@ export const standardKeys = {
 };
 
 export const trainerKeys = {
+  0x251f:
+    "index ← RAM[$47]\nread $2523 + index on page $25\n0  enter the ? test\n1  count FORMAT items\n2  append a decimal digit",
+  0x2526:
+    "call П10 to emit CR and LF after the question mark\nrepeat at $2529, independently of the grammar cursor",
+  0x2529:
+    "POLL sets W2 from the keyboard request\nif clear jump back to POLL\nif set select П10 and call read_keyboard\nDISPLAY and RUN also supply raw bytes",
+  0x252e:
+    "BA ← byte returned by device one\nRAM[$41] ← 0\nprint three octal digits and a space via П10\nrepeat at $2529 without translating the contact",
+  0xd4b:
+    "x ← ((RAM[$41] & 1) << 8) | BA\nfor shift in 6, 3, 0\n  emit $30 + ((x >> shift) & 7)\n$0DAA has already printed a fourth digit at the left\n$2535 starts here with bit eight clear",
+  0x2df2:
+    "after closing a direct ВЫВОД list\n  ACC ← $24\n  jump to the shared append at $2D1A\n  store the dollar sign at pointer nine\n  continue through $2D1C",
   0xf49:
     "contact ← BF\nCALL read_keyboard_map with the high bit intact\nBF ← translated byte\nif $1F − BF has no full borrow route a command at $0F65\nelse dispatch on interpreter_state, preserving BF for text input",
   0xf65:
@@ -193,7 +205,40 @@ export function checkKeys(p7, steps, i, ram, check) {
     }
     return;
   }
-  if (pc === 0xf49) {
+  if (pc === 0x251f) {
+    const n = ram[0x47];
+    check(!acc && n < 3 && at(1)[7] === 0x2523 + n &&
+      dest(1) === [0x2526, 0x253c, 0x2549][n]);
+  } else if (pc === 0x2526) {
+    check(!acc && dest(1) === 0xca5);
+    check(at(find(0x2529, 2, 1024) - 1)[0] === 0xcad);
+  } else if (pc === 0x2529) {
+    const ready = (at(0)[4] & 512) !== 0;
+    check(!acc && dest(1) === (ready ? 0x252e : 0x252c));
+    if (!ready) check(dest(2) === pc);
+  } else if (pc === 0x252e) {
+    // The byte is an external input. Predict all uses from the first IN.
+    const read = find(0xc07, 2, 12);
+    const contact = after(read);
+    const save = find(0x2531, read, 16);
+    check(!acc && dest(1) === 0xc00 && write(read + 1, 33, contact));
+    check(write(save, 42, contact) && write(save + 1, 0x41, 0));
+    check(dest(save + 3) === 0xd4b);
+    const space = find(0x2538, save + 4, 1024);
+    check(dest(space) === 0x12bb && dest(find(0x253a, space, 512)) === 0x2529);
+  } else if (pc === 0xd4b) {
+    const x = ((ram[0x41] & 1) << 8) | ram[42];
+    let j = 0;
+    check(!acc);
+    for (const [site, shift] of [[0xd5e, 6], [0xd6a, 3], [0xd71, 0]]) {
+      j = find(site, j, 1024);
+      check(before(j) === 0x30 + ((x >> shift) & 7) && dest(j) === 0xc59);
+    }
+  } else if (pc === 0x2df2) {
+    const cursor = (ram[0x78] << 8) | ram[0x79];
+    check(!acc && dest(1) === 0x2d1a && before(2) === 0x24);
+    check(write(find(0x223f, 3, 24), cursor, 0x24));
+  } else if (pc === 0xf49) {
     const code = ram[47];
     check(
       !acc &&

@@ -8253,5 +8253,1035 @@
       "",
       "!0003 RUN"
     ]
+  },
+  "instant-probe": {
+    "group": "Key codes in octal",
+    "title": "? · stop before a key",
+    "source": "",
+    "keys": "?",
+    "output": [
+      "?"
+    ]
+  },
+  "instant-sum": {
+    "group": "Key codes in octal",
+    "title": "? · 9+3",
+    "source": "",
+    "keys": "?9+3",
+    "output": [
+      "?",
+      "011 014 003"
+    ]
+  },
+  "instant-pad": {
+    "group": "Key codes in octal",
+    "title": "? · S1",
+    "source": "",
+    "keys": "?0",
+    "output": [
+      "?",
+      "000"
+    ]
+  },
+  "instant-row": {
+    "group": "Key codes in octal",
+    "title": "? · number row",
+    "source": "",
+    "keys": "?0",
+    "substitute": {
+      "00": "1a"
+    },
+    "output": [
+      "?",
+      "032"
+    ]
+  },
+  "instant-shift": {
+    "group": "Key codes in octal",
+    "title": "? · shifted S1",
+    "source": "",
+    "keys": "?0",
+    "substitute": {
+      "00": "80"
+    },
+    "output": [
+      "?",
+      "200"
+    ]
+  },
+  "instant-keys": {
+    "group": "Key codes in octal",
+    "title": "? · <DISPLAY><RUN><DEBUG><TAPE><RECALL>",
+    "source": "",
+    "keys": "?<DISPLAY><RUN><DEBUG><TAPE><RECALL>",
+    "output": [
+      "?",
+      "123 115 116 047 124"
+    ]
+  },
+  "instant-word": {
+    "group": "Key codes in octal",
+    "title": "? · BEGINENDPROGRAM",
+    "source": "",
+    "keys": "?BEGINENDPROGRAM",
+    "output": [
+      "?",
+      "343 144 143"
+    ]
+  },
+  "instant-letters": {
+    "group": "Key codes in octal",
+    "title": "? · AXАХЪ",
+    "source": "",
+    "keys": "?AXАХЪ",
+    "output": [
+      "?",
+      "272 307 072 066 040"
+    ]
+  },
+  "instant-display": {
+    "group": "Key codes in octal",
+    "title": "? · <DISPLAY>",
+    "source": "",
+    "keys": "?<DISPLAY>",
+    "output": [
+      "?",
+      "123"
+    ]
+  },
+  "instant-print-sum": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(9+3)",
+    "source": "",
+    "keys": "ВЫВОД(9+3)<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 12",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-pair": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(2,3*4)",
+    "source": "",
+    "keys": "ВЫВОД(2,3*4)<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 2 12",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-literal": {
+    "group": "Immediate output",
+    "title": "ВЫВОД('HELLO')",
+    "source": "",
+    "keys": "ВЫВОД('HELLO')<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      "HELLO",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-bool": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(TRUE)",
+    "source": "",
+    "keys": "ВЫВОД(TRUE)<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 'TRUE'",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-exp": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(3.**12)",
+    "source": "",
+    "keys": "ВЫВОД(3.**12)<DISPLAY>",
+    "output": [
+      "",
+      " 531440.",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-err": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(1/0)",
+    "source": "",
+    "keys": "ВЫВОД(1/0)<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      "",
+      "!0115 ERROR  ",
+      " 0.100000E-63"
+    ]
+  },
+  "instant-print-sqrt": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(SQRT(9.))",
+    "source": "",
+    "keys": "ВЫВОД(SQRT(9.))<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-cond": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(IF TRUE THEN 9 ELSE 3)",
+    "source": "",
+    "keys": "ВЫВОД(IF TRUE THEN 9 ELSE 3)<DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 9",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-before": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(9+3) · stop before DISPLAY",
+    "source": "",
+    "keys": "ВЫВОД(9+3)",
+    "output": [
+      "!0003 RUN"
+    ]
+  },
+  "instant-print-then": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(9+3) · RUN again",
+    "source": "",
+    "keys": "ВЫВОД(9+3)<DISPLAY><RUN><DISPLAY>",
+    "output": [
+      "!0003 RUN",
+      "",
+      " 12",
+      "!0017 STOP",
+      "",
+      "!0003 RUN",
+      "",
+      " 12",
+      "!0017 STOP"
+    ]
+  },
+  "instant-print-round": {
+    "group": "Immediate output",
+    "title": "ВЫВОД(3.**12) · D-RUN",
+    "source": "",
+    "keys": "ВЫВОД(3.**12)<D-RUN><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "choose-yes": {
+    "group": "Boolean selections",
+    "title": "B:=IF TRUE THEN TRUE ELSE FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=IF TRUE THEN TRUE ELSE FALSE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-no": {
+    "group": "Boolean selections",
+    "title": "B:=IF FALSE THEN TRUE ELSE FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=IF FALSE THEN TRUE ELSE FALSE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-and": {
+    "group": "Boolean selections",
+    "title": "B:=IF TRUE AND FALSE THEN TRUE ELSE FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=IF TRUE AND FALSE THEN TRUE ELSE FALSE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-inner": {
+    "group": "Boolean selections",
+    "title": "B:=IF IF TRUE THEN FALSE ELSE TRUE THEN TRUE ELSE FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=IF IF TRUE THEN FALSE ELSE TRUE THEN TRUE ELSE FALSE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-chain": {
+    "group": "Boolean selections",
+    "title": "B:=IF FALSE THEN TRUE ELSE IF FALSE THEN TRUE ELSE FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=IF FALSE THEN TRUE ELSE IF FALSE THEN TRUE ELSE FALSE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-save": {
+    "group": "Boolean selections",
+    "title": "B:=TRUE;C:=FALSE;B:=IF B THEN C ELSE B",
+    "source": "BEGIN\nREAL A;BOOLEAN B,C;\nB:=TRUE;C:=FALSE;B:=IF B THEN C ELSE B;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "choose-simple": {
+    "group": "Boolean selections",
+    "title": "B:=TRUE",
+    "source": "BEGIN\nREAL A;BOOLEAN B;\nB:=TRUE;A:=IF B THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "pending-127": {
+    "group": "Pending declarations",
+    "title": "127 variables · A0 + M6",
+    "source": "PROGRAM\nREAL A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,C0,C1,C2,C3,C4,C5,C6,C7,C8,C9,D0,D1,D2,D3,D4,D5,D6,D7,D8,D9,E0,E1,E2,E3,E4,E5,E6,E7,E8,E9,F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,H0,H1,H2,H3,H4,H5,H6,H7,H8,H9,I0,I1,I2,I3,I4,I5,I6,I7,I8,I9,J0,J1,J2,J3,J4,J5,J6,J7,J8,J9,K0,K1,K2,K3,K4,K5,K6,K7,K8,K9,L0,L1,L2,L3,L4,L5,L6,L7,L8,L9,M0,M1,M2,M3,M4,M5,M6\nA0=1.\nM6=2.\nA0=A0+M6\nWRITE(7,1)A0\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "pending-128": {
+    "group": "Pending declarations",
+    "title": "128 variables · A0 + M7",
+    "source": "PROGRAM\nREAL A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,C0,C1,C2,C3,C4,C5,C6,C7,C8,C9,D0,D1,D2,D3,D4,D5,D6,D7,D8,D9,E0,E1,E2,E3,E4,E5,E6,E7,E8,E9,F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,H0,H1,H2,H3,H4,H5,H6,H7,H8,H9,I0,I1,I2,I3,I4,I5,I6,I7,I8,I9,J0,J1,J2,J3,J4,J5,J6,J7,J8,J9,K0,K1,K2,K3,K4,K5,K6,K7,K8,K9,L0,L1,L2,L3,L4,L5,L6,L7,L8,L9,M0,M1,M2,M3,M4,M5,M6,M7\nA0=1.\nM7=2.\nA0=A0+M7\nWRITE(7,1)A0\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "pending-129": {
+    "group": "Pending declarations",
+    "title": "129 variables · A0 + M8",
+    "source": "PROGRAM\nREAL A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,B0,B1,B2,B3,B4,B5,B6,B7,B8,B9,C0,C1,C2,C3,C4,C5,C6,C7,C8,C9,D0,D1,D2,D3,D4,D5,D6,D7,D8,D9,E0,E1,E2,E3,E4,E5,E6,E7,E8,E9,F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,H0,H1,H2,H3,H4,H5,H6,H7,H8,H9,I0,I1,I2,I3,I4,I5,I6,I7,I8,I9,J0,J1,J2,J3,J4,J5,J6,J7,J8,J9,K0,K1,K2,K3,K4,K5,K6,K7,K8,K9,L0,L1,L2,L3,L4,L5,L6,L7,L8,L9,M0,M1,M2,M3,M4,M5,M6,M7,M8\nA0=1.\nM8=2.\nA0=A0+M8\nWRITE(7,1)A0\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "switchsize-valid": {
+    "group": "SWITCH bounds",
+    "title": "S[2]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[2];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchsize-late": {
+    "group": "SWITCH bounds",
+    "title": "S[3]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[3];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-byte": {
+    "group": "SWITCH bounds",
+    "title": "S[255]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[255];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-carry": {
+    "group": "SWITCH bounds",
+    "title": "S[256]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[256];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-carry-d": {
+    "group": "SWITCH bounds",
+    "title": "D-RUN · S[256]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[256];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-second": {
+    "group": "SWITCH bounds",
+    "title": "S[257]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[257];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-high": {
+    "group": "SWITCH bounds",
+    "title": "S[999]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[999];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-overflow": {
+    "group": "SWITCH bounds",
+    "title": "S[1000]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-overflow-d": {
+    "group": "SWITCH bounds",
+    "title": "D-RUN · S[1000]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-calc": {
+    "group": "SWITCH bounds",
+    "title": "S[255+1]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[255+1];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-short": {
+    "group": "SWITCH bounds",
+    "title": "S[2**8]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[2**8];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-almost": {
+    "group": "SWITCH bounds",
+    "title": "S[255.99]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[255.99];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-almost-d": {
+    "group": "SWITCH bounds",
+    "title": "D-RUN · S[255.99]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[255.99];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchsize-scale": {
+    "group": "SWITCH bounds",
+    "title": "S[1E3]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[1E3];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S"
+    ]
+  },
+  "switchprev-first": {
+    "group": "The previous index",
+    "title": "T[1] then S[1000]",
+    "source": "BEGIN\nREAL A;SWITCH T:=J,J;SWITCH S:=L,M;\nA:=0;GO TO T[1];J:GO TO S[1000];L:A:=1;M:A:=A+3;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      " A=4.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-reset": {
+    "group": "The previous index",
+    "title": "T[1] then S[2]",
+    "source": "BEGIN\nREAL A;SWITCH T:=J,J;SWITCH S:=L,M;\nA:=0;GO TO T[1];J:GO TO S[2];L:A:=1;M:A:=A+3;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-second": {
+    "group": "The previous index",
+    "title": "T[2] then S[1000]",
+    "source": "BEGIN\nREAL A;SWITCH T:=J,J;SWITCH S:=L,M;\nA:=0;GO TO T[2];J:GO TO S[1000];L:A:=1;M:A:=A+3;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-part": {
+    "group": "The previous index",
+    "title": "T[2.1] then S[1000]",
+    "source": "BEGIN\nREAL A;SWITCH T:=J,J;SWITCH S:=L,M;\nA:=0;GO TO T[2.1];J:GO TO S[1000];L:A:=1;M:A:=A+3;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-array1": {
+    "group": "The previous index",
+    "title": "X[1:1] then S[1000]",
+    "source": "BEGIN\nREAL A;ARRAY X[1:1];SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-array2": {
+    "group": "The previous index",
+    "title": "X[1:2] then S[1000]",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2];SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchprev-array3": {
+    "group": "The previous index",
+    "title": "X[1:3] then S[1000]",
+    "source": "BEGIN\nREAL A;ARRAY X[1:3];SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-byte": {
+    "group": "Returning after SWITCH",
+    "title": "S[255] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[255];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-carry": {
+    "group": "Returning after SWITCH",
+    "title": "S[256] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[256];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-over": {
+    "group": "Returning after SWITCH",
+    "title": "S[1000] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[1000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-large": {
+    "group": "Returning after SWITCH",
+    "title": "S[10000] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[10000];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0013 ERROR  ",
+      "",
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-neg": {
+    "group": "Returning after SWITCH",
+    "title": "S[-256] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[-256];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-tiny": {
+    "group": "Returning after SWITCH",
+    "title": "S[0.9] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[0.9];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-half": {
+    "group": "Returning after SWITCH",
+    "title": "S[2.5]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[2.5];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-almost": {
+    "group": "Returning after SWITCH",
+    "title": "S[2.9]",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[2.9];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "switchafter-tens": {
+    "group": "Returning after SWITCH",
+    "title": "S[17] · DISPLAY again",
+    "source": "BEGIN\nREAL A;SWITCH S:=L,M;\nA:=1;GO TO S[17];L:A:=3;M:A:=A+1;N:A:=A+1;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0103 ERROR  S",
+      "",
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-double-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · (-3.0)**(12)",
+    "source": "BEGIN\nREAL A;\nA:=(-3.0)**(12);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=531440.999999",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-positive-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**12",
+    "source": "BEGIN\nREAL A;\nA:=3.**12;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=531440.",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-positive-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · 3.**12",
+    "source": "BEGIN\nREAL A;\nA:=3.**12;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=531440.999999",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-multiply-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**6*3.**6",
+    "source": "BEGIN\nREAL A;\nA:=3.**6*3.**6;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=531441.",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-multiply-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · 3.**6*3.**6",
+    "source": "BEGIN\nREAL A;\nA:=3.**6*3.**6;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=531441.000000",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-eight-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**8",
+    "source": "BEGIN\nREAL A;\nA:=3.**8;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=6561.00",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-nine-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**9",
+    "source": "BEGIN\nREAL A;\nA:=3.**9;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=19683.0",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-ten-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**10",
+    "source": "BEGIN\nREAL A;\nA:=3.**10;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=59048.9",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-minus-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**(-8)",
+    "source": "BEGIN\nREAL A;\nA:=3.**(-8);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.152416E-03",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-negative-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**(-9)",
+    "source": "BEGIN\nREAL A;\nA:=3.**(-9);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.508053E-04",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-below-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**7",
+    "source": "BEGIN\nREAL A;\nA:=3.**7;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2187.00",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-direct-a": {
+    "group": "Integer powers and precision",
+    "title": "EXP(12*LN(3))",
+    "source": "BEGIN\nREAL A;\nA:=EXP(12*LN(3));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=531416.",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-direct-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · EXP(12*LN(3))",
+    "source": "BEGIN\nREAL A;\nA:=EXP(12*LN(3));\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=531440.999991",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-base-a": {
+    "group": "Integer powers and precision",
+    "title": "LN(3)",
+    "source": "BEGIN\nREAL A;\nA:=LN(3);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.09861",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-base-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · LN(3)",
+    "source": "BEGIN\nREAL A;\nA:=LN(3);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.09861228867",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-frac-a": {
+    "group": "Integer powers and precision",
+    "title": "3.**8.5",
+    "source": "BEGIN\nREAL A;\nA:=3.**8.5;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=11364.0",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-arg-a": {
+    "group": "Integer powers and precision",
+    "title": "EXP(13.1833464)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(13.1833464);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=531416.",
+      "!0017 STOP"
+    ]
+  },
+  "powerstep-arg-d": {
+    "group": "Integer powers and precision",
+    "title": "D-RUN · EXP(13.1833464)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(13.1833464);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=531440.434538",
+      "!0017 STOP"
+    ]
+  },
+  "operand-one": {
+    "group": "A number over the execution cursor",
+    "title": "1+2 before the altered reference · A:=1",
+    "source": "BEGIN\nREAL A,X; \nX:=1+2;A:=ENTIER(-12345.081);\nA:=1\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "operand-sum": {
+    "group": "A number over the execution cursor",
+    "title": "1+3 before the altered reference · ВЫВОД(A)",
+    "source": "BEGIN\nREAL A,X; \nX:=1+3;A:=ENTIER(-12345.081);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=",
+      "!0102 ERROR  ",
+      "0.0"
+    ]
+  },
+  "p12-field-normal": {
+    "group": "Tape and program words",
+    "title": "Unchanged COMMENT",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-comment",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n\r\n!0007 DEBUG\r\n'BEGIN'\r\n'REAL' A;\r\n'COMMENT' A;A:=1;\r\n'BЫBOД'(\r\nA=1.00000)\r\n'END'\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-short": {
+    "group": "Tape and program words",
+    "title": "End word inside itself",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-comment",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 177,
+        "bit": 2
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n!0007 DEBUG\r\n'BEGIN'\r\n'REAL' A;\r\n'COMMENT'9<00> A;A:=1;\r\n'BЫBOД'(\r\nA=1.00000)\r\n'END'\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-reverse": {
+    "group": "Tape and program words",
+    "title": "Read the previous line",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-comment",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 177,
+        "bit": 3
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n!0007 DEBUG\r\n'BEGIN'\r\n'REAL' A;\r\n'COMMENT';\r\n'COMMENT'<0E>5<00> A;A:=1;\r\n'BЫBOД'(\r\nA=1.00000)\r\n'END'\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-extra": {
+    "group": "Tape and program words",
+    "title": "End beyond installed RAM",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-comment",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 178,
+        "bit": 4
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n!0007 DEBUG\r\n'BEGIN'\r\n'REAL' A;\r\n'COMMENT'<00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00><00>\n<00><00><00><00><00><00><00><00><00><00><00><00> A;A:=1;\r\n'BЫBOД'(\r\nA=1.00000)\r\n'END'\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "'BЫBOД'(",
+      "A=1.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-link": {
+    "group": "Tape and program words",
+    "title": "Unchanged EXTERNAL",
+    "source": "",
+    "keys": "<TAPE><DISPLAY><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-link",
+      "atBeginning": true
+    },
+    "output": [
+      "!0022 END OF FILE",
+      "",
+      "  0.400000E+01",
+      "!0017 STOP",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-flag": {
+    "group": "Tape and program words",
+    "title": "Change the slot width",
+    "source": "",
+    "keys": "<TAPE><DISPLAY><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-link",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 166,
+        "bit": 5
+      }
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      "",
+      "!0102 ERROR  ",
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-link-list": {
+    "group": "Tape and program words",
+    "title": "Unchanged EXTERNAL · DEBUG",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-link",
+      "atBeginning": true
+    },
+    "output": [
+      " WRITE(7,1)",
+      "A  0.400000E+01",
+      "1 FORMAT( & )",
+      "",
+      "!0017 STOP",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-flag-list": {
+    "group": "Tape and program words",
+    "title": "Change the slot width · DEBUG",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-link",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 166,
+        "bit": 5
+      }
+    },
+    "output": [
+      " WRITE(7,1)",
+      "A",
+      "!0102 ERROR  ",
+      "           0.0",
+      "1 FORMAT( & )",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "p12-field-link-class": {
+    "group": "Tape and program words",
+    "title": "Change bit four · DEBUG",
+    "source": "",
+    "keys": "<TAPE><DEBUG><DISPLAY><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-link",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 166,
+        "bit": 4
+      }
+    },
+    "output": [
+      " WRITE(7,1)",
+      "A  0.400000E+01",
+      "1 FORMAT( & )",
+      "",
+      "!0017 STOP",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "instant-matrix-primary": {
+    "group": "Key codes in octal",
+    "title": "S1…S107 · primary",
+    "source": "",
+    "keys": "?",
+    "keyScan": "primary",
+    "output": [
+      "?",
+      "000 001 002 003 004 005 006 007 010 011 012 013 014 015 016 017 \n020 021 022 023 024 025 026 027 030 031 032 033 034 035 036 037 \n040 041 042 043 044 045 046 047 050 051 052 053 054 055 056 057 \n060 061 062 063 064 065 066 067 070 071 072 073 074 075 076 077 \n100 101 102 103 104 105 106 107 110 111 112 113 114 115 116 117 \n120 121 122 123 124 125 126 127 130 131 132 133 134 135 136 137 \n140 141 142 143 144 145 146 147 150 151 152"
+    ]
+  },
+  "instant-matrix-shifted": {
+    "group": "Key codes in octal",
+    "title": "S1…S107 · shifted",
+    "source": "",
+    "keys": "?",
+    "keyScan": "shifted",
+    "output": [
+      "?",
+      "200 201 202 203 204 205 206 207 210 211 212 213 214 215 216 217 \n220 221 222 223 224 225 226 227 230 231 232 233 234 235 236 237 \n240 241 242 243 244 245 246 247 250 251 252 253 254 255 256 257 \n260 261 262 263 264 265 266 267 270 271 272 273 274 275 276 277 \n300 301 302 303 304 305 306 307 310 311 312 313 314 315 316 317 \n320 321 322 323 324 325 326 327 330 331 332 333 334 335 336 337 \n340 341 342 343 344 345 346 347 350 351 352"
+    ]
   }
 }

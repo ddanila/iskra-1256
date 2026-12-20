@@ -33,7 +33,7 @@ export const trainerAlgorithms = {
   0x2e57:
     "end of pass zero, ACC = $98\npointer_8 ← pointer_9\nwhile pointer_3 ≠ $0E01 process a pending pair and advance pointer_8 by 7\npointer_9 ← pointer_8\nIn common-row this reload loses the temporary end $0119.",
   0x2e59:
-    "if pointer_3 = $0E01 save pointer_8 into pointer_9 and finish\nelse pop the descriptor address into pointer_5\nwrite pointer_8 at descriptor + 2\npointer_8 ← pointer_8 + 7 and repeat",
+    "if low byte = $01 test the page too ($0F01 still has 128 pairs)\nif pointer_3 = $0E01 save pointer_8 into pointer_9 and finish\nelse pop the descriptor address into pointer_5\nwrite pointer_8 at descriptor + 2\npointer_8 ← pointer_8 + 7 and repeat",
   0x2f14:
     "compare pointer_9 with pointer_8 at $2082\nif W1 then pointer_9 ← pointer_8\npointer_8 ← pointer_14\nif B7 = 4 and bit 5 of control_flags is clear append a pair\nelse continue at $2F11",
   0x33c9:

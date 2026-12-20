@@ -10,8 +10,8 @@ from .console import display
 from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
 from .firmware_trace import IMAGES, OUT, run, tests
-from .trainer_paths import guide_trainer
 from .reading_cases import CONVERSIONS, TRAINER
+from .trainer_paths import guide_trainer
 
 # Each instruction records pc, successor, event kind, packed state before/after
 # and stack slots before/after. The suffix holds a table read or peripheral
@@ -421,6 +421,26 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prefixes import guide as guide_prefix
 
         guide_prefix(prefix, rows, mark)
+    elif name.startswith("instant-"):
+        from .trainer_prompts import guide_prompt
+
+        guide_prompt(name, rows, mark)
+    elif name.startswith("choose-"):
+        from .trainer_prompts import guide_selection
+
+        guide_selection(name, rows, mark)
+    elif name.startswith("p12-field-"):
+        from .trainer_record_fields import guide_field
+
+        guide_field(name, rows, mark)
+    elif name.startswith("pending-"):
+        from .trainer_selections import guide_pending
+
+        guide_pending(name, rows, mark)
+    elif name.startswith(("switchsize-", "switchafter-", "switchprev-")):
+        from .trainer_selections import guide_switch
+
+        guide_switch(name, rows, mark)
     elif name.startswith("operand-") and name in TRAINER:
         from .trainer_operands import guide_operands
 
@@ -429,6 +449,10 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_fraction import guide_products
 
         guide_products(name, rows, mark)
+    elif name.startswith("powerstep-"):
+        from .power_paths import guide_power
+
+        guide_power(name, rows, mark, trainer)
     elif name.startswith("split-"):
         from .quotient_paths import guide_quotient
 
@@ -593,7 +617,7 @@ def pack(image, name, session_name, rows, keys, *, prefix=None):
     # per retirement. Do not elide repetitions or shift any event numbers.
     steps = rows
     pool = {}
-    if name.startswith(("p12-", "wait-")) or name == "operand-name":
+    if name.startswith(("p12-", "wait-", "pending-")) or name == "operand-name":
         steps = [pool.setdefault(tuple(row), len(pool)) for row in rows]
         dictionary = list(pool)
         require(all(dictionary[i] == tuple(row) for i, row in zip(steps, rows, strict=True)), name)

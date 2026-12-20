@@ -10,6 +10,10 @@ def guide_operands(name, rows, mark):
     stop = enter_tail(name, rows, mark, 4, count=1, high=16)
     clear = next(i for i, row in enumerate(rows) if row[0] == 0x094C)
     origin = last_write(rows, 255, clear)
+    if name in ("operand-name", "operand-link", "operand-one", "operand-sum"):
+        guide_flags(name, rows, mark)
+    if name in ("operand-one", "operand-sum"):
+        return guide_control(name, rows, mark, stop, origin)
     low = 0xB0 if label else 0xE0
     if rows[origin][0] != 0x223F or rows[origin][-1] != (0xB7 if label else 0xEE):
         raise ValueError(f"{name} lost the last write at $FF")
@@ -288,7 +292,7 @@ def guide_names(rows, mark, stop):
     stop(
         0x2133,
         "Read the flag as an operator",
-        "Use $80 as an index, not as the high half of a number.",
+        "Use the entire byte $80 as the priority index.",
         read=(0xFF6, 0x80),
     )
     stop(
@@ -476,3 +480,126 @@ def guide_names(rows, mark, stop):
         "The last startup instruction is also a grammar head here. The next read is back among the descriptors at $1680.",
         slot=(0x167F, 0x3B),
     )
+
+
+def guide_flags(name, rows, mark):
+    # The last tag written during translation is still in RAM on entry
+    # to ENTIER. It is also pushed and restored around this call.
+    assign = name in ("operand-name", "operand-one")
+    flag = 128 if assign else 0
+    slot = 0x1EC0 if assign else 0x1ED9
+    entered = next(i for i, t in enumerate(rows) if t[0] == 0x949)
+    restore = last_write(rows, 58, entered)
+    save = last_write(rows, 0xFF7, restore)
+    read = next(i for i in range(save - 1, -1, -1) if rows[i][0] == 0x351A)
+    tag = last_write(rows, 58, read)
+    table = next(i for i in range(tag - 1, -1, -1) if rows[i][0] == 0x1E5E)
+    if rows[table][7:9] != [slot, flag | 2] or rows[read][-4:] != [58, 255, flag, flag]:
+        raise ValueError(f"{name} lost the last grammar tag")
+    mark(
+        table,
+        "Follow the final statement",
+        f"Page $1E supplies ${flag | 2:02X} at ${slot:04X} for "
+        + ("A:=1." if assign else "ВЫВОД(A)."),
+    )
+    for i, pc, note in [
+        (tag, 0x251C, "Index $38 by two and write the high digit at $3A."),
+        (save, 0x223F, "Push that same byte at $0FF7 before the ENTIER call."),
+        (restore, 0x3A37, "Pop it back to $3A before the decimal work begins."),
+    ]:
+        if rows[i][0] != pc or rows[i][-1] != flag:
+            raise ValueError(f"{name} changed flag at step {i + 1}")
+        mark(i, f"Keep ${flag:02X}", note)
+
+
+def guide_control(name, rows, mark, stop, origin):
+    one = name == "operand-one"
+    base = 0xFD if one else 0xFF
+    first = 0x10 if one else 0
+    new = first + 16
+    if rows[origin][0] != 0x223F or rows[origin][-1] != first:
+        raise ValueError(f"{name} changed pending word")
+    mark(
+        origin,
+        "Place the address and type",
+        f"The three bytes beginning at ${base:04X} are "
+        + (
+            "$00 $ED $10. The type lands at $FF."
+            if one
+            else "$00 $EF $10. The page lands at $FF."
+        ),
+    )
+    stop(
+        0x094C,
+        "Clear an empty digit",
+        f"$FF already has ${first:02X}. Removing its low digit makes no change.",
+        write=(255, first),
+    )
+    stop(
+        0x0975,
+        "Increment the high digit",
+        "$10 becomes $20, the Boolean flag."
+        if one
+        else "$00 becomes $10, a page outside the installed memory.",
+        write=(255, new),
+    )
+    stop(
+        0x0725,
+        "Clear the preceding byte",
+        "The saved address now points at zero."
+        if one
+        else "The saved offset at $0100 escapes the downward fill.",
+        write=(254, 0),
+    )
+    stop(
+        0x2133,
+        "Read the changed byte",
+        "Read the new type." if one else "Read the new page.",
+        read=(255, new),
+    )
+    if one:
+        stop(
+            0x3F7E,
+            "Take the Boolean store",
+            "Bit five of $20 selects the single-byte result.",
+            dest=0x3F80,
+        )
+        stop(
+            0x223F,
+            "Store zero at zero",
+            "The byte comes from $42. The first pair of the computed number is lost.",
+            write=(0, 0),
+        )
+        stop(
+            0x3E55,
+            "Reach the next assignment",
+            "A:=1 executes normally. Store its first pair at $00ED.",
+            write=(0xED, 0x10),
+        )
+        stop(0xD76, "Stop", "The diagnostic argument $0F is octal 0017.", acc=15)
+    else:
+        stop(
+            0x3F7E,
+            "Take the numeric store",
+            "The unchanged type $10 selects the full numeric transfer.",
+            dest=0x3F88,
+        )
+        stop(
+            0x3E55,
+            "Miss installed memory",
+            "The first pair is written to $10EF. A is at $00EF.",
+            unmapped_write=(0x10EF, 0x12),
+        )
+        stop(
+            0x3E83,
+            "Discard the scale too",
+            "The seventh write sends $84 to $10F5.",
+            unmapped_write=(0x10F5, 0x84),
+        )
+        stop(0x3E9A, "Read A", "ВЫВОД finds the original $FF marker.", read=(0xEF, 255))
+        stop(
+            0xD76,
+            "Report 0102",
+            "Argument $42 prints octal 0102. The following field shows zero.",
+            acc=0x42,
+        )

@@ -43,7 +43,7 @@ CORE_CONTRACTS = {
 }
 
 
-def source_note(lines, index):
+def note_at(lines, index):
     """Keep indented continuation lines with one contract and its immediate target."""
     parts = [lines[index].split(" · ", 1)[1].strip()]
     index += 1
@@ -52,7 +52,27 @@ def source_note(lines, index):
         index += 1
     if not all(parts):
         raise ValueError("empty source note")
-    return " ".join(parts), lines[index] if index < len(lines) else ""
+    return " ".join(parts), lines[index] if index < len(lines) else "", index + 1
+
+
+def source_note(lines, index):
+    return note_at(lines, index)[:2]
+
+
+def label_sites(definitions):
+    """Use the assembler's scope resolution and original source locations."""
+    result = {}
+    for entry in definitions:
+        if entry["type"] != "label":
+            continue
+        origin = entry["at"]
+        name = entry["name"].lower()
+        spelling = name[name.rfind("."):] if "." in name else name
+        key = origin["file"], origin["line"], spelling + ":"
+        if key in result:
+            raise ValueError(f"ambiguous source label at {key}")
+        result[key] = entry["value"]
+    return result
 
 
 def check_boundaries(image, result):
@@ -198,7 +218,7 @@ def review_visits(d, index):
             )
 
 
-def review(d, index, instruction_starts):
+def review(d, index, instruction_starts, definitions):
     image = d["image"]
     samples, effects = calls(d)
     names = index["names"]
@@ -219,18 +239,18 @@ def review(d, index, instruction_starts):
     # A branch or dispatch entry can have a checked reading even when it
     # isn't a catalog routine. Keep this count separate from call contracts.
     entry_notes = {}
-    by_name = {v: k for k, v in names.items()}
-    for source in index["files"].values():
+    sites = label_sites(definitions)
+    for file,source in index["files"].items():
         pending = []
         lines = source.splitlines()
         for i, line in enumerate(lines):
             if line.startswith(("; Entry · ", "; Contract · ")):
-                note, label = source_note(lines, i)
+                note, label, lineno = note_at(lines, i)
                 overlap = re.fullmatch(r"\.overlap \$([0-9A-F]{4})", label)
                 if overlap:
                     pc = int(overlap[1], 16)
                 else:
-                    pc = by_name.get(label[:-1]) if label.endswith(":") else None
+                    pc = sites.get((file, lineno, label))
                 routine = line.startswith("; Contract · ")
                 if (
                     pc not in instruction_starts
@@ -249,7 +269,7 @@ def review(d, index, instruction_starts):
             if match:
                 pending.append(tuple(int(x, 16) for x in match.groups()))
             elif pending and not line.startswith(";"):
-                target = by_name[line.rstrip(":")]
+                target = sites[file, i + 1, line]
                 for src, selector in pending:
                     if d["rom"][src] != 48 or not any(
                         t[1] == selector and t[3] == target

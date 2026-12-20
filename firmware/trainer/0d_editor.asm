@@ -74,10 +74,11 @@ restore_crt_position:
     RET                       ; 0D46 ВВ
     .byte $11, $0C, $12, $3B  ; 0D47 unclassified
 
-; observed · Output bits 8–6, 5–3 and 2–0 of editor_control:BA. With editor_control zero, $4D prints 115.
-; Contract · After $0DA8, emit bits 8–6, 5–3 and 2–0 of editor_control:BA as octal digits.
+; Contract · With ACC zero, emit bits 8…6, 5…3 and 2…0 of $41 and BA as
+;   three octal digits. The high field uses only bit zero of $41. A4 is
+;   scratch. After $0DA8 the CRT already has one digit. From $2535 these
+;   are the entire number. For the RUN contact, $00 and $4D give 115.
 emit_octal_code_digits:
-    ; The first octal digit was printed by $0DA8. BA holds the low byte.
     ADD BA                    ; 0D4B +В
     ST A4                     ; 0D4C ↑А
     ADD.H A4                  ; 0D4D +СА

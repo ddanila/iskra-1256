@@ -1,7 +1,7 @@
 import unittest
 
 from tools.firmware_naming import check_literals, literal, verify_messages
-from tools.semantic_review import source_note
+from tools.semantic_review import label_sites, note_at, source_note
 
 
 class NamingTest(unittest.TestCase):
@@ -24,6 +24,30 @@ class NamingTest(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "empty source note"):
             source_note(["; Entry · First", ";   ", "later:"], 0)
+
+    def test_source_notes_follow_the_assembled_local_label(self):
+        def label(parent, line, pc):
+            return {
+                "type": "label",
+                "name": parent + ".READY",
+                "value": pc,
+                "at": {"file": "scan.asm", "line": line},
+            }
+
+        sites = label_sites([label("POLL", 3, 0x62), label("WRITE", 5, 0xA1)])
+        lines = [
+            "; Entry · Wait.",
+            ";   Then return.",
+            ".ready:",
+            "; Entry · Emit.",
+            ".ready:",
+        ]
+        for offset, expected in [(0, 0x62), (3, 0xA1)]:
+            _, target, line = note_at(lines, offset)
+            self.assertEqual(sites["scan.asm", line, target], expected)
+        self.assertNotIn(("scan.asm", 2, ".ready:"), sites)
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            label_sites([label("POLL", 3, 0x62), label("WRITE", 3, 0xA1)])
 
     def test_local_scope_and_wrappers(self):
         for label in [

@@ -32,8 +32,11 @@ hundreds_high:
     CALL compare_workspace_page ; 230F ПВ · hi(700), hi(800)
     CALL bias_last_pointer_read ; 2311 ПВ · hi(900), ADD B2
 
-; DIMENSION X(n) · B2 = digit count − 1. The first digits are packed at $07:$06.
-; Return an unsigned binary size at $7E:$7F. Four digits take the error path.
+; Contract · With ACC zero and B2 = integer digits minus one, convert the leading
+;   packed digits at $07:$06 into an unsigned big-endian size at $7E:$7F.
+;   A0, A1 and A2 are scratch. BW2 tests the full scale before touching the size.
+;   For B2 ≥ 3, 0013 can return with the old word still in place. The SWITCH
+;   caller at $3B4A then uses it as an index. See trainer-switch.md.
 .overlap $2312
     ADD B2                    ; 2312 +В · decode_dimension, bound_exponent
     SUBK 3                    ; 2313 −К
@@ -45,7 +48,8 @@ hundreds_high:
     .byte lo(decode_two_digits) ; 231C dispatch offset
     .byte lo(decode_three_digits) ; 231D dispatch offset
 
-; A single digit occupies the high half of the first packed byte.
+; Contract · B2 = 0. Put the first packed byte into A0 and copy its high
+;   digit into $7F. Return with $7E still zero. S[2.9] takes this path with two.
 decode_one_digit:
     ADD [dimension_digits]    ; 231E +Я
     ST leading_pair           ; 2320 ↑А
@@ -53,13 +57,15 @@ decode_one_digit:
     ST [dimension_low]        ; 2322 ↑Я
     RET                       ; 2324 ВВ
 
-; Copy the packed tens and units into A1. Fall through to the shared conversion.
+; Contract · B2 = 1. Put the first packed byte into A1 as tens and units.
+;   Fall through to bcd_pair_to_binary, which returns to the original caller.
 decode_two_digits:
     ADD [dimension_digits]    ; 2325 +Я
     ST tens_units             ; 2327 ↑А
 
-; ACC zero, A1 = 16 × tens + units. Six subtractions of the high digit
-; leave 10 × tens + units. Return the binary byte in dimension_low.
+; Contract · With ACC zero and A1 = 16 × tens + units, subtract the high
+;   digit six times to get 10 × tens + units. Store the byte at $7F.
+;   Return with ACC zero, A1 preserved and carries from the last subtraction.
 bcd_pair_to_binary:
     ADD tens_units            ; 2328 +А
     SUB.H tens_units          ; 2329 −СА
@@ -71,9 +77,11 @@ bcd_pair_to_binary:
     ST [dimension_low]        ; 232F ↑Я
     RET                       ; 2331 ВВ
 
-; B2 = 2. Join the tens and units across the packed-byte boundary.
-; Add the hundreds contribution as a 16-bit value. X(257) exercises carry.
 ; Dispatch $2319 index $02
+; Contract · B2 = 2. A0 and A2 receive the two packed pairs. Join their
+;   middle digits in A1 and convert to binary at $7F. Read the hundreds rows
+;   with the high digit of A0. For 256 add 200 to 56. The store leaves W2
+;   set for $234B, so $2350 increments the page at $7E before returning.
 decode_three_digits:
     ADD [dimension_digits]    ; 2332 +Я
     ST leading_pair           ; 2334 ↑А
@@ -102,7 +110,9 @@ decode_three_digits:
     ADDK.ST 1                 ; 2350 +К↑
     RET                       ; 2351 ВВ
 
-; Four-digit DIMENSION X(1000) reaches this path and prints !0013 ERROR.
+; Contract · The full scale was at least three. Pass $0B to the diagnostic
+;   across banks for 0013. Return with the previous size in $7E:$7F.
+;   The caller must handle the error even if the old size looks legitimate.
 reject_long_dimension:
     ADDI $0B                  ; 2352 +С
     CALL report_diagnostic_across_banks ; 2354 ПВ
@@ -515,7 +525,7 @@ route_current_byte:
 
 select_byte_handler:
     DISPATCH $25              ; 24F9 ПК
-    .byte lo(index_low_digit_from_byte) ; 24FB dispatch offset
+    .byte lo(compare_workspace_tag) ; 24FB dispatch offset
     .byte lo(store_tag_by_low_nibble) ; 24FC dispatch offset
     .byte lo(dispatch_current_byte_value) ; 24FD dispatch offset
     .byte $38, $38            ; 24FE unclassified
@@ -524,7 +534,11 @@ select_byte_handler:
 .org $2500
 
 ; Dispatch $24F9 index $00
-index_low_digit_from_byte:
+; Contract · Use the low digit of the tag at $47 to select $38…47
+;   in A0. Keep the tag in A1. Compare the upper digits modulo sixteen.
+;   Subtracting one clears W1 only for equal digits. Set workspace_flag
+;   on mismatch. Resume the workspace scanner through $250F.
+compare_workspace_tag:
     ADD [current_byte]        ; 2500 +Я
     ST A1                     ; 2502 ↑А
     ADD.L A1                  ; 2503 +МА
@@ -543,7 +557,10 @@ resume_workspace_scan:
     DISPATCH $23              ; 250F ПК
     .byte lo(advance_workspace_cursor) ; 2511 dispatch offset
 
-; observed · Store the high nibble of current_byte in the slot indexed by its low nibble plus $38.
+; Contract · Take a tag in $47 and copy it to A1. The low digit selects
+;   $38…47 in A0. Store just the upper half with zeros in the lower half.
+;   Resume through $250F. Grammar bytes $82 and $02 at $1EC0 and $1ED9
+;   leave different values at $3A for the execution reader at $351A.
 store_tag_by_low_nibble:
     ADD [current_byte]        ; 2512 +Я
     ST A1                     ; 2514 ↑А
@@ -556,15 +573,45 @@ store_tag_by_low_nibble:
     JMP resume_workspace_scan ; 251D БП
 
 ; Dispatch $24F9 index $02
+; Contract · With ACC zero, the argument at $40 selects the raw keyboard
+;   test (zero), a FORMAT count step (one) or another decimal digit (two).
+;   Dispatch on page $25. A count step can return to the grammar through
+;   $250F. The keyboard test stays in its own poll loop.
 dispatch_current_byte_value:
     ADD [current_byte]        ; 251F +Я
     DISPATCH $25              ; 2521 ПК
-    .byte $26                  ; 2523 unclassified
+    .byte lo(start_key_test)  ; 2523 instant-pad
     .byte lo(decrement_format_index) ; 2524 dispatch offset via $2521
     .byte lo(accumulate_decimal_count) ; 2525 dispatch offset
-    .byte $31, $0C, $A5, $28, $2E, $2E, $2F, $29 ; 2526 unclassified
-    .byte $31, $0C, $00, $CA, $25, $41, $31, $0D ; 252E unclassified
-    .byte $4B, $31, $12, $BB, $2F, $29 ; 2536 unclassified
+
+; Entry · A question mark at the initial prompt has already echoed.
+;   Enter with ACC zero, print CR and LF on the CRT through П10, then
+;   sample the keyboard directly. This path bypasses the key map at $0E6C.
+start_key_test:
+    BANK                      ; 2526 УСП
+    CALL emit_newline         ; 2527 ПВ
+
+; Entry · Wait for the keyboard request in W2. A quiet pass takes three
+;   instructions. Each ready pass reads, acknowledges and rearms the key,
+;   emits its full byte in octal, then a space. No return to the grammar.
+poll_key_test:
+    POLL                      ; 2529 Опрос
+    BW2 print_key_code        ; 252A УП2
+    JMP poll_key_test         ; 252C БП
+
+; Entry · Read device one in П10 and preserve bit seven in BA.
+;   ST clears ACC so $41 contributes zero to the first octal digit.
+;   The result for S1 is 000 or 200 depending on the register.
+print_key_code:
+    BANK                      ; 252E УСП
+    CALL read_keyboard        ; 252F ПВ
+    ST BA                     ; 2531 ↑В
+    ST [editor_control]       ; 2532 ↑Я
+    BANK                      ; 2534 УСП
+    CALL emit_octal_code_digits ; 2535 ПВ
+    BANK                      ; 2537 УСП
+    CALL emit_space           ; 2538 ПВ
+    JMP poll_key_test         ; 253A БП
 
 ; Audit · format-hollerith
 decrement_format_index:

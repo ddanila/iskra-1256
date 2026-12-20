@@ -375,9 +375,12 @@ exchange_and_multiply:
     CALL exchange_digit_groups; 0300 ПВ
 
 ; observed · Both languages route 9*3 here through $0854 with A0.H = 3.
-; Contract · Combine the operand signs in B4 and add their scales in B2 with a bias of one. B1 bounds the active pairs. Prepare both shifts of the second factor, then process the low and high digits of the first factor in turn. B3 holds each multiplier digit. Continue to normalization.
+; Contract · Combine the signs in B4. Round the first factor at B1 before
+;   adding the two scales and one in B2. Prepare both shifts of the second
+;   factor, process the first factor in pairs, units before tens, and put
+;   each multiplier digit in B3. Normalize the resulting group. See П7 $1602.
 multiply_decimal_operands:
-    CALL mask_b3_with_80      ; 0302 ПВ
+    CALL combine_operand_signs      ; 0302 ПВ
     CALL inspect_leading_digit ; 0304 ПВ
 ; Combine operand exponents, allowing one extra digit before normalization.
     ADD B3                    ; 0306 +В
@@ -427,7 +430,7 @@ combine_sign_and_exponent:
 ; observed · Both languages route 9/3 here through $0854 with A0.H = 0.
 ; Contract · A0.H = 0 at $0854 in both 9/3 runs. The divide path continues through $0600.
 divide_decimal_operands:
-    CALL mask_b3_with_80      ; 0334 ПВ
+    CALL combine_operand_signs      ; 0334 ПВ
     ADD B2                    ; 0336 +В
 ; Quotient exponent = dividend exponent minus divisor exponent before normalization.
     SUB B3                    ; 0337 −В

@@ -65,7 +65,7 @@ read of pointer one at $0069 and the push at $223F.
    the incoming zero.
 2. $399D reads slot $399F + 9 = $39A8. This same offset $51
    normally selects $3A51 through $39A4. This time the page
-   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1897)
+   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1928)
    is the operand of the CALL at $3950.
 3. With ACC zero, $3951 subtracts A2.low. At $3952 the result
    becomes a replacement operator. The stack has not moved.

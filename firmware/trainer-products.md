@@ -28,7 +28,7 @@ END
 
 ## An index can read a neighbouring instruction
 
-$0949 calls [the alternate entry at $0808](trainer/06_arithmetic.asm#L691).
+$0949 calls [the alternate entry at $0808](trainer/06_arithmetic.asm#L703).
 It subtracts B2 from zero, adds four and stores only the low digit
 in A3. The headers $86 and $88 give indices $0E and $0C. The high
 digit at $0F is zero, so the first decrement wraps to $FF and there
@@ -40,13 +40,13 @@ continues on page seven. Nothing limits this index to the ordinary
 entries.
 
 * At $07E8 the opcode DISPATCH is $30. Enter
-  [$0730](trainer/06_arithmetic.asm#L395) **after** the ADDK 3.
+  [$0730](trainer/06_arithmetic.asm#L402) **after** the ADDK 3.
   Zero in ACC clears A1.high. Toggling bit three leaves $08.
   B3 is $FF. The loop adds the second group to the first 255
   times, discarding each carry beyond sixteen digits. One more
   decrement borrows and leaves B3 at $FF again.
 * At $07E6 the page operand of the preceding DISPATCH is $02.
-  Enter [$0702](trainer/06_arithmetic.asm#L333) **after** the load
+  Enter [$0702](trainer/06_arithmetic.asm#L336) **after** the load
   of A0 from B1. A0 still holds $FF. The high digit there is zero.
   Adding eleven produces no digit carry. The fill writes zeros to
   $FF…$F8 and stops with A0 at $F7, leaving $00…07 alone.
@@ -92,7 +92,7 @@ and the following boundary. There is no I/O within those periods.
 * [**tail-zero**](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=01F5&bounded=tail-zero&step=193438#machine-code) adds
   `X:=2.*3.;` before that assignment. B5 = $FF makes B5 + 3
   wrap to two. The reset offset at $0102 supplies a pair of zeros.
-  [The digit choice](trainer/06_arithmetic.asm#L1046) toggles A4.high
+  [The digit choice](trainer/06_arithmetic.asm#L1061) toggles A4.high
   between eight and nine. Only a change to zero would take the low
   digit and increment B5. From step 193680 the period is 242.
 * [**tail-link**](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2919&bounded=tail-link&step=190023#machine-code) uses

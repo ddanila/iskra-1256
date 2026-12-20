@@ -2368,9 +2368,9 @@
       "Flags study, BCD subtraction at 07A1"
     ],
     "0800": [
-      "select_page_and_mask_exponent",
+      "raise_to_integer_power",
       "observed",
-      "Select a page and isolate the magnitude of B3"
+      "For an integer exponent use counted products below nine in magnitude, otherwise select the general power sequence."
     ],
     "0847": [
       "check_digit_bound",

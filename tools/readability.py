@@ -54,6 +54,14 @@ def load(image):
                 raise ValueError(f"{image} invalid bounded role at {address:04X}")
     if extra != set(map(int, bounded_starts(image))) or extra - declared or extra & (unknown | retired):
         raise ValueError(f"{image} misclassified bounded instruction")
+    for pc, condition in reader["conditions"].items():
+        if (
+            "one successor" not in audit["issues"].get(pc, [])
+            or audit["edges"][pc] != [condition["dest"]]
+            or [e[:2] for e in reader["flags"][pc]]
+            != [[condition["writer"], condition["bit"]]]
+        ):
+            raise ValueError(f"{image} conflicting caller condition at {int(pc):04X}")
     return {
         "source": data["research"],
         "sessions": len(audit["runs"]),
@@ -69,6 +77,7 @@ def load(image):
         "bytes": [pc for pc, bits in enumerate(audit["roles"]) if bits != "0"],
         "unknown": unknown,
         "flags": set(map(int, reader["flags"])),
+        "arguments": set(map(int, reader["conditions"])),
         "conditions": {
             int(pc) for pc, line in reader["lines"].items() if "taken" in line
         },
@@ -100,6 +109,7 @@ def counts(data, lo=0, hi=16384):
         "Unclassified bytes": f"{count('unknown'):,}",
         "Conditional sites never visited": f"{count('conditions') - count('flags'):,}",
         "Visited decisions missing a distinct second successor": f"{count('one'):,}",
+        "Of these, with checked caller conditions": f"{count('arguments'):,}",
         "Names flagged for review": f"{count('names'):,}",
         "Handwritten routine contracts": f"{count('contracts'):,}",
     }
@@ -132,6 +142,7 @@ def checkpoint(data):
         "Conditional sites with recorded flag writers": f"{len(data['flags']):,}",
         "Conditional sites with no recorded visit": f"{len(data['conditions'] - data['flags']):,}",
         "Visited decisions missing a distinct second successor": f"{len(data['one']):,}",
+        "Of these, with checked caller conditions": f"{len(data['arguments']):,}",
         "Entries with a recorded example through return": f"{len(data['samples']):,}",
         "Unclassified bytes": f"{len(data['unknown']):,}",
     }
@@ -163,6 +174,8 @@ Research revision `{p7["source"]}`
 
 A byte can have several roles. Coverage counts it once. Bounded recordings
 are checked separately and do not contribute to any coverage percentage.
+Caller conditions explain a missing outcome under the stated assumptions.
+They add no instruction, visit or branch to the audit.
 
 | Evidence | П7 baseline | П7 audit | Trainer baseline | Trainer audit |
 |---|---:|---:|---:|---:|

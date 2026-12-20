@@ -777,3 +777,63 @@ test("unequal editor pages use low carry and equal pages use full borrow", async
   assert.equal(beforeCursor(0x0fff, 0x0de8), false);
   assert.equal(beforeCursor(0x1000, 0x0de8), true);
 });
+
+test("recording links keep bounded table addresses separate from retired steps", async () => {
+  const { recordingLinks } = await import("./recording-links.mjs");
+  const prefix = { name: "walk", prefix: { reader: 0x05e6 } };
+  const path = { name: "normal" };
+  const steps = [[0x05e6, 0x05e7, 4, 0, 0, 0, 0, 0x059b, 7], [0x05e7]];
+  const prefixUses = { [0x059b]: [[0, 1, "table"]] };
+  function follow(query, i = 0) {
+    const link = "https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&" + query;
+    const files = [["test.md", "[follow](" + link + "#machine-code)"]];
+    recordingLinks("trainer", [prefix, path], files)(i, steps, prefixUses);
+  }
+  follow("pc=059B&bounded=walk");
+  follow("pc=05E6&bounded=walk&step=1");
+  follow("pc=05E7&recording=normal&step=2", 1);
+  for (const q of ["pc=059B&bounded=walk&step=1", "pc=05E6&recording=walk",
+    "pc=05E6&bounded=walk&step=0", "pc=05E6&bounded=missing"])
+    assert.throws(() => follow(q), /test.md has a stale recording link/);
+  assert.throws(() => follow("pc=05E7&recording=normal&step=1", 1), /stale recording link/);
+});
+
+test("the COMMENT comparison distinguishes page equality from equal low digits", () => {
+  const ram = new Uint8Array(256);
+  ram[0x6b] = 0xbb;
+  ram[0x6e] = 0x10;
+  ram[0x6f] = 0xbd;
+  const steps = [
+    [0x36ce, 0x36d0, 0, 0],
+    [0x36d0, 0x2082, 1, 0x42],
+    [0x36d2, 0x36d4, 0, 0x1f0],
+  ];
+  const verify = () => checkDebug(steps, 0, ram, assert.ok);
+  for (let p = 0xbd; p <= 0xff; ++p) {
+    ram[0x6f] = p;
+    verify();
+  }
+  ram[0x6e] = 0x11;
+  ram[0x6f] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[2] = [0x36d2, 0x3651, 0, 0xef];
+  verify();
+});
+
+test("a stale SWITCH index of zero counts the first reference as 255 left", async () => {
+  const { checkSelection } = await import("./selection-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram[0x6b] = 0xd5;
+  ram[0xd5] = 1;
+  const steps = [[0x3b6a, 0x36fb, 1, 0],
+    [0x2133, 0x2134, 0, 0, 1, 0, 0, 0, 0xd5, 255, 1, 1], [0x3b6f, 0x3b71],
+    [0x3b71], [0x3b72, 0x3b73, 0, 0, 0, 0, 0, 1, 30, 255, 0, 255],
+    [0x3b73], [0x3b74, 0x3b76]];
+  const verify = () => checkSelection(steps, 0, ram, assert.ok, ram.length);
+  verify();
+  steps.at(-1)[1] = 0x3b7a;
+  assert.throws(verify, assert.AssertionError);
+  ram[30] = 1;
+  steps[4] = [0x3b72, 0x3b73, 0, 1, 0, 0, 0, 1, 30, 255, 1, 0];
+  verify();
+});

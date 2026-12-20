@@ -38,9 +38,9 @@ high first, starting at $66 plus twice its number.
    block nine has just advanced to $00A9. In the inner block it is
    $00B8. $2C10 appends this very address at that position. The
    reader can check both writes at $223F.
-2. [Declare T](trainer/28_execution.asm#L1992). $3004 and $3006 each
+2. [Declare T](trainer/28_execution.asm#L2008). $3004 and $3006 each
    add $40 to ACC. $3008 adds the old control and $300A stores the
-   result. At [$30A0](trainer/28_execution.asm#L2126)
+   result. At [$30A0](trainer/28_execution.asm#L2142)
    the new name uses class $0F, so the tag is $8F. Write $8F and
    $80 at $00E2 and $00E3. ACC returns zero. Slot $3010 selects
    [$2C14](trainer/28_execution.asm#L1042) to append the current
@@ -49,9 +49,9 @@ high first, starting at $66 plus twice its number.
 3. `VALUE T` clears the top control bit. `REAL T` installs class
    two and control $10 through $31DE and $31E6. The record becomes
    `82 10 00 B8`. Its last two bytes have not changed. Closing the
-   scope [restores thirteen](trainer/28_execution.asm#L1527) from
+   scope [restores thirteen](trainer/28_execution.asm#L1537) from
    pointer four. The copy in the record survives.
-4. [Enter the block](trainer/32_expressions.asm#L1162). $3694 appends
+4. [Enter the block](trainer/32_expressions.asm#L1182). $3694 appends
    the stack address at pointer three. $3698 replaces the word that
    referred to itself with the advanced pointer three, here $011C.
    The bytes at $00B8 now begin `01 1C A2 E1`. Ordinary scalar
@@ -66,7 +66,7 @@ high first, starting at $66 plus twice its number.
    $80 at $00F0, the entry for **P**.
 6. `A:=T` follows the pair at $00E4 through $321C and $2964.
    Pointer seven becomes $00B8. $3E9A reads $01 there. The copy
-   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2097)
+   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2128)
    still requests the result of F. The first pair at $011C is $FF,
    so $32DC reports 0102.
 
@@ -125,7 +125,7 @@ The following sequence explains the second entry to P.
 | 257,656 | The precedence table at $3928 gives zero for the $28 marker. Execution then resumes at the following byte. |
 | 257,716 | $290E stores $3B, the semicolon following the inner END. |
 | 257,778 | The next stacked selector is $05. The table at $3905 returns one. The subtraction at $3958 gives zero with full carry. |
-| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2177). |
+| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2208). |
 | 257,818 | $3A61 starts at $00E6, just beyond T’s four-byte record. |
 | 258,231 | $3A63 copies $00F0 to pointer two. This time P reads the cleared argument and writes zero to A. |
 
@@ -163,7 +163,7 @@ another 0104 and requires another DISPLAY.
 The first 0104 happens inside P. Reading T [unpacks its control
 byte](trainer/28_execution.asm#L1277), leaving $10 in $3D. At $3F99
 the INTEGER destination sees the bit and $3F9B clears it before
-calling П10. [The digit count](trainer/06_arithmetic.asm#L1023) at
+calling П10. [The digit count](trainer/06_arithmetic.asm#L1038) at
 $0925 changes from $60 to $5F. Its **low nibble** borrows. $0926
 therefore falls through to $0928 and the diagnostic. $08EE returns,
 the header $03 reaches P’s result, and $3A21 reads it back.
@@ -234,7 +234,7 @@ $0113. Compare the same program in RUN and D-RUN.
 
 | Event | RUN | D-RUN |
 |---|---|---|
-| $2E40 last [name tag](trainer/28_execution.asm#L1552) copied into B2 | $21 | $21 |
+| $2E40 last [name tag](trainer/28_execution.asm#L1562) copied into B2 | $21 | $21 |
 | Reserve X(2) | $FF at $0113, $21 at $0116 | $FF at $0113, $21 at $0119 |
 | First initializer | $010C–010F | $010C–0112 |
 | Second initializer | $0110–0113 | $0113–0119 |

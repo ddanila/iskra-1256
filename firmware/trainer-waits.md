@@ -6,9 +6,9 @@ take the RET at $2296, which has no incoming JMP. Start with the
 The state byte decides **whether** to return. The hardware stack
 decides **where** to go.
 
-Follow [keyboard_poll](trainer/0d_editor.asm#L343). With no request and
+Follow [keyboard_poll](trainer/0d_editor.asm#L344). With no request and
 the low digit of console_mode zero, $0F10…$0F16 simply repeat. Pressing
-a character takes the [first dispatch](trainer/0d_editor.asm#L413).
+a character takes the [first dispatch](trainer/0d_editor.asm#L414).
 On acceptance $0F61 writes BF to key_code at $50. The dispatch at
 $0F18 enters $15F0 with ACC zero. Read the tables together.
 
@@ -154,9 +154,9 @@ and fails. Two DELETEs in **wait-two** leave enough room for the
 same key.
 
 **wait-bump** presses RECALL instead. The editor restores the start
-of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L789)
+of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L836)
 starts by copying $0E00 to $0E01, then moves backwards through
-$0DE8. [The capacity test](trainer/23_workspace.asm#L816) takes place
+$0DE8. [The capacity test](trainer/23_workspace.asm#L863) takes place
 **after** that copy and after the increment. The error leaves the
 shifted suffix in RAM and the new end at $0E01.
 

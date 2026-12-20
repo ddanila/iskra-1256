@@ -4,7 +4,7 @@ Press the plus sign on the numeric keypad. On the trainer the firmware
 receives $0C, looks up $2B and treats it as text. Shift S17 on the number
 row and it receives $90 instead. The next lookup returns the same $2B.
 In П7 the two keys also agree, but finding the second plus sign requires
-a subtraction. Compare [the trainer reader](trainer/0d_editor.asm#L265)
+a subtraction. Compare [the trainer reader](trainer/0d_editor.asm#L266)
 and [the П7 index calculation](p7/03_editor.asm#L320).
 
 ## What the switch numbers mean
@@ -47,7 +47,7 @@ $0E0C with $0E90. The number row also has its own zero after nine.
 Compare **pad-top** with **pad-same** for S27 and shifted S1.
 
 1. [Read the device](trainer/0c_console.asm#L10). IO at $0C06 and XCHG
-   put the reply into B1. [Key handling](trainer/0d_editor.asm#L377)
+   put the reply into B1. [Key handling](trainer/0d_editor.asm#L378)
    copies it to BF at $0F27. A zero here is S1.
 2. On normal entry pass BF unchanged to TABLE at $0E6C. Its page is
    $0E. The whole reply selects the offset, including the register bit.
@@ -56,7 +56,7 @@ Compare **pad-top** with **pad-same** for S27 and shifted S1.
    through $0F52. States zero and one test the pointer flag before
    storing text at $50. State three accepts typed input directly.
    State two takes a diagnostic path.
-4. With W2 set, [compare BF with RECALL](trainer/0d_editor.asm#L432).
+4. With W2 set, [compare BF with RECALL](trainer/0d_editor.asm#L433).
    Values 1 through 11 use the table at $0F70 with no bias. For 12 through
    17, [subtract twelve](trainer/10_translation.asm#L20) and use $100E.
    No ordinary switch selects the zero slot at $0F70. ENTER gives $21,

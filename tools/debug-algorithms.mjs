@@ -67,10 +67,16 @@ export const debugAlgorithms = {
     "pointer_4.low ← RAM[pointer_2]\nadvance pointer_2\nBF ← RAM[pointer_2]\nadvance pointer_2 again and return BF in ACC",
   0x2de2:
     "if boolean_class ≠ 0 set boolean_marker to $80\notherwise preserve the current marker\nresume the translation action loop",
+  0x3659:
+    "control ← RAM[$44]\nif bit six clear bind at pointer two\nelse if bit five clear skip the pair\nelse follow its link and bind at the payload",
+  0x3667:
+    "word ← big-endian address at pointer two\nrestore pointer two after the read\npointer four ← word + 2 modulo 65536\nstore pointer three through four\nreserve one byte $FF and skip the original pair",
   0x36c1:
     "end ← little-endian word at pointer_2\npointer_2 ← word(pointer_2 + 2)\npointer_4 ← end\nif low(listing_mode) ≥ 2 compare the cursors at $36CE\nelse copy end to pointer_2 and continue at $3651",
   0x36ce:
-    "W1 ← pointer_4 < pointer_2 in 4 KiB RAM\nif W1 clear keep pointer_2 at the comment body\n  use the listing decision at $3651\nelse fall through to $36D4 (unobserved)",
+    "equal pages  W1 ← offset four < offset two\nother pages  W1 ← low(page two) ≥ low(page four)\nif W1 clear return to the ordinary listing at $3651\nelse list one preceding byte through $36D4",
+  0x36d4:
+    "BF ← RAM[pointer four], zero outside installed RAM\nadvance pointer four\nif mode.low ≥ 2 emit BF as an encoded character and set evaluation_flag\nrepeat the comparison with pointer two unchanged",
 };
 
 export function checkDebug(steps, i, ram, check) {
@@ -296,6 +302,25 @@ export function checkDebug(steps, i, ram, check) {
       check(!acc && dest(2) === (ram[0x3c] ? 0x2de8 : 0x2d1c));
       if (ram[0x3c]) check(store(4, 0x3b, 0x80) && dest(5) === 0x2d1c);
       break;
+    case 0x3659: {
+      const flags = ram[0x44];
+      check(!acc && dest(4) === (flags & 64 ? 0x3663 : 0x365d));
+      if (flags & 64) check(dest(9) === (flags & 32 ? 0x3667 : 0x364f));
+      break;
+    }
+    case 0x3667: {
+      const link = word(input);
+      const field = (link + 2) & 65535;
+      const value = word(0x6c);
+      check(!acc && before(1) === 0x42 && dest(1) === 0x2964);
+      let n = written(0x2807, 0x6e, link >> 8);
+      n = written(0x2811, 0x6f, link & 255, n);
+      n = written(0x203b, 0x6f, field & 255, n);
+      n = written(0x223f, field, value >> 8, n);
+      n = written(0x223f, (field + 1) & 65535, value & 255, n);
+      written(0x223f, value, 255, n);
+      break;
+    }
     case 0x36c1: {
       const end = ram[input] + 256 * ram[input + 1];
       check(!acc && ram[0x40] === 0x8e);
@@ -315,7 +340,7 @@ export function checkDebug(steps, i, ram, check) {
         diff = ram[0x6a] - ram[0x6e];
       const cmp = diff !== 0 ? diff & 255 : Number(left >= input);
       const less =
-        diff !== 0 ? (ram[0x6e] & 15) < (ram[0x6a] & 15) : left < input;
+        diff !== 0 ? (ram[0x6e] & 15) <= (ram[0x6a] & 15) : left < input;
       const k = find(0x36d2, 2, 34);
       check(!acc && before(1) === 0x42 && dest(1) === 0x2082);
       check(
@@ -323,6 +348,22 @@ export function checkDebug(steps, i, ram, check) {
           !!(at(k)[3] & 256) === less &&
           dest(k) === (less ? 0x36d4 : 0x3651),
       );
+      break;
+    }
+    case 0x36d4: {
+      const offset = word(0x6e);
+      const byte = ram[offset];
+      const read = find(0x2133, 1, 25);
+      const j = find(0x36d6, read, 40);
+      check(!acc && at(read).at(-4) === offset && at(read).at(-1) === byte);
+      check(dest(j) === 0x331f);
+      const emit = (ram[0x58] & 15) >= 2;
+      check(dest(j + 3) === (emit ? 0x3324 : 0x332a));
+      if (emit) {
+        check(before(j + 5) === byte);
+        check(store(find(0x3328, j + 5, 4096), 0x33, 1));
+      }
+      check(dest(find(0x36d8, j + 1, 4100)) === 0x36ce);
       break;
     }
     default:

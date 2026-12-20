@@ -5,6 +5,7 @@ import {
 } from "./keyboard-algorithms.mjs";
 import { checkLink, checkLinkTables } from "./link-algorithms.mjs";
 import { checkPosition, checkPositionTables, positionAlgorithms } from "./position-algorithms.mjs";
+import { checkSelection, selectionAlgorithms } from "./selection-algorithms.mjs";
 import { checkFraction, fractionAlgorithms } from "./fraction-algorithms.mjs";
 import { checkBootScan, checkOperandTables } from "./operand-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
@@ -18,6 +19,8 @@ import { checkBlockTables } from "./block-algorithms.mjs";
 import { checkWaitTables } from "./wait-algorithms.mjs";
 import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
 import { checkEditorTables } from "./editor-algorithms.mjs";
+import { recordingLinks } from "./recording-links.mjs";
+import { callerConditions } from "./decision-proofs.mjs";
 
 const root = "build/semantic/";
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -77,7 +80,8 @@ function sample(steps, start, end, path) {
   };
 }
 
-function recordings(data, rom, code, flags, audit) {
+function recordings(data, rom, code, flags, audit, verifyCondition) {
+  const checkLinks = recordingLinks(data.image, data.paths);
   const visits = {},
     samples = {},
     outcomes = {},
@@ -168,6 +172,7 @@ function recordings(data, rom, code, flags, audit) {
         rom,
         (i, ram, d) => {
           const row = steps[i];
+          verifyCondition?.(row, ram, d);
           if (prediction && i === step - 1 - prediction[1]) {
             requireThat(d.pc === prediction[0], "Changed bounded caller");
             checkLink(steps, i, ram, (ok) =>
@@ -191,6 +196,12 @@ function recordings(data, rom, code, flags, audit) {
               requireThat(ok, "Bounded prediction at " + hex(d.pc) + " in " + session + " #" + (i + 1));
               prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
             });
+          // All 256 decrements finish before the loop at $3202.
+          if (session === "switchprev-zero" && selectionAlgorithms[d.pc])
+            checkSelection(steps, i, ram, (ok) => {
+              requireThat(ok, "Bounded SWITCH at " + hex(d.pc) + " in " + session + " #" + (i + 1));
+              prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
+            }, 4096);
           // Check the nested column and digit reads even after the
           // selected lookup. Stop multi-step checks at a partial call.
           if (session.startsWith("tail-") && fractionAlgorithms[d.pc] && i + 12 < end)
@@ -215,6 +226,7 @@ function recordings(data, rom, code, flags, audit) {
         4096,
       );
       prefixSteps += end;
+      checkLinks(path, steps, prefixes);
       continue;
     }
     const slots = Array(16);
@@ -232,6 +244,7 @@ function recordings(data, rom, code, flags, audit) {
       (i, ram, d, writer) => {
         const row = steps[i],
           pc = d.pc;
+        verifyCondition?.(row, ram, d);
         if (image === "trainer" && pc === 0x100) {
           slots.fill(null);
           pending.clear();
@@ -280,6 +293,7 @@ function recordings(data, rom, code, flags, audit) {
       contacts,
       ramKiB === undefined ? undefined : ramKiB * 1024,
     );
+    checkLinks(path, steps, prefixes);
     // Prefer the display of the result over the first prompt or echoed key.
     for (const [i, title] of guide)
       if (
@@ -471,7 +485,10 @@ function build(image) {
     data.paths = data.paths.filter((p) => p.session !== meta.session);
     data.paths.push(meta);
   }
-  const checked = recordings(data, rom, code, effects.flags, audit);
+  const conditions = image === "trainer"
+    ? callerConditions(rom, code, lines, incoming, effects)
+    : {};
+  const checked = recordings(data, rom, code, effects.flags, audit, conditions.verify);
   const links = routes(image, code, checked, audit);
   const heads = {};
   for (const [name, run] of Object.entries(data.interpreter.runs))
@@ -505,6 +522,7 @@ function build(image) {
     heads,
     readers: audit.readers,
     flags: effects.flags,
+    conditions: conditions.claims || {},
     access: effects.access,
     runs: audit.runs,
     ...checked,

@@ -17,6 +17,9 @@ ROOT = Path("firmware")
 OPERATORS = ("add", "sub", "mul", "div")
 # Each of these later audit runs supplies at least one new descriptor head.
 READINGS = {
+    "instant-pad",
+    "instant-print-sum",
+    "choose-yes",
     "repeat-two",
     "repeat-many",
     "statement-id",

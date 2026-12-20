@@ -168,15 +168,17 @@ select_translation_table_9:
     grammar_call $1688        ; 1684 lookup
     grammar_argument_depth $01, $00 ; 1686 lookup · entering at $1687 takes $00 $3F as a call to $163F
     grammar_option $3F        ; 1688 lookup · also the offset when the cursor starts one byte earlier
-    .byte $90                 ; 1689 lookup
-    .byte $00                 ; 168A unclassified
+; At power on, ? selects action zero at $2521. The polling loop at
+; $2529 stays in the keyboard test even when the next key is DISPLAY.
+    grammar_argument $00, $00 ; 1689 instant-pad
     .byte $81                 ; 168B lookup
     grammar_option $E7        ; 168C lookup
-    .byte $05                 ; 168D lookup
-    .byte $69                 ; 168E unclassified
-    .byte $29, $B4            ; 168F lookup
-    .byte $0F                 ; 1691 unclassified
-    .byte $81                 ; 1692 lookup
+; The ВЫВОД( key includes the opening parenthesis. The closing one
+; selects the $2D02 action that appends the missing dollar sign.
+    grammar_call $1B69        ; 168D immediate output list
+    grammar_option $29        ; 168F right parenthesis
+    grammar_argument_depth $04, $0F ; 1690 instant-print-sum
+    grammar_action $01        ; 1692 resume at the outer grammar
     grammar_argument_depth $00, $00 ; 1693 lookup
     grammar_call $16A7        ; 1695 lookup
     grammar_option $24        ; 1697 lookup

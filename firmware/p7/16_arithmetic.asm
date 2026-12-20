@@ -10,7 +10,10 @@ exchange_and_multiply:
     CALL exchange_digit_groups; 1600 ПВ
 
 ; observed · Probe 9*3
-; Contract · Combine the operand signs in B4 and add their scales in B2 with a bias of one. B1 bounds the active pairs. Prepare both shifts of the second factor, then process the low and high digits of the first factor in turn. B3 holds each multiplier digit. Continue to normalization.
+; Contract · Combine the signs in B4. Round the first factor at B1 before
+;   adding the two scales and one in B2. Prepare both shifts of the second
+;   factor, process the first factor in pairs, units before tens, and put
+;   each multiplier digit in B3. Normalize the resulting group. See П10 $0302.
 multiply_path:
     CALL combine_operand_signs ; 1602 ПВ
     CALL inspect_leading_digit ; 1604 ПВ
@@ -461,6 +464,10 @@ carry_result_page:
     JMP advance_result_destination ; 17A2 БП
 .endscope
 
+; Contract · With ACC zero and B1 at the first discarded pair, copy B1
+;   into A0. Eleven plus the high digit sets W1 for five or above. Carry
+;   into the next pair or fill from A0 down through the group boundary.
+;   Compare П10 $0700. In 3^12, B1 is two at $1604 and three at $16C0.
 inspect_leading_digit:
     ADD B1                    ; 17A4 +В
     ST A0                     ; 17A5 ↑А
@@ -468,19 +475,23 @@ inspect_leading_digit:
     ADD.H [A0]                ; 17A8 +С(А)
     BNW1 fill_digit_group     ; 17A9 УП0
 
-.scan_packed_digits:
+; Entry · Increment A0. A doubled low digit carrying at $17AF puts the
+;   one into the scale instead. Otherwise $67 + pair carries for $99,
+;   and W1 alone marks a final nine. Add seven or one to correct the pair
+;   and clear all following digits. See П10 $0707 and powerstep-twelve.
+.round_pair_up:
     ADD A0                    ; 17AB +А
     ADDK.ST 1                 ; 17AC +К↑
     ADD A0                    ; 17AD +А
     ADD A0                    ; 17AE +А
-    BW1 carry_into_exponent   ; 17AF УП1
+    BW1 raise_rounded_scale   ; 17AF УП1
     ORI $67                   ; 17B1 ∨
     ADD [A0]                  ; 17B3 +(А)
-    BW2 .scan_packed_digits   ; 17B4 УП2
-    BNW1 .finish_digit_correction ; 17B6 УП0
+    BW2 .round_pair_up   ; 17B4 УП2
+    BNW1 .add_unit ; 17B6 УП0
     ORI $06                   ; 17B8 ∨
 
-.finish_digit_correction:
+.add_unit:
     ADDK 1                    ; 17BA +К
     ADD [A0]                  ; 17BB +(А)
     JMP fill_digit_group      ; 17BC БП
@@ -496,12 +507,16 @@ save_group_fill_byte:
     ST B3                     ; 17C2 ↑В
     JMP fill_digit_group      ; 17C3 БП
 
-carry_into_exponent:
+; Entry · A0 advanced beyond the leading pair. Increment B2, back up
+;   A0, and let the next entry replace the group with a leading one.
+raise_rounded_scale:
     ADD B2                    ; 17C5 +В · p7-1357
     ADDK.ST 1                 ; 17C6 +К↑ · p7-1357
     ADD A0                    ; 17C7 +А · p7-1357
     SUBK.ST 1                 ; 17C8 −К↑ · p7-1357
 
+; Contract · With ACC zero and A0 at the leading pair, write $10 followed
+;   by zeros down to the group boundary. Return through $17D4.
 seed_leading_one:
     ORI $10                   ; 17C9 ∨
 

@@ -1309,13 +1309,17 @@ dispatch_record_operation:
     .byte lo(save_declaration_scope) ; 2D10 dispatch offset from $2D02
     .byte lo(check_expression_class) ; 2D11 dispatch offset
     .byte lo(mark_execution_control) ; 2D12 dispatch offset from $2D02
-    .byte $F2                 ; 2D13 unclassified
+    .byte lo(terminate_immediate_output) ; 2D13 dispatch offset from $2D02
 
 ; Observed from $2D02. See a-diagnostic-10.
 append_expression_header:
     ADDI $80                  ; 2D14 +С
     CALL append_translation_byte ; 2D16 ПВ
     ADD [expression_mode]     ; 2D18 +Я
+
+; Entry · Append ACC via pointer nine, then dispatch to the next grammar
+;   position. A header supplies the expression mode. Direct output supplies $24.
+append_translation_tail:
     CALL append_translation_byte ; 2D1A ПВ
 
 resume_workspace_execution:
@@ -1501,7 +1505,13 @@ check_expression_class:
 mark_execution_control:
     CALL set_be_control_bit   ; 2DEE ПВ
     JMP resume_workspace_execution ; 2DF0 БП
-    .byte $23, $24, $2F, $1A  ; 2DF2 unclassified
+
+; Entry · The $0F argument at $1691 selects this path with ACC zero.
+;   Append a dollar sign to end the translated list. The operator typed
+;   only the closing parenthesis. See instant-print-sum at $00AF.
+terminate_immediate_output:
+    ADDI $24                  ; 2DF2 +С
+    JMP append_translation_tail ; 2DF4 БП
 
 ; Contract · Append the current byte before the next field.
 append_byte_with_current_byte:
@@ -1586,7 +1596,10 @@ read_next_declaration_tag:
     ADDI (9 << 4) | 8         ; 2E55 +С
     CALL copy_pointer         ; 2E57 ПВ
 
-; Entry · At pointer three = $0E01 copy the final end to pointer nine, then test pointer_flag. Otherwise pop a pending descriptor address into five. Patch the field two bytes in with pointer eight and add seven to eight. Each pair popped moves three down by two.
+; Entry · Compare pointer three with $0E01, the empty descriptor stack.
+;   Each pair changes the low byte by two. With 128 still pending it is
+;   $0F01, so $2E5D falls through and only $2E63 detects the difference.
+;   On equality copy the final end from eight to nine and test pointer_flag.
 reserve_pending_records:
     ADD [pointer_3_low]       ; 2E59 +Я
     XORI $01                  ; 2E5B ДС
@@ -1605,6 +1618,9 @@ check_zero_exponent_code:
     CALL check_zero_exponent  ; 2E6D ПВ
     RET                       ; 2E6F ВВ
 
+; Entry · Pop the top descriptor address into five, moving three down by
+;   two. Write pointer eight at descriptor + 2. Add seven to eight, carrying
+;   into the page at $203C if necessary. Repeat with ACC zero at $2E59.
 assign_pending_record:
     ADDI $71                  ; 2E70 +С
     CALL read_pair_backwards  ; 2E72 ПВ

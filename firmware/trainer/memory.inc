@@ -203,11 +203,18 @@
 .equ copy_verbatim, $39
 .equ saw_name_letter, $64
 
-; Converting the FORTRAN array bound at $2312–$2351
+; Integer conversion for DIMENSION, FORMAT, array and SWITCH indices.
 .reg bound_exponent, B2
 .reg leading_pair, A0
 .reg tens_units, A1
 .reg trailing_pair, A2
+
+; SWITCH selects a translated address. A3 and A6 survive the integer conversion.
+.reg switch_length, A3
+.reg entries_left, A6
+.reg reference_page, BF
+.equ reference_limit, $20
+.equ invalid_switch, $43
 
 ; Console vocabulary reader and diagnostic output
 .reg token_remaining, B7

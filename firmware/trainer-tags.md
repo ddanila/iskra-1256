@@ -62,7 +62,7 @@ last character of the assignment is still at $0501 in the keyboard buffer.
 The program never requested a reference to that address. Here is how the
 firmware constructs it.
 
-[Save the cursors](trainer/23_workspace.asm#L430) copies pointer nine
+[Save the cursors](trainer/23_workspace.asm#L440) copies pointer nine
 to eleven, then pointer two to ten. [The copy routine](trainer/20_pointers.asm#L249)
 stores the high byte first. In **letter-s** and **letter-l** the resulting
 words are $0505 and $012C.
@@ -116,7 +116,7 @@ Now $007D holds $29. The nine takes the same tag slot as I. The point
 takes tag E and enters $3520. Both subsequently use action nine for
 the $29. Only the point example takes the following route to STOP.
 
-1. [Restore the jump context](trainer/32_expressions.asm#L1358).
+1. [Restore the jump context](trainer/32_expressions.asm#L1389).
    Pointer zero, the descending stack, and pointer three are both zero.
    The low digit of $21 at $44 asks for one frame.
 2. The attempted stores of 00 00 21 go to $FFFF, $FFFE, $FFFD in that
@@ -166,7 +166,7 @@ fetches only its value on this step.
 | **scan-bank** | $BF saves $2F but indexes with F | $37C8 | $37D9, BANK | $3731 |
 | **scan-wrap** | $C1 gives byte(1 − 10) = $F7 | $3816 | $380F, ORI | $3822 |
 
-For [class C](trainer/32_expressions.asm#L1553) $18 + $F7 wraps to $0F
+For [class C](trainer/32_expressions.asm#L1584) $18 + $F7 wraps to $0F
 within page $38. Digit two takes the repetition path at $3805 first.
 It cannot select $3810 through this entry.
 

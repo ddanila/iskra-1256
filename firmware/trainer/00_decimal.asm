@@ -240,7 +240,11 @@ extract_sign:
     ST A0                     ; 00D8 ↑А
     SUB B3                    ; 00D9 −В
 
-mask_b3_with_80:
+; Contract · Multiplication at $0302 and division at $0334 enter with
+;   ACC zero. Mask the sign of B3 and fall into $00DD. B4 receives the
+;   product or quotient sign. Extend both scales and return with ACC zero.
+;   Compare П7 $1C05 and the alternate sign input from $00D9.
+combine_operand_signs:
     ADD B3                    ; 00DA +В
     ANDI sign_bit             ; 00DB ∧
 

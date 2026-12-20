@@ -17,12 +17,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import trainer_record_end as ending
-from .trainer_cases import Case, expression
+from .trainer_cases import Case, expression, fortran
 
 GROUP = "Reading and writing a trainer block"
 SOURCES = {
     "p12-record-algol": expression("a", "9+3"),
     "p12-record-fortran": expression("f", "9+3"),
+    "p12-record-comment": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
+    "p12-record-link": (
+        fortran("EXTERNAL F\nA=F(2.)") + "$\nFUNCTION F(X)\nF=X*X\nRETURN\nEND$"
+    ),
     "p12-record-cold": "",
     "p12-record-fast": "",
 }
@@ -64,7 +68,7 @@ def settings(item):
 
 def recorder(name):
     case = Case(
-        name, "f" if name.endswith("fortran") else "a", SOURCES[name], keys="<RECORD>"
+        name, "f" if SOURCES[name].startswith("PROGRAM") else "a", SOURCES[name], keys="<RECORD>"
     )
     cfg = {"rewindPolls": 2 if case.source else 1}
     if name == "p12-record-cold":
@@ -270,8 +274,8 @@ def validate(item, output, path):
         if fault or checksum
         else b"!0022 END OF FILE"
     )
-    if name.startswith("p12-wait-"):
-        # These replays also provoke a separate keyboard error before or
+    if name.startswith(("p12-wait-", "p12-field-")):
+        # These replays also provoke a separate program or keyboard error before or
         # after TAPE. Check the transfer on its own and check the complete
         # terminal suffix independently in reading_cases.validate.
         _, banner, response = output.rpartition(b"!0020 TAPE")

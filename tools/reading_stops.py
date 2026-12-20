@@ -11,6 +11,15 @@ def last_write(rows, address, before):
     raise ValueError(f"No write at {address:04X} before step {before + 1}")
 
 
+def prior_byte(rows, address, before):
+    """One instruction can write multiple digits or entire groups."""
+    row = rows[last_write(rows, address, before)]
+    for k in range(len(row) - 5, 6, -5):
+        if row[k] == 1 and row[k + 1] == address:
+            return row[k + 4]
+    raise ValueError(f"No stored byte at {address:04X}")
+
+
 def ordered_stops(name, rows, mark, *, start=0):
     cursor = start
 

@@ -89,6 +89,13 @@ def runs(image):
                 run["contacts"] += ["reset", *Case(name, lang, "", keys=after).stream()]
             if "substitute" in example:
                 run["contacts"] = substitute_contacts(run["contacts"], example["substitute"])
+            if "keyScan" in example:
+                # The test reached through '?' reads the encoded matrix
+                # directly. Do not tokenize a second source program.
+                base = {"primary": 0, "shifted": 128}[example["keyScan"]]
+                if run["contacts"] != ["9f"]:
+                    raise ValueError(f"{name} missing the question mark")
+                run["contacts"].extend(f"{base + k:02x}" for k in range(107))
             if example.get("disconnected"):
                 run["disconnected"] = True
             if example.get("printerDisconnected"):
@@ -155,7 +162,19 @@ def validate(run, output, path):
         if (len(output) != example["consoleBytes"]
                 or hashlib.sha256(output).hexdigest() != example["consoleSha256"]):
             raise ValueError(f"{name} changed the raw console output")
-    if name in TRAINER and "diagnosticCount" in TRAINER[name]:
+    if TRAINER.get(name, {}).get("group") == "Key codes in octal":
+        # A question mark takes over the keyboard at the cold prompt.
+        # $2529 polls for contacts directly, even for command keys.
+        first, *data = run["contacts"]
+        digits = "".join(f"{int(value, 16):03o} " for value in data)
+        digits = "\n".join(digits[i : i + 64] for i in range(0, len(digits), 64))
+        if (
+            first != "9f"
+            or output != ("\x03?\r\n" + digits).encode()
+            or display(output).strip().split("\r\n") != TRAINER[name]["output"]
+        ):
+            raise ValueError(f"{name} changed the raw contact test")
+    elif name in TRAINER and "diagnosticCount" in TRAINER[name]:
         # Two rows per error. Most of the messages scroll off the CRT.
         count = TRAINER[name]["diagnosticCount"]
         end = b"!0004 D-RUN" + b"\r\n\r\n!0115 ERROR  " * count + b"\r\n"

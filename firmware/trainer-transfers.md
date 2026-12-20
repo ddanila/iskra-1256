@@ -108,7 +108,7 @@ works. Each closing block reaches $2F79 with BB zero and passes the
 reference outwards. Defining L outside then binds the reference.
 Both programs skip the assignment of nine and print 2.
 
-[restore_jump_context](trainer/32_expressions.asm#L1357) rebuilds the
+[restore_jump_context](trainer/32_expressions.asm#L1388) rebuilds the
 runtime stack. The low nibble of $44 becomes A6. Each pass decrements
 A6, pushes the low and high bytes of pointer three, then pushes $21.
 **enter-two** starts with $44 = 2 and pointer three = $00F1. The
@@ -133,7 +133,7 @@ diagnostic.
   specific to the replay.
 - **goto-for** defines L inside the body and refers back to it after
   the loop. Here the saved tag bit at $3E selects $3128. The shared
-  [diagnostic sequence](trainer/28_execution.asm#L2250) adds $10 to
+  [diagnostic sequence](trainer/28_execution.asm#L2266) adds $10 to
   the $2A base, giving $3A or octal 0072. Moving L after the loop in
   **goto-after** clears that bit and allows the program to print 3.
 
@@ -153,14 +153,14 @@ Both executed programs print `A=2.00000`. Compare the next listing.
 
 A translated block starts with $8B and a word pointing to that very
 word. In **edit-direct**, the body starts at $00EA. On entry,
-[save_block_context](trainer/32_expressions.asm#L1163) writes the stack
+[save_block_context](trainer/32_expressions.asm#L1183) writes the stack
 pointer $0FF3 at $012E, then replaces the link at $00EB with the new
 workspace end $0130. The words are big-endian.
 
 In **edit-cross** the extra jump shifts the corresponding addresses
 by eight. At RUN the bytes at $00F1–FE are
 `01 8B 00 F3 A2 20 E1 20 4C 87 11 00 F3 3A`. The jump skips the
-save. Here is what [restore_block_context](trainer/32_expressions.asm#L1795)
+save. Here is what [restore_block_context](trainer/32_expressions.asm#L1826)
 and the following assignment do.
 
 1. L points at $00F3 through the pair at $00FC. Reading the word at
@@ -209,7 +209,7 @@ of F leads to 0076 only at the end of the enclosing block.
 
 ## FORTRAN references between units
 
-[match_external_signature](trainer/28_execution.asm#L1900) checks the
+[match_external_signature](trainer/28_execution.asm#L1916) checks the
 class, then the argument count. In **same-arity** two uses of `F(1.)`
 give $44 = $11 and $4E = 1. Subtract the saved low nibble and then
 one. The result is $FF and W1 is clear. $2FB8 commits the reference.
@@ -223,7 +223,7 @@ sign. The comparison sees only the low four bits. Compare the
 before extrapolating beyond fifteen.
 
 **formal-forward** declares EXTERNAL F in the main program. A later
-function use encounters class nine. [specialize_external](trainer/28_execution.asm#L1914)
+function use encounters class nine. [specialize_external](trainer/28_execution.asm#L1930)
 updates $00AD from $89 to $84 and $00AE from $D0 to $D1. These are
 the function class and one argument. The declaration still needs a
 definition. In **external-function** a FUNCTION and a SUBROUTINE
@@ -267,7 +267,7 @@ in **index-one**.
 
 1. At step 252,994, $290E saves $86 from $00BC in `execution_code`
    at RAM $0040. Dispatch by class six reaches
-   [apply_mode_to_skip](trainer/32_expressions.asm#L1130).
+   [apply_mode_to_skip](trainer/32_expressions.asm#L1150).
 2. $366F adds $80 from $38 to a zero ACC. XOR with zero, a jump
    and two calls preserve the value. At step 253,051,
    [advance_pointer_two](trainer/20_pointers.asm#L23) adds it to
@@ -323,6 +323,6 @@ predict matches from RAM before the backwards search, verify the masks,
 and compare each stack write with the frame expected at the destination.
 The separate [interpreter checks](../tools/interpreters.py) pair each
 grammar head with the next read when it takes an operand. The
-[call across $16FF](trainer/16_startup.asm#L252) is a useful check on
+[call across $16FF](trainer/16_startup.asm#L254) is a useful check on
 page transitions. In **external-list** $16C6 reads $05 and $1744 reads
 $96 at $1700. The destination is $1B96.

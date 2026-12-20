@@ -112,5 +112,53 @@
       "9ЗНSIN=>А18"
     ],
     "display": ":9ЗHSIN=>A18\r\n=-0.4121184\r\n:"
+  },
+  "p7-powerstep-eight": {
+    "group": "Integer powers and precision",
+    "title": "3^8=>А18",
+    "lines": [
+      "3^8=>А18"
+    ],
+    "display": ":3^8=>A18\r\n= 6561.0000\r\n:"
+  },
+  "p7-powerstep-nine": {
+    "group": "Integer powers and precision",
+    "title": "3^9=>А18",
+    "lines": [
+      "3^9=>А18"
+    ],
+    "display": ":3^9=>A18\r\n= 19683.000\r\n:"
+  },
+  "p7-powerstep-ten": {
+    "group": "Integer powers and precision",
+    "title": "3^10=>А18",
+    "lines": [
+      "3^10=>А18"
+    ],
+    "display": ":3^10=>A18\r\n= 59049.000\r\n:"
+  },
+  "p7-powerstep-twelve": {
+    "group": "Integer powers and precision",
+    "title": "3^12=>А18",
+    "lines": [
+      "3^12=>А18"
+    ],
+    "display": ":3^12=>A18\r\n= 531441.00\r\n:"
+  },
+  "p7-powerstep-twice": {
+    "group": "Integer powers and precision",
+    "title": "(3^6)*(3^6)=>А18",
+    "lines": [
+      "(3^6)*(3^6)=>А18"
+    ],
+    "display": ":(3^6)*(3^6)=>A18\r\n= 531441.00\r\n:"
+  },
+  "p7-powerstep-minus": {
+    "group": "Integer powers and precision",
+    "title": "(3ЗН)^12=>А18",
+    "lines": [
+      "(3ЗН)^12=>А18"
+    ],
+    "display": ":(3ЗH)^12=>A18\r\n= 531441.00\r\n:"
   }
 }
