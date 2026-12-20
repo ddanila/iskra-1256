@@ -35,26 +35,34 @@ compare_bf_with_94:
     BANK                      ; 3C1F УСП
     CALL initialize_signed_unit ; 3C20 ПВ
     ST [expression_bit_four]  ; 3C22 ↑Я
-    JMP save_operand_bits.begin_save_operand_sign ; 3C24 БП
+    JMP prepare_explicit_do_step.test_candidate ; 3C24 БП
 
-; Observed from $39B7. See fortran-primes.
-save_operand_bits:
+; Entry · $39BD supplies the explicit DO step. Recover the type
+;   byte into $32. Load the limit header at $5F and its digits
+;   with the precision at $5B before joining $3C2C.
+;   In bound-two-f the step two occupies the first group.
+prepare_explicit_do_step:
     CALL read_previous_byte   ; 3C26 ПВ
     ST [saved_expression_bit] ; 3C28 ↑Я
     CALL save_byte_and_read_precision ; 3C2A ПВ
 
-.begin_save_operand_sign:
-    CALL save_operand_sign    ; 3C2C ПВ
+; Entry · The default path at $3C24 has supplied one. The
+;   explicit step falls through. Exchange the groups, then reload
+;   the limit into group zero. On the first pass the second group
+;   now holds the step. Later it holds the updated candidate.
+;   See bound-one-f. Preserve the type through the exchange.
+.test_candidate:
+    CALL prepare_loop_candidate    ; 3C2C ПВ
     BANK                      ; 3C2E УСП
     CALL exchange_decimal_operands ; 3C2F ПВ
     CALL restore_execution_b2 ; 3C31 ПВ
     ADD [saved_expression_bit] ; 3C33 +Я
     ST [expression_bit_four]  ; 3C35 ↑Я
-    CALL check_arithmetic_exponent ; 3C37 ПВ
+    CALL test_loop_limit ; 3C37 ПВ
     ADD [expression_state]    ; 3C39 +Я
     XORI $00                  ; 3C3B ДС
     BW1 route_operand_precedence ; 3C3D УП1
-    ADD [expression_flags]    ; 3C3F +Я
+    ADD [continue_loop]       ; 3C3F +Я
     SUBK 1                    ; 3C41 −К
     BW2 route_fortran_pointer ; 3C42 УП2
     CALL begin_advance_stack_pointer ; 3C44 ПВ

@@ -119,8 +119,11 @@ reject_long_dimension:
     RET                       ; 2356 ВВ
     .byte $26, $3B            ; 2357 unclassified
 
-; observed · Select the next workspace handler on page $25
-dispatch_workspace_state:
+; Contract · The branch at $2392 clears ACC after finding the
+;   low digit of $36 zero. Read $235B to decode A0 at $2564
+;   without changing page. The same head is skipped at $2394
+;   with a nonzero digit. Compare $1EC9 in p12-pause-common-skip.
+decode_matched_record:
     DISPATCH $25              ; 2359 ПК
     .byte lo(decode_grammar_descriptor) ; 235B dispatch offset
 
@@ -154,17 +157,19 @@ append_stack_pair:
 ; Observed from $10BF. See cold-editor-1.
 select_workspace_mode:
     CALL reset_editor_across_banks ; 237B ПВ
-    JMP dispatch_workspace_operation ; 237D БП
+    JMP poll_before_grammar_fetch ; 237D БП
 
-; observed · Advance pointer one before dispatching to page $25
-; Contract · Advance pointer one and test pointer_flag before selecting the next workspace handler.
-advance_workspace_cursor:
+; Contract · Advance the grammar cursor in direct RAM $68:$69,
+;   carrying into the page at $2010. The return through $200F
+;   or $2013 supplies ACC zero. Poll or fetch at $2381. A direct
+;   entry there reuses the current cursor. See trainer-skip.md.
+advance_grammar_cursor:
     CALL advance_pointer_one  ; 237F ПВ
 
 ; Contract · When pointer_flag is one, poll before fetching. Otherwise
 ;   fetch the next grammar byte immediately. The alternate entry below
 ;   bypasses this read entirely.
-dispatch_workspace_operation:
+poll_before_grammar_fetch:
     ADD [pointer_flag]        ; 2381 +Я
 ; Entry · In operand-name, $5E is ADDK.ST 3. The last read at $220C
 ;   was A0. Add three to ACC ($8D) and store $90 there. ACC clears
@@ -172,63 +177,84 @@ dispatch_workspace_operation:
 .overlap $2382
     ADDK.ST 3                 ; 2382 +К↑ · bias_last_pointer_read
     SUBK 1                    ; 2383 −К
-    BNW1 fetch_workspace_byte ; 2384 УП0
+    BNW1 fetch_grammar_head ; 2384 УП0
     CALL poll_keyboard_across_banks ; 2386 ПВ
 
-; observed · Read via the translator table and save the result at $4A
-fetch_workspace_byte:
+; Contract · П9. Read one byte at $68:$69 across banks
+;   via $164C. Keep copies in A0 and $4A. Both are direct,
+;   even with page $0F in p12-wait-bound. The SUBK below tests
+;   the low digit of $36, leaving W1 clear for zero. In that case
+;   use the ordinary grammar decoder. Otherwise skip records
+;   until a marker, a return or a retry changes the mode.
+fetch_grammar_head:
     BANK                      ; 2388 УСП
     CALL fetch_translation_table ; 2389 ПВ
-    ST A0                     ; 238B ↑А
-    ADD A0                    ; 238C +А
+.scope
+.reg grammar_head, A0
+    ST grammar_head           ; 238B ↑А
+    ADD grammar_head          ; 238C +А
     ST [workspace_offset]     ; 238D ↑Я
     ADD [workspace_flag]      ; 238F +Я
     SUBK 1                    ; 2391 −К
-    BNW1 dispatch_workspace_state ; 2392 УП0
-    ADD A0                    ; 2394 +А
+    BNW1 decode_matched_record ; 2392 УП0
+
+; The branch clears ACC. Skip two bytes for a call below $20.
+; For heads outside $80…$BF skip one. Within that range bit
+; four marks an argument. Bit five alone skips one. This leaves
+; exactly $80…$8F for the table. The order matters for $B8.
+    ADD grammar_head          ; 2394 +А
     ANDI $E0                  ; 2395 ∧
-    BW1 skip_workspace_byte   ; 2397 УП1
-    ADD A0                    ; 2399 +А
+    BW1 skip_grammar_argument ; 2397 УП1
+    ADD grammar_head          ; 2399 +А
     ANDI $C0                  ; 239A ∧
     XORI $80                  ; 239C ДС
-    BNW1 advance_workspace_cursor ; 239E УП0
-    ADD A0                    ; 23A0 +А
+    BNW1 advance_grammar_cursor ; 239E УП0
+    ADD grammar_head          ; 23A0 +А
     ANDI $10                  ; 23A1 ∧
-    BNW1 skip_workspace_byte  ; 23A3 УП0
-    ADD A0                    ; 23A5 +А
+    BNW1 skip_grammar_argument ; 23A3 УП0
+    ADD grammar_head          ; 23A5 +А
     ANDI $20                  ; 23A6 ∧
-    BNW1 advance_workspace_cursor ; 23A8 УП0
-    ADD.L A0                  ; 23AA +МА
+    BNW1 advance_grammar_cursor ; 23A8 УП0
+    ADD.L grammar_head        ; 23AA +МА
+.endscope
+; Index by the low digit. $87 skips the save instead of entering
+; $23F5. $8E skips the clear at $24AE. Each is a single byte.
     DISPATCH $23              ; 23AB ПК
-    .byte lo(skip_workspace_byte) ; 23AD dispatch offset
-    .byte lo(test_workspace_mode) ; 23AE dispatch offset
+    .byte lo(skip_grammar_argument) ; 23AD dispatch offset
+    .byte lo(test_skip_end) ; 23AE dispatch offset
     .byte lo(return_from_grammar_rule) ; 23AF dispatch offset
-    .byte lo(bias_workspace_selector) ; 23B0 dispatch offset
-    .byte lo(bias_workspace_selector) ; 23B1 dispatch offset
-    .byte lo(bias_workspace_selector) ; 23B2 dispatch offset
-    .byte lo(bias_workspace_selector) ; 23B3 dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23B4 possible offset for $23AB
-    .byte lo(bias_workspace_selector) ; 23B5 dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23B6 dispatch offset from $23AB
-    .byte lo(advance_workspace_selector) ; 23B7 dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23B8 dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23B9 dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23BA dispatch offset
-    .byte lo(advance_workspace_cursor) ; 23BB possible offset for $23AB
-    .byte lo(advance_workspace_cursor) ; 23BC dispatch offset
+    .byte lo(bias_skip_action) ; 23B0 dispatch offset
+    .byte lo(bias_skip_action) ; 23B1 dispatch offset
+    .byte lo(bias_skip_action) ; 23B2 dispatch offset
+    .byte lo(bias_skip_action) ; 23B3 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23B4 dispatch offset · p12-pause-finish-skip
+    .byte lo(bias_skip_action) ; 23B5 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23B6 dispatch offset from $23AB
+    .byte lo(increment_skip_route) ; 23B7 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23B8 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23B9 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23BA dispatch offset
+    .byte lo(advance_grammar_cursor) ; 23BB dispatch offset · p12-pause-common-skip
+    .byte lo(advance_grammar_cursor) ; 23BC dispatch offset
 
-; observed · Advance pointer one twice via the shared dispatch
-skip_workspace_byte:
+; Contract · Two-byte grammar record (or $80 in the skip table).
+;   Ignore the argument by stepping over it. The second advance
+;   takes place at $237F. Both increments carry across pages.
+skip_grammar_argument:
     CALL advance_pointer_one  ; 23BD ПВ
-    JMP advance_workspace_cursor ; 23BF БП
+    JMP advance_grammar_cursor ; 23BF БП
 
 ; Dispatch $23AB index $01
-test_workspace_mode:
+; Contract · $81 while skipping. If $35 has low digit zero,
+;   $23C4 clears ACC and sends zero directly to $23FB. Otherwise
+;   clear $36 before the next fetch. The second path restores
+;   normal decoding at $1EC8 in p12-pause-common-clean.
+test_skip_end:
     ADD [workspace_mode]      ; 23C1 +Я
     SUBK 1                    ; 23C3 −К
-    BNW1 select_workspace_switch ; 23C4 УП0
+    BNW1 dispatch_skip_route ; 23C4 УП0
     ST [workspace_flag]       ; 23C6 ↑Я
-    JMP advance_workspace_cursor ; 23C8 БП
+    JMP advance_grammar_cursor ; 23C8 БП
 
 ; Dispatch $23AB index $02
 ; Contract · Grammar return with ACC zero. Except at the active saved stack position, pop the two-byte return cursor into pointer one and advance it. At that position resume after clearing mode if depth.low is nonzero, otherwise pop and report the position. B0 and the pop helper registers are scratch.
@@ -261,7 +287,7 @@ return_from_grammar_rule:
 .pop_workspace_pointer:
     ADDI $68                  ; 23E8 +С
     CALL pop_pair             ; 23EA ПВ
-    JMP advance_workspace_cursor ; 23EC БП
+    JMP advance_grammar_cursor ; 23EC БП
 
 .pop_for_comparison:
     ADDI $68                  ; 23EE +С
@@ -269,77 +295,111 @@ return_from_grammar_rule:
     DISPATCH $26              ; 23F2 ПК
     .byte lo(report_workspace) ; 23F4 dispatch offset from $23F2
 
-bias_workspace_selector:
-    ADD A0                    ; 23F5 +А
+; Contract · $83…$86 or $88, ACC zero. Subtract $83 modulo
+;   256. $87 is absent, so the resulting A0 skips four. The
+;   store clears ACC. Fall through both increments to $23FB.
+bias_skip_action:
+.scope
+.reg grammar_head, A0
+    ADD grammar_head          ; 23F5 +А
+.endscope
     ADDI $7D                  ; 23F6 +С
-    ST A0                     ; 23F8 ↑А
+.scope
+.reg action_index, A0
+    ST action_index           ; 23F8 ↑А
+.endscope
     ADDK 1                    ; 23F9 +К
 
 ; Dispatch $23AB index $0A
-advance_workspace_selector:
+; Contract · $8A enters with ACC zero, selecting the switch setter.
+;   From $23F9 add one to one and use A0 in a second table.
+increment_skip_route:
     ADDK 1                    ; 23FA +К
 
-select_workspace_switch:
-; The missing-index example reaches this dispatch with ACC zero
-; from $23C4. The adjacent two inputs each increment the selector.
+; Entry · Select by route, not A0. ACC zero from $23C4 in
+;   missing-index restores a pair. One or two from $23FA select
+;   the switch or action below. All destinations get ACC zero.
+dispatch_skip_route:
     DISPATCH $24              ; 23FB ПК
     .byte lo(restore_workspace_pair) ; 23FD dispatch offset · missing-index
-    .byte lo(set_workspace_switch) ; 23FE dispatch offset
-    .byte lo(select_workspace_action) ; 23FF dispatch offset
+    .byte lo(clear_grammar_switch) ; 23FE dispatch offset
+    .byte lo(dispatch_skip_action) ; 23FF dispatch offset
 
 ; Focus · Workspace selection · Follow the current byte through the mode tests.
 .org $2400
 
-select_workspace_action:
-    ADD A0                    ; 2400 +А
+; Contract · ACC zero via $23FF. A0 holds the biased head.
+;   Index $2403 with it. Column four has no input from this
+;   chain. Keep its ROM byte separate from observed transfers.
+;   The proof and negative controls are in trainer-skip.md.
+dispatch_skip_action:
+.scope
+.reg action_index, A0
+    ADD action_index          ; 2400 +А
+.endscope
     DISPATCH $24              ; 2401 ПК
-    .byte lo(scan_to_workspace_marker) ; 2403 dispatch offset
-    .byte lo(advance_stack_twice) ; 2404 dispatch offset
-    .byte lo(scan_to_action_marker) ; 2405 dispatch offset
-    .byte lo(reset_workspace_flags) ; 2406 dispatch offset
+    .byte lo(skip_through_84) ; 2403 dispatch offset
+    .byte lo(discard_grammar_pair) ; 2404 dispatch offset
+    .byte lo(skip_through_86) ; 2405 dispatch offset
+    .byte lo(end_alternative_scan) ; 2406 dispatch offset
     .byte lo(dispatch_workspace_action) ; 2407 possible offset for $2401
-    .byte lo(enter_workspace_mode) ; 2408 dispatch offset
+    .byte lo(restore_skipped_alternative) ; 2408 dispatch offset
 
 ; Dispatch $2401 index $00
-; observed · Advance the workspace reader until current_byte is $84.
-scan_to_workspace_marker:
+; Contract · $83 in the skip table. Read successive records,
+;   stepping over arguments in classify_workspace_byte. Stop
+;   on $84 (e.g. $1ED6), retain the cursor there, W1 set and
+;   ACC zero. The next advance starts at the following byte.
+skip_through_84:
     CALL classify_workspace_byte ; 2409 ПВ
     ADD [current_byte]        ; 240B +Я
     XORI $84                  ; 240D ДС
-    BNW1 scan_to_workspace_marker ; 240F УП0
+    BNW1 skip_through_84 ; 240F УП0
 
-; observed · Transfer to page $23 through the inline table
-; Contract · ACC selects a workspace dispatch offset. The destination page is $23.
+; Contract · Rejoin the grammar scan at $237F through one inline
+;   offset. ACC must be zero. After $240F, W1 records equality
+;   with $84. The other actions supply their own flags.
 dispatch_workspace_action:
     DISPATCH $23              ; 2411 ПК
-    .byte lo(advance_workspace_cursor) ; 2413 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 2413 dispatch offset
 
 ; Dispatch $2401 index $01
-advance_stack_twice:
+; Contract · $84 after a failed match. Discard a stacked pair
+;   by advancing pointer zero twice. Do not copy its bytes.
+discard_grammar_pair:
     CALL advance_stack_pointer ; 2414 ПВ
     CALL advance_stack_pointer ; 2416 ПВ
 
-reset_workspace_flags:
+; Contract · From $2416, $86 on a skip or $86 as a regular action.
+;   ACC zero clears both mode and skip. Decode the next record
+;   normally, as for the dollar after $16A4.
+end_alternative_scan:
     ST [workspace_mode]       ; 2418 ↑Я
     ST [workspace_flag]       ; 241A ↑Я
     JMP dispatch_workspace_action ; 241C БП
 
 ; Dispatch $2401 index $02
-; observed · Skip input through $86 before dispatching the next workspace action.
-scan_to_action_marker:
+; Contract · $85 while skipping. Scan as at $2409 but stop at
+;   $86, using W1 from XORI. Keep $35 and $36. Advance at $237F.
+skip_through_86:
     CALL classify_workspace_byte ; 241E ПВ
     ADD [current_byte]        ; 2420 +Я
     XORI $86                  ; 2422 ДС
-    BNW1 scan_to_action_marker ; 2424 УП0
+    BNW1 skip_through_86 ; 2424 УП0
     JMP dispatch_workspace_action ; 2426 БП
 
-enter_workspace_mode:
+; Contract · $88 gives index five. Set mode one and join the
+;   alternative restore at $2490. Compare $16A1 after END$.
+restore_skipped_alternative:
     ADDK 1                    ; 2428 +К
     ST [workspace_mode]       ; 2429 ↑Я
     JMP restore_grammar_alternative ; 242B БП
 
-; observed · Mask A0 to a five-bit index for page $24
-dispatch_low_five_bits:
+; Contract · Normal action. $2564 handles any argument before
+;   dispatch. With ACC zero, select by the low five bits of A0.
+;   At $1EC9, $8E in a successful match clears the count. The
+;   skip decoder at $23AB would just advance over the same byte.
+dispatch_matched_action:
     ADD A0                    ; 242D +А
     ANDI $1F                  ; 242E ∧
     DISPATCH $24              ; 2430 ПК
@@ -349,11 +409,11 @@ dispatch_low_five_bits:
     .byte lo(save_grammar_retry) ; 2435 dispatch offset
     .byte lo(restore_workspace_pair) ; 2436 dispatch offset
     .byte lo(advance_translation_cursor) ; 2437 dispatch offset
-    .byte lo(reset_workspace_flags) ; 2438 dispatch offset
+    .byte lo(end_alternative_scan) ; 2438 dispatch offset
     .byte lo(save_grammar_alternative) ; 2439 dispatch offset
     .byte lo(restore_grammar_alternative) ; 243A dispatch offset
     .byte lo(save_translation_cursors) ; 243B dispatch offset
-    .byte lo(set_workspace_switch) ; 243C dispatch offset
+    .byte lo(clear_grammar_switch) ; 243C dispatch offset
     .byte lo(save_expression_class) ; 243D dispatch offset
     .byte lo(restore_expression_class) ; 243E dispatch offset
     .byte lo(check_assignment_class) ; 243F dispatch offset
@@ -407,7 +467,7 @@ remember_grammar_stack:
 
 .route_operation:
     DISPATCH $23              ; 2473 ПК
-    .byte lo(dispatch_workspace_operation) ; 2475 dispatch offset
+    .byte lo(poll_before_grammar_fetch) ; 2475 dispatch offset
 
 ; Contract · Save pointer two at $8E:$8F only on the first level. Increment the depth byte, then push pointer two followed by the saved grammar stack position. Both words grow down from pointer zero. Continue through $2411 unless the stack collides with the workspace.
 save_grammar_alternative:
@@ -450,7 +510,10 @@ save_translation_cursors:
     ST [workspace_switch]     ; 24A6 ↑Я
     JMP dispatch_workspace_action ; 24A8 БП
 
-set_workspace_switch:
+; Contract · ACC zero via $23FE or $243C. Clear $64 before the
+;   next grammar step. In p12-pause-common-skip this happens
+;   after $1ED7. The later match at $1EC8 sets it again at $24A6.
+clear_grammar_switch:
     ST [workspace_switch]     ; 24AA ↑Я
     JMP dispatch_workspace_action ; 24AC БП
 
@@ -574,7 +637,7 @@ enable_workspace_flag:
 
 scan_next_descriptor:
     DISPATCH $23              ; 250F ПК
-    .byte lo(advance_workspace_cursor) ; 2511 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 2511 dispatch offset
 
 ; Contract · Take a tag in $47 and copy it to A1. The low digit selects
 ;   $38…47 in A0. Store just the upper half with zeros in the lower half.
@@ -707,7 +770,7 @@ decode_grammar_descriptor:
 
 .dispatch_to_workspace:
     DISPATCH $24              ; 2584 ПК
-    .byte lo(dispatch_low_five_bits) ; 2586 dispatch offset
+    .byte lo(dispatch_matched_action) ; 2586 dispatch offset
 
 .push_next_position:
     CALL translate_next_byte  ; 2587 ПВ
@@ -937,7 +1000,7 @@ check_workspace_space:
 
 .route_operation:
     DISPATCH $23              ; 2676 ПК
-    .byte lo(dispatch_workspace_operation) ; 2678 dispatch offset
+    .byte lo(poll_before_grammar_fetch) ; 2678 dispatch offset
 
 .use_workspace_option:
     ADD [workspace_option]    ; 2679 +Я
@@ -957,6 +1020,10 @@ check_workspace_space:
     ST [workspace_mode]       ; 268C ↑Я
     JMP .retry_increment_pair_6a ; 268E БП
 
+; Entry · Option $80 asks for an inclusive range. Compare the
+;   key in BF with the next byte. A borrow discards the upper
+;   bound unread. In p12-pause-finish-skip $24 is below $91,
+;   so advance past $169C and test the saved mode at $269C.
 .read_next_byte:
     CALL translate_next_byte  ; 2690 ПВ
     ADD [current_byte]        ; 2692 +Я
@@ -964,7 +1031,7 @@ check_workspace_space:
     ST B1                     ; 2695 ↑В
     ADD BF                    ; 2696 +В
     SUB B0                    ; 2697 −В
-    BW2 report_workspace.fetch_workspace_byte ; 2698 УП2
+    BW2 report_workspace.compare_upper_bound ; 2698 УП2
     CALL advance_pointer_one  ; 269A ПВ
 
 .check_workspace_mode:
@@ -992,7 +1059,10 @@ report_workspace:
     .byte lo(enable_workspace_flag) ; 26AE dispatch offset
     .byte $38, $26, $3B       ; 26AF unclassified
 
-.fetch_workspace_byte:
+; Entry · BF met or exceeded the lower bound. Read the next
+;   grammar byte, now as the upper bound. W2 set accepts BF
+;   inclusive. On failure retain the cursor there for $269C.
+.compare_upper_bound:
     CALL translate_next_byte  ; 26B2 ПВ
     ADD [current_byte]        ; 26B4 +Я
     SUB BF                    ; 26B6 −В

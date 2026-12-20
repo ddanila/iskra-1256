@@ -1122,3 +1122,83 @@ test("РГ retains the scale of sixty across both quotient splits", () => {
   ram[35] = 2;
   assert.throws(() => predictQuotient(ram), /Unexpected divisor/);
 });
+
+test("the loop compares signs only after ruling out a zero difference", async () => {
+  const { acceptBound, checkBounds, checkDiagnosticRows } = await import("./bound-algorithms.mjs");
+  for (const sign of [0, 128]) {
+    assert.equal(acceptBound(0x40, 0, sign), 1);
+    assert.equal(acceptBound(0x40, 0x10, sign), Number(!sign));
+    for (let b2 = 0; b2 < 256; ++b2) {
+      const first = (b2 + sign) & 255;
+      assert.equal(acceptBound(b2, 0x10, sign), Number(first + 128 < 256));
+    }
+  }
+  const rom = new Uint8Array(256), readers = {};
+  rom.set([85, 86, 56, 84, 84, 84, 80, 82, 56, 56, 83, 81, 56, 56, 78, 77, 76, 76, 79], 56);
+  for (let a = 0x38; a <= 0x4a; ++a) readers[a] = [0x59];
+  checkDiagnosticRows(rom, { readers });
+  delete readers[0x49];
+  assert.throws(() => checkDiagnosticRows(rom, { readers }), /49/);
+  const steps = [[0x4e, 0x4f, 0, 0], [], [], [0x59, 0x5a, 4, 73, 76, 0, 0, 73, 76]];
+  const ram = new Uint8Array(256);
+  ram[27] = 0x24;
+  checkBounds(steps, 0, ram, assert.ok, rom);
+  // Same error number. Its source must still follow A3.high.
+  ram[27] = 0x14;
+  assert.throws(() => checkBounds(steps, 0, ram, assert.ok, rom));
+});
+
+test("grammar fetch uses direct RAM even on the suspended page", async () => {
+  const { checkSkip, skipRoute } = await import("./skip-algorithms.mjs");
+  const page = 15 << 11;
+  const rows = [
+    [0x238b, 0x238c, 0, page, page, 14, 14, 1, 24, 255, 2, 0],
+    [], [0x238d, 0x238f, 0, page, page, 14, 14, 1, 74, 255, 177, 0],
+    [0x238f, 0x2391, 0, page, page, 14, 14, 0, 54, 255, 0, 0],
+    [], [0x2392, 0x2359, 0, page + 255, page, 14, 14],
+  ];
+  const ram = new Uint8Array(4096);
+  ram[0xf36] = 1;
+  checkSkip(rows, 0, ram, assert.ok);
+  rows[5][4] = 0;
+  assert.throws(() => checkSkip(rows, 0, ram, assert.ok));
+  rows[5][4] = page;
+  rows[3][8] = 0xf36;
+  assert.throws(() => checkSkip(rows, 0, ram, assert.ok));
+  assert.equal(skipRoute(0xb8), 0x23bd);
+  assert.equal(skipRoute(0x87), 0x23aa);
+  assert.equal(skipRoute(0xf9), 0x237f);
+});
+
+test("the skip proof rejects extra entries, new flag writers and a changed column", async () => {
+  const { checkSkipGraph } = await import("./skip-algorithms.mjs");
+  const rom = new Uint8Array(0x2410), incoming = {}, flags = {}, readers = {};
+  for (const [pc, data] of [
+    [0x238b, "f0b0254a2436682c59b021e02dbdb021c020802c7fb021102cbdb021202c7f903023bdc1caf5f5f5f57ff57ffa7f7f7f7f7f"],
+    [0x23c1, "2435682cfb"],
+    [0x23f5, "b0237df06c6c30244baa00b0302409141e181128"],
+  ]) rom.set(Buffer.from(data, "hex"), pc);
+  function path(...chain) {
+    for (let i = 1; i < chain.length; ++i) (incoming[chain[i]] ??= []).push(chain[i-1]);
+  }
+  path(0x238b, 0x238c, 0x238d, 0x238f, 0x2391, 0x2392, 0x2394, 0x2395,
+       0x2397, 0x2399, 0x239a, 0x239c, 0x239e, 0x23a0, 0x23a1, 0x23a3,
+       0x23a5, 0x23a6, 0x23a8, 0x23aa, 0x23ab, 0x23f5, 0x23f6, 0x23f8,
+       0x23f9, 0x23fa, 0x23fb, 0x2400, 0x2401);
+  path(0x23ab, 0x23fa);
+  path(0x23ab, 0x23c1, 0x23c3, 0x23c4, 0x23fb);
+  for (const pc of [0x2392, 0x2397, 0x239e, 0x23a3, 0x23a8, 0x23c4])
+    flags[pc] = [incoming[pc]];
+  for (let p = 0x23ad; p <= 0x23bc; ++p) readers[p] = [0x23ab];
+  for (const n of [0, 1, 2, 3, 5]) readers[0x2403+n] = [0x2401];
+  const proof = () => checkSkipGraph(rom, incoming, flags, readers);
+  assert.deepEqual(proof(), [0, 1, 2, 3, 5]);
+  incoming[0x23fa].push(0x238b);
+  assert.throws(proof, /23FA/);
+  incoming[0x23fa].pop();
+  flags[0x23c4].push([0x23c1]);
+  assert.throws(proof, /23C4/);
+  flags[0x23c4].pop();
+  rom[0x23b4] = 0xf5;
+  assert.throws(proof, /23B4/);
+});

@@ -23,6 +23,8 @@ GROUP = "Reading and writing a trainer block"
 # Preserve the pending number and the return stack. The usual program()
 # helper appends END markers that would finish the expression before RECORD.
 PENDING = {
+    "p12-record-finish": "BEGIN\nEND$",
+    "p12-record-common": "PROGRAM\nCOMMON",
     "p12-record-trial": (
         "PROGRAM\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)"
     ),

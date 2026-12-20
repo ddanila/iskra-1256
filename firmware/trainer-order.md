@@ -11,7 +11,7 @@ the opposite answer.
 A pending numeric operation selects a handler on page $3D of П9.
 The table at $39D1 uses the low digit of A5 as an index from $39D3.
 The table at $39E4 starts at $39E6. The handlers converge on the
-[selector additions](trainer/3d_translator.asm#L851). Entering at
+[selector additions](trainer/3d_translator.asm#L855). Entering at
 $3FDE, $3FE0 or $3FE2 with zero ACC supplies $60, $50 or $40 respectively.
 
 | Source | A5 | Slot → handler | Selector → П10 | Use W1 at |
@@ -25,7 +25,7 @@ $3FDE, $3FE0 or $3FE2 with zero ACC supplies $60, $50 or $40 respectively.
 
 For `2<3`, the newly evaluated **right** operand 3 is in group zero.
 The stored left operand 2 has to return to group eight.
-[The copy at $3F00](trainer/3d_translator.asm#L607) starts with
+[The copy at $3F00](trainer/3d_translator.asm#L611) starts with
 B0 = $0D and B4 = 6. It decrements A1:A2 before each read, taking
 `00 00 20` at $00EB, $00EA and $00E9 to $0D, $0E and $0F. The first
 read is at step 172015. Pointer three ends at $00E9. With twelve digits
@@ -40,7 +40,7 @@ continuation. Inspect A3 before predicting a return to $3FE7.
 
 ## Compare the packed fields
 
-[The strict comparison](trainer/01_runtime.asm#L460) asks whether
+[The strict comparison](trainer/01_runtime.asm#L470) asks whether
 **group zero is greater than group eight**. That is already the test
 for `left < right` in these trainer programs. $033C exchanges the
 groups, including B2 and B3, for the opposite question.
@@ -68,7 +68,7 @@ compares `1.00000000001` with `1.00000000002`. After five tied pairs,
 $0A gives $01 and $02 gives $02. $0360 takes $0383. The next store
 sets B4 to zero.
 
-[Equality](trainer/01_runtime.asm#L536) has a different stopping rule.
+[Equality](trainer/01_runtime.asm#L546) has a different stopping rule.
 It overwrites the lowest pair of each group with its header. Starting
 at zero and eight, it tests the headers first, then the remaining
 pairs in ascending order. Subtracting one from the byte difference
@@ -98,6 +98,8 @@ For `3.−(−2.)` it changes from $80 to zero. The
 intact. Both go through $3D97 and select the signed adder at $038A,
 just as `3.+2.` does. The separate entry at $0386 flips **B3**.
 Confusing the two predicts the wrong sign for **order-reverse**.
+The [loop-limit test](trainer-bounds.md) uses $0386. Compare the
+diagnostic offsets when the sum of magnitudes exceeds the scale limit.
 
 ## How П7 uses the same test
 

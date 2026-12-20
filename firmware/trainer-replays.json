@@ -11635,5 +11635,208 @@
       "  0.300000E+01",
       "!0017 STOP"
     ]
+  },
+  "bound-overflow": {
+    "group": "Two routes to error 0114",
+    "title": "FOR limit at 9 × 10⁶³",
+    "source": "BEGIN\nREAL A,X;\nA:=0;FOR X:=9.0E63 STEP 1 UNTIL -1.0E63 DO A:=1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "bound-skip": {
+    "group": "Two routes to error 0114",
+    "title": "FOR limit at 8 × 10⁶³",
+    "source": "BEGIN\nREAL A,X;\nA:=0;FOR X:=8.0E63 STEP 1 UNTIL -1.0E63 DO A:=1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "minus-overflow": {
+    "group": "Two routes to error 0114",
+    "title": "A − X in ALGOL at 9 × 10⁶³",
+    "source": "BEGIN\nREAL A,X;\nA:=9.0E63;X:=-1.0E63;A:=A-X;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "minus-safe": {
+    "group": "Two routes to error 0114",
+    "title": "A − X in ALGOL at 8 × 10⁶³",
+    "source": "BEGIN\nREAL A,X;\nA:=8.0E63;X:=-1.0E63;A:=A-X;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=900000E+58",
+      "!0017 STOP"
+    ]
+  },
+  "minus-overflow-f": {
+    "group": "Two routes to error 0114",
+    "title": "A − X in FORTRAN at 9 × 10⁶³",
+    "source": "PROGRAM\nA=9.0E63\nX=-1.0E63\nA=A-X\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "minus-safe-f": {
+    "group": "Two routes to error 0114",
+    "title": "A − X in FORTRAN at 8 × 10⁶³",
+    "source": "PROGRAM\nA=8.0E63\nX=-1.0E63\nA=A-X\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.900000E+64",
+      "!0017 STOP"
+    ]
+  },
+  "bound-descend": {
+    "group": "Two routes to error 0114",
+    "title": "Countdown through equality in ALGOL",
+    "source": "BEGIN\nREAL A,X;\nA:=0;FOR X:=2 STEP -1 UNTIL 1 DO A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bound-descend-overflow": {
+    "group": "Two routes to error 0114",
+    "title": "Overflow with a negative step",
+    "source": "BEGIN\nREAL A,X;\nA:=0;FOR X:=-9.0E63 STEP -1 UNTIL 1.0E63 DO A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "bound-descend-skip": {
+    "group": "Two routes to error 0114",
+    "title": "A negative step away from the limit",
+    "source": "BEGIN\nREAL A,X;\nA:=0;FOR X:=-8.0E63 STEP -1 UNTIL 1.0E63 DO A:=A+1;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "bound-overflow-f": {
+    "group": "Two routes to error 0114",
+    "title": "Test a DO limit at −9 × 10⁶³",
+    "source": "PROGRAM\nA=0.\nDO3X=1.,-9.0E63,1.0E63\nA=A+1.\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "!0114 ERROR"
+    ]
+  },
+  "bound-skip-f": {
+    "group": "Two routes to error 0114",
+    "title": "Test a DO limit at −8 × 10⁶³",
+    "source": "PROGRAM\nA=0.\nDO3X=1.,-8.0E63,1.0E63\nA=A+1.\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "bound-one-f": {
+    "group": "Two routes to error 0114",
+    "title": "First test of DO3I=3,1,1",
+    "source": "PROGRAM\nA=0.\nDO3I=3,1,1\nA=A+I\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bound-two-f": {
+    "group": "Two routes to error 0114",
+    "title": "First test of DO3I=3,1,2",
+    "source": "PROGRAM\nA=0.\nDO3I=3,1,2\nA=A+I\n3CONTINUE\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-finish-clean": {
+    "group": "Skipping grammar alternatives",
+    "title": "END and a dollar · intact",
+    "source": "",
+    "keys": "<TAPE>$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-finish",
+      "atBeginning": true
+    },
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-finish-sum": {
+    "group": "Skipping grammar alternatives",
+    "title": "END and a dollar · checksum only",
+    "source": "",
+    "keys": "<TAPE>$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-finish",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-finish-skip": {
+    "group": "Skipping grammar alternatives",
+    "title": "END and a dollar · change the saved offset",
+    "source": "",
+    "keys": "<TAPE>$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-finish",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 97,
+        "bit": 2
+      }
+    },
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-common-clean": {
+    "group": "Skipping grammar alternatives",
+    "title": "COMMON before X · intact",
+    "source": "",
+    "keys": "<TAPE>X\nA=2.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-common",
+      "atBeginning": true
+    },
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-common-sum": {
+    "group": "Skipping grammar alternatives",
+    "title": "COMMON before X · checksum only",
+    "source": "",
+    "keys": "<TAPE>X\nA=2.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-common",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-common-skip": {
+    "group": "Skipping grammar alternatives",
+    "title": "COMMON before X · change the saved offset",
+    "source": "",
+    "keys": "<TAPE>X\nA=2.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$$<DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-common",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 97,
+        "bit": 0
+      }
+    },
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
   }
 }

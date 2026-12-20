@@ -215,10 +215,12 @@ select_character_grammar:
     grammar_argument_depth $01, $05 ; 1698 lookup
     grammar_action $03        ; 169A lookup
     grammar_argument $01, $80 ; 169B lookup
-    grammar_action $07        ; 169D lookup
-    grammar_action $00        ; 169E lookup
-    .byte $F4                 ; 169F lookup
-    .byte $F9                 ; 16A0 lookup via $16C6
+; In p12-pause-finish-skip the cursor moved back to $169A.
+; A failed range test leaves $36 set on reaching the $87 here.
+; The skip path reads $23B4 and discards the next argument.
+    grammar_action $07        ; 169D save an alternative on a match
+    grammar_action $00        ; 169E compare the key with a range
+    .byte $F4, $F9            ; 169F lower and upper bounds · $2697 and $26B6
     grammar_action $08        ; 16A1 lookup
     grammar_call $16C8        ; 16A2 lookup
     grammar_action $04        ; 16A4 lookup

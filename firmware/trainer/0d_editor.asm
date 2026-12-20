@@ -483,7 +483,7 @@ prepare_workspace_scan:
 
 route_workspace_command:
     DISPATCH $23              ; 0F96 ПК
-    .byte lo(dispatch_workspace_operation) ; 0F98 dispatch offset
+    .byte lo(poll_before_grammar_fetch) ; 0F98 dispatch offset
 
 ; Entry · BF codes three through seven arrive with ACC zero. SUBK tests the low digit of the state. Zero and one report 0016. Both execution and a pending field accept these commands. Announce BF and select the next action by BF minus three. RUN and D-RUN abandon the old control path, while a mode change keeps the field open.
 check_run_or_mode_command:

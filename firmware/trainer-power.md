@@ -13,7 +13,7 @@ A:=3.**12;
 END
 ```
 
-Start at [the exponent type test](trainer/32_expressions.asm#L2280).
+Start at [the exponent type test](trainer/32_expressions.asm#L2307).
 The dot in `3.` makes the base real. The exponent is still an integer.
 This distinction decides which entries can be reached.
 
@@ -48,7 +48,7 @@ the same answers.
 
 ## Where the digit changes
 
-Follow [the multiply entry](trainer/01_runtime.asm#L388).
+Follow [the multiply entry](trainer/01_runtime.asm#L398).
 B1 points at the first pair to discard. The first group stores its
 most significant pair at $07. With B1 = 3, pairs at $07…04 survive.
 Their eight digits include two extra working digits beyond the final six.

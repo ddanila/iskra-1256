@@ -133,7 +133,7 @@ export const linkAlgorithms = {
   0x2c02:
     "push stacked_code and clear it\nappend $8B through pointer_9\npointer_13 ← pointer_9\nappend the address in pointer_13, high byte first\nthis word initially names itself\ncontinue at append_expression_marker\nstop on a stack or translation collision",
   0x2c14:
-    "append pointer_13 through pointer_9, high byte first\nafter each byte check for 0014 RECALL\non success dispatch to advance_workspace_cursor",
+    "append pointer_13 through pointer_9, high byte first\nafter each byte check for 0014 RECALL\non success dispatch to advance_grammar_cursor",
   0x2c30:
     "pointer_4 ← pop_word()\nwrite pointer_10.low at pointer_4\nincrement pointer_4 with carry\nwrite pointer_10.high there\ncontinue at $2C16",
   0x2cef:

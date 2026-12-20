@@ -107,7 +107,7 @@ zero minus A6. It recognizes page zero because every payload page
 is below $10. At $0017 it substitutes $1F before incrementing A7.
 A full carry from $FF increments A6. At page $10 the sender takes
 the sum instead of reading another RAM page. [The continuation
-helper](trainer/06_arithmetic.asm#L1284) sends both the remaining
+helper](trainer/06_arithmetic.asm#L1296) sends both the remaining
 payload bytes and the sum. The final send goes through the delay
 without testing W1 at $1538.
 

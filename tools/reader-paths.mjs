@@ -1,3 +1,5 @@
+import { skipAlgorithms, checkSkip } from "./skip-algorithms.mjs";
+import { boundAlgorithms, checkBounds } from "./bound-algorithms.mjs";
 import { checkScience, scientificPairs, standardScience, trainerScience } from "./scientific-algorithms.mjs";
 import { standardOrder, trainerOrder, checkOrder } from "./order-algorithms.mjs";
 import { standardPower, trainerPower, checkPower } from "./power-algorithms.mjs";
@@ -307,6 +309,8 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    ...skipAlgorithms,
+    ...boundAlgorithms,
     ...trainerScience,
     ...trainerPower,
     ...trainerQuotient,
@@ -376,7 +380,7 @@ const algorithms = {
     0x2564:
       "head ← A0 with ACC = 0\nif head < $20 save return cursor and replace it\nelse if (head & $C0) ≠ $80 enter option path\nelse\n  if head & $10 fetch argument\n  if head & $20 test depth\n  else dispatch low five bits",
     0x0854:
-      "slot ← byte($56 + A0.high)\ngo to $03:ROM[$08:slot]\n$56 divides, $57 combines signs, $59 multiplies\n$5A and $5B compare in opposite orders, $5C tests equality",
+      "slot ← byte($56 + A0.high)\ngo to $03:ROM[$08:slot]\n$56 divides, $57 combines signs, $58 flips B3 before combining, $59 multiplies\n$5A and $5B compare in opposite orders, $5C tests equality",
     0x3e67:
       "pair ← ACC\nB1 ← B2\nA0 ← 7   B4 ← RAM[$5B]\nA1:A2 ← RAM[0:pair], RAM[0:byte(pair+1)]\ncopy pairs at $3E4F\nRAM[A1:A2] ← B1",
     0x3e4f:
@@ -506,6 +510,8 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4, rom) {
     if (!p7 && conflictAlgorithms[pc]) checkConflict(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && parameterAlgorithms[pc]) checkParameter(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && listAlgorithms[pc]) checkList(steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && skipAlgorithms[pc]) checkSkip(steps, i, ram, check);
+    if (!p7 && boundAlgorithms[pc]) checkBounds(steps, i, ram, check, rom);
     if ((p7 ? standardScience : trainerScience)[pc]) checkScience(p7, steps, i, ram, check, rom);
     if ((p7 ? standardOrder : trainerOrder)[pc]) checkOrder(p7, steps, i, ram, check);
     if (!p7 && returnAlgorithms[pc]) checkReturn(steps, i, ram, check, ramKiB * 1024);

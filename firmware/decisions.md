@@ -117,10 +117,11 @@ In [the typed field and the loaded block](trainer-waits.md), the same
 state selects $15F9 twice. Look at the saved word to predict whether
 its RET will reach $1114 or $2296.
 
-[select_workspace_action at $2400](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2400#machine-code)
+[dispatch_skip_action at $2400](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2400#machine-code)
 uses A0 instead. With ACC zero, the slot is $2400 plus the low byte of
 3 + A0. The audit pairs 0 with $2409, 1 with $2414, 2 with $241E, 3 with
-$2418 and 5 with $2428. It gives no destination witness for selector 4.
+$2418 and 5 with $2428. [Trace the incoming actions](trainer-skip.md#the-unused-column) to see
+why $87 passes over the bias instruction that would produce 4.
 
 ### When a recording ends inside a loop
 
@@ -150,7 +151,7 @@ a different store or a new outcome can invalidate the reasoning.
 
 Start at [the CALL at $025E](trainer/01_runtime.asm#L195).
 The store at $025B leaves ACC zero. The code at $00CE sets A0 to
-7 + 1 + 7 = 15. [The copy](trainer/01_runtime.asm#L1004) steps A1 back
+7 + 1 + 7 = 15. [The copy](trainer/01_runtime.asm#L1014) steps A1 back
 after each byte. It decrements A0 only if the low three bits of
 `B1 − A0` differ from zero. The first match must be one of
 15, 14, …, 8. Equivalently, A0 is `8 | (B1 & 7)` on exit.
@@ -161,15 +162,15 @@ give the copy a fall-through witness.
 
 ### Check the most recent writer
 
-* [$08D2](trainer/06_arithmetic.asm#L947) tests the subtraction of one
+* [$08D2](trainer/06_arithmetic.asm#L952) tests the subtraction of one
   from A3.low. $08BF has already diverted zero. On the route through
   $08C5 the digit survives unchanged. Every value from one to fifteen
   therefore sets W2.
-* [$2560](trainer/23_workspace.asm#L672) tests a carry from $255D.
+* [$2560](trainer/23_workspace.asm#L735) tests a carry from $255D.
   The store to $43 leaves the flag intact. With a digit in BF, the
   [decimal count](trainer-declarations.md) cannot exceed 219. Adding
   $EA to the previous prefix already excluded 22 and above.
-* [$36CC](trainer/32_expressions.asm#L1237) looks past **two** returns.
+* [$36CC](trainer/32_expressions.asm#L1259) looks past **two** returns.
   $20A9 cleared ACC. Adding [one byte at $20AA](trainer/20_pointers.asm#L256)
   to zero cannot carry through bit three. ST, RET and RET leave W1
   clear. DEBUG takes [another route](trainer-record-fields.md)

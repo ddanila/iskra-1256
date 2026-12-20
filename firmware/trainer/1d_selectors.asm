@@ -342,9 +342,9 @@ read_io_list_grammar:
 ; and each later digit ($1ED1) or letter ($1ED5). The latter two
 ; positions print as 4321 and 4325 on overflow.
     grammar_option $20        ; 1EC6 lookup
-    .byte $81                 ; 1EC7 lookup
-    grammar_action $09        ; 1EC8 lookup
-    grammar_action $0E        ; 1EC9 lookup
+    grammar_action $01        ; 1EC7 end the skip in mode one
+    grammar_action $09        ; 1EC8 save translation cursors on a match
+    grammar_action $0E        ; 1EC9 clear the count via $2440 or skip via $23BB
     grammar_call $1EDB        ; 1ECA lookup
     grammar_action $0F        ; 1ECC lookup
     grammar_action $03        ; 1ECD lookup

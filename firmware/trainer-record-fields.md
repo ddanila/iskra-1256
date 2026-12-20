@@ -37,9 +37,9 @@ the end is later. DEBUG reads the body normally.
 | $B2, bit 4 | $10BD | Zero from each uninstalled address through $10FF |
 
 Follow [the first extra read](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=36D4&recording=p12-field-short&step=4096128#machine-code).
-The [loop at $36D4](trainer/32_expressions.asm#L1253) calls $2BFA.
+The [loop at $36D4](trainer/32_expressions.asm#L1275) calls $2BFA.
 It reads through four into BF and advances four alone. $36D6 calls
-$331F. Mode two passes BF to the [encoded output helper](trainer/32_expressions.asm#L295).
+$331F. Mode two passes BF to the [encoded output helper](trainer/32_expressions.asm#L317).
 Thus $B9 prints 9 and the next byte sends a zero. The terminal transcript
 marks the latter with `<00>`. On equality $36D2 leaves the loop.
 [The next program read](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2133&recording=p12-field-short&step=4096476#machine-code)
@@ -69,7 +69,7 @@ first. At $00AD the four bytes are `84 D1 00 EA`.
   still points to $0116.
 * Bit five of payload byte $A6 changes $D1 to $F1.
   [The same test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3665&recording=p12-field-flag&step=4091755#machine-code) now falls
-  through. [Selector $42](trainer/32_expressions.asm#L1150) loads four
+  through. [Selector $42](trainer/32_expressions.asm#L1172) loads four
   from $00AF…$00B0 and restores two. Adding two skips the tag and
   control at $00EA. $365F replaces the link at $00EC…$00ED with $011D.
   The same control bit selects a single $FF marker for the new slot.
@@ -83,7 +83,7 @@ Compare the following bytes **before** the function stores its result.
 | Saved address `01 0F` of A | $011F…$0120 | $0120…$0121 |
 | Fourth result byte | $0119 | $0120 |
 
-The multiplication still produces four. The [pair store](trainer/3d_translator.asm#L392)
+The multiplication still produces four. The [pair store](trainer/3d_translator.asm#L396)
 writes `40 00 00`. [The scale store](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E83&recording=p12-field-flag&step=4100268#machine-code)
 writes zero. That fourth byte is the page of A in the changed layout.
 The subsequent assignment therefore goes to

@@ -776,7 +776,12 @@ raise_to_integer_power:
 ;   zero. Values up to fourteen index the packed directory. For larger values put
 ;   four in A3.low for a direct return. Use the high digit in A3.high and at
 ;   $0854. Thus $40, $50 and $60 select the comparisons at $033E, $033C and $0370.
-;   These routes return the result in B4.
+;   These routes return the result in B4. The selector $0F
+;   reaches division. $10 uses ordinary addition, including
+;   subtraction after $3D9F. $20 flips B3 before the sum and
+;   $30 multiplies. These operations replace group zero and B2,
+;   using both groups and the pointer registers as scratch.
+;   A3.high survives into the error row at $004E. See $328F.
 select_decimal_operation:
     ST A0                     ; 0847 ↑А
     CALL select_arithmetic_page ; 0848 ПВ
@@ -1181,7 +1186,11 @@ save_b0_and_reset_page:
     CALL round_leading_digit  ; 0992 ПВ
     RET                       ; 0994 ВВ
 
-; Contract · Only the zero exponent code $40 reaches the leading digit check.
+; Contract · Called from $2E6D with ACC and page zero. Return W1
+;   set only for B2 = $40 and pair $07 zero. A different B2 skips
+;   the read and returns ACC zero. For $40 return the leading pair
+;   itself in ACC, e.g. $10 after error 0114. XORI clears W2.
+;   No stores. $3293 uses W1 across both returns.
 check_zero_exponent:
     ADD B2                    ; 0995 +В
     XORI $40                  ; 0996 ДС
@@ -1246,7 +1255,10 @@ initialize_long_digits:
     ST B3                     ; 09CC ↑В
     RET                       ; 09CD ВВ
 
-; Contract · A mode digit of four returns without the following page seven dispatch.
+; Contract · After $0678 stores the header, compare A3.low with
+;   four. Equality returns with ACC zero and W1 set through $09D6,
+;   as in the first test of bound-one-f. Other modes dispatch to
+;   $07D6 for the internal continuation. No stores in this check.
 check_mode_four:
     ADD.L A3                  ; 09CE +МА
     XORI $04                  ; 09CF ДС

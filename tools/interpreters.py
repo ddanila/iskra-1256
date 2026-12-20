@@ -248,6 +248,7 @@ def extract(image, path, steps):
     events = {}
     visits = Counter()
     descriptors = {}
+    skipped = {}
     head = None
     pending = None
     operand = None
@@ -277,6 +278,7 @@ def extract(image, path, steps):
             0x164A,
             0x2389,
             0x238B,
+            0x23AB,
             0x2564,
             0x2567,
             0x256E,
@@ -365,6 +367,13 @@ def extract(image, path, steps):
                 if not head or head[2] != cursor or head[3] != r[3] & 255:
                     raise ValueError(f"descriptor mismatch at {step}")
                 pending = head
+            # A skip proves a one-byte action head as well, but never
+            # attribute the effects of the ordinary decoder to this visit.
+            if not native and pc == 0x23AB:
+                if not pending or pending[3] != 0x80 + (r[3] & 255) or kind != 3:
+                    raise ValueError(f"unmatched skipped action at {step}")
+                skipped.setdefault(pending[2], [*pending, step, r[7], dest])
+                pending = None
             if pc == 0x2564:
                 val = r[4] & 255
                 if pending and pending[3] == val:
@@ -453,6 +462,7 @@ def extract(image, path, steps):
         "fields": sorted(ram.values()),
         "program": sorted(tokens.values(), key=lambda x: -x[2]),
         "descriptors": list(descriptors.values()),
+        "skippedActions": list(skipped.values()),
         "visits": visits,
     }
 
@@ -486,6 +496,13 @@ def verify(image, layout, paths):
     ):
         raise ValueError("Incomplete contrast deck")
     for name, p in paths.items():
+        for step, reader, addr, value, use, slot, dest in p["skippedActions"]:
+            if not (
+                not native and step < use <= p["steps"] and 0x1658 <= reader < 0x2000
+                and 0x80 <= value < 0x90 and rom[addr] == value
+                and slot == 0x23AD + (value & 15) and dest == 0x2300 + rom[slot]
+            ):
+                raise ValueError(f"{name} skipped action at {addr:04X}")
         for step, reader, addr, value, use, _, *extra in p["descriptors"]:
             if not (step < use and rom[addr] == value and 0x1658 <= reader < 0x2000):
                 raise ValueError(f"{name} descriptor origin")
@@ -584,6 +601,7 @@ def check_layouts(image):
                 raise ValueError(f"lost record source at {start:04X}")
     else:
         heads = {row[2]: row for r in runs.values() for row in r["descriptors"]}
+        skipped = {row[2]: row[3] for r in runs.values() for row in r["skippedActions"]}
         lines = [text.splitlines() for text in d["files"].values()]
         for addr, (f, n) in enumerate(d["loc"]):
             stmt = lines[f][n - 1].split(";")[0].strip()
@@ -596,6 +614,9 @@ def check_layouts(image):
                     raise ValueError(f"detached grammar operand at {addr:04X}")
                 if row[3] < 32 and row[6][-1] not in heads:
                     raise ValueError(f"unobserved grammar target at {addr:04X}")
+            elif addr in skipped and stmt.startswith("grammar_action "):
+                if stmt != descriptor_source(skipped[addr], None):
+                    raise ValueError(f"unverified skipped action at {addr:04X}")
             elif (
                 stmt.startswith("grammar_")
                 and " " in stmt

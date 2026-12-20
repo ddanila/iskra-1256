@@ -1,3 +1,5 @@
+import { checkSkipGraph } from "./skip-algorithms.mjs";
+import { checkDiagnosticRows } from "./bound-algorithms.mjs";
 import { checkDirectories, compareScientificStreams } from "./scientific-algorithms.mjs";
 import { checkDeviceTables } from "./printer-algorithms.mjs";
 import {
@@ -398,6 +400,7 @@ function build(image) {
   if (image === "trainer") checkDebugTables(rom);
   checkDeviceTables(image, rom);
   checkDirectories(image, rom, audit);
+  if (image === "trainer") checkDiagnosticRows(rom, audit);
   checkKeyboardTables(image, rom, audit);
   if (image === "trainer") {
     checkLinkTables(rom);
@@ -511,6 +514,7 @@ function build(image) {
     data.paths = data.paths.filter((p) => p.session !== meta.session);
     data.paths.push(meta);
   }
+  if (image === "trainer") checkSkipGraph(rom, incoming, effects.flags, audit.readers);
   const conditions = image === "trainer"
     ? callerConditions(rom, code, lines, incoming, effects)
     : {};

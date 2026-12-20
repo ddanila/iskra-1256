@@ -359,13 +359,23 @@ select_exponent_path:
     .byte lo(increment_arithmetic_counter) ; 02EF dispatch offset
     .byte lo(seed_power_two)  ; 02F0 dispatch offset from $02E4
     .byte lo(check_exponent_range) ; 02F1 dispatch offset from $02E4
+; Entry · Dispatch from $020F, $0457 or $08B3 with ACC zero.
+;   Subtract A3.low. W1 set selects the function row. A borrow
+;   leaves W1 clear and selects the operation row. Both print,
+;   then RET to the arithmetic caller. In bound-overflow the
+;   saved return is $32FD in П9, where the type merge still runs.
 route_arithmetic_diagnostic:
-    SUB.L A3                  ; 02F2 −МА
-    BNW1 .power               ; 02F3 УП0
-    CALL select_mode_diagnostic ; 02F5 ПВ
+.scope
+.reg return_mode, A3
+    SUB.L return_mode         ; 02F2 −МА
+.endscope
+    BNW1 .operation           ; 02F3 УП0
+    CALL select_function_diagnostic ; 02F5 ПВ
     RET                       ; 02F7 ВВ
-.power:
-    CALL select_power_diagnostic ; 02F8 ПВ
+
+; Entry · A3.low was nonzero. Pass A3.high through $004E.
+.operation:
+    CALL select_operation_diagnostic ; 02F8 ПВ
     RET                       ; 02FA ВВ
 
 route_counter_parity:

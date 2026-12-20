@@ -42,7 +42,8 @@ table reads. A table read can improve byte coverage without proving code.
    with the [return through $2296](trainer-waits.md#how-tape-reaches-2296).
    Preserve the distinction between an intact medium and a payload fault.
 4. Check the [scale limits](trainer-scales.md) and unobserved
-   table slots. Compare the [wide fields](trainer-format.md#why-f-can-print-an-exponent)
+   table slots. Trace [two routes to 0114](trainer-bounds.md) to
+   the same error code in different columns. Compare the [wide fields](trainer-format.md#why-f-can-print-an-exponent)
    that send 95 and 96 to the packer. Follow a [zero digit count](trainer-format.md#when-the-width-wraps)
    through the last read at $88 and the next DISPLAY.
    Compare the [two exits from division](trainer-quotient.md#why-int-can-use-the-other-exit)
@@ -144,7 +145,9 @@ the changed byte and check which later store it changes.
 [Pause before a semicolon](trainer-pause.md) and check why changing
 $3C and changing the saved copy at $0FE0 give different answers at
 $24D6. Trace the retry at $2EF3 back to the heading of a function.
-Separate both fault replays from ordinary translation.
+Separate both fault replays from ordinary translation. Follow
+[the skipped actions](trainer-skip.md) to see why reaching $23B4
+excludes column four from the next dispatch.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.

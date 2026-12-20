@@ -98,15 +98,21 @@ load_second_operand:
     RET                       ; 3266 ВВ
     .byte $38, $38            ; 3267 unclassified
 
-; observed · Save the sign of B2 at $30 after reading the previous field
-save_operand_sign:
+; Contract · Enter with the step in B2 and group zero and $42
+;   marking the first candidate. Unwind pointer three and load
+;   the counter through seven. Save the step sign at $30. On a
+;   repeated pass add the step and store the result, even beyond
+;   the limit. Mode two also prints the update between < and >.
+;   Both exits return with ACC zero and $42 replaced by the sign.
+;   The arithmetic can change both groups, B2…B4 and A0…A3.
+prepare_loop_candidate:
     CALL unwind_program_byte  ; 3269 ПВ
     ADD B2                    ; 326B +В
     ANDI sign_bit             ; 326C ∧
     ST [saved_sign]           ; 326E ↑Я
-    ADD [expression_flags]    ; 3270 +Я
+    ADD [first_candidate]     ; 3270 +Я
     SUBK 1                    ; 3272 −К
-    BW2 .use_saved_sign       ; 3273 УП2
+    BW2 .use_saved_sign       ; 3273 initial pass skips update
     CALL arithmetic_common    ; 3275 ПВ
     CALL store_typed_value    ; 3277 ПВ · step update, including the terminal DO candidate
     ADD [numeric_mode]        ; 3279 +Я
@@ -119,26 +125,36 @@ save_operand_sign:
     ADDI $3E                  ; 3286 +С
     CALL emit_doubled_marker  ; 3288 ПВ
 
+; Entry · Use the saved sign even when adding changed B2.
 .use_saved_sign:
     ADD [saved_sign]          ; 328A +Я
-    ST [expression_flags]     ; 328C ↑Я
+    ST [step_sign]            ; 328C ↑Я
     RET                       ; 328E ВВ
 
-; Contract · Select arithmetic mode $20 before checking the zero exponent code.
-check_arithmetic_exponent:
-    CALL select_arithmetic_mode_20 ; 328F ПВ
+; Contract · $3DB5 (FOR) or $3C37 (DO) supplies the limit in
+;   group zero, the subtrahend in group eight and step sign in
+;   $42. Compute limit minus operand in П10. Accept equality or
+;   a difference with the same sign as the step. The subtraction
+;   uses both groups, A0…A3 and B2…B4. A scale overflow prints
+;   0114 then continues here. Return ACC zero, decision in $42.
+;   In bound-one-f the first operand subtracted is the step.
+test_loop_limit:
+    CALL subtract_second_group ; 328F ПВ
     CALL check_zero_exponent_code ; 3291 ПВ
-    BW1 .set_flags            ; 3293 УП1
+    BW1 .accept_endpoint      ; 3293 W1 from $0996 or $099C
     ADD B2                    ; 3295 +В
-    ADD [expression_flags]    ; 3296 +Я
-    ADDI $80                  ; 3298 +С
-    BW2 .save_flags           ; 329A УП2
+    ADD [step_sign]           ; 3296 +Я
+    ADDI sign_bit             ; 3298 carry iff signs differ
+    BW2 .store_decision       ; 329A carry skips increment
 
-.set_flags:
+; Entry · Zero difference or matching signs. Both branches clear ACC.
+.accept_endpoint:
     ADDK 1                    ; 329C +К
 
-.save_flags:
-    ST [expression_flags]     ; 329D ↑Я
+; Entry · ACC is one to continue, zero to stop. W2 retains
+;   the last addition's carry. Both callers read the byte again.
+.store_decision:
+    ST [continue_loop]        ; 329D ↑Я
     RET                       ; 329F ВВ
 
 ; Contract · Advance the byte stack before rewinding the operand.
@@ -228,12 +244,18 @@ advance_numeric_record:
     CALL advance_pointer_by_digit ; 32F1 ПВ
     RET                       ; 32F3 ВВ
 
-; observed · FORTRAN and ALGOL multiplication probes
+; Contract · Enter with ACC zero and both numeric groups ready.
+;   Fall through three additions of $10 to multiply across banks.
+;   Return via $32FF after the same type merge as $32F8. In
+;   addition to ordinary products the array stride uses $2CBA.
 multiply_path:
     ADDI $10                  ; 32F4 +С
 
-; Contract · Enter with ACC zero to supply $20 to the arithmetic setup across banks.
-select_arithmetic_mode_20:
+; Contract · From $328F, $34C0 or $3A7E with ACC zero, subtract
+;   the second group from the first. Two additions select $20,
+;   so $0386 flips B3 and $0049 supplies the error in bound-overflow.
+;   Share the type merge and RET at $32FF with an ordinary sum.
+subtract_second_group:
     ADDI $10                  ; 32F6 +С
 
 ; observed · Shared by plus, minus and multiplication in both languages
@@ -684,7 +706,7 @@ restore_flags_and_pointer:
 
 ; Contract · Enter mode $20 before inverting the arithmetic sign.
 check_arithmetic_sign:
-    CALL select_arithmetic_mode_20 ; 34C0 ПВ
+    CALL subtract_second_group ; 34C0 ПВ
     CALL invert_sign_mask     ; 34C2 ПВ
     BNW1 return_after_diagnostic ; 34C4 УП0
 
@@ -1680,11 +1702,16 @@ tag_operand_class:
     .byte lo(begin_priority_lookup) ; 3856 dispatch offset
 
 ; Dispatch $397A index $03
+; Contract · Enter with ACC zero. For a nonzero expression mode
+;   push at once via $3869. In mode zero compare $42 with one.
+;   For an accepted FOR advance pointer two by three. Otherwise
+;   adjust the stack through $32A0 and resume via $3863. Both
+;   branches use the no-borrow flag from subtracting one.
 check_workspace_before_push:
     ADD [expression_mode]     ; 3857 +Я
     SUBK 1                    ; 3859 −К
     BW2 dispatch_operand_push    ; 385A УП2
-    ADD [expression_flags]    ; 385C +Я
+    ADD [continue_loop]       ; 385C +Я
     SUBK 1                    ; 385E −К
     BW2 .advance_pointer      ; 385F УП2
     CALL begin_advance_stack_pointer ; 3861 ПВ
@@ -2065,7 +2092,7 @@ decode_low_operand_digit:
     .byte lo(check_workspace_before_decode) ; 39BA dispatch offset
     .byte lo(begin_retreat_pointer_three_by_two) ; 39BB dispatch offset from $39B7
     .byte lo(compare_bf_with_94) ; 39BC dispatch offset
-    .byte lo(save_operand_bits) ; 39BD dispatch offset from $39B7
+    .byte lo(prepare_explicit_do_step) ; 39BD dispatch offset from $39B7
     .byte lo(push_indirect_operand) ; 39BE dispatch offset from $39B7
     .byte lo(begin_push_pointer_two) ; 39BF dispatch offset
     .byte lo(store_repeated_initializer) ; 39C0 dispatch offset · repeat-two
@@ -2110,7 +2137,7 @@ route_stacked_operator_digit:
     ADD.L A5                  ; 39E3 +МА
     DISPATCH $3D              ; 39E4 ПК
     .byte lo(save_sign_and_resume_translation) ; 39E6 dispatch offset
-    .byte lo(read_field_and_adjust) ; 39E7 dispatch offset
+    .byte lo(compare_for_counter) ; 39E7 dispatch offset
     .byte lo(route_translation_precedence) ; 39E8 dispatch offset from $39E4
     .byte lo(test_expression_mode_one) ; 39E9 dispatch offset
     .byte lo(route_translation_precedence) ; 39EA possible offset for $39E4
@@ -2261,7 +2288,7 @@ check_subscript_bounds:
     BANK                      ; 3A79 УСП
     CALL save_b0_and_reset_page ; 3A7A ПВ
     CALL copy_pointer_with_78 ; 3A7C ПВ
-    CALL select_arithmetic_mode_20 ; 3A7E ПВ
+    CALL subtract_second_group ; 3A7E ПВ
     CALL invert_sign_mask     ; 3A80 ПВ
     BW1 .restore_execution_b2 ; 3A82 УП1
     BANK                      ; 3A84 УСП

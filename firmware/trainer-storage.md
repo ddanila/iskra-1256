@@ -141,7 +141,7 @@ single-unit COMMON convention open. See [question 111](../docs/open-questions.md
 
 * **array-single** and **array-extra** give one or two initializers to
   `DIMENSION X(1)`. The first store succeeds in both. The second value
-  reaches [$33CD](trainer/32_expressions.asm#L437) with a zero 12-bit
+  reaches [$33CD](trainer/32_expressions.asm#L459) with a zero 12-bit
   count. $33D1 increments the pair to one, then $33D3 passes −4.
   The result is $41, octal 0101, with no second store.
 * **heading-fifteen** accepts fifteen formal names and calls the procedure.

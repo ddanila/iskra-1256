@@ -3,7 +3,8 @@
 On the trainer, a cursor can revisit the same assignment operator with a
 different operand. In `a-flow-list`, the static record starts with
 `I:=1`. The interpreter reads the operator three times. The completed
-stores show what it actually assigned.
+stores show what it actually assigned. Compare the [first DO test](trainer-bounds.md#what-the-first-do-compares)
+to see why changing the step can change whether the body runs at all.
 
 | Body entry | I | A before | A after |
 |---|---:|---:|---:|

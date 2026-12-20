@@ -18,7 +18,7 @@ Use **init-bool-ab** and **init-bool-ba**. Both place the first byte
 of X at $010D and write TRUE to $0111. The first prints two. The
 second prints one. Check these addresses in order.
 
-1. [Allocation](trainer/32_expressions.asm#L263) uses bit five of
+1. [Allocation](trainer/32_expressions.asm#L285) uses bit five of
    control $21. Each call from $3300 appends a single $FF. The two
    reserved cells are $010D and $010E. Pointer three now points at
    $010F.
@@ -32,9 +32,9 @@ second prints one. Check these addresses in order.
    pointer three. This occupies $010F and $0110. Preparing the
    assignment to A then appends A’s address at $0111 and $0112 via
    $388C. Its high byte replaces the second initializer.
-4. [Indexing](trainer/3d_translator.asm#L710) also uses four bytes.
+4. [Indexing](trainer/3d_translator.asm#L714) also uses four bytes.
    Offsetting the base by four lands at $0111. The [Boolean
-   load](trainer/32_expressions.asm#L180) copies that byte to $42.
+   load](trainer/32_expressions.asm#L196) copies that byte to $42.
    Zero selects the second arm of IF. One selects the first.
 
 | Declaration | Address of A | Last write before the condition | Read through X[2] | A |
@@ -120,7 +120,7 @@ RUN and seven for D-RUN. Allocation still reserves two single bytes.
 [Compare the two nonzero writes](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=stride-direct-clear-twelve&step=189743&compare=stride-formal-clear-twelve&comparePc=223F&compareStep=267959#machine-code).
 The direct case starts its block at $010E. The stack address and
 A’s address each take two bytes, followed by A’s control byte. The
-[next append](trainer/32_expressions.asm#L1787) places the expression
+[next append](trainer/32_expressions.asm#L1814) places the expression
 flag at $0113.
 
 In the procedure case, replace the assignment with the lines below.
@@ -132,7 +132,7 @@ P(X);
 
 The first block starts at $0135. Before P starts, the trainer has
 appended two bytes of saved stack address, two of call address and
-one control byte. The second [call at $3694](trainer/32_expressions.asm#L1191)
+one control byte. The second [call at $3694](trainer/32_expressions.asm#L1213)
 now starts right at $013A. It writes $0F and $F1 in that order. Both
 $80 in the direct test and $0F through P select the first arm of IF.
 The bytes have different origins even though the two answers agree.

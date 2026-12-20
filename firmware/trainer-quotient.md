@@ -120,7 +120,7 @@ been saved separately. A carry from incrementing the destination after
 the header would enter $10CB. Here the offset starts at $A0.
 
 On the trainer B1 also determines the last destination of the
-[backwards copy](trainer/01_runtime.asm#L999). $025B clears ACC and
+[backwards copy](trainer/01_runtime.asm#L1009). $025B clears ACC and
 $025C calls $00CE to set A0 to $0F. The copy stops on the first
 equality modulo eight with B1. That leaves A0 at `8 + (B1 & 7)`
 for **every** byte in B1. For RUN this is $0B and for D-RUN $08.
@@ -156,7 +156,7 @@ offset to zero. The quotient header is saved in $5A while A2 serves
 as a page. All eight pairs overwrite the first group. $10AB puts the
 header in B2 and the routine returns directly.
 
-In П10 the [second dispatch](trainer/01_runtime.asm#L692) selects
+In П10 the [second dispatch](trainer/01_runtime.asm#L702) selects
 $0686 without the INT setup. At [the mode test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=06C9&recording=split-high-a&step=123781#machine-code)
 the low digit of A3 is zero. $06CB…$06D1 would copy the quotient back
 on the same page. This reading comes from the instructions and the
@@ -182,16 +182,16 @@ destinations of both copies.
 
 Use A5.low for the operation and A3.low for the mode. They can change
 independently. Seeing six at a selector is insufficient to identify
-the result. Start with [the first lookup](trainer/00_decimal.asm#L199).
+the result. Start with [the first lookup](trainer/00_decimal.asm#L220).
 
 * For an operation below seven the addition of nine has no low-digit
   carry. $009B goes to $00F2. In this case [the store at $020A](trainer/01_runtime.asm#L91)
   gives mode zero. Operation six can reach $0686 from $0232.
 * Thirteen plus nine also has low digit six. It carries. The
-  [other dispatch](trainer/00_decimal.asm#L203) reads $00A8 and enters
+  [other dispatch](trainer/00_decimal.asm#L224) reads $00A8 and enters
   $0280. By the time the mode becomes two the operation has changed
   to seven or ten.
-* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L896)
+* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L906)
   changes four to six. It leaves mode zero alone.
 
 [The caller analysis](../tools/decision-proofs.mjs) works backwards from

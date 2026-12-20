@@ -154,9 +154,9 @@ and fails. Two DELETEs in **wait-two** leave enough room for the
 same key.
 
 **wait-bump** presses RECALL instead. The editor restores the start
-of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L855)
+of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L918)
 starts by copying $0E00 to $0E01, then moves backwards through
-$0DE8. [The capacity test](trainer/23_workspace.asm#L882) takes place
+$0DE8. [The capacity test](trainer/23_workspace.asm#L945) takes place
 **after** that copy and after the increment. The error leaves the
 shifted suffix in RAM and the new end at $0E01.
 

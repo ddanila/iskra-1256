@@ -71,34 +71,55 @@ finish_shifted_digit_pair:
     .byte $00, $10            ; 0034 lookup columns C,D · П7 ГР, РГ only
     .byte $00                 ; 0036 lookup · general power
     .byte $13                 ; 0037 unclassified
-    .byte $55, $56            ; 0038 lookup via $0059
-    .byte $38                 ; 003A unclassified
+; Function diagnostics. This row has the same column order as
+; $0018 through power (14). Index 15 would alias the next row.
+; No recorded lookup in a column marked unread. The $38 bytes
+; in particular need not be printable diagnostics.
+function_diagnostic_codes:
+    .byte $55, $56            ; 0038 ASIN, ACOS · 0125, 0126
+    .byte $38                 ; 003A ATAN column · unread
     .byte $54                 ; 003B lookup via $0059 · SH reports 0124
     .byte $54                 ; 003C lookup via $0059 · CH reports 0124
-    .byte $54                 ; 003D unclassified
-    .byte $50                 ; 003E lookup via $0059
-    .byte $52                 ; 003F lookup via $0059
-    .byte $38, $38, $53       ; 0040 unclassified
-    .byte $51                 ; 0043 lookup via $0059
-    .byte $38, $38            ; 0044 unclassified
-    .byte $4E                 ; 0046 diagnostic 0116
-power_diagnostic_codes:
-    .byte $4D                 ; 0047 literal zero in power · 0115
+    .byte $54                 ; 003D TH column · unread
+    .byte $50                 ; 003E SQRT · 0120
+    .byte $52                 ; 003F EXP · 0122
+    .byte $38, $38, $53       ; 0040 SIN, COS, TAN columns · unread
+    .byte $51                 ; 0043 LN · 0121
+    .byte $38, $38            ; 0044 ГР, РГ columns · unread
+    .byte $4E                 ; 0046 general power · 0116
+operation_diagnostic_codes:
+    .byte $4D                 ; 0047 divide, literal zero in power · 0115
     .byte $4C                 ; 0048 computed zero or overflowing sum · 0114
-    .byte $4C                  ; 0049 unclassified
-    .byte $4F                  ; 004A lookup via $0059
+    .byte $4C                 ; 0049 internal subtraction · bound-overflow
+    .byte $4F                 ; 004A multiplication · 0117
     .byte $53, $2E, $53        ; 004B unclassified
 
-; ALGOL integer powers, docs/w2.md. High A3 distinguishes the two zero probes.
-select_power_diagnostic:
-    ADD.H A3                  ; 004E +СА
-    ADDI lo(power_diagnostic_codes) ; 004F +С
+; Entry · From $02F8 with ACC zero, page zero and A3.low nonzero.
+;   Direct operations use A3.high. Ordinary A−X and the limit
+;   subtraction differ here even though both can report 0114.
+;   See docs/w2.md for the two zero probes in integer powers.
+;   Join $0059, returning via $005D to $02FA.
+select_operation_diagnostic:
+.scope
+.reg operation, A3
+    ADD.H operation           ; 004E +СА
+.endscope
+    ADDI lo(operation_diagnostic_codes) ; 004F +С
     JMP emit_arithmetic_diagnostic ; 0051 БП
 
-select_mode_diagnostic:
-    ADD [workspace_mode]      ; 0053 +Я
+; Entry · From $02F5 with ACC zero and A3.low zero. On page zero
+;   $35 holds the function digit and the sign saved at $008D.
+;   Strip the sign, add the row base and return through $02F7.
+select_function_diagnostic:
+    ADD [saved_mode_nibble]   ; 0053 +Я
     ANDI $0F                  ; 0055 ∧
-    ADDI $38                  ; 0057 +С
+    ADDI lo(function_diagnostic_codes) ; 0057 +С
+
+; Entry · ACC indexes page zero in П10. Pass the byte to П9,
+;   where $214D calls back across banks to display the octal
+;   number. In minus-overflow $2143 sets $5E and $2145 clears
+;   $60. RET returns with ACC and page zero. The caller still
+;   stores A, including its out-of-range exponent.
 emit_arithmetic_diagnostic:
     TABLE                     ; 0059 ТАБ
     BANK                      ; 005A УСП

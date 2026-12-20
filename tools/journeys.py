@@ -427,6 +427,10 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_scientific import guide_scientific
 
         guide_scientific(name, rows, mark, trainer)
+    elif TRAINER.get(name, {}).get("group") == "Two routes to error 0114":
+        from .trainer_bounds import guide_bounds
+
+        guide_bounds(name, rows, mark)
     elif name.startswith("order-") and name in TRAINER:
         from .trainer_order import guide_order
 

@@ -27,11 +27,11 @@ does not specify what this trainer should do with an integer and E.
 
 ## Which operation sets the type?
 
-At [the FORMAT entry](trainer/3c_fortran.asm#L117) П9 copies pointer
+At [the FORMAT entry](trainer/3c_fortran.asm#L125) П9 copies pointer
 four to eleven, skips two bytes and sets two different counts to one.
 The selector at $342A uses the same $C0…C9 alphabet as [the listing](trainer-debug.md).
 For example $C5 + $40 wraps to five. Slot $3431 contains $65.
-[E enters at $3465](trainer/32_expressions.asm#L595) and F one byte later.
+[E enters at $3465](trainer/32_expressions.asm#L617) and F one byte later.
 
 | Page-zero byte | Writer | Meaning at output |
 |---|---|---|
@@ -45,7 +45,7 @@ For example $C5 + $40 wraps to five. Slot $3431 contains $65.
 | $5C | $3FEB, $3D49 | $82 for formatted output, zero on leaving field I/O |
 
 1. On each pass $3D5F loads a value. $2CFA writes its real bit to $3D.
-   For I this is zero. $3D61 calls [the format reader](trainer/32_expressions.asm#L505).
+   For I this is zero. $3D61 calls [the format reader](trainer/32_expressions.asm#L527).
 2. On the first pass $3407 decrements one to zero. Save the list
    cursor in pointer one and fetch FORMAT through pointer eleven.
    The E code sets $3F to one and $3D to $10. The count and width
@@ -57,10 +57,10 @@ For example $C5 + $40 wraps to five. Slot $3431 contains $65.
    At $13A2 zero minus one borrows. $13A4 checks the integer width
    and $13B3 selects integer output.
 4. With parentheses the two goes into $49 instead. The field count at
-   $48 is one. On the second pass [the group loop](trainer/32_expressions.asm#L565)
+   $48 is one. On the second pass [the group loop](trainer/32_expressions.asm#L587)
    decrements $49 and reads the E code again. $346A replaces the type.
    Spelling out `E9.1,E9.1` gives the same result. A single `E9.1`
-   also reuses E, after the [line break](trainer/32_expressions.asm#L660).
+   also reuses E, after the [line break](trainer/32_expressions.asm#L682).
 
 For a control, change I to a real A in **editfield-real**. The second
 value already supplies $10. In **editfield-integer** the same effect

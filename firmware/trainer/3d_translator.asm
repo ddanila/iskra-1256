@@ -215,13 +215,17 @@ take_boolean_from_zero:
 
 ; observed · Save the operand sign and resume at $3D28
 save_sign_and_resume_translation:
-    CALL save_operand_sign    ; 3DAF ПВ
+    CALL prepare_loop_candidate    ; 3DAF ПВ
     JMP route_translation_precedence ; 3DB1 БП
 
-; observed · Read the preceding field and adjust it before resuming translation
-read_field_and_adjust:
+; Contract · ALGOL FOR, limit in B2 and group zero. Unwind
+;   the expression record to recover the counter in B3 and group
+;   eight through pointer seven. $328F replaces $42 with the
+;   decision. Return to precedence handling at $3D28. Unlike DO
+;   at $3C2F there is no exchange on the initial pass.
+compare_for_counter:
     CALL unwind_program_byte  ; 3DB3 ПВ
-    CALL check_arithmetic_exponent ; 3DB5 ПВ
+    CALL test_loop_limit ; 3DB5 ПВ
     JMP route_translation_precedence ; 3DB7 БП
 
 test_expression_mode_one:

@@ -1065,7 +1065,7 @@ append_scope_link:
 
 route_workspace_after_append:
     DISPATCH $23              ; 2C16 ПК
-    .byte lo(advance_workspace_cursor) ; 2C18 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 2C18 dispatch offset
 
 ; Dispatch $2A07 index $01
 append_numeric_text_tag:
@@ -1362,7 +1362,7 @@ append_translation_tail:
 ;   grammar cursor in П9. No return address is pushed.
 advance_after_record_action:
     DISPATCH $23              ; 2D1C ПК
-    .byte lo(advance_workspace_cursor) ; 2D1E dispatch offset
+    .byte lo(advance_grammar_cursor) ; 2D1E dispatch offset
 
 ; Observed from $2D02. See f-diagnostic-4.
 ; Entry · If four is zero, save a null formal. Otherwise check the
@@ -1700,7 +1700,7 @@ assign_pending_record:
 ;   after the name or attribute action, including a rejected trial.
 advance_after_declaration:
     DISPATCH $23              ; 2E7C ПК
-    .byte lo(advance_workspace_cursor) ; 2E7E dispatch offset
+    .byte lo(advance_grammar_cursor) ; 2E7E dispatch offset
     .byte $38                 ; 2E7F unclassified
 
 ; Contract · Clear $3F and BC. Search from pointer three via eight with BB initially zero. A match dispatches the current action on page $31. A miss builds $44 from the two input bits, clears the tag masks and dispatches on $30.
@@ -2189,7 +2189,7 @@ report_expression_status:
 
 return_to_workspace_dispatch:
     DISPATCH $23              ; 304E ПК
-    .byte lo(advance_workspace_cursor) ; 3050 dispatch offset
+    .byte lo(advance_grammar_cursor) ; 3050 dispatch offset
 
 ; Entry · If bit four of the name tag is set, retain $10 in B2 and
 ;   $3F during the backward search. Without a match try the previous
@@ -2447,7 +2447,7 @@ report_selector_code_52:
 ;   workspace cursor. No stack slot is pushed by this transfer.
 advance_after_name_action:
     DISPATCH $23              ; 3138 ПК
-    .byte lo(advance_workspace_cursor) ; 313A dispatch offset
+    .byte lo(advance_grammar_cursor) ; 313A dispatch offset
 
 ; Entry · Slot $2E91 selects the second array action. Increment zero ACC so $313C reads $313F. Ordinary DIMENSION enters at $313C with ACC zero.
 select_formal_array:

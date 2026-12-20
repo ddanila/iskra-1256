@@ -3193,49 +3193,49 @@
       "Four-digit DIMENSION X(1000) reaches this path and prints !0013 ERROR."
     ],
     "2359": [
-      "dispatch_workspace_state",
+      "decode_matched_record",
       "observed",
-      "Select the next workspace handler on page $25"
+      "Decode a grammar record with the skip flag clear"
     ],
     "237F": [
-      "advance_workspace_cursor",
+      "advance_grammar_cursor",
       "observed",
-      "Advance pointer one before dispatching to page $25"
+      "Advance the grammar cursor before the next fetch"
     ],
     "2381": [
-      "dispatch_workspace_operation",
+      "poll_before_grammar_fetch",
       "observed",
-      "Read the inline page $25 dispatch table"
+      "Check the poll flag before reading the current grammar record"
     ],
     "2388": [
-      "fetch_workspace_byte",
+      "fetch_grammar_head",
       "observed",
-      "Read via the translator table and save the result at $4A"
+      "Fetch the grammar head and choose match or skip"
     ],
     "23BD": [
-      "skip_workspace_byte",
+      "skip_grammar_argument",
       "observed",
-      "Advance pointer one twice via the shared dispatch"
+      "Step over a grammar head and its argument"
     ],
     "2409": [
-      "scan_to_workspace_marker",
+      "skip_through_84",
       "observed",
-      "Advance the workspace reader until current_byte is $84."
+      "Scan through the $84 alternative marker"
     ],
     "2411": [
       "dispatch_workspace_action",
       "observed",
-      "Transfer to page $23 through the inline table"
+      "Advance to the next grammar record after an action"
     ],
     "241E": [
-      "scan_to_action_marker",
+      "skip_through_86",
       "observed",
-      "Skip input through $86 before dispatching the next workspace action."
+      "Scan through the $86 alternative marker"
     ],
     "242D": [
-      "dispatch_low_five_bits",
+      "dispatch_matched_action",
       "observed",
-      "Mask A0 to a five-bit index for page $24"
+      "Dispatch a matched grammar action by the low five bits"
     ],
     "244B": [
       "restore_workspace_pair",
@@ -3388,9 +3388,9 @@
       "Preserve the incoming value in B9 and initialize the scan through pointer four."
     ],
     "3269": [
-      "save_operand_sign",
+      "prepare_loop_candidate",
       "observed",
-      "Save the sign of B2 at $30 after reading the previous field"
+      "Preserve the step sign and update the loop variable after the first pass"
     ],
     "32F4": [
       "multiply_path",
@@ -3493,9 +3493,9 @@
       "Save the operand sign and resume at $3D28"
     ],
     "3DB3": [
-      "read_field_and_adjust",
+      "compare_for_counter",
       "observed",
-      "Read the preceding field and adjust it before resuming translation"
+      "Compare the ALGOL control variable with the limit before entering the body"
     ],
     "3DF1": [
       "evaluate_less_than",

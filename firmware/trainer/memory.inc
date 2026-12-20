@@ -70,6 +70,10 @@
 .equ expression_bit_four, $3D
 .equ translator_first, $42
 .equ expression_flags, $42
+; Three successive uses in the loop test at $3269…$329F.
+.equ first_candidate, $42
+.equ step_sign, $42
+.equ continue_loop, $42
 .equ expression_state, $43
 .equ execution_mode, $51
 .equ output_column, $53
