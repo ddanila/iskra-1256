@@ -590,6 +590,9 @@ def summarize(report):
     if "stack" in report:
         lines += [f"Stack sequences: {report['stack']['sequences']}. "
                   f"Stale returns characterized separately: {len(report['stack']['stale_returns'])}.", ""]
+    if "lookup" in report:
+        lines += [f"Lookup sequences: {report['lookup']['sequences']}. "
+                  "Invalid page pairs are separate from valid three-way steps.", ""]
     lines += ["| Opcode | Cases | Three-way fields | Two-way fields |", "|---|---:|---|---|"]
     for op, item in sorted(report["opcodes"].items()):
         fields = [", ".join(sorted(item[k])) or "—" for k in ("three", "pair")]
@@ -636,7 +639,7 @@ def replay(row, model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "task", choices=["all", "ci", "stack", "report", "restore", "negative", "replay", "firmware", *FAMILY.values()]
+        "task", choices=["all", "ci", "stack", "lookup", "report", "restore", "negative", "replay", "firmware", *FAMILY.values()]
     )
     parser.add_argument("--case", type=Path)
     args = parser.parse_args()
@@ -662,10 +665,10 @@ def main():
             negative(model, True)
         else:
             case = json.loads(args.case.read_text())
-            if case["protocol"] == "stack-v1":
+            if case["protocol"] in ("stack-v1", "lookup-v1"):
                 initial = case["initial"]
                 initial[4] = {int(k): v for k, v in initial[4].items()}
-                quorum_flow.run(Runner(model, task), OUT, CORE, "stack", [initial])
+                quorum_flow.run(Runner(model, task), OUT, CORE, case["protocol"].split("-")[0], [initial])
                 return
             if case["protocol"] != PROTOCOL:
                 raise ValueError("unsupported case")
@@ -682,6 +685,8 @@ def main():
             q.report["mutations"] = negative(model, False)
         if task in ("ci", "all", "stack"):
             quorum_flow.run(q, OUT, CORE, "stack")
+        if task in ("ci", "all", "lookup"):
+            quorum_flow.run(q, OUT, CORE, "lookup")
         for family in FAMILY.values():
             if task in ("ci", "all", family):
                 q.batches(corpus(family, task == "ci"))

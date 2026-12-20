@@ -1,9 +1,9 @@
 {
   "protocol": "quorum-v1",
   "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
-  "sources": "fcc5df2d962231d266fec574852cec8805e96dca241b4aa959218bfb2e4aa65c",
-  "sha256": "67f88027d19b99da0b14220d3d78e11cf9a77e79378ab204549f05e0b3614ada",
-  "iskra": "b9f517cad6fdd08fefbbabe0cbc9a867a4caeb19",
+  "sources": "225df5401716001f005e1a25de12cbbb09527f81274fc76077525478a6891bf5",
+  "sha256": "62dd7801ad6ba5bc1555fb51cd6f9aa48e2130484360d55ef5793ae3e85485a7",
+  "iskra": "958ce98e0693ef0a1e984b6515aa3efd4be8eb8d",
   "asset": "iskra-x86_64-linux",
-  "tag": "quorum-v1-fcc5df2d9622"
+  "tag": "quorum-v1-225df5401716"
 }

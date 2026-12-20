@@ -115,3 +115,11 @@ older live frames only when new pushes avoid those slots.
 
 These checks assume the control strobes. Use `make stack-diff` and
 `make quorum-stack` to exercise their timing on the original RTL.
+
+The indexed miter extracts the actual П3 offset adder, lookup strobes
+and preset bus from `machine_core`. With INDEXED_ROM enabled, one decoded
+operation and a one-hot timing phase, it checks the complemented sum
+against a byte addition. The saved AP already points one byte past the
+opcode, so the sum adds one more byte and ACC. `make quorum-lookup`
+checks the address at each reader strobe and the TABLE continuation on
+the original multi-edge circuit.

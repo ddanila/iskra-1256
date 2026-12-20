@@ -259,3 +259,9 @@ failure before retirement and live-mask changes. The companion cover
 runs require successful execution at FF, witnesses for every raw CALL
 and each applicable failure. The [sequencer checks](../rtl/README.md)
 and [executable chains](../quorum/README.md) report separate evidence.
+
+The TABLE and DISPATCH proofs share a symbolic image and availability
+map. Each covers overlap with the opcode and following byte. A missing
+lookup has priority over the alias page check. For canonical 30 the proof
+describes the C result even when the new PC exceeds 3FFF. Three-way
+execution is restricted to destination pages 00–3F.

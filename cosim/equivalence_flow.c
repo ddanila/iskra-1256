@@ -36,6 +36,16 @@ int main(void) {
     m.polled = nondet_bit() ? 1 : 0;
     m.printer = nondet_bit() ? 1 : 0;
     m.acc = nondet_byte();
+    bool table = op == 0x26, dispatch = op == 0x30 || op == 0x38;
+    unsigned lookup = page + (table ? m.acc : (uint8_t)(pc + 2 + m.acc));
+    bool third = nondet_bit() ? 1 : 0;
+    unsigned data = nondet_byte();
+    // A repeated address denotes the same physical cell, including validity.
+    if (table || dispatch) {
+        if (lookup == pc) { data = op; third = fetch; }
+        else if (lookup == arg) { data = operand; third = second; }
+        else { image[lookup] = data; valid[lookup] = third; }
+    }
     unsigned sp = m.sp, push = (sp + 1) % 16;
     m.stack[sp] = nondet_word() & 16383;
     unsigned slot = nondet_byte() & 15, index = nondet_word();
@@ -60,6 +70,25 @@ int main(void) {
             live |= 1u << push;
             if (slot == push) saved = page + (uint8_t)(pc + 2);
         }
+    } else if (table || dispatch) {
+        count = dispatch ? 3 : 2;
+        if (dispatch && !second) {
+            count = 2;
+            status = ISKRA_F_HOLE;
+            fault = arg;
+        } else if (!third) {
+            status = ISKRA_F_HOLE;
+            fault = lookup;
+        } else if (op == 0x38 && operand >= 64) {
+            status = ISKRA_F_ALIAS_PAGE;
+        } else if (table) {
+            next = arg;
+            acc = data;
+        } else {
+            next = 256 * operand + data;
+            bank = (operand / 32 % 2) * 8192;
+            acc = 0;
+        }
     } else if (ret) {
         if ((live >> sp) & 1) {
             next = m.stack[sp];
@@ -79,7 +108,9 @@ int main(void) {
                      m.w2 == w2 && m.ram[index] == ram && m.input == input && m.output == output &&
                      m.device == device && m.polled == poll && m.printer == printer, "frame");
     __CPROVER_assert(log.count == count && read_ok(log.access[0], ISKRA_FETCH_OP, pc, fetch, op) &&
-                    (count < 2 || read_ok(log.access[1], ISKRA_FETCH_ARG, arg, second, operand)), "reads");
+                    (count < 2 || (table ? read_ok(log.access[1], ISKRA_LOOKUP, lookup, third, data) :
+                     read_ok(log.access[1], ISKRA_FETCH_ARG, arg, second, operand))) &&
+                    (count < 3 || read_ok(log.access[2], ISKRA_LOOKUP, lookup, third, data)), "reads");
 #ifdef WITNESS
     __CPROVER_cover(actual == ISKRA_F_STEP && (pc & 255) == 255);
     __CPROVER_cover(!fetch && actual == ISKRA_F_HOLE);
@@ -94,6 +125,18 @@ int main(void) {
     CALL_WITNESS(24); CALL_WITNESS(25); CALL_WITNESS(26); CALL_WITNESS(27);
     CALL_WITNESS(28); CALL_WITNESS(29); CALL_WITNESS(30); CALL_WITNESS(31);
     __CPROVER_cover(fetch && !second && actual == ISKRA_F_HOLE);
+#elif OP == 0x26 || OP == 0x30 || OP == 0x38
+    __CPROVER_cover(fetch && !third && actual == ISKRA_F_HOLE && m.fault == lookup);
+    __CPROVER_cover(actual == ISKRA_F_STEP && lookup == pc);
+    __CPROVER_cover(actual == ISKRA_F_STEP && lookup == arg);
+#if OP != 0x26
+    __CPROVER_cover(fetch && !second && actual == ISKRA_F_HOLE);
+#if OP == 0x38
+    __CPROVER_cover(actual == ISKRA_F_ALIAS_PAGE);
+#else
+    __CPROVER_cover(actual == ISKRA_F_STEP && m.pc >= 16384);
+#endif
+#endif
 #elif OP == 0x33 || OP == 0x3b
     __CPROVER_cover(actual == ISKRA_F_STACK);
 #endif
@@ -118,6 +161,14 @@ int main(void) {
         image[arg] = r[2];
         valid[m.pc] = r[4] & 1;
         valid[arg] = (r[4] >> 1) & 1;
+        if (r[1] == 0x26 || r[1] == 0x30 || r[1] == 0x38) {
+            unsigned off = r[1] == 0x26 ? r[8] : (uint8_t)(m.pc + 2 + r[8]);
+            unsigned lookup = (m.pc & 0x3f00) + off;
+            if (lookup != m.pc && lookup != arg) {
+                image[lookup] = r[3];
+                valid[lookup] = (r[4] >> 2) & 1;
+            }
+        }
         m.bank = r[7] * 8192;
         m.acc = r[8];
         m.w1 = r[9];

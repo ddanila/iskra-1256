@@ -438,6 +438,19 @@ def capabilities(root):
     prove(root, "cover", 4)
 
 
+def lookup_lec(root):
+    machine = source("machine")
+    offset = machine[machine.index("    wire lookup ="):machine.index("    wire [7:0] transfer_input")]
+    preset = machine[machine.index("    wire use_preset ="):machine.index("    always @(posedge commit or negedge commit")]
+    view = root / "lookup.sv"
+    view.write_text(replace((SPEC / "lookup.sv").read_text(), "// INSERT_DATAPATH", offset + preset))
+    script = (f"read_verilog -sv rtl/alu.sv rtl/datapath.sv {view}; "
+              "prep -top lookup_miter -flatten; check -assert; "
+              "sat -verify -prove mismatch 0 -show-inputs")
+    run(root / "lookup.log", ["yosys", "-p", script])
+    return dict(components=["indexed offset", "lookup strobes", "preset bus"])
+
+
 def flow_lec(root):
     script = ("read_verilog -formal -sv rtl/p6.sv formal/rtl/flow.sv; "
               "prep -top flow_miter -flatten; check -assert; "
@@ -484,6 +497,7 @@ def suite(task, check):
     if full or task in ("sva", "flow"):
         check("flow", "induction with base check", flow_sva)
     if full or task in ("lec", "flow"):
+        check("lookup", "indexed address miter", lookup_lec)
         check("flow-mux", "combinational miter", flow_lec)
     negative = task in ("all", "negative")
     rtl = sorted(Path("rtl").glob("*.sv"))

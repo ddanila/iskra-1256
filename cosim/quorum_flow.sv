@@ -2,6 +2,7 @@
 module quorum_flow;
     reg clk=0, clear=0, commit=0, x30, key;
     reg [7:0] rom[0:16383];
+    integer image_id=0, owner[0:16383];
     wire [14:0] address;
     wire [7:0] data,rgm;
     wire [3:0] sp;
@@ -19,6 +20,26 @@ module quorum_flow;
     reg [7:0] acc;
     reg bank,w1,w2,stop;
     reg [1023:0] path;
+    // Prior to commit, compare the live reader bus with an independent
+    // page-local address. saved_ap already includes the opcode increment.
+    reg [7:0] entry_acc;
+    reg [13:0] entry_pc;
+    always @(posedge commit) begin
+        if (dut.gate) begin
+            entry_acc=~dut.acc;
+            entry_pc=address[13:0];
+        end
+        if (dut.operand && dut.pk)
+            assert(address[13:0]==={entry_pc[13:8],entry_pc[7:0]+8'd1})
+                else $fatal(1,"dispatch argument");
+        if (dut.lookup) begin
+            assert(address[13:0]==={entry_pc[13:8],dut.tab ? entry_acc :
+                (entry_pc[7:0]+8'd2+entry_acc)}) else $fatal(1,"indexed offset");
+            if (dut.tab)
+                assert(dut.saved_ap===entry_pc[7:0]+8'd1)
+                    else $fatal(1,"table continuation");
+        end
+    end
     task reset;
         begin
             #1; clear=1; #2; clk=0; #2; clear=0; #3;
@@ -33,7 +54,7 @@ module quorum_flow;
                 else begin
                     clk=~clk; #2;
                     if (dut.gate || dut.operand || dut.lookup) begin
-                        if (count>=3 || ^data===1'bx) $fatal(1,"unexpected fetch at %h",address);
+                        if (count>=3 || owner[address[13:0]]!==image_id || address[14]!==x30 || ^data===1'bx) $fatal(1,"unexpected fetch at %h",address);
                         reads[count]=address[13:0];
                         count=count+1;
                     end
@@ -55,9 +76,11 @@ module quorum_flow;
         if (!$value$plusargs("file=%s",path)) $fatal(1,"missing file");
         fd=$fopen(path,"r");
         while ($fscanf(fd,"%h %h %h %h %h %h %h %h %h",pc,bank,acc,w1,w2,x30,n,steps,warm)==9) begin
+            image_id=image_id+1;
             for (i=0;i<n;i=i+1) begin
                 if ($fscanf(fd,"%h %h",a,b)!=2) $fatal(1,"short image");
                 rom[a]=b;
+                owner[a]=image_id;
             end
             key=0; reset();
             dut.seq.page_n=~pc[13:8];

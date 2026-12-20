@@ -7,6 +7,7 @@ on:
       - 'Makefile'
       - 'formal/equivalence/**'
       - 'formal/rtl/flow.sv'
+      - 'formal/rtl/lookup.sv'
       - 'tools/rtl_formal.py'
       - 'formal/rattle/**'
       - 'cosim/equivalence*'

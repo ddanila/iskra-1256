@@ -177,6 +177,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 165 | Motion and optical limits | 3.055.146 Э3 +34, +41, +30 | The model uses explicit crossings and direct transport motion | Reel discriminator threshold, marker placement and braking distance | Log X3:9/10, X1:15/16, length marks and $0F through both winds |
 | 166 | П12 bus timing | 3.055.146 Э3 +38, +13, +2 | CPU selection and settled command events reproduce ROM sessions | Select retention, asynchronous preset order and IM release within ВЫЗОВ | Scope net 15, D29.2 and IM during selection, $04 and $0F |
 | 167 | Tape speed correction | [WAV transfers](p12.md#from-a-transfer-to-the-drive) | Separate passes require alignment and region 16 includes a channel slip | Original inter-track skew and absolute motor variation | Compare a simultaneous two-track connector capture with the same medium on an audio deck |
+| 168 | High dispatch pages | П6, opcodes 30 and 38 | [Indexed reads](../formal/quorum/README.md#indexed-rom-reads) | Functional 30 forms a PC beyond 3FFF. Alias 38 rejects pages above 3F | Capture page lines and УСП after page byte 40 on hardware |
 
 ## One capture that would settle several rows
 

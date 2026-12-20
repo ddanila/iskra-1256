@@ -322,7 +322,7 @@ def main():
         generate()
         memory.generate()
         decimal.generate()
-        sources = [Path("formal/rtl/flow.sv"), Path("tools/rtl_formal.py"), SPEC, BRIDGE, Path("tools/logic_manual.py"), Path("tools/isa_profile.py"),
+        sources = [Path("formal/rtl/lookup.sv"), Path("formal/rtl/flow.sv"), Path("tools/rtl_formal.py"), SPEC, BRIDGE, Path("tools/logic_manual.py"), Path("tools/isa_profile.py"),
                    Path("formal/rattle/MODULE.bazel"), Path("formal/rattle/.bazelversion"),
                    *Path("tools").glob("equivalence*.py"), Path("tools/rattle.py"),
                    *Path("cosim").glob("equivalence*"), *Path("formal/rattle/src").glob("*.rt"),
@@ -354,7 +354,7 @@ def main():
         if task not in ("arithmetic", "memory"):
             positive(check, c, rtl)
         memory_checks(check, task, c, rtl)
-    flow.checks(check, task, CORE, CBMC, EVIDENCE, c, rtl)
+    flow.checks(check, task, CORE, CBMC, EVIDENCE)
     if task in ("negative", "report"):
         negative(check)
         memory_negative(check)

@@ -21,6 +21,14 @@ class Quorum(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "physical stack"):
             rtl("0 3b 1200 0 07 0 1 0 0 1 104", history, live)
 
+    def test_lookup_overlap(self):
+        from tools.quorum_flow import initial, request
+        for op, acc, expected in [(0x30, 254, 0x30), (0x38, 255, 0x23), (0x26, 255, 0x26)]:
+            state = initial((0x1fff, 0, acc, 0))
+            row = request(state, {0x1fff: op, 0x1f00: 0x23})
+            self.assertEqual(row[:5], bytes([1, op, 0x23, expected, 7]))
+        self.assertEqual(request(state, {0x1fff: 0x30})[4], 1)
+
     def test_verdicts(self):
         for inputs, expected in [
             ((0, 0, 0), "unanimous"),

@@ -138,3 +138,19 @@ live mask (two bytes). Sixteen two-byte return addresses follow. The
 54-byte reply updates that state and appends functional status, read
 count and three two-byte addresses. The proof covers the scalar transition.
 The executable tests also exercise slot indexing, packing and availability.
+
+## Indexed ROM reads
+
+Run `make quorum-lookup` to sweep every accumulator offset with both
+reader images. The `lookup-v1` protocol extends `stack-v1` with the
+selected data byte at offset 3 and a corresponding presence bit at bit 2
+of byte 4. Each driver uses its own PC and ACC. Repeated addresses return
+the same physical cell. For example, DISPATCH at 1FFF with ACC=FF reads
+1F00 twice, first as the page and then as the low byte. The trace retains
+both transactions. Mixed sequences return across a bank change with
+a live frame.
+
+For a page byte above 3F, the alias 38 rejects the transfer after the
+lookup. Canonical 30 produces a 16-bit PC outside the reader. The runner
+records that result separately and stops before another fetch. These
+cases and holes have no RTL vote. Hardware treatment remains unresolved.

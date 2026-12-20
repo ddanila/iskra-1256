@@ -70,6 +70,11 @@ def rows(report, counts):
             checks["rattle"] = ["reference"] if report["pilot"] else []
             checks["c"] = [flow.label(op)]
             checks["rtl"] = ["rtl-flow"]
+            if op in flow.LOOKUP:
+                checks["rtl"].append("rtl-lookup")
+                row["domain"] = "ordered indexed reads, holes and shared ROM cells"
+                if op != 38:
+                    row["invalid"] = dict(policy="reject alias" if op == 56 else "characterize high pages")
         elif op in DECIMAL:
             row["family"] = "decimal-add" if canonical == 53 else "decimal-sub"
             row["domain"] = "valid participating digits"
