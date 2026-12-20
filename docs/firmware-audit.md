@@ -443,6 +443,14 @@ $0BFC and $0BFD. The shared instruction bytes have both a retirement
 and a table witness. For example, $0BFD is a CALL. $0BFE is its
 operand and a table slot. Neither byte needs a separate data line.
 
+For a CALL with both bytes also read as data, follow
+[the priority comparison](../firmware/trainer-operands.md#a-call-made-of-priorities)
+at $3935. The same execution eventually reaches $2311. That CALL
+includes the opcode of the dimension decoder as its operand.
+Compare the two [product returns](../firmware/trainer-products.md)
+that use an opcode and a page number as offsets. Check each role
+against its reader or retirement, then test the destination.
+
 * At П7 $37C9 the branch at $37C8 owns the operand in
   catalog-manual-delimiter. Session p7-318 also uses that byte as a
   dispatch slot at $37BA. Preserve both observations. Intent is unknown.
@@ -610,6 +618,13 @@ The listing contains PAGE under the CALL operand even though this
 entry has no completed visit. Trace the [keyboard map](../firmware/keyboard.md)
 separately. A host test of SHIFT or LOCK alone does not demonstrate a
 ROM lookup.
+
+The [product examples](../firmware/trainer-products.md#when-the-same-call-does-not-reach-a-wait)
+include both a rejected decimal input and repeated states.
+`python3 -m tools.trainer_prefixes` checks the guard separately.
+For a repeated state the boundary includes two complete passes
+and the first retirement of the next. Use **Next pass** to
+compare the corresponding instructions in DAC.
 
 ## Run the investigation
 

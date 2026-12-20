@@ -91,12 +91,20 @@ $094C writes to $00FF. The call at $094D leaves $10 there and clears
 $00FE down to $00F8. The result at $07 through $00 survives as **13**.
 The historical reason for this behavior remains open.
 
+Now vary the exponent. [The other product returns](trainer-products.md)
+explain how $07D8 can enter the second instruction of an addition
+or skip the load of the first pair. If a previous operation left
+one at the leading digit, follow [the new reference at $00FF](trainer-operands.md)
+through the next assignment and both name scans.
+
 ## Integer assignment
 
 Open [the shared byte at $0950](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0950#machine-code)
 and select **integer-real**. Use this ALGOL program for the first three
 rows, substituting the indicated expression for 3/2. The fourth assigns
 the function result directly to REAL A.
+Compare [the integer quotient in П7](trainer-quotient.md#why-int-can-use-the-other-exit)
+to see which path can remove the fraction without this conversion.
 
 ```text
 BEGIN

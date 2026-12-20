@@ -267,7 +267,16 @@ recording follows the alternative through $1F88 with status two.
 
 For the two-field loop and an early marker, follow the
 [short cassette record](alternate-paths.md#when-the-cassette-runs-out-of-fields).
-For a verified instruction inside an operand see [ENTIER](alternate-paths.md).
+## Follow an arithmetic result into the interpreter
+
+Compare [the integer split](trainer-quotient.md) in EXP and INT.
+At the result test, use **Compare role in П7** to compare $06C7 and $109D.
+Follow the header and the leading pair separately. In the trainer,
+[a negative fraction](alternate-paths.md) can enter $0808 through
+a branch operand. Check what happens when the same high digit that
+counts [the products](trainer-products.md) is one instead of zero.
+One [assignment over the program](trainer-operands.md) leads to
+execution inside the priority and DIMENSION tables.
 
 ## Reproduce the checks
 
