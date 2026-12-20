@@ -17,6 +17,6 @@ ADDK.ST and SUBK.ST perform arithmetic with K first. Write the byte result to th
 
 ## Logic
 
-Use bitwise XOR, AND or OR with the immediate. W1 is set exactly when the result is zero. W2 is unspecified. In the reconstructed profile, XORI uses carry from a + b, ANDI uses carry from a + (a AND complement(b)), and ORI clears W2. Complements are eight bits wide.
+Use bitwise XOR, AND or OR with the immediate. W1 is set exactly when the result is zero. The manual leaves W2 unspecified. In the reconstructed profile, XORI uses carry from a + b, ANDI uses carry from a + (a AND complement(b)), and ORI clears W2. Complements are eight bits wide.
 
 Rules · ARCH · K · LOG · FREE · CARRY

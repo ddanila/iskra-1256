@@ -2,11 +2,11 @@
 
 Iskra-1256 executes byte-coded micro-operations from read-only memory. The programs in this manual run at that level. BASIC, FORTRAN and ALGOL statements belong to interpreters built from these operations.
 
-## Two questions about an instruction
+## Which behavior to implement
 
-**What can a program rely on?** The documented profile describes the guarantees we can recover from the logic-unit manual. Where the text permits several outcomes, a program must tolerate each. An unspecified flag can change on each execution.
+Start with the reconstructed machine. An entry gives the predicted update for ordinary use. The circuit audit identifies the drawing and assumptions behind each disputed prediction. Read the errata before reproducing behavior outside the documented domain.
 
-**What did we reconstruct?** The reconstruction profile makes additional, testable choices. For example, after XORI the original text defines W1 but allows either W2. The reconstructed data path predicts W2 from the operands. A simulator can reproduce that prediction while a portable program must ignore it.
+For portable programs, keep to the historical guarantees. For example, XORI sets W1 for zero. The circuit predicts a particular W2, while the printed description allows either value. Code that depends on that bit needs the reconstructed profile.
 
 ## Conventions
 

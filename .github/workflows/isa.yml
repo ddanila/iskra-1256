@@ -9,12 +9,24 @@ on:
       - 'tools/isa_*.py'
       - 'tools/assembler.py'
       - 'tools/logic_manual.py'
-      - 'cosim/isa_step.c'
+      - 'cosim/isa*'
+      - 'cosim/quorum_flow.sv'
+      - 'cosim/correction_check.sv'
+      - 'cosim/logic_flags.*'
+      - 'cosim/flag_timing.sv'
+      - 'rtl/**'
+      - 'tools/quorum_flow.py'
+      - 'third_party/schematics'
       - 'tests/test_isa_manual.py'
       - 'third_party/dac-emulation'
   pull_request:
     paths: *inputs
   workflow_dispatch:
+    inputs:
+      exhaustive:
+        description: Run the exhaustive decimal sweep and prebuilt model comparisons
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +44,7 @@ jobs:
       - run: |
           git submodule update --init --depth 1 third_party/dac-emulation
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-lato fonts-dejavu-core poppler-utils zstd
+          sudo apt-get install -y --no-install-recommends iverilog fonts-lato fonts-dejavu-core poppler-utils zstd
           python3 -m pip install --only-binary=:all: Markdown==3.10.2
       - uses: actions/cache@v4
         with:
@@ -56,7 +68,13 @@ jobs:
       - run: |
           lean --version
           python3 -m unittest discover -s tests -p test_isa_manual.py
-          make isa
+          make isa isa-audit-report
+      - name: Full audit with pinned sources and prebuilt Rattle
+        if: inputs.exhaustive
+        run: |
+          git submodule update --init --depth 1 third_party/schematics
+          sudo apt-get install -y --no-install-recommends verilator
+          make isa-audit-all
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,4 +84,7 @@ jobs:
             build/isa/*.html
             build/isa/*.pdf
             build/isa/*.json
+            build/isa/audit/*.json
+            build/isa/audit/coverage.md
+            build/isa/audit/*/case-flow.json
             build/isa/failure.bin

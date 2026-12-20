@@ -91,3 +91,9 @@ details{font-size:.85em}summary{cursor:pointer;color:var(--sea)}
 .hex b{display:block}
 .hex .wide{width:140%;margin-left:-20%;transform:scaleX(.73)}
 @media screen{.hex{min-width:800px}}
+
+.finding{scroll-margin-top:6em;border-top:2px solid var(--sea);margin-top:1.6em}
+.finding:target h2{color:var(--rust)}
+.probe{background:var(--mist);padding:.7em}
+@media print{.finding{font-size:10.4pt;line-height:1.38}.finding h2{margin-top:.65em}.finding .quiet{font-size:9pt}}
+@media print{#terms td{padding:.25em .5em}#terms .compact{font-size:8.2pt}}

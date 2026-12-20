@@ -6,7 +6,7 @@ JMP preserves ACC. BNW1, BW1 and BW2 test the old flags and clear ACC on both pa
 
 CALL supplies 13 bits. The selected half comes from BANK. The assembler checks a symbolic CALL against its bank assumptions. CALL13 spells the encoded portion directly. Both names describe the same machine operation.
 
-The manual describes УСП as complementing a latch. The reconstruction sets BANK to the complement of the **current PC bit 13**. Repeating BANK within a half leaves that selection unchanged. An implementation following the literal toggle description can differ when the latch already differs from PC.
+BANK selects the opposite half from **current PC bit 13**. The manual’s wording can be read as toggling the latch. Repeating BANK within a half leaves that selection unchanged. An implementation following the literal toggle description can differ when the latch already differs from PC.
 
 At 12FD, BANK selects half one. At 12FE, bytes 03 45 then call 2345. The physical stack saves 12FF. RET increments the low byte, reaching 1200 and restoring BANK to zero. A logical stack can store 1200 directly.
 

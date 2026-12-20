@@ -26,5 +26,9 @@
   "Reconstructed": ["Reconstructed", "Реконструировано", "—"],
   "Experimental": ["Experimental", "Экспериментально", "—"],
   "Unspecified": ["Unspecified", "Не определено", "—"],
-  "Unresolved": ["Unresolved", "Не установлено", "—"]
+  "Unresolved": ["Unresolved", "Не установлено", "—"],
+  "Measured": ["Measured", "Измерено", "—"],
+  "Schematic-derived": ["Schematic-derived", "По схеме", "—"],
+  "Inferred": ["Inferred", "Предположение", "—"],
+  "Emulator policy": ["Emulator policy", "Правило эмулятора", "—"]
 }

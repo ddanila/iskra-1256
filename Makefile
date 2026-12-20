@@ -1257,3 +1257,16 @@ isa-web isa-pdf: isa-check
 	$(PYTHON) -m tools.isa_publish $(@:isa-%=%)
 isa-translation:
 	$(PYTHON) -m tools.isa_publish translation
+
+.PHONY: isa-audit isa-audit-control isa-audit-flags isa-audit-decimal isa-audit-report isa-audit-all
+isa-audit: isa-check
+	$(PYTHON) -m tools.isa_audit check
+isa-audit-control isa-audit-decimal isa-audit-flags: isa-audit
+	$(PYTHON) -m tools.isa_probes $(@:isa-audit-%=%)
+isa-audit-decimal: decimal-gates
+isa-audit-flags: flag-timing
+isa-audit-report: isa-audit-control isa-audit-decimal isa-audit-flags
+	$(PYTHON) -m tools.isa_audit directed
+isa-audit-all: isa-audit-report decimal-invalid-exhaustive isa-diff isa-peers quorum-ci
+	$(PYTHON) -m tools.isa_probes sweep
+	$(PYTHON) -m tools.isa_audit full

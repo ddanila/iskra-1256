@@ -6,13 +6,13 @@ Initial setup enters 0000. The Reset key enters 0100. Both clear ACC. Supply RAM
 
 A missing ROM byte, unknown opcode or invalid operand produces an explicit outcome. No software trap vector is inferred. An absent RAM cell reads as zero and ignores writes in the functional reconstruction. Portable code should stay inside installed memory.
 
-A RET to a never-written slot has no supported continuation. The functional model invalidates popped slots. The circuit remembers that the slot has been written since reset. After sixteen pushes and sixteen returns, an extra return can therefore read stale data in the circuit. This is outside the matched-call contract.
+A RET to a never-written slot has no supported continuation. The functional model invalidates popped slots. The RTL observer tracks writes since reset. The drawing shows storage that can retain a popped address. After sixteen pushes and sixteen returns, an extra return can therefore read stale data in the RTL. This is outside the matched-call contract.
 
 ## Unlisted bytes
 
 The six experimental aliases share decoder controls in tested models. The raw byte remains observable, including during a lookup that reads the opcode. The default profile leaves unlisted encodings unresolved. Experimental execution requires explicit selection.
 
-The documented decimal domain excludes packed digits above nine. The functional emulator computes a result for invalid canonical inputs. Experimental aliases reject them. Likewise, a DISPATCH page above 3F can give the canonical interpreter an out-of-range PC. Its experimental alias rejects the page. These observations establish no physical guarantee.
+The documented decimal domain excludes packed digits above nine. The functional emulator computes a result for invalid canonical inputs. Experimental aliases reject them. Likewise, a DISPATCH page above 3F can give the canonical interpreter an out-of-range PC. The RTL loads only six page bits. The C alias and both Lean forms reject high pages. These observations establish no physical guarantee.
 
 ## Using the reference
 

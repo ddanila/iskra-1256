@@ -1,9 +1,9 @@
-# Iskra-1256 instruction set architecture · v0.1.0
+# Iskra-1256 instruction set architecture · v0.2.0
 
-[English manual (PDF)](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.1.0/iskra-isa.pdf) ·
-[Offline searchable HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.1.0/iskra-isa.html) ·
-[Two-sided A4 card](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.1.0/iskra-card.pdf) ·
-[Release files](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.1.0)
+[English manual (PDF)](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa.pdf) ·
+[Offline searchable HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa.html) ·
+[Two-sided A4 card](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card.pdf) ·
+[Release files](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0)
 
 Start with [scope and notation](en/01-scope.md), the [programmer’s model](en/02-state.md)
 and [memory map](en/03-memory.md). The base machine has 4 KiB of RAM.
@@ -24,6 +24,43 @@ The [bilingual glossary](glossary.json) supplies English and Russian terms.
 The full [Russian edition](ru) is pending. Use the same rule IDs and shared
 instruction data for both editions. Run `make isa-translation` to obtain chapter
 hashes and flag translations that need review.
+
+## Circuit audit
+
+Read Appendix D for historical discrepancies and Appendix E for probe recipes.
+The [audit register](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/register.json)
+maps each raw byte to an entry or a decoding question. Follow an entry’s
+`effects` keys to `findings` for the circuit, assumptions, model differences,
+test command and related Lean theorems. Follow `drawings` to `sources` for the
+scan URL and digest. The drawing suffix identifies the scan in this inventory.
+The technical description is keyed by `TO`. Its sections are indexed in `rules`.
+
+Classification describes the basis for a claim. Coverage describes the extent
+of the circuit check. A traced connection can still depend on pulse timing.
+A partial trace lacks a link or a timing observation. Conflicting results
+are kept separately. Unsupported means the circuit check is missing.
+No simulated output counts as a measurement on original hardware.
+
+From the repository root with Icarus Verilog installed, run `make isa-audit`
+for structural checks or `make isa-audit-report` for the directed comparison.
+The individual targets are `isa-audit-control`, `isa-audit-flags` and
+`isa-audit-decimal`. Results are in `build/isa/audit/`. The decimal target
+checks correction gates and the retained address in C. Only the full run
+compares both invalid-digit timing hypotheses exhaustively.
+
+For the full local run, also install Verilator, use the prebuilt Lean toolchain
+and initialize the pinned drawings. The Rattle adapter is restored from its
+verified release on Linux x86-64. No compiler bootstrap is needed.
+
+```sh
+git submodule update --init third_party/schematics
+make isa-audit-all
+```
+
+The report names its mode, directed or full. Each invocation replaces the
+previous report. Use the exhaustive option on manual workflow dispatch to
+reproduce the full checks in CI. The edition number comes from the Lean
+package version. Keep README download links synchronized when tagging.
 
 ## Running the specification
 

@@ -47,3 +47,53 @@ class Manual(unittest.TestCase):
                 source.write_text("revision")
                 with patch("builtins.print"):
                     self.assertEqual(pub.translations(False)["chapter"]["status"], "stale")
+
+
+class Audit(unittest.TestCase):
+    def test_inventory(self):
+        from tools.isa_audit import TAG, register
+
+        result = register()
+        self.assertEqual(len(result["codes"]), 256)
+        self.assertEqual(len(result["entries"]), 44)
+        self.assertEqual(result["codes"]["39"]["mate"], "31")
+        self.assertEqual(result["codes"]["32"]["finding"], "GAPS")
+        self.assertEqual(result["entries"]["OP-30"]["effects"]["highPage"], "HIGH")
+        self.assertEqual(result["entries"]["OP-35"]["effects"]["EA"], "EA")
+        self.assertEqual(result["entries"]["OP-3B"]["effects"]["unmatched"], "STALE")
+        self.assertEqual(result["entries"]["OP-31"]["effects"]["W1"], "HOLD")
+        self.assertEqual(result["entries"]["OP-98"]["effects"]["PAGE"], "RAM")
+        self.assertEqual(result["entries"]["OP-3F"]["effects"]["W2"], "FREE")
+        self.assertEqual(result["entries"]["OP-29"]["effects"]["wait"], "BUS")
+        for path in ["README.md", "isa/README.md"]:
+            self.assertIn(TAG, Path(path).read_text())
+
+    def test_discriminators(self):
+        from tools.isa_probes import bank_after, physical_page
+
+        for pc in (0x1200, 0x3200):
+            for old in (0, 1):
+                self.assertEqual(bank_after(pc, old, False), old)
+                first = bank_after(pc, old)
+                second = bank_after(pc + 1, first)
+                self.assertEqual(first, second)
+                self.assertNotEqual(second, 1 - first)  # Toggle mutant
+                self.assertEqual(first, int(pc < 0x2000))
+        for page in range(256):
+            result = physical_page(page, 42)
+            self.assertEqual(result, ((page * 256 + 42) % 16384))
+            if page >= 64:
+                self.assertNotEqual(result, page * 256 + 42)  # Wide PC mutant
+
+    def test_invalid_claims(self):
+        from tools.isa_audit import FINDINGS, PROOFS, register
+
+        with patch.dict(PROOFS, {"BANK": "missingProof"}), self.assertRaises(ValueError):
+            register()
+        with (
+            patch.dict(
+                FINDINGS, {"BANK": ("Schematic-derived", "traced", "broken", "x", "y", "isa-audit", "z")}
+            ),
+            self.assertRaises(ValueError),
+        ):
+            register()

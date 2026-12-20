@@ -8,13 +8,15 @@ import subprocess
 import sys
 import tempfile
 
+from tools.isa_audit import SOURCES, TAG, VERSION, effects, primary, source_link
 from tools.isa_entries import FIXTURE, entries
+from tools.isa_findings import ERRATA, FINDINGS, PROOFS
 from tools.isa_manual import CAT, GLOSSARY, ISA, OUT, RULES, inventory
 
 ROWS = list(entries())
 TABLE = inventory()
 ALIASES = CAT["aliases"]
-URL = "https://github.com/ddanila/iskra-1256/blob/isa-v0.1.0/"
+URL = f"https://github.com/ddanila/iskra-1256/blob/{TAG}/"
 CHAPTERS = sorted((ISA / "en").glob("*.md"))
 HEADINGS = [p.read_text().splitlines()[0][2:] for p in CHAPTERS]
 LEGEND = ["Control", "Arithmetic", "Memory", "Logic", "Decimal / I/O", "Experimental", "Unresolved"]
@@ -108,14 +110,20 @@ def item(row):
     bits = "".join(f'<i class="{"var" if b == "x" else ""}">{b}</i>' for b in row["pattern"])
     keys = " ".join(f"{i:02X} {i:03o}" for i in extent(row))
     rule = row["rule"]
+    topic = primary(row)
+    mapping = effects(row)
+    links = " · ".join(
+        f'<a href="#audit-{k}">{", ".join(field for field, topic in mapping.items() if topic == k)} → {k}</a>'
+        for k in dict.fromkeys(mapping.values())
+    )
     return f'''<article id="{row["id"]}" data-keys="{keys} {row["syntax"]} {row["soviet"]} {row["id"]}">
     <h2>{row["syntax"]} <small>{row["soviet"]} · {span(row)}</small></h2>
-    <p><span class="bits">{bits}</span> {row["length"]} B · {row["us"]} µs · <a href="#rule-{rule}">{rule}</a></p>
+    <p><span class="bits">{bits}</span> {row["length"]} B · {row["us"]} µs · <a href="#rule-{rule}">{rule}</a> · <a href="#audit-{topic}">{topic} / {FINDINGS[topic][0]}</a></p>
     <p><b>Read</b>{row["reads"]} &nbsp; <b>W1 / W2</b>{row["flags"]} &nbsp; <b>PC′</b>{row["pc"]}</p>
     <p>{row["effect"]}</p>
     <p class="example">{row["example"]} → {row["hex"]} &nbsp;·&nbsp; {row["result"]}</p>
     <details><summary>Evidence and executable model</summary>
-    {RULES[rule][1]} · {RULES[rule][3]}. <a href="#notation">Shared fixture</a> ·
+    <p>{links}</p>{RULES[rule][1]} · {RULES[rule][3]}. <a href="#notation">Shared fixture</a> ·
     <a href="{URL}isa/lean/Iskra/{module(row)}.lean">Lean / {module(row)}</a> ·
     <a href="{URL}isa/lean/Iskra/Step.lean">Execution</a></details></article>'''
 
@@ -132,9 +140,9 @@ def cover():
             f'<rect x="{i % 32 * 22}" y="{i // 32 * 22}" width="16" height="16" rx="2" fill="{color}"/>'
         )
     return f"""<div><h1>Iskra-1256</h1><h2>Instruction Set Architecture</h2>
-    <p>Programmer’s model, operation reference and executable semantics</p></div>
+    <p>Programmer’s model, operation reference and circuit audit</p></div>
     <svg viewBox="0 0 700 178" role="img" aria-label="All 256 encodings by family">{marks}</svg>
-    <p>English edition &nbsp; / &nbsp; 0.1.0<br>Искра 1256 &nbsp; · &nbsp; Устройство логическое</p>"""
+    <p>English edition &nbsp; / &nbsp; {VERSION}<br>Искра 1256 &nbsp; · &nbsp; Устройство логическое</p>"""
 
 
 def contents():
@@ -147,6 +155,8 @@ def contents():
         ("unlisted", "Unlisted bytes"),
         ("sources", "Evidence register"),
         ("terms", "English–Russian glossary"),
+        ("errata", "Errata and open questions"),
+        ("circuits", "Circuit audit"),
     ]
     return (
         '<h1>Contents</h1><div class="contents">'
@@ -192,7 +202,7 @@ def unlisted():
         """<h1>Unlisted bytes</h1><p>The experimental profile retains the raw byte but applies the candidate operation. Default listings preserve these bytes as data. The question marks indicate inferred symbols.</p>"""
         + table(["Alias", "Listed", "Operation", "Symbol"], rows)
         + f"""<h2>Unresolved</h2><p class="mono">{" · ".join(CAT["unresolved"])}</p>
-    <p>Keep these bytes intact. An unsupported outcome says that execution cannot be justified from the current evidence.</p>
+    <p>See <a href="#audit-DECODE">alias decoding</a> and <a href="#audit-GAPS">unassigned decoder outputs</a>. Keep these bytes intact. An unsupported outcome says that execution cannot be justified from the current evidence.</p>
     <h2>Executable boundary</h2><p>The Lean decoder accepts a raw byte and a possible operand. The step function fetches the operand only when required. An encoding returns an optional header, since some typed operation and addressing combinations are unavailable.</p>
     <p>Use <code>make isa-proofs</code> for checked theorems, <code>make isa-diff</code> for C comparisons and <code>make isa-peers</code> for shared Rattle and RTL observations. The latter covers selected fields. It is not a full hardware retirement proof.</p>"""
     )
@@ -261,6 +271,43 @@ def chapters():
         "",
     )
 
+    yield from audit_pages()
+
+
+def audit_pages():
+    rows = [
+        (f'<a href="#audit-{topic}">{code} · {topic}</a>', kind, text, action)
+        for code, topic, kind, text, action in ERRATA
+    ]
+    yield (
+        "errata",
+        "Appendix D",
+        f"""<h1>Errata and open questions</h1>
+    <p>The historical column paraphrases <a href="{source_link("TO")}">3.030.002 ТО</a>, appendix 1. Each ID links to a circuit reading and a test. No printing error has been established in this edition.</p>"""
+        + table(["ID", "Category", "Historical text", "Guidance"], rows, "compact"),
+        "",
+    )
+    topics = list(FINDINGS)
+    for i in range(0, len(topics), 2):
+        section = "circuits" if not i else f"circuits-{i}"
+        body = "<h1>Circuit audit</h1>"
+        if not i:
+            body += "<p>Drawing links identify pinned scans. Numbers after P indicate the board and scan. All probes below are proposed physical measurements. Commands run models only. Byte values are hexadecimal.</p>"
+        for topic in topics[i : i + 2]:
+            grade, extent, keys, path, models, target, probe = FINDINGS[topic]
+            scans = " · ".join(
+                f'<a href="{source_link(k)}">{k} {SOURCES[k][0].split("/")[-1].split()[0]}</a>'
+                for k in keys.split()
+            )
+            proof = PROOFS.get(topic)
+            link = f' · <a href="{URL}isa/lean/Iskra/Proofs.lean">{proof}</a>' if proof else ""
+            body += f"""<div class="finding" id="audit-{topic}"><h2>{topic} · {grade}</h2>
+            <p class="quiet">{scans} &nbsp; / &nbsp; {extent}</p>
+            <p>{path}</p><p><b>Models</b> &nbsp; {models}</p>
+            <p class="probe"><b>Board test</b> &nbsp; {probe}</p>
+            <p class="quiet"><code>make {target}</code>{link}</p></div>"""
+        yield section, "Appendix E", body, "audit"
+
 
 def card():
     yield (
@@ -269,8 +316,8 @@ def card():
         """<h1>Iskra-1256 · opcode map</h1>"""
         + grid(card=True)
         + """
-    <h2>Page-local sequencing</h2><p>PC = page ‖ offset. Add only to the low byte. CALL pushes next(PC,2). BANK selects the opposite half from PC in the reconstruction. RET restores the saved half. Conditional branches clear ACC on both paths.</p>
-    <h2>Memory</h2><p>D 00–07 · O1 08–0F · O2 10–17 · A 18–1F · B 20–2F. Only [Aj] uses PAGE. ST.H copies low ACC to high RAM. K is 1–4. K.ST writes the retained cell on page zero.</p>
+    <h2>Page-local sequencing</h2><p>PC = page ‖ offset. Add only to the low byte. CALL pushes next(PC,2). BANK selects the opposite half from PC in the reconstruction. RET restores the saved half. Keep calls matched. Use dispatch pages 00–3F. Conditional branches clear ACC on both paths.</p>
+    <h2>Memory</h2><p>D 00–07 · O1 08–0F · O2 10–17 · A 18–1F · B 20–2F. Only [Aj] uses PAGE. ST.H copies low ACC to high RAM. K is 1–4. K.ST uses page zero. Reselect the cell after BCD.</p>
     <p>* Experimental alias · ? Unresolved · all byte codes in hex</p>""",
         "card",
     )
@@ -288,7 +335,7 @@ def card():
 def render(parts, full):
     nav = (
         """<nav><a href="#contents">ISKRA / 1256</a><a href="#hex">Hex</a><a href="#octal">Octal</a>
-    <a href="#notation">Fields</a><a href="#terms" lang="ru">Словарь</a>
+    <a href="#errata">Errata</a><a href="#circuits">Audit</a><a href="#notation">Fields</a><a href="#terms" lang="ru">Словарь</a>
     <input type="search" aria-label="Search instructions" placeholder="Mnemonic, byte, symbol">
     <div id="matches" aria-live="polite"></div></nav>"""
         if full
@@ -297,7 +344,7 @@ def render(parts, full):
     sheets = []
     for j, (key, label, body, style) in enumerate(parts, 1):
         sheets.append(f'''<section id="{key}" class="{style}"><header><span>ISKRA / 1256</span><span>{label}</span></header>
-        {body}<footer><span>ISA · 0.1.0 &nbsp; / &nbsp; EN</span><span>{j:02}</span></footer></section>''')
+        {body}<footer><span>ISA · {VERSION} &nbsp; / &nbsp; EN</span><span>{j:02}</span></footer></section>''')
     content = nav + "".join(sheets)
     ids = re.findall(' id="([^"]+)"', content)
     assert len(set(ids)) == len(ids) and set(re.findall('href="#([^"]+)"', content)) <= set(ids)
@@ -327,7 +374,7 @@ def pdf(name, count):
         )
     text = subprocess.check_output(["pdftotext", "-layout", dest, "-"], text=True)
     pages = text.split("\f")[:-1]
-    if len(pages) != count or not all("0.1.0" in p for p in pages):
+    if len(pages) != count or not all(VERSION in p for p in pages):
         raise ValueError(f"{name} pagination {len(pages)} expected {count}")
     for r in ROWS:
         if r["soviet"] not in text or r["mnemonic"] not in text:
