@@ -1,6 +1,38 @@
 #include "power.h"
 #include "edge_trace.h"
 #include <stdlib.h>
+#include "screen.h"
+
+static iskra_screen screen;
+static void video(void) {
+  uint8_t raster[ISKRA_RASTER_BYTES];
+  iskra_screen_render(&screen,1,raster);
+  printf("%u %u %u %u\n",screen.width,screen.x,screen.y,screen.bells);
+  for(unsigned i=0;i<sizeof screen.cells;i++) printf("%02x\n",((uint8_t*)screen.cells)[i]);
+  for(unsigned i=0;i<screen.width*screen.height*12u;i++) printf("%02x\n",raster[i]);
+}
+
+// A bounded set of records per instruction for long keyboard sessions.
+// Unknown power-on register bits are carried separately for two-state runs.
+static void event(iskra_machine *m,unsigned edge,unsigned pc) {
+  iskra_state *s=&m->state;
+  unsigned sp=s->seq.sp;
+  unsigned flags=0,known=0;
+  unsigned levels[]={s->regs.w0,s->regs.w1,s->regs.w2};
+  for(unsigned i=0;i<3;i++) {
+    flags=2*flags+(levels[i]==ISKRA_HIGH);
+    known=2*known+(levels[i]!=ISKRA_X);
+  }
+  printf("%x %x %x %x %x %x %x %x %x %x %x %x\n",edge,s->events,pc,
+         iskra_machine_observe(m).address,s->seq.rgm,sp,s->seq.written,s->seq.stack[sp],
+         flags,known,s->regs.rgcm.value,s->regs.rgcm.known);
+  if(s->events&ISKRA_EV_ANSWER) {
+    iskra_memory_request r=s->memory.request;
+    iskra_word w=r.write ? r.data : s->memory.response;
+    printf("%x %x %x %x %x\n",2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
+  }
+}
+
 
 // Same device semantics as the native circuit harness. The RTL fixture
 // implements these independently, with no reference data on its pins.
@@ -17,17 +49,23 @@ static void answer(iskra_machine *m) {
 
 int main(int argc,char **argv) {
   static uint8_t rom[ISKRA_ROM_SIZE],valid[ISKRA_ROM_SIZE];
-  if (argc!=3 || fread(rom,1,16384,stdin)!=16384 ||
+  if ((argc!=3 && argc!=6) || fread(rom,1,16384,stdin)!=16384 ||
       fread(valid,1,16384,stdin)!=16384 || fgetc(stdin)!=EOF) return 2;
   unsigned seed=atoi(argv[1]),contacts=atoi(argv[2]);
-  if (seed>=sizeof seeds/sizeof *seeds || contacts>1) return 2;
+  bool trainer=argc==6,compact=trainer && atoi(argv[4]);
+  unsigned stage=trainer ? atoi(argv[5]) : 0;
+  FILE *keys=trainer ? fopen(argv[3],"r") : NULL;
+  if (seed>=sizeof seeds/sizeof *seeds || (trainer ? !keys : contacts>1)) return 2;
+  iskra_screen_init(&screen);
   iskra_machine m;
   assert(iskra_machine_init(&m,rom,sizeof rom,iskra_circuit_boot()));
   m.valid=valid;
   iskra_state *s=&m.state;
   fill(&s->ram,seed);
+  if(stage==1) reset(&m);
+  unsigned previous=0,repeats=0;
   unsigned pc=0,last_poll=ISKRA_ROM_SIZE,delivered=0,display=0,retired=0;
-  for (unsigned edge=0;edge<400000;edge++) {
+  for (unsigned edge=0;edge<(trainer ? 300000000u : 400000u);edge++) {
     if (s->io.pending) answer(&m);
     else {
       iskra_result result=iskra_machine_tick(&m);
@@ -41,18 +79,27 @@ int main(int argc,char **argv) {
     if (ev&ISKRA_EV_RETIRE) retired++;
     bool wait=false;
     if ((ev&ISKRA_EV_CAPTURE) && s->seq.rgm==0x28 && s->keyboard.armed && !s->keyboard.request) {
-      wait=pc==last_poll;
+      if (last_poll==pc && (!trainer || retired-previous==5)) repeats++;
+      else repeats=0;
+      previous=retired;
+      wait=repeats>=(trainer ? 2u : 1u);
       last_poll=pc;
     }
     if (ev&ISKRA_EV_IO_CALL) {
-      if (s->io.command==13) last_poll=ISKRA_ROM_SIZE;
+      if (s->io.command==13) { last_poll=ISKRA_ROM_SIZE; repeats=0; }
       wait=s->io.device==1 && s->io.command==4 && s->keyboard.armed;
     }
     if ((ev&ISKRA_EV_IO_REPLY) && s->io.device==5 && s->io.command==9) {
-      assert(s->io.output==(display ? 0x31 : 0x3a));
+      if (!trainer) assert(s->io.output==(display ? 0x31 : 0x3a));
+      else {
+        fprintf(stderr,"D %02x\n",s->io.output);
+        iskra_screen_write(&screen,s->io.output);
+      }
       display++;
     }
-    trace(&m);
+    if(!compact) trace(&m);
+    else if(ev&(ISKRA_EV_RETIRE|ISKRA_EV_ANSWER|ISKRA_EV_IO_CALL|ISKRA_EV_IO_REPLY))
+      event(&m,edge+1,pc);
     if (ev&(ISKRA_EV_IO_CALL|ISKRA_EV_IO_REPLY)) {
       printf("%02x %02x %02x %02x %x %x %x\n",s->io.device,s->io.command,s->io.output,
              s->io.input,s->io.status,s->io.answered,
@@ -60,13 +107,23 @@ int main(int argc,char **argv) {
     }
     if (!wait) continue;
     fprintf(stderr,"wait %04x after %u retirements and %u steps\n",pc,retired,edge+1);
-    assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
+    if (!trainer) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
     snapshot(&s->ram);
-    if (delivered==contacts) return ferror(stdout);
-    assert(iskra_contact(&s->keyboard,2,true) && iskra_contact(&s->keyboard,2,false));
-    assert(s->keyboard.code==1);
-    delivered++;
+    repeats=0;
     last_poll=ISKRA_ROM_SIZE;
+    if(stage==2) { reset(&m); stage=1; continue; }
+    if (delivered==contacts) {
+      if(trainer) video();
+      return ferror(stdout);
+    }
+    unsigned code=1;
+    if(trainer && (fscanf(keys,"%x",&code)!=1 || code>255 || (code&127)>=107)) return 2;
+    if(code&128) assert(iskra_contact(&s->keyboard,ISKRA_SHIFT,true));
+    unsigned sw=(code&127)+1;
+    assert(iskra_contact(&s->keyboard,sw,true) && iskra_contact(&s->keyboard,sw,false));
+    if(code&128) assert(iskra_contact(&s->keyboard,ISKRA_SHIFT,false));
+    assert(s->keyboard.code==code);
+    delivered++;
   }
   return 1;
 }

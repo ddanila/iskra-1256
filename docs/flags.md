@@ -67,6 +67,13 @@ including all incoming borrows. For example, 10 minus 01 in packed
 decimal gives 09. The units borrow and the tens do not. W2 ends low
 for РгО2 and high for РгО1.
 
+Run `make decimal-rtl` to check the [transfer controller](../rtl/decimal.sv).
+It holds the CPU while П2 reads the source and destination, processes
+the units and tens in order and writes the result. It rejects unknown
+control bytes and stops at invalid digits. The [trainer check](circuit-boot.md#trainer-through-the-keyboard)
+exercises the same path from firmware. Agreement establishes transaction
+behavior under the selected profile. The IV.t2 strobes remain unresolved.
+
 The digit test uses a П3 binary slice followed by decimal correction
 (+6 on overflow, −6 on borrow). Python separately calculates the decimal
 residue and propagates the carry. The instruction replay also checks a

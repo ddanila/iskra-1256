@@ -109,9 +109,9 @@ profile and leaves the original contents of D6 unresolved.
 The RTL generates its own bus cycles. `cosim/keyboard_edges.c` supplies
 expected observations after each half-cycle or service step. Checks
 include the active stack entry, accumulator, carries, RAM transfers,
-device transactions and the full RAM image at each wait. The device
-fixture covers the unshifted S2 path and observes CRT bytes. The trainer
-and Reset matrix below use the native models.
+device transactions and the full RAM image at each wait. The keyboard
+and logical CRT in [console.sv](../rtl/console.sv) implement the device
+side independently of the C models.
 
 Run `make -j4 boot-integrated-matrix` to delay RAM and device replies
 across the power patterns in `cosim/power.h`. Inserted service pulses
@@ -122,6 +122,43 @@ ROMs run
 make subtract-integrated-diff fields-integrated-diff
 make peripheral-integrated-diff dispatch-integrated-diff
 ```
+
+### Trainer through the keyboard
+
+Run `make trainer-rtl-smoke` for the guarded П10 + П9 boot, S100 and
+the ALGOL calculation `2+3`. The firmware reads contacts only after an
+armed wait. It prints `A=5.00000`, stops and returns to 0F10. The case
+directory under `build/trainer-rtl/cases/` retains the source, contact
+codes, logs, CRT byte stream and successful run summary.
+
+Run `make trainer-rtl-verify` for the full check. To isolate a failure use
+
+```sh
+make keyboard-rtl crt-rtl decimal-rtl
+make trainer-boot-integrated-diff trainer-keyboard-integrated-diff
+make trainer-rtl-matrix
+make trainer-rtl-arithmetic trainer-rtl-programs
+```
+
+Icarus checks boot and S100 at each step. The matrix varies power-on RAM,
+delays RAM and I/O replies separately and exercises Reset immediately
+and after the first wait. The peripheral checks cover shifted contacts,
+interrupts, held keys, scrolling and БОСГИ pixel serialization. The CRT
+uses logical character positions and the shared glyph masks. Physical
+scan timing and Reset wiring remain open.
+
+For [longer programs](../tools/trainer_rtl.py), the fast core checks
+the expected result. The C circuit model streams retirement, RAM answer
+and I/O records to the RTL checker. It compares step numbers, control
+flow, the active stack entry, known accumulator and flag bits, transfers
+and replies. Each wait includes a RAM comparison. The final checks cover
+the CRT stream, cells, cursor, bell count and visible raster.
+
+Long programs use Verilator when installed. This path assumes resolved
+П2 pins and cannot establish unknown-state behavior. Set
+`TRAINER_SIM=iverilog` for four-state simulation and `TRAINER_JOBS=1`
+to run programs sequentially. Both simulators use the same compact
+observations for programs and the same [decimal trial](flags.md#decimal-arithmetic).
 
 ## Native matrix
 

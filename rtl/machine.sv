@@ -15,7 +15,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                       parameter GROUP_K=0, ARITHMETIC_C4=0,
                       parameter [5:0] PIN15=6'bxxxxxx,
                       parameter WRITEBACK=0, EMPTY_EXPANSION=0, GUARD_ROM=0,
-                      parameter READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
+                      parameter DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
                       parameter [3:0] PIN13=4'hx)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
@@ -113,7 +113,8 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire short_read = WRITEBACK && (!p5b[6] || ((sub_short || (field_op && !(&rgm[7:6]))) && !rgm[3]));
     wire group_b = WRITEBACK && (rgm[7] || minus) && !rgm[5:4];
     wire field_store = field_op && &rgm[7:6];
-    assign cycle_n = base_cycle_n | (indirect && field_op);
+    wire decimal_op = DECIMAL && arithmetic;
+    assign cycle_n = !decimal_op && (base_cycle_n | (indirect && field_op));
     wire k1 = WRITEBACK && !(p5c[6] && p5c[7]);
     wire indexed = indirect || short_read || group_b;
     wire b_select_n = ~(group_b && t[1]);
@@ -279,7 +280,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire condition = ~(&d1[14:12]);
     wire sample_k = k_transfer && f0 && sel==4 && p3_sel==0;
     wire sample_alu = (operand & literal & m_cm) | sample_k;
-    wire unsupported = !io_op & !(WRITEBACK && !d3[10]) & ~indexed & ~k_trial & ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
+    wire unsupported = !decimal_op && !io_op & !(WRITEBACK && !d3[10]) & ~indexed & ~k_trial & ~chsm & ~short_a & pin5 & ~pv & ~ret & ~literal & (&d1[15:12]) & ~pk & ~tab;
     wire invalidate = (t[0] & f0 & unsupported) |
                       (!LOCAL_BYTE & events[11] & (~d1[4] | short_a));
     wire load_rio = !hold_cpu && access_set && p3_sel[1];
@@ -289,6 +290,12 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire [1:0] rso_port = load_rso || (!hold_cpu && invalidate) ? 1 : 0;
     p2_cells registers(commit,clear && !reset_key,rio_port,rso_port,
                        (load_rio || load_rso) ? m4 : 8'hxx,timeout ? 16'hffff : ~response,{rso,rio});
+    wire dec_busy,dec_call,dec_write,dec_low,dec_high,dec_flag,dec_finish,dec_invalid;
+    wire [4:0] dec_address;
+    wire [7:0] dec_result;
+    decimal_transfer decimal_path(commit,clear,decimal_op && f0 && t[0] && !hold_cpu,
+        ~d3[5],~acc,pending,answered,response[7:0],dec_busy,dec_call,dec_write,
+        dec_low,dec_high,dec_flag,dec_finish,dec_invalid,dec_address,dec_result);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             service_flags <= 0;
@@ -301,6 +308,13 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
             prev_alu_t1 <= 0;
         end else if (hold_cpu) begin
             flag_clock <= 0;
+            if (dec_low) begin
+                service_flags <= 1;
+                service_w1 <= dec_flag;
+                service_w2 <= w2;
+            end
+            if (dec_high) service_w2 <= dec_flag;
+            if (dec_finish) acc <= idle_f;
             if (io_reply) begin
                 acc <= transfer_f;
                 w0 <= 0;
@@ -379,23 +393,26 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     assign timeout = EMPTY_EXPANSION && access_wait && resolved && !eligible;
     // Never use an unresolved accumulator as a ROM index or device byte.
     wire unknown_input = f0 && t[1] && (dispatch || exchange || io_call) && (^acc === 1'bx);
-    assign blocked = (access_wait && !eligible && !timeout) || unknown_input;
+    assign blocked = dec_invalid || (access_wait && !eligible && !timeout) || unknown_input;
     assign start_call = access_wait && eligible;
     wire call = start_call || (pending && !withdrawn);
-    assign drop_call = pending && answered && !withdrawn;
+    assign drop_call = !dec_busy && pending && answered && !withdrawn;
     assign pointer_reply = read_wait && indirect && period==0;
     assign consume = read_wait && !pointer_reply && (read_mode==READ_IDLE || read_mode==READ_PLUS);
     assign read_stop = read_wait && !pointer_reply && !consume;
     // Guard the settled bus before committing a ROM strobe.
     wire rom_access = gate || operand || lookup;
     assign rom_hole = GUARD_ROM && rom_access && rom_valid!==1'b1;
-    assign hold_cpu = unknown_input || io_pending || rom_hole || access_wait || pending || read_wait;
+    assign hold_cpu = dec_busy || unknown_input || io_pending || rom_hole || access_wait || pending || read_wait;
     // The pointer is a whole byte. Only the final transfer selects a field.
     wire [1:0] part = indirect && period==0 ? 0 : field;
     wire [7:0] store_byte = part==2 ? {~rio[3:0],4'hx} :
                             part==1 ? {4'hx,~rio[3:0]} : ~rio;
-    p2_transaction ram(commit,clear,call,ready,~pins_n[11:1],write,1'b0,~pins_n[0],
-                       {8'hxx,store_byte},part,pending,answered,response);
+    wire [11:0] ram_address=dec_busy ? {7'b0,dec_address} : ~pins_n[11:0];
+    p2_transaction ram(commit,clear,dec_busy ? dec_call : call,ready,ram_address[11:1],
+                       dec_busy ? dec_write : write,1'b0,ram_address[0],
+                       {8'hxx,dec_busy ? dec_result : store_byte},dec_busy ? 2'b00 : part,
+                       pending,answered,response);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             withdrawn <= 0;
@@ -414,7 +431,9 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
         if (clear) timed_out <= 0;
         else timed_out <= timeout;
     // Event bit positions match the independent circuit trace.
-    wire [18:0] service_events = {1'b0,consume,drop_call,1'b0,withdrawn,
+    wire [18:0] service_events = dec_busy ?
+                                 {4'b0,answered,pending && !answered && ready,dec_call && !pending,12'b0} :
+                                 {1'b0,consume,drop_call,1'b0,withdrawn,
                                   pending && !answered && ready,start_call,12'b0};
     wire strict_memory = access_set && (^{active_n,write,wide_n} === 1'bx);
     wire strict_short = access_set & short_a;

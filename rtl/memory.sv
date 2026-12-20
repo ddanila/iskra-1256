@@ -105,6 +105,7 @@ module p2_address(input [7:0] ao_n,rso_n,output [14:0] amp_n,output upper_n);
 endmodule
 
 // Independent strength resolution. A driven X defeats both weak sources.
+`ifndef ISKRA_RESOLVED
 module p2_pins(input [15:0] source,drive,up,down,output wire [15:0] pins);
     for (genvar n=0;n<16;n=n+1) begin: line
         bufif1 active(pins[n],source[n],drive[n]);
@@ -113,11 +114,17 @@ module p2_pins(input [15:0] source,drive,up,down,output wire [15:0] pins);
     end
 endmodule
 
+`endif
 // П2 3.055.147 (1), R9/R12/R13/R14/R17. Bit 0 is the lane.
 // Unknown RSO enable precludes inferring a released upper bus.
 module p2_board(input [15:0] source,drive,input access,released_high,
                 output [15:0] pins);
     wire [15:0] pulls = access && (^drive[15:8] !== 1'bx)
                          ? (released_high ? 16'hff00 : 16'h9e00) : 0;
+`ifdef ISKRA_RESOLVED
+    // Two-state acceleration for resolved, uncontended trainer cycles.
+    assign pins = (source & drive) | (pulls & ~drive);
+`else
     p2_pins resolve(source,drive,pulls,16'b0,pins);
+`endif
 endmodule
