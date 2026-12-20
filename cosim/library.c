@@ -198,29 +198,7 @@ static void reply(void) {
     r.status=2;
     if(cmd==9) emit(p.output,false);
   } else if(daro && p.device==12) {
-    /* Independently drive the circuit pins from table 3 of 015-30.
-     * The circuit has no knowledge of the functional CPU's responses. */
-    r.status=0;
-    if(!cmd) r.status=2;
-    else if(!daro->paper_out) {
-      switch(cmd) {
-      case 1:
-        daro->remaining=daro->reset_polls;
-        r.status=1;
-        break;
-      case 4:
-        r.status=daro->remaining ? 1 : 2;
-        if(daro->remaining) --daro->remaining;
-        break;
-      case 8: case 9: case 10:
-        r.status=1;
-        if(!daro->remaining) {
-          emit(p.output,true);
-          daro->remaining=daro->byte_polls;
-        }
-        break;
-      }
-    }
+    if(daro_cycle(daro,cmd,&r)) emit(p.output,true);
   } else if(printer && p.device==12) {
     bool print=cmd>=8 && cmd<=10;
     r.status=(!cmd || cmd==4 || print) ? 2 : 0;

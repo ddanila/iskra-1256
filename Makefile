@@ -781,7 +781,7 @@ build/functional/firmware-digits: cosim/digit_conversions.c $(CORE)/functional.c
 firmware-digits: trainer functional build/functional/firmware-digits
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
 
-build/keyboard-edges: cosim/keyboard_edges.c cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
+build/keyboard-edges: cosim/keyboard_edges.c cosim/daro.h cosim/p12_trial.h $(CORE)/cassette.h cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
 	mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) $(CORE)/screen.c -o $@
 
@@ -892,7 +892,7 @@ $(TRAINER_RTL)/vectors: cosim/console_vectors.c $(CORE)/keyboard.c $(CORE)/scree
 	mkdir -p $(TRAINER_RTL)
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $^ -o $@
 
-$(TRAINER_RTL)/console.vvp: cosim/console_check.sv cosim/boot_devices.sv rtl/console.sv rtl/bosgi.sv | build/bosgi/masks.hex
+$(TRAINER_RTL)/console.vvp: cosim/console_check.sv cosim/boot_devices.sv rtl/console.sv rtl/peripherals.sv rtl/bosgi.sv | build/bosgi/masks.hex
 	mkdir -p $(TRAINER_RTL)
 	iverilog -g2012 -Wall -s console_check -o $@ $^
 
@@ -923,7 +923,7 @@ build/keyboard.vvp build/startup-integrated.vvp $(TRAINER_RTL)/obj/Vstartup_inte
 RTL_TOOLS = trainer build/keyboard-edges build/keyboard.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj/Vstartup_integrated)
 RTL_ARGS = --jobs $(TRAINER_JOBS) $(if $(filter verilator,$(TRAINER_SIM)),--verilator)
 .PHONY: rtl-coverage rtl-coverage-report rtl-coverage-verify
-rtl-coverage rtl-coverage-verify: functional $(RTL_TOOLS)
+rtl-coverage rtl-coverage-verify: functional workload-catalog $(RTL_TOOLS)
 	$(PYTHON) -m tools.rtl_coverage $(RTL_ARGS) $(if $(findstring verify,$@),--verify)
 rtl-coverage-report: rtl-coverage
 	cat build/rtl-coverage/report.md
@@ -940,3 +940,31 @@ decimal-firmware-replay: functional workload-catalog circuit-library-tools $(RTL
 	$(PYTHON) -m tools.decimal_rtl $(RTL_ARGS)
 decimal-verify: decimal-exhaustive decimal-integrated-diff decimal-firmware-replay
 test: decimal-gates
+
+$(TRAINER_RTL)/media.vvp: cosim/media_check.sv rtl/crb.sv
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s media_check -o $@ $^
+
+.PHONY: printer-rtl cassette-rtl printer-integrated-diff cassette-integrated-diff peripherals-rtl-verify
+printer-integrated-diff cassette-integrated-diff peripherals-rtl-verify: $(RTL_TOOLS) $(TRAINER_RTL)/media.vvp
+	$(PYTHON) -m tools.peripheral_rtl $(firstword $(subst -, ,$(subst peripherals-rtl-verify,verify,$@))) $(RTL_ARGS)
+
+$(TRAINER_RTL)/peripherals.vvp: cosim/peripheral_check.sv cosim/boot_devices.sv rtl/console.sv rtl/peripherals.sv rtl/bosgi.sv | build/bosgi/masks.hex
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s peripheral_check -o $@ $^
+printer-rtl: $(TRAINER_RTL)/peripherals.vvp
+	vvp $< +daro +reset_polls=1 +print_delay=1
+cassette-rtl: $(TRAINER_RTL)/peripherals.vvp
+	vvp $< +p12 +byte_polls=1 +rewind_polls=1
+test peripherals-rtl-verify: printer-rtl cassette-rtl
+
+# Use the just-verified cases as one corpus. Never run two writers for
+# the same transcript concurrently.
+.PHONY: rtl-verify
+rtl-verify: trainer-rtl-verify decimal-exhaustive decimal-firmware-replay peripherals-rtl-verify cassette-hdl keyboard-integrated-diff raw-boot-diff
+	$(PYTHON) -m tools.rtl_coverage $(RTL_ARGS) --verify --integrated
+
+.PHONY: rtl-four-state
+rtl-four-state: trainer build/keyboard-edges build/keyboard.vvp
+	$(PYTHON) -m tools.trainer_rtl four-state
+rtl-verify: $(if $(filter verilator,$(TRAINER_SIM)),rtl-four-state)

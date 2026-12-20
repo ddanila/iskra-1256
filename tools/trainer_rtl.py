@@ -86,7 +86,7 @@ def run(
     )
     if contacts is not None:
         keys = [int(k, 16) for k in contacts]
-    if p7:
+    if p7 and contacts is None:
         keys = [1]
     path = folder / "keys"
     path.write_text("".join(f"{key:02x}\n" for key in keys))
@@ -117,9 +117,11 @@ def run(
     args.append(f"+coverage={folder}/observations")
     if p7:
         args.remove("+trainer")
-        args.append("+contact")
+        args.append("+contact" if contacts is None else "+p7_session")
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env.update(settings or {})
+    if p7 and contacts is not None:
+        env["ISKRA_P7_SESSION"] = "1"
     args.extend(options)
     if guard:
         args.append("+expect_guard")
@@ -147,7 +149,7 @@ def run(
                 str(path),
                 str(int(compact)),
                 str(stage),
-            ][: 3 if p7 else None],
+            ][: 3 if p7 and contacts is None else None],
             env=env,
             stdin=image,
             stdout=subprocess.PIPE,
@@ -159,7 +161,7 @@ def run(
                     stdin=native.stdout,
                     stdout=rtl,
                     stderr=subprocess.STDOUT,
-                    timeout=1800,
+                    timeout=1800 if accelerate else 14400,
                     check=False,
                 )
             finally:
@@ -230,6 +232,8 @@ def run(
         "engine": command[0],
         "args": args,
         "waits": waits,
+        "guard": guard,
+        "settings": settings or {},
         "seconds": round(time.monotonic() - started, 2),
     }
     (folder / "result.json").write_text(json.dumps(info, indent=2) + "\n")
@@ -250,12 +254,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "group",
-        choices=["boot", "key", "matrix", "smoke", "arithmetic", "programs", "verify"],
+        choices=[
+            "four-state",
+            "boot",
+            "key",
+            "matrix",
+            "smoke",
+            "arithmetic",
+            "programs",
+            "verify",
+        ],
     )
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--verilator", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True, parents=True)
+    if args.group == "four-state":
+        _, _, source, total = next(programs())
+        run("add-icarus", source, total)
     for name in ("boot", "key"):
         if args.group in (name, "smoke", "verify"):
             run(name)

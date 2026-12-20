@@ -26,7 +26,7 @@ module startup_integrated #(parameter GUARDED=0);
     wire [6:0] glyph,x,width;
     wire [3:0] y;
     wire [31:0] bells;
-    reg trainer,compact,power_clear=0;
+    reg trainer,scripted,compact,power_clear=0;
     integer keyfile,contacts,stage,delivered=0;
     string keypath;
     wire [23:0] full_events;
@@ -246,7 +246,7 @@ module startup_integrated #(parameter GUARDED=0);
             waiting=0;
             if (ev[23]) retired++;
             if (ev[22] && device==5 && command==9) begin
-                if (!trainer && out_byte!==(displays ? 8'h31 : 8'h3a)) $fatal(1,"CRT %h",out_byte);
+                if (!scripted && out_byte!==(displays ? 8'h31 : 8'h3a)) $fatal(1,"CRT %h",out_byte);
                 displays++;
             end
             if (ev[0] && rgm==8'h28 && armed && !key_request) begin
@@ -262,20 +262,20 @@ module startup_integrated #(parameter GUARDED=0);
             end
             if (waiting) begin
                 $display("Armed at %h after %0d retirements",last_pc,retired);
-                if (!trainer && (last_pc!==(delivered ? 15'h02ba : 15'h183a) || displays!=delivered+1))
+                if (!scripted && (last_pc!==(delivered ? 15'h02ba : 15'h183a) || displays!=delivered+1))
                     $fatal(1,"unexpected wait");
                 snapshot();
                 previous_poll='1; repeats=0;
                 if (stage==2) begin reset_cpu(); stage=1; end
                 else if (delivered<contacts) begin
                     code=1;
-                    if(trainer && $fscanf(keyfile,"%h",code)!=1) $fatal(1,"missing contact");
+                    if(scripted && $fscanf(keyfile,"%h",code)!=1) $fatal(1,"missing contact");
                     if(code[7]) switch_event(109,1);
                     switch_event(code[6:0]+1,1);
                     switch_event(code[6:0]+1,0);
                     if(code[7]) switch_event(109,0);
                     delivered++;
-                    if (!key_ready || armed || (!trainer && !key_request)) $fatal(1,"contact");
+                    if (!key_ready || armed || (!scripted && !key_request)) $fatal(1,"contact");
                 end else done=1;
             end
         end
@@ -288,10 +288,11 @@ module startup_integrated #(parameter GUARDED=0);
             if(!cov) $fatal(1,"coverage path");
         end
         trainer=$test$plusargs("trainer");
+        scripted=trainer || $test$plusargs("p7_session");
         compact=$test$plusargs("compact");
         if(!$value$plusargs("stage=%d",stage)) stage=0;
         if(!$value$plusargs("count=%d",contacts)) contacts=$test$plusargs("contact");
-        if(trainer && contacts>0) begin
+        if(scripted && contacts>0) begin
             if(!$value$plusargs("keys=%s",keypath)) $fatal(1,"contacts");
             keyfile=$fopen(keypath,"r");
         end
@@ -332,7 +333,7 @@ module startup_integrated #(parameter GUARDED=0);
         tick=0;
         do begin
             if(dut.strict_gap) begin history(); $fatal(1,"unsupported opcode %h PC %h",rgm,last_pc); end
-            if (dut.blocked || tick>(trainer ? 300000000 : 400000))
+            if (dut.blocked || tick>(scripted ? 300000000 : 400000))
                 begin history(); $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick); end
             if (latency && dut.pending && !dut.answered) wait_for_ram();
             if (io_delay && io_pending) wait_for_io();
@@ -370,7 +371,7 @@ module startup_integrated #(parameter GUARDED=0);
             if (raw && ev[0] && address=='h2e2) snapshot();
         end while (GUARDED ? !done : raw || !(ev[0] && address=='h2e2));
         if (!GUARDED) snapshot();
-        if (trainer) video();
+        if (scripted) video();
         if (!GUARDED && {sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
         if ((!GUARDED && !cleared) || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");
         if(cov) $fclose(cov);
