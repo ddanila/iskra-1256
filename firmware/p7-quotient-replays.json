@@ -1,0 +1,116 @@
+{
+  "p7-split-manual": {
+    "group": "Quotient and remainder",
+    "title": "123.45=>А17  А17INT=>А18",
+    "lines": [
+      "123.45=>А17",
+      "А17INT=>А18"
+    ],
+    "display": ":123.45=>A17\r\n= 123.45000\r\n:A17INT=>A18\r\n= 123.00000\r\n:"
+  },
+  "p7-split-minus": {
+    "group": "Quotient and remainder",
+    "title": "123.45ЗН=>А17  А17INT=>А18",
+    "lines": [
+      "123.45ЗН=>А17",
+      "А17INT=>А18"
+    ],
+    "display": ":123.45ЗH=>A17\r\n=-123.45000\r\n:A17INT=>A18\r\n=-123.00000\r\n:"
+  },
+  "p7-split-below": {
+    "group": "Quotient and remainder",
+    "title": "0.9ЗНINT=>А18",
+    "lines": [
+      "0.9ЗНINT=>А18"
+    ],
+    "display": ":0.9ЗHINT=>A18\r\n= 0.0000000\r\n:"
+  },
+  "p7-split-half": {
+    "group": "Quotient and remainder",
+    "title": "1.5ЗНINT=>А18",
+    "lines": [
+      "1.5ЗНINT=>А18"
+    ],
+    "display": ":1.5ЗHINT=>A18\r\n=-1.0000000\r\n:"
+  },
+  "p7-split-integer": {
+    "group": "Quotient and remainder",
+    "title": "99.999INT=>А18",
+    "lines": [
+      "99.999INT=>А18"
+    ],
+    "display": ":99.999INT=>A18\r\n= 99.000000\r\n:"
+  },
+  "p7-split-exp": {
+    "group": "Quotient and remainder",
+    "title": "123.45EXP=>А18",
+    "lines": [
+      "123.45EXP=>А18"
+    ],
+    "display": ":123.45EXP=>A18\r\n= 4.1082209E+53\r\n:"
+  },
+  "p7-split-sine": {
+    "group": "Quotient and remainder",
+    "title": "9SIN=>А18",
+    "lines": [
+      "9SIN=>А18"
+    ],
+    "display": ":9SIN=>A18\r\n= 0.4121184\r\n:"
+  },
+  "p7-split-large": {
+    "group": "Quotient and remainder",
+    "title": "(10^16)INT=>А18",
+    "lines": [
+      "(10^16)INT=>А18"
+    ],
+    "display": ":(10^16)INT=>A18\r\n= 1.0000000E+16\r\n:"
+  },
+  "p7-split-end": {
+    "group": "Quotient and remainder",
+    "title": "(10^15)INT=>А18",
+    "lines": [
+      "(10^15)INT=>А18"
+    ],
+    "display": ":(10^15)INT=>A18\r\n= 1.0000000E+15\r\n:"
+  },
+  "p7-split-unit": {
+    "group": "Quotient and remainder",
+    "title": "1INT=>А18",
+    "lines": [
+      "1INT=>А18"
+    ],
+    "display": ":1INT=>A18\r\n= 1.0000000\r\n:"
+  },
+  "p7-split-empty": {
+    "group": "Quotient and remainder",
+    "title": "0INT=>А18",
+    "lines": [
+      "0INT=>А18"
+    ],
+    "display": ":0INT=>A18\r\n= 0.0000000\r\n:"
+  },
+  "p7-split-small": {
+    "group": "Quotient and remainder",
+    "title": "0.9INT=>А18",
+    "lines": [
+      "0.9INT=>А18"
+    ],
+    "display": ":0.9INT=>A18\r\n= 0.0000000\r\n:"
+  },
+  "p7-split-square": {
+    "group": "Quotient and remainder",
+    "title": "(10^17)INT=>А18",
+    "lines": [
+      "(10^17)INT=>А18"
+    ],
+    "display": ":(10^17)INT=>A18\r\n= 1.0000000E+17\r\n:"
+  },
+  "p7-split-angle": {
+    "group": "Quotient and remainder",
+    "title": "9ЗНSIN=>А18",
+    "lines": [
+      "9ЗНSIN=>А18"
+    ],
+    "display": ":9ЗHSIN=>A18\r\n=-0.4121184\r\n:"
+  }
+}

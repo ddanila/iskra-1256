@@ -607,7 +607,7 @@ adjust_cursor_offset:
 
 begin_copy_b3_and_reset_index:
     CALL prepare_second_group_copy ; 0BCC ПВ
-    CALL initialize_long_digits ; 0BCE ПВ
+    CALL prepare_unit_divisor ; 0BCE ПВ
     CALL prepare_second_destination ; 0BD0 ПВ
 
 mask_b3_with_3f:

@@ -11,7 +11,7 @@ from .firmware_evidence import track_calls
 from .firmware_probes import compare_math, contrasts
 from .firmware_trace import IMAGES, OUT, run, tests
 from .trainer_paths import guide_trainer
-from .reading_cases import CONVERSIONS
+from .reading_cases import CONVERSIONS, TRAINER
 
 # Each instruction records pc, successor, event kind, packed state before/after
 # and stack slots before/after. The suffix holds a table read or peripheral
@@ -421,6 +421,18 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prefixes import guide as guide_prefix
 
         guide_prefix(prefix, rows, mark)
+    elif name.startswith("operand-") and name in TRAINER:
+        from .trainer_operands import guide_operands
+
+        guide_operands(name, rows, mark)
+    elif "diagnosticCount" in TRAINER.get(name, {}):
+        from .trainer_fraction import guide_products
+
+        guide_products(name, rows, mark)
+    elif name.startswith("split-"):
+        from .quotient_paths import guide_quotient
+
+        guide_quotient(name, rows, mark, trainer)
     elif trainer:
         guide_trainer(name, rows, visit, mark)
     elif "p7-" + name in p7_printer.EXAMPLES:
@@ -581,7 +593,7 @@ def pack(image, name, session_name, rows, keys, *, prefix=None):
     # per retirement. Do not elide repetitions or shift any event numbers.
     steps = rows
     pool = {}
-    if name.startswith(("p12-", "wait-")):
+    if name.startswith(("p12-", "wait-")) or name == "operand-name":
         steps = [pool.setdefault(tuple(row), len(pool)) for row in rows]
         dictionary = list(pool)
         require(all(dictionary[i] == tuple(row) for i, row in zip(steps, rows, strict=True)), name)

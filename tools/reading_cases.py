@@ -13,6 +13,9 @@ from .trainer_cases import Case, expression
 TRAINER = json.loads(
     (Path(__file__).resolve().parents[1] / "firmware/trainer-replays.json").read_text()
 )
+P7_QUOTIENT = json.loads(
+    (Path(__file__).resolve().parents[1] / "firmware/p7-quotient-replays.json").read_text()
+)
 
 ENTIER = {
     "entier-tail": ("-1.01", "13.0000"),
@@ -99,6 +102,14 @@ def runs(image):
         yield from p7_quotes.runs()
         yield from p7_printer.runs()
         yield from p7_keys.EXAMPLES.values()
+        for name, example in P7_QUOTIENT.items():
+            yield {
+                "id": name,
+                "image": image,
+                "ramKiB": 8,
+                "adc": False,
+                "contacts": b"".join(map(encode, example["lines"])).decode().split(),
+            }
         for name, (label, written, requested) in FIELDS.items():
             lines = [
                 '"TEST"=>СА01',
@@ -123,6 +134,8 @@ def validate(run, output, path):
     name = run["id"]
     if name in p7_keys.EXAMPLES:
         p7_keys.validate(name, output)
+    if name in P7_QUOTIENT and display(output) != P7_QUOTIENT[name]["display"]:
+        raise ValueError(f"{name} quotient display changed")
     if name in p7_printer.EXAMPLES or "paper" in TRAINER.get(name, {}):
         paper = b"" if run.get("printerDisconnected") else (path / "paper").read_bytes()
         if name in p7_printer.EXAMPLES:
@@ -137,7 +150,18 @@ def validate(run, output, path):
         CONVERSIONS[name][1]
     ):
         raise ValueError(f"{name} conversion changed")
-    if name in TRAINER and "cursorOutput" in TRAINER[name]:
+    if name in TRAINER and "consoleSha256" in TRAINER[name]:
+        example = TRAINER[name]
+        if (len(output) != example["consoleBytes"]
+                or hashlib.sha256(output).hexdigest() != example["consoleSha256"]):
+            raise ValueError(f"{name} changed the raw console output")
+    if name in TRAINER and "diagnosticCount" in TRAINER[name]:
+        # Two rows per error. Most of the messages scroll off the CRT.
+        count = TRAINER[name]["diagnosticCount"]
+        end = b"!0004 D-RUN" + b"\r\n\r\n!0115 ERROR  " * count + b"\r\n"
+        if not output.endswith(end) or output.count(b"\x03") != 1:
+            raise ValueError(f"{name} changed the error sequence")
+    elif name in TRAINER and "cursorOutput" in TRAINER[name]:
         # Cursor commands overwrite cells. Keep clears visible in this
         # comparison. The browser separately checks the final screen.
         def command(item):

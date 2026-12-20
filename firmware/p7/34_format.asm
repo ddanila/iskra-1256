@@ -134,7 +134,7 @@ fetch_low_nibble:
     ANDI sign_bit             ; 3482 ∧
     BNW1 signal_negative_tab  ; 3484 УП0
     BANK                      ; 3486 УСП
-    CALL initialize_long_digits ; 3487 ПВ
+    CALL prepare_unit_divisor ; 3487 ПВ
     ADDK 2                    ; 3489 +К
     ST B3                     ; 348A ↑В
     ADDI $25                  ; 348B +С

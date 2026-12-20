@@ -66,7 +66,7 @@ high first, starting at $66 plus twice its number.
    $80 at $00F0, the entry for **P**.
 6. `A:=T` follows the pair at $00E4 through $321C and $2964.
    Pointer seven becomes $00B8. $3E9A reads $01 there. The copy
-   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2086)
+   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2097)
    still requests the result of F. The first pair at $011C is $FF,
    so $32DC reports 0102.
 
@@ -125,7 +125,7 @@ The following sequence explains the second entry to P.
 | 257,656 | The precedence table at $3928 gives zero for the $28 marker. Execution then resumes at the following byte. |
 | 257,716 | $290E stores $3B, the semicolon following the inner END. |
 | 257,778 | The next stacked selector is $05. The table at $3905 returns one. The subtraction at $3958 gives zero with full carry. |
-| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2166). |
+| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2177). |
 | 257,818 | $3A61 starts at $00E6, just beyond T’s four-byte record. |
 | 258,231 | $3A63 copies $00F0 to pointer two. This time P reads the cleared argument and writes zero to A. |
 
@@ -163,7 +163,7 @@ another 0104 and requires another DISPLAY.
 The first 0104 happens inside P. Reading T [unpacks its control
 byte](trainer/28_execution.asm#L1277), leaving $10 in $3D. At $3F99
 the INTEGER destination sees the bit and $3F9B clears it before
-calling П10. [The digit count](trainer/06_arithmetic.asm#L971) at
+calling П10. [The digit count](trainer/06_arithmetic.asm#L1023) at
 $0925 changes from $60 to $5F. Its **low nibble** borrows. $0926
 therefore falls through to $0928 and the diagnostic. $08EE returns,
 the header $03 reaches P’s result, and $3A21 reads it back.
@@ -290,7 +290,7 @@ introduce a new keyword.
    must therefore traverse all 65,536 addresses before the comparison
    succeeds again. This is a property of the 16-bit cursor on the
    4 KiB model. Most of the addresses have no installed RAM.
-5. [Character output](trainer/20_pointers.asm#L829) encounters $DF
+5. [Character output](trainer/20_pointers.asm#L844) encounters $DF
    at $0E1E. [The expansion](trainer/0c_console.asm#L255) uses
    [length two](trainer/0a_tables.asm#L159) and
    [offset $9C](trainer/0a_tables.asm#L232). P and R go to device five.

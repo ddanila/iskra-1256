@@ -606,14 +606,14 @@
       "Division probe only among 9+3, 9-3, 9*3, 9/3 and 9"
     ],
     "1055": [
-      "initialize_long_digits",
+      "prepare_unit_divisor",
       "observed",
-      "Select A0 and fill the group before adjusting A3"
+      "Prepare a divisor of one and increase the result mode by two"
     ],
     "105C": [
-      "decimal_sequence",
+      "split_quotient",
       "observed",
-      "Prefix shared with trainer $0686"
+      "Separate the integer quotient from the remainder as at trainer $0686"
     ],
     "1104": [
       "start_backward_nibble_shift",
@@ -2323,9 +2323,9 @@
       "Scan packed digits from A0. Skip zero bytes in pairs and adjust B2 for a leading zero nibble."
     ],
     "0686": [
-      "decimal_sequence",
+      "split_quotient",
       "observed",
-      "Prefix shared with П7 $105C"
+      "Separate the integer quotient from the remainder as at П7 $105C"
     ],
     "0725": [
       "fill_digit_group",

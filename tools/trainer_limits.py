@@ -71,6 +71,17 @@ LIMITS = (
 def verify_origin(case, retired):
     """Trace the marker to the exact pair(s) present at the guard."""
     rows = circuit.trainer_window(case, retired - 4500, retired)
+    if case.name == "tail-shift":
+        circuit.expect_events(
+            rows,
+            ("R", 0x05E6, 0x05E7), ("w", 15, 10),
+            ("w", 12, 0x15), ("r", 15, 10),
+            # Only the high digit crosses the write bus. The final RAM
+            # snapshot below must also contain the retained low five.
+            ("R", 0x0784, 0x0785), ("w", 12, 0xA0),
+            ("R", 0x03E8, 0x03EA),
+        )
+        return
     if case.name == "buffer-count":
         entry = circuit.trainer_window(case, 162500, 162530)
         circuit.expect_events(entry, ("r", 0x47, 10), ("R", 0x3504, 0x352E))

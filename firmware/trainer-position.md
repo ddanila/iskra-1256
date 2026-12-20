@@ -131,7 +131,7 @@ The corresponding `-long` recordings show the same results in D-RUN.
 A separate control, **place-add**, uses D-RUN with bound 12 and 21
 trailing spaces. It reaches $0188, one page below the usual $0288.
 After $88 the reader reaches $DE at $0071. Digit fourteen selects
-$398A, where the [ADD opcode](trainer/32_expressions.asm#L1952) supplies
+$398A, where the [ADD opcode](trainer/32_expressions.asm#L1963) supplies
 $24. At $3824 the pair store and two pushes lead to index four at
 $3832. The offset $EC selects $35EC. A later reference reaches $0101
 and eventually a dollar at $0077 supplies STOP. Holding the selected
@@ -156,11 +156,11 @@ uses pointer one through $0072…$0073. The next reference at
 $0075…$0076 is the one that separates the two precisions.
 
 To find out why, inspect the **last store** at the address being
-followed. [The allocation loop](trainer/32_expressions.asm#L2363)
+followed. [The allocation loop](trainer/32_expressions.asm#L2374)
 repeats [an unassigned numeric value](trainer/32_expressions.asm#L245).
 Only the leading pair is set to $FF. The other pairs and the header
 can keep earlier values. [The pair copy](trainer/3d_translator.asm#L342)
-writes the digits at $3E55. [The pointed store](trainer/20_pointers.asm#L713)
+writes the digits at $3E55. [The pointed store](trainer/20_pointers.asm#L728)
 writes the header at $223F.
 
 * **place-02** reads the first pair of the slot starting at $0200.

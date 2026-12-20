@@ -7,17 +7,35 @@
 ; DIMENSION · the hundreds digit minus one selects a column in both rows.
 hundreds_low:
     .byte lo(100), lo(200), lo(300) ; 2300 hundreds
-    .byte lo(400), lo(500), lo(600) ; 2303 hundreds
-    .byte lo(700), lo(800), lo(900) ; 2306 hundreds
+    .byte lo(400)             ; 2303 hundreds
+
+; These instructions also complete the low row and supply all nine
+; high bytes. The column at index n−1 must still give 100 × n. The
+; arithmetic checks in tools/operand-algorithms.mjs enforce this.
+; Entry · CALL from $3935 in operand-name, bank one, page and ACC zero.
+;   Wrap A4 to $FF and read the changed reference at that offset.
+;   The two calls into the spelling routine each emit a full address
+;   space. The final CALL re-enters the translator before a return.
+read_changed_reference:
+    ST A4                     ; 2304 ↑А · lo(500)
+    SUBK.ST 1                 ; 2305 −К↑ · lo(600)
+    ADD [A4]                  ; 2306 +(А) · lo(700)
+    XORI $84                  ; 2307 ДС · lo(800), lo(900)
+
+; Entry · With $E0 XOR $84 = $64, the initial ADD at $2000 adds
+;   the cursor low byte $EA. Only the subsequent +1 sets the carry
+;   tested there. The low byte becomes $4F and the page stays zero.
 hundreds_high:
-    .byte hi(100), hi(200), hi(300) ; 2309 hundreds
-    .byte hi(400), hi(500), hi(600) ; 230C hundreds
-    .byte hi(700), hi(800), hi(900) ; 230F hundreds
+    CALL advance_pointer_two ; 2309 ПВ · hi(100), hi(200)
+    CALL use_b4_as_spelling_page ; 230B ПВ · hi(300), hi(400)
+    CALL save_spelling_page   ; 230D ПВ · hi(500), hi(600)
+    CALL compare_workspace_page ; 230F ПВ · hi(700), hi(800)
+    CALL bias_last_pointer_read ; 2311 ПВ · hi(900), ADD B2
 
 ; DIMENSION X(n) · B2 = digit count − 1. The first digits are packed at $07:$06.
 ; Return an unsigned binary size at $7E:$7F. Four digits take the error path.
-decode_dimension:
-    ADD bound_exponent        ; 2312 +В
+.overlap $2312
+    ADD B2                    ; 2312 +В · decode_dimension, bound_exponent
     SUBK 3                    ; 2313 −К
     BW2 reject_long_dimension ; 2314 УП2
     ST [dimension_high]       ; 2316 ↑Я
@@ -129,9 +147,16 @@ select_workspace_mode:
 advance_workspace_cursor:
     CALL advance_pointer_one  ; 237F ПВ
 
-; observed · Read the inline page $25 dispatch table
+; Contract · When pointer_flag is one, poll before fetching. Otherwise
+;   fetch the next grammar byte immediately. The alternate entry below
+;   bypasses this read entirely.
 dispatch_workspace_operation:
     ADD [pointer_flag]        ; 2381 +Я
+; Entry · In operand-name, $5E is ADDK.ST 3. The last read at $220C
+;   was A0. Add three to ACC ($8D) and store $90 there. ACC clears
+;   so the following subtraction borrows and skips the poll.
+.overlap $2382
+    ADDK.ST 3                 ; 2382 +К↑ · bias_last_pointer_read
     SUBK 1                    ; 2383 −К
     BNW1 fetch_workspace_byte ; 2384 УП0
     CALL poll_keyboard_across_banks ; 2386 ПВ

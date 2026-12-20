@@ -327,9 +327,32 @@ def check_promotions(image, m):
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
     if image == "trainer":
-        for pc, slot, dest in [(0x3816, 0x3816, 0x3830), (0x397A, 0x398A, 0x3824)]:
-            if m.roles[slot] != 5 or pc not in m.readers[slot] or dest not in m.edges[pc]:
-                raise ValueError(f"lost opcode used as an offset at {slot:04X}")
+        for pc, slot, role, dest in [
+            (0x3816, 0x3816, 5, 0x3830),
+            (0x397A, 0x398A, 5, 0x3824),
+            (0x07D8, 0x07E6, 6, 0x0702),
+            (0x07D8, 0x07E8, 5, 0x0730),
+            (0x3504, 0x3511, 6, 0x351A),
+            (0x3504, 0x3513, 6, 0x354E),
+            (0x399D, 0x39A7, 4, 0x3935),
+            (0x399D, 0x39A8, 4, 0x3951),
+            (0x399D, 0x39AA, 4, 0x395B),
+            (0x399D, 0x39AE, 4, 0x395B),
+        ]:
+            if m.roles[slot] != role or pc not in m.readers[slot] or dest not in m.edges[pc]:
+                raise ValueError(f"lost shared dispatch offset at {slot:04X}")
+        for pc in (0x2101, 0x2312, 0x2382, 0x3951):
+            if m.roles[pc] != 3:
+                raise ValueError(f"lost execution inside an operand at {pc:04X}")
+        for slot, role in [(0x3980, 4), (0x3999, 5), (0x39B0, 4), (0x39FA, 5), (0x39FC, 6)]:
+            if m.roles[slot] != role or 0x3957 not in m.readers[slot]:
+                raise ValueError(f"lost out-of-range priority at {slot:04X}")
+        # Keep the original table roles as well as each alternate instruction.
+        if (m.roles[0x3935:0x3937] != bytes([5, 6])
+                or m.roles[0x2304:0x2312] != bytes([5, 5, 5, 5, 6] + [5, 6] * 4 + [5])
+                or m.edges[0x3935] != {0x2304} or m.edges[0x2311] != {0x2382}
+                or not {0x230D, 0x230F} <= m.edges[0x2126]):
+            raise ValueError("lost traversal of the priorities and DIMENSION columns")
         expected = {base + code for base in (0xE00, 0xE80) for code in range(107)}
         actual = {slot for slot, sites in m.readers.items() if 0xE6C in sites}
         if actual != expected:
@@ -414,6 +437,8 @@ def record_path(run):
         meta["example"] = p7_printer.EXAMPLES[run["id"]]
     if run["id"] in p7_keys.EXAMPLES:
         meta["example"] = p7_keys.example(run["id"])
+    if run["id"] in reading_cases.P7_QUOTIENT:
+        meta["example"] = reading_cases.P7_QUOTIENT[run["id"]]
     return dict(meta, auditSteps=len(rows))
 
 

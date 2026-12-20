@@ -44,7 +44,7 @@ q ≥ 12. In **wide-160**, a [wide F field](trainer-format.md#why-f-can-print-an
 sends 96 through $1476. $00B3 saves $C0. Both corrections apply,
 so the first addition uses −24 − 6 − 6 = −36. $00CA saves $9C and
 then $96. **wide-161** sends 95. Its quotient is eleven and $00BD
-skips the first correction. Compare [П7 $1331](p7/10_decimal.asm#L899).
+skips the first correction. Compare [П7 $1331](p7/10_decimal.asm#L943).
 
 Bit seven adds $80 twice and disappears in the byte store. For every
 input, A2.high on return is the quotient of x by ten and A2.low the

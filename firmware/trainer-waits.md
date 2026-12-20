@@ -95,7 +95,7 @@ unchanged. This is a modeled media error. No RAM, stack, PC or ROM
 was patched. The same experiment on an intact block is
 **p12-wait-valid-cold**.
 
-1. Before TAPE, $25A3 calls [the wrapper](trainer/20_pointers.asm#L805)
+1. Before TAPE, $25A3 calls [the wrapper](trainer/20_pointers.asm#L820)
    in П9. Slot one holds $25A4. The wrapper selects П10. At step 735
    $2294 saves $2295 in slot two and calls $0F10.
 2. At $10F5 the state is zero so TAPE is allowed. During an ordinary
@@ -108,7 +108,7 @@ was patched. The same experiment on an intact block is
    reports 0145. No rollback occurs.
 4. $150C dispatches to POLL. Press `1`. Both keyboard tables see
    state three. At step 4,091,314 $15F9 pops the word in slot two
-   and reaches $2296. [That RET](trainer/20_pointers.asm#L813) pops
+   and reaches $2296. [That RET](trainer/20_pointers.asm#L828) pops
    slot one and reaches $25A5. The digit becomes the first source byte.
 
 Compare the same medium and last contact with a different caller
@@ -129,7 +129,7 @@ both returns pending. The bit change and the kind of input both matter.
 Whether an intact source alone can produce this path remains open.
 
 In **p12-wait-bound**, the restored cursor lands on the argument of
-[$1686](trainer/16_startup.asm#L164). Read $00 as a descriptor and
+[$1686](trainer/16_startup.asm#L169). Read $00 as a descriptor and
 the next option $3F becomes its offset. The grammar call saves the
 position on $1688 and installs $003F in pointer one. The TABLE at
 $16C6 consequently reads [$38 just before boot_entry](trainer/16_startup.asm#L70).
@@ -148,9 +148,9 @@ and fails. Two DELETEs in **wait-two** leave enough room for the
 same key.
 
 **wait-bump** presses RECALL instead. The editor restores the start
-of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L764)
+of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L789)
 starts by copying $0E00 to $0E01, then moves backwards through
-$0DE8. [The capacity test](trainer/23_workspace.asm#L791) takes place
+$0DE8. [The capacity test](trainer/23_workspace.asm#L816) takes place
 **after** that copy and after the increment. The error leaves the
 shifted suffix in RAM and the new end at $0E01.
 

@@ -1842,7 +1842,12 @@ swap_for_next_operand:
     .byte $01, $01            ; 3930 lookup
     .byte $01                 ; 3932 lookup via $394D,$3957
     .byte $01, $00            ; 3933 lookup
-    .byte $03, $04, $05, $06, $07, $01, $01 ; 3935 lookup via $394D,$3957
+; Entry · Stacking $80 in operand-name selects priority $6C at
+;   $3980 and class eight. $39A7 redirects execution here, with
+;   bank one and ACC zero. The two priorities form a CALL.
+call_through_priorities:
+    CALL read_changed_reference ; 3935 ПВ · priorities 3, 4 via $394D,$3957
+    .byte $05, $06, $07, $01, $01 ; 3937 priorities
     .byte $08, $02, $08       ; 393C lookup
     .byte $00                 ; 393F lookup · $DF → incoming priority zero at $394D
 
@@ -1884,6 +1889,12 @@ compare_operator_precedence:
 .reg stacked_operator, A5
 .reg incoming_priority, A6
     CALL pop_stack_byte       ; 3950 ПВ
+; Entry · A stacked $99 selects the low address byte of this CALL.
+;   Negate A2.low in an empty ACC and reuse the result as an operator
+;   without another pop. The preceding copy leaves A2 = $04 or $E6
+;   so TABLE below reads $39FC or $39FA. Both select class fifteen.
+.overlap $3951
+    SUB.L A2                  ; 3951 −МА · negate_copy_offset
     ST stacked_operator       ; 3952 ↑А
     ADD [token_priority]      ; 3953 +Я
     ST incoming_priority      ; 3955 ↑А
@@ -1982,8 +1993,8 @@ decode_low_operator_digit:
     ADD.L A5                  ; 39A3 +МА
     DISPATCH $3A              ; 39A4 ПК
     .byte lo(restore_stacked_mode) ; 39A6 dispatch offset from $39A4
-    .byte lo(restore_expression_flag_a) ; 39A7 dispatch offset
-    .byte lo(load_scalar_unless_target) ; 39A8 dispatch offset
+    .byte lo(restore_expression_flag_a) ; 39A7 or $3935 via $399D
+    .byte lo(load_scalar_unless_target) ; 39A8 or $3951 via $399D
     .byte lo(add_2_via_ladder) ; 39A9 dispatch offset
     .byte lo(enter_declared_body) ; 39AA dispatch offset from $39A4
     .byte lo(enter_declared_body) ; 39AB dispatch offset from $39A4

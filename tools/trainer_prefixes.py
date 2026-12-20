@@ -14,7 +14,7 @@ from . import circuit_library as circuit
 from .console import display
 from .reading_cases import TRAINER
 from .trainer_cases import Case
-from . import trainer_position_paths
+from . import trainer_fraction, trainer_position_paths
 
 
 @dataclass(frozen=True)
@@ -156,6 +156,7 @@ def examples():
         475,
     )
     yield from trainer_position_paths.examples()
+    yield from trainer_fraction.examples()
 
 
 def class_one_case():
@@ -208,8 +209,17 @@ def check_window(prefix, rows):
         check_loop(bus, prefix.step, via_name=prefix.case.name == "scan-page")
     elif prefix.case.name == "revisit-with-x":
         circuit.check_unmapped_pair(bus, 0x1001)
-    if prefix.guard:
+    if prefix.guard == trainer_fraction.DECIMAL_GUARD:
+        from .trainer_limits import check
+
+        check(
+            prefix.case.name, prefix.case.source, prefix.end, prefix.guard[0],
+            8, "07578180a5000000", prefix.guard[1], keys=prefix.case.keys,
+        )
+    elif prefix.guard:
         trainer_position_paths.check_end(prefix)
+    if prefix.case.name in trainer_fraction.PERIODS:
+        trainer_fraction.verify_period(prefix.case.name, rows)
     n = prefix.step - 1200
     for event in bus:
         if event[0] != b"R":
@@ -249,11 +259,19 @@ def check_window(prefix, rows):
 def read_trace(trace, retired, contacts):
     """Check that the recording starts at power on and covers every contact."""
     rows, keys = [], []
-    with trace.open() as stream:
+    # A full address-space walk repeats the very same bus transactions
+    # millions of times. Parse an identical line once, retaining its
+    # position each time. Rows are read-only after capture.
+    pool = {} if retired > 1_000_000 else None
+    with trace.open("rb") as stream:
         for line in stream:
-            if line.startswith("K "):
-                key = line[2:].strip()
+            if line.startswith(b"K "):
+                key = line[2:].strip().decode("ascii")
                 keys.append([len(rows), key if key == "reset" else int(key)])
+            elif pool is not None:
+                if line not in pool:
+                    pool[line] = list(map(int, line.split()))
+                rows.append(pool[line])
             else:
                 rows.append(list(map(int, line.split())))
     actual = [k if k == "reset" else f"{k:02x}" for _, k in keys]
@@ -296,6 +314,8 @@ def record(prefix):
 
 
 def guide(prefix, rows, mark):
+    if prefix.case.name.startswith("tail-"):
+        return trainer_fraction.guide_prefix(prefix, rows, mark)
     if prefix.case.name.startswith("place-"):
         return trainer_position_paths.guide_prefix(prefix, rows, mark)
     i = prefix.step - 1
@@ -420,6 +440,10 @@ def pack_prefix(prefix):
         meta["prefix"]["table"] = prefix.table
     if prefix.guard:
         meta["prefix"]["guard"], meta["prefix"]["opcode"] = prefix.guard
+        if prefix.guard == trainer_fraction.DECIMAL_GUARD:
+            meta["prefix"]["reason"] = "P3_D12_D13_inputs"
+    if case.name in trainer_fraction.PERIODS:
+        meta["prefix"]["repeatStep"], meta["prefix"]["period"] = trainer_fraction.PERIODS[case.name]
     meta["example"] = {
         "group": "Bounded circuit recordings",
         "title": prefix.title,

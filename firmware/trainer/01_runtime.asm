@@ -9,7 +9,7 @@
 ; Contract · S108 resets AP and the call stack. With X1:30 high, ACC and bank zero, use the offset at $0102 to enter $0F00. RAM and the P2 page survive the switch pulse. Power takes $0000 instead.
 reset_line:
     DISPATCH $0F              ; 0100 ПК · reset-rerun
-    .byte lo(resume_after_reset) ; 0102 dispatch offset from $0100
+    .byte lo(resume_after_reset) ; 0102 reset offset and $00 selector pair in tail-zero
 ; Two selectors per byte. B5 = 0 begins here. Compare П7 $3900, with a different middle segment.
 math_selectors:
 ; SQRT starts here for 2 and 9. The next 61 selector reads follow the same slots as П7.
@@ -59,7 +59,9 @@ report_tape_offline:
 
 ; observed · Index by B5 plus three and dispatch to page nine
 ; B5 is relative to $0103. A2 receives the packed byte. $0930 chooses a nibble.
-; Contract · Read the packed selector at $0103 plus B5 into A2 and dispatch on page $09.
+; Contract · With ACC zero read ROM[$0100 + byte(B5 + 3)] into A2.
+;   Dispatch to $0930 to select a digit. In tail-zero B5 = $FF
+;   wraps to the reset offset at $0102 and stays there.
 dispatch_decimal_lookup:
 .scope
 .reg selector_offset, B5
@@ -152,7 +154,7 @@ dispatch_arithmetic_digit:
     .byte lo(exchange_and_multiply) ; 0237 dispatch offset
     .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
-    .byte lo(route_decimal_sequence) ; 023A dispatch offset
+    .byte lo(route_integer_quotient) ; 023A dispatch offset
     .byte lo(extract_and_check_sign) ; 023B dispatch offset
     .byte lo(initialize_decimal_pair) ; 023C dispatch offset
     .byte lo(dispatch_aligned_digits) ; 023D dispatch offset
@@ -227,7 +229,11 @@ clear_selector_high:
     ST.H A4                   ; 027D ↑СА
     JMP select_decimal_mode   ; 027E БП
 
-runtime_set_bits_7e:
+; Contract · With ACC zero compute $7E − B2 − B2. W2 belongs
+;   to the second subtraction. Without a borrow select operation seven.
+;   On borrow set A6 to $80 and select ten. Both paths set A3.low
+;   to two before the lookup at $028F.
+select_scale_operation:
     ORI $7E                   ; 0280 ∨
     SUB B2                    ; 0282 −В
     SUB B2                    ; 0283 −В
@@ -625,9 +631,12 @@ clear_before_normalization:
     DISPATCH $06              ; 03F7 ПК
     .byte lo(normalize_decimal_digits) ; 03F9 dispatch offset
 
-route_decimal_sequence:
+; Contract · Selector six from $0232 enters with ACC zero. Read
+;   $03FC and enter $0686 in bank zero. A3.low is zero in EXP,
+;   SIN and the parity test during exponentiation. Compare П7 $15BE.
+route_integer_quotient:
     DISPATCH $06              ; 03FA ПК
-    .byte lo(decimal_sequence) ; 03FC dispatch offset
+    .byte lo(split_quotient) ; 03FC dispatch offset
 
 ; Observed from $0232. See a-expr-5.
 route_decimal_result:
@@ -670,7 +679,7 @@ move_exponent_to_be:
     SUB [A0]                  ; 0429 −(А)
     BW2 route_sign_marker     ; 042A УП2
     DISPATCH $02              ; 042C ПК
-    .byte lo(runtime_set_bits_7e) ; 042E dispatch offset
+    .byte lo(select_scale_operation) ; 042E dispatch offset
     .byte $38                 ; 042F unclassified
 
 ; Observed from $02E4. See a-error-3.
@@ -926,7 +935,11 @@ retreat_copy_destination:
     ADD A0                    ; 0592 +А
     SUBK.ST 1                 ; 0593 −К↑
 
-; Contract · ACC zero. Copy [A1] to [A0], decrement A1 and stop when A0 and B1 agree modulo eight. Otherwise retreat A0 as well. Doubling A0 tests bit 3 via W1.
+; Contract · ACC zero. Copy [A1] to [A0], decrement A1 and
+;   stop when A0 and B1 agree modulo eight. Otherwise retreat A0 too.
+;   From $025E the first destination is $0F. The last is 8 + (B1 & 7).
+;   Doubling it sets W1, so $05A0 takes $05AA. $05A2 has a separate
+;   entry from the translator.
 copy_group_backwards:
 .scope
 .reg pair_source, A1
@@ -954,7 +967,7 @@ fill_from_group_boundary:
     CALL fill_digit_group     ; 05A4 ПВ
     DISPATCH $3F              ; 05A6 ПК
     .byte lo(compare_b4_with_06) ; 05A8 dispatch offset
-    .byte $38                 ; 05A9 unclassified
+    .byte $38                 ; 05A9 column via $05E6 in tail-columns
 
 route_digit_fetch:
     DISPATCH $08              ; 05AA ПК
@@ -965,7 +978,7 @@ test_counter_parity:
     ANDI $01                  ; 05AF ∧
     BNW1 route_counter_step   ; 05B1 УП0
     JMP .advance_group_count  ; 05B3 БП
-    .byte $26, $3B            ; 05B5 unclassified
+    .byte $26, $3B            ; 05B5 columns via $05E6 in tail-columns
 
 .advance_group_count:
     ADD B1                    ; 05B7 +В
@@ -1006,6 +1019,11 @@ test_counter_parity:
 .reg column_index, A1
 .reg row_stride, A2
 .reg stop_bias, B4
+; Contract · With ACC zero copy ROM[$0500 + A1] to PAGE:A0.
+;   A carry in the low digits of A0 + B4 retreats A0, adds stride A2
+;   to A1 modulo 256 and repeats. Otherwise build B3 at $05EC. No
+;   table length is checked. In tail-columns this reads instructions
+;   from $0592 through $05CC. Compare П7 $3DBA.
 copy_math_table_byte:
     ADD column_index          ; 05E5 +А
     TABLE                     ; 05E6 ТАБ

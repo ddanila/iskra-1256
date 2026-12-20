@@ -333,7 +333,7 @@ test_a5_low:
     ADD.L A5                  ; 1B43 +МА
     SUBK 4                    ; 1B44 −К
     DISPATCH $15              ; 1B45 ПК
-    .byte lo(initialize_long_result) ; 1B47 dispatch offset
+    .byte lo(dispatch_integer_part) ; 1B47 dispatch offset
     .byte lo(adjust_b2_before_math) ; 1B48 dispatch offset
 
 .route_digit_mode:
@@ -546,6 +546,10 @@ combine_operand_signs:
     ADD B3                    ; 1C05 +В
     ANDI sign_bit             ; 1C06 ∧
 
+; Contract · With ACC zero take the numerator sign in B4. With the
+;   second sign already in ACC take their exclusive OR. In both B2 and
+;   B3 discard bit 7 and extend scale bit 6 through it. Return ACC zero
+;   on the same page. W1 and W2 reflect the final addition to B3. See trainer $00DD.
 extract_sign_and_extend:
     ADD B2                    ; 1C08 +В
     ANDI sign_bit             ; 1C09 ∧

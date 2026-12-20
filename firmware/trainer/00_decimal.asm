@@ -161,7 +161,7 @@ decimal_dispatch_decimal_lookup:
     .byte lo(select_math_column) ; 00A5 dispatch offset
     .byte lo(select_exponent_path) ; 00A6 dispatch offset
     .byte lo(test_a7_before_copy) ; 00A7 dispatch offset
-    .byte lo(runtime_set_bits_7e) ; 00A8 dispatch offset
+    .byte lo(select_scale_operation) ; 00A8 dispatch offset
     .byte lo(increment_mode_and_clear)   ; 00A9 dispatch offset
     .byte lo(increment_mode_and_clear)   ; 00AA dispatch offset
 
@@ -244,6 +244,10 @@ mask_b3_with_80:
     ADD B3                    ; 00DA +В
     ANDI sign_bit             ; 00DB ∧
 
+; Contract · With ACC zero take the numerator sign in B4. With the
+;   second sign already in ACC take their exclusive OR. In both B2 and
+;   B3 discard bit 7 and extend scale bit 6 through it. Return ACC zero
+;   on the same page. W1 and W2 reflect the final addition to B3. See П7 $1C08.
 split_sign_and_mode:
     ADD B2                    ; 00DD +В
     ANDI sign_bit             ; 00DE ∧

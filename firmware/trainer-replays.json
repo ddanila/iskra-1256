@@ -7778,5 +7778,480 @@
     "output": [
       "!0017 STOP"
     ]
+  },
+  "split-high-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(123.45)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(123.45);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=410822E+48",
+      "!0017 STOP"
+    ]
+  },
+  "split-high-f": {
+    "group": "Quotient and remainder",
+    "title": "EXP(123.45)",
+    "source": "PROGRAM\nA=EXP(123.45)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.410822E+54",
+      "!0017 STOP"
+    ]
+  },
+  "split-high-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · EXP(123.45)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(123.45);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=410822093110E+42",
+      "!0017 STOP"
+    ]
+  },
+  "split-negative-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(-123.45)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(-123.45);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.243414E-53",
+      "!0017 STOP"
+    ]
+  },
+  "split-unit-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(1.)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(1.);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.71828",
+      "!0017 STOP"
+    ]
+  },
+  "split-sine-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(9.)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(9.);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.412119",
+      "!0017 STOP"
+    ]
+  },
+  "split-sine-f": {
+    "group": "Quotient and remainder",
+    "title": "SIN(9.)",
+    "source": "PROGRAM\nA=SIN(9.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.412119E+00",
+      "!0017 STOP"
+    ]
+  },
+  "split-sine-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · SIN(9.)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(9.);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=0.412118485242",
+      "!0017 STOP"
+    ]
+  },
+  "split-angle-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(-9.)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(-9.);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.412119",
+      "!0017 STOP"
+    ]
+  },
+  "split-angle-f": {
+    "group": "Quotient and remainder",
+    "title": "SIN(-9.)",
+    "source": "PROGRAM\nA=SIN(-9.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      " -0.412119E+00",
+      "!0017 STOP"
+    ]
+  },
+  "split-half-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(1.570796)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(1.570796);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "split-near-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(1.570797)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(1.570797);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "split-near-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · SIN(1.570797)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(1.570797);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "split-zero-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(0.0)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(0.0);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-long-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(12345.6)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(12345.6);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.757274",
+      "!0017 STOP"
+    ]
+  },
+  "split-long-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · SIN(12345.6)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(12345.6);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=-0.757273746371",
+      "!0017 STOP"
+    ]
+  },
+  "split-beyond-a": {
+    "group": "Quotient and remainder",
+    "title": "SIN(1.0E17)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(1.0E17);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-beyond-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · SIN(1.0E17)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(1.0E17);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-whole-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(23.02585)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(23.02585);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=999949E+04",
+      "!0017 STOP"
+    ]
+  },
+  "split-whole-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · EXP(23.02585)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(23.02585);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=9999990700.59",
+      "!0017 STOP"
+    ]
+  },
+  "split-below-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(2.30258)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(2.30258);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=9.99995",
+      "!0017 STOP"
+    ]
+  },
+  "split-below-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · EXP(2.30258)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(2.30258);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=9.99994907018",
+      "!0017 STOP"
+    ]
+  },
+  "split-above-a": {
+    "group": "Quotient and remainder",
+    "title": "EXP(2.30259)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(2.30259);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=10.0000",
+      "!0017 STOP"
+    ]
+  },
+  "split-above-d": {
+    "group": "Quotient and remainder",
+    "title": "D-RUN · EXP(2.30259)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(2.30259);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=10.0000490702",
+      "!0017 STOP"
+    ]
+  },
+  "split-power-a": {
+    "group": "Quotient and remainder",
+    "title": "(-3.0)**(11)",
+    "source": "BEGIN\nREAL A;\nA:=(-3.0)**(11);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-177147.",
+      "!0017 STOP"
+    ]
+  },
+  "split-power-f": {
+    "group": "Quotient and remainder",
+    "title": "(-3.0)**(11)",
+    "source": "PROGRAM\nA=(-3.0)**(11)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      " -0.177147E+06",
+      "!0017 STOP"
+    ]
+  },
+  "split-even-a": {
+    "group": "Quotient and remainder",
+    "title": "(-3.0)**(12)",
+    "source": "BEGIN\nREAL A;\nA:=(-3.0)**(12);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=531440.",
+      "!0017 STOP"
+    ]
+  },
+  "split-even-f": {
+    "group": "Quotient and remainder",
+    "title": "(-3.0)**(12)",
+    "source": "PROGRAM\nA=(-3.0)**(12)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.531440E+06",
+      "!0017 STOP"
+    ]
+  },
+  "split-short-a": {
+    "group": "Integer assignment",
+    "title": "I ← 0.5",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=0.5;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-tiny-a": {
+    "group": "Integer assignment",
+    "title": "I ← 1.0E-2",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=1.0E-2;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-tiny-f": {
+    "group": "Integer assignment",
+    "title": "I ← 1.0E-2",
+    "source": "PROGRAM\nI=1.0E-2\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-small-a": {
+    "group": "Integer assignment",
+    "title": "I ← -0.5",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=-0.5;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-small-f": {
+    "group": "Integer assignment",
+    "title": "I ← -0.5",
+    "source": "PROGRAM\nI=-0.5\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "           0.0",
+      "!0017 STOP"
+    ]
+  },
+  "split-decimal-a": {
+    "group": "Integer assignment",
+    "title": "I ← -123.45",
+    "source": "BEGIN\nINTEGER I;REAL A;\nI:=-123.45;A:=I;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-123.450",
+      "!0017 STOP"
+    ]
+  },
+  "split-decimal-f": {
+    "group": "Integer assignment",
+    "title": "I ← -123.45",
+    "source": "PROGRAM\nI=-123.45\nA=I\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      " -0.123000E+03",
+      "!0017 STOP"
+    ]
+  },
+  "fraction-million": {
+    "group": "ENTIER in D-RUN",
+    "title": "ENTIER(-1000000.01)",
+    "source": "BEGIN\nREAL A;\nA:=ENTIER(-1000000.01);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "diagnosticCount": 31,
+    "output": [
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      ""
+    ]
+  },
+  "fraction-seven": {
+    "group": "ENTIER in D-RUN",
+    "title": "ENTIER(-1234567.01)",
+    "source": "BEGIN\nREAL A;\nA:=ENTIER(-1234567.01);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "diagnosticCount": 32,
+    "output": [
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      ""
+    ]
+  },
+  "fraction-hundred-million": {
+    "group": "ENTIER in D-RUN",
+    "title": "ENTIER(-100000000.01)",
+    "source": "BEGIN\nREAL A;\nA:=ENTIER(-100000000.01);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "diagnosticCount": 32,
+    "output": [
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      ""
+    ]
+  },
+  "fraction-nine": {
+    "group": "ENTIER in D-RUN",
+    "title": "ENTIER(-123456789.01)",
+    "source": "BEGIN\nREAL A;\nA:=ENTIER(-123456789.01);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "diagnosticCount": 32,
+    "output": [
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      "",
+      "!0115 ERROR",
+      ""
+    ]
+  },
+  "operand-pair": {
+    "group": "A number over the execution cursor",
+    "title": "-12345.082",
+    "source": "BEGIN\nREAL A,X; \nX:=1+2;A:=ENTIER(-12345.082);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "operand-direct": {
+    "group": "A number over the execution cursor",
+    "title": "-12345.085",
+    "source": "BEGIN\nREAL A,X; \nX:=1+2;A:=ENTIER(-12345.085);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "operand-link": {
+    "group": "A number over the execution cursor",
+    "title": "-12345.081",
+    "source": "BEGIN\nREAL A,X; \nX:=1+2;A:=ENTIER(-12345.081);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "!0013 TOO BIG",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "operand-label": {
+    "group": "A number over the execution cursor",
+    "title": "-12345.082 · with a label",
+    "source": "BEGIN\nREAL A,X;                       \nX:=1+2;L:A:=ENTIER(-12345.082);X:=A;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=-12345.0820000",
+      "!0017 STOP"
+    ]
+  },
+  "operand-name": {
+    "group": "A number over the execution cursor",
+    "title": "-12345.081 · two long name scans",
+    "source": "BEGIN\nREAL A,X; \nX:=1+3;A:=ENTIER(-12345.081);\nA:=1\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "consoleBytes": 133801,
+    "consoleSha256": "0c10406dffaa0fc8d1da86f71ca542a35a02e78093e6289b00d39a30874f2710",
+    "output": [
+      "!0014 RECALL",
+      "",
+      "!0003 RUN"
+    ]
   }
 }

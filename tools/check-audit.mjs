@@ -6,20 +6,23 @@ import { readFileSync } from "node:fs";
 const runs = JSON.parse(readFileSync("firmware/audit-runs.json", "utf8"));
 const readings = JSON.parse(readFileSync("firmware/trainer-replays.json", "utf8"));
 const printing = JSON.parse(readFileSync("firmware/p7-printer-replays.json", "utf8"));
+const quotients = JSON.parse(readFileSync("firmware/p7-quotient-replays.json", "utf8"));
 const p7Ids = new Set(runs.p7.map(r => r.id));
 for (const name of Object.keys(printing)) assert.ok(p7Ids.has(name), name);
+for (const name of Object.keys(quotients)) assert.ok(p7Ids.has(name), name);
 const trainerIds = new Set(runs.trainer.map(r => r.id));
 for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
 const { p12Blocks, p12Ends } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
 const recorded = new Map();
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
 const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
-function visibleLines(cpu) {
+function visibleRows(cpu) {
   const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
   return Array.from({length: cpu.height()}, (_, y) =>
     Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
-  ).filter(Boolean);
+  );
 }
+function visibleLines(cpu) { return visibleRows(cpu).filter(Boolean); }
 function fieldLines(output) {
   // The transcript uses ASCII for the currency sign and Cyrillic hard sign.
   return output.flatMap(line => line.split("\n"))
@@ -91,6 +94,10 @@ for (const [image, sessions] of Object.entries(runs)) {
       "floor-limit": ["!0130 ERROR"],
     };
     const printer = image === "p7" && printing[run.id];
+    if (image === "p7" && quotients[run.id]) {
+      const expected = fieldLines(quotients[run.id].display.split("\r\n"));
+      assert.deepEqual(visibleLines(cpu), expected, run.id);
+    }
     if (run.p12) {
       const saved = p12Blocks[run.id];
       const fault = p12Ends[run.id];
@@ -122,6 +129,8 @@ for (const [image, sessions] of Object.entries(runs)) {
       if (printer) {
         const expected = printer.display.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
         assert.deepEqual(lines, expected, run.id);
+      } else if (example?.diagnosticCount) {
+        assert.deepEqual(visibleRows(cpu), example.output, run.id);
       } else if (example) {
         const expected = fieldLines(example.output);
         // After the second DISPLAY, require the entire old field to be gone.

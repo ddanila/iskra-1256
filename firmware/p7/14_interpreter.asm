@@ -437,13 +437,19 @@ swap_decimal_result:
     JMP dispatch_arithmetic_result ; 15BC БП
 
 ; Dispatch $3B96 index $06
-evaluate_decimal_sequence:
-    CALL decimal_sequence     ; 15BE ПВ
+; Contract · Selector six at $3B96 splits the scaled argument. With
+;   A3.low zero the quotient goes to BB:B7 and the normalized remainder
+;   returns in the first group. Continue at $15C0. Compare trainer $03FA.
+dispatch_integer_quotient:
+    CALL split_quotient     ; 15BE ПВ
     JMP dispatch_arithmetic_result ; 15C0 БП
 
 ; Dispatch $1B45 index $00
-initialize_long_result:
-    CALL initialize_long_digits ; 15C2 ПВ
+; Contract · INT reaches this entry from $1B45. Divide the first group
+;   by one through $1055. The adjusted A3 selects the integer part in
+;   B2 and $00…07. Continue with the arithmetic result at $15C4.
+dispatch_integer_part:
+    CALL prepare_unit_divisor ; 15C2 ПВ
     JMP dispatch_arithmetic_result ; 15C4 БП
 
 ; observed · Read the current program byte and reload BE during exponentiation

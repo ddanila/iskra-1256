@@ -323,6 +323,6 @@ predict matches from RAM before the backwards search, verify the masks,
 and compare each stack write with the frame expected at the destination.
 The separate [interpreter checks](../tools/interpreters.py) pair each
 grammar head with the next read when it takes an operand. The
-[call across $16FF](trainer/16_startup.asm#L247) is a useful check on
+[call across $16FF](trainer/16_startup.asm#L252) is a useful check on
 page transitions. In **external-list** $16C6 reads $05 and $1744 reads
 $96 at $1700. The destination is $1B96.

@@ -9,6 +9,9 @@ const priorities = [
   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 8, 1, 1, 1, 1, 0, 1, 10, 9, 8, 9, 8, 8, 1,
   1, 1, 1, 0, 3, 4, 5, 6, 7, 1, 1, 8, 2, 8,
 ];
+// The low table ends with the priority of END and the remaining D
+// actions, up to $393F. The stack index has no mask beyond byte width.
+const outside = new Map([[0x80, 0x6c], [0x99, 0x30], [0xb0, 0x93]]);
 const typeBit = (index) => (index < 13 ? 16 : 0);
 export function checkCallTables(rom) {
   function verify(start, expected) {
@@ -29,6 +32,7 @@ export function checkCallTables(rom) {
   verify(0x2b87, [0xc3, 0xc5, 0x83, 0x6c, 0x2d, 0xc4, 0x23, 0x37, 0x83, 0x26]);
   verify(0x2b9f, [0x85, 0x26]);
   verify(0x3900, priorities);
+  for (const [index, byte] of outside) verify(0x3900 + index, [byte]);
   verify(0x394b, [0x24, 0x47, 0x26, 0x25, 0x43]);
   verify(0x3956, [0xb5, 0x26, 0x76, 0x2e, 0x9c]);
 }
@@ -49,7 +53,7 @@ export const callAlgorithms = {
   0x3949:
     "$4D ← ACC\n$43 ← ROM[$3900 + current_byte]\ncompare the stacked priority at $3950",
   0x3950:
-    "operator ← RAM[stack_pointer]\nadvance stack_pointer by one\nif priority[operator] ≥ $43 dispatch on its upper nibble\nelse undo the pop and dispatch on $4D",
+    "operator ← RAM[stack_pointer]\nadvance stack_pointer by one\npriority ← ROM[$3900 + operator] even above $393F\nif priority ≥ RAM[$43] dispatch on operator.high\nelse undo the pop and dispatch on RAM[$4D]",
   0x3a51:
     "if priority ≠ 2 read the scalar at pointer_7\nelse keep the destination without reading it\ncompare the next stack byte",
   0x3bc1:
@@ -229,10 +233,9 @@ export function checkCall(steps, i, ram, check, capacity = 65536) {
           stored(out, 29, op) &&
           stored(out + 2, 30, incoming),
       );
-      check(
-        op < priorities.length && slot(out + 4, 0x3900 + op, priorities[op]),
-      );
-      const diff = priorities[op] - incoming;
+      const priority = priorities[op] ?? outside.get(op);
+      check(priority !== undefined && slot(out + 4, 0x3900 + op, priority));
+      const diff = priority - incoming;
       check(
         before(out + 6) === (diff & 255) &&
           !!(at(out + 6)[3] & 512) === diff >= 0 &&

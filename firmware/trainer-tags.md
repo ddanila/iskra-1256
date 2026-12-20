@@ -62,7 +62,7 @@ last character of the assignment is still at $0501 in the keyboard buffer.
 The program never requested a reference to that address. Here is how the
 firmware constructs it.
 
-[Save the cursors](trainer/23_workspace.asm#L405) copies pointer nine
+[Save the cursors](trainer/23_workspace.asm#L430) copies pointer nine
 to eleven, then pointer two to ten. [The copy routine](trainer/20_pointers.asm#L249)
 stores the high byte first. In **letter-s** and **letter-l** the resulting
 words are $0505 and $012C.
@@ -120,7 +120,7 @@ the $29. Only the point example takes the following route to STOP.
    Pointer zero, the descending stack, and pointer three are both zero.
    The low digit of $21 at $44 asks for one frame.
 2. The attempted stores of 00 00 21 go to $FFFF, $FFFE, $FFFD in that
-   order. Each [retreat](trainer/20_pointers.asm#L460) changes the
+   order. Each [retreat](trainer/20_pointers.asm#L470) changes the
    pointer. No target byte is installed. Memory contains no saved frame.
 3. At $376F copy pointer six to two. The cursor is back at $0501.
    The period $2E now selects [action fourteen](trainer/32_expressions.asm#L879)

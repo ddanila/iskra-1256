@@ -34,7 +34,7 @@ in RAM. Pointer three at $6C:$6D is the next space for a byte growing
 in the opposite direction. Both use the high byte first. The CPU
 also has a separate return stack for CALL and RET.
 
-[compare_workspace_to_stack](trainer/20_pointers.asm#L644) subtracts
+[compare_workspace_to_stack](trainer/20_pointers.asm#L654) subtracts
 zero's page from three's. XOR with zero tests equality of all eight
 bits but destroys the carry. With different pages $220C repeats the
 subtraction to restore W2. Equal pages need the offset comparison at
@@ -44,8 +44,8 @@ of operations in each caller determines what survives on failure.
 | Caller | Operations before testing W2 | If W2 is clear |
 |---|---|---|
 | [push_byte](trainer/20_pointers.asm#L279), $20C1 | Save ACC in B0 and decrement pointer zero | Store B0 at the new top |
-| [push_pair](trainer/20_pointers.asm#L454), $2168 | Decrement zero, store the low byte, decrement zero again | Store the high byte |
-| [append_byte](trainer/20_pointers.asm#L733), $225A | Store ACC at pointer three and advance three | Return with the byte in place |
+| [push_pair](trainer/20_pointers.asm#L464), $2168 | Decrement zero, store the low byte, decrement zero again | Store the high byte |
+| [append_byte](trainer/20_pointers.asm#L748), $225A | Store ACC at pointer three and advance three | Return with the byte in place |
 
 The table shows a particular comparison in each recording, with both
 pointers **at the test**. For the two successful runs it is the push
@@ -72,12 +72,12 @@ and RUN.
 
 ## Why the editor says RECALL
 
-[relocate_edit_buffer](trainer/23_workspace.asm#L933) starts with
+[relocate_edit_buffer](trainer/23_workspace.asm#L958) starts with
 the end of the source at pointer fourteen ($82:$83). The first source
 cell is $00A8. After EDIT, TRAN proposes to move the text four pages
 higher. Adding $F2 to the proposed page carries for pages $0E and
 above. The two stores at $26F8 and $26FA then replace **both** bytes.
-[finish_buffer_relocation](trainer/23_workspace.asm#L968) saves that
+[finish_buffer_relocation](trainer/23_workspace.asm#L993) saves that
 upper bound, copies backwards and leaves pointer two at the first
 unread character.
 
@@ -90,7 +90,7 @@ unread character.
 For **layout-recall**, use `BEGIN`, a newline, `COMMENT `, 3,407 Latin
 A characters and `;END$$`. Keywords take one key contact each. The
 3,415 source contacts leave exactly one free cell after the move.
-At step 1,041,505 [append_translation_byte](trainer/20_pointers.asm#L622)
+At step 1,041,505 [append_translation_byte](trainer/20_pointers.asm#L632)
 receives $8B for BEGIN. At 1,041,520 the store at $223F puts it at
 $00A8. Advancing pointer nine brings it to $00A9. The comparison with
 pointer two now fails the strict order test at $21F8. The branch
@@ -99,7 +99,7 @@ $0C. The operator never pressed a RECALL key.
 
 **layout-edit-full** stays in EDIT and types a 3,416th A. That
 increment takes pointer fourteen to $0E00. XOR with $0E sets W1.
-The branch at [$2637](trainer/23_workspace.asm#L783) falls through
+The branch at [$2637](trainer/23_workspace.asm#L808) falls through
 to $2639 before any store of this letter. The diagnostic uses zero
 as its bias.
 

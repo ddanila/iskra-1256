@@ -3,6 +3,9 @@ import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs"
 import { blockAlgorithms, checkBlock } from "./block-algorithms.mjs";
 import { waitAlgorithms, checkWait } from "./wait-algorithms.mjs";
 import { formatAlgorithms, checkFormat } from "./format-algorithms.mjs";
+import { standardQuotient, trainerQuotient, checkQuotient } from "./quotient-algorithms.mjs";
+import { fractionAlgorithms, checkFraction } from "./fraction-algorithms.mjs";
+import { operandAlgorithms, checkOperand } from "./operand-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -184,6 +187,36 @@ const pairs = [
     "The shared tail adds seven to the incoming bias. Only the direct zero-input case selects $07.",
   ],
   [
+    0x1c08,
+    0x00dd,
+    "Separate sign and scale",
+    "B4 takes bit seven of ACC plus B2. With zero in ACC this is the numerator sign. Each scale sign-extends bit six independently.",
+  ],
+  [
+    0x105c,
+    0x0686,
+    "Separate quotient and remainder",
+    "Both EXP examples split 123.45 by the stored ln(10). The high pair at $17 becomes $53. П7 also enters through $1055 for INT, with a divisor of one.",
+  ],
+  [
+    0x1092,
+    0x06bc,
+    "Exhaust the quotient array",
+    "The low half of pair $10 has just been written. Decrement to $0F, clear the remainder and include any unspent places in the quotient scale.",
+  ],
+  [
+    0x109d,
+    0x06c7,
+    "Choose which group to keep",
+    "A3.low zero saves the quotient and retains the remainder. Mode six in П7 INT copies the quotient over the remainder. That exit has no observed trainer caller.",
+  ],
+  [
+    0x10b5,
+    0x06db,
+    "Save the quotient for the next operation",
+    "In EXP(123.45) both write the header $01 first. П7 writes the leading pair $53 at $04A5. The trainer writes it at $009C with RUN and $009F with D-RUN.",
+  ],
+  [
     0x3dbb,
     0x05e6,
     "Read a mathematical column",
@@ -193,6 +226,7 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    ...standardQuotient,
     ...p7DigitAlgorithms,
     ...p7Capacity,
     ...standardPrinter,
@@ -224,6 +258,9 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    ...trainerQuotient,
+    ...fractionAlgorithms,
+    ...operandAlgorithms,
     ...trainerAlgorithms,
     ...editorAlgorithms,
     ...transferAlgorithms,
@@ -269,9 +306,9 @@ const algorithms = {
     0x950:
       "shared byte $22 is ORI on this path\nACC ← $57\njoin $0922 with a bias of $57\nif low($57 + limit − B2) ≠ 0 return at $092B\nelse dispatch via $092A to the range diagnostic at $08E6",
     0x833:
-      "entier-tail only, after 255 multiplications\nB1 = 6 selects $76 below $12\n7 + $B carries, so advance A0 to 7\nstore $13 and clear pairs 6…0\nB2 stays 1, giving +13",
+      "inspect pair B1 and round at five\nin entier-tail after 255 products B1 = 6 selects $76 below $12\n7 + $B carries, so advance A0 to 7\nstore $13 and clear pairs 6…0, giving +13\nin operand-pair there were no products and B1 = 0\nclear pair zero, so A0 retreats to $FF",
     0x94b:
-      "after the alternate call in entier-tail, A0 is $FF\nclear A3 and the low digit at $FF\n$094D rounds outside the result at $00…$07\nthe result was already 13 at $0835",
+      "A3 ← ACC, clear ACC and the low digit at A0\nround from the high digit at that address\nif A0 = $FF this changes storage outside the first group\nentier-tail already had 13 at $0835\noperand-pair changes a reference from $EE to $E0",
     0x822:
       "repeat\n  BE ← byte(BE − 1)\n  if BE = 0 leave at $0828\n  multiply and retreat the digit source\n  restore B3 from A4\na zero initial count gives 255 products",
     0x940:
@@ -404,6 +441,9 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if (!p7 && blockAlgorithms[pc]) checkBlock(steps, i, ram, check);
     if (!p7 && waitAlgorithms[pc]) checkWait(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && formatAlgorithms[pc]) checkFormat(steps, i, ram, check);
+    if ((p7 ? standardQuotient : trainerQuotient)[pc]) checkQuotient(p7, steps, i, ram, check);
+    if (!p7 && fractionAlgorithms[pc]) checkFraction(steps, i, ram, check);
+    if (!p7 && operandAlgorithms[pc]) checkOperand(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

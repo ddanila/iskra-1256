@@ -86,58 +86,76 @@ divide_path:
     CALL finish_arithmetic    ; 1052 ПВ
     RET                       ; 1054 ВВ
 
-; observed · Select A0 and fill the group before adjusting A3
-initialize_long_digits:
+; Contract · ACC and page zero. Fill $0F with $10 and $0E…08 with
+;   zeros. Clear scale B3 and add two to A3. INT changes $14 to $16
+;   and falls into the division below. The dividend sign survives.
+prepare_unit_divisor:
     CALL select_long_digit_group ; 1055 ПВ
     CALL seed_leading_one     ; 1057 ПВ
     ST B3                     ; 1059 ↑В
     ADD A3                    ; 105A +А
     ADDK.ST 2                 ; 105B +К↑
 
-; observed · Prefix shared with trainer $0686
-decimal_sequence:
+; Contract · Page and ACC zero. Use $07…00 over $0F…08 and the
+;   signed scale difference B2 − B3. Count successful subtractions
+;   into $17…10, high digit first. A2 starts at $17. Suppress one
+;   leading zero by reusing the high digit. A0, A1, B3, B4, the divisor
+;   and both flags are scratch. When A3.low is zero store the quotient
+;   at BB:B7 and normalize the remainder. Otherwise copy it back
+;   to $00…07 and return its header in B2. Compare trainer $0686.
+split_quotient:
     CALL extract_sign_and_extend ; 105C ПВ
     ORI $17                   ; 105E ∨
     ST A0                     ; 1060 ↑А
     ADD A0                    ; 1061 +А
-    ST A2                     ; 1062 ↑А
+.scope
+.reg quotient_pair, A2
+.reg quotient_sign, B4
+    ST quotient_pair          ; 1062 ↑А
     CALL fill_digit_group     ; 1063 ПВ
     ADD B2                    ; 1065 +В
     SUB B3                    ; 1066 −В
     ST B2                     ; 1067 ↑В
     ADD B2                    ; 1068 +В
     ADD B2                    ; 1069 +В
+; Doubling the signed difference shifts its sign into W2. A smaller
+; scale leaves no units digit. The zero header is $40.
     BW2 .mark_empty_group     ; 106A УП2
     CALL divide_saved_digit_group ; 106C ПВ
-    ST.H [A2]                 ; 106E ↑С(А)
+    ST.H [quotient_pair]      ; 106E ↑С(А)
     ADD A0                    ; 106F +А
     ST B3                     ; 1070 ↑В
     SUB B2                    ; 1071 −В
     BW2 .test_first_digit     ; 1072 УП2
+; Shift the divisor one digit toward the low end once. Later digits
+; multiply the remainder by ten instead. A first digit of zero leaves
+; W1 clear after SUBK 1 and reuses the high half of $17.
     ORI $08                   ; 1074 ∨
     CALL initialize_nibble_copy ; 1076 ПВ
-    ADD.H [A2]                ; 1078 +С(А)
+    ADD.H [quotient_pair]     ; 1078 +С(А)
     SUBK 1                    ; 1079 −К
     BW1 .store_low_quotient_digit ; 107A УП1
 
 .store_high_quotient_digit:
     CALL divide_saved_digit_group ; 107C ПВ
-    ST.H [A2]                 ; 107E ↑С(А)
+    ST.H [quotient_pair]      ; 107E ↑С(А)
     CALL save_digit_offset_and_shift ; 107F ПВ
     SUB B2                    ; 1081 −В
     BW2 .calculate_digit_span ; 1082 УП2
 
 .store_low_quotient_digit:
     CALL divide_saved_digit_group ; 1084 ПВ
-    ST.L [A2]                 ; 1086 ↑М(А)
+    ST.L [quotient_pair]      ; 1086 ↑М(А)
     CALL save_digit_offset_and_shift ; 1087 ПВ
-    ADD A2                    ; 1089 +А
+    ADD quotient_pair         ; 1089 +А
     SUBK.ST 1                 ; 108A −К↑
     BNW1 .begin_digit_clear   ; 108B УП0
     SUB B2                    ; 108D −В
     BW2 .reduce_digit_bias    ; 108E УП2
     JMP .store_high_quotient_digit ; 1090 БП
 
+; The low digit at $10 filled the last pair. Drop any remainder and
+; add the places still owed in B2 to the sixteen-digit scale of 15.
 .begin_digit_clear:
     CALL select_first_digit_group ; 1092 ПВ · p7-391
     CALL fill_digit_group     ; 1094 ПВ · p7-391
@@ -146,29 +164,42 @@ decimal_sequence:
 .reduce_digit_bias:
     SUBK 1                    ; 1097 −К
 
+; $2E = twice $17. Each pair below $17 accounts for two positions.
+; The low-digit path has already decremented A2 and subtracts one.
 .calculate_digit_span:
     ADDI $2E                  ; 1098 +С
-    SUB A2                    ; 109A −А
-    SUB A2                    ; 109B −А
+    SUB quotient_pair         ; 109A −А
+    SUB quotient_pair         ; 109B −А
 
 .include_sign:
-    ADD B4                    ; 109C +В
+    ADD quotient_sign         ; 109C +В
+.endscope
 
 .save_digit_span:
-    ST A2                     ; 109D ↑А
-    SUB.L A3                  ; 109E −МА
+.scope
+.reg quotient_header, A2
+.reg result_mode, A3
+    ST quotient_header        ; 109D ↑А
+    SUB.L result_mode         ; 109E −МА
+; ST clears ACC, so zero minus A3.low sets W2 only in mode zero.
     BW2 .prepare_paged_copy   ; 109F УП2
+; INT truncates toward zero. A2 will be the transfer page, so save
+; its quotient header in $5A and restore it to B2 after the copy.
     ST A1                     ; 10A1 ↑А
-    ADD A2                    ; 10A2 +А
+    ADD quotient_header       ; 10A2 +А
     ST [$5A]                  ; 10A3 ↑Я
     ORI $10                   ; 10A5 ∨
     CALL start_transfer_on_page_zero ; 10A7 ПВ
     ADD [$5A]                 ; 10A9 +Я
     ST B2                     ; 10AB ↑В
     RET                       ; 10AC ВВ
+.endscope
 
 .test_first_digit:
-    ADD.H [A2]                ; 10AD +С(А)
+.scope
+.reg quotient_pair, A2
+    ADD.H [quotient_pair]     ; 10AD +С(А)
+.endscope
     SUBK 1                    ; 10AE −К
     BW1 .include_sign         ; 10AF УП1
 
@@ -176,28 +207,41 @@ decimal_sequence:
     ORI $40                   ; 10B1 ∨
     JMP .save_digit_span      ; 10B3 БП
 
+; EXP puts its quotient in a separate field. The header goes to
+; BB:B7. The following bytes run from $11+B1 through $17. The
+; carry at $10C7 would advance the destination page after the header.
 .prepare_paged_copy:
+.scope
+.reg quotient_header, A2
+.reg skipped_pairs, B1
+.reg field_offset, B7
+.reg field_page, BB
     ORI $11                   ; 10B5 ∨
-    ADD B1                    ; 10B7 +В
+    ADD skipped_pairs         ; 10B7 +В
     ST A0                     ; 10B8 ↑А
-    ADD A2                    ; 10B9 +А
+    ADD quotient_header       ; 10B9 +А
     ST [transfer_byte]        ; 10BA ↑Я
-    ADD B7                    ; 10BC +В
+    ADD field_offset          ; 10BC +В
     ST A1                     ; 10BD ↑А
-    ADD BB                    ; 10BE +В
-    ST A2                     ; 10BF ↑А
-    ADD A2                    ; 10C0 +А
+    ADD field_page            ; 10BE +В
+.endscope
+.scope
+.reg destination_page, A2
+.reg field_cursor, A1
+    ST destination_page       ; 10BF ↑А
+    ADD destination_page      ; 10C0 +А
     PAGE                      ; 10C1 УСМ
     ADD [transfer_byte]       ; 10C2 +Я
-    ST [A1]                   ; 10C4 ↑(А)
-    ADD A1                    ; 10C5 +А
+    ST [field_cursor]         ; 10C4 ↑(А)
+    ADD field_cursor          ; 10C5 +А
     ADDK.ST 1                 ; 10C6 +К↑
     BW2 .carry_page           ; 10C7 УП2
     JMP .copy_and_check_result ; 10C9 БП
 
 .carry_page:
-    ADD A2                    ; 10CB +А ?
+    ADD destination_page      ; 10CB +А ?
     ADDK.ST 1                 ; 10CC +К↑ ?
+.endscope
 
 .copy_and_check_result:
     CALL transfer_between_pages ; 10CD ПВ

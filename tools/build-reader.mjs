@@ -5,6 +5,8 @@ import {
 } from "./keyboard-algorithms.mjs";
 import { checkLink, checkLinkTables } from "./link-algorithms.mjs";
 import { checkPosition, checkPositionTables, positionAlgorithms } from "./position-algorithms.mjs";
+import { checkFraction, fractionAlgorithms } from "./fraction-algorithms.mjs";
+import { checkBootScan, checkOperandTables } from "./operand-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
 import { checkCallTables } from "./call-algorithms.mjs";
 // Build the instruction reader only after semantic replay and byte audit.
@@ -129,6 +131,16 @@ function recordings(data, rom, code, flags, audit) {
       // reads apart from completed runs, outcomes and CALL/RET examples.
       const { reader, slot, target, step, end, table, guard, opcode } = meta.prefix;
       const selected = steps[step - 1];
+      const { period, repeatStep } = meta.prefix;
+      if (period !== undefined) {
+        requireThat(period > 0 && repeatStep >= 1 && end === repeatStep + 2 * period,
+          "Invalid period in " + session);
+        for (let i = repeatStep - 1; i < end - period; i++) {
+          const next = steps[i + period];
+          requireThat(steps[i].length === next.length && steps[i].every((v,k) => v === next[k]),
+            "Changed repeated step in " + session + " #" + (i + 1));
+        }
+      }
       // Only run multi-step predictions through the selected dispatch.
       // Other calls may not have returned by the recording boundary.
       const prediction = {
@@ -179,6 +191,13 @@ function recordings(data, rom, code, flags, audit) {
               requireThat(ok, "Bounded prediction at " + hex(d.pc) + " in " + session + " #" + (i + 1));
               prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
             });
+          // Check the nested column and digit reads even after the
+          // selected lookup. Stop multi-step checks at a partial call.
+          if (session.startsWith("tail-") && fractionAlgorithms[d.pc] && i + 12 < end)
+            checkFraction(steps, i, ram, (ok) => {
+              requireThat(ok, "Bounded arithmetic at " + hex(d.pc) + " in " + session + " #" + (i + 1));
+              prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
+            });
           if (
             (row[2] === 3 || row[2] === 4) &&
             !audit.readers[row[7]]?.includes(d.pc)
@@ -204,6 +223,8 @@ function recordings(data, rom, code, flags, audit) {
     const ramKiB = traceSizes.get(session);
     const algorithm = checkAlgorithms(image, steps, counts, ramKiB);
     const tail = session === "entier-tail" && checkTailProducts(steps);
+    if (session === "operand-name")
+      checkBootScan(steps, rom, (ok) => requireThat(ok, "Changed grammar skip over the startup code"));
     replay(
       steps,
       code,
@@ -343,6 +364,7 @@ function build(image) {
     checkBlockTables(rom);
     checkWaitTables(rom, audit);
     checkPositionTables(rom);
+    checkOperandTables(rom);
   }
   requireThat(
     data.research === audit.revision &&

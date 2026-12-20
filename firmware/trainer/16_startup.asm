@@ -67,9 +67,14 @@ copy_pointer_three_to_seven:
     BANK                      ; 163B УСП
     CALL copy_pointer         ; 163C ПВ
     RET                       ; 163E ВВ
-    .byte $38                 ; 163F grammar option via $16C6 after the $1687 call in p12-wait-bound
+    .byte $38                 ; 163F grammar option via $16C6 after the $1687 call
 
-; observed · Boot dispatch destination calls 1607
+; In operand-name the skip following $163F reads heads through $167F
+; with the same TABLE at $16C6. Head $16 skips a second byte at
+; $1640 and $1642. Follow the first ordinary record at $1680.
+; Contract · At power on in bank zero call $1607 to clear state
+;   then $1600 to clear the display and sample the keyboard. B0 holds
+;   the reply. Dispatch through $1646 switches to bank one at $235C.
 boot_entry:
     CALL clear_boot_state     ; 1640 ПВ
     CALL boot_keyboard_exchange ; 1642 ПВ

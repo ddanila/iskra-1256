@@ -149,44 +149,58 @@ route_normalization_setup:
     .byte lo(clear_before_normalization) ; 0684 dispatch offset
     .byte $38                 ; 0685 unclassified
 
-; observed · Prefix shared with П7 $105C
-decimal_sequence:
+; Contract · Page and ACC zero. Use $07…00 over $0F…08 and the
+;   signed scale difference B2 − B3. Count successful subtractions
+;   into $17…10, high digit first. A2 starts at $17. Suppress one
+;   leading zero by reusing the high digit. A0, A1, B3, B4, the divisor
+;   and both flags are scratch. When A3.low is zero store the quotient
+;   at page zero B7 and normalize the remainder. The copy back to $00…07
+;   is observed at П7 $10A1 only. Compare П7 $105C.
+split_quotient:
     CALL split_sign_and_mode  ; 0686 ПВ
     ORI $17                   ; 0688 ∨
     ST A0                     ; 068A ↑А
     ADD A0                    ; 068B +А
-    ST A2                     ; 068C ↑А
+.scope
+.reg quotient_pair, A2
+.reg quotient_sign, B4
+    ST quotient_pair          ; 068C ↑А
     CALL fill_digit_group     ; 068D ПВ
     ADD B2                    ; 068F +В
     SUB B3                    ; 0690 −В
     ST B2                     ; 0691 ↑В
     ADD B2                    ; 0692 +В
     ADD B2                    ; 0693 +В
+; Doubling the signed difference shifts its sign into W2. A smaller
+; scale leaves no units digit. The zero header is $40.
     BW2 .mark_empty_group     ; 0694 УП2
     CALL divide_saved_digit_group ; 0696 ПВ
-    ST.H [A2]                 ; 0698 ↑С(А)
+    ST.H [quotient_pair]      ; 0698 ↑С(А)
     ADD A0                    ; 0699 +А
     ST B3                     ; 069A ↑В
     SUB B2                    ; 069B −В
     BW2 .test_first_digit     ; 069C УП2
+; Shift the divisor one digit toward the low end once. Later digits
+; multiply the remainder by ten instead. A first digit of zero leaves
+; W1 clear after SUBK 1 and reuses the high half of $17.
     ORI $08                   ; 069E ∨
     CALL start_forward_nibble_shift ; 06A0 ПВ
-    ADD.H [A2]                ; 06A2 +С(А)
+    ADD.H [quotient_pair]     ; 06A2 +С(А)
     SUBK 1                    ; 06A3 −К
-    BW1 .begin_load_b3_into_a0 ; 06A4 УП1
+    BW1 .store_low_quotient_digit ; 06A4 УП1
 
-.retry_load_b3_into_a0:
+.store_high_quotient_digit:
     CALL divide_saved_digit_group ; 06A6 ПВ
-    ST.H [A2]                 ; 06A8 ↑С(А)
+    ST.H [quotient_pair]      ; 06A8 ↑С(А)
     CALL save_quotient_digit_and_shift ; 06A9 ПВ
     SUB B2                    ; 06AB −В
     BW2 .calculate_digit_span ; 06AC УП2
 
-.begin_load_b3_into_a0:
+.store_low_quotient_digit:
     CALL divide_saved_digit_group ; 06AE ПВ
-    ST.L [A2]                 ; 06B0 ↑М(А)
+    ST.L [quotient_pair]      ; 06B0 ↑М(А)
     CALL save_quotient_digit_and_shift ; 06B1 ПВ
-    ADD A2                    ; 06B3 +А
+    ADD quotient_pair         ; 06B3 +А
     SUBK.ST 1                 ; 06B4 −К↑
 ; The previous instruction decrements A2. A low-nibble borrow
 ; exhausts the digit positions. In large-exp this leads to the
@@ -194,8 +208,10 @@ decimal_sequence:
     BNW1 .begin_digit_clear   ; 06B5 УП0
     SUB B2                    ; 06B7 −В
     BW2 .reduce_digit_bias    ; 06B8 УП2
-    JMP .retry_load_b3_into_a0 ; 06BA БП
+    JMP .store_high_quotient_digit ; 06BA БП
 
+; The low digit at $10 filled the last pair. Drop any remainder and
+; add the places still owed in B2 to the sixteen-digit scale of 15.
 .begin_digit_clear:
     CALL select_first_digit_group ; 06BC ПВ · large-exp
     CALL fill_digit_group     ; 06BE ПВ · large-exp
@@ -204,26 +220,40 @@ decimal_sequence:
 .reduce_digit_bias:
     SUBK 1                    ; 06C1 −К
 
+; $2E = twice $17. Each pair below $17 accounts for two positions.
+; The low-digit path has already decremented A2 and subtracts one.
 .calculate_digit_span:
     ADDI $2E                  ; 06C2 +С
-    SUB A2                    ; 06C4 −А
-    SUB A2                    ; 06C5 −А
+    SUB quotient_pair         ; 06C4 −А
+    SUB quotient_pair         ; 06C5 −А
 
 .include_sign:
-    ADD B4                    ; 06C6 +В
+    ADD quotient_sign         ; 06C6 +В
+.endscope
 
 .save_digit_span:
-    ST A2                     ; 06C7 ↑А
-    SUB.L A3                  ; 06C8 −МА
+.scope
+.reg quotient_header, A2
+.reg result_mode, A3
+    ST quotient_header        ; 06C7 ↑А
+    SUB.L result_mode         ; 06C8 −МА
+; ST clears ACC, so zero minus A3.low sets W2 only in mode zero.
     BW2 .prepare_group_copy   ; 06C9 УП2
+; Unobserved entry. A nonzero mode would set A1 to zero here.
+; Compare the INT return at П7 $10A1. This copy uses the same page
+; throughout and can keep the header in A2.
     ST A1                     ; 06CB ↑А ?
     ORI $10                   ; 06CC ∨ ?
     CALL select_digit_copy_source ; 06CE ПВ ?
-    ADD A2                    ; 06D0 +А ?
+    ADD quotient_header       ; 06D0 +А ?
     JMP save_exponent_and_dispatch ; 06D1 БП ?
+.endscope
 
 .test_first_digit:
-    ADD.H [A2]                ; 06D3 +С(А)
+.scope
+.reg quotient_pair, A2
+    ADD.H [quotient_pair]     ; 06D3 +С(А)
+.endscope
     SUBK 1                    ; 06D4 −К
     BW1 .include_sign         ; 06D5 УП1
 
@@ -231,14 +261,22 @@ decimal_sequence:
     ORI $40                   ; 06D7 ∨
     JMP .save_digit_span      ; 06D9 БП
 
+; EXP(123.45) has integer quotient 53. Write header $01 at $98
+; then pairs $11+B1 through $17. The last is $53 at $9C for
+; B1 = 3 and at $9F for B1 = 0. Keep the remainder in group zero.
 .prepare_group_copy:
+.scope
+.reg quotient_header, A2
+.reg skipped_pairs, B1
+.reg field_offset, B7
     ORI $10                   ; 06DB ∨
-    ADD B1                    ; 06DD +В
+    ADD skipped_pairs         ; 06DD +В
     ST A0                     ; 06DE ↑А
-    ADD B7                    ; 06DF +В
+    ADD field_offset          ; 06DF +В
     ST A1                     ; 06E0 ↑А
-    ADD A2                    ; 06E1 +А
+    ADD quotient_header       ; 06E1 +А
     CALL write_digit_and_advance ; 06E2 ПВ
+.endscope
     ADD B2                    ; 06E4 +В
     ADD B3                    ; 06E5 +В
     ST B2                     ; 06E6 ↑В
@@ -288,7 +326,10 @@ inspect_leading_digit:
     ADD B1                    ; 0700 +В
     ST A0                     ; 0701 ↑А
 
-; Contract · Inspect the high digit before continuing the fill path.
+; Contract · ACC zero. Adding eleven to [A0].high carries in W1 for
+;   digits at least five. On carry advance through $0707 to round up.
+;   Otherwise clear through the group boundary. In fraction-nine $07D8
+;   skips the load of B1 and A0 is $FF, clearing $FF…F8 on page zero.
 test_leading_nibble:
     ORI $0B                   ; 0702 ∨
     ADD.H [A0]                ; 0704 +С(А)
@@ -347,6 +388,11 @@ step_digit_group:
 ; observed · Enter the BCDADD loop with a digit selector
 add_decimal_digits:
     ADDK 3                    ; 072F +К
+; Entry · From $07D8 mode fourteen, skip the bias of three.
+;   With ACC zero and A1.low zero, XOR selects $08. Starting B3 at
+;   $FF adds group eight to group zero 255 times. The final decrement
+;   borrows, restoring B3 to $FF and returning to $0838.
+add_shifted_group:
     ST.H A1                   ; 0730 ↑СА
     ADD A1                    ; 0731 +А
     XORI $08                  ; 0732 ДС
@@ -569,7 +615,10 @@ find_complement_start:
 save_digit_mode:
     ST B4                     ; 07D6 ↑В
 
-; Contract · The low nibble of A3 chooses the next arithmetic continuation.
+; Contract · ACC zero. Use A3.low as the offset from $07DA.
+;   Modes twelve and fourteen in the fraction examples cross the
+;   ordinary entries. $07E6 and $07E8 supply $02 and $30, entering
+;   $0702 and $0730. Dispatch clears ACC and keeps bank zero.
 dispatch_arithmetic_mode:
     ADD.L A3                  ; 07D7 +МА
     DISPATCH $07              ; 07D8 ПК
@@ -589,12 +638,12 @@ dispatch_decimal_continuation:
 
 ; Contract · Resume the page two sign check for a zero B4.
 resume_zero_sign_check:
-    DISPATCH $02              ; 07E5 ПК
+    DISPATCH $02              ; 07E5 ПК · page byte doubles as offset $02 at $07E6
     .byte lo(clear_sign_if_b4_zero) ; 07E7 dispatch offset
 
 ; Contract · Resume the page zero check before incrementing the group.
 resume_increment_check:
-    DISPATCH $00              ; 07E8 ПК
+    DISPATCH $00              ; 07E8 ПК · also offset $30 from $07D8
     .byte lo(test_b4_before_increment) ; 07EA dispatch offset
 
 ; Contract · Set the upper control bits and clear the low mode digit before resetting the page.
@@ -635,7 +684,10 @@ select_page_and_mask_exponent:
 ; From $0806, $42 selects $0842 on no borrow. From $0949, the same
 ; byte subtracts B2 from zero ($80 in entier-tail) before adding four.
     BW2 .lookup_limit_pair    ; 0807 УП2
-; Contract · From $0949 with bank and ACC zero, subtract B2 then join $0809. In entier-tail, B2 = $80. A3.low becomes 4 and BE wraps through 255 multiplications before $0835 returns to $094B.
+; Contract · From $0949 with bank and ACC zero, subtract B2.
+;   Store low(4 − B2) in A3. The next group controls BE. A zero count
+;   wraps to 255 products. A one skips every product in operand-pair.
+;   At $0835 return to $094B with the fill offset still in A0.
 .overlap $0808
     SUB B2                    ; 0808 −В
     ADDK 4                    ; 0809 +К
@@ -987,8 +1039,10 @@ read_first_fraction_digit:
     JMP check_fractional_tail ; 092D БП
     .byte $38                 ; 092F unclassified
 
-; Toggle A4.H. Return the high nibble of A2 on 0 → 1 or the low nibble
-; on 1 → 0. Only the low path advances B5. Compare П7 $39F0.
+; Contract · ACC zero. Toggle bit 4 of A4. W1 from XOR tests whether
+;   the new high digit is zero. Only 1 → 0 advances B5 and returns
+;   A2.low. Otherwise return A2.high. In tail-zero both 8 → 9 and
+;   9 → 8 repeat the high digit with B5 = $FF. Compare П7 $39F0.
 select_math_nibble:
     ADD.H A4                  ; 0930 +СА
     XORI $01                  ; 0931 ДС

@@ -22,7 +22,7 @@ INTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)
 END
 ```
 
-1. At [the range check in П10](trainer/06_arithmetic.asm#L894), six
+1. At [the range check in П10](trainer/06_arithmetic.asm#L946), six
    minus one is less than exponent six. The branch at $08E4 falls
    through. $08EC calls the diagnostic routine with $44, which prints
    0104, sets the pointer flag and clears the console mode.
@@ -166,12 +166,12 @@ END
 
 The translation test at [$2ADD](trainer/28_execution.asm#L771)
 accepts a class-four name with count zero after comparing the Boolean
-flags. During execution, [bind_actual_argument](trainer/32_expressions.asm#L2430)
+flags. During execution, [bind_actual_argument](trainer/32_expressions.asm#L2441)
 restores the formal record into pointer four. In this example T is
 at $00DC.
 
 Follow **Named function** and **Use the saved formal**. The test at
-$3BCB branches to [$3BDC](trainer/32_expressions.asm#L2489). Retreating
+$3BCB branches to [$3BDC](trainer/32_expressions.asm#L2500). Retreating
 the stack restores marker $0C. The store of one to $33 clears ACC, so
 the following store clears the name flag $3A. Slot $3BE5 enters
 [save_call_context](trainer/32_expressions.asm#L824). The pointer
@@ -220,10 +220,10 @@ The following examples pass that check.
 
 In **chain-two**, `A:=B:=2` supplies $DD twice. $384C saves the
 low digit D and forms $3D. The priority at $393D is two. On the second
-assignment the [comparison](trainer/32_expressions.asm#L1881) finds
+assignment the [comparison](trainer/32_expressions.asm#L1886) finds
 equal priorities. A tie normally processes the stacked operator.
 Here that operator routes through $39F3 and $3DF7 to
-[reduce_assignment](trainer/32_expressions.asm#L2514).
+[reduce_assignment](trainer/32_expressions.asm#L2525).
 
 ```text
 if incoming priority = 2
@@ -235,7 +235,7 @@ else
     unpack the next flags
 ```
 
-Slot $3BFF leads to the [same retreat](trainer/32_expressions.asm#L1896)
+Slot $3BFF leads to the [same retreat](trainer/32_expressions.asm#L1907)
 as a lower priority. The stack byte is still in RAM. The first
 destination remains pending while the firmware reads the second.
 Once the value is available, B at $00D9 receives two before A at $00D5.
@@ -279,7 +279,7 @@ is followed by END. It omits RETURN. The calling expression
   The language byte $80 selects the offset at $3874.
 * Both paths reach [$3598](trainer/32_expressions.asm#L924), store
   priority one and continue with selector two. Now a stacked zero
-  leads through $39A6 to [the return at $3A00](trainer/32_expressions.asm#L2087).
+  leads through $39A6 to [the return at $3A00](trainer/32_expressions.asm#L2098).
   A function reloads the value via $3A21. **explicit-sub** and
   **implicit-sub** return from a subroutine without that reload.
 

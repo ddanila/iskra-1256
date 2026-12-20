@@ -350,6 +350,16 @@ report_pointer_limit:
 ; Contract · ACC zero. Save pointer fifteen in A3:A4, copy six into fifteen and scan backward past letters and digits. Emit from the next byte through П10, advancing before testing equality with six. A zero-length name emits 65536 source bytes. Restore fifteen and return zero. A0, A1, A7 and B0 are scratch.
 print_reference_name:
     ADD [pointer_15_high]     ; 2100 +Я
+; The $84 above is both the address of pointer fifteen and ADD B4.
+; Entry · From $230B in operand-name, take the saved page from B4.
+;   ACC and B4 are zero. Continue into the ordinary name search.
+.overlap $2101
+    ADD B4                    ; 2101 +В · use_b4_as_spelling_page
+
+; Entry · Save ACC as the page to restore. The second call from the
+;   hundreds row at $230D supplies zero directly. Both walks begin
+;   at $00A8 and end with the read at $00A7 before restoring fifteen.
+save_spelling_page:
     ST A3                     ; 2102 ↑А
     ADD [pointer_15_low]      ; 2103 +Я
     ST A4                     ; 2105 ↑А
@@ -644,6 +654,11 @@ append_translation_byte:
 compare_workspace_to_stack:
     ADD [pointer_0_high]      ; 2200 +Я
     ST A0                     ; 2202 ↑А
+
+; Entry · Compare the page of pointer three with A0. The entry
+;   through $230F keeps $73 in A0 instead of the stack page.
+;   The unequal-page return supplies $8D to the CALL at $2311.
+compare_workspace_page:
     ADD [pointer_3_high]      ; 2203 +Я
     SUB A0                    ; 2205 −А
 ; Equality here is a full-byte test. XOR also destroys the subtraction
