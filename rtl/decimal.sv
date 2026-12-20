@@ -1,9 +1,12 @@
 // §1.10 transaction hypothesis. Hold the period counter while the local
 // memory serves each byte. This does not resolve the IV.t2 strobes.
-module decimal_transfer(input commit,clear,start,subtract,input [7:0] control,
+// Experimental phase strobes. Freeze the clock for the three service
+// commits of each access, including any external wait states.
+module decimal_transfer #(parameter TIMED=0)(input commit,clear,start,subtract,input [7:0] control,
                         input pending,answered,input [7:0] response,
                         output wire busy,call,write,low,high,flag,finish,invalid,
-                        output wire [4:0] address,output reg [7:0] result);
+                        output wire [4:0] address,output reg [7:0] result,
+                        input [15:0] strobe,output reg service,carry225);
     localparam IDLE=0,SOURCE=1,DEST=2,LOW=3,HIGH=4,STORE=5;
     reg [2:0] state;
     reg [4:0] src;
@@ -16,10 +19,20 @@ module decimal_transfer(input commit,clear,start,subtract,input [7:0] control,
     wire outgoing;
     corrected_digit slice(a,b,minus,carry,digit,outgoing);
     assign busy=state!=IDLE;
-    assign low=state==LOW;
-    assign high=state==HIGH;
+    assign low=state==LOW && (!TIMED || strobe[10]);
+    assign high=state==HIGH && (!TIMED || strobe[12]);
     assign write=state==STORE;
-    assign call=busy && !low && !high && !answered;
+    assign call=busy && !low && !high && !answered && (!TIMED || service);
+    always @(posedge commit or posedge clear) begin
+        if(clear) begin service<=0; carry225<=0; end
+        else if(TIMED) begin
+            if(start && !busy) carry225<=0;
+            if(high) carry225<=&src[2:0];
+            if(pending && answered) service<=0;
+            else if((state==SOURCE && strobe[4]) || (state==DEST && strobe[8]) ||
+                    (state==STORE && strobe[13])) service<=1;
+        end
+    end
     assign address=state==SOURCE ? src : {2'b0,dst};
     assign finish=write && answered && (&src[2:0]);
     // Subtraction from group 16 copies the low digit flag into W2.
@@ -36,8 +49,8 @@ module decimal_transfer(input commit,clear,start,subtract,input [7:0] control,
             end
             SOURCE: if(pending && answered) begin operand<=response; state<=DEST; end
             DEST: if(pending && answered) begin result<=response; state<=LOW; end
-            LOW: begin result[3:0]<=digit; carry<=outgoing; state<=HIGH; end
-            HIGH: begin result[7:4]<=digit; carry<=outgoing; state<=STORE; end
+            LOW: if(low) begin result[3:0]<=digit; carry<=outgoing; state<=HIGH; end
+            HIGH: if(high) begin result[7:4]<=digit; carry<=outgoing; state<=STORE; end
             STORE: if(pending && answered) begin
                 if(finish) state<=IDLE;
                 else begin src<=src+1; dst<=dst+1; state<=SOURCE; end

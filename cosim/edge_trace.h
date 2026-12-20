@@ -51,7 +51,7 @@ static void trace(iskra_machine *m) {
     iskra_memory_request r=s->memory.request;
     iskra_word w=r.write ? r.data : s->memory.response;
     assert(!r.wide);
-    printf(" %03x %d",2*r.address+r.upper,r.write);
+    printf(" %03x %d",4096*s->second_bank+2*r.address+r.upper,r.write);
     bits(w.data,w.known,8);
   }
   if (s->sampled || (s->events & ISKRA_EV_READ_ACC)) {

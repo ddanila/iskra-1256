@@ -18,7 +18,8 @@ def replay(row):
     trainer_limits.check(*row, keys=keys)
     case = Case(name, "a", source, keys=keys)
     trainer_rtl.run(
-        name,
+        ("timed-" if args.timed else "") + name,
+        timed=args.timed,
         contacts=case.stream(),
         guard=(pc, opcode, count),
         accelerate=args.verilator,
@@ -65,6 +66,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--verilator", action="store_true")
+    parser.add_argument("--timed", action="store_true")
     args = parser.parse_args()
     mutations()
     tail = next(trainer_fraction.examples())

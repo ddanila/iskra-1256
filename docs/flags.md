@@ -158,3 +158,21 @@ the entire operand span before capture so a late invalid pair cannot
 change earlier bytes. The trainer cases check the last writes, stop PC,
 step and RAM. The П7 audit mutations are separate C circuit controls.
 See [the A5 case](../firmware/trainer-products.md#when-the-same-call-does-not-reach-a-wait).
+
+### Clocked decimal trial
+
+With `DECIMAL_TIMING` and `DECIMAL` enabled, the RTL requests source
+and destination bytes at II.t1 and III.t1. It samples the digits at
+III.t3 and IV.t1 and requests the store at IV.t2. The source counter
+supplies the trial carry on 225. Latch 234 keeps the II–IV loop active
+until the terminal byte. This schedule is a hypothesis pending physical
+measurements of the strobes.
+
+`make decimal-timing-verify` checks the phase sequence, stalled transfers,
+guard stops and firmware results. Each instruction takes
+`12 + 36 × (8 − offset)` clock edges plus RAM service. The C reference
+keeps its separate service schedule. Each RTL pass absorbs the two digit
+commits into the clock sequence, adding 34 steps relative to C. The
+comparator accounts for that difference at each transfer and retirement.
+The SAT checks bound the handshake to 20 steps with zero data and
+separately check period feedback through the longest transfer.

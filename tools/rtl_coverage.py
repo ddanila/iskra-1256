@@ -37,11 +37,11 @@ def observations(folder):
     return points
 
 
-def report(names):
+def report(names, images=None):
     evidence = {}
     for name in sorted(names):
         root = rtl.OUT / "cases" / name
-        image = "p7" if name.startswith("p7") else "trainer"
+        image = (images or {}).get(name, "p7" if name.startswith("p7") else "trainer")
         evidence[name] = {image + " " + p for p in observations(root)}
     chosen = select(evidence)
     owners = {}
@@ -69,9 +69,9 @@ def report(names):
     }
 
 
-def save(data):
-    OUT.mkdir(exist_ok=True, parents=True)
-    (OUT / "coverage.json").write_text(
+def save(data, out=OUT):
+    out.mkdir(exist_ok=True, parents=True)
+    (out / "coverage.json").write_text(
         json.dumps(data, indent=2, sort_keys=True) + "\n"
     )
     lines = [
@@ -99,7 +99,7 @@ def save(data):
             f"- {n} — {v}" for n, v in data["unresolved"].items()
         ]
     lines += ["", "Greedy cover of observed events", "", ", ".join(data["witnesses"])]
-    (OUT / "report.md").write_text("\n".join(lines) + "\n")
+    (out / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
 

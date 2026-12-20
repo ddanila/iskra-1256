@@ -160,6 +160,25 @@ Long programs use Verilator when installed. This path assumes resolved
 to run programs sequentially. Both simulators use the same compact
 observations for programs and the same [decimal trial](flags.md#decimal-arithmetic).
 
+### Second П1 board
+
+Run `make expansion-rtl` for the address sweep, stalls, power patterns and
+Reset. The page $10 probe stores $5A and reads it back under both memory
+profiles. Only the expanded profile responds there. A12 selects the
+board at request capture and both chip arrays survive handshake reset.
+Unknown pins still block the transaction.
+
+`make expansion-integrated-diff` checks the trainer array and capacity
+cases. `make expansion-programs` runs Жизнь and Питон from cold power,
+including scheduled ОСТАН and the 4 KiB error 20 controls. Allow a long
+run for Жизнь. The harness checks both physical RAM images at keyboard
+waits and compares the display with the fast model. In the contact file,
+`51+1800` schedules ОСТАН after 1,800 display bytes. The two circuit
+models inject the contact independently at an armed instruction capture.
+For the trainer, `52@6000` schedules the same interrupt after 6,000
+retirements. The paired input without the suffix reaches STOP instead
+of PAUSE.
+
 ### Execution evidence
 
 Run `make rtl-coverage-verify` to profile the trainer programs on the
@@ -182,6 +201,24 @@ addition case. Allow several minutes for cassette motion loops with
 Verilator. The full report compares these additional paths with the
 ordinary programs. The standalone `make rtl-coverage-report` regenerates
 the smaller program report.
+
+Run `make rtl-discoveries-verify` to search for new witnesses against
+the existing report. A clean checkout builds the program baseline first.
+Use `make rtl-verify` to refresh it with the full corpus. The fast core tries
+П7 manual sessions and generated trainer expressions. It ranks new
+retirements, opcodes, branch outcomes and lookups separately for each
+image. Contact deletion preserves the target observations, so the shorter
+input may have different program semantics. Only a matching C circuit
+and RTL replay can contribute new observations.
+
+Set `TRAINER_SEED`, `TRAINER_COUNT` and `RTL_SEARCH_LIMIT` to vary the
+generator and replay budget per image. Inspect `build/rtl-search/report.md`
+and `discoveries.json`. Use `make rtl-replay CASE=<name>` with a generated
+case name. The intermediate targets are `rtl-gaps`, `rtl-search` and
+`rtl-minimize`. The search keeps its results separate from the baseline.
+`make rtl-extended-verify` includes the clocked decimal and expansion
+runs before selecting candidates. The combined witness map goes to
+`build/rtl-search/combined/coverage.json`.
 
 - `build/rtl-coverage/report.md` summarizes observations and gaps.
 - `build/rtl-coverage/coverage.json` maps each observation to a witness.
