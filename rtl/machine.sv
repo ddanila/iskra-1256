@@ -406,7 +406,11 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire [23:0] unsafe_digit;
     for(genvar d=0;d<24;d=d+1) begin: check_digit
         for(genvar b=0;b<8;b=b+1)
+`ifdef ISKRA_PACKED
+            assign decimal_bytes[d][b]=ram.array.words[d/2][8*(d%2)+7-b];
+`else
             assign decimal_bytes[d][b]=ram.array.banks[0].lanes[8*(d%2)+7-b].chip.bits[d/2];
+`endif
         assign unsafe_digit[d]=(^decimal_bytes[d]===1'bx) ||
             (digit_trial==0 && (decimal_bytes[d][3:0]>9 || decimal_bytes[d][7:4]>9));
     end

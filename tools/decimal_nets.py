@@ -10,6 +10,7 @@ SHEETS = {
     "BP": "Бэкплейн/5.282.351 * (Лист 1).jpg",
     "P3": "П3 */3.093.356 *.jpg",
     "P4a": "П4 */3.093.357 * (1).jpg",
+    "P4b": "П4 */3.093.357 * (2).jpg",
     "P5a": "П5 */3.093.358 * (1).jpg",
     "P5b": "П5 */3.093.358 * (2).jpg",
 }
@@ -36,7 +37,8 @@ def main():
     for signal, route in {
         "terminal": ["P2", "BP", "P5a"],
         "feedback": ["P5b", "P5b", "BP", "P3"],
-        "correction": ["P4a", "BP", "P3"],
+        "correction": ["P4a", "P4b", "BP", "P3"],
+        "adjustment": ["P3"],
         "clock": ["BP", "P3"],
         "clear1": ["BP", "P3"],
         "clear2": ["P3"],

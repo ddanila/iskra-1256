@@ -1,3 +1,5 @@
+#include <stdlib.h>
+#include <string.h>
 /* Harness-only continuation after a strict digit stop. Each process owns
  * its device state. Never share buffered input offsets across branches. */
 #include <unistd.h>
@@ -14,7 +16,7 @@ static int branch_machine(iskra_machine *m, FILE **keys, const char *path, bool 
     if(!pid) {
       char file[64];
       snprintf(file,sizeof file,"branch%d.trace",n);
-      assert(freopen(file,"wb",stdout));
+      assert(freopen(getenv("ISKRA_SCAN") ? "/dev/null" : file,"wb",stdout));
       snprintf(file,sizeof file,"branch%d.native",n);
       assert(freopen(file,"w",stderr));
       *keys=fopen(change_key && n==2 ? "alternate.keys" : path,"r");
@@ -47,4 +49,29 @@ static void trial_digit(iskra_state *s,int mode,int *wrap) {
   ++d->phase;
   s->events=0;
   ++s->edges;
+}
+
+// Brent checkpoints at retirement boundaries. Once the suffix starts there
+// are no further contacts. Do not elide a pending timed interrupt or STOP.
+// The output-only CRT cannot affect execution. Count its traffic separately.
+static unsigned cycle_length(const iskra_state *s,unsigned step,unsigned pc,
+                             unsigned last_poll,unsigned age,unsigned repeats,
+                             unsigned display) {
+  static iskra_state saved;
+  static unsigned base,at,poll,elapsed,count,frames,period;
+  if(age>5) age=6; // only the five-retirement poll spacing is significant
+  saved.edges=s->edges;
+  if(base && pc==at && last_poll==poll && elapsed==age && repeats==count &&
+     !memcmp(&saved,s,sizeof saved)) {
+    if(!period) period=step-base;
+    else if(step-base==2*period) {
+      fprintf(stderr,"cycle %u %u %04x %u\n",base,period,pc,display-frames);
+      return period;
+    }
+  }
+  if(!period && !(step&(step-1))) {
+    base=step; at=pc; poll=last_poll; elapsed=age; count=repeats; frames=display;
+    memcpy(&saved,s,sizeof saved);
+  }
+  return 0;
 }

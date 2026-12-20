@@ -1043,9 +1043,9 @@ RESEARCH = build/rtl-performance
 $(RESEARCH)/edges: cosim/keyboard_edges.c cosim/branch.h cosim/contact_schedule.h cosim/daro.h cosim/p12_trial.h cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
 	mkdir -p $(RESEARCH)
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DISKRA_FORK -I$(CORE) $< $(MACHINE) $(CORE)/screen.c -o $@
-$(RESEARCH)/fork/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
+$(RESEARCH)/fork/Vstartup_integrated $(RESEARCH)/fork8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
 	mkdir -p $(RESEARCH)
-	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(RESEARCH)/fork -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
+	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring fork8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
 
 .PHONY: decimal-invalid-exhaustive rtl-checkpoint-verify decimal-invalid-verify
 decimal-invalid-exhaustive: decimal-gates decimal-rtl
@@ -1073,3 +1073,46 @@ rtl-performance-verify: $(TRAINER_RTL)/ref/Vstartup_integrated $(RTL_TOOLS) $(TR
 rtl-benchmark: $(TRAINER_RTL)/ref/Vstartup_integrated $(TRAINER_RTL)/ref8/Vstartup_integrated $(EXPANSION_TOOLS) $(TRAINER_RTL)/obj/Vstartup_integrated $(TRAINER_RTL)/obj8/Vstartup_integrated functional workload-catalog
 	ulimit -c 0; $(PYTHON) -m tools.rtl_performance
 rtl-research-verify: rtl-extended-verify rtl-performance-verify decimal-timing-proof decimal-invalid-verify
+
+# Research variants keep the original resolved and four-state builds available.
+NEXT_RTL = $(TRAINER_RTL)/packed/Vstartup_integrated $(TRAINER_RTL)/packed8/Vstartup_integrated
+$(NEXT_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh
+	mkdir -p $(@D)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
+
+PHYSICAL = rtl/control.sv rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/decimal_physical.sv
+.PHONY: decimal-physical-verify
+decimal-physical-verify: decimal-net-audit decimal-invalid-exhaustive
+	iverilog -g2012 -Wall -s physical_wave -o build/decimal-invalid/correction.vvp $(PHYSICAL)
+	vvp build/decimal-invalid/correction.vvp
+	yosys -ql build/decimal-invalid/physical.log -p 'read_verilog -sv $(PHYSICAL); prep -top physical_sat -flatten; sat -verify -prove bad 0 -show-inputs; sat -set distinguish 1 -set sub 0 -show-inputs -show x -show y -dump_json build/decimal-invalid/add-witness.json; sat -set distinguish 1 -set sub 1 -show-inputs -show x -show y -dump_json build/decimal-invalid/sub-witness.json'
+	test "$$(grep -c 'SAT solving finished - model found' build/decimal-invalid/physical.log)" = 2
+
+PROFILE_RTL = $(TRAINER_RTL)/profile/Vstartup_integrated $(TRAINER_RTL)/profile8/Vstartup_integrated
+$(PROFILE_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh cosim/profile.cpp
+	mkdir -p $(@D)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PROFILE -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/profile.cpp)
+
+.PHONY: rtl-checkpoint-extended decimal-entier-verify
+rtl-checkpoint-extended: trainer functional workload-catalog build/bosgi/masks.hex $(RESEARCH)/edges $(RESEARCH)/fork/Vstartup_integrated $(RESEARCH)/fork8/Vstartup_integrated
+	$(PYTHON) -m tools.rtl_trials extended
+decimal-entier-verify: trainer build/bosgi/masks.hex $(RESEARCH)/edges $(RESEARCH)/fork/Vstartup_integrated
+	$(PYTHON) -m tools.entier
+
+.PHONY: rtl-profile rtl-performance-extended
+rtl-profile: $(PROFILE_RTL) $(NEXT_RTL) $(EXPANSION_TOOLS) trainer functional workload-catalog
+	$(PYTHON) -m tools.rtl_windows profile
+rtl-performance-extended: rtl-profile rtl-checkpoint-extended
+	$(PYTHON) -m tools.rtl_windows full
+
+.PHONY: rtl-packed-verify
+rtl-packed-verify: memory expansion-boundaries
+	iverilog -g2012 -Wall -DISKRA_PACKED -s memory_check -o $(TRAINER_RTL)/packed-memory.vvp rtl/ram.sv rtl/memory.sv cosim/memory_check.sv
+	vvp $(TRAINER_RTL)/packed-memory.vvp
+	iverilog -g2012 -Wall -DISKRA_PACKED -s expansion_check -o $(TRAINER_RTL)/packed-expansion.vvp rtl/*.sv cosim/expansion_check.sv
+	vvp $(TRAINER_RTL)/packed-expansion.vvp
+rtl-profile: rtl-packed-verify
+rtl-research-verify: decimal-physical-verify decimal-entier-verify rtl-checkpoint-extended rtl-packed-verify
+.PHONY: rtl-fast
+rtl-fast: $(NEXT_RTL) rtl-packed-verify build/keyboard-edges build/bosgi/masks.hex trainer functional workload-catalog
+	$(PYTHON) -m tools.rtl_windows fast

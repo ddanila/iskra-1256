@@ -48,6 +48,19 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
     reg [31:0] rng;
     reg [15:0] cells[0:2047];
     reg init=0;
+    integer index;
+    wire [15:0] word_at_index;
+    reg [15:0] extra_cells[0:2047];
+`ifdef ISKRA_PACKED
+    integer xy;
+    always @(posedge init)
+        for(xy=0;xy<2048;xy++) begin
+            dut.ram.array.words[xy]=cells[xy];
+            if(EXPANSION) dut.expansion.array.words[xy]=extra_cells[xy];
+        end
+    assign word_at_index=index>=2048 ? dut.expansion.array.words[index-2048] :
+                                         dut.ram.array.words[index];
+`else
     // Chip coordinates follow power.h, before byte reversal and XY wiring.
     for (genvar bank=0;bank<2;bank++) for (genvar lane=0;lane<16;lane++) begin: chip
         integer xy;
@@ -55,15 +68,12 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             for (xy=0;xy<1024;xy++)
                 dut.ram.array.banks[bank].lanes[lane].chip.bits[xy]=cells[bank*1024+xy][lane];
     end
-    reg [15:0] extra_cells[0:2047];
     if(EXPANSION) for(genvar bank=0;bank<2;bank++) for(genvar lane=0;lane<16;lane++) begin: extra_chip
         integer xy;
         always @(posedge init)
             for(xy=0;xy<1024;xy++)
                 dut.expansion.array.banks[bank].lanes[lane].chip.bits[xy]=extra_cells[bank*1024+xy][lane];
     end
-    integer index;
-    wire [15:0] word_at_index;
     for (genvar bitno=0;bitno<16;bitno++) begin: peek
         assign word_at_index[bitno]=index>=3072 ?
             dut.expansion.array.banks[1].lanes[bitno].chip.bits[index-3072] :
@@ -72,14 +82,24 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             dut.ram.array.banks[0].lanes[bitno].chip.bits[index] :
             dut.ram.array.banks[1].lanes[bitno].chip.bits[index-1024];
     end
+`endif
     reg binary;
     reg [31:0] magic;
     reg [167:0] record;
     reg [47:0] transfer_record;
     reg [55:0] io_record;
+`ifdef ISKRA_PROFILE
+    import "DPI-C" function void sample_cost(input int phase_id,kind,timer);
+    import "DPI-C" function void costs_done();
+    integer phase_id,kind;
+    reg measure;
+`endif
     task snapshot;
         reg [15:0] expected;
         begin
+`ifdef ISKRA_PROFILE
+            sample_cost(phase_id,-1,1);
+`endif
             for (index=0;index<(EXPANSION ? 4096 : 2048);index++) begin
                 #1;
                 if(binary) begin
@@ -88,6 +108,9 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                 if (word_at_index!==expected)
                     begin history(); $fatal(1,"tick %d chip word %h got %b expected %b",tick,index,word_at_index,expected); end
             end
+`ifdef ISKRA_PROFILE
+            sample_cost(phase_id,6,1);
+`endif
         end
     endtask
     reg [14:0] ap;
@@ -281,7 +304,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
     reg cleared=0,done=0;
 `ifdef ISKRA_FORK
     import "DPI-C" function int branch_start(input int n);
-    integer checkpoint=0,branch_id=0;
+    integer checkpoint=0,branch_id=0,limit1,limit2,alt_count;
     task clone_suffix(input integer id);
         integer pos;
         begin
@@ -294,10 +317,11 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                 if(checkpoint && id==2) keyfile=$fopen("alternate.schedule","r");
                 else keyfile=$fopen(keypath,"r");
                 if(!fd || !cov || !keyfile || $fseek(keyfile,pos,0)!=0) $fatal(1,"branch files");
+                if(checkpoint && id==2 && alt_count>=0) contacts=alt_count;
                 if(!checkpoint) begin
                     dut.digit_trial=id;
                     contacts=delivered;
-                    retire_limit=retired+250000;
+                    retire_limit=retired+(id==1 ? limit1 : limit2);
                     #1;
                 end
             end
@@ -378,6 +402,9 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if(!cov) $fatal(1,"coverage path");
         end
 `ifdef ISKRA_FORK
+        if(!$value$plusargs("limit1=%d",limit1)) limit1=250000;
+        if(!$value$plusargs("limit2=%d",limit2)) limit2=250000;
+        if(!$value$plusargs("alt_count=%d",alt_count)) alt_count=-1;
         if(!$value$plusargs("checkpoint=%d",checkpoint)) checkpoint=0;
 `endif
         trainer=$test$plusargs("trainer");
@@ -448,6 +475,12 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
         if(stage==1) reset_cpu();
         tick=0;
         do begin
+`ifdef ISKRA_PROFILE
+            phase_id=delivered==0 ? 0 : delivered<contacts ? 1 : 2;
+            measure=(tick%251)==0;
+            kind=io_pending ? 2 : dut.pending ? 1 : 0;
+            if(measure) sample_cost(phase_id,-1,0);
+`endif
             if(dut.strict_gap) begin history(); $fatal(1,"unsupported opcode %h PC %h",rgm,last_pc); end
             if (dut.blocked || tick>(scripted ? 1200000000 : 400000))
                 begin history(); $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick); end
@@ -492,10 +525,22 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             pulse(); tick++;
             if (ev[21]) saved_ack=0;
             if (ev[0]) begin prev_pc=last_pc; last_pc=address; end
+`ifdef ISKRA_PROFILE
+            if(measure) sample_cost(phase_id,kind,0);
+`endif
             observe_rtl();
+`ifdef ISKRA_PROFILE
+            if(measure) sample_cost(phase_id,3,0);
+`endif
             compare();
+`ifdef ISKRA_PROFILE
+            if(measure) sample_cost(phase_id,4,0);
+`endif
             if (GUARDED) peripheral_step();
             else if (!cleared && ev[0] && address==8) begin snapshot(); cleared=1; end
+`ifdef ISKRA_PROFILE
+            if(measure) sample_cost(phase_id,5,0);
+`endif
             if(retire_limit && retired==retire_limit) begin
                 snapshot(); done=1;
                 $display("fixture ACC %h",~dut.acc);
@@ -503,7 +548,13 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if (raw && ev[0] && address=='h2e2) snapshot();
         end while (GUARDED ? !done : raw || !(ev[0] && address=='h2e2));
         if (!GUARDED) snapshot();
+`ifdef ISKRA_PROFILE
+        sample_cost(phase_id,-1,2);
+`endif
         if (scripted && (!retire_limit || retired<retire_limit)) video();
+`ifdef ISKRA_PROFILE
+        sample_cost(phase_id,7,2); costs_done();
+`endif
         if (!GUARDED && {sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
         if ((!GUARDED && !cleared) || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");
         if(cov) $fclose(cov);

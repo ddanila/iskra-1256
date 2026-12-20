@@ -195,8 +195,13 @@ the complement of the source offset and decrements it after IV. This
 choice reproduces the loop length. A direct preload would assert the
 detector on the first pass at offset zero instead of seven. Probe the
 three D22 pins and X10:25 at those two offsets to settle the mapping.
-П4 D32.4 also needs a simultaneous reading of pin 9, II.t2 and П3 109
-to establish when the correction rails are forced.
+The subtraction path is easier to distinguish in variant (2) of
+3.093.357. The line from П4 D3 pin 5 branches to D7.6 pin 13. Its
+inverted output on pin 12 runs up to D32.4 pin 9. D1.6 supplies II.t2
+to pin 8. This gives `109 = ~(II.t2 & subtract)` via X7:10 and X5:9
+for the arithmetic opcodes. Pin 6 of D3 is the adjacent addition line.
+Measure П3 109 together with 232 and the M2 select to establish when
+the asserted rails actually reach the adder.
 
 Run `make decimal-timing-proof` to check the transcription's sheet
 references, the NAND feedback equations, the bounded transaction order
@@ -231,3 +236,40 @@ carry levels. It joins each pair with the actual fast C result for
 both source groups. Where the two trials disagree, the functional
 result matches neither when comparing byte and flags together.
 Keep these exploratory suffixes out of firmware coverage.
+
+
+### What the gates establish
+
+Run `make decimal-physical-verify`. The [gate projection](../cosim/decimal_physical.sv)
+checks the decoder aliases, correction polarity and D12/D13 carry path.
+It exercises D10 at a proposed flag clock edge and models feedback
+through the M2 correction input. The clock edge is a trial. In particular,
+feeding both forced sixes straight back as a subtraction during II.t2
+would give $9A for $00 minus $00. This contradicts valid arithmetic.
+
+Yosys proves the independent digit and chained feedback constructions
+match their respective trial equations and agree on valid packed input.
+The exhaustive sweep compares the trial results and flags with the
+functional core. Inspect `correction.vcd`, `add-witness.json` and
+`sub-witness.json` under `build/decimal-invalid/`. The witnesses distinguish
+the hypotheses. They cannot select the physical feedback order.
+
+### ENTIER after the invalid digit
+
+`make decimal-entier-verify` searches neighboring arguments, minimizes the
+contact stream while preserving the original operands and checks the
+[−100.01 guard](../firmware/trainer-products.md#when-the-same-call-does-not-reach-a-wait).
+Only the two experimental children continue. Each repeats its complete
+native circuit state without reaching a keyboard wait. The detector
+compares RAM, stack, flags, device state and poll scheduling at retirement.
+Elapsed edges and the output-only CRT are excluded. Pending external
+input prevents a cycle claim. The generated `build/decimal-entier/report.md`
+gives the periods and the reduced contacts. The RTL checker follows both
+periods in each case and compares memory at the terminal snapshot.
+
+The first differing write to byte 1 is transient. The first different
+branch follows a later write to byte 6. At $070F, adding $67 to $89
+or $88 produces $F0 or $EF. Only the former sets W1. W2 stays low so
+both reach $0712, where the byte-wide path skips $0714. This explains
+the difference between the simulations. It leaves the original
+machine's ENTIER result open.

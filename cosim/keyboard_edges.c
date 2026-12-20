@@ -152,6 +152,8 @@ int main(int argc,char **argv) {
   unsigned checkpoint=atoi(argv[5]);
   stage=0;
   unsigned first=0;
+  bool scan=getenv("ISKRA_SCAN")!=NULL,reads=getenv("ISKRA_READS")!=NULL;
+  unsigned budget=scan ? 10000000 : 250000;
 #endif
   unsigned previous=0,repeats=0;
   unsigned pc=0,last_poll=ISKRA_ROM_SIZE,delivered=0,display=0,retired=0;
@@ -166,11 +168,20 @@ int main(int argc,char **argv) {
       } else result=iskra_machine_tick(&m);
       if(result==ISKRA_NEED_ALU && !checkpoint) {
         iskra_bus bus=iskra_machine_observe(&m);
+        if(scan && mode && bus.data!=0x35 && bus.data!=0x36) {
+          fprintf(stderr,"unsupported %u %04x %d\n",retired-first,bus.address,result);
+          return 0;
+        }
         assert(bus.data==0x35 || bus.data==0x36);
         if(!mode) {
           first=retired;
           mode=branch_machine(&m,&keys,argv[3],false);
-          if(mode) { contacts=delivered; limit=first+250000; }
+          if(mode) {
+            const char *end=getenv(mode==1 ? "ISKRA_SUFFIX1" : "ISKRA_SUFFIX2");
+            if(end) budget=atoi(end);
+            contacts=delivered;
+            limit=first+budget;
+          }
         }
         if(mode) {
           fprintf(stderr,"trial %u %04x %02x %02x\n",retired,bus.address,bus.data,255-s->regs.rgcm.value);
@@ -192,6 +203,12 @@ int main(int argc,char **argv) {
         return ferror(stdout);
       }
       if (result!=ISKRA_PROGRESS) {
+#ifdef ISKRA_FORK
+        if(scan && mode) {
+          fprintf(stderr,"unsupported %u %04x %d\n",retired-first,pc,result);
+          return 0;
+        }
+#endif
         fprintf(stderr,"stop %d PC %04x edge %u\n",result,pc,edge);
         return 1;
       }
@@ -241,10 +258,20 @@ int main(int argc,char **argv) {
              4*s->keyboard.armed+2*s->keyboard.request+s->keyboard.ready);
     }
 #ifdef ISKRA_FORK
-    if(mode && (ev&ISKRA_EV_RETIRE))
+    if(mode && scan && (ev&ISKRA_EV_RETIRE)) {
+      unsigned step=retired-first;
+      if(step==250000 || step==1000000 || step==4000000 || step==budget)
+        fprintf(stderr,"progress %u %04x\n",step,pc);
+      if(!stopping && !until_stop && !interrupt_at &&
+         cycle_length(s,step,pc,last_poll,retired-previous,repeats,display)) return 0;
+    }
+    if(mode && reads && (ev&ISKRA_EV_ANSWER) && !s->memory.request.write)
+      fprintf(stderr,"L %04x %02x\n",2*s->memory.request.address+s->memory.request.upper,
+              s->memory.response.data&255);
+    if(mode && !scan && (ev&ISKRA_EV_RETIRE))
       fprintf(stderr,"R %04x %04x %02x %u %u\n",pc,iskra_machine_observe(&m).address,
               255-s->regs.rgcm.value,s->regs.w1,s->regs.w2);
-    if(mode && (ev&ISKRA_EV_ANSWER) && s->memory.request.write)
+    if(mode && !scan && (ev&ISKRA_EV_ANSWER) && s->memory.request.write)
       fprintf(stderr,"W %04x %02x\n",2*s->memory.request.address+s->memory.request.upper,
               s->memory.request.data.data&255);
 #endif
@@ -261,7 +288,8 @@ int main(int argc,char **argv) {
 #ifdef ISKRA_FORK
     if(checkpoint && delivered+1==checkpoint) {
       fprintf(stderr,"checkpoint %u %ld\n",retired,ftell(stdout));
-      branch_machine(&m,&keys,argv[3],true);
+      if(branch_machine(&m,&keys,argv[3],true)==2 && getenv("ISKRA_ALT_COUNT"))
+        contacts=atoi(getenv("ISKRA_ALT_COUNT"));
     }
 #endif
     repeats=0;

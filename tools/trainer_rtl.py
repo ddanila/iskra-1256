@@ -52,6 +52,18 @@ def programs():
             yield "programs", name, source, total
 
 
+def contact_schedule(tokens, p7=False):
+    rows = []
+    for token in tokens:
+        match = re.fullmatch(r"([0-9a-fA-F]{1,2})(?:([+@])([0-9]{1,9}))?", token)
+        if not match or (match[2] == "@" and (p7 or match[3] != "6000")):
+            raise ValueError(token)
+        rows.append(
+            f"{match[1]} {match[3] if match[2] == '+' else 0} {match[3] if match[2] == '@' else 0}\n"
+        )
+    return "".join(rows)
+
+
 def run(
     name,
     source="",
@@ -71,6 +83,7 @@ def run(
     timed=False,
     binary=None,
     reference_build=False,
+    variant=None,
     extra_seed=None,
     extra_delay=None,
 ):
@@ -96,16 +109,8 @@ def run(
     path = folder / "keys"
     tokens = contacts if contacts is not None else [f"{k:02x}" for k in keys]
     path.write_text("".join(t + "\n" for t in tokens))
-    rows = []
-    for token in tokens:
-        match = re.fullmatch(r"([0-9a-fA-F]{1,2})(?:([+@])([0-9]{1,9}))?", token)
-        if not match or (match[2] == "@" and (p7 or match[3] != "6000")):
-            raise ValueError(token)
-        rows.append(
-            f"{match[1]} {match[3] if match[2] == '+' else 0} {match[3] if match[2] == '@' else 0}\n"
-        )
     schedule = folder / "schedule"
-    schedule.write_text("".join(rows))
+    schedule.write_text(contact_schedule(tokens, p7))
     if source:
         (folder / "source.txt").write_text(source + "\n")
         fast = trainer.replay(text, ram)
@@ -126,7 +131,7 @@ def run(
         if not compact or ram != 4:
             raise ValueError("timed replay requires a compact 4 KiB session")
         suffix = "-timed"
-    build = "ref" if reference_build else "obj"
+    build = variant or ("ref" if reference_build else "obj")
     command = (
         [str(OUT / (build + suffix) / VLT.name)]
         if accelerate

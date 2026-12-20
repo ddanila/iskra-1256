@@ -33,20 +33,32 @@ def identity(image, keys, profile):
     return digest.hexdigest()
 
 
-def rom_image():
+def rom_image(p7=False):
+    if p7:
+        root = ROOT / "build/functional"
+        return (root / "p7.bin").read_bytes() + (root / "valid.bin").read_bytes()
     return (ROM / "rom.bin").read_bytes() + (ROM / "valid.bin").read_bytes()
 
 
-def prepare(folder, label, keys):
+def prepare(folder, label, keys, p7=False):
     (folder / f"{label}.keys").write_text("".join(k + "\n" for k in keys))
-    (folder / f"{label}.schedule").write_text("".join(k + " 0 0\n" for k in keys))
+    (folder / f"{label}.schedule").write_text(trainer_rtl.contact_schedule(keys, p7))
 
 
 def simulate(folder, label, keys, checkpoint, image, profile):
-    schedule = "".join(k + " 0 0\n" for k in keys)
+    p7 = profile[0] == "p7"
+    expanded = profile[1] == 8
+    schedule = trainer_rtl.contact_schedule(keys, p7)
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env["ISKRA_GUARD"] = "1"
+    if p7:
+        env["ISKRA_P7_SESSION"] = "1"
+    if expanded:
+        env["ISKRA_EXPANSION"] = "1"
+    alt = profile[-1]
+    if alt is not None:
+        env["ISKRA_ALT_COUNT"] = str(len(alt))
     with (
         (folder / f"{label}.trace").open("wb") as trace,
         (folder / f"{label}.native").open("wb") as log,
@@ -68,16 +80,23 @@ def simulate(folder, label, keys, checkpoint, image, profile):
             check=True,
             timeout=180,
         )
-    current = rom_image()
+    current = rom_image(p7)
     if (folder / f"{label}.schedule").read_text() != schedule or identity(
         image, keys, profile
     ) != identity(current, (folder / f"{label}.keys").read_text().split(), profile):
         raise ValueError("checkpoint inputs changed")
+    if alt is not None and (
+        (folder / "alternate.keys").read_text().split() != alt
+        or (folder / "alternate.schedule").read_text()
+        != trainer_rtl.contact_schedule(alt, p7)
+    ):
+        raise ValueError("alternate schedule changed")
     with (folder / f"{label}.rtl").open("wb") as log:
         subprocess.run(
             [
-                PERF / "fork/Vstartup_integrated",
-                "+trainer",
+                PERF / ("fork8" if expanded else "fork") / "Vstartup_integrated",
+                "+p7_session" if p7 else "+trainer",
+                f"+alt_count={len(alt) if alt is not None else -1}",
                 f"+trace={label}.trace",
                 "+seed=1",
                 f"+keys={label}.schedule",
@@ -103,27 +122,45 @@ def simulate(folder, label, keys, checkpoint, image, profile):
     return cold, native
 
 
-def run(name, keys, guard):
+def run(name, keys, guard, *, prefix=None, alternate=None, p7=False, ram=4):
+    if ram not in (4, 8) or (guard and (p7 or ram != 4 or alternate is not None)):
+        raise ValueError("invalid checkpoint profile")
+    if not guard:
+        if prefix is None:
+            prefix = len(keys) - 1
+        if alternate is None:
+            alternate = keys[:-1] + ["4d"]
+        if (
+            not 0 <= prefix < min(len(keys), len(alternate))
+            or keys[:prefix] != alternate[:prefix]
+        ):
+            raise ValueError("checkpoint prefix differs")
     folder = (OUT if guard else PERF) / name
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "build").mkdir(exist_ok=True)
-    for item in ["trainer", "bosgi"]:
+    for item in ["functional" if p7 else "trainer", "bosgi"]:
         link = folder / "build" / item
         if not link.exists():
             link.symlink_to(ROOT / "build" / item)
     (folder / "result.json").unlink(missing_ok=True)
     for stale in folder.glob("branch*.*"):
         stale.unlink()
-    image = rom_image()
-    checkpoint = 0 if guard else len(keys)
-    profile = ["trainer", 4, 1, checkpoint, guard]
+    image = rom_image(p7)
+    checkpoint = 0 if guard else prefix + 1
+    profile = ["p7" if p7 else "trainer", ram, 1, checkpoint, guard, alternate]
     stamp = identity(image, keys, profile)
-    prepare(folder, "cold", keys)
+    prepare(folder, "cold", keys, p7)
     if not guard:
-        alternate = keys[:-1] + ["4d"]
-        prepare(folder, "alternate", alternate)
+        prepare(folder, "alternate", alternate, p7)
     cold, native = simulate(folder, "cold", keys, checkpoint, image, profile)
-    data = {"case": name, "identity": stamp, "contacts": keys}
+    data = {
+        "case": name,
+        "rom": profile[0],
+        "ramKiB": ram,
+        "prefix": prefix,
+        "identity": stamp,
+        "contacts": keys,
+    }
 
     def elapsed(text):
         return float(re.search(r"elapsed ([0-9.]+)", text)[1])
@@ -131,7 +168,7 @@ def run(name, keys, guard):
     if not guard:
         # Beyond the last wait means an independent cold run, with no fork.
         other, _ = simulate(
-            folder, "alternate", alternate, len(keys) + 2, image, profile
+            folder, "alternate", alternate, len(alternate) + 2, image, profile
         )
         off = int(re.search(r"checkpoint \d+ (\d+)", native)[1])
         cov = int(re.search(r"checkpoint \d+ (\d+)", cold)[1])
@@ -241,17 +278,48 @@ def run(name, keys, guard):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["checkpoint", "invalid"])
+    parser.add_argument("group", choices=["checkpoint", "extended", "invalid"])
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
-    if args.group == "checkpoint":
+    if args.group != "invalid":
         from . import trainer
 
         _, _, source, _ = next(trainer_rtl.programs())
         keys = [
             f"{k:02x}" for k in trainer.contacts(trainer.program(source) + "<DISPLAY>")
         ]
-        run("addition", keys, None)
+        if args.group == "checkpoint":
+            run("addition", keys, None)
+        else:
+            deck = json.loads(Path("build/workloads.json").read_text())["programs"]
+            life = next(row["contacts"] for row in deck if row["id"] == "life")
+            for ram in (4, 8):
+                run(
+                    f"trainer-{ram}",
+                    keys,
+                    None,
+                    prefix=len(keys) - 3,
+                    alternate=keys[:-1] + ["4d", "53"],
+                    ram=ram,
+                )
+                run(
+                    f"p7-{ram}",
+                    life[:12],
+                    None,
+                    prefix=9,
+                    alternate=life[:14],
+                    p7=True,
+                    ram=ram,
+                )
+                run(
+                    f"entry-{ram}",
+                    life[:48],
+                    None,
+                    prefix=45,
+                    alternate=life[:50],
+                    p7=True,
+                    ram=ram,
+                )
     else:
         OUT.mkdir(exist_ok=True, parents=True)
         (OUT / "trials.json").unlink(missing_ok=True)

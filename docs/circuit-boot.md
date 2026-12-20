@@ -364,3 +364,32 @@ any change to the image, power pattern, profile or contact prefix.
 `make rtl-research-verify` combines the extended suite with the short
 performance check, [pin audit and invalid-digit trials](flags.md#following-the-terminal-count).
 It needs Linux, Verilator with process cloning, Icarus and Yosys.
+
+### Comparing replay costs
+
+Run `make rtl-profile` for repeated addition and initial П7 program
+entry windows. In `build/rtl-performance/windows.json`, compare
+`medianCpuSpeedup` and the separate native producer CPU time.
+The instrumented build samples every 251st step. Clock, RAM-pending
+and I/O-pending samples include evaluation and scheduling. Coverage,
+comparison and device handling have separate timers. Snapshot and final
+video times are measured on every invocation. Timer overhead and nested
+snapshot work prevent summing these values into a wall-time estimate.
+Execution begins at the last contact of each window.
+
+Run `make rtl-fast` for packed addition, Жизнь and Питон alone.
+`make rtl-performance-extended` also compares complete chip-level
+and packed replays. The optional packed build replaces the storage
+lanes under the resolved П2 controller with physical words. It preserves
+the XY wiring, nibble enables and ROM delay. The ordinary chip path
+remains the reference. Compare the timings in `extended.json` on an
+otherwise idle machine. Equal waits, native logs, displays, coverage
+sets and step counts are required even when timings vary.
+
+`make rtl-checkpoint-extended` exercises both ROMs and memory sizes.
+For a custom pair, pass `prefix` (number of contacts already delivered),
+`alternate` (complete second stream), `p7` and `ram` to
+`tools.rtl_trials.run(name, keys, None, ...)`. Both streams must
+share that prefix and supply at least one further contact. Each
+continuation is checked against its own cold replay. Reusing the
+startup and entry work helps most when the remaining suffix is short.

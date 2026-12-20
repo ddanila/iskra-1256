@@ -6,7 +6,8 @@ P5b,feedback,D23.3:9/10/11,D23.3:8,D26.2:5,I.t1 inverted and 234 and D26.1,drawn
 P5b,feedback,D14.4:11,D26.2:4/5→6,D23.3:10 and 234,arithmetic and III.t3 set,drawn
 BP,feedback,X10:34,234,X6:34,high repeats,drawn
 P3,feedback,234,D23.2,D30/D31,period decision,drawn
-P4a,correction,D2:6,D1.6:12 > D32.4:8/9→10,110,II.t2 and unresolved enable on 9,partial
+P4a,correction,D2:6,D1.6:12 > D32.4:8,110,II.t2,drawn
+P4b,correction,D3:5,D7.6:13→12 > D32.4:9→10,110,low for subtraction during II.t2,drawn
 BP,correction,X7:10,110 to 109,X5:9,low forces both,drawn
 P3,correction,109,D21.3/D25.3 and complemented D10 outputs,correction rails,low forces both,drawn
 BP,clear1,X8:27,227 to 225,X6:25,active low,drawn
@@ -15,3 +16,5 @@ P3,clear2,226,clear,D10.1:1,active low,drawn
 BP,clock,X8:34,234 to 232,X6:32,clock,drawn
 P3,clock,232,clock,D10.1/2,sampling edge unresolved,partial
 P2,terminal,source offset,complement and decrement,D22.3/2/6,advance after IV,trial
+P3,adjustment,D12 carry,D13 carry input,upper nibble,chained binary mode,drawn
+P3,adjustment,correction rails,M2 correction select > D12 and D13,corrected byte,feedback selection after 109 release,trial
