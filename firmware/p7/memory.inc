@@ -26,6 +26,8 @@
 .var io_status = $F0
 .var workspace_offset = $78
 .equ line_position_low, $37
+; The power sequence uses the same byte for the base sign and then parity.
+.equ power_sign_state, $37
 .var line_position_page = $38
 
 ; Register aliases apply only inside the transfer helper.

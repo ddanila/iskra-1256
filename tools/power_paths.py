@@ -111,6 +111,38 @@ def guide_power(name, rows, mark, trainer):
                 "Test for an integer" if n == 0 else "Test for an even integer",
                 f"Divide twelve by {divisor} and keep the remainder. Zero lets the negative base proceed.",
             )
+    if not trainer and sample == "minus":
+        from .reading_stops import prior_byte
+
+        stop = ordered_stops(name, rows, mark, start=divisions[1])
+        stop(
+            0x3E6A,
+            "Select the even power",
+            "Selector eight reads $FA from $3E74. Follow the CALL at $3EFA.",
+            dispatch=(0x3E74, 0xFA),
+            dest=0x3EFA,
+        )
+        clear = stop(
+            0x3AD7,
+            "Discard the negative sign",
+            "The base supplied $80. An even exponent allows a positive result.",
+            write=(0x37, 0),
+        )
+        if clear[-2] != 0x80 or prior_byte(rows, 0x37, divisions[1]) != 0x80:
+            raise ValueError(f"{name} lost the saved base sign")
+        stop(
+            0x3E6A,
+            "Resume at selector nine",
+            "This time the next CALL is at $3EFC. It enters the increment at $3ADB.",
+            dispatch=(0x3E75, 0xFC),
+            dest=0x3EFC,
+        )
+        stop(
+            0x3ADD,
+            "Advance the sign byte",
+            "Increment zero to one before clearing the sign of B2.",
+            write=(0x37, 1),
+        )
     guards = [i for i in sites(0x304 if trainer else 0x1604) if run[i][37] == 0xA5]
     if sample in ("base", "arg") or (
         trainer and sample in ("eight", "below", "minus", "multiply")

@@ -226,11 +226,14 @@ scientific_set_bits_c0:
     BANK                      ; 3AB3 УСП
     CALL store_statement_flags ; 3AB4 ПВ
 
-; observed · Save bit seven of B2 during 9^3
+; Contract · With ACC zero, save the base sign from B2 in $0037.
+;   Set up the second digit group and both offsets across the bank.
+;   A2 and A6 change. Enter clear_math_sign to strip the working sign.
+;   For (−3)^12 the saved $80 survives the divisions by one and two.
 save_power_sign:
     ADD B2                    ; 3AB6 +В
     ANDI sign_bit             ; 3AB7 ∧
-    ST [pending_lines]        ; 3AB9 ↑Я
+    ST [power_sign_state]     ; 3AB9 ↑Я
     ADD BB                    ; 3ABB +В
     ST A2                     ; 3ABC ↑А
     ORI $08                   ; 3ABD ∨
@@ -253,14 +256,18 @@ save_power_sign:
     ST A6                     ; 3AD4 ↑А
     JMP clear_math_sign       ; 3AD5 БП
 
-; Static call candidate. Bank selection and return path need a trace.
-scientific_store_pending_lines:
-    ST [pending_lines]        ; 3AD7 ↑Я ?
-    CALL select_math_digit    ; 3AD9 ПВ ?
+; Contract · Selector eight leaves ACC zero. Replace the saved $80 at
+;   $0037 with zero after the even exponent test. The next CALL sets
+;   A5.low to nine. In (−3)^12 selector nine reaches $3ADB via $3EFC.
+clear_even_power_sign:
+    ST [power_sign_state]     ; 3AD7 ↑Я
+    CALL select_math_digit    ; 3AD9 ПВ
 
-; observed · Clear bit seven of B2 after incrementing the saved byte
+; Contract · Selector nine advances $0037 before masking B2. With the
+;   zero from selector eight, ADDK.ST makes the stored byte one and
+;   leaves ACC zero. Continue through the shared group setup at $3AE2.
 clear_power_sign:
-    ADD [pending_lines]       ; 3ADB +Я
+    ADD [power_sign_state]    ; 3ADB +Я
     ADDK.ST 1                 ; 3ADD +К↑
 
 clear_math_sign:
@@ -1112,7 +1119,7 @@ dispatch_math_nibble:
     .byte lo(extract_operand_sign) ; 3E71 dispatch offset
     .byte lo(cosine_path)     ; 3E72 dispatch offset
     .byte lo(power_path)      ; 3E73 dispatch offset
-    .byte $FA                 ; 3E74 unclassified
+    .byte lo(even_power_path) ; 3E74 dispatch offset
     .byte lo(begin_clear_power_sign) ; 3E75 dispatch offset
     .byte $FE                 ; 3E76 dispatch offset via $3E6A
     .byte lo(test_exponent_bit_six) ; 3E77 dispatch offset
@@ -1257,7 +1264,11 @@ begin_save_and_clear_math_sign:
 ;   Compare the trainer shortcut at $0800 and the square rewrite at $2E09.
 power_path:
     CALL save_power_sign      ; 3EF8 ПВ
-    CALL scientific_store_pending_lines ; 3EFA ПВ ?
+
+; Entry · Selector eight takes this CALL after the second zero remainder
+;   in (−3)^12. Compare the direct entry for selector seven above.
+even_power_path:
+    CALL clear_even_power_sign ; 3EFA ПВ
 
 ; Contract · Clear the saved power sign before the next initialization.
 begin_clear_power_sign:
