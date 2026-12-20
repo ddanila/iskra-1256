@@ -5,7 +5,8 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from tools import quorum as q, quorum_flow as flow
+from tools import quorum as q
+from tools import quorum_flow as flow
 from tools.isa_diff import OUT, fixture, lean, require
 
 
@@ -25,17 +26,17 @@ def projections(rows, dest, model, checks):
     ):
         op = row[0]
         observed = dict(q.observations(vector, *peers))
-        fields = dict(
-            acc=v[3],
-            w1=v[4],
-            w2=v[5],
-            page=v[7],
-            address_low=v[8],
-            address_high=v[9],
-            pc_low=v[1],
-            stored=v[19],
-            taken=int(v[1] == row[1]),
-        )
+        fields = {
+            "acc": v[3],
+            "w1": v[4],
+            "w2": v[5],
+            "page": v[7],
+            "address_low": v[8],
+            "address_high": v[9],
+            "pc_low": v[1],
+            "stored": v[19],
+            "taken": int(v[1] == row[1]),
+        }
         fields.update({f"ram{i}": v[20 + i] for i in range(8)})
         if len(vector) == 8:
             fields["pc"] = bytes([v[2], v[1]])
@@ -89,16 +90,16 @@ def controls(dest, model, checks):
         for line in trace:
             op, h, live = flow.rtl(line, history, live)
         a = flow.fields(r)
-        fields = dict(
-            pc=v[1] + 256 * v[2],
-            acc=v[3],
-            w1=v[4],
-            w2=v[5],
-            bank=v[6],
-            sp=v[10],
-            status=v[0],
-            reads=[v[29 + 2 * i] + 256 * v[30 + 2 * i] for i in range(v[28])],
-        )
+        fields = {
+            "pc": v[1] + 256 * v[2],
+            "acc": v[3],
+            "w1": v[4],
+            "w2": v[5],
+            "bank": v[6],
+            "sp": v[10],
+            "status": v[0],
+            "reads": [v[29 + 2 * i] + 256 * v[30 + 2 * i] for i in range(v[28])],
+        }
         if op < 32:
             fields["stack"] = {1: v[13] + 256 * v[14]}
         for key, value in fields.items():
@@ -118,7 +119,7 @@ def main():
         projections(rows, dest, model, checks)
     controls(dest, model, checks)
     assert all(checks.values())
-    (OUT / "peers.json").write_text(json.dumps(dict(model=pin, fields=checks), indent=2) + "\n")
+    (OUT / "peers.json").write_text(json.dumps({"model": pin, "fields": checks}, indent=2) + "\n")
     print("Lean / Rattle / RTL projections", len(checks), "opcodes")
 
 

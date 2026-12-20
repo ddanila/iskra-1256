@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="730" height="172" viewBox="0 0 730 172" role="img" aria-label="One bank bit and five page bits followed by eight offset bits">
+<g font-family="DejaVu Sans Mono,monospace" font-size="15" fill="#163048">
+ <text x="0" y="21">13</text><text x="56" y="21">12</text><text x="285" y="21">8</text><text x="315" y="21">7</text><text x="720" y="21">0</text>
+ <path fill="#ba442c" d="M0 33h48v52H0z"/><path fill="#14675f" d="M53 33h255v52H53z"/><path fill="#17344d" d="M313 33h417v52H313z"/>
+ <g fill="white" text-anchor="middle" font-size="19"><text x="24" y="66">B</text><text x="180" y="66">CALL[4:0]</text><text x="522" y="66">operand[7:0]</text></g>
+ <path stroke="#17344d" fill="none" d="M1 97v10h305V97m10 0v10h412V97"/>
+ <g text-anchor="middle"><text x="153" y="134">6-bit page</text><text x="522" y="134">8-bit offset</text></g>
+ <text x="0" y="166" fill="#14675f">BANK = 1    ·    opcode = 03    ·    operand = 45    →    PC = 2345</text>
+</g></svg>

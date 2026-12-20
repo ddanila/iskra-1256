@@ -178,6 +178,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 166 | П12 bus timing | 3.055.146 Э3 +38, +13, +2 | CPU selection and settled command events reproduce ROM sessions | Select retention, asynchronous preset order and IM release within ВЫЗОВ | Scope net 15, D29.2 and IM during selection, $04 and $0F |
 | 167 | Tape speed correction | [WAV transfers](p12.md#from-a-transfer-to-the-drive) | Separate passes require alignment and region 16 includes a channel slip | Original inter-track skew and absolute motor variation | Compare a simultaneous two-track connector capture with the same medium on an audio deck |
 | 168 | High dispatch pages | П6, opcodes 30 and 38 | [Indexed reads](../formal/quorum/README.md#indexed-rom-reads) | Functional 30 forms a PC beyond 3FFF. Alias 38 rejects pages above 3F | Capture page lines and УСП after page byte 40 on hardware |
+| 169 | Retained address after decimal arithmetic | 3.030.002 ТО §§1.1, 1.5, 1.10 | Functional BCD leaves the ordinary RAM address latch unchanged | Does the next K store reuse a decimal cell on the board? | Select cell 43, run a one-byte decimal field and trace the address of ADDK.ST 1 |
 
 ## One capture that would settle several rows
 

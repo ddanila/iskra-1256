@@ -1250,3 +1250,10 @@ isa-diff: isa-check isa-proofs
 	$(PYTHON) -m tools.isa_diff
 isa-peers: isa-lean quorum-restore
 	$(PYTHON) -m tools.isa_peers
+
+.PHONY: isa isa-web isa-pdf isa-translation
+isa: isa-diff isa-translation isa-pdf
+isa-web isa-pdf: isa-check
+	$(PYTHON) -m tools.isa_publish $(@:isa-%=%)
+isa-translation:
+	$(PYTHON) -m tools.isa_publish translation

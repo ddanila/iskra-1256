@@ -1,0 +1,93 @@
+:root{--ink:#172f46;--sea:#12675d;--rust:#ae3e24;--line:#c3d0d5;--paper:#fffefa;--mist:#edf4f3;color:var(--ink);font:17px/1.53 "Lato","DejaVu Sans",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eeee}
+a{color:var(--sea);text-underline-offset:.18em}
+nav{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:1.2em;justify-content:center;flex-wrap:wrap;background:var(--ink);padding:.65em;font-size:.85em}
+nav a{color:white;text-decoration:none}
+button,input{padding:.55em .85em;border:1px solid var(--line);border-radius:4px;background:white;color:var(--ink);font:inherit}
+button{cursor:pointer}
+section{margin:1.2em auto;padding:3.3em 4em;background:var(--paper);max-width:980px;scroll-margin-top:6em}
+section:target h1,article:target h2{color:var(--rust)}
+article{scroll-margin-top:6em}
+h1,h2,h3,p{margin:0 0 .65em}
+h1{font-size:2.05em;line-height:1.1;letter-spacing:-.03em}
+h2{font-size:1.25em;line-height:1.2;margin-top:1.25em}
+h3{font-size:1em}
+header,footer,.tag{font: bold .72em "DejaVu Sans Mono",monospace;letter-spacing:.09em;text-transform:uppercase;display:flex;justify-content:space-between}
+header{color:var(--sea);border-top:3px solid;padding-top:.7em;margin-bottom:2.5em}
+footer{padding-top:.7em;border-top:1px solid var(--line);margin-top:3em;color:#435e70}
+.tag{color:var(--rust);margin:.6em 0}
+code,pre,.mono,.bits,td:first-child{font-family:"DejaVu Sans Mono",monospace;font-size:.9em}
+pre{background:var(--mist);padding:1em;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:.9em;margin:1.3em 0}
+th,td{text-align:left;padding:.38em .6em;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--ink);color:white}
+tr:nth-child(even){background:var(--mist)}
+.cover{color:white;background:var(--ink);min-height:710px;display:flex;flex-direction:column;justify-content:space-between}
+.cover h1{font:600 5.5em/1 "Lato","DejaVu Sans",sans-serif;letter-spacing:-.05em}
+.cover h2{font-size:2.25em;margin:.35em 0 1.3em;font-weight:400}
+.cover header,.cover footer,.cover a{color:#93ded1}
+.cover p{max-width:30em;font-size:1.1em}
+.cover svg{width:100%;margin:1em 0}
+svg{max-width:100%;height:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:1.5em}
+.contents a{display:block;text-decoration:none;border-bottom:1px solid var(--line);padding:.4em 0}
+.contents b{color:var(--rust);display:inline-block;width:2.8em}
+.matrix{min-width:625px;table-layout:fixed;margin:1em 0}
+.matrix td,.matrix th{font-size:.76em;text-align:center;padding:0;border:2px solid var(--paper);vertical-align:middle}
+.matrix a{display:block;text-decoration:none;padding:.55em .04em;color:var(--ink);font-weight:bold}
+.matrix a:hover,.matrix a:focus{background:var(--ink);color:white}
+.matrix small{display:block;font:normal .9em "DejaVu Sans Mono",monospace}
+.octal small{display:inline;margin-right:1em}
+.octal a{padding:.22em 0}
+.map{overflow:auto}
+.f0{background:#cae8df}.f1{background:#f6dccb}.f2{background:#d9e6f4}.f3{background:#f3e8b6}.f4{background:#e2d9ed}.f5{background:#e5e7e6}.f6{background:#f9c9c4}
+.legend span{display:inline-block;font-size:.76em;padding:.35em .6em;margin:.15em}
+article{border-top:2px solid var(--sea);padding:.75em 0 1.2em}
+article h2{margin:0;font:700 1.35em "DejaVu Sans Mono",monospace}
+article h2 small{float:right;color:var(--sea);font-size:.8em}
+article p{margin:.38em 0;font-size:.92em}
+article p b{color:var(--sea);margin-right:.45em}
+.bits{display:inline-flex;gap:1px;margin-right:.65em}
+.bits i{font-style:normal;padding:.12em .45em;background:var(--ink);color:white}
+.bits i.var{background:var(--sea)}
+.example{background:var(--mist);padding:.55em;font:.83em "DejaVu Sans Mono",monospace}
+details{font-size:.85em}summary{cursor:pointer;color:var(--sea)}
+.quiet{color:#476171;font-size:.88em}
+.compact{font-size:.8em}
+#matches{position:absolute;background:white;top:100%;width:min(500px,96%);box-shadow:0 8px 26px #162c4733;max-height:58vh;overflow:auto}
+#matches a{display:block;color:var(--ink);padding:.65em;border-bottom:1px solid var(--line)}
+#matches a:hover{background:var(--mist)}
+@media screen and (max-width:720px){section{padding:1.4em;font-size:.86em}.cols{display:block}.cover h1{font-size:3.5em}nav{gap:.7em;font-size:.75em}article h2 small{float:none;display:block}.contents a{padding:.75em}table{font-size:.75em}td,th{padding:.3em}section{overflow:auto}}
+@page{size:A4;margin:0}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{background:white;font-size:11.2pt;line-height:1.46}
+ nav,details,.screen{display:none}
+ section{position:relative;margin:0;padding:16mm 17mm 19mm;min-height:296mm;break-before:page}
+ section:first-of-type{break-before:auto}
+ footer{position:absolute;left:17mm;right:17mm;bottom:11mm}
+ header{margin-bottom:2em}
+ .cover{min-height:296mm;padding-bottom:38mm}
+ .cover h1{font-size:5em}
+ .map{overflow:visible}
+ .matrix{min-width:0;font-size:.83em}
+ .matrix td,.matrix th{font-size:.72em}
+ .matrix a{padding:.78em 0}
+ .octal a{padding:.4em 0}
+ article{font-size:1.04em;break-inside:avoid}
+ .group h1{font-size:1.55em}
+ .compact{font-size:8.4pt}
+ .card header{margin-bottom:1em}
+ .card h1{font-size:1.6em}
+ .card table:not(.matrix){font-size:8.5pt;line-height:1.12}
+ .card td{padding:.21em}
+ .card .matrix td{padding:0}
+ .card p{font-size:9.6pt}
+ .card h2{font-size:1.05em}
+ a{color:inherit;text-decoration:none}
+}
+.matrix td{font-family:"Lato","DejaVu Sans",sans-serif}
+.hex b{display:block}
+.hex .wide{width:140%;margin-left:-20%;transform:scaleX(.73)}
+@media screen{.hex{min-width:800px}}

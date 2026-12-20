@@ -103,19 +103,19 @@ def examples():
     docs = list(entries())
     rows = [fixture(*bytes.fromhex(x["hex"])) for x in docs]
     for x, r, v in zip(docs, rows, compare(rows), strict=True):
-        values = dict(
-            PC=v[1] + 256 * v[2],
-            ACC=v[3],
-            W=16 * v[4] + v[5],
-            BANK=v[6],
-            PAGE=v[7],
-            SP=v[10],
-            TOP=v[13] + 256 * v[14],
-            IN=v[15],
-            OUT=v[16],
-            M=v[19],
-            D0=v[20],
-        )
+        values = {
+            "PC": v[1] + 256 * v[2],
+            "ACC": v[3],
+            "W": 16 * v[4] + v[5],
+            "BANK": v[6],
+            "PAGE": v[7],
+            "SP": v[10],
+            "TOP": v[13] + 256 * v[14],
+            "IN": v[15],
+            "OUT": v[16],
+            "M": v[19],
+            "D0": v[20],
+        }
         require(v[0] == 0, r, "example failed")
         for field in x["result"].split():
             key, n = field.split("=")
@@ -230,13 +230,13 @@ def main():
             batch.clear()
     if batch:
         compare(batch)
-    report = dict(
-        examples=len(list(entries())),
-        comparisons=counts.total(),
-        encodings=dict(counts),
-        separate=boundaries(),
-        mutations=mutations(),
-    )
+    report = {
+        "examples": len(list(entries())),
+        "comparisons": counts.total(),
+        "encodings": dict(counts),
+        "separate": boundaries(),
+        "mutations": mutations(),
+    }
     (OUT / "conformance.json").write_text(json.dumps(report, indent=2) + "\n")
     print("ISA conformance", report["comparisons"], "C comparisons", len(counts), "raw opcodes")
 

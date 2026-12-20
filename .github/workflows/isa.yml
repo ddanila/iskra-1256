@@ -1,0 +1,69 @@
+name: Iskra ISA
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/isa.yml'
+      - 'Makefile'
+      - 'isa/**'
+      - 'tools/isa_*.py'
+      - 'tools/assembler.py'
+      - 'tools/logic_manual.py'
+      - 'cosim/isa_step.c'
+      - 'tests/test_isa_manual.py'
+      - 'third_party/dac-emulation'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: iskra-isa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  manual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git submodule update --init --depth 1 third_party/dac-emulation
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-lato fonts-dejavu-core poppler-utils zstd
+          python3 -m pip install --only-binary=:all: Markdown==3.10.2
+      - uses: actions/cache@v4
+        with:
+          path: build/lean.tar.zst
+          key: linux-lean-${{ hashFiles('isa/lean/lean-toolchain') }}
+      - name: Verify the prebuilt toolchain
+        run: |
+          mkdir -p build
+          if [[ ! -f build/lean.tar.zst ]]; then
+            curl -fsSL --retry 3 https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux.tar.zst -o build/lean.tar.zst
+          fi
+          echo "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235  build/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf build/lean.tar.zst -C build
+          echo "$PWD/build/lean-4.33.1-linux/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: isa/lean/.lake/build
+          key: isa-${{ hashFiles('isa/lean/lean-toolchain') }}-${{ hashFiles('isa/lean/**/*.lean', 'isa/lean/lakefile.toml') }}
+          restore-keys: |
+            isa-${{ hashFiles('isa/lean/lean-toolchain') }}-
+      - run: |
+          lean --version
+          python3 -m unittest discover -s tests -p test_isa_manual.py
+          make isa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iskra-isa
+          retention-days: 7
+          path: |
+            build/isa/*.html
+            build/isa/*.pdf
+            build/isa/*.json
+            build/isa/failure.bin

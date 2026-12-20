@@ -146,3 +146,35 @@ private def nested (depth : Nat) : Bool := Id.run do
 
 #guard [1,2,15,16,17].all nested
 end Iskra
+
+namespace Iskra
+
+theorem aliasTarget (op : Byte) (h : category op = .alias) :
+    category (canonical op) = .listed ∧ canonical op ≠ op := by
+  have check : ∀ i : Fin 256, category (byte i.val) = .alias →
+      category (canonical (byte i.val)) = .listed ∧ canonical (byte i.val) ≠ byte i.val := by
+    decide +kernel
+  have atOp := check op.toFin
+  simp [byte] at atOp
+  exact atOp h
+
+theorem otherSlot (s : State) (target : PC) (i : Slot) (h : i ≠ s.sp+1) :
+    (push s target).stack i = s.stack i ∧ (push s target).live i = s.live i := by
+  simp only [push, put, if_neg h, and_self]
+
+theorem packedValid (a b : Byte) (sub c : Bool) :
+    validBCD (pair a b sub c).1 = true := by
+  let d := digit (lo a).toNat (lo b).toNat sub c
+  generalize he : (pair a b sub c).1 = v
+  have bound (x y : Nat) (k : Bool) : (digit x y sub k).1 < 10 := Nat.mod_lt _ (by decide)
+  have hlo := bound (lo a).toNat (lo b).toNat c
+  have hhi := bound (a >>> 4).toNat (b >>> 4).toNat d.2
+  change byte (d.1 + 16 * (digit (a >>> 4).toNat (b >>> 4).toNat sub d.2).1) = v at he
+  change d.1 < 10 at hlo
+  generalize (digit (a >>> 4).toNat (b >>> 4).toNat sub d.2).1 = hi at *
+  generalize d.1 = low at *
+  subst v
+  have valid : ∀ x y : Fin 10, validBCD (byte (x.val + 16*y.val)) = true := by decide +kernel
+  exact valid ⟨low,hlo⟩ ⟨hi,hhi⟩
+
+end Iskra
