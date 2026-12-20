@@ -1,0 +1,126 @@
+-- Appended to the unmodified pilot module for standalone checking.
+-- Export syntax only. Natural arithmetic is bounded by the renderer before
+-- it selects the C and SystemVerilog widths.
+data Expr : Type 0 where
+    Page Offset Acc Arg Z C Cn : Expr
+    Num : ℕ → Expr
+    Plus Minus Band Bor Bxor Eq Ge : Expr → Expr → Expr
+    Low Byte : Expr → Expr
+    Choose : Expr → Expr → Expr → Expr
+
+abbrev eval : State → ℕ → Bool → Expr → ℕ
+eval m b n Page = m.0
+eval m b n Offset = m.1
+eval m b n Acc = m.2
+eval m b n Arg = b
+eval m b n Z = pin m.3
+eval m b n C = pin m.4
+eval m b n Cn = pin n
+eval m b n (Num i) = i
+eval m b n (Plus x y) = eval m b n x + eval m b n y
+eval m b n (Minus x y) = eval m b n x - eval m b n y
+eval m b n (Band x y) = bit_and (eval m b n x) (eval m b n y)
+eval m b n (Bor x y) = bit_or (eval m b n x) (eval m b n y)
+eval m b n (Bxor x y) = bit_xor (eval m b n x) (eval m b n y)
+eval m b n (Eq x y) = pin (eqb (eval m b n x) (eval m b n y))
+eval m b n (Ge x y) = pin (leb (eval m b n y) (eval m b n x))
+eval m b n (Low x) = eval m b n x % 16
+eval m b n (Byte x) = eval m b n x % 256
+eval m b n (Choose q x y) = cond (eqb (eval m b n q) 1) (eval m b n x) (eval m b n y)
+
+abbrev output : Logic → Expr
+output Xori = Bxor Acc Arg
+output Andi = Band Acc Arg
+output Ori = Bor Acc Arg
+
+abbrev addends : Logic → ℕ → Expr → Expr → Expr
+addends Xori w a b = Plus a b
+addends Andi w a b = Plus a (Band a (Minus (Num (w - 1)) b))
+addends Ori w a b = Bor a b
+
+abbrev cout : Logic → Expr → Expr
+cout op n = Ge (Plus (addends op 256 Acc Arg) n) (Num 256)
+
+abbrev mid : Logic → Expr
+mid op = Ge (Plus (addends op 16 (Low Acc) (Low Arg)) Cn) (Num 16)
+
+abbrev decision : Jump → Expr
+decision Bnw1 = Eq Z (Num 0)
+decision Bw1 = Z
+decision Bw2 = C
+decision Jmp = Num 1
+
+abbrev advance : Expr
+advance = Byte (Plus Offset (Num 2))
+
+-- State fields, followed by three probe pins and transfer.
+data Row : Type 0 where
+    Emit : ℕ → ℕ → Expr → Expr → Expr → Expr → Expr → Expr → Expr → Expr → Expr → Row
+
+abbrev code : Logic → ℕ
+code Xori = 32
+code Andi = 33
+code Ori = 34
+
+abbrev logicRow : Logic → Row
+logicRow op = Emit (code op) (select op) Page advance (output op) (Eq (output op) (Num 0))
+    (cout op (Num 0)) (output op) (mid op) (cout op Cn) (Num 0)
+
+abbrev kept : Jump → Expr
+kept Jmp = Acc
+kept Bnw1 = Num 0
+kept Bw1 = Num 0
+kept Bw2 = Num 0
+
+abbrev jumpRow : Jump → Row
+jumpRow j = Emit (opcode j) 0 Page (Choose (decision j) Arg advance) (kept j) Z C
+    (Num 0) (Num 0) (Num 0) (decision j)
+
+abbrev readState : State → ℕ → Bool → Row → State
+readState m b n (Emit _ _ p i a z c _ _ _ _) =
+    let e = eval m b n in (e p, e i, e a, eqb (e z) 1, eqb (e c) 1)
+
+abbrev readPins : State → ℕ → Bool → Row → ℕ × Bool × Bool
+readPins m b n (Emit _ _ _ _ _ _ _ f l h _) =
+    let e = eval m b n in (e f, eqb (e l) 1, eqb (e h) 1)
+
+abbrev transfer : State → ℕ → Bool → Row → Bool
+transfer m b n (Emit _ _ _ _ _ _ _ _ _ _ t) = eqb (eval m b n t) 1
+
+bitPin : (b : Bool) → eqb (pin b) 1 ≡ b
+bitPin true = refl
+bitPin false = refl
+
+logicLaw : (op : Logic) (m : State) (b : ℕ) (n : Bool) →
+    (readState m b n (logicRow op) ≡ literal (select op) b m) ×
+    (readPins m b n (logicRow op) ≡ pins (select op) m.2 b n)
+logicLaw Xori m b n = (simp bitPin, simp bitPin)
+logicLaw Andi m b n = (simp bitPin, simp bitPin)
+logicLaw Ori m b n = (simp bitPin, simp bitPin)
+
+jumpLaw : (j : Jump) (m : State) (b : ℕ) (n : Bool) →
+    (readState m b n (jumpRow j) ≡ branch (opcode j) b m) ×
+    (transfer m b n (jumpRow j) ≡ taken (opcode j) m.3 m.4)
+jumpLaw Bnw1 (p, i, a, false, c) b n = (simp bitPin, refl)
+jumpLaw Bnw1 (p, i, a, true, c) b n = (simp bitPin, refl)
+jumpLaw Bw1 m b n = (simp bitPin, bitPin m.3)
+jumpLaw Bw2 m b n = (simp bitPin, bitPin m.4)
+jumpLaw Jmp m b n = (simp bitPin, refl)
+
+abbrev rows : List Row
+rows = [ logicRow Xori, logicRow Andi, logicRow Ori, jumpRow Bnw1, jumpRow Bw1, jumpRow Bw2, jumpRow Jmp ]
+
+abbrev encoded : Instruction → Row
+encoded (LogicOp op _) = logicRow op
+encoded (JumpOp j _) = jumpRow j
+
+abbrev immediate : Instruction → ℕ
+immediate (LogicOp _ b) = b % 256
+immediate (JumpOp _ d) = d % 256
+
+stepLaw : (ins : Instruction) (p i a : ℕ) (z c n : Bool) → a < 256 →
+    readState (p, i, a, z, c) (immediate ins) n (encoded ins) ≡ step false ins (p, i, a, z, c)
+stepLaw (LogicOp op b) p i a z c n ha =
+    (logicLaw op (p, i, a, z, c) (b % 256) n).0 ∙
+    ap (λ x. literal (select op) (b % 256) (p, i, x, z, c)) (omega only ha)
+stepLaw (JumpOp j b) p i a z c n ha = (jumpLaw j (p, i, a, z, c) (b % 256) n).0

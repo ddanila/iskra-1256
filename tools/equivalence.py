@@ -1,0 +1,271 @@
+"""Check the seven-instruction projection against pinned C and settled RTL."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+from tools import rattle
+from tools.equivalence_reference import BRIDGE, OUT, SELECTORS, SPEC, generate, replay
+
+CORE = Path("third_party/dac-emulation/machines/iskra1256")
+EVIDENCE = OUT / "evidence"
+RTL = ["p6.sv", "control.sv", "alu.sv", "datapath.sv", "flags.sv"]
+HARNESS = Path("cosim/equivalence.c")
+MITER = Path("cosim/equivalence.sv")
+CBMC = os.environ.get("CBMC", "cbmc")
+# Only the stable pins at the D10 sampling edge are in the SAT domain.
+EVENTS = "posedge clk or negedge set_n or negedge clear_n"
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"expected exactly one occurrence of {old!r}")
+    return text.replace(old, new)
+
+
+def record(op, values):
+    """Match the eight-byte Rattle driver protocol. Sliced-out inputs default to zero."""
+    return bytes([op] + [values.get(k, 0) for k in ("arg", "page", "offset", "acc", "z", "c", "cn")]).hex(" ")
+
+
+def c_input(op, trace):
+    inputs = {}
+    for step in trace:
+        if (step.get("assignmentType") == "variable" and
+                step.get("sourceLocation", {}).get("function") == "main" and
+                step.get("lhs") in {"page", "offset", "arg", "acc", "z", "c", "cn"}):
+            inputs[step["lhs"]] = int(step["value"]["binary"], 2)
+    return record(op, inputs)
+
+
+def c_proof(case, op, kind, core=CORE, fault=None):
+    """A second call with a sentinel at the end witnesses non-vacuity."""
+    label = case["name"]
+    defines = [f"-DOP={op}"]
+    required = {"retire", "state", "registers", "io", "storage"}
+    sources = [core / "functional.c", core / "keyboard.c"]
+    if kind == "pins":
+        defines.append(f"-DSELECTOR={SELECTORS[op]}")
+        sources = [core / "alu.c"]
+        required = {"pins"}
+    if kind == "trainer":
+        defines.append("-DTRAINER")
+        required.add("trainer")
+    cmd = [CBMC, HARNESS, *sources, f"-I{core}", f"-I{OUT}", *defines,
+           "--z3", "--bounds-check", "--pointer-check", "--signed-overflow-check",
+           "--unwind", "1", "--unwinding-assertions", "--arrays-uf-always",
+           "--slice-formula", "--trace", "--json-ui"]
+    for reach in ([False] if fault else [False, True]):
+        attempt = cmd + (["-DREACH"] if reach else [])
+        run = subprocess.run(attempt, capture_output=True, timeout=90)
+        log = EVIDENCE / (label + (".reach.json" if reach else ".json"))
+        log.write_bytes(run.stdout)
+        if run.stderr:
+            log.with_suffix(".stderr").write_bytes(run.stderr)
+        messages = json.loads(run.stdout)
+        props = [p for msg in messages for p in msg.get("result", [])]
+        failed = [p for p in props if p["status"] != "SUCCESS"]
+        main = {p["description"] for p in props if p["property"].startswith("main.assertion.")}
+        wanted = "reachable" if reach else fault
+        status = "failure" if wanted else "success"
+        for p in failed:
+            if p.get("trace"):
+                case["witness" if reach else "counterexample"] = c_input(op, p["trace"])
+        if (run.returncode != (10 if wanted else 0) or not required <= main or
+                not any(msg.get("cProverStatus") == status for msg in messages) or
+                [p["description"] for p in failed] != ([wanted] if wanted else []) or
+                any(p["status"] != "FAILURE" or not p.get("trace") for p in failed)):
+            raise ValueError(f"unexpected CBMC result in {log}: {[p['property'] for p in failed]}")
+        # Retain property verdicts and the compact witness. Large raw traces
+        # are useful only when an unexpected failure needs investigation.
+        log.write_text(json.dumps({p["property"]: p["status"] for p in props}, indent=2))
+        if not reach:
+            case["assertions"] = sorted(required)
+
+
+def rtl_input(op, path, capture):
+    signals = json.loads(path.read_text())["signal"]
+    values = {}
+    for s in signals:
+        if s["name"] in ("arg", "acc", "z", "c", "cn"):
+            bits = s["data"][1] if "data" in s else s["wave"][1]
+            values[s["name"]] = int(bits, 2)
+        elif capture and s["name"] in ("flags.d10a.q", "flags.d10b.q"):
+            values["c" if "d10a" in s["name"] else "z"] = int(s["wave"][0], 2)
+    return record(op, values)
+
+
+def rtl_proof(case, op, kind, rtl=Path("rtl"), fault=False):
+    label = case["name"]
+    # Yosys cannot infer the two asynchronous controls with their X conflict.
+    # Preserve the entire decision tree, specializing just the event list.
+    flags = (rtl / "flags.sv").read_text()
+    sampled = OUT / "sampled.sv"
+    sampled.write_text(replace_once(flags, EVENTS, "posedge clk"))
+    paths = [OUT / "reference.sv", *(rtl / f for f in RTL[:-1]), sampled, MITER]
+    seq = kind in ("capture", "trainer")
+    options = f"-seq {2 if seq else 1} -set op {op} -show-inputs"
+    if seq:
+        options += " -set cn 0"
+    if kind == "trainer":
+        options += " -set arg 128"
+    log = EVIDENCE / f"{label}.log"
+    model = EVIDENCE / f"{label}.json"
+    model.unlink(missing_ok=True)
+    prove = f"-prove {kind}_bad 0 -verify -dump_json {model}"
+    script = (f"read_verilog -sv {' '.join(map(str, paths))}; prep -top equivalence -flatten; "
+              f"opt; check -assert; sat {options}; sat {options} {prove}" +
+              (" -prove-skip 1" if seq else ""))
+    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60)
+    content = log.read_text()
+    case["property"] = kind + "_bad == 0"
+    if model.exists():
+        case["counterexample"] = rtl_input(op, model, seq)
+    if ("SAT solving finished - model found:" not in content or
+            (fault and (run.returncode != 1 or not model.exists() or
+                        "SAT proof finished - model found: FAIL!" not in content)) or
+            (not fault and (run.returncode or "SAT proof finished - no model found: SUCCESS!" not in content))):
+        raise ValueError(f"unexpected SAT result in {log}: {run.stderr.decode()[-300:]}")
+
+
+def positive(check, c, rtl):
+    for op, selector in SELECTORS.items():
+        if c:
+            check(f"c-step-{op:02x}", c_proof, op, "state")
+            if selector:
+                check(f"c-pins-{op:02x}", c_proof, op, "pins")
+        if rtl:
+            if selector:
+                check(f"rtl-logic-{op:02x}", rtl_proof, op, "logic")
+                check(f"rtl-capture-{op:02x}", rtl_proof, op, "capture")
+            else:
+                check(f"rtl-branch-{op:02x}", rtl_proof, op, "branch")
+    if c:
+        check("c-trainer", c_proof, 32, "trainer")
+    if rtl:
+        check("rtl-trainer", rtl_proof, 32, "trainer")
+
+
+def negative(check):
+    # Mutations live in isolated copies, including the header used by functional.c.
+    faults = [
+        ("c-carry", 32, "pins", "alu.c", "full < 256", "full >= 256"),
+        ("c-stale", 32, "state", "functional.c", "m->w2 = op == I_XOR", "if (0) m->w2 = op == I_XOR"),
+        ("c-threshold", 32, "state", "functional.c", "a + operand >= 256", "a + operand > 256"),
+        ("c-bw2", 46, "state", "functional.c", "I_BW2 ? m->w2", "I_BW2 ? !m->w2"),
+        ("c-wrap", 45, "state", "functional.c", "next = iskra_next(pc, 2);", "next = pc + 2;"),
+        ("c-acc", 44, "state", "functional.c", "if (op != I_JMP) m->acc", "if (op == I_JMP) m->acc"),
+        ("rtl-carry", 32, "logic", "alu.sv", "cout_n = ~c[4]", "cout_n = c[4]"),
+        ("rtl-stale", 32, "capture", "flags.sv", "clear_n[1],d2,w2", "clear_n[1],w2,w2"),
+        ("rtl-bw2", 46, "branch", "datapath.sv", "~d1[14] & w2", "~d1[14] & ~w2"),
+        ("rtl-select", 32, "logic", "datapath.sv", "assign s[3]=minus_n", "assign s[3]=~minus_n"),
+    ]
+    for name, op, kind, filename, old, new in faults:
+        root = OUT / name
+        root.mkdir(exist_ok=True)
+        is_c = name.startswith("c-")
+        files = [*CORE.glob("*.h"), *(CORE / f for f in ("alu.c", "functional.c", "keyboard.c"))] if is_c else [
+            Path("rtl") / f for f in RTL]
+        for path in files:
+            shutil.copyfile(path, root / path.name)
+        path = root / filename
+        path.write_text(replace_once(path.read_text(), old, new))
+        check("reject-" + name, c_proof if is_c else rtl_proof, op, kind, root, kind)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_report(report):
+    (EVIDENCE / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    lines = ["# Iskra logic and branch equivalence", "", report["status"], "",
+             report["domain"], "", f'Iskra `{report["iskra"]}`, core `{report["core"]}`, '
+             f'Rattle `{rattle.PIN}`', "", f'Executable replay requested: {report["pilot"]}', "",
+             "| Check | Result | Seconds | Counterexample bytes |", "|---|---|---:|---|"]
+    for row in report["checks"]:
+        lines.append(f'| {row["name"]} | {row["status"]} | {row["seconds"]:.2f} | '
+                     f'{row.get("counterexample", "")} |')
+        if "error" in row:
+            lines.extend(["", row["error"]])
+    lines.extend(["", "Tool versions, input hashes and reachability results are in report.json."])
+    (EVIDENCE / "report.md").write_text("\n".join(lines) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", choices=["reference", "c", "rtl", "negative", "report", "ci"])
+    parser.add_argument("--standalone", action="store_true", help="use AnTT and native vectors without Bazel")
+    args = parser.parse_args()
+    task = args.task
+    pilot = not args.standalone
+    if task == "ci" and pilot:
+        parser.error("CI must use --standalone")
+    c = task not in ("reference", "rtl")
+    rtl = task not in ("reference", "c")
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    for file in EVIDENCE.iterdir():
+        if file.is_file() and file.name.startswith(("report.", "c-", "rtl-", "reject-")):
+            file.unlink()
+    report = dict(iskra=rattle.revision(Path.cwd()), core=rattle.revision(CORE),
+                  rattle=rattle.PIN, task=task, pilot=pilot, checks=[], versions={}, hashes={},
+                  status="FAILED", domain="Valid two-byte fetch, six-bit page, byte PC and ACC, arbitrary W1/W2. "
+                  "Settled binary pins, literal Cn low, /232 sampling outside IV.t2 with overrides inactive. "
+                  "RTL covers datapath, capture and branch decisions only.")
+
+    def check(name, fn, *params):
+        item = {"name": name, "status": "FAILED"}
+        report["checks"].append(item)
+        start = time.monotonic()
+        try:
+            fn(item, *params)
+            item["status"] = "rejected mutation" if name.startswith("reject-") else "passed"
+        except Exception as error:
+            item["error"] = str(error)
+            raise
+        finally:
+            item["seconds"] = time.monotonic() - start
+            print(f'{name}: {item["status"]} ({item["seconds"]:.2f}s)', flush=True)
+            write_report(report)
+
+    def prepare(item):
+        tools = [["cc", "--version"], ["iverilog", "-V"]]
+        if c:
+            tools.extend([[CBMC, "--version"], ["z3", "--version"]])
+        if rtl:
+            tools.append(["yosys", "-V"])
+        for cmd in tools:
+            result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+            report["versions"][cmd[0]] = result.stdout.splitlines()[0]
+        if c and report["versions"][CBMC].split()[0] != "6.6.0":
+            raise ValueError("use CBMC 6.6.0")
+        generate()
+        sources = [SPEC, BRIDGE, Path(__file__), Path("tools/equivalence_reference.py"), HARNESS, MITER,
+                   OUT / "rows.txt", OUT / "reference.h", OUT / "reference.sv",
+                   *(Path("rtl") / name for name in RTL), *CORE.glob("*.h"),
+                   *(CORE / name for name in ("alu.c", "functional.c", "keyboard.c"))]
+        report["hashes"] = {str(p.relative_to(Path.cwd()) if p.is_absolute() else p): digest(p)
+                            for p in sorted(sources)}
+        report["hashes"]["antt"] = digest(rattle.FORK / rattle.TOOLS[1])
+        if pilot:
+            subprocess.run(["make", "rattle-prove"], check=True)
+            report["hashes"]["pilot"] = digest(rattle.BINARY)
+        item["vectors"] = replay(pilot)
+
+    check("reference", prepare)
+    if rtl:
+        check("four-state", lambda item: subprocess.run(["make", "flag-timing"], check=True))
+    if task != "negative":
+        positive(check, c, rtl)
+    if task in ("negative", "report"):
+        negative(check)
+    report["status"] = "PASSED"
+    write_report(report)
+
+
+if __name__ == "__main__":
+    main()

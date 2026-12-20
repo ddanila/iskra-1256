@@ -661,6 +661,13 @@ trainer-diff trainer-report: circuit-library-tools
 trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
 	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")
 
+.PHONY: equivalence equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-report equivalence-ci
+equivalence: equivalence-report
+equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-report:
+	$(PYTHON) -m tools.equivalence $(@:equivalence-%=%)
+equivalence-ci:
+	$(PYTHON) -m tools.equivalence ci --standalone
+
 .PHONY: rattle-restore rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report
 rattle-restore rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report:
 	$(PYTHON) -m tools.rattle $(@:rattle-%=%)

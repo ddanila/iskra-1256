@@ -1,0 +1,90 @@
+name: Iskra equivalence
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/equivalence.yml'
+      - 'Makefile'
+      - 'formal/equivalence/**'
+      - 'formal/rattle/**'
+      - 'cosim/equivalence*'
+      - 'cosim/rattle.c'
+      - 'cosim/logic_flags.*'
+      - 'cosim/flag_timing.sv'
+      - 'tools/equivalence*.py'
+      - 'tools/rattle.py'
+      - 'tests/test_equivalence.py'
+      - 'third_party/dac-emulation'
+      - 'rtl/alu.sv'
+      - 'rtl/control.sv'
+      - 'rtl/datapath.sv'
+      - 'rtl/flags.sv'
+      - 'rtl/p6.sv'
+      - 'rtl/timing.sv'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: iskra-equivalence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  equivalence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: iskra
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ddanila/rattle
+          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          path: rattle
+          sparse-checkout: |
+            antt/lib
+            antt/third_party
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: packages
+          key: iskra-amd64-8d340c99a0e5428d-8add27e726425984
+      - name: Install prebuilt solvers and restore AnTT
+        run: |
+          git -C iskra submodule update --init --depth 1 third_party/dac-emulation
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iverilog yosys z3
+          mkdir -p packages
+          if [[ ! -f packages/cbmc.deb ]]; then
+            curl -fsSL --retry 3 https://github.com/diffblue/cbmc/releases/download/cbmc-6.6.0/ubuntu-24.04-cbmc-6.6.0-Linux.deb -o packages/cbmc.deb
+          fi
+          echo '8add27e726425984852b1de8ef44c7624e19e6b736a65ee2b8113da27c55a204  packages/cbmc.deb' | sha256sum -c -
+          dpkg-deb -x packages/cbmc.deb "$RUNNER_TEMP/solver"
+          echo "$RUNNER_TEMP/solver/usr/bin" >> "$GITHUB_PATH"
+          if [[ ! -f packages/rattle.tar.gz ]]; then
+            curl -fsSL --retry 3 https://github.com/ddanila/rattle/releases/download/toolchain-3237c1496/rattle-3237c1496-linux-x86_64.tar.gz -o packages/rattle.tar.gz
+          fi
+          make -C iskra rattle-restore RATTLE_PACKAGE="$PWD/packages/rattle.tar.gz"
+      - name: Check symbolic equivalence
+        working-directory: iskra
+        run: |
+          python3 -m unittest discover -s tests -p test_equivalence.py
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 -m tools.equivalence report --standalone
+          else
+            make equivalence-ci
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: equivalence-evidence
+          retention-days: 7
+          path: |
+            iskra/build/equivalence/evidence/
+            iskra/build/equivalence/antt.log
+            iskra/build/equivalence/rows.txt
+            iskra/build/equivalence/reference.*
+            iskra/build/equivalence/sampled.sv
