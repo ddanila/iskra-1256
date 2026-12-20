@@ -69,7 +69,7 @@ def guide_field(name, rows, mark):
     if comment:
         guide_comment(name, rows, mark, stop, addr, received)
     else:
-        guide_external(name, rows, mark, stop, received)
+        guide_external(name, rows, mark, stop, received, use)
 
 
 def guide_comment(name, rows, mark, stop, addr, received):
@@ -161,7 +161,7 @@ def guide_comment(name, rows, mark, stop, addr, received):
     )
 
 
-def guide_external(name, rows, mark, stop, flags):
+def guide_external(name, rows, mark, stop, flags, use):
     indirect = flags == 0xF1
     stop(
         0x3659,
@@ -263,4 +263,21 @@ def guide_external(name, rows, mark, stop, flags):
             "Report the missing value",
             "The diagnostic argument $42 gives octal 0102. The following field displays zero.",
             acc=0x42,
+        )
+    if "cursorOutput" in TRAINER[name]:
+        clear = [
+            i
+            for i in range(use, len(rows))
+            if rows[i][0] == 0xC38
+            and rows[i][3] & 255 == 9
+            and rows[i][7:10] == [5, 0, 3]
+        ]
+        if len(clear) != 1:
+            raise ValueError(f"{name} expected one clear during the listing")
+        mark(
+            clear[0],
+            "Clear the listing",
+            "The extra error row brings the clear forward. The next line is FORMAT."
+            if indirect
+            else "The first STOP is already on the screen. Only the next STOP survives the clear.",
         )

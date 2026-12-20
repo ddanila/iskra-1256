@@ -8477,6 +8477,9 @@
     "source": "",
     "keys": "ВЫВОД(3.**12)<D-RUN><DISPLAY>",
     "output": [
+      "!0004 D-RUN",
+      "",
+      " 531440.999999",
       "!0017 STOP"
     ]
   },
@@ -9206,13 +9209,14 @@
       "loadFrom": "p12-record-link",
       "atBeginning": true
     },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n\r\n!0007 DEBUG\r\n PROGRAM \r\n EXTERNAL  F\r\nA=F(2.) << \r\nF=X*X %4.00 \r\n RETURN  >>  %4.00 \r\n WRITE(7,1)\r\nA  0.400000E+01\r\n1 FORMAT( & )\r\n\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ],
     "output": [
-      " WRITE(7,1)",
-      "A  0.400000E+01",
-      "1 FORMAT( & )",
-      "",
-      "!0017 STOP",
-      "",
       "!0017 STOP"
     ]
   },
@@ -9229,11 +9233,14 @@
         "bit": 5
       }
     },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n!0007 DEBUG\r\n PROGRAM \r\n EXTERNAL  F\r\nA=F(2.) << \r\nF=X*X %4.00 \r\n RETURN  >>  %4.00 \r\n WRITE(7,1)\r\nA\r\n!0102 ERROR  \r\n           0.0\r\n",
+      {
+        "clear": true
+      },
+      "1 FORMAT( & )\r\n\r\n!0017 STOP\r\n"
+    ],
     "output": [
-      " WRITE(7,1)",
-      "A",
-      "!0102 ERROR  ",
-      "           0.0",
       "1 FORMAT( & )",
       "",
       "!0017 STOP"
@@ -9252,13 +9259,14 @@
         "bit": 4
       }
     },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n!0007 DEBUG\r\n PROGRAM \r\n EXTERNAL  F\r\nA=F(2.) << \r\nF=X*X %4.00 \r\n RETURN  >>  %4.00 \r\n WRITE(7,1)\r\nA  0.400000E+01\r\n1 FORMAT( & )\r\n\r\n!0017 STOP\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ],
     "output": [
-      " WRITE(7,1)",
-      "A  0.400000E+01",
-      "1 FORMAT( & )",
-      "",
-      "!0017 STOP",
-      "",
       "!0017 STOP"
     ]
   },

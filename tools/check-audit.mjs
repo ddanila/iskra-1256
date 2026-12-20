@@ -133,8 +133,10 @@ for (const [image, sessions] of Object.entries(runs)) {
         assert.deepEqual(visibleRows(cpu), example.output, run.id);
       } else if (example) {
         const expected = fieldLines(example.output);
-        // After the second DISPLAY, require the entire old field to be gone.
-        assert.deepEqual(example.outputBeforeDisplay ? lines : lines.slice(-expected.length), expected, run.id);
+        // A clear erases the entire old field, even when it came from
+        // reaching the last CRT line in the middle of a DEBUG listing.
+        const cleared = example.outputBeforeDisplay || example.cursorOutput?.some(op => op.clear);
+        assert.deepEqual(cleared ? lines : lines.slice(-expected.length), expected, run.id);
       } else if (run.p12) {
         const { badFrame, badChecksum, lossAt } = run.p12;
         const ending = badChecksum ? ["!0145 ERROR", "A=12.0000", "!0017 STOP"] :

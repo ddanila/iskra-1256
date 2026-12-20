@@ -40,6 +40,10 @@ injected $6B directly would test another assumption.
 
 ## Where the raw contact disappears
 
+For a direct comparison, type [a question mark at power on](trainer-startup.md#question-mark-starts-a-keyboard-test).
+It prints the original contacts in octal, including the register bit.
+The next DISPLAY prints 123 and leaves the test waiting for another key.
+
 Open the [trainer at $0F49](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0F49#machine-code).
 Under **Follow execution**, put **pad-primary** beside **pad-ops**.
 The program prints `0123456789.-+/* @Ъ()`. At **Look up +**, compare

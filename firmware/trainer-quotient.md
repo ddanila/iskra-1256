@@ -111,8 +111,8 @@ choice](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trai
 Eleven divided by two leaves one. With twelve in **split-even-a** the
 remainder is zero. This supplies a parity test for the negative base.
 The displayed answers are −177147 and 531440. The latter is one
-below the exact integer power. Parity alone does not explain that
-difference.
+below the exact integer power. [Rounding the logarithm](trainer-power.md)
+before multiplication explains the difference.
 
 ## Why INT can use the other exit
 
@@ -150,3 +150,48 @@ to replay the [trainer inputs](trainer-replays.json) and the П7 examples.
 [The recording checks](../tools/quotient_paths.py) follow the last
 writers of the operation and mode, the branch flags and the actual
 destinations of both copies.
+
+## Can operation six keep a nonzero mode?
+
+Use A5.low for the operation and A3.low for the mode. They can change
+independently. Seeing six at a selector is insufficient to identify
+the result. Start with [the first lookup](trainer/00_decimal.asm#L153).
+
+* For an operation below seven the addition of nine has no low-digit
+  carry. $009B goes to $00F2. In this case [the store at $020A](trainer/01_runtime.asm#L90)
+  gives mode zero. Operation six can reach $0686 from $0232.
+* Thirteen plus nine also has low digit six. It carries. The
+  [other dispatch](trainer/00_decimal.asm#L157) reads $00A8 and enters
+  $0280. By the time the mode becomes two the operation has changed
+  to seven or ten.
+* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L843)
+  changes four to six. It leaves mode zero alone.
+
+[The caller analysis](../tools/decision-proofs.mjs) works backwards from
+$06C9 to find every instruction in the reviewed graph that can lead
+there. A CALL has its continuation as successor for this calculation.
+The called code is checked separately for writes to the low digits.
+A RET ends that local path. For each instruction in the resulting graph,
+propagate the possible pairs of digits forward until no new pair appears.
+At $00A0 and $0232 use the operation as an index, at $07D8 the mode.
+Keep both sides of other branches unless the tracked digits decide them.
+
+At $005F and $0847 allow both digits to start at any value. The calls
+at $082F and $0836 can also enter **inside** the graph. Their entry
+condition matters, including on a later product after a diagnostic.
+For modes 0, 4, 12 and 14 the check allows any operation. For mode two
+it requires operation one. It verifies that condition at each such CALL
+in the step recordings, including bounded paths. See
+[the product counter](trainer-products.md) for a call that can repeat
+after reporting an error.
+
+Under these conditions the only pair at both $0686 and $06C9 is
+mode zero, operation six. ST at $06C7 clears ACC. Subtracting zero
+at $06C8 sets W2. The [branch](trainer/06_arithmetic.asm#L241)
+must take $06DB. The argument assumes the reviewed transfer targets,
+ordinary returns and no additional write through a pointer that changes
+a tracked digit. It does not exclude a new entry through damaged data.
+An arrival at either product call in mode two with a different
+operation would require rechecking the argument. Keep the alternate
+instructions visible and distinguish their proposed meaning from the
+[observed INT behavior on П7](#why-int-can-use-the-other-exit).

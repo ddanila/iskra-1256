@@ -177,3 +177,50 @@ to reproduce the circuit comparison. The [boundary file](audit-boundaries.json)
 records instruction widths. Table readers, branch destinations and
 alternate entries are checked separately so a data read alone cannot
 create an instruction.
+
+## What moves under the rounding instruction?
+
+Keep the space after `REAL A,X;`, the call `A:=ENTIER(-12345.081)`
+and D-RUN. Vary just the sum assigned to X and the final statement.
+The translated sum uses $B2 for two but `8D 33` for three, starting
+at $00C7. Changing the final output to an assignment saves one byte.
+The shifts cancel in the middle two cases.
+
+| Recording | Sum | Final statement | Saved page, offset, type | Position of $00FF |
+|---|---|---|---|---|
+| **operand-one** | 1+2 | `A:=1` | $00FD · `00 ED 10` | Type |
+| **operand-name** | 1+3 | `A:=1` | $00FE · `00 EE 10` | Offset |
+| **operand-link** | 1+2 | `ВЫВОД(A)` | $00FE · `00 EE 10` | Offset |
+| **operand-sum** | 1+3 | `ВЫВОД(A)` | $00FF · `00 EF 10` | Page |
+
+In **operand-one**, [the low digit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=094C&recording=operand-one&step=197110#machine-code)
+is already zero. $0975 makes the type $20. The descending fill at
+$0725 clears the two address bytes. [Bit five](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3F7E&recording=operand-one&step=197342#machine-code)
+selects a Boolean store. $223F writes zero from $42 to address zero.
+[The final assignment](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=operand-one&step=198668#machine-code)
+still writes the leading pair $10 at $00ED and reaches STOP.
+
+In **operand-sum**, $0975 changes the page from $00 to $10. The
+offset and the original type survive above $00FF. The numeric store
+sends [the first pair](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=operand-sum&step=189363#machine-code) to $10EF
+and [the scale](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E83&recording=operand-sum&step=189463#machine-code) to $10F5.
+All seven writes miss the installed 4 KiB.
+[Reading A](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E9A&recording=operand-sum&step=190918#machine-code) at $00EF
+still finds $FF. The result is 0102 and 0.0.
+
+### Why the middle two runs disagree
+
+In both cases $094C changes $EE to $E0. What makes the later push
+at $351A different? The last statement has left a flag behind even
+before it executes. $1E5E reads $82 from $1EC0 for the assignment,
+or $02 from $1ED9 for output. Both index $38 by two.
+[The store at $251C](trainer/23_workspace.asm#L572) places their high
+digit at $3A. Follow [the assignment tag](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1E5E&recording=operand-one&step=160675#machine-code)
+through [the push to $0FF7](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=operand-one&step=194843#machine-code)
+and [the pop at $3A37](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3A37&recording=operand-one&step=196899#machine-code).
+
+[The same checks](../tools/trainer_operands.py) follow all four runs.
+When execution comes back through the altered link to BEGIN,
+**operand-link** reads zero and eventually reports TOO BIG.
+**operand-name** reads $80 and reaches [the CALL made of priorities](#a-call-made-of-priorities).
+Separate this push to $0FF6 from the earlier save at $0FF7.

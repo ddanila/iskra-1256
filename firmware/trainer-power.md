@@ -111,3 +111,18 @@ product, quotient, remainder and destination bytes from the recordings.
 carry, the next pair and the scale adjustment before the writes.
 The comparison covers these programs. It gives no general error
 bound for either logarithm routine.
+
+## A negative base on П7
+
+Compare `(3ЗН)^12` with `3^12`. With the negative base, $3AB9
+saves the sign $80 in $0037. The exponent leaves a zero remainder
+when divided by one and again by two. Follow
+[selector eight](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3E6A&recording=powerstep-minus&step=51606#machine-code).
+The [byte at $3E74](p7/39_scientific.asm#L1122) supplies $FA, so
+the dispatch enters $3EFA with ACC zero. The CALL reaches
+[$3AD7](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3AD7&recording=powerstep-minus&step=51608#machine-code)
+and replaces $80 by zero. The following CALL sets the low digit of
+A5 to nine. [Selector nine](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3E6A&recording=powerstep-minus&step=51952#machine-code)
+then takes the adjacent slot. $3ADB reads the new zero, $3ADD writes
+one and $3ADE begins clearing the sign in B2. The result is positive
+and the rounding carry is the same. Compare [the trainer parity test](trainer-quotient.md#the-second-division-in-a-power).

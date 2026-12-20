@@ -158,3 +158,33 @@ The [checked reading stops](../tools/trainer_storage.py) test the stores,
 reads and diagnostics in order. The [independent instruction replay](../tools/reader.mjs)
 checks every intervening RAM access. The [multi-instruction checks](../tools/trainer-algorithms.mjs)
 also predict the pointer comparisons, record writes and low carries.
+
+## Why a low byte of one can still mean 128 names
+
+On the last pass through [the pending descriptors](trainer/28_execution.asm#L1604),
+both pointer bytes must match. A single REAL declaration shows why.
+Use **pending-128**. The names run from A0 through A9, B0 through B9
+and so on up to M7. The program stores one in A0, two in M7, adds
+M7 to A0 and prints A0. The neighboring examples change the end of
+the list and both references to the last name.
+
+| Last name | Initial pointer three | First slot | End after the last pop |
+|---|---|---|---|
+| M6 | $0EFF | $0463 | $07DC |
+| M7 | $0F01 | $046A | $07EA |
+| M8 | $0F03 | $0471 | $07F8 |
+
+Every pending address occupies two bytes above $0E01. For M7,
+$0E01 + 2 × 128 = $0F01. The [first XOR](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2E5D&recording=pending-128&step=2977750#machine-code)
+finds the low byte equal to one. The [second test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2E63&recording=pending-128&step=2977753#machine-code)
+finds $0F different from $0E. $2E70 processes the pair. For M6
+the first test goes straight to $2E70. For M8 it takes one pop to
+reach $0F01.
+
+M7 therefore gets the first slot. A0 gets the last, $07E3.
+[The same page test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2E63&recording=pending-128&step=3000184#machine-code)
+now sees $0E01, so $2E65 saves $07EA as the new end. Compare
+[writing two to M7](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=pending-128&step=3086398#machine-code) with
+[reading three from A0](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E9A&recording=pending-128&step=3090977#machine-code).
+[The replay checks](../tools/trainer_selections.py) follow each
+decrement, the final pointer copy and both ends of the allocation.

@@ -203,8 +203,10 @@ machinery prints both.
 **debug-empty** has equal pointers at $00BA. **debug-page** has the
 start at $00BB and the end at $0118. In the first case the comparison
 returns one. In the second it returns $FF from the page subtraction.
-Both clear W1. The bytes after $36D2 would require an earlier end
-address and remain unclassified.
+Both clear W1. [A changed end word](trainer-record-fields.md#a-comment-ending-inside-its-address)
+sets W1 and reaches the extra listing loop at $36D4. Even an end
+on page $10 can do that. Keep this medium fault separate from the
+intact keyboard examples.
 
 In **debug-fortran** the body starts at $00AE, ends just before $00B6
 and the next code is $21, the line break. Compare **skip-fortran** and

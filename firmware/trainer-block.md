@@ -8,6 +8,10 @@ ALGOL program prints `A=12.0000` and the FORTRAN program prints
 `0.120000E+02`. A second load of the ALGOL block reports `!0145 ERROR`
 and still runs the program. Only the checksum changed.
 
+To change the payload instead, compare [two copies of the same block](trainer-record-fields.md).
+The DEBUG listing can print its own end word. A function can finish
+its calculation and replace part of the address that should receive it.
+
 ## What the drive reports
 
 The [logic unit manual](../docs/logic-unit.md#cassette-interface),

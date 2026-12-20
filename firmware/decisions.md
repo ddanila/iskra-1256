@@ -122,10 +122,53 @@ uses A0 instead. With ACC zero, the slot is $2400 plus the low byte of
 3 + A0. The audit pairs 0 with $2409, 1 with $2414, 2 with $241E, 3 with
 $2418 and 5 with $2428. It gives no destination witness for selector 4.
 
+## When only one outcome has a witness
+
+The **Checked caller condition** in DAC has two parts. Read the
+assumptions first. Then follow the linked instructions that force the
+observed value. The other successor still says **Unobserved**. These
+arguments give no extra credit in the audit. An additional predecessor,
+a different store or a new outcome can invalidate the reasoning.
+
+### Can the copy cross back into the first group?
+
+Start at [the CALL at $025E](trainer/01_runtime.asm#L194).
+The store at $025B leaves ACC zero. The code at $00CE sets A0 to
+7 + 1 + 7 = 15. [The copy](trainer/01_runtime.asm#L951) steps A1 back
+after each byte. It decrements A0 only if the low three bits of
+`B1 − A0` differ from zero. The first match must be one of
+15, 14, …, 8. Equivalently, A0 is `8 | (B1 & 7)` on exit.
+$059C leaves ACC zero. Adding A0 twice always carries through bit three.
+Thus [the branch at $05A0](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=05A0#machine-code)
+takes $05AA. The existence of a separate dispatch to $05A2 does not
+give the copy a fall-through witness.
+
+### Check the most recent writer
+
+* [$08D2](trainer/06_arithmetic.asm#L939) tests the subtraction of one
+  from A3.low. $08BF has already diverted zero. On the route through
+  $08C5 the digit survives unchanged. Every value from one to fifteen
+  therefore sets W2.
+* [$2560](trainer/23_workspace.asm#L653) tests a carry from $255D.
+  The store to $43 leaves the flag intact. With a digit in BF, the
+  [decimal count](trainer-declarations.md) cannot exceed 219. Adding
+  $EA to the previous prefix already excluded 22 and above.
+* [$36CC](trainer/32_expressions.asm#L1231) looks past **two** returns.
+  $20A9 cleared ACC. Adding [one byte at $20AA](trainer/20_pointers.asm#L256)
+  to zero cannot carry through bit three. ST, RET and RET leave W1
+  clear. DEBUG takes [another route](trainer-record-fields.md)
+  through $36C8. No changed comment end can change this flag on
+  the copy path.
+
+The harder [quotient test](trainer-quotient.md#can-operation-six-keep-a-nonzero-mode)
+requires following two register digits around a loop.
+
 ## Verification
 
 Run `make firmware-reader RESTORED=1`. The [decision checks](../tools/check-decisions.mjs)
 predict stores and successors from the incoming state across the recorded steps.
 The script checks every recorded occurrence of each listed test site and
-requires all 14 sites to occur. Audit totals include sessions outside those
-recordings. A site with a single recorded successor can have other exits.
+requires the test sites to occur. Audit totals include sessions outside
+those recordings. A site with a single recorded successor can have other
+exits. [The caller checks](../tools/decision-proofs.mjs) verify the incoming
+edges, instruction bytes, flag writers and preconditions separately.

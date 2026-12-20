@@ -9,6 +9,8 @@ To see why an extra space can change a jump or why a local call can
 repeat, follow [the execution cursor](trainer-cursors.md). For a comparison
 of both ROMs, follow [a character to device 12](printer.md).
 Compare [both keyboard registers](keyboard.md) in П7 and the trainer.
+At power on, [compare ? with ВЫВОД(](trainer-startup.md). One prints
+the raw key codes. The other translates and runs an expression list.
 Then follow [a letter into a CALL operand](trainer-tags.md) to see why
 one byte can be both a destination and part of another instruction.
 In [the pointer-three experiment](trainer-position.md), vary the array
@@ -17,10 +19,14 @@ Step through a CALL built from the preceding JMP and the following ADD.
 
 [Save and reload a trainer program](trainer-block.md) to compare the
 cassette controllers, the working registers and recovery after an error.
+[Changing a single bit](trainer-record-fields.md) can make DEBUG list
+its own end word or make a function overwrite its destination page.
 [Inspect the recorded program](trainer-program.md) to follow a digit from translation through DISPLAY.
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.
+Follow [the twelfth power of three](trainer-power.md) in both ROMs or
+check [which SWITCH entry survives an index error](trainer-switch.md).
 
 Follow [the interpreter guide](interpreters.md) to trace a stored expression, grammar descriptor or stack operation.
 
