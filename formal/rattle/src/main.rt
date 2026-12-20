@@ -66,7 +66,7 @@ fn control(r: &[u8]) -> [u8; 54] {
     let mut out = [0; 54];
     out[..46].copy_from_slice(&r[..46]);
     let (op, lo, hi, sp) = (r[1], r[5], r[6], r[11]);
-    assert!(matches!(op, 0..=31 | 49 | 51 | 57 | 59));
+    assert!(matches!(op, 0..=31 | 38 | 48 | 56 | 49 | 51 | 57 | 59));
     assert!(hi < 64 && sp < 16 && r[7] < 2);
     out[47] = 1;
     out[48] = lo;
@@ -75,7 +75,7 @@ fn control(r: &[u8]) -> [u8; 54] {
         out[46] = 3;
         return out;
     }
-    if op < 32 {
+    if matches!(op, 0..=31 | 48 | 56) {
         out[47] = 2;
         out[50] = lo.wrapping_add(1);
         out[51] = hi;
@@ -83,6 +83,23 @@ fn control(r: &[u8]) -> [u8; 54] {
             out[46] = 3;
             return out;
         }
+    }
+    if matches!(op, 38 | 48 | 56) {
+        let v = cpu::lookup(op, r[2], r[3], lo, hi, r[7], r[8]);
+        let j = if op == 38 { 50 } else { 52 };
+        out[47] += 1;
+        out[j] = v.0;
+        out[j+1] = hi;
+        if r[4] & 4 == 0 {
+            out[46] = 3;
+            return out;
+        }
+        out[5] = v.1;
+        out[6] = v.2;
+        out[7] = v.3;
+        out[8] = v.4;
+        out[46] = v.5;
+        return out;
     }
     let mut mask = u16::from_le_bytes([r[12], r[13]]);
     let i = 14 + 2 * sp as usize;
@@ -110,10 +127,13 @@ fn main() -> io::Result<()> {
     let data = std::fs::read(args.next().unwrap())?;
     let rounds = args.next().unwrap().parse::<usize>().unwrap();
     let protocol = args.next();
-    if protocol.as_deref() == Some("stack-v1") {
+    if matches!(protocol.as_deref(), Some("stack-v1") | Some("lookup-v1")) {
         assert_eq!(data.len() % 46, 0);
         let mut out = Vec::new();
         for row in data.chunks(46) {
+            if protocol.as_deref() == Some("stack-v1") {
+                assert!(matches!(row[1], 0..=31 | 49 | 51 | 57 | 59));
+            }
             out.extend_from_slice(&control(row));
         }
         return io::stdout().write_all(&out);

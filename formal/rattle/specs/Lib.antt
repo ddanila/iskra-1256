@@ -550,3 +550,11 @@ flow op arg lo hi bank sp retLo retHi live =
             ((lo + 1) % 256, hi, (hi / 32 + 1) % 2, sp, 0, 0)
             (cond live (retLo, retHi, retHi / 32, (sp % 16 + 15) % 16, 0, 0)
                        (lo, hi, bank, sp, 0, 5)))
+
+-- П3 indexed reader. AP is at the opcode, before either increment.
+abbrev pub lookup : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ × ℕ × ℕ × ℕ × ℕ
+lookup op arg value lo hi bank acc =
+    let off = (lo + 2 + acc) % 256 in
+    cond (eqb op 38) (acc, (lo + 1) % 256, hi, bank, value, 0)
+        (cond (eqb op 56 && leb 64 arg) (off, lo, hi, bank, acc, 8)
+            (off, value, arg, (arg / 32) % 2, 0, 0))

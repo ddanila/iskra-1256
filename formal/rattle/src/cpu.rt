@@ -264,12 +264,27 @@ pub fn flow(op: u8, arg: u8, lo: u8, hi: u8, bank: u8, sp: u8,
     ensures { result ≡ specs.flow op arg lo hi bank sp ret_lo ret_hi live }
 {
     if op <= 31 {
-        (arg,  op + 32 * (bank % 2), bank, (sp % 16 + 1) % 16, lo.wrapping_add(2), 0)
+        (arg, op + 32 * (bank % 2), bank, (sp % 16 + 1) % 16, lo.wrapping_add(2), 0)
     } else if op % 8 == 1 {
         (lo.wrapping_add(1), hi, (hi / 32 + 1) % 2, sp, 0, 0)
     } else if live {
         (ret_lo, ret_hi, ret_hi / 32, (sp % 16 + 15) % 16, 0, 0)
     } else {
         (lo, hi, bank, sp, 0, 5)
+    }
+}
+
+#[total]
+pub fn lookup(op: u8, arg: u8, value: u8, lo: u8, hi: u8, bank: u8, acc: u8)
+    -> (u8, u8, u8, u8, u8, u8)
+    ensures { result ≡ specs.lookup op arg value lo hi bank acc }
+{
+    let off = ((lo as u16 + 2 + acc as u16) % 256) as u8;
+    if op == 38 {
+        (acc, lo.wrapping_add(1), hi, bank, value, 0)
+    } else if op == 56 && 64 <= arg {
+        (off, lo, hi, bank, acc, 8)
+    } else {
+        (off, value, arg, (arg / 32) % 2, 0, 0)
     }
 }
