@@ -1,0 +1,67 @@
+name: Iskra RTL assertions and equivalence
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/rtl-formal.yml'
+      - 'Makefile'
+      - 'rtl/**'
+      - 'formal/rtl/**'
+      - 'tools/rtl_formal.py'
+      - 'tools/ram_proof.py'
+      - 'tests/test_rtl_formal.py'
+      - 'cosim/flag_timing.sv'
+      - 'cosim/decimal*.sv'
+      - 'cosim/expansion_check.sv'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: iskra-rtl-formal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rtl-formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: packages
+          key: rtl-z3-amd64-794843e4946ade15
+      - name: Install prebuilt simulators and solver
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iverilog yosys
+          mkdir -p packages "$RUNNER_TEMP/solver/usr/bin"
+          wheel=packages/z3_solver-4.13.3.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+          if [[ ! -f "$wheel" ]]; then
+            python3 -m pip download --only-binary=:all: --no-deps -d packages z3-solver==4.13.3.0
+          fi
+          echo "794843e4946ade1561e40a75ffc1163b45d36b493fd6cc269ad1d6a65bddb8e5  $wheel" | sha256sum -c -
+          unzip -p "$wheel" '*/data/bin/z3' > "$RUNNER_TEMP/solver/usr/bin/z3"
+          chmod +x "$RUNNER_TEMP/solver/usr/bin/z3"
+          "$RUNNER_TEMP/solver/usr/bin/z3" --version
+          echo "$RUNNER_TEMP/solver/usr/bin" >> "$GITHUB_PATH"
+      - name: Check RTL
+        run: |
+          python3 -m unittest discover -s tests -p test_rtl_formal.py
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            make rtl-formal
+          else
+            make rtl-formal-ci
+          fi
+          make rtl-formal-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rtl-formal-evidence
+          retention-days: 7
+          path: |
+            build/rtl-formal/
+            !build/rtl-formal/**/*.vvp

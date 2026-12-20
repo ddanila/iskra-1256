@@ -559,6 +559,14 @@ def current(report):
 
 
 def summarize(report):
+    from tools import rtl_formal
+
+    formal = rtl_formal.index(report["iskra"])
+    if formal:
+        report["rtl_formal"] = formal
+    else:
+        report.pop("rtl_formal", None)
+    save(OUT / "report.json", report)
     lines = [
         "# Iskra three-way verification",
         "",
@@ -568,9 +576,11 @@ def summarize(report):
         "No row establishes full RTL retirement. Memory data uses the local 4 KiB board.",
         "Canonical invalid digits are outside the domain. Invalid aliases use two implementations.",
         "",
-        "| Opcode | Cases | Three-way fields | Two-way fields |",
-        "|---|---:|---|---|",
     ]
+    if formal:
+        lines += ["[Separate RTL assertions and equivalence](../rtl-formal/report.md) "
+                  "do not add votes.", ""]
+    lines += ["| Opcode | Cases | Three-way fields | Two-way fields |", "|---|---:|---|---|"]
     for op, item in sorted(report["opcodes"].items()):
         fields = [", ".join(sorted(item[k])) or "—" for k in ("three", "pair")]
         lines.append(f"| {op} | {item['cases']} | {fields[0]} | {fields[1]} |")
@@ -678,7 +688,6 @@ def main():
         raise
     finally:
         q.report["seconds"] = round(time.monotonic() - start, 3)
-        save(path, q.report)
         summarize(q.report)
 
 

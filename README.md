@@ -33,6 +33,9 @@ See [trainer coverage and circuit comparisons](docs/trainer-coverage.md).
 Run `make convergence-report` for the [logical carry study](docs/w2.md),
 strict replay of both images and [Reset matrix](docs/circuit-boot.md).
 
+[Check RTL assertions and synthesis equivalence](formal/rtl/README.md)
+with `make rtl-formal`. This suite runs without ROMs or a compiler build.
+
 [Compare C, Rattle and RTL directly](formal/quorum/README.md) with
 `make quorum-ci`. This uses a pinned executable and writes per-field
 agreement and replay evidence under `build/quorum/`.

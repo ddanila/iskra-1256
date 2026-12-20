@@ -155,6 +155,10 @@ def coverage():
                          "unsupported" if row["family"] in (None, "alias", "unresolved") else "not_run")
         if item:
             row["observations"] = item
+    from tools import rtl_formal
+    formal = rtl_formal.index(report["iskra"])
+    if formal:
+        summary["rtl_formal"] = formal
     summary.update(decimal_evidence=local, report_sha256=digest(source), profile=profile, totals=totals, opcodes=entries)
     (EVIDENCE / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
     lines = ["# Iskra instruction coverage", "", report["domain"], "",
@@ -167,6 +171,9 @@ def coverage():
               "retirement in C. Invalid 35/36 inputs have no arithmetic equivalence claim."]
     for name, info in local.items():
         lines.append(f"* [{name}]({info['file']})")
+    if formal:
+        lines += ["", "[RTL assertions and equivalence](../../rtl-formal/report.md) "
+                  "are separate component evidence and do not increase opcode totals."]
     if cases:
         lines += ["", "Quorum compares executable outputs per field. "
                   "See [observations](../../quorum/report.md) for paired and three-way fields."]

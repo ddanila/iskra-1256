@@ -402,8 +402,11 @@ continuations with cold executions and replays the tracked keyboard
 witnesses. It does not need a previous search.
 
 `make rtl-ram-proof` translates the П2 controller and both П1 storage
-implementations into SMT arrays. Start with corresponding latches,
-equal physical words and equal defined read answers. The proof checks
+implementations into SMT arrays. Clear establishes idle correspondence
+from arbitrary latch contents and equal physical words. The
+[RTL suite](../formal/rtl/README.md) checks idle and pending states
+separately. Request latches must agree while pending, along with
+defined read answers. The proof checks
 one arbitrary transition at an arbitrary word, including preservation
 outside the write and the invariant that an answer implies a pending
 request. The argument applies independently to each installed board.

@@ -1224,3 +1224,12 @@ quorum-logic quorum-memory quorum-decimal quorum-negative quorum-ci quorum-resto
 	$(PYTHON) -m tools.quorum $(@:quorum-%=%)
 quorum-replay:
 	$(PYTHON) -m tools.quorum replay --case "$(CASE)"
+
+.PHONY: rtl-formal rtl-sva rtl-sva-memory rtl-sva-decimal rtl-sva-timing rtl-lec rtl-lec-ram rtl-lec-alu
+.PHONY: rtl-formal-negative rtl-formal-ci rtl-formal-report
+rtl-formal:
+	$(PYTHON) -m tools.rtl_formal all
+rtl-sva rtl-sva-memory rtl-sva-decimal rtl-sva-timing rtl-lec rtl-lec-ram rtl-lec-alu:
+	$(PYTHON) -m tools.rtl_formal $(@:rtl-%=%)
+rtl-formal-negative rtl-formal-ci rtl-formal-report:
+	$(PYTHON) -m tools.rtl_formal $(@:rtl-formal-%=%)
