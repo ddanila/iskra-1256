@@ -59,7 +59,7 @@ def corpus(lang):
         yield "goto", fortran("A=0.\nGO TO2\nA=1.\n2A=A+2")
 
 
-def run(name, keys, block=b"", watch=False, *, compact=False):
+def run(name, keys, block=b"", watch=False, *, compact=False, compute=False):
     """Cold start every trial. Only contacts and the mounted medium survive."""
     OUT.mkdir(parents=True, exist_ok=True)
     stream = [f"{k:02x}" for k in contacts(keys)]
@@ -78,6 +78,8 @@ def run(name, keys, block=b"", watch=False, *, compact=False):
         if block:
             (root / "in").write_bytes(block)
             env["ISKRA_TAPE_IN"] = str(root / "in")
+        if compute:
+            env["ISKRA_COMPUTATION"] = str(OUT / (name + ".cpu"))
         if compact:
             # The two-copy trials only observe program bytes. LIST spends
             # millions of steps polling the printer in low workspace.

@@ -196,7 +196,17 @@ def transfers(report):
             part.append(e)
             if pc != "3ead" or e["stack"][-1] != "3a7e":
                 continue
-            found = dimension(arrays, operand, part)
+            candidates = arrays
+            for call in report.get("calls", []):
+                if call["step"] < operand["step"] < call.get("exit", -1):
+                    for binding in call["bindings"]:
+                        if "table" in binding:
+                            candidates = candidates + [
+                                {**a, "boundsAddress": binding["table"]}
+                                for a in arrays
+                                if a["tag"] == binding["address"]
+                            ]
+            found = dimension(candidates, operand, part)
             operand = None
             if not found:
                 checks = []
@@ -260,7 +270,7 @@ def transfers(report):
                     pending.append((access, width))
                 continue
             if any(
-                other is not array
+                other["tag"] != array["tag"]
                 and addr < other["base"] + other["storageBytes"]
                 and addr + width > other["boundsAddress"]
                 for other in arrays

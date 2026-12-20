@@ -4,6 +4,7 @@ import hashlib
 import re
 
 from . import trainer_arrays as arrays
+from . import trainer_invocations as calls
 from .trainer_block import ADDRESSES
 from .trainer_control import (
     completed_stores,
@@ -252,7 +253,14 @@ def inspect_block(block, executions=None):
     lang = next((k for k, v in HEADER.items() if ram.startswith(v, BASE)), None)
     if ram.startswith(b"\xe0\x21\xfa ", BASE):
         lang = "FORTRAN"
-    if not lang or not BASE + 3 <= end <= TEXT or ram[end - 3 : end] != b"\xd4$$":
+    if (
+        not lang
+        or not BASE + 3 <= end <= TEXT
+        or not (
+            ram[end - 3 : end] == b"\xd4$$"
+            or (ram[end - 1] == 36 and b"\xd4$!" in ram[BASE:end])
+        )
+    ):
         region(BASE, len(ram), "unknown")
         return report
     report["language"] = lang
@@ -261,6 +269,7 @@ def inspect_block(block, executions=None):
     report["arrays"] = [
         f["descriptor"] for f in report["fields"] if f["kind"] == "array"
     ]
+    calls.layout(bytes(ram[:end]), report)
     report["controls"] = list(controls(bytes(ram[:end]), report))
     if executions is not None:
         for array in report["arrays"]:
@@ -278,7 +287,12 @@ def inspect_block(block, executions=None):
             live[e["ram"]] = e["byte"]
         for var in report["variables"]:
             var["finalLink"] = word(live, var["tag"] + 2)
-        width = 7 if any(a.get("precision") == 12 for a in report["arrays"]) else 4
+        width = (
+            7
+            if any(a.get("precision") == 12 for a in report["arrays"])
+            or any(s["digits"] == 12 for s in match.get("samples", []))
+            else 4
+        )
         report["updates"] = list(
             completed_stores(report["variables"], match["writes"], width)
         )
@@ -316,6 +330,8 @@ def inspect_block(block, executions=None):
                     selected = decision["outcome"] == "false"
                     decision["taken"] = (arms[selected] or ["continue"])[0]
                     decision["skipped"] = (arms[not selected] or ["—"])[0]
+            if "samples" in match:
+                calls.attach(report, width)
             if report["arrays"]:
                 report["arrayEvents"] = list(arrays.transfers(report))
                 arrays.annotate(report)
@@ -339,6 +355,8 @@ def inspect_block(block, executions=None):
                     ),
                     key=lambda pair: pair["writes"][0]["step"],
                 )
+    if "calls" in report:
+        calls.attribute(report)
     region(end, TEXT, "workspace")
     stop = ram.find(b"\xd4$$", TEXT)
     if stop >= 0 and ram[TEXT] == (0xE1 if lang == "ALGOL" else 0xE0):
@@ -368,6 +386,7 @@ def render(report):
     for f in report["fields"]:
         target = f" -> {f['target']:04X}" if "target" in f else ""
         yield f"{f['ram']:04X}  {f['hex']:<20} {f['kind']:<12} {f['text']}{target}"
+    yield from calls.describe(report)
     yield from arrays.describe(report)
     yield from explain(report)
     if "execution" in report:

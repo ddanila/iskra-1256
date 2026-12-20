@@ -182,6 +182,9 @@ int main(int argc, char **argv) {
   }
   /* A compact, ordered view of the trainer program and translation area.
    * Keep RAM masks and physical addresses from the functional bus observer. */
+  const char *path_compute = getenv("ISKRA_COMPUTATION");
+  FILE *compute = path_compute ? fopen(path_compute, "w") : NULL;
+  if (path_compute && !compute) return 2;
   FILE *program = NULL;
   bool display_trace=false;
   const bool full_display=getenv("ISKRA_PROGRAM_COMPACT")==NULL;
@@ -221,7 +224,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program) {
+    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -236,6 +239,19 @@ int main(int argc, char **argv) {
       unsigned old=0;
       if(vectors) { b=snapshot(&m); old=old_byte(&m); }
       unsigned input_state=semantic_state(&m), old_sp=m.sp;
+      if (compute && display_trace && (
+          pc==0x39ff || pc==0x3952 || pc==0x3acf || pc==0x3a46 || pc==0x3a48 ||
+          pc==0x0705 || pc==0x3f7c || pc==0x3b9a || pc==0x3c96 ||
+          pc==0x3a00 || pc==0x3a23 || pc==0x3a17 || pc==0x3af7)) {
+        fprintf(compute,"%" PRIu64 " %04x %02x %04x %04x %04x ",before+1,pc,acc,
+                (m.ram[0x6a]<<8)|m.ram[0x6b],m.stack[m.sp],m.stack[(m.sp+15)&15]);
+        for(int i=7;i>=0;--i) fprintf(compute,"%02x",m.ram[i]);
+        fprintf(compute,"%02x ",m.ram[0x22]);
+        for(int i=15;i>=8;--i) fprintf(compute,"%02x",m.ram[i]);
+        fprintf(compute,"%02x %02x %02x %02x %02x %02x %02x %02x %d\n",
+                m.ram[0x23],m.ram[0x42],m.ram[0x5b],m.ram[0x1d],m.ram[0x44],
+                m.ram[0x3a],m.ram[0x4e],m.ram[0x18],w1);
+      }
       result = iskra_functional_step(&m);
       if (program && m.instructions!=before) {
         for (unsigned i=0; i<obs.count; ++i) {
@@ -433,5 +449,6 @@ int main(int argc, char **argv) {
     if (fclose(f) || written != tape.length) return 2;
   }
   if (program && fclose(program)) return 2;
+  if (compute && fclose(compute)) return 2;
   return status;
 }

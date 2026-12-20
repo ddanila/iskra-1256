@@ -837,3 +837,9 @@ trainer-arrays: trainer
 	$(PYTHON) -m tools.trainer_array_cases arrays
 trainer-arrays-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_array_cases verify --jobs $(CIRCUIT_JOBS)
+
+.PHONY: trainer-call-layout trainer-call-execution trainer-calls-verify
+trainer-call-layout trainer-call-execution: trainer
+	$(PYTHON) -m tools.trainer_computation calls
+trainer-calls-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_computation calls --verify --jobs $(CIRCUIT_JOBS)
