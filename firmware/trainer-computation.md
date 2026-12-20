@@ -71,5 +71,6 @@ recursive factorial example preserve translation diagnostics separately.
 This decoder covers the observed short 4 KiB layouts and numeric paths.
 Unknown operators and unsupported headings remain in the translated
 bytes. A missing link, incomplete return or ambiguous storage address
-leaves the corresponding observation unresolved. The 2251 diagnostic
-on the recursive example establishes only what happened to that input.
+leaves the corresponding observation unresolved. See the [recursion tests](trainer-recursion.md)
+for the tag check behind 2251 and the limits of parameter restoration
+when an edited recording re-enters a function.

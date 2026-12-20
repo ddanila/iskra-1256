@@ -236,11 +236,14 @@ def frames(report):
         if e["stack"][1] != "290c":
             continue
         if active and e["ram"] == active[-1]["resume"]:
-            call = active.pop()
+            # Lookahead can read the very same delimiter in a deeper call.
+            # Only a fresh pair of stack pops can retire this frame.
+            call = active[-1]
+            since = max([call["step"]] + [c["exit"] for c in calls if "exit" in c])
             stack = [
                 s
                 for s in run["stackReads"]
-                if call["step"] < s["step"] < e["step"] and s["stack"][1] == "3a08"
+                if since < s["step"] < e["step"] and s["stack"][1] == "3a08"
             ]
             if len(stack) >= 2:
                 pair = stack[-2:]
@@ -261,6 +264,7 @@ def frames(report):
                         for w, r in zip(writes[::-1], pair)
                     )
                 ):
+                    active.pop()
                     call.update(
                         exit=e["step"], returnReads=pair, cursorSave=writes, resumed=e
                     )
@@ -272,17 +276,22 @@ def frames(report):
                     ]
                     if returned and call["kind"] == "function":
                         call["result"] = returned[-1]
-            continue
+                    continue
         p = entries.get(e["ram"])
         if not p or e["byte"] != 128:
             continue
         prior = [r for r in reads if r["step"] < e["step"] and r["stack"][1] == "290c"]
         if not prior:
             continue
+        # A blank between a nullary call and END is consumed before
+        # saving the resume cursor. Require consecutive observed bytes.
+        end = prior[-1]["ram"]
+        for prev in reversed(prior[:-1]):
+            if prev["byte"] != 32 or prev["ram"] != end - 1:
+                break
+            end -= 1
         sites = [
-            s
-            for s in report["callSites"]
-            if s["tag"] == p["tag"] and s["end"] == prior[-1]["ram"]
+            s for s in report["callSites"] if s["tag"] == p["tag"] and s["end"] == end
         ]
         if len(sites) != 1:
             continue
@@ -304,10 +313,13 @@ def frames(report):
             "tag": p["tag"],
             "kind": p["kind"],
             "site": site["ram"],
-            "resume": site["end"],
+            "resume": prior[-1]["ram"],
             "bindings": bound,
             "completeBindings": len(bound) == len(p["parameters"]),
         }
+        repeated = next((a for a in reversed(active) if a["tag"] == p["tag"]), None)
+        if repeated:
+            call["reentryOf"] = repeated["id"]
         calls.append(call)
         active.append(call)
     return calls

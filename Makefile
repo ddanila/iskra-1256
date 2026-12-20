@@ -859,3 +859,11 @@ trainer-computation: trainer
 	$(PYTHON) -m tools.trainer_computation computation
 trainer-computation-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_computation computation --verify --jobs $(CIRCUIT_JOBS)
+
+.PHONY: trainer-recursion trainer-recursion-verify trainer-recursion-translation trainer-recursion-search trainer-recursion-runtime trainer-recursion-experimental
+trainer-recursion: trainer
+	$(PYTHON) -m tools.trainer_recursion
+trainer-recursion-translation trainer-recursion-search trainer-recursion-runtime trainer-recursion-experimental: trainer
+	$(PYTHON) -m tools.trainer_recursion $(@:trainer-recursion-%=%)
+trainer-recursion-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_recursion --verify --jobs $(CIRCUIT_JOBS)

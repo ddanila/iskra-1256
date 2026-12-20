@@ -130,6 +130,8 @@
     grammar_option $29        ; 1AA5 lookup
     grammar_action $02        ; 1AA6 lookup
     grammar_depth $0B         ; 1AA7 lookup via $1AC5
+; rec-active / rec-completed · $2EEE tests the saved tag bit at $3E.
+; P ($31) reports octal 2251 at $1AA9. Q ($21) advances to $2E7C.
     grammar_argument_depth $08, $06 ; 1AA8 lookup via $1AC5
     grammar_action $05        ; 1AAA lookup via $1AC5
     grammar_option $28        ; 1AAB lookup via $1AC5

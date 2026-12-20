@@ -59,7 +59,9 @@ def corpus(lang):
         yield "goto", fortran("A=0.\nGO TO2\nA=1.\n2A=A+2")
 
 
-def run(name, keys, block=b"", watch=False, *, compact=False, compute=False):
+def run(
+    name, keys, block=b"", watch=False, *, compact=False, compute=False, journey=None
+):
     """Cold start every trial. Only contacts and the mounted medium survive."""
     OUT.mkdir(parents=True, exist_ok=True)
     stream = [f"{k:02x}" for k in contacts(keys)]
@@ -78,6 +80,8 @@ def run(name, keys, block=b"", watch=False, *, compact=False, compute=False):
         if block:
             (root / "in").write_bytes(block)
             env["ISKRA_TAPE_IN"] = str(root / "in")
+        if journey:
+            env["ISKRA_JOURNEY"] = str(journey)
         if compute:
             env["ISKRA_COMPUTATION"] = str(OUT / (name + ".cpu"))
         if compact:
@@ -101,7 +105,7 @@ def run(name, keys, block=b"", watch=False, *, compact=False, compute=False):
         end = re.search(rb"keyboard wait 0f10 after (\d+) instructions", proc.stderr)
         if proc.returncode or not end:
             raise ValueError((name, proc.stderr[-180:], proc.stdout[-120:]))
-        result = (root / "out").read_bytes()
+        result = (root / "out").read_bytes() if block or "<RECORD>" in keys else b""
         paper = (root / "paper").read_bytes()
     item.update(
         retired=int(end[1]),
