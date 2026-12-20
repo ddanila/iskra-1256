@@ -540,3 +540,13 @@ decimalField ctrl s a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 =
     let l6 = decimalLane 6 ctrl a6 b6 l5.1 l5.2 l5.3 l5.4 s in
     let l7 = decimalLane 7 ctrl a7 b7 l6.1 l6.2 l6.3 l6.4 s in
     (l0,l1,l2,l3,l4,l5,l6,l7)
+
+-- П6. Page-local continuation, circular slot and independent УСП latch.
+abbrev pub flow : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → ℕ × ℕ × ℕ × ℕ × ℕ × ℕ
+flow op arg lo hi bank sp retLo retHi live =
+    cond (leb op 31)
+        (arg, op + 32 * (bank % 2), bank, (sp % 16 + 1) % 16, (lo + 2) % 256, 0)
+        (cond (eqb (op % 8) 1)
+            ((lo + 1) % 256, hi, (hi / 32 + 1) % 2, sp, 0, 0)
+            (cond live (retLo, retHi, retHi / 32, (sp % 16 + 15) % 16, 0, 0)
+                       (lo, hi, bank, sp, 0, 5)))
