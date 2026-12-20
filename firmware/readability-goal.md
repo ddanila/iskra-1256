@@ -86,6 +86,9 @@ through the stores at $2924…$2929. Check the last retirement separately
 from the next fetch. Count only completed sessions in
 the coverage percentages. Compare [the keyboard maps](keyboard.md)
 before attributing an unused offset to a physical switch.
+At cold start, contrast [the two ways to enter 9+3](trainer-startup.md).
+Explain why the closing parenthesis can finish a program and why a
+question mark makes the next key print as octal.
 
 When instructions overlap [the DIMENSION table](trainer-operands.md#a-call-made-of-priorities),
 check both readings. In the table view, follow a byte to its instruction.
@@ -98,6 +101,10 @@ to distinguish observed execution from directed tests. For example,
 [following a declaration](trainer-declarations.md) shows why an asterisk in
 a FORTRAN initializer can run the store more than once. The [SWITCH comparison](trainer-transfers.md#how-a-jump-changes-the-next-listing)
 explains why a jump into a loop changes the next listing.
+Try [two indices after error 0013](trainer-switch.md). Predict the
+destination from the previous value in pointer twelve. Compare
+[two ways of computing the same power](trainer-power.md) and follow
+the first differing digit through the display conversion in both ROMs.
 
 [The grammar and execution listing](trainer-debug.md) connect a
 letter key to its display code. Compare the two assignments that
@@ -120,6 +127,9 @@ In [the return after TAPE](https://ddanila.github.io/dac/iskra-1256.html?mode=tr
 follow both stack slots, then check why a grammar argument can become
 the first byte of a call. Compare it with the unchanged payload and
 the checksum-only error.
+For [COMMENT and EXTERNAL](trainer-record-fields.md), compare two
+copies of the same recording. Find the first instruction that uses
+the changed byte and check which later store it changes.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.
@@ -178,7 +188,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/bb1599f/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/d557ed1/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   slot reuse, shared returns, unobserved decisions and the cassette round trip.
   Use **Link to step** for a repeated instruction. Compare [the second
