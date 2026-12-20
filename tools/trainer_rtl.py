@@ -61,9 +61,11 @@ def run(
     ram_delay=0,
     io_delay=0,
     accelerate=False,
+    p7=False,
 ):
     folder = OUT / "cases" / name
     folder.mkdir(exist_ok=True, parents=True)
+    (folder / "failure.json").unlink(missing_ok=True)
     (folder / "result.json").unlink(missing_ok=True)
     text = (
         trainer.program(source)
@@ -77,6 +79,8 @@ def run(
         if source
         else ([0x63] if name == "key" or name.startswith("delay") else [])
     )
+    if p7:
+        keys = [1]
     path = folder / "keys"
     path.write_text("".join(f"{key:02x}\n" for key in keys))
     if source:
@@ -103,6 +107,10 @@ def run(
         f"+latency={ram_delay}",
         f"+io_delay={io_delay}",
     ]
+    args.append(f"+coverage={folder}/observations")
+    if p7:
+        args.remove("+trainer")
+        args.append("+contact")
     if compact:
         args.append("+compact")
     started = time.monotonic()
@@ -112,9 +120,10 @@ def run(
         (folder / "rtl.log").open("wb") as rtl,
         TemporaryFile() as image,
     ):
+        root = Path("build/functional") if p7 else trainer.BUILD
         image.write(
-            (trainer.BUILD / "rom.bin").read_bytes()
-            + (trainer.BUILD / "valid.bin").read_bytes()
+            (root / ("p7.bin" if p7 else "rom.bin")).read_bytes()
+            + (root / "valid.bin").read_bytes()
         )
         image.seek(0)
         with subprocess.Popen(
@@ -125,7 +134,7 @@ def run(
                 str(path),
                 str(int(compact)),
                 str(stage),
-            ],
+            ][: 3 if p7 else None],
             stdin=image,
             stdout=subprocess.PIPE,
             stderr=log,
@@ -145,6 +154,29 @@ def run(
     log = (folder / "native.log").read_text()
     actual = (folder / "rtl.log").read_text()
     if status or result.returncode or "PASS integrated" not in actual:
+        kind = "divergence"
+        for marker, category in [
+            ("unexpected ROM gap", "missing ROM"),
+            ("invalid decimal", "unresolved digit"),
+            ("unsupported opcode", "unsupported instruction"),
+            ("blocked at", "unresolved control"),
+            ("absent hardware", "missing hardware"),
+        ]:
+            if marker in actual:
+                kind = category
+        (folder / "failure.json").write_text(
+            json.dumps(
+                {
+                    "case": name,
+                    "category": kind,
+                    "args": args,
+                    "detail": actual[-2400:],
+                    "reference": log[-250:],
+                },
+                indent=2,
+            )
+            + "\n"
+        )
         raise ValueError((name, status, result.returncode, actual[-480:], log[-150:]))
     output = bytes.fromhex("".join(re.findall("^D (..)$", log, re.MULTILINE)))
     waits = re.findall(r"wait (....) after (\d+) retirements", log)
@@ -155,6 +187,9 @@ def run(
             raise ValueError((name, output[-100:], fast[-100:]))
         if len(waits) != len(keys) + 1 or waits[-1][0] != "0f10":
             raise ValueError((name, "incomplete keyboard session", waits[-1:]))
+    elif p7:
+        if waits != [("183a", "9958"), ("02ba", "12301")]:
+            raise ValueError(waits)
     elif stage:
         expected_waits = (
             [("0f10", "87")] if stage == 1 else [("0f10", "745"), ("0c06", "807")]

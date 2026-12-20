@@ -787,7 +787,7 @@ build/keyboard-edges: cosim/keyboard_edges.c cosim/edge_trace.h cosim/power.h $(
 
 build/keyboard.vvp: cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv) | build/bosgi/masks.hex
 	mkdir -p build
-	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -o $@ $^
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -o $@ $(filter %.sv,$^)
 
 .PHONY: boot-integrated-diff keyboard-integrated-diff
 boot-integrated-diff keyboard-integrated-diff: functional build/keyboard-edges build/keyboard.vvp
@@ -886,7 +886,7 @@ TRAINER_RTL = build/trainer-rtl
 TRAINER_SV = cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv)
 $(TRAINER_RTL)/obj/Vstartup_integrated: $(TRAINER_SV)
 	mkdir -p $(TRAINER_RTL)
-	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(TRAINER_RTL)/obj -Wno-fatal $^
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(TRAINER_RTL)/obj -Wno-fatal $(filter %.sv,$^)
 
 $(TRAINER_RTL)/vectors: cosim/console_vectors.c $(CORE)/keyboard.c $(CORE)/screen.c
 	mkdir -p $(TRAINER_RTL)
@@ -917,3 +917,13 @@ decimal-rtl:
 	iverilog -g2012 -Wall -s decimal_check -o $(TRAINER_RTL)/decimal.vvp rtl/*.sv cosim/decimal_check.sv
 	vvp $(TRAINER_RTL)/decimal.vvp
 test trainer-rtl-verify: decimal-rtl
+
+build/keyboard.vvp build/startup-integrated.vvp $(TRAINER_RTL)/obj/Vstartup_integrated: cosim/rtl_coverage.svh
+
+RTL_TOOLS = trainer build/keyboard-edges build/keyboard.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj/Vstartup_integrated)
+RTL_ARGS = --jobs $(TRAINER_JOBS) $(if $(filter verilator,$(TRAINER_SIM)),--verilator)
+.PHONY: rtl-coverage rtl-coverage-report rtl-coverage-verify
+rtl-coverage rtl-coverage-verify: functional $(RTL_TOOLS)
+	$(PYTHON) -m tools.rtl_coverage $(RTL_ARGS) $(if $(findstring verify,$@),--verify)
+rtl-coverage-report: rtl-coverage
+	cat build/rtl-coverage/report.md
