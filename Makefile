@@ -927,3 +927,16 @@ rtl-coverage rtl-coverage-verify: functional $(RTL_TOOLS)
 	$(PYTHON) -m tools.rtl_coverage $(RTL_ARGS) $(if $(findstring verify,$@),--verify)
 rtl-coverage-report: rtl-coverage
 	cat build/rtl-coverage/report.md
+
+.PHONY: decimal-gates decimal-exhaustive decimal-integrated-diff decimal-firmware-replay decimal-verify
+decimal-gates:
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s correction_check -o $(TRAINER_RTL)/correction.vvp rtl/*.sv cosim/correction_check.sv
+	vvp $(TRAINER_RTL)/correction.vvp
+decimal-exhaustive: decimal-gates decimal-rtl
+decimal-integrated-diff: trainer-rtl-arithmetic
+decimal-firmware-replay: functional workload-catalog circuit-library-tools $(RTL_TOOLS)
+	$(PYTHON) -m tools.p7_corpus
+	$(PYTHON) -m tools.decimal_rtl $(RTL_ARGS)
+decimal-verify: decimal-exhaustive decimal-integrated-diff decimal-firmware-replay
+test: decimal-gates

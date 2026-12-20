@@ -14,7 +14,7 @@ module decimal_transfer(input commit,clear,start,subtract,input [7:0] control,
     wire [3:0] b=high ? operand[7:4] : operand[3:0];
     wire [3:0] digit;
     wire outgoing;
-    decimal_digit slice(a,b,minus,carry,digit,outgoing);
+    corrected_digit slice(a,b,minus,carry,digit,outgoing);
     assign busy=state!=IDLE;
     assign low=state==LOW;
     assign high=state==HIGH;

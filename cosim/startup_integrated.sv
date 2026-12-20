@@ -280,6 +280,7 @@ module startup_integrated #(parameter GUARDED=0);
             end
         end
     endtask
+    integer guard_pc,guard_op,guard_count,guard_tick;
     string tracefile;
     initial begin
         if($value$plusargs("coverage=%s",covpath)) begin
@@ -337,6 +338,16 @@ module startup_integrated #(parameter GUARDED=0);
             if (io_delay && io_pending) wait_for_io();
             if (!hold_cpu) clk=~clk;
             #3;
+            if(dut.decimal_guard) begin
+                if(!$test$plusargs("expect_guard")) $fatal(1,"invalid decimal input PC %h",address);
+                if($fscanf(fd,"%h %h %h %h",guard_pc,guard_op,guard_count,guard_tick)!=4 ||
+                   guard_pc!==int'(address) || guard_op!==int'(data) || guard_count!=retired || guard_tick!=tick)
+                    $fatal(1,"guard mismatch PC %h retirements %d step %d",address,retired,tick);
+                snapshot();
+                if($fscanf(fd,"%h",ap)==1) $fatal(1,"trailing guard observations");
+                $display("PASS integrated guard %h %h after %0d",address,data,retired);
+                $finish;
+            end
             if (dut.dec_invalid) begin history(); $fatal(1,"invalid decimal input PC %h step %d",last_pc,tick); end
             if (hole) begin
                 if (!raw || address!==15'h216a || !dut.gate || $fscanf(fd,"%h",ap)==1)

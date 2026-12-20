@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import time
@@ -62,6 +63,10 @@ def run(
     io_delay=0,
     accelerate=False,
     p7=False,
+    contacts=None,
+    guard=None,
+    options=(),
+    settings=None,
 ):
     folder = OUT / "cases" / name
     folder.mkdir(exist_ok=True, parents=True)
@@ -79,6 +84,8 @@ def run(
         if source
         else ([0x63] if name == "key" or name.startswith("delay") else [])
     )
+    if contacts is not None:
+        keys = [int(k, 16) for k in contacts]
     if p7:
         keys = [1]
     path = folder / "keys"
@@ -95,7 +102,7 @@ def run(
         )
         if not ok:
             raise ValueError((name, lines[-3:]))
-    compact = bool(source)
+    compact = bool(source) or contacts is not None
     command = [str(VLT)] if accelerate else ["vvp", "build/keyboard.vvp"]
     args = [
         "+trainer",
@@ -111,6 +118,12 @@ def run(
     if p7:
         args.remove("+trainer")
         args.append("+contact")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+    env.update(settings or {})
+    args.extend(options)
+    if guard:
+        args.append("+expect_guard")
+        env["ISKRA_GUARD"] = "1"
     if compact:
         args.append("+compact")
     started = time.monotonic()
@@ -135,6 +148,7 @@ def run(
                 str(int(compact)),
                 str(stage),
             ][: 3 if p7 else None],
+            env=env,
             stdin=image,
             stdout=subprocess.PIPE,
             stderr=log,
@@ -182,7 +196,15 @@ def run(
     waits = re.findall(r"wait (....) after (\d+) retirements", log)
     if waits != re.findall(r"Armed at (....) after (\d+) retirements", actual):
         raise ValueError((name, "wait mismatch"))
-    if source:
+    if guard:
+        pc, op, count = guard
+        marker = f"guard {pc:04x} {op:02x} after {count}"
+        if marker not in actual or marker not in log:
+            raise ValueError((name, marker))
+    elif contacts is not None:
+        if len(waits) != len(keys) + 1:
+            raise ValueError((name, waits[-1:]))
+    elif source:
         if output != fast:
             raise ValueError((name, output[-100:], fast[-100:]))
         if len(waits) != len(keys) + 1 or waits[-1][0] != "0f10":
@@ -211,7 +233,8 @@ def run(
         "seconds": round(time.monotonic() - started, 2),
     }
     (folder / "result.json").write_text(json.dumps(info, indent=2) + "\n")
-    print(name, waits[-1], info["seconds"], "s", flush=True)
+    print(name, guard or waits[-1], info["seconds"], "s", flush=True)
+    return output
 
 
 def matrix():

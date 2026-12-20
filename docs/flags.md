@@ -129,3 +129,32 @@ contains the continuous observed suffixes. Addresses in JSON loop records
 are integer reader offsets. Result strings retain leading zeros.
 `make cpu-accuracy-report` runs all three checks and records the compact
 trial summaries and paired loop traces with the existing measurements.
+
+## Correction rails and the invalid-digit boundary
+
+On П3 3.093.356 Э3, read the complemented РгСм outputs as logical
+bits b0…b7. In the correction block D11.2, D16 and D22.4 detect
+`L = b3 & (b2 | b1)`. The D21 chain includes a term for the low
+correction crossing into the high digit. Its upper predicate is
+`H = b7 & (b6 | b5 | (b4 & L))`. The output NANDs also see the
+inverted D10 outputs and net 109. With that input high, the asserted
+rails in the trial are `L | W1` and `H | W2`. Pulling it low forces
+both. These are combinational observations under assumed input levels.
+
+The integrated controller runs the low slice twice. For addition it
+presents the carry as W1 and adds six when the low rail asserts. For
+subtraction it uses the §1.10 borrow rule and adds ten modulo sixteen.
+The latter selects the same digit as subtracting six. The old arithmetic
+expression remains a comparison in `make decimal-exhaustive`. The П4
+D3 pin 6 and pin 5 paths select addition and subtraction respectively
+for 35/3D and 36/3E in this profile. Neither the order of the physical
+IV.t2 strobes nor the simultaneous D10 and net 109 levels follow from
+these static equations. The full-byte high rail is tested separately.
+
+`make decimal-verify` exercises the rails, binary adder, valid digit
+results and complete programs. In `build/trainer-rtl/digits.tsv` rows
+with valid=0 describe the trial only. Both guarded machines inspect
+the entire operand span before capture so a late invalid pair cannot
+change earlier bytes. The trainer cases check the last writes, stop PC,
+step and RAM. The П7 audit mutations are separate C circuit controls.
+See [the A5 case](../firmware/trainer-products.md#when-the-same-call-does-not-reach-a-wait).

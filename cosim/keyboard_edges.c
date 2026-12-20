@@ -69,6 +69,13 @@ int main(int argc,char **argv) {
     if (s->io.pending) answer(&m);
     else {
       iskra_result result=iskra_machine_tick(&m);
+      if (trainer && result==ISKRA_NEED_ALU && getenv("ISKRA_GUARD")) {
+        unsigned ap=iskra_machine_observe(&m).address;
+        fprintf(stderr,"guard %04x %02x after %u\n",ap,rom[ap],retired);
+        printf("%x %x %x %x\n",ap,rom[ap],retired,edge);
+        snapshot(&s->ram);
+        return ferror(stdout);
+      }
       if (result!=ISKRA_PROGRESS) {
         fprintf(stderr,"stop %d PC %04x edge %u\n",result,pc,edge);
         return 1;
