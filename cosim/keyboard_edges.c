@@ -2,6 +2,36 @@
 #include "edge_trace.h"
 #include <stdlib.h>
 #include "screen.h"
+#include "daro.h"
+#define ISKRA_P12_CIRCUIT
+#include "p12_trial.h"
+
+static iskra_daro printer,*daro;
+static iskra_p12 config;
+static p12_lines port;
+static uint8_t media[8192];
+static iskra_tape tape={.data=media,.capacity=sizeof media};
+
+static void peripherals(void) {
+  daro=daro_settings(&printer,true);
+  tape.p12=p12_settings(&config);
+  const char *path=getenv("ISKRA_TAPE_IN");
+  if(path) {
+    FILE *f=fopen(path,"rb");
+    assert(f && tape.p12);
+    tape.length=fread(media,1,sizeof media,f);
+    assert(tape.length && fgetc(f)==EOF && !ferror(f));
+    fclose(f);
+  }
+}
+
+static void final_state(void) {
+  if(daro) fprintf(stderr,"R %u\n",daro->remaining);
+  if(tape.p12) {
+    fprintf(stderr,"T %zu %zu %u %u %u\n",tape.length,tape.position,tape.status,tape.reading,tape.writing);
+    for(size_t i=0;i<tape.length;i++) fprintf(stderr,"B %02x\n",media[i]);
+  }
+}
 
 static iskra_screen screen;
 static void video(void) {
@@ -44,6 +74,10 @@ static void answer(iskra_machine *m) {
     reply=(iskra_reply){.status=1};
   else reply=iskra_keyboard_command(&s->keyboard,p->command,p->output);
   if (p->device==5) reply.status=2;
+  if(daro && p->device==12 && daro_cycle(daro,p->command,&reply))
+    fprintf(stderr,"P %02x\n",p->output);
+  if(tape.p12 && (p->device&127)==8)
+    reply=p12_reply(&port,&tape,p->command,p->output);
   assert(iskra_machine_reply(m,reply));
 }
 
@@ -52,10 +86,12 @@ int main(int argc,char **argv) {
   if ((argc!=3 && argc!=6) || fread(rom,1,16384,stdin)!=16384 ||
       fread(valid,1,16384,stdin)!=16384 || fgetc(stdin)!=EOF) return 2;
   unsigned seed=atoi(argv[1]),contacts=atoi(argv[2]);
-  bool trainer=argc==6,compact=trainer && atoi(argv[4]);
-  unsigned stage=trainer ? atoi(argv[5]) : 0;
-  FILE *keys=trainer ? fopen(argv[3],"r") : NULL;
-  if (seed>=sizeof seeds/sizeof *seeds || (trainer ? !keys : contacts>1)) return 2;
+  bool scripted=argc==6,compact=scripted && atoi(argv[4]);
+  bool trainer=scripted && !getenv("ISKRA_P7_SESSION");
+  unsigned stage=scripted ? atoi(argv[5]) : 0;
+  FILE *keys=scripted ? fopen(argv[3],"r") : NULL;
+  if (seed>=sizeof seeds/sizeof *seeds || (scripted ? !keys : contacts>1)) return 2;
+  if(scripted) peripherals();
   iskra_screen_init(&screen);
   iskra_machine m;
   assert(iskra_machine_init(&m,rom,sizeof rom,iskra_circuit_boot()));
@@ -65,10 +101,17 @@ int main(int argc,char **argv) {
   if(stage==1) reset(&m);
   unsigned previous=0,repeats=0;
   unsigned pc=0,last_poll=ISKRA_ROM_SIZE,delivered=0,display=0,retired=0;
-  for (unsigned edge=0;edge<(trainer ? 300000000u : 400000u);edge++) {
+  for (unsigned edge=0;edge<(scripted ? 300000000u : 400000u);edge++) {
     if (s->io.pending) answer(&m);
     else {
       iskra_result result=iskra_machine_tick(&m);
+      if (scripted && result==ISKRA_NEED_ALU && getenv("ISKRA_GUARD")) {
+        unsigned ap=iskra_machine_observe(&m).address;
+        fprintf(stderr,"guard %04x %02x after %u\n",ap,rom[ap],retired);
+        printf("%x %x %x %x\n",ap,rom[ap],retired,edge);
+        snapshot(&s->ram);
+        return ferror(stdout);
+      }
       if (result!=ISKRA_PROGRESS) {
         fprintf(stderr,"stop %d PC %04x edge %u\n",result,pc,edge);
         return 1;
@@ -90,7 +133,7 @@ int main(int argc,char **argv) {
       wait=s->io.device==1 && s->io.command==4 && s->keyboard.armed;
     }
     if ((ev&ISKRA_EV_IO_REPLY) && s->io.device==5 && s->io.command==9) {
-      if (!trainer) assert(s->io.output==(display ? 0x31 : 0x3a));
+      if (!scripted) assert(s->io.output==(display ? 0x31 : 0x3a));
       else {
         fprintf(stderr,"D %02x\n",s->io.output);
         iskra_screen_write(&screen,s->io.output);
@@ -107,17 +150,17 @@ int main(int argc,char **argv) {
     }
     if (!wait) continue;
     fprintf(stderr,"wait %04x after %u retirements and %u steps\n",pc,retired,edge+1);
-    if (!trainer) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
+    if (!scripted) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
     snapshot(&s->ram);
     repeats=0;
     last_poll=ISKRA_ROM_SIZE;
     if(stage==2) { reset(&m); stage=1; continue; }
     if (delivered==contacts) {
-      if(trainer) video();
+      if(scripted) {video(); final_state();}
       return ferror(stdout);
     }
     unsigned code=1;
-    if(trainer && (fscanf(keys,"%x",&code)!=1 || code>255 || (code&127)>=107)) return 2;
+    if(scripted && (fscanf(keys,"%x",&code)!=1 || code>255 || (code&127)>=107)) return 2;
     if(code&128) assert(iskra_contact(&s->keyboard,ISKRA_SHIFT,true));
     unsigned sw=(code&127)+1;
     assert(iskra_contact(&s->keyboard,sw,true) && iskra_contact(&s->keyboard,sw,false));

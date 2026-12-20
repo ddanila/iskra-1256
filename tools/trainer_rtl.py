@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import time
@@ -61,9 +62,15 @@ def run(
     ram_delay=0,
     io_delay=0,
     accelerate=False,
+    p7=False,
+    contacts=None,
+    guard=None,
+    options=(),
+    settings=None,
 ):
     folder = OUT / "cases" / name
     folder.mkdir(exist_ok=True, parents=True)
+    (folder / "failure.json").unlink(missing_ok=True)
     (folder / "result.json").unlink(missing_ok=True)
     text = (
         trainer.program(source)
@@ -77,6 +84,10 @@ def run(
         if source
         else ([0x63] if name == "key" or name.startswith("delay") else [])
     )
+    if contacts is not None:
+        keys = [int(k, 16) for k in contacts]
+    if p7 and contacts is None:
+        keys = [1]
     path = folder / "keys"
     path.write_text("".join(f"{key:02x}\n" for key in keys))
     if source:
@@ -91,7 +102,7 @@ def run(
         )
         if not ok:
             raise ValueError((name, lines[-3:]))
-    compact = bool(source)
+    compact = bool(source) or contacts is not None
     command = [str(VLT)] if accelerate else ["vvp", "build/keyboard.vvp"]
     args = [
         "+trainer",
@@ -103,6 +114,18 @@ def run(
         f"+latency={ram_delay}",
         f"+io_delay={io_delay}",
     ]
+    args.append(f"+coverage={folder}/observations")
+    if p7:
+        args.remove("+trainer")
+        args.append("+contact" if contacts is None else "+p7_session")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+    env.update(settings or {})
+    if p7 and contacts is not None:
+        env["ISKRA_P7_SESSION"] = "1"
+    args.extend(options)
+    if guard:
+        args.append("+expect_guard")
+        env["ISKRA_GUARD"] = "1"
     if compact:
         args.append("+compact")
     started = time.monotonic()
@@ -112,9 +135,10 @@ def run(
         (folder / "rtl.log").open("wb") as rtl,
         TemporaryFile() as image,
     ):
+        root = Path("build/functional") if p7 else trainer.BUILD
         image.write(
-            (trainer.BUILD / "rom.bin").read_bytes()
-            + (trainer.BUILD / "valid.bin").read_bytes()
+            (root / ("p7.bin" if p7 else "rom.bin")).read_bytes()
+            + (root / "valid.bin").read_bytes()
         )
         image.seek(0)
         with subprocess.Popen(
@@ -125,7 +149,8 @@ def run(
                 str(path),
                 str(int(compact)),
                 str(stage),
-            ],
+            ][: 3 if p7 and contacts is None else None],
+            env=env,
             stdin=image,
             stdout=subprocess.PIPE,
             stderr=log,
@@ -136,7 +161,7 @@ def run(
                     stdin=native.stdout,
                     stdout=rtl,
                     stderr=subprocess.STDOUT,
-                    timeout=1800,
+                    timeout=1800 if accelerate else 14400,
                     check=False,
                 )
             finally:
@@ -145,16 +170,50 @@ def run(
     log = (folder / "native.log").read_text()
     actual = (folder / "rtl.log").read_text()
     if status or result.returncode or "PASS integrated" not in actual:
+        kind = "divergence"
+        for marker, category in [
+            ("unexpected ROM gap", "missing ROM"),
+            ("invalid decimal", "unresolved digit"),
+            ("unsupported opcode", "unsupported instruction"),
+            ("blocked at", "unresolved control"),
+            ("absent hardware", "missing hardware"),
+        ]:
+            if marker in actual:
+                kind = category
+        (folder / "failure.json").write_text(
+            json.dumps(
+                {
+                    "case": name,
+                    "category": kind,
+                    "args": args,
+                    "detail": actual[-2400:],
+                    "reference": log[-250:],
+                },
+                indent=2,
+            )
+            + "\n"
+        )
         raise ValueError((name, status, result.returncode, actual[-480:], log[-150:]))
     output = bytes.fromhex("".join(re.findall("^D (..)$", log, re.MULTILINE)))
     waits = re.findall(r"wait (....) after (\d+) retirements", log)
     if waits != re.findall(r"Armed at (....) after (\d+) retirements", actual):
         raise ValueError((name, "wait mismatch"))
-    if source:
+    if guard:
+        pc, op, count = guard
+        marker = f"guard {pc:04x} {op:02x} after {count}"
+        if marker not in actual or marker not in log:
+            raise ValueError((name, marker))
+    elif contacts is not None:
+        if len(waits) != len(keys) + 1:
+            raise ValueError((name, waits[-1:]))
+    elif source:
         if output != fast:
             raise ValueError((name, output[-100:], fast[-100:]))
         if len(waits) != len(keys) + 1 or waits[-1][0] != "0f10":
             raise ValueError((name, "incomplete keyboard session", waits[-1:]))
+    elif p7:
+        if waits != [("183a", "9958"), ("02ba", "12301")]:
+            raise ValueError(waits)
     elif stage:
         expected_waits = (
             [("0f10", "87")] if stage == 1 else [("0f10", "745"), ("0c06", "807")]
@@ -173,10 +232,13 @@ def run(
         "engine": command[0],
         "args": args,
         "waits": waits,
+        "guard": guard,
+        "settings": settings or {},
         "seconds": round(time.monotonic() - started, 2),
     }
     (folder / "result.json").write_text(json.dumps(info, indent=2) + "\n")
-    print(name, waits[-1], info["seconds"], "s", flush=True)
+    print(name, guard or waits[-1], info["seconds"], "s", flush=True)
+    return output
 
 
 def matrix():
@@ -192,12 +254,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "group",
-        choices=["boot", "key", "matrix", "smoke", "arithmetic", "programs", "verify"],
+        choices=[
+            "four-state",
+            "boot",
+            "key",
+            "matrix",
+            "smoke",
+            "arithmetic",
+            "programs",
+            "verify",
+        ],
     )
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--verilator", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True, parents=True)
+    if args.group == "four-state":
+        _, _, source, total = next(programs())
+        run("add-icarus", source, total)
     for name in ("boot", "key"):
         if args.group in (name, "smoke", "verify"):
             run(name)

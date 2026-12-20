@@ -393,7 +393,22 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     assign timeout = EMPTY_EXPANSION && access_wait && resolved && !eligible;
     // Never use an unresolved accumulator as a ROM index or device byte.
     wire unknown_input = f0 && t[1] && (dispatch || exchange || io_call) && (^acc === 1'bx);
-    assign blocked = dec_invalid || (access_wait && !eligible && !timeout) || unknown_input;
+    // Strict research profile. Inspect the same byte span as the C
+    // capture guard without generating extra RAM transactions. The first
+    // 12 word addresses use bank zero and identity XY coordinates.
+    wire [7:0] decimal_bytes[0:23];
+    wire [23:0] unsafe_digit;
+    for(genvar d=0;d<24;d=d+1) begin: check_digit
+        for(genvar b=0;b<8;b=b+1)
+            assign decimal_bytes[d][b]=ram.array.banks[0].lanes[8*(d%2)+7-b].chip.bits[d/2];
+        assign unsafe_digit[d]=(^decimal_bytes[d]===1'bx) ||
+            decimal_bytes[d][3:0]>9 || decimal_bytes[d][7:4]>9;
+    end
+    wire [7:0] selected_digits=(acc[3] ? unsafe_digit[23:16] : unsafe_digit[15:8]) >> ~acc[2:0];
+    wire [7:0] destination_digits=unsafe_digit[7:0] & (8'hff >> ~acc[2:0]);
+    wire decimal_guard=DECIMAL && gate && (data==8'h35 || data==8'h36 ||
+        data==8'h3d || data==8'h3e) && ((^acc===1'bx) || |selected_digits || |destination_digits);
+    assign blocked = decimal_guard || dec_invalid || (access_wait && !eligible && !timeout) || unknown_input;
     assign start_call = access_wait && eligible;
     wire call = start_call || (pending && !withdrawn);
     assign drop_call = !dec_busy && pending && answered && !withdrawn;

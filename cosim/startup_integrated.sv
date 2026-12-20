@@ -26,7 +26,7 @@ module startup_integrated #(parameter GUARDED=0);
     wire [6:0] glyph,x,width;
     wire [3:0] y;
     wire [31:0] bells;
-    reg trainer,compact,power_clear=0;
+    reg trainer,scripted,compact,power_clear=0;
     integer keyfile,contacts,stage,delivered=0;
     string keypath;
     wire [23:0] full_events;
@@ -67,9 +67,9 @@ module startup_integrated #(parameter GUARDED=0);
         begin
             for (index=0;index<2048;index++) begin
                 #1;
-                if ($fscanf(fd,"%b",expected)!=1) $fatal(1,"short snapshot");
+                if ($fscanf(fd,"%b",expected)!=1) begin history(); $fatal(1,"short snapshot"); end
                 if (word_at_index!==expected)
-                    $fatal(1,"tick %d chip word %h got %b expected %b",tick,index,word_at_index,expected);
+                    begin history(); $fatal(1,"tick %d chip word %h got %b expected %b",tick,index,word_at_index,expected); end
             end
         end
     endtask
@@ -100,6 +100,7 @@ module startup_integrated #(parameter GUARDED=0);
     reg [3:0] status_ref,saved_status=0;
     reg ack_ref,saved_ack=0;
     reg [2:0] keys;
+    `include "cosim/rtl_coverage.svh"
     task compact_compare;
         integer step;
         reg [14:0] pc;
@@ -108,18 +109,18 @@ module startup_integrated #(parameter GUARDED=0);
         reg [1:0] part;
         begin
             if ($fscanf(fd,"%h %h %h %h %h %h %h %h %h %h %h %h",step,events,pc,ap,op,slot,
-                written,top,flags,fw,acc,known)!=12) $fatal(1,"short trace");
+                written,top,flags,fw,acc,known)!=12) begin history(); $fatal(1,"short trace"); end
             if ({tick,ev,last_pc,address,rgm,sp,dut.written} !==
                 {step,events,pc,ap,op,slot,written} || (written[slot] && dut.top!==top) ||
                 (w & fw)!==(flags & fw) || (dut.acc & known)!==(acc & known))
-                $fatal(1,"step %d/%d PC %h/%h AP %h/%h op %h/%h ev %h/%h SP %h/%h W %b/%b ACC %h/%h",
-                    tick,step,last_pc,pc,address,ap,rgm,op,ev,events,sp,slot,w,flags,dut.acc,acc);
+                begin history(); $fatal(1,"step %d/%d PC %h/%h AP %h/%h op %h/%h ev %h/%h SP %h/%h W %b/%b ACC %h/%h",
+                    tick,step,last_pc,pc,address,ap,rgm,op,ev,events,sp,slot,w,flags,dut.acc,acc); end
             if(ev[13]) begin
-                if ($fscanf(fd,"%h %h %h %h %h",addr,wr,part,payload,known)!=5) $fatal(1,"short memory trace");
+                if ($fscanf(fd,"%h %h %h %h %h",addr,wr,part,payload,known)!=5) begin history(); $fatal(1,"short memory trace"); end
                 if (
                 {dut.ram.a,dut.ram.hi,dut.ram.write,dut.ram.part}!=={addr[11:0],wr,part} ||
                 (transferred & known)!==(payload & known))
-                $fatal(1,"step %d PC %h RAM %h/%h data %h/%h",tick,last_pc,{dut.ram.a,dut.ram.hi},addr,transferred,payload);
+                begin history(); $fatal(1,"step %d PC %h RAM %h/%h data %h/%h",tick,last_pc,{dut.ram.a,dut.ram.hi},addr,transferred,payload); end
             end
         end
     endtask
@@ -129,42 +130,42 @@ module startup_integrated #(parameter GUARDED=0);
                 if (ev[23] || ev[13] || ev[21] || ev[22]) compact_compare();
             end else begin
             if ($fscanf(fd,"%h %h %h %h %h %h %h %h %b %b %b %b %b %b",ap,op,events,timer,
-                 slot,high,written,top,flags,acc,ao,latch,rio,rso)!=14) $fatal(1,"trace at %d",tick);
+                 slot,high,written,top,flags,acc,ao,latch,rio,rso)!=14) begin history(); $fatal(1,"trace at %d",tick); end
             if ({address,rgm,ev,timing,sp,usp,dut.written,w,dut.acc,dut.ao_n,dut.address_latch,dut.rio,dut.rso}
                 !=={ap,op,events,timer,slot,high,written,flags,acc,ao,latch,rio,rso} ||
                 (written[slot] && dut.top!==top)) begin
                 $display("edge %0d PC %h -> %h last access %h AP %h/%h op %h/%h event %h/%h timer %h/%h",
                          tick,prev_pc,last_pc,last_access,address,ap,rgm,op,ev,events,timing,timer);
-                $fatal(1,"W %b/%b ACC %h/%h AO %h/%h latch %h/%h RIO %h/%h RSO %h/%h SP %h/%h top %h/%h",
-                       w,flags,dut.acc,acc,dut.ao_n,ao,dut.address_latch,latch,dut.rio,rio,dut.rso,rso,sp,slot,dut.top,top);
+                begin history(); $fatal(1,"W %b/%b ACC %h/%h AO %h/%h latch %h/%h RIO %h/%h RSO %h/%h SP %h/%h top %h/%h",
+                       w,flags,dut.acc,acc,dut.ao_n,ao,dut.address_latch,latch,dut.rio,rio,dut.rso,rso,sp,slot,dut.top,top); end
             end
             if (ev[0] && ($fscanf(fd,"%h",decode)!=1 || dut.decoded!==decode))
-                $fatal(1,"PC %h decoder %h/%h",address,dut.decoded,decode);
+                begin history(); $fatal(1,"PC %h decoder %h/%h",address,dut.decoded,decode); end
             if (ev[10] && ($fscanf(fd,"%h %b",mux,m1)!=2 ||
                 {bus_select,sample[30:23]}!=={mux,m1}))
-                $fatal(1,"PC %h AO source %h/%h M1 %b/%b",last_pc,bus_select,mux,sample[30:23],m1);
+                begin history(); $fatal(1,"PC %h AO source %h/%h M1 %b/%b",last_pc,bus_select,mux,sample[30:23],m1); end
             if (ev[11]) begin
                 if ($fscanf(fd,"%h %b",addr,wr)!=2 || {~dut.pins_n,dut.write,p3_select}!=={addr,wr,wr,1'b0})
-                    $fatal(1,"tick %d PC %h pins %h/%h write %b/%b",tick,last_pc,~dut.pins_n,addr,dut.write,wr);
+                    begin history(); $fatal(1,"tick %d PC %h pins %h/%h write %b/%b",tick,last_pc,~dut.pins_n,addr,dut.write,wr); end
                 last_access=~dut.pins_n;
             end
             if (ev[13] && ($fscanf(fd,"%h %b %b",addr,wr,payload)!=3 ||
                 {dut.ram.a,dut.ram.hi,dut.ram.write,transferred}!=={addr[11:0],wr,payload}))
-                $fatal(1,"tick %d PC %h address %h payload %b/%b",tick,last_pc,last_access,transferred,payload);
+                begin history(); $fatal(1,"tick %d PC %h address %h payload %b/%b",tick,last_pc,last_access,transferred,payload); end
             if (dut.sampled || ev[17]) begin
                 if ($fscanf(fd,"%b %b %b %h %b",m1,m2,f,fn,carries)!=5 ||
                     sample!=={m1,m2,f,fn,carries})
-                    $fatal(1,"tick %d PC %h sample %b/%b",tick,last_pc,sample,{m1,m2,f,fn,carries});
+                    begin history(); $fatal(1,"tick %d PC %h sample %b/%b",tick,last_pc,sample,{m1,m2,f,fn,carries}); end
             end
             end
             if (ev[21] || ev[22]) begin
-                if ($fscanf(fd,"%h %h %h %h %h %h %h",dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys)!=7) $fatal(1,"short I/O trace");
+                if ($fscanf(fd,"%h %h %h %h %h %h %h",dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys)!=7) begin history(); $fatal(1,"short I/O trace"); end
                 if (
                     {device,command,out_byte,dut.io_input,saved_status,saved_ack,armed,key_request,key_ready}
                     !=={dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys})
-                    $fatal(1,"PC %h device %h/%h command %h/%h out %h/%h input %h/%h keys %b/%b",
+                    begin history(); $fatal(1,"PC %h device %h/%h command %h/%h out %h/%h input %h/%h keys %b/%b",
                            last_pc,device,dev,command,cmd,out_byte,out_ref,dut.io_input,in_ref,
-                           {armed,key_request,key_ready},keys);
+                           {armed,key_request,key_ready},keys); end
             end
             if (ev[19] && (dut.pending || dut.answered || ev[13] || ev[12]))
                 $fatal(1,"local response during timeout");
@@ -219,17 +220,17 @@ module startup_integrated #(parameter GUARDED=0);
         integer i,j,k,ew,ex,ey,eb;
         reg [7:0] want;
         begin
-            if($fscanf(fd,"%d %d %d %d",ew,ex,ey,eb)!=4) $fatal(1,"short screen");
+            if($fscanf(fd,"%d %d %d %d",ew,ex,ey,eb)!=4) begin history(); $fatal(1,"short screen"); end
             if (
                width!=ew || x!=ex || y!=ey || bells!=eb) $fatal(1,"screen state");
             for(i=0;i<1024;i=i+1) begin
                 read_index=i; #1;
-                if($fscanf(fd,"%h",want)!=1) $fatal(1,"short cells");
+                if($fscanf(fd,"%h",want)!=1) begin history(); $fatal(1,"short cells"); end
                 if (glyph!==want[6:0]) $fatal(1,"cell %d: %h/%h",i,glyph,want);
             end
             for(i=0;i<ew/4;i=i+1) for(j=0;j<12;j=j+1) for(k=0;k<ew;k=k+1) begin
                 read_index=i*64+k; scan=j; #1;
-                if($fscanf(fd,"%h",want)!=1) $fatal(1,"short raster");
+                if($fscanf(fd,"%h",want)!=1) begin history(); $fatal(1,"short raster"); end
                 if (dots!==want[4:0]) $fatal(1,"pixel row %d %d %d",i,j,k);
             end
         end
@@ -245,7 +246,7 @@ module startup_integrated #(parameter GUARDED=0);
             waiting=0;
             if (ev[23]) retired++;
             if (ev[22] && device==5 && command==9) begin
-                if (!trainer && out_byte!==(displays ? 8'h31 : 8'h3a)) $fatal(1,"CRT %h",out_byte);
+                if (!scripted && out_byte!==(displays ? 8'h31 : 8'h3a)) $fatal(1,"CRT %h",out_byte);
                 displays++;
             end
             if (ev[0] && rgm==8'h28 && armed && !key_request) begin
@@ -261,31 +262,37 @@ module startup_integrated #(parameter GUARDED=0);
             end
             if (waiting) begin
                 $display("Armed at %h after %0d retirements",last_pc,retired);
-                if (!trainer && (last_pc!==(delivered ? 15'h02ba : 15'h183a) || displays!=delivered+1))
+                if (!scripted && (last_pc!==(delivered ? 15'h02ba : 15'h183a) || displays!=delivered+1))
                     $fatal(1,"unexpected wait");
                 snapshot();
                 previous_poll='1; repeats=0;
                 if (stage==2) begin reset_cpu(); stage=1; end
                 else if (delivered<contacts) begin
                     code=1;
-                    if(trainer && $fscanf(keyfile,"%h",code)!=1) $fatal(1,"missing contact");
+                    if(scripted && $fscanf(keyfile,"%h",code)!=1) $fatal(1,"missing contact");
                     if(code[7]) switch_event(109,1);
                     switch_event(code[6:0]+1,1);
                     switch_event(code[6:0]+1,0);
                     if(code[7]) switch_event(109,0);
                     delivered++;
-                    if (!key_ready || armed || (!trainer && !key_request)) $fatal(1,"contact");
+                    if (!key_ready || armed || (!scripted && !key_request)) $fatal(1,"contact");
                 end else done=1;
             end
         end
     endtask
+    integer guard_pc,guard_op,guard_count,guard_tick;
     string tracefile;
     initial begin
+        if($value$plusargs("coverage=%s",covpath)) begin
+            cov=$fopen(covpath,"w");
+            if(!cov) $fatal(1,"coverage path");
+        end
         trainer=$test$plusargs("trainer");
+        scripted=trainer || $test$plusargs("p7_session");
         compact=$test$plusargs("compact");
         if(!$value$plusargs("stage=%d",stage)) stage=0;
         if(!$value$plusargs("count=%d",contacts)) contacts=$test$plusargs("contact");
-        if(trainer && contacts>0) begin
+        if(scripted && contacts>0) begin
             if(!$value$plusargs("keys=%s",keypath)) $fatal(1,"contacts");
             keyfile=$fopen(keypath,"r");
         end
@@ -325,13 +332,24 @@ module startup_integrated #(parameter GUARDED=0);
         if(stage==1) reset_cpu();
         tick=0;
         do begin
-            if (dut.blocked || dut.strict_gap || tick>(trainer ? 300000000 : 400000))
-                $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick);
+            if(dut.strict_gap) begin history(); $fatal(1,"unsupported opcode %h PC %h",rgm,last_pc); end
+            if (dut.blocked || tick>(scripted ? 300000000 : 400000))
+                begin history(); $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick); end
             if (latency && dut.pending && !dut.answered) wait_for_ram();
             if (io_delay && io_pending) wait_for_io();
             if (!hold_cpu) clk=~clk;
             #3;
-            if (dut.dec_invalid) $fatal(1,"invalid decimal input PC %h step %d",last_pc,tick);
+            if(dut.decimal_guard) begin
+                if(!$test$plusargs("expect_guard")) $fatal(1,"invalid decimal input PC %h",address);
+                if($fscanf(fd,"%h %h %h %h",guard_pc,guard_op,guard_count,guard_tick)!=4 ||
+                   guard_pc!==int'(address) || guard_op!==int'(data) || guard_count!=retired || guard_tick!=tick)
+                    $fatal(1,"guard mismatch PC %h retirements %d step %d",address,retired,tick);
+                snapshot();
+                if($fscanf(fd,"%h",ap)==1) $fatal(1,"trailing guard observations");
+                $display("PASS integrated guard %h %h after %0d",address,data,retired);
+                $finish;
+            end
+            if (dut.dec_invalid) begin history(); $fatal(1,"invalid decimal input PC %h step %d",last_pc,tick); end
             if (hole) begin
                 if (!raw || address!==15'h216a || !dut.gate || $fscanf(fd,"%h",ap)==1)
                     $fatal(1,"unexpected ROM gap %h",address);
@@ -342,18 +360,21 @@ module startup_integrated #(parameter GUARDED=0);
             p3_select=dut.p3_sel;
             sample={dut.m1,dut.m2,dut.f,dut.logic_mode,dut.s,dut.c4,dut.c8};
             if (io_pending) begin saved_status=status; saved_ack=answer; end
+            if(cov) begin rom_sample=address; observe_controls(); end
             pulse(); tick++;
             if (ev[21]) saved_ack=0;
             if (ev[0]) begin prev_pc=last_pc; last_pc=address; end
+            observe_rtl();
             compare();
             if (GUARDED) peripheral_step();
             else if (!cleared && ev[0] && address==8) begin snapshot(); cleared=1; end
             if (raw && ev[0] && address=='h2e2) snapshot();
         end while (GUARDED ? !done : raw || !(ev[0] && address=='h2e2));
         if (!GUARDED) snapshot();
-        if (trainer) video();
+        if (scripted) video();
         if (!GUARDED && {sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
         if ((!GUARDED && !cleared) || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");
+        if(cov) $fclose(cov);
         $display("PASS integrated startup seed %0d latency %0d in %0d steps",seed,latency,tick);
     end
 endmodule

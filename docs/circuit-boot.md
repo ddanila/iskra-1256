@@ -160,6 +160,60 @@ Long programs use Verilator when installed. This path assumes resolved
 to run programs sequentially. Both simulators use the same compact
 observations for programs and the same [decimal trial](flags.md#decimal-arithmetic).
 
+### Execution evidence
+
+Run `make rtl-coverage-verify` to profile the trainer programs on the
+fast CPU, greedily select examples that cover distinct native events,
+then measure the selected sessions in Verilog. The П7 runs use the
+S2 fixture and manual examples from `build/workloads.json`. Both images
+have independent address spaces. The fast model cross-checks the sets
+of fetch and table addresses for complete programs.
+
+The RTL samples operand and lookup addresses before commit, when the
+ROM still sees the requested address. Capture and retirement are separate
+observations. A byte may have several roles. A missing witness says
+nothing about whether a byte is executable. Decoder masks, branch
+decisions, RAM direction, field and lane, decimal paths and device
+replies come from the simulated machine.
+
+`make rtl-verify` includes the full trainer suite, guarded decimal
+prefixes, external devices and an Icarus replay of the accelerated
+addition case. Allow several minutes for cassette motion loops with
+Verilator. The full report compares these additional paths with the
+ordinary programs. The standalone `make rtl-coverage-report` regenerates
+the smaller program report.
+
+- `build/rtl-coverage/report.md` summarizes observations and gaps.
+- `build/rtl-coverage/coverage.json` maps each observation to a witness.
+  The greedy cover need not be globally minimal.
+- `build/trainer-rtl/cases/` holds contacts, options and logs. A trace
+  mismatch stops the comparison and prints recent RTL events with
+  PC, flags, accumulator and RAM. The negative control corrupts a step
+  in the expected stream and keeps its failure in `boot/negative.log`.
+
+### External devices
+
+Run `make printer-rtl cassette-rtl` for direct bus checks. Use
+`make printer-integrated-diff` or `make cassette-integrated-diff`
+for firmware sessions. `make peripherals-rtl-verify` runs both layers.
+
+Device 12 follows [015-30 table 3](../firmware/printer.md). A completed
+write while ready accepts one byte. Poll counts specify busy duration.
+The checks distinguish immediate completion, delayed completion, paper
+out and an absent interface. Compare the output in `rtl.paper` with
+the captured C bytes.
+
+Device 8 models the [П12 forward block](../firmware/trainer-block.md).
+RECORD writes an ALGOL program for `9+3` and verifies it. The checker
+runs the resulting `rtl.block` through the [serial trial](cassette.md)
+under each bit-order and parity hypothesis. A fresh machine mounts
+`playback.block` and executes TAPE followed by DISPLAY. Only medium
+bytes cross sessions. Fault cases exercise checksum and framing retries,
+write protection, loss of readiness and disconnection. The fixture
+holds up to 8192 bytes and models motion through commands and poll
+counts. Serial loopback leaves the original drive convention and
+analog timing open.
+
 ## Native matrix
 
 The matrix uses unknown RAM, 00, FF, AA, 55 and xorshift seeds 1–8.
