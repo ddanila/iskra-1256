@@ -26,8 +26,11 @@
     grammar_argument_depth $04, $09 ; 1D1D lookup
     grammar_action $02        ; 1D1F lookup
 
-; observed · Read the indexed byte on ROM page $1D
-read_translation_table_7:
+; observed · Read a byte for FORTRAN transfers and I/O at the offset in ACC
+; Contract · With ACC holding the offset into page $1D,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the list of targets at $1D82 in a computed GO TO.
+read_transfer_grammar:
     TABLE                     ; 1D20 ТАБ
     RET                       ; 1D21 ВВ
     grammar_argument_depth $00, $40 ; 1D22 lookup
@@ -191,6 +194,9 @@ read_translation_table_7:
     grammar_action $06        ; 1E06 lookup
     grammar_argument_depth $07, $02 ; 1E07 lookup
     grammar_action $02        ; 1E09 lookup
+; Implied DO list. Emit $CF and parse the first item. The optional
+; additional items use $96 at $1E16. End the list with $97 and
+; parse the index control at $1D46. Follow io-pair and io-inner.
     grammar_argument_depth $05, $CF ; 1E0A descriptor · catalog-calibration2
     grammar_depth $03         ; 1E0C descriptor · catalog-calibration2
     grammar_call $1DE5        ; 1E0D descriptor · catalog-calibration2
@@ -198,26 +204,26 @@ read_translation_table_7:
     grammar_argument_depth $05, $96 ; 1E10 descriptor · catalog-calibration2
     grammar_action $03        ; 1E12 descriptor · catalog-calibration2
     grammar_call $1E1F        ; 1E13 descriptor · catalog-calibration2
-    .byte $2C                 ; 1E15 lookup
-    .byte $B5                 ; 1E16 lookup
-    .byte $96                 ; 1E17 unclassified
-    .byte $84                 ; 1E18 lookup
+    grammar_option $2C        ; 1E15 descriptor · io-pair
+    grammar_argument_depth $05, $96 ; 1E16 descriptor · io-pair
+    grammar_action $04        ; 1E18 descriptor · io-pair
     grammar_argument_depth $05, $97 ; 1E19 descriptor · catalog-calibration2
     grammar_depth $05         ; 1E1B descriptor · catalog-calibration2
     grammar_call $1D46        ; 1E1C descriptor · catalog-calibration2
     grammar_action $02        ; 1E1E descriptor · catalog-calibration2
+; A parenthesized item can call the same list grammar recursively.
     grammar_option $28        ; 1E1F descriptor · catalog-calibration2
-    .byte $08                 ; 1E20 lookup
-    .byte $0A                 ; 1E21 unclassified
-    .byte $29                 ; 1E22 lookup
-    .byte $81                 ; 1E23 lookup
+    grammar_call $1E0A        ; 1E20 descriptor · io-inner
+    grammar_option $29        ; 1E22 descriptor · io-inner
+    grammar_action $01        ; 1E23 descriptor · io-inner
     grammar_action $07        ; 1E24 descriptor · catalog-calibration2
     grammar_call $1EC6        ; 1E25 descriptor · catalog-calibration2
     grammar_call $1DFB        ; 1E27 descriptor · catalog-calibration2
     grammar_option $2C        ; 1E29 descriptor · catalog-calibration2
-    .byte $88, $07            ; 1E2A lookup
-    .byte $ED                 ; 1E2C unclassified
-    .byte $82                 ; 1E2D lookup
+; After the trial, use the expression route for a further item.
+    grammar_action $08        ; 1E2A descriptor · io-pair
+    grammar_call $1DED        ; 1E2B descriptor · io-pair
+    grammar_action $02        ; 1E2D descriptor · io-pair
     grammar_option $ED        ; 1E2E lookup
     grammar_depth $03         ; 1E2F lookup
     grammar_argument $01, $03 ; 1E30 lookup
@@ -255,8 +261,11 @@ read_translation_table_7:
     grammar_call $1E69        ; 1E5B lookup
     grammar_action $02        ; 1E5D lookup
 
-; observed · Read the indexed byte on ROM page $1E
-read_translation_table_8:
+; observed · Read a byte for I/O lists and shared names at the offset in ACC
+; Contract · With ACC holding the offset into page $1E,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the recursive call at $1E20 in io-inner.
+read_io_list_grammar:
     TABLE                     ; 1E5E ТАБ
     RET                       ; 1E5F ВВ
     grammar_option $48        ; 1E60 descriptor · format-reversion
@@ -409,7 +418,8 @@ read_translation_table_8:
     .byte $5A                 ; 1F18 lookup
     grammar_action $01        ; 1F19 lookup
     grammar_action $00        ; 1F1A lookup
-    .byte $60, $7E, $82       ; 1F1B lookup
+    .byte $60, $7E            ; 1F1B second letter interval, inclusive
+    grammar_action $02        ; 1F1D descriptor · bridge-af-late
     grammar_option $20        ; 1F1E descriptor · common-single
     .byte $81                 ; 1F1F lookup via $1F34
     grammar_depth $01         ; 1F20 descriptor · common-single
@@ -427,8 +437,11 @@ read_translation_table_8:
     grammar_argument_depth $06, $07 ; 1F31 lookup
     grammar_action $02        ; 1F33 lookup
 
-; observed · Read the indexed byte on ROM page $1F
-read_translation_table_9:
+; observed · Read a byte for character ranges at the offset in ACC
+; Contract · With ACC holding the offset into page $1F,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the two letter intervals at $1F16 in bridge-af-late.
+read_character_grammar:
     TABLE                     ; 1F34 ТАБ
     RET                       ; 1F35 ВВ
 
@@ -505,7 +518,7 @@ open_label_marker_span:
 
 ; Observed from $2D26. See a-reference.
 ; Entry · Select pointer twelve from five, increment $7E:$7F and fetch the addressed control byte. If selector_count.low is at least the control byte’s low nibble at the comma, dispatch via $1F99 to report the source position. Otherwise continue at $1F9A.
-prepare_pointer_pairs:
+check_formal_limit:
     ADDI $5C                  ; 1F82 +С
     BANK                      ; 1F84 УСП
     CALL copy_pointer         ; 1F85 ПВ
@@ -520,17 +533,20 @@ prepare_pointer_pairs:
     ST formal_control         ; 1F91 ↑А
     ADD [selector_count]      ; 1F92 +Я
     SUB.L formal_control      ; 1F94 −МА
-    BNW1 advance_before_execution ; 1F95 УП0
+    BNW1 advance_to_next_formal ; 1F95 УП0
 .endscope
     DISPATCH $2E              ; 1F97 ПК · argument-comma
-    .byte lo(resume_enable_position_report) ; 1F99 dispatch offset from $1F97
+    .byte lo(report_grammar_position) ; 1F99 dispatch offset from $1F97
 
-advance_before_execution:
-    ADDI $43                  ; 1F9A +С
+; Entry · Add three to pointer four. Dispatch back to П9 to scan
+;   for the next formal. A comma leaves four in the heading, a spelled
+;   separator can leave it on the patch in the call.
+advance_to_next_formal:
+    ADDI (4 << 4) | 3         ; 1F9A +С
     BANK                      ; 1F9C УСП
     CALL advance_pointer_by_digit ; 1F9D ПВ
     DISPATCH $2D              ; 1F9F ПК
-    .byte lo(fetch_before_saving_pairs) ; 1FA1 dispatch offset from $1F9F
+    .byte lo(scan_formal_tag) ; 1FA1 dispatch offset from $1F9F
 
 ; observed · Return $44 with bit four cleared
 mask_control_bit_four:

@@ -8,6 +8,10 @@ import { standardQuotient, trainerQuotient, checkQuotient } from "./quotient-alg
 import { fractionAlgorithms, checkFraction } from "./fraction-algorithms.mjs";
 import { operandAlgorithms, checkOperand } from "./operand-algorithms.mjs";
 import { selectionAlgorithms, checkSelection } from "./selection-algorithms.mjs";
+import { grammarAlgorithms, checkGrammar } from "./grammar-algorithms.mjs";
+import { conflictAlgorithms, checkConflict } from "./conflict-algorithms.mjs";
+import { parameterAlgorithms, checkParameter } from "./parameter-algorithms.mjs";
+import { listAlgorithms, checkList } from "./list-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -284,6 +288,10 @@ const algorithms = {
     ...fractionAlgorithms,
     ...operandAlgorithms,
     ...selectionAlgorithms,
+    ...grammarAlgorithms,
+    ...conflictAlgorithms,
+    ...parameterAlgorithms,
+    ...listAlgorithms,
     ...trainerAlgorithms,
     ...editorAlgorithms,
     ...transferAlgorithms,
@@ -338,8 +346,6 @@ const algorithms = {
       "if ACC ≠ 0 go to $094B\nscan preceding pairs until a nonzero pair or group boundary\nif W1 return\ncall $0808, then continue at $094B",
     0x808:
       "alternate entry from $0949\nACC ← byte(ACC − B2)\njoin $0809 to add four and write A3.low",
-    0x1647:
-      "B0 ← byte(ACC + RAM[$69])\nselector ← RAM[$68]\nselect reader via $164E + selector\nreturn ROM[($16 + selector):B0]",
     0x2564:
       "head ← A0 with ACC = 0\nif head < $20 save return cursor and replace it\nelse if (head & $C0) ≠ $80 enter option path\nelse\n  if head & $10 fetch argument\n  if head & $20 test depth\n  else dispatch low five bits",
     0x0854:
@@ -420,7 +426,7 @@ export function checkTailProducts(steps) {
   };
 }
 
-export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
+export function checkAlgorithms(image, steps, counts, ramKiB = 4, rom) {
   const p7 = image === "p7";
   return (i, ram) => {
     const row = steps[i],
@@ -469,6 +475,10 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if (!p7 && operandAlgorithms[pc]) checkOperand(steps, i, ram, check);
     if ((p7 ? standardPower : trainerPower)[pc]) checkPower(p7, steps, i, ram, check);
     if (!p7 && selectionAlgorithms[pc]) checkSelection(steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && grammarAlgorithms[pc]) checkGrammar(steps, i, ram, check, rom);
+    if (!p7 && conflictAlgorithms[pc]) checkConflict(steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && parameterAlgorithms[pc]) checkParameter(steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && listAlgorithms[pc]) checkList(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);
@@ -655,11 +665,6 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
       if (pc === 0x949)
         check(!(row[3] & 1024) && dest(0) === 0x808 && dest(1) === 0x809 &&
           (at(2)[4] & 255) === ((4 - ram[34]) & 255));
-      if (pc === 0x1647)
-        check(
-          at(3)[7] === 0x1600 + ((0x4e + ram[0x68]) & 255) &&
-            at(1).at(-1) === ((acc + ram[0x69]) & 255),
-        );
       if (pc === 0x854) check(row[7] === 0x856 + (ram[24] >> 4));
       if (pc === 0x2564) {
         const v = ram[24];

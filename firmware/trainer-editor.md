@@ -131,7 +131,7 @@ pointer nine. The normal single-byte input increment must be skipped.
 | edit-loop | $CF | $2853 → 1 | $2992 → ( |
 
 Compare the slash between I4 and F6.2 in **edit-format** with the leading
-slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L230)
+slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L236)
 but stops during entry with 4075 at the closing parenthesis.
 
 The [table checks](../tools/editor-algorithms.mjs) cover the mask, bias
@@ -139,7 +139,7 @@ and contents of all slots. All 32 lengths and all 16 characters now
 have recorded reads. In **edit-initializer**, $C2 replaces the asterisk
 and the following byte holds the [binary repetition count](trainer-declarations.md).
 The digit before $C2 survives. In `READ(5)(X(I),I=1,2)`, the opening
-parenthesis after the unit number uses [the $CF record](trainer/1d_selectors.asm#L194).
+parenthesis after the unit number uses [the $CF record](trainer/1d_selectors.asm#L200).
 **edit-stride** adds the optional step and reaches the same slot.
 
 Stop typing after `PROGRAM` and a line containing `X(I)` without

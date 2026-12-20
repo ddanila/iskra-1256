@@ -9291,5 +9291,1153 @@
       "?",
       "200 201 202 203 204 205 206 207 210 211 212 213 214 215 216 217 \n220 221 222 223 224 225 226 227 230 231 232 233 234 235 236 237 \n240 241 242 243 244 245 246 247 250 251 252 253 254 255 256 257 \n260 261 262 263 264 265 266 267 270 271 272 273 274 275 276 277 \n300 301 302 303 304 305 306 307 310 311 312 313 314 315 316 317 \n320 321 322 323 324 325 326 327 330 331 332 333 334 335 336 337 \n340 341 342 343 344 345 346 347 350 351 352"
     ]
+  },
+  "clash-jump-format": {
+    "group": "Statement numbers",
+    "title": "GO TO before a numbered FORMAT",
+    "source": "PROGRAM\nGO TO1\n1FORMAT(",
+    "partial": true,
+    "output": [
+      "!0065 ERROR  1"
+    ]
+  },
+  "clash-jump-write": {
+    "group": "Statement numbers",
+    "title": "GO TO before a format reference",
+    "source": "PROGRAM\nGO TO1\nWRITE(7,1)",
+    "partial": true,
+    "output": [
+      "!0065 ERROR  1"
+    ]
+  },
+  "clash-write-jump": {
+    "group": "Statement numbers",
+    "title": "Use a format reference as a destination",
+    "source": "PROGRAM\nWRITE(7,1)A\nGO TO1\n",
+    "partial": true,
+    "output": [
+      "!0066 ERROR  1"
+    ]
+  },
+  "clash-back-loop": {
+    "group": "Statement numbers",
+    "title": "End a DO at a bound label",
+    "source": "PROGRAM\n1CONTINUE\nDO1I",
+    "partial": true,
+    "output": [
+      "!0067 ERROR  1"
+    ]
+  },
+  "clash-jump-loop": {
+    "group": "Statement numbers",
+    "title": "End a DO at a pending jump",
+    "source": "PROGRAM\nGO TO1\nDO1I",
+    "partial": true,
+    "output": [
+      "!0071 ERROR  1"
+    ]
+  },
+  "clash-write-bind": {
+    "group": "Statement numbers",
+    "title": "Bind a format reference to CONTINUE",
+    "source": "PROGRAM\nWRITE(7,1)A\n1CONTINUE",
+    "partial": true,
+    "output": [
+      "!0066 ERROR  1"
+    ]
+  },
+  "clash-format-jump": {
+    "group": "Statement numbers",
+    "title": "Jump to a defined FORMAT",
+    "source": "PROGRAM\n1FORMAT(F6.1)\nGO TO1\n",
+    "partial": true,
+    "output": [
+      "!0066 ERROR  1"
+    ]
+  },
+  "clash-bind-write": {
+    "group": "Statement numbers",
+    "title": "Use a bound label as a format reference",
+    "source": "PROGRAM\n1CONTINUE\nWRITE(7,1)",
+    "partial": true,
+    "output": [
+      "!0065 ERROR  1"
+    ]
+  },
+  "clash-bind-format": {
+    "group": "Statement numbers",
+    "title": "Redefine a bound label as FORMAT",
+    "source": "PROGRAM\n1CONTINUE\n1FORMAT(",
+    "partial": true,
+    "output": [
+      "!0065 ERROR  1"
+    ]
+  },
+  "clash-double-value": {
+    "group": "Checking formal parameters",
+    "title": "Repeat X in VALUE",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);VALUE X,X;",
+    "partial": true,
+    "output": [
+      "!0054 ERROR  X"
+    ]
+  },
+  "clash-self-value": {
+    "group": "Checking formal parameters",
+    "title": "Put the procedure in VALUE",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);VALUE P;",
+    "partial": true,
+    "output": [
+      "!0054 ERROR  P"
+    ]
+  },
+  "clash-outer-value": {
+    "group": "Checking formal parameters",
+    "title": "Put an outer variable in VALUE",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);VALUE A;",
+    "partial": true,
+    "output": [
+      "!0051 ERROR  A"
+    ]
+  },
+  "clash-change-type": {
+    "group": "Checking formal parameters",
+    "title": "Specify X as REAL and INTEGER",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL X;INTEGER X;",
+    "partial": true,
+    "output": [
+      "!0054 ERROR  X"
+    ]
+  },
+  "clash-double-type": {
+    "group": "Checking formal parameters",
+    "title": "Repeat X in the REAL list",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL X,X;",
+    "partial": true,
+    "output": [
+      "!0054 ERROR  X"
+    ]
+  },
+  "clash-outer-type": {
+    "group": "Checking formal parameters",
+    "title": "Specify an outer variable with X",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL X,A;",
+    "partial": true,
+    "output": [
+      "!0051 ERROR  A"
+    ]
+  },
+  "clash-self-type": {
+    "group": "Checking formal parameters",
+    "title": "Specify the procedure with its own parameters",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL P;",
+    "partial": true,
+    "output": [
+      "!0054 ERROR  P"
+    ]
+  },
+  "clash-double-write": {
+    "group": "Statement numbers",
+    "title": "Print twice with one FORMAT",
+    "source": "PROGRAM\nA=1.\nWRITE(7,1)A\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "output": [
+      "   1.0",
+      "   1.0",
+      "!0017 STOP"
+    ]
+  },
+  "clash-common-loop": {
+    "group": "Statement numbers",
+    "title": "Share a terminal statement between two DO loops",
+    "source": "PROGRAM\nA=0.\nDO1I=1,2\nDO1J=1,2\n1A=A+1.\nWRITE(7,2)A\n2FORMAT(F6.1)\nSTOP\nEND",
+    "output": [
+      "   4.0",
+      "!0017 STOP"
+    ]
+  },
+  "clash-double-jump": {
+    "group": "Statement numbers",
+    "title": "Two branches to one CONTINUE",
+    "source": "PROGRAM\nA=1.\nIF(A<1.)GO TO1\nGO TO1\n1CONTINUE\nWRITE(7,2)A\n2FORMAT(F6.1)\nSTOP\nEND",
+    "output": [
+      "   1.0",
+      "!0017 STOP"
+    ]
+  },
+  "clash-early-format": {
+    "group": "Statement numbers",
+    "title": "Define the FORMAT before WRITE",
+    "source": "PROGRAM\nA=1.\n1FORMAT(F6.1)\nWRITE(7,1)A\nSTOP\nEND",
+    "output": [
+      "   1.0",
+      "!0017 STOP"
+    ]
+  },
+  "clash-defined": {
+    "group": "Statement numbers",
+    "title": "Refer back to a defined CONTINUE",
+    "source": "PROGRAM\nA=1.\n1CONTINUE\nIF(A<1.)GO TO1\nWRITE(7,2)A\n2FORMAT(F6.1)\nSTOP\nEND",
+    "output": [
+      "   1.0",
+      "!0017 STOP"
+    ]
+  },
+  "clash-formal": {
+    "group": "Checking formal parameters",
+    "title": "X aliases A",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);REAL X;X:=3;\nA:=2;P(A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "clash-value": {
+    "group": "Checking formal parameters",
+    "title": "X receives a copy of A",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X);VALUE X;REAL X;X:=3;\nA:=2;P(A);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "clash-second": {
+    "group": "Checking formal parameters",
+    "title": "Copy two parameters",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X,Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nA:=2;P(A,3);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "clash-array": {
+    "group": "Checking formal parameters",
+    "title": "Write through an array parameter",
+    "source": "BEGIN\nREAL A;ARRAY Z[1:2];PROCEDURE P(X);REAL ARRAY X;X[1]:=3;\nZ[1]:=2;P(Z);A:=Z[1];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-value": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "FORTRAN calls an ALGOL real procedure",
+    "source": "PROGRAM\nA=P(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;P:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-explicit": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Declare EXTERNAL P before calling it",
+    "source": "PROGRAM\nEXTERNAL P\nA=P(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;P:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-ref": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Pass a literal without an ALGOL VALUE list",
+    "source": "PROGRAM\nA=P(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);REAL X;P:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-variable": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Pass a variable without an ALGOL VALUE list",
+    "source": "PROGRAM\nA=2.\nA=P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);REAL X;P:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-block": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Define the result inside BEGIN and END",
+    "source": "PROGRAM\nA=P(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;BEGIN P:=X+1 END;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-unused": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Define P after a program with no call",
+    "source": "PROGRAM\nA=2.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;P:=X+1;$",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-trace": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "DEBUG steps from FORTRAN into ALGOL",
+    "source": "PROGRAM\nA=P(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;P:=X+1;$",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "cursorOutput": [
+      "!0007 DEBUG\r\n PROGRAM \r\nA=P(2.) << P:=X+1 %3.00 ; >>  %3.00 \r\n WRITE(7,1)\r\nA  0.300000E+01\r\n1 FORMAT( & )\r\n",
+      {
+        "clear": true
+      },
+      "\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-integer": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "INTEGER PROCEDURE receives 2",
+    "source": "PROGRAM\nA=P(2)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nINTEGER PROCEDURE P(X);VALUE X;INTEGER X;P:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-boolean": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Reserve a Boolean result",
+    "source": "PROGRAM\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nBOOLEAN PROCEDURE P(X);BOOLEAN X;P:=X;$",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-fa-real": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Compare the space for a real result",
+    "source": "PROGRAM\nA=1.\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);REAL X;P:=X;$",
+    "output": [
+      "  0.100000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-sub-name": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "CALL P changes the original A",
+    "source": "PROGRAM\nA=2.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nPROCEDURE P(X);REAL X;X:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-sub-value": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "CALL P changes a local copy",
+    "source": "PROGRAM\nA=2.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nPROCEDURE P(X);VALUE X;REAL X;X:=X+1;$",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-sub-explicit": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "EXTERNAL and CALL share the entry",
+    "source": "PROGRAM\nEXTERNAL P\nA=2.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nPROCEDURE P(X);REAL X;X:=X+1;$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-sub-real": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Try to bind CALL to a typed procedure",
+    "source": "PROGRAM\nA=2.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(",
+    "partial": true,
+    "output": [
+      "!0060 ERROR  P"
+    ]
+  },
+  "bridge-sub-change": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Assign to X inside a typed procedure",
+    "source": "PROGRAM\nA=2.\nB=P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);REAL X;BEGIN X:=",
+    "partial": true,
+    "output": [
+      "!4304 ERROR  X"
+    ]
+  },
+  "bridge-sub-local": {
+    "group": "FORTRAN calls ALGOL",
+    "title": "Assign to a local copy in a typed procedure",
+    "source": "PROGRAM\nA=2.\nB=P(A)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;BEGIN X:=X+1;P:=X+1 END;$",
+    "output": [
+      "  0.200000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-real": {
+    "group": "КОД and separate definitions",
+    "title": "ALGOL calls a FORTRAN function",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=P(2.);\nВЫВОД(A)\nEND$\nFUNCTION P(X)\nP=X+1.\nRETURN\nEND$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-show": {
+    "group": "КОД and separate definitions",
+    "title": "DEBUG steps from ALGOL into FORTRAN",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=P(2.);\nВЫВОД(A)\nEND$\nFUNCTION P(X)\nP=X+1.\nRETURN\nEND$",
+    "keys": "<DEBUG><DISPLAY><DISPLAY>",
+    "cursorOutput": [
+      "!0007 DEBUG\r\n'BEGIN'\r\n'REAL' 'PROCEDURE' P & ;'REAL' A;\r\nA:=P(2.) << \r\n",
+      {
+        "clear": true
+      },
+      "P=X+1. %3.00 \r\n'RETURN' >>  %3.00 ;\r\n'BЫBOД'(\r\nA=3.00000)\r\n'END'\r\n!0017 STOP\r\n"
+    ],
+    "output": [
+      "P=X+1. %3.00 ",
+      "'RETURN' >>  %3.00 ;",
+      "'BЫBOД'(",
+      "A=3.00000)",
+      "'END'",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-variable": {
+    "group": "КОД and separate definitions",
+    "title": "Supply a variable with no VALUE list",
+    "source": "BEGIN\nREAL PROCEDURE P(X);REAL X;КОД;REAL A;\nA:=2.;A:=P(A);\nВЫВОД(A)\nEND$\nFUNCTION P(X)\nP=X+1.\nRETURN\nEND$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-deck": {
+    "group": "КОД and separate definitions",
+    "title": "КОД with a separate ALGOL definition",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=P(2.);\nВЫВОД(A)\nEND$\nREAL PROCEDURE P(X);VALUE X;REAL X;P:=X+1;$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-call": {
+    "group": "КОД and separate definitions",
+    "title": "КОД and a FORTRAN subroutine",
+    "source": "BEGIN\nPROCEDURE P(X);REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nSUBROUTINE P(X)\nX=X+1.\nRETURN\nEND$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-copy": {
+    "group": "КОД and separate definitions",
+    "title": "Declare VALUE before calling the subroutine",
+    "source": "BEGIN\nPROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nSUBROUTINE P(X)\nX=X+1.\nRETURN\nEND$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-unused": {
+    "group": "КОД and separate definitions",
+    "title": "Define the function without a call",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=2.;\nВЫВОД(A)\nEND$\nFUNCTION P(X)\nP=X+1.\nRETURN\nEND$",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-unbound": {
+    "group": "КОД and separate definitions",
+    "title": "Finish without the promised definition",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=P(2.);\nВЫВОД(A)\nEND$$",
+    "partial": true,
+    "output": [
+      "!0074 ERROR  P"
+    ]
+  },
+  "bridge-af-late": {
+    "group": "КОД and separate definitions",
+    "title": "Move a variable declaration before КОД",
+    "source": "BEGIN\nREAL A;REAL PROCEDURE P(X);VALUE X;REAL X;КОД;",
+    "partial": true,
+    "output": [
+      "!0050 ERROR  KOД"
+    ]
+  },
+  "bridge-af-literal": {
+    "group": "КОД and separate definitions",
+    "title": "Pass a literal with no VALUE list",
+    "source": "BEGIN\nREAL PROCEDURE P(X);REAL X;КОД;REAL A;\nA:=P(2.)",
+    "partial": true,
+    "output": [
+      "!0073 ERROR  X"
+    ]
+  },
+  "bridge-af-code": {
+    "group": "КОД and separate definitions",
+    "title": "Try Latin D in place of Д",
+    "source": "BEGIN\nREAL PROCEDURE P(X);VALUE X;REAL X;KOD;",
+    "partial": true,
+    "output": [
+      "!0050 ERROR  KOD"
+    ]
+  },
+  "sep-comma": {
+    "group": "Words between parameters",
+    "title": "Commas in both lists",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X,Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1,2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-formal": {
+    "group": "Words between parameters",
+    "title": "PLUS in the heading only",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)PLUS:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1,2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-actual": {
+    "group": "Words between parameters",
+    "title": "PLUS in the call only",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X,Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1)PLUS:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-both": {
+    "group": "Words between parameters",
+    "title": "PLUS in both lists",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)PLUS:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1)PLUS:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-unequal": {
+    "group": "Words between parameters",
+    "title": "LEFT in the heading and RIGHT at the call",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)LEFT:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1)RIGHT:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-single": {
+    "group": "Words between parameters",
+    "title": "A one-letter separator in each list",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)Q:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1)Z:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-spaced": {
+    "group": "Words between parameters",
+    "title": "Add spaces around the separator",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X) LEFT :(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nP(1) RIGHT :(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-missing": {
+    "group": "Words between parameters",
+    "title": "Omit the colon",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)PLUS(",
+    "partial": true,
+    "output": [
+      "!1122 ERROR  ("
+    ]
+  },
+  "sep-word": {
+    "group": "Words between parameters",
+    "title": "Use the keyword AND as separator",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)AND",
+    "partial": true,
+    "output": [
+      "!1030 ERROR  'AND'"
+    ]
+  },
+  "sep-digit": {
+    "group": "Words between parameters",
+    "title": "End the word with a digit",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X)X1",
+    "partial": true,
+    "output": [
+      "!1122 ERROR  1"
+    ]
+  },
+  "sep-blank": {
+    "group": "Words between parameters",
+    "title": "Omit the letters",
+    "source": "BEGIN\nREAL A;PROCEDURE P(X) :",
+    "partial": true,
+    "output": [
+      "!1030 ERROR  :"
+    ]
+  },
+  "init-pair": {
+    "group": "Initial values in ALGOL",
+    "title": "Initialize two cells and read the second",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=1,2;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-first": {
+    "group": "Initial values in ALGOL",
+    "title": "Read back the first cell",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=1,2;\nA:=X[1];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-real": {
+    "group": "Initial values in ALGOL",
+    "title": "Use REAL ARRAY and decimal constants",
+    "source": "BEGIN\nREAL A;REAL ARRAY X[1:2]:=1.,2.;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-int": {
+    "group": "Initial values in ALGOL",
+    "title": "Use INTEGER ARRAY and whole numbers",
+    "source": "BEGIN\nREAL A;INTEGER ARRAY X[1:2]:=1,2;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-repeat": {
+    "group": "Initial values in ALGOL",
+    "title": "Fill two cells with 2*3.",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=2*3.;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-short": {
+    "group": "Initial values in ALGOL",
+    "title": "Omit the second initializer",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=1;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "init-long": {
+    "group": "Initial values in ALGOL",
+    "title": "Supply one extra initializer",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=1,2,3;\nA:=X[2];\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0101 ERROR  ",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-empty": {
+    "group": "Initial values in ALGOL",
+    "title": "End the list immediately after :=",
+    "source": "BEGIN\nREAL A;ARRAY X[1:2]:=;",
+    "partial": true,
+    "output": [
+      "!3076 ERROR  ;"
+    ]
+  },
+  "init-boolean": {
+    "group": "Initial values in ALGOL",
+    "title": "Select the FALSE initializer",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-lower": {
+    "group": "Initial values in ALGOL",
+    "title": "Start the bounds at zero",
+    "source": "BEGIN\nREAL A;ARRAY X[0:1]:=1,2;\nA:=X[0];\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "io-single": {
+    "group": "Implied DO on output",
+    "title": "Print X at two indices",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)(X(I),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 1.0 2.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-single": {
+    "group": "Implied DO on input",
+    "title": "Read X at two indices",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)(X(I),I=1,2)\nA=X(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 ",
+    "output": [
+      " X(1)=1  X(2)=2 ",
+      "   2.0",
+      "!0017 STOP"
+    ]
+  },
+  "io-pair": {
+    "group": "Implied DO on output",
+    "title": "Alternate X and Y",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)(X(I),Y(I),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 1.0 3.0 2.0 4.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-pair": {
+    "group": "Implied DO on input",
+    "title": "Alternate X and Y on input",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)(X(I),Y(I),I=1,2)\nA=X(2)+Y(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 3 4 ",
+    "output": [
+      " X(1)=1  Y(1)=2  X(2)=3  Y(2)=4 ",
+      "   7.0",
+      "!0017 STOP"
+    ]
+  },
+  "io-three": {
+    "group": "Implied DO on output",
+    "title": "Print three arrays per index",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)(X(I),Y(I),Z(I),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 1.0 3.0 5.0 2.0 4.0 6.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-three": {
+    "group": "Implied DO on input",
+    "title": "Read three arrays per index",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)(X(I),Y(I),Z(I),I=1,2)\nA=X(2)+Y(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 3 4 5 6 ",
+    "output": [
+      " X(1)=1  Y(1)=2  Z(1)=3  X(2)=4  Y(2)=5  Z(2)=6 ",
+      "   9.0",
+      "!0017 STOP"
+    ]
+  },
+  "io-inner": {
+    "group": "Implied DO on output",
+    "title": "Print X before the inner loop",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)(X(I),(Y(J),J=1,2),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 1.0 3.0 4.0 2.0 3.0 4.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-inner": {
+    "group": "Implied DO on input",
+    "title": "Read X before the inner loop",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)(X(I),(Y(J),J=1,2),I=1,2)\nA=X(2)+Y(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 3 4 5 6 ",
+    "output": [
+      " X(1)=1  Y(1)=2  Y(2)=3  X(2)=4  Y(1)=5  Y(2)=6 ",
+      "  10.0",
+      "!0017 STOP"
+    ]
+  },
+  "io-first": {
+    "group": "Implied DO on output",
+    "title": "Print X after the inner loop",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)((Y(J),J=1,2),X(I),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 3.0 4.0 1.0 3.0 4.0 2.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-first": {
+    "group": "Implied DO on input",
+    "title": "Read X after the inner loop",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)((Y(J),J=1,2),X(I),I=1,2)\nA=X(2)+Y(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 3 4 5 6 ",
+    "output": [
+      " Y(1)=1  Y(2)=2  X(1)=3  Y(1)=4  Y(2)=5  X(2)=6 ",
+      "  11.0",
+      "!0017 STOP"
+    ]
+  },
+  "io-double": {
+    "group": "Implied DO on output",
+    "title": "Print two inner loops twice",
+    "source": "PROGRAM\nDIMENSION X(2)=1.,2.\nDIMENSION Y(2)=3.,4.\nDIMENSION Z(2)=5.,6.\nWRITE(7,1)((X(J),J=1,2),(Y(J),J=1,2),I=1,2)\n1FORMAT(8F4.1)\nSTOP\nEND",
+    "output": [
+      " 1.0 2.0 3.0 4.0 1.0 2.0 3.0 4.0",
+      "!0017 STOP"
+    ]
+  },
+  "read-double": {
+    "group": "Implied DO on input",
+    "title": "Overwrite both arrays on the second turn",
+    "source": "PROGRAM\nDIMENSION X(2),Y(2),Z(2)\nREAD(5)((X(J),J=1,2),(Y(J),J=1,2),I=1,2)\nA=X(2)+Y(2)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND",
+    "keys": "<DISPLAY>1 2 3 4 5 6 7 8 ",
+    "output": [
+      " X(1)=1  X(2)=2  Y(1)=3  Y(2)=4  X(1)=5  X(2)=6  Y(1)=7  Y(2)=8 \n",
+      "  14.0",
+      "!0017 STOP"
+    ]
+  },
+  "sep-variables": {
+    "group": "Words between parameters",
+    "title": "Two variables with a comma at the call",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V,W);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-numbers": {
+    "group": "Words between parameters",
+    "title": "Two literals after assigning V and W",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(1)R:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-first": {
+    "group": "Words between parameters",
+    "title": "A variable first and a literal second",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:(2);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-copy": {
+    "group": "Words between parameters",
+    "title": "Copy both variables with a comma",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V,W);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-code-bool": {
+    "group": "КОД and separate definitions",
+    "title": "A separate procedure returns TRUE",
+    "source": "BEGIN\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;КОД;BOOLEAN B;REAL A;\nA:=IF P(TRUE) THEN 1 ELSE 2;\nВЫВОД(A)\nEND$\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;P:=X;$",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-code-ref": {
+    "group": "КОД and separate definitions",
+    "title": "Pass a Boolean variable by name",
+    "source": "BEGIN\nBOOLEAN PROCEDURE P(X);BOOLEAN X;КОД;BOOLEAN B;REAL A;\nB:=TRUE;A:=IF P(B) THEN 1 ELSE 2;\nВЫВОД(A)\nEND$\nBOOLEAN PROCEDURE P(X);BOOLEAN X;P:=X;$",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-code-false": {
+    "group": "КОД and separate definitions",
+    "title": "A separate procedure returns FALSE",
+    "source": "BEGIN\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;КОД;BOOLEAN B;REAL A;\nA:=IF P(FALSE) THEN 1 ELSE 2;\nВЫВОД(A)\nEND$\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;P:=X;$",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-code-constant": {
+    "group": "КОД and separate definitions",
+    "title": "Ignore the argument and return TRUE",
+    "source": "BEGIN\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;КОД;BOOLEAN B;REAL A;\nA:=IF P(TRUE) THEN 1 ELSE 2;\nВЫВОД(A)\nEND$\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;P:=TRUE;$",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-plus": {
+    "group": "Words between parameters",
+    "title": "Pass +W after )R:(",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:(+W);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-brackets": {
+    "group": "Words between parameters",
+    "title": "Pass (W) after )R:(",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:((W));\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-expr": {
+    "group": "Words between parameters",
+    "title": "Pass W+0 after )R:(",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:(W+0);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-nolink": {
+    "group": "КОД and separate definitions",
+    "title": "Both ALGOL headings omit VALUE",
+    "source": "BEGIN\nPROCEDURE P(X);REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nPROCEDURE P(X);REAL X;X:=X+1;$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-arg-nolink": {
+    "group": "КОД and separate definitions",
+    "title": "Only the definition specifies VALUE",
+    "source": "BEGIN\nPROCEDURE P(X);REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nPROCEDURE P(X);VALUE X;REAL X;X:=X+1;$",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-af-byval": {
+    "group": "КОД and separate definitions",
+    "title": "Only the КОД heading specifies VALUE",
+    "source": "BEGIN\nPROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nPROCEDURE P(X);REAL X;X:=X+1;$",
+    "output": [
+      " A=3.00000",
+      "!0017 STOP"
+    ]
+  },
+  "bridge-arg-byval": {
+    "group": "КОД and separate definitions",
+    "title": "Both ALGOL headings specify VALUE",
+    "source": "BEGIN\nPROCEDURE P(X);VALUE X;REAL X;КОД;REAL A;\nA:=2.;P(A);\nВЫВОД(A)\nEND$\nPROCEDURE P(X);VALUE X;REAL X;X:=X+1;$",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "sep-close": {
+    "group": "Words between parameters",
+    "title": "A bare second name without VALUE",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:(W)",
+    "partial": true,
+    "consoleBytes": 67151,
+    "consoleSha256": "2f301546b5eb62a3b25bcfb097ab853356a9177b054c5368ee7c2722e6049a67",
+    "cursorOutput": [
+      "'NOT'",
+      {
+        "clear": true
+      },
+      "K<02>'NOT'<01>_<01>Z<01>T<00><01>;<00>><00><00><16><00>\r\n",
+      {
+        "row": 255,
+        "column": 19
+      }
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 32
+  },
+  "sep-naked": {
+    "group": "Words between parameters",
+    "title": "A bare second name with VALUE",
+    "source": "BEGIN\nREAL A,V,W;PROCEDURE P(X)T:(Y);VALUE X,Y;REAL X,Y;A:=X+Y;\nV:=1;W:=2;P(V)R:(W)",
+    "partial": true,
+    "consoleBytes": 67179,
+    "consoleSha256": "40d63050c76f0b8511dc859b33c0775a84271aa4c725341114045a6640720267",
+    "cursorOutput": [
+      "'NOT'",
+      {
+        "clear": true
+      },
+      "K<02>'NOT'<01>_<01>Z<01>T<00><01>;<00>><00><00><16><00>\r\n",
+      {
+        "row": 255,
+        "column": 19
+      }
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 32
+  },
+  "init-bool-swap": {
+    "group": "Initial values in ALGOL",
+    "title": "Set the second Boolean to TRUE",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-both": {
+    "group": "Initial values in ALGOL",
+    "title": "Set both Booleans to TRUE",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-one": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the first Boolean",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,FALSE;\nA:=IF X[1] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-none": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the first FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,TRUE;\nA:=IF X[1] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-repeat": {
+    "group": "Initial values in ALGOL",
+    "title": "Repeat TRUE twice",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-clear": {
+    "group": "Initial values in ALGOL",
+    "title": "Repeat FALSE twice",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-ab": {
+    "group": "Initial values in ALGOL",
+    "title": "Declare A before B",
+    "source": "BEGIN\nREAL A,B;BOOLEAN ARRAY X[1:2]:=FALSE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-ba": {
+    "group": "Initial values in ALGOL",
+    "title": "Declare A after B",
+    "source": "BEGIN\nREAL B,A;BOOLEAN ARRAY X[1:2]:=FALSE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-ab-zero": {
+    "group": "Initial values in ALGOL",
+    "title": "A before B with FALSE",
+    "source": "BEGIN\nREAL A,B;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-ba-zero": {
+    "group": "Initial values in ALGOL",
+    "title": "A after B with FALSE",
+    "source": "BEGIN\nREAL B,A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-triple": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the middle of three FALSE values",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=FALSE,FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-third": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the last of three FALSE values",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=FALSE,FALSE,FALSE;\nA:=IF X[3] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-triple-count": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the middle of 3*FALSE",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=3*FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-five": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the third of five TRUE values",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:5]:=TRUE,TRUE,TRUE,TRUE,TRUE;\nA:=IF X[3] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-five-zero": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the third of five FALSE values",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:5]:=FALSE,FALSE,FALSE,FALSE,FALSE;\nA:=IF X[3] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "!0102 ERROR  ",
+      "",
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "init-bool-five-count": {
+    "group": "Initial values in ALGOL",
+    "title": "Read the third of 5*TRUE",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:5]:=5*TRUE;\nA:=IF X[3] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
   }
 }

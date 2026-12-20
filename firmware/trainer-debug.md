@@ -64,11 +64,11 @@ character**. Both counter values change from $0F to $10. Only the
 low digit carries. [count_name_character](trainer/23_workspace.asm#L513)
 tests W1, so changing a byte-overflow test would miss this limit.
 
-The starting point is the [name rule](trainer/1d_selectors.asm#L335).
+The starting point is the [name rule](trainer/1d_selectors.asm#L344).
 Action $0E clears $43. The first letter passes through the I–N test or
 the general letter rule, and action $0F at $1ECC counts it. The repeated
 part uses distinct copies of action $0F after a digit and after a letter.
-The [statement-number rule](trainer/1d_selectors.asm#L387) starts with
+The [statement-number rule](trainer/1d_selectors.asm#L396) starts with
 1–9 and accepts 0–9 thereafter. It shares the counter.
 
 | Last accepted category before the count fails | Action | Pointer one | Printed number |
@@ -135,7 +135,7 @@ Use the same declarations for both tests, with A REAL and B BOOLEAN.
 Type `A:=B:=` in **types-mixed**, then reverse the destinations in
 **types-reverse**. The second assignment sign is enough to get
 `!1571 ERROR` in either case. The position $0379 points to [grammar
-action $0D at $1979](trainer/17_algol_tables.asm#L463). Execution has
+action $0D at $1979](trainer/17_algol_tables.asm#L488). Execution has
 not started.
 
 [save_expression_class](trainer/23_workspace.asm#L503) pushes the class
@@ -177,7 +177,7 @@ COMMENT A;A:=1;
 END
 ```
 
-[read_comment_end](trainer/32_expressions.asm#L1221) receives pointer
+[read_comment_end](trainer/32_expressions.asm#L1227) receives pointer
 two just after $8E. The records in this example are laid out as follows.
 
 | Address | Bytes | Read as |

@@ -61,6 +61,11 @@ read_named_fields:
     BANK                      ; 3D36 УСП
     CALL read_typed_field     ; 3D37 ПВ
     CALL store_typed_value    ; 3D39 ПВ
+
+; Entry · When the item count is zero, restore the console mode before
+;   reading the next selector. Otherwise step to the next array element
+;   and return to the input routine in П10.
+.check_input_count:
     ADDI items_left_high      ; 3D3B +С
     CALL test_pair_zero       ; 3D3D ПВ
     BW1 .restore_console_mode ; 3D3F УП1
@@ -107,6 +112,9 @@ write_current_field:
     CALL advance_array_item   ; 3D6E ПВ
     JMP write_next_element    ; 3D70 БП
 
+; Entry · Only $A1 marks the end of the output list. Both $96 and $97
+;   return through $3D49, where $96 fetches another selector. In io-inner,
+;   each Y reaches $97 even before the outer index changes.
 .use_code:
     ADD [execution_code]      ; 3D72 +Я
     XORI $A1                  ; 3D74 ДС
@@ -637,9 +645,11 @@ pop_stack_pointer:
     CALL check_zero_exponent_code ; 3F5F ПВ
     BW1 .clear_size           ; 3F61 УП1
     CALL decode_dimension     ; 3F63 ПВ
-; For numeric indexing with bit six clear, six digits need three
-; pairs and one header. Twelve digits need six pairs and one header.
-; Both paths clear the index after adding the displacement.
+; Entry · Bit six set or twelve digits selects seven bytes. Otherwise
+;   use four. Add the scaled index to pointer seven and clear the pair
+;   at $7E. Even a Boolean follows this path. In init-bool-ab and
+;   init-bool-ba the second element aliases the high byte of A’s address.
+.choose_index_stride:
     CALL test_control_bit_six ; 3F65 ПВ
     BNW1 .include_high        ; 3F67 УП0
     ADD [precision_digits]    ; 3F69 +Я

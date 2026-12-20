@@ -53,7 +53,7 @@
     grammar_call $1A5A        ; 1C3D descriptor · array-extra
     grammar_action $01        ; 1C3F descriptor · array-extra
     grammar_call $19FB        ; 1C40 descriptor · a-syntax-5
-    .byte $82                 ; 1C42 lookup via $1CA3
+    grammar_action $02        ; 1C42 descriptor · init-boolean
     grammar_call $1C55        ; 1C43 descriptor · common-parameter
     grammar_action $03        ; 1C45 descriptor · common-single
     grammar_option $2C        ; 1C46 descriptor · common-single
@@ -124,8 +124,11 @@
     grammar_call $1C66        ; 1CA0 lookup
     .byte $82                 ; 1CA2 lookup
 
-; observed · Read the indexed byte on ROM page $1C
-read_fortran_grammar:
+; observed · Read a byte for initializers and FORTRAN statements at the offset in ACC
+; Contract · With ACC holding the offset into page $1C,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the same list at $1C1B for DIMENSION and ALGOL ARRAY.
+read_initializer_grammar:
     TABLE                     ; 1CA3 ТАБ
     RET                       ; 1CA4 ВВ
     grammar_call $1C66        ; 1CA5 lookup

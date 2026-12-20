@@ -6,7 +6,7 @@ export const trainerCapacity = {
   0x20ed:
     "display octal 0013 + ACC via П10\nif interpreter_state ≥ 2 report RUN and reset precision\nelse clear console_mode, set pointer_flag and poll",
   0x2100:
-    "save pointer_15 in A3:A4\npointer_15 ← pointer_6\nretreat until the byte is outside $30–39, $41–5A and $60–7E\nadvance past this delimiter\nprint bytes forwards up to but excluding pointer_6\nrestore pointer_15",
+    "save pointer_15 in A3:A4\npointer_15 ← pointer_6\nretreat until the byte is outside $30–39, $41–5A and $60–7E\nadvance past this delimiter\nrepeat\n  emit the current byte and increment modulo 65536\nuntil pointer_15 = pointer_6\nrestore pointer_15\nAn empty spelling takes 65536 reads. Some addresses can change during printing.",
   0x215b:
     "A2 ← ACC, the offset of the low byte\nretreat pointer_0 and store RAM[A2]\nretreat pointer_0 again\nif pointer_3 ≥ pointer_0 report 0013 with one byte written\nelse decrement A2 and store RAM[A2]\nretreat wraps modulo 65536, writes beyond RAM are ignored",
   0x21eb:
@@ -134,15 +134,31 @@ export function checkCapacity(p7, steps, i, ram, check, capacity = 65536) {
         if (!letterOrDigit) break;
       }
       cursor = (cursor + 1) & 65535;
-      check(cursor !== end);
-      while (cursor !== end) {
+      // On an empty spelling the backward search already stopped at
+      // end - 1. The forward loop tests after emitting. In a full lap
+      // it reads its own moving cursor, A registers and display counters.
+      // Replay validates the writes separately. Apply only earlier ones.
+      const live = cursor === end ? ram.slice(0, capacity) : null;
+      let updated = 0;
+      do {
+        const read = find(0x2133, next, 68);
+        if (live) {
+          while (updated < read) {
+            const r = at(updated++);
+            for (let k = r[2] < 3 ? 7 : r[2] < 5 ? 9 : 10; k < r.length; k += 5)
+              if (r[k] === 1) live[r[k + 1]] = r[k + 4];
+          }
+        }
+        const byte = cursor < capacity ? (live || ram)[cursor] : 0;
+        check(at(read).at(-5) === (cursor < capacity ? 0 : 2) &&
+          at(read).at(-4) === cursor && at(read).at(-1) === byte);
         const output = find(0x211e, next, 68);
-        check((at(output)[3] & 255) === ram[cursor]);
+        check((at(output)[3] & 255) === byte);
         cursor = (cursor + 1) & 65535;
         const branch = find(0x2122, output, 3000);
         check(dest(branch) === (cursor === end ? 0x2124 : 0x211a));
         next = branch + 1;
-      }
+      } while (cursor !== end);
       check(
         stored(next + 2, 0x84, saved >> 8) &&
           stored(next + 4, 0x85, saved & 255),

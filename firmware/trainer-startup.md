@@ -3,7 +3,7 @@
 Start at power on. Try `?9+3`. On a fresh machine, try `ВЫВОД(9+3)`
 and press DISPLAY. The first prints `011 014 003`. The second prints
 twelve. The difference is already visible at
-[the first alternatives](trainer/16_startup.asm#L170).
+[the first alternatives](trainer/16_startup.asm#L200).
 
 ## Question mark starts a keyboard test
 
@@ -49,7 +49,7 @@ $1B69, using the grammar base page $16 plus five. A closing $29
 matches $168F. The next descriptor $B4 requests argument $0F.
 
 [The dispatch at $2D02](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2D02&recording=instant-print-sum&step=35324#machine-code)
-reads $F2 from $2D13. [ADDI $24](trainer/28_execution.asm#L1513)
+reads $F2 from $2D13. [ADDI $24](trainer/28_execution.asm#L1562)
 supplies a dollar sign. JMP enters the second append of a shared pair
 at $2D1A. Follow $21EB to [the store at $223F](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=instant-print-sum&step=35343#machine-code).
 The translator wrote $24 at $00AF. The input contained neither a dollar
@@ -81,7 +81,7 @@ END
 The second assignment uses a numeric conditional. The first has a
 Boolean on **both** sides of ELSE. Compare **choose-simple**, where
 `B:=TRUE` takes the direct grammar call at $1991. It still runs the
-second assignment. It never needs the [rule at $1994](trainer/17_algol_tables.asm#L478).
+second assignment. It never needs the [rule at $1994](trainer/17_algol_tables.asm#L503).
 
 The [grammar reader](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=192F&recording=choose-yes&step=58231#machine-code) takes the low
 byte $94 of the call at $198E. Action eleven precedes the call to
@@ -94,7 +94,7 @@ $19A3 for the test. The $DB and $DA options match THEN and ELSE.
 | ELSE value | $1986 | In **choose-chain**, the last arm can start another IF |
 
 Action two at $19A2 returns from this rule. During execution,
-[$3F80](trainer/3d_translator.asm#L666) reads the one-byte value at
+[$3F80](trainer/3d_translator.asm#L676) reads the one-byte value at
 $42. Follow [the store of one](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=choose-yes&step=185363#machine-code)
 to [the next read](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2133&recording=choose-yes&step=187265#machine-code).
 Changing just the condition to FALSE

@@ -129,7 +129,8 @@ for (const [image, sessions] of Object.entries(runs)) {
       if (printer) {
         const expected = printer.display.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
         assert.deepEqual(lines, expected, run.id);
-      } else if (example?.diagnosticCount) {
+      } else if (example?.diagnosticCount || example?.screenWidth) {
+        if (example.screenWidth) assert.equal(cpu.width(), example.screenWidth, run.id);
         assert.deepEqual(visibleRows(cpu), example.output, run.id);
       } else if (example) {
         const expected = fieldLines(example.output);

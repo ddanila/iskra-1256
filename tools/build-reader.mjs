@@ -233,7 +233,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     const pending = new Set();
     total += steps.length;
     const ramKiB = traceSizes.get(session);
-    const algorithm = checkAlgorithms(image, steps, counts, ramKiB);
+    const algorithm = checkAlgorithms(image, steps, counts, ramKiB, rom);
     const tail = session === "entier-tail" && checkTailProducts(steps);
     if (session === "operand-name")
       checkBootScan(steps, rom, (ok) => requireThat(ok, "Changed grammar skip over the startup code"));

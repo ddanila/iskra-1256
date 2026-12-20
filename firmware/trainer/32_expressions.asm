@@ -167,16 +167,19 @@ read_expression_mode:
     CALL advance_pointer_four ; 32B8 ПВ · array-parameter
 
 .skip_pair:
-    CALL begin_advance_pointer_four_by_two ; 32BA ПВ
+    CALL scan_after_array_link ; 32BA ПВ
     RET                       ; 32BC ВВ
 
 ; $FF in the Boolean byte or leading packed pair marks an unset
 ; variable. Store zero for the Boolean before reporting $45 − 3.
-; Contract · Read pointer seven as a Boolean byte when control bit five is set, otherwise load a numeric record. An unset value reports 0102 and clears the result before unpacking flags.
+; Contract · Read through seven. Control bit five selects one Boolean
+;   byte in $42, otherwise load the numeric group. Only $FF in that byte
+;   or the leading packed pair gives 0102. Clear the result before the
+;   return through $32DE. In init-bool-triple even $F9 survives as true.
 load_typed_value:
     CALL test_control_bit_five ; 32BD ПВ
     BW1 .short_pair      ; 32BF УП1
-    ADDI $74                  ; 32C1 +С
+    ADDI pointer_7_high       ; 32C1 +С
     CALL read_pointed_byte    ; 32C3 ПВ
     ST [boolean_value]        ; 32C5 ↑Я
     ADD [boolean_value]       ; 32C7 +Я
@@ -209,7 +212,10 @@ copy_pointer_with_78:
 bias_precision_index:
     CALL load_second_operand  ; 32E5 ПВ
 
-; Contract · With ACC zero, advance pointer seven by four bytes at six digits or seven at twelve. The high selector nibble names pointer seven, the low nibble gives the stride.
+; Contract · With ACC zero advance pointer seven by four at six digits,
+;   seven at twelve. The high selector digit names pointer seven. The low
+;   digit gives the stride. $3FC0 also uses this step for a Boolean list
+;   even though $330C reserved one byte per element.
 advance_numeric_record:
     ADD [precision_digits]    ; 32E7 +Я
     XORI $06                  ; 32E9 ДС
@@ -2387,7 +2393,7 @@ compare_array_extent:
     BW1 .store_pair           ; 3B13 УП1
     CALL consume_record_byte  ; 3B15 ПВ · array-parameter
     CALL follow_execution_reference ; 3B17 ПВ · array-parameter
-    CALL begin_advance_pointer_four_by_two ; 3B19 ПВ · array-parameter
+    CALL scan_after_array_link ; 3B19 ПВ · array-parameter
     ADDI $7F                  ; 3B1B +С · array-parameter
     CALL increment_pointer    ; 3B1D ПВ · array-parameter
     ADDI $DC                  ; 3B1F +С · array-parameter
@@ -2498,12 +2504,17 @@ bind_actual_argument:
     CALL unpack_reference_class ; 3B8A ПВ
 
 .pop_pointer:
-    CALL execution_pop_pointer_four ; 3B8C ПВ
+    CALL check_saved_formal   ; 3B8C ПВ
     ADDI $02                  ; 3B8E +С
     CALL retreat_pointer_by_digit ; 3B90 ПВ
     ADDI $6E                  ; 3B92 +С
     CALL test_pair_zero       ; 3B94 ПВ
     BW1 resume_execution_after_result ; 3B96 УП1
+
+; Entry · Read the definition’s control byte. Clearing bit seven in a
+;   КОД heading alone does not force a local copy. Compare bridge-af-byval
+;   and bridge-arg-byval before following the actual link to $3C96.
+.select_passing_mode:
     CALL test_control_bit_seven ; 3B98 ПВ
     BW1 .check_argument       ; 3B9A УП1
     ADD [named_actual]        ; 3B9C +Я

@@ -837,3 +837,91 @@ test("a stale SWITCH index of zero counts the first reference as 255 left", asyn
   steps[4] = [0x3b72, 0x3b73, 0, 1, 0, 0, 0, 1, 30, 255, 1, 0];
   verify();
 });
+
+test("the grammar offset wraps without carrying into the page selector", async () => {
+  const { checkGrammar } = await import("./grammar-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  const rom = new Uint8Array(16384);
+  ram[104] = 2;
+  ram[105] = 255;
+  rom[0x1800] = 0xb0;
+  const steps = [
+    [0x1647, 0x1649, 0, 1, 0, 0, 0],
+    [0x1649, 1, 32, 255, 0, 0], [0x164a],
+    [0x164c, 0x1660, 3, 2, 0, 0, 0, 0x1650],
+    [0x1660], [0x1661, 0x183a],
+    [0x183a, 0x183b, 4, 0, 0xb0, 1, 1, 0x1800],
+    [0x183b, 0x1663], [0x1663, 0x238b, 2, 0xb0, 0xb0, 0, 15],
+  ];
+  const verify = () => checkGrammar(steps, 0, ram, assert.ok, rom);
+  verify();
+  steps[6][7] = 0x1900;
+  assert.throws(verify, assert.AssertionError);
+  steps[6][7] = 0x1800;
+  steps[8][4] |= 256;
+  assert.throws(verify, assert.AssertionError);
+  steps[8][4] = 0xb0;
+  steps[8][6] = 0;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("FORMAT bit four has opposite polarity in WRITE and GO TO", async () => {
+  const { checkConflict } = await import("./conflict-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  const steps = [[0x31ea, 0x22c2, 1, 0], [], [], [], [0x31ec, 0x312c, 0, 0, 0]];
+  const verify = () => checkConflict(steps, 0, ram, assert.ok, ram.length);
+  verify();
+  ram[68] = 16;
+  assert.throws(verify, assert.AssertionError);
+  steps[4][1] = 0x31ee;
+  verify();
+  steps[0][0] = 0x31fa;
+  steps[4] = [0x31fc, 0x312b, 0, 16, 0];
+  verify();
+  ram[68] = 0;
+  assert.throws(verify, assert.AssertionError);
+  steps[4][1] = 0x31fe;
+  verify();
+});
+
+test("the same scanned tag can reject W and admit W+0", async () => {
+  const { checkParameter } = await import("./parameter-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram[39] = 5;
+  ram[81] = 2;
+  const steps = [[0x2add, 0x2adf, 0, 0], [], [0x2ae1, 0x2aee], [], [], [0x2ae7, 0x2ada]];
+  const verify = () => checkParameter(steps, 0, ram, assert.ok, ram.length);
+  verify();
+  ram[58] = 128;
+  assert.throws(verify, assert.AssertionError);
+  steps[2][1] = 0x2ae3;
+  verify();
+  steps[5][1] = 0x2aee;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("a repeated Boolean is one byte even when the element stride is four", async () => {
+  const { checkList } = await import("./list-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram[68] = 33;
+  ram[66] = 1;
+  ram[72] = ram[127] = 2;
+  ram[116] = 1;
+  ram[117] = 4;
+  ram[91] = 6;
+  const steps = [
+    [0x3c73, 0x33c9, 1, 0], [0x3f80], [0x223f, 1, 0x104, 255, 255, 1],
+    [0x33d9, 0x3c75], [0x3c75], [0x3c77, 1, 72, 255, 2, 1],
+    [0x3c78], [0x3c7a], [0x3c7b, 0x3c81], [0x3c81, 0x3fc0], [0x3c83, 0x3c73],
+  ];
+  const verify = () => checkDeclaration(steps, 0, ram, assert.ok);
+  verify();
+  steps[2][5] = 0;
+  assert.throws(verify, assert.AssertionError);
+  const advance = [[0x32e7, 0x32e9, 0, 0], [0x32e9], [0x32eb, 0x32ee],
+    [0x203b, 1, 117, 255, 4, 8]];
+  const verifyAdvance = () => checkList(advance, 0, ram, assert.ok, ram.length);
+  verifyAdvance();
+  advance[3][5] = 5;
+  assert.throws(verifyAdvance, assert.AssertionError);
+});

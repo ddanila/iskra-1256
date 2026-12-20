@@ -64,7 +64,7 @@ reached RAM in each attempt. The last went to $0020.
 [Select the command](trainer/10_translation.asm#L1281) with BF = $10
 for TAPE or $11 for RECORD. During numeric input the earlier test
 at $10F5 diverts both commands to 0035. Otherwise A0 starts at zero
-and counts retries. [Rewind](trainer/1d_selectors.asm#L437) only if
+and counts retries. [Rewind](trainer/1d_selectors.asm#L450) only if
 the beginning flag is absent. Wait while the motion bit is set.
 A fresh $0F after the settling delay checks readiness again. RECORD
 checks write protection separately. A reply of two with IN = $13
@@ -225,7 +225,7 @@ No selection intervenes before these four commands.
 
 The second 0143 comes from a clear bit **on the display path**.
 The [status code and IN](https://retro-computer.ru/Lists/DocumentList/Attachments/3/ISKRA-1256%281982%29_Processor.pdf#page=13)
-travel on separate lines. At [$1F54](trainer/1d_selectors.asm#L465)
+travel on separate lines. At [$1F54](trainer/1d_selectors.asm#L478)
 XCHG moves the status to OUT and takes IN. The store saves IN in
 A1, ADD reloads it and AND tests its low bit. Neither the status
 code nor the IO flags reach the branch. A3 is one at $15BA and

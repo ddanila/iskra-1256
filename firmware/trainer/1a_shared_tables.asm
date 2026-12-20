@@ -152,8 +152,11 @@
     grammar_depth $0C         ; 1AC3 lookup via $1AC5
     grammar_action $02        ; 1AC4 lookup via $1AC5
 
-; observed · Read the indexed byte on ROM page $1A
-read_translation_table_4:
+; observed · Read a byte for shared expressions at the offset in ACC
+; Contract · With ACC holding the offset into page $1A,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the second asterisk in odd-power.
+read_expression_grammar:
     TABLE                     ; 1AC5 ТАБ
     RET                       ; 1AC6 ВВ
     grammar_action $07        ; 1AC7 lookup via $1AC5
@@ -368,8 +371,11 @@ read_translation_table_4:
     grammar_depth $0A         ; 1BDB lookup
     grammar_action $02        ; 1BDC lookup
 
-; observed · Read the indexed byte on ROM page $1B
-read_translation_table_5:
+; observed · Read a byte for output and FORTRAN storage declarations at the offset in ACC
+; Contract · With ACC holding the offset into page $1B,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the COMMON extent at $1BF5 in common-row.
+read_storage_grammar:
     TABLE                     ; 1BDD ТАБ
     RET                       ; 1BDE ВВ
     grammar_call $1EC6        ; 1BDF descriptor · common-parameter

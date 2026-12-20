@@ -47,12 +47,12 @@ leading spaces and four trailing spaces for the same address.
 ### Why the cursor reaches $006D
 
 1. Pointer two reads $86 at $00E5 and the following control byte $01.
-   Now pointer two is $00E7. [The mode load](trainer/32_expressions.asm#L1150)
+   Now pointer two is $00E7. [The mode load](trainer/32_expressions.asm#L1156)
    supplies $80 in ACC. The first low-byte add wraps to $67. The
    [increment at $2002](trainer/20_pointers.asm#L23) replaces the carry
    and writes $68. The second advance writes $69.
 2. The next read is the low byte of pointer one, $87. This time the
-   control byte at $006A is zero. [Skip the pair](trainer/32_expressions.asm#L1097)
+   control byte at $006A is zero. [Skip the pair](trainer/32_expressions.asm#L1103)
    with zero in ACC. $006B becomes $006D.
 3. [The execution reader](trainer/28_execution.asm#L248) copies the byte
    at $006D to $40. It keeps the low digit in A4 and saves the high
@@ -65,7 +65,7 @@ $29D0…$29D2 leads to $3800 with zero in A4.
 
 ## The instruction between two instructions
 
-[Class C](trainer/32_expressions.asm#L1584) saves the low digit with
+[Class C](trainer/32_expressions.asm#L1590) saves the low digit with
 bit four set. It then subtracts ten from the original digit, modulo
 256. The index for zero is $F6. Adding it to $18, again modulo 256,
 reads $380E. That byte is the ADD A4 opcode $B4. The destination of
@@ -77,7 +77,7 @@ the dispatch at $3816 is therefore $38B4.
 | $38B4 | 09 24 | Bank one selects $2924 and the saved continuation is $38B6. |
 | $38B5 | 24 38 | The ordinary ADD reads expression mode at offset $38. |
 
-The [two encodings](trainer/32_expressions.asm#L1762) share both CALL
+The [two encodings](trainer/32_expressions.asm#L1768) share both CALL
 bytes. Changing the jump destination or the following operation can
 change the CALL. [The assembler](../docs/assembly.md) checks them
 together. The return address would itself be the operand of the ADD.
@@ -116,7 +116,7 @@ checking the boundary.
 * **place-dollar** reads $24. Action four at $3572 goes to $35A2.
   Pointer two retreats to the stop byte before 0017 STOP.
 * **place-self** reads $C8. Eight minus ten gives $FE. The slot for
-  [DISPATCH at $3816](trainer/32_expressions.asm#L1592) is $3816 itself.
+  [DISPATCH at $3816](trainer/32_expressions.asm#L1598) is $3816 itself.
   Its opcode $30 selects $3830. Two increments give the index for
   $3832. The byte $A2 at $3836 also enters $35A2.
 * **place-priority** reads $DC. Digit twelve selects incoming priority
@@ -131,7 +131,7 @@ The corresponding `-long` recordings show the same results in D-RUN.
 A separate control, **place-add**, uses D-RUN with bound 12 and 21
 trailing spaces. It reaches $0188, one page below the usual $0288.
 After $88 the reader reaches $DE at $0071. Digit fourteen selects
-$398A, where the [ADD opcode](trainer/32_expressions.asm#L1994) supplies
+$398A, where the [ADD opcode](trainer/32_expressions.asm#L2000) supplies
 $24. At $3824 the pair store and two pushes lead to index four at
 $3832. The offset $EC selects $35EC. A later reference reaches $0101
 and eventually a dollar at $0077 supplies STOP. Holding the selected
@@ -156,10 +156,10 @@ uses pointer one through $0072…$0073. The next reference at
 $0075…$0076 is the one that separates the two precisions.
 
 To find out why, inspect the **last store** at the address being
-followed. [The allocation loop](trainer/32_expressions.asm#L2406)
-repeats [an unassigned numeric value](trainer/32_expressions.asm#L245).
+followed. [The allocation loop](trainer/32_expressions.asm#L2412)
+repeats [an unassigned numeric value](trainer/32_expressions.asm#L251).
 Only the leading pair is set to $FF. The other pairs and the header
-can keep earlier values. [The pair copy](trainer/3d_translator.asm#L342)
+can keep earlier values. [The pair copy](trainer/3d_translator.asm#L350)
 writes the digits at $3E55. [The pointed store](trainer/20_pointers.asm#L728)
 writes the header at $223F.
 
@@ -177,15 +177,15 @@ writes the header at $223F.
 ## Entries that share bytes with other paths
 
 * In **place-ae**, $3788 reads the opcode $30 at $3798. The destination
-  [$3730](trainer/32_expressions.asm#L1338) normally supplies the $6A in
+  [$3730](trainer/32_expressions.asm#L1344) normally supplies the $6A in
   `ADDI $6A`. On this path it subtracts three from zero. The append
   routine uses the resulting $FD to read 87 00 at $00FD…$00FE.
 * For **place-c9**, the page operand $38 at $3817 directs execution
-  to [$3838](trainer/32_expressions.asm#L1636). The offset seen in
+  to [$3838](trainer/32_expressions.asm#L1642). The offset seen in
   **place-add** now executes as `ST.H [A4]`. A4 is nine and the page
   is zero. The high-digit write at $0009 leaves the value zero.
   The stack supplies $2099 and $0085. Reading $A8 at $0085 sends
-  [the declaration scan](trainer/28_execution.asm#L703) past installed
+  [the declaration scan](trainer/28_execution.asm#L716) past installed
   RAM. Zero replies continue through $FFFF. After wraparound the first
   accepted tag is $80 at $0038, the expression mode itself. A zero
   pair at $0086 sends the reader into the 87-instruction link loop.

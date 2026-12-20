@@ -13,28 +13,32 @@
     grammar_depth $0B         ; 1709 descriptor · shared-row
     grammar_depth $0D         ; 170A descriptor · shared-row
     grammar_action $02        ; 170B descriptor · shared-row
+; Try the type, name, parameters and КОД ($4B $4F $64). A Latin D
+; has code $44. Only the successful trial reaches the second pass.
     grammar_action $07        ; 170C lookup
     grammar_call $16E4        ; 170D lookup
     grammar_call $1EC6        ; 170F descriptor · a-syntax-4
     grammar_call $1815        ; 1711 descriptor · a-syntax-4
     grammar_option $4B        ; 1713 descriptor · a-diagnostic-10
-    .byte $4F                 ; 1714 lookup
-    .byte $64                 ; 1715 lookup
-    .byte $3B                 ; 1716 lookup
-    .byte $88                 ; 1717 lookup
-    .byte $00                 ; 1718 lookup
-    .byte $E4                 ; 1719 unclassified
-    .byte $08                 ; 171A lookup
-    .byte $C6                 ; 171B unclassified
-    .byte $B2                 ; 171C lookup
-    .byte $0A                 ; 171D unclassified
-    .byte $A3, $B0            ; 171E lookup
-    .byte $00                 ; 1720 unclassified
-    .byte $02                 ; 1721 lookup
-    .byte $15                 ; 1722 unclassified
-    .byte $B1                 ; 1723 lookup
-    .byte $01                 ; 1724 unclassified
-    .byte $4B, $4F, $64, $A5, $3B, $82 ; 1725 lookup
+    grammar_option $4F        ; 1714 descriptor · bridge-af-real
+    grammar_option $64        ; 1715 descriptor · bridge-af-real
+    grammar_option $3B        ; 1716 descriptor · bridge-af-real
+    grammar_action $08        ; 1717 descriptor · bridge-af-real
+    grammar_call $16E4        ; 1718 descriptor · bridge-af-real
+    grammar_call $1EC6        ; 171A descriptor · bridge-af-real
+    grammar_argument_depth $02, $0A ; 171C descriptor · bridge-af-real
+    grammar_depth $03         ; 171E descriptor · bridge-af-real
+    grammar_argument_depth $00, $00 ; 171F descriptor · bridge-af-real
+    grammar_call $1815        ; 1721 descriptor · bridge-af-real
+    grammar_argument_depth $01, $01 ; 1723 descriptor · bridge-af-real
+    grammar_option $4B        ; 1725 descriptor · bridge-af-real
+    grammar_option $4F        ; 1726 descriptor · bridge-af-real
+    grammar_option $64        ; 1727 descriptor · bridge-af-real
+    grammar_depth $05         ; 1728 descriptor · bridge-af-real
+    grammar_option $3B        ; 1729 descriptor · bridge-af-real
+    grammar_action $02        ; 172A descriptor · bridge-af-real
+; Replay the heading. Selector $0A processes the external name.
+; The formals begin at $1815. Accept the marker again before returning.
     grammar_call $1EC6        ; 172B lookup
     grammar_argument_depth $02, $02 ; 172D lookup
     grammar_action $05        ; 172F lookup
@@ -53,8 +57,11 @@
     grammar_argument_depth $04, $04 ; 1741 lookup via $1744
     grammar_action $02        ; 1743 lookup via $1744
 
-; observed · Read the indexed byte on ROM page $17
-read_algol_first_grammar:
+; observed · Read a byte for ALGOL blocks and declarations at the offset in ACC
+; Contract · With ACC holding the offset into page $17,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the two КОД checks in bridge-af-real.
+read_block_grammar:
     TABLE                     ; 1744 ТАБ
     RET                       ; 1745 ВВ
     grammar_argument_depth $00, $00 ; 1746 lookup
@@ -155,10 +162,11 @@ read_algol_first_grammar:
     grammar_call $17D3        ; 17CA descriptor · two-arrays · for the next declaration
     grammar_action $04        ; 17CC descriptor · two-arrays
     grammar_action $05        ; 17CD lookup via $1744
+; ALGOL ARRAY can have := after the bounds. Use the same initializer
+; list as FORTRAN DIMENSION, including the repeat prefix at $1C2D.
     grammar_option $DD        ; 17CE lookup via $1744
-    .byte $06                 ; 17CF lookup via $1744
-    .byte $1B                 ; 17D0 unclassified
-    .byte $86                 ; 17D1 lookup via $1744
+    grammar_call $1C1B        ; 17CF descriptor · init-pair
+    grammar_action $06        ; 17D1 descriptor · init-pair
     grammar_action $02        ; 17D2 lookup via $1744
     grammar_call $1EC6        ; 17D3 lookup via $1744
     grammar_argument_depth $02, $02 ; 17D5 lookup via $1744
@@ -232,10 +240,15 @@ read_algol_first_grammar:
     grammar_depth $0C         ; 1838 lookup via $183A
     grammar_action $02        ; 1839 lookup via $183A
 
-; observed · Read the indexed byte on ROM page $18
-read_algol_second_grammar:
+; observed · Read a byte for ALGOL parameters and statements at the offset in ACC
+; Contract · With ACC holding the offset into page $18,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the word delimiter at $1849 in sep-unequal.
+read_parameter_grammar:
     TABLE                     ; 183A ТАБ
     RET                       ; 183B ВВ
+; A comma is enough. Otherwise try a closing parenthesis followed by
+; a letter, then re-read the full delimiter through $1849.
     grammar_option $2C        ; 183C lookup via $183A
     grammar_depth $09         ; 183D descriptor · argument-comma
     grammar_action $01        ; 183E descriptor · argument-comma
@@ -243,13 +256,22 @@ read_algol_second_grammar:
     grammar_argument $02, $00 ; 1840 lookup via $183A
     grammar_option $29        ; 1842 lookup via $183A
     grammar_call $1F16        ; 1843 lookup via $183A
-    .byte $88                 ; 1845 lookup via $183A
-    .byte $02                 ; 1846 lookup via $183A
-    .byte $49                 ; 1847 unclassified
-    .byte $82                 ; 1848 lookup via $183A
-    .byte $29, $A9, $A4       ; 1849 unclassified
-    .byte $09, $16, $83, $09, $16, $84, $3A, $28 ; 184C unclassified
-    .byte $A5, $82            ; 1854 unclassified
+    grammar_action $08        ; 1845 descriptor · sep-formal
+    grammar_call $1849        ; 1846 descriptor · sep-formal
+    grammar_action $02        ; 1848 descriptor · sep-formal
+    grammar_option $29        ; 1849 descriptor · sep-formal
+    grammar_depth $09         ; 184A descriptor · sep-formal
+    grammar_depth $04         ; 184B descriptor · sep-formal
+    grammar_call $1F16        ; 184C descriptor · sep-formal
+    grammar_action $03        ; 184E descriptor · sep-formal
+    grammar_call $1F16        ; 184F descriptor · sep-formal
+    grammar_action $04        ; 1851 descriptor · sep-formal
+    grammar_option $3A        ; 1852 descriptor · sep-formal
+    grammar_option $28        ; 1853 descriptor · sep-formal
+    grammar_depth $05         ; 1854 descriptor · sep-formal
+    grammar_action $02        ; 1855 descriptor · sep-formal
+; Match ) then at least one letter and finally :(. $1F16 checks
+; each letter. The spellings on the formal and actual sides may differ.
     grammar_depth $0B         ; 1856 lookup via $183A
     grammar_action $05        ; 1857 lookup via $183A
     grammar_option $F0        ; 1858 lookup via $183A
@@ -406,8 +428,11 @@ read_algol_second_grammar:
     grammar_action $01        ; 192D descriptor · a-control-8
     grammar_action $02        ; 192E lookup via $192F
 
-; observed · Read the indexed byte on ROM page $19
-read_algol_third_grammar:
+; observed · Read a byte for control and Boolean expressions at the offset in ACC
+; Contract · With ACC holding the offset into page $19,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the literal at $19E8 in boolean-literal.
+read_conditional_grammar:
     TABLE                     ; 192F ТАБ
     RET                       ; 1930 ВВ
     grammar_option $E9        ; 1931 lookup

@@ -292,6 +292,10 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
       const restart = find(0x2f20, choose, choose + 32);
       check(stored(find(0x20a5, restart, restart + 24), 0x76, ram[0x82]) &&
         stored(find(0x20ab, restart, restart + 24), 0x77, ram[0x83]));
+      const result = find(0x2f25, restart, restart + 32);
+      check(dest(result) === (ram[39] === 4 ? 0x2f27 : 0x2f11));
+      if (ram[39] === 4)
+        check(dest(result + 5) === (ram[0x44] & 32 ? 0x2f11 : 0x2f2b));
       break;
     }
     case 0x33c9: {

@@ -684,7 +684,7 @@ decode_grammar_descriptor:
     SUBK 1                    ; 257E −К
     BW2 resume_workspace_scan ; 257F УП2
     DISPATCH $2A              ; 2581 ПК
-    .byte lo(read_expression_mode_into_b6) ; 2583 dispatch offset
+    .byte lo(dispatch_grammar_action) ; 2583 dispatch offset
 
 .dispatch_to_workspace:
     DISPATCH $24              ; 2584 ПК

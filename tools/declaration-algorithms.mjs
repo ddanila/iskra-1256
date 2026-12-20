@@ -5,7 +5,7 @@ export const declarationAlgorithms = {
   0x3800:
     "if A4 ≠ 2 dispatch the tagged selector at $380E\nelse initializer_repetitions ← RAM[pointer_2]\nadvance pointer_2\npush $17 and resume evaluation",
   0x3c73:
-    "repeat\n  if size.low12 = 0 report 0101 via $33C9\n  else store the current typed value at pointer_7\n  initializer_repetitions ← byte(initializer_repetitions − 1)\n  if zero discard one stack byte and compare priorities\n  else advance one numeric record and decrement size",
+    "repeat\n  if size.low12 = 0 report 0101 via $33C9\n  else store a Boolean byte or a number at pointer_7\n  initializer_repetitions ← byte(initializer_repetitions − 1)\n  if zero discard one stack byte and compare priorities\n  else advance one numeric record even for a Boolean and decrement size",
   0x3fc0:
     "stride ← 4 for six digits, 7 for twelve\npointer_7 ← word(pointer_7 + stride)\nsize ← word(size − 1)\nreturn with carry from the decrement",
   0x3a5b:
@@ -74,19 +74,27 @@ export function checkDeclaration(steps, i, ram, check) {
       const writes = [];
       for (let j = 1; j < n; j++)
         if ([0x3e55, 0x3e83].includes(at(j)[0])) writes.push(j);
-      // The selected examples store real numbers without conversion.
-      // Test the complete record against the number *before* $33C9.
-      check((ram[0x44] & 48) === 16);
-      const pairs = ram[0x5b] / 2;
-      check(writes.length === (room ? pairs + 1 : 0));
-      for (const [k, j] of writes.entries())
-        check(
-          stored(
-            j,
-            (pair(0x74) + k) & 65535,
-            k === pairs ? ram[34] : ram[7 - k],
-          ),
-        );
+      if (ram[0x44] & 32) {
+        check(!writes.length);
+        if (room) {
+          const value = find(0x3f80, 1, n);
+          const store = find(0x223f, value, n - value);
+          check(store < n && stored(store, pair(0x74), ram[0x42]));
+        }
+      } else {
+        // Check the entire real record against the number before $33C9.
+        check(ram[0x44] & 16);
+        const pairs = ram[0x5b] / 2;
+        check(writes.length === (room ? pairs + 1 : 0));
+        for (const [k, j] of writes.entries())
+          check(
+            stored(
+              j,
+              (pair(0x74) + k) & 65535,
+              k === pairs ? ram[34] : ram[7 - k],
+            ),
+          );
+      }
       check(stored(n + 1, 0x48, count - 1));
       check(dest(n + 4) === (count === 1 ? 0x3c7d : 0x3c81));
       if (count === 1) {

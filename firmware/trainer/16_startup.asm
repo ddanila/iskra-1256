@@ -93,75 +93,105 @@ fetch_translation_table:
     ST B0                     ; 1649 ↑В
     ADD [pointer_1_high]      ; 164A +Я
     DISPATCH $16              ; 164C ПК
-    .byte lo(select_translation_table_0) ; 164E dispatch offset
-    .byte lo(select_algol_first_grammar) ; 164F dispatch offset
-    .byte lo(select_algol_second_grammar) ; 1650 dispatch offset
-    .byte lo(select_algol_third_grammar) ; 1651 dispatch offset
-    .byte lo(select_translation_table_4) ; 1652 dispatch offset
-    .byte lo(select_translation_table_5) ; 1653 dispatch offset
-    .byte lo(select_fortran_grammar) ; 1654 dispatch offset
-    .byte lo(select_translation_table_7) ; 1655 dispatch offset
-    .byte lo(select_translation_table_8) ; 1656 dispatch offset
-    .byte lo(select_translation_table_9) ; 1657 dispatch offset
+    .byte lo(select_unit_grammar) ; 164E dispatch offset
+    .byte lo(select_block_grammar) ; 164F dispatch offset
+    .byte lo(select_parameter_grammar) ; 1650 dispatch offset
+    .byte lo(select_conditional_grammar) ; 1651 dispatch offset
+    .byte lo(select_expression_grammar) ; 1652 dispatch offset
+    .byte lo(select_storage_grammar) ; 1653 dispatch offset
+    .byte lo(select_initializer_grammar) ; 1654 dispatch offset
+    .byte lo(select_transfer_grammar) ; 1655 dispatch offset
+    .byte lo(select_io_list_grammar) ; 1656 dispatch offset
+    .byte lo(select_character_grammar) ; 1657 dispatch offset
 
-; observed · Fetch translation table 0 at the offset in B0
-select_translation_table_0:
+; observed · Use B0 to select a byte on page $16 for program and unit headings
+; Contract · $164C selects this path for program and unit headings.
+;   With zero ACC and B0 holding the offset, call $16C6 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_unit_grammar:
     ADD B0                    ; 1658 +В
-    CALL read_translation_table_0 ; 1659 ПВ
+    CALL read_unit_grammar    ; 1659 ПВ
     RET                       ; 165B ВВ
 
-; observed · Fetch translation table 1 at the offset in B0
-select_algol_first_grammar:
+; observed · Use B0 to select a byte on page $17 for ALGOL blocks and declarations
+; Contract · $164C selects this path for ALGOL blocks and declarations.
+;   With zero ACC and B0 holding the offset, call $1744 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_block_grammar:
     ADD B0                    ; 165C +В
-    CALL read_algol_first_grammar ; 165D ПВ
+    CALL read_block_grammar   ; 165D ПВ
     RET                       ; 165F ВВ
 
-; observed · Fetch translation table 2 at the offset in B0
-select_algol_second_grammar:
+; observed · Use B0 to select a byte on page $18 for ALGOL parameters and statements
+; Contract · $164C selects this path for ALGOL parameters and statements.
+;   With zero ACC and B0 holding the offset, call $183A in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_parameter_grammar:
     ADD B0                    ; 1660 +В
-    CALL read_algol_second_grammar ; 1661 ПВ
+    CALL read_parameter_grammar ; 1661 ПВ
     RET                       ; 1663 ВВ
 
-; observed · Fetch translation table 3 at the offset in B0
-select_algol_third_grammar:
+; observed · Use B0 to select a byte on page $19 for control and Boolean expressions
+; Contract · $164C selects this path for control and Boolean expressions.
+;   With zero ACC and B0 holding the offset, call $192F in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_conditional_grammar:
     ADD B0                    ; 1664 +В
-    CALL read_algol_third_grammar ; 1665 ПВ
+    CALL read_conditional_grammar ; 1665 ПВ
     RET                       ; 1667 ВВ
 
-; observed · Fetch translation table 4 at the offset in B0
-select_translation_table_4:
+; observed · Use B0 to select a byte on page $1A for shared expressions
+; Contract · $164C selects this path for shared expressions.
+;   With zero ACC and B0 holding the offset, call $1AC5 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_expression_grammar:
     ADD B0                    ; 1668 +В
-    CALL read_translation_table_4 ; 1669 ПВ
+    CALL read_expression_grammar ; 1669 ПВ
     RET                       ; 166B ВВ
 
-; observed · Fetch translation table 5 at the offset in B0
-select_translation_table_5:
+; observed · Use B0 to select a byte on page $1B for output and FORTRAN storage declarations
+; Contract · $164C selects this path for output and FORTRAN storage declarations.
+;   With zero ACC and B0 holding the offset, call $1BDD in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_storage_grammar:
     ADD B0                    ; 166C +В
-    CALL read_translation_table_5 ; 166D ПВ
+    CALL read_storage_grammar ; 166D ПВ
     RET                       ; 166F ВВ
 
-; observed · Fetch translation table 6 at the offset in B0
-select_fortran_grammar:
+; observed · Use B0 to select a byte on page $1C for initializers and FORTRAN statements
+; Contract · $164C selects this path for initializers and FORTRAN statements.
+;   With zero ACC and B0 holding the offset, call $1CA3 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_initializer_grammar:
     ADD B0                    ; 1670 +В
-    CALL read_fortran_grammar ; 1671 ПВ
+    CALL read_initializer_grammar ; 1671 ПВ
     RET                       ; 1673 ВВ
 
-; observed · Fetch translation table 7 at the offset in B0
-select_translation_table_7:
+; observed · Use B0 to select a byte on page $1D for FORTRAN transfers and I/O
+; Contract · $164C selects this path for FORTRAN transfers and I/O.
+;   With zero ACC and B0 holding the offset, call $1D20 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_transfer_grammar:
     ADD B0                    ; 1674 +В
-    CALL read_translation_table_7 ; 1675 ПВ
+    CALL read_transfer_grammar ; 1675 ПВ
     RET                       ; 1677 ВВ
 
-; observed · Fetch translation table 8 at the offset in B0
-select_translation_table_8:
+; observed · Use B0 to select a byte on page $1E for I/O lists and shared names
+; Contract · $164C selects this path for I/O lists and shared names.
+;   With zero ACC and B0 holding the offset, call $1E5E in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_io_list_grammar:
     ADD B0                    ; 1678 +В
-    CALL read_translation_table_8 ; 1679 ПВ
+    CALL read_io_list_grammar ; 1679 ПВ
     RET                       ; 167B ВВ
 
-; observed · Fetch translation table 9 at the offset in B0
-select_translation_table_9:
+; observed · Use B0 to select a byte on page $1F for character ranges
+; Contract · $164C selects this path for character ranges.
+;   With zero ACC and B0 holding the offset, call $1F34 in П10.
+;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
+select_character_grammar:
     ADD B0                    ; 167C +В
-    CALL read_translation_table_9 ; 167D ПВ
+    CALL read_character_grammar ; 167D ПВ
     RET                       ; 167F ВВ
     grammar_argument $01, $00 ; 1680 lookup
     grammar_argument_depth $00, $00 ; 1682 lookup
@@ -206,8 +236,11 @@ select_translation_table_9:
     .byte $84                 ; 16B4 lookup
     grammar_option $E1        ; 16B5 lookup
     grammar_action $03        ; 16B6 lookup
+; Immediately after BEGIN, try a separate procedure heading. Only a
+; matched КОД and semicolon reach $16B9. Otherwise try COMMENT and
+; the ordinary block grammar. Compare bridge-af-real and bridge-af-late.
     grammar_call $170C        ; 16B7 lookup
-    .byte $81                 ; 16B9 lookup
+    grammar_action $01        ; 16B9 descriptor · bridge-af-real
     grammar_call $16C1        ; 16BA lookup
     .byte $84                 ; 16BC lookup
     grammar_call $1735        ; 16BD lookup
@@ -218,10 +251,16 @@ select_translation_table_9:
     grammar_option $3B        ; 16C4 descriptor · edit-comment
     grammar_action $02        ; 16C5 descriptor · edit-comment
 
-; observed · Read the indexed byte on ROM page $16
-read_translation_table_0:
+; observed · Read a byte for program and unit headings at the offset in ACC
+; Contract · With ACC holding the offset into page $16,
+;   return the ROM byte without changing flags or the grammar cursor.
+;   See the separate ALGOL body at $16D8 in bridge-fa-value.
+read_unit_grammar:
     TABLE                     ; 16C6 ТАБ
     RET                       ; 16C7 ВВ
+; After the unit separator, $F8 and $F9 select SUBROUTINE and FUNCTION.
+; The alternative at $16D4 can accept an ALGOL procedure even when
+; the main program used FORTRAN. The separator returns to $16A5.
     grammar_option $F8        ; 16C8 lookup via $16C6
     grammar_argument_depth $06, $05 ; 16C9 descriptor · shared-row
     grammar_call $16F2        ; 16CB descriptor · shared-row
@@ -232,8 +271,15 @@ read_translation_table_0:
     grammar_action $01        ; 16D3 lookup via $16C6
     grammar_argument $01, $00 ; 16D4 descriptor · real-function · argument after REAL FUNCTION
     grammar_call $16E4        ; 16D6 descriptor · real-function · after typed heading
-    .byte $08, $C6, $B2, $06, $B0, $00, $02, $07 ; 16D8 unclassified
-    .byte $B1, $04, $3B, $82  ; 16E0 unclassified
+; Read the name, enter the definition with selector six, then parse
+; the formals and body through $1807. Match the final semicolon.
+    grammar_call $1EC6        ; 16D8 descriptor · bridge-fa-value
+    grammar_argument_depth $02, $06 ; 16DA descriptor · bridge-fa-value
+    grammar_argument_depth $00, $00 ; 16DC descriptor · bridge-fa-value
+    grammar_call $1807        ; 16DE descriptor · bridge-fa-value
+    grammar_argument_depth $01, $04 ; 16E0 descriptor · bridge-fa-value
+    grammar_option $3B        ; 16E2 descriptor · bridge-fa-value
+    grammar_action $02        ; 16E3 descriptor · bridge-fa-value
     grammar_argument $01, $04 ; 16E4 lookup
     grammar_argument $01, $05 ; 16E6 lookup
     grammar_argument_depth $06, $05 ; 16E8 lookup

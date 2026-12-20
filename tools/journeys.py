@@ -421,6 +421,26 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prefixes import guide as guide_prefix
 
         guide_prefix(prefix, rows, mark)
+    elif name.startswith("init-") and name in TRAINER:
+        from .trainer_lists import guide_initial
+
+        guide_initial(name, rows, mark)
+    elif name.startswith(("io-", "read-")) and name in TRAINER:
+        from .trainer_lists import guide_implied
+
+        guide_implied(name, rows, mark)
+    elif name.startswith("sep-") and name in TRAINER:
+        from .trainer_delimiters import guide_delimiter
+
+        guide_delimiter(name, rows, mark)
+    elif name.startswith("bridge-") and name in TRAINER:
+        from .trainer_units import guide_unit
+
+        guide_unit(name, rows, mark)
+    elif name.startswith("clash-") and name in TRAINER:
+        from .trainer_conflicts import guide_conflict
+
+        guide_conflict(name, rows, mark)
     elif name.startswith("instant-"):
         from .trainer_prompts import guide_prompt
 
@@ -617,7 +637,7 @@ def pack(image, name, session_name, rows, keys, *, prefix=None):
     # per retirement. Do not elide repetitions or shift any event numbers.
     steps = rows
     pool = {}
-    if name.startswith(("p12-", "wait-", "pending-")) or name == "operand-name":
+    if name.startswith(("p12-", "wait-", "pending-")) or name in ("operand-name", "sep-close", "sep-naked"):
         steps = [pool.setdefault(tuple(row), len(pool)) for row in rows]
         dictionary = list(pool)
         require(all(dictionary[i] == tuple(row) for i, row in zip(steps, rows, strict=True)), name)

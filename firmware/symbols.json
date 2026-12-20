@@ -2668,104 +2668,104 @@
       "Read low offset $69 into B0 and select the ROM page from $68"
     ],
     "1658": [
-      "select_translation_table_0",
+      "select_unit_grammar",
       "observed",
-      "Fetch translation table 0 at the offset in B0"
+      "Use B0 to select a byte on page $16 for program and unit headings"
     ],
     "165C": [
-      "select_algol_first_grammar",
+      "select_block_grammar",
       "observed",
-      "Fetch translation table 1 at the offset in B0"
+      "Use B0 to select a byte on page $17 for ALGOL blocks and declarations"
     ],
     "1660": [
-      "select_algol_second_grammar",
+      "select_parameter_grammar",
       "observed",
-      "Fetch translation table 2 at the offset in B0"
+      "Use B0 to select a byte on page $18 for ALGOL parameters and statements"
     ],
     "1664": [
-      "select_algol_third_grammar",
+      "select_conditional_grammar",
       "observed",
-      "Fetch translation table 3 at the offset in B0"
+      "Use B0 to select a byte on page $19 for control and Boolean expressions"
     ],
     "1668": [
-      "select_translation_table_4",
+      "select_expression_grammar",
       "observed",
-      "Fetch translation table 4 at the offset in B0"
+      "Use B0 to select a byte on page $1A for shared expressions"
     ],
     "166C": [
-      "select_translation_table_5",
+      "select_storage_grammar",
       "observed",
-      "Fetch translation table 5 at the offset in B0"
+      "Use B0 to select a byte on page $1B for output and FORTRAN storage declarations"
     ],
     "1670": [
-      "select_fortran_grammar",
+      "select_initializer_grammar",
       "observed",
-      "Fetch translation table 6 at the offset in B0"
+      "Use B0 to select a byte on page $1C for initializers and FORTRAN statements"
     ],
     "1674": [
-      "select_translation_table_7",
+      "select_transfer_grammar",
       "observed",
-      "Fetch translation table 7 at the offset in B0"
+      "Use B0 to select a byte on page $1D for FORTRAN transfers and I/O"
     ],
     "1678": [
-      "select_translation_table_8",
+      "select_io_list_grammar",
       "observed",
-      "Fetch translation table 8 at the offset in B0"
+      "Use B0 to select a byte on page $1E for I/O lists and shared names"
     ],
     "167C": [
-      "select_translation_table_9",
+      "select_character_grammar",
       "observed",
-      "Fetch translation table 9 at the offset in B0"
+      "Use B0 to select a byte on page $1F for character ranges"
     ],
     "16C6": [
-      "read_translation_table_0",
+      "read_unit_grammar",
       "observed",
-      "Read the indexed byte on ROM page $16"
+      "Read a byte for program and unit headings at the offset in ACC"
     ],
     "1744": [
-      "read_algol_first_grammar",
+      "read_block_grammar",
       "observed",
-      "Read the indexed byte on ROM page $17"
+      "Read a byte for ALGOL blocks and declarations at the offset in ACC"
     ],
     "183A": [
-      "read_algol_second_grammar",
+      "read_parameter_grammar",
       "observed",
-      "Read the indexed byte on ROM page $18"
+      "Read a byte for ALGOL parameters and statements at the offset in ACC"
     ],
     "192F": [
-      "read_algol_third_grammar",
+      "read_conditional_grammar",
       "observed",
-      "Read the indexed byte on ROM page $19"
+      "Read a byte for control and Boolean expressions at the offset in ACC"
     ],
     "1AC5": [
-      "read_translation_table_4",
+      "read_expression_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1A"
+      "Read a byte for shared expressions at the offset in ACC"
     ],
     "1BDD": [
-      "read_translation_table_5",
+      "read_storage_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1B"
+      "Read a byte for output and FORTRAN storage declarations at the offset in ACC"
     ],
     "1CA3": [
-      "read_fortran_grammar",
+      "read_initializer_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1C"
+      "Read a byte for initializers and FORTRAN statements at the offset in ACC"
     ],
     "1D20": [
-      "read_translation_table_7",
+      "read_transfer_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1D"
+      "Read a byte for FORTRAN transfers and I/O at the offset in ACC"
     ],
     "1E5E": [
-      "read_translation_table_8",
+      "read_io_list_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1E"
+      "Read a byte for I/O lists and shared names at the offset in ACC"
     ],
     "1F34": [
-      "read_translation_table_9",
+      "read_character_grammar",
       "observed",
-      "Read the indexed byte on ROM page $1F"
+      "Read a byte for character ranges at the offset in ACC"
     ],
     "1FA2": [
       "mask_control_bit_four",
@@ -3333,9 +3333,9 @@
       "Copy a pointer, append BE and pass the next pair to the writer"
     ],
     "2A57": [
-      "set_be_control_bit",
+      "mark_saved_name_tag",
       "inferred",
-      "Set bit six of BE in ACC and rejoin the control path"
+      "Write the name tag with bit six set through pointer eight"
     ],
     "2DB1": [
       "space_before_literal",
@@ -3353,14 +3353,14 @@
       "Copy pointer three to eight before resetting workspace cells"
     ],
     "2F11": [
-      "dispatch_execution_state",
+      "scan_next_declaration",
       "observed",
-      "Dispatch to page $2E"
+      "Read the next declaration through the single offset at $2F13"
     ],
     "3072": [
-      "copy_pointer_eleven_to_nine",
+      "link_typed_reference",
       "observed",
-      "Pass packed selector $B9 to the pointer copier"
+      "Unpack the class and append the resolved reference"
     ],
     "3094": [
       "restore_array_pointers",
@@ -3373,9 +3373,9 @@
       "Store the low four bits of BE at $43"
     ],
     "3138": [
-      "resume_workspace_dispatch",
+      "advance_after_name_action",
       "observed",
-      "Select a handler on page $23"
+      "Advance the workspace cursor through the offset at $313A"
     ],
     "313C": [
       "route_array_pointers",

@@ -129,7 +129,7 @@ both returns pending. The bit change and the kind of input both matter.
 Whether an intact source alone can produce this path remains open.
 
 In **p12-wait-bound**, the restored cursor lands on the argument of
-[$1686](trainer/16_startup.asm#L169). Read $00 as a descriptor and
+[$1686](trainer/16_startup.asm#L199). Read $00 as a descriptor and
 the next option $3F becomes its offset. The grammar call saves the
 position on $1688 and installs $003F in pointer one. The TABLE at
 $16C6 consequently reads [$38 just before boot_entry](trainer/16_startup.asm#L70).

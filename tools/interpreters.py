@@ -17,6 +17,14 @@ ROOT = Path("firmware")
 OPERATORS = ("add", "sub", "mul", "div")
 # Each of these later audit runs supplies at least one new descriptor head.
 READINGS = {
+    "bridge-fa-value",
+    "bridge-af-real",
+    "bridge-af-late",
+    "sep-formal",
+    "init-pair",
+    "init-boolean",
+    "io-pair",
+    "io-inner",
     "instant-pad",
     "instant-print-sum",
     "choose-yes",

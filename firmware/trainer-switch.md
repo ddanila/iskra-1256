@@ -19,7 +19,7 @@ is three. At $2314 the full-byte subtraction has no borrow, so the
 converter reports octal 0013 **before it writes to either byte**.
 The return at $2356 goes to $3B4C with the first index still there.
 
-The [SWITCH handler](trainer/32_expressions.asm#L2432) checks the page
+The [SWITCH handler](trainer/32_expressions.asm#L2438) checks the page
 and compares the offset with the length. One selects L, which sets
 A to one before M adds three. Two selects M directly. **switchprev-part**
 first uses 2.1, with the same effect as two. **switchprev-reset** changes

@@ -41,9 +41,9 @@ before it changes the program's result.
 
 ## From the first comma to four slots
 
-The grammar reader at $1BDD fetches [the comma path](trainer/1a_shared_tables.asm#L387).
+The grammar reader at $1BDD fetches [the comma path](trainer/1a_shared_tables.asm#L393).
 In `COMMON X(2,2)` the workspace action at
-[$2CA5](trainer/28_execution.asm#L1185) runs with selectors **0, 4, 1, 4, 2, 3**.
+[$2CA5](trainer/28_execution.asm#L1210) runs with selectors **0, 4, 1, 4, 2, 3**.
 Each selection uses the low-byte offset at $2CA9 + selector on page $2C.
 
 | Selector | Entry | Effect |
@@ -96,7 +96,7 @@ In **alias-b**, [$2854](trainer/28_execution.asm#L78) advances $0106 by
 28 to $0122. The scan does **not** visit $2F1C. At $2E57 it reloads $0106.
 The pending records receive $0106 and $010D. X(2,1) also uses $010D.
 In **separate-b**, $011E + 28 gives $013A. The scan visits
-[$2F14](trainer/28_execution.asm#L1772) and saves that end. $2E57 now
+[$2F14](trainer/28_execution.asm#L1849) and saves that end. $2E57 now
 reloads $013A, keeping the pending records past all four slots of X.
 
 ## When the overwritten bytes are bounds
@@ -141,15 +141,15 @@ single-unit COMMON convention open. See [question 111](../docs/open-questions.md
 
 * **array-single** and **array-extra** give one or two initializers to
   `DIMENSION X(1)`. The first store succeeds in both. The second value
-  reaches [$33CD](trainer/32_expressions.asm#L431) with a zero 12-bit
+  reaches [$33CD](trainer/32_expressions.asm#L437) with a zero 12-bit
   count. $33D1 increments the pair to one, then $33D3 passes −4.
   The result is $41, octal 0101, with no second store.
 * **heading-fifteen** accepts fifteen formal names and calls the procedure.
   In **heading-sixteen**, $2C76 tests 15 + 1. Its low carry sets W1.
-  [$2C7E](trainer/28_execution.asm#L1149) reports position 1070 on the
+  [$2C7E](trainer/28_execution.asm#L1174) reports position 1070 on the
   closing parenthesis. The count remains 15.
 * **external-dimension** tries to dimension a name already declared
-  EXTERNAL. B7 = 9 takes $3080 to [$3048](trainer/28_execution.asm#L2062).
+  EXTERNAL. B7 = 9 takes $3080 to [$3048](trainer/28_execution.asm#L2155).
   That first increment adds one to the **value-unknown** path, so the
   diagnostic changes from 0051 to 0052. **external-call** and
   **external-unresolved** show two routes to 0074, naming F and P.
@@ -161,7 +161,7 @@ also predict the pointer comparisons, record writes and low carries.
 
 ## Why a low byte of one can still mean 128 names
 
-On the last pass through [the pending descriptors](trainer/28_execution.asm#L1604),
+On the last pass through [the pending descriptors](trainer/28_execution.asm#L1653),
 both pointer bytes must match. A single REAL declaration shows why.
 Use **pending-128**. The names run from A0 through A9, B0 through B9
 and so on up to M7. The program stores one in A0, two in M7, adds
