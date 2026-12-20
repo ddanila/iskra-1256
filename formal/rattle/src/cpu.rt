@@ -38,3 +38,125 @@ pub fn branch(op: u8, dest: u8, page: u8, pc: u8, a: u8, z: bool, c: bool)
     let next = if take { dest } else { pc.wrapping_add(2) };
     (page, next, if op == 47 { a } else { 0 }, z, c)
 }
+
+#[total]
+pub fn binary(a: u8, b: u8, sub: bool) -> (u8, u8, u8)
+    ensures { result ≡ specs.binary a b sub }
+{
+    if sub {
+        (((a as u16 + 256 - b as u16) % 256) as u8,
+         if a % 16 >= b % 16 { 1 } else { 0 },
+         if a >= b { 1 } else { 0 })
+    } else {
+        (a.wrapping_add(b),
+         if a % 16 + b % 16 >= 16 { 1 } else { 0 },
+         if a as u16 + b as u16 >= 256 { 1 } else { 0 })
+    }
+}
+
+#[total]
+pub fn decode(op: u8) -> (u8, u8, u8, u8)
+    ensures { result ≡ specs.decodeRam op }
+{
+    let g = op / 16 % 4;
+    let k = if op / 8 == 11 { op % 4 + 1 }
+        else if op / 8 == 13 { op % 4 + 1 } else { 0 };
+    let mode: u8 = if op / 8 == 11 { 5 } else if op / 8 == 13 { 0 }
+        else if op >= 64 {
+            if g == 0 { 2 } else if op % 16 >= 8 { 4 } else { 3 }
+        } else if op == 35 { 0 } else if op == 63 { 0 } else { 1 };
+    let act: u8 = if op == 63 { 3 } else if op == 37 { 2 }
+        else if op >= 192 { 2 } else if op >= 128 { 0 }
+        else if op >= 64 {
+            if k >= 1 { if op % 8 >= 4 { 0 } else { 1 } } else { 1 }
+        } else { 0 };
+    let field = if k >= 1 { 0 } else if op >= 64 {
+        if g == 3 { 0 } else { g }
+    } else { 0 };
+    (mode, act, field, k)
+}
+
+#[total]
+pub fn index(mode: u8, op: u8, arg: u8, old: u16) -> u16
+    ensures { result ≡ specs.indexRam mode op arg old }
+{
+    if mode == 0 { old } else if mode == 1 { arg as u16 }
+    else if mode == 2 { 32 + (op % 16) as u16 }
+    else if mode == 5 { old % 256 } else { 24 + (op % 8) as u16 }
+}
+
+#[total]
+pub fn target(mode: u8, idx: u16, page: u8, ptr: u8) -> u16
+    ensures { result ≡ specs.targetRam mode idx page ptr }
+{
+    if mode == 4 { page as u16 * 256 + ptr as u16 } else { idx }
+}
+
+#[total]
+pub fn present(addr: u16, size: u32) -> u8
+    ensures { result ≡ specs.presentRam addr size }
+{
+    if addr as u32 >= size { 0 } else { 1 }
+}
+
+#[total]
+pub fn fields(field: u8, old: u8, a: u8) -> (u8, u8, u8)
+    ensures { result ≡ specs.fieldsRam field old a }
+{
+    if field == 1 { (old % 16, old / 16 * 16 + a % 16, 15) }
+    else if field == 2 { (old / 16, old % 16 + a % 16 * 16, 240) }
+    else { (old, a, 255) }
+}
+
+#[total]
+pub fn operand(op: u8, arg: u8, k: u8, src: u8) -> u8
+    ensures { result ≡ specs.operandRam op arg k src }
+{
+    if op == 35 { arg } else if k >= 1 { k } else { src }
+}
+
+#[total]
+pub fn next(op: u8, pc: u8) -> u8
+    ensures { result ≡ specs.nextRam op pc }
+{
+    pc.wrapping_add(if op >= 63 { 1 } else { 2 })
+}
+
+#[total]
+pub fn finish(act: u8, mode: u8, v: u8, merged: u8) -> (u8, u8)
+    ensures { result ≡ specs.finishRam act mode v merged }
+{
+    (if act >= 2 { 0 } else if mode == 5 { 0 } else { v },
+     if mode == 5 { v } else { merged })
+}
+
+#[total]
+pub fn flag(act: u8, prior: u8, v: u8) -> u8
+    ensures { result ≡ specs.flagRam act prior v }
+{
+    if act >= 2 { prior } else { v }
+}
+
+#[total]
+pub fn load(act: u8, page: u8, a: u8) -> u8
+    ensures { result ≡ specs.loadRam act page a }
+{
+    if act == 3 { a } else { page }
+}
+
+#[total]
+pub fn memory_step(op: u8, arg: u8, pc: u8, a: u8, z: u8, c: u8,
+                   page: u8, old: u16, ptr: u8, cell: u8, size: u32)
+    -> (u8, u8, u8, u8, u8, u16, u8, u8, u8, u8, u8)
+    ensures { result ≡ specs.memoryStep op arg pc a z c page old ptr cell size }
+{
+    let (mode, act, field, k) = decode(op);
+    let addr = target(mode, index(mode, op, arg, old), page, ptr);
+    let installed = present(addr, size);
+    let (src, merged, mask) = fields(field, if installed == 1 { cell } else { 0 }, a);
+    let b = operand(op, arg, k, src);
+    let (v, lo, hi) = binary(a, b, act == 1);
+    let (acc, data) = finish(act, mode, v, merged);
+    (next(op, pc), acc, flag(act, z, lo), flag(act, c, hi), load(act, page, a),
+     addr, mode, act, installed, mask, data)
+}

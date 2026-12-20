@@ -230,3 +230,144 @@ trainer a z c ha =
     let sign : carry 256 9 a 128 false ≡ leb 128 a = grind_qf in
     ap (mux Bw2 174) (flags Xori 128 (58, 155, a, z, c) ha omega) ∙
     ap (λ k. (58, cond k 174 159, 0, eqb (bit_xor a 128) 0, k)) sign
+
+-- Binary datapath. The same expressions are interpreted here for contracts
+-- and exported as syntax to the two solver front ends.
+pub data Term : Type 0 where
+    X Y T U : Term
+    N : ℕ → Term
+    Add Diff Mul Div Rem : Term → Term → Term
+    Same AtLeast : Term → Term → Term
+    If : Term → Term → Term → Term
+
+abbrev pub interpret : ℕ → ℕ → ℕ → ℕ → Term → ℕ
+interpret x y t u X = x
+interpret x y t u Y = y
+interpret x y t u T = t
+interpret x y t u U = u
+interpret x y t u (N i) = i
+interpret x y t u (Add a b) = interpret x y t u a + interpret x y t u b
+interpret x y t u (Diff a b) = interpret x y t u a - interpret x y t u b
+interpret x y t u (Mul a b) = interpret x y t u a * interpret x y t u b
+interpret x y t u (Div a b) = interpret x y t u a / interpret x y t u b
+interpret x y t u (Rem a b) = interpret x y t u a % interpret x y t u b
+interpret x y t u (Same a b) = pin (eqb (interpret x y t u a) (interpret x y t u b))
+interpret x y t u (AtLeast a b) = pin (leb (interpret x y t u b) (interpret x y t u a))
+interpret x y t u (If q a b) = cond (eqb (interpret x y t u q) 1) (interpret x y t u a) (interpret x y t u b)
+
+abbrev calc : Term
+calc = Rem (If T (Diff (Add X (N 256)) Y) (Add X Y)) (N 256)
+
+abbrev overflow : Term → Term → Term → Term
+overflow w a b = If T (AtLeast a b) (AtLeast (Add a b) w)
+
+abbrev halfCarry : Term
+halfCarry = overflow (N 16) (Rem X (N 16)) (Rem Y (N 16))
+
+abbrev fullCarry : Term
+fullCarry = overflow (N 256) X Y
+
+abbrev pub binary : ℕ → ℕ → Bool → ℕ × ℕ × ℕ
+binary a b sub =
+    let e = interpret a b (pin sub) 0 in
+    (e calc, e halfCarry, e fullCarry)
+
+-- Domain 23..25, 3F, 40..FF. Address modes are hold, direct,
+-- B register, short register, indirect and K writeback respectively.
+abbrev groupBits : Term
+groupBits = Rem (Div X (N 16)) (N 4)
+abbrev kValue : Term
+kValue = If (Same (Div X (N 8)) (N 11)) (Add (Rem X (N 4)) (N 1))
+    (If (Same (Div X (N 8)) (N 13)) (Add (Rem X (N 4)) (N 1)) (N 0))
+abbrev modeCode : Term
+modeCode = If (Same (Div X (N 8)) (N 11)) (N 5)
+    (If (Same (Div X (N 8)) (N 13)) (N 0)
+    (If (AtLeast X (N 64)) (If (Same groupBits (N 0)) (N 2)
+        (If (AtLeast (Rem X (N 16)) (N 8)) (N 4) (N 3)))
+    (If (Same X (N 35)) (N 0) (If (Same X (N 63)) (N 0) (N 1)))))
+-- action 0 add, 1 subtract, 2 store, 3 load page
+abbrev actionCode : Term
+actionCode = If (Same X (N 63)) (N 3)
+    (If (Same X (N 37)) (N 2) (If (AtLeast X (N 192)) (N 2)
+    (If (AtLeast X (N 128)) (N 0) (If (AtLeast X (N 64))
+        (If (AtLeast kValue (N 1)) (If (AtLeast (Rem X (N 8)) (N 4)) (N 0) (N 1)) (N 1)) (N 0)))))
+abbrev fieldCode : Term
+fieldCode = If (AtLeast kValue (N 1)) (N 0) (If (AtLeast X (N 64))
+    (If (Same groupBits (N 3)) (N 0) groupBits) (N 0))
+
+abbrev pub decodeRam : ℕ → ℕ × ℕ × ℕ × ℕ
+decodeRam op =
+    let e = interpret op 0 0 0 in (e modeCode, e actionCode, e fieldCode, e kValue)
+
+abbrev indexCell : Term
+indexCell = If (Same X (N 0)) U (If (Same X (N 1)) T
+    (If (Same X (N 2)) (Add (N 32) (Rem Y (N 16)))
+    (If (Same X (N 5)) (Rem U (N 256)) (Add (N 24) (Rem Y (N 8))))))
+abbrev effective : Term
+effective = If (Same X (N 4)) (Add (Mul T (N 256)) U) Y
+
+abbrev pub indexRam : ℕ → ℕ → ℕ → ℕ → ℕ
+indexRam mode op arg old = interpret mode op arg old indexCell
+abbrev pub targetRam : ℕ → ℕ → ℕ → ℕ → ℕ
+targetRam mode idx page ptr = interpret mode idx page ptr effective
+
+abbrev installed : Term
+installed = If (AtLeast X Y) (N 0) (N 1)
+abbrev pub presentRam : ℕ → ℕ → ℕ
+presentRam addr size = interpret addr size 0 0 installed
+
+abbrev selected : Term
+selected = If (Same X (N 1)) (Rem Y (N 16)) (If (Same X (N 2)) (Div Y (N 16)) Y)
+abbrev merged : Term
+merged = If (Same X (N 1)) (Add (Mul (Div Y (N 16)) (N 16)) (Rem T (N 16)))
+    (If (Same X (N 2)) (Add (Rem Y (N 16)) (Mul (Rem T (N 16)) (N 16))) T)
+abbrev maskRam : Term
+maskRam = If (Same X (N 1)) (N 15) (If (Same X (N 2)) (N 240) (N 255))
+abbrev pub fieldsRam : ℕ → ℕ → ℕ → ℕ × ℕ × ℕ
+fieldsRam field old a =
+    let e = interpret field old a 0 in (e selected, e merged, e maskRam)
+
+abbrev sourceRam : Term
+sourceRam = If (Same X (N 35)) Y (If (AtLeast T (N 1)) T U)
+abbrev advanceRam : Term
+advanceRam = Rem (Add Y (If (AtLeast X (N 63)) (N 1) (N 2))) (N 256)
+abbrev pub operandRam : ℕ → ℕ → ℕ → ℕ → ℕ
+operandRam op arg k src = interpret op arg k src sourceRam
+abbrev pub nextRam : ℕ → ℕ → ℕ
+nextRam op pc = interpret op pc 0 0 advanceRam
+
+abbrev accumulatorRam : Term
+accumulatorRam = If (AtLeast X (N 2)) (N 0) (If (Same Y (N 5)) (N 0) T)
+abbrev datumRam : Term
+datumRam = If (Same Y (N 5)) T U
+abbrev keepFlag : Term
+keepFlag = If (AtLeast X (N 2)) Y T
+abbrev pageRam : Term
+pageRam = If (Same X (N 3)) T Y
+abbrev pub finishRam : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+finishRam act mode v mergedByte =
+    let e = interpret act mode v mergedByte in (e accumulatorRam, e datumRam)
+abbrev pub flagRam : ℕ → ℕ → ℕ → ℕ
+flagRam act prior v = interpret act prior v 0 keepFlag
+abbrev pub loadRam : ℕ → ℕ → ℕ → ℕ
+loadRam act page a = interpret act page a 0 pageRam
+
+abbrev memoryRows : List Term
+memoryRows = [ modeCode, actionCode, fieldCode, kValue, indexCell, effective, installed,
+    selected, merged, maskRam, sourceRam, advanceRam, calc, halfCarry, fullCarry,
+    accumulatorRam, datumRam, keepFlag, pageRam ]
+
+-- The caller samples the pointer before the target, including self-aliases.
+abbrev pub memoryStep : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ →
+    ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ
+memoryStep op arg pc a z c page old ptr cellValue size =
+    let d = decodeRam op in
+    let idx = indexRam d.0 op arg old in
+    let addr = targetRam d.0 idx page ptr in
+    let present = presentRam addr size in
+    let f = fieldsRam d.2 (cond (eqb present 1) cellValue 0) a in
+    let b = operandRam op arg d.3 f.0 in
+    let v = binary a b (eqb d.1 1) in
+    let w = finishRam d.1 d.0 v.0 f.1 in
+    (nextRam op pc, w.0, flagRam d.1 z v.1, flagRam d.1 c v.2, loadRam d.1 page a,
+     addr, d.0, d.1, present, f.2, w.1)

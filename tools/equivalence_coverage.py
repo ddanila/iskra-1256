@@ -1,0 +1,138 @@
+"""Generate a per-encoding index of solver results and retired firmware bytes."""
+from collections import Counter
+import json
+from pathlib import Path
+
+from tools import rattle
+from tools.equivalence import CORE, EVIDENCE, digest
+from tools.equivalence_memory import opcodes
+from tools.equivalence_reference import SELECTORS
+from tools.logic_manual import encodings
+
+ALIASES = {0x33, 0x37, 0x38, 0x39, 0x3d, 0x3e}
+UNRESOLVED = {0x2a, 0x2b, 0x32, 0x34, 0x3a, 0x3c}
+LAYERS = ("antt", "rattle", "c", "rtl")
+
+
+def firmware(core):
+    folder = Path("build/isa-profile")
+    manifest = folder / "provenance.json"
+    if not manifest.exists():
+        return None, None
+    from tools.isa_profile import profile_hashes
+    provenance = json.loads(manifest.read_text())
+    try:
+        if provenance != dict(core=core, hashes=profile_hashes()):
+            return None, "stale"
+    except FileNotFoundError:
+        return None, "incomplete"
+    counts = [dict(p7=0, trainer=0) for _ in range(256)]
+    for session in json.loads((folder / "sessions.json").read_text()).values():
+        image = "p7" if session["group"] == "П7" else "trainer"
+        for key, n in session["counts"].items():
+            counts[int(key.split()[0], 16)][image] += n
+    return counts, provenance
+
+
+def rows(report, counts):
+    verdicts = {check["name"]: check["status"] for check in report["checks"]}
+    families = opcodes()
+    labels = encodings()
+    if set(range(256)) - labels.keys() != ALIASES | UNRESOLVED:
+        raise ValueError("review raw opcode classification against the manual")
+    for op in range(256):
+        name = families.get(op)
+        raw = f"{op:02x}"
+        canonical = op ^ 8 if op in ALIASES else op
+        row = dict(opcode=raw, canonical=f"{canonical:02x}", mnemonic=labels.get(canonical),
+                   family=name or ("logic" if SELECTORS.get(op) else "branch" if op in SELECTORS
+                                   else "unresolved" if op in UNRESOLVED else "alias" if op in ALIASES else None),
+                   firmware=counts[op] if counts else None)
+        checks = {layer: [] for layer in LAYERS}
+        if name or op in SELECTORS:
+            checks["antt"] = ["reference"]
+            checks["rattle"] = ["reference"] if report["pilot"] else []
+            if name:
+                checks["c"] = ["c-memory-" + name]
+                if name.startswith(("sub-", "add-", "k")) or name in ("addi", "direct-add"):
+                    checks["rtl"].append("rtl-arithmetic")
+                if name not in ("addi", "k"):
+                    checks["rtl"].append("rtl-address")
+                    if name != "page":
+                        checks["rtl"].append("rtl-memory")
+            else:
+                checks["c"] = ["c-step-" + raw]
+                if SELECTORS[op]:
+                    checks["c"].append("c-pins-" + raw)
+                    checks["rtl"] = ["rtl-logic-" + raw, "rtl-capture-" + raw]
+                else:
+                    checks["rtl"] = ["rtl-branch-" + raw]
+        for layer, required in checks.items():
+            results = [verdicts.get(key) for key in required]
+            if op in UNRESOLVED:
+                status = "unsupported"
+            elif "FAILED" in results:
+                status = "failed"
+            elif "passed" not in results:
+                status = "not_run"
+            elif layer == "rtl" or None in results:
+                status = "partial"
+            else:
+                status = "passed"
+            row[layer] = dict(status=status, checks=required)
+        yield row
+
+
+def validate(report):
+    if (report["iskra"] != rattle.revision(Path.cwd()) or report["core"] != rattle.revision(CORE)
+            or report["rattle"] != rattle.PIN):
+        raise ValueError("stale revision, rerun equivalence")
+    paths = {"pilot": rattle.BINARY, "antt": rattle.FORK / rattle.TOOLS[1]}
+    for name, value in report["hashes"].items():
+        path = paths.get(name, Path(name))
+        if not path.is_file() or digest(path) != value:
+            raise ValueError(f"stale evidence for {name}, rerun equivalence")
+
+
+def coverage():
+    source = EVIDENCE / "report.json"
+    report = json.loads(source.read_text())
+    validate(report)
+    counts, profile = firmware(report["core"])
+    entries = list(rows(report, counts))
+    totals = {key: Counter(row[key]["status"] for row in entries) for key in LAYERS}
+    summary = {k: report[k] for k in ("iskra", "core", "rattle", "versions", "domain", "status", "hashes")}
+    if report["status"] == "PASSED" and report["task"] in ("report", "ci"):
+        passed = {c["name"] for c in report["checks"] if c["status"] == "passed"}
+        for row in entries:
+            if row["family"] in (None, "alias", "unresolved"):
+                continue
+            expected = dict(antt="passed", rattle="passed" if report["pilot"] else "not_run",
+                            c="passed", rtl="partial")
+            if any(row[key]["status"] != value or
+                   not passed.issuperset(row[key]["checks"]) for key, value in expected.items()):
+                raise ValueError(f"incomplete proof evidence for {row['opcode']}")
+    summary.update(report_sha256=digest(source), profile=profile, totals=totals, opcodes=entries)
+    (EVIDENCE / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
+    lines = ["# Iskra instruction coverage", "", report["domain"], "",
+             "RTL is partial because these are component proofs. Firmware columns count retired instructions.",
+             "A dash means no current profile. See [check details](report.json) and [property index](coverage.json).",
+             "", "| Layer | Results |", "|---|---|"]
+    for key, totals_by_status in totals.items():
+        lines.append(f"| {key} | " + ", ".join(f"{n} {s}" for s, n in totals_by_status.items()) + " |")
+    if counts:
+        lines += ["", "Retired instructions whose opcode has a passing C step proof", ""]
+        for image, label in (("p7", "П7"), ("trainer", "Trainer")):
+            total = sum(row[image] for row in counts)
+            covered = sum(row["firmware"][image] for row in entries if row["c"]["status"] == "passed")
+            if total:
+                lines.append(f"* {label} {covered:,} of {total:,} ({covered/total:.2%})")
+    lines += ["", "| Byte | Canonical | Mnemonic | Family | AnTT | Rattle | C | RTL | П7 | Trainer |",
+              "|---|---|---|---|---|---|---|---|---:|---:|"]
+    for row in entries:
+        fields = [row["opcode"], row["canonical"], row["mnemonic"] or "-", row["family"] or "-"]
+        fields += [row[key]["status"] for key in LAYERS]
+        fields += [str(row["firmware"][k]) if counts else "-" for k in ("p7", "trainer")]
+        lines.append("| " + " | ".join(fields) + " |")
+    (EVIDENCE / "coverage.md").write_text("\n".join(lines) + "\n")
+    print(json.dumps(totals))

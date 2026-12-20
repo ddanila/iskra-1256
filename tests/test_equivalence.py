@@ -43,3 +43,100 @@ class Equivalence(unittest.TestCase):
             path.write_text(json.dumps({"signal": signals}))
             self.assertEqual(rtl_input(46, path, False), "2e 00 00 00 80 00 01 00")
             self.assertEqual(rtl_input(32, path, True), "20 00 00 00 80 00 00 00")
+
+
+class MemoryEquivalence(unittest.TestCase):
+    def test_domain_and_k_exceptions(self):
+        from tools.equivalence_memory import opcodes
+        families = opcodes()
+        self.assertEqual(set(families), {35, 36, 37, *range(63, 256)})
+        self.assertTrue(set(families).isdisjoint(SELECTORS))
+        for op in range(88, 96):
+            self.assertEqual(families[op], "k-store")
+            self.assertEqual(families[op + 16], "k")
+        self.assertEqual(families[0x57], "sub-low")
+        self.assertEqual(families[0x67], "sub-high")
+
+    def test_term_limits(self):
+        from tools.equivalence_memory import TERMS, render
+        tail = " ∷ ".join(["N 0"] * (len(TERMS) - 1)) + " ∷ []"
+        for sv in (False, True):
+            self.assertIn("ref_mode", render("Rem X (N 4) ∷ " + tail, sv))
+            for bad in ("Div X (N 0)", "Rem X X", "N 8", "If X (N 0) (N 1)",
+                        "U", "Rem (Mul X (N 4294967295)) (N 2)"):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    render(bad + " ∷ " + tail, sv)
+
+    def test_coverage_separates_layers(self):
+        from tools.equivalence_coverage import rows
+        checks = [dict(name=name, status="passed") for name in
+                  ["reference", "c-memory-addi", "rtl-arithmetic", "rtl-expansion-trial"]]
+        report = dict(pilot=False, checks=checks)
+        entries = list(rows(report, None))
+        self.assertEqual([int(row["opcode"], 16) for row in entries], list(range(256)))
+        self.assertEqual(entries[0x23]["c"]["status"], "passed")
+        self.assertEqual(entries[0x23]["rtl"]["status"], "partial")
+        self.assertEqual(entries[0x23]["rattle"]["status"], "not_run")
+        self.assertEqual(entries[0x25]["rtl"]["status"], "not_run")
+        self.assertEqual(entries[0x33]["canonical"], "3b")
+        self.assertEqual(entries[0x32]["c"]["status"], "unsupported")
+        self.assertIsNone(entries[0x23]["firmware"])
+        report["pilot"] = True
+        checks.append(dict(name="c-memory-k", status="FAILED"))
+        entries = list(rows(report, None))
+        self.assertEqual(entries[0x68]["rattle"]["status"], "passed")
+        self.assertEqual(entries[0x68]["c"]["status"], "failed")
+        self.assertEqual(entries[0x58]["c"]["status"], "not_run")
+
+    def test_stale_evidence(self):
+        from tools.equivalence_coverage import validate
+        from tools import rattle
+        from unittest.mock import patch
+        with patch.object(rattle, "revision", return_value="head"):
+            report = dict(iskra="head", core="head", rattle=rattle.PIN, hashes={__file__: "wrong"})
+            with self.assertRaisesRegex(ValueError, "stale evidence"):
+                validate(report)
+            report["core"] = "old"
+            with self.assertRaisesRegex(ValueError, "stale revision"):
+                validate(report)
+
+    def test_profile_counts_by_raw_byte(self):
+        from tools.equivalence_coverage import firmware
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "provenance.json").write_text(json.dumps(dict(core="head", hashes={"a": "x"})))
+            (path / "sessions.json").write_text(json.dumps({
+                "one": dict(group="П7", counts={"33 alias": 7, "00 same": 2, "00 cross": 3}),
+                "two": dict(group="ALGOL 60", counts={"3b return": 8})
+            }))
+            with patch("tools.equivalence_coverage.Path", return_value=path), \
+                    patch("tools.isa_profile.profile_hashes", return_value={"a": "x"}):
+                counts, _ = firmware("head")
+                self.assertEqual(counts[0], dict(p7=5, trainer=0))
+                self.assertEqual(counts[0x33], dict(p7=7, trainer=0))
+                self.assertEqual(counts[0x3b], dict(p7=0, trainer=8))
+                self.assertEqual(firmware("old"), (None, "stale"))
+
+    def test_complete_map_requires_all_components(self):
+        from tools import equivalence_coverage as coverage
+        from tools import rattle
+        from unittest.mock import patch
+        report = dict(iskra="head", core="head", rattle=rattle.PIN, versions={}, domain="test",
+                      status="PASSED", hashes={}, task="ci", pilot=False, checks=[])
+        keys = {key for row in coverage.rows(report, None) for layer in coverage.LAYERS
+                for key in row[layer]["checks"]}
+        with tempfile.TemporaryDirectory() as temp, patch.object(coverage, "EVIDENCE", Path(temp)), \
+                patch.object(rattle, "revision", return_value="head"), \
+                patch.object(coverage, "firmware", return_value=(None, None)):
+            source = Path(temp) / "report.json"
+            report["checks"] = [dict(name=k, status="passed") for k in keys - {"rtl-memory"}]
+            source.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "incomplete proof"):
+                coverage.coverage()
+            report["checks"].append(dict(name="rtl-memory", status="passed"))
+            source.write_text(json.dumps(report))
+            coverage.coverage()
+            data = json.loads((Path(temp) / "coverage.json").read_text())
+            self.assertEqual(len(data["opcodes"]), 256)
+            self.assertNotIn("passed", data["totals"]["rattle"])

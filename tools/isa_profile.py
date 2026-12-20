@@ -1,5 +1,6 @@
 """Measure instructions retired by the exported keyboard sessions."""
 from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,13 +10,18 @@ import tempfile
 
 if __package__:
     from .logic_manual import encodings
-    from .trainer import ROOT, prepare
 else:
     from logic_manual import encodings
-    from trainer import ROOT, prepare
 
+ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 OUT = BUILD / "isa-profile"
+
+
+def profile_hashes():
+    paths = ["workloads.json", "functional/terminal", "functional/p7.bin", "functional/valid.bin",
+             "trainer/rom.bin", "trainer/valid.bin", "isa-profile/sessions.json"]
+    return {path: hashlib.sha256((BUILD / path).read_bytes()).hexdigest() for path in paths}
 
 
 def mode(op, detail):
@@ -88,6 +94,11 @@ def measure(item, trainer):
 
 
 def main():
+    # Reading an existing evidence index needs no ROM dumper checkout.
+    if __package__:
+        from .trainer import prepare
+    else:
+        from trainer import prepare
     prepare()
     data = json.loads((BUILD / "workloads.json").read_text())
     OUT.mkdir(exist_ok=True)
@@ -108,6 +119,9 @@ def main():
     print("Sessions", len(data["programs"]), "standard +", len(data["trainer"]["programs"]), "trainer")
     print("Trainer boot only, combinations absent from П7", sorted(cold.keys() - by_group["П7"].keys()))
     (OUT / "sessions.json").write_text(json.dumps(sessions, indent=2, ensure_ascii=False))
+    core = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT / "third_party/dac-emulation",
+                                   text=True).strip()
+    (OUT / "provenance.json").write_text(json.dumps(dict(core=core, hashes=profile_hashes()), indent=2))
     for group in ("П7", "FORTRAN IV", "ALGOL 60"):
         flags = Counter()
         for session in sessions.values():

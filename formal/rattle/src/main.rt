@@ -19,10 +19,26 @@ fn evaluate(row: &[u8]) -> [u8; 8] {
         pins.0, pins.1 as u8, pins.2 as u8]
 }
 
+// V1 records carry the original pointer and destination bytes independently.
+fn memory(r: &[u8]) -> [u8; 12] {
+    assert_eq!(r[0], 1);
+    let m = cpu::memory_step(r[1], r[2], r[3], r[4], r[5], r[6], r[7],
+                             u16::from_le_bytes([r[8], r[9]]), r[10], r[11], r[12] as u32 * 1024);
+    [m.0, m.1, m.2, m.3, m.4, m.5 as u8, (m.5 >> 8) as u8, m.6, m.7, m.8, m.9, m.10]
+}
+
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let data = std::fs::read(args.next().unwrap())?;
     let rounds = args.next().unwrap().parse::<usize>().unwrap();
+    if args.next().as_deref() == Some("memory-v1") {
+        assert_eq!(data.len() % 13, 0);
+        let mut out = Vec::new();
+        for row in data.chunks(13) {
+            out.extend_from_slice(&memory(row));
+        }
+        return io::stdout().write_all(&out);
+    }
     assert!(data.len() % 8 == 0);
     let mut output = Vec::new();
     let mut hash = 0u64;

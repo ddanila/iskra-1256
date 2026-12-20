@@ -34,7 +34,8 @@ Run `make convergence-report` for the [logical carry study](docs/w2.md),
 strict replay of both images and [Reset matrix](docs/circuit-boot.md).
 
 [Check C and Verilog against the formal instruction rules](formal/equivalence/README.md)
-with `make equivalence`.
+with `make equivalence`. The generated `build/equivalence/evidence/coverage.md`
+indexes logic, branches, binary arithmetic and memory checks by opcode.
 
 The [optional Rattle experiment](formal/rattle/README.md) checks the П3 carry
 rule and its consequences for conditional branches. Run `make rattle-spec`

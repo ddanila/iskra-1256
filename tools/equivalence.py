@@ -1,4 +1,4 @@
-"""Check the seven-instruction projection against pinned C and settled RTL."""
+"""Check arithmetic, RAM, logic and branch projections against pinned C and settled RTL."""
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from tools import rattle
+from tools import rattle, equivalence_memory as memory
 from tools.equivalence_reference import BRIDGE, OUT, SELECTORS, SPEC, generate, replay
 
 CORE = Path("third_party/dac-emulation/machines/iskra1256")
@@ -55,12 +55,29 @@ def c_proof(case, op, kind, core=CORE, fault=None):
     if kind == "trainer":
         defines.append("-DTRAINER")
         required.add("trainer")
-    cmd = [CBMC, HARNESS, *sources, f"-I{core}", f"-I{OUT}", *defines,
-           "--z3", "--bounds-check", "--pointer-check", "--signed-overflow-check",
+    harness = HARNESS
+    backend = "--z3"
+    if kind in memory.FAMILIES:
+        # Keep the byte array symbolic. Splitting observation entries into
+        # fields makes the built-in array solver expand the trace.
+        backend = "--no-array-field-sensitivity"
+        harness = Path("cosim/equivalence_memory.c")
+        defines.append(f"-DCOUNT={memory.FAMILIES[kind][1]}")
+        required.add("transactions")
+    cmd = [CBMC, harness, *sources, f"-I{core}", f"-I{OUT}", *defines,
+           backend, "--bounds-check", "--pointer-check", "--signed-overflow-check",
            "--unwind", "1", "--unwinding-assertions", "--arrays-uf-always",
            "--slice-formula", "--trace", "--json-ui"]
+    case["solver"] = "Z3" if backend == "--z3" else "CBMC SAT"
+    if fault and kind in memory.FAMILIES:
+        names = ["retire", "state", "registers", "io", "storage", "transactions"]
+        cmd += ["--property", f"main.assertion.{1 + names.index(fault)}"]
+        required = {fault}
     for reach in ([False] if fault else [False, True]):
         attempt = cmd + (["-DREACH"] if reach else [])
+        sentinel = reach and kind in memory.FAMILIES
+        if sentinel:
+            attempt += ["--property", "main.assertion.7"]
         run = subprocess.run(attempt, capture_output=True, timeout=90)
         log = EVIDENCE / (label + (".reach.json" if reach else ".json"))
         log.write_bytes(run.stdout)
@@ -74,8 +91,17 @@ def c_proof(case, op, kind, core=CORE, fault=None):
         status = "failure" if wanted else "success"
         for p in failed:
             if p.get("trace"):
-                case["witness" if reach else "counterexample"] = c_input(op, p["trace"])
-        if (run.returncode != (10 if wanted else 0) or not required <= main or
+                key = "witness" if reach else "counterexample"
+                if kind in memory.FAMILIES:
+                    values = {s["lhs"]: int(s["value"]["binary"], 2) for s in p["trace"]
+                              if s.get("sourceLocation", {}).get("function") == "main" and
+                              s.get("lhs") in {"op", "arg", "offset", "acc", "page", "ptr", "cell",
+                                               "latch", "z", "c", "kib", "index", "bank_page"}
+                              and s.get("value", {}).get("binary")}
+                    case[key] = values
+                else:
+                    case[key] = c_input(op, p["trace"])
+        if (run.returncode != (10 if wanted else 0) or (not sentinel and not required <= main) or
                 not any(msg.get("cProverStatus") == status for msg in messages) or
                 [p["description"] for p in failed] != ([wanted] if wanted else []) or
                 any(p["status"] != "FAILURE" or not p.get("trace") for p in failed)):
@@ -150,6 +176,39 @@ def positive(check, c, rtl):
         check("rtl-trainer", rtl_proof, 32, "trainer")
 
 
+def memory_checks(check, task, c, rtl):
+    if c:
+        for name, (op, _) in memory.FAMILIES.items():
+            if task == "arithmetic" and name not in ("addi", "k"):
+                continue
+            check("c-memory-" + name, c_proof, op, name)
+    if rtl:
+        check("rtl-arithmetic", memory.rtl_proof, "binary_proof")
+        if task != "arithmetic":
+            check("rtl-address", memory.rtl_proof, "address_proof")
+            check("rtl-memory", memory.rtl_proof, "memory_proof")
+            check("rtl-expansion-trial", memory.rtl_proof, "memory_proof", True)
+
+
+def memory_negative(check):
+    faults = [
+        ("carry", "addi", "a + b >= 256", "a + b > 256", "state"),
+        ("borrow", "sub-b", "a >= b : a + b", "a > b : a + b", "state"),
+        ("address", "direct-add", "m->address = operand;", "m->address = operand ^ 1;", "registers"),
+        ("page", "add-byte", "(m->page << 8)", "(m->page << 7)", "registers"),
+        ("mask", "store-low", "15u << shift : 255", "255u : 255", "transactions"),
+        ("isolation", "store-byte", "if (local) m->ram", "if (true) m->ram", "storage"),
+        ("preserve", "store-high", "value & ~(15u << shift)", "0", "storage"),
+    ]
+    for name, family, old, new, fault in faults:
+        root = OUT / ("fault-" + name)
+        root.mkdir(exist_ok=True)
+        for src in [*CORE.glob("*.h"), CORE / "keyboard.c"]:
+            shutil.copyfile(src, root / src.name)
+        (root / "functional.c").write_text(replace_once((CORE / "functional.c").read_text(), old, new))
+        check("reject-memory-" + name, c_proof, memory.FAMILIES[family][0], family, root, fault)
+
+
 def negative(check):
     # Mutations live in isolated copies, including the header used by functional.c.
     faults = [
@@ -183,10 +242,10 @@ def digest(path):
 
 def write_report(report):
     (EVIDENCE / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    lines = ["# Iskra logic and branch equivalence", "", report["status"], "",
+    lines = ["# Iskra instruction equivalence", "", report["status"], "",
              report["domain"], "", f'Iskra `{report["iskra"]}`, core `{report["core"]}`, '
              f'Rattle `{rattle.PIN}`', "", f'Executable replay requested: {report["pilot"]}', "",
-             "| Check | Result | Seconds | Counterexample bytes |", "|---|---|---:|---|"]
+             "| Check | Result | Seconds | Counterexample |", "|---|---|---:|---|"]
     for row in report["checks"]:
         lines.append(f'| {row["name"]} | {row["status"]} | {row["seconds"]:.2f} | '
                      f'{row.get("counterexample", "")} |')
@@ -198,10 +257,15 @@ def write_report(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["reference", "c", "rtl", "negative", "report", "ci"])
+    parser.add_argument("task", choices=["reference", "c", "rtl", "negative", "report", "ci",
+                                         "arithmetic", "memory", "coverage"])
     parser.add_argument("--standalone", action="store_true", help="use AnTT and native vectors without Bazel")
     args = parser.parse_args()
     task = args.task
+    if task == "coverage":
+        from tools.equivalence_coverage import coverage
+        coverage()
+        return
     pilot = not args.standalone
     if task == "ci" and pilot:
         parser.error("CI must use --standalone")
@@ -209,13 +273,15 @@ def main():
     rtl = task not in ("reference", "c")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     for file in EVIDENCE.iterdir():
-        if file.is_file() and file.name.startswith(("report.", "c-", "rtl-", "reject-")):
+        if file.is_file() and file.name.startswith(("report.", "coverage.", "c-", "rtl-", "reject-")):
             file.unlink()
     report = dict(iskra=rattle.revision(Path.cwd()), core=rattle.revision(CORE),
                   rattle=rattle.PIN, task=task, pilot=pilot, checks=[], versions={}, hashes={},
-                  status="FAILED", domain="Valid two-byte fetch, six-bit page, byte PC and ACC, arbitrary W1/W2. "
+                  status="FAILED", domain="Valid one- or two-byte fetch, six-bit page, byte PC and ACC, arbitrary W1/W2. "
                   "Settled binary pins, literal Cn low, /232 sampling outside IV.t2 with overrides inactive. "
-                  "RTL covers datapath, capture and branch decisions only.")
+                  "C capacities 4/8/16/32/48/64 KiB. RTL covers datapath, ARITHMETIC_C4=1, capture, "
+                  "branch decisions, address ports and six-edge packed byte transactions. "
+                  "4 KiB local, EXPANSION=1 selection trial only.")
 
     def check(name, fn, *params):
         item = {"name": name, "status": "FAILED"}
@@ -231,6 +297,9 @@ def main():
             item["seconds"] = time.monotonic() - start
             print(f'{name}: {item["status"]} ({item["seconds"]:.2f}s)', flush=True)
             write_report(report)
+            if item["status"] == "FAILED" and report["hashes"]:
+                from tools.equivalence_coverage import coverage
+                coverage()
 
     def prepare(item):
         tools = [["cc", "--version"], ["iverilog", "-V"]]
@@ -244,7 +313,15 @@ def main():
         if c and report["versions"][CBMC].split()[0] != "6.6.0":
             raise ValueError("use CBMC 6.6.0")
         generate()
-        sources = [SPEC, BRIDGE, Path(__file__), Path("tools/equivalence_reference.py"), HARNESS, MITER,
+        memory.generate()
+        sources = [SPEC, BRIDGE, Path("tools/logic_manual.py"), Path("tools/isa_profile.py"),
+                   Path("formal/rattle/MODULE.bazel"), Path("formal/rattle/.bazelversion"),
+                   *Path("tools").glob("equivalence*.py"), Path("tools/rattle.py"),
+                   *Path("cosim").glob("equivalence*"), *Path("formal/rattle/src").glob("*.rt"),
+                   Path("formal/rattle/proofs/Lib.antt"), Path("formal/rattle/BUILD.bazel"),
+                   *(Path("rtl") / name for name in ("machine.sv", "memory.sv", "ram.sv")),
+                   OUT / "memory.txt", OUT / "memory_ref.h", OUT / "memory_ref.svh",
+                   Path("cosim/rattle.c"), Path("cosim/flag_timing.sv"),
                    OUT / "rows.txt", OUT / "reference.h", OUT / "reference.sv",
                    *(Path("rtl") / name for name in RTL), *CORE.glob("*.h"),
                    *(CORE / name for name in ("alu.c", "functional.c", "keyboard.c"))]
@@ -254,17 +331,24 @@ def main():
         if pilot:
             subprocess.run(["make", "rattle-prove"], check=True)
             report["hashes"]["pilot"] = digest(rattle.BINARY)
+        item["verified"] = pilot
         item["vectors"] = replay(pilot)
+        item["memory_vectors"] = memory.replay(pilot, CORE)
 
     check("reference", prepare)
     if rtl:
         check("four-state", lambda item: subprocess.run(["make", "flag-timing"], check=True))
     if task != "negative":
-        positive(check, c, rtl)
+        if task not in ("arithmetic", "memory"):
+            positive(check, c, rtl)
+        memory_checks(check, task, c, rtl)
     if task in ("negative", "report"):
         negative(check)
+        memory_negative(check)
     report["status"] = "PASSED"
     write_report(report)
+    from tools.equivalence_coverage import coverage
+    coverage()
 
 
 if __name__ == "__main__":

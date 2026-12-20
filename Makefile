@@ -677,9 +677,9 @@ trainer-diff trainer-report: circuit-library-tools
 trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
 	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")
 
-.PHONY: equivalence equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-report equivalence-ci
+.PHONY: equivalence equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-arithmetic equivalence-memory equivalence-coverage equivalence-report equivalence-ci
 equivalence: equivalence-report
-equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-report:
+equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-arithmetic equivalence-memory equivalence-coverage equivalence-report:
 	$(PYTHON) -m tools.equivalence $(@:equivalence-%=%)
 equivalence-ci:
 	$(PYTHON) -m tools.equivalence ci --standalone

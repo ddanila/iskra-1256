@@ -1,7 +1,7 @@
 # Does the emulator implement the verified instruction rules?
 
-Run `make equivalence` from the Iskra root. It builds the existing
-[seven-instruction pilot](../rattle/README.md) with its local compiler,
+Run `make equivalence` from the Iskra root. It builds the
+[Rattle model](../rattle/README.md) with the cached local compiler,
 checks the references against the pilot and the production emulator,
 runs both solvers and tests deliberately faulty implementations.
 
@@ -23,6 +23,9 @@ the extracted usr/bin on PATH. The solver needs Z3 on PATH as well.
 
 | Command | Checks |
 | --- | --- |
+| `make equivalence-arithmetic` | ADDI and K register steps, binary datapath and flag capture |
+| `make equivalence-memory` | Arithmetic and RAM families including K writeback, address and board checks |
+| `make equivalence-coverage` | Re-index current evidence without invoking a compiler or solver |
 | `make equivalence-reference` | AnTT, generated references, native and Rattle replay |
 | `make equivalence-c` | Reference checks and symbolic C execution |
 | `make equivalence-rtl` | Reference checks, four-state simulation and SAT |
@@ -30,14 +33,14 @@ the extracted usr/bin on PATH. The solver needs Z3 on PATH as well.
 | `make equivalence-report` | Same as `make equivalence` |
 | `make equivalence-ci` | Both positive solver suites with standalone AnTT and native replay |
 
-Run one target at a time. Each run replaces the previous evidence under
+Run one target at a time. Each proof run replaces the previous evidence under
 `build/equivalence/evidence/`. Read report.md for the outcome and
 report.json for revisions, hashes, tools, per-property timings and witnesses.
 The path-filtered workflow restores only prebuilt tools, verifies archive
 digests even on cache hits, and skips Bazel. Manual dispatch adds the
 negative controls. Ordinary trainer verification is independent.
 
-## Proof boundaries
+## Logic and branch proof boundaries
 
 [Bridge.antt](Bridge.antt) is checked together with the original pilot
 module. The expression evaluator uses natural arithmetic. The lemmas
@@ -80,7 +83,98 @@ ROM correctness or equivalence of compiled WebAssembly. Trust includes
 the AnTT checker and native arithmetic, export/renderer, test harnesses,
 solver front ends and solvers. There is no single kernel proof of that chain.
 
-## Inspect a disagreement
+## Arithmetic and memory
+
+The binary [specification](../rattle/specs/Lib.antt) covers $23–25, $3F
+and $40–FF. The K groups $58–5F and $68–6F take precedence over the
+subtraction fields. K uses a constant from one through four. The first
+group writes the result at the previous low address on page zero and
+clears ACC. The other group keeps the result in ACC.
+
+For addition, W1 and W2 are carries out of bits 3 and 7. Subtraction
+uses no-borrow flags, so equality sets both. The result uses
+`(256 + a - b) % 256` to avoid saturating natural subtraction. For
+example, $10 minus $01 gives $0F, clears W1 and sets W2.
+
+The checked Rattle function `memory_step` implements `memoryStep`.
+AnTT normalizes the underlying terms in `memoryRows`. The
+[renderer](../../tools/equivalence_memory.py) bounds unsigned 32-bit
+intermediates and emits C and SystemVerilog functions. Their composition
+and the driver are trusted glue checked by differential replay. The
+replay exhausts byte pairs for both arithmetic directions and exercises
+each encoding at representative addresses, including pointer aliases.
+
+The [C harness](../../cosim/equivalence_memory.c) executes one real
+production step on a readable ROM. A constant prefix and unconstrained
+low bits range over each aligned family. The sole input restriction
+selects 4, 8, 16, 32, 48 or 64 KiB. It leaves the original RAM symbolic.
+CBMC's built-in SAT solver checks the instruction and operand fetches,
+optional pointer read, target access, presence, value and mask in order.
+An arbitrary index checks the entire backing array, including uninstalled
+bytes. Nonlocal reads return zero and writes have no storage effect under
+this functional model. The selected RAM page is independent of the ROM PC.
+A separate end-of-step witness checks reachability in each family.
+
+The [RTL harness](../../cosim/equivalence_memory.sv) checks component
+properties under the following assumptions.
+
+* П3 uses settled complemented operands, the binary plus/minus selectors,
+  `ARITHMETIC_C4=1` and inactive asynchronous controls at flag capture.
+* П2 checks the address mux, register loads and output pins given selected
+  ports. Instruction sequencing and the decoder driving these ports remain
+  outside this proof.
+* A six-sample transaction starts idle, latches a request, services it
+  immediately or after one wait, holds the answer and drops the call.
+  The packed П1 view projects one arbitrary word and checks the physical
+  address permutation and each write enable independently. It preserves
+  the original data polarity and compares the full word before and after
+  service. The resolved selection equations come from `machine_core`.
+  The main proof uses 4 KiB. The separate expansion trial checks the
+  second board select and isolation of the base board. The wiring and
+  contents of additional boards remain outside the claim.
+
+### Read the coverage map
+
+Run `make isa-profile RESTORED=1` for the
+[firmware sessions](../../docs/isa-profile.md), then `make equivalence`.
+After refreshing a profile alone, run `make equivalence-coverage`.
+Open `build/equivalence/evidence/coverage.md` or read `coverage.json`
+for raw encodings, aliases, property names, hashes and per-layer totals.
+The index rejects changed proof inputs and ignores missing or stale
+firmware profiles. Zero counts indicate no retirements in the measured
+sessions. A missing profile leaves them unknown. CI leaves local Rattle
+verification unreported and needs no ROMs. RTL results remain partial
+even with all component properties passing.
+
+### Replay a memory case
+
+The optional final argument `memory-v1` selects 13-byte input records.
+Bytes are version 1, raw opcode, operand, low PC, ACC, W1, W2, RAM page,
+previous address low then high, original pointer byte, original target
+byte and installed KiB. Use the same byte for pointer and target when
+they alias. The reply contains low PC, ACC, W1, W2, RAM page, address
+low then high, mode, action, presence, mask and write data. Write data
+is meaningful for action 2 or mode 5. The original eight-byte protocol
+is unchanged.
+
+```sh
+formal/rattle/bazel-bin/iskra build/equivalence/memory-v1.bin 1 memory-v1 >build/equivalence/replay.bin
+cmp build/equivalence/replay.bin build/equivalence/memory-out.bin
+```
+
+### Further verification
+
+Extend the same evidence index in this order.
+
+1. Connect the existing decimal RTL checks to production C, including
+   alignment, rounding, carries and invalid digits.
+2. Check CALL and RET across bank changes, stack wrap and unwritten entries.
+3. Reconcile decoder aliases and unresolved bytes with the manual and
+   circuit trials before assigning semantics.
+4. Compose verified transitions for bounded firmware routines, starting
+   with the Д15 memory test and arithmetic diagnostics.
+
+## Inspect a logic or branch disagreement
 
 Each counterexample uses the pilot's hexadecimal input record in order
 of opcode, operand, page, low PC, ACC, W1, W2 and Cn. Unobserved inputs

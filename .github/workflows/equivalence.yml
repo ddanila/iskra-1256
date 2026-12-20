@@ -21,6 +21,11 @@ on:
       - 'rtl/flags.sv'
       - 'rtl/p6.sv'
       - 'rtl/timing.sv'
+      - 'rtl/machine.sv'
+      - 'rtl/memory.sv'
+      - 'rtl/ram.sv'
+      - 'tools/isa_profile.py'
+      - 'tools/logic_manual.py'
   pull_request:
     paths: *inputs
   workflow_dispatch:
@@ -88,3 +93,7 @@ jobs:
             iskra/build/equivalence/rows.txt
             iskra/build/equivalence/reference.*
             iskra/build/equivalence/sampled.sv
+            iskra/build/equivalence/memory_ref.*
+            iskra/build/equivalence/memory.txt
+            iskra/build/equivalence/word.sv
+            iskra/build/equivalence/board_selection.svh
