@@ -136,7 +136,7 @@ def capture(groups):
     return runs, trials
 
 
-def inspect(key, info):
+def inspect(key, info, *, memory_events=None):
     from .trainer_invocations import samples
     from .trainer_program_inspect import inspect_block
 
@@ -155,6 +155,8 @@ def inspect(key, info):
         and e["pc"] in ("3e9a", "3ead")
         and e["stack"][0] == "32d5"
     ]
+    if memory_events is not None:
+        run["memoryEvents"] = memory_events
     return inspect_block(block, {key: run})
 
 

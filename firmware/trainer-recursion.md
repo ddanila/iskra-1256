@@ -58,6 +58,9 @@ The modified block uses the unaltered ROM and 4 KiB RAM.
   The last observed pair is $099D and $09B9 in both runs. This boundary
   depends on the program, precision and available RAM.
 
+For the failing instruction and ordinary program controls, see the
+[procedure storage and collision tests](trainer-runtime.md).
+
 ## Reproduce
 
 Run `make trainer-recursion` for keyboard translation, the search and

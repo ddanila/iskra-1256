@@ -60,6 +60,9 @@ difference between RUN and D-RUN already appears in the quotient. Both
 paths discard a three. The products retain six or twelve nines.
 Division by zero reports 0115 and has no successful quotient.
 
+See [procedure storage](trainer-runtime.md) for forwarding, local lifetimes
+and the space needed by a call.
+
 ## Evidence and limits
 
 Run `make trainer-computation-verify` to replay the same keyboard and

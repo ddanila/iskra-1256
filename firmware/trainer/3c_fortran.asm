@@ -139,7 +139,7 @@ bind_formal_address:
     ADDI (5 << 4) | 2         ; 3C9E +С
     CALL advance_pointer_by_digit ; 3CA0 ПВ
     ADDI (7 << 4) | 5         ; 3CA2 +С
-    CALL store_pair_indirect  ; 3CA4 ПВ
+    CALL store_pair_indirect  ; 3CA4 ПВ · rt-forward links Y to X, then X leads to A.
     JMP route_operand_precedence ; 3CA6 БП
 
 fetch_pair_66_into_control_flags:

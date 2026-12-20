@@ -283,7 +283,7 @@ check_operand_space:
 bind_unassigned_slot:
     ADDI (3 << 4) | 4         ; 3318 +С
     CALL store_pair_indirect  ; 331A ПВ
-    CALL append_unassigned_value ; 331C ПВ
+    CALL append_unassigned_value ; 331C ПВ · rt-unset resets Y on each entry.
     RET                       ; 331E ВВ
 
 ; Contract · Compare numeric_mode with two before deciding whether to emit BF or enable evaluation.
@@ -2146,7 +2146,7 @@ restore_stacked_mode:
     CALL pop_stack_byte       ; 3A0A ПВ
     ST restored_selector      ; 3A0C ↑А
     ADDI $6C                  ; 3A0D +С
-    CALL pop_pair             ; 3A0F ПВ
+    CALL pop_pair             ; 3A0F ПВ · rt-values releases both copies. The links remain.
     CALL pop_stack_byte       ; 3A11 ПВ
     ST [expression_flag_a]    ; 3A13 ↑Я
     CALL restore_flags_and_pointer ; 3A15 ПВ
@@ -2371,7 +2371,7 @@ begin_divide_path:
 begin_copy_first_digit_group:
     CALL copy_first_digit_group ; 3AF7 ПВ
     ADD [expression_bit_four] ; 3AF9 +Я
-    CALL append_byte          ; 3AFB ПВ
+    CALL append_byte          ; 3AFB ПВ · rt-edited-178 writes $09AD before 0013.
     CALL push_current_byte    ; 3AFD ПВ
     RET                       ; 3AFF ВВ
 

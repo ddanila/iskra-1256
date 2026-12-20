@@ -343,6 +343,10 @@ def inspect_block(block, executions=None):
                     decision["skipped"] = (arms[not selected] or ["—"])[0]
             if "samples" in match:
                 calls.attach(report, width)
+                if match.get("memoryEvents"):
+                    from . import trainer_lifetimes
+
+                    trainer_lifetimes.attach(report, width)
             if report["arrays"]:
                 report["arrayEvents"] = list(arrays.transfers(report))
                 arrays.annotate(report)
@@ -407,6 +411,9 @@ def render(report):
     yield from explain(report)
     if "execution" in report:
         yield "Displayed " + report["execution"]["output"].strip()
+        if "memory" in report:
+            m = report["memory"]
+            yield f"Minimum observed gap {m['minimumGap']} bytes at step {m['peak']['step']}"
     if "relocatedInput" in report:
         yield "Relocated input"
         yield report["relocatedInput"]
