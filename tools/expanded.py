@@ -25,6 +25,39 @@ def check_role(roles, witnesses, pc, role):
         raise ValueError(f"missing trainer role {role} at {pc:04X}")
 
 
+def check_bounded_operands(rom, text, names, bounded):
+    """Check both instructions and the following boundary of each split."""
+    shared = {
+        0x2DA0: (
+            "2C 9C 8E",
+            "BNW1 find_return_boundary",
+            "ADD.L [A4]",
+            "ADD name_tag",
+            "add_digit_before_scope_test",
+        ),
+        0x3730: (
+            "23 6A 02 44",
+            "ADDI $6A",
+            "SUBK 3",
+            "CALL append_pair",
+            "use_pair_at_page_end",
+        ),
+    }
+    for operand, (pattern, parent, entry, following, name) in shared.items():
+        first = operand - 1
+        raw = bytes.fromhex(pattern)
+        if (
+            rom[first : first + len(raw)] != raw
+            or not text(first).startswith(parent + " ")
+            or not text(operand).startswith(entry + " ")
+            or not text(operand + 1).startswith(following + " ")
+            or names.get(operand) != name
+            or bounded.get(str(operand)) != 1
+        ):
+            raise ValueError(f"changed shared operand at {operand:04X}")
+    return set(shared)
+
+
 def verify(report, events, entries, baseline, rom, source):
     """Check promoted bytes against live profiles, never an old coverage export."""
     import hashlib
@@ -56,16 +89,9 @@ def verify(report, events, entries, baseline, rom, source):
             readers[event[2]].add(pc)
     starts = recovered_starts()
     bounded = bounded_starts("trainer")
-    # This profile witnesses the original ADDI. The separate circuit
-    # recordings also enter its immediate through the class A directory.
-    # Check every byte and both source statements before accepting a split.
-    if (rom[0x372F:0x3733] != bytes.fromhex("23 6A 02 44")
-            or not text(0x372F).startswith("ADDI $6A ")
-            or not text(0x3730).startswith("SUBK 3 ")
-            or names.get(0x3730) != "use_pair_at_page_end"
-            or bounded.get(str(0x3730)) != 1
-            or not text(0x3731).startswith("CALL append_pair ")):
-        raise ValueError("changed shared ADDI operand at 3730")
+    # These sessions take the ordinary path. The additional boundaries
+    # are checked in the bounded circuit replays, separately from "all".
+    shared = check_bounded_operands(rom, text, names, bounded)
     for pc, width in starts.items():
         check_role(roles, owners, pc, 1)
         if isa()[rom[pc]]["size"] != width:
@@ -81,7 +107,7 @@ def verify(report, events, entries, baseline, rom, source):
                         or not text(operand).startswith("ORI $57 ")
                         or source["loc"][operand] != source["loc"][operand + 1]):
                     raise ValueError("changed shared jump operand at 0950")
-            elif pc != 0x372F and source["loc"][pc] != source["loc"][operand]:
+            elif operand not in shared and source["loc"][pc] != source["loc"][operand]:
                 raise ValueError(f"split instruction at {pc:04X}")
         if rom[pc] < 32:
             # CALL13 has an implicit bank. Verify the symbolic destination too.
