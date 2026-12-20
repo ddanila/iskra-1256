@@ -214,7 +214,7 @@ In both cases $094C changes $EE to $E0. What makes the later push
 at $351A different? The last statement has left a flag behind even
 before it executes. $1E5E reads $82 from $1EC0 for the assignment,
 or $02 from $1ED9 for output. Both index $38 by two.
-[The store at $251C](trainer/23_workspace.asm#L572) places their high
+[The store at $251C](trainer/23_workspace.asm#L576) places their high
 digit at $3A. Follow [the assignment tag](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1E5E&recording=operand-one&step=160675#machine-code)
 through [the push to $0FF7](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=operand-one&step=194843#machine-code)
 and [the pop at $3A37](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3A37&recording=operand-one&step=196899#machine-code).

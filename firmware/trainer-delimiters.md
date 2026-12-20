@@ -9,7 +9,7 @@ boundary](trainer-units.md) for a second example.
 
 ## What changes in the heading
 
-[VALUE](trainer/28_execution.asm#L2580) tests control bit seven.
+[VALUE](trainer/28_execution.asm#L2598) tests control bit seven.
 A new formal has it set. $31C8 clears it and $31E6 writes the
 control back through pointer four. The [second X](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=31C6&recording=clash-double-value&step=48079#machine-code)
 in `VALUE X,X` therefore finds that bit clear. $31C6 branches
@@ -17,7 +17,7 @@ to $3132 and the accumulated bias of two plus $2A produces 0054.
 The procedure’s own name also fails this test. An outer variable
 instead reaches $3049, giving 0051.
 
-[Specifying the type](trainer/28_execution.asm#L2592) uses a different
+[Specifying the type](trainer/28_execution.asm#L2610) uses a different
 test. Increment $4E **before** checking the class. Add one to the
 untouched class $0F. The low digit carries and $31D3 falls through.
 The new tag at pointer six combines the high digit with the type.
@@ -146,7 +146,7 @@ what remained of the report.
 
 Statement numbers share a name table. The first use of a number
 already constrains a later one, even if no statement has yet
-defined it. The [diagnostic entries](trainer/28_execution.asm#L2377)
+defined it. The [diagnostic entries](trainer/28_execution.asm#L2395)
 add different biases before the common $2A base. The examples below
 stop as soon as the editor has enough input to reject the second use.
 

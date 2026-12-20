@@ -142,7 +142,7 @@ fetch_low_nibble:
     ADDI $50                  ; 348F +С
     ST [$0E]                  ; 3491 ↑Я
     BANK                      ; 3493 УСП
-    CALL begin_extract_sign   ; 3494 ПВ
+    CALL compare_first_greater ; 3494 ПВ
     XORI $01                  ; 3496 ДС
     BNW1 signal_tab_overflow  ; 3498 УП0
     ADDK 2                    ; 349A +К

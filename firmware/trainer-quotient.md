@@ -93,7 +93,7 @@ been saved separately. A carry from incrementing the destination after
 the header would enter $10CB. Here the offset starts at $A0.
 
 On the trainer B1 also determines the last destination of the
-[backwards copy](trainer/01_runtime.asm#L946). $025B clears ACC and
+[backwards copy](trainer/01_runtime.asm#L992). $025B clears ACC and
 $025C calls $00CE to set A0 to $0F. The copy stops on the first
 equality modulo eight with B1. That leaves A0 at `8 + (B1 & 7)`
 for **every** byte in B1. For RUN this is $0B and for D-RUN $08.
@@ -122,14 +122,14 @@ uses `А17INT⇒А18` to take the integer part of a variable. In
 123.45. **split-minus** changes its sign with ЗН. П7 prints 123 and
 −123. For −0.9 it prints zero.
 
-The [INT caller](p7/14_interpreter.asm#L451) enters at $1055, fills
+The [INT caller](p7/14_interpreter.asm#L462) enters at $1055, fills
 the second group with one and adds two to A3. A3 changes from $14 to
 $16. At $109F the subtraction of six borrowed. $10A1 sets the destination
 offset to zero. The quotient header is saved in $5A while A2 serves
 as a page. All eight pairs overwrite the first group. $10AB puts the
 header in B2 and the routine returns directly.
 
-In П10 the [second dispatch](trainer/01_runtime.asm#L640) selects
+In П10 the [second dispatch](trainer/01_runtime.asm#L686) selects
 $0686 without the INT setup. At [the mode test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=06C9&recording=split-high-a&step=123781#machine-code)
 the low digit of A3 is zero. $06CB…$06D1 would copy the quotient back
 on the same page. This reading comes from the instructions and the
@@ -164,7 +164,7 @@ the result. Start with [the first lookup](trainer/00_decimal.asm#L153).
   [other dispatch](trainer/00_decimal.asm#L157) reads $00A8 and enters
   $0280. By the time the mode becomes two the operation has changed
   to seven or ten.
-* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L843)
+* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L889)
   changes four to six. It leaves mode zero alone.
 
 [The caller analysis](../tools/decision-proofs.mjs) works backwards from

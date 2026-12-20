@@ -38,9 +38,9 @@ high first, starting at $66 plus twice its number.
    block nine has just advanced to $00A9. In the inner block it is
    $00B8. $2C10 appends this very address at that position. The
    reader can check both writes at $223F.
-2. [Declare T](trainer/28_execution.asm#L2101). $3004 and $3006 each
+2. [Declare T](trainer/28_execution.asm#L2119). $3004 and $3006 each
    add $40 to ACC. $3008 adds the old control and $300A stores the
-   result. At [$30A0](trainer/28_execution.asm#L2244)
+   result. At [$30A0](trainer/28_execution.asm#L2262)
    the new name uses class $0F, so the tag is $8F. Write $8F and
    $80 at $00E2 and $00E3. ACC returns zero. Slot $3010 selects
    [$2C14](trainer/28_execution.asm#L1063) to append the current
@@ -49,7 +49,7 @@ high first, starting at $66 plus twice its number.
 3. `VALUE T` clears the top control bit. `REAL T` installs class
    two and control $10 through $31DE and $31E6. The record becomes
    `82 10 00 B8`. Its last two bytes have not changed. Closing the
-   scope [restores thirteen](trainer/28_execution.asm#L1586) from
+   scope [restores thirteen](trainer/28_execution.asm#L1604) from
    pointer four. The copy in the record survives.
 4. [Enter the block](trainer/32_expressions.asm#L1188). $3694 appends
    the stack address at pointer three. $3698 replaces the word that
@@ -72,7 +72,7 @@ high first, starting at $66 plus twice its number.
 
 Change only the last argument to `(F)` in **formal-evaluate**.
 F now runs at $00CA, writes three and returns. Its evaluated value
-occupies $0126. At [the binding](trainer/3c_fortran.asm#L132)
+occupies $0126. At [the binding](trainer/3c_fortran.asm#L134)
 pointer seven takes $0126 and five takes $00E2 from the stack.
 $3CA0 adds two to five. $3CA4 writes `01 26` at $00E4 through
 selector $75. The same load in P now reads $30 as the first pair.
@@ -163,7 +163,7 @@ another 0104 and requires another DISPLAY.
 The first 0104 happens inside P. Reading T [unpacks its control
 byte](trainer/28_execution.asm#L1313), leaving $10 in $3D. At $3F99
 the INTEGER destination sees the bit and $3F9B clears it before
-calling П10. [The digit count](trainer/06_arithmetic.asm#L1038) at
+calling П10. [The digit count](trainer/06_arithmetic.asm#L1043) at
 $0925 changes from $60 to $5F. Its **low nibble** borrows. $0926
 therefore falls through to $0928 and the diagnostic. $08EE returns,
 the header $03 reaches P’s result, and $3A21 reads it back.
@@ -205,9 +205,9 @@ orders give 1100. **recover-difference** gives 900.
 Use `COMMON X(2)=2*3.` followed by `A=X(2)`. There are three
 separate decisions to inspect.
 
-* [Reserve the slots](trainer/3d_translator.asm#L746). $3FC5 copies
+* [Reserve the slots](trainer/3d_translator.asm#L803). $3FC5 copies
   pointer fourteen to three. While three is below nine, $3300 sets
-  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L495)
+  the leading pair to $FF. [The copy](trainer/3d_translator.asm#L537)
   includes the header in B2. RUN appends four bytes and then skips
   three more. D-RUN appends seven. Both reach the next numeric slot
   seven bytes later.
@@ -234,7 +234,7 @@ $0113. Compare the same program in RUN and D-RUN.
 
 | Event | RUN | D-RUN |
 |---|---|---|
-| $2E40 last [name tag](trainer/28_execution.asm#L1611) copied into B2 | $21 | $21 |
+| $2E40 last [name tag](trainer/28_execution.asm#L1629) copied into B2 | $21 | $21 |
 | Reserve X(2) | $FF at $0113, $21 at $0116 | $FF at $0113, $21 at $0119 |
 | First initializer | $010C–010F | $010C–0112 |
 | Second initializer | $0110–0113 | $0113–0119 |

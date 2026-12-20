@@ -6,6 +6,7 @@ import {
 import { checkLink, checkLinkTables } from "./link-algorithms.mjs";
 import { checkPosition, checkPositionTables, positionAlgorithms } from "./position-algorithms.mjs";
 import { checkSelection, selectionAlgorithms } from "./selection-algorithms.mjs";
+import { checkReturn, returnAlgorithms } from "./return-algorithms.mjs";
 import { checkFraction, fractionAlgorithms } from "./fraction-algorithms.mjs";
 import { checkBootScan, checkOperandTables } from "./operand-algorithms.mjs";
 import { checkDebugTables } from "./debug-algorithms.mjs";
@@ -14,7 +15,7 @@ import { checkCallTables } from "./call-algorithms.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { decode, describe, expandRows, hex, replay, segment } from "./reader.mjs";
+import { decode, describe, expandRows, hex, next, replay, segment } from "./reader.mjs";
 import { checkBlockTables } from "./block-algorithms.mjs";
 import { checkWaitTables } from "./wait-algorithms.mjs";
 import { routes, checkAlgorithms, checkTailProducts } from "./reader-paths.mjs";
@@ -89,6 +90,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     prefixes = {},
     prefixCounts = {},
     prefixCalls = {},
+    prefixOutcomes = {},
     traceSizes = new Map(audit.discoveries.map((r) => [r.id, r.ramKiB])),
     seen = new Set();
   let total = 0,
@@ -170,7 +172,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
         steps,
         code,
         rom,
-        (i, ram, d) => {
+        (i, ram, d, writer) => {
           const row = steps[i];
           verifyCondition?.(row, ram, d);
           if (prediction && i === step - 1 - prediction[1]) {
@@ -184,11 +186,25 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
             if (!uses.some((v) => v[0] === path && v[2] === role))
               uses.push([path, i + 1, role]);
           }
-          if (!audit.hits[d.pc]) evidence(d.pc, "instruction");
-          if (d.op === "call" && !audit.hits[d.pc]) {
-            if (!(audit.roles[d.pc + 1] & 2)) evidence(d.pc + 1, "operand");
-            const targets = (prefixCalls[d.pc] ??= []);
-            if (!targets.includes(row[1])) targets.push(row[1]);
+          if (!audit.hits[d.pc]) {
+            evidence(d.pc, "instruction");
+            const operand = next(d.pc, 1);
+            if (d.fall !== operand && !(audit.roles[operand] & 2))
+              evidence(operand, "operand");
+            if (d.op === "call") {
+              const targets = (prefixCalls[d.pc] ??= []);
+              if (!targets.includes(row[1])) targets.push(row[1]);
+            }
+          }
+          // A branch can retire in completed sessions yet take its other
+          // exit only in a loop. Keep the actual writer and first step for
+          // each recording without modifying either audit edge or count.
+          if (["W1", "!W1", "W2"].includes(d.op) && !audit.edges[d.pc]?.includes(row[1])) {
+            const bit = (row[3] >> (d.op === "W2" ? 9 : 8)) & 1;
+            const witnesses = (prefixOutcomes[d.pc] ??= []);
+            if (!witnesses.some(([p, , w, b]) => p === path && w === writer && b === bit))
+              witnesses.push([path, i + 1, writer, bit]);
+            evidence(d.pc, "outcome");
           }
           if (positionAlgorithms[d.pc] && (d.pc !== 0x3501 || i + 2 < steps.length)
               && (d.pc !== 0x394d || i + 1 < steps.length))
@@ -196,6 +212,13 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
               requireThat(ok, "Bounded prediction at " + hex(d.pc) + " in " + session + " #" + (i + 1));
               prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
             });
+          // The last retirement starts another copy. It has no recorded
+          // return, so only verify its single-instruction effects.
+          if (session.startsWith("route-") && returnAlgorithms[d.pc] && i + 1 < end)
+            checkReturn(steps, i, ram, (ok) => {
+              requireThat(ok, "Bounded RETURN at " + hex(d.pc) + " in " + session + " #" + (i + 1));
+              prefixCounts[d.pc] = (prefixCounts[d.pc] || 0) + 1;
+            }, 4096);
           // All 256 decrements finish before the loop at $3202.
           if (session === "switchprev-zero" && selectionAlgorithms[d.pc])
             checkSelection(steps, i, ram, (ok) => {
@@ -317,7 +340,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     .map(address => parseInt(address, 16));
   requireThat(bounded.length === expected.length && expected.every(pc => bounded.includes(pc)),
     "Unreviewed or missing bounded instructions " + bounded.map(pc => hex(pc)).join(", "));
-  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps, prefixCounts, prefixCalls };
+  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps, prefixCounts, prefixCalls, prefixOutcomes };
 }
 
 // These observations come from the original catalog. The expanded audit

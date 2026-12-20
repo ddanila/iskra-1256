@@ -1,6 +1,10 @@
 // Inputs are the pre-instruction state from the independent reader replay.
 // The directed 00AF / 07AA experiment in cosim never enters these counts.
 export const trainerAlgorithms = {
+  0x235c:
+    "for pointer in [14, 9] reset to $00A8\ninterpreter_state ← 1, key_state ← 0\nfor pointer in [15, 2] reset to $00A8\ndispatch to $0F8E",
+  0x3f00:
+    "source ← A1:A2\ndestination ← B0 if B4 = 6, B0 − 3 if B4 = 12\nrepeat\n  decrement source, borrowing from its page at $00\n  B0 ← RAM[source], PAGE ← 0\n  RAM[destination] ← B0\n  increment destination and subtract two from B4\nuntil B4 = 0\nthree ← source",
   0xf:
     "S ← snapshot of pairs $08…$0F, followed by zero\nfor i = 0…7\n  write S[i].high to the low digit at A2\n  advance A0, testing W1 for $0F → $10\n  copy S[i+1] to A1 and its low digit to the high digit at A2\n  if last return, else advance A1 and A2\nmultiply uses A1 = $08, divide uses A2 = $08",
   0x6ef:
@@ -82,6 +86,38 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
     return row.at(-5) === 1 && row.at(-4) === addr && row.at(-1) === value;
   }
   switch (pc) {
+    case 0x235c: {
+      check(!acc && !page);
+      for (const [n, cell] of [[5, 130], [16, 120], [31, 132], [42, 106]])
+        check(stored(n, cell, 0) && stored(n + 4, cell + 1, 168));
+      check(stored(23, 49, 1) && stored(24, 97, 0) && dest(49) === 0x0f8e);
+      break;
+    }
+    case 0x3f00: {
+      const digits = ram[36], count = digits / 2;
+      let source = pair(25), destination = (ram[32] - (digits === 6 ? 0 : 3)) & 255;
+      check(!acc && !page && (digits === 6 || digits === 12) &&
+        dest(2) === (digits === 6 ? 0x3f06 : 0x3f05));
+      let n = digits === 6 ? 5 : 6;
+      for (let j = 0; j < count; ++j) {
+        const borrow = !(source & 255);
+        source = (source - 1) & 65535;
+        check(stored(n + 1, 26, source & 255) && dest(n + 2) === (borrow ? 0x3f0c : 0x3f0e));
+        if (borrow) {
+          check(stored(n + 4, 25, source >> 8));
+          n += 2;
+        }
+        check(at(n + 5).at(-4) === source &&
+          stored(n + 6, 32, ram[source]) && stored(n + 9, destination, ram[source]) &&
+          stored(n + 13, 36, digits - 2 * (j + 1)) &&
+          dest(n + 16) === (j + 1 === count ? 0x3f1d : 0x3f08));
+        n += 17;
+        destination = (destination + 1) & 255;
+      }
+      check(stored(n + 1, 108, source >> 8) &&
+        stored(n + 3, 109, source & 255) && at(n + 4)[2] === 2);
+      break;
+    }
     case 0xf: {
       // One iteration per visit, including the shared entry on the
       // second instruction group. One output aliases the source.

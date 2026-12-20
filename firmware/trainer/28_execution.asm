@@ -759,7 +759,7 @@ check_saved_formal:
     BW2 .check_execution_mode ; 2AC3 УП2
 ; An unnamed argument with B6 zero reports 0073. With B6 nonzero,
 ; class two can proceed to the Boolean test. Other classes report
-; the same diagnostic. Compare argument-element and array-constant.
+; the same diagnostic. In unit-pair X has class $F, in unit-pair-zero it has two.
     SUB B6                    ; 2AC5 −В
     BW2 .report_mode_error    ; 2AC6 УП2
     ADD B7                    ; 2AC8 +В
@@ -1340,7 +1340,7 @@ dispatch_record_operation:
     .byte lo(push_pair_with_79) ; 2D0B dispatch offset
     .byte lo(restore_pointer_and_write) ; 2D0C dispatch offset
     .byte lo(copy_pointer_with_9a) ; 2D0D dispatch offset
-    .byte lo(prepare_backward_scan) ; 2D0E dispatch offset from $2D02
+    .byte lo(translate_fortran_return) ; 2D0E dispatch offset from $2D02
     .byte lo(check_execution_tag) ; 2D0F dispatch offset from $2D02
     .byte lo(save_declaration_scope) ; 2D10 dispatch offset from $2D02
     .byte lo(check_expression_class) ; 2D11 dispatch offset
@@ -1477,27 +1477,42 @@ copy_pointer_with_9a:
     CALL decrement_pointer    ; 2D90 ПВ
     JMP route_operand_stack_read ; 2D92 БП
 
-; Observed from $2D02. See f-diagnostic-3.
-prepare_backward_scan:
+; Entry · Action ten at $2D02 translates FORTRAN RETURN before RUN.
+;   Append $8A through nine, save thirteen in six and start the name
+;   scan at three. A unit boundary completes the address through $2270.
+;   An open DO instead repeats the copy at $2DAA. See trainer-return.md.
+translate_fortran_return:
     CALL append_forward_address_tag ; 2D94 ПВ
-    ADDI $D6                  ; 2D96 +С
+    ADDI (13 << 4) | 6        ; 2D96 +С
     CALL copy_pointer         ; 2D98 ПВ
     CALL copy_pointer_three_to_eight ; 2D9A ПВ
 
-retreat_until_match:
+; Entry · Retreat eight by one three-byte record. Skip $80 records
+;   and names with a nonzero length. Pointer four holds the address
+;   in the record. Test the first zero-length tag without skipping $40.
+find_return_boundary:
     CALL previous_name_record ; 2D9C ПВ
-    SUB A3                    ; 2D9E −А
-    BNW1 retreat_until_match  ; 2D9F УП0
-    ADD BE                    ; 2DA1 +В
-    ANDI $40                  ; 2DA2 ∧
-    BNW1 unobserved_scan_exit ; 2DA4 УП0
+    SUB spelling_length       ; 2D9E −А
+    BNW1 find_return_boundary ; 2D9F УП0 · $9C is also the instruction below
+; Entry · $2DAE re-enters at the operand of the preceding branch.
+;   With ACC zero add the low digit of RAM[PAGE:A4]. At most fifteen
+;   plus a zero-length tag cannot carry into its high digit.
+.overlap $2DA0
+    ADD.L [A4]                ; 2DA0 +М(А) · add_digit_before_scope_test
+    ADD name_tag              ; 2DA1 +В
+    ANDI open_do_tag          ; 2DA2 ∧
+    BNW1 recopy_open_do_address ; 2DA4 УП0 · $40 loops, $00 appends the unit address
     CALL append_reference_address ; 2DA6 ПВ
     JMP advance_after_record_action ; 2DA8 БП
 
-; Branch destination only. No observed entry.
-unobserved_scan_exit:
-    .byte $23, $46            ; 2DAA unclassified
-    .byte $00, $A2, $2F, $A0, $38 ; 2DAC unclassified
+; Entry · Copy four to six. Neither name_tag nor the scan pointer
+;   changes. The jump enters $2DA0, so no further tag is fetched.
+;   In route-main-early the $40 test repeats every 28 instructions.
+recopy_open_do_address:
+    ADDI (4 << 4) | 6         ; 2DAA +С
+    CALL copy_pointer         ; 2DAC ПВ
+    JMP add_digit_before_scope_test ; 2DAE БП
+    .byte $38                 ; 2DB0 unclassified
 
 ; Contract · Emit the space in ACC, then zero $7E:$7F on the observed path. This makes the literal the only item. Return to $3D8A.
 space_before_literal:
@@ -1562,13 +1577,16 @@ terminate_immediate_output:
     ADDI $24                  ; 2DF2 +С
     JMP append_translation_tail ; 2DF4 БП
 
-; Contract · Append the current byte before the next field.
+; Contract · Append the grammar argument and the two bytes of pointer
+;   thirteen to the name records through pointer three. For DO this
+;   makes a $40 tag and the saved unit address. Later names follow
+;   this marker until its numbered statement closes the loop.
 append_argument_and_address:
     ADD [current_byte]        ; 2DF6 +Я
 
 append_tagged_pair:
     CALL append_byte          ; 2DF8 ПВ
-    ADDI $80                  ; 2DFA +С
+    ADDI pointer_13_high      ; 2DFA +С
     CALL append_pair          ; 2DFC ПВ
     JMP advance_after_record_action ; 2DFE БП
 
@@ -2449,7 +2467,7 @@ reject_duplicate_name:
 ; Entry · Action six binds the heading after the unit separator.
 ;   B8 nonzero identifies a forward use. Otherwise bit six must mark an
 ;   external entry. Skip its two-byte link before binding at $3150.
-;   Compare bridge-fa-value with bridge-fa-explicit and bridge-af-real.
+;   In unit-repeat the first binding clears this bit. The next reports 0052.
 bind_unit_heading:
     ADD unresolved_tag        ; 3146 +В
     SUBK 1                    ; 3147 −К

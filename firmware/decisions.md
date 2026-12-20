@@ -134,7 +134,7 @@ a different store or a new outcome can invalidate the reasoning.
 
 Start at [the CALL at $025E](trainer/01_runtime.asm#L194).
 The store at $025B leaves ACC zero. The code at $00CE sets A0 to
-7 + 1 + 7 = 15. [The copy](trainer/01_runtime.asm#L951) steps A1 back
+7 + 1 + 7 = 15. [The copy](trainer/01_runtime.asm#L997) steps A1 back
 after each byte. It decrements A0 only if the low three bits of
 `B1 − A0` differ from zero. The first match must be one of
 15, 14, …, 8. Equivalently, A0 is `8 | (B1 & 7)` on exit.
@@ -145,11 +145,11 @@ give the copy a fall-through witness.
 
 ### Check the most recent writer
 
-* [$08D2](trainer/06_arithmetic.asm#L939) tests the subtraction of one
+* [$08D2](trainer/06_arithmetic.asm#L944) tests the subtraction of one
   from A3.low. $08BF has already diverted zero. On the route through
   $08C5 the digit survives unchanged. Every value from one to fifteen
   therefore sets W2.
-* [$2560](trainer/23_workspace.asm#L653) tests a carry from $255D.
+* [$2560](trainer/23_workspace.asm#L657) tests a carry from $255D.
   The store to $43 leaves the flag intact. With a digit in BF, the
   [decimal count](trainer-declarations.md) cannot exceed 219. Adding
   $EA to the previous prefix already excluded 22 and above.

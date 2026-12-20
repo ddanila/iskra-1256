@@ -15,6 +15,7 @@
 .equ use_b4_as_spelling_page, $2101
 .equ decode_dimension, $2312
 .equ bias_last_pointer_read, $2382
+.equ add_digit_before_scope_test, $2DA0
 .equ reload_zero_page, $3501
 .equ use_pair_at_page_end, $3730
 .equ call_through_jump_operand, $38B4
@@ -248,6 +249,7 @@
 .reg crossed_loops, BC
 .reg boundary_flag, BD
 .reg name_tag, BE
+.equ open_do_tag, $40
 .equ candidate_length, $43
 .equ saved_tag_bit_four, $3E
 .equ external_class, 9

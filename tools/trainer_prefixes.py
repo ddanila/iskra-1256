@@ -159,8 +159,10 @@ def examples():
     yield from trainer_position_paths.examples()
     yield from trainer_fraction.examples()
 
+    from .trainer_returns import open_loops
     from .trainer_selections import zero_index
     yield zero_index()
+    yield from open_loops()
 
 
 def class_one_case():
@@ -318,6 +320,10 @@ def record(prefix):
 
 
 def guide(prefix, rows, mark):
+    if prefix.case.name.startswith("route-"):
+        from .trainer_returns import guide_return
+
+        return guide_return(prefix.case.name, rows, mark, prefix)
     if prefix.case.name == "switchprev-zero":
         from .trainer_selections import guide_switch
         return guide_switch(prefix.case.name, rows, mark)
@@ -458,6 +464,11 @@ def pack_prefix(prefix):
         "keys": case.keys,
         "output": transcript.split("!0003 RUN\r\n", 1)[-1].strip("\r\n").split("\r\n"),
     }
+    if not case.source:
+        # RETURN can start a loop during entry. Every supplied contact
+        # has already been consumed. No end marker or RUN was sent.
+        meta["example"].update(source=case.keys, partial=True)
+        del meta["example"]["keys"]
     return meta
 
 

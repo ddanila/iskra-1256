@@ -149,14 +149,14 @@ dispatch_arithmetic_digit:
     ADD.L A5                  ; 0231 +МА
     DISPATCH $03              ; 0232 ПК
     .byte lo(combine_signs)   ; 0234 dispatch offset
-    .byte lo(compare_b3_with_80) ; 0235 dispatch offset
+    .byte lo(negate_second_before_sum) ; 0235 dispatch offset
     .byte lo(multiply_decimal_operands) ; 0236 dispatch offset
     .byte lo(exchange_and_multiply) ; 0237 dispatch offset
     .byte lo(divide_decimal_operands) ; 0238 dispatch offset
     .byte lo(combine_sign_and_exponent) ; 0239 dispatch offset
     .byte lo(route_integer_quotient) ; 023A dispatch offset
-    .byte lo(extract_and_check_sign) ; 023B dispatch offset
-    .byte lo(initialize_decimal_pair) ; 023C dispatch offset
+    .byte lo(compare_first_greater) ; 023B dispatch offset
+    .byte lo(compare_packed_equality) ; 023C dispatch offset
     .byte lo(dispatch_aligned_digits) ; 023D dispatch offset
     .byte lo(route_decimal_result) ; 023E dispatch offset from $0232
     .byte $E0, $E0            ; 023F unclassified
@@ -439,85 +439,131 @@ divide_decimal_operands:
     .byte lo(dispatch_divisor_check) ; 033B dispatch offset
 
 ; Dispatch $0854 index $05
-prepare_sign_and_digit_index:
+; Contract · ACC and page zero. Exchange B2 with B3 and the two eight-byte groups
+;   before $033E. This selects the opposite strict inequality. At $3DFC the
+;   trainer uses it for > because the right operand is already in group zero.
+;   Compare П7 $1163.
+compare_second_greater:
     CALL exchange_decimal_operands ; 033C ПВ
 
-extract_and_check_sign:
+; Contract · ACC and page zero. Test whether (B2, $00…07) exceeds (B3, $08…0F).
+;   Extract the two signs into A0 and B4. Extend both seven-bit scales in place.
+;   Reverse the groups for two negatives. Clobber A0…A2 and the compared fields.
+;   Set B4 to zero on success or one otherwise and use A3.low at $07D8. With mode
+;   four, RET to $3FE7 restores П9. See trainer-order.md and П7 $1165.
+compare_first_greater:
     CALL extract_sign         ; 033E ПВ
-    ADD A0                    ; 0340 +А
-    ADD B4                    ; 0341 +В
+.scope
+.reg second_sign, A0
+.reg first_sign, B4
+    ADD second_sign           ; 0340 +А
+    ADD first_sign            ; 0341 +В
     SUBK 1                    ; 0342 −К
-    BW2 .check_sign           ; 0343 УП2
-    ADD B4                    ; 0345 +В
+    BW2 .test_order_bit       ; 0343 УП2
+    ADD first_sign            ; 0345 +В
     ANDI high_nibble_mask     ; 0346 ∧
+.endscope
     BW1 .compare_exponents    ; 0348 УП1
     CALL exchange_decimal_operands ; 034A ПВ
 
+; Equal signs add to zero modulo 256. Two negative signs
+; require the exchange above so that the smaller magnitude wins.
 .compare_exponents:
-    ADD B2                    ; 034C +В
-    SUB B3                    ; 034D −В
-    ST B4                     ; 034E ↑В
-    SUB B4                    ; 034F −В
-    BW2 .begin_digit_clear    ; 0350 УП2
+.scope
+.reg first_scale, B2
+.reg second_scale, B3
+.reg scale_difference, B4
+    ADD first_scale           ; 034C +В
+    SUB second_scale          ; 034D −В
+    ST scale_difference       ; 034E ↑В
+    SUB scale_difference      ; 034F −В
+.endscope
+    BW2 .compare_significands ; 0350 УП2
 
-.check_sign:
+; If signs differ B4 still holds the first sign. Otherwise
+; it holds a nonzero scale difference. Doubling copies its
+; sign to W2. A set bit means the first field loses.
+.test_order_bit:
     ADD B4                    ; 0352 +В
     ADD B4                    ; 0353 +В
-    BW2 route_digit_setup     ; 0354 УП2
-    JMP route_digit_mode_save ; 0356 БП
+    BW2 comparison_failed     ; 0354 УП2
+    JMP comparison_succeeded ; 0356 БП
 
-.begin_digit_clear:
+.compare_significands:
     CALL select_first_digit_group ; 0358 ПВ
     ORI $0F                   ; 035A ∨
-    ST A1                     ; 035C ↑А
+.scope
+.reg first_pair, A0
+.reg second_pair, A1
+    ST second_pair            ; 035C ↑А
 
+; Starting at zero, subtract y and one, then add x. There is
+; a carry precisely for x > y. The branch clears ACC, so the
+; reverse test is independent. A tie advances towards pair zero.
 .compare_pair:
-    SUB [A1]                  ; 035D −(А)
+    SUB [second_pair]         ; 035D −(А)
     SUBK 1                    ; 035E −К
-    ADD [A0]                  ; 035F +(А)
-    BW2 route_digit_mode_save ; 0360 УП2
-    SUB [A0]                  ; 0362 −(А)
+    ADD [first_pair]          ; 035F +(А)
+    BW2 comparison_succeeded ; 0360 УП2
+    SUB [first_pair]          ; 0362 −(А)
     SUBK 1                    ; 0363 −К
-    ADD [A1]                  ; 0364 +(А)
-    BW2 route_digit_setup     ; 0365 УП2
-    ADD A1                    ; 0367 +А
+    ADD [second_pair]         ; 0364 +(А)
+    BW2 comparison_failed     ; 0365 УП2
+    ADD second_pair           ; 0367 +А
     SUBK.ST 1                 ; 0368 −К↑
-    ADD A0                    ; 0369 +А
+    ADD first_pair            ; 0369 +А
     SUBK.ST 1                 ; 036A −К↑
     BW1 .compare_pair         ; 036B УП1
+.endscope
 
-route_digit_setup:
+; Entry · A failed strict comparison or unequal fields set B4 to one via $0889.
+comparison_failed:
     DISPATCH $08              ; 036D ПК
     .byte lo(select_first_fill_mode) ; 036F dispatch offset
 
 ; Dispatch $0232 index $08
-initialize_decimal_pair:
-    ST A0                     ; 0370 ↑А
+; Contract · ACC and page zero. Replace pair zero with B2 and pair eight with B3.
+;   Compare headers first and pairs one to seven in ascending order. The first
+;   nonzero difference yields B4 = 1. Equality gives B4 = 0. A0 and A1 advance
+;   until a mismatch or low carry in A1. Resume by A3.low at $07D8. Compare П7
+;   $1196.
+compare_packed_equality:
+.scope
+.reg first_pair, A0
+.reg second_pair, A1
+.reg first_header, B2
+.reg second_header, B3
+    ST first_pair             ; 0370 ↑А
     ORI $08                   ; 0371 ∨
-    ST A1                     ; 0373 ↑А
-    ADD B2                    ; 0374 +В
-    ST [A0]                   ; 0375 ↑(А)
-    ADD B3                    ; 0376 +В
-    ST [A1]                   ; 0377 ↑(А)
+    ST second_pair            ; 0373 ↑А
+    ADD first_header          ; 0374 +В
+    ST [first_pair]           ; 0375 ↑(А)
+    ADD second_header         ; 0376 +В
+    ST [second_pair]          ; 0377 ↑(А)
 
 .compare_digit_pairs:
-    ADD [A0]                  ; 0378 +(А)
-    SUB [A1]                  ; 0379 −(А)
+    ADD [first_pair]          ; 0378 +(А)
+    SUB [second_pair]         ; 0379 −(А)
     SUBK 1                    ; 037A −К
-    BW2 route_digit_setup     ; 037B УП2
-    ADD A0                    ; 037D +А
+    BW2 comparison_failed     ; 037B УП2
+    ADD first_pair            ; 037D +А
     ADDK.ST 1                 ; 037E +К↑
-    ADD A1                    ; 037F +А
+    ADD second_pair           ; 037F +А
     ADDK.ST 1                 ; 0380 +К↑
     BNW1 .compare_digit_pairs ; 0381 УП0
+.endscope
 
-route_digit_mode_save:
+; Entry · With ACC zero write B4 through $07D6, then use the same mode table.
+comparison_succeeded:
     DISPATCH $07              ; 0383 ПК
     .byte lo(save_digit_mode) ; 0385 dispatch offset
 
-compare_b3_with_80:
+; Contract · ACC zero. Toggle the second sign in B3 without changing its scale or
+;   digits. Join $038A for signed addition. A subtraction from the keyboard
+;   instead crosses $3D9F, which negates B2 and requests addition directly.
+negate_second_before_sum:
     ADD B3                    ; 0386 +В
-    XORI $80                  ; 0387 ДС
+    XORI sign_bit             ; 0387 ДС
     ST B3                     ; 0389 ↑В
 
 ; observed · Both languages route addition and subtraction here through $0854.
@@ -969,7 +1015,7 @@ fill_from_group_boundary:
     ST B0                     ; 05A3 ↑В
     CALL fill_digit_group     ; 05A4 ПВ
     DISPATCH $3F              ; 05A6 ПК
-    .byte lo(compare_b4_with_06) ; 05A8 dispatch offset
+    .byte lo(pop_packed_pairs) ; 05A8 dispatch offset
     .byte $38                 ; 05A9 column via $05E6 in tail-columns
 
 route_digit_fetch:

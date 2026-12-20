@@ -906,9 +906,9 @@
       "Call division and rejoin the interpreter at $1510"
     ],
     "15B2": [
-      "run_sign_helper",
+      "evaluate_greater_than",
       "observed",
-      "Call the sign path before rejoining the interpreter at $1510"
+      "Compare the first field with the second and save the result through $1510"
     ],
     "15B6": [
       "run_digit_selector",
@@ -2373,9 +2373,9 @@
       "For an integer exponent use counted products below nine in magnitude, otherwise select the general power sequence."
     ],
     "0847": [
-      "check_digit_bound",
+      "select_decimal_operation",
       "observed",
-      "Save ACC in A0 and compare it with fourteen"
+      "Route the decimal selector to the digit directory or an arithmetic operation"
     ],
     "0879": [
       "truncate_fortran_integer",
@@ -3498,14 +3498,14 @@
       "Read the preceding field and adjust it before resuming translation"
     ],
     "3DF1": [
-      "read_flags_and_add_forty",
+      "evaluate_less_than",
       "observed",
-      "Read the control flags before the $40 path"
+      "Restore the left field and compare it with the right using $40"
     ],
     "3DFA": [
-      "read_flags_and_add_sixteen",
+      "evaluate_greater_than",
       "observed",
-      "Read the control flags before the $10 path"
+      "Restore the left field and compare it with the right using $50"
     ],
     "3E4F": [
       "copy_paged_digit_bytes",

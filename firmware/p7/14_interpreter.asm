@@ -241,7 +241,10 @@ test_b4_w2:
     RET                       ; 150F ВВ
 
 ; observed · Store B4 then dispatch to page $3B using the low nibble of A3
-; Contract · Save ACC in B4. A3.L chooses a result handler on page $3B.
+; Contract · Save ACC in B4. A3.low chooses a result handler on page $3B.
+;   A comparison uses three to reach $3BDA. With a matching
+;   operand index $15D1 calls the label test. In library-03
+;   a zero in B4 leads to $1ED0 and one skips the lookup.
 dispatch_arithmetic_result:
     ST B4                     ; 1510 ↑В
     ADD.L A3                  ; 1511 +МА
@@ -391,9 +394,9 @@ test_a4_low:
     .byte lo(interpreter_multiply_path) ; 1594 dispatch offset
     .byte lo(execute_division) ; 1595 dispatch offset
     .byte lo(begin_power_operation) ; 1596 dispatch offset
-    .byte lo(return_other_digits) ; 1597 dispatch offset
-    .byte lo(run_sign_helper) ; 1598 dispatch offset
-    .byte lo(exchange_before_result) ; 1599 dispatch offset
+    .byte lo(evaluate_equal)  ; 1597 dispatch offset
+    .byte lo(evaluate_greater_than) ; 1598 dispatch offset
+    .byte lo(evaluate_less_than) ; 1599 dispatch offset
 
 add_and_dispatch_result:
     CALL add_path             ; 159A ПВ
@@ -412,18 +415,26 @@ execute_division:
     CALL divide_path          ; 15A6 ПВ
     JMP dispatch_arithmetic_result ; 15A8 БП
 
-return_other_digits:
-    CALL select_other_digits ; 15AA ПВ
+; Contract · Index five at $1590. Compare the packed fields for equality. Save
+;   zero at $1510 if the headers and all retained pairs match, one otherwise.
+evaluate_equal:
+    CALL compare_packed_equality ; 15AA ПВ
     JMP dispatch_arithmetic_result ; 15AC БП
 
 ; Dispatch $1590 index $07
-exchange_before_result:
-    CALL begin_exchange_decimal_bytes ; 15AE ПВ
+; Contract · Index seven at $1590. For a strict less-than test exchange both
+;   fields before comparing, then save the returned byte through $1510. See И00 <
+;   И02 in library-03.
+evaluate_less_than:
+    CALL compare_second_greater ; 15AE ПВ
     JMP dispatch_arithmetic_result ; 15B0 БП
 
-; observed · Call the sign path before rejoining the interpreter at $1510
-run_sign_helper:
-    CALL begin_extract_sign   ; 15B2 ПВ
+; observed · Compare the first field with the second and save the result through $1510
+; Contract · For А01 > 6 in manual-56 the left field starts in group zero. Compare
+;   without exchanging. Return zero for greater and one for less or equal. Save
+;   the result through $1510.
+evaluate_greater_than:
+    CALL compare_first_greater ; 15B2 ПВ
     JMP dispatch_arithmetic_result ; 15B4 БП
 
 ; observed · Call the A1 mask path before rejoining the interpreter
@@ -465,7 +476,7 @@ check_operand_index_match:
     SUB B7                    ; 15CD −В
     SUBK 1                    ; 15CE −К
     BW2 .adjust_operand_index ; 15CF УП2
-    CALL test_argument_class_ten ; 15D1 ПВ
+    CALL recognize_label_transfer ; 15D1 ПВ
 
 .adjust_operand_index:
     ADDK 1                    ; 15D3 +К

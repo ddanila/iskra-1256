@@ -124,10 +124,14 @@ dispatch_workspace_state:
     DISPATCH $25              ; 2359 ПК
     .byte lo(decode_grammar_descriptor) ; 235B dispatch offset
 
-set_pair_to_a8_with_82:
-    ADDI $82                  ; 235C +С
+; Contract · From cold start at $1644 with zero ACC. Put the source origin $00A8
+;   into pointers fourteen and nine, set interpreter_state to one and key_state to
+;   zero. Reset fifteen and two as well. A0 ends at $6B, B0 and ACC at zero on
+;   page zero. Dispatch to П10 to prepare the workspace scan.
+reset_program_cursors:
+    ADDI pointer_14_high      ; 235C +С
     CALL reset_source_cursor  ; 235E ПВ
-    ADDI $78                  ; 2360 +С
+    ADDI pointer_9_high       ; 2360 +С
     CALL reset_source_cursor  ; 2362 ПВ
     ADDK 1                    ; 2364 +К
     ST [interpreter_state]    ; 2365 ↑Я
@@ -547,13 +551,13 @@ compare_workspace_tag:
     ADD.H [A0]                ; 2507 +С(А)
     SUB.H A1                  ; 2508 −СА
     SUBK 1                    ; 2509 −К
-    BNW1 resume_workspace_scan ; 250A УП0
+    BNW1 scan_next_descriptor ; 250A УП0
 
 enable_workspace_flag:
     ADDK 1                    ; 250C +К
     ST [workspace_flag]       ; 250D ↑Я
 
-resume_workspace_scan:
+scan_next_descriptor:
     DISPATCH $23              ; 250F ПК
     .byte lo(advance_workspace_cursor) ; 2511 dispatch offset
 
@@ -570,7 +574,7 @@ store_tag_by_low_nibble:
     ADD A1                    ; 2519 +А
     ANDI high_nibble_mask     ; 251A ∧
     ST [A0]                   ; 251C ↑(А)
-    JMP resume_workspace_scan ; 251D БП
+    JMP scan_next_descriptor  ; 251D БП
 
 ; Dispatch $24F9 index $02
 ; Contract · With ACC zero, the argument at $40 selects the raw keyboard
@@ -619,7 +623,7 @@ decrement_format_index:
     SUBK.ST 1                  ; 253E −К↑
     ADD [workspace_index]      ; 253F +Я
     SUBK 1                     ; 2541 −К
-    BW2 resume_workspace_scan  ; 2542 УП2
+    BW2 scan_next_descriptor  ; 2542 УП2
     ADDK 1                     ; 2544 +К
     ST [workspace_mode]        ; 2545 ↑Я
     JMP enable_workspace_flag  ; 2547 БП
@@ -651,7 +655,7 @@ accumulate_decimal_count:
 ; carry for a decimal input (5 × 42 + 9 = 219). ST preserves W2.
     ST [decimal_prefix]       ; 255E ↑Я
     BW2 add_one_to_workspace_index ; 2560 УП2
-    JMP resume_workspace_scan ; 2562 БП
+    JMP scan_next_descriptor  ; 2562 БП
 
 ; Translation descriptors · $2389 reads through $68:$69 and $238B saves the byte.
 ; $00–1F saves the return position and replaces the grammar cursor.
@@ -682,7 +686,7 @@ decode_grammar_descriptor:
 .endscope
     ADD [workspace_depth]     ; 257C +Я
     SUBK 1                    ; 257E −К
-    BW2 resume_workspace_scan ; 257F УП2
+    BW2 scan_next_descriptor  ; 257F УП2
     DISPATCH $2A              ; 2581 ПК
     .byte lo(dispatch_grammar_action) ; 2583 dispatch offset
 

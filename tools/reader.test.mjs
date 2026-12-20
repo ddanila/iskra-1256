@@ -936,3 +936,73 @@ test("a repeated Boolean is one byte even when the element stride is four", asyn
   advance[3][5] = 5;
   assert.throws(verifyAdvance, assert.AssertionError);
 });
+
+test("RETURN reuses the operand byte and reads only one digit", async () => {
+  const { checkReturn } = await import("./return-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram[28] = 0x50;
+  ram[46] = 0x40;
+  const rows = [
+    [0x2da0, 0x2da1, 0, 0, 0, 0, 0, 0, 0x50, 15, 0, 0],
+    [0x2da1, 0x2da2],
+    [0x2da2, 0x2da4, 0, 0, 0x40],
+    [0x2da4, 0x2daa],
+  ];
+  const verify = () => checkReturn(rows, 0, ram, assert.ok, ram.length);
+  for (let b = 0; b < 256; b++) {
+    rows[0][10] = rows[0][11] = ram[0x50] = b;
+    rows[0][4] = b & 15;
+    verify();
+  }
+  rows[3][1] = 0x2da6;
+  assert.throws(verify, assert.AssertionError);
+  rows[3][1] = 0x2daa;
+  rows[0][9] = 255;
+  assert.throws(verify, assert.AssertionError);
+  rows[0][9] = 15;
+  rows[0][8] = 0x51;
+  assert.throws(verify, assert.AssertionError);
+});
+
+test("strict order uses signs, signed scales and all digits, equality replaces pair zero", async () => {
+  const { compareFields } = await import("./order-algorithms.mjs");
+  const ram = new Uint8Array(256);
+  const strict = (reverse = false) => compareFields(ram, false, reverse);
+  const equality = () => compareFields(ram, true);
+  ram[7] = 0x10;
+  ram[15] = 0x10;
+  ram[0] = 1;
+  assert.deepEqual(strict(), { success: true, index: 0 });
+  assert.equal(strict(true).success, false);
+  assert.equal(equality().success, true);
+  ram[34] = 0x80;
+  assert.deepEqual(strict(), { success: false, reason: "sign" });
+  assert.deepEqual(equality(), { success: false, index: 0 });
+  ram[35] = 0x80;
+  assert.equal(strict().success, false);
+  ram[34] = 0xff;
+  assert.deepEqual(strict(), { success: true, reason: "scale" });
+  ram[34] = 0x7f;
+  ram[35] = 0;
+  assert.deepEqual(strict(), { success: false, reason: "scale" });
+  ram[34] = 0;
+  ram[2] = 0x19;
+  ram[10] = 0x20;
+  assert.deepEqual(strict(), { success: false, index: 2 });
+  assert.deepEqual(equality(), { success: false, index: 2 });
+});
+
+test("subtraction toggles the right sign even if it is already set", async () => {
+  const { checkOrder } = await import("./order-algorithms.mjs");
+  const ram = new Uint8Array(256);
+  ram[34] = 0x82;
+  const rows = [[0x3d9f, 0x3da0, 0, 0], [0x3da0],
+    [0x3da2, 1, 34, 255, 0x82, 2], [0x3da3, 0x3d97]];
+  const verify = () => checkOrder(false, rows, 0, ram, assert.ok);
+  verify();
+  rows[2][5] = 0x82;
+  assert.throws(verify, assert.AssertionError);
+  rows[2][5] = 2;
+  rows[2][2] = 35;
+  assert.throws(verify, assert.AssertionError);
+});

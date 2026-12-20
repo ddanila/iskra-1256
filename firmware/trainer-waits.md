@@ -46,7 +46,7 @@ END
 ```
 
 FORTRAN **wait-f-trace** uses `READ(5)A`. Selectors four and five at
-$39D1 both reach [read_named_fields](trainer/3d_translator.asm#L53).
+$39D1 both reach [read_named_fields](trainer/3d_translator.asm#L72).
 A5 is $24 in FORTRAN and $25 in ALGOL. The prompt routine at $3385
 saves it in BE and emits $3D (`=`) or $DD (`:=`). Only after printing
 does $3D30 switch the interpreter to three. $1133 now reuses BE for
@@ -154,9 +154,9 @@ and fails. Two DELETEs in **wait-two** leave enough room for the
 same key.
 
 **wait-bump** presses RECALL instead. The editor restores the start
-of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L836)
+of the current line at $0DE8, leaving the end at $0E00. [The shift](trainer/23_workspace.asm#L840)
 starts by copying $0E00 to $0E01, then moves backwards through
-$0DE8. [The capacity test](trainer/23_workspace.asm#L863) takes place
+$0DE8. [The capacity test](trainer/23_workspace.asm#L867) takes place
 **after** that copy and after the increment. The error leaves the
 shifted suffix in RAM and the new end at $0E01.
 

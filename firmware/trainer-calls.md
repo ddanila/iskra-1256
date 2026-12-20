@@ -22,7 +22,7 @@ INTEGER I;REAL A;I:=1.0E6;A:=I;ВЫВОД(A)
 END
 ```
 
-1. At [the range check in П10](trainer/06_arithmetic.asm#L961), six
+1. At [the range check in П10](trainer/06_arithmetic.asm#L966), six
    minus one is less than exponent six. The branch at $08E4 falls
    through. $08EC calls the diagnostic routine with $44, which prints
    0104, sets the pointer flag and clears the console mode.
@@ -67,7 +67,7 @@ has already cleared $3D. There is no second conversion on this route.
 
 ### Why the header comes last
 
-[load_packed_field](trainer/3d_translator.asm#L421) reads from a
+[load_packed_field](trainer/3d_translator.asm#L463) reads from a
 storage record in ascending order into one of two groups in descending
 order. ACC supplies the final offset of the group, either $07 or $0F.
 The number of useful digits comes from $5B. The program can request
@@ -111,7 +111,7 @@ can make this distinction.
 
 The grammar at $17E1 introduces marker $60. The [backward scan](trainer/28_execution.asm#L873)
 keeps its $20 bit in BD at $2B50. The $40 bit lets the scan continue.
-An intervening block boundary clears BD. At [$3100](trainer/28_execution.asm#L2323),
+An intervening block boundary clears BD. At [$3100](trainer/28_execution.asm#L2341),
 subtracting the unresolved bit from zero takes $3111 for a resolved
 name. Subtracting BD from zero then has two outcomes.
 

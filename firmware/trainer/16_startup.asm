@@ -82,7 +82,7 @@ boot_entry:
 ; observed · Slot $1646 selects $235C
 select_boot_workspace:
     DISPATCH $23              ; 1644 ПК
-    .byte lo(set_pair_to_a8_with_82) ; 1646 dispatch offset
+    .byte lo(reset_program_cursors) ; 1646 dispatch offset
 
 ; observed · Read low offset $69 into B0 and select the ROM page from $68
 ; ROM address = $1600 + 256 × RAM[$68] + RAM[$69]. The byte returns in ACC.

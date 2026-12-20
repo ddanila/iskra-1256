@@ -61,7 +61,7 @@ not put $5F in either range.
 
 Compare **length-name-x** and **length-digit** at **Sixteenth
 character**. Both counter values change from $0F to $10. Only the
-low digit carries. [count_name_character](trainer/23_workspace.asm#L513)
+low digit carries. [count_name_character](trainer/23_workspace.asm#L517)
 tests W1, so changing a byte-overflow test would miss this limit.
 
 The starting point is the [name rule](trainer/1d_selectors.asm#L344).
@@ -79,7 +79,7 @@ The [statement-number rule](trainer/1d_selectors.asm#L396) starts with
 
 Read **Grammar address** in each recording. The subtraction of the
 grammar base $1600 converts a ROM address to the two-byte position.
-[П9 $26A6](trainer/23_workspace.asm#L964) calls $213F, which switches
+[П9 $26A6](trainer/23_workspace.asm#L968) calls $213F, which switches
 banks. [П10 $0D7B](trainer/0d_editor.asm#L126) takes the low byte for
 BA and saves the high byte in editor_control. The diagnostic prints
 this offset in octal. A change to the shared counter affects all these
@@ -107,7 +107,7 @@ failed match from the decision to print a diagnostic.
 ## A return across a stack page
 
 The grammar runs its own stack in RAM. The return at
-[$23CA](trainer/23_workspace.asm#L232) is separate from the machine
+[$23CA](trainer/23_workspace.asm#L236) is separate from the machine
 instruction RET. When mode is active, it compares pointer zero with the
 saved stack at $8C. The high-byte test subtracts the saved byte and then
 subtracts one. Only a zero difference borrows on the second subtraction.
@@ -138,10 +138,10 @@ Type `A:=B:=` in **types-mixed**, then reverse the destinations in
 action $0D at $1979](trainer/17_algol_tables.asm#L488). Execution has
 not started.
 
-[save_expression_class](trainer/23_workspace.asm#L503) pushes the class
+[save_expression_class](trainer/23_workspace.asm#L507) pushes the class
 at $3C and then the marker at $3B. It clears the marker for the next
 destination. A Boolean name gives $20 at $3C. In that case $2DEA sets
-the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L461)
+the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L465)
 both paths consume two stack bytes.
 
 | Input | Current marker and class | Saved marker and class | Decision |

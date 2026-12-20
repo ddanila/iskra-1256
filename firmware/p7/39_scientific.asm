@@ -468,8 +468,8 @@ dispatch_math_result:
     .byte lo(execute_division) ; 3B9C dispatch offset
     .byte lo(swap_decimal_result) ; 3B9D dispatch offset
     .byte lo(dispatch_integer_quotient) ; 3B9E dispatch offset
-    .byte lo(run_sign_helper) ; 3B9F dispatch offset
-    .byte lo(return_other_digits) ; 3BA0 dispatch offset
+    .byte lo(evaluate_greater_than) ; 3B9F dispatch offset
+    .byte lo(evaluate_equal)  ; 3BA0 dispatch offset
     .byte lo(reset_index_and_select_digit) ; 3BA1 dispatch offset
     .byte lo(select_math_digit_across_banks) ; 3BA2 dispatch offset
     .byte lo(set_decimal_control_flags) ; 3BA3 possible offset for $3B96

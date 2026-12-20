@@ -241,7 +241,7 @@ select_arithmetic_mode_20:
 arithmetic_common:
     ADDI $10                  ; 32F8 +С
     BANK                      ; 32FA УСП
-    CALL check_digit_bound    ; 32FB ПВ
+    CALL select_decimal_operation ; 32FB ПВ
     CALL merge_numeric_types  ; 32FD ПВ
     RET                       ; 32FF ВВ
 
@@ -2078,21 +2078,21 @@ check_closing_marker:
     ADD.L A5                  ; 39D0 +МА
     DISPATCH $3D              ; 39D1 ПК
     .byte $00                 ; 39D3 dispatch offset via $39D1
-    .byte lo(pop_pair_with_6c) ; 39D4 dispatch offset
-    .byte lo(add_low_digit_with_33) ; 39D5 dispatch offset
-    .byte lo(check_previous_expression_bound) ; 39D6 dispatch offset from $39D1
+    .byte lo(restore_workspace_end) ; 39D4 dispatch offset
+    .byte lo(save_expression_cursor) ; 39D5 dispatch offset
+    .byte lo(evaluate_not_equal) ; 39D6 #
     .byte lo(read_named_fields) ; 39D7 READ
     .byte lo(read_named_fields) ; 39D8 ВВОД
     .byte lo(start_formatted_output) ; 39D9 dispatch offset
     .byte lo(select_output_source) ; 39DA dispatch offset
     .byte lo(route_expression_selection) ; 39DB dispatch offset
     .byte lo(route_pair_and_control) ; 39DC dispatch offset
-    .byte lo(translator_multiply_path) ; 39DD dispatch offset
-    .byte lo(translator_arithmetic_common) ; 39DE dispatch offset
-    .byte lo(check_translation_bound) ; 39DF dispatch offset
-    .byte lo(compare_b2_with_80) ; 39E0 dispatch offset
-    .byte lo(check_extended_digit_bound) ; 39E1 dispatch offset from $39D1
-    .byte lo(route_by_digit_bound) ; 39E2 dispatch offset from $39D1
+    .byte lo(translator_multiply_path) ; 39DD multiply
+    .byte lo(translator_arithmetic_common) ; 39DE add
+    .byte lo(evaluate_less_or_equal) ; 39DF ≤
+    .byte lo(subtract_right_operand) ; 39E0 subtract
+    .byte lo(evaluate_greater_or_equal) ; 39E1 ≥
+    .byte lo(evaluate_equal)  ; 39E2 =
 
 ; Contract · The low nibble of the stacked selector chooses a page $3D action.
 route_stacked_operator_digit:
@@ -2110,9 +2110,9 @@ route_stacked_operator_digit:
     .byte lo(isolate_expression_parity) ; 39EF dispatch offset from $39E4
     .byte lo(advance_translation_selector) ; 39F0 dispatch offset from $39E4
     .byte lo(route_translation_result) ; 39F1 dispatch offset from $39E4
-    .byte lo(read_flags_and_add_forty) ; 39F2 dispatch offset
+    .byte lo(evaluate_less_than) ; 39F2 <
     .byte lo(route_assignment) ; 39F3 dispatch offset
-    .byte lo(read_flags_and_add_sixteen) ; 39F4 dispatch offset
+    .byte lo(evaluate_greater_than) ; 39F4 >
 
 ; Contract · Read the long operand with a two-unit bias and copy the second digit group.
 copy_long_operand:
@@ -2203,7 +2203,7 @@ check_result_digit_bound:
 
 check_expression_digit_limit:
     BANK                      ; 3A4C УСП
-    CALL check_digit_bound    ; 3A4D ПВ
+    CALL select_decimal_operation ; 3A4D ПВ
     JMP dispatch_expression_state ; 3A4F БП
 
 ; Dispatch $39A4 index $02
@@ -2348,7 +2348,7 @@ begin_divide_path:
     CALL divide_path          ; 3AD5 ПВ
     ADDI $0F                  ; 3AD7 +С
     BANK                      ; 3AD9 УСП
-    CALL check_digit_bound    ; 3ADA ПВ
+    CALL select_decimal_operation ; 3ADA ПВ
     ADD [expression_mode]     ; 3ADC +Я
     XORI $00                  ; 3ADE ДС
     BW1 .use_real_mode        ; 3AE0 УП1

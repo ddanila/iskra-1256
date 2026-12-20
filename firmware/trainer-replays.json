@@ -10439,5 +10439,831 @@
       " A=1.00000",
       "!0017 STOP"
     ]
+  },
+  "route-main-after": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after the DO · main program",
+    "source": "PROGRAM\nDO1I=1,2\n1CONTINUE\nRETURN\nSTOP\nEND",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-main-outside": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN with no DO · main program",
+    "source": "PROGRAM\nRETURN\nSTOP\nEND",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-main-double": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after nested loops · main program",
+    "source": "PROGRAM\nDO1I=1,2\nDO2J=1,2\n2CONTINUE\n1CONTINUE\nRETURN\nSTOP\nEND",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-main-logic": {
+    "group": "FORTRAN RETURN",
+    "title": "Logical IF after the DO · main program",
+    "source": "PROGRAM\nDO1I=1,2\n1CONTINUE\nIF(I=3)RETURN\nRETURN\nSTOP\nEND",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-main-jump": {
+    "group": "FORTRAN RETURN",
+    "title": "Branch to a RETURN after the DO · main program",
+    "source": "PROGRAM\nDO1I=1,2\nGO TO2\n1CONTINUE\n2RETURN\nSTOP\nEND",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-sub-after": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after the DO · uncalled P",
+    "source": "PROGRAM\nSTOP\nEND$\nSUBROUTINE P\nDO1I=1,2\n1CONTINUE\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-call-after": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after the DO · CALL P",
+    "source": "PROGRAM\nCALL P\nSTOP\nEND$\nSUBROUTINE P\nDO1I=1,2\n1CONTINUE\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-call-outside": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN with no DO · CALL P",
+    "source": "PROGRAM\nCALL P\nSTOP\nEND$\nSUBROUTINE P\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-call-double": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after nested loops · CALL P",
+    "source": "PROGRAM\nCALL P\nSTOP\nEND$\nSUBROUTINE P\nDO1I=1,2\nDO2J=1,2\n2CONTINUE\n1CONTINUE\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-call-logic": {
+    "group": "FORTRAN RETURN",
+    "title": "Logical IF after the DO · CALL P",
+    "source": "PROGRAM\nCALL P\nSTOP\nEND$\nSUBROUTINE P\nDO1I=1,2\n1CONTINUE\nIF(I=3)RETURN\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-call-jump": {
+    "group": "FORTRAN RETURN",
+    "title": "Branch to a RETURN after the DO · CALL P",
+    "source": "PROGRAM\nCALL P\nSTOP\nEND$\nSUBROUTINE P\nDO1I=1,2\nGO TO2\n1CONTINUE\n2RETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "route-fun-after": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after the DO · F(X)",
+    "source": "PROGRAM\nA=F(1.)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nFUNCTION F(X)\nF=X\nDO1I=1,2\n1CONTINUE\nRETURN\nEND$",
+    "output": [
+      "   1.0",
+      "!0017 STOP"
+    ]
+  },
+  "route-call2-after": {
+    "group": "FORTRAN RETURN",
+    "title": "RETURN after the DO · CALL P(X)",
+    "source": "PROGRAM\nCALL P(2.)\nSTOP\nEND$\nSUBROUTINE P(X)\nA=X\nDO1I=1,2\n1CONTINUE\nRETURN\nEND$",
+    "output": [
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-clear-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · FALSE,FALSE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-clear-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · FALSE,FALSE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-set-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · TRUE,TRUE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-set-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · TRUE,TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,TRUE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-repeat-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · 2*FALSE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-repeat-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · 2*FALSE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=2.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-3": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · X[2] of 3 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=FALSE,FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-4": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · X[2] of 4 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:4]:=FALSE,FALSE,FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-5": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · X[2] of 5 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:5]:=FALSE,FALSE,FALSE,FALSE,FALSE;\nA:=IF X[2] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=2.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-first": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · X[1] of three TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=TRUE,TRUE,TRUE;\nA:=IF X[1] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-direct-last": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Direct · X[3] of three TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=TRUE,TRUE,TRUE;\nA:=IF X[3] THEN 1 ELSE 2;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-clear-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · FALSE,FALSE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-clear-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · FALSE,FALSE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-set-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · TRUE,TRUE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,TRUE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-set-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · TRUE,TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=TRUE,TRUE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-repeat-six": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · 2*FALSE · six digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=2.00000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-repeat-twelve": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · 2*FALSE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:2]:=2*FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=2.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-3": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · X[2] of 3 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=FALSE,FALSE,FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-4": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · X[2] of 4 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:4]:=FALSE,FALSE,FALSE,FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-5": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · X[2] of 5 · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:5]:=FALSE,FALSE,FALSE,FALSE,FALSE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=2.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-first": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · X[1] of three TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=TRUE,TRUE,TRUE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[1] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "stride-formal-last": {
+    "group": "Boolean arrays at two precisions",
+    "title": "Through T · X[3] of three TRUE · twelve digits",
+    "source": "BEGIN\nREAL A;BOOLEAN ARRAY X[1:3]:=TRUE,TRUE,TRUE;\nPROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[3] THEN 1 ELSE 2;\nP(X);\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "unit-repeat": {
+    "group": "Separate definitions",
+    "title": "Two definitions of EXTERNAL F",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-forward": {
+    "group": "Separate definitions",
+    "title": "Two definitions after an implicit call",
+    "source": "PROGRAM\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-unused": {
+    "group": "Separate definitions",
+    "title": "Two unused definitions",
+    "source": "PROGRAM\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-sub": {
+    "group": "Separate definitions",
+    "title": "Two definitions of P after CALL",
+    "source": "PROGRAM\nA=1.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nSUBROUTINE P(T)\nT=2.\nRETURN\nEND\nSUBROUTINE P(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  P"
+    ]
+  },
+  "unit-subs": {
+    "group": "Separate definitions",
+    "title": "Two definitions after EXTERNAL and CALL",
+    "source": "PROGRAM\nEXTERNAL P\nA=1.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nSUBROUTINE P(T)\nT=2.\nRETURN\nEND\nSUBROUTINE P(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  P"
+    ]
+  },
+  "unit-proc": {
+    "group": "Separate definitions",
+    "title": "Two ALGOL definitions of F",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE F(X);VALUE X;REAL X;F:=X+1.;\nREAL PROCEDURE F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-mixed": {
+    "group": "Separate definitions",
+    "title": "A procedure then a function",
+    "source": "PROGRAM\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nREAL PROCEDURE F(X);VALUE X;REAL X;F:=X+1.;\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-cross": {
+    "group": "Separate definitions",
+    "title": "A function then a procedure",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nREAL PROCEDURE F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-change": {
+    "group": "Separate definitions",
+    "title": "Change FUNCTION F to SUBROUTINE F",
+    "source": "PROGRAM\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nSUBROUTINE F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-call": {
+    "group": "Separate definitions",
+    "title": "An ALGOL procedure then a SUBROUTINE",
+    "source": "PROGRAM\nA=1.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nPROCEDURE P(T);REAL T;T:=2.;\nSUBROUTINE P(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  P"
+    ]
+  },
+  "unit-bool": {
+    "group": "Separate definitions",
+    "title": "Two BOOLEAN PROCEDURE definitions",
+    "source": "BEGIN\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;КОД;BOOLEAN B;REAL A;\nA:=IF P(TRUE) THEN 1 ELSE 2;\nВЫВОД(A)\nEND$\nBOOLEAN PROCEDURE P(X);VALUE X;BOOLEAN X;P:=X;\nBOOLEAN PROCEDURE P(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  P"
+    ]
+  },
+  "unit-code": {
+    "group": "Separate definitions",
+    "title": "A КОД heading bound twice",
+    "source": "BEGIN\nREAL PROCEDURE F(X);VALUE X;REAL X;КОД;REAL A;\nA:=F(2.);\nВЫВОД(A)\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-third": {
+    "group": "Separate definitions",
+    "title": "Return to F after defining G",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND\nFUNCTION F(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  F"
+    ]
+  },
+  "unit-long": {
+    "group": "Separate definitions",
+    "title": "A longer name",
+    "source": "PROGRAM\nEXTERNAL ABC\nA=ABC(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION ABC(X)\nABC=X+1.\nRETURN\nEND\nFUNCTION ABC(",
+    "partial": true,
+    "output": [
+      "!0052 ERROR  ABC"
+    ]
+  },
+  "unit-two": {
+    "group": "Separate definitions",
+    "title": "Define G after F",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "unit-use": {
+    "group": "Separate definitions",
+    "title": "Use G from F",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "!0073 ERROR  X",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "unit-use-calc": {
+    "group": "Separate definitions",
+    "title": "Use G from F with X+0",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)+G(3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X+0.)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "  0.800000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "unit-use-zero": {
+    "group": "Separate definitions",
+    "title": "Use G from F with X+0 inside F",
+    "source": "PROGRAM\nEXTERNAL F\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X+0.)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "  0.400000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "unit-pair": {
+    "group": "Separate definitions",
+    "title": "Declare both F and G",
+    "source": "PROGRAM\nEXTERNAL F,G\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "!0073 ERROR  X",
+      "",
+      "!0003 RUN"
+    ]
+  },
+  "unit-pair-calc": {
+    "group": "Separate definitions",
+    "title": "Declare both F and G with X+0",
+    "source": "PROGRAM\nEXTERNAL F,G\nA=F(2.)+G(3.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X+0.)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "  0.800000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "unit-pair-zero": {
+    "group": "Separate definitions",
+    "title": "Declare both F and G with X+0 inside F",
+    "source": "PROGRAM\nEXTERNAL F,G\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)\nF=G(X+0.)+1.\nRETURN\nEND\nFUNCTION G(X)\nG=X+1.\nRETURN\nEND$",
+    "output": [
+      "  0.400000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "unit-other": {
+    "group": "Separate definitions",
+    "title": "Call a separate P and bind F once",
+    "source": "PROGRAM\nA=1.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nSUBROUTINE P(T)\nT=2.\nRETURN\nEND\nFUNCTION F(X)\nF=X+1.\nRETURN\nEND$",
+    "output": [
+      "   2.0",
+      "!0017 STOP"
+    ]
+  },
+  "unit-subalg": {
+    "group": "Separate definitions",
+    "title": "Bind P and then F in ALGOL",
+    "source": "PROGRAM\nA=1.\nCALL P(A)\nWRITE(7,1)A\n1FORMAT(F6.1)\nSTOP\nEND$\nPROCEDURE P(T);REAL T;T:=2.;\nREAL PROCEDURE F(X);VALUE X;REAL X;F:=X+1.;$",
+    "output": [
+      "   2.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-lt-lower": {
+    "group": "Numeric comparisons",
+    "title": "2<3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2<3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-lt-same": {
+    "group": "Numeric comparisons",
+    "title": "2<2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2<2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-lt-higher": {
+    "group": "Numeric comparisons",
+    "title": "3<2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3<2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-gt-lower": {
+    "group": "Numeric comparisons",
+    "title": "2>3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2>3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-gt-same": {
+    "group": "Numeric comparisons",
+    "title": "2>2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2>2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-gt-higher": {
+    "group": "Numeric comparisons",
+    "title": "3>2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3>2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-ge-lower": {
+    "group": "Numeric comparisons",
+    "title": "2>=3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2>=3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-ge-same": {
+    "group": "Numeric comparisons",
+    "title": "2>=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2>=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-ge-higher": {
+    "group": "Numeric comparisons",
+    "title": "3>=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3>=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-le-lower": {
+    "group": "Numeric comparisons",
+    "title": "2<=3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2<=3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-le-same": {
+    "group": "Numeric comparisons",
+    "title": "2<=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2<=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-le-higher": {
+    "group": "Numeric comparisons",
+    "title": "3<=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3<=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-eq-lower": {
+    "group": "Numeric comparisons",
+    "title": "2=3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2=3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-eq-same": {
+    "group": "Numeric comparisons",
+    "title": "2=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-eq-higher": {
+    "group": "Numeric comparisons",
+    "title": "3=2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3=2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-ne-lower": {
+    "group": "Numeric comparisons",
+    "title": "2#3 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2#3 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-ne-same": {
+    "group": "Numeric comparisons",
+    "title": "2#2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 2#2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-ne-higher": {
+    "group": "Numeric comparisons",
+    "title": "3#2 selects one or zero",
+    "source": "BEGIN\nREAL A;\nIF 3#2 THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-negative": {
+    "group": "Numeric comparisons",
+    "title": "-2 < -3",
+    "source": "BEGIN\nREAL A;\nIF (-2)<(-3) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-left": {
+    "group": "Numeric comparisons",
+    "title": "-2 < 3",
+    "source": "BEGIN\nREAL A;\nIF (-2)<(3) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-right": {
+    "group": "Numeric comparisons",
+    "title": "2 < -3",
+    "source": "BEGIN\nREAL A;\nIF (2)<(-3) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-zero": {
+    "group": "Numeric comparisons",
+    "title": "0 < 0.00001",
+    "source": "BEGIN\nREAL A;\nIF (0)<(0.00001) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-scale": {
+    "group": "Numeric comparisons",
+    "title": "9 < 10",
+    "source": "BEGIN\nREAL A;\nIF (9)<(10) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-last": {
+    "group": "Numeric comparisons",
+    "title": "1.00001 < 1.00002",
+    "source": "BEGIN\nREAL A;\nIF (1.00001)<(1.00002) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-carry": {
+    "group": "Numeric comparisons",
+    "title": "9.99999 < 10.0",
+    "source": "BEGIN\nREAL A;\nIF (9.99999)<(10.0) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-negative-scale": {
+    "group": "Numeric comparisons",
+    "title": "-10 < -9",
+    "source": "BEGIN\nREAL A;\nIF (-10)<(-9) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-long": {
+    "group": "Numeric comparisons",
+    "title": "1.00000000001 < 1.00000000002",
+    "source": "BEGIN\nREAL A;\nIF (1.00000000001)<(1.00000000002) THEN A:=1 ELSE A:=0;\nВЫВОД(A)\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      " A=1.00000000000",
+      "!0017 STOP"
+    ]
+  },
+  "order-sub": {
+    "group": "Numeric comparisons",
+    "title": "3.-2. through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=3.-2.;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-plus": {
+    "group": "Numeric comparisons",
+    "title": "3.+2. through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=3.+2.;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-subnegative": {
+    "group": "Numeric comparisons",
+    "title": "3.-(-2.) through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=3.-(-2.);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=5.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-cancel": {
+    "group": "Numeric comparisons",
+    "title": "3.-3. through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=3.-3.;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "order-reverse": {
+    "group": "Numeric comparisons",
+    "title": "2.-3. through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=2.-3.;\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "order-reverse-plus": {
+    "group": "Numeric comparisons",
+    "title": "2.+(-3.) through the signed adder",
+    "source": "BEGIN\nREAL A;\nA:=2.+(-3.);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-1.00000",
+      "!0017 STOP"
+    ]
   }
 }

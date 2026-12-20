@@ -240,15 +240,25 @@ classify_display_operand:
     CALL use_low_index_digit  ; 1EC2 ПВ
     CALL load_b4_into_a5      ; 1EC4 ПВ
 
-test_argument_class_ten:
+; Contract · With ACC zero test A5.high for $A, the label class. Other operands
+;   continue at classify_display_code. A match falls through with ACC zero to test
+;   the comparison result. See the first and final transfers in library-03.
+recognize_label_transfer:
     ADD.H A5                  ; 1EC6 +СА
     XORI $0A                  ; 1EC7 ДС
     BNW1 classify_display_code ; 1EC9 УП0
 
+; Contract · Store ACC as statement_flag and subtract B4 from zero. When B4.low is
+;   nonzero skip the label lookup. A zero result from $1510 requests the transfer.
+;   Locate the field and check target_flag before continuing. $0723 and $1DF7 can
+;   enter here without the class test.
 compare_statement_flag:
     ST [statement_flag]       ; 1ECB ↑Я
-    SUB B4                    ; 1ECD −В
+.scope
+.reg comparison_result, B4
+    SUB comparison_result     ; 1ECD −В
     BNW1 .add_one_to_input_mode ; 1ECE УП0
+.endscope
     CALL locate_saved_field   ; 1ED0 ПВ
     SUBK 1                    ; 1ED2 −К
     ADD [target_flag]         ; 1ED3 +Я

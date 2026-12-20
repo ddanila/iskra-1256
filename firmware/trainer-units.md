@@ -48,7 +48,7 @@ second replay $3BCD loads the scalar and $3BD4 arranges a private
 value. [Step 229301](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=bridge-sub-value&step=229301#machine-code)
 writes $20 there before the link is installed.
 
-[The common binder](trainer/3c_fortran.asm#L133) pops the first word
+[The common binder](trainer/3c_fortran.asm#L134) pops the first word
 into pointer seven and the next into five. Advance five twice and store
 seven through five, high byte first. At this point both versions have
 the same formal address. Compare the [write through A](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=bridge-sub-name&step=226417#machine-code)
@@ -94,7 +94,7 @@ implementation. The following details come from this ROM.
    a separate ALGOL procedure does the same job. In the opposite
    direction [the call at $16D8](trainer/16_startup.asm#L276)
    reads the name, then the grammar enters the body via $1807.
-4. The [binding test](trainer/28_execution.asm#L2454) checks B8.
+4. The [binding test](trainer/28_execution.asm#L2472) checks B8.
    With an inferred name, as in [bridge-fa-value](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3148&recording=bridge-fa-value&step=132432#machine-code),
    $80 goes straight to $3150. The explicit declaration in
    [bridge-fa-explicit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=314C&recording=bridge-fa-explicit&step=139395#machine-code)
@@ -157,10 +157,10 @@ $F1 value produced by changing a real record is a separate case.
 | **bridge-sub-real** follows CALL with a typed procedure | Class four disagrees with five at $2A7A | 0060 for P |
 | **bridge-sub-change** assigns to a name parameter in a typed procedure | Argument $07 fails the high-digit comparison | 4304 for X |
 
-The last number is an octal position. [The lookup](trainer/28_execution.asm#L2175)
+The last number is an octal position. [The lookup](trainer/28_execution.asm#L2193)
 can leave $10 at $3F. Descriptor $B8 selects the last entry of the
 [grammar action table](trainer/28_execution.asm#L549). It increments
-ACC once before dispatching through $2CEB. The [attribute comparison](trainer/28_execution.asm#L1783)
+ACC once before dispatching through $2CEB. The [attribute comparison](trainer/28_execution.asm#L1801)
 uses the low digit of $07 to select $38 + 7. At
 [step 202022](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2EEA&recording=bridge-sub-change&step=202022#machine-code)
 the selected byte is $10. Its high digit differs from zero. $35 is

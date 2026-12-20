@@ -32,7 +32,7 @@ the first zero in **repeat-empty** and **repeat-leading**. Both finish
 at the asterisk with 2640. The grammar position is $05A0 in hexadecimal.
 
 The two count actions at $1EF6 and $1EFC supply selector two to $2521.
-[accumulate_decimal_count](trainer/23_workspace.asm#L630) starts with
+[accumulate_decimal_count](trainer/23_workspace.asm#L634) starts with
 ACC zero and BF holding a digit.
 
 ```text
@@ -81,7 +81,7 @@ $10 base from the selector and reads slot seven at $39C0. This enters
 | 152,128 | Enter $3C73 with two slots and two copies left. |
 | 152,179 | Start the four bytes `30 00 00 00` at $0102. |
 | 152,233 | Decrement $48 to one. The second subtraction does not borrow. |
-| 152,237 | [Advance one record](trainer/3d_translator.asm#L741) and reduce the slot count to one. |
+| 152,237 | [Advance one record](trainer/3d_translator.asm#L798) and reduce the slot count to one. |
 | 152,271 | Enter $3C73 again with pointer seven at $0106. |
 | 152,379 | Zero minus one borrows. Discard one stack byte and compare priorities again. |
 

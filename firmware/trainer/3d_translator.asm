@@ -7,37 +7,56 @@
     DISPATCH $35              ; 3D00 ПК
     .byte lo(announce_program_stop) ; 3D02 dispatch offset via $3D00
 
-pop_pair_with_6c:
-    ADDI $6C                  ; 3D03 +С
+; Contract · With ACC zero pop the saved address into pointer three. A1 ends at
+;   $6D, pointer zero advances twice, page and ACC return to zero. Continue at
+;   $3D07.
+restore_workspace_end:
+    ADDI pointer_3_high       ; 3D03 +С
     CALL pop_pair             ; 3D05 ПВ
 
+; Contract · An empty accumulator selects $3D09. Dispatch to $3949 for a fresh
+;   expression selector. The field exit at $3D52 selects this path for execution
+;   code $96.
 route_expression_selection:
     DISPATCH $39              ; 3D07 ПК
     .byte lo(dispatch_expression_selector) ; 3D09 dispatch offset
 
-add_low_digit_with_33:
-    ADDI $33                  ; 3D0A +С
+; Contract · ACC zero. Reserve three bytes at pointer three and set
+;   expression_flags to one. Append the two bytes of pointer two, push $1F below
+;   pointer zero, then fetch the next selector. A0, A1, A7 and B0 are scratch.
+;   Error 0013 can interrupt either stack operation.
+save_expression_cursor:
+    ADDI (3 << 4) | 3         ; 3D0A +С
     CALL advance_pointer_by_digit ; 3D0C ПВ
     ADDK 1                    ; 3D0E +К
     ST [expression_flags]     ; 3D0F ↑Я
-    ADDI $6A                  ; 3D11 +С
+    ADDI pointer_2_high       ; 3D11 +С
     CALL append_pair          ; 3D13 ПВ
     ADDI $1F                  ; 3D15 +С
     CALL push_byte            ; 3D17 ПВ
     JMP route_expression_selection ; 3D19 БП
 
 ; Observed from $39D1. See a-ne-0.
-check_previous_expression_bound:
+; Entry · The # selector at $39D6 still needs the stacked operand. Recover it and
+;   test equality. A match will store false at $3D22.
+evaluate_not_equal:
     CALL unwind_control_flags ; 3D1B ПВ
-    CALL check_digit_bound_with_60 ; 3D1D ПВ
+    CALL test_equal_fields    ; 3D1D ПВ
 
-repeat_bw1:
-    BW1 repeat_st_expression_flags ; 3D1F УП1
+; Entry · W1 comes from zero minus the comparison byte at $3FE7. Clear ACC on
+;   either exit. A match skips the increment. A failed test becomes true. This
+;   complements < for ≥, > for ≤ and = for #.
+complement_comparison:
+    BW1 save_boolean_result   ; 3D1F УП1
 
-set_expression_flags:
+; Entry · Both incoming paths have cleared ACC. Supply true for the common store.
+select_boolean_true:
     ADDK 1                    ; 3D21 +К
 
-repeat_st_expression_flags:
+; Entry · Store the Boolean in $42 and its class $20 in $3C. Continue at the
+;   precedence test with zero ACC. Logical operators use the same exit as numeric
+;   comparisons.
+save_boolean_result:
     ST [expression_flags]     ; 3D22 ↑Я
     ADDI $20                  ; 3D24 +С
     ST [expression_bit_five]  ; 3D26 ↑Я
@@ -77,7 +96,7 @@ read_named_fields:
     ST [console_mode]         ; 3D47 ↑Я
 
 ; Entry · With ACC zero clear runtime_mode and put the interpreter back into state two. Both formatted and named output can enter here without restoring console_mode. XOR sets W1 for execution code $96. Fetch another selector in that case, otherwise resume the precedence comparison.
-resume_after_field_io:
+finish_field_list:
     ST [runtime_mode]         ; 3D49 ↑Я
     ADDK 2                    ; 3D4B +К
     ST [interpreter_state]    ; 3D4C ↑Я
@@ -118,13 +137,13 @@ write_current_field:
 .use_code:
     ADD [execution_code]      ; 3D72 +Я
     XORI $A1                  ; 3D74 ДС
-    BNW1 resume_after_field_io ; 3D76 УП0
+    BNW1 finish_field_list    ; 3D76 УП0
     ADDK 1                    ; 3D78 +К
     ST [output_list_done]     ; 3D79 ↑Я
 
 finish_format_control:
     CALL advance_format_if_needed ; 3D7B ПВ
-    JMP resume_after_field_io ; 3D7D БП
+    JMP finish_field_list     ; 3D7D БП
 
 ; Dispatch $39D1 index $07
 ; Contract · Select output state four. A nonzero $3A routes through the named field. With $3A zero, emit a space and clear the remaining count for an immediate value.
@@ -145,36 +164,54 @@ route_pair_and_control:
     DISPATCH $37              ; 3D90 ПК
     .byte lo(restore_jump_context) ; 3D92 dispatch offset
 
+; Contract · A5 = $2A. With the stacked operand already restored, multiply through
+;   multiply_path and resume the precedence comparison in П9.
 translator_multiply_path:
     CALL multiply_path        ; 3D93 ПВ
     JMP route_translation_precedence ; 3D95 БП
 
+; Contract · A5 = $2B or $2D. Call $32F8 with ACC zero, the right operand in group
+;   zero and the left in group eight. A subtraction has already changed B2. Both
+;   reach $038A via $0857. Return to $3D28 for the next precedence decision.
 translator_arithmetic_common:
     CALL arithmetic_common    ; 3D97 ПВ
     JMP route_translation_precedence ; 3D99 БП
 
-check_translation_bound:
-    CALL check_digit_bound_with_50 ; 3D9B ПВ
-    JMP repeat_bw1            ; 3D9D БП
+; Contract · The $2C selector supplies ≤. Use $50 for right < left, then
+;   complement W1 at $3D1F. The sign and digit operations can change both groups.
+evaluate_less_or_equal:
+    CALL test_right_less      ; 3D9B ПВ
+    JMP complement_comparison ; 3D9D БП
 
-compare_b2_with_80:
-    ADD B2                    ; 3D9F +В
-    XORI $80                  ; 3DA0 ДС
-    ST B2                     ; 3DA2 ↑В
+; Contract · The $2D selector supplies subtraction. With ACC zero toggle the right
+;   sign in B2, retaining the scale. In order-subnegative $80 becomes zero. Join
+;   the adder at $3D97 with both groups otherwise intact.
+subtract_right_operand:
+.scope
+.reg right_header, B2
+    ADD right_header          ; 3D9F +В
+    XORI sign_bit             ; 3DA0 ДС
+    ST right_header           ; 3DA2 ↑В
+.endscope
     JMP translator_arithmetic_common ; 3DA3 БП
 
 ; Observed from $39D1. See a-ge-0.
-check_extended_digit_bound:
-    CALL check_digit_bound_with_40 ; 3DA5 ПВ
-    JMP repeat_bw1            ; 3DA7 БП
+; Entry · Use $40 for left < right, then complement W1 at $3D1F. Equal values
+;   satisfy ≥.
+evaluate_greater_or_equal:
+    CALL test_left_less       ; 3DA5 ПВ
+    JMP complement_comparison ; 3DA7 БП
 
 ; Observed from $39D1. See a-eq-0.
-route_by_digit_bound:
-    CALL check_digit_bound_with_60 ; 3DA9 ПВ
+; Entry · Use $60 for equality. The return through $3FE7 supplies W1 directly.
+evaluate_equal:
+    CALL test_equal_fields    ; 3DA9 ПВ
 
-choose_expression_flag:
-    BW1 set_expression_flags  ; 3DAB УП1
-    JMP repeat_st_expression_flags ; 3DAD БП
+; Entry · A zero result sets W1. The branch clears ACC, so only the taken exit
+;   produces one. Logical tests also enter here with their own flag writer.
+take_boolean_from_zero:
+    BW1 select_boolean_true   ; 3DAB УП1
+    JMP save_boolean_result   ; 3DAD БП
 
 ; observed · Save the operand sign and resume at $3D28
 save_sign_and_resume_translation:
@@ -209,13 +246,13 @@ fetch_before_parity_test:
 isolate_expression_parity:
     ADD [expression_flags]    ; 3DCB +Я
     ANDI $01                  ; 3DCD ∧
-    JMP choose_expression_flag ; 3DCF БП
+    JMP take_boolean_from_zero ; 3DCF БП
 
 ; Observed from $39E4. See a-impl-0.
 test_previous_flag_one:
     CALL read_previous_byte   ; 3DD1 ПВ
     SUBK 1                    ; 3DD3 −К
-    BNW1 set_expression_flags ; 3DD4 УП0
+    BNW1 select_boolean_true  ; 3DD4 УП0
     JMP check_expression_flag_one ; 3DD6 БП
     .byte $38, $38, $38       ; 3DD8 unclassified
 
@@ -223,19 +260,19 @@ test_previous_flag_one:
 compare_previous_flag:
     CALL read_previous_byte   ; 3DDB ПВ
     SUBK 1                    ; 3DDD −К
-    BW1 set_expression_flags  ; 3DDE УП1
+    BW1 select_boolean_true   ; 3DDE УП1
 
 check_expression_flag_one:
     ADD [expression_flags]    ; 3DE0 +Я
     SUBK 1                    ; 3DE2 −К
-    JMP choose_expression_flag ; 3DE3 БП
+    JMP take_boolean_from_zero ; 3DE3 БП
 
 ; Observed from $39E4. See a-and-0.
 route_previous_flag:
     CALL read_previous_byte   ; 3DE5 ПВ
     SUBK 1                    ; 3DE7 −К
     BW1 check_expression_flag_one ; 3DE8 УП1
-    JMP repeat_st_expression_flags ; 3DEA БП
+    JMP save_boolean_result   ; 3DEA БП
 
 ; Observed from $39E4. See a-diagnostic-5.
 advance_translation_selector:
@@ -247,22 +284,27 @@ route_translation_result:
     .byte lo(check_expression_marker) ; 3DEF dispatch offset from $3DED
     .byte lo(evaluate_previous_sign) ; 3DF0 dispatch offset from $3DED
 
-; observed · Read the control flags before the $40 path
-read_flags_and_add_forty:
+; observed · Restore the left field and compare it with the right using $40
+; Contract · ACC zero. Recover the stacked field. Request $40 to compare the right
+;   group against the left and turn success into one through $3DAB. See order-lt-
+;   lower.
+evaluate_less_than:
     CALL unwind_control_flags ; 3DF1 ПВ
-    CALL check_digit_bound_with_40 ; 3DF3 ПВ
-    JMP choose_expression_flag ; 3DF5 БП
+    CALL test_left_less       ; 3DF3 ПВ
+    JMP take_boolean_from_zero ; 3DF5 БП
 
 ; Contract · The stacked assignment at $39F3 enters with zero ACC. Slot $3DF9 selects $3BEE. The next comparison decides when the pending destination can be written.
 route_assignment:
     DISPATCH $3B              ; 3DF7 ПК
     .byte lo(reduce_assignment) ; 3DF9 dispatch offset
 
-; observed · Read the control flags before the $10 path
-read_flags_and_add_sixteen:
+; observed · Restore the left field and compare it with the right using $50
+; Contract · ACC zero. Recover the stacked field. Request $50 for the exchange
+;   before comparison. Store true through $3DAB when the left operand is greater.
+evaluate_greater_than:
     CALL unwind_control_flags ; 3DFA ПВ
-    CALL check_digit_bound_with_50 ; 3DFC ПВ
-    JMP choose_expression_flag ; 3DFE БП
+    CALL test_right_less      ; 3DFC ПВ
+    JMP take_boolean_from_zero ; 3DFE БП
 
 ; Focus · Array stride · Compare element 65 at four and seven bytes per numeric record.
 .org $3E00
@@ -456,7 +498,7 @@ load_packed_field:
     ADDK.ST 1                 ; 3EA0 +К↑
 ; W2 is the carry from adding one to A2. A low digit carry alone
 ; does not change pages. Either path counts exactly one pair.
-    BW2 .carry_into_page      ; 3EA1 УП2
+    BW2 .advance_value_page      ; 3EA1 УП2
 
 .count_digit_pair:
     ADD group_cursor          ; 3EA3 +А
@@ -480,7 +522,7 @@ load_packed_field:
     ST first_header           ; 3EB5 ↑В
     RET                       ; 3EB6 ВВ
 
-.carry_into_page:
+.advance_value_page:
     ADD value_page            ; 3EB7 +А
     ADDK.ST 1                 ; 3EB8 +К↑
     JMP .count_digit_pair     ; 3EB9 БП
@@ -557,42 +599,53 @@ fetch_pointer_three:
 ; Focus · Pointer setup · Follow the B4 test and the transfer from pair three to eight.
 .org $3F00
 
-compare_b4_with_06:
-    ADD B4                    ; 3F00 +В
+; Contract · Through $05A6 with page and ACC zero. A1:A2 points just past the low
+;   end of the packed field. Read backwards by one byte per two digits in B4.
+;   Store forwards from B0 for six digits or B0 − 3 for twelve. Leave B4 zero, A0
+;   just past the last destination and B0 holding the last pair read. Return the
+;   reduced source address in pointer three, A1:A2 and page zero.
+pop_packed_pairs:
+.scope
+.reg digits_left, B4
+.reg source_page, A1
+.reg source_offset, A2
+.reg destination, A0
+    ADD digits_left           ; 3F00 +В
     XORI $06                  ; 3F01 ДС
     BW1 .retreat_source       ; 3F03 УП1
     SUBK 3                    ; 3F05 −К
 
 .retreat_source:
     ADD B0                    ; 3F06 +В
-    ST A0                     ; 3F07 ↑А
+    ST destination            ; 3F07 ↑А
 
 .retreat_pointer:
-    ADD A2                    ; 3F08 +А
+    ADD source_offset         ; 3F08 +А
     SUBK.ST 1                 ; 3F09 −К↑
     BW2 .fetch_paged_byte     ; 3F0A УП2
-    ADD A1                    ; 3F0C +А
+    ADD source_page           ; 3F0C +А
     SUBK.ST 1                 ; 3F0D −К↑
 
 .fetch_paged_byte:
-    ADD A1                    ; 3F0E +А
+    ADD source_page           ; 3F0E +А
     PAGE                      ; 3F0F УСМ
-    ADD [A2]                  ; 3F10 +(А)
+    ADD [source_offset]       ; 3F10 +(А)
     ST B0                     ; 3F11 ↑В
     PAGE                      ; 3F12 УСМ
     ADD B0                    ; 3F13 +В
-    ST [A0]                   ; 3F14 ↑(А)
-    ADD A0                    ; 3F15 +А
+    ST [destination]          ; 3F14 ↑(А)
+    ADD destination           ; 3F15 +А
     ADDK.ST 1                 ; 3F16 +К↑
-    ADD B4                    ; 3F17 +В
+    ADD digits_left           ; 3F17 +В
     SUBK.ST 2                 ; 3F18 −К↑
-    ADD B4                    ; 3F19 +В
+    ADD digits_left           ; 3F19 +В
     SUBK 1                    ; 3F1A −К
     BW2 .retreat_pointer      ; 3F1B УП2
-    ADD A1                    ; 3F1D +А
+    ADD source_page           ; 3F1D +А
     ST [pointer_3_high]       ; 3F1E ↑Я
-    ADD A2                    ; 3F20 +А
+    ADD source_offset         ; 3F20 +А
     ST [pointer_3_low]        ; 3F21 ↑Я
+.endscope
     RET                       ; 3F23 ВВ
 
 ; Observed from $3DED. See a-eq-0.
@@ -617,7 +670,11 @@ route_final_expression:
     DISPATCH $39              ; 3F39 ПК
     .byte lo(compare_operator_precedence) ; 3F3B dispatch offset from $3F39
 
-begin_copy_pointer_three_to_eight:
+; Contract · Index one at $3CC5. Copy pointer three to eight before initializing
+;   long digits and copying both groups. If expression_state is nonzero, resume
+;   selector dispatch. Otherwise take $3F4C to reload control flags through
+;   pointer zero.
+save_expression_operands:
     CALL copy_pointer_three_to_eight ; 3F3C ПВ
     BANK                      ; 3F3E УСП
     CALL initialize_long_digits ; 3F3F ПВ
@@ -766,18 +823,24 @@ initialize_shared_slots:
     JMP .test_end             ; 3FDC БП
 
 ; Observed from $3D1D, $3DA9. See a-eq-0.
-; Equality comparisons reach $3FDE. With ACC zero the three entries
-; supply $60, $50 or $40 to the cross-bank bound check.
-check_digit_bound_with_60:
+; Entry · With ACC zero, add two lots of $10 before the last $40. This selects the
+;   equality test at $0370.
+test_equal_fields:
     ADDI $10                  ; 3FDE +С
 
-check_digit_bound_with_50:
+; Contract · With ACC zero request $50 for right < left via $033C. An extra $10
+;   from $3FDE selects equality. Both use the same return as $3FE2.
+test_right_less:
     ADDI $10                  ; 3FE0 +С
 
-check_digit_bound_with_40:
+; Contract · Add $40 to ACC. Zero at entry requests left < right. BANK selects П10
+;   for $0847, where the comparison changes A0…A3, B2…B4 and the digit groups.
+;   Page zero. RET to П9 leaves ACC zero and B4 zero or one. SUB B4 gives $00 or
+;   $FF with W1 and W2 set only on success. Return on the hardware stack.
+test_left_less:
     ADDI $40                  ; 3FE2 +С
     BANK                      ; 3FE4 УСП
-    CALL check_digit_bound    ; 3FE5 ПВ
+    CALL select_decimal_operation ; 3FE5 ПВ
     SUB B4                    ; 3FE7 −В
     RET                       ; 3FE8 ВВ
 

@@ -28,6 +28,8 @@ OTHER = {
     "tape-load",
     "manual-convert",
     "manual-branch",
+    "manual-56",
+    "library-03",
     "manual-array",
     "manual-strings",
     "manual-errors",
@@ -421,7 +423,23 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prefixes import guide as guide_prefix
 
         guide_prefix(prefix, rows, mark)
-    elif name.startswith("init-") and name in TRAINER:
+    elif name.startswith("order-") and name in TRAINER:
+        from .trainer_order import guide_order
+
+        guide_order(name, rows, mark)
+    elif not trainer and name in ("library-03", "manual-56"):
+        from .trainer_order import guide_standard_order
+
+        guide_standard_order(name, rows, mark)
+    elif name.startswith("unit-") and name in TRAINER:
+        from .trainer_definitions import guide_definition
+
+        guide_definition(name, rows, mark)
+    elif name.startswith("route-") and name in TRAINER:
+        from .trainer_returns import guide_return
+
+        guide_return(name, rows, mark)
+    elif name.startswith(("init-", "stride-")) and name in TRAINER:
         from .trainer_lists import guide_initial
 
         guide_initial(name, rows, mark)

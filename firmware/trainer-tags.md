@@ -62,7 +62,7 @@ last character of the assignment is still at $0501 in the keyboard buffer.
 The program never requested a reference to that address. Here is how the
 firmware constructs it.
 
-[Save the cursors](trainer/23_workspace.asm#L440) copies pointer nine
+[Save the cursors](trainer/23_workspace.asm#L444) copies pointer nine
 to eleven, then pointer two to ten. [The copy routine](trainer/20_pointers.asm#L249)
 stores the high byte first. In **letter-s** and **letter-l** the resulting
 words are $0505 and $012C.
@@ -104,7 +104,7 @@ eventually reaches the keyboard.
 
 ## Which zero did the firmware read?
 
-In **letter-i**, [the packed reader](trainer/3d_translator.asm#L430)
+In **letter-i**, [the packed reader](trainer/3d_translator.asm#L472)
 starts at $0FFF. The first pair is an installed byte containing zero.
 At $3E9A the next pair comes from $1000. The carry into the page was
 real. This second zero comes from an **absent** byte. The input field
@@ -142,7 +142,7 @@ leaves the message unchanged. Here are the values that determine it.
   byte of pointer three. The pointer is $015B. The byte $5B looks like a
   left bracket, so class five receives digit B.
 * [The check at $35CC](trainer/32_expressions.asm#L988) uses BA.low = 3.
-  This enables [the argument comparison](trainer/3d_translator.asm#L717).
+  This enables [the argument comparison](trainer/3d_translator.asm#L774).
   [Zero minus two](trainer/28_execution.asm#L537) gives $FE. Subtract
   one more to test whether the low digit was nonzero. E needs no borrow,
   so W1 is set. Both returns preserve it.

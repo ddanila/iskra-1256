@@ -1,3 +1,4 @@
+import { standardOrder, trainerOrder, checkOrder } from "./order-algorithms.mjs";
 import { standardPower, trainerPower, checkPower } from "./power-algorithms.mjs";
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
@@ -12,6 +13,7 @@ import { grammarAlgorithms, checkGrammar } from "./grammar-algorithms.mjs";
 import { conflictAlgorithms, checkConflict } from "./conflict-algorithms.mjs";
 import { parameterAlgorithms, checkParameter } from "./parameter-algorithms.mjs";
 import { listAlgorithms, checkList } from "./list-algorithms.mjs";
+import { returnAlgorithms, checkReturn } from "./return-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -30,6 +32,24 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  [
+    0x1163,
+    0x033c,
+    "Reverse a strict comparison",
+    "Both swap the two headers and eight pairs. П7 takes this path for И00 < И02 in the vector product. The trainer starts with the right operand in the first group, so uses it for > and ≤.",
+  ],
+  [
+    0x1165,
+    0x033e,
+    "Compare signs, scales and digit pairs",
+    "Success means the group at zero is greater than the group at eight. П7 returns zero in ACC. The trainer writes zero to B4 before dispatch. With A3.low = 4 it returns through $07F1.",
+  ],
+  [
+    0x1196,
+    0x0370,
+    "Test packed equality",
+    "Both overwrite the lowest pair of each group with its header. They stop at the first mismatch or the low-digit carry in A1. Compare manual-errors in П7 with order-eq-same in the trainer.",
+  ],
   [
     0x1602,
     0x0302,
@@ -250,6 +270,7 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    ...standardOrder,
     ...standardPower,
     ...standardQuotient,
     ...p7DigitAlgorithms,
@@ -272,13 +293,13 @@ const algorithms = {
       "A4.high ← low(ACC)\nselector ← byte(RAM[$37] − 14)\nselect reader via $2A27 + selector\nread page-local byte at offset A0",
     0x2b1d: "selector ← byte(BE − 2)\ngo to $2B:ROM[$2B:byte($21 + selector)]",
     0x1590:
-      "slot ← byte($92 + A4.high − 4)\ngo to $15:ROM[$15:slot]\nslots $92…$95 select +, −, ×, ÷",
+      "slot ← byte($92 + A4.high − 4)\ngo to $15:ROM[$15:slot]\nslots $92…$95 select +, −, ×, ÷\nslots $97, $98 and $99 select =, > and <",
     0x178c:
       "repeat\n  B4 ← byte(ACC + RAM[PAGE:A0])\n  RAM[A2:A1] ← B4\n  PAGE ← 0\n  increment A1 and propagate carry through A2\n  A0 ← byte(A0 + 1)\n  ACC ← 0\nuntil A0 & 7 = 0\nclear expression cell and return",
     0x223f:
       "B4 ← byte(ACC + BD)\nmode ← A4.high\nif mode & 4 go to binary conversion\nelse if mode & 8 read input\nelse decrement count and select numeric output",
     0x15cc:
-      "with ACC = 0, difference ← byte(B6 − B7)\nif difference = 0 test argument class ten\ncontinue at $15D3",
+      "with ACC = 0, difference ← byte(B6 − B7)\nif difference ≠ 0 adjust the index at $15D3\nelse test A5.high at $1EC6, class ten admits a label transfer",
     0x13d8:
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
@@ -292,6 +313,8 @@ const algorithms = {
     ...conflictAlgorithms,
     ...parameterAlgorithms,
     ...listAlgorithms,
+    ...returnAlgorithms,
+    ...trainerOrder,
     ...trainerAlgorithms,
     ...editorAlgorithms,
     ...transferAlgorithms,
@@ -349,7 +372,7 @@ const algorithms = {
     0x2564:
       "head ← A0 with ACC = 0\nif head < $20 save return cursor and replace it\nelse if (head & $C0) ≠ $80 enter option path\nelse\n  if head & $10 fetch argument\n  if head & $20 test depth\n  else dispatch low five bits",
     0x0854:
-      "slot ← byte($56 + A0.high)\ngo to $03:ROM[$08:slot]\n$56 divides, $57 combines signs, $59 multiplies",
+      "slot ← byte($56 + A0.high)\ngo to $03:ROM[$08:slot]\n$56 divides, $57 combines signs, $59 multiplies\n$5A and $5B compare in opposite orders, $5C tests equality",
     0x3e67:
       "pair ← ACC\nB1 ← B2\nA0 ← 7   B4 ← RAM[$5B]\nA1:A2 ← RAM[0:pair], RAM[0:byte(pair+1)]\ncopy pairs at $3E4F\nRAM[A1:A2] ← B1",
     0x3e4f:
@@ -479,6 +502,8 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4, rom) {
     if (!p7 && conflictAlgorithms[pc]) checkConflict(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && parameterAlgorithms[pc]) checkParameter(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && listAlgorithms[pc]) checkList(steps, i, ram, check, ramKiB * 1024);
+    if ((p7 ? standardOrder : trainerOrder)[pc]) checkOrder(p7, steps, i, ram, check);
+    if (!p7 && returnAlgorithms[pc]) checkReturn(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

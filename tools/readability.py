@@ -50,8 +50,23 @@ def load(image):
                 raise ValueError(f"{image} invalid bounded step at {address:04X}")
             if role == "instruction":
                 extra.add(address)
-            elif role not in ("reader", "table", "operand"):
+            elif role not in ("reader", "table", "operand", "outcome"):
                 raise ValueError(f"{image} invalid bounded role at {address:04X}")
+    other_exits = set()
+    for pc, witnesses in reader["prefixOutcomes"].items():
+        line = reader["lines"][pc]
+        for path, step, writer, bit in witnesses:
+            dest = line["taken" if bit != (line["op"] == "!W1") else "fall"]
+            if (
+                path not in bounded or not 1 <= step <= bounded[path]["end"]
+                or not any(p == path and role == "outcome" for p, _, role in reader["prefixes"][pc])
+                or dest in audit["edges"].get(pc, [])
+                or writer != 16384 and "tests" not in reader["lines"][str(writer)]
+                or bit not in (0, 1)
+            ):
+                raise ValueError(f"{image} invalid bounded exit at {int(pc):04X}")
+        if witnesses and "one successor" in audit["issues"].get(pc, []):
+            other_exits.add(int(pc))
     if extra != set(map(int, bounded_starts(image))) or extra - declared or extra & (unknown | retired):
         raise ValueError(f"{image} misclassified bounded instruction")
     for pc, condition in reader["conditions"].items():
@@ -69,6 +84,7 @@ def load(image):
         "bounded": len(bounded),
         "prefix_steps": reader["prefixSteps"],
         "extra": extra,
+        "other_exits": other_exits,
         "steps": reader["total"],
         "declared": declared,
         "retired": retired,
@@ -141,7 +157,8 @@ def checkpoint(data):
         "Retired starts still represented as raw bytes": f"{len(data['retired'] - data['declared']):,}",
         "Conditional sites with recorded flag writers": f"{len(data['flags']):,}",
         "Conditional sites with no recorded visit": f"{len(data['conditions'] - data['flags']):,}",
-        "Visited decisions missing a distinct second successor": f"{len(data['one']):,}",
+        "Visited decisions missing a second successor in completed sessions": f"{len(data['one']):,}",
+        "Of these, with a second exit in bounded recordings": f"{len(data['other_exits']):,}",
         "Of these, with checked caller conditions": f"{len(data['arguments']):,}",
         "Entries with a recorded example through return": f"{len(data['samples']):,}",
         "Unclassified bytes": f"{len(data['unknown']):,}",

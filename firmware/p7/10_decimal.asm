@@ -414,82 +414,123 @@ remember_search_byte:
     ST [target_flag]          ; 1160 ↑Я
     RET                       ; 1162 ВВ
 
-; Contract · Exchange the operand bytes before sign extraction.
-begin_exchange_decimal_bytes:
+; Contract · With ACC and page zero exchange both headers and all eight pairs
+;   before $1165. The left operand starts at zero in И00 < И02. With the operands
+;   exchanged the test succeeds when И02 is greater. See library-03 and trainer
+;   $033C.
+compare_second_greater:
     CALL exchange_decimal_bytes ; 1163 ПВ
 
-; Contract · Extract the sign before advancing the digit cursor.
-begin_extract_sign:
+; Contract · With ACC and page zero test whether (B2, $00…07) exceeds (B3,
+;   $08…0F). Separate signs, extend the scales and reverse the magnitudes for two
+;   negatives. A0…A2, B2…B4 and both groups are scratch. Return zero on success or
+;   one on failure. The interpreter saves ACC at $1510. The formatter also calls
+;   directly at $3494. Compare trainer $033E.
+compare_first_greater:
     CALL extract_sign         ; 1165 ПВ
-    ADD A0                    ; 1167 +А
-    ADD B4                    ; 1168 +В
+.scope
+.reg second_sign, A0
+.reg first_sign, B4
+    ADD second_sign           ; 1167 +А
+    ADD first_sign            ; 1168 +В
     SUBK 1                    ; 1169 −К
-    BW2 .check_sign           ; 116A УП2
-    ADD B4                    ; 116C +В
+    BW2 .test_order_bit       ; 116A УП2
+    ADD first_sign            ; 116C +В
     ANDI high_nibble_mask     ; 116D ∧
+.endscope
     BW1 .compare_exponents    ; 116F УП1
     CALL exchange_decimal_bytes ; 1171 ПВ
 
+; Equal signs add to zero modulo 256. Two negative signs
+; require the exchange above so that the smaller magnitude wins.
 .compare_exponents:
-    ADD B2                    ; 1173 +В
-    SUB B3                    ; 1174 −В
-    ST B4                     ; 1175 ↑В
-    SUB B4                    ; 1176 −В
-    BW2 .begin_digit_clear    ; 1177 УП2
+.scope
+.reg first_scale, B2
+.reg second_scale, B3
+.reg scale_difference, B4
+    ADD first_scale           ; 1173 +В
+    SUB second_scale          ; 1174 −В
+    ST scale_difference       ; 1175 ↑В
+    SUB scale_difference      ; 1176 −В
+.endscope
+    BW2 .compare_significands ; 1177 УП2
 
-.check_sign:
+; If signs differ B4 still holds the first sign. Otherwise
+; it holds a nonzero scale difference. Doubling copies its
+; sign to W2. A set bit means the first field loses.
+.test_order_bit:
     ADD B4                    ; 1179 +В
     ADD B4                    ; 117A +В
-    BW2 return_1              ; 117B УП2
+    BW2 return_comparison_failure ; 117B УП2
     RET                       ; 117D ВВ
 
-.begin_digit_clear:
+.compare_significands:
     CALL select_first_digit_group ; 117E ПВ
     ORI $0F                   ; 1180 ∨
-    ST A1                     ; 1182 ↑А
+.scope
+.reg first_pair, A0
+.reg second_pair, A1
+    ST second_pair            ; 1182 ↑А
 
-.select_page:
+; Starting at zero, subtract y and one, then add x. There is
+; a carry precisely for x > y. The branch clears ACC, so the
+; reverse test is independent. A tie advances towards pair zero.
+.compare_pair:
     PAGE                      ; 1183 УСМ
-    SUB [A1]                  ; 1184 −(А)
+    SUB [second_pair]         ; 1184 −(А)
     SUBK 1                    ; 1185 −К
-    ADD [A0]                  ; 1186 +(А)
-    BW2 finish_digit_comparison ; 1187 УП2
-    SUB [A0]                  ; 1189 −(А)
+    ADD [first_pair]          ; 1186 +(А)
+    BW2 return_comparison_success ; 1187 УП2
+    SUB [first_pair]          ; 1189 −(А)
     SUBK 1                    ; 118A −К
-    ADD [A1]                  ; 118B +(А)
-    BW2 return_1              ; 118C УП2
-    ADD A1                    ; 118E +А
+    ADD [second_pair]         ; 118B +(А)
+    BW2 return_comparison_failure ; 118C УП2
+    ADD second_pair           ; 118E +А
     SUBK.ST 1                 ; 118F −К↑
-    ADD A0                    ; 1190 +А
+    ADD first_pair            ; 1190 +А
     SUBK.ST 1                 ; 1191 −К↑
-    BW1 .select_page          ; 1192 УП1
+    BW1 .compare_pair         ; 1192 УП1
+.endscope
 
-return_1:
+; Entry · Set ACC to one after a failed strict comparison or a mismatch in
+;   equality. The incoming branch has cleared ACC.
+return_comparison_failure:
     ADDK 1                    ; 1194 +К
     RET                       ; 1195 ВВ
 
-; Contract · Save the incoming digit index and select the alternate group at offset eight.
-select_other_digits:
-    ST A0                     ; 1196 ↑А
+; Contract · With ACC and page zero copy B2 to pair zero and B3 to pair eight.
+;   Compare these headers before the other seven pairs. Increment A0 and A1 in
+;   step. Return one on a difference or zero on low carry in A1. Compare trainer
+;   $0370.
+compare_packed_equality:
+.scope
+.reg first_pair, A0
+.reg second_pair, A1
+.reg first_header, B2
+.reg second_header, B3
+    ST first_pair             ; 1196 ↑А
     ORI $08                   ; 1197 ∨
-    ST A1                     ; 1199 ↑А
-    ADD B2                    ; 119A +В
-    ST [A0]                   ; 119B ↑(А)
-    ADD B3                    ; 119C +В
-    ST [A1]                   ; 119D ↑(А)
+    ST second_pair            ; 1199 ↑А
+    ADD first_header          ; 119A +В
+    ST [first_pair]           ; 119B ↑(А)
+    ADD second_header         ; 119C +В
+    ST [second_pair]          ; 119D ↑(А)
 
 .compare_digit_pairs:
-    ADD [A0]                  ; 119E +(А)
-    SUB [A1]                  ; 119F −(А)
+    ADD [first_pair]          ; 119E +(А)
+    SUB [second_pair]         ; 119F −(А)
     SUBK 1                    ; 11A0 −К
-    BW2 return_1              ; 11A1 УП2
-    ADD A0                    ; 11A3 +А
+    BW2 return_comparison_failure ; 11A1 УП2
+    ADD first_pair            ; 11A3 +А
     ADDK.ST 1                 ; 11A4 +К↑
-    ADD A1                    ; 11A5 +А
+    ADD second_pair           ; 11A5 +А
     ADDK.ST 1                 ; 11A6 +К↑
     BNW1 .compare_digit_pairs ; 11A7 УП0
+.endscope
 
-finish_digit_comparison:
+; Entry · The last branch cleared ACC. Return zero for equal fields or a
+;   successful strict comparison of digit pairs.
+return_comparison_success:
     RET                       ; 11A9 ВВ
 
 ; observed · Send the device number through XCHG and test the IO reply

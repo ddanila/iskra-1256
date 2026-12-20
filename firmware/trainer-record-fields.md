@@ -83,7 +83,7 @@ Compare the following bytes **before** the function stores its result.
 | Saved address `01 0F` of A | $011F…$0120 | $0120…$0121 |
 | Fourth result byte | $0119 | $0120 |
 
-The multiplication still produces four. The [pair store](trainer/3d_translator.asm#L350)
+The multiplication still produces four. The [pair store](trainer/3d_translator.asm#L392)
 writes `40 00 00`. [The scale store](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E83&recording=p12-field-flag&step=4100268#machine-code)
 writes zero. That fourth byte is the page of A in the changed layout.
 The subsequent assignment therefore goes to

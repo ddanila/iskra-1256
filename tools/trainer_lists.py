@@ -122,7 +122,11 @@ def guide_initial(name, rows, mark):
 def boolean_initial(name, rows, mark, source, stop):
     parts = source.split("]:=")[1].split(";")[0]
     count = int(source.split("[1:")[1].split("]")[0])
-    index = int(source.split("IF X[")[1].split("]")[0])
+    formal = "BOOLEAN ARRAY T;" in source
+    symbol = "T" if formal else "X"
+    index = int(source.split(f"IF {symbol}[")[1].split("]")[0])
+    long = "<D-RUN>" in TRAINER[name].get("keys", "")
+    digits, stride = (12, 7) if long else (6, 4)
     repeat = "*" in parts
     values = (
         parts.split(",")
@@ -161,12 +165,18 @@ def boolean_initial(name, rows, mark, source, stop):
             "The first assignment has already popped the saved address and control from pointer three.",
         )
     for k, v in enumerate(values):
-        at = base + 4 * k
+        at = base + stride * k
         if k:
             stop(
                 0x3FC0,
                 "Advance by a numeric stride",
-                "The six-digit setting advances four bytes even for a Boolean.",
+                f"The {digits}-digit setting advances {stride} bytes even for a Boolean.",
+            )
+            stop(
+                0x32E7,
+                "Read the precision",
+                "Only the digit count controls this advance. Each Boolean store still uses one byte.",
+                read=(91, digits),
             )
         stop(
             0x223F,
@@ -184,13 +194,33 @@ def boolean_initial(name, rows, mark, source, stop):
         f"Pointer three is ${start:04X}. Append the stack address from pointer zero here.",
     )
     indexed = next(i for i, x in enumerate(rows) if x[0] == 0x3F75)
-    addr = base + 4 * (index - 1)
+    addr = base + stride * (index - 1)
+    if index == 1:
+        stop(
+            0x3F61,
+            "Use element one",
+            "The zero offset leaves the base unchanged.",
+            dest=0x3F75,
+        )
+    else:
+        stop(
+            0x3F67,
+            "Check control bit six",
+            "The Boolean type sets bit five. Bit six is clear, so test the digit count.",
+            dest=0x3F69,
+        )
+        stop(
+            0x3F6D,
+            "Choose the index stride",
+            f"Use {stride} bytes per index at {digits} digits.",
+            dest=0x3F73 if long else 0x3F6F,
+        )
     if pair(rows, indexed, 7) != addr:
         raise ValueError(f"{name} index stride")
     mark(
         indexed,
         "Finish indexing",
-        f"Stride four selects ${addr:04X} for X[{index}]. The next two stores clear the index.",
+        f"Stride {stride} selects ${addr:04X} for {symbol}[{index}]. The next two stores clear the index.",
     )
     read = next(
         i
@@ -202,28 +232,45 @@ def boolean_initial(name, rows, mark, source, stop):
     if rows[writer][-1] != byte:
         raise ValueError(f"{name} wrong last writer")
     if writer > saved:
-        offset = addr - start
-        if offset < 2:
-            what = "stack address"
-            site = 0x3694
-        elif offset < 4:
-            what = "address of A"
-            site = 0x388C
+        # Build the record forward from the reserved bytes. The called
+        # procedure adds three bytes and its own two-byte stack word.
+        fields = [(0x3694, 0, "stack address")]
+        if formal:
+            fields += [
+                (0x353C, 7, "saved call address"),
+                (0x353E, None, "control of P"),
+                (0x3694, 0, "procedure stack address"),
+            ]
+        fields += [
+            (0x388C, 7, "address of A"),
+            (0x355E, None, "control of A"),
+            (0x38BC, None, "expression flag"),
+            (0x35E6, 7, "array reference"),
+        ]
+        cursor = saved
+        for site, reg, what in fields:
+            source_step = next(i for i in range(cursor, indexed) if rows[i][0] == site)
+            if pair(rows, source_step, 3) != start:
+                raise ValueError(f"{name} unexpected workspace address")
+            length = 1 if reg is None else 2
+            if start <= addr < start + length:
+                if reg is None:
+                    value = (
+                        rows[source_step][3] & 255
+                        if site == 0x38BC
+                        else prior_byte(rows, 68, source_step)
+                    )
+                else:
+                    pointer = pair(rows, source_step, reg)
+                    value = pointer >> 8 if start == addr else pointer & 255
+                    what += f" (${pointer:04X})"
+                if value != byte or not source_step < writer < indexed:
+                    raise ValueError(f"{name} unexpected replacement")
+                break
+            start += length
+            cursor = source_step + 1
         else:
-            if offset != 5:
-                raise ValueError(f"{name} unknown collision")
-            what = "expression flag"
-            site = 0x38BC
-        source_step = next(
-            i for i in range(writer - 1, saved - 1, -1) if rows[i][0] == site
-        )
-        if offset < 4:
-            pointer = pair(rows, source_step, 0 if offset < 2 else 7)
-            if byte != (pointer >> 8 if not offset % 2 else pointer & 255):
-                raise ValueError(f"{name} unexpected pointer byte")
-            what += f" (${pointer:04X})"
-        elif byte != 128:
-            raise ValueError(f"{name} expression flag")
+            raise ValueError(f"{name} unknown collision")
         mark(
             writer,
             "Overwrite the initializer",

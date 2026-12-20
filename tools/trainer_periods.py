@@ -6,6 +6,20 @@ PERIODS = {
     "tail-zero": (193680, 242),
     "tail-link": (190213, 261),
     "switchprev-zero": (422102, 87),
+    # RETURN during a still open DO. The first call at $2DAC can
+    # change pointer six. Begin the comparison on the next visit.
+    "route-main-early": (55418, 28),
+    "route-main-inside": (57650, 28),
+    "route-main-inner": (92719, 28),
+    "route-main-outer": (107762, 28),
+    "route-main-back": (91863, 28),
+    "route-sub-early": (94686, 28),
+    "route-call-early": (112862, 28),
+    "route-call-inside": (115094, 28),
+    "route-call-logical": (138018, 28),
+    "route-call-never": (139201, 28),
+    "route-fun-early": (214964, 28),
+    "route-call2-early": (162435, 28),
 }
 
 

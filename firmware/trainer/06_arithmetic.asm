@@ -768,8 +768,13 @@ raise_to_integer_power:
     CALL lookup_digit_pair    ; 0844 ПВ
     RET                       ; 0846 ВВ
 
-; observed · Save ACC in A0 and compare it with fourteen
-check_digit_bound:
+; observed · Route the decimal selector to the digit directory or an arithmetic operation
+; Contract · ACC selects the arithmetic operation. Save it in A0 and select page
+;   zero. Values up to fourteen index the packed directory. For larger values put
+;   four in A3.low for a direct return. Use the high digit in A3.high and at
+;   $0854. Thus $40, $50 and $60 select the comparisons at $033E, $033C and $0370.
+;   These routes return the result in B4.
+select_decimal_operation:
     ST A0                     ; 0847 ↑А
     CALL select_arithmetic_page ; 0848 ПВ
     ADDI $0E                  ; 084A +С
@@ -783,11 +788,11 @@ check_digit_bound:
     DISPATCH $03              ; 0854 ПК
     .byte lo(divide_decimal_operands) ; 0856 dispatch offset
     .byte lo(combine_signs)   ; 0857 dispatch offset
-    .byte lo(compare_b3_with_80) ; 0858 dispatch offset
+    .byte lo(negate_second_before_sum) ; 0858 dispatch offset
     .byte lo(multiply_decimal_operands) ; 0859 dispatch offset
-    .byte lo(extract_and_check_sign) ; 085A dispatch offset
-    .byte lo(prepare_sign_and_digit_index) ; 085B dispatch offset
-    .byte lo(initialize_decimal_pair) ; 085C dispatch offset from $0854
+    .byte lo(compare_first_greater) ; 085A dispatch offset
+    .byte lo(compare_second_greater) ; 085B dispatch offset
+    .byte lo(compare_packed_equality) ; 085C dispatch offset from $0854
 
 .lookup_low_digit:
     ADD.L A0                  ; 085D +МА

@@ -32,7 +32,7 @@ second prints one. Check these addresses in order.
    pointer three. This occupies $010F and $0110. Preparing the
    assignment to A then appends A’s address at $0111 and $0112 via
    $388C. Its high byte replaces the second initializer.
-4. [Indexing](trainer/3d_translator.asm#L653) also uses four bytes.
+4. [Indexing](trainer/3d_translator.asm#L710) also uses four bytes.
    Offsetting the base by four lands at $0111. The [Boolean
    load](trainer/32_expressions.asm#L180) copies that byte to $42.
    Zero selects the second arm of IF. One selects the first.
@@ -129,7 +129,7 @@ $1DED through $1E2B. A further parenthesized list instead calls
 $1E0A recursively [through $1E20](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1E5E&recording=io-inner&step=165241#machine-code).
 The comma emits $96. $97 introduces the index control at $1D46.
 
-At [the shared exit](trainer/3d_translator.asm#L81) control $96
+At [the shared exit](trainer/3d_translator.asm#L100) control $96
 requests another selector. $97 returns to the precedence comparison.
 In **io-inner** the [first X](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3D52&recording=io-inner&step=321632#machine-code)
 takes the former path and [the first Y](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3D52&recording=io-inner&step=329153#machine-code)
