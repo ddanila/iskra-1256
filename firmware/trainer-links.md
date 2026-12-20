@@ -51,7 +51,7 @@ high first, starting at $66 plus twice its number.
    `82 10 00 B8`. Its last two bytes have not changed. Closing the
    scope [restores thirteen](trainer/28_execution.asm#L1527) from
    pointer four. The copy in the record survives.
-4. [Enter the block](trainer/32_expressions.asm#L1139). $3694 appends
+4. [Enter the block](trainer/32_expressions.asm#L1162). $3694 appends
    the stack address at pointer three. $3698 replaces the word that
    referred to itself with the advanced pointer three, here $011C.
    The bytes at $00B8 now begin `01 1C A2 E1`. Ordinary scalar
@@ -66,13 +66,13 @@ high first, starting at $66 plus twice its number.
    $80 at $00F0, the entry for **P**.
 6. `A:=T` follows the pair at $00E4 through $321C and $2964.
    Pointer seven becomes $00B8. $3E9A reads $01 there. The copy
-   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2063)
+   into A starts at $0116. On return [class four](trainer/32_expressions.asm#L2086)
    still requests the result of F. The first pair at $011C is $FF,
    so $32DC reports 0102.
 
 Change only the last argument to `(F)` in **formal-evaluate**.
 F now runs at $00CA, writes three and returns. Its evaluated value
-occupies $0126. At [the binding](trainer/3c_fortran.asm#L131)
+occupies $0126. At [the binding](trainer/3c_fortran.asm#L132)
 pointer seven takes $0126 and five takes $00E2 from the stack.
 $3CA0 adds two to five. $3CA4 writes `01 26` at $00E4 through
 selector $75. The same load in P now reads $30 as the first pair.
@@ -125,7 +125,7 @@ The following sequence explains the second entry to P.
 | 257,656 | The precedence table at $3928 gives zero for the $28 marker. Execution then resumes at the following byte. |
 | 257,716 | $290E stores $3B, the semicolon following the inner END. |
 | 257,778 | The next stacked selector is $05. The table at $3905 returns one. The subtraction at $3958 gives zero with full carry. |
-| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2143). |
+| 257,784 | Slot $39AB sends $05 to [the body search](trainer/32_expressions.asm#L2166). |
 | 257,818 | $3A61 starts at $00E6, just beyond T’s four-byte record. |
 | 258,231 | $3A63 copies $00F0 to pointer two. This time P reads the cleared argument and writes zero to A. |
 

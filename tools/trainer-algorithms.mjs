@@ -5,7 +5,7 @@ export const trainerAlgorithms = {
     "S ← snapshot of pairs $08…$0F, followed by zero\nfor i = 0…7\n  write S[i].high to the low digit at A2\n  advance A0, testing W1 for $0F → $10\n  copy S[i+1] to A1 and its low digit to the high digit at A2\n  if last return, else advance A1 and A2\nmultiply uses A1 = $08, divide uses A2 = $08",
   0x6ef:
     "A0 ← 0, A1 ← 8\nrepeat\n  A2 ← RAM[A1]\n  RAM[A1] ← RAM[A0]\n  RAM[A0] ← A2\n  advance A0 and A1\nuntil the increment of A1 carries out of its low digit\nreturn without exchanging B2 and B3 again",
-  0xaf: "x ← A2 in 0…99, ACC = 0\nq ← x div 8, r ← x mod 8\nA2 ← 16q + r\nif q = 0 return\ncorrection ← −2q − 6[q ≥ 8] − 6[q ≥ 12]\nrepeat\n  A2 ← byte(A2 + correction)\n  correction ← −6\nuntil the low digit carries\nreturn packed tens and units",
+  0xaf: "x ← A2 & $7F, ACC = 0\nq ← x div 8, r ← x mod 8\nA2 ← 16q + r\nif q = 0 return\ncorrection ← −2q − 6[q ≥ 8] − 6[q ≥ 12]\nrepeat\n  A2 ← byte(A2 + correction)\n  correction ← −6\nuntil the low digit carries\nreturn tens and units, including tens 10…12 for x ≥ 100",
   0x7aa:
     "t ← A1.high, u ← A1.low\nACC ← −6t from six subtractions\nA1 ← byte(16t + u + ACC) = 10t + u\nreturn with ACC zero",
   0x482:
@@ -114,10 +114,11 @@ export function checkArgumentOrDigits(image, steps, i, ram, check) {
       break;
     }
     case 0xaf: {
-      const x = ram[26],
+      // (input & $F8) + input is stored as a byte. Bit seven cancels.
+      const x = ram[26] & 127,
         q = x >> 3;
       let digits = (q << 4) + (x & 7);
-      check(!acc && x < 100 && stored(3, 26, digits));
+      check(!acc && stored(3, 26, digits));
       check(dest(5) === (q ? 0xb7 : 0xcd));
       if (!q) break;
       check(dest(8) === (q < 8 ? 0xc3 : 0xbb));

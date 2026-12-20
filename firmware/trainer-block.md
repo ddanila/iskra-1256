@@ -29,7 +29,7 @@ input of zero can both be true in the same transaction.
 In §6.9.3 the third command bit participates in the read gate. Table 11
 on p. 34 selects the extended status for ВУС ($0F). For a forward read
 without ВУС, the eight information bits come from positions 2…9 of
-Рг2. This explains the order in [the poll](trainer/10_translation.asm#L1326).
+Рг2. This explains the order in [the poll](trainer/10_translation.asm#L1365).
 The trainer sends $0D, checks ready with $0F, then polls with $04.
 Only **after** the final $04 does $158F exchange IN. Supplying the
 byte at $0D alone loses it to the later calls. See the [short TAP
@@ -57,17 +57,17 @@ reached RAM in each attempt. The last went to $0020.
 
 ## What RECORD saves
 
-[Select the command](trainer/10_translation.asm#L1242) with BF = $10
+[Select the command](trainer/10_translation.asm#L1281) with BF = $10
 for TAPE or $11 for RECORD. During numeric input the earlier test
 at $10F5 diverts both commands to 0035. Otherwise A0 starts at zero
 and counts retries. [Rewind](trainer/1d_selectors.asm#L437) only if
 the beginning flag is absent. Wait while the motion bit is set.
 A fresh $0F after the settling delay checks readiness again. RECORD
 checks write protection separately. A reply of two with IN = $13
-takes [the 0144 path](trainer/10_translation.asm#L1271) before
+takes [the 0144 path](trainer/10_translation.asm#L1310) before
 the first write.
 
-[The delay](trainer/10_translation.asm#L1205) stores ACC in A4 and
+[The delay](trainer/10_translation.asm#L1244) stores ACC in A4 and
 clears A5…A7. A7 must wrap 256 times to wrap A6 once. Each A6 wrap
 advances A5. The final subtract-one borrows when A5 reaches A4.
 The loop takes `9 + 393990 × ACC` retired instructions including RET.
@@ -98,7 +98,7 @@ last byte finish. It does not measure when the tape is magnetized.
 | $0018…0FF7 | $0020…0FFF | Skip the live A registers. B0 is included |
 | $0FF8 | A5 | Sum of the preceding 4,088 bytes modulo 256 |
 
-[Advance](trainer/10_translation.asm#L1449) tests the low borrow from
+[Advance](trainer/10_translation.asm#L1488) tests the low borrow from
 zero minus A6. It recognizes page zero because every payload page
 is below $10. At $0017 it substitutes $1F before incrementing A7.
 A full carry from $FF increments A6. At page $10 the sender takes
@@ -116,7 +116,7 @@ that snapshots the whole memory before the first write.
 
 ## One reader, two uses
 
-[Read or verify](trainer/10_translation.asm#L1357) stores the incoming ACC
+[Read or verify](trainer/10_translation.asm#L1396) stores the incoming ACC
 in A2, rewinds if necessary and starts playback. The $0C request consumes
 no payload. The loop issues one $0D per data or checksum byte.
 
@@ -151,12 +151,12 @@ Compare the transcript with the [display cells](../docs/bosgi.md).
 
 Follow [the changed sum](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=15AF&recording=p12-checksum#machine-code).
 TAPE has already stored the last byte. The received sum is $61
-and the recomputed sum is $60. The [difference](trainer/10_translation.asm#L1409)
+and the recomputed sum is $60. The [difference](trainer/10_translation.asm#L1448)
 is one. Subtracting one gives zero **without** a borrow, so W2 takes
 $156C. Equal sums would have produced $FF **with** a borrow.
 
 $15BA checks A3 before testing A0. For a transfer error A3 is zero.
-A0 values zero and one request another attempt. At two, [cleanup](trainer/10_translation.asm#L1442)
+A0 values zero and one request another attempt. At two, [cleanup](trainer/10_translation.asm#L1481)
 stops playback and computes the comparison again. That fourth
 comparison produces no fourth read. The caller discards the result
 and reports 0145. No step restores the old program. DISPLAY runs
@@ -193,9 +193,9 @@ first.
 | p12-end-verify | Ready drops on the verification separator | 4,089 | Rewinds to position zero | 1 |
 
 The sender at $09E8 returns through $09EF in both cases. For a
-payload byte, the [return to $1548](trainer/10_translation.asm#L1307)
+payload byte, the [return to $1548](trainer/10_translation.asm#L1346)
 jumps to $1538 with W1 set and RECORD ends. For the checksum the
-return goes to [$154D](trainer/10_translation.asm#L1316). ACC is zero
+return goes to [$154D](trainer/10_translation.asm#L1355). ACC is zero
 even after a fault. Adding one clears both carries. The delay
 preserves A3 and the device selection. $1550 sends stop write, then
 $1552 ignores that reply too. Verification begins at $1553.

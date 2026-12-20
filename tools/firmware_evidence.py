@@ -317,9 +317,7 @@ RAW_SITES = {
         "Media and operator workspace overlays": "3626 3633 3644 3696 36A2 36D3 36DE 3713 3870 3873 3894 38A2 38B6 38C3 38F3 3A23 3F5C 3F9E 3FD8 3FF2",
     },
     "trainer": {
-        "Console or translation state without a confirmed owner": "1160 133B",
-        "First RAM byte of the RECORD block, independent of workspace ownership": "152B",
-        "Runtime scratch with no stable role across calls": "29AB 29B4 3C91",
+        "Numeric input clears $63, but its consumer is unknown": "1160",
     },
 }
 

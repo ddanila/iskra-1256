@@ -877,7 +877,9 @@ store_decimal_carry:
 
 ; For x = 8q + r the first store gives 16q + r. The same loop at
 ; trainer $00AF subtracts 2q and corrects each decimal borrow by six.
-; The high-count path at $1331 needs x ≥ 96 in the two-digit range.
+; Bit seven cancels when the masked part is doubled. $1331 needs
+; (x & $7F) ≥ 96. At 100 the high digit becomes ten, as in the
+; trainer wide-156 replay. П7 callers have different input limits.
 ; Contract · With ACC zero, pack a binary count from 0 to 99 into the two digits of A2. Return with zero ACC and unchanged page. See the display at $1C73, transfer at $220E, translation at $2E9C and long group at $3EDA.
 pack_decimal_digits:
 .scope

@@ -83,7 +83,7 @@ resume_after_field_io:
 
 start_formatted_output:
     CALL set_runtime_mode_high ; 3D56 ПВ
-    ADD [expression_flag_b]   ; 3D58 +Я
+    ADD [output_list_done]    ; 3D58 +Я
     SUBK 1                    ; 3D5A −К
     BW2 finish_format_control ; 3D5B УП2
 
@@ -97,7 +97,7 @@ write_next_element:
 
 ; Entry · Both direct and named output call the formatter in П10 and test $7E:$7F for another item. See boolean-literal and array-io.
 write_current_field:
-    CALL compare_runtime_mode_with_2 ; 3D61 ПВ
+    CALL advance_format_if_needed ; 3D61 ПВ
     BANK                      ; 3D63 УСП
     CALL write_typed_field    ; 3D64 ПВ
     ADDI items_left_high      ; 3D66 +С
@@ -112,10 +112,10 @@ write_current_field:
     XORI $A1                  ; 3D74 ДС
     BNW1 resume_after_field_io ; 3D76 УП0
     ADDK 1                    ; 3D78 +К
-    ST [expression_flag_b]    ; 3D79 ↑Я
+    ST [output_list_done]     ; 3D79 ↑Я
 
 finish_format_control:
-    CALL compare_runtime_mode_with_2 ; 3D7B ПВ
+    CALL advance_format_if_needed ; 3D7B ПВ
     JMP resume_after_field_io ; 3D7D БП
 
 ; Dispatch $39D1 index $07

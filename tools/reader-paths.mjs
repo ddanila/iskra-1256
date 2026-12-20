@@ -2,6 +2,7 @@ import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorith
 import { standardKeys, trainerKeys, checkKeys } from "./keyboard-algorithms.mjs";
 import { blockAlgorithms, checkBlock } from "./block-algorithms.mjs";
 import { waitAlgorithms, checkWait } from "./wait-algorithms.mjs";
+import { formatAlgorithms, checkFormat } from "./format-algorithms.mjs";
 import { linkAlgorithms, checkLink } from "./link-algorithms.mjs";
 import { positionAlgorithms, checkPosition } from "./position-algorithms.mjs";
 import { debugAlgorithms, checkDebug } from "./debug-algorithms.mjs";
@@ -84,7 +85,7 @@ const pairs = [
     0x1321,
     0x00af,
     "Pack two decimal digits",
-    "Both convert a binary count in A2 to packed digits. The branches move with the block. П7 also uses it for program fields, while the trainer packs scales at $04D6 and $1476.",
+    "Both split A2 & $7F into tens and units. П7 uses this for program fields. In the trainer compare LN at $04D6 with wide-156 at $1476, where the tens digit becomes punctuation.",
   ],
   [
     0x1709,
@@ -233,6 +234,7 @@ const algorithms = {
     ...positionAlgorithms,
     ...blockAlgorithms,
     ...waitAlgorithms,
+    ...formatAlgorithms,
     ...trainerPrinter,
     ...trainerKeys,
     ...declarationAlgorithms,
@@ -401,6 +403,7 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4) {
     if (!p7 && positionAlgorithms[pc]) checkPosition(steps, i, ram, check);
     if (!p7 && blockAlgorithms[pc]) checkBlock(steps, i, ram, check);
     if (!p7 && waitAlgorithms[pc]) checkWait(steps, i, ram, check, ramKiB * 1024);
+    if (!p7 && formatAlgorithms[pc]) checkFormat(steps, i, ram, check);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);
     if (!p7 && editorAlgorithms[pc]) checkEditor(steps, i, ram, check);
     if (!p7 && transferAlgorithms[pc]) checkTransfer(steps, i, ram, check, ramKiB * 1024);

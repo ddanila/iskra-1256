@@ -405,7 +405,7 @@ normalize_listing_quote:
 ; observed · Copy through A6 into the block at $90 and save B2
 copy_to_decimal_workspace:
     ST A6                     ; 299E ↑А
-    ADDI $90                  ; 299F +С
+    ADDI saved_decimal_pairs  ; 299F +С
     ST A7                     ; 29A1 ↑А
     CALL copy_eight_byte_group ; 29A2 ПВ
     ADD B2                    ; 29A4 +В
@@ -416,19 +416,19 @@ copy_to_decimal_workspace:
 restore_second_operand:
     ADD [saved_execution_b2]  ; 29A8 +Я
     ST B3                     ; 29AA ↑В
-    ST [$90]                  ; 29AB ↑Я
+    ST [saved_decimal_pairs]  ; 29AB ↑Я
     ADDI $08                  ; 29AD +С
     JMP initialize_execution_window ; 29AF БП
 
-; Contract · Restore B2 from its execution save slot before clearing the scratch fields.
+; Contract · ACC zero. Restore B2 from the execution save slot and clear the first saved pair before copying all eight pairs to page zero $00…07. The least significant pair is therefore zero. Enter at $29A8 to put the same value in the second group.
 restore_execution_b2:
     ADD [saved_execution_b2]  ; 29B1 +Я
     ST B2                     ; 29B3 ↑В
-    ST [$90]                  ; 29B4 ↑Я
+    ST [saved_decimal_pairs]  ; 29B4 ↑Я
 
 initialize_execution_window:
     ST A7                     ; 29B6 ↑А
-    ADDI $90                  ; 29B7 +С
+    ADDI saved_decimal_pairs  ; 29B7 +С
     ST A6                     ; 29B9 ↑А
     CALL copy_eight_byte_group ; 29BA ПВ
     RET                       ; 29BC ВВ

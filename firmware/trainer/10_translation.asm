@@ -349,7 +349,7 @@ read_typed_field:
 
 .reset_mantissa:
     CALL clear_digits_and_set_exponent ; 115E ПВ
-    ST [$63]                  ; 1160 ↑Я
+    ST [$63]                  ; 1160 ↑Я · zero at each numeric restart, no identified field reader
     ST B2                     ; 1162 ↑В
     ADDI $87                  ; 1163 +С
     ST [digit_cursor]         ; 1165 ↑Я
@@ -691,16 +691,16 @@ gate_printer_character:
     CALL emit_encoded_character ; 12D5 ПВ
     RET                       ; 12D7 ВВ
 
-; observed · Alternate between high and low digits at A4. Retreat the pointer after the low half.
+; Contract · ACC zero. With BD.low zero select page zero, set BD to one and read the high half at A4. Otherwise read the low half, decrement A4 modulo 256 and clear BD twice. Return through $12FD after sending the nibble plus $30 via $12C0. Pair zero can be followed by $FF.
 emit_packed_digit:
-    SUB BD                    ; 12D8 −В
+    SUB digit_half            ; 12D8 −В
     BW1 select_high_digit     ; 12D9 УП1
-    ADD.L [A4]                ; 12DB +М(А)
+    ADD.L [digit_pair_index]  ; 12DB +М(А)
     ST B0                     ; 12DC ↑В
-    ADD A4                    ; 12DD +А
+    ADD digit_pair_index      ; 12DD +А
     SUBK.ST 1                 ; 12DE −К↑
-    ST BD                     ; 12DF ↑В
-    ST BD                     ; 12E0 ↑В
+    ST digit_half             ; 12DF ↑В
+    ST digit_half             ; 12E0 ↑В
     ADD B0                    ; 12E1 +В
     JMP emit_decimal_digit    ; 12E2 БП
 
@@ -733,8 +733,8 @@ repeat_output_byte:
     RET                       ; 12F6 ВВ
 
 unpack_high_digit:
-    ST BD                     ; 12F7 ↑В
-    ADD.H [A4]                ; 12F8 +С(А)
+    ST digit_half             ; 12F7 ↑В
+    ADD.H [digit_pair_index]  ; 12F8 +С(А)
 
 ; observed · Add the character code for zero to the digit in ACC and pass it to the printer gate.
 emit_decimal_digit:
@@ -743,47 +743,52 @@ emit_decimal_digit:
     RET                       ; 12FD ВВ
     .byte $26, $3B            ; 12FE unclassified
 
-; Focus · Translation flags · Check the top bit of A0 before testing A3.
+; Focus · Number display · Convert a packed value to a typed field and restore the original after rounding.
 .org $1300
 
-mask_a0_with_80:
-    ADD A0                    ; 1300 +А
+; Contract · Start with ACC zero. W1 set and ACC zero when the point belongs
+;   before the first digit (A0 zero or negative). Otherwise return A0.
+test_point_before_digits:
+    ADD point_distance        ; 1300 +А
     ANDI sign_bit             ; 1301 ∧
     XORI $80                  ; 1303 ДС
     BNW1 .check_zero          ; 1305 УП0
     RET                       ; 1307 ВВ
 
 .check_zero:
-    ADD A0                    ; 1308 +А
+    ADD point_distance        ; 1308 +А
     XORI $00                  ; 1309 ДС
     RET                       ; 130B ВВ
 
-test_a3_w1:
-    SUB A3                    ; 130C −А
-    BW1 .use_precision_digits ; 130D УП1
+; Contract · If A3 is one send a minus through $12C0. BA counts
+;   digit positions. If they cover precision, A2 receives the available
+;   digits. A shorter field sends A0 in A6 and BA in ACC to $13F2.
+sign_and_precision:
+    SUB needs_minus           ; 130C −А
+    BW1 .use_precision        ; 130D УП1
     ADDI $2D                  ; 130F +С
     CALL gate_printer_character ; 1311 ПВ
 
-.use_precision_digits:
+.use_precision:
     ADD [precision_digits]    ; 1313 +Я
     SUBK 1                    ; 1315 −К
-    SUB BA                    ; 1316 −В
-    BW2 .save_output_offsets  ; 1317 УП2
+    SUB digits_to_emit        ; 1316 −В
+    BW2 .round                ; 1317 УП2
     ADD [precision_digits]    ; 1319 +Я
-    ST A2                     ; 131B ↑А
+    ST available_digits       ; 131B ↑А
     RET                       ; 131C ВВ
 
-.save_output_offsets:
-    ADD A0                    ; 131D +А
+.round:
+    ADD point_distance        ; 131D +А
     ST A6                     ; 131E ↑А
-    ADD BA                    ; 131F +В
+    ADD digits_to_emit        ; 131F +В
     JMP save_offset_and_round ; 1320 БП
 
 ; Contract · ACC zero. Nonzero $3C selects the Boolean in $42. Emit TRUE for a nonzero byte or FALSE for zero. Otherwise load A5 from $3D for numeric formatting.
 write_typed_field:
     ADD [boolean_field]       ; 1322 +Я
     XORI $00                  ; 1324 ДС
-    BW1 .add_expression_bit_four ; 1326 УП1
+    BW1 .read_numeric_type    ; 1326 УП1
 ; Zero borrows at $132A, so it adds two to $E8. With a nonzero
 ; value the branch skips that increment and sends $E8 unchanged.
     ADD [boolean_value]       ; 1328 +Я
@@ -796,63 +801,74 @@ write_typed_field:
     CALL emit_encoded_character ; 1330 ПВ
     RET                       ; 1332 ВВ
 
-.add_expression_bit_four:
-    ADD [translator_right]    ; 1333 +Я
+.read_numeric_type:
+    ADD [real_field]          ; 1333 +Я
 
-; Contract · Save ACC in A5. A5 zero requests integer digits. Load the signed exponent into A0, mode into A1 and width into A2. Print the field or a run of currency marks.
+; Contract · $1333 supplies the type. $33AC and $33B7 enter here
+;   with ACC zero for a subscript. A5 zero requests integer digits.
+;   A1 zero omits the width check. Otherwise E requires seven columns
+;   and F three. Signs count later. Both short paths send A2 marks.
+;   Digit pairs occupy page zero $00…07. Real output backs them up at
+;   $10…17 and B2 at $65. Treat A0…A7, B0, BA…BD and flags as scratch.
+;   Calls to $12C0 send characters. Integer and short paths RET at
+;   $135A or $1378. Prepared real fields restore B2 and RET at $148C.
 format_numeric_field:
-    ST A5                     ; 1335 ↑А
+    ST field_is_real          ; 1335 ↑А
     ADD B2                    ; 1336 +В
     ST A0                     ; 1337 ↑А
     ADD [runtime_mode]        ; 1338 +Я
-    ST A1                     ; 133A ↑А
-    ADD [$4B]                 ; 133B +Я
-    ST A2                     ; 133D ↑А
-    SUB A1                    ; 133E −А
+    ST field_mode             ; 133A ↑А
+    ADD [field_width]         ; 133B +Я
+    ST field_columns          ; 133D ↑А
+    SUB field_mode            ; 133E −А
     BW2 classify_numeric_field ; 133F УП2
-    SUB A5                    ; 1341 −А
+    SUB field_is_real         ; 1341 −А
     BW2 classify_numeric_field ; 1342 УП2
-    ADD [translation_flag]    ; 1344 +Я
+    ADD [exponent_format]     ; 1344 +Я
     SUBK 1                    ; 1346 −К
-    BNW1 .add_translation_flag ; 1347 УП0
-    ADDI $06                  ; 1349 +С
-    SUB A2                    ; 134B −А
-    BW2 repeat_currency_marker ; 134C УП2
+    BNW1 .test_fixed_minimum  ; 1347 УП0
+    ADDI e_fixed_columns      ; 1349 +С
+    SUB field_columns         ; 134B −А
+    BW2 repeat_currency_marker ; 134C УП2 · 6 ≥ width, including E6.1
 
-.add_translation_flag:
-    ADD [translation_flag]    ; 134E +Я
+.test_fixed_minimum:
+    ADD [exponent_format]     ; 134E +Я
     SUBK 1                    ; 1350 −К
     BW1 classify_numeric_field ; 1351 УП1
-    ADD A2                    ; 1353 +А
+    ADD field_columns         ; 1353 +А
     SUBK 3                    ; 1354 −К
     BW2 classify_numeric_field ; 1355 УП2
 
 repeat_currency_marker:
-    ADD A2                    ; 1357 +А
+    ADD field_columns         ; 1357 +А
 
 emit_overflow_markers:
     CALL repeat_currency_sign ; 1358 ПВ
 
-; observed · Return to the translator caller
-finish_translation_test:
+; Contract · Short or integer exit. Return after sending the last character.
+return_after_field:
     RET                       ; 135A ВВ
 
+; Entry · B2 = $40 with zero leading pair prints zero. A nonzero
+;   leading pair with that header is a scale of −64. For a real value
+;   split off the sign and extend bit six, then advance by one to get
+;   the point distance. An integer with a negative scale prints zero.
 classify_numeric_field:
     CALL check_zero_exponent  ; 135B ПВ
     BW1 .check_leading_field  ; 135D УП1
     ADD A0                    ; 135F +А
     ANDI $40                  ; 1360 ∧
     BW1 .test_sign            ; 1362 УП1
-    ADD A5                    ; 1364 +А
+    ADD field_is_real         ; 1364 +А
     SUBK 1                    ; 1365 −К
     BW2 .test_sign            ; 1366 УП2
 
 .check_leading_field:
-    SUB A5                    ; 1368 −А
+    SUB field_is_real         ; 1368 −А
     BW2 .check_padding        ; 1369 УП2
-    SUB A1                    ; 136B −А
+    SUB field_mode            ; 136B −А
     BW2 .emit_leading_zero    ; 136C УП2
-    ADD A2                    ; 136E +А
+    ADD field_columns         ; 136E +А
     SUBK 3                    ; 136F −К
     CALL repeat_spaces        ; 1370 ПВ
 
@@ -867,9 +883,9 @@ classify_numeric_field:
 .check_padding:
 ; The zero integer needs one column. Unformatted mode skips padding.
 ; For I8 the field width in A2 requests seven spaces and a single 0.
-    SUB A1                    ; 1379 −А
+    SUB field_mode            ; 1379 −А
     BW2 .emit_zero            ; 137A УП2
-    ADD A2                    ; 137C +А
+    ADD field_columns         ; 137C +А
     SUBK 1                    ; 137D −К
     CALL repeat_spaces        ; 137E ПВ
     JMP .emit_zero            ; 1380 БП
@@ -881,82 +897,90 @@ classify_numeric_field:
     ADDK 1                    ; 1387 +К
 
 .split_sign:
-    ST A3                     ; 1388 ↑А
+    ST needs_minus            ; 1388 ↑А
     ADD A0                    ; 1389 +А
     ANDI magnitude_mask       ; 138A ∧
     ST A0                     ; 138C ↑А
     ADD A0                    ; 138D +А
     ANDI $40                  ; 138E ∧
-    BW1 .increment_a0         ; 1390 УП1
+    BW1 .count_integer_digits ; 1390 УП1
     ADD A0                    ; 1392 +А
     ORI sign_bit              ; 1393 ∨
     ST A0                     ; 1395 ↑А
 
-.increment_a0:
+.count_integer_digits:
     ADD A0                    ; 1396 +А
     ADDK.ST 1                 ; 1397 +К↑
-    SUB A1                    ; 1398 −А
+    SUB field_mode            ; 1398 −А
     BW2 .check_precision_limit ; 1399 УП2
-    ADD [translation_flag]    ; 139B +Я
+    ADD [exponent_format]     ; 139B +Я
     SUBK 1                    ; 139D −К
     BNW1 .check_width         ; 139E УП0
-    ADD A5                    ; 13A0 +А
+    ADD field_is_real         ; 13A0 +А
     SUBK 1                    ; 13A1 −К
-    BW2 .check_precision_limit ; 13A2 УП2
+; E is still selected after loading the second I in 2E9.1. But
+; $2CFA has replaced $3D with zero, so the width test is for an integer.
+    BW2 .check_precision_limit ; 13A2 УП2 · take only for a real field
 
 .check_width:
-    SUB A5                    ; 13A4 −А
-    BW2 .subtract_a3_from_a2  ; 13A5 УП2
+    SUB field_is_real         ; 13A4 −А
+    BW2 .count_columns        ; 13A5 УП2
     SUBK 1                    ; 13A7 −К
 
-.subtract_a3_from_a2:
-    ADD A2                    ; 13A8 +А
-    SUB A3                    ; 13A9 −А
-    SUB A0                    ; 13AA −А
+.count_columns:
+    ADD field_columns         ; 13A8 +А
+    SUB needs_minus           ; 13A9 −А
+    SUB point_distance        ; 13AA −А
     BW2 .check_precision_limit ; 13AB УП2
-    ADD.H A0                  ; 13AD +СА
+    ADD.H point_distance      ; 13AD +СА
     ADDK 4                    ; 13AE +К
     BNW1 repeat_currency_marker ; 13AF УП0
 
 .check_precision_limit:
-    ADD A5                    ; 13B1 +А
+    ADD field_is_real         ; 13B1 +А
     SUBK 1                    ; 13B2 −К
     BW2 prepare_number_output ; 13B3 УП2
     ADD [precision_digits]    ; 13B5 +Я
-    SUB A0                    ; 13B7 −А
+    SUB point_distance        ; 13B7 −А
     BW2 check_field_padding   ; 13B8 УП2
 ; The integer part needs more digits than were retained. Count
 ; markers by precision here. I8 with 12345678.0 prints six.
     ADD [precision_digits]    ; 13BA +Я
     JMP emit_overflow_markers ; 13BC БП
 
+; Entry · A0 gives the integer digits. Reserve one column for a
+;   minus if A3 is one. Pad only in a formatted field. Start at the high
+;   digit of pair seven and stop when A0 reaches zero.
 check_field_padding:
-    SUB A1                    ; 13BE −А
+    SUB field_mode            ; 13BE −А
     BW2 .emit_minus_if_needed ; 13BF УП2
-    ADD A2                    ; 13C1 +А
-    SUB A3                    ; 13C2 −А
-    SUB A0                    ; 13C3 −А
+    ADD field_columns         ; 13C1 +А
+    SUB needs_minus           ; 13C2 −А
+    SUB point_distance        ; 13C3 −А
     CALL repeat_spaces        ; 13C4 ПВ
 
 .emit_minus_if_needed:
-    SUB A3                    ; 13C6 −А
+    SUB needs_minus           ; 13C6 −А
     BW1 .start_digit_output   ; 13C7 УП1
     ADDI $2D                  ; 13C9 +С
     CALL gate_printer_character ; 13CB ПВ
 
 .start_digit_output:
     ADDI $07                  ; 13CD +С
-    ST A4                     ; 13CF ↑А
-    ST BD                     ; 13D0 ↑В
+    ST digit_pair_index       ; 13CF ↑А
+    ST digit_half             ; 13D0 ↑В
 
 .check_field_limit:
-    SUB A0                    ; 13D1 −А
-    BW2 finish_translation_test ; 13D2 УП2
+    SUB point_distance        ; 13D1 −А
+    BW2 return_after_field    ; 13D2 УП2
     CALL emit_packed_digit    ; 13D4 ПВ
-    ADD A0                    ; 13D6 +А
+    ADD point_distance        ; 13D6 +А
     SUBK.ST 1                 ; 13D7 −К↑
     JMP .check_field_limit    ; 13D8 БП
 
+; Entry · ACC zero. Save all eight pairs before rounding.
+;   Copy through П9 to page zero $10…17, then save B2 separately.
+;   The dispatch enters $1406 without another return word.
 prepare_number_output:
     ST A6                     ; 13DA ↑А
     ADDI $10                  ; 13DB +С
@@ -966,7 +990,7 @@ prepare_number_output:
     ADD B2                    ; 13E1 +В
     ST [saved_output_b2]      ; 13E2 ↑Я
     DISPATCH $14              ; 13E4 ПК
-    .byte lo(test_mode_index) ; 13E6 dispatch offset
+    .byte lo(choose_real_notation) ; 13E6 dispatch offset
 
 emit_zero_before_point:
     ADDI $30                  ; 13E7 +С
@@ -976,23 +1000,27 @@ emit_decimal_point:
     ADDI $2E                  ; 13EB +С
     CALL gate_printer_character ; 13ED ПВ
     ADDK 1                    ; 13EF +К
-    ST A3                     ; 13F0 ↑А
+    ST point_written          ; 13F0 ↑А
     RET                       ; 13F1 ВВ
 
+; Entry · Round to BA digits. A7 saves the count. Add one to the
+;   saved point distance if B2 changed parity. With BA zero $0962 can
+;   clear the group to B2 = $40. Thus $C1 → $40 changes the printed
+;   exponent even though there are no digits after the point.
 save_offset_and_round:
     ST A7                     ; 13F2 ↑А
-    ADD BA                    ; 13F3 +В
+    ADD digits_to_emit        ; 13F3 +В
     CALL check_rounding_digit ; 13F4 ПВ
     ADD [saved_output_b2]     ; 13F6 +Я
     ADD B2                    ; 13F8 +В
     ANDI $01                  ; 13F9 ∧
     ADD A6                    ; 13FB +А
-    ST A0                     ; 13FC ↑А
+    ST point_distance         ; 13FC ↑А
     ADD A7                    ; 13FD +А
-    ST A2                     ; 13FE ↑А
+    ST available_digits       ; 13FE ↑А
     RET                       ; 13FF ВВ
 
-; Focus · Mode selection · Inspect the saved BB and the mode index.
+; Focus · Formatting · Account for sign, point and exponent before choosing how many digits to print.
 .org $1400
 
 repeat_zero_digits:
@@ -1002,92 +1030,102 @@ repeat_zero_digits:
     RET                       ; 1405 ВВ
 
 ; Dispatch $13E4 index $00
-test_mode_index:
-    SUB A1                    ; 1406 −А
-    BW2 .add_interpreter_state ; 1407 УП2
-    ADD [translation_flag]    ; 1409 +Я
+; Contract · $13E4 selects this entry with ACC zero. A1 zero uses
+;   the interpreter state. For E allow six positions for 0. and E±dd.
+;   A negative value needs a seventh. Excess columns become spaces.
+;   In E7.1 with a minus there is no room for even one digit.
+;   For F the point is placed by counting down the signed scale in A0.
+choose_real_notation:
+    SUB field_mode            ; 1406 −А
+    BW2 .unformatted          ; 1407 УП2
+    ADD [exponent_format]     ; 1409 +Я
     SUBK 1                    ; 140B −К
-    BNW1 .resume_mask_a0_with_80 ; 140C УП0
-    ADDI $06                  ; 140E +С
-    ADD A3                    ; 1410 +А
-    ADD [output_width]        ; 1411 +Я
+    BNW1 .size_fixed_field    ; 140C УП0
+    ADDI e_fixed_columns      ; 140E +С
+    ADD needs_minus           ; 1410 +А
+    ADD [fraction_places]     ; 1411 +Я
     ST B0                     ; 1413 ↑В
-    ADD A2                    ; 1414 +А
+    ADD field_columns         ; 1414 +А
     SUB B0                    ; 1415 −В
     ST B0                     ; 1416 ↑В
     BW2 .pad_output_field     ; 1417 УП2
-    ADD A2                    ; 1419 +А
-    SUB A3                    ; 141A −А
+    ADD field_columns         ; 1419 +А
+    SUB needs_minus           ; 141A −А
     SUBK 3                    ; 141B −К
     SUBK 3                    ; 141C −К
-    ST BA                     ; 141D ↑В
-    JMP .begin_test_a3_w1     ; 141E БП
+    ST digits_to_emit         ; 141D ↑В
+    JMP .begin_e              ; 141E БП
 
 .pad_output_field:
     ADD B0                    ; 1420 +В
     CALL repeat_spaces        ; 1421 ПВ
-    ADD [output_width]        ; 1423 +Я
-    ST BA                     ; 1425 ↑В
+    ADD [fraction_places]     ; 1423 +Я
+    ST digits_to_emit         ; 1425 ↑В
 
-.begin_test_a3_w1:
-    CALL test_a3_w1           ; 1426 ПВ
+.begin_e:
+    CALL sign_and_precision   ; 1426 ПВ
 
 .emit_zero:
     CALL emit_zero_before_point ; 1428 ПВ
-    ADD BA                    ; 142A +В
+    ADD digits_to_emit        ; 142A +В
     XORI $00                  ; 142B ДС
-    BW1 .check_exponent_width ; 142D УП1
+    BW1 .decide_exponent      ; 142D УП1
 
 .start_digit_output:
     ADDI $07                  ; 142F +С
-    ST A4                     ; 1431 ↑А
-    ST BD                     ; 1432 ↑В
+    ST digit_pair_index       ; 1431 ↑А
+    ST digit_half             ; 1432 ↑В
 
-.retry_test_bd_w1:
-    CALL emit_packed_digit    ; 1433 ПВ
-    ADD A3                    ; 1435 +А
+.next_digit:
+    CALL emit_packed_digit    ; 1433 ПВ · F can arrive with both counts zero
+    ADD point_written         ; 1435 +А
     SUBK 1                    ; 1436 −К
     BW1 .count_digits         ; 1437 УП1
-    ADD A0                    ; 1439 +А
+    ADD point_distance        ; 1439 +А
     SUBK.ST 1                 ; 143A −К↑
-    ADD A0                    ; 143B +А
+    ADD point_distance        ; 143B +А
     SUBK 1                    ; 143C −К
     BW2 .count_digits         ; 143D УП2
     CALL emit_decimal_point   ; 143F ПВ
 
 .count_digits:
-    ADD BA                    ; 1441 +В
+    ADD digits_to_emit        ; 1441 +В · post-decrement, zero takes 256 passes
     SUBK.ST 1                 ; 1442 −К↑
-    ADD A2                    ; 1443 +А
+    ADD available_digits      ; 1443 +А
     SUBK.ST 1                 ; 1444 −К↑
-    ADD BA                    ; 1445 +В
+    ADD digits_to_emit        ; 1445 +В
     XORI $00                  ; 1446 ДС
-    BW1 .check_exponent_width ; 1448 УП1
-    ADD A2                    ; 144A +А
+    BW1 .decide_exponent      ; 1448 УП1
+    ADD available_digits      ; 144A +А
     SUBK 1                    ; 144B −К
-    BW2 .retry_test_bd_w1     ; 144C УП2
-    ADD BA                    ; 144E +В
+    BW2 .next_digit           ; 144C УП2
+    ADD digits_to_emit        ; 144E +В
+; All available digits have gone to the device. Pad the remaining
+; positions with zeros. If the point has not appeared, subtract this
+; same count from A0 as a byte. F176.160 with 1.0E6 yields 1 − 161 = $60.
     CALL repeat_zero_digits   ; 144F ПВ
-    SUB A3                    ; 1451 −А
-    BNW1 .check_exponent_width ; 1452 УП0
-    ADD A0                    ; 1454 +А
-    SUB BA                    ; 1455 −В
-    ST A0                     ; 1456 ↑А
+    SUB point_written         ; 1451 −А
+    BNW1 .decide_exponent     ; 1452 УП0
+    ADD point_distance        ; 1454 +А
+    SUB digits_to_emit        ; 1455 −В
+    ST point_distance         ; 1456 ↑А
 
-.check_exponent_width:
-    SUB A1                    ; 1457 −А
-    BW2 .check_exponent_limit ; 1458 УП2
-    ADD [translation_flag]    ; 145A +Я
+.decide_exponent:
+    SUB field_mode            ; 1457 −А
+    BW2 .skip_zero_exponent   ; 1458 УП2
+    ADD [exponent_format]     ; 145A +Я
     SUBK 1                    ; 145C −К
     BW1 .emit_exponent_marker ; 145D УП1
 
-.check_exponent_limit:
-    SUB A0                    ; 145F −А
-    BW2 .reset_output_indices ; 1460 УП2
+.skip_zero_exponent:
+    SUB point_distance        ; 145F −А
+    BW2 .restore_number       ; 1460 УП2
 
 .emit_exponent_marker:
     ADDI $45                  ; 1462 +С
     CALL gate_printer_character ; 1464 ПВ
+; This is a high-digit carry, not a sign-bit test. Only $C0…FF
+; get a minus and a negation. $BF therefore reaches the packer intact.
     ADD.H A0                  ; 1466 +СА
     ADDK 4                    ; 1467 +К
     BNW1 .positive_sign       ; 1468 УП0
@@ -1103,7 +1141,8 @@ test_mode_index:
     CALL gate_printer_character ; 1472 ПВ
     ADD A0                    ; 1474 +А
     ST A2                     ; 1475 ↑А
-    CALL pack_exponent_digits ; 1476 ПВ
+    CALL pack_exponent_digits ; 1476 ПВ · uses only the low seven bits
+; No decimal range check. $A0 becomes the two characters :0.
     ADD.H A2                  ; 1478 +СА
     ADDI $30                  ; 1479 +С
     CALL gate_printer_character ; 147B ПВ
@@ -1111,7 +1150,7 @@ test_mode_index:
     ADDI $30                  ; 147E +С
     CALL gate_printer_character ; 1480 ПВ
 
-.reset_output_indices:
+.restore_number:
     ADDI $10                  ; 1482 +С
     ST A6                     ; 1484 ↑А
     ST A7                     ; 1485 ↑А
@@ -1121,84 +1160,84 @@ test_mode_index:
     ST B2                     ; 148B ↑В
     RET                       ; 148C ВВ
 
-.add_interpreter_state:
+.unformatted:
     ADD [interpreter_state]   ; 148D +Я
     XORI $04                  ; 148F ДС
-    BW1 .use_precision_digits ; 1491 УП1
+    BW1 .use_precision        ; 1491 УП1
     ADDK 3                    ; 1493 +К
-    JMP .save_output_bound    ; 1494 БП
+    JMP .set_unformatted_digits ; 1494 БП
 
-.use_precision_digits:
+.use_precision:
     ADD [precision_digits]    ; 1496 +Я
 
-.save_output_bound:
-    ST BA                     ; 1498 ↑В
-    CALL test_a3_w1           ; 1499 ПВ
-    CALL mask_a0_with_80      ; 149B ПВ
+.set_unformatted_digits:
+    ST digits_to_emit         ; 1498 ↑В
+    CALL sign_and_precision   ; 1499 ПВ
+    CALL test_point_before_digits ; 149B ПВ
     BW1 .emit_zero            ; 149D УП1
 
-.reset_digit_count:
-    ST A3                     ; 149F ↑А
+.expect_point:
+    ST point_written          ; 149F ↑А
     JMP .start_digit_output   ; 14A0 БП
 
-.resume_mask_a0_with_80:
-    CALL mask_a0_with_80      ; 14A2 ПВ
+.size_fixed_field:
+    CALL test_point_before_digits ; 14A2 ПВ
     BW1 .include_extra_column ; 14A4 УП1
-    ADD A0                    ; 14A6 +А
-    JMP .use_output_width     ; 14A7 БП
+    ADD point_distance        ; 14A6 +А
+    JMP .add_fraction_and_sign ; 14A7 БП
 
 .include_extra_column:
     ADDK 1                    ; 14A9 +К
 
-.use_output_width:
-    ADD [output_width]        ; 14AA +Я
-    ADD A3                    ; 14AC +А
+.add_fraction_and_sign:
+    ADD [fraction_places]     ; 14AA +Я
+    ADD needs_minus           ; 14AC +А
     ADDK 1                    ; 14AD +К
-    ST BA                     ; 14AE ↑В
-    ADD A2                    ; 14AF +А
+    ST BA                     ; 14AE ↑В · 64 + 192 + 1 wraps to 1 in span-192
+    ADD field_columns         ; 14AF +А
     SUB BA                    ; 14B0 −В
     BW2 .pad_field            ; 14B1 УП2
 ; The requested layout is wider than A2. Cap BA at the available
 ; width before allowing for the sign. See format-wide.
-    ADD A2                    ; 14B3 +А
+    ADD field_columns         ; 14B3 +А
     ST BA                     ; 14B4 ↑В
-    JMP .subtract_a3_from_ba  ; 14B5 БП
+    JMP .reserve_sign_dot     ; 14B5 БП
 
 .pad_field:
-    ADD A2                    ; 14B7 +А
+    ADD field_columns         ; 14B7 +А
     SUB BA                    ; 14B8 −В
     CALL repeat_spaces        ; 14B9 ПВ
 
-.subtract_a3_from_ba:
+.reserve_sign_dot:
     ADD BA                    ; 14BB +В
-    SUB A3                    ; 14BC −А
+    SUB needs_minus           ; 14BC −А
     SUBK 1                    ; 14BD −К
-    ST BA                     ; 14BE ↑В
-    CALL test_a3_w1           ; 14BF ПВ
-    CALL mask_a0_with_80      ; 14C1 ПВ
-    BNW1 .reset_digit_count   ; 14C3 УП0
+    ST digits_to_emit         ; 14BE ↑В · reserving the point now leaves zero
+    CALL sign_and_precision   ; 14BF ПВ
+    CALL test_point_before_digits ; 14C1 ПВ
+    BNW1 .expect_point        ; 14C3 УП0
     CALL emit_zero_before_point ; 14C5 ПВ
-    ADD BA                    ; 14C7 +В
+    ADD digits_to_emit        ; 14C7 +В
     SUBK.ST 1                 ; 14C8 −К↑
-    SUB BA                    ; 14C9 −В
-    BW2 .reset_output_indices ; 14CA УП2
-    SUB A0                    ; 14CC −А
-    SUB BA                    ; 14CD −В
+    SUB digits_to_emit        ; 14C9 −В
+    BW2 .restore_number       ; 14CA УП2
+    SUB point_distance        ; 14CC −А
+    SUB digits_to_emit        ; 14CD −В
     BW2 .pad_with_zeros       ; 14CE УП2
-    SUB A0                    ; 14D0 −А
+    SUB point_distance        ; 14D0 −А
     CALL repeat_zero_digits   ; 14D1 ПВ
-    ADD BA                    ; 14D3 +В
-    ADD A0                    ; 14D4 +А
-    ST BA                     ; 14D5 ↑В
-    ST A0                     ; 14D6 ↑А
+    ADD digits_to_emit        ; 14D3 +В
+    ADD point_distance        ; 14D4 +А
+    ST digits_to_emit         ; 14D5 ↑В
+    ST point_distance         ; 14D6 ↑А
     JMP .start_digit_output   ; 14D7 БП
 
 .pad_with_zeros:
 ; The significant digits are beyond this field. Fill the remaining
 ; BA positions with zeros and restore the saved exponent at $1489.
-    ADD BA                    ; 14D9 +В
+    ADD digits_to_emit        ; 14D9 +В
     CALL repeat_zero_digits   ; 14DA ПВ
-    JMP .reset_output_indices ; 14DC БП
+    JMP .restore_number       ; 14DC БП
 
 ; Entry · Wait ACC outer intervals in П10. Clear A5…A7 after saving the count in A4. Each A7 wrap increments A6. Each A6 wrap increments A5. Stop when A4 − A5 cannot supply one. Return with A5 = A4, A6 = A7 = ACC = 0 and both flags clear. Preserve page, A0…A3 and B.
 transfer_delay:
@@ -1281,7 +1320,7 @@ start_record_block:
     ST block_page             ; 1528 ↑А
     ST block_offset           ; 1529 ↑А
     ST block_sum              ; 152A ↑А
-    ADD [$00]                 ; 152B +Я
+    ADD [first_record_byte]   ; 152B +Я
     ST transfer_byte          ; 152D ↑А
     CALL update_transfer_sum  ; 152E ПВ
     ADD transfer_byte         ; 1530 +А

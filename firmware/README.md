@@ -136,7 +136,9 @@ and how an empty diagnostic name makes it print PR.
 
 [Compare packed scales](trainer-scales.md)
 across both images, including the carry that changes the result of a
-power.
+power. [Fit a number into a field](trainer-format.md) to see why
+`2E9.1` and `2(E9.1)` can print different text and how a wide F
+field can make the trainer print its own program bytes as digits.
 
 [Compare COMMON storage](trainer-storage.md) with one and two program
 units. The same array index can overwrite a bound or an ordinary variable.
@@ -173,6 +175,10 @@ The review requires a contract for each routine record with five or more incomin
 sites. The assembly carries the text immediately before each label
 or explicit overlapping entry. The reader also checks the addresses
 of the contracts originally supplied separately.
+Start a note with `; Contract · ` for a routine record or `; Entry · `
+for a separate entry. Continue a long note with a semicolon and three
+spaces on each following line. The reader joins those lines. A blank
+line, another note or an intervening instruction breaks the association.
 The effects summary counts net W1, W2 and RAM page changes across one
 returning sample per caller, including nested calls. Temporary changes
 can disappear by return. In `naming.csv`, `review_flags` marks register

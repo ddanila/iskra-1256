@@ -2623,9 +2623,9 @@
       "Add the character code for zero to the digit in ACC and pass it to the printer gate."
     ],
     "135A": [
-      "finish_translation_test",
+      "return_after_field",
       "observed",
-      "Return to the translator caller"
+      "Return after the currency marks or the last integer digit"
     ],
     "1600": [
       "boot_keyboard_exchange",

@@ -2,7 +2,7 @@
 
 Open [the trainer at $00AF](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=00AF#machine-code).
 Compare the same role in П7 at $1321. Both routines take a count in A2
-and return two decimal digits in that byte. The opposite conversions at
+and return two decimal digits in that byte for 0…99. The opposite conversions at
 П10 $07AA and П7 $1709 match byte for byte.
 
 ## Why subtract six?
@@ -18,7 +18,7 @@ For the other direction, compare **tiny-log** with **minimum-log** in
 of the decimal scale in A2. The same routine formats the exponent after
 the sign in an E field at $1476.
 
-Write the binary input as x = 8q + r. The mask $F8 drops r. Adding x
+Take x = A2 & $7F and write x = 8q + r. The mask $F8 drops r. Adding A2
 again gives 16q + r. To turn q into tens, first subtract 2q, since
 the target bias for q tens is 6q and the initial bias was 8q. Each decimal
 borrow out of the low digit then costs six more. The low-digit carry in
@@ -39,13 +39,22 @@ plus $A carries, so $00CB exits. For 64 the corresponding sums are
 0 + $A and $A + $A. A2 retains the packed result. With q zero the
 routine returns early at $00B5.
 
-The extra correction at $00BF needs q ≥ 12, or x ≥ 96 within 0…99.
+The extra correction at [$00BF](trainer/00_decimal.asm#L199) needs
+q ≥ 12. In **wide-160**, a [wide F field](trainer-format.md#why-f-can-print-an-exponent)
+sends 96 through $1476. $00B3 saves $C0. Both corrections apply,
+so the first addition uses −24 − 6 − 6 = −36. $00CA saves $9C and
+then $96. **wide-161** sends 95. Its quotient is eleven and $00BD
+skips the first correction. Compare [П7 $1331](p7/10_decimal.asm#L899).
+
+Bit seven adds $80 twice and disappears in the byte store. For every
+input, A2.high on return is the quotient of x by ten and A2.low the
+remainder. At x = 100…127 the high digit is ten, eleven or twelve.
 `make firmware-digits` runs the [directed test](../cosim/digit_conversions.c)
-through real CALL instructions. It checks each input independently in
+through real CALL instructions. It checks all 256 bytes independently in
 both directions with all four entering flag combinations, compares the
 entire RAM and verifies the return address. The experiment seeds registers
-and contributes **no keyboard coverage**. The П7 audit does reach its
-corresponding $1331. A direct keyboard visit to П10 $00BF remains open.
+and contributes **no keyboard coverage**. The keyboard replays in both
+images reach the extra correction separately.
 
 ## Why does one more power change the result?
 

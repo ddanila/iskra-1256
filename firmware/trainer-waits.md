@@ -101,7 +101,7 @@ was patched. The same experiment on an intact block is
 2. At $10F5 the state is zero so TAPE is allowed. During an ordinary
    typed field the test would instead report 0035. The same guard
    excludes RECORD in that state.
-3. [The store at $15A5](trainer/10_translation.asm#L1402) skips the
+3. [The store at $15A5](trainer/10_translation.asm#L1441) skips the
    A register window $18…$1F, mapping block offset $29 to RAM $31.
    Each attempt now puts three there in place of two. $15AF compares
    the original $60 against $61. At the retry limit the program

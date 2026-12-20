@@ -171,9 +171,13 @@ select_arithmetic_page:
     CALL read_arithmetic_limit ; 00AC ПВ
     RET                       ; 00AE ВВ
 
-; Contract · ACC zero, A2 in 0…99. Return the tens and units in A2.high and A2.low with ACC zero. Page, bank and all other bytes survive. Used by LN at $04D6 and by the E field at $1476.
+; Contract · ACC zero. Split A2 & $7F into tens and units. Return
+;   them in A2.high and A2.low with ACC zero. Page, bank and all other
+;   bytes survive. LN at $04D6 uses a magnitude. $1476 can also supply
+;   the scale left by a wide F field. $64 (100) gives $A0, outside BCD.
 pack_exponent_digits:
-; As at П7 $1321, x = 8q + r gives 16q + r. Treat the high
+; As at П7 $1321, discard bit seven when doubling the masked part.
+; The remaining x = 8q + r gives 16q + r. Treat the high
 ; nibble as q. Subtract 2q, then correct a low digit below zero
 ; by subtracting six for each decimal borrow. At x = 64, q = 8
 ; and r = 0. The carry at $00B9 adds an extra correction. The
@@ -192,7 +196,7 @@ pack_exponent_digits:
     ADD.H packed_count        ; 00BB +СА · minimum-log
     ADDK 4                    ; 00BC +К · minimum-log
     BNW1 .subtract_six        ; 00BD УП0 · minimum-log
-    ADDI $FA                  ; 00BF +С ?
+    ADDI $FA                  ; 00BF +С · wide-160, q = 12
 
 .subtract_six:
     ADDI $FA                  ; 00C1 +С · minimum-log

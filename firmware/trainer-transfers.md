@@ -108,7 +108,7 @@ works. Each closing block reaches $2F79 with BB zero and passes the
 reference outwards. Defining L outside then binds the reference.
 Both programs skip the assignment of nine and print 2.
 
-[restore_jump_context](trainer/32_expressions.asm#L1334) rebuilds the
+[restore_jump_context](trainer/32_expressions.asm#L1357) rebuilds the
 runtime stack. The low nibble of $44 becomes A6. Each pass decrements
 A6, pushes the low and high bytes of pointer three, then pushes $21.
 **enter-two** starts with $44 = 2 and pointer three = $00F1. The
@@ -153,14 +153,14 @@ Both executed programs print `A=2.00000`. Compare the next listing.
 
 A translated block starts with $8B and a word pointing to that very
 word. In **edit-direct**, the body starts at $00EA. On entry,
-[save_block_context](trainer/32_expressions.asm#L1140) writes the stack
+[save_block_context](trainer/32_expressions.asm#L1163) writes the stack
 pointer $0FF3 at $012E, then replaces the link at $00EB with the new
 workspace end $0130. The words are big-endian.
 
 In **edit-cross** the extra jump shifts the corresponding addresses
 by eight. At RUN the bytes at $00F1–FE are
 `01 8B 00 F3 A2 20 E1 20 4C 87 11 00 F3 3A`. The jump skips the
-save. Here is what [restore_block_context](trainer/32_expressions.asm#L1772)
+save. Here is what [restore_block_context](trainer/32_expressions.asm#L1795)
 and the following assignment do.
 
 1. L points at $00F3 through the pair at $00FC. Reading the word at
@@ -267,7 +267,7 @@ in **index-one**.
 
 1. At step 252,994, $290E saves $86 from $00BC in `execution_code`
    at RAM $0040. Dispatch by class six reaches
-   [apply_mode_to_skip](trainer/32_expressions.asm#L1107).
+   [apply_mode_to_skip](trainer/32_expressions.asm#L1130).
 2. $366F adds $80 from $38 to a zero ACC. XOR with zero, a jump
    and two calls preserve the value. At step 253,051,
    [advance_pointer_two](trainer/20_pointers.asm#L23) adds it to

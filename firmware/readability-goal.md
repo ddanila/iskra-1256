@@ -41,8 +41,11 @@ table reads. A table read can improve byte coverage without proving code.
    Compare the [ordinary field return](trainer-waits.md#interrupt-a-number)
    with the [return through $2296](trainer-waits.md#how-tape-reaches-2296).
    Preserve the distinction between an intact medium and a payload fault.
-4. Check the remaining [scale limits](trainer-scales.md) and unobserved
-   table slots. Keep the [ENTIER example](alternate-paths.md) as a check
+4. Check the [scale limits](trainer-scales.md) and unobserved
+   table slots. Compare the [wide fields](trainer-format.md#why-f-can-print-an-exponent)
+   that send 95 and 96 to the packer. Follow a [zero digit count](trainer-format.md#when-the-width-wraps)
+   through the last read at $88 and the next DISPLAY.
+   Keep the [ENTIER example](alternate-paths.md) as a check
    on all 255 products through the separate mode-zero path. Follow
    [out-of-range digits](trainer-arguments.md#where-the-invalid-digits-come-from)
    as far as the circuit evidence permits.

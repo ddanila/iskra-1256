@@ -184,6 +184,12 @@ a space and clear the remaining count first.
 | format-tiny | $14CE → $14D9 | F4.1 on 1.0E−6 prints a leading space and 0.0 |
 | format-wide | $14B1 → $14B3 | F20.14 on 12345678 caps BA from 23 to 20 before field splitting |
 
+See [the FORMAT comparisons](trainer-format.md) for the first rejected
+E width, the effect of repeating a descriptor on an integer, and the
+case where a fixed field sends a signed scale through $1476. Follow
+the [wrap from $00 to $FF](trainer-format.md#when-the-width-wraps)
+to see which characters can come from the program itself.
+
 ## Reproduce the comparisons
 
 Run `make firmware-reader RESTORED=1`. The [contact

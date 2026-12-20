@@ -2,7 +2,7 @@
 
 [Open **scan-page** at $3504](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3504&bounded=scan-page#machine-code).
 The instruction reads $01 at $3515. Step once. The $3F byte just after
-the CALL at $3500 now executes as PAGE. The [assembly](trainer/32_expressions.asm#L729)
+the CALL at $3500 now executes as PAGE. The [assembly](trainer/32_expressions.asm#L752)
 shows both uses.
 
 This is a consequence of the [computed GO TO cursor](trainer-cursors.md#moving-the-computed-go-to).
@@ -116,14 +116,14 @@ Now $007D holds $29. The nine takes the same tag slot as I. The point
 takes tag E and enters $3520. Both subsequently use action nine for
 the $29. Only the point example takes the following route to STOP.
 
-1. [Restore the jump context](trainer/32_expressions.asm#L1335).
+1. [Restore the jump context](trainer/32_expressions.asm#L1358).
    Pointer zero, the descending stack, and pointer three are both zero.
    The low digit of $21 at $44 asks for one frame.
 2. The attempted stores of 00 00 21 go to $FFFF, $FFFE, $FFFD in that
    order. Each [retreat](trainer/20_pointers.asm#L460) changes the
    pointer. No target byte is installed. Memory contains no saved frame.
 3. At $376F copy pointer six to two. The cursor is back at $0501.
-   The period $2E now selects [action fourteen](trainer/32_expressions.asm#L856)
+   The period $2E now selects [action fourteen](trainer/32_expressions.asm#L879)
    at $3582. That offset gives $3529. The next read advances beyond
    the period.
 
@@ -141,7 +141,7 @@ leaves the message unchanged. Here are the values that determine it.
   supplies the control byte at $44. The cursor reaches $006D, the low
   byte of pointer three. The pointer is $015B. The byte $5B looks like a
   left bracket, so class five receives digit B.
-* [The check at $35CC](trainer/32_expressions.asm#L959) uses BA.low = 3.
+* [The check at $35CC](trainer/32_expressions.asm#L982) uses BA.low = 3.
   This enables [the argument comparison](trainer/3d_translator.asm#L707).
   [Zero minus two](trainer/28_execution.asm#L537) gives $FE. Subtract
   one more to test whether the low digit was nonzero. E needs no borrow,
@@ -166,7 +166,7 @@ fetches only its value on this step.
 | **scan-bank** | $BF saves $2F but indexes with F | $37C8 | $37D9, BANK | $3731 |
 | **scan-wrap** | $C1 gives byte(1 − 10) = $F7 | $3816 | $380F, ORI | $3822 |
 
-For [class C](trainer/32_expressions.asm#L1530) $18 + $F7 wraps to $0F
+For [class C](trainer/32_expressions.asm#L1553) $18 + $F7 wraps to $0F
 within page $38. Digit two takes the repetition path at $3805 first.
 It cannot select $3810 through this entry.
 

@@ -43,6 +43,18 @@ CORE_CONTRACTS = {
 }
 
 
+def source_note(lines, index):
+    """Keep indented continuation lines with one contract and its immediate target."""
+    parts = [lines[index].split(" · ", 1)[1].strip()]
+    index += 1
+    while index < len(lines) and lines[index].startswith(";   "):
+        parts.append(lines[index][4:].strip())
+        index += 1
+    if not all(parts):
+        raise ValueError("empty source note")
+    return " ".join(parts), lines[index] if index < len(lines) else ""
+
+
 def check_boundaries(image, result):
     starts = result["starts"].copy()
     audit = json.loads(Path("firmware/audit-boundaries.json").read_text())
@@ -213,13 +225,12 @@ def review(d, index, instruction_starts):
         lines = source.splitlines()
         for i, line in enumerate(lines):
             if line.startswith(("; Entry · ", "; Contract · ")):
-                label = lines[i + 1] if i + 1 < len(lines) else ""
+                note, label = source_note(lines, i)
                 overlap = re.fullmatch(r"\.overlap \$([0-9A-F]{4})", label)
                 if overlap:
                     pc = int(overlap[1], 16)
                 else:
                     pc = by_name.get(label[:-1]) if label.endswith(":") else None
-                note = line.split(" · ", 1)[1].strip()
                 routine = line.startswith("; Contract · ")
                 if (
                     pc not in instruction_starts

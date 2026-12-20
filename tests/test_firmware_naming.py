@@ -1,9 +1,30 @@
 import unittest
 
 from tools.firmware_naming import check_literals, literal, verify_messages
+from tools.semantic_review import source_note
 
 
 class NamingTest(unittest.TestCase):
+    def test_contract_continuation_keeps_the_immediate_target(self):
+        self.assertEqual(
+            source_note(
+                ["; Contract · Save B2.", ";   Return", ";   via RET.", "save_header:"],
+                0,
+            ),
+            ("Save B2. Return via RET.", "save_header:"),
+        )
+        self.assertEqual(
+            source_note(["; Entry · Use the operand.", ".overlap $0808"], 0),
+            ("Use the operand.", ".overlap $0808"),
+        )
+        for separator in ["", "; unrelated", "; Entry · Other", "    RET"]:
+            self.assertEqual(
+                source_note(["; Entry · First", separator, "later:"], 0)[1],
+                separator,
+            )
+        with self.assertRaisesRegex(ValueError, "empty source note"):
+            source_note(["; Entry · First", ";   ", "later:"], 0)
+
     def test_local_scope_and_wrappers(self):
         for label in [
             "editor_add_06",

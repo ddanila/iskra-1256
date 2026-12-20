@@ -120,7 +120,26 @@
 .reg execution_class, A4
 .reg restored_selector, A5
 .equ workspace_offset, $4A
-.equ output_width, $4C
+; In a FORTRAN numeric FORMAT, w and d of Fw.d / Ew.d occupy different
+; bytes. The field count is independent of the group count at $49.
+.equ field_repetitions, $48
+.equ literal_count, $48
+.equ output_list_done, $3B
+.equ field_width, $4B
+.equ fraction_places, $4C
+.equ exponent_format, $3F
+.equ real_field, $3D
+.reg point_distance, A0
+.reg field_mode, A1
+.reg field_columns, A2
+.reg needs_minus, A3
+.reg point_written, A3
+.reg field_is_real, A5
+.reg digits_to_emit, BA
+.reg available_digits, A2
+.reg digit_pair_index, A4
+.reg digit_half, BD
+.equ e_fixed_columns, 6
 .equ code_high, $52
 .equ workspace_ready, $5D
 .equ saved_execution_b2, $5F
@@ -255,6 +274,7 @@
 .equ error_loop_entry, $39
 .equ reference_error_base, $3C
 .equ format_repeat_count, $49
+.equ saved_decimal_pairs, $90
 
 ; П12, device eight. The $0B command takes motion on OUT. $04 and $0F
 ; return different inputs. See trainer-block.md and 3.030.002 ТО, tables 10–11.
@@ -266,6 +286,7 @@
 .reg block_sum, A5
 .reg block_page, A6
 .reg block_offset, A7
+.equ first_record_byte, $00
 .reg tape_command, BF
 .equ tape_device, $08
 .equ tape_key, $10

@@ -489,163 +489,186 @@ test_numeric_mode_two:
 ; Focus · Runtime mode · Compare the mode before reading through pair two.
 .org $3400
 
-; Contract · Runtime mode two has additional initialization before the common exit.
-compare_runtime_mode_with_2:
+; Contract · ACC zero. Called from $3D61 for each value and $3D7B to finish.
+;   A low digit of at least two in runtime_mode spends a field repetition.
+;   With one left, save pointer two in one and read FORMAT through eleven.
+;   Otherwise RET at $34A1 with the type last written by the value loader.
+;   The next descriptor can change BF, $3D, $3F, $48, $4B and $4C. A
+;   parenthesized group has a separate count and saved cursor at $49 and ten.
+advance_format_if_needed:
     ADD [runtime_mode]        ; 3400 +Я
     SUBK 2                    ; 3402 −К
-    BNW1 finish_initialize_expression_limit ; 3403 УП0
-    ADD [expression_count]    ; 3405 +Я
+    BNW1 return_from_format_scan ; 3403 УП0
+    ADD [field_repetitions]   ; 3405 +Я
     SUBK.ST 1                 ; 3407 −К↑
-    ADD [expression_count]    ; 3408 +Я
+    ADD [field_repetitions]   ; 3408 +Я
     SUBK 1                    ; 340A −К
-    BW2 finish_initialize_expression_limit ; 340B УП2
+    BW2 return_from_format_scan ; 340B УП2
     ADDI (2 << 4) | 1         ; 340D +С
     CALL copy_pointer         ; 340F ПВ
     ADDI (11 << 4) | 2        ; 3411 +С
     CALL copy_pointer         ; 3413 ПВ
 
-scan_expression_tokens:
+; Entry · Fetch and advance pointer two. A literal, slash, blank or
+;   Hollerith run can emit text before the next value. $345F and $3491
+;   finish a numeric descriptor. At $3499 save the new position in pointer
+;   eleven, restore the program cursor from one and return to the caller.
+scan_format_codes:
     CALL begin_load_bf_from_pointer_two ; 3415 ПВ
     ADDI $7F                  ; 3417 +С
     SUB BF                    ; 3419 −В
-    BW2 compare_bf_with_27    ; 341A УП2
+    BW2 check_format_literal  ; 341A УП2
     ADD BF                    ; 341C +В
     XORI $ED                  ; 341D ДС
     BNW1 .dispatch_input_code ; 341F УП0
     BANK                      ; 3421 УСП
     CALL advance_and_copy_pointer_two ; 3422 ПВ
     ST B0                     ; 3424 ↑В
-    JMP scan_expression_tokens ; 3425 БП
+    JMP scan_format_codes     ; 3425 БП
 
 .dispatch_input_code:
     ADD BF                    ; 3427 +В
     ADDI $40                  ; 3428 +С
     DISPATCH $34              ; 342A ПК
-    .byte lo(save_format_repeat) ; 342C dispatch offset via $342A
-    .byte lo(test_format_repeat) ; 342D dispatch offset via $342A
-    .byte $15                  ; 342E unclassified
-    .byte lo(prepare_pointer_with_cr) ; 342F dispatch offset
-    .byte lo(save_a6_and_reset_page_with_4c) ; 3430 dispatch offset
-    .byte lo(load_1_into_translation_flag) ; 3431 dispatch offset
-    .byte lo(initialize_expression_limit) ; 3432 dispatch offset
-    .byte lo(prepare_expression_input) ; 3433 dispatch offset from $342A
-    .byte lo(consume_hollerith_field) ; 3434 dispatch offset via $342A
-    .byte lo(reset_output_fields) ; 3435 dispatch offset from $342A
+    .byte lo(save_format_repeat) ; 342C dispatch offset · $C0 · open repeated group
+    .byte lo(test_format_repeat) ; 342D dispatch offset · $C1 · close repeated group
+    .byte $15                 ; 342E unclassified
+    .byte lo(start_new_output_line) ; 342F dispatch offset · $C3 · line break
+    .byte lo(read_fraction_places) ; 3430 dispatch offset · $C4 · places
+    .byte lo(select_exponent_format) ; 3431 dispatch offset · $C5 · E
+    .byte lo(select_real_format) ; 3432 dispatch offset · $C6 · F
+    .byte lo(read_space_count) ; 3433 dispatch offset · $C7 · X
+    .byte lo(consume_hollerith_field) ; 3434 dispatch offset · $C8 · H
+    .byte lo(select_integer_format) ; 3435 dispatch offset · $C9 · I
 
-; Audit · format-repeat
+; Entry · For r(...) consume r into $49. Back up the saved pointer
+;   ten by two so $3451 can reenter at the first code inside the group.
 save_format_repeat:
-    ADDI $49                   ; 3436 +С
-    CALL consume_pointed_byte  ; 3438 ПВ
-    ADDI $2A                   ; 343A +С
-    CALL copy_pointer          ; 343C ПВ
-    ADDI $A2                   ; 343E +С
+    ADDI format_repeat_count  ; 3436 +С
+    CALL consume_pointed_byte ; 3438 ПВ
+    ADDI $2A                  ; 343A +С
+    CALL copy_pointer         ; 343C ПВ
+    ADDI $A2                  ; 343E +С
     CALL retreat_pointer_by_digit ; 3440 ПВ
-    JMP scan_expression_tokens ; 3442 БП
+    JMP scan_format_codes     ; 3442 БП
 
-; Audit · format-repeat
+; Entry · On closing the group decrement $49. At zero keep scanning.
+;   Otherwise restore two from ten and step over the header. Each new
+;   pass sees the field code again, even if the group contains just one E.
 test_format_repeat:
-    ADD [format_repeat_count]  ; 3444 +Я
-    SUBK.ST 1                  ; 3446 −К↑
-    ADD [format_repeat_count]  ; 3447 +Я
-    XORI $00                   ; 3449 ДС
-    BW1 scan_expression_tokens ; 344B УП1
-    ADDI $A2                   ; 344D +С
-    CALL copy_pointer          ; 344F ПВ
+    ADD [format_repeat_count] ; 3444 +Я
+    SUBK.ST 1                 ; 3446 −К↑
+    ADD [format_repeat_count] ; 3447 +Я
+    XORI $00                  ; 3449 ДС
+    BW1 scan_format_codes     ; 344B УП1
+    ADDI $A2                  ; 344D +С
+    CALL copy_pointer         ; 344F ПВ
     CALL advance_pointer_two_twice ; 3451 ПВ
-    JMP scan_expression_tokens ; 3453 БП
+    JMP scan_format_codes     ; 3453 БП
 
 ; Dispatch $342A index $03
-prepare_pointer_with_cr:
+start_new_output_line:
     ADDI $0D                  ; 3455 +С
     CALL write_character_across_banks ; 3457 ПВ
     ADDI $0A                  ; 3459 +С
     CALL write_character_across_banks ; 345B ПВ
-    JMP scan_expression_tokens ; 345D БП
+    JMP scan_format_codes     ; 345D БП
 
 ; Contract · Consume the next byte into $4C before copying the cursor.
-save_a6_and_reset_page_with_4c:
-    ADDI $4C                  ; 345F +С
+read_fraction_places:
+    ADDI fraction_places      ; 345F +С
     CALL consume_pointed_byte ; 3461 ПВ
-    JMP copy_pointer_with_2b  ; 3463 БП
+    JMP resume_after_format_field ; 3463 БП
 
-; Contract · Mark translation active and set the next expression field to $10.
-load_1_into_translation_flag:
+; Contract · E enters with zero ACC and adds one. F enters at $3466
+;   with zero. Both force $3D to real, overriding the value just loaded by
+;   $2CFA, then read the repetition count and width. A following $C4
+;   supplies the fractional places. In 2E9.1 the second value skips this
+;   code. In 2(E9.1) the group loop repeats it.
+select_exponent_format:
     ADDK 1                    ; 3465 +К
 
 ; Dispatch $342A index $06
-initialize_expression_limit:
-    ST [translation_flag]     ; 3466 ↑Я
+; Contract · F skips the increment used by E. Both consume a count and width.
+select_real_format:
+    ST [exponent_format]      ; 3466 ↑Я
     ADDI $10                  ; 3468 +С
-    ST [expression_bit_four]  ; 346A ↑Я
+    ST [real_field]           ; 346A ↑Я
     CALL consume_two_field_bytes ; 346C ПВ
-    JMP scan_expression_tokens ; 346E БП
+    JMP scan_format_codes     ; 346E БП
 
-; Observed from $342A. See f-format-3.
-prepare_expression_input:
+; Entry · X reads a repeat count and sends that many spaces.
+;   The decrement follows the write. A zero count would wrap to $FF.
+read_space_count:
     CALL consume_first_field_byte ; 3470 ПВ
 
-read_expression_device:
+emit_format_spaces:
     ADDI $20                  ; 3472 +С
     CALL write_character_across_banks ; 3474 ПВ
-    ADD [expression_count]    ; 3476 +Я
+    ADD [literal_count]       ; 3476 +Я
     SUBK.ST 1                 ; 3478 −К↑
-    ADD [expression_count]    ; 3479 +Я
+    ADD [literal_count]       ; 3479 +Я
     SUBK 1                    ; 347B −К
-    BW2 read_expression_device ; 347C УП2
-    JMP scan_expression_tokens ; 347E БП
+    BW2 emit_format_spaces    ; 347C УП2
+    JMP scan_format_codes     ; 347E БП
 
-; Audit · format-hollerith
+; Entry · H reads a length into $48 through pointer two.
 consume_hollerith_field:
     CALL consume_first_field_byte ; 3480 ПВ
 
-; Audit · format-hollerith
+; Entry · Copy one character through BF, then decrement the length
+;   at $48. Resume scanning FORMAT on the byte following the literal.
 copy_hollerith_character:
     CALL begin_load_bf_from_pointer_two ; 3482 ПВ
-    ADD BF                     ; 3484 +В
+    ADD BF                    ; 3484 +В
     CALL write_character_across_banks ; 3485 ПВ
-    ADD [expression_count]     ; 3487 +Я
-    SUBK.ST 1                  ; 3489 −К↑
-    ADD [expression_count]     ; 348A +Я
-    SUBK 1                     ; 348C −К
+    ADD [literal_count]       ; 3487 +Я
+    SUBK.ST 1                 ; 3489 −К↑
+    ADD [literal_count]       ; 348A +Я
+    SUBK 1                    ; 348C −К
     BW2 copy_hollerith_character ; 348D УП2
-    JMP scan_expression_tokens ; 348F БП
+    JMP scan_format_codes     ; 348F БП
 
 
-; Observed from $342A. See f-format-2.
-reset_output_fields:
-    ST [expression_bit_four]  ; 3491 ↑Я
-    ST [translation_flag]     ; 3493 ↑Я
-    ST [output_width]         ; 3495 ↑Я
+; Entry · I clears both type flags and the fractional places, then
+;   consumes the count and total width. Fall through to restore the list.
+select_integer_format:
+    ST [real_field]           ; 3491 ↑Я
+    ST [exponent_format]      ; 3493 ↑Я
+    ST [fraction_places]      ; 3495 ↑Я
     CALL consume_two_field_bytes ; 3497 ПВ
 
-copy_pointer_with_2b:
+resume_after_format_field:
     ADDI (2 << 4) | 11        ; 3499 +С
     CALL copy_pointer         ; 349B ПВ
     ADDI (1 << 4) | 2         ; 349D +С
     CALL copy_pointer         ; 349F ПВ
 
-finish_initialize_expression_limit:
+return_from_format_scan:
     RET                       ; 34A1 ВВ
 
-compare_bf_with_27:
+; Entry · BF below $80. Copy a quoted string, skip ordinary
+;   separators or process the final right parenthesis. With the output
+;   list finished, return at $34A1. More values need a new line.
+check_format_literal:
     ADD BF                    ; 34A2 +В
     XORI $27                  ; 34A3 ДС
     BNW1 .check_close_paren   ; 34A5 УП0
     CALL stream_quoted_text   ; 34A7 ПВ
-    JMP scan_expression_tokens ; 34A9 БП
+    JMP scan_format_codes     ; 34A9 БП
 
 .check_close_paren:
     ADD BF                    ; 34AB +В
     XORI $29                  ; 34AC ДС
-    BNW1 scan_expression_tokens ; 34AE УП0
-    ADD [expression_flag_b]   ; 34B0 +Я
+    BNW1 scan_format_codes    ; 34AE УП0
+    ADD [output_list_done]    ; 34B0 +Я
     SUBK 1                    ; 34B2 −К
-    BW2 copy_pointer_with_2b  ; 34B3 УП2
+    BW2 resume_after_format_field ; 34B3 УП2
 ; format-reversion · WRITE(7,1)X,X needs another line after
 ; the first two fields. Restore pointer two from ten and start a line.
     ADDI (10 << 4) | 2        ; 34B5 +С
     CALL copy_pointer         ; 34B7 ПВ
-    JMP prepare_pointer_with_cr ; 34B9 БП
+    JMP start_new_output_line ; 34B9 БП
 
 ; Contract · Recover flags from the preceding byte before restoring the saved pointer.
 restore_flags_and_pointer:
@@ -682,10 +705,10 @@ consume_pointed_byte:
     CALL advance_pointer_two  ; 34D5 ПВ
     RET                       ; 34D7 ВВ
 
-; Contract · Consume successive bytes into $48 and $4B.
+; Contract · Consume the repetition count and total width in that order. Return with pointer two past both.
 consume_two_field_bytes:
     CALL consume_first_field_byte ; 34D8 ПВ
-    ADDI $4B                  ; 34DA +С
+    ADDI field_width          ; 34DA +С
     CALL consume_pointed_byte ; 34DC ПВ
     RET                       ; 34DE ВВ
 
@@ -1987,7 +2010,7 @@ decode_low_operand_digit:
     .byte lo(push_indirect_operand) ; 39BE dispatch offset from $39B7
     .byte lo(begin_push_pointer_two) ; 39BF dispatch offset
     .byte lo(store_repeated_initializer) ; 39C0 dispatch offset · repeat-two
-    .byte lo(copy_pointer_with_4b) ; 39C1 dispatch offset
+    .byte lo(initialize_format_scan) ; 39C1 dispatch offset
     .byte lo(bind_formal_address) ; 39C2 dispatch offset from $39B7
     .byte lo(route_fortran_expression) ; 39C3 dispatch offset from $39B7
     .byte lo(fetch_pair_66_into_control_flags) ; 39C4 dispatch offset from $39B7

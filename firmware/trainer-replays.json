@@ -7118,5 +7118,657 @@
       "",
       "!0031 ERROR"
     ]
+  },
+  "wide-0": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.0",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.0)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                        1000000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-64": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.64",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.64)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                        100000000000000000000000\n00000000000000000000000000000000000000000000000E-64",
+      "!0017 STOP"
+    ]
+  },
+  "wide-65": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.65",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.65)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                       1000000000000000000000000\n00000000000000000000000000000000000000000000000E+63",
+      "!0017 STOP"
+    ]
+  },
+  "wide-127": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.127",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.127)\nSTOP\nEND",
+    "output": [
+      "                                         10000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "wide-128": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.128",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.128)\nSTOP\nEND",
+    "output": [
+      "                                        100000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+00",
+      "!0017 STOP"
+    ]
+  },
+  "wide-129": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.129",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.129)\nSTOP\nEND",
+    "output": [
+      "                                       1000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+<7",
+      "!0017 STOP"
+    ]
+  },
+  "wide-156": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.156",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.156)\nSTOP\nEND",
+    "output": [
+      "            1000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+:0",
+      "!0017 STOP"
+    ]
+  },
+  "wide-157": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.157",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.157)\nSTOP\nEND",
+    "output": [
+      "           10000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+99",
+      "!0017 STOP"
+    ]
+  },
+  "wide-160": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.160",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "output": [
+      "        10000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+96",
+      "!0017 STOP"
+    ]
+  },
+  "wide-161": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F176.161",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.161)\nSTOP\nEND",
+    "output": [
+      "       100000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+95",
+      "!0017 STOP"
+    ]
+  },
+  "field-six": {
+    "group": "The shortest fields",
+    "title": "1.0E-63 with E6.1",
+    "source": "PROGRAM\nA=1.0E-63\nWRITE(7,1)A\n1FORMAT(E6.1)\nSTOP\nEND",
+    "output": [
+      "$$$$$$",
+      "!0017 STOP"
+    ]
+  },
+  "field-seven": {
+    "group": "The shortest fields",
+    "title": "1.0E-63 with E7.1",
+    "source": "PROGRAM\nA=1.0E-63\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "0.1E-62",
+      "!0017 STOP"
+    ]
+  },
+  "field-minus": {
+    "group": "The shortest fields",
+    "title": "-1.0E-63 with E7.1",
+    "source": "PROGRAM\nA=-1.0E-63\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "-0.E-61",
+      "!0017 STOP"
+    ]
+  },
+  "field-eight": {
+    "group": "The shortest fields",
+    "title": "-1.0E-63 with E8.1",
+    "source": "PROGRAM\nA=-1.0E-63\nWRITE(7,1)A\n1FORMAT(E8.1)\nSTOP\nEND",
+    "output": [
+      "-0.1E-62",
+      "!0017 STOP"
+    ]
+  },
+  "field-fit": {
+    "group": "The shortest fields",
+    "title": "-1.0E-63 with E8.2",
+    "source": "PROGRAM\nA=-1.0E-63\nWRITE(7,1)A\n1FORMAT(E8.2)\nSTOP\nEND",
+    "output": [
+      "-0.1E-62",
+      "!0017 STOP"
+    ]
+  },
+  "field-zero": {
+    "group": "The shortest fields",
+    "title": "0. with E7.1",
+    "source": "PROGRAM\nA=0.\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "    0.0",
+      "!0017 STOP"
+    ]
+  },
+  "field-none": {
+    "group": "The shortest fields",
+    "title": "1.0E-63 with E7.0",
+    "source": "PROGRAM\nA=1.0E-63\nWRITE(7,1)A\n1FORMAT(E7.0)\nSTOP\nEND",
+    "output": [
+      " 0.E-61",
+      "!0017 STOP"
+    ]
+  },
+  "field-high": {
+    "group": "The shortest fields",
+    "title": "9.9E63 with E7.1",
+    "source": "PROGRAM\nA=9.9E63\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "0.1E+65",
+      "!0017 STOP"
+    ]
+  },
+  "field-exact": {
+    "group": "The shortest fields",
+    "title": "9.9E63 with E8.2",
+    "source": "PROGRAM\nA=9.9E63\nWRITE(7,1)A\n1FORMAT(E8.2)\nSTOP\nEND",
+    "output": [
+      "0.99E+64",
+      "!0017 STOP"
+    ]
+  },
+  "field-short": {
+    "group": "The shortest fields",
+    "title": "1. with F2.0",
+    "source": "PROGRAM\nA=1.\nWRITE(7,1)A\n1FORMAT(F2.0)\nSTOP\nEND",
+    "output": [
+      "$$",
+      "!0017 STOP"
+    ]
+  },
+  "field-fixed": {
+    "group": "The shortest fields",
+    "title": "1. with F3.0",
+    "source": "PROGRAM\nA=1.\nWRITE(7,1)A\n1FORMAT(F3.0)\nSTOP\nEND",
+    "output": [
+      " 1.",
+      "!0017 STOP"
+    ]
+  },
+  "field-max": {
+    "group": "The shortest fields",
+    "title": "1.0E63 with E7.1",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "0.1E+64",
+      "!0017 STOP"
+    ]
+  },
+  "field-low": {
+    "group": "The shortest fields",
+    "title": "1.0E-64 with E7.1",
+    "source": "PROGRAM\nA=1.0E-64\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "output": [
+      "0.1E-63",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-twice": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with 2E9.1",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(2E9.1)\nSTOP\nEND",
+    "output": [
+      "  0.2E+01        2",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-copy": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with E9.1,E9.1",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(E9.1,E9.1)\nSTOP\nEND",
+    "output": [
+      "  0.2E+01  0.2E+01",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-array": {
+    "group": "Repeating a FORMAT",
+    "title": "I with 2E9.1",
+    "source": "PROGRAM\nDIMENSION I(2)\nI(1)=2\nI(2)=3\nWRITE(7,1)I\n1FORMAT(2E9.1)\nSTOP\nEND",
+    "output": [
+      "  0.2E+01        3",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-revert": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with E9.1",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(E9.1)\nSTOP\nEND",
+    "output": [
+      "  0.2E+01",
+      "  0.2E+01",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-real": {
+    "group": "Repeating a FORMAT",
+    "title": "A,A with 2E9.1",
+    "source": "PROGRAM\nA=2.\nWRITE(7,1)A,A\n1FORMAT(2E9.1)\nSTOP\nEND",
+    "output": [
+      "  0.2E+01  0.2E+01",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-fixed": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with 2F9.1",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(2F9.1)\nSTOP\nEND",
+    "output": [
+      "      2.0        2",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-integer": {
+    "group": "Repeating a FORMAT",
+    "title": "A,A with 2I9",
+    "source": "PROGRAM\nA=2.\nWRITE(7,1)A,A\n1FORMAT(2I9)\nSTOP\nEND",
+    "output": [
+      "        2       2.",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-repeat": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with 2(E9.1)",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(2(E9.1))\nSTOP\nEND",
+    "output": [
+      "  0.2E+01  0.2E+01",
+      "!0017 STOP"
+    ]
+  },
+  "editfield-point": {
+    "group": "Repeating a FORMAT",
+    "title": "I,I with 2E6.1",
+    "source": "PROGRAM\nI=2\nWRITE(7,1)I,I\n1FORMAT(2E6.1)\nSTOP\nEND",
+    "output": [
+      "$$$$$$     2",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-six": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E6 with F176.160",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "        1000000.000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n000000000000000000000000000000000000000000000000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-twelve": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E12 with F176.160",
+    "source": "PROGRAM\nA=1.0E12\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "  10000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+96",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-last": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E11 with F176.160",
+    "source": "PROGRAM\nA=1.0E11\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "   100000000000.000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n000000000000000000000000000000000000000000000000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-negative": {
+    "group": "The shortest fields",
+    "title": "D-RUN · -1.0E-63 with E7.1",
+    "source": "PROGRAM\nA=-1.0E-63\nWRITE(7,1)A\n1FORMAT(E7.1)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "-0.E-61",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-short": {
+    "group": "The shortest fields",
+    "title": "D-RUN · 0. with E6.1",
+    "source": "PROGRAM\nA=0.\nWRITE(7,1)A\n1FORMAT(E6.1)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "$$$$$$",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-fit": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E6 with F16.3",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "     1000000.000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-normal": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E5 with F16.3",
+    "source": "PROGRAM\nA=1.0E5\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "      100000.000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-edge": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E11 with F16.3",
+    "source": "PROGRAM\nA=1.0E11\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "100000000000.000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-d-point": {
+    "group": "Wide F fields",
+    "title": "D-RUN · 1.0E12 with F16.3",
+    "source": "PROGRAM\nA=1.0E12\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "100000000000000E-02",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-high": {
+    "group": "Wide F fields",
+    "title": "1.0E12 with F176.160",
+    "source": "PROGRAM\nA=1.0E12\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "output": [
+      "  10000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+96",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-negative": {
+    "group": "Wide F fields",
+    "title": "-1.0E6 with F176.160",
+    "source": "PROGRAM\nA=-1.0E6\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "output": [
+      "       -10000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000000000000000000000000E+96",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-fit": {
+    "group": "Wide F fields",
+    "title": "1.0E6 with F16.3",
+    "source": "PROGRAM\nA=1.0E6\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "output": [
+      "     1000000000E-03",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-normal": {
+    "group": "Wide F fields",
+    "title": "1.0E5 with F16.3",
+    "source": "PROGRAM\nA=1.0E5\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "output": [
+      "      100000.000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-small": {
+    "group": "Wide F fields",
+    "title": "1.0E5 with F176.160",
+    "source": "PROGRAM\nA=1.0E5\nWRITE(7,1)A\n1FORMAT(F176.160)\nSTOP\nEND",
+    "output": [
+      "         100000.000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n000000000000000000000000000000000000000000000000",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-edge": {
+    "group": "Wide F fields",
+    "title": "1.0E11 with F16.3",
+    "source": "PROGRAM\nA=1.0E11\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "output": [
+      "100000000000000E-03",
+      "!0017 STOP"
+    ]
+  },
+  "wide-s-point": {
+    "group": "Wide F fields",
+    "title": "1.0E12 with F16.3",
+    "source": "PROGRAM\nA=1.0E12\nWRITE(7,1)A\n1FORMAT(F16.3)\nSTOP\nEND",
+    "output": [
+      "100000000000000E-02",
+      "!0017 STOP"
+    ]
+  },
+  "span-153": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.153",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.153)\nSTOP\nEND",
+    "output": [
+      " 100000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+:3",
+      "!0017 STOP"
+    ]
+  },
+  "span-154": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.154",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.154)\nSTOP\nEND",
+    "output": [
+      "1000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+:2",
+      "!0017 STOP"
+    ]
+  },
+  "span-155": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.155",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.155)\nSTOP\nEND",
+    "output": [
+      "1000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+:2",
+      "!0017 STOP"
+    ]
+  },
+  "span-190": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.190",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.190)\nSTOP\nEND",
+    "output": [
+      "1000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+:2",
+      "!0017 STOP"
+    ]
+  },
+  "span-191": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.191",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.191)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                           1000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+65"
+    ]
+  },
+  "span-192": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          00000000000000000000000000000000000000\n0000000000000010>200?;0?000.0003?0000102424=4:1=<2129323931<0<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1333645302>3\n18=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-193": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.193",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.193)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                         1E+63",
+      "!0017 STOP"
+    ]
+  },
+  "span-194": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.194",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.194)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                        10E+62",
+      "!0017 STOP"
+    ]
+  },
+  "span-minus": {
+    "group": "When the width wraps",
+    "title": "-1.0E63 with F219.191",
+    "source": "PROGRAM\nA=-1.0E63\nWRITE(7,1)A\n1FORMAT(F219.191)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          -1000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+65"
+    ]
+  },
+  "span-prior": {
+    "group": "When the width wraps",
+    "title": "1.0E62 with F219.192",
+    "source": "PROGRAM\nA=1.0E62\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                           1000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+64"
+    ]
+  },
+  "span-double": {
+    "group": "When the width wraps",
+    "title": "D-RUN · 1.0E63 with F219.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "keys": "<D-RUN><DISPLAY>",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          00000000000000000000000000000000000000\n0000000000000010>200?;0?3?0.000000000102424=4:1=<2129323931<0<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1333645302>3\n18=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-digit": {
+    "group": "When the width wraps",
+    "title": "2.0E63 with F219.192",
+    "source": "PROGRAM\nA=2.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          00000000000000000000000000000000000000\n0000000000000010>200?;0?000.0003?0000202424=4:1=<2129323931<0<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1333645302>3\n28=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-one-less": {
+    "group": "When the width wraps",
+    "title": "1.0E62 with F219.193",
+    "source": "PROGRAM\nA=1.0E62\nWRITE(7,1)A\n1FORMAT(F219.193)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          00000000000000000000000000000000000000\n0000000000000010>200?;0?0.000003>0000102424=4:1=<2129333931<1<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1323645302>3\n18=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-negative-control": {
+    "group": "When the width wraps",
+    "title": "-1.0E63 with F219.192",
+    "source": "PROGRAM\nA=-1.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                         -00000000000000000000000000000000000000\n00000000000010>300?;0?00000.0;?0000102424=4:1=<2129323931<0<4393\n132=;01<600=<8:>=:;00108731:1:?008<29<900312<;7>6:1333645302>318\n=:=3=>300108241:2><008;21>00000000000000000000000000000008600000\n00000000000<;04?;0?0000<904"
+    ]
+  },
+  "span-nine": {
+    "group": "When the width wraps",
+    "title": "9.0E63 with F219.192",
+    "source": "PROGRAM\nA=9.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          10000000000000000000000000000000000000\n0000000000000010>200?;0?000.0003?0000902424=4:1=<2129323931<0<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1333645302>3\n98=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-w64": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F64.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F64.192)\nSTOP\nEND",
+    "output": [
+      "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$\n",
+      "!0017 STOP"
+    ]
+  },
+  "span-w65": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F65.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F65.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n00000000000000000000000000000000000000000000000000000010>100?;0?\n0.000003?0000102424=4:1=<2129323931<0<435364101<600=:8:>=:;00108\n731:1:?008<29<800312<;7>6:1333645302>318=3=>100108241:2>:008;21>\n0000000000000000000000000000000860000000000000000<904?;0?0000<70\n4",
+      "!0017 STOP"
+    ]
+  },
+  "span-w191": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F191.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F191.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                              00\n0000000000000000000000000000000000000000000000000010>200?;0?000.\n0003?0000102424=4:1=<2129323931<0<4313931;?01<600=;8:>=:;0010873\n1:1:?008<29<800312<;7>6:1333645302>318=3=>200108241:2>;008;21>00\n00000000000000000000000000000860000000000000000<:04?;0?0000<804",
+      "!0017 STOP"
+    ]
+  },
+  "span-w192": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F192.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F192.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                               0\n00000000000000000000000000000000000000000000000000010>200?;0?000\n.0003?0000102424=4:1=<2129323931<0<4323931<001<600=;8:>=:;001087\n31:1:?008<29<800312<;7>6:1333645302>318=3=>200108241:2>;008;21>0\n000000000000000000000000000000860000000000000000<:04?;0?0000<804"
+    ]
+  },
+  "span-w192-resume": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F192.192 · DISPLAY twice",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F192.192)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "                                                                \n                                                                \n                                                               0\n00000000000000000000000000000000000000000000000000010>200?;0?000\n.0003?0000102424=4:1=<2129323931<0<4323931<001<600=;8:>=:;001087\n31:1:?008<29<800312<;7>6:1333645302>318=3=>200108241:2>;008;21>0\n000000000000000000000000000000860000000000000000<:04?;0?0000<804\n",
+      "!0017 STOP"
+    ]
+  },
+  "span-w193": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F193.192",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F193.192)\nSTOP\nEND",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n000000000000000000000000000000000000000000000000000010>200?;0?00\n0.0003?0000102424=4:1=<2129323931<0<4333931<101<600=;8:>=:;00108\n731:1:?008<29<800312<;7>6:1333645302>318=3=>200108241:2>;008;21>\n0000000000000000000000000000000860000000000000000<:04?;0?0000<80\n4"
+    ]
+  },
+  "span-w219-resume": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.192 · DISPLAY twice",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                          00000000000000000000000000000000000000\n0000000000000010>200?;0?000.0003?0000102424=4:1=<2129323931<0<43\n93132=;01<600=;8:>=:;00108731:1:?008<29<800312<;7>6:1333645302>3\n18=3=>200108241:2>;008;21>00000000000000000000000000000008600000\n00000000000<:04?;0?0000<804",
+      "!0017 STOP"
+    ]
+  },
+  "span-resume-spaces": {
+    "group": "When the width wraps",
+    "title": "1.0E63 with F219.191 · DISPLAY twice",
+    "source": "PROGRAM\nA=1.0E63\nWRITE(7,1)A\n1FORMAT(F219.191)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                           1000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n00000000000000000000000000E+65",
+      "!0017 STOP"
+    ]
+  },
+  "span-resume-neg": {
+    "group": "When the width wraps",
+    "title": "-1.0E63 with F219.192 · DISPLAY twice",
+    "source": "PROGRAM\nA=-1.0E63\nWRITE(7,1)A\n1FORMAT(F219.192)\nSTOP\nEND",
+    "keys": "<DISPLAY><DISPLAY>",
+    "output": [
+      "                                                                \n                                                                \n                                                                \n                         -00000000000000000000000000000000000000\n00000000000010>300?;0?00000.0;?0000102424=4:1=<2129323931<0<4393\n132=;01<600=<8:>=:;00108731:1:?008<29<900312<;7>6:1333645302>318\n=:=3=>300108241:2><008;21>00000000000000000000000000000008600000\n00000000000<;04?;0?0000<904",
+      "!0017 STOP"
+    ]
   }
 }

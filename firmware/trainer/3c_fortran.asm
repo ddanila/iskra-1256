@@ -112,15 +112,16 @@ store_repeated_initializer:
     CALL advance_array_item   ; 3C81 ПВ
     JMP store_repeated_initializer ; 3C83 БП
 
-copy_pointer_with_4b:
+; Contract · Copy pointer four to eleven and skip two bytes of the FORMAT header. Initialize the independent field and group repeat counts to one. Dispatch through $3C95 to prepare the output line.
+initialize_format_scan:
     ADDI (4 << 4) | 11        ; 3C85 +С
     CALL copy_pointer         ; 3C87 ПВ
-    ADDI $B2                  ; 3C89 +С
+    ADDI (11 << 4) | 2        ; 3C89 +С
     CALL advance_pointer_by_digit ; 3C8B ПВ
     ADDK 1                    ; 3C8D +К
-    ST [expression_count]     ; 3C8E ↑Я
+    ST [field_repetitions]    ; 3C8E ↑Я
     ADDK 1                    ; 3C90 +К
-    ST [$49]                  ; 3C91 ↑Я
+    ST [format_repeat_count]  ; 3C91 ↑Я
     DISPATCH $38              ; 3C93 ПК
     .byte lo(prepare_line_output) ; 3C95 dispatch offset
 
