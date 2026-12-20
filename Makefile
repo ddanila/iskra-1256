@@ -437,8 +437,10 @@ build/bosgi/reference: cosim/bosgi.c $(CORE)/screen.c $(CORE)/screen.h $(CORE)/b
 	mkdir -p build/bosgi
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/screen.c -o $@
 
-bosgi: build/bosgi/reference
-	$< masks > build/bosgi/masks.hex
+build/bosgi/masks.hex: build/bosgi/reference
+	$< masks > $@
+
+bosgi: build/bosgi/reference build/bosgi/masks.hex
 	$< vectors > build/bosgi/vectors.hex
 	iverilog -g2012 -Wall -s bosgi_check -o build/bosgi/check.vvp rtl/bosgi.sv cosim/bosgi_check.sv
 	vvp build/bosgi/check.vvp
@@ -779,11 +781,11 @@ build/functional/firmware-digits: cosim/digit_conversions.c $(CORE)/functional.c
 firmware-digits: trainer functional build/functional/firmware-digits
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
 
-build/keyboard-edges: cosim/keyboard_edges.c cosim/edge_trace.h cosim/power.h $(MACHINE)
+build/keyboard-edges: cosim/keyboard_edges.c cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
 	mkdir -p build
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) -o $@
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) $(CORE)/screen.c -o $@
 
-build/keyboard.vvp: cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv)
+build/keyboard.vvp: cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv) | build/bosgi/masks.hex
 	mkdir -p build
 	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -o $@ $^
 
@@ -875,3 +877,43 @@ trainer-runtime: trainer
 	$(PYTHON) -m tools.trainer_runtime
 trainer-runtime-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_runtime --verify --jobs $(CIRCUIT_JOBS)
+
+# Four-state boot checks always use Icarus. Accelerate long resolved
+# sessions with Verilator when available. Set TRAINER_SIM=iverilog to opt out.
+TRAINER_SIM ?= $(if $(shell command -v verilator),verilator,iverilog)
+TRAINER_JOBS ?= 3
+TRAINER_RTL = build/trainer-rtl
+TRAINER_SV = cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv)
+$(TRAINER_RTL)/obj/Vstartup_integrated: $(TRAINER_SV)
+	mkdir -p $(TRAINER_RTL)
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(TRAINER_RTL)/obj -Wno-fatal $^
+
+$(TRAINER_RTL)/vectors: cosim/console_vectors.c $(CORE)/keyboard.c $(CORE)/screen.c
+	mkdir -p $(TRAINER_RTL)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $^ -o $@
+
+$(TRAINER_RTL)/console.vvp: cosim/console_check.sv cosim/boot_devices.sv rtl/console.sv rtl/bosgi.sv | build/bosgi/masks.hex
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s console_check -o $@ $^
+
+.PHONY: keyboard-rtl crt-rtl trainer-peripherals-diff trainer-boot-integrated-diff trainer-keyboard-integrated-diff trainer-rtl-matrix
+keyboard-rtl crt-rtl: $(TRAINER_RTL)/vectors $(TRAINER_RTL)/console.vvp
+	$< $(@:%-rtl=%) >$(TRAINER_RTL)/$(@:%-rtl=%).vec
+	vvp $(TRAINER_RTL)/console.vvp +$(@:%-rtl=%)
+trainer-peripherals-diff: keyboard-rtl crt-rtl trainer-keyboard-integrated-diff
+trainer-boot-integrated-diff trainer-keyboard-integrated-diff trainer-rtl-matrix: trainer build/keyboard-edges build/keyboard.vvp
+	$(PYTHON) -m tools.trainer_rtl $(if $(findstring matrix,$@),matrix,$(if $(findstring keyboard,$@),key,boot))
+
+.PHONY: trainer-rtl-smoke trainer-rtl-arithmetic trainer-rtl-programs trainer-rtl-verify
+trainer-rtl-verify: keyboard-rtl crt-rtl
+trainer-rtl-smoke trainer-rtl-arithmetic trainer-rtl-programs trainer-rtl-verify: trainer build/keyboard-edges build/keyboard.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj/Vstartup_integrated)
+	$(PYTHON) -m tools.trainer_rtl $(@:trainer-rtl-%=%) --jobs $(TRAINER_JOBS) $(if $(filter verilator,$(TRAINER_SIM)),--verilator)
+
+test: keyboard-rtl crt-rtl trainer-rtl-smoke
+
+.PHONY: decimal-rtl
+decimal-rtl:
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s decimal_check -o $(TRAINER_RTL)/decimal.vvp rtl/*.sv cosim/decimal_check.sv
+	vvp $(TRAINER_RTL)/decimal.vvp
+test trainer-rtl-verify: decimal-rtl

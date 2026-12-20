@@ -51,14 +51,14 @@ module short_trial #(parameter FULL=0)(output reg done=0);
     endtask
     task stall;
         begin
-            ready=0;
+            ready=0; #1; // Settle the event decoder before commit.
             frozen=state;
             repeat(1+i%4) begin
                 pulse();
                 if (!hold_cpu || frozen!==state || dut.answered || dut.pending!==FULL[0])
                     $fatal(1,"stall %h AP %h phase %h",op,address,dut.phase);
             end
-            ready=1;
+            ready=1; #1; // Settle the event decoder before commit.
         end
     endtask
     initial begin

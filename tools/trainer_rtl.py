@@ -1,0 +1,213 @@
+"""Feed physical trainer contacts to independent RTL and C edge machines."""
+
+import argparse
+import json
+import re
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryFile
+
+from . import trainer
+from .trainer_cases import algol, fortran
+from .trainer_computation import cases
+from .trainer_program import corpus
+from .trainer_runtime import examples
+
+OUT = Path("build/trainer-rtl")
+VLT = OUT / "obj/Vstartup_integrated"
+
+
+def programs():
+    for name, expr, total in [
+        ("add", "2+3", 5),
+        ("subtract", "9-4-2", 3),
+        ("priority", "2+3*4", 14),
+        ("divide", "12/3/2", 2),
+        ("condition", "IF 2<3 THEN 1 ELSE 0", 1),
+        ("zero", "1/0", "!0115 ERROR"),
+        ("third-wide", "1/3*3", 0.999999999999),
+    ]:
+        yield (
+            "smoke" if name == "add" else "arithmetic",
+            name,
+            algol("A:=" + expr),
+            total,
+        )
+    yield "programs", "fortran", fortran("A=2.+3."), 5
+    yield "programs", "loop", dict(corpus("a"))["loop"], 7
+    yield (
+        "programs",
+        "square",
+        algol("A:=P(3)", "REAL A;REAL PROCEDURE P(X);VALUE X;REAL X;P:=X*X;"),
+        9,
+    )
+    for group, _, name, source, total in cases():
+        if (group, name) in (("calls", "inner"), ("computation", "subscript")):
+            yield "programs", name, source, total
+    for _, name, source, total in examples():
+        if name in ("forward", "values-wide"):
+            yield "programs", name, source, total
+
+
+def run(
+    name,
+    source="",
+    expected=None,
+    *,
+    seed=1,
+    stage=0,
+    ram_delay=0,
+    io_delay=0,
+    accelerate=False,
+):
+    folder = OUT / "cases" / name
+    folder.mkdir(exist_ok=True, parents=True)
+    (folder / "result.json").unlink(missing_ok=True)
+    text = (
+        trainer.program(source)
+        + ("<D-RUN>" if name.endswith("-wide") else "")
+        + "<DISPLAY>"
+        if source
+        else ""
+    )
+    keys = (
+        list(trainer.contacts(text))
+        if source
+        else ([0x63] if name == "key" or name.startswith("delay") else [])
+    )
+    path = folder / "keys"
+    path.write_text("".join(f"{key:02x}\n" for key in keys))
+    if source:
+        (folder / "source.txt").write_text(source + "\n")
+        fast = trainer.replay(text)
+        lines = fast.decode("latin1").strip().splitlines()
+        ok = (
+            lines[-1] == expected
+            if isinstance(expected, str)
+            else lines[-1] == "!0017 STOP"
+            and float(lines[-2].split("=")[-1]) == expected
+        )
+        if not ok:
+            raise ValueError((name, lines[-3:]))
+    compact = bool(source)
+    command = [str(VLT)] if accelerate else ["vvp", "build/keyboard.vvp"]
+    args = [
+        "+trainer",
+        "+trace=/dev/stdin",
+        f"+seed={seed}",
+        f"+stage={stage}",
+        f"+keys={path}",
+        f"+count={len(keys)}",
+        f"+latency={ram_delay}",
+        f"+io_delay={io_delay}",
+    ]
+    if compact:
+        args.append("+compact")
+    started = time.monotonic()
+    # The pipe provides backpressure. No complete half-cycle trace on disk.
+    with (
+        (folder / "native.log").open("wb") as log,
+        (folder / "rtl.log").open("wb") as rtl,
+        TemporaryFile() as image,
+    ):
+        image.write(
+            (trainer.BUILD / "rom.bin").read_bytes()
+            + (trainer.BUILD / "valid.bin").read_bytes()
+        )
+        image.seek(0)
+        with subprocess.Popen(
+            [
+                "build/keyboard-edges",
+                str(seed),
+                str(len(keys)),
+                str(path),
+                str(int(compact)),
+                str(stage),
+            ],
+            stdin=image,
+            stdout=subprocess.PIPE,
+            stderr=log,
+        ) as native:
+            try:
+                result = subprocess.run(
+                    command + args,
+                    stdin=native.stdout,
+                    stdout=rtl,
+                    stderr=subprocess.STDOUT,
+                    timeout=1800,
+                    check=False,
+                )
+            finally:
+                native.stdout.close()
+            status = native.wait()
+    log = (folder / "native.log").read_text()
+    actual = (folder / "rtl.log").read_text()
+    if status or result.returncode or "PASS integrated" not in actual:
+        raise ValueError((name, status, result.returncode, actual[-480:], log[-150:]))
+    output = bytes.fromhex("".join(re.findall("^D (..)$", log, re.MULTILINE)))
+    waits = re.findall(r"wait (....) after (\d+) retirements", log)
+    if waits != re.findall(r"Armed at (....) after (\d+) retirements", actual):
+        raise ValueError((name, "wait mismatch"))
+    if source:
+        if output != fast:
+            raise ValueError((name, output[-100:], fast[-100:]))
+        if len(waits) != len(keys) + 1 or waits[-1][0] != "0f10":
+            raise ValueError((name, "incomplete keyboard session", waits[-1:]))
+    elif stage:
+        expected_waits = (
+            [("0f10", "87")] if stage == 1 else [("0f10", "745"), ("0c06", "807")]
+        )
+        if waits != expected_waits or output != b"\x03" * stage:
+            raise ValueError((name, waits, output))
+    else:
+        expected_waits = [("0f10", "745")] + ([("0f10", "3016")] if keys else [])
+        if waits != expected_waits or output != b"\x03" + (
+            b" PROGRAM " if keys else b""
+        ):
+            raise ValueError((name, waits, output))
+    (folder / "screen.bin").write_bytes(output)
+    info = {
+        "case": name,
+        "engine": command[0],
+        "args": args,
+        "waits": waits,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+    (folder / "result.json").write_text(json.dumps(info, indent=2) + "\n")
+    print(name, waits[-1], info["seconds"], "s", flush=True)
+
+
+def matrix():
+    for seed in range(13):
+        run(f"power-{seed}", seed=seed)
+    for stage in [1, 2]:
+        run(f"reset-{stage}", stage=stage)
+    run("delay-ram", ram_delay=3)
+    run("delay-io", io_delay=2)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "group",
+        choices=["boot", "key", "matrix", "smoke", "arithmetic", "programs", "verify"],
+    )
+    parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--verilator", action="store_true")
+    args = parser.parse_args()
+    OUT.mkdir(exist_ok=True, parents=True)
+    for name in ("boot", "key"):
+        if args.group in (name, "smoke", "verify"):
+            run(name)
+    if args.group in ("matrix", "verify"):
+        matrix()
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        futures = [
+            pool.submit(run, name, source, total, accelerate=args.verilator)
+            for group, name, source, total in programs()
+            if args.group in (group, "verify")
+        ]
+        for job in futures:
+            job.result()
