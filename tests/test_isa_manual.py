@@ -27,6 +27,25 @@ class Manual(unittest.TestCase):
                 self.assertEqual(grid.count(f'title="{op:02X}h · {op:03o}o"'), 1)
         self.assertEqual(len(list(pub.card())), 2)
 
+    def test_russian_reference(self):
+        pub.ru.validate(pub.CHAPTERS)
+        for row in entries():
+            translated = pub.item(row, True)
+            self.assertIn(f'id="{row["id"]}"', translated)
+            self.assertIn(row["soviet"], translated)
+            self.assertIn(row["example"] + " → " + row["hex"], translated)
+            self.assertIn(row["result"], translated)
+            self.assertIn(pub.ru.name(row), translated)
+        for octal in (True, False):
+            self.assertEqual(
+                pub.grid(octal, russian=True).split('<div class="map">')[1],
+                pub.grid(octal).split('<div class="map">')[1],
+            )
+        self.assertEqual(len(list(pub.russian_card())), 2)
+        self.assertEqual([p[0] for p in pub.audit_pages()], [p[0] for p in pub.audit_pages(True)])
+        with patch.object(pub.ru, "AUDIT", {}), self.assertRaises(ValueError):
+            pub.ru.validate(pub.CHAPTERS)
+
     def test_translation(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

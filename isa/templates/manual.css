@@ -97,3 +97,10 @@ details{font-size:.85em}summary{cursor:pointer;color:var(--sea)}
 .probe{background:var(--mist);padding:.7em}
 @media print{.finding{font-size:10.4pt;line-height:1.38}.finding h2{margin-top:.65em}.finding .quiet{font-size:9pt}}
 @media print{#terms td{padding:.25em .5em}#terms .compact{font-size:8.2pt}}
+@media print{
+ :lang(ru) body{font-size:10.7pt;line-height:1.39}
+ html[lang=ru] .card p{font-size:9pt;line-height:1.24}
+ html[lang=ru] .finding{font-size:10pt;line-height:1.35}
+ html[lang=ru] #sources td,html[lang=ru] #errata td{padding:.32em .45em}
+ html[lang=ru] #terms td{font-size:8pt}
+}

@@ -4,6 +4,8 @@ Hardware reconstruction for Danila’s Archive of Computing.
 
 [Instruction set architecture](isa/README.md) · [English manual, offline HTML and reference card](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0) · [Lean 4 model](isa/lean/Iskra/Step.lean)
 
+[Русское издание](isa/ru/README.md) · [Справочник в PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
+
 [Explore firmware execution coverage](docs/firmware-audit.md) for both
 images, including both jump outcomes, ПРОГР 1 ПЕЧАТЬ and trainer PAUSE.
 

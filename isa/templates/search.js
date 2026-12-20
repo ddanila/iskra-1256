@@ -16,7 +16,7 @@ field.addEventListener("input", () => {
     link.onclick = clearSearch;
     matches.append(link);
   }
-  if (!matches.childElementCount) matches.textContent = "No listed operation. See the opcode map for unlisted bytes.";
+  if (!matches.childElementCount) matches.textContent = document.documentElement.lang === "ru" ? "Команда не найдена. Проверьте карту кодов." : "No listed operation. See the opcode map for unlisted bytes.";
 });
 field.onkeydown = e => {
   if (e.key === "Escape") clearSearch();

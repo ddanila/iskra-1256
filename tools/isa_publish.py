@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+from tools import isa_ru as ru
 from tools.isa_audit import SOURCES, TAG, VERSION, effects, primary, source_link
 from tools.isa_entries import FIXTURE, entries
 from tools.isa_findings import ERRATA, FINDINGS, PROOFS
@@ -69,7 +70,7 @@ def span(row):
     return f"{codes[0]:02X}" + (f"–{codes[-1]:02X}" if len(codes) > 1 else "")
 
 
-def grid(octal=False, card=False):
+def grid(octal=False, card=False, russian=False):
     width = 8 if octal else 16
     mode = "octal" if octal else "hex"
     body = ""
@@ -91,7 +92,9 @@ def grid(octal=False, card=False):
         body += "</tr>"
     return (
         '<div class="legend">'
-        + "".join(f'<span class="f{i}">{name}</span>' for i, name in enumerate(LEGEND))
+        + "".join(
+            f'<span class="f{i}">{name}</span>' for i, name in enumerate(ru.LEGEND if russian else LEGEND)
+        )
         + f'</div><div class="map"><table class="matrix {mode}">{body}</table></div>'
     )
 
@@ -106,29 +109,35 @@ def module(row):
     )
 
 
-def item(row):
+def item(row, russian=False):
     bits = "".join(f'<i class="{"var" if b == "x" else ""}">{b}</i>' for b in row["pattern"])
     keys = " ".join(f"{i:02X} {i:03o}" for i in extent(row))
     rule = row["rule"]
     topic = primary(row)
     mapping = effects(row)
+    if russian:
+        keys += " " + ru.name(row)
+        row = {**row, **{k: ru.local(row[k]) for k in ("pc", "effect", "reads", "flags")}}
+        mapping = {ru.FIELDS.get(k, k): v for k, v in mapping.items()}
+    grade = FINDINGS[topic][0]
+    source, claim = ru.SOURCES[rule] if russian else (RULES[rule][1], RULES[rule][3])
     links = " · ".join(
         f'<a href="#audit-{k}">{", ".join(field for field, topic in mapping.items() if topic == k)} → {k}</a>'
         for k in dict.fromkeys(mapping.values())
     )
     return f'''<article id="{row["id"]}" data-keys="{keys} {row["syntax"]} {row["soviet"]} {row["id"]}">
     <h2>{row["syntax"]} <small>{row["soviet"]} · {span(row)}</small></h2>
-    <p><span class="bits">{bits}</span> {row["length"]} B · {row["us"]} µs · <a href="#rule-{rule}">{rule}</a> · <a href="#audit-{topic}">{topic} / {FINDINGS[topic][0]}</a></p>
-    <p><b>Read</b>{row["reads"]} &nbsp; <b>W1 / W2</b>{row["flags"]} &nbsp; <b>PC′</b>{row["pc"]}</p>
+    <p><span class="bits">{bits}</span> {row["length"]} {"Б" if russian else "B"} · {ru.timing(row) if russian else row["us"]} {"мкс" if russian else "µs"} · <a href="#rule-{rule}">{rule}</a> · <a href="#audit-{topic}">{"" if topic == rule else topic + " / "}{ru.status(grade) if russian else grade}</a></p>
+    <p><b>{"Вход" if russian else "Read"}</b>{row["reads"]} &nbsp; <b>W1 / W2</b>{row["flags"]} &nbsp; <b>PC′</b>{row["pc"]}</p>
     <p>{row["effect"]}</p>
     <p class="example">{row["example"]} → {row["hex"]} &nbsp;·&nbsp; {row["result"]}</p>
-    <details><summary>Evidence and executable model</summary>
-    <p>{links}</p>{RULES[rule][1]} · {RULES[rule][3]}. <a href="#notation">Shared fixture</a> ·
+    <details><summary>{"Источники и модель" if russian else "Evidence and executable model"}</summary>
+    <p>{links}</p>{source} · {claim}. <a href="#notation">{"Условия примеров" if russian else "Shared fixture"}</a> ·
     <a href="{URL}isa/lean/Iskra/{module(row)}.lean">Lean / {module(row)}</a> ·
-    <a href="{URL}isa/lean/Iskra/Step.lean">Execution</a></details></article>'''
+    <a href="{URL}isa/lean/Iskra/Step.lean">{"Выполнение" if russian else "Execution"}</a></details></article>'''
 
 
-def cover():
+def cover(russian=False):
     marks = ""
     for i in range(256):
         color = (
@@ -139,6 +148,11 @@ def cover():
         marks += (
             f'<rect x="{i % 32 * 22}" y="{i // 32 * 22}" width="16" height="16" rx="2" fill="{color}"/>'
         )
+    if russian:
+        return f"""<div><h1>Искра-1256</h1><h2>Архитектура системы команд</h2>
+        <p>Модель для программиста, справочник команд и проверка по схемам</p></div>
+        <svg viewBox="0 0 700 178" role="img" aria-label="Все 256 кодов по семействам">{marks}</svg>
+        <p>Русское издание &nbsp; / &nbsp; {VERSION}<br>Искра 1256 &nbsp; · &nbsp; Устройство логическое</p>"""
     return f"""<div><h1>Iskra-1256</h1><h2>Instruction Set Architecture</h2>
     <p>Programmer’s model, operation reference and circuit audit</p></div>
     <svg viewBox="0 0 700 178" role="img" aria-label="All 256 encodings by family">{marks}</svg>
@@ -169,7 +183,7 @@ def contents():
     )
 
 
-def notation():
+def notation(russian=False):
     modes = ["direct", "short", "indirect", "reg"]
     matrix = []
     for op in ("ADD", "SUB", "ST"):
@@ -181,6 +195,8 @@ def notation():
                     for m in modes
                 ]
             )
+    if russian:
+        return ru.NOTATION + table(["Команда", "[i]", "Aj", "[Aj]", "Bj"], matrix) + ru.FIXTURE
     return (
         """<h1>How to read an entry</h1>
     <p>Read the listed inputs and PC before any updates. The effect lists assignments, the flag column gives W1 then W2, and PC′ is the new program counter. Other fields carry forward. The header length excludes inline data. An x is a low operand bit.</p>
@@ -193,11 +209,17 @@ def notation():
     )
 
 
-def unlisted():
+def unlisted(russian=False):
     rows = [
         (k, v, TABLE[int(v, 16)]["mnemonic"], TABLE[int(v, 16)]["soviet"] + "?")
         for k, v in ALIASES.items()
     ]
+    if russian:
+        return (
+            "<h1>Коды вне таблицы</h1><p>Экспериментальный режим сохраняет исходный байт и выполняет предполагаемую операцию. По умолчанию в листинге эти байты остаются данными. Знак вопроса отмечает предположительное обозначение.</p>"
+            + table(["Доп. код", "Основной код", "Команда", "Знак"], rows)
+            + ru.UNLISTED.format(codes=" · ".join(CAT["unresolved"]))
+        )
     return (
         """<h1>Unlisted bytes</h1><p>The experimental profile retains the raw byte but applies the candidate operation. Default listings preserve these bytes as data. The question marks indicate inferred symbols.</p>"""
         + table(["Alias", "Listed", "Operation", "Symbol"], rows)
@@ -213,15 +235,12 @@ def chapters():
 
     yield "cover", "Architecture", cover(), "cover"
     yield "contents", "Reader’s guide", contents(), ""
-    locales = translations(False)
     for path in CHAPTERS:
         source = path.read_text()
         body, refs = source.split("\nRules · ")
         html = markdown.markdown(body, extensions=["tables"])
-        state = locales[path.stem]["status"]
-        if state == "current":
-            ru = (ISA / "ru" / path.name).read_text().split("\n", 1)[1]
-            html += f'<details lang="ru" class="translation"><summary>Русский текст</summary>{markdown.markdown(ru, extensions=["tables"])}</details>'
+        translation = (ru.DIR / path.name).read_text().split("\n", 1)[1].split("\nRules · ")[0]
+        html += f'<details lang="ru" class="translation"><summary>Русский текст</summary>{markdown.markdown(translation, extensions=["tables"])}</details>'
         if path.stem == "07-control":
             html += (ISA / "figures/reader.svg").read_text()
         links = " · ".join(f'<a href="#rule-{r}">{r}</a>' for r in refs.strip().split(" · "))
@@ -264,7 +283,7 @@ def chapters():
     yield (
         "terms",
         "Appendix C",
-        '<h1>English–Russian glossary</h1><p class="quiet" lang="ru">Русское издание в подготовке. Словарь и обозначения доступны ниже.</p>'
+        '<h1>English–Russian glossary</h1><p class="quiet" lang="ru">Русское издание доступно отдельным файлом iskra-isa-ru.html.</p>'
         + table(
             ["ID", "English", "Русский", "Notation"], [(k, *v) for k, v in GLOSSARY.items()], "compact"
         ),
@@ -274,27 +293,45 @@ def chapters():
     yield from audit_pages()
 
 
-def audit_pages():
+def audit_pages(russian=False):
     rows = [
         (f'<a href="#audit-{topic}">{code} · {topic}</a>', kind, text, action)
         for code, topic, kind, text, action in ERRATA
     ]
-    yield (
-        "errata",
-        "Appendix D",
-        f"""<h1>Errata and open questions</h1>
+    if russian:
+        rows = [(row[0], *ru.NOTES[code]) for row, (code, *_) in zip(rows, ERRATA, strict=True)]
+        yield (
+            "errata",
+            "Приложение D",
+            f"""<h1>Расхождения и открытые вопросы</h1>
+        <p>В третьем столбце кратко передано содержание приложения 1 к <a href="{source_link("TO")}">3.030.002 ТО</a>. Ссылки ведут к разбору схем и описаниям опытов. В этом издании нет подтверждённых опечаток первоисточника.</p>"""
+            + table(["Код", "Категория", "По описанию", "Рекомендация"], rows, "compact"),
+            "",
+        )
+    else:
+        yield (
+            "errata",
+            "Appendix D",
+            f"""<h1>Errata and open questions</h1>
     <p>The historical column paraphrases <a href="{source_link("TO")}">3.030.002 ТО</a>, appendix 1. Each ID links to a circuit reading and a test. No printing error has been established in this edition.</p>"""
-        + table(["ID", "Category", "Historical text", "Guidance"], rows, "compact"),
-        "",
-    )
+            + table(["ID", "Category", "Historical text", "Guidance"], rows, "compact"),
+            "",
+        )
     topics = list(FINDINGS)
     for i in range(0, len(topics), 2):
         section = "circuits" if not i else f"circuits-{i}"
         body = "<h1>Circuit audit</h1>"
         if not i:
             body += "<p>Drawing links identify pinned scans. Numbers after P indicate the board and scan. All probes below are proposed physical measurements. Commands run models only. Byte values are hexadecimal.</p>"
+        if russian:
+            body = "<h1>Проверка по схемам</h1>"
+            if not i:
+                body += "<p>Ссылки ведут к использованным копиям схем. После P указаны номер платы и номер скана. Опыты на плате ещё предстоит провести. Команды запускают только модели. Значения байтов шестнадцатеричные.</p>"
         for topic in topics[i : i + 2]:
             grade, extent, keys, path, models, target, probe = FINDINGS[topic]
+            if russian:
+                path, models, probe = ru.AUDIT[topic]
+                grade, extent = ru.status(grade), ru.EXTENT[extent]
             scans = " · ".join(
                 f'<a href="{source_link(k)}">{k} {SOURCES[k][0].split("/")[-1].split()[0]}</a>'
                 for k in keys.split()
@@ -303,10 +340,97 @@ def audit_pages():
             link = f' · <a href="{URL}isa/lean/Iskra/Proofs.lean">{proof}</a>' if proof else ""
             body += f"""<div class="finding" id="audit-{topic}"><h2>{topic} · {grade}</h2>
             <p class="quiet">{scans} &nbsp; / &nbsp; {extent}</p>
-            <p>{path}</p><p><b>Models</b> &nbsp; {models}</p>
-            <p class="probe"><b>Board test</b> &nbsp; {probe}</p>
+            <p>{path}</p><p><b>{"Модели" if russian else "Models"}</b> &nbsp; {models}</p>
+            <p class="probe"><b>{"Опыт на плате" if russian else "Board test"}</b> &nbsp; {probe}</p>
             <p class="quiet"><code>make {target}</code>{link}</p></div>"""
-        yield section, "Appendix E", body, "audit"
+        yield section, "Приложение E" if russian else "Appendix E", body, "audit"
+
+
+def russian_chapters():
+    import markdown
+
+    yield "cover", "Архитектура", cover(True), "cover"
+    sources = {p.stem: (ru.DIR / p.name).read_text().split("\n", 1)[1] for p in CHAPTERS}
+    sections = {k: v.splitlines()[0][2:] for k, v in sources.items()} | ru.TITLES
+    toc = "".join(
+        f'<a href="#{key}"><b>{i:02}</b>{name}</a>' for i, (key, name) in enumerate(sections.items(), 1)
+    )
+    yield (
+        "contents",
+        "Путеводитель",
+        '<h1>Содержание</h1><div class="contents">' + toc + "</div>" + ru.GUIDE,
+        "",
+    )
+    for key, source in sources.items():
+        body, refs = source.split("\nRules · ")
+        html = markdown.markdown(body, extensions=["tables"])
+        if key == "07-control":
+            html += ru.diagram((ISA / "figures/reader.svg").read_text())
+        links = " · ".join(f'<a href="#rule-{r}">{r}</a>' for r in refs.strip().split(" · "))
+        yield key, "Глава " + key[:2], html + '<p class="quiet">Правила · ' + links + "</p>", ""
+    for key in ["hex", "octal"]:
+        yield (
+            key,
+            "Карты кодов",
+            f"<h1>{ru.TITLES[key]}</h1>"
+            + grid(key == "octal", russian=True)
+            + "<p class='quiet'>* Дополнительный код &nbsp;·&nbsp; ? Назначение не установлено</p>",
+            "",
+        )
+    yield "notation", "Справочник команд", notation(True), ""
+    for j in range(0, len(ROWS), 4):
+        rows = ROWS[j : j + 4]
+        yield (
+            f"group-{j}",
+            "Справочник команд",
+            f"<h1>Коды {span(rows[0])[:2]} – {span(rows[-1])[-2:]}</h1>"
+            + "".join(item(r, True) for r in rows),
+            "group",
+        )
+    yield "unlisted", "Приложение A", unlisted(True), ""
+    rules = [
+        (f'<a id="rule-{k}" href="{URL}docs/{v[2]}.md">{k}</a>', ru.status(v[0]), *ru.SOURCES[k])
+        for k, v in RULES.items()
+    ]
+    yield (
+        "sources",
+        "Приложение B",
+        "<h1>Источники сведений</h1><p>Параграфы относятся к приложению 1 технического описания 3.030.002 ТО. Код правила ведёт к материалам исследования.</p>"
+        + table(["Код", "Статус", "Источник", "Содержание"], rules, "compact"),
+        "",
+    )
+    yield (
+        "terms",
+        "Приложение C",
+        "<h1>Англо-русский словарь</h1>"
+        + table(
+            ["Код", "Английский", "Русский", "Обозначение"],
+            [(k, *v) for k, v in GLOSSARY.items()],
+            "compact",
+        ),
+        "",
+    )
+    yield from audit_pages(True)
+
+
+def russian_card():
+    yield (
+        "recto",
+        "Памятка / лицевая сторона",
+        "<h1>Искра-1256 · карта команд</h1>" + grid(card=True, russian=True) + ru.CARD,
+        "card",
+    )
+    summary = [
+        (span(r), r["syntax"], r["soviet"], r["length"], ru.local(r["flags"]), ru.timing(r)) for r in ROWS
+    ]
+    yield (
+        "verso",
+        "Памятка / оборотная сторона",
+        "<h1>Семейства команд</h1>"
+        + table(["Код", "Синтаксис", "Знак", "Б", "W1 / W2", "мкс"], summary)
+        + ru.KEY,
+        "card",
+    )
 
 
 def card():
@@ -332,7 +456,7 @@ def card():
     )
 
 
-def render(parts, full):
+def render(parts, full, russian=False):
     nav = (
         """<nav><a href="#contents">ISKRA / 1256</a><a href="#hex">Hex</a><a href="#octal">Octal</a>
     <a href="#errata">Errata</a><a href="#circuits">Audit</a><a href="#notation">Fields</a><a href="#terms" lang="ru">Словарь</a>
@@ -341,16 +465,27 @@ def render(parts, full):
         if full
         else ""
     )
+    if russian and full:
+        nav = """<nav><a href="#contents">ИСКРА / 1256</a><a href="#hex">16-ричная</a><a href="#octal">8-ричная</a>
+        <a href="#errata">Расхождения</a><a href="#circuits">Схемы</a><a href="#notation">Поля</a><a href="#terms">Словарь</a>
+        <input type="search" aria-label="Поиск команды" placeholder="Команда, байт, знак">
+        <div id="matches" aria-live="polite"></div></nav>"""
+    lang = "ru" if russian else "en"
+    title = (
+        "Искра-1256 · Архитектура системы команд"
+        if russian
+        else "Iskra-1256 · Instruction Set Architecture"
+    )
     sheets = []
     for j, (key, label, body, style) in enumerate(parts, 1):
         sheets.append(f'''<section id="{key}" class="{style}"><header><span>ISKRA / 1256</span><span>{label}</span></header>
-        {body}<footer><span>ISA · {VERSION} &nbsp; / &nbsp; EN</span><span>{j:02}</span></footer></section>''')
+        {body}<footer><span>ISA · {VERSION} &nbsp; / &nbsp; {lang.upper()}</span><span>{j:02}</span></footer></section>''')
     content = nav + "".join(sheets)
     ids = re.findall(' id="([^"]+)"', content)
     assert len(set(ids)) == len(ids) and set(re.findall('href="#([^"]+)"', content)) <= set(ids)
     script = (ISA / "templates/search.js").read_text() if full else ""
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Iskra-1256 · Instruction Set Architecture</title><style>{(ISA / "templates/manual.css").read_text()}</style>
+    return f"""<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{title}</title><style>{(ISA / "templates/manual.css").read_text()}</style>
     <body>{content}<script>{script}</script></body></html>"""
 
 
@@ -379,6 +514,10 @@ def pdf(name, count):
     for r in ROWS:
         if r["soviet"] not in text or r["mnemonic"] not in text:
             raise ValueError(f"missing print glyphs {r['id']}")
+    if name.endswith("-ru") and (
+        any("RU" not in p or "\ufffd" in p for p in pages) or "Искра-1256" not in text
+    ):
+        raise ValueError(f"{name} missing Russian edition markers")
     print(name, len(pages), "pages")
 
 
@@ -386,9 +525,19 @@ def main():
     OUT.mkdir(exist_ok=True, parents=True)
     if sys.argv[1] == "translation":
         translations()
+        ru.validate(CHAPTERS)
         return
-    for name, parts in [("iskra-isa", list(chapters())), ("iskra-card", list(card()))]:
-        (OUT / (name + ".html")).write_text(render(parts, name == "iskra-isa"))
+    translations(False)
+    ru.validate(CHAPTERS)
+    for name, parts in [
+        ("iskra-isa", list(chapters())),
+        ("iskra-card", list(card())),
+        ("iskra-isa-ru", list(russian_chapters())),
+        ("iskra-card-ru", list(russian_card())),
+    ]:
+        (OUT / (name + ".html")).write_text(
+            render(parts, name.startswith("iskra-isa"), name.endswith("-ru"))
+        )
         if sys.argv[1] == "pdf":
             pdf(name, len(parts))
 

@@ -5,6 +5,8 @@
 [Two-sided A4 card](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card.pdf) ·
 [Release files](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0)
 
+[Русское издание](ru) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.html) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
+
 Start with [scope and notation](en/01-scope.md), the [programmer’s model](en/02-state.md)
 and [memory map](en/03-memory.md). The base machine has 4 KiB of RAM.
 Download the HTML and open it locally. Search by mnemonic, original sign or opcode.
@@ -21,7 +23,7 @@ The [limits chapter](en/10-limits.md) explains unlisted encodings, stale
 returns and inputs outside the decimal and dispatch domains.
 
 The [bilingual glossary](glossary.json) supplies English and Russian terms.
-The full [Russian edition](ru) is pending. Use the same rule IDs and shared
+The [Russian edition](ru) includes both print products and offline HTML. Use the same rule IDs and shared
 instruction data for both editions. Run `make isa-translation` to obtain chapter
 hashes and flag translations that need review.
 
