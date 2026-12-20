@@ -103,6 +103,10 @@ predict what DISPLAY does after 0145 from the order of the stores.
 For [a lost reply at the end of RECORD](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1F62&recording=p12-end-poll#machine-code)
 trace the selected device across the first 0143. Compare the consequences
 of losing a reply before and after the checksum is committed.
+In [the return after TAPE](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2296&recording=p12-wait-bound#machine-code)
+follow both stack slots, then check why a grammar argument can become
+the first byte of a call. Compare it with the unchanged payload and
+the checksum-only error.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.
@@ -161,9 +165,9 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/30cb620/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/dd24b7c/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
-  a shared return, unobserved decisions and the cassette round trip.
+  slot reuse, shared returns, unobserved decisions and the cassette round trip.
 
 ## Evidence and completion
 
