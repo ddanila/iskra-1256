@@ -1233,3 +1233,7 @@ rtl-sva rtl-sva-memory rtl-sva-decimal rtl-sva-timing rtl-lec rtl-lec-ram rtl-le
 	$(PYTHON) -m tools.rtl_formal $(@:rtl-%=%)
 rtl-formal-negative rtl-formal-ci rtl-formal-report:
 	$(PYTHON) -m tools.rtl_formal $(@:rtl-formal-%=%)
+
+.PHONY: isa-check
+isa-check: assembler
+	$(PYTHON) -m tools.isa_manual
