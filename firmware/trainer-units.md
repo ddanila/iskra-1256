@@ -40,7 +40,7 @@ Open [the two calls at $3B9A](https://ddanila.github.io/dac/iskra-1256.html?mode
 Step once to see the paths separate. Select **Read both stack words**
 to bring the recordings back to the same instruction.
 
-At the [choice of passing mode](trainer/32_expressions.asm#L2556)
+At the [choice of passing mode](trainer/32_expressions.asm#L2577)
 the named actual is present in both cases. Bit seven of the formal’s
 control decides whether to use its address. In the first replay
 $00AF holds `82 10 01 0B`. The last two bytes lead to A. In the
@@ -92,7 +92,7 @@ implementation. The following details come from this ROM.
    FUNCTION and $16D4 starts the other heading route. Here the
    FORTRAN function supplies the definition. In **bridge-af-deck**
    a separate ALGOL procedure does the same job. In the opposite
-   direction [the call at $16D8](trainer/16_startup.asm#L278)
+   direction [the call at $16D8](trainer/16_startup.asm#L312)
    reads the name, then the grammar enters the body via $1807.
 4. The [binding test](trainer/28_execution.asm#L2478) checks B8.
    With an inferred name, as in [bridge-fa-value](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3148&recording=bridge-fa-value&step=132432#machine-code),
@@ -140,7 +140,7 @@ this distinction.
 
 When the execution scan reads $E1, $365B first selects the external
 path. [The next bit test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3665&recording=bridge-code-bool&step=303446#machine-code)
-enters [the indirect operand path](trainer/32_expressions.asm#L1172).
+enters [the indirect operand path](trainer/32_expressions.asm#L1193).
 $3667 supplies selector $42 to the pointer helper. The definition
 returns its Boolean argument. TRUE selects the arm assigning one
 and FALSE in **bridge-code-false** selects two. **bridge-code-ref**

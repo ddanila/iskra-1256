@@ -53,7 +53,7 @@ reader follows $68:$69, $238B latches A0 and $2359 dispatches to $2564.
 The inspector lists the first observed use per ROM slot. Each linked
 record includes the original TABLE instruction and matching byte.
 
-Follow [the reader at $1647](trainer/16_startup.asm#L92) into a
+Follow [the reader at $1647](trainer/16_startup.asm#L109) into a
 specific page. It adds ACC to the low cursor byte, discards a carry
 and saves the offset in B0. The high cursor byte selects an adapter
 at $1658 + four times that byte. The dispatch clears ACC. Adding

@@ -160,6 +160,12 @@ def reviewed(image):
     ]
 
 
+def audited_starts(image):
+    """Completed retirements checked in the full audit, beyond the stock profile."""
+    manifest = json.loads((ROOT / "firmware/audit-boundaries.json").read_text())
+    return {str(int(pc, 16)): width for pc, width in manifest[image].items()}
+
+
 def bounded_starts(image):
     """Widths independently required by the retained circuit recordings."""
     manifest = json.loads((ROOT / "firmware/bounded-boundaries.json").read_text())
@@ -187,6 +193,7 @@ def firmware_project(image):
         "starts": result["starts"],
         "retained": result["expected"],
         "bounded": bounded_starts(image),
+        "audited": audited_starts(image),
         "bytes": result["bytes"],
         "kind": result["kind"],
     }
@@ -250,6 +257,7 @@ def lab_profiles():
             "starts": source["starts"],
             "retained": source["retained"],
             "bounded": source["bounded"],
+            "audited": source["audited"],
         }
     (OUT / "iskra-flow.json").write_text(
         json.dumps(profiles, separators=(",", ":")) + "\n"
@@ -276,6 +284,7 @@ def listing(data, mask, flow=None, experimental=False, symbols=None, *, audit=No
         starts=symbols.get("starts"),
         retained=symbols.get("retained"),
         bounded=symbols.get("bounded", {}),
+        audited=symbols.get("audited", {}),
         rows=symbols.get("source", []),
         lines=symbols.get("lines", {}),
     )
@@ -445,7 +454,7 @@ if __name__ == "__main__":
                         mask, source["kind"], data, source["bytes"]
                     )
                 ):
-                    symbols.update({k: source[k] for k in ("starts", "retained", "bounded")})
+                    symbols.update({k: source[k] for k in ("starts", "retained", "bounded", "audited")})
             art = listing(
                 data,
                 mask,

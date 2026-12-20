@@ -182,13 +182,13 @@ destinations of both copies.
 
 Use A5.low for the operation and A3.low for the mode. They can change
 independently. Seeing six at a selector is insufficient to identify
-the result. Start with [the first lookup](trainer/00_decimal.asm#L220).
+the result. Start with [the first lookup](trainer/00_decimal.asm#L224).
 
 * For an operation below seven the addition of nine has no low-digit
   carry. $009B goes to $00F2. In this case [the store at $020A](trainer/01_runtime.asm#L91)
   gives mode zero. Operation six can reach $0686 from $0232.
 * Thirteen plus nine also has low digit six. It carries. The
-  [other dispatch](trainer/00_decimal.asm#L224) reads $00A8 and enters
+  [other dispatch](trainer/00_decimal.asm#L228) reads $00A8 and enters
   $0280. By the time the mode becomes two the operation has changed
   to seven or ten.
 * During the parity test the [increment at $04C6](trainer/01_runtime.asm#L906)

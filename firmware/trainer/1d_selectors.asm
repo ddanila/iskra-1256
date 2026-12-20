@@ -98,8 +98,10 @@ read_transfer_grammar:
     grammar_call $1EB4        ; 1D7B descriptor · computed-jump
     grammar_argument_depth $07, $02 ; 1D7D descriptor · computed-jump
     grammar_action $02        ; 1D7F descriptor · computed-jump
-    .byte $26                 ; 1D80 unclassified
-    .byte $3B                 ; 1D81 unclassified
+; p12-grammar-text-flip skips two records at $1D7C and $1D7E,
+; then reads both bytes below in skip mode. This is the encoding
+; of TABLE followed by RET elsewhere. No execution observed here.
+    .byte $26, $3B            ; 1D80 skipped heads via $1D20
     grammar_call $1F00        ; 1D82 descriptor · f-syntax-1
     grammar_argument_depth $02, $0B ; 1D84 descriptor · computed-jump
     grammar_depth $0C         ; 1D86 descriptor · computed-jump
@@ -493,8 +495,16 @@ send_tape_motion:
     IO                        ; 1F62 Вызов · in p12-end-sum the last three calls go to device five
     ST B0                     ; 1F63 ↑В
     RET                       ; 1F64 ВВ
-    .byte $80                 ; 1F65 unclassified
-    .byte $31, $0C, $00, $3B, $80, $11, $FE, $3B ; 1F66 unclassified
+; Only changed blocks reach these bytes in the recordings.
+; COMMON skips $1F66, $1F68 and $1F6B. Three different contexts
+; instead enter at exactly those bytes. See trainer-grammar-faults.md.
+    .byte $80                 ; 1F65 skipped action zero advances twice
+    .byte $31                 ; 1F66 option after a changed return from END
+    .byte $0C                 ; 1F67 skipped call advances twice
+    fault_cursor $00, $3B     ; 1F68 after F6.1) read $163B, second byte also a skipped head
+    .byte $80                 ; 1F6A skipped action zero advances twice
+    fault_cursor $11, $FE     ; 1F6B after Ъ, $164C takes $165F, second byte also a skipped head
+    .byte $3B                 ; 1F6D skipped option via $1F34
 
 ; Contract · From $2F8A select П9 and copy pointer ten to four. Load A3 from $43. The caller writes that many $A2 markers, starting at $00D4 in pass-label. Return at $1F76 with ACC zero.
 open_label_marker_span:
@@ -665,4 +675,6 @@ select_printer_byte_command:
 finish_printer_selection:
     RET                       ; 1FFD ВВ
 .endscope
-    .byte $00, $00            ; 1FFE unclassified
+; A changed grammar return on X[1]:= reaches both bytes.
+; $16C6 then reads the opcode at $1600 as an option.
+    fault_cursor $00, $00     ; 1FFE p12-grammar-array-flip

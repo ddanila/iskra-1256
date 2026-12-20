@@ -11838,5 +11838,1066 @@
       "  0.200000E+01",
       "!0017 STOP"
     ]
+  },
+  "p12-offset-state": {
+    "group": "Two extra offsets after TAPE",
+    "title": "A after restoring state four",
+    "source": "",
+    "keys": "<TAPE>A",
+    "p12": {
+      "loadFrom": "p12-record-cold",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 41,
+        "bit": 2
+      }
+    },
+    "output": [
+      "",
+      "!0145 ERROR",
+      "",
+      "!0032 ERROR",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "cursorOutput": [
+      "!0145 ERROR  \r\n\r\n                            ",
+      {
+        "row": 2,
+        "column": 0
+      },
+      "\r\n!0032 ERROR  \r\n"
+    ],
+    "screenWidth": 64
+  },
+  "p12-offset-empty": {
+    "group": "Two extra offsets after TAPE",
+    "title": "A after an intact cold block",
+    "source": "",
+    "keys": "<TAPE>A",
+    "p12": {
+      "loadFrom": "p12-record-cold",
+      "atBeginning": true
+    },
+    "output": [
+      "A",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "A"
+    ],
+    "screenWidth": 64
+  },
+  "p12-offset-sum": {
+    "group": "Two extra offsets after TAPE",
+    "title": "A after a bad checksum",
+    "source": "",
+    "keys": "<TAPE>A",
+    "p12": {
+      "loadFrom": "p12-record-cold",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "output": [
+      "A",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "A"
+    ],
+    "screenWidth": 64
+  },
+  "p12-offset-lines": {
+    "group": "Two extra offsets after TAPE",
+    "title": "A slash separates two copies of A",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-lines",
+      "atBeginning": true
+    },
+    "output": [
+      "!0022 END OF FILE",
+      "",
+      "  2.00",
+      "     2.00",
+      "!0017 STOP"
+    ]
+  },
+  "p12-offset-check": {
+    "group": "Two extra offsets after TAPE",
+    "title": "Two lines despite 0145",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-lines",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      "  2.00",
+      "     2.00",
+      "!0017 STOP"
+    ]
+  },
+  "p12-offset-slash": {
+    "group": "Two extra offsets after TAPE",
+    "title": "The slash becomes $C2",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-lines",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 207,
+        "bit": 0
+      }
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      "  2.00     2.00",
+      "!0017 STOP"
+    ]
+  },
+  "p12-offset-second": {
+    "group": "Two extra offsets after TAPE",
+    "title": "The second F becomes $C2",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-lines",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 208,
+        "bit": 2
+      }
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      "  2.00",
+      "  2.00",
+      "!0017 STOP"
+    ]
+  },
+  "p12-offset-first": {
+    "group": "Two extra offsets after TAPE",
+    "title": "The first F becomes $C2",
+    "source": "",
+    "keys": "<TAPE><DISPLAY>",
+    "p12": {
+      "loadFrom": "p12-record-lines",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 200,
+        "bit": 2
+      }
+    },
+    "output": [
+      "!0145 ERROR  ",
+      "",
+      "",
+      "!0017 STOP"
+    ]
+  },
+  "p12-grammar-finish-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the X after END",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-finish",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X"
+    ],
+    "output": [
+      "X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-finish-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the X after END",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-finish",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X"
+    ],
+    "output": [
+      "X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-finish-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed return before the X after END",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-finish",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 4072,
+        "bit": 3
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X"
+    ],
+    "output": [
+      "X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-width-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the right parenthesis",
+    "source": "",
+    "keys": "<TAPE>1)",
+    "p12": {
+      "loadFrom": "p12-record-grammar-width",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "1)"
+    ],
+    "output": [
+      "1)",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-width-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the right parenthesis",
+    "source": "",
+    "keys": "<TAPE>1)",
+    "p12": {
+      "loadFrom": "p12-record-grammar-width",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "1)"
+    ],
+    "output": [
+      "1)",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-width-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed return before the right parenthesis",
+    "source": "",
+    "keys": "<TAPE>1)",
+    "p12": {
+      "loadFrom": "p12-record-grammar-width",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 4058,
+        "bit": 6
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "1)",
+      "\r\n!0265 ERROR  )\r\n",
+      {
+        "row": 0,
+        "column": 2
+      }
+    ],
+    "output": [
+      "1)",
+      "!0265 ERROR  )",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-array-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the assignment",
+    "source": "",
+    "keys": "<TAPE>:=",
+    "p12": {
+      "loadFrom": "p12-record-grammar-array",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ":="
+    ],
+    "output": [
+      ":=",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-array-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the assignment",
+    "source": "",
+    "keys": "<TAPE>:=",
+    "p12": {
+      "loadFrom": "p12-record-grammar-array",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ":="
+    ],
+    "output": [
+      ":=",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-array-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed return before the assignment",
+    "source": "",
+    "keys": "<TAPE>:=",
+    "p12": {
+      "loadFrom": "p12-record-grammar-array",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 4068,
+        "bit": 7
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ":="
+    ],
+    "output": [
+      ":=",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-text-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the last letter of SAMPX",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-text",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X"
+    ],
+    "output": [
+      "X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-text-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the last letter of SAMPX",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-text",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X"
+    ],
+    "output": [
+      "X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-text-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed cursor before the last letter of SAMPX",
+    "source": "",
+    "keys": "<TAPE>X",
+    "p12": {
+      "loadFrom": "p12-record-grammar-text",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 96,
+        "bit": 0
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "X",
+      "\r\n!3171 ERROR  X\r\n",
+      {
+        "row": 0,
+        "column": 1
+      }
+    ],
+    "output": [
+      "X",
+      "!3171 ERROR  X",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-record-grammar-rank": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Save pointer eight before the next bound",
+    "source": "PROGRAM\nCOMMON X(2,",
+    "keys": "<RECORD>",
+    "p12": {
+      "rewindPolls": 2
+    },
+    "cursorOutput": [
+      "!0021 RECORD\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      }
+    ],
+    "output": [
+      "",
+      "!0022 END OF FILE",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-rank-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the next bound",
+    "source": "",
+    "keys": "<TAPE>3",
+    "p12": {
+      "loadFrom": "p12-record-grammar-rank",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "3"
+    ],
+    "output": [
+      "3",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-rank-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the next bound",
+    "source": "",
+    "keys": "<TAPE>3",
+    "p12": {
+      "loadFrom": "p12-record-grammar-rank",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "3"
+    ],
+    "output": [
+      "3",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-rank-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed cursor before the next bound",
+    "source": "",
+    "keys": "<TAPE>3",
+    "p12": {
+      "loadFrom": "p12-record-grammar-rank",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 97,
+        "bit": 6
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "3",
+      {
+        "clear": true
+      }
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-quote-intact": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Intact block before the line break after Ъ",
+    "source": "",
+    "keys": "<TAPE>\n",
+    "p12": {
+      "loadFrom": "p12-record-grammar-quote",
+      "atBeginning": true
+    },
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n"
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-quote-sum": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed checksum before the line break after Ъ",
+    "source": "",
+    "keys": "<TAPE>\n",
+    "p12": {
+      "loadFrom": "p12-record-grammar-quote",
+      "atBeginning": true,
+      "badChecksum": true
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n"
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
+  },
+  "p12-grammar-quote-flip": {
+    "group": "Grammar reads after a payload fault",
+    "title": "Changed cursor before the line break after Ъ",
+    "source": "",
+    "keys": "<TAPE>\n",
+    "p12": {
+      "loadFrom": "p12-record-grammar-quote",
+      "atBeginning": true,
+      "flipBit": {
+        "offset": 96,
+        "bit": 3
+      }
+    },
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n"
+    ],
+    "output": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "screenWidth": 64
   }
 }

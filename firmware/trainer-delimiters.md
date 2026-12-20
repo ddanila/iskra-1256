@@ -78,7 +78,7 @@ W to two. Stop on the closing parenthesis in the second row.
    [patch writer](trainer/28_execution.asm#L1101) writes $17 at $0112
    and $01 at $0113. It leaves four at $0113, the high byte of the
    little-endian address $0117.
-2. [The advance](trainer/1d_selectors.asm#L545) adds three.
+2. [The advance](trainer/1d_selectors.asm#L555) adds three.
    [The tag search](trainer/28_execution.asm#L1384) now starts at
    [the opening parenthesis](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2133&recording=sep-naked&step=258920#machine-code)
    in the translated call. It looks for a byte in $80…$8F, skipping

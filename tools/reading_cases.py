@@ -77,11 +77,17 @@ def runs(image):
                 "ramKiB": 4,
                 "contacts": Case(name, "a", source).stream(),
             }
+        from .trainer_block import PENDING
+
         for name, example in TRAINER.items():
             source = example["source"]
             lang = "f" if source.startswith("PROGRAM") else "a"
             reset = False
-            if example.get("partial"):
+            if name in PENDING:
+                if source != PENDING[name] or example.get("keys") != "<RECORD>":
+                    raise ValueError(f"{name} lost its unfinished source")
+                case = Case(name, lang, "", keys=source + "<RECORD>")
+            elif example.get("partial"):
                 # The last contact itself provokes the syntax diagnostic.
                 case = Case(name, lang, "", keys=source)
             else:

@@ -2652,6 +2652,11 @@
       "observed",
       "Use packed selector $37"
     ],
+    "163B": [
+      "copy_grammar_stack_pointer_to_itself",
+      "observed",
+      "Copy pointer zero to itself for selector $11 after a changed recording"
+    ],
     "1640": [
       "boot_entry",
       "observed",
@@ -2716,6 +2721,11 @@
       "select_character_grammar",
       "observed",
       "Use B0 to select a byte on page $1F for character ranges"
+    ],
+    "1680": [
+      "restart_from_grammar_bytes",
+      "observed",
+      "Call the exponent correction and power vector after a faulty grammar return"
     ],
     "16C6": [
       "read_unit_grammar",

@@ -79,6 +79,9 @@ For example, $1687 [can be an argument or start a call](trainer-waits.md#how-tap
 Follow the [call at $16FF](trainer-transfers.md#reproduce-the-checks)
 across the page boundary and back from its target. The reader pairs
 the two actual fetches before inferring a call.
+[Compare the saved return in COMMON](trainer-grammar-faults.md#code-across-record-boundaries).
+A payload fault can send the CPU into $1680 as code. The receiver
+passes the low digit of A1 to the packer and then calls $0000.
 On П7, follow $2A20 and $2B1D instead. Page codes have a bias of 14 and
 action payloads reserve 0 and 1. Inspect both roles of $37C9.
 

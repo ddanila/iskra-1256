@@ -120,7 +120,7 @@ RUN and seven for D-RUN. Allocation still reserves two single bytes.
 [Compare the two nonzero writes](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=stride-direct-clear-twelve&step=189743&compare=stride-formal-clear-twelve&comparePc=223F&compareStep=267959#machine-code).
 The direct case starts its block at $010E. The stack address and
 A’s address each take two bytes, followed by A’s control byte. The
-[next append](trainer/32_expressions.asm#L1814) places the expression
+[next append](trainer/32_expressions.asm#L1835) places the expression
 flag at $0113.
 
 In the procedure case, replace the assignment with the lines below.
@@ -132,7 +132,7 @@ P(X);
 
 The first block starts at $0135. Before P starts, the trainer has
 appended two bytes of saved stack address, two of call address and
-one control byte. The second [call at $3694](trainer/32_expressions.asm#L1213)
+one control byte. The second [call at $3694](trainer/32_expressions.asm#L1234)
 now starts right at $013A. It writes $0F and $F1 in that order. Both
 $80 in the direct test and $0F through P select the first arm of IF.
 The bytes have different origins even though the two answers agree.
@@ -175,7 +175,7 @@ and use.
 
 For comparison, [IBM Series/1 FORTRAN IV, sequential I/O](https://www.bitsavers.org/pdf/ibm/series1/GC34-0133-0_FORTRAN_IV_Language_Reference_Feb77.pdf#page=40)
 describes an implied DO as a form of I/O list. In the trainer,
-[the grammar at $1E0A](trainer/1d_selectors.asm#L200) emits $CF for
+[the grammar at $1E0A](trainer/1d_selectors.asm#L202) emits $CF for
 the list. The first item uses $1DE5. A further expression can enter
 $1DED through $1E2B. A further parenthesized list instead calls
 $1E0A recursively [through $1E20](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1E5E&recording=io-inner&step=165241#machine-code).

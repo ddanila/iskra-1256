@@ -131,7 +131,7 @@ pointer nine. The normal single-byte input increment must be skipped.
 | edit-loop | $CF | $2853 → 1 | $2992 → ( |
 
 Compare the slash between I4 and F6.2 in **edit-format** with the leading
-slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L236)
+slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L238)
 but stops during entry with 4075 at the closing parenthesis.
 
 The [table checks](../tools/editor-algorithms.mjs) cover the mask, bias
@@ -139,7 +139,7 @@ and contents of all slots. All 32 lengths and all 16 characters now
 have recorded reads. In **edit-initializer**, $C2 replaces the asterisk
 and the following byte holds the [binary repetition count](trainer-declarations.md).
 The digit before $C2 survives. In `READ(5)(X(I),I=1,2)`, the opening
-parenthesis after the unit number uses [the $CF record](trainer/1d_selectors.asm#L200).
+parenthesis after the unit number uses [the $CF record](trainer/1d_selectors.asm#L202).
 **edit-stride** adds the optional step and reaches the same slot.
 
 Stop typing after `PROGRAM` and a line containing `X(I)` without
@@ -183,7 +183,7 @@ This describes that saved state. A matched boundary reports 0024.
 feed for each row and a tab for each column. The native audit checks the
 control sequence including trailing tabs. The browser independently
 checks the visible rows after overwriting. **edit-recall** takes a
-[separate route](trainer/0d_editor.asm#L551) through П9 to restore
+[separate route](trainer/0d_editor.asm#L567) through П9 to restore
 $04AA to pointers fifteen and two before announcing 0014 RECALL.
 
 Run `make firmware-reader RESTORED=1` for the CPU comparison and

@@ -3,7 +3,7 @@
 Start at power on. Try `?9+3`. On a fresh machine, try `ВЫВОД(9+3)`
 and press DISPLAY. The first prints `011 014 003`. The second prints
 twelve. The difference is already visible at
-[the first alternatives](trainer/16_startup.asm#L200).
+[the first alternatives](trainer/16_startup.asm#L234).
 
 ## Question mark starts a keyboard test
 

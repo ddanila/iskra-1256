@@ -443,6 +443,15 @@ $0BFC and $0BFD. The shared instruction bytes have both a retirement
 and a table witness. For example, $0BFD is a CALL. $0BFE is its
 operand and a table slot. Neither byte needs a separate data line.
 
+The keyboard catalog alone reads $1680…$1684 as grammar records.
+The [changed COMMON cursor](../firmware/trainer-grammar-faults.md)
+also executes them. Compare `build/asm/trainer.asm` with
+`build/firmware-audit/trainer/listing.asm`. The stock listing and DAC
+say `audit + table` when the declared width matches the separate
+audit manifest. The full audit checks a completed retirement at that
+width and prints `executed + table`. A table read alone cannot establish
+a boundary. The parser still checks the three records across it.
+
 For a CALL with both bytes also read as data, follow
 [the priority comparison](../firmware/trainer-operands.md#a-call-made-of-priorities)
 at $3935. The same execution eventually reaches $2311. That CALL
@@ -542,7 +551,7 @@ The socket selection on a particular machine remains open.
   the idle loop.
 * ACC zero indexes $0102. Its zero offset selects
   [$0F00](../firmware/trainer/0d_editor.asm#L317). The call there and
-  [power entry $1642](../firmware/trainer/16_startup.asm#L80) both
+  [power entry $1642](../firmware/trainer/16_startup.asm#L90) both
   reach $1600. This clears the screen with $03. After Reset, command
   four at $0C06 waits for a new key.
 * The first RUN supplies $4D. $1605 saves that byte in B0 and returns

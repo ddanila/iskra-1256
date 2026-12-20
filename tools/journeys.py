@@ -475,6 +475,18 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prompts import guide_selection
 
         guide_selection(name, rows, mark)
+    elif name == "p12-record-grammar-rank":
+        from .trainer_grammar_faults import guide_sender
+
+        guide_sender(name, rows, mark)
+    elif name.startswith("p12-grammar-"):
+        from .trainer_grammar_faults import guide_grammar
+
+        guide_grammar(name, rows, mark)
+    elif name.startswith("p12-offset-"):
+        from .trainer_offsets import guide_offsets
+
+        guide_offsets(name, rows, mark)
     elif name.startswith("p12-pause-"):
         from .trainer_pause import guide_pause
 

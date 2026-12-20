@@ -26,3 +26,10 @@
 .macro grammar_option value
     .byte value
 .endmacro
+
+; A resumed translation after a payload fault can install a pair
+; with a selector beyond nine. Retain the selector and offset as
+; written, without assuming the selector reaches a TABLE reader.
+.macro fault_cursor selector, offset
+    .byte selector, offset
+.endmacro

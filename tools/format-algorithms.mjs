@@ -5,6 +5,12 @@ export const formatAlgorithms = {
     "if digit_half.low = 0\n  select page zero, set digit_half to 1\n  use the high half of RAM[digit_pair_index]\nelse use the low half, retreat one byte modulo 256 and clear digit_half\nadd $30 even for a nibble above nine",
   0x3400:
     "if runtime_mode.low < 2 return\nfield_repetitions ← byte(field_repetitions − 1)\nif nonzero return with the type loaded from the value\npointer_1 ← pointer_2, pointer_2 ← pointer_11\nread the next FORMAT code",
+  0x3417:
+    "BF holds the byte just consumed\nif BF < $80, check apostrophe and closing parenthesis\nelse if BF = $ED, skip the link\nelse enter the table with byte(BF + $40)",
+  0x342a:
+    "index ← byte(BF − $C0)\n$C0 and $C1 open and close a group\n$C2 resumes at $3415 without a field store or a line break\n$C3 emits CR LF, $C4 reads the places\n$C5…$C9 select E, F, X, H and I",
+  0x34a2:
+    "if BF is an apostrophe stream the quoted text\nelse if BF is a closing parenthesis test whether the list is done\nelse advance to the next FORMAT byte",
   0x3444:
     "group count at $49 ← byte(count − 1)\nif zero resume scanning past the group\nelse pointer_2 ← pointer_10 + 2 and scan again\nrepeating a group rereads the field type",
   0x3465:
@@ -86,6 +92,26 @@ export function checkFormat(steps, i, ram, check) {
       check(!acc && to(2) === (active ? 0x3405 : 0x34a1));
       if (active)
         check(store(4, 0x48, left) && to(7) === (left ? 0x34a1 : 0x340d));
+      break;
+    }
+    case 0x3417: {
+      const field = ram[47];
+      check(!acc && to(2) === (field < 128 ? 0x34a2 : 0x341c));
+      if (field >= 128)
+        check(to(5) === (field === 0xed ? 0x3421 : 0x3427));
+      break;
+    }
+    case 0x342a: {
+      const target = [0x3436, 0x3444, 0x3415, 0x3455, 0x345f, 0x3465,
+                      0x3466, 0x3470, 0x3480, 0x3491];
+      check(acc === ((ram[47] + 64) & 255) && at(0)[7] === 0x342c + acc &&
+            to(0) === target[acc]);
+      break;
+    }
+    case 0x34a2: {
+      const field = ram[47];
+      check(!acc && field < 128 && to(2) === (field === 39 ? 0x34a7 : 0x34ab));
+      if (field !== 39) check(to(5) === (field === 41 ? 0x34b0 : 0x3415));
       break;
     }
     case 0x3444: {

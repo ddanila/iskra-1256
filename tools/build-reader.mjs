@@ -1,4 +1,5 @@
 import { checkSkipGraph } from "./skip-algorithms.mjs";
+import { grammarEvidence } from "./grammar-evidence.mjs";
 import { checkDiagnosticRows } from "./bound-algorithms.mjs";
 import { checkDirectories, compareScientificStreams } from "./scientific-algorithms.mjs";
 import { checkDeviceTables } from "./printer-algorithms.mjs";
@@ -85,6 +86,7 @@ function sample(steps, start, end, path) {
 }
 
 function recordings(data, rom, code, flags, audit, verifyCondition) {
+  const grammar = data.image === "trainer" ? grammarEvidence(data, rom) : null;
   const checkLinks = recordingLinks(data.image, data.paths);
   const visits = {},
     samples = {},
@@ -259,6 +261,9 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     const pending = new Set();
     total += steps.length;
     const ramKiB = traceSizes.get(session);
+    const changedCursor = grammar && session.startsWith("p12-grammar-") &&
+      session.endsWith("-flip");
+    if (changedCursor) requireThat(meta.example?.p12?.flipBit, "Missing payload fault");
     scientific.record(image, data.paths[path].name, steps);
     const algorithm = checkAlgorithms(image, steps, counts, ramKiB, rom);
     const tail = session === "entier-tail" && checkTailProducts(steps);
@@ -272,6 +277,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
         const row = steps[i],
           pc = d.pc;
         verifyCondition?.(row, ram, d);
+        if (changedCursor && (row[2] === 4 || pc === 0x164c)) grammar.record(steps, i, path);
         if (image === "trainer" && pc === 0x100) {
           slots.fill(null);
           pending.clear();
@@ -344,7 +350,8 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     .map(address => parseInt(address, 16));
   requireThat(bounded.length === expected.length && expected.every(pc => bounded.includes(pc)),
     "Unreviewed or missing bounded instructions " + bounded.map(pc => hex(pc)).join(", "));
-  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps, prefixCounts, prefixCalls, prefixOutcomes };
+  return { visits, samples, outcomes, counts, total, prefixes, prefixSteps, prefixCounts,
+           prefixCalls, prefixOutcomes, faultGrammar: grammar?.finish() };
 }
 
 // These observations come from the original catalog. The expanded audit
@@ -520,8 +527,10 @@ function build(image) {
     : {};
   const checked = recordings(data, rom, code, effects.flags, audit, conditions.verify);
   const links = routes(image, code, checked, audit);
-  const heads = {};
-  for (const [name, run] of Object.entries(data.interpreter.runs))
+  const heads = {}, skippedActions = {};
+  for (const [name, run] of Object.entries(data.interpreter.runs)) {
+    for (const [step, reader, slot, value, use, offset, target] of run.skippedActions)
+      skippedActions[slot] ??= {name, step, reader, value, use, offset, target};
     for (const [
       step,
       reader,
@@ -532,6 +541,7 @@ function build(image) {
       operand,
     ] of run.descriptors)
       heads[slot] ??= { name, step, reader, value, use, meaning, operand };
+  }
   for (const pc of keys(heads)) {
     const target = heads[pc].operand?.[6];
     if (target === undefined) continue;
@@ -550,6 +560,7 @@ function build(image) {
     origins,
     links,
     heads,
+    skippedActions,
     readers: audit.readers,
     flags: effects.flags,
     conditions: conditions.claims || {},

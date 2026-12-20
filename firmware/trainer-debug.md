@@ -64,11 +64,11 @@ character**. Both counter values change from $0F to $10. Only the
 low digit carries. [count_name_character](trainer/23_workspace.asm#L595)
 tests W1, so changing a byte-overflow test would miss this limit.
 
-The starting point is the [name rule](trainer/1d_selectors.asm#L344).
+The starting point is the [name rule](trainer/1d_selectors.asm#L346).
 Action $0E clears $43. The first letter passes through the I–N test or
 the general letter rule, and action $0F at $1ECC counts it. The repeated
 part uses distinct copies of action $0F after a digit and after a letter.
-The [statement-number rule](trainer/1d_selectors.asm#L396) starts with
+The [statement-number rule](trainer/1d_selectors.asm#L398) starts with
 1–9 and accepts 0–9 thereafter. It shares the counter.
 
 | Last accepted category before the count fails | Action | Pointer one | Printed number |
@@ -179,7 +179,7 @@ COMMENT A;A:=1;
 END
 ```
 
-[read_comment_end](trainer/32_expressions.asm#L1249) receives pointer
+[read_comment_end](trainer/32_expressions.asm#L1270) receives pointer
 two just after $8E. The records in this example are laid out as follows.
 
 | Address | Bytes | Read as |

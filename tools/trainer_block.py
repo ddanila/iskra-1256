@@ -23,6 +23,12 @@ GROUP = "Reading and writing a trainer block"
 # Preserve the pending number and the return stack. The usual program()
 # helper appends END markers that would finish the expression before RECORD.
 PENDING = {
+    "p12-record-grammar-finish": "BEGIN\nEND",
+    "p12-record-grammar-width": "PROGRAM\n1FORMAT(F6.",
+    "p12-record-grammar-array": "BEGIN\nARRAY X[1:2];X[1]",
+    "p12-record-grammar-text": "PROGRAM\nCOMMENT SAMP",
+    "p12-record-grammar-rank": "PROGRAM\nCOMMON X(2,",
+    "p12-record-grammar-quote": "BEGIN\nВЫВОД('Ъ')",
     "p12-record-finish": "BEGIN\nEND$",
     "p12-record-common": "PROGRAM\nCOMMON",
     "p12-record-trial": (
@@ -38,6 +44,9 @@ SOURCES = {
     "p12-record-comment": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
     "p12-record-link": (
         fortran("EXTERNAL F\nA=F(2.)") + "$\nFUNCTION F(X)\nF=X*X\nRETURN\nEND$"
+    ),
+    "p12-record-lines": (
+        "PROGRAM\nA=2.\nWRITE(7,1)A,A\n1FORMAT(F6.2/F9.2)\nSTOP\nEND"
     ),
     "p12-record-cold": "",
     "p12-record-fast": "",
@@ -100,7 +109,7 @@ def recorder(name):
 def controls():
     """Additional bus replays, separate from the guided inputs in trainer-replays.json."""
     for name in SOURCES:
-        if name != "p12-record-algol":
+        if name not in ("p12-record-algol", "p12-record-grammar-rank"):
             yield recorder(name)
     for name, cfg in (
         ("leading", {"badFrame": 1}),
@@ -289,7 +298,7 @@ def validate(item, output, path):
         if fault or checksum
         else b"!0022 END OF FILE"
     )
-    if name.startswith(("p12-wait-", "p12-field-", "p12-pause-")):
+    if name.startswith(("p12-wait-", "p12-field-", "p12-pause-", "p12-offset-", "p12-grammar-")):
         # These replays also provoke a separate program or keyboard error before or
         # after TAPE. Check the transfer on its own and check the complete
         # terminal suffix independently in reading_cases.validate.

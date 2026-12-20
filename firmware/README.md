@@ -24,7 +24,10 @@ its own end word or make a function overwrite its destination page.
 [Save an unfinished assignment or heading](trainer-pause.md) and
 predict what happens on the first new key after TAPE.
 [Skip a grammar alternative](trainer-skip.md) to compare two reads
-of the same byte, before and after a return.
+of the same byte, before and after a return. Follow [a recorded
+slash](trainer-offsets.md) through the FORMAT scanner.
+[Follow COMMON to the power vector](trainer-grammar-faults.md) and
+read the same bytes as grammar records in an intact program.
 [Inspect the recorded program](trainer-program.md) to follow a digit from translation through DISPLAY.
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 

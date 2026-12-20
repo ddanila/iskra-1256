@@ -170,7 +170,7 @@ give the copy a fall-through witness.
   The store to $43 leaves the flag intact. With a digit in BF, the
   [decimal count](trainer-declarations.md) cannot exceed 219. Adding
   $EA to the previous prefix already excluded 22 and above.
-* [$36CC](trainer/32_expressions.asm#L1259) looks past **two** returns.
+* [$36CC](trainer/32_expressions.asm#L1280) looks past **two** returns.
   $20A9 cleared ACC. Adding [one byte at $20AA](trainer/20_pointers.asm#L256)
   to zero cannot carry through bit three. ST, RET and RET leave W1
   clear. DEBUG takes [another route](trainer-record-fields.md)

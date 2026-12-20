@@ -13,7 +13,9 @@ export const grammarAlgorithms = {
   0x2ce8:
     "read $2CEA + ACC\n0 reports a position, 1 compares attributes\n2 checks a class, 3 resolves a name, 4 closes a scope\nclear ACC and enter page $2E",
   0x1647:
-    "offset ← byte(ACC + RAM[$69])\nB0 ← offset\npage ← RAM[$68]\nread the selector at $164E + page\nfor pages 0…9 call the TABLE on ROM page $16 + page\nreturn its byte with both flags clear and the cursor unchanged",
+    "offset ← byte(ACC + RAM[$69])\nB0 ← offset, page ← RAM[$68]\nread the selector at $1600 + byte($4E + page)\nfor pages 0…9 call the TABLE on ROM page $16 + page\n  return its byte with both flags clear and the cursor unchanged\nafter a payload fault, $11 enters $163B and $0E enters $1680",
+  0x1680:
+    "after the damaged COMMON return, ACC ← low(A1) = 9\ncall $00B0 with A2 = $68, bypassing $00AF\nA2 ← $70, $62, $5C and finally $56\nwith ACC zero, call $0000 and leave $1685 on the stack\nclear the display and wait inside $1603",
 };
 for (const [page, site] of readers.entries()) {
   const selector = 0x1658 + 4 * page;
@@ -80,7 +82,25 @@ export function checkGrammar(steps, i, ram, check, rom) {
         at(1).at(-1) === off &&
         at(3)[7] === 0x1600 + ((0x4e + selector) & 255),
     );
-    if (selector >= readers.length) return;
+    if (selector === 0x11) {
+      // The RET at $165F supplies the offset to BANK. Both physical
+      // writes are observable even though neither changes the value.
+      check(at(3)[1] === 0x163b && at(3)[8] === 0x3b &&
+            at(4)[3] === 0 && at(5)[1] === 0x20a2 && at(5)[3] === 1024);
+      for (const [j, address] of [[19, 0x66], [25, 0x67]]) {
+        const row = at(j);
+        check(row.at(-5) === 1 && row.at(-4) === address &&
+              row.at(-2) === ram[address] && row.at(-1) === ram[address]);
+      }
+      check(at(26)[1] === 0x163e && at(27)[4] === 1024 &&
+            at(27)[6] === ((at(0)[5] + 15) & 15));
+      return;
+    }
+    if (selector === 14) {
+      check(at(3)[1] === 0x1680 && at(3)[8] === 128 && at(3)[4] === 0);
+      return;
+    }
+    check(selector < readers.length);
     const pos = 0x1600 + 256 * selector + off;
     check(
       at(3)[1] === 0x1658 + 4 * selector &&
@@ -89,6 +109,22 @@ export function checkGrammar(steps, i, ram, check, rom) {
         (at(8)[4] & 1023) === rom[pos] &&
         at(8)[6] === ((at(0)[5] + 15) & 15),
     );
+    return;
+  }
+  if (pc === 0x1680) {
+    check(!state && ram[25] === 0x69 && ram[26] === 0x68 &&
+          at(1)[1] === 0xb0 && at(1)[3] === (ram[25] & 15));
+    const sum = (ram[26] + (ram[25] & 8)) & 255;
+    let value = sum;
+    for (const n of [4, 15, 19, 23]) {
+      if (n > 4) value = (value - (n === 15 ? 2 * (sum >> 4) : 6)) & 255;
+      check(at(n)[0] === (n === 4 ? 0xb3 : 0xca) && at(n).at(-5) === 1 &&
+            at(n).at(-4) === 26 && at(n).at(-1) === value);
+      if (n > 4) check(at(n+1)[1] === (n === 23 ? 0xcd : 0xc7));
+    }
+    check(at(25)[1] === 0x1683 && at(25)[4] === 768 && at(26)[1] === 0 &&
+          at(26)[6] === ((at(0)[5] + 1) & 15) && at(29)[1] === 0x1640 &&
+          at(85)[0] === 0xc38 && at(85)[7] === 5 && at(85)[9] === 3);
     return;
   }
   if (pc >= 0x1658 && pc <= 0x167c) {

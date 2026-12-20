@@ -1202,3 +1202,98 @@ test("the skip proof rejects extra entries, new flag writers and a changed colum
   rom[0x23b4] = 0xf5;
   assert.throws(proof, /23B4/);
 });
+
+test("keyboard state four aliases the error for two through a different byte", async () => {
+  const {checkWait} = await import("./wait-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram[47] = 65;
+  const rows = [
+    [0x0f52, 0x0f54, 0, 0],
+    [0x0f54, 0x0f07, 0, 4, 0, 0, 0, 0x0f5a, 7],
+    [0x0f07, 0x0f08, 0, 0],
+    [0x0f08, 0x0f09, 0, 2],
+    [0x0f09, 0x0f0a, 0, 3],
+    [0x0f0a, 0x0f0c, 0, 5],
+    [0x0f0c, 0x0d82, 0, 26],
+  ];
+  const run = () => checkWait(rows, 0, ram, assert.ok, ram.length);
+  ram[0x31] = 4;
+  run();
+  rows[1][7] -= 2;
+  assert.throws(run, assert.AssertionError);
+  rows[1][3] = ram[0x31] = 2;
+  run();
+  rows[6][3] = 21;
+  assert.throws(run, assert.AssertionError);
+});
+
+test("FORMAT distinguishes the unused field code from a slash and ASCII", async () => {
+  const {checkFormat} = await import("./format-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  const verify = (byte, pc, ...targets) => {
+    ram[47] = byte;
+    const steps = targets.map((dest, n) => [n ? 0 : pc, dest, 0, 0]);
+    checkFormat(steps, 0, ram, assert.ok);
+  };
+  verify(0xed, 0x3417, 0, 0, 0x341c, 0, 0, 0x3421);
+  verify(0xc2, 0x3417, 0, 0, 0x341c, 0, 0, 0x3427);
+  for (const [code, dest] of [[39, 0x34a7], [41, 0x34ab], [54, 0x34ab]]) {
+    verify(code, 0x3417, 0, 0, 0x34a2);
+    verify(code, 0x34a2, 0, 0, dest, 0, 0, code === 41 ? 0x34b0 : 0x3415);
+  }
+  const dispatch = (index, target, slot = 0x342c + index) => {
+    ram[47] = 0xc0 + index;
+    checkFormat([[0x342a, target, 0, index, 0, 0, 0, slot]], 0, ram, assert.ok);
+  };
+  dispatch(2, 0x3415);
+  dispatch(3, 0x3455);
+  assert.throws(() => dispatch(2, 0x3455), assert.AssertionError);
+  assert.throws(() => dispatch(2, 0x3415, 0x342f), assert.AssertionError);
+});
+
+test("selector $11 uses the RET as an offset and repeats both pointer stores", async () => {
+  const {checkGrammar} = await import("./grammar-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram.set([15, 240, 17, 254], 0x66);
+  const rows = Array.from({length:28}, () => []);
+  rows[0] = [0x1647, 0x1649, 0, 0, 254, 3, 3];
+  rows[1] = [0x1649, 0x164a, 0, 254, 0, 3, 3, 1, 32, 255, 0, 254];
+  rows[3] = [0x164c, 0x163b, 3, 17, 0, 3, 3, 0x165f, 59];
+  rows[4] = [0x163b, 0x163c, 0, 0, 1024];
+  rows[5] = [0x163c, 0x20a2, 1, 1024];
+  rows[19] = [0x20a5, 0x20a6, 0, 1039, 1024, 4, 4, 1, 102, 255, 15, 15];
+  rows[25] = [0x20ab, 0x20ac, 0, 1264, 1024, 4, 4, 1, 103, 255, 240, 240];
+  rows[26] = [0x20ac, 0x163e];
+  rows[27] = [0x163e, 0x238b, 2, 0, 1024, 3, 2];
+  const verify = () => checkGrammar(rows, 0, ram, assert.ok);
+  verify();
+  for (const [step, field] of [[3, 7], [5, 3], [19, 7], [25, 11], [27, 4]]) {
+    rows[step][field] ^= 1;
+    assert.throws(verify, assert.AssertionError);
+    rows[step][field] ^= 1;
+  }
+});
+
+test("COMMON can execute the startup records with a separately supplied addend", async () => {
+  const {checkGrammar} = await import("./grammar-algorithms.mjs");
+  const ram = new Uint8Array(4096);
+  ram.set([0x69, 0x68], 25);
+  const rows = Array.from({length:86}, () => []);
+  rows[0] = [0x1680, 0x1681, 0, 0, 9, 3, 3];
+  rows[1] = [0x1681, 0xb0, 1, 9];
+  for (const [n, v] of [[4, 0x70], [15, 0x62], [19, 0x5c], [23, 0x56]]) {
+    rows[n] = [n === 4 ? 0xb3 : 0xca, 0, 0, 0, 0, 0, 0, 1, 26, 255, 0, v];
+    if (n > 4) rows[n+1] = [0xcb, n === 23 ? 0xcd : 0xc7];
+  }
+  rows[25] = [0xcd, 0x1683, 2, 768, 768];
+  rows[26] = [0x1683, 0, 1, 768, 768, 3, 4];
+  rows[29] = [3, 0x1640];
+  rows[85] = [0xc38, 0xc39, 5, 9, 258, 7, 7, 5, 0, 3];
+  const verify = () => checkGrammar(rows, 0, ram, assert.ok);
+  verify();
+  for (const [step, field] of [[1, 1], [4, 11], [19, 11], [24, 1], [26, 6], [85, 9]]) {
+    rows[step][field] ^= 1;
+    assert.throws(verify, assert.AssertionError);
+    rows[step][field] ^= 1;
+  }
+});

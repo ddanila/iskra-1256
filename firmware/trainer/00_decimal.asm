@@ -6,6 +6,10 @@
 .org $0000
 
 ; observed · Trainer cold start in circuit boot
+; Contract · At power on ACC is zero. A CALL at $1683 also supplies zero
+;   after a payload fault. Clear B0 and $86 on the current page and
+;   dispatch through $0005. The CALL has pushed $1685. No power cycle
+;   or RAM clear took place. Follow p12-grammar-rank-flip to $0C38.
 power_on:
     ST B0                     ; 0000 ↑В
     ST [printer_state]        ; 0001 ↑Я
@@ -253,6 +257,12 @@ pack_exponent_digits:
 .scope
 .reg packed_count, A2
     ADD packed_count          ; 00AF +А
+; Entry · $1681 bypasses the load. Add (ACC & $F8) to A2 modulo
+;   256 before the same reduction. In p12-grammar-rank-flip the
+;   values are 9 and $68. $70 gives a high digit of seven. Remove
+;   fourteen and correct twice by six to reach $56. Return to $1683
+;   with A2 changed, ACC zero, W1 set and PAGE unchanged.
+.merge_addend:
     ANDI $F8                  ; 00B0 ∧
     ADD packed_count          ; 00B2 +А
     ST packed_count           ; 00B3 ↑А

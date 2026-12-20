@@ -332,3 +332,17 @@ assert.deepEqual(
   assert.match(listing.source, /bounded \+ table/);
   assert.deepEqual(build(listing.source).starts, a.starts);
 }
+
+// A full audit can execute records which the smaller keyboard catalog
+// only reads. Keep both roles without fabricating a catalog retirement.
+{
+  const a = build("ADD.L A1\nCALL13 $00B0\nCALL13 $0000");
+  const opts = { ...a, retained: {}, roles: [4, 4, 4, 4, 4] };
+  const partial = disassemble(a.bytes, a.kind, isa, { ...opts, audited: { 0: 2, 1: 1 } });
+  assert.deepEqual(partial.decoded, {});
+  const listing = disassemble(a.bytes, a.kind, isa, { ...opts, audited: { 0: 1, 1: 2, 3: 2 } });
+  assert.equal(listing.source.match(/audit \+ table/g)?.length, 3);
+  assert.doesNotMatch(listing.source, /executed|bounded/);
+  assert.deepEqual(build(listing.source).starts, a.starts);
+  assert.deepEqual(build(listing.source).bytes, a.bytes);
+}

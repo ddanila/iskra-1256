@@ -334,7 +334,23 @@ def check_promotions(image, m):
     elif m.edges[0x94F] != {0x922} or m.edges[0x807] - {0x809, 0x842}:
         raise ValueError("trainer overlap changed")
     if image == "trainer":
+        if (m.roles[0x1680:0x1686] != bytes([5, 5, 6, 5, 6, 4])
+                or 0x00B0 not in m.edges[0x1681] or 0 not in m.edges[0x1683]
+                or any(0x16C6 not in m.readers[slot] for slot in
+                       [0x1600, 0x163B, 0x163C, 0x163E, *range(0x1680, 0x1686)])):
+            raise ValueError("lost startup instructions or grammar reads")
+        for pc, slots in (
+            (0x1D20, (0x1D80, 0x1D81)),
+            (0x1F34, (*range(0x1F65, 0x1F6E), 0x1FFE, 0x1FFF)),
+        ):
+            for slot in slots:
+                if pc not in m.readers[slot]:
+                    raise ValueError(f"lost grammar read of {slot:04X} at {pc:04X}")
         for pc, slot, role, dest in [
+            (0x164C, 0x165C, 5, 0x1680),
+            (0x164C, 0x165F, 5, 0x163B),
+            (0x0F54, 0x0F5A, 4, 0x0F07),
+            (0x342A, 0x342E, 4, 0x3415),
             (0x3816, 0x3816, 5, 0x3830),
             (0x397A, 0x398A, 5, 0x3824),
             (0x07D8, 0x07E6, 6, 0x0702),

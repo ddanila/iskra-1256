@@ -24,7 +24,7 @@ export function checkWaitTables(rom, audit) {
   }
   for (const [site, expected] of [
     [0x0f18, [0x30, 0x15, 0xf0]],
-    [0x0f52, [0x24, 49, 0x30, 15, 0x5b, 0x5b, 7, 0x60]],
+    [0x0f52, [0x24, 49, 0x30, 15, 0x5b, 0x5b, 7, 0x60, 7]],
     [0x1110, [0x25, 96, 0x0f, 16, 0x3b]],
     [0x15f0, [0x24, 49, 0x30, 0x15, ...destinations.map((x) => x & 255)]],
     [0x15f9, [0x3b, 0x30, 0x25, 0xa5, 0x30, 0x29, 0x0a]],
@@ -67,7 +67,7 @@ function loadedFieldState(steps, i) {
 
 export const waitAlgorithms = {
   0x0f52:
-    "for a translated character above $1F\n  states 0 and 1 reject it if low(pointer_flag) ≠ 0\n  state 2 reports 0032\n  state 3 always accepts it\non acceptance write BF to key_code and dispatch on state",
+    "for a translated character above $1F\n  states 0 and 1 reject it if low(pointer_flag) ≠ 0\n  states 2 and 4 report 0032 (4 after a changed block)\n  state 3 always accepts it\non acceptance write BF to key_code and dispatch on state",
   0x0f99:
     "if low(interpreter_state) < 2 report 0016\notherwise announce the selected command\nRUN and D-RUN start again in state 2\nEXEC, TRACE and DEBUG change numeric_mode and resume polling",
   0x1100:
@@ -120,14 +120,17 @@ export function checkWait(steps, i, ram, check, capacity) {
   };
   switch (pc) {
     case 0x0f52: {
-      const expected = [0x5b, 0x5b, 7, 0x60][state];
+      const expected = [0x5b, 0x5b, 7, 0x60, 7][state];
       check(
         !acc &&
           ram[47] > 31 &&
           at(1)[7] === 0xf56 + state &&
           dest(1) === 0xf00 + expected,
       );
-      if (state === 2) return;
+      if (state === 2 || state === 4) {
+        check(at(6)[0] === 0x0f0c && dest(6) === 0x0d82 && (at(6)[3] & 255) === 0x1a);
+        return;
+      }
       const reject = state !== 3 && !!(ram[0x5e] & 15);
       if (state !== 3) check(dest(4) === (reject ? 0xf0a : 0xf60));
       if (!reject) {

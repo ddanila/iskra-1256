@@ -1,6 +1,8 @@
 # How the trainer fits a number into a field
 
-Predict the second number in this FORTRAN program.
+Predict the second number in this FORTRAN program. Compare
+[a missing F](trainer-offsets.md#one-slash-and-two-f-fields) for a
+second way to reuse a field width.
 
 ```text
 PROGRAM
@@ -31,7 +33,7 @@ At [the FORMAT entry](trainer/3c_fortran.asm#L125) П9 copies pointer
 four to eleven, skips two bytes and sets two different counts to one.
 The selector at $342A uses the same $C0…C9 alphabet as [the listing](trainer-debug.md).
 For example $C5 + $40 wraps to five. Slot $3431 contains $65.
-[E enters at $3465](trainer/32_expressions.asm#L617) and F one byte later.
+[E enters at $3465](trainer/32_expressions.asm#L634) and F one byte later.
 
 | Page-zero byte | Writer | Meaning at output |
 |---|---|---|
@@ -57,10 +59,10 @@ For example $C5 + $40 wraps to five. Slot $3431 contains $65.
    At $13A2 zero minus one borrows. $13A4 checks the integer width
    and $13B3 selects integer output.
 4. With parentheses the two goes into $49 instead. The field count at
-   $48 is one. On the second pass [the group loop](trainer/32_expressions.asm#L587)
+   $48 is one. On the second pass [the group loop](trainer/32_expressions.asm#L600)
    decrements $49 and reads the E code again. $346A replaces the type.
    Spelling out `E9.1,E9.1` gives the same result. A single `E9.1`
-   also reuses E, after the [line break](trainer/32_expressions.asm#L682).
+   also reuses E, after the [line break](trainer/32_expressions.asm#L699).
 
 For a control, change I to a real A in **editfield-real**. The second
 value already supplies $10. In **editfield-integer** the same effect

@@ -148,6 +148,11 @@ $24D6. Trace the retry at $2EF3 back to the heading of a function.
 Separate both fault replays from ordinary translation. Follow
 [the skipped actions](trainer-skip.md) to see why reaching $23B4
 excludes column four from the next dispatch.
+[Compare a missing slash with a missing F](trainer-offsets.md) and
+follow the count into the second field. Trace the saved workspace
+address [from COMMON to the power vector](trainer-grammar-faults.md).
+Read $1680…$1685 as records and as instructions. Explain why the two
+zeros returned through $163E require no table read.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.

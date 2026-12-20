@@ -589,6 +589,33 @@ def publish(image, paths, visits):
     target.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
+def startup_records(d, heads, lines):
+    """Keep the ordinary records visible across the instruction boundaries.
+
+    The three descriptors occupy six bytes. The two calls after the damaged
+    return start on the *second* bytes of the first and second descriptors.
+    """
+    file, first = d["loc"][0x1680]
+    source = lines[file]
+    if [d["loc"][pc] for pc in range(0x1680, 0x1686)] != [
+        [file, first + n] for n in (0, 1, 1, 2, 2, 3)
+    ] or [line.split(";")[0].strip() for line in source[first-1:first+3]] != [
+        "ADD.L A1", "CALL pack_exponent_digits.merge_addend", "CALL power_on",
+        ".byte lo($1688)",
+    ]:
+        raise ValueError("lost startup instructions or grammar overlap at 1680")
+    for pc in (0x1680, 0x1682, 0x1684):
+        row = heads[pc]
+        if (row[1] != 0x16C6 or row[6][1:3] != [0x16C6, pc + 1]
+                or not row[0] < row[4] < row[6][0] < row[6][4]):
+            raise ValueError(f"lost startup record at {pc:04X}")
+        macro = descriptor_source(row[3], row[6][3])
+        if source[d["loc"][0x167F][1]:first - 1].count(f"; ${pc:04X} {macro}") != 1:
+            raise ValueError(f"wrong overlapping grammar record at {pc:04X}")
+    if heads[0x1684][6][6] != 0x1688 or 0x1688 not in heads:
+        raise ValueError("lost ordinary startup call to 1688")
+
+
 def check_layouts(image):
     d = json.loads((OUT / (image + ".json")).read_text())
     runs = d["interpreter"]["runs"]
@@ -603,8 +630,12 @@ def check_layouts(image):
         heads = {row[2]: row for r in runs.values() for row in r["descriptors"]}
         skipped = {row[2]: row[3] for r in runs.values() for row in r["skippedActions"]}
         lines = [text.splitlines() for text in d["files"].values()]
+        startup_records(d, heads, lines)
         for addr, (f, n) in enumerate(d["loc"]):
             stmt = lines[f][n - 1].split(";")[0].strip()
+            if addr in (0x1680, 0x1682, 0x1684):
+                # Verified above against both the aligned data and unaligned code.
+                continue
             if addr in heads:
                 row = heads[addr]
                 tail = row[6][3] if len(row) > 6 else None

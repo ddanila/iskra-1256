@@ -65,7 +65,7 @@ read of pointer one at $0069 and the push at $223F.
    the incoming zero.
 2. $399D reads slot $399F + 9 = $39A8. This same offset $51
    normally selects $3A51 through $39A4. This time the page
-   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1972)
+   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1993)
    is the operand of the CALL at $3950.
 3. With ACC zero, $3951 subtracts A2.low. At $3952 the result
    becomes a replacement operator. The stack has not moved.
@@ -157,7 +157,7 @@ ADDK.ST 3. It writes $90 to A0, the last register read in the
 comparison. The store clears ACC. Subtracting one borrows, so $2384
 skips the keyboard poll and continues at $2388.
 
-Pointer one still holds $0087. The [grammar reader](trainer/16_startup.asm#L70)
+Pointer one still holds $0087. The [grammar reader](trainer/16_startup.asm#L80)
 uses $00 at $1687 and $3F at $1688 as a call to $163F. Compare
 [the interrupted bound](trainer-waits.md#how-tape-reaches-2296).
 Here the program uses only the keyboard. It reaches the grammar

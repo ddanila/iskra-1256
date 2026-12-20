@@ -541,26 +541,39 @@ advance_format_if_needed:
 ;   Hollerith run can emit text before the next value. $345F and $3491
 ;   finish a numeric descriptor. At $3499 save the new position in pointer
 ;   eleven, restore the program cursor from one and return to the caller.
+;   $3419 uses W2 for the full-byte comparison, inclusive of $7F.
+;   Only equality with $ED fetches the link. The other high bytes
+;   reach the table. On $C2 reenter here with ACC zero.
 scan_format_codes:
     CALL begin_load_bf_from_pointer_two ; 3415 ПВ
+.scope
+.reg format_code, BF
     ADDI $7F                  ; 3417 +С
-    SUB BF                    ; 3419 −В
+    SUB format_code           ; 3419 −В
     BW2 check_format_literal  ; 341A УП2
-    ADD BF                    ; 341C +В
+    ADD format_code           ; 341C +В
+.endscope
     XORI $ED                  ; 341D ДС
-    BNW1 .dispatch_input_code ; 341F УП0
+    BNW1 .dispatch_format_code ; 341F УП0
     BANK                      ; 3421 УСП
     CALL advance_and_copy_pointer_two ; 3422 ПВ
     ST B0                     ; 3424 ↑В
     JMP scan_format_codes     ; 3425 БП
 
-.dispatch_input_code:
-    ADD BF                    ; 3427 +В
+; Entry · ACC zero. Add $40 modulo 256 to index $C0…$C9
+;   from zero. The ROM has no range check here. In p12-offset-slash
+;   the $C2 at $D7 advances over the old slash without the CR LF.
+;   $C2 read as an initializer has a different use at $3800.
+.dispatch_format_code:
+.scope
+.reg format_code, BF
+    ADD format_code           ; 3427 +В
+.endscope
     ADDI $40                  ; 3428 +С
     DISPATCH $34              ; 342A ПК
     .byte lo(save_format_repeat) ; 342C dispatch offset · $C0 · open repeated group
     .byte lo(test_format_repeat) ; 342D dispatch offset · $C1 · close repeated group
-    .byte $15                 ; 342E unclassified
+    .byte lo(scan_format_codes) ; 342E dispatch offset · $C2 · no field change
     .byte lo(start_new_output_line) ; 342F dispatch offset · $C3 · line break
     .byte lo(read_fraction_places) ; 3430 dispatch offset · $C4 · places
     .byte lo(select_exponent_format) ; 3431 dispatch offset · $C5 · E
@@ -595,6 +608,10 @@ test_format_repeat:
     JMP scan_format_codes     ; 3453 БП
 
 ; Dispatch $342A index $03
+; Contract · Enter with ACC zero from the slash or a list that
+;   outlasted the format. Send CR and LF through $2138 to П10.
+;   Both calls clear ACC. Keep pointer two after the slash or at
+;   the restored list start. Resume scanning without consuming a value.
 start_new_output_line:
     ADDI $0D                  ; 3455 +С
     CALL write_character_across_banks ; 3457 ПВ
@@ -685,6 +702,10 @@ check_format_literal:
     CALL stream_quoted_text   ; 34A7 ПВ
     JMP scan_format_codes     ; 34A9 БП
 
+; Entry · BF below $80 excluding apostrophe. Any byte except $29
+;   returns to $3415 with ACC zero. In p12-offset-second this
+;   passes $01, $09 and $39 without storing a count or width.
+;   $133B therefore reads six columns from the preceding field.
 .check_close_paren:
     ADD BF                    ; 34AB +В
     XORI $29                  ; 34AC ДС

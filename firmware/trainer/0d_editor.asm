@@ -318,19 +318,28 @@ resume_after_reset:
     JMP resume_console_poll   ; 0F02 БП · reset-rerun
     .byte $00, $00, $6D       ; 0F04 unclassified
 
-; Observed from $0F54. See a-editor-1.
-; The three direct entries below produce 0032, 0030 and 0027 in octal.
-; The editor probes a-editor-1, a-editor-4 and a-editor-3 exercise each path.
+; Entry · A character above $1F in state two or four. The $0F54
+;   dispatch clears ACC. All three increments add five before
+;   $0F0A, printing 0032. In p12-offset-state, TAPE supplied four
+;   to $31. The key never reaches the store at $0F61.
 report_console_code_32:
     ADDK 2                    ; 0F07 +К
 
+; Entry · W2 at $0FC6 says the whole state byte is at least two.
+;   From zero add three before the common base to report 0030.
 report_console_code_30:
     ADDK 1                    ; 0F08 +К
 
+; Entry · After RECALL excluded state one, W1 at $0FEE tests
+;   its low digit for nonzero. Add two to report 0027.
 report_console_code_27:
     ADDK 2                    ; 0F09 +К
 
-; observed · Add $15 to the incoming diagnostic bias. Editor commands reach this tail with different offsets.
+; Contract · ACC holds the bias. Add $15, e.g. five gives $1A,
+;   printed as octal 0032 by $0D82. $0F5E instead supplies zero.
+;   Reporting writes the console and uses its character registers.
+;   Clear $60 after the return and poll again via $0F10. This
+;   path neither accepts a character nor calls the field reader.
 report_poll_error:
     ADDI poll_diagnostic_base ; 0F0A +С
     CALL report_diagnostic    ; 0F0C ПВ
@@ -408,16 +417,23 @@ key_ready:
     SUB translated_key        ; 0F4F −В
 ; No full borrow means code <= $1F. ENTER ($21) goes to text.
     BW2 route_console_command ; 0F50 УП2
-; The first two states test the edit lock. State two rejects the text.
-; In state three bypass the lock so the field can read a digit or space.
+; The five offsets use the whole state byte. Two and four reject.
+; State three bypasses the edit lock so the field can read a digit
+; or space. A four here was restored from a damaged recording.
+; During WRITE $3FEE also writes four but it does not call this
+; poll. See trainer-offsets.md before extending the $15F2 table.
     ADD [interpreter_state]   ; 0F52 +Я
     DISPATCH $0F              ; 0F54 ПК
     .byte lo(test_pointer_flag) ; 0F56 dispatch offset
     .byte lo(test_pointer_flag) ; 0F57 dispatch offset from $0F54
     .byte lo(report_console_code_32) ; 0F58 dispatch offset from $0F54
     .byte lo(save_key_code)   ; 0F59 dispatch offset
-    .byte $07                 ; 0F5A unclassified
+    .byte lo(report_console_code_32) ; 0F5A dispatch offset · p12-offset-state
 
+; Contract · From $0F54 with ACC zero, BF holding the character
+;   and state zero or one. A nonzero low digit of $5E rejects it
+;   via $0F0A. Otherwise $0F61 writes it to $50. In both paths
+;   the branch clears ACC. Only acceptance reaches $15F2.
 test_pointer_flag:
     ADD [pointer_flag]        ; 0F5B +Я
     SUBK 1                    ; 0F5D −К

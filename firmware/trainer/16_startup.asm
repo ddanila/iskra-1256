@@ -62,8 +62,18 @@ retreat_and_save_current:
     RET                       ; 1638 ВВ
 
 ; observed · Use packed selector $37
+; Contract · With ACC zero, pass $37 to $20A2 in bank one.
+;   Read pointer three at $6C and $6D, copy to seven at $74 and
+;   $75. A1 and A0 finish at $6D and $75. Return with ACC and PAGE
+;   zero in bank zero. The alternative below omits the bias.
 copy_pointer_three_to_seven:
     ADDI $37                  ; 1639 +С
+; Contract · After p12-grammar-quote-flip, $165F supplies $3B as
+;   the offset here. With ACC zero both indices are zero. Copy
+;   $66 and $67 to themselves and return zero via $163E. This
+;   happens for offsets $FE and $FF without a TABLE instruction.
+;   In p12-grammar-width-flip, $16C6 instead reads $31 here.
+copy_grammar_stack_pointer_to_itself:
     BANK                      ; 163B УСП
     CALL copy_pointer         ; 163C ПВ
     RET                       ; 163E ВВ
@@ -87,7 +97,14 @@ select_boot_workspace:
 ; observed · Read low offset $69 into B0 and select the ROM page from $68
 ; ROM address = $1600 + 256 × RAM[$68] + RAM[$69]. The byte returns in ACC.
 ; Page selector zero reads this very page through $16C6. Selectors one to nine reach pages $17–1F.
-; Contract · On page zero $68 selects a grammar page and $69 its offset. One of ten TABLE readers returns the requested byte in ACC. The cursor is unchanged, so an operand needs a separate increment before fetching.
+; Contract · In bank zero with ACC zero, read $68 and $69 directly.
+;   $68 selects a grammar page and $69 its offset in B0. For selectors 0…9 a TABLE
+;   reader returns the requested byte in ACC with both flags
+;   clear. The cursor is unchanged. Advance it separately to
+;   fetch an operand. The switch has no upper bound check.
+;   $0E takes $80 from $165C and reaches the startup grammar
+;   as code. $11 takes $3B from $165F and copies pointer zero.
+;   Both require changed payloads in the recordings below.
 fetch_translation_table:
     ADD [pointer_1_low]       ; 1647 +Я
     ST B0                     ; 1649 ↑В
@@ -118,9 +135,9 @@ select_unit_grammar:
 ;   With zero ACC and B0 holding the offset, call $1744 in П10.
 ;   Both returns keep the byte in ACC. Adding B0 to zero clears both flags.
 select_block_grammar:
-    ADD B0                    ; 165C +В
+    ADD B0                    ; 165C +В · also the $80 offset for $164C with selector $0E
     CALL read_block_grammar   ; 165D ПВ
-    RET                       ; 165F ВВ
+    RET                       ; 165F ВВ · also the $3B offset for $164C with selector $11
 
 ; observed · Use B0 to select a byte on page $18 for ALGOL parameters and statements
 ; Contract · $164C selects this path for ALGOL parameters and statements.
@@ -193,9 +210,26 @@ select_character_grammar:
     ADD B0                    ; 167C +В
     CALL read_character_grammar ; 167D ПВ
     RET                       ; 167F ВВ
-    grammar_argument $01, $00 ; 1680 lookup
-    grammar_argument_depth $00, $00 ; 1682 lookup
-    grammar_call $1688        ; 1684 lookup
+
+; The ordinary decoder reads three records here. Each crosses
+; an instruction boundary. Check these addresses in both views.
+; $1680 grammar_argument $01, $00
+; $1682 grammar_argument_depth $00, $00
+; $1684 grammar_call $1688
+;
+; Contract · Only p12-grammar-rank-flip enters here as code.
+;   A skipped return has restored $0E0A from $0FED and $0FEE.
+;   $200C advanced the low byte. $164C took the $80 from $165C,
+;   clearing ACC. With A1 = $69, A2 = $68 and bank zero, enter
+;   the packer below its first load. It changes A2 to $56.
+;   Call the startup vector and send $03 to device five. The
+;   next keyboard wait occurs inside the exchange at $1603.
+;   No return to $1685 has been observed.
+restart_from_grammar_bytes:
+    ADD.L A1                  ; 1680 +МА · descriptor and low digit of the pointer address
+    CALL pack_exponent_digits.merge_addend ; 1681 ПВ · argument and depth descriptor
+    CALL power_on             ; 1683 ПВ · depth argument and grammar page
+    .byte lo($1688)           ; 1685 offset read on the ordinary call at $1684
     grammar_argument_depth $01, $00 ; 1686 lookup · entering at $1687 takes $00 $3F as a call to $163F
     grammar_option $3F        ; 1688 lookup · also the offset when the cursor starts one byte earlier
 ; At power on, ? selects action zero at $2521. The polling loop at

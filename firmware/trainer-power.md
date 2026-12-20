@@ -13,7 +13,7 @@ A:=3.**12;
 END
 ```
 
-Start at [the exponent type test](trainer/32_expressions.asm#L2307).
+Start at [the exponent type test](trainer/32_expressions.asm#L2328).
 The dot in `3.` makes the base real. The exponent is still an integer.
 This distinction decides which entries can be reached.
 

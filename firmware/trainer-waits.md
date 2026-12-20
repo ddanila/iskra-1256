@@ -6,9 +6,9 @@ take the RET at $2296, which has no incoming JMP. Start with the
 The state byte decides **whether** to return. The hardware stack
 decides **where** to go.
 
-Follow [keyboard_poll](trainer/0d_editor.asm#L344). With no request and
+Follow [keyboard_poll](trainer/0d_editor.asm#L353). With no request and
 the low digit of console_mode zero, $0F10…$0F16 simply repeat. Pressing
-a character takes the [first dispatch](trainer/0d_editor.asm#L414).
+a character takes the [first dispatch](trainer/0d_editor.asm#L426).
 On acceptance $0F61 writes BF to key_code at $50. The dispatch at
 $0F18 enters $15F0 with ACC zero. Read the tables together.
 
@@ -18,12 +18,14 @@ $0F18 enters $15F0 with ACC zero. Read the tables together.
 | 1, editing | Same check | $15FA → $25A5 |
 | 2, executing | $0F07 reports 0032 | DISPLAY can take $15FD → $290A |
 | 3, field input | $0F60 accepts | $15F9 returns on the stack |
+| 4, restored output state | $0F07 reports 0032 via $0F5A | Character rejected before the second dispatch |
 
 Source input tests the low digit of pointer_flag by subtracting one.
 A nonzero digit sets W1 and rejects the character. In execution the
 character itself never reaches the second table. DISPLAY is a command,
 so it can resume [the execution cursor](trainer-calls.md#after-error-0104).
-The table describes these states only. State four belongs to output.
+[A changed payload](trainer-offsets.md) supplies four at the poll.
+During ordinary output the example returns to state two first.
 
 The [circuit stack](../cosim/stack_check.sv#L54) holds the address of
 the **operand** of CALL. RET increments the low byte, with no carry
@@ -129,10 +131,10 @@ both returns pending. The bit change and the kind of input both matter.
 Whether an intact source alone can produce this path remains open.
 
 In **p12-wait-bound**, the restored cursor lands on the argument of
-[$1686](trainer/16_startup.asm#L199). Read $00 as a descriptor and
+[$1686](trainer/16_startup.asm#L233). Read $00 as a descriptor and
 the next option $3F becomes its offset. The grammar call saves the
 position on $1688 and installs $003F in pointer one. The TABLE at
-$16C6 consequently reads [$38 just before boot_entry](trainer/16_startup.asm#L70).
+$16C6 consequently reads [$38 just before boot_entry](trainer/16_startup.asm#L80).
 The decoder takes the option path. The branch at $256E clears ACC,
 so $2597 writes zero to $5B. Pointers two and fifteen match and
 $25A3 calls the keyboard wrapper again. The instruction fetch
