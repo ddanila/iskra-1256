@@ -45,8 +45,12 @@ table reads. A table read can improve byte coverage without proving code.
    table slots. Compare the [wide fields](trainer-format.md#why-f-can-print-an-exponent)
    that send 95 and 96 to the packer. Follow a [zero digit count](trainer-format.md#when-the-width-wraps)
    through the last read at $88 and the next DISPLAY.
-   Keep the [ENTIER example](alternate-paths.md) as a check
-   on all 255 products through the separate mode-zero path. Follow
+   Compare the [two exits from division](trainer-quotient.md#why-int-can-use-the-other-exit)
+   before assigning the П7 INT interpretation to a trainer entry.
+   In [ENTIER](alternate-paths.md) distinguish the conversion mode at
+   $087A from the index at $07D8. Check that the product count survives
+   [an error inside the loop](trainer-products.md#why-an-error-does-not-end-the-loop).
+   Follow
    [out-of-range digits](trainer-arguments.md#where-the-invalid-digits-come-from)
    as far as the circuit evidence permits.
 
@@ -82,6 +86,12 @@ through the stores at $2924…$2929. Check the last retirement separately
 from the next fetch. Count only completed sessions in
 the coverage percentages. Compare [the keyboard maps](keyboard.md)
 before attributing an unused offset to a physical switch.
+
+When instructions overlap [the DIMENSION table](trainer-operands.md#a-call-made-of-priorities),
+check both readings. In the table view, follow a byte to its instruction.
+In the replay, explain how the caller can reach that instruction and
+where each return leads. Compare a [repeated column read](trainer-products.md#when-the-same-call-does-not-reach-a-wait)
+with a long scan that eventually reaches a keyboard wait.
 
 Use the [source decisions](../docs/firmware-audit.md#source-decisions)
 to distinguish observed execution from directed tests. For example,
@@ -168,7 +178,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/57d0afa/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/bb1599f/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   slot reuse, shared returns, unobserved decisions and the cassette round trip.
   Use **Link to step** for a repeated instruction. Compare [the second
