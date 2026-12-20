@@ -27,11 +27,53 @@ fn memory(r: &[u8]) -> [u8; 12] {
     [m.0, m.1, m.2, m.3, m.4, m.5 as u8, (m.5 >> 8) as u8, m.6, m.7, m.8, m.9, m.10]
 }
 
+// decimal-v1: version, opcode, control, PC lo/hi, W1, W2, RAM[0..24].
+// Reply: status, PC lo/hi, ACC, W1, W2, RAM[0..8], eight carry pairs.
+fn decimal(r: &[u8]) -> [u8; 22] {
+    assert_eq!(r[0], 1);
+    assert!(matches!(r[1], 0x35 | 0x36 | 0x3d | 0x3e));
+    let (src, count, _) = cpu::decimal_control(r[2]);
+    let a = &r[7..15];
+    let mut b = [0; 8];
+    b[..count as usize].copy_from_slice(&r[7+src as usize..7+(src+count) as usize]);
+    let (_, sub) = cpu::decimal_mode(r[1], 1);
+    let lanes = cpu::decimal_field(r[2], sub, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7],
+                                  b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+    let (_, _, lo, hi, valid) = lanes.7;
+    let (status, _) = cpu::decimal_mode(r[1], valid);
+    let mut out = [0; 22];
+    out[0] = status;
+    out[2] = r[4];
+    out[6..14].copy_from_slice(a);
+    if status == 0 {
+        let field = [lanes.0, lanes.1, lanes.2, lanes.3, lanes.4, lanes.5, lanes.6, lanes.7];
+        for i in 0..count as usize {
+            out[6+i] = field[i].0;
+            out[14+i] = (field[i].2 ^ (sub as u8)) | (field[i].1 << 1);
+        }
+    }
+    let state = cpu::decimal_finish(status, r[3], r[2], r[5], r[6], lo, hi);
+    out[1] = state.0;
+    out[3] = state.1;
+    out[4] = state.2;
+    out[5] = state.3;
+    out
+}
+
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let data = std::fs::read(args.next().unwrap())?;
     let rounds = args.next().unwrap().parse::<usize>().unwrap();
-    if args.next().as_deref() == Some("memory-v1") {
+    let protocol = args.next();
+    if protocol.as_deref() == Some("decimal-v1") {
+        assert_eq!(data.len() % 31, 0);
+        let mut out = Vec::new();
+        for row in data.chunks(31) {
+            out.extend_from_slice(&decimal(row));
+        }
+        return io::stdout().write_all(&out);
+    }
+    if protocol.as_deref() == Some("memory-v1") {
         assert_eq!(data.len() % 13, 0);
         let mut out = Vec::new();
         for row in data.chunks(13) {

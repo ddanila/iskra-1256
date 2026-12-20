@@ -25,6 +25,12 @@ the extracted usr/bin on PATH. The solver needs Z3 on PATH as well.
 | --- | --- |
 | `make equivalence-arithmetic` | ADDI and K register steps, binary datapath and flag capture |
 | `make equivalence-memory` | Arithmetic and RAM families including K writeback, address and board checks |
+| `make equivalence-decimal` | All packed decimal checks including local comparisons and mutations |
+| `make equivalence-decimal-digit` | Decimal laws, byte replay and combinational gate proof |
+| `make equivalence-decimal-step` | Production C step for each encoding and offset |
+| `make equivalence-decimal-rtl` | Gates, controller safety, witnesses and four-state simulation |
+| `make equivalence-decimal-invalid` | Local exhaustive comparison with Verilator |
+| `make equivalence-decimal-firmware` | Local П7 and trainer replay with ROMs |
 | `make equivalence-coverage` | Re-index current evidence without invoking a compiler or solver |
 | `make equivalence-reference` | AnTT, generated references, native and Rattle replay |
 | `make equivalence-c` | Reference checks and symbolic C execution |
@@ -162,16 +168,68 @@ formal/rattle/bazel-bin/iskra build/equivalence/memory-v1.bin 1 memory-v1 >build
 cmp build/equivalence/replay.bin build/equivalence/memory-out.bin
 ```
 
+### Packed decimal arithmetic
+
+Use `make equivalence-decimal RESTORED=1` on a workstation with restored
+firmware. The two local comparison targets save separate JSON files.
+Rebuild coverage after running them separately. Only matching revisions
+and input hashes qualify. The ordinary full suite and CI can run without
+either dataset.
+
+For $35/$3D add and $36/$3E subtract, ACC bits 0–2 give the offset.
+Bit 3 selects source base 8 when set and 16 otherwise. Read from base
+plus offset and write from address zero for 8 minus offset bytes.
+Bit 7 supplies the initial carry or borrow. Only participating nibbles
+must be decimal. AnTT checks digit correction, packed pairs and the
+whole field by induction, including the terminal weight for overflow
+or borrow modulo 100^n. W1 records the last units carry or no-borrow.
+W2 uses the tens result except for subtraction from group 16, where
+it follows W1. Rattle checks the fixed eight-lane implementation.
+The driver handles indexing and serialization. Native replay compares
+the generated reference with unmodified C and, locally, Rattle.
+
+CBMC splits on opcode and offset. Each case checks fetch, source read,
+destination read, store order, flags, ACC clearing, low-PC wrap and
+preservation of unrelated state. A separate signed division lemma
+justifies replacing the carry quotient in a build-only copy. Each use
+asserts the lemma's range of −10 through 19. Z3 simplifies the CBMC
+assertions before solving. Reachability queries cover valid retirement
+and invalid alias rejection. A bad digit anywhere in an alias must
+leave only a fetch, with no writes or retirement.
+
+The combinational SAT check connects П6/П4 decode and both П3
+correction trials to the generated functions. The timed controller
+check covers 16 samples with arbitrary valid responses, strobes and
+stalls, plus a 32-sample zero-data check. Delayed one- and eight-byte
+completions are witnesses. Icarus checks the original X handling
+and exercises every control byte with stalled reads and stores.
+Two-state SAT disables only the two X detectors. These component
+checks leave physical IV.t2 sampling and lines 225/234 open.
+The negative suite changes correction, rounding, propagation, source
+alignment, termination, W2 selection, alias preflight and write timing.
+
+Invalid canonical inputs have **comparison-only** coverage. The local
+sweep crosses all byte pairs, both operations, both incoming bits and
+both groups. At $03EA, $20 minus $0C gives $08 in C, $1E with local
+correction and $0E with byte-wide correction. Hardware behavior
+remains unresolved. Firmware replay checks valid decimal samples and
+the W2-sensitive loop traces at $1125 and $07A1 alongside the existing
+branch and restoration checks.
+
+The `decimal-v1` pilot reads 31 bytes per record. Supply version 1,
+opcode, ACC, PC low then high, W1, W2 and RAM bytes 0–23. The 22-byte
+reply contains status (0 retired, 1 alias rejected, 2 canonical input
+excluded), PC low then high, ACC, W1, W2, eight destination bytes and
+eight carry/borrow pairs (units bit 0, tens bit 1).
+
 ### Further verification
 
 Extend the same evidence index in this order.
 
-1. Connect the existing decimal RTL checks to production C, including
-   alignment, rounding, carries and invalid digits.
-2. Check CALL and RET across bank changes, stack wrap and unwritten entries.
-3. Reconcile decoder aliases and unresolved bytes with the manual and
+1. Check CALL and RET across bank changes, stack wrap and unwritten entries.
+2. Reconcile decoder aliases and unresolved bytes with the manual and
    circuit trials before assigning semantics.
-4. Compose verified transitions for bounded firmware routines, starting
+3. Compose verified transitions for bounded firmware routines, starting
    with the Д15 memory test and arithmetic diagnostics.
 
 ## Inspect a logic or branch disagreement

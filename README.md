@@ -35,7 +35,9 @@ strict replay of both images and [Reset matrix](docs/circuit-boot.md).
 
 [Check C and Verilog against the formal instruction rules](formal/equivalence/README.md)
 with `make equivalence`. The generated `build/equivalence/evidence/coverage.md`
-indexes logic, branches, binary arithmetic and memory checks by opcode.
+indexes logic, branches, binary and packed decimal arithmetic, and memory checks by opcode.
+Use `make equivalence-decimal` for the local decimal checks with firmware replay
+and an exhaustive comparison of invalid inputs.
 
 The [optional Rattle experiment](formal/rattle/README.md) checks the П3 carry
 rule and its consequences for conditional branches. Run `make rattle-spec`

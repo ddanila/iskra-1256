@@ -1,4 +1,4 @@
-"""Check arithmetic, RAM, logic and branch projections against pinned C and settled RTL."""
+"""Check decimal, arithmetic, RAM, logic and branch projections against pinned C and settled RTL."""
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from tools import rattle, equivalence_memory as memory
+from tools import rattle, equivalence_memory as memory, equivalence_decimal as decimal
 from tools.equivalence_reference import BRIDGE, OUT, SELECTORS, SPEC, generate, replay
 
 CORE = Path("third_party/dac-emulation/machines/iskra1256")
@@ -258,10 +258,14 @@ def write_report(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=["reference", "c", "rtl", "negative", "report", "ci",
-                                         "arithmetic", "memory", "coverage"])
+                                         "arithmetic", "memory", "coverage", "decimal", "decimal-digit",
+                                         "decimal-step", "decimal-rtl", "decimal-invalid", "decimal-firmware"])
     parser.add_argument("--standalone", action="store_true", help="use AnTT and native vectors without Bazel")
     args = parser.parse_args()
     task = args.task
+    if task in ("decimal-invalid", "decimal-firmware"):
+        decimal.local(task, CORE)
+        return
     if task == "coverage":
         from tools.equivalence_coverage import coverage
         coverage()
@@ -269,8 +273,9 @@ def main():
     pilot = not args.standalone
     if task == "ci" and pilot:
         parser.error("CI must use --standalone")
-    c = task not in ("reference", "rtl")
-    rtl = task not in ("reference", "c")
+    c = task not in ("reference", "rtl", "decimal-rtl", "decimal-digit")
+    rtl = task not in ("reference", "c", "decimal-step")
+    focused = task.startswith("decimal")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     for file in EVIDENCE.iterdir():
         if file.is_file() and file.name.startswith(("report.", "coverage.", "c-", "rtl-", "reject-")):
@@ -281,7 +286,9 @@ def main():
                   "Settled binary pins, literal Cn low, /232 sampling outside IV.t2 with overrides inactive. "
                   "C capacities 4/8/16/32/48/64 KiB. RTL covers datapath, ARITHMETIC_C4=1, capture, "
                   "branch decisions, address ports and six-edge packed byte transactions. "
-                  "4 KiB local, EXPANSION=1 selection trial only.")
+                  "4 KiB local, EXPANSION=1 selection trial only. Decimal arithmetic requires valid "
+                  "participating BCD digits. Invalid aliases are rejected before writes by C. "
+                  "RTL TIMED=1 trial=0, 16 samples arbitrary valid data, 32 with zero data.")
 
     def check(name, fn, *params):
         item = {"name": name, "status": "FAILED"}
@@ -314,6 +321,7 @@ def main():
             raise ValueError("use CBMC 6.6.0")
         generate()
         memory.generate()
+        decimal.generate()
         sources = [SPEC, BRIDGE, Path("tools/logic_manual.py"), Path("tools/isa_profile.py"),
                    Path("formal/rattle/MODULE.bazel"), Path("formal/rattle/.bazelversion"),
                    *Path("tools").glob("equivalence*.py"), Path("tools/rattle.py"),
@@ -322,6 +330,9 @@ def main():
                    *(Path("rtl") / name for name in ("machine.sv", "memory.sv", "ram.sv")),
                    OUT / "memory.txt", OUT / "memory_ref.h", OUT / "memory_ref.svh",
                    Path("cosim/rattle.c"), Path("cosim/flag_timing.sv"),
+                   Path("rtl/decimal.sv"), Path("cosim/decimal_physical.sv"),
+                   Path("cosim/decimal_timing_sat.sv"), Path("cosim/decimal_check.sv"),
+                   OUT / "decimal.txt", OUT / "decimal_ref.h", OUT / "decimal_ref.svh",
                    OUT / "rows.txt", OUT / "reference.h", OUT / "reference.sv",
                    *(Path("rtl") / name for name in RTL), *CORE.glob("*.h"),
                    *(CORE / name for name in ("alu.c", "functional.c", "keyboard.c"))]
@@ -332,19 +343,23 @@ def main():
             subprocess.run(["make", "rattle-prove"], check=True)
             report["hashes"]["pilot"] = digest(rattle.BINARY)
         item["verified"] = pilot
-        item["vectors"] = replay(pilot)
-        item["memory_vectors"] = memory.replay(pilot, CORE)
+        if not focused:
+            item["vectors"] = replay(pilot)
+            item["memory_vectors"] = memory.replay(pilot, CORE)
 
     check("reference", prepare)
-    if rtl:
+    if rtl and not focused:
         check("four-state", lambda item: subprocess.run(["make", "flag-timing"], check=True))
-    if task != "negative":
+    if not focused and task != "negative":
         if task not in ("arithmetic", "memory"):
             positive(check, c, rtl)
         memory_checks(check, task, c, rtl)
     if task in ("negative", "report"):
         negative(check)
         memory_negative(check)
+    if task not in ("arithmetic", "memory"):
+        check("decimal-reference", decimal.replay, pilot, CORE)
+        decimal.checks(check, task, CORE, c, rtl)
     report["status"] = "PASSED"
     write_report(report)
     from tools.equivalence_coverage import coverage

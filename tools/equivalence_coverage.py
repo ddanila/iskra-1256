@@ -6,6 +6,7 @@ from pathlib import Path
 from tools import rattle
 from tools.equivalence import CORE, EVIDENCE, digest
 from tools.equivalence_memory import opcodes
+from tools.equivalence_decimal import OPS as DECIMAL
 from tools.equivalence_reference import SELECTORS
 from tools.logic_manual import encodings
 
@@ -34,6 +35,19 @@ def firmware(core):
     return counts, provenance
 
 
+def local_evidence(report):
+    result = {}
+    for key in ("decimal-invalid", "decimal-firmware"):
+        path = EVIDENCE / f"{key}.json"
+        if path.exists():
+            evidence = json.loads(path.read_text())
+            if (evidence["iskra"] == report["iskra"] and evidence["core"] == report["core"] and
+                    all(Path(p).is_file() and digest(Path(p)) == value
+                        for p, value in evidence["hashes"].items())):
+                result[key] = dict(file=path.name, sha256=digest(path))
+    return result
+
+
 def rows(report, counts):
     verdicts = {check["name"]: check["status"] for check in report["checks"]}
     families = opcodes()
@@ -49,7 +63,15 @@ def rows(report, counts):
                                    else "unresolved" if op in UNRESOLVED else "alias" if op in ALIASES else None),
                    firmware=counts[op] if counts else None)
         checks = {layer: [] for layer in LAYERS}
-        if name or op in SELECTORS:
+        if op in DECIMAL:
+            row["family"] = "decimal-add" if canonical == 53 else "decimal-sub"
+            row["domain"] = "valid participating digits"
+            checks["antt"] = ["reference"]
+            checks["rattle"] = ["reference", "decimal-reference"] if report["pilot"] else []
+            checks["c"] = ["c-decimal-quotient", "c-decimal-" + raw]
+            checks["rtl"] = ["rtl-decimal-pair", "rtl-decimal-four-state",
+                             "rtl-decimal-sequence", "rtl-decimal-timing"]
+        elif name or op in SELECTORS:
             checks["antt"] = ["reference"]
             checks["rattle"] = ["reference"] if report["pilot"] else []
             if name:
@@ -80,6 +102,9 @@ def rows(report, counts):
             else:
                 status = "passed"
             row[layer] = dict(status=status, checks=required)
+        if op in DECIMAL:
+            row["invalid"] = (dict(policy="reject before retirement", status=row["c"]["status"])
+                              if op in ALIASES else dict(policy="comparison only", status="not_run"))
         yield row
 
 
@@ -100,6 +125,10 @@ def coverage():
     validate(report)
     counts, profile = firmware(report["core"])
     entries = list(rows(report, counts))
+    local = local_evidence(report)
+    for op in DECIMAL:
+        if op not in ALIASES and "decimal-invalid" in local:
+            entries[op]["invalid"].update(status="characterized", **local["decimal-invalid"])
     totals = {key: Counter(row[key]["status"] for row in entries) for key in LAYERS}
     summary = {k: report[k] for k in ("iskra", "core", "rattle", "versions", "domain", "status", "hashes")}
     if report["status"] == "PASSED" and report["task"] in ("report", "ci"):
@@ -112,7 +141,7 @@ def coverage():
             if any(row[key]["status"] != value or
                    not passed.issuperset(row[key]["checks"]) for key, value in expected.items()):
                 raise ValueError(f"incomplete proof evidence for {row['opcode']}")
-    summary.update(report_sha256=digest(source), profile=profile, totals=totals, opcodes=entries)
+    summary.update(decimal_evidence=local, report_sha256=digest(source), profile=profile, totals=totals, opcodes=entries)
     (EVIDENCE / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
     lines = ["# Iskra instruction coverage", "", report["domain"], "",
              "RTL is partial because these are component proofs. Firmware columns count retired instructions.",
@@ -120,8 +149,12 @@ def coverage():
              "", "| Layer | Results |", "|---|---|"]
     for key, totals_by_status in totals.items():
         lines.append(f"| {key} | " + ", ".join(f"{n} {s}" for s, n in totals_by_status.items()) + " |")
+    lines += ["", "Decimal proofs apply to valid participating digits. Invalid 3D/3E inputs must stop before "
+              "retirement in C. Invalid 35/36 inputs have no arithmetic equivalence claim."]
+    for name, info in local.items():
+        lines.append(f"* [{name}]({info['file']})")
     if counts:
-        lines += ["", "Retired instructions whose opcode has a passing C step proof", ""]
+        lines += ["", "Retirements by opcode with a passing C proof. Counts do not filter operand validity.", ""]
         for image, label in (("p7", "П7"), ("trainer", "Trainer")):
             total = sum(row[image] for row in counts)
             covered = sum(row["firmware"][image] for row in entries if row["c"]["status"] == "passed")

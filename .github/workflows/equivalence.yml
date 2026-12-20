@@ -18,6 +18,10 @@ on:
       - 'rtl/alu.sv'
       - 'rtl/control.sv'
       - 'rtl/datapath.sv'
+      - 'rtl/decimal.sv'
+      - 'cosim/decimal_physical.sv'
+      - 'cosim/decimal_check.sv'
+      - 'cosim/decimal_timing_sat.sv'
       - 'rtl/flags.sv'
       - 'rtl/p6.sv'
       - 'rtl/timing.sv'
@@ -93,6 +97,11 @@ jobs:
             iskra/build/equivalence/rows.txt
             iskra/build/equivalence/reference.*
             iskra/build/equivalence/sampled.sv
+            iskra/build/equivalence/decimal_ref.*
+            iskra/build/equivalence/decimal.txt
+            iskra/build/equivalence/decimal_step.c
+            iskra/build/equivalence/quotient.c
+            iskra/build/equivalence/rtl-decimal-*.sv
             iskra/build/equivalence/memory_ref.*
             iskra/build/equivalence/memory.txt
             iskra/build/equivalence/word.sv

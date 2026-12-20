@@ -37,7 +37,7 @@ def opcodes():
     return result
 
 
-def render(text, sv):
+def render(text, sv, terms=TERMS):
     tokens = text.replace("(", " ( ").replace(")", " ) ").split()[::-1]
     operators = dict(Add="+", Diff="-", Mul="*", Div="/", Rem="%", Same="==", AtLeast=">=")
 
@@ -85,7 +85,7 @@ def render(text, sv):
         return code, bound
 
     lines = []
-    for name, width, widths in TERMS:
+    for name, width, widths in terms:
         inputs = dict(zip("XYTU", widths))
         code, limit = expr()
         if limit >= 1 << width:

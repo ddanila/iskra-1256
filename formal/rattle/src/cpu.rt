@@ -160,3 +160,100 @@ pub fn memory_step(op: u8, arg: u8, pc: u8, a: u8, z: u8, c: u8,
     (next(op, pc), acc, flag(act, z, lo), flag(act, c, hi), load(act, page, a),
      addr, mode, act, installed, mask, data)
 }
+
+#[total]
+pub fn decimal_digit(a: u8, b: u8, c: u8, sub: bool) -> (u8, u8)
+    ensures { result ≡ specs.decimalDigit a b c sub }
+{
+    let x = if a >= 10 { 0 } else { a };
+    let y = if b >= 10 { 0 } else { b };
+    if sub {
+        let v = x + 10 - (y + c % 2);
+        if v >= 10 { (v - 10, 0) } else { (v, 1) }
+    } else {
+        let v = x + y + c % 2;
+        if v >= 10 { (v - 10, 1) } else { (v, 0) }
+    }
+}
+
+#[total]
+pub fn decimal_control(ctrl: u8) -> (u8, u8, u8)
+    ensures { result ≡ specs.decimalControl ctrl }
+{
+    let base: u8 = if ctrl / 8 % 2 == 1 { 8 } else { 16 };
+    (base + ctrl % 8, 8 - ctrl % 8, ctrl / 128)
+}
+
+#[total]
+pub fn decimal_valid(a: u8) -> u8
+    ensures { result ≡ specs.decimalValid a }
+{
+    if a % 16 >= 10 { 0 } else if a / 16 >= 10 { 0 } else { 1 }
+}
+
+#[total]
+pub fn decimal_byte(a: u8, b: u8, c: u8, ctrl: u8, sub: bool) -> (u8, u8, u8, u8)
+    ensures { result ≡ specs.decimalByte a b c ctrl sub }
+{
+    let (lo, mid) = decimal_digit(a % 16, b % 16, c, sub);
+    let (hi, out) = decimal_digit(a / 16, b / 16, mid, sub);
+    let w1 = if sub { 1 - mid } else { mid };
+    let w2 = if sub {
+        let flag = if ctrl / 8 % 2 == 1 { out } else { mid };
+        if flag == 0 { 1 } else { 0 }
+    } else { out };
+    (lo + 16 * hi, out, w1, w2)
+}
+
+#[total]
+pub fn decimal_mode(op: u8, valid: u8) -> (u8, bool)
+    ensures { result ≡ specs.decimalMode op valid }
+{
+    let status: u8 = if valid == 1 { 0 } else if op >= 61 { 1 } else { 2 };
+    (status, op % 2 == 0)
+}
+
+#[total]
+pub fn decimal_finish(status: u8, pc: u8, a: u8, w1: u8, w2: u8, lo: u8, hi: u8)
+    -> (u8, u8, u8, u8)
+    ensures { result ≡ specs.decimalFinish status pc a w1 w2 lo hi }
+{
+    if status == 0 { (pc.wrapping_add(1), 0, lo, hi) } else { (pc, a, w1, w2) }
+}
+
+#[total]
+pub fn decimal_lane(n: u8, ctrl: u8, a: u8, b: u8, c: u8, z: u8, w: u8, valid: u8, sub: bool)
+    -> (u8, u8, u8, u8, u8)
+    ensures { result ≡ specs.decimalLane n ctrl a b c z w valid sub }
+{
+    let (_, count, _) = decimal_control(ctrl);
+    if n >= count {
+        (a, c, z, w, valid)
+    } else {
+        let v = decimal_byte(a, b, c, ctrl, sub);
+        let ok = if decimal_valid(a) == 1 {
+            if decimal_valid(b) == 1 { valid } else { 0 }
+        } else { 0 };
+        (v.0, v.1, v.2, v.3, ok)
+    }
+}
+
+#[total]
+pub fn decimal_field(ctrl: u8, s: bool, a0: u8, a1: u8, a2: u8, a3: u8,
+                     a4: u8, a5: u8, a6: u8, a7: u8, b0: u8, b1: u8,
+                     b2: u8, b3: u8, b4: u8, b5: u8, b6: u8, b7: u8)
+    -> ((u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8),
+        (u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8), (u8,u8,u8,u8,u8))
+    ensures { result ≡ specs.decimalField ctrl s a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 }
+{
+    let (_, _, carry) = decimal_control(ctrl);
+    let l0 = decimal_lane(0, ctrl, a0, b0, carry, 0, 0, 1, s);
+    let l1 = decimal_lane(1, ctrl, a1, b1, l0.1, l0.2, l0.3, l0.4, s);
+    let l2 = decimal_lane(2, ctrl, a2, b2, l1.1, l1.2, l1.3, l1.4, s);
+    let l3 = decimal_lane(3, ctrl, a3, b3, l2.1, l2.2, l2.3, l2.4, s);
+    let l4 = decimal_lane(4, ctrl, a4, b4, l3.1, l3.2, l3.3, l3.4, s);
+    let l5 = decimal_lane(5, ctrl, a5, b5, l4.1, l4.2, l4.3, l4.4, s);
+    let l6 = decimal_lane(6, ctrl, a6, b6, l5.1, l5.2, l5.3, l5.4, s);
+    let l7 = decimal_lane(7, ctrl, a7, b7, l6.1, l6.2, l6.3, l6.4, s);
+    (l0, l1, l2, l3, l4, l5, l6, l7)
+}

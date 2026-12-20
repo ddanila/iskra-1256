@@ -140,3 +140,42 @@ class MemoryEquivalence(unittest.TestCase):
             data = json.loads((Path(temp) / "coverage.json").read_text())
             self.assertEqual(len(data["opcodes"]), 256)
             self.assertNotIn("passed", data["totals"]["rattle"])
+
+
+class DecimalEquivalence(unittest.TestCase):
+    def test_solver_framing(self):
+        from tools.equivalence_decimal import query
+        prefix = "(assert a)\n(assert b)\n"
+        self.assertTrue(query(prefix + "(check-sat)\n(get-value (a))\n(exit)").startswith(
+            prefix + "(check-sat-using "))
+        for bad in ["(check-sat)", prefix, prefix + "(check-sat)\n(assert false)"]:
+            with self.assertRaises(ValueError):
+                query(bad)
+
+    def test_invalid_is_separate(self):
+        from tools.equivalence_coverage import rows
+        report = dict(pilot=False, checks=[dict(name="c-decimal-quotient", status="passed")])
+        partial = list(rows(report, None))
+        self.assertEqual(partial[0x3d]["invalid"]["status"], "partial")
+        for op in (0x35, 0x36, 0x3d, 0x3e):
+            report["checks"].append(dict(name=f"c-decimal-{op:02x}", status="passed"))
+        entries = list(rows(report, None))
+        for op in (0x35, 0x36):
+            self.assertEqual(entries[op]["c"]["status"], "passed")
+            self.assertEqual(entries[op]["invalid"], dict(policy="comparison only", status="not_run"))
+            self.assertEqual(entries[op+8]["canonical"], entries[op]["opcode"])
+            self.assertEqual(entries[op+8]["invalid"], dict(policy="reject before retirement", status="passed"))
+
+    def test_local_comparison_expires(self):
+        from tools import equivalence_coverage as coverage
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp, patch.object(coverage, "EVIDENCE", Path(temp)):
+            report = dict(iskra="head", core="core")
+            source = Path(temp) / "bytes.tsv"
+            source.write_text("original")
+            evidence = dict(report, hashes={str(source): coverage.digest(source)})
+            (Path(temp) / "decimal-invalid.json").write_text(json.dumps(evidence))
+            self.assertIn("decimal-invalid", coverage.local_evidence(report))
+            self.assertFalse(coverage.local_evidence(dict(report, core="other")))
+            source.write_text("changed")
+            self.assertFalse(coverage.local_evidence(report))

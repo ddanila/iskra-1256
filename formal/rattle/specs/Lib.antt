@@ -371,3 +371,172 @@ memoryStep op arg pc a z c page old ptr cellValue size =
     let w = finishRam d.1 d.0 v.0 f.1 in
     (nextRam op pc, w.0, flagRam d.1 z v.1, flagRam d.1 c v.2, loadRam d.1 page a,
      addr, d.0, d.1, present, f.2, w.1)
+
+-- Packed decimal, §1.10. T is a carry for addition and a borrow for
+-- subtraction. Normalize the digit inputs to make the functions total.
+-- The instruction driver checks validity before applying this projection.
+abbrev da : Term
+da = If (AtLeast X (N 10)) (N 0) X
+abbrev db : Term
+db = If (AtLeast Y (N 10)) (N 0) Y
+abbrev di : Term
+di = Rem T (N 2)
+abbrev dt : Term
+dt = If U (Diff (Add da (N 10)) (Add db di)) (Add (Add da db) di)
+abbrev dd : Term
+dd = If (AtLeast dt (N 10)) (Diff dt (N 10)) dt
+abbrev dc : Term
+dc = If U (If (AtLeast dt (N 10)) (N 0) (N 1)) (AtLeast dt (N 10))
+abbrev dgroup : Term
+dgroup = Rem (Div X (N 8)) (N 2)
+abbrev dsource : Term
+dsource = Add (If dgroup (N 8) (N 16)) (Rem X (N 8))
+abbrev dlength : Term
+dlength = Diff (N 8) (Rem X (N 8))
+abbrev dvalid : Term
+dvalid = If (AtLeast (Rem X (N 16)) (N 10)) (N 0)
+    (If (AtLeast (Div X (N 16)) (N 10)) (N 0) (N 1))
+abbrev dw : Term
+dw = If U (Same (If dgroup T Y) (N 0)) T
+abbrev decimalRows : List Term
+decimalRows = [ dd, dc, dsource, dlength, dvalid, dw ]
+
+abbrev pub decimalDigit : ℕ → ℕ → ℕ → Bool → ℕ × ℕ
+decimalDigit a b c sub =
+    let e = interpret a b c (pin sub) in (e dd, e dc)
+
+abbrev pub decimalControl : ℕ → ℕ × ℕ × ℕ
+decimalControl ctrl =
+    let e = interpret ctrl 0 0 0 in (e dsource, e dlength, ctrl / 128)
+
+abbrev pub decimalValid : ℕ → ℕ
+decimalValid a = interpret a 0 0 0 dvalid
+
+abbrev pub decimalByte : ℕ → ℕ → ℕ → ℕ → Bool → ℕ × ℕ × ℕ × ℕ
+decimalByte a b c ctrl sub =
+    let l = decimalDigit (a % 16) (b % 16) c sub in
+    let h = decimalDigit (a / 16) (b / 16) l.1 sub in
+    (l.0 + 16 * h.0, h.1, cond sub (1 - l.1) l.1, interpret ctrl l.1 h.1 (pin sub) dw)
+
+pub decimalAdd : (a b c : ℕ) → a < 10 → b < 10 → c < 2 →
+    a + b + c ≡ (decimalDigit a b c false).0 + 10 * (decimalDigit a b c false).1
+decimalAdd a b c ha hb hc = grind_qf
+
+pub decimalSub : (a b c : ℕ) → a < 10 → b < 10 → c < 2 →
+    a + 10 * (decimalDigit a b c true).1 ≡ (decimalDigit a b c true).0 + b + c
+decimalSub a b c ha hb hc = grind_qf
+
+pub decimalBounds : (a b c : ℕ) (sub : Bool) →
+    ((decimalDigit a b c sub).0 < 10) × ((decimalDigit a b c sub).1 < 2)
+decimalBounds a b c false = (grind_qf, grind_qf)
+decimalBounds a b c true = (grind_qf, grind_qf)
+
+-- Inputs are little-endian pairs of participating packed bytes. The
+-- second result is the terminal carry/borrow weighted by 100^length.
+abbrev Pairs : Type 0
+Pairs = List (ℕ × ℕ)
+
+abbrev amount : ℕ → ℕ
+amount a = a % 16 + 10 * (a / 16)
+
+abbrev validPairs : Pairs → Bool
+validPairs [] = true
+validPairs (p ∷ ps) = (leb (p.0 % 16) 9 && leb (p.0 / 16) 9) &&
+    ((leb (p.1 % 16) 9 && leb (p.1 / 16) 9) && validPairs ps)
+
+abbrev amounts : Pairs → ℕ × ℕ × ℕ
+amounts [] = (0, 0, 1)
+amounts (p ∷ ps) =
+    let h = amounts ps in (amount p.0 + 100 * h.0, amount p.1 + 100 * h.1, 100 * h.2)
+
+abbrev decimalWord : Pairs → ℕ → ℕ → Bool → ℕ × ℕ
+decimalWord [] c ctrl sub = (0, c)
+decimalWord (p ∷ ps) c ctrl sub =
+    let byte = decimalByte p.0 p.1 c ctrl sub in
+    let h = decimalWord ps byte.1 ctrl sub in (amount byte.0 + 100 * h.0, 100 * h.1)
+
+decimalPair : (a b c ctrl : ℕ) (s : Bool) → a % 16 < 10 → a / 16 < 10 →
+    b % 16 < 10 → b / 16 < 10 → c < 2 →
+    let v = decimalByte a b c ctrl s in
+    (amount v.0 < 100) × (v.1 < 2) ×
+    (cond s (amount a + 100 * v.1 ≡ amount v.0 + amount b + c)
+            (amount a + amount b + c ≡ amount v.0 + 100 * v.1))
+decimalPair a b c ctrl s la ha lb hb hc =
+    let lo = decimalDigit (a % 16) (b % 16) c s in
+    let bl = decimalBounds (a % 16) (b % 16) c s in
+    let bh = decimalBounds (a / 16) (b / 16) lo.1 s in
+    (omega only (bl.0, bh.0), bh.1, arithmetic a b c ctrl s la ha lb hb hc)
+  where
+    arithmetic : (a b c ctrl : ℕ) (s : Bool) → a % 16 < 10 → a / 16 < 10 →
+        b % 16 < 10 → b / 16 < 10 → c < 2 →
+        let v = decimalByte a b c ctrl s in
+        cond s (amount a + 100 * v.1 ≡ amount v.0 + amount b + c)
+               (amount a + amount b + c ≡ amount v.0 + 100 * v.1)
+    arithmetic a b c ctrl false la ha lb hb hc =
+        let bl = decimalBounds (a % 16) (b % 16) c false in
+        omega only (bl.0, decimalAdd (a % 16) (b % 16) c la lb hc,
+            decimalAdd (a / 16) (b / 16) (decimalDigit (a % 16) (b % 16) c false).1 ha hb bl.1)
+    arithmetic a b c ctrl true la ha lb hb hc =
+        let bl = decimalBounds (a % 16) (b % 16) c true in
+        omega only (bl.0, decimalSub (a % 16) (b % 16) c la lb hc,
+            decimalSub (a / 16) (b / 16) (decimalDigit (a % 16) (b % 16) c true).1 ha hb bl.1)
+
+pub decimalLaw : (ps : Pairs) (c ctrl : ℕ) (s : Bool) → validPairs ps ≡ true → c < 2 →
+    let t = amounts ps in
+    let v = decimalWord ps c ctrl s in
+    (v.0 < t.2) × (cond s (t.0 + v.1 ≡ v.0 + t.1 + c) (t.0 + t.1 + c ≡ v.0 + v.1))
+decimalLaw [] c ctrl false ok hc = (omega, omega)
+decimalLaw [] c ctrl true ok hc = (omega, omega)
+decimalLaw ((a,b) ∷ ps) c ctrl false ok hc =
+    let l = decimalPair a b c ctrl false grind_qf grind_qf grind_qf grind_qf hc in
+    let h = decimalLaw ps (decimalByte a b c ctrl false).1 ctrl false grind_qf l.1 in
+    (omega only (l.0,h.0), omega only (l.2,h.1))
+decimalLaw ((a,b) ∷ ps) c ctrl true ok hc =
+    let l = decimalPair a b c ctrl true grind_qf grind_qf grind_qf grind_qf hc in
+    let h = decimalLaw ps (decimalByte a b c ctrl true).1 ctrl true grind_qf l.1 in
+    (omega only (l.0,h.0), omega only (l.2,h.1))
+
+pub decimalWeight : (ps : Pairs) (c ctrl : ℕ) (s : Bool) → c < 2 →
+    let k = (decimalWord ps c ctrl s).1 in k ≡ cond (eqb k 0) 0 (amounts ps).2
+decimalWeight [] c ctrl s hc = grind_qf
+decimalWeight ((a,b) ∷ ps) c ctrl s hc =
+    let l = decimalDigit (a % 16) (b % 16) c s in
+    let h = decimalBounds (a / 16) (b / 16) l.1 s in
+    lift (decimalWord ps (decimalByte a b c ctrl s).1 ctrl s).1 (amounts ps).2
+         (decimalWeight ps (decimalByte a b c ctrl s).1 ctrl s h.1)
+  where
+    lift : (c w : ℕ) → c ≡ cond (eqb c 0) 0 w → 100 * c ≡ cond (eqb (100 * c) 0) 0 (100 * w)
+    lift c w e = grind_qf
+
+-- Decimal driver boundary. The validity pass precedes every write.
+abbrev pub decimalMode : ℕ → ℕ → ℕ × Bool
+decimalMode op valid = (cond (eqb valid 1) 0 (cond (leb 61 op) 1 2), eqb (op % 2) 0)
+
+abbrev pub decimalFinish : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ × ℕ × ℕ
+decimalFinish status pc a w1 w2 lo hi =
+    cond (eqb status 0) (((pc + 1) % 256), 0, lo, hi) (pc, a, w1, w2)
+
+-- A fixed register field is eight lanes. Off the end of the selected
+-- prefix a lane holds the destination and cannot affect validation or flags.
+abbrev pub DecimalLane : Type 0
+DecimalLane = ℕ × ℕ × ℕ × ℕ × ℕ
+
+abbrev pub decimalLane : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → DecimalLane
+decimalLane n ctrl a b c z w valid sub =
+    let v = decimalByte a b c ctrl sub in
+    let ok = cond (eqb (decimalValid a) 1) (cond (eqb (decimalValid b) 1) valid 0) 0 in
+    cond (leb (decimalControl ctrl).1 n) (a, c, z, w, valid) (v.0, v.1, v.2, v.3, ok)
+
+abbrev pub decimalField : ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ →
+    ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ →
+    DecimalLane × DecimalLane × DecimalLane × DecimalLane × DecimalLane × DecimalLane × DecimalLane × DecimalLane
+decimalField ctrl s a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 =
+    let l0 = decimalLane 0 ctrl a0 b0 (decimalControl ctrl).2 0 0 1 s in
+    let l1 = decimalLane 1 ctrl a1 b1 l0.1 l0.2 l0.3 l0.4 s in
+    let l2 = decimalLane 2 ctrl a2 b2 l1.1 l1.2 l1.3 l1.4 s in
+    let l3 = decimalLane 3 ctrl a3 b3 l2.1 l2.2 l2.3 l2.4 s in
+    let l4 = decimalLane 4 ctrl a4 b4 l3.1 l3.2 l3.3 l3.4 s in
+    let l5 = decimalLane 5 ctrl a5 b5 l4.1 l4.2 l4.3 l4.4 s in
+    let l6 = decimalLane 6 ctrl a6 b6 l5.1 l5.2 l5.3 l5.4 s in
+    let l7 = decimalLane 7 ctrl a7 b7 l6.1 l6.2 l6.3 l6.4 s in
+    (l0,l1,l2,l3,l4,l5,l6,l7)
