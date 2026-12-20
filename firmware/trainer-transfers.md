@@ -209,6 +209,10 @@ of F leads to 0076 only at the end of the enclosing block.
 
 ## FORTRAN references between units
 
+Compare [a second body for the same name](trainer-units.md#when-the-same-name-already-has-a-body)
+with an unresolved reference. Inside the body, compare a jump to
+RETURN after a loop with [RETURN before its end](trainer-return.md).
+
 [match_external_signature](trainer/28_execution.asm#L2024) checks the
 class, then the argument count. In **same-arity** two uses of `F(1.)`
 give $44 = $11 and $4E = 1. Subtract the saved low nibble and then

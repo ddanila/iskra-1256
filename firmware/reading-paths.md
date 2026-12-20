@@ -290,6 +290,12 @@ counts [the products](trainer-products.md) is one instead of zero.
 One [assignment over the program](trainer-operands.md) leads to
 execution inside the priority and DIMENSION tables.
 
+In [a numeric comparison](trainer-order.md) the two ROM sets have
+opposite operand order. Follow the last digit, the return value and the
+branch that consumes it. In [a FORTRAN RETURN](trainer-return.md), work
+backwards from the decision to the end of the last DO. In the looping
+case, the keyboard has already delivered its final contact.
+
 ## Reproduce the checks
 
 Run [the reader build](../docs/firmware-audit.md#from-audit-events-to-the-instruction-reader).

@@ -93,6 +93,58 @@ These are results of the supplied ROMs with 4 KiB of RAM. The examples
 identify the stores that explain the outputs. They do not establish an
 intended layout for Boolean arrays.
 
+### When precision or a procedure changes the answer
+
+Use the same initializer for both runs. The values in the source are
+deliberately identical.
+
+```text
+BEGIN
+REAL A;BOOLEAN ARRAY X[1:2]:=FALSE,FALSE;
+A:=IF X[2] THEN 1 ELSE 2;
+ВЫВОД(A)
+END
+```
+
+[Compare the second reads at $2133](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2133&recording=stride-direct-clear-six&step=191384&compare=stride-direct-clear-twelve&comparePc=2133&compareStep=192858#machine-code).
+$3F67 tests bit **six**. A Boolean sets bit **five**. The indexing
+path therefore reaches $3F6D, which selects a distance of four for
+RUN and seven for D-RUN. Allocation still reserves two single bytes.
+
+| Key and reference | Base | Address selected | Final byte and origin | A |
+|---|---|---|---|---|
+| RUN, `X[2]` | $0103 | $0107 | $00 from the address $00F7 of A | 2 |
+| D-RUN, `X[2]` | $010C | $0113 | $80 from the expression flag | 1 |
+| D-RUN, `T[2]` in P | $0133 | $013A | $0F from the saved stack address $0FF1 | 1 |
+
+[Compare the two nonzero writes](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=stride-direct-clear-twelve&step=189743&compare=stride-formal-clear-twelve&comparePc=223F&compareStep=267959#machine-code).
+The direct case starts its block at $010E. The stack address and
+A’s address each take two bytes, followed by A’s control byte. The
+[next append](trainer/32_expressions.asm#L1780) places the expression
+flag at $0113.
+
+In the procedure case, replace the assignment with the lines below.
+
+```text
+PROCEDURE P(T);BOOLEAN ARRAY T;A:=IF T[2] THEN 1 ELSE 2;
+P(X);
+```
+
+The first block starts at $0135. Before P starts, the trainer has
+appended two bytes of saved stack address, two of call address and
+one control byte. The second [call at $3694](trainer/32_expressions.asm#L1191)
+now starts right at $013A. It writes $0F and $F1 in that order. Both
+$80 in the direct test and $0F through P select the first arm of IF.
+The bytes have different origins even though the two answers agree.
+
+With `2*FALSE` the start of the block moves three extra bytes beyond
+the reserved cells. At twelve digits the array now starts at $0134,
+the block at $0139. The [high byte of the call address](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=stride-formal-repeat-twelve&step=262779#machine-code)
+$00A9 overwrites $013B with zero. At six digits in
+**stride-formal-repeat-six**, the second store at $012F actually
+survives. Both print two. Checking just the result would miss one
+of the collisions.
+
 ## Where ALGOL joins the FORTRAN initializer
 
 **init-pair** declares `ARRAY X[1:2]:=1,2`. After the bounds,

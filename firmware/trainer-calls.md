@@ -291,6 +291,11 @@ The [IBM Series/1 FORTRAN IV reference](https://www.bitsavers.org/pdf/ibm/series
 requires a RETURN in a subprogram. It is a useful historical comparison.
 The Iskra behavior above is established by its execution paths.
 
+A RETURN in an open DO can stop **during translation**. Follow
+[the name records](trainer-return.md#which-record-reaches-the-test)
+before interpreting a missing result as a problem with the runtime
+stack. The closed-loop control **route-call-after** reaches STOP.
+
 ## Verify the predictions
 
 Run `make firmware-reader RESTORED=1`. The

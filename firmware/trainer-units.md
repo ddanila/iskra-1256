@@ -101,7 +101,8 @@ implementation. The following details come from this ROM.
    leaves B8 zero. Control $D1 has bit six set, so $314E steps over
    the two-byte external link. The КОД version follows the same
    [explicit path](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=314C&recording=bridge-af-real&step=202776#machine-code).
-   The zero-bit exit to 0052 still needs separate evidence.
+   A [second definition](#when-the-same-name-already-has-a-body)
+   reaches the other exit and reports 0052.
 
 For the variable experiment, use an untyped `PROCEDURE P(X)`, set
 A to two and call `P(A)`. The two ALGOL headings can disagree.
@@ -167,6 +168,74 @@ the selected byte is $10. Its high digit differs from zero. $35 is
 zero too, so $2EF3 falls through to the position report. The cursor
 $08C4 corresponds to grammar argument $1EC4 and prints as 4304.
 **bridge-sub-local** adds VALUE and completes the assignment.
+
+## When the same name already has a body
+
+[Compare the two visits to $314C](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=314C&recording=unit-repeat&step=136953&compare=unit-repeat&comparePc=314C&compareStep=216896#machine-code).
+In **unit-repeat** the main program declares `EXTERNAL F` and calls
+`F(2.)`. After `END$` enter the following. Leave the last line at the
+opening parenthesis.
+
+```text
+FUNCTION F(X)
+F=X+1.
+RETURN
+END
+FUNCTION F(
+```
+
+There is no dollar between the two definitions. The opening
+parenthesis finishes the spelling of F. The trainer reports
+`!0052 ERROR  F` before asking for the next argument name.
+
+| What to inspect | First definition | Next definition |
+|---|---|---|
+| Name record at $0E04 | `21 00 AD` | `21 00 EA` |
+| Control byte after the class | $D1 at $00AE | $11 at $00EB |
+| B8 and bit six | B8 zero, bit set | B8 zero, bit clear |
+| Exit at $314C | Step 136953 to $314E | Step 216896 to $3134 |
+
+Follow the [first binding](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=unit-repeat&step=137196#machine-code).
+$30B9 keeps tag $21 and updates both the old link at $00AF and the
+word at $0E05 to $00EA. The AND with $3F leaves $11 at $315D.
+The new heading receives `84 11` at $00EA. The next lookup follows
+the updated word. The old $D1 can still be in memory without granting
+permission to attach another body.
+
+For **unit-forward** omit EXTERNAL. B8 takes the first binding past
+$314C via $3148. The next definition still reaches the rejection at
+step 209808. For [an ALGOL Boolean procedure](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=314C&recording=unit-bool&step=225491&compare=unit-bool&comparePc=314C&compareStep=309442#machine-code),
+the type changes the control values to $E1 and $21. The same bit
+distinguishes the two headings.
+
+## Why adding zero can admit a literal
+
+Try two separate functions after `EXTERNAL F,G` and `A=F(2.)`.
+G computes `X+1.`. F adds one to the result of G.
+
+| Body of F | Tag for X in F at $00F9 | Result |
+|---|---|---|
+| `F=G(X)+1.` | $8F at step 150137 | 0073 for X |
+| `F=G(X+0.)+1.` | $82 at step 197841 | A = 4 |
+
+Both headings bind successfully. The difference is visible
+[before RUN](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=unit-pair&step=150137&compare=unit-pair-zero&comparePc=223F&compareStep=197841#machine-code).
+Passing X directly leaves its class digit $F unspecified. Using X
+in arithmetic takes $2EDC to $30F1 and $30FA writes a scalar tag.
+The two formals are separate records. In **unit-pair-zero** the
+corresponding tag for G is at $012B.
+
+[Compare the first runtime tests](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2ACB&recording=unit-pair&step=321310&compare=unit-pair-zero&comparePc=2ACB&compareStep=337147#machine-code).
+The literal 2. has no name. B6 is nonzero, allowing the exception at
+$2AC8. A class digit of two gives zero after XOR, so $2ACB goes to
+$2AEE. The digit $F takes $2ACD instead. The failing test belongs to
+**F** even though the source change is inside the call to **G**.
+The control **unit-pair-calc** evaluates `F(2.)+G(3.)` and prints eight.
+
+Use the [definition checks](../tools/trainer_definitions.py) to follow
+both name records, the last store of the tag, and the branch that
+uses it. Compare [passing a name and a value](trainer-delimiters.md)
+when a formal has already been classified.
 
 ## Verify the calls
 

@@ -602,7 +602,11 @@ size, absent accesses, flags, stack and effects. The generated
 report separates these steps from the sessions that reached a wait.
 The byte map retains the completed-session role bits. Its
 **Bounded recordings** filter includes the readers and slots, the
-instructions reached only here, and the operand of the shared CALL.
+instructions and operands reached only here, and branch exits absent
+from completed sessions. For example, [RETURN in an open DO](../firmware/trainer-return.md)
+reaches $2DAA from a branch that also occurs in completed sessions.
+The reader records that step with the actual flag writer and bit in
+`prefixOutcomes`. It keeps the audit edges, counts and flags separate.
 Use [the separate boundaries](../firmware/bounded-boundaries.json)
 to check that these retirements still have their exact source widths.
 The reader compares this set with the recordings on every build.

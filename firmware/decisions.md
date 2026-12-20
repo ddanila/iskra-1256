@@ -122,6 +122,22 @@ uses A0 instead. With ACC zero, the slot is $2400 plus the low byte of
 3 + A0. The audit pairs 0 with $2409, 1 with $2414, 2 with $241E, 3 with
 $2418 and 5 with $2428. It gives no destination witness for selector 4.
 
+### When a recording ends inside a loop
+
+A branch can have two verified exits even if every completed session
+took the same one. Compare [RETURN before and after the terminal
+statement](trainer-return.md). The last flag writer is $2DA2 in both
+cases. At $2DA4 the W1 = 0 exit has a recording through two identical
+turns of the copy loop. The W1 = 1 exit has a completed session.
+**Bounded recordings only** identifies the first kind of evidence in
+the decision view. Its replay starts at the tested branch. The counts
+refer only to completed sessions.
+
+For a decision that consumes a flag **across** a RET, compare the
+[direct and complemented relations](trainer-order.md#who-turns-zero-into-true).
+The arithmetic runs in П10 and the flag that matters is written
+after returning to П9.
+
 ## When only one outcome has a witness
 
 The **Checked caller condition** in DAC has two parts. Read the
