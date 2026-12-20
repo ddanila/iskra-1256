@@ -33,6 +33,10 @@ See [trainer coverage and circuit comparisons](docs/trainer-coverage.md).
 Run `make convergence-report` for the [logical carry study](docs/w2.md),
 strict replay of both images and [Reset matrix](docs/circuit-boot.md).
 
+[Compare C, Rattle and RTL directly](formal/quorum/README.md) with
+`make quorum-ci`. This uses a pinned executable and writes per-field
+agreement and replay evidence under `build/quorum/`.
+
 [Check C and Verilog against the formal instruction rules](formal/equivalence/README.md)
 with `make equivalence`. The generated `build/equivalence/evidence/coverage.md`
 indexes logic, branches, binary and packed decimal arithmetic, and memory checks by opcode.

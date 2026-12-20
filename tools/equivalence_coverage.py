@@ -141,6 +141,20 @@ def coverage():
             if any(row[key]["status"] != value or
                    not passed.issuperset(row[key]["checks"]) for key, value in expected.items()):
                 raise ValueError(f"incomplete proof evidence for {row['opcode']}")
+    from tools import quorum
+    qpath = quorum.OUT / "report.json"
+    cases = {}
+    if qpath.is_file():
+        evidence = json.loads(qpath.read_text())
+        if evidence["iskra"] == report["iskra"] and quorum.current(evidence):
+            cases = evidence["opcodes"]
+            summary["quorum"] = dict(sha256=digest(qpath), task=evidence["task"])
+    for row in entries:
+        item = cases.get(row["opcode"])
+        row["quorum"] = ("component" if item and item["three"] else "two_way" if item else
+                         "unsupported" if row["family"] in (None, "alias", "unresolved") else "not_run")
+        if item:
+            row["observations"] = item
     summary.update(decimal_evidence=local, report_sha256=digest(source), profile=profile, totals=totals, opcodes=entries)
     (EVIDENCE / "coverage.json").write_text(json.dumps(summary, indent=2) + "\n")
     lines = ["# Iskra instruction coverage", "", report["domain"], "",
@@ -153,6 +167,9 @@ def coverage():
               "retirement in C. Invalid 35/36 inputs have no arithmetic equivalence claim."]
     for name, info in local.items():
         lines.append(f"* [{name}]({info['file']})")
+    if cases:
+        lines += ["", "Quorum compares executable outputs per field. "
+                  "See [observations](../../quorum/report.md) for paired and three-way fields."]
     if counts:
         lines += ["", "Retirements by opcode with a passing C proof. Counts do not filter operand validity.", ""]
         for image, label in (("p7", "П7"), ("trainer", "Trainer")):
@@ -160,11 +177,11 @@ def coverage():
             covered = sum(row["firmware"][image] for row in entries if row["c"]["status"] == "passed")
             if total:
                 lines.append(f"* {label} {covered:,} of {total:,} ({covered/total:.2%})")
-    lines += ["", "| Byte | Canonical | Mnemonic | Family | AnTT | Rattle | C | RTL | П7 | Trainer |",
-              "|---|---|---|---|---|---|---|---|---:|---:|"]
+    lines += ["", "| Byte | Canonical | Mnemonic | Family | AnTT | Rattle | C | RTL | Quorum | П7 | Trainer |",
+              "|---|---|---|---|---|---|---|---|---|---:|---:|"]
     for row in entries:
         fields = [row["opcode"], row["canonical"], row["mnemonic"] or "-", row["family"] or "-"]
-        fields += [row[key]["status"] for key in LAYERS]
+        fields += [row[key]["status"] for key in LAYERS] + [row["quorum"]]
         fields += [str(row["firmware"][k]) if counts else "-" for k in ("p7", "trainer")]
         lines.append("| " + " | ".join(fields) + " |")
     (EVIDENCE / "coverage.md").write_text("\n".join(lines) + "\n")

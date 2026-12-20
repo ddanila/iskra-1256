@@ -1,0 +1,9 @@
+{
+  "protocol": "quorum-v1",
+  "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "sources": "ee05a5137a7dea3c736a2c6d37c3a5fb8db12f72830db623a63029d0679d9884",
+  "sha256": "bc100ba84601535ae7c6f5df182f44a641e98fc5d49d60ae854a1d89337b039d",
+  "iskra": "7befbf5fa452843ca190593d3481ced36944aad7",
+  "asset": "iskra-x86_64-linux",
+  "tag": "quorum-v1-ee05a5137a7d"
+}

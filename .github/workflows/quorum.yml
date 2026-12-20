@@ -1,0 +1,55 @@
+name: Iskra three-way verification
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/quorum.yml'
+      - 'Makefile'
+      - 'formal/quorum/**'
+      - 'formal/rattle/**'
+      - 'cosim/quorum.*'
+      - 'cosim/rattle.c'
+      - 'tools/quorum.py'
+      - 'tools/equivalence*.py'
+      - 'tools/rattle.py'
+      - 'tools/cpu_diff.py'
+      - 'tests/test_quorum.py'
+      - 'third_party/dac-emulation'
+      - 'rtl/**'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: iskra-quorum-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quorum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git submodule update --init --depth 1 third_party/dac-emulation
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iverilog
+      - uses: actions/cache@v4
+        with:
+          path: build/quorum/iskra-x86_64-linux
+          key: iskra-model-${{ hashFiles('formal/quorum/model.json') }}
+      - run: |
+          python3 -m unittest discover -s tests -p test_quorum.py
+          make quorum-ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quorum-evidence
+          retention-days: 7
+          path: |
+            build/quorum/report.*
+            build/quorum/case-*.json
+            build/quorum/*.bin
