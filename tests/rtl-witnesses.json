@@ -1,0 +1,173 @@
+[
+  {
+    "name": "repeat-g0-34",
+    "ram": 4,
+    "image": "trainer",
+    "contacts": "63 51 5f 0f c7 2a 02 1e 02 2b 51 c7 2a 01 1e 01 2b 9b 01 0a 51 c7 2a 01 1e 02 2b 9b 02 0a 51 c7 2a 02 1e 02 2b 9b 04 0a 51 ba 9b 00 0a 51 56 02 c5 9b 01 1e 02 51 02 ba 9b ba 0c c7 2a 01 1e c5 2b 0e c7 2a c5 1e 02 2b 51 58 07 1e 01 2b ba 51 01 62 b0 01 04 0a 06 2b 51 51 64 94 94 53",
+    "goals": [
+      "trainer branch 0983 skipped",
+      "trainer branch 0c76 taken",
+      "trainer branch 0cdc skipped",
+      "trainer branch 0ce1 skipped",
+      "trainer branch 1278 taken",
+      "trainer branch 2098 skipped",
+      "trainer branch 2d5b taken",
+      "trainer branch 2d8c skipped",
+      "trainer branch 2fee skipped",
+      "trainer branch 2ff3 skipped",
+      "trainer branch 2ff3 taken",
+      "trainer branch 3184 taken",
+      "trainer branch 3273 skipped",
+      "trainer branch 3273 taken",
+      "trainer branch 327c taken",
+      "trainer branch 3293 skipped",
+      "trainer branch 3293 taken",
+      "trainer branch 329a skipped",
+      "trainer branch 329a taken",
+      "trainer branch 3349 skipped",
+      "trainer branch 3354 skipped",
+      "trainer branch 3354 taken",
+      "trainer branch 3683 skipped",
+      "trainer branch 3719 skipped",
+      "trainer branch 385a taken",
+      "trainer branch 3c08 taken",
+      "trainer branch 3c17 skipped",
+      "trainer branch 3c3d skipped",
+      "trainer branch 3c42 skipped",
+      "trainer branch 3c42 taken",
+      "trainer branch 3c4c taken",
+      "trainer branch 3dbc taken",
+      "trainer branch 3f48 taken",
+      "trainer branch 3f61 taken"
+    ]
+  },
+  {
+    "name": "repeat-g0-90",
+    "ram": 4,
+    "image": "trainer",
+    "contacts": "63 51 ba 9b b0 c7 bb 2a 01 62 94 53",
+    "goals": [
+      "trainer branch 0d2e skipped",
+      "trainer branch 0d3c skipped",
+      "trainer branch 0dbc skipped",
+      "trainer branch 0dc2 skipped",
+      "trainer branch 0dcd taken",
+      "trainer branch 0f2b skipped",
+      "trainer branch 0f40 skipped",
+      "trainer branch 0f40 taken",
+      "trainer branch 0f5e taken",
+      "trainer branch 10d6 taken",
+      "trainer branch 2384 skipped",
+      "trainer branch 26a4 skipped"
+    ]
+  },
+  {
+    "name": "repeat-g0-87",
+    "ram": 4,
+    "image": "p7",
+    "contacts": "92 92 51 02 05 06 21 45 00 00 51 53 03 21 45 00 00 51 53 ad 2a 45 00 00 1e 01 22 1e 00 2b 51 53 ad 0e 51 4c 51 53 ad 0e 51 4c 51 4d 51 44 51 4c 51 53 ad 2a 45 00 00 1e 01 1e 03 2b 51 4c 51 53 44 00 01 51 53 44 00 01 51 4c 51 4d 51 53 bb 3b 09 51 53 3b 09 51 53 bb 3b 09 51 4c 51",
+    "goals": [
+      "p7 branch 073e skipped",
+      "p7 branch 0b2c skipped",
+      "p7 branch 0b31 skipped",
+      "p7 branch 0b31 taken",
+      "p7 branch 138c taken",
+      "p7 branch 1404 skipped",
+      "p7 branch 1460 taken",
+      "p7 branch 150b skipped",
+      "p7 branch 1806 skipped",
+      "p7 branch 1d04 skipped",
+      "p7 branch 1d09 skipped",
+      "p7 branch 1d09 taken",
+      "p7 branch 1d14 taken",
+      "p7 branch 1d29 taken",
+      "p7 branch 20a3 taken",
+      "p7 branch 20ab taken",
+      "p7 branch 23ce taken",
+      "p7 branch 2f06 taken",
+      "p7 branch 2f40 taken"
+    ]
+  },
+  {
+    "name": "repeat-g0-33",
+    "ram": 4,
+    "image": "p7",
+    "contacts": "b0 01 1e 03 02 1e 02 08 2b 51 53 ad 2a 45 00 00 1e 01 1e 03 2b 51 53 45 00 00 21 3a 45 00 00 51 53 ad 0e 51 53 b7 00 03 2a 3a 00 01 1e 03 1e 43 3a 01 00 1e 01 1e 08 2b 51 53 b0 02 1e 08 1e 03 02 2b 51 b7 00 02 2a 43 3a 01 00 1e 01 01 1e 3a 00 01 1e 03 00 1e 08 2b 51 53 ad 2a 45 00 00 1e 01 1e 03 00 2b 51 53 c2 2a 3a 45 00 00 1e 2b 51 53 ad 0e 51 4c 51",
+    "goals": [
+      "p7 branch 1770 taken",
+      "p7 branch 1795 taken",
+      "p7 branch 225b taken",
+      "p7 branch 228c skipped",
+      "p7 branch 2291 skipped",
+      "p7 branch 2356 taken",
+      "p7 branch 2fb0 skipped",
+      "p7 branch 2fb6 taken",
+      "p7 branch 30ef skipped",
+      "p7 branch 3a63 skipped"
+    ]
+  },
+  {
+    "name": "repeat-g1-10",
+    "ram": 4,
+    "image": "trainer",
+    "contacts": "e3 df c7 b3 01 1c 09 b4 10 e0 ba 10 c7 09 b4",
+    "goals": [
+      "trainer branch 0db4 skipped",
+      "trainer branch 20d7 taken",
+      "trainer branch 2122 taken",
+      "trainer branch 303a taken"
+    ]
+  },
+  {
+    "name": "repeat-g1-54",
+    "ram": 4,
+    "image": "trainer",
+    "contacts": "e3 e0 ba 10 ba 69 c3 c5 b2 b1 2a b0 b1 c6 c5 b0 bc 2a 2a 00 0d 05 2b 2b 2b 10 d8 ba 2b 64 94 94 53",
+    "goals": [
+      "trainer branch 0863 taken",
+      "trainer branch 08bc skipped",
+      "trainer branch 08bf taken",
+      "trainer branch 08dc skipped",
+      "trainer branch 135d taken",
+      "trainer branch 1369 skipped",
+      "trainer branch 136c taken"
+    ]
+  },
+  {
+    "name": "repeat-g1-61",
+    "ram": 4,
+    "image": "p7",
+    "contacts": "92 51 4b 02 51 3a 00 01 28 21 3a 00 01 51 52 5a 6a 2b 51 54 03 51",
+    "goals": [
+      "p7 branch 06e0 taken",
+      "p7 branch 0cb8 taken",
+      "p7 branch 0d02 taken",
+      "p7 branch 0dbf taken",
+      "p7 branch 118c skipped",
+      "p7 branch 1192 skipped",
+      "p7 branch 1192 taken",
+      "p7 branch 3b2a skipped",
+      "p7 branch 3b2f skipped",
+      "p7 branch 3b34 taken"
+    ]
+  },
+  {
+    "name": "repeat-g1-59",
+    "ram": 4,
+    "image": "p7",
+    "contacts": "53 92 bf 92 21 43 3a 00 00 51 b7 00 02 2a 43 3a 00 00 1e 01 1e 3a 00 03 1e 04 1e 04 00 2b 51 c2 2a 51 53 b7 00 02 2a 43 3a 00 00 1e 01 1e 3a 00 07 1e 02 1e 05 00 2b 51 4c 51",
+    "goals": [
+      "p7 branch 1a7d skipped",
+      "p7 branch 2043 skipped",
+      "p7 branch 2043 taken",
+      "p7 branch 2213 skipped",
+      "p7 branch 2244 taken",
+      "p7 branch 22fd taken",
+      "p7 branch 2387 taken",
+      "p7 branch 239a skipped",
+      "p7 branch 239d skipped",
+      "p7 branch 23af skipped",
+      "p7 branch 2f40 skipped"
+    ]
+  }
+]

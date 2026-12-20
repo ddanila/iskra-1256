@@ -288,7 +288,11 @@ int main(int argc,char **argv) {
 #ifdef ISKRA_FORK
     if(checkpoint && delivered+1==checkpoint) {
       fprintf(stderr,"checkpoint %u %ld\n",retired,ftell(stdout));
-      if(branch_machine(&m,&keys,argv[3],true)==2 && getenv("ISKRA_ALT_COUNT"))
+      int child=branch_machine(&m,&keys,argv[3],true);
+      if(getenv("ISKRA_BATCH")) {
+        if(!child) return ferror(stdout);
+        if(fscanf(keys,"%u",&contacts)!=1 || contacts<=delivered) return 2;
+      } else if(child==2 && getenv("ISKRA_ALT_COUNT"))
         contacts=atoi(getenv("ISKRA_ALT_COUNT"));
     }
 #endif

@@ -10,7 +10,10 @@ static int branch_machine(iskra_machine *m, FILE **keys, const char *path, bool 
   iskra_state saved=iskra_machine_save(m);
   long offset=ftell(*keys);
   assert(offset>=0 && fflush(NULL)==0);
-  for(int n=1;n<=2;++n) {
+  const char *batch=change_key ? getenv("ISKRA_BATCH") : NULL;
+  int count=batch ? atoi(batch) : 2;
+  assert(count>0);
+  for(int n=1;n<=count;++n) {
     pid_t pid=fork();
     assert(pid>=0);
     if(!pid) {
@@ -19,8 +22,14 @@ static int branch_machine(iskra_machine *m, FILE **keys, const char *path, bool 
       assert(freopen(getenv("ISKRA_SCAN") ? "/dev/null" : file,"wb",stdout));
       snprintf(file,sizeof file,"branch%d.native",n);
       assert(freopen(file,"w",stderr));
-      *keys=fopen(change_key && n==2 ? "alternate.keys" : path,"r");
-      assert(*keys && !fseek(*keys,offset,SEEK_SET));
+      if(batch) {
+        snprintf(file,sizeof file,"branch%d.keys",n);
+        *keys=fopen(file,"r");
+        assert(*keys);
+      } else {
+        *keys=fopen(change_key && n==2 ? "alternate.keys" : path,"r");
+        assert(*keys && !fseek(*keys,offset,SEEK_SET));
+      }
       assert(iskra_machine_load(m,&saved));
       return n;
     }

@@ -393,3 +393,42 @@ For a custom pair, pass `prefix` (number of contacts already delivered),
 share that prefix and supply at least one further contact. Each
 continuation is checked against its own cold replay. Reusing the
 startup and entry work helps most when the remaining suffix is short.
+
+### Searching from a shared keyboard wait
+
+Run `make rtl-discovery-verify` on Linux with Verilator, Icarus,
+Yosys and the Z3 CLI. This checks RAM equivalence, compares forked
+continuations with cold executions and replays the tracked keyboard
+witnesses. It does not need a previous search.
+
+`make rtl-ram-proof` translates the П2 controller and both П1 storage
+implementations into SMT arrays. Start with corresponding latches,
+equal physical words and equal defined read answers. The proof checks
+one arbitrary transition at an arbitrary word, including preservation
+outside the write and the invariant that an answer implies a pending
+request. The argument applies independently to each installed board.
+Icarus exercises board selection, cancellation and unresolved pins.
+The proof concerns settled digital behavior. It makes no claim about
+floating buses or physical delays. Inspect the solver queries and
+fault witnesses in `build/ram-proof/`.
+
+Use `make rtl-explore` for iterative search. The first run builds
+the extended coverage baseline if absent. Regenerate it with
+`make rtl-extended-verify` after changing inputs or the model.
+For a smaller run, use
+`make rtl-explore EXPLORE_ARGS="--generations 2 --count 96 --limit 2"`.
+Use `make rtl-explore-extended` to include 8 KiB candidates.
+Run `python3 -m tools.rtl_explore --help` for budget and seed controls.
+
+The native core proposes inputs and minimizes them. Cold chip replays
+identify strict hardware stops and measure work up to each wait.
+A prefix tree groups compatible schedules for packed replay. The fork
+parent stays at the wait while each child opens its own suffix. Only
+matching results feed the next generation. A newly reached branch can
+create a new target even as earlier gaps close.
+
+`make rtl-explore-report` summarizes the last search. Keep the generated
+corpus, blocked inputs, timings and coverage under `build/rtl-explore/`.
+Preserve useful minimized contacts and their expected branch outcomes
+in `tests/rtl-witnesses.json`. Use `make rtl-checkpoint-benchmark`
+to compare complete batches with separate cold runs on the same host.

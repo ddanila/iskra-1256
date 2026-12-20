@@ -45,13 +45,20 @@ def prepare(folder, label, keys, p7=False):
     (folder / f"{label}.schedule").write_text(trainer_rtl.contact_schedule(keys, p7))
 
 
-def simulate(folder, label, keys, checkpoint, image, profile):
+def simulate(folder, label, keys, checkpoint, image, profile, *, batch=None):
     p7 = profile[0] == "p7"
     expanded = profile[1] == 8
     schedule = trainer_rtl.contact_schedule(keys, p7)
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
-    env["ISKRA_GUARD"] = "1"
+    engine = "fork"
+    if batch is None:
+        env["ISKRA_GUARD"] = "1"
+    else:
+        engine = "batch"
+        env["ISKRA_BINARY"] = "1"
+        if batch:
+            env["ISKRA_BATCH"] = str(batch)
     if p7:
         env["ISKRA_P7_SESSION"] = "1"
     if expanded:
@@ -94,7 +101,7 @@ def simulate(folder, label, keys, checkpoint, image, profile):
     with (folder / f"{label}.rtl").open("wb") as log:
         subprocess.run(
             [
-                PERF / ("fork8" if expanded else "fork") / "Vstartup_integrated",
+                PERF / (engine + ("8" if expanded else "")) / "Vstartup_integrated",
                 "+p7_session" if p7 else "+trainer",
                 f"+alt_count={len(alt) if alt is not None else -1}",
                 f"+trace={label}.trace",
@@ -104,7 +111,11 @@ def simulate(folder, label, keys, checkpoint, image, profile):
                 "+compact",
                 f"+checkpoint={checkpoint}",
                 f"+coverage={label}.obs",
-                "+expect_guard",
+                *(
+                    ["+expect_guard"]
+                    if batch is None
+                    else ["+binary", f"+batch={batch}"]
+                ),
             ],
             cwd=folder,
             env=env,

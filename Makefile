@@ -1116,3 +1116,32 @@ rtl-research-verify: decimal-physical-verify decimal-entier-verify rtl-checkpoin
 .PHONY: rtl-fast
 rtl-fast: $(NEXT_RTL) rtl-packed-verify build/keyboard-edges build/bosgi/masks.hex trainer functional workload-catalog
 	$(PYTHON) -m tools.rtl_windows fast
+
+BATCH_RTL = $(RESEARCH)/batch/Vstartup_integrated $(RESEARCH)/batch8/Vstartup_integrated
+$(BATCH_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
+	mkdir -p $(RESEARCH)
+	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring batch8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
+
+.PHONY: rtl-ram-proof rtl-checkpoint-batch rtl-checkpoint-benchmark rtl-explore rtl-explore-extended rtl-explore-verify rtl-explore-report rtl-discovery-verify
+rtl-ram-proof: rtl-packed-verify
+	$(PYTHON) -m tools.ram_proof
+
+BATCH_TOOLS = rtl-ram-proof $(RESEARCH)/edges $(BATCH_RTL) trainer functional workload-catalog build/bosgi/masks.hex
+rtl-checkpoint-batch: $(BATCH_TOOLS)
+	ulimit -c 0; $(PYTHON) -m tools.rtl_batch
+rtl-checkpoint-benchmark: rtl-checkpoint-batch
+	cat build/rtl-explore/benchmark.json
+
+# A clean build needs the long expansion, timing and discovery baseline once.
+build/rtl-search/combined/coverage.json:
+	$(MAKE) rtl-extended-verify
+
+EXPLORE_ARGS ?= --jobs $(TRAINER_JOBS)
+rtl-explore rtl-explore-extended: build/rtl-search/combined/coverage.json $(BATCH_TOOLS) $(EXPANSION_TOOLS)
+	ulimit -c 0; $(PYTHON) -m tools.rtl_explore run $(if $(findstring extended,$@),--extended --generations 10 --count 1024) $(EXPLORE_ARGS)
+rtl-explore-verify: $(BATCH_TOOLS) $(EXPANSION_TOOLS)
+	ulimit -c 0; $(PYTHON) -m tools.rtl_explore verify --jobs $(TRAINER_JOBS)
+rtl-explore-report:
+	$(PYTHON) -m tools.rtl_explore report
+rtl-discovery-verify: rtl-checkpoint-batch rtl-explore-verify
+	$(PYTHON) -m unittest discover -s tests -p test_rtl_explore.py

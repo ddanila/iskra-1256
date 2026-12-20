@@ -43,7 +43,7 @@ def points(image, rom, events):
     return found
 
 
-def fast(image, keys):
+def fast(image, keys, ram=4):
     trainer = image == "trainer"
     root = Path("build/trainer" if trainer else "build/functional")
     rom = root / ("rom.bin" if trainer else "p7.bin")
@@ -51,6 +51,7 @@ def fast(image, keys):
         path = Path(work) / "events"
         env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
         env["ISKRA_SEMANTIC"] = str(path)
+        env["ISKRA_RAM_KIB"] = str(ram)
         if trainer:
             env["ISKRA_TRAINER"] = "1"
         p = subprocess.run(

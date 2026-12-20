@@ -14,6 +14,8 @@ static Clock::time_point start;
 
 extern "C" int branch_start(int n) {
     std::fflush(nullptr);
+    // All batch children finished. The parent owns only the prefix.
+    if (!n) std::exit(0);
     model->prepareClone();
     pid_t pid = fork();
     model->atClone();

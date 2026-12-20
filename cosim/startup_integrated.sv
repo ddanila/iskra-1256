@@ -304,7 +304,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
     reg cleared=0,done=0;
 `ifdef ISKRA_FORK
     import "DPI-C" function int branch_start(input int n);
-    integer checkpoint=0,branch_id=0,limit1,limit2,alt_count;
+    integer batch=0,checkpoint=0,branch_id=0,limit1,limit2,alt_count;
     task clone_suffix(input integer id);
         integer pos;
         begin
@@ -314,9 +314,13 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                 branch_id=id;
                 fd=$fopen($sformatf("branch%0d.trace",id),"rb");
                 cov=$fopen($sformatf("branch%0d.obs",id),"w");
-                if(checkpoint && id==2) keyfile=$fopen("alternate.schedule","r");
+                if(batch>0) begin
+                    keyfile=$fopen($sformatf("branch%0d.schedule",id),"r");
+                    if(!keyfile || $fscanf(keyfile,"%d",contacts)!=1 || contacts<=delivered)
+                        $fatal(1,"batch schedule");
+                end else if(checkpoint && id==2) keyfile=$fopen("alternate.schedule","r");
                 else keyfile=$fopen(keypath,"r");
-                if(!fd || !cov || !keyfile || $fseek(keyfile,pos,0)!=0) $fatal(1,"branch files");
+                if(!fd || !cov || !keyfile || (!batch && $fseek(keyfile,pos,0)!=0)) $fatal(1,"branch files");
                 if(checkpoint && id==2 && alt_count>=0) contacts=alt_count;
                 if(!checkpoint) begin
                     dut.digit_trial=id;
@@ -371,8 +375,13 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
 `ifdef ISKRA_FORK
                 if(checkpoint && checkpoint==delivered+1 && !branch_id) begin
                     $display("checkpoint %0d %0d",retired,$ftell(cov));
-                    clone_suffix(1);
-                    if(!branch_id) clone_suffix(2);
+                    if(batch>0) begin
+                        for(integer n=1;n<=batch && !branch_id;n++) clone_suffix(n);
+                        if(!branch_id) void'(branch_start(0));
+                    end else begin
+                        clone_suffix(1);
+                        if(!branch_id) clone_suffix(2);
+                    end
                 end
 `endif
                 previous_poll='1; repeats=0;
@@ -402,6 +411,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if(!cov) $fatal(1,"coverage path");
         end
 `ifdef ISKRA_FORK
+        if(!$value$plusargs("batch=%d",batch)) batch=0;
         if(!$value$plusargs("limit1=%d",limit1)) limit1=250000;
         if(!$value$plusargs("limit2=%d",limit2)) limit2=250000;
         if(!$value$plusargs("alt_count=%d",alt_count)) alt_count=-1;
