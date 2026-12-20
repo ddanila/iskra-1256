@@ -202,7 +202,7 @@ def transfers(report):
                     for binding in call["bindings"]:
                         if "table" in binding:
                             candidates = candidates + [
-                                {**a, "boundsAddress": binding["table"]}
+                                {**a, "boundsAddress": binding["table"], "caller": a}
                                 for a in arrays
                                 if a["tag"] == binding["address"]
                             ]
@@ -212,6 +212,7 @@ def transfers(report):
                 checks = []
                 continue
             current, check = found
+            current = current.get("caller", current)
             if check["dimension"] == 1:
                 checks = []
                 array = current
@@ -270,7 +271,7 @@ def transfers(report):
                     pending.append((access, width))
                 continue
             if any(
-                other["tag"] != array["tag"]
+                other is not array
                 and addr < other["base"] + other["storageBytes"]
                 and addr + width > other["boundsAddress"]
                 for other in arrays

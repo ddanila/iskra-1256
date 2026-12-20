@@ -2125,6 +2125,9 @@ copy_long_operand:
 unwind_control_flags:
     CALL restore_control_flags ; 39FB ПВ
     CALL read_second_group_prefix ; 39FD ПВ
+; In a-expressions-variables the * reduction has C in $0F…08 and D
+; in $07…00. The next + restores B to the second group. Use A5 and
+; the cursor to distinguish these reads from a dimension calculation.
     RET                       ; 39FF ВВ
 
 ; Focus · Stack pointer · Trace the copied byte into the expression-state tests.
@@ -2137,6 +2140,8 @@ restore_stacked_mode:
     ST [expression_mode]      ; 3A02 ↑Я
     ADDI $6A                  ; 3A04 +С
     CALL pop_pair             ; 3A06 ПВ
+; The caller saved one byte past the delimiter. After retreat the
+; main cursor reads the delimiter again. See a-computation-nested.
     CALL retreat_pointer_two  ; 3A08 ПВ
     CALL pop_stack_byte       ; 3A0A ПВ
     ST restored_selector      ; 3A0C ↑А

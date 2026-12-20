@@ -129,6 +129,8 @@ initialize_format_scan:
 ; The old link at $00E4 is $00B8. Only after DISPLAY does the caller
 ; replace it with $0125, where it has stored a cleared argument.
 ; Entry · Selector nine at $39B7 supplies ACC zero. Pop the actual address into seven and the formal into five, advancing pointer zero by four. Skip the formal tag and control, then write the actual high byte first through five. $282D restores five to the first byte written. Page and ACC return to zero. A0–A2, A7 and B0 are scratch. Rejoin precedence dispatch at $3C02.
+; In a-calls-two, X then Y reach $3B9A. This routine binds Y first,
+; popping its actual address and then the formal tag before X.
 bind_formal_address:
     ADDI pointer_7_high       ; 3C96 +С
     CALL pop_pair             ; 3C98 ПВ

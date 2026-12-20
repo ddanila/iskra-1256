@@ -37,6 +37,13 @@ def cases():
             TRAINER[name]["source"],
             total,
         )
+    yield (
+        "calls",
+        "f",
+        "subroutine",
+        fortran("A=2.\nCALL P(A)") + "$\nSUBROUTINE P(X)\nX=X+1.\nRETURN\nEND$",
+        3,
+    )
     for name, expr, total in [
         ("add", "2+3", 5),
         ("priority", "2+3*4", 14),
@@ -253,6 +260,122 @@ def check_expression(key, r):
         lab.require(ops[0]["entry"]["digits"] == 12, key, "D-RUN")
 
 
+def check_combined(key, r):
+    name = key.split("-", 2)[2]
+    calls = r["calls"]
+    expected = {
+        "nested": ["4", "16"],
+        "order": ["9", "3"],
+        "loop": ["1", "4", "9"],
+        "take": ["9"],
+        "square": ["9"],
+        "bridge": ["3"],
+        "modify": ["3"],
+        "argument": ["25"],
+    }
+    lab.require(
+        [c.get("value") for c in calls] == expected.get(name, []),
+        key,
+        "returned values",
+    )
+    lab.require(
+        all(c["completeBindings"] and "consumer" in c for c in calls),
+        key,
+        "return consumption",
+    )
+    if name == "nested":
+        lab.require(
+            calls[0]["consumer"]["frame"] == calls[1]["id"]
+            and calls[1]["bindings"][0]["value"] == "4",
+            key,
+            "nested argument",
+        )
+    if name == "loop":
+        lab.require(
+            [c["bindings"][0]["value"] for c in calls] == ["1", "2", "3"],
+            key,
+            "loop arguments",
+        )
+        lab.require(
+            [u["value"] for u in r["updates"] if u["name"] == "A"]
+            == ["0", "1", "5", "14"],
+            key,
+            "partial sums",
+        )
+    if name == "modify":
+        events = r["arrayEvents"]
+        lab.require(
+            [e.get("frame") for e in events] == [None, 1, 1, 1, None]
+            and len({e["address"] for e in events}) == 1
+            and [e["value"] for e in events] == ["1", "1", "3", "3", "3"],
+            key,
+            "array sharing",
+        )
+    if name in ("skip", "take"):
+        lab.require(
+            len(r["callSites"]) == 1
+            and r["decisions"][0]["outcome"] == ("true" if name == "take" else "false"),
+            key,
+            "conditional call",
+        )
+    if name.startswith("precision"):
+        digits = 12 if name.endswith("-wide") else 6
+        lab.require(
+            [o["value"] for o in r["operations"]]
+            == ["0." + "3" * digits, "0." + "9" * digits],
+            key,
+            "precision divergence",
+        )
+    if name == "subscript":
+        lab.require(
+            [o["consumer"]["kind"] for o in r["operations"]] == ["store", "index"],
+            key,
+            "array consumers",
+        )
+    if name == "argument":
+        lab.require(
+            r["operations"][0]["consumer"]["kind"] == "argument",
+            key,
+            "argument consumer",
+        )
+    if name == "indexed":
+        lab.require(
+            r["operations"][0]["operands"] == ["4", "3"], key, "indexed product"
+        )
+
+
+def layout(group):
+    """Check static decoding without playback or the relocated keyboard copy."""
+    from .trainer_program_inspect import inspect_block
+
+    for category, lang, name, source, _ in cases():
+        if category != group:
+            continue
+        item, block = lab.record(lang, group + "-" + name, source)
+        key = item["id"]
+        (lab.OUT / (key + ".block")).write_bytes(block)
+        report = inspect_block(block)
+        blank = bytearray(block)
+        for i, addr in enumerate(lab.tape.ADDRESSES):
+            if addr >= 0x4A8:
+                blank[i] = 0
+        blank[-1] = lab.checksum(blank)
+        stripped = inspect_block(blank)
+        for field in ("units", "procedures", "callSites", "expressions"):
+            lab.require(stripped[field] == report[field], key, field)
+        if group == "calls":
+            lab.require(
+                report["procedures"] and report["callSites"], key, "static call"
+            )
+        else:
+            lab.require(
+                any("op" in e["tree"] for e in report["expressions"]),
+                key,
+                "static expression",
+            )
+        lab.save(key + "-layout.json", report)
+
+
 def generate(group, verify, jobs):
     groups = (
         ["calls", "expressions", "computation"] if group == "computation" else [group]
@@ -267,6 +390,10 @@ def generate(group, verify, jobs):
             check_calls(key, report)
         if "-expressions-" in key:
             check_expression(key, report)
+        if "-computation-" in key:
+            check_combined(key, report)
+        for op in report["operations"]:
+            lab.require("consumer" in op or "error" in op, key, op["text"])
         runs[key] = report["execution"]
         lab.save(key + ".json", {**info, **report})
     lab.save(group + "-execution.json", runs)
@@ -278,7 +405,12 @@ def generate(group, verify, jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", choices=["calls", "expressions", "computation"])
-    parser.add_argument("--verify", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", action="store_true")
+    mode.add_argument("--layout", action="store_true")
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
-    generate(args.group, args.verify, args.jobs)
+    if args.layout:
+        layout(args.group)
+    else:
+        generate(args.group, args.verify, args.jobs)

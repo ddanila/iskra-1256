@@ -94,3 +94,44 @@ class Computation(unittest.TestCase):
         _, r = self.playback(algol("A:=IF 2=3 THEN 4 ELSE 5"))
         self.assertEqual(r["decisions"][0]["outcome"], "false")
         self.assertIs(r["operations"][0]["value"], False)
+
+    def test_bad_heading_and_masked_link(self):
+        block, r = self.playback(
+            algol("A:=H(4)", "REAL A;REAL PROCEDURE H(T);VALUE T;REAL T;H:=T*2;")
+        )
+        (p,) = r["procedures"]
+        damaged = bytearray(block)
+        damaged[lab.tape.ADDRESSES.index(p["tag"] + 4)] = 0
+        damaged[-1] = lab.checksum(damaged)
+        self.assertEqual(inspect_block(damaged)["procedures"], [])
+        r["calls"][0]["bindings"][0]["linkWrites"][1]["mask"] = "0f"
+        (call,) = inspect_block(block, {"x": r["execution"]})["calls"]
+        self.assertFalse(call["completeBindings"])
+        self.assertEqual(call["bindings"], [])
+
+    def test_computed_argument(self):
+        _, r = self.playback(
+            algol("A:=H(7-2)+4", "REAL A;REAL PROCEDURE H(T);VALUE T;REAL T;H:=T*2;")
+        )
+        arg, body, addition = r["operations"]
+        (call,) = r["calls"]
+        self.assertEqual(call["bindings"][0]["value"], "5")
+        self.assertEqual(arg["consumer"]["frame"], call["id"])
+        self.assertEqual(body["consumer"]["kind"], "return")
+        self.assertEqual(call["consumer"]["step"], addition["step"])
+        self.assertEqual(addition["consumer"]["step"], r["updates"][-1]["step"])
+
+    def test_array_alias(self):
+        src = (
+            fortran("DIMENSION X(3)\nX(2)=4.\nA=P(X)\nA=X(2)")
+            + "$\nFUNCTION P(T)\nDIMENSION T(3)\nT(2)=T(2)+3.\nP=T(2)\nRETURN\nEND$"
+        )
+        _, r = self.playback(src)
+        self.assertEqual(
+            [e.get("frame") for e in r["arrayEvents"]], [None, 1, 1, 1, None]
+        )
+        self.assertEqual(
+            [e["value"] for e in r["arrayEvents"]], ["4", "4", "7", "7", "7"]
+        )
+        self.assertEqual(r["arrayEvents"][2]["formal"], "T")
+        self.assertEqual(r["arrayEvents"][2]["address"], r["arrays"][0]["base"] + 4)

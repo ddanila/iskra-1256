@@ -22,6 +22,12 @@ TEXT = BASE + 0x400
 SOURCE = {
     0xE0: "PROGRAM",
     0xE1: "BEGIN",
+    0xF0: "VALUE",
+    0xF7: "PROCEDURE",
+    0xF8: "SUBROUTINE",
+    0xF9: "FUNCTION",
+    0xFC: "CALL",
+    0xEB: "RETURN",
     0xF3: "ARRAY",
     0xFA: "DIMENSION",
     0xF6: "BOOLEAN",
@@ -364,6 +370,7 @@ def inspect_block(block, executions=None):
         report["operations"] = list(expressions.observed(report, ram))
         report["loads"] = list(expressions.loads(report, width))
         calls.attribute(report)
+        expressions.connect(report, width)
     region(end, TEXT, "workspace")
     stop = ram.find(b"\xd4$$", TEXT)
     if stop >= 0 and ram[TEXT] == (0xE1 if lang == "ALGOL" else 0xE0):

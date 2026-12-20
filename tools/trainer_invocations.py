@@ -5,7 +5,7 @@ import re
 from .trainer_control import number
 
 HEADING = re.compile(
-    rb"([\xf7\xf9]) +([A-Z][A-Z0-9]*)([\x84\x85])(.)(..)\x8a(..)", re.DOTALL
+    rb"([\xf7\xf8\xf9]) +([A-Z][A-Z0-9]*)([\x84\x85])(.)(..)\x8a(..)", re.DOTALL
 )
 FORMAL = re.compile(rb"([A-Z][A-Z0-9]*)([\x82\x83])(.)(..)", re.DOTALL)
 
@@ -40,6 +40,9 @@ def headings(data):
                     {
                         "name": f[1].decode(),
                         "tag": f.start(2),
+                        "type": {0: "INTEGER", 16: "REAL", 32: "BOOLEAN"}.get(
+                            f[3][0] & 48
+                        ),
                         "array": f[2] == b"\x83",
                         "link": word(f[4]),
                         "control": f[3][0],
@@ -49,8 +52,8 @@ def headings(data):
                 pos = f.end() + 1
         if len(params) != control & 15:
             continue
-        entry = data.find(b"\x80\x80" if m[1] == b"\xf9" else b"\x80\0", pos, limit)
-        if m[1] == b"\xf9" and data[limit : limit + 2] == b"\x80\x80":
+        entry = data.find(b"\x80\x80" if m[1] != b"\xf7" else b"\x80\0", pos, limit)
+        if m[1] != b"\xf7" and data[limit : limit + 2] == b"\x80\x80":
             entry = limit
             limit = len(data) - 1
         if entry < 0 and not external:
@@ -60,7 +63,11 @@ def headings(data):
             "tag": tag,
             "start": m.start(),
             "language": "ALGOL" if m[1] == b"\xf7" else "FORTRAN",
-            "kind": "function" if m[3] == b"\x84" else "procedure",
+            "kind": "function"
+            if m[3] == b"\x84"
+            else "subroutine"
+            if m[1] == b"\xf8"
+            else "procedure",
             "parameters": params,
             "control": control,
             "link": word(m[5]),
@@ -399,7 +406,33 @@ def attach(report, width):
                 None,
             )
             if binding["storage"] == "private":
-                binding["effective"] = binding["address"]
+                if binding["mode"] == "name":
+                    # An expression passed by name receives a synthetic $82 tag.
+                    tag = binding["address"]
+                    descriptor = [
+                        w
+                        for w in run["writes"]
+                        if binding["selection"]["step"] < w["step"] < c["step"]
+                        and tag <= w["ram"] < tag + 4
+                    ]
+                    if (
+                        len(descriptor) == 4
+                        and descriptor[0]["byte"] == 0x82
+                        and all(
+                            e["ram"] == tag + i
+                            and e["mask"] == "ff"
+                            and e["stack"][1] == pc
+                            for i, (e, pc) in enumerate(
+                                zip(descriptor, ("3bab", "3baf", "3bb3", "3bb3"))
+                            )
+                        )
+                    ):
+                        binding["temporary"] = descriptor
+                        binding["effective"] = word(
+                            bytes(e["byte"] for e in descriptor[2:])
+                        )
+                else:
+                    binding["effective"] = binding["address"]
             elif target:
                 binding["actual"] = target["name"]
                 binding["effective"] = (
@@ -434,7 +467,7 @@ def attach(report, width):
                 store = c["resultStores"][-1]
                 reload = [
                     r
-                    for r in run["numericReads"]
+                    for r in run.get("numericReads", [])
                     if store["step"] < r["step"] < result["step"]
                     and r["stack"][1] == "3a23"
                 ]
@@ -445,6 +478,7 @@ def attach(report, width):
                         for i, r in enumerate(reload)
                     )
                     and bytes(r["byte"] for r in reload).hex() == store["hex"]
+                    and result["x"] is not None
                     and result["x"] == store["value"]
                 ):
                     c["resultReads"] = reload
@@ -467,9 +501,19 @@ def attribute(report):
                 e["frame"] = frame
                 call = report["calls"][frame - 1]
                 if "address" in e:
-                    for b in call["bindings"]:
-                        if b.get("effective") == e["address"]:
-                            e["formal"] = b["name"]
+                    bindings = [
+                        b
+                        for b in call["bindings"]
+                        if (
+                            b["array"]
+                            and group == "arrayEvents"
+                            and b["address"] == e["tag"]
+                            and b.get("table") == e["checks"][0]["reads"][0]["ram"]
+                        )
+                        or (not b["array"] and b.get("effective") == e["address"])
+                    ]
+                    if len(bindings) == 1:
+                        e["formal"] = bindings[0]["name"]
                 if (
                     group == "updates"
                     and e["tag"]
@@ -489,9 +533,19 @@ def attribute(report):
 
 
 def describe(report):
+    if report.get("procedures"):
+        for u in report["units"]:
+            yield f"{u['start']:04X}–{u['end'] - 1:04X}  {u['language']} {u['kind']} unit"
     for p in report.get("procedures", []):
         args = ", ".join(f"{a['name']} by {a['mode']}" for a in p["parameters"])
         yield f"{p['tag']:04X}  {p['language']} {p['kind']} {p['name']}({args})"
+    for site in report.get("callSites", []):
+        note = ""
+        if "calls" in report and not any(
+            c["site"] == site["ram"] for c in report["calls"]
+        ):
+            note = "  no observed entry"
+        yield f"{site['ram']:04X}  call site {site['name']} → {site['tag']:04X}{note}"
     for c in report.get("calls", []):
         yield f"Call #{c['id']}  {c['name']} at {c['site']:04X}  parent {c['parent'] or 'main'}  step {c['step']}"
         if not c["completeBindings"]:
@@ -501,6 +555,7 @@ def describe(report):
             yield (
                 f"  {b['name']} by {b['mode']}  {b.get('actual', b['storage'])}  RAM "
                 + (f"{addr:04X}" if addr is not None else "?")
+                + (f"  value {b['value']}" if "value" in b else "")
             )
         if "exit" in c:
             value = f"  result {c['value']}" if "value" in c else ""

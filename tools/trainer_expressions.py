@@ -317,12 +317,13 @@ def observed(report, data):
                         if e["ram"] == addr
                         and e["step"] < entry["step"]
                         and e["byte"] == data[addr]
+                        and e["mask"] == "ff"
                     ),
                     None,
                 )
                 if read and read["step"] not in used:
                     candidates.append((expr, node, read))
-        if not candidates:
+        if len(candidates) != 1:
             continue
         # The input cursor can have read the following operator already.
         # Only a complete operand span can have been reduced.
@@ -353,3 +354,155 @@ def operation_text(e):
         for r in e["rounding"]
     )
     return f"{text} → {result}  PC {e['entry']['pc']}  {e['entry']['digits']} digits{rounding}"
+
+
+def inputs(report, width):
+    """The workspace at 3B9A can still contain the preceding operand for P(I)."""
+    run = report["execution"]
+    for c in report["calls"]:
+        for b in c["bindings"]:
+            if b["storage"] != "private" or b["array"]:
+                continue
+            base = b.get("effective")
+            if base is None:
+                continue
+            writes = [
+                w
+                for w in run["writes"]
+                if b["selection"]["step"] < w["step"] < b["linkWrites"][0]["step"]
+                and base <= w["ram"] < base + width
+            ]
+            if len(writes) != width:
+                continue
+            if all(
+                w["mask"] == "ff"
+                and w["ram"] == base + i
+                and (
+                    w["stack"] == ["3ed4", "330b", "3fba"]
+                    if i < width - 1
+                    else w["stack"] == ["2256", "3edd", "330b"]
+                )
+                for i, w in enumerate(writes)
+            ):
+                b["copy"] = writes
+                b["value"] = number(bytes(w["byte"] for w in writes))
+
+
+def parent_of(root, node):
+    for parent in nodes(root):
+        if parent.get("group"):
+            continue
+        for index, child in enumerate(parent.get("children", [])):
+            while child.get("group"):
+                child = child["children"][0]
+            if child is node:
+                return parent, index
+    return None, None
+
+
+def consumer(report, expr, node, step, value, frame):
+    """Check the next use in this tree and activation against the observed value."""
+    if value is None:
+        return
+    parent, index = parent_of(expr["tree"], node)
+    if parent and "op" in parent:
+        for op in report["operations"]:
+            if (
+                op["step"] > step
+                and op["operator"] == parent["operator"]
+                and op.get("frame") == frame
+            ):
+                if op["operands"][index] == value:
+                    return {"kind": "operation", "step": op["step"], "operand": index}
+                return
+    elif parent and "call" in parent:
+        for c in report["calls"]:
+            if (
+                c["step"] > step
+                and c["site"] == parent["call"]
+                and c["parent"] == frame
+            ):
+                if (
+                    index < len(c["bindings"])
+                    and c["bindings"][index].get("value") == value
+                ):
+                    return {
+                        "kind": "argument",
+                        "step": c["step"],
+                        "frame": c["id"],
+                        "parameter": index,
+                    }
+                return
+    elif expr["role"] == "index" or parent and parent.get("indexed"):
+        for access in report.get("arrayEvents", []):
+            for check in access["checks"]:
+                if check["operand"]["step"] > step:
+                    if check["index"] == value:
+                        return {
+                            "kind": "index",
+                            "step": access["step"],
+                            "dimension": check["dimension"],
+                        }
+                    return
+    elif expr["role"] == "condition":
+        for decision in report["decisions"]:
+            if (
+                decision["ram"] == expr["ram"]
+                and decision["step"] <= step < decision["reads"][-1]["step"]
+                and decision["outcome"] == str(value).lower()
+            ):
+                return {
+                    "kind": "branch",
+                    "step": decision["reads"][-1]["step"],
+                    "destination": decision["destination"],
+                }
+    else:
+        target = expr["target"]
+        if frame:
+            call = report["calls"][frame - 1]
+            if target == call["name"] and call.get("value") == value:
+                for store in call["resultStores"]:
+                    if store["step"] > step and store["value"] == value:
+                        return {"kind": "return", "step": store["step"], "frame": frame}
+        stores = report["updates"] + [
+            e for e in report.get("arrayEvents", []) if e["kind"] == "array-write"
+        ]
+        for store in sorted(stores, key=lambda e: e["step"]):
+            if store["step"] > step and store.get("frame") == frame:
+                if (
+                    target.split("[")[0] in (store["name"], store.get("formal"))
+                    and store["value"] == value
+                ):
+                    return {
+                        "kind": "store",
+                        "step": store["step"],
+                        "address": store["address"],
+                    }
+                return
+
+
+def connect(report, width):
+    inputs(report, width)
+    for expr in report["expressions"]:
+        for node in nodes(expr["tree"]):
+            if "op" in node:
+                for op in report["operations"]:
+                    if op["operator"] == node["operator"]:
+                        dest = consumer(
+                            report,
+                            expr,
+                            node,
+                            op["step"],
+                            op.get("value"),
+                            op.get("frame"),
+                        )
+                        if dest:
+                            op["consumer"] = dest
+            if "call" in node:
+                for c in report["calls"]:
+                    if c["site"] == node["call"] and "value" in c:
+                        dest = consumer(
+                            report, expr, node, c["exit"], c["value"], c["parent"]
+                        )
+                        if dest:
+                            c["consumer"] = dest
