@@ -13,6 +13,18 @@ for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
 const { p12Blocks, p12Ends } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
 const recorded = new Map();
 const wasm = await WebAssembly.compile(readFileSync("build/browser/iskra.wasm"));
+const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
+function visibleLines(cpu) {
+  const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
+  return Array.from({length: cpu.height()}, (_, y) =>
+    Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
+  ).filter(Boolean);
+}
+function fieldLines(output) {
+  // The transcript uses ASCII for the currency sign and Cyrillic hard sign.
+  return output.flatMap(line => line.split("\n"))
+    .map(line => line.replaceAll("$", "¤").replaceAll("_", "Ъ").trim()).filter(Boolean);
+}
 for (const [image, sessions] of Object.entries(runs)) {
   // A regenerated search can put the loads before their source recordings.
   const saves = (run) => Object.hasOwn(p12Blocks, run.id);
@@ -48,7 +60,13 @@ for (const [image, sessions] of Object.entries(runs)) {
     cpu.trainer_mode(Number(image === "trainer"));
     cpu.adc_demo(Number(!!run.adc));
     assert.equal(cpu.configure(run.ramKiB), 0);
-    for (const key of ["", ...run.contacts]) {
+    const example = image === "trainer" && readings[run.id];
+    for (const [index, key] of ["", ...run.contacts].entries()) {
+      if (example?.outputBeforeDisplay && index === run.contacts.length) {
+        assert.equal(key, "53", run.id);
+        const field = fieldLines(example.outputBeforeDisplay);
+        assert.deepEqual(visibleLines(cpu).slice(-field.length), field, run.id);
+      }
       if (key === "reset") {
         assert.equal(image, "trainer");
         assert.equal(cpu.advance(-2, 0), 0, run.id);
@@ -72,7 +90,6 @@ for (const [image, sessions] of Object.entries(runs)) {
       "integer-limit": ["!0104 ERROR"],
       "floor-limit": ["!0130 ERROR"],
     };
-    const example = image === "trainer" && readings[run.id];
     const printer = image === "p7" && printing[run.id];
     if (run.p12) {
       const saved = p12Blocks[run.id];
@@ -101,20 +118,14 @@ for (const [image, sessions] of Object.entries(runs)) {
     const quoted = run.id.startsWith("p7-quote-");
     const emptyName = run.id.startsWith("token-tail-");
     if (printer || example || run.p12 || quoted || emptyName || conversions[run.id] || run.id.startsWith("entier-") || run.id.startsWith("word-") || run.emptyTape || run.disconnected) {
-      const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
-      const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
-      const lines = Array.from({length: cpu.height()}, (_, y) =>
-        Array.from(cells.subarray(y*64, y*64 + cpu.width()), b => screenGlyphs[b]).join("").trim()
-      ).filter(Boolean);
+      const lines = visibleLines(cpu);
       if (printer) {
         const expected = printer.display.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
         assert.deepEqual(lines, expected, run.id);
       } else if (example) {
-        // The native transcript uses ASCII for $24 and $5F. The CRT
-        // renders the currency sign and the Cyrillic hard sign there.
-        const expected = example.output.flatMap(line => line.split("\n"))
-          .map(line => line.replaceAll("$", "¤").replaceAll("_", "Ъ").trim()).filter(Boolean);
-        assert.deepEqual(lines.slice(-expected.length), expected, run.id);
+        const expected = fieldLines(example.output);
+        // After the second DISPLAY, require the entire old field to be gone.
+        assert.deepEqual(example.outputBeforeDisplay ? lines : lines.slice(-expected.length), expected, run.id);
       } else if (run.p12) {
         const { badFrame, badChecksum, lossAt } = run.p12;
         const ending = badChecksum ? ["!0145 ERROR", "A=12.0000", "!0017 STOP"] :
@@ -170,7 +181,6 @@ for (const [image, sessions] of Object.entries(runs)) {
     const skipped = run.id === "jump-skipped" || run.id === "jump-short";
     if (skipped || run.id === "trap-1" || run.id === "jump-taken") {
       const cells = Buffer.from(cpu.memory.buffer, cpu.cells(), 1024);
-      const { screenGlyphs } = JSON.parse(readFileSync("build/browser/machine.json"));
       const screen = Array.from(cells, b => screenGlyphs[b]).join("");
       assert.ok(screen.includes("BЫПOЛHEH"), run.id);
       assert.equal(screen.includes("HE BЫПOЛHEH"), skipped, run.id);

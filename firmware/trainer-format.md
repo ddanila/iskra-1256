@@ -12,10 +12,10 @@ END
 ```
 
 The trainer prints `  0.2E+01        2`. Open
-[the second test at $13A2](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13A2&recording=editfield-twice#machine-code)
-and use **Retest the real flag**. Compare
-[the parenthesized repeat](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=344B&recording=editfield-repeat#machine-code)
-with `2(E9.1)`. Both fields now say `0.2E+01`.
+[the second test at $13A2](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13A2&recording=editfield-twice&step=114555#machine-code)
+and compare [the same test with parentheses](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13A2&recording=editfield-repeat&step=123625#machine-code).
+With `2(E9.1)`, both fields now say `0.2E+01`. Use **Repeat the
+parenthesized group** to see where the second pass starts.
 
 These are trials of what the ROM accepts. For a contemporary comparison,
 the IBM Series/1 FORTRAN IV manual describes
@@ -184,8 +184,10 @@ that is 447 cells. The cursor ends on row 14 at column 63.
 At [width 192](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0CE3&recording=span-w192#machine-code)
 cell 448 advances to row 15. With printer echo off, $0CE3 clears
 console_mode. The formatter finishes, then $0F16 repeats the poll.
-[Another DISPLAY](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=15FD&recording=span-w192-resume#machine-code)
-continues to STOP. In **span-192** the width is 219. The same row test
+[Another DISPLAY](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0C38&recording=span-w192-resume&step=164873#machine-code)
+tests row 15 and printer echo again. This time $10F1 sends $03 to
+the screen through $0C38. The field disappears before STOP is printed.
+In **span-192** the width is 219. The same row test
 fires while there are still digits to send.
 
 ## Reproduce the comparisons

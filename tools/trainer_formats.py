@@ -394,6 +394,20 @@ def show_screen_wait(name, rows, mark, stop, start):
             "The new keyboard request can now resume the execution cursor.",
             dest=0x0F25,
         )
+        stop(
+            0x10F1,
+            "Check the last row again",
+            "Row 15 and printer echo off select control $03. This time the keyboard handler clears the screen.",
+            acc=3,
+        )
+        clear = stop(
+            0x0C38,
+            "Erase the field",
+            "Device five receives $03 before STOP. Compare the output before and after the second DISPLAY.",
+            acc=9,
+        )
+        if clear[2] != 5 or clear[7] != 5 or clear[9] != 3:
+            raise ValueError(f"{name} missing CRT clear before STOP")
     stop(
         0x15FD,
         "Continue execution",

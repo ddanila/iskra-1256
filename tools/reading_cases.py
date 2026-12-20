@@ -151,6 +151,13 @@ def validate(run, output, path):
         transcript = "<03>".join(map(display, output.split(b"\x03")))
         if not transcript.endswith(expected):
             raise ValueError(f"{name} cursor sequence changed")
+    elif name in TRAINER and "outputBeforeDisplay" in TRAINER[name]:
+        # A second DISPLAY sends a clear between the field and the STOP report.
+        before, clear, after = output.rpartition(b"\x03")
+        field = "\r\n" + "\r\n".join(TRAINER[name]["outputBeforeDisplay"])
+        report = "\r\n" + "\r\n".join(TRAINER[name]["output"]) + "\r\n"
+        if not clear or not display(before).endswith(field) or display(after) != report:
+            raise ValueError(f"{name} screen change at DISPLAY changed")
     elif name in TRAINER:
         expected = "\r\n" + "\r\n".join(TRAINER[name]["output"])
         text = display(output).rstrip()
