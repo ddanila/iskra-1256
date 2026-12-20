@@ -335,3 +335,32 @@ interval. The first difference and recent history go to a session-specific
   The trainer uses its repeated idle poll. Both engines use the same
   keyboard and CRT components. No new ROM bytes or CPU fallback are
   needed for these sessions.
+
+### Profiling and branching a replay
+
+`make rtl-performance-verify` compares text and binary trainer addition,
+profiles the C trace producer and RTL replay with and without coverage,
+and checks a Linux process checkpoint. `make rtl-benchmark` also times
+Жизнь and Питон on the expanded machine. Inspect `quick.json` and
+`benchmark.json` under `build/rtl-performance/`. Compare CPU time as
+well as wall time when other simulations share the host. Timings are
+measurements. The reference build uses the original compiler defaults.
+The addition profile also measures optimized text replay. Pass criteria include identical waits, output, step count
+and RTL coverage sets.
+
+Resolved compact Verilator runs use the ISK1 stream. Its big-endian
+records carry the same event, memory and I/O fields as the text stream.
+At each wait it transports every resolved RAM word. Four-state runs,
+guard stops and full traces retain text. The standalone checks also
+reject a bad header, a truncated event and a changed step number.
+
+The checkpoint is a live, single-threaded Verilator process paired
+with a native circuit snapshot. Each child reopens its own input and
+output files. `make rtl-checkpoint-verify` changes the last contact and
+checks both continuations against cold runs, including the coverage
+suffix. A checkpoint lasts only for the parent process. Restart after
+any change to the image, power pattern, profile or contact prefix.
+
+`make rtl-research-verify` combines the extended suite with the short
+performance check, [pin audit and invalid-digit trials](flags.md#following-the-terminal-count).
+It needs Linux, Verilator with process cloning, Icarus and Yosys.

@@ -7,6 +7,7 @@ module decimal_check;
     wire [7:0] result;
     wire [15:0] strobe=0;
     wire service,carry225;
+    reg [1:0] trial=0;
     decimal_transfer dut(.*);
     task pulse;
         begin #1; commit=1; #1; commit=0; #1; end
@@ -48,6 +49,11 @@ module decimal_check;
         if(!invalid) $fatal(1,"bad digit");
         pulse(); response=8'hx0; #1;
         if(!invalid) $fatal(1,"unknown digit");
+        for(integer mode=1;mode<=2;mode++) begin
+            trial=mode; #1;
+            if(invalid!==1) $fatal(1,"trial accepted unknown");
+        end
+        trial=0;
         pending=0; answered=0; #1;
         digits(14,0,8'h99,0,0,1,1,0);
         digits(15,1,8'h11,8'h22,8'h34,0,0,1);

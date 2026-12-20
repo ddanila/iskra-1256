@@ -174,5 +174,60 @@ guard stops and firmware results. Each instruction takes
 keeps its separate service schedule. Each RTL pass absorbs the two digit
 commits into the clock sequence, adding 34 steps relative to C. The
 comparator accounts for that difference at each transfer and retirement.
-The SAT checks bound the handshake to 20 steps with zero data and
-separately check period feedback through the longest transfer.
+The SAT checks bound the handshake with zero data, arbitrary stalls and
+symbolic controls. They check address order, flag values, store data
+and terminal carry. A separate reachability check requires a final
+second store within the bound. Period feedback is checked independently
+through the longest transfer.
+
+### Following the terminal count
+
+The [pin table](decimal-pins.csv) follows П2 revision 1 through sheet 1
+of 5.282.351. The three inverted D22 outputs feed D27.3. D20.4 inverts
+its result, so low levels on all three raw outputs assert П2 223.
+X4:23 leads to П5 X10:25. The label there refers to bits 5–7 of СчАО.
+П5 225 qualifies the IV.t2 clear of 234, which returns to П3 on X6:34.
+**П3 225 is a separate wire** from П4 X8:27 to the W1 clear input.
+Likewise, the W clock at П3 232 comes from П4 X8:34.
+
+The [independent projection](../cosim/decimal_projection.sv) preloads
+the complement of the source offset and decrements it after IV. This
+choice reproduces the loop length. A direct preload would assert the
+detector on the first pass at offset zero instead of seven. Probe the
+three D22 pins and X10:25 at those two offsets to settle the mapping.
+П4 D32.4 also needs a simultaneous reading of pin 9, II.t2 and П3 109
+to establish when the correction rails are forced.
+
+Run `make decimal-timing-proof` to check the transcription's sheet
+references, the NAND feedback equations, the bounded transaction order
+and the phase comparison. The hashes in `build/trainer-rtl/decimal-nets.json`
+identify the scans used for the manual reading. `make decimal-timing-wave`
+writes `build/trainer-rtl/decimal.vcd`. Compare the raw detector, sampled
+carry, 234 and W commits across a stalled store. The free clock stops
+during service in this model. The drawings leave the physical delay open.
+
+### Separating invalid-digit hypotheses
+
+`make decimal-invalid-verify` searches with the native functional core,
+then checks the same pre-capture PC, instruction count, control and
+operand bytes against the circuit replay. The ordinary guard still
+stops before the first store. Only the fork harness continues. One
+child corrects each digit independently. The other propagates a second
+wrap from correcting the low digit into the upper half of the byte.
+Both keep the digit carry and the group-16 subtraction flag rule.
+
+The shortened keyboard sequence in `build/decimal-invalid/search.json`
+reaches $03EA with $20 minus $0C in the last pair. Functional division
+by ten gives $08. The digit-local trial writes $1E and reaches
+`!0017 STOP`. Byte correction writes $0E and reaches `!0104 ERROR`.
+These different displays make the contact sequence useful for a hardware
+test. Neither experimental result establishes what the original unit did.
+
+Inspect `trials.json` in the same directory for the first differing
+event, writes, flags, CRT bytes and stop reason. A budget stop means
+250,000 further retirements without reaching a keyboard wait. It does
+not prove a loop. `bytes.tsv` covers both operations and both incoming
+carry levels. It joins each pair with the actual fast C result for
+both source groups. Where the two trials disagree, the functional
+result matches neither when comparing byte and flags together.
+Keep these exploratory suffixes out of firmware coverage.

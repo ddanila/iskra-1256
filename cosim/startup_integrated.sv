@@ -72,12 +72,19 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             dut.ram.array.banks[0].lanes[bitno].chip.bits[index] :
             dut.ram.array.banks[1].lanes[bitno].chip.bits[index-1024];
     end
+    reg binary;
+    reg [31:0] magic;
+    reg [167:0] record;
+    reg [47:0] transfer_record;
+    reg [55:0] io_record;
     task snapshot;
         reg [15:0] expected;
         begin
             for (index=0;index<(EXPANSION ? 4096 : 2048);index++) begin
                 #1;
-                if ($fscanf(fd,"%b",expected)!=1) begin history(); $fatal(1,"short snapshot"); end
+                if(binary) begin
+                    if($fread(expected,fd)!=2) $fatal(1,"short binary snapshot");
+                end else if ($fscanf(fd,"%b",expected)!=1) begin history(); $fatal(1,"short snapshot"); end
                 if (word_at_index!==expected)
                     begin history(); $fatal(1,"tick %d chip word %h got %b expected %b",tick,index,word_at_index,expected); end
             end
@@ -128,7 +135,13 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
         reg [7:0] known;
         reg [1:0] part;
         begin
-            if ($fscanf(fd,"%h %h %h %h %h %h %h %h %h %h %h %h",step,events,pc,ap,op,slot,
+            if(binary) begin
+                if($fread(record,fd)!=21) $fatal(1,"short binary event");
+                step=record[167:136]; events=record[135:112]; pc=record[110:96];
+                ap=record[94:80]; op=record[79:72]; slot=record[67:64];
+                written=record[63:48]; top=record[45:32]; flags=record[26:24];
+                fw=record[18:16]; acc=record[15:8]; known=record[7:0];
+            end else if ($fscanf(fd,"%h %h %h %h %h %h %h %h %h %h %h %h",step,events,pc,ap,op,slot,
                 written,top,flags,fw,acc,known)!=12) begin history(); $fatal(1,"short trace"); end
             if ({tick-timing_delta-phase_delta,ev,last_pc,address,rgm,sp,dut.written} !==
                 {step,events,pc,ap,op,slot,written} || (written[slot] && dut.top!==top) ||
@@ -138,7 +151,11 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if(ev[13]) begin
                 // Each pass adds three periods and absorbs two commits.
                 if(DECIMAL_TIMING && dut.dec_busy && ram_wr) timing_delta+=36-2;
-                if ($fscanf(fd,"%h %h %h %h %h",addr,wr,part,payload,known)!=5) begin history(); $fatal(1,"short memory trace"); end
+                if(binary) begin
+                    if($fread(transfer_record,fd)!=6) $fatal(1,"short binary memory");
+                    addr=transfer_record[47:32]; wr=transfer_record[24];
+                    part=transfer_record[17:16]; {payload,known}=transfer_record[15:0];
+                end else if ($fscanf(fd,"%h %h %h %h %h",addr,wr,part,payload,known)!=5) begin history(); $fatal(1,"short memory trace"); end
                 if (
                 {ram_addr,ram_wr,ram_part}!=={addr[12:0],wr,part} ||
                 (transferred & known)!==(payload & known))
@@ -181,7 +198,11 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             end
             end
             if (ev[21] || ev[22]) begin
-                if ($fscanf(fd,"%h %h %h %h %h %h %h",dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys)!=7) begin history(); $fatal(1,"short I/O trace"); end
+                if(binary) begin
+                    if($fread(io_record,fd)!=7) $fatal(1,"short binary I/O");
+                    {dev,cmd,out_ref,in_ref}=io_record[55:24];
+                    status_ref=io_record[19:16]; ack_ref=io_record[8]; keys=io_record[2:0];
+                end else if ($fscanf(fd,"%h %h %h %h %h %h %h",dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys)!=7) begin history(); $fatal(1,"short I/O trace"); end
                 if (
                     {device,command,out_byte,dut.io_input,saved_status,saved_ack,armed,key_request,key_ready}
                     !=={dev,cmd,out_ref,in_ref,status_ref,ack_ref,keys})
@@ -258,6 +279,31 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
         end
     endtask
     reg cleared=0,done=0;
+`ifdef ISKRA_FORK
+    import "DPI-C" function int branch_start(input int n);
+    integer checkpoint=0,branch_id=0;
+    task clone_suffix(input integer id);
+        integer pos;
+        begin
+            $fflush(cov);
+            pos=$ftell(keyfile);
+            if(branch_start(id)) begin
+                branch_id=id;
+                fd=$fopen($sformatf("branch%0d.trace",id),"rb");
+                cov=$fopen($sformatf("branch%0d.obs",id),"w");
+                if(checkpoint && id==2) keyfile=$fopen("alternate.schedule","r");
+                else keyfile=$fopen(keypath,"r");
+                if(!fd || !cov || !keyfile || $fseek(keyfile,pos,0)!=0) $fatal(1,"branch files");
+                if(!checkpoint) begin
+                    dut.digit_trial=id;
+                    contacts=delivered;
+                    retire_limit=retired+250000;
+                    #1;
+                end
+            end
+        end
+    endtask
+`endif
     integer prev_retired=0,repeats=0;
     reg [14:0] previous_poll='1;
     integer displays=0,retired=0;
@@ -298,6 +344,13 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                 if (!scripted && (last_pc!==(delivered ? 15'h02ba : 15'h183a) || displays!=delivered+1))
                     $fatal(1,"unexpected wait");
                 snapshot();
+`ifdef ISKRA_FORK
+                if(checkpoint && checkpoint==delivered+1 && !branch_id) begin
+                    $display("checkpoint %0d %0d",retired,$ftell(cov));
+                    clone_suffix(1);
+                    if(!branch_id) clone_suffix(2);
+                end
+`endif
                 previous_poll='1; repeats=0;
                 if (stage==2) begin reset_cpu(); stage=1; end
                 else if (delivered<contacts) begin
@@ -324,6 +377,9 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             cov=$fopen(covpath,"w");
             if(!cov) $fatal(1,"coverage path");
         end
+`ifdef ISKRA_FORK
+        if(!$value$plusargs("checkpoint=%d",checkpoint)) checkpoint=0;
+`endif
         trainer=$test$plusargs("trainer");
         scripted=trainer || $test$plusargs("p7_session");
         compact=$test$plusargs("compact");
@@ -357,6 +413,11 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
         $fclose(image);
         fd=$fopen(tracefile,"r");
         if (!fd) $fatal(1,"trace");
+        binary=$test$plusargs("binary");
+        if(binary) begin
+            if(!compact || $fread(magic,fd)!=4 || magic!=="ISK1")
+                $fatal(1,"bad binary trace header");
+        end
         rng=seed-4;
         for (n=0;n<2048;n++) begin
             rng=rng^(rng<<13); rng=rng^(rng>>17); rng=rng^(rng<<5);
@@ -405,8 +466,16 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                     $fatal(1,"guard mismatch PC %h retirements %d step %d",address,retired,tick);
                 snapshot();
                 if($fscanf(fd,"%h",ap)==1) $fatal(1,"trailing guard observations");
-                $display("PASS integrated guard %h %h after %0d",address,data,retired);
-                $finish;
+`ifdef ISKRA_FORK
+                clone_suffix(1);
+                if(!branch_id) clone_suffix(2);
+                if(!branch_id) begin
+`endif
+                    $display("PASS integrated guard %h %h after %0d",address,data,retired);
+                    $finish;
+`ifdef ISKRA_FORK
+                end
+`endif
             end
             if (dut.dec_invalid) begin history(); $fatal(1,"invalid decimal input PC %h step %d",last_pc,tick); end
             if (hole) begin
@@ -434,7 +503,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if (raw && ev[0] && address=='h2e2) snapshot();
         end while (GUARDED ? !done : raw || !(ev[0] && address=='h2e2));
         if (!GUARDED) snapshot();
-        if (scripted && !retire_limit) video();
+        if (scripted && (!retire_limit || retired<retire_limit)) video();
         if (!GUARDED && {sp,dut.written,dut.top}!=={4'h1,16'h0002,14'h001b}) $fatal(1,"first PV");
         if ((!GUARDED && !cleared) || $fscanf(fd,"%h",ap)==1) $fatal(1,"incomplete run");
         if(cov) $fclose(cov);

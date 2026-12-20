@@ -1,4 +1,7 @@
 #include "power.h"
+#ifdef ISKRA_FORK
+#include "branch.h"
+#endif
 #include "contact_schedule.h"
 #include "edge_trace.h"
 #include <stdlib.h>
@@ -34,6 +37,22 @@ static void final_state(void) {
   }
 }
 
+// ISK1 compact events use big-endian integers without host struct padding.
+// The screen trailer remains text. Unknown power-on cells require text mode.
+static bool binary;
+#define BE16(v) ((v)>>8), ((v)&255)
+static void memory_image(const iskra_ram *ram) {
+  if (!binary) { snapshot(ram); return; }
+  uint8_t bytes[4096];
+  for(unsigned i=0;i<2048;i++) {
+    iskra_word w=ram->cells[i/1024][i%1024];
+    assert(w.known==65535);
+    bytes[2*i]=w.data>>8;
+    bytes[2*i+1]=w.data;
+  }
+  fwrite(bytes,1,sizeof bytes,stdout);
+}
+
 static iskra_screen screen;
 static void video(void) {
   uint8_t raster[ISKRA_RASTER_BYTES];
@@ -54,13 +73,23 @@ static void event(iskra_machine *m,unsigned edge,unsigned pc) {
     flags=2*flags+(levels[i]==ISKRA_HIGH);
     known=2*known+(levels[i]!=ISKRA_X);
   }
-  printf("%x %x %x %x %x %x %x %x %x %x %x %x\n",edge,s->events,pc,
+  if(binary) {
+    unsigned ap=iskra_machine_observe(m).address;
+    uint8_t record[]={BE16(edge>>16),BE16(edge),s->events>>16,BE16(s->events),
+      BE16(pc),BE16(ap),s->seq.rgm,sp,BE16(s->seq.written),BE16(s->seq.stack[sp]),
+      flags,known,s->regs.rgcm.value,s->regs.rgcm.known};
+    fwrite(record,1,sizeof record,stdout);
+  } else printf("%x %x %x %x %x %x %x %x %x %x %x %x\n",edge,s->events,pc,
          iskra_machine_observe(m).address,s->seq.rgm,sp,s->seq.written,s->seq.stack[sp],
          flags,known,s->regs.rgcm.value,s->regs.rgcm.known);
   if(s->events&ISKRA_EV_ANSWER) {
     iskra_memory_request r=s->memory.request;
     iskra_word w=r.write ? r.data : s->memory.response;
-    printf("%x %x %x %x %x\n",4096*s->second_bank+2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
+    if(binary) {
+      unsigned addr=4096*s->second_bank+2*r.address+r.upper;
+      uint8_t transfer[]={BE16(addr),r.write,r.field,w.data,w.known};
+      fwrite(transfer,1,sizeof transfer,stdout);
+    } else printf("%x %x %x %x %x\n",4096*s->second_bank+2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
   }
 }
 
@@ -106,21 +135,60 @@ int main(int argc,char **argv) {
     if(extra>=sizeof seeds/sizeof *seeds) return 2;
     fill(&s->expansion,extra);
   }
+  binary=compact && getenv("ISKRA_BINARY");
+  if(binary) {
+    if(!seed || (expanded && !atoi(getenv("ISKRA_EXPANSION"))) || getenv("ISKRA_GUARD")) return 2;
+    fputs("ISK1",stdout);
+  }
   unsigned limit=getenv("ISKRA_RETIRE_LIMIT") ? atoi(getenv("ISKRA_RETIRE_LIMIT")) : 0;
   unsigned until_stop=0;
   bool stopping=false;
+#ifndef ISKRA_FORK
   if(stage==1) reset(&m);
+#endif
+#ifdef ISKRA_FORK
+  int mode=0,wrap=0;
+  if(!scripted) return 2;
+  unsigned checkpoint=atoi(argv[5]);
+  stage=0;
+  unsigned first=0;
+#endif
   unsigned previous=0,repeats=0;
   unsigned pc=0,last_poll=ISKRA_ROM_SIZE,delivered=0,display=0,retired=0;
   for (unsigned edge=0;edge<(scripted ? 1200000000u : 400000u);edge++) {
     if (s->io.pending) answer(&m);
     else {
-      iskra_result result=iskra_machine_tick(&m);
+      iskra_result result;
+#ifdef ISKRA_FORK
+      if(mode && (s->bcd.phase==3 || s->bcd.phase==4)) {
+        trial_digit(s,mode,&wrap);
+        result=ISKRA_PROGRESS;
+      } else result=iskra_machine_tick(&m);
+      if(result==ISKRA_NEED_ALU && !checkpoint) {
+        iskra_bus bus=iskra_machine_observe(&m);
+        assert(bus.data==0x35 || bus.data==0x36);
+        if(!mode) {
+          first=retired;
+          mode=branch_machine(&m,&keys,argv[3],false);
+          if(mode) { contacts=delivered; limit=first+250000; }
+        }
+        if(mode) {
+          fprintf(stderr,"trial %u %04x %02x %02x\n",retired,bus.address,bus.data,255-s->regs.rgcm.value);
+          // Retry this capture only. The strict engine has already
+          // checked the opcode and rejected the packed digits.
+          s->experiment.probe_unlisted=true;
+          result=iskra_machine_tick(&m);
+          s->experiment.probe_unlisted=false;
+        }
+      }
+#else
+      result=iskra_machine_tick(&m);
+#endif
       if (scripted && result==ISKRA_NEED_ALU && getenv("ISKRA_GUARD")) {
         unsigned ap=iskra_machine_observe(&m).address;
         fprintf(stderr,"guard %04x %02x after %u\n",ap,rom[ap],retired);
         printf("%x %x %x %x\n",ap,rom[ap],retired,edge);
-        snapshot(&s->ram); if(expanded) snapshot(&s->expansion);
+        memory_image(&s->ram); if(expanded) memory_image(&s->expansion);
         return ferror(stdout);
       }
       if (result!=ISKRA_PROGRESS) {
@@ -164,20 +232,38 @@ int main(int argc,char **argv) {
     else if(ev&(ISKRA_EV_RETIRE|ISKRA_EV_ANSWER|ISKRA_EV_IO_CALL|ISKRA_EV_IO_REPLY))
       event(&m,edge+1,pc);
     if (ev&(ISKRA_EV_IO_CALL|ISKRA_EV_IO_REPLY)) {
-      printf("%02x %02x %02x %02x %x %x %x\n",s->io.device,s->io.command,s->io.output,
+      if(binary) {
+        uint8_t io[]={s->io.device,s->io.command,s->io.output,s->io.input,s->io.status,
+          s->io.answered,4*s->keyboard.armed+2*s->keyboard.request+s->keyboard.ready};
+        fwrite(io,1,sizeof io,stdout);
+      } else printf("%02x %02x %02x %02x %x %x %x\n",s->io.device,s->io.command,s->io.output,
              s->io.input,s->io.status,s->io.answered,
              4*s->keyboard.armed+2*s->keyboard.request+s->keyboard.ready);
     }
+#ifdef ISKRA_FORK
+    if(mode && (ev&ISKRA_EV_RETIRE))
+      fprintf(stderr,"R %04x %04x %02x %u %u\n",pc,iskra_machine_observe(&m).address,
+              255-s->regs.rgcm.value,s->regs.w1,s->regs.w2);
+    if(mode && (ev&ISKRA_EV_ANSWER) && s->memory.request.write)
+      fprintf(stderr,"W %04x %02x\n",2*s->memory.request.address+s->memory.request.upper,
+              s->memory.request.data.data&255);
+#endif
     if (limit && retired==limit) {
-      snapshot(&s->ram);
-      if(expanded) snapshot(&s->expansion);
+      memory_image(&s->ram);
+      if(expanded) memory_image(&s->expansion);
       return ferror(stdout);
     }
     if (!wait) continue;
     if(stopping || until_stop || interrupt_at) return 2;
     fprintf(stderr,"wait %04x after %u retirements and %u steps\n",pc,retired,edge+1);
     if (!scripted) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
-    snapshot(&s->ram); if(expanded) snapshot(&s->expansion);
+    memory_image(&s->ram); if(expanded) memory_image(&s->expansion);
+#ifdef ISKRA_FORK
+    if(checkpoint && delivered+1==checkpoint) {
+      fprintf(stderr,"checkpoint %u %ld\n",retired,ftell(stdout));
+      branch_machine(&m,&keys,argv[3],true);
+    }
+#endif
     repeats=0;
     last_poll=ISKRA_ROM_SIZE;
     if(stage==2) { reset(&m); stage=1; continue; }

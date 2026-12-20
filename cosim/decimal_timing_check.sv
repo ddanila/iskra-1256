@@ -20,20 +20,45 @@ module decimal_timing_check;
     integer j,offset,edges,services,pass,base,accesses;
     wire [3:0] tc={dut.period,dut.phase};
     reg [7:0] expected;
+    reg advance=0;
+    wire [1:0] period;
+    wire [3:0] tick;
+    wire held,carry,terminal,alternate;
+    decimal_projection refclock(advance,clear,offset[2:0],period,tick,held,carry,terminal,alternate);
+    task check_phase;
+        begin
+            if(tc!=={period,tick[3:2]} || dut.f0!==(tick[1:0]==2) ||
+               held!==dut.net234 || carry!==dut.dec_carry)
+                $fatal(1,"edge %d tick %d period %d tc %h 234 %b/%b 225 %b/%b",
+                       edges,tick,period,tc,held,dut.net234,carry,dut.dec_carry);
+        end
+    endtask
     initial begin
+        if($test$plusargs("wave")) begin
+            $dumpfile("build/trainer-rtl/decimal.vcd");
+            $dumpvars(0,clk,commit,ready,hold_cpu,tc,tick,offset,terminal,alternate,
+                      dut.dec_carry,dut.net234,dut.dec_low,dut.dec_high,dut.w1,dut.w2,
+                      dut.pending,dut.answered,dut.dec_address,dut.dec_write,dut.dec_result);
+        end
         for(j=0;j<4;j++) for(base=8;base<=16;base+=8) for(offset=0;offset<8;offset++) begin
             op=8'h35+8*j[1]+j[0];
             init=1; clear=1; clk=0; #3; init=0; clear=0;
             dut.acc=~(8'h80 | (base==8 ? 8 : 0) | offset);
             edges=0; services=0; pass=0; accesses=0; #3;
             do begin
-                if(!hold_cpu) begin clk=~clk; edges++; end
+                if(!hold_cpu) begin advance=1; clk=~clk; edges++; end
                 else services++;
                 #3;
+                advance=0;
+                check_phase();
+                if(dut.dec_low!==(period==2 && tick==10) ||
+                   dut.dec_high!==(period==3 && tick==2)) $fatal(1,"digit strobe");
+                if(period==3 && tick==2 && (offset+pass==0 || offset+pass==7) &&
+                   terminal===alternate) $fatal(1,"ambiguous polarity");
                 if(dut.blocked || edges>300 || services>72)
                     $fatal(1,"phase %h op %h offset %d edges %d services %d",tc,op,offset,edges,services);
                 if(dut.pending && !dut.answered) begin
-                    ready=0; #1; repeat(2) pulse();
+                    ready=0; #1; repeat(2) begin pulse(); check_phase(); end
                     if(!hold_cpu || dut.answered || !dut.pending) $fatal(1,"stall");
                     ready=1; #1;
                     case(accesses%3)
@@ -50,6 +75,9 @@ module decimal_timing_check;
                     accesses++;
                 end
                 pulse();
+                if(period==2 && tick==10 && dut.w1!==0) $fatal(1,"W1 commit");
+                if(period==3 && tick==2 && ({dut.w1,dut.w2}!==0 || dut.dec_carry!==terminal))
+                    $fatal(1,"W2 or carry commit");
             end while(!dut.edge_events[23]);
             if(edges!=12+36*(8-offset) || services!=9*(8-offset) || accesses!=3*(8-offset) ||
                dut.net234!==0 || dut.dec_busy || {dut.w1,dut.w2}!==0)

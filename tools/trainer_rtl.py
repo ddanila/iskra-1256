@@ -69,6 +69,8 @@ def run(
     settings=None,
     ram=4,
     timed=False,
+    binary=None,
+    reference_build=False,
     extra_seed=None,
     extra_delay=None,
 ):
@@ -124,8 +126,9 @@ def run(
         if not compact or ram != 4:
             raise ValueError("timed replay requires a compact 4 KiB session")
         suffix = "-timed"
+    build = "ref" if reference_build else "obj"
     command = (
-        [str(OUT / ("obj" + suffix) / VLT.name)]
+        [str(OUT / (build + suffix) / VLT.name)]
         if accelerate
         else ["vvp", f"build/keyboard{suffix}.vvp"]
     )
@@ -159,6 +162,14 @@ def run(
         env["ISKRA_GUARD"] = "1"
     if compact:
         args.append("+compact")
+    resolved = accelerate and compact and seed and not guard and extra_seed != 0
+    if binary is None:
+        binary = bool(resolved)
+    if binary:
+        if not resolved:
+            raise ValueError("binary replay requires resolved compact Verilator input")
+        env["ISKRA_BINARY"] = "1"
+        args.append("+binary")
     started = time.monotonic()
     # The pipe provides backpressure. No complete half-cycle trace on disk.
     with (

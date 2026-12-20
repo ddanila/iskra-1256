@@ -571,7 +571,7 @@ $(UNDOC)/seq.vvp: cosim/probe_seq.sv $(PROBE_RTL)
 .PHONY: undocumented-formal
 undocumented-formal:
 	mkdir -p $(UNDOC)
-	yosys -ql $(UNDOC)/sat.log -p 'read_verilog -sv $(PROBE_RTL) cosim/probe_sat.sv; prep -top probe_sat -flatten; sat -verify -prove bad 0 -show-inputs'
+	yosys -ql $(UNDOC)/sat.log -p 'read_verilog -sv $(PROBE_RTL) cosim/decimal_projection.sv cosim/probe_sat.sv; prep -top probe_sat -flatten; sat -verify -prove bad 0 -show-inputs'
 
 .PHONY: undocumented-sequences undocumented-deep
 undocumented-sequences: $(UNDOC)/deep $(UNDOC)/seq.vvp
@@ -886,7 +886,7 @@ TRAINER_RTL = build/trainer-rtl
 TRAINER_SV = cosim/startup_integrated.sv cosim/boot_devices.sv $(wildcard rtl/*.sv)
 $(TRAINER_RTL)/obj/Vstartup_integrated: $(TRAINER_SV)
 	mkdir -p $(TRAINER_RTL)
-	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(TRAINER_RTL)/obj -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(TRAINER_RTL)/obj -Wno-fatal $(filter %.sv,$^)
 
 $(TRAINER_RTL)/vectors: cosim/console_vectors.c $(CORE)/keyboard.c $(CORE)/screen.c
 	mkdir -p $(TRAINER_RTL)
@@ -973,19 +973,19 @@ rtl-verify: $(if $(filter verilator,$(TRAINER_SIM)),rtl-four-state)
 
 $(TRAINER_RTL)/obj8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(TRAINER_RTL)
-	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GEXPANSION=1 --Mdir $(TRAINER_RTL)/obj8 -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GEXPANSION=1 --Mdir $(TRAINER_RTL)/obj8 -Wno-fatal $(filter %.sv,$^)
 build/keyboard8.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
 	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.EXPANSION=1 -o $@ $(filter %.sv,$^)
 $(TRAINER_RTL)/obj-timed/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(TRAINER_RTL)
-	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GDECIMAL_TIMING=1 --Mdir $(TRAINER_RTL)/obj-timed -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GDECIMAL_TIMING=1 --Mdir $(TRAINER_RTL)/obj-timed -Wno-fatal $(filter %.sv,$^)
 build/keyboard-timed.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
 	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.DECIMAL_TIMING=1 -o $@ $(filter %.sv,$^)
 
 .PHONY: decimal-timing
 decimal-timing:
 	mkdir -p $(TRAINER_RTL)
-	iverilog -g2012 -Wall -s decimal_timing_check -o $(TRAINER_RTL)/timing.vvp rtl/*.sv cosim/decimal_timing_check.sv
+	iverilog -g2012 -Wall -s decimal_timing_check -o $(TRAINER_RTL)/timing.vvp rtl/*.sv cosim/decimal_projection.sv cosim/decimal_timing_check.sv
 	vvp $(TRAINER_RTL)/timing.vvp
 
 .PHONY: expansion-boundaries
@@ -995,9 +995,11 @@ expansion-boundaries:
 	vvp $(TRAINER_RTL)/expansion.vvp
 
 .PHONY: decimal-timing-formal
+# The second SAT invocation must find a counterexample to "second is
+# always zero". This guards against a vacuous safety proof.
 decimal-timing-formal: undocumented-formal
 	mkdir -p $(TRAINER_RTL)
-	yosys -ql $(TRAINER_RTL)/decimal-sat.log -p 'read_verilog -sv rtl/decimal.sv rtl/flags.sv rtl/datapath.sv rtl/alu.sv cosim/decimal_timing_sat.sv; prep -top decimal_timing_sat -flatten; async2sync; opt; sat -seq 20 -set-at 1 clear 1 -prove bad 0 -verify -show-inputs'
+	yosys -ql $(TRAINER_RTL)/decimal-sat.log -p 'read_verilog -sv rtl/decimal.sv rtl/flags.sv rtl/datapath.sv rtl/alu.sv cosim/decimal_timing_sat.sv; prep -top decimal_timing_sat -flatten; async2sync; opt; sat -seq 32 -set-at 1 clear 1 -prove bad 0 -verify -show-inputs; sat -seq 32 -set-at 1 clear 1 -prove second 0 -falsify -show-inputs'
 
 TIMED_TOOLS = trainer build/keyboard-edges build/keyboard-timed.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj-timed/Vstartup_integrated)
 EXPANSION_TOOLS = $(RTL_TOOLS) build/keyboard8.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj8/Vstartup_integrated)
@@ -1036,3 +1038,38 @@ rtl-replay: functional
 	$(PYTHON) -m tools.rtl_search verify --replay "$(CASE)" $(RTL_ARGS)
 rtl-extended-verify: rtl-verify decimal-timing-verify expansion-verify
 	$(PYTHON) -m tools.rtl_search verify --extended $(RTL_SEARCH_ARGS)
+
+RESEARCH = build/rtl-performance
+$(RESEARCH)/edges: cosim/keyboard_edges.c cosim/branch.h cosim/contact_schedule.h cosim/daro.h cosim/p12_trial.h cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
+	mkdir -p $(RESEARCH)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DISKRA_FORK -I$(CORE) $< $(MACHINE) $(CORE)/screen.c -o $@
+$(RESEARCH)/fork/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
+	mkdir -p $(RESEARCH)
+	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 --Mdir $(RESEARCH)/fork -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
+
+.PHONY: decimal-invalid-exhaustive rtl-checkpoint-verify decimal-invalid-verify
+decimal-invalid-exhaustive: decimal-gates decimal-rtl
+	mkdir -p build/decimal-invalid
+	verilator --binary --timing -j $(TRAINER_JOBS) -Wno-UNOPTFLAT --top-module invalid_check --Mdir build/decimal-invalid/obj rtl/decimal.sv rtl/flags.sv rtl/datapath.sv rtl/alu.sv cosim/invalid_check.sv
+	build/decimal-invalid/obj/Vinvalid_check
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/invalid_reference.c $(CORE)/functional.c $(CORE)/keyboard.c -o build/decimal-invalid/reference
+	build/decimal-invalid/reference <build/decimal-invalid/rails.tsv >build/decimal-invalid/bytes.tsv
+rtl-checkpoint-verify decimal-invalid-verify: trainer build/bosgi/masks.hex $(RESEARCH)/edges $(RESEARCH)/fork/Vstartup_integrated
+	$(PYTHON) -m tools.rtl_trials $(if $(findstring invalid,$@),invalid,checkpoint) --jobs $(TRAINER_JOBS)
+decimal-invalid-verify: decimal-invalid-exhaustive
+
+.PHONY: decimal-net-audit decimal-timing-proof decimal-timing-wave rtl-performance-verify rtl-benchmark rtl-research-verify
+decimal-net-audit:
+	$(PYTHON) -m tools.decimal_nets
+decimal-timing-proof: decimal-net-audit decimal-timing-formal decimal-timing
+decimal-timing-wave: decimal-timing
+	vvp $(TRAINER_RTL)/timing.vvp +wave
+# Reproduce the original compiler settings independently of the fast build.
+$(TRAINER_RTL)/ref/Vstartup_integrated $(TRAINER_RTL)/ref8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
+	mkdir -p $(@D)
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring ref8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
+rtl-performance-verify: $(TRAINER_RTL)/ref/Vstartup_integrated $(RTL_TOOLS) $(TRAINER_RTL)/obj/Vstartup_integrated rtl-checkpoint-verify
+	ulimit -c 0; $(PYTHON) -m tools.rtl_performance --quick
+rtl-benchmark: $(TRAINER_RTL)/ref/Vstartup_integrated $(TRAINER_RTL)/ref8/Vstartup_integrated $(EXPANSION_TOOLS) $(TRAINER_RTL)/obj/Vstartup_integrated $(TRAINER_RTL)/obj8/Vstartup_integrated functional workload-catalog
+	ulimit -c 0; $(PYTHON) -m tools.rtl_performance
+rtl-research-verify: rtl-extended-verify rtl-performance-verify decimal-timing-proof decimal-invalid-verify

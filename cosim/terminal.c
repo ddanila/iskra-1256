@@ -208,6 +208,7 @@ int main(int argc, char **argv) {
     if (!record_end || record_end > BUDGET) return 2;
   }
   int status = 1;
+  const bool digit_probe = getenv("ISKRA_DIGIT_PROBE") != NULL;
   const bool rally = getenv("ISKRA_RALLY") != NULL;
   uint64_t active = 0;
   const size_t budget = getenv("ISKRA_LONG_RUN") ? 600000000 : BUDGET;
@@ -227,7 +228,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute || runtime) {
+    else if (digit_probe || trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute || runtime) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -255,7 +256,28 @@ int main(int argc, char **argv) {
                 m.ram[0x23],m.ram[0x42],m.ram[0x5b],m.ram[0x1d],m.ram[0x44],
                 m.ram[0x3a],m.ram[0x4e],m.ram[0x18],w1);
       }
+      // Stop after the first invalid packed input. The functional result
+      // is a search observation only, never a circuit expectation.
+      bool witness=false;
+      if(digit_probe && pc<sizeof rom && valid[pc] && (rom[pc]==0x35 || rom[pc]==0x36)) {
+        unsigned offset=acc&7, src=(acc&8 ? 8 : 16)+offset;
+        for(unsigned i=0;i<8-offset;i++) {
+          unsigned a=m.ram[i], b=m.ram[src+i];
+          if(a>=160 || (a&15)>9 || b>=160 || (b&15)>9) witness=true;
+        }
+        if(witness) {
+          fprintf(stderr,"digit %" PRIu64 " %04x %02x %02x ",before,pc,rom[pc],acc);
+          for(int i=0;i<24;i++) fprintf(stderr,"%02x",m.ram[i]);
+        }
+      }
       result = iskra_functional_step(&m);
+      if(witness) {
+        if(m.instructions!=before+1) return 2;
+        fprintf(stderr," ");
+        for(int i=0;i<8;i++) fprintf(stderr,"%02x",m.ram[i]);
+        fprintf(stderr," %d%d\n",m.w1,m.w2);
+        return 0;
+      }
       /* Sample complete pointer pairs at trainer instruction boundaries.
        * Keep the incoming W2 and actual branch destination for limit checks. */
       if (runtime && display_trace && m.instructions!=before && (

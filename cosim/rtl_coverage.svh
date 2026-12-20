@@ -11,6 +11,9 @@ reg [12:0] addrs[0:15];
 reg [7:0] bytes_seen[0:15];
 reg [16383:0] fetched=0,completed=0,operands=0,lookups=0,taken=0,skipped=0;
 reg [255:0] decoded_ops=0;
+// Keep every П12 reply for the byte and retry counts in peripheral_rtl.
+reg [12:0] last_reply[0:255];
+reg [255:0] replied=0;
 reg [31:0] mem_seen=0;
 reg [15:0] dec_seen=0;
 task history;
@@ -59,7 +62,11 @@ task observe_rtl;
                 if(!mem_seen[j]) $fdisplay(cov,"ram %b %b %b %b",ram_addr[12],ram_wr,ram_part,ram_addr[0]);
                 mem_seen[j]=1;
             end
-            if(ev[22]) $fdisplay(cov,"io %02h %02h %h %b",device,command,saved_status,saved_ack);
+            if(ev[22] && (device==8 || !replied[device] || last_reply[device]!=={command,saved_status,saved_ack})) begin
+                replied[device]=1;
+                last_reply[device]={command,saved_status,saved_ack};
+                $fdisplay(cov,"io %02h %02h %h %b",device,command,saved_status,saved_ack);
+            end
         end
     end
 endtask

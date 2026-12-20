@@ -6,7 +6,7 @@ module decimal_transfer #(parameter TIMED=0)(input commit,clear,start,subtract,i
                         input pending,answered,input [7:0] response,
                         output wire busy,call,write,low,high,flag,finish,invalid,
                         output wire [4:0] address,output reg [7:0] result,
-                        input [15:0] strobe,output reg service,carry225);
+                        input [15:0] strobe,output reg service,carry225,input [1:0] trial);
     localparam IDLE=0,SOURCE=1,DEST=2,LOW=3,HIGH=4,STORE=5;
     reg [2:0] state;
     reg [4:0] src;
@@ -17,6 +17,8 @@ module decimal_transfer #(parameter TIMED=0)(input commit,clear,start,subtract,i
     wire [3:0] b=high ? operand[7:4] : operand[3:0];
     wire [3:0] digit;
     wire outgoing;
+    reg wrap;
+    wire [3:0] tens=trial==2 && wrap ? digit+(minus ? 4'hf : 4'h1) : digit;
     corrected_digit slice(a,b,minus,carry,digit,outgoing);
     assign busy=state!=IDLE;
     assign low=state==LOW && (!TIMED || strobe[10]);
@@ -39,7 +41,7 @@ module decimal_transfer #(parameter TIMED=0)(input commit,clear,start,subtract,i
     assign flag=minus ^ (high && minus && src[4] ? carry : outgoing);
     assign invalid=(start && (^control===1'bx)) ||
         (busy && answered && !write && ((^response===1'bx) ||
-         response[7:4]>9 || response[3:0]>9));
+         (trial==0 && (response[7:4]>9 || response[3:0]>9))));
     always @(posedge commit or posedge clear) begin
         if(clear) state<=IDLE;
         else if(!invalid) case(state)
@@ -49,8 +51,10 @@ module decimal_transfer #(parameter TIMED=0)(input commit,clear,start,subtract,i
             end
             SOURCE: if(pending && answered) begin operand<=response; state<=DEST; end
             DEST: if(pending && answered) begin result<=response; state<=LOW; end
-            LOW: if(low) begin result[3:0]<=digit; carry<=outgoing; state<=HIGH; end
-            HIGH: if(high) begin result[7:4]<=digit; carry<=outgoing; state<=STORE; end
+            LOW: if(low) begin
+                wrap<=outgoing && (minus ? digit>=10 : digit<6 && (a+b+{4'b0,carry}>=26));
+                result[3:0]<=digit; carry<=outgoing; state<=HIGH; end
+            HIGH: if(high) begin result[7:4]<=tens; carry<=outgoing; state<=STORE; end
             STORE: if(pending && answered) begin
                 if(finish) state<=IDLE;
                 else begin src<=src+1; dst<=dst+1; state<=SOURCE; end
