@@ -1,0 +1,40 @@
+#![dialect(Rattle)]
+
+// S pins 9, 14 and 11 select XORI, ANDI and ORI. Work in a wider
+// unsigned type so both the carry input and the ninth bit survive.
+#[total]
+pub fn pins(s: u8, a: u8, b: u8, cn: bool) -> (u8, bool, bool)
+    ensures { result ≡ specs.pins s a b cn }
+{
+    let carry: u16 = if cn { 1 } else { 0 };
+    let lo_a = a % 16;
+    let lo_b = b % 16;
+    let (v, low, full) = if s == 9 {
+        (a ^ b, lo_a as u16 + lo_b as u16, a as u16 + b as u16)
+    } else if s == 14 {
+        (a & b, lo_a as u16 + (lo_a & (15u8 - lo_b)) as u16, a as u16 + (a & !b) as u16)
+    } else {
+        (a | b, (lo_a | lo_b) as u16, (a | b) as u16)
+    };
+    (v, low + carry >= 16, full + carry >= 256)
+}
+
+// The literal write strobe replaces both prior flags.
+#[total]
+pub fn literal(s: u8, b: u8, page: u8, pc: u8, a: u8, z: bool, c: bool)
+    -> (u8, u8, u8, bool, bool)
+    ensures { result ≡ specs.literal s b (page, pc, a, z, c) }
+{
+    let (v, _, carry) = pins(s, a, b, false);
+    (page, pc.wrapping_add(2), v, v == 0, carry)
+}
+
+#[total]
+pub fn branch(op: u8, dest: u8, page: u8, pc: u8, a: u8, z: bool, c: bool)
+    -> (u8, u8, u8, bool, bool)
+    ensures { result ≡ specs.branch op dest (page, pc, a, z, c) }
+{
+    let take = if op == 44 { !z } else if op == 45 { z } else if op == 46 { c } else { true };
+    let next = if take { dest } else { pc.wrapping_add(2) };
+    (page, next, if op == 47 { a } else { 0 }, z, c)
+}

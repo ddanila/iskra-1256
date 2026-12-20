@@ -1,0 +1,45 @@
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+
+mod cpu;
+use std::io::{self, Write};
+
+// Byte records: operation, operand, page, offset, accumulator, W1, W2, Cn.
+// Each reply contains the five state fields followed by F, C4_n and C8_n.
+fn evaluate(row: &[u8]) -> [u8; 8] {
+    let (op, b, p, i, a) = (row[0], row[1], row[2], row[3], row[4]);
+    let (z, c) = (row[5] != 0, row[6] != 0);
+    let s = match op { 32 => 9, 33 => 14, 34 => 11, 44..=47 => 0, _ => panic!() };
+    let (state, pins) = if s != 0 {
+        (cpu::literal(s, b, p, i, a, z, c), cpu::pins(s, a, b, row[7] != 0))
+    } else {
+        (cpu::branch(op, b, p, i, a, z, c), (0, false, false))
+    };
+    [state.0, state.1, state.2, state.3 as u8, state.4 as u8,
+        pins.0, pins.1 as u8, pins.2 as u8]
+}
+
+fn main() -> io::Result<()> {
+    let mut args = std::env::args().skip(1);
+    let data = std::fs::read(args.next().unwrap())?;
+    let rounds = args.next().unwrap().parse::<usize>().unwrap();
+    assert!(data.len() % 8 == 0);
+    let mut output = Vec::new();
+    let mut hash = 0u64;
+    for _round in 0..rounds {
+        for row in data.chunks(8) {
+            let result = evaluate(row);
+            if rounds == 1 {
+                output.extend_from_slice(&result);
+            } else {
+                hash = hash.wrapping_mul(31).wrapping_add(u64::from_le_bytes(result));
+            }
+        }
+    }
+    if rounds == 1 {
+        io::stdout().write_all(&output)?;
+    } else {
+        println!("{}", hash);
+    }
+    Ok(())
+}

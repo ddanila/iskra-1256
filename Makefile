@@ -661,6 +661,14 @@ trainer-diff trainer-report: circuit-library-tools
 trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
 	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")
 
+.PHONY: rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report
+rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report:
+	$(PYTHON) -m tools.rattle $(@:rattle-%=%)
+
+build/rattle/native: cosim/rattle.c $(CORE)/alu.c $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p build/rattle
+	$(W2CC) -O3 $(filter %.c,$^) -o $@
+
 .PHONY: w2-tools logic-flags power-test w2-audit w2-compare w2-report
 W2CC = $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE)
 w2-tools:

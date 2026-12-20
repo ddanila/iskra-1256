@@ -1,0 +1,232 @@
+-- П3. The four-bit slice sees complemented operands. In logic mode
+-- F = P xor G xor 1, but the carry chain is still active (rtl/alu.sv).
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, of_all_below, all_below
+from native.Bits use
+    bit_and-div-two-pow, bit_and-mod-two-pow, bit_or-div-two-pow, bit_or-mod-two-pow,
+    bit_xor-div-two-pow, bit_xor-mod-two-pow, bit_and-le_left, bit_or-lt-two-pow
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use ap, refl, ◌≡◌, ◌∙◌
+
+abbrev pub pin : Bool → ℕ
+pin c = cond c 1 0
+
+abbrev cell : ℕ → ℕ → ℕ → Bool → Bool × Bool
+cell s a b cn =
+    let x = eqb (a % 2) 0 in
+    let y = eqb (b % 2) 0 in
+    let s0 = eqb (s % 2) 1 in
+    let s1 = eqb (s / 2 % 2) 1 in
+    let s2 = eqb (s / 4 % 2) 1 in
+    let s3 = eqb (s / 8 % 2) 1 in
+    let p = (s0 && s1) || x || (s0 && y) || (s1 && not y) in
+    let g = x && ((s2 && s3) || (s2 && not y) || (s3 && y)) in
+    ((p && not g) || (not p && g), not (g || (p && not cn)))
+
+abbrev chain : ℕ → ℕ → ℕ → ℕ → Bool → ℕ × Bool
+chain zero _ _ _ cn = (0, cn)
+chain (suc n) s a b cn =
+    let t = cell s a b cn in
+    let rest = chain n s (a / 2) (b / 2) t.1 in
+    (pin t.0 + 2 * rest.0, rest.1)
+
+-- Logical operation selectors are the physical S pins.
+abbrev pub value : ℕ → ℕ → ℕ → ℕ
+value s a b = cond (eqb s 9) (bit_xor a b) (cond (eqb s 14) (bit_and a b) (bit_or a b))
+
+abbrev pub sum : ℕ → ℕ → ℕ → ℕ → ℕ
+sum w s a b = cond (eqb s 9) (a + b)
+    (cond (eqb s 14) (a + bit_and a (w - 1 - b)) (bit_or a b))
+
+abbrev pub carry : ℕ → ℕ → ℕ → ℕ → Bool → Bool
+carry w s a b cn = leb w (sum w s a b + pin cn)
+
+abbrev slice_ok : ℕ → Bool → ℕ → ℕ → Bool
+slice_ok s cn a b =
+    let t = chain 4 s a b cn in
+    eqb t.0 (value s a b) && eqb (pin t.1) (pin (carry 16 s a b cn))
+
+abbrev table : ℕ → Bool → Bool
+table s cn = all_below 16 (λ a. all_below 16 (slice_ok s cn a))
+
+xor0 : table 9 false ≡ true
+xor0 = refl
+xor1 : table 9 true ≡ true
+xor1 = refl
+and0 : table 14 false ≡ true
+and0 = refl
+and1 : table 14 true ≡ true
+and1 = refl
+or0 : table 11 false ≡ true
+or0 = refl
+or1 : table 11 true ≡ true
+or1 = refl
+
+pub data Logic : Type 0 where
+    Xori Andi Ori : Logic
+
+abbrev pub select : Logic → ℕ
+select Xori = 9
+select Andi = 14
+select Ori = 11
+
+checked : (op : Logic) (cn : Bool) → table (select op) cn ≡ true
+checked Xori false = xor0
+checked Xori true = xor1
+checked Andi false = and0
+checked Andi true = and1
+checked Ori false = or0
+checked Ori true = or1
+
+slice : (op : Logic) (cn : Bool) (a b : ℕ) → a < 16 → b < 16 →
+    chain 4 (select op) a b cn ≡ (value (select op) a b, carry 16 (select op) a b cn)
+slice op cn a b ha hb =
+    let s = select op in
+    let row = of_all_below 16 (λ i. all_below 16 (slice_ok s cn i)) (checked op cn) a ha in
+    let ok = of_all_below 16 (slice_ok s cn a) row b hb in
+    decode (chain 4 s a b cn) (value s a b) (carry 16 s a b cn) ok
+  where
+    decode : (t : ℕ × Bool) (v : ℕ) (c : Bool) →
+        (eqb t.0 v && eqb (pin t.1) (pin c)) ≡ true → t ≡ (v, c)
+    decode (n, false) v false e = grind_qf
+    decode (n, false) v true e = grind_qf
+    decode (n, true) v false e = grind_qf
+    decode (n, true) v true e = grind_qf
+
+-- Cascade D12 and D13. The internal pin is also exposed to the test bench.
+abbrev pub circuit : ℕ → ℕ → ℕ → Bool → ℕ × Bool × Bool
+circuit s a b cn =
+    let lo = chain 4 s (a % 16) (b % 16) cn in
+    let hi = chain 4 s (a / 16) (b / 16) lo.1 in
+    (lo.0 + 16 * hi.0, lo.1, hi.1)
+
+abbrev pub pins : ℕ → ℕ → ℕ → Bool → ℕ × Bool × Bool
+pins s a b cn = (value s a b, carry 16 s (a % 16) (b % 16) cn, carry 256 s a b cn)
+
+split_value : (op : Logic) (a b : ℕ) →
+    value (select op) (a % 16) (b % 16) + 16 * value (select op) (a / 16) (b / 16) ≡ value (select op) a b
+split_value Xori a b = omega (bit_xor-div-two-pow 4 a b, bit_xor-mod-two-pow 4 a b)
+split_value Andi a b = omega (bit_and-div-two-pow 4 a b, bit_and-mod-two-pow 4 a b)
+split_value Ori a b = omega (bit_or-div-two-pow 4 a b, bit_or-mod-two-pow 4 a b)
+
+split_sum : (op : Logic) (a b : ℕ) → a < 256 → b < 256 →
+    sum 16 (select op) (a % 16) (b % 16) + 16 * sum 16 (select op) (a / 16) (b / 16) ≡ sum 256 (select op) a b
+split_sum Xori a b ha hb = omega
+split_sum Ori a b ha hb = split_value Ori a b
+split_sum Andi a b ha hb =
+    let lo : (255 - b) % 16 ≡ 15 - b % 16 = omega in
+    let hi : (255 - b) / 16 ≡ 15 - b / 16 = omega in
+    omega (rw (lo, hi) at (split_value Andi a (255 - b)))
+
+bounded : (op : Logic) (a b : ℕ) → a < 16 → b < 16 → sum 16 (select op) a b ≤ 30
+bounded Xori a b ha hb = omega
+bounded Andi a b ha hb = omega (bit_and-le_left a (15 - b))
+bounded Ori a b ha hb = omega (bit_or-lt-two-pow 4 a b ha hb)
+
+cascade : (lo hi total : ℕ) (cn : Bool) → lo ≤ 30 → lo + 16 * hi ≡ total →
+    leb 16 (hi + pin (leb 16 (lo + pin cn))) ≡ leb 256 (total + pin cn)
+cascade lo hi total true h e = grind_qf
+cascade lo hi total false h e = grind_qf
+
+pub alu : (op : Logic) (cn : Bool) (a b : ℕ) → a < 256 → b < 256 →
+    circuit (select op) a b cn ≡ pins (select op) a b cn
+alu op cn a b ha hb =
+    let s = select op in
+    let c = carry 16 s (a % 16) (b % 16) cn in
+    let join = cascade (sum 16 s (a % 16) (b % 16)) (sum 16 s (a / 16) (b / 16)) (sum 256 s a b) cn
+        (bounded op (a % 16) (b % 16) omega omega) (split_sum op a b ha hb) in
+    let lo = value s (a % 16) (b % 16) in
+    let finish : ℕ × Bool → ℕ × Bool × Bool = λ t.
+        let h = chain 4 s (a / 16) (b / 16) t.1 in (t.0 + 16 * h.0, t.1, h.1) in
+    ap finish (slice op cn (a % 16) (b % 16) omega omega) ∙
+    ap (λ h. (lo + 16 * h.0, c, h.1)) (slice op c (a / 16) (b / 16) omega omega) ∙
+    ap (λ v. (v, c, carry 16 s (a / 16) (b / 16) c)) (split_value op a b) ∙
+    ap (λ k. (value s a b, c, k)) join
+
+-- Decoded transitions. State is (page, offset, accumulator, W1, W2).
+-- The page is opaque and neither transition may change it.
+abbrev pub State : Type 0
+State = ℕ × ℕ × ℕ × Bool × Bool
+
+abbrev pub literal : ℕ → ℕ → State → State
+literal s b m =
+    let v = value s m.2 b in
+    (m.0, (m.1 + 2) % 256, v, eqb v 0, carry 256 s m.2 b false)
+
+abbrev pub taken : ℕ → Bool → Bool → Bool
+taken op w1 w2 = cond (eqb op 44) (not w1)
+    (cond (eqb op 45) w1 (cond (eqb op 46) w2 true))
+
+abbrev pub branch : ℕ → ℕ → State → State
+branch op dest m = (m.0, cond (taken op m.3 m.4) dest ((m.1 + 2) % 256),
+    cond (eqb op 47) m.2 0, m.3, m.4)
+
+-- Outside IV.t2, with both asynchronous overrides inactive.
+abbrev pub d10 : Bool → Bool → Bool → Bool
+d10 edge prior sample = cond edge sample prior
+
+abbrev pub latch : ℕ → ℕ → State → State
+latch s b m =
+    let t = circuit s m.2 b false in
+    (m.0, (m.1 + 2) % 256, t.0, d10 true m.3 (eqb t.0 0), d10 true m.4 t.2)
+
+pub flags : (op : Logic) (b : ℕ) (m : State) → m.2 < 256 → b < 256 →
+    latch (select op) b m ≡ literal (select op) b m
+flags op b m ha hb =
+    ap (λ t. (m.0, (m.1 + 2) % 256, t.0, eqb t.0 0, t.2)) (alu op false m.2 b ha hb)
+
+-- Use a separate mux description for the four branch selectors.
+pub data Jump : Type 0 where
+    Bnw1 Bw1 Bw2 Jmp : Jump
+
+abbrev pub opcode : Jump → ℕ
+opcode Bnw1 = 44
+opcode Bw1 = 45
+opcode Bw2 = 46
+opcode Jmp = 47
+
+abbrev pub mux : Jump → ℕ → State → State
+mux Bnw1 d (p, i, a, z, c) = (p, cond z ((i + 2) % 256) d, 0, z, c)
+mux Bw1 d (p, i, a, z, c) = (p, cond z d ((i + 2) % 256), 0, z, c)
+mux Bw2 d (p, i, a, z, c) = (p, cond c d ((i + 2) % 256), 0, z, c)
+mux Jmp d (p, i, a, z, c) = (p, d, a, z, c)
+
+pub jumps : (j : Jump) (d : ℕ) (m : State) → mux j d m ≡ branch (opcode j) d m
+jumps Bnw1 d (p, i, a, true, c) = refl
+jumps Bnw1 d (p, i, a, false, c) = refl
+jumps Bw1 d m = refl
+jumps Bw2 d m = refl
+jumps Jmp d m = refl
+
+-- Normalize the input bytes at each boundary, allowing arbitrary initial
+-- naturals and arbitrary lists without a separate well-formedness predicate.
+pub data Instruction : Type 0 where
+    LogicOp : Logic → ℕ → Instruction
+    JumpOp : Jump → ℕ → Instruction
+
+abbrev pub step : Bool → Instruction → State → State
+step gates (LogicOp op b) (p, i, a, z, c) =
+    cond gates latch literal (select op) (b % 256) (p, i, a % 256, z, c)
+step gates (JumpOp j d) m = cond gates (mux j) (branch (opcode j)) (d % 256) m
+
+pub same_step : (ins : Instruction) (m : State) → step true ins m ≡ step false ins m
+same_step (LogicOp op b) (p, i, a, z, c) = flags op (b % 256) (p, i, a % 256, z, c) omega omega
+same_step (JumpOp j d) m = jumps j (d % 256) m
+
+abbrev pub run : Bool → List Instruction → State → State
+run _ [] m = m
+run gates (ins ∷ rest) m = run gates rest (step gates ins m)
+
+pub sequences : (xs : List Instruction) (m : State) → run true xs m ≡ run false xs m
+sequences [] m = refl
+sequences (ins ∷ xs) m = ap (run true xs) (same_step ins m) ∙ sequences xs (step false ins m)
+
+-- Trainer page $3A, XORI $80 at $9B and BW2 $AE at $9D.
+pub trainer : (a : ℕ) (z c : Bool) → a < 256 →
+    mux Bw2 174 (latch 9 128 (58, 155, a, z, c)) ≡
+        (58, cond (leb 128 a) 174 159, 0, eqb (bit_xor a 128) 0, leb 128 a)
+trainer a z c ha =
+    let sign : carry 256 9 a 128 false ≡ leb 128 a = grind_qf in
+    ap (mux Bw2 174) (flags Xori 128 (58, 155, a, z, c) ha omega) ∙
+    ap (λ k. (58, cond k 174 159, 0, eqb (bit_xor a 128) 0, k)) sign
