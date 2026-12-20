@@ -1,0 +1,17 @@
+sheet,signal,source,through,destination,condition,evidence
+P2,terminal,D22.3/2/6,D20.1/2/3 > D27.3:11/10/9→8 > D20.4:9→8,223,all three counter outputs low,drawn
+BP,terminal,X4:23,5..7 р.СчАО=1,X10:25,high,drawn
+P5a,terminal,225,IV.t2 and 225 at D26.1:1/2→3,D23.3:11,low clears feedback,drawn
+P5b,feedback,D23.3:9/10/11,D23.3:8,D26.2:5,I.t1 inverted and 234 and D26.1,drawn
+P5b,feedback,D14.4:11,D26.2:4/5→6,D23.3:10 and 234,arithmetic and III.t3 set,drawn
+BP,feedback,X10:34,234,X6:34,high repeats,drawn
+P3,feedback,234,D23.2,D30/D31,period decision,drawn
+P4a,correction,D2:6,D1.6:12 > D32.4:8/9→10,110,II.t2 and unresolved enable on 9,partial
+BP,correction,X7:10,110 to 109,X5:9,low forces both,drawn
+P3,correction,109,D21.3/D25.3 and complemented D10 outputs,correction rails,low forces both,drawn
+BP,clear1,X8:27,227 to 225,X6:25,active low,drawn
+P3,clear1,225,clear,D10.2:13,active low,drawn
+P3,clear2,226,clear,D10.1:1,active low,drawn
+BP,clock,X8:34,234 to 232,X6:32,clock,drawn
+P3,clock,232,clock,D10.1/2,sampling edge unresolved,partial
+P2,terminal,source offset,complement and decrement,D22.3/2/6,advance after IV,trial

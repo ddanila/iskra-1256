@@ -293,10 +293,15 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire dec_busy,dec_call,dec_write,dec_low,dec_high,dec_flag,dec_finish,dec_invalid;
     wire [4:0] dec_address;
     wire [7:0] dec_result;
+`ifdef ISKRA_FORK
+    reg [1:0] digit_trial=0;
+`else
+    wire [1:0] digit_trial=0;
+`endif
     decimal_transfer #(.TIMED(DECIMAL_TIMING)) decimal_path(commit,clear,decimal_op && f0 && t[0] && !hold_cpu,
         ~d3[5],~acc,pending,answered,response[7:0],dec_busy,dec_call,dec_write,
         dec_low,dec_high,dec_flag,dec_finish,dec_invalid,dec_address,dec_result,
-        t & {16{f0}},dec_service,dec_carry);
+        t & {16{f0}},dec_service,dec_carry,digit_trial);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             service_flags <= 0;
@@ -403,7 +408,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
         for(genvar b=0;b<8;b=b+1)
             assign decimal_bytes[d][b]=ram.array.banks[0].lanes[8*(d%2)+7-b].chip.bits[d/2];
         assign unsafe_digit[d]=(^decimal_bytes[d]===1'bx) ||
-            decimal_bytes[d][3:0]>9 || decimal_bytes[d][7:4]>9;
+            (digit_trial==0 && (decimal_bytes[d][3:0]>9 || decimal_bytes[d][7:4]>9));
     end
     wire [7:0] selected_digits=(acc[3] ? unsafe_digit[23:16] : unsafe_digit[15:8]) >> ~acc[2:0];
     wire [7:0] destination_digits=unsafe_digit[7:0] & (8'hff >> ~acc[2:0]);

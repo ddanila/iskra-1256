@@ -18,6 +18,8 @@ module probe_sat(input [7:0] op,input [1:0] flags,input [15:0] t,u,
     cycle_latch l(prev,p[2],t[0],t[10],t[13],carry,n);
     cycle_latch r(prev,q[2],t[0],t[10],t[13],carry,m);
     // Compare the latch only outside simultaneous set and reset.
+    wire physical;
+    p5_feedback p5(prev,p[2],t[0],t[10],t[13],carry,physical);
     wire conflict = p[2] & t[10] & (t[0] | (t[13] & carry));
     // Bound the decimal feedback trial through the longest transfer.
     // Test against a period count derived from the initial offset.
@@ -29,11 +31,13 @@ module probe_sat(input [7:0] op,input [1:0] flags,input [15:0] t,u,
     assign digit[0]=offset;
     assign held[0]=prev;
     for(genvar i=0;i<25;i=i+1) begin: step
+        wire detected;
+        p2_terminal detector(~digit[i],detected);
         cycle_latch sr(held[i],1'b1,period[i]==0,period[i]==2,
-                       period[i]==3,&digit[i],held[i+1]);
+                       period[i]==3,detected,held[i+1]);
         period_step jk(period[i],{held[i+1],3'b111},period[i+1]);
         assign digit[i+1]=digit[i]+(period[i]==3);
-        assign violation[i]=(i+1<=25-3*offset) &&
+        assign violation[i]=(detected!=(&digit[i])) || (i+1<=25-3*offset) &&
                  ((period[i+1]==0)!=(i+1==25-3*offset));
     end
     // Check absolute selects as well as equality. Two equally missing
@@ -43,7 +47,7 @@ module probe_sat(input [7:0] op,input [1:0] flags,input [15:0] t,u,
         e[4] != (op==8'h38) || e[9] != ((op==8'h33) & t[2]) ||
         e[8] != ((op==8'h39) & t[1] & fc) ||
         e[7] != ((op==8'h37) & t[1] & f0));
-    assign bad = wrong_select || (|violation) || ((empty | alias_op) && ({a,p,e,d}!={b,q,f,g} || (!conflict && n!=m))) ||
+    assign bad = (!conflict && n!=physical) || wrong_select || (|violation) || ((empty | alias_op) && ({a,p,e,d}!={b,q,f,g} || (!conflict && n!=m))) ||
                  (alias_op && x!=y) ||
                  (empty && ({e,d,p}!={t[0]&f0,15'b0,9'h1ff,3'b011}));
 endmodule
