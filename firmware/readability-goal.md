@@ -106,6 +106,13 @@ destination from the previous value in pointer twelve. Compare
 [two ways of computing the same power](trainer-power.md) and follow
 the first differing digit through the display conversion in both ROMs.
 
+Follow [a FORTRAN call to an ALGOL procedure](trainer-units.md) and
+predict whether the caller’s variable changes. Compare a [name and
+an expression after a parameter delimiter](trainer-delimiters.md#a-name-after-the-word).
+Use **Link to both steps** to preserve the two visits being compared.
+For [Boolean initializers and nested input lists](trainer-lists.md),
+identify the last writer of the element used in the result.
+
 [The grammar and execution listing](trainer-debug.md) connect a
 letter key to its display code. Compare the two assignments that
 produce 1571 and the page test in **nest-self-28**. Check the
@@ -188,7 +195,7 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/d557ed1/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/ecdf9f5/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   slot reuse, shared returns, unobserved decisions and the cassette round trip.
   Use **Link to step** for a repeated instruction. Compare [the second
