@@ -1,5 +1,7 @@
 # Искра 005-33 — reconstructing two-track playback
 
+Use [П12 and the 005-33 connector](p12.md) for the timed controller,
+native recording tests and playback from conditioned capture peaks.
 For the original WAVs, see the [physical tape recovery](../captures/cassettes/recovered/).
 The waveform generator below is **synthetic**. It models pulses at the
 drive connector. The WAV samples represent two digital playback lines.

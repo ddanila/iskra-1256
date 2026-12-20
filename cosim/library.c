@@ -19,6 +19,7 @@
 #define ISKRA_P12_CIRCUIT
 #endif
 #include "p12_trial.h"
+#include "physical.h"
 
 static uint8_t rom[32768],valid[32768];
 static iskra_screen screen;
@@ -100,6 +101,7 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
     sites[pc]=true;
     printf("C %u\n",pc);
   }
+  if(tape.physical) physical_retire(rom[pc]);
   unsigned op=iskra_semantic(rom[pc]);
   if(op>=0x20 && op<=0x22) low=high=true;
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
@@ -362,7 +364,14 @@ int main(int argc,char **argv) {
   if(analog) demo_adc(&adc);
   iskra_screen_init(&screen);
   unsigned kib=atoi(argv[4]);
+  const char *model=getenv("ISKRA_TAPE_MODEL");
+  if(model && !strcmp(model,"physical")) {
+    if(argc==10) return 2;
+    physical_open(&tape,getenv("ISKRA_TAPE_IN"));
+    tape.data=medium;
+  }
   run(kib);
+  if(tape.physical) physical_close(getenv("ISKRA_TAPE_OUT"));
   if(argc>=9) printf("A %u %016" PRIx64 "\n",retired,digest);
   for(unsigned i=0;i<kib*1024;i++) {
     if(!(i%64)) printf("M %u %04x ",retired,i);

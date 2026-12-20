@@ -172,6 +172,11 @@ addresses come from `make boot-progress` at the revisions named in the
 | 160 | Ninth slot | 005-33 table 3 and П12 | The [paired recordings](../captures/cassettes/recovered/) give zero after both odd and even data words | Is the ninth position fixed by hardware or selected by mode? | Trace the serial register load and tenth pulse decode |
 | 161 | Incomplete monthly table | Zones 70–79 | The clipped opening leads into a continuation and the final marker survives | Which statements preceded CA30? | Seek another recording containing the opening and matching surviving rows |
 | 162 | Earlier Side 2 material | Before 531.5 s | A5 headers and linked lines at $081E survive. The last payload ends early | Machine type, two trailer bytes and remainder of nomer9 | Compare named headers and block checks with a documented recording from the source machine |
+| 163 | П12 pulse qualification | 3.055.146 Э3 +8, +19, +43 | The [connector replay](p12.md) latches overlap until release | The -02 skew limit can exceed a playback pulse | Sweep both skew signs on X1:11/12 while recording D22.2 and net 27 |
+| 164 | П12 handoff phase | 3.055.146 Э3 +32, +31, +42 | Model combines Рг2 load and first shift with a 10 kHz phase anchored to $08 | Exact busy release, underrun and erase-off transients | Capture nets 26, 47, 115 and 117 during delayed $09 calls |
+| 165 | Motion and optical limits | 3.055.146 Э3 +34, +41, +30 | The model uses explicit crossings and direct transport motion | Reel discriminator threshold, marker placement and braking distance | Log X3:9/10, X1:15/16, length marks and $0F through both winds |
+| 166 | П12 bus timing | 3.055.146 Э3 +38, +13, +2 | CPU selection and settled command events reproduce ROM sessions | Select retention, asynchronous preset order and IM release within ВЫЗОВ | Scope net 15, D29.2 and IM during selection, $04 and $0F |
+| 167 | Tape speed correction | [WAV transfers](p12.md#from-a-transfer-to-the-drive) | Separate passes require alignment and region 16 includes a channel slip | Original inter-track skew and absolute motor variation | Compare a simultaneous two-track connector capture with the same medium on an audio deck |
 
 ## One capture that would settle several rows
 

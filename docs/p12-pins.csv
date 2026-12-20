@@ -1,0 +1,28 @@
+drawing,position,device,pins_or_nets,function,polarity,evidence,model
+3.055.146,+38 +13,D36 D29.2,15 ВЫЗОВ,device select,mixed,table 10 and drawing,CPU routes 08 and 88
+3.055.146,+2,D28 К155ИД3,01..05,МК ВВ decode,low,wide scan,mk_n
+3.055.146,+27 +39,D8 D12,141 143 139 145,motion decode,low,wide scan,controls
+3.055.146,+14 +32,D1.6 D27 К155ИЕ2,123 to 26,10 kHz to 2 kHz,clock,wide scan and §6.9.16,divider
+3.055.146,+31,D31 К155ИЕ6,27 and pin 13 net 47,bit counter and borrow,low,wide scan,count and handoff
+3.055.146,+8 +21,D3.4 D4.3,113 111 to 16,separator,low,wide scan,both_low
+3.055.146,+19 +43,D5.3 D22.2,read pair,pulse qualification,mixed,release edge inferred,pulse and separated
+3.055.146,+20 +10,D9.2 D10.2,16 and counter,СБОЙ,mixed,table 10 functional equivalent,finish and good
+3.055.146,+16,D40 К155ИР1,1=28 9=27 8=23 10=59,Рг1 positions 1..4,inverted data,wide scan,d40
+3.055.146,+5,D41 К155ИР1,1=59 10=33,Рг1 positions 5..8,inverted data,wide scan,d41
+3.055.146,+6,D6.1 К155ТМ2,2=33 3=27 5 to D6.2:12,Рг1 extra stage,inverted data,wide scan,d6_1
+3.055.146,+6,D6.2 К155ТМ2,9 to D26:13,Рг2 extra stage,inverted data,wide scan,d6_2
+3.055.146,+17,D42 К155ИР1,2..5=33 62 61 60 and 9=26,Рг2 positions 8..5,inverted data,pin 1 fill inferred,d42
+3.055.146,+28,D43 К155ИР1,2..5=59 58 57 56 and 10=31,Рг2 positions 4..1,inverted data,wide scan,d43
+3.055.146,+20,D9.3 D9.4,9=31 10=47 8 to 13 12=47,write steering,mixed,wide scan,enable_one and enable_zero
+3.055.146,+42,D15,8=115 12=117,record pair,low,wide scan,net115 and net117
+3.055.146,+7 +18 +29 +40,D23..26 КП2,30 42 select and outputs 41..48,data and extended status,mixed,table 11 and wide scan,data and reply
+3.055.146,+41 +30,D37 D38,127 125 36 37,optical limit memory,mixed,§6.9.14 functional equivalent,markers
+3.055.146,+34,D39,228 and 10 Hz,motion discriminator,mixed,threshold unresolved,transport moving estimate
+3.060.048,drive,X1,1 2 3,forward reverse select,asserted functions,table 3,controls and CPU routing
+3.060.048,drive,X1,4 5,protect ready,low,table 3,sense
+3.060.048,drive,X1,6 8,write tracks,low,table 3,write_n
+3.060.048,drive,X1,7 9,erase playback enables,low,table 3,controls
+3.060.048,drive,X1,11 12,read tracks,low,table 3,read_n
+3.060.048,drive,X1,15 16,limits,asserted functions,table 3,bot and eot
+3.060.048,drive,X3,4 5,wind,asserted functions,table 3,controls
+3.060.048,drive,X1 X3,10 and 9 10,length and reel,asserted functions,table 3,iskra_drive_sensors

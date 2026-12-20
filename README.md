@@ -153,6 +153,10 @@ listings and scanned manuals remain outside this repository.
 
 ## 005-33 cassette research
 
+[Run the timed П12 controller](docs/p12.md) with `make cassette-physical-test`.
+After fetching the recordings, `make cassette-physical-report` checks
+WAV-derived pulses against the ROM, RTL and recovered files.
+
 [Record, inspect and recover synthetic CRB waveforms](docs/cassette.md).
 Run `make cassette-test` with NumPy installed for the seven ROM replays.
 Load the [recovered П7 programs and text](captures/cassettes/recovered/) directly.

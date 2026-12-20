@@ -9,6 +9,7 @@
 #include "adc.h"
 #include "daro.h"
 #include "p12_trial.h"
+#include "physical.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +72,9 @@ int main(int argc, char **argv) {
   iskra_p12 p12 = {0};
   tape.p12 = p12_settings(&p12);
   const char *input = getenv("ISKRA_TAPE_IN"), *output = getenv("ISKRA_TAPE_OUT");
-  if (input) {
+  const char *model=getenv("ISKRA_TAPE_MODEL");
+  if (model && !strcmp(model,"physical")) physical_open(&tape,input);
+  else if (input) {
     FILE *f = fopen(input,"rb");
     if (!f) { perror(input); return 2; }
     tape.length = fread(media,1,sizeof media,f);
@@ -81,7 +84,6 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  const char *model=getenv("ISKRA_TAPE_MODEL");
   if (tape.p12 && ((!input && !output) || model || getenv("ISKRA_TAPE_PROTECT") ||
                   !getenv("ISKRA_TRAINER"))) {
     fprintf(stderr, "ISKRA_P12 needs trainer media and its own transport settings\n");
@@ -89,11 +91,11 @@ int main(int argc, char **argv) {
   }
   iskra_transport drive={.inserted=true,.protected_media=getenv("ISKRA_TAPE_PROTECT")!=NULL};
   if (model && !strcmp(model,"transport")) tape.drive=&drive;
-  else if (model && strcmp(model,"instant")) {
-    fprintf(stderr,"Expected ISKRA_TAPE_MODEL=instant or transport\n");
+  else if (!tape.physical && model && strcmp(model,"instant")) {
+    fprintf(stderr,"Expected ISKRA_TAPE_MODEL=instant, transport or physical\n");
     return 2;
   }
-  if (input || output) m.tape = &tape;
+  if (tape.physical || input || output) m.tape = &tape;
   iskra_adc adc = {0};
   const char *capture = getenv("ISKRA_ADC");
   if (capture) {
@@ -228,7 +230,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (digit_probe || trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute || runtime) {
+    else if (tape.physical || digit_probe || trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute || runtime) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -271,6 +273,7 @@ int main(int argc, char **argv) {
         }
       }
       result = iskra_functional_step(&m);
+      if(tape.physical && before!=m.instructions) physical_retire(rom[pc]);
       if(witness) {
         if(m.instructions!=before+1) return 2;
         fprintf(stderr," ");
@@ -477,6 +480,7 @@ int main(int argc, char **argv) {
   if (m.tape && tape.drive)
     fprintf(stderr,"005-33 virtual_us=%" PRIu64 " starts=%u stops=%u position=%zu length=%zu\n",
             drive.elapsed_us,drive.starts,drive.stops,tape.position,tape.length);
+  if(tape.physical) physical_close(status ? NULL : output);
   if (!status && output && tape.length) {
     FILE *f = fopen(output,"wbx");
     if (!f) { perror(output); return 2; }
