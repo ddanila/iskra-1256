@@ -149,7 +149,7 @@ in a byte. Hold w at 219 and vary d.
 
 At d = 191, BA requests 255 digits and A2 supplies six. The zero
 padding path sends another 249 zeros and the adjustment leaves 65.
-At d = 192, [both counters start at zero](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1442&recording=span-192#machine-code).
+At d = 192, [both counters start at zero](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13FE&recording=span-192#machine-code).
 The F path enters the loop directly. E with no places would have tested BA
 at $142D. F sends a digit first. Each counter then wraps to 255.
 Both reach zero after 256 digits.

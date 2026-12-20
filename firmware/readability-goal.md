@@ -168,9 +168,12 @@ images.
 - [x] **DAC navigation.** Let readers follow callers, callees and branch
   destinations, inspect contextual register meanings and move between
   pseudocode, assembly and replay evidence for the same operation.
-  The [browser checks](https://github.com/ddanila/dac/blob/dd24b7c/tests/deployment-smoke.spec.js)
+  The [browser checks](https://github.com/ddanila/dac/blob/57d0afa/tests/deployment-smoke.spec.js)
   exercise both condition writers, contextual aliases, cross-ROM links,
   slot reuse, shared returns, unobserved decisions and the cassette round trip.
+  Use **Link to step** for a repeated instruction. Compare [the second
+  field](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13A2&recording=editfield-twice&step=114555#machine-code)
+  with [the second group](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=13A2&recording=editfield-repeat&step=123625#machine-code).
 
 ## Evidence and completion
 
