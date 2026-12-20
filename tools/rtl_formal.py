@@ -438,8 +438,53 @@ def capabilities(root):
     prove(root, "cover", 4)
 
 
+def flow_lec(root):
+    script = ("read_verilog -formal -sv rtl/p6.sv formal/rtl/flow.sv; "
+              "prep -top flow_miter -flatten; check -assert; "
+              "sat -verify -prove mismatch 0 -show-inputs")
+    run(root / "mux.log", ["yosys", "-p", script])
+    run(root / "ring.log", ["yosys", "-p", "read_verilog -formal -sv formal/rtl/flow.sv; "
+        "prep -top ring; sat -verify -prove mismatch 0 -show-inputs"])
+    return dict(components=["reader", "mux 0/1/2/3/7", "circular slot arithmetic"])
+
+
+def flow_sva(root):
+    # Reuse the production register updates with independent settled enables.
+    seq = source("sequencer")
+    machine = source("machine").splitlines()
+    def extract(pattern):
+        line, = [line for line in machine if pattern in line]
+        return line
+
+    seq = replace(seq, "input clear,", "input clk,before_f0,ret,input [15:0] t,input clear,")
+    seq = replace(seq, "RESET_USP=1'bx", "RESET_USP=1'b0")
+    seq = replace(seq, "wire [7:0] ap;", "(* anyseq *) reg [7:0] ap;")
+    seq = replace(seq, "    p6_counter counter(up,clear,~load_ap,~mux_y,ap);", "")
+    for edge, enable in [
+        ("write_stack", "write_stack"),
+        ("clear or posedge sp_up or posedge sp_down", "clear || sp_up || sp_down"),
+        ("clear or posedge latch", "clear || latch"),
+        ("clear or posedge load_page", "clear || load_page"),
+        ("clear or posedge load_page or posedge set_usp or posedge clear_usp",
+         "clear || load_page || set_usp || clear_usp"),
+    ]:
+        seq = replace(seq, f"always @(posedge {edge})", f"always @(posedge clk) if ({enable})")
+    guard = "\n".join([extract("reg [15:0] written"), extract("wire missing_stack"),
+                       "wire n205=!write_stack;", "always @(posedge clk) if(clear) begin",
+                       extract("written <= 0"), "end else begin", extract("written[sp] <="), "end"])
+    seq = replace(seq, "endmodule", guard + "\nendmodule")
+    smt(root, "sequencer", source("p6") + instrument(seq, "sequencer", "flow"))
+    for method in ("base", "induction", "cover"):
+        prove(root, method, "4")
+    return dict(domain="settled sequencer strobes, arbitrary AP, RESET_USP=0")
+
+
 def suite(task, check):
     full = task in ("all", "ci")
+    if full or task in ("sva", "flow"):
+        check("flow", "induction with base check", flow_sva)
+    if full or task in ("lec", "flow"):
+        check("flow-mux", "combinational miter", flow_lec)
     negative = task in ("all", "negative")
     rtl = sorted(Path("rtl").glob("*.sv"))
     if full or task in ("sva", "sva-memory", "lec", "lec-ram"):
@@ -504,6 +549,7 @@ def main():
         choices=[
             "all",
             "ci",
+            "flow",
             "sva",
             "sva-memory",
             "sva-decimal",

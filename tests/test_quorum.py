@@ -10,6 +10,17 @@ from tools import quorum as q
 
 
 class Quorum(unittest.TestCase):
+    def test_stack_projection(self):
+        from tools.quorum_flow import advance, rtl
+        self.assertEqual(advance(0x12ff, 1), 0x1200)
+        history = {}
+        _, result, live = rtl("0 01 104 0 07 0 1 1 2 2 12fe 12ff 12ff", history, 0)
+        self.assertEqual(result["stack"], {1: 0x1200})
+        _, result, live = rtl("0 3b 1200 0 07 0 1 0 2 1 104 12ff", history, live)
+        self.assertEqual((live, result["stack"], history), (0, {}, {1: 0x12ff}))
+        with self.assertRaisesRegex(ValueError, "physical stack"):
+            rtl("0 3b 1200 0 07 0 1 0 0 1 104", history, live)
+
     def test_verdicts(self):
         for inputs, expected in [
             ((0, 0, 0), "unanimous"),

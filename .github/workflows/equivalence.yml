@@ -6,6 +6,8 @@ on:
       - '.github/workflows/equivalence.yml'
       - 'Makefile'
       - 'formal/equivalence/**'
+      - 'formal/rtl/flow.sv'
+      - 'tools/rtl_formal.py'
       - 'formal/rattle/**'
       - 'cosim/equivalence*'
       - 'cosim/rattle.c'

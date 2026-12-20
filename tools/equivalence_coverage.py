@@ -3,7 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from tools import rattle
+from tools import equivalence_flow as flow, rattle
 from tools.equivalence import CORE, EVIDENCE, digest
 from tools.equivalence_memory import opcodes
 from tools.equivalence_decimal import OPS as DECIMAL
@@ -63,7 +63,14 @@ def rows(report, counts):
                                    else "unresolved" if op in UNRESOLVED else "alias" if op in ALIASES else None),
                    firmware=counts[op] if counts else None)
         checks = {layer: [] for layer in LAYERS}
-        if op in DECIMAL:
+        if op in flow.OPS:
+            row["family"] = flow.OPS[op]
+            row["domain"] = "14-bit PC, live stack slots, binary bank, ordered fetches and holes"
+            checks["antt"] = ["reference"]
+            checks["rattle"] = ["reference"] if report["pilot"] else []
+            checks["c"] = [flow.label(op)]
+            checks["rtl"] = ["rtl-flow"]
+        elif op in DECIMAL:
             row["family"] = "decimal-add" if canonical == 53 else "decimal-sub"
             row["domain"] = "valid participating digits"
             checks["antt"] = ["reference"]

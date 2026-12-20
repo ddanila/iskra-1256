@@ -1215,12 +1215,12 @@ cassette-physical-replay: functional circuit-library-tools $(P12)/check.vvp
 cassette-physical-report: cassette-physical-test cassette-physical-replay
 	$(PYTHON) -m tools.physical report
 
-.PHONY: quorum quorum-logic quorum-memory quorum-decimal quorum-negative quorum-ci quorum-restore quorum-firmware quorum-replay quorum-report
+.PHONY: quorum quorum-logic quorum-memory quorum-stack quorum-decimal quorum-negative quorum-ci quorum-restore quorum-firmware quorum-replay quorum-report
 quorum quorum-firmware: cpu-decimal
 quorum-ci: quorum-restore
 quorum:
 	$(PYTHON) -m tools.quorum all
-quorum-logic quorum-memory quorum-decimal quorum-negative quorum-ci quorum-restore quorum-firmware quorum-report:
+quorum-logic quorum-memory quorum-stack quorum-decimal quorum-negative quorum-ci quorum-restore quorum-firmware quorum-report:
 	$(PYTHON) -m tools.quorum $(@:quorum-%=%)
 quorum-replay:
 	$(PYTHON) -m tools.quorum replay --case "$(CASE)"

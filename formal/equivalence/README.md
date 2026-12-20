@@ -249,3 +249,13 @@ Both correct binaries should agree. The mutated sources stay under
 build/equivalence/. Inspect the corresponding solver log or WaveJSON for
 the failure. A compile error, timeout, unsatisfied reachability condition
 or failure of an unrelated property does not pass a negative control.
+
+## Control flow
+
+The CALL proof quantifies over five opcode bits. Each RET and BANK
+encoding has a separate proof. CBMC checks the production instruction
+step, including a symbolic RAM byte and stack slot, ordered reads,
+failure before retirement and live-mask changes. The companion cover
+runs require successful execution at FF, witnesses for every raw CALL
+and each applicable failure. The [sequencer checks](../rtl/README.md)
+and [executable chains](../quorum/README.md) report separate evidence.

@@ -13,7 +13,8 @@ from pathlib import Path
 
 from tools import equivalence_decimal as decimal
 from tools import equivalence_memory as memory
-from tools import rattle
+from tools import quorum_flow, rattle
+from tools.equivalence_flow import OPS as FLOW
 from tools.equivalence_reference import SELECTORS
 
 OUT = Path("build/quorum")
@@ -59,6 +60,10 @@ def verify(path):
 def inputs():
     files = [
         Path("tools/quorum.py"),
+        Path("tools/quorum_flow.py"),
+        Path("cosim/quorum_flow.sv"),
+        Path("cosim/equivalence_flow.c"),
+        *Path("rtl").glob("*.sv"),
         Path("tools/rattle.py"),
         PIN,
         REGISTER,
@@ -413,6 +418,8 @@ def identity():
 
 def required_fields(op):
     """Minimum independently observable fields across the mandatory fixtures."""
+    if op in FLOW:
+        return quorum_flow.FIELDS
     if op in SELECTORS:
         return {"acc", "w1", "w2", "f", "c4_n", "c8_n"} if op < 35 else {"taken"}
     if op in decimal.OPS:
@@ -534,7 +541,7 @@ class Runner:
 
     def finish(self):
         if self.report["task"] in ("all", "ci"):
-            expected = set(SELECTORS) | set(memory.opcodes()) | set(decimal.OPS)
+            expected = set(FLOW) | set(SELECTORS) | set(memory.opcodes()) | set(decimal.OPS)
             got = {int(op, 16) for op, item in self.report["opcodes"].items() if item["three"]}
             if got != expected or self.used != set(range(len(self.exceptions))):
                 raise ValueError("missing three-way cases or stale exceptions")
@@ -580,6 +587,9 @@ def summarize(report):
     if formal:
         lines += ["[Separate RTL assertions and equivalence](../rtl-formal/report.md) "
                   "do not add votes.", ""]
+    if "stack" in report:
+        lines += [f"Stack sequences: {report['stack']['sequences']}. "
+                  f"Stale returns characterized separately: {len(report['stack']['stale_returns'])}.", ""]
     lines += ["| Opcode | Cases | Three-way fields | Two-way fields |", "|---|---:|---|---|"]
     for op, item in sorted(report["opcodes"].items()):
         fields = [", ".join(sorted(item[k])) or "—" for k in ("three", "pair")]
@@ -626,7 +636,7 @@ def replay(row, model):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "task", choices=["all", "ci", "report", "restore", "negative", "replay", "firmware", *FAMILY.values()]
+        "task", choices=["all", "ci", "stack", "report", "restore", "negative", "replay", "firmware", *FAMILY.values()]
     )
     parser.add_argument("--case", type=Path)
     args = parser.parse_args()
@@ -652,6 +662,11 @@ def main():
             negative(model, True)
         else:
             case = json.loads(args.case.read_text())
+            if case["protocol"] == "stack-v1":
+                initial = case["initial"]
+                initial[4] = {int(k): v for k, v in initial[4].items()}
+                quorum_flow.run(Runner(model, task), OUT, CORE, "stack", [initial])
+                return
             if case["protocol"] != PROTOCOL:
                 raise ValueError("unsupported case")
             for step in [*case.get("history", []), case["row"]]:
@@ -665,6 +680,8 @@ def main():
         build(OUT)
         if task in ("ci", "all"):
             q.report["mutations"] = negative(model, False)
+        if task in ("ci", "all", "stack"):
+            quorum_flow.run(q, OUT, CORE, "stack")
         for family in FAMILY.values():
             if task in ("ci", "all", family):
                 q.batches(corpus(family, task == "ci"))

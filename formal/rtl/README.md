@@ -98,3 +98,20 @@ Negative controls require the designated assertion failure or a
 satisfiable output mismatch with a trace. RAM mutations require the
 expected solver answers and watched address. Compilation errors,
 timeouts, missing witnesses and incomplete proofs fail the suite.
+
+## П6 return addresses
+
+Run `python3 -m tools.rtl_formal flow` for the sequencer subset. The
+projection samples one settled strobe at a time with arbitrary AP at
+a write. It reuses the sequencer assignments, the machine's written
+bitmap update and unwritten guard. Induction checks slot isolation,
+pointer direction, page and УСП capture, storage and reset. Witnesses
+include an overwrite, wrap, restoration and post-reset guard. The
+combinational miter checks defined mux lanes and the reader connector.
+The separate ring calculation tracks an arbitrary slot over a full
+window and the first overwrite. Reapplying that window gives the newest
+sixteen frames after further wraps. Matched pushes and pops preserve
+older live frames only when new pushes avoid those slots.
+
+These checks assume the control strobes. Use `make stack-diff` and
+`make quorum-stack` to exercise their timing on the original RTL.

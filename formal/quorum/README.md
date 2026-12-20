@@ -107,3 +107,34 @@ Publish the executable as `iskra-x86_64-linux` beside the updated
 manifest on a new immutable release tag in ddanila/iskra-1256. Update
 the pin in the same change as the model. Re-run the downloaded asset
 through `make quorum-ci` before pushing. Never replace an existing release.
+
+## Subroutines and bank selection
+
+Run `make quorum-stack` for synthetic sequences with both X1:30 settings.
+The adapters start from the same sparse ROM and register seeds. Each
+advances from its own prior result. The testbench clocks the original
+machine through retirement and records the actual reader addresses,
+registers and every written stack slot. The logical mask is compared
+between C and Rattle. A separate observer tracks live slots for interpreting
+the RTL array. The physical array and written-since-reset bitmap must agree
+with the history of observed writes, including overwritten and popped cells.
+
+A CALL at 12FE saves 12FF in П6. RET increments the low byte, reaching
+1200. C and Rattle store 1200 directly. BANK at 1200 sets УСП to one.
+Another BANK on that page leaves it set. A return restores the half of
+the saved address. X1:30 selects the external image independently.
+
+For a never-written slot, compare the pre-retirement guard and fetch,
+excluding the intermediate RTL PC. On an extra RET after sixteen pops,
+the functional pair rejects the slot while RTL can reload its old address.
+The JSON records these observations outside the vote totals. A changed
+outcome fails the run. See [question 32](../../docs/open-questions.md).
+Use `make quorum-replay CASE=build/quorum/case-flow.json` for a failed chain.
+
+The little-endian `stack-v1` request is 46 bytes. Bytes 0–4 are version
+1, raw opcode, operand, reserved byte and read-presence bits in access
+order. Bytes 5–13 hold PC (two bytes), bank bit, ACC, W1, W2, SP and
+live mask (two bytes). Sixteen two-byte return addresses follow. The
+54-byte reply updates that state and appends functional status, read
+count and three two-byte addresses. The proof covers the scalar transition.
+The executable tests also exercise slot indexing, packing and availability.
