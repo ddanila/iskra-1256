@@ -387,7 +387,7 @@ trainer: terminal
 
 terminal:
 	mkdir -p build/functional
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/terminal
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/terminal.$$$$ && mv build/functional/terminal.$$$$ build/functional/terminal
 
 .PHONY: play demo boot-functional
 test: functional
@@ -781,7 +781,7 @@ build/functional/firmware-digits: cosim/digit_conversions.c $(CORE)/functional.c
 firmware-digits: trainer functional build/functional/firmware-digits
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
 
-build/keyboard-edges: cosim/keyboard_edges.c cosim/daro.h cosim/p12_trial.h $(CORE)/cassette.h cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
+build/keyboard-edges: cosim/keyboard_edges.c cosim/contact_schedule.h cosim/daro.h cosim/p12_trial.h $(CORE)/cassette.h cosim/edge_trace.h cosim/power.h $(MACHINE) $(CORE)/screen.c
 	mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) $(CORE)/screen.c -o $@
 
@@ -935,8 +935,10 @@ decimal-gates:
 	vvp $(TRAINER_RTL)/correction.vvp
 decimal-exhaustive: decimal-gates decimal-rtl
 decimal-integrated-diff: trainer-rtl-arithmetic
-decimal-firmware-replay: functional workload-catalog circuit-library-tools $(RTL_TOOLS)
+.PHONY: decimal-corpus
+decimal-corpus: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.p7_corpus
+decimal-firmware-replay: decimal-corpus $(RTL_TOOLS)
 	$(PYTHON) -m tools.decimal_rtl $(RTL_ARGS)
 decimal-verify: decimal-exhaustive decimal-integrated-diff decimal-firmware-replay
 test: decimal-gates
@@ -968,3 +970,69 @@ rtl-verify: trainer-rtl-verify decimal-exhaustive decimal-firmware-replay periph
 rtl-four-state: trainer build/keyboard-edges build/keyboard.vvp
 	$(PYTHON) -m tools.trainer_rtl four-state
 rtl-verify: $(if $(filter verilator,$(TRAINER_SIM)),rtl-four-state)
+
+$(TRAINER_RTL)/obj8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
+	mkdir -p $(TRAINER_RTL)
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GEXPANSION=1 --Mdir $(TRAINER_RTL)/obj8 -Wno-fatal $(filter %.sv,$^)
+build/keyboard8.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.EXPANSION=1 -o $@ $(filter %.sv,$^)
+$(TRAINER_RTL)/obj-timed/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
+	mkdir -p $(TRAINER_RTL)
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GDECIMAL_TIMING=1 --Mdir $(TRAINER_RTL)/obj-timed -Wno-fatal $(filter %.sv,$^)
+build/keyboard-timed.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.DECIMAL_TIMING=1 -o $@ $(filter %.sv,$^)
+
+.PHONY: decimal-timing
+decimal-timing:
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s decimal_timing_check -o $(TRAINER_RTL)/timing.vvp rtl/*.sv cosim/decimal_timing_check.sv
+	vvp $(TRAINER_RTL)/timing.vvp
+
+.PHONY: expansion-boundaries
+expansion-boundaries:
+	mkdir -p $(TRAINER_RTL)
+	iverilog -g2012 -Wall -s expansion_check -o $(TRAINER_RTL)/expansion.vvp rtl/*.sv cosim/expansion_check.sv
+	vvp $(TRAINER_RTL)/expansion.vvp
+
+.PHONY: decimal-timing-formal
+decimal-timing-formal: undocumented-formal
+	mkdir -p $(TRAINER_RTL)
+	yosys -ql $(TRAINER_RTL)/decimal-sat.log -p 'read_verilog -sv rtl/decimal.sv rtl/flags.sv rtl/datapath.sv rtl/alu.sv cosim/decimal_timing_sat.sv; prep -top decimal_timing_sat -flatten; async2sync; opt; sat -seq 20 -set-at 1 clear 1 -prove bad 0 -verify -show-inputs'
+
+TIMED_TOOLS = trainer build/keyboard-edges build/keyboard-timed.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj-timed/Vstartup_integrated)
+EXPANSION_TOOLS = $(RTL_TOOLS) build/keyboard8.vvp $(if $(filter verilator,$(TRAINER_SIM)),$(TRAINER_RTL)/obj8/Vstartup_integrated)
+.PHONY: decimal-timing-diff decimal-timing-firmware decimal-timing-verify
+decimal-timing-diff: $(TIMED_TOOLS)
+	$(PYTHON) -m tools.trainer_rtl timing $(RTL_ARGS)
+decimal-timing-firmware: $(TIMED_TOOLS) decimal-corpus
+	$(PYTHON) -m tools.decimal_rtl --timed $(RTL_ARGS)
+decimal-timing-verify: decimal-timing decimal-timing-formal decimal-timing-diff decimal-timing-firmware
+
+.PHONY: expansion-rtl expansion-integrated-diff expansion-programs expansion-verify
+expansion-rtl: expansion-boundaries $(EXPANSION_TOOLS)
+	$(PYTHON) -m tools.expansion_rtl --probe
+	$(PYTHON) -m tools.trainer_rtl matrix --ram 8
+expansion-integrated-diff: $(EXPANSION_TOOLS)
+	$(PYTHON) -m tools.expansion_rtl --limits $(RTL_ARGS)
+expansion-programs: functional workload-catalog $(EXPANSION_TOOLS)
+	$(PYTHON) -m tools.expansion_rtl $(RTL_ARGS)
+expansion-verify: expansion-rtl expansion-integrated-diff expansion-programs
+
+test: decimal-timing expansion-boundaries
+
+RTL_SEARCH_LIMIT ?= 2
+RTL_SEARCH_ARGS = $(RTL_ARGS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) --limit $(RTL_SEARCH_LIMIT)
+.PHONY: rtl-gaps rtl-search rtl-minimize rtl-discoveries-verify rtl-replay rtl-extended-verify
+# Preserve a full integrated report when present. A clean checkout first
+# builds the program baseline. Run rtl-verify to refresh the larger corpus.
+build/rtl-coverage/coverage.json:
+	$(MAKE) rtl-coverage-verify
+rtl-gaps rtl-search rtl-minimize rtl-discoveries-verify: build/rtl-coverage/coverage.json
+rtl-search rtl-minimize rtl-discoveries-verify: trainer functional workload-catalog
+rtl-discoveries-verify rtl-replay: $(RTL_TOOLS)
+rtl-gaps rtl-search rtl-minimize rtl-discoveries-verify:
+	$(PYTHON) -m tools.rtl_search $(if $(findstring discoveries,$@),verify,$(@:rtl-%=%)) $(RTL_SEARCH_ARGS)
+rtl-replay: functional
+	$(PYTHON) -m tools.rtl_search verify --replay "$(CASE)" $(RTL_ARGS)
+rtl-extended-verify: rtl-verify decimal-timing-verify expansion-verify
+	$(PYTHON) -m tools.rtl_search verify --extended $(RTL_SEARCH_ARGS)

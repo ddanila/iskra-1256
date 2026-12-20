@@ -5,6 +5,8 @@ module decimal_check;
     wire busy,call,write,low,high,flag,finish,invalid;
     wire [4:0] address;
     wire [7:0] result;
+    wire [15:0] strobe=0;
+    wire service,carry225;
     decimal_transfer dut(.*);
     task pulse;
         begin #1; commit=1; #1; commit=0; #1; end

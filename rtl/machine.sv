@@ -11,11 +11,11 @@ endmodule
 
 // Keep clk stable while hold_cpu is high. Continue pulsing commit for
 // service steps. The direct local byte and pull-up trials are opt-in.
-module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
+module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0, DECIMAL_TIMING=0,
                       parameter GROUP_K=0, ARITHMETIC_C4=0,
                       parameter [5:0] PIN15=6'bxxxxxx,
                       parameter WRITEBACK=0, EMPTY_EXPANSION=0, GUARD_ROM=0,
-                      parameter DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
+                      parameter EXPANSION=0, DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
                       parameter [3:0] PIN13=4'hx)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
@@ -49,11 +49,11 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     cycle_pin decision(rgm,decoded,base_cycle_n);
     wire arithmetic;
     nand p5_d14a(arithmetic,d3[6],d3[5]);
-    wire net234;
-    generate if (CYCLE_FEEDBACK) begin : feedback
+    wire net234,dec_service,dec_carry;
+    generate if (CYCLE_FEEDBACK || DECIMAL_TIMING) begin : feedback
         reg held;
         wire next_hold;
-        cycle_latch latch(held,arithmetic,t[0],t[10],t[13],carry225,next_hold);
+        cycle_latch latch(held,arithmetic,t[0],t[10],t[13],DECIMAL_TIMING ? dec_carry : carry225,next_hold);
         // Sample before f0 falls. Service commits alone never move the latch.
         always @(posedge clk or posedge clear)
             if (clear) held <= 1'bx;
@@ -96,7 +96,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                    (transfer & t[4]) | ((tab | pk | ret) & t[1]));
     wire dispatch = INDEXED_ROM && (pk || tab);
     wire ap_load = f0 & ~d27_n & ~dispatch;
-    wire operand = t[4] & f0 & p5b[7] & p5b[15] & ~indirect & ~(short_read && (minus || field_op)) & ~(dispatch && tab);
+    wire operand = !decimal_op && t[4] & f0 & p5b[7] & p5b[15] & ~indirect & ~(short_read && (minus || field_op)) & ~(dispatch && tab);
     wire page_load = fc & ((t[5] & pv) | (t[2] & ret));
     wire carry_page = t[1] & fc & ~d3[10];
     wire [2:0] sel;
@@ -114,7 +114,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire group_b = WRITEBACK && (rgm[7] || minus) && !rgm[5:4];
     wire field_store = field_op && &rgm[7:6];
     wire decimal_op = DECIMAL && arithmetic;
-    assign cycle_n = !decimal_op && (base_cycle_n | (indirect && field_op));
+    assign cycle_n = (!decimal_op || DECIMAL_TIMING) && (base_cycle_n | (indirect && field_op));
     wire k1 = WRITEBACK && !(p5c[6] && p5c[7]);
     wire indexed = indirect || short_read || group_b;
     wire b_select_n = ~(group_b && t[1]);
@@ -293,9 +293,10 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire dec_busy,dec_call,dec_write,dec_low,dec_high,dec_flag,dec_finish,dec_invalid;
     wire [4:0] dec_address;
     wire [7:0] dec_result;
-    decimal_transfer decimal_path(commit,clear,decimal_op && f0 && t[0] && !hold_cpu,
+    decimal_transfer #(.TIMED(DECIMAL_TIMING)) decimal_path(commit,clear,decimal_op && f0 && t[0] && !hold_cpu,
         ~d3[5],~acc,pending,answered,response[7:0],dec_busy,dec_call,dec_write,
-        dec_low,dec_high,dec_flag,dec_finish,dec_invalid,dec_address,dec_result);
+        dec_low,dec_high,dec_flag,dec_finish,dec_invalid,dec_address,dec_result,
+        t & {16{f0}},dec_service,dec_carry);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             service_flags <= 0;
@@ -306,7 +307,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
             flags_valid <= 0;
             flag_clock <= 0;
             prev_alu_t1 <= 0;
-        end else if (hold_cpu) begin
+        end else if (hold_cpu || dec_low || dec_high) begin
             flag_clock <= 0;
             if (dec_low) begin
                 service_flags <= 1;
@@ -386,9 +387,9 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
     wire [15:0] pins_n;
     p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);
-    // Only accept fully resolved direct addresses on the local 4 KiB board.
+    // Address 12 selects a second independent board only in the expansion trial.
     wire resolved = (^{pins_n,write} !== 1'bx);
-    wire eligible = resolved && (&pins_n[15:12]);
+    wire eligible = resolved && (&pins_n[15:13]) && (EXPANSION || pins_n[12]);
     wire access_wait = LOCAL_BYTE && events[11];
     assign timeout = EMPTY_EXPANSION && access_wait && resolved && !eligible;
     // Never use an unresolved accumulator as a ROM index or device byte.
@@ -416,18 +417,29 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     assign consume = read_wait && !pointer_reply && (read_mode==READ_IDLE || read_mode==READ_PLUS);
     assign read_stop = read_wait && !pointer_reply && !consume;
     // Guard the settled bus before committing a ROM strobe.
-    wire rom_access = gate || operand || lookup;
+    // AP may change on the operand or lookup commit while f0 remains high.
+    // Check only the address sampled before that commit.
+    wire rom_access = gate || (operand && !events[2]) || (lookup && !extended[0]);
     assign rom_hole = GUARD_ROM && rom_access && rom_valid!==1'b1;
-    assign hold_cpu = dec_busy || unknown_input || io_pending || rom_hole || access_wait || pending || read_wait;
+    assign hold_cpu = (DECIMAL_TIMING ? dec_service : dec_busy) || unknown_input || io_pending || rom_hole || access_wait || pending || read_wait;
     // The pointer is a whole byte. Only the final transfer selects a field.
     wire [1:0] part = indirect && period==0 ? 0 : field;
     wire [7:0] store_byte = part==2 ? {~rio[3:0],4'hx} :
                             part==1 ? {4'hx,~rio[3:0]} : ~rio;
     wire [11:0] ram_address=dec_busy ? {7'b0,dec_address} : ~pins_n[11:0];
-    p2_transaction ram(commit,clear,dec_busy ? dec_call : call,ready,ram_address[11:1],
+    wire base_pending,base_answer,extra_pending,extra_answer;
+    wire [15:0] base_response,extra_response;
+    wire second=EXPANSION && !dec_busy && (pending ? extra_pending : start_call && !pins_n[12]);
+    assign pending=base_pending || extra_pending;
+    assign answered=base_answer || extra_answer;
+    assign response=extra_pending ? extra_response : base_response;
+    p2_transaction ram(commit,clear,dec_busy ? dec_call : call && !second,ready,ram_address[11:1],
                        dec_busy ? dec_write : write,1'b0,ram_address[0],
                        {8'hxx,dec_busy ? dec_result : store_byte},dec_busy ? 2'b00 : part,
-                       pending,answered,response);
+                       base_pending,base_answer,base_response);
+    p2_transaction expansion(commit,clear,call && second,ready,ram_address[11:1],
+                       write,1'b0,ram_address[0],{8'hxx,store_byte},part,
+                       extra_pending,extra_answer,extra_response);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             withdrawn <= 0;

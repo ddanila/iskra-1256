@@ -67,7 +67,14 @@ def run(
     guard=None,
     options=(),
     settings=None,
+    ram=4,
+    timed=False,
+    extra_seed=None,
+    extra_delay=None,
 ):
+    press_key = name == "key" or name.startswith("delay")
+    if ram == 8 and not p7:
+        name = "8k-" + name
     folder = OUT / "cases" / name
     folder.mkdir(exist_ok=True, parents=True)
     (folder / "failure.json").unlink(missing_ok=True)
@@ -79,20 +86,27 @@ def run(
         if source
         else ""
     )
-    keys = (
-        list(trainer.contacts(text))
-        if source
-        else ([0x63] if name == "key" or name.startswith("delay") else [])
-    )
+    keys = list(trainer.contacts(text)) if source else ([0x63] if press_key else [])
     if contacts is not None:
-        keys = [int(k, 16) for k in contacts]
+        keys = contacts
     if p7 and contacts is None:
         keys = [1]
     path = folder / "keys"
-    path.write_text("".join(f"{key:02x}\n" for key in keys))
+    tokens = contacts if contacts is not None else [f"{k:02x}" for k in keys]
+    path.write_text("".join(t + "\n" for t in tokens))
+    rows = []
+    for token in tokens:
+        match = re.fullmatch(r"([0-9a-fA-F]{1,2})(?:([+@])([0-9]{1,9}))?", token)
+        if not match or (match[2] == "@" and (p7 or match[3] != "6000")):
+            raise ValueError(token)
+        rows.append(
+            f"{match[1]} {match[3] if match[2] == '+' else 0} {match[3] if match[2] == '@' else 0}\n"
+        )
+    schedule = folder / "schedule"
+    schedule.write_text("".join(rows))
     if source:
         (folder / "source.txt").write_text(source + "\n")
-        fast = trainer.replay(text)
+        fast = trainer.replay(text, ram)
         lines = fast.decode("latin1").strip().splitlines()
         ok = (
             lines[-1] == expected
@@ -103,13 +117,24 @@ def run(
         if not ok:
             raise ValueError((name, lines[-3:]))
     compact = bool(source) or contacts is not None
-    command = [str(VLT)] if accelerate else ["vvp", "build/keyboard.vvp"]
+    if ram not in (4, 8):
+        raise ValueError(ram)
+    suffix = "8" if ram == 8 else ""
+    if timed:
+        if not compact or ram != 4:
+            raise ValueError("timed replay requires a compact 4 KiB session")
+        suffix = "-timed"
+    command = (
+        [str(OUT / ("obj" + suffix) / VLT.name)]
+        if accelerate
+        else ["vvp", f"build/keyboard{suffix}.vvp"]
+    )
     args = [
         "+trainer",
         "+trace=/dev/stdin",
         f"+seed={seed}",
         f"+stage={stage}",
-        f"+keys={path}",
+        f"+keys={schedule}",
         f"+count={len(keys)}",
         f"+latency={ram_delay}",
         f"+io_delay={io_delay}",
@@ -120,6 +145,12 @@ def run(
         args.append("+contact" if contacts is None else "+p7_session")
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env.update(settings or {})
+    if ram == 8:
+        extra_seed = seed if extra_seed is None else extra_seed
+        env["ISKRA_EXPANSION"] = str(extra_seed)
+        args.append(f"+extra_seed={extra_seed}")
+        if extra_delay is not None:
+            args.append(f"+extra_latency={extra_delay}")
     if p7 and contacts is not None:
         env["ISKRA_P7_SESSION"] = "1"
     args.extend(options)
@@ -161,7 +192,7 @@ def run(
                     stdin=native.stdout,
                     stdout=rtl,
                     stderr=subprocess.STDOUT,
-                    timeout=1800 if accelerate else 14400,
+                    timeout=5400 if accelerate else 43200,
                     check=False,
                 )
             finally:
@@ -196,6 +227,10 @@ def run(
         raise ValueError((name, status, result.returncode, actual[-480:], log[-150:]))
     output = bytes.fromhex("".join(re.findall("^D (..)$", log, re.MULTILINE)))
     waits = re.findall(r"wait (....) after (\d+) retirements", log)
+    if re.findall(r"^STOP .*", log, re.MULTILINE) != re.findall(
+        r"^STOP .*", actual, re.MULTILINE
+    ):
+        raise ValueError((name, "scheduled STOP"))
     if waits != re.findall(r"Armed at (....) after (\d+) retirements", actual):
         raise ValueError((name, "wait mismatch"))
     if guard:
@@ -229,6 +264,7 @@ def run(
     (folder / "screen.bin").write_bytes(output)
     info = {
         "case": name,
+        "ramKiB": ram,
         "engine": command[0],
         "args": args,
         "waits": waits,
@@ -241,13 +277,13 @@ def run(
     return output
 
 
-def matrix():
+def matrix(ram=4):
     for seed in range(13):
-        run(f"power-{seed}", seed=seed)
+        run(f"power-{seed}", seed=seed, ram=ram)
     for stage in [1, 2]:
-        run(f"reset-{stage}", stage=stage)
-    run("delay-ram", ram_delay=3)
-    run("delay-io", io_delay=2)
+        run(f"reset-{stage}", stage=stage, ram=ram)
+    run("delay-ram", ram_delay=3, ram=ram)
+    run("delay-io", io_delay=2, ram=ram)
 
 
 if __name__ == "__main__":
@@ -255,6 +291,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "group",
         choices=[
+            "timing",
             "four-state",
             "boot",
             "key",
@@ -267,19 +304,39 @@ if __name__ == "__main__":
     )
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--verilator", action="store_true")
+    parser.add_argument("--ram", choices=(4, 8), type=int, default=4)
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True, parents=True)
+    if args.group == "timing":
+        with ThreadPoolExecutor(args.jobs) as pool:
+            jobs = [
+                pool.submit(
+                    run,
+                    "timed-" + name,
+                    source,
+                    total,
+                    timed=True,
+                    ram_delay=2 if name == "add" else 0,
+                    accelerate=args.verilator,
+                )
+                for group, name, source, total in programs()
+                if group in ("smoke", "arithmetic")
+            ]
+            for job in jobs:
+                job.result()
     if args.group == "four-state":
         _, _, source, total = next(programs())
-        run("add-icarus", source, total)
+        run("add-icarus", source, total, ram=args.ram)
     for name in ("boot", "key"):
         if args.group in (name, "smoke", "verify"):
-            run(name)
+            run(name, ram=args.ram)
     if args.group in ("matrix", "verify"):
-        matrix()
+        matrix(args.ram)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = [
-            pool.submit(run, name, source, total, accelerate=args.verilator)
+            pool.submit(
+                run, name, source, total, ram=args.ram, accelerate=args.verilator
+            )
             for group, name, source, total in programs()
             if args.group in (group, "verify")
         ]

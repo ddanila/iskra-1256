@@ -7,11 +7,12 @@ reg [14:0] pcs[0:15];
 reg [7:0] ops[0:15],accs[0:15];
 reg [23:0] acts[0:15];
 reg [2:0] ws[0:15];
-reg [11:0] addrs[0:15];
+reg [12:0] addrs[0:15];
 reg [7:0] bytes_seen[0:15];
 reg [16383:0] fetched=0,completed=0,operands=0,lookups=0,taken=0,skipped=0;
 reg [255:0] decoded_ops=0;
-reg [15:0] mem_seen=0,dec_seen=0;
+reg [31:0] mem_seen=0;
+reg [15:0] dec_seen=0;
 task history;
     integer i,j;
     begin
@@ -28,7 +29,7 @@ task observe_rtl;
         if(ev[23] || ev[13] || ev[21] || ev[22]) begin
             j=head%16; head++;
             steps[j]=tick; pcs[j]=last_pc; ops[j]=rgm; acts[j]=ev;
-            ws[j]=w; accs[j]=dut.acc; addrs[j]={dut.ram.a,dut.ram.hi};
+            ws[j]=w; accs[j]=dut.acc; addrs[j]=ram_addr;
             bytes_seen[j]=transferred;
         end
         if(cov) begin
@@ -54,8 +55,8 @@ task observe_rtl;
                 end
             end
             if(ev[13]) begin
-                j={dut.ram.write,dut.ram.part,dut.ram.hi};
-                if(!mem_seen[j]) $fdisplay(cov,"ram %b %b %b",dut.ram.write,dut.ram.part,dut.ram.hi);
+                j={ram_addr[12],ram_wr,ram_part,ram_addr[0]};
+                if(!mem_seen[j]) $fdisplay(cov,"ram %b %b %b %b",ram_addr[12],ram_wr,ram_part,ram_addr[0]);
                 mem_seen[j]=1;
             end
             if(ev[22]) $fdisplay(cov,"io %02h %02h %h %b",device,command,saved_status,saved_ack);

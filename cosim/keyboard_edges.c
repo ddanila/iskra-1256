@@ -1,4 +1,5 @@
 #include "power.h"
+#include "contact_schedule.h"
 #include "edge_trace.h"
 #include <stdlib.h>
 #include "screen.h"
@@ -59,7 +60,7 @@ static void event(iskra_machine *m,unsigned edge,unsigned pc) {
   if(s->events&ISKRA_EV_ANSWER) {
     iskra_memory_request r=s->memory.request;
     iskra_word w=r.write ? r.data : s->memory.response;
-    printf("%x %x %x %x %x\n",2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
+    printf("%x %x %x %x %x\n",4096*s->second_bank+2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
   }
 }
 
@@ -94,14 +95,24 @@ int main(int argc,char **argv) {
   if(scripted) peripherals();
   iskra_screen_init(&screen);
   iskra_machine m;
-  assert(iskra_machine_init(&m,rom,sizeof rom,iskra_circuit_boot()));
+  iskra_profile profile=iskra_circuit_boot();
+  bool expanded=profile.experiment.expansion=getenv("ISKRA_EXPANSION")!=NULL;
+  assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
   iskra_state *s=&m.state;
   fill(&s->ram,seed);
+  if(expanded) {
+    unsigned extra=atoi(getenv("ISKRA_EXPANSION"));
+    if(extra>=sizeof seeds/sizeof *seeds) return 2;
+    fill(&s->expansion,extra);
+  }
+  unsigned limit=getenv("ISKRA_RETIRE_LIMIT") ? atoi(getenv("ISKRA_RETIRE_LIMIT")) : 0;
+  unsigned until_stop=0;
+  bool stopping=false;
   if(stage==1) reset(&m);
   unsigned previous=0,repeats=0;
   unsigned pc=0,last_poll=ISKRA_ROM_SIZE,delivered=0,display=0,retired=0;
-  for (unsigned edge=0;edge<(scripted ? 300000000u : 400000u);edge++) {
+  for (unsigned edge=0;edge<(scripted ? 1200000000u : 400000u);edge++) {
     if (s->io.pending) answer(&m);
     else {
       iskra_result result=iskra_machine_tick(&m);
@@ -109,7 +120,7 @@ int main(int argc,char **argv) {
         unsigned ap=iskra_machine_observe(&m).address;
         fprintf(stderr,"guard %04x %02x after %u\n",ap,rom[ap],retired);
         printf("%x %x %x %x\n",ap,rom[ap],retired,edge);
-        snapshot(&s->ram);
+        snapshot(&s->ram); if(expanded) snapshot(&s->expansion);
         return ferror(stdout);
       }
       if (result!=ISKRA_PROGRESS) {
@@ -120,6 +131,14 @@ int main(int argc,char **argv) {
     unsigned ev=s->events;
     if (ev&ISKRA_EV_CAPTURE) pc=iskra_machine_observe(&m).address;
     if (ev&ISKRA_EV_RETIRE) retired++;
+    if(ev&ISKRA_EV_CAPTURE) {
+      check_interrupt(retired,&stopping);
+      if(stopping && s->keyboard.armed) {
+        assert(iskra_contact(&s->keyboard,79,true) && iskra_contact(&s->keyboard,79,false));
+        fprintf(stderr,"STOP %u\n",retired);
+        stopping=false;
+      }
+    }
     bool wait=false;
     if ((ev&ISKRA_EV_CAPTURE) && s->seq.rgm==0x28 && s->keyboard.armed && !s->keyboard.request) {
       if (last_poll==pc && (!trainer || retired-previous==5)) repeats++;
@@ -139,6 +158,7 @@ int main(int argc,char **argv) {
         iskra_screen_write(&screen,s->io.output);
       }
       display++;
+      if(until_stop && !--until_stop) stopping=true;
     }
     if(!compact) trace(&m);
     else if(ev&(ISKRA_EV_RETIRE|ISKRA_EV_ANSWER|ISKRA_EV_IO_CALL|ISKRA_EV_IO_REPLY))
@@ -148,10 +168,16 @@ int main(int argc,char **argv) {
              s->io.input,s->io.status,s->io.answered,
              4*s->keyboard.armed+2*s->keyboard.request+s->keyboard.ready);
     }
+    if (limit && retired==limit) {
+      snapshot(&s->ram);
+      if(expanded) snapshot(&s->expansion);
+      return ferror(stdout);
+    }
     if (!wait) continue;
+    if(stopping || until_stop || interrupt_at) return 2;
     fprintf(stderr,"wait %04x after %u retirements and %u steps\n",pc,retired,edge+1);
     if (!scripted) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
-    snapshot(&s->ram);
+    snapshot(&s->ram); if(expanded) snapshot(&s->expansion);
     repeats=0;
     last_poll=ISKRA_ROM_SIZE;
     if(stage==2) { reset(&m); stage=1; continue; }
@@ -160,7 +186,8 @@ int main(int argc,char **argv) {
       return ferror(stdout);
     }
     unsigned code=1;
-    if(scripted && (fscanf(keys,"%x",&code)!=1 || code>255 || (code&127)>=107)) return 2;
+    char token[40];
+    if(scripted && (fscanf(keys,"%39s",token)!=1 || !parse_contact(token,trainer,retired,&code,&until_stop) || code>255 || (code&127)>=107)) return 2;
     if(code&128) assert(iskra_contact(&s->keyboard,ISKRA_SHIFT,true));
     unsigned sw=(code&127)+1;
     assert(iskra_contact(&s->keyboard,sw,true) && iskra_contact(&s->keyboard,sw,false));
