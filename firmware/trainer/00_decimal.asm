@@ -53,17 +53,23 @@ finish_shifted_digit_pair:
     ST.H [split_pair]         ; 0016 ↑С(А)
     RET                       ; 0017 ВВ
 .endscope
+
+; Scientific directory. For each function, read the same column twice.
+; First row → B5, byte offset relative to $0103. Second row → A4,
+; high digit = first half (0 high, 1 low), low digit survives phase
+; changes and helps choose the continuation at $0279. See П7 $3A00/$3B00.
+; In each row the first six columns are ASIN, ACOS, ATAN, SH, CH, TH.
     .byte $58, $5E, $68, $A5, $A5, $A5 ; 0018 lookup via $0064
-    .byte $00                 ; 001E lookup
-    .byte $A5, $26, $23, $27, $90 ; 001F lookup via $0064
-    .byte $12, $1C            ; 0024 unclassified
-    .byte $7E                 ; 0026 lookup
+    .byte $00, $A5            ; 001E lookup · SQRT, EXP
+    .byte $26, $23, $27, $90  ; 0020 lookup · SIN, COS, TAN, LN
+    .byte $12, $1C            ; 0024 lookup columns C,D · П7 ГР, РГ only
+    .byte $7E                 ; 0026 lookup · general power via $0844 or $085E
     .byte $00                 ; 0027 unclassified
     .byte $07, $17, $07, $10, $11, $13 ; 0028 lookup via $0069
-    .byte $13                 ; 002E lookup
-    .byte $12, $0C, $1C, $08, $00 ; 002F lookup via $0069
-    .byte $00, $10            ; 0034 unclassified
-    .byte $00                 ; 0036 lookup
+    .byte $13, $12            ; 002E lookup · SQRT, EXP
+    .byte $0C, $1C, $08, $00  ; 0030 lookup · SIN, COS, TAN, LN
+    .byte $00, $10            ; 0034 lookup columns C,D · П7 ГР, РГ only
+    .byte $00                 ; 0036 lookup · general power
     .byte $13                 ; 0037 unclassified
     .byte $55, $56            ; 0038 lookup via $0059
     .byte $38                 ; 003A unclassified
@@ -100,39 +106,70 @@ emit_arithmetic_diagnostic:
     RET                       ; 005D ВВ
     .byte $38                 ; 005E unclassified
 
-; observed · Index two tables from the low nibble of A5
-lookup_digit_pair:
-    ST.L A5                   ; 005F ↑МА
-    ST.L A3                   ; 0060 ↑МА
-    ADD.L A5                  ; 0061 +МА
+; observed · Start a packed selector stream using the function index and scale
+; Contract · П10, page zero. $085E passes a function number in ACC,
+;   $0844 passes fourteen for power. B2 is the signed scale header of
+;   the group at zero. Reserve one more digit pair by decrementing B1.
+;   A5.low selects a column, A3.low becomes zero. The first store
+;   clears ACC, so $0060 does not copy the function. Compare П7 $3A6B.
+;   The stream uses all three digit groups, A0…A7, B0…B5, B7, $35,
+;   $37 and flags. In the SH/TH replays $07EB leaves the result in
+;   group zero and B2, B0 = $C0, ACC and PAGE zero. RET to $0860,
+;   then $3A4F in П9. Range errors can call the diagnostic printer.
+start_scientific_function:
+.scope
+.reg function_digit, A5
+.reg arithmetic_mode, A3
+.reg selector_offset, B5
+.reg selector_control, A4
+.reg guard_boundary, B1
+.reg scale_header, B2
+    ST.L function_digit       ; 005F ↑МА
+    ST.L arithmetic_mode      ; 0060 ↑МА
+    ADD.L function_digit      ; 0061 +МА
     ADDI $18                  ; 0062 +С
     TABLE                     ; 0064 ТАБ
-    ST B5                     ; 0065 ↑В
-    ADD.L A5                  ; 0066 +МА
+    ST selector_offset        ; 0065 ↑В
+    ADD.L function_digit      ; 0066 +МА
     ADDI $28                  ; 0067 +С
     TABLE                     ; 0069 ТАБ
-    ST A4                     ; 006A ↑А
-    ADD B1                    ; 006B +В
+    ST selector_control       ; 006A ↑А
+    ADD guard_boundary        ; 006B +В
     SUBK.ST 1                 ; 006C −К↑
-    ADD B2                    ; 006D +В
+    ADD scale_header          ; 006D +В
     ANDI magnitude_mask       ; 006E ∧
+; Let e = B2 & $7F. After +$C0 modulo 256, +$C1 carries
+; exactly when e < $40 or e = $7F. Thus −1 keeps the ordinary
+; stream. −2 through −64 (including the zero header) test SH/TH.
     ADDI $C0                  ; 0070 +С
     ADDI $C1                  ; 0072 +С
     BW2 .initialize_sign      ; 0074 УП2
-    ADD.L A5                  ; 0076 +МА
-    XORI $03                  ; 0077 ДС
-    BW1 .set_digit_bounds     ; 0079 УП1
-    ADD.L A5                  ; 007B +МА
-    XORI $05                  ; 007C ДС
+    ADD.L function_digit      ; 0076 +МА
+    XORI $03                  ; 0077 ДС · SH enters $0081 with ACC zero
+    BW1 .small_hyperbolic     ; 0079 УП1
+    ADD.L function_digit      ; 007B +МА
+    XORI $05                  ; 007C ДС · only TH falls through to add one
     BNW1 .initialize_sign     ; 007E УП0
     ADDK 1                    ; 0080 +К
+.endscope
 
-.set_digit_bounds:
+; Entry · $0079 supplies zero for SH, $0080 one for TH.
+;   Replace the initial offset $A5 with $CA and the control byte
+;   with $19 or $1A. ST clears ACC before ORI. $0938 returns the
+;   low digit A of $01CD. Later $041B reads $0419 or $041A.
+.small_hyperbolic:
+.scope
+.reg selector_control, A4
+.reg selector_offset, B5
     ADDI $19                  ; 0081 +С
-    ST A4                     ; 0083 ↑А
+    ST selector_control       ; 0083 ↑А
     ORI $CA                   ; 0084 ∨
-    ST B5                     ; 0086 ↑В
+    ST selector_offset        ; 0086 ↑В
+.endscope
 
+; Entry · Both the skip branches and the replacement store clear ACC.
+;   Save the sign and original function at $35 before $0096 changes
+;   A5.low. Clear A6, A7 and $37, then start with B7 = $98.
 .initialize_sign:
     ST A6                     ; 0087 ↑А
     ST A7                     ; 0088 ↑А
@@ -144,17 +181,27 @@ lookup_digit_pair:
     ADDI $98                  ; 0091 +С
     ST B7                     ; 0093 ↑В
 
-decimal_dispatch_decimal_lookup:
+; Contract · With ACC zero, page and bank zero, read the next
+;   half through B5 and A4.high. The store at $009A preserves
+;   the low carry from digit + 9. Digits 0…6 keep A5.low and set
+;   mode zero via $00F2. For 7…15 the carry leaves index 0…8
+;   in A2.low. Copy it to A5.low for the page-two action.
+;   The mode-zero dispatch at $07E2 loops here. Compare П7 $3B52.
+next_scientific_operation:
+.scope
+.reg operation_digit, A5
+.reg action_index, A2
     CALL dispatch_decimal_lookup ; 0094 ПВ
-    ST.L A5                   ; 0096 ↑МА
+    ST.L operation_digit      ; 0096 ↑МА
     ORI $09                   ; 0097 ∨
-    ADD.L A5                  ; 0099 +МА
-    ST.L A2                   ; 009A ↑МА
+    ADD.L operation_digit     ; 0099 +МА
+    ST.L action_index         ; 009A ↑МА
     BNW1 route_decimal_mode   ; 009B УП0
-    ADD.L A2                  ; 009D +МА
-    ST.L A5                   ; 009E ↑МА
-    ADD.L A2                  ; 009F +МА
+    ADD.L action_index        ; 009D +МА
+    ST.L operation_digit      ; 009E ↑МА
+    ADD.L action_index        ; 009F +МА
     DISPATCH $02              ; 00A0 ПК
+.endscope
     .byte lo(subtract_b1_from_08) ; 00A2 dispatch offset
     .byte lo(adjust_digit_pointer) ; 00A3 dispatch offset
     .byte lo(save_a1_and_copy_b1_to_a0_with_b7) ; 00A4 dispatch offset

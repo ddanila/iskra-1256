@@ -726,17 +726,28 @@ route_translated_selector:
     DISPATCH $39              ; 3F79 ПК
     .byte lo(dispatch_expression_selector) ; 3F7B dispatch offset
 
-; Contract · Control bit five selects a one-byte Boolean from $42 to pointer seven. Otherwise apply any pending conversion and write the packed pairs followed by B2. Return at $3F87 or $3F90.
+; Contract · On page zero in П9, test destination bit five of $44.
+;   W1 clear means Boolean. Copy $42 through B0 to pointer seven,
+;   keeping the pointer, and RET at $3F87. For B:=1 accepted after
+;   a tape fault, $42 still belongs to the preceding literal for C.
+;   See p12-pause-class and p12-pause-reverse. W1 set selects a
+;   numeric conversion and RET at $3F90. Both stores use A0, A7 and
+;   flags. ACC and page return to zero. A conversion can report an
+;   error in П10 before the store.
 store_typed_value:
     CALL test_control_bit_five ; 3F7C ПВ
-    BW1 .check_flag           ; 3F7E УП1
+    BW1 .store_number           ; 3F7E УП1
     ADD [boolean_value]       ; 3F80 +Я
     ST B0                     ; 3F82 ↑В
     ADDI $74                  ; 3F83 +С
     CALL write_pointed_byte   ; 3F85 ПВ
     RET                       ; 3F87 ВВ
 
-.check_flag:
+; Entry · From $3F7E with ACC zero. Apply the requested conversion
+;   to the number in group zero and B2. Clear the previous Boolean
+;   at $42 and store the pairs then header through pointer seven.
+;   For A in p12-pause-class write 10 00 00 00 at $00F8…$00FB.
+.store_number:
     CALL apply_pending_conversion ; 3F88 ПВ
     ST [expression_flags]     ; 3F8A ↑Я
     ADDI $74                  ; 3F8C +С

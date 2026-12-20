@@ -13,9 +13,13 @@ from .trainer_cases import Case, expression
 TRAINER = json.loads(
     (Path(__file__).resolve().parents[1] / "firmware/trainer-replays.json").read_text()
 )
-P7_QUOTIENT = json.loads(
-    (Path(__file__).resolve().parents[1] / "firmware/p7-quotient-replays.json").read_text()
-)
+P7_LINES = {}
+for group in ("quotient", "scientific"):
+    path = Path(__file__).resolve().parents[1] / f"firmware/p7-{group}-replays.json"
+    examples = json.loads(path.read_text())
+    if P7_LINES.keys() & examples.keys():
+        raise ValueError(f"duplicate П7 example in {path}")
+    P7_LINES.update(examples)
 
 ENTIER = {
     "entier-tail": ("-1.01", "13.0000"),
@@ -109,7 +113,7 @@ def runs(image):
         yield from p7_quotes.runs()
         yield from p7_printer.runs()
         yield from p7_keys.EXAMPLES.values()
-        for name, example in P7_QUOTIENT.items():
+        for name, example in P7_LINES.items():
             yield {
                 "id": name,
                 "image": image,
@@ -141,8 +145,8 @@ def validate(run, output, path):
     name = run["id"]
     if name in p7_keys.EXAMPLES:
         p7_keys.validate(name, output)
-    if name in P7_QUOTIENT and display(output) != P7_QUOTIENT[name]["display"]:
-        raise ValueError(f"{name} quotient display changed")
+    if name in P7_LINES and display(output) != P7_LINES[name]["display"]:
+        raise ValueError(f"{name} immediate display changed")
     if name in p7_printer.EXAMPLES or "paper" in TRAINER.get(name, {}):
         paper = b"" if run.get("printerDisconnected") else (path / "paper").read_bytes()
         if name in p7_printer.EXAMPLES:

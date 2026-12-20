@@ -47,9 +47,9 @@ the header $01. For negative input the corresponding header is $81.
 
 The [independent calculation](../tools/quotient-algorithms.mjs) uses
 integers in units of the last decimal place. It predicts the two groups,
-quotient, header and counter from the entry state. In the recorded
-calls the divisor has scale zero. The check rejects an unexpected
-scale instead of silently adjusting the model.
+quotient, header and counter from the entry state. EXP, SIN and INT
+supply a divisor of scale zero. The [angle conversion](#why-the-divisor-scale-survives)
+supplies 60. The check rejects other scaled divisors.
 
 ```text
 places ← signed scale of numerator − signed scale of denominator
@@ -76,6 +76,33 @@ header is $10. The trainer prints zero. Compare **split-end**,
 **split-large** and **split-square** in П7. They reach $1092 with
 zero, one and two places left.
 
+## Why the divisor scale survives
+
+Enter `1РГ=>А00` on П7. The displayed `57.174481` packs degrees,
+minutes and seconds. One radian becomes 206264.8062 seconds in this
+calculation. Two visits to $15BE supply a leading pair of $60 at
+$0F, zero pairs below it and B3 = 1. That represents 60.
+
+| Dividend | Integer quotient | Remainder | Recombine as quotient + remainder / 100 |
+|---|---:|---:|---:|
+| [206264.8062](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=105C&recording=math-radians&step=31217#machine-code) | 3437 | 44.8062 | 3437.448062 |
+| [3437.448062](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=105C&recording=math-radians&step=33327#machine-code) | 57 | 17.448062 | 57.17448062 |
+
+The first quotient counts minutes. Moving the seconds two decimal
+places to the right of that number keeps them as a pair of digits
+plus a fraction. The second split leaves 17 minutes and 44.8062 seconds.
+The combined field rounds to eight significant digits.
+
+At $1066 subtracting one from the scale changes the first dividend's
+five to four. $112F saves the one in A0. The subtraction counter uses
+B3 temporarily. $1070 after the first digit and $1101 after later
+digits put A0 back into B3. At $109D the first remainder begins with
+$44 and B2 is zero. After saving the quotient in the field at $04A0,
+[$10D0](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=10D0&recording=math-radians&step=32046#machine-code)
+adds the one back. The remainder is therefore 44.8062. With the EXP
+divisor this scale adjustment is invisible. Compare the
+[corresponding selector columns](trainer-scientific.md) in П10.
+
 ## Find the saved pair
 
 The quotient header is written first. The remaining bytes come from
@@ -93,7 +120,7 @@ been saved separately. A carry from incrementing the destination after
 the header would enter $10CB. Here the offset starts at $A0.
 
 On the trainer B1 also determines the last destination of the
-[backwards copy](trainer/01_runtime.asm#L992). $025B clears ACC and
+[backwards copy](trainer/01_runtime.asm#L999). $025B clears ACC and
 $025C calls $00CE to set A0 to $0F. The copy stops on the first
 equality modulo eight with B1. That leaves A0 at `8 + (B1 & 7)`
 for **every** byte in B1. For RUN this is $0B and for D-RUN $08.
@@ -129,7 +156,7 @@ offset to zero. The quotient header is saved in $5A while A2 serves
 as a page. All eight pairs overwrite the first group. $10AB puts the
 header in B2 and the routine returns directly.
 
-In П10 the [second dispatch](trainer/01_runtime.asm#L686) selects
+In П10 the [second dispatch](trainer/01_runtime.asm#L692) selects
 $0686 without the INT setup. At [the mode test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=06C9&recording=split-high-a&step=123781#machine-code)
 the low digit of A3 is zero. $06CB…$06D1 would copy the quotient back
 on the same page. This reading comes from the instructions and the
@@ -155,16 +182,16 @@ destinations of both copies.
 
 Use A5.low for the operation and A3.low for the mode. They can change
 independently. Seeing six at a selector is insufficient to identify
-the result. Start with [the first lookup](trainer/00_decimal.asm#L153).
+the result. Start with [the first lookup](trainer/00_decimal.asm#L199).
 
 * For an operation below seven the addition of nine has no low-digit
-  carry. $009B goes to $00F2. In this case [the store at $020A](trainer/01_runtime.asm#L90)
+  carry. $009B goes to $00F2. In this case [the store at $020A](trainer/01_runtime.asm#L91)
   gives mode zero. Operation six can reach $0686 from $0232.
 * Thirteen plus nine also has low digit six. It carries. The
-  [other dispatch](trainer/00_decimal.asm#L157) reads $00A8 and enters
+  [other dispatch](trainer/00_decimal.asm#L203) reads $00A8 and enters
   $0280. By the time the mode becomes two the operation has changed
   to seven or ten.
-* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L889)
+* During the parity test the [increment at $04C6](trainer/01_runtime.asm#L896)
   changes four to six. It leaves mode zero alone.
 
 [The caller analysis](../tools/decision-proofs.mjs) works backwards from

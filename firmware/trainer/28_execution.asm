@@ -1780,7 +1780,7 @@ check_execution_class:
     BNW1 advance_after_declaration ; 2ECC УП0
     ADD [workspace_mode]      ; 2ECE +Я
     SUBK 1                    ; 2ED0 −К
-    BW2 enable_workspace_routing ; 2ED1 УП2
+    BW2 flag_failed_grammar_trial ; 2ED1 УП2
     ADD [execution_mode]      ; 2ED3 +Я
     ADDK 1                    ; 2ED5 +К
     BNW1 report_grammar_position ; 2ED6 УП0
@@ -1812,7 +1812,11 @@ compare_grammar_attribute:
     BW1 advance_after_declaration ; 2EEE УП1
     ADD [workspace_mode]      ; 2EF0 +Я
     SUBK 1                    ; 2EF2 −К
-    BW2 enable_workspace_routing ; 2EF3 УП2
+; SUBK 1 sets W2 for any nonzero byte. In p12-pause-cursor the
+; changed saved page reaches $1AA8 with $35 = 1. Its $06 selects
+; $3E = $10. The mismatch defers the report. With mode zero the
+; same test in rec-active or bridge-sub-change reports a position.
+    BW2 flag_failed_grammar_trial ; 2EF3 УП2
 
 ; Entry · Call $213C to report the current grammar location. If the
 ;   diagnostic returns, continue at the next grammar record via $2E7C.
@@ -1820,9 +1824,11 @@ report_grammar_position:
     CALL enable_position_report ; 2EF5 ПВ
     JMP advance_after_declaration ; 2EF7 БП
 
-; Entry · A failed check in a trial sets the flag at $36 to one and
-;   returns to the grammar cursor without reporting a position.
-enable_workspace_routing:
+; Entry · From $2ED1 or $2EF3, ACC zero. Set $36 to one and
+;   advance via $2E7C. This redirects the next descriptor through
+;   the failed-match decoder at $2394. In p12-pause-cursor $23AF
+;   selects a grammar return, then $2418 clears both trial bytes.
+flag_failed_grammar_trial:
     ADDK 1                    ; 2EF9 +К
     ST [workspace_flag]       ; 2EFA ↑Я
     JMP advance_after_declaration ; 2EFC БП

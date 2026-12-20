@@ -238,7 +238,7 @@ already supplied a bias can obtain a different code.
 
 The [boundary manifest](trainer-recovery.json) records instruction widths.
 A single byte can play different roles in different runs. At
-[$094F](trainer/06_arithmetic.asm#L1103), `search-1256-600` executes
+[$094F](trainer/06_arithmetic.asm#L1106), `search-1256-600` executes
 `JMP $0922`. The operand at $0950 is also the destination encoded by
 BW2 at $0902. The original trainer suite took only the fallthrough.
 The later [integer-real replay](alternate-paths.md#integer-assignment) takes

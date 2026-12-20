@@ -11,7 +11,7 @@ the opposite answer.
 A pending numeric operation selects a handler on page $3D of П9.
 The table at $39D1 uses the low digit of A5 as an index from $39D3.
 The table at $39E4 starts at $39E6. The handlers converge on the
-[selector additions](trainer/3d_translator.asm#L840). Entering at
+[selector additions](trainer/3d_translator.asm#L851). Entering at
 $3FDE, $3FE0 or $3FE2 with zero ACC supplies $60, $50 or $40 respectively.
 
 | Source | A5 | Slot → handler | Selector → П10 | Use W1 at |
@@ -40,7 +40,7 @@ continuation. Inspect A3 before predicting a return to $3FE7.
 
 ## Compare the packed fields
 
-[The strict comparison](trainer/01_runtime.asm#L454) asks whether
+[The strict comparison](trainer/01_runtime.asm#L460) asks whether
 **group zero is greater than group eight**. That is already the test
 for `left < right` in these trainer programs. $033C exchanges the
 groups, including B2 and B3, for the opposite question.
@@ -68,7 +68,7 @@ compares `1.00000000001` with `1.00000000002`. After five tied pairs,
 $0A gives $01 and $02 gives $02. $0360 takes $0383. The next store
 sets B4 to zero.
 
-[Equality](trainer/01_runtime.asm#L530) has a different stopping rule.
+[Equality](trainer/01_runtime.asm#L536) has a different stopping rule.
 It overwrites the lowest pair of each group with its header. Starting
 at zero and eight, it tests the headers first, then the remaining
 pairs in ascending order. Subtracting one from the byte difference

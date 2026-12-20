@@ -61,7 +61,7 @@ not put $5F in either range.
 
 Compare **length-name-x** and **length-digit** at **Sixteenth
 character**. Both counter values change from $0F to $10. Only the
-low digit carries. [count_name_character](trainer/23_workspace.asm#L517)
+low digit carries. [count_name_character](trainer/23_workspace.asm#L532)
 tests W1, so changing a byte-overflow test would miss this limit.
 
 The starting point is the [name rule](trainer/1d_selectors.asm#L344).
@@ -79,7 +79,7 @@ The [statement-number rule](trainer/1d_selectors.asm#L396) starts with
 
 Read **Grammar address** in each recording. The subtraction of the
 grammar base $1600 converts a ROM address to the two-byte position.
-[П9 $26A6](trainer/23_workspace.asm#L968) calls $213F, which switches
+[П9 $26A6](trainer/23_workspace.asm#L983) calls $213F, which switches
 banks. [П10 $0D7B](trainer/0d_editor.asm#L126) takes the low byte for
 BA and saves the high byte in editor_control. The diagnostic prints
 this offset in octal. A change to the shared counter affects all these
@@ -138,10 +138,10 @@ Type `A:=B:=` in **types-mixed**, then reverse the destinations in
 action $0D at $1979](trainer/17_algol_tables.asm#L488). Execution has
 not started.
 
-[save_expression_class](trainer/23_workspace.asm#L507) pushes the class
+[save_expression_class](trainer/23_workspace.asm#L522) pushes the class
 at $3C and then the marker at $3B. It clears the marker for the next
 destination. A Boolean name gives $20 at $3C. In that case $2DEA sets
-the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L465)
+the marker to $80. At [check_assignment_class](trainer/23_workspace.asm#L471)
 both paths consume two stack bytes.
 
 | Input | Current marker and class | Saved marker and class | Decision |
@@ -158,10 +158,12 @@ execution](trainer-calls.md#when-is-a-destination-chosen). In
 and reports 1700 for `B:=1;`. **types-to-real** instead rejects TRUE
 at a grammar return, with position $0430 or 2060 in octal.
 
-The other exit of $24D6 would require a current marker of zero,
-a nonzero saved marker and a nonzero current class. The Boolean name
-path sets the marker along with that class. This explains the missing
-exit for these assignments. It does not settle every expression rule.
+[Save B:=1 before the semicolon](trainer-pause.md#where-the-semicolon-gets-its-class).
+With an intact tape, $24D6 still rejects the assignment. Changing
+one bit of the saved expression class takes the other exit. The
+class is now nonzero with a clear expression marker. Compare $20
+and $01 to see why only W2 matters. At execution the previous
+Boolean in $42 determines what goes into B.
 
 ## Three ways to handle a comment
 

@@ -21,10 +21,14 @@ Step through a CALL built from the preceding JMP and the following ADD.
 cassette controllers, the working registers and recovery after an error.
 [Changing a single bit](trainer-record-fields.md) can make DEBUG list
 its own end word or make a function overwrite its destination page.
+[Save an unfinished assignment or heading](trainer-pause.md) and
+predict what happens on the first new key after TAPE.
 [Inspect the recorded program](trainer-program.md) to follow a digit from translation through DISPLAY.
 See [the two entries at $0808 and the short cassette read](alternate-paths.md) for controlled examples where results diverge from the documentation.
 
 See [decimal layouts and the scientific library](numerics.md) for variable storage, precision and the live data inspector.
+Compare [small SH and TH arguments](trainer-scientific.md) to see how
+identical display values can come from different selector streams.
 Follow [the twelfth power of three](trainer-power.md) in both ROMs or
 check [which SWITCH entry survives an index error](trainer-switch.md).
 

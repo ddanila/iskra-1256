@@ -39,7 +39,7 @@ plus $A carries, so $00CB exits. For 64 the corresponding sums are
 0 + $A and $A + $A. A2 retains the packed result. With q zero the
 routine returns early at $00B5.
 
-The extra correction at [$00BF](trainer/00_decimal.asm#L199) needs
+The extra correction at [$00BF](trainer/00_decimal.asm#L246) needs
 q ≥ 12. In **wide-160**, a [wide F field](trainer-format.md#why-f-can-print-an-exponent)
 sends 96 through $1476. $00B3 saves $C0. Both corrections apply,
 so the first addition uses −24 − 6 − 6 = −36. $00CA saves $9C and

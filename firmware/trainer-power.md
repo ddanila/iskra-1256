@@ -13,7 +13,7 @@ A:=3.**12;
 END
 ```
 
-Start at [the exponent type test](trainer/32_expressions.asm#L2269).
+Start at [the exponent type test](trainer/32_expressions.asm#L2280).
 The dot in `3.` makes the base real. The exponent is still an integer.
 This distinction decides which entries can be reached.
 
@@ -33,7 +33,7 @@ exponents. The following boundary comes from its code and replays.
 | 8 | [No carry at $0810](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0810&recording=powerstep-eight-a&step=110655#machine-code) | $80 + $70 fits. BE starts at eight |
 | −8 | $0810, then $082B | Compute 6561, then take its reciprocal at $082F |
 
-For [the counted path](trainer/06_arithmetic.asm#L690), the first
+For [the counted path](trainer/06_arithmetic.asm#L693), the first
 group already contains the base. Copy it into the second group.
 Decrement BE before each test. Eight gives seven calls to $0302.
 In **powerstep-multiply-a** there are five per sixth power. The
@@ -48,7 +48,7 @@ the same answers.
 
 ## Where the digit changes
 
-Follow [the multiply entry](trainer/01_runtime.asm#L382).
+Follow [the multiply entry](trainer/01_runtime.asm#L388).
 B1 points at the first pair to discard. The first group stores its
 most significant pair at $07. With B1 = 3, pairs at $07…04 survive.
 Their eight digits include two extra working digits beyond the final six.
@@ -118,7 +118,7 @@ Compare `(3ЗН)^12` with `3^12`. With the negative base, $3AB9
 saves the sign $80 in $0037. The exponent leaves a zero remainder
 when divided by one and again by two. Follow
 [selector eight](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3E6A&recording=powerstep-minus&step=51606#machine-code).
-The [byte at $3E74](p7/39_scientific.asm#L1122) supplies $FA, so
+The [byte at $3E74](p7/39_scientific.asm#L1175) supplies $FA, so
 the dispatch enters $3EFA with ACC zero. The CALL reaches
 [$3AD7](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3AD7&recording=powerstep-minus&step=51608#machine-code)
 and replaces $80 by zero. The following CALL sets the low digit of

@@ -20,7 +20,17 @@ from . import trainer_record_end as ending
 from .trainer_cases import Case, expression, fortran
 
 GROUP = "Reading and writing a trainer block"
+# Preserve the pending number and the return stack. The usual program()
+# helper appends END markers that would finish the expression before RECORD.
+PENDING = {
+    "p12-record-trial": (
+        "PROGRAM\nA=F(2.)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND$\nFUNCTION F(X)"
+    ),
+    "p12-record-true": "BEGIN\nREAL A;BOOLEAN B,C;B:=FALSE;C:=TRUE;B:=1",
+    "p12-record-false": "BEGIN\nREAL A;BOOLEAN B,C;B:=TRUE;C:=FALSE;B:=1",
+}
 SOURCES = {
+    **PENDING,
     "p12-record-algol": expression("a", "9+3"),
     "p12-record-fortran": expression("f", "9+3"),
     "p12-record-comment": "BEGIN\nREAL A;\nCOMMENT A;A:=1;\nВЫВОД(A)\nEND",
@@ -67,10 +77,13 @@ def settings(item):
 
 
 def recorder(name):
-    case = Case(
-        name, "f" if SOURCES[name].startswith("PROGRAM") else "a", SOURCES[name], keys="<RECORD>"
-    )
-    cfg = {"rewindPolls": 2 if case.source else 1}
+    source = SOURCES[name]
+    lang = "f" if source.startswith("PROGRAM") else "a"
+    if name in PENDING:
+        case = Case(name, lang, "", keys=source + "<RECORD>")
+    else:
+        case = Case(name, lang, source, keys="<RECORD>")
+    cfg = {"rewindPolls": 2 if source else 1}
     if name == "p12-record-cold":
         cfg["bytePolls"] = 1
     return {
@@ -274,7 +287,7 @@ def validate(item, output, path):
         if fault or checksum
         else b"!0022 END OF FILE"
     )
-    if name.startswith(("p12-wait-", "p12-field-")):
+    if name.startswith(("p12-wait-", "p12-field-", "p12-pause-")):
         # These replays also provoke a separate program or keyboard error before or
         # after TAPE. Check the transfer on its own and check the complete
         # terminal suffix independently in reading_cases.validate.
@@ -324,6 +337,7 @@ def blocks():
     return {
         name: {
             "source": source,
+            **({"pending": True} if name in PENDING else {}),
             "hex": record(name).hex(),
             "sha256": hashlib.sha256(record(name)).hexdigest(),
         }

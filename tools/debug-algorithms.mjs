@@ -49,6 +49,8 @@ export const debugAlgorithms = {
     "saved_marker, saved_class ← pop two bytes\nif boolean_marker ≠ 0\n  accept exactly when boolean_class = saved_class\nelse\n  boolean_marker ← saved_marker\n  accept if saved_marker = 0 or boolean_class ≠ 0\naccept → $2411, reject → $24C4",
   0x24c4:
     "if low(workspace_mode) or low(workspace_depth)\n  set workspace_flag and retry through $250C\nelse call П10 to report the octal grammar position",
+  0x24c7:
+    "boolean_marker ← pop_byte()\ndiscard saved class, advancing pointer zero again\nif boolean_marker = 0 accept at $2411\nelse W2 ← boolean_class ≥ 1  (full byte)\nif W2 accept, else jump through $24D8 to $24C4",
   0x24da:
     "boolean_marker ← pop_byte()\nboolean_class ← pop_byte()\nresume grammar actions at $2411",
   0x24e4:
@@ -67,6 +69,16 @@ export const debugAlgorithms = {
     "pointer_4.low ← RAM[pointer_2]\nadvance pointer_2\nBF ← RAM[pointer_2]\nadvance pointer_2 again and return BF in ACC",
   0x2de2:
     "if boolean_class ≠ 0 set boolean_marker to $80\notherwise preserve the current marker\nresume the translation action loop",
+  0x2ef9:
+    "enter with ACC zero from $2ED1 or $2EF3\nworkspace_flag ← 1\nadvance through $2E7C with ACC zero\nthe next descriptor uses failed-match routing at $2394",
+  0x37dc:
+    "clear the expression class at $3C and $3D\npreserve the Boolean byte in $42\nresume the precedence test with ACC zero",
+  0x3879:
+    "advance pointer zero by one\nretreat pointer three by one modulo 65536\nRAM[$3B] ← RAM[pointer_3]\nW1 ← boolean_value = 0\nif W1 take the jump through $3869\nelse skip its three bytes via $36DA",
+  0x38d7:
+    "TRUE from slot $38A1\nACC ← 1\nfall through to $38D8",
+  0x38d8:
+    "boolean_value ← ACC  (0 from slot $38A3, 1 via $38D7)\nRAM[$3C] ← $20\ncontinue at $380B with ACC zero",
   0x3659:
     "control ← RAM[$44]\nif bit six clear bind at pointer two\nelse if bit five clear skip the pair\nelse follow its link and bind at the payload",
   0x3667:
@@ -219,6 +231,21 @@ export function checkDebug(steps, i, ram, check) {
       else check(dest(branch + 1) === 0x213f && dest(branch + 3) === 0xd7b);
       break;
     }
+    case 0x24c7: {
+      const prior = ram[top], value = ram[0x3c];
+      const j = written(0x24c9, 0x3b, prior);
+      const k = find(0x24d1, j, 25);
+      check(!acc && dest(k) === (prior ? 0x24d3 : 0x2411));
+      if (prior) {
+        const flags = at(k + 3)[3];
+        check(at(k + 2)[0] === 0x24d5 && before(k + 2) === value);
+        check((flags & 255) === ((value - 1) & 255));
+        check(Boolean(flags & 256) === Boolean(value & 15));
+        check(Boolean(flags & 512) === Boolean(value));
+        check(dest(k + 3) === (value ? 0x2411 : 0x24d8));
+      }
+      break;
+    }
     case 0x24da: {
       const j = written(0x24dc, 0x3b, ram[top]);
       const k = written(0x24e0, 0x3c, ram[top + 1], j);
@@ -301,6 +328,31 @@ export function checkDebug(steps, i, ram, check) {
     case 0x2de2:
       check(!acc && dest(2) === (ram[0x3c] ? 0x2de8 : 0x2d1c));
       if (ram[0x3c]) check(store(4, 0x3b, 0x80) && dest(5) === 0x2d1c);
+      break;
+    case 0x2ef9:
+      check(!acc && after(0) === 1 && store(1, 0x36, 1));
+      check(!after(1) && dest(2) === 0x2e7c);
+      break;
+    case 0x37dc:
+      check(!acc && store(0, 0x3c, 0) && store(1, 0x3d, 0));
+      check(!after(1) && dest(2) === 0x373f);
+      break;
+    case 0x3879: {
+      const from = (word(0x6c) - 1) & 65535;
+      const j = written(0x387d, 0x3b, ram[from]);
+      const zero = ram[0x42] === 0;
+      check(!acc && dest(0) === 0x2025);
+      check(after(j) === ram[0x42] && Boolean(at(j + 2)[3] & 256) === zero);
+      check(dest(j + 2) === (zero ? 0x3869 : 0x3885));
+      if (!zero) check(dest(j + 3) === 0x36da);
+      break;
+    }
+    case 0x38d7:
+      check(!acc && after(0) === 1 && dest(0) === 0x38d8);
+      break;
+    case 0x38d8:
+      check((acc === 0 || acc === 1) && store(0, 0x42, acc));
+      check(store(2, 0x3c, 32) && !after(2) && dest(3) === 0x380b);
       break;
     case 0x3659: {
       const flags = ram[0x44];

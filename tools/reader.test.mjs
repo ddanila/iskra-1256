@@ -1,4 +1,5 @@
 import test from "node:test";
+import { predictQuotient } from "./quotient-algorithms.mjs";
 import assert from "node:assert/strict";
 import { decode, describe, next, replay } from "./reader.mjs";
 import { checkTransfer } from "./transfer-algorithms.mjs";
@@ -1005,4 +1006,119 @@ test("subtraction toggles the right sign even if it is already set", async () =>
   rows[2][5] = 2;
   rows[2][2] = 35;
   assert.throws(verify, assert.AssertionError);
+});
+
+test("the carry into the SH/TH test uses the wrapped first sum", async () => {
+  const { smallArgument } = await import("./scientific-algorithms.mjs");
+  for (let b = 0; b < 256; ++b) {
+    const first = ((b & 127) + 0xc0) & 255;
+    assert.equal(smallArgument(b), first + 0xc1 < 256);
+  }
+  assert.ok(smallArgument(0x40) && smallArgument(0xfe));
+  assert.ok(!smallArgument(0x7f) && !smallArgument(0xff));
+});
+
+test("SH and TH must replace the phase and the byte offset together", async () => {
+  const { checkScience } = await import("./scientific-algorithms.mjs");
+  for (const p7 of [true, false]) {
+    const ram = new Uint8Array(48);
+    ram[29] = 5;
+    ram[34] = 0x7d;
+    const pc = p7 ? 0x3b37 : 0x81;
+    const rows = [
+      [pc, pc + 2, 0, 1],
+      [pc + 2, pc + 3, 0, 26, 0, 0, 0, 1, 28, 255, 19, 26],
+      [pc + 3, pc + 5, 0, 0],
+      [pc + 5, pc + 6, 0, 202, 0, 0, 0, 1, 37, 255, 165, 202],
+    ];
+    const check = () => checkScience(p7, rows, 0, ram, assert.ok);
+    check();
+    rows[1][11] = 25;
+    assert.throws(check);
+    ram[29] = 3;
+    rows[0][3] = 0;
+    check();
+    ram[34] = 0x7f;
+    assert.throws(check);
+    ram[34] = 0x40;
+    check();
+    rows[3][11] = 165;
+    assert.throws(check);
+  }
+});
+
+test("matching streams require the same relative slots, halves and order", async () => {
+  const { compareScientificStreams } = await import("./scientific-algorithms.mjs");
+  const pair = address => [address === 0x39ca ? 0x39f1 : 0x1f5, 0, 4, 0, 0xca, 0, 0, address, 0xca];
+  const comparison = compareScientificStreams();
+  comparison.record("p7", "hyper-sh", [pair(0x39ca), [0x39fb, 0, 0, 0, 10]]);
+  const rows = [pair(0x1cd), [0x938, 0, 0, 0, 10]];
+  comparison.record("trainer", "hyper-sh", rows);
+  comparison.verify();
+  for (const bad of [[...rows, ...rows], [pair(0x1ce), rows[1]],
+    [rows[0], [0x93a, 0, 0, 0, 10]], [rows[0], [0x938, 0, 0, 0, 11]]]) {
+    comparison.record("trainer", "hyper-sh-f", bad);
+    assert.throws(comparison.verify, /different operations/);
+  }
+  assert.throws(() => comparison.record("trainer", "hyper-sh", [pair(0x1cd)]));
+});
+
+test("the unmarked class takes W2 from the whole byte after restoring the old marker", () => {
+  const ram = new Uint8Array(4096);
+  ram[0x66] = 0x0f;
+  ram[0x67] = 0xe5;
+  ram[0xfe5] = 0x80;
+  for (const [value, flags] of [[0, 0x0ff], [0x01, 0x300], [0x20, 0x21f]]) {
+    ram[0x3c] = value;
+    const steps = [
+      [0x24c7, 0x2152, 1, 0],
+      [0x24c9, 0x24cb, 0, 0x80, 0, 2, 2, 1, 0x3b, 255, 0, 0x80],
+      [0x24d1, 0x24d3],
+      [0x24d3, 0x24d5],
+      [0x24d5, 0x24d6, 0, value, flags],
+      [0x24d6, value ? 0x2411 : 0x24d8, 0, flags, 0],
+    ];
+    const verify = () => checkDebug(steps, 0, ram, assert.ok);
+    verify();
+    steps.at(-1)[3] ^= 0x200;
+    assert.throws(verify, assert.AssertionError);
+    steps.at(-1)[3] ^= 0x200;
+    steps.at(-1)[1] = value ? 0x24d8 : 0x2411;
+    assert.throws(verify, assert.AssertionError);
+  }
+});
+
+test("a deferred grammar failure sets the flag without overwriting the trial mode", () => {
+  const ram = new Uint8Array(256);
+  ram[0x35] = 1;
+  const steps = [
+    [0x2ef9, 0x2efa, 0, 0, 1],
+    [0x2efa, 0x2efc, 0, 1, 0, 2, 2, 1, 0x36, 255, 0, 1],
+    [0x2efc, 0x2e7c],
+  ];
+  checkDebug(steps, 0, ram, assert.ok);
+  steps[1][8] = 0x35;
+  assert.throws(() => checkDebug(steps, 0, ram, assert.ok), assert.AssertionError);
+});
+
+test("РГ retains the scale of sixty across both quotient splits", () => {
+  const ram = new Uint8Array(48);
+  ram[15] = 0x60;
+  ram[35] = 1;
+  for (const [digits, scale, quotient, remainder, header] of [
+    ["2062648062000000", 5, 3437000000000000n, 4480620000000000n, 3],
+    ["3437448062000000", 3, 5700000000000000n, 1744806200000000n, 1],
+  ]) {
+    ram.set(Buffer.from(digits, "hex").reverse());
+    ram[34] = scale;
+    assert.deepEqual(predictQuotient(ram), {
+      remainder, divisor: 600000000000000n, divisorScale: 1,
+      left: 0, full: false, header, quotient,
+    });
+  }
+  ram[15] = 0x61;
+  assert.throws(() => predictQuotient(ram), /Unexpected divisor/);
+  ram[15] = 0x60;
+  ram[35] = 2;
+  assert.throws(() => predictQuotient(ram), /Unexpected divisor/);
 });

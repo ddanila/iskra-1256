@@ -35,6 +35,7 @@ math_selectors:
     .nibbles "D16185A29BD58116" ; 39B0 packed selectors
     .nibbles "91747386B38A0C01" ; 39B8 packed selectors
     .nibbles "1CBC79BC647C0114" ; 39C0 packed selectors
+; Small HIP SIN and HIP TAN start at $39CA.low. Compare П10 $01CD.
     .nibbles "67A2CA29BD597278" ; 39C8 packed selectors
     .nibbles "AE0160C54E727864" ; 39D0 packed selectors
     .nibbles "4035602560157C72" ; 39D8 packed selectors
@@ -43,7 +44,10 @@ math_selectors:
 
 ; B5 selects a packed byte. Toggle A4.H between 0 and 1. Return the high
 ; nibble for 0 → 1. Return the low nibble and advance B5 for 1 → 0. A2 holds the byte.
-; Contract · B5 indexes packed selectors. Toggle A4.H and advance B5 only after consuming the low nibble.
+; Contract · Bank one. Add B5 to ACC modulo 256 and read $39:offset
+;   into A2. Toggle bit four of A4. If the high digit becomes zero,
+;   increment B5 and take A2.low. Otherwise take A2.high. Return the
+;   digit in ACC with both flags clear. PAGE survives. Compare П10 $01F3.
 read_math_nibble:
 .scope
 .reg selector_offset, B5
@@ -69,8 +73,13 @@ read_math_nibble:
 
 ; Focus · Math workspace · Trace output settings across the helper calls.
 .org $3A00
-    .byte $58, $5E, $68, $A5, $A5, $A5, $00, $A5 ; 3A00 lookup
-    .byte $26, $23, $27, $90, $12, $1C, $7E ; 3A08 lookup
+; Column order matches П10 $0018, including the two angular conversions.
+; B5 counts bytes from $3900. See the matching control column at $3B00.
+    .byte $58, $5E, $68       ; 3A00 lookup · ARC SIN, COS, TAN
+    .byte $A5, $A5, $A5       ; 3A03 lookup · HIP SIN, COS, TAN
+    .byte $00, $A5            ; 3A06 lookup · SQR, EXP
+    .byte $26, $23, $27, $90  ; 3A08 lookup · SIN, COS, TAN, LN
+    .byte $12, $1C, $7E       ; 3A0C lookup · ГР, РГ, power
     .byte $00                 ; 3A0F unclassified
 
 ; Contract · Use output_setting to establish the editor limit and minimum before filling the field.
@@ -166,16 +175,25 @@ retreat_workspace_pointer:
 finish_retreat_workspace_pointer:
     RET                       ; 3A6A ВВ
 
-; Contract · Adjust the low selector digit by A3.L before indexing the math table.
-lookup_adjusted_math_digit:
-    ADD.L A5                  ; 3A6B +МА
-    SUB.L A3                  ; 3A6C −МА
-    ST.L A5                   ; 3A6D ↑МА
-    ST.L A3                   ; 3A6E ↑МА
-    ADD.L A5                  ; 3A6F +МА
+; Contract · Enter bank one via $1BF1 or $1D5A. A5.low receives
+;   low(ACC + A5.low − A3.low), e.g. 8 − 5 = 3 for HIP SIN.
+;   Clear A3.low and load B5 from the first row. $3B1E takes the
+;   second row. Compare П10 $005F, where the index arrives in ACC.
+;   HIP SIN does not pop back to $1BF3. Follow $3AB1 to the scan.
+start_scientific_function:
+.scope
+.reg function_digit, A5
+.reg function_bias, A3
+.reg selector_offset, B5
+    ADD.L function_digit      ; 3A6B +МА
+    SUB.L function_bias       ; 3A6C −МА
+    ST.L function_digit       ; 3A6D ↑МА
+    ST.L function_bias        ; 3A6E ↑МА
+    ADD.L function_digit      ; 3A6F +МА
     TABLE                     ; 3A70 ТАБ
-    ST B5                     ; 3A71 ↑В
-    CALL lookup_digit_control ; 3A72 ПВ
+    ST selector_offset        ; 3A71 ↑В
+    CALL select_scientific_control ; 3A72 ПВ
+.endscope
 
 ; Contract · Isolate the low bit of pending_lines before deciding whether to decrement.
 test_pending_parity:
@@ -220,8 +238,12 @@ test_pending_parity:
     ADDI $0E                  ; 3AAD +С ?
     CALL bias_long_column_index ; 3AAF ПВ ?
 
-; Contract · Set the upper statement flags before saving the exponent sign separately.
-scientific_set_bits_c0:
+; Contract · From $3BE0 with ACC zero, pass $C0 to $151F in bank
+;   zero. That stores BF and clears A3.low and PAGE. With a single
+;   HIP SIN assignment $152A dispatches to $1B56, retaining the group
+;   at zero and the B2 header for $1791. Compare П10 $07EB.
+;   The power entry at $3AB6 is a separate path.
+deliver_scientific_result:
     ORI $C0                   ; 3AB1 ∨
     BANK                      ; 3AB3 УСП
     CALL store_statement_flags ; 3AB4 ПВ
@@ -308,6 +330,8 @@ begin_store_and_finish_math_group:
 
 ; Focus · Math control · Follow the digit lookup through the selected continuation.
 .org $3B00
+; Same column order as $3A00. A4.high selects the first half, A4.low
+; participates in the later continuation index at $3EB7. Compare П10 $0028.
     .byte $07, $17, $07, $10, $11, $13, $13, $12 ; 3B00 lookup
     .byte $0C, $1C, $08, $00, $00, $10, $00 ; 3B08 lookup
     .byte $13                 ; 3B0F unclassified
@@ -324,32 +348,56 @@ begin_previous_byte_across_banks:
     CALL reject_empty_subroutine_key ; 3B1B ПВ ?
     RET                       ; 3B1D ВВ ?
 
-; observed · Index the page table with the low nibble of A5 and store A4
-lookup_digit_control:
-    ADD.L A5                  ; 3B1E +МА
+; observed · Select the initial half and continuation for a scientific function
+; Contract · From $3A72 with ACC zero, bank one. Use A5.low to
+;   fetch A4. Decrement B1, then examine the scale in B2. With the
+;   sign masked away, byte(e + $C0) + $C1 carries for e = 0…63 or
+;   127. Otherwise test for HIP SIN and HIP TAN as at П10 $0074.
+;   The selector loop uses all three groups, A0…A7, B0…B5 and flags.
+;   A normal HIP result continues through $3AB1. A range failure
+;   can report error 28 via $13DC instead of assigning the variable.
+select_scientific_control:
+.scope
+.reg function_digit, A5
+.reg guard_boundary, B1
+.reg scale_header, B2
+.reg selector_control, A4
+    ADD.L function_digit      ; 3B1E +МА
     TABLE                     ; 3B1F ТАБ
-    ST A4                     ; 3B20 ↑А
-    ADD B1                    ; 3B21 +В
+    ST selector_control       ; 3B20 ↑А
+    ADD guard_boundary        ; 3B21 +В
     SUBK.ST 1                 ; 3B22 −К↑
-    ADD B2                    ; 3B23 +В
+    ADD scale_header          ; 3B23 +В
     ANDI magnitude_mask       ; 3B24 ∧
     ADDI $C0                  ; 3B26 +С
     ADDI $C1                  ; 3B28 +С
     BW2 .save_position_page   ; 3B2A УП2
-    ADD.L A5                  ; 3B2C +МА
+    ADD.L function_digit      ; 3B2C +МА
     XORI $03                  ; 3B2D ДС
-    BW1 .set_digit_bounds     ; 3B2F УП1
-    ADD.L A5                  ; 3B31 +МА
+    BW1 .small_hyperbolic     ; 3B2F УП1
+    ADD.L function_digit      ; 3B31 +МА
     XORI $05                  ; 3B32 ДС
     BNW1 .save_position_page  ; 3B34 УП0
-    ADDK 1                    ; 3B36 +К ?
+    ADDK 1                    ; 3B36 +К
+.endscope
 
-.set_digit_bounds:
-    ADDI $19                  ; 3B37 +С ?
-    ST A4                     ; 3B39 ↑А ?
-    ORI $CA                   ; 3B3A ∨ ?
-    ST B5                     ; 3B3C ↑В ?
+; Entry · HIP SIN leaves ACC zero at $3B2F. HIP TAN supplies one
+;   at $3B36. Start at $39CA.low in either case. The A4 store
+;   clears ACC before ORI, so only A4 distinguishes $19 from $1A.
+.small_hyperbolic:
+.scope
+.reg selector_control, A4
+.reg selector_offset, B5
+    ADDI $19                  ; 3B37 +С
+    ST selector_control       ; 3B39 ↑А
+    ORI $CA                   ; 3B3A ∨
+    ST selector_offset        ; 3B3C ↑В
+.endscope
 
+; Entry · Save A6 at position_page and A7 on math_page at
+;   the offset computed by $1A9F. Zero both registers. Save sign
+;   plus function at position_low and clear pending_lines for the
+;   stream. These offsets have different uses outside arithmetic.
 .save_position_page:
     ADD A6                    ; 3B3D +А
     ST [position_page]        ; 3B3E ↑Я
@@ -367,8 +415,12 @@ lookup_digit_control:
     ST [position_low]         ; 3B4E ↑Я
     ST [pending_lines]        ; 3B50 ↑Я
 
-; Contract · Read a packed math selector and put it in the low half of A5.
-scientific_lookup_by_b5:
+; Contract · ACC zero. Read through B5 and A4.high, reset PAGE,
+;   and keep the returned digit in A5.low. W1 at $3B5A comes from
+;   adding nine before the store. Digits below seven pass unchanged
+;   through $3B6B in mode zero. Otherwise set A5.low and A2.low to
+;   digit − 7 for the nine-way dispatch. Compare П10 $0094.
+next_scientific_operation:
     CALL read_math_nibble     ; 3B52 ПВ
     ST.L A5                   ; 3B54 ↑МА
     PAGE                      ; 3B55 УСМ
@@ -479,7 +531,7 @@ dispatch_math_result:
 reload_math_arguments:
     BANK                      ; 3BA5 УСП
     CALL prepare_second_group_copy ; 3BA6 ПВ
-    JMP scientific_lookup_by_b5 ; 3BA8 БП
+    JMP next_scientific_operation ; 3BA8 БП
 
 ; Dispatch $3B71 index $07
 check_b5_threshold:
@@ -548,7 +600,7 @@ select_math_group_across_banks:
 
 ; Dispatch $1512 index $06
 set_result_control_bits:
-    CALL scientific_set_bits_c0 ; 3BE0 ПВ
+    CALL deliver_scientific_result ; 3BE0 ПВ
 
 ; Contract · Restore the power operands across banks before continuing the shared sequence.
 reload_power_across_banks:
@@ -585,7 +637,7 @@ translate_digit_pair:
 
 ; Contract · Fetch the A4-indexed byte before storing the result.
 lookup_and_store_math_pair:
-    CALL lookup_by_a4         ; 3BF3 ПВ
+    CALL select_scientific_continuation         ; 3BF3 ПВ
 
 ; Dispatch $3B71 index $0B
 prepare_result_table_index:
@@ -980,7 +1032,7 @@ compare_math_selector:
     ST A7                     ; 3DE4 ↑А
     ADD.H A5                  ; 3DE5 +СА
     ST.H A4                   ; 3DE6 ↑СА
-    CALL scientific_lookup_by_b5 ; 3DE7 ПВ
+    CALL next_scientific_operation ; 3DE7 ПВ
 
 .count_cursor_steps:
     ADD B4                    ; 3DE9 +В ?
@@ -1013,13 +1065,14 @@ compare_math_selector:
     .byte $4D                 ; 3E0B lookup via $3EB8
     .byte $4F, $50, $4F       ; 3E0C lookup
     .byte $50                 ; 3E0F lookup via $3EB8
-    .byte $93, $93            ; 3E10 unclassified
+    .byte $93, $93            ; 3E10 lookup · HIP SIN and HIP COS at 146
     .byte $93                 ; 3E12 lookup
-    .byte $C0                 ; 3E13 unclassified
+    .byte $C0                 ; 3E13 lookup · HIP TAN at 146
     .byte $BE                 ; 3E14 lookup via $3EB8
-    .byte $93, $BF            ; 3E15 unclassified
+    .byte $93                 ; 3E15 unclassified
+    .byte $BF                 ; 3E16 lookup · HIP TAN at −143
     .byte $7D, $7B            ; 3E17 lookup
-    .byte $D1, $D2            ; 3E19 unclassified
+    .byte $D1, $D2            ; 3E19 lookup · small HIP SIN, HIP TAN
 
 ; Contract · Apply a displacement of minus 34 to BC and preserve the carry for page selection.
 retreat_cursor_by_record:
@@ -1178,11 +1231,14 @@ prepare_math_magnitude:
 
 .compare_index:
     SUB B4                    ; 3EB3 −В
-    BW2 lookup_by_a4          ; 3EB4 УП2
+    BW2 select_scientific_continuation          ; 3EB4 УП2
     ADD.L A4                  ; 3EB6 +МА · p7-370
 
-; Contract · Index the current table page with A4 and keep the result in B5.
-lookup_by_a4:
+; Contract · Read $3E:byte(ACC + A4) into B5 and clear A4.high.
+;   $3EB6 adds the low digit a second time on the biased path.
+;   $3E5B resets PAGE and enters the next action with A5.low = 9.
+;   Compare П10 $0279 and $07F2. HIP TAN(0.001) uses $1A → $D2.
+select_scientific_continuation:
     ADD A4                    ; 3EB7 +А
     TABLE                     ; 3EB8 ТАБ
     ST B5                     ; 3EB9 ↑В
@@ -1209,7 +1265,7 @@ combine_exponents:
 
 save_math_lookup_input:
     ST B2                     ; 3ECC ↑В
-    CALL scientific_lookup_by_b5 ; 3ECD ПВ
+    CALL next_scientific_operation ; 3ECD ПВ
 
 ; Contract · Extract the sign of BE into B3 for the next branch.
 extract_operand_sign:

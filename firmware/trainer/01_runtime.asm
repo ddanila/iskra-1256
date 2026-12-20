@@ -51,6 +51,7 @@ report_tape_offline:
     .nibbles "D16185A29BD58116" ; 01B3 packed selectors
     .nibbles "91747386B38A0C01" ; 01BB packed selectors
     .nibbles "1CBC79BC647C0114" ; 01C3 packed selectors
+; Small SH and TH start with the low digit of $01CD. Compare П7 $39CA.
     .nibbles "67A2CA29BD597278" ; 01CB packed selectors
     .nibbles "AE0160C54E727864" ; 01D3 packed selectors
     .nibbles "4035602560157C72" ; 01DB packed selectors
@@ -104,7 +105,7 @@ clear_before_decimal_lookup:
     .byte lo(check_b5_threshold) ; 0218 dispatch offset
     .byte lo(fetch_decimal_table_entry) ; 0219 dispatch offset
     .byte lo(select_math_column) ; 021A dispatch offset
-    .byte lo(lookup_arithmetic_byte_with_a4) ; 021B dispatch offset
+    .byte lo(select_scientific_continuation) ; 021B dispatch offset
     .byte lo(advance_b5_and_copy_class) ; 021C dispatch offset
     .byte lo(begin_dispatch_decimal_lookup) ; 021D dispatch offset
     .byte lo(increment_a4)    ; 021E dispatch offset
@@ -219,7 +220,12 @@ increment_a4:
     ADDK.ST 1                 ; 0276 +К↑
     JMP clear_before_decimal_lookup ; 0277 БП
 
-lookup_arithmetic_byte_with_a4:
+; Contract · From $020F or $07F9 add the entire A4 to ACC.
+;   Read page four at the wrapped offset and start B5 there in the
+;   selector stream. Clear A4.high only. Pass ACC zero to $02DD.
+;   SH(0.001) uses $19 → $D1, TH(0.001) $1A → $D2.
+;   Compare П7 $3EB7 and the biased entry at $07F2.
+select_scientific_continuation:
     ADD A4                    ; 0279 +А
     CALL lookup_arithmetic_byte ; 027A ПВ
     ST B5                     ; 027C ↑В
@@ -321,7 +327,7 @@ test_a7_before_copy:
     ADD.H A5                  ; 02D2 +СА
     ST.H A4                   ; 02D3 ↑СА
     DISPATCH $00              ; 02D4 ПК
-    .byte lo(decimal_dispatch_decimal_lookup) ; 02D6 dispatch offset
+    .byte lo(next_scientific_operation) ; 02D6 dispatch offset
 
 ; Dispatch $00A0 index $01
 adjust_digit_pointer:
@@ -707,7 +713,8 @@ route_decimal_result:
     .byte $93                 ; 0415 unclassified
     .byte $BF                 ; 0416 lookup via $041B · TH at −143
     .byte $7D                 ; 0417 lookup via $041B
-    .byte $7B, $D1, $D2       ; 0418 lookup via $041B
+    .byte $7B                 ; 0418 lookup via $041B · ARCCOS(0.5)
+    .byte $D1, $D2            ; 0419 lookup via $041B · small SH, TH
 
 ; observed · Read the byte indexed by ACC on page four
 lookup_arithmetic_byte:
@@ -949,7 +956,7 @@ route_small_argument_parity:
 
 return_to_decimal_lookup:
     DISPATCH $00              ; 04F9 ПК
-    .byte lo(decimal_dispatch_decimal_lookup) ; 04FB dispatch offset
+    .byte lo(next_scientific_operation) ; 04FB dispatch offset
 
 write_power_two:
     ST.H [A0]                 ; 04FC ↑С(А) · odd-power

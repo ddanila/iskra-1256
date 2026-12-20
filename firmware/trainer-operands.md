@@ -65,7 +65,7 @@ read of pointer one at $0069 and the push at $223F.
    the incoming zero.
 2. $399D reads slot $399F + 9 = $39A8. This same offset $51
    normally selects $3A51 through $39A4. This time the page
-   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1934)
+   is $39. [The new entry at $3951](trainer/32_expressions.asm#L1945)
    is the operand of the CALL at $3950.
 3. With ACC zero, $3951 subtracts A2.low. At $3952 the result
    becomes a replacement operator. The stack has not moved.
@@ -214,7 +214,7 @@ In both cases $094C changes $EE to $E0. What makes the later push
 at $351A different? The last statement has left a flag behind even
 before it executes. $1E5E reads $82 from $1EC0 for the assignment,
 or $02 from $1ED9 for output. Both index $38 by two.
-[The store at $251C](trainer/23_workspace.asm#L576) places their high
+[The store at $251C](trainer/23_workspace.asm#L591) places their high
 digit at $3A. Follow [the assignment tag](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=1E5E&recording=operand-one&step=160675#machine-code)
 through [the push to $0FF7](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=operand-one&step=194843#machine-code)
 and [the pop at $3A37](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3A37&recording=operand-one&step=196899#machine-code).

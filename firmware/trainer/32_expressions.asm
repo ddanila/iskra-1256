@@ -1530,6 +1530,9 @@ clear_result_across_banks:
     BANK                      ; 37D9 УСП · scan-bank reads $31 through $37C8
     CALL select_page_and_clear_digits ; 37DA ПВ
 
+; Entry · Numeric paths enter with ACC zero. Clear the class bits
+;   at $3C and $3D. A digit leaves the Boolean at $42 unchanged.
+;   See the following store at $3F80 in p12-pause-reverse.
 reset_expression_bits:
     ST [expression_bit_five]  ; 37DC ↑Я
     ST [expression_bit_four]  ; 37DE ↑Я
@@ -1713,12 +1716,16 @@ append_next_field_byte:
     CALL append_field_byte    ; 3875 ПВ
     JMP dispatch_operand_push    ; 3877 БП
 
-; Observed from $397A. See a-control-4.
-fetch_previous_operand:
+; Entry · Offset $3987. Recover the previous byte in $3B. Test
+;   the Boolean at $42 with XORI and let the branch clear ACC.
+;   Zero takes the saved jump through $3869. A true condition
+;   skips its three bytes via $36DA. Compare p12-pause-class and
+;   p12-pause-reverse. Advance pointer zero and retreat three via A0 and A7.
+select_conditional_arm:
     CALL advance_stack_pointer ; 3879 ПВ
     CALL read_previous_byte   ; 387B ПВ
     ST [expression_flag_b]    ; 387D ↑Я
-    ADD [expression_flags]    ; 387F +Я
+    ADD [boolean_value]       ; 387F +Я
     XORI $00                  ; 3881 ДС
     BW1 dispatch_operand_push    ; 3883 УП1
     DISPATCH $36              ; 3885 ПК
@@ -1747,9 +1754,9 @@ dispatch_marked_operand:
     .byte lo(set_device_code) ; 389E dispatch offset
     .byte lo(dispatch_operand_push) ; 389F dispatch offset
     .byte lo(set_device_code) ; 38A0 dispatch offset
-    .byte lo(enable_expression_flag) ; 38A1 dispatch offset from $3897
+    .byte lo(evaluate_true_literal) ; 38A1 dispatch offset · TRUE
     .byte lo(dispatch_operand_push) ; 38A2 dispatch offset
-    .byte lo(initialize_expression_class) ; 38A3 dispatch offset from $3897
+    .byte lo(save_boolean_literal) ; 38A3 dispatch offset · FALSE
     .byte lo(begin_explicit_return) ; 38A4 dispatch offset from $3897
     .byte lo(route_expression_mode) ; 38A5 dispatch offset from $3897
     .byte lo(advance_operand_selector) ; 38A6 dispatch offset
@@ -1802,13 +1809,17 @@ store_expression_flag_a:
     ST [expression_flag_a]    ; 38D3 ↑Я
     JMP route_expression_sign ; 38D5 БП
 
-; Observed from $3897. See a-and-1.
-enable_expression_flag:
+; Entry · TRUE. Index eight at $3897 leaves ACC zero. Increment
+;   once and fall through to the store shared with FALSE.
+evaluate_true_literal:
     ADDK 1                    ; 38D7 +К
 
-; Observed from $3897. See a-control-4.
-initialize_expression_class:
-    ST [expression_flags]     ; 38D8 ↑Я
+; Entry · FALSE comes directly from $38A3 with zero. Save the
+;   value in $42 and class $20 in $3C on page zero. The second
+;   store clears ACC. Resume at $380B. See also $3D22 for computed
+;   results and $3F80 for the one-byte assignment.
+save_boolean_literal:
+    ST [boolean_value]        ; 38D8 ↑Я
     ADDI $20                  ; 38DA +С
     ST [expression_bit_five]  ; 38DC ↑Я
     JMP route_expression_mode ; 38DE БП
@@ -1992,7 +2003,7 @@ dispatch_saved_operand_class:
     .byte lo(append_next_field_byte) ; 3984 dispatch offset from $397A
     .byte lo(dispatch_operand_push) ; 3985 dispatch offset from $397A
     .byte lo(route_expression_mode) ; 3986 dispatch offset from $397A
-    .byte lo(fetch_previous_operand) ; 3987 dispatch offset from $397A
+    .byte lo(select_conditional_arm) ; 3987 dispatch offset from $397A
     .byte lo(select_pair_push) ; 3988 dispatch offset
     .byte lo(set_expression_flag_b) ; 3989 dispatch offset
 

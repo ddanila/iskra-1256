@@ -40,7 +40,7 @@ Open [the two calls at $3B9A](https://ddanila.github.io/dac/iskra-1256.html?mode
 Step once to see the paths separate. Select **Read both stack words**
 to bring the recordings back to the same instruction.
 
-At the [choice of passing mode](trainer/32_expressions.asm#L2518)
+At the [choice of passing mode](trainer/32_expressions.asm#L2529)
 the named actual is present in both cases. Bit seven of the formal’s
 control decides whether to use its address. In the first replay
 $00AF holds `82 10 01 0B`. The last two bytes lead to A. In the
@@ -94,7 +94,7 @@ implementation. The following details come from this ROM.
    a separate ALGOL procedure does the same job. In the opposite
    direction [the call at $16D8](trainer/16_startup.asm#L276)
    reads the name, then the grammar enters the body via $1807.
-4. The [binding test](trainer/28_execution.asm#L2472) checks B8.
+4. The [binding test](trainer/28_execution.asm#L2478) checks B8.
    With an inferred name, as in [bridge-fa-value](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3148&recording=bridge-fa-value&step=132432#machine-code),
    $80 goes straight to $3150. The explicit declaration in
    [bridge-fa-explicit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=314C&recording=bridge-fa-explicit&step=139395#machine-code)
@@ -158,7 +158,7 @@ $F1 value produced by changing a real record is a separate case.
 | **bridge-sub-real** follows CALL with a typed procedure | Class four disagrees with five at $2A7A | 0060 for P |
 | **bridge-sub-change** assigns to a name parameter in a typed procedure | Argument $07 fails the high-digit comparison | 4304 for X |
 
-The last number is an octal position. [The lookup](trainer/28_execution.asm#L2193)
+The last number is an octal position. [The lookup](trainer/28_execution.asm#L2199)
 can leave $10 at $3F. Descriptor $B8 selects the last entry of the
 [grammar action table](trainer/28_execution.asm#L549). It increments
 ACC once before dispatching through $2CEB. The [attribute comparison](trainer/28_execution.asm#L1801)
@@ -168,6 +168,10 @@ the selected byte is $10. Its high digit differs from zero. $35 is
 zero too, so $2EF3 falls through to the position report. The cursor
 $08C4 corresponds to grammar argument $1EC4 and prints as 4304.
 **bridge-sub-local** adds VALUE and completes the assignment.
+[Resume after FUNCTION F(X)](trainer-pause.md#a-wrong-page-inside-a-trial)
+to compare the other exit at $2EF3. A one-bit fault in the saved
+cursor selects a different argument while $35 still holds one.
+The failed match sets $36, then a grammar return restores the page.
 
 ## When the same name already has a body
 

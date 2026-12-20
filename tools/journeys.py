@@ -423,6 +423,10 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prefixes import guide as guide_prefix
 
         guide_prefix(prefix, rows, mark)
+    elif name.startswith(("hyper-", "math-")):
+        from .trainer_scientific import guide_scientific
+
+        guide_scientific(name, rows, mark, trainer)
     elif name.startswith("order-") and name in TRAINER:
         from .trainer_order import guide_order
 
@@ -467,6 +471,10 @@ def guide(name, rows, keys, trainer, *, prefix=None):
         from .trainer_prompts import guide_selection
 
         guide_selection(name, rows, mark)
+    elif name.startswith("p12-pause-"):
+        from .trainer_pause import guide_pause
+
+        guide_pause(name, rows, mark)
     elif name.startswith("p12-field-"):
         from .trainer_record_fields import guide_field
 

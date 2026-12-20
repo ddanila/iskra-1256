@@ -6,10 +6,12 @@ import { readFileSync } from "node:fs";
 const runs = JSON.parse(readFileSync("firmware/audit-runs.json", "utf8"));
 const readings = JSON.parse(readFileSync("firmware/trainer-replays.json", "utf8"));
 const printing = JSON.parse(readFileSync("firmware/p7-printer-replays.json", "utf8"));
-const quotients = JSON.parse(readFileSync("firmware/p7-quotient-replays.json", "utf8"));
+const commands = Object.assign({}, ...["quotient", "scientific"].map(group =>
+  JSON.parse(readFileSync(`firmware/p7-${group}-replays.json`, "utf8"))
+));
 const p7Ids = new Set(runs.p7.map(r => r.id));
 for (const name of Object.keys(printing)) assert.ok(p7Ids.has(name), name);
-for (const name of Object.keys(quotients)) assert.ok(p7Ids.has(name), name);
+for (const name of Object.keys(commands)) assert.ok(p7Ids.has(name), name);
 const trainerIds = new Set(runs.trainer.map(r => r.id));
 for (const name of Object.keys(readings)) assert.ok(trainerIds.has(name), name);
 const { p12Blocks, p12Ends } = JSON.parse(readFileSync("build/firmware-audit/trainer.json"));
@@ -94,8 +96,8 @@ for (const [image, sessions] of Object.entries(runs)) {
       "floor-limit": ["!0130 ERROR"],
     };
     const printer = image === "p7" && printing[run.id];
-    if (image === "p7" && quotients[run.id]) {
-      const expected = fieldLines(quotients[run.id].display.split("\r\n"));
+    if (image === "p7" && commands[run.id]) {
+      const expected = fieldLines(commands[run.id].display.split("\r\n"));
       assert.deepEqual(visibleLines(cpu), expected, run.id);
     }
     if (run.p12) {

@@ -142,7 +142,7 @@ leaves the message unchanged. Here are the values that determine it.
   byte of pointer three. The pointer is $015B. The byte $5B looks like a
   left bracket, so class five receives digit B.
 * [The check at $35CC](trainer/32_expressions.asm#L988) uses BA.low = 3.
-  This enables [the argument comparison](trainer/3d_translator.asm#L774).
+  This enables [the argument comparison](trainer/3d_translator.asm#L785).
   [Zero minus two](trainer/28_execution.asm#L537) gives $FE. Subtract
   one more to test whether the low digit was nonzero. E needs no borrow,
   so W1 is set. Both returns preserve it.
@@ -166,7 +166,7 @@ fetches only its value on this step.
 | **scan-bank** | $BF saves $2F but indexes with F | $37C8 | $37D9, BANK | $3731 |
 | **scan-wrap** | $C1 gives byte(1 − 10) = $F7 | $3816 | $380F, ORI | $3822 |
 
-For [class C](trainer/32_expressions.asm#L1590) $18 + $F7 wraps to $0F
+For [class C](trainer/32_expressions.asm#L1593) $18 + $F7 wraps to $0F
 within page $38. Digit two takes the repetition path at $3805 first.
 It cannot select $3810 through this entry.
 

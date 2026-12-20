@@ -13,7 +13,7 @@ $90 asks for an argument. Zero selects the
 Read $26 from $2523, keep page $25 and enter $2526 with ACC zero.
 BANK and CALL reach $0CA5 on П10 for a new line.
 
-The [wait](trainer/23_workspace.asm#L598) is now just three instructions.
+The [wait](trainer/23_workspace.asm#L613) is now just three instructions.
 POLL at $2529 samples a request in W2. When quiet, $252A falls through
 to $252C, which jumps back to $2529. **instant-probe** ends here.
 Even DISPLAY is data in this loop. In **instant-keys**, DISPLAY,
@@ -94,7 +94,7 @@ $19A3 for the test. The $DB and $DA options match THEN and ELSE.
 | ELSE value | $1986 | In **choose-chain**, the last arm can start another IF |
 
 Action two at $19A2 returns from this rule. During execution,
-[$3F80](trainer/3d_translator.asm#L733) reads the one-byte value at
+[$3F80](trainer/3d_translator.asm#L740) reads the one-byte value at
 $42. Follow [the store of one](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=choose-yes&step=185363#machine-code)
 to [the next read](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2133&recording=choose-yes&step=187265#machine-code).
 Changing just the condition to FALSE

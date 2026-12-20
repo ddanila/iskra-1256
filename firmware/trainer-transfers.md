@@ -133,7 +133,7 @@ diagnostic.
   specific to the replay.
 - **goto-for** defines L inside the body and refers back to it after
   the loop. Here the saved tag bit at $3E selects $3128. The shared
-  [diagnostic sequence](trainer/28_execution.asm#L2394) adds $10 to
+  [diagnostic sequence](trainer/28_execution.asm#L2400) adds $10 to
   the $2A base, giving $3A or octal 0072. Moving L after the loop in
   **goto-after** clears that bit and allows the program to print 3.
 
@@ -160,7 +160,7 @@ workspace end $0130. The words are big-endian.
 In **edit-cross** the extra jump shifts the corresponding addresses
 by eight. At RUN the bytes at $00F1–FE are
 `01 8B 00 F3 A2 20 E1 20 4C 87 11 00 F3 3A`. The jump skips the
-save. Here is what [restore_block_context](trainer/32_expressions.asm#L1832)
+save. Here is what [restore_block_context](trainer/32_expressions.asm#L1843)
 and the following assignment do.
 
 1. L points at $00F3 through the pair at $00FC. Reading the word at
@@ -213,7 +213,7 @@ Compare [a second body for the same name](trainer-units.md#when-the-same-name-al
 with an unresolved reference. Inside the body, compare a jump to
 RETURN after a loop with [RETURN before its end](trainer-return.md).
 
-[match_external_signature](trainer/28_execution.asm#L2024) checks the
+[match_external_signature](trainer/28_execution.asm#L2030) checks the
 class, then the argument count. In **same-arity** two uses of `F(1.)`
 give $44 = $11 and $4E = 1. Subtract the saved low nibble and then
 one. The result is $FF and W1 is clear. $2FB8 commits the reference.
@@ -227,7 +227,7 @@ sign. The comparison sees only the low four bits. Compare the
 before extrapolating beyond fifteen.
 
 **formal-forward** declares EXTERNAL F in the main program. A later
-function use encounters class nine. [specialize_external](trainer/28_execution.asm#L2038)
+function use encounters class nine. [specialize_external](trainer/28_execution.asm#L2044)
 updates $00AD from $89 to $84 and $00AE from $D0 to $D1. These are
 the function class and one argument. The declaration still needs a
 definition. In **external-function** a FUNCTION and a SUBROUTINE

@@ -11265,5 +11265,375 @@
       " A=-1.00000",
       "!0017 STOP"
     ]
+  },
+  "hyper-sh-001": {
+    "group": "Hyperbolic functions",
+    "title": "SH(0.001)",
+    "source": "BEGIN\nREAL A;\nA:=SH(0.001);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.100000E-02",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-th-001": {
+    "group": "Hyperbolic functions",
+    "title": "TH(0.001)",
+    "source": "BEGIN\nREAL A;\nA:=TH(0.001);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.100000E-02",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-sh-1": {
+    "group": "Hyperbolic functions",
+    "title": "SH(0.1)",
+    "source": "BEGIN\nREAL A;\nA:=SH(0.1);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.100167",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-th-01": {
+    "group": "Hyperbolic functions",
+    "title": "TH(0.01)",
+    "source": "BEGIN\nREAL A;\nA:=TH(0.01);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.999967E-02",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-ch-001": {
+    "group": "Hyperbolic functions",
+    "title": "CH(0.001)",
+    "source": "BEGIN\nREAL A;\nA:=CH(0.001);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "math-arcsin-half": {
+    "group": "Scientific selectors",
+    "title": "ARCSIN(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=ARCSIN(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.523599",
+      "!0017 STOP"
+    ]
+  },
+  "math-arccos-half": {
+    "group": "Scientific selectors",
+    "title": "ARCCOS(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=ARCCOS(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.04720",
+      "!0017 STOP"
+    ]
+  },
+  "math-arctan-half": {
+    "group": "Scientific selectors",
+    "title": "ARCTAN(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=ARCTAN(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.463648",
+      "!0017 STOP"
+    ]
+  },
+  "math-sqrt-half": {
+    "group": "Scientific selectors",
+    "title": "SQRT(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=SQRT(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.707107",
+      "!0017 STOP"
+    ]
+  },
+  "math-exp-half": {
+    "group": "Scientific selectors",
+    "title": "EXP(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=EXP(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=1.64872",
+      "!0017 STOP"
+    ]
+  },
+  "math-sin-half": {
+    "group": "Scientific selectors",
+    "title": "SIN(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=SIN(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.479426",
+      "!0017 STOP"
+    ]
+  },
+  "math-cos-half": {
+    "group": "Scientific selectors",
+    "title": "COS(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=COS(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.877583",
+      "!0017 STOP"
+    ]
+  },
+  "math-tan-half": {
+    "group": "Scientific selectors",
+    "title": "TAN(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=TAN(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.546302",
+      "!0017 STOP"
+    ]
+  },
+  "math-ln-half": {
+    "group": "Scientific selectors",
+    "title": "LN(0.5)",
+    "source": "BEGIN\nREAL A;\nA:=LN(0.5);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.693147",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-sh-edge": {
+    "group": "Hyperbolic functions",
+    "title": "SH(0.0999999)",
+    "source": "BEGIN\nREAL A;\nA:=SH(0.0999999);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.100167",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-th-minus": {
+    "group": "Hyperbolic functions",
+    "title": "TH(-0.01)",
+    "source": "BEGIN\nREAL A;\nA:=TH(-0.01);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=-0.999967E-02",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-sh-zero": {
+    "group": "Hyperbolic functions",
+    "title": "SH(0)",
+    "source": "BEGIN\nREAL A;\nA:=SH(0);\nВЫВОД(A)\nEND",
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-sh-001-f": {
+    "group": "Hyperbolic functions",
+    "title": "SH(0.001) in FORTRAN",
+    "source": "PROGRAM\nA=SH(0.001)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      "  0.100000E-02",
+      "!0017 STOP"
+    ]
+  },
+  "hyper-th-minus-f": {
+    "group": "Hyperbolic functions",
+    "title": "TH(-0.01) in FORTRAN",
+    "source": "PROGRAM\nA=TH(-0.01)\nWRITE(7,1)A\n1FORMAT(E14.6)\nSTOP\nEND",
+    "output": [
+      " -0.999967E-02",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-clean": {
+    "group": "A suspended assignment",
+    "title": "Intact assignment to B",
+    "source": "",
+    "keys": "<TAPE>;",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-true"
+    },
+    "output": [
+      "!1700 ERROR  ;"
+    ],
+    "cursorOutput": [
+      "!0022 END OF FILE\r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n",
+      "                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ";\r\n!1700 ERROR  ;\r\n",
+      {
+        "row": 0,
+        "column": 1
+      }
+    ]
+  },
+  "p12-pause-sum": {
+    "group": "A suspended assignment",
+    "title": "Change the sum alone",
+    "source": "",
+    "keys": "<TAPE>;",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-true",
+      "badChecksum": true
+    },
+    "output": [
+      "!1700 ERROR  ;"
+    ],
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n",
+      "                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ";\r\n!1700 ERROR  ;\r\n",
+      {
+        "row": 0,
+        "column": 1
+      }
+    ]
+  },
+  "p12-pause-live": {
+    "group": "A suspended assignment",
+    "title": "Change the live class",
+    "source": "",
+    "keys": "<TAPE>;",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-true",
+      "flipBit": {
+        "offset": 52,
+        "bit": 5
+      }
+    },
+    "output": [
+      "!1700 ERROR  ;"
+    ],
+    "cursorOutput": [
+      "!0145 ERROR  \r\n",
+      {
+        "row": 0,
+        "column": 0
+      },
+      "\r\n",
+      "                            ",
+      {
+        "row": 0,
+        "column": 0
+      },
+      ";\r\n!1700 ERROR  ;\r\n",
+      {
+        "row": 0,
+        "column": 1
+      }
+    ]
+  },
+  "p12-pause-class": {
+    "group": "A suspended assignment",
+    "title": "Restore class $20 from the grammar stack",
+    "source": "",
+    "keys": "<TAPE>;A:=IF B THEN 1 ELSE 0;ВЫВОД(A)\nEND$$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-true",
+      "flipBit": {
+        "offset": 4056,
+        "bit": 5
+      }
+    },
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-low": {
+    "group": "A suspended assignment",
+    "title": "Restore class $01 from the grammar stack",
+    "source": "",
+    "keys": "<TAPE>;A:=IF B THEN 1 ELSE 0;ВЫВОД(A)\nEND$$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-true",
+      "flipBit": {
+        "offset": 4056,
+        "bit": 0
+      }
+    },
+    "output": [
+      " A=1.00000",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-reverse": {
+    "group": "A suspended assignment",
+    "title": "Reverse B and C before saving",
+    "source": "",
+    "keys": "<TAPE>;A:=IF B THEN 1 ELSE 0;ВЫВОД(A)\nEND$$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-false",
+      "flipBit": {
+        "offset": 4056,
+        "bit": 5
+      }
+    },
+    "output": [
+      " A=0.0",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-heading": {
+    "group": "A suspended grammar trial",
+    "title": "Resume after FUNCTION F(X)",
+    "source": "",
+    "keys": "<TAPE>\nF=X+1.\nRETURN\nEND$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-trial"
+    },
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-check": {
+    "group": "A suspended grammar trial",
+    "title": "Bad sum, same grammar cursor",
+    "source": "",
+    "keys": "<TAPE>\nF=X+1.\nRETURN\nEND$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-trial",
+      "badChecksum": true
+    },
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
+  },
+  "p12-pause-cursor": {
+    "group": "A suspended grammar trial",
+    "title": "Test the wrong grammar page",
+    "source": "",
+    "keys": "<TAPE>\nF=X+1.\nRETURN\nEND$<DISPLAY>",
+    "p12": {
+      "atBeginning": true,
+      "loadFrom": "p12-record-trial",
+      "flipBit": {
+        "offset": 96,
+        "bit": 0
+      }
+    },
+    "output": [
+      "  0.300000E+01",
+      "!0017 STOP"
+    ]
   }
 }

@@ -11,7 +11,8 @@ const limit =
 export const standardQuotient = {
   0x1055:
     "prepare $10 at $0F and zeros through $08\nB3 ← 0, A3 ← byte(A3 + 2)\nenter the split at $105C with divisor one",
-  0x105c: quotient,
+  0x105c: quotient +
+    "\nРГ uses 60 twice. Keep scale one in B3 for the remainder at $10CF.",
   0x1092: limit,
   0x109d: header,
   0x10a1:
@@ -50,9 +51,12 @@ export function predictQuotient(ram) {
     divisor = group(ram, 15);
   let digits = "",
     full = false;
-  // The documented callers supply a normalized denominator in [1,10).
-  // Do not turn an out-of-domain entry into a keyboard observation.
-  if (signed(ram[35]) !== 0 || divisor < 1000000000000000n)
+  // П7's РГ splits seconds and then minutes with a divisor of 60.
+  // Its scale is also saved in A0 at $112F, then restored to B3 at
+  // $1070 or $1101. The mantissa subtraction still uses all pairs.
+  const scale = signed(ram[35]);
+  const sexagesimal = ram[35] === 1 && divisor === 6000000000000000n;
+  if ((scale !== 0 && !sexagesimal) || divisor < 1000000000000000n)
     throw Error("Unexpected divisor in the quotient calculation");
   if (left >= 0) {
     const take = () => {
@@ -78,6 +82,7 @@ export function predictQuotient(ram) {
   return {
     remainder,
     divisor,
+    divisorScale: scale & 255,
     left: left & 255,
     full,
     header: digits ? sign + digits.length - 1 + left : 0x40,
@@ -139,7 +144,7 @@ export function checkQuotient(p7, steps, i, ram, check) {
     );
     check(
       result[34] === expected.left &&
-        result[35] === 0 &&
+        result[35] === expected.divisorScale &&
         result[27] === ram[27],
     );
   } else if (pc === (p7 ? 0x1092 : 0x6bc)) {

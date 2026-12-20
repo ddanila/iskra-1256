@@ -120,7 +120,7 @@ RUN and seven for D-RUN. Allocation still reserves two single bytes.
 [Compare the two nonzero writes](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=223F&recording=stride-direct-clear-twelve&step=189743&compare=stride-formal-clear-twelve&comparePc=223F&compareStep=267959#machine-code).
 The direct case starts its block at $010E. The stack address and
 A’s address each take two bytes, followed by A’s control byte. The
-[next append](trainer/32_expressions.asm#L1780) places the expression
+[next append](trainer/32_expressions.asm#L1787) places the expression
 flag at $0113.
 
 In the procedure case, replace the assignment with the lines below.

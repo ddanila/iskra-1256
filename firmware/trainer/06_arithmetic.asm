@@ -635,13 +635,13 @@ dispatch_arithmetic_mode:
     .byte $38                 ; 07DD unclassified
     .byte lo(return_decimal_result) ; 07DE dispatch offset
     .byte lo(return_decimal_result) ; 07DF possible offset for $07D8
-    .byte lo(set_bits_c0_in_b0) ; 07E0 dispatch offset
-    .byte lo(set_bits_c0_in_b0) ; 07E1 dispatch offset
+    .byte lo(return_scientific_result) ; 07E0 dispatch offset
+    .byte lo(return_scientific_result) ; 07E1 dispatch offset
 
 ; Dispatch $07D8 index $00
 dispatch_decimal_continuation:
     DISPATCH $00              ; 07E2 ПК
-    .byte lo(decimal_dispatch_decimal_lookup) ; 07E4 dispatch offset
+    .byte lo(next_scientific_operation) ; 07E4 dispatch offset
 
 ; Contract · Resume the page two sign check for a zero B4.
 resume_zero_sign_check:
@@ -653,8 +653,11 @@ resume_increment_check:
     DISPATCH $00              ; 07E8 ПК · also offset $30 from $07D8
     .byte lo(test_b4_before_increment) ; 07EA dispatch offset
 
-; Contract · Set the upper control bits and clear the low mode digit before resetting the page.
-set_bits_c0_in_b0:
+; Contract · Modes six and seven at $07D8 arrive with ACC zero.
+;   Store $C0 in B0, clear A3.low and PAGE. ORI leaves both flags
+;   clear. Return with ACC zero. SH and TH resume through $0860.
+;   At the corresponding П7 $3AB1 a CALL restarts the statement scan.
+return_scientific_result:
     ORI $C0                   ; 07EB ∨
     ST B0                     ; 07ED ↑В
     ST.L A3                   ; 07EE ↑МА
@@ -675,7 +678,7 @@ read_limit_selector:
 
 route_arithmetic_result:
     DISPATCH $02              ; 07F9 ПК
-    .byte lo(lookup_arithmetic_byte_with_a4) ; 07FB dispatch offset from $07F9
+    .byte lo(select_scientific_continuation) ; 07FB dispatch offset from $07F9
     .byte $3B, $38, $26, $3B  ; 07FC unclassified
 
 ; Focus · Exponent handling · Follow the masked exponent through normalization.
@@ -765,7 +768,7 @@ raise_to_integer_power:
 ;   fourteen separately through $3AAA.
 .general_power:
     ADDI $0E                  ; 0842 +С
-    CALL lookup_digit_pair    ; 0844 ПВ
+    CALL start_scientific_function    ; 0844 ПВ
     RET                       ; 0846 ВВ
 
 ; observed · Route the decimal selector to the digit directory or an arithmetic operation
@@ -796,7 +799,7 @@ select_decimal_operation:
 
 .lookup_low_digit:
     ADD.L A0                  ; 085D +МА
-    CALL lookup_digit_pair    ; 085E ПВ
+    CALL start_scientific_function    ; 085E ПВ
     RET                       ; 0860 ВВ
 
 ; Observed from $09C2. See a-double-sign-0.
@@ -865,7 +868,7 @@ select_first_fill_mode:
 copy_digits_and_dispatch:
     CALL prepare_digit_group_copy ; 088E ПВ
     DISPATCH $00              ; 0890 ПК
-    .byte lo(decimal_dispatch_decimal_lookup) ; 0892 dispatch offset
+    .byte lo(next_scientific_operation) ; 0892 dispatch offset
 
 ; Observed from $05E1. See a-arccos-0.
 bias_digit_pointer:

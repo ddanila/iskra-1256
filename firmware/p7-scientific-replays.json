@@ -1,0 +1,202 @@
+{
+  "p7-math-arcsin-half": {
+    "group": "Scientific selectors",
+    "title": "0.5ARC SIN=>А00",
+    "lines": [
+      "0.5ARC SIN=>А00"
+    ],
+    "display": ":0.5ARCSIN=>A00\r\n= 0.5235987\r\n:"
+  },
+  "p7-math-arccos-half": {
+    "group": "Scientific selectors",
+    "title": "0.5ARC COS=>А00",
+    "lines": [
+      "0.5ARC COS=>А00"
+    ],
+    "display": ":0.5ARCCOS=>A00\r\n= 1.0471976\r\n:"
+  },
+  "p7-math-arctan-half": {
+    "group": "Scientific selectors",
+    "title": "0.5ARC TAN=>А00",
+    "lines": [
+      "0.5ARC TAN=>А00"
+    ],
+    "display": ":0.5ARCTAN=>A00\r\n= 0.4636476\r\n:"
+  },
+  "p7-hyper-sh-001": {
+    "group": "Hyperbolic functions",
+    "title": "0.001HIP SIN=>А00",
+    "lines": [
+      "0.001HIP SIN=>А00"
+    ],
+    "display": ":0.001HIPSIN=>A00\r\n= 0.0010000\r\n:"
+  },
+  "p7-hyper-ch-001": {
+    "group": "Hyperbolic functions",
+    "title": "0.001HIP COS=>А00",
+    "lines": [
+      "0.001HIP COS=>А00"
+    ],
+    "display": ":0.001HIPCOS=>A00\r\n= 1.0000005\r\n:"
+  },
+  "p7-hyper-th-001": {
+    "group": "Hyperbolic functions",
+    "title": "0.001HIP TAN=>А00",
+    "lines": [
+      "0.001HIP TAN=>А00"
+    ],
+    "display": ":0.001HIPTAN=>A00\r\n= 0.0009999\r\n:"
+  },
+  "p7-math-sqrt-half": {
+    "group": "Scientific selectors",
+    "title": "0.5SQR=>А00",
+    "lines": [
+      "0.5SQR=>А00"
+    ],
+    "display": ":0.5SQR=>A00\r\n= 0.7071067\r\n:"
+  },
+  "p7-math-exp-half": {
+    "group": "Scientific selectors",
+    "title": "0.5EXP=>А00",
+    "lines": [
+      "0.5EXP=>А00"
+    ],
+    "display": ":0.5EXP=>A00\r\n= 1.6487213\r\n:"
+  },
+  "p7-math-sin-half": {
+    "group": "Scientific selectors",
+    "title": "0.5SIN=>А00",
+    "lines": [
+      "0.5SIN=>А00"
+    ],
+    "display": ":0.5SIN=>A00\r\n= 0.4794255\r\n:"
+  },
+  "p7-math-cos-half": {
+    "group": "Scientific selectors",
+    "title": "0.5COS=>А00",
+    "lines": [
+      "0.5COS=>А00"
+    ],
+    "display": ":0.5COS=>A00\r\n= 0.8775825\r\n:"
+  },
+  "p7-math-tan-half": {
+    "group": "Scientific selectors",
+    "title": "0.5TAN=>А00",
+    "lines": [
+      "0.5TAN=>А00"
+    ],
+    "display": ":0.5TAN=>A00\r\n= 0.5463024\r\n:"
+  },
+  "p7-math-ln-half": {
+    "group": "Scientific selectors",
+    "title": "0.5LN=>А00",
+    "lines": [
+      "0.5LN=>А00"
+    ],
+    "display": ":0.5LN=>A00\r\n=-0.6931471\r\n:"
+  },
+  "p7-math-degrees": {
+    "group": "Scientific selectors",
+    "title": "1ГР=>А00",
+    "lines": [
+      "1ГР=>А00"
+    ],
+    "display": ":1ГP=>A00\r\n= 0.0174532\r\n:"
+  },
+  "p7-math-radians": {
+    "group": "Scientific selectors",
+    "title": "1РГ=>А00",
+    "lines": [
+      "1РГ=>А00"
+    ],
+    "display": ":1PГ=>A00\r\n= 57.174481\r\n:"
+  },
+  "p7-hyper-sh-1": {
+    "group": "Hyperbolic functions",
+    "title": "0.1HIP SIN=>А00",
+    "lines": [
+      "0.1HIP SIN=>А00"
+    ],
+    "display": ":0.1HIPSIN=>A00\r\n= 0.1001667\r\n:"
+  },
+  "p7-hyper-sh-edge": {
+    "group": "Hyperbolic functions",
+    "title": "0.0999999HIP SIN=>А00",
+    "lines": [
+      "0.0999999HIP SIN=>А00"
+    ],
+    "display": ":0.0999999HIPSIN=>A00\r\n= 0.1001666\r\n:"
+  },
+  "p7-hyper-th-minus": {
+    "group": "Hyperbolic functions",
+    "title": "0.01ЗНHIP TAN=>А00",
+    "lines": [
+      "0.01ЗНHIP TAN=>А00"
+    ],
+    "display": ":0.01ЗHHIPTAN=>A00\r\n=-0.0099996\r\n:"
+  },
+  "p7-hyper-sh-zero": {
+    "group": "Hyperbolic functions",
+    "title": "0HIP SIN=>А00",
+    "lines": [
+      "0HIP SIN=>А00"
+    ],
+    "display": ":0HIPSIN=>A00\r\n= 0.0000000\r\n:"
+  },
+  "p7-hyper-th-01": {
+    "group": "Hyperbolic functions",
+    "title": "0.01HIP TAN=>А00",
+    "lines": [
+      "0.01HIP TAN=>А00"
+    ],
+    "display": ":0.01HIPTAN=>A00\r\n= 0.0099996\r\n:"
+  },
+  "p7-hyper-sh-negative": {
+    "group": "Hyperbolic functions",
+    "title": "143ЗНHIP SIN=>А00",
+    "lines": [
+      "143ЗНHIP SIN=>А00"
+    ],
+    "display": ":143ЗHHIPSIN=>A00\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 28\r\n:"
+  },
+  "p7-hyper-sh-positive": {
+    "group": "Hyperbolic functions",
+    "title": "146HIP SIN=>А00",
+    "lines": [
+      "146HIP SIN=>А00"
+    ],
+    "display": ":146HIPSIN=>A00\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 28\r\n:"
+  },
+  "p7-hyper-ch-negative": {
+    "group": "Hyperbolic functions",
+    "title": "143ЗНHIP COS=>А00",
+    "lines": [
+      "143ЗНHIP COS=>А00"
+    ],
+    "display": ":143ЗHHIPCOS=>A00\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 28\r\n:"
+  },
+  "p7-hyper-ch-positive": {
+    "group": "Hyperbolic functions",
+    "title": "146HIP COS=>А00",
+    "lines": [
+      "146HIP COS=>А00"
+    ],
+    "display": ":146HIPCOS=>A00\r\n\t\t\t\t\t\t\t\t\t\tOШИБKA 28\r\n:"
+  },
+  "p7-hyper-th-negative": {
+    "group": "Hyperbolic functions",
+    "title": "143ЗНHIP TAN=>А00",
+    "lines": [
+      "143ЗНHIP TAN=>А00"
+    ],
+    "display": ":143ЗHHIPTAN=>A00\r\n=-1.0000000\r\n:"
+  },
+  "p7-hyper-th-positive": {
+    "group": "Hyperbolic functions",
+    "title": "146HIP TAN=>А00",
+    "lines": [
+      "146HIP TAN=>А00"
+    ],
+    "display": ":146HIPTAN=>A00\r\n= 1.0000000\r\n:"
+  }
+}

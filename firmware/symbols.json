@@ -2066,9 +2066,9 @@
       "Clear bit seven of B2 after incrementing the saved byte"
     ],
     "3B1E": [
-      "lookup_digit_control",
+      "select_scientific_control",
       "observed",
-      "Index the page table with the low nibble of A5 and store A4"
+      "Select the initial half and continuation for a scientific function"
     ],
     "3B8D": [
       "increment_high_digit_and_step",
@@ -2208,9 +2208,9 @@
       "Copy a byte and rearrange nibbles between A0 and A2"
     ],
     "005F": [
-      "lookup_digit_pair",
+      "start_scientific_function",
       "observed",
-      "Index two tables from the low nibble of A5"
+      "Start a packed selector stream using the function index and scale"
     ],
     "00AB": [
       "select_arithmetic_page",

@@ -132,6 +132,8 @@
     grammar_depth $0B         ; 1AA7 lookup via $1AC5
 ; rec-active / rec-completed · $2EEE tests the saved tag bit at $3E.
 ; P ($31) reports octal 2251 at $1AA9. Q ($21) advances to $2E7C.
+; In p12-pause-cursor a one-bit page error substitutes this test
+; for $1BA8 with $35 still set. $2EF3 defers the mismatch.
     grammar_argument_depth $08, $06 ; 1AA8 lookup via $1AC5
     grammar_action $05        ; 1AAA lookup via $1AC5
     grammar_option $28        ; 1AAB lookup via $1AC5
@@ -334,7 +336,7 @@ read_expression_grammar:
     grammar_depth $08         ; 1BA5 lookup
     grammar_option $D4        ; 1BA6 lookup
     grammar_action $02        ; 1BA7 lookup
-    grammar_option $EE        ; 1BA8 lookup
+    grammar_option $EE        ; 1BA8 option after FUNCTION F(X) in p12-pause-heading
     grammar_call $1BBF        ; 1BA9 lookup
     grammar_action $01        ; 1BAB lookup
     grammar_option $FA        ; 1BAC lookup

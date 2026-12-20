@@ -460,7 +460,13 @@ clear_grammar_counter:
     ST [workspace_index]      ; 24AE ↑Я
     JMP dispatch_workspace_action ; 24B0 БП
 
-; Contract · Action $0D consumes a marker and a class from the grammar stack. If the current marker is nonzero compare the saved class with $3C via B0. Equality accepts. A zero marker uses $24C7 instead. Both paths advance pointer zero by two.
+; Contract · On page zero in П9, $1979 checks the next destination,
+;   $19C0 a completed expression. Read the marker and class at $3B:$3C.
+;   Pointer zero addresses the older marker then class. With a marker,
+;   discard that older marker, pop the class into B0 and use W1 from
+;   XORI after subtraction to test equality. Without one enter $24C7.
+;   Both routes consume two stack bytes using A0, A7 and B0. Rejoin
+;   at $2411 with ACC zero, or reject at $24C4. No direct device I/O.
 check_assignment_class:
     ADD [boolean_marker]      ; 24B2 +Я
     XORI $00                  ; 24B4 ДС
@@ -480,7 +486,10 @@ reject_grammar_match:
     DISPATCH $26              ; 24C4 ПК
     .byte lo(check_workspace_space.check_workspace_mode) ; 24C6 dispatch offset from $24C4
 
-; Entry · Restore the saved marker in $3B and discard the saved class. Accept if the marker is zero or $3C is nonzero. For B:=A:= the saved marker is $80, the new class is zero and subtraction borrows at $24D5.
+; Entry · $24B6 saw no current marker. Restore the saved one at $3B
+;   and discard its class. A clear marker accepts immediately. For
+;   B:=A:= the old marker is $80 and the new class zero, so $24D5
+;   borrows and $24D8 rejects.
 check_unmarked_class:
     CALL pop_stack_byte       ; 24C7 ПВ
     ST [boolean_marker]       ; 24C9 ↑Я
@@ -490,12 +499,18 @@ check_unmarked_class:
     BW1 dispatch_workspace_action ; 24D1 УП1
     ADD [boolean_class]       ; 24D3 +Я
     SUBK 1                    ; 24D5 −К
-; W2 would accept a nonzero class with a zero current marker
-; and nonzero saved marker. No retained example does so.
+; W2 tests the full byte, unlike the low-digit W1. A bit fault in
+; the saved class at $0FE0 restores $20 in p12-pause-class or $01
+; in p12-pause-low. Both accept B:=1. Changing only the checksum
+; leaves zero at $24D3 and reports 1700. See trainer-pause.md.
     BW2 dispatch_workspace_action ; 24D6 УП2
     JMP reject_grammar_match  ; 24D8 БП
 
-; Contract · Pop the marker into $3B then the class into $3C. Pointer zero advances twice, undoing the two pushes at $24E4. Return to the grammar loop with ACC zero.
+; Contract · Action $0C in П9, page zero. Pop the marker into $3B
+;   then the class into $3C, advancing pointer zero twice via A0, A7
+;   and B0. Both stores clear ACC. Rejoin at $2411 with the pop
+;   helper’s flags. In p12-pause-live the second store overwrites
+;   the damaged $3C before the check. No change to the stacked bytes.
 restore_expression_class:
     CALL pop_stack_byte       ; 24DA ПВ
     ST [boolean_marker]       ; 24DC ↑Я

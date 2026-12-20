@@ -28,7 +28,7 @@ END
 
 ## An index can read a neighbouring instruction
 
-$0949 calls [the alternate entry at $0808](trainer/06_arithmetic.asm#L703).
+$0949 calls [the alternate entry at $0808](trainer/06_arithmetic.asm#L706).
 It subtracts B2 from zero, adds four and stores only the low digit
 in A3. The headers $86 and $88 give indices $0E and $0C. The high
 digit at $0F is zero, so the first decrement wraps to $FF and there
@@ -92,7 +92,7 @@ and the following boundary. There is no I/O within those periods.
 * [**tail-zero**](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=01F5&bounded=tail-zero&step=193438#machine-code) adds
   `X:=2.*3.;` before that assignment. B5 = $FF makes B5 + 3
   wrap to two. The reset offset at $0102 supplies a pair of zeros.
-  [The digit choice](trainer/06_arithmetic.asm#L1066) toggles A4.high
+  [The digit choice](trainer/06_arithmetic.asm#L1069) toggles A4.high
   between eight and nine. Only a change to zero would take the low
   digit and increment B5. From step 193680 the period is 242.
 * [**tail-link**](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2919&bounded=tail-link&step=190023#machine-code) uses

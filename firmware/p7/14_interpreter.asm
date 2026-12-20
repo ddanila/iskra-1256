@@ -249,7 +249,7 @@ dispatch_arithmetic_result:
     ST B4                     ; 1510 ↑В
     ADD.L A3                  ; 1511 +МА
     DISPATCH $3B              ; 1512 ПК
-    .byte lo(scientific_lookup_by_b5) ; 1514 dispatch offset
+    .byte lo(next_scientific_operation) ; 1514 dispatch offset
     .byte lo(subtract_b4_from_result) ; 1515 dispatch offset
     .byte lo(test_result_b4)  ; 1516 dispatch offset
     .byte lo(process_binary_result) ; 1517 dispatch offset

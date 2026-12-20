@@ -1,3 +1,4 @@
+import { checkDirectories, compareScientificStreams } from "./scientific-algorithms.mjs";
 import { checkDeviceTables } from "./printer-algorithms.mjs";
 import {
   checkKeyboardTables,
@@ -256,6 +257,7 @@ function recordings(data, rom, code, flags, audit, verifyCondition) {
     const pending = new Set();
     total += steps.length;
     const ramKiB = traceSizes.get(session);
+    scientific.record(image, data.paths[path].name, steps);
     const algorithm = checkAlgorithms(image, steps, counts, ramKiB, rom);
     const tail = session === "entier-tail" && checkTailProducts(steps);
     if (session === "operand-name")
@@ -395,6 +397,7 @@ function build(image) {
   if (image === "trainer") checkCallTables(rom);
   if (image === "trainer") checkDebugTables(rom);
   checkDeviceTables(image, rom);
+  checkDirectories(image, rom, audit);
   checkKeyboardTables(image, rom, audit);
   if (image === "trainer") {
     checkLinkTables(rom);
@@ -565,7 +568,9 @@ function build(image) {
   return data;
 }
 
+const scientific = compareScientificStreams();
 const images = ["p7", "trainer"].map(build);
+scientific.verify();
 for (const data of images) {
   const other = images.find((x) => x !== data);
   for (const [pc, route] of Object.entries(data.reader.links))

@@ -510,7 +510,7 @@ reject_parenthesis_limit:
 
 decode_math_digit_across_banks:
     BANK                      ; 1BF0 УСП
-    CALL lookup_adjusted_math_digit ; 1BF1 ПВ
+    CALL start_scientific_function ; 1BF1 ПВ
 
 ; observed · Read the program operand then copy the A0 index
 fetch_operand_and_copy_index:
@@ -869,7 +869,7 @@ prepare_power_selector:
     ADD BE                    ; 1D56 +В
     ST [saved_statement_be]   ; 1D57 ↑Я
     BANK                      ; 1D59 УСП
-    CALL lookup_adjusted_math_digit ; 1D5A ПВ
+    CALL start_scientific_function ; 1D5A ПВ
 
 ; observed · Dispatch to the arithmetic page using the low nibble of A1
 dispatch_by_operand:

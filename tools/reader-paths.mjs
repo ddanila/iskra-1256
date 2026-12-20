@@ -1,3 +1,4 @@
+import { checkScience, scientificPairs, standardScience, trainerScience } from "./scientific-algorithms.mjs";
 import { standardOrder, trainerOrder, checkOrder } from "./order-algorithms.mjs";
 import { standardPower, trainerPower, checkPower } from "./power-algorithms.mjs";
 import { standardPrinter, trainerPrinter, checkDevice } from "./printer-algorithms.mjs";
@@ -32,6 +33,7 @@ import {
 // A comparison links algorithmic roles, not interchangeable entry points.
 // Each address is the place to inspect or to break in its own image.
 const pairs = [
+  ...scientificPairs,
   [
     0x1163,
     0x033c,
@@ -270,6 +272,7 @@ const pairs = [
 
 const algorithms = {
   p7: {
+    ...standardScience,
     ...standardOrder,
     ...standardPower,
     ...standardQuotient,
@@ -304,6 +307,7 @@ const algorithms = {
       "ACC ← byte(ACC + 20)\nBE ← byte(ACC + 5) at $0715\nzero entry yields diagnostic 25, entry with 3 yields 28",
   },
   trainer: {
+    ...trainerScience,
     ...trainerPower,
     ...trainerQuotient,
     ...fractionAlgorithms,
@@ -502,6 +506,7 @@ export function checkAlgorithms(image, steps, counts, ramKiB = 4, rom) {
     if (!p7 && conflictAlgorithms[pc]) checkConflict(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && parameterAlgorithms[pc]) checkParameter(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && listAlgorithms[pc]) checkList(steps, i, ram, check, ramKiB * 1024);
+    if ((p7 ? standardScience : trainerScience)[pc]) checkScience(p7, steps, i, ram, check, rom);
     if ((p7 ? standardOrder : trainerOrder)[pc]) checkOrder(p7, steps, i, ram, check);
     if (!p7 && returnAlgorithms[pc]) checkReturn(steps, i, ram, check, ramKiB * 1024);
     if (!p7 && declarationAlgorithms[pc]) checkDeclaration(steps, i, ram, check);

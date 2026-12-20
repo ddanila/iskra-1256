@@ -106,6 +106,10 @@ destination from the previous value in pointer twelve. Compare
 [two ways of computing the same power](trainer-power.md) and follow
 the first differing digit through the display conversion in both ROMs.
 
+Compare [the second carry for SH and TH](trainer-scientific.md) in both
+images. Check the first selected half and the continuation through
+$041B or $3EB8. Compare the stored value with the displayed one.
+
 Follow [a FORTRAN call to an ALGOL procedure](trainer-units.md) and
 predict whether the caller’s variable changes. Compare a [name and
 an expression after a parameter delimiter](trainer-delimiters.md#a-name-after-the-word).
@@ -137,6 +141,10 @@ the checksum-only error.
 For [COMMENT and EXTERNAL](trainer-record-fields.md), compare two
 copies of the same recording. Find the first instruction that uses
 the changed byte and check which later store it changes.
+[Pause before a semicolon](trainer-pause.md) and check why changing
+$3C and changing the saved copy at $0FE0 give different answers at
+$24D6. Trace the retry at $2EF3 back to the heading of a function.
+Separate both fault replays from ordinary translation.
 
 [The PR lookup](../docs/firmware-audit.md#how-the-trainer-prints-pr)
 shows why coverage of the letters in PROGRAM is insufficient.

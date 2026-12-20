@@ -310,6 +310,13 @@ def check_promotions(image, m):
         pc = int(addr, 16)
         if not m.roles[pc] & 1 or isa()[m.rom[pc]]["size"] != width:
             raise ValueError(f"{image} missing retirement at {addr}")
+    # These boundaries were in the stock listings before the small
+    # arguments reached them. Keep their original boundary hashes.
+    first, second, base = (0x3B2F, 0x3B34, 0x3B36) if image == "p7" else (0x79, 0x7E, 0x80)
+    if (m.edges[first] != {first + 2, base + 1}
+            or m.edges[second] != {base, base + 7}
+            or any(not m.roles[base + n] & 1 for n in (0, 1, 3, 4, 6))):
+        raise ValueError(f"{image} lost the SH or TH selector replacement")
     if image == "p7":
         if m.roles[0x37C9] != 6 or 0x37BA not in m.readers[0x37C9]:
             raise ValueError("lost operand and dispatch overlap at 37C9")
@@ -398,6 +405,10 @@ def audit(image, pool, discoveries):
     if image == "trainer" and any("p12" in item for item in discoveries):
         result["p12Blocks"] = trainer_block.blocks()
         result["p12Ends"] = trainer_record_end.CASES
+        result["p12Resumes"] = {
+            name: case["keys"] for name, case in reading_cases.TRAINER.items()
+            if case.get("p12", {}).get("loadFrom") in trainer_block.PENDING
+        }
     audited_listing(result, OUT / image)
     for pc, hits in m.hits.items():
         if 44 <= rom[pc] <= 46:
@@ -433,12 +444,15 @@ def record_path(run):
     meta = pack(image, name, run["id"], rows, keys)
     if image == "trainer" and name in reading_cases.TRAINER:
         meta["example"] = reading_cases.TRAINER[name]
+        origin = run.get("p12", {}).get("loadFrom")
+        if origin in trainer_block.PENDING:
+            meta["example"] = dict(meta["example"], pendingSource=trainer_block.PENDING[origin])
     if run["id"] in p7_printer.EXAMPLES:
         meta["example"] = p7_printer.EXAMPLES[run["id"]]
     if run["id"] in p7_keys.EXAMPLES:
         meta["example"] = p7_keys.example(run["id"])
-    if run["id"] in reading_cases.P7_QUOTIENT:
-        meta["example"] = reading_cases.P7_QUOTIENT[run["id"]]
+    if run["id"] in reading_cases.P7_LINES:
+        meta["example"] = reading_cases.P7_LINES[run["id"]]
     return dict(meta, auditSteps=len(rows))
 
 
