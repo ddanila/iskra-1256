@@ -1,4 +1,5 @@
 """Audit the historical ISA against two independent existing inventories."""
+
 import json
 from pathlib import Path
 
@@ -53,7 +54,7 @@ def check():
     for row in ROWS:
         expected = bytes.fromhex(row["hex"])
         data, kind, *_ = assemble(row["example"] + "\n")
-        assert table[expected[0]] == row and data[:len(expected)] == expected
+        assert table[expected[0]] == row and data[: len(expected)] == expected
         assert sum(bool(k) for k in kind) == len(expected)
     print(f"Checked {len(ROWS)} examples and all 256 opcode classifications")
 

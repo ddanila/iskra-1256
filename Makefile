@@ -1237,3 +1237,16 @@ rtl-formal-negative rtl-formal-ci rtl-formal-report:
 .PHONY: isa-check
 isa-check: assembler
 	$(PYTHON) -m tools.isa_manual
+
+# Supply a prebuilt Lake in PATH or via LAKE. No compiler bootstrap.
+LAKE ?= lake
+.PHONY: isa-lean isa-proofs isa-diff isa-peers
+isa-lean:
+	cd isa/lean && $(LAKE) build isa-batch
+isa-proofs: isa-lean
+	! grep -En '\b(sorry|admit|axiom|native_decide)\b' isa/lean/*.lean isa/lean/Iskra/*.lean
+	cd isa/lean && $(LAKE) build Iskra.Proofs
+isa-diff: isa-check isa-proofs
+	$(PYTHON) -m tools.isa_diff
+isa-peers: isa-lean quorum-restore
+	$(PYTHON) -m tools.isa_peers
