@@ -867,3 +867,11 @@ trainer-recursion-translation trainer-recursion-search trainer-recursion-runtime
 	$(PYTHON) -m tools.trainer_recursion $(@:trainer-recursion-%=%)
 trainer-recursion-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_recursion --verify --jobs $(CIRCUIT_JOBS)
+
+.PHONY: trainer-bindings trainer-locals trainer-memory trainer-runtime trainer-runtime-verify
+trainer-bindings trainer-locals trainer-memory: trainer
+	$(PYTHON) -m tools.trainer_runtime $(@:trainer-%=%)
+trainer-runtime: trainer
+	$(PYTHON) -m tools.trainer_runtime
+trainer-runtime-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_runtime --verify --jobs $(CIRCUIT_JOBS)

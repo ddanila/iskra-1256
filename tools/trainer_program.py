@@ -60,7 +60,15 @@ def corpus(lang):
 
 
 def run(
-    name, keys, block=b"", watch=False, *, compact=False, compute=False, journey=None
+    name,
+    keys,
+    block=b"",
+    watch=False,
+    *,
+    compact=False,
+    compute=False,
+    journey=None,
+    runtime=False,
 ):
     """Cold start every trial. Only contacts and the mounted medium survive."""
     OUT.mkdir(parents=True, exist_ok=True)
@@ -80,6 +88,8 @@ def run(
         if block:
             (root / "in").write_bytes(block)
             env["ISKRA_TAPE_IN"] = str(root / "in")
+        if runtime:
+            env["ISKRA_RUNTIME"] = str(OUT / (name + ".memory"))
         if journey:
             env["ISKRA_JOURNEY"] = str(journey)
         if compute:

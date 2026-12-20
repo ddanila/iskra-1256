@@ -146,6 +146,26 @@ def layout(data, report):
                     "name": p["name"],
                 }
             )
+    # A subsequent FORTRAN CALL can reference the first CALL's link
+    # instead of the definition. Accept only the explicit CALL token.
+    for site in list(sites):
+        if data[site["ram"] - 3 : site["ram"] - 1] != b"\xfc ":
+            continue
+        for match in re.finditer(
+            b"\xfc " + re.escape(site["ram"].to_bytes(2, "big")), data
+        ):
+            pos = match.end()
+            parsed = arguments(data, pos) if data[pos : pos + 1] == b"\xa8" else None
+            if parsed and len(parsed[1]) == len(site["arguments"]):
+                sites.append(
+                    {
+                        **site,
+                        "ram": pos - 2,
+                        "via": site["ram"],
+                        "end": parsed[0],
+                        "arguments": parsed[1],
+                    }
+                )
     report.update(
         units=units, procedures=procs, callSites=sorted(sites, key=lambda s: s["ram"])
     )
@@ -568,6 +588,14 @@ def describe(report):
                 f"  {b['name']} by {b['mode']}  {b.get('actual', b['storage'])}  RAM "
                 + (f"{addr:04X}" if addr is not None else "?")
                 + (f"  value {b['value']}" if "value" in b else "")
+            )
+            if "linkPath" in b:
+                path = " → ".join(f"{tag:04X}" for tag in b["linkPath"])
+                yield f"    Links {path}"
+        for slot in c.get("localCells", []):
+            addr = slot.get("address")
+            yield f"  Local {slot['name']} tag {slot['tag']:04X}  RAM " + (
+                f"{addr:04X}" if addr is not None else "?"
             )
         if "exit" in c:
             value = f"  result {c['value']}" if "value" in c else ""
