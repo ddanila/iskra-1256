@@ -610,6 +610,11 @@ p7-audit-report: p7-audit-circuit firmware-listings
 
 test: $(AUDIT)/runner
 
+.PHONY: cassette-fetch
+cassette-fetch:
+	git lfs pull -I "captures/cassettes/**" -X ""
+	cd captures/cassettes && sha256sum -c SHA256SUMS
+
 .PHONY: cassette-hdl cassette-test
 build/cassette/crb: cosim/crb.c $(CORE)/crb.h
 	mkdir -p build/cassette

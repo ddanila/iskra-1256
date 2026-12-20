@@ -155,6 +155,8 @@ listings and scanned manuals remain outside this repository.
 [Record, inspect and recover synthetic CRB waveforms](docs/cassette.md).
 Run `make cassette-test` with NumPy installed for the seven ROM replays.
 Historical recording compatibility remains open.
+Download and verify the [original cassette recordings](captures/cassettes/)
+with `make cassette-fetch` (optional, 909 MB, requires Git LFS).
 
 ## 007-30 keyboard
 
