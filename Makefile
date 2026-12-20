@@ -843,3 +843,9 @@ trainer-call-layout trainer-call-execution: trainer
 	$(PYTHON) -m tools.trainer_computation calls
 trainer-calls-verify: trainer circuit-library-tools
 	$(PYTHON) -m tools.trainer_computation calls --verify --jobs $(CIRCUIT_JOBS)
+
+.PHONY: trainer-expression-layout trainer-expression-execution trainer-expressions-verify
+trainer-expression-layout trainer-expression-execution: trainer
+	$(PYTHON) -m tools.trainer_computation expressions
+trainer-expressions-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.trainer_computation expressions --verify --jobs $(CIRCUIT_JOBS)

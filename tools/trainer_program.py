@@ -515,6 +515,10 @@ def main():
     commands.add_parser("verify").add_argument("--jobs", type=int, default=4)
     inspector = commands.add_parser("inspect")
     inspector.add_argument("block", type=Path)
+    inspector.add_argument(
+        "--run",
+        help="select an execution key when the same block runs in multiple modes",
+    )
     inspector.add_argument("--json", action="store_true")
     inspector.add_argument(
         "--execution", type=Path, help="attach matching reads from execution.json"
@@ -525,6 +529,10 @@ def main():
 
         try:
             runs = json.loads(args.execution.read_text()) if args.execution else None
+            if args.run:
+                if not runs or args.run not in runs:
+                    raise ValueError("unknown execution key")
+                runs = {args.run: runs[args.run]}
             report = inspect_block(args.block.read_bytes(), runs)
         except (OSError, ValueError, KeyError, AttributeError, TypeError) as exc:
             parser.error(str(exc))

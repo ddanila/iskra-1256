@@ -83,6 +83,9 @@ def token_text(data, start, end, names):
         elif 0xB0 <= c <= 0xB2:
             text += str(c - 0xB0)
             pos += 1
+        elif c == 0xBD:
+            text += "="
+            pos += 1
         elif c == 0xAD:
             text += "-"
             pos += 1
@@ -399,9 +402,25 @@ def explain(report):
         return
     stores = {e["step"]: e for e in report["updates"]}
     accesses = {e["step"]: e for e in report.get("arrayEvents", [])}
-    if stores or accesses:
-        yield "Execution timeline" if accesses else "Completed numeric stores"
-    for step in sorted(stores.keys() | accesses.keys()):
+    from .trainer_expressions import operation_text
+
+    detail = {}
+    for e in report.get("loads", []):
+        detail[e["step"]] = f"read {e['name']} = {e['value']}  RAM {e['address']:04X}"
+    for e in report.get("operations", []):
+        detail[e["step"]] = operation_text(e)
+    for call in report.get("calls", []):
+        detail[call["step"]] = f"enter {call['name']} #{call['id']}"
+        if "exit" in call:
+            detail[call["exit"]] = f"resume after {call['name']} #{call['id']}"
+        if "value" in call:
+            detail[call["result"]["step"]] = f"return {call['name']} = {call['value']}"
+    if stores or accesses or detail:
+        yield "Execution timeline" if accesses or detail else "Completed numeric stores"
+    for step in sorted(stores.keys() | accesses.keys() | detail.keys()):
+        if step in detail:
+            yield f"  {step:>9}  {detail[step]}"
+            continue
         if step in accesses:
             yield f"  {step:>9}  {accesses[step]['summary']}"
             continue

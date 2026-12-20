@@ -4,6 +4,7 @@ import hashlib
 import re
 
 from . import trainer_arrays as arrays
+from . import trainer_expressions as expressions
 from . import trainer_invocations as calls
 from .trainer_block import ADDRESSES
 from .trainer_control import (
@@ -241,9 +242,10 @@ def inspect_block(block, executions=None):
 
     if executions is not None:
         digest = hashlib.sha256(block).hexdigest()
-        match = next(
-            (r for r in executions.values() if r["blockSha256"] == digest), None
-        )
+        matches = [r for r in executions.values() if r["blockSha256"] == digest]
+        if len(matches) > 1 and any(r != matches[0] for r in matches[1:]):
+            raise ValueError("multiple matching executions, select one with --run")
+        match = next(iter(matches), None)
         if match is None:
             raise ValueError("execution report has no matching block")
         report["execution"] = match
@@ -270,6 +272,9 @@ def inspect_block(block, executions=None):
         f["descriptor"] for f in report["fields"] if f["kind"] == "array"
     ]
     calls.layout(bytes(ram[:end]), report)
+    report["expressions"] = list(
+        expressions.Parser(bytes(ram[:end]), report).trees(report)
+    )
     report["controls"] = list(controls(bytes(ram[:end]), report))
     if executions is not None:
         for array in report["arrays"]:
@@ -356,6 +361,8 @@ def inspect_block(block, executions=None):
                     key=lambda pair: pair["writes"][0]["step"],
                 )
     if "calls" in report:
+        report["operations"] = list(expressions.observed(report, ram))
+        report["loads"] = list(expressions.loads(report, width))
         calls.attribute(report)
     region(end, TEXT, "workspace")
     stop = ram.find(b"\xd4$$", TEXT)
@@ -386,6 +393,8 @@ def render(report):
     for f in report["fields"]:
         target = f" -> {f['target']:04X}" if "target" in f else ""
         yield f"{f['ram']:04X}  {f['hex']:<20} {f['kind']:<12} {f['text']}{target}"
+    if "expressions" in report:
+        yield from expressions.describe(report)
     yield from calls.describe(report)
     yield from arrays.describe(report)
     yield from explain(report)

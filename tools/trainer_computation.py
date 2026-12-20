@@ -48,6 +48,9 @@ def cases():
         ("integer", "ENTIER(3.2)", 3),
         ("cancel", "1.00001-1", 0.00001),
         ("zero-divisor", "1/0", "0115"),
+        ("equal", "IF 2=2 THEN 1 ELSE 0", 1),
+        ("round-wide", "2/3", 0.666666666667),
+        ("cancel-wide", "1.00001-1", 0.00001),
         ("compare", "IF 2<3 THEN 1 ELSE 0", 1),
         ("round", "2/3", 0.666667),
     ]:
@@ -63,6 +66,9 @@ def cases():
     yield "expressions", "f", "divide", fortran("A=12./3./2."), 2
     for name, body, decl, total in [
         ("square", "A:=P(3)+2", fun, 11),
+        ("argument", "A:=P(2+3)", fun, 25),
+        ("subscript", "X[2]:=2+5;A:=X[1+1]", "ARRAY X[1:3];", 7),
+        ("signed", "B:=2;A:=-B", "REAL B;", -2),
         ("nested", "A:=P(Q(3))", inc + fun, 16),
         ("order", "A:=P(3)+Q(2)", inc + fun, 12),
         ("loop", "A:=0;FOR I:=1,2,3 DO A:=A+P(I)", "INTEGER I;" + fun, 14),
@@ -203,6 +209,50 @@ def check_calls(key, r):
         )
 
 
+def check_expression(key, r):
+    expected = {
+        "add": ["5"],
+        "priority": ["12", "14"],
+        "group": ["5", "20"],
+        "subtract": ["5", "3"],
+        "divide": ["4", "2"],
+        "negative": ["-3"],
+        "power": ["8"],
+        "integer": ["3"],
+        "cancel": ["0.00001"],
+        "cancel-wide": ["0.00001"],
+        "equal": [True],
+        "compare": [True],
+        "round": ["0.666667"],
+        "round-wide": ["0.666666666667"],
+        "zero-divisor": [None],
+        "variables": ["12", "14"],
+    }
+    name = key.split("-", 2)[2]
+    ops = r["operations"]
+    lab.require(
+        [o.get("value") for o in ops] == expected[name], key, "intermediate values"
+    )
+    if name.startswith("round"):
+        guard = ops[0]["rounding"][-1]
+        lab.require(
+            guard["guard"] == "6" and guard["increment"], key, "guard and carry"
+        )
+    if name == "zero-divisor":
+        lab.require(ops[0].get("error") == "0115", key, "division error")
+    if name == "variables":
+        lab.require(
+            [e["name"] for e in r["loads"]] == ["B", "C", "D"], key, "read order"
+        )
+        lab.require(
+            [e["operands"] for e in ops] == [["3", "4"], ["2", "12"]],
+            key,
+            "workspace groups",
+        )
+    if name.endswith("-wide"):
+        lab.require(ops[0]["entry"]["digits"] == 12, key, "D-RUN")
+
+
 def generate(group, verify, jobs):
     groups = (
         ["calls", "expressions", "computation"] if group == "computation" else [group]
@@ -215,6 +265,8 @@ def generate(group, verify, jobs):
         report = inspect(key, info)
         if "-calls-" in key:
             check_calls(key, report)
+        if "-expressions-" in key:
+            check_expression(key, report)
         runs[key] = report["execution"]
         lab.save(key + ".json", {**info, **report})
     lab.save(group + "-execution.json", runs)
