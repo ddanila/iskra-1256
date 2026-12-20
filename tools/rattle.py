@@ -16,6 +16,9 @@ PILOT = ROOT / "formal/rattle"
 OUT = ROOT / "build/rattle"
 FORK = ROOT.parent / "rattle"
 PIN = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+PACKAGE = ROOT.parent / ".iskra-tools/packages" / f"rattle-{PIN[:9]}-linux-x86_64.tar.gz"
+PACKAGE_SHA256 = "8d340c99a0e5428d0867e42c5c3ab8a4949a02995f79a84ef346674d47a799e0"
+TOOLS = ("rattle/build/rattle", "rattle/build/cargo/release/antt")
 NATIVE = OUT / "native"
 BINARY = PILOT / "bazel-bin/iskra"
 INPUT = OUT / "inputs.bin"
@@ -36,6 +39,24 @@ def check_fork():
         raise SystemExit(f"Expected sibling ddanila/rattle at {PIN}. See formal/rattle/README.md")
 
 
+def restore():
+    """Recover missing executables only. Never fetch, bootstrap or replace a local build."""
+    check_fork()
+    missing = [name for name in TOOLS if not (FORK / name).exists()]
+    if not missing:
+        print("Both local tools are present. Nothing to restore.")
+        return
+    archive = Path(os.environ.get("RATTLE_PACKAGE", PACKAGE))
+    if not archive.is_file():
+        raise SystemExit(f"Missing {archive}. Set RATTLE_PACKAGE to the saved archive.")
+    with archive.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != PACKAGE_SHA256:
+            raise SystemExit("Rattle package checksum mismatch")
+        stream.seek(0)
+        run("tar", "--extract", "--gzip", "--keep-old-files", "--file=-", *missing,
+            cwd=FORK, stdin=stream)
+
+
 def spec(mutations=False):
     """Check the very same AnTT text before the self-hosted compiler is ready."""
     check_fork()
@@ -46,7 +67,7 @@ def spec(mutations=False):
               "native-extensions": ["nat"]}
     checker = FORK / "rattle/build/cargo/release/antt"
     if not os.access(checker, os.X_OK):
-        raise SystemExit("Build AnTT first. See formal/rattle/README.md")
+        raise SystemExit("Missing AnTT. Try make rattle-restore.")
     cmd = (checker, "check", "--no-cache", "src")
     source = (PILOT / "specs/Lib.antt").read_text()
     with tempfile.TemporaryDirectory(dir=project) as directory:
@@ -80,7 +101,7 @@ def check():
             raise SystemExit(f"Missing {tool}. See formal/rattle/README.md")
     compiler = FORK / "rattle/build/rattle"
     if not os.access(compiler, os.X_OK):
-        raise SystemExit(f"Bootstrap required at {compiler}")
+        raise SystemExit(f"Missing {compiler}. Try make rattle-restore.")
     version = run("bazel", "version", cwd=PILOT, text=True, capture_output=True)
     expected = (PILOT / ".bazelversion").read_text().strip()
     if f"Build label: {expected}" not in version.stdout.splitlines():
@@ -172,8 +193,11 @@ def benchmark():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["spec", "check", "prove", "diff", "bench", "report"])
+    parser.add_argument("task", choices=["restore", "spec", "check", "prove", "diff", "bench", "report"])
     task = parser.parse_args().task
+    if task == "restore":
+        restore()
+        return
     if task == "spec":
         spec(mutations=True)
         return

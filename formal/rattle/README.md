@@ -16,22 +16,44 @@ Wiring, propagation delays and physical trainer behavior remain open.
 
 Use sibling checkouts of Iskra and [ddanila/rattle](https://github.com/ddanila/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56).
 Start at the Iskra root with its pinned submodules. Use x86-64 Linux with
-AVX2, GCC, Icarus Verilog, Rustup and Bazelisk installed as `bazel`.
-The fork pins the Rust nightly and Bazel 9.3.1. Allow 32 GiB of RAM and
-several hours for a first bootstrap. Keep caches private. The research
+AVX2, GCC, Icarus Verilog and Bazelisk installed as `bazel` (Bazel 9.3.1).
+On the local workstation, keep the same checkout paths and source the
+existing environment to reuse the compiler and persistent Bazel action cache.
+
+```bash
+source ../.iskra-tools/env.sh  # workstation only
+make rattle-check
+make rattle-prove              # incremental proof-enabled build
+make rattle-report             # includes spec, comparisons and benchmark
+```
+
+For work on the fork itself, use the same environment and run
+`bazel build //examples/exprc/cli` from its inner `rattle/` directory.
+Avoid cleaning the Bazel output root. Neither repository needs a compiler
+bootstrap in CI. Keep these targets optional and outside normal Iskra builds.
+
+### Recover a missing compiler or checker
+
+Run `make rattle-restore` against the pinned sibling checkout. This explicit,
+offline step reads `../.iskra-tools/packages/rattle-3237c1496-linux-x86_64.tar.gz`.
+On another workstation, copy the saved archive and set `RATTLE_PACKAGE`
+to its absolute path. The helper checks the revision and the archive SHA-256
+in [tools/rattle.py](../../tools/rattle.py), then extracts only missing
+executables. It leaves local builds intact. The bundle contains neither
+Bazel nor trusted proof caches. A fresh Bazel cache still needs the library
+proofs once. No target downloads a compiler or runs the bootstrap.
+
+### First build without a saved package
+
+Only use this route when no compatible build is available. It requires
+Rustup, 32 GiB of RAM and several hours. Keep caches private. The research
 compiler and its checker have [known limitations](https://github.com/ddanila/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md).
 
 ```sh
 git clone https://github.com/ddanila/rattle.git ../rattle
 git -C ../rattle checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
 (cd ../rattle/antt && rustup target add x86_64-unknown-linux-musl)
-(cd ../rattle/rattle && ./bootstrap.sh && bazel build //examples/exprc/cli)
-make rattle-spec
-make rattle-check
-make rattle-prove
-make rattle-diff
-make rattle-bench
-make rattle-report
+(cd ../rattle/rattle && ./bootstrap.sh)
 ```
 
 The bootstrap compares stages 4 and 5 byte for byte. Its first stage
