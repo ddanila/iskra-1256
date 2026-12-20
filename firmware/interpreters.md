@@ -53,6 +53,17 @@ reader follows $68:$69, $238B latches A0 and $2359 dispatches to $2564.
 The inspector lists the first observed use per ROM slot. Each linked
 record includes the original TABLE instruction and matching byte.
 
+Follow [the reader at $1647](trainer/16_startup.asm#L92) into a
+specific page. It adds ACC to the low cursor byte, discards a carry
+and saves the offset in B0. The high cursor byte selects an adapter
+at $1658 + four times that byte. The dispatch clears ACC. Adding
+B0 then supplies the index and clears both flags. TABLE preserves
+those flags. Follow the return to the adapter and the second return
+to the grammar caller. [The replay checks](../tools/grammar-algorithms.mjs)
+verify the selected ROM byte, both returns and the stack position.
+For the distinction between pending and committed input, follow
+[the call across two language units](trainer-units.md#what-код-promises).
+
 |Descriptor|Observed action|
 |---|---|
 |00–1F|Save a return position and replace the cursor at $258F/$2593|

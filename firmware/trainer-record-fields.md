@@ -105,3 +105,7 @@ the FORMAT line. $03 erases the result. With $D1 or $C1 the
 [first STOP has already printed](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0C38&recording=p12-field-link-list&step=1393351#machine-code)
 when the screen clears. Expand **Program, input and terminal output**
 to compare the original sequence with the surviving lines.
+
+For an intact example, [translate a Boolean procedure with КОД](trainer-units.md#a-boolean-link-without-a-tape-error).
+Its $E1 control reaches $3667 directly. Compare the result type
+and link with the changed $F1 in the recording above.

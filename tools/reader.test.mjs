@@ -792,6 +792,17 @@ test("recording links keep bounded table addresses separate from retired steps",
   follow("pc=059B&bounded=walk");
   follow("pc=05E6&bounded=walk&step=1");
   follow("pc=05E7&recording=normal&step=2", 1);
+  const pair = "pc=05E7&recording=normal&step=2&compareBounded=walk&comparePc=05E6&compareStep=1";
+  follow(pair, 0);
+  follow(pair, 1);
+  for (const broken of [
+    pair.replace("compareBounded", "compare"),
+    pair.replace("comparePc=05E6", "comparePc=059B"),
+    pair.replace("compareStep=1", "compareStep=2"),
+    pair.replace("&step=2", ""),
+    pair.replace("&compareStep=1", ""),
+    pair.replace("walk", "missing"),
+  ]) assert.throws(() => follow(broken), /stale recording link/);
   for (const q of ["pc=059B&bounded=walk&step=1", "pc=05E6&recording=walk",
     "pc=05E6&bounded=walk&step=0", "pc=05E6&bounded=missing"])
     assert.throws(() => follow(q), /test.md has a stale recording link/);

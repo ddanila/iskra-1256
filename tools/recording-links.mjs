@@ -19,28 +19,36 @@ export function recordingLinks(image, paths, files = guides()) {
     for (const [href] of text.matchAll(pattern)) {
       const url = new URL(href);
       const q = url.searchParams;
-      const bounded = q.has("bounded");
-      if (!bounded && !q.has("recording")) continue;
+      const paired = ["compare", "compareBounded", "compareStep", "comparePc"]
+        .some((key) => q.has(key));
+      if (!paired && !q.has("bounded") && !q.has("recording")) continue;
       const target = q.get("firmware");
       const message = file + " has a stale recording link " + href;
       if (target !== "trainer" && target !== "p7") throw Error(message);
       if (target !== image) continue;
-      const name = q.get(bounded ? "bounded" : "recording");
-      const path = byName.get(name);
-      const pc = parseInt(q.get("pc"), 16);
-      const step = q.has("step") ? Number(q.get("step")) : null;
-      if (
-        !path ||
-        Boolean(path.prefix) !== bounded ||
-        (bounded && q.has("recording")) ||
-        !/^[0-9a-f]{4}$/i.test(q.get("pc")) ||
-        pc > 0x3fff ||
-        (step !== null && (!Number.isSafeInteger(step) || step < 1)) ||
-        url.hash !== "#machine-code"
-      )
-        throw Error(message);
-      if (!links.has(name)) links.set(name, []);
-      links.get(name).push({ pc, step, message });
+      if (url.hash !== "#machine-code") throw Error(message);
+      // Remember both step addresses. Check each against its own path
+      // while that recording is in memory, even for a repeated visit.
+      function record(full, limit, address, number) {
+        const bounded = q.has(limit);
+        const name = q.get(bounded ? limit : full);
+        const path = byName.get(name);
+        const pc = parseInt(q.get(address), 16);
+        const step = q.has(number) ? Number(q.get(number)) : null;
+        if (
+          !path ||
+          Boolean(path.prefix) !== bounded ||
+          (bounded && q.has(full)) ||
+          !/^[0-3][0-9a-f]{3}$/i.test(q.get(address)) ||
+          (paired && step === null) ||
+          (step !== null && (!Number.isSafeInteger(step) || step < 1))
+        )
+          throw Error(message);
+        if (!links.has(name)) links.set(name, []);
+        links.get(name).push({ pc, step, message });
+      }
+      record("recording", "bounded", "pc", "step");
+      if (paired) record("compare", "compareBounded", "comparePc", "compareStep");
     }
   return (index, steps, prefixes) => {
     const { name, prefix } = paths[index];

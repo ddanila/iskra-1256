@@ -4,6 +4,8 @@ Start at [the repeated store in DAC](https://ddanila.github.io/dac/iskra-1256.ht
 Select **repeat-two**. Compare **repeat-plain** and **repeat-long**.
 All three programs enter through the keyboard. In the first one, follow
 the asterisk from the grammar in П10 to two writes in П9.
+Compare [the same list grammar reached from ALGOL](trainer-lists.md#where-algol-joins-the-fortran-initializer)
+and [a repeat that lands on a Boolean control](trainer-lists.md#why-repetition-changes-the-answer).
 
 ```text
 PROGRAM

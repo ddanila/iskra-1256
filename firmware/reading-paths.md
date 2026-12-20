@@ -74,12 +74,20 @@ In the FORTRAN dimension-123 recording, step 287 reads $91 at $1680.
 Step 297 reaches $2564. The top bits place it in the action family.
 Bit four requests an argument and contributes to selector $11. Bit five
 is clear, so follow action dispatch. The [six source forms](trainer/grammar.inc)
-describe the witnessed heads. The recorded operand addresses
-are disjoint from these heads. Follow the [call at $16FF](trainer-transfers.md#reproduce-the-checks)
+describe the witnessed heads. Identify the caller before assigning a role.
+For example, $1687 [can be an argument or start a call](trainer-waits.md#how-tape-reaches-2296).
+Follow the [call at $16FF](trainer-transfers.md#reproduce-the-checks)
 across the page boundary and back from its target. The reader pairs
 the two actual fetches before inferring a call.
 On П7, follow $2A20 and $2B1D instead. Page codes have a bias of 14 and
 action payloads reserve 0 and 1. Inspect both roles of $37C9.
+
+In the trainer, [follow the word КОД](trainer-units.md) through
+the trial and the committing pass. In **bridge-af-real** inspect
+$1714 twice and decide which read can lead to binding P. Compare
+[a word between parameters](trainer-delimiters.md) with an ordinary
+comma. A successful translation alone leaves the second formal
+address in doubt.
 
 ## Compare two writes
 
@@ -87,6 +95,10 @@ In [the trainer examples](trainer-fields.md), select the two indexed
 assignments. Compare **Stored value** and **Stored value · 2** for
 each language. The first is the array, the second is A. Matching the
 occurrence of a repeated milestone matters when both paths loop.
+
+Compare [two Boolean initializers](trainer-lists.md) at the same
+address. Find the last writer before the indexed read, then check
+the address of A in each declaration order.
 
 ## Follow one declaration
 
