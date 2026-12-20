@@ -1,10 +1,12 @@
 # Искра 005-33 — reconstructing two-track playback
 
-The program cassette workflow is **synthetic**. It models pulses at the
+For the original WAVs, see the [physical tape recovery](../captures/cassettes/recovered/).
+The waveform generator below is **synthetic**. It models pulses at the
 drive connector. The WAV samples represent two digital playback lines.
 A sound-card capture of a magnetic head may require different equalization,
-filtering, speed correction and transition detection. Historical interchange
-has not been demonstrated.
+filtering, speed correction and transition detection. The recovered
+tape uses a fixed zero in the ninth position.
+The synthetic round trip retains its original parity experiment.
 
 For the trainer’s TAPE and RECORD keys, use the [П12 block
 experiment](../firmware/trainer-block.md). It exercises the command
@@ -157,6 +159,6 @@ Numeric array export still encounters the existing П7 guard.
 Both CPU runners now share the logical drive service. The [П7 audit](p7-audit.md)
 compares tape state and contents alongside the usual architectural
 digests. Agreement tests the CPU interactions. It cannot independently
-establish the drive protocol. For historical confirmation obtain raw
-stereo audio, determine the transport speed, and compare the symbol
-stream and ROM load with a known physical capture.
+establish the drive protocol. The
+[archived recordings](../captures/cassettes/recovered/) test logical
+interchange and byte order. The absolute transport speed remains unknown.

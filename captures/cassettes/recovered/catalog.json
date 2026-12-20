@@ -1,0 +1,688 @@
+{
+  "sources": [
+    "iskra1256",
+    "iskra1256_side2",
+    "bad_iskra1256_side2"
+  ],
+  "rate": 44100,
+  "repair": {
+    "zone": 16,
+    "source_zone": 51,
+    "byte_range": [
+      62,
+      86
+    ],
+    "observed_forward": "2020201f2020000020206000101020200020002020202020",
+    "observed_reverse": [
+      "2460201f20202060212020a0bfff212020ffffffe0e123e0",
+      "2420201f20202030e020202027202120a0e7ff7bf82c2020"
+    ],
+    "replacement": "2020201f2020202020202020202020202020202020202020",
+    "frames": [
+      [
+        5521906,
+        5761479
+      ],
+      [
+        77702522,
+        77942548
+      ],
+      [
+        77693465,
+        77934746
+      ]
+    ],
+    "donor_frames": [
+      [
+        15066539,
+        15306118
+      ],
+      [
+        68122398,
+        68362394
+      ],
+      [
+        68122398,
+        68362394
+      ]
+    ]
+  },
+  "fragment": {
+    "classification": "partial",
+    "zones": [
+      70,
+      80
+    ],
+    "sha256": "8ed733b70447914bd4c243a0dc6454200119d69d7d2c7053784aa146b572122e",
+    "start_frames": [
+      [
+        20226500,
+        20464708
+      ],
+      [
+        62953319,
+        63191541
+      ],
+      [
+        62953319,
+        63191541
+      ]
+    ],
+    "candidate_vs_forward": [
+      [
+        0,
+        511
+      ],
+      [
+        0
+      ]
+    ],
+    "experimental_wrapper": "Insert 01 before zone 70 and discard its final padding zero",
+    "replay": {
+      "command": "ВВОДП(,)",
+      "ram_KiB": 4,
+      "retired": 1350715,
+      "program_resaved": true
+    }
+  },
+  "other_format": [
+    {
+      "name": "dop",
+      "frames": [
+        984766,
+        2959941
+      ],
+      "declared": 3536,
+      "bytes": 3536,
+      "sha256": "b9f702913989dc9dbd738da84f290f75dafc51f78e49bd2400a86b37c6004634",
+      "classification": "experimental",
+      "repair": {
+        "frames": [
+          2527353,
+          2528898
+        ],
+        "observed": [
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "candidates": [
+          [
+            [
+              166499,
+              "d5f120"
+            ],
+            [
+              158919,
+              "d5f0a0"
+            ],
+            [
+              157531,
+              "d9f120"
+            ],
+            [
+              157225,
+              "d3f120"
+            ]
+          ],
+          [
+            [
+              142626,
+              "d5f120"
+            ],
+            [
+              139987,
+              "d5f0a0"
+            ],
+            [
+              137333,
+              "d9f120"
+            ],
+            [
+              136904,
+              "d3f120"
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "nomer1",
+      "frames": [
+        3553942,
+        4485374
+      ],
+      "declared": 1292,
+      "bytes": 1292,
+      "sha256": "247e371db3d5ae3a523ec1ddb3e82eae1a28319db520afc568b0e77647fde417",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer2",
+      "frames": [
+        5043698,
+        6125205
+      ],
+      "declared": 1638,
+      "bytes": 1638,
+      "sha256": "fb601267ff137ffbd874aee50e1f6a7985bcb6a5a3fac7220d813c3c019a2040",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer3",
+      "frames": [
+        6706878,
+        9666765
+      ],
+      "declared": 5439,
+      "bytes": 5439,
+      "sha256": "09c0642d6f5f9ec6a7914b1ecf5b9ca90c02d682473e1b7979030f06fa1ce6fe",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer4",
+      "frames": [
+        10213027,
+        11165186
+      ],
+      "declared": 1295,
+      "bytes": 1295,
+      "sha256": "92a05ee3cd3a097e4c9d498785509c2439290ceab49f86ef0f17de3b6654fb36",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer5",
+      "frames": [
+        11760649,
+        13215870
+      ],
+      "declared": 2344,
+      "bytes": 2344,
+      "sha256": "9b1792126b9e5a5d95abc72bce41e7d8530749b1c0e6854d4e64e2e90a74b374",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer6",
+      "frames": [
+        13845967,
+        15638665
+      ],
+      "declared": 3129,
+      "bytes": 3129,
+      "sha256": "ba8c3ed5abbc241a09338c5f4124e04b21272544dfd23ed558a9a223f4f83a7f",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer7",
+      "frames": [
+        16246011,
+        18046948
+      ],
+      "declared": 3167,
+      "bytes": 3167,
+      "sha256": "36dc2ef171cbd1b20c328419971c1d86532643cad81f61832a0686aa394c5e12",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer8",
+      "frames": [
+        18694332,
+        21761683
+      ],
+      "declared": 5671,
+      "bytes": 5671,
+      "sha256": "bf01cea184736963df9be2c02e27d8fdb8a4b33266404b2f899f8baacdfa24b3",
+      "classification": "experimental",
+      "repair": null
+    },
+    {
+      "name": "nomer9",
+      "frames": [
+        22446159,
+        23432413
+      ],
+      "declared": 2293,
+      "bytes": 1606,
+      "sha256": "a9266788a307939beecd616444c6121ccf1f987b122d77019234c86ea8a8fdf8",
+      "classification": "partial",
+      "repair": null
+    }
+  ],
+  "files": [
+    {
+      "path": "reconstructed/000-pribor-2a.tap",
+      "classification": "reconstructed",
+      "zones": [
+        0,
+        33
+      ],
+      "frames": [
+        [
+          1166662,
+          10124128
+        ],
+        [
+          73316818,
+          82307412
+        ],
+        [
+          73316818,
+          82316812
+        ]
+      ],
+      "sha256": "981b9acafe4e8d91333ee5185c686fd6a261a3363dd7a599a1cbbc44ae71d9c0",
+      "replay": {
+        "command": "ВВОДА(,СА01,46)",
+        "ram_KiB": 4,
+        "retired": 2320248,
+        "program_resaved": false
+      }
+    },
+    {
+      "path": "experimental/033-numbers.tap",
+      "classification": "experimental",
+      "zones": [
+        33,
+        35
+      ],
+      "frames": [
+        [
+          10157591,
+          10670483
+        ],
+        [
+          72769391,
+          73283298
+        ],
+        [
+          72769391,
+          73283298
+        ]
+      ],
+      "sha256": "bac2585d8cc9441100bad0f8644298bc9d07ce7a879c7fcad8ebf00e3056b70c",
+      "replay": {
+        "command": "ВВОДА(,СА01,16)",
+        "ram_KiB": 4,
+        "retired": 172896,
+        "program_resaved": false,
+        "numeric_input": "stopped at $23C5"
+      }
+    },
+    {
+      "path": "verified/035-pribor-2a.tap",
+      "classification": "verified",
+      "zones": [
+        35,
+        68
+      ],
+      "frames": [
+        [
+          10703222,
+          19670307
+        ],
+        [
+          63749445,
+          72736578
+        ],
+        [
+          63749445,
+          72736578
+        ]
+      ],
+      "sha256": "981b9acafe4e8d91333ee5185c686fd6a261a3363dd7a599a1cbbc44ae71d9c0",
+      "replay": {
+        "command": "ВВОДА(,СА01,46)",
+        "ram_KiB": 4,
+        "retired": 2320248,
+        "program_resaved": false
+      }
+    },
+    {
+      "path": "experimental/068-numbers.tap",
+      "classification": "experimental",
+      "zones": [
+        68,
+        70
+      ],
+      "frames": [
+        [
+          19702984,
+          20215090
+        ],
+        [
+          63203342,
+          63716692
+        ],
+        [
+          63203342,
+          63716692
+        ]
+      ],
+      "sha256": "bac2585d8cc9441100bad0f8644298bc9d07ce7a879c7fcad8ebf00e3056b70c",
+      "replay": {
+        "command": "ВВОДА(,СА01,16)",
+        "ram_KiB": 4,
+        "retired": 172896,
+        "program_resaved": false,
+        "numeric_input": "stopped at $23C5"
+      }
+    },
+    {
+      "path": "verified/080-months.tap",
+      "classification": "verified",
+      "zones": [
+        80,
+        93
+      ],
+      "frames": [
+        [
+          22949579,
+          26453931
+        ],
+        [
+          56961424,
+          60466506
+        ],
+        [
+          56961424,
+          60466507
+        ]
+      ],
+      "sha256": "1bee4bb510657b3fcb705e766fb96611f5c65cfa396e666c90131ab4ad7ec9c8",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 1848629,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/093-months.tap",
+      "classification": "verified",
+      "zones": [
+        93,
+        106
+      ],
+      "frames": [
+        [
+          26487176,
+          29991772
+        ],
+        [
+          53423712,
+          56928187
+        ],
+        [
+          53423712,
+          56928187
+        ]
+      ],
+      "sha256": "1bee4bb510657b3fcb705e766fb96611f5c65cfa396e666c90131ab4ad7ec9c8",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 1848629,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/106-months.tap",
+      "classification": "verified",
+      "zones": [
+        106,
+        119
+      ],
+      "frames": [
+        [
+          30024942,
+          33529861
+        ],
+        [
+          49886605,
+          53390553
+        ],
+        [
+          49886605,
+          53390553
+        ]
+      ],
+      "sha256": "1bee4bb510657b3fcb705e766fb96611f5c65cfa396e666c90131ab4ad7ec9c8",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 1848629,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/119-months.tap",
+      "classification": "verified",
+      "zones": [
+        119,
+        133
+      ],
+      "frames": [
+        [
+          33561714,
+          37320763
+        ],
+        [
+          46099703,
+          49854794
+        ],
+        [
+          46099703,
+          49854794
+        ]
+      ],
+      "sha256": "5c9b92ec2f19246449266e57eae1607425815339ebcb11274a4b72739b1bbade",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021092,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/133-months.tap",
+      "classification": "verified",
+      "zones": [
+        133,
+        147
+      ],
+      "frames": [
+        [
+          37353676,
+          41110662
+        ],
+        [
+          42313172,
+          46066826
+        ],
+        [
+          42313172,
+          46066826
+        ]
+      ],
+      "sha256": "5c9b92ec2f19246449266e57eae1607425815339ebcb11274a4b72739b1bbade",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021092,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/147-months.tap",
+      "classification": "verified",
+      "zones": [
+        147,
+        161
+      ],
+      "frames": [
+        [
+          41143511,
+          44896571
+        ],
+        [
+          38531891,
+          42280359
+        ],
+        [
+          38531891,
+          42280359
+        ]
+      ],
+      "sha256": "1e86ba2d367af57f978fa8fd13a9c86980ea989cb468f96c23e1ed0427133851",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021092,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/161-months.tap",
+      "classification": "verified",
+      "zones": [
+        161,
+        175
+      ],
+      "frames": [
+        [
+          44929156,
+          48681553
+        ],
+        [
+          34753949,
+          38499367
+        ],
+        [
+          34753949,
+          38499367
+        ]
+      ],
+      "sha256": "1e86ba2d367af57f978fa8fd13a9c86980ea989cb468f96c23e1ed0427133851",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021092,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/175-months.tap",
+      "classification": "verified",
+      "zones": [
+        175,
+        189
+      ],
+      "frames": [
+        [
+          48714151,
+          52460208
+        ],
+        [
+          30981541,
+          34721374
+        ],
+        [
+          30981541,
+          34721374
+        ]
+      ],
+      "sha256": "1e86ba2d367af57f978fa8fd13a9c86980ea989cb468f96c23e1ed0427133851",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021092,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/189-months.tap",
+      "classification": "verified",
+      "zones": [
+        189,
+        203
+      ],
+      "frames": [
+        [
+          52493118,
+          56238304
+        ],
+        [
+          27209241,
+          30948709
+        ],
+        [
+          27209241,
+          30948709
+        ]
+      ],
+      "sha256": "f570c00998c730e74f0eacd38e7a7ef6cfe7f459ad21beb042ee234a13f5ae4d",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021604,
+        "program_resaved": true
+      }
+    },
+    {
+      "path": "verified/203-months.tap",
+      "classification": "verified",
+      "zones": [
+        203,
+        217
+      ],
+      "frames": [
+        [
+          56271028,
+          60010271
+        ],
+        [
+          23443600,
+          27176520
+        ],
+        [
+          23443600,
+          27176520
+        ]
+      ],
+      "sha256": "f570c00998c730e74f0eacd38e7a7ef6cfe7f459ad21beb042ee234a13f5ae4d",
+      "replay": {
+        "command": "ВВОДП(,)",
+        "ram_KiB": 4,
+        "retired": 2021604,
+        "program_resaved": true
+      }
+    }
+  ]
+}

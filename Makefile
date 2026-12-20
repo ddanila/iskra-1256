@@ -628,6 +628,17 @@ cassette-hdl: build/cassette/crb
 test: cassette-hdl
 
 CASSETTE_PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON))
+.PHONY: cassette-analyze cassette-recover cassette-recovery-test
+cassette-analyze:
+	$(CASSETTE_PYTHON) -m tools.capture_signal
+
+cassette-recover: cassette-analyze functional circuit-library-tools
+	$(CASSETTE_PYTHON) -m tools.capture_recovery
+
+cassette-recovery-test: cassette-analyze functional circuit-library-tools
+	$(CASSETTE_PYTHON) -m unittest tools.capture_checks
+	$(CASSETTE_PYTHON) -m tools.capture_recovery --check
+
 cassette-test: cassette-hdl functional
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_checks
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_replay

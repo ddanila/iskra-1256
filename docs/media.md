@@ -7,6 +7,9 @@ local board. No additional board wiring has been inferred.
 
 See [005-33 technical description, synthetic CRB audio and ROM replay](cassette.md) for the offline waveform tools and optional transport.
 
+See the [recovered П7 cassette](../captures/cassettes/recovered/) for original
+programs and a checklist. Its relationship to the forum links below is unknown.
+
 ## Replaying a cassette
 
 DAC's **Memory & cassette** section loads a local .tap file on a cold

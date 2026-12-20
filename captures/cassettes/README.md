@@ -3,7 +3,7 @@
 Run `make cassette-fetch` from the repository root with Git LFS installed.
 It downloads the audio (909 MB) and verifies each file against
 [SHA256SUMS](SHA256SUMS). A default clone leaves small Git LFS pointers
-at the WAV paths. The tests run without the recordings.
+at the WAV paths. The default tests run without the recordings.
 
 ## Source and identification
 
@@ -17,11 +17,9 @@ filename below. All use stereo 16-bit PCM at 44,100 Hz.
 | `iskra1256_side2.wav` | 31:10.889 |
 | `bad_iskra1256_side2.wav` | 31:23.860 |
 
-The filenames supply the only side and quality labels. The first file
-has no side label. Whether the two files marked `side2` contain the same
-material and what prompted the `bad` label remain open. The recording
-date, equipment and channel assignments are undocumented.
+The recording date, equipment and reason for the `bad` label are unknown.
+Both Side 2 files supply the complementary track when read backwards.
+See the [recovered tape catalogue and replay instructions](recovered/).
 
-Keep the originals unchanged and put derived files under `build/`.
-The [synthetic cassette model](../../docs/cassette.md) expects two digital
-playback lines. Its channel mapping has yet to be verified on these recordings.
+Keep the originals unchanged. Generate working files under `build/` and
+archive verified images and documented reconstructions separately.
