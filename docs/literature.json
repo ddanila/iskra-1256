@@ -1,0 +1,117 @@
+{
+  "sverdlov": {
+    "title": "С. З. Свердлов. Бейсик для микроЭВМ «Искра 1256». МПСС 1988 № 2, с. 21",
+    "url": "https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-02.pdf",
+    "sha256": "e88b1d2402fc043df255c523ebbc2cb9e89ab168d79bb24c62e2f5d1c3278350",
+    "pages": [
+      12,
+      12
+    ],
+    "claims": [
+      [
+        "documented",
+        "Executions 8 and 9 had ALGOL 60 and FORTRAN trainers. The author reports translator defects without examples."
+      ],
+      [
+        "observed",
+        "The П10 + П9 image runs both languages. See trainer-manual-test for independently measured differences."
+      ],
+      [
+        "documented",
+        "Cassette BASIC used about 14 KB, the Д3-28 input language, special keys, line editing, syntax checks and Russian runtime diagnostics."
+      ],
+      [
+        "unresolved",
+        "No confirmed interpreter recording or execution-to-dump mapping."
+      ]
+    ]
+  },
+  "nord4": {
+    "title": "ВИМС. Инструкция НСАМ 249-Ф. Обработка дифракционных спектров, 1987",
+    "url": "https://files.stroyinf.ru/Data2/1/4293753/4293753384.pdf",
+    "sha256": "d1e602152301584f46fef25e180346a0eebcf60f5d36c512b049e1a02218d414",
+    "pages": [
+      17,
+      24
+    ],
+    "claims": [
+      [
+        "documented",
+        "4 KB, Robotron 1154, DRON-UM1, keyboard and tape arrays, repeat scans."
+      ],
+      [
+        "reconstructed",
+        "Synthetic spectrum reduction and П7 arithmetic with device 12 output."
+      ],
+      [
+        "unresolved",
+        "Original Д4 listing, instrument signalling and ambiguous equations."
+      ]
+    ]
+  },
+  "rostov": {
+    "title": "А. П. Ростов. Передвижной аппаратурно-программный комплекс экспериментатора. Оптика атмосферы 1988 № 3, с. 125–126",
+    "url": "https://ao.iao.ru/ru/content/text?issue=03&num=20&vol=1",
+    "sha256": "39e798878f20f6906d48f925b2669e91d6e3373c29cdc234e345803abe165130",
+    "pages": [
+      1,
+      2
+    ],
+    "claims": [
+      [
+        "documented",
+        "Six Iskra operations and two local bus registers linked to an external disk host."
+      ],
+      [
+        "reconstructed",
+        "Host transfer scenarios and separate П7 operator probes."
+      ],
+      [
+        "unresolved",
+        "Controller protocol, status bits and timing."
+      ]
+    ]
+  },
+  "lpi86": {
+    "title": "И. Старостин. Политехник № 23 (2848), 17 сентября 1986",
+    "url": "https://elib.spbstu.ru/dl/2/ed-1713_130012_0000704181pn_23.pdf/download",
+    "sha256": "a818a3c83affcf5d130454c17e636d02a84619efbad3c1a17caf0905482d8122",
+    "pages": [
+      3,
+      3
+    ],
+    "claims": [
+      [
+        "documented",
+        "Six labs, sixteen machines, FORTRAN IV, groups of one or two."
+      ],
+      [
+        "reconstructed",
+        "Representative sequential, branching and looping exercises."
+      ],
+      [
+        "unresolved",
+        "Original task sheets and order."
+      ]
+    ]
+  },
+  "lpi87": {
+    "title": "В. Пальмов, Л. Петухов. Политехник № 5 (2867), 18 февраля 1987",
+    "url": "https://elib.spbstu.ru/dl/2/ed-1733_130012_0000704180pn_05.pdf/download",
+    "sha256": "d7745ea4bf95972ac866c934ed701b8d7214c7aad4171f17378af0b6c11d5f77",
+    "pages": [
+      2,
+      2
+    ],
+    "claims": [
+      [
+        "documented",
+        "Programming notes issued, numerical methods notes prepared. Errors detected during entry according to the article."
+      ],
+      [
+        "unresolved",
+        "Exact manuals, configuration and timing of diagnostics."
+      ]
+    ]
+  }
+}

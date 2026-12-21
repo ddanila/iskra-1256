@@ -1276,3 +1276,7 @@ isa-audit-report: isa-audit-control isa-audit-decimal isa-audit-flags
 isa-audit-all: isa-audit-report decimal-invalid-exhaustive isa-diff isa-peers quorum-ci
 	$(PYTHON) -m tools.isa_probes sweep
 	$(PYTHON) -m tools.isa_audit full
+
+.PHONY: literature-fetch literature-verify
+literature-fetch literature-verify:
+	$(PYTHON) -m tools.archive $@

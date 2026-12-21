@@ -1,6 +1,7 @@
 """Use the pinned viewer's catalog and decoder. Never edit its scans."""
 import argparse
 import hashlib
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -97,7 +98,7 @@ def download(name, url, expected, *, strict=False):
         temp = dest.with_suffix(".part")
         subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", temp, url], check=True)
         if not temp.read_bytes().startswith(b"%PDF-"):
-            raise SystemExit("Expected a PDF from the museum")
+            raise SystemExit("Expected a PDF from the archive")
         if strict and hashlib.sha256(temp.read_bytes()).hexdigest() != expected:
             raise SystemExit(f"Changed edition: review {temp}")
         temp.replace(dest)
@@ -107,9 +108,30 @@ def download(name, url, expected, *, strict=False):
     print(dest, digest, "reference edition" if digest == expected else "check changed edition")
 
 
+def literature(fetch=False):
+    folder = OUT / "literature"
+    folder.mkdir(parents=True, exist_ok=True)
+    records = json.loads((ROOT / "docs/literature.json").read_text())
+    for name, row in records.items():
+        path = folder / (name + ".pdf")
+        if not fetch and not path.exists():
+            raise SystemExit(f"Missing {path}. Run make literature-fetch")
+        download("literature/" + name, row["url"], row["sha256"], strict=True)
+        info = subprocess.check_output(["pdfinfo", path], env=dict(os.environ, LC_ALL="C"))
+        pages = int(next(line.split()[1] for line in info.splitlines() if line.startswith(b"Pages:")))
+        first, last = row["pages"]
+        if not 1 <= first <= last <= pages:
+            raise SystemExit(f"Bad page range for {name}")
+    if fetch:
+        subprocess.run(["pdfseparate", "-f", "12", "-l", "12", folder / "sverdlov.pdf",
+                        folder / "spread-%d.pdf"], check=True)
+        (folder / "spread-12.pdf").replace(folder / "sverdlov-spread.pdf")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = {"inventory": inventory, "schematic-index": index, "manual": manual, "fortran": fortran_manual}
+    commands.update({"literature-fetch": lambda: literature(True), "literature-verify": literature})
     sub = parser.add_subparsers(dest="command", required=True)
     for name in commands:
         sub.add_parser(name)
