@@ -669,13 +669,19 @@ firmware-report: firmware-docs firmware-assemble
 TRAINER_SEED ?= 1256
 TRAINER_COUNT ?= 512
 .PHONY: trainer-test trainer-coverage trainer-search trainer-diff trainer-report
-test: trainer-test
+test: trainer-test trainer-manual-test
 trainer-test trainer-search trainer-diff: terminal
 trainer-search trainer-diff: assembler
 trainer-coverage trainer-report: firmware-analyze
 trainer-diff trainer-report: circuit-library-tools
 trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
 	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")
+
+.PHONY: trainer-manual-test trainer-manual-report trainer-manual-diff
+trainer-manual-test trainer-manual-report trainer-manual-diff: terminal keyprobe
+trainer-manual-diff: circuit-library-tools
+trainer-manual-test trainer-manual-report trainer-manual-diff:
+	$(PYTHON) -m tools.trainer_manual --jobs $(CIRCUIT_JOBS) $(if $(filter trainer-manual-diff,$@),--circuit)
 
 .PHONY: equivalence-decimal equivalence-decimal-digit equivalence-decimal-step equivalence-decimal-rtl
 .PHONY: equivalence-decimal-invalid equivalence-decimal-firmware

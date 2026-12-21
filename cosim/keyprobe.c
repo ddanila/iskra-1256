@@ -67,6 +67,11 @@ static int check_matrix(void) {
         !iskra_contact(&k, ISKRA_LOCK, true) ||
         !iskra_contact(&k, ISKRA_LOCK, false) ||
         read_key(&k, sw) != (code | 0x80) ||
+        /* 1986 §18.11 predicts cancellation here. Characterize the
+         * current set/reset model separately from that claim. */
+        !iskra_contact(&k, ISKRA_LOCK, true) ||
+        !iskra_contact(&k, ISKRA_LOCK, false) ||
+        read_key(&k, sw) != (code | 0x80) ||
         !iskra_contact(&k, ISKRA_SHIFT, true) ||
         !iskra_contact(&k, ISKRA_SHIFT, false) ||
         read_key(&k, sw) != code) {

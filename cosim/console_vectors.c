@@ -47,6 +47,9 @@ static void keys(void) {
   contact(ISKRA_SHIFT,false);
   contact(ISKRA_LOCK,true); contact(ISKRA_LOCK,false);
   contact(100,true); contact(100,false); command(4,0);
+  // 1986 §18.11. Read S100 after a second LOCK and after SHIFT release.
+  contact(ISKRA_LOCK,true); contact(ISKRA_LOCK,false);
+  command(13,0); contact(100,true); contact(100,false); command(4,0);
   contact(ISKRA_SHIFT,true); contact(ISKRA_SHIFT,false);
   command(13,0); contact(100,true); contact(100,false); command(4,0);
   contact(ISKRA_LAT,true); command(15,0);

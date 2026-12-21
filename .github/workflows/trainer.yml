@@ -21,7 +21,7 @@ jobs:
           make isa-profile WASI_CC=/nonexistent
           test ! -d build/browser
           python3 -m unittest discover -s tests -p test_research_build.py
-      - run: make trainer-test firmware-assemble firmware-dictionary
+      - run: make trainer-test trainer-manual-test firmware-assemble firmware-dictionary
       - run: python3 -m unittest discover -s tests -p test_firmware_naming.py
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
       - run: python3 -m unittest discover -s tests -p test_w2.py
@@ -29,13 +29,14 @@ jobs:
       - run: make firmware-cassette-verify
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
+          make trainer-manual-diff CIRCUIT_JOBS=2
           make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
           make trainer-diff CIRCUIT_JOBS=2 TRAINER_CORPUS=build/trainer-coverage/search.json
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog
-          make flag-timing power-test CIRCUIT_JOBS=2
+          make keyboard-rtl flag-timing power-test CIRCUIT_JOBS=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,5 +44,6 @@ jobs:
           path: |
             build/w2/*.json
             build/trainer-coverage/*.json
+            build/trainer-coverage/manual*.md
             build/firmware-words/dictionary.*
             build/circuit/library/trainer-*.txt

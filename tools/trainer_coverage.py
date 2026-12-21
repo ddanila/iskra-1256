@@ -62,7 +62,7 @@ def check(case, text):
             raise ValueError(f"expected {case.expected}, got {numbers[:5]}")
 
 
-def execute(case, profile=False, keys=None):
+def session(case, profile=False, keys=None):
     stream = case.stream() if keys is None else keys
     with TemporaryDirectory() as folder:
         path = Path(folder)
@@ -88,15 +88,21 @@ def execute(case, profile=False, keys=None):
         stop = re.search(rb"keyboard wait 0f10 after (\d+) instructions", p.stderr)
         if p.returncode or not stop:
             raise ValueError((case.name, p.stderr[-100:]))
-        if keys is None:
-            if case.paper and case.paper not in display((path / "paper").read_bytes()):
-                raise ValueError(case.name + " printer")
-            try:
-                check(case, text)
-            except ValueError as exc:
-                raise ValueError(f"{case.name} {exc} {text[-80:]!r}") from exc
         events = read_events(path / "events") if profile else set()
-        return int(stop[1]), events
+        paper = display((path / "paper").read_bytes())
+        return int(stop[1]), events, text, paper
+
+
+def execute(case, profile=False, keys=None):
+    count, events, text, paper = session(case, profile, keys)
+    if keys is None:
+        if case.paper and case.paper not in paper:
+            raise ValueError(case.name + " printer")
+        try:
+            check(case, text)
+        except ValueError as exc:
+            raise ValueError(f"{case.name} {exc} {text[-80:]!r}") from exc
+    return count, events
 
 
 def test(case):
