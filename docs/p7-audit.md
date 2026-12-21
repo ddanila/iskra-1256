@@ -6,6 +6,9 @@ changes one reconstructed bit at a time and measures the effect on the
 current model. No test establishes historical authenticity. No experiment
 writes an archived image, the playable ROM, or the 57 guarded holes.
 
+See the separate [two-byte output search](literature-deep.md) for private
+overlays at $20E8–20E9. Those experiments leave this audit unchanged.
+
 ## Results
 
 The 73 П7 museum sessions plus compatibility, media, numerical, startup

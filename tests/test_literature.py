@@ -102,16 +102,65 @@ class Spectrum(unittest.TestCase):
 
         link = Link()
         self.assertEqual(link.transfer("ВВОД П", b"123", 3, delay=2), b"123")
+        for i, value in enumerate(b"123"):
+            self.assertEqual(
+                link.events[4 * i : 4 * i + 4],
+                [
+                    ("read", "0o164374", "busy"),
+                    ("read", "0o164374", "busy"),
+                    ("read", "0o164374", "ready"),
+                    ("write", "0o164376", value),
+                ],
+            )
         self.assertEqual(
-            [v for _, _, v in link.events], ["busy", "busy", "ready", "313233"]
+            [link.slot(a) for a in range(0o164000, 0o164400, 2)], list(range(128))
         )
-        self.assertEqual(
-            [a for _, a, _ in link.events], ["0o164374"] * 3 + ["0o164376"]
-        )
+        for address in [0o163776, 0o164375, 0o164400]:
+            with self.assertRaises(ValueError):
+                link.slot(address)
         with self.assertRaises(EOFError):
             link.transfer("ВВОД М", b"x", 2)
         with self.assertRaises(TimeoutError):
             link.transfer("ВВОД М", b"xy", 2, connected=False)
+
+
+class DeepChecks(unittest.TestCase):
+    def test_shared_standard(self):
+        from tools.nord4_analysis import table
+
+        result = table()
+        self.assertGreater(result["lowerExclusive"], result["upperInclusive"])
+        self.assertEqual(sum(r["truncated"] for r in result["rows"]), 7)
+        self.assertFalse(any(r["grossNearest"] for r in result["rows"]))
+
+    def test_registers(self):
+        from tools.rostov import Link
+
+        link = Link()
+        with self.assertRaises(BlockingIOError):
+            link.access(link.DATA)
+        with self.assertRaises(LookupError):
+            link.access(0o164372, 1)
+        with self.assertRaises(ValueError):
+            link.access(link.STATUS, 1)
+        link.status = "ready"
+        with self.assertRaises(ValueError):
+            link.access(link.DATA, 256)
+        self.assertIsNone(link.data)
+        link.access(link.DATA, 255)
+        self.assertEqual(link.access(link.STATUS), "busy")
+        self.assertEqual(link.data, 255)
+
+    def test_partial_link(self):
+        from tools.rostov import Link
+
+        link = Link()
+        with self.assertRaises(TimeoutError):
+            link.transfer("ВЫВОД М", b"abc", 3, disconnect_at=1)
+        self.assertEqual(
+            [v for op, addr, v in link.events if addr == oct(link.DATA)], [97]
+        )
+        self.assertEqual(link.transfer("ВЫВОД М", b"bc", 2), b"bc")
 
 
 class Sources(unittest.TestCase):

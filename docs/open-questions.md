@@ -183,11 +183,13 @@ addresses come from `make boot-progress` at the revisions named in the
 | 171 | Repeated SHIFT/LOCK | [1986 §18.11](fortran-1986.md), 007-30 §6.2.10, S109 and S110 | The book describes a toggle. C and RTL set the latch twice and clear on SHIFT release. | Execution 3 register selection | Trace the switch through the trainer keyboard variant. Compare S100 after two LOCK presses and after SHIFT release. |
 | 172 | FORTRAN array rank | [1986 §7.3](fortran-1986.md), П10 + П9 | The book limits arrays to seven indices. Three distinct elements work at rank eight. | Documented limit versus implemented indexing | Compare the 1984 programming instructions with descriptor and address calculations for rank-7 and rank-8. |
 | 173 | Vologda BASIC | [Sverdlov p. 21](literature.md#side-2) | About 14 KB loaded from tape | Interpreter bytes and key assignments | Locate a labelled interpreter and compare the payload and editor |
-| 174 | Trainer identities | Sverdlov, executions 8 and 9 | П10 + П9 run both languages | Which ROM revisions and FORTRAN defects were observed? | Obtain checksums and a failing source example |
-| 175 | Д4 peak decisions | [249-Ф §§2.3–6](literature.md#норд-4) | Equation 8 conflicts with prose and the net-intensity hypothesis misses rows in table 4 | Ties, equation 10, peak reduction and corrections | Compare the original ВИМС listing with raw spectra |
-| 176 | Д4 interface | 249-Ф §3.4 | Literal command gives error 1, adding А allows the sample round trip | Packing and ДРОН-УМ1 interface | Recover an ИК record and instrument documentation |
-| 177 | External link | [Rostov p. 126](literature.md#rostov) | Six operator probes, ВЫВОД М stops at 20E8 | Missing A6 bytes, controller status and transfer protocol | Check an independent П7 read and controller traces |
+| 174 | Trainer identities | Sverdlov, executions 8 and 9 | [Paired precision probes](literature-deep.md#trainer-and-host-link) reproduce shared rounding effects | Which ROM revisions and FORTRAN defects were observed? | Obtain checksums and a failing source example |
+| 175 | Д4 peak decisions | [249-Ф §§2.3–6](literature.md#норд-4) | [No common standard fits table 4](literature-deep.md#норд-4). Equation 8 conflicts with prose | Ties, equation 10, peak reduction and corrections | Compare the original ВИМС listing with raw spectra |
+| 176 | Д4 interface | 249-Ф §§3.1–3.6 | [Д4 needs a comma and ИК needs А](literature-deep.md#cassette-grammar) on this image | Packing and ДРОН-УМ1 interface | Recover an ИК record and instrument documentation |
+| 177 | External link | [Rostov p. 126](literature.md#rostov) | [Host byte transfers](literature-deep.md#trainer-and-host-link) use a synthetic handshake | Missing A6 bytes, controller status and transfer protocol | Check an independent П7 read and controller traces |
 | 178 | Classroom materials | [LPI, 1986–87](literature.md#leningrad-classroom) | Topics and class size documented | Exact worksheets and error timing | Check departmental teaching indexes for the issued manuals |
+| 179 | ВЫВОД М | [Bounded A6 search](literature-deep.md) | 17 58, 17 59 and 17 5A pass the output probes. 1,886 pairs exhausted the budget. | Original bytes at $20E8–20E9 | Read A6 independently or trace the first fetch after the call |
+| 180 | Cassette partial loads | [Truncated Д4 and ИК](literature-deep.md#cassette-grammar) | Error 46 can leave executable statements or printable data | Physical EOF and retry behavior | Compare RAM and status on an interrupted recording |
 
 ## One capture that would settle several rows
 

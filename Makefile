@@ -1300,3 +1300,29 @@ literature-report: literature-verify basic-identify literature-diff
 .PHONY: literature-export
 literature-export: literature-report
 	$(PYTHON) -m tools.literature --publish
+
+$(CIRCUIT)/output-search: cosim/output_search.c $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(CIRCUIT)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+DEEP_CHECKS = cassette-grammar-test p7-output-diff nord4-operator-test nord4-analysis trainer-defect-search rostov-bus-test
+.PHONY: $(DEEP_CHECKS) p7-output-probe p7-output-search literature-deep-report cassette-grammar-smoke
+$(DEEP_CHECKS) p7-output-probe p7-output-search cassette-grammar-smoke: functional circuit-library-tools
+test: cassette-grammar-smoke
+cassette-grammar-smoke:
+	$(PYTHON) -c 'from tools.cassette_grammar import verify; verify(False)'
+cassette-grammar-test:
+	$(PYTHON) -m tools.cassette_grammar
+p7-output-search p7-output-diff: $(CIRCUIT)/output-search
+p7-output-probe p7-output-search p7-output-diff:
+	$(PYTHON) -m tools.p7_output $(patsubst p7-output-%,%,$@)
+nord4-operator-test:
+	$(PYTHON) -m tools.nord4_operator
+nord4-analysis:
+	$(PYTHON) -m tools.nord4_analysis
+trainer-defect-search:
+	$(PYTHON) -m tools.trainer_defects
+rostov-bus-test:
+	$(PYTHON) -m tools.rostov_bus
+literature-deep-report: $(DEEP_CHECKS)
+	$(PYTHON) -m tools.literature_deep

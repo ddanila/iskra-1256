@@ -8,23 +8,73 @@ class Link:
 
     def __init__(self):
         self.events = []
+        self.status = "absent"
+        self.data = None
+
+    @staticmethod
+    def slot(address):
+        if address & 1 or not 0o164000 <= address <= 0o164376:
+            raise ValueError(address)
+        return (address - 0o164000) >> 1
+
+    def access(self, address, value=None):
+        """Controller-side data is supplied before a host read."""
+        slot = self.slot(address)
+        if slot not in (126, 127):
+            raise LookupError(address)
+        writing = value is not None
+        if slot == 126:
+            if writing:
+                raise ValueError("status is read-only in this fixture")
+            value = self.status
+        else:
+            if self.status != "ready":
+                raise BlockingIOError(address)
+            if not writing:
+                value = self.data
+            if type(value) is not int or not 0 <= value <= 255:
+                raise ValueError(value)
+            self.data = value
+            self.status = "busy"
+        self.events.append(("write" if writing else "read", oct(address), value))
+        return value
 
     def transfer(
-        self, operation, payload, expected, *, delay=0, connected=True, budget=4
+        self,
+        operation,
+        payload,
+        expected,
+        *,
+        delay=0,
+        connected=True,
+        budget=4,
+        disconnect_at=None,
     ):
-        # Only register locations and transfer directions are historical.
-        # Samples use logical states, never invented hardware bit encodings.
-        for tick in range(budget):
-            status = "absent" if not connected else "busy" if tick < delay else "ready"
-            self.events.append((operation, oct(self.STATUS), status))
-            if status == "ready":
-                break
-        else:
-            raise TimeoutError(operation)
+        """One synthetic ready handshake per byte. Directions are host-relative."""
+        direction = {"ВВОД": "write", "ВЫВОД": "read"}[operation.split()[0]]
+        delivered = bytearray()
+        for index in range(expected):
+            present = connected and (disconnect_at is None or index < disconnect_at)
+            for tick in range(budget):
+                self.status = (
+                    "absent" if not present else "busy" if tick < delay else "ready"
+                )
+                if self.access(self.STATUS) == "ready":
+                    break
+            else:
+                raise TimeoutError(operation, index)
+            if index >= len(payload):
+                raise EOFError(operation, index)
+            value = payload[index]
+            if direction == "read":
+                self.data = value
+                delivered.append(self.access(self.DATA))
+            else:
+                self.access(self.DATA, value)
+                delivered.append(self.data)
         if len(payload) != expected:
-            raise EOFError(operation)
-        self.events.append((operation, oct(self.DATA), payload.hex()))
-        return payload
+            raise EOFError(operation, expected)
+        return bytes(delivered)
 
 
 def verify(compare=False):

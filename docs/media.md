@@ -38,9 +38,12 @@ an implementation limit. An image is the uncompressed sequence of
 structure including 01, 1F, 17 and 1C markers. A closing zone can
 contain data. The importer relies on firmware parsing. Only use
 reviewed input. The tests cover sequential whole programs and a string
-variable. Numeric ВЫВОД А still hits the 22F1 guard. Physical positioning,
-named searches, arbitrary skipping, tape faults and factory media need
-further checks.
+variable. Numeric ВЫВОД А still hits the 22F1 guard.
+[Named searches and damage tests](literature-deep.md#cassette-grammar)
+cover forward lookup, duplicates, append, rewind and partial loads.
+Run `make cassette-grammar-test` for both models including a timed П12
+round trip. Physical positioning, arbitrary skipping, drive faults and
+factory media need further checks.
 
 ## Evidence and limits
 

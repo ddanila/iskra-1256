@@ -14,6 +14,7 @@ are modern implementations. The two Dushanbe programs have separate
 | `make cassette-fetch cassette-analyze` | Optional [audio reconstruction](../captures/cassettes/recovered/) for Side 2 |
 | `make basic-identify` | Verify complete blocks, decode linked lines and retain byte offsets |
 | `make literature-report` | Combine comparisons and source claims in `build/literature/report.md` |
+| `make literature-deep-report` | [Guarded ROM search, cassette grammar, operator controls, numerical analysis and local bus](literature-deep.md) |
 | `make literature-export` | After [firmware-export](firmware-audit.md#publish-to-dac) on the same committed revision, generate `build/browser/literature.json` for DAC's `src/iskra-literature.json` |
 
 The per-study JSON reports in `build/literature/` retain observations.
@@ -77,8 +78,9 @@ the physical instrument and motor control are outside this model.
   intervals, a minimum of three degrees, 5° through 79.95° and a 0.05°
   step. The example scans 5–7, skips 8–10 and repeats the standard in
   11–13. §3.5 describes П2, manual or automatic positioning, and П1 to
-  finish. Repeated standard readings are averaged. СЧЕТ 80 in §3.6
-  requires the missing original program.
+  finish. Repeated standard readings are averaged.
+  A [synthetic listing](literature-deep.md#норд-4) tests СЧЕТ 80 in §3.6.
+  The original restart code remains missing.
 * **Background.** The Decimal reference chooses the earliest minimum
   five-sample window wholly inside each degree. It applies the signed
   slope test (3) with F = 0.75 and retains the smallest rejected slope

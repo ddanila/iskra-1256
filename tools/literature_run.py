@@ -43,11 +43,36 @@ class Runs:
         self.examples = []
         OUT.mkdir(exist_ok=True, parents=True)
 
-    def run(self, name, keys, *, tape=None, gap=False, adc=False):
+    def run(
+        self,
+        name,
+        keys,
+        *,
+        tape=None,
+        gap=False,
+        adc=False,
+        overlay=None,
+        budget=None,
+        physical=None,
+    ):
         options = [] if tape is None else ["1", "0", str(len(tape))]
-        data = image("p7") + (tape or b"") + " ".join(keys).encode()
+        rom = bytearray(image("p7"))
+        if overlay is not None:
+            if len(overlay) != 2 or any(rom[0x60E8:0x60EA]):
+                raise ValueError("expected two guarded bytes")
+            rom[0x20E8:0x20EA] = overlay
+            rom[0x60E8:0x60EA] = bytes([2, 2])
+        data = rom + (tape or b"") + " ".join(keys).encode()
 
         def execute(engine):
+            env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+            if physical is not None:
+                source, dest = physical
+                env.update(
+                    ISKRA_TAPE_MODEL="physical", ISKRA_TAPE_OUT=str(dest) + engine
+                )
+                if source:
+                    env.update(ISKRA_TAPE_IN=str(source) + engine)
             return subprocess.check_output(
                 [
                     "build/circuit/library-" + engine,
@@ -55,14 +80,14 @@ class Runs:
                     "0",
                     str(int(adc)),
                     "4",
-                    "8000000",
+                    str(budget or 8000000),
                     "0",
                     *options,
                 ],
                 input=data,
                 timeout=180,
                 env=dict(
-                    {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")},
+                    env,
                     ISKRA_SITES="1",
                 ),
             )
@@ -71,7 +96,10 @@ class Runs:
         rows = ref.decode().splitlines()
         waits = [x for x in rows if x.startswith("W ")]
         stops = [x for x in rows if x.startswith("S ")]
-        if gap:
+        if budget:
+            if stops != [f"S {budget} budget"]:
+                raise ValueError((name, stops))
+        elif gap:
             if (
                 len(stops) != 1
                 or stops[0].split()[2] != "20e8"
@@ -93,9 +121,24 @@ class Runs:
             )
 
         screen, paper = stream("D"), stream("P")
-        medium = bytes.fromhex(rows[-1].split(" ", 7)[-1]) if tape is not None else None
+        medium = None
+        metadata = {}
+        if tape is not None:
+            footer = next(x for x in rows if x.startswith("T ")).split(" ", 7)
+            medium = bytes.fromhex(footer[7])
+            metadata["tape"] = list(map(int, footer[1:7]))
+            metadata["tapeSHA256"] = hashlib.sha256(medium).hexdigest()
+        if overlay is not None:
+            metadata["overlay"] = overlay.hex()
+            metadata["printerBytes"] = "".join(
+                x.split()[2] for x in rows if x.startswith("P ")
+            )
+        metadata["ramSHA256"] = hashlib.sha256(
+            b"".join(bytes.fromhex(x.split()[3]) for x in rows if x.startswith("M "))
+        ).hexdigest()
         self.records.append(
             {
+                **metadata,
                 "id": name,
                 "contacts": keys,
                 "screen": screen,
@@ -112,6 +155,10 @@ class Runs:
                         0x3F00,
                         0x3F7E,
                         0x3757,
+                        0x3759,
+                        0x3788,
+                        0x37EA,
+                        0x20E8,
                         0x37E0,
                         0x37BA,
                         0x2307,
