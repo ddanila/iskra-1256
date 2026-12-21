@@ -6,6 +6,8 @@ Hardware reconstruction for Danila’s Archive of Computing.
 
 [Русское издание](isa/ru/README.md) · [Справочник в PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
 
+[Проверки на реальных машинах · П7 и П10 + П9](docs/hardware-tests-ru.md)
+
 [Explore firmware execution coverage](docs/firmware-audit.md) for both
 images, including both jump outcomes, ПРОГР 1 ПЕЧАТЬ and trainer PAUSE.
 
