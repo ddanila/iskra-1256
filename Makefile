@@ -1326,3 +1326,18 @@ rostov-bus-test:
 	$(PYTHON) -m tools.rostov_bus
 literature-deep-report: $(DEEP_CHECKS)
 	$(PYTHON) -m tools.literature_deep
+
+APPLIED_TESTS := metallurgy-test configurations-test tallinn-test industrial-test wood-test vnimi-test
+.PHONY: $(APPLIED_TESTS) literature-extra-test literature-extra-diff literature-extra-report literature-extra-verify
+$(APPLIED_TESTS) literature-extra-test literature-extra-diff: functional circuit-library-tools
+$(APPLIED_TESTS):
+	$(PYTHON) -m tools.applied $(@:-test=)
+literature-extra-test literature-extra-diff:
+	$(PYTHON) -m unittest discover -s tests -p test_applied.py
+	$(PYTHON) -m tools.applied all $(if $(filter literature-extra-diff,$@),--circuit)
+literature-extra-report: literature-extra-diff
+	$(PYTHON) -m tools.applied report
+literature-extra-verify:
+	$(PYTHON) -m tools.applied archive
+test: literature-extra-test
+literature-report: literature-extra-report

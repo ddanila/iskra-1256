@@ -190,6 +190,11 @@ addresses come from `make boot-progress` at the revisions named in the
 | 178 | Classroom materials | [LPI, 1986–87](literature.md#leningrad-classroom) | Topics and class size documented | Exact worksheets and error timing | Check departmental teaching indexes for the issued manuals |
 | 179 | ВЫВОД М | [Bounded A6 search](literature-deep.md) | 17 58, 17 59 and 17 5A pass the output probes. 1,886 pairs exhausted the budget. | Original bytes at $20E8–20E9 | Read A6 independently or trace the first fetch after the call |
 | 180 | Cassette partial loads | [Truncated Д4 and ИК](literature-deep.md#cassette-grammar) | Error 46 can leave executable statements or printable data | Physical EOF and retry behavior | Compare RAM and status on an interrupted recording |
+| 181 | Ingot | [§2.5](applied.md#ingot) | Printed NO fails and the counter repair alone stops after one step | Author intent | Locate an erratum or classroom run |
+| 182 | Configuration | [Tables 21–22](applied.md#equipment) | Plotter cable references differ | Revision and substitutions | Compare a dated packing list and harness marking |
+| 183 | Instrument protocols | [Two installations](applied.md#instruments) | The ROM handles a virtual interface | Commands and timing | Locate the controller tapes or a bus recording |
+| 184 | Sieve fitting | [Table 2](applied.md#particles) | Sawdust coefficients disagree | Raw replicates or fit convention | Locate original data or a plot |
+| 185 | Survey programs | [ВНИМИ](applied.md#survey) | Only named references found | Original formats and conventions | Obtain Искра-1Ш or Искра-2Ш |
 
 ## One capture that would settle several rows
 

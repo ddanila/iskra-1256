@@ -2,7 +2,7 @@
 
 The local collection lives in `build/literature/extra/`. The repository
 tracks the [original file hashes](literature-extra.sha256) and page references.
-These six sources are separate from the five executable studies in
+These six sources and the metallurgy textbook have [applied studies](applied.md) alongside the first five accounts in
 [the literature catalog](literature.md). Page numbers below refer to the
 downloaded files unless explicitly marked as printed.
 
@@ -12,7 +12,7 @@ downloaded files unless explicitly marked as printed.
 | [r50.html](https://meganorm.ru/mega_doc/norm/prikaz/13/r_50-54-98-88_nadezhnost_v_tekhnike_programmnye_ispytaniya.html#Par1043) | Р 50-54-98-88, appendices 6–7, figures 25–27. Figure 27 shows the two-machine installation. The local offline copy embeds all 115 images, including formulas. |
 | [grubov.djvu](https://djvu.online/file/EAvRULA3zSxPW) | Грубов, Кирдан and Козубовский, Справочник по ЭВМ (1989), DjVu spreads 130–131 of 271, printed pp. 262–265. Table 21 lists seven configurations. Table 22 covers power, dimensions and mass. The [short Wang archive extract](https://www.wang2200.org/docs/iskra/Computer_Reference_1989.pdf) omits this section. |
 | [vnimi.pdf](https://files.stroyinf.ru/Data2/1/4293826/4293826028.pdf#page=113) | PDF 37 and 113. See §5.18, Искра-1Ш, Искра-2Ш and references 12 and 15. The program names are leads for further searches. |
-| [wood.pdf](https://www.booksite.ru/derevo/1988/1988_12.pdf#page=21) | Деревообрабатывающая промышленность № 12 (1988), PDF 21. The mention of particle-size processing is in the article ending above the wood dust article. |
+| [wood.pdf](https://www.booksite.ru/derevo/1988/1988_12.pdf#page=21) | Деревообрабатывающая промышленность № 12 (1988), PDF 21. See Гнатышин, Сташкив and Любов, Свойства древесной пыли и особенности ее горения, printed p. 20, tables 1–2. |
 | [lpi29.pdf](https://elib.spbstu.ru/dl/2/ed-1719_130012_0000704181pn_29.pdf/download/ed-1719_130012_0000704181pn_29.pdf#page=2) | Политехник № 29, 5 November 1986, PDF 2. Classroom use at ЛПИ. |
 
 The local reading copies are `tallinn-article.pdf`, `grubov-1256.pdf`

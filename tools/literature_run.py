@@ -13,6 +13,17 @@ OUT = Path("build/literature")
 SOURCES = json.loads(Path("docs/literature.json").read_text())
 
 
+APPLIED = json.loads(Path("docs/applied.json").read_text())
+
+
+def link(source):
+    return source["url"] + (
+        "#page=" + str(source["pages"][0])
+        if source.get("file", "scan.pdf").endswith(".pdf") and not source.get("local")
+        else ""
+    )
+
+
 def example(key, source, title, lines, inputs, expected, note):
     lines = lines + ["СЧЕТ"]
     head = contacts(lines)
@@ -54,7 +65,10 @@ class Runs:
         overlay=None,
         budget=None,
         physical=None,
+        kib=4,
     ):
+        if kib not in ((4, 8) if self.compare else (4, 8, 16, 32, 48, 64)):
+            raise ValueError(kib)
         options = [] if tape is None else ["1", "0", str(len(tape))]
         rom = bytearray(image("p7"))
         if overlay is not None:
@@ -79,7 +93,7 @@ class Runs:
                     "0",
                     "0",
                     str(int(adc)),
-                    "4",
+                    str(kib),
                     str(budget or 8000000),
                     "0",
                     *options,
@@ -122,7 +136,7 @@ class Runs:
 
         screen, paper = stream("D"), stream("P")
         medium = None
-        metadata = {}
+        metadata = {"ramKiB": kib}
         if tape is not None:
             footer = next(x for x in rows if x.startswith("T ")).split(" ", 7)
             medium = bytes.fromhex(footer[7])

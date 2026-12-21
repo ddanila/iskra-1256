@@ -6,8 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import lpi, nord4, rostov
-from .literature_run import OUT, SOURCES
+from . import applied, lpi, nord4, rostov
+from .literature_run import APPLIED, OUT, SOURCES, link
 
 
 def report(compare, publish=False):
@@ -18,7 +18,8 @@ def report(compare, publish=False):
         "---|---|---",
     ]
     examples = []
-    for group in ("nord4", "rostov", "lpi"):
+    sources = {**SOURCES, **APPLIED} if compare else SOURCES
+    for group in ("nord4", "rostov", "lpi") + (applied.GROUPS if compare else ()):
         data = json.loads((OUT / (group + ".json")).read_text())
         examples += data["programs"]
         for run in data["runs"]:
@@ -26,15 +27,15 @@ def report(compare, publish=False):
             if compare and not run["circuit"]:
                 raise ValueError(run["id"])
             note = " ".join(run.get("stops", []) + run.get("sites", []))
-            if "printed" in run:
+            if group == "nord4" and "printed" in run:
                 note = f"Net estimate {run['calculated']}, printed {run['printed']}, within 0.05 = {run['withinHalfLastPlace']}"
             summary.append(f"{status} | {run['id']} | {note}")
-    for source in SOURCES.values():
+    for source in sources.values():
         summary += [
             "",
             "## " + source["title"],
             "",
-            f"[Scan]({source['url']}#page={source['pages'][0]})",
+            f"[Source]({link(source)})",
             "",
         ]
         for state, text in source["claims"]:
@@ -69,7 +70,8 @@ def report(compare, publish=False):
             "wasm": digest,
             "programs": examples,
             "files": files,
-            "sources": SOURCES,
+            "sources": sources,
+            **applied.exhibits(),
         }
         (module.parent / "literature.json").write_text(
             json.dumps(export, ensure_ascii=False, indent=2) + "\n"

@@ -1,0 +1,28 @@
+{
+  "source": "Грубов et al., pp. 262–265, tables 21–22",
+  "columns": ["device", "executions", "museum", "VA", "kg", "mm"],
+  "rows": [
+    ["1256","1234567","supported",390,39,[520,350,530]],
+    ["007-30 (1)","1234567","supported","included",6,[520,72,185]],
+    ["001-41","237","unmodeled",80,15,[305,380,197]],
+    ["015-32","237","unmodeled","included",0.8,[29.5,258,196]],
+    ["DARO 1154-0454","1456","partial",150,37,[744,210,475]],
+    ["015-30","1456","partial","included",0.8,[29.5,258,196]],
+    ["015-99","567","unmodeled","included",0.8,[29.5,258,196]],
+    ["015-10","567","unmodeled",null,null,null],
+    ["015-11","567","partial","included",1.5,[29.5,258,196]],
+    ["Н-306","346","unmodeled",30,15,[440,475,145]],
+    ["015-12 (2)","346","unmodeled","included",1.5,[29.5,258,196]],
+    ["005-36-01","6","unmodeled",80,11,[380,305,150]],
+    ["015-22","6","unmodeled","included",1.5,[29.5,258,196]],
+    ["015-40","5","unmodeled",100,20,[482,280,210]],
+    ["4.853.530-01","237","cable",null,0.4,null],
+    ["4.853.529","1456","cable",null,0.4,null],
+    ["4.853.532","346","cable",null,0.6,null],
+    ["4.853.530-02","6","cable",null,0.7,null],
+    ["4.853.530-03","5","cable",null,0.8,null]
+  ],
+  "alternate": {"replaces":["Н-306","015-12 (2)"],"equipment":["ПДП4-002","015-12 (1)"],"cable":"4.853.531","kg":0.5},
+  "processor":{"ramKiB":4,"romKiB":16,"memoryCycleUs":1,"microinstructionsPerSecond":500000,"digits":12,"stringLength":256,"meanMilliseconds":{"addSubtract":2,"multiplyDivide":6,"elementary":200},"displayBytes":1024,"rowsColumns":[[8,32],[16,64]],"cassette":"МК-60","bytes":100000,"bytesPerSecond":200,"directInterfaces":6,"expanderInterfaces":7},
+  "rubles":[11000,7800,6970,12170,13300,14200,8300]
+}
