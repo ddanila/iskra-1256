@@ -1284,3 +1284,8 @@ literature-fetch literature-verify:
 .PHONY: basic-identify
 basic-identify:
 	$(PYTHON) -m tools.basic_identify
+
+.PHONY: nord4-test rostov-test literature-test literature-diff literature-report
+nord4-test rostov-test literature-test literature-diff: functional circuit-library-tools
+nord4-test:
+	$(PYTHON) -c 'from tools.nord4 import verify; verify()'
