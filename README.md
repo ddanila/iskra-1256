@@ -35,6 +35,7 @@ from Д14, including its six inputs.
 
 Try `make trainer` for the [П10/П9 programming trainer](docs/trainer.md),
 including FORTRAN, ALGOL, engineering studies and calibration examples.
+Run `make trainer-manual-test` for the [1986 FORTRAN manual and verified examples](docs/fortran-1986.md).
 See [trainer coverage and circuit comparisons](docs/trainer-coverage.md).
 Run `make convergence-report` for the [logical carry study](docs/w2.md),
 strict replay of both images and [Reset matrix](docs/circuit-boot.md).

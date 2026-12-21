@@ -180,6 +180,8 @@ addresses come from `make boot-progress` at the revisions named in the
 | 168 | High dispatch pages | П6, opcodes 30 and 38 | [Indexed reads](../formal/quorum/README.md#indexed-rom-reads) | For page 40 and vector 2A, functional 30 forms 402A, RTL loads 002A and alias 38 rejects in C. See `make isa-audit-control` | Capture page lines and УСП after page byte 40 on hardware |
 | 169 | Retained address after decimal arithmetic | 3.030.002 ТО §§1.1, 1.5, 1.10 | Functional BCD leaves the ordinary RAM address latch unchanged | Does the next K store reuse a decimal cell on the board? | Run `make isa-audit-decimal` and capture AO on the board for 24 43 35 5C and 24 43 36 5C |
 | 170 | Repeated УСП | П4 3.093.357 (1), П6 3.055.150 (1) and (2) | The settled D16.1 inputs select the opposite PC half on the first drawing | Are both pulses qualified identically on each revision? | Run 31 31 00 2A at 1200 and 3200, trace 235 and D16:4/1/6 and compare with `make isa-audit-control` |
+| 171 | Repeated SHIFT/LOCK | [1986 §18.11](fortran-1986.md), 007-30 §6.2.10, S109 and S110 | The book describes a toggle. C and RTL set the latch twice and clear on SHIFT release. | Execution 3 register selection | Trace the switch through the trainer keyboard variant. Compare S100 after two LOCK presses and after SHIFT release. |
+| 172 | FORTRAN array rank | [1986 §7.3](fortran-1986.md), П10 + П9 | The book limits arrays to seven indices. Three distinct elements work at rank eight. | Documented limit versus implemented indexing | Compare the 1984 programming instructions with descriptor and address calculations for rank-7 and rank-8. |
 
 ## One capture that would settle several rows
 

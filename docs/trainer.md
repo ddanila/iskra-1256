@@ -10,6 +10,8 @@ keyboard and program library.
 See [the coverage guide](trainer-coverage.md) for paired language exercises,
 FORTRAN program units, D-RUN precision and circuit replay.
 
+See the [1986 FORTRAN guide](fortran-1986.md) for historical listings, operator checks and documented differences.
+
 ## Try it
 
 After `make sources`, run `make trainer`. The firmware echoes the source
