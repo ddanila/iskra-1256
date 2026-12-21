@@ -1,5 +1,7 @@
 # Five contemporary accounts of the Искра-1256
 
+See also the [six additional sources and local reading copies](literature-extra.md).
+
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or start with `make sources literature-test`. The examples use keyboard
 contacts, the existing ROM images and 4 KiB RAM. Reconstructed examples
