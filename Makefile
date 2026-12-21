@@ -1291,3 +1291,12 @@ nord4-test:
 	$(PYTHON) -c 'from tools.nord4 import verify; verify()'
 rostov-test:
 	$(PYTHON) -c 'from tools.rostov import verify; verify()'
+test: literature-test
+literature-test literature-diff:
+	$(PYTHON) -m tools.literature $(if $(filter literature-diff,$@),--circuit)
+literature-report: literature-verify basic-identify literature-diff
+	$(PYTHON) -m tools.literature --report
+
+.PHONY: literature-export
+literature-export: literature-report
+	$(PYTHON) -m tools.literature --publish
