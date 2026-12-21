@@ -109,7 +109,7 @@ data = {
     "trainer": {
         "keys": trainer.KEYS,
         "programs": catalog["trainer"]["programs"],
-        "exercises": trainer_catalog.exercises(),
+        "exercises": trainer_catalog.exercises() + trainer_catalog.manual_programs(),
     },
     "mooring": (ROOT / "examples/mooring/listing.txt").read_text()
     + "ЛИСТ\nСЧЕТ\n"

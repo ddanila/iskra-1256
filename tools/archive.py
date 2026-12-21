@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unicodedata
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
@@ -70,7 +71,19 @@ def search(term):
                     print(entry["path"], ref, *details)
 
 
+FORTRAN_SITE = "https://retro-computer.ru/Lists/PrintedMediaList/"
+FORTRAN_SCAN = FORTRAN_SITE + "Attachments/60/" + quote(
+    "Краткий конспект по ФОРТРАНУ для программирования на ЭВМ Искра-1256. Учебное пособие. 1986.pdf"
+)
+FORTRAN_SHA = "4e2c1c181107002f92366a6da4676b10ac82c35a1d9bbb6f4f6396960a8e759a"
+
+
+def fortran_manual():
+    download("fortran-1986", FORTRAN_SCAN, FORTRAN_SHA, strict=True)
+
+
 def manual():
+    fortran_manual()
     download("processor", MANUAL,
              "b235d43c77d826dd44aba70c881864b80cf90472ff1a73f55a61c3b6a59a1da4")
     download("keyboard",
@@ -78,21 +91,25 @@ def manual():
              "60d0b9984ebbfac055ac7f77ddae4066360c36879d4ed728988be97f802ef2c7")
 
 
-def download(name, url, expected):
+def download(name, url, expected, *, strict=False):
     dest = OUT / (name + ".pdf")
     if not dest.exists():
         temp = dest.with_suffix(".part")
         subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", temp, url], check=True)
         if not temp.read_bytes().startswith(b"%PDF-"):
             raise SystemExit("Expected a PDF from the museum")
+        if strict and hashlib.sha256(temp.read_bytes()).hexdigest() != expected:
+            raise SystemExit(f"Changed edition: review {temp}")
         temp.replace(dest)
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+    if strict and digest != expected:
+        raise SystemExit(f"Unexpected digest for {dest}: {digest}")
     print(dest, digest, "reference edition" if digest == expected else "check changed edition")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = {"inventory": inventory, "schematic-index": index, "manual": manual}
+    commands = {"inventory": inventory, "schematic-index": index, "manual": manual, "fortran": fortran_manual}
     sub = parser.add_subparsers(dest="command", required=True)
     for name in commands:
         sub.add_parser(name)

@@ -1,0 +1,11 @@
+PROGRAM
+COMMENT ВЫЧИСЛЕНИЕ СУММЫ
+READ(5)N1,N2
+S=0.
+DO2K=N1,N2
+S=S+(K*K+3.)/(K+LN(K+1.9))
+2CONTINUE
+WRITE(7,3)S
+3FORMAT('ЗНАЧЕНИЕ СУММЫ S=',F10.4)
+STOP
+END

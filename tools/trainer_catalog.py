@@ -76,3 +76,28 @@ def exercises():
         entry("algol-primes", "Sieve of Eratosthenes", "15 primes through 50.", language=algol),
         entry("fortran-primes", "Sieve of Eratosthenes", "15 primes through 50."),
     ]
+
+
+def manual_programs():
+    """Additional exercises from the Dushanbe manual, outside the ISA baseline."""
+    rows = [
+        ("table", 35, "Tabulate a function", "First X, step, row count.",
+         "The last row is 3.00 and 11.8564."),
+        ("sum", 36, "Sum a logarithmic series", "First and last integer indices.",
+         "Terms 1 through 3 give 6.6349."),
+        ("max", 37, "Find the first maximum", "Four array elements.",
+         "The first 7 occurs at index 2."),
+        ("root", 39, "Bisect a root", "Interval endpoints, tolerance, iteration limit.",
+         "For x² − 2 look for 1.41456 and status 11."),
+        ("simp", 42, "Simpson integration", "Endpoints, tolerance, initial even count ≥ 4, limit.",
+         "Integrating x² gives 0.333333 at 8 subdivisions and status 1."),
+    ]
+    return [
+        entry("f86-" + name, title, result, inputGuide=guide,
+              source=f"Ильясов & Самандаров · 1986 · p. {page}",
+              url="https://retro-computer.ru/Lists/PrintedMediaList/DispForm.aspx?ID=60",
+              corrections="Sample inputs supplied." if page < 37 else
+                          "Added a driver and sample data." +
+                          (" Added FUNCTION F." if page > 37 else ""))
+        for name, page, title, guide, result in rows
+    ]

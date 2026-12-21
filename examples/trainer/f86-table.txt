@@ -1,0 +1,15 @@
+PROGRAM
+COMMENT ТАБЛИЦА ЗНАЧЕНИЙ ФУНКЦИИ
+READ(5)X0,H,N
+WRITE(7,2)
+2FORMAT(16X,'ТАБЛИЦА'//4X,'X',10X,'Y'/20('-'))
+DO3K=1,N
+X=X0+(K-1)*H
+Y=X*X+2.6*LN(X)
+WRITE(7,4)X,Y
+4FORMAT(F7.2,3X,F10.4)
+3CONTINUE
+WRITE(7,5)
+5FORMAT(20('-'))
+STOP
+END
