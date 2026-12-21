@@ -198,6 +198,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 186 | BASIC application | [Швецов, p. 78](engineering.md#фундамент-and-fund) | Фундамент is listed on two machines | Dialect and executable | Locate ЛПИ media or a keyboard transcript |
 | 187 | Намыв | [П 31-86 appendix 3](engineering.md#намыв) | Two approximations and a 4 KB tape workflow | Dispersion rules, d50 convention and control deck | Compare original ВНИИГ tape and printout |
 | 188 | ДРОН-УМ1 | [Figure 2.13](engineering.md#дрон-ум1) | КУ-1 connects to the Искра system | Protocol and software revision | Obtain the interface schematic and an instrument recording |
+| 189 | Does cold 64 KiB hardware give error 20 on `1+2*3=>А01`? | [Photograph and П7 guard](ram64.md) | Cold limit $0000 or an initialized high page | Matching the original power-on state | Compare fresh power with an empty СЧЕТ run and record the ROM revision |
 
 ## One capture that would settle several rows
 

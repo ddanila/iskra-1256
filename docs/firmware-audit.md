@@ -5,6 +5,8 @@ Select a byte to inspect the assembled line, its provenance and the first
 session that witnessed each role. Replay a discovery in a separate emulator.
 The older machine-code lab and trainer panel retain their original corpora.
 
+See the [64 KiB workspace investigation](ram64.md) for a replay of the museum photograph and the retained expression guard.
+
 ## Observations
 
 Run `make firmware-audit-report RESTORED=1` for the per-image maps and

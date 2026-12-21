@@ -1055,6 +1055,10 @@ decimal-timing-firmware: $(TIMED_TOOLS) decimal-corpus
 	$(PYTHON) -m tools.decimal_rtl --timed $(RTL_ARGS)
 decimal-timing-verify: decimal-timing decimal-timing-formal decimal-timing-diff decimal-timing-firmware
 
+.PHONY: ram64-investigate
+ram64-investigate: functional circuit-library-tools
+	$(PYTHON) -m tools.ram64
+
 .PHONY: expansion-rtl expansion-integrated-diff expansion-programs expansion-verify
 expansion-rtl: expansion-boundaries $(EXPANSION_TOOLS)
 	$(PYTHON) -m tools.expansion_rtl --probe
