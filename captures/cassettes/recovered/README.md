@@ -127,3 +127,10 @@ Verified and reconstructed paths are relative to this directory.
   `iskra1256_side2/` binaries. The damaged passage in `dop` uses the
   highest scoring timing path shared by both channels. The catalogue
   records the alternatives. The last file, `nomer9`, ends early.
+
+### Revisiting Side 2
+
+Run `make basic-identify` after analysis. The recording comparison in
+[the literature guide](../../../docs/literature.md#side-2) supersedes the
+initial unidentified-trailer observation. It uses the raw periods, including
+the repaired region, without changing the retained audio or TAP archive.

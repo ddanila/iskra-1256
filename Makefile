@@ -1280,3 +1280,7 @@ isa-audit-all: isa-audit-report decimal-invalid-exhaustive isa-diff isa-peers qu
 .PHONY: literature-fetch literature-verify
 literature-fetch literature-verify:
 	$(PYTHON) -m tools.archive $@
+
+.PHONY: basic-identify
+basic-identify:
+	$(PYTHON) -m tools.basic_identify
