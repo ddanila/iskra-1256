@@ -113,6 +113,64 @@ def synthetic(peaks):
     return values
 
 
+def acquisition(reflections, intervals, standard, repeats=()):
+    """Synthetic §3.3–5 console. Angles include the final whole degree."""
+    if not 1 <= len(reflections) <= 25 or standard not in range(len(reflections)):
+        raise ValueError("invalid array or standard")
+    if any(a[0] <= b[0] for a, b in zip(reflections, reflections[1:])):
+        raise ValueError("d must decrease")
+    selected = {}
+    readings = []
+    log = []
+    for repeat, steps in ((False, intervals), (True, repeats)):
+        for start, end, counts in steps:
+            if not (
+                isinstance(start, int)
+                and isinstance(end, int)
+                and 5 <= start <= end <= 79
+                and end - start >= 2
+            ):
+                raise ValueError("invalid interval")
+            if counts is None:
+                log.append([start, end, "skip"])
+                continue
+            if len(counts) != 20 * (end - start + 1):
+                raise ValueError("incomplete synthetic scan")
+            anchors = background(counts, start)
+            for i, (_, k, mode, n, angle) in enumerate(reflections):
+                if not start <= angle < end + 1:
+                    continue
+                pos = int((angle - start) / STEP)
+                # Synthetic fixture supplies the calibrated position instead of a motor.
+                if not 4 <= pos < len(counts) - 4:
+                    raise ValueError("unbracketed window")
+                lower = max(pt for pt in anchors if pt[0] <= angle)
+                upper = min(pt for pt in anchors if pt[0] >= angle)
+                blank = lower[1] if lower == upper else interpolate(lower, upper, angle)
+                window = counts[pos - 4 : pos + 5]
+                if mode != 2 and not any(
+                    p["index"] == pos and p["wide"] and p["exceeds"]
+                    for p in scan(counts)
+                ):
+                    continue
+                total = intensity(window, mode, n)
+                net = total - blank * ({0: 8, 1: n, 2: 9}[mode])
+                selected[i] = net
+                if i == standard:
+                    readings.append(net)
+            log.append([start, end, "repeat" if repeat else "scan"])
+    if not readings:
+        raise ValueError("missing standard")
+    mean = sum(readings) / len(readings)
+    if not mean:
+        raise ZeroDivisionError("no net standard")
+    return log, {
+        i: reflections[i][1] * value / mean
+        for i, value in selected.items()
+        if i != standard
+    }
+
+
 def stage(name, title, inputs, formula, expected, note, printer=False):
     lines = [f"#Н=>А{i:02}" for i in range(len(inputs))]
     if printer:
@@ -159,6 +217,8 @@ def verify(compare=False):
             value,
             "Printed p. 10. Assuming net intensities, K × J / Jstd. Row 3 prints 6.0%.",
         )
+        item["url"] = item["url"].split("#")[0] + "#page=12"
+        item["expected"] = f"{value:.5f}"
         item["corrections"] = item["corrections"].replace(
             "synthetic spectrum", "net intensity hypothesis"
         )
@@ -210,6 +270,31 @@ def verify(compare=False):
             ),
             score,
         )
+    # Two synthetic reflections selected from table 3. Angles are supplied separately.
+    reflections = [
+        (D("4.26"), D("28.72"), 1, 4, D("6.50")),
+        (D("2.55"), 1, 1, 4, D("12.50")),
+    ]
+    log, values = acquisition(
+        reflections,
+        [(5, 7, synthetic([(30, 12)])), (8, 10, None), (11, 13, synthetic([(30, 20)]))],
+        1,
+        [(11, 13, synthetic([(30, 24)]))],
+    )
+    # Each top four has weights 4,3,3,2 above a blank of 100.
+    check(
+        stage(
+            "rescan",
+            "Repeated standard",
+            [28.72, 144, 240, 288],
+            "А00*А01/((А02+А03)/2)",
+            values[0],
+            "Repeat the standard. K, net quartz, standard 1, standard 2.",
+        ),
+        values[0],
+        exhibit=True,
+    )
+    runs.records[-1]["scan"] = log
     flat = synthetic([])
     isolated = synthetic([(30, 12)])
     overlap = synthetic([(28, 12), (33, 10)])
