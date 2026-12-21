@@ -1,7 +1,9 @@
 """Reconstruction of ВИМС 249-Ф appendix §§2–3. Synthetic counts only."""
 
 import csv
+import itertools
 from decimal import Decimal as D
+
 from .literature_run import Runs, contacts, example
 
 STEP = D("0.05")
@@ -46,7 +48,7 @@ def scan(samples, width=6, height=3):
         if not samples[i - 1] < samples[i] > samples[i + 1]:
             continue
 
-        def flank(direction):
+        def flank(direction, i=i):
             j = i + direction
             crests = []
             while (
@@ -66,16 +68,16 @@ def scan(samples, width=6, height=3):
         rise = samples[i] - edge
         limit = height * edge.sqrt()
         wide = right - left > width
-        yield dict(
-            index=i,
-            left=left,
-            right=right,
-            crests=l + r,
-            wide=wide,
-            printed=wide and rise < limit,
-            exceeds=wide and rise > limit,
-            integral=sum(samples[left : right + 1]) - edge,
-        )
+        yield {
+            "index": i,
+            "left": left,
+            "right": right,
+            "crests": l + r,
+            "wide": wide,
+            "printed": wide and rise < limit,
+            "exceeds": wide and rise > limit,
+            "integral": sum(samples[left : right + 1]) - edge,
+        }
 
 
 def intensity(values, mode, n=None):
@@ -117,7 +119,7 @@ def acquisition(reflections, intervals, standard, repeats=()):
     """Synthetic §3.3–5 console. Angles include the final whole degree."""
     if not 1 <= len(reflections) <= 25 or standard not in range(len(reflections)):
         raise ValueError("invalid array or standard")
-    if any(a[0] <= b[0] for a, b in zip(reflections, reflections[1:])):
+    if any(a[0] <= b[0] for a, b in itertools.pairwise(reflections)):
         raise ValueError("d must decrease")
     selected = {}
     readings = []

@@ -1,12 +1,12 @@
 """Use the pinned viewer's catalog and decoder. Never edit its scans."""
 import argparse
 import hashlib
-import os
 import json
-from pathlib import Path
+import os
 import subprocess
 import sys
 import unicodedata
+from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]

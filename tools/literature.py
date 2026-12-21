@@ -3,8 +3,9 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
+
 from . import lpi, nord4, rostov
 from .literature_run import OUT, SOURCES
 
@@ -63,13 +64,13 @@ def report(compare, publish=False):
         digest = hashlib.sha256(module.read_bytes()).hexdigest()
         if any(m["revision"] != revision or m["wasm"] != digest for m in maps):
             raise ValueError("Run firmware-export from the committed research revision")
-        export = dict(
-            research=revision,
-            wasm=digest,
-            programs=examples,
-            files=files,
-            sources=SOURCES,
-        )
+        export = {
+            "research": revision,
+            "wasm": digest,
+            "programs": examples,
+            "files": files,
+            "sources": SOURCES,
+        }
         (module.parent / "literature.json").write_text(
             json.dumps(export, ensure_ascii=False, indent=2) + "\n"
         )

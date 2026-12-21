@@ -1,8 +1,8 @@
 """Offline controls for the historical source comparisons."""
 
 import binascii
-from decimal import Decimal
 import unittest
+from decimal import Decimal
 
 from tools.basic_identify import decode, listing, unpack
 
@@ -38,12 +38,12 @@ class Cassette(unittest.TestCase):
 class Spectrum(unittest.TestCase):
     def test_synthetic(self):
         from tools.nord4 import (
-            scan,
-            synthetic,
             background,
+            concentration,
             intensity,
             interpolate,
-            concentration,
+            scan,
+            synthetic,
         )
 
         flat = synthetic([])
@@ -70,3 +70,90 @@ class Spectrum(unittest.TestCase):
                 background(args)
         with self.assertRaises(ValueError):
             intensity([1], 1, 2)
+
+    def test_operator_sequence(self):
+        from tools.nord4 import acquisition, synthetic
+
+        D = Decimal
+        refs = [
+            (D("4.26"), D("28.72"), 1, 4, D("6.5")),
+            (D("2.55"), 1, 1, 4, D("12.5")),
+        ]
+        steps = [
+            (5, 7, synthetic([(30, 12)])),
+            (8, 10, None),
+            (11, 13, synthetic([(30, 20)])),
+        ]
+        log, result = acquisition(refs, steps, 1, [(11, 13, synthetic([(30, 24)]))])
+        self.assertEqual([x[-1] for x in log], ["scan", "skip", "scan", "repeat"])
+        self.assertEqual(result[0], D("28.72") * 144 / 264)
+        for array, schedule in [
+            (refs[::-1], steps),
+            (refs, steps[:1]),
+            (refs, [(5, 6, [10] * 40)]),
+            (refs, [(5, 7, [10] * 55)]),
+            (refs * 13, steps),
+        ]:
+            with self.assertRaises(ValueError):
+                acquisition(array, schedule, 1)
+
+    def test_link_conditions(self):
+        from tools.rostov import Link
+
+        link = Link()
+        self.assertEqual(link.transfer("ВВОД П", b"123", 3, delay=2), b"123")
+        self.assertEqual(
+            [v for _, _, v in link.events], ["busy", "busy", "ready", "313233"]
+        )
+        self.assertEqual(
+            [a for _, a, _ in link.events], ["0o164374"] * 3 + ["0o164376"]
+        )
+        with self.assertRaises(EOFError):
+            link.transfer("ВВОД М", b"x", 2)
+        with self.assertRaises(TimeoutError):
+            link.transfer("ВВОД М", b"xy", 2, connected=False)
+
+
+class Sources(unittest.TestCase):
+    def test_inventory(self):
+        from tools.literature_run import SOURCES
+
+        self.assertEqual(
+            set(SOURCES), {"sverdlov", "nord4", "rostov", "lpi86", "lpi87"}
+        )
+        for row in SOURCES.values():
+            self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue(row["url"].startswith("https://"))
+            self.assertTrue(1 <= row["pages"][0] <= row["pages"][1])
+            self.assertTrue(row["claims"])
+            for state, claim in row["claims"]:
+                self.assertIn(
+                    state,
+                    {
+                        "observed",
+                        "documented",
+                        "reconstructed",
+                        "contradicted",
+                        "unresolved",
+                    },
+                )
+                self.assertTrue(claim.strip())
+
+    def test_reject_changed_edition(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from tools import archive
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(archive, "OUT", Path(folder)),
+        ):
+            path = Path(folder) / "test.pdf"
+            path.write_bytes(b"%PDF-wrong")
+            original = hashlib.sha256(b"%PDF-original").hexdigest()
+            with self.assertRaises(SystemExit):
+                archive.download("test", "unused", original, strict=True)
+            self.assertEqual(path.read_bytes(), b"%PDF-wrong")

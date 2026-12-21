@@ -122,8 +122,8 @@ Verified and reconstructed paths are relative to this directory.
   After nine sync cycles the header begins with A5, an eight-byte name
   and a type byte. Bytes 10 and 11 give the length, low byte first.
   Skipping two bytes after each 256-byte block yields linked lines
-  consistent with tokenized BASIC starting at $081E. The machine and
-  trailer algorithm are unidentified. See `periods.json` and the
+  consistent with tokenized BASIC starting at $081E. The trailer verifies as a complemented CRC-16.
+  The recording machine remains unidentified. See `periods.json` and the
   `iskra1256_side2/` binaries. The damaged passage in `dop` uses the
   highest scoring timing path shared by both channels. The catalogue
   records the alternatives. The last file, `nomer9`, ends early.
@@ -131,6 +131,6 @@ Verified and reconstructed paths are relative to this directory.
 ### Revisiting Side 2
 
 Run `make basic-identify` after analysis. The recording comparison in
-[the literature guide](../../../docs/literature.md#side-2) supersedes the
-initial unidentified-trailer observation. It uses the raw periods, including
+[the literature guide](../../../docs/literature.md#side-2) checks the
+PC cassette hypothesis. It uses the raw periods, including
 the repaired region, without changing the retained audio or TAP archive.

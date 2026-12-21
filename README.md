@@ -2,6 +2,8 @@
 
 Hardware reconstruction for Danila’s Archive of Computing.
 
+[Historical applications, classroom exercises and Side 2 BASIC](docs/literature.md)
+
 [Instruction set architecture](isa/README.md) · [English manual, offline HTML and reference card](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0) · [Lean 4 model](isa/lean/Iskra/Step.lean)
 
 [Русское издание](isa/ru/README.md) · [Справочник в PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)

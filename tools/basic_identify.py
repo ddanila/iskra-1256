@@ -10,7 +10,33 @@ SIDE = "iskra1256_side2"
 # Common Microsoft BASIC tokens. Preserve dialect-specific extensions.
 TOKENS = dict(
     enumerate(
-        "END FOR NEXT DATA INPUT DIM READ LET GOTO RUN IF RESTORE GOSUB RETURN REM STOP PRINT CLEAR LIST NEW ON WAIT DEF POKE CONT".split(),
+        [
+            "END",
+            "FOR",
+            "NEXT",
+            "DATA",
+            "INPUT",
+            "DIM",
+            "READ",
+            "LET",
+            "GOTO",
+            "RUN",
+            "IF",
+            "RESTORE",
+            "GOSUB",
+            "RETURN",
+            "REM",
+            "STOP",
+            "PRINT",
+            "CLEAR",
+            "LIST",
+            "NEW",
+            "ON",
+            "WAIT",
+            "DEF",
+            "POKE",
+            "CONT",
+        ],
         0x81,
     )
 )
@@ -124,22 +150,27 @@ def decode(header, record):
             raise ValueError(f"{name} unordered lines")
         raw = body[pos + 4 : end - 1]
         lines.append(
-            dict(offset=pos, number=number, raw=raw.hex(), text="".join(listing(raw)))
+            {
+                "offset": pos,
+                "number": number,
+                "raw": raw.hex(),
+                "text": "".join(listing(raw)),
+            }
         )
         pos = end
     if not partial and (size - pos != 3 or body[pos : pos + 2] != bytes(2)):
         raise ValueError("missing terminal link")
-    return dict(
-        name=name,
-        address=f"{segment:04X}:{base:04X}",
-        size=size,
-        recovered=len(body),
-        crcBlocks=blocks + 1,
-        partial=partial,
-        lines=lines,
-        remainder=body[pos:].hex(),
-        sha256=hashlib.sha256(body).hexdigest(),
-    )
+    return {
+        "name": name,
+        "address": f"{segment:04X}:{base:04X}",
+        "size": size,
+        "recovered": len(body),
+        "crcBlocks": blocks + 1,
+        "partial": partial,
+        "lines": lines,
+        "remainder": body[pos:].hex(),
+        "sha256": hashlib.sha256(body).hexdigest(),
+    }
 
 
 def identify():

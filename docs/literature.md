@@ -1,0 +1,154 @@
+# Five contemporary accounts of the Искра-1256
+
+[Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
+or start with `make sources literature-test`. The examples use keyboard
+contacts, the existing ROM images and 4 KiB RAM. Reconstructed examples
+are modern implementations. The two Dushanbe programs have separate
+[printed sources and adaptations](fortran-1986.md).
+
+| Command | Result |
+|---|---|
+| `make literature-fetch literature-verify` | Download the [pinned editions](literature.json) with curl. Verify SHA-256 and page ranges with Poppler. Keep the magazine and extract spread 12 separately. |
+| `make nord4-test rostov-test` | Native scientific and peripheral checks without downloading PDFs |
+| `make literature-diff` | Compare native and edge-model runs, including trainer examples |
+| `make cassette-fetch cassette-analyze` | Optional [audio reconstruction](../captures/cassettes/recovered/) for Side 2 |
+| `make basic-identify` | Verify complete blocks, decode linked lines and retain byte offsets |
+| `make literature-report` | Combine comparisons and source claims in `build/literature/report.md` |
+| `make literature-export` | After [firmware-export](firmware-audit.md#publish-to-dac) on the same committed revision, generate `build/browser/literature.json` for DAC's `src/iskra-literature.json` |
+
+The per-study JSON reports in `build/literature/` retain observations.
+**Documented** describes a publication. **Observed** means a specified
+experiment produced the result. **Reconstructed** marks supplied software,
+data or interpretation. A **contradicted** reading fails a stated test.
+**Unresolved** identifies the missing evidence. Matching CPU implementations
+can share an incorrect assumption about a peripheral or run the same faulty ROM.
+
+## Side 2
+
+[Sverdlov, Микропроцессорные средства и системы, 1988 № 2, printed p. 21](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-02.pdf#page=12)
+distinguishes the native ROM interpreter, the ALGOL 60 and FORTRAN trainers
+on executions 8 and 9, and his Vologda team's cassette BASIC. The latter
+occupied about 14 KB and accepted the Д3-28 interpreter's input language.
+That footprint exceeds the 4 KiB base RAM. Keyword keys, syntax checks at
+line entry, cursor placement on an error, line recall and Russian runtime
+messages describe that software. The [007-30 keyboard variants](museum.md)
+do not establish its key assignments. The [trainer](trainer.md) runs both
+languages. Its keyboard execution number identifies a keyboard, not a system
+execution. The author's warning about FORTRAN translator defects names no
+failing program. Our formatting and array-rank differences remain independent
+observations.
+
+The material before 531.5 seconds has an alternative explanation.
+A [Поиск-1 recording report](https://phantom.sannata.org/viewtopic.php?start=44&t=10641)
+gives the same type 80 hex and 0060:081E address. Read the A5 header's
+length, segment and offset at bytes 10, 12 and 14 as little-endian words.
+Each complete 256-byte block carries the big-endian complement of CRC-16
+with polynomial 1021 hex and initial FFFF. The check includes padding,
+the headers and the repaired block of `dop`. The short tail of `nomer9`
+has no such check. Its incomplete line stays outside the listing.
+
+Subtract the offset from each next-line pointer. Require a zero before the
+next line, increasing line numbers and a null final link. Preserve the final
+extra byte. Compare [PC-BASIC token values](https://github.com/robhagemans/pcbasic/blob/master/pcbasic/basic/base/tokens.py)
+and [numeric operand widths](https://chebucto.ns.ca/~af380/GW-BASIC-tokens.html).
+The resulting WIDTH, SCREEN, COLOR, CLS and KEY OFF sequence reads coherently.
+The Cyrillic range B0–EF is rendered using the ISO-8859-5 mapping as a
+reading aid. The raw bytes, unknown operands and offsets remain in `basic.json`.
+
+The [Д3-28 archive, p. 44](https://d3-28.ru/wp-content/uploads/2018/11/imitator_D3-28_rukovodstvo_11-11-2018.pdf#page=44)
+distinguishes several BASIC versions, including a loader with 256-byte blocks.
+Block length alone cannot establish compatibility. Sverdlov describes source
+syntax, leaving the cassette representation unspecified. The evidence supports
+PC cassette BASIC compatibility. No identified Iskra BASIC interpreter or
+recording machine follows from it. Keep these files read-only.
+
+## НОРД-4
+
+[ВИМС 249-Ф, printed pp. 8–10 and appendix pp. 15–21](https://files.stroyinf.ru/Data2/1/4293753/4293753384.pdf#page=10)
+describes the ДРОН-УМ1, 4 KB Iskra and Robotron 1154. The appendix offers
+listings separately. The experiment reconstructs Д4 in stages. Д1–Д3,
+the physical instrument and motor control are outside this model.
+
+* **Acquisition.** The fixture supplies the calibrated position. The
+  historical array contains d, coefficient K, mode, point count and start
+  angle for mode 2. Enter array zero for keyboard setup or select tape
+  arrays 1–255. Enter the internal standard, up to 25 reflections in
+  descending d, and a zero terminator. The model uses inclusive degree
+  intervals, a minimum of three degrees, 5° through 79.95° and a 0.05°
+  step. The example scans 5–7, skips 8–10 and repeats the standard in
+  11–13. §3.5 describes П2, manual or automatic positioning, and П1 to
+  finish. Repeated standard readings are averaged. СЧЕТ 80 in §3.6
+  requires the missing original program.
+* **Background.** The Decimal reference chooses the earliest minimum
+  five-sample window wholly inside each degree. It applies the signed
+  slope test (3) with F = 0.75 and retains the smallest rejected slope
+  at the end if necessary. The first point seeds the fit. Linear
+  interpolation uses the left angle as origin in §2.6. Ties and edge
+  handling are reconstruction choices.
+* **Peaks.** Compare both neighbours at a maximum, follow both slopes,
+  retain crests, and require width greater than six. Equation (8)
+  prints a less-than sign where the prose discusses exceeding a threshold.
+  Report both decisions with S = 3. The synthetic acquisition uses the
+  exceeding interpretation. Positions stay on the sample grid pending
+  resolution of the multiplier in (10). Mode 0 subtracts half the two
+  endpoint counts from the sum per (9). Mode 1 sums the n strongest
+  points. Mode 2 includes every sample even without a peak. The test
+  window has nine points. The host chooses windows and samples. П7
+  performs the arithmetic stages, including the repeated-standard ratio.
+* **Concentration.** Compute K × (J − Φn) / (Jstd − Φstd nstd).
+  A zero denominator gives П7 error 25. For the [table 4 transcription](../examples/nord4/table4.csv)
+  also test the hypothesis that J already has the background removed.
+  Quartz gives 28.72 × 415 / 1982 ≈ 6.01352, printed as 6.0.
+  The blanket hypothesis is contradicted by row 6, where 40 × 2927 / 1982
+  gives about 59.07 against 21.2. Preserve each printed number, including
+  disagreements. The report uses half a printed tenth for the paper and
+  one final displayed unit for the ROM's eight-place output, counting
+  the zero before the decimal point. The paired mineral means are checked
+  before rounding.
+* **Media.** On this П7 image the literal §3.4 command
+  `ВЫВОД("ИК",СА00,2)` returns error 1. Adding А after ВЫВОД lets
+  two synthetic fields survive a cold reload with ВВОДА. This verifies
+  the fields, leaving the original packing open. Device 12 receives a
+  concentration. Printer glyph shapes remain a [separate question](open-questions.md).
+
+## Rostov
+
+[Оптика атмосферы, 1988 № 3, pp. 125–126](https://ao.iao.ru/ru/content/text?issue=03&num=20&vol=1)
+places the disk on Электроника-60. Octal 164374 and 164376 are local
+bus status and data registers on the controller. They are outside the
+Iskra CPU address map. КМН-87 has separate hardware.
+
+| П7 probe | Observed location | Boundary |
+|---|---|---|
+| F07 / F08 | 1F26 / 1F35 | Send / receive. Device 32 disconnected gives error 43. |
+| ВВОД П / ВЫВОД П | 3F00 / 3F7E | Error 43 without media. Save and cold-load a real program through the cassette model. |
+| ВВОД М | 3757 | Error 43 disconnected. With the synthetic ADC selected, read channel zero and recover the second sample, 2. |
+| ВЫВОД М | 20E8 | Both models stop before executing the missing byte. |
+
+The auxiliary link moves a complete cassette image and a synthetic array
+between host endpoints. It logs the two addresses with logical busy,
+absent and ready states. A bounded poll and a short payload exercise failure
+handling. These events are a test convention. The paper omits the controller
+wiring, status encodings, timing and file framing. The DAC demonstration
+uses the existing 015-11 surrogate. It cannot establish the historical protocol.
+
+## Leningrad classroom
+
+[И. Старостин, 17 September 1986, p. 3](https://elib.spbstu.ru/dl/2/ed-1713_130012_0000704181pn_23.pdf/download#page=3)
+describes sixteen machines, FORTRAN IV and six labs done alone or in pairs.
+The article gives topics without a numbered syllabus. We chose expression
+evaluation, a branch, a summation loop, a free-fall calculation, a table of
+squares and a text triangle. The trainer checks the output through STOP.
+For printer routing see the Dushanbe channel 6 checks.
+
+[В. Пальмов and Л. Петухов, 18 February 1987, p. 2](https://elib.spbstu.ru/dl/2/ed-1733_130012_0000704180pn_05.pdf/download#page=2)
+report published programming instructions and prepared computational
+mathematics instructions. Their statement about error detection while typing
+does not specify when validation runs. Bisection and Simpson integration
+come from Dushanbe. The LPI originals remain unidentified.
+
+Bibliographic leads include the departmental teaching indexes for
+[1985–86](https://elib.spbstu.ru/dl/2/ed-3811_100012_0000891865bx.pdf/info),
+[1987, entry 223, С. И. Репин](https://elib.spbstu.ru/dl/2/ed-3810_100012_0000891834bx.pdf/info)
+and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
+An index mention alone does not identify a lab sheet.

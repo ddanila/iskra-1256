@@ -1,10 +1,10 @@
 """New classroom examples constrained by Starostin's topic list."""
 
 from . import circuit_library as circuit
-from .literature_run import Runs, SOURCES
+from .literature_run import SOURCES, Runs
 from .trainer import prepare
-from .trainer_catalog import entry, manual_programs
 from .trainer_cases import Case
+from .trainer_catalog import entry, manual_programs
 from .trainer_coverage import session
 
 LESSONS = [
@@ -49,5 +49,7 @@ def verify(compare=False):
             raise ValueError((name, text))
         if compare and not circuit.replay(item, True, count)["matched"]:
             raise ValueError(name)
-        runs.records.append(dict(id=name, screen=text, circuit=compare, retired=count))
+        runs.records.append(
+            {"id": name, "screen": text, "circuit": compare, "retired": count}
+        )
     runs.save("lpi")

@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+
 from .circuit import image
 from .console import display, encode
 
@@ -15,17 +16,17 @@ SOURCES = json.loads(Path("docs/literature.json").read_text())
 def example(key, source, title, lines, inputs, expected, note):
     lines = lines + ["СЧЕТ"]
     head = contacts(lines)
-    data = dict(
-        id="history-" + key,
-        title=title,
-        lines=lines,
-        expected=expected,
-        ramKiB=4,
-        corrections=note,
-        source=SOURCES[source]["title"],
-        url=SOURCES[source]["url"] + "#page=" + str(SOURCES[source]["pages"][0]),
-        contacts=head + contacts(inputs),
-    )
+    data = {
+        "id": "history-" + key,
+        "title": title,
+        "lines": lines,
+        "expected": expected,
+        "ramKiB": 4,
+        "corrections": note,
+        "source": SOURCES[source]["title"],
+        "url": SOURCES[source]["url"] + "#page=" + str(SOURCES[source]["pages"][0]),
+        "contacts": head + contacts(inputs),
+    }
     if inputs:
         data.update(inputs=inputs, start=len(head))
     return data
@@ -94,13 +95,13 @@ class Runs:
         screen, paper = stream("D"), stream("P")
         medium = bytes.fromhex(rows[-1].split(" ", 7)[-1]) if tape is not None else None
         self.records.append(
-            dict(
-                id=name,
-                contacts=keys,
-                screen=screen,
-                paper=paper,
-                stops=stops,
-                sites=[
+            {
+                "id": name,
+                "contacts": keys,
+                "screen": screen,
+                "paper": paper,
+                "stops": stops,
+                "sites": [
                     f"{int(x.split()[1]):04X}"
                     for x in rows
                     if x.startswith("C ")
@@ -118,17 +119,17 @@ class Runs:
                         0x2285,
                     )
                 ],
-                circuit=self.compare,
-                digest=hashlib.sha256(ref).hexdigest(),
-                final=stops or waits[-1:],
-            )
+                "circuit": self.compare,
+                "digest": hashlib.sha256(ref).hexdigest(),
+                "final": stops or waits[-1:],
+            }
         )
         return screen, paper, medium
 
     def save(self, name):
         (OUT / (name + ".json")).write_text(
             json.dumps(
-                dict(runs=self.records, programs=self.examples),
+                {"runs": self.records, "programs": self.examples},
                 ensure_ascii=False,
                 indent=2,
             )
