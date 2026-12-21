@@ -1289,3 +1289,5 @@ basic-identify:
 nord4-test rostov-test literature-test literature-diff: functional circuit-library-tools
 nord4-test:
 	$(PYTHON) -c 'from tools.nord4 import verify; verify()'
+rostov-test:
+	$(PYTHON) -c 'from tools.rostov import verify; verify()'

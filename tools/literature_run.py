@@ -60,7 +60,10 @@ class Runs:
                 ],
                 input=data,
                 timeout=180,
-                env={k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")},
+                env=dict(
+                    {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")},
+                    ISKRA_SITES="1",
+                ),
             )
 
         ref = execute("reference")
@@ -97,6 +100,24 @@ class Runs:
                 screen=screen,
                 paper=paper,
                 stops=stops,
+                sites=[
+                    f"{int(x.split()[1]):04X}"
+                    for x in rows
+                    if x.startswith("C ")
+                    and int(x.split()[1])
+                    in (
+                        0x1F26,
+                        0x1F35,
+                        0x3F00,
+                        0x3F7E,
+                        0x3757,
+                        0x37E0,
+                        0x37BA,
+                        0x2307,
+                        0x3677,
+                        0x2285,
+                    )
+                ],
                 circuit=self.compare,
                 digest=hashlib.sha256(ref).hexdigest(),
                 final=stops or waits[-1:],
