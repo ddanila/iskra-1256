@@ -1,4 +1,4 @@
-# Twelve contemporary accounts of the Искра-1256
+# Contemporary accounts of the Искра-1256
 
 See the [seven applied studies](applied.md) and [local reading copies](literature-extra.md). The first five accounts follow below.
 

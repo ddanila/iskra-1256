@@ -194,7 +194,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 182 | Configuration | [Tables 21–22](applied.md#equipment) | Plotter cable references differ | Revision and substitutions | Compare a dated packing list and harness marking |
 | 183 | Instrument protocols | [Two installations](applied.md#instruments) | The ROM handles a virtual interface | Commands and timing | Locate the controller tapes or a bus recording |
 | 184 | Sieve fitting | [Table 2](applied.md#particles) | Sawdust coefficients disagree | Raw replicates or fit convention | Locate original data or a plot |
-| 185 | Survey programs | [ВНИМИ](applied.md#survey) | Only named references found | Original formats and conventions | Obtain Искра-1Ш or Искра-2Ш |
+| 185 | Survey programs | [ВНИМИ](applied.md#survey) | Reference 12 connects to the 1986 listings. Motion signs differ | Original formats and conventions | Find original media and field records |
 
 ## One capture that would settle several rows
 

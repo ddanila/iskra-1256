@@ -130,3 +130,40 @@ toward a fixed first marker and tensile-positive strain. For curvature
 we follow the stated half-sum of adjacent lengths. The displayed
 half-difference would fail on equal spacing. Synthetic tests include
 unequal spacing, rigid stability and uniform uplift gradient.
+
+### Comparing with the 1986 printer listings
+
+Reference 12 on PDF 113 is the 1986 ВНИМИ methodological guide.
+Its [appendix 7 reconstructions](compatibility.md#mine-surveying-1986)
+give us a stronger check than the program names alone. Reference 15
+is a 1985 description of a graphics program. The original software
+media and raw field observations are still missing.
+
+Run `make compatibility CASE=survey1` and `make compatibility CASE=survey2`.
+Both match the settlements and horizontal motions of all five markers
+in table 22. For a direct comparison, enter the first three markers
+(129, 112 and 130) in [the short example](https://ddanila.github.io/dac/iskra-1256.html?program=history-survey).
+Use one number per line in this order.
+
+```
+269.394
+268.401
+268.308
+268.627
+267.455
+267.244
+19.135
+26.308
+19.054
+26.147
+```
+
+With those rounded printer lengths, both models reproduce settlements
+0.767, 0.946 and 1.064 m. Equation 9 gives **+0.242 m** for marker 130.
+[The printer listing](../software/survey1.txt#L112-L128) subtracts the
+initial accumulated distance from the later distance, giving **−0.242 m**.
+It also divides by later interval lengths for the slope and strain.
+Here the first slope is 0.179 / 19.135, about 9.35 mm/m. The printer
+uses 0.179 / 19.054 and shows 9.39 mm/m. Both calculations use the
+half-sum for curvature. Keep these conventions separate when comparing
+the results.
