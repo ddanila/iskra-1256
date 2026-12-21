@@ -195,6 +195,9 @@ addresses come from `make boot-progress` at the revisions named in the
 | 183 | Instrument protocols | [Two installations](applied.md#instruments) | The ROM handles a virtual interface | Commands and timing | Locate the controller tapes or a bus recording |
 | 184 | Sieve fitting | [Table 2](applied.md#particles) | Sawdust coefficients disagree | Raw replicates or fit convention | Locate original data or a plot |
 | 185 | Survey programs | [ВНИМИ](applied.md#survey) | Reference 12 connects to the 1986 listings. Motion signs differ | Original formats and conventions | Find original media and field records |
+| 186 | BASIC application | [Швецов, p. 78](engineering.md#фундамент-and-fund) | Фундамент is listed on two machines | Dialect and executable | Locate ЛПИ media or a keyboard transcript |
+| 187 | Намыв | [П 31-86 appendix 3](engineering.md#намыв) | Two approximations and a 4 KB tape workflow | Dispersion rules, d50 convention and control deck | Compare original ВНИИГ tape and printout |
+| 188 | ДРОН-УМ1 | [Figure 2.13](engineering.md#дрон-ум1) | КУ-1 connects to the Искра system | Protocol and software revision | Obtain the interface schematic and an instrument recording |
 
 ## One capture that would settle several rows
 

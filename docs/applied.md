@@ -1,4 +1,6 @@
-# Seven applied studies
+# Applied studies
+
+See also [Фундамент, Намыв and the ДРОН-УМ1](engineering.md).
 
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or see the [source index with hashes and page locators](applied.json).

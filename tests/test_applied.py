@@ -59,9 +59,42 @@ class Applications(unittest.TestCase):
         self.assertEqual(s.readings, [4])
 
     def test_catalog(self):
-        self.assertEqual(len(APPLIED), 7)
+        self.assertEqual(len(APPLIED), 10)
         for source in APPLIED.values():
             self.assertEqual(len(bytes.fromhex(source["sha256"])), 32)
             self.assertLessEqual(link(source).count("#"), 1)
         self.assertEqual(len(CONFIG["rubles"]), 7)
         self.assertTrue(all(len(r) == len(CONFIG["columns"]) for r in CONFIG["rows"]))
+
+
+class Engineering(unittest.TestCase):
+    def test_histograms(self):
+        from tools.engineering import d50, passes
+
+        self.assertEqual(d50([4, 2, 1], [50, 50]), 2)
+        self.assertEqual(d50(list(range(15, -1, -1)), [5] * 14 + [30]), 5)
+        self.assertEqual(
+            passes([4, 2, 1], [50, 50], [25, 75], [100, 0]), [2, 1 + 2 / 3, 3]
+        )
+        for edges, shares in [
+            ([1, 0], [100]),
+            (list(range(16, -1, -1)), [5] * 15 + [25]),
+            ([4, 4, 1], [50, 50]),
+            ([4, 2, 1], [50, 40]),
+            ([4, 2, 1], [101, -1]),
+            ([4, 2], [50, 50]),
+        ]:
+            with self.assertRaises(ValueError):
+                d50(edges, shares)
+        with self.assertRaises(ValueError):
+            passes([4, 2, 1], [2, 98], [10, 90], [20, 80])
+
+    def test_equipment_and_fund(self):
+        from tools.engineering import DATA
+
+        self.assertEqual(set(map(int, DATA["dron"])), set(range(1, 14)))
+        self.assertIn("1256", DATA["dron"]["12"])
+        self.assertEqual([round(x[2] * 10) for x in DATA["fund"]], list(range(14, 23)))
+        self.assertEqual(
+            min(DATA["fund"], key=lambda x: x[4]), [1.32, 1.32, 1.8, 259, 82]
+        )

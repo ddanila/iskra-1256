@@ -1,6 +1,6 @@
 # Contemporary accounts of the Искра-1256
 
-See the [seven applied studies](applied.md) and [local reading copies](literature-extra.md). The first five accounts follow below.
+See the [engineering studies](engineering.md), [applied studies](applied.md) and [local reading copies](literature-extra.md). The first five accounts follow below.
 
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or start with `make sources literature-test`. The examples use keyboard

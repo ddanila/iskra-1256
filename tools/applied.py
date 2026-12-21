@@ -9,11 +9,19 @@ import statistics
 import sys
 from pathlib import Path
 
-from . import instruments, metallurgy
+from . import engineering, instruments, metallurgy
 from .literature_run import APPLIED, OUT, Runs, contacts, link
 
 CONFIG = json.loads(Path("docs/configurations.json").read_text())
-GROUPS = ("metallurgy", "configurations", "tallinn", "industrial", "wood", "vnimi")
+GROUPS = (
+    "metallurgy",
+    "configurations",
+    "tallinn",
+    "industrial",
+    "wood",
+    "vnimi",
+    "engineering",
+)
 
 
 def archive():
@@ -23,10 +31,19 @@ def archive():
             raise ValueError(path)
         if path.suffix == ".html":
             imgs = re.findall('<img [^>]+src="([^"]+)"', path.read_text())
-            if len(imgs) != 115 or any(
+            if len(imgs) != source.get("images", 115) or any(
                 not (path.parent / i).read_bytes().startswith(b"\x89PNG") for i in imgs
             ):
                 raise ValueError("missing figures")
+            if "imageDigest" in source:
+                digest = hashlib.sha256(
+                    b"".join(
+                        hashlib.sha256((path.parent / i).read_bytes()).digest()
+                        for i in sorted(imgs)
+                    )
+                )
+                if digest.hexdigest() != source["imageDigest"]:
+                    raise ValueError("changed figures")
         print(path, "verified")
 
 
@@ -307,6 +324,8 @@ def verify(group, compare=False):
         measurement(runs, group)
     elif group == "wood":
         wood(runs)
+    elif group == "engineering":
+        engineering.verify(runs, program)
     elif group == "vnimi":
         survey(runs)
     else:
@@ -346,6 +365,7 @@ def exhibits():
     wood = json.loads((OUT / "wood.json").read_text())["runs"]
     return {
         "configurations": CONFIG,
+        "engineering": engineering.exhibits(),
         "traces": instruments.trials(),
         "fits": {
             r["id"]: {

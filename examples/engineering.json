@@ -1,0 +1,29 @@
+{
+  "fundColumns": ["length_m", "width_m", "depth_m", "pressure_kPa", "cost_rub"],
+  "fund": [
+    [1.38,1.38,1.40,231,88],
+    [1.37,1.37,1.50,238,86],
+    [1.35,1.35,1.60,245,85],
+    [1.34,1.34,1.70,252,83],
+    [1.32,1.32,1.80,259,82],
+    [1.31,1.31,1.90,266,88],
+    [1.29,1.29,2.00,273,95],
+    [1.28,1.28,2.10,280,102],
+    [1.27,1.27,2.20,287,111]
+  ],
+  "namyv": {
+    "edges_mm": [4,2,1,0.5,0.25],
+    "quarry": [10,20,40,30],
+    "sections": [
+      {"distance_m":10,"first":[20,25,40,15],"second":[25,30,35,10]},
+      {"distance_m":50,"first":[5,15,35,45],"second":[4,11,30,55]}
+    ]
+  },
+  "dron": {
+    "1":"ПУР/50 supply", "2":"X-ray tube", "3":"Specimen stage",
+    "4":"Photon counter", "5":"ГУР-8 goniometer", "6":"КУ-1 controller",
+    "7":"Recording unit", "8":"Goniometer control", "9":"ЛКС-4 recorder",
+    "10":"ПЛ-80 punch", "11":"Искра system", "12":"Искра-1256 interpreter",
+    "13":"Digital printer"
+  }
+}

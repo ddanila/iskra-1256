@@ -142,5 +142,66 @@
       2,
       2
     ]
+  },
+  "shvetsov": {
+    "title": "Г. И. Швецов (ред.). Основания и фундаменты, 1991, pp. 78–83",
+    "label": "Фундамент",
+    "url": "https://dwg.ru/dnl/4798",
+    "file": "shvetsov.djvu",
+    "sha256": "ac2f109b772cd4bbfb8ed27a0446cfe7a3ff20af531f2bb81d4ea7e95e1614f5",
+    "claims": [
+      [
+        "documented",
+        "Table 3.8 lists Фундамент in BASIC for Д3-38 and Искра-1256. Table 3.9 reports FUND results."
+      ],
+      [
+        "unresolved",
+        "The BASIC dialect, interpreter and original listing remain unknown."
+      ]
+    ],
+    "pages": [
+      78,
+      83
+    ]
+  },
+  "namyv": {
+    "title": "П 31-86/ВНИИГ. Рекомендации по проектированию намывных плотин, 1987, §4 and appendix 3",
+    "label": "Намыв",
+    "url": "https://meganorm.ru/mega_doc/norm_update_01042026/klassifikaciya/0/p_31-86_vniig_rekomendatsii_po_proektirovaniyu_namyvnykh.html#Par2304",
+    "file": "namyv.html",
+    "sha256": "45fe3b46aac992c8b3e105fdb1134e4c980994518eae399375d03a4ee982d98d",
+    "claims": [
+      [
+        "documented",
+        "A native-language tape program used approximately 4 KB, keyboard input and two printed approximations."
+      ],
+      [
+        "unresolved",
+        "The original tape, interpolation rule and timed example are missing."
+      ]
+    ],
+    "images": 225,
+    "imageDigest": "37ab4f971b37b63c81c23e51a027044aa0cde78bc9fc0edeaa7ba26bbaf7d346"
+  },
+  "sulima": {
+    "title": "А. М. Сулима, В. А. Шулов, Ю. Д. Ягодкин. Поверхностный слой и эксплуатационные свойства деталей машин, 1988, fig. 2.13",
+    "label": "ДРОН-УМ1",
+    "url": "https://djvu.online/file/r3C591cF1j9kt",
+    "file": "sulima.djvu",
+    "sha256": "93479abb5c02a677647e24e2f5b6d7f2d0e2f336449c707514aafd41b1f2f1e2",
+    "claims": [
+      [
+        "documented",
+        "The diagram links КУ-1 to the Искра complex with an interpreting processor and digital printer."
+      ],
+      [
+        "unresolved",
+        "The drawing does not identify a software version, bus protocol or printer model."
+      ]
+    ],
+    "pages": [
+      65,
+      66
+    ]
   }
 }

@@ -1327,7 +1327,7 @@ rostov-bus-test:
 literature-deep-report: $(DEEP_CHECKS)
 	$(PYTHON) -m tools.literature_deep
 
-APPLIED_TESTS := metallurgy-test configurations-test tallinn-test industrial-test wood-test vnimi-test
+APPLIED_TESTS := metallurgy-test configurations-test tallinn-test industrial-test wood-test vnimi-test engineering-test
 .PHONY: $(APPLIED_TESTS) literature-extra-test literature-extra-diff literature-extra-report literature-extra-verify
 $(APPLIED_TESTS) literature-extra-test literature-extra-diff: functional circuit-library-tools
 $(APPLIED_TESTS):
