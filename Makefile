@@ -1347,7 +1347,7 @@ test: literature-extra-test
 literature-report: literature-extra-report
 
 PERMUTE = build/trainer-permute
-$(PERMUTE)/runner: cosim/trainer_permute.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+$(PERMUTE)/runner: cosim/trainer_permute.c cosim/trainer_arithmetic.h cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
 	mkdir -p $(PERMUTE)
 	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
 
@@ -1356,3 +1356,10 @@ trainer-permute-verify: circuit-library-tools
 trainer-permute trainer-permute-smoke trainer-permute-verify trainer-permute-bench trainer-permute-report: $(PERMUTE)/runner
 	$(PYTHON) -m tools.trainer_permute $@ --jobs $(CIRCUIT_JOBS)
 test: trainer-permute-smoke
+
+ARITH_TARGETS = trainer-arithmetic trainer-arithmetic-smoke trainer-arithmetic-verify trainer-arithmetic-bench trainer-arithmetic-report
+.PHONY: $(ARITH_TARGETS)
+trainer-arithmetic-verify: circuit-library-tools terminal
+$(ARITH_TARGETS): $(PERMUTE)/runner
+	$(PYTHON) -m tools.trainer_arithmetic $@ --jobs $(CIRCUIT_JOBS)
+test: trainer-arithmetic-smoke

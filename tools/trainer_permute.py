@@ -47,8 +47,8 @@ def vectors(smoke):
     return rows
 
 
-def native(seed, data, *, fault=0, trace=False, limit=LIMIT, bench=False):
-    p = subprocess.run([RUNNER, str(fault), str(int(trace)), str(limit), str(int(bench))],
+def native(seed, data, *, fault=0, trace=False, limit=LIMIT, bench=False, config=(), out=OUT):
+    p = subprocess.run([RUNNER, str(fault), str(int(trace)), str(limit), str(int(bench)), *map(str, config)],
                        input=seed + data, capture_output=True, timeout=60)
     check(p.returncode == 0 and len(p.stdout) * 20 == len(data) * WIDTH, p.stderr[-500:])
     stats = dict(hits={}, branches={})
@@ -64,7 +64,11 @@ def native(seed, data, *, fault=0, trace=False, limit=LIMIT, bench=False):
         elif key in ("restore", "elapsed"):
             stats[key] = float(args[0])
     if trace:
-        (OUT / "trace.txt").write_bytes(p.stderr)
+        stats["vectors"] = [tuple(map(bytes.fromhex, line.split()[1:]))
+                            for line in p.stderr.decode().splitlines()
+                            if line.startswith("vector ")]
+        if trace == 1:
+            (out / "trace.txt").write_bytes(p.stderr)
     return p.stdout, stats
 
 
@@ -76,23 +80,45 @@ def failures(rows, data):
                        replay=f"python3 -m tools.trainer_permute --case {name}")
 
 
-def batch(seed, identity, rows, resume):
+def batch(seed, identity, rows, resume, config=(), out=OUT):
     payload = b"".join(v[0] for _, v in rows)
-    # Cache only successful native output. Always recompare with the current oracle.
-    path = OUT / "cache" / digest(identity + payload)
+    # Cache the native measurement. Always recompare with the current oracle.
+    path = out / "cache" / digest(identity + payload)
     if resume and path.exists():
         with path.open("rb") as f:
             stats = json.loads(f.readline())
             data = f.read()
         check(digest(data) == stats["sha256"] and len(data) == WIDTH * len(rows), path)
     else:
-        data, stats = native(seed, payload)
+        data, stats = native(seed, payload, config=config)
         stats["sha256"] = digest(data)
-        if resume and not any(failures(rows, data)):
+        if resume and not any(data[31::WIDTH]):
             with NamedTemporaryFile(dir=path.parent, delete=False) as f:
                 f.write(json.dumps(stats).encode() + b"\n" + data)
             Path(f.name).replace(path)
     return data, stats
+
+
+def execute_batches(seed, identity, chunks, jobs, resume, inspect, config=(), out=OUT):
+    """Reduce concurrent batches in input order for deterministic digests."""
+    results = {i: dict(cases=0, steps=0, hits=Counter(), branches={}) for i, _ in chunks}
+    evidence = hashlib.sha256()
+
+    with ThreadPoolExecutor(jobs) as pool:
+        tasks = [pool.submit(batch, seed, identity, part, resume, config, out) for _, part in chunks]
+        for (i, part), task in zip(chunks, tasks, strict=True):
+            data, stats = task.result()
+            inspect(part, data, stats)
+            result = results[i]
+            result["cases"] += len(part)
+            result["hits"].update(stats["hits"])
+            for pc, bits in stats["branches"].items():
+                result["branches"][pc] = result["branches"].get(pc, 0) | bits
+            total = sum(int.from_bytes(data[j:j+4], "little") for j in range(32, len(data), WIDTH))
+            check(total == sum(stats["hits"].values()), stats)
+            result["steps"] += total
+            evidence.update(data)
+    return results, evidence
 
 
 def campaign(seed, rows, jobs, resume):
@@ -102,23 +128,13 @@ def campaign(seed, rows, jobs, resume):
         groups[pair[0][0]].append((name, pair))
     chunks = [(i, group[j:j+BATCH]) for i, group in enumerate(groups)
               for j in range(0, len(group), BATCH)]
-    results = {k: dict(cases=0, steps=0, hits=Counter(), branches={}) for k in FAMILIES}
-    evidence = hashlib.sha256()
     bad = []
-    with ThreadPoolExecutor(jobs) as pool:
-        tasks = [pool.submit(batch, seed, identity, part, resume) for _, part in chunks]
-        for (i, part), task in zip(chunks, tasks, strict=True):
-            data, stats = task.result()
-            bad.extend(failures(part, data))
-            result = results[FAMILIES[i]]
-            result["cases"] += len(part)
-            result["hits"].update(stats["hits"])
-            for pc, bits in stats["branches"].items():
-                result["branches"][pc] = result["branches"].get(pc, 0) | bits
-            total = sum(int.from_bytes(data[j:j+4], "little") for j in range(32, len(data), WIDTH))
-            check(total == sum(stats["hits"].values()), stats)
-            result["steps"] += total
-            evidence.update(data)
+
+    def inspect(part, data, stats):
+        bad.extend(failures(part, data))
+
+    by_family, evidence = execute_batches(seed, identity, chunks, jobs, resume, inspect)
+    results = {name: by_family[i] for i, name in enumerate(FAMILIES)}
     failures_path = OUT / ("failures-" + identity.hex()[:16] + ".json")
     if bad:
         failures_path.write_text(json.dumps(bad, indent=2))

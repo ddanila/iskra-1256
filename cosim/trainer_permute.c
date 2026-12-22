@@ -18,7 +18,13 @@ static snapshot entry, selector, exit_state, live;
 static uint8_t rom[16384], valid[16384], keys[256];
 static unsigned nkeys, hits[16384], exits[16384];
 static int fault, trace;
-static unsigned limit = 8192;
+static unsigned limit = 8192, operation, precision;
+
+static void visit(unsigned pc, unsigned next) {
+  hits[pc]++;
+  if (rom[pc] >= I_BNW1 && rom[pc] <= I_BW2)
+    exits[pc] |= next == iskra_next(pc, 2) ? 1 : 2;
+}
 
 static double now(void) {
   struct timespec t;
@@ -37,22 +43,25 @@ static void restore(const snapshot *s) {
   memcpy((char *)&live + offset, (const char *)s + offset, sizeof live - offset);
 }
 
+#include "trainer_arithmetic.h"
+
 static void cold(void) {
   memset(&live, 0, sizeof live);
   iskra_functional *m = &live.cpu;
   iskra_functional_init(m, rom, valid);
   unsigned stage = 0;
   for (unsigned i = 0; i < 2000000; ++i) {
-    if (!stage && m->pc == 0x686) { entry = live; stage++; }
-    if (stage == 1 && m->pc == 0x6c8) { selector = live; stage++; }
-    if (stage == 2 && m->pc == 0x6db) { exit_state = live; stage++; }
+    if (!stage && m->pc == (operation ? operation : 0x686)) { entry = live; stage++; }
+    if (stage == 1 && m->pc == (operation ? 0x664 : 0x6c8)) { selector = live; stage++; }
+    if (stage == 2 && m->pc == (operation ? 0x7f1 : 0x6db)) { exit_state = live; stage++; }
     int result = iskra_functional_step(m);
     if (result == ISKRA_F_STEP || result == ISKRA_F_DISPLAY) continue;
     if (result != ISKRA_F_WAIT || !m->keys.armed) break;
     if (trainer_continue(m, &live.poll)) continue;
     if (live.key == nkeys) {
       if (stage == 3 && !entry.cpu.acc && !entry.cpu.page && !selector.cpu.acc &&
-          !selector.cpu.page && !(selector.cpu.ram[27] & 15)) return;
+          !selector.cpu.page && (selector.cpu.ram[27] & 15) == (operation ? 4 : 0) &&
+          (!operation || entry.cpu.ram[33] == (precision == 6 ? 4 : 1))) return;
       break;
     }
     unsigned k = keys[live.key++];
@@ -102,9 +111,7 @@ static void run(const uint8_t in[20], uint8_t out[36]) {
     int status = iskra_functional_step(m);
     if (status != ISKRA_F_STEP) { out[31] = 10 + status; break; }
     steps++;
-    hits[pc]++;
-    if (rom[pc] >= I_BNW1 && rom[pc] <= I_BW2)
-      exits[pc] |= m->pc == iskra_next(pc, 2) ? 1 : 2;
+    visit(pc, m->pc);
     if (pc == 0x6c8) {
       if (fault == 1) m->w2 = !m->w2;
       out[28] = m->acc;
@@ -127,9 +134,14 @@ static void run(const uint8_t in[20], uint8_t out[36]) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 5 || fread(rom, 1, sizeof rom, stdin) != sizeof rom ||
+  if ((argc != 5 && argc != 7) || fread(rom, 1, sizeof rom, stdin) != sizeof rom ||
       fread(valid, 1, sizeof valid, stdin) != sizeof valid) return 2;
   fault = atoi(argv[1]); trace = atoi(argv[2]); limit = atoi(argv[3]);
+  if (argc == 7) {
+    operation = atoi(argv[5]); precision = atoi(argv[6]);
+    if ((operation != 0x302 && operation != 0x334) ||
+        (precision != 6 && precision != 12)) return 2;
+  }
   unsigned bench = atoi(argv[4]);
   int count = getchar();
   if (count < 1 || fread(keys, 1, count, stdin) != (size_t)count) return 2;
@@ -152,7 +164,7 @@ int main(int argc, char **argv) {
     size_t n = fread(input, 1, sizeof input, stdin);
     if (!n) break;
     if (n != sizeof input) return 2;
-    run(input, output);
+    if (operation) arithmetic_run(input, output); else run(input, output);
     if (fwrite(output, 1, sizeof output, stdout) != sizeof output) return 2;
   }
   fprintf(stderr, "elapsed %.12g\n", now() - start);

@@ -1,5 +1,7 @@
 # Which half of the division comes back?
 
+See [direct multiplication and division](trainer-arithmetic.md) for ordinary operators and the 99/64 rounding example.
+
 Run `EXP(123.45)` on either machine. The first division leaves **53**
 in one field and **1.41299007131535** in another. The function needs both.
 It can use 53 as a decimal scale and evaluate the much smaller argument
