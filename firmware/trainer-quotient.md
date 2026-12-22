@@ -225,6 +225,12 @@ operation would require rechecking the argument. Keep the alternate
 instructions visible and distinguish their proposed meaning from the
 [observed INT behavior on П7](#why-int-can-use-the-other-exit).
 
+A later [stock keyboard recording](../docs/trainer-rom.md#a-keyboard-route-into-the-division-exit)
+reaches $06CB. It dispatches through $0F8F and calls $06D9, entering
+below $0686 with a nonzero mode. The observed fallthrough is therefore
+outside the reviewed entry conditions. The forced-selector comparison
+below remains a separate arithmetic control.
+
 ## Test the other exit
 
 In **split-high-a**, stop just before `$06C8`. Change A3 to 1.

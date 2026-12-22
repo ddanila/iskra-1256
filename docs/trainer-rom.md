@@ -11,16 +11,16 @@ Use the additional filters to inspect evidence collected beyond it.
 * **Only in bounded recordings** covers actual instruction fetches,
   arguments and lookups up to the recorded stop. The broader **Bounded
   recordings** filter also links to guards and destinations for navigation.
-* **Only with synthetic selector** shows the path through $06CB after
-  changing A3 at $06C8 in the division experiment. No keyboard witness
-  has established that state.
+* **Stock keyboard** separates additional completed waits from bounded
+  reads. The $06CB recording reaches the alternate division exit without
+  forcing A3 or mounting a cassette.
 * **Cassette fault** separates completed waits and bounded reads after
   loading a damaged copy of an actual recording.
 * **Edited cassette** uses an altered payload with a recalculated
   checksum. These experiments require the П12 model.
 * **Proven unreachable** shows bytes excluded by a checked invariant.
-* **Still unresolved** includes the synthetic selector cases. Forcing a
-  lookup or manufacturing a caller cannot settle reachability.
+* **Still unresolved** covers bytes without a verified read or exclusion.
+  Forcing a lookup or manufacturing a caller cannot settle reachability.
 
 ## Two misleading patterns
 
@@ -96,6 +96,46 @@ cassette trials because no tape was mounted. Configuration rows overlap.
 Large RAM and peripheral controls are recorded separately in
 `configurations.json`. Both models support 4 and 8 KiB. Trials at 16, 32,
 48 and 64 KiB use the functional CPU alone and cannot promote a witness.
+
+### A keyboard route into the division exit
+
+In DAC choose **Stock keyboard · completed**, enter `06CB` and select
+**Replay keyboard sequence**. The recording starts on a cold 4 KiB
+trainer. The input combines editing and recall with incomplete source.
+It reaches the next keyboard wait. It does not establish that the trainer
+offers the П7 INT function.
+
+In [recording 07df](../firmware/trainer-keyboard-routes.json) the ADD at
+$0F52 reads $F3 from RAM $31. The index wraps within the page, so
+DISPATCH at $0F54 reads $8F at $0F49. CALL at $0F8F enters $06D9.
+This jumps to $06C7, bypassing the usual division setup. With A3.low
+equal to five, subtracting from zero clears W2. The branch at $06C9
+falls through to $06CB. This also explains why the earlier
+[conditional argument](../firmware/trainer-quotient.md#can-operation-six-keep-a-nonzero-mode)
+cannot exclude this exit globally.
+
+To target a neighbouring lookup, keep the same entry and solve for
+the low digit at the $07D8 dispatch. The observed path needs a nonzero
+digit at $06C9 and diverts digit four at $09D1. Slots $07DF and $07DD
+require five and three respectively. Changing only contact 32 from
+$B0 to $03 supplies three. Recording 07dd ends at the matched table read.
+The SAT check in `make trainer-rom-routes` solves these local conditions.
+The paired cold runs independently establish the contact effect.
+
+The [replay check](../tools/trainer_keyboard_routes.py) reads each
+recording's contacts, one-based steps, roles, addresses, reader PCs and
+reference digest. It compares both models from power through the last
+listed read or the final keyboard wait. Detailed bus events start twelve
+instructions before the first target. The two loggers flush RAM and
+output on different sides of ROM events, so the comparison preserves
+timestamps and order within each stream. Completed evidence takes
+precedence when several inputs read the same byte.
+
+Only the selected deterministic inputs enter this supplement. A C read
+after a circuit guard is insufficient. In the initial investigation this
+left $003A, $0042, $004B, $004C and $0EFF open. A different input can
+still supply a witness, as happened at $07DD. No random campaign runs
+during verification.
 
 ### A zero-filled run can be read
 
@@ -224,8 +264,8 @@ page $0D and $27FF even with arbitrary device replies. The stock
 keyboard row takes no execution credit for cassette experiments.
 
 In particular the candidate TABLE RET at $14FE and the sequence
-$3E6E–$3E72 are excluded. At $07CD and $3675 the analysis still
-permits incoming transfers and indexed reads. Inspect `closure.json`
+$3E6E–$3E72 are excluded. At $07CD a stock keyboard recording now confirms a fetch.
+At $3675 the analysis still permits transfers and indexed reads. Inspect `closure.json`
 under `obligations` by decimal address for the reader and required ACC,
 possible predecessors, operand owner and five-byte matches in П7.
 These are leads, including transfers admitted by overapproximation.

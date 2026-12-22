@@ -1387,6 +1387,7 @@ trainer-rom-verify: terminal trainer-permute-smoke $(TRAINER_ROM)/probe circuit-
 	$(PYTHON) -m tools.trainer_closure peripherals
 	$(PYTHON) -m tools.trainer_media_roles --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_routes --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_keyboard_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_dispatch
 	$(PYTHON) -m tools.trainer_closure close
 trainer-rom-report:
@@ -1417,6 +1418,7 @@ trainer-rom-closure: trainer-rom-prove terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_closure peripherals
 	$(PYTHON) -m tools.trainer_media_roles --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_routes --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_keyboard_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_dispatch
 	$(PYTHON) -m tools.trainer_closure close
 trainer-rom-export: terminal $(TRAINER_ROM)/certificate $(TRAINER_ROM)/context-check
@@ -1438,4 +1440,5 @@ trainer-rom-media-search: terminal $(TRAINER_ROM)/media-search circuit-library-t
 
 trainer-rom-routes: terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_routes --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_keyboard_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_dispatch

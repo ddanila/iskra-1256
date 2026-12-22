@@ -175,3 +175,33 @@ class TrainerClosure(unittest.TestCase):
             case["change"][2] = 87
             with self.assertRaises(ValueError):
                 routes.materialize(case)
+
+    def test_keyboard_reader_requires_exact_committed_bus_event(self):
+        from tools import trainer_keyboard_routes as keyboard
+
+        raw = f"M 9 L 0041 {rom()[0x41]:02x}\nR 9 0059 26 -> 005a\n".encode()
+        self.assertEqual(keyboard.extract(raw, [[9, "L", 65]]), [[9, "L", 65, 89]])
+        for sample in ([10, "L", 65], [9, "A", 65], [9, "L", 64]):
+            with self.assertRaises(ValueError):
+                keyboard.extract(raw, [sample])
+        with self.assertRaises(ValueError):
+            keyboard.extract(raw.splitlines()[0], [[9, "L", 65]])
+
+    def test_keyboard_overlap_and_guard_boundaries(self):
+        from tools import trainer_keyboard_routes as keyboard
+
+        may = bytearray(SIZE)
+        for h in keyboard.reviewed():
+            for _, tag, i, _ in h["events"]:
+                may[i] |= {"O": 1, "A": 2, "L": 4}[tag]
+        with patch.object(keyboard, "load", return_value=keyboard.reviewed()):
+            complete, bounded = bytearray(SIZE), bytearray(SIZE)
+            chosen = keyboard.checked(may, complete, bounded)
+            self.assertEqual(chosen[0x6CB]["id"], "07df")
+            self.assertEqual((complete[0x6CB], bounded[0x6CB]), (1, 0))
+            self.assertEqual((complete[0x7DD], bounded[0x7DD]), (0, 4))
+            self.assertEqual(complete[0x7DF], 4)
+            self.assertFalse(any(c and b for c, b in zip(complete, bounded)))
+            may[0x6CB] = 0
+            with self.assertRaises(ValueError):
+                keyboard.checked(may, bytearray(SIZE), bytearray(SIZE))

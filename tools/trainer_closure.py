@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from . import trainer_block as block
 from . import trainer_context as context
 from . import trainer_explore as explore
+from . import trainer_keyboard_routes as keyboard
 from . import trainer_reach as reach
 from . import trainer_rom as tr
 from . import trainer_routes as routes
@@ -254,6 +255,7 @@ def close():
             mask[i] |= v
     completed, bounded, witnesses = media(a, may)
     edits = routes.checked(may, completed, bounded)
+    keys = keyboard.checked(may, completed, bounded)
     categories = classify(completed, bounded, may)
     injected = bytearray.fromhex(groups["4 KiB P12"]["roles"])
     bounded_media = bytearray(SIZE)
@@ -282,8 +284,16 @@ def close():
                 }
             )
             continue
-        subset = bytes.fromhex(v["roles"])
-        extra = a["bounded"] if group == "4 KiB keyboard" else bytes(SIZE)
+        subset = bytearray.fromhex(v["roles"])
+        extra = bytearray(SIZE)
+        if group == "4 KiB keyboard":
+            extra[:] = a["bounded"]
+            for i in keys:
+                subset[i] |= completed[i]
+                extra[i] |= bounded[i]
+            v["roles"] = subset.hex()
+            v["completed"] = SIZE - subset.count(0)
+            v["sessions"] += len({r["id"] for r in keys.values() if r["retired"]})
         v["coverage"] = Counter(classify(subset, extra, may))
     summary = {
         "audit": digest(OUT / "audit.json"),
@@ -292,6 +302,7 @@ def close():
         "counts": counts,
         "media": witnesses,
         "edited": edits,
+        "keyboard": keys,
         "context": digest(OUT / "context.json"),
         "configurations": digest(OUT / "configurations.json"),
         "profiles": groups,
@@ -338,10 +349,13 @@ def export(path):
     may = verified_roles(a)
     completed, bounded, witnesses = media(a, may)
     edits = routes.checked(may, completed, bounded)
+    keys = keyboard.checked(may, completed, bounded)
     require(
         summary["proof"] == digest(OUT / "proof.json")
         and summary["context"] == digest(OUT / "context.json")
         and summary["edited"] == {str(i): items for i, items in edits.items()}
+        and summary["keyboard"] == {str(i): item for i, item in keys.items()}
+        and summary["counts"] == Counter(summary["categories"])
         and summary["audit"] == digest(OUT / "audit.json")
         and summary["categories"] == classify(completed, bounded, may)
         and summary["configurations"] == digest(OUT / "configurations.json"),
@@ -372,6 +386,9 @@ def export(path):
                 require(
                     bytes.fromhex(b["p12Blocks"][src]["hex"]) == block.record(src), src
                 )
+        if i in keys:
+            r["keyboard"] = keys[i]
+            r["tier"] = "keyboard" if completed[i] else "keyboard-bounded"
         if not may[i]:
             r["tier"] = "excluded"
     save("trainer-evidence.json", data)
