@@ -1442,3 +1442,14 @@ trainer-rom-routes: terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_keyboard_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_dispatch
+
+TRAINER_SYMBOLIC = build/trainer-symbolic
+$(TRAINER_SYMBOLIC)/probe: cosim/trainer_symbolic.c cosim/trainer.h cosim/contact_schedule.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(TRAINER_SYMBOLIC)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+TRAINER_SYMBOLIC_COMMANDS = smoke baseline trace solve search verify pilot report
+.PHONY: $(addprefix trainer-symbolic-,$(TRAINER_SYMBOLIC_COMMANDS))
+trainer-symbolic-verify trainer-symbolic-search trainer-symbolic-pilot: circuit-library-tools
+$(addprefix trainer-symbolic-,$(TRAINER_SYMBOLIC_COMMANDS)): trainer-symbolic-%: $(TRAINER_SYMBOLIC)/probe
+	$(PYTHON) -m tools.trainer_symbolic $* --jobs $(CIRCUIT_JOBS) $(if $(READER),--reader $(READER)) $(if $(TARGET),--target $(TARGET)) $(if $(BUDGET),--budget $(BUDGET))

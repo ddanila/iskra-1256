@@ -271,6 +271,58 @@ possible predecessors, operand owner and five-byte matches in П7.
 These are leads, including transfers admitted by overapproximation.
 No match or a timeout is never a proof.
 
+## Targeted keyboard lookups
+
+Start with `make trainer-rom-verify` to populate the local evidence directory.
+Use `make trainer-symbolic-pilot` with Yosys and the existing
+[Iskra Rattle executable](../formal/rattle/README.md). It never builds the
+compiler. CI runs only the native smoke check and unit tests for this pilot.
+
+* `make trainer-symbolic-baseline` ranks open bytes by observed reader and
+  checks the 4 KiB keyboard sessions against their original stop conditions.
+  The census records writer PCs even on repeated reads. The detailed records
+  keep the first lookup of each slot per session.
+* `make trainer-symbolic-trace READER=01F5` replays from power-on. Each slice
+  follows both halves of RAM cells, indirect pointers, ACC, flag producers
+  and recent control transfers. Links are retirement numbers. Zero means no
+  recorded producer. Missing edges stay concrete. Decimal arithmetic and
+  device replies are boundaries. A slice stops at 256 instructions and
+  offers at most eight contact positions for changes.
+* `make trainer-symbolic-solve TARGET=01FA` checks the local inverse with
+  Yosys under the observed zero entry ACC. At $01F3, adding B5 then three
+  wraps within page $01. B5 = $FF explains the $0102 read in tail-zero.
+  Reaching $01FA would instead require $F7. A solution says nothing about
+  whether a keyboard session can produce it.
+* `make trainer-symbolic-search READER=0059 BUDGET=1024` ranks single-contact
+  substitutions by propagating legal key bytes along each slice. It rejects
+  predictions that change a tracked branch or pointer and tries deterministic
+  alternatives within the same budget. The limit is per reader, divided
+  across seeds, at most 10,000 trials. Each trial stops at the original read
+  plus 16,000 instructions or earlier. Only the search reuses prefix snapshots.
+  Inspect `build/trainer-symbolic/` for per-seed results and circuit stops.
+  Use `make trainer-symbolic-report` after the full pilot.
+* `make trainer-symbolic-verify` checks all entry ACC and source bytes against
+  C and Rattle for each fragment, including the lookup address, returned byte
+  and flags. It also checks the paired $07D8 dispatch recordings. The full
+  pilot adds an equal-budget comparison in `benchmark.json` using just the
+  old 0040 recording as the seed. Compare first-hit ranks for that seed only.
+
+The two paths to TABLE at $0059 differ. With zero entry ACC, $0053 adds
+RAM[$35], masks to four bits and adds $38. The other path starts at $004E,
+adds A3.high and then $47. Neither a local contradiction nor a failed search
+changes the global exclusion mask.
+
+In [recording 0040](../firmware/trainer-keyboard-routes.json), change only
+contact 63 (one-based) from $2A to $02, $1C or $34. The write at $223F
+leaves $32, $3A or $7D in RAM[$35]. The resulting reads are $003A, $0042
+and $0045 respectively. Both cold models agree through each read. These
+recordings stop at the lookup and carry no completed-session credit.
+
+Changing contact 57 from $04 to $0A instead sends the functional model to
+$004B. The circuit stops 23 instructions earlier at $07A1. See
+[question 195](open-questions.md). The trial remains local. Only reviewed
+keyboard recordings accepted by `make trainer-rom-closure` enter the map.
+
 ## DAC supplement
 
 Use the [normal publication workflow](firmware-audit.md#publish-to-dac)

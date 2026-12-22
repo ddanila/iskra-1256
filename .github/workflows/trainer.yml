@@ -21,7 +21,7 @@ jobs:
           make isa-profile WASI_CC=/nonexistent
           test ! -d build/browser
           python3 -m unittest discover -s tests -p test_research_build.py
-      - run: make trainer-test trainer-manual-test firmware-assemble firmware-dictionary trainer-rom-smoke
+      - run: make trainer-test trainer-manual-test firmware-assemble firmware-dictionary trainer-rom-smoke trainer-symbolic-smoke
       - run: python3 -m unittest discover -s tests -p test_firmware_naming.py
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
       - run: python3 -m unittest discover -s tests -p test_w2.py
