@@ -86,6 +86,8 @@ See [board evidence](docs/p6.md) and [release criteria](PLAN.md).
 
 Run `make museum` for the [1982 archive, factory checks and guided calculation](docs/museum.md).
 
+See [keyboard experiments and configuration comparisons](docs/behavior.md) for executable predictions, circuit limits and the research workbench.
+
 ## Reproduce
 
 See [reproducible builds and evidence](docs/reproducibility.md) for tool checks, cached measurements and publication.

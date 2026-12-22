@@ -121,7 +121,14 @@ def publication():
     for repo in (CORE, HARDWARE):
         if git("rev-parse", f"HEAD:{repo}") != git("rev-parse", "HEAD", root=repo):
             raise ValueError(f"uncommitted pin {repo}")
-        if git("status", "--porcelain", root=repo):
+        if git(
+            "status",
+            "--porcelain",
+            "--",
+            ".",
+            ":(exclude)**/__pycache__/*.pyc",
+            root=repo,
+        ):
             raise ValueError(f"uncommitted sources in {repo}")
     if git("status", "--porcelain", "--", *SOURCES, "isa", "captures"):
         raise ValueError("commit research inputs before publication")

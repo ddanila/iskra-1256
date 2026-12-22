@@ -70,3 +70,19 @@ The circuit replays match both native runs. The inspector reports the
 pointer mismatch, retains the byte transfer and leaves ownership unresolved.
 Compare `a-array-boolean` at index one,
 where the displacement is zero.
+
+### A visible store without a memory inspector
+
+[Experiment 6](../docs/hardware-tests-ru.md#6-п10--п9--алгол--запись-в-логический-массив)
+sets A to one **before** assigning TRUE. It then prints A without reading
+the array back. The shorter text changes the allocation addresses relative
+to `a-array-alias`. On the 4 KiB model the byte written at $223F is $01
+in all four cases. For index one the destination is $00F0 in RUN and
+$00F6 in D-RUN. Index two moves the store to $00F4 and $00FD respectively.
+The change from one to 1.00100 or 1.00000000100 is visible on the screen.
+
+Run `make defects-report` to compare the keyboard session, the write itself
+and the final memory snapshot on both CPUs. A control at the first index
+leaves A equal to one. Changing the array bound moves the adjacent variable.
+With five slots only the longer stride changes the displayed number.
+Hardware confirmation remains open as E22.

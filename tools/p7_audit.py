@@ -61,7 +61,7 @@ def run(name, trials=(), exact=False, cold=False):
     if not trials:
         raw, events = raw.split(b"E\n", 1)
     lines = raw.decode().splitlines()
-    steps, pc, end, nout, size = map(int, lines[0].split()[1:])
+    steps, pc, end, nout, size, fault = map(int, lines[0].split()[1:])
     roles = {}
     tests = []
     for line in lines[1:]:
@@ -87,7 +87,7 @@ def run(name, trials=(), exact=False, cold=False):
         if case["output"]:
             assert digest(events[nout * 2 :]) == case["output"], name
         assert (end == 513) == case["success"], (name, end, pc)
-    return {"steps": steps, "pc": pc, "end": end, "reads": roles}
+    return {"steps": steps, "pc": pc, "end": end, "fault": fault, "reads": roles}
 
 
 def baseline(jobs):
@@ -113,10 +113,10 @@ def load_base():
     return base
 
 
-def sweep(tasks, jobs, folder, exact=False):
+def sweep(tasks, jobs, folder, exact=False, names=None):
     base = load_base()
     folder.mkdir(parents=True, exist_ok=True)
-    order = sorted(base, key=lambda k: base[k]["steps"])
+    order = sorted(base if names is None else names, key=lambda k: base[k]["steps"])
     pending = set(tasks)
     start = time.monotonic()
 

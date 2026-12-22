@@ -118,7 +118,7 @@ def execute(name, task, limit, engine, detail=0):
     return p.stdout
 
 
-def circuit(singles, good, pairs, jobs):
+def circuit(singles, good, pairs, jobs, *, audit=True):
     base = load_base()
     # Check the Reset vector itself before attributing a changed trace to a flip.
     cap = base["reset"]["steps"] + 1
@@ -230,6 +230,7 @@ def circuit(singles, good, pairs, jobs):
 
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         results = list(pool.map(check, requests))
-    save("circuit.json", results)
+    if audit:
+        save("circuit.json", results)
     print(Counter(r["status"] for r in results))
     return results

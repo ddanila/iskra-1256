@@ -243,7 +243,7 @@ int main(void) {
   iskra_screen_init(&live.screen);
   copy(&initial,&live);
   run(true);
-  printf("B %u %u %u %u %u\n",live.step,live.cpu.pc,output[nout-1].event,nout,(unsigned)live.tape.length);
+  printf("B %u %u %u %u %u %u\n",live.step,live.cpu.pc,output[nout-1].event,nout,(unsigned)live.tape.length,live.cpu.fault);
   for(unsigned i=0;i<SIZE;i++) if(roles[i]) printf("R %u %u %u\n",i,roles[i],first[i]);
   if(!trials) {
     puts("E");

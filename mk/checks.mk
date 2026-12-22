@@ -24,3 +24,28 @@ $(TRAINER_RTL)/obj-timed/Vstartup_integrated $(BATCH_RTL) $(PROFILE_RTL) $(NEXT_
 research-status research-check:
 	$(PYTHON) -m tools.research_status $(if $(filter research-check,$@),--check)
 test-fast: research-check
+
+CONFIDENCE_BUDGET ?= 0
+CONFIDENCE_SEED ?= 1256
+CONFIDENCE_TARGETS = $(addprefix p7-confidence-,smoke search verify report)
+.PHONY: $(CONFIDENCE_TARGETS)
+p7-confidence-verify p7-confidence-report: circuit-library-tools
+$(CONFIDENCE_TARGETS): p7-audit-baseline
+	$(PYTHON) -m tools.p7_confidence $(@:p7-confidence-%=%) --jobs $(AUDIT_JOBS) --budget $(CONFIDENCE_BUDGET) --seed $(CONFIDENCE_SEED) $(if $(ADDRESS),--address $(ADDRESS))
+
+BEHAVIOR = $(foreach group,defects configuration,$(addprefix $(group)-,smoke search verify report))
+.PHONY: $(BEHAVIOR)
+configuration-verify configuration-report: circuit-matrix
+$(filter %-verify %-report,$(BEHAVIOR)): circuit-library-tools
+$(BEHAVIOR): functional trainer workload-catalog
+	$(PYTHON) -m tools.behavior $@ --jobs $(CIRCUIT_JOBS)
+
+.PHONY: research-proof
+research-proof:
+	mkdir -p build/research
+	sed -n '/^module p2_address(/,/^endmodule/p' rtl/memory.sv >build/research/address.sv
+	yosys -ql build/research/proof.log -p 'read_verilog -sv -DISKRA_RESOLVED rtl/p6.sv build/research/address.sv rtl/alu.sv rtl/datapath.sv rtl/flags.sv formal/rtl/research.sv; prep -top research_miter -flatten; sat -verify -prove mismatch 0 -show-inputs -dump_json build/research/counterexample.json'
+
+.PHONY: research-selectors
+research-selectors: trainer-rom-audit trainer-rom-prove
+	$(PYTHON) -m tools.selector_report

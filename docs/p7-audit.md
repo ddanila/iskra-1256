@@ -193,3 +193,35 @@ matching runner, case, image, validity and trial inputs. Delete
 - `singles.json`, `replacements.json`, `pairs.json`, `circuit.json`
   and `report.md` preserve the individual stages locally. The DAC
   explorer loads the JSON only on request, with links to both exports.
+
+## Whole-byte search
+
+`make p7-confidence-report` tests every other byte at every reconstructed
+address, including changes that require several bits to flip. Start with
+`make p7-confidence-smoke` for the ANDI control at $225A. To focus on one
+site use `make p7-confidence-search ADDRESS=225A`. Set `CONFIDENCE_BUDGET`
+to sample that many readers per site and pool the selected workloads.
+Zero selects all readers. Use `CONFIDENCE_SEED` to reproduce a sample
+and `AUDIT_JOBS` to bound parallelism.
+
+Open `build/p7/confidence/full/report.md` and the adjacent JSON report.
+The address map separates retained bytes, substitutions and missing data.
+The readers field distinguishes instruction, operand and lookup use.
+The per-workload cache keys include the runner, ROM, validity mask,
+contacts, configuration and exact batch of trials. Rerunning the command
+reuses completed batches. Keep `trials.json` for the first observed
+distinction behind each exclusion.
+
+“Unique under sampled-state checks” means all other single-byte values
+were distinguished on this corpus. No instruction-sequence uniqueness
+or historical authenticity follows. A budget stop is inconclusive.
+Survivors receive a separate short supported circuit replay. A trace
+difference from the original can remain even when both engines agree
+with one another on the modified program.
+
+The synthetic control at $21F8 starts without a real caller. Substituting
+$2C can pass the native check while the circuit stops on an unknown
+branch condition. Substituting $00 changes the first checkpoint digest
+between engines. These are deliberately modified inputs. Keep the
+disagreements in the report and compare [question E23](open-questions.md)
+before drawing conclusions about a stock return.
