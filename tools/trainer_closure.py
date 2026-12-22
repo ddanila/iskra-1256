@@ -9,9 +9,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import trainer_block as block
+from . import trainer_context as context
 from . import trainer_explore as explore
 from . import trainer_reach as reach
 from . import trainer_rom as tr
+from . import trainer_routes as routes
 from .trainer_rom import OUT, SIZE, digest, load, require, rom, save
 
 
@@ -228,11 +230,15 @@ def media(a, may):
     return complete, bounded, witnesses
 
 
+def verified_roles(a):
+    return bytes(x & y for x, y in zip(reach.verify(a), context.verify(), strict=True))
+
+
 def close():
     a = load("audit.json")
     require(load("verified.json") == tr.evidence(), "unverified audit")
-    may = reach.verify(a)
-    proof = load("proof.json")
+    may = verified_roles(a)
+    proof = {"states": context.entries()}
     rows = load("inventory.json")
     groups = profiles(a)
     config = load("configurations.json")
@@ -247,6 +253,7 @@ def close():
             require(not v & ~may[i], (key, i))
             mask[i] |= v
     completed, bounded, witnesses = media(a, may)
+    edits = routes.checked(may, completed, bounded)
     categories = classify(completed, bounded, may)
     injected = bytearray.fromhex(groups["4 KiB P12"]["roles"])
     bounded_media = bytearray(SIZE)
@@ -255,7 +262,7 @@ def close():
             for j, mask in enumerate(bytes.fromhex(record["roles"])):
                 require(not mask or completed[j], ("review additional cassette hit", j))
                 injected[j] |= mask
-    for i in witnesses:
+    for i in witnesses.keys() | edits.keys():
         injected[i] |= completed[i]
         bounded_media[i] = bounded[i]
     groups["4 KiB P12"]["coverage"] = Counter(classify(injected, bounded_media, may))
@@ -266,6 +273,14 @@ def close():
             v["roles"] = injected.hex()
             v["completed"] = v["coverage"]["completed"]
             v["sessions"] += sum(x["status"] == "matched" for x in witnesses.values())
+            v["sessions"] += len(
+                {
+                    (h["medium"], h["key"])
+                    for rows_for_byte in edits.values()
+                    for h in rows_for_byte
+                    if h["retired"]
+                }
+            )
             continue
         subset = bytes.fromhex(v["roles"])
         extra = a["bounded"] if group == "4 KiB keyboard" else bytes(SIZE)
@@ -276,6 +291,8 @@ def close():
         "rom": a["rom"],
         "counts": counts,
         "media": witnesses,
+        "edited": edits,
+        "context": digest(OUT / "context.json"),
         "configurations": digest(OUT / "configurations.json"),
         "profiles": groups,
         "extendedChecks": {k: SIZE - m.count(0) for k, m in extended.items()},
@@ -301,7 +318,7 @@ def close():
     lines += [
         "",
         "The extended configuration checks are separate from the published workload.",
-        "All exclusions apply to the functional model under the assumptions in proof.json.",
+        "All exclusions apply to the functional model under the joint constraints of proof.json and context.json.",
         "",
         "| Address | Evidence | Possible roles | Group |",
         "|---|---|---|---|",
@@ -318,10 +335,13 @@ def close():
 def export(path):
     a = load("audit.json")
     summary = load("closure.json")
-    may = reach.verify(a)
+    may = verified_roles(a)
     completed, bounded, witnesses = media(a, may)
+    edits = routes.checked(may, completed, bounded)
     require(
         summary["proof"] == digest(OUT / "proof.json")
+        and summary["context"] == digest(OUT / "context.json")
+        and summary["edited"] == {str(i): items for i, items in edits.items()}
         and summary["audit"] == digest(OUT / "audit.json")
         and summary["categories"] == classify(completed, bounded, may)
         and summary["configurations"] == digest(OUT / "configurations.json"),
@@ -331,6 +351,7 @@ def export(path):
     tr.export(a, path)
     data = load("trainer-evidence.json")
     data["proof"] = summary["proof"]
+    data["context"] = summary["context"]
     data["counts"] = summary["counts"]
     b = json.loads(path.read_bytes())
     for witness in witnesses.values():
@@ -343,6 +364,14 @@ def export(path):
         if i in witnesses:
             r["media"] = witnesses[i]
             r["tier"] = "media" if completed[i] else "media-bounded"
+        if i in edits:
+            r["routes"] = edits[i]
+            r["tier"] = "edited" if completed[i] else "edited-bounded"
+            for h in edits[i]:
+                src = "p12-record-" + h["source"]
+                require(
+                    bytes.fromhex(b["p12Blocks"][src]["hex"]) == block.record(src), src
+                )
         if not may[i]:
             r["tier"] = "excluded"
     save("trainer-evidence.json", data)

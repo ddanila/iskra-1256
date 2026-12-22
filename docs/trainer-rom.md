@@ -16,6 +16,8 @@ Use the additional filters to inspect evidence collected beyond it.
   has established that state.
 * **Cassette fault** separates completed waits and bounded reads after
   loading a damaged copy of an actual recording.
+* **Edited cassette** uses an altered payload with a recalculated
+  checksum. These experiments require the П12 model.
 * **Proven unreachable** shows bytes excluded by a checked invariant.
 * **Still unresolved** includes the synthetic selector cases. Forcing a
   lookup or manufacturing a caller cannot settle reachability.
@@ -25,8 +27,8 @@ Use the additional filters to inspect evidence collected beyond it.
 At $05A9 the value $38 is read as data by $05E6 in the bounded
 `tail-columns` recording. The same reader consumes $05B5 and $05B6,
 which spell TABLE RET if decoded as instructions. At $0B01 TABLE can
-read its own opcode. At $15F8 a candidate TABLE precedes an independently
-executed RET. Assign each role to the individual byte.
+read its own opcode. At $15F8 the same byte serves as a TABLE opcode and as data
+for a different input. Assign each role to the individual byte.
 
 A $38 opcode would be an experimental DISPATCH alias. A page argument
 above $3F stops the model after attempted reads. The guard tells us
@@ -82,7 +84,7 @@ Read `build/trainer-rom/closure.md` after `make trainer-rom-verify`. Each
 byte belongs to the first applicable category below. The sum always
 uses all 16 KiB.
 
-1. Completed cold sessions, including explicitly marked cassette faults.
+1. Completed cold sessions, including marked faults and edited cassettes.
 2. Further reads in cold recordings stopped at a verified boundary.
 3. Bytes unreachable under the functional CPU model.
 4. Open questions, including synthetic-only execution.
@@ -120,6 +122,44 @@ stop) and the digest of the matched trace with that address selected.
 [The generator](../tools/trainer_media_roles.py) reproduces the block
 and contacts. Run `make trainer-rom-closure` to repeat these comparisons
 against an already verified audit. Neither model receives a RAM patch.
+
+### Edited recordings
+
+Start with **Edited cassette · completed** at `15F8` in DAC. Replay both
+roles. A copy of the ALGOL block with payload $29 XOR $34 followed by
+TAPE and A fetches the opcode. On a cold block set payload $29 to four
+and $58 to three. Recompute the low byte of the payload sum. TAPE alone
+now reaches ADD [$31] at $15F0 with ACC zero. DISPATCH at $15F2 reads
+$15F4 + 4. With $F0 in place of four, the index wraps to $15E4.
+The last observation stops at the read. It says nothing about recovery
+or the validity of the loaded program.
+
+The payload skips A registers in RAM $18–$1F, so offsets $29 and $58
+supply $31 and $60. [Inputs](../firmware/trainer-routes.json) list
+the RECORD source, two offset and XOR mask pairs (zero mask skips the
+second edit), checksum repair flag, contact after TAPE (256 means none),
+reader PC, role, step and digests. Completed runs reach a further wait.
+Other runs stop at the matched instruction. The functional and circuit
+logs must agree on ROM and RAM transactions, retirements, output and final
+memory. RAM events can print on different sides of a ROM event at the
+same retirement. Compare those streams separately in retirement order.
+The published digest omits verbose retirement and RAM lines.
+
+After verification, use `make trainer-rom-media-search` to rediscover
+candidates from saved states and program tags. The native scanner copies
+the CPU, keyboard, controller and tape at waits, then tries each contact
+independently. It also tries intact copies and checksum faults.
+`python3 -m tools.trainer_media_search --full` extends the field sweep.
+Search budgets and snapshot hits earn no credit. Inspect `candidates.json`
+before changing the reviewed inputs. Use `make trainer-rom-routes` to
+repeat just the cold comparisons and local SAT checks.
+
+Install a prebuilt Yosys for these checks and `make trainer-rom-verify`.
+[Dispatch constraints](../tools/trainer_dispatch.py) solve for $31
+at $0F54, $10CD and $15F2 assuming entry with zero before ADD. Compare
+each solution with the actual recording. A separate check shows that
+$06CB requires a nonzero A3 low digit via $06C7. Neither calculation
+proves that the machine can reach its assumed entry state.
 
 ### Search from actual keyboard waits
 
@@ -166,6 +206,22 @@ ROM role against the certificate. A new ROM, changed proof dependencies
 or a contradictory witness invalidates the result. The guarantee applies
 to the model, with any of the tested RAM sizes and equipment. It cannot
 establish why a programmer left a byte there.
+
+The [second analysis](../tools/trainer_context.py) partitions ACC by
+both flags and follows individual nibbles of selected page-zero cells.
+RAM starts arbitrary. An indirect store or address-latch writeback
+discards those facts. At each PC and bank the analysis also collects
+possible states at matching returns. A CALL can resume only through
+its callee’s return set, with the bank restored from the saved PC.
+An unbounded stack covers every successful functional pop. Wrapping
+can overwrite an older slot and cause an earlier stop because RET clears
+validity. This argument does not cover stale returns on physical hardware.
+
+A [separate checker](../cosim/trainer_context.c) validates both entries,
+successors, return sets and read roles in `context.bin`. The report
+intersects the two checked role masks. This rules out the holes on
+page $0D and $27FF even with arbitrary device replies. The stock
+keyboard row takes no execution credit for cassette experiments.
 
 In particular the candidate TABLE RET at $14FE and the sequence
 $3E6E–$3E72 are excluded. At $07CD and $3675 the analysis still

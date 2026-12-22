@@ -121,3 +121,57 @@ class TrainerClosure(unittest.TestCase):
                     self.assertEqual(cold[field], row[field])
             self.assertEqual(results[0]["status"], "wait")
             self.assertEqual(results[0]["found"][5] & 4, 4)
+
+    def test_return_context_and_certificate_damage(self):
+        from tools import trainer_context as ctx
+
+        image = bytearray([0x3B]) * SIZE
+        # The callee returns zero with W1 set. The caller must take BW1.
+        image[:5] = bytes.fromhex("31 00 20 2d 40")
+        image[0x2020:0x2023] = bytes.fromhex("20 00 3b")
+        states, exits, roles = ctx.solve(image)
+        self.assertTrue(roles[0x40])
+        self.assertFalse(roles[5])
+        self.assertIn((3, 0), states)
+        if not ctx.CHECK.exists():
+            self.skipTest("make trainer-rom-smoke")
+
+        def accepted():
+            data = ctx.encode(states, exits, roles)
+            result = subprocess.run(
+                [ctx.CHECK],
+                input=image + data,
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            return result.returncode == 0
+
+        self.assertTrue(accepted())
+        roles[0x40] = 0
+        self.assertFalse(accepted())
+        roles[0x40] = 1
+        del exits[0x2020, 8192]
+        self.assertFalse(accepted())
+
+    def test_nibble_tracking_and_unknown_write(self):
+        from tools import trainer_context as ctx
+
+        mem = ctx.write(ctx.TOP, 27, 0, 1 << 0x91)
+        mem = ctx.write(mem, 27, 1, 1 << 3)
+        self.assertEqual(ctx.read(mem, 27, 0), 1 << 0x93)
+        self.assertEqual(ctx.write(mem, None, 1, 1), ctx.TOP)
+
+    def test_edited_recording_and_checksum_control(self):
+        from tools import trainer_routes as routes
+
+        original = bytes(4089)
+        with patch.object(block, "record", return_value=original):
+            case = {"source": "cold", "change": [41, 0xF0, 88, 3, 1]}
+            edited = routes.materialize(case)
+            self.assertEqual((edited[41], edited[88], edited[-1]), (240, 3, 243))
+            case["change"][-1] = 0
+            self.assertEqual(routes.materialize(case)[-1], 0)
+            case["change"][2] = 87
+            with self.assertRaises(ValueError):
+                routes.materialize(case)
