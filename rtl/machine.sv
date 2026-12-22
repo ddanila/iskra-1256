@@ -96,7 +96,6 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                    (transfer & t[4]) | ((tab | pk | ret) & t[1]));
     wire dispatch = INDEXED_ROM && (pk || tab);
     wire ap_load = f0 & ~d27_n & ~dispatch;
-    wire operand = !decimal_op && t[4] & f0 & p5b[7] & p5b[15] & ~indirect & ~(short_read && (minus || field_op)) & ~(dispatch && tab);
     wire page_load = fc & ((t[5] & pv) | (t[2] & ret));
     wire carry_page = t[1] & fc & ~d3[10];
     wire [2:0] sel;
@@ -104,6 +103,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     nand p6_d27a(return_n,ret,u[1] | u[2]);
     nand p6_d30b(pv_n,pv,u[5]);
     nand p6_d29a(read_n,~t3,cycle_n,request);
+    wire group_k,k_n,group_k_n,k_minus;
     // П5 D2 short/indirect terms. Group B uses П6 select 6 at I.t2.
     wire minus = SUBTRACT && rgm[7:6]==1 && !group_k;
     wire field_op = FIELDS && (rgm[7] || minus) && (rgm[5]^rgm[4]) && !group_k;
@@ -114,6 +114,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire group_b = WRITEBACK && (rgm[7] || minus) && !rgm[5:4];
     wire field_store = field_op && &rgm[7:6];
     wire decimal_op = DECIMAL && arithmetic;
+    wire operand = !decimal_op && t[4] & f0 & p5b[7] & p5b[15] & ~indirect & ~(short_read && (minus || field_op)) & ~(dispatch && tab);
     assign cycle_n = (!decimal_op || DECIMAL_TIMING) && (base_cycle_n | (indirect && field_op));
     wire k1 = WRITEBACK && !(p5c[6] && p5c[7]);
     wire indexed = indirect || short_read || group_b;
@@ -128,7 +129,6 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     nand p6_d30c(short_n,short_a | short_read | indirect,phase[0]);
     nand p6_d33a(sel[0],return_n,pv_n,short_n);
     nand p6_d33b(sel[1],read_n,pv_n,b_select_n);
-    wire group_k,k_n,group_k_n,k_minus;
     p5_group_k constants(p5c,group_k_n,k_minus);
     not p6_d22d(group_k,group_k_n);
     // П5 D18 sign and candidate П4 D33.2 preset, matching the C trial modes.
@@ -285,6 +285,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                       (!LOCAL_BYTE & events[11] & (~d1[4] | short_a));
     wire load_rio = !hold_cpu && access_set && p3_sel[1];
     wire load_rso = !hold_cpu && !rso_load_n;
+    wire write;
     wire read_reply = (drop_call || timeout) && !write;
     wire [1:0] rio_port = read_reply ? 2 : load_rio || (!hold_cpu && invalidate) ? 1 : 0;
     wire [1:0] rso_port = load_rso || (!hold_cpu && invalidate) ? 1 : 0;
@@ -388,7 +389,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire [15:0] drive_mask = access_set ? {{8{rso_enable}},{4{tgr_n}},4'hf} : 0;
     wire [15:0] port_n = {rso,address_latch};
     wire [15:0] active_n = (drive_mask & port_n) | (~drive_mask & 16'hxxxx);
-    wire write = (access_set && (!pin5 || (LOCAL_BYTE && (short_a || indexed || k1)))) ? p3_sel[1] : 1'bx;
+    assign write = (access_set && (!pin5 || (LOCAL_BYTE && (short_a || indexed || k1)))) ? p3_sel[1] : 1'bx;
     wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
     wire [15:0] pins_n;
     p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);

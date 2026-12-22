@@ -36,6 +36,12 @@ module p12(input wire step, input wire [4:0] action, input wire [7:0] im_out,
   wire start = load1 && !active;
   wire listen = rd && !request && read_mode && sense[0];
 
+  // D27 ИЕ2 /5. D31 ИЕ6 represented by remaining slots and the
+  // handoff latch. Borrow selects the tenth slot (separator).
+  reg [3:0] remaining;
+  reg handoff;
+  wire borrow = remaining==0;
+
   // D3.4, D4.3, D5.3, D22. Keep overlap until both lines return high.
   reg pulse, separated, one;
   wire both_low, any_low;
@@ -48,11 +54,6 @@ module p12(input wire step, input wire [4:0] action, input wire [7:0] im_out,
   wire good = separated && (!request[0] || borrow);
   wire copy = finish && good && request[0];
 
-  // D27 ИЕ2 /5. D31 ИЕ6 represented by remaining slots and the
-  // handoff latch. Borrow selects the tenth slot (separator).
-  reg [3:0] remaining;
-  reg handoff;
-  wire borrow = remaining==0;
   assign count = handoff ? 10 : 9-remaining;
   wire tick = action==17;
   wire cell_edge = tick && active && divider==4;
