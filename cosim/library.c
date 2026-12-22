@@ -43,7 +43,7 @@ static bool pulse,low,high,paged;
 /* Find instructions that touch one cell without logging every intervening
  * retirement. The normal detailed window remains independent of this filter. */
 static unsigned focus_address = 65536;
-static bool focused;
+static bool focused, watch_pc[16384];
 static unsigned entry;
 static unsigned active,until_stop,limit,detail;
 static uint64_t digest=14695981039346656037ULL;
@@ -129,7 +129,7 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
   mix(pc|((uint64_t)next<<16)|((uint64_t)acc<<32)|((uint64_t)sp<<40)|
       ((uint64_t)bank<<44)|((uint64_t)in<<48)|((uint64_t)out<<56));
   mix(k->armed|k->ready<<1|k->request<<2|w1<<3|w2<<5|page<<8);
-  if((detail && retired>=detail) || focused) {
+  if((detail && retired>=detail) || focused || watch_pc[pc]) {
     printf("R %u %04x %02x -> %04x A=%02x SP=%x B=%x IN=%02x OUT=%02x K=%d%d%d W=%u%u PAGE=%02x\n",
            retired,pc,rom[pc],next,acc,sp,bank,in,out,k->armed,k->ready,k->request,w1,w2,page);
     focused=false;
@@ -391,6 +391,14 @@ int main(int argc,char **argv) {
     rom_focus=(unsigned)addr;
   }
   collect=getenv("ISKRA_SITES")!=NULL;
+  const char *pcs=getenv("ISKRA_WATCH_PC");
+  while(pcs) {
+    char *end;
+    unsigned long pc=strtoul(pcs,&end,16);
+    if(end==pcs || pc>=16384 || (*end && *end!=',')) return 2;
+    watch_pc[pc]=true;
+    pcs=*end ? end+1 : NULL;
+  }
   const char *focus=getenv("ISKRA_WATCH_ADDRESS");
   if(focus) {
     char *end;

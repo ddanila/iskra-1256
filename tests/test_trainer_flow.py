@@ -59,6 +59,19 @@ class ControlFlow(unittest.TestCase):
         self.assertNotIn("updates", inspect_block(block))
         self.assertNotIn("I:=2  →  I:=2", "\n".join(render(r)))
 
+    def test_mixed_list_cursor_reuse(self):
+        for spec, last in [("1 STEP 1 UNTIL 3,7", 0xDB), ("7,1 STEP 1 UNTIL 3", 0xD3)]:
+            with self.subTest(spec=spec):
+                _, report = self.playback(
+                    algol(f"A:=0;FOR I:={spec} DO A:=A+I", "INTEGER I;REAL A;")
+                )
+                (loop,) = report["loops"]
+                saved = loop["savedCursors"]
+                self.assertEqual([s["cursor"] for s in saved], [0xC9, 0xCD, last])
+                self.assertLess(
+                    saved[0]["reads"][-1]["step"], saved[2]["writes"][0]["step"]
+                )
+
     def test_nonunit_do(self):
         block, r = self.playback(fortran("A=0.\nDO 2I=2,7,2\n2A=A+I"))
         self.assertEqual(

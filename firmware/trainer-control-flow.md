@@ -103,3 +103,17 @@ The label links are high byte first. The selected destination must occur
 in the cursor trace. In `f-flow-sign0` it is 00DB. The inspector leaves
 shared destinations ambiguous. It names individual taken and skipped
 assignments only for simple arms and reports nested decisions separately.
+
+## Mixing a range and an item
+
+Run `make trainer-control-flow-verify` and compare `a-flow-range-first`
+with `a-flow-item-first`. Both start with A equal to zero and execute
+`DO A:=A+I`. The list `1 STEP 1 UNTIL 3,7` enters the body with I equal
+to 1, 2, 3 and 7. The list `7,1 STEP 1 UNTIL 3` visits 7, 1, 2 and 3.
+Both print 13.
+
+Follow the paired stores and reads in `savedCursors`. The trainer saves
+$00C9 at $0FF7–$0FF8 and $00CD at $0FF5–$0FF6. It reads back $00CD,
+then $00C9, before reusing $0FF5–$0FF6. The new pair holds $00DB for
+the range first and $00D3 for the item first. Neither initial pair
+remains pending across the transition in these two recordings.

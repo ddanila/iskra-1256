@@ -8,6 +8,8 @@ def cases():
     integer = "INTEGER I;REAL A;"
     for name, spec, total in [
         ("list", "1,2,4", 7),
+        ("range-first", "1 STEP 1 UNTIL 3,7", 13),
+        ("item-first", "7,1 STEP 1 UNTIL 3", 13),
         ("ascending", "1 STEP 1 UNTIL 3", 6),
         ("descending", "3 STEP -1 UNTIL 1", 6),
         ("stride", "1 STEP 2 UNTIL 6", 9),
@@ -109,6 +111,8 @@ def capture(lang, name, source):
 # candidate without executing the body.
 BODY = {
     "list": [1, 2, 4],
+    "range-first": [1, 2, 3, 7],
+    "item-first": [7, 1, 2, 3],
     "ascending": [1, 2, 3],
     "descending": [3, 2, 1],
     "stride": [1, 3, 5],
@@ -157,6 +161,19 @@ def check(name, lang, report, total):
     expected = [BODY[name]] if name in BODY else []
     if name == "bound":
         expected = [[1, 2]] if lang == "a" else [[1]]
+    if name in ("item-first", "range-first"):
+        saved = report["loops"][0]["savedCursors"]
+        last = 0xDB if name == "range-first" else 0xD3
+        lab.require(
+            [s["cursor"] for s in saved] == [0xC9, 0xCD, last], name, "mixed cursors"
+        )
+        lab.require(
+            saved[1]["reads"][-1]["step"] < saved[0]["reads"][0]["step"]
+            and saved[0]["reads"][-1]["step"] < saved[2]["writes"][0]["step"]
+            and saved[1]["writes"][0]["ram"] == saved[2]["writes"][0]["ram"] == 0xFF6,
+            name,
+            "cursor reuse",
+        )
     if name == "list":
         lab.require(
             [s["cursor"] for s in report["loops"][0]["savedCursors"]]

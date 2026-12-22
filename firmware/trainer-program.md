@@ -104,3 +104,32 @@ cursor order and final links. It requires a matching block digest.
 Region ends are exclusive in JSON. Unknown fields retain their bytes.
 The decoder covers the observed scalar subset. It does not reconstruct
 arbitrary grammar actions or recover lost source formatting.
+
+## Locating a cold recording
+
+Run `make trainer-relocation-verify`. On the 4 KiB trainer enter EDIT,
+`BEGIN`, a newline, `COMMENT `, the specified run of A characters and
+`;END$$`, then TRAN and RECORD. Compare a fresh TAPE followed by RECORD
+with a fresh TAPE followed by DISPLAY and RECORD. Inspect the blocks and
+`build/research/relocation/report.json`. The edge comparisons are in
+`build/trainer-program/relocation-circuit.json`.
+
+To find the copy independently of the pointers, restore the omitted RAM
+addresses $18 through $1F before searching for `E1 21 EC 20`, the run of
+$41 bytes and `3B D4 24 24`. The first address beyond this sequence is
+pointer 14 at $82–$83, high byte first. Compare the
+[relocation limit](capacity.md) with the length of the token sequence,
+which here includes eight bytes besides the letters.
+
+| Letters | First token | End exclusive | Pointers 2 and 15 after DISPLAY |
+|---|---|---|---|
+| 2383 | $04A8 | $0DFF | $0822 |
+| 2384 | $04A8 | $0E00 | $0822 |
+| 2385 | $04A7 | $0E00 | $0821 |
+| 2400 | $0498 | $0E00 | $0812 |
+
+Immediately after TRAN and again after cold TAPE, both $6A–$6B and
+$84–$85 identify the first token. After DISPLAY the tokens remain in
+place but both pointers have advanced by $037A. Use the saved start
+before DISPLAY for these inputs. The comparison does not establish
+a fixed offset for other listings.

@@ -26,16 +26,21 @@ and discriminating observation. Work through the local and formal groups first.
 
 1. Reproduce the [BOOLEAN displacement](firmware/trainer-arrays.md#boolean-displacement)
    and the countdown and power cases in the [hardware checklist](docs/hardware-tests-ru.md).
-   Minimize examples to a visible difference. Trace the first differing store.
-2. Vary П7 format widths and tape replies at 34CB and 1F7C. Preserve the
-   contacts, device settings, first affected read and execution budget.
+   Run `make defects-report` to compare the visible difference and the
+   first differing store.
+2. Run `make branch-controls-verify` to compare [format widths, tape
+   markers and device replies](docs/behavior.md#cold-branch-controls).
+   Use `make trainer-relocation-verify trainer-control-flow-verify` to
+   distinguish the [cold tape start](firmware/trainer-program.md#locating-a-cold-recording)
+   from the cursor after DISPLAY and to follow mixed FOR lists.
 3. Investigate the [trainer ROM](docs/trainer-rom.md) with
    `make trainer-rom-prove` and `make trainer-rom-routes`. Keep stock,
    damaged-media and edited-media witnesses separate. A failed search
    leaves the question open.
-4. Compare [historical applications](docs/literature.md) with recorded
-   results. Check the first divergence before changing arithmetic or
-   tolerances. Retain the original listing alongside any adaptation.
+4. Run `make configuration-report` and compare
+   [historical applications](docs/literature.md) with recorded results.
+   Check the first divergence before changing arithmetic or tolerances.
+   Retain the original listing alongside any adaptation.
 
 ## Increasing confidence
 

@@ -30,7 +30,6 @@ test: keyprobe boot-progress cosim fetch trace-nested boot-diff instruction-map 
 	$(PYTHON) cosim/sweep.py
 	$(PYTHON) -m unittest discover -s tests -v
 
-firmware-export cpu-accuracy-export p7-audit-export literature-export trainer-rom-export: publication-check
 include mk/native.mk
 include mk/machine.mk
 include mk/assembly.mk

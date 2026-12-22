@@ -28,4 +28,4 @@ jobs:
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: make test trainer-diff TRAINER_SIM=iverilog CIRCUIT_JOBS=2
       - if: github.event.schedule == '40 3 * * 6'
-        run: make research-selectors trainer-symbolic-smoke CIRCUIT_JOBS=2
+        run: make research-selectors trainer-symbolic-smoke branch-controls-verify trainer-relocation-verify trainer-control-flow-verify CIRCUIT_JOBS=2

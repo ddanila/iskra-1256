@@ -30,6 +30,19 @@ class Provenance(unittest.TestCase):
                 evidence.validate(path)
 
     def test_export_rejects_uncommitted_pin(self):
-        with patch.object(evidence, "git", side_effect=["old", "new"]):
-            with self.assertRaisesRegex(ValueError, "uncommitted pin"):
-                evidence.publication()
+        with (
+            patch.object(evidence, "git", side_effect=["old", "new"]),
+            self.assertRaisesRegex(ValueError, "uncommitted pin"),
+        ):
+            evidence.publication()
+
+    def test_isolated_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for build in (root, root / "release/build"):
+                path = build / "research/branches/report.json"
+                path.parent.mkdir(parents=True)
+                evidence.sidecar(path).touch()
+            self.assertEqual(
+                list(evidence.reports(root)), [root / "research/branches/report.json"]
+            )

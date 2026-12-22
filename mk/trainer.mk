@@ -73,7 +73,7 @@ trainer-rom-closure: trainer-rom-prove terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_keyboard_routes --jobs $(CIRCUIT_JOBS)
 	$(PYTHON) -m tools.trainer_dispatch
 	$(PYTHON) -m tools.trainer_closure close
-trainer-rom-export: terminal $(TRAINER_ROM)/certificate $(TRAINER_ROM)/context-check
+trainer-rom-export: publication-check terminal $(TRAINER_ROM)/certificate $(TRAINER_ROM)/context-check
 	$(PYTHON) -m tools.trainer_closure export
 
 $(TRAINER_ROM)/media-search: cosim/trainer_media.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)

@@ -24,6 +24,7 @@ GENERATED = (
     "functional/p7.bin",
     "functional/valid.bin",
     "trainer/rom.bin",
+    "trainer/valid.bin",
     "workloads.json",
 )
 RTL = Path("build/rtl-coverage/coverage.json")
@@ -81,17 +82,17 @@ def sidecar(path):
 
 
 def stamp(path, command, parameters=None, catalog=True):
-    data = dict(
-        format=1,
-        revision=git("rev-parse", "HEAD"),
-        pins={str(p): git("rev-parse", "HEAD", root=p) for p in (CORE, HARDWARE)},
-        inputs=inputs(catalog),
-        catalog=catalog,
-        tools=versions(),
-        parameters=parameters or {},
-        output=digest(path),
-        command=command,
-    )
+    data = {
+        "format": 1,
+        "revision": git("rev-parse", "HEAD"),
+        "pins": {str(p): git("rev-parse", "HEAD", root=p) for p in (CORE, HARDWARE)},
+        "inputs": inputs(catalog),
+        "catalog": catalog,
+        "tools": versions(),
+        "parameters": parameters or {},
+        "output": digest(path),
+        "command": command,
+    }
     sidecar(path).write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
 
 
@@ -130,8 +131,30 @@ def publication():
             root=repo,
         ):
             raise ValueError(f"uncommitted sources in {repo}")
-    if git("status", "--porcelain", "--", *SOURCES, "isa", "captures"):
+    if git(
+        "status",
+        "--porcelain",
+        "--",
+        *SOURCES,
+        "isa",
+        "captures",
+        "docs/open-questions.md",
+    ):
         raise ValueError("commit research inputs before publication")
+
+
+def reports(build):
+    # Ignore independent build trees kept alongside the current measurements.
+    for folder in (
+        "compatibility",
+        "rtl-coverage",
+        "rtl-search",
+        "firmware-audit",
+        "p7",
+        "research",
+    ):
+        for path in (build / folder).rglob("*.evidence.json"):
+            yield path.with_name(path.name.removesuffix(".evidence.json"))
 
 
 def main(action):
@@ -161,10 +184,7 @@ def main(action):
         print("Native tests require Git, Make, Python 3.11+, C11, Icarus and Node.")
         print("Verilator accelerates replay. WASI is required only for browser export.")
     elif action == "check":
-        paths = {
-            p.with_name(p.name.removesuffix(".evidence.json"))
-            for p in Path("build").rglob("*.evidence.json")
-        }
+        paths = set(reports(Path("build")))
         for path in sorted(paths | {p for p in (RTL, COMBINED) if p.exists()}):
             validate(path)
             print("verified", path)

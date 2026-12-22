@@ -47,5 +47,14 @@ research-proof:
 	yosys -ql build/research/proof.log -p 'read_verilog -sv -DISKRA_RESOLVED rtl/p6.sv build/research/address.sv rtl/alu.sv rtl/datapath.sv rtl/flags.sv formal/rtl/research.sv; prep -top research_miter -flatten; sat -verify -prove mismatch 0 -show-inputs -dump_json build/research/counterexample.json'
 
 .PHONY: research-selectors
-research-selectors: trainer-rom-audit trainer-rom-prove
+research-selectors: trainer-rom-audit
+	$(MAKE) trainer-rom-prove
 	$(PYTHON) -m tools.selector_report
+
+.PHONY: trainer-relocation-verify
+trainer-relocation-verify: trainer circuit-library-tools
+	$(PYTHON) -m tools.relocation --jobs $(CIRCUIT_JOBS)
+
+.PHONY: branch-controls-verify
+branch-controls-verify: functional trainer circuit-library-tools
+	$(PYTHON) -m tools.branch_controls

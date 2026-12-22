@@ -19,7 +19,7 @@ literature-report: literature-verify basic-identify literature-diff
 	$(PYTHON) -m tools.literature --report
 
 .PHONY: literature-export
-literature-export: literature-report
+literature-export: publication-check literature-report
 	$(PYTHON) -m tools.literature --publish
 
 $(CIRCUIT)/output-search: cosim/output_search.c $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)

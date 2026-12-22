@@ -206,7 +206,9 @@ def controls(data, report):
                 if pos == limit:
                     codes = bytes(data[i] for i in selectors)
                     if algol and not (
-                        all(c == 0x92 for c in codes) or codes in (b"\xd0\xd1", b"\xd2")
+                        all(c == 0x92 for c in codes)
+                        or codes
+                        in (b"\xd0\xd1", b"\xd2", b"\xd0\xd1\x92", b"\x92\xd0\xd1")
                     ):
                         break
                     if not algol and codes not in (b"\x93", b"\x93\x94"):
