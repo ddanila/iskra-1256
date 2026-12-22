@@ -1345,3 +1345,14 @@ literature-extra-verify:
 	$(PYTHON) -m tools.applied archive
 test: literature-extra-test
 literature-report: literature-extra-report
+
+PERMUTE = build/trainer-permute
+$(PERMUTE)/runner: cosim/trainer_permute.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(PERMUTE)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+.PHONY: trainer-permute trainer-permute-smoke trainer-permute-verify trainer-permute-bench trainer-permute-report
+trainer-permute-verify: circuit-library-tools
+trainer-permute trainer-permute-smoke trainer-permute-verify trainer-permute-bench trainer-permute-report: $(PERMUTE)/runner
+	$(PYTHON) -m tools.trainer_permute $@ --jobs $(CIRCUIT_JOBS)
+test: trainer-permute-smoke

@@ -102,13 +102,17 @@ def check_unmapped_pair(rows, target):
     raise ValueError(f"Missing read at ${pending:04X}")
 
 
-def replay(item, trainer, count, *, media_in=None, media_out=None):
+def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=None):
     if (media_in is None) != (media_out is None) or (media_in is not None and "p12" not in item):
         raise ValueError("explicit media require both input and output on a П12 run")
     name = item["id"]
     trace = FOLDER / (name + ".txt")
     trace.unlink(missing_ok=True)
-    data = image("trainer" if trainer else "p7") + " ".join(item["contacts"]).encode()
+    if rom_image is None:
+        rom_image = image("trainer" if trainer else "p7")
+    if len(rom_image) != 32768:
+        raise ValueError("Expected 16 KiB ROM and matching validity mask")
+    data = rom_image + " ".join(item["contacts"]).encode()
     kib = item.get("ramKiB", 4)
     args = [int(trainer), int(bool(item.get("rally"))), int(bool(item.get("adc"))), kib]
 
@@ -128,7 +132,7 @@ def replay(item, trainer, count, *, media_in=None, media_out=None):
         env["ISKRA_P12"] = trainer_block.settings(item)
         block = trainer_block.input_block(item) if media_in is None else media_in
         options = [int(not item.get("printerDisconnected")), 0, len(block)]
-        data = image("trainer") + block + " ".join(item["contacts"]).encode()
+        data = rom_image + block + " ".join(item["contacts"]).encode()
 
     def execute(engine, limit=count + 1, detail=0):
         proc = subprocess.run(

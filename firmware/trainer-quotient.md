@@ -158,9 +158,9 @@ header in B2 and the routine returns directly.
 
 In П10 the [second dispatch](trainer/01_runtime.asm#L702) selects
 $0686 without the INT setup. At [the mode test](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=06C9&recording=split-high-a&step=123781#machine-code)
-the low digit of A3 is zero. $06CB…$06D1 would copy the quotient back
-on the same page. This reading comes from the instructions and the
-П7 comparison. It is still an unobserved exit on П10.
+the low digit of A3 is zero. The [snapshot experiment](#test-the-other-exit)
+confirms that $06CB…$06D1 copy the quotient back on the same page
+when that digit is nonzero. No reviewed keyboard session takes this exit.
 
 Assigning a real to an integer variable on the trainer takes a
 [different path](alternate-paths.md#integer-assignment). Compare
@@ -222,3 +222,82 @@ An arrival at either product call in mode two with a different
 operation would require rechecking the argument. Keep the alternate
 instructions visible and distinguish their proposed meaning from the
 [observed INT behavior on П7](#why-int-can-use-the-other-exit).
+
+## Test the other exit
+
+In **split-high-a**, stop just before `$06C8`. Change A3 to 1.
+The subtraction leaves `$FF` in ACC with W1 and W2 clear. At `$06C9`
+the branch falls through to `$06CB`. The branch clears ACC, so
+`ST A1` selects destination zero. The copy at `$075B` moves the eight
+pairs at `$10–$17` to `$00–$07`. At `$0678` B2 receives the saved
+header `$01`. The first group now represents **53**.
+
+This happens for every nonzero low digit of A3 regardless of the upper
+digit. When the low digit is zero, the branch selects `$06DB` and the
+first group still holds the remainder. The [caller analysis](../tools/decision-proofs.mjs)
+finds operation six with mode zero at this entry under its reviewed
+dispatch and helper assumptions. Changing A3 directly tests the contract
+of the copy routine. It gives no evidence that a trainer program can
+select this path.
+
+### Run the experiment
+
+From the repository root with the pinned submodules present, use
+`make trainer-permute-smoke` for the short regression. It runs in
+`make test` and includes reversed input order, a one-step budget and
+three deliberate faults in carry, branch selection and copied data.
+To inspect one case after building the runner, use
+
+```sh
+python3 -m tools.trainer_permute --case selector-1
+```
+
+Read `build/trainer-permute/trace.txt` for the pre-instruction state
+and hit counts. Compare with `selector-16` to change only the high
+digit relative to zero. Other examples include `int-neg-123-7` and
+`digits-87654321`.
+
+| Target | What it checks |
+|---|---|
+| `make trainer-permute` | Full native campaign with the independent BigInt calculation |
+| `make trainer-permute-verify` | Also replay the original contacts on the C edge model and compare SUB.L and BW2 for every selector with C, pinned Rattle and RTL |
+| `make trainer-permute-bench` | Time fresh execution on one worker, including batch I/O and excluding generation of expected results |
+| `make trainer-permute-report` | Recheck the campaign and write a coverage summary |
+
+The [generator](../tools/trainer-permute.mjs) crosses both numerator signs
+and magnitudes 1 through 9999 with positive divisors 1 through 9. A
+second check uses integer division directly. It also permutes digits
+1 through 8 against divisor 7 and probes scale, leading-zero and
+precision boundaries with valid packed digits. Division by zero and
+malformed packed digits are outside this experiment.
+
+### Read the evidence
+
+Each native batch boots the original 4 KiB trainer once and records
+the first split during an uninterrupted keyboard replay. Restoring the
+snapshot at `$0686` must reproduce the complete state at `$06C8` and
+`$06DB`. Restoring at `$06C8` must also reproduce `$06DB`. The snapshot
+includes the contact cursor and polling history. This fixture has no
+attached external devices. The runner rejects snapshots with mutable
+external pointers.
+
+The report separates the unmodified split, changed operands at
+`$0686` and synthetic selectors at `$06C8`. Each arithmetic case
+checks the quotient, remainder, divisor, headers, mode, subtraction
+flags and branch. Execution ends as soon as the ordinary branch reaches
+`$06DB` or the alternative has stored B2 at `$0678`. The ROM audit
+receives no new coverage from this campaign.
+
+Under `build/trainer-permute/`, see `report.md` and the per-target JSON.
+Branch mask 1 means fall-through, 2 means taken and 3 means both.
+`bench.json` compares a cold **entire session** with a restored
+**single split** of the same example. The ratio measures work avoided
+by that narrower replay. Report timings separately from campaign digests.
+
+Set `CIRCUIT_JOBS=1` to limit parallelism. Repeating an interrupted
+campaign reuses completed batches keyed by runner, image, contacts,
+instruction budget and ordered input bytes. Every run regenerates and
+checks the expected results. Use `python3 -m tools.trainer_permute --fresh --jobs 6`
+to bypass the cache. A mismatch or exhausted instruction budget produces
+a failure list with individual replay commands and a trace of the first
+failure. The default budget is 8192 instructions per restored case.
