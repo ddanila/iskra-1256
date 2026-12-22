@@ -153,11 +153,8 @@ $2EF9 supplies one for the store at $2EFA. Follow the flag at $36.
 ## Verify the two experiments
 
 Run `make firmware-reader RESTORED=1` and
-`python3 -m tools.trainer_block`. The [source programs](../tools/trainer_block.py)
+`python3 -m tools.trainer_block`. The [senders](../tools/trainer_block.py)
 stop before their next key. The [receivers](trainer-replays.json)
 supply only TAPE and the new contacts. The [step checks](../tools/trainer_pause.py)
-follow the loaded bytes, flag writers, stores and returns. Compare
-the [assignment](../tools/debug-algorithms.mjs) and
-[attribute](../tools/parameter-algorithms.mjs) predictions with the
-instruction replays. The circuit comparison starts at reset for both
-the writer and each receiver. There is no injected RAM or PC state.
+follow the loaded bytes, flag writers, stores and returns. The circuit
+comparison starts at reset for both the writer and each receiver.

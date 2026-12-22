@@ -1,6 +1,9 @@
 # Contemporary accounts of the Искра-1256
 
-See the [engineering studies](engineering.md), [applied studies](applied.md) and [local reading copies](literature-extra.md). The first five accounts follow below.
+Five published accounts, what each documents, and what a replay on the
+existing ROMs can test. Other sources are in the [engineering](engineering.md)
+and [applied](applied.md) studies, with file locations in
+[additional sources](literature-extra.md).
 
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or start with `make sources literature-test`. The examples use keyboard
@@ -8,21 +11,24 @@ contacts, the existing ROM images and 4 KiB RAM. Reconstructed examples
 are modern implementations. The two Dushanbe programs have separate
 [printed sources and adaptations](fortran-1986.md).
 
-| Command | Result |
-|---|---|
-| `make literature-fetch literature-verify` | Download the [pinned editions](literature.json) with curl. Verify SHA-256 and page ranges with Poppler. Keep the magazine and extract spread 12 separately. |
-| `make nord4-test rostov-test` | Native scientific and peripheral checks without downloading PDFs |
-| `make literature-diff` | Compare native and edge-model runs, including trainer examples |
-| `make cassette-fetch cassette-analyze` | Optional [audio reconstruction](../captures/cassettes/recovered/) for Side 2 |
-| `make basic-identify` | Verify complete blocks, decode linked lines and retain byte offsets |
-| `make literature-report` | Combine comparisons and source claims in `build/literature/report.md` |
-| `make literature-deep-report` | [Guarded ROM search, cassette grammar, operator controls, numerical analysis and local bus](literature-deep.md) |
-| `make literature-export` | After [firmware-export](firmware-audit.md#publish-to-dac) on the same committed revision, generate `build/browser/literature.json` for DAC's `src/iskra-literature.json` |
+- `make literature-fetch literature-verify` downloads and checks the
+  [pinned editions](literature.json).
+- `make nord4-test rostov-test` runs the native checks without PDFs.
+  `make literature-diff` repeats them on the edge model.
+- `make cassette-fetch cassette-analyze basic-identify` rebuilds the
+  Side 2 evidence from [audio](../captures/cassettes/recovered/).
+- `make literature-report` combines comparisons and source claims in
+  `build/literature/report.md`. The [deeper studies](literature-deep.md)
+  have their own target.
+- `make literature-export` prepares `build/browser/literature.json` for
+  DAC's `src/iskra-literature.json`. Run it after
+  [firmware-export](firmware-audit.md#publish-to-dac) on the same
+  committed revision.
 
-The per-study JSON reports in `build/literature/` retain observations.
-**Documented** describes a publication. **Observed** means a specified
-experiment produced the result. **Reconstructed** marks supplied software,
-data or interpretation. A **contradicted** reading fails a stated test.
+The reports label each claim. **Documented** describes a publication.
+**Observed** means a specified experiment produced the result.
+**Reconstructed** marks supplied software, data or interpretation.
+A **contradicted** reading fails a stated test.
 **Unresolved** identifies the missing evidence. Matching CPU implementations
 can share an incorrect assumption about a peripheral or run the same faulty ROM.
 

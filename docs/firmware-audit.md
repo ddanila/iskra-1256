@@ -1,25 +1,21 @@
 # Which Iskra ROM bytes actually ran?
 
-[Open the DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit).
-Select a byte to inspect the assembled line, its provenance and the first
-session that witnessed each role. Replay a discovery in a separate emulator.
-The older machine-code lab and trainer panel retain their original corpora.
+This audit records, for every byte of both ROMs, whether a session executed it
+as an instruction, consumed it as an operand or read it as table data, and
+which session did so first. [Open the DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
+to inspect a byte and replay its witness, or [run the investigation](#run-the-investigation)
+for the totals in `build/firmware-audit/<image>/report.md`.
 
-See the [trainer ROM investigation](trainer-rom.md) for the independent read checks and evidence filters.
-
-See the [64 KiB workspace investigation](ram64.md) for a replay of the museum photograph and the retained expression guard.
+The first sections follow individual discoveries. [Source decisions](#source-decisions)
+explains how evidence turns into assembly boundaries. The
+[trainer ROM investigation](trainer-rom.md) covers bytes that never ran.
 
 ## Observations
 
-Run `make firmware-audit-report RESTORED=1` for the per-image maps and
-totals in `build/firmware-audit/<image>/report.md`. [Build the reader](#from-audit-events-to-the-instruction-reader)
-to compare instruction coverage with byte coverage in `build/semantic/readability.md`.
-The [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
-distinguishes instruction, operand and table reads. Count the union
-to measure byte coverage. A change to a previously seen role can
-leave that total unchanged. Compare П7 $37C9 with trainer $0808 and
-$0950. Each gained a second use. At trainer $0B01 the TABLE
-instruction can even read its own opcode as a character.
+Count the union of the three roles to measure byte coverage. A new role for a
+byte already seen leaves that total unchanged, as at П7 $37C9 and trainer $0808
+and $0950. At trainer $0B01 the TABLE instruction can even read its own opcode
+as a character.
 
 A retirement proves that this emulator completed the instruction. We infer
 the second byte from the instruction width, wrapping within its 256-byte
@@ -33,9 +29,8 @@ cannot recover the historical values of missing bits.
 
 ## Store and reload a string
 
-Use a blank virtual cassette and 4 KiB of RAM. Select `p7-string-rewind`
-in the DAC audit or enter the [media regression](../tests/test_media.py)
-one line at a time.
+Use a blank virtual cassette and 4 KiB of RAM. This is session
+`p7-string-rewind`, also in the [media regression](../tests/test_media.py).
 
 ```text
 "TEST"=>СА01
@@ -47,7 +42,6 @@ F04(2)
 
 The native run retires 472,953 instructions. The circuit comparison
 matches the display, checkpoints, final RAM and both 256-byte zones.
-The browser test checks the printed TEST and the complete tape digest.
 This replay revealed instructions previously marked as data. At $1F70 the
 selector 2 reads $1F74 and enters $1F75. The reconstructed calls at
 $20E4 and $20DE reach $3677 and $3600. See the [copy loop](../firmware/reading-paths.md#follow-a-cassette-field-in-both-directions).
@@ -57,10 +51,8 @@ a physical cassette drive.
 
 ## Follow the two word lookups
 
-On the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit),
-choose **Compare listings** for П7 or select the trainer and choose
-**Compare PAUSE and STOP**. Each pair starts from reset with 4 KiB.
-The buttons above the comparison open the corresponding ROM bytes.
+The DAC map shows both pairs under **Compare listings** (П7) and
+**Compare PAUSE and STOP** (trainer). Each run starts from reset with 4 KiB.
 
 ### П7 lists the remaining statements
 
@@ -128,19 +120,8 @@ appendix I, execution 3, identifies S83 as CHAR and S79 as DEBUG.
   $0BBB. The five ordered $0A07 reads cover $0A29–0A2D. These seven
   bytes are newly witnessed data. The control selects token $CC.
 
-### Native reproduction
-
-```sh
-make firmware-word-search TARGET=pause
-make firmware-word-search TARGET=print
-make firmware-words
-```
-
-The directed searches score matching table slots and the selecting
-branch. Both succeeded before broad mutation was needed. Search results
-and chronological traces go in `build/firmware-words/`. The paired checks
-verify the final contact separately from keyboard echo. The full audit
-also compares circuit digests and tests the WebAssembly display.
+Reproduce both word lookups with `make firmware-words`, or repeat the directed
+search with `make firmware-word-search TARGET=pause` or `TARGET=print`.
 
 ## Reproduce both jump messages
 
@@ -157,9 +138,7 @@ each line with ПУСК. The first two lines store a jump and a valid target.
 
 The display shows **НЕ ВЫПОЛНЕН**, then statement 2. Repeat from reset
 with just the 2 in the comparison changed to 1. The display shows
-**ВЫПОЛНЕН** and skips the label. Select **Replay both jumps** on the
-[DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit) to
-compare the two 18-contact recordings.
+**ВЫПОЛНЕН** and skips the label.
 
 | Recording | Retirements | B4 at $1827 | W2 after SUB | Call | Reads by $0548 |
 |---|---:|---:|---:|---|---|
@@ -188,13 +167,11 @@ The false condition skips the jump, so the target can be absent.
 СЧЕТ СТОП
 ```
 
-Run `make firmware-completion` for all three native checks. They use the
-fast C core and verify the display, selector state, stack, transfers and
-ordered reads. The [audit corpus](../firmware/audit-runs.json) includes
-the circuit-checked contacts and digests. Both the prefix `НЕ ` and the
+Run `make firmware-completion` for all three native checks.
+Both the prefix `НЕ ` and the
 shared suffix have witnessed reads. Omitting the start number also
 exercises the instructions at $059E–05A5. The comparison with $12 succeeds
-and $05A5 supplies 2 for A3.H. The assembler produces the same ROM and validity mask.
+and $05A5 supplies 2 for A3.H.
 
 ### Separate F01 example
 
@@ -212,17 +189,12 @@ error 1, so this message does not establish that the expression succeeded.
 
 ## Trainer dictionary
 
-Open **Trainer dictionary** on the trainer map. A complete lookup starts
-at $0CE7, reads the length via $0B71 and the offset via $0BBB, then
-reads each successive byte via $0A07 or $0B01. The editor also calls
-the length helper from $25B9 to measure width. Counting those reads or
+A complete lookup starts at $0CE7, reads the length via $0B71 and the offset
+via $0BBB, then reads each successive byte via $0A07 or $0B01. The editor also
+calls the length helper from $25B9 to measure width. Counting those reads or
 marking every string overlapping a visited byte would inflate coverage.
-
-The [empty name](#how-the-trainer-prints-pr) provides a complete PR
-lookup. The native batch probe checks the retirement total for each
-session against the audit.
-It records the first session for each caller, the text ranges shared by
-entries and which of the verified extra sessions can be replayed in DAC.
+`make firmware-dictionary` writes the first complete lookup per entry to
+`build/firmware-words/dictionary.md`.
 
 ### END OF FILE
 
@@ -230,9 +202,8 @@ Start with 4 KiB and an empty virtual cassette, then press TAPE once
 (contact $27). The trainer prints `!0020 TAPE` followed by
 `!0022 END OF FILE`. Both CPU models agree through the final keyboard
 wait at 1,366,056 retirements. The browser repeats the result in
-`dictionary-eof`. The control with the cassette disconnected prints
-`!0143 ERROR` after 3,058 retirements. Both models reproduce that
-control too. The audit worker explicitly disconnects the drive for this control.
+`dictionary-eof`. With the cassette disconnected, both models print
+`!0143 ERROR` after 3,058 retirements.
 
 1. $1506 calls $1572, which calls $1F36. Command $0F at $1F53 queries
    **device 8**. A disconnected device gives a zero low bit and $1F59
@@ -270,9 +241,9 @@ here, so an exhausted valid trainer file remains untested.
 
 ### How the trainer prints PR
 
-Open **Trainer dictionary** in the [trainer map](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0B94#machine-code).
-Choose **$DF · PR** and **Replay token-tail-pr**. The final screen
-ends in `FUNCTION )` and `!0003 RUN`. PR scrolled past much earlier.
+[Replay `token-tail-pr`](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0B94#machine-code)
+from entry **$DF · PR**. The final screen ends in `FUNCTION )` and
+`!0003 RUN`. PR scrolled past much earlier.
 
 The [input](../tools/token_tail.py) passes a bare parameterless F
 and then an unassigned A. After the class mismatch, the [name scan](../firmware/trainer-links.md#a-missing-name-prints-pr)
@@ -317,34 +288,14 @@ at $FC. The audit checks the number of reads at $211C, the exit
 after the wrap and the actual table accesses. Static range checks
 in the reader do not add coverage.
 
-Reproduce from the repository root. The full audit checks the
-power-on streams. The two Python commands compare bus events in
-shorter windows and the related address-zero scans.
-
-```sh
-make firmware-audit-verify RESTORED=1
-make firmware-dictionary
-python3 -m tools.token_tail
-python3 -m tools.argument_scans
-```
-
-Open `build/firmware-words/dictionary.md` for the first complete
-lookup per entry. Use `make firmware-words` for the ordinary message
-controls and `make firmware-word-search TARGET=pr` or `TARGET=eof`
-to repeat the earlier keyboard searches.
+`python3 -m tools.token_tail` compares bus events around these reads, and
+`python3 -m tools.argument_scans` the related address-zero scans.
 
 ## RECORD and automatic verification
 
-To save a program and run it in a fresh machine, use [the П12
-experiment](../firmware/trainer-block.md). To reproduce the earlier
-256-byte adapter behavior at revision `356078b`, run the matched
-controls below. Both services remain selectable on the same map.
-
-Select the trainer on the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit)
-and choose **Replay all three**. The first column shows disconnected TAPE,
-the second shows TAPE with an empty drive, and the third records to a new
-empty drive. Each worker starts with its own 4 KiB RAM and media. Expand
-**Recorded zone** to inspect the bytes from the third worker.
+This is the behavior of the logical 256-byte adapter as of
+revision `356078b`. It cannot complete a trainer round trip. To save a program
+and run it in a fresh machine, use [the П12 experiment](../firmware/trainer-block.md).
 
 | Session | Contact | Last line | Retirements |
 |---|---|---|---:|
@@ -401,137 +352,77 @@ explicit reply sequences. They leave the physical zone format open.
 
 ### Reproduce the cassette investigation
 
-```sh
-make firmware-cassette-search
-make firmware-cassette-verify
-```
-
-The first target searches the short adapter. The attempt to read
-a trainer-generated zone hits the 20 million instruction limit per contact. After the first 256 bytes
-the adapter stays busy. A queued second TAPE contact is never consumed.
-Protected RECORD leaves the medium empty and first mismatches at RAM
-$0026. The timed transport gives the same final diagnostics as the
-instant adapter. Use the separate П12 service to complete the round trip.
-
-Under `build/firmware-cassette/`, `matrix.json` records each case,
-command/status counts in decimal, dispatch counts in slot order and
-checksum successors. Each case has an aggregate `events` file and a
-`transfer` trace. The first two columns are hexadecimal PC and successor.
-The remaining decimal columns give input ACC with W1/W2 in bits 8/9,
-output ACC, stack depths, device input and output, last RAM address
-(65536 if absent) and value, A4, A5 and media position. Detailed rows
-stop at 150,000. C, D and T summarize all commands, dispatches and final
-media state. `record.tap` contains the single captured zone.
-
-The second target checks the retained TAP controls against circuit
-digests and runs [the independent П12 comparison](../firmware/trainer-block.md#reproduce-the-comparison).
-Inspect `p12.json` and the generated `.block` files in the same folder.
-The DAC export also checks the browser display, cassette position and
-exact bytes. It feeds the actual RECORD output to a fresh instance.
+`make firmware-cassette-search` explores the short adapter and
+`make firmware-cassette-verify` replays the retained controls on the circuit
+and runs [the П12 comparison](../firmware/trainer-block.md#reproduce-the-comparison).
 No run supplies a PC, patches RAM or forces device replies.
+
+Reading back a trainer-generated zone hits the 20 million instruction limit per
+contact. After the first 256 bytes the adapter stays busy, and a queued second
+TAPE contact is never consumed. Protected RECORD leaves the medium empty and
+first mismatches at RAM $0026. The timed transport gives the same final
+diagnostics as the instant adapter.
+
+Each case under `build/firmware-cassette/` has an aggregate `events` file and a
+`transfer` trace. The trace columns are:
+
+- PC and successor, in hexadecimal. The rest are decimal.
+- Input ACC with W1/W2 in bits 8/9, then output ACC.
+- Stack depths, device input and output.
+- Last RAM address (65536 if absent) and value, A4, A5 and media position.
+
+Detailed rows stop at 150,000. Rows C, D and T summarize all commands,
+dispatches and the final media state.
 
 ## Source decisions
 
 The [boundary manifest](../firmware/audit-boundaries.json) records newly
-decoded starts. The assembler verifies the remaining boundaries
-against the prior hashes. Both 16 KiB images and their validity masks
-must be unchanged. Unseen regions also contain plausible
-static instructions, tables and text.
+decoded starts. The assembler verifies the remaining boundaries against the
+prior hashes, and both images and their validity masks must be unchanged.
+Unseen regions also contain plausible static instructions, tables and text.
 
-Open `build/firmware-audit/<image>/listing.asm` after the audit.
-It uses the same reviewed starts and full role map as the stock
-disassembler in DAC. The audit assembles this listing again and
-compares instruction widths, bytes and validity flags with the
-source. Look for `executed + table` at $0B01, $0B02, $0BB2, $0BB4,
-$0BFC and $0BFD. The shared instruction bytes have both a retirement
-and a table witness. For example, $0BFD is a CALL. $0BFE is its
-operand and a table slot. Neither byte needs a separate data line.
+**A table read alone cannot establish an instruction boundary.** An observed
+start needs a retirement, and every such start has an instruction in the
+sources. The audit rejects executed data directives and stale uncertainty
+markers on witnessed bytes.
 
-The keyboard catalog alone reads $1680…$1684 as grammar records.
-The [changed COMMON cursor](../firmware/trainer-grammar-faults.md)
-also executes them. Compare `build/asm/trainer.asm` with
-`build/firmware-audit/trainer/listing.asm`. The stock listing and DAC
-say `audit + table` when the declared width matches the separate
-audit manifest. The full audit checks a completed retirement at that
-width and prints `executed + table`. A table read alone cannot establish
-a boundary. The parser still checks the three records across it.
+One byte can hold several roles. The listing in
+`build/firmware-audit/<image>/listing.asm` marks these `executed + table`. The
+stock listing and DAC say `audit + table` when only the audit manifest supplies
+the width.
 
-For a CALL with both bytes also read as data, follow
-[the priority comparison](../firmware/trainer-operands.md#a-call-made-of-priorities)
-at $3935. The same execution eventually reaches $2311. That CALL
-includes the opcode of the dimension decoder as its operand.
-Compare the two [product returns](../firmware/trainer-products.md)
-that use an opcode and a page number as offsets. Check each role
-against its reader or retirement, then test the destination.
+| Byte | Roles |
+|---|---|
+| П7 $37C9 | Operand of the branch at $37C8 in catalog-manual-delimiter, dispatch slot at $37BA in p7-318. Intent unknown |
+| Trainer $0808 | Operand of the branch at $0807, and SUB B2 when a [negative ENTIER](../firmware/alternate-paths.md) enters it by the call from $0949 |
+| Trainer $0950 | Operand of the jump at $094F, and an instruction entered from $0902 in the [integer-real replay](../firmware/alternate-paths.md#integer-assignment) |
+| Trainer $0B01, $0B02, $0BB2, $0BB4, $0BFC, $0BFD | Instructions that also supply [dictionary bytes](#how-the-trainer-prints-pr) |
+| Trainer $1680…$1684 | Grammar records, and instructions after a [changed COMMON cursor](../firmware/trainer-grammar-faults.md) |
+| Trainer $3935 | A CALL with [both bytes also read as priorities](../firmware/trainer-operands.md#a-call-made-of-priorities) |
 
-* At П7 $37C9 the branch at $37C8 owns the operand in
-  catalog-manual-delimiter. Session p7-318 also uses that byte as a
-  dispatch slot at $37BA. Preserve both observations. Intent is unknown.
-* П7 p7-942 reads two additional slots at $3810–3811 and runs the
-  save and shift paths at $382F and $384E. Session p7-593 reaches the
-  statement setting at $19BE and p7-1236 reaches the bank change at $2DFD.
-* In the trainer, compare WRITE(7,1) followed by 1FORMAT(5HHELLO)
-  with 1FORMAT(2(5HHELLO)). The first exposes the counted field loop at
-  $3480. The second additionally visits the repeat paths at $3436 and
-  $3444. The new names describe these examples. An input may contribute
-  coverage even if it ends in a diagnostic.
-* Every observed start has an instruction in the reviewed sources. The
-  trainer branch at $0807 uses the byte at $0808 as its operand. The
-  [negative ENTIER case](../firmware/alternate-paths.md) also enters
-  that byte as SUB B2. The role value is 3. The audit requires both
-  uses and checks the call from $0949 and the full-byte read of B2.
-  At $094F the jump to $0922 still owns $0950. The [integer-real replay](../firmware/alternate-paths.md#integer-assignment)
-  enters $0950 from $0902 and fetches the immediate at $0951. The audit rejects executed data directives and stale
-  uncertainty markers on witnessed instructions and table reads.
-* [The short read](../firmware/alternate-paths.md#when-the-cassette-runs-out-of-fields)
-  explains the zero reply slot at $328A. The cassette runs also read
-  $1552 and $1F1F. The grammar ranges have observed readers, but individual
-  field meanings remain open.
+Sessions that extended the map elsewhere:
 
-Use [the replay inputs](../firmware/trainer-replays.json) to follow these paths.
+- П7 p7-942 reads two additional slots at $3810–3811 and runs the save and
+  shift paths at $382F and $384E. p7-593 reaches the statement setting at $19BE
+  and p7-1236 the bank change at $2DFD.
+- In the trainer, WRITE(7,1) with 1FORMAT(5HHELLO) exposes the counted field
+  loop at $3480. 1FORMAT(2(5HHELLO)) additionally visits the repeat paths at
+  $3436 and $3444.
+- **array-io** and **format-reversion** reach $31F6 and $0DF6 via the nonzero
+  count at $3D6A. **boolean-literal** reaches $2DB1 through an
+  [unnamed output field](../firmware/trainer-fields.md).
+- **power-within** reaches [$07AA](../firmware/trainer-scales.md),
+  **pass-label** $1F6E and **short-argument** [$33D3](../firmware/trainer-arguments.md)
+  before RUN restarts.
+- [The short read](../firmware/alternate-paths.md#when-the-cassette-runs-out-of-fields)
+  explains the zero reply slot at $328A. The cassette runs also read $1552 and
+  $1F1F. The grammar ranges have observed readers, but individual field
+  meanings remain open.
 
-* [Typed fields](../firmware/trainer-fields.md) show how **array-io** and
-  **format-reversion** reach $31F6 and $0DF6 via the nonzero count at $3D6A.
-  **boolean-literal** reaches $2DB1 through an unnamed output field.
-* For [arguments](../firmware/trainer-arguments.md) and
-  [scales](../firmware/trainer-scales.md), compare **power-within** at
-  $07AA, **pass-label** at $1F6E and **short-argument** at $33D3 before
-  RUN restarts. Use `python3 -m tools.trainer_limits` for cases stopped by
-  the decimal guard and `make firmware-digits` for directed register tests.
-* The [grammar and DEBUG examples](../firmware/trainer-debug.md)
-  compare a failure at $24F3 with its eventual report and follow a
-  comment through its end address. **nest-self-28** restores a
-  grammar cursor after pointer zero has crossed into page $0E.
-  The [listing checks](../tools/debug-algorithms.mjs) bound both
-  class-one slots separately from the input coverage. The
-  [bounded execution checks](../firmware/trainer-cursors.md#reaching-the-class-one-entry)
-  also reach $291C before the link scan repeats.
-* The [call and return controls](../firmware/trainer-calls.md) follow
-  **return-small** and **return-inferred** past 0104. The
-  [reader checks](../tools/call-algorithms.mjs) predict the selected
-  built-in, argument count, saved assignment and packed result reads.
-  Compare **formal-inner** with **formal-evaluate** to see how
-  [the link in T](../firmware/trainer-links.md) changes. The
-  [additional predictions](../tools/link-algorithms.mjs) check both
-  type bits in an addition and the final header of a shared slot.
-* [COMMON](../firmware/trainer-storage.md) shows how an array element can
-  overwrite another variable. In the [editor](../firmware/trainer-editor.md),
-  compare the DELETE cursor sequence with the final text. Separate
-  [selector checks](../tools/editor-algorithms.mjs) bound unread indexes.
-* For [computed jumps](../firmware/trainer-transfers.md), run
-  `python3 -m tools.computed_goto` to compare circuit and reference events
-  over three cycles of the 87-instruction link scan. Use
-  `python3 -m tools.argument_scans` to trace [the saved grammar cursor
-  and the extra returns](../firmware/trainer-cursors.md) into that
-  same scan. Bounded runs and directed checks stay outside audit coverage.
-* The [capacity checks](../firmware/capacity.md) show how $26F6–26FA
-  replaces an out-of-range upper bound with $0E00 and why a missing
-  closing quote leads to 180 writes in П7 **quote-limit**.
-
-The [declaration and listing comparisons](../firmware/trainer-declarations.md)
-trace an asterisk from П10 into the П9 copy loop. **repeat-below**
-reaches the decimal guard after 153,461 matching instructions. This
-bounded comparison stays outside the totals.
+An input may contribute coverage even if it ends in a diagnostic. Bounded runs
+and directed register checks stay outside the totals, including the computed
+jump and capacity checks and **repeat-below**, which reaches the decimal guard
+after 153,461 matching instructions.
 
 ### Keyboard Reset after a run
 
@@ -584,156 +475,113 @@ $0C43 clears console_mode and $0C45 returns to $09FB both times.
 ### Busy and fault replies
 
 The [015-30 comparison](../firmware/printer.md) reaches $0C28 in
-**paper-report-fault** and $0C29 in **paper-report-busy**. The
-optional `daro` field supplies two counts of busy polls and a paper
-fault flag. With a printer file attached the terminal accepts the
-same controls as `ISKRA_DARO=2,2,0`. Omit this variable for the
-original always-ready device. Each search starts with a fresh device.
-
-Run `python3 -m tools.trainer_devices` to check the long always-ready
-control. Run `python3 -m tools.p7_printer` for the bounded comparison
-with a failed redirected console. The [П7 deck](../firmware/p7-printer-replays.json)
-and [trainer deck](../firmware/trainer-replays.json) include the
-completed printer and interrupted input runs. The reader and browser
-check the printed bytes separately from the CRT.
+**paper-report-fault** and $0C29 in **paper-report-busy**. The optional `daro`
+field supplies two counts of busy polls and a paper fault flag. In the terminal,
+attach a printer file and set `ISKRA_DARO=2,2,0`. Omit it for the original
+always-ready device.
 
 ### Bounded circuit recordings
 
-Some programs enter a repeatable loop. Others lead to a new table
-slot before a long scan. Keep the exact contacts in
-[the bounded case generator](../tools/trainer_prefixes.py). Record the
-read step, reader, slot, next PC and final step. For TABLE also record
-the loaded byte, including zero. Stop the
-native recorder at that boundary, starting with the same power-on
-state and 4 KiB used by the circuit. Reject a missing key, early
-wait, unexpected dispatch or mismatched processor state.
+Some programs enter a repeatable loop, and others reach a new table slot just
+before a long scan. Neither returns to a keyboard wait, so the completed-session
+audit cannot count them. A bounded recording keeps the evidence anyway:
 
-The native recording includes every instruction. The detailed
-circuit comparison begins before the selected operation. The
-instruction reader replays the full recording, checking the memory
-size, absent accesses, flags, stack and effects. The generated
-report separates these steps from the sessions that reached a wait.
-The byte map retains the completed-session role bits. Its
-**Bounded recordings** filter includes the readers and slots, the
-instructions and operands reached only here, and branch exits absent
-from completed sessions. For example, [RETURN in an open DO](../firmware/trainer-return.md)
-reaches $2DAA from a branch that also occurs in completed sessions.
-The reader records that step with the actual flag writer and bit in
-`prefixOutcomes`. It keeps the audit edges, counts and flags separate.
-Use [the separate boundaries](../firmware/bounded-boundaries.json)
-to check that these retirements still have their exact source widths.
-The reader compares this set with the recordings on every build.
+- [The case generator](../tools/trainer_prefixes.py) holds the exact contacts,
+  the read step, reader, slot, next PC, final step and, for TABLE, the loaded
+  byte including zero.
+- The native recorder stops at that boundary from the same power-on state and
+  4 KiB as the circuit. A missing key, early wait, unexpected dispatch or
+  mismatched state rejects the case.
+- The native recording includes every instruction. The detailed circuit
+  comparison begins before the selected operation.
+- For a repeated state the boundary includes two complete passes and the first
+  retirement of the next.
+- For a guard, both models also attempt the next fetch. Its opcode and address
+  identify where the evidence ends.
 
-Run `python3 -m tools.trainer_position --jobs 8` to reproduce
-[the pointer sweep](../firmware/trainer-position.md). In a guarded
-recording, both models also attempt the next fetch. Its opcode
-and address identify where the evidence ends. A selected destination
-can be unlisted even when the dispatch itself retired correctly.
+DAC shows these under the **Bounded recordings** filter, apart from the audit
+edges, counts and flags. Branch exits seen only here are in `prefixOutcomes`.
+For example, [RETURN in an open DO](../firmware/trainer-return.md) reaches $2DAA
+from a branch that also occurs in completed sessions. Every bounded retirement
+must still match a source width in
+[bounded-boundaries.json](../firmware/bounded-boundaries.json).
 
-Use [the $3501 case](../firmware/trainer-tags.md) as an example.
-The listing contains PAGE under the CALL operand even though this
-entry has no completed visit. Trace the [keyboard map](../firmware/keyboard.md)
-separately. A host test of SHIFT or LOCK alone does not demonstrate a
-ROM lookup.
-
-The [product examples](../firmware/trainer-products.md#when-the-same-call-does-not-reach-a-wait)
-include both a rejected decimal input and repeated states.
-`python3 -m tools.trainer_prefixes` checks the guard separately.
-For a repeated state the boundary includes two complete passes
-and the first retirement of the next. Use **Next pass** to
-compare the corresponding instructions in DAC.
+A selected destination can be unlisted even when the dispatch itself retired
+correctly. At [$3501](../firmware/trainer-tags.md) the listing contains PAGE
+under the CALL operand although no completed session enters it.
 
 ## Run the investigation
 
-Initialize the pinned submodules and prepare the [restored inputs](../README.md#native-firmware-research).
-The terminal and circuit runners use native C. The full audit also uses
-the local Node assembler driver. The workload catalog lives in
-`build/workloads.json`. All commands below run without DAC or a WASI SDK.
+Prepare the [restored inputs](../README.md#native-firmware-research). The
+commands need native C and Node, but no DAC checkout or WASI SDK.
 
 ```sh
-make firmware-audit
+make firmware-audit          # baseline
 make firmware-search FIRMWARE_SEED=1256 FIRMWARE_COUNT=2048
 cmp firmware/audit-runs.json build/firmware-audit/audit-runs.json
-make firmware-audit-report
+make firmware-audit-report   # verified union, keeps the baseline per byte
 make test firmware-expanded RESTORED=1
 ```
 
-The audit target writes baseline results. The report target replaces them
-with the verified union and preserves the baseline in each byte record.
-The search writes a candidate corpus under build without changing the
-reviewed sessions. The default search profiles 2,048 inputs per image,
-including both keyboard planes, arithmetic limits, editing, stored programs,
-device commands, and mutations of the catalog and trainer programs.
-It keeps new retirements, transfers and indexed reads, prefers shorter
-inputs, and tries bounded chunk deletion. Operand coverage follows the
-retired instruction. This procedure does not guarantee a global minimum.
+The search mutates the catalog and trainer programs on the fast C core and
+writes a candidate corpus under `build/` without changing the reviewed sessions.
+It keeps new retirements, transfers and indexed reads, prefers shorter inputs
+and tries bounded chunk deletion. It does not guarantee a global minimum.
 
-The first search excluded 117 П7 inputs that did not finish at a keyboard
-wait. The circuit runner supports 4 and 8 KiB. Searches at larger RAM
-sizes must reproduce a gain at 8 KiB to qualify. Handwritten F01, jump, word, cassette, ENTIER and
-FORTRAN probes supplement the search. Keep both jump outcomes and the
-short example even when they share coverage. No promoted input forces a PC,
-patches memory or bypasses startup. The verification target replays the
-retained contacts on the functional and circuit models, checks the recorded
-digest and retirement count. A mismatch
-fails verification. Inspect the first divergent trace in build/circuit/library.
+The first search excluded 117 П7 inputs that did not finish at a keyboard wait.
+The circuit runner supports 4 and 8 KiB, so searches at larger RAM sizes must
+reproduce a gain at 8 KiB to qualify. No promoted input forces a PC, patches
+memory or bypasses startup. Verification replays the retained contacts on the
+functional and circuit models and compares the digest and retirement count.
+After a mismatch, inspect the first divergent trace in `build/circuit/library`.
 
-Under build/firmware-audit, each image has bytes.csv, bytes.json, map.svg
-and report.md. The latter lists next experiments for each unseen interval.
-The role bits are 1 for a start, 2 for an operand and 4 for a table read.
-Addresses in the address column are hexadecimal. Reference arrays contain
-decimal ROM offsets. Edges cover observed control transfers, excluding
-ordinary sequential execution. Witnesses use corpus order.
+In `bytes.csv` the role bits are 1 for a start, 2 for an operand and 4 for a
+table read. The address column is hexadecimal, but reference arrays contain
+decimal ROM offsets. Edges exclude ordinary sequential execution. Witnesses use
+corpus order.
+
+## From audit events to the instruction reader
+
+`make firmware-reader RESTORED=1` joins the semantic recordings, listings and
+native audit. Each image's `effects.json` under `build/firmware-audit/` retains
+read and write masks, device commands and an entry per conditional PC, flag
+writer and tested bit. The last two fields of each flag row are a hit count and
+a zero-based witness index in the audit run list. A store, call or return can
+separate a writer from its test.
+
+A byte map by itself carries no machine state. The
+[reader guide](../firmware/reading-paths.md) describes the instruction replay.
 
 ## Publish to DAC
 
 From a committed checkout with the [browser toolchain](../README.md#museum-browser-build),
-run `make firmware-export WASI_CC=/path/to/wasi-sdk/bin/clang`. This builds
-the reader, verifies assembly overlays and replays the retained contacts
-in WebAssembly. The exporter checks the catalog, revision and module digest
-before writing DAC copies of the native maps.
+run `make firmware-export WASI_CC=/path/to/wasi-sdk/bin/clang`. It replays the
+retained contacts in WebAssembly and checks the catalog, revision and module
+digest before writing DAC copies of the maps.
 
-Copy `roles-p7.json` and `roles-trainer.json` from `build/browser/` and
-the same directory’s `iskra.wasm` as `audit.wasm` to DAC’s
-`public/iskra-1256/`. Keep the historical exhibit and its measured module
-intact. The panel requires both maps to identify the same WebAssembly binary.
+Copy these to DAC’s `public/iskra-1256/`:
 
-## From audit events to the instruction reader
-
-Run `make firmware-reader RESTORED=1` with the same toolchain as the audit.
-It joins the semantic recordings, listings and native audit after checking
-the recorded steps. The search keeps its smaller event set.
-Each image's `effects.json` under `build/firmware-audit/` retains physical
-read and write masks, device commands and an entry per conditional PC,
-flag writer and tested bit. The last two fields of each flag row are a hit
-count and a zero-based witness index in the audit run list. A store,
-call or return can separate a writer from its test. The builder checks
-counts against visits and each decision against the recorded successors.
-
-The [reader guide](../firmware/reading-paths.md) describes the separate
-instruction replay. Publish the two enriched semantic JSON files with
-their matching audit maps. Keep the path and RAM files whose hashes those
-reports reference. A byte map by itself carries no machine state.
+- `roles-p7.json` and `roles-trainer.json` from `build/browser/`. Both must
+  identify the same WebAssembly binary.
+- `iskra.wasm` from the same directory, renamed `audit.wasm`. Keep the
+  historical exhibit and its measured module intact.
+- The two enriched semantic JSON files with their matching audit maps, and the
+  path and RAM files whose hashes those reports reference.
 
 ## Regenerating keyboard traces in DAC
 
-Run `make browser-trace WASI_CC=/path/to/wasi-sdk/bin/clang` from the
-committed Iskra revision. This produces `build/browser/trace.wasm`.
-Copy it to DAC's `public/iskra-1256/` when refreshing the recorder.
-The historical exhibit and the firmware audit retain their own modules.
-The [adapter](../cosim/browser_trace.c) starts a fresh functional CPU,
-collects observations and stops at keyboard waits. It shares the
-[instruction row](../cosim/journey_row.h) with the native terminal.
-The first word gives the number of fields that follow. These include the
-before and after states, lookup or device details, and RAM accesses with
-the old byte, new byte and mask. The shadow RAM also tracks successive
-writes during one decimal instruction.
+`make browser-trace WASI_CC=/path/to/wasi-sdk/bin/clang` produces
+`build/browser/trace.wasm` and [compares it](../tools/check-browser-trace.mjs)
+with the native terminal, row by row, on both ROM sets. Copy it to DAC's
+`public/iskra-1256/` when refreshing the recorder. The exhibit and the audit
+retain their own modules.
 
-The [comparison](../tools/check-browser-trace.mjs) drives both ROM sets
-through the terminal and the WebAssembly recorder and compares each row
-and contact boundary. DAC's Pages build additionally replays candidate
-keyboard inputs against the original exported paths. Only an exact match
-can replace the rows with a recipe. The browser checks the module and
-the digest of the regenerated words before opening the trace. A browser
-replay reproduces a recorded functional run. Circuit agreement still
+The [adapter](../cosim/browser_trace.c) starts a fresh functional CPU and stops
+at keyboard waits. It shares its [instruction row](../cosim/journey_row.h) with
+the terminal. The shadow RAM also tracks successive writes during one decimal
+instruction.
+
+DAC's Pages build replays candidate keyboard inputs against the original
+exported paths, and only an exact match can replace the rows with a recipe. A
+browser replay reproduces a recorded functional run. Circuit agreement still
 comes from the independent audit.

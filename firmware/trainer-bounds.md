@@ -120,11 +120,10 @@ as the two FOR examples through the other caller at $3C37.
 
 ## Check the predictions
 
-Run `make firmware-reader RESTORED=1`. The [input programs](trainer-replays.json)
-in **Two routes to error 0114** include both signs, both languages and
-a nearby in-range case. [Chronological checks](../tools/trainer_bounds.py)
-follow each pass to the next reader of the loop flag or the final four
-assignment bytes. The [pseudocode checks](../tools/bound-algorithms.mjs)
-predict the zero and sign tests from the pre-call digits and check both
-diagnostic rows. A slot inferred from its column is distinct from a
-recorded read.
+Run `make firmware-reader RESTORED=1`. The [input programs](trainer-replays.json) include
+both signs, both languages and a nearby in-range case.
+[Chronological checks](../tools/trainer_bounds.py) follow each pass to the
+next reader of the loop flag or the final four assignment bytes. The
+[pseudocode checks](../tools/bound-algorithms.mjs) predict the zero and sign
+tests from the pre-call digits. A slot inferred from its column is distinct
+from a recorded read.

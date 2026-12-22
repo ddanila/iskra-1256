@@ -5,14 +5,11 @@ In a normal call, the argument binding replaces that link. In one
 ALGOL example the body runs **before** the replacement. The number
 reader then loads the beginning of a block as if it were a REAL.
 
-Open [the trainer at $3C96](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3C96#machine-code).
-Under **Follow execution**, compare **formal-inner** and
-**formal-evaluate** at **Link in the formal**. Both store $00B8.
-In the first recording follow **Read the block header**. In the
-second, look for **Replace the link** and **Read the actual**.
-The [recorded inputs](trainer-replays.json) include the keys to
-press after translation. Addresses and stored bytes are hexadecimal.
-Diagnostics are octal.
+Compare **formal-inner** and **formal-evaluate** at
+[$3C96](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3C96#machine-code).
+Both store the link $00B8 in the formal. Only the second replaces it before
+P reads it. The [recorded inputs](trainer-replays.json) include the keys to
+press after translation. Diagnostics are octal.
 
 ## Where $00A9 comes from
 
@@ -303,10 +300,8 @@ keyboard or diagnostic use of PR open.
 
 ## Check the predictions
 
-Run `make firmware-reader RESTORED=1` to rebuild the recordings.
-[The stops](../tools/trainer_links.py) check the order of the key
-events. [The reader checks](../tools/link-algorithms.mjs) use the
-registers, stack and memory **on entry** to predict the selected
-table slot, branch, writes and normal or error exit. The long name
-walks use the full audit, with separate windows for individual bus
-cycles. Run `python3 -m tools.argument_scans` for the bounded scans.
+Run `make firmware-reader RESTORED=1`. [The stops](../tools/trainer_links.py) check the
+order of the key events. [The reader checks](../tools/link-algorithms.mjs)
+use the registers, stack and memory **on entry** to predict the selected
+table slot, branch, writes and exit. Run `python3 -m tools.argument_scans`
+for the bounded scans.

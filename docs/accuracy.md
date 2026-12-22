@@ -1,30 +1,25 @@
 # CPU comparison on both firmware images
 
-The museum runs one instruction core. These measurements compare it with
-the separate edge model and selected circuits in SystemVerilog. The two
-trainer languages share one П10 + П9 image. The П7 case uses the
-[guarded reconstruction](functional.md). No pacing or ROM changes are
-needed to repeat the comparison.
+How closely does the instruction core behind the museum agree with the
+separate edge model and selected SystemVerilog circuits? Both reach the
+[startup boundaries below](#startup) together. The known differences are
+flags after an add from RAM, which can change a branch after an immediate
+Reset.
 
-[Flag verification](flags.md) isolates the reset branch at 1806 and
-replays both decimal loops through RET. The startup numbers below
-describe the original comparison profile. See [independent boots](circuit-boot.md)
-for the extended profile, terminal traces, Reset outcomes and [whole-library regression](circuit-boot.md#whole-library-regression).
+The two trainer languages share one П10 + П9 image. The П7 case uses the
+[guarded reconstruction](functional.md). The startup numbers describe the
+original comparison profile. See [independent boots](circuit-boot.md) for
+the extended profile and [flag verification](flags.md) for the reset branch
+at 1806.
 
 ## Reproduce
 
 Run `make cpu-diff` for both cold starts, or add `FIRMWARE=trainer`,
-`p7` or `sparse` to select one new comparison. The earlier startup
-regression also runs. For the full native comparison, prepare the
+`p7` or `sparse` to select one. For the full native comparison, prepare the
 [restored inputs](../README.md#native-firmware-research) and run
-`make cpu-accuracy-report RESTORED=1`. The report and traces live in
-`build/accuracy/`. Use `make cpu-vectors RESTORED=1` for the session
-and instruction checks alone.
-
-For DAC, run `make cpu-accuracy-export RESTORED=1 WASI_CC=/path/to/wasi-sdk/bin/clang`
-after committing. This checks the native evidence against the browser
-catalog, ROM mask counts and revisions, then writes `build/browser/accuracy.json`
-with the manifest and module digests.
+`make cpu-accuracy-report RESTORED=1`. Reports and traces go to
+`build/accuracy/`. After committing, `make cpu-accuracy-export` checks the
+same evidence against the browser build and packages it for DAC.
 
 ## Startup
 
@@ -40,7 +35,7 @@ The P6 route sweep tries 64 upper patterns for select 4 and 16 each for
 address. This constrains raw levels in that model. The drawings leave
 the upper inputs unresolved. Leaving them unknown stops at the first
 store. The older high-input experiment writes 0008 instead of 0018
-for A0 and 0000 instead of 0020 for B0. Both experiments remain available.
+for A0 and 0000 instead of 0020 for B0.
 
 | Power run | Last capture | Captures | RAM events including timeouts | Stop |
 |---|---|---:|---:|---|
@@ -68,18 +63,15 @@ The comparator records those differences and continues while the branch
 inputs agree. With immediate Reset, seven RAM seeds expose a W2 branch
 difference at 1806 after ADD at 1804. Five reach 2170. Unknown RAM stops
 at 02CB. All 13 resets after the reconstructed power stop reach 2170.
-See `p7.json`, `sparse.json` and `trainer.json` for recent captures, masks,
-first flag differences, pending accesses and edge counts.
 
 ## Instruction evidence
 
-The [instruction profile](isa-profile.md) breaks down coverage by workload.
 For each session the sampler retains the first retired instance per
 opcode, profiling detail and incoming flag pair. It records empty boots
 separately. The directed set adds 32 states per byte
 at PC 12FF, including return-stack wrap, nonzero retained addresses,
 missing RAM and the 30 unused listed encodings. Six unlisted bytes
-trap. Six [experimental aliases](undocumented.md) execute in both engines. See `vectors.json` for all twelve decoder results.
+trap. Six [experimental aliases](undocumented.md) execute in both engines.
 
 The independent architectural replay checks registers, page wrap,
 stack effects, ordered accesses, masks, absent RAM and packed decimal
@@ -88,14 +80,12 @@ remain inputs. The 8,576 distinct HDL vectors exercise the П3 binary
 ALU, raw digit arithmetic, K preset, logic and П4 conditions. They do
 not establish the entire decimal sequencer or write strobes. In 69 of
 3,285 П7 and 4 of 164 trainer decimal samples, subtraction from base 16
-copies W1 to W2 where full-width no-borrow differs. These samples are
-in `decimal.json`. Section 1.10 specifies this copy. The [loop replay](flags.md#decimal-arithmetic) checks both outcomes.
+copies W1 to W2 where full-width no-borrow differs. Section 1.10 specifies
+this copy. The [loop replay](flags.md#decimal-arithmetic) checks both outcomes.
 
 ## П7 and timing
 
-`p7-map.json` covers all 512 damaged positions. Role bits 1, 2 and 4
-mean opcode, operand and lookup. Observed predecessors are separate
-from possible branch, return and dual-bank call targets. Catalog sessions
+`p7-map.json` covers all 512 damaged positions. Catalog sessions
 read 420 of 455 experimental bytes. Including media, compatibility and
 boundary probes raises this to 453. The remaining JMP at 21F8–21F9
 would require return from 016B via 21F6. The observed command path
@@ -105,13 +95,10 @@ All 57 holes stay guarded. For F03 formats 40 and 50, zero, ±1, both
 signed magnitude limits and the first positive overflow reach 22FF.
 At 2244 the format selects 22FA. The direction bit tested at 22FB is
 clear, so 22FD falls through into a one-byte gap before retained 2300.
-`f03.json` records candidate big-endian bytes and traces. The manual
-example should yield ABCD. F02 input tests cover all 256 single-byte
+The manual example should yield ABCD. F02 input tests cover all 256 single-byte
 values and 16 two-byte cases. A binary output routine still needs a
 verified entry, packing, bounds and return path.
 
-`timing.json` separates retired polls, blocked attempts, requests,
-arming, consumption, interrupt requests and trainer 0F10 wait gaps.
 Empty trainer startup produces one five-instruction repeat and one
 other wait. Pong generates 100 keyboard interrupts. The Д15 test 3
 stream totals 6,417,749 instructions including entry, with a manual
@@ -119,4 +106,4 @@ estimate of 16.14–22.81 seconds. These sums use the instruction time
 ranges. They exclude external waits and the 1 μs refresh after over
 46 μs of continuous RAM accesses. The edge model includes experimental
 service edges. Converting those edges directly to 6 MHz elapsed time
-would be misleading. The trainer wait rule and browser rate stay unchanged.
+would be misleading.

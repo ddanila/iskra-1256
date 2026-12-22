@@ -1,10 +1,14 @@
 # Independent 4 KiB circuit boots
 
+Both firmware images cold-boot to a keyboard wait and echo a key on an
+edge-level circuit model that contains no instruction interpreter. Its
+known state agrees with the museum's functional CPU at each retirement,
+apart from the startup prefixes [listed below](#what-agrees).
+
 The C edge model fetches each instruction from the ROM and advances the
-sequencer through half cycles, RAM service and peripheral replies. Its link
-line excludes the functional CPU. The playable museum still uses the fast
-core. Both engines use the same keyboard and screen components. This
-comparison checks CPU behavior with modeled peripherals.
+sequencer through half cycles, RAM service and peripheral replies. Both
+engines use the same keyboard and screen components, so the comparison
+checks CPU behavior with modeled peripherals.
 
 | Zeroed RAM | Armed PC / instructions | Contact / code | CRT bytes | Rearmed PC / total | Additional bus accesses¹ |
 |---|---|---|---|---|---:|
@@ -20,19 +24,15 @@ assertions in the comparison tool, never inputs to the edge executable.
 
 ## Reproduce
 
-From the repository root with the pinned submodules initialized, run
-
 ```sh
 make circuit-boot FIRMWARE=trainer
 make circuit-diff circuit-matrix
-make circuit-memory circuit-dispatch circuit-io
 make circuit-report RESTORED=1
 ```
 
-Omit FIRMWARE to run both. The last target includes the full
-[CPU report](accuracy.md) and needs the [restored inputs](../README.md#native-firmware-research).
-Raw traces and JSON are in build/circuit. The CPU report includes the
-ordered terminal events, input and trace SHA-256 digests and startup outcomes.
+Omit FIRMWARE to run both images. The last target includes the
+full [CPU report](accuracy.md) and needs the [restored inputs](../README.md#native-firmware-research). Raw traces and
+JSON are in build/circuit.
 For example, reproduce the П7 trace alone with
 
 ```sh
@@ -61,15 +61,15 @@ top, terminal traffic and all screen cells at every display write. Edge
 counts have no instruction-level equivalent. Initial W latches remain
 unknown for 1 and 9 retirements, respectively. RAM page is unknown for 2
 and 86. The tool pins those prefixes. Both models agree on [logical W2](w2.md)
-from the first write. This includes all 111 previously different samples.
+from the first write.
 
 The manual ties W1 to Ответ ВВ (§1.9). At 1854 П7 selects absent device
-zero four times. The fast CPU previously returned W1 high. Both engines
-now separate timeout from an answered zero status. The next logical
-operation replaces W1. Three extra wait calls per transaction leave the
-trace unchanged. Removing all devices prevents both boots. Removing the
-П7 reconstruction stops at reader offset 216A. Removing the trainer
-opcode, operand or slot at 0003–0005 stops on the respective missing byte.
+zero four times. Both engines separate timeout from an answered zero status.
+The next logical operation replaces W1. Three extra wait calls per
+transaction leave the trace unchanged. Removing all devices prevents both
+boots. Removing the П7 reconstruction stops at reader offset 216A. Removing
+the trainer opcode, operand or slot at 0003–0005 stops on the respective
+missing byte.
 
 ## Hypotheses and limits
 
@@ -115,13 +115,8 @@ side independently of the C models.
 
 Run `make -j4 boot-integrated-matrix` to delay RAM and device replies
 across the power patterns in `cosim/power.h`. Inserted service pulses
-must leave the CPU and outstanding request stable. For short diagnostic
-ROMs run
-
-```sh
-make subtract-integrated-diff fields-integrated-diff
-make peripheral-integrated-diff dispatch-integrated-diff
-```
+must leave the CPU and outstanding request stable. Short diagnostic ROMs
+cover subtraction, fields, peripherals and dispatch separately.
 
 ### Trainer through the keyboard
 
@@ -131,14 +126,7 @@ armed wait. It prints `A=5.00000`, stops and returns to 0F10. The case
 directory under `build/trainer-rtl/cases/` retains the source, contact
 codes, logs, CRT byte stream and successful run summary.
 
-Run `make trainer-rtl-verify` for the full check. To isolate a failure use
-
-```sh
-make keyboard-rtl crt-rtl decimal-rtl
-make trainer-boot-integrated-diff trainer-keyboard-integrated-diff
-make trainer-rtl-matrix
-make trainer-rtl-arithmetic trainer-rtl-programs
-```
+Run `make trainer-rtl-verify` for the full check.
 
 Icarus checks boot and S100 at each step. The matrix varies power-on RAM,
 delays RAM and I/O replies separately and exercises Reset immediately
@@ -195,12 +183,9 @@ nothing about whether a byte is executable. Decoder masks, branch
 decisions, RAM direction, field and lane, decimal paths and device
 replies come from the simulated machine.
 
-`make rtl-verify` includes the full trainer suite, guarded decimal
-prefixes, external devices and an Icarus replay of the accelerated
-addition case. Allow several minutes for cassette motion loops with
-Verilator. The full report compares these additional paths with the
-ordinary programs. The standalone `make rtl-coverage-report` regenerates
-the smaller program report.
+`make rtl-verify` adds guarded decimal prefixes, external devices and an
+Icarus replay of the accelerated addition case. Allow several minutes for
+cassette motion loops with Verilator.
 
 Run `make rtl-discoveries-verify` to search for new witnesses against
 the existing report. A clean checkout builds the program baseline first.
@@ -213,12 +198,9 @@ and RTL replay can contribute new observations.
 
 Set `TRAINER_SEED`, `TRAINER_COUNT` and `RTL_SEARCH_LIMIT` to vary the
 generator and replay budget per image. Inspect `build/rtl-search/report.md`
-and `discoveries.json`. Use `make rtl-replay CASE=<name>` with a generated
-case name. The intermediate targets are `rtl-gaps`, `rtl-search` and
-`rtl-minimize`. The search keeps its results separate from the baseline.
-`make rtl-extended-verify` includes the clocked decimal and expansion
-runs before selecting candidates. The combined witness map goes to
-`build/rtl-search/combined/coverage.json`.
+and replay a listed case with `make rtl-replay CASE=<name>`. The search
+keeps its results separate from the baseline. `make rtl-extended-verify`
+includes the clocked decimal and expansion runs before selecting candidates.
 
 - `build/rtl-coverage/report.md` summarizes observations and gaps.
 - `build/rtl-coverage/coverage.json` maps each observation to a witness.
@@ -230,9 +212,7 @@ runs before selecting candidates. The combined witness map goes to
 
 ### External devices
 
-Run `make printer-rtl cassette-rtl` for direct bus checks. Use
-`make printer-integrated-diff` or `make cassette-integrated-diff`
-for firmware sessions. `make peripherals-rtl-verify` runs both layers.
+`make peripherals-rtl-verify` runs direct bus checks and firmware sessions.
 
 Device 12 follows [015-30 table 3](../firmware/printer.md). A completed
 write while ready accepts one byte. Poll counts specify busy duration.
@@ -287,18 +267,12 @@ make circuit-library RESTORED=1
 python3 tools/circuit_library.py life pong adc
 ```
 
-The first command prepares the workload catalog and ISA profile. See
-[the restored inputs](../README.md#native-firmware-research) for restored
-listings. Omit RESTORED for the offline catalog. The second command
-reuses that build for individual session IDs. Omit the IDs to time
-the entire replay without preparation. Six workers on an Apple M3 Pro
-took about 40–44 seconds for replay and comparison. Set CIRCUIT_JOBS
-for make or pass --jobs to Python to change the worker count.
+The second command reuses the build for individual session IDs and writes
+a separate subset.json. Six workers on an Apple M3 Pro took about 40–44
+seconds for replay and comparison. Omit RESTORED for the offline catalog.
 
-Both circuit-report and cpu-accuracy-report require this check.
-The current full run writes build/circuit/library/results.json.
-A subset writes subset.json separately. Each result includes SHA-256
-of the reference checkpoint and output stream, including final RAM.
+Each result includes SHA-256 of the reference checkpoint and output
+stream, including final RAM.
 A comparison failure exits nonzero and repeats that session with
 instruction and memory details starting just before the last checkpoint
 interval. The first difference and recent history go to a session-specific
@@ -377,9 +351,8 @@ video times are measured on every invocation. Timer overhead and nested
 snapshot work prevent summing these values into a wall-time estimate.
 Execution begins at the last contact of each window.
 
-Run `make rtl-fast` for packed addition, Жизнь and Питон alone.
-`make rtl-performance-extended` also compares complete chip-level
-and packed replays. The optional packed build replaces the storage
+`make rtl-performance-extended` compares complete chip-level and packed
+replays. The optional packed build replaces the storage
 lanes under the resolved П2 controller with physical words. It preserves
 the XY wiring, nibble enables and ROM delay. The ordinary chip path
 remains the reference. Compare the timings in `extended.json` on an
@@ -420,8 +393,6 @@ the extended coverage baseline if absent. Regenerate it with
 `make rtl-extended-verify` after changing inputs or the model.
 For a smaller run, use
 `make rtl-explore EXPLORE_ARGS="--generations 2 --count 96 --limit 2"`.
-Use `make rtl-explore-extended` to include 8 KiB candidates.
-Run `python3 -m tools.rtl_explore --help` for budget and seed controls.
 
 The native core proposes inputs and minimizes them. Cold chip replays
 identify strict hardware stops and measure work up to each wait.
@@ -430,8 +401,5 @@ parent stays at the wait while each child opens its own suffix. Only
 matching results feed the next generation. A newly reached branch can
 create a new target even as earlier gaps close.
 
-`make rtl-explore-report` summarizes the last search. Keep the generated
-corpus, blocked inputs, timings and coverage under `build/rtl-explore/`.
-Preserve useful minimized contacts and their expected branch outcomes
-in `tests/rtl-witnesses.json`. Use `make rtl-checkpoint-benchmark`
-to compare complete batches with separate cold runs on the same host.
+Results stay under `build/rtl-explore/`. Preserve useful minimized
+contacts and their expected branch outcomes in `tests/rtl-witnesses.json`.

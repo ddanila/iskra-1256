@@ -173,10 +173,7 @@ head from the ROM. The machine announces RECALL, then RUN and
 waits for input.
 
 Run [the firmware audit](../docs/firmware-audit.md#run-the-investigation)
-to reproduce the circuit comparison. The [boundary file](audit-boundaries.json)
-records instruction widths. Table readers, branch destinations and
-alternate entries are checked separately so a data read alone cannot
-create an instruction.
+to reproduce the circuit comparison.
 
 ## What moves under the rounding instruction?
 

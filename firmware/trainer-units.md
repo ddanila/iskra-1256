@@ -236,19 +236,12 @@ $2AEE. The digit $F takes $2ACD instead. The failing test belongs to
 **F** even though the source change is inside the call to **G**.
 The control **unit-pair-calc** evaluates `F(2.)+G(3.)` and prints eight.
 
-Use the [definition checks](../tools/trainer_definitions.py) to follow
-both name records, the last store of the tag, and the branch that
-uses it. Compare [passing a name and a value](trainer-delimiters.md)
-when a formal has already been classified.
+The [definition checks](../tools/trainer_definitions.py) follow both name
+records, the last store of the tag and the branch that uses it.
 
 ## Verify the calls
 
-The [input records](trainer-replays.json) include the keys, source
-and expected displays. The [unit guides](../tools/trainer_units.py)
-check the two stack words, both bytes of the link and the affected
-addresses. The [grammar reader](../tools/grammar-algorithms.mjs)
-checks both returns for each page. The [parameter tests](../tools/parameter-algorithms.mjs)
-predict the passing mode and high-digit test from RAM before execution.
-Run `make firmware-reader RESTORED=1` to rebuild the recordings.
-For the earlier checks on the two names, see [declarations and
-delimiters](trainer-delimiters.md).
+Run `make firmware-reader RESTORED=1`. The [unit guides](../tools/trainer_units.py) check the
+two stack words, both bytes of the link and the affected addresses. The
+[parameter tests](../tools/parameter-algorithms.mjs) predict the passing mode
+and high-digit test from RAM before execution.

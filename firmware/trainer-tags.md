@@ -177,24 +177,20 @@ encoding. Both enter the operand at $38B4.
 
 ## How to verify the boundary
 
-After `make firmware-reader RESTORED=1` run the following commands.
-The [completed programs](trainer-replays.json) and the [bounded cases](../tools/trainer_prefixes.py)
-keep their exact spaces and keys.
+After `make firmware-reader RESTORED=1` run the bounded checks.
 
-```
+```sh
 python3 -m tools.trainer_prefixes
 python3 -m tools.trainer_position
 python3 -m tools.computed_goto
 python3 -m tools.trainer_limits
-python3 -m tools.readability --check
 ```
 
 A bounded recording preserves every instruction from power on through
-its stated end. Both native and circuit runs start from the same
-contacts. The detailed circuit comparison covers the window around the
-dispatch. The independent [instruction replay](../tools/reader.mjs)
-checks every recorded step. These observations stay outside completed
-session totals, including branch and table coverage.
+its stated end. Both native and circuit runs start from the same contacts.
+The detailed circuit comparison covers the window around the dispatch. These
+observations stay outside completed session totals, including branch and
+table coverage.
 
 **buffer-count** has a different limit. $3504 reads the offset for A.
 Later $FB moves from $009B through $0E to $06, and $0F reaches $07.

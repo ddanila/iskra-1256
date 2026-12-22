@@ -1,29 +1,24 @@
 # The Искра-1256 programming trainer
 
 The П10 and П9 dumps boot as a single 16 KiB image in the functional core.
-With 4 KiB RAM the firmware translates and runs FORTRAN and ALGOL examples. In the
-[DAC exhibit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer)
-select Trainer, choose a listing and press Restart & run. Switching back
-to Standard cold-starts the П7 calculator. Each configuration has its own
-keyboard and program library.
+With 4 KiB RAM the firmware translates and runs FORTRAN and ALGOL programs.
+This page covers running them, four published engineering and calibration
+examples, and the hardware evidence. For the language itself see the
+[1986 FORTRAN guide](fortran-1986.md). For what the tests reach see
+[trainer coverage](trainer-coverage.md).
 
-See [the coverage guide](trainer-coverage.md) for paired language exercises,
-FORTRAN program units, D-RUN precision and circuit replay.
-
-See the [1986 FORTRAN guide](fortran-1986.md) for historical listings, operator checks and documented differences.
+In the [DAC exhibit](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer)
+select Trainer, choose a listing and press Restart & run.
 
 ## Try it
 
 After `make sources`, run `make trainer`. The firmware echoes the source
 and prints `!0003 RUN`, `45756.0` and `!0017 STOP`. The input is
-[372 × 123](../examples/trainer/product.txt). Try these after that build.
+[372 × 123](../examples/trainer/product.txt). Other listings are in
+[examples/trainer](../examples/trainer/).
 
 ```sh
-python3 -m tools.trainer examples/trainer/assignment.txt
-python3 -m tools.trainer examples/trainer/sum.txt
 python3 -m tools.trainer examples/trainer/double.txt
-python3 -m tools.trainer examples/trainer/boiler.txt
-python3 -m tools.trainer examples/trainer/dryer.txt
 python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 12 14 17 18 2 14 16 '
 python3 -m tools.trainer examples/trainer/calibration1.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
 python3 -m tools.trainer examples/trainer/calibration2.txt --keys '<DISPLAY>4 1 2 3 4 2 4 6 9 2 4 6 '
@@ -31,12 +26,10 @@ python3 -m tools.trainer examples/trainer/calibration2.txt --keys '<DISPLAY>4 1 
 
 The CLI automatically sends DISPLAY and the matching .in sample when present.
 An explicit --keys overrides both. Keep the final space to submit the last
-reading. The ALGOL loop prints 55 and the input example doubles 21 to 42
-using the shifted ВВОД( and ВЫВОД( keys. For the calibration examples,
-use the following input order.
-Enter N, all X values, all Y values, M and then the M unknown-sample
-readings. Use a space or carriage return between numbers. A comma in
-numeric input produces `!0111 ERROR`.
+reading. `double.txt` turns 21 into 42 using the shifted ВВОД( and ВЫВОД(
+keys. For the calibration examples, enter N, all X values, all Y values,
+M and then the M unknown-sample readings. Use a space or carriage return
+between numbers. A comma in numeric input produces `!0111 ERROR`.
 
 The [replay tool](../tools/trainer.py) handles the subset of key names in
 these examples. It matches keywords greedily, including the opening
@@ -183,5 +176,3 @@ machine transcript to distinguish firmware arithmetic from a core issue.
   until that loop repeats. The default П7 path is unchanged. This is a
   firmware-specific scheduling heuristic. The tests cover the observed
   sessions only.
-
-See the [CPU coverage comparison](isa-profile.md) for the additional instructions exercised by these sessions.

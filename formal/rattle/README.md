@@ -27,10 +27,8 @@ make rattle-prove              # incremental proof-enabled build
 make rattle-report             # includes spec, comparisons and benchmark
 ```
 
-For work on the fork itself, use the same environment and run
-`bazel build //examples/exprc/cli` from its inner `rattle/` directory.
-Avoid cleaning the Bazel output root. Neither repository needs a compiler
-bootstrap in CI. Keep these targets optional and outside normal Iskra builds.
+Avoid cleaning the Bazel output root. Keep these targets optional and
+outside normal Iskra builds.
 
 ### Recover a missing compiler or checker
 
@@ -39,9 +37,8 @@ offline step reads `../.iskra-tools/packages/rattle-3237c1496-linux-x86_64.tar.g
 On another workstation, copy the saved archive and set `RATTLE_PACKAGE`
 to its absolute path. The helper checks the revision and the archive SHA-256
 in [tools/rattle.py](../../tools/rattle.py), then extracts only missing
-executables. It leaves local builds intact. The bundle contains neither
-Bazel nor trusted proof caches. A fresh Bazel cache still needs the library
-proofs once. No target downloads a compiler or runs the bootstrap.
+executables. A fresh Bazel cache still needs the library proofs once. No
+target downloads a compiler or runs the bootstrap.
 
 ### First build without a saved package
 
@@ -81,11 +78,8 @@ lemma for inverted carry, stale W2 and an unwrapped BW2 fall-through.
   packs bytes. Differential tests check that glue and the independent
   C and SystemVerilog implementations. No theorem covers their sources.
 
-The binary takes a vector file and a round count. Each eight-byte input
-contains opcode, operand, page, low PC, ACC, W1, W2 and Cn. One round
-returns eight bytes per record with page, low PC, ACC, W1, W2, logical
-result, C4_n and C8_n. Branches zero the last three bytes. Cn varies
-only for the pin probe. Literal execution always samples with Cn low.
+The [driver](src/main.rt) defines the byte records. Cn varies only for the
+pin probe. Literal execution always samples with Cn low.
 
 `rattle-diff` also runs `make flag-timing`. The branch sweep covers every
 target byte and flag combination at offsets $FE and $FF on every page.
@@ -93,9 +87,7 @@ The trainer test chains the literal output into the expected branch input
 for every accumulator value. A mismatch reports the first offending row.
 
 `rattle-report` includes the proof build, comparisons and benchmark.
-Read build/rattle/report.json for the raw timings. Five measured trials
-follow a warm-up, alternate process order and check a rolling checksum.
-Each process reads its input once and runs eight passes in memory.
+Five measured trials follow a warm-up and alternate process order.
 Elapsed time includes startup and loading. The C executable uses the full
 functional decoder plus a separate ALU probe. The pilot has only seven
 decoded operations. Throughput measures these two harnesses and cannot

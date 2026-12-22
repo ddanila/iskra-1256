@@ -13,11 +13,9 @@ A:=1;GO TO L;BEGIN A:=2;L:A:=3;END;
 END
 ```
 
-Open the [firmware reader](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2A22#machine-code)
-and select a recording under **Label scope** or **Loop boundaries**.
-The [input decks](trainer-replays.json) include the contact that causes
-each diagnostic. On entry errors the script stops there. Extra contacts
-would keep editing the line and could obscure the original error.
+The [input decks](trainer-replays.json) include the contact that causes each
+diagnostic. On entry errors the script stops there. Extra contacts would keep
+editing the line and could obscure the original error.
 
 ## How the translator finds the name
 
@@ -321,12 +319,13 @@ the explicit declaration of I.
 
 ## Reproduce the checks
 
-Run `make firmware-reader RESTORED=1`. The [stops](../tools/trainer_transfers.py)
-select occurrences in order. The [algorithm checks](../tools/transfer-algorithms.mjs)
+Run `make firmware-reader RESTORED=1`. The [stops](../tools/trainer_transfers.py) select
+occurrences in order. The [algorithm checks](../tools/transfer-algorithms.mjs)
 predict matches from RAM before the backwards search, verify the masks,
 and compare each stack write with the frame expected at the destination.
-The separate [interpreter checks](../tools/interpreters.py) pair each
-grammar head with the next read when it takes an operand. The
+
+The [interpreter checks](../tools/interpreters.py) pair each grammar head
+with the next read when it takes an operand. The
 [call across $16FF](trainer/16_startup.asm#L336) is a useful check on
 page transitions. In **external-list** $16C6 reads $05 and $1744 reads
 $96 at $1700. The destination is $1B96.

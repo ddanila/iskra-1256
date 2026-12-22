@@ -1,16 +1,13 @@
 # Which value reaches the caller?
 
-Open [the trainer at $3A21](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3A21#machine-code).
-In **Follow execution**, choose **return-small**. Compare **Write the
-header** with **Read the same header**. The first is a store in the
-function, the second is a read on return. Both use $011D, even though
-the terminal has already reported an error.
+When a called function returns, the caller reads a stored result. That read
+can come before or after the keyboard wait that follows an error, and in one
+case the function body never ran at all. This chapter follows results,
+bounds, built-in names and assignment order through such cases.
 
-The starting state, source, additional keys and output are in
-[trainer-replays.json](trainer-replays.json). Each example starts at
-power on. Addresses and bytes here are hexadecimal. Diagnostics after
-an exclamation mark are octal. A pointer number means a big-endian
-address at $66 + twice that number in page zero.
+The [replay inputs](trainer-replays.json) start at power on. Diagnostics
+after an exclamation mark are octal. Pointer n is the big-endian pair at
+$66 + 2n.
 
 ## After error 0104
 
@@ -298,10 +295,7 @@ stack. The closed-loop control **route-call-after** reaches STOP.
 
 ## Verify the predictions
 
-Run `make firmware-reader RESTORED=1`. The
-[ordered stops](../tools/trainer_calls.py) check each named example.
-The [algorithm checks](../tools/call-algorithms.mjs) compare predictions
-against all trainer step recordings that reach these entries. They
-also check the directory bytes and priorities used in the comparisons.
-The [publication check](../docs/firmware-audit.md#publish-to-dac)
-adds a WebAssembly replay of the retained key contacts.
+Run `make firmware-reader RESTORED=1`. The [ordered stops](../tools/trainer_calls.py)
+check each named example. The [algorithm checks](../tools/call-algorithms.mjs)
+compare predictions against all trainer step recordings that reach these
+entries, including the directory bytes and priorities.

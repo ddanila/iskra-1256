@@ -75,13 +75,11 @@ $094B. $092B returns to $3A48 with the error flag set.
 
 ## When the same call does not reach a wait
 
-These are [bounded recordings](../docs/firmware-audit.md#bounded-circuit-recordings).
-The input generator and [period checks](../tools/trainer_fraction.py)
-keep them separate from completed sessions. In the repeated cases
-use **Next pass** to compare the same point in the two passes.
-The comparison covers each retirement and memory access, and checks
-the installed RAM, return slots and processor state at both starts
-and the following boundary. There is no I/O within those periods.
+These are [bounded recordings](../docs/firmware-audit.md#bounded-circuit-recordings),
+kept separate from completed sessions. The [period checks](../tools/trainer_fraction.py)
+compare each retirement and memory access of two passes and check the
+installed RAM, return slots and processor state at both starts and the
+following boundary. There is no I/O within those periods.
 
 * [**tail-columns**](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=05E6&bounded=tail-columns&step=134485#machine-code) uses
   −10000.01. Mode zero re-enters the selector at $0094. With stride
@@ -110,7 +108,3 @@ and the following boundary. There is no I/O within those periods.
   check](../tools/trainer_limits.py) verifies the group
   `07 57 81 80 A5 00 00 00` in ascending address order. No
   result of the subtraction is claimed.
-
-The [related programs](trainer-operands.md) show how changing a
-digit or the position of a name can turn a link traversal into
-a completed session with a very different display.

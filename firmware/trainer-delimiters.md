@@ -1,11 +1,9 @@
 # The two checks on a parameter
 
 A program can pass the checks on the name in a procedure heading
-and fail on the same name at the call. To see the difference, start
-with **clash-formal** and **clash-value**. Both set A to two and
-call `P(A)`, where P assigns three to X. Only the version with
-`VALUE X` leaves A at two. [Follow the addresses across a unit
-boundary](trainer-units.md) for a second example.
+and fail on the same name at the call. In **clash-formal** and
+**clash-value** A is two and `P(A)` assigns three to X. Only the version
+with `VALUE X` leaves A at two.
 
 ## What changes in the heading
 
@@ -96,11 +94,6 @@ W to two. Stop on the closing parenthesis in the second row.
    take this route too. Execution subsequently scans the actual heading
    through the return to $37A8. It sees Y there and A receives three.
 
-In the [paired recording at $2AE1](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=2AE1&recording=sep-naked&step=409794&compare=sep-expr&comparePc=2AE1&compareStep=429317#machine-code)
-check the two successors. Select **Reposition after the diagnostic**
-and open **Program, input and terminal output** to see how the first
-recording ends. The second program has already finished by that step.
-
 This is why a correct numerical result alone cannot verify the
 translation. The scan into the stack also happens with literal
 arguments and different delimiter words.
@@ -175,5 +168,4 @@ class and the diagnostic bias. The [delimiter guide](../tools/trainer_delimiters
 checks the patch, the last tag read and the actual console suffix.
 The [name printer check](../tools/capacity-algorithms.mjs) follows
 earlier writes during a full lap because the working cells can change
-before their own turn. The [browser export](../tools/check-audit.mjs)
-checks both the geometry and the final rows.
+before their own turn.

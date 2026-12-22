@@ -19,15 +19,11 @@ make trainer-manual-diff CIRCUIT_JOBS=4
 make keyboard-rtl
 ```
 
-The first command runs the original П10 + П9 image with 4 KiB RAM and the
-keyboard contact checks. `make trainer-manual-report` runs the same checks
-and refreshes the matrix in `build/trainer-coverage/manual.md`
-and its JSON companion. The circuit command produces separate
-`manual-circuit.md` and `manual-circuit.json` reports in the same directory.
-Each JSON row identifies the printed page, scan link, contacts and observed
-output. Circuit replay compares the functional and edge models, including
-waits, display, memory and peripheral traffic. Shared ROM behaviour can
-differ from a textbook even when the models agree.
+The first and third commands compare the book's examples with the original
+П10 + П9 image on the native and edge models at 4 KiB. For the matrix by
+printed page run `make trainer-manual-report` and open
+`build/trainer-coverage/manual.md`. Shared ROM behaviour can differ from
+a textbook even when the models agree.
 
 For the optional scan use `python3 tools/archive.py fortran` or `make manual`.
 The [pinned edition](../tools/archive.py) goes to `build/fortran-1986.pdf`.

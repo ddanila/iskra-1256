@@ -1,9 +1,10 @@
 # Does the emulator implement the verified instruction rules?
 
-Run `make equivalence` from the Iskra root. It builds the
-[Rattle model](../rattle/README.md) with the cached local compiler,
-checks the references against the pilot and the production emulator,
-runs both solvers and tests deliberately faulty implementations.
+For the listed instruction families, the production C step does, within
+the assumptions below. The RTL evidence covers components only.
+`make equivalence` generates references from the [Rattle model](../rattle/README.md),
+checks the production C emulator and the RTL components against them with
+CBMC and Yosys, and confirms that deliberately faulty implementations fail.
 
 For example, XORI $FC with ACC=$04 gives $F8 and a sum of exactly 256.
 Under the [settled carry hypothesis](../../docs/w2.md), W2 must be high.
@@ -21,30 +22,14 @@ Icarus Verilog, Yosys and Z3 4.13.3. The [workflow](../../.github/workflows/equi
 pins CBMC 6.6.0 and the Z3 executable with SHA-256 checks. Put
 the extracted usr/bin on PATH. The solver needs Z3 on PATH as well.
 
-| Command | Checks |
-| --- | --- |
-| `make equivalence-arithmetic` | ADDI and K register steps, binary datapath and flag capture |
-| `make equivalence-memory` | Arithmetic and RAM families including K writeback, address and board checks |
-| `make equivalence-decimal` | All packed decimal checks including local comparisons and mutations |
-| `make equivalence-decimal-digit` | Decimal laws, byte replay and combinational gate proof |
-| `make equivalence-decimal-step` | Production C step for each encoding and offset |
-| `make equivalence-decimal-rtl` | Gates, controller safety, witnesses and four-state simulation |
-| `make equivalence-decimal-invalid` | Local exhaustive comparison with Verilator |
-| `make equivalence-decimal-firmware` | Local П7 and trainer replay with ROMs |
-| `make equivalence-coverage` | Re-index current evidence without invoking a compiler or solver |
-| `make equivalence-reference` | AnTT, generated references, native and Rattle replay |
-| `make equivalence-c` | Reference checks and symbolic C execution |
-| `make equivalence-rtl` | Reference checks, four-state simulation and SAT |
-| `make equivalence-negative` | Reference checks and deliberately broken copies |
-| `make equivalence-report` | Same as `make equivalence` |
-| `make equivalence-ci` | Both positive solver suites with standalone AnTT and native replay |
+Focused targets such as `equivalence-memory`, `equivalence-decimal` and
+`equivalence-negative` are listed in [formal.mk](../../mk/formal.mk).
+`make equivalence-ci` runs both positive solver suites with standalone AnTT
+and native replay.
 
 Run one target at a time. Each proof run replaces the previous evidence under
 `build/equivalence/evidence/`. Read report.md for the outcome and
-report.json for revisions, hashes, tools, per-property timings and witnesses.
-The path-filtered workflow restores only prebuilt tools, verifies archive
-digests even on cache hits, and skips Bazel. Manual dispatch adds the
-negative controls. Ordinary trainer verification is independent.
+report.json for revisions, hashes, timings and witnesses.
 
 ## Logic and branch proof boundaries
 
@@ -144,8 +129,7 @@ properties under the following assumptions.
 Run `make isa-profile RESTORED=1` for the
 [firmware sessions](../../docs/isa-profile.md), then `make equivalence`.
 After refreshing a profile alone, run `make equivalence-coverage`.
-Open `build/equivalence/evidence/coverage.md` or read `coverage.json`
-for raw encodings, aliases, property names, hashes and per-layer totals.
+Open `build/equivalence/evidence/coverage.md`.
 The index rejects changed proof inputs and ignores missing or stale
 firmware profiles. Zero counts indicate no retirements in the measured
 sessions. A missing profile leaves them unknown. CI leaves local Rattle
@@ -154,14 +138,10 @@ even with all component properties passing.
 
 ### Replay a memory case
 
-The optional final argument `memory-v1` selects 13-byte input records.
-Bytes are version 1, raw opcode, operand, low PC, ACC, W1, W2, RAM page,
-previous address low then high, original pointer byte, original target
-byte and installed KiB. Use the same byte for pointer and target when
-they alias. The reply contains low PC, ACC, W1, W2, RAM page, address
-low then high, mode, action, presence, mask and write data. Write data
-is meaningful for action 2 or mode 5. The original eight-byte protocol
-is unchanged.
+The optional final argument `memory-v1` selects 13-byte input records,
+packed as in [main.rt](../rattle/src/main.rt) with installed RAM in KiB
+last. Use the same byte for pointer and target when they alias. Write data
+in the reply is meaningful for action 2 or mode 5.
 
 ```sh
 formal/rattle/bazel-bin/iskra build/equivalence/memory-v1.bin 1 memory-v1 >build/equivalence/replay.bin
@@ -171,10 +151,7 @@ cmp build/equivalence/replay.bin build/equivalence/memory-out.bin
 ### Packed decimal arithmetic
 
 Use `make equivalence-decimal RESTORED=1` on a workstation with restored
-firmware. The two local comparison targets save separate JSON files.
-Rebuild coverage after running them separately. Only matching revisions
-and input hashes qualify. The ordinary full suite and CI can run without
-either dataset.
+firmware. The full suite and CI can run without it.
 
 For $35/$3D add and $36/$3E subtract, ACC bits 0–2 give the offset.
 Bit 3 selects source base 8 when set and 16 otherwise. Read from base
@@ -216,11 +193,9 @@ remains unresolved. Firmware replay checks valid decimal samples and
 the W2-sensitive loop traces at $1125 and $07A1 alongside the existing
 branch and restoration checks.
 
-The `decimal-v1` pilot reads 31 bytes per record. Supply version 1,
-opcode, ACC, PC low then high, W1, W2 and RAM bytes 0–23. The 22-byte
-reply contains status (0 retired, 1 alias rejected, 2 canonical input
-excluded), PC low then high, ACC, W1, W2, eight destination bytes and
-eight carry/borrow pairs (units bit 0, tens bit 1).
+The `decimal-v1` record layout is also in [main.rt](../rattle/src/main.rt).
+Reply status 0 means retired, 1 alias rejected and 2 canonical input
+excluded. Each carry/borrow pair holds units in bit 0 and tens in bit 1.
 
 ### Further verification
 
@@ -245,8 +220,7 @@ build/rattle/native build/equivalence/case.bin 1 | od -An -tx1
 formal/rattle/bazel-bin/iskra build/equivalence/case.bin 1 | od -An -tx1
 ```
 
-Both correct binaries should agree. The mutated sources stay under
-build/equivalence/. Inspect the corresponding solver log or WaveJSON for
+Both correct binaries should agree. Inspect the corresponding solver log or WaveJSON for
 the failure. A compile error, timeout, unsatisfied reachability condition
 or failure of an unrelated property does not pass a negative control.
 

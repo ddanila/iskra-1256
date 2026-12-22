@@ -99,4 +99,3 @@ unsafe to depend on that behavior in a source program.
 [The guide checks](../tools/trainer_selections.py) identify the
 last writes before the error. [The algorithm checks](../tools/selection-algorithms.mjs)
 predict the conversion and the reference read from the incoming state.
-Compare the different [FORTRAN computed GO TO](trainer-cursors.md#moving-the-computed-go-to).

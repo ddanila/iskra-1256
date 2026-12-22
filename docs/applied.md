@@ -1,23 +1,18 @@
 # Applied studies
 
-See also [Фундамент, Намыв and the ДРОН-УМ1](engineering.md).
+Publications that name the Искра-1256, reconstructed far enough to
+compare with their printed numbers. ROM agreement checks execution. It
+cannot establish which program an author used or validate a physical
+installation.
 
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or see the [source index with hashes and page locators](applied.json).
-The [six public originals](literature-extra.md) and the privately supplied
-textbook stay outside Git. To check local copies, put them under
-`build/literature/extra/` with the indexed filenames, retain the HTML image
-directory and run `make literature-extra-verify`. No downloads are needed
-for the experiments once the usual machine sources are available.
-
-Run `make literature-extra-test` for all native checks or choose
-`metallurgy-test`, `configurations-test`, `tallinn-test`, `industrial-test`,
-`wood-test` or `vnimi-test`. The first target is part of `make test`.
-`make literature-extra-diff` adds circuit comparisons at 4 KiB.
-`make literature-extra-report` also writes applied.md, applied.json and
-per-study observations under build/literature. The [full export](literature.md)
-adds the earlier five sources. ROM agreement checks execution. It cannot
-establish which program an author used or validate a physical installation.
+`make literature-extra-report` runs every study on both models and writes
+`build/literature/applied.md`. The native checks need no scans. To verify
+local copies of the [six public originals](literature-extra.md) and the
+privately supplied textbook, put them under `build/literature/extra/`
+with the indexed filenames, retain the HTML image directory and run
+`make literature-extra-verify`.
 
 ## Ingot
 

@@ -11,9 +11,9 @@ are pinned under `third_party/schematics/Документация/3.030.002 ТО
 The instruction appendix has been checked by hand. Verify other OCR
 against the images, especially diagrams and signal names.
 
-This is the logic-unit reference behind the processor manual 3.050.187 ТО.
-It explicitly names that manual and the individual circuit drawings in §1.2.
-The system manual 1.320.118 ТО describes the larger installation.
+Section 1.2 names the processor manual 3.050.187 ТО and the individual
+circuit drawings. The system manual 1.320.118 ТО describes the larger
+installation.
 
 ## Hardware and execution
 
@@ -66,25 +66,23 @@ these durations.
 
 Scan 23, printed p. 44, left half rotated clockwise, is the binary
 encoding table. [The transcription](../tools/logic_manual.py) records
-the fixed prefix and variable low bits of each visible row. Run
-[`make isa-profile RESTORED=1`](isa-profile.md) to compare the table
-with executed instructions. This does not depend on OCR or the
-scan being present.
+the fixed prefix and variable low bits of each visible row.
 
 The text states **45** micro-operators in §3.4 and on p. 37. We count
 **44** rows on p. 44 (24 left, 20 right), covering 244 possible byte
 encodings when variable fields are expanded. The [profiled workloads](isa-profile.md)
-together exercise 214 of these bytes. Each of the
+(`make isa-profile RESTORED=1`) together exercise 214 of these bytes. Each of the
 three workload groups (П7, FORTRAN, ALGOL) reaches all 44 visible rows.
 No observed opcode is outside the table. The other 30 listed encodings
 and individual operands, data paths and flag conditions remain separate
 coverage questions. Do not equate reaching a row with correctness.
+Nothing here assigns [an unlisted encoding](undocumented.md) to the missing
+45th operation.
 
-## What changed in the shared core
+## Rules checked in the shared core
 
-[Core ad470b89](https://github.com/ddanila/dac-emulation/commit/ad470b89)
-applies the following rules to both firmware configurations. Directed
-cases in `tests/integration/iskra_functional.c` exercise the results.
+Both firmware configurations use the following rules since
+[core ad470b89](https://github.com/ddanila/dac-emulation/commit/ad470b89).
 
 1. **Latched stores, 58–5F.** Page 39 §1.5 retains the cell address
    and writes to page zero. The test follows an indirect access on
@@ -98,9 +96,3 @@ cases in `tests/integration/iskra_functional.c` exercise the results.
    Across the original 76 sessions the visible screens and printer output stayed
    unchanged. The instruction counts changed. Circuit-level validation
    of carry timing remains open.
-
-## Unlisted alias
-
-The functional model accepts 39 as an alias of УСП (31). The table
-shows 31 only. Neither firmware exercised 39 in this corpus. There
-is no evidence here to assign it to the missing 45th operation.

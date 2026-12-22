@@ -7,9 +7,8 @@ Figure 4 is on PDF page 30. The transcription preserves 359 statement
 positions and native printer routing. It is provisional and unsuitable
 for engineering decisions.
 
-Run `make mooring`. The harness writes four separate sessions and
-transcripts under build/mooring. The longer calculation uses a 600 million
-instruction limit per contact. The standard survey keeps its normal limit.
+Run `make mooring` for four sessions under `build/mooring`. The longer
+calculation uses a 600 million instruction limit per contact.
 
 * At 4 KiB, ЛИСТ reports 170 free bytes. СЧЕТ produces error 20.
 * At 64 KiB the first eleven answers reach statement 36. With device 12

@@ -1,12 +1,10 @@
 # Keyboard experiments and model limits
 
-Run `make defects-smoke` for the [BOOLEAN test](../firmware/trainer-arrays.md#a-visible-store-without-a-memory-inspector)
-and the П7 countdown. Use `make defects-search` for the full native sweep,
-then `make defects-report` for independent replay. The report in
-`build/research/defects.md` gives the program and output. The JSON file
-also preserves contacts, retirement count and the circuit transcript digest.
-
-The following observations are predictions for the modeled configurations.
+Predictions that a keyboard session can test, and the limits of the
+models behind them. Run `make defects-report` for the
+[BOOLEAN test](../firmware/trainer-arrays.md#a-visible-store-without-a-memory-inspector),
+the П7 countdown and the other sweeps with circuit replay, then open
+`build/research/defects.md`.
 
 * With И00 the countdown prints zero before error 7. A subsequent
   `1+2=>А01` succeeds without a reset. With А00 the countdown finishes
@@ -24,11 +22,7 @@ The following observations are predictions for the modeled configurations.
 
 ## Configuration comparison
 
-Run `make configuration-smoke`, `make configuration-search` or
-`make configuration-report`. Both report targets also accept the suffix
-`-verify` in place of `-report`. The latter two stages replay the same
-deterministic inputs. Inspect `build/research/configuration.json` for the
-startup matrix, device settings, contact streams and verified prefixes.
+Run `make configuration-report` and inspect `build/research/configuration.json`.
 For П7 compare [the 64 KiB precedence example](ram64.md) with the smaller
 profiles. The circuit library supports 4 and 8 KiB. Larger RAM observations
 are explicitly native only. The startup matrix varies memory contents and
@@ -61,12 +55,10 @@ discoveries can already have a witness outside that baseline.
 ## Publish the supplement
 
 On a committed revision with the restored inputs run
-`make research-export WASI_CC=/path/to/wasi-sdk/bin/clang`. This checks
-the keyboard examples against the browser CRT and writes
-`build/browser/research.json`. The DAC panel uses the digest of the audit
-module. Publish only with a matching module. Use the complete
-[firmware publication workflow](firmware-audit.md#publish-to-dac)
-when updating the reader or firmware maps.
+`make research-export WASI_CC=/path/to/wasi-sdk/bin/clang`. Publish
+`build/browser/research.json` only with the matching audit module. The
+[firmware publication workflow](firmware-audit.md#publish-to-dac) covers
+the reader and firmware maps.
 
 ## Cold branch controls
 

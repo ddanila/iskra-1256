@@ -1,32 +1,66 @@
 # Reproducing a measurement
 
 Run `make doctor` to see which tools and generated inputs are available.
-Initialize the pinned submodules with `make sources`. Use `make test-fast`
-for edit cycles and `make test` before publishing a change. The latter
-includes the longer startup and device comparisons.
+Use `make test-fast` for edit cycles and `make test` before publishing. The
+latter includes the longer startup and device comparisons.
 
-Cached C programs record the headers used by each translation unit beside
-the executable. `make test-incremental` simulates header edits with Make's
-`-W` flag. Run it after adding a cached executable or changing the build rules.
+| Optional tool | Needed for |
+|---|---|
+| KiCad (`kicad-cli`) | `make board-check` |
+| Yosys | `make undocumented-deep` and the full CPU accuracy report |
+| AnTT | `make rattle-spec` |
+| NumPy | `make cassette-test`. The [П12 archive checks](p12.md#reproduce-the-checks) also need SciPy |
+| Git LFS | `make cassette-fetch`, 909 MB of audio |
+| WASI SDK | [browser builds](../README.md#museum-browser-build) |
+| `Markdown` in `.venv` | `make asm-reference` |
+
+To test a development core, set `CORE` to the directory containing `p6.c`.
+
+## Strict circuit experiments
+
+These targets write to `build/`, mostly under `build/candidate/`.
+Strict and projected results stay in separate columns or files. The trials
+never change the normal execution profile.
+
+| Question | Target |
+|---|---|
+| Where do power and Reset stop, and on which input? | `make boot-progress boot-summary` |
+| Does a strict run get further with a ten-million-edge budget? | `make boot-long` |
+| Which bytes were captured as instructions or operands? | `make rom-disassembly cpu-coverage` |
+| Which captures are strict and which are projected? | `make instruction-map branch-report` |
+| What would each byte strobe **if** it entered РгМ? | `make probe` |
+| How do line bias, short accesses and Reset retention behave? | `make electrical-diff` |
+
+`make trace-diff rom-map` accepts `EDGES=120` or `BREAK_AT=0x2c7` to bound the
+run or stop before a capture. The `make probe` sweep does not distinguish code,
+operands or tables.
+
+To test another ROM read or address order, use `tools/rom.py`. Address and data
+bit lists map each output bit to a source bit, low first, so
+`--data-bits 1,0,2,3,4,5,6,7` swaps D0 and D1. `--find 303132333435` locates
+digit tables. To find a signal on the drawings, run
+`python3 tools/archive.py search 'СчАП'`. It searches OCR text, which may be wrong.
 
 ## Reusing observations
 
-Integrated RTL coverage and the combined discovery baseline have JSON
-sidecars ending in `.evidence.json`. These record the producing revision,
-tool versions, input hashes, command options and output digest. The source
-hashes deliberately exclude Markdown and the parent commit identifier.
-An edit to prose can therefore reuse measurements. The firmware audit,
-П7 report and full compatibility report also emit sidecars.
+Integrated RTL coverage, the combined discovery baseline, the firmware audit,
+the П7 report and the full compatibility report have sidecars ending in
+`.evidence.json`. Each records the producing revision, tool versions, input
+hashes, options and output digest. The source hashes exclude Markdown and the
+parent commit, so editing prose does not invalidate a measurement.
 
-Run `make evidence-check` to diagnose incompatible measurements.
-An old report without provenance cannot establish what ran. Regenerate
-program coverage with `make rtl-coverage-verify`, or use `make rtl-verify`
-for integrated coverage. Refresh the extended baseline with
-`make rtl-extended-verify`. Preserve the original options and catalog
-when comparing a historical result. Keep separate builds for experiments
-with different catalogs.
+Run `make evidence-check` to diagnose incompatible measurements. A report
+without provenance cannot establish what ran, so regenerate it:
 
-Run `make publication-check` before exporting. A clean checkout at the
-committed revision with initialized submodules avoids including local
-experiments in an exhibit. Local research targets remain usable while
-editing the source.
+- `make rtl-coverage-verify` for program coverage
+- `make rtl-verify` for integrated coverage
+- `make rtl-extended-verify` for the extended baseline
+
+Preserve the original options and catalog when comparing a historical result,
+and keep separate builds for different catalogs.
+
+Cached C programs record the headers each translation unit used. Run
+`make test-incremental` after adding a cached executable or changing build rules.
+
+Run `make publication-check` before exporting. It requires a clean checkout at
+the committed revision, which keeps local experiments out of an exhibit.

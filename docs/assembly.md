@@ -31,7 +31,7 @@ Change LIMIT to 12, press **Assemble & load**, then **Run**. The result should n
 
 ### Command line
 
-Use a checkout with the pinned submodules, Make, a C11 compiler, Python 3.9+ and Node.js 20+. Run from the research repository root. The command builds the native encoder on demand.
+With Make, a C11 compiler, Python 3.9+ and Node.js 20+, from the research repository root:
 
 ```sh
 git submodule update --init --recursive
@@ -134,8 +134,6 @@ and macro definitions retain their ordinary visibility.
 ```
 
 Only `.reg` and `.equ` declarations become local. They emit no instructions.
-The shared project frontend expands aliases before encoding and preserves
-the source location of each instruction.
 
 ## Encoding text
 
@@ -169,9 +167,8 @@ prompt:
     .byte $0D, $0A
 ```
 
-The shared project front end expands strings into byte directives before
-the C assembler resolves labels. Disassembly preserves raw bytes where
-the intended encoding cannot be determined.
+Disassembly preserves raw bytes where the intended encoding cannot be
+determined.
 
 ## RAM
 
@@ -323,7 +320,7 @@ mixed-provenance calls or immediates, `.expect` checks the retained byte
 against the base image. The build compares all starts, bytes and validity
 flags after reassembly.
 
-The [handwritten П7 reconstruction](../firmware/p7.asm) supplies 455 experimental bytes. It checks retained operands at 2080 and 2280 and preserves 15,872 retained bytes and 57 holes. The audit uses emitted fragment origins. To try the [overlay lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=08-p7#machine-code) locally, provide `--base build/functional/p7.bin --valid build/functional/valid.bin`.
+The [handwritten П7 reconstruction](../firmware/p7.asm) supplies 455 experimental bytes. It checks retained operands at 2080 and 2280 and preserves 15,872 retained bytes and 57 holes. To try the [overlay lesson](https://ddanila.github.io/dac/iskra-1256.html?lesson=08-p7#machine-code) locally, provide `--base build/functional/p7.bin --valid build/functional/valid.bin`.
 
 ## Diagnostics
 

@@ -1,10 +1,11 @@
 # Three engineering sources for Искра-1256
 
-[Open the museum](https://ddanila.github.io/dac/iskra-1256.html#literature).
-The [fixtures](../examples/engineering.json) and
-[П7 replays](../tools/engineering.py) distinguish a printed comparison,
-a reconstruction with supplied measurements and a simulated instrument.
-These historical examples are unsuitable for engineering design.
+Two design programs and one instrument for which publications name the
+Искра-1256, and what their printed data let us check on П7. The
+[replays](../tools/engineering.py) distinguish a printed comparison, a
+reconstruction with supplied measurements and a simulated instrument.
+[Try them in DAC](https://ddanila.github.io/dac/iskra-1256.html#literature).
+They are unsuitable for engineering design.
 
 ## Фундамент and FUND
 
@@ -19,7 +20,7 @@ loader, cassette or execution. It cannot authenticate the
 On p. 79, **FUND** is a separate АлтПИ FORTRAN program for Электроника
 Д3-28. Example 3.1 explicitly credits FUND with table 3.9 (p. 83).
 We transcribed all nine rows. Enter the nine costs in order of increasing
-depth, 1.4–2.2 m in 0.1 m steps. The new П7 comparison returns 1.8 m
+depth, 1.4–2.2 m in 0.1 m steps. The П7 comparison returns 1.8 m
 and 82 rubles, the book's minimum. That row gives a 1.32 m square
 and 259 kPa. Tests change the minimum to the last row and check the
 first-row tie convention. The comparison evaluates published costs.
@@ -80,11 +81,10 @@ No real motor or radiation equipment is controlled.
 
 ## Reproduce
 
-Run `make engineering-test` for native replays. Use
-`python3 -m tools.applied engineering --circuit` after that target for
-an isolated comparison or `make literature-extra-report` for the whole
-set. The detailed runs are in `build/literature/engineering.json`.
-`make test` needs no scans. `make literature-extra-verify` checks the
+Run `make engineering-test` for native replays, then
+`python3 -m tools.applied engineering --circuit` for the circuit
+comparison. Results are in `build/literature/engineering.json`.
+`make literature-extra-verify` checks the
 [local originals](applied.json), including a SHA-256 over the concatenated
 binary SHA-256 digests of the 225 ВНИИГ images in filename order.
 

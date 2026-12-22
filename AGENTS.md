@@ -36,6 +36,11 @@ Explain decisions, evidence, uncertainty and how to verify a claim. Keep
 addresses, limits, worked values and measurements that explain a finding.
 For a historical comparison, identify the revision or workload.
 
+Do not restate what a recipe, flag, output column or listing already shows.
+Give the one command that reproduces a finding and link to the tool. Tell
+each finding in one document and link to it from the others. List a new
+document in the index in README.md or firmware/README.md.
+
 Keep changing inventories and progress totals in generated reports. Link
 to the source, command or DAC view instead of copying counts of routines,
 tests, sessions, labels or coverage into prose. Check consistency in code.

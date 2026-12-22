@@ -1,30 +1,16 @@
 # What can the circuit do while a memory request waits?
 
-Run `make rtl-formal` from the Iskra root. Open
-`build/rtl-formal/report.md` for the property names and methods.
-The JSON beside it records scope, bounds, inputs, revisions, tool versions,
-durations and waveform paths. A new suite replaces that report. Run one
-target at a time.
+It must hold the latched address, data and direction stable, and only a
+service edge may change the selected storage. No proof assumes that memory
+eventually responds. The suite also checks decimal, timing and synthesis
+properties under the assumptions below.
 
-Use `source ../.iskra-tools/env.sh` on the workstation. The suite needs
-Python 3.11+, Yosys with ABC and yosys-smtbmc, Z3 4.13.3 and Icarus.
-The [workflow](../../.github/workflows/rtl-formal.yml) installs prebuilt
-tools and pins the solver checksum. The toolchain check exercises named
-clocked assertions, history and cover statements before the hardware runs.
-No firmware, C core checkout, Rattle executable or compiler is required.
-
-| Command | Checks |
-|---|---|
-| `make rtl-sva` | All assertion monitors, witnesses and four-state simulations |
-| `make rtl-sva-memory` | Handshake, storage and board isolation |
-| `make rtl-sva-decimal` | Controller, digit correction, carry and terminal flags |
-| `make rtl-sva-timing` | Half-cycle timing, period equations and writeback |
-| `make rtl-lec` | RAM correspondence and all synthesis comparisons |
-| `make rtl-lec-ram` | Chip and packed implementations |
-| `make rtl-lec-alu` | IP3 slice and cascaded П3 ALU |
-| `make rtl-formal-negative` | Deliberate faults in temporary copies |
-| `make rtl-formal-ci` | Positive checks for path-filtered CI |
-| `make rtl-formal-report` | Validate the latest run and regenerate Markdown |
+Run `make rtl-formal` and open `build/rtl-formal/report.md` for the
+property names and methods. A new suite replaces that report, so run one
+target at a time. The suite needs Python 3.11+, Yosys with ABC and
+yosys-smtbmc, Z3 4.13.3 and Icarus (`source ../.iskra-tools/env.sh` on the
+workstation). It needs no firmware, C core checkout, Rattle executable or
+compiler. Narrower targets are in [media.mk](../../mk/media.mk).
 
 After a full or CI run, `make quorum-report` and
 `make equivalence-coverage` include matching evidence if their respective
@@ -39,8 +25,7 @@ The runner inserts monitors into build-only views where they need
 internal signals. Review the generated view.sv alongside the original
 RTL when changing a projection. Named assertions must survive lowering.
 Sequential safety checks require both a reachable base and successful
-temporal induction. Covers show possible traces. No proof assumes memory
-will eventually respond.
+temporal induction. Covers show possible traces.
 
 * **П2 and П1.** Clear cancels a transaction without erasing storage.
   The latched address, data and direction must stay stable even when
@@ -56,8 +41,7 @@ will eventually respond.
   Idle and pending cases exhaust the induction step. Equality of request
   latches is necessary only while pending. A defined read answer must
   match for the selected byte or full word. Check wiring, preservation
-  at an arbitrary word and reachability of service separately. The
-  existing `make rtl-ram-proof` remains available.
+  at an arbitrary word and reachability of service separately.
 * **Decimal.** TIMED=1, trial 0, a single outstanding request and valid
   acknowledged packed reads. Safety allows arbitrary stalls, strobes and
   restarts after clear. The monitor independently computes digit correction

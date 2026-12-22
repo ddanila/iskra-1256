@@ -1,11 +1,12 @@
 # How COMMON reaches the startup vector
 
-In the trainer reader, choose **Grammar reads after a payload fault**.
-Start with the intact copy and the copy with only its checksum changed.
-Both receivers accept the next dimension of X. The checksum failure
-reports 0145 first. Now change one bit in the saved grammar cursor
-instead. The receiver echoes 3, clears the display and reaches the
-keyboard wait inside the startup exchange.
+One changed bit in a recorded grammar cursor makes the trainer read ordinary
+grammar records as machine code and call its own power vector. In
+**Grammar reads after a payload fault** the intact copy and the copy with
+only its checksum changed both accept the next dimension of X. The checksum
+failure reports 0145 first. With one bit of the cursor changed
+instead, the receiver echoes 3, clears the display and reaches the keyboard
+wait inside the startup exchange.
 
 The program entered on the sender stops at the comma. Press RECORD
 there. On a fresh machine press TAPE and then 3.
@@ -160,9 +161,5 @@ Run `make firmware-reader RESTORED=1` and
 `python3 -m tools.trainer_block --jobs 3`. The [guide checks](../tools/trainer_grammar_faults.py)
 connect the last payload stores to the first consumer. The
 [reader checks](../tools/grammar-evidence.mjs) pair the call fields
-with actual fetches. The [layout check](../tools/interpreters.py)
-keeps the ordinary records visible across the instruction boundaries.
-The [byte audit](../tools/firmware_audit.py) requires all observed
-starts and the overlapping table and operand roles. These are
-fault-induced uses. The original intent of the bytes outside the
-normal grammar remains [open](../docs/open-questions.md).
+with actual fetches. These are fault-induced uses. The original intent of
+the bytes outside the normal grammar remains [open](../docs/open-questions.md).

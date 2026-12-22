@@ -1,10 +1,9 @@
 # From a comparison to a branch
 
-Start with [`2<3` and `2>=3` at the Boolean store](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3D22&recording=order-lt-lower&step=172156&compare=order-ge-lower&comparePc=3D22&compareStep=172534#machine-code).
-Both programs test the same numbers with the same operation in П10.
-Both return zero in B4. The first stores one at $42. The second stores
-zero. Find the branch immediately before the store to see who selected
-the opposite answer.
+`2<3` and `2>=3` run the same operation on the same numbers and both return
+zero in B4. The first stores one at $42 and the second stores zero. The
+opposite answers are chosen [after the return, just before the Boolean
+store](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3D22&recording=order-lt-lower&step=172156&compare=order-ge-lower&comparePc=3D22&compareStep=172534#machine-code).
 
 ## Three operations for six relations
 
@@ -128,11 +127,8 @@ The second point (0, 0) takes it. For the header-first test compare
 
 ## Verify the predictions
 
-Run `make firmware-reader RESTORED=1`. The
-[guided recordings](../tools/trainer_order.py) check each operator,
-selector and destination, including both П7 programs. For the trainer
-IF expressions they also compute the answer directly from the decimal
-literals. The [reader](../tools/order-algorithms.mjs) makes an
-independent prediction from the pre-entry bytes, retaining the group
-order, scales and precise stopping pair. Exercise these checks with
-`node --test tools/reader.test.mjs`.
+Run `make firmware-reader RESTORED=1`. The [guided recordings](../tools/trainer_order.py)
+check each operator, selector and destination, including both П7 programs.
+For the trainer IF expressions they also compute the answer directly from
+the decimal literals. The [reader](../tools/order-algorithms.mjs) makes an
+independent prediction from the pre-entry bytes.

@@ -1,12 +1,11 @@
 # What the scans let us test
 
-Run `make literature-deep-report` with the usual local [ROM sources](literature.md).
-The six studies run offline. Open `build/literature/deep.md` for the
-comparison counts, JSON records and the search log. The native functional
-model and the edge-level C circuit model start independently with 4 KiB.
-They compare keyboard waits, execution digests, output and RAM. Agreement
-checks the implementations against one another. Only original evidence
-can establish the contents of a missing ROM or program.
+Six offline studies follow up the [published accounts](literature.md).
+Run `make literature-deep-report` and open `build/literature/deep.md`.
+The native functional model and the edge-level C circuit model start
+independently with 4 KiB. Their agreement checks the implementations
+against one another. Only original evidence can establish the contents
+of a missing ROM or program.
 
 ## П7 output at $20E8
 
@@ -14,14 +13,12 @@ The [programming manual](media.md#evidence-and-limits) §5.12.10 describes
 ВЫВОД М. Selection 13 chooses its destination. Selection 3 governs
 ПЕЧАТЬ, so the two statements can use different devices.
 
-* `make p7-output-probe` checks the guard and three private overlays.
-* `make p7-output-search` tries all 65,536 pairs on the functional model.
-  The [runner](../cosim/output_search.c) snapshots the machine immediately
-  before the first fetch at $20E8. It changes only $20E8–20E9 and the two
-  validity flags in memory. All other guards remain active.
-* `make p7-output-diff` repeats the search and replays the matching cases
-  from cold starts on both models. It also checks the unchanged image.
-  None of these targets exports an overlay to DAC.
+`make p7-output-search` tries all 65,536 byte pairs at $20E8–20E9 on the
+functional model, from a [snapshot](../cosim/output_search.c) taken
+immediately before the first fetch there. All other guards remain active.
+`make p7-output-diff` then replays the matching cases from cold starts
+on both models and checks the unchanged image. No overlay is exported
+to DAC.
 
 The first test requires two eight-character fields, the next statement's
 `END`, line terminators, the colon and an armed keyboard wait. Of 65,536
@@ -47,10 +44,10 @@ the entry points is still required. The shipped guard stays in place.
 ## Cassette grammar
 
 `make cassette-grammar-test` uses ROM-written zones. The default test suite
-runs the native subset. The full check includes a timed П12 write and cold
+runs the native subset. The full check adds a timed П12 write and cold
 reload, comparing both simulated flux streams. The damage cases use the
-instantaneous tape interface. See [the fixtures](../tools/cassette_grammar.py)
-for the expected position, offset, status, read and write flags.
+instantaneous tape interface. The [fixtures](../tools/cassette_grammar.py)
+hold the expected results.
 
 | Input or condition | Observed on this image |
 |---|---|

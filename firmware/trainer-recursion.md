@@ -63,14 +63,8 @@ For the failing instruction and ordinary program controls, see the
 
 ## Reproduce
 
-Run `make trainer-recursion` for keyboard translation, the search and
-ordinary playback. Append `-translation`, `-search` or `-runtime` to
-isolate a phase. Use `make trainer-recursion-experimental` for the
-edited blocks. `make trainer-recursion-verify` includes both suites and
-replays their contacts and media on the circuit model. The step slices
-and frame annotations come from the fast core.
-
-Inspect `build/trainer-recursion/` for the source, contacts, first errors,
-tag writes, original and edited blocks, byte differences and playback
-traces. The largest trials retain cursor and argument addresses in
-`growth` instead of expanding every arithmetic operation.
+Run `make trainer-recursion-verify`. It covers keyboard translation, the
+search, ordinary playback and the edited blocks, and replays their contacts
+and media on the circuit model. `make trainer-recursion` omits the edited
+blocks. The step slices and frame annotations come from the fast core.
+Results are in `build/trainer-recursion/`.

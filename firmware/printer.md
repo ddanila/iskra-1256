@@ -6,13 +6,10 @@ then another 0142 and `DEBUGSUPPRES`. It sends nothing to the printer.
 A FORTRAN WRITE to the same device reports 0142 twice without printing
 either command name. The difference is in the caller's use of B6.
 
-Follow these examples in [DAC](https://ddanila.github.io/dac/iskra-1256.html#machine-code).
-The [trainer inputs](trainer-replays.json) preserve source, keys and
-expected output. The [П7 inputs](p7-printer-replays.json) preserve
-each line entered with ПУСК and the printer bytes in hexadecimal. The
-printer transcript distinguishes carriage return ␍ from line feed ␊.
-It includes only data transfers, even when a command can also move the
-paper.
+The [trainer inputs](trainer-replays.json) and [П7 inputs](p7-printer-replays.json)
+preserve the source, keys and expected output. The printer transcript
+distinguishes carriage return ␍ from line feed ␊. It includes only data
+transfers, even when a command can also move the paper.
 
 ## What device 12 promises
 
@@ -172,10 +169,7 @@ This bounded prefix receives no credit as a completed session.
 
 ## Reproduce the comparisons
 
-Run `make firmware-reader RESTORED=1` first. The reader checks the
-[command choices and counts](../tools/printer-algorithms.mjs) against
-the pre-instruction state. The [trainer stops](../tools/trainer_devices.py)
-and [П7 stops](../tools/p7_printer.py) also compare the actual bytes
-and the caller after a failure. The separate long and bounded controls
-above use the native reference and circuit models. Neither requires
-a printer or a browser.
+Run `make firmware-reader RESTORED=1`. The [command checks](../tools/printer-algorithms.mjs)
+compare choices and counts with the pre-instruction state. The
+[trainer stops](../tools/trainer_devices.py) and [П7 stops](../tools/p7_printer.py)
+compare the actual bytes and the caller after a failure.

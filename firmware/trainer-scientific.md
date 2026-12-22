@@ -140,11 +140,8 @@ error 28 at $0715 and skips the assignment.
 ## Check the comparison
 
 Run `make firmware-reader RESTORED=1`. The [guided checks](../tools/trainer_scientific.py)
-follow both column reads, the first half, the exits and the assigned
-bytes. [The selector checks](../tools/scientific-algorithms.mjs)
-compare the ordered relative addresses, halves and digits for each
-paired input, including repetitions, using $3900 and $0103 as bases.
-Equal programs can give different results at the two precisions.
-The native and circuit sessions retain the [trainer inputs](trainer-replays.json)
-and [П7 commands](p7-scientific-replays.json). See [the audit](../docs/firmware-audit.md)
-for replay and provenance.
+follow both column reads, the first half, the exits and the assigned bytes.
+[The selector checks](../tools/scientific-algorithms.mjs) compare the ordered
+relative addresses, halves and digits for each paired input. Equal programs
+can give different results at the two precisions. Inputs are the
+[trainer programs](trainer-replays.json) and [П7 commands](p7-scientific-replays.json).

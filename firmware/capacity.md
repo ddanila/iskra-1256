@@ -166,11 +166,9 @@ error 2 and a new prompt at $01CC.
 
 ## Reproduce the comparisons
 
-The [trainer inputs](trainer-replays.json) and [П7 contacts](../tools/p7_quotes.py)
-are part of `make firmware-reader RESTORED=1`. The [guided stops](../tools/trainer_capacity.py)
-check the actual stores and the subsequent diagnostic. The
+Run `make firmware-reader RESTORED=1`. Inputs are the [trainer programs](trainer-replays.json)
+and [П7 contacts](../tools/p7_quotes.py), each from power on. The
+[stops](../tools/trainer_capacity.py) check the stores and diagnostics. The
 [algorithm checks](../tools/capacity-algorithms.mjs) predict branch
-destinations from the incoming RAM, including on earlier visits to
-the same routine. The П7 guide also compares all 180 writes with
-the 21-byte period. Each input starts at power on. No edited RAM
-or forced program counter is needed.
+destinations from the incoming RAM and compare all 180 П7 writes with the
+21-byte period.

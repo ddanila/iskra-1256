@@ -1,10 +1,11 @@
 # First ROM fetch
 
-Run `make fetch` to rebuild the candidate ROM locally and compare C and
-Verilog through the first falling edge of the period clock. The trace is
-`build/candidate/fetch.csv`. Each experiment begins at edge 0 with clock
-208 low. Phase and period are zero-based. Masks, addresses and bytes are
-hexadecimal. Ignore rgm and decoder masks when valid is zero.
+Which byte does the circuit latch first, and does period I or II follow?
+`make fetch` compares C and Verilog through the first falling edge of
+the period clock and writes `build/candidate/fetch.csv`. Each experiment
+begins at edge 0 with clock 208 low. Phase and period are zero-based.
+Masks, addresses and bytes are hexadecimal. Ignore rgm and decoder masks
+when valid is zero.
 
 ## What the experiment predicts
 

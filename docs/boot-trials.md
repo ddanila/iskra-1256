@@ -1,8 +1,10 @@
 # Isolated power and Reset experiments
 
-These are the earlier read-consumer and K-preset comparisons. For the
-new writeback model and memory loops see [autonomous startup](startup.md).
-Run `make boot-progress` to generate both under `build/candidate/`.
+How far does each entry run under one read-consumer or group K
+hypothesis at a time? Power stops at F8. Reset reaches 1E90 with idle
+reads and stops on W1 at 02CB with plus reads. Neither test covers
+memory writeback. See [autonomous startup](startup.md) for that model.
+`make boot-progress` generates both under `build/candidate/`.
 
 ## What moved the stop
 
@@ -11,23 +13,22 @@ The limited read-consumer experiment captures `F0 58 3F F8`. At edge
 `F8`. With idle reads the plus/minus K presets produce raw 00/FF,
 respectively. Plus reads leave the accumulator and RSO unknown.
 
-The net 137 correction supersedes the earlier Reset result. With full
-pulls, every X1:30 high trial in this matrix writes unknown bytes at
-022H, 03FH and 03FL regardless of RSO. Idle reads reach 1E90 after
-460 edges. Plus reads stop on W1 at 02CB. Immediate Reset shows the
-same dependency. X1:30 low stops at 4000 C0 or 4100 30.
+With full pulls and the [net 137
+reading](startup.md#circuit-interpretation), every X1:30 high trial in this
+matrix writes unknown bytes at 022H, 03FH and 03FL regardless of RSO. Idle
+reads reach 1E90 after 460 edges. Plus reads stop on W1 at 02CB. Immediate
+Reset shows the same dependency. X1:30 low stops at 4000 C0 or 4100 30.
 
 ## Integrated group K
 
 `make k-integrated-diff` initializes the accumulator through 21 and 23,
 then compares the Verilog machine with the C circuit model on every
-K edge. The sweep covers both W0 presets and W1 sources. The
-`build/k-<preset>-<C4>-<pins>.txt` traces use `x` for unknown bits.
+K edge. The sweep covers both W0 presets and W1 sources.
 
 `make k-boot-diff` replays the X1:30 high candidate ROM with local
 byte transfers, released lines high and high mux inputs on pins 14
-and 15. The traces in `build/k-boot-<preset>.txt` reproduce the
-power-on RSO results above and stop at F8. On immediate Reset,
+and 15. The traces reproduce the power-on RSO results above and stop
+at F8. On immediate Reset,
 6C at 0108 and the following store leave byte 7E unknown.
 
 A separate fixture prefixes the Reset sequence with `21 00` to

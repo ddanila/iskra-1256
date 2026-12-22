@@ -1,10 +1,9 @@
 # Decisions on busy interpreter paths
 
-The inputs below are machine state at the named entry. A bank selects the
-upper bit of a call address. PAGE supplies the high byte for indirect RAM.
-Neither changes the location of a direct RAM cell. Open the linked address
-and choose **Replay** to inspect a recording. The hit counts below are
-from the larger [audit](../docs/firmware-audit.md).
+What each outcome of a frequently executed branch means, which instruction
+set the flag, and why some outcomes have never been observed. PAGE supplies
+the high byte for indirect RAM. It does not affect a direct RAM cell. Hit
+counts come from the [audit](../docs/firmware-audit.md).
 
 ## П7 editor and output
 
@@ -113,9 +112,9 @@ Values 0 and 1 share $15FA, 2 selects $15FD and 3 returns at $15F9.
 The dispatch clears ACC and sets the call bank from the target page.
 Changing one of the first two slots can separate two states that now
 share a handler.
-In [the typed field and the loaded block](trainer-waits.md), the same
-state selects $15F9 twice. Look at the saved word to predict whether
-its RET will reach $1114 or $2296.
+For [a typed field and a loaded block](trainer-waits.md), the same state
+selects $15F9 twice and the saved word decides whether its RET reaches
+$1114 or $2296.
 
 [dispatch_skip_action at $2400](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2400#machine-code)
 uses A0 instead. With ACC zero, the slot is $2400 plus the low byte of
@@ -126,26 +125,19 @@ why $87 passes over the bias instruction that would produce 4.
 ### When a recording ends inside a loop
 
 A branch can have two verified exits even if every completed session
-took the same one. Compare [RETURN before and after the terminal
-statement](trainer-return.md). The last flag writer is $2DA2 in both
-cases. At $2DA4 the W1 = 0 exit has a recording through two identical
-turns of the copy loop. The W1 = 1 exit has a completed session.
-**Bounded recordings only** identifies the first kind of evidence in
-the decision view. Its replay starts at the tested branch. The counts
-refer only to completed sessions.
-
-For a decision that consumes a flag **across** a RET, compare the
-[direct and complemented relations](trainer-order.md#who-turns-zero-into-true).
-The arithmetic runs in П10 and the flag that matters is written
-after returning to П9.
+took the same one. At $2DA4 in [RETURN inside an open DO](trainer-return.md)
+the W1 = 0 exit has a recording through two identical turns of the copy
+loop. The W1 = 1 exit has a completed session. The last flag writer is
+$2DA2 in both cases. DAC marks the first kind of evidence **Bounded
+recordings only**. Its counts refer only to completed sessions.
 
 ## When only one outcome has a witness
 
-The **Checked caller condition** in DAC has two parts. Read the
-assumptions first. Then follow the linked instructions that force the
-observed value. The other successor still says **Unobserved**. These
-arguments give no extra credit in the audit. An additional predecessor,
-a different store or a new outcome can invalidate the reasoning.
+The **Checked caller condition** in DAC states its assumptions and links the
+instructions that force the observed value. The other successor stays
+**Unobserved** and these arguments give no credit in the audit. An
+additional predecessor, a different store or a new outcome can invalidate
+the reasoning.
 
 ### Can the copy cross back into the first group?
 
@@ -183,9 +175,7 @@ requires following two register digits around a loop.
 ## Verification
 
 Run `make firmware-reader RESTORED=1`. The [decision checks](../tools/check-decisions.mjs)
-predict stores and successors from the incoming state across the recorded steps.
-The script checks every recorded occurrence of each listed test site and
-requires the test sites to occur. Audit totals include sessions outside
-those recordings. A site with a single recorded successor can have other
-exits. [The caller checks](../tools/decision-proofs.mjs) verify the incoming
-edges, instruction bytes, flag writers and preconditions separately.
+predict stores and successors at every recorded occurrence of each listed
+test. [The caller checks](../tools/decision-proofs.mjs) verify the incoming
+edges, instruction bytes, flag writers and preconditions separately. A site
+with a single recorded successor can have other exits.

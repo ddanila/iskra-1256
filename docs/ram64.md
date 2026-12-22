@@ -83,10 +83,8 @@ affect more than expression evaluation.
 
 ## Verify the evidence
 
-Run `make ram64-investigate`. Inspect `build/ram64/report.json` for the
-image and validity hashes, contacts, display lines, retired instruction
-counts, selected memory transactions and per-model results. The traces
-cover the photograph and the short expression across the supported
+Run `make ram64-investigate` and inspect `build/ram64/report.json`. The
+traces cover the photograph and the short expression across the supported
 memory sizes. The checks use the first expression's guard before the
 second assignment can reload the registers.
 

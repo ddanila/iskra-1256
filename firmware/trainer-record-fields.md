@@ -4,12 +4,10 @@ A bad checksum does not undo the load. Does the trainer ever use the
 changed byte? In the first example it lists the address as text. In the
 second it computes four correctly and sends the result to the wrong page.
 
-In the [DAC byte map](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer#rom-audit)
-choose the trainer, open **Trace the transfers and compare error paths**
-and select **Program field**. Expand **Source sent to RECORD** or use
-[the original inputs](../tools/trainer_block.py). **Compare the two copies**
-runs RECORD once. Two fresh machines receive the bytes, one with the
-selected bit inverted. Neither inherits RAM or the return stack.
+Each comparison runs RECORD once. Two fresh machines receive the bytes, one
+with the selected bit inverted. Neither inherits RAM or the return stack.
+[The original inputs](../tools/trainer_block.py) are replayable in DAC under
+**Program field**.
 
 The [payload](trainer-block.md) skips $18…$1F. Above that gap subtract
 eight from the RAM address to find the tape offset. On a changed copy,
@@ -106,6 +104,6 @@ the FORMAT line. $03 erases the result. With $D1 or $C1 the
 when the screen clears. Expand **Program, input and terminal output**
 to compare the original sequence with the surviving lines.
 
-For an intact example, [translate a Boolean procedure with КОД](trainer-units.md#a-boolean-link-without-a-tape-error).
-Its $E1 control reaches $3667 directly. Compare the result type
-and link with the changed $F1 in the recording above.
+An intact translation can also reach $3667, from
+[a Boolean procedure with КОД](trainer-units.md#a-boolean-link-without-a-tape-error)
+whose control is $E1.

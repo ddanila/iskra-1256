@@ -1,25 +1,49 @@
 # Continuous ROM control
 
-Run `make boot-diff cpu-coverage` after `make sources`. The two entries
-(power and Reset) and two static X1:30 levels give four experiments.
-The [П7 jumper evidence](p6.md) leaves the installed configuration open.
-Offsets are hexadecimal indices in the logical reader image.
+Without electrical assumptions, neither power nor Reset completes a
+memory transaction in the circuit model. This page records where each
+entry stops, what the control paths would do beyond that point, and
+which wiring readings those projections depend on.
+
+Offsets are hexadecimal indices in the logical reader image. The
+[П7 jumper evidence](p6.md) leaves the installed X1:30 level open, so
+both are candidates.
+
+## Where strict execution stops
+
+`make boot-diff` compares C and Verilog for both entries at both levels.
+`make boot-summary` runs power, then presses and releases Reset on the
+same machine. Ticks count from the start of each stage. The capture
+identifies the instruction, since the address counter can advance
+before the stop. These values were recorded with C core `71ddf2db`,
+schematics `2793e322` and hardware `52d078d`.
+
+| X1:30 | Stage | Capture | Ticks | First unresolved dependency |
+|---|---|---|---:|---|
+| High | Power | `0000 F0` | 10 | Short address, direction and width |
+| High | Reset | `0102 25 45` | 46 | Released AMP8/13/14 bias and width |
+| Low | Power | `4000 C0` | 1 | Bus controls |
+| Low | Reset | `4100 30` | 5 | M2 source for the П4 D27 load |
+
+In the high Reset run the machine samples 40 at edge 14, writes the
+result at 15, captures 25 at 25 and loads the low memory address
+counter at 38. At edge 46 the source field is 2 (РгСМ), РгИО has
+no known bits and no RAM call is authorized. See [datapath and local
+memory](datapath.md) for the assumptions.
 
 ## How to read the trace
 
 Each row describes the settled state after one half cycle, starting with
-edge zero. The events mask in machine.h identifies capture (001), count
-(002), operand sample (004), low load (008), page load (010), stack write
-(020), SP up/down (040/080), USP update (100), accumulator/flag write
-(200), low memory counter load (400), access set (800), RSO capture (8000)
-and projected group K bus sample (40000).
-W columns encode unknown, low and high as 0, 1 and 2 in CSV.
-The listing renders those values as ?, 0 and 1. A sample uses the
-previous row's bus. The map compares each capture with the successor of
-the last sampled byte, wrapping only the low counter. It excludes
-intermediate mux addresses. A stop describes the first uncommitted
-transition or a user limit. AP may have advanced past РгМ.
+edge zero. The events mask is defined in
+[machine.h](../third_party/dac-emulation/machines/iskra1256/machine.h). W
+columns encode unknown, low and high as 0, 1 and 2 in CSV. The listing
+renders those values as ?, 0 and 1. A sample uses the previous row's bus.
+The map compares each capture with the successor of the last sampled byte,
+wrapping only the low counter. It excludes intermediate mux addresses. A
+stop describes the first uncommitted transition or a user limit. AP may have
+advanced past РгМ.
 
+The projections below follow address changes past unresolved data effects.
 With X1:30 high the Reset model captures 23, 25, 23, 25, 6C, 25, 02
 at 0100, 0102, 0104, 0106, 0108, 0109 and 010B. The following events
 explain the candidate transfer.
@@ -41,14 +65,6 @@ It needs W2 at edge 96. With X1:30 low, power and Reset reach 30 at
 4003 and 4100 respectively. Both require a known M2 source for the
 I.t2 address load. These are control projections. No physical trace
 verifies the mux enables, arithmetic or memory effects.
-
-The strict run stops earlier. On power with X1:30 low it stops at C0
-after one edge. With X1:30 high it reaches the F0 access at edge 10. Reset high samples 40 at edge 14, writes the
-result at 15, captures 25 at 25 and loads the low memory address
-counter at 38. At edge 46 the source field is 2 (РгСМ), РгИО has
-no known bits and no RAM call is authorized. Reset low stops at edge 5
-before D27 loads the counter.
-See [datapath and local memory](datapath.md) for the assumptions.
 
 ## Short address experiment
 
@@ -121,7 +137,6 @@ second exchange uses the RSO page at II.t3. Only a final read can
 reach the accumulator. Unknown pointer bits block the exchange.
 Strict mode still stops before relying on these effects.
 
-
 ## Diagnostic boundaries
 
 The HDL predicts the next unsupported transition from its settled
@@ -140,9 +155,8 @@ Neither experiment resolves the missing flag or selects a ROM bank.
 
 ## Power followed by Reset
 
-`make boot-summary` logs the first strict stop after power, then holds
-and releases Reset on that instance. Edge counts in sequence.csv are
-relative to each stage. The first power instruction remains incomplete.
+In the [power then Reset runs](#where-strict-execution-stops) the first
+power instruction remains incomplete.
 The Reset model clears CPU knowledge and cancels requests. It retains
 RAM and the П2 data cells when there are no port writes during Reset.
 The К155ХЛ1 cell diagram has no separate asynchronous clear. This
@@ -170,14 +184,13 @@ the search for W2 because their full write controls remain unresolved.
 
 ### First transaction experiments
 
-Run `make boot-smoke` to generate experiments.csv. Every row starts
-from a new machine with X1:30 high. The original_power and
-original_reset rows leave the ROM intact. The first two rows use no
-experiments. Other rows select the local CPU byte hypothesis. The
-pin14 columns contain the raw value and known mask for П6 D5–D8,
-full_pulls extends the П2 bias, and consumer values 0, 1 and 2 mean
-stop, idle ALU and plus respectively. The [memory notes](datapath.md)
-explain the sources. The diagnostic budget is 4096 ticks.
+`make boot-smoke` starts every trial from a new machine with X1:30 high.
+The original_power and original_reset rows leave the ROM intact, and the
+first two rows use no experiments. Other rows select the local CPU byte
+hypothesis. The pin14 columns contain the raw value and known mask for
+П6 D5–D8, full_pulls extends the П2 bias, and consumer values 0, 1 and 2
+mean stop, idle ALU and plus respectively. The [memory notes](datapath.md)
+explain the sources.
 
 - Without the extra pulls the address stays incomplete even with
   all four mux levels specified. With the extra pulls the 16 completions
@@ -209,9 +222,8 @@ Strict execution still stops before an unverified write can occur.
 
 On both П5 drawings D20.2 combines D3 outputs 6 and 7. D27.2
 combines that pair with outputs 10 and 11. D29.4 drives X9:5.
-Outputs 4 and 5 instead enter D25.3. This removes bytes 50–57
-from the old C and HDL group K decode. The remaining bytes are
-58–5F and 68–6F.
+Outputs 4 and 5 instead enter D25.3. Group K is therefore 58–5F and
+68–6F, without 50–57.
 
 D18 combines outputs 6 and 10 for the negative term (pins 10,9 to 8
 in drawing 1 and 4,5 to 6 in drawing 2). D9.2 drives the complement.

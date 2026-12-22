@@ -1,7 +1,8 @@
 # The twelve bytes missing from Table 12
 
 [3.030.002 ТО](logic-unit.md), printed p. 44, lists 44 rows covering 244
-encodings. There are six experimental aliases and six unresolved bytes.
+encodings. Of the twelve missing bytes, six behave as aliases of listed
+instructions in our models and six are unresolved.
 An alias here means equivalent decoded controls within the tested model.
 No physical CPU trace establishes how a real board responds to these
 instructions. Default listings use `.byte` for all twelve. The interpreter
@@ -10,17 +11,14 @@ and circuit boot accept six aliases, bringing executable coverage to
 
 ## Default execution and replay
 
-Run `make alias-replay RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang`
-to generate build/undocumented/aliases.json. The 81 catalog cases
-exercise 1,211 distinct sites for the documented instructions. Select
-the first site in each occupied ROM half per image and instruction,
-visiting shorter sessions first and breaking ties by ID. Include all
-29 reconstructed BANK sites. Three require additional keyboard probes
-from the П7 audit. The 49 temporary one-byte substitutions compare the
-original and altered images on each engine, with independent cold
-starts. The library comparison covers rolling architectural and RAM
-access digests, device output, input boundaries and final memory.
-No substitution changes the distributed ROM.
+`make alias-replay RESTORED=1 WASI_CC=build/sdk/bin/wasm32-wasip1-clang`
+substitutes an alias for its listed byte at one ROM site at a time and
+compares the original and altered images on each engine from cold starts.
+It takes the first site in each occupied ROM half per image and
+instruction, plus all 29 reconstructed BANK sites. Three of those require
+additional keyboard probes from the П7 audit. The comparison covers
+architectural and RAM access digests, device output, input boundaries and
+final memory. Sites counts distinct addresses the catalog exercises.
 
 | Alias | Listed | П7 sites | Trainer sites | Overlays across both images |
 |---|---|---:|---:|---:|
@@ -31,10 +29,8 @@ No substitution changes the distributed ROM.
 | BCDADD.3D | 35 | 3 | 3 | 2 |
 | BCDSUB.3E | 36 | 2 | 2 | 2 |
 
-The SAT check also tests the absolute decoder strobes so equal but
-missing selects fail. The independent edge model uses the original
-decoder outputs. Only the fast interpreter maps instruction meanings.
-The original opcode stays on the ROM bus. For aliases, preflight
+The edge model uses the original decoder outputs. Only the fast interpreter
+maps instruction meanings. For aliases, preflight
 rejects unwritten stack slots, missing dispatch operands or slots,
 pages above 3F and invalid packed digits before architectural changes.
 Those checks are emulator policy. Invalid input behavior on a board
@@ -106,15 +102,15 @@ bus conflicts outside the selected terms and delays remain open.
 
 ## Firmware and historical search
 
-The original catalog traces record no instruction fetch of any of the
-twelve values. The [bounded keyboard programs](#firmware-witnesses)
-now reach some of them as the next PC. Among known П7 bytes in the
+The catalog traces record no instruction fetch of any of the twelve
+values. The [bounded keyboard programs](#firmware-witnesses)
+reach some of them as the next PC. Among known П7 bytes in the
 catalog analysis, 450 match, with 251 observed operands,
 111 lookup sites and 88 unobserved. The trainer has 573 matches, 209
 operands, 94 lookup sites and 270 unobserved. Counts describe distinct
 locations. The six reconstructed matches at 20C5, 2256, 2260, 2267,
 23E6 and 23EA are all observed operands. The 57 missing positions
-remain unknown. No change to П7 follows from this search.
+remain unknown.
 
 The static walk starts at power, Reset and observed instruction starts
 with both possible banks. It follows both branch outcomes, assumes calls
@@ -123,7 +119,8 @@ data, holes and unlisted bytes. Its possible PCs are leads only.
 П7 3308 and 3318 follow 30 and look like dispatch page bytes. 1A4A
 follows 05 and could be a call operand. Trainer 0E83 and 0E84 are inside
 the digit sequence 30–39. These examples show why speculative paths
-cannot establish execution. Full lists are in the report.
+cannot establish execution. The [stricter walk](#earlier-static-searches) keeps
+none of the candidates.
 
 The pinned logic manual and OCR searches of 3.050.187 ТО and the 97
 scans of 1.320.118 Д15 turned up no explicit assignment of these values
@@ -143,16 +140,9 @@ make undocumented-report RESTORED=1
 ```
 
 Only the report needs the [restored catalog inputs](../README.md#native-firmware-research).
-The CPU accuracy report includes it automatically. Results go under
-build/undocumented. Each lowercase hex log contains the representative
-trial, starting at 12FF with ACC=01. T records give edge, zero-based
-period and phase, bus before and after the tick, event mask, ACC,
-W1/W2 (1 low, 2 high), SP, bank, RAM page, raw M2/F, RAM address and
-data, write flag and decimal phase. Read RAM data only on answer.
-S gives guarded stops. C gives trial, retirement, stop and self-read
-counts. The Markdown and JSON summaries use one-based periods and
-phases. The two TSVs mark validity (1 retained, 2 reconstructed),
-observed role bits (1 opcode, 2 operand, 4 lookup) and static candidates.
+Results go to `build/undocumented/`. The summaries use one-based periods
+and phases, the raw `T` records zero-based ones. Read RAM data in a trace
+only on answer.
 
 Valid aliases run through both default engines for one instruction.
 The probe compares retirement registers, defined flags, decimal RAM
@@ -163,12 +153,11 @@ value in both PC halves, page wrap, flag pairs, stack positions, both
 banks, valid packed digits from a seeded generator and all decimal
 controls. Each mate runs through its own edge model with the ordinary
 decoder guard. Compare state after every edge, excluding the opcode
-latch, probe switch and documented self-read exception. Fail on
-divergence, unexpected I/O or a 256-edge budget. Additional checks
+latch, probe switch and documented self-read exception. Divergence,
+unexpected I/O or exceeding 256 edges fails. Additional checks
 exercise two nested returns across SP wrap, an unwritten stack slot,
 absent dispatch operand and slot, and invalid decimal input for both
 operations. Shared model code limits the independence of these pairs.
-The separate HDL checks the control subset described above.
 
 ## Sequence experiments
 
@@ -181,9 +170,6 @@ make undocumented-sequences
 make undocumented-formal
 ```
 
-The first command includes the guarded trials. The second filters the
-sequences and guarded C runs. SAT still covers all twelve. The full
-`undocumented-report` adds both firmware walks to the browser evidence.
 See [deep-pins.csv](deep-pins.csv) for the selected fan-out and
 [signals.csv](signals.csv) for backplane endpoints. A plus joins drawing
 variants, a dot names a section or D1 output, and a colon identifies a pin.
@@ -238,12 +224,6 @@ alongside X8:34, X7:35 and the П2 call and write lines. Also compare
 D16.1 and the return stack across 31/39 and 3B/33, X7:41 for 3F/37
 and both ROM reads for 30/38. No alias is physically confirmed.
 
-The files under `build/undocumented` include `sequence.vec`, `sat.log`,
-`sequences.json` and one `.edges` trace per tested byte. The trace starts
-at 31FF. Columns give tick, zero-based period and phase, PC, ACC, W1/W2,
-ROM request, SP, УСП and event mask in hex. The trailing 20 and changes
-injected in separate trials are excluded from this trace.
-
 ## Cycle latch
 
 On both 3.093.358 drawings П5 D26.2 pin 6 feeds D23.3 pin 10 and
@@ -266,7 +246,7 @@ resolve the physical timing and priority.
 ## Firmware witnesses
 
 The [pointer-three programs](../firmware/trainer-position.md#where-both-models-stop)
-now give a way to reach the guard from power on without changing the
+reach the guard from power on without changing the
 ROM or inserting an instruction. In both precisions the circuit and
 interpreter stop with the same next address, byte and last retirement.
 
@@ -299,10 +279,3 @@ None of the 15 loose candidates in that workload survives the second walk. П7 s
 22F1, 22FF and 23C5 on speculative paths. The walks cut calls at 292
 distinct П7 sites and 55 trainer sites at the depth limit. Unknown
 dispatch slots and missing bytes preclude a proof of unreachability.
-The JSON gives path suffixes as PC/bank=byte, raw context centered on
-the candidate and same-page dispatch offsets that could select it.
-For example, П7 3308 and 3318 follow 30 and fit page operands, 1A4A
-fits a call operand, and trainer 0E83–0E84 sit in a digit string.
-These interpretations are speculative. The local Д15 diagnostic OCR
-search yielded no explicit test specifying these opcodes. OCR gaps
-and coverage of peripheral tests limit that negative result.

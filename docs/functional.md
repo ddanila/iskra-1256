@@ -1,11 +1,12 @@
 # Functional Iskra-1256
 
-The [configurable instruction model](media.md) defaults to 4 KiB. It starts at reader offset zero, runs the
-firmware initialization and emits a colon on device 5. It waits for the
-keyboard at `183A`. Every example below enters through 007-30 contacts.
-The firmware parses and stores the statements, performs the arithmetic,
-formats the numbers and writes the display. The host supplies no compiled
-program, results or register state at a prompt.
+The guarded instruction model boots П7 from reader offset zero, runs the
+firmware initialization, emits a colon on device 5 and waits for the
+keyboard at `183A`. It depends on 455 reconstructed bytes. Every example
+below enters through 007-30 contacts. The firmware parses and stores the
+statements, performs the arithmetic, formats the numbers and writes the
+display. The host supplies no compiled program, results or register state.
+RAM defaults to 4 KiB and is [configurable](media.md).
 
 ## Run
 
@@ -21,8 +22,8 @@ A00*2=>A01
 
 The first command reports 2912 free bytes. SQR takes the square root
 of 35. The displayed sum is `302.91608`. The next expression reads the
-stored value. Use `=>` or `⇒` to assign a result. Spaces outside quoted strings are ignored. The keyboard adapter accepts digits, decimal point, arithmetic
-operators, parentheses, comma, A, M, H, SQR and these command keys.
+stored value. Use `=>` or `⇒` to assign a result. Spaces outside quoted
+strings are ignored. The command keys have ASCII aliases.
 
 | Key | Alias | Use |
 |---|---|---|
@@ -45,10 +46,9 @@ the assignment of 10 to A00.
 | Figure 31, СЧЕТ 1 | `10.000000 22.000000 8.1830695` |
 | Figure 32, СЧЕТ 2 | `0.0000000 22.000000 7.6912861` |
 
-For the earlier four-line version use
-`python3 tools/console.py <examples/figure28.txt` after building.
-The [museum archive](museum.md) contains the figures in 681.pdf, scans
-25–26. No scans or OCR are needed at run time.
+[Figure 28](../examples/figure28.txt) is the four-line version. The
+[museum archive](museum.md) contains the figures in 681.pdf, scans
+25–26.
 
 ## Evidence and bounds
 
@@ -81,14 +81,14 @@ The archived reads and sparse HEX exports remain unchanged.
 ### Conversion and expression regressions
 
 * At 20C6 the result exponent 40 denotes zero. Testing bit 6 alone
-  incorrectly treated differences smaller than one as equality. Mask the
+  would treat differences smaller than one as equality. Mask the
   step sign before combining it with the result, then use the pointer
   skip at 2053. The p. 86 loop stops after 1.2 with a limit of 1.3.
 * At 3860 the compiler calls 23F9 when an exponent beginning with 2
   continues. Advance B0 and decrement R9 by four to skip the two rewinds
-  and the square replacement at 2E0E–2E11. Before this change, `2^210`
-  became `22 18 22 30` in the program buffer. It now retains the three
-  exponent digits and reaches the p. 104 overflow path.
+  and the square replacement at 2E0E–2E11. Without this, `2^210`
+  becomes `22 18 22 30` in the program buffer. With it, the buffer retains
+  the three exponent digits and reaches the p. 104 overflow path.
 * 205F calls 041F for the numeric index. 2067 checks the requested span
   against B0 for both variable types. The string span uses 32F4. The
   tests at $2241, $2246 and $2258 read A4.H for format and direction.
@@ -114,8 +114,7 @@ Bit 7 holds shift for the contact. Standard output contains raw device 5
 command 9 bytes. The Python transcript maps glyphs, retains shared Latin
 and Cyrillic letter shapes and ignores screen clear. It does not render a
 CRT cursor. The [compatibility runner](compatibility.md)
-captures the screen separately. A limit of 20 million instructions between
-keys catches loops.
+captures the screen separately.
 
 `make boot-functional` checks unattended startup. `make boot` retains
 the independent [circuit experiment](startup.md). The functional core

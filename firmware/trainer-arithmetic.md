@@ -66,34 +66,25 @@ Commutativity is checked separately on all signed two-digit pairs.
 
 ## Reproduce the campaign
 
-Run from the repository root with the pinned submodules available.
+Run `make trainer-arithmetic-verify`. It covers all signed pairs from −99 to
+99, all permutations of 12345678 with 7 and directed boundaries, forward and
+in reverse. It also replays keyboard programs on the edge model and compares
+selected BCD operations and branches with C, pinned Rattle and RTL.
+`make trainer-arithmetic` runs only the native part. A small version with
+seven deliberate faults is part of `make test`.
 
-| Command | Evidence |
-|---|---|
-| `make trainer-arithmetic-smoke` | Small controls in both precisions, reversed order and seven deliberate faults. Included in `make test` |
-| `make trainer-arithmetic` | All signed pairs from −99 to 99, all permutations of 12345678 with 7, and directed boundaries |
-| `make trainer-arithmetic-verify` | Also repeat in reverse, replay keyboard programs on the edge model and compare selected BCD operations and branches with C, pinned Rattle and RTL |
-| `make trainer-arithmetic-bench` | Time one native worker per operator and precision, including batch I/O and excluding reference generation |
-| `make trainer-arithmetic-report` | Recheck cached batches against freshly generated expectations and summarize the results |
-
-After building the runner, inspect the control byte and normalized
-group in `build/trainer-arithmetic/trace.txt` with
+To inspect one case, including its control byte and normalized group, run
 
 ```sh
 python3 -m tools.trainer_arithmetic --op div --digits 6 --case pair-99-64
 ```
 
-Choose `mul` or `div`, and 6 or 12 digits. Omit `--case` for the whole
-selection. Use `--fresh --jobs 1` to bypass completed batches and run
-serially. The output directory contains `report.md` and per-target
-JSON with execution digests, branch masks, guard digits, normalization
-shifts, exits and individual differences from ideal rounding. A failure
-file gives the inputs and replay commands for unexpected results.
+and read `build/trainer-arithmetic/trace.txt`. A failure file there gives the
+inputs and replay commands for unexpected results.
 
 Each batch records an unmodified `9*3` or `9/3` program. Restoring the
 operator entry and the final rounding checkpoint must reproduce the
 uninterrupted state at `$07F1`. Changed operands are **derived**.
-They leave official ROM coverage unchanged. The runner stops at the
-return or diagnostic path. Full keyboard replays check the printed
-diagnostics separately, including 0115 for division by zero, 0117 for
-multiplication overflow and 0127 for division underflow.
+They leave official ROM coverage unchanged. Full keyboard replays check the
+printed diagnostics separately, including 0115 for division by zero, 0117
+for multiplication overflow and 0127 for division underflow.

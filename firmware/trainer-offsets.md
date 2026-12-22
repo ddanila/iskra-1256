@@ -1,12 +1,11 @@
 # One byte before the next dispatch
 
-Open **Two extra offsets after TAPE** in the trainer reader. Compare
-two copies of the same block at a fresh receiver. For each experiment
-the intact copy reports 0022. Changing only the checksum produces 0145
-after the last retry, then the same result as the intact copy.
-A payload fault leaves the old checksum, also reports 0145 and changes
-the next result. The [cassette guide](trainer-block.md) explains how
-the models exchange the sender's bytes.
+One changed bit in a recorded program can make the keyboard reject a letter
+or make FORMAT reuse the previous field width. Each experiment compares two
+copies of the same [block](trainer-block.md) at a fresh receiver. The intact
+copy reports 0022. Changing only the checksum produces 0145 after the last
+retry, then the same result as the intact copy. A payload fault leaves the
+old checksum, also reports 0145 and changes the next result.
 
 ## Can the keyboard see the output state?
 
@@ -91,9 +90,7 @@ the same $C2 introduces a repetition count.
 
 ## Reproduce the comparison
 
-Run `make firmware-reader RESTORED=1`. The [chronological checks](../tools/trainer_offsets.py)
-verify the loaded byte and its next reader, the actual slot, the sequence
-of width stores and the last writer supplying the changed field. The
-[console](../tools/wait-algorithms.mjs) and [FORMAT](../tools/format-algorithms.mjs)
-checks apply the same predictions to the other recordings. Run
-`python3 -m tools.trainer_block` to repeat the transfer comparisons.
+Run `make firmware-reader RESTORED=1` and `python3 -m tools.trainer_block`.
+The [chronological checks](../tools/trainer_offsets.py) verify the loaded
+byte and its next reader, the actual slot, the sequence of width stores and
+the last writer supplying the changed field.

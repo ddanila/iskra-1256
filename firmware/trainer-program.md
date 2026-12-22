@@ -71,14 +71,11 @@ is 00BC then 00C5. Both reach the addition and print two. The loop
 examples revisit the addition three times. Cursor reads can include
 lookahead. An operator read alone cannot establish that a store completed.
 
-[Follow FOR, DO and IF](trainer-control-flow.md) to compare operator
-reads with completed numeric stores, body entries and skipped branches.
-See [array addressing](trainer-arrays.md) for indexed reads and writes.
-Follow [procedure calls and arithmetic](trainer-computation.md) through the decimal workspace.
+Later chapters follow [FOR, DO and IF](trainer-control-flow.md),
+[array addressing](trainer-arrays.md) and [procedure calls](trainer-computation.md)
+with the same inspector.
 
 ## Reproduce
-
-Run from the Iskra root with the pinned submodules initialized.
 
 ```sh
 make trainer-program-inspect
@@ -88,22 +85,17 @@ python3 -m tools.trainer_program inspect build/trainer-program/f-loop.block \
     --execution build/trainer-program/execution.json --json
 ```
 
-`make trainer-program-diff` records each keyboard input twice, checks
-repeatability and runs the result cold. Under `build/trainer-program/`,
-`differences.json` compares each program with its language's baseline,
-`provenance.json` follows the controlled edits, and each program's JSON
-includes the translation stores and execution observations.
-`circuit.json` records native circuit comparisons of the same contacts
-and media. The detailed PC and stack annotations come from the fast
-core. The circuit comparison checks bus transcripts, output, final
-RAM and media.
+Under `build/trainer-program/`, `differences.json` compares each program with
+its language's baseline, `provenance.json` follows the controlled edits and
+`circuit.json` records native circuit comparisons of the same contacts and
+media. The detailed PC and stack annotations come from the fast core.
 
 The inspector reads a single 4 KiB trainer RECORD block. It can decode
 assignments without the input text or a trace. Use `--execution` for
 cursor order and final links. It requires a matching block digest.
-Region ends are exclusive in JSON. Unknown fields retain their bytes.
-The decoder covers the observed scalar subset. It does not reconstruct
-arbitrary grammar actions or recover lost source formatting.
+Unknown fields retain their bytes. The decoder covers the observed scalar
+subset. It does not reconstruct arbitrary grammar actions or recover lost
+source formatting.
 
 ## Locating a cold recording
 

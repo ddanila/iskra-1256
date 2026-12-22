@@ -1,10 +1,9 @@
 # Additional Искра-1256 sources
 
-The local collection lives in `build/literature/extra/`. The repository
-tracks the [original file hashes](literature-extra.sha256) and page references.
-These six sources and the metallurgy textbook have [applied studies](applied.md) alongside the first five accounts in
-[the literature catalog](literature.md). Page numbers below refer to the
-downloaded files unless explicitly marked as printed.
+Where to find each source behind the [applied](applied.md) and
+[engineering](engineering.md) studies. Page numbers refer to the
+downloaded files unless marked as printed. Local copies live in
+`build/literature/extra/`.
 
 | Local original | Where to look |
 |---|---|
@@ -16,9 +15,8 @@ downloaded files unless explicitly marked as printed.
 | [lpi29.pdf](https://elib.spbstu.ru/dl/2/ed-1719_130012_0000704181pn_29.pdf/download/ed-1719_130012_0000704181pn_29.pdf#page=2) | Политехник № 29, 5 November 1986, PDF 2. Classroom use at ЛПИ. |
 
 The local reading copies are `tallinn-article.pdf`, `grubov-1256.pdf`
-and `r50-offline.html`. The latter embeds the styles and figures and omits
-site scripts. The hash list covers the six original documents. Verify them
-from the repository root with
+and `r50-offline.html`. The [hash list](literature-extra.sha256) covers
+the six original documents. Verify them from the repository root with
 
 ```sh
 (cd build/literature/extra && sha256sum -c ../../../docs/literature-extra.sha256)

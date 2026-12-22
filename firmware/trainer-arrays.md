@@ -1,10 +1,10 @@
 # Following a trainer array from tape to RAM
 
-In the ALGOL sum, the first pass reads two from $0137. The second
-reads five from $013B and changes A from two to seven. The last reads
-eight from $013F and stores fifteen. Run the same recording with the
-[program inspector](trainer-program.md) to compare the cursor, index,
-memory transfers and [loop counters](trainer-control-flow.md).
+Where a declared array is allocated, how a subscript becomes an address, and
+why a store to a BOOLEAN array can change a neighboring variable. In the
+ALGOL sum, the first pass reads two from $0137. The second reads five from
+$013B and changes A from two to seven. The last reads eight from $013F and
+stores fifteen. The [program inspector](trainer-program.md) shows this run.
 
 ```sh
 make trainer-arrays
@@ -12,11 +12,9 @@ python3 -m tools.trainer_program inspect build/trainer-program/a-array-sum.block
     --execution build/trainer-program/arrays-execution.json
 ```
 
-Omit `--execution` for the declaration alone. Add `--json` for the
-evidence in `arrays` and `arrayEvents`. The execution digest must match
-the block. Use `make trainer-arrays-verify` to compare the native RECORD
-and cold playback runs with the circuit model. The arity error occurs
-during translation, before playback.
+Use `make trainer-arrays-verify` to compare the native RECORD and cold
+playback runs with the circuit model. The arity error occurs during
+translation, before playback.
 
 ## From declaration to allocation
 

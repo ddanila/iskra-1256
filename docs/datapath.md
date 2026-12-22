@@ -99,7 +99,6 @@ bank polarity, byte sequencing, refresh and П3 D15 delays remain open.
 reads, masked data, wide and byte accesses, waits and release. The board
 check verifies connector and chip pin order independently.
 
-
 ### Processor side of the memory interface
 
 In the direct group Я experiment, П5 D14.2 pulls X9:32 low at II.t1
@@ -126,8 +125,7 @@ generation of those selects are outside this model.
 3.030.002 ТО §6.7.1 and appendix 4 name these registers. РгИО is the
 регистр информации ОЗУ (RAM data register, `rio` in both models) and
 РгСО the регистр страниц ОЗУ (RAM page register, `rso`). The 3.055.147
-label above D13 reads РГИО. Earlier revisions of these notes misread
-the slanted И as Н and wrote РгНО and RNO.
+label above D13 reads РГИО. Its slanted И is easily misread as Н.
 
 ### Direct byte address candidate
 
@@ -141,9 +139,10 @@ active-low upper lane. Three released high lines and the missing width prevent a
 
 The trace columns direct_amp_n, direct_amp_mask and direct_upper_n
 describe the combinational candidate even when its ports are disabled.
-The lane uses the W column encoding. The [startup experiment](startup.md) enables RSO only on the second
-indirect access. Direct accesses use the resolved released lines.
+The lane uses the W column encoding. The [startup experiment](startup.md)
+enables RSO only on the second indirect access. Direct accesses use the resolved released lines.
 The separate legacy fixture takes AO as the entire low word byte.
+
 ### Register and address controls
 
 On П4 variant (2), D3 pin 4 decodes 37 and 3F. The candidate D6.2
@@ -168,13 +167,12 @@ inputs. With only arithmetic high the upper cells hold. The isolated
 port tests cover these selections. Arithmetic instruction timing is
 still open.
 
-П5 D33 pins on X10:27 and
-X10:17 reach П2 X4:18 and X4:19. Their presence alone does not
-establish register initialization or the transfer width.
+П5 D33 pins on X10:27 and X10:17 reach П2 X4:18 and X4:19. Their
+presence alone does not establish register initialization or the transfer width.
 
 Unknown or nonlocal destinations block strict execution. An unknown
-data bit overwrites
-the corresponding known mask only on an authorized store answer.
+data bit overwrites the corresponding known mask only on an authorized
+store answer.
 
 `make memory-diff` supplies synthetic ROMs and both address configurations
 to C and HDL. The explicit cases include partial masks. The direct cases
@@ -193,8 +191,8 @@ Run `make readback-integrated-diff` to compare independent C and
 Verilog executions of `21 00 3F 23 xx 25 8A 21 00 24 8A 21 01 2C FD`.
 The test sweeps every byte. A second program stores its complement
 at 8B before reading 8A, so stale RIO data fails the comparison.
-It also delays the RAM answer. The C trace in
-`build/readback-integrated.txt` supplies expected observations only.
+It also delays the RAM answer. The C trace supplies expected
+observations only.
 
 The trial enables `LOCAL_BYTE` and `RELEASED_HIGH` on `machine_core`.
 Hold `clk` steady while `hold_cpu` is high and pulse `commit` to service

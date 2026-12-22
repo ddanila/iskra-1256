@@ -207,17 +207,10 @@ In **read-first**, [the final Y(2)](https://ddanila.github.io/dac/iskra-1256.htm
 is $50 at that same address. X(2) at $015F receives
 [$60 last](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=read-first&step=389082#machine-code).
 
-Open [the second stores to Y(2)](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=3E55&recording=read-inner&step=373589&compare=read-first&comparePc=3E55&compareStep=382092#machine-code).
-Choose **Store Y(2)** to see the first pair and **Store Y(2) · 2** for
-the second. **Link to both steps** preserves the two instruction
-numbers, even when both visits have the same address.
-
 ## Check the predictions
 
-Run `make firmware-reader RESTORED=1`. The [list guide](../tools/trainer_lists.py)
-checks the address and the leading pair of every field against the
-order of the two loops. For Boolean examples it checks the reserved
-bytes, every initializer and the last writer of the byte read by
-IF. The [list checks](../tools/list-algorithms.mjs) and [repeat
-checks](../tools/declaration-algorithms.mjs) separately predict the
-width and stride from the pre-instruction state.
+Run `make firmware-reader RESTORED=1`. The [list guide](../tools/trainer_lists.py) checks
+the address and leading pair of every field against the order of the two
+loops, and for Boolean examples the last writer of the byte read by IF. The
+[list checks](../tools/list-algorithms.mjs) and [repeat checks](../tools/declaration-algorithms.mjs)
+separately predict the width and stride from the pre-instruction state.

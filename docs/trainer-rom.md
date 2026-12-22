@@ -1,12 +1,13 @@
 # Is the unused space in the trainer ROM padding?
 
-The observed reads agree with the completed-session map. Keep the whole
-16 KiB denominator. The unanswered question is which inputs, devices or
-internal states could still use the remaining bytes.
+Not in general. Some bytes that look like filler can be read or executed,
+and others are provably unreachable in the functional CPU model. The rest
+stay open: which inputs, devices or internal states could still use them?
+Totals always use the whole 16 KiB.
 
 In the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit),
-select **П10 + П9 trainer** and **Unseen**. The original map remains the baseline.
-Use the additional filters to inspect evidence collected beyond it.
+select **П10 + П9 trainer** and **Unseen**. These filters show evidence
+collected beyond the original map.
 
 * **Only in bounded recordings** covers actual instruction fetches,
   arguments and lookups up to the recorded stop. The broader **Bounded
@@ -40,43 +41,30 @@ only that the sequence works. Neither pattern proves filler.
 
 ## Reproduce locally
 
-Start with `make sources` and an existing [firmware reader](firmware-audit.md#from-audit-events-to-the-instruction-reader).
-Run `make firmware-reader` once if the reviewed paths, audit maps or
-source CSVs are absent or stale. Then run `make trainer-rom-verify`.
-Use `CIRCUIT_JOBS=2` to limit parallel session replays. No browser, DAC
-checkout, compiler bootstrap or WebAssembly export is needed.
+Start with `make sources` and build the
+[firmware reader](firmware-audit.md#from-audit-events-to-the-instruction-reader)
+with `make firmware-reader` if its paths, audit maps or source CSVs are
+absent or stale. Then run `make trainer-rom-verify`. It needs a prebuilt
+Yosys but no browser, DAC checkout or WebAssembly export. Use
+`CIRCUIT_JOBS=2` to limit parallel session replays.
 
-For individual stages run these in order after preparing the reader.
+The [stages](../mk/trainer.mk) can also run separately. Their limits
+matter when reading the results.
 
-1. `make trainer-rom-audit` replays completed sessions and bounded
-   recordings from power-on. The CPU observer records opcode, argument
-   and lookup addresses, values, counts and first and last steps per
-   reader. Lowercase tags denote non-retiring attempts. Compare the
-   counts with instruction widths and semantic lookup events.
-2. `make trainer-rom-gaps` compares the completed masks, witnesses,
-   retirement counts and readers. It checks the selector experiment
-   against direct reads. In `build/trainer-rom/inventory.json` look up
-   a byte by decimal address. Each possible read gives reader PC and
-   required ACC. Each possible dispatch gives PC, ACC and slot. The
-   graph enumerates all ACC values at observed readers. It cannot
-   establish feasible input states or exclude unknown entry points.
-3. `make trainer-rom-search` tries normal and shifted matrix contacts
-   and arithmetic boundary cases. Inspect `search.json` for contacts and
-   results. The separate sweeps clone a cold replay at each selected
-   reader and vary ACC. Artificial TABLE RET tests seed a return slot.
-   The [matrix](../firmware/keyboard.md) ends before the indices for
-   $0E6B and $0EEB.
-4. `make trainer-rom-mutations` compares the instruction model with
-   clocked circuit bus events for `catalog-product` and `letter-p`.
-   It flips bit zero simultaneously in every byte still unseen after
-   bounded recordings and checks both replays again. Changing the live
-   page byte at $0004 is the positive control. An unchanged trace only
-   constrains those inputs. See `mutations.json` for the injected errors.
-5. `make trainer-rom-verify` runs all stages and independently expands
-   saved reader paths, checks their hashes and recalculates slot addresses
-   from ACC. `make trainer-rom-report` regenerates `build/trainer-rom/report.md`
-   from the verified files. Recheck any new contact witness on the circuit
-   before promoting it to the [official audit](firmware-audit.md).
+* `trainer-rom-gaps` enumerates, for each open byte, every observed reader
+  and the ACC it would need (`build/trainer-rom/inventory.json`). It cannot
+  establish feasible input states or exclude unknown entry points.
+* `trainer-rom-search` tries matrix contacts and arithmetic boundary cases.
+  Its separate sweeps vary ACC artificially at a cloned state. The
+  [matrix](../firmware/keyboard.md) ends before the indices for $0E6B
+  and $0EEB.
+* `trainer-rom-mutations` flips bit zero in every byte still unseen after
+  bounded recordings and replays `catalog-product` and `letter-p` on both
+  models. Changing the live page byte at $0004 is the positive control.
+  An unchanged trace only constrains those inputs.
+
+Recheck any new contact witness on the circuit before promoting it to the
+[official audit](firmware-audit.md).
 
 ## Accounting for every byte
 
@@ -90,11 +78,9 @@ uses all 16 KiB.
 4. Open questions, including synthetic-only execution.
 
 The first two categories measure execution. Adding the third measures
-accountability. The original completed-session map and reader retain
-their own revision and totals. The stock profile includes the disconnected
+accountability. The stock profile includes the disconnected
 cassette trials because no tape was mounted. Configuration rows overlap.
-Large RAM and peripheral controls are recorded separately in
-`configurations.json`. Both models support 4 and 8 KiB. Trials at 16, 32,
+Both models support 4 and 8 KiB. Trials at 16, 32,
 48 and 64 KiB use the functional CPU alone and cannot promote a witness.
 
 ### A keyboard route into the division exit
@@ -122,20 +108,14 @@ $B0 to $03 supplies three. Recording 07dd ends at the matched table read.
 The SAT check in `make trainer-rom-routes` solves these local conditions.
 The paired cold runs independently establish the contact effect.
 
-The [replay check](../tools/trainer_keyboard_routes.py) reads each
-recording's contacts, one-based steps, roles, addresses, reader PCs and
-reference digest. It compares both models from power through the last
-listed read or the final keyboard wait. Detailed bus events start twelve
-instructions before the first target. The two loggers flush RAM and
-output on different sides of ROM events, so the comparison preserves
-timestamps and order within each stream. Completed evidence takes
-precedence when several inputs read the same byte.
+The [replay check](../tools/trainer_keyboard_routes.py) compares both
+models from power through the last listed read or the final keyboard wait.
+Completed evidence takes precedence when several inputs read the same byte.
 
 Only the selected deterministic inputs enter this supplement. A C read
 after a circuit guard is insufficient. In the initial investigation this
 left $003A, $0042, $004B, $004C and $0EFF open. A different input can
-still supply a witness, as happened at $07DD. No random campaign runs
-during verification.
+still supply a witness, as happened at $07DD.
 
 ### A zero-filled run can be read
 
@@ -156,12 +136,10 @@ $0F70 can be read even though no ordinary key selects command zero
 at $0F6E. These are controlled input faults. The firmware's original
 intent and the response of physical hardware remain open.
 
-[The recorded checks](../firmware/trainer-media-witnesses.json) give
-status, one-based read step, final retirement count (null for a bounded
-stop) and the digest of the matched trace with that address selected.
-[The generator](../tools/trainer_media_roles.py) reproduces the block
-and contacts. Run `make trainer-rom-closure` to repeat these comparisons
-against an already verified audit. Neither model receives a RAM patch.
+The [recorded checks](../firmware/trainer-media-witnesses.json) come from
+[this generator](../tools/trainer_media_roles.py). `make trainer-rom-closure`
+repeats them against an already verified audit. Neither model receives a
+RAM patch.
 
 ### Edited recordings
 
@@ -177,26 +155,17 @@ the read also confirms waits for the recordings at $15E5–$15EA. A wait
 does not establish the validity of the loaded program.
 
 The payload skips A registers in RAM $18–$1F, so offsets $29 and $58
-supply $31 and $60. [Inputs](../firmware/trainer-routes.json) list
-the RECORD source, two offset and XOR mask pairs (zero mask skips the
-second edit), checksum repair flag, contact after TAPE (256 means none),
-reader PC, role, step and digests. Completed runs reach a further wait.
-Other runs stop at the matched instruction. The functional and circuit
-logs must agree on ROM and RAM transactions, retirements, output and final
-memory. RAM events can print on different sides of a ROM event at the
-same retirement. Compare those streams separately in retirement order.
-The published digest omits verbose retirement and RAM lines.
+supply $31 and $60. The [inputs](../firmware/trainer-routes.json) list the
+RECORD source, the edits and the instruction to match. Contact 256 after
+TAPE means none. Completed runs reach a further wait. Other runs stop at
+the matched instruction. The functional and circuit logs must agree on ROM
+and RAM transactions, retirements, output and final memory.
 
-After verification, use `make trainer-rom-media-search` to rediscover
-candidates from saved states and program tags. The native scanner copies
-the CPU, keyboard, controller and tape at waits, then tries each contact
-independently. It also tries intact copies and checksum faults.
-`python3 -m tools.trainer_media_search --full` extends the field sweep.
-Search budgets and snapshot hits earn no credit. Inspect `candidates.json`
-before changing the reviewed inputs. Use `make trainer-rom-routes` to
-repeat just the cold comparisons and local SAT checks.
+`make trainer-rom-media-search` rediscovers candidates from saved states
+and program tags. Search budgets and snapshot hits earn no credit.
+`make trainer-rom-routes` repeats just the cold comparisons and local SAT
+checks.
 
-Install a prebuilt Yosys for these checks and `make trainer-rom-verify`.
 [Dispatch constraints](../tools/trainer_dispatch.py) solve for $31
 at $0F54, $10CD and $15F2 assuming entry with zero before ADD. Compare
 each solution with the actual recording. A separate check shows that
@@ -211,22 +180,19 @@ make trainer-rom-targets TRAINER_ROM_KIB=4
 make trainer-rom-explore TRAINER_ROM_COUNT=65536 TRAINER_ROM_SEED=1256 CIRCUIT_JOBS=6
 ```
 
-Increase the count for a longer run. The same seed reuses complete
-rounds under `build/trainer-rom/cache`. CPU snapshots preserve RAM,
-keyboard state, polling history and the accumulated role mask. The
-search ranks seeds by new roles, branches, caller and destination pairs,
-lookup indices and distance to unseen slots. Its feature hash affects
-ranking only. A repeated state between contacts, a missed stop, a guard
-and an instruction budget are separate outcomes. RESET can be pressed
-at the normal console wait. It cannot rescue an arbitrary tight loop.
+The search ranks saved keyboard waits by new roles, branches, lookup
+indices and distance to unseen slots. The ranking earns no credit.
+A repeated state between contacts, a missed stop, a guard and an
+instruction budget are separate outcomes. RESET can be pressed at the
+normal console wait. It cannot rescue an arbitrary tight loop.
 
 Check `targets-4.json` and `explore-4.json` for minimized completed
-inputs, unconfirmed hits and selector alerts. Alert bits 1, 2 and 4
-flag unexpected product entries, quotient states and candidate indirect
-writes to A3 or A5. They prompt review of the [conditional division
+inputs and unconfirmed hits. Selector alert bits 1, 2 and 4 flag unexpected
+product entries, quotient states and candidate indirect writes to A3 or
+A5. They prompt review of the [conditional division
 argument](../firmware/trainer-quotient.md). Only cold replay and circuit
-agreement qualify a candidate for review. New search results stay out
-of published counts until retained as regression inputs.
+agreement qualify a candidate for review, and only retained regression
+inputs enter published counts.
 
 ### What the exclusion check establishes
 
@@ -268,7 +234,7 @@ page $0D and $27FF even with arbitrary device replies. The stock
 keyboard row takes no execution credit for cassette experiments.
 
 In particular the candidate TABLE RET at $14FE and the sequence
-$3E6E–$3E72 are excluded. At $07CD a stock keyboard recording now confirms a fetch.
+$3E6E–$3E72 are excluded. At $07CD a stock keyboard recording confirms a fetch.
 At $3675 the analysis still permits transfers and indexed reads. Inspect `closure.json`
 under `obligations` by decimal address for the reader and required ACC,
 possible predecessors, operand owner and five-byte matches in П7.
@@ -277,39 +243,22 @@ No match or a timeout is never a proof.
 
 ## Targeted keyboard lookups
 
-Start with `make trainer-rom-verify` to populate the local evidence directory.
-Use `make trainer-symbolic-pilot` with Yosys and the existing
-[Iskra Rattle executable](../formal/rattle/README.md). It never builds the
-compiler. CI runs only the native smoke check and unit tests for this pilot.
+These searches ask which contact controls a lookup. They follow data
+dependencies backwards from a recorded read, then change one contact.
+Run `make trainer-rom-verify` first and `make trainer-symbolic-pilot`
+with Yosys and the prebuilt [Iskra Rattle executable](../formal/rattle/README.md).
+Results go to `build/trainer-symbolic/`.
 
-* `make trainer-symbolic-baseline` ranks open bytes by observed reader and
-  checks the 4 KiB keyboard sessions against their original stop conditions.
-  The census records writer PCs even on repeated reads. The detailed records
-  keep the first lookup of each slot per session.
-* `make trainer-symbolic-trace READER=01F5` replays from power-on. Each slice
-  follows both halves of RAM cells, indirect pointers, ACC, flag producers
-  and recent control transfers. Links are retirement numbers. Zero means no
-  recorded producer. Missing edges stay concrete. Decimal arithmetic and
-  device replies are boundaries. A slice stops at 256 instructions and
-  offers at most eight contact positions for changes.
-* `make trainer-symbolic-solve TARGET=01FA` checks the local inverse with
-  Yosys under the observed zero entry ACC. At $01F3, adding B5 then three
-  wraps within page $01. B5 = $FF explains the $0102 read in tail-zero.
-  Reaching $01FA would instead require $F7. A solution says nothing about
-  whether a keyboard session can produce it.
-* `make trainer-symbolic-search READER=0059 BUDGET=1024` ranks single-contact
-  substitutions by propagating legal key bytes along each slice. It rejects
-  predictions that change a tracked branch or pointer and tries deterministic
-  alternatives within the same budget. The limit is per reader, divided
-  across seeds, at most 10,000 trials. Each trial stops at the original read
-  plus 16,000 instructions or earlier. Only the search reuses prefix snapshots.
-  Inspect `build/trainer-symbolic/` for per-seed results and circuit stops.
-  Use `make trainer-symbolic-report` after the full pilot.
-* `make trainer-symbolic-verify` checks all entry ACC and source bytes against
-  C and Rattle for each fragment, including the lookup address, returned byte
-  and flags. It also checks the paired $07D8 dispatch recordings. The full
-  pilot adds an equal-budget comparison in `benchmark.json` using just the
-  old 0040 recording as the seed. Compare first-hit ranks for that seed only.
+* `make trainer-symbolic-trace READER=01F5` slices a read back from
+  power-on through RAM cells, pointers, ACC, flag producers and control
+  transfers. Decimal arithmetic and device replies are boundaries.
+* `make trainer-symbolic-solve TARGET=01FA` inverts the local index
+  arithmetic under the observed zero entry ACC. At $01F3, adding B5 then
+  three wraps within page $01. B5 = $FF explains the $0102 read in
+  tail-zero. Reaching $01FA would instead require $F7. A solution says
+  nothing about whether a keyboard session can produce it.
+* `make trainer-symbolic-search READER=0059 BUDGET=1024` ranks
+  single-contact substitutions along each slice. The budget is per reader.
 
 The two paths to TABLE at $0059 differ. With zero entry ACC, $0053 adds
 RAM[$35], masks to four bits and adds $38. The other path starts at $004E,
@@ -341,9 +290,7 @@ Substituting $20 or $2C there produces 004c and 004d. The selectors are
 four, five and six. Each recording reaches a keyboard wait on both cold
 models. In DAC select **Stock keyboard** and replay the corresponding byte.
 
-The same command continues the original bounded inputs for up to another
-500,000 instructions. Inspect `build/trainer-symbolic/extensions.json`.
-A functional wait alone is insufficient. For example, continuing 07dd
+The same command continues the original bounded inputs. A functional wait alone is insufficient. For example, continuing 07dd
 encounters a circuit guard at $0738 immediately after the matched lookup.
 
 ### What the decimal guard leaves open
@@ -375,44 +322,30 @@ For example both exits of $08A6 clear ACC. The entry from $08A7 to $08A8
 is a separate possibility. The branch proof cannot exclude an entire
 ROM byte. These local results never change the global access certificate.
 
-`make trainer-dispatch-search READERS=3 BUDGET=256` collects selectors for
-all dispatches in one pass over the stock deck. It prioritizes readers with
-multiple observed selectors, then more open targets. It traces up to 1,024
-dependencies for a representative per selector and divides the per-reader
-budget among them. Inspect `rank.json` and `dispatch-*.json` in
-`build/trainer-symbolic/`. Only reviewed cold replays can enter the audit.
+`make trainer-dispatch-search READERS=3 BUDGET=256` searches for selectors
+of all dispatches in the stock deck. Only reviewed cold replays can enter
+the audit.
 
 ### Overlapping entries and remaining gaps
 
-Start with `make trainer-rom-verify`. Run the following locally. Only the
-full-image certificate and reviewed recordings affect the published totals.
+After `make trainer-rom-verify`, `make trainer-closure-report` combines the
+entry, selector and padding checks in `build/trainer-rom/entries.md`. Only
+the full-image certificate and reviewed recordings affect the published
+totals. A guard, cycle or timeout leaves the question open.
 
-* `make trainer-entry-proof` writes `build/trainer-rom/entries.json`.
-  Each incoming edge records its source, banks, kind, ACC mask and flag
-  mask. A return names its matching CALL. Reader domains separate the
-  original audit observations from allowed and ruled-out selectors.
-* `make trainer-selector-proof` uses prebuilt Yosys to check the local
-  equations below against fixed ROM sequences. With zero entry ACC,
-  $293D requires RAM[$52] = 1 to select $2942 and $39E3 requires
-  A5.low = 4 to select $39EA. On the [grammar path](../firmware/trainer-skip.md)
-  from $2394, head $87 selects $237F. It cannot reach $23F5 to produce
-  column four at $2401. Other entries still leave $2407 open.
-* `make trainer-selector-search` tries stock 4 KiB keyboard sessions
-  with shifted listings, DEBUG, FORTRAN and ALGOL expressions, and
-  contact substitutions near observed selectors. Inspect `holes.json`
-  in `build/trainer-symbolic/` for the tested values and stop conditions.
-* `make trainer-completion-search` continues the bounded keyboard inputs,
-  varies modes and layout, and gives each remaining cassette input up
-  to two million extra instructions. Inspect `extensions.json` and
-  `completion.json` in the same directory. Recheck any candidate with
-  the full cold replay before updating the fixtures.
-* `make trainer-padding-audit` writes `build/trainer-rom/padding.json`.
-  For $38 and TABLE RET patterns outside the original recordings, check
-  the adjacent bytes, incoming edges, operand owners, possible lookups
-  and matching P7 windows. Repetition alone cannot justify exclusion.
-* `make trainer-closure-report` combines these checks in
-  `build/trainer-rom/entries.md`. It includes local searches when their
-  input digests match. A guard, cycle or timeout leaves the question open.
+* **Entries.** Each incoming edge keeps its source, banks, ACC mask and
+  flag mask. A return names its matching CALL.
+* **Selectors.** With zero entry ACC, $293D requires RAM[$52] = 1 to
+  select $2942 and $39E3 requires A5.low = 4 to select $39EA. On the
+  [grammar path](../firmware/trainer-skip.md) from $2394, head $87 selects
+  $237F. It cannot reach $23F5 to produce column four at $2401. Other
+  entries still leave $2407 open.
+* **Padding.** Each $38 or TABLE RET pattern outside the recordings is
+  checked for incoming edges, operand owners, possible lookups and matching
+  П7 windows. Repetition alone cannot justify exclusion.
+
+`make trainer-selector-search` and `make trainer-completion-search` look
+for further keyboard and cassette witnesses.
 
 The key distinction is visible at $2241. A shared RET can receive
 different ACC values from unrelated paths. On the edge from PAGE at
@@ -430,9 +363,9 @@ at $223A and $225F.
 
 ## DAC supplement
 
-Use the [normal publication workflow](firmware-audit.md#publish-to-dac)
-for a new reader or map. For a supplement to an unchanged export, run
-`make trainer-rom-export` from the committed research revision
-after verification. Copy `build/trainer-rom/trainer-evidence.json` to
-`src/iskra-rom-evidence.json` in DAC. The map digest, reader revision and
-audit module must match. A stale supplement disables the extra filters.
+For a supplement to an unchanged export, run `make trainer-rom-export` from
+the committed research revision after verification. Copy
+`build/trainer-rom/trainer-evidence.json` to `src/iskra-rom-evidence.json`
+in DAC. The map digest, reader revision and audit module must match. A stale
+supplement disables the extra filters. For a new reader or map use the
+[normal publication workflow](firmware-audit.md#publish-to-dac).

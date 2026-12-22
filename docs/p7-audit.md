@@ -1,13 +1,14 @@
 # How much does П7 behavior constrain the reconstruction?
 
-The [source evidence](p7.md) and this audit answer different questions.
-The first describes two acquisitions with faulty A6. This experiment
-changes one reconstructed bit at a time and measures the effect on the
-current model. No test establishes historical authenticity. No experiment
-writes an archived image, the playable ROM, or the 57 guarded holes.
+Observed behavior constrains most reconstructed bits, but not all of
+them, and it cannot show that a byte is original. This audit changes one
+reconstructed bit at a time and measures the effect on the current model.
+The [source evidence](p7.md) separately describes the two faulty
+acquisitions. No experiment writes an archived image, the playable ROM
+or the 57 guarded holes.
 
-See the separate [two-byte output search](literature-deep.md) for private
-overlays at $20E8–20E9. Those experiments leave this audit unchanged.
+The [two-byte output search](literature-deep.md) at $20E8–20E9 uses
+private overlays outside this audit.
 
 ## Results
 
@@ -30,20 +31,13 @@ not a warm restart.
 | No fast-state difference observed | 112 |
 | Total | 3,640 |
 
-The [logical carry change](w2.md) moves one trial from visible
-to timing only. Replacing the byte at 21F0 with BW2 ($2E) no longer
-changes the output of manual-calls. The reconstructed byte remains in use.
 Reset comparisons start with the same $FF completion of the unknown
 address latch in both models. The first addressed instruction writes
 it before use. The audit checks the unmodified Reset trace separately.
 
-Compared with the BANK-only execution policy (research revision
-b0e5f32), 116 flips formerly classified as guard stops now have
-observable outcomes. Of these, 90 changed output or input, four changed
-timing, three exceeded budget and 19 preserved fast state (17 RET.33
-and two PAGE.37). The 21F0 trial above is the additional change.
-These are alternative encodings under the model, with no additional
-evidence for the historical bytes.
+Replacing the byte at 21F0 with BW2 ($2E) changes only the timing of
+manual-calls under [logical carry](w2.md). The reconstructed byte remains
+in use.
 
 The synthetic fixture contributes 15 internal changes and one guard.
 Timing measures step counts and polls at comparable events. It does
@@ -79,7 +73,7 @@ the initial 112 flips, 14 have such a trace difference.
 
 For example, changing 206B from F5 to D5 writes 01 at 001D in probe-080
 with mask 0F in place of FF. The resulting RAM byte agrees. At 214F
-changing ADDI to XORI now preserves both W2 and this trace on the
+changing ADDI to XORI preserves both W2 and this trace on the
 chosen input. The [comparison](circuit-boot.md) includes every logical
 carry after the first flag write.
 
@@ -87,10 +81,10 @@ carry after the first flag write.
 
 The 207 additional comparisons select a representative of each observed
 failure class per fragment, preferring short supported replays. 200
-match and seven diverge. One tape comparison from probe-263 and six
-from probe-275 now agree. Both engines use the same [logical drive](cassette.md)
-and compare its position, transfer state, partial writes and recorded bytes. The comparisons stop at the recorded failure plus a short
-margin or an earlier guard. A matching budget stop only verifies the
+match and seven diverge. Both engines use the same [logical
+drive](cassette.md) and compare its position, transfer state, partial writes
+and recorded bytes. The comparisons stop at the recorded failure plus a
+short margin or an earlier guard. A matching budget stop only verifies the
 bounded prefix.
 
 | Mutated location | Replacement | Input | First discrepancy |
@@ -135,40 +129,30 @@ Prepare the [restored inputs](../README.md#native-firmware-research)
 and run from the research root.
 
 ```sh
-export RESTORED=1
-make p7-audit-baseline
-make p7-audit ADDRESS=216A BIT=3
-make p7-audit
-make p7-audit-alternatives
-make p7-audit-circuit
-make p7-audit-report AUDIT_JOBS=6
+make p7-audit ADDRESS=216A BIT=3 RESTORED=1
+make p7-audit-report AUDIT_JOBS=6 RESTORED=1
 ```
 
-For DAC, `make p7-audit-export RESTORED=1` also builds the browser module
-with `WASI_CC` and writes a copy with its digest to `build/browser/p7-audit.json`.
+The first command checks a single bit and uses a separate cache. The
+second runs every stage. `make p7-audit-export RESTORED=1` with
+`WASI_CC` set also writes the DAC copy.
 
-The report target includes the preceding stages. A focused sweep uses a
-separate cache. Tests capture actual keyboard streams, ADC samples and
+Tests capture actual keyboard streams, ADC samples and
 tape inputs. Baseline display, paper and successful tape outputs are
 checked against the native terminal. Mutations branch from a complete
 in-process checkpoint just before the affected fetch, operand or lookup.
-Copy CPU and active RAM, peripheral buffers, screen, input cursor, timers
-and scheduled stops. Rebind pointers and retain the output prefix by
-index. Rejoin only after full state equality, keeping mutations active
+Rejoin only after full state equality, keeping mutations active
 on later reads. A second unmutated pass checks replay and 207 selected
 cold replays verify the resulting event, guard, timing and budget flags.
 
-Schedule batches of eight cases by baseline length. Skip cases that
-never access the site. Stop scheduling a single flip after a visible
-difference or guard, and alternative trials after a state difference.
-A workload stalled 200,000 steps beyond its next expected event is
-inconclusive. Other workloads can still establish a visible difference
-or guard. Work completed in the same batch is retained. The selected
-witness is the first in schedule order in the highest priority category,
-not a globally minimal program. Its contact counts give the prefix needed
-to reach the divergence and stop. Reuse completed batches only for
-matching runner, case, image, validity and trial inputs. Delete
-`build/p7/audit` for a fresh run.
+Cases that never access the site are skipped. A single flip stops at the
+first visible difference or guard, an alternative at the first state
+difference. A workload stalled 200,000 steps beyond its next expected
+event is inconclusive. Other workloads can still establish a visible
+difference or guard. The selected witness is the first in schedule order
+in the highest priority category, not a globally minimal program. Its
+contact counts give the prefix needed to reach the divergence and stop.
+Delete `build/p7/audit` for a fresh run.
 
 ### Reading the evidence
 
@@ -190,9 +174,6 @@ matching runner, case, image, validity and trial inputs. Delete
   result a guard, 400 a missed stop and 501 the synthetic boundary.
   The original and mutated PC and ACC appear side by side. Trace
   records r/w give instruction number, address, data and mask.
-- `singles.json`, `replacements.json`, `pairs.json`, `circuit.json`
-  and `report.md` preserve the individual stages locally. The DAC
-  explorer loads the JSON only on request, with links to both exports.
 
 ## Whole-byte search
 
@@ -207,10 +188,8 @@ and `AUDIT_JOBS` to bound parallelism.
 Open `build/p7/confidence/full/report.md` and the adjacent JSON report.
 The address map separates retained bytes, substitutions and missing data.
 The readers field distinguishes instruction, operand and lookup use.
-The per-workload cache keys include the runner, ROM, validity mask,
-contacts, configuration and exact batch of trials. Rerunning the command
-reuses completed batches. Keep `trials.json` for the first observed
-distinction behind each exclusion.
+Keep `trials.json` for the first observed distinction behind each
+exclusion.
 
 “Unique under sampled-state checks” means all other single-byte values
 were distinguished on this corpus. No instruction-sequence uniqueness

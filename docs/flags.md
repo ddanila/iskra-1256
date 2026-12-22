@@ -1,14 +1,14 @@
 # Carry flags on the Iskra-1256
 
-The [logic-unit manual](logic-unit.md) specifies separate carries from the
-two four-bit halves of the adder. The C instruction core already implements
-the documented transfer for decimal subtraction. The new tests isolate two
-assumptions in the experimental **edge model**. They leave the shipping
-interpreter, both firmware images and pacing unchanged.
+The adder has separate carries out of its two four-bit halves. Where do they
+go, and when are the flags clocked? The [logic-unit manual](logic-unit.md)
+settles the instruction rules, which the C instruction core implements.
+Two assumptions in the experimental **edge model** explain every flag
+difference seen at П7 startup. Resolving them does not prove the physical
+timing.
 
 The manual and the drawings call the two flag triggers ω1 and ω2
-(omega). These notes, the assembler and both models write W1 and W2
-because Verilog identifiers and typed mnemonics need ASCII.
+(omega). These notes, the assembler and both models write W1 and W2.
 
 ## Binary flags and Reset
 
@@ -33,7 +33,7 @@ The following readings use the connector levels in those scans.
   Carry pins refer to the raw complemented datapath. The C and HDL
   experiments vary low carry qualification and the post-read clock
   separately. Unknown inputs retain their masks. The two switches are
-  off by default. The older isolated f0 experiment remains available.
+  off by default.
 
 | Trial | П7 power W1 differences | W2 differences | Next PC at 1806 for seven seeds |
 |---|---:|---:|---|
@@ -46,17 +46,13 @@ Counts refer to known flag values at instruction captures, including
 repeated observations between writes. All 13 reconstructed П7 starts in
 the combined trial agree through the capture at 2170. The trainer stops
 at 0003 before exercising this path. Retained-only П7 stops at 216A.
-These boundaries are unchanged.
 
 For the FF seed, 1803 subtracts 1 from zero, leaving FF with W2 clear.
 At 1804 adding FF from cell 66 produces FE and C8 high. Without a W
 clock at the reply, W2 stays clear. The clock alone changes the 1806
 branch. Seven immediate resets then reach 0168 (unmodeled D4 nibble
 store), five reach 2170 and unknown RAM stops at 02CB. The AND at 02C9
-now agrees on [reconstructed W2](w2.md), unspecified under §1.6.
-The comparator verifies the origin of these differences and checks
-branches independently. Resolving the model disagreement does not prove
-the physical timing.
+agrees on [reconstructed W2](w2.md), unspecified under §1.6.
 
 ## Decimal arithmetic
 
@@ -99,15 +95,12 @@ hardware observations.
 
 ## Decoder and flag matrix
 
-See [all twelve undocumented encodings](undocumented.md) for the downstream trials.
-
 П6 D26 selects the 30 group. П4 D3 decodes the low three bits, ignoring
 bit 3 at this stage. Pin 10 controls the УСП path for 31 and 39. In 32
 directed runs covering both initial banks, both PC halves and all flag
 pairs, both bytes issue one УСП pulse, preserve flags, call into the other
-half and return. Neither workload uses 39. It and the other five inferred aliases
-(33/3B, 37/3F, 38/30, 3D/35 and 3E/36) run by default. The assembler
-keeps their inferred names behind an explicit option.
+half and return. Neither workload uses 39. The other inferred aliases are
+traced in [the twelve undocumented encodings](undocumented.md).
 
 `make cpu-decode-audit` generates `build/accuracy/flag-matrix.tsv` for all
 44 manual rows and `decode.json` for all twelve unlisted encodings. The
@@ -117,18 +110,11 @@ The polling and I/O entries describe the selected external signal only.
 
 ## Reproduce
 
-Run `make cpu-flags` for the RAM matrix and binary checks. Under
-`build/accuracy/`, each image has a `*-flags.json` comparison and one
-CSV per trial. Each CSV records the two incoming flags, sampled carries,
-outgoing flags and read source. Levels 0, 1, 2 mean unknown, low, high.
-
-Run `make cpu-decimal` with the [native profile options](accuracy.md#reproduce)
-for the full catalog. `decimal.json` identifies distinguishing samples,
-`loops.json` pairs both predicted paths, and `build/isa-profile/*.loops`
-contains the continuous observed suffixes. Addresses in JSON loop records
-are integer reader offsets. Result strings retain leading zeros.
-`make cpu-accuracy-report` runs all three checks and records the compact
-trial summaries and paired loop traces with the existing measurements.
+`make cpu-flags` runs the RAM matrix and binary checks. `make cpu-decimal`
+with the [native profile options](accuracy.md#reproduce) replays the full
+catalog. Results go to `build/accuracy/`, where flag levels 0, 1, 2 mean
+unknown, low, high. The continuous loop suffixes are in
+`build/isa-profile/*.loops`.
 
 ## Correction rails and the invalid-digit boundary
 
@@ -144,8 +130,7 @@ both. These are combinational observations under assumed input levels.
 The integrated controller runs the low slice twice. For addition it
 presents the carry as W1 and adds six when the low rail asserts. For
 subtraction it uses the §1.10 borrow rule and adds ten modulo sixteen.
-The latter selects the same digit as subtracting six. The old arithmetic
-expression remains a comparison in `make decimal-exhaustive`. The П4
+The latter selects the same digit as subtracting six. The П4
 D3 pin 6 and pin 5 paths select addition and subtraction respectively
 for 35/3D and 36/3E in this profile. Neither the order of the physical
 IV.t2 strobes nor the simultaneous D10 and net 109 levels follow from
@@ -203,10 +188,8 @@ for the arithmetic opcodes. Pin 6 of D3 is the adjacent addition line.
 Measure П3 109 together with 232 and the M2 select to establish when
 the asserted rails actually reach the adder.
 
-Run `make decimal-timing-proof` to check the transcription's sheet
-references, the NAND feedback equations, the bounded transaction order
-and the phase comparison. The hashes in `build/trainer-rtl/decimal-nets.json`
-identify the scans used for the manual reading. `make decimal-timing-wave`
+`make decimal-timing-proof` checks the transcription, the NAND feedback
+equations and the bounded transaction order. `make decimal-timing-wave`
 writes `build/trainer-rtl/decimal.vcd`. Compare the raw detector, sampled
 carry, 234 and W commits across a stalled store. The free clock stops
 during service in this model. The drawings leave the physical delay open.
@@ -236,7 +219,6 @@ carry levels. It joins each pair with the actual fast C result for
 both source groups. Where the two trials disagree, the functional
 result matches neither when comparing byte and flags together.
 Keep these exploratory suffixes out of firmware coverage.
-
 
 ### What the gates establish
 

@@ -1,41 +1,34 @@
 # Iskra software survey
 
-After `make sources`, run these from the repository root.
+Which published П7 programs run on the emulator, where a listing needed
+correction, and what still requires hardware. After `make sources`:
 
 ```sh
-make software-index
 make play PROGRAM=library-03
 make compatibility CASE=factory-keyboard
-make p7-coverage
 make compatibility-report
 make compatibility FETCH=1
 ```
 
-Play includes the worked inputs. For other values, copy the session text
-and change the replies after СЧЕТ. Feed the file to `python3 tools/console.py`
-after `make functional`. For example, the last six lines of
-[library-03](../software/library-03.txt) supply the two vectors. The printed
-product is (−14, 0, 7). The regression also checks (1, 0, 0) × (0, 1, 0).
+Open `build/compatibility/report.md` for the outcomes. CASE selects one
+session and exits nonzero on a failure, П7 gap or transcription error.
+The full survey reports all outcomes and exits normally. FETCH=1 adds the
+community listing.
 
-Both compatibility targets write `build/compatibility/report.md` and
-`report.json`. CASE writes a separate pair named for that case and exits
-nonzero on a failure, П7 gap or transcription error. The full survey
-reports all outcomes and exits normally. Use `make test` for offline
-regression checks. FETCH=1 downloads the community listing into the build
-cache. Subsequent surveys use the cache if present.
+Play includes the worked inputs. For other values, copy the session text,
+change the replies after СЧЕТ and feed the file to `python3 tools/console.py`.
+For example, the last six lines of [library-03](../software/library-03.txt)
+supply the two vectors. The printed product is (−14, 0, 7). The regression
+also checks (1, 0, 0) × (0, 1, 0).
 
 ## Results and sources
 
-The full local survey has 68 passes, two partial results, one П7 gap,
-one failure and ten groups requiring external
-hardware. Each pass covers a particular keyboard session. The museum
-ships 56 regular sessions, the partial [Д15 display diagnostic](bosgi.md)
-and twelve under **Restored software**.
-Each restored session includes its source and correction notes.
-Three restores require local cached sources to rebuild.
-The handwritten [transcriptions](../software) use the instructions, input
-values and labels in the scans, with the qualifications below. No PDF,
-compiled program or memory snapshot is bundled.
+A pass covers one particular keyboard session. The handwritten
+[transcriptions](../software) use the instructions, input values and
+labels in the scans, with the qualifications below. **Restored software**
+in DAC includes its source and correction notes. Three restores need
+local cached sources to rebuild. No PDF, compiled program or memory
+snapshot is bundled.
 
 ### [Д14 software library](https://retro-computer.ru/Lists/DocumentList/Attachments/8/ISKRA-1256%281982%29_Software_Library.pdf)
 
@@ -76,7 +69,7 @@ represents a dependency and can cover several listings.
 Five sessions cover figure 5, selected numerical examples from figures
 10–20 and degree conversions, error handling, figure 28 and figures 31–32.
 The recovery session checks errors 1, 25, 28 and 28 followed by a valid
-multiplication. Thirteen further sessions cover the following material.
+multiplication. Further sessions cover the following material.
 
 * Figures 33–41 exercise editing with added runs before and after deletion.
   Figures 48–50 trace execution and reach error 28 at exponent 210.
@@ -88,8 +81,6 @@ multiplication. Thirteen further sessions cover the following material.
 * Two probes based on p. 97 feed raw keyboard contacts and test a missing
   delimiter. Table 16 motivates deliberate errors 32, 31, 7, 8, 13, 9,
   16 and 33 followed by recovery.
-
-Sixteen more passing sessions exercise the following examples.
 
 * The p. 86 sine plot checks all seven star positions. Figure 59 and the
   two tabulation examples check field widths and column alignment.
@@ -294,8 +285,7 @@ reconstructed ending. The games run as keyboard listings under П7.
 ### Other leads
 
 The [mooring probe](../examples/mooring/README.md) runs separately because
-it requires expanded RAM. Device 12 now prints the example header. [Cassette research](media.md)
-tracks the missing audio and the logical drive. А. В. Покрепо’s
+it requires expanded RAM. [Cassette research](media.md) tracks the missing audio and the logical drive. А. В. Покрепо’s
 [«Лотерея»](https://djvu.online/file/OsQK5HFyNNoJh), *Микропроцессорные
 средства и системы* № 3 (1989), pp. 41–42, describes assessment software.
 No executable listing or recording has been verified.
@@ -315,17 +305,13 @@ offset, rows, dimensions, zero-based cursor and cumulative bells. The C
 screen uses 64×16 and 32×8 modes, with x equal to the width while wrapping
 is pending. The console transcript retains control codes and key echo.
 Failed runs are repeated with a 128-instruction trace in `tail.csv`.
-The original П7 reads remain unchanged. See [open questions](open-questions.md)
-for unresolved transitions and hardware comparisons.
-
 
 ## П7 coverage
 
-`make p7-coverage` writes coverage.md and coverage.json beside the survey.
-The C core records actual ROM reads including operands. The 68-pass survey
-touched 420 of 455 experimental bytes. Reading a byte does not establish
-its correctness. Inspect the per-case maps and provisional returns when
-a new program changes coverage. All 15,872 surviving bytes are unchanged.
+`make p7-coverage` writes `build/compatibility/coverage.md` with the
+experimental bytes that the survey reads, including operands. Reading a
+byte does not establish its correctness. Inspect the per-case maps and
+provisional returns when a new program changes coverage.
 The failure report includes register state, the last input and recent
 contacts. An earlier diagnostic can identify a different line than the
 one that exhausted the budget.

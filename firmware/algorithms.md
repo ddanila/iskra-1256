@@ -1,8 +1,8 @@
 # Following a value through the Iskra firmware
 
-Each ROM page begins with a reading cue. A page may contain unrelated routines,
-and a jump can enter the middle of a shared sequence. Start with a value that
-you can vary at the keyboard and follow it through the instructions below.
+How a translated П7 expression is laid out in RAM, and how both ROMs read
+their constant tables. The second question explains why π does not appear as
+consecutive bytes in a dump.
 
 ## From 9+3 to a stored program
 
@@ -70,16 +70,10 @@ For П7, the sequence for 9^3 splits exactly into the sequences for 9 LN
 and 9 EXP. This supports a logarithm and exponential implementation. It
 does not identify the intermediate argument to EXP.
 
-## Follow the evidence
+## Reproduce
 
-In the [DAC browser](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=3D43#machine-code),
-open **Arithmetic columns** and select a byte. **Program comparisons**
-links the first use of each column to its source. In a recorded program,
-**Last writers** follows a read back to the instructions that wrote its
-bits. A partial write can leave two producers. Missing writes stay explicit.
-
-Run `make firmware-report RESTORED=1` after [preparing the build](README.md#reproduce-the-review).
-The [24 extra trials](../tools/firmware_probes.py) check display text, the
-final П7 writes and the ordered TABLE addresses and values. The exported
-`contrasts` arrays retain repeated reads. These trials are separate from
-the 145-session coverage corpus and the 35 complete recordings.
+Run `make firmware-report RESTORED=1`. The [trials](../tools/firmware_probes.py)
+check display text, the final П7 writes and the ordered TABLE addresses and
+values. In DAC, **Arithmetic columns** shows the first use of each column and
+**Last writers** follows a read back to the instructions that wrote its bits.
+A partial write can leave two producers.

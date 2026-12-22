@@ -1,7 +1,7 @@
 # 1982 museum reference
 
-The [functional emulator](functional.md) runs the guided calculation and
-the programs in 681.pdf, Figures 28, 31 and 32, through the keyboard.
+What the museum's photographs and manuals establish about startup,
+expected results, printers and display, and what they leave open.
 
 The [museum entry](https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982)
 is item 359, serial record 217 (20906). The museum marks it nonworking.
@@ -12,17 +12,14 @@ and does not establish the version of the reader dumps.
 ## Local archive
 
 `make museum` downloads the photographs, manuals and cover images for
-the 1982 entry to `build/retro/`. Open `index.html` there. See `manifest.json`
-for the inventory, source URLs, titles, byte lengths and SHA-256 digests.
-Related exhibits have separate catalog entries.
+the 1982 entry to `build/retro/`. Open `index.html` there. The script
+reuses cached originals, so move the archive aside before refreshing it.
+The museum retains its photo credits.
 
-`make museum OCR=1` also uses Poppler, ImageMagick and Tesseract with Russian language
-data. Pass `TESSDATA=/directory/containing/traineddata` for a local model.
-Search `build/retro/text/<id>-<scan>.txt` for individual pages. OCR of
-tables, circuit labels, two-page spreads and microfilm is unreliable.
-Verify against the PDFs.
-The script reuses cached metadata and originals. Move the archive aside
-before refreshing it. The museum retains its photo credits.
+`make museum OCR=1` adds searchable text per page and needs Poppler,
+ImageMagick and Tesseract with Russian data (`TESSDATA=` selects a local
+model). OCR of tables, circuit labels, two-page spreads and microfilm is
+unreliable. Verify against the PDFs.
 
 ## Checks for the original firmware
 
@@ -59,10 +56,9 @@ before refreshing it. The museum retains its photo credits.
 |---|---:|---:|---:|---:|---:|---:|
 | Free bytes | 2912 | 7008 | 15200 | 31584 | 47968 | 64352 |
 
-`make keyprobe` tests the selected 007-30 execution 1 with the C device.
-It checks ЛИСТ and the example including the shifted key and ПУСК,
-and verifies the label and SQR (`0324`) in the pinned ROM. These are
-host checks. The [software survey](compatibility.md) also checks firmware output for this example.
+`make keyprobe` checks the contacts for ЛИСТ and the example on the C
+device, and the label and SQR (`0324`) in the pinned ROM. The
+[software survey](compatibility.md) checks the firmware output.
 
 ## Document inventory
 

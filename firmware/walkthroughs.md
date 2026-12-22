@@ -1,18 +1,11 @@
 # From a keypress to 12
 
-Open [П7 at the keyboard reader](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=0375#machine-code)
-or [the trainer at decimal normalization](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0640#machine-code).
-Expand **Follow execution**, select a program and jump between milestones.
-Compare addition with subtraction at **Arithmetic**. The second recording aligns
-by milestone name. **Next difference** compares the current and next program
-counters, starting one instruction later. After a difference, align again at
-**Assignment**. The two paths can take different numbers of instructions.
-
-The recorder observes the fast C model with the museum's peripheral replies.
-A verified observation below is checked by [the replay builder](../tools/journeys.py).
-Interpretations about purpose can change. Addresses refer to the current ROM
-and the indicated program. A debugger breakpoint starts from the isolated lab's
-own state. It cannot restore a historical physical machine.
+One small calculation, followed from the keyboard through translation,
+arithmetic and display in both ROMs. In DAC, **Follow execution** opens the
+same milestones for [П7](https://ddanila.github.io/dac/iskra-1256.html?firmware=p7&pc=0375#machine-code)
+and [the trainer](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0640#machine-code).
+The [replay builder](../tools/journeys.py) checks the observations below.
+RAM addresses hold for the indicated programs.
 
 ## П7
 
@@ -131,5 +124,59 @@ form a separate pool at $2B00. The low nibbles of the following 15 bytes
 give their lengths. The meaning of the upper flag is still open.
 
 See [Unicode directives](../docs/assembly.md#encoding-text) for the distinction
-between visible characters and stored bytes. The [evidence index](README.md)
-explains how to rebuild the recordings.
+between visible characters and stored bytes.
+
+## Four shorter paths
+
+### Message calls
+
+[ЛИСТ](p7/1a_prompts_math.asm#L36), ОСТАНОВ and ОШИБКА share
+[message builders](p7/03_editor.asm#L521) with several entries. The entry
+address selects the length and offset, so the first instruction alone cannot
+tell you the length.
+
+|Caller|Length entry|A4|Offset entry|B4|Text starts at|
+|---|---|---:|---|---|---|
+|ЛИСТ|$052A|17|$0534|$12|$0512|
+|ОСТАНОВ|$052E|7|$0532|$23|$0523|
+|ОШИБКА|$052E|7|$0539|$00|$0500|
+
+With ACC zero, `set_free_memory_message_length` adds 6, 3 and 1 before
+falling into `set_short_message_length`, which adds another 7. Both paths
+store through the local role of A4, `message_length`. ОСТАНОВ skips the
+17 characters of the free-memory message before adding the shared 18-byte
+prefix. The [jump messages](../docs/firmware-audit.md#reproduce-both-jump-messages)
+use the same builders. Trainer [diagnostic digits](trainer/0d_editor.asm#L81)
+are octal.
+
+### Initialization into the prompt
+
+[start_next_numbered_line](p7/00_startup.asm) at $01C1 calls
+[initialize_program_cursor](p7/1e_display_adc.asm) at $1E90, where BANK selects
+the reconstructed $23E3 helper. The shared entry at $1E93 accepts direct calls
+too. It takes A7 from ACC and BD from `ram_limit`. ST clears ACC, so $1E97 calls
+[set_line_number](p7/02_keyboard.asm) with zero. The same setter is also reached
+by falling through $02F5 with one. The return through $1E99 allows $01C3 to
+increment the line number. The caller then falls through to `enter_prompt`.
+There is no paired return for $01C1 in these runs.
+
+### A name recovered from two runs
+
+In ЛИСТ the call at $1A33 enters [binary_to_packed_decimal](p7/1a_prompts_math.asm).
+With no stored line BF:BE contains $0B60 (2912) and the returning A2:A0 contains
+$2912. Adding one four-byte line changes those values to $0B5C and $2908. The
+loop at $1A57 counts down the binary pair, incrementing packed decimal nibbles
+and carrying at ten. The same helper also receives the line number at $1A95.
+
+### The operator ladder
+
+In [operators](p7/38_operators.asm) the four instructions 3865–3868 execute once
+each in a program without arithmetic. Adding 9+3 adds one visit to all four. With
+9-3, 9*3 and 9/3 the extra visits start at 3866, 3867 and 3868 respectively. The
+final store uses cell 06, which also serves the editor. 16BD in the
+[interpreter](p7/14_interpreter.asm) is a shared arithmetic tail, and 15A6 calls
+[division](p7/10_decimal.asm) at 100E.
+
+Under both [trainer languages](trainer/32_expressions.asm), 32F4 distinguishes
+multiplication and 38FA division in these probes. 32F8 also runs for
+multiplication. Watch 00D5 and П7 1C00 for the matching sign isolation on B3.

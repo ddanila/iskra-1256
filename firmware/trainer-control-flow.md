@@ -3,8 +3,8 @@
 On the trainer, a cursor can revisit the same assignment operator with a
 different operand. In `a-flow-list`, the static record starts with
 `I:=1`. The interpreter reads the operator three times. The completed
-stores show what it actually assigned. Compare the [first DO test](trainer-bounds.md#what-the-first-do-compares)
-to see why changing the step can change whether the body runs at all.
+stores show what it actually assigned. For the first DO test see
+[loop bounds](trainer-bounds.md#what-the-first-do-compares).
 
 | Body entry | I | A before | A after |
 |---|---:|---:|---:|
@@ -27,20 +27,16 @@ python3 -m tools.trainer_program inspect build/trainer-program/f-flow-sign0.bloc
 make trainer-control-flow-verify
 ```
 
-For faster experiments use `make trainer-loops` or `make trainer-branches`.
-Their trace indexes are `loops-execution.json` and `branches-execution.json`.
-The combined run also covers nested loops and loops with conditions.
-Each program's JSON contains the contacts, translation writes and playback
-evidence. The verification target replays both machines on the independent
-C circuit and checks the bus transcript, output, memory and final medium.
-The fast CPU supplies the detailed stack and cursor observations.
+`make trainer-loops` and `make trainer-branches` run smaller sets. The
+combined run also covers nested loops and loops with conditions. The
+verification target replays both machines on the independent C circuit and
+checks the bus transcript, output, memory and final medium. The fast CPU
+supplies the detailed stack and cursor observations.
 
 ## What counts as an update
 
 The inspector matches a trace by block digest. Without a matching trace,
-only the stored structure is available. The private trace covers all
-4 KiB during DISPLAY. The report retains the program, stack and pointer
-events used by the inspector. Addresses below are hexadecimal.
+only the stored structure is available. Addresses below are hexadecimal.
 
 * A read at 2133 returning to 2230 observes the byte through pointer two.
   The interpreter fetch at 290A and operand reads can visit the same byte.

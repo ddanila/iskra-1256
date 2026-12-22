@@ -1,9 +1,10 @@
 # Decimal scales in the trainer and П7
 
-Open [the trainer at $00AF](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=00AF#machine-code).
-Compare the same role in П7 at $1321. Both routines take a count in A2
-and return two decimal digits in that byte for 0…99. The opposite conversions at
-П10 $07AA and П7 $1709 match byte for byte.
+How a binary exponent becomes two printed digits, and which limit check
+turns one more power into an error or a zero. The packing routine is at П10
+$00AF and П7 $1321. Both take a count in A2 and return two decimal digits in
+that byte for 0…99. The opposite conversions at П10 $07AA and П7 $1709 match
+byte for byte.
 
 ## Why subtract six?
 
@@ -99,5 +100,4 @@ resumes at $07D6 and EXP(1.0E−63) displays 1.00000.
 
 The [reader checks](../tools/trainer-algorithms.mjs) predict intermediate
 stores, carries and transfers from the incoming state in the published
-recordings. The [arguments guide](trainer-arguments.md) follows the
-corresponding checks on the П9 side.
+recordings.

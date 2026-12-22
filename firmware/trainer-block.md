@@ -1,19 +1,18 @@
 # A trainer program on cassette
 
-In the [DAC byte map](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer#rom-audit),
-select **П10 + П9 trainer** and **Record and load both programs**.
-RECORD saves each version of [9+3](walkthroughs.md) and reads it back.
-For a block written before the end of a statement, compare
-[the class saved for an assignment](trainer-pause.md) and
-[the workspace address saved by COMMON](trainer-grammar-faults.md).
-A new machine receives just the bytes, then TAPE and DISPLAY. The
+RECORD saves RAM and a checksum. TAPE stores each byte before the checksum is
+tested, so a failed load can still leave a program that runs. In
+[DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer#rom-audit),
+**Record and load both programs** saves [9+3](walkthroughs.md) in each
+language and gives a new machine just the bytes, then TAPE and DISPLAY. The
 ALGOL program prints `A=12.0000` and the FORTRAN program prints
-`0.120000E+02`. A second load of the ALGOL block reports `!0145 ERROR`
-and still runs the program. Only the checksum changed.
+`0.120000E+02`. A copy of the ALGOL block with only the checksum changed
+reports `!0145 ERROR` and still runs the program.
 
-To change the payload instead, compare [two copies of the same block](trainer-record-fields.md).
-The DEBUG listing can print its own end word. A function can finish
-its calculation and replace part of the address that should receive it.
+Three other chapters change the payload or the moment of saving:
+[changed program words](trainer-record-fields.md),
+[an unfinished statement](trainer-pause.md) and
+[a saved workspace address](trainer-grammar-faults.md).
 
 ## What the drive reports
 
@@ -251,19 +250,15 @@ cmp -l build/firmware-cassette/p12-record-{fast,cold}.block
 ```
 
 Expect `cmp` to report differences at one-based positions 25 and 4089
-and exit with status one. Its byte values are octal. See
-`build/firmware-cassette/p12.json` for each command and status count,
-dispatch slots in order, retry counters, checksum comparisons,
-final position and hashes. The ALGOL recording also gives nominal
-delay times in `delayByCount`. [The generator](../tools/trainer_block.py)
-creates the medium by sending a [keyboard program](trainer-replays.json)
-to an unmodified trainer. The reader starts with cleared RAM and only
-that medium. The native [forward model](../third_party/dac-emulation/machines/iskra1256/cassette.h)
+and exit with status one. Its byte values are octal.
+`build/firmware-cassette/p12.json` holds the command, status and dispatch
+history of each case. [The generator](../tools/trainer_block.py) creates the
+medium by sending a [keyboard program](trainer-replays.json) to an unmodified
+trainer. The reader starts with cleared RAM and only that medium. The native
+[forward model](../third_party/dac-emulation/machines/iskra1256/cassette.h)
 and a [separate circuit stimulus](../cosim/p12_trial.h) agree on the
 recorded transactions. The [checked algorithms](../tools/block-algorithms.mjs)
 use the pre-instruction state to predict the stores and branches.
-The [reader export](../docs/firmware-audit.md#publish-to-dac) also replays
-the transfer in fresh browser instances.
 
 These are logical byte and status experiments. Table 10 ties completion
 of the first write to erasing a gap, and completion of a continuation

@@ -1,13 +1,15 @@
 # Autonomous power-on experiment
 
-Use [`make boot-functional`](functional.md) for the guarded instruction
-model with reconstructed firmware. It reaches keyboard wait independently.
+What does the original П7 reader image do from cold power, with no help?
+In the experimental circuit profile it clears RAM, detects 4 KiB, then
+enters the damaged 2000–23FF region at 216A and stops at 2A20. It never
+reaches the upper-left colon and cursor, so the [museum boot
+criterion](../PLAN.md) remains open for the original bytes.
 
-`make boot` runs the experimental C profile once from cold power using
-the original reader image. X1:30 is high. There is no prefix program,
+`make boot` reproduces the run. X1:30 is high. There is no prefix program,
 injected register value, manual branch, Reset or ROM patch. The trace
-goes to `build/power.csv`. The current run stops before the documented
-upper-left colon and cursor. The museum boot criterion remains open.
+goes to `build/power.csv`. The [functional model](functional.md) reaches
+keyboard wait using reconstructed bytes instead.
 
 ## What runs independently
 
@@ -15,10 +17,10 @@ upper-left colon and cursor. The museum boot criterion remains open.
 |---|---|
 | 0000 | F0 stores logical zero at byte 0008. 58 decrements and stores FF back there. 3F writes page zero to RSO. |
 | 0003 | F8 reads a pointer from 0008 and stores zero through it. B0 reads 0008. 58 decrements and writes back. 2E branches on the computed carry. |
-| 0008 | After 248 indirect stores, the last store has hit the pointer itself. B0 reads zero and the branch falls through. |
+| 0008 | After 248 indirect stores, the last store hits the pointer itself. B0 reads zero and the branch falls through. The loop clears byte 008A at edge 10603. |
 | 000C | F9 and B9 probe FF00, EF00, …, 0F00 in steps of 4096 bytes. The last location responds from local RAM. |
 | 0018 | 25 stores 10 hex at byte 0050. The value represents sixteen 256-byte pages under this model. |
-| 001A | First call, to 02E2, at capture 1186. |
+| 001A | First call, to 02E2, at capture 1186. C and HDL agree on every capture and on 1,106 memory transactions up to here. |
 | 0795 | Call to 216A. The first suspect fetch is capture 1257 at edge 27544. |
 | 2A20 | E4 needs unverified bus controls. This stop is downstream of the suspect fetch. |
 
@@ -26,11 +28,10 @@ upper-left colon and cursor. The museum boot criterion remains open.
 
 `make startup-integrated-diff` starts the clocked machine at 0000 with
 unknown RAM. The RTL fetches its own ROM, clocks the accumulator and
-flags, branches on W2 and issues its own memory calls. The C trace
-in `build/startup-edges.txt` supplies expected observations only.
-The comparison covers each settled half-cycle and service step,
-including a full chip-by-chip RAM comparison on first entry to
-0008 and 02E2. At 02E2 stack slot 1 holds the operand address 001B.
+flags, branches on W2 and issues its own memory calls. The C trace supplies
+expected observations only. The comparison covers each settled half-cycle
+and service step, including a full chip-by-chip RAM comparison on first
+entry to 0008 and 02E2. At 02E2 stack slot 1 holds the operand address 001B.
 
 The trial uses X1:30 high, `WRITEBACK`, `LOCAL_BYTE`, `RELEASED_HIGH`
 and `EMPTY_EXPANSION`. It assumes high inputs on П6 pins 13–15,
@@ -41,8 +42,7 @@ The physical strobes, pin levels and reply delays still need measurement.
 `make startup-integrated-matrix` repeats the run with immediate and
 delayed RAM answers for each power seed. Extra wait pulses must
 leave the CPU frozen. All seeds must give the same execution trace
-even when untouched RAM differs. The focused checks are
-`make writeback-diff indirect-diff group-b-diff timeout-diff`.
+even when untouched RAM differs.
 
 `make raw-boot-diff` continues the same profile through the banked
 calls. It treats every A6-high byte of 2000–23FF as missing and stops
@@ -67,11 +67,10 @@ machine accepts Reset or whether it reaches a polling loop.
 
 One wiring correction applies to all profiles. On П4 3.093.357 (1)
 and (2), D15.2 pin 5 reads net 137. Backplane 5.282.351 connects
-X7:37 to X9:40 and X11:44, the positive group A output. The previous
-model used the adjacent group B signal on net 147. Direct 24/25
-accesses leave the RSO drivers off. The remaining unresolved pulls
-therefore affect Reset too. The idle versus plus comparison in
-[earlier experiments](boot-trials.md) has been updated accordingly.
+X7:37 to X9:40 and X11:44, the positive group A output, not the
+adjacent group B signal on net 147. Direct 24/25 accesses leave the
+RSO drivers off. The remaining unresolved pulls therefore affect
+Reset too.
 
 The following interpretations remain experimental.
 
@@ -126,3 +125,14 @@ range in memory and writes `build/alternate-startup.csv`. Compare
 the number of changes outside 2000–23FF and whether 212A/216A and
 23A3/23E3 still match. Preserve the board revision and unmodified
 reads. A clean address test alone cannot establish compatible firmware.
+
+## What would settle it
+
+1. Obtain an independent П7 read, especially 2000–23FF. Check D6 pin 20
+   on the v3 reconstruction and confirm the physical board revision.
+2. Verify the F0 write, K1 writeback, indirect read/write order, D26 idle
+   load and missing-board timeout against a [hardware
+   capture](boot-trials.md#measurement-request-for-a-board-owner).
+3. Re-evaluate the first unsupported operations on the verified ROM
+   before extending the terminal path. Strict execution still needs
+   independent evidence for width, direction, strobes and pin bias.

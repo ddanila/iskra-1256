@@ -1,9 +1,10 @@
 # Four games from photographed Iskra printouts
 
-The ISKRA archive contains eleven JPEGs of numbered paper listings.
-The photograph timestamps are in 2025. The original authors, dates and
+Four playable listings restored from eleven photographs of numbered paper
+printouts, with the readings and additions that each needed. The
+photograph timestamps are in 2025. The original authors, dates and
 machine serial number are unknown. The dialect matches the standard П7
-interpreter. All game logic here runs through that interpreter.
+interpreter, which runs all the game logic here.
 
 The [source manifest](games.sha256) identifies the files. The originals
 contain location metadata and stay in the local archive outside Git.
@@ -18,11 +19,10 @@ line wrapping, subroutine numbers and faint punctuation. The photos are
 the primary evidence for exact typography. Regression results below describe
 the emulator, with no known recording of the games on hardware.
 
-Use **Restart & run** for the sample or **Start game without sample inputs**
-to begin at the first prompt. On the command line, use
-`make play PROGRAM=ochko` or change the program name to one below.
+On the command line, use `make play PROGRAM=ochko` or another name below.
 The native console accepts raw contacts such as `@06` for a single 6
-without ПУСК. Browser timing is a host choice.
+without ПУСК. In DAC, **Start game without sample inputs** begins at the
+first prompt. Browser timing is a host choice.
 
 ## ochko
 

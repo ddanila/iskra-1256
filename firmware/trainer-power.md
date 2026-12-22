@@ -93,7 +93,7 @@ The next pair is $40. Neither digit needs a decimal correction.
 Increment it to $41 and clear the less significant pairs. The
 five-byte field at $0441 is now `05 00 41 14 53`. Compare
 [the trainer carry](trainer/06_arithmetic.asm#L346) and the opposite
-[order of assignment](reading-paths.md#compare-two-writes).
+[order of digits in storage](numerics.md#two-short-formats).
 
 ## Why an explicit LN changes the answer
 

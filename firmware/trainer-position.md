@@ -209,22 +209,13 @@ comparison.
 
 After `make firmware-reader RESTORED=1` run
 `python3 -m tools.trainer_position --jobs 8`. Inspect
-`build/firmware-audit/trainer/positions.csv`. Each row gives the bound,
-pad, selected pointer, read and dispatch steps, ROM address, result
-and digest. For a second lookup the `selected_` columns identify it.
-For the matched layouts compare `numeric_start` with `numeric_bytes`.
-The writer columns locate the last store before `indirect_read_step`.
-The check watches the address from power on, then verifies each pair
-and its header in a second window around that store.
-The final step is the measured end of the comparison. A budget exit
-alone cannot establish repetition.
+`build/firmware-audit/trainer/positions.csv`. For the matched layouts compare
+`numeric_start` with `numeric_bytes`. The writer columns locate the last
+store before `indirect_read_step`. The final step is the measured end of the
+comparison. A budget exit alone cannot establish repetition.
 
-The native interpreter locates the read first. Both models restart
-from power on with the same contacts. The comparison includes the
-display, rolling checks of retirements and bus activity, the final
-RAM image and detailed windows. The repeat check matches three turns
-including flags, RAM accesses, live stack mask, top of stack and I/O.
-The long scans have a second window. The [recording guides](../tools/trainer_position_paths.py)
-keep explicit steps for DAC. [Predictions](../tools/position-algorithms.mjs)
-use the registers and RAM **before** the selected instructions.
-Only sessions reaching a wait contribute to audit coverage.
+Both models restart from power on with the same contacts. The repeat check
+matches three turns including flags, RAM accesses, live stack mask, top of
+stack and I/O. [Predictions](../tools/position-algorithms.mjs) use the
+registers and RAM **before** the selected instructions. Only sessions
+reaching a wait contribute to audit coverage.

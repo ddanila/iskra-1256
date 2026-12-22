@@ -1,39 +1,26 @@
 # Where do C, Rattle and the circuit agree?
 
-Run `make quorum-ci` from the Iskra checkout with GCC, Python 3.11+,
-Icarus Verilog and curl on x86-64 Linux. Initialize the pinned
-`third_party/dac-emulation` submodule first. CI downloads the
-[executable model](model.json) once and checks its SHA-256 and source
-fingerprint on every run. No ROMs, Bazel or compiler bootstrap are needed.
+The same inputs go to three separate machines: the C emulator, the
+proof-enabled Rattle binary and the original RTL. This suite counts where their outputs
+match and saves every split for investigation. Agreement is evidence about
+the tested inputs. The [symbolic checks](../equivalence/README.md) have
+their own proof boundaries.
 
-Open `build/quorum/report.md` for component coverage by raw opcode.
-The JSON beside it gives per-field counts, seed, corpus digest, source
-revisions, model identity and failures. Each run replaces the report.
-Run one target at a time. Use `make equivalence-coverage` with a current
-[formal report](../equivalence/README.md) to include quorum evidence
-in the instruction index. Agreement is evidence about tested inputs.
-The symbolic checks have their own proof boundaries.
+Run `make quorum-ci` with GCC, Python 3.11+, Icarus Verilog and curl on
+x86-64 Linux after initializing `third_party/dac-emulation`. It restores
+the pinned [executable model](model.json). No ROMs, Bazel or compiler
+bootstrap are needed. `build/quorum/report.md` gives component coverage by
+raw opcode. Each run replaces the report, so run one target at a time.
 
 | Command | Purpose |
 |---|---|
-| `make quorum-restore` | Restore the pinned executable without running tests |
 | `make quorum-ci` | Bounded corpus, deterministic chains and fault checks |
 | `make quorum RESTORED=1` | Full synthetic corpus and local firmware replay |
-| `make quorum-logic` | Literal pairs, pin levels, branches, trainer and longer chains |
-| `make quorum-memory` | Arithmetic, K, addressing, lanes and memory boundaries |
-| `make quorum-decimal` | Valid packed arithmetic, stalls and invalid alias rejection |
-| `make quorum-firmware RESTORED=1` | Refresh local profiles and replay sampled inputs |
-| `make quorum-negative` | Build deliberate C, RTL and Rattle driver faults locally |
-| `make quorum-report` | Recheck report provenance and regenerate Markdown |
 | `make quorum-replay CASE=build/quorum/demo.json` | Inspect an individual transition |
 
-The full and focused runs use the restored model when present, otherwise
-the matching local proof-enabled build. Firmware runs require the research
-workstation's restored images. Only the explicit local mutation target
-requires the [Rattle development environment](../rattle/README.md).
-It keeps an isolated model workspace under build/ for Bazel reuse.
-CI injects a wrong Rattle reply and compiles faulty copies of the C and
-RTL adapters' dependencies.
+Firmware runs require the restored images. `make quorum-negative`, which
+builds deliberate faults locally, also requires the
+[Rattle development environment](../rattle/README.md).
 
 ## What counts as a vote?
 

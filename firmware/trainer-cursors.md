@@ -7,11 +7,8 @@ next *program byte* without ever being a machine instruction. This
 distinction explains both the changing result of a FORTRAN jump and
 the effect of printing a local variable in ALGOL.
 
-Use [DAC at $360D](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=360D#machine-code).
-Compare **Resuming a local call** with **Computed GO TO and the cursor**.
-The [recordings](trainer-replays.json) start from keyboard contacts.
-The experiments that do not return to the keyboard have separate
-checks below.
+The [recordings](trainer-replays.json) start from keyboard contacts. Runs
+that do not return to the keyboard have separate checks below.
 
 ## Why printing W changes a call
 
@@ -215,5 +212,4 @@ announces 0020 or 0021 and reports 0143 for the disconnected drive.
 Run `make firmware-reader RESTORED=1`, then the bounded commands
 above. The [cursor stops](../tools/trainer_cursors.py) check which
 addresses supply the next byte. The [reader](../tools/link-algorithms.mjs)
-predicts both the destination and the extra control read. To follow
-the $81 alternative, see [the decimal guard](trainer-arguments.md#where-the-circuit-model-stops).
+predicts both the destination and the extra control read.

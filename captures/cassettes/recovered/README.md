@@ -48,11 +48,9 @@ make cassette-fetch
 make cassette-recovery-test
 ```
 
-Use `make cassette-analyze` for measurements alone or `make cassette-recover`
-to generate images and run ROM checks without comparing to this archive.
-The test target rebuilds from audio, runs synthetic controls, compares
-the resulting archive byte for byte and leaves evidence in
-`build/cassette-recovery/`. No target executes recovered programs.
+The test rebuilds from audio, compares the resulting archive byte for
+byte and leaves evidence in `build/cassette-recovery/`. It does not
+execute the recovered programs.
 
 - Each CSV records one second per row. The PNG above the spectrogram shows
   the left-channel amplitude envelope. Each column covers one second.
@@ -130,7 +128,6 @@ Verified and reconstructed paths are relative to this directory.
 
 ### Revisiting Side 2
 
-Run `make basic-identify` after analysis. The recording comparison in
-[the literature guide](../../../docs/literature.md#side-2) checks the
-PC cassette hypothesis. It uses the raw periods, including
-the repaired region, without changing the retained audio or TAP archive.
+The [literature guide](../../../docs/literature.md#side-2) checks the PC
+cassette hypothesis with `make basic-identify`. It uses the raw periods,
+including the repaired region.

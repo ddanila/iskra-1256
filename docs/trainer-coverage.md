@@ -1,33 +1,23 @@
 # Exercising the ALGOL 60 and FORTRAN IV trainer
 
-[Open the trainer in DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&program=fortran-common)
-and expand the coverage panel. Select an address to see how a program reached
-it. Both languages run on the same unmodified П10 + П9 image. Every test
-starts at power-on and enters through keyboard contacts.
+Which trainer instructions do the test programs reach, and do both CPU
+models agree on them? [Open the trainer in DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&program=fortran-common)
+and expand the coverage panel to see how a program reached an address, or
+build the [reports](#reproduce-the-evidence). Both languages run on the
+same unmodified П10 + П9 image. Every test starts at power-on and enters
+through keyboard contacts.
 
 ## What the tests reach
 
-Use the DAC coverage panel or the [generated reports](#reproduce-the-evidence)
-to compare the original examples with the expanded test suite. Both languages
-share startup, translation, arithmetic, editor and I/O paths. Count a shared
-address once when combining workloads. A byte may serve several roles.
+Both languages share startup, translation, arithmetic, editor and I/O
+paths. Count a shared address once when combining workloads. A byte may
+serve several roles. A passing diagnostic checks the first reported error
+and is counted separately from successful computations.
 
-The museum CPU comparison keeps its original workload. An entry absent
-from that workload can still be reached by a different program.
-The later [audit](firmware-audit.md) confirms $0808 via ENTIER(−1.01),
-$0DF6, $2DB1 and $31F6 through typed I/O, $07AA in the power scale,
-$1F6E through LABEL, $33D3 in the short array call and $0100 after
-[keyboard Reset](firmware-audit.md#keyboard-reset-after-a-run).
-
-A passing diagnostic checks the first reported error. It contributes
-separately from successful computations.
-
-The [extended disassembly](../firmware/reading-guide.md#follow-the-newly-recovered-paths)
-connects each newly recovered instruction and table to an example run.
-Use `make firmware-expanded RESTORED=1` for the integrated check.
-The optional `recovery` section of the coverage export contains address
-lists and incoming edges. Its addresses index the same role maps and
-workload witnesses as the coverage panel.
+The panel keeps its original workload. The later [audit](firmware-audit.md)
+confirms $0808 via ENTIER(−1.01), $0DF6, $2DB1 and $31F6 through typed I/O,
+$07AA in the power scale, $1F6E through LABEL, $33D3 in the short array
+call and $0100 after [keyboard Reset](firmware-audit.md#keyboard-reset-after-a-run).
 
 ## Try the programs
 
@@ -40,8 +30,7 @@ Try these [trainer adaptations](../examples/trainer/) of published algorithms.
   [Gordon College's FORTRAN IV CMPVAL](https://www.math-cs.gordon.edu/courses/cs323/FORTRAN/fortran.html)
   with real arguments and numeric comparison flags.
 
-These are adaptations. The [period Iskra examples](trainer.md) remain
-separately attributed. Original paired exercises compare sorting, prime
+The [period Iskra examples](trainer.md) are separately attributed. Original paired exercises compare sorting, prime
 sieves and procedure calls. FORTRAN COMMON shares a three-element array
 with a subroutine. Each of the two units ends in one dollar sign.
 The ALGOL precision exercise enters D-RUN before DISPLAY.
@@ -75,19 +64,14 @@ make trainer-report RESTORED=1
 markers or expected diagnostics. [The runner](../tools/trainer_coverage.py)
 checks numeric output between RUN and STOP. Relative and absolute tolerances
 are 1.2e−5 and 1e−7, tightened to 1e−10 and 1e−12 for D-RUN.
-Search keeps a reduced set of successful programs adding trace events and
-records rejected cases separately for review. Review a new witness before
-adding it to the fixed suite.
-
-Under `build/trainer-coverage/`, inspect `search.json`, `comparison.json`,
-`coverage.json` and `gaps.md`. The latter suggests programs to vary for
-one-sided branches. The combined DAC artifact is `trainer-coverage.json`.
-Raw disagreement traces stay under `build/circuit/library/trainer-*.txt`.
+Review a new search witness before adding it to the fixed suite.
+Results go to `build/trainer-coverage/`, where `gaps.md` suggests programs
+to vary for one-sided branches. Raw disagreement traces stay under
+`build/circuit/library/trainer-*.txt`.
 
 ## Agreement at $3A9D
 
-The old clear rule diverged on negative exponents and could change the display.
-Both engines now branch to $3AAE on the FORTRAN `0**(-1)` probe, print
-`0.0` and stop normally. See [the flag and diagnostic study](w2.md)
-for the previous traces, independent checks and remaining uncertainty.
-The scheduled search replays its minimized corpus on both engines.
+Both engines branch to $3AAE on the FORTRAN `0**(-1)` probe, print `0.0`
+and stop normally. Clearing W2 after logic would diverge on negative
+exponents and could change the display. See [the flag and diagnostic
+study](w2.md) for the evidence and remaining uncertainty.

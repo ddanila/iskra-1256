@@ -1,27 +1,23 @@
 # Искра 005-33 — reconstructing two-track playback
 
-Use [П12 and the 005-33 connector](p12.md) for the timed controller,
-native recording tests and playback from conditioned capture peaks.
-For the original WAVs, see the [physical tape recovery](../captures/cassettes/recovered/).
-The waveform generator below is **synthetic**. It models pulses at the
-drive connector. The WAV samples represent two digital playback lines.
-A sound-card capture of a magnetic head may require different equalization,
-filtering, speed correction and transition detection. The recovered
-tape uses a fixed zero in the ninth position.
-The synthetic round trip retains its original parity experiment.
+How would П7 program bytes look as pulses on the two tracks of a 005-33
+cassette? The generator and decoder here are **synthetic**. They model
+pulses at the drive connector and keep the experiment's original parity
+convention, while the [recovered tape](../captures/cassettes/recovered/)
+uses a fixed zero in the ninth position. A sound-card capture of a
+magnetic head may require different equalization, filtering, speed
+correction and transition detection.
 
-For the trainer’s TAPE and RECORD keys, use the [П12 block
-experiment](../firmware/trainer-block.md). It exercises the command
-and reply lines in [3.030.002 ТО](logic-unit.md#cassette-interface).
-Its `.block` files hold one forward payload and checksum.
-The audio tools below expect П7 zones and cannot infer physical
-framing from that block.
+For real recordings and the timed controller, use [П12 and the 005-33
+connector](p12.md). For the trainer’s TAPE and RECORD keys, use the
+[П12 block experiment](../firmware/trainer-block.md). Its `.block` files
+hold one forward payload and checksum. The tools below expect П7 zones
+and cannot infer physical framing from that block.
 
 ## Try a round trip
 
-Use Python 3, NumPy, a C11 compiler and Make. The tests also need Icarus
-Verilog. The CLI uses the repository virtual environment when present.
-All output paths must be new. From the project root run
+The tests need NumPy, a C11 compiler and Icarus Verilog. All
+output paths must be new. From the project root run
 
 ```sh
 python3 -m venv .venv
@@ -41,22 +37,17 @@ program by default. Use --run only on reviewed software. For «Питон» use
 --kib 8. String variables require ВВОДА and the corresponding ROM commands.
 The [media guide](media.md) covers the standard .tap interface.
 
-The encoder emits 48 kHz stereo 16-bit PCM by default. A rectangular
-active-low pulse is the ideal case. --analog rounds the pulse to a
-half sine. --drift 0.04 varies the interval sinusoidally by ±4%,
---noise 0.015 adds Gaussian noise relative to pulse amplitude,
---skew 65 delays channel two by 65 µs, --seed sets the generator and
---swap and --reverse change playback orientation. The drive's speed
-tolerance of ±0.002 m/s and dynamic variation of ±0.008 m/s relative
-to 0.2 m/s motivate the 5% stress range. The perturbation is a test
+The encoder emits a rectangular active-low pulse by default. `--analog`
+rounds it to a half sine. `--drift 0.04` varies the interval sinusoidally
+by ±4%, `--noise` is relative to pulse amplitude and `--skew 65` delays
+channel two by 65 µs. The drive's speed tolerance of ±0.002 m/s and
+dynamic variation of ±0.008 m/s relative to 0.2 m/s motivate the 5% stress range. The perturbation is a test
 stimulus. It does not characterize an actual motor.
 
-Inspect accepts mono and stereo integer PCM at 16–192 kHz and 8, 16,
-24 or 32 bits. It estimates bias, polarity and gain separately, then
-pairs coincident pulses, estimates static skew at separators, and reports
-cell timing, candidate orientations, parity faults and per-zone digests.
-The CSV uses microseconds and asserted-track masks. The SVG shows the
-first 9 ms around activity. The original waveform stays untouched.
+Inspect accepts integer PCM at 16–192 kHz. It pairs coincident pulses,
+estimates static skew at separators, and reports cell timing, candidate
+orientations, parity faults and per-zone digests. The CSV uses
+microseconds and asserted-track masks.
 
 A mono signal, missing cells, a bad separator, incompatible timing or
 parity failure blocks TAP creation. Use --report to retain the observed
@@ -140,25 +131,22 @@ need independent confirmation.
 
 ### Transport and verification
 
-Set ISKRA_TAPE_MODEL=transport with ISKRA_TAPE_IN or ISKRA_TAPE_OUT.
-The native runner reports elapsed virtual microseconds and motor counts
-on stderr. ISKRA_TAPE_PROTECT=1 protects an attached timed medium.
-The default and browser keep immediate replies. The low-level transport
-supports insertion, readiness, forward/reverse and winding. The command
+Set `ISKRA_TAPE_MODEL=transport` with `ISKRA_TAPE_IN` or `ISKRA_TAPE_OUT`.
+The default and browser keep immediate replies. The command
 adapter advances the virtual clock synchronously. CPU timing, optical
 markers and reel geometry remain independent of it. BOT/EOT represent
 the logical image boundaries. A full zone takes 40 ms start, 1,280.5 ms
 transfer and 20 ms stop. Wind speed is assumed 10×, capped at 60 s,
 with a 200 ms recovery chosen from the 100–300 ms range in §3.21.5.
 
-Run make cassette-hdl for 1,024 serial words across four conventions.
-The full cassette-test adds waveform checks and seven ROM replays
+`make cassette-hdl` checks 1,024 serial words across four conventions.
+The full `make cassette-test` adds waveform checks and seven ROM replays
 (61 zones) including the four photographed games. Each compares the
 restored bytes and CRT stream with a direct ROM load. The arithmetic
 case produces 45756.000. The separate string case reads TEST.
 Numeric array export still encounters the existing П7 guard.
 
-Both CPU runners now share the logical drive service. The [П7 audit](p7-audit.md)
+Both CPU runners share the logical drive service. The [П7 audit](p7-audit.md)
 compares tape state and contents alongside the usual architectural
 digests. Agreement tests the CPU interactions. It cannot independently
 establish the drive protocol. The

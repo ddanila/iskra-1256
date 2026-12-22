@@ -5,10 +5,10 @@ The functional model defaults to 4 KiB. Choose 4, 8, 16, 32, 48 or
 with the same firmware. The hardware-level model still represents the
 local board. No additional board wiring has been inferred.
 
-See [005-33 technical description, synthetic CRB audio and ROM replay](cassette.md) for the offline waveform tools and optional transport.
-
-See the [recovered П7 cassette](../captures/cassettes/recovered/) for original
-programs and a checklist. Its relationship to the forum links below is unknown.
+For the drive, waveforms and timed transport see the
+[005-33 study](cassette.md). For original programs see the
+[recovered П7 cassette](../captures/cassettes/recovered/). Its
+relationship to the forum links below is unknown.
 
 ## Replaying a cassette
 
@@ -18,8 +18,7 @@ question mark. The museum also replays the listing from the keyboard.
 Saving at an empty colon prompt writes the program in RAM to a fresh
 image. Keep downloaded files before cold starting again.
 
-Native examples from the repository root follow. Use a new output
-filename on each run. Input files are never modified.
+From the repository root, with a new output filename on each run:
 
 ```sh
 make functional
@@ -41,9 +40,8 @@ reviewed input. The tests cover sequential whole programs and a string
 variable. Numeric ВЫВОД А still hits the 22F1 guard.
 [Named searches and damage tests](literature-deep.md#cassette-grammar)
 cover forward lookup, duplicates, append, rewind and partial loads.
-Run `make cassette-grammar-test` for both models including a timed П12
-round trip. Physical positioning, arbitrary skipping, drive faults and
-factory media need further checks.
+Physical positioning, arbitrary skipping, drive faults and factory media
+need further checks.
 
 ## Evidence and limits
 
@@ -66,7 +64,7 @@ channel. The [processor manual](https://retro-computer.ru/Lists/DocumentList/Dis
 §8.6 describes two tracks and four recording positions. A mono capture
 alone cannot identify the original format. Seek the unprocessed recording
 of both sides with channel separation. The [drive manual](cassette.md)
-identifies the base variant as CRB. Both public audio links still return 404.
+identifies the base variant as CRB.
 Preserve the audio independently and validate recovered zones against
 the file markers and a ROM load before cataloguing their contents.
 

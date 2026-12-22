@@ -9,8 +9,7 @@
 
 Start with [scope and notation](en/01-scope.md), the [programmer’s model](en/02-state.md)
 and [memory map](en/03-memory.md). The base machine has 4 KiB of RAM.
-Download the HTML and open it locally. Search by mnemonic, original sign or opcode.
-Use the hexadecimal or octal map to jump to the relevant instruction.
+The HTML can be searched by mnemonic, original sign or opcode.
 
 ## Reading the evidence
 
@@ -22,10 +21,9 @@ count discrepancy visible. Use the rows actually present in table 12.
 The [limits chapter](en/10-limits.md) explains unlisted encodings, stale
 returns and inputs outside the decimal and dispatch domains.
 
-The [bilingual glossary](glossary.json) supplies English and Russian terms.
-The [Russian edition](ru) includes both print products and offline HTML. Use the same rule IDs and shared
-instruction data for both editions. Run `make isa-translation` to obtain chapter
-hashes and flag translations that need review.
+Both editions share rule IDs, instruction data and a
+[bilingual glossary](glossary.json). `make isa-translation` flags chapters
+whose translation needs review.
 
 ## Circuit audit
 
@@ -45,9 +43,7 @@ No simulated output counts as a measurement on original hardware.
 
 From the repository root with Icarus Verilog installed, run `make isa-audit`
 for structural checks or `make isa-audit-report` for the directed comparison.
-The individual targets are `isa-audit-control`, `isa-audit-flags` and
-`isa-audit-decimal`. Results are in `build/isa/audit/`. The decimal target
-checks correction gates and the retained address in C. Only the full run
+Results are in `build/isa/audit/`. Only the full run
 compares both invalid-digit timing hypotheses exhaustively.
 
 For the full local run, also install Verilator, use the prebuilt Lean toolchain
@@ -59,10 +55,7 @@ git submodule update --init third_party/schematics
 make isa-audit-all
 ```
 
-The report names its mode, directed or full. Each invocation replaces the
-previous report. Use the exhaustive option on manual workflow dispatch to
-reproduce the full checks in CI. The edition number comes from the Lean
-package version. Keep README download links synchronized when tagging.
+Manual workflow dispatch can reproduce the full checks in CI.
 
 ## Running the specification
 
@@ -108,27 +101,19 @@ python3 -m pip install --only-binary=:all: Markdown==3.10.2
 make isa
 ```
 
-| Target | What it checks or produces |
-|---|---|
-| `isa-check` | Compare the catalogue with the transcription and C decoder, assemble each worked example |
-| `isa-proofs` | Build the executable and check the Lean proofs |
-| `isa-diff` | Compare Lean and C, check boundary outcomes and detect deliberate mutations in scratch copies |
-| `isa-web` | Build the searchable reference and printable card as self-contained HTML |
-| `isa-pdf` | Build both HTML files and PDFs, check pagination and operation labels |
-| `isa-peers` | Optional local comparison of shared fields with existing prebuilt Rattle and Icarus RTL adapters |
+`make isa` checks the catalogue against the transcription and C decoder,
+builds the proofs, compares Lean with C and prints both editions. The
+optional `make isa-peers` compares shared fields with the prebuilt Rattle
+and Icarus RTL adapters.
 
-Results go to `build/isa/`. See `conformance.json` for per-byte coverage and
-`peers.json` for the optional comparison. Shared-field checks cover only the
-observations exposed by the adapters. [The test driver](../tools/isa_diff.py)
-defines the input fixture and comparison policy. Replay a saved failing
-record from the repository root with
+Results go to `build/isa/`. Shared-field checks cover only the
+observations exposed by the adapters. Replay a saved failing record from
+the repository root with
 `isa/lean/.lake/build/bin/isa-batch build/isa/failure.bin build/isa/replay.bin`.
-[Main.lean](lean/Main.lean) defines the compact binary test format.
 
 For a revision, update the affected chapter, catalogue, evidence, English
 [entry templates](../tools/isa_entries.py), model and tests together. Record
 unsettled findings in [open questions](../docs/open-questions.md). Check
 `make test`, `make isa` and the optional peer report, then inspect the printed
-pages. Keep edition labels and source links aligned with the release tag.
-The [ISA workflow](../.github/workflows/isa.yml) runs only for relevant paths
-or a manual dispatch. It verifies a cached prebuilt Lean distribution.
+pages. The edition number comes from the Lean package version. Keep README
+download links, edition labels and source links aligned with the release tag.

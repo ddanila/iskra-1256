@@ -1,15 +1,10 @@
 # From a letter key to the execution listing
 
-Open [the input table in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0E6C#machine-code).
-Choose **Follow execution**, then **keys-pair**. The first stops are
-in П10. At **Start execution**, the same program is now a stream of
-records in П9. Step through **Execute class six** and **List class six**.
-The two stops use different tables to process the same letter.
-
-The [recorded inputs and results](trainer-replays.json) start at power
-on. Addresses here are hexadecimal and the digits after `!` are octal.
-Pointer numbers refer to the big-endian pairs beginning at $66 in page
-zero. A record in the program can put the low byte first.
+How a key becomes a stored letter, where a name or a comment ends, and why
+the DEBUG listing uses a different table from execution. The
+[recorded inputs and results](trainer-replays.json) start at power on.
+Digits after `!` are octal. Pointer n is the big-endian pair at $66 + 2n. A
+record in the program can put the low byte first.
 
 ## What makes two names the same?
 
@@ -259,10 +254,8 @@ has already interpreted the field.
 
 ## Verify the predictions
 
-Run `make firmware-reader RESTORED=1`. The [stops](../tools/trainer_debug.py)
-verify the order of the key reads, decisions and transfers in the
-selected programs. The [reader checks](../tools/debug-algorithms.mjs)
-predict the counter carries, stack bytes, pointer comparisons and
-listing targets from memory before each operation. The static checks
-compare the two tables and their selectors with ROM. They add no
-reads to the [audit](../docs/firmware-audit.md#source-decisions).
+Run `make firmware-reader RESTORED=1`. The [stops](../tools/trainer_debug.py) verify the
+order of the key reads, decisions and transfers. The
+[reader checks](../tools/debug-algorithms.mjs) predict the counter carries,
+stack bytes, pointer comparisons and listing targets, and compare both
+tables with ROM. The static checks add no reads to the audit.

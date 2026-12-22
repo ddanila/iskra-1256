@@ -11,16 +11,10 @@ python3 -m tools.trainer_program inspect build/trainer-program/a-computation-nes
     --execution build/trainer-program/computation-execution.json
 ```
 
-Omit `--execution` to see the translated records alone. Add `--json`
-for byte ranges, operand groups, stack reads, stores and links between
-results and consumers. A block can run in either precision. If multiple
-executions match its digest, select a key explicitly.
-
-```sh
-python3 -m tools.trainer_program inspect build/trainer-program/a-computation-precision.block \
-    --execution build/trainer-program/computation-execution.json \
-    --run a-computation-precision-wide
-```
+Omit `--execution` to see the translated records alone. Add `--json` for the
+underlying reads and stores. A block can run in either precision. If multiple
+executions match its digest, select one with `--run`, for example
+`--run a-computation-precision-wide`.
 
 ## From a call site to a frame
 
@@ -59,9 +53,6 @@ and sets carry. The six-digit result is 0.666667. In `1/3*3` the first
 difference between RUN and D-RUN already appears in the quotient. Both
 paths discard a three. The products retain six or twelve nines.
 Division by zero reports 0115 and has no successful quotient.
-
-See [procedure storage](trainer-runtime.md) for forwarding, local lifetimes
-and the space needed by a call.
 
 ## Evidence and limits
 

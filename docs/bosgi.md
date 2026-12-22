@@ -14,12 +14,11 @@ and [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.asp
 §8.4 describe a character RAM and a 5×7 raster. [Programming appendix](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
 §2.2 specifies 64×16 and 32×8. Table 19, printed p. 158, gives the
 codes, including the mirror of 00–7F at 80–FF. The core decodes this
-mirror before acting on commands. The printer and raw trace keep their
-own eight-bit bytes. The screen text has one character per cell,
+mirror before acting on commands. The screen text has one character per cell,
 including ¤ at 24, Ъ at 5F, Cyrillic В at 77 and a space at 7F.
 
 The firmware sends display bytes to device 5 using command 9. The
-existing immediate ready response and deferred wrap at the right edge
+immediate ready response and deferred wrap at the right edge
 are functional approximations. The model exposes 1,024 cells with a
 fixed stride of 64. Scrolling moves rows in memory. The implementation
 preserves the observed editor and Д15 behavior including clear on mode
@@ -55,12 +54,9 @@ through 1РС in parallel and 5РС serially, feeding D3.2.
   operations. Остров сокровищ emits 19 for its five pirates. DAC
   retains the provisional diamond for this code and ignores 1F.
 
-The WebAssembly export `raster(cursor)` returns a pointer to a reusable
-buffer of width × height × 12 bytes, one byte per cell per scanline,
-bit 4 leftmost. The worker snapshots it with the cells. DAC displays
-five dots in an eight-dot pitch, using the manual's 2 mm wide characters
-and at least 1 mm spacing as a guide. Twelve lines per cell, underline
-on line 10, brightness, color and glow are presentation choices.
+DAC displays five dots in an eight-dot pitch, using the manual's 2 mm wide
+characters and at least 1 mm spacing as a guide. Twelve lines per cell,
+underline on line 10, brightness, color and glow are presentation choices.
 The museum reference is a nonworking machine, so its photos cannot
 calibrate lit phosphor. No simulated CRT oscillator drives CPU execution.
 
@@ -90,10 +86,8 @@ mask inputs with C and independently checks bank selection, open
 collector outputs, fifth column, serialization and cursor comparison.
 Both modes cover all byte values, with the service marker excluded from
 the electrical comparison. These tests cannot authenticate estimated dots.
-The C integration tests cover all mirrored commands and the Ю pattern.
 [Browser checks](../README.md#museum-browser-build) compare native and
-WebAssembly raster output for the same cells and check native keyboard
-waits separately. The museum test reads back the Ю pixels in both modes.
+WebAssembly raster output for the same cells.
 
 ## Configuration boundary
 

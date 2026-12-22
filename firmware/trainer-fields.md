@@ -1,17 +1,11 @@
 # Follow a trainer value from entry to display
 
-Open [the assignment gate in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3F91#machine-code).
-Expand **Follow execution**, select **ALGOL 60 · X[1] ← -1.5** and
-compare with **FORTRAN IV · I(1) ← -1.5**. Under **Program, input and
-terminal output** the two programs include their terminators. The
-[replay list](trainer-replays.json) gives the source, subsequent keys
-and expected terminal suffix for every example here. A final space on
-a numeric input completes the field. The incomplete subscript example
-stops on the offending key.
-
-Both programs store a negative fraction in an integer array and copy
-the element back to a real variable. Predict the first byte written.
-The ALGOL program writes $15. The FORTRAN program writes $10.
+Assigning −1.5 to an INTEGER array element stores $15 as the first byte in
+ALGOL and $10 in FORTRAN. This chapter follows typed values through
+conversion, indexed storage and list output in both languages. The
+[replay list](trainer-replays.json) gives the source, keys and expected
+output of every example. A final space on a numeric input completes the
+field.
 
 ## Which digits survive assignment?
 
@@ -184,20 +178,14 @@ a space and clear the remaining count first.
 | format-tiny | $14CE → $14D9 | F4.1 on 1.0E−6 prints a leading space and 0.0 |
 | format-wide | $14B1 → $14B3 | F20.14 on 12345678 caps BA from 23 to 20 before field splitting |
 
-See [the FORMAT comparisons](trainer-format.md) for the first rejected
-E width, the effect of repeating a descriptor on an integer, and the
-case where a fixed field sends a signed scale through $1476. Follow
-the [wrap from $00 to $FF](trainer-format.md#when-the-width-wraps)
-to see which characters can come from the program itself.
+See [the FORMAT chapter](trainer-format.md) for minimum widths, repeated
+descriptors and wide fields.
 
 ## Reproduce the comparisons
 
-Run `make firmware-reader RESTORED=1`. The [contact
-builder](../tools/reading_cases.py) checks the source against the
-[retained audit inputs](audit-runs.json). The native and circuit runs
-must agree before accepting new instruction boundaries. The browser
-check compares the displayed glyphs. The [guide checks](../tools/trainer_paths.py)
-verify the specific branches, table reads and destination bytes.
-[Independent predictions](../tools/reader-paths.mjs) use incoming
-registers and RAM to check the calls, mode, nibble cutoff, pointer
-arithmetic and complete numeric writes in the step recordings.
+Run `make firmware-reader RESTORED=1`. The [contact builder](../tools/reading_cases.py)
+checks the source against the [retained audit inputs](audit-runs.json). The
+[guide checks](../tools/trainer_paths.py) verify the specific branches, table
+reads and destination bytes. [Independent predictions](../tools/reader-paths.mjs)
+check the calls, mode, nibble cutoff, pointer arithmetic and complete numeric
+writes.

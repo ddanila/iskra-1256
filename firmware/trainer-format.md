@@ -1,8 +1,9 @@
 # How the trainer fits a number into a field
 
-Predict the second number in this FORTRAN program. Compare
-[a missing F](trainer-offsets.md#one-slash-and-two-f-fields) for a
-second way to reuse a field width.
+A FORMAT descriptor can apply its type once and its width again. A field can
+also be too narrow for the digits, or so wide that a byte counter wraps and
+the trainer prints its own memory. Predict the second number in this FORTRAN
+program.
 
 ```text
 PROGRAM
@@ -194,12 +195,9 @@ fires while there are still digits to send.
 
 ## Reproduce the comparisons
 
-Use the [actual programs and keys](trainer-replays.json) in the groups
-**Repeating a FORMAT**, **The shortest fields**, **Wide F fields** and
-**When the width wraps**. Run `make firmware-reader RESTORED=1`.
-[The guide checks](../tools/trainer_formats.py) tie each stop to a
-specific store, read or successor. [The algorithm checks](../tools/format-algorithms.mjs)
-compare the incoming RAM with each selected nibble and character.
-The audit compares each retained keyboard run with the circuit model.
-`make firmware-digits` separately checks the count conversions
-without treating initialized registers as keyboard evidence.
+Run `make firmware-reader RESTORED=1`. The [programs and keys](trainer-replays.json) are in the
+groups **Repeating a FORMAT**, **The shortest fields**, **Wide F fields** and
+**When the width wraps**. [The guide checks](../tools/trainer_formats.py) tie
+each stop to a specific store, read or successor.
+[The algorithm checks](../tools/format-algorithms.mjs) compare the incoming
+RAM with each selected nibble and character.

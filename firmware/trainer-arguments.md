@@ -1,15 +1,10 @@
 # How the trainer passes arguments
 
-Start with [the two array calls in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3B21#machine-code).
-In **Follow execution**, select **array-parameter** and compare it with
-**short-argument**. Select **Compare extents** to put both runs at the
-same branch. Open **Program, input and terminal output** to see the full
-decks. All the named inputs below are in [trainer-replays.json](trainer-replays.json).
-
-The addresses in this guide are hexadecimal offsets into П10 followed by
-П9. Numbers printed after `!` are octal. A pointer number designates two
-bytes, high first, starting at $66 + twice the number. For example, pointer
-twelve uses $7E and $7F. Its meaning here lasts only until the next use.
+How a parameter is bound, which checks reject an argument, and what an
+INTEGER parameter does to a fraction. All named inputs are in
+[trainer-replays.json](trainer-replays.json). Pointer n is the big-endian
+pair at $66 + 2n, so pointer twelve is $7E:$7F. Numbers printed after `!`
+are octal.
 
 ## Why one fewer element restarts RUN
 
@@ -169,19 +164,6 @@ the program adds one and writes `10 01 00 00 00 00 03` without error.
 Compare [count-limit](trainer-fields.md), which uses an integer assignment
 and reports 0104. These examples establish when this particular check
 applies. They do not establish the language designers’ intended rounding.
-
-## Which value reaches the caller?
-
-The [return examples](trainer-calls.md#after-error-0104) repeat the
-INTEGER procedure with larger inputs. Compare **return-small** with
-**return-inferred**. Both store the value after 0104. They reach the
-second DISPLAY on opposite sides of the result read at $3A21.
-
-For a procedure parameter compare **call-abs** with **call-abs-empty**.
-The [link from T to ABS](trainer-calls.md#how-many-arguments-does-abs-take)
-preserves the arity in $4E when the function index replaces $44.
-For a scalar VALUE parameter, [passing F and passing (F)](trainer-calls.md#a-function-name-passed-by-value)
-select different bodies before either result check.
 
 ## Where the circuit model stops
 

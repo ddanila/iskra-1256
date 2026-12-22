@@ -140,11 +140,9 @@ so $2597 writes zero to $5B. Pointers two and fifteen match and
 $25A3 calls the keyboard wrapper again. The instruction fetch
 for TABLE is at $16C6. $163F is data on this path.
 
-In [the keyboard-only comparison](trainer-operands.md#back-into-the-grammar)
-an alternate CALL reaches $2382 and skips the poll. The same
-descriptor starts at $1687, but after the option at $163F the
-skip reader walks the startup code. Keep the two arrivals at
-$2388 separate when tracing the return through $2296.
+An alternate CALL can reach $2388 [from the keyboard
+alone](trainer-operands.md#back-into-the-grammar), without the poll or the
+return through $2296.
 
 ## The increment survives TOO BIG
 
@@ -188,12 +186,7 @@ make firmware-reader RESTORED=1
 
 [The contact sweep](../tools/trainer_waits.py) applies every ordinary
 contact in both registers to ALGOL and FORTRAN numeric input and to a
-Boolean field. `build/firmware-waits/fields.json` records translated
-codes, return slots, keys and circuit transcript digests.
-[The boundary check](../tools/trainer_editor_limits.py) compares every
-destination on both machines. Open `build/firmware-waits/editor.json`
-for the different memory events and the final flag writers.
-[The media stops](../tools/trainer_wait_media.py) check each
-continuation. [The reader](../tools/wait-algorithms.mjs) follows the
-writer of the actual slot and tests the branches against the RAM
-contents before each instruction.
+Boolean field. [The boundary check](../tools/trainer_editor_limits.py)
+compares every destination on both machines. [The media stops](../tools/trainer_wait_media.py)
+check each continuation. [The reader](../tools/wait-algorithms.mjs) follows
+the writer of the actual slot. Reports are in `build/firmware-waits/`.

@@ -40,9 +40,9 @@ injected $6B directly would test another assumption.
 
 ## Where the raw contact disappears
 
-For a direct comparison, type [a question mark at power on](trainer-startup.md#question-mark-starts-a-keyboard-test).
-It prints the original contacts in octal, including the register bit.
-The next DISPLAY prints 123 and leaves the test waiting for another key.
+A [question mark at power on](trainer-startup.md#question-mark-starts-a-keyboard-test)
+starts a test that prints the original contacts in octal, including the
+register bit.
 
 Open the [trainer at $0F49](https://ddanila.github.io/dac/iskra-1256.html?mode=trainer&firmware=trainer&pc=0F49#machine-code).
 Under **Follow execution**, put **pad-primary** beside **pad-ops**.
@@ -112,11 +112,9 @@ the different operator number.
 ## Reproduce the comparison
 
 Run `make keyprobe` to test arming, SHIFT, the latch and the special
-lines against the device model. Then run `make firmware-reader RESTORED=1`
-and `python3 -m tools.p7_keys`. The [single-key experiment](../tools/p7_keys.py)
-starts П7 afresh for each register and position. Its
-`build/firmware-audit/p7/keyboard.csv` gives the observed slot or operator
-and a circuit digest. The trainer uses [recorded inputs](trainer-replays.json)
-with explicit raw substitutions. The audit checks the full set of matrix
-slots read at $0E6C. Neither experiment measures debounce or physical
-switch timing.
+lines against the device model. Run `make firmware-reader RESTORED=1`
+and `python3 -m tools.p7_keys` for the lookups. The [single-key
+experiment](../tools/p7_keys.py) writes the observed slot or operator for
+each П7 key to `build/firmware-audit/p7/keyboard.csv`. The trainer uses
+[recorded inputs](trainer-replays.json) with explicit raw substitutions.
+Neither experiment measures debounce or physical switch timing.

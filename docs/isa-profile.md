@@ -1,10 +1,13 @@
 # What does the programming trainer add to the CPU tests?
 
+It adds encodings and a few contexts. In the sessions below the trainer
+executes 11 opcode bytes that П7 does not, all with varying register or
+field selection. Every trainer context category also appears on П7.
+
 The [reader map](p6.md) gives two 16 KiB images. The standard image is
 П7 with a guarded reconstruction. The trainer image is П10 followed by
 П9, with identical repeat reads on each board. FORTRAN IV and ALGOL 60
-are workloads on this same second image. Both configurations use the
-same instruction decoder. The experiments support a common instruction
+are workloads on this second image. The results support a common instruction
 set. They leave the physical ROM selection and processor revision open.
 
 ## Reproduce the comparison
@@ -12,19 +15,15 @@ set. They leave the physical ROM selection and processor revision open.
 Prepare the [restored inputs](../README.md#native-firmware-research)
 and run `make isa-profile RESTORED=1`. Without
 RESTORED the catalog omits examples whose source files require local
-preparation. Check the printed session counts before comparing results.
-Per-session counts go to `build/isa-profile/sessions.json`.
+preparation, so check the printed session counts before comparing results.
 
-Each run starts cold and replays one exported contact stream, including
-scheduled stops, RAM selection and the synthetic ADC where requested.
-The printer is present as in DAC. The terminal counts the opcode only
-when the core advances its instruction counter. The total must equal
-the final counter at the keyboard wait. This excludes blocked retries
-and operand or table reads. Boot, translation, editing, computation and
-I/O are included. A separate empty trainer boot is excluded from totals.
+Each run starts cold and replays one exported contact stream. The terminal
+counts an opcode only when the instruction retires. This excludes blocked
+retries and operand or table reads. Boot, translation, editing, computation
+and I/O are included. A separate empty trainer boot is excluded from totals.
 
-See [the logic-unit manual](logic-unit.md) for the factory encoding table,
-its comparison with these traces and the limits of the tests.
+The [logic-unit manual](logic-unit.md#table-12-and-the-measured-workloads)
+compares these traces with the factory encoding table.
 
 ## Observations
 
@@ -41,8 +40,7 @@ The two language rows below partition the trainer row.
 
 181 opcode bytes occur in both sets, 22 only on П7 and 11 only on the
 trainer. The union is 214. None of the 11 occurs during the empty trainer
-boot. The boiler and dryer each reach all 11. These are encodings of
-operations whose register or field selection varies.
+boot. The boiler and dryer each reach all 11.
 
 | Trainer-only bytes (hex) | Functional model interpretation |
 |---|---|
@@ -65,6 +63,4 @@ Only П7 exercises decimal offsets 4 and 5 for both source bases here.
 
 These are coverage observations for a particular corpus. Reaching an
 encoding does not establish its correct behavior for every input or flag
-state. Agreement with a worked example is stronger evidence than reaching
-STOP. The two firmware images may also share routines. The measurement
-does not reconstruct any П7 bytes or establish an ISA coverage percentage.
+state. The two firmware images may also share routines.

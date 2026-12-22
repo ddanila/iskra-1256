@@ -1,8 +1,8 @@
 # Decimal storage and the scientific library
 
-Open **Decimal arithmetic** in the DAC firmware browser for the source program,
-CRT answer, actual RAM writes and selector sequence. Follow the individual
-instruction links to distinguish storage precision from display precision.
+How each machine stores a decimal number, where the two arithmetic paths
+differ, and why five search cases disagree with a high-precision answer.
+Stored and displayed precision are different throughout.
 
 ## Two short formats
 
@@ -98,10 +98,9 @@ working precision and an arctangent series with Machin's identity.
 
 ## Live data structures
 
-In the machine-code lab load a stock firmware. Under **Live data structures**
-choose a layout and set its breakpoint. Run and supply keys until the
-breakpoint fires. **Show bytes** opens the same address in raw RAM.
-**Open assembly** opens a separate source view.
+The DAC lab can interpret RAM through these layouts under **Live data
+structures**. Each interpretation holds only when execution has stopped at
+the listed address.
 
 |Stop|Verified interpretation|
 |---|---|
@@ -113,11 +112,8 @@ breakpoint fires. **Show bytes** opens the same address in raw RAM.
 |Trainer $234D, $2351|$7E:$7F holds the converted dimension or index after any carry|
 |Trainer $3E84|A1:A2 points to the sign and exponent after the three digit pairs when $5B is six|
 
-Live interpretation is read-only. Running machines, overlays, arbitrary
-programs, uncertain lengths, malformed digits and invalid pointers keep
-the raw view. No general variable directory or full array layout is assumed.
+No general variable directory or full array layout is assumed.
 
-Run `make firmware-numerics RESTORED=1` for the whole evidence chain.
-The [numeric probes](../tools/numerics.py) check every short assignment
-against its return pointer and round-trip the exact stored bytes. The
-browser tests replay unmodified contacts in the lab WASM.
+Run `make firmware-numerics RESTORED=1`. The [numeric probes](../tools/numerics.py)
+check every short assignment against its return pointer and round-trip the
+exact stored bytes.

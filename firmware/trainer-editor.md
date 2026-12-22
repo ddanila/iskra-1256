@@ -1,8 +1,7 @@
 # How EDIT rebuilds a program
 
-Start with [the first EDIT decision](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=22F2#machine-code).
-Choose **Follow execution**, then **edit-display**. This program fits on
-two lines.
+The trainer does not keep the source text. EDIT rebuilds a listing from the
+translated program. This program fits on two lines.
 
 ```text
 BEGIN
@@ -104,9 +103,9 @@ a comma. The same search recovers array names, procedures and switches.
 
 **keys-edit** restores the comment ЙУ. Unlike a label reference,
 each letter goes through the single-byte copy at $27C7. High digits
-six and seven read $27BA and $27BB. **keys-restore** uses the same
-two slots for a variable name. Compare [how DEBUG lists these
-letters](trainer-debug.md#two-tables-for-the-same-byte).
+six and seven of the [high-nibble dispatch](trainer/23_workspace.asm#L1271)
+read $27BA and $27BB. **keys-restore** uses the same two slots for a
+variable name. DEBUG uses [another table](trainer-debug.md#two-tables-for-the-same-byte).
 
 ## How many bytes make one character?
 
@@ -131,12 +130,12 @@ pointer nine. The normal single-byte input increment must be skipped.
 | edit-loop | $CF | $2853 → 1 | $2992 → ( |
 
 Compare the slash between I4 and F6.2 in **edit-format** with the leading
-slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L238)
+slash in **format-slash**. The second case reads [the $C3 argument](trainer/1d_selectors.asm#L238) at $1E3A
 but stops during entry with 4075 at the closing parenthesis.
 
 The [table checks](../tools/editor-algorithms.mjs) cover the mask, bias
-and contents of all slots. All 32 lengths and all 16 characters now
-have recorded reads. In **edit-initializer**, $C2 replaces the asterisk
+and contents of all slots. All 32 lengths and all 16 characters have
+recorded reads. In **edit-initializer**, $C2 replaces the asterisk
 and the following byte holds the [binary repetition count](trainer-declarations.md).
 The digit before $C2 survives. In `READ(5)(X(I),I=1,2)`, the opening
 parenthesis after the unit number uses [the $CF record](trainer/1d_selectors.asm#L202).
@@ -150,9 +149,8 @@ completed definition `F(T)=T` uses $88 then $82, of lengths four and
 three. In **edit-pending** the declaration `EXTERNAL F` contributes
 $89, the upper endpoint of the usual registration range.
 
-The separate [high-nibble dispatch](trainer/23_workspace.asm#L1271)
-has two slots with no read, $27BA and $27BB. **edit-cross** reaches
-$27B5 twice [after a jump into a loop](trainer-transfers.md#how-a-jump-changes-the-next-listing).
+**edit-cross** reaches $27B5 twice
+[after a jump into a loop](trainer-transfers.md#how-a-jump-changes-the-next-listing).
 
 ## Why DELETE removes both characters in :=
 
@@ -187,5 +185,4 @@ checks the visible rows after overwriting. **edit-recall** takes a
 $04AA to pointers fifteen and two before announcing 0014 RECALL.
 
 Run `make firmware-reader RESTORED=1` for the CPU comparison and
-[checked reading stops](../tools/trainer_editor.py). Use `make firmware-export`
-for the browser replay.
+[checked reading stops](../tools/trainer_editor.py).

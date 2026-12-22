@@ -8,7 +8,7 @@ on a machine. Mark a narrowed question `partial` and a conclusion limited
 to the cited assumptions `resolved`. Retain the evidence and its limits.
 
 Run `make research-status` for the grouped register and `make research-check`
-to check its structure. The early stops refer to the [progress snapshot](progress.md).
+to check its structure. The early stops refer to the [strict execution snapshot](control.md#where-strict-execution-stops).
 
 ## Circuit unknowns
 

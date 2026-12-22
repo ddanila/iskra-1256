@@ -1,11 +1,10 @@
 # Following a FORTRAN declaration through both ROMs
 
-Start at [the repeated store in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3C73#machine-code).
-Select **repeat-two**. Compare **repeat-plain** and **repeat-long**.
-All three programs enter through the keyboard. In the first one, follow
-the asterisk from the grammar in П10 to two writes in П9.
-Compare [the same list grammar reached from ALGOL](trainer-lists.md#where-algol-joins-the-fortran-initializer)
-and [a repeat that lands on a Boolean control](trainer-lists.md#why-repetition-changes-the-answer).
+The repetition count in `2*3.` is parsed twice and then drives a store loop.
+In COMMON, that loop can overwrite the array's own bound. The last section
+follows a statement function, which returns without a result slot. In the
+[repeated store](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=3C73#machine-code)
+of **repeat-two** the asterisk leads to two writes.
 
 ```text
 PROGRAM
@@ -181,7 +180,6 @@ and reads a result slot. Selector eight in the statement function
 uses the value already in the digit group.
 
 The [replay checks](../tools/declaration-algorithms.mjs) compare both
-stacks and the saved values with the writes at each return. The [recorded
-inputs](trainer-replays.json) also include **edit-header** before the
-equals sign and **edit-function-short** after STOP. Compare their
-[listing records](trainer-editor.md#how-many-bytes-make-one-character).
+stacks and the saved values with the writes at each return. The
+[recorded inputs](trainer-replays.json) are part of
+`make firmware-reader RESTORED=1`.

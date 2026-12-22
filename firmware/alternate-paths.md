@@ -1,9 +1,12 @@
 # Two ways to enter the same byte
 
-Start with [the trainer at $0808](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0808#machine-code).
-Choose **Replay entier-tail** and compare the **Alternate entry**, **Product count**
-and **Return** milestones. From the reader, follow **Operand of** to see
-what happens when the CPU starts one byte earlier.
+The byte at $0808 is the operand of a branch and also a subtraction. The byte
+at $0950 is the operand of a jump and also an ORI. Both second readings
+change a printed result, in ENTIER of a negative fraction and in an INTEGER
+assignment. The last example reaches an otherwise unread reply slot when a
+cassette record is shorter than the request. Open
+[the trainer at $0808](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0808#machine-code)
+to replay **entier-tail**.
 
 ## What ENTIER does with a negative fraction
 
@@ -91,11 +94,10 @@ $094C writes to $00FF. The call at $094D leaves $10 there and clears
 $00FE down to $00F8. The result at $07 through $00 survives as **13**.
 The historical reason for this behavior remains open.
 
-Now vary the exponent. [The other product returns](trainer-products.md)
-explain how $07D8 can enter the second instruction of an addition
-or skip the load of the first pair. If a previous operation left
-one at the leading digit, follow [the new reference at $00FF](trainer-operands.md)
-through the next assignment and both name scans.
+The exponent selects [other product returns](trainer-products.md), which can
+enter an addition at its second instruction or skip the load of the first
+pair. If a previous operation left one at the leading digit, the write at
+$00FF can [change a saved address](trainer-operands.md).
 
 ## Integer assignment
 
@@ -103,8 +105,6 @@ Open [the shared byte at $0950](https://ddanila.github.io/dac/iskra-1256.html?fi
 and select **integer-real**. Use this ALGOL program for the first three
 rows, substituting the indicated expression for 3/2. The fourth assigns
 the function result directly to REAL A.
-Compare [the integer quotient in П7](trainer-quotient.md#why-int-can-use-the-other-exit)
-to see which path can remove the fraction without this conversion.
 
 ```text
 BEGIN
@@ -204,13 +204,11 @@ the name, so it cannot isolate a naming effect.
 The manual describes the successful transfer rule. The trace shows an
 I/O failure. It does not settle whether a different tape layout, a
 different controller response or the П7 reconstruction accounts for it.
-For the ordinary path see [the string round trip](reading-paths.md#follow-a-cassette-field-in-both-directions).
 
 ## Separate the name, length and arithmetic effects
 
-Run `python3 -m tools.reading_controls` after the reader build. These 19
-additional comparisons check both models. They reuse the existing
-instruction, transfer and table coverage and stay outside the audit totals.
+Run `python3 -m tools.reading_controls` after the reader build to check both
+models. These comparisons stay outside the audit totals.
 
 * Assign 1.5, −1.5, the REAL variable A holding 1.5, or 15.0E−1 to
   INTEGER I. Each enters $0950 and preserves the fractional digit.
@@ -236,8 +234,5 @@ instruction, transfer and table coverage and stay outside the audit totals.
 Run `make firmware-reader RESTORED=1` with the
 [documented prerequisites](../docs/firmware-audit.md#run-the-investigation).
 The [retained inputs](audit-runs.json) include retirement totals and
-circuit comparison hashes. The reader checks RAM, flags, calls and
-returns against the step recordings. Check the browser output and the
-two full tape hashes with [the DAC export](../docs/firmware-audit.md#publish-to-dac).
-See [questions 88–90 and 104–107](../docs/open-questions.md) for what
-the checks leave open.
+circuit comparison hashes. See [questions 88–90 and 104–107](../docs/open-questions.md)
+for what the checks leave open.

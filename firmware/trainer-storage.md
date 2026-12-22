@@ -1,9 +1,9 @@
 # When a FORTRAN array changes another variable
 
-Open [the trainer at $2E57](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=2E57#machine-code).
-In **Follow execution**, select **alias-b** and compare it with **separate-b**.
-Select **Read B**. One card shows $30 at $010D and the other shows $90 at
-$0141. These are the first packed digit pairs for 3 and 9.
+With COMMON and one program unit, an array element and an ordinary variable
+can share an address. Adding an unused unit separates them. Compare
+**alias-b** and **separate-b** at **Read B**. One reads $30 at $010D and the
+other $90 at $0141, the first packed digit pairs for 3 and 9.
 
 Both runs enter this main program on a 4 KiB trainer.
 
@@ -145,7 +145,8 @@ single-unit COMMON convention open. See [question 111](../docs/open-questions.md
   count. $33D1 increments the pair to one, then $33D3 passes −4.
   The result is $41, octal 0101, with no second store.
 * **heading-fifteen** accepts fifteen formal names and calls the procedure.
-  In **heading-sixteen**, $2C76 tests 15 + 1. Its low carry sets W1.
+  In **heading-sixteen**, $2C76 tests 15 + 1. Its low carry sets W1 and
+  $2C77 branches to the diagnostic.
   [$2C7E](trainer/28_execution.asm#L1174) reports position 1070 on the
   closing parenthesis. The count remains 15.
 * **external-dimension** tries to dimension a name already declared
@@ -155,9 +156,8 @@ single-unit COMMON convention open. See [question 111](../docs/open-questions.md
   **external-unresolved** show two routes to 0074, naming F and P.
 
 The [checked reading stops](../tools/trainer_storage.py) test the stores,
-reads and diagnostics in order. The [independent instruction replay](../tools/reader.mjs)
-checks every intervening RAM access. The [multi-instruction checks](../tools/trainer-algorithms.mjs)
-also predict the pointer comparisons, record writes and low carries.
+reads and diagnostics in order. The [multi-instruction checks](../tools/trainer-algorithms.mjs)
+predict the pointer comparisons, record writes and low carries.
 
 ## Why a low byte of one can still mean 128 names
 

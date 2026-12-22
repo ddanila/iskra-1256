@@ -103,5 +103,4 @@ selects two for A. **choose-save** uses `B:=IF B THEN C ELSE B`
 after setting B true and C false. It also stores zero.
 
 [The checks](../tools/trainer_prompts.py) connect each choice to a
-particular grammar read, key contact or assignment. For a different use
-of $1688, compare [the entry one byte early](trainer-waits.md#how-tape-reaches-2296).
+particular grammar read, key contact or assignment.

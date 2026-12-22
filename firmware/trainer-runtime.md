@@ -84,18 +84,14 @@ partial writes.
 
 ## Reproduce
 
-Run `make trainer-runtime` or select `trainer-bindings`, `trainer-locals`
-or `trainer-memory`. The `rt-edited-*` trials change a recorded link
-and checksum only. `make trainer-runtime-verify` also compares keyboard
-and playback sessions on the circuit model. The pointer snapshots and
-derived lifetimes come from the fast core.
+Run `make trainer-runtime-verify`. It compares keyboard and playback
+sessions on the circuit model. The `rt-edited-*` trials change a recorded
+link and checksum only. The pointer snapshots and derived lifetimes come from
+the fast core.
 
 ```sh
 python3 -m tools.trainer_program inspect build/trainer-runtime/rt-forward.block \
     --execution build/trainer-runtime/bindings-execution.json
 ```
 
-Add `--json` for link history, cell accesses and allocation events.
 Use `--run rt-value-wide` to distinguish a wide run of the same block.
-The large countdowns retain growth and limit evidence in their own
-reports without expanding every frame.
