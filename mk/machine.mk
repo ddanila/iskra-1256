@@ -1,0 +1,272 @@
+.PHONY: p7-reconstruct
+p7-reconstruct:
+	$(PYTHON) tools/p7.py $(if $(DONOR),--donor "$(DONOR)")
+
+.PHONY: museum
+museum:
+	$(PYTHON) tools/museum.py $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")
+
+.PHONY: functional terminal trainer
+functional: terminal
+	$(PYTHON) tools/functional.py
+
+trainer: terminal
+	$(PYTHON) -m tools.trainer
+
+terminal:
+	mkdir -p build/functional
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/terminal.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/terminal.$$$$ && mv build/functional/terminal.$$$$ build/functional/terminal
+
+.PHONY: play demo boot-functional
+test: functional
+play: functional
+	$(PYTHON) tools/console.py $(if $(PROGRAM),--program "$(PROGRAM)")
+boot-functional: functional
+	./build/functional/terminal build/functional/p7.bin build/functional/valid.bin </dev/null
+demo: functional
+	$(PYTHON) tools/console.py <examples/figure32.txt
+
+.PHONY: software-index compatibility compatibility-report
+software-index:
+	PYTHONPATH=. $(PYTHON) tools/compatibility.py --index
+
+compatibility compatibility-report: functional
+	PYTHONPATH=. $(PYTHON) tools/compatibility.py $(if $(CASE),--case "$(CASE)") $(if $(filter 1,$(FETCH)),--fetch-bottles)
+
+.PHONY: workload-catalog browser
+workload-catalog:
+	$(PYTHON) tools/workloads.py $(if $(filter 1,$(RESTORED)),--restored)
+
+WASI_CC ?= wasm32-wasi-clang
+browser: workload-catalog build/bosgi/reference
+	$(PYTHON) tools/bosgi_atlas.py
+	$(PYTHON) tools/browser.py "$(WASI_CC)"
+
+.PHONY: check-browser
+check-browser: asm-test trainer browser compatibility build/bosgi/reference
+	node tools/check-browser.mjs
+	node tools/check-lab.mjs
+
+.PHONY: p7-coverage
+p7-coverage: compatibility-report
+	@echo "See build/compatibility/coverage.md and coverage.json"
+
+.PHONY: mooring
+mooring: functional
+	$(PYTHON) tools/mooring.py
+
+.PHONY: isa-profile
+isa-profile: functional workload-catalog
+	$(PYTHON) tools/isa_profile.py
+
+.PHONY: bosgi
+test: bosgi
+build/bosgi/reference: cosim/bosgi.c $(CORE)/screen.c $(CORE)/screen.h $(CORE)/bosgi.h
+	mkdir -p build/bosgi
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/screen.c
+
+build/bosgi/masks.hex: build/bosgi/reference
+	$< masks > $@
+
+bosgi: build/bosgi/reference build/bosgi/masks.hex
+	$< vectors > build/bosgi/vectors.hex
+	iverilog -g2012 -Wall -s bosgi_check -o build/bosgi/check.vvp rtl/bosgi.sv cosim/bosgi_check.sv
+	vvp build/bosgi/check.vvp
+
+.PHONY: assembler disassemble firmware-listings asm-test
+assembler: build/asm/assembler
+build/asm/assembler: cosim/assembler.c $(CORE)/assembly.c $(CORE)/assembly.h $(CORE)/isa.h
+	mkdir -p build/asm
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/assembly.c
+	$@ --isa >build/asm/isa.tsv
+functional browser: assembler
+disassemble firmware-listings: isa-profile
+	$(PYTHON) tools/assembler.py firmware
+test: asm-test
+asm-test: assembler
+	$(PYTHON) tools/assembler.py test
+	node tools/test-toolchain.mjs
+	$(PYTHON) tools/asm_reference.py --check
+
+.PHONY: cpu-diff cpu-vectors cpu-accuracy-report
+build/accuracy/boundary: cosim/boundary.c cosim/sample.h $(CORE)/functional.c $(CORE)/functional.h cosim/power.h
+	mkdir -p build/accuracy
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
+
+cpu-diff: startup-check functional build/accuracy/boundary
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/bias.c $(MACHINE) -o build/accuracy/bias
+	build/accuracy/bias
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) tools/cpu_diff.py $(FIRMWARE)
+
+cpu-vectors: cosim isa-profile build/accuracy/boundary
+	$(PYTHON) tools/cpu_vectors.py
+	iverilog -g2012 -Wall -s accuracy_check -o build/accuracy/check rtl/alu.sv rtl/datapath.sv cosim/accuracy_check.sv
+	vvp build/accuracy/check
+
+cpu-accuracy-report: undocumented-report circuit-library cpu-flags cpu-decimal cpu-decode-audit circuit-memory circuit-dispatch circuit-io circuit-matrix
+	$(PYTHON) -m tools.accuracy_report
+
+.PHONY: cpu-flags cpu-decimal cpu-decode-audit
+build/accuracy/flags: cosim/flags.c $(MACHINE) $(CORE)/functional.c $(wildcard $(CORE)/*.h)
+	mkdir -p build/accuracy
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE) $(CORE)/functional.c
+
+cpu-flags: cpu-diff build/accuracy/flags
+	build/accuracy/flags binary
+	iverilog -g2012 -Wall -s flags_check -o build/accuracy/flags.vvp rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/flags_check.sv
+	vvp build/accuracy/flags.vvp
+	$(PYTHON) tools/cpu_flags.py
+
+cpu-decimal: cpu-vectors build/accuracy/flags
+	build/accuracy/flags decimal
+	$(PYTHON) tools/cpu_decimal.py
+	iverilog -g2012 -Wall -s decimal_check -o build/accuracy/decimal.vvp rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/flags_check.sv
+	vvp build/accuracy/decimal.vvp
+
+cpu-decode-audit: cosim build/accuracy/flags build/accuracy/boundary
+	build/accuracy/flags banks
+	$(PYTHON) tools/cpu_flags.py decode
+
+CIRCUIT = build/circuit
+.PHONY: circuit-tools
+circuit-tools:
+	mkdir -p $(CIRCUIT)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/circuit.c $(MACHINE) $(CORE)/screen.c -o $(CIRCUIT)/edge
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DREFERENCE -I$(CORE) cosim/circuit.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o $(CIRCUIT)/reference
+
+.PHONY: circuit-boot circuit-diff circuit-matrix circuit-memory circuit-dispatch circuit-io circuit-report
+circuit-boot circuit-diff circuit-matrix: circuit-tools functional trainer
+	CIRCUIT_JOBS=$(CIRCUIT_JOBS) $(PYTHON) tools/circuit.py $(subst circuit-,,$@) $(FIRMWARE)
+
+circuit-memory circuit-dispatch:
+	mkdir -p $(CIRCUIT)
+	iverilog -g2012 -Wall -s $(subst -,_,$@) -o $(CIRCUIT)/$@ rtl/ram.sv rtl/memory.sv rtl/p6.sv rtl/datapath.sv rtl/alu.sv cosim/circuit_check.sv
+	vvp $(CIRCUIT)/$@
+
+circuit-io: circuit-diff
+	iverilog -g2012 -Wall -s circuit_io -o $(CIRCUIT)/io cosim/circuit_check.sv
+	vvp $(CIRCUIT)/io +file=$(CIRCUIT)/p7.vec
+	vvp $(CIRCUIT)/io +file=$(CIRCUIT)/trainer.vec
+
+circuit-report: cpu-accuracy-report
+
+.PHONY: circuit-library-tools
+circuit-library-tools:
+	mkdir -p $(CIRCUIT)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/library.c $(MACHINE) $(CORE)/screen.c -o $(CIRCUIT)/library-edge
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -DREFERENCE -I$(CORE) cosim/library.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o $(CIRCUIT)/library-reference
+
+CIRCUIT_JOBS ?= 6
+.PHONY: circuit-library
+circuit-library: circuit-library-tools isa-profile
+	$(PYTHON) tools/circuit_library.py --jobs $(CIRCUIT_JOBS)
+
+UNDOC = build/undocumented
+.PHONY: undocumented undocumented-hdl undocumented-report
+$(UNDOC)/probe: cosim/undocumented.c $(CORE)/functional.c cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
+	mkdir -p $(UNDOC)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(MACHINE)
+
+$(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
+	mkdir -p $(UNDOC)
+	iverilog -g2012 -Wall -s undocumented_check -o $@ $^
+
+undocumented-hdl: cosim $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py --hdl
+
+undocumented: cosim $(UNDOC)/probe $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py $(if $(OPCODE),--opcode $(OPCODE))
+
+undocumented-report: override OPCODE =
+.PHONY: alias-replay
+alias-replay: circuit-library-tools isa-profile p7-audit-baseline
+	mkdir -p $(UNDOC)
+	PYTHONPATH=. $(PYTHON) tools/aliases.py
+
+undocumented-report: alias-replay undocumented-formal undocumented-sequences cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
+	$(PYTHON) tools/undocumented.py --report
+
+$(UNDOC)/deep: cosim/deep.c cosim/power.h cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
+	mkdir -p $(UNDOC)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE)
+
+PROBE_RTL = rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
+$(UNDOC)/seq.vvp: cosim/probe_seq.sv $(PROBE_RTL)
+	mkdir -p $(UNDOC)
+	iverilog -g2012 -Wall -s probe_seq -o $@ $^
+
+.PHONY: undocumented-formal
+undocumented-formal:
+	mkdir -p $(UNDOC)
+	yosys -ql $(UNDOC)/sat.log -p 'read_verilog -sv $(PROBE_RTL) cosim/decimal_projection.sv cosim/probe_sat.sv; prep -top probe_sat -flatten; sat -verify -prove bad 0 -show-inputs'
+
+.PHONY: undocumented-sequences undocumented-deep
+undocumented-sequences: $(UNDOC)/deep $(UNDOC)/seq.vvp
+	$(PYTHON) tools/deep.py $(if $(OPCODE),--opcode $(OPCODE))
+
+undocumented-deep: undocumented-sequences undocumented-formal undocumented
+
+.PHONY: p7-evidence
+p7-evidence:
+	$(PYTHON) -m tools.p7_evidence
+
+AUDIT = build/p7/audit
+$(AUDIT)/runner: cosim/p7_audit.c cosim/rally.h cosim/adc.h $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(AUDIT)
+	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c
+
+AUDIT_JOBS ?= 6
+.PHONY: p7-audit-baseline p7-audit p7-audit-alternatives p7-audit-circuit p7-audit-report
+p7-audit-baseline: $(AUDIT)/runner functional workload-catalog
+	$(PYTHON) -m tools.p7_corpus
+	$(PYTHON) -m tools.p7_audit baseline --jobs $(AUDIT_JOBS)
+
+p7-audit: p7-audit-baseline
+	$(PYTHON) -m tools.p7_audit bits --jobs $(AUDIT_JOBS) $(if $(ADDRESS),--address $(ADDRESS)) $(if $(BIT),--bit $(BIT))
+
+p7-audit-alternatives: override ADDRESS =
+p7-audit-alternatives: override BIT =
+p7-audit-alternatives: p7-audit
+	$(PYTHON) -m tools.p7_audit alternatives --jobs $(AUDIT_JOBS)
+
+p7-audit-circuit: p7-audit-alternatives circuit-library-tools
+	$(PYTHON) -m tools.p7_audit circuit --jobs $(AUDIT_JOBS)
+
+p7-audit-report: p7-audit-circuit firmware-listings
+	$(PYTHON) -m tools.p7_report
+
+test: $(AUDIT)/runner
+
+.PHONY: cassette-fetch
+cassette-fetch:
+	git lfs pull -I "captures/cassettes/**" -X ""
+	cd captures/cassettes && sha256sum -c SHA256SUMS
+
+.PHONY: cassette-hdl cassette-test
+build/cassette/crb: cosim/crb.c $(CORE)/crb.h
+	mkdir -p build/cassette
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $<
+
+cassette-hdl: build/cassette/crb
+	$(PYTHON) -c 'from pathlib import Path; import subprocess; Path("build/cassette/cells.bin").write_bytes(b"".join(subprocess.check_output(["$<","encode",o,p],input=bytes(range(256))) for o in ("msb","lsb") for p in ("even","odd")))'
+	iverilog -g2012 -Wall -s crb_check -o build/cassette/check rtl/crb.sv cosim/crb_check.sv
+	vvp build/cassette/check
+
+test: cassette-hdl
+
+CASSETTE_PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON))
+.PHONY: cassette-analyze cassette-recover cassette-recovery-test
+cassette-analyze:
+	$(CASSETTE_PYTHON) -m tools.capture_signal
+
+cassette-recover: cassette-analyze functional circuit-library-tools
+	$(CASSETTE_PYTHON) -m tools.capture_recovery
+
+cassette-recovery-test: cassette-analyze functional circuit-library-tools
+	$(CASSETTE_PYTHON) -m unittest tools.capture_checks
+	$(CASSETTE_PYTHON) -m tools.capture_recovery --check
+
+cassette-test: cassette-hdl functional
+	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_checks
+	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_replay

@@ -5,6 +5,7 @@ on:
     paths: &inputs
       - '.github/workflows/isa.yml'
       - 'Makefile'
+      - 'mk/**'
       - 'isa/**'
       - 'tools/isa_*.py'
       - 'tools/assembler.py'

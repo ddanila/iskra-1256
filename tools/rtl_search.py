@@ -207,7 +207,8 @@ def main():
         if "blocked" in result:
             raise ValueError(result["blocked"])
         return
-    baseline = json.loads((coverage.OUT / "coverage.json").read_text())
+    from .evidence import validate, stamp
+    baseline = validate(coverage.OUT / "coverage.json")
     images = {}
     if args.extended:
         from .trainer_cases import cases
@@ -276,6 +277,7 @@ def main():
     if combined["owner"].keys() != base | owners.keys():
         raise ValueError("coverage changed during search")
     coverage.save(combined, OUT / "combined")
+    stamp(OUT / "combined/coverage.json", "rtl-extended-verify" if args.extended else "rtl-discoveries-verify", vars(args))
     save(
         "discoveries.json",
         {"owner": owners, "cases": results, "baseline": baseline["cases"]},

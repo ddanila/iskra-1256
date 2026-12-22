@@ -107,7 +107,7 @@ def validate_sources(full=False):
 
 def register():
     proofs = (ISA / "lean/Iskra/Proofs.lean").read_text()
-    make = (ROOT / "Makefile").read_text()
+    make = "\n".join(p.read_text() for p in [ROOT / "Makefile", *sorted((ROOT / "mk").glob("*.mk"))])
     findings = {}
     for key, (grade, extent, sheets, path, models, target, probe) in FINDINGS.items():
         require(

@@ -5,6 +5,7 @@ on:
     paths: &inputs
       - '.github/workflows/quorum.yml'
       - 'Makefile'
+      - 'mk/**'
       - 'formal/quorum/**'
       - 'formal/rattle/**'
       - 'cosim/quorum*'

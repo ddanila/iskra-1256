@@ -5,6 +5,7 @@ on:
     paths: &inputs
       - '.github/workflows/equivalence.yml'
       - 'Makefile'
+      - 'mk/**'
       - 'formal/equivalence/**'
       - 'formal/rtl/flow.sv'
       - 'formal/rtl/lookup.sv'

@@ -88,6 +88,8 @@ Run `make museum` for the [1982 archive, factory checks and guided calculation](
 
 ## Reproduce
 
+See [reproducible builds and evidence](docs/reproducibility.md) for tool checks, cached measurements and publication.
+
 Use Git, Make, Python 3.11+ with venv, a C11 compiler and Icarus Verilog.
 Install Node for the local assembler and reader tests in `make test`.
 On a Mac with an older system Python pass PYTHON=/opt/homebrew/bin/python3

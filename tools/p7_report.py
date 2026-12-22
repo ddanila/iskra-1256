@@ -222,6 +222,8 @@ def report():
     }
     assert all(raw[0][i] == raw[1][i & ~64] for i in range(len(ROM)))
     save("p7-audit.json", result)
+    from .evidence import stamp
+    stamp(OUT / "p7-audit.json", "p7-audit-report")
     report = [
         "# П7 mutation results",
         "",

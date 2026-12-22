@@ -518,6 +518,8 @@ def main():
                     recordings.extend(extra)
                 recovery.save(OUT / image / "recordings.json", recordings)
             recovery.save(OUT / (image + ".json"), result)
+            from .evidence import stamp
+            stamp(OUT / (image + ".json"), "firmware-audit" if args.baseline else "firmware-audit-verify", vars(args))
 
 
 if __name__ == "__main__":

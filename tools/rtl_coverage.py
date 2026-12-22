@@ -264,6 +264,8 @@ def main():
         if report(data["witnesses"])["owner"].keys() != data["owner"].keys():
             raise ValueError("incomplete witness set")
     save(data)
+    from .evidence import stamp
+    stamp(OUT / "coverage.json", "rtl-verify" if args.integrated else "rtl-coverage-verify", vars(args))
 
 
 if __name__ == "__main__":

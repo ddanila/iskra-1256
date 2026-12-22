@@ -853,6 +853,9 @@ def main():
         json.dumps(results, indent=2, ensure_ascii=False) + "\n"
     )
     base.with_suffix(".md").write_text("\n".join(report) + "\n")
+    if not args.case:
+        from tools.evidence import stamp
+        stamp(base.with_suffix(".json"), "compatibility", vars(args), catalog=False)
     if args.case and results[args.case]["status"] in (
         "FAIL",
         "P7 GAP",

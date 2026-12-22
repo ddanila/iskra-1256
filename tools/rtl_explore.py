@@ -277,7 +277,8 @@ def report():
 
 
 def run(args, pool):
-    baseline = json.loads((search.OUT / "combined/coverage.json").read_text())
+    from .evidence import validate
+    baseline = validate(search.OUT / "combined/coverage.json")
     baseline.update(
         parameters=vars(args),
         rom={

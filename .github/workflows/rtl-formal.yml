@@ -5,6 +5,7 @@ on:
     paths: &inputs
       - '.github/workflows/rtl-formal.yml'
       - 'Makefile'
+      - 'mk/**'
       - 'rtl/**'
       - 'formal/rtl/**'
       - 'tools/rtl_formal.py'
