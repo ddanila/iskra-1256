@@ -5,8 +5,8 @@ The observed reads agree with the completed-session map. Keep the whole
 internal states could still use the remaining bytes.
 
 In the [DAC map](https://ddanila.github.io/dac/iskra-1256.html#rom-audit),
-select **П10 + П9 trainer** and **Unseen**. The following filters split
-that set by the first evidence available.
+select **П10 + П9 trainer** and **Unseen**. The original map remains the baseline.
+Use the additional filters to inspect evidence collected beyond it.
 
 * **Only in bounded recordings** covers actual instruction fetches,
   arguments and lookups up to the recorded stop. The broader **Bounded
@@ -14,8 +14,11 @@ that set by the first evidence available.
 * **Only with synthetic selector** shows the path through $06CB after
   changing A3 at $06C8 in the division experiment. No keyboard witness
   has established that state.
-* **Still unresolved** includes declared slots and raw bytes. A forced
-  single lookup or artificial subroutine entry remains in this group.
+* **Cassette fault** separates completed waits and bounded reads after
+  loading a damaged copy of an actual recording.
+* **Proven unreachable** shows bytes excluded by a checked invariant.
+* **Still unresolved** includes the synthetic selector cases. Forcing a
+  lookup or manufacturing a caller cannot settle reachability.
 
 ## Two misleading patterns
 
@@ -73,11 +76,110 @@ For individual stages run these in order after preparing the reader.
    from the verified files. Recheck any new contact witness on the circuit
    before promoting it to the [official audit](firmware-audit.md).
 
+## Accounting for every byte
+
+Read `build/trainer-rom/closure.md` after `make trainer-rom-verify`. Each
+byte belongs to the first applicable category below. The sum always
+uses all 16 KiB.
+
+1. Completed cold sessions, including explicitly marked cassette faults.
+2. Further reads in cold recordings stopped at a verified boundary.
+3. Bytes unreachable under the functional CPU model.
+4. Open questions, including synthetic-only execution.
+
+The first two categories measure execution. Adding the third measures
+accountability. The original completed-session map and reader retain
+their own revision and totals. The stock profile includes the disconnected
+cassette trials because no tape was mounted. Configuration rows overlap.
+Large RAM and peripheral controls are recorded separately in
+`configurations.json`. Both models support 4 and 8 KiB. Trials at 16, 32,
+48 and 64 KiB use the functional CPU alone and cannot promote a witness.
+
+### A zero-filled run can be read
+
+In DAC choose **Cassette fault · completed**, enter `0FD6`, then click
+**Replay cassette fault**. RECORD on a newly started trainer supplies
+the original block. Flip only bit seven of payload $29, keeping its
+checksum. Load the copy on another trainer and type A. The controller
+retries, reports 0145 and leaves the changed byte at RAM $31. The
+dispatch at $0F54 reads $0F56 plus $80, wrapping within the page.
+The zero at $0FD6 routes execution to $0F00 and the machine eventually
+waits for another key. For $0FD8 the original ALGOL recording already
+contains two at $31. A single bit flip again suffices.
+
+The remaining trials use one damaged payload byte, which can differ
+in several bits. They exercise every zero in $0FCF–$0FDB. The same
+method reaches $0F70 and $0FFF as bounded reads. This explains how
+$0F70 can be read even though no ordinary key selects command zero
+at $0F6E. These are controlled input faults. The firmware's original
+intent and the response of physical hardware remain open.
+
+[The recorded checks](../firmware/trainer-media-witnesses.json) give
+status, one-based read step, final retirement count (null for a bounded
+stop) and the digest of the matched trace with that address selected.
+[The generator](../tools/trainer_media_roles.py) reproduces the block
+and contacts. Run `make trainer-rom-closure` to repeat these comparisons
+against an already verified audit. Neither model receives a RAM patch.
+
+### Search from actual keyboard waits
+
+```sh
+make trainer-rom-smoke
+make trainer-rom-targets TRAINER_ROM_KIB=4
+make trainer-rom-explore TRAINER_ROM_COUNT=65536 TRAINER_ROM_SEED=1256 CIRCUIT_JOBS=6
+```
+
+Increase the count for a longer run. The same seed reuses complete
+rounds under `build/trainer-rom/cache`. CPU snapshots preserve RAM,
+keyboard state, polling history and the accumulated role mask. The
+search ranks seeds by new roles, branches, caller and destination pairs,
+lookup indices and distance to unseen slots. Its feature hash affects
+ranking only. A repeated state between contacts, a missed stop, a guard
+and an instruction budget are separate outcomes. RESET can be pressed
+at the normal console wait. It cannot rescue an arbitrary tight loop.
+
+Check `targets-4.json` and `explore-4.json` for minimized completed
+inputs, unconfirmed hits and selector alerts. Alert bits 1, 2 and 4
+flag unexpected product entries, quotient states and candidate indirect
+writes to A3 or A5. They prompt review of the [conditional division
+argument](../firmware/trainer-quotient.md). Only cold replay and circuit
+agreement qualify a candidate for review. New search results stay out
+of published counts until retained as regression inputs.
+
+### What the exclusion check establishes
+
+`make trainer-rom-prove` starts at $0000 and reset $0100 and propagates
+sets of accumulator values and W1/W2 combinations at each PC and bank.
+The [analysis](../tools/trainer_reach.py) uses the ROM itself. It allows
+every value of a memory field, even after indirect writes, and arbitrary
+device replies. Each CALL admits its continuation with arbitrary
+registers. This covers any valid RET because only CALL writes a return
+slot. The argument relies on the functional model's unwritten-slot stop.
+A fetched invalid instruction and an attempted alias read still count
+against exclusion.
+
+The search ends when no set grows. The [C checker](../cosim/trainer_certificate.c)
+reads the resulting `proof.json` certificate, checks both entries, steps
+the CPU over represented inputs, widens memory and device effects, and
+requires all successors to remain covered. It checks every possible
+ROM role against the certificate. A new ROM, changed proof dependencies
+or a contradictory witness invalidates the result. The guarantee applies
+to the model, with any of the tested RAM sizes and equipment. It cannot
+establish why a programmer left a byte there.
+
+In particular the candidate TABLE RET at $14FE and the sequence
+$3E6E–$3E72 are excluded. At $07CD and $3675 the analysis still
+permits incoming transfers and indexed reads. Inspect `closure.json`
+under `obligations` by decimal address for the reader and required ACC,
+possible predecessors, operand owner and five-byte matches in П7.
+These are leads, including transfers admitted by overapproximation.
+No match or a timeout is never a proof.
+
 ## DAC supplement
 
 Use the [normal publication workflow](firmware-audit.md#publish-to-dac)
 for a new reader or map. For a supplement to an unchanged export, run
-`python3 -m tools.trainer_rom export` from the committed research revision
+`make trainer-rom-export` from the committed research revision
 after verification. Copy `build/trainer-rom/trainer-evidence.json` to
 `src/iskra-rom-evidence.json` in DAC. The map digest, reader revision and
 audit module must match. A stale supplement disables the extra filters.

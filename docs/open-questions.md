@@ -201,6 +201,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 189 | Does cold 64 KiB hardware give error 20 on `1+2*3=>А01`? | [Photograph and П7 guard](ram64.md) | Cold limit $0000 or an initialized high page | Matching the original power-on state | Compare fresh power with an empty СЧЕТ run and record the ROM revision |
 | 190 | Does 99/64 print 1.54687 on a physical trainer? | [П10 $0793 and $07A1](../firmware/trainer-arithmetic.md) | Guard digit 4 with the extra BCDSUB unit, 5 without | Independent confirmation of control $90 | Record DISPLAY and D-RUN on the same board with ROM markings |
 | 191 | Are the remaining $38 and TABLE RET patterns reachable? | [Trainer ROM investigation](trainer-rom.md) | Data, latent code or alignment fill | Interpreting unseen bytes | Trace a real input to the reader or establish an invariant excluding every access role |
+| 192 | Does the physical trainer use a damaged state byte after cassette retries? | [Cold RECORD and TAPE at $0F54](trainer-rom.md#a-zero-filled-run-can-be-read) | The models keep the last copy after 0145 | Interpreting access to the zero run | Compare a cold block, a checksum-only fault and bit seven of payload $29 on disposable copies |
 
 ## One capture that would settle several rows
 

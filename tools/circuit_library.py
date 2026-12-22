@@ -102,7 +102,7 @@ def check_unmapped_pair(rows, target):
     raise ValueError(f"Missing read at ${pending:04X}")
 
 
-def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=None):
+def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=None, rom_focus=None):
     if (media_in is None) != (media_out is None) or (media_in is not None and "p12" not in item):
         raise ValueError("explicit media require both input and output on a П12 run")
     name = item["id"]
@@ -124,6 +124,9 @@ def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=Non
     env = os.environ.copy()
     env.pop("ISKRA_DARO", None)
     env.pop("ISKRA_P12", None)
+    if rom_focus is not None:
+        addr, step, tag = rom_focus
+        env.update(ISKRA_ROM_TRACE="1", ISKRA_ROM_FOCUS=f"{addr:04x}")
     if "daro" in item:
         env["ISKRA_DARO"] = printer_settings(item)
     if "p12" in item:
@@ -148,6 +151,10 @@ def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=Non
         return proc.stdout.decode().splitlines()
 
     ref = execute("reference")
+    if rom_focus is not None:
+        expected = f"M {step} {tag} {addr:04x} {rom_image[addr]:02x}"
+        if expected not in ref:
+            raise ValueError((name, "missing focused read", expected))
     waits = [x for x in ref if x.startswith("W ")]
     if item.get("emptyTape"):
         if item.get("tapeSha256"):

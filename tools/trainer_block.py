@@ -58,6 +58,19 @@ SWITCHES = ("atBeginning", "protectedMedia")
 
 def settings(item):
     cfg = item["p12"]
+    if "xorByte" in cfg:
+        change = cfg["xorByte"]
+        if (
+            "loadFrom" not in cfg
+            or cfg.get("badChecksum")
+            or "flipBit" in cfg
+            or not isinstance(change, dict)
+            or set(change) != {"offset", "mask"}
+            or any(type(v) is not int for v in change.values())
+            or not 0 <= change["offset"] < len(ADDRESSES)
+            or not 1 <= change["mask"] <= 255
+        ):
+            raise ValueError(f"{item['id']} invalid cassette byte fault")
     if "flipBit" in cfg:
         flip = cfg["flipBit"]
         if (
@@ -74,7 +87,7 @@ def settings(item):
         item["image"] != "trainer"
         or item.get("emptyTape")
         or item.get("disconnected")
-        or cfg.keys() - set(FIELDS + SWITCHES + ("loadFrom", "badChecksum", "flipBit"))
+        or cfg.keys() - set(FIELDS + SWITCHES + ("loadFrom", "badChecksum", "flipBit", "xorByte"))
         or any(
             type(cfg.get(k, 0)) is not int or not 0 <= cfg.get(k, 0) < 2**32
             for k in FIELDS
@@ -176,6 +189,12 @@ def input_block(item):
     if "loadFrom" not in cfg:
         return b""
     stored = record(cfg["loadFrom"])
+    if "xorByte" in cfg:
+        settings(item)
+        change = cfg["xorByte"]
+        medium = bytearray(stored)
+        medium[change["offset"]] ^= change["mask"]
+        return bytes(medium)
     if "flipBit" in cfg:
         settings(item)
         flip = cfg["flipBit"]
@@ -204,7 +223,7 @@ def validate(item, output, path):
     last_write = name in ending.CASES
     protected = cfg.get("protectedMedia")
     fault = cfg.get("badFrame")
-    checksum = cfg.get("badChecksum") or "flipBit" in cfg
+    checksum = cfg.get("badChecksum") or "flipBit" in cfg or "xorByte" in cfg
     error = cfg.get("lossAt") or cfg.get("disconnectAfter")
     if report["truncated"] or report["media"][:2] != [
         len(block),

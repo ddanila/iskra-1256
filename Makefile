@@ -1379,7 +1379,39 @@ trainer-rom-search: terminal $(TRAINER_ROM)/probe
 	$(PYTHON) -m tools.trainer_rom search
 trainer-rom-mutations: circuit-library-tools
 	$(PYTHON) -m tools.trainer_rom mutations
-trainer-rom-verify: terminal trainer-permute-smoke $(TRAINER_ROM)/probe circuit-library-tools
+trainer-rom-verify: terminal trainer-permute-smoke $(TRAINER_ROM)/probe circuit-library-tools trainer-rom-smoke
 	$(PYTHON) -m tools.trainer_rom verify --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_reach
+	$(PYTHON) -m tools.trainer_explore targets --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_closure peripherals
+	$(PYTHON) -m tools.trainer_media_roles --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_closure close
 trainer-rom-report:
 	$(PYTHON) -m tools.trainer_rom report
+
+$(TRAINER_ROM)/explorer: cosim/trainer_explore.c cosim/trainer.h cosim/contact_schedule.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(TRAINER_ROM)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+$(TRAINER_ROM)/certificate: cosim/trainer_certificate.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(TRAINER_ROM)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+TRAINER_ROM_COUNT ?= 4096
+TRAINER_ROM_SEED ?= 1256
+TRAINER_ROM_KIB ?= 4
+.PHONY: trainer-rom-explore trainer-rom-targets trainer-rom-prove trainer-rom-closure trainer-rom-smoke trainer-rom-export
+trainer-rom-smoke: $(TRAINER_ROM)/explorer $(TRAINER_ROM)/certificate
+	$(PYTHON) -m unittest discover -s tests -p test_trainer_closure.py
+trainer-rom-explore: $(TRAINER_ROM)/explorer terminal circuit-library-tools
+	$(PYTHON) -m tools.trainer_explore explore --jobs $(CIRCUIT_JOBS) --ram $(TRAINER_ROM_KIB) --count $(TRAINER_ROM_COUNT) --seed $(TRAINER_ROM_SEED)
+trainer-rom-targets: $(TRAINER_ROM)/explorer terminal circuit-library-tools
+	$(PYTHON) -m tools.trainer_explore targets --jobs $(CIRCUIT_JOBS) --ram $(TRAINER_ROM_KIB)
+trainer-rom-prove: $(TRAINER_ROM)/certificate
+	$(PYTHON) -m tools.trainer_reach
+trainer-rom-closure: trainer-rom-prove terminal circuit-library-tools
+	$(PYTHON) -m tools.trainer_closure peripherals
+	$(PYTHON) -m tools.trainer_media_roles --jobs $(CIRCUIT_JOBS)
+	$(PYTHON) -m tools.trainer_closure close
+trainer-rom-export: $(TRAINER_ROM)/certificate
+	$(PYTHON) -m tools.trainer_closure export

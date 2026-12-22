@@ -32,7 +32,9 @@ static bool printer=true;
 /* Emit only committed accesses, after any keyboard wait has resolved. */
 static unsigned retired;
 static bool rom_trace;
+static unsigned rom_focus=65536;
 static void rom_read(char role, unsigned address) {
+  if(rom_focus!=65536 && address!=rom_focus) return;
   printf("M %u %c %04x %02x\n", retired+1, role, address, rom[address]);
 }
 static iskra_daro settings, *daro;
@@ -374,6 +376,12 @@ int main(int argc,char **argv) {
 #endif
   daro=daro_settings(&settings,printer);
   rom_trace=getenv("ISKRA_ROM_TRACE")!=NULL;
+  if(rom_trace && getenv("ISKRA_ROM_FOCUS")) {
+    char *end;
+    unsigned long addr=strtoul(getenv("ISKRA_ROM_FOCUS"),&end,16);
+    if(*end || addr>=16384) return 2;
+    rom_focus=(unsigned)addr;
+  }
   collect=getenv("ISKRA_SITES")!=NULL;
   const char *focus=getenv("ISKRA_WATCH_ADDRESS");
   if(focus) {
