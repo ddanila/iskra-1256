@@ -55,7 +55,7 @@ def observations(path, reader=False):
     return hits
 
 
-def profile(run, journey=None, *, reader=False):
+def profile(run, journey=None, *, reader=False, rom_events=None):
     image = run["image"]
     trainer = image == "trainer"
     root = Path("build/trainer" if trainer else "build/functional")
@@ -67,6 +67,8 @@ def profile(run, journey=None, *, reader=False):
             ISKRA_RAM_KIB=str(run["ramKiB"]),
             ISKRA_PRINTER=str(path / "paper"),
         )
+        if rom_events is not None:
+            env["ISKRA_ROM_EVENTS"] = str(rom_events)
         if run.get("printerDisconnected"):
             del env["ISKRA_PRINTER"]
         if "daro" in run:

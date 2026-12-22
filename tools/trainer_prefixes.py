@@ -286,7 +286,7 @@ def read_trace(trace, retired, contacts):
     return rows, keys
 
 
-def record(prefix):
+def record(prefix, *, rom_events=None):
     case = prefix.case
     contacts = case.stream()
     with TemporaryDirectory() as folder:
@@ -299,6 +299,8 @@ def record(prefix):
             ISKRA_JOURNEY=str(trace),
             ISKRA_RECORD_STEPS=str(prefix.end),
         )
+        if rom_events is not None:
+            env["ISKRA_ROM_EVENTS"] = str(rom_events)
         proc = subprocess.run(
             [
                 "build/functional/terminal",

@@ -90,6 +90,8 @@ static void fidelity(const snapshot *start, const snapshot *end) {
 static void run(const uint8_t in[20], uint8_t out[36]) {
   restore(in[0] == 2 ? &selector : &entry);
   iskra_functional *m = &live.cpu;
+  static iskra_observation bus;
+  if (trace == 3) m->observe = &bus;
   if (in[0] == 1) {
     memcpy(m->ram, in + 1, 16);
     memcpy(m->ram + 34, in + 17, 2);
@@ -110,6 +112,10 @@ static void run(const uint8_t in[20], uint8_t out[36]) {
     if (trace) fprintf(stderr, "%04x acc=%02x w=%d%d sp=%x\n", pc,m->acc,m->w1,m->w2,m->sp);
     int status = iskra_functional_step(m);
     if (status != ISKRA_F_STEP) { out[31] = 10 + status; break; }
+    if (trace == 3)
+      for (unsigned j = 0; j < bus.count; ++j)
+        if (bus.access[j].kind <= ISKRA_LOOKUP && bus.access[j].present)
+          fprintf(stderr, "rom %u %u\n", bus.access[j].address, bus.access[j].kind);
     steps++;
     visit(pc, m->pc);
     if (pc == 0x6c8) {

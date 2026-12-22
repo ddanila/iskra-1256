@@ -29,6 +29,12 @@ static iskra_adc adc;
 static bool trainer,rally,analog,stopping;
 static bool collect, sites[16384];
 static bool printer=true;
+/* Emit only committed accesses, after any keyboard wait has resolved. */
+static unsigned retired;
+static bool rom_trace;
+static void rom_read(char role, unsigned address) {
+  printf("M %u %c %04x %02x\n", retired+1, role, address, rom[address]);
+}
 static iskra_daro settings, *daro;
 static bool pulse,low,high,paged;
 /* Find instructions that touch one cell without logging every intervening
@@ -36,7 +42,7 @@ static bool pulse,low,high,paged;
 static unsigned focus_address = 65536;
 static bool focused;
 static unsigned entry;
-static unsigned retired,active,until_stop,limit,detail;
+static unsigned active,until_stop,limit,detail;
 static uint64_t digest=14695981039346656037ULL;
 static void mix(uint64_t value) {
   /* Fold high register bits down before combining successive records. */
@@ -164,6 +170,10 @@ static void run(unsigned kib) {
       }
       continue;
     }
+    if (rom_trace && (result==ISKRA_F_STEP || result==ISKRA_F_DISPLAY || result==ISKRA_F_PRINT))
+      for (unsigned j=0; j<obs.count; ++j)
+        if (obs.access[j].kind <= ISKRA_LOOKUP && obs.access[j].present)
+          rom_read("OAL"[obs.access[j].kind], obs.access[j].address);
     for(unsigned i=1;i<obs.count;i++) {
       iskra_access e=obs.access[i];
       if(e.present && (e.kind==ISKRA_RAM_WRITE || e.kind==ISKRA_RAM_READ))
@@ -244,6 +254,7 @@ static void run(unsigned kib) {
   (void)seeds; /* This replay uses only the zero-filled power state. */
   fill(&s->ram,1); fill(&s->expansion,1);
   unsigned pc=entry,last=0,live=0;
+  int operand=-1, lookup=-1;
   bool polled=false;
   uint64_t ticks=0;
   while(retired<limit) {
@@ -251,12 +262,18 @@ static void run(unsigned kib) {
       printf("S %u %04x tick_budget\n",retired,pc);
       return;
     }
+    unsigned bus = rom_trace ? iskra_machine_observe(&m).address : 0;
     iskra_result result=iskra_machine_tick(&m);
     if(result!=ISKRA_PROGRESS) {
       printf("S %u %04x %02x %s\n",retired,pc,rom[pc],reason(result));
       return;
     }
     unsigned ev=s->events;
+    if (rom_trace) {
+      if (ev & ISKRA_EV_CAPTURE) operand=lookup=-1;
+      if (ev & ISKRA_EV_OPERAND) { assert(operand == -1); operand=(int)bus; }
+      if (ev & ISKRA_EV_LOOKUP) { assert(lookup == -1); lookup=(int)bus; }
+    }
     if(ev&ISKRA_EV_CAPTURE) {
       pc=iskra_machine_observe(&m).address;
       check_interrupt(retired,&stopping);
@@ -312,6 +329,11 @@ static void run(unsigned kib) {
     if(ev&ISKRA_EV_STACK) live|=1u<<s->seq.sp;
     if(ev&ISKRA_EV_DOWN) live&=~(1u<<((s->seq.sp+1)&15));
     if(ev&ISKRA_EV_RETIRE) {
+      if (rom_trace) {
+        rom_read('O',pc);
+        if (operand>=0) rom_read('A',operand);
+        if (lookup>=0) rom_read('L',lookup);
+      }
       if(s->regs.rgcm.known!=255) {printf("S %u %04x unknown_acc\n",retired,pc); return;}
 #ifdef W2_RESEARCH
       s->regs.w2=(iskra_level)watch(pc,iskra_machine_observe(&m).address,
@@ -351,6 +373,7 @@ int main(int argc,char **argv) {
   verbose_power=getenv("W2_POWER")!=NULL;
 #endif
   daro=daro_settings(&settings,printer);
+  rom_trace=getenv("ISKRA_ROM_TRACE")!=NULL;
   collect=getenv("ISKRA_SITES")!=NULL;
   const char *focus=getenv("ISKRA_WATCH_ADDRESS");
   if(focus) {

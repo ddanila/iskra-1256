@@ -1363,3 +1363,23 @@ trainer-arithmetic-verify: circuit-library-tools terminal
 $(ARITH_TARGETS): $(PERMUTE)/runner
 	$(PYTHON) -m tools.trainer_arithmetic $@ --jobs $(CIRCUIT_JOBS)
 test: trainer-arithmetic-smoke
+
+# Local trainer evidence. The reviewed reader archive is a separate, expensive prerequisite.
+TRAINER_ROM = build/trainer-rom
+$(TRAINER_ROM)/probe: cosim/trainer_rom.c cosim/trainer.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(TRAINER_ROM)
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+.PHONY: trainer-rom-audit trainer-rom-gaps trainer-rom-search trainer-rom-mutations trainer-rom-verify trainer-rom-report
+trainer-rom-audit: terminal
+	$(PYTHON) -m tools.trainer_rom audit --jobs $(CIRCUIT_JOBS)
+trainer-rom-gaps: trainer-permute-smoke
+	$(PYTHON) -m tools.trainer_rom gaps
+trainer-rom-search: terminal $(TRAINER_ROM)/probe
+	$(PYTHON) -m tools.trainer_rom search
+trainer-rom-mutations: circuit-library-tools
+	$(PYTHON) -m tools.trainer_rom mutations
+trainer-rom-verify: terminal trainer-permute-smoke $(TRAINER_ROM)/probe circuit-library-tools
+	$(PYTHON) -m tools.trainer_rom verify --jobs $(CIRCUIT_JOBS)
+trainer-rom-report:
+	$(PYTHON) -m tools.trainer_rom report

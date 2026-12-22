@@ -200,6 +200,7 @@ addresses come from `make boot-progress` at the revisions named in the
 | 188 | ДРОН-УМ1 | [Figure 2.13](engineering.md#дрон-ум1) | КУ-1 connects to the Искра system | Protocol and software revision | Obtain the interface schematic and an instrument recording |
 | 189 | Does cold 64 KiB hardware give error 20 on `1+2*3=>А01`? | [Photograph and П7 guard](ram64.md) | Cold limit $0000 or an initialized high page | Matching the original power-on state | Compare fresh power with an empty СЧЕТ run and record the ROM revision |
 | 190 | Does 99/64 print 1.54687 on a physical trainer? | [П10 $0793 and $07A1](../firmware/trainer-arithmetic.md) | Guard digit 4 with the extra BCDSUB unit, 5 without | Independent confirmation of control $90 | Record DISPLAY and D-RUN on the same board with ROM markings |
+| 191 | Are the remaining $38 and TABLE RET patterns reachable? | [Trainer ROM investigation](trainer-rom.md) | Data, latent code or alignment fill | Interpreting unseen bytes | Trace a real input to the reader or establish an invariant excluding every access role |
 
 ## One capture that would settle several rows
 

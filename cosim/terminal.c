@@ -196,7 +196,9 @@ int main(int argc, char **argv) {
   if (getenv("ISKRA_PROGRAM_TRACE")) {
     if (!trainer || !(program=fopen(getenv("ISKRA_PROGRAM_TRACE"),"w"))) return 2;
   }
-  if(vectors || semantic || chronology.out || transfer.out || program) m.observe=&obs;
+  const char *rom_events = getenv("ISKRA_ROM_EVENTS");
+  semantic_log bus = {0};
+  if(vectors || semantic || chronology.out || transfer.out || program || rom_events) m.observe=&obs;
   unsigned irq=0,polls=0,blocked=0,requests=0,armed=0,consumed=0,idle5=0,other=0;
   uint64_t last_poll = 0;
   /* A complete prefix of a cold recording can end in a loop. Never
@@ -230,7 +232,7 @@ int main(int argc, char **argv) {
     if (m.instructions - start >= budget) result = ISKRA_F_LIMIT;
     else if (rally && !stopping && !until_stop && interrupt_idle(&m,active))
       result = ISKRA_F_WAIT;
-    else if (tape.physical || digit_probe || trace || stopping || interrupt_at || profile || flow || rally || semantic || chronology.out || transfer.out || program || compute || runtime) {
+    else if (tape.physical || digit_probe || trace || stopping || interrupt_at || profile || flow || rally || semantic || rom_events || chronology.out || transfer.out || program || compute || runtime) {
       if (trace && m.pc < 16384 && valid[m.pc]) {
         sample s = {m.instructions,m.pc,m.acc,m.w1,m.w2,m.page,m.sp};
         if (tail) recent[count++ % HISTORY] = s;
@@ -273,6 +275,18 @@ int main(int argc, char **argv) {
         }
       }
       result = iskra_functional_step(&m);
+      if (rom_events) {
+        /* Use only CPU observations. The audit derives these addresses
+         * separately from the instruction width and accumulator. */
+        for (unsigned j = 0; j < obs.count; ++j) {
+          const iskra_access *a = &obs.access[j];
+          if (a->kind > ISKRA_LOOKUP) continue;
+          unsigned tag = "OAL"[a->kind];
+          if (before == m.instructions) tag += 32;
+          observe_event(&bus, pc, tag, a->address, a->present ? a->value : 0,
+                        (unsigned)before + 1);
+        }
+      }
       if(tape.physical && before!=m.instructions) physical_retire(rom[pc]);
       if(witness) {
         if(m.instructions!=before+1) return 2;
@@ -436,6 +450,7 @@ int main(int argc, char **argv) {
   }
   if (transfer.out && !transfer_save(&transfer,m.tape)) return 2;
   if (chronology.out && (ferror(chronology.out) || fclose(chronology.out))) return 2;
+  if (rom_events && !semantic_save(&bus,rom_events)) return 2;
   if (semantic && !semantic_save(&log,semantic)) return 2;
   if (trace && tail) {
     fprintf(stderr,"registers pc=%04x acc=%02x page=%02x sp=%d w1=%d w2=%d B=",
