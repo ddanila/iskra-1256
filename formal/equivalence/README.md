@@ -18,9 +18,9 @@ Elsewhere initialize the pinned dac-emulation submodule, install the
 [prebuilt Rattle package](https://github.com/ddanila/rattle/releases/tag/toolchain-3237c1496)
 in the sibling checkout with `make rattle-restore` and follow the
 [pilot instructions](../rattle/README.md) for Bazelisk. Install GCC,
-Icarus Verilog, Yosys and Z3 4.13.3. The [workflow](../../.github/workflows/equivalence.yml)
+Icarus Verilog and Yosys. `make sources` provides Z3 4.13.3. The [workflow](../../.github/workflows/equivalence.yml)
 pins CBMC 6.6.0 and the Z3 executable with SHA-256 checks. Put
-the extracted usr/bin on PATH. The solver needs Z3 on PATH as well.
+CBMC's extracted usr/bin on PATH.
 
 Focused targets such as `equivalence-memory`, `equivalence-decimal` and
 `equivalence-negative` are listed in [formal.mk](../../mk/formal.mk).

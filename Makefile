@@ -1,4 +1,9 @@
-PYTHON ?= python3
+# Once make sources has run, recipes and the tools they start use its Python and Z3.
+VENV := $(if $(wildcard .venv/bin/python),$(CURDIR)/.venv/bin)
+ifneq ($(VENV),)
+export PATH := $(VENV):$(PATH)
+endif
+PYTHON ?= $(if $(VENV),$(VENV)/python,python3)
 PY = .venv/bin/python
 SCANS = third_party/schematics
 .PHONY: all sources inventory schematic-index rom-analysis viewer test manual cosim
@@ -6,12 +11,17 @@ all: boot-progress inventory schematic-index probe keyprobe cosim fetch boot-dif
 
 sources:
 	git submodule update --init --depth 1
-	$(MAKE) .venv/ready
+	$(MAKE) .venv/ready .venv/z3-ready
 
 .venv/ready: $(SCANS)/serve.py
 	$(PYTHON) -c 'import sys; assert sys.version_info >= (3,11), "set PYTHON to Python 3.11+"'
 	$(PYTHON) -m venv .venv
 	$(PY) -c 'import tomllib,pathlib,subprocess,sys; meta=pathlib.Path("$<").read_text().split("# /// script\n")[1].split("# ///")[0]; subprocess.check_call([sys.executable,"-m","pip","install",*tomllib.loads(meta.replace("# ",""))["dependencies"]])'
+	touch $@
+
+# The proofs need this exact solver. The wheel includes its command-line program.
+.venv/z3-ready: Makefile .venv/ready
+	$(PY) -m pip install z3-solver==4.13.3.0
 	touch $@
 
 viewer: .venv/ready

@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tools.rtl_formal import Z3
+
 CORE = Path("third_party/dac-emulation")
 HARDWARE = Path("third_party/hardware")
 SOURCES = (
@@ -182,11 +184,22 @@ def problems(python, tools, submodules):
     return found
 
 
+def solver(path):
+    """Describe the proof solver, which no native test needs."""
+    if not path:
+        return f"missing, optional. Proofs need {Z3}, installed by make sources"
+    found = subprocess.check_output([path, "--version"], text=True).strip()
+    if found.startswith(f"Z3 version {Z3} "):
+        return path
+    return f"{path} is {found}. Proofs need {Z3}, installed by make sources"
+
+
 def doctor():
     tools = {name: shutil.which(name) for name in (*REQUIRED, *OPTIONAL)}
     print("python", platform.python_version(), sys.executable)
     for name, path in tools.items():
         print(name, path or ("missing" if name in REQUIRED else "missing, optional"))
+    print("z3", solver(shutil.which("z3")))
     # The first column carries the state, so keep the leading space.
     modules = subprocess.check_output(["git", "submodule", "status"], text=True)
     print(modules, end="")

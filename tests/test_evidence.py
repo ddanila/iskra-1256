@@ -39,6 +39,14 @@ class Provenance(unittest.TestCase):
         for text, part in zip(found, ["3.9", "node", "a differs", "b is not"]):
             self.assertIn(part, text)
 
+    def test_solver_version(self):
+        self.assertIn("make sources", evidence.solver(None))
+        with patch.object(evidence.subprocess, "check_output") as run:
+            run.return_value = f"Z3 version {evidence.Z3} - 64 bit\n"
+            self.assertEqual(evidence.solver("/bin/z3"), "/bin/z3")
+            run.return_value = "Z3 version 5.5.0 - 64 bit\n"
+            self.assertIn("make sources", evidence.solver("/bin/z3"))
+
     def test_export_rejects_uncommitted_pin(self):
         with (
             patch.object(evidence, "git", side_effect=["old", "new"]),

@@ -11,7 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 HW = ROOT / "third_party/hardware"
 SOFTWARE = HW / "p-rom-dumper-firmware/software"
 sys.path.insert(0, str(SOFTWARE))
+# Leave no bytecode in the pinned submodule.
+bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
 import verifier
+sys.dont_write_bytecode = bytecode
 
 # (reader base, length, selected read, comparison read (both П7 reads have A6 faults))
 PARTS = (

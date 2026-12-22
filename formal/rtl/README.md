@@ -8,8 +8,8 @@ properties under the assumptions below.
 Run `make rtl-formal` and open `build/rtl-formal/report.md` for the
 property names and methods. A new suite replaces that report, so run one
 target at a time. The suite needs Python 3.11+, Yosys with ABC and
-yosys-smtbmc, Z3 4.13.3 and Icarus (`source ../.iskra-tools/env.sh` on the
-workstation). It needs no firmware, C core checkout, Rattle executable or
+yosys-smtbmc, Z3 4.13.3 and Icarus. `make sources` installs that Z3,
+since package managers often carry another version. It needs no firmware, C core checkout, Rattle executable or
 compiler. Narrower targets are in [media.mk](../../mk/media.mk).
 
 After a full or CI run, `make quorum-report` and

@@ -12,6 +12,7 @@ from pathlib import Path
 
 OUT = Path("build/rtl-formal")
 SPEC = Path("formal/rtl")
+Z3 = "4.13.3"
 
 
 def replace(text, old, new):
@@ -358,8 +359,8 @@ def versions():
             [tool, flag], stderr=subprocess.STDOUT, text=True
         ).splitlines()[0]
     path = shutil.which("yosys-smtbmc")
-    if not path or not result["z3"].startswith("Z3 version 4.13.3 "):
-        raise ValueError("use yosys-smtbmc and Z3 4.13.3")
+    if not path or not result["z3"].startswith(f"Z3 version {Z3} "):
+        raise ValueError(f"use yosys-smtbmc and Z3 {Z3}. Run make sources for Z3")
     result["yosys-smtbmc"] = digest(Path(path))
     return result
 

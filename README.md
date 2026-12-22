@@ -65,7 +65,8 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 
 You need Git, Make, Python 3.11+ with venv, a C11 compiler, Icarus Verilog
 and Node. On a Mac with an older system Python, pass
-`PYTHON=/opt/homebrew/bin/python3` to `make sources`.
+`PYTHON=/opt/homebrew/bin/python3` to the first `make sources`. Later targets use
+the Python and the pinned Z3 that it installs in `.venv`.
 
 ```sh
 make sources    # submodules and a local virtual environment

@@ -100,6 +100,9 @@ $(TRAINER_SYMBOLIC)/probe: cosim/trainer_symbolic.c cosim/trainer.h cosim/contac
 	mkdir -p $(TRAINER_SYMBOLIC)
 	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 
+# These build the engines that the trainer unit tests otherwise skip.
+test: trainer-rom-smoke trainer-symbolic-smoke
+
 TRAINER_SYMBOLIC_COMMANDS = smoke baseline trace solve search verify pilot report
 .PHONY: $(addprefix trainer-symbolic-,$(TRAINER_SYMBOLIC_COMMANDS))
 trainer-symbolic-verify trainer-symbolic-search trainer-symbolic-pilot: circuit-library-tools
