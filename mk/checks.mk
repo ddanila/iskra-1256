@@ -19,3 +19,8 @@ build/startup-cases.vvp build/guarded-cases.vvp $(TRAINER_RTL)/console.vvp \
 $(TRAINER_RTL)/media.vvp $(TRAINER_RTL)/peripherals.vvp $(P12)/check.vvp \
 $(TRAINER_RTL)/obj/Vstartup_integrated $(TRAINER_RTL)/obj8/Vstartup_integrated \
 $(TRAINER_RTL)/obj-timed/Vstartup_integrated $(BATCH_RTL) $(PROFILE_RTL) $(NEXT_RTL): mk/rtl.mk mk/reader.mk mk/native.mk mk/media.mk
+
+.PHONY: research-status research-check
+research-status research-check:
+	$(PYTHON) -m tools.research_status $(if $(filter research-check,$@),--check)
+test-fast: research-check

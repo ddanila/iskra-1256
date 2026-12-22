@@ -1,80 +1,57 @@
-# Iskra-1256 museum release
+# Iskra-1256 research roadmap
 
-The [functional core](docs/functional.md) boots to keyboard input and
-reproduces the published calculations in Figures 5, 31 and 32. Use
-these runs as comparison cases for the circuit model. Check the
-provisional returns, track new П7 reads and test reset retention
-before treating this as the original machine.
+## What works
 
-The [software survey](docs/compatibility.md) now exercises all 17 Д14
-worked examples, five passing factory sessions including КЛАВ and 34 manual
-sessions. Compare П01 recursion, negative steps and omitted input counts
-with hardware. Calibrate Д15 timing and check physical display behavior.
-Use `make p7-coverage` to prioritize new evidence for the 72 guarded gaps.
+The [functional machine](docs/functional.md) boots to keyboard input and
+runs the published calculations. Try `make demo`. The [edge model](docs/circuit-boot.md)
+independently executes both firmware images with modeled peripherals.
+Use `make cpu-diff` for the startup comparison and `make trainer-diff`
+for programs. The [early strict stops](docs/progress.md) describe the
+revisions and electrical assumptions in that snapshot.
 
-Target a documented reference machine using the public drawings, ROM reads
-and [museum specimen](https://retro-computer.ru/Lists/ItemList/DispForm.aspx?ID=359).
-Record the physical revision of each source separately.
+## Experimental reconstruction
 
-The [boot progress snapshot](docs/progress.md) records the current
-evidence and the next circuit checks for steps 2 and 3.
+The [П7 acquisitions](docs/p7.md) have an A6 fault. Power at 216A and
+post-power Reset at 23E3 both enter missing regions under the low-half
+placement. Keep replacements explicit and stop on unknown reads. Compare
+alternative bytes with `make p7-audit-report` and distinguish changes to
+the display from internal state changes. Execution agreement alone cannot
+authenticate the original contents.
 
-The [autonomous power trace](docs/startup.md) now clears and sizes RAM
-in an experimental configuration. Check the mirrored П7 selection
-before trusting control flow into the terminal code.
+## Experiments we can run now
 
-The [open questions](docs/open-questions.md) list each unknown with its
-drawing, candidates and the measurement that would settle it.
+Run `make research-status` and open `build/research/status.md`. The
+[question register](docs/open-questions.md) retains the drawing, candidates
+and discriminating observation. Work through the local and formal groups first.
 
-1. Reproduce the inventory, OCR search and ROM comparisons with make all.
-2. Extend the [initial fetch](docs/fetch.md) beyond the first period.
-   Resolve the high ROM selection and compare reset and cold-start paths.
-   Map П4/П5 controls to П6 strobes, page register, return stack and mux
-   selectors. Trace unknown transitions to the drawing before assigning
-   instruction lengths or mnemonics. Stop on unresolved controls.
-3. Reconstruct П3 arithmetic, П1/П2 memory and П11 I/O. Compare the C core
-   against independent HDL at each settled transition. Diagnose the first
-   divergence. Validate boot with 4 KiB RAM and the factory tests in
-   Документация/Комплект контрольных тест-программ.djvu.
-4. Connect the 007-30 and БОСГИ-1024. Check for the upper-left colon
-   and cursor using the [documented startup procedures](docs/museum.md).
-   Test ЛИСТ for 2912 free bytes, figure 5 for 302.91608 and keyboard
-   RESET for retention. Verify glyph sources. Keep unavailable devices idle.
-5. Register a DAC session only once execution is meaningful. Add bounded
-   steps, observation, native/WASM parity, power/reset and focus-loss tests.
-   Keep the model master in 3d-models and pin a tested worker build in DAC.
-6. Release when a visitor can cold boot, type and complete a guided calculation
-   on the CRT using original firmware. Use local media loading unless distribution
-   rights are established. Defer cassette, printer, plotter and expanded memory.
+1. Reproduce the [BOOLEAN displacement](firmware/trainer-arrays.md#boolean-displacement)
+   and the countdown and power cases in the [hardware checklist](docs/hardware-tests-ru.md).
+   Minimize examples to a visible difference. Trace the first differing store.
+2. Vary П7 format widths and tape replies at 34CB and 1F7C. Preserve the
+   contacts, device settings, first affected read and execution budget.
+3. Investigate the [trainer ROM](docs/trainer-rom.md) with
+   `make trainer-rom-prove` and `make trainer-rom-routes`. Keep stock,
+   damaged-media and edited-media witnesses separate. A failed search
+   leaves the question open.
+4. Compare [historical applications](docs/literature.md) with recorded
+   results. Check the first divergence before changing arithmetic or
+   tolerances. Retain the original listing alongside any adaptation.
 
-## Approaches under consideration
+## Increasing confidence
 
-The [first implementation](docs/boot-trials.md) covers a board slice,
-a capture request and importer, experimental profiles, firmware analysis
-and a RAM seed sweep. A shared group K decode error was corrected in
-both cores. Unverified data effects remain opt-in. The remaining work
-includes the physical capture, power loop and terminal path.
+Repeat a result from a cold start, preserve the shortest known input,
+and replay it on the independent circuit model before revising assembly.
+For a proof record its assumptions, access roles and bounds. For a guard
+record the last matching instruction. Use the [build checks](docs/reproducibility.md)
+and [publication workflow](docs/firmware-audit.md#publish-to-dac) to keep
+source links, contacts and coverage tied to the same committed revision.
 
-- **Board netlist as the primary artifact (steps 2 and 3).** Record chips,
-  pins and nets per board and drawing variant, as KiCad schematics or a
-  table. Generate the simulation inputs from it with a small К155 library.
-  Lint every undriven input and diff variants (1) and (2). This separates
-  a pin without a drawn source from a pin not yet transcribed.
-- **Measurement request (step 2).** Share the prepared request with the owners
-  of the physical boards. Prefer one logic analyser capture after power
-  and Reset over many continuity checks.
-- **Open input profile (step 2).** Add a named profile in which a К155
-  input confirmed unconnected reads high. Use it to find later stops while
-  the strict run waits for evidence.
-- **Firmware as an oracle (step 2).** Make the projected profile an explicit
-  instruction-level hypothesis model. Score each hypothesis over the whole
-  ROM: call targets on instruction boundaries, a balanced return stack,
-  coherent use of `F0`–`F7` under each address completion and plausible
-  entry code for each X1:30 level.
-- **Uninitialised RAM policy (step 3).** Choose between unknown cells and
-  several concrete seeds before the firmware's first RAM loop.
-- **Work back from the colon (step 4).** Find the code that writes the
-  colon to the БОСГИ and the П11 signals it needs.
-- **Fast core (step 5).** At about 24 edges per instruction the one-minute
-  window may need a large edge count. Plan an instruction-level core
-  checked in lockstep against the gate-level model.
+## Physical uncertainties and museum criterion
+
+Board selection, released inputs, peripheral timing and physical Reset
+retention still depend on the machine revision. Label the drawing and
+test configuration with any observation. A museum run should reach the
+upper-left colon and cursor, accept keyboard input and complete a guided
+calculation on the CRT. On the 4 KiB П7 profile compare ЛИСТ with 2912
+and Figure 5 with 302.91608. Keep the reconstructed profile visible
+until independent evidence settles it. Local work can continue throughout.
