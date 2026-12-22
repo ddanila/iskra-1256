@@ -171,8 +171,10 @@ TAPE and A fetches the opcode. On a cold block set payload $29 to four
 and $58 to three. Recompute the low byte of the payload sum. TAPE alone
 now reaches ADD [$31] at $15F0 with ACC zero. DISPATCH at $15F2 reads
 $15F4 + 4. With $F0 in place of four, the index wraps to $15E4.
-The last observation stops at the read. It says nothing about recovery
-or the validity of the loaded program.
+Both cold models read that slot at retirement 1,365,994 and reach the
+next keyboard wait at 1,768,405. Allowing 500,000 instructions after
+the read also confirms waits for the recordings at $15E5–$15EA. A wait
+does not establish the validity of the loaded program.
 
 The payload skips A registers in RAM $18–$1F, so offsets $29 and $58
 supply $31 and $60. [Inputs](../firmware/trainer-routes.json) list
@@ -249,8 +251,10 @@ establish why a programmer left a byte there.
 
 The [second analysis](../tools/trainer_context.py) partitions ACC by
 both flags and follows individual nibbles of selected page-zero cells.
-RAM starts arbitrary. An indirect store or address-latch writeback
-discards those facts. At each PC and bank the analysis also collects
+RAM starts arbitrary. For an indirect store the checker reads the A
+register before the write and widens only matching offsets. It retains
+the old value because the page may differ. Address-latch writeback
+still discards all tracked memory facts. At each PC and bank the analysis also collects
 possible states at matching returns. A CALL can resume only through
 its callee’s return set, with the bank restored from the saved PC.
 An unbounded stack covers every successful functional pop. Wrapping
@@ -377,6 +381,52 @@ multiple observed selectors, then more open targets. It traces up to 1,024
 dependencies for a representative per selector and divides the per-reader
 budget among them. Inspect `rank.json` and `dispatch-*.json` in
 `build/trainer-symbolic/`. Only reviewed cold replays can enter the audit.
+
+### Overlapping entries and remaining gaps
+
+Start with `make trainer-rom-verify`. Run the following locally. Only the
+full-image certificate and reviewed recordings affect the published totals.
+
+* `make trainer-entry-proof` writes `build/trainer-rom/entries.json`.
+  Each incoming edge records its source, banks, kind, ACC mask and flag
+  mask. A return names its matching CALL. Reader domains separate the
+  original audit observations from allowed and ruled-out selectors.
+* `make trainer-selector-proof` uses prebuilt Yosys to check the local
+  equations below against fixed ROM sequences. With zero entry ACC,
+  $293D requires RAM[$52] = 1 to select $2942 and $39E3 requires
+  A5.low = 4 to select $39EA. On the [grammar path](../firmware/trainer-skip.md)
+  from $2394, head $87 selects $237F. It cannot reach $23F5 to produce
+  column four at $2401. Other entries still leave $2407 open.
+* `make trainer-selector-search` tries stock 4 KiB keyboard sessions
+  with shifted listings, DEBUG, FORTRAN and ALGOL expressions, and
+  contact substitutions near observed selectors. Inspect `holes.json`
+  in `build/trainer-symbolic/` for the tested values and stop conditions.
+* `make trainer-completion-search` continues the bounded keyboard inputs,
+  varies modes and layout, and gives each remaining cassette input up
+  to two million extra instructions. Inspect `extensions.json` and
+  `completion.json` in the same directory. Recheck any candidate with
+  the full cold replay before updating the fixtures.
+* `make trainer-padding-audit` writes `build/trainer-rom/padding.json`.
+  For $38 and TABLE RET patterns outside the original recordings, check
+  the adjacent bytes, incoming edges, operand owners, possible lookups
+  and matching P7 windows. Repetition alone cannot justify exclusion.
+* `make trainer-closure-report` combines these checks in
+  `build/trainer-rom/entries.md`. It includes local searches when their
+  input digests match. A guard, cycle or timeout leaves the question open.
+
+The key distinction is visible at $2241. A shared RET can receive
+different ACC values from unrelated paths. On the edge from PAGE at
+$2240 it returns zero. Preserving that edge through the call to $223B
+restricts both $2642 and the path through $215B. At $3DC5 both the
+return from $3DC3 and the store at $3DC4 supply zero. The apparent
+overlapping CALL at $3C3E loses its entry.
+
+Byte $2224 is an observed operand of the CALL at $2223. As an opcode
+it is DISPATCH with page $F9. The remaining entry from $0F7F supplies
+zero, so the reader can touch $2226 before the out-of-image stop.
+The full check excludes $2235, $2242–$2243, $22B2, $22C7–$22CB,
+$26AF and $26FF in every read role. It still permits opcode entries
+at $223A and $225F.
 
 ## DAC supplement
 

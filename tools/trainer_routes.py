@@ -63,7 +63,7 @@ def compare(h):
             timeout=180,
         )
 
-    limit = step + 150000
+    limit = step + 500000
     ref = run("reference", limit)
     waits = [int(l.split()[1]) for l in ref.splitlines() if l.startswith(b"W ")]
     complete = (

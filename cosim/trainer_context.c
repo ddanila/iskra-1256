@@ -8,8 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SIZE=16384, N=12 };
-static const unsigned cells[N]={27,29,0x31,0x34,0x47,0x4d,0x52,0x60,0x5e,0x70,0x80,0x82};
+enum { SIZE=16384, N=34 };
+static const unsigned cells[N]={24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,0x31,0x34,0x47,0x4d,0x52,0x60,0x5e,0x70,0x80,0x82};
 typedef struct { uint8_t acc[4][32], mem[N][4]; } state;
 static state entry[2][SIZE], exits[2][SIZE];
 static uint8_t image[SIZE], allowed[SIZE], seen[SIZE];
@@ -44,8 +44,17 @@ static void field(uint8_t *p,unsigned v) {
 static void memory(const state *s,const state *dest,unsigned op,unsigned acc) {
   uint8_t bytes[N][4];
   memcpy(bytes,s->mem,sizeof bytes);
-  if((op&0xf8)==0x58 || (op>=0xd8 && (op&8))) {
-    memset(bytes,255,sizeof bytes); /* writeback or indirect write */
+  if((op&0xf8)==0x58) {
+    memset(bytes,255,sizeof bytes);
+  } else if(op>=0xd8 && (op&8)) {
+    const uint8_t *p=s->mem[op&7];
+    for(unsigned j=0;j<N;j++) {
+      unsigned v=cells[j], lo=v&15, hi=v>>4;
+      if(!(p[lo/8]&(1u<<(lo&7))) || !(p[2+hi/8]&(1u<<(hi&7)))) continue;
+      if((op>>4)!=14) bytes[j][(acc&15)/8]|=1u<<(acc&7);
+      unsigned upper=(op>>4)==14 ? acc&15 : acc>>4;
+      if((op>>4)!=13) bytes[j][2+upper/8]|=1u<<(upper&7);
+    }
   } else if(op==I_STORE_RAM || op>=0xc0) {
     unsigned addr=op==I_STORE_RAM ? image[iskra_next(pc,1)] :
                   op<0xd0 ? 32+(op&15) : 24+(op&7);
@@ -68,11 +77,6 @@ static void load(const state *s,const state *dest,unsigned op,unsigned a) {
   }
   if(group==5 || group==9) hi=1;
   if(group==6 || group==10) {lo=hi; hi=1;}
-  if(lo==65535 && hi==65535) {
-    for(unsigned i=0;i<32;i++) for(unsigned f=0;f<4;f++)
-      check(dest->acc[f][i]==255,"unconstrained load");
-    return;
-  }
   int sub=op>=0x40 && op<0x80;
   for(unsigned h=0;h<16;h++) if(hi>>h&1)
     for(unsigned l=0;l<16;l++) if(lo>>l&1) {
@@ -80,6 +84,18 @@ static void load(const state *s,const state *dest,unsigned op,unsigned a) {
       unsigned f=sub ? ((a&15)>=l)+2*(a>=v) : ((a&15)+l>15)+2*(a+v>255);
       check(has(dest,f,(sub?a-v:a+v)&255),"load result");
     }
+}
+
+static void successor(const state *s,const state *dest,unsigned op,unsigned f,unsigned a) {
+  memory(s,dest,op,a);
+  if(op==I_IO || op==I_EXCHANGE) {
+    for(unsigned j=0;j<4;j++) if(op==I_IO || j==f)
+      for(unsigned i=0;i<32;i++) check(dest->acc[j][i]==255,"reply");
+  } else if(op==I_POLL) check(has(dest,1,0) && has(dest,3,0),"poll");
+  else if(op==I_BCDADD || op==I_BCDSUB) {
+    for(unsigned j=0;j<4;j++) check(has(dest,j,0),"decimal flags");
+  } else if(op==I_ADD_RAM || (op>=0x40 && op<0xc0 && !iskra_k(op))) load(s,dest,op,a);
+  else check(has(dest,m.w1+2*m.w2,m.acc),"registers");
 }
 
 static void verify(const state *s,unsigned f,unsigned a) {
@@ -107,23 +123,17 @@ static void verify(const state *s,unsigned f,unsigned a) {
   if(op<I_XOR) {
     check(m.written==2 && m.sp==1,"stack push");
     contains(dest,s,sizeof *s);
+    if(iskra_semantic(image[m.pc])==I_RET) summary=s;
     if(active(summary)) {
       unsigned resume=m.stack[1], rb=resume>>13;
       contains(&entry[rb][resume],summary,sizeof *s);
-      contains(ret,&exits[rb][resume],sizeof *s);
+      contains(ret,iskra_semantic(image[resume])==I_RET ? summary : &exits[rb][resume],sizeof *s);
     }
     return;
   }
-  contains(ret,summary,sizeof *s);
-  memory(s,dest,op,a);
-  if(op==I_IO || op==I_EXCHANGE) {
-    for(unsigned j=0;j<4;j++) if(op==I_IO || j==f)
-      for(unsigned i=0;i<32;i++) check(dest->acc[j][i]==255,"reply");
-  } else if(op==I_POLL) check(has(dest,1,0) && has(dest,3,0),"poll");
-  else if(op==I_BCDADD || op==I_BCDSUB) {
-    for(unsigned j=0;j<4;j++) check(has(dest,j,0),"decimal flags");
-  } else if(op==I_ADD_RAM || (op>=0x40 && op<0xc0 && !iskra_k(op))) load(s,dest,op,a);
-  else check(has(dest,m.w1+2*m.w2,m.acc),"registers");
+  successor(s,dest,op,f,a);
+  if(iskra_semantic(image[m.pc])==I_RET) successor(s,ret,op,f,a);
+  else contains(ret,summary,sizeof *s);
 }
 
 int main(void) {

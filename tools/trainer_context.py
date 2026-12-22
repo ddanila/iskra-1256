@@ -13,7 +13,7 @@ from pathlib import Path
 from .trainer_reach import ALL, alu, bits, dependencies
 from .trainer_rom import OUT, SIZE, digest, load, next_byte, require, rom, save
 
-CELLS = (27, 29, 0x31, 0x34, 0x47, 0x4D, 0x52, 0x60, 0x5E, 0x70, 0x80, 0x82)
+CELLS = (*range(24, 48), 0x31, 0x34, 0x47, 0x4D, 0x52, 0x60, 0x5E, 0x70, 0x80, 0x82)
 TOP = (1 << (32 * len(CELLS))) - 1
 ZERO = (0, 0, 0, 0, 0)
 START = (1, 0, 0, 0, TOP)
@@ -24,6 +24,7 @@ def merge(x, y):
     return (x[0] | y[0], x[1] | y[1], x[2] | y[2], x[3] | y[3], x[4] | y[4])
 
 
+@lru_cache(maxsize=16384)
 def write(mem, addr, field, acc):
     if addr is None:
         return TOP
@@ -50,10 +51,26 @@ def read(mem, addr, field):
     return sum((v & 65535) << (16 * n) for n in bits(v >> 16))
 
 
+@lru_cache(maxsize=8192)
+def indirect_store(mem, pointer, field, acc):
+    # Unknown page. Retain the old value as well as a possible page-zero
+    # write, using the pre-write pointer even if it aliases the target.
+    offsets = read(mem, pointer, 0)
+    result = mem
+    for cell in CELLS:
+        if offsets >> cell & 1:
+            result |= write(0, cell, field, acc)
+    return result
+
+
 @lru_cache(maxsize=16384)
 def arithmetic(acc, values, minus):
-    if values == ALL or values.bit_count() * acc.bit_count() > 4096:
-        return (ALL,) * 4
+    if acc.bit_count() > 1 and acc.bit_count() * values.bit_count() > 4096:
+        union = [0] * 4
+        for v in bits(acc):
+            for f, m in enumerate(arithmetic(1 << v, values, minus)):
+                union[f] |= m
+        return tuple(union)
     out = [0] * 4
     for v in bits(acc):
         for n in bits(values):
@@ -143,7 +160,11 @@ def transfer(image, pc, bank, state, roles):
             addr = None if op & 8 else 24 + (op & 7)
         field = 1 if group in (5, 9, 13) else 2 if group in (6, 10, 14) else 0
         if op == 0x25 or op >= 192:
-            mem = write(mem, addr, field, acc)
+            mem = (
+                indirect_store(mem, 24 + (op & 7), field, acc)
+                if addr is None
+                else write(mem, addr, field, acc)
+            )
             a = empty
         else:
             a = arithmetic(acc, read(mem, addr, field), 64 <= op < 128)
@@ -186,13 +207,18 @@ def solve(image):
             join(dest, value)
             uses[dest].add(key)
             if image[pc] < 32:
-                returned = exits.get(dest)
+                # A shared RET returns the state on this edge. Merging
+                # unrelated incoming states here invents return values.
+                returned = value if image[dest[0]] in (0x33, 0x3B) else exits.get(dest)
                 if not returned:
                     continue
                 dest = (next_byte(pc, 2), pc & 8192)
+                value = returned
                 join(dest, returned)
                 uses[dest].add(key)
-            out = merge(out, exits.get(dest, ZERO))
+            out = merge(
+                out, value if image[dest[0]] in (0x33, 0x3B) else exits.get(dest, ZERO)
+            )
         if old != out:
             exits[key] = out
             for src in uses[key]:

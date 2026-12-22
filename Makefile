@@ -1465,3 +1465,18 @@ trainer-guard-verify: decimal-physical-verify
 	$(PYTHON) -m tools.trainer_guard
 trainer-refine:
 	$(PYTHON) -m tools.trainer_refine
+
+.PHONY: trainer-entry-proof trainer-selector-proof trainer-selector-search trainer-completion-search trainer-padding-audit trainer-closure-report
+trainer-entry-proof: trainer-rom-prove
+	$(PYTHON) -m tools.trainer_entry entries
+trainer-selector-proof: trainer-entry-proof
+	$(PYTHON) -m tools.trainer_entry selectors
+trainer-selector-search trainer-completion-search: $(TRAINER_SYMBOLIC)/probe $(TRAINER_ROM)/explorer terminal circuit-library-tools
+trainer-selector-search:
+	$(PYTHON) -m tools.trainer_holes --jobs $(CIRCUIT_JOBS)
+trainer-completion-search:
+	$(PYTHON) -m tools.trainer_holes --completion --jobs $(CIRCUIT_JOBS)
+trainer-padding-audit: trainer-entry-proof
+	$(PYTHON) -m tools.trainer_entry padding
+trainer-closure-report: trainer-selector-proof trainer-padding-audit
+	$(PYTHON) -m tools.trainer_entry report
