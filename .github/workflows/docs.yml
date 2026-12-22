@@ -1,0 +1,36 @@
+name: Documentation
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '**.md'
+      - '.github/workflows/docs.yml'
+      - 'tools/docs_check.py'
+      - 'tests/test_docs_check.py'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iskra-docs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - run: make docs-check research-check
+      # The assembly guide, checklist and ISA front pages are test inputs.
+      - run: make functional trainer asm-test
+      - run: |
+          for test in docs_check research_status behavior isa_manual; do
+            python3 -m unittest discover -s tests -p "test_$test.py"
+          done

@@ -1,4 +1,6 @@
-.PHONY: doctor evidence-check publication-check test-fast test-incremental
+.PHONY: docs-check doctor evidence-check publication-check test-fast test-incremental
+docs-check:
+	$(PYTHON) -m tools.docs_check
 doctor:
 	$(PYTHON) -m tools.evidence doctor
 evidence-check:
@@ -9,7 +11,8 @@ publication-check:
 test-incremental: build/k-trace build/startup-edges build/keyboard-edges $(TRAINER_RTL)/vectors
 	$(PYTHON) -m tools.check_incremental
 
-test-fast: cosim alu ram asm-test reader-test test-incremental
+test-fast: docs-check cosim alu ram asm-test reader-test test-incremental
+	$(PYTHON) -m unittest discover -s tests -p test_docs_check.py
 	$(PYTHON) -m unittest discover -s tests -p test_research_build.py
 	$(PYTHON) -m unittest discover -s tests -p test_evidence.py
 

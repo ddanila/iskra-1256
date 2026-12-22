@@ -14,6 +14,7 @@ on:
       - 'cosim/flag_timing.sv'
       - 'cosim/decimal*.sv'
       - 'cosim/expansion_check.sv'
+      - '!**.md'
   pull_request:
     paths: *inputs
   workflow_dispatch:

@@ -18,6 +18,7 @@ on:
       - 'tests/test_quorum.py'
       - 'third_party/dac-emulation'
       - 'rtl/**'
+      - '!**.md'
   pull_request:
     paths: *inputs
   workflow_dispatch:

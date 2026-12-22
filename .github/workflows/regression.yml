@@ -2,7 +2,10 @@ name: Native and HDL regression
 on:
   push:
     branches: [main]
+    # The documentation workflow covers prose.
+    paths-ignore: &prose ['**.md']
   pull_request:
+    paths-ignore: *prose
   workflow_dispatch:
   schedule:
     - cron: '25 1 * * *'

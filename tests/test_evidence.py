@@ -29,6 +29,16 @@ class Provenance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "coverage.json"):
                 evidence.validate(path)
 
+    def test_doctor(self):
+        tools = dict.fromkeys(evidence.REQUIRED, "/bin/tool")
+        clean = " 1234 third_party/a (heads/main)\n"
+        self.assertEqual(evidence.problems((3, 11), tools, clean), [])
+        state = "+1234 third_party/a (heads/main)\n-5678 third_party/b\n"
+        found = evidence.problems((3, 9), {**tools, "node": None}, state)
+        self.assertEqual(len(found), 4)
+        for text, part in zip(found, ["3.9", "node", "a differs", "b is not"]):
+            self.assertIn(part, text)
+
     def test_export_rejects_uncommitted_pin(self):
         with (
             patch.object(evidence, "git", side_effect=["old", "new"]),

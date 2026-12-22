@@ -27,6 +27,8 @@ GENERATED = (
     "trainer/valid.bin",
     "workloads.json",
 )
+REQUIRED = ("git", "make", "cc", "iverilog", "vvp", "node")
+OPTIONAL = ("verilator", "yosys", "kicad-cli", "wasm32-wasi-clang")
 RTL = Path("build/rtl-coverage/coverage.json")
 COMBINED = Path("build/rtl-search/combined/coverage.json")
 
@@ -157,32 +159,53 @@ def reports(build):
             yield path.with_name(path.name.removesuffix(".evidence.json"))
 
 
+def problems(python, tools, submodules):
+    """Explain what will stop the native tests on this checkout."""
+    found = []
+    if python < (3, 11):
+        version = ".".join(map(str, python[:2]))
+        found.append(
+            f"Python {version} is too old. Pass PYTHON=/path/to/python3.11 or newer to make"
+        )
+    found += [f"{name} is missing" for name in REQUIRED if not tools.get(name)]
+    for line in submodules.splitlines():
+        path = line[1:].split()[1]
+        if line[0] == "-":
+            found.append(f"{path} is not initialized. Run make sources")
+        elif line[0] == "+":
+            found.append(
+                f"{path} differs from the pinned commit. Run git submodule update {path}"
+                " unless you are testing another revision, then rebuild the native tools"
+            )
+        elif line[0] == "U":
+            found.append(f"{path} has merge conflicts")
+    return found
+
+
+def doctor():
+    tools = {name: shutil.which(name) for name in (*REQUIRED, *OPTIONAL)}
+    print("python", platform.python_version(), sys.executable)
+    for name, path in tools.items():
+        print(name, path or ("missing" if name in REQUIRED else "missing, optional"))
+    # The first column carries the state, so keep the leading space.
+    modules = subprocess.check_output(["git", "submodule", "status"], text=True)
+    print(modules, end="")
+    for path in GENERATED:
+        exists = (Path("build") / path).exists()
+        print(path, "available" if exists else "not generated")
+    print("Verilator accelerates replay. WASI is required only for browser export.")
+    found = problems(sys.version_info, tools, modules)
+    for text in found:
+        print("PROBLEM", text)
+    if not found:
+        print("No problems found.")
+
+
 def main(action):
     if action == "publish":
         publication()
     elif action == "doctor":
-        for name in (
-            "git",
-            "make",
-            "python3",
-            "cc",
-            "iverilog",
-            "vvp",
-            "node",
-            "verilator",
-            "yosys",
-            "kicad-cli",
-            "wasm32-wasi-clang",
-        ):
-            print(name, shutil.which(name) or "missing")
-        print(git("submodule", "status"))
-        for path in GENERATED:
-            print(
-                path,
-                "available" if (Path("build") / path).exists() else "not generated",
-            )
-        print("Native tests require Git, Make, Python 3.11+, C11, Icarus and Node.")
-        print("Verilator accelerates replay. WASI is required only for browser export.")
+        doctor()
     elif action == "check":
         paths = set(reports(Path("build")))
         for path in sorted(paths | {p for p in (RTL, COMBINED) if p.exists()}):

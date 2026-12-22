@@ -34,6 +34,7 @@ on:
       - 'rtl/ram.sv'
       - 'tools/isa_profile.py'
       - 'tools/logic_manual.py'
+      - '!**.md'
   pull_request:
     paths: *inputs
   workflow_dispatch:
