@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "sample.h"
+#include "journey_row.h"
 #include "semantic.h"
 #include "journey.h"
 #include "transfer.h"

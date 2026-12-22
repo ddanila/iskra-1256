@@ -16,3 +16,9 @@ research-export: override RESTORED = 1
 research-export: publication-check research-status defects-report configuration-report p7-confidence-report browser
 	$(PYTHON) -m tools.export_research
 	node tools/check-research.mjs
+
+# Separate from the audit module so its ABI and published digest stay fixed.
+.PHONY: browser-trace
+browser-trace: browser terminal trainer
+	$(WASI_CC) -std=c11 -O2 -Wall -Wextra -Werror -mexec-model=reactor -Wl,--strip-all -Ibuild/browser -I$(CORE) cosim/browser_trace.c $(CORE)/functional.c $(CORE)/keyboard.c -o build/browser/trace.wasm
+	node tools/check-browser-trace.mjs

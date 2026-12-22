@@ -56,10 +56,6 @@ static void observe_event(semantic_log *s, unsigned pc, unsigned tag, unsigned a
   if (value>e->max) e->max=value;
 }
 
-static unsigned semantic_state(const iskra_functional *m) {
-  return m->acc | (m->w1<<8) | (m->w2<<9) | ((m->bank>>13)<<10) | (m->page<<11);
-}
-
 static void semantic_step(semantic_log *s, const iskra_functional *m, unsigned pc,
                           unsigned state, unsigned sp) {
   unsigned op=iskra_semantic(m->image[pc]);

@@ -714,3 +714,26 @@ The [reader guide](../firmware/reading-paths.md) describes the separate
 instruction replay. Publish the two enriched semantic JSON files with
 their matching audit maps. Keep the path and RAM files whose hashes those
 reports reference. A byte map by itself carries no machine state.
+
+## Regenerating keyboard traces in DAC
+
+Run `make browser-trace WASI_CC=/path/to/wasi-sdk/bin/clang` from the
+committed Iskra revision. This produces `build/browser/trace.wasm`.
+Copy it to DAC's `public/iskra-1256/` when refreshing the recorder.
+The historical exhibit and the firmware audit retain their own modules.
+The [adapter](../cosim/browser_trace.c) starts a fresh functional CPU,
+collects observations and stops at keyboard waits. It shares the
+[instruction row](../cosim/journey_row.h) with the native terminal.
+The first word gives the number of fields that follow. These include the
+before and after states, lookup or device details, and RAM accesses with
+the old byte, new byte and mask. The shadow RAM also tracks successive
+writes during one decimal instruction.
+
+The [comparison](../tools/check-browser-trace.mjs) drives both ROM sets
+through the terminal and the WebAssembly recorder and compares each row
+and contact boundary. DAC's Pages build additionally replays candidate
+keyboard inputs against the original exported paths. Only an exact match
+can replace the rows with a recipe. The browser checks the module and
+the digest of the regenerated words before opening the trace. A browser
+replay reproduces a recorded functional run. Circuit agreement still
+comes from the independent audit.
