@@ -16,6 +16,7 @@ def predict(nodes, changes):
     stores = {}
     flags = {}
     inputs = {}
+    last = max(nodes)
     for n, r in sorted(nodes.items()):
         pc, op = r["pc"], r["op"]
         if op in (0x33, 0x37, 0x38, 0x39, 0x3D, 0x3E):
@@ -37,6 +38,8 @@ def predict(nodes, changes):
             outputs[n] = image[pc & 0xFF00 | a]
             continue
         if op == 0x30:
+            if n == last:
+                return (pc & 0xFF00) | ((pc + 2 + a) & 255)
             if a != r["before"]:
                 return None
             continue

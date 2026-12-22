@@ -323,6 +323,61 @@ $004B. The circuit stops 23 instructions earlier at $07A1. See
 [question 195](open-questions.md). The trial remains local. Only reviewed
 keyboard recordings accepted by `make trainer-rom-closure` enter the map.
 
+### Completed diagnostic recordings
+
+Run `make trainer-refine` to reproduce the search from recording 0040.
+Keep the first 58 contacts, replace 57 and 58 with $D9 and $10 and stop
+typing. The search tries replacements at 57 that reach the target and
+return to a functional wait, then varies 58. A native digit probe screens
+candidates before the independent circuit replay.
+
+Removing unnecessary contacts produces recording 004b. Trace the high
+nibble consumed at $004E back through the write at $223F to contact 33.
+Substituting $20 or $2C there produces 004c and 004d. The selectors are
+four, five and six. Each recording reaches a keyboard wait on both cold
+models. In DAC select **Stock keyboard** and replay the corresponding byte.
+
+The same command continues the original bounded inputs for up to another
+500,000 instructions. Inspect `build/trainer-symbolic/extensions.json`.
+A functional wait alone is insufficient. For example, continuing 07dd
+encounters a circuit guard at $0738 immediately after the matched lookup.
+
+### What the decimal guard leaves open
+
+Run `make trainer-guard-verify` with the existing Rattle executable. This
+checks the [П3 correction paths and П4 rail 109](../cosim/decimal_physical.sv)
+and compares the exhaustive byte sweep with Rattle for both source banks.
+Rattle reports unresolved for canonical invalid digits. Neither correction
+path establishes the hardware's sampling order.
+
+In the original $0A experiment the control is $6D. After $07A1 C leaves
+$89 in RAM[$02]. Both RTL hypotheses leave $E9 with the same flags as C.
+The experimental replays apply the corresponding RTL table to every
+canonical decimal operation from power-on, including the addition at $07A5.
+Both still read $004B. These counterfactuals stay in `guard.json`. The
+strict circuit still stops at $07A1. The completed recordings above use
+different contacts and do not resolve that hardware question.
+
+### Dispatch entry proofs
+
+After `make trainer-rom-verify`, run `make trainer-dispatch-proof`. For
+each candidate incoming conditional branch or DISPATCH the native checker
+enumerates both banks, all flag pairs and all values of ACC. It checks
+that taking the edge clears ACC and that the next dispatch actually reads
+the slot at PC + 2, wrapping within the page. Other incoming edges and
+possible CALL continuations stay explicit in `edges.json`.
+
+For example both exits of $08A6 clear ACC. The entry from $08A7 to $08A8
+is a separate possibility. The branch proof cannot exclude an entire
+ROM byte. These local results never change the global access certificate.
+
+`make trainer-dispatch-search READERS=3 BUDGET=256` collects selectors for
+all dispatches in one pass over the stock deck. It prioritizes readers with
+multiple observed selectors, then more open targets. It traces up to 1,024
+dependencies for a representative per selector and divides the per-reader
+budget among them. Inspect `rank.json` and `dispatch-*.json` in
+`build/trainer-symbolic/`. Only reviewed cold replays can enter the audit.
+
 ## DAC supplement
 
 Use the [normal publication workflow](firmware-audit.md#publish-to-dac)

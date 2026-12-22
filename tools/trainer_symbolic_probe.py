@@ -96,7 +96,11 @@ def payload(items):
 
 def batch(reader, items, *, census=False):
     raw = subprocess.check_output(
-        [ENGINE, "census" if census else "search", f"{reader:x}"],
+        [
+            ENGINE,
+            "scan" if reader is None else "census" if census else "search",
+            f"{reader or 0:x}",
+        ],
         input=payload(items),
         timeout=300,
     )
@@ -107,7 +111,11 @@ def batch(reader, items, *, census=False):
         while fields[0].startswith("@"):
             route, pc = fields.pop(0)[1:].split(":")
             writers.append((int(route), int(pc, 16) - 1))
+        scans = []
+        while fields[0].startswith("+"):
+            scans.append(fields.pop(0)[1:])
         status, steps, shared, *hits = fields
+        hits.extend(scans)
         slots = {}
         for hit in hits:
             addr, step, contact, caller, entry, writer, value, initial = hit.split(":")
@@ -147,7 +155,7 @@ def baseline(reader, jobs):
             reader,
         ]
     )
-    path = OUT / f"baseline-{reader:04x}.json"
+    path = OUT / ("dispatch.json" if reader is None else f"baseline-{reader:04x}.json")
     if path.exists():
         saved = read(path)
         if saved["stamp"] == stamp:
@@ -182,10 +190,10 @@ def baseline(reader, jobs):
     return data
 
 
-def trace(reader, record, limit=256):
+def trace(reader, record, limit=256, *, contacts=None):
     """Trace data first, then nearby control dependencies. No snapshot replays."""
     slot, name, step, index, caller, *_ = record
-    keys = cases()[name][0][:index]
+    keys = (cases()[name][0] if contacts is None else contacts)[:index]
     image = rom()
     with tempfile.TemporaryFile(dir=OUT) as f:
         subprocess.run(

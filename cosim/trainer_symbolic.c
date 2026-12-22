@@ -31,7 +31,33 @@ typedef struct {
   uint8_t before, after, input, output, mask, value, prior, result;
 } record;
 static unsigned ram[4096][2], stack[16], acc, page, flags, branch, address, bank;
-static unsigned source;
+static unsigned source, scanning;
+static uint8_t observed[SIZE][32];
+/* Counterfactual replay only. Read one of the RTL correction tables, then
+ * apply it to every canonical decimal instruction, including later ones. */
+static unsigned experiment;
+static uint8_t rails[2][2][256][256][2];
+
+static void decimal_trial(iskra_functional *m, unsigned pc, unsigned op, unsigned control,
+                          const uint8_t *before) {
+  unsigned sub=op==I_BCDSUB, carry=control>>7, flags=0;
+  unsigned base=control&8 ? 8 : 16, offset=control&7;
+  for(unsigned i=0;i<8-offset;i++) {
+    const uint8_t *out=rails[sub][carry][before[i]][before[base+offset+i]];
+    m->ram[i]=out[0];
+    flags=out[1];
+    carry=sub^(flags>>1);
+  }
+  m->w1=flags&1;
+  m->w2=sub && base==16 ? m->w1 : flags>>1;
+  if(m->instructions>=experiment) {
+    fprintf(stderr,"%u %04x %02x ",(unsigned)m->instructions,pc,control);
+    for(unsigned i=0;i<24;i++) fprintf(stderr,"%02x",before[i]);
+    fputc(' ',stderr);
+    for(unsigned i=0;i<8;i++) fprintf(stderr,"%02x",m->ram[i]);
+    fprintf(stderr," %d%d\n",m->w1,m->w2);
+  }
+}
 
 static void save_step(record *r, unsigned op, unsigned sp) {
   iskra_functional *m=&live.cpu;
@@ -105,7 +131,11 @@ static const char *advance(void) {
       if(a==4 && m->keys.ready && !m->keys.armed) r.mask=255;
       if(a==15) r.mask=128;
     }
+    uint8_t before[24];
+    bool trial=experiment && (image[pc]==I_BCDADD || image[pc]==I_BCDSUB);
+    if(trial) memcpy(before,m->ram,sizeof before);
     int status=iskra_functional_step(m);
+    if(trial && status==ISKRA_F_STEP) decimal_trial(m,pc,image[pc],a,before);
     if(status==ISKRA_F_WAIT && m->keys.armed) {
       if(trainer_continue(m,&live.poll)) continue;
       return stopping || interrupt_at ? "missed":"wait";
@@ -119,10 +149,17 @@ static const char *advance(void) {
         live.writer[cell==0x25 ? 0 : cell==0x35 ? 1 : 2]=pc+1;
     }
     if(tracing) save_step(&r,op,sp);
-    if(pc==reader && (op==I_TABLE || op==I_DISPATCH)) {
+    /* One representative per (dispatch, selector) per batch. A restored
+     * prefix was already observed on its first run in this process. */
+    if(scanning && op==I_DISPATCH && !(observed[pc][a/8]&(1u<<(a%8)))) {
+      observed[pc][a/8]|=1u<<(a%8);
+      printf(" +%x:%u:%u:%x:%x:0:%x:%x",(pc<<8)|a,(unsigned)m->instructions,
+             live.key,caller,live.last[2],a,live.prior[2]);
+    }
+    if(!scanning && pc==reader && (op==I_TABLE || op==I_DISPATCH)) {
       unsigned slot=op==I_TABLE ? (pc&0x3f00)|a : iskra_next(pc,a+2);
       unsigned route=reader==0x1f5 ? 0 : live.last[0]==0x53 ? 1 : 2;
-      if(census && !writers[route][live.writer[route]]) {
+      if(census && op==I_TABLE && !writers[route][live.writer[route]]) {
         writers[route][live.writer[route]]=1;
         printf(" @%u:%x",route,live.writer[route]);
       }
@@ -134,6 +171,10 @@ static const char *advance(void) {
         hits[n].initial=live.prior[route ? 0 : 1];
         hits[n].value=m->ram[route==0 ? 0x25 : route==1 ? 0x35 : 0x1b];
         hits[n].caller=caller; hits[n].pc=live.last[0]; hits[n].slot=slot;
+        if(op==I_DISPATCH) {
+          hits[n].pc=live.last[2]; hits[n].writer=0;
+          hits[n].value=a; hits[n].initial=live.prior[2];
+        }
       }
     }
     live.prior[0]=live.prior[1]; live.prior[1]=live.prior[2]; live.prior[2]=a;
@@ -160,19 +201,51 @@ static int vectors(void) {
   return ferror(stdout);
 }
 
+/* Neither type of predecessor depends on RAM, pages or devices. Check
+ * both banks and all flags/ACC values, including nonstandard entries. */
+static int clear_edges(void) {
+  iskra_functional *m=&live.cpu;
+  unsigned from,to;
+  while(scanf("%x %x",&from,&to)==2) {
+    if(from>=SIZE || to>=SIZE || iskra_semantic(image[to])!=I_DISPATCH) return 2;
+    unsigned op=iskra_semantic(image[from]), count=0;
+    if(op!=I_DISPATCH && (op<I_BNW1 || op>I_BW2)) return 2;
+    for(unsigned b=0;b<2;b++) for(unsigned f=0;f<4;f++) for(unsigned a=0;a<256;a++) {
+      m->pc=from; m->acc=a; m->w1=f&1; m->w2=f&2; m->bank=b<<13;
+      int status=iskra_functional_step(m);
+      if(status==ISKRA_F_ALIAS_PAGE) continue;
+      if(status!=ISKRA_F_STEP) return 2;
+      if(m->pc!=to) continue;
+      if(m->acc || iskra_functional_step(m)!=ISKRA_F_STEP ||
+         obs.count!=3 || obs.access[2].kind!=ISKRA_LOOKUP ||
+         obs.access[2].address!=iskra_next(to,2)) return 2;
+      count++;
+    }
+    if(!count) return 2;
+    printf("%x %x %u\n",from,to,count);
+  }
+  return ferror(stdin);
+}
+
 int main(int argc,char **argv) {
   if(argc!=3 || fread(image,1,SIZE,stdin)!=SIZE) return 2;
   iskra_functional_init(&live.cpu,image,NULL);
   live.cpu.printer=true; live.cpu.observe=&obs;
+  if(!strcmp(argv[1],"clear")) return clear_edges();
   if(!strcmp(argv[1],"vectors")) return vectors();
+  if(!strcmp(argv[1],"experiment")) {
+    if(fread(rails,1,sizeof rails,stdin)!=sizeof rails ||
+       scanf("%u",&experiment)!=1 || !experiment) return 2;
+  }
+  scanning=!strcmp(argv[1],"scan");
   census=!strcmp(argv[1],"census");
   tracing=!strcmp(argv[1],"trace");
   reader=strtoul(argv[2],NULL,16);
-  if(reader>=SIZE || (!tracing && !census && strcmp(argv[1],"search"))) return 2;
+  if(reader>=SIZE || (!tracing && !scanning && !census && !experiment && strcmp(argv[1],"search"))) return 2;
   char previous[DEPTH][40],keys[8192][40];
   unsigned cached=0,n,prior=0;
   while(scanf("%u %u",&total_limit,&n)==2) {
-    if(!total_limit || n>8192) return 2;
+    if((experiment && prior) || !total_limit || n>8192) return 2;
     for(unsigned j=0;j<n;j++) if(scanf("%39s",keys[j])!=1) return 2;
     unsigned common=0;
     while(common<n && common<cached && !strcmp(previous[common],keys[common])) common++;

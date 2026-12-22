@@ -104,11 +104,15 @@ def replay(reader, slot, keys, hit):
 
 def search(reader, t, targets, jobs, limit):
     _slot, name, step, count, caller, entry, *_ = t["event"]
-    path = fragment(reader, entry)
-    possible = [x for x in targets if solver.inverse(path, x)]
+    if reader in PILOT:
+        path = fragment(reader, entry)
+        possible = [x for x in targets if solver.inverse(path, x)]
+    else:
+        possible = targets
     keys = cases()[name][0][:count]
     stamp = identity(
         [
+            reader,
             t["stamp"],
             t["event"],
             targets,

@@ -1453,3 +1453,15 @@ TRAINER_SYMBOLIC_COMMANDS = smoke baseline trace solve search verify pilot repor
 trainer-symbolic-verify trainer-symbolic-search trainer-symbolic-pilot: circuit-library-tools
 $(addprefix trainer-symbolic-,$(TRAINER_SYMBOLIC_COMMANDS)): trainer-symbolic-%: $(TRAINER_SYMBOLIC)/probe
 	$(PYTHON) -m tools.trainer_symbolic $* --jobs $(CIRCUIT_JOBS) $(if $(READER),--reader $(READER)) $(if $(TARGET),--target $(TARGET)) $(if $(BUDGET),--budget $(BUDGET))
+
+.PHONY: trainer-dispatch-proof trainer-dispatch-search trainer-guard-verify trainer-refine
+trainer-dispatch-proof trainer-dispatch-search: $(TRAINER_SYMBOLIC)/probe $(TRAINER_ROM)/context-check
+trainer-dispatch-proof:
+	$(PYTHON) -m tools.trainer_frontier --proof-only
+trainer-dispatch-search: circuit-library-tools
+	$(PYTHON) -m tools.trainer_frontier --jobs $(CIRCUIT_JOBS) $(if $(READERS),--readers $(READERS)) $(if $(BUDGET),--budget $(BUDGET))
+trainer-guard-verify trainer-refine: $(TRAINER_SYMBOLIC)/probe trainer circuit-library-tools
+trainer-guard-verify: decimal-physical-verify
+	$(PYTHON) -m tools.trainer_guard
+trainer-refine:
+	$(PYTHON) -m tools.trainer_refine
