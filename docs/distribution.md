@@ -48,7 +48,9 @@ Neither is audio for a domestic recorder.
 
 ## Physical check
 
-Record the edition, machine revision, installed RAM, keyboard execution
+The guide draws the 007-30. On a 007-30М1 follow the lower П7 legend of each
+divided cap and the [comparison of the two](../firmware/keyboard.md#two-keyboards-in-photographs).
+Record the edition, machine revision, installed RAM, keyboard model and execution
 and drive suffix. Begin with unused media and an empty machine. Record the
 initial free count, then photograph the first discrepancy with its statement
 number, key sequence and ЛИСТ output. Try the practice calculation before

@@ -147,6 +147,28 @@ four chips and no evidence of a separate executable display program.
 DAC uses the [shared character generator](bosgi.md). Check the
 mask tables against this board’s wiring and photographed characters.
 
+## Keyboards of an early and a later 1256
+
+A contributor supplied [17 photographs](https://drive.google.com/drive/folders/15oWAR88YCxc-xZv2U2hwgta_XW6-9nDi)
+taken on 22 December 2026. The labels read Искра-007·30, 1982, and
+Искра 007·30М1, 1989, month 05. The contributor assigns them to an early
+and a later 1256. These are two specimens, so they do not date the change.
+The [comparison](../firmware/keyboard.md#two-keyboards-in-photographs) lists
+the differences. The files are not copied here. Check them by SHA-256:
+
+| Photograph | Shows | SHA-256 |
+|---|---|---|
+| IMG_20261222_214510 | 007-30, whole | `ea35e96620ca9ba11500b1d72a682cf46eaa3709d0fbd20af9b7bb507675a2d7` |
+| IMG_20261222_214519 | 007-30, label | `8fdb64f497d74e2106df8e42541092b6221c11e5fdce6870ee6220bf9fbfea37` |
+| IMG_20261222_214421 | 007-30М1, whole | `0af1fa4b55f426d489f330b3303b9e5e0fdbcfb4ad4dda5eff071319bf597d7a` |
+| IMG_20261222_214456 | 007-30М1, label | `999c6b925a30874a5bc32c67e63a1f7f6b26b3c69280457409cbeef9552798d7` |
+| IMG_20261222_214440 | Slide switch showing T | `23329c3b9a757b825ecaef1063046f9fd42b8866e79ff08d269f3adcf2b95fb8` |
+| IMG_20261222_214444 | Slide switch showing R | `4b54a7a853175bb2bc007b2a99b558a7358b7fc8ede8a26489598f819dd77008` |
+| IMG_20261222_214544 | Keypad and end of the strip | `e42e2a751358e20a5552c0083a0405f3afa04f38134634e744e38d0ada6b3a50` |
+| IMG_20261222_214556 | Right side of the letters, S25 and S26 | `1daf941f58e9f8964dedaddac92748f6757496c305a169e268c992d2a0a160da` |
+| IMG_20261222_214612 | Left side of the letters | `5783ce628266575502fb50994b7110a24d0868086276236b87de13da6547aa7a` |
+| IMG_20261222_214636 | Right column and RESET plate | `f783697c22b5b63a9c3b288aaf8ef91c2bb24a9c8efeb97bbe8a06dfe7dcb35a` |
+
 ## Additional keyboard photographs
 
 [Osta.ee lot 261751351](https://www.osta.ee/ru?fuseaction=item.info&id=261751351)
@@ -162,4 +184,5 @@ Use these as visual comparisons. RUN, CLEAR, LIST, PRINT, LOAD and SAVE
 in the row above the digits match S35–S40 in the 007-30 manual's
 execution 2 column (Искра 126, §2.2). The photographs do not establish
 electrical compatibility or BASIC support on the 1256. Keep execution 1
-legends for П7 and execution 3 for the [trainer](trainer.md).
+legends for П7 and execution 3 for the [trainer](trainer.md). The 007-30М1
+above prints both sets.

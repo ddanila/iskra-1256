@@ -38,6 +38,52 @@ uses the manual switch numbers. S108 asserts a separate reset. The
 therefore enters $0100 without fetching a keyboard byte. A run that
 injected $6B directly would test another assumption.
 
+## Two keyboards in photographs
+
+[Close-up photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
+show an Искра 007-30 dated 1982 and an Искра 007-30М1 dated May 1989.
+The contributor saw the first on an early 1256 and the second on a later one.
+The manual describes the first. We have no document for the М1.
+
+| Feature | 007-30, 1982 | 007-30М1, 1989 |
+|---|---|---|
+| Legends | П7 only, as in execution 1 | Trainer names from execution 3 and П7 names on the same caps |
+| Long strip | Operators 16–30 over 1–15, ВСТАВКА and six arrows | Language words only, from SUBROUTINE/PROCEDURE to WRITE(/ВЫВОД( |
+| Left of the number row | Blanked opening | Slide switch. T shows in one position, R in the other |
+| RESET | Small recessed button on a white plate | Full-width red key above a white plate |
+
+The strips support one contact order for both keyboards. Read the last seven
+keys of each from left to right:
+
+| Contact | S107 | S86 | S87 | S88 | S91 | S90 | S89 |
+|---|---|---|---|---|---|---|---|
+| 007-30 | ВСТАВКА | ↑ | ⇠ | ← | → | ⇢ | ↓ |
+| 007-30М1 | STEP | UNTIL | DO | CALL/WHILE | GO TO | READ(/ВВОД( | WRITE(/ВЫВОД( |
+
+Appendix 1 assigns each pair to the same contact in executions 1 and 3.
+The numbers S86–S91 do not run in order along the strip, and S92 is at its
+left end. A trainer picture that starts the strip with UNTIL is wrong for the М1.
+This is an inference from legends. Nobody has read codes from the М1.
+
+On a divided М1 cap the trainer command is above the line and the П7 command
+below it, for example RUN over СБРОС on S78. The letter and digit caps stack
+the main character, the trainer legend and the П7 legend, as in П, P and
+ПЕРЕХ on S60. П7 users lose the printed operator numbers, ВСТАВКА and arrows.
+
+Two caps say more than the ROMs do. S25 and S26 carry square brackets as well
+as the round ones for 8 and 9. Both firmware tables give only `(` and `)` there
+in the second register. The 8 cap in the photograph is fitted upside down.
+
+The slide switch occupies the opening that is blanked on the 007-30.
+It could be the language contact S111, which the manual lists for execution 2
+alone, or a selector between the trainer and П7. The photographs
+[do not decide it](../docs/open-questions.md#circuit-unknowns).
+
+The 007-30 strip also exposes a disagreement. It prints 16 above 1 on S92,
+appendix 1 lists 16/1, and its note gives the upper register a clear eighth
+bit. П7 makes operator **1** from that code, as shown below. Either the strip
+follows another convention or the register bit is inverted for these keys.
+
 ## Where the raw contact disappears
 
 A [question mark at power on](trainer-startup.md#question-mark-starts-a-keyboard-test)
