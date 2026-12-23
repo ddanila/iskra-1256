@@ -1,4 +1,4 @@
-# Cascade 1.3 · КАСКАД
+# Cascade 2.0 · КАСКАД
 
 [Play Cascade in DAC](https://ddanila.github.io/dac/iskra-1256.html#cascade)
 by selecting **Play Cascade** under Real-time П7. Starting a program clears
@@ -18,6 +18,8 @@ elapsed time and contacts. П7 chooses, moves and draws each piece.
 | ПУСК | Start again after КОНЕЦ |
 | ОСТАН | Return to the interpreter |
 
+The seven pieces are the four-cell shapes of Tetris.
+
 Tap once per move. An attempted turn into a wall or a settled cell leaves
 the piece in place. Fill a row to clear it. A clear releases the remaining
 blocks, which fall independently down their columns. A row is worth 100
@@ -31,25 +33,72 @@ The 64 × 16 БОСГИ screen has space for ten two-character cells between
 side guards and a separate information panel. No rows are reserved for
 borders. СА01 through СА16 hold the settled rows, including the guards.
 A moving piece only appears on the CRT. П1 checks its proposed coordinates
-before the program erases the previous image. СА22 through СА29 each store
-a pair of twelve-byte sequences for drawing and erasing one orientation.
-Relative cursor commands inside a sequence let П7 print the whole piece
-in one statement.
+before the program erases the previous image.
+
+Every row of a four-cell piece is one unbroken run. П7 can compare a run
+of any length against two spaces in one condition, so П1 needs one check
+per row. A string that begins with spaces and hits a bracket later still
+sorts higher. СА17 is a full row that doubles as the floor below СА16.
+
+СА21 through СА30 hold ten bytes for each orientation. These are the run
+widths, the offsets of the lower rows, two cursor moves, the limits for
+the next turn and the code of the orientation it leads to. The
+[encoder](../tools/cascade_pieces.py) documents the layout and derives
+the typed constants from the shapes. П13 unpacks a record when a piece
+appears or turns. A move is a window of eight characters in СА20, which
+holds a run of backspaces, a line feed and nulls. П7 erases and redraws
+a piece in one statement by slicing brackets, spaces and moves to length.
+Only the upright bar has a fourth row, drawn by a second statement.
 
 П10 advances a fixed seed of 3 by multiplying by 5, adding 1 and taking the
-remainder modulo 97. The next piece is a corner for values below 32, a bar
-for 32 through 64 and a domino otherwise. Restart repeats the sequence.
+remainder modulo 97. Seven times the value divided by 97 selects the
+next piece in the order T, J, L, S, Z, I, O. Restart repeats the sequence.
 П8 clears all full rows before П9 packs the remaining columns down.
 Scanning again finds any secondary clear. A blocked spawn ends the game.
 
-## What changed in 1.3
+## What changed in 2.0
 
-Use the [1.3 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
-for a new session. If you already started typing, keep using the
+Use the [2.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
+for a new session. The [1.3 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.3/cascade.html)
+remains as a shorter program with three small pieces. If you already
+started typing, keep using its guide, the
 [1.2 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.2/cascade.html),
 [1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
 or [1.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
 Statement numbers and free-memory checkpoints depend on the edition.
+
+Editions 1.0 to 1.3 play a three-cell corner, a three-cell bar and a
+domino. Each orientation stored its own drawing and erasing sequence of
+twelve bytes. An upright four-cell bar needs seventeen, and the seven
+pieces have nineteen orientations against eight, so 2.0 stores runs.
+
+| Modeled measure | [1.3](../software/cascade-1.3.txt) | 2.0 |
+|---|---:|---:|
+| Contacts before СЧЕТ | 3878 | 4488 |
+| Free bytes before СЧЕТ | 1249 | 987 |
+| Free bytes after ОСТАН | 969 | 707 |
+| Steering latency, median, ms | 90.2 | 79.0 |
+| Steering latency, 95th percentile, ms | 128.1 | 106.6 |
+| Longest sampled steering latency, ms | 173.3 | 148.6 |
+| Longest polling gap while turning, ms | 97.16 | 141.45 |
+
+The latencies come from right-arrow contacts every 17 ms across a gravity
+period from 100, 3000 and 6000 ms. Run `make cascade-bench` for the
+shorter sweep and the other figures.
+
+Steering is quicker although the pieces are larger because the run widths
+and moves live in integer variables. The same erase statement took 37.6 ms
+with А variables and 27.3 ms with И variables. П7 also rejected a print
+statement with eight А slice lengths with error 34, while twelve И
+lengths printed. See [question E27](open-questions.md). Each record holds
+the limits of the next orientation, so a turn into a wall is refused
+before anything is erased. A turn that meets settled cells still erases
+and restores the piece.
+
+Fall speeds needed no change. The five levels take 821, 662, 504, 377 and
+243 ms per row against nominal 800, 650, 500, 375 and 250.
+
+## What changed in 1.3
 
 A cell is two characters wide and one row high. Earlier editions drew
 a falling cell as XX and a settled one as ##. Nothing showed where one
@@ -68,7 +117,7 @@ the listing keeps the statement numbers, free memory and timing of the
 [1.2 listing](../software/cascade-1.2.txt). П12 still finds a full row
 by comparing strings, because a space sorts below a bracket as it did
 below a number sign. `make cascade-optimize-test` derives 1.3 from 1.2
-by those substitutions and compares the result with the release.
+by those substitutions and compares the result with the [1.3 listing](../software/cascade-1.3.txt).
 
 ## What changed in 1.2
 
@@ -167,12 +216,12 @@ Each x represents one occupied cell.
 
 ```text
 ...x......
-xxx...xxxx
+xxx....xxx
 xxxxx.xxxx
 ```
 
-Drop the starting corner down the middle. Its lower right cell fills the
-last row. The isolated cell above falls into the remaining gap, completing
+Drop the starting T down the middle. Its stem fills the last row. The
+isolated cell above falls into the remaining gap, completing
 a second row. The test repeats this with five extra 24-byte strings
 allocated to check working headroom.
 
@@ -224,16 +273,16 @@ wait address, bell count and full screen in hexadecimal. Seeded games
 limit consecutive steering inputs to five before a step or drop so they
 stay below the automatic descent threshold. Continuous tests separately
 check the screen before and after gravity and after two right contacts
-at 620 and 655 ms. The latter must move two columns and descend once
-by 1170 ms on 1.2 and 1.3. The circuit replay checks those contacts and a bar
-landing over a single central obstacle. A change to polling speed can
+at 690 and 740 ms. The latter must move two columns and descend once
+by 1170 ms on 2.0. The circuit replay checks those contacts and a bar
+landing over a single obstacle. A change to polling speed can
 shift this timing window. Inspect the event trace before attributing a
 difference to the rules.
 
 The regular test suite includes `make cascade-regression`. It checks each
 draw in the generator cycle by loading its predecessor seed, so a blocked
 spawn cannot truncate the cycle. For example, draw 74 from the original
-seed produces 31, still a corner. The longer `make cascade-differential`
+seed produces 31, an L. The longer `make cascade-differential`
 and `make cascade-stress` runs use increasing integer seeds from zero.
 They mix empty boards, irregular stacks and translated gaps for single
 and chained clears. Only the stress run is separate from the verification

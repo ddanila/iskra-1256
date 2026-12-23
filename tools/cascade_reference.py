@@ -5,9 +5,20 @@ from dataclasses import dataclass, replace
 
 WIDTH, HEIGHT = 10, 16
 Cells = frozenset[tuple[int, int]]
-DOMINO = frozenset({(0, 0), (1, 0)})
-BAR = DOMINO | {(2, 0)}
-CORNER = DOMINO | {(1, 1)}
+
+# T, J, L, S, Z, I and O. The first cell in reading order is the origin.
+TETROMINOES = tuple(
+    frozenset(cells)
+    for cells in [
+        [(0, 0), (1, 0), (2, 0), (1, 1)],
+        [(0, 0), (1, 0), (2, 0), (2, 1)],
+        [(0, 0), (1, 0), (2, 0), (0, 1)],
+        [(0, 0), (1, 0), (-1, 1), (0, 1)],
+        [(0, 0), (1, 0), (1, 1), (2, 1)],
+        [(0, 0), (1, 0), (2, 0), (3, 0)],
+        [(0, 0), (1, 0), (0, 1), (1, 1)],
+    ]
+)
 DROP, DOWN, LEFT, TURN, RIGHT, STOP, START = 0, 2, 4, 5, 6, 78, 81
 
 
@@ -31,7 +42,7 @@ def fits(board, piece):
 
 def draw(seed):
     seed = (5 * seed + 1) % 97
-    return seed, CORNER if seed < 32 else BAR if seed < 65 else DOMINO
+    return seed, TETROMINOES[7 * seed // 97]
 
 
 def collapse(board):
@@ -65,7 +76,7 @@ class State:
         return 1 + self.cleared // 10
 
 
-def spawn(board=frozenset(), piece=CORNER, seed=3, score=0, cleared=0):
+def spawn(board=frozenset(), piece=TETROMINOES[0], seed=3, score=0, cleared=0):
     active = shift(piece, 4, 0)
     seed, preview = draw(seed)
     over = not fits(board, active)

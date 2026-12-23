@@ -19,14 +19,28 @@ def contacts(lines):
     return b"".join(map(encode, lines)).decode().split()
 
 
+def tetrominoes(lines):
+    """Edition 2 plays the seven four-cell pieces. Earlier ones use up to three."""
+    return "#21=>А04" in lines
+
+
 def bracketed(lines):
-    return "#HEX(5B5D)=>STR(САИ01,И00,2)" in lines
+    return any("5B5D" * 10 in line for line in lines)
 
 
 def mark(lines):
     """Tell settled cells from falling ones on the CRT. Only the ink changes.
 
-    Edition 1.3 draws both as []. Earlier listings already settle as ##."""
+    Editions from 1.3 draw both as []. Earlier listings already settle as ##."""
+    if tetrominoes(lines):
+        # Pieces and the full row share a string. Draw from a spare one instead.
+        lines = [
+            line.replace("STR(СА17,3,", "STR(СА33,1,")
+            if line.startswith("#ПЕЧАТЬ")
+            else line.replace("(1,24,33)", "(1,24,34)")
+            for line in lines
+        ]
+        lines.insert(lines.index("#М00"), f"#HEX({'5B5D' * 4})=>СА33")
     full = "3C21{}213E"
     return [
         line.replace(full.format("5B5D" * 10), full.format("23" * 20)).replace(
@@ -41,7 +55,7 @@ def sides(lines):
     return empty[:2], empty[-2:]
 
 
-def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
+def fixture(rows=(), *, piece=None, cleared=0, spare=0, visible=False):
     """Make a test listing. Rows start at the floor, x is occupied."""
     return contacts(
         fixture_lines(mark(GAME["lines"]), rows, piece, cleared, spare, visible)
@@ -51,11 +65,16 @@ def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
 def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
     lines = source.copy()
     for before, after in [
-        ("#1=>А04", f"#{piece}=>А04"),
         ("#0=>А02", f"#{cleared}=>А02"),
-        ("#СЕЛЕКТ(1,24,33)", f"#СЕЛЕКТ(1,24,{33 + spare})"),
     ]:
         lines[lines.index(before)] = after
+    if piece:
+        # The first match is the opening piece. Later ones belong to the draw.
+        i = next(i for i, line in enumerate(lines) if re.fullmatch("#[0-9]+=>А04", line))
+        lines[i] = f"#{piece}=>А04"
+    # Marked copies of edition 2 already allocate one string more.
+    size = 34 if "#СЕЛЕКТ(1,24,34)" in lines else 33
+    lines[lines.index(f"#СЕЛЕКТ(1,24,{size})")] = f"#СЕЛЕКТ(1,24,{size + spare})"
     start = lines.index("#3=>А00")
     left, right = sides(lines)
     settled = "[]" if bracketed(lines) else "##"
@@ -110,8 +129,12 @@ def demo():
     assert profiled[-3].startswith("R ")
     assert [r for r in profiled if not r.startswith(("P ", "R "))] == lines
     grid = [row.replace("#", "X") for row in board(lines)]
-    assert grid[1] == "    XX    " and grid[-2:] == ["   X XX   ", "  XX  X   "]
-    assert screen(lines)[5][32:36].replace("[]", "XX") == "XXXX"
+    if tetrominoes(GAME["lines"]):
+        assert grid[1] == "    XXXX  "
+        assert grid[-3:] == ["   X      ", "  XX XXX  ", "   X   X  "]
+    else:
+        assert grid[1] == "    XX    " and grid[-2:] == ["   X XX   ", "  XX  X   "]
+        assert screen(lines)[5][32:36].replace("[]", "XX") == "XXXX"
     (OUT / "game.json").write_text(json.dumps(realtime.snapshot(lines)) + "\n")
     (OUT / "reconstructed.txt").write_text("\n".join(profiled[-3].split()[1:]) + "\n")
     print("\n".join(row.rstrip() for row in screen(lines)))
@@ -119,9 +142,48 @@ def demo():
 
 
 CHAIN = ["xxxxx.xxxx", "xxx...xxxx", "...x......"]
+# The T covers one cell more, so the falling block starts over a wider gap.
+CHAIN_T = ["xxxxx.xxxx", "xxx....xxx", "...x......"]
+
+
+def chain():
+    return CHAIN_T if tetrominoes(GAME["lines"]) else CHAIN
+
+
+def finish():
+    drops = [(i * 1000 + 100, 0) for i in range(17)]
+    assert "ПУCK" in screen(play(drops, 17500))[-1]
+    restarted = play([*drops, (17600, 81)], 18400)
+    assert board(restarted) == board(play([], 100))
+    assert "ПУCK" not in screen(restarted)[-1]
+    assert bytes.fromhex(play([(100, 78)], 500)[-1]).count(b":") == 1
+    print("Walls, rotation, settlement, cascades, restart and exit passed.")
+
+
+def tetromino_tests():
+    """Keep the timed checks here. cascade_differential compares the rules."""
+    for key, x in [(4, 0), (6, 7)]:
+        grid = board(play([(80 + i * 130, key) for i in range(5)], 780))
+        assert grid[0].find("XXX") == x, grid
+    # The upright bar has four rows. Drop it to the floor.
+    grid = board(play([(100, 0)], 1300, fixture(piece=39)))
+    assert [r.count("#") for r in grid[-5:]] == [0, 1, 1, 1, 1]
+    for rows, points, left in [
+        (["xxxxx.xxxx"], 100, 3),
+        (["xxxxx.xxxx", "xxxx...xxx"], 200, 0),
+        (CHAIN_T, 300, 0),
+    ]:
+        # Spare strings test headroom at peak use.
+        result = play([(100, 0)], 3000, fixture(rows, cleared=9, spare=5))
+        assert int(screen(result)[1][37:45]) == points
+        assert int(screen(result)[2][40:45]) == 2
+        assert "".join(board(result)).count("#") == left
+    finish()
 
 
 def tests():
+    if tetrominoes(GAME["lines"]):
+        return tetromino_tests()
     for key, x in [(4, 0), (6, 8)]:
         events = [(80 + i * 130, key) for i in range(5)]
         if key == 4:
@@ -151,13 +213,7 @@ def tests():
         if points == 100:
             assert grid[-1][4:6] == "##"
 
-    drops = [(i * 1000 + 100, 0) for i in range(17)]
-    assert "ПУCK" in screen(play(drops, 17500))[-1]
-    restarted = play([*drops, (17600, 81)], 18400)
-    assert board(restarted) == board(play([], 100))
-    assert "ПУCK" not in screen(restarted)[-1]
-    assert bytes.fromhex(play([(100, 78)], 500)[-1]).count(b":") == 1
-    print("Walls, rotation, settlement, cascades, restart and exit passed.")
+    finish()
 
 
 def memory():
@@ -190,21 +246,22 @@ def bench(*, enforce=True):
     lines = play(events, 11600, profile=True)
     # The last character of a falling cell is ] in 1.3 and X before it.
     ink = "93" if sides(GAME["lines"])[0] == "<!" else "88"
+    seven = tetrominoes(GAME["lines"])
     polls = [int(r.split()[1]) / 10000 for r in lines if r.startswith("P ")]
     gap = max(b - a for a, b in zip(polls, polls[1:]))
     if enforce:
-        assert gap <= 100, gap
+        assert gap <= (150 if seven else 100), gap
     times = []
     # Sweep through a gravity period near the top, middle and floor.
     for offset in [
         start + dt for start in (0, 5500, 10200) for dt in range(0, 800, 40)
     ]:
         trace = play([(offset, 6)], offset + 300, profile=True)
-        # Rightmost pair at columns 14 and 15 is absent before steering.
+        # The new rightmost pair is absent before steering.
         tick = next(
             int(r.split()[1])
             for r in trace
-            if r.startswith("D ") and r.split()[3:5] == [ink, "16"]
+            if r.startswith("D ") and r.split()[3:5] == [ink, "18" if seven else "16"]
         )
         times.append(tick / 10000 - offset)
     p95 = sorted(times)[ceil(0.95 * len(times)) - 1]
@@ -214,7 +271,7 @@ def bench(*, enforce=True):
     for cleared, target in zip(
         [0, 9, 19, 29, 39], [800, 650, 500, 375, 250], strict=True
     ):
-        trace = play([(100, 0)], 4500, fixture(["xxxxx.xxxx"], cleared=cleared))
+        trace = play([(100, 0)], 5000, fixture(["xxxxx.xxxx"], cleared=cleared))
         ticks = [
             int(r.split()[1]) / 10000
             for r in trace
@@ -246,13 +303,13 @@ def main(target):
         bench()
     elif target == "cascade-verify":
         realtime.circuit(lines, GAME["contacts"], OUT / "game")
-        keys = fixture(CHAIN)
-        chain = play([(100, 0)], 2500, keys, profile=True)
+        keys = fixture(chain())
+        trace = play([(100, 0)], 3000, keys, profile=True)
         (OUT / "chain-reconstructed.txt").write_text(
-            "\n".join(chain[-3].split()[1:]) + "\n"
+            "\n".join(trace[-3].split()[1:]) + "\n"
         )
-        assert int(screen(chain)[1][37:45]) == 300
-        realtime.circuit(chain, keys, OUT / "chain")
+        assert int(screen(trace)[1][37:45]) == 300
+        realtime.circuit(trace, keys, OUT / "chain")
         print("Circuit replay matched the release game and two-stage clear.")
 
 

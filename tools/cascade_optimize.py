@@ -99,6 +99,7 @@ def candidate(changes):
 
 
 RELEASE = EDITIONS["cascade-1.2"]
+BRACKETS = EDITIONS["cascade-1.3"]
 
 
 def redraw(lines):
@@ -248,27 +249,33 @@ def failures(m, historical):
     return [k for k, ok in gates.items() if not ok]
 
 
+def release_tests(shapes):
+    """Cover the last edition with three small pieces."""
+    geometry.probe(cascade.GAME, shapes)
+    previews()
+    assert {name: gap for name, gap, _ in floor_cases()}["floor"] <= 650
+    # The fourth step is blocked. П1 must validate the restored position
+    # and leave И15 clear, just as on entry from a hard drop.
+    keys = cascade.fixture([".........."] * 10 + [".....x...."], visible=True)
+    steps = [(100 + i * 200, 2) for i in range(4)]
+    landed = cascade.board(cascade.play(steps, 1250, keys))
+    assert landed[3:6] == ["    ##    ", "     #    ", "     #    "]
+    assert landed == cascade.board(cascade.play([(100, 0)], 800, keys))
+    assert drop(marker=True)[1] == 0
+    assert drop(rows=cascade.CHAIN, duration=3500, marker=True)[1] == 1
+
+
 def main(target):
     historical = target == "cascade-optimize-1.1"
     variants = HISTORICAL if historical else VARIANTS
     root = ROOT / "1.1" if historical else ROOT
     assert candidate({"merge", "preview", "floor"})["lines"] == RELEASE["lines"]
-    assert redraw(RELEASE["lines"]) == EDITIONS["cascade"]["lines"]
+    assert redraw(RELEASE["lines"]) == BRACKETS["lines"]
     shapes = geometry.orientations()
     assert all(0 <= a[1] <= b[1] for _, a, b in shapes)
     if target == "cascade-optimize-test":
-        geometry.probe(cascade.GAME, shapes)
-        previews()
-        assert {name: gap for name, gap, _ in floor_cases()}["floor"] <= 650
-        # The fourth step is blocked. П1 must validate the restored position
-        # and leave И15 clear, just as on entry from a hard drop.
-        keys = cascade.fixture([".........."] * 10 + [".....x...."], visible=True)
-        steps = [(100 + i * 200, 2) for i in range(4)]
-        landed = cascade.board(cascade.play(steps, 1250, keys))
-        assert landed[3:6] == ["    ##    ", "     #    ", "     #    "]
-        assert landed == cascade.board(cascade.play([(100, 0)], 800, keys))
-        assert drop(marker=True)[1] == 0
-        assert drop(rows=cascade.CHAIN, duration=3500, marker=True)[1] == 1
+        with geometry.experiment("1.3", root=ROOT, factory=lambda _: BRACKETS):
+            release_tests(shapes)
         return
     if target == "cascade-optimize-verify":
         report = json.loads((root / "comparison.json").read_text())

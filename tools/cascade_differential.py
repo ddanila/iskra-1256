@@ -12,23 +12,22 @@ import subprocess
 import time
 
 from . import cascade, realtime
+from . import cascade_pieces as pieces
 from . import cascade_reference as ref
 from .console import screen_text
 
 OUT = cascade.OUT / "verification"
 RELEASE = cascade.GAME["lines"]
+# The next piece shrinks from two rows to one, so a stale row would show.
+PREVIEW = 3
+# The second contact arrives while the first is being drawn. The automatic step
+# falls due at that poll and must happen before the move.
+DEFERRED = ((690, 6), (740, 6))
 # A copy with ## for settled cells. The CRT then shows which cells are fixed.
 SOURCE = cascade.mark(RELEASE)
 
 
-def shapes():
-    for piece, count in [(ref.CORNER, 4), (ref.BAR, 2), (ref.DOMINO, 2)]:
-        for _ in range(count):
-            yield piece
-            piece = ref.rotate(piece)
-
-
-SHAPES = tuple(shapes())
+SHAPES = tuple(cells for cells, _ in pieces.orientations())
 
 
 @dataclass(frozen=True)
@@ -54,7 +53,8 @@ class Case:
         return ref.spawn(board, SHAPES[self.piece - 1], self.seed, cleared=self.cleared)
 
     def listing(self, source):
-        lines = cascade.fixture_lines(source, self.rows, self.piece, self.cleared)
+        piece = pieces.code(self.piece - 1)
+        lines = cascade.fixture_lines(source, self.rows, piece, self.cleared)
         lines[lines.index("#3=>А00")] = f"#{self.seed}=>А00"
         lines[lines.index("#1=>А03")] = f"#{1 + self.cleared // 10}=>А03"
         return lines
@@ -80,7 +80,7 @@ def generated(seed, limit):
             return row[-dx:] + row[:-dx]
 
         rows = tuple(
-            shifted(r) for r in (cascade.CHAIN if seed % 4 == 3 else ["xxxxx.xxxx"])
+            shifted(r) for r in (cascade.CHAIN_T if seed % 4 == 3 else ["xxxxx.xxxx"])
         )
     case = Case(f"game-{seed}", rows=rows, random_seed=seed)
     state = case.initial()
@@ -115,7 +115,7 @@ def picture(state):
             for y in range(16)
         ],
         preview=[
-            "".join("XX" if (x, y) in state.preview else "  " for x in range(3))
+            "".join("XX" if (x, y) in state.preview else "  " for x in range(-1, 4))
             for y in range(2)
         ],
         score=state.score,
@@ -146,7 +146,7 @@ def decode(pc, frame):
             )
             for row in rows
         ],
-        preview=[row[32:38].replace("[]", "XX") for row in rows[5:7]],
+        preview=[row[30:40].replace("[]", "XX") for row in rows[5:7]],
         score=number(rows[1][37:45]),
         level=number(rows[2][40:45]),
         over="KOHEЦ   ПУCK" in rows[-1],
@@ -205,36 +205,44 @@ def compare(case, source=SOURCE):
 
 
 def regressions():
-    yield Case("middle", (0,), (".....x....",), 5)
-    yield Case("deferred", (6, 2, 6), events=((620, 6), (655, 6)), end=1170)
+    """Orientations count from 1: T 1-4, J 5-8, L 9-12, S 13, Z 15, I 17, O 19."""
+    yield Case("middle", (0,), (".....x....",))
+    yield Case("deferred", (6, 2, 6), events=DEFERRED, end=1170)
     yield Case("before-gravity", end=700)
-    yield Case("after-gravity", (2,), end=900)
+    yield Case("after-gravity", (2,), end=950)
     yield Case("ignored", (1, 3, 7, 9, 81, 78))
-    yield Case("turn", (5, 5, 5, 5))
-    yield Case("floor", (2,) * 15)
-    yield Case("rollback", (4,) * 5 + (6,))
-    yield Case("right", (6,) * 5 + (4,))
-    yield Case("turn-wall", (4,) * 4 + (5, 6))
-    yield Case("blocked-turn", (5, 0), ("..........",) * 14 + ("...x......",))
+    for i in (1, 5, 9, 13, 15, 17, 19):
+        yield Case(f"turn-{i}", (2, 5, 5, 5, 5), piece=i)
+        yield Case(f"left-{i}", (2, *(4,) * 5, 2, *(4, 4, 5, 5, 5), 2, 5, 6), piece=i)
+        yield Case(f"right-{i}", (2, *(6,) * 5, 2, *(6, 6, 5, 5, 5), 2, 5, 4), piece=i)
+    for i in (2, 4, 6, 8, 10, 12, 14, 16, 18):
+        yield Case(f"upright-left-{i}", (*(4,) * 5, 2, 4, 4, 5, 6), piece=i)
+        yield Case(f"upright-right-{i}", (*(6,) * 5, 2, 6, 6, 5, 4), piece=i)
+    yield Case("turn", (5, 0))
+    yield Case("offset", (0,), piece=4)
+    yield Case("floor", (2,) * 16)
+    yield Case("rollback", (2,) * 4 + (4,) * 5 + (6,))
+    yield Case("blocked-turn", (5, 0), ("..........",) * 13 + ("....x.....",))
     yield Case("immediate", (0,), ("..........",) * 13 + (".....x....",))
     yield Case("overhang", (2, 2, 6, 0), ("....x.....", "..........", "......x..."))
-    yield Case("uneven", (0,), ("...x.x....", "...x......", "...x......"), 2)
-    yield Case("double", (0,), ("xxxxx.xxxx", "xxxx..xxxx"))
-    yield Case("triple", (0,), ("xxxx.xxxxx",) * 3, 6)
-    yield Case("separated", (0,), ("xxxx.xxxxx", "..........", "xxxx.xxxxx"), 6)
-    yield Case("floor-only", (0,), ("....x.....", "xxxx...xxx"), 5)
-    yield Case("above", (0,), ("....x.....", "xxxx...xxx", "x........."), 5)
-    yield Case("chain", (0,), tuple(cascade.CHAIN))
+    yield Case("uneven", (0,), ("...x.x....", "...x......", "...x......"), 13)
+    yield Case("double", (0,), ("xxxxx.xxxx", "xxxx...xxx"))
+    yield Case("quadruple", (0,), ("xxxx.xxxxx",) * 4, 18)
+    yield Case("separated", (0,), ("xxxx.xxxxx", "..........", "xxxx.xxxxx"), 18)
+    yield Case("floor-only", (0,), ("....x.....", "xxxx....xx"), 17)
+    yield Case("above", (0,), ("....x.....", "xxxx....xx", "x........."), 17)
+    yield Case("chain", (0,), tuple(cascade.CHAIN_T))
     yield Case(
         "reset-multiplier",
         (0, 0),
-        ("xxxxx.xxxx", "xxx...xxxx", "xxxx..xxxx", "...x......"),
+        ("xxxxx.xxxx", "xxx....xxx", "xxxx....xx", "...x......"),
         seed=16,
     )
     yield Case("holes", (0,), ("xxxxx.xxxx", "x........x", "..x....x..", "x........x"))
     for n in (9, 19, 29, 39, 49):
         yield Case(f"level-{n}", (0,), ("xxxxx.xxxx",), cleared=n)
-    yield Case("preview", (0,))
+    yield Case("upright", (0,), piece=18)
+    yield Case("preview", (0,), seed=PREVIEW)
     yield Case("exit", (78,))
     yield Case("restart", ((0,) * 13 + (5, 81)) * 2 + (78,))
     yield Case("blocked-spawn", (78,), ("..........",) * 15 + ("....x.....",))
@@ -250,16 +258,17 @@ def regressions():
 
 # Each mutant must be detected in a specific observable field.
 MUTATIONS = {
-    "draw-74": ("#А00<32ПЕРЕХ М01", "<32", "<31", "preview"),
+    "draw-1": ("#(А00*7/97)INT+1=>И03", "*7", "*6", "preview"),
     "deferred": ("#А07=>И09", "И09", "И10", "board"),
-    "middle": ('#STR(САИ04,И03,2)>"  "ПЕРЕХ М04', "САИ04,И03", "САИ01,И00", "board"),
-    "floor": ("#И06>16ПЕРЕХ М15", ">16", ">15", "board"),
-    "turn": ("#HEX(02030401060508075F4B3727)=>СА30", "0203", "0303", "board"),
-    "rollback": ("#И07-21=>И02", "-21", "-20", "board"),
+    "middle": ('#STR(САИ04,И05,И03)>"  "ПЕРЕХ М15', "И05,И03", "И00,2", "board"),
+    "upright": ('#STR(САИ04,И00,2)>"  "ПЕРЕХ М15', '"  "', '"]]"', "board"),
+    "turn": ("=>СА21", "151F", "1520", "board"),
+    "offset": ("#И05-4=>А13", "-4", "-2", "board"),
+    "rollback": ("#И10=>И00", "И10", "И11", "board"),
     "chain": ("#А06+1=>А06", "+1", "+2", "score"),
     "above": ("#И05>15ПЕРЕХ М04", ">15", ">13", "board"),
     "level-9": ("#(А02/10)INT+1=>А03", "/10", "/11", "level"),
-    "preview": ("HEX(0A08080808)", ',"  ",', '," ",', "preview"),
+    "preview": ("HEX(0A08080808", '08),"          "', '08),"  "', "preview"),
 }
 
 
