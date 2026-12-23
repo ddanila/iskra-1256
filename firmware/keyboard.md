@@ -43,7 +43,7 @@ injected $6B directly would test another assumption.
 [Close-up photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
 show an Искра 007-30 dated 1982 and an Искра 007-30М1 dated May 1989.
 The contributor saw the first on an early 1256 and the second on a later one.
-The manual describes the first. We have no document for the М1.
+The manual describes the first. We have no manual or drawing for the М1.
 
 | Feature | 007-30, 1982 | 007-30М1, 1989 |
 |---|---|---|
@@ -74,12 +74,17 @@ Two caps say more than the ROMs do. S25 and S26 carry square brackets as well
 as the round ones for 8 and 9. Both firmware tables give only `(` and `)` there
 in the second register. The 8 cap in the photograph is fitted upside down.
 
-The slide switch occupies the opening that is blanked on the 007-30.
-The project owner reports that it selects between П7 and the trainer, which
-explains the two sets of legends. T presumably stands for the trainer. The
-photographs show neither the firmware running in each position nor the wiring.
-The [route to the ROM selection](../docs/open-questions.md#circuit-unknowns)
-is still to be traced. П6 X1:30 is the candidate for the bank input.
+The slide switch selects between П7 and the trainer, as the project owner
+reports. The [factory specification](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
+agrees. It pairs the М1 with a processor that has a trainer mode and a
+calculator mode, and removes both from the export version. T fits ТРЕНАЖЕР.
+We have no source for the meaning of R.
+
+The switch occupies the opening that is blanked on the 007-30. Manual §6.3,
+p. 13, puts the ЛАТ switch of executions 2–4 on the left side of the key field,
+although appendix 1 gives execution 3 a dash for S111. The М1 may therefore
+reuse the S111 wire, or run a separate line to the ROM selection. Neither
+[route](../docs/open-questions.md#circuit-unknowns) has been traced.
 
 The 007-30 strip also exposes a disagreement. It prints 16 above 1 on S92,
 appendix 1 lists 16/1, and its note gives the upper register a clear eighth
