@@ -13,9 +13,8 @@ From a clean Iskra commit with the usual native dependencies, Google Chrome
 (or set `CHROME` to Chromium) and Poppler's pdftotext, run
 `make distribution PROGRAM=cascade`. This builds the practice kit too.
 Copy both directories under `build/distribution/` into the DAC exhibit's
-`public/iskra-1256/distribution/` without renaming them. Before replacing a Cascade edition,
-copy its complete kit to a sibling directory named for that edition.
-Keep the existing `cascade-*/` directories intact so earlier bookmarks still work.
+`public/iskra-1256/distribution/` without renaming them.
+The new kit replaces the previous edition, which stays in the DAC history.
 Each manifest identifies the research revision and hashes the files in its directory.
 Chrome can change PDF metadata between renders. Check the hashes of the
 published files against their accompanying manifest.

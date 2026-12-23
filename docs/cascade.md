@@ -60,12 +60,9 @@ Scanning again finds any secondary clear. A blocked spawn ends the game.
 
 Turning is faster. The rules, screen and piece sequence are those of 2.0.
 Use the [2.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
-for a new session. If you already started typing, keep the guide for your
-edition, [2.0](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-2.0/cascade.html),
-[1.3](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.3/cascade.html),
-[1.2](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.2/cascade.html),
-[1.1](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
-or [1.0](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
+to type it in. DAC hosts the kit of the current edition only. The listings
+of the earlier ones remain in [software](../software/) for the comparisons
+below, and their kits are in the history of the DAC repository.
 Statement numbers and free-memory checkpoints depend on the edition.
 
 | Modeled measure | [2.0](../software/cascade-2.0.txt) | 2.1 |
