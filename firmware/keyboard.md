@@ -75,9 +75,11 @@ as the round ones for 8 and 9. Both firmware tables give only `(` and `)` there
 in the second register. The 8 cap in the photograph is fitted upside down.
 
 The slide switch occupies the opening that is blanked on the 007-30.
-It could be the language contact S111, which the manual lists for execution 2
-alone, or a selector between the trainer and П7. The photographs
-[do not decide it](../docs/open-questions.md#circuit-unknowns).
+The project owner reports that it selects between П7 and the trainer, which
+explains the two sets of legends. T presumably stands for the trainer. The
+photographs show neither the firmware running in each position nor the wiring.
+The [route to the ROM selection](../docs/open-questions.md#circuit-unknowns)
+is still to be traced. П6 X1:30 is the candidate for the bank input.
 
 The 007-30 strip also exposes a disagreement. It prints 16 above 1 on S92,
 appendix 1 lists 16/1, and its note gives the upper register a clear eighth
