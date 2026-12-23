@@ -137,7 +137,7 @@ def memory():
     return {"loaded": before, "afterExit": after}
 
 
-def bench():
+def bench(*, enforce=True):
     events = [
         (100, 6),
         (300, 4),
@@ -153,7 +153,8 @@ def bench():
     lines = play(events, 11600, profile=True)
     polls = [int(r.split()[1]) / 10000 for r in lines if r.startswith("P ")]
     gap = max(b - a for a, b in zip(polls, polls[1:]))
-    assert gap <= 100, gap
+    if enforce:
+        assert gap <= 100, gap
     times = []
     # Sweep through a gravity period near the top, middle and floor.
     for offset in [
@@ -168,7 +169,8 @@ def bench():
         )
         times.append(tick / 10000 - offset)
     p95 = sorted(times)[ceil(0.95 * len(times)) - 1]
-    assert p95 <= 150 and max(times) <= 250, times
+    if enforce:
+        assert p95 <= 150 and max(times) <= 250, times
     gravity = []
     for cleared, target in zip(
         [0, 9, 19, 29, 39], [800, 650, 500, 375, 250], strict=True
@@ -193,6 +195,7 @@ def bench():
     (OUT / "timing.json").write_text(json.dumps(result, indent=2) + "\n")
     assert "ПУCK" in screen(play([], 600000))[-1]
     print("Ten modeled minutes without input reached the restart prompt.")
+    return result
 
 
 def main(target):

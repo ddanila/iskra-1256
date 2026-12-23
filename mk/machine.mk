@@ -301,3 +301,11 @@ check-browser: check-cascade-browser
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
+
+.PHONY: cascade-geometry cascade-compare cascade-geometry-verify check-cascade-geometry-browser
+cascade-geometry cascade-compare cascade-geometry-verify: live-runner
+	$(PYTHON) -m tools.cascade_geometry $@
+cascade-compare cascade-geometry-verify: circuit-library-tools
+check-cascade-geometry-browser: browser cascade-compare
+	node tools/check-realtime.mjs geometry
+test: cascade-geometry

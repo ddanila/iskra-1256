@@ -198,7 +198,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def generate(name, workload, folder, circuit=False):
+def generate(name, workload, folder, circuit=False, *, listing=None):
     lines = workload["lines"][:-1]
     assert workload["ramKiB"] == 4 and workload["lines"][-1] == RUN
     assert all(line.startswith("#") for line in lines)
@@ -210,7 +210,7 @@ def generate(name, workload, folder, circuit=False):
     base = folder / name
     source = base.with_suffix(".txt")
     source.write_text("\n".join(workload["lines"]) + "\n")
-    assert source.read_bytes() == Path("software", source.name).read_bytes()
+    assert source.read_bytes() == (listing or Path("software", source.name)).read_bytes()
     tap, flux = base.with_suffix(".tap"), base.with_suffix(".flux")
     terminal(lines + [SAVE], dest=tap)
     tape = tap.read_bytes()
