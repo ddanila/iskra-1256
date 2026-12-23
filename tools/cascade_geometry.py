@@ -36,6 +36,7 @@ def orientations():
 
 
 def stream(points, ink):
+    """Encode one sprite. ink holds the two characters of a cell."""
     x = y = 0
     data = bytearray()
     for col, row in dict.fromkeys(points):
@@ -45,7 +46,7 @@ def stream(points, ink):
             data.extend(b"\x08" * (x - 2 * col))
         else:
             assert x == 2 * col
-        data.extend(ink * 2)
+        data.extend(ink)
         x, y = 2 * col + 2, row
     assert len(data) <= 12
     return data.ljust(12, b"\0")
@@ -124,7 +125,8 @@ def probe(game, shapes):
         command(), input=" ".join(cascade.contacts(run)).encode(), env=env
     )
     trace = raw.split(b":")[-2].split(b"\r\n", 1)[1]
-    sprites = b"".join(stream(s, ink) for s in shapes for ink in (b"X", b" "))
+    cell = b"[]" if cascade.sides(lines)[0] == "<!" else b"XX"
+    sprites = b"".join(stream(s, ink) for s in shapes for ink in (cell, b"  "))
     expected = sprites + bytes([2, 3, 4, 1, 6, 5, 8, 7])
     assert trace.startswith(expected), "sprite, cursor or turn cycle mismatch"
     records = trace[len(expected) :].split(b"\n\r")

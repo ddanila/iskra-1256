@@ -1,4 +1,4 @@
-# Cascade 1.2 · КАСКАД
+# Cascade 1.3 · КАСКАД
 
 [Play Cascade in DAC](https://ddanila.github.io/dac/iskra-1256.html#cascade)
 by selecting **Play Cascade** under Real-time П7. Starting a program clears
@@ -42,13 +42,35 @@ for 32 through 64 and a domino otherwise. Restart repeats the sequence.
 П8 clears all full rows before П9 packs the remaining columns down.
 Scanning again finds any secondary clear. A blocked spawn ends the game.
 
-## What changed in 1.2
+## What changed in 1.3
 
-Use the [1.2 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
+Use the [1.3 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
 for a new session. If you already started typing, keep using the
+[1.2 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.2/cascade.html),
 [1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
 or [1.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
 Statement numbers and free-memory checkpoints depend on the edition.
+
+A cell is two characters wide and one row high. Earlier editions drew
+a falling cell as XX and a settled one as ##. Nothing showed where one
+cell ended, so a horizontal domino read as a stick but the same domino
+turned upright read as a square of four letters.
+
+```text
+1.2   XXXX   XX        1.3   [][]   []
+             XX                     []
+```
+
+Every cell is now a pair of brackets, and the guards are `<!` and `!>`,
+as in the 1984 Tetris for the Электроника 60. A settled cell looks the
+same as a falling one. Only character codes changed, each in place, so
+the listing keeps the statement numbers, free memory and timing of the
+[1.2 listing](../software/cascade-1.2.txt). П12 still finds a full row
+by comparing strings, because a space sorts below a bracket as it did
+below a number sign. `make cascade-optimize-test` derives 1.3 from 1.2
+by those substitutions and compares the result with the release.
+
+## What changed in 1.2
 
 П10 draws the next piece in one print statement. Every preview fits in
 six characters on row 6 and the middle two on row 7. After six spaces,
@@ -159,8 +181,8 @@ The result in `build/cascade/timing.json` includes ЛИСТ readings before
 СЧЕТ and after ОСТАН. The latter measures free memory after returning to
 the interpreter. The extra allocation test exercises peak working needs
 during play. The benchmark sweeps right-arrow contacts across a gravity
-period near the top, middle and bottom, timing the second X of the new
-rightmost pair. It also checks the interval between keyboard reads at
+period near the top, middle and bottom, timing the second character of
+the new rightmost pair. It also checks the interval between keyboard reads at
 $1F3B in a steering run. Hard drops, settlement and cascades take longer
 and can hold up the next key. The keyboard latches only one contact.
 
@@ -188,8 +210,10 @@ examples live in the [rules tests](../tests/test_cascade_reference.py).
 The [comparison harness](../tools/cascade_differential.py) types the
 current workload on a 4 KiB machine. To start from an obstacle, a particular
 orientation or a known generator state, it types a modified copy of the
-listing. Initial rows are drawn through П6. Plain games use the unchanged
-release. The harness reads the CRT at the first gameplay wait and after
+listing. Initial rows are drawn through П6. Because the release draws
+settled and falling cells alike, most runs use a copy that settles as ##
+and can show a piece fixed too early or too late. The regression target
+repeats its named cases on the release characters. The harness reads the CRT at the first gameplay wait and after
 each contact. It checks both characters of each cell, the next piece,
 score, level, game-over prompt and return to the interpreter. This checks
 visible behavior without depending on where П7 stores the board.
@@ -201,7 +225,7 @@ limit consecutive steering inputs to five before a step or drop so they
 stay below the automatic descent threshold. Continuous tests separately
 check the screen before and after gravity and after two right contacts
 at 620 and 655 ms. The latter must move two columns and descend once
-by 1170 ms on 1.2. The circuit replay checks those contacts and a bar
+by 1170 ms on 1.2 and 1.3. The circuit replay checks those contacts and a bar
 landing over a single central obstacle. A change to polling speed can
 shift this timing window. Inspect the event trace before attributing a
 difference to the rules.

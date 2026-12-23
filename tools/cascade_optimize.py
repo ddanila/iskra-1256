@@ -10,7 +10,8 @@ from . import cascade, cascade_geometry as geometry
 ROOT = cascade.OUT / "optimization"
 HISTORICAL = ("reference", "compact", "fast", "optimized")
 VARIANTS = ("optimized", "preview", "merge", "floor", "release")
-BASE = json.loads(Path("build/workloads.json").read_text())["cascade-1.1"]
+EDITIONS = json.loads(Path("build/workloads.json").read_text())
+BASE = EDITIONS["cascade-1.1"]
 
 
 def intermediate(changes):
@@ -97,7 +98,20 @@ def candidate(changes):
     )
 
 
-RELEASE = cascade.GAME
+RELEASE = EDITIONS["cascade-1.2"]
+
+
+def redraw(lines):
+    """Edition 1.3 is 1.2 with different characters in the same places."""
+    result = []
+    for line in lines:
+        if re.search("=>СА2[2-9]$", line):
+            line = line.replace("5858", "5B5D")
+        line = line.replace("5B5D" + "23" * 20 + "5B5D", "3C21" + "5B5D" * 10 + "213E")
+        line = line.replace("HEX(2323)", "HEX(5B5D)")
+        line = line.replace(f'"[]{" " * 20}[]"', f'"<!{" " * 20}!>"')
+        result.append(line)
+    return result
 
 
 def drop(piece=1, rows=(), *, duration=1100, marker=False, again=False, visible=False):
@@ -154,7 +168,7 @@ def previews():
         keys = cascade.contacts(lines)
         for shape, events, end in [(pair[0], [], 80), (pair[1], [(100, 0)], 800)]:
             screen = cascade.screen(cascade.play(events, end, keys))
-            assert [r[32:38] for r in screen[5:7]] == patterns[shape], (
+            assert [r[32:38].replace("[]", "XX") for r in screen[5:7]] == patterns[shape], (
                 seed,
                 pair,
                 screen,
@@ -239,10 +253,11 @@ def main(target):
     variants = HISTORICAL if historical else VARIANTS
     root = ROOT / "1.1" if historical else ROOT
     assert candidate({"merge", "preview", "floor"})["lines"] == RELEASE["lines"]
+    assert redraw(RELEASE["lines"]) == EDITIONS["cascade"]["lines"]
     shapes = geometry.orientations()
     assert all(0 <= a[1] <= b[1] for _, a, b in shapes)
     if target == "cascade-optimize-test":
-        geometry.probe(RELEASE, shapes)
+        geometry.probe(cascade.GAME, shapes)
         previews()
         assert {name: gap for name, gap, _ in floor_cases()}["floor"] <= 650
         # The fourth step is blocked. П1 must validate the restored position

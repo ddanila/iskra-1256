@@ -243,10 +243,11 @@ def main():
             "events": events,
             "durationMs": duration,
         }
-    data["cascade"]["edition"] = "1.2"
+    data["cascade"]["edition"] = "1.3"
     for edition, digest in {
         "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
         "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",
+        "1.2": "96c3936d1c794d5c7b9c201ba17182d641e9d0aba7210e9f556536c7f5b577d5",
     }.items():
         name = f"cascade-{edition}"
         classic = ROOT / f"software/{name}.txt"

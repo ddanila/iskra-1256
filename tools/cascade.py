@@ -19,9 +19,33 @@ def contacts(lines):
     return b"".join(map(encode, lines)).decode().split()
 
 
+def bracketed(lines):
+    return "#HEX(5B5D)=>STR(САИ01,И00,2)" in lines
+
+
+def mark(lines):
+    """Tell settled cells from falling ones on the CRT. Only the ink changes.
+
+    Edition 1.3 draws both as []. Earlier listings already settle as ##."""
+    full = "3C21{}213E"
+    return [
+        line.replace(full.format("5B5D" * 10), full.format("23" * 20)).replace(
+            "HEX(5B5D)", "HEX(2323)"
+        )
+        for line in lines
+    ]
+
+
+def sides(lines):
+    empty = next(line for line in lines if line.endswith("=>СА32")).split('"')[1]
+    return empty[:2], empty[-2:]
+
+
 def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
     """Make a test listing. Rows start at the floor, x is occupied."""
-    return contacts(fixture_lines(GAME["lines"], rows, piece, cleared, spare, visible))
+    return contacts(
+        fixture_lines(mark(GAME["lines"]), rows, piece, cleared, spare, visible)
+    )
 
 
 def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
@@ -33,11 +57,13 @@ def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
     ]:
         lines[lines.index(before)] = after
     start = lines.index("#3=>А00")
+    left, right = sides(lines)
+    settled = "[]" if bracketed(lines) else "##"
     for j, row in enumerate(rows):
         assert len(row) == 10 and set(row) <= {"x", "."}
         if "x" not in row:
             continue
-        cells = "[]" + row.replace(".", "  ").replace("x", "##") + "[]"
+        cells = left + row.replace(".", "  ").replace("x", settled) + right
         lines.insert(start, f"#HEX({cells.encode().hex().upper()})=>СА{16 - j:02}")
     if visible:
         # Floor-only survivors may never be redrawn by the game.
@@ -61,7 +87,7 @@ def play(events, end, keys=None, *, profile=False, step=50000):
 def screen(lines):
     text = screen_text(bytes.fromhex(lines[-1]))
     rows = [text[i : i + 64] for i in range(0, 1024, 64)]
-    assert all(r.startswith("[]") and r[22:24] == "[]" for r in rows), rows
+    assert {(r[:2], r[22:24]) for r in rows} in ({("<!", "!>")}, {("[]", "[]")}), rows
     return rows
 
 
@@ -69,8 +95,9 @@ def board(lines):
     grid = []
     for row in screen(lines):
         pairs = [row[x : x + 2] for x in range(2, 22, 2)]
-        assert set(pairs) <= {"  ", "XX", "##"}, row
-        grid.append("".join(p[0] for p in pairs))
+        ink = "[]" if row.startswith("<!") else "XX"
+        assert set(pairs) <= {"  ", ink, "##"}, row
+        grid.append("".join("X" if p == ink else p[0] for p in pairs))
     return grid
 
 
@@ -82,9 +109,9 @@ def demo():
     profiled = play(events, end, profile=True)
     assert profiled[-3].startswith("R ")
     assert [r for r in profiled if not r.startswith(("P ", "R "))] == lines
-    grid = board(lines)
-    assert grid[1] == "    XX    " and grid[-2:] == ["   # ##   ", "  ##  #   "]
-    assert screen(lines)[5][32:36] == "XXXX"
+    grid = [row.replace("#", "X") for row in board(lines)]
+    assert grid[1] == "    XX    " and grid[-2:] == ["   X XX   ", "  XX  X   "]
+    assert screen(lines)[5][32:36].replace("[]", "XX") == "XXXX"
     (OUT / "game.json").write_text(json.dumps(realtime.snapshot(lines)) + "\n")
     (OUT / "reconstructed.txt").write_text("\n".join(profiled[-3].split()[1:]) + "\n")
     print("\n".join(row.rstrip() for row in screen(lines)))
@@ -161,6 +188,8 @@ def bench(*, enforce=True):
         (10100, 5),
     ]
     lines = play(events, 11600, profile=True)
+    # The last character of a falling cell is ] in 1.3 and X before it.
+    ink = "93" if sides(GAME["lines"])[0] == "<!" else "88"
     polls = [int(r.split()[1]) / 10000 for r in lines if r.startswith("P ")]
     gap = max(b - a for a, b in zip(polls, polls[1:]))
     if enforce:
@@ -175,7 +204,7 @@ def bench(*, enforce=True):
         tick = next(
             int(r.split()[1])
             for r in trace
-            if r.startswith("D ") and r.split()[3:5] == ["88", "16"]
+            if r.startswith("D ") and r.split()[3:5] == [ink, "16"]
         )
         times.append(tick / 10000 - offset)
     p95 = sorted(times)[ceil(0.95 * len(times)) - 1]
@@ -189,7 +218,7 @@ def bench(*, enforce=True):
         ticks = [
             int(r.split()[1]) / 10000
             for r in trace
-            if r.startswith("D ") and r.split()[3:5] == ["88", "12"]
+            if r.startswith("D ") and r.split()[3:5] == [ink, "12"]
         ]
         period = median(b - a for a, b in zip(ticks, ticks[1:]))
         assert abs(period - target) <= 0.2 * target, period

@@ -16,7 +16,9 @@ from . import cascade_reference as ref
 from .console import screen_text
 
 OUT = cascade.OUT / "verification"
-SOURCE = cascade.GAME["lines"]
+RELEASE = cascade.GAME["lines"]
+# A copy with ## for settled cells. The CRT then shows which cells are fixed.
+SOURCE = cascade.mark(RELEASE)
 
 
 def shapes():
@@ -130,7 +132,7 @@ def decode(pc, frame):
         return {"exit": True}
     text = screen_text(raw)
     rows = [text[i : i + 64] for i in range(0, 1024, 64)]
-    if not all(row.startswith("[]") and row[22:24] == "[]" for row in rows):
+    if not all(row.startswith("<!") and row[22:24] == "!>" for row in rows):
         raise ValueError("invalid playfield")
 
     def number(field):
@@ -139,12 +141,12 @@ def decode(pc, frame):
     return dict(
         board=[
             "".join(
-                pair[0] if pair in ("XX", "##", "  ") else "?"
+                {"[]": "X", "##": "#", "  ": " "}.get(pair, "?")
                 for pair in (row[x : x + 2] for x in range(2, 22, 2))
             )
             for row in rows
         ],
-        preview=[row[32:38] for row in rows[5:7]],
+        preview=[row[32:38].replace("[]", "XX") for row in rows[5:7]],
         score=number(rows[1][37:45]),
         level=number(rows[2][40:45]),
         over="KOHEЦ   ПУCK" in rows[-1],
@@ -191,6 +193,9 @@ def compare(case, source=SOURCE):
             if state.over and not prev.over:
                 counts["game-over"] += 1
         expected, actual = picture(state), decode(pc, frame)
+        if cascade.bracketed(source) and "board" in expected:
+            # The release draws settled and falling cells alike.
+            expected["board"] = [r.replace("#", "X") for r in expected["board"]]
         counts["frames"] += 1
         if actual != expected:
             return counts, dict(
@@ -409,7 +414,7 @@ def run(mode):
     folder.mkdir(parents=True, exist_ok=True)
     counts = Counter()
     results = dict(
-        sourceHash=digest(SOURCE), cases=[], counts=counts, evidence=[], status="failed"
+        sourceHash=digest(RELEASE), cases=[], counts=counts, evidence=[], status="failed"
     )
     try:
         cases = []
@@ -435,6 +440,10 @@ def run(mode):
                 raise AssertionError(
                     f"{case.name} at action {diff['index']}, see {path}"
                 )
+            if mode == "regression" and case.random_seed is None:
+                stats, diff = compare(case, RELEASE)
+                counts["release-frames"] += stats["frames"]
+                assert not diff, f"{case.name} differs in the release listing"
             if mode == "mutation":
                 source, field = mutate(case.name)
                 _, d = compare(case, source)

@@ -15,7 +15,7 @@ From a clean Iskra commit with the usual native dependencies, Google Chrome
 Copy both directories under `build/distribution/` into the DAC exhibit's
 `public/iskra-1256/distribution/` without renaming them. Before replacing a Cascade edition,
 copy its complete kit to a sibling directory named for that edition.
-Keep `cascade-1.0/` and `cascade-1.1/` intact so earlier bookmarks still work.
+Keep the existing `cascade-*/` directories intact so earlier bookmarks still work.
 Each manifest identifies the research revision and hashes the files in its directory.
 Chrome can change PDF metadata between renders. Check the hashes of the
 published files against their accompanying manifest.
