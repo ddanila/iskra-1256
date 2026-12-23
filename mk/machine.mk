@@ -319,3 +319,10 @@ cascade-optimize-verify: cascade-optimize
 cascade-optimize-test: live-runner
 	$(PYTHON) -m tools.cascade_optimize $@
 test: cascade-optimize-test
+
+.PHONY: cascade-regression cascade-differential cascade-mutation cascade-stress cascade-verification cascade-circuit
+cascade-regression cascade-differential cascade-mutation cascade-stress cascade-circuit: live-runner
+	$(PYTHON) -m tools.cascade_differential $(patsubst cascade-%,%,$@)
+cascade-circuit: circuit-library-tools
+cascade-verification: cascade-regression cascade-differential cascade-mutation cascade-circuit
+test: cascade-regression

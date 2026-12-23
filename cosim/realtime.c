@@ -42,6 +42,33 @@ static void advance(uint64_t deadline) {
   }
 }
 
+static void frame(void) {
+  for (unsigned i = 0; i < sizeof screen.cells; ++i)
+    printf("%02x", ((uint8_t*)screen.cells)[i]);
+  puts("");
+}
+
+/* Feed one contact per firmware wait, with no free-running idle polls. */
+static void snapshots(unsigned count) {
+  for (unsigned i = 0;; ++i) {
+    printf("W %" PRIu64 " %04x %u ", cpu.instructions, cpu.pc, screen.bells);
+    frame();
+    if (i == count) return;
+    unsigned key;
+    assert(scanf("%u", &key) == 1 && key <= 255 && iskra_tap(&cpu, key));
+    uint64_t limit = cpu.instructions + 20000000;
+    for (;;) {
+      assert(cpu.instructions < limit);
+      iskra_functional_result r = iskra_functional_run(&cpu, limit - cpu.instructions);
+      if (r == ISKRA_F_DISPLAY) display();
+      else {
+        assert(r == ISKRA_F_WAIT && cpu.keys.armed);
+        break;
+      }
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   unsigned kib, keys, slice, end, events;
   assert(fread(rom, 1, sizeof rom, stdin) == sizeof rom);
@@ -51,7 +78,8 @@ int main(int argc, char **argv) {
   iskra_functional_init(&cpu, rom, valid);
   cpu.ram_size = kib * 1024;
   profile = argc == 2 && !strcmp(argv[1], "--profile");
-  if (argc != 1 && !profile) return 2;
+  bool waits = argc == 2 && !strcmp(argv[1], "--wait-frames");
+  if (argc != 1 && !profile && !waits) return 2;
   if (profile) cpu.reads = reads;
   iskra_screen_init(&screen);
   for (;;) {
@@ -66,6 +94,7 @@ int main(int argc, char **argv) {
       --keys;
     }
   }
+  if (waits) { snapshots(events); return 0; }
   printf("L %" PRIu64 " %u\n", cpu.instructions, cpu.pc);
   trace = profile || end <= 5000;
   uint64_t next = slice;
@@ -91,6 +120,5 @@ int main(int argc, char **argv) {
   }
   printf("F %" PRIu64 " %" PRIu64 " %u %u %u %u %u %u\n", cpu.ticks, cpu.instructions,
          writes, cpu.pc, screen.x, screen.y, cpu.keys.armed, cpu.keys.ready);
-  for (unsigned i = 0; i < sizeof screen.cells; ++i) printf("%02x", ((uint8_t*)screen.cells)[i]);
-  puts("");
+  frame();
 }

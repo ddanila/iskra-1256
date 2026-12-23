@@ -21,7 +21,11 @@ def contacts(lines):
 
 def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
     """Make a test listing. Rows start at the floor, x is occupied."""
-    lines = GAME["lines"].copy()
+    return contacts(fixture_lines(GAME["lines"], rows, piece, cleared, spare, visible))
+
+
+def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
+    lines = source.copy()
     for before, after in [
         ("#1=>А04", f"#{piece}=>А04"),
         ("#0=>А02", f"#{cleared}=>А02"),
@@ -41,7 +45,7 @@ def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
         for j, row in enumerate(rows):
             if "x" in row:
                 lines[start:start] = [f"#{16 - j}=>И01", "#ПЕРЕХ П6"]
-    return contacts(lines)
+    return lines
 
 
 def play(events, end, keys=None, *, profile=False, step=50000):

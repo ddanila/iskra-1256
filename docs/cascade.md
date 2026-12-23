@@ -177,6 +177,58 @@ to check WebAssembly against the native screen, clock and execution state.
 For DAC, export from the committed revision and pair
 `build/browser/cascade.json` with the matching live WebAssembly module.
 
+## Checking a refactor against the rules
+
+Run `make cascade-verification` before promoting a listing. The
+[reference game](../tools/cascade_reference.py) represents pieces and
+settled blocks as sets of cells. It rotates points geometrically and
+rebuilds columns from counts after removing full rows. Its hand-worked
+examples live in the [rules tests](../tests/test_cascade_reference.py).
+
+The [comparison harness](../tools/cascade_differential.py) types the
+current workload on a 4 KiB machine. To start from an obstacle, a particular
+orientation or a known generator state, it types a modified copy of the
+listing. Initial rows are drawn through П6. Plain games use the unchanged
+release. The harness reads the CRT at the first gameplay wait and after
+each contact. It checks both characters of each cell, the next piece,
+score, level, game-over prompt and return to the interpreter. This checks
+visible behavior without depending on where П7 stores the board.
+
+The native [runner](../cosim/realtime.c) stops at keyboard waits in
+`--wait-frames` mode. Each W record contains the retired instruction count,
+wait address, bell count and full screen in hexadecimal. Seeded games
+limit consecutive steering inputs to five before a step or drop so they
+stay below the automatic descent threshold. Continuous tests separately
+check the screen before and after gravity and after two right contacts
+at 620 and 655 ms. The latter must move two columns and descend once
+by 1170 ms on 1.2. The circuit replay checks those contacts and a bar
+landing over a single central obstacle. A change to polling speed can
+shift this timing window. Inspect the event trace before attributing a
+difference to the rules.
+
+The regular test suite includes `make cascade-regression`. It checks each
+draw in the generator cycle by loading its predecessor seed, so a blocked
+spawn cannot truncate the cycle. For example, draw 74 from the original
+seed produces 31, still a corner. The longer `make cascade-differential`
+and `make cascade-stress` runs use increasing integer seeds from zero.
+They mix empty boards, irregular stacks and translated gaps for single
+and chained clears. Only the stress run is separate from the verification
+target. These samples do not exhaust possible positions or input timings.
+
+Each campaign writes `report.md` and `report.json` in its own directory
+under `build/cascade/verification/`. On a mismatch, use the replay command
+in the report. It checks the listing hashes and repeats the reduced input
+against the stored screen and trace. The reducer removes contacts while
+preserving the set of fields that disagree. Preserve a confirmed defect
+as a named case in the harness before changing the game.
+
+`make cascade-mutation` first checks the unmodified controls. Each altered
+listing must then disagree in the intended field and reproduce that
+difference from saved evidence. An interpreter error or broken fixture
+fails the run. The mutation directory therefore contains intentional
+mismatches even on success. If a refactor moves a fixture or mutation
+site, update the corresponding source match and keep its behavioral check.
+
 ## Generating geometry on the Iskra
 
 This earlier experiment uses Cascade 1.0. The packed candidate
