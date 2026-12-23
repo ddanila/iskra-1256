@@ -51,6 +51,14 @@ The manual describes the first. We have no manual or drawing for the М1.
 | Long strip | Operators 16–30 over 1–15, ВСТАВКА and six arrows | Language words only, from SUBROUTINE/PROCEDURE to WRITE(/ВЫВОД( |
 | Left of the number row | Blanked opening | Slide switch. T shows in one position, R in the other |
 | RESET | Small recessed button on a white plate | Full-width red key above a white plate |
+| Two or more legends | Second register small in the lower right corner, words centred | Centred stack, commands divided by a line |
+| S24, second register | Solid triangle | Same |
+| S33 | Long bar at the top edge | Short dash in the middle |
+| Between ФИКСАЦИЯ and НИЖНИЙ РЕГИСТР | Small round part | Same |
+
+Manual §6.3, p. 13, lists an АЛ102ВМ light-emitting diode without saying what
+it shows. The round part is probably that diode, and its place between the
+register keys suggests the lock. The photographs do not show it lit.
 
 The strips support one contact order for both keyboards. Read the last seven
 keys of each from left to right:
