@@ -117,15 +117,44 @@ static bool stopping;
 static unsigned until_stop;
 static uint64_t end;
 
+/* The scripted loader and the clocked worker share one machine. Deadlines
+ * are absolute tenths of a microsecond, representable exactly by JS for
+ * decades of continuous execution. */
+static uint64_t writes;
+EXPORT(live_ticks) double live_ticks(void) { return (double)cpu.ticks; }
+EXPORT(live_steps) double live_steps(void) { return (double)cpu.instructions; }
+EXPORT(live_writes) double live_writes(void) { return (double)writes; }
+EXPORT(live_keys) unsigned live_keys(void) { return cpu.keys.armed | cpu.keys.ready << 1; }
+EXPORT(live_key) int live_key(unsigned code) { return iskra_tap(&cpu, code); }
+EXPORT(live_until) int live_until(double deadline) {
+  if (trainer || !(deadline >= 0 && deadline <= live_ticks() + 10000000)) return -1;
+  while (cpu.ticks < (uint64_t)deadline) {
+    if (pending == sizeof paper) return 1;
+    iskra_functional_result result = iskra_run_until(&cpu, (uint64_t)deadline);
+    if (result == ISKRA_F_LIMIT) break;
+    if (result == ISKRA_F_DISPLAY) {
+      iskra_screen_write(&screen, cpu.output);
+      ++writes;
+    } else if (result == ISKRA_F_PRINT) paper[pending++] = cpu.output;
+    else return result;
+  }
+  return 0;
+}
+
 /* Return 1 between slices so the browser can deliver ОСТАН during СЧЕТ.
  * Resume with -3. Use -4 to request a stop on the next armed poll. */
 EXPORT(slice) int slice(int code, unsigned stop_after) {
+  if (cpu.continuous) {
+    cpu.continuous = false;
+    end = cpu.instructions + 20000000;
+  }
   if (code >= -2) {
     stopping = false;
     until_stop = stop_after;
   }
   if (code == -4) stopping = true;
   if (code == -2 || code == -1) {
+    writes = 0;
     last_poll = 0;
     pending = 0;
   }

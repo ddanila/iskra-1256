@@ -137,3 +137,30 @@ timing remain unverified. The [trainer audit](firmware-audit.md#keyboard-reset-a
 separately pulses S108 at an idle boundary and records the first key read
 by the restart path. ОСТАН uses the next armed poll. The worker yields
 between instruction batches to accept the interrupt.
+
+## Continuous execution
+
+Run `make realtime-test` to replay the [motion probe](../software/motion.txt)
+on a 4 KiB П7. The usual console yields to the host on an idle keyboard
+read or repeated POLL. The probe switches to continuous execution at the
+first wait after loading. Command 4 then returns status 1 while the
+keyboard is armed. The interpreter can read that result, do more work
+and check again. Unarmed contacts are lost. There is no synthetic key
+to keep the program moving.
+
+Without input the pair returns to the top before the obstacle. A 6 moves
+it right so it passes the obstacle and reaches the last row. A 4 brings
+it back. The top marker and obstacle should stay fixed. The
+[runner](../tools/realtime.py) measures latency through the second X
+written to device 5. It replays the accepted contacts at the same
+retirement boundaries on the circuit model. The two runs share the
+keyboard model. Agreement checks the execution path, leaving keyboard
+electronics and physical timing open.
+
+The clock uses tenths of a microsecond from 3.030.002 ТО, table 1.
+The model rounds 6.25 μs per decimal byte once per instruction and uses
+1.6 μs for an answered I/O instruction or 5 μs on timeout. It omits
+RAM refresh stalls, variable response delays and CRT scanning. Absolute
+deadlines carry the last instruction's overshoot into the next slice.
+Use `make check-realtime-browser` with the [browser toolchain](../README.md)
+to compare the same session in WebAssembly.

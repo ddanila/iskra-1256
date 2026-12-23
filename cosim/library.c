@@ -80,7 +80,25 @@ static void press(iskra_keyboard *k,unsigned key) {
   if(key&128) assert(iskra_contact(k,ISKRA_SHIFT,false));
   assert(k->ready);
 }
+/* A live replay starts at the same idle boundary as the scripted
+ * loader. Supply only contact retirements and codes, never CPU state. */
+static bool continuous;
+static unsigned due, tap;
+static void next_tap(void) {
+  int fields = scanf("%u%x", &due, &tap);
+  if (fields == EOF) due = 0;
+  else if (fields != 2 || due <= retired || tap > 255 || (tap & 127) >= ISKRA_RESET-1) exit(2);
+}
+static void live_input(iskra_keyboard *k) {
+  if (continuous && retired == due) {
+    assert(k->armed);
+    press(k, tap);
+    next_tap();
+  }
+}
+
 static bool wait_key(iskra_keyboard *k,unsigned pc) {
+  if(continuous) return false;
   if(!k->armed || until_stop || stopping || interrupt_at) {
     printf("S %u %04x unexpected_wait\n",retired,pc);
     return true;
@@ -92,6 +110,11 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
          retired,pc,digest,frame,screen.x,screen.y,screen.width,screen.height,screen.bells);
   char token[40];
   if(scanf("%39s",token)==EOF) return true;
+  if(!trainer && !strcmp(token,"continuous")) {
+    continuous=true;
+    next_tap();
+    return false;
+  }
   if(trainer && pc==0x0f10 && !strcmp(token,"reset")) {
     pulse=true;
     active=retired;
@@ -159,6 +182,8 @@ static void run(unsigned kib) {
       exit(3);
     }
 #endif
+    m.continuous=continuous;
+    live_input(&m.keys);
     check_interrupt(retired,&stopping);
     if(stopping && m.keys.armed) {press(&m.keys,0x4e); stopping=false;}
     bool quiet=rally && !stopping && !until_stop && interrupt_idle(&m,active);
@@ -279,6 +304,7 @@ static void run(unsigned kib) {
     }
     if(ev&ISKRA_EV_CAPTURE) {
       pc=iskra_machine_observe(&m).address;
+      live_input(k);
       check_interrupt(retired,&stopping);
       if(stopping && k->armed) {press(k,0x4e); stopping=false;}
       if(rally && !stopping && !until_stop && k->armed && k->irq_enable && retired-active>=150000)

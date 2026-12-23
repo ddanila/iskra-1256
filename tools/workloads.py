@@ -226,6 +226,14 @@ def main():
         programs.append(entry)
 
     data = {"programs": programs, "trainer": {"programs": trainer_catalog.programs()}}
+    lines = (ROOT / "software/motion.txt").read_text().splitlines()
+    data["motion"] = {
+        "lines": lines,
+        "contacts": b"".join(map(encode, lines)).decode().split(),
+        "ramKiB": 4,
+        "events": [[120, 6], [850, 4]],
+        "durationMs": 1400,
+    }
     out = ROOT / "build"
     out.mkdir(exist_ok=True)
     (out / "workloads.json").write_text(json.dumps(data, ensure_ascii=False) + "\n")

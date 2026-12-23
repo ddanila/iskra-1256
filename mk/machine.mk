@@ -277,3 +277,13 @@ cassette-recovery-test: cassette-analyze functional circuit-library-tools
 cassette-test: cassette-hdl functional
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_checks
 	PYTHONDONTWRITEBYTECODE=1 $(CASSETTE_PYTHON) -m tools.cassette_replay
+
+.PHONY: realtime-test
+realtime-test: functional workload-catalog circuit-library-tools
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/realtime.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/realtime
+	$(PYTHON) tools/realtime.py
+
+.PHONY: check-realtime-browser
+check-realtime-browser: browser realtime-test
+	node tools/check-realtime.mjs
+check-browser: check-realtime-browser
