@@ -47,7 +47,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 
 - [Write your first program](docs/assembly.md), [instruction reference](docs/assembly-reference.md)
 - [Trainer](docs/trainer.md) and the [1986 FORTRAN manual](docs/fortran-1986.md)
-- [Software survey](docs/compatibility.md), [games](docs/games.md),
+- [Software survey](docs/compatibility.md), [photographed games](docs/games.md), [Cascade](docs/cascade.md),
   [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/)
 - [Historical sources](docs/literature.md), [1982 museum archive](docs/museum.md)
 

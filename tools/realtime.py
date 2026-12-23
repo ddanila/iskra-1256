@@ -11,19 +11,20 @@ keys = probe["contacts"]
 ram = probe["ramKiB"]
 
 
-def run(events, end, step=50000):
-    args = [ram, len(keys), step, end, len(events), *keys]
+def run(events, end, step=50000, *, contacts=keys, profile=False):
+    args = [ram, len(contacts), step, end, len(events), *contacts]
     for ms, code in events:
         args.extend([ms, code])
     data = rom + " ".join(map(str, args)).encode()
-    return (
-        subprocess.check_output([root / "realtime"], input=data).decode().splitlines()
-    )
+    cmd = [root / "realtime"]
+    if profile:
+        cmd.append("--profile")
+    return subprocess.check_output(cmd, input=data).decode().splitlines()
 
 
-def circuit(lines):
+def circuit(lines, contacts=keys, prefix=root / "motion"):
     stop = int(lines[-2].split()[2])
-    schedule = [*keys, "continuous"]
+    schedule = [*contacts, "continuous"]
     for row in lines:
         if row.startswith("K "):
             _, _, retired, code, accepted = row.split()
@@ -36,10 +37,10 @@ def circuit(lines):
         data = subprocess.check_output(
             [f"build/circuit/library-{model}", *args], input=raw
         )
-        (root / f"motion-{model}.log").write_bytes(data)
+        prefix.with_name(f"{prefix.name}-{model}.log").write_bytes(data)
         assert data.endswith(f"S {stop} budget\n".encode())
         outputs.append(data)
-    assert outputs[0] == outputs[1], "compare build/functional/motion-*.log"
+    assert outputs[0] == outputs[1], f"compare {prefix}-*.log"
 
 
 def check(events, end):
@@ -49,7 +50,7 @@ def check(events, end):
     assert frame[0] == ord("I") and frame[520:522] == b"++"
     output = [list(map(int, row.split()[1:])) for row in lines if row.startswith("D ")]
     blocks = [(t, x, y) for t, _, value, x, y in output if value == 88 and x % 2 == 0]
-    _, ticks, steps, writes, pc, x, y, armed, ready = lines[-2].split()
+    _, ticks, steps, writes, *_ = lines[-2].split()
     assert int(writes) == len(output) and int(ticks) >= end * 10000
     print(f"{ticks} ticks, {steps} total instructions, {writes} live CRT bytes")
     if not events:
@@ -67,7 +68,13 @@ def check(events, end):
         assert latency <= 100
     circuit(lines)
     print("Circuit replay agrees through the last retirement.")
-    result = dict(
+    result = snapshot(lines)
+    (root / "motion.json").write_text(json.dumps(result) + "\n")
+
+
+def snapshot(lines):
+    _, ticks, steps, writes, pc, x, y, armed, ready = lines[-2].split()
+    return dict(
         ticks=int(ticks),
         steps=int(steps),
         pc=int(pc),
@@ -78,7 +85,6 @@ def check(events, end):
         cells=lines[-1],
         writes=int(writes),
     )
-    (root / "motion.json").write_text(json.dumps(result) + "\n")
 
 
 if __name__ == "__main__":

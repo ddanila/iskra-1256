@@ -2,15 +2,17 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const { motion } = JSON.parse(read("workloads.json"));
-const expected = JSON.parse(read("functional/motion.json"));
+const cascade = process.argv[2] === "cascade";
+const workload = cascade ? "cascade" : "motion";
+const program = JSON.parse(read("workloads.json"))[workload];
+const expected = JSON.parse(read(cascade ? "cascade/game.json" : "functional/motion.json"));
 const { instance: { exports: cpu } } = await WebAssembly.instantiate(read("browser/iskra.wasm"));
 cpu._initialize();
-assert.equal(cpu.configure(motion.ramKiB), 0);
+assert.equal(cpu.configure(program.ramKiB), 0);
 assert.equal(cpu.advance(-1, 0), 0);
-for (const token of motion.contacts) assert.equal(cpu.advance(parseInt(token, 16), 0), 0);
+for (const token of program.contacts) assert.equal(cpu.advance(parseInt(token, 16), 0), 0);
 let next = 17000;
-for (const [ms, code] of [...motion.events, [motion.durationMs]]) {
+for (const [ms, code] of [...program.events, [program.durationMs]]) {
   while (next < ms * 10000) {
     assert.equal(cpu.live_until(next), 0);
     next += 17000;
@@ -30,5 +32,5 @@ assert.equal(cpu.live_ticks(), 0);
 console.log("Timed keyboard, screen and retirement counts agree with native P7.");
 
 const { research, core, sha256 } = JSON.parse(read("browser/machine.json"));
-writeFileSync(new URL("../build/browser/live.json", import.meta.url),
-  JSON.stringify({ research, core, sha256, lines: motion.lines, contacts: motion.contacts }) + "\n");
+writeFileSync(new URL(cascade ? "../build/browser/cascade.json" : "../build/browser/live.json", import.meta.url),
+  JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts }) + "\n");

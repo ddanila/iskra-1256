@@ -5,12 +5,14 @@
 #include <assert.h>
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
 
 static iskra_functional cpu;
 static iskra_screen screen;
 static uint8_t rom[16384], valid[16384];
 static unsigned writes;
-static bool trace;
+static bool trace, profile;
+static uint8_t reads[16384];
 
 static void display(void) {
   iskra_screen_write(&screen, cpu.output);
@@ -23,7 +25,15 @@ static void display(void) {
 
 static void advance(uint64_t deadline) {
   while (cpu.ticks < deadline) {
-    iskra_functional_result r = iskra_run_until(&cpu, deadline);
+    iskra_functional_result r;
+    if (profile) {
+      cpu.continuous = true;
+      /* П7 v3 F08 selects the keyboard before this command instruction. */
+      if (cpu.pc == 0x1f3b && cpu.device == 1 && cpu.acc == 4)
+        printf("P %" PRIu64 "\n", cpu.ticks);
+      r = iskra_functional_step(&cpu);
+      if (r == ISKRA_F_STEP) continue;
+    } else r = iskra_run_until(&cpu, deadline);
     if (r == ISKRA_F_DISPLAY) display();
     else if (r != ISKRA_F_LIMIT) {
       fprintf(stderr, "execution stopped at %04x (%u)\n", cpu.pc, r);
@@ -32,7 +42,7 @@ static void advance(uint64_t deadline) {
   }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   unsigned kib, keys, slice, end, events;
   assert(fread(rom, 1, sizeof rom, stdin) == sizeof rom);
   assert(fread(valid, 1, sizeof valid, stdin) == sizeof valid);
@@ -40,6 +50,9 @@ int main(void) {
   assert(kib && kib <= 64 && slice);
   iskra_functional_init(&cpu, rom, valid);
   cpu.ram_size = kib * 1024;
+  profile = argc == 2 && !strcmp(argv[1], "--profile");
+  if (argc != 1 && !profile) return 2;
+  if (profile) cpu.reads = reads;
   iskra_screen_init(&screen);
   for (;;) {
     assert(cpu.instructions < 20000000);
@@ -54,7 +67,7 @@ int main(void) {
     }
   }
   printf("L %" PRIu64 " %u\n", cpu.instructions, cpu.pc);
-  trace = end <= 5000;
+  trace = profile || end <= 5000;
   uint64_t next = slice;
   for (unsigned i = 0; i <= events; i++) {
     unsigned ms = end, code = 0;
@@ -69,6 +82,12 @@ int main(void) {
       bool accepted = iskra_tap(&cpu, code);
       printf("K %" PRIu64 " %" PRIu64 " %u %u\n", cpu.ticks, cpu.instructions, code, accepted);
     }
+  }
+  if (profile) {
+    printf("R");
+    for (unsigned i = 0; i < sizeof reads; ++i)
+      if (reads[i] && valid[i] == 2) printf(" %04x", i);
+    putchar('\n');
   }
   printf("F %" PRIu64 " %" PRIu64 " %u %u %u %u %u %u\n", cpu.ticks, cpu.instructions,
          writes, cpu.pc, screen.x, screen.y, cpu.keys.armed, cpu.keys.ready);
