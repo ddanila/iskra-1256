@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze"].find(name => name === process.argv[2]);
+const game = ["cascade", "sokoban", "maze", "game2048"].find(name => name === process.argv[2]);
 const workload = game ?? "motion";
 if (process.argv[2] === "geometry") {
   for (const variant of ["reference", "packed", "procedural"]) {

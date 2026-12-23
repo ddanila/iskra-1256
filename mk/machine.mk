@@ -316,6 +316,15 @@ check-maze-browser: browser maze
 	node tools/check-realtime.mjs maze
 check-browser: check-maze-browser
 
+.PHONY: game2048 game2048-test game2048-bench game2048-verify check-game2048-browser
+game2048 game2048-test game2048-bench game2048-verify: live-runner
+	$(PYTHON) -m tools.game2048 $@
+game2048-verify: circuit-library-tools
+test: game2048-test
+check-game2048-browser: browser game2048
+	node tools/check-realtime.mjs game2048
+check-browser: check-game2048-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
