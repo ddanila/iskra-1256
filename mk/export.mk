@@ -1,7 +1,6 @@
 cpu-accuracy-export: publication-check cpu-accuracy-report browser
 	$(PYTHON) -m tools.export_audit accuracy
 
-firmware-export: override RESTORED = 1
 firmware-export: publication-check firmware-reader firmware-verify
 	node tools/check-audit.mjs
 	$(PYTHON) -m tools.export_audit firmware
@@ -12,7 +11,6 @@ p7-audit-export: publication-check p7-audit-report browser
 .PHONY: firmware-reader reader-test
 
 .PHONY: research-export
-research-export: override RESTORED = 1
 research-export: publication-check research-status defects-report configuration-report p7-confidence-report browser
 	$(PYTHON) -m tools.export_research
 	node tools/check-research.mjs

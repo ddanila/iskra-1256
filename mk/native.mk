@@ -240,26 +240,27 @@ build/k-trace: cosim/k_trace.c $(MACHINE)
 	mkdir -p build
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $(filter %.c,$^)
 
-k-integrated-diff: build/k-trace
-	@set -e; for preset in 1 2; do for c4 in 0 1; do \
-	  for pins in xxxxxx 000000 101010 1x01x0 111111; do \
-	    out=build/k-$$preset-$$c4-$$pins; echo $$out; \
-	    ./build/k-trace $$preset $$c4 $$pins > $$out.txt; \
-	    iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$$preset \
-	      -Pk_check_integrated.C4=$$c4 "-DK_PINS=6'b$$pins" \
-	      -o $$out.vvp rtl/*.sv cosim/k_check_integrated.sv; \
-	    vvp $$out.vvp +trace=$$out.txt; \
-	  done; done; done
+# One target per preset, C4 level and pin state lets make -j spread the simulations.
+K_CASES = $(foreach preset,1 2,$(foreach c4,0 1,$(addprefix k-$(preset)-$(c4)-,xxxxxx 000000 101010 1x01x0 111111)))
+.PHONY: $(K_CASES)
+k-integrated-diff: $(K_CASES)
+$(K_CASES): k-%: build/k-trace
+	@set -e; echo build/$@; \
+	set -- $(subst -, ,$*); \
+	./build/k-trace $$1 $$2 $$3 > build/$@.txt; \
+	iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$$1 \
+	  -Pk_check_integrated.C4=$$2 "-DK_PINS=6'b$$3" \
+	  -o build/$@.vvp rtl/*.sv cosim/k_check_integrated.sv; \
+	vvp build/$@.vvp +trace=build/$@.txt
 
-.PHONY: k-boot-diff
-k-boot-diff: build/k-trace rom-analysis
-	@set -e; for preset in 1 2; do \
-	  out=build/k-boot-$$preset; \
-	  ./build/k-trace $$preset 0 111111 boot < build/candidate/rom.bin > $$out.txt; \
-	  iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$$preset \
-	    -o $$out.vvp rtl/*.sv cosim/k_check_integrated.sv; \
-	  vvp $$out.vvp +boot +trace=$$out.txt; \
-	done
+K_BOOTS = k-boot-1 k-boot-2
+.PHONY: k-boot-diff $(K_BOOTS)
+k-boot-diff: $(K_BOOTS)
+$(K_BOOTS): k-boot-%: build/k-trace rom-analysis
+	@set -e; ./build/k-trace $* 0 111111 boot < build/candidate/rom.bin > build/$@.txt; \
+	iverilog -g2012 -Wall -s k_check_integrated -Pk_check_integrated.PRESET=$* \
+	  -o build/$@.vvp rtl/*.sv cosim/k_check_integrated.sv; \
+	vvp build/$@.vvp +boot +trace=build/$@.txt
 
 boot-progress: k-integrated-diff k-boot-diff
 

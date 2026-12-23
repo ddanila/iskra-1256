@@ -1,4 +1,3 @@
-firmware-reader: override RESTORED = 1
 firmware-reader: firmware-expanded firmware-listings firmware-audit-report reader-test build/functional/firmware-digits
 	build/functional/firmware-digits build/trainer/rom.bin build/functional/p7.bin
 	node tools/build-reader.mjs

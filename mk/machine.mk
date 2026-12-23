@@ -33,6 +33,13 @@ software-index:
 compatibility compatibility-report: functional
 	PYTHONPATH=. $(PYTHON) tools/compatibility.py $(if $(CASE),--case "$(CASE)") $(if $(filter 1,$(FETCH)),--fetch-bottles)
 
+# These need the full catalog. It is built once per run, so naming one of them
+# decides its contents for every goal, whichever goal reaches it first.
+RESTORED_GOALS = firmware-audit firmware-search firmware-audit-verify firmware-reader firmware-export research-export
+$(RESTORED_GOALS): override RESTORED = 1
+ifneq ($(filter $(RESTORED_GOALS),$(MAKECMDGOALS)),)
+override RESTORED = 1
+endif
 .PHONY: workload-catalog browser
 workload-catalog:
 	$(PYTHON) tools/workloads.py $(if $(filter 1,$(RESTORED)),--restored)

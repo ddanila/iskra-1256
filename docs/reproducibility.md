@@ -2,7 +2,12 @@
 
 Run `make doctor` to see which tools and generated inputs are available.
 Use `make test-fast` for edit cycles and `make test` before publishing. The
-latter includes the longer startup and device comparisons.
+latter includes the longer startup and device comparisons. Both can run in
+parallel, for example `make -j6 test`.
+
+After changing C code here or in the core, run `make -j6 test-sanitize`. It
+repeats the suite and stops at the first invalid memory access or undefined
+operation, which a matching trace can hide. After changing Python, run `make lint`.
 
 | Optional tool | Needed for |
 |---|---|

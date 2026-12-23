@@ -33,6 +33,16 @@ class ResearchBuild(unittest.TestCase):
         ):
             self.assertNotIn(browser_step, plan)
 
+    def test_catalog_ignores_goal_order(self):
+        for goals in (
+            ["p7-audit-report", "firmware-search"],
+            ["firmware-search", "p7-audit-report"],
+        ):
+            plan = subprocess.check_output(["make", "-n", *goals], text=True)
+            self.assertIn("tools/workloads.py --restored", plan)
+        plan = subprocess.check_output(["make", "-n", "p7-audit-report"], text=True)
+        self.assertNotIn("--restored", plan)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

@@ -5,7 +5,8 @@ schematics fork. Changes to the portable C components belong in dac-emulation.
 Keep this repository for original research, reference logic and comparison tools.
 Use build/ for generated evidence, ROMs and exports. Keep observations separate
 from interpretation and identify the drawing variant behind a signal name.
-Run make test for the native and HDL checks.
+Run make -j6 test for the native and HDL checks, make test-sanitize after
+changing C and make lint after changing Python.
 
 Commit and push the core in dac-emulation, then update the gitlink here
 before pushing harness changes that need it. Keep scripts that produce

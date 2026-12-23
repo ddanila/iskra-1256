@@ -1,0 +1,8 @@
+# Report likely mistakes only. Layout and import order are left to the author.
+required-version = "==0.17.7"
+target-version = "py311"
+
+[lint]
+select = ["E9", "F", "B", "PLE", "PLW1510", "RUF059"]
+# A bare zip() is accepted: whether the lengths must match is up to the caller.
+ignore = ["B905"]

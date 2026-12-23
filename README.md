@@ -71,7 +71,7 @@ the Python and the pinned Z3 that it installs in `.venv`.
 ```sh
 make sources    # submodules and a local virtual environment
 make doctor     # which tools and inputs are available
-make test
+make -j6 test
 make viewer     # schematics at http://127.0.0.1:8081
 ```
 

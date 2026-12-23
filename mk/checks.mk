@@ -1,3 +1,13 @@
+# Rerun the whole suite with memory and undefined-behavior checks in the C programs.
+# A different CC rebuilds every cached program, both here and on the next normal run.
+SANITIZE = -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
+.PHONY: lint test-sanitize
+lint:
+	$(if $(VENV),$(VENV)/)ruff check tools tests cosim
+# These programs run once and leave their memory to the system at exit.
+test-sanitize:
+	ASAN_OPTIONS=detect_leaks=0 $(MAKE) test CC="$(CC) $(SANITIZE)"
+
 .PHONY: docs-check doctor evidence-check publication-check test-fast test-incremental
 docs-check:
 	$(PYTHON) -m tools.docs_check

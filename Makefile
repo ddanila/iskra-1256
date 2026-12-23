@@ -11,7 +11,7 @@ all: boot-progress inventory schematic-index probe keyprobe cosim fetch boot-dif
 
 sources:
 	git submodule update --init --depth 1
-	$(MAKE) .venv/ready .venv/z3-ready
+	$(MAKE) .venv/ready .venv/tools-ready
 
 .venv/ready: $(SCANS)/serve.py
 	$(PYTHON) -c 'import sys; assert sys.version_info >= (3,11), "set PYTHON to Python 3.11+"'
@@ -20,8 +20,8 @@ sources:
 	touch $@
 
 # The proofs need this exact solver. The wheel includes its command-line program.
-.venv/z3-ready: Makefile .venv/ready
-	$(PY) -m pip install z3-solver==4.13.3.0
+.venv/tools-ready: Makefile .venv/ready
+	$(PY) -m pip install z3-solver==4.13.3.0 ruff==0.17.7
 	touch $@
 
 viewer: .venv/ready
@@ -36,9 +36,12 @@ manual:
 rom-analysis:
 	$(PYTHON) tools/rom.py
 
-test: keyprobe boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory
-	$(PYTHON) cosim/sweep.py
+test: keyprobe boot-progress cosim fetch trace-nested boot-diff instruction-map branch-report alu ram datapath memory sweep
 	$(PYTHON) -m unittest discover -s tests -v
+
+.PHONY: sweep
+sweep: trace-diff
+	$(PYTHON) cosim/sweep.py
 
 include mk/native.mk
 include mk/machine.mk

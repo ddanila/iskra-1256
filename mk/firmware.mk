@@ -43,7 +43,6 @@ firmware-completion: functional
 FIRMWARE_SEED ?= 1256
 FIRMWARE_COUNT ?= 2048
 .PHONY: firmware-audit firmware-search firmware-audit-verify firmware-audit-report
-firmware-audit firmware-search firmware-audit-verify: override RESTORED = 1
 firmware-search: firmware-trace circuit-library-tools
 firmware-audit firmware-audit-verify: trainer-coverage circuit-library-tools build/functional/dictionary
 firmware-audit:
