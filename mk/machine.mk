@@ -325,6 +325,15 @@ check-game2048-browser: browser game2048
 	node tools/check-realtime.mjs game2048
 check-browser: check-game2048-browser
 
+.PHONY: laser laser-test laser-bench laser-verify check-laser-browser
+laser laser-test laser-bench laser-verify: live-runner
+	$(PYTHON) -m tools.laser $@
+laser-verify: circuit-library-tools
+test: laser-test
+check-laser-browser: browser laser
+	node tools/check-realtime.mjs laser
+check-browser: check-laser-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))

@@ -18,13 +18,14 @@ GUIDE = Path("tools/distribution.html")
 SAVE = "ВЫВОДП(,)"
 LOAD = "ВВОДП(,)"
 RUN = "СЧЕТ"
-PROGRAMS = ("calibration", "cascade", "sokoban", "maze", "game2048")
+PROGRAMS = ("calibration", "cascade", "sokoban", "maze", "game2048", "laser")
 # Keys that show four different screens and leave the game.
 PLAYS = {
     "cascade": "@04 05 00 4e",
     "sokoban": "@08 04 04 4e",
     "maze": "@51 08 06 4e",
     "game2048": "@51 04 02 4e",
+    "laser": "@51 05 06 4e",
 }
 
 
