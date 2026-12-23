@@ -19,7 +19,7 @@ if __name__ == "__main__" and sys.prefix == sys.base_prefix:
 try:
     import numpy as np
 except ImportError:
-    raise SystemExit("Install numpy in the project .venv to use cassette tools")
+    raise SystemExit("Install numpy in the project .venv to use cassette tools") from None
 
 CRB = ROOT / "build/cassette/crb"
 ZONE = 256

@@ -154,7 +154,7 @@ def rtl_proof(case, top, expansion=False):
               + ("chparam -set EXPANSION 1 memory_proof; " if expansion else "") +
               f"prep -top {top} -flatten; async2sync; memory; opt; check -assert; ")
     script += f"sat {opts}; sat {opts} -prove bad 0 -verify -dump_json {model}" + ("" if mem else " -prove-skip 1")
-    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60)
+    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60, check=False)
     content = log.read_text()
     case["property"] = top + " bad == 0"
     if (run.returncode or "SAT solving finished - model found:" not in content or

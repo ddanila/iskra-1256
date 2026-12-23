@@ -78,7 +78,7 @@ def c_proof(case, op, kind, core=CORE, fault=None):
         sentinel = reach and kind in memory.FAMILIES
         if sentinel:
             attempt += ["--property", "main.assertion.7"]
-        run = subprocess.run(attempt, capture_output=True, timeout=90)
+        run = subprocess.run(attempt, capture_output=True, timeout=90, check=False)
         log = EVIDENCE / (label + (".reach.json" if reach else ".json"))
         log.write_bytes(run.stdout)
         if run.stderr:
@@ -146,7 +146,7 @@ def rtl_proof(case, op, kind, rtl=Path("rtl"), fault=False):
     script = (f"read_verilog -sv {' '.join(map(str, paths))}; prep -top equivalence -flatten; "
               f"opt; check -assert; sat {options}; sat {options} {prove}" +
               (" -prove-skip 1" if seq else ""))
-    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60)
+    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60, check=False)
     content = log.read_text()
     case["property"] = kind + "_bad == 0"
     if model.exists():

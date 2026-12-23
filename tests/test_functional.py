@@ -10,7 +10,7 @@ from tools.functional import ROOT, image
 class Functional(unittest.TestCase):
     def transcript(self, text=""):
         keys = b"".join(encode(line) for line in text.splitlines())
-        result = subprocess.run(command(), input=keys, capture_output=True, timeout=10)
+        result = subprocess.run(command(), input=keys, capture_output=True, timeout=10, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(b"keyboard wait", result.stderr)
         self.assertTrue(result.stdout.endswith(b":"))
@@ -27,7 +27,7 @@ class Functional(unittest.TestCase):
             mask.write(valid)
             mask.flush()
             result = subprocess.run([*command()[:2], mask.name], input=b"",
-                                    capture_output=True, timeout=10)
+                                    capture_output=True, timeout=10, check=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"fault=216a", result.stderr)
         self.assertFalse(result.stdout)

@@ -49,7 +49,7 @@ def vectors(smoke):
 
 def native(seed, data, *, fault=0, trace=False, limit=LIMIT, bench=False, config=(), out=OUT):
     p = subprocess.run([RUNNER, str(fault), str(int(trace)), str(limit), str(int(bench)), *map(str, config)],
-                       input=seed + data, capture_output=True, timeout=60)
+                       input=seed + data, capture_output=True, timeout=60, check=False)
     check(p.returncode == 0 and len(p.stdout) * 20 == len(data) * WIDTH, p.stderr[-500:])
     stats = dict(hits={}, branches={})
     for line in p.stderr.decode().splitlines():
@@ -231,7 +231,7 @@ def main():
     rows = vectors(action == "smoke")
     if args.case:
         one = [(args.case, rows[args.case])]
-        data, stats = native(seed, one[0][1][0], trace=True)
+        data, _stats = native(seed, one[0][1][0], trace=True)
         print(data.hex(), OUT / "trace.txt")
         check(not any(failures(one, data)), list(failures(one, data)))
         return

@@ -19,7 +19,7 @@ MANUAL = "https://retro-computer.ru/Lists/DocumentList/Attachments/3/ISKRA-1256(
 def inventory():
     records = []
     for repo in (SCANS, HARDWARE):
-        def git(*args):
+        def git(*args, repo=repo):
             return subprocess.check_output(["git", "-C", repo, *args]).decode().strip()
 
         if not (repo / ".git").exists():

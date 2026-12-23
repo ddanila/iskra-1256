@@ -44,7 +44,7 @@ def reduction(case, core):
     lemma.write_text('extern int nondet_int(void);\nint main(void) { int value = nondet_int();\n'
                      '  __CPROVER_assume(value >= -10 && value <= 19);\n'
                      f'  __CPROVER_assert(({QUOTIENT}) == ({REDUCED}), "quotient");\n}}\n')
-    proof = subprocess.run([CBMC, lemma, "--signed-overflow-check"], capture_output=True, timeout=30)
+    proof = subprocess.run([CBMC, lemma, "--signed-overflow-check"], capture_output=True, timeout=30, check=False)
     (EVIDENCE / "c-decimal-quotient.log").write_bytes(proof.stdout + proof.stderr)
     if proof.returncode or b"quotient: SUCCESS" not in proof.stdout:
         raise ValueError("unproved signed carry reduction")
@@ -76,13 +76,13 @@ def solve(op, offset, core, source, label, prop=None, reach=False):
             cmd += ["--property", f"main.assertion.{prop}"]
         if reach:
             cmd += ["-DREACH"]
-        run = subprocess.run(cmd, capture_output=True, timeout=30)
+        run = subprocess.run(cmd, capture_output=True, timeout=30, check=False)
         if run.returncode:
             raise ValueError((run.stdout + run.stderr).decode()[-500:])
         script = query(path.read_text())
         def z3(extra):
             return subprocess.run(["z3", "-in"], input=script + extra, text=True,
-                                  capture_output=True, timeout=75)
+                                  capture_output=True, timeout=75, check=False)
         answer = z3("")
         verdict = answer.stdout.strip()
         if verdict == "sat" and not reach:
@@ -138,7 +138,7 @@ def rtl(case, top, root=Path("rtl"), fault=False):
     elif not fault:
         script += "sat -show-inputs; " if top == "decimal_pair" else f"sat {opts} -set-at 32 second 1 -show-inputs; "
         witnesses = 1
-    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=100)
+    run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=100, check=False)
     output = log.read_text()
     if fault:
         if run.returncode != 1 or not model.exists() or "SAT proof finished - model found: FAIL!" not in output:

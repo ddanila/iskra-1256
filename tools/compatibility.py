@@ -658,7 +658,7 @@ def run(case):
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     try:
         proc = subprocess.run(
-            command(), input=keys, capture_output=True, timeout=15, env=env
+            command(), input=keys, capture_output=True, timeout=15, env=env, check=False
         )
     except subprocess.TimeoutExpired:
         return dict(status="FAIL", detail="wall clock timeout")
@@ -709,7 +709,7 @@ def run(case):
         env.update(ISKRA_TRACE=str(trace), ISKRA_TAIL="1")
         try:
             retry = subprocess.run(
-                command(), input=keys, capture_output=True, timeout=30, env=env
+                command(), input=keys, capture_output=True, timeout=30, env=env, check=False
             )
             context["registers"] = (
                 retry.stderr.decode().partition("registers ")[2].strip()

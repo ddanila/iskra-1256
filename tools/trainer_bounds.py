@@ -29,7 +29,7 @@ def guide_bounds(name, rows, mark):
             )
         if len(visits) != len(expected):
             raise ValueError(f"{name} changed the number of limit tests")
-        for i, (limit, subtrahend, take) in zip(visits, expected, strict=True):
+        for i, (limit, subtrahend, _) in zip(visits, expected, strict=True):
             if (prior_byte(rows, 7, i), prior_byte(rows, 15, i)) != (limit, subtrahend):
                 raise ValueError(f"{name} changed the groups at $328F")
             if prior_byte(rows, 0x42, i) != (0x80 if negative else 0):

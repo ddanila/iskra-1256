@@ -63,7 +63,7 @@ class Compatibility(unittest.TestCase):
 
     def session(self, source):
         data = b"".join(encode(s) for s in source.splitlines())
-        proc = subprocess.run(command(), input=data, capture_output=True, timeout=10)
+        proc = subprocess.run(command(), input=data, capture_output=True, timeout=10, check=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         text = display(proc.stdout)
         self.assertNotIn(suite.ERROR, text)

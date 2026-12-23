@@ -12,7 +12,7 @@ def runs(rows):
         if prev is None:
             run = {"reset": int(row["reset"]), "x1_30": int(row["x1_30"]),
                    "captures": [], "transfers": []}
-            expected = None
+            expected = current = None
         if edge != (int(prev["edge"]) + 1 if prev else 0):
             raise ValueError("missing trace edge")
         flags = int(row["events"], 16)

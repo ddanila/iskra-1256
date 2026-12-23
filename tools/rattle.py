@@ -86,7 +86,7 @@ def spec(mutations=False):
                 if source.count(before) != 1:
                     raise ValueError(f"update mutation for {lemma}")
                 target.write_text(source.replace(before, after))
-                result = subprocess.run(cmd, cwd=work, text=True, capture_output=True)
+                result = subprocess.run(cmd, cwd=work, text=True, capture_output=True, check=False)
                 if result.returncode != 1 or f"TypeMismatch: in `{lemma}`" not in result.stderr + result.stdout:
                     raise ValueError(f"mutation did not fail as expected at {lemma}")
                 print(f"PASS rejected mutation at {lemma}")

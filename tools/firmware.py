@@ -57,7 +57,7 @@ def walk(rom, table, entry, limit=50000):
         arg = rom[advance(pc)]
         after = advance(pc, width)
 
-        def edge(target, label, page=usp, frames=stack):
+        def edge(target, label, page=usp, frames=stack, pc=pc):
             arcs.add((pc, label, target))
             queue.append((target, page, frames))
 

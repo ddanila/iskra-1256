@@ -13,7 +13,7 @@ def main():
             runs[key].append(r)
     scores = []
     for key, rows in runs.items():
-        name, level, pins, read, k, seed, entry, fixture = key
+        name, level, pins, read, k, _seed, entry, fixture = key
         end = rows[-1]
         assert end['stop'] and end['stop'] != 'unexpected'
         accesses = [(r['access'], r['data']) for r in rows if r['access']]

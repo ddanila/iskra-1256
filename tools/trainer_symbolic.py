@@ -33,7 +33,7 @@ def fragment(reader, entry):
 
 
 def check(reader, records):
-    for slot, name, step, index, caller, entry, writer, b, a in records:
+    for slot, name, step, _index, _caller, entry, _writer, b, a in records:
         path = fragment(reader, entry)
         require(
             slot == (reader & 0xFF00) | solver.evaluate(path, a, b)[0],
@@ -142,7 +142,7 @@ def search(reader, t, targets, jobs, limit):
         for group, results in zip(
             parts, pool.map(lambda g: batch(reader, g), parts), strict=True
         ):
-            for (contacts, _), (status, steps, shared, hits, _) in zip(
+            for (contacts, _), (status, _steps, shared, hits, _) in zip(
                 group, results, strict=True
             ):
                 stats[status] += 1

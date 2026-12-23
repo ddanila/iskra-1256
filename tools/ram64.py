@@ -116,7 +116,7 @@ def checkpoints(path, run, rom, valid):
             if first not in wanted:
                 continue
             pc = int(first)
-            dest, kind, before, after, sp, end, *ram = map(int, tail.split())
+            dest, kind, before, after, _sp, _end, *ram = map(int, tail.split())
             require(kind in (0, 1) and len(ram) % 5 == 0, line)
             selected.append(dict(step=step, pc=f"{pc:04X}", next=f"{dest:04X}",
                                  op=rom[pc], retained=valid[pc] == 1, before=state(before),

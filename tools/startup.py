@@ -88,7 +88,7 @@ def main():
               f"stop={rows[-1]['pc']} {rows[-1]['op']} {rows[-1]['event']}")
     power = runs['power', 'unknown']
     vectors(power, image)
-    for (stage, seed), rows in runs.items():
+    for (stage, _seed), rows in runs.items():
         if stage == 'power':
             clears = [int(r['address'], 16) for r in rows if r['pc'] == '0003' and
                       r['event'] == 'write' and r['known'] == 'ff' and r['data'] == '00']

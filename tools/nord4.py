@@ -139,7 +139,7 @@ def acquisition(reflections, intervals, standard, repeats=()):
             if len(counts) != 20 * (end - start + 1):
                 raise ValueError("incomplete synthetic scan")
             anchors = background(counts, start)
-            for i, (_, k, mode, n, angle) in enumerate(reflections):
+            for i, (_, _k, mode, n, angle) in enumerate(reflections):
                 if not start <= angle < end + 1:
                     continue
                 pos = int((angle - start) / STEP)

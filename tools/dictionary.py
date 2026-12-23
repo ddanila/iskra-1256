@@ -256,7 +256,7 @@ def media_controls():
         if len(program) < 512 or len(program) % 256:
             raise ValueError("unexpected П7 recording")
         results = {}
-        for name, contacts, data in [
+        for name, keys, data in [
             ("empty-twice", "27 27", b""),
             ("record", "29", b""),
             ("record-then-tape", "29 27", b""),
@@ -276,13 +276,13 @@ def media_controls():
             p = subprocess.run(
                 [terminal, BUILD / "rom.bin", BUILD / "valid.bin"],
                 env=dict(env, ISKRA_TRAINER="1", **device),
-                input=contacts.encode(),
+                input=keys.encode(),
                 capture_output=True,
                 timeout=30,
                 check=False,
             )
             results[name] = {
-                "contacts": contacts,
+                "contacts": keys,
                 "bytes": len(data),
                 "status": p.returncode,
                 "screen": p.stdout.decode("ascii", "replace")[-200:],

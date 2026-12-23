@@ -103,7 +103,7 @@ def profile(run, journey=None, *, reader=False, rom_events=None):
             input=" ".join(run["contacts"]).encode(),
             capture_output=True,
             env=env,
-            timeout=120,
+            timeout=120, check=False,
         )
         stop = re.search(rb"keyboard wait [0-9a-f]+ after (\d+) instructions", p.stderr)
         if p.returncode or not stop:

@@ -15,7 +15,7 @@ def compare(image, strict, edges=60):
     command = ["vvp", "build/trace.vvp", "+prefix=build/sweep"]
     if strict:
         command.append("+strict")
-    result = subprocess.run(command, capture_output=True)
+    result = subprocess.run(command, capture_output=True, check=False)
     if result.returncode:
         first = [image[a:a+6].hex() for a in entries]
         raise SystemExit(f"{first} strict={strict}\n" + (result.stdout + result.stderr).decode())

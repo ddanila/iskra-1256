@@ -430,7 +430,7 @@ def audit(image, pool, discoveries):
         if 44 <= rom[pc] <= 46:
             if sum(m.flags[pc].values()) != hits:
                 raise ValueError(f"{image} missing flag history at {pc:04X}")
-            for writer, bit in m.flags[pc]:
+            for _writer, bit in m.flags[pc]:
                 taken = bit == (rom[pc] != 44)
                 target = (pc & 0x3F00) | rom[next_byte(pc, 1)] if taken else next_byte(pc, 2)
                 if target not in m.edges[pc]:

@@ -19,7 +19,7 @@ class Media(unittest.TestCase):
             env.update({"ISKRA_" + k: str(v) for k, v in options.items()})
             run = subprocess.run(
                 command(), input=b"".join(map(encode, lines)), capture_output=True,
-                timeout=15, env=dict(env, ISKRA_FRAMES=str(screen))
+                timeout=15, env=dict(env, ISKRA_FRAMES=str(screen)), check=False
             )
             self.assertEqual(run.returncode, 0, run.stderr)
             text = display(run.stdout)

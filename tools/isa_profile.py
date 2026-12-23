@@ -74,7 +74,7 @@ def measure(item, trainer):
             env["ISKRA_ADC"] = "demo"
         result = subprocess.run([BUILD / "functional/terminal", rom, folder / "valid.bin"],
                                 env=env, input=" ".join(item["contacts"]).encode(),
-                                capture_output=True, timeout=90)
+                                capture_output=True, timeout=90, check=False)
         match = re.search(rb"keyboard wait [0-9a-f]+ after (\d+) instructions", result.stderr)
         if result.returncode or not match:
             raise RuntimeError((item["id"], result.stderr[-250:]))

@@ -34,7 +34,7 @@ def main():
             env["ISKRA_PRINTER"] = str(spool)
         result = subprocess.run(
             command(), input=b"".join(map(encode, lines)), capture_output=True,
-            env=dict(env, ISKRA_RAM_KIB=str(kib), ISKRA_LONG_RUN="1"), timeout=60,
+            env=dict(env, ISKRA_RAM_KIB=str(kib), ISKRA_LONG_RUN="1"), timeout=60, check=False,
         )
         if env.pop("ISKRA_PRINTER", None):
             paper = display(spool.read_bytes()).replace("\n\r", "\n")

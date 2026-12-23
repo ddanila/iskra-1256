@@ -111,7 +111,7 @@ def proposals(t, keys, targets, limit):
             )
             rank = 0 if prediction in targets else 1 if code < 10 else 2
             edits.append((rank, code, pos, prediction))
-    for rank, code, pos, prediction in sorted(edits)[:limit]:
+    for _rank, code, pos, prediction in sorted(edits)[:limit]:
         variant = keys.copy()
         variant[pos - 1] = f"{code:02x}"
         yield variant, prediction
