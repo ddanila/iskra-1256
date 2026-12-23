@@ -211,9 +211,8 @@ def headroom():
 
     Preset rows cost program memory, so this uses the release and moves alone."""
     case = Case("headroom", tuple(map(int, "5540556055544056660666660560544440")))
-    before, after = "#СЕЛЕКТ(1,24,33)", "#СЕЛЕКТ(1,24,38)"
-    lines = [after if line == before else line for line in RELEASE]
-    assert after in lines
+    lines = RELEASE.copy()
+    cascade.allocate(lines, 5)
     state = case.initial()
     for key in case.actions:
         state = ref.step(state, key)
@@ -283,14 +282,15 @@ MUTATIONS = {
     "draw-1": ("#(А00*7/97)INT+1=>И03", "*7", "*6", "preview"),
     "deferred": ("#А07=>И09", "И09", "И10", "board"),
     "middle": ('#STR(САИ04,И05,И03)>"  "ПЕРЕХ М15', "И05,И03", "И00,2", "board"),
-    "upright": ('#STR(САИ04,И00,2)>"  "ПЕРЕХ М15', '"  "', '"]]"', "board"),
-    "turn": ("=>СА21", "151F", "1520", "board"),
-    "offset": ("#И05-4=>А13", "-4", "-2", "board"),
+    "obstacle-18-4": ('#STR(САИ04,И00,2)>"  "ПЕРЕХ М15', '"  "', '"]]"', "board"),
+    "turn": ("=>СА29", "0C0103", "0C0203", "board"),
+    "blocked-turn": ('#STR(САИ04,И05,И07)>"  "ПЕРЕХ М01', '"  "', '"]]"', "board"),
+    "offset": ("#И05-52=>А13", "-52", "-50", "board"),
     "rollback": ("#И10=>И00", "И10", "И11", "board"),
     "chain": ("#А06+1=>А06", "+1", "+2", "score"),
     "above": ("#И05>15ПЕРЕХ М04", ">15", ">13", "board"),
     "level-9": ("#(А02/10)INT+1=>А03", "/10", "/11", "level"),
-    "preview": ("HEX(0A08080808", '08),"        "', '08),"  "', "preview"),
+    "preview": ("#И04>51ПЕРЕХ М01", ">51", ">57", "preview"),
 }
 
 
@@ -445,7 +445,11 @@ def run(mode):
     folder.mkdir(parents=True, exist_ok=True)
     counts = Counter()
     results = dict(
-        sourceHash=digest(RELEASE), cases=[], counts=counts, evidence=[], status="failed"
+        sourceHash=digest(RELEASE),
+        cases=[],
+        counts=counts,
+        evidence=[],
+        status="failed",
     )
     try:
         cases = []

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from statistics import median
 
-from . import realtime
+from . import cascade_pieces, realtime
 from .console import command, display, encode, screen_text
 
 OUT = Path("build/cascade")
@@ -21,7 +21,7 @@ def contacts(lines):
 
 def tetrominoes(lines):
     """Edition 2 plays the seven four-cell pieces. Earlier ones use up to three."""
-    return "#21=>А04" in lines
+    return "#1=>А04" not in lines
 
 
 def bracketed(lines):
@@ -35,12 +35,12 @@ def mark(lines):
     if tetrominoes(lines):
         # Pieces and the full row share a string. Draw from a spare one instead.
         lines = [
-            line.replace("STR(СА17,3,", "STR(СА33,1,")
+            line.replace("STR(СА17,3,", "STR(СА31,1,")
             if line.startswith("#ПЕЧАТЬ")
-            else line.replace("(1,24,33)", "(1,24,34)")
+            else line.replace("(1,24,31)", "(1,24,32)")
             for line in lines
         ]
-        lines.insert(lines.index("#М00"), f"#HEX({'5B5D' * 4})=>СА33")
+        lines.insert(lines.index("#М00"), f"#HEX({'5B5D' * 4})=>СА31")
     full = "3C21{}213E"
     return [
         line.replace(full.format("5B5D" * 10), full.format("23" * 20)).replace(
@@ -51,7 +51,7 @@ def mark(lines):
 
 
 def sides(lines):
-    empty = next(line for line in lines if line.endswith("=>СА32")).split('"')[1]
+    empty = next(line for line in lines if " " * 20 in line).split('"')[1]
     return empty[:2], empty[-2:]
 
 
@@ -70,11 +70,22 @@ def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
         lines[lines.index(before)] = after
     if piece:
         # The first match is the opening piece. Later ones belong to the draw.
-        i = next(i for i, line in enumerate(lines) if re.fullmatch("#[0-9]+=>А04", line))
+        i = next(
+            i for i, line in enumerate(lines) if re.fullmatch("#[0-9]+=>А04", line)
+        )
         lines[i] = f"#{piece}=>А04"
-    # Marked copies of edition 2 already allocate one string more.
-    size = 34 if "#СЕЛЕКТ(1,24,34)" in lines else 33
-    lines[lines.index(f"#СЕЛЕКТ(1,24,{size})")] = f"#СЕЛЕКТ(1,24,{size + spare})"
+    if piece == cascade_pieces.UPRIGHT and "#П19" in lines:
+        # The game never starts a bar upright, so П14 draws three rows at most.
+        i = lines.index("#П14") + 2
+        lines[i:i] = [
+            f"#А06<{piece}ПЕРЕХ М00",
+            "#ПЕЧАТЬ(STR(СА20,5,8),STR(СА19,13,2),,)",
+            "#М00",
+        ]
+        # Make room by leaving out the key hints, which no check reads.
+        start = lines.index("#8=>И01")
+        del lines[start : lines.index("#14=>И01")]
+    allocate(lines, spare)
     start = lines.index("#3=>А00")
     left, right = sides(lines)
     settled = "[]" if bracketed(lines) else "##"
@@ -91,6 +102,13 @@ def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
             if "x" in row:
                 lines[start:start] = [f"#{16 - j}=>И01", "#ПЕРЕХ П6"]
     return lines
+
+
+def allocate(lines, spare):
+    """Reserve more 24-byte strings in place."""
+    (i,) = [i for i, line in enumerate(lines) if line.startswith("#СЕЛЕКТ(1,24,")]
+    size = int(lines[i].split(",")[2][:-1])
+    lines[i] = f"#СЕЛЕКТ(1,24,{size + spare})"
 
 
 def play(events, end, keys=None, *, profile=False, step=50000):
@@ -166,7 +184,7 @@ def tetromino_tests():
         grid = board(play([(80 + i * 130, key) for i in range(5)], 780))
         assert any(row.find("XXX") == x for row in grid), grid
     # The upright bar has four rows. Drop it to the floor.
-    grid = board(play([(100, 0)], 1300, fixture(piece=39)))
+    grid = board(play([(100, 0)], 1300, fixture(piece=cascade_pieces.UPRIGHT)))
     assert [r.count("#") for r in grid[-5:]] == [0, 1, 1, 1, 1]
     for rows, points, left in [
         (["xxxxx.xxxx"], 100, 3),
@@ -229,6 +247,28 @@ def memory():
     return {"loaded": before, "afterExit": after}
 
 
+def turns():
+    """Longest pause between polls for each piece turning and stepping aside."""
+    keys = [2, 5, 5, 5, 5, 4, 6, 6, 2, 5, 4, 5]
+    events = [(400 + 330 * i, key) for i, key in enumerate(keys)]
+    spawn, _ = cascade_pieces.listing()
+    result = {}
+    for name, piece in zip("TJLSZIO", spawn, strict=True):
+        trace = play(events, 4400, fixture(piece=piece), profile=True)
+        polls = [int(r.split()[1]) / 10000 for r in trace if r.startswith("P ")]
+        contacts = [int(r.split()[1]) / 10000 for r in trace if r.startswith("K ")]
+        gaps = {"turn": 0, "move": 0}
+        for key, tick in zip(keys, contacts, strict=True):
+            i = next(i for i, poll in enumerate(polls) if poll > tick)
+            # Collecting the contact ends one pause. Its work fills the next.
+            pause = max(b - a for a, b in zip(polls[i - 1 : i + 2], polls[i : i + 3]))
+            if key != 2:
+                kind = "turn" if key == 5 else "move"
+                gaps[kind] = max(gaps[kind], round(pause, 2))
+        result[name] = gaps
+    return result
+
+
 def bench(*, enforce=True):
     events = [
         (100, 6),
@@ -249,7 +289,7 @@ def bench(*, enforce=True):
     polls = [int(r.split()[1]) / 10000 for r in lines if r.startswith("P ")]
     gap = max(b - a for a, b in zip(polls, polls[1:]))
     if enforce:
-        assert gap <= (150 if seven else 100), gap
+        assert gap <= (110 if seven else 100), gap
     times = []
     # Sweep through a gravity period near the top, middle and floor.
     for offset in [
@@ -279,9 +319,13 @@ def bench(*, enforce=True):
         period = median(b - a for a, b in zip(ticks, ticks[1:]))
         assert abs(period - target) <= 0.2 * target, period
         gravity.append(round(period, 2))
+    steering = turns() if seven else {}
+    if enforce:
+        assert all(max(g.values()) <= 110 for g in steering.values()), steering
     result = dict(
         freeBytes=memory(),
         maxPollMs=round(gap, 2),
+        steeringPollMs=steering,
         gravityMs=gravity,
         p95Ms=round(p95, 2),
         latenciesMs=[round(t, 2) for t in times],

@@ -1,4 +1,4 @@
-# Cascade 2.0 · КАСКАД
+# Cascade 2.1 · КАСКАД
 
 [Play Cascade in DAC](https://ddanila.github.io/dac/iskra-1256.html#cascade)
 by selecting **Play Cascade** under Real-time П7. Starting a program clears
@@ -40,15 +40,15 @@ of any length against two spaces in one condition, so П1 needs one check
 per row. A string that begins with spaces and hits a bracket later still
 sorts higher. СА17 is a full row that doubles as the floor below СА16.
 
-СА21 through СА30 hold ten bytes for each orientation. These are the run
-widths, the offsets of the lower rows, two cursor moves, the limits for
-the next turn and the code of the orientation it leads to. The
-[encoder](../tools/cascade_pieces.py) documents the layout and derives
-the typed constants from the shapes. П13 unpacks a record when a piece
-appears or turns. A move is a window of eight characters in СА20, which
-holds a run of backspaces, a line feed and nulls. П7 erases and redraws
-a piece in one statement by slicing brackets, spaces and moves to length.
-Only the upright bar has a fourth row, drawn by a second statement.
+СА21 through СА29 each hold one property of all nineteen orientations.
+These are the run widths, the offsets of the lower rows, two cursor moves,
+the column where a guard stops the turn and the next orientation. П13 reads
+them with the orientation as the index. The [encoder](../tools/cascade_pieces.py)
+derives the typed constants from the shapes. A move is a window of eight
+characters in СА20, which holds a run of backspaces, a line feed and nulls.
+П7 erases and redraws a piece in one statement by slicing brackets, spaces
+and moves to length. The upright bar has a fourth row, so П18 and П19 print
+it from spare characters in СА00 and СА19.
 
 П10 advances a fixed seed of 3 by multiplying by 5, adding 1 and taking the
 remainder modulo 97. Seven times the value divided by 97 selects the
@@ -56,23 +56,70 @@ next piece in the order T, J, L, S, Z, I, O. Restart repeats the sequence.
 П8 clears all full rows before П9 packs the remaining columns down.
 Scanning again finds any secondary clear. A blocked spawn ends the game.
 
-## What changed in 2.0
+## What changed in 2.1
 
-Use the [2.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
-for a new session. The [1.3 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.3/cascade.html)
-remains as a shorter program with three small pieces. If you already
-started typing, keep using its guide, the
-[1.2 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.2/cascade.html),
-[1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
-or [1.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
+Turning is faster. The rules, screen and piece sequence are those of 2.0.
+Use the [2.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
+for a new session. If you already started typing, keep the guide for your
+edition, [2.0](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-2.0/cascade.html),
+[1.3](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.3/cascade.html),
+[1.2](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.2/cascade.html),
+[1.1](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
+or [1.0](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
 Statement numbers and free-memory checkpoints depend on the edition.
+
+| Modeled measure | [2.0](../software/cascade-2.0.txt) | 2.1 |
+|---|---:|---:|
+| Longest polling gap, turning the I bar, ms | 158.1 | 108.1 |
+| Longest polling gap, turning another piece, ms | 138.6 | 104.0 |
+| Longest polling gap, moving the I bar, ms | 140.1 | 96.8 |
+| Longest polling gap, moving another piece, ms | 91.5 | 84.8 |
+| A turn refused by a guard, ms | 36.8 | 22.2 |
+| Steering latency, median, ms | 79.0 | 72.6 |
+| Steering latency, 95th percentile, ms | 106.6 | 102.5 |
+| Longest sampled steering latency, ms | 148.6 | 142.7 |
+| Contacts before СЧЕТ | 4513 | 4575 |
+| Spare 24-byte strings during play | 8 | 7 |
+
+The bench of 2.0 turned only the T and reported 141.45 ms. The bar, with
+its fourth row, was slower. `make cascade-bench` now turns every piece.
+
+Four changes give the time back.
+
+- **Property strings.** Edition 2.0 copied a ten-byte record into СА31 before
+  reading it, after choosing between two records per string. One string
+  per property needs neither step.
+- **One wall test.** For most orientations a guard stops the turn in exactly
+  one column, so comparing with that column replaces a range test. In three
+  cases a second column remains. There the collision test finds the guard
+  and the piece blinks, as it does against settled cells.
+- **Turn first.** П3 tests for the turn key before the others, and П15 checks
+  the rows itself instead of calling П1 and passing back a flag.
+- **The bar.** Its four rows are printed from ready-made strings in one
+  statement instead of two.
+
+The game polls more often, so rows fall slightly sooner. The five levels
+take 816, 657, 499, 372 and 238 ms per row.
+
+A combined erase and draw, as used for moves, took 34 ms against 45 ms for
+two statements. It needs the old widths, and copying them cost half of
+that gain and about 200 contacts, so turns keep two statements.
+
+Extra procedures are expensive on 4 KiB. П7 reserves a table of 32 bytes for
+the labels of each one when the program starts (Инструкция по
+программированию, 10.4, p. 150). ЛИСТ does not subtract these tables. A
+draft with five more procedures showed almost the same free memory as 2.0
+but had room for only 3 more strings instead of 8. The release folds
+procedures with a single caller into that caller.
+
+## What changed in 2.0
 
 Editions 1.0 to 1.3 play a three-cell corner, a three-cell bar and a
 domino. Each orientation stored its own drawing and erasing sequence of
 twelve bytes. An upright four-cell bar needs seventeen, and the seven
 pieces have nineteen orientations against eight, so 2.0 stores runs.
 
-| Modeled measure | [1.3](../software/cascade-1.3.txt) | 2.0 |
+| Modeled measure | [1.3](../software/cascade-1.3.txt) | [2.0](../software/cascade-2.0.txt) |
 |---|---:|---:|
 | Contacts before СЧЕТ | 3878 | 4513 |
 | Free bytes before СЧЕТ | 1249 | 981 |
@@ -90,12 +137,9 @@ Steering is quicker although the pieces are larger because the run widths
 and moves live in integer variables. The same erase statement took 37.6 ms
 with А variables and 27.3 ms with И variables. П7 also rejected a print
 statement with eight А slice lengths with error 34, while twelve И
-lengths printed. See [why the eighth fails](../firmware/slice-arguments.md). Each record holds
-the limits of the next orientation, so a turn into a wall is refused
-before anything is erased. A turn that meets settled cells still erases
-and restores the piece.
+lengths printed. See [why the eighth fails](../firmware/slice-arguments.md).
 
-Fall speeds needed no change. The five levels take 821, 662, 504, 377 and
+The five levels take 821, 662, 504, 377 and
 243 ms per row against nominal 800, 650, 500, 375 and 250.
 
 ## What changed in 1.3
@@ -229,7 +273,7 @@ The result in `build/cascade/timing.json` includes ЛИСТ readings before
 СЧЕТ and after ОСТАН. The latter measures free memory after returning to
 the interpreter. It does not show the peak during play. For that, the
 regression target below plays into a two-stage clear with five more
-24-byte strings allocated. Eight fit and nine stop with error 20. The benchmark sweeps right-arrow contacts across a gravity
+24-byte strings allocated. Seven fit and eight stop with error 20. The benchmark sweeps right-arrow contacts across a gravity
 period near the top, middle and bottom, timing the second character of
 the new rightmost pair. It also checks the interval between keyboard reads at
 $1F3B in a steering run. Hard drops, settlement and cascades take longer
@@ -274,7 +318,7 @@ limit consecutive steering inputs to five before a step or drop so they
 stay below the automatic descent threshold. Continuous tests separately
 check the screen before and after gravity and after two right contacts
 at 690 and 740 ms. The latter must move two columns and descend once
-by 1170 ms on 2.0. The circuit replay checks those contacts and a bar
+by 1170 ms. The circuit replay checks those contacts and a bar
 landing over a single obstacle. A change to polling speed can
 shift this timing window. Inspect the event trace before attributing a
 difference to the rules.

@@ -72,7 +72,6 @@ class Encoding(unittest.TestCase):
 
     def test_records(self):
         # The bar has one row of eight characters and turns upright.
-        turned = game.rotate(BAR)
-        self.assertEqual(
-            pieces.record(BAR, turned, pieces.UPRIGHT).hex(), "08080804040f0f031527"
-        )
+        self.assertEqual(pieces.record(BAR), [8, 8, 8, 4, 4, 15, 15])
+        self.assertEqual(pieces.record(game.rotate(BAR)), [2, 2, 2, 4, 4, 5, 5])
+        self.assertEqual(pieces.code(pieces.UP), pieces.UPRIGHT)
