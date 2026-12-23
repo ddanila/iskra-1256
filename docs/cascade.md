@@ -74,9 +74,9 @@ pieces have nineteen orientations against eight, so 2.0 stores runs.
 
 | Modeled measure | [1.3](../software/cascade-1.3.txt) | 2.0 |
 |---|---:|---:|
-| Contacts before СЧЕТ | 3878 | 4488 |
-| Free bytes before СЧЕТ | 1249 | 987 |
-| Free bytes after ОСТАН | 969 | 707 |
+| Contacts before СЧЕТ | 3878 | 4513 |
+| Free bytes before СЧЕТ | 1249 | 981 |
+| Free bytes after ОСТАН | 969 | 701 |
 | Steering latency, median, ms | 90.2 | 79.0 |
 | Steering latency, 95th percentile, ms | 128.1 | 106.6 |
 | Longest sampled steering latency, ms | 173.3 | 148.6 |

@@ -106,6 +106,8 @@ def generated(seed, limit):
 def picture(state):
     if state.exited:
         return {"exit": True}
+    # The panel aligns the left edge, not the first cell.
+    left = min(x for x, _ in state.preview)
     return dict(
         board=[
             "".join(
@@ -115,7 +117,7 @@ def picture(state):
             for y in range(16)
         ],
         preview=[
-            "".join("XX" if (x, y) in state.preview else "  " for x in range(-1, 4))
+            "".join("XX" if (x + left, y) in state.preview else "  " for x in range(4))
             for y in range(2)
         ],
         score=state.score,
@@ -146,7 +148,7 @@ def decode(pc, frame):
             )
             for row in rows
         ],
-        preview=[row[30:40].replace("[]", "XX") for row in rows[5:7]],
+        preview=[row[32:40].replace("[]", "XX") for row in rows[5:7]],
         score=number(rows[1][37:45]),
         level=number(rows[2][40:45]),
         over="KOHEЦ   ПУCK" in rows[-1],
@@ -288,7 +290,7 @@ MUTATIONS = {
     "chain": ("#А06+1=>А06", "+1", "+2", "score"),
     "above": ("#И05>15ПЕРЕХ М04", ">15", ">13", "board"),
     "level-9": ("#(А02/10)INT+1=>А03", "/10", "/11", "level"),
-    "preview": ("HEX(0A08080808", '08),"          "', '08),"  "', "preview"),
+    "preview": ("HEX(0A08080808", '08),"        "', '08),"  "', "preview"),
 }
 
 
