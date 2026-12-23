@@ -77,6 +77,7 @@ cached_native := build/k-trace \
     $(CIRCUIT)/output-search \
     $(PERMUTE)/runner \
     $(TRAINER_ROM)/probe \
+    $(TRAINER_FUZZ)/probe \
     $(TRAINER_ROM)/explorer \
     $(TRAINER_ROM)/certificate \
     $(TRAINER_ROM)/media-search \

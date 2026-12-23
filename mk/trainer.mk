@@ -135,3 +135,13 @@ trainer-padding-audit: trainer-entry-proof
 	$(PYTHON) -m tools.trainer_entry padding
 trainer-closure-report: trainer-selector-proof trainer-padding-audit
 	$(PYTHON) -m tools.trainer_entry report
+
+TRAINER_FUZZ = build/trainer-fuzz
+$(TRAINER_FUZZ)/probe: cosim/trainer_fuzz.c cosim/trainer.h cosim/contact_schedule.h cosim/daro.h cosim/p12_trial.h $(CORE)/functional.c $(CORE)/keyboard.c $(wildcard $(CORE)/*.h)
+	mkdir -p $(TRAINER_FUZZ)
+	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
+
+.PHONY: trainer-fuzz
+trainer-fuzz: $(TRAINER_FUZZ)/probe terminal circuit-library-tools
+	$(PYTHON) -m tools.trainer_fuzz --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_ROM_SEED) --count $(TRAINER_ROM_COUNT) $(TRAINER_FUZZ_ARGS)
+test: $(TRAINER_FUZZ)/probe

@@ -369,3 +369,34 @@ the committed research revision after verification. Copy
 in DAC. The map digest, reader revision and audit module must match. A stale
 supplement disables the extra filters. For a new reader or map use the
 [normal publication workflow](firmware-audit.md#publish-to-dac).
+
+## Exploring additional trainer inputs
+
+After `make trainer-rom-verify`, run a short keyboard search with
+
+```sh
+make trainer-fuzz TRAINER_ROM_SEED=3331 TRAINER_ROM_COUNT=64
+make trainer-fuzz TRAINER_ROM_SEED=3331 TRAINER_ROM_COUNT=96 TRAINER_FUZZ_ARGS=--resume
+```
+
+The count on resume is the new total. The search repeats an incomplete
+round from its checkpoint so that splitting the run preserves the input
+sequence. Use a different seed to keep both campaigns.
+
+The native probe first checks the recorded instruction counts, ROM roles
+and branch destinations. It then looks for new observations, including
+different callers and flag values at previously visited instructions.
+A new observation alone does not establish a new ROM read.
+
+Use `TRAINER_FUZZ_ARGS='--mode equipment --review 2'` to vary memory,
+printer and cassette inputs and replay up to two candidates. In
+`--mode directed` the count limits synthetic experiments. These compare a
+temporary state change against a control. Only unmodified inputs derived
+from those experiments enter the replay queue.
+
+Inspect `build/trainer-fuzz/runs/<mode>-<seed>/state.json` for inputs and
+`review.json` for minimized cases and circuit comparisons. A completed
+replay reaches the final keyboard wait. A bounded replay checks only a
+prefix. Configurations beyond the circuit model's memory range remain
+native-only. Keep synthetic results in `synthetic.json` separate from
+observed behavior. These files never update the reviewed audit.
