@@ -1,0 +1,336 @@
+"""Generate operator sheets and verify them on cold 4 KiB П7 machines."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+from . import physical
+from .console import command, display, encode
+
+OUT = Path("build/distribution")
+GUIDE = Path("tools/distribution.html")
+SAVE = "ВЫВОДП(,)"
+LOAD = "ВВОДП(,)"
+RUN = "СЧЕТ"
+PROGRAMS = ("calibration", "cascade")
+
+
+# 007-30 execution 1, appendix 1. Coordinates are schematic key centres
+# in half-key units. Keep the two blank-producing switches distinct.
+def keyboard():
+    layout = {}
+
+    def row(x, y, start, labels):
+        for i, label in enumerate(labels.split()):
+            layout[start + i] = [x + i * 2, y, *label.split("|")]
+
+    row(0, 0, 92, " ".join(f"{i + 15}|{i}" for i in range(1, 16)))
+    for i, sw in enumerate([107, 86, 87, 88, 91, 90, 89, 108]):
+        row(30 + i * 2, 0, sw, "ВСТ ↑ ⇤ ← → ⇥ ↓ RESET".split()[i])
+    row(2, 3, 17, ';|+ 1|! 2|" 3|# 4|¤ 5|% 6|& 7|′ 8|( 9|) 0|π −|=')
+    row(26, 3, 34, "⇒")
+    row(3, 5, 45, "Й|J Ц|ЦИКЛ У|U К|K Е|СЕЛЕКТ( Н|N Г|G Ш|[ Щ|] З|Z Х|HEX")
+    row(25, 5, 29, ":|∗")
+    row(4, 7, 56, "Ф|F Ы|ВЫВОД В|ВВОД А|Y П|ПЕРЕХ Р|R О|O Л|L Д|D Ж|V Э")
+    row(26, 7, 30, ".|>")
+    row(5, 9, 75, "Я|Q")
+    row(7, 9, 67, "Ч|ПЕЧАТЬ С|S М|STR( И|I Т|СТОП Ь Б Ю|W")
+    row(23, 9, 31, ",|< /|? —")
+    row(1, 7, 110, "ФИКС")
+    row(1, 11, 109, "SHIFT")
+    row(15, 11, 16, "Пробел")
+    row(26, 11, 82, "ПУСК")
+    for i, sw in enumerate([35, 78, 76, 77, 79]):
+        row(30, 3 + 2 * i, sw, "ЗН СБРОС ПРОГР СЧЕТ ОСТАН".split()[i])
+    row(32, 3, 36, "SIN COS TAN ARC|ГР HYP|РГ")
+    row(38, 5, 41, "LN|ABS EXP|INT")
+    row(38, 7, 43, "(|∧ )|SQR")
+    for i in range(3):
+        row(32, 9 - 2 * i, 2 + 3 * i, " ".join(str(j + 3 * i) for j in (1, 2, 3)))
+    row(33, 11, 1, "0")
+    row(36, 11, 11, ".")
+    row(38, 9, 12, "−")
+    row(40, 9, 14, "/")
+    row(38, 11, 13, "+")
+    row(40, 11, 15, "∗")
+    for i, sw in enumerate([85, 81, 83, 80, 84]):
+        row(44, 3 + 2 * i, sw, "РЕД ЛИСТ СТ.СИМ СТ.ОП №".split()[i])
+    return layout
+
+
+def keys(line):
+    return [int(k, 16) for k in encode(line).split()]
+
+
+def instructions(line, layout):
+    steps = []
+    for code in keys(line):
+        sw = (code & 127) + 1
+        label = layout[sw][2 + (code >> 7)]
+        steps.append([sw, label])
+    return steps
+
+
+def replay(steps, layout):
+    return [sw - 1 + 128 * layout[sw][2:].index(label) for sw, label in steps]
+
+
+def terminal(lines, source=None, dest=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
+    env.update(ISKRA_RAM_KIB="4", ISKRA_LONG_RUN="1")
+    if source:
+        env["ISKRA_TAPE_IN"] = str(source)
+    if dest:
+        env["ISKRA_TAPE_OUT"] = str(dest)
+        env["ISKRA_TAPE_MODEL"] = "physical" if dest.suffix == ".flux" else "instant"
+    result = subprocess.run(
+        command(),
+        input=b"".join(map(encode, lines)),
+        capture_output=True,
+        check=True,
+        env=env,
+        timeout=90,
+    )
+    text = display(result.stdout).replace("\r\n", "\n")
+    if not text.endswith(":") or b"keyboard wait 183a" not in result.stderr:
+        raise ValueError((lines[-1], text[-200:], result.stderr[-100:]))
+    return text
+
+
+def groups(lines):
+    start = cost = 0
+    for i, line in enumerate(lines):
+        size = len(keys(line))
+        if i - start == 12 or cost + size > 190:
+            yield start, i
+            start, cost = i, 0
+        cost += size
+    yield start, len(lines)
+
+
+def memory(text):
+    return int(re.search(r"ПAMЯTЬ=(\d+)\n:$", text)[1])
+
+
+def guide(lines, layout):
+    blocks, sequence = [], []
+    for start, end in groups(lines):
+        sequence.extend(lines[start:end] + ["ЛИСТ"])
+        blocks.append(dict(first=start + 1, last=end))
+    transcript = terminal(sequence)
+    chunks = transcript.split("CBOБOДHAЯ ПAMЯTЬ=")
+    for block, chunk in zip(blocks, chunks[1:], strict=True):
+        block["free"] = int(chunk.splitlines()[0])
+    rows = []
+    echoes = re.findall(r"^:(\d+ [^:]+)\n(?=:)", transcript, re.M)
+    for i, (line, echo) in enumerate(zip(lines, echoes, strict=True), 1):
+        assert echo.startswith(f"{i} ")
+        rows.append(dict(number=i, echo=echo, steps=instructions(line, layout)))
+    return blocks, rows, sequence
+
+
+def repair_tests(lines):
+    # Exercise all repairs at the same internal insertion point.
+    a, b = lines[:2]
+    rest = lines[2:4]
+    target = [a, b, *rest]
+    end = f"ПРОГР {len(target)}"
+
+    def listing(seq):
+        return terminal(seq + [end, "ЛИСТ"]).split(f"ПPOГP {len(target)}\n")[-1]
+
+    expected = listing(target)
+    cases = [
+        [a, *rest, "ПРОГР 1", b],
+        [a, b, b, *rest, "РЕД 2", "@4f"],
+        [a, a, *rest, "РЕД 2", "@4f", b],
+        [a, "@53 02 0c 4f", b, *rest],
+        [a, "#2+", b, *rest],
+    ]
+    for seq in cases:
+        assert listing(seq) == expected, seq
+    assert "OШИБKA 1" in terminal(["#2+"])
+    if rest:
+        bad = target[:-1] + [target[-1].replace("010", "020", 1)]
+        assert listing(bad) != expected and memory(listing(bad)) == memory(expected)
+
+
+def playback(name, sequence, flux, tape, circuit):
+    physical.OUT.mkdir(parents=True, exist_ok=True)
+    play = encode(RUN) + (encode("@04 05 00 4e") if name == "cascade" else b"")
+
+    def screens(prefix):
+        waits = [
+            s.split()
+            for s in prefix.with_suffix(".trace").read_text().splitlines()
+            if s.startswith("W ")
+        ]
+        assert waits[-1][2] == "183a"
+        if name == "cascade":
+            frames = [w[4] for w in waits if w[2] == "1f3b"]
+            assert len(set(frames)) == len(frames) == 4
+            return frames
+        return []
+
+    expected = screens(
+        physical.run("dist-" + name, b"".join(map(encode, sequence)) + play)
+    )
+    for variant in ["base", "01", "02"]:
+        runner = physical.compare if circuit and variant == "base" else physical.run
+        prefix = runner(
+            f"dist-{name}-{variant}",
+            encode(LOAD) + play,
+            source=flux,
+            **{"005": variant},
+        )
+        physical.check(prefix, tape)
+        assert screens(prefix) == expected
+    return expected
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def generate(name, workload, folder, circuit=False):
+    lines = workload["lines"][:-1]
+    assert workload["ramKiB"] == 4 and workload["lines"][-1] == RUN
+    assert all(line.startswith("#") for line in lines)
+    layout = keyboard()
+    blocks, rows, sequence = guide(lines, layout)
+    codes = [k for row in rows for k in replay(row["steps"], layout)]
+    assert codes + keys(RUN) == [int(k, 16) for k in workload["contacts"]]
+    repair_tests(lines)
+    base = folder / name
+    source = base.with_suffix(".txt")
+    source.write_text("\n".join(workload["lines"]) + "\n")
+    assert source.read_bytes() == Path("software", source.name).read_bytes()
+    tap, flux = base.with_suffix(".tap"), base.with_suffix(".flux")
+    terminal(lines + [SAVE], dest=tap)
+    tape = tap.read_bytes()
+    assert tape and len(tape) % 256 == 0
+    terminal(sequence + ["F04(2)", SAVE], dest=flux)
+    physical.inspect(flux, tape, 256)
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "copy.tap"
+        terminal([LOAD, "F04(2)", SAVE], source=tap, dest=copy)
+        assert copy.read_bytes() == tape
+        if 32 in codes:
+            spaces = "@" + bytes(15 if c == 32 else c for c in codes).hex()
+            alt = Path(tmp) / "space.tap"
+            terminal([spaces, SAVE], dest=alt)
+            assert alt.read_bytes() == tape
+    review = [f"ПРОГР {len(lines)}", "ЛИСТ"]
+    stored = terminal(["F04(2)", LOAD, *review], source=tap)
+    assert memory(stored) == blocks[-1]["free"]
+    # A branch to П03 echoes as typed but lists as П3. Capture both views.
+    marker = f"ПPOГP {len(lines)}\n"
+    listing = stored.split(marker)[1]
+    assert listing == terminal(sequence + review).split(marker)[1]
+    entries = re.split(r"\n(?=\d+ )", listing.split("\n:")[0])
+    for row, entry in zip(rows, entries, strict=True):
+        assert entry.startswith(f"{row['number']} ")
+        if entry.replace("\n", "") != row["echo"].replace("\n", ""):
+            row["listing"] = entry
+    if name == "calibration":
+        assert "5.0000000" in terminal([LOAD, RUN], source=tap)
+    frames = playback(name, sequence, flux, tape, circuit)
+    commands = {
+        s: instructions(s, layout) for s in ["СБРОС", "ЛИСТ", SAVE, "F04(2)", LOAD, RUN]
+    }
+    for line, steps in commands.items():
+        assert replay(steps, layout) == keys(line)
+    data = dict(
+        program=name,
+        version=sha(source)[:12],
+        ramKiB=4,
+        keyboard="007-30 · 1",
+        contacts=len(codes),
+        shifted=sum(c >= 128 for c in codes),
+        minutesAtTwoPerSecond=round(len(codes) / 120, 1),
+        layout=layout,
+        commands=commands,
+        blocks=blocks,
+        rows=rows,
+        verification=dict(
+            hardware="unverified",
+            zones=len(tape) // 256,
+            crb=["base", "01", "02"],
+            gameScreens=frames,
+        ),
+    )
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    base.with_suffix(".json").write_text(payload + "\n")
+    print(
+        name, len(rows), "statements,", len(codes), "contacts,", len(blocks), "groups"
+    )
+    return payload
+
+
+def publish(folder, name, payload):
+    html = folder / (name + ".html")
+    html.write_text(
+        GUIDE.read_text().replace("/*DATA*/", payload.replace("</", "<\\/"))
+    )
+    pdf = html.with_suffix(".pdf")
+    browser = os.environ.get("CHROME", "google-chrome")
+    with tempfile.TemporaryDirectory() as profile:
+        subprocess.run(
+            [
+                browser,
+                "--headless",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                "--user-data-dir=" + profile,
+                "--print-to-pdf=" + str(pdf.resolve()),
+                html.resolve().as_uri(),
+            ],
+            check=True,
+            timeout=60,
+        )
+    pages = (
+        subprocess.check_output(["pdftotext", "-layout", pdf, "-"]).decode().split("\f")
+    )
+    blocks = json.loads(payload)["blocks"]
+    assert len(pages) == len(blocks) + 3 and "ПУСК" in pages[0]
+    for block, page in zip(blocks, pages[1:-2], strict=True):
+        assert f"Statements {block['first']}–{block['last']}" in page
+        assert f"ПАМЯТЬ={block['free']}" in page
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    manifest = {
+        k: v
+        for k, v in json.loads(payload).items()
+        if k not in ("rows", "blocks", "layout", "commands")
+    }
+    manifest.update(
+        revision=revision, sha256={p.name: sha(p) for p in folder.iterdir()}
+    )
+    (folder / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    )
+    OUT.mkdir(exist_ok=True)
+    shutil.copytree(folder, OUT / name, dirs_exist_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--test", action="store_true")
+    parser.add_argument("program", choices=PROGRAMS, nargs="?", default="cascade")
+    args = parser.parse_args()
+    workloads = json.loads(Path("build/workloads.json").read_text())
+    for name in PROGRAMS if args.test or args.program == "cascade" else ["calibration"]:
+        with tempfile.TemporaryDirectory(dir="build") as tmp:
+            folder = Path(tmp)
+            payload = generate(name, workloads[name], folder, circuit=args.test)
+            if not args.test:
+                publish(folder, name, payload)
+
+
+if __name__ == "__main__":
+    main()

@@ -227,6 +227,7 @@ def main():
 
     data = {"programs": programs, "trainer": {"programs": trainer_catalog.programs()}}
     for name, events, duration in [
+        ("calibration", [], 0),
         ("motion", [[120, 6], [850, 4]], 1400),
         (
             "cascade",

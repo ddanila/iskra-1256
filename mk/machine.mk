@@ -297,3 +297,7 @@ test: cascade-test
 check-cascade-browser: browser cascade
 	node tools/check-realtime.mjs cascade
 check-browser: check-cascade-browser
+
+.PHONY: distribution distribution-test
+distribution distribution-test: functional workload-catalog circuit-library-tools
+	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
