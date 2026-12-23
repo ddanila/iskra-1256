@@ -57,8 +57,36 @@ through 1РС in parallel and 5РС serially, feeding D3.2.
 DAC displays five dots in an eight-dot pitch, using the manual's 2 mm wide
 characters and at least 1 mm spacing as a guide. Twelve lines per cell,
 underline on line 10, brightness, color and glow are presentation choices.
+The text area is 230 by 150, as [explained below](#proportions-of-the-text-area).
 The museum reference is a nonworking machine, so its photos cannot
 calibrate lit phosphor. No simulated CRT oscillator drives CPU execution.
+
+## Proportions of the text area
+
+Two pages of ТУ 25-01.1125-79, section 1.3.4,
+give the working area of the CRT. An early page says 210 × 150 mm with
+10% tolerance both ways. A revised page says 230 × 150 mm, with 10% either
+way vertically and only 10% less horizontally. DAC uses the revised size.
+A character is then 3.6 mm wide and a row 9.4 mm high, so two characters
+side by side are narrower than one row is high.
+
+The two photographs of working screens described below test this. For each,
+run `python3 -m tools.bosgi_pitch PHOTO` with numpy and Pillow after `make bosgi`.
+[The tool](../tools/bosgi_pitch.py) registers the characters, fits a
+gently curved grid and removes perspective with the focal length.
+
+| Photograph | Fit | Width to height | Angle between axes |
+|---|---|---:|---:|
+| Nzeemin, 2024 | flat | 1.47 | 85.1° |
+| Nzeemin, 2024 | curved | 1.53 | 85.7° |
+| Frolov | flat | 1.35 | 92.4° |
+| Frolov | curved | 1.64 | 96.6° |
+
+The 2024 result agrees with 230 × 150. The other photograph cannot decide.
+Its text fills only the upper left part of the tube, and the answer moves
+with the assumed curvature. Neither excludes 210 × 150 within tolerance.
+A straight-on photograph of a full screen would settle it, see
+[question 200](open-questions.md).
 
 ## Working screens
 
