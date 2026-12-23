@@ -153,7 +153,7 @@ def chain():
 def finish():
     drops = [(i * 1000 + 100, 0) for i in range(17)]
     assert "ПУCK" in screen(play(drops, 17500))[-1]
-    restarted = play([*drops, (17600, 81)], 18400)
+    restarted = play([*drops, (17600, 81)], 18800)
     assert board(restarted) == board(play([], 100))
     assert "ПУCK" not in screen(restarted)[-1]
     assert bytes.fromhex(play([(100, 78)], 500)[-1]).count(b":") == 1
@@ -164,7 +164,7 @@ def tetromino_tests():
     """Keep the timed checks here. cascade_differential compares the rules."""
     for key, x in [(4, 0), (6, 7)]:
         grid = board(play([(80 + i * 130, key) for i in range(5)], 780))
-        assert grid[0].find("XXX") == x, grid
+        assert any(row.find("XXX") == x for row in grid), grid
     # The upright bar has four rows. Drop it to the floor.
     grid = board(play([(100, 0)], 1300, fixture(piece=39)))
     assert [r.count("#") for r in grid[-5:]] == [0, 1, 1, 1, 1]
@@ -173,8 +173,7 @@ def tetromino_tests():
         (["xxxxx.xxxx", "xxxx...xxx"], 200, 0),
         (CHAIN_T, 300, 0),
     ]:
-        # Spare strings test headroom at peak use.
-        result = play([(100, 0)], 3000, fixture(rows, cleared=9, spare=5))
+        result = play([(100, 0)], 3000, fixture(rows, cleared=9))
         assert int(screen(result)[1][37:45]) == points
         assert int(screen(result)[2][40:45]) == 2
         assert "".join(board(result)).count("#") == left

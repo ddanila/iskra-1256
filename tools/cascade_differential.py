@@ -204,6 +204,26 @@ def compare(case, source=SOURCE):
     return counts, None
 
 
+def headroom():
+    """Play into a two-stage clear with five more 24-byte strings allocated.
+
+    Preset rows cost program memory, so this uses the release and moves alone."""
+    case = Case("headroom", tuple(map(int, "5540556055544056660666660560544440")))
+    before, after = "#СЕЛЕКТ(1,24,33)", "#СЕЛЕКТ(1,24,38)"
+    lines = [after if line == before else line for line in RELEASE]
+    assert after in lines
+    state = case.initial()
+    for key in case.actions:
+        state = ref.step(state, key)
+    assert state.cleared == 2 and state.score == 300
+    ends = [
+        snapshots(cascade.contacts(source), case.actions)[-1].split()
+        for source in (lines, RELEASE)
+    ]
+    assert ends[0][-1] == ends[1][-1]
+    assert decode(ends[0][2], ends[0][-1])["score"] == 300
+
+
 def regressions():
     """Orientations count from 1: T 1-4, J 5-8, L 9-12, S 13, Z 15, I 17, O 19."""
     yield Case("middle", (0,), (".....x....",))
@@ -462,6 +482,8 @@ def run(mode):
                 results["evidence"].append(path)
                 replay(Path(path) / "failure.json")
                 counts["mutations-detected"] += 1
+        if mode == "regression":
+            headroom()
         if mode == "mutation":
             assert set(results["cases"]) == set(MUTATIONS)
         results["status"] = "passed"

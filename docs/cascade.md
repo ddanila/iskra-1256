@@ -222,14 +222,14 @@ xxxxx.xxxx
 
 Drop the starting T down the middle. Its stem fills the last row. The
 isolated cell above falls into the remaining gap, completing
-a second row. The test repeats this with five extra 24-byte strings
-allocated to check working headroom.
+a second row.
 
 Run `make cascade-bench` for the [timing experiment](../tools/cascade.py).
 The result in `build/cascade/timing.json` includes ЛИСТ readings before
 СЧЕТ and after ОСТАН. The latter measures free memory after returning to
-the interpreter. The extra allocation test exercises peak working needs
-during play. The benchmark sweeps right-arrow contacts across a gravity
+the interpreter. It does not show the peak during play. For that, the
+regression target below plays into a two-stage clear with five more
+24-byte strings allocated. Eight fit and nine stop with error 20. The benchmark sweeps right-arrow contacts across a gravity
 period near the top, middle and bottom, timing the second character of
 the new rightmost pair. It also checks the interval between keyboard reads at
 $1F3B in a steering run. Hard drops, settlement and cascades take longer
