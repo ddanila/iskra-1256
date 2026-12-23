@@ -19,7 +19,7 @@ def contacts(lines):
     return b"".join(map(encode, lines)).decode().split()
 
 
-def fixture(rows=(), *, piece=1, cleared=0, spare=0):
+def fixture(rows=(), *, piece=1, cleared=0, spare=0, visible=False):
     """Make a test listing. Rows start at the floor, x is occupied."""
     lines = GAME["lines"].copy()
     for before, after in [
@@ -35,6 +35,12 @@ def fixture(rows=(), *, piece=1, cleared=0, spare=0):
             continue
         cells = "[]" + row.replace(".", "  ").replace("x", "##") + "[]"
         lines.insert(start, f"#HEX({cells.encode().hex().upper()})=>СА{16 - j:02}")
+    if visible:
+        # Floor-only survivors may never be redrawn by the game.
+        start = lines.index("#3=>А00")
+        for j, row in enumerate(rows):
+            if "x" in row:
+                lines[start:start] = [f"#{16 - j}=>И01", "#ПЕРЕХ П6"]
     return contacts(lines)
 
 

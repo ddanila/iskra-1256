@@ -243,19 +243,21 @@ def main():
             "events": events,
             "durationMs": duration,
         }
-    data["cascade"]["edition"] = "1.1"
-    # Freeze the 443ee92 control independently of the current playable edition.
-    classic = ROOT / "software/cascade-1.0.txt"
-    assert hashlib.sha256(classic.read_bytes()).hexdigest() == (
-        "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4"
-    )
-    lines = classic.read_text().splitlines()
-    data["cascade-1.0"] = dict(
-        data["cascade"],
-        edition="1.0",
-        lines=lines,
-        contacts=b"".join(map(encode, lines)).decode().split(),
-    )
+    data["cascade"]["edition"] = "1.2"
+    for edition, digest in {
+        "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
+        "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",
+    }.items():
+        name = f"cascade-{edition}"
+        classic = ROOT / f"software/{name}.txt"
+        assert hashlib.sha256(classic.read_bytes()).hexdigest() == digest
+        lines = classic.read_text().splitlines()
+        data[name] = dict(
+            data["cascade"],
+            edition=edition,
+            lines=lines,
+            contacts=b"".join(map(encode, lines)).decode().split(),
+        )
     out = ROOT / "build"
     out.mkdir(exist_ok=True)
     (out / "workloads.json").write_text(json.dumps(data, ensure_ascii=False) + "\n")

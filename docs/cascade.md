@@ -1,4 +1,4 @@
-# Cascade 1.1 · КАСКАД
+# Cascade 1.2 · КАСКАД
 
 [Play Cascade in DAC](https://ddanila.github.io/dac/iskra-1256.html#cascade)
 by selecting **Play Cascade** under Real-time П7. Starting a program clears
@@ -42,12 +42,63 @@ for 32 through 64 and a domino otherwise. Restart repeats the sequence.
 П8 clears all full rows before П9 packs the remaining columns down.
 Scanning again finds any secondary clear. A blocked spawn ends the game.
 
-## What changed in 1.1
+## What changed in 1.2
 
-If you have started typing the [1.0 listing](../software/cascade-1.0.txt),
-[continue with the original guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
-Its checkpoints and statement numbers belong to that edition. For a new
-session use the [1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html).
+Use the [1.2 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html)
+for a new session. If you already started typing, keep using the
+[1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.1/cascade.html)
+or [1.0 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
+Statement numbers and free-memory checkpoints depend on the edition.
+
+П10 draws the next piece in one print statement. Every preview fits in
+six characters on row 6 and the middle two on row 7. After six spaces,
+a line feed and four backspaces position the cursor over that lower pair.
+Two spaces erase it before the cursor returns to the preview origin.
+
+П3 now continues directly into the game loop and П2 into settlement.
+On a hard drop, П1 has already returned И15 = 0 for a legal move.
+On a blocked descent, the loop restores the previous row and calls П1
+again. Neither path changes И15 before П12 checks for completed rows.
+The merged listing places П6 before П7. With П6 in its old position the
+steering sweep measured 139.35 ms at the 95th percentile, above the
+131.60 ms limit. The sweep samples fixed times relative to gravity,
+so its result can change with small differences in instruction timing.
+
+After a clear, И05 holds the topmost surviving row or 17 for an empty
+board. When И05 exceeds 15, every survivor is already on the floor.
+П8 can return after scoring. To test this case, a horizontal bar completes
+row 15 above a single occupied cell in row 16. Adding a cell in row 14
+forces another pass through П9. Both fixtures draw their starting rows
+so the display can distinguish an unchanged cell from a missing one.
+
+Run `make cascade-optimize` for the [comparison](../tools/cascade_optimize.py)
+against the [1.1 listing](../software/cascade-1.1.txt) at `0ecf11d`.
+The middle columns each apply one change to that listing.
+
+| Modeled measure | 1.1 | Preview | Merge | Floor | 1.2 |
+|---|---:|---:|---:|---:|---:|
+| Contacts before СЧЕТ | 3932 | 3903 | 3907 | 3932 | 3878 |
+| Free bytes before СЧЕТ | 1225 | 1238 | 1236 | 1225 | 1249 |
+| Free bytes after ОСТАН | 945 | 958 | 956 | 945 | 969 |
+| Initial hard-drop polling gap, ms | 431.20 | 401.06 | 427.57 | 431.20 | 397.41 |
+| Floor-only clear polling gap, ms | 933.37 | 903.23 | 928.57 | 658.76 | 624.60 |
+| Steering polling gap, ms | 97.39 | 97.39 | 97.17 | 97.39 | 97.16 |
+| Steering latency, 95th percentile, ms | 120.33 | 120.33 | 118.64 | 120.33 | 118.60 |
+| Startup, ms | 975.23 | 944.79 | 964.80 | 975.23 | 934.24 |
+
+The hard-drop measure is the longest gap between polls in the opening
+1100 ms, pressing 0 at 100 ms. It covers the first corner on an empty
+board. A two-stage clear still takes about 1.3 seconds between polls.
+The [timing experiment](../tools/cascade.py) below measures steering
+separately. Startup runs from the final ПУСК to the first gameplay poll.
+
+See `build/cascade/optimization/comparison.json` for every orientation,
+obstacle and clear case. Separate instrumented listings emit a nonprinting
+byte on entry to П8 to check when the scan runs. The timing runs omit
+that marker. Use `make cascade-optimize-verify` to repeat selection and
+check the winner on both CPU models.
+
+## What changed in 1.1
 
 The biggest saving in typing comes from reusing nine cursor advances
 from СА17 instead of repeating their hexadecimal encoding in every
@@ -68,8 +119,8 @@ are spaces and number signs. A partial row therefore sorts below СА31.
 If И15 remains zero, П4 skips the scan. Any clear still requires full
 scans because falling cells may fill a different row.
 
-Run `make cascade-optimize` for the [comparison](../tools/cascade_optimize.py).
-The control is the listing at `443ee92`. Compact reuses the panel and row
+Run `make cascade-optimize-1.1` to reproduce this earlier comparison.
+The control is the [1.0 listing](../software/cascade-1.0.txt) at `443ee92`. Compact reuses the panel and row
 code, shortens procedure numbers and removes redundant floor checks.
 Fast adds the settlement shortcut. The final edition also shares coordinate
 and drawing code and uses the gravity table.
@@ -83,18 +134,6 @@ and drawing code and uses the gravity table.
 | Steering polling gap, ms | 97.30 | 95.60 | 95.60 | 97.39 |
 | Steering latency, 95th percentile, ms | 119.64 | 121.71 | 118.53 | 120.33 |
 | Startup, ms | 948.47 | 970.44 | 974.81 | 975.23 |
-
-The hard-drop measure is the longest gap between polls in the opening
-1100 ms, pressing 0 at 100 ms. It covers the first corner on an empty
-board. A two-stage clear still takes about 1.3 seconds between polls.
-The [timing experiment](../tools/cascade.py) below measures steering
-separately. Startup runs from the final ПУСК to the first gameplay poll.
-
-See `build/cascade/optimization/comparison.json` for every orientation,
-obstacle and clear case. Separate instrumented listings emit a nonprinting
-byte on entry to П8 to check when the scan runs. The timing runs omit
-that marker. Use `make cascade-optimize-verify` to repeat selection and
-check the winner on both CPU models.
 
 ## Reproduce the checks
 

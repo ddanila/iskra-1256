@@ -310,8 +310,8 @@ check-cascade-geometry-browser: browser cascade-compare
 	node tools/check-realtime.mjs geometry
 test: cascade-geometry
 
-.PHONY: cascade-optimize cascade-optimize-verify
-cascade-optimize: live-runner circuit-library-tools
+.PHONY: cascade-optimize cascade-optimize-verify cascade-optimize-1.1
+cascade-optimize cascade-optimize-1.1: live-runner circuit-library-tools
 	$(PYTHON) -m tools.cascade_optimize $@
 cascade-optimize-verify: cascade-optimize
 	$(PYTHON) -m tools.cascade_optimize $@
