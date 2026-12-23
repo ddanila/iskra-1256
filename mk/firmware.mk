@@ -25,6 +25,10 @@ firmware-cassette-search firmware-cassette-verify: functional
 	$(PYTHON) -m tools.trainer_cassette $(if $(filter firmware-cassette-verify,$@),--verify)
 	$(if $(filter firmware-cassette-verify,$@),$(PYTHON) -m tools.trainer_block --jobs $(CIRCUIT_JOBS))
 
+.PHONY: p7-slices
+p7-slices: functional circuit-library-tools
+	$(PYTHON) -m tools.p7_slices
+
 .PHONY: firmware-dictionary
 firmware-dictionary: build/functional/dictionary
 	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'

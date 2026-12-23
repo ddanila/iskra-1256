@@ -24,6 +24,7 @@ replays the recordings the chapters cite.
 |[numerics](numerics.md)|How are decimals stored, and why do some scientific results differ?|
 |[keyboard](keyboard.md)|How does a contact become a character or command?|
 |[printer](printer.md)|What do device 12's replies mean, and what prints after a fault?|
+|[slice-arguments](slice-arguments.md)|Why does the eighth real slice argument in a П7 ПЕЧАТЬ stop with error 34?|
 |[capacity](capacity.md)|Which bytes are already written when TOO BIG, RECALL or error 2 appears?|
 |[alternate-paths](alternate-paths.md)|What happens when an operand byte runs as an instruction, or a cassette record is short?|
 

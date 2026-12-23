@@ -89,6 +89,9 @@ divide_path:
 ; Contract · ACC and page zero. Fill $0F with $10 and $0E…08 with
 ;   zeros. Clear scale B3 and add two to A3. INT changes $14 to $16
 ;   and falls into the division below. The dividend sign survives.
+; Slice arguments also arrive here through $0BCE. A3 is not cleared
+; between the items of one ПЕЧАТЬ. The eighth real argument makes it
+; $10. See slice-arguments.md.
 prepare_unit_divisor:
     CALL select_long_digit_group ; 1055 ПВ
     CALL seed_leading_one     ; 1057 ПВ

@@ -90,7 +90,7 @@ Steering is quicker although the pieces are larger because the run widths
 and moves live in integer variables. The same erase statement took 37.6 ms
 with А variables and 27.3 ms with И variables. П7 also rejected a print
 statement with eight А slice lengths with error 34, while twelve И
-lengths printed. See [question E27](open-questions.md). Each record holds
+lengths printed. See [why the eighth fails](../firmware/slice-arguments.md). Each record holds
 the limits of the next orientation, so a turn into a wall is refused
 before anything is erased. A turn that meets settled cells still erases
 and restores the piece.
