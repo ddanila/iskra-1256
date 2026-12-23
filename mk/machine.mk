@@ -298,6 +298,15 @@ check-cascade-browser: browser cascade
 	node tools/check-realtime.mjs cascade
 check-browser: check-cascade-browser
 
+.PHONY: sokoban sokoban-test sokoban-bench sokoban-verify check-sokoban-browser
+sokoban sokoban-test sokoban-bench sokoban-verify: live-runner
+	$(PYTHON) -m tools.sokoban $@
+sokoban-verify: circuit-library-tools
+test: sokoban-test
+check-sokoban-browser: browser sokoban
+	node tools/check-realtime.mjs sokoban
+check-browser: check-sokoban-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))

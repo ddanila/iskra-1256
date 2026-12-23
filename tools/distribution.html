@@ -85,7 +85,11 @@ const data = /*DATA*/;
 const {program,version,rows,blocks,layout,commands}=data;
 const $=id=>document.getElementById(id);
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const game=program==='cascade', title=game?'Cascade '+data.edition+' · КАСКАД':'Calibration · 2 + 3';
+const game={
+  cascade:['Cascade','КАСКАД','4 left · 6 right · 5 turn · 2 down · 0 drop. At КОНЕЦ press ПУСК to restart. ОСТАН exits.'],
+  sokoban:['Sokoban','СОКОБАН','4 left · 6 right · 8 up · 2 down · 5 undo. ПУСК starts the level again. ОСТАН exits.']
+}[program];
+const title=game?game[0]+' '+data.edition+' · '+game[1]:'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';
 document.title=title+' | Iskra-1256';
 $('title').textContent=title;
@@ -153,7 +157,7 @@ const tape=`
 <p><b>2 · Save</b> the entire program. Stop on any error and preserve RAM. Repeat from step 1 with another blank to keep a backup.<br>${cmd('ВЫВОДП(,)')}</p>
 <p><b>3 · Verify</b> on a second empty machine if possible. Clearing RAM risks losing your typed copy. Only after making backups, use an empty session, protect the recording, rewind with F04(2) and load.<br>${cmd('ВВОДП(,)')}</p>
 <p>Use ПРОГР ПУСК and repeat ЛИСТ. Compare the listing and final free count of ${blocks.at(-1).free} before running. For further copies load a checked tape, swap in a blank and repeat steps 1–2.</p>
-<p><b>4 · Run</b> ${cmd('СЧЕТ')} ${game?'4 left · 6 right · 5 turn · 2 down · 0 drop. At КОНЕЦ press ПУСК to restart. ОСТАН exits.':'Expect 5.0000000 and the colon.'}</p>`;
+<p><b>4 · Run</b> ${cmd('СЧЕТ')} ${game?game[2]:'Expect 5.0000000 and the colon.'}</p>`;
 $('start').insertAdjacentHTML('beforeend',intro);
 $('fix').insertAdjacentHTML('beforeend',repairs);
 $('tape').insertAdjacentHTML('beforeend',tape);

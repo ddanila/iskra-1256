@@ -234,6 +234,14 @@ def main():
             [[100, 4], [400, 5], [1000, 0], [2000, 6], [2300, 0], [3300, 2]],
             3800,
         ),
+        (
+            "sokoban",
+            [
+                [t * 250 + 500, k]
+                for t, k in enumerate([8, 4, 4, 4, 8, 5, 8, 8, 8, 8, 4])
+            ],
+            3800,
+        ),
     ]:
         lines = (ROOT / f"software/{name}.txt").read_text().splitlines()
         data[name] = {
@@ -244,6 +252,7 @@ def main():
             "durationMs": duration,
         }
     data["cascade"]["edition"] = "2.1"
+    data["sokoban"]["edition"] = "1.0"
     for edition, digest in {
         "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
         "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",

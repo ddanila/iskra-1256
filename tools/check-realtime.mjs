@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const cascade = process.argv[2] === "cascade";
-const workload = cascade ? "cascade" : "motion";
+const game = ["cascade", "sokoban"].find(name => name === process.argv[2]);
+const workload = game ?? "motion";
 if (process.argv[2] === "geometry") {
   for (const variant of ["reference", "packed", "procedural"]) {
     const dir = "cascade/geometry/" + variant;
@@ -12,7 +12,7 @@ if (process.argv[2] === "geometry") {
   process.exit(0);
 }
 const program = JSON.parse(read("workloads.json"))[workload];
-const expected = JSON.parse(read(cascade ? "cascade/game.json" : "functional/motion.json"));
+const expected = JSON.parse(read(game ? game + "/game.json" : "functional/motion.json"));
 await check(program, expected);
 
 async function check(program, expected) {
@@ -43,5 +43,5 @@ async function check(program, expected) {
 }
 
 const { research, core, sha256 } = JSON.parse(read("browser/machine.json"));
-writeFileSync(new URL(cascade ? "../build/browser/cascade.json" : "../build/browser/live.json", import.meta.url),
+writeFileSync(new URL("../build/browser/" + (game ?? "live") + ".json", import.meta.url),
   JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts }) + "\n");

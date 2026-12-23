@@ -18,7 +18,9 @@ GUIDE = Path("tools/distribution.html")
 SAVE = "ВЫВОДП(,)"
 LOAD = "ВВОДП(,)"
 RUN = "СЧЕТ"
-PROGRAMS = ("calibration", "cascade")
+PROGRAMS = ("calibration", "cascade", "sokoban")
+# Keys that show four different screens and leave the game.
+PLAYS = {"cascade": "@04 05 00 4e", "sokoban": "@08 04 04 4e"}
 
 
 # 007-30 execution 1, appendix 1. Coordinates are schematic key centres
@@ -163,7 +165,7 @@ def repair_tests(lines):
 
 def playback(name, sequence, flux, tape, circuit, *, trace):
     physical.OUT.mkdir(parents=True, exist_ok=True)
-    play = encode(RUN) + (encode("@04 05 00 4e") if name == "cascade" else b"")
+    play = encode(RUN) + (encode(PLAYS[name]) if name in PLAYS else b"")
 
     def screens(prefix):
         waits = [
@@ -172,7 +174,7 @@ def playback(name, sequence, flux, tape, circuit, *, trace):
             if s.startswith("W ")
         ]
         assert waits[-1][2] == "183a"
-        if name == "cascade":
+        if name in PLAYS:
             frames = [w[4] for w in waits if w[2] == "1f3b"]
             assert len(set(frames)) == len(frames) == 4
             return frames
@@ -328,7 +330,7 @@ def main():
     parser.add_argument("program", choices=PROGRAMS, nargs="?", default="cascade")
     args = parser.parse_args()
     workloads = json.loads(Path("build/workloads.json").read_text())
-    for name in PROGRAMS if args.test or args.program == "cascade" else ["calibration"]:
+    for name in PROGRAMS if args.test else dict.fromkeys(["calibration", args.program]):
         with tempfile.TemporaryDirectory(dir="build") as tmp:
             folder = Path(tmp)
             payload = generate(name, workloads[name], folder, circuit=args.test)
