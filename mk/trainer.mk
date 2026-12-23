@@ -144,4 +144,4 @@ $(TRAINER_FUZZ)/probe: cosim/trainer_fuzz.c cosim/trainer.h cosim/contact_schedu
 .PHONY: trainer-fuzz
 trainer-fuzz: $(TRAINER_FUZZ)/probe terminal circuit-library-tools
 	$(PYTHON) -m tools.trainer_fuzz --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_ROM_SEED) --count $(TRAINER_ROM_COUNT) $(TRAINER_FUZZ_ARGS)
-test: $(TRAINER_FUZZ)/probe
+trainer-rom-smoke: $(TRAINER_FUZZ)/probe
