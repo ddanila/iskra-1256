@@ -12,7 +12,7 @@ from .console import command
 
 ROOT = cascade.OUT / "geometry"
 SOURCE = Path("software/cascade-geometry")
-REFERENCE = cascade.GAME
+REFERENCE = json.loads(Path("build/workloads.json").read_text())["cascade-1.0"]
 VARIANTS = ("reference", "packed", "procedural")
 
 
@@ -80,12 +80,12 @@ def workload(name):
 
 
 @contextmanager
-def experiment(name):
+def experiment(name, *, root=ROOT, factory=workload):
     # Reuse the release fixtures and benchmark without touching release exports.
     old = cascade.GAME, cascade.OUT
-    output = ROOT / name
+    output = root / name
     output.mkdir(parents=True, exist_ok=True)
-    game = workload(name)
+    game = factory(name)
     (output / "workload.json").write_text(json.dumps(game, ensure_ascii=False) + "\n")
     (output / "cascade.txt").write_text("\n".join(game["lines"]) + "\n")
     try:
@@ -99,7 +99,7 @@ def probe(game, shapes):
     # Replace the main loop in a test copy. Exercise the unmodified setup
     # and П01 on the firmware and observe device 5 without inspecting RAM.
     lines = game["lines"]
-    scan = """#ПЕЧАТЬ(СА22,СА23,СА24,СА25,СА26,СА27,СА28,СА29,СА30,,)
+    scan = """#ПЕЧАТЬ(СА22,СА23,СА24,СА25,СА26,СА27,СА28,СА29,STR(СА30,1,8),,)
 #1=>И01
 #ЦИКЛ(И01,1,16)
 #СА32=>САИ01
@@ -116,7 +116,8 @@ def probe(game, shapes):
 #ЦИКЛ*
 #ЦИКЛ*
 #СТОП""".splitlines()
-    run = lines[: lines.index("#М00")] + scan + lines[lines.index("#П01") :]
+    fit = "#П01" if "#П01" in lines else "#П1"
+    run = lines[: lines.index("#М00")] + scan + lines[lines.index(fit) :]
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
     env.update(ISKRA_LONG_RUN="1", ISKRA_RAM_KIB="4")
     raw = subprocess.check_output(
@@ -203,16 +204,11 @@ def compare(game, output):
     )
     count = data["contacts"]
     assert count == len(game["contacts"]) - len(cascade.contacts(["СЧЕТ"]))
-    first, start, stop = boundaries()
-    base = REFERENCE["lines"]
-    common = base[:5] + base[first + 1 : start] + base[stop:-1]
     metrics = dict(
         timing,
         contacts=count,
-        geometryContacts=count - len(cascade.contacts(common)),
         startupMs=startup(game),
         shifted=data["shifted"],
-        stretch=count <= 3616,
     )
     return metrics, (
         demo[-1],
@@ -242,6 +238,13 @@ def main(target):
                     cascade.main("cascade-verify")
                 continue
             metrics, frames = compare(game, output)
+            first, start, stop = boundaries()
+            base = REFERENCE["lines"]
+            common = base[:5] + base[first + 1 : start] + base[stop:-1]
+            metrics["geometryContacts"] = metrics["contacts"] - len(
+                cascade.contacts(common)
+            )
+            metrics["stretch"] = metrics["contacts"] <= 3616
             if name == "reference":
                 control = frames
             else:

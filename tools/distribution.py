@@ -161,7 +161,7 @@ def repair_tests(lines):
         assert listing(bad) != expected and memory(listing(bad)) == memory(expected)
 
 
-def playback(name, sequence, flux, tape, circuit):
+def playback(name, sequence, flux, tape, circuit, *, trace):
     physical.OUT.mkdir(parents=True, exist_ok=True)
     play = encode(RUN) + (encode("@04 05 00 4e") if name == "cascade" else b"")
 
@@ -179,12 +179,12 @@ def playback(name, sequence, flux, tape, circuit):
         return []
 
     expected = screens(
-        physical.run("dist-" + name, b"".join(map(encode, sequence)) + play)
+        physical.run(trace, b"".join(map(encode, sequence)) + play)
     )
     for variant in ["base", "01", "02"]:
         runner = physical.compare if circuit and variant == "base" else physical.run
         prefix = runner(
-            f"dist-{name}-{variant}",
+            f"{trace}-{variant}",
             encode(LOAD) + play,
             source=flux,
             **{"005": variant},
@@ -240,7 +240,9 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
             row["listing"] = entry
     if name == "calibration":
         assert "5.0000000" in terminal([LOAD, RUN], source=tap)
-    frames = playback(name, sequence, flux, tape, circuit)
+    # Keep trial recordings separate from the published edition's bus traces.
+    trace = "dist-" + name + ("-" + sha(source)[:12] if listing else "")
+    frames = playback(name, sequence, flux, tape, circuit, trace=trace)
     commands = {
         s: instructions(s, layout) for s in ["СБРОС", "ЛИСТ", SAVE, "F04(2)", LOAD, RUN]
     }
@@ -265,6 +267,8 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
             gameScreens=frames,
         ),
     )
+    if "edition" in workload:
+        data["edition"] = workload["edition"]
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     base.with_suffix(".json").write_text(payload + "\n")
     print(

@@ -1,4 +1,4 @@
-# Cascade · КАСКАД
+# Cascade 1.1 · КАСКАД
 
 [Play Cascade in DAC](https://ddanila.github.io/dac/iskra-1256.html#cascade)
 by selecting **Play Cascade** under Real-time П7. Starting a program clears
@@ -30,7 +30,7 @@ Every ten rows increase the level. Speed stops increasing at level five.
 The 64 × 16 БОСГИ screen has space for ten two-character cells between
 side guards and a separate information panel. No rows are reserved for
 borders. СА01 through СА16 hold the settled rows, including the guards.
-A moving piece only appears on the CRT. П01 checks its proposed coordinates
+A moving piece only appears on the CRT. П1 checks its proposed coordinates
 before the program erases the previous image. СА22 through СА29 each store
 a pair of twelve-byte sequences for drawing and erasing one orientation.
 Relative cursor commands inside a sequence let П7 print the whole piece
@@ -39,8 +39,62 @@ in one statement.
 П10 advances a fixed seed of 3 by multiplying by 5, adding 1 and taking the
 remainder modulo 97. The next piece is a corner for values below 32, a bar
 for 32 through 64 and a domino otherwise. Restart repeats the sequence.
-П08 clears all full rows before П09 packs the remaining columns down.
+П8 clears all full rows before П9 packs the remaining columns down.
 Scanning again finds any secondary clear. A blocked spawn ends the game.
+
+## What changed in 1.1
+
+If you have started typing the [1.0 listing](../software/cascade-1.0.txt),
+[continue with the original guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade-1.0/cascade.html).
+Its checkpoints and statement numbers belong to that edition. For a new
+session use the [1.1 guide](https://ddanila.github.io/dac/iskra-1256/distribution/cascade/cascade.html).
+
+The biggest saving in typing comes from reusing nine cursor advances
+from СА17 instead of repeating their hexadecimal encoding in every
+panel command. П6 draws both empty and settled rows. П14 draws a piece
+after a move or a deferred key. СА30 holds the eight rotation indices
+followed by four gravity thresholds. At level five and above П8 uses 22.
+
+In П1, orientations with the same second cell share an assignment at
+М09 or М10. The three cell rows satisfy И01 ≤ И04 ≤ И06. Checking
+И06 against the floor covers all three during a hard drop. The anchor
+still needs its own bound before the first row lookup.
+
+A new piece enters a board without complete rows. Only the rows it
+touches can become full. П5 writes the cells, clears И15 and calls П12
+once per distinct row. П12 redraws the row and sets И15 if it matches
+СА31. Both rows have identical guards and the only interior characters
+are spaces and number signs. A partial row therefore sorts below СА31.
+If И15 remains zero, П4 skips the scan. Any clear still requires full
+scans because falling cells may fill a different row.
+
+Run `make cascade-optimize` for the [comparison](../tools/cascade_optimize.py).
+The control is the listing at `443ee92`. Compact reuses the panel and row
+code, shortens procedure numbers and removes redundant floor checks.
+Fast adds the settlement shortcut. The final edition also shares coordinate
+and drawing code and uses the gravity table.
+
+| Modeled measure | 1.0 | Compact | Fast | 1.1 |
+|---|---:|---:|---:|---:|
+| Contacts before СЧЕТ | 4255 | 4015 | 4085 | 3932 |
+| Free bytes before СЧЕТ | 1083 | 1192 | 1169 | 1225 |
+| Free bytes after ОСТАН | 803 | 912 | 889 | 945 |
+| Initial hard-drop polling gap, ms | 592.66 | 543.69 | 429.70 | 431.20 |
+| Steering polling gap, ms | 97.30 | 95.60 | 95.60 | 97.39 |
+| Steering latency, 95th percentile, ms | 119.64 | 121.71 | 118.53 | 120.33 |
+| Startup, ms | 948.47 | 970.44 | 974.81 | 975.23 |
+
+The hard-drop measure is the longest gap between polls in the opening
+1100 ms, pressing 0 at 100 ms. It covers the first corner on an empty
+board. A two-stage clear still takes about 1.3 seconds between polls.
+The [timing experiment](../tools/cascade.py) below measures steering
+separately. Startup runs from the final ПУСК to the first gameplay poll.
+
+See `build/cascade/optimization/comparison.json` for every orientation,
+obstacle and clear case. Separate instrumented listings emit a nonprinting
+byte on entry to П8 to check when the scan runs. The timing runs omit
+that marker. Use `make cascade-optimize-verify` to repeat selection and
+check the winner on both CPU models.
 
 ## Reproduce the checks
 
@@ -86,7 +140,7 @@ For DAC, export from the committed revision and pair
 
 ## Generating geometry on the Iskra
 
-Keep the published listing for typing and playing. The packed candidate
+This earlier experiment uses Cascade 1.0. The packed candidate
 saved 204 contacts, about 102 seconds at two contacts per second. Generating
 the rotations on the Iskra took 178 more contacts than the release. Both
 candidates reproduced the pieces, but both slowed steering.
@@ -99,7 +153,7 @@ cassette kits and `comparison.json` under `build/cascade/geometry/`.
 The two experiments share the release board, piece sequence, preview,
 rotation cycles, score, gravity and controls.
 
-| Measure | Release | Packed | Procedural |
+| Measure | 1.0 | Packed | Procedural |
 |---|---:|---:|---:|
 | Contacts before СЧЕТ | 4255 | 4051 | 4433 |
 | Including geometry dispatch, contacts for geometry | 904 | 700 | 1082 |

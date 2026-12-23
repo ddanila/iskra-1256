@@ -85,10 +85,14 @@ const data = /*DATA*/;
 const {program,version,rows,blocks,layout,commands}=data;
 const $=id=>document.getElementById(id);
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const game=program==='cascade', title=game?'Cascade · КАСКАД':'Calibration · 2 + 3';
+const game=program==='cascade', title=game?'Cascade '+data.edition+' · КАСКАД':'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';
 document.title=title+' | Iskra-1256';
 $('title').textContent=title;
+if(game && data.edition==='1.1'){
+  $('stats').insertAdjacentHTML('afterend',
+    '<p>Already started the original listing? <a id="previous" href="../cascade-1.0/cascade.html">Continue Cascade 1.0</a>. Statement numbers differ between editions.</p>');
+}
 $('other').href='../'+other+'/'+other+'.html';
 $('other').textContent=game?'Practice first →':'Type Cascade →';
 $('pdf').href=program+'.pdf';

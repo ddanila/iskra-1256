@@ -13,7 +13,9 @@ From a clean Iskra commit with the usual native dependencies, Google Chrome
 (or set `CHROME` to Chromium) and Poppler's pdftotext, run
 `make distribution PROGRAM=cascade`. This builds the practice kit too.
 Copy both directories under `build/distribution/` into the DAC exhibit's
-`public/iskra-1256/distribution/` without renaming them. Each manifest
+`public/iskra-1256/distribution/` without renaming them. Preserve the existing
+`cascade-1.0/` archive alongside them so earlier bookmarks still work.
+Each manifest
 identifies the research revision and hashes the files in its directory.
 Chrome can change PDF metadata between renders. Check the hashes of the
 published files against their accompanying manifest.
@@ -29,7 +31,7 @@ The [007-30 contact table](../firmware/keyboard.md#what-the-switch-numbers-mean)
 uses execution 1. In quoted text the source encoder uses S33. Substituting
 the spacebar S16 for those contacts produced the same program tape.
 The guide distinguishes the immediate echo from the stored listing. For
-example, the branch to П03 in [Cascade](../software/cascade.txt) lists as
+example, the branch to П03 in [Cascade 1.0](../software/cascade-1.0.txt) lists as
 П3. Compare characters even if the free count agrees. A changed HEX digit
 can keep the same size.
 
