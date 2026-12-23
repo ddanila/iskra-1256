@@ -11,7 +11,7 @@ to survive a loss of power.
 
 From a clean Iskra commit with the usual native dependencies, Google Chrome
 (or set `CHROME` to Chromium) and Poppler's pdftotext, run
-`make distribution PROGRAM=cascade` or `PROGRAM=sokoban`. Each builds the
+`make distribution PROGRAM=cascade` or `PROGRAM=sokoban` or `maze`. Each builds the
 practice kit too. Copy the directories under `build/distribution/` into the DAC exhibit's
 `public/iskra-1256/distribution/` without renaming them.
 The new kit replaces the previous edition, which stays in the DAC history.
@@ -42,7 +42,7 @@ and compares the [firmware-written zones](media.md) with the timed
 [П12 recording](p12.md). It checks cold reception under the base, 01 and
 02 CRB profiles and compares the base bus and instruction traces on both
 CPU models. Cascade's screen digests cover its initial poll, left, turn
-and drop. Those of [Sokoban](sokoban.md) cover the level and three steps. The tape files represent emulator data and connector events.
+and drop. Those of [Sokoban](sokoban.md) cover the level and three steps, those of the [maze](maze.md) the title and three views. The tape files represent emulator data and connector events.
 Neither is audio for a domestic recorder.
 
 ## Physical check

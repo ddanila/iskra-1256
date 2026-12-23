@@ -87,7 +87,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const game={
   cascade:['Cascade','КАСКАД','4 left · 6 right · 5 turn · 2 down · 0 drop. At КОНЕЦ press ПУСК to restart. ОСТАН exits.'],
-  sokoban:['Sokoban','СОКОБАН','4 left · 6 right · 8 up · 2 down · 5 undo. ПУСК starts the level again. ОСТАН exits.']
+  sokoban:['Sokoban','СОКОБАН','4 left · 6 right · 8 up · 2 down · 5 undo. ПУСК starts the level again. ОСТАН exits.'],
+  maze:['Maze','ЛАБИРИНТ','ПУСК builds a new maze. 8 ahead · 4 turn left · 6 turn right · 5 map. ОСТАН exits.']
 }[program];
 const title=game?game[0]+' '+data.edition+' · '+game[1]:'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';

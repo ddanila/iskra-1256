@@ -18,9 +18,13 @@ GUIDE = Path("tools/distribution.html")
 SAVE = "ВЫВОДП(,)"
 LOAD = "ВВОДП(,)"
 RUN = "СЧЕТ"
-PROGRAMS = ("calibration", "cascade", "sokoban")
+PROGRAMS = ("calibration", "cascade", "sokoban", "maze")
 # Keys that show four different screens and leave the game.
-PLAYS = {"cascade": "@04 05 00 4e", "sokoban": "@08 04 04 4e"}
+PLAYS = {
+    "cascade": "@04 05 00 4e",
+    "sokoban": "@08 04 04 4e",
+    "maze": "@51 08 06 4e",
+}
 
 
 # 007-30 execution 1, appendix 1. Coordinates are schematic key centres
@@ -130,7 +134,9 @@ def guide(lines, layout):
     for block, chunk in zip(blocks, chunks[1:], strict=True):
         block["free"] = int(chunk.splitlines()[0])
     rows = []
-    echoes = re.findall(r"^:(\d+ [^:]+)\n(?=:)", transcript, re.M)
+    # A statement may hold colons. The next prompt has a number or a report.
+    prompt = r"^:(\d+ .+?)\n(?=:(?:\d+ | {3}))"
+    echoes = re.findall(prompt, transcript, re.M | re.S)
     for i, (line, echo) in enumerate(zip(lines, echoes, strict=True), 1):
         assert echo.startswith(f"{i} ")
         rows.append(dict(number=i, echo=echo, steps=instructions(line, layout)))
@@ -159,7 +165,9 @@ def repair_tests(lines):
         assert listing(seq) == expected, seq
     assert "OШИБKA 1" in terminal(["#2+"])
     if rest:
-        bad = target[:-1] + [target[-1].replace("010", "020", 1)]
+        # One wrong digit changes the listing and leaves the size alone.
+        wrong = re.sub(r"\d(?=\D*$)", lambda m: str(9 - int(m[0])), rest[-1])
+        bad = [*target[:-1], wrong]
         assert listing(bad) != expected and memory(listing(bad)) == memory(expected)
 
 

@@ -307,6 +307,15 @@ check-sokoban-browser: browser sokoban
 	node tools/check-realtime.mjs sokoban
 check-browser: check-sokoban-browser
 
+.PHONY: maze maze-test maze-bench maze-verify check-maze-browser
+maze maze-test maze-bench maze-verify: live-runner
+	$(PYTHON) -m tools.maze $@
+maze-verify: circuit-library-tools
+test: maze-test
+check-maze-browser: browser maze
+	node tools/check-realtime.mjs maze
+check-browser: check-maze-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
