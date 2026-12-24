@@ -12,6 +12,27 @@ binary screens. Neither establishes playback of Bad Apple!!.
 | 9 | 1,814 | 78,399 | 60,264 | 59 KiB |
 | 10 | 2,016 | 85,082 | 65,346 | 64 KiB |
 
+## Verified 9 fps playback
+
+Run `make video-ram9` for native checks or `make video-ram9-browser`
+to compare the same runs with Wasm. Each uses a custom decoder ROM
+with 1,197 populated bytes. All movie data loads from tape into RAM.
+
+| Original test | Screens | Tape | Maximum timing error |
+|---|---:|---:|---:|
+| Orbit | 1,971 | 27 KiB | 21.8 µs |
+| Seeded row changes | 1,814 | 60 KiB | 24.8 µs |
+
+The second test matches the projected screen count and exercises the
+last RAM zone. It changes three or four dense rows per frame and refreshes
+the whole display every ten seconds. Its 61,360 bytes leave 80 bytes
+before padding. This checks capacity and timing for that workload.
+The BBC sequence has a different mix of operations.
+
+The model takes about 2.7 seconds to preload the full test using its
+accelerated tape interface. That time is excluded from playback drift
+and does not predict physical cassette loading time.
+
 ## What the archive measures
 
 Run `make -j3 video-feasibility-report` with NumPy and Pillow. The
@@ -92,8 +113,8 @@ average of 299 bytes/s. See the [refill trial](orbit.md#storage-experiments)
 and [bell evidence](orbit.md#bell-evidence). The player is silent.
 
 For your own video use
-`make video-native-build INPUT=clip.mp4 VIDEO_ARGS="--icv4 --width 64 --fps 9 --mode binary"`.
+`make video-native-build INPUT=clip.mp4 VIDEO_ARGS="--icv4 --ram-only --width 64 --fps 9 --mode binary"`.
 The converter uses source timestamps, fits the aspect ratio, restarts
 at detected cuts and verifies guest deadlines. Its sizes can differ from
-the archive estimates. Above 60 KiB it automatically moves the first
-4 KiB to ROM. Keep the matching player and tape together.
+the archive estimates. The RAM-only option rejects payloads over 60 KiB.
+Omit it to allow the first 4 KiB to move to ROM when needed. Keep the matching player and tape together.

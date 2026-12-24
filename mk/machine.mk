@@ -474,7 +474,15 @@ video-icv4-test: build/native-video/run assembler
 	$(PYTHON) -m unittest discover -s tests -p test_icv4.py
 video-capacity-bench: build/cinema/orbit.gray build/native-video/run assembler circuit-library-tools
 	$(VIDEO_PYTHON) -m tools.icv4_bench
+video-ram9: build/cinema/orbit.gray build/native-video/run assembler
+	$(VIDEO_PYTHON) -c 'from tools.icv4_bench import ram9; ram9()'
+.PHONY: video-ram9 video-ram9-browser
+video-ram9-browser: video-ram9 build/native-video/player.wasm
+	node tools/native-browser.mjs ram9
+	node tools/native-browser.mjs full9
 video-icv4-browser: video-capacity-bench build/native-video/player.wasm
+	node tools/native-browser.mjs ram9
+	node tools/native-browser.mjs full9
 	node tools/native-browser.mjs icv4
 	node tools/native-browser.mjs banked
 video-bbc-analysis:

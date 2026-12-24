@@ -108,6 +108,26 @@ def timing(frames, split):
     )
 
 
+def ram9():
+    """Run at 9 Hz without banked media, including a full RAM load."""
+    frames, cuts = profile(64, 9)
+    orbit = icv4.build(frames, 64, 16, 9, ROOT / "ram9", cuts=cuts)
+    rng = random.Random(1256)
+    rows = [b""] * 16
+    stress = []
+    for i in range(1814):
+        # Force full redraws on restart. Vary burst size between restarts.
+        count = 16 if i % 90 == 0 else 4 if i % 19 == 0 else 3
+        for y in rng.sample(range(16), count):
+            rows[y] = bytes(WHITE if x & 1 else 32 for x in rng.randbytes(64))
+        stress.append(b"".join(rows))
+    full = icv4.build(stress, 64, 16, 9, ROOT / "full9")
+    check(full["tape"] == 61440 and full["romUsed"] == orbit["romUsed"])
+    for name, r in (("ram9", orbit), ("full9", full)):
+        print(name, r["frames"], r["tape"], r["maxDriftTicks"], flush=True)
+    return dict(ram9=orbit, full9=full)
+
+
 def run():
     ROOT.mkdir(exist_ok=True, parents=True)
     Path("build/cinema").mkdir(exist_ok=True)
@@ -115,7 +135,7 @@ def run():
     dense = [
         bytes(WHITE if x & 1 else 32 for x in rng.randbytes(1024)) for _ in range(439)
     ]
-    results = {}
+    results = ram9()
     for name, fps, asm in [
         ("orbit", 8, None),
         ("ram10", 10, None),

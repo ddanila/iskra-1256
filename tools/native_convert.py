@@ -291,7 +291,14 @@ def main():
         action="store_true",
         help="binary screens with automatic 4 KiB ROM spill",
     )
+    parser.add_argument(
+        "--ram-only",
+        action="store_true",
+        help="reject ICV4 candidates requiring media in ROM",
+    )
     args = parser.parse_args()
+    if args.ram_only and not args.icv4:
+        parser.error("--ram-only requires --icv4")
     modes = ("binary", "edge", "dither") if args.icv4 else MODES
     if args.mode and args.mode not in modes:
         parser.error("--icv4 supports binary, edge and dither")
@@ -342,6 +349,9 @@ def main():
                     )[2],
                     durationError=len(frames) / fps - duration,
                 )
+                if args.ram_only and entry["payload"] > 60 * 1024:
+                    entry["rejected"] = "media exceeds 60 KiB of RAM"
+                    continue
                 try:
                     entry.update(
                         legacy(stream)

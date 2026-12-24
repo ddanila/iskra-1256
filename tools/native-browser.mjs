@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const root = "build/native-video/";
-const clip = ({ orbit: "build/cinema/orbit/", icv4: "build/feasibility/orbit/", banked: "build/feasibility/banked/" })[process.argv[2]] ?? root + "night/";
+const clips = {
+  night: root + "night/",
+  orbit: "build/cinema/orbit/",
+  icv4: "build/feasibility/orbit/",
+  ram9: "build/feasibility/ram9/",
+  full9: "build/feasibility/full9/",
+  banked: "build/feasibility/banked/",
+};
+const clip = clips[process.argv[2] ?? "night"];
+assert.ok(clip, "Unknown playback fixture");
 const read = name => readFile(clip + name);
 const { instance: { exports: m } } = await WebAssembly.instantiate(await readFile(root + "player.wasm"));
 m._initialize();
@@ -40,7 +49,7 @@ assert.equal(Buffer.from(mem.slice(m.cells(),m.cells()+1024)).toString("hex"),li
 for (const [ram,len] of [[4,manifest.tape],[64,manifest.tape-256],[64,0],[64,manifest.tape]]) {
   assert.equal(m.init(ram,len),1);
   if (len===manifest.tape && ram===64) mem[m.media()] ^= 1;
-  assert.equal(m.advance(20000000),-2);
+  assert.equal(m.advance(Math.max(20000000, manifest.firstTicks + 2000000)),-2);
   assert.equal(mem[m.cells()],69);
 }
 console.log("Guest playback, controls and loader failures verified");
