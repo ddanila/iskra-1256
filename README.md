@@ -36,6 +36,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [control](docs/control.md), [flags](docs/flags.md), [undocumented opcodes](docs/undocumented.md)
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),
   [005-33 cassette](docs/cassette.md) and its [П12 controller](docs/p12.md)
+- [Reef Crossing and video conversion](docs/video.md)
 
 **Firmware**
 

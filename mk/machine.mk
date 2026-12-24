@@ -368,3 +368,24 @@ cascade-regression cascade-differential cascade-mutation cascade-stress cascade-
 cascade-circuit: circuit-library-tools
 cascade-verification: cascade-regression cascade-differential cascade-mutation cascade-circuit
 test: cascade-regression
+
+# Multimedia packages belong to the optional converter, outside the test venv.
+VIDEO_PYTHON ?= $(shell $(PYTHON) -c 'import sys;print(sys._base_executable)')
+.PHONY: video-bench video-demo video-convert video-test video-verify video-rom video-tape-bench video-report check-video-browser
+video-bench video-demo video-verify: live-runner
+	$(PYTHON) -m tools.video $(patsubst video-%,%,$@)
+video-verify: circuit-library-tools
+video-test: live-runner
+	$(PYTHON) -m tools.video test
+	$(PYTHON) -m unittest discover -s tests -p test_video.py
+video-convert: build/bosgi/reference live-runner assembler circuit-library-tools
+	$(VIDEO_PYTHON) -m tools.video_convert $(if $(INPUT),--input "$(INPUT)") $(if $(FPS),--fps "$(FPS)") $(if $(MODE),--mode "$(MODE)") $(VIDEO_ARGS)
+video-rom: live-runner assembler circuit-library-tools
+	$(PYTHON) -m tools.video rom
+video-tape-bench: functional assembler circuit-library-tools
+	$(PYTHON) -m tools.video tape
+video-report: video-bench video-verify video-rom video-tape-bench
+	$(PYTHON) -m tools.video report
+check-video-browser: browser video-test
+	node tools/check-realtime.mjs video
+test-fast: video-test

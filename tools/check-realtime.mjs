@@ -1,8 +1,10 @@
 // Feed the same absolute deadlines at a different worker cadence.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze", "game2048", "laser"].find(name => name === process.argv[2]);
+const game = ["cascade", "sokoban", "maze", "game2048", "laser", "video"].find(name => name === process.argv[2]);
 const workload = game ?? "motion";
 if (process.argv[2] === "geometry") {
   for (const variant of ["reference", "packed", "procedural"]) {
@@ -42,6 +44,14 @@ async function check(program, expected) {
   console.log("Timed keyboard, screen and retirement counts agree with native P7.");
 }
 
-const { research, core, sha256 } = JSON.parse(read("browser/machine.json"));
+const { research: buildRevision, core, sha256 } = JSON.parse(read("browser/machine.json"));
+let research = buildRevision;
+if (game === "video") {
+  // A prebuilt machine may predate the listing it just ran.
+  assert.equal(createHash("sha256").update(read("browser/iskra.wasm")).digest("hex"), sha256);
+  research = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const listing = execFileSync("git", ["show", research + ":software/video.txt"], { encoding: "utf8" });
+  assert.deepEqual(listing.trimEnd().split("\n"), program.lines);
+}
 writeFileSync(new URL("../build/browser/" + (game ?? "live") + ".json", import.meta.url),
   JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts }) + "\n");

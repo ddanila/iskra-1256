@@ -266,6 +266,15 @@ def main():
             "events": events,
             "durationMs": duration,
         }
+    # Stop at the last ПУСК so the timed guest starts with the viewer.
+    lines = (ROOT / "software/video.txt").read_text().splitlines()
+    data["video"] = {
+        "lines": lines,
+        "contacts": b"".join(map(encode, lines)).decode().split()[:-1],
+        "ramKiB": 4,
+        "events": [[1, 81]],
+        "durationMs": 6000,
+    }
     data["cascade"]["edition"] = "2.1"
     data["sokoban"]["edition"] = data["maze"]["edition"] = "1.0"
     data["game2048"]["edition"] = "1.1"
