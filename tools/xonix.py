@@ -212,6 +212,7 @@ def cases():
     gaps += [2200, 4500]
     turns = [int(key) for key in "44888628226888262868284226"] + [STOP]
     yield keys(3150, zip(gaps, turns, strict=True)), 45150, 1
+    yield GAME["events"], GAME["durationMs"], 1
     yield [(READY, STOP)], 4000, 1
     yield [(READY, LEFT), (4000, STOP)], 5000, 1
     yield [(READY, START), (6000, STOP)], 7000, 1
@@ -249,12 +250,20 @@ def bench():
         )
 
 
-def main(target):
-    OUT.mkdir(exist_ok=True, parents=True)
-    trace = play(GAME["events"], GAME["durationMs"])
-    agree(screen(trace), follow(trace, GAME["events"]))
+def demo():
+    """Record the published listing, which prints СТОП after the last key."""
+    trace = realtime.run(
+        GAME["events"], GAME["durationMs"], contacts=GAME["contacts"], profile=True
+    )
+    assert any("CTOП" in row for row in screen(trace)), screen(trace)
     (OUT / "game.json").write_text(json.dumps(realtime.snapshot(trace)) + "\n")
     print("\n".join(row.rstrip() for row in screen(trace)))
+    return trace
+
+
+def main(target):
+    OUT.mkdir(exist_ok=True, parents=True)
+    trace = demo()
     if target == "xonix-test":
         with ThreadPoolExecutor(6) as pool:
             models = list(pool.map(check, cases()))
