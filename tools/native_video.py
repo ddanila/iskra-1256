@@ -166,7 +166,9 @@ def replay(
         report["sha256"] = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
         for name, v in files.items():
             (out / name).write_bytes(v)
-        (out / "player.asm").write_text(asm)
+        (out / "player.asm").write_text(
+            "\n".join(line.rstrip() for line in asm.splitlines()) + "\n"
+        )
         (out / "player.valid").write_bytes(valid)
         (out / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
         (out / "trace.txt").write_text(
