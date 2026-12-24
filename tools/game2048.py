@@ -13,7 +13,16 @@ from .console import screen_text
 OUT = Path("build/game2048")
 GAME = json.loads(Path("build/workloads.json").read_text())["game2048"]
 START, UP, DOWN, LEFT, RIGHT = 81, 8, 2, 4, 6
-READY, GAP = 6000, 1100
+READY, GAP = 6000, 2600
+# A new board has only blanks, so a chosen position needs its tiles drawn.
+DRAW = """#17=>И03
+#М01
+#STR(СА21,И03,1)=>СИ07
+#STR(СА22,И03,1)=>СИ10
+#STR(СА18,И03,1)=>СИ05
+#ПЕЧАТЬ(HEX(0D01),STR(СА20,И07,И10),САИ05,,)
+#И03+1=>И03
+#И03<33ПЕРЕХ М01""".splitlines()
 EMPTY = "#HEX(" + "00" * 16 + ")=>STR(СА18,17,16)"
 
 
@@ -83,6 +92,8 @@ def play(keys, *, first=None, gap=GAP, lines=GAME["lines"], profile=True):
         # Start from a chosen position. The game counts the blanks itself.
         cells = "".join(f"{t.bit_length() - 1 if t else 0:02X}" for t in first)
         lines[lines.index(EMPTY)] = EMPTY.replace("00" * 16, cells)
+        end = lines.index("#И10<14ПЕРЕХ М00") + 1
+        lines[end:end] = DRAW
         lines[lines.index("#16=>И11")] = f"#{first.count(0)}=>И11"
     events = [(READY + i * gap, key) for i, key in enumerate(keys)]
     return realtime.run(
@@ -116,10 +127,6 @@ def follow(trace, keys, first=None):
 
 
 def agree(rows, model):
-    if not any(model.tiles):
-        assert "2 0 4 8" in rows[0] and "ПУCK" in rows[9], rows
-        assert not "".join(row[:44] for row in rows).strip(), rows
-        return
     for i, tile in enumerate(model.tiles):
         y, x = i // 4 * 4, i % 4 * 10 + 1
         box = [row[x : x + 9] for row in rows[y : y + 3]]
@@ -129,6 +136,9 @@ def agree(rows, model):
         assert (edge == " ") == (not tile), rows
         assert box[0] == box[2] == edge * 9, rows
         assert box[1][0] == box[1][8] == edge, rows
+    assert "2 0 4 8" in rows[0] and "ПУCK" in rows[9], rows
+    if not any(model.tiles):
+        return  # Before the first ПУСК.
     assert int(rows[3][44:]) == model.score, (model.score, rows)
     assert int(rows[6][44:]) == model.best, (model.best, rows)
     assert rows[13][44:].strip() == model.note, (model.note, rows)
@@ -152,11 +162,15 @@ FOUR = [2, 2, 2, 2, 4, 2, 2, 0, 2, 2, 4, 0, 0, 0, 0, 0]
 # The only move left joins the two 2s in the first column.
 TALL = [2, 4, 8, 16, 2, 32, 64, 128, 256, 512, 1024, 2048, 8, 0, 16, 0]
 
+# Two new tiles fill it. Equal tiles only follow from one row to the next.
+ENDS = [2, 4, 8, 16, 32, 64, 128, 256, 256, 512, 1024, 16, 16, 0, 64, 0]
+
 
 def cases():
     yield [], None
     yield [UP, START, 0, 5, 9], None
     yield [START], TALL
+    yield [START], ENDS
     yield [START, START], FULL
     for key in (UP, DOWN, LEFT, RIGHT):
         for first in (NEAR, LAST, FULL, HIGH, FOUR):
