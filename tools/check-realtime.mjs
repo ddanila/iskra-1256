@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze", "game2048", "laser", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
+const game = ["cascade", "sokoban", "maze", "game2048", "laser", "xonix", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
 const film = game === "eclipse";
 const folder = film ? "animation/eclipse" : game === "journey" ? "video/journey" : game;
 const tape = film || game === "journey" ? read(folder + "/" + game + ".tap") : undefined;

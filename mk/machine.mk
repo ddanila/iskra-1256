@@ -340,6 +340,15 @@ check-laser-browser: browser laser
 	node tools/check-realtime.mjs laser
 check-browser: check-laser-browser
 
+.PHONY: xonix xonix-test xonix-bench xonix-verify check-xonix-browser
+xonix xonix-test xonix-bench xonix-verify: live-runner
+	$(PYTHON) -m tools.xonix $@
+xonix-verify: circuit-library-tools
+test: xonix-test
+check-xonix-browser: browser xonix
+	node tools/check-realtime.mjs xonix
+check-browser: check-xonix-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
