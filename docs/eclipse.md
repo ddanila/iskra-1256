@@ -107,3 +107,25 @@ or shots if memory runs out. Compilation includes a cold guest replay.
 
 The [БОСГИ](bosgi.md) preview shows completed frames. DAC renders the
 running machine and can show a row while it is being written.
+
+## Would BBC Micro video compression help?
+
+Run `python3 -m tools.animation_reference` to compare packet sizes on the
+same 804 Eclipse frames. The [Bitshifters encoder](https://github.com/bitshifters/bad-apple/blob/f0d6890e3ca7b6dac1008b3cce99f2ceda1c6118/mode7video/mode7video.cpp#L382-L488)
+chooses between two-byte cell changes and a row representation. Its
+[6502 player](https://github.com/bitshifters/bad-apple/blob/f0d6890e3ca7b6dac1008b3cce99f2ceda1c6118/6502/m7vplay.6502#L723-L869)
+can skip an unchanged row, fill runs of background or foreground and
+write individual mixed cells.
+
+The [size model](../tools/animation_reference.py) maps the extremes to
+space and Ж and counts dots and plus signs as literals. Starting from a
+blank screen, the two strategies together need 39,482 bytes before any
+outer compression. With ISV1's framing, repeat counts and two-second
+restart points at 11 fps, choosing the smaller of the existing and proposed
+records would reduce 103,553 bytes to an estimated 45,267 bytes.
+That figure assumes distinct one-byte packet tags and includes no decoder
+cost. The existing player and file format are unchanged.
+
+For arbitrary four-glyph footage, changed-row runs merit a decoder trial.
+For Eclipse the 2,048-byte procedural tape still wins. The comparison
+requires no BBC checkout or external video.
