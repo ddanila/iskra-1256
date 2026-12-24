@@ -7,6 +7,20 @@ advances one pattern, from the 64-column alphabet and H fill to their
 32-column counterparts. Reset after the second fill. **Restart & run**
 also advances through the final X grid and sends ОСТАН.
 
+## A moving silhouette in 4 KiB
+
+Run `make night-verify` in a terminal at least 64 columns wide and 16 rows
+high. [Night crossing](../software/night.txt) is an original silent П7
+experiment. The moon and shore move one column for every two columns
+of water and boat. Twelve 100-character strips supply the entire scene.
+The program prints three rows at a time to stay under the 255-byte limit.
+
+The [replay](../tools/night.py) checks every 60 × 12 view against the
+strips, compares the circuit and functional logs, then shows whole frames
+at the nominal intervals between home commands. The physical display
+would receive characters successively. Neither the speed nor the appearance
+of those partial updates has been measured on hardware.
+
 ## Circuit and evidence
 
 The [terminal drawings](https://github.com/ddanila/iskra-1256-schematics/tree/40e49b3179ac1166a57a04dc1a2707f0773bb647/Терминал%20(БОСГИ))

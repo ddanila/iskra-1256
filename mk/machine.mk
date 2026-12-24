@@ -284,6 +284,12 @@ live-runner: functional workload-catalog
 realtime-test: live-runner circuit-library-tools
 	$(PYTHON) tools/realtime.py
 
+.PHONY: night night-verify
+night: live-runner
+	$(PYTHON) -m tools.night
+night-verify: live-runner circuit-library-tools
+	$(PYTHON) -m tools.night --verify
+
 .PHONY: check-realtime-browser
 check-realtime-browser: browser realtime-test
 	node tools/check-realtime.mjs
