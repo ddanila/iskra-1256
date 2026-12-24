@@ -3,7 +3,7 @@
 from .native_rom import source
 
 
-def player(w, h, base, tape, **kwargs):
+def player(w, h, base, tape, *, changed="CALL get", **kwargs):
     return (
         source(w, h, base, tape, cinema=True, **kwargs)
         + f"""
@@ -59,7 +59,7 @@ shift:
  BW2 changed
  RET
 changed:
- CALL get
+ {changed}
  RET
 inverse:
  ADD B2

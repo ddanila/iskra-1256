@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageOps
 from .native_video import ROOT, build as legacy, lower
-from . import cinema
+from . import cinema, icv4
 from .video_v2 import encode
 from .video_codec import check
 from .video_convert import font, project, previews
@@ -282,10 +282,20 @@ def main():
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--width", type=int, choices=RATES)
-    parser.add_argument("--fps", type=int, choices=(5, 8, 10, 12, 15))
+    parser.add_argument("--fps", type=int, choices=(5, 8, 9, 10, 12, 15))
     parser.add_argument("--mode", choices=MODES)
-    parser.add_argument("--legacy", action="store_true")
+    codec = parser.add_mutually_exclusive_group()
+    codec.add_argument("--legacy", action="store_true")
+    codec.add_argument(
+        "--icv4",
+        action="store_true",
+        help="binary screens with automatic 4 KiB ROM spill",
+    )
     args = parser.parse_args()
+    modes = ("binary", "edge", "dither") if args.icv4 else MODES
+    if args.mode and args.mode not in modes:
+        parser.error("--icv4 supports binary, edge and dither")
+    adaptive = icv4.adaptive if args.icv4 else cinema.adaptive
     out = ROOT / "converted"
     check(
         not args.input.resolve().is_relative_to(out.resolve()),
@@ -307,7 +317,7 @@ def main():
             except ValueError as e:
                 table.append(dict(row, rejected=str(e)))
                 continue
-            for mode in (args.mode,) if args.mode else MODES:
+            for mode in (args.mode,) if args.mode else modes:
                 boundaries = np.searchsorted(indices, cuts)
                 frames, metrics = scene_render(
                     movie, indices, boundaries, aspect, w, h, masks, mode
@@ -322,6 +332,8 @@ def main():
                     archive=len(stream),
                     payload=lower(stream)[3]
                     if args.legacy
+                    else icv4.encode(frames, w, h, fps, boundaries)[2]
+                    if args.icv4
                     else cinema.serialize(
                         cinema.select(cinema.prepare(frames, w, h, fps, boundaries))[0],
                         w,
@@ -334,7 +346,7 @@ def main():
                     entry.update(
                         legacy(stream)
                         if args.legacy
-                        else cinema.adaptive(frames, w, h, fps, boundaries)
+                        else adaptive(frames, w, h, fps, boundaries)
                     )
                     entry["archive"] = len(stream)
                 except ValueError as e:
@@ -372,7 +384,7 @@ def main():
         if args.legacy:
             legacy(stream, out=out)
         else:
-            cinema.adaptive(
+            adaptive(
                 chosen,
                 choice["width"],
                 choice["height"],

@@ -467,3 +467,19 @@ video-cinema-browser: video-orbit build/native-video/player.wasm
 	node tools/native-browser.mjs orbit
 video-cinema-export: video-cinema-browser
 	$(PYTHON) -c 'from tools.native_export import export; export(orbit=True)'
+
+.PHONY: video-icv4-test video-capacity-bench video-icv4-browser video-bbc-analysis video-silhouette-bench video-prediction-bench video-compression-matrix video-feasibility-report
+test: video-icv4-test
+video-icv4-test: build/native-video/run assembler
+	$(PYTHON) -m unittest discover -s tests -p test_icv4.py
+video-capacity-bench: build/cinema/orbit.gray build/native-video/run assembler circuit-library-tools
+	$(VIDEO_PYTHON) -m tools.icv4_bench
+video-icv4-browser: video-capacity-bench build/native-video/player.wasm
+	node tools/native-browser.mjs icv4
+	node tools/native-browser.mjs banked
+video-bbc-analysis:
+	$(VIDEO_PYTHON) -m tools.video_bbc
+video-silhouette-bench video-prediction-bench video-compression-matrix: video-bbc-analysis
+	$(VIDEO_PYTHON) -m tools.video_feasibility $@
+video-feasibility-report: video-bbc-analysis video-capacity-bench video-icv4-test
+	$(VIDEO_PYTHON) -m tools.video_feasibility report

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const root = "build/native-video/";
-const clip = process.argv[2] === "orbit" ? "build/cinema/orbit/" : root + "night/";
+const clip = ({ orbit: "build/cinema/orbit/", icv4: "build/feasibility/orbit/", banked: "build/feasibility/banked/" })[process.argv[2]] ?? root + "night/";
 const read = name => readFile(clip + name);
 const { instance: { exports: m } } = await WebAssembly.instantiate(await readFile(root + "player.wasm"));
 m._initialize();
