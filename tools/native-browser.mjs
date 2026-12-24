@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 const root = "build/native-video/";
 const clips = {
   night: root + "night/",
+  local: root + "local/",
   orbit: "build/cinema/orbit/",
   icv4: "build/feasibility/orbit/",
   ram9: "build/feasibility/ram9/",
@@ -32,7 +33,8 @@ for (const line of lines) {
   assert.equal(m.advance(+ticks),1);
   assert.deepEqual([m.ticks(),m.steps(),m.position()],[+ticks,+steps,+pos]);
   assert.equal(Buffer.from(mem.slice(m.cells(),m.cells()+1024)).toString("hex"),cells);
-  assert.ok(mem.slice(m.raster(),m.raster()+12288).some(Boolean));
+  const lit = mem.slice(m.cells(),m.cells()+1024).some(x => x !== 32);
+  assert.equal(mem.slice(m.raster(),m.raster()+12288).some(Boolean), lit);
 }
 const key = k => assert.equal(m.tap(k),1);
 const go = () => m.advance(m.ticks()+2000000);

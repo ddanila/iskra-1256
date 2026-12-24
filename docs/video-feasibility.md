@@ -1,10 +1,41 @@
 # How close is the Iskra to full video playback?
 
-**Try 64 × 16 at 9 fps first.** The BBC Micro PNG sequence projects to
-59 KiB after conversion, leaving four cassette zones free on the experimental
-64 KiB machine. At 10 fps the same projection fills the entire 60 KiB
+**Bad Apple!! plays in full at 64 × 16 and 8 fps.** The silent film lasts
+3 minutes 39 seconds and loads from one 60 KiB cassette on the experimental
+64 KiB machine. [Watch it in DAC](https://ddanila.github.io/dac/iskra-1256.html#bad-apple).
+
+## The film on cassette
+
+The source is the 30 fps, 512 × 384 copy in the pinned
+[BBC repository](https://github.com/bitshifters/bad-apple/tree/f0d6890e3ca7b6dac1008b3cce99f2ceda1c6118),
+`touhou bad apple smile.mp4`, with SHA-256
+`75d2261d1f75da80a3ba899641def55230c5f8564a310df3cbbe88b8c0ea2abb`.
+Keep it outside the checkout and see the [credits and terms](../NOTICE.md).
+
+```sh
+make video-local INPUT="/path/to/source.mp4" FPS=8
+make video-bad-apple-export   # compare with Wasm, then copy to ../dac
+```
+
+Exact screens need 66,939 bytes at 8 fps and 72,704 at 9 fps, over the
+61,440 available. The estimates below came out smaller, probably because
+the BBC sequence is shorter and coarser. Much of the excess is edge cells flickering
+around half brightness. When exact screens do not fit, the
+[converter](../tools/native_convert.py) keeps a cell until its brightness
+passes the threshold by 0.05, then by 0.1, and delays changes that touch no
+other changed cell. At 0.1 the film takes 61,018 bytes. It differs from the
+exact picture in 1.1% of cells, and in 50 of 1,024 on the worst screen.
+At 9 fps even a margin of 0.3 leaves only 70 bytes and doubles those errors.
+
+The guest draws all 1,752 screens correctly on the machine model, within
+25 µs of schedule. Playback on the circuit model or a real machine is untested.
+
+## Estimates from the BBC frames
+
+The BBC Micro PNG sequence projects to 59 KiB at 9 fps, leaving four
+cassette zones free. At 10 fps the same projection fills the entire 60 KiB
 media area plus a 4 KiB ROM prefix. Both estimates preserve the sampled
-binary screens. Neither establishes playback of Bad Apple!!.
+binary screens.
 
 | Frames/s | Sampled screens | ICV3 bytes | ICV4 bytes | ICV4 after zone padding |
 |---:|---:|---:|---:|---:|
@@ -126,7 +157,9 @@ After a successful run, open [Your own video in DAC](https://ddanila.github.io/d
 Select `build/native-video/local/movie.iskra-video` and press **Play local video**.
 The converter reads only the video track. It samples at 9 fps, checks
 64 × 16 binary screens and guest timing, and requires the cassette to
-fit in 60 KiB. If it exceeds that budget, try `FPS=8` or a shorter clip.
+fit in 60 KiB. It may hold edge cells to get there, as described for
+[the film](#the-film-on-cassette). If the result is still too large, try
+`FPS=8` or a shorter clip.
 A failed conversion leaves the last successful file in place. See
 `build/native-video/local/comparison.json` for rejected candidates.
 
@@ -135,7 +168,7 @@ the guest ROM, the cassette and a SHA-256 checksum. The checksum detects
 damage. Use your own output since it contains guest instructions.
 The browser loads the museum emulator and reads your file in memory.
 Changing the playback selection or closing the panel releases the file.
-The museum export only includes the built-in examples. See the
+The museum export only includes the built-in examples and the released film. See the
 [media credits and distribution notes](../NOTICE.md).
 
 For separate ROM, tape and visual comparisons use

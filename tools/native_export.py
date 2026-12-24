@@ -1,4 +1,4 @@
-"""Ship only the original exhibit, with its source revision, to the museum."""
+"""Ship the released exhibits, with their source revision, to the museum."""
 
 import hashlib
 import json
@@ -8,7 +8,17 @@ from .native_video import ROOT
 from .video_codec import check
 
 
-def export(orbit=False):
+CLIPS = {
+    "night": ROOT / "night",
+    "orbit": Path("build/cinema/orbit"),
+    "bad-apple": ROOT / "local",
+}
+# The local folder may hold a private film. Only this cassette is released.
+BAD_APPLE = "b21b43282184fe22579be01e6d5a2a59c2a4362bb4cfc0be8d65925f26e7a5aa"
+
+
+def export(name="night"):
+    clip = CLIPS[name]
     result = subprocess.check_output(
         [
             "git",
@@ -24,17 +34,25 @@ def export(orbit=False):
     )
     check(not result, "commit the verified player before export")
     rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    out = Path("../dac/public/iskra-1256") / ("orbit" if orbit else "night")
+    out = Path("../dac/public/iskra-1256") / name
     check((out.parent / "live.wasm").is_file(), "missing DAC checkout")
-    out.mkdir(exist_ok=True)
-    clip = Path("build/cinema/orbit") if orbit else ROOT / "night"
     info = json.loads((clip / "manifest.json").read_text())
     info["revision"] = rev
-    for name in ("movie.tap", "movie.isv", "player.rom", "player.wasm", "player.asm"):
-        data = ((ROOT if name.endswith(".wasm") else clip) / name).read_bytes()
+    check(
+        name != "bad-apple" or info["sha256"]["movie.tap"] == BAD_APPLE,
+        "this is not the released cassette",
+    )
+    out.mkdir(exist_ok=True)
+    files = ["movie.tap", "player.rom", "player.wasm", "player.asm"]
+    if name == "bad-apple":
+        info["sha256"].pop("movie.isv")
+    else:
+        files.append("movie.isv")
+    for file in files:
+        data = ((ROOT if file.endswith(".wasm") else clip) / file).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        check(info["sha256"].setdefault(name, digest) == digest)
-        (out / name).write_bytes(data)
+        check(info["sha256"].setdefault(file, digest) == digest)
+        (out / file).write_bytes(data)
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n")
 
 

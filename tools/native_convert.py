@@ -70,8 +70,8 @@ def read_movie(path):
         "-an",
         "-vf",
         "scale=320:112:flags=area,format=gray",
-        "-vsync",
-        "0",
+        "-fps_mode",
+        "passthrough",
         "-f",
         "rawvideo",
         "-",
@@ -104,6 +104,35 @@ def resize(frame, aspect, w, h):
     )
     pic = Image.fromarray(frame).resize(size, Image.Resampling.BOX)
     return np.asarray(ImageOps.pad(pic, (w * 5, h * 7), color=0), np.float32) / 255
+
+
+def steady(pictures, cuts, band):
+    """Hold a cell until its brightness clearly crosses one half.
+
+    A cell that changes without any changed neighbour also waits, unless it
+    has moved at least 0.35 from the threshold. Every cut starts afresh.
+    """
+    screens, held = [], []
+    lit = None
+    for i, pic in enumerate(pictures):
+        value = pic.reshape(16, 7, 64, 5).mean((1, 3))
+        exact = value >= 0.5
+        if lit is None or i in cuts:
+            lit = exact
+        else:
+            change = lit ^ np.where(lit, value >= 0.5 - band, value >= 0.5 + band)
+            pad = np.pad(change, 1).astype(int)
+            near = sum(
+                pad[1 + y : 17 + y, 1 + x : 65 + x]
+                for y in (-1, 0, 1)
+                for x in (-1, 0, 1)
+            )
+            lit = lit ^ (change & ((near > 1) | (np.abs(value - 0.5) >= 0.35)))
+        held.append(int((lit != exact).sum()))
+        screens.append(np.where(lit, 118, 32).astype(np.uint8).tobytes())
+    return screens, dict(
+        band=band, heldShare=sum(held) / (1024 * len(held)), heldWorst=max(held)
+    )
 
 
 def score(metrics):
@@ -361,6 +390,22 @@ def main():
                     )[2],
                     durationError=len(frames) / fps - duration,
                 )
+                if args.local and mode == "binary":
+                    # Accept small edge errors only when exact screens do not fit.
+                    for band in (0.05, 0.1):
+                        if entry["payload"] <= 60 * 1024:
+                            break
+                        frames, held = steady(
+                            (resize(movie[i], aspect, w, h) for i in indices),
+                            boundaries,
+                            band,
+                        )
+                        stream = encode(frames, w, h, fps)
+                        entry.update(
+                            held,
+                            exactPayload=entry.get("exactPayload", entry["payload"]),
+                            payload=icv4.encode(frames, w, h, fps, boundaries)[2],
+                        )
                 if args.ram_only and entry["payload"] > 60 * 1024:
                     entry["rejected"] = "media exceeds 60 KiB of RAM"
                     continue

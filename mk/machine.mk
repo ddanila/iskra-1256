@@ -475,7 +475,7 @@ video-cinema-report: video-compression-bench video-dictionary-bench video-cinema
 video-cinema-browser: video-orbit build/native-video/player.wasm
 	node tools/native-browser.mjs orbit
 video-cinema-export: video-cinema-browser
-	$(PYTHON) -c 'from tools.native_export import export; export(orbit=True)'
+	$(PYTHON) -c 'from tools.native_export import export; export("orbit")'
 
 .PHONY: video-icv4-test video-capacity-bench video-icv4-browser video-bbc-analysis video-silhouette-bench video-prediction-bench video-compression-matrix video-feasibility-report
 test: video-icv4-test
@@ -504,3 +504,9 @@ video-feasibility-report: video-bbc-analysis video-capacity-bench video-icv4-tes
 .PHONY: video-local
 video-local: build/native-video/run assembler build/bosgi/reference
 	$(VIDEO_PYTHON) -m tools.native_convert --input "$(INPUT)" --local --fps $(or $(FPS),9)
+
+# The released film. First run video-local with FPS=8 and the source in NOTICE.md.
+.PHONY: video-bad-apple-export
+video-bad-apple-export: build/native-video/player.wasm
+	node tools/native-browser.mjs local
+	$(PYTHON) -c 'from tools.native_export import export; export("bad-apple")'
