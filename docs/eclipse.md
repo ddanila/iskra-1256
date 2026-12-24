@@ -126,6 +126,6 @@ records would reduce 103,553 bytes to an estimated 45,267 bytes.
 That figure assumes distinct one-byte packet tags and includes no decoder
 cost. The existing player and file format are unchanged.
 
-For arbitrary four-glyph footage, changed-row runs merit a decoder trial.
-For Eclipse the 2,048-byte procedural tape still wins. The comparison
-requires no BBC checkout or external video.
+[Night Tide](native-video.md) now measures the decoder and replays Eclipse
+on a custom ROM. For Eclipse the 2,048-byte procedural tape still wins.
+The comparison requires no BBC checkout or external video.

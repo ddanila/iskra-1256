@@ -411,3 +411,38 @@ animation-verify: circuit-library-tools
 check-animation-browser: browser animation-test
 	node tools/check-realtime.mjs eclipse
 test test-fast: animation-test
+
+VIDEO_SOURCES = cosim/native_video.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c
+VIDEO_FLAGS = -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE)
+build/native-video/run: $(VIDEO_SOURCES) $(wildcard $(CORE)/*.h)
+	mkdir -p $(@D)
+	$(native_build) $(CC) $(VIDEO_FLAGS) $(VIDEO_SOURCES)
+
+VIDEO_WASI ?= build/wasi/bin/wasm32-wasip1-clang
+build/native-video/player.wasm: $(VIDEO_SOURCES) $(wildcard $(CORE)/*.h)
+	mkdir -p $(@D)
+	$(VIDEO_WASI) $(VIDEO_FLAGS) -mexec-model=reactor -Wl,--strip-all $(VIDEO_SOURCES) -o $@
+
+.PHONY: video-codec-test video-native-test video-native-demo video-native-bench video-native-verify video-native-tape video-native-report video-native-browser video-native-build video-fidelity
+video-codec-test:
+	$(PYTHON) -m unittest discover -s tests -p test_video_v2.py
+video-native-test: build/native-video/run assembler
+	$(PYTHON) -c 'from tools.native_checks import probe; probe(4)'
+test-fast test: video-codec-test
+test: video-native-test
+
+video-native-demo: build/native-video/run assembler
+	$(PYTHON) -c 'from tools.native_video import demo; print(demo())'
+video-native-bench video-native-verify video-native-tape: build/native-video/run assembler
+	$(PYTHON) -m tools.native_checks $(patsubst video-native-%,%,$@)
+video-native-verify video-native-tape: circuit-library-tools
+video-native-report: video-native-bench video-native-verify video-native-tape
+	$(PYTHON) -c 'import json,pathlib; p=pathlib.Path("build/native-video"); (p/"report.json").write_text(json.dumps({k:json.loads((p/(k+".json")).read_text()) for k in ("bench","verify","tape")},indent=2)+"\n")'
+video-native-browser: video-native-demo build/native-video/player.wasm
+	node tools/native-browser.mjs
+video-fidelity video-native-build: build/native-video/run assembler build/bosgi/reference
+	$(VIDEO_PYTHON) -m tools.native_convert --input "$(INPUT)" $(if $(filter video-native-build,$@),--build) $(VIDEO_ARGS)
+
+.PHONY: video-native-export
+video-native-export: video-native-browser
+	$(PYTHON) -m tools.native_export

@@ -82,6 +82,7 @@ cached_native := build/k-trace \
     $(TRAINER_ROM)/certificate \
     $(TRAINER_ROM)/media-search \
     $(TRAINER_ROM)/context-check \
+    build/native-video/run \
     $(TRAINER_SYMBOLIC)/probe
 native_key := $(shell printf '%s\n' "$(CC)" "$(CORE)" "$$(git rev-parse HEAD:third_party/dac-emulation 2>/dev/null)" "$$(git -C $(CORE) rev-parse HEAD 2>/dev/null)" | cksum | cut -d' ' -f1)
 native_build = $(PYTHON) tools/native_build.py $@ $(native_key)

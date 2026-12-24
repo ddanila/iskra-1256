@@ -37,7 +37,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),
   [005-33 cassette](docs/cassette.md) and its [П12 controller](docs/p12.md)
 - [Reef Crossing and video conversion](docs/video.md) · [Night Journey on cassette](docs/journey.md)
-- [Eclipse animation engine and benchmarks](docs/eclipse.md)
+- [Eclipse animation engine and benchmarks](docs/eclipse.md) · [Night Tide and native video](docs/native-video.md)
 
 **Firmware**
 
