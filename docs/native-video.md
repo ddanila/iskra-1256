@@ -52,10 +52,16 @@ cut. A candidate must sample every detected shot in order and change the screen 
 reported source indices and timestamps for brief or subtle cuts that the
 heuristic can miss.
 
-The sweep compares binary, four-level, ordered dither and glyph matching.
-The comparison sheet shows the source, cell brightness and БОСГИ dots at the start, midpoint and end.
+The sweep compares binary, four-level, ordered dither, glyph matching,
+edge enhancement with temporal stabilization and per-shot selection.
+The converter defaults to [Orbit’s ICV3 player](orbit.md). Pass
+`VIDEO_ARGS="--legacy"` for the original Night Tide format.
+The comparison sheet shows the source, cell brightness and БОСГИ dots
+at the start, midpoint, end and worst frame. The silent synchronized
+MP4 covers the full selected timeline.
 It ranks feasible results by foreground intersection over union minus
-mean squared glyph error, with up to 0.1 each for width and cadence.
+mean squared glyph error. Edge overlap adds up to 0.25, changed-cell
+fraction costs up to 0.12 and width and cadence add up to 0.1 each.
 The score is a heuristic. See the first ten seconds of cell and БОСГИ
 previews in the same directory after building. Only profiles that fit in
 RAM and pass a paced CPU replay can win. If none fit, the report lists

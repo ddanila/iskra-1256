@@ -1,7 +1,19 @@
 """A stand-alone ROM. Page zero holds registers, pages 1..4 the current picture."""
 
 
-def source(width, height, base, tape):
+def source(
+    width,
+    height,
+    base,
+    tape,
+    *,
+    cinema=False,
+    preload="",
+    stream="",
+    rom_pages=0,
+    read_hook="",
+    wrap="",
+):
     end = base + len(tape) // 256
     return f"""
 .org 0
@@ -56,11 +68,13 @@ word:
  CALL crt
  ADDI {14 if width == 32 else 15}
  CALL put
+ {preload}
  CALL arm
  ST A4
 reset:
+ {"ADDI 8" if cinema else ""}
  ST A1
- ADDI {base}
+ ADDI {base - rom_pages}
  ST B1
 next:
  CALL keys
@@ -109,10 +123,12 @@ fault:
 
 .org $0100
 get:
+ {read_hook}
  ADD B1
  PAGE
  ADD [A1]
  ST BD
+advanceptr:
  ADD A1
  ADDK.ST 1
  ADD A1
@@ -120,6 +136,7 @@ get:
  BNW1 nowrap
  ADD B1
  ADDK.ST 1
+ {wrap}
 nowrap:
  ADD B2
  PAGE
@@ -182,8 +199,9 @@ stop:
  ADDI 3
  CALL put
 rewind:
+ {"ADDI 8" if cinema else ""}
  ST A1
- ADDI {base}
+ ADDI {base - rom_pages}
  ST B1
  RET
 toggle:
@@ -195,6 +213,7 @@ nokey:
 
 .org $0200
 show:
+ {"CALL mode" if cinema else ""}
  ADDI 1
  CALL put
  ST A3
@@ -207,7 +226,7 @@ row:
  ST A2
  ADDI {width}
  ST B4
- CALL get
+ {"CALL rowcode" if cinema else "CALL get"}
  ST BA
  ADD BA
  XORI 0
@@ -215,6 +234,7 @@ row:
  ADD BA
  XORI 129
  BW1 packed
+ {EXTRA if cinema else ""}
 run:
  ADD BA
  ADDI 127
@@ -342,6 +362,7 @@ store:
 .org $0500
 delay:
  ANDI 0
+ {stream}
 spin:
  ADD BC
  SUBK.ST 1
@@ -359,4 +380,25 @@ finished:
 .org $0600
 error:
  JMP error
+"""
+
+
+# 130..158 are relative binary edits, 159 is a literal horizontal span.
+EXTRA = """
+ ADD BA
+ XORI 159
+ BW1 span
+ ADD BA
+ ADDI 96
+ BW2 run
+ ADD BA
+ ADDI 126
+ BW2 flipcells
+ JMP run
+flipcells:
+ CALL sparse
+ JMP skip
+span:
+ CALL slice
+ JMP paint
 """

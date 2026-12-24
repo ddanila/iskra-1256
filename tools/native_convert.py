@@ -6,14 +6,15 @@ from pathlib import Path
 import subprocess
 import numpy as np
 from PIL import Image, ImageOps
-from .native_video import ROOT, build, lower
+from .native_video import ROOT, build as legacy, lower
+from . import cinema
 from .video_v2 import encode
 from .video_codec import check
 from .video_convert import font, project, previews
 
 RATES = {64: (15, 12, 10, 8, 5), 48: (15, 12, 10, 8, 5), 32: (15, 12, 10, 5)}
 HEIGHT = {64: 16, 48: 10, 32: 8}
-MODES = ("binary", "four", "glyph", "dither")
+MODES = ("binary", "four", "glyph", "dither", "edge", "adaptive")
 
 
 def read_movie(path):
@@ -105,26 +106,55 @@ def resize(frame, aspect, w, h):
     return np.asarray(ImageOps.pad(pic, (w * 5, h * 7), color=0), np.float32) / 255
 
 
+def score(metrics):
+    return (
+        metrics["iou"]
+        - metrics["mse"]
+        + 0.25 * metrics["edgeIoU"]
+        - 0.12 * metrics["churn"]
+    )
+
+
 def render(pixels, mode, masks, w, h):
     previous = None
     frames = []
     errors = []
-    intersection = union = changes = 0
+    intersection = union = changes = edge_hit = edge_total = 0
     matrix = np.array([[0, 2], [3, 1]], np.float32)
     bias = np.tile((matrix - 1.5) / 4, (h // 2, w // 2)).repeat(7, 0).repeat(5, 1)
     for pic in pixels:
-        f = project(
-            pic + bias if mode == "dither" else pic,
-            "binary" if mode == "dither" else mode,
-            masks,
-            previous,
-            0.5,
-        )
+        if mode == "edge":
+            values = pic.reshape(h, 7, w, 5).mean((1, 3))
+            padded = np.pad(values, 1, mode="edge")
+            neighbours = (
+                padded[:-2, 1:-1]
+                + padded[2:, 1:-1]
+                + padded[1:-1, :-2]
+                + padded[1:-1, 2:]
+            ) * 0.25
+            values = values + 0.45 * (values - neighbours)
+            if previous:
+                values += np.where(
+                    np.frombuffer(previous, np.uint8).reshape(h, w) == 32, -0.05, 0.05
+                )
+            f = np.where(values >= 0.43, 118, 32).astype(np.uint8).tobytes()
+        else:
+            f = project(
+                pic + bias if mode == "dither" else pic,
+                "binary" if mode == "dither" else mode,
+                masks,
+                previous,
+                0.5,
+            )
         glyph = masks[np.frombuffer(f, np.uint8).reshape(h, w) - 32]
         ideal = pic.reshape(h, 7, w, 5).transpose(0, 2, 1, 3)
         errors.append(float(np.mean((ideal - glyph) ** 2)))
         a = ideal.mean((2, 3)) >= 0.5
         b = glyph.mean((2, 3)) >= 0.35
+        for axis in (0, 1):
+            left, right = np.diff(a, axis=axis), np.diff(b, axis=axis)
+            edge_hit += int((left & right).sum())
+            edge_total += int((left | right).sum())
         intersection += int((a & b).sum())
         union += int((a | b).sum())
         if previous:
@@ -135,6 +165,10 @@ def render(pixels, mode, masks, w, h):
         mse=sum(errors) / len(errors),
         iou=intersection / union if union else 1,
         changes=changes,
+        edgeIoU=edge_hit / edge_total if edge_total else 1,
+        churn=changes / (max(1, len(frames) - 1) * w * h),
+        worst=int(np.argmax(errors)),
+        worstMSE=max(errors),
     )
 
 
@@ -144,11 +178,11 @@ def comparisons(movie, indices, aspect, choice, frames, masks, out):
 
     w, h = choice["width"], choice["height"]
     width, height = 460, round(300 * (h / 16) / (w / 64))
-    sheet = Image.new("RGB", (width * 3, 24 + height * 3), "#04100c")
+    sheet = Image.new("RGB", (width * 3, 24 + height * 4), "#04100c")
     draw = ImageDraw.Draw(sheet)
     for i, title in enumerate(["Source", "Cell brightness", "BOSGI dots"]):
         draw.text((8 + i * width, 6), title, fill="#c1ffca")
-    for row, i in enumerate((0, len(indices) // 2, len(indices) - 1)):
+    for row, i in enumerate((0, len(indices) // 2, len(indices) - 1, choice["worst"])):
         pic = resize(movie[indices[i]], aspect, w, h)
         codes = np.frombuffer(frames[i], np.uint8).reshape(h, w) - 32
         glyph = masks[codes]
@@ -166,6 +200,83 @@ def comparisons(movie, indices, aspect, choice, frames, masks, out):
     sheet.save(out / "comparison.png")
 
 
+def scene_render(movie, indices, boundaries, aspect, w, h, masks, mode):
+    frames = []
+    modes = []
+    total = {k: 0 for k in ("mse", "iou", "edgeIoU", "changes", "churn")}
+    worst = -1
+    for start, end in zip([0, *boundaries], [*boundaries, len(indices)]):
+        best = None
+        for method in MODES[:-1] if mode == "adaptive" else [mode]:
+            pixels = (resize(movie[i], aspect, w, h) for i in indices[start:end])
+            fs, stats = render(pixels, method, masks, w, h)
+            if not best or score(stats) > best[0]:
+                best = score(stats), fs, stats, method
+        _, fs, stats, method = best
+        modes.append(method)
+        frames.extend(fs)
+        for k in total:
+            total[k] += stats[k] * (
+                1 if k == "changes" else (end - start) / len(indices)
+            )
+        if stats["worstMSE"] > worst:
+            worst = stats["worstMSE"]
+            position = start + stats["worst"]
+    return frames, dict(total, worst=int(position), worstMSE=worst, sceneModes=modes)
+
+
+def synchronized(movie, indices, aspect, choice, frames, masks, out):
+    w, h = choice["width"], choice["height"]
+    width = 368
+    height = round(240 * (h / 16) / (w / 64))
+    height += height % 2
+    cmd = [
+        "ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "gray",
+        "-video_size",
+        f"{3 * width}x{height}",
+        "-framerate",
+        str(choice["fps"]),
+        "-i",
+        "-",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "16",
+        "-pix_fmt",
+        "yuv420p",
+        str(out / "synchronized.mp4"),
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for i, f in zip(indices, frames, strict=True):
+            pic = resize(movie[i], aspect, w, h)
+            glyph = masks[np.frombuffer(f, np.uint8).reshape(h, w) - 32]
+            dots = np.zeros((h, w, 12, 8), np.float32)
+            dots[:, :, 2:9, 1:6] = glyph
+            dots = dots.transpose(0, 2, 1, 3).reshape(h * 12, w * 8)
+            planes = [
+                np.asarray(
+                    Image.fromarray(np.uint8(255 * v)).resize(
+                        (width, height), Image.Resampling.NEAREST
+                    )
+                )
+                for v in (pic, glyph.mean((2, 3)), dots)
+            ]
+            proc.stdin.write(np.hstack(planes).tobytes())
+        proc.stdin.close()
+        check(proc.wait() == 0, "preview encoding failed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
@@ -173,6 +284,7 @@ def main():
     parser.add_argument("--width", type=int, choices=RATES)
     parser.add_argument("--fps", type=int, choices=(5, 8, 10, 12, 15))
     parser.add_argument("--mode", choices=MODES)
+    parser.add_argument("--legacy", action="store_true")
     args = parser.parse_args()
     out = ROOT / "converted"
     check(
@@ -196,22 +308,35 @@ def main():
                 table.append(dict(row, rejected=str(e)))
                 continue
             for mode in (args.mode,) if args.mode else MODES:
-                pixels = (resize(movie[i], aspect, w, h) for i in indices)
-                frames, metrics = render(pixels, mode, masks, w, h)
+                boundaries = np.searchsorted(indices, cuts)
+                frames, metrics = scene_render(
+                    movie, indices, boundaries, aspect, w, h, masks, mode
+                )
                 entry = dict(row, mode=mode, **metrics)
                 table.append(entry)
-                boundaries = np.searchsorted(indices, cuts)
                 if any(frames[i] == frames[i - 1] for i in boundaries):
                     entry["rejected"] = "cut disappeared after conversion"
                     continue
                 stream = encode(frames, w, h, fps)
                 entry.update(
                     archive=len(stream),
-                    payload=lower(stream)[3],
+                    payload=lower(stream)[3]
+                    if args.legacy
+                    else cinema.serialize(
+                        cinema.select(cinema.prepare(frames, w, h, fps, boundaries))[0],
+                        w,
+                        h,
+                        fps,
+                    )[2],
                     durationError=len(frames) / fps - duration,
                 )
                 try:
-                    entry.update(build(stream))
+                    entry.update(
+                        legacy(stream)
+                        if args.legacy
+                        else cinema.adaptive(frames, w, h, fps, boundaries)
+                    )
+                    entry["archive"] = len(stream)
                 except ValueError as e:
                     if "exceed RAM" not in str(e) and "CPU misses deadline" not in str(
                         e
@@ -220,7 +345,7 @@ def main():
                     entry["rejected"] = str(e)
                     continue
                 rank = (
-                    metrics["iou"] - metrics["mse"] + 0.1 * fps / 15 + 0.1 * w / 64,
+                    score(metrics) + 0.1 * fps / 15 + 0.1 * w / 64,
                     -len(stream),
                 )
                 if not best or rank > best[0]:
@@ -243,7 +368,19 @@ def main():
     print(out / "comparison.json")
     if args.build:
         check(best, "no profile fits, see rejected candidates")
-        build(stream, out=out)
+        chosen = lower(stream)[0]
+        if args.legacy:
+            legacy(stream, out=out)
+        else:
+            cinema.adaptive(
+                chosen,
+                choice["width"],
+                choice["height"],
+                choice["fps"],
+                np.searchsorted(indices, cuts),
+                out,
+            )
+        synchronized(movie, indices, aspect, choice, chosen, masks, out)
         previews(
             lower(stream)[0],
             choice["width"],

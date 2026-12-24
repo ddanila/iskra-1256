@@ -446,3 +446,24 @@ video-fidelity video-native-build: build/native-video/run assembler build/bosgi/
 .PHONY: video-native-export
 video-native-export: video-native-browser
 	$(PYTHON) -m tools.native_export
+
+.PHONY: video-compression-bench video-dictionary-bench video-orbit video-full-bench video-rom-hybrid video-stream-bench video-sound-probe video-cinema-report video-cinema-export video-cinema-test video-cinema-browser video-cinema-preview
+video-cinema-test: build/native-video/run assembler
+	$(PYTHON) -m unittest discover -s tests -p test_cinema.py
+test: video-cinema-test
+build/cinema/orbit.gray: tools/orbit.py
+	$(VIDEO_PYTHON) -m tools.cinema_bench source
+video-compression-bench video-dictionary-bench video-full-bench: build/cinema/orbit.gray build/native-video/run assembler
+	$(VIDEO_PYTHON) -m tools.cinema_bench $(patsubst video-%-bench,%,$@)
+video-orbit: video-full-bench
+video-rom-hybrid video-stream-bench: build/cinema/orbit.gray
+video-rom-hybrid video-stream-bench video-sound-probe: build/native-video/run assembler circuit-library-tools
+	$(VIDEO_PYTHON) -m tools.cinema_probes $(if $(filter video-rom-hybrid,$@),hybrid,$(if $(filter video-sound-probe,$@),sound,stream))
+video-cinema-preview: video-orbit build/bosgi/reference
+	$(VIDEO_PYTHON) -c 'from tools.cinema_bench import preview; preview()'
+video-cinema-report: video-compression-bench video-dictionary-bench video-cinema-preview video-rom-hybrid video-stream-bench video-sound-probe
+	$(VIDEO_PYTHON) -c 'from tools.cinema_bench import report; report()'
+video-cinema-browser: video-orbit build/native-video/player.wasm
+	node tools/native-browser.mjs orbit
+video-cinema-export: video-cinema-browser
+	$(PYTHON) -c 'from tools.native_export import export; export(orbit=True)'

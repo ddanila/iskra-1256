@@ -8,7 +8,7 @@ from .native_video import ROOT
 from .video_codec import check
 
 
-def export():
+def export(orbit=False):
     result = subprocess.check_output(
         [
             "git",
@@ -24,10 +24,10 @@ def export():
     )
     check(not result, "commit the verified player before export")
     rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    out = Path("../dac/public/iskra-1256/night")
+    out = Path("../dac/public/iskra-1256") / ("orbit" if orbit else "night")
     check((out.parent / "live.wasm").is_file(), "missing DAC checkout")
     out.mkdir(exist_ok=True)
-    clip = ROOT / "night"
+    clip = Path("build/cinema/orbit") if orbit else ROOT / "night"
     info = json.loads((clip / "manifest.json").read_text())
     info["revision"] = rev
     for name in ("movie.tap", "movie.isv", "player.rom", "player.wasm", "player.asm"):

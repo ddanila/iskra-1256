@@ -99,21 +99,34 @@ def delay(extra):
 
 def build(stream, kib=64, out=None):
     check(len(stream) >= HEADER.size and kib in BASE)
-    _, w, h, fps, n = HEADER.unpack_from(stream)
+    _, w, h, fps, _ = HEADER.unpack_from(stream)
     frames, offsets, payload, size, modes = lower(stream)
+    return replay(
+        stream, frames, offsets, payload, size, modes, w, h, fps, kib, out, source
+    )
+
+
+def replay(
+    stream, frames, offsets, payload, size, modes, w, h, fps, kib, out, assembler
+):
+    n = len(frames)
     base = BASE[kib]
-    check(base * 256 + len(payload) <= kib * 1024, f"{size} bytes exceed RAM")
 
     def run():
-        asm = source(w, h, base, payload)
+        asm = assembler(w, h, base, payload)
+        media = payload
+        if isinstance(asm, tuple):
+            asm, media = asm
+        check(base * 256 + len(media) <= kib * 1024, f"{size} bytes exceed RAM")
         rom, valid = assemble(asm)
-        rows = trace(rom, payload, kib, n + 1, w)
+        rows = trace(rom, media, kib, n + 1, w)
+        check(len(rows) == n + 1, "short guest trace")
         for i, row in enumerate(rows):
             check(
-                row[3] == len(payload) and row[4] == frames[i % n],
+                row[3] == len(media) and row[4] == frames[i % n],
                 f"CRT mismatch at {i}",
             )
-        return asm, rom, valid, rows
+        return asm, rom, valid, media, rows
 
     *_, raw = run()
     elapsed = 0
@@ -122,7 +135,7 @@ def build(stream, kib=64, out=None):
         code, added = delay(round((i + 1) * HZ / fps) - elapsed)
         payload[offset : offset + 2] = code
         elapsed += added
-    asm, rom, valid, rows = run()
+    asm, rom, valid, media, rows = run()
     drift = [r[0] - rows[0][0] - round(i * HZ / fps) for i, r in enumerate(rows)]
     check(
         max(map(abs, drift)) < HZ / fps and abs(drift[-1]) <= 150, "CPU misses deadline"
@@ -136,7 +149,7 @@ def build(stream, kib=64, out=None):
         seconds=n / fps,
         archive=len(stream),
         payload=size,
-        tape=len(payload),
+        tape=len(media),
         romUsed=sum(valid),
         rows=modes,
         firstTicks=rows[0][0],
@@ -149,7 +162,7 @@ def build(stream, kib=64, out=None):
     )
     if out:
         out.mkdir(parents=True, exist_ok=True)
-        files = {"player.rom": rom, "movie.tap": payload, "movie.isv": stream}
+        files = {"player.rom": rom, "movie.tap": media, "movie.isv": stream}
         report["sha256"] = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
         for name, v in files.items():
             (out / name).write_bytes(v)

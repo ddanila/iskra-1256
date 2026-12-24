@@ -3,6 +3,10 @@
 #include "screen.h"
 #include <stdio.h>
 #include <stdlib.h>
+#ifndef __wasm__
+#include "physical.h"
+static FILE *events;
+#endif
 
 #ifdef __wasm__
 #define API(name) __attribute__((export_name(#name)))
@@ -46,7 +50,15 @@ API(init) int init(unsigned kib, unsigned length) {
 // Return at every completed guest frame, even when called with a later deadline.
 API(advance) int advance(double deadline) {
   while (ticks() < deadline) {
+#ifndef __wasm__
+    unsigned opcode = image[cpu.pc];
+#endif
     iskra_functional_result result = iskra_functional_step(&cpu);
+#ifndef __wasm__
+    if (tape.physical) physical_retire(opcode);
+    if (events && result == ISKRA_F_DISPLAY)
+      fprintf(events, "%.0f %u %u\n", ticks(), frames, cpu.output);
+#endif
     if (result == ISKRA_F_DISPLAY) iskra_screen_write(&crt, cpu.output);
     else if (result != ISKRA_F_STEP) return -1;
     switch (cpu.pc) {
@@ -66,11 +78,17 @@ int main(int argc, char **argv) {
   if (getchar() != EOF || !init(atoi(argv[1]),len)) return 1;
   unsigned limit = atoi(argv[2]), w = atoi(argv[3]);
   if (!w || w > 64) return 1;
+  if (getenv("ICV_EVENTS")) {
+    events = fopen(getenv("ICV_EVENTS"),"w");
+    if (!events) return 1;
+  }
+  if (getenv("ISKRA_TAPE_IN")) physical_open(&tape,getenv("ISKRA_TAPE_IN"));
   while (frames < limit) {
     int r = advance(ticks()+200000000);
     if (r != 1) {
       fprintf(stderr,"status %d PC %04x ACC %u position %u frames %u CRT %c\n",
               r,cpu.pc,cpu.acc,position(),frames,crt.cells[0][0]);
+      if (tape.physical) physical_close(NULL);
       return 2;
     }
     printf("%.0f %.0f %llu %u ",ticks(),steps(),(unsigned long long)drawing,position());
@@ -79,5 +97,7 @@ int main(int argc, char **argv) {
     puts("");
     drawing=0;
   }
+  if (tape.physical) physical_close(NULL);
+  if (events && fclose(events)) return 1;
 }
 #endif
