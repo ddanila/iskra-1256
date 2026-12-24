@@ -4,8 +4,10 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze", "game2048", "laser", "video", "journey"].find(name => name === process.argv[2]);
-const tape = game === "journey" ? read("video/journey/journey.tap") : undefined;
+const game = ["cascade", "sokoban", "maze", "game2048", "laser", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
+const film = game === "eclipse";
+const folder = film ? "animation/eclipse" : game === "journey" ? "video/journey" : game;
+const tape = film || game === "journey" ? read(folder + "/" + game + ".tap") : undefined;
 const workload = game ?? "motion";
 if (process.argv[2] === "geometry") {
   for (const variant of ["reference", "packed", "procedural"]) {
@@ -14,8 +16,8 @@ if (process.argv[2] === "geometry") {
   }
   process.exit(0);
 }
-const program = JSON.parse(read("workloads.json"))[workload];
-const expected = JSON.parse(read(tape ? "video/journey/game.json" : game ? game + "/game.json" : "functional/motion.json"));
+const program = film ? JSON.parse(read(folder + "/workload.json")) : JSON.parse(read("workloads.json"))[workload];
+const expected = JSON.parse(read(game ? folder + "/game.json" : "functional/motion.json"));
 await check(program, expected);
 
 async function check(program, expected) {
@@ -29,14 +31,33 @@ async function check(program, expected) {
   assert.equal(cpu.advance(-1, 0), 0);
   for (const token of program.contacts) assert.equal(cpu.advance(parseInt(token, 16), 0), 0);
   let next = 17000;
-  for (const [ms, code] of [...program.events, [program.durationMs]]) {
-    while (next < ms * 10000) {
+  function until(tick) {
+    while (next < tick) {
       assert.equal(cpu.live_until(next), 0);
       next += 17000;
     }
-    assert.equal(cpu.live_until(ms * 10000), 0);
-    if (code !== undefined) assert.equal(cpu.live_key(code), 1);
+    assert.equal(cpu.live_until(tick), 0);
   }
+  for (const [ms, code] of program.events) {
+    until(ms * 10000);
+    assert.equal(cpu.live_key(code), 1);
+  }
+  if (film) {
+    const cells = read(folder + "/frames.bin");
+    const checkpoints = JSON.parse(read(folder + "/checkpoints.json"));
+    assert.equal(cells.length, checkpoints.length * 256);
+    for (const [index, [tick, steps]] of checkpoints.entries()) {
+      until(tick);
+      assert.equal(cpu.live_steps(), steps);
+      for (let y = 0; y < 8; ++y) {
+        const pos = index * 256 + y * 32;
+        assert.deepEqual(Buffer.from(cpu.memory.buffer, cpu.cells() + 64 * y, 32),
+          cells.subarray(pos, pos + 32), "frame " + index + " row " + y);
+      }
+    }
+    console.log("Matched " + checkpoints.length + " completed frames.");
+  }
+  until(program.durationMs * 10000);
   if (tape) assert.equal(cpu.tape_position(), tape.length);
   assert.deepEqual({
     ticks: cpu.live_ticks(), steps: cpu.live_steps(), pc: cpu.pc(), x: cpu.x(), y: cpu.y(),
@@ -52,7 +73,7 @@ async function check(program, expected) {
 
 const { research: buildRevision, core, sha256 } = JSON.parse(read("browser/machine.json"));
 let research = buildRevision;
-if (game === "video" || game === "journey") {
+if (game === "video" || tape) {
   // A prebuilt machine may predate the listing it just ran.
   assert.equal(createHash("sha256").update(read("browser/iskra.wasm")).digest("hex"), sha256);
   research = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();

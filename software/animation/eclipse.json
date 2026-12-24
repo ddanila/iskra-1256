@@ -1,0 +1,243 @@
+{
+  "title": "Eclipse",
+  "art": {
+    "stars": [
+      "  .        +         ...+#",
+      "       .        .            +"
+    ],
+    "hills": [
+      "    .            .+         .",
+      "   +##+    .    +###.   .  +#+",
+      ".+######+####++######+##++#####+",
+      "################################"
+    ],
+    "wings": [
+      "          ##      ##",
+      "            ##  ##",
+      "             ######"
+    ],
+    "glide": [
+      "",
+      "       #######  #####",
+      "             ######"
+    ],
+    "moon": [
+      "             ######",
+      "          ############",
+      "        ################",
+      "       ##################",
+      "       ##################",
+      "        ################",
+      "          ############",
+      "             ######"
+    ],
+    "city": [
+      "       #             +",
+      "  +   ###    ##   +  #      ###",
+      " ###+ #.#   ###  ### ### ## #.#",
+      "################################"
+    ]
+  },
+  "shots": [
+    {
+      "name": "Ignition",
+      "layers": [
+        {
+          "wipe": "stars",
+          "y": 0,
+          "dx": 1
+        },
+        {
+          "wipe": "hills",
+          "y": 4,
+          "dx": 1
+        }
+      ]
+    },
+    {
+      "name": "First light",
+      "repeat": 2,
+      "layers": [
+        {
+          "pan": "stars",
+          "y": 0,
+          "dx": 1
+        },
+        {
+          "pan": "stars",
+          "dx": -1,
+          "y": 2
+        },
+        {
+          "pan": "hills",
+          "y": 4,
+          "dx": 1
+        }
+      ]
+    },
+    {
+      "name": "Flight",
+      "repeat": 4,
+      "layers": [
+        {
+          "pan": "stars",
+          "y": 0,
+          "dx": 1
+        },
+        {
+          "sprite": "wings",
+          "pose": "glide",
+          "y": 2,
+          "dx": -1
+        },
+        {
+          "pan": "hills",
+          "y": 5,
+          "dx": -1
+        }
+      ]
+    },
+    {
+      "name": "Ascent",
+      "repeat": 1,
+      "layers": [
+        {
+          "sprite": "wings",
+          "pose": "glide",
+          "y": 0,
+          "dx": -1
+        },
+        {
+          "pan": "moon",
+          "y": 4,
+          "dx": 0
+        }
+      ],
+      "panY": [
+        1,
+        0
+      ]
+    },
+    {
+      "name": "Transit",
+      "repeat": 1,
+      "layers": [
+        {
+          "sprite": "wings",
+          "pose": "glide",
+          "y": 0,
+          "dx": -1
+        },
+        {
+          "pan": "moon",
+          "y": 2,
+          "dx": 0
+        }
+      ],
+      "panY": [
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "Totality",
+      "repeat": 2,
+      "layers": [
+        {
+          "wipe": "moon",
+          "invert": true,
+          "dx": -1,
+          "y": 0
+        }
+      ],
+      "bounce": true,
+      "hold": 1
+    },
+    {
+      "name": "Rising city",
+      "layers": [
+        {
+          "pan": "stars",
+          "y": 0,
+          "dx": 1
+        },
+        {
+          "wipe": "hills",
+          "to": "city",
+          "dx": -1,
+          "y": 4
+        }
+      ]
+    },
+    {
+      "name": "Towers",
+      "repeat": 3,
+      "layers": [
+        {
+          "pan": "stars",
+          "dx": -1,
+          "y": 0
+        },
+        {
+          "pan": "city",
+          "dx": 1,
+          "y": 4
+        },
+        {
+          "pan": "stars",
+          "y": 2,
+          "dx": -1
+        }
+      ]
+    },
+    {
+      "name": "Homeward",
+      "repeat": 4,
+      "layers": [
+        {
+          "sprite": "wings",
+          "pose": "glide",
+          "y": 1,
+          "dx": -1
+        },
+        {
+          "pan": "city",
+          "y": 4,
+          "dx": 1
+        }
+      ]
+    },
+    {
+      "name": "Afterglow",
+      "layers": [
+        {
+          "pan": "stars",
+          "y": 0,
+          "dx": -1
+        },
+        {
+          "wipe": "hills",
+          "to": "city",
+          "dx": 1,
+          "y": 4
+        }
+      ]
+    },
+    {
+      "name": "Dusk",
+      "repeat": 1,
+      "layers": [
+        {
+          "wipe": "stars",
+          "y": 0,
+          "dx": -1
+        },
+        {
+          "wipe": "hills",
+          "y": 4,
+          "dx": -1
+        }
+      ]
+    }
+  ]
+}

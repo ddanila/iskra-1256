@@ -397,3 +397,17 @@ journey-verify: circuit-library-tools
 check-journey-browser: browser journey-test
 	node tools/check-realtime.mjs journey
 test test-fast: journey-test
+
+# The default checks need neither a browser nor multimedia packages.
+SCENE ?= eclipse
+.PHONY: animation-bench animation-compile animation-demo animation-test animation-verify check-animation-browser
+animation-bench: live-runner circuit-library-tools
+	$(PYTHON) -m tools.animation_bench
+animation-compile animation-demo animation-test animation-verify: live-runner
+	$(PYTHON) -m tools.animation_check $(patsubst animation-%,%,$@) "$(SCENE)"
+	$(if $(filter animation-compile,$@),$(VIDEO_PYTHON) -m tools.animation_preview "$(SCENE)")
+animation-compile: build/bosgi/reference
+animation-verify: circuit-library-tools
+check-animation-browser: browser animation-test
+	node tools/check-realtime.mjs eclipse
+test test-fast: animation-test
