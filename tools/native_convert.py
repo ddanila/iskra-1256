@@ -281,6 +281,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--build", action="store_true")
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="build a silent 64 × 16 RAM-only file for DAC",
+    )
     parser.add_argument("--width", type=int, choices=RATES)
     parser.add_argument("--fps", type=int, choices=(5, 8, 9, 10, 12, 15))
     parser.add_argument("--mode", choices=MODES)
@@ -297,13 +302,20 @@ def main():
         help="reject ICV4 candidates requiring media in ROM",
     )
     args = parser.parse_args()
+    if args.local:
+        if args.legacy or args.width not in (None, 64):
+            parser.error("--local requires the 64-column ICV4 decoder")
+        args.build = args.icv4 = args.ram_only = True
+        args.width = 64
+        args.mode = args.mode or "binary"
+        args.fps = args.fps or 9
     if args.ram_only and not args.icv4:
         parser.error("--ram-only requires --icv4")
     modes = ("binary", "edge", "dither") if args.icv4 else MODES
     if args.mode and args.mode not in modes:
         parser.error("--icv4 supports binary, edge and dither")
     adaptive = icv4.adaptive if args.icv4 else cinema.adaptive
-    out = ROOT / "converted"
+    out = ROOT / ("local" if args.local else "converted")
     check(
         not args.input.resolve().is_relative_to(out.resolve()),
         "input inside output directory",
@@ -402,6 +414,18 @@ def main():
                 np.searchsorted(indices, cuts),
                 out,
             )
+        if args.local:
+            from .local_video import bundle
+
+            target = out / "movie.iskra-video"
+            data = bundle(out)
+            tmp = target.with_suffix(".tmp")
+            tmp.write_bytes(data)
+            tmp.replace(target)
+            print(
+                f"{target} · {choice['frames']} frames at {choice['fps']} fps · {choice['tape']} cassette bytes"
+            )
+            return
         synchronized(movie, indices, aspect, choice, chosen, masks, out)
         previews(
             lower(stream)[0],

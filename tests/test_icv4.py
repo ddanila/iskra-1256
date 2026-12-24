@@ -8,6 +8,24 @@ from tools.video_outer import Outer
 
 
 class Compact(unittest.TestCase):
+    def test_local_file(self):
+        import hashlib
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tools.local_video import bundle
+
+        with TemporaryDirectory() as name:
+            folder = Path(name)
+            c.build([b" " * 1024, b"v" * 1024], 64, 16, 9, folder)
+            data = bundle(folder)
+            self.assertEqual(data[:13], b"IVLOCAL1\x09\x02\0\0\0")
+            self.assertEqual(data[13:16397], (folder / "player.rom").read_bytes())
+            self.assertEqual(data[16397:-32], (folder / "movie.tap").read_bytes())
+            self.assertEqual(hashlib.sha256(data[:-32]).digest(), data[-32:])
+            (folder / "movie.tap").write_bytes(bytes(256))
+            with self.assertRaisesRegex(ValueError, "changed movie.tap"):
+                bundle(folder)
+
     def test_positions(self):
         for w, _ in c.SHAPES:
             for n in range(4):

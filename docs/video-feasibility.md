@@ -112,7 +112,33 @@ The modeled supply of about 176 bytes/s also falls short of the 9 fps
 average of 299 bytes/s. See the [refill trial](orbit.md#storage-experiments)
 and [bell evidence](orbit.md#bell-evidence). The player is silent.
 
-For your own video use
+## Local playback in DAC
+
+Use FFmpeg and ffprobe with NumPy and Pillow installed for the system
+Python. Choose a local video you have permission to convert. Keep the
+source outside the checkout or under the ignored `build/` directory.
+
+```sh
+make video-local INPUT="/path/to/clip.mp4"
+```
+
+After a successful run, open [Your own video in DAC](https://ddanila.github.io/dac/iskra-1256.html#local-video).
+Select `build/native-video/local/movie.iskra-video` and press **Play local video**.
+The converter reads only the video track. It samples at 9 fps, checks
+64 × 16 binary screens and guest timing, and requires the cassette to
+fit in 60 KiB. If it exceeds that budget, try `FPS=8` or a shorter clip.
+A failed conversion leaves the last successful file in place. See
+`build/native-video/local/comparison.json` for rejected candidates.
+
+The [local file](../tools/local_video.py) contains a versioned header,
+the guest ROM, the cassette and a SHA-256 checksum. The checksum detects
+damage. Use your own output since it contains guest instructions.
+The browser loads the museum emulator and reads your file in memory.
+Changing the playback selection or closing the panel releases the file.
+The museum export only includes the built-in examples. See the
+[media credits and distribution notes](../NOTICE.md).
+
+For separate ROM, tape and visual comparisons use
 `make video-native-build INPUT=clip.mp4 VIDEO_ARGS="--icv4 --ram-only --width 64 --fps 9 --mode binary"`.
 The converter uses source timestamps, fits the aspect ratio, restarts
 at detected cuts and verifies guest deadlines. Its sizes can differ from

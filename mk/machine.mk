@@ -491,3 +491,7 @@ video-silhouette-bench video-prediction-bench video-compression-matrix: video-bb
 	$(VIDEO_PYTHON) -m tools.video_feasibility $@
 video-feasibility-report: video-bbc-analysis video-capacity-bench video-icv4-test
 	$(VIDEO_PYTHON) -m tools.video_feasibility report
+
+.PHONY: video-local
+video-local: build/native-video/run assembler build/bosgi/reference
+	$(VIDEO_PYTHON) -m tools.native_convert --input "$(INPUT)" --local --fps $(or $(FPS),9)
