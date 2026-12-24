@@ -77,7 +77,18 @@ int main(int argc, char **argv) {
   assert(kib && kib <= 64 && slice);
   iskra_functional_init(&cpu, rom, valid);
   cpu.ram_size = kib * 1024;
-  profile = argc == 2 && !strcmp(argv[1], "--profile");
+  bool mounted = argc == 3 && !strcmp(argv[1], "--tape");
+  if (mounted) {
+    static uint8_t medium[1024*1024];
+    static iskra_tape tape = {.data=medium, .capacity=sizeof medium};
+    FILE *f = fopen(argv[2], "rb");
+    if (!f) { perror(argv[2]); return 2; }
+    tape.length = fread(medium, 1, sizeof medium, f);
+    bool valid_tape = tape.length && !(tape.length % 256) && fgetc(f)==EOF && !ferror(f);
+    if (fclose(f) || !valid_tape) return 2;
+    cpu.tape = &tape;
+  }
+  profile = mounted || (argc == 2 && !strcmp(argv[1], "--profile"));
   bool waits = argc == 2 && !strcmp(argv[1], "--wait-frames");
   bool direct = argc == 2 && !strcmp(argv[1], "--rom");
   if (argc != 1 && !profile && !waits && !direct) return 2;

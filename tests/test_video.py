@@ -4,6 +4,7 @@ from pathlib import Path
 import random
 import unittest
 
+from tools import video_journey as journey
 from tools.video import schedule
 from tools.video_codec import WHITE, decode_frame, encode, options, records, runs
 from tools.video_import import compile_clip
@@ -67,6 +68,23 @@ class Video(unittest.TestCase):
         self.assertEqual(writes[-1], b"\x01\n v")
         with self.assertRaises(ValueError):
             compile_clip(encode([b" v", b"vv"] * 100, 2, 1, 1))
+
+    def test_journey(self):
+        frames = list(journey.frames())
+        self.assertEqual(len(frames), 288)
+        for start in range(0, 288, 96):
+            segment = frames[start : start + 96]
+            self.assertEqual(segment[1:48], segment[:48:-1])
+            self.assertEqual(len(set(segment)), 49)
+        stream = b"\x0e\x03" + b"".join(frames) + b"\x01"
+        self.assertEqual(journey.verify_stream(stream), (2, 78050))
+        for bad in (
+            stream[:-1],
+            stream[:300] + stream[301:],
+            stream.replace(b"v", b" ", 1),
+        ):
+            with self.assertRaises(ValueError):
+                journey.verify_stream(bad)
 
     def test_zone_boundaries(self):
         self.assertEqual(schedule([256, 1], 128, 1, 5)["firstStall"], 1)

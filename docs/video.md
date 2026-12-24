@@ -5,6 +5,7 @@ choose **Load Reef Crossing** and press **ПУСК**. Two fish swim past a reef,
 the image reverses polarity and the loop repeats. Use **ОСТАН** to return to
 the prompt. The [listing](../software/video.txt) runs on stock П7 with 4 KiB
 of RAM. The animation is original and silent.
+See [Night Journey](journey.md) for a stock player that loads panoramic scenes from cassette.
 
 ## What fits
 

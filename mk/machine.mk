@@ -389,3 +389,11 @@ video-report: video-bench video-verify video-rom video-tape-bench
 check-video-browser: browser video-test
 	node tools/check-realtime.mjs video
 test-fast: video-test
+
+.PHONY: journey-test journey-demo journey-verify check-journey-browser
+journey-test journey-demo journey-verify: live-runner
+	$(PYTHON) -m tools.video_journey $(if $(filter journey-demo,$@),--demo) $(if $(filter journey-verify,$@),--verify)
+journey-verify: circuit-library-tools
+check-journey-browser: browser journey-test
+	node tools/check-realtime.mjs journey
+test test-fast: journey-test

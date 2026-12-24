@@ -11,13 +11,15 @@ keys = probe["contacts"]
 ram = probe["ramKiB"]
 
 
-def run(events, end, step=50000, *, contacts=keys, profile=False):
+def run(events, end, step=50000, *, contacts=keys, profile=False, tape=None):
     args = [ram, len(contacts), step, end, len(events), *contacts]
     for ms, code in events:
         args.extend([ms, code])
     data = rom + " ".join(map(str, args)).encode()
     cmd = [root / "realtime"]
-    if profile:
+    if tape is not None:
+        cmd.extend(["--tape", tape])
+    elif profile:
         cmd.append("--profile")
     return subprocess.check_output(cmd, input=data).decode().splitlines()
 
