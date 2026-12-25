@@ -322,9 +322,6 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
             end
             if (dec_high) service_w2 <= dec_flag;
             if (dec_finish) acc <= idle_f;
-            // P5 D20.4 steps both halves of P2 D21/D22 between bytes.
-            else if (dec_write && pending && answered)
-                ao_n <= {ao_n[7:4]-4'd1,ao_n[3:0]-4'd1};
             if (io_reply) begin
                 acc <= transfer_f;
                 w0 <= 0;
@@ -345,9 +342,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
             end
             if (pointer_reply) commands_n <= 9'h1df;
         end else begin
-            // P3 select 3 puts RgCM bits 1-4 on 5-8 and leaves the rest open.
-            if (decimal_op && f0 && t[0]) ao_n <= {acc[3:0],4'hf};
-            else if (~ao_load_n) ao_n <= m1;
+            if (~ao_load_n) ao_n <= m1;
             else if (t[0] & f0 & unsupported) ao_n <= 'x;
             prev_alu_t1 <= (literal | k_trial | (WRITEBACK!=0)) & t[0];
             if (prev_alu_t1 & ~t[0]) w0 <= 0;

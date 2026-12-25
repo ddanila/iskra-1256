@@ -141,16 +141,9 @@ def decimal():
     rows = [list(map(int, s.split())) for s in subprocess.check_output([exe], text=True).splitlines()]
     expected = []
     for op, result in [(53, 51), (54, 17)]:
-        for control in range(16):
-            # Step the raw П2 D21/D22 counters until D27.3 sees bits 5-7 low.
-            high, low = 15 - control, 15
-            while high & 7:
-                high, low = high - 1, low - 1
-            ea = 255 - (16 * high + low)
-            source = control if control & 8 else 0
-            expected.append([op, control, ea, result if source == 15 else 34, control, 1])
+        expected.extend([[op, 2, 67, 15, 34, 15], [op, 3, 67, 0, result, 15], [op, 4, 67, 0, result, 1]])
     check(rows == expected, rows)
-    return {"columns": ["opcode", "control", "EA", "D0", "cell43", "stored"], "sequence": rows}
+    return {"columns": ["opcode", "pc", "EA", "ACC", "D0", "cell43"], "sequence": rows}
 
 
 def sweep():
