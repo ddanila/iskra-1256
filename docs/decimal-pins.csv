@@ -15,6 +15,6 @@ P3,clear1,225,clear,D10.2:13,active low,drawn
 P3,clear2,226,clear,D10.1:1,active low,drawn
 BP,clock,X8:34,234 to 232,X6:32,clock,drawn
 P3,clock,232,clock,D10.1/2,sampling edge unresolved,partial
-P2,terminal,source offset,complement and decrement,D22.3/2/6,advance after IV,trial
+P2,counter,source offset,complement and decrement,D22.3/2/6,advance between bytes,drawn
 P3,adjustment,D12 carry,D13 carry input,upper nibble,chained binary mode,drawn
 P3,adjustment,correction rails,M2 correction select > D12 and D13,corrected byte,feedback selection after 109 release,trial

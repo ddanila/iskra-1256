@@ -112,13 +112,13 @@ FINDINGS = {
         "Run 36 with ACC 0F, D0 = 20 and O1[7] = 0C. Trigger on 109 release, sample D10 and M2 through IV.t2. The D0 write distinguishes C 08, local digit 1E and byte-wide 0E.",
     ),
     "EA": (
-        "Unresolved",
-        "partial",
-        "P2.1 P4.2 P5.2",
-        "П2 D29.1 selects the address source with X4:37 and X4:9. D25–D28 drive lane and AMP1–7. The selected decimal address alone cannot establish that the ordinary address latch was clocked.",
-        "C and Lean retain EA. RTL selects dec_address during service. A physical latch update and an independent Rattle sequence have not been established.",
+        "Schematic-derived",
+        "traced",
+        "P2.1 P3.1 P5.1 P5.2",
+        "П2 D21/D22 are the address latch and both decimal cell numbers. П3 D32–D35 input 4 loads the control into bits 5–8 and ones into the open low half. П5 D20.4 decrements both halves between bytes. D27.3 ends the loop with bits 5–7 low.",
+        "C, Lean and RTL leave 70–77 for O2 and F0–F7 for O1. Rattle covers the field and does not carry EA.",
         "isa-audit-decimal",
-        "Set ACC = 00, RAM[43] = 0F, D0 = 22 and O1[7] = 11. Run 24 43 35 5C, then repeat with 36. Capture AO load and X4:17 plus AMP1–7 on the K write. Distinguish 43 from destination 00 or source 0F.",
+        "Set RAM[43] = 0F, D0 = 22 and O1[7] = 11. Run 24 43 35 5C, then repeat with 36. Capture X3:30, X3:31 and AMP1–7 on the K write. Expect F0. Cell 43 would mean a separate latch.",
     ),
     "RAM": (
         "Inferred",
@@ -228,9 +228,9 @@ ERRATA = [
     (
         "E05",
         "EA",
-        "Open question",
-        "§1.5 p.39 uses the retained cell. §1.10 describes decimal accesses separately.",
-        "Reselect a cell before K stores after decimal arithmetic. Verify the latch enable.",
+        "Undocumented detail",
+        "§1.5 p.39 uses the retained cell. Table 3 rows 4 and 29 run the decimal loop on the same counter.",
+        "Reselect a cell before K stores after decimal arithmetic. The loop leaves 70–77 or F0–F7.",
     ),
     (
         "E06",

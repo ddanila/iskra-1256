@@ -177,9 +177,9 @@ Likewise, the W clock at П3 232 comes from П4 X8:34.
 
 The [independent projection](../cosim/decimal_projection.sv) preloads
 the complement of the source offset and decrements it after IV. This
-choice reproduces the loop length. A direct preload would assert the
-detector on the first pass at offset zero instead of seven. Probe the
-three D22 pins and X10:25 at those two offsets to settle the mapping.
+reproduces the loop length, and [the drawn load and count
+wires](control-signals.md#where-a-store-lands-after-a-decimal-loop) agree.
+On the board the step comes at II.t2 of the next pass.
 The subtraction path is easier to distinguish in variant (2) of
 3.093.357. The line from П4 D3 pin 5 branches to D7.6 pin 13. Its
 inverted output on pin 12 runs up to D32.4 pin 9. D1.6 supplies II.t2

@@ -25,10 +25,34 @@ They state the design. No signal here was measured on a board.
 | Decimal correction | Enters РгСМ and the carries at IV.t2. The input of ω2 is the high carry or the correction condition of the high digit | 3.1, 2.22, §6.5.6 |
 | Decimal loops and СчАО | ЦСЛ and ЦВЧ load СчАО at I.t2 and then decrement both of its halves | 3.29, 3.4 |
 
-The last row matters to the fast core. It keeps the ordinary address latch
-unchanged across a decimal loop, while the manual clocks the same counter.
-A following ±К↑ would then use another cell. Question 169 in
-[open questions](open-questions.md) keeps the board test.
+## Where a store lands after a decimal loop
+
+A ±К↑ straight after ЦСЛ or ЦВЧ does not reach the cell used before the
+loop. The loop itself runs on СчАО, so it leaves its own address there:
+
+    address = ((c & 8) | 7) << 4 | (7 − (c & 7))
+
+Here c is the accumulator before the loop. The result is $70–$77 with РгО2
+and $F0–$F7 with РгО1. For example, 24 43 35 5C with $0F in cell $43 writes
+$F0 and leaves $43 alone.
+
+| Step | Evidence |
+|---|---|
+| The low half of РгСМ is loaded into bits 5–8 of СчАО | Table 3 rows 20 and 29. П3 D34 and D35 input 4 |
+| Bits 1–4 start at zero | П3 D32 and D33 have no wire on input 4 and an open К155 input reads high on this inverted bus. Appendix 1 §1.10 requires it too, since the result always starts at byte 0 of РгС |
+| Bits 5–8 select the operand byte, bits 1–4 the РгС byte | П2 D5–D8 |
+| Both halves step once between bytes | Table 3 row 4. П5 D20.4, an AND of ТгЦ and inverted ТгР in both revisions, goes out on 130. The same named signal enters П2 on 130 and drives pin 4 of D21 and D22 |
+| There is no step after the last byte | ТгЦ clears at IV.t2 while ТгР stays set until the next instruction |
+| Nothing else restores the counter | The reset pins 14 of D21 and D22 are tied to common |
+
+П2 is drawn in one revision only. This is a reading of the drawings and the
+manual, not a measurement. The models followed the older cell until
+December 2026. `make decimal-address` compares the circuit model with
+the fast core for every offset, rounding bit and К store.
+
+The stock firmware never depends on this. Every path from the decimal
+instructions of П7 and the trainer addresses another cell before its next
+±К↑. A custom program should do the same.
 
 ## Table 2, control board 1
 
