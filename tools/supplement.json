@@ -1,0 +1,398 @@
+[
+  {
+    "id": 531,
+    "file": "'Комплекс вычислительный ИСКРА 1256. Блок интерфейсный функциональный ИСКРА 015-11. Техническое описание и инструкция по эксплуатации. 3.048.115 ТО.pdf",
+    "pages": 32,
+    "sha256": "a783a095f52778eb9877b2cda0673ea16a9644685fb4f6c15cf4a22362ba0331",
+    "sections": [
+      [
+        1,
+        "context",
+        "Title"
+      ],
+      [
+        3,
+        "new",
+        "015-11 specifications"
+      ],
+      [
+        5,
+        "conflict",
+        "Tables 1–2, channel selection and byte protocol"
+      ],
+      [
+        7,
+        "new",
+        "ADC structure and successive approximation"
+      ],
+      [
+        9,
+        "new",
+        "Control diagrams"
+      ],
+      [
+        13,
+        "new",
+        "Buffer inhibit, reset and timing"
+      ],
+      [
+        16,
+        "new",
+        "Reference and analog circuits"
+      ],
+      [
+        18,
+        "context",
+        "Handling and installation"
+      ],
+      [
+        21,
+        "new",
+        "Calibration and diagnostics"
+      ],
+      [
+        22,
+        "context",
+        "Divider"
+      ],
+      [
+        32,
+        "compare",
+        "ADC drawings and component schedules"
+      ]
+    ]
+  },
+  {
+    "id": 532,
+    "file": "Машина вычислительная электронная клавишная программоуправляемая ИСКРА 226. Комплекс вычислительный ИСКРА 1256. Инструкция по монтажу, пуску, регулированию.pdf",
+    "pages": 17,
+    "sha256": "12f2e6e5773f7a14fde100fcbba6f71fccf89973316b42c1fd7aac81a9a0c81e",
+    "sections": [
+      [
+        2,
+        "context",
+        "Installation requirements"
+      ],
+      [
+        5,
+        "context",
+        "Placement and preparation"
+      ],
+      [
+        6,
+        "new",
+        "1256 processor and keyboard acceptance §7"
+      ],
+      [
+        7,
+        "new",
+        "Peripheral acceptance and ten-hour run §§7–8"
+      ],
+      [
+        8,
+        "context",
+        "Restart and handover"
+      ],
+      [
+        17,
+        "context",
+        "226 drive adjustments and programs"
+      ]
+    ]
+  },
+  {
+    "id": 533,
+    "file": "Блоки интерфейсные функциональные ИСКРА 015-10. Паспорт 3.048.114 ПС.pdf",
+    "pages": 28,
+    "sha256": "d5f559fe0bc3e90f915511911cd0f0c52533fd2ce791dffc1cc0d9b3f405dec7",
+    "sections": [
+      [
+        2,
+        "context",
+        "Cover and flyleaf"
+      ],
+      [
+        5,
+        "new",
+        "DAC specifications and bus levels"
+      ],
+      [
+        7,
+        "new",
+        "Tables 4–5, addresses and data format"
+      ],
+      [
+        10,
+        "new",
+        "Block structure"
+      ],
+      [
+        13,
+        "new",
+        "Transfer sequence and output circuit"
+      ],
+      [
+        14,
+        "context",
+        "Installation"
+      ],
+      [
+        16,
+        "new",
+        "Calibration and diagnostic sequence"
+      ],
+      [
+        18,
+        "context",
+        "Maintenance and packaging"
+      ],
+      [
+        20,
+        "new",
+        "Tables and component lists"
+      ],
+      [
+        28,
+        "compare",
+        "015-10 drawings and parts"
+      ]
+    ]
+  },
+  {
+    "id": 932,
+    "file": "Комплекс вычислительный Искра-1256. Блок отображения символьной информации БОСИ-1024. 5.104.068 ТО. Устройство логическое 3.030.002 ТО. Альбом схем.pdf",
+    "pages": 25,
+    "sha256": "7700cdbaedd15624466c3e9d52697190b086ce84fdbd8a0beaf27eff47a74254",
+    "sections": [
+      [
+        1,
+        "variant",
+        "БОСИ 5.104.068 and 3.030.002"
+      ],
+      [
+        2,
+        "variant",
+        "Video amplifier 5.035.000"
+      ],
+      [
+        3,
+        "variant",
+        "Display signal paths"
+      ],
+      [
+        4,
+        "variant",
+        "5.104.068 Э3"
+      ],
+      [
+        5,
+        "variant",
+        "Sweep 2.051.002"
+      ],
+      [
+        6,
+        "variant",
+        "Synchronization 2.051.003"
+      ],
+      [
+        7,
+        "variant",
+        "RAM interface 3.055.003"
+      ],
+      [
+        8,
+        "compare",
+        "Address 3.093.353"
+      ],
+      [
+        9,
+        "compare",
+        "Interface 3.055.162"
+      ],
+      [
+        10,
+        "compare",
+        "Memory 3.065.101"
+      ],
+      [
+        11,
+        "compare",
+        "Character path 3.093.354"
+      ],
+      [
+        13,
+        "variant",
+        "Logic unit 3.030.003 and .003-01"
+      ],
+      [
+        14,
+        "compare",
+        "П12 3.055.146"
+      ],
+      [
+        15,
+        "compare",
+        "Component schedule"
+      ],
+      [
+        16,
+        "variant",
+        "Backplane 5.282.170"
+      ],
+      [
+        20,
+        "variant",
+        "Backplane 5.282.171"
+      ],
+      [
+        21,
+        "compare",
+        "П3 3.093.356"
+      ],
+      [
+        22,
+        "compare",
+        "П11 3.055.148"
+      ],
+      [
+        23,
+        "compare",
+        "П6 3.055.150"
+      ],
+      [
+        24,
+        "compare",
+        "П5 3.093.358"
+      ],
+      [
+        25,
+        "compare",
+        "П4 3.093.357"
+      ]
+    ]
+  },
+  {
+    "id": 933,
+    "file": "Накопитель на магнитной ленте кассетный Искра 005-33. Техническое описание 3.060.048 ТО. Альбом схем..pdf",
+    "pages": 8,
+    "sha256": "5d6e3724ea8024f4c56336a23351a04dbe6d4a4b566ff866383159f008b2276c",
+    "sections": [
+      [
+        1,
+        "context",
+        "005-33 title"
+      ],
+      [
+        2,
+        "compare",
+        "Transport"
+      ],
+      [
+        3,
+        "compare",
+        "Playback amplifier"
+      ],
+      [
+        4,
+        "compare",
+        "Connector 5.282.310"
+      ],
+      [
+        5,
+        "compare",
+        "Write amplifier"
+      ],
+      [
+        6,
+        "compare",
+        "Control 1"
+      ],
+      [
+        7,
+        "compare",
+        "Control 2"
+      ],
+      [
+        8,
+        "compare",
+        "Assembly"
+      ]
+    ]
+  },
+  {
+    "id": 934,
+    "file": "Блок кассетного накопителя на магнитной ленте Искра 005-36-01. Техническое описание 3.060.058. ТО. Альбом схем..pdf",
+    "pages": 7,
+    "sha256": "f2411e594abc47e8ad286aa924d1837828418b1e3839471368d32200bb3ad102",
+    "sections": [
+      [
+        1,
+        "variant",
+        "External 005-36-01"
+      ],
+      [
+        2,
+        "variant",
+        "Transport"
+      ],
+      [
+        3,
+        "compare",
+        "Connector 5.282.310"
+      ],
+      [
+        4,
+        "compare",
+        "Control 1"
+      ],
+      [
+        5,
+        "compare",
+        "Control 2"
+      ],
+      [
+        6,
+        "compare",
+        "Write amplifier"
+      ],
+      [
+        7,
+        "variant",
+        "Assembly"
+      ]
+    ]
+  },
+  {
+    "id": 1010,
+    "file": "Накопитель на магнитной ленте кассетный Искра 005-33. Инструкция по эксплуатации 3.060.048 ИЭ..pdf",
+    "pages": 5,
+    "sha256": "42d2d45eef91e4ab79352e4ee443a77ed99d52ccd78c01cd4854705c8d290692",
+    "sections": [
+      [
+        1,
+        "context",
+        "Cover"
+      ],
+      [
+        2,
+        "new",
+        "Setup"
+      ],
+      [
+        3,
+        "new",
+        "Markers §3.11 and readiness"
+      ],
+      [
+        4,
+        "new",
+        "Faults and service"
+      ],
+      [
+        5,
+        "context",
+        "Storage and shipping"
+      ]
+    ]
+  }
+]

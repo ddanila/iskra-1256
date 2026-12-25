@@ -97,6 +97,8 @@ The [512 missing bytes in П7](p7.md) remain.
 
 ## Additional museum scans
 
+See the [peripheral checks and revision comparison](supplement.md) for reproduction.
+
 The following attachments are available separately from the item 359
 download. Use the document ID as the local PDF name under `build/retro/`.
 Scan numbers count PDF pages including covers and two-page spreads.

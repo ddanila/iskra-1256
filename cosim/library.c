@@ -1,5 +1,6 @@
 /* Compile separately. Neither run receives any state from its counterpart. */
 #include "adc.h"
+#include "analog_fixture.h"
 #include "daro.h"
 #include "isa.h"
 #include "cassette.h"
@@ -26,6 +27,7 @@ static iskra_screen screen;
 static uint8_t medium[1024*1024];
 static iskra_tape tape={.capacity=sizeof medium};
 static iskra_adc adc;
+static iskra_analog converters;
 static bool trainer,rally,analog,stopping;
 static bool collect, sites[16384];
 static bool printer=true;
@@ -134,6 +136,13 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
     printf("C %u\n",pc);
   }
   if(tape.physical) physical_retire(rom[pc]);
+#ifndef REFERENCE
+  if(converters.installed) {
+    static unsigned before;
+    iskra_analog_advance(&converters,iskra_duration(iskra_semantic(rom[pc]),before,w1==2));
+    before=acc;
+  }
+#endif
   unsigned op=iskra_semantic(rom[pc]);
   if(op>=0x20 && op<=0x22) low=high=true;
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
@@ -173,6 +182,7 @@ static void run(unsigned kib) {
   m.pc=entry;
   if(entry==0x100) m.address=0xff; /* Same unknown latch completion as circuit.c. */
   if(analog) m.adc=&adc;
+  if(converters.installed) m.analog=&converters;
   uint64_t last=0;
   while(retired<limit) {
     unsigned pc=m.pc;
@@ -249,6 +259,8 @@ static void reply(void) {
     r.data=0;
     r.valid_mask=255;
     r.status=iskra_tape_command(&tape,cmd,p.output,&r.data);
+  } else if(iskra_connected(&converters,p.device)) {
+    r=iskra_analog_io(&converters,p.device,cmd,p.output);
   } else if(analog && p.device==32) {
     r.status=0; r.valid_mask=255;
     if(!cmd) r.status=2;
@@ -434,6 +446,10 @@ int main(int argc,char **argv) {
   }
   trainer=atoi(argv[1]); rally=atoi(argv[2]); analog=atoi(argv[3]);
   limit=atoi(argv[5]); detail=atoi(argv[6]);
+  if(getenv("ISKRA_ANALOG_LOOP")) {
+    if(analog) return 2;
+    analog_fixture(&converters);
+  }
   if(analog) demo_adc(&adc);
   iskra_screen_init(&screen);
   unsigned kib=atoi(argv[4]);

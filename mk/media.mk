@@ -46,3 +46,53 @@ rtl-sva rtl-sva-memory rtl-sva-decimal rtl-sva-timing rtl-lec rtl-lec-ram rtl-le
 	$(PYTHON) -m tools.rtl_formal $(@:rtl-%=%)
 rtl-formal-negative rtl-formal-ci rtl-formal-report:
 	$(PYTHON) -m tools.rtl_formal $(@:rtl-formal-%=%)
+
+.PHONY: analog-test analog-guest analog-circuit
+analog-test:
+	mkdir -p build/adoption
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/analog_check.c -o build/adoption/analog
+	build/adoption/analog
+	iverilog -g2012 -Wall -s analog_check -o build/adoption/analog.vvp rtl/analog.sv cosim/analog_check.sv
+	vvp build/adoption/analog.vvp
+analog-guest: functional
+	$(PYTHON) -c 'from tools.analog_run import guest; guest()'
+analog-circuit: functional circuit-library-tools
+	$(PYTHON) -m tools.analog_run
+test: analog-test
+
+build/adoption/soak: cosim/analog_soak.c cosim/analog_fixture.h $(CORE)/functional.c $(CORE)/functional.h $(CORE)/analog.h $(CORE)/keyboard.c
+	mkdir -p $(@D)
+	$(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c -o $@
+
+.PHONY: connector-test
+connector-test:
+	mkdir -p build/adoption
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/connector005_check.c -o build/adoption/connector
+	build/adoption/connector
+test: connector-test
+
+SOAK_SECONDS ?= 36000
+.PHONY: acceptance-smoke acceptance-full acceptance-soak
+acceptance-smoke: functional
+	$(PYTHON) -m tools.acceptance smoke
+acceptance-full: functional circuit-library-tools analog-test connector-test
+	$(PYTHON) -m tools.acceptance full
+acceptance-soak: functional build/adoption/soak
+	$(PYTHON) -m tools.acceptance soak --seconds $(SOAK_SECONDS) $(if $(filter 1,$(RESUME)),--resume)
+
+build/adoption/lab.wasm: cosim/converter_lab.c cosim/analog_fixture.h $(addprefix $(CORE)/,analog.h connector005.h drive005.h p12.h keyboard.h)
+	mkdir -p $(@D)
+	$(VIDEO_WASI) -std=c11 -O2 -Wall -Wextra -Werror -mexec-model=reactor -Wl,--strip-all -I$(CORE) $< -o $@
+
+.PHONY: adoption-export
+adoption-export: acceptance-full build/adoption/lab.wasm
+	node tools/supplement_lab.mjs
+	$(PYTHON) -m tools.supplement_export
+
+.PHONY: adoption-report
+adoption-report:
+	$(PYTHON) -m tools.adoption_report
+
+.PHONY: knml-entry
+knml-entry: functional circuit-library-tools
+	$(PYTHON) -m tools.knml

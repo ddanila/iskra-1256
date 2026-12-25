@@ -123,11 +123,11 @@ for the lower range, and 50 µs for the higher range.
 
 Command 12 returns polarity in bit 7 and magnitude bit 8 in bit 0.
 Command 14 returns the low eight magnitude bits. Thus a magnitude of
-300 with the polarity bit set gives bytes `81 2C` in hex. The table
-permits repeated first-byte reads before a final read. The current stub
-advances one byte on either command and accepts only selectors 32 and 33.
-It cannot verify that distinction, conversion timing or the article's
-external circuit. Д15 analog diagnostics remain unsupported.
+300 with the polarity bit set gives bytes `81 2C` in hex. Table 2 lists
+paired reads, low-byte reads alone, and a first read followed by reset.
+The [timed converter](supplement.md) holds a sample until command 14 or reset.
+The older two-channel source advances one byte per read and accepts
+only selectors 32 and 33. Use the timed model for reconstructed АНАЛОГ.
 
 Run `make play PROGRAM=adc` for two opposite synthetic ramps, or set
 `ISKRA_ADC=/path/to/capture.bin` for two consecutive 512-byte blocks in

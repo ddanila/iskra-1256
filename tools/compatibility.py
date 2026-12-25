@@ -122,7 +122,7 @@ def cases():
         "factory-08": "Test tape for overflow sequence",
         "factory-printers": "ДАРО and Искра physical printer diagnostics",
         "factory-plotter": "ГРАФ plotter",
-        "factory-analog": "Analog converters",
+        "factory-analog": "Physical calibration (reconstructed loopback via make analog-guest)",
         "factory-timer": "Hardware timer",
         "factory-tape": "КНМЛ factory media and physical transport",
         "factory-interface": "БСОИ interface",

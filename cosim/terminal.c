@@ -7,6 +7,7 @@
 #include "rally.h"
 #include "screen.h"
 #include "adc.h"
+#include "analog_fixture.h"
 #include "daro.h"
 #include "p12_trial.h"
 #include "physical.h"
@@ -97,6 +98,12 @@ int main(int argc, char **argv) {
     return 2;
   }
   if (tape.physical || input || output) m.tape = &tape;
+  iskra_analog converters={0};
+  if(getenv("ISKRA_ANALOG_LOOP")) {
+    if(getenv("ISKRA_ADC")) return 2;
+    analog_fixture(&converters);
+    m.analog=&converters;
+  }
   iskra_adc adc = {0};
   const char *capture = getenv("ISKRA_ADC");
   if (capture) {

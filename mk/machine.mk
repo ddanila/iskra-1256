@@ -519,3 +519,7 @@ video-local: build/native-video/run assembler build/bosgi/reference
 video-bad-apple-export: build/native-video/player.wasm
 	node tools/native-browser.mjs local
 	$(PYTHON) -c 'from tools.native_export import export; export("bad-apple")'
+
+.PHONY: museum-supplement
+museum-supplement:
+	OMP_THREAD_LIMIT=1 $(PYTHON) -m tools.supplement $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")
