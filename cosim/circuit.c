@@ -259,7 +259,7 @@ static void run(bool key) {
       if(verbose==2) {
         boundary(pc,op,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->regs.w1,s->regs.w2,
            255-s->p2.rso.value,s->seq.usp,s->seq.sp,live,
-           live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,255-s->address_latch.value,
+           live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,255-s->ao_n.value,
            &s->keyboard,s->io.input,s->io.output);
         assert(s->regs.rgcm.known==255 && (!flags_valid || (s->regs.w1 && s->regs.w2)) &&
                (!page_valid || s->p2.rso.known==255));
@@ -268,7 +268,7 @@ static void run(bool key) {
       if(trace()) printf("R %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %x %llx%s\n",
           pc,op,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->regs.rgcm.known,
           s->regs.w1,s->regs.w2,255-s->p2.rso.value,s->p2.rso.known,s->seq.usp,s->seq.sp,live,
-          live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,255-s->address_latch.value,
+          live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,255-s->ao_n.value,
           s->keyboard.armed,s->keyboard.request,s->keyboard.ready,s->io.input,s->io.output,
           (unsigned long long)s->edges,accesses);
     }

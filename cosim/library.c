@@ -387,7 +387,7 @@ static void run(unsigned kib) {
       record(pc,iskra_machine_observe(&m).address,255-s->regs.rgcm.value,s->seq.sp,
              s->seq.usp,s->io.input,s->io.output,k,s->regs.w1,s->regs.w2,255-s->p2.rso.value,
              live, live>>s->seq.sp&1 ? (top&0x3f00)|((top+1)&255) : 0,
-             255-s->address_latch.value,s->io.device);
+             255-s->ao_n.value,s->io.device);
       /* A guard can stop the next fetch before EV_CAPTURE. */
       pc=iskra_machine_observe(&m).address;
     }
