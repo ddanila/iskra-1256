@@ -44,8 +44,20 @@ SPECIAL = {
         "i ‖ ROM[next(PC,2+a)]",
         "ACC=00 PC=232A BANK=1",
     ),
-    "BCDADD": ("ACC D O", "D ← decimal(D + O + round); ACC ← 0", "DC4 DC8", "", "D0=02 ACC=00 W=00"),
-    "BCDSUB": ("ACC D O", "D ← decimal(D − O − round); ACC ← 0", "NB4 NB8¹", "", "D0=00 ACC=00 W=11"),
+    "BCDADD": (
+        "ACC D O",
+        "D ← decimal(D + O + round); EA ← (a[3] ? F0h : 70h) + 7 − a[2:0]; ACC ← 0",
+        "DC4 DC8",
+        "",
+        "D0=02 ACC=00 W=00",
+    ),
+    "BCDSUB": (
+        "ACC D O",
+        "D ← decimal(D − O − round); EA ← (a[3] ? F0h : 70h) + 7 − a[2:0]; ACC ← 0",
+        "NB4 NB8¹",
+        "",
+        "D0=00 ACC=00 W=11",
+    ),
 }
 FORM = {
     "call": "target13",

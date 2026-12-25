@@ -1,11 +1,11 @@
-# Iskra-1256 instruction set architecture · v0.2.0
+# Iskra-1256 instruction set architecture · v0.2.1
 
-[English manual (PDF)](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa.pdf) ·
-[Offline searchable HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa.html) ·
-[Two-sided A4 card](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card.pdf) ·
-[Release files](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0)
+[English manual (PDF)](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa.pdf) ·
+[Offline searchable HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa.html) ·
+[Two-sided A4 card](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-card.pdf) ·
+[Release files](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.1)
 
-[Русское издание](ru) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.html) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
+[Русское издание](ru) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa-ru.pdf) · [HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa-ru.html) · [Памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-card-ru.pdf)
 
 Start with [scope and notation](en/01-scope.md), the [programmer’s model](en/02-state.md)
 and [memory map](en/03-memory.md). The base machine has 4 KiB of RAM.
@@ -28,7 +28,7 @@ whose translation needs review.
 ## Circuit audit
 
 Read Appendix D for historical discrepancies and Appendix E for probe recipes.
-The [audit register](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/register.json)
+The [audit register](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/register.json)
 maps each raw byte to an entry or a decoding question. Follow an entry’s
 `effects` keys to `findings` for the circuit, assumptions, model differences,
 test command and related Lean theorems. Follow `drawings` to `sources` for the

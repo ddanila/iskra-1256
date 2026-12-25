@@ -29,9 +29,9 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 **The machine**
 
 - [Instruction set manual](isa/README.md) with a [Lean 4 model](isa/lean/Iskra/Step.lean) ·
-  [PDF, offline HTML and reference card](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.0)
-- [Русское издание](isa/ru/README.md) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) ·
-  [памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
+  [PDF, offline HTML and reference card](https://github.com/ddanila/iskra-1256/releases/tag/isa-v0.2.1)
+- [Русское издание](isa/ru/README.md) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa-ru.pdf) ·
+  [памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-card-ru.pdf)
 - [Logic-unit manual](docs/logic-unit.md), [datapath and memory](docs/datapath.md),
   [control](docs/control.md), [control signals](docs/control-signals.md), [flags](docs/flags.md), [undocumented opcodes](docs/undocumented.md)
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),

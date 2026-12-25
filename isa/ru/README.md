@@ -1,6 +1,6 @@
 # Искра-1256 · Архитектура системы команд
 
-Русское издание 0.2.0 · [Справочник в PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) · [Справочник с поиском](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.html) · [Двусторонняя памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf) · [Памятка в HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.html)
+Русское издание 0.2.1 · [Справочник в PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa-ru.pdf) · [Справочник с поиском](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-isa-ru.html) · [Двусторонняя памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-card-ru.pdf) · [Памятка в HTML](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.1/iskra-card-ru.html)
 
 Скачайте файл HTML и откройте его в браузере. Для поиска подойдут мнемоника
 `CALL13`, обозначение `ПВ`, слово «вызов» или код команды. На картах можно
