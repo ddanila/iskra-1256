@@ -29,5 +29,7 @@ def decimal (s : State) (sub : Bool) : Result := Id.run do
     w := v.2.1 != sub
     carry := v.2.2
   let w2 := if sub && !first then w else carry != sub
-  return {state := {s with pc := next s.pc 1, acc := 0, ram, w1 := w, w2}}
+  -- The address counter ends on source byte seven and the last destination.
+  let ea := addr ((if first then 240 else 112) + (7 - off))
+  return {state := {s with pc := next s.pc 1, acc := 0, ram, w1 := w, w2, ea}}
 end Iskra
