@@ -247,7 +247,14 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
     marker = f"ПPOГP {len(lines)}\n"
     listing = stored.split(marker)[1]
     assert listing == terminal(sequence + review).split(marker)[1]
-    entries = re.split(r"\n(?=\d+ )", listing.split("\n:")[0])
+    # A wrapped string can put a number at the start of a line. Look for the next one.
+    entries, rest = [], listing.split("\n:")[0]
+    for row in rows[1:]:
+        entry, found, rest = rest.partition(f"\n{row['number']} ")
+        assert found, f"statement {row['number']} is missing from ЛИСТ"
+        entries.append(entry)
+        rest = found[1:] + rest
+    entries.append(rest)
     for row, entry in zip(rows, entries, strict=True):
         assert entry.startswith(f"{row['number']} ")
         if entry.replace("\n", "") != row["echo"].replace("\n", ""):
