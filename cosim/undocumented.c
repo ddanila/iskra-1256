@@ -77,6 +77,9 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
         missing ? ISKRA_F_HOLE : op==0x33 ? ISKRA_F_STACK : ISKRA_F_ALIAS_DIGIT));
     assert(!f.instructions && f.pc==pc && f.acc==acc);
     right[pc]=peer;
+    /* A listed decimal byte would be refused at capture again. Skip that
+     * guard so both copies reach the invalid digit. */
+    b.state.experiment.probe_unlisted=expected==ISKRA_NEED_ALU;
   }
   unsigned memory=1;
   ++trials;
@@ -108,7 +111,7 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
        * A dispatch that reads itself as data also changes its target AP. */
       iskra_state normalized;
       memcpy(&normalized,s,offsetof(iskra_state,ram));
-      normalized.experiment.probe_unlisted=false;
+      normalized.experiment.probe_unlisted=b.state.experiment.probe_unlisted;
       normalized.seq.rgm=b.state.seq.rgm;
       if(self && slot_read) {
         assert(s->seq.ap.low==op && b.state.seq.ap.low==peer);
