@@ -349,6 +349,15 @@ check-xonix-browser: browser xonix
 	node tools/check-realtime.mjs xonix
 check-browser: check-xonix-browser
 
+.PHONY: junkyard junkyard-test junkyard-bench junkyard-verify check-junkyard-browser
+junkyard junkyard-test junkyard-bench junkyard-verify: live-runner
+	$(PYTHON) -m tools.junkyard $@
+junkyard-verify: circuit-library-tools
+test: junkyard-test
+check-junkyard-browser: browser junkyard
+	node tools/check-realtime.mjs junkyard
+check-browser: check-junkyard-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))

@@ -262,6 +262,11 @@ def main():
             [[3000, 81], [6000, 4], [7000, 2], [10000, 6], [14000, 78]],
             16000,
         ),
+        (
+            "junkyard",
+            [[4000, 81], [8000, 4], [9500, 5], [11000, 0], [14000, 78]],
+            16000,
+        ),
     ]:
         lines = (ROOT / f"software/{name}.txt").read_text().splitlines()
         data[name] = {
@@ -285,6 +290,7 @@ def main():
     data["sokoban"]["edition"] = data["maze"]["edition"] = "1.0"
     data["game2048"]["edition"] = "1.1"
     data["laser"]["edition"] = data["xonix"]["edition"] = "1.0"
+    data["junkyard"]["edition"] = "1.0"
     for edition, digest in {
         "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
         "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",
