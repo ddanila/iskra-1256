@@ -26,6 +26,7 @@ int main(void) {
     m.valid = valid;
     m.observe = &log;
     m.reads = NULL;
+    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.pc = pc;
     m.bank = nondet_word() & 8192;
     m.sp = nondet_byte() & 15;

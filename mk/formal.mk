@@ -11,7 +11,7 @@ equivalence: equivalence-report
 equivalence-reference equivalence-c equivalence-rtl equivalence-negative equivalence-arithmetic equivalence-memory equivalence-coverage equivalence-report:
 	$(PYTHON) -m tools.equivalence $(@:equivalence-%=%)
 equivalence-ci:
-	$(PYTHON) -m tools.equivalence ci --standalone
+	$(PYTHON) -m tools.equivalence ci --standalone --jobs 3
 
 .PHONY: rattle-restore rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report
 rattle-restore rattle-spec rattle-check rattle-prove rattle-diff rattle-bench rattle-report:

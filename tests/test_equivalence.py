@@ -179,3 +179,21 @@ class DecimalEquivalence(unittest.TestCase):
             self.assertFalse(coverage.local_evidence(dict(report, core="other")))
             source.write_text("changed")
             self.assertFalse(coverage.local_evidence(report))
+
+
+class ProofDiagnostics(unittest.TestCase):
+    def test_partial_timeout(self):
+        import subprocess
+        from tools.equivalence import timeout_evidence
+
+        item = {"name": "c-step-20", "status": "FAILED"}
+        error = subprocess.TimeoutExpired(["cbmc", Path("test.c")], 90,
+                                          output=b"[partial", stderr="diagnostic")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            timeout_evidence(item, error, path)
+            self.assertEqual(item["status"], "FAILED")
+            self.assertEqual(item["failure"], "timeout")
+            self.assertEqual(item["command"], ["cbmc", "test.c"])
+            self.assertEqual((path / "c-step-20.partial.stdout").read_bytes(), b"[partial")
+            self.assertEqual((path / "c-step-20.partial.stderr").read_text(), "diagnostic")

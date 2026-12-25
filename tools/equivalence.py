@@ -1,5 +1,7 @@
 """Check decimal, arithmetic, RAM, logic and branch projections against pinned C and settled RTL."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import hashlib
 import json
 import os
@@ -42,7 +44,7 @@ def c_input(op, trace):
     return record(op, inputs)
 
 
-def c_proof(case, op, kind, core=CORE, fault=None):
+def c_proof(case, op, kind, core=CORE, fault=None, evidence=EVIDENCE):
     """A second call with a sentinel at the end witnesses non-vacuity."""
     label = case["name"]
     defines = [f"-DOP={op}"]
@@ -79,7 +81,7 @@ def c_proof(case, op, kind, core=CORE, fault=None):
         if sentinel:
             attempt += ["--property", "main.assertion.7"]
         run = subprocess.run(attempt, capture_output=True, timeout=90, check=False)
-        log = EVIDENCE / (label + (".reach.json" if reach else ".json"))
+        log = evidence / (label + (".reach.json" if reach else ".json"))
         log.write_bytes(run.stdout)
         if run.stderr:
             log.with_suffix(".stderr").write_bytes(run.stderr)
@@ -255,13 +257,56 @@ def write_report(report):
     (EVIDENCE / "report.md").write_text("\n".join(lines) + "\n")
 
 
+def timeout_evidence(item, error, folder):
+    item.update(failure="timeout", command=list(map(str, error.cmd)), limit=error.timeout)
+    for stream in ("stdout", "stderr"):
+        data = getattr(error, stream)
+        if data:
+            raw = data.encode() if isinstance(data, str) else data
+            # A single failed array trace can be several gigabytes.
+            item[stream + "Bytes"] = len(raw)
+            (folder / f"{item['name']}.partial.{stream}").write_bytes(raw[:2**20])
+
+
+def benchmark(label):
+    cases = {f"c-step-{op:02x}": (op, "state") for op in SELECTORS}
+    cases.update({f"c-pins-{op:02x}": (op, "pins") for op in SELECTORS if SELECTORS[op]})
+    cases.update({f"c-memory-{name}": (op, name) for name, (op, _) in memory.FAMILIES.items()})
+    cases["c-trainer"] = (32, "trainer")
+    if label not in cases:
+        raise ValueError(f"Unknown proof {label}. Choose from {', '.join(cases)}")
+    generate()
+    if label.startswith("c-memory-"):
+        memory.generate()
+    folder = OUT / "benchmark"
+    folder.mkdir(exist_ok=True)
+    item = dict(name=label, versions=[subprocess.check_output([tool, "--version"], text=True).strip()
+                                      for tool in (CBMC, "z3")])
+    start = time.monotonic()
+    try:
+        c_proof(item, *cases[label], evidence=folder)
+        item["status"] = "passed"
+    except subprocess.TimeoutExpired as error:
+        timeout_evidence(item, error, folder)
+        raise
+    finally:
+        item["seconds"] = time.monotonic() - start
+        print(json.dumps(item, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=["reference", "c", "rtl", "negative", "report", "ci",
                                          "arithmetic", "memory", "coverage", "decimal", "decimal-digit",
                                          "decimal-step", "decimal-rtl", "decimal-invalid", "decimal-firmware"])
     parser.add_argument("--standalone", action="store_true", help="use AnTT and native vectors without Bazel")
+    parser.add_argument("--case", help="time one named C proof and reachability witness")
+    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1)
     args = parser.parse_args()
+    if args.case:
+        if args.task != "c" or not args.standalone:
+            parser.error("--case requires c --standalone")
+        return benchmark(args.case)
     task = args.task
     if task in ("decimal-invalid", "decimal-firmware"):
         decimal.local(task, CORE)
@@ -290,23 +335,34 @@ def main():
                   "participating BCD digits. Invalid aliases are rejected before writes by C. "
                   "RTL TIMED=1 trial=0, 16 samples arbitrary valid data, 32 with zero data.")
 
+    lock = threading.Lock()
+
     def check(name, fn, *params):
         item = {"name": name, "status": "FAILED"}
-        report["checks"].append(item)
         start = time.monotonic()
         try:
             fn(item, *params)
             item["status"] = "rejected mutation" if name.startswith("reject-") else "passed"
         except Exception as error:
             item["error"] = str(error)
+            if isinstance(error, subprocess.TimeoutExpired):
+                timeout_evidence(item, error, EVIDENCE)
+            elif "counterexample" in item:
+                item["failure"] = "counterexample"
+            elif isinstance(error, (OSError, subprocess.CalledProcessError)):
+                item["failure"] = "tool error"
+            else:
+                item["failure"] = "verification error"
             raise
         finally:
             item["seconds"] = time.monotonic() - start
             print(f'{name}: {item["status"]} ({item["seconds"]:.2f}s)', flush=True)
-            write_report(report)
-            if item["status"] == "FAILED" and report["hashes"]:
-                from tools.equivalence_coverage import coverage
-                coverage()
+            with lock:
+                report["checks"].append(item)
+                write_report(report)
+                if item["status"] == "FAILED" and report["hashes"]:
+                    from tools.equivalence_coverage import coverage
+                    coverage()
 
     def prepare(item):
         tools = [["cc", "--version"], ["iverilog", "-V"]]
@@ -350,11 +406,24 @@ def main():
     check("reference", prepare)
     if rtl and not focused:
         check("four-state", lambda item: subprocess.run(["make", "flag-timing"], check=True))
-    if not focused and task != "negative":
-        if task not in ("arithmetic", "memory"):
-            positive(check, c, rtl)
-        memory_checks(check, task, c, rtl)
-    flow.checks(check, task, CORE, CBMC, EVIDENCE)
+    # Only independent C jobs have disjoint output paths. Keep generators,
+    # mutation setup and HDL work serial. Decimal has its own bounded pool.
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        pending = []
+
+        def dispatch(name, fn, *params):
+            if args.jobs > 1 and fn in (c_proof, flow.prove) and name.startswith("c-"):
+                pending.append(pool.submit(check, name, fn, *params))
+            else:
+                check(name, fn, *params)
+
+        if not focused and task != "negative":
+            if task not in ("arithmetic", "memory"):
+                positive(dispatch, c, rtl)
+            memory_checks(dispatch, task, c, rtl)
+        flow.checks(dispatch, task, CORE, CBMC, EVIDENCE)
+        for future in pending:
+            future.result()
     if task in ("negative", "report"):
         negative(check)
         memory_negative(check)

@@ -43,6 +43,7 @@ int main(void) {
     m.valid = NULL;
     m.observe = NULL;
     m.reads = NULL;
+    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.instructions = 0;
     m.ram_size = 4096;
     m.adc = NULL;

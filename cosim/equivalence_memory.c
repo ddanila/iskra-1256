@@ -33,6 +33,7 @@ int main(void) {
     m.observe = &log;
     m.valid = NULL;
     m.reads = NULL;
+    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.adc = NULL;
     m.tape = NULL;
     m.daro = NULL;

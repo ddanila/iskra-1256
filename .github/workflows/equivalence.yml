@@ -96,7 +96,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_equivalence.py
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            python3 -m tools.equivalence report --standalone
+            python3 -m tools.equivalence report --standalone --jobs 3
           else
             make equivalence-ci
           fi

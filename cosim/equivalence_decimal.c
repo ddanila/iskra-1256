@@ -24,6 +24,7 @@ int main(void) {
     m.image = rom;
     m.valid = NULL;
     m.reads = NULL;
+    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.observe = &log;
     m.tape = NULL;
     m.adc = NULL;
