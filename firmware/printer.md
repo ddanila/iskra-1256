@@ -29,6 +29,11 @@ therefore separate a disconnected cable from a printer reporting a
 fault. The manual groups end of paper and other failures under zero.
 The specific cause is a choice of test input.
 
+Other devices can return more. The [programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§7.3.10 defines 0 failure, 1 busy, 2 complete, 3 complete with an error and
+6 complete with an interrupt request. The [cassette board](../docs/logic-unit.md#cassette-interface)
+uses 3. What П7 does with 3 or 6 in its output tables is untested.
+
 The `daro` parameters set the number of busy answers to command four
 after initialization and after a character. A value of zero means
 that the first poll sees completion. It does not change the acceptance

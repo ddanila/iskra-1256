@@ -96,7 +96,9 @@ Why wait after the sum? At the documented 500 μs per bit, ten time
 slots take 5 ms. Even if the checksum has only just started when
 the preceding byte finishes, the delay allows many such periods
 before the stop request. This is consistent with letting the
-last byte finish. It does not measure when the tape is magnetized.
+last byte finish. [Table 10](../docs/logic-unit.md#cassette-interface) confirms
+that the board completes a byte without needing another command, then erases.
+The sum is therefore on tape about 990 ms before the stop.
 
 | Block offset | RAM or source | Treatment |
 |---|---|---|

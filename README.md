@@ -36,7 +36,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 - [Русское издание](isa/ru/README.md) · [PDF](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-isa-ru.pdf) ·
   [памятка](https://github.com/ddanila/iskra-1256/releases/download/isa-v0.2.0/iskra-card-ru.pdf)
 - [Logic-unit manual](docs/logic-unit.md), [datapath and memory](docs/datapath.md),
-  [control](docs/control.md), [flags](docs/flags.md), [undocumented opcodes](docs/undocumented.md)
+  [control](docs/control.md), [control signals](docs/control-signals.md), [flags](docs/flags.md), [undocumented opcodes](docs/undocumented.md)
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),
   [005-33 cassette](docs/cassette.md) and its [П12 controller](docs/p12.md)
 - [Tape slots and experimental screen timing](docs/scanout.md)

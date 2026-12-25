@@ -890,7 +890,7 @@ def main():
         row["evidence"] = {
             "write-4": "mode-dependent",
             "rank-8": "beyond documented range",
-            "shift": "encoded plane only, see open question 171",
+            "shift": "encoded plane only, the 007-30 manual describes a set-only latch",
             "correct": "additional diagnostic",
             "inverse-squares": "rounded intermediate results",
             "reset": "idle only",

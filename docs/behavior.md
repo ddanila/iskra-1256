@@ -93,8 +93,9 @@ These edited inputs are fault controls.
 before $1F5F. With an empty logical tape and with an emulated 005 drive
 after F04(1), the call at $1F7C returns 2. W1 remains high through
 $1F7D. The comparisons at $1F83 and $1F88 continue to $1F85 and
-$1F8A respectively. The wind command did not elicit a busy reply at
-$1F7C. This leaves that reply untested.
+$1F8A respectively. The [005-33 interface](logic-unit.md#cassette-interface)
+always answers a motion command with 2, so that drive cannot supply the
+busy reply tested at $1F83.
 
 **Workspace (E17).** Both [mixed FOR lists](../firmware/trainer-control-flow.md#mixing-a-range-and-an-item)
 give only zero and one after $2463. Only zero takes the route through

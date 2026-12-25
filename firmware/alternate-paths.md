@@ -234,5 +234,5 @@ models. These comparisons stay outside the audit totals.
 Run `make firmware-reader RESTORED=1` with the
 [documented prerequisites](../docs/firmware-audit.md#run-the-investigation).
 The [retained inputs](audit-runs.json) include retirement totals and
-circuit comparison hashes. See [questions 88–90 and 104–107](../docs/open-questions.md)
+circuit comparison hashes. See [questions 88, 89 and 104–107](../docs/open-questions.md)
 for what the checks leave open.

@@ -254,7 +254,7 @@ The tool checks all known prefix bits against fast runs with 00 and FF.
 At П7 $02CB the successors are $02CD and $02FD. At trainer $0C4A
 they are $0C4F and $0C4C. Both guards are intentional. A wait alone does not establish a correct
 screen or initialized workspace. Only the two zero-filled cold runs gate
-the boot claim. See [open questions 71–74](open-questions.md).
+the boot claim. See [open questions 71, 73 and 74](open-questions.md).
 
 ## Whole-library regression
 

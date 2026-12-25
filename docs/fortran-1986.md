@@ -47,9 +47,10 @@ The automated checks need neither the scan nor OCR.
   leave the model shifted until S109 is pressed and released. Compare
   [the keyboard reference](../firmware/keyboard.md#what-the-switch-numbers-mean)
   and [007-30 §6.2.10, pp. 9–11](https://retro-computer.ru/Lists/DocumentList/Attachments/5/ISKRA-1256%281982%29_Keyboard-007-30.pdf#page=5).
-  The diagram describes execution 1. The trainer uses execution 3.
+  That manual sets the latch on LOCK and clears it on SHIFT release for all
+  executions, including the trainer's. The book's toggle disagrees.
   `make keyprobe` tests the latch across S1–S107. `make keyboard-rtl` compares
-  repeated LOCK and SHIFT release on S100. Question 171 remains open.
+  repeated LOCK and SHIFT release on S100.
 * **Recursion, p. 25.** §15.4 explicitly prohibits a function calling
   itself. `self-call` reports 2251 at the opening parenthesis. This answers
   the FORTRAN function case only. See [the other recursion trials](../firmware/trainer-recursion.md).

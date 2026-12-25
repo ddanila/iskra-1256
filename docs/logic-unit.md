@@ -42,6 +42,18 @@ installation.
   Scan 24 contains the execution chart (appendix 3) and block diagram
   (appendix 2). Use the chart for future comparisons with the HDL.
 
+[The control signal tables](control-signals.md) give the strobe conditions
+of printed pp. 14–17.
+
+## Reset and missing answers
+
+Section 6.8.5 (p. 27) combines three sources into one setup signal: the front
+НУ button, the test bench and the НУ line of the I/O bus. Reset on the keyboard
+uses that line and takes effect only when no memory call is in progress.
+Section 6.8.4 starts a counter on every memory or device call. If no answer
+arrives within 5 μs it releases the processor. The manual does not say what
+the data lines carry then.
+
 ## Cassette interface
 
 For the П12 cassette board 3.055.146, read §6.9 on pp. 28–35.
@@ -59,6 +71,23 @@ status instead. Compare the [trainer block](../firmware/trainer-block.md)
 at $1F53, $1561 and $158F. On writes, table 10 specifies 5.5 ms for
 the first request and ties the next completion to the preceding byte.
 Section 6.9.16 specifies 100 μs pulses with a 500 μs period.
+
+| Point | Documented behavior | Source |
+|---|---|---|
+| Motion codes after $0B | $04 record forward, $0C play forward, $0D play backward, $0E and $0F wind forward and back, $00 and $08 stop recording and playback. The reply is always 2 | Table 10, item 3 |
+| Start of a zone | A separator, then ten erased bits, then the first byte. 5.5 ms is eleven bit periods | Item 4 |
+| Next byte | Accepted when the preceding one is on tape. Without another $09 the board finishes the current byte and keeps erasing | Item 5 |
+| Fault, status 3 | The first pulse of a zone is not a separator, or the separator after a byte is not the tenth pulse. The board checks nothing else | Item 8 |
+| Extended status, bits 1–8 | Ready, start reached backward, end reached forward, moving, write protected, marker bit, start marker while moving forward, end marker while moving backward | Item 9 |
+| End of tape | The optical marker, or no reel pulse for about 300 ms | §6.9.14 |
+| Data register | Рг2 holds the byte offered to the processor. $0F switches the output to status without disturbing it | §§6.9.10–11 |
+
+The ninth position of a word is therefore the **marker bit**. The board
+returns it in the extended status and does not compare it with the data.
+[The recovered recordings](../captures/cassettes/recovered/README.md#how-the-tracks-fit)
+show the same framing, with the low data bit first and the marker bit zero.
+Any checksum belongs to the firmware.
+
 The byte experiment varies the number of busy polls independently of
 these durations.
 

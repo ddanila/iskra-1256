@@ -14,6 +14,9 @@ After command D arms the model, S1 through S107 return the switch number
 minus one. In [§6.2.10](https://djvu.online/file/7erjlkQ0PFdIe) the two
 keyboard registers differ in the eighth bit. The model sets $80 while
 SHIFT is held or the register is locked. Releasing SHIFT clears the latch.
+The manual gives the same rule for ФИКСАЦИЯ in execution 1 and SHIFT LOCK
+in executions 2–4. LOCK only sets the latch, so pressing it again
+does not unlock the register. Reset also clears it.
 Changing a modifier alone supplies no character.
 
 Keep the numbering of the special contacts separate from their signals.
@@ -28,9 +31,11 @@ Keep the numbering of the special contacts separate from their signals.
 On [assembly drawing 3.040.259 Э3](https://github.com/ddanila/iskra-1256-schematics/blob/6749c4c3f8a7d5751302bee5dd6a17efa2816667/%D0%9A%D0%BB%D0%B0%D0%B2%D0%B8%D0%B0%D1%82%D1%83%D1%80%D0%B0%20%28%D0%A3%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D0%BE%D0%B5%29/3.040.259%20%D0%AD3%20%D0%A3%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2%D0%BE%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D0%BE%D0%B5%20007-30.jpg) follow RS to contact 3
 and Рус/лат to contact 30 on A1 (3.055.149). Both lie outside the ordinary
 matrix. The appendix also prints 1101011 ($6B) for RESET. At just that
-position in **both** trainer rows, $0E6B and $0EEB contain $12. That
-coincidence makes a coded reset a question worth keeping open. It does
-not establish which interface a particular machine supplied.
+position in **both** trainer rows, $0E6B and $0EEB contain $12. The button
+does not send that code. Manual §6.3 makes RESET a separate microswitch
+and figure 1 gives it its own output for all executions. The
+[processor](../docs/logic-unit.md#reset-and-missing-answers) receives it on
+the НУ line.
 
 The [keyboard model](https://github.com/ddanila/dac-emulation/blob/50910b8f/machines/iskra1256/keyboard.c)
 uses the manual switch numbers. S108 asserts a separate reset. The
@@ -56,9 +61,10 @@ The manual describes the first. We have no manual or drawing for the М1.
 | S33 | Long bar at the top edge | Short dash in the middle |
 | Between ФИКСАЦИЯ and НИЖНИЙ РЕГИСТР | Small round part | Same |
 
-Manual §6.3, p. 13, lists an АЛ102ВМ light-emitting diode without saying what
-it shows. The round part is probably that diode, and its place between the
-register keys suggests the lock. The photographs do not show it lit.
+The round part is the register lamp. Manual §6.2.10, p. 9, says it lights
+while НИЖНИЙ РЕГИСТР is held and stays lit after ФИКСАЦИЯ until that key is
+pressed and released or the machine is reset. Section 6.3 lists the diode
+as АЛ102ВМ. The photographs do not show it lit.
 
 The strips support one contact order for both keyboards. Read the last seven
 keys of each from left to right:
