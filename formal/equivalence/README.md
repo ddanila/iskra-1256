@@ -25,7 +25,22 @@ CBMC's extracted usr/bin on PATH.
 Focused targets such as `equivalence-memory`, `equivalence-decimal` and
 `equivalence-negative` are listed in [formal.mk](../../mk/formal.mk).
 `make equivalence-ci` runs both positive solver suites with standalone AnTT
-and native replay.
+and native replay. To include mutation checks without Bazel, run
+`python3 -m tools.equivalence report --standalone --jobs 3`.
+Independent CPU cases share a bounded worker pool. HDL jobs use
+separate outputs and decimal offsets use two workers.
+
+Time an individual instruction with
+`python3 -m tools.equivalence c --standalone --case c-step-20`.
+This reruns the assertions and the reachability witness under
+`build/equivalence/benchmark/`. Use the check names in the report
+for step, pin, memory and trainer proofs. CPU harnesses disconnect the
+optional analog converter. An unconstrained peripheral pointer could
+otherwise send a CPU proof into converter code on retirement.
+
+Timeouts fail the job. Inspect the failed case in `report.json` for the
+command and time limit, then the accompanying partial output files
+for up to the first MiB of each stream.
 
 Run one target at a time. Each proof run replaces the previous evidence under
 `build/equivalence/evidence/`. Read report.md for the outcome and

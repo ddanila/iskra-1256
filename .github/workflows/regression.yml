@@ -21,26 +21,39 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - id: sources
+        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: |
+      - id: fast_checks
+        run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog yosys python3-yaml
           pipx install ruff==0.17.7
           /usr/bin/python3 .github/check_routes.py
           make doctor lint
+          ruff check .github/*.py
+          yosys -V
           make -j"$(nproc)" -Otarget test-fast research-proof
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - id: full_regression
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           make -j"$(nproc)" -Otarget test bosgi-timing-report SCAN_FULL=1 TRAINER_SIM=iverilog CIRCUIT_JOBS=2
           make cassette-physical-test CIRCUIT_JOBS=2
-      - if: github.event.schedule == '25 1 * * 6'
+      - id: weekly_research
+        if: github.event.schedule == '25 1 * * 6' || github.event_name == 'workflow_dispatch'
         run: make research-selectors trainer-symbolic-smoke branch-controls-verify trainer-relocation-verify trainer-control-flow-verify CIRCUIT_JOBS=2
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py
   sanitizers:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -48,14 +61,24 @@ jobs:
     env:
       CC: clang
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - id: sources
+        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: |
+      - id: sanitizers
+        run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog yosys
+          yosys -V
           make -j"$(nproc)" -Otarget test-sanitize TRAINER_SIM=iverilog CIRCUIT_JOBS=2
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

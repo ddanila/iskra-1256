@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: &inputs
+      - '.github/summary.py'
       - '**.md'
       - '.github/workflows/docs.yml'
       - 'tools/docs_check.py'
@@ -20,17 +21,28 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
-      - run: make docs-check research-check
+      - id: sources
+        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - id: documentation
+        run: make docs-check research-check
       # The assembly guide, checklist and ISA front pages are test inputs.
-      - run: make functional trainer asm-test
-      - run: |
+      - id: examples
+        run: make functional trainer asm-test
+      - id: manual_tests
+        run: |
           for test in docs_check research_status behavior isa_manual; do
             python3 -m unittest discover -s tests -p "test_$test.py"
           done
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

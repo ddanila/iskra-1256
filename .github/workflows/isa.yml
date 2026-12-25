@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: &inputs
+      - '.github/summary.py'
       - '.github/workflows/isa.yml'
       - 'Makefile'
       - 'mk/isa.mk'
@@ -45,10 +46,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: |
+      - id: dependencies
+        run: |
           git submodule update --init --depth 1 third_party/dac-emulation
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends iverilog fonts-lato fonts-dejavu-core poppler-utils zstd
@@ -57,7 +60,8 @@ jobs:
         with:
           path: build/lean.tar.zst
           key: linux-lean-${{ hashFiles('isa/lean/lean-toolchain') }}
-      - name: Verify the prebuilt toolchain
+      - id: lean_toolchain
+        name: Verify the prebuilt toolchain
         run: |
           mkdir -p build
           if [[ ! -f build/lean.tar.zst ]]; then
@@ -66,17 +70,13 @@ jobs:
           echo "890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235  build/lean.tar.zst" | sha256sum -c -
           tar --zstd -xf build/lean.tar.zst -C build
           echo "$PWD/build/lean-4.33.1-linux/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
-        with:
-          path: isa/lean/.lake/build
-          key: isa-${{ hashFiles('isa/lean/lean-toolchain') }}-${{ hashFiles('isa/lean/**/*.lean', 'isa/lean/lakefile.toml') }}
-          restore-keys: |
-            isa-${{ hashFiles('isa/lean/lean-toolchain') }}-
-      - run: |
+      - id: isa_and_audit
+        run: |
           lean --version
           python3 -m unittest discover -s tests -p test_isa_manual.py
           make isa isa-audit-report
-      - name: Full audit with pinned sources and prebuilt Rattle
+      - id: exhaustive
+        name: Full audit with pinned sources and prebuilt Rattle
         if: inputs.exhaustive
         run: |
           git submodule update --init --depth 1 third_party/schematics
@@ -95,3 +95,9 @@ jobs:
             build/isa/audit/coverage.md
             build/isa/audit/*/case-flow.json
             build/isa/failure.bin
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

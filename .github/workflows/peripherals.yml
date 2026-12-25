@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: &inputs
+      - '.github/summary.py'
       - '.github/workflows/peripherals.yml'
       - 'Makefile'
       - 'mk/media.mk'
@@ -22,6 +23,12 @@ on:
       - 'tools/physical*.py'
       - 'tools/scanout.py'
       - 'tools/night.py'
+      - 'tools/console.py'
+      - 'tools/functional.py'
+      - 'tools/p7.py'
+      - 'tools/native_build.py'
+      - 'tools/assembler.py'
+      - 'cosim/realtime.c'
       - 'tools/realtime.py'
       - 'tools/compatibility.py'
       - 'software/night.txt'
@@ -45,18 +52,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           lfs: ${{ inputs.archive || false }}
-      - run: |
+      - id: dependencies
+        run: |
           git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends iverilog yosys
-      - name: Check both tape fills and display sweeps
+      - id: tape_and_display
+        name: Check both tape fills and display sweeps
         if: github.event_name != 'workflow_dispatch'
         run: make -j2 p12-fidelity-test bosgi-timing-test factory-scan-test
-      - name: Extended display and cassette replay
+      - id: extended_replay
+        name: Extended display and cassette replay
         if: github.event_name == 'workflow_dispatch'
         run: |
           if [[ "${{ inputs.archive }}" == true ]]; then
@@ -77,3 +88,9 @@ jobs:
             build/scanout/*.pbm
             build/physical/*.json
             build/physical/report.md
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

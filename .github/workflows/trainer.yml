@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: &inputs
+      - '.github/summary.py'
       - '.github/workflows/trainer.yml'
       - 'Makefile'
       - 'mk/assembly.mk'
@@ -56,31 +57,44 @@ jobs:
     env:
       CC: clang
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
-      - run: |
+      - id: sources
+        run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+      - id: profile
+        run: |
           make isa-profile WASI_CC=/nonexistent
           test ! -d build/browser
           python3 -m unittest discover -s tests -p test_research_build.py
-      - run: make trainer-test trainer-manual-test firmware-assemble firmware-dictionary trainer-rom-smoke trainer-symbolic-smoke
-      - run: python3 -m unittest discover -s tests -p test_firmware_naming.py
-      - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
-      - run: python3 -m unittest discover -s tests -p test_w2.py
-      - name: Trainer and cassette witnesses
+      - id: trainer_programs
+        run: make trainer-test trainer-manual-test firmware-assemble firmware-dictionary trainer-rom-smoke trainer-symbolic-smoke
+      - id: naming
+        run: python3 -m unittest discover -s tests -p test_firmware_naming.py
+      - id: trainer_tests
+        run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
+      - id: flags
+        run: python3 -m unittest discover -s tests -p test_w2.py
+      - id: smoke
+        name: Trainer and cassette witnesses
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         run: make trainer-diff-smoke firmware-cassette-smoke CIRCUIT_JOBS=2
-      - name: Full trainer and cassette replay
+      # Weekly diff below includes the fixed deck and the new corpus.
+      - id: fixed_deck
+        if: github.event.schedule == '17 3 * * 0,2-6'
+        run: make trainer-diff CIRCUIT_JOBS=2
+      - id: cassette_replay
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: |
-          make trainer-diff firmware-cassette-verify CIRCUIT_JOBS=2
-      - if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
+        run: make firmware-cassette-verify CIRCUIT_JOBS=2
+      - id: weekly_search
+        if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
         run: |
           make trainer-manual-diff CIRCUIT_JOBS=2
           make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
           make trainer-diff CIRCUIT_JOBS=2 TRAINER_CORPUS=build/trainer-coverage/search.json
-      - if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
+      - id: weekly_timing
+        if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog
@@ -97,3 +111,9 @@ jobs:
             build/trainer-coverage/manual*.md
             build/firmware-words/dictionary.*
             build/circuit/library/trainer-*.txt
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py

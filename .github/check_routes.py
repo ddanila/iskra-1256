@@ -37,8 +37,10 @@ def selected(path):
 workflows = dict(routes())
 all_code = set(workflows) - {"docs"}
 for path, expected in {
+    ".github/actions/z3/action.yml": {"regression", "rtl-formal", "equivalence"},
     "docs/p12.md": {"docs"},
-    "tools/console.py": {"regression", "trainer"},
+    ".github/summary.py": set(workflows),
+    "tools/console.py": {"regression", "trainer", "peripherals"},
     "software/night.txt": {"regression", "peripherals"},
     "tools/trainer_block.py": {"regression", "trainer"},
     "tools/equivalence.py": {"regression", "equivalence", "quorum"},

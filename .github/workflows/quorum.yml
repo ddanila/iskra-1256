@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: &inputs
+      - '.github/summary.py'
       - '.github/workflows/quorum.yml'
       - 'Makefile'
       - 'mk/formal.mk'
@@ -38,10 +39,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - run: echo "CI_STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: |
+      - id: dependencies
+        run: |
           git submodule update --init --depth 1 third_party/dac-emulation
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends iverilog
@@ -49,7 +52,8 @@ jobs:
         with:
           path: build/quorum/iskra-x86_64-linux
           key: iskra-model-${{ hashFiles('formal/quorum/model.json') }}
-      - run: |
+      - id: three_way_comparison
+        run: |
           python3 -m unittest discover -s tests -p test_quorum.py
           make quorum-ci
       - uses: actions/upload-artifact@v4
@@ -61,3 +65,9 @@ jobs:
             build/quorum/report.*
             build/quorum/case-*.json
             build/quorum/*.bin
+      - name: Summarize checks
+        if: always() && env.CI_STARTED != ''
+        env:
+          CI_STEPS: ${{ toJSON(steps) }}
+          CI_RESULT: ${{ job.status }}
+        run: python3 .github/summary.py
