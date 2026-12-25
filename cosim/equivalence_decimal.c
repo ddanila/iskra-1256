@@ -58,7 +58,7 @@ int main(void) {
     }
     __CPROVER_assume(valid || op >= 61);
     iskra_functional_result status = iskra_functional_step(&m);
-    __CPROVER_assert(m.bank == (pc & 8192) && m.page == page && m.address == latch &&
+    __CPROVER_assert(m.bank == (pc & 8192) && m.page == page &&
                      m.sp == sp && m.stack[index % 16] == stack && m.written == written &&
                      m.ram_size == kib * 1024u && m.input == in && m.output == out &&
                      m.device == device && m.fault == fault && m.printer == printer &&
@@ -66,7 +66,9 @@ int main(void) {
     __CPROVER_assert(event(log.access[0], ISKRA_FETCH_OP, pc, op), "fetch");
     if (valid) {
         __CPROVER_assert(status == ISKRA_F_STEP && m.instructions == 1 && !m.acc &&
-                         m.pc == ((pc & 0x3f00) | ((pc + 1) & 255)), "retire");
+                         m.pc == ((pc & 0x3f00) | ((pc + 1) & 255)) &&
+                         /* П2 D21/D22 stop on source byte seven and the last result. */
+                         m.address == ((control & 8) | 7) * 16 + count - 1, "retire");
         __CPROVER_assert(m.w1 == (lo ^ SUB) &&
                          m.w2 == ref_dw(control, lo, carry, SUB), "flags");
         __CPROVER_assert(m.ram[index] == expected, "storage");
@@ -80,7 +82,7 @@ int main(void) {
     } else {
         __CPROVER_assert(status == ISKRA_F_ALIAS_DIGIT && !m.instructions &&
                          m.pc == pc && m.acc == control && m.w1 == w1 && m.w2 == w2 &&
-                         m.ram[index] == prior && log.count == 1, "reject");
+                         m.ram[index] == prior && m.address == latch && log.count == 1, "reject");
     }
 #ifdef REACH
     __CPROVER_assert(!(valid && op < 61), "canonical");
