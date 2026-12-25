@@ -393,6 +393,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", default=4, type=int)
+    parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     saved = json.loads(Path("firmware/audit-runs.json").read_text())["trainer"]
     selected = {item["id"]: item for item in saved if "p12" in item}
@@ -407,14 +408,19 @@ def main():
     out = Path("build/firmware-cassette")
     out.mkdir(parents=True, exist_ok=True)
     circuit.FOLDER.mkdir(parents=True, exist_ok=True)
-    for name in blocks():
-        (out / (name + ".block")).write_bytes(record(name))
+    if args.smoke:
+        names = ("p12-record-algol", "p12-load-algol", "p12-protected", "p12-checksum")
+        selected = {name: selected[name] for name in names}
+        record("p12-record-algol")
+    else:
+        for name in blocks():
+            (out / (name + ".block")).write_bytes(record(name))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = dict(pool.map(check, selected.values()))
     results["p12-record-algol"]["delayByCount"] = {
         n: ending.delay_time(n) for n in (1, 2, 5)
     }
-    report = out / "p12.json"
+    report = out / ("p12-smoke.json" if args.smoke else "p12.json")
     report.write_text(json.dumps(results, indent=2) + "\n")
     print(
         f"Verified {len(results)} cold runs and their circuit transcripts in {report}"

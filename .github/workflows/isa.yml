@@ -5,7 +5,10 @@ on:
     paths: &inputs
       - '.github/workflows/isa.yml'
       - 'Makefile'
-      - 'mk/**'
+      - 'mk/isa.mk'
+      - 'mk/formal.mk'
+      - 'mk/rtl.mk'
+      - 'mk/native.mk'
       - 'isa/**'
       - 'tools/isa_*.py'
       - 'tools/assembler.py'
@@ -16,6 +19,9 @@ on:
       - 'cosim/logic_flags.*'
       - 'cosim/flag_timing.sv'
       - 'rtl/**'
+      - '!rtl/p12.sv'
+      - '!rtl/scanout.sv'
+      - '!rtl/bosgi.sv'
       - 'tools/quorum_flow.py'
       - 'third_party/schematics'
       - 'tests/test_isa_manual.py'
@@ -32,8 +38,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iskra-isa-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   manual:
     runs-on: ubuntu-24.04

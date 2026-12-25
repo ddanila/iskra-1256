@@ -274,7 +274,7 @@ def differential(run):
     raise ValueError(f"{run['id']} divergence {first}")
 
 
-def compare(runs, pool):
+def compare(runs, pool, output="comparison.json"):
     circuit.FOLDER.mkdir(exist_ok=True, parents=True)
     divergent = [x for x in pool.map(differential, runs) if x]
     report = {
@@ -282,7 +282,7 @@ def compare(runs, pool):
         "matched": len(runs) - len(divergent),
         "differences": divergent,
     }
-    save("comparison.json", report)
+    save(output, report)
     print(report["matched"], "matched,", len(divergent), "differences")
     return report
 
@@ -431,7 +431,7 @@ def save_coverage(runs, groups, owners):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=("test", "coverage", "search", "diff", "report")
+        "action", choices=("test", "coverage", "search", "diff", "diff-smoke", "report")
     )
     parser.add_argument("--jobs", type=int, default=5)
     parser.add_argument("--seed", type=int, default=1256)
@@ -445,6 +445,14 @@ def main():
     deck = fixed()
     if not 1 <= args.jobs <= 32 or not 1 <= args.count <= 100000:
         parser.error("Use 1–32 workers and 1–100000 generated cases")
+    smoke = args.action == "diff-smoke"
+    if smoke:
+        if args.corpus:
+            parser.error("Use diff for corpus replay")
+        names = {"probe-cold", "probe-a-add", "probe-f-add", "a-bounds"}
+        deck = [(case, keys) for case, keys in deck if case.name in names]
+        if {case.name for case, _ in deck} != names:
+            raise ValueError("Missing trainer smoke witness")
     if args.corpus:
         deck.extend(
             (Case(**c), None) for c in json.loads(args.corpus.read_text())["corpus"]
@@ -468,8 +476,8 @@ def main():
             search(pool, args.seed, args.count)
             return
         runs, groups, owners = collect(pool, deck)
-        if args.action == "diff":
-            compare(runs, pool)
+        if args.action == "diff" or smoke:
+            compare(runs, pool, "smoke.json" if smoke else "comparison.json")
             return
         report = save_coverage(runs, groups, owners)
         if args.action == "coverage":

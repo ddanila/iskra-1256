@@ -23,13 +23,13 @@ firmware-report: firmware-docs firmware-assemble
 # Keep the trainer research workload separate from the historical ISA baseline.
 TRAINER_SEED ?= 1256
 TRAINER_COUNT ?= 512
-.PHONY: trainer-test trainer-coverage trainer-search trainer-diff trainer-report
+.PHONY: trainer-test trainer-coverage trainer-search trainer-diff trainer-diff-smoke trainer-report
 test: trainer-test trainer-manual-test
-trainer-test trainer-search trainer-diff: terminal
-trainer-search trainer-diff: assembler
+trainer-test trainer-search trainer-diff trainer-diff-smoke: terminal
+trainer-search trainer-diff trainer-diff-smoke: assembler
 trainer-coverage trainer-report: firmware-analyze
-trainer-diff trainer-report: circuit-library-tools
-trainer-test trainer-search trainer-coverage trainer-diff trainer-report:
+trainer-diff trainer-diff-smoke trainer-report: circuit-library-tools
+trainer-test trainer-search trainer-coverage trainer-diff trainer-diff-smoke trainer-report:
 	$(PYTHON) -m tools.trainer_coverage $(patsubst trainer-%,%,$@) --jobs $(CIRCUIT_JOBS) --seed $(TRAINER_SEED) --count $(TRAINER_COUNT) $(if $(TRAINER_CORPUS),--corpus "$(TRAINER_CORPUS)")
 
 .PHONY: trainer-manual-test trainer-manual-report trainer-manual-diff

@@ -127,7 +127,7 @@ def image(w, h, x, y, raw):
     return base64.b64encode(packed).decode()
 
 
-def display():
+def factory():
     from . import compatibility as c
 
     case = next(x for x in c.cases() if x.name == "factory-06")
@@ -151,6 +151,12 @@ def display():
         (OUT / f"{name}.pbm").write_bytes(
             f"P4\n{8 * w} {16 * h}\n".encode() + base64.b64decode(encoded)
         )
+    print("Factory display matched in both widths")
+    return images
+
+
+def display():
+    images = factory()
     events = (OUT / "night.txt").read_bytes()
     runs = []
     for album in range(2):
@@ -200,4 +206,4 @@ def export():
 
 
 if __name__ == "__main__":
-    {"display": display, "tape": tape, "export": export}[sys.argv[1]]()
+    {"factory": factory, "display": display, "tape": tape, "export": export}[sys.argv[1]]()

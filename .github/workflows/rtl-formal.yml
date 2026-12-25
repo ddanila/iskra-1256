@@ -5,8 +5,14 @@ on:
     paths: &inputs
       - '.github/workflows/rtl-formal.yml'
       - 'Makefile'
-      - 'mk/**'
+      - 'mk/rtl.mk'
+      - 'mk/formal.mk'
+      - 'mk/native.mk'
+      - 'third_party/dac-emulation'
       - 'rtl/**'
+      - '!rtl/p12.sv'
+      - '!rtl/scanout.sv'
+      - '!rtl/bosgi.sv'
       - 'formal/rtl/**'
       - 'tools/rtl_formal.py'
       - 'tools/ram_proof.py'
@@ -14,6 +20,7 @@ on:
       - 'cosim/flag_timing.sv'
       - 'cosim/decimal*.sv'
       - 'cosim/expansion_check.sv'
+      - '!formal/rtl/peripheral.sv'
       - '!**.md'
   pull_request:
     paths: *inputs
@@ -22,8 +29,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iskra-rtl-formal-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   rtl-formal:
     runs-on: ubuntu-24.04

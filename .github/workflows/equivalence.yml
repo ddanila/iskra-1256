@@ -5,7 +5,9 @@ on:
     paths: &inputs
       - '.github/workflows/equivalence.yml'
       - 'Makefile'
-      - 'mk/**'
+      - 'mk/formal.mk'
+      - 'mk/rtl.mk'
+      - 'mk/native.mk'
       - 'formal/equivalence/**'
       - 'formal/rtl/flow.sv'
       - 'formal/rtl/lookup.sv'
@@ -37,13 +39,15 @@ on:
       - '!**.md'
   pull_request:
     paths: *inputs
+  schedule:
+    - cron: '10 2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: iskra-equivalence-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   equivalence:
     runs-on: ubuntu-24.04
@@ -95,7 +99,7 @@ jobs:
         working-directory: iskra
         run: |
           python3 -m unittest discover -s tests -p test_equivalence.py
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == schedule ]]; then
             python3 -m tools.equivalence report --standalone --jobs 3
           else
             make equivalence-ci

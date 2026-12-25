@@ -1,0 +1,79 @@
+name: Iskra peripheral checks
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - '.github/workflows/peripherals.yml'
+      - 'Makefile'
+      - 'mk/media.mk'
+      - 'mk/machine.mk'
+      - 'mk/native.mk'
+      - 'third_party/dac-emulation'
+      - 'third_party/hardware'
+      - 'rtl/p12.sv'
+      - 'rtl/bosgi.sv'
+      - 'rtl/scanout.sv'
+      - 'formal/rtl/peripheral.sv'
+      - 'cosim/p12*'
+      - 'cosim/physical.h'
+      - 'cosim/bosgi*'
+      - 'cosim/scanout*'
+      - 'cosim/terminal.c'
+      - 'tools/physical*.py'
+      - 'tools/scanout.py'
+      - 'tools/night.py'
+      - 'tools/realtime.py'
+      - 'tools/compatibility.py'
+      - 'software/night.txt'
+      - 'software/factory-06.txt'
+      - 'firmware/p7.asm'
+  pull_request:
+    paths: *inputs
+  workflow_dispatch:
+    inputs:
+      archive:
+        type: boolean
+        description: Fetch 909 MB of WAVs and replay the recorded tapes
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+jobs:
+  peripherals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: ${{ inputs.archive || false }}
+      - run: |
+          git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iverilog yosys
+      - name: Check both tape fills and display sweeps
+        if: github.event_name != 'workflow_dispatch'
+        run: make -j2 p12-fidelity-test bosgi-timing-test factory-scan-test
+      - name: Extended display and cassette replay
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [[ "${{ inputs.archive }}" == true ]]; then
+            (cd captures/cassettes && sha256sum -c SHA256SUMS)
+            sudo apt-get install -y --no-install-recommends python3-numpy python3-scipy
+            make peripheral-fidelity-report CASSETTE_PYTHON=/usr/bin/python3 CIRCUIT_JOBS=2
+          else
+            make bosgi-timing-report p12-fidelity-test cassette-physical-test CIRCUIT_JOBS=2
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: peripheral-evidence
+          retention-days: 7
+          path: |
+            build/scanout/*.json
+            build/scanout/*.log
+            build/scanout/*.pbm
+            build/physical/*.json
+            build/physical/report.md

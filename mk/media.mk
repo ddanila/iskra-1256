@@ -165,3 +165,7 @@ peripheral-fidelity-export: peripheral-fidelity-report
 bosgi-photo-check: bosgi
 	OPENBLAS_NUM_THREADS=1 $(CASSETTE_PYTHON) -m tools.bosgi_pitch "$(NZEEMIN)"
 	OPENBLAS_NUM_THREADS=1 $(CASSETTE_PYTHON) -m tools.bosgi_pitch "$(FROLOV)"
+
+.PHONY: factory-scan-test
+factory-scan-test: functional build/bosgi/reference build/scanout/beam
+	$(PYTHON) -m tools.scanout factory

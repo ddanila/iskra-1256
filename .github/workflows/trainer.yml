@@ -2,23 +2,63 @@ name: Trainer verification
 on:
   push:
     branches: [main]
-    # The documentation workflow covers prose.
-    paths-ignore: &prose ['**.md']
+    paths: &inputs
+      - '.github/workflows/trainer.yml'
+      - 'Makefile'
+      - 'mk/assembly.mk'
+      - 'mk/trainer.mk'
+      - 'mk/firmware.mk'
+      - 'mk/machine.mk'
+      - 'mk/native.mk'
+      - 'mk/formal.mk'
+      - 'third_party/dac-emulation'
+      - 'third_party/hardware'
+      - 'firmware/**'
+      - 'examples/trainer/**'
+      - 'tools/rom.py'
+      - 'tools/workloads.py'
+      - 'tools/p7.py'
+      - 'tools/native_build.py'
+      - 'tools/trainer*.py'
+      - 'tools/firmware*.py'
+      - 'tools/circuit*.py'
+      - 'tools/reading*.py'
+      - 'tools/dictionary.py'
+      - 'tools/console.py'
+      - 'tools/functional.py'
+      - 'tools/assembler.py'
+      - 'tools/isa_profile.py'
+      - 'tools/recovery*.py'
+      - 'cosim/*.h'
+      - 'cosim/terminal.c'
+      - 'cosim/library.c'
+      - 'cosim/trainer*'
+      - 'cosim/dictionary.c'
+      - 'tests/test_trainer*.py'
+      - 'tests/test_firmware*.py'
+      - 'tests/test_w2.py'
+      - '!**.md'
   pull_request:
-    paths-ignore: *prose
+    paths: *inputs
   workflow_dispatch:
   schedule:
+    - cron: '17 3 * * 0,2-6'
     - cron: '17 3 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
   trainer:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CC: clang
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: git submodule update --init --depth 1 third_party/hardware third_party/dac-emulation
       - run: |
           make isa-profile WASI_CC=/nonexistent
@@ -28,14 +68,19 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_firmware_naming.py
       - run: python3 -m unittest discover -s tests -p 'test_trainer*.py'
       - run: python3 -m unittest discover -s tests -p test_w2.py
-      - run: make trainer-diff CIRCUIT_JOBS=2
-      - run: make firmware-cassette-verify
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Trainer and cassette witnesses
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: make trainer-diff-smoke firmware-cassette-smoke CIRCUIT_JOBS=2
+      - name: Full trainer and cassette replay
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          make trainer-diff firmware-cassette-verify CIRCUIT_JOBS=2
+      - if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
         run: |
           make trainer-manual-diff CIRCUIT_JOBS=2
           make trainer-search CIRCUIT_JOBS=2 TRAINER_SEED=${{ github.run_number }} TRAINER_COUNT=2000
           make trainer-diff CIRCUIT_JOBS=2 TRAINER_CORPUS=build/trainer-coverage/search.json
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - if: github.event.schedule == '17 3 * * 1' || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y iverilog
@@ -44,7 +89,9 @@ jobs:
         if: always()
         with:
           name: trainer-evidence
+          retention-days: 7
           path: |
+            build/firmware-cassette/*.json
             build/w2/*.json
             build/trainer-coverage/*.json
             build/trainer-coverage/manual*.md

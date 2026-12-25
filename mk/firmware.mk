@@ -18,6 +18,11 @@ build/functional/dictionary: cosim/dictionary.c cosim/contact_schedule.h cosim/t
 	mkdir -p build/functional
 	$(native_build) $(CC) -std=c11 -O3 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 
+.PHONY: firmware-cassette-smoke
+firmware-cassette-smoke: functional circuit-library-tools
+	$(PYTHON) -c 'from tools.trainer import prepare; prepare()'
+	$(PYTHON) -m tools.trainer_block --smoke --jobs $(CIRCUIT_JOBS)
+
 .PHONY: firmware-cassette-search firmware-cassette-verify
 firmware-cassette-verify: circuit-library-tools
 firmware-cassette-search firmware-cassette-verify: functional
