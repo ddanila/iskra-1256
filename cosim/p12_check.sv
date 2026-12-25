@@ -1,4 +1,4 @@
-module p12_check;
+module p12_check #(parameter bit FILL=0);
   timeunit 1ps;
   timeprecision 1ps;
   reg step=0;
@@ -12,7 +12,7 @@ module p12_check;
   wire marker,d6_1,d6_2;
   wire [5:0] controls;
   reg [5:0] pins;
-  p12 dut(.*);
+  p12 #(.FILL(FILL)) dut(.*);
   integer file,n,index=0;
   string path, dump;
   reg [63:0] ns, previous=0;

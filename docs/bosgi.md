@@ -75,6 +75,8 @@ The text area is 230 by 150, as [explained below](#proportions-of-the-text-area)
 The museum reference is a nonworking machine, so its photos cannot
 calibrate lit phosphor. No simulated CRT oscillator drives CPU execution.
 
+See the [sweep candidates](scanout.md#two-sweep-candidates) for the two board revisions.
+
 ## Proportions of the text area
 
 Two pages of ТУ 25-01.1125-79, section 1.3.4,

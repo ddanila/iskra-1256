@@ -9,7 +9,7 @@ module p12_ir1(input wire step, clear, load, shift, serial,
     else if(shift) q <= {serial,q[3:1]};
 endmodule
 
-module p12(input wire step, input wire [4:0] action, input wire [7:0] im_out,
+module p12 #(parameter bit FILL=0)(input wire step, input wire [4:0] action, input wire [7:0] im_out,
            output reg [9:0] reply, output reg [1:0] write_n,
            output wire [7:0] rg1, rg2, output wire [3:0] count,
            output reg [2:0] divider, output reg [3:0] request,
@@ -73,19 +73,15 @@ module p12(input wire step, input wire [4:0] action, input wire [7:0] im_out,
   p12_ir1 d41(step,clear,load1,shift1,serial_bus[4],load_bus[3:0],serial_bus[3:0]);
   // D42/43 shift after serial output. Load and first strobe coincide
   // in this event representation, so the first bit bypasses the stages.
-  wire [7:0] parallel2 = load2 ? {1'b0,rg1[7:1]} : rg1;
-  p12_ir1 d42(step,clear,copy|load2,shift2,1'b0,parallel2[7:4],rg2[7:4]);
+  wire [7:0] parallel2 = load2 ? {FILL,rg1[7:1]} : rg1;
+  p12_ir1 d42(step,clear,copy|load2,shift2,FILL,parallel2[7:4],rg2[7:4]);
   p12_ir1 d43(step,clear,copy|load2,shift2,rg2[4],parallel2[3:0],rg2[3:0]);
   // Net 31 carries the complemented serial bit. D9.3 also drives
   // D9.4 pin 13. Low borrow (47) enables both final NANDs at +42.
   wire net31_n = !(load2 ? rg1[0] : rg2[0]);
   wire net47_n = !separator;
-  wire enable_one, enable_zero, net115, net117;
-  nand d9_3(enable_one, net31_n, net47_n);
-  nand d9_4(enable_zero, enable_one, net47_n);
-  wire strobe = load2 || data_edge;
-  nand pin8(net115, strobe, enable_one);
-  nand pin12(net117, strobe, enable_zero);
+  wire net115,net117;
+  p12_steer gates(net31_n,net47_n,load2 || data_edge,net115,net117);
 
   // D23..26 КП2 pairs. Net 31 and D6.2 change roles in reverse.
   wire [7:0] forward = {rg2[1],rg2[2],rg2[3],rg2[4],rg2[5],rg2[6],rg2[7],d6_2};
@@ -163,4 +159,12 @@ module p12(input wire step, input wire [4:0] action, input wire [7:0] im_out,
       end
     end
   end
+endmodule
+
+module p12_steer(input net31_n,net47_n,strobe,output net115,net117);
+  wire enable_one, enable_zero;
+  nand d9_3(enable_one, net31_n, net47_n);
+  nand d9_4(enable_zero, enable_one, net47_n);
+  nand pin8(net115, strobe, enable_one);
+  nand pin12(net117, strobe, enable_zero);
 endmodule

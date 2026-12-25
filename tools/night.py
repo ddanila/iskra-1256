@@ -30,6 +30,10 @@ def main():
     if "--verify" in sys.argv:
         realtime.circuit(lines, contacts=keys, prefix=realtime.root / "night")
         print("Circuit replay matched.")
+    if "--scanout" in sys.argv:
+        Path("build/scanout/night.txt").write_text(
+            "".join(f"{e[0]} {e[2]}\n" for i in frames for e in events[i : i + 747])
+        )
     if sys.stdout.isatty():
         # Keep the terminal cursor home command separate from the device stream.
         origin = time.monotonic()

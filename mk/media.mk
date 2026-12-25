@@ -126,3 +126,42 @@ analog-fidelity-report: analog-sar-test analog-loader-report
 fidelity-export: analog-fidelity-report cpu-revision-report
 	$(PYTHON) -m tools.fidelity export
 test test-fast: analog-sar-test cpu-revision-audit
+
+.PHONY: p12-fidelity-test bosgi-timing-test scanout-proof
+scanout-proof:
+	mkdir -p build/scanout
+	yosys -ql build/scanout/raster.log -p 'read_verilog -sv -DSCAN_PROOF rtl/scanout.sv formal/rtl/peripheral.sv; prep -top scan_sat -flatten; sat -verify -prove bad 0 -show-inputs'
+	yosys -ql build/scanout/tape.log -p 'read_verilog -sv rtl/p12.sv formal/rtl/peripheral.sv; prep -top tape_sat -flatten; sat -verify -set fault 0 -prove bad 0; $(foreach n,1 2 3,sat -falsify -set fault $(n) -prove bad 0 -show-inputs -dump_json build/scanout/fault-$(n).json;)'
+
+p12-fidelity-test: p12-check scanout-proof
+	@set -e; for fill in 0 1; do \
+	  base=build/scanout/fill-$$fill; rm -f $$base.vec; \
+	  ISKRA_P12_VECTORS=$$base.vec $(P12)/check $$fill >$$base.txt; \
+	  iverilog -g2012 -Wall -s p12_check -Pp12_check.FILL=$$fill -o $$base.vvp rtl/p12.sv cosim/p12_check.sv; \
+	  vvp $$base.vvp +file=$$base.vec; done
+
+build/scanout/beam: cosim/scanout.c $(addprefix $(CORE)/,raster.h screen.c screen.h bosgi.h)
+	mkdir -p build/scanout
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/screen.c
+
+bosgi-timing-test: bosgi scanout-proof build/scanout/beam
+	build/scanout/beam $(if $(SCAN_FULL),full) > build/scanout/dots.bin
+	iverilog -g2012 -Wall -s scan_check -o build/scanout/check.vvp rtl/bosgi.sv rtl/scanout.sv cosim/scanout.sv
+	vvp build/scanout/check.vvp $(if $(SCAN_FULL),+full)
+
+test: p12-fidelity-test bosgi-timing-test
+.PHONY: p12-fidelity-report bosgi-timing-report peripheral-fidelity-report peripheral-fidelity-export
+p12-fidelity-report: p12-fidelity-test cassette-physical-report
+	$(CASSETTE_PYTHON) -m tools.scanout tape
+bosgi-timing-report: SCAN_FULL=1
+bosgi-timing-report: bosgi-timing-test live-runner circuit-library-tools
+	$(PYTHON) -m tools.night --verify --scanout
+	$(PYTHON) -m tools.scanout display
+peripheral-fidelity-report: p12-fidelity-report bosgi-timing-report
+peripheral-fidelity-export: peripheral-fidelity-report
+	$(PYTHON) -m tools.scanout export
+
+.PHONY: bosgi-photo-check
+bosgi-photo-check: bosgi
+	OPENBLAS_NUM_THREADS=1 $(CASSETTE_PYTHON) -m tools.bosgi_pitch "$(NZEEMIN)"
+	OPENBLAS_NUM_THREADS=1 $(CASSETTE_PYTHON) -m tools.bosgi_pitch "$(FROLOV)"

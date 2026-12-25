@@ -123,9 +123,60 @@ static void transport(void) {
   call(1,0);
 }
 
-int main(void) {
+// Exercise the board directly. No transport delays or decoded tape input.
+static void slots(unsigned fill) {
+  iskra_p12_board *b=&unit.board;
+  b->serial_fill=fill;
+  iskra_p12_event(b,P12_RESET,0,&input);
+  iskra_p12_event(b,P12_SENSE,P12_READY,&input);
+  iskra_p12_event(b,11,4,&input);
+  iskra_p12_event(b,8,0,&input);
+  assert(!b->write_n);
+  for(unsigned i=1;i<=50+256*50;i++) {
+    b->now+=100000;
+    iskra_p12_event(b,P12_CLOCK,0,&input);
+    if(i<=50 || i%5) { assert(b->write_n==3); continue; }
+    unsigned index=i/5-11, n=index/10, slot=index%10;
+    unsigned bit=slot==8 ? fill : (n>>slot)&1;
+    unsigned mask=slot==9 ? 3 : 1u<<(1-bit);
+    assert((3u^b->write_n)==mask && b->count==slot+1);
+    printf("%u %u %u %u %u\n",fill,n,slot,mask,b->rg2);
+    if(!slot && n<255) {
+      assert(!b->request && b->status==2);
+      iskra_p12_event(b,9,n+1,&input);
+      iskra_p12_event(b,9,~n&255,&input);
+      assert(b->rg1==n+1 && b->status==1);
+    }
+  }
+  for(unsigned i=0;i<5;i++) iskra_p12_event(b,P12_CLOCK,0,&input);
+  assert(!b->active && b->write_n==3);
+  // Overlap in either order is one separator. A released single
+  // track ends the request before the second track can arrive.
+  for(unsigned a=1;a<=2;a++) for(unsigned overlap=0;overlap<2;overlap++) {
+    iskra_p12_event(b,11,12,&input);
+    iskra_p12_event(b,12,0,&input);
+    iskra_p12_event(b,P12_READ,a,&input);
+    iskra_p12_event(b,P12_READ,overlap ? 0 : 3,&input);
+    iskra_p12_event(b,P12_READ,3-a,&input);
+    if(overlap) assert(b->request==12);
+    iskra_p12_event(b,P12_READ,3,&input);
+    assert(b->status==(overlap ? 2 : 3));
+  }
+  iskra_p12_event(b,11,4,&input);
+  iskra_p12_event(b,9,17,&input);
+  iskra_p12_event(b,P12_SENSE,0,&input);
+  assert(!b->active && !b->request && b->write_n==3);
+}
+
+int main(int argc,char **argv) {
   iskra_tape tape={0};
   physical_open(&tape,NULL);
+  if(argc==2) {
+    slots(atoi(argv[1]));
+    free(unit.points);
+    if(vectors && fclose(vectors)) return 1;
+    return ferror(stdout)!=0;
+  }
   reading();
   // Fresh blank reel for timed recording.
   unit.origin=0;

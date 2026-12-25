@@ -39,6 +39,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [control](docs/control.md), [flags](docs/flags.md), [undocumented opcodes](docs/undocumented.md)
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),
   [005-33 cassette](docs/cassette.md) and its [П12 controller](docs/p12.md)
+- [Tape slots and experimental screen timing](docs/scanout.md)
 - [Reef Crossing and video conversion](docs/video.md) · [Night Journey on cassette](docs/journey.md)
 - [Eclipse animation engine and benchmarks](docs/eclipse.md) · [Night Tide and native video](docs/native-video.md) · [Orbit](docs/orbit.md) · [Video feasibility](docs/video-feasibility.md) · [Local playback](docs/video-feasibility.md#local-playback-in-dac) · [Video credits](NOTICE.md)
 
