@@ -28,7 +28,18 @@ exact picture in 1.1% of cells, and in 50 of 1,024 on the worst screen.
 At 9 fps even a margin of 0.3 leaves only 70 bytes and doubles those errors.
 
 The guest draws all 1,752 screens correctly on the machine model, within
-25 µs of schedule. Playback on the circuit model or a real machine is untested.
+25 µs of schedule. The full film has not run on the circuit model or a real machine.
+
+The [player](../software/film/player.asm) is written to be read from top to
+bottom. Its introduction maps the ROM pages and the film format, and each
+page explains the row codes that it handles. The [builder](../tools/icv4_rom.py)
+fills in the settings for one cassette, such as its size and checksum. The
+museum offers that filled-in listing beside the film. It assembles to the
+published ROM:
+
+```sh
+python3 tools/assembler.py assemble player.asm -o build/asm/film
+```
 
 ## Estimates from the BBC frames
 
@@ -47,12 +58,12 @@ binary screens.
 
 Run `make video-ram9` for native checks or `make video-ram9-browser`
 to compare the same runs with Wasm. Each uses a custom decoder ROM
-with 1,197 populated bytes. All movie data loads from tape into RAM.
+with 853 populated bytes. All movie data loads from tape into RAM.
 
 | Original test | Screens | Tape | Maximum timing error |
 |---|---:|---:|---:|
-| Orbit | 1,971 | 27 KiB | 21.8 µs |
-| Seeded row changes | 1,814 | 60 KiB | 24.8 µs |
+| Orbit | 1,971 | 27 KiB | 25.4 µs |
+| Seeded row changes | 1,814 | 60 KiB | 23.6 µs |
 
 The second test matches the projected screen count and exercises the
 last RAM zone. It changes three or four dense rows per frame and refreshes
@@ -123,12 +134,12 @@ That leaves just one spare zone. Prefer 9 fps when exact cell values matter.
 [diagnostics](../tools/icv4_bench.py) check every completed screen and
 loop back to the first. [Orbit](orbit.md) ran for 219 seconds at 8 and
 10 fps. The 10 fps run used 28 KiB on tape, or 24 KiB with the first
-4 KiB in ROM. The banked image occupies 5,700 populated ROM bytes
+4 KiB in ROM. The banked image occupies 5,356 populated ROM bytes
 including data. Its low-bank directory selects one of 32 high-bank pages,
 each with a TABLE routine and 128 payload bytes.
 
 At 10 fps a seeded dense sequence filled all 240 RAM zones plus the ROM prefix.
-Its slowest unpaced screen interval was 90.02 ms. Separate full-screen
+Its slowest unpaced screen interval was 89.81 ms. Separate full-screen
 tests with two, four and eight transitions per row stayed below 75 ms.
 These samples leave room for 10 fps on the nominal instruction clock.
 They give no worst-case guarantee for another sequence. Reference and

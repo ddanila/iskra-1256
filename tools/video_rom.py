@@ -1,7 +1,10 @@
 """Generate a standalone benchmark ROM. CPU code stages, decodes and displays each page."""
 
+from pathlib import Path
 import subprocess
+import tempfile
 
+from .assembler import project
 from .video_codec import check, encode, records
 from .video_scene import WIDTH, HEIGHT
 
@@ -108,22 +111,13 @@ send:
 
 
 def assemble(src):
-    result = subprocess.run(
-        ["build/asm/assembler", "--ram=4096"],
-        input=src,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    check(result.returncode == 0, result.stderr)
-    image = bytearray(16384)
-    valid = bytearray(16384)
-    for line in result.stdout.splitlines():
-        if line.startswith("B "):
-            addr, value = map(int, line.split()[1:3])
-            image[addr] = value
-            valid[addr] = 1
-    return bytes(image), bytes(valid)
+    """Expand macros and scopes, then return the image and its written bytes."""
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "player.asm"
+        file.write_text(src)
+        result = project(file)
+    check(not result.get("issues"), str(result.get("issues")))
+    return bytes(result["bytes"]), bytes(k != 0 for k in result["kind"])
 
 
 def build(frames, out):

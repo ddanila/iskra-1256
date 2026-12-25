@@ -14,7 +14,7 @@ CLIPS = {
     "bad-apple": ROOT / "local",
 }
 # The local folder may hold a private film. Only this cassette is released.
-BAD_APPLE = "b21b43282184fe22579be01e6d5a2a59c2a4362bb4cfc0be8d65925f26e7a5aa"
+BAD_APPLE = "28c2792acf4535c69f0b2a8ec4d07e2fbd0da0b2fcc71c03c01de7442239d932"
 
 
 def export(name="night"):
