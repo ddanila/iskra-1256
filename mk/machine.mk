@@ -175,6 +175,13 @@ $(UNDOC)/probe: cosim/undocumented.c $(CORE)/functional.c cosim/stop.h $(MACHINE
 	mkdir -p $(UNDOC)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(MACHINE)
 
+.PHONY: decimal-address
+$(UNDOC)/decimal-address: cosim/decimal_address.c $(CORE)/functional.c $(MACHINE) $(wildcard $(CORE)/*.h)
+	mkdir -p $(UNDOC)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(MACHINE)
+decimal-address: $(UNDOC)/decimal-address
+	$<
+test: decimal-address
 $(UNDOC)/controls.vvp: cosim/undocumented_check.sv rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
 	mkdir -p $(UNDOC)
 	iverilog -g2012 -Wall -s undocumented_check -o $@ $^
