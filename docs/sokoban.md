@@ -44,6 +44,7 @@ unmeasured on a real machine.
 
 `make sokoban-test` plays complete solutions, wrong turns, undo past the
 ring's limit and restarts, then compares the screen with a separate Python
-model of the rules. `make sokoban-verify` repeats a short session on the
-circuit model. `make distribution PROGRAM=sokoban` builds the
-[typing guide and tape files](distribution.md).
+model of the rules.
+
+The [typing guides](distribution.md) page covers the circuit replay and
+tape files.

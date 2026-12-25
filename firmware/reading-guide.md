@@ -155,7 +155,7 @@ motion codes as stop playback and rewind. The [timeout slot at
 $1566](trainer-block.md#what-the-drive-reports) also reaches $0115. An
 attached empty cassette takes the other branch at $1F59 to the transfer
 loop at $1588 and
-[reaches END OF FILE](../docs/firmware-audit.md#end-of-file).
+[reaches END OF FILE](trainer-short-tape.md#end-of-file).
 
 ### Editor, token lookup and diagnostics
 

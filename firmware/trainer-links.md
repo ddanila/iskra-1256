@@ -293,7 +293,7 @@ introduce a new keyword.
    [offset $9C](trainer/0a_tables.asm#L232). P and R go to device five.
    By the time the keyboard waits, these characters have scrolled away.
 
-The [audit walkthrough](../docs/firmware-audit.md#how-the-trainer-prints-pr)
+The [audit walkthrough](messages.md#how-the-trainer-prints-pr)
 gives the exact reads, controls for $FD–FF and the reproduction commands.
 The observation establishes a PR expansion. It leaves the intended
 keyboard or diagnostic use of PR open.

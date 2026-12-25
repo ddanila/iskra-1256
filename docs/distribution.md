@@ -7,11 +7,17 @@ Both include an offline HTML download and printable A4 sheets. Progress is
 a local bookmark in the guide. The computer needs its own copy on cassette
 to survive a loss of power.
 
+The [games page](https://ddanila.github.io/dac/iskra-games.html) links every
+guide. For rules, design and timing see [Cascade](cascade.md),
+[Sokoban](sokoban.md), the [maze](maze.md), [2048](game2048.md), the
+[laser](laser.md), [Xonix](xonix.md) and [Junkyard](junkyard.md).
+
 ## How to reproduce a release
 
 From a clean Iskra commit with the usual native dependencies, Google Chrome
 (or set `CHROME` to Chromium) and Poppler's pdftotext, run
-`make distribution PROGRAM=cascade` or `PROGRAM=sokoban`, `maze`, `game2048`, `laser`, `xonix` or `junkyard`. Each builds the
+`make distribution PROGRAM=cascade` or another name from `PROGRAMS` in the
+[generator](../tools/distribution.py). Each builds the
 practice kit too. Copy the directories under `build/distribution/` into the DAC exhibit's
 `public/iskra-1256/distribution/` without renaming them.
 The new kit replaces the previous edition, which stays in the DAC history.
@@ -36,13 +42,17 @@ can keep the same size.
 
 ## Verification
 
+For a game such as Xonix, `make xonix-test` compares play with a separate
+Python model of the rules, and `make xonix-verify` repeats a short session on
+the circuit model. The kits have their own checks.
+
 Run `make distribution-test` without a browser or museum checkout. It
 replays the printed key choices, checks repairs against a clean listing
 and compares the [firmware-written zones](media.md) with the timed
 [П12 recording](p12.md). It checks cold reception under the base, 01 and
 02 CRB profiles and compares the base bus and instruction traces on both
-CPU models. Cascade's screen digests cover its initial poll, left, turn
-and drop. Those of [Sokoban](sokoban.md) cover the level and three steps, those of the [maze](maze.md) the title and three views, those of [2048](game2048.md) the title, a new game and two moves, those of the [laser](laser.md) the title, a level, a turn and a choice, those of [Xonix](xonix.md) the title, a new game and two directions, those of [Junkyard](junkyard.md) the title, a new game and two turns. The tape files represent emulator data and connector events.
+CPU models. The screen digests cover four different screens of each
+game, reached by the keys in `PLAYS`. The tape files represent emulator data and connector events.
 Neither is audio for a domestic recorder.
 
 ## Physical check

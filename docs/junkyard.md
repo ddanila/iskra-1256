@@ -66,6 +66,6 @@ At least 594 bytes remain free during play.
 `make junkyard-test` plays random and careful games on several levels and
 compares every final screen with a separate Python model. The model takes
 its random draws from the number of keyboard polls in the trace.
-`make junkyard-verify` repeats a short session on the circuit model.
-`make distribution PROGRAM=junkyard` builds the
-[typing guide and tape files](distribution.md).
+
+The [typing guides](distribution.md) page covers the circuit replay and
+tape files.

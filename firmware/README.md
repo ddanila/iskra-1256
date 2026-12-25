@@ -21,6 +21,7 @@ replays the recordings the chapters cite.
 |[interpreters](interpreters.md)|How do both ROMs represent and fetch a stored program?|
 |[decisions](decisions.md)|What does each busy branch test, and why do some outcomes never occur?|
 |[algorithms](algorithms.md)|How is 9+3 stored, and why does π look scrambled in a dump?|
+|[messages](messages.md)|Which routine spells a message, and from which bytes?|
 |[numerics](numerics.md)|How are decimals stored, and why do some scientific results differ?|
 |[keyboard](keyboard.md)|How does a contact become a character or command?|
 |[printer](printer.md)|What do device 12's replies mean, and what prints after a fault?|
@@ -38,6 +39,7 @@ replays the recordings the chapters cite.
 |[debug](trainer-debug.md)|When are two names the same, and why does DEBUG use another table?|
 |[waits](trainer-waits.md)|Which waiting caller receives the next key?|
 |[block](trainer-block.md)|What does RECORD save, and why can a program run after 0145?|
+|[short-tape](trainer-short-tape.md)|Why does RECORD fail on the 256-byte cassette adapter?|
 |[pause](trainer-pause.md)|What is saved when RECORD interrupts a statement?|
 
 **Trainer: declarations, calls and control flow**

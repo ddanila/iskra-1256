@@ -14,9 +14,6 @@ unresolved byte stops the emulator. The [strict circuit model](docs/control.md),
 which assumes nothing about undrawn or released signals, stops at the first
 memory access with X1:30 high.
 
-Compare the [alternate processor drawings](docs/revision.md) and try the
-[clocked analog converter](docs/conversion.md).
-
 [Play it in the browser](https://ddanila.github.io/dac/iskra-1256.html), or
 [set up a checkout](#reproduce) and run:
 
@@ -40,8 +37,8 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 - [Keyboard](firmware/keyboard.md), [БОСГИ display](docs/bosgi.md),
   [005-33 cassette](docs/cassette.md) and its [П12 controller](docs/p12.md)
 - [Tape slots and experimental screen timing](docs/scanout.md)
-- [Reef Crossing and video conversion](docs/video.md) · [Night Journey on cassette](docs/journey.md)
-- [Eclipse animation engine and benchmarks](docs/eclipse.md) · [Night Tide and native video](docs/native-video.md) · [Orbit](docs/orbit.md) · [Video feasibility](docs/video-feasibility.md) · [Local playback](docs/video-feasibility.md#local-playback-in-dac) · [Video credits](NOTICE.md)
+- [Alternate processor drawings](docs/revision.md), [analog converter](docs/conversion.md)
+- [Films from cassette and the experimental video ROM](docs/video-feasibility.md) · [credits](NOTICE.md)
 
 **Firmware**
 
@@ -53,8 +50,10 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 
 - [Write your first program](docs/assembly.md), [instruction reference](docs/assembly-reference.md)
 - [Trainer](docs/trainer.md) and the [1986 FORTRAN manual](docs/fortran-1986.md)
-- [Software survey](docs/compatibility.md), [photographed games](docs/games.md), [Cascade](docs/cascade.md), [Sokoban](docs/sokoban.md), [maze](docs/maze.md), [2048](docs/game2048.md), [laser](docs/laser.md), [Xonix](docs/xonix.md), [Junkyard](docs/junkyard.md),
-  [typing guides](docs/distribution.md), [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/)
+- [Games to play in the browser](https://ddanila.github.io/dac/iskra-games.html)
+  and their [rules and typing guides](docs/distribution.md)
+- [Software survey](docs/compatibility.md), [photographed games](docs/games.md),
+  [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/)
 - [Historical sources](docs/literature.md), [1982 museum archive](docs/museum.md)
 
 **Verification**

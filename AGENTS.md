@@ -37,6 +37,10 @@ Explain decisions, evidence, uncertainty and how to verify a claim. Keep
 addresses, limits, worked values and measurements that explain a finding.
 For a historical comparison, identify the revision or workload.
 
+Describe the current state. Keep an old version, a rejected experiment or a
+fixed fault only when its result still teaches the reader something. Git
+history keeps the rest.
+
 Do not restate what a recipe, flag, output column or listing already shows.
 Give the one command that reproduces a finding and link to the tool. Tell
 each finding in one document and link to it from the others. List a new

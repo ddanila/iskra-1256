@@ -58,6 +58,7 @@ this are ignored. At least 337 bytes remain free during play.
 
 `make maze-test` compares the screen with separate Python models of the
 generator, the view and the map. It walks complete routes, routes that
-stop short of the exit and random detours. `make maze-verify` repeats a
-short session on the circuit model. `make distribution PROGRAM=maze`
-builds the [typing guide and tape files](distribution.md).
+stop short of the exit and random detours.
+
+The [typing guides](distribution.md) page covers the circuit replay and
+tape files.

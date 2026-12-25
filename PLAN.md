@@ -6,27 +6,8 @@ authenticate the damaged П7 region, explain the rest of the firmware and
 confirm the electrical assumptions on a real board.
 
 Run `make research-status` for the [open questions](docs/open-questions.md)
-grouped by the evidence they need. Work through the local and formal groups first.
-
-## Experiments we can run now
-
-1. Reproduce the [BOOLEAN displacement](firmware/trainer-arrays.md#boolean-displacement)
-   and the countdown and power cases in the [hardware checklist](docs/hardware-tests-ru.md).
-   `make defects-report` compares the visible difference and the first
-   differing store.
-2. Compare [format widths, tape markers and device replies](docs/behavior.md#cold-branch-controls)
-   with `make branch-controls-verify`. Use
-   `make trainer-relocation-verify trainer-control-flow-verify` to distinguish the
-   [cold tape start](firmware/trainer-program.md#locating-a-cold-recording)
-   from the cursor after DISPLAY and to follow mixed FOR lists.
-3. Investigate the [trainer ROM](docs/trainer-rom.md) with
-   `make trainer-rom-prove` and `make trainer-rom-routes`. Keep stock,
-   damaged-media and edited-media witnesses separate. A failed search
-   leaves the question open.
-4. Run `make configuration-report` and compare
-   [historical applications](docs/literature.md) with recorded results.
-   Check the first divergence before changing arithmetic or tolerances.
-   Retain the original listing alongside any adaptation.
+grouped by the evidence they need. Start with the local and formal groups,
+which need no machine. The [firmware goal](firmware/readability-goal.md) lists the code still to explain.
 
 ## П7 reconstruction
 

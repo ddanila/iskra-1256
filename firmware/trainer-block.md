@@ -39,7 +39,7 @@ without ВУС, the eight information bits come from positions 2…9 of
 The trainer sends $0D, checks ready with $0F, then polls with $04.
 Only **after** the final $04 does $158F exchange IN. Supplying the
 byte at $0D alone loses it to the later calls. See the [short TAP
-control](../docs/firmware-audit.md#record-and-automatic-verification).
+control](trainer-short-tape.md#record-and-automatic-verification).
 
 [П7 at $3285](p7/32_tape.asm#L136) captures IN **before** dispatching
 on A0.low. Its [poll](p7/32_tape.asm#L170) stores the reply without

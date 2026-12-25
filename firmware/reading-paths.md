@@ -95,7 +95,7 @@ action payloads reserve 0 and 1. $37C9 has two roles.
 
 This is the П7 string field. For П10 see
 [the block transfer](trainer-block.md). Select **String cassette round trip**
-in DAC or reproduce the [five commands](../docs/firmware-audit.md#store-and-reload-a-string).
+in DAC or reproduce the [five commands](../docs/media.md#store-and-reload-a-string).
 
 At $36C6 eight stores go to $01FD down to $01F6. The editor loop uses B2:A0
 for the source, B3:A2 for the destination, BE for remaining source bytes and

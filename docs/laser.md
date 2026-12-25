@@ -62,6 +62,7 @@ pressed meanwhile. At least 296 bytes remain free during play.
 `make laser-test` repeats the generator's draws in a separate Python
 model, traces the beam from the edge after every key and compares the
 whole screen. It plays solutions, random keys and chosen cases such as a
-target that loses one of two beams. `make laser-verify` repeats a short
-session on the circuit model. `make distribution PROGRAM=laser` builds the
-[typing guide and tape files](distribution.md).
+target that loses one of two beams.
+
+The [typing guides](distribution.md) page covers the circuit replay and
+tape files.

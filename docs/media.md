@@ -45,6 +45,28 @@ cover forward lookup, duplicates, append, rewind and partial loads.
 Physical positioning, arbitrary skipping, drive faults and factory media
 need further checks.
 
+## Store and reload a string
+
+Use a blank virtual cassette and 4 KiB of RAM. This is session
+`p7-string-rewind`, also in the [media regression](../tests/test_media.py).
+
+```text
+"TEST"=>СА01
+ВЫВОДА(,СА01,1)
+F04(2)
+ВВОДА(,СА02,1)
+ПЕЧАТЬ(СА02,)
+```
+
+The native run retires 472,953 instructions. The circuit comparison
+matches the display, checkpoints, final RAM and both 256-byte zones.
+This replay revealed instructions previously marked as data. At $1F70 the
+selector 2 reads $1F74 and enters $1F75. The reconstructed calls at
+$20E4 and $20DE reach $3677 and $3600. See the [copy loop](../firmware/reading-paths.md#follow-a-cassette-field-in-both-directions).
+The string tag $2F bypasses the numeric path at $3610. This example
+cannot establish the bytes taken by numeric input or the behavior of
+a physical cassette drive.
+
 ## Evidence and limits
 
 [Programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)

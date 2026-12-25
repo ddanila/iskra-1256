@@ -145,7 +145,7 @@ With ACC zero, `set_free_memory_message_length` adds 6, 3 and 1 before
 falling into `set_short_message_length`, which adds another 7. Both paths
 store through the local role of A4, `message_length`. ОСТАНОВ skips the
 17 characters of the free-memory message before adding the shared 18-byte
-prefix. The [jump messages](../docs/firmware-audit.md#reproduce-both-jump-messages)
+prefix. The [jump messages](messages.md#reproduce-both-jump-messages)
 use the same builders. Trainer [diagnostic digits](trainer/0d_editor.asm#L81)
 are octal.
 

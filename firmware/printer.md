@@ -82,6 +82,18 @@ $1FE0. Both engines reach the keyboard wait after 21,833,358 instructions.
 Run `python3 -m tools.trainer_devices` to check this long control
 separately from the recordings.
 
+## Selection without a reply
+
+**printer-offline** uses the same 29 contacts as **f-printer**. Only
+the reply from device 12 changes. The connected printer accepts
+`WRITE(6,1)A` for A = 2 and prints `0.200000E+01`. With it disconnected,
+the newline call at $09F9 tries a carriage return and a line feed
+separately. Each selection at [$0C1F](trainer/0c_console.asm#L50)
+leaves W1 clear. $0C20 then takes $0C3B, clearing printer_state at $86
+and printer_echo at $62. The immediate $62 sent to the diagnostic routine
+is a separate number, octal 0142. The CRT displays the error twice.
+$0C43 clears console_mode and $0C45 returns to $09FB both times.
+
 ## Interrupted echo
 
 LIST sets the gate at $62 before announcing itself. **paper-clear-busy**
@@ -173,6 +185,10 @@ stack by four slots modulo sixteen. No diagnostic character gets out.
 This bounded prefix receives no credit as a completed session.
 
 ## Reproduce the comparisons
+
+To try busy and fault replies in the terminal, attach a printer file and set
+`ISKRA_DARO=2,2,0`. The first two values count busy polls and the third
+reports a paper fault. Omit it for the always-ready device.
 
 Run `make firmware-reader RESTORED=1`. The [command checks](../tools/printer-algorithms.mjs)
 compare choices and counts with the pre-instruction state. The

@@ -104,3 +104,39 @@ after setting B true and C false. It also stores zero.
 
 [The checks](../tools/trainer_prompts.py) connect each choice to a
 particular grammar read, key contact or assignment.
+
+## Keyboard Reset after a run
+
+Open [the Reset dispatch in DAC](https://ddanila.github.io/dac/iskra-1256.html?firmware=trainer&pc=0100#machine-code).
+Compare **reset-rerun** and **reset-read**. Both enter the ALGOL 9+3
+program at power and reach STOP. The first run writes 12 00 00 01 at
+$00D0. Both sessions then pulse S108 after the idle loop. The
+[007-30 manual](https://djvu.online/file/7erjlkQ0PFdIe) identifies this
+switch in appendix 1. The [logic-unit manual](../docs/logic-unit.md#hardware-and-execution)
+distinguishes power at page zero from Reset at page one.
+
+The circuit runner closes S108, checks a held-reset tick and releases
+the switch. The native runner models the same page preset from the
+keyboard contact. Both use a rebased trainer image. Offset $0100 here
+corresponds to $4100 in the [combined 32 KiB fetch test](../docs/fetch.md).
+The socket selection on a particular machine remains open.
+
+* $0F16 still branches to $0F10. The switch intervenes before another
+  POLL retires. There is no branch edge to $0100. The independent
+  replay rejects an invented jump, a missing pulse or a pulse outside
+  the idle loop.
+* ACC zero indexes $0102. Its zero offset selects
+  [$0F00](trainer/0d_editor.asm#L317). The call there and
+  [power entry $1642](trainer/16_startup.asm#L90) both
+  reach $1600. This clears the screen with $03. After Reset, command
+  four at $0C06 waits for a new key.
+* The first RUN supplies $4D. $1605 saves that byte in B0 and returns
+  with ACC zero. $0F02 goes to $0F0E to clear console_mode. The
+  initialization following the power call is skipped.
+* In **reset-read**, DISPLAY now produces STOP, with no second assignment
+  through $3F8E. In **reset-rerun**, a second RUN followed by DISPLAY
+  executes the saved program and writes the same four bytes at $00D0.
+  The totals are 113,323 and 121,312 retirements respectively.
+
+These are modeled idle-boundary results. They establish neither reset
+timing during an active transfer nor the routing of the front panel control.

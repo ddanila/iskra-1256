@@ -17,7 +17,7 @@ and is counted separately from successful computations.
 The panel keeps its original workload. The later [audit](firmware-audit.md)
 confirms $0808 via ENTIER(−1.01), $0DF6, $2DB1 and $31F6 through typed I/O,
 $07AA in the power scale, $1F6E through LABEL, $33D3 in the short array
-call and $0100 after [keyboard Reset](firmware-audit.md#keyboard-reset-after-a-run).
+call and $0100 after [keyboard Reset](../firmware/trainer-startup.md#keyboard-reset-after-a-run).
 
 ## Try the programs
 

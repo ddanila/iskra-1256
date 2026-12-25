@@ -61,6 +61,6 @@ At least 378 bytes remain free during play.
 `make xonix-test` plays random games on several levels and follows them in
 a separate Python model that captures cell by cell. The model takes one
 turn for every keyboard poll and compares the whole screen at the end.
-`make xonix-verify` repeats a short session on the circuit model.
-`make distribution PROGRAM=xonix` builds the
-[typing guide and tape files](distribution.md).
+
+The [typing guides](distribution.md) page covers the circuit replay and
+tape files.

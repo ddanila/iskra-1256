@@ -39,7 +39,7 @@ the НУ line.
 
 The [keyboard model](https://github.com/ddanila/dac-emulation/blob/50910b8f/machines/iskra1256/keyboard.c)
 uses the manual switch numbers. S108 asserts a separate reset. The
-[reset example](../docs/firmware-audit.md#keyboard-reset-after-a-run)
+[reset example](trainer-startup.md#keyboard-reset-after-a-run)
 therefore enters $0100 without fetching a keyboard byte. A run that
 injected $6B directly would test another assumption.
 
