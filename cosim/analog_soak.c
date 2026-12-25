@@ -29,7 +29,7 @@ int main(int argc,char **argv) {
   if(atoi(argv[2])) {
     if(!load(argv[3],&s,sizeof s) || !s.cycles || s.started>s.bus.now ||
        m->image || m->valid || m->analog || m->reads || m->observe ||
-       m->tape || m->adc || m->daro) return 2;
+       s.bus.voltage || s.bus.context || m->tape || m->adc || m->daro) return 2;
     if(s.bus.now-s.started>=target) return 0;
     m->image=image; m->valid=valid;
   } else {

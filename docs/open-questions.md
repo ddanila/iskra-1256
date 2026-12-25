@@ -288,3 +288,5 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | E35 | Analog calibration | Measure [converter](supplement.md) delay, offset and behavior near zero on both ranges. | physical |
 | E36 | Analog program loading | Can a documented П7 input encoding install a program without the [intermediate cassette](analog-loader.md) despite the restricted ADC high byte? | local |
 | E37 | Analog timing | How much sampling jitter, input offset and gain error does a physical 015-11 encounter during [bulk input](analog-loader.md)? | physical |
+| E38 | 5.282.171 high address | Do [X17:9 and X17:31](revision.md) really reference the same resistor terminal? Trace both ends of R1, the X13 straps and X24:35 on an identified board. | physical |
+| E39 | 015-11 conversion | When does the last bit settle, how does the comparator handle equality and when does a mid-cycle channel change become visible? Compare with the [phase traces](conversion.md). | physical |

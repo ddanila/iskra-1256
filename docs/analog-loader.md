@@ -86,7 +86,8 @@ PCM16 to an MV1 stream with an absolute start in 100 ns ticks, sample
 rate, count and signed millivolts. These are emulator inputs. A WAV file
 does not establish the voltage at a physical input.
 
-The circuit library accepts `ISKRA_VOLTAGE=path.mv`. At each conversion
+The [converter profiles](conversion.md) add phase-sensitive sampling.
+By default the circuit library accepts `ISKRA_VOLTAGE=path.mv`. At each conversion
 completion the source is indexed by elapsed CPU time, including missed
 conversions during a hold. Its level is zero before and after the file.
 The experiment calibrates the first read once against silence. It then

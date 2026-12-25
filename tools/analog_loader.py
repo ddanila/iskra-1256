@@ -269,7 +269,7 @@ def transfer(data, edge):
     return row
 
 
-def stress(data, start):
+def stress(data, start, model="ideal"):
     # These are deterministic stress cases, not a population error estimate.
     variants = {
         "clean": {},
@@ -286,7 +286,7 @@ def stress(data, start):
     result = {}
     for name, args in variants.items():
         path = pcm("trial-" + name, encode_levels(frame(data)), start, **args)
-        row, e, m = capture(None, RX, VOLTAGE=path)
+        row, e, m = capture(None, RX, VOLTAGE=path, ANALOG_MODEL=model)
         errors = sum(a != b * 10 for a, b in zip(sample_values(e)[:127], frame(data)))
         exact = frame(data)[:-1][::-1] in m
         result[name] = dict(errors=errors, accepted=row["ok"], exact=exact)
@@ -295,7 +295,7 @@ def stress(data, start):
     return result
 
 
-def audio_trials(start):
+def audio_trials(start, model="ideal"):
     results = {}
     for mode in ("binary", "pam4", "fsk"):
         expected, levels = modulation(mode)
@@ -306,7 +306,7 @@ def audio_trials(start):
             ("offset", dict(phase=600, noise=10, drift=0.001)),
         ]:
             path = pcm(mode + "-" + name, levels, start, **args)
-            _, events, _ = capture(None, RX, VOLTAGE=path)
+            _, events, _ = capture(None, RX, VOLTAGE=path, ANALOG_MODEL=model)
             symbols = recover(mode, sample_values(events))
             results[mode][name] = sum(a != b for a, b in zip(symbols, expected))
     return results
@@ -515,8 +515,7 @@ def bridge(label, lines, edge):
     )
 
 
-def stage(label):
-    raw = (OUT / (label + ".tap")).read_bytes()
+def staging_lines(raw):
     source = Path("software/analog-staging.txt").read_text()
     if len(raw) == 768:
         source = (
@@ -526,7 +525,12 @@ def stage(label):
             .replace("INT+4", "INT+6")
             .replace("СА06", "СА09")
         )
-    lines = source.splitlines()
+    return source.splitlines()
+
+
+def stage(label):
+    raw = (OUT / (label + ".tap")).read_bytes()
+    lines = staging_lines(raw)
     path = pcm(label + "-stage", encode_levels(raw), aligned(lines, len(raw)))
     s, e, t, w, m = run(label + "-stage", lines, VOLTAGE=path, limit=12000000)
     if (

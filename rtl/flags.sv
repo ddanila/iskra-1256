@@ -9,15 +9,20 @@ module w_cell(input clk,set_n,clear_n,d,output reg q);
         else q <= d;
 endmodule
 
-module p3_flags(input clock_w,qualify,avdc,eq,c4,c8,
-                input [1:0] set_n,clear_n,output w1,w2);
-    wire arithmetic,comparison_n,low_n,d1,high_inv,d2;
+module p3_flag_inputs(input qualify,avdc,eq,c4,c8,output d1,d2);
+    wire arithmetic,comparison_n,low_n,high_inv;
     not d1c(arithmetic,avdc);
     nand d6(comparison_n,avdc,eq);
     nand d14a(low_n,arithmetic,qualify,c4);
     nand d11a(d1,comparison_n,low_n);
     not d1a(high_inv,c8);
     nand d3c(d2,high_inv,1'b1);
+endmodule
+
+module p3_flags(input clock_w,qualify,avdc,eq,c4,c8,
+                input [1:0] set_n,clear_n,output w1,w2);
+    wire d1,d2;
+    p3_flag_inputs inputs(qualify,avdc,eq,c4,c8,d1,d2);
     w_cell d10b(clock_w,set_n[0],clear_n[0],d1,w1);
     w_cell d10a(clock_w,set_n[1],clear_n[1],d2,w2);
 endmodule

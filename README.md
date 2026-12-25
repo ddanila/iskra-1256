@@ -14,6 +14,9 @@ unresolved byte stops the emulator. The [strict circuit model](docs/control.md),
 which assumes nothing about undrawn or released signals, stops at the first
 memory access with X1:30 high.
 
+Compare the [alternate processor drawings](docs/revision.md) and try the
+[clocked analog converter](docs/conversion.md).
+
 [Play it in the browser](https://ddanila.github.io/dac/iskra-1256.html), or
 [set up a checkout](#reproduce) and run:
 

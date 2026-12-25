@@ -6,6 +6,8 @@ import subprocess
 from .console import encode, display, command
 
 ROOT = Path("build/adoption")
+if os.getenv("ISKRA_ANALOG_MODEL") in ("sar", "sar-tolerance"):
+    ROOT /= os.environ["ISKRA_ANALOG_MODEL"]
 SOURCE = Path("software/factory-analog.txt")
 
 

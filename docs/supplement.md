@@ -26,6 +26,9 @@ in C. All addresses and commands below are decimal.
 | 533 scans 6–7 and 11–12, 3.048.114 ПС tables 4–5 | Each of 36–39 stores its own range (11) and first byte (8). The last byte (10) commits the code. Command 1 returns the output to zero. The bench allows 100 µs for settling. |
 | 531 and 533 command tables | Select (0) and status (4) report 2, unsupported commands report 0. An absent unit gives no reply. |
 
+For a changing input, try the [successive approximation experiment](conversion.md).
+The following assumptions apply to the default model.
+
 For example, −300 mV on the lower range gives hex `81 2C`. The caller
 supplies integer millivolts or routes an output to a channel. Sampling
 uses the level at completion. Magnitudes round to nearest, ties up, and
@@ -95,6 +98,8 @@ depend on that connection.
 | 12–13, 16–20 | The cover names 3.030.002 ТО. The interconnection drawing says 3.030.003 Э3. The .003-01 option lists A10 3.065.127-01 (16384 × 8 mask ROM) and A1 5.282.171-01. Keep 5.282.170 and .171 separate from .350 and .351. |
 | 14–15 | П12 3.055.146. The active-low decoder at +2 and the register at +16 with outputs 56–59 agree with the decode and Рг1 grouping in the pin table. This does not resolve separator edge timing. |
 | 21–25 | П3 3.093.356, П11 3.055.148, П6 3.055.150, П5 3.093.358 and П4 3.093.357. Scan 23 labels 11рАП at 131 and 13рАП at 134. Compare the other [П6 numbering](p6.md) before tracing ROM pins. The sheet alone does not resolve X1:30 or [flag clocking](flags.md). |
+
+See the [connector and flag comparisons](revision.md) for traced paths.
 
 Run `make isa-audit-report` against the pinned machine. Board identifiers
 and visible net groups support comparisons only. Pin equivalence across

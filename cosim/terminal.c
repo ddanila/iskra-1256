@@ -102,6 +102,7 @@ int main(int argc, char **argv) {
   if(getenv("ISKRA_ANALOG_LOOP")) {
     if(getenv("ISKRA_ADC")) return 2;
     analog_fixture(&converters);
+    analog_model(&converters);
     m.analog=&converters;
   }
   iskra_adc adc = {0};

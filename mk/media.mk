@@ -104,3 +104,25 @@ analog-loader-probe analog-loader-test analog-loader-bench analog-loader-report:
 .PHONY: analog-loader-export
 analog-loader-export: analog-loader-report
 	$(PYTHON) -m tools.analog_loader export
+
+.PHONY: analog-sar-test
+analog-sar-test:
+	mkdir -p build/fidelity
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/analog_sar_check.c -o build/fidelity/sar
+	build/fidelity/sar
+	iverilog -g2012 -Wall -s analog_sar_check -o build/fidelity/sar.vvp rtl/analog_sar.sv cosim/analog_sar_check.sv
+	vvp build/fidelity/sar.vvp
+	$(PYTHON) -m tools.sar
+
+.PHONY: cpu-revision-audit cpu-revision-report analog-fidelity-report fidelity-export
+cpu-revision-audit: research-proof
+	$(PYTHON) -m tools.revision
+cpu-revision-report: cpu-revision-audit cpu-flags p6-mux-diff isa-audit-report
+	$(PYTHON) -m tools.revision --replay
+analog-fidelity-report: analog-sar-test analog-loader-report
+	$(PYTHON) -m tools.fidelity
+	ISKRA_ANALOG_MODEL=sar $(PYTHON) -m tools.analog_run
+	ISKRA_ANALOG_MODEL=sar-tolerance $(PYTHON) -m tools.analog_run
+fidelity-export: analog-fidelity-report cpu-revision-report
+	$(PYTHON) -m tools.fidelity export
+test test-fast: analog-sar-test cpu-revision-audit
