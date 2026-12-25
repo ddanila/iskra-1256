@@ -29,6 +29,7 @@ static iskra_tape tape={.capacity=sizeof medium};
 static iskra_adc adc;
 static iskra_analog converters;
 static bool trainer,rally,analog,stopping;
+#include "analog_source.h"
 static bool collect, sites[16384];
 static bool printer=true;
 /* Emit only committed accesses, after any keyboard wait has resolved. */
@@ -110,6 +111,7 @@ static bool wait_key(iskra_keyboard *k,unsigned pc) {
     frame=frame*257+((uint8_t*)screen.cells)[i];
   printf("W %u %04x %016" PRIx64 " %016" PRIx64 " %u %u %u %u %u\n",
          retired,pc,digest,frame,screen.x,screen.y,screen.width,screen.height,screen.bells);
+  if(loader_trace) printf("J %" PRIu64 " %" PRIu64 "\n",loader_ticks,unit.time);
   char token[40];
   if(scanf("%39s",token)==EOF) return true;
   if(!trainer && !strcmp(token,"continuous")) {
@@ -144,6 +146,7 @@ static void record(unsigned pc,unsigned next,unsigned acc,unsigned sp,unsigned b
   }
 #endif
   unsigned op=iskra_semantic(rom[pc]);
+  if(loader_trace || wave.levels) loader_retire(pc,op,acc,w1,device,out,in);
   if(op>=0x20 && op<=0x22) low=high=true;
   if(op==0x23 || op==0x24 || op==0x28 || op==0x29 || op==0x35 ||
      op==0x36 || (op>=0x40 && op<0xc0)) low=high=true;
@@ -451,6 +454,7 @@ int main(int argc,char **argv) {
     analog_fixture(&converters);
   }
   if(analog) demo_adc(&adc);
+  loader_open();
   iskra_screen_init(&screen);
   unsigned kib=atoi(argv[4]);
   const char *model=getenv("ISKRA_TAPE_MODEL");
@@ -460,6 +464,7 @@ int main(int argc,char **argv) {
     tape.data=medium;
   }
   run(kib);
+  free(wave.levels);
   if(tape.physical) physical_close(getenv("ISKRA_TAPE_OUT"));
   if(argc>=9) printf("A %u %016" PRIx64 "\n",retired,digest);
   for(unsigned i=0;i<kib*1024;i++) {

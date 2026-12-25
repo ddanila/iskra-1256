@@ -96,3 +96,11 @@ adoption-report:
 .PHONY: knml-entry
 knml-entry: functional circuit-library-tools
 	$(PYTHON) -m tools.knml
+
+.PHONY: analog-loader-probe analog-loader-test analog-loader-bench analog-loader-report
+analog-loader-probe analog-loader-test analog-loader-bench analog-loader-report: functional circuit-library-tools
+	$(PYTHON) -m tools.analog_loader $(@:analog-loader-%=%)
+
+.PHONY: analog-loader-export
+analog-loader-export: analog-loader-report
+	$(PYTHON) -m tools.analog_loader export

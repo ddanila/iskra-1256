@@ -286,3 +286,5 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | E33 | External drive | Which 015-22 commands and status lines drive the [005-36-01 connector](supplement.md)? Find the interface drawing and check protection and motor timing. | history |
 | E34 | Acceptance | Can original system programs 8 and 10 be recovered for the [§8.8 trial](supplement.md)? | history |
 | E35 | Analog calibration | Measure [converter](supplement.md) delay, offset and behavior near zero on both ranges. | physical |
+| E36 | Analog program loading | Can a documented П7 input encoding install a program without the [intermediate cassette](analog-loader.md) despite the restricted ADC high byte? | local |
+| E37 | Analog timing | How much sampling jitter, input offset and gain error does a physical 015-11 encounter during [bulk input](analog-loader.md)? | physical |

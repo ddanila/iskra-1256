@@ -10,6 +10,8 @@ For the drive, waveforms and timed transport see the
 [recovered П7 cassette](../captures/cassettes/recovered/). Its
 relationship to the forum links below is unknown.
 
+For a timed 015-11 source and a stock receiver, see the [analog loading benchmark](analog-loader.md).
+
 ## Replaying a cassette
 
 DAC's **Memory & cassette** section loads a local .tap file on a cold
