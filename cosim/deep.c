@@ -116,7 +116,9 @@ static void run(void) {
   p.experiment.probe_unlisted=true;
   p.experiment.probe_common=!peer;
   assert(iskra_machine_init(&a,left,sizeof left,p));
-  p.experiment.probe_unlisted=!peer;
+  /* A listed decimal byte is refused at capture when a digit is invalid.
+   * Skip that guard so both copies reach the digit itself. */
+  p.experiment.probe_unlisted=!peer || invalid;
   assert(iskra_machine_init(&b,right,sizeof right,p));
   iskra_state *s=&a.state;
   (void)seeds;

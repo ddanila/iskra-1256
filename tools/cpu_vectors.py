@@ -129,7 +129,8 @@ def check(line, group, session):
                 d["w2" if shift else "w1"] = flag
             byte = total // (unit // 10) % 100
             write(i, 16 * (byte // 10) + byte % 10)
-        d["a"] = 0
+        # СчАО is the operand counter. It stops at RgCM's half and digit 7-offset.
+        d.update(a=0, addr=(0xF0 if a & 8 else 0x70) + 7 - off)
         decimal[group + " tested"] += 1
         # §1.10 mandates transferring W1 to W2 for РгО2 subtraction.
         # Always check that rule, even when full-width no-borrow agrees.
