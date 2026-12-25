@@ -158,8 +158,9 @@ turned upright and stripped of camera metadata.
 * [007-30, label](../captures/keyboards/007-30-label.jpg)
 * [007-30М1, whole](../captures/keyboards/007-30m1-whole.jpg)
 * [007-30М1, label](../captures/keyboards/007-30m1-label.jpg)
-* [Slide switch showing T](../captures/keyboards/007-30m1-switch-t.jpg)
-* [Slide switch showing R](../captures/keyboards/007-30m1-switch-r.jpg)
+* [Slide switch showing Т](../captures/keyboards/007-30m1-switch-t.jpg)
+* [Slide switch showing В](../captures/keyboards/007-30m1-switch-v.jpg)
+* [Close-up of the В](../captures/keyboards/007-30m1-switch-v-detail.jpg), cropped from a separate photograph supplied later
 * [Keypad and end of the strip](../captures/keyboards/007-30m1-keypad.jpg)
 * [Right side of the letters, S25 and S26](../captures/keyboards/007-30m1-letters-right.jpg)
 * [Left side of the letters](../captures/keyboards/007-30m1-letters-left.jpg)

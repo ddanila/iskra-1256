@@ -49,7 +49,7 @@ The manual describes the first. We have no manual or drawing for the М1.
 |---|---|---|
 | Legends | П7 only, as in execution 1 | Trainer names from execution 3 and П7 names on the same caps |
 | Long strip | Operators 16–30 over 1–15, ВСТАВКА and six arrows | Language words only, from SUBROUTINE/PROCEDURE to WRITE(/ВЫВОД( |
-| Left of the number row | Blanked opening | Slide switch. T shows in one position, R in the other |
+| Left of the number row | Blanked opening | Slide switch. Т shows in one position, В in the other |
 | RESET | Small recessed button on a white plate | Full-width red key above a white plate |
 | Two or more legends | Second register small in the lower right corner, words centred | Centred stack, commands divided by a line |
 | S24, second register | Solid triangle | Same |
@@ -85,8 +85,13 @@ in the second register. The 8 cap in the photograph is fitted upside down.
 The slide switch selects between П7 and the trainer, as the project owner
 reports. The [factory specification](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
 agrees. It pairs the М1 with a processor that has a trainer mode and a
-calculator mode, and removes both from the export version. T fits ТРЕНАЖЕР.
-We have no source for the meaning of R.
+calculator mode, and removes both from the export version. The Cyrillic letters
+Т and В fit its words ТРЕНАЖЕР and ВЫЧИСЛИТЕЛЬ. The specification does not
+mention the letters, so the expansion is an inference.
+
+The В is easily read as R. The edge of the opening shades its bottom stroke, which the
+[close-up](../captures/keyboards/007-30m1-switch-v-detail.jpg) shows joining
+both sides below the shadow line.
 
 The switch occupies the opening that is blanked on the 007-30. Manual §6.3,
 p. 13, puts the ЛАТ switch of executions 2–4 on the left side of the key field,
