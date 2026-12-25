@@ -114,9 +114,20 @@ See [the reply signal check](circuit-boot.md) for the distinction.
 
 [Appendix 681](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
 §12.4, table 25 identifies selectors 32 and 33 as channels 1 and 2
-on the ±5 V range. The stub accepts command 11 and returns successive bytes
-on commands 12 and 14. It models neither timing nor the article's external
-acquisition circuit. Д15 analog diagnostics remain unsupported.
+on the ±5 V range. [3.048.115 ТО](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=531),
+scans 4–5, tables 1–2, specifies 32 channels. Command 11 selects channel
+number minus one in bits 0–4 and the range in bit 5. The ranges are
+±0.5 V and ±5 V with 1 and 10 mV per step respectively. Table 1 gives
+a 100 µs maximum after a channel change and 50 µs on the same channel
+for the lower range, and 50 µs for the higher range.
+
+Command 12 returns polarity in bit 7 and magnitude bit 8 in bit 0.
+Command 14 returns the low eight magnitude bits. Thus a magnitude of
+300 with the polarity bit set gives bytes `81 2C` in hex. The table
+permits repeated first-byte reads before a final read. The current stub
+advances one byte on either command and accepts only selectors 32 and 33.
+It cannot verify that distinction, conversion timing or the article's
+external circuit. Д15 analog diagnostics remain unsupported.
 
 Run `make play PROGRAM=adc` for two opposite synthetic ramps, or set
 `ISKRA_ADC=/path/to/capture.bin` for two consecutive 512-byte blocks in

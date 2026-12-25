@@ -93,9 +93,47 @@ Do not assign those timings or contents to the reconstructed П7 v3
 D6 without a verified mapping. The photos show package markings only.
 
 No binary dump, D6 byte listing or usable D6 checksum was identified.
-The catalog has a separate related [Iskra 1256](https://retro-computer.ru/home.aspx#/item/ISKRA1256)
-record with six documentation titles including БОСИ-1024, but those
-records returned no attached files. The [512 missing bytes in П7](p7.md) remain.
+The [512 missing bytes in П7](p7.md) remain.
+
+## Additional museum scans
+
+The following attachments are available separately from the item 359
+download. Use the document ID as the local PDF name under `build/retro/`.
+Scan numbers count PDF pages including covers and two-page spreads.
+
+| Record | Contents | Scans |
+|---|---|---:|
+| [932](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=932) | БОСИ-1024 and logic unit 3.030.002 | 25 |
+| [531](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=531) | 015-11 ADC, 3.048.115 ТО | 32 |
+| [533](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=533) | 015-10 DAC, 3.048.114 ПС | 28 |
+| [532](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=532) | Installation and acceptance, Искра 226 and 1256 | 17 |
+| [933](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=933) | 005-33, 3.060.048 ТО drawings | 8 |
+| [1010](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=1010) | 005-33, 3.060.048 ИЭ operating instructions | 5 |
+| [934](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=934) | External 005-36-01, 3.060.058 ТО drawings | 7 |
+
+**CPU drawings inside the display album.** Record 932 names both
+БОСИ-1024 (5.104.068 ТО) and the [logic unit](logic-unit.md) on its cover.
+Scan 16 shows interconnect 5.282.170 Э3. Compare it with the 5.282.350
+and 5.282.351 drawings before transferring pin assignments. Scans 21–25
+show 3.093.356 (П3), 3.055.148, 3.055.150 (П6), 3.093.358 (П5) and
+3.093.357 (П4), in that order. These give another printed reference for
+the [flag paths](flags.md) and [ROM interface](p6.md). Matching drawing
+numbers alone do not establish revision equivalence.
+
+**Acceptance sequence.** In record 532, scan 7, §8.8 specifies test 8
+before and after a ten-hour run of test 10 for the 1256. The adjacent
+twenty-hour procedure belongs to the 226. Section 7.9 pairs 015-10
+and 015-11 for test 4 «Аналог». The converter passport (533, scan 6,
+tables 4–5) gives output device addresses 36–39. The [input device
+at address 32](compatibility.md#two-channel-acquisition-1988) uses a
+different protocol.
+
+**Separate cassette paths.** Record 532 §7.8 assigns test 6 «КНМЛ»
+to the external 005-36 with interface 015-22. The
+[configuration table](configurations.json) lists 005-36-01 with 015-22
+for execution 6. Keep record 934 separate from the [П12 and 005-33
+model](p12.md). Record 933 is the drawing album and 1010 covers operation
+and maintenance. Neither title alone establishes a new bit rate.
 
 ## Printer evidence
 
@@ -135,8 +173,8 @@ and lists five installed display modules including character generator
 board 7.105.059 Р1 (3.093.354) and 1 KiB RAM 3.065.101. This supports
 the base character display on this reference machine. Processor manual §8.4, pp. 32–33, describes
 screen RAM and a 5×7 raster and points to a separate 5.104.144 ТО.
-We have the schematic. The dedicated technical description and the
-БОСИ-1024 catalog item above remain unverified.
+We have the schematic. The [БОСИ album](#additional-museum-scans) carries a different assembly
+number. The dedicated 5.104.144 technical description remains unverified.
 
 Drawing 3.093.354 Э3 and its parts list identify D18, D19, D20
 and D16 as К155РЕ21, К155РЕ22, К155РЕ23 and К155РЕ24 respectively.
