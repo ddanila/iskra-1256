@@ -1219,7 +1219,7 @@ dispatch_program_digit:
     .byte lo(test_token_flag_four) ; 0E3F dispatch offset
     .byte $51                 ; 0E40 unclassified
     .byte $4D                 ; 0E41 unclassified
-    .byte lo(test_token_flag_four) ; 0E42 possible offset for $0E3B
+    .byte lo(test_token_flag_four) ; 0E42 dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0E43 dispatch offset
     .byte lo(begin_retreat_cursor_two) ; 0E44 dispatch offset
     .byte lo(retreat_and_mark_one) ; 0E45 dispatch offset
