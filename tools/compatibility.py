@@ -132,6 +132,7 @@ def cases():
         yield Case(name, reason)
     yield Case("adc", "Искра 015-11 · Two-channel capture (1988, simulated)", SW / "adc.txt")
     yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
+    yield Case("vocabulary", "Лексика · English vocabulary drill (1990, 8 KiB)", SW / "vocabulary.txt")
     yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
     yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
     for name, title in {
@@ -404,6 +405,9 @@ def verify(case, text, screens, paper=""):
             return "missing blinker generation or stop"
         stars = [(i, j) for i, row in enumerate(rows) for j, c in enumerate(row) if c == "*"]
         return "" if stars == [(i, 30) for i in (4, 5, 6)] else f"blinker {stars}"
+    if name == "vocabulary":
+        ok = "ACCUMULATOR - CУMMATOP" in result and "APPLICATION - " in result
+        return "" if ok and result.endswith("?") else "first two words missing"
     if name in ("survey1", "survey2"):
         return check_survey(paper) if result.endswith(":") else "survey did not finish"
     if name in ("workbook-acid", "workbook-base", "workbook-redox", "workbook-complex"):
@@ -654,7 +658,7 @@ def run(case):
     env.pop("ISKRA_RALLY", None)
     if case.name == "pong":
         env["ISKRA_RALLY"] = "1"
-    if case.name in ("life", "piton"):
+    if case.name in ("life", "piton", "vocabulary"):
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     try:
         proc = subprocess.run(

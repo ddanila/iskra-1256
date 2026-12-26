@@ -55,8 +55,8 @@ next hand. НЕТ exits.
 
 IMG_20250629_152523 and 152554 cover 1–97. The name is descriptive.
 Line 25 uses the sign-change key in 2ЗН for the reverse flight.
-At 68 and 70 we enter the printed #--# as HEX(232D2D23). The editor's
-line-number key drops the hash signs inside a string. We preserved the
+At 68 and 70 we enter the printed #--# as HEX(232D2D23). A string can also
+hold the sign itself through [contact $93](compatibility.md#vocabulary-drill-1990). We preserved the
 serve order, changing sides every five points and the looping victory
 display from lines 92–96. Press ОСТАН to interrupt it.
 

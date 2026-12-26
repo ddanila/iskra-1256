@@ -170,6 +170,27 @@ continuous evolution. The demo sends ОСТАН after 1800 display bytes
 during the second redraw, when the three horizontal stars have turned
 vertical. The stop count depends on the display layout.
 
+### [Vocabulary drill, 1990](https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1990.rar)
+
+С. В. Фадеев, «Программа по изучению лексики», Вычислительная техника № 6,
+printed pp. 26–28 (1990-6.djvu, scans 27–29). The program was written at
+the Leningrad Polytechnic Institute to teach twenty English computing terms.
+[The transcription](../software/vocabulary.txt) keeps all 171 statements.
+Only typeset spaces around `*` and `#` are removed. The spaces would
+otherwise become part of each answer. Use 8 KiB. With 4 KiB line 1 reports
+error 20.
+
+Mode 1 shows each pair. Modes 2–4 ask for translations into Russian,
+into English or either at random, then print the missed words and a grade.
+The [regression](../tests/test_media.py) predicts every question from the
+printed generator at lines 158–160 and 169–171. It reaches all four
+grades, with the limits at two, eight and nine mistakes that the article
+describes. The generator starts from zero after СЧЕТ, so the first test
+always asks the words in the same order.
+
+The strings contain a literal #. On the keyboard that is contact $93, next
+to ! and ". The line-number key $53 leaves nothing inside a string.
+
 ### [Mine surveying, 1986](https://rags.ru/documents/prod/akt_forma/1/metod_27209.html)
 
 Appendix 7 describes [Искра-1Ш](../software/survey1.txt) as taking

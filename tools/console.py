@@ -161,7 +161,8 @@ def encode(line):
         )
         if token not in KEYS:
             raise ValueError(f"unknown key at {line!r}")
-        keys.append(KEYS[token])
+        # Inside a string $53 leaves nothing and $93 enters the sign itself.
+        keys.append(0x93 if quoted and token == "#" else KEYS[token])
         if token == '"':
             quoted = not quoted
         line = line[len(token) :]
@@ -197,7 +198,7 @@ def main():
         env.setdefault("ISKRA_ADC", "demo")
     if args.program == "pong":
         env["ISKRA_RALLY"] = "1"
-    if args.program in ("life", "piton"):
+    if args.program in ("life", "piton", "vocabulary"):
         env.update(ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1")
     if args.program in ("survey1", "survey2"):
         if "ISKRA_PRINTER" not in env:

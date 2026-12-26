@@ -1,4 +1,5 @@
 """Full firmware integration, with no external media or audio required."""
+from fractions import Fraction
 import os
 from pathlib import Path
 import re
@@ -7,7 +8,7 @@ import tempfile
 import unittest
 
 from tools.compatibility import SW, frames
-from tools.console import command, display, encode
+from tools.console import KEYS, command, display, encode
 
 
 class Media(unittest.TestCase):
@@ -104,6 +105,42 @@ class Media(unittest.TestCase):
         text, rows = self.session(snake + ["@" + "06"*33, "Н"], RAM_KIB=8)
         self.assertIn("BPEЗAЛИCЬ B CTEHKУ", text)
         self.assertIn("ЗAИГPAЛCЯ", "".join(rows))
+
+    def test_vocabulary(self):
+        source = (SW / "vocabulary.txt").read_text().splitlines()
+        source = source[:source.index("СЧЕТ") + 1]
+        words = [re.match(r'#"([^*]+)\*([^#]+)#', line).groups() for line in source[3:23]]
+
+        def grade(mode, mistakes):
+            # Follow the printed generator with exact arithmetic to know each question.
+            state, seen, lines = Fraction(0), [], source + ["@51", str(mode)]
+
+            def draw(span):
+                nonlocal state
+                state = (state * 5 + Fraction("0.1122334791")) % 1
+                return int(state * Fraction(span)) + 1
+
+            for question in range(20):
+                word = draw("19.99999")
+                while word in seen:
+                    word = draw("19.99999")
+                seen.append(word)
+                english, russian = words[word - 1]
+                backwards = mode == 3 or mode == 4 and draw("1.999999") == 2
+                if question < mistakes:
+                    lines += ["X", "@51"]
+                else:
+                    answer = english if backwards else russian
+                    lines.append("@" + "".join(f"{KEYS[c]:02x}" for c in answer) + "51")
+            text, _ = self.session(lines + ["@51"] * bool(mistakes), RAM_KIB=8, LONG_RUN=1)
+            text = text.rsplit(":CЧET", 1)[1]
+            self.assertEqual(text.count("ИЗBИHИTE"), mistakes)
+            return re.search("OЦEHKA: (\\S+)", text)[1]
+
+        self.assertEqual(grade(2, 0), "OTЛИЧHO")
+        self.assertEqual(grade(3, 2), "XOPOШO")
+        self.assertEqual(grade(4, 8), "УДOBЛETBOPИTEЛЬHO")
+        self.assertEqual(grade(2, 9), "ПЛOXO")
 
     def test_device_12(self):
         with tempfile.TemporaryDirectory() as folder:

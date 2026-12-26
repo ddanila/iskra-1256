@@ -104,6 +104,13 @@ restored["life"] = {
     "expected": "Three cells across row 7 become a vertical line in column 31. The demo presses ОСТАН during generation 2.",
     "corrections": "All 92 statements are present. We normalized STR and assignments, including line 50, and kept the two tests for М03. Use 8 KiB or more. In the editor, enter 1, column, row for each cell, then 2 ~1800 to run with a timed stop.",
 }
+restored["vocabulary"] = {
+    "source": "С. В. Фадеев · Вычислительная техника, № 6 (1990), pp. 26–28 · 1990-6.djvu",
+    "url": "https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1990.rar",
+    "ramKiB": 8,
+    "expected": "Mode 1 shows ACCUMULATOR - СУММАТОР, then waits at the second word. Press ПУСК for each next word. After the twentieth, choose 2, 3 or 4 for a graded test.",
+    "corrections": "All 171 statements are present and unchanged. We removed typeset spaces around * and # and typed dashes as minus signs. Use 8 KiB or more. In a test, type each translation with letter keys. A keyword key such as ПРОГР enters different characters.",
+}
 for n, mode in [
     (1, "Enter both measured lengths."),
     (2, "Enter the first horizontal projection directly."),
