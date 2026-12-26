@@ -380,12 +380,20 @@ language in Odessa. It draws sheet frames, title blocks and specifications
 on a Н-306 or Н-307 plotter. The article prints only the list of subroutines.
 
 We searched OCR of two magazines for the machine's name and its statements.
-Вычислительная техника и её применение for 1988–1991 holds no further
-listing, apart from 1988 № 1 and 1990 № 11, which we lack. The same is true
-of Микропроцессорные средства и системы for 1985–1989, apart from
-1985 № 5–6, 1986 № 6 and 1989 № 5–6, which the
-[archive](https://www.netvalley.com/library/book2004_w051411/) does not serve.
-The second set is photographed and its small print can hide a listing.
+Вычислительная техника и её применение for 1988–1991 and
+Микропроцессорные средства и системы for 1985–1990 hold no further
+listing. Issues missing from the
+[main archive](https://www.netvalley.com/library/book2004_w051411/) of the
+second magazine are at [oldpc.su](http://oldpc.su/lib/magaz/mpsis/). Neither
+archive lists more than four issues for 1985. The scans are photographed and
+their small print can hide a listing.
+
+С. Л. Гольдштейн and А. Б. Корчагин describe a Sverdlovsk test stand, ДВ-1,
+in [Микропроцессорные средства и системы № 2 (1990)](http://oldpc.su/lib/magaz/mpsis/1990-12.djvu),
+p. 92. An Искра-1256 with 015-11, 015-10 and four 015-55 interface blocks
+diagnoses electrochemical cells. An unspecified interface joins it to an
+Электроника-60, as in the [Rostov complex](literature.md#rostov). The note
+prints no program.
 
 Павел Ляховский [recalls](http://klip-game.chat.ru/ru/about.htm) writing
 games for the machine at an institute in Kherson, among them удав,

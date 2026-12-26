@@ -127,7 +127,12 @@ gives lane 1.
 [«Морской бой на военном компьютере»](https://www.youtube.com/watch?v=HrmktjO4nE4) (kokovin93, 24 minutes) shows
 a working 64 KB machine dated 1986 loading games from its own cassettes.
 The presenter also mentions paper documentation that they plan to scan. We
-know of no published copy of the tapes. The film gives rules and
+know of no published copy of the tapes. In a
+[comment](https://www.youtube.com/watch?v=HrmktjO4nE4&lc=Ugw_FI3loUTtAHLsouB4AaABAg)
+from about 2019 the film's author says the cassettes went to Moscow for
+copying and were due back within months. The result is unknown. Another
+commenter remembers bombing games and Президент, a political and business
+simulation that filled one side of a cassette. The film gives rules and
 messages but no listing except the first lines of Очко, so a version made
 from it would be a new program. Row 202 of the
 [open questions](open-questions.md) tracks the tapes.
