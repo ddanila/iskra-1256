@@ -311,8 +311,8 @@ def main():
             "durationMs": duration,
         }
     data["cascade"]["edition"] = "2.1"
-    data["sokoban"]["edition"] = data["maze"]["edition"] = "1.0"
-    data["game2048"]["edition"] = "1.1"
+    data["maze"]["edition"] = "1.0"
+    data["sokoban"]["edition"] = data["game2048"]["edition"] = "1.1"
     data["laser"]["edition"] = data["xonix"]["edition"] = "1.0"
     data["junkyard"]["edition"] = data["seabattle"]["edition"] = "1.0"
     for edition, digest in {
