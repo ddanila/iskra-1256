@@ -225,12 +225,12 @@ scan_input_operand:
 .repeat:
     CALL read_index_from_program ; 18C6 ПВ
     BW2 .compare_input_limit  ; 18C8 УП2
-    SUB B2                    ; 18CA −В ?
-    BW2 abort_byte_operand_range ; 18CB УП2 ?
-    ADD BE                    ; 18CD +В ?
-    ST [A2]                   ; 18CE ↑(А) ?
-    CALL prepare_program_store ; 18CF ПВ ?
-    JMP set_input_mode        ; 18D1 БП ?
+    SUB B2                    ; 18CA −В
+    BW2 abort_byte_operand_range ; 18CB УП2
+    ADD BE                    ; 18CD +В
+    ST [A2]                   ; 18CE ↑(А)
+    CALL prepare_program_store ; 18CF ПВ
+    JMP set_input_mode        ; 18D1 БП
 
 .compare_input_limit:
     SUB B2                    ; 18D3 −В

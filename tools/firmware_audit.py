@@ -39,7 +39,7 @@ from .firmware_search import (
 from .trainer_coverage import next_byte
 
 EXPECTED = {
-    "p7": (108, 7495, 3343, 2417, 3129),
+    "p7": (110, 7508, 3347, 2423, 3106),
     "trainer": (604, 6718, 4056, 3870, 1740),
 }
 COLORS = [

@@ -207,7 +207,7 @@ grammar_previous_byte_across_banks:
     .byte $80, $00, $9F, $80, $03, $28, $D1, $66 ; 2723 lookup via $27ED
     .byte $2C, $D1, $5A, $2C, $D4, $23, $29 ; 272B lookup via $27ED
     .byte $A0, $4D, $80, $02, $9F ; 2732 lookup
-    .byte $80, $05            ; 2737 unclassified
+    .byte $80, $05            ; 2737 lookup
     .byte $28, $82, $81, $01, $D2, $C9, $A1, $A8 ; 2739 lookup
     .byte $2C, $D1, $61, $A1, $2C, $D1, $DB, $AE ; 2741 lookup
     .byte $2C, $86, $AA, $D0, $83, $2C, $D4, $23 ; 2749 lookup
@@ -310,7 +310,7 @@ save_ba_bc:
     .byte $1C, $2C, $82, $2C  ; 2867 lookup
     .byte $81                 ; 286B lookup via $28DE
     .byte $86, $2E, $80, $2A, $D4, $23 ; 286C lookup
-    .byte $C1                 ; 2872 unclassified
+    .byte $C1                 ; 2872 lookup
     .byte $04, $13, $00, $30  ; 2873 lookup
     .byte $41                 ; 2877 lookup via $28DE
     .byte $0C, $12, $AC       ; 2878 lookup
