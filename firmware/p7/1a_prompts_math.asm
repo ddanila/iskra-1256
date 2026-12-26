@@ -361,13 +361,13 @@ decode_upper_argument:
 test_a4_high:
     SUB.H A4                  ; 1B5D −СА
     BW1 .use_digit_mode       ; 1B5E УП1
-    ADD [format_symbol]       ; 1B60 +Я ?
-    ANDI $FF                  ; 1B62 ∧ ?
-    BW1 select_alternate_statement_mode ; 1B64 УП1 ?
-    ADD B3                    ; 1B66 +В ?
-    XORI $80                  ; 1B67 ДС ?
-    ST B3                     ; 1B69 ↑В ?
-    JMP select_alternate_statement_mode ; 1B6A БП ?
+    ADD [format_symbol]       ; 1B60 +Я
+    ANDI $FF                  ; 1B62 ∧
+    BW1 select_alternate_statement_mode ; 1B64 УП1
+    ADD B3                    ; 1B66 +В
+    XORI $80                  ; 1B67 ДС
+    ST B3                     ; 1B69 ↑В
+    JMP select_alternate_statement_mode ; 1B6A БП
 
 .use_digit_mode:
     ADD [digit_mode]          ; 1B6C +Я
@@ -390,8 +390,8 @@ clear_sign_if_a4_nonzero:
     ST B3                     ; 1B81 ↑В ?
 
 select_alternate_statement_mode:
-    ORI $C8                   ; 1B82 ∨ ?
-    CALL store_statement_flags ; 1B84 ПВ ?
+    ORI $C8                   ; 1B82 ∨
+    CALL store_statement_flags ; 1B84 ПВ
 
 clear_sign_for_statement:
     ADD B2                    ; 1B86 +В

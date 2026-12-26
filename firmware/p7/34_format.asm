@@ -404,10 +404,10 @@ store_format_field:
     BW2 .reduce_field         ; 35AE УП2
 
 .check_field_width:
-    SUB A4                    ; 35B0 −А ?
-    BW2 decode_next_format_field ; 35B1 УП2 ?
-    CALL test_translation_class_bit ; 35B3 ПВ ?
-    BW1 .compare_width        ; 35B5 УП1 ?
+    SUB A4                    ; 35B0 −А
+    BW2 decode_next_format_field ; 35B1 УП2
+    CALL test_translation_class_bit ; 35B3 ПВ
+    BW1 .compare_width        ; 35B5 УП1
     SUB BF                    ; 35B7 −В ?
     BW2 .reduce_field_width   ; 35B8 УП2 ?
     JMP .load_a4_into_b5      ; 35BA БП ?
@@ -417,18 +417,18 @@ store_format_field:
     JMP .load_a4_into_b5      ; 35BD БП ?
 
 .compare_width:
-    ADD A4                    ; 35BF +А ?
-    SUBK 1                    ; 35C0 −К ?
-    SUB B2                    ; 35C1 −В ?
-    BW2 .subk                 ; 35C2 УП2 ?
+    ADD A4                    ; 35BF +А
+    SUBK 1                    ; 35C0 −К
+    SUB B2                    ; 35C1 −В
+    BW2 .subk                 ; 35C2 УП2
     BANK                      ; 35C4 УСП ?
     CALL next_program_position ; 35C5 ПВ ?
     ADD A4                    ; 35C7 +А ?
     JMP initialize_field_padding ; 35C8 БП ?
 
 .subk:
-    SUBK 1                    ; 35CA −К ?
-    JMP .save_combined_width  ; 35CB БП ?
+    SUBK 1                    ; 35CA −К
+    JMP .save_combined_width  ; 35CB БП
 
 .reduce_field:
     CALL decrement_format_field ; 35CD ПВ
