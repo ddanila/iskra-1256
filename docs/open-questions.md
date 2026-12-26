@@ -166,6 +166,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 201 | Can a four-track audio recorder write a cassette the 005-33 reads? | [Track positions](p12.md#where-the-two-tracks-lie) | Recording all four audio tracks in one pass covers both drive tracks. Slowed audio compensates for the lower tape speed | Pulse shape after the speed change and skew between the tracks. No attempt is known | Record one short program in the word format of the recovered tapes, load it on a real machine and capture X1:11/12 | physical |
 | 202 | Can the cassettes of Морской бой, Замок and the tennis game be copied? | [2014 film](games.md#games-on-a-2014-film) | Several tapes loaded with errors or missing subroutines in 2014 | Program text and tape condition | Ask the owner for audio of both tracks or printed listings | history |
 | 203 | Which programs do the Искра-1256 textbooks contain? | [Other leads](compatibility.md#other-leads) | Catalogue descriptions only | Listings and dialect | Order library copies or open the НЭБ scan from Russia | history |
+| 204 | Do the seven missing magazine issues contain listings? | [Other leads](compatibility.md#other-leads) | The other issues of both sets were searched | Contents of 1988 № 1, 1990 № 11 and five issues of Микропроцессорные средства | Find other scans | history |
 
 ## One capture that would settle several rows
 

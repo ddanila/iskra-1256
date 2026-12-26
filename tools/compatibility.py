@@ -133,6 +133,7 @@ def cases():
     yield Case("adc", "Искра 015-11 · Two-channel capture (1988, simulated)", SW / "adc.txt")
     yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
     yield Case("vocabulary", "Лексика · English vocabulary drill (1990, 8 KiB)", SW / "vocabulary.txt")
+    yield Case("crane", "Судовой кран · Three-speed drive fragment (1985)", SW / "crane.txt")
     yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
     yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
     for name, title in {
@@ -341,6 +342,11 @@ def verify(case, text, screens, paper=""):
         ):
             return "power limit and recovery"
         return ""
+    if name == "crane":
+        # The fragment begins by reading an ADC that is absent here.
+        end = [line.strip() for line in text.splitlines() if line.strip()][-3:]
+        found = re.findall(ERROR + r"(\d+)", text) == ["43"]
+        return "" if found and end[1:] == ["2 BBOД M(,,,CA00,7)", ":"] else f"stop {end}"
     if name in ("manual-49", "manual-53"):
         if RUN not in text or not text.endswith(":"):
             return "power listing did not finish"

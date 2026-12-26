@@ -170,6 +170,29 @@ continuous evolution. The demo sends ОСТАН after 1800 display bytes
 during the second redraw, when the three horizontal stars have turned
 vertical. The stop count depends on the display layout.
 
+### [Ship crane drive, 1985](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1985/mpss-1985-04.pdf#page=43)
+
+С. А. Михайлов, «Система управления электроприводами судовых грузовых
+комплексов», Микропроцессорные средства и системы № 4 (1985), printed
+pp. 83–85. Figure 2 on p. 84 is a [56-statement fragment](../software/crane.txt)
+for a reversible three-speed motor. It reads a hand controller through
+device 32 and writes thyristor switches to device 36. We read the faint
+label on line 46 as М08, which line 28 defines and nothing else uses.
+
+The unchanged listing is accepted and stops at line 2 with error 43,
+because no ADC is attached. `СЧЕТ 3` skips the read, so the
+[regression](../tests/test_media.py) can supply the inputs and run the logic
+to line 54. The article does not print the setup of И00–И05, which select
+the output cells. The fragment runs straight through every speed without
+returning. Later blocks overwrite earlier outputs, and first speed
+forward ends with every output at zero. The rest of the program must have
+handled this. The loop limits on lines 17 and 25 read 3, while the comments
+give delays of 1.3 s.
+
+Line 56, `ВЫВОДМ(,,,САИ00,7)`, is a published use of the statement whose
+dispatch passes through the [missing bytes at $20E8](literature-deep.md#п7-output-at-20e8).
+The emulator stops there.
+
 ### [Vocabulary drill, 1990](https://hobot.pdp-11.net/BIBLIOTEKA/VTP/1990.rar)
 
 С. В. Фадеев, «Программа по изучению лексики», Вычислительная техника № 6,
@@ -349,6 +372,20 @@ listings. Library catalogues describe them. We found no open scan.
 * *Программирование инженерных задач на ЭВМ Искра 1256 (Тренажер)*, 1987,
   and *Программирование на Фортране микроЭВМ Искра-1256*. Both would
   concern the [trainer](trainer.md).
+
+С. А. Михайлов also describes a
+[drawing-office package](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-04.pdf#page=38)
+in Микропроцессорные средства и системы № 4 (1988), written in the input
+language in Odessa. It draws sheet frames, title blocks and specifications
+on a Н-306 or Н-307 plotter. The article prints only the list of subroutines.
+
+We searched OCR of two magazines for the machine's name and its statements.
+Вычислительная техника и её применение for 1988–1991 holds no further
+listing, apart from 1988 № 1 and 1990 № 11, which we lack. The same is true
+of Микропроцессорные средства и системы for 1985–1989, apart from
+1985 № 5–6, 1986 № 6 and 1989 № 5–6, which the
+[archive](https://www.netvalley.com/library/book2004_w051411/) does not serve.
+The second set is photographed and its small print can hide a listing.
 
 Павел Ляховский [recalls](http://klip-game.chat.ru/ru/about.htm) writing
 games for the machine at an institute in Kherson, among them удав,

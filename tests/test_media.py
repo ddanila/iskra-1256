@@ -142,6 +142,17 @@ class Media(unittest.TestCase):
         self.assertEqual(grade(4, 8), "УДOBЛETBOPИTEЛЬHO")
         self.assertEqual(grade(2, 9), "ПЛOXO")
 
+    def test_crane_logic(self):
+        # Start after the ADC read and stop before the DAC write, docs/compatibility.md.
+        source = (SW / "crane.txt").read_text().splitlines()[:54]
+        outputs = [f"{i + 10}=>И0{i}" for i in range(6)]
+        for pressed, expected in {1: "000000", 3: "000010", 4: "010000", 6: "100101"}.items():
+            inputs = [f'"{int(i == pressed)}"=>СА0{i}' for i in range(1, 7)]
+            text, _ = self.session(source + outputs + inputs + [
+                "СЧЕТ 3", "ПЕЧАТЬ(" + ",".join(f"СА1{i}" for i in range(6)) + ",)"])
+            printed = text.rsplit("CA15,)", 1)[1].split(":")[0]
+            self.assertEqual("".join(printed.split()), expected)
+
     def test_device_12(self):
         with tempfile.TemporaryDirectory() as folder:
             paper = Path(folder) / "print.bin"
