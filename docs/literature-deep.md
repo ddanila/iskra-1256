@@ -126,6 +126,7 @@ and data. A host read takes data from Iskra output, a host write supplies
 Iskra input. The fixture polls before each byte, rejects unready accesses
 and exercises delay, timeout, disconnection, short input and resumption.
 A program and a string array survive a round trip and cold reload.
-Cassette framing, read-only status, readiness rules and retry policy are
-test choices. No physical timing, status bits or historical disk protocol
-are inferred.
+Cassette framing, read-only status, separate busy and absent states and
+retry policy are test choices. The original [host programs](../captures/rostov/README.md)
+treat any nonzero status as ready, so they cannot tell a busy controller from
+an absent one. No physical timing or status bits are inferred.

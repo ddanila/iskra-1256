@@ -138,9 +138,13 @@ Iskra CPU address map. КМН-87 has separate hardware.
 The auxiliary link moves a complete cassette image and a synthetic array
 between host endpoints. It logs the two addresses with logical busy,
 absent and ready states. A bounded poll and a short payload exercise failure
-handling. These events are a test convention. The paper omits the controller
-wiring, status encodings, timing and file framing. The DAC demonstration
+handling. These events are a test convention. The DAC demonstration
 uses the existing 015-11 surrogate. It cannot establish the historical protocol.
+
+The paper omits the controller wiring, status encodings, timing and file
+framing. The author's [1987 host programs](../captures/rostov/README.md) supply
+the ready test, the end-of-transfer timeout and the disk format. The wiring
+and the Искра side of the exchange remain unknown.
 
 ## Leningrad classroom
 

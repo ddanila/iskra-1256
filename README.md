@@ -53,7 +53,8 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 - [Games to play in the browser](https://ddanila.github.io/dac/iskra-games.html)
   and their [rules and typing guides](docs/distribution.md)
 - [Software survey](docs/compatibility.md), [photographed games](docs/games.md),
-  [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/)
+  [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/),
+  [Электроника-60 exchange programs](captures/rostov/README.md)
 - [Historical sources](docs/literature.md), [1982 museum archive](docs/museum.md)
 
 **Verification**

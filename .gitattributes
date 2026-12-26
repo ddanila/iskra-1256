@@ -1,1 +1,2 @@
 captures/cassettes/*.wav filter=lfs diff=lfs merge=lfs -text
+captures/rostov/*.Q -text
