@@ -111,6 +111,12 @@ restored["vocabulary"] = {
     "expected": "Mode 1 shows ACCUMULATOR - СУММАТОР, then waits at the second word. Press ПУСК for each next word. After the twentieth, choose 2, 3 or 4 for a graded test.",
     "corrections": "All 171 statements are present and unchanged. We removed typeset spaces around * and # and typed dashes as minus signs. Use 8 KiB or more. In a test, type each translation with letter keys. A keyword key such as ПРОГР enters different characters.",
 }
+restored["crane"] = {
+    "source": "С. А. Михайлов · Микропроцессорные средства и системы, № 4 (1985), p. 84, fig. 2",
+    "url": "https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1985/mpss-1985-04.pdf#page=43",
+    "expected": "The program stops at line 2 with error 43, because the crane controller it reads through device 32 is absent.",
+    "corrections": "This is a 56-statement fragment of a three-speed motor drive. We read the faint label on line 46 as М08. The article omits the setup of И00–И05, and the thyristor outputs on device 36 have no simulation here.",
+}
 for n, mode in [
     (1, "Enter both measured lengths."),
     (2, "Enter the first horizontal projection directly."),
