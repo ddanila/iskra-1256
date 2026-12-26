@@ -126,7 +126,7 @@ for key, page, expected, repair in [
         "base",
         196,
         "pH falls from 11.72 to 2.60.",
-        "We mirrored the acid routine, reversing pH and indicator comparisons. Enter 1 for indicators.",
+        "The book prints pH and the indicator comparisons reversed from the acid routine. Enter 1 for indicators.",
     ),
     (
         "redox",
@@ -145,7 +145,7 @@ for key, page, expected, repair in [
         "source": f"{book['source']}, p. {page}",
         "url": book["url"],
         "expected": expected + " The last reply selects 1 for screen or 2 for printer.",
-        "corrections": "Experimental OCR reconstruction. We shortened prompts and repaired operators and branch labels. "
+        "corrections": "Experimental reconstruction checked against page images. We shortened prompts and repaired operators and branch labels. "
         + repair
         + " For historical demonstration only.",
     }
@@ -153,7 +153,7 @@ for key, page, expected, repair in [
 games = {
     "ochko": {
         "expected": "The sample hand wins 25. Enter ДА to play again or НЕТ to exit. For a new game enter a seven-digit seed, ДА, a stake and a number from 1 to 36 for each draw. Enter 0 to stand.",
-        "corrections": "All 153 statements are represented. We normalized subroutine numbers and spacing. Folds obscure parts of the jokes on lines 90 and 139. The dealer and card generator follow the printout.",
+        "corrections": "All 153 statements are represented. We normalized subroutine numbers and spacing. A fold obscures the joke on line 90. A 2014 film of the program running from cassette confirms the opening lines and one complete hand. The dealer and card generator follow the printout.",
     },
     "pong": {
         "rally": True,

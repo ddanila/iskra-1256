@@ -414,7 +414,7 @@ def verify(case, text, screens, paper=""):
         rows = screens[-1]["rows"]
         if name == "ochko":
             ok = (" 6 OЧKOB" in result and "BЫ BЫИГPAЛИ" in result and
-                  "БУДETE ИГPATЬ?" in result and result.endswith("?"))
+                  "БУДETE  ИГPATЬ?" in result and result.endswith("?"))
         elif name == "pong":
             ok = (" 0:  0" in result and "ПOДAЧA CЛEBA" in result and
                   sum(row.count("#--#") for row in rows) == 4 and "*" in "".join(rows))

@@ -44,7 +44,6 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 43 | F03 binary output | Appendix 681 pp. 89–91, 110 | F02 reads 40 and 50, F03 reaches the 22FF guard | Numeric packing and range checks missing | Trace the 22A2 and 22BA paths against known byte pairs | local |
 | 44 | Decimal fields | 2319, 2340 and §5.13.6 | Fixed and scientific examples round trip | Malformed input, truncated fields and unusual precisions | Compare raw strings and status on hardware | physical |
 | 45 | Fractional loop limits | 20C0, p. 86 | Positive and negative steps stop at the expected values | Rounding close to equality | Compare sub-unit differences at each selected precision | local |
-| 46 | 1993 workbook Appendix I | §§1.1–1.5, OCR | Corrected statistics and fit sessions run. The OCR data imply a slope of 0.5144463, while the example states 0.508 | Four titration sessions run with inferred operators and illustrative constants | Compare figures, operators and constants with page images | history |
 | 48 | Numeric cassette output | ВЫВОД А(,А01,1) | Count wrap reaches 22F1 | Exit and flush sequence unknown | Compare against a known numeric cassette | local |
 | 49 | Port engineering | РД 31.33.10-87 Appendix 2 | CRT run differs from Figure 4 | Ship parameters and expression transcription | Compare with another copy and reference output | history |
 | 50 | CRT 19 hex | Гангнус line 218 | Pirate marker | Shape and timing unverified | Capture an original БОСГИ screen | physical |
@@ -165,6 +164,8 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 198 | Do the 007-30М1 contacts match the 007-30? | [Legend order](../firmware/keyboard.md#two-keyboards-in-photographs) | The strip order agrees with appendix 1. Caps 8 and 9 add square brackets absent from both ROM tables | No М1 document, code capture or matching ROM revision | Run the trainer's question-mark contact test on an М1, or find its ТО and drawings | physical |
 | 200 | Which text area did production CRTs show? | [ТУ 1.3.4 and two photographs](bosgi.md#proportions-of-the-text-area) | 230 × 150 mm in the revised page, 210 × 150 mm in the early one | Proportions of the DAC display | Photograph a full 64 × 16 screen straight on with a ruler, or measure the outermost characters | physical |
 | 201 | Can a four-track audio recorder write a cassette the 005-33 reads? | [Track positions](p12.md#where-the-two-tracks-lie) | Recording all four audio tracks in one pass covers both drive tracks. Slowed audio compensates for the lower tape speed | Pulse shape after the speed change and skew between the tracks. No attempt is known | Record one short program in the word format of the recovered tapes, load it on a real machine and capture X1:11/12 | physical |
+| 202 | Can the cassettes of Морской бой, Замок and the tennis game be copied? | [2014 film](games.md#games-on-a-2014-film) | Several tapes loaded with errors or missing subroutines in 2014 | Program text and tape condition | Ask the owner for audio of both tracks or printed listings | history |
+| 203 | Which programs do the Искра-1256 textbooks contain? | [Other leads](compatibility.md#other-leads) | Catalogue descriptions only | Listings and dialect | Order library copies or open the НЭБ scan from Russia | history |
 
 ## One capture that would settle several rows
 

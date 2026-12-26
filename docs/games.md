@@ -17,7 +17,7 @@ to the printed number through the last surviving statement. Text after
 СЧЕТ is our replay. We normalized spacing, Cyrillic and Latin lookalikes,
 line wrapping, subroutine numbers and faint punctuation. The photos are
 the primary evidence for exact typography. Regression results below describe
-the emulator, with no known recording of the games on hardware.
+the emulator. Only Очко is also known from [a film of the machine](#games-on-a-2014-film).
 
 On the command line, use `make play PROGRAM=ochko` or another name below.
 The native console accepts raw contacts such as `@06` for a single 6
@@ -30,10 +30,18 @@ first prompt. Browser timing is a host choice.
 [Play in DAC](https://ddanila.github.io/dac/iskra-1256.html?program=ochko)
 
 IMG_20250629_152728, 152816 and 152859 cover lines 1–153.
-The fold crosses the joke on line 90 and torn paper obscures the end of
-the bank-breaking message on line 139. Those phrases are editorial readings.
-Spacing on long lines 119 and 139 is approximate. The card generator,
-dealer rule and accounting come from the listing.
+The fold crosses the joke on line 90, so that phrase is an editorial
+reading. A tear covers a few letters in the middle of line 139. The strings
+on 119 and 139 continue on a second paper row. We pad the first row to 64
+characters, which puts the second one on its own CRT row. The card
+generator, dealer rule and accounting come from the listing.
+
+The [film](https://www.youtube.com/watch?v=HrmktjO4nE4&t=750s) shows the same program loaded from cassette. The
+player enters 212432255, ДА, a bet of 100 and cards 2, 4, 5, 9 and 2. The
+machine answers 4, 8, 11, 18 and 27 points. Our listing gives the same five
+totals and closing messages, which checks the card generator against
+hardware. The [regression](../tests/test_media.py) replays that hand. Line
+118 really says ПЛАЧТЕ, on the paper and on the screen.
 
 Enter a seven-digit seed, ДА and a bet. Give a number from 1 to 36 to
 draw, or 0 to stand. With 1234567, ДА, 25, 1, 0, the player stands on six,
@@ -113,3 +121,21 @@ Enter a seed, a symbol or lane digit (0 for 10), a ticket count and 1
 for another bet or 0 to begin. Seed 1256 gives lane 9, symbol <. Two
 tickets on 9 and three on < produce five winning tickets. Seed 234
 gives lane 1.
+
+## Games on a 2014 film
+
+[«Морской бой на военном компьютере»](https://www.youtube.com/watch?v=HrmktjO4nE4) (kokovin93, 24 minutes) shows
+a working 64 KB machine dated 1986 loading games from its own cassettes.
+The presenter also mentions paper documentation that they plan to scan. We
+know of no published copy of the tapes. The film gives rules and
+messages but no listing except the first lines of Очко, so a version made
+from it would be a new program. Row 202 of the
+[open questions](open-questions.md) tracks the tapes.
+
+| Game | From | What the screen shows |
+|---|---|---|
+| Замок | [8:50](https://www.youtube.com/watch?v=HrmktjO4nE4&t=530s) | Guess a four-digit code. The seed is an odd number of up to eight digits. The tape stops with error 46. |
+| Range to target | [11:30](https://www.youtube.com/watch?v=HrmktjO4nE4&t=690s) | Asks for the distance to the target in kilometres. ОШИБКА 13 at `6 ПЕРЕХ П2`, a missing subroutine. |
+| Очко | [12:30](https://www.youtube.com/watch?v=HrmktjO4nE4&t=750s) | A complete hand and the opening lines of the listing. |
+| Tennis | [14:35](https://www.youtube.com/watch?v=HrmktjO4nE4&t=875s) | A court seen from above and numbered serves. Each serve takes a ball speed in m/s, an elevation and a deviation angle. ОШИБКА 13 at `250 ПЕРЕХ П17`. It is unrelated to [pong](#pong). |
+| Морской бой | [16:00](https://www.youtube.com/watch?v=HrmktjO4nE4&t=960s) | Played to the end. Each side hides four single-cell ships on a 5 × 5 field numbered from 0 to 4. A hit earns another shot. |

@@ -194,22 +194,33 @@ Run `make compatibility CASE=survey1` or `survey2` and inspect
 
 Appendix I of Клещев et al., *Задачник по аналитической химии* contains
 six listings for this machine. The four titration readings are experimental
-reconstructions of §§1.1–1.3. We shortened prompts, repaired OCR confusions
-between plus and multiply, restored labels and kept LN / 2.3. Each 4 KiB
+reconstructions of §§1.1–1.3. We shortened prompts, restored multiplication
+signs and labels and kept LN / 2.3. Each 4 KiB
 demo compares all 18 CRT points against a separate evaluation of the
 chosen formulas. This tests program behavior only. The readings are
 unsuitable for laboratory use.
 
+A [clean scan](http://www.leningrad.su/jj/2012/iskra1256books.rar) of the
+same book shows that most odd operators are misprints in the book rather
+than OCR noise. The listings also correct each other. Line 105 has plus
+signs in the acid program and multiplication in the base program, and
+the plot index `И00+2` of the acid program is `И00*2` in the base one. The
+complexometric listing on pp. 208–210 prints plus for multiply everywhere,
+«2.33H» for 2.3ЗН and no LN on line 62. Our formulas there remain inferences.
+
 * [Acid by base](../software/workbook-acid.txt), p. 189, and
   [base by acid](../software/workbook-base.txt), p. 196. Both use
-  25 mL and 0.01 M solutions. We mirrored the pH formulas and indicator
-  comparisons for the base, retained the fixed post-equivalence denominator
-  and rewrote П30 to reprint the left column beside the right on the CRT.
+  25 mL and 0.01 M solutions. The book prints the mirrored pH formulas and
+  indicator comparisons for the base and the fixed post-equivalence
+  denominator. Lines 33 and 34 trap errors 43 and 44 for an absent and a
+  switched-off printer. We rewrote П30 to reprint the left column beside
+  the right on the CRT.
   For a weak electrolyte, change reply four to 2 and insert the
   dissociation constant before the output choice.
 * [Redox](../software/workbook-redox.txt), p. 202. Lines 20 and 35 use
-  powers of hydrogen concentration. Line 77 uses 2.3 in place of the OCR
-  reading 3.3 and line 107 combines the two hydrogen flags. The iron and
+  powers of hydrogen concentration, as printed. Line 77 uses 2.3 where the
+  book prints 3.3. Line 107 combines the two hydrogen flags И08 and И09
+  where the book prints И03 and И09. The iron and
   permanganate demo supplies illustrative potentials 0.77 and 1.51 V.
 * [Complexometric](../software/workbook-complex.txt), p. 207. We inferred
   the dilution and half-log expressions at 56 and 62, used А04 for pH
@@ -232,11 +243,12 @@ printed program works unchanged.
 * §1.4 has 87 statements. It rejects 13.10 from the five observations,
   prints mean 12.570, deviation 0.0355, interval 0.056 and relative
   error 0.45%. The independent sample deviation is about 0.03559026.
-* §1.5 has 65 statements. For the six pairs in the OCR, the four sums
+* §1.5 has 65 statements. For the six printed pairs, the four sums
   are 3.7, 1.888, 3.29 and 1.683. The fitted intercept and slope are
   approximately −0.0025752 and 0.5144463. PRINT shows −0.0025 and
-  0.5144. The example text gives different coefficients. Verify the
-  source data before treating this as a discrepancy with hardware.
+  0.5144. Page 216 prints −0,0008 and 0,508, then writes the line as
+  y = 0,0008 + 0,508x. The printed data do not give those coefficients,
+  so the disagreement is within the book.
 
 For a replay, save just the numbered OCR lines for each example, from
 statement 1 to 87 or 65 inclusive, as UTF-8. Preserve line breaks and
@@ -291,7 +303,8 @@ round with 40 placements. It also cold-loads a ROM-written cassette.
 [Source map, input sequences and reconstruction limits](games.md).
 The 4 KiB checks cover a hand of Очко, a two-player serve and a
 modern completion of Тараканьи бега. Питон и мыши needs 8 KiB and a
-reconstructed ending. The games run as keyboard listings under П7.
+reconstructed ending. The games run as keyboard listings under П7. A
+[2014 film](games.md#games-on-a-2014-film) shows four more on cassette.
 
 ### Other leads
 
@@ -300,6 +313,25 @@ it requires expanded RAM. [Cassette research](media.md) tracks the missing audio
 [«Лотерея»](https://djvu.online/file/OsQK5HFyNNoJh), *Микропроцессорные
 средства и системы* № 3 (1989), pp. 41–42, describes assessment software.
 No executable listing or recording has been verified.
+
+These books are devoted to programming the machine and should contain
+listings. Library catalogues describe them. We found no open scan.
+
+* Артюхов, *Программирование на входном языке процессора ЭВМ
+  «Искра-1256»*, Омск, ОмИИТ, 1988, 27 pp. The
+  [НЭБ record](https://rusneb.ru/catalog/010003_000061_e67ead7cc88219e5b3fb39633303bc7f/)
+  suggests a digital copy, which the site did not serve to us.
+* Ещин, Тынкевич, Денискин and Левин, *Работа на персональных ЭВМ
+  Искра-1256: практика общения*, Кемерово, КузПИ, 1987, 152 pp.
+* Исаков, Кортов, Черлов and Будеев, *Программирование на микроЭВМ
+  «Искра-1256»*, Свердловск, УПИ, 1988, 83 pp.
+* *Программирование инженерных задач на ЭВМ Искра 1256 (Тренажер)*, 1987,
+  and *Программирование на Фортране микроЭВМ Искра-1256*. Both would
+  concern the [trainer](trainer.md).
+
+Павел Ляховский [recalls](http://klip-game.chat.ru/ru/about.htm) writing
+games for the machine at an institute in Kherson, among them удав,
+виселица and реверси. No copy is known.
 
 ## How to inspect a run
 

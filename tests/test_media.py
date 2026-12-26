@@ -1,6 +1,7 @@
 """Full firmware integration, with no external media or audio required."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -84,6 +85,13 @@ class Media(unittest.TestCase):
 
         _, rows = self.session(game("ochko") + ["ДА"])
         self.assertIn("475.00", "".join(rows))
+        # A hand played from an original cassette, docs/games.md#ochko.
+        listing = game("ochko")
+        hand = "212432255 ДА 100 2 4 5 9 2".split()
+        text, rows = self.session(listing[:listing.index("СЧЕТ") + 1] + hand)
+        scores = re.findall(r"MAЭCTPO +(\d+) OЧKOB", text)
+        self.assertEqual(scores, ["4", "8", "11", "18", "27"])
+        self.assertIn("ИCПЫTAЙTE CBOE CЧACTЬE, ГOCПOДA", [row.strip() for row in rows])
         _, rows = self.session(game("pong") + ["@01"], RALLY=1)
         self.assertIn("1:  0", "".join(rows))
         race = game("bega")
