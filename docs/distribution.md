@@ -10,7 +10,8 @@ to survive a loss of power.
 The [games page](https://ddanila.github.io/dac/iskra-games.html) links every
 guide. For rules, design and timing see [Cascade](cascade.md),
 [Sokoban](sokoban.md), the [maze](maze.md), [2048](game2048.md), the
-[laser](laser.md), [Xonix](xonix.md) and [Junkyard](junkyard.md).
+[laser](laser.md), [Xonix](xonix.md), [Junkyard](junkyard.md) and
+[sea battle](seabattle.md).
 
 ## How to reproduce a release
 

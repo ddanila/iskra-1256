@@ -365,6 +365,15 @@ check-junkyard-browser: browser junkyard
 	node tools/check-realtime.mjs junkyard
 check-browser: check-junkyard-browser
 
+.PHONY: seabattle seabattle-test seabattle-bench seabattle-verify check-seabattle-browser
+seabattle seabattle-test seabattle-bench seabattle-verify: live-runner
+	$(PYTHON) -m tools.seabattle $@
+seabattle-verify: circuit-library-tools
+test: seabattle-test
+check-seabattle-browser: browser seabattle
+	node tools/check-realtime.mjs seabattle
+check-browser: check-seabattle-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))
