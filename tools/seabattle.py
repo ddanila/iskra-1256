@@ -92,6 +92,15 @@ class Side:
         }
 
 
+def report(rows, side):
+    letter, y, result, _, afloat = rows[14][32 * side : 32 * side + 32].split()
+    return ("AБBГДEЖЗИK".index(letter) + 1, int(y)), result, int(afloat)
+
+
+def word(side, cell):
+    return {"Ж": "УБИT", "X": "PAHEH", ".": "MИMO"}[side.view()[cell]]
+
+
 def route(a, b):
     return [6 if b[0] > a[0] else 4] * abs(b[0] - a[0]) + [
         2 if b[1] > a[1] else 8
@@ -154,9 +163,13 @@ def referee(seed, keys, at, order, first, by_hand):
                 assert len(missed) == bool(mine.afloat()), (seed, i, missed)
                 assert not missed & mine.cells
                 mine.water |= missed
-            assert int(rows[14][32:].split()[-1]) == foe.afloat(), (seed, i)
+            assert report(rows, 1) == (cell, word(foe, cell), foe.afloat()), (seed, i)
             if mine.hits | mine.water:
-                assert int(rows[14][:32].split()[-1]) == mine.afloat(), (seed, i)
+                target, result, afloat = report(rows, 0)
+                assert result == word(mine, target), (seed, i)
+                assert afloat == mine.afloat(), (seed, i)
+                # The last reply is the miss, or the shot that ends the game.
+                assert (result == "MИMO") == bool(afloat), (seed, i)
         assert own == mine.view(), (seed, i, "own board")
         want = foe.view()
         if not mine.afloat():
