@@ -117,6 +117,12 @@ restored["crane"] = {
     "expected": "The program stops at line 2 with error 43, because the crane controller it reads through device 32 is absent.",
     "corrections": "This is a 56-statement fragment of a three-speed motor drive. We read the faint label on line 46 as М08. The article omits the setup of И00–И05, and the thyristor outputs on device 36 have no simulation here.",
 }
+restored["izluchatel"] = {
+    "source": "Photographed printout · author, date and origin unknown",
+    "url": "https://github.com/ddanila/iskra-1256/tree/main/captures/izluchatel",
+    "expected": "With every input at 1, the table for 1–10 Hz matches the photographed test run in every digit.",
+    "corrections": "All 197 lines are present and unchanged, including the misprint ШНАЧЕНИЕ on line 56. Ink covers one character in the prompt on line 22, which we read as a dash. If you know who wrote this program, please tell us.",
+}
 for n, mode in [
     (1, "Enter both measured lengths."),
     (2, "Enter the first horizontal projection directly."),

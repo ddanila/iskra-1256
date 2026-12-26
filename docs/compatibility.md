@@ -214,6 +214,12 @@ always asks the words in the same order.
 The strings contain a literal #. On the keyboard that is contact $93, next
 to ! and ". The line-number key $53 leaves nothing inside a string.
 
+### [Излучатель, undated printout](../captures/izluchatel/README.md)
+
+An engineering program for a piezoelectric sound emitter, transcribed from
+photographs. Its author is unknown. The paper includes a test run. The
+emulator [reproduces its table and free memory](../captures/izluchatel/README.md#check-against-the-paper).
+
 ### [Mine surveying, 1986](https://rags.ru/documents/prod/akt_forma/1/metod_27209.html)
 
 Appendix 7 describes [Искра-1Ш](../software/survey1.txt) as taking

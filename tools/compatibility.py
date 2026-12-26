@@ -134,6 +134,7 @@ def cases():
     yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
     yield Case("vocabulary", "Лексика · English vocabulary drill (1990, 8 KiB)", SW / "vocabulary.txt")
     yield Case("crane", "Судовой кран · Three-speed drive fragment (1985)", SW / "crane.txt")
+    yield Case("izluchatel", "Излучатель · Sound emitter design (undated printout)", SW / "izluchatel.txt")
     yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
     yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
     for name, title in {
@@ -411,6 +412,11 @@ def verify(case, text, screens, paper=""):
             return "missing blinker generation or stop"
         stars = [(i, j) for i, row in enumerate(rows) for j, c in enumerate(row) if c == "*"]
         return "" if stars == [(i, 30) for i in (4, 5, 6)] else f"blinker {stars}"
+    if name == "izluchatel":
+        paper = (SW.parent / "captures/izluchatel/results.txt").read_text().splitlines()
+        rows = [" ".join(row.split()) for row in result.splitlines()]
+        found = [row for row in rows if re.search(r"E-1\d$", row)]
+        return "" if found == paper else f"printed table differs {found}"
     if name == "vocabulary":
         ok = "ACCUMULATOR - CУMMATOP" in result and "APPLICATION - " in result
         return "" if ok and result.endswith("?") else "first two words missing"
