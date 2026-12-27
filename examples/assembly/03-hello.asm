@@ -1,4 +1,5 @@
 ; Hello on device 5
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Select the CRT, then send HELLO using command 9.
 .equ CRT, 5
 .equ WRITE, 9

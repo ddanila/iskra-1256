@@ -78,7 +78,7 @@ if (game === "video" || tape) {
   assert.equal(createHash("sha256").update(read("browser/iskra.wasm")).digest("hex"), sha256);
   research = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const listing = execFileSync("git", ["show", research + ":software/" + game + ".txt"], { encoding: "utf8" });
-  assert.deepEqual(listing.trimEnd().split("\n"), program.lines);
+  assert.deepEqual(listing.trimEnd().split("\n").filter(line => !line.startsWith("; ©")), program.lines);
 }
 writeFileSync(new URL("../build/browser/" + (game ?? "live") + ".json", import.meta.url),
-  JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts, ramKiB: program.ramKiB, tape: tape?.toString("base64") }) + "\n");
+  JSON.stringify({ research, core, sha256, credit: program.credit, lines: program.lines, contacts: program.contacts, ramKiB: program.ramKiB, tape: tape?.toString("base64") }) + "\n");

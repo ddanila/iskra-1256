@@ -1,7 +1,9 @@
 """Museum labels and physical contact streams for the programming trainer."""
 if __package__:
+    from .credits import credit, listing
     from .trainer import EXAMPLES, contacts, program
 else:
+    from credits import credit, listing
     from trainer import EXAMPLES, contacts, program
 
 ENGINEERING = "https://djvu.online/file/cdkbW1J2zGWmd"
@@ -15,10 +17,10 @@ CHEM = "Калинкин & Серова · 1988"
 
 def entry(name, title, expected, *, language="FORTRAN IV", **notes):
     path = EXAMPLES / (name + ".txt")
-    source = path.read_text().rstrip()
+    source = listing(path).rstrip()
     start = list(contacts(program(source) + notes.get("modeKeys", "") + "<DISPLAY>"))
     result = dict(id=name, title=title, language=language, lines=source.splitlines(),
-                  expected=expected, **notes)
+                  expected=expected, credit=credit(f"examples/trainer/{name}.txt").notice, **notes)
     data = path.with_suffix(".in")
     if data.is_file():
         values = data.read_text().split()

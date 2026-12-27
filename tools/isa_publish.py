@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from tools import isa_ru as ru
+from tools.credits import MODERN, REPOSITORY
 from tools.isa_audit import SOURCES, TAG, VERSION, effects, primary, source_link
 from tools.isa_entries import FIXTURE, entries
 from tools.isa_findings import ERRATA, FINDINGS, PROOFS
@@ -17,7 +18,7 @@ from tools.isa_manual import CAT, GLOSSARY, ISA, OUT, RULES, inventory
 ROWS = list(entries())
 TABLE = inventory()
 ALIASES = CAT["aliases"]
-URL = f"https://github.com/ddanila/iskra-1256/blob/{TAG}/"
+URL = f"{REPOSITORY}/blob/{TAG}/"
 CHAPTERS = sorted((ISA / "en").glob("*.md"))
 HEADINGS = [p.read_text().splitlines()[0][2:] for p in CHAPTERS]
 LEGEND = ["Control", "Arithmetic", "Memory", "Logic", "Decimal / I/O", "Experimental", "Unresolved"]
@@ -150,13 +151,51 @@ def cover(russian=False):
         )
     if russian:
         return f"""<div><h1>Искра-1256</h1><h2>Архитектура системы команд</h2>
-        <p>Модель для программиста, справочник команд и проверка по схемам</p></div>
+        <p>Модель для программиста, справочник команд и проверка по схемам</p>
+        <p><b>Современная реконструкция, не заводской документ</b><br>{MODERN}</p></div>
         <svg viewBox="0 0 700 178" role="img" aria-label="Все 256 кодов по семействам">{marks}</svg>
         <p>Русское издание &nbsp; / &nbsp; {VERSION}<br>Искра 1256 &nbsp; · &nbsp; Устройство логическое</p>"""
     return f"""<div><h1>Iskra-1256</h1><h2>Instruction Set Architecture</h2>
-    <p>Programmer’s model, operation reference and circuit audit</p></div>
+    <p>Programmer’s model, operation reference and circuit audit</p>
+    <p><b>A modern reconstruction, not a factory document</b><br>{MODERN}</p></div>
     <svg viewBox="0 0 700 178" role="img" aria-label="All 256 encodings by family">{marks}</svg>
     <p>English edition &nbsp; / &nbsp; {VERSION}<br>Искра 1256 &nbsp; · &nbsp; Устройство логическое</p>"""
+
+
+def about(russian=False):
+    """Say first what this document is, who made it and what is old in it."""
+    link = f'<a href="{REPOSITORY}/tree/{TAG}">{REPOSITORY.removeprefix("https://")}</a>'
+    if russian:
+        return f"""<h1>О происхождении документа</h1>
+        <p><b>Это современная реконструкция, составленная в 2026 году. Это не заводской документ
+        и не переиздание руководства 1980-х годов.</b></p>
+        <h2>Что взято из исторических источников</h2>
+        <p>Таблица команд, их обозначения и номинальное время взяты из заводского технического описания
+        3.030.002 ТО, приложение 1, с. 36–44 (около 1982 г., авторы не указаны). Устройство процессора
+        прослежено по заводским схемам.</p>
+        <h2>Что создано в 2026 году</h2>
+        <p>Мнемоники, пояснения, примеры, рисунки, разбор расхождений и проверка по схемам. Всё это
+        подготовлено с помощью большой языковой модели (LLM). Автор проекта Danila Sukharev.</p>
+        <h2>Насколько этому можно доверять</h2>
+        <p>Выводы сделаны по сканам, схемам и моделям. На настоящей машине они не измерены.
+        Спорные места помечены и собраны в приложениях D и E.</p>
+        <p class="probe">{MODERN}<br>Права на исходную документацию принадлежат её правообладателям.<br>
+        Исходные материалы · {link}</p>"""
+    return f"""<h1>About this document</h1>
+    <p><b>This is a modern reconstruction, written in 2026. It is not a factory document and not a
+    reprint of a manual from the 1980s.</b></p>
+    <h2>What comes from period sources</h2>
+    <p>The instruction table, the operation signs and the nominal times come from the factory technical
+    description 3.030.002 ТО, appendix 1, pages 36–44 (c. 1982, authors not named). The processor’s
+    behavior is traced through the factory drawings.</p>
+    <h2>What was made in 2026</h2>
+    <p>The mnemonics, explanations, examples, figures, errata and circuit audit. Danila Sukharev made
+    them with a large language model (LLM).</p>
+    <h2>How far to trust it</h2>
+    <p>The conclusions rest on scans, drawings and models. None has been measured on a real machine.
+    Disputed points are marked and collected in Appendices D and E.</p>
+    <p class="probe">{MODERN}<br>Rights in the original documentation remain with their holders.<br>
+    Sources · {link}</p>"""
 
 
 def contents():
@@ -234,6 +273,7 @@ def chapters():
     import markdown
 
     yield "cover", "Architecture", cover(), "cover"
+    yield "about", "Preamble", about(), ""
     yield "contents", "Reader’s guide", contents(), ""
     for path in CHAPTERS:
         source = path.read_text()
@@ -350,6 +390,7 @@ def russian_chapters():
     import markdown
 
     yield "cover", "Архитектура", cover(True), "cover"
+    yield "about", "Предисловие", about(True), ""
     sources = {p.stem: (ru.DIR / p.name).read_text().split("\n", 1)[1] for p in CHAPTERS}
     sections = {k: v.splitlines()[0][2:] for k, v in sources.items()} | ru.TITLES
     toc = "".join(
@@ -476,10 +517,13 @@ def render(parts, full, russian=False):
         if russian
         else "Iskra-1256 · Instruction Set Architecture"
     )
+    title += f" · {MODERN}"
+    origin = "современная реконструкция" if russian else "modern reconstruction"
     sheets = []
     for j, (key, label, body, style) in enumerate(parts, 1):
         sheets.append(f'''<section id="{key}" class="{style}"><header><span>ISKRA / 1256</span><span>{label}</span></header>
-        {body}<footer><span>ISA · {VERSION} &nbsp; / &nbsp; {lang.upper()}</span><span>{j:02}</span></footer></section>''')
+        {body}<footer><span>ISA · {VERSION} &nbsp; / &nbsp; {lang.upper()}</span>
+        <span>{origin} · {MODERN}</span><span>{j:02}</span></footer></section>''')
     content = nav + "".join(sheets)
     ids = re.findall(' id="([^"]+)"', content)
     assert len(set(ids)) == len(ids) and set(re.findall('href="#([^"]+)"', content)) <= set(ids)
@@ -509,7 +553,9 @@ def pdf(name, count):
         )
     text = subprocess.check_output(["pdftotext", "-layout", dest, "-"], text=True)
     pages = text.split("\f")[:-1]
-    if len(pages) != count or not all(VERSION in p for p in pages):
+    if len(pages) != count or not all(
+        VERSION in p and MODERN.lower() in p.lower() for p in pages
+    ):
         raise ValueError(f"{name} pagination {len(pages)} expected {count}")
     for r in ROWS:
         if r["soviet"] not in text or r["mnemonic"] not in text:

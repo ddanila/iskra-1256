@@ -58,6 +58,7 @@ footer{padding:1em 0;font-size:.88em}
 <header><span class="tag">Iskra-1256 &nbsp; / &nbsp; П7</span><a id="other"></a></header>
 <div class="line"><h1 id="title"></h1><a id="pdf" download>Printable guide ↓</a></div>
 <small id="stats"></small>
+<p id="credit"></p>
 <details id="start"><summary>Before you type · keyboard &amp; practice</summary></details>
 <section>
 <div class="line"><span class="tag" id="group"></span>
@@ -82,7 +83,7 @@ footer{padding:1em 0;font-size:.88em}
 <div id="print"></div>
 <script>
 const data = /*DATA*/;
-const {program,version,rows,blocks,layout,commands}=data;
+const {program,version,credit,rows,blocks,layout,commands}=data;
 const $=id=>document.getElementById(id);
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const game={
@@ -99,7 +100,10 @@ const game={
 }[program];
 const title=game?game[0]+' '+data.edition+' · '+game[1]:'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';
-document.title=title+' | Iskra-1256';
+document.title=title+' | Iskra-1256 | '+credit;
+// Say on the first screen and on every sheet that this is new software.
+const origin='<b>'+credit+'</b> · Modern software for a computer of the 1980s, not a period program. <a href="https://github.com/ddanila/iskra-1256">github.com/ddanila/iskra-1256</a>';
+$('credit').innerHTML=origin;
 $('title').textContent=title;
 $('other').href='../'+other+'/'+other+'.html';
 $('other').textContent=game?'Practice first →':'Type Cascade →';
@@ -172,7 +176,7 @@ const tape=`
 $('start').insertAdjacentHTML('beforeend',intro);
 $('fix').insertAdjacentHTML('beforeend',repairs);
 $('tape').insertAdjacentHTML('beforeend',tape);
-$('files').innerHTML='Edition '+version+' · '+[['txt','Source'],['html','Offline guide'],['json','Instructions'],['tap','Emulator tape'],['flux','Research pulses']].filter(([ext])=>short||ext!=='flux').map(([ext,label])=>'<a download href="'+program+'.'+ext+'">'+label+'</a>').join(' · ')+
+$('files').innerHTML='<p>'+credit+'</p>Edition '+version+' · '+[['txt','Source'],['html','Offline guide'],['json','Instructions'],['tap','Emulator tape'],['flux','Research pulses']].filter(([ext])=>short||ext!=='flux').map(([ext,label])=>'<a download href="'+program+'.'+ext+'">'+label+'</a>').join(' · ')+
   ' · <a download href="manifest.json">Checksums</a><p>Verified in emulation only. '+(short?'Neither tape file is playable audio. Download the PDF or offline guide':'The tape file is not playable audio. Download the offline guide')+' before leaving this page.</p>';
 const key='iskra-entry:'+program+':'+version;
 let state={at:1,done:[]};
@@ -231,8 +235,8 @@ $('next').onclick=()=>{
   else{$('tape').open=true;$('tape').scrollIntoView()}
 };
 show(state.at);
-const head=label=>'<header><b>ISKRA-1256 &nbsp; / &nbsp; П7 &nbsp; · &nbsp; '+title+'</b><span>'+label+' &nbsp; / &nbsp; '+version+'</span></header>';
-$('print').innerHTML='<article>'+head('Start')+'<h1>'+title+'</h1>'+stats+keyboard([84,82,109])+intro+'</article>'+
+const head=label=>'<header><b>ISKRA-1256 &nbsp; / &nbsp; П7 &nbsp; · &nbsp; '+title+'</b><span>'+label+' &nbsp; / &nbsp; '+version+'</span><small>'+credit+'</small></header>';
+$('print').innerHTML='<article>'+head('Start')+'<h1>'+title+'</h1><p>'+origin+'</p>'+stats+keyboard([84,82,109])+intro+'</article>'+
   blocks.map((b,i)=>'<article>'+head('Group '+(i+1)+' of '+blocks.length)+'<h2>Statements '+b.first+'–'+b.last+'</h2>'+
     '<p>Display above · keys below · ⇧ hold НИЖНИЙ РЕГИСТР · — space</p>'+
     rows.slice(b.first-1,b.last).map(r=>'<div class="entry"><pre>'+esc(r.echo)+(r.listing?'     ЛИСТ → '+esc(r.listing):'')+'</pre>'+strip(r.steps)+'</div>').join('')+

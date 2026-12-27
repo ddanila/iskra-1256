@@ -1,2 +1,3 @@
+; © Искра-1256 programming manual, authors not named, c. 1982. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681
 2^210=>А00
 2*2^209=>А00

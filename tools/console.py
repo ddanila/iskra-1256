@@ -9,9 +9,11 @@ import sys
 import tempfile
 
 if __package__:
+    from .credits import MARK
     from .functional import OUT
     from .rom import charset
 else:
+    from credits import MARK
     from functional import OUT
     from rom import charset
 
@@ -138,6 +140,8 @@ SCREEN = (
 
 
 def encode(line):
+    if MARK.fullmatch(line):
+        return b""
     line, marker, after = (
         line.rstrip().rpartition(" ~") if " ~" in line else (line, "", "")
     )

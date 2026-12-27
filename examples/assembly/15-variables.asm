@@ -1,4 +1,5 @@
 ; Variable allocation and arrays
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; The fixed cell splits the range. The array starts at $43.
 .ram $40, $7F
 .var samples, 4

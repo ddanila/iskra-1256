@@ -1,3 +1,4 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // Print all 16 decimal digits, most significant first.
 export proc print_decimal(value: decimal)
     put(48 + digit(value, 15))

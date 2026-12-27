@@ -9,6 +9,7 @@ import unittest
 
 from tools.compatibility import SW, frames
 from tools.console import KEYS, command, display, encode
+from tools.credits import listing
 
 
 class Media(unittest.TestCase):
@@ -30,7 +31,7 @@ class Media(unittest.TestCase):
 
     def test_adc_transfer(self):
         # Print the four acquired strings before the demo's display routine.
-        lines = (SW / "adc.txt").read_text().splitlines()
+        lines = listing(SW / "adc.txt").splitlines()
         lines = lines[:2] + [
             "#СЕЛЕКТ(3,12,128)", "#ПЕЧАТЬ(СА00,СА01,СА02,СА03,,)", "#СЕЛЕКТ(3,5,64)"
         ] + lines[lines.index("#П01"):lines.index("#П02")] + ["СЧЕТ"]
@@ -46,13 +47,13 @@ class Media(unittest.TestCase):
 
     def test_sizes(self):
         for kib in (4, 8, 16, 32, 48, 64):
-            _, rows = self.session((SW / "factory-07.txt").read_text().splitlines(), RAM_KIB=kib)
+            _, rows = self.session(listing(SW / "factory-07.txt").splitlines(), RAM_KIB=kib)
             self.assertIn(f" - {kib} KБAЙT", "\n".join(rows))
 
     def test_island_cold_load_and_move(self):
         with tempfile.TemporaryDirectory() as folder:
             image = Path(folder) / "island.tap"
-            lines = (SW / "treasure-island.txt").read_text().splitlines()
+            lines = listing(SW / "treasure-island.txt").splitlines()
             self.session(lines[:lines.index("СЧЕТ")] + ["ВЫВОДП(,)"], TAPE_OUT=image)
             raw = image.read_bytes()
             self.assertEqual(len(raw) % 256, 0)
@@ -72,7 +73,7 @@ class Media(unittest.TestCase):
             self.assertIn("TEST", rows)
 
     def test_island_victory_and_next_round(self):
-        lines = (SW / "treasure-island.txt").read_text().splitlines()
+        lines = listing(SW / "treasure-island.txt").splitlines()
         route = "33333333333336666936666699336936666666666636666699399336"
         text, rows = self.session(lines + ["@" + "".join("0" + d for d in route)])
         result = text.rsplit(":CЧET", 1)[1]
@@ -82,14 +83,14 @@ class Media(unittest.TestCase):
 
     def test_photographed_games(self):
         def game(name):
-            return (SW / (name + ".txt")).read_text().splitlines()
+            return listing(SW / (name + ".txt")).splitlines()
 
         _, rows = self.session(game("ochko") + ["ДА"])
         self.assertIn("475.00", "".join(rows))
         # A hand played from an original cassette, docs/games.md#ochko.
-        listing = game("ochko")
+        text = game("ochko")
         hand = "212432255 ДА 100 2 4 5 9 2".split()
-        text, rows = self.session(listing[:listing.index("СЧЕТ") + 1] + hand)
+        text, rows = self.session(text[:text.index("СЧЕТ") + 1] + hand)
         scores = re.findall(r"MAЭCTPO +(\d+) OЧKOB", text)
         self.assertEqual(scores, ["4", "8", "11", "18", "27"])
         self.assertIn("ИCПЫTAЙTE CBOE CЧACTЬE, ГOCПOДA", [row.strip() for row in rows])
@@ -107,7 +108,7 @@ class Media(unittest.TestCase):
         self.assertIn("ЗAИГPAЛCЯ", "".join(rows))
 
     def test_vocabulary(self):
-        source = (SW / "vocabulary.txt").read_text().splitlines()
+        source = listing(SW / "vocabulary.txt").splitlines()
         source = source[:source.index("СЧЕТ") + 1]
         words = [re.match(r'#"([^*]+)\*([^#]+)#', line).groups() for line in source[3:23]]
 
@@ -144,7 +145,7 @@ class Media(unittest.TestCase):
 
     def test_crane_logic(self):
         # Start after the ADC read and stop before the DAC write, docs/compatibility.md.
-        source = (SW / "crane.txt").read_text().splitlines()[:54]
+        source = listing(SW / "crane.txt").splitlines()[:54]
         outputs = [f"{i + 10}=>И0{i}" for i in range(6)]
         for pressed, expected in {1: "000000", 3: "000010", 4: "010000", 6: "100101"}.items():
             inputs = [f'"{int(i == pressed)}"=>СА0{i}' for i in range(1, 7)]

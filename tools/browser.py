@@ -9,6 +9,7 @@ import trainer
 import trainer_catalog
 from assembler import firmware_symbols, isa, project
 from console import KEYS, display, screen_text
+from credits import MODERN, REPOSITORY, listing
 from functional import ROOT, image
 
 out = ROOT / "build/browser"
@@ -92,6 +93,7 @@ def lesson(path):
     + (ROOT / "tools/toolchain.mjs").read_text()
 )
 data = {
+    "credit": f"{MODERN}. Period programs carry their own credit.",
     "instructions": isa(),
     "firmwareSymbols": {name: firmware_symbols(name) for name in ("p7", "trainer")},
     "research": revision(ROOT),
@@ -111,12 +113,15 @@ data = {
         "programs": catalog["trainer"]["programs"],
         "exercises": trainer_catalog.exercises() + trainer_catalog.manual_programs(),
     },
-    "mooring": (ROOT / "examples/mooring/listing.txt").read_text()
+    "mooring": listing(ROOT / "examples/mooring/listing.txt")
     + "ЛИСТ\nСЧЕТ\n"
     + (ROOT / "examples/mooring/inputs.txt").read_text(),
 }
 (out / "machine.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 (out / "NOTICE.txt").write_text(
+    f"Modern software and research: {MODERN}. {REPOSITORY}\n"
+    "Period programs and ROM bytes belong to their authors. Each program in machine.json\n"
+    f"has its own credit. See {REPOSITORY}/blob/main/docs/attribution.md\n\n"
     "DAC Emulation\n"
     + (core / "LICENSE").read_text()
     + "\nIskra hardware archive (radioegor146/iskra-1256)\n"

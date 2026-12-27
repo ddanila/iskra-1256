@@ -1,3 +1,4 @@
+; © РД 31.33.10-87, appendix 2, 1987. Period work, transcribed by LLM, Danila Sukharev, 2026. Source: https://meganorm.ru/Data2/1/4294817/4294817443.pdf
 #СЕЛЕКТ(0,0,0)
 #СЕЛЕКТ(1,18,10)
 #СЕЛЕКТ(2,6,240)

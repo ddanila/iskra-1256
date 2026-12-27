@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Unsigned byte arithmetic. Both inputs may be destroyed.
 .proc multiply
 .param a, byte, B0

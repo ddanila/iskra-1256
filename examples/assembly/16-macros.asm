@@ -1,4 +1,5 @@
 ; Repeated macro with private labels
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 .reg counter, B0
 .macro count_to limit
 .loop:

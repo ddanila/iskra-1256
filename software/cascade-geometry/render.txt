@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 #HEX(0А08080808)=>СА01
 #"XX  "=>СА02
 #1=>И02

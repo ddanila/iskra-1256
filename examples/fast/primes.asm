@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; B0 candidate, B1 count, B2 divisor, B3 remainder.
     ST B1
 candidate:

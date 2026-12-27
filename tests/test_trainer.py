@@ -1,6 +1,7 @@
 """Upper ROM pair, 4 KiB, physical contacts in and display bytes out."""
 import unittest
 
+from tools.credits import listing
 from tools.trainer import EXAMPLES, contacts, prepare, replay
 
 
@@ -10,7 +11,7 @@ class Trainer(unittest.TestCase):
         prepare()
 
     def execute(self, name, data=""):
-        source = (EXAMPLES / (name + ".txt")).read_text().rstrip()
+        source = listing(EXAMPLES / (name + ".txt")).rstrip()
         out = replay(source + "$$<DISPLAY>" + data)
         self.assertNotIn(b"ERROR", out)
         self.assertNotIn(b"BUST", out)
@@ -50,7 +51,7 @@ class Trainer(unittest.TestCase):
 
     def test_program_two_twelfth_point(self):
         data = "12 1 2 3 4 5 6 7 8 9 10 11 12 2 4 6 9 10 12 14 16 18 20 22 24 2 4 6 "
-        source = (EXAMPLES / "calibration2.txt").read_text().rstrip()
+        source = listing(EXAMPLES / "calibration2.txt").rstrip()
         printed = source.replace("TS(11)=", "TS(10)=").replace(",2.23,2.20", ",2.23")
         self.assertIn(b"!0105 ERROR", replay(printed + "$$<DISPLAY>" + data))
         self.assertIn(b"2.4923    0.2336", self.execute("calibration2", data))

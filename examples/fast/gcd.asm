@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Positive inputs. Trial subtraction also detects equality on the next test.
 again:
     ADD B0

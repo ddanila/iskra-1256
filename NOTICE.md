@@ -1,4 +1,10 @@
-# Iskra video project credits
+# Credits
+
+[Who made what, and when](docs/attribution.md) lists the author, year and
+source of every program and document here. It separates period works from
+new ones, which are © LLM, Danila Sukharev, 2026.
+
+## Video project
 
 Bad Apple!! is a reference workload for this research. This repository
 holds the player and converter without the third-party video, soundtrack
@@ -17,7 +23,7 @@ Use material you have permission to convert. Keep third-party source files,
 converted frames, tapes and local playback packages out of repository commits
 and museum releases. The film below is the only exception.
 
-## The film in the museum
+### The film in the museum
 
 DAC plays an unofficial, non-commercial fan conversion of Anira's animation:
 64 × 16 cells, 8 frames a second and no sound. The museum hosts the cassette

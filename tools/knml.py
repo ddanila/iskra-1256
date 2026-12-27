@@ -3,13 +3,14 @@
 import subprocess
 from pathlib import Path
 from .analog_run import ROOT, command, display, encode
+from .credits import listing
 
 SOURCE = Path("software/factory-knml-entry.txt")
 
 
 def probe():
     ROOT.mkdir(exist_ok=True, parents=True)
-    contacts = b"".join(encode(line) for line in SOURCE.read_text().splitlines())
+    contacts = b"".join(encode(line) for line in listing(SOURCE).splitlines())
     packet = b"".join(Path(x).read_bytes() for x in command()[1:]) + contacts
     traces = []
     for engine in ("reference", "edge"):

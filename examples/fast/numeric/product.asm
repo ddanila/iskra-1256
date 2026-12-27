@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Q4.12 benchmark, nonnegative inputs B1:B0 and B3:B2.
 ; Keep a 32-bit product in B7:B4. Four final shifts align the
 ; high word with the binary point. B7:B6 is the return value.

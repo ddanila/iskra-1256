@@ -1,3 +1,4 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 byte data[256]
 
 proc main(n: byte)

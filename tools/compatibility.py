@@ -14,9 +14,11 @@ from urllib.request import urlopen
 
 if __package__:
     from .console import command, display, encode, screen_text
+    from .credits import listing
     from .functional import ROOT, fragments, image
 else:
     from console import command, display, encode, screen_text
+    from credits import listing
     from functional import ROOT, fragments, image
 
 OUT = ROOT / "build/compatibility"
@@ -649,7 +651,7 @@ def run(case):
     ):
         artifact.unlink(missing_ok=True)
     keys = bytearray()
-    source = case.path.read_text().splitlines()
+    source = listing(case.path).splitlines()
     line_numbers = []
     for i, line in enumerate(source, 1):
         try:

@@ -1,6 +1,7 @@
 """Reef crossing. Two scrolling planes, with a photographic negative on the way back."""
 
 from .console import encode
+from .credits import SCREEN
 
 WIDTH, HEIGHT, STEPS = 48, 10, 18
 WHITE = 0x76
@@ -40,7 +41,7 @@ def listing():
         for offset, ch in [(0, " Ж"), (10, "Ж ")]:
             s = "".join(ch[b == WHITE] for b in row)
             lines.append(f'"{s}"=>СА{i + offset:02}')
-    lines += ["ПЕЧАТЬ(HEX(0F03),,)", "М00"]
+    lines += [f'ПЕЧАТЬ(HEX(0F030D{"0A" * 15}),"{SCREEN}",,)', "М00"]
     for base in (0, 10):
         lines += [
             "1=>И00",

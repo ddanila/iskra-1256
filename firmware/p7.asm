@@ -1,3 +1,4 @@
+; © Искра-1256 ROM developers, not named, c. 1982. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://github.com/radioegor146/iskra-1256
 ; П7 functional hypotheses, reader offsets. CALL13 leaves bank selection explicit.
 ; Entry points outside the reconstruction. Names describe the calling context.
 .equ copy_tail_continue, $2184

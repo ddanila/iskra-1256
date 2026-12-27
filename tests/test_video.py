@@ -1,9 +1,9 @@
 """Small codec and tape controls without external video, ROM or NumPy."""
 
-from pathlib import Path
 import random
 import unittest
 
+from tools import credits
 from tools import video_journey as journey
 from tools.video import schedule
 from tools.video_codec import WHITE, decode_frame, encode, options, records, runs
@@ -32,7 +32,7 @@ class Video(unittest.TestCase):
 
     def test_commands(self):
         frames = list(scene())
-        self.assertEqual(listing(), Path("software/video.txt").read_text())
+        self.assertEqual(listing(), credits.listing("software/video.txt"))
         self.assertEqual(len(frames), 36)
         for a, b in zip(frames, frames[1:]):
             for body in options(a, b, 48):

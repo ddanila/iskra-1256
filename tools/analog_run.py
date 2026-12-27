@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 from .console import encode, display, command
+from .credits import listing
 
 ROOT = Path("build/adoption")
 if os.getenv("ISKRA_ANALOG_MODEL") in ("sar", "sar-tolerance"):
@@ -12,7 +13,7 @@ SOURCE = Path("software/factory-analog.txt")
 
 
 def contacts(port=36):
-    source = SOURCE.read_text()
+    source = listing(SOURCE)
     if source.count("36=>И12") != 1:
         raise ValueError("expected one output assignment")
     source = source.replace("36=>И12", f"{port}=>И12")

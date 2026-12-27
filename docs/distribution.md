@@ -26,6 +26,8 @@ Each manifest identifies the research revision and hashes the files in its direc
 Chrome can change PDF metadata between renders. Check the hashes of the
 published files against their accompanying manifest.
 
+Every page, printed sheet and data file names its [author and year](attribution.md).
+
 The [generator](../tools/distribution.py) reads the shared workload catalog.
 It accepts numbered П7 statements followed by a separate СЧЕТ, on 4 KiB or, for the large chess program, 64 KiB.
 That kit leaves out the printed sheets and the pulse recording, which would

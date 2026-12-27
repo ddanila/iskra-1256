@@ -116,6 +116,11 @@ Firmware maps have [their own export](docs/firmware-audit.md#publish-to-dac).
 
 ## Sources and ownership
 
+This is a modern project about a machine of the 1980s. New programs, tools
+and documents are © LLM, Danila Sukharev, 2026. Period programs and manuals
+belong to their authors. [Who made what, and when](docs/attribution.md)
+credits each one, and every artifact carries its own notice.
+
 Submodules pin [Valerii Klachkov's drawings and viewer](https://github.com/vklachkov/iskra-1256-schematics)
 through [Danila's fork](https://github.com/ddanila/iskra-1256-schematics), the
 [hardware, reader and ROM evidence](https://github.com/radioegor146/iskra-1256)

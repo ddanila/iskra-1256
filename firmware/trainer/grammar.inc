@@ -1,3 +1,4 @@
+; © Искра-1256 ROM developers, not named, c. 1982. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://github.com/radioegor146/iskra-1256
 ; $2389 reads pointer one and $238B saves the descriptor in A0 for $2564.
 ; A call stores a page relative to $1600 and an offset. $2587 advances
 ; before reading the offset. $258B saves the cursor on that byte, then

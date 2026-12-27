@@ -1,4 +1,5 @@
 ; БОСГИ character chart
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 .reg character, B0
 ; Write all 96 screen codes from 20 to 7F, including the blank.
     ADDI     5

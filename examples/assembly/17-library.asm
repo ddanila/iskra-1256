@@ -1,4 +1,5 @@
 ; Include a CRT routine
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 .equ CRT, 5
 .equ STARS, 3
 start:

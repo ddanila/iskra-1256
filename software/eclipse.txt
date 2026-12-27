@@ -1,6 +1,8 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 #СЕЛЕКТ(0,0,0)
 #СЕЛЕКТ(3,5,255)
 #СЕЛЕКТ(1,64,27)
+#ПЕЧАТЬ(HEX(0E03),"(C) LLM, DANILA SUKHAREV, 2026",,)
 #ВВОДА("ИК",СА00,24)
 #СА02=>СА24
 #STR(СА21,1,32)=>STR(СА24,33,32)

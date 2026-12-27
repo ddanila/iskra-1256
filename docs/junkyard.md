@@ -59,7 +59,7 @@ These are [nominal times](functional.md#continuous-execution) from
 | 12 | 0.69 s | 0.89 s |
 | 16 | 0.85 s | 1.09 s |
 
-At least 594 bytes remain free during play.
+At least 554 bytes remain free during play.
 
 ## Verification
 

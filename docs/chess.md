@@ -39,7 +39,7 @@ and `*` marks a black piece. The letters are П pawn, К knight, С bishop,
 | Refused move | НЕЛЬЗЯ and a bell | The question mark returns |
 | Openings | 36 lines and a tree of replies | None |
 
-Castling would need about 800 bytes, and the small program leaves about 80.
+Castling would need about 800 bytes, and the small program leaves about 40.
 
 ## Choose a level
 

@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Q4.12 benchmark. Nonnegative B1:B0 divided by positive B3:B2.
 ; Feed 16 dividend bits and twelve zeroes into B5:B4. The running
 ; remainder is smaller than the divisor, so its double fits 16 bits.

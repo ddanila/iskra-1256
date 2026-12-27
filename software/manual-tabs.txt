@@ -1,3 +1,4 @@
+; © Искра-1256 programming manual, authors not named, c. 1982. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681
 #ПЕЧАТЬ("СИНУС",F09(10),"ТАНГЕНС",)
 #ПЕЧАТЬ(F09(4),"СЕК",F09(10),"РАД",F09(17),"ГРАД",)
 СЧЕТ

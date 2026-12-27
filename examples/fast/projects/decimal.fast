@@ -1,3 +1,4 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 // Whole cents, including values larger than JavaScript's safe integer range.
 proc main(balance: decimal, deposit: decimal): decimal
     bool overflow = add_carry(balance, deposit)

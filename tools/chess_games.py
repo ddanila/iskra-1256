@@ -20,6 +20,7 @@ import chess.engine
 from . import chess_book, realtime
 from .cascade import contacts
 from .console import screen_text
+from .credits import listing
 
 OUT = Path("build/chess")
 START_KEY, STOP_KEY = 81, 78
@@ -172,7 +173,7 @@ class Large(Player):
     results = ("МАТ", "ПАТ", "НЕЧЕМ", "ПОВТОР", "50")
 
     def lines(self, book):
-        lines = self.source.read_text().splitlines()
+        lines = listing(self.source).splitlines()
         board, field = self.board, []
         for square in chess.SQUARES:
             man = board.piece_at(square)
@@ -184,7 +185,7 @@ class Large(Player):
         i = next(i for i, line in enumerate(lines) if line.endswith("=>СА58"))
         lines[i : i + 2] = [f'#"{"".join(field)}"=>СА58', f'#"{state}"=>STR(СА58,65,{len(state)})']
         clock = f"{board.halfmove_clock:02X}"
-        swap(lines, "#HEX(0000)=>STR(СА07,91,2)", f"#HEX({clock}00)=>STR(СА07,91,2)")
+        swap(lines, "#HEX(000039)=>STR(СА07,91,3)", f"#HEX({clock}0039)=>STR(СА07,91,3)")
         if not book:
             swap(lines, '#"1"=>STR(СА07,95,1)', '#"0"=>STR(СА07,95,1)')
         return lines
@@ -242,7 +243,7 @@ class Small(Player):
         super().__init__(without_castling(fen), white)
 
     def lines(self, book):
-        lines = self.source.read_text().splitlines()
+        lines = listing(self.source).splitlines()
         board = self.board
         i = next(i for i, line in enumerate(lines) if line.endswith("=>STR(СА00,21,8)"))
         for rank in range(8):

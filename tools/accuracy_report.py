@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .console import command, encode
+from .credits import listing
 from .p7 import acquisition_evidence
 
 OUT = Path("build/accuracy")
@@ -153,7 +154,7 @@ def timing(sessions):
 
     timed = dict(sessions)
     keys = b"".join(
-        encode(s) for s in Path("software/factory-03.txt").read_text().splitlines()
+        encode(s) for s in listing("software/factory-03.txt").splitlines()
     )
     for name, contacts in [
         ("p7 boot", []),

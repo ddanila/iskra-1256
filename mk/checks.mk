@@ -71,3 +71,11 @@ trainer-relocation-verify: trainer circuit-library-tools
 .PHONY: branch-controls-verify
 branch-controls-verify: functional trainer circuit-library-tools
 	$(PYTHON) -m tools.branch_controls
+
+# Write the notice from docs/attribution.md at the top of each program.
+.PHONY: credits credits-check
+credits:
+	$(PYTHON) -m tools.credits
+credits-check:
+	$(PYTHON) -m tools.credits --check
+test-fast: credits-check

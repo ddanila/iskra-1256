@@ -3,6 +3,7 @@
 from collections import Counter
 import json
 from pathlib import Path
+from .credits import SCREEN
 from .video_codec import check
 
 W, H = 32, 8
@@ -200,6 +201,7 @@ def compile_show(spec, extra=0):
         "СЕЛЕКТ(0,0,0)",
         "СЕЛЕКТ(3,5,255)",
         setup,
+        f'ПЕЧАТЬ(HEX(0E03),"{SCREEN}",,)',
         f'ВВОДА("ИК",СА00,{len(atlas)})',
     ]
     for k, (i, j) in enumerate(setup_joins):

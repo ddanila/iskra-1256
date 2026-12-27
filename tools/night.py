@@ -6,10 +6,11 @@ import time
 
 from . import realtime
 from .console import display, encode
+from .credits import listing
 
 
 def main():
-    source = Path("software/night.txt").read_text().splitlines()
+    source = listing("software/night.txt").splitlines()
     strips = [line.split('"')[1] for line in source if line.startswith('#"')]
     assert len(strips) == 12 and all(len(row) == 100 for row in strips)
     keys = b"".join(map(encode, source)).decode().split()

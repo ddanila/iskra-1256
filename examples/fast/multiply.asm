@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Unrolled shift and add. Test multiplier bits from high to low.
     ST B2
     ADD B1

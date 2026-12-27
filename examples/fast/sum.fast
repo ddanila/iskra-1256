@@ -1,3 +1,4 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 proc main(n: byte): byte
     byte total = 0
     for i = n downto 0

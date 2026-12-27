@@ -9,6 +9,7 @@ import sys
 from . import realtime
 from .cascade import contacts
 from .console import screen_text
+from .credits import SCREEN
 
 OUT = Path("build/game2048")
 GAME = json.loads(Path("build/workloads.json").read_text())["game2048"]
@@ -142,7 +143,7 @@ def agree(rows, model):
     assert int(rows[3][44:]) == model.score, (model.score, rows)
     assert int(rows[6][44:]) == model.best, (model.best, rows)
     assert rows[13][44:].strip() == model.note, (model.note, rows)
-    assert not rows[15].strip(), rows
+    assert rows[15].strip() == SCREEN, rows
 
 
 def check(case):

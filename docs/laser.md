@@ -55,7 +55,7 @@ These are [nominal times](functional.md#continuous-execution) from
 | Choosing a mirror, median and longest | 0.4 and 1.4 s |
 
 Long beams on high levels can take over 3.6 s. The machine keeps one key
-pressed meanwhile. At least 296 bytes remain free during play.
+pressed meanwhile. At least 259 bytes remain free during play.
 
 ## Verification
 

@@ -12,8 +12,8 @@ To verify a copy, run `shasum -a 256 -c /path/to/docs/games.sha256` in
 the directory containing the eleven photographs.
 
 Each source file uses one keyboard statement per line up to СЧЕТ.
-A leading # enters a program line. The line number in the file corresponds
-to the printed number through the last surviving statement. Text after
+A leading # enters a program line. The first line of the file is a credit,
+so printed statement n is on line n + 1 through the last surviving one. Text after
 СЧЕТ is our replay. We normalized spacing, Cyrillic and Latin lookalikes,
 line wrapping, subroutine numbers and faint punctuation. The photos are
 the primary evidence for exact typography. Regression results below describe

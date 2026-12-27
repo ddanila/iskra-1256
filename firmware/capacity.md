@@ -160,7 +160,7 @@ every byte up to the address limit, including the last one.
 
 At step 39,936 $2C9F writes $1F at $012D, exactly BB:A2. The next
 comparison gives $2C − $2D = $FF with W2 clear. At step 39,974
-$2A0F calls [compiler_cleanup](p7.asm#L337) before $012C can be
+$2A0F calls [compiler_cleanup](p7.asm#L338) before $012C can be
 written. Restoring the saved state at $3400 and taking $0713 yields
 error 2 and a new prompt at $01CC.
 

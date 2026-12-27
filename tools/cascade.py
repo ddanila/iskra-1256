@@ -10,6 +10,7 @@ from statistics import median
 
 from . import cascade_pieces, realtime
 from .console import command, display, encode, screen_text
+from .credits import SCREEN
 
 OUT = Path("build/cascade")
 GAME = json.loads(Path("build/workloads.json").read_text())["cascade"]
@@ -85,6 +86,9 @@ def fixture_lines(source, rows, piece, cleared, spare=0, visible=True):
         # Make room by leaving out the key hints, which no check reads.
         start = lines.index("#8=>И01")
         del lines[start : lines.index("#14=>И01")]
+    if rows:
+        # The settled rows need the memory of the credit, which no check reads.
+        lines = [line for line in lines if SCREEN not in line]
     allocate(lines, spare)
     start = lines.index("#3=>А00")
     left, right = sides(lines)

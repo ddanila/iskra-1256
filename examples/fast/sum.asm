@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; B0 holds n. Add n through zero, leaving the sum in B1.
     ST B1
 again:

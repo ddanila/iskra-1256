@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; All three routines cover offsets 255 through 0 inclusive.
 .proc checksum
 .param p, page, B0

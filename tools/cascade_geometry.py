@@ -9,6 +9,7 @@ import sys
 
 from . import cascade, distribution, physical, realtime
 from .console import command
+from .credits import listing
 
 ROOT = cascade.OUT / "geometry"
 SOURCE = Path("software/cascade-geometry")
@@ -75,7 +76,7 @@ def workload(name):
     ]
     lines = base[:5] + ["#ПЕРЕХ П12"] + base[first:start] + lookup + base[stop:-1]
     for part in (name, "render"):
-        lines.extend((SOURCE / (part + ".txt")).read_text().splitlines())
+        lines.extend(listing(SOURCE / (part + ".txt")).splitlines())
     lines.append("СЧЕТ")
     return dict(REFERENCE, lines=lines, contacts=cascade.contacts(lines))
 

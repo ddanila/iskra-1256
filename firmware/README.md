@@ -95,7 +95,9 @@ replays the recordings the chapters cite.
 
 These are modern reverse-engineered works containing historical machine code.
 Names, module divisions and comments are contemporary interpretations. No
-original symbol table has been found. Historical content remains subject to
+original symbol table has been found. The ROM developers are not named, and
+the machine's documents date from 1982. The first lines of each module
+[credit both sides](../docs/attribution.md). Historical content remains subject to
 its own rights. The bytes come from the [pinned reader and ROM sources](https://github.com/radioegor146/iskra-1256).
 
 * **П7** uses retained bytes plus [63 reconstruction fragments](p7.asm), 455

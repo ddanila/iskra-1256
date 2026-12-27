@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; 32 x 16 pixel centres. A4:A3 output, A1:A0 real, A2:00 imaginary.
     ADDK 1
     ST A4

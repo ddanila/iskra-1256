@@ -8,6 +8,7 @@ import sys
 import trainer_catalog
 from compatibility import BOTTLES, cases
 from console import encode
+from credits import credit, listing
 from functional import ROOT
 from workbook import DIGEST
 
@@ -80,6 +81,12 @@ restored = {
     },
 }
 digests = {f"workbook-{key}": value for key, value in DIGEST.items()}
+# These two sources stay outside the repository.
+fetched = {
+    **{key: credit("software/workbook-acid.txt").notice for key in digests},
+    "bottles-adapted": "© Евгений Степанищев, 2025. Modern listing, adapted by "
+    f"LLM, Danila Sukharev, 2026. Source: {BOTTLES}",
+}
 digests["bottles-adapted"] = (
     "1883319522d89a35438a7eb0761df0c6cf10ec03d6be45a890cd3f4b6135edf5"
 )
@@ -219,7 +226,7 @@ def main():
             or case.name in restored
         ):
             continue
-        lines = case.path.read_text().splitlines()
+        lines = listing(case.path).splitlines()
         contacts = b"".join(map(encode, lines)).decode().split()
         editable = (
             case.name.startswith(("library-", "workbook-")) or case.name == "manual-56"
@@ -230,6 +237,9 @@ def main():
             "lines": lines,
             "contacts": contacts,
             "expected": case.expected or notes.get(case.name),
+            "credit": credit(case.path.relative_to(ROOT).as_posix()).notice
+            if case.name not in digests
+            else fetched[case.name],
         }
         if case.name in restored:
             entry.update(restored[case.name])
@@ -302,9 +312,10 @@ def main():
             52000,
         ),
     ]:
-        lines = (ROOT / f"software/{name}.txt").read_text().splitlines()
+        lines = listing(ROOT / f"software/{name}.txt").splitlines()
         data[name] = {
             "lines": lines,
+            "credit": credit(f"software/{name}.txt").notice,
             "contacts": b"".join(map(encode, lines)).decode().split(),
             "ramKiB": 64 if name == "chess" else 4,
             "events": events,
@@ -312,21 +323,22 @@ def main():
         }
     # Stop at the last ПУСК so the timed guest starts with the viewer.
     for name, duration in (("video", 6000), ("journey", 32000)):
-        lines = (ROOT / f"software/{name}.txt").read_text().splitlines()
+        lines = listing(ROOT / f"software/{name}.txt").splitlines()
         data[name] = {
             "lines": lines,
+            "credit": credit(f"software/{name}.txt").notice,
             "contacts": b"".join(map(encode, lines)).decode().split()[:-1],
             "ramKiB": 4,
             "events": [[1, 81]],
             "durationMs": duration,
         }
-    data["cascade"]["edition"] = "2.1"
-    data["maze"]["edition"] = "1.0"
-    data["sokoban"]["edition"] = data["game2048"]["edition"] = "1.1"
-    data["laser"]["edition"] = data["xonix"]["edition"] = "1.0"
-    data["junkyard"]["edition"] = data["seabattle"]["edition"] = "1.0"
-    data["chess"]["edition"] = "1.2"
-    data["chess4"]["edition"] = "1.0"
+    data["cascade"]["edition"] = "2.2"
+    data["maze"]["edition"] = "1.1"
+    data["sokoban"]["edition"] = data["game2048"]["edition"] = "1.2"
+    data["laser"]["edition"] = data["xonix"]["edition"] = "1.1"
+    data["junkyard"]["edition"] = data["seabattle"]["edition"] = "1.1"
+    data["chess"]["edition"] = "1.3"
+    data["chess4"]["edition"] = "1.1"
     for edition, digest in {
         "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
         "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",
@@ -336,8 +348,8 @@ def main():
     }.items():
         name = f"cascade-{edition}"
         classic = ROOT / f"software/{name}.txt"
-        assert hashlib.sha256(classic.read_bytes()).hexdigest() == digest
-        lines = classic.read_text().splitlines()
+        assert hashlib.sha256(listing(classic).encode()).hexdigest() == digest
+        lines = listing(classic).splitlines()
         data[name] = dict(
             data["cascade"],
             edition=edition,

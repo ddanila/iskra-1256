@@ -54,7 +54,7 @@ These are [nominal times](functional.md#continuous-execution) from
 | Step, median and 99% | 0.11 and 0.18 s |
 | Capture, lost life or new level | 0.4–3.7 s |
 
-At least 378 bytes remain free during play.
+At least 340 bytes remain free during play.
 
 ## Verification
 

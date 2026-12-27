@@ -19,9 +19,10 @@ from pathlib import Path
 import subprocess
 from .circuit import image
 from .console import encode, display
+from .credits import listing
 
 
-CAL = Path("software/calibration.txt").read_text().splitlines()[:-1]
+CAL = listing("software/calibration.txt").splitlines()[:-1]
 INIT = ["32=>И12", "11=>И14", "32=>И13", "F07"]
 LOAD = ["ВВОДП(,)", "ЛИСТ", "СЧЕТ"]
 DIRECT = ["СЕЛЕКТ(6,32,0)", *INIT, *LOAD]
@@ -74,7 +75,7 @@ def run(name, lines, limit=3000000, edge=False, tape=None, **options):
     return screen, events, times, waits, ram
 
 
-RX = Path("software/analog-receiver.txt").read_text().splitlines()
+RX = listing("software/analog-receiver.txt").splitlines()
 
 
 def reads(events):
@@ -385,7 +386,7 @@ def bridge_listing(n):
     if not 2 <= n <= 24:
         raise ValueError(n)
     # n rows of 12, two input strings per row, one output, header and scratch.
-    source = Path("software/analog-bridge.txt").read_text()
+    source = listing("software/analog-bridge.txt")
     for before, after in [
         ("1,12,8", f"1,12,{3 * n + 2}"),
         ("СА00,5", f"СА00,{2 * n + 1}"),
@@ -516,7 +517,7 @@ def bridge(label, lines, edge):
 
 
 def staging_lines(raw):
-    source = Path("software/analog-staging.txt").read_text()
+    source = listing("software/analog-staging.txt")
     if len(raw) == 768:
         source = (
             source.replace("1,0,7", "1,0,10")

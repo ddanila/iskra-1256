@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 PROGRAM
 T=2.0
 S=9.8*T*T/2

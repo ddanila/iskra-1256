@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 PROGRAM
 DIMENSION X(5)=5.,4.,3.,2.,1.
 DO3I=1,4

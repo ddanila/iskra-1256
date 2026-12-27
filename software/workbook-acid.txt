@@ -1,3 +1,4 @@
+; © Клещев et al., Задачник по аналитической химии, 1993. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://djvu.online/file/01OsfwuyKHvhp
 #М12
 #СЕЛЕКТ(0,1,5)
 #ПЕЧАТЬ(HEX(03010А0А0А0Е),"КИСЛОТА И ОСНОВАНИЕ",)

@@ -7,9 +7,11 @@ import subprocess
 
 if __package__:
     from .console import LETTERS, display
+    from .credits import listing
     from .rom import PARTS, ROOT, SOFTWARE, assemble
 else:
     from console import LETTERS, display
+    from credits import listing
     from rom import PARTS, ROOT, SOFTWARE, assemble
 
 BUILD = ROOT / "build/trainer"
@@ -106,7 +108,7 @@ def main():
         sample = args.source.with_suffix(".in")
         if sample.is_file():
             keys += " ".join(sample.read_text().split()) + " "
-    output = replay(program(args.source.read_text()) + keys, args.ram)
+    output = replay(program(listing(args.source)) + keys, args.ram)
     print(display(output.replace(b"\x03", b"\n")).replace("\r", ""))
     if b"ERROR" in output or b"BUST" in output or b"!0017 STOP" not in output:
         raise SystemExit(1)

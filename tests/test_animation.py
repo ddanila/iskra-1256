@@ -1,9 +1,9 @@
 """Small scene compiler contracts independent of the ROM and browser."""
 
-from pathlib import Path
 import unittest
 from tools.animation import compile_show, load, render
 from tools.animation_check import verify
+from tools.credits import listing
 
 
 def scene(*layers, **opts):
@@ -17,7 +17,7 @@ class Animation(unittest.TestCase):
     def test_release(self):
         spec = load("eclipse")
         lines, writer = compile_show(spec)
-        self.assertEqual(lines, Path("software/eclipse.txt").read_text().splitlines())
+        self.assertEqual(lines, listing("software/eclipse.txt").splitlines())
         self.assertEqual(len(writer) - 2, 24)
         self.assertEqual(len(set(w.split('"')[1] for w in writer[1:-1])), 24)
         self.assertEqual(sum("ВВОДА" in l for l in lines), 1)

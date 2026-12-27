@@ -1,3 +1,4 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 fixed imaginary
 proc main(x: fixed, y: fixed, cr: fixed, ci: fixed): fixed
     fixed xy = x * y

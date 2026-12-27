@@ -157,7 +157,7 @@ Use one number per line in this order.
 
 With those rounded printer lengths, both models reproduce settlements
 0.767, 0.946 and 1.064 m. Equation 9 gives **+0.242 m** for marker 130.
-[The printer listing](../software/survey1.txt#L112-L128) subtracts the
+[The printer listing](../software/survey1.txt#L113-L129) subtracts the
 initial accumulated distance from the later distance, giving **−0.242 m**.
 It also divides by later interval lengths for the slope and strain.
 Here the first slope is 0.179 / 19.135, about 9.35 mm/m. The printer

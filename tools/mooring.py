@@ -2,13 +2,14 @@
 import os
 import subprocess
 
+import credits
 from console import command, display, encode
 from functional import ROOT
 
 
 def main():
     source = ROOT / "examples/mooring"
-    listing = (source / "listing.txt").read_text().splitlines()
+    listing = credits.listing(source / "listing.txt").splitlines()
     replies = (source / "inputs.txt").read_text().splitlines()
     if len(listing) != 359 or len(replies) != 65:
         raise ValueError("Check statement and input counts")

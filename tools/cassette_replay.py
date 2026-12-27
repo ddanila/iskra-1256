@@ -10,6 +10,7 @@ from pathlib import Path
 from .cassette import ROOT, encode, recover
 from .console import command, display
 from .console import encode as contacts
+from .credits import listing
 
 
 def session(keys, **options):
@@ -42,7 +43,7 @@ def replay(folder, name, keys, kib=4, rally=0):
         if name == "arithmetic":
             program = ["#372*123=>А00", "#ПЕЧАТЬ(А00,)"]
         else:
-            lines = (ROOT / "software" / (name + ".txt")).read_text().splitlines()
+            lines = listing(ROOT / "software" / (name + ".txt")).splitlines()
             program = lines[: lines.index("СЧЕТ")]
         program = program + ["ВЫВОДП(,)"]
         commands = ["ВВОДП(,)", "СЧЕТ", *keys]

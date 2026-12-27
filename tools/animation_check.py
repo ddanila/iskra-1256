@@ -9,6 +9,7 @@ import time
 from . import physical
 from .animation import compile_show, load, render, W, H
 from .console import encode, screen_text
+from .credits import listing
 from .video_journey import keys
 from .video_codec import check
 from .distribution import terminal, memory
@@ -17,7 +18,7 @@ from .distribution import terminal, memory
 def verify(data, frames):
     data = bytes(b & 127 for b in data)
     check(b"\x0e\x03" in data, "missing 32-column clear")
-    start = data.index(b"\x0e\x03") + 2
+    start = data.rindex(b"\x0e\x03") + 2
     # Reconstruct the CRT, retaining untouched rows across home commands.
     # Only the two output sequences emitted by this compiler are allowed.
     screen = bytearray(b" " * 256)
@@ -112,7 +113,7 @@ def play(name, action):
     check(realtime.ram == 4)
     if name == "eclipse" and action != "compile":
         check(
-            source == Path("software/eclipse.txt").read_text(),
+            source == listing("software/eclipse.txt"),
             "listing drift, regenerate with animation-compile",
         )
     free = memory(terminal(lines[:-1] + ["ЛИСТ"]))

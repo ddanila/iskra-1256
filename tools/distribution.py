@@ -12,6 +12,7 @@ import tempfile
 
 from . import physical
 from .console import command, display, encode
+from .credits import MODERN, stamp
 
 OUT = Path("build/distribution")
 GUIDE = Path("tools/distribution.html")
@@ -232,7 +233,7 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
     repair_tests(lines)
     base = folder / name
     source = base.with_suffix(".txt")
-    source.write_text("\n".join(workload["lines"]) + "\n")
+    source.write_text(stamp(f"software/{name}.txt", "\n".join(workload["lines"]) + "\n"))
     assert source.read_bytes() == (listing or Path("software", source.name)).read_bytes()
     tap, flux = base.with_suffix(".tap"), base.with_suffix(".flux")
     terminal(lines + [SAVE], dest=tap, kib=kib)
@@ -280,6 +281,7 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
         assert replay(steps, layout) == keys(line)
     data = dict(
         program=name,
+        credit=MODERN,
         version=sha(source)[:12],
         ramKiB=kib,
         empty=memory(terminal(["ЛИСТ"], kib=kib)),
@@ -330,6 +332,7 @@ def printed(html, blocks):
         subprocess.check_output(["pdftotext", "-layout", pdf, "-"]).decode().split("\f")
     )
     assert len(pages) == len(blocks) + 3 and "ПУСК" in pages[0]
+    assert all(MODERN in page for page in pages[:-1])
     for block, page in zip(blocks, pages[1:-2], strict=True):
         assert f"Statements {block['first']}–{block['last']}" in page
         assert f"ПАМЯТЬ={block['free']}" in page

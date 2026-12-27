@@ -1,4 +1,4 @@
-; Iskra-1256 modern recovery, 2026. Historical ROM bytes, modern names. See firmware/README.md.
+; © Искра-1256 ROM developers, not named, c. 1982. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://github.com/radioegor146/iskra-1256
 ; Direct addresses. The selected RAM page determines physical storage.
 .var position_low = $35
 .var position_page = $36

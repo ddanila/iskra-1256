@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tools import analog_loader as loader
 from tools import analog_signal as signal
+from tools.credits import listing
 
 
 class Loader(unittest.TestCase):
@@ -36,7 +37,7 @@ class Loader(unittest.TestCase):
     def test_receiver_size(self):
         self.assertEqual(
             loader.bridge_listing(2),
-            Path("software/analog-bridge.txt").read_text().splitlines(),
+            listing("software/analog-bridge.txt").splitlines(),
         )
         self.assertIn("#ВЫВОДА(,СА49,24)", loader.bridge_listing(24))
         for n in (1, 25):

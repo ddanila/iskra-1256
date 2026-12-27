@@ -1,4 +1,5 @@
 ; Inspect the reconstructed П7 reset path
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Re-encode the first two surviving instructions, then stop in stock code.
 .expect 0, $F0
 .expect 1, $58

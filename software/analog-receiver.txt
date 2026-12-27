@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 #СЕЛЕКТ(1,0,3)
 #СЕЛЕКТ(12,32,0)
 #32=>И12

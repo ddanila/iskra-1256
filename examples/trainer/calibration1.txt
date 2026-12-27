@@ -1,3 +1,4 @@
+; © И. П. Калинкин, Н. В. Серова, 1988. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: Физико-химические методы анализа, pp. 368–371
 PROGRAM
 DIMENSION X(12),Y(12),XA(12),YA(12),Z(12)
 DIMENSION TF(10)=161.,18.51,10.13,7.71,6.61,5.99,5.59,5.32,5.12,4.96

@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import time
 
+from . import credits
 from .console import screen_text
 from .video_codec import RECORD, check, encode, records
 from .video_scene import HEIGHT, WIDTH, WHITE, contacts, listing, scene
@@ -18,7 +19,7 @@ def save(name, data):
     print(name, data)
 
 
-def run(text, ms=6000, stop=False):
+def run(text, ms=6080, stop=False):
     from . import realtime
 
     keys = contacts(text)
@@ -36,7 +37,7 @@ def stock(action):
     from . import realtime
 
     text = listing()
-    check(text == Path("software/video.txt").read_text(), "listing drift")
+    check(text == credits.listing("software/video.txt"), "listing drift")
     frames = list(scene())
     lines, events, keys = run(text)
     work = json.loads(Path("build/workloads.json").read_text())["video"]

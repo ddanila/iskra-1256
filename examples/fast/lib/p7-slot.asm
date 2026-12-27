@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Byte address is 256 * (page & 15) + offset in the card SRAM.
 .proc slot_seek
 .param page, byte, A0

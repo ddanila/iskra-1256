@@ -3,6 +3,7 @@
 import random
 import unittest
 from tools.circuit_library import window
+from tools.credits import strip
 from tools.fast.bench import EX
 from tools.fast.compiler import Compiler
 from tools.fast.projects import build
@@ -41,7 +42,7 @@ class Optimizer(unittest.TestCase):
             ("fibonacci", ["n = 9"], 34),
             ("gcd", ["a = 119", "b = 34"], 17),
         ]:
-            source = (EX / f"{name}.fast").read_text()
+            source = strip((EX / f"{name}.fast").read_text())
             source = (
                 "proc main(): byte\n"
                 + "".join("byte " + v + "\n" for v in params)

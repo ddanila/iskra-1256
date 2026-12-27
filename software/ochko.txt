@@ -1,3 +1,4 @@
+; © Unknown author, c. 1980s. Period work, transcribed by LLM, Danila Sukharev, 2026. Source: Photographed printout
 #СЕЛЕКТ(0,0,0)
 #ПЕЧАТЬ("ВВЕДИ ЧИСЛО НЕ МЕНЕЕ 7 ЗНАКОВ",)
 #Н=>А00

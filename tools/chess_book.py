@@ -21,6 +21,8 @@ import time
 import chess
 import chess.engine
 
+from .credits import listing
+
 LISTING = Path("software/chess.txt")
 SAVED = Path("build/chess/book.json")
 PARTS = 26
@@ -172,7 +174,7 @@ def main():
     parser.add_argument("--minutes", type=float, default=5)
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
-    lines = LISTING.read_text().splitlines()
+    lines = listing(LISTING).splitlines()
     tree = grow(typed(lines), args.count, args.minutes, args.workers)
     SAVED.parent.mkdir(parents=True, exist_ok=True)
     SAVED.write_text(json.dumps(tree) + "\n")

@@ -1,3 +1,4 @@
+; © К. Ф. Павлов, П. Г. Романков, А. А. Носков, 1987. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://djvu.online/file/cdkbW1J2zGWmd
 PROGRAM
 DIMENSION X(6),M(5),V(5),C(4,6),TK(6,3),T(4),Y(5)
 REAL L1,L2,M

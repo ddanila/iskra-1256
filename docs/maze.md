@@ -52,7 +52,7 @@ measured on a real machine:
 | Building a maze | 11.7–12.4 s |
 
 A dot appears for each finished room meanwhile. Keys pressed during any of
-this are ignored. At least 337 bytes remain free during play.
+this are ignored. At least 300 bytes remain free during play.
 
 ## Verification
 

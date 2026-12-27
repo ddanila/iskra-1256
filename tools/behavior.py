@@ -8,6 +8,7 @@ from pathlib import Path
 from . import circuit, circuit_library, ram64, trainer_limits
 from .trainer_cases import Case, algol, fortran
 from .trainer_coverage import session
+from .credits import listing
 from .evidence import stamp
 
 OUT = Path("build/research")
@@ -151,7 +152,7 @@ def historical():
         (32, "0.0000000 22.000000 7.6912861"),
     ]:
         source = Path(f"examples/figure{figure}.txt")
-        row = p7_row(f"figure-{figure}", source.read_text().splitlines())
+        row = p7_row(f"figure-{figure}", listing(source).splitlines())
         if answer not in row["output"]:
             raise ValueError(row)
         yield dict(row, reference=str(source), expected=answer, question="28")

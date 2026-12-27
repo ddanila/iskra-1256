@@ -1,4 +1,5 @@
 ; Write outside RAM page zero
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 .reg pointer, A2
 .var destination = $0123
 start:

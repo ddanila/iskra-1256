@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Input B0 <= 127. Composite flags initially clear in page 1.
     ST B1
     ADDK 1

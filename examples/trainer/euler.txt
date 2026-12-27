@@ -1,3 +1,4 @@
+; © Revised Report on ALGOL 60, P. Naur (ed.), 1963. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: https://cseweb.ucsd.edu/~goguen/courses/130/algol60.html
 BEGIN
 INTEGER I,K;
 REAL A,T,U;

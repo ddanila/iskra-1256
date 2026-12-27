@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; Alternate destinations to avoid moving the pair.
     ST B1
     ADDK 1

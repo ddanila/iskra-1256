@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from tools.console import command, encode
+from tools.credits import listing
 from tools.functional import ROOT, image
 
 
@@ -41,13 +42,13 @@ class Functional(unittest.TestCase):
             self.assertIn(value, screen)
 
     def test_figure_28(self):
-        program = (ROOT / "examples/figure28.txt").read_text()
+        program = listing(ROOT / "examples/figure28.txt")
         screen = self.transcript(program + "СЧЕТ\nЛИСТ")
         self.assertEqual(screen.count(b"10.000000 22.000000 8.1830695"), 2)
         self.assertIn(b"=2889", screen)
 
     def test_figures_31_and_32(self):
-        screen = self.transcript((ROOT / "examples/figure32.txt").read_text())
+        screen = self.transcript(listing(ROOT / "examples/figure32.txt"))
         self.assertLess(screen.index(b"10.000000 22.000000 8.1830695"),
                         screen.index(b"0.0000000 22.000000 7.6912861"))
 

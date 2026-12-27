@@ -1,3 +1,4 @@
+; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
 ; One complex iteration. Keep x,y in BC:BB,BE:BD and c in A1:A0,A3:A2.
 ; Store imaginary result in A5:A4 and return real in B7:B6.
     ADD BB

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from tools import compatibility as suite
 from tools.console import command, display, encode
+from tools.credits import listing
 from tools.functional import image
 
 
@@ -91,13 +92,13 @@ class Compatibility(unittest.TestCase):
         ]:
             with self.subTest(num=num):
                 program = (
-                    (suite.SW / f"library-{num:02}.txt").read_text().split("СЧЕТ")[0]
+                    listing(suite.SW / f"library-{num:02}.txt").split("СЧЕТ")[0]
                 )
                 result = self.session(program + "СЧЕТ\n" + "\n".join(inputs.split()))
                 self.assertEqual(suite.numbers(result), expected.split())
 
     def test_generator_seed(self):
-        program = (suite.SW / "library-09.txt").read_text().split("СЧЕТ")[0]
+        program = listing(suite.SW / "library-09.txt").split("СЧЕТ")[0]
         values = suite.numbers(self.session(program + "СЧЕТ\n2 ~160"))
         self.assertEqual(len(values), 10)
         # Compare the first two iterations before decimal truncation accumulates.
@@ -106,7 +107,7 @@ class Compatibility(unittest.TestCase):
         self.assertTrue(all(0 <= float(v) < 1 for v in values))
 
     def test_legendre_printed_variable(self):
-        source = (suite.SW / "library-11.txt").read_text().rstrip()[:-1] + "0.5"
+        source = listing(suite.SW / "library-11.txt").rstrip()[:-1] + "0.5"
         self.assertEqual(suite.numbers(self.session(source))[1:], ["1.0000000"])
         self.assertEqual(
             suite.numbers(self.session(source.replace("Н=>А00", "Н=>И00", 1)))[1:],
@@ -114,14 +115,14 @@ class Compatibility(unittest.TestCase):
         )
 
     def test_keyboard_error_and_recovery(self):
-        code = (suite.SW / "factory-keyboard.txt").read_text().split("@")[0]
+        code = listing(suite.SW / "factory-keyboard.txt").split("@")[0]
         result = self.session(code + "@05\n7*8=>А00")
         self.assertRegex(result, r"HEПPABИЛЬHЫЙ KOД: +5")
         self.assertIn("56.000000", result)
         self.assertNotIn("TECT KЛAB ПPOШEЛ", result)
 
     def test_delimiters(self):
-        program = (suite.SW / "manual-input.txt").read_text()
+        program = listing(suite.SW / "manual-input.txt")
         for fields, expected in [
             ("2,,", "AB "),
             (",42,", "BC "),

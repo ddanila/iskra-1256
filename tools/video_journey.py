@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import time
 from .console import encode, screen_text
+from .credits import SCREEN, listing
 from .video_codec import check
 from .video_scene import WHITE
 
@@ -83,6 +84,7 @@ def player():
         "СЕЛЕКТ(0,0,0)",
         "СЕЛЕКТ(3,5,255)",
         SETUP,
+        f'ПЕЧАТЬ(HEX(0E03),"{SCREEN}",,)',
         'ВВОДА("ИК",СА00,24)',
         "ПЕЧАТЬ(HEX(0E03),,)",
         "М00",
@@ -114,7 +116,8 @@ def player():
 def verify_stream(data):
     # The display ignores the parity bit, even on control codes.
     data = bytes(v & 127 for v in data)
-    start = data.index(b"\x0e\x03") + 2
+    # The credit stays up while the artwork loads. The film clears it.
+    start = data.rindex(b"\x0e\x03") + 2
     pos = start
     for i, frame in enumerate(frames()):
         check(data.startswith(frame, pos), f"wrong journey frame {i}")
@@ -153,7 +156,7 @@ def main():
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True, parents=True)
     work = json.loads(Path("build/workloads.json").read_text())["journey"]
-    text = SOURCE.read_text()
+    text = listing(SOURCE)
     check(text == player() and work["lines"] == text.splitlines(), "listing drift")
     check(
         work["ramKiB"] == realtime.ram == 4
