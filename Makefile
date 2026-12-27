@@ -59,6 +59,7 @@ include mk/checks.mk
 
 cached_native := build/k-trace \
     build/fast/runner \
+    build/interactive/observe \
     build/startup-edges \
     build/bosgi/reference \
     build/asm/assembler \

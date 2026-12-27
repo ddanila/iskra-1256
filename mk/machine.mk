@@ -560,7 +560,7 @@ fast-tools: assembler build/fast/runner
 build/fast/runner: cosim/fast.c $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
-test: fast-test
+test: fast-test interpreter-tools
 fast-test: fast-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
 fast-bench: fast-tools functional
@@ -645,3 +645,18 @@ adapter-carrier: board-check
 
 adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
 	$(PYTHON) -m tools.slot report
+
+# Native interpreters for the stock machine. The host only collects retirements.
+.PHONY: interpreter-tools interpreter-test interpreter-bench interpreter-demo interpreter-report
+build/interactive/observe: cosim/interactive.c $(CORE)/functional.c $(CORE)/keyboard.c cosim/trainer.h
+	mkdir -p $(@D)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
+interpreter-tools: fast-tools build/interactive/observe
+interpreter-test: interpreter-tools circuit-library-tools
+	$(PYTHON) -m unittest discover -s tests -p test_interactive.py
+interpreter-bench: interpreter-tools circuit-library-tools fast-bench
+	$(PYTHON) -m tools.interactive.bench
+interpreter-demo: interpreter-tools circuit-library-tools
+	$(PYTHON) -m tools.interactive.demo
+interpreter-report: interpreter-test interpreter-demo interpreter-bench
+	$(PYTHON) -m tools.interactive.report

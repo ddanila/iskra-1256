@@ -49,6 +49,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 **Programming and software**
 
 - [FAST native compiler and benchmarks](docs/fast.md)
+- [Keyboard programming and interpreter benchmarks](docs/interactive.md)
 - [UnHarvard writable program memory and circuit simulation](docs/unharvard.md)
 - [Write your first program](docs/assembly.md), [instruction reference](docs/assembly-reference.md)
 - [Trainer](docs/trainer.md) and the [1986 FORTRAN manual](docs/fortran-1986.md)
