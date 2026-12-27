@@ -1,11 +1,15 @@
 """Measure resident code on the same initial data as the FAST controls."""
 
 import random
+from bisect import bisect_right
+from collections import Counter
+from functools import cache
 from statistics import geometric_mean as mean
+
 from .. import assembler
 from ..fast.bench import CASES, oracle
 from .bench import FAMILIES, HOLDOUT
-from .console_rom import build, RAM
+from .console_rom import RAM, build, routines
 from .examples import program
 from .profile import run
 from .session import keys
@@ -40,7 +44,7 @@ def slot(name):
     return 256 + 2 * (ord(name) - 65)
 
 
-def measure(controls):
+def images():
     src, (data, mask, symbols) = build()
     # The observer always powers up at address zero. Use a single transfer
     # instead of cold boot to resume the translator's RAM at DISPATCH.
@@ -50,17 +54,62 @@ def measure(controls):
     rom, kind, _, _, names = assembler.assemble(jump)
     if bytes(rom[256:]) != data[256:] or names["DISPATCH"] != symbols["DISPATCH"]:
         raise ValueError("control transfer relocated the runtime")
+    return (
+        (data, mask, dict(symbols, DONE=symbols["DISPATCH"])),
+        (rom, kind, dict(names, DONE=names["VM_HALT"])),
+    )
+
+
+def translate(image, listing):
+    _, initial, _ = run(image, bytes(4096), "demo", bytes(keys(listing + "<RUN>")))
+    if not initial[RAM["valid"]] or initial[RAM["err"]]:
+        raise ValueError(listing)
+    return bytearray(initial)
+
+
+@cache
+def routine_map():
+    # The assembler places one contiguous block per routine.
+    symbols = build()[1][2]
+    starts = sorted((symbols[k.upper()], k) for k, _ in routines())
+    return tuple(zip(*starts))
+
+
+def execute_vm(image, ram):
+    stats, out, events = run(image, ram)
+    names = image[2]
+    profile = {pc: (count, t) for pc, count, t in events["P"]}
+    steps, ticks = profile.pop(0)
+    if steps != 1 or out[RAM["err"]]:
+        raise ValueError("invalid VM execution")
+    addresses, labels = routine_map()
+    costs = Counter()
+    for pc, (_, t) in profile.items():
+        costs[labels[bisect_right(addresses, pc) - 1]] += t
+    operations = {
+        label[8:].lower(): profile[pc][0]
+        for label, pc in names.items()
+        if label.startswith("GATES_S_") and pc in profile
+    }
+    return dict(
+        ticks=stats["ticks"] - ticks,
+        instructions=stats["instructions"] - steps,
+        lineChecks=sum(
+            t
+            for pc, (_, t) in profile.items()
+            if names["VM_LINE"] <= pc < names["VM_LINE_RESUME"]
+        ),
+        opCounts=operations,
+        routineTicks=dict(costs.most_common()),
+    ), out
+
+
+def measure(controls):
+    translator, vm = images()
     rows = {}
     for name, (params, result, body) in KERNELS.items():
         listing = program(body)
-        _, initial, _ = run(
-            (data, mask, dict(symbols, DONE=symbols["DISPATCH"])),
-            bytes(4096),
-            "demo",
-            bytes(keys(listing + "<RUN>")),
-        )
-        if not initial[RAM["valid"]]:
-            raise ValueError(name)
+        initial = translate(translator, listing)
         rng = random.Random(1256)
         payload = bytes(
             rng.randrange(100 if name == "bubble" else 256) for _ in range(256)
@@ -71,9 +120,7 @@ def measure(controls):
                 ram[1536:1792] = payload
             for var, n in zip(params, args, strict=True):
                 ram[slot(var)] = n
-            stats, out, events = run(
-                (rom, kind, dict(names, DONE=names["VM_HALT"])), ram
-            )
+            stats, out = execute_vm(vm, ram)
             expected = oracle(name, args, payload)
             if result:
                 actual = int.from_bytes(out[slot(result) : slot(result) + 2], "little")
@@ -85,16 +132,10 @@ def measure(controls):
                 raise ValueError((name, args, actual, expected))
             key = "-".join(map(str, (name, *args)))
             base = controls["rows"] if args in CASES[name] else controls["holdout"]
-            ticks = stats["ticks"] - sum(t for pc, _, t in events["P"] if pc == 0)
-            checks = sum(
-                t
-                for pc, _, t in events["P"]
-                if names["VM_LINE"] <= pc < names["VM_LINE_RESUME"]
-            )
             rows[key] = dict(
                 source=listing,
-                execution=ticks,
-                lineChecks=checks,
+                execution=stats["ticks"],
+                lineChecks=stats["lineChecks"],
                 **{
                     tag: v["ticks"]
                     for tag, v in base[key].items()

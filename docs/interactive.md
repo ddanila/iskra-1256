@@ -118,6 +118,61 @@ counts matched. The [release checks](../tools/interactive/release.py)
 also compare a keyboard edit session across processor models for 73,237
 instructions, including display output and final RAM.
 
+## Comparing real П7 listings
+
+Run `make interactive-p7-check` to compare the [listing extracts](../tools/interactive/workloads.py)
+with FAST Interactive and native FAST O2. Open `build/interactive/p7.md`
+for timings, source locations and the most expensive resident routine in
+each calculation. The [saved baseline](../tests/interactive-p7.csv) uses the
+ROM at `527005c` and CPU model `acf53d8d096d`.
+
+The [runner](../tools/interactive/corpus.py) reads the original statements
+from `software/`. It supplies the operands, skips prompts and headings,
+and checks every output against an independent calculation. For example,
+the cross product from Д14 program 3 gives (−14, 0, 7). The two FAST
+versions store −14 as 65522. Array comparisons check every element,
+including untouched entries in the minimum and maximum searches.
+
+These are integer calculations extracted from applications. The game
+cases measure operations such as choosing a maze direction and locating
+a chess square. They say little about frame rate, graphics or player input.
+Inputs must fit both representations. The FAST versions use words and byte
+arrays while the П7 listings keep their original И and А registers.
+
+* П7 runs on the reconstructed firmware. Two extra print statements mark
+  the boundaries. The [observer](../cosim/fast.c) starts at the statement
+  decoder at $21E5 after the first print and stops before decoding the
+  second print, identified via $20ED. No result formatting is timed.
+* Interactive translates the numbered source on the simulated processor.
+  Measurement starts at dispatch and ends on entry to the halt handler.
+  Input setup, keyboard entry and translation are outside the interval.
+  The debugger checks remain active.
+* The native exporter turns the same numbered source into FAST. The
+  harness passes scalar inputs as main arguments and preloads arrays.
+  Timing runs from entry to main through the jump to done.
+
+The summary uses a geometric mean over inputs within each kernel, then
+a geometric mean over kernels. Profile shares divide the sum of routine
+ticks by the sum of resident ticks within a kernel. The line check is part
+of `vm_line`, so their percentages overlap. This workload has its own score
+independent of the assembly comparison above.
+
+For an optimization experiment, inspect `build/interactive/p7.json` for the
+exact programs, expected results, CPU instructions, opcode counts, ROM
+routine ticks and changes from baseline. The CSV stores nominal 100 ns
+ticks, bytecode size and instruction counts. Compare individual cases
+before relying on the average. For example, on the saved machine, Д14
+program 8 with 441 and 252 takes 58.6637 ms in П7, 6.7926 ms in
+Interactive and 7.2670 ms in native FAST. The native version wins on
+the ascending sort of eight reversed entries by more than tenfold over Interactive.
+
+The check fails on any time increase above 5% in any engine.
+`make interactive-p7` reports the same changes without enforcing that
+threshold. Both reject changed workloads. To compare with an intermediate
+revision, save a copy of the generated `p7.csv` and pass its path to
+`python3 -m tools.interactive.corpus --baseline FILE`. Review the source,
+inputs and results before replacing the checked-in baseline.
+
 ## Six experimental engines
 
 The earlier experiment below measures host-prepared bytecode with a

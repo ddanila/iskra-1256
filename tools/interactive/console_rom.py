@@ -301,10 +301,13 @@ RET""",
     )
 
 
-@lru_cache(None)
-def build():
+def routines():
     from .resident import editor, compiler, expressions, flow
     from .vm import runtime
 
-    parts = [*libraries(), *editor(), *compiler(), *expressions(), *flow(), *runtime()]
-    return assemble(parts, dict(entry=0, reset=1, gates=2))
+    return [*libraries(), *editor(), *compiler(), *expressions(), *flow(), *runtime()]
+
+
+@lru_cache(None)
+def build():
+    return assemble(routines(), dict(entry=0, reset=1, gates=2))

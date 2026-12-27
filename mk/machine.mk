@@ -666,5 +666,9 @@ interactive-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p test_resident.py
 interactive-export: assembler
 	$(PYTHON) -m tools.interactive.release --assets
-interactive-release: interactive-test interpreter-report
+interactive-release: interactive-test interpreter-report interactive-p7
 	$(PYTHON) -m tools.interactive.release
+
+.PHONY: interactive-p7 interactive-p7-check
+interactive-p7 interactive-p7-check: interpreter-tools functional
+	$(PYTHON) -m tools.interactive.corpus --core $(CORE) $(if $(filter interactive-p7-check,$@),--check)
