@@ -28,6 +28,8 @@ published files against their accompanying manifest.
 
 The [generator](../tools/distribution.py) reads the shared workload catalog.
 It accepts numbered П7 statements followed by a separate СЧЕТ, on 4 KiB or, for the large chess program, 64 KiB.
+That kit leaves out the printed sheets and the pulse recording, which would
+take hundreds of pages and most of 60 MB.
 The source hash identifies the edition. Entry time counts keyboard contacts
 through the last ПУСК and excludes modifier changes, checks, repairs and
 running the program. Long groups stop early so repeated HEX patterns can

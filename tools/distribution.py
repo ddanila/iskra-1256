@@ -308,11 +308,8 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
     return payload
 
 
-def publish(folder, name, payload):
-    html = folder / (name + ".html")
-    html.write_text(
-        GUIDE.read_text().replace("/*DATA*/", payload.replace("</", "<\\/"))
-    )
+def printed(html, blocks):
+    """Print the sheets and check that each group is on its own page."""
     pdf = html.with_suffix(".pdf")
     browser = os.environ.get("CHROME", "google-chrome")
     with tempfile.TemporaryDirectory() as profile:
@@ -332,11 +329,22 @@ def publish(folder, name, payload):
     pages = (
         subprocess.check_output(["pdftotext", "-layout", pdf, "-"]).decode().split("\f")
     )
-    blocks = json.loads(payload)["blocks"]
     assert len(pages) == len(blocks) + 3 and "ПУСК" in pages[0]
     for block, page in zip(blocks, pages[1:-2], strict=True):
         assert f"Statements {block['first']}–{block['last']}" in page
         assert f"ПАМЯТЬ={block['free']}" in page
+
+
+def publish(folder, name, payload):
+    html = folder / (name + ".html")
+    html.write_text(
+        GUIDE.read_text().replace("/*DATA*/", payload.replace("</", "<\\/"))
+    )
+    if json.loads(payload)["ramKiB"] == 4:
+        printed(html, json.loads(payload)["blocks"])
+    else:
+        # Hundreds of sheets and megabytes of pulses that nobody would use.
+        (folder / (name + ".flux")).unlink()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     manifest = {
         k: v

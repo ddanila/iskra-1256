@@ -104,6 +104,9 @@ $('title').textContent=title;
 $('other').href='../'+other+'/'+other+'.html';
 $('other').textContent=game?'Practice first →':'Type Cascade →';
 $('pdf').href=program+'.pdf';
+// A listing for 64 KiB is too long to print. Its kit has no sheets or pulses.
+const short=data.ramKiB===4;
+$('pdf').hidden=!short;
 const stats=rows.length+' statements · '+data.contacts.toLocaleString('en-US')+' keys including '+data.shifted+' shifted · '+data.minutesAtTwoPerSecond+' min at 2 keys/s, plus checks';
 $('stats').textContent=stats;
 function keyboard(active=[]){
@@ -138,7 +141,7 @@ function strip(steps,interactive=false){
 const cmd=name=>strip(commands[name]);
 const intro=`
 <p>${data.ramKiB===4?'Standard 4':'Full '+data.ramKiB} KiB П7 · 007-30 execution 1 · Edition ${version}. Verified on reconstructed firmware. Physical confirmation is pending.</p>
-<p>${game?'Try the two-statement Calibration guide first. '+(data.ramKiB===4?'Allow an hour or more for careful entry.':'Load this one from cassette if you can. Typing it takes a day or more.'):'Use this short exercise to check the keyboard, display and drive before entering a long listing.'}
+<p>${game?'Try the two-statement Calibration guide first. '+(data.ramKiB===4?'Allow an hour or more for careful entry.':'Load this one from cassette if you can. Typing it takes days.'):'Use this short exercise to check the keyboard, display and drive before entering a long listing.'}
 Start at the colon with empty program memory. Preserve any previous work first. <b>СБРОС clears the program.</b> Only when ready to erase it, press ${cmd('СБРОС')}. Press ЛИСТ alone and look for ${data.empty} free bytes.</p>
 <h3>Reading the keys</h3>
 <p>Each box is one press. Press № and let П7 supply the statement number. Finish with ПУСК. Read the numbered display text for comparison only. Line breaks may shift. ЛИСТ can omit leading zeros in П labels.</p>
@@ -169,8 +172,8 @@ const tape=`
 $('start').insertAdjacentHTML('beforeend',intro);
 $('fix').insertAdjacentHTML('beforeend',repairs);
 $('tape').insertAdjacentHTML('beforeend',tape);
-$('files').innerHTML='Edition '+version+' · '+[['txt','Source'],['html','Offline guide'],['json','Instructions'],['tap','Emulator tape'],['flux','Research pulses']].map(([ext,label])=>'<a download href="'+program+'.'+ext+'">'+label+'</a>').join(' · ')+
-  ' · <a download href="manifest.json">Checksums</a><p>Verified in emulation only. Neither tape file is playable audio. Download the PDF or offline guide before leaving this page.</p>';
+$('files').innerHTML='Edition '+version+' · '+[['txt','Source'],['html','Offline guide'],['json','Instructions'],['tap','Emulator tape'],['flux','Research pulses']].filter(([ext])=>short||ext!=='flux').map(([ext,label])=>'<a download href="'+program+'.'+ext+'">'+label+'</a>').join(' · ')+
+  ' · <a download href="manifest.json">Checksums</a><p>Verified in emulation only. '+(short?'Neither tape file is playable audio. Download the PDF or offline guide':'The tape file is not playable audio. Download the offline guide')+' before leaving this page.</p>';
 const key='iskra-entry:'+program+':'+version;
 let state={at:1,done:[]};
 try{
