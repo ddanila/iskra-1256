@@ -29,7 +29,8 @@ intermediate listing groups instructions by source line before page layout.
 ## Language
 
 A file holds either a **common program** or a **native program**. Both follow
-the same rules. Native programs can use more of the language.
+the same syntax rules. Native programs can use more of the language, and they
+[calculate with bytes](#moving-a-common-program-to-native) where they can.
 
 | | Common | Native |
 |---|---|---|
@@ -112,6 +113,18 @@ proc main(): byte
     return checksum(values)
 end
 ```
+
+#### Moving a common program to native
+
+Two things change when you put a common program inside `proc main`.
+
+* Common arithmetic always uses words. Native arithmetic uses the wider
+  operand. With `byte a = 200`, the test `a + a > 300` is true in a common
+  program and false in a native one, where the sum wraps to 144. Write
+  `word(a) + a` to get the same answer.
+* A loop counter is a word in a common program and a byte in a native one.
+  The compiler rejects `for i = 1 to 300` in a native program. Declare
+  `word i` and count with `while`.
 
 The runner supplies zero-filled RAM before loading the arguments. On
 hardware initialize every cell you read, including the remaining 254
