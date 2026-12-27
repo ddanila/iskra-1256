@@ -7,6 +7,8 @@ and opaque identifiers until slot allocation. No host expression evaluation.
 import re
 from dataclasses import dataclass
 
+from .syntax import logical_lines
+
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 DIALECTS = ("basic", "minimal", "systems")
@@ -461,10 +463,8 @@ class Parser:
             self.emit(*dst, "=", *rhs)
 
     def parse(self, text):
-        for self.line, row in enumerate(text.splitlines(), 1):
-            self.ts = LEX.findall(row.partition("//")[0].lower())
-            if not self.ts:
-                continue
+        for self.line, row in logical_lines(text):
+            self.ts = LEX.findall(row.lower())
             try:
                 self.statement()
                 require(not self.ts, "trailing input " + " ".join(self.ts))

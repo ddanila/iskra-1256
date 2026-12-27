@@ -5,11 +5,11 @@ from . import flow
 from .numeric import Numeric
 from .aggregate import Aggregates
 from .decimal_ops import DecimalOps
-from .syntax import parse
+from .syntax import parse, walk
 from .backend import Backend, cell
 from .layout import Group, pack
 
-from .semantics import Semantics, walk
+from .semantics import Semantics
 from .expressions import Expressions
 from .statements import Statements
 
@@ -55,6 +55,7 @@ class Compiler(
                 raise ValueError("duplicate procedure " + name)
             self.procs[name] = m.signature
         self.bodies = {}
+        self.tables = {}
         self.active = set()
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
         self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
@@ -85,6 +86,7 @@ class Compiler(
             for name in reversed(self.bodies):
                 if not opt or name in live:
                     self.groups.extend(self.bodies[name])
+            self.table_routines()
             self.emit("trap:", "JMP trap")
             if self.range_trap:
                 self.emit("range_trap:", "JMP range_trap")

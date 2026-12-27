@@ -1,7 +1,8 @@
 """Static aggregate storage and bounded element operations."""
 
 from math import prod
-from .backend import cell, width
+from .backend import TABLES, cell, width
+from .syntax import walk
 
 
 class Aggregates:
@@ -23,8 +24,8 @@ class Aggregates:
                     cells = cells[width(kind) :]
                 return
             raise ValueError("no contiguous storage for record")
-        if t == "table":
-            if not 1 <= len(params) <= 224 or not all(0 <= v <= 255 for v in params):
+        if t in TABLES:
+            if not 1 <= len(params) <= 224:
                 raise ValueError("table requires 1..224 bytes")
             self.env[name] = t, params
             return
@@ -69,7 +70,18 @@ class Aggregates:
 
     def table_read(self, e):
         values = self.lookup(e[1])[1]
+        t, v = self.value(e[2])
+        if t == "byte" and isinstance(v[0], int):
+            if v[0] >= len(values):
+                raise ValueError("table index out of range")
+            if self.opt:
+                return (values[v[0]],)
         idx = self.bounded(e[2], (len(values),))
+        if shared := self.shared_table(e[1], values):
+            d = self.scratch()
+            self.emit(*self.load(idx[0]), "CALL " + shared, "ST " + d[0])
+            self.table_calls = True
+            return d
         start, end = self.label(), self.label()
         d = self.scratch()
         self.emit(
@@ -83,6 +95,38 @@ class Aggregates:
             end + ":",
         )
         return d
+
+    def shared_table(self, name, values):
+        """Return the label of one lookup routine if copies would cost more.
+
+        A call takes 14 ticks more than an inline copy. Two reads of a short
+        table therefore stay inline.
+        """
+        shared = name in self.global_env
+        key = "" if shared else self.proc.name, name
+        if key not in self.tables:
+            procs = self.procs.values() if shared else [self.proc]
+            reads = sum(
+                x[:2] == ("index", name) for p in procs for x in walk(p.body) if x
+            )
+            copies = (reads - 1) * len(values)
+            self.tables[key] = (self.label() if copies > 16 else None), values
+        return self.tables[key][0]
+
+    def table_routines(self):
+        called = {op[5:] for g in self.groups for op in g.ops if op[:5] == "CALL "}
+        for name, values in self.tables.values():
+            if name in called:
+                data = self.label()
+                self.emit(
+                    name + ":",
+                    f"ADDI lo({data})",
+                    "TABLE",
+                    "RET",
+                    data + ":",
+                    *(f".byte {n}" for n in values),
+                )
+                self.decisions.append("shared table")
 
     def string_op(self, op, args):
         if (

@@ -2,10 +2,10 @@
 
 import operator
 from .numeric import SIGNED, CASTS, BUILTINS, constant
-from .backend import extend, literal
+from .backend import TABLES, extend, literal
 from .layout import Group, size
 
-from .semantics import walk
+from .syntax import walk
 
 OPS = {
     "+": operator.add,
@@ -83,7 +83,7 @@ class Expressions:
             if t in (
                 "record",
                 "matrix",
-                "table",
+                *TABLES,
                 "string",
                 "decimal_array",
                 "array",
@@ -153,7 +153,7 @@ class Expressions:
             )
         if isinstance(e, str):
             t, v = self.lookup(e)
-            if t in ("decimal_array", "record", "matrix", "table", "string"):
+            if t in ("decimal_array", "record", "matrix", "string", *TABLES):
                 raise ValueError("aggregate requires field or index")
             if t == "array":
                 return finish("page", v[:1])
@@ -164,8 +164,8 @@ class Expressions:
         if op == "index":
             if len(e) != 3 and self.lookup(e[1])[0] != "matrix":
                 raise ValueError("incorrect number of indices")
-            if self.lookup(e[1])[0] == "table":
-                return finish("byte", self.table_read(e))
+            if kind := TABLES.get(self.lookup(e[1])[0]):
+                return finish(kind, self.table_read(e))
             if self.lookup(e[1])[0] == "decimal_array":
                 return finish("decimal", self.decimal_array(e))
             if context in SIGNED:

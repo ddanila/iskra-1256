@@ -1,7 +1,7 @@
 """Signed scalars, exact Q4.12 literals and conversions for native FAST."""
 
 import re
-from .backend import width, literal, extend
+from .backend import TABLES, width, literal, extend
 
 SIGNED = ("sbyte", "integer", "long", "fixed")
 CASTS = SIGNED + ("byte", "word")
@@ -99,7 +99,8 @@ class Numeric:
                 return self.hint(e[2])
             return "byte"
         if op == "index":
-            return "decimal" if self.lookup(e[1])[0] == "decimal_array" else "byte"
+            t = self.lookup(e[1])[0]
+            return "decimal" if t == "decimal_array" else TABLES.get(t, "byte")
         if op in ("=", "<>", "<", ">", "<=", ">="):
             return "bool"
         if op in ("neg", "not", "shl", "shr"):

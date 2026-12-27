@@ -2,7 +2,7 @@
 
 import re
 
-from .semantics import walk
+from .syntax import walk
 from .expressions import CMP
 
 

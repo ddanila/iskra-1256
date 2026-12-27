@@ -57,7 +57,7 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 ### Rules for every file
 
 * Write one statement per line and start a comment with `//`. Indentation is
-  optional.
+  optional. A line that ends with a comma continues on the next one.
 * `=` assigns and `==` compares. Use `!=` for inequality. `+=`, `-=`, `*=` and
   `/=` update a variable.
 * Declare a name before you use it, as `word total`, `byte count = 0` or
@@ -230,8 +230,11 @@ decimal checks the range.
 * `string text[32]` holds a length byte and up to 32 bytes. Initialize
   with `clear_string(text)`, then use `append(text,65)`, `length(text)`
   and zero-based `text[i]`. The maximum capacity is 255.
-* `table squares = 0,1,4,9` places up to 224 bytes beside the TABLE
-  instruction at each read site. Use `squares[i]` with a byte index.
+* `table squares = 0,1,4,9` places up to 224 bytes in ROM. Read them as
+  `squares[i]` with a byte index, which is checked. The type of a value is
+  `byte`. Write `table step: sbyte = -21,8` for signed values.
+  The compiler keeps one copy and calls a short routine to read it. A table
+  with few reads and values is copied beside each read, which saves the call.
 
 Import procedures with `import "lib/format.fast"`. Paths are relative
 to the importing file. Declare each imported procedure with `export proc`.

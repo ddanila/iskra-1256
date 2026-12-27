@@ -29,6 +29,13 @@ class Procedure:
     line: int
 
 
+def walk(node):
+    if isinstance(node, (tuple, list)):
+        yield node
+        for child in node:
+            yield from walk(child)
+
+
 def expr(text):
     tokens = LEX.findall(text)
     if "=" in tokens:
@@ -90,12 +97,39 @@ def expr(text):
     return result
 
 
+def logical_lines(source):
+    """Yield numbered statements. A trailing comma continues on the next line."""
+    held = None
+    for n, line in enumerate(source.splitlines(), 1):
+        text = line.partition("//")[0].strip()
+        if not text:
+            continue
+        first, start = held or (n, "")
+        held = first, (start + " " + text).lstrip()
+        if not text.endswith(","):
+            yield held
+            held = None
+    if held:
+        yield held
+
+
+def table_values(text, kind):
+    low, high = (-128, 127) if kind == "sbyte" else (0, 255)
+    values = []
+    for item in text.split(","):
+        item = item.strip()
+        if not re.fullmatch(r"-?(0x[\da-fA-F_]+|0b[01_]+|\d[\d_]*)", item):
+            raise ValueError("expected a number in the table, got " + (item or "nothing"))
+        n = int(item, 0 if "x" in item or "b" in item else 10)
+        if not low <= n <= high:
+            hint = ", declare it as name: sbyte" if n < 0 and kind != "sbyte" else ""
+            raise ValueError(f"table value {n} is outside {low}..{high}{hint}")
+        values.append(n & 255)
+    return tuple(values)
+
+
 def parse(source):
-    rows = [
-        (n, line.split("//")[0].strip())
-        for n, line in enumerate(source.splitlines(), 1)
-    ]
-    rows = [r for r in rows if r[1]][::-1]
+    rows = list(logical_lines(source))[::-1]
     procs = {}
     globals = []
     n = 1
@@ -116,14 +150,11 @@ def parse(source):
                         raise ValueError("invalid record field")
                     fields.append((field, kind))
                 item = ("decl", m[1], "record", tuple(fields), None)
-            elif m := re.fullmatch(r"table (\w+)\s*=\s*(.+)", s):
-                item = (
-                    "decl",
-                    m[1],
-                    "table",
-                    tuple(int(x.strip(), 0) for x in m[2].split(",")),
-                    None,
-                )
+            elif m := re.fullmatch(
+                r"table (\w+)(?:\s*:\s*(byte|sbyte))?\s*=\s*(.+)", s
+            ):
+                typ = "signed_table" if m[2] == "sbyte" else "table"
+                item = ("decl", m[1], typ, table_values(m[3], m[2]), None)
             elif m := re.fullmatch(
                 r"(byte|word|bool|page|const|integer|sbyte|long|fixed|decimal|string) (\w+)(?:\[([\d, ]+)\])?(?:\s*=\s*(.+))?",
                 s,

@@ -4,6 +4,9 @@ from .layout import Group
 from .arithmetic import Arithmetic
 from .rules import PRODUCTS, IMMEDIATES
 
+# Table kinds and the type that a read returns.
+TABLES = {"table": "byte", "signed_table": "sbyte"}
+
 
 def cell(n):
     if 24 <= n < 32:

@@ -4,15 +4,8 @@ from collections import Counter
 import re
 from .numeric import SIGNED
 from .loops import tail_loop
-from .syntax import NAME
+from .syntax import NAME, walk
 from .backend import width
-
-
-def walk(node):
-    if isinstance(node, (tuple, list)):
-        yield node
-        for child in node:
-            yield from walk(child)
 
 
 def returns(body):
@@ -108,6 +101,7 @@ class Semantics:
         self.temp = self.high = 0
         self.mark("fn_" + name)
         self.product_regs = ()
+        self.table_calls = False
         if (
             self.opt == 2
             and len(self.free) > 48
@@ -205,6 +199,8 @@ class Semantics:
             depth = max(1, depth)
             for _, _, _, _, code in self.kernels.values():
                 self.groups.extend(code)
+        if self.table_calls:
+            depth = max(1, depth)
         self.shared_ops = set()
         self.frames[name] = dict(
             args=[self.env[a] for a, _ in p.args],
