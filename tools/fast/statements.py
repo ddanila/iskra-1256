@@ -4,6 +4,7 @@ import re
 
 from .syntax import walk
 from .expressions import CMP
+from .numeric import CASTS
 
 
 def leaves(body, *kinds):
@@ -11,7 +12,109 @@ def leaves(body, *kinds):
 
 
 class Statements:
+    def logical(self, e):
+        """Return e without redundant casts if its value can only be 0 or 1."""
+        while isinstance(e, tuple) and e[:2] in (("call", "word"), ("call", "byte")):
+            e = e[2]
+        if isinstance(e, tuple) and e[0] in ("and", "or"):
+            a, b = map(self.logical, e[1:])
+            return (e[0], a, b) if a is not None and b is not None else None
+        if isinstance(e, tuple) and e[0] in CMP:
+            return e
+        return e if not isinstance(e, int) and self.hint(e) == "bool" else None
+
+    def skippable(self, e):
+        """Whether leaving e out can change neither memory nor devices nor traps."""
+        for x in walk(e):
+            if not isinstance(x, tuple) or not x:
+                continue
+            if x[0] == "call" and (
+                x[1] not in CASTS or any(self.hint(a) == "decimal" for a in x[2:])
+            ):
+                return False
+            if x[0] in ("/", "mod") and not (isinstance(x[2], int) and x[2]):
+                return False
+            if x[0] == "index" and self.lookup(x[1])[0] not in ("array", "page"):
+                return False
+        return True
+
+    def test(self, e, label, truth):
+        """Branch without building a truth value. Return False if e needs one."""
+        if isinstance(e, str) and all(isinstance(x, int) for x in self.lookup(e)[1]):
+            e = int(any(self.lookup(e)[1]))
+        if isinstance(e, int):
+            if bool(e) == truth:
+                self.emit("JMP " + label)
+            return True
+        if not isinstance(e, tuple):
+            return False
+        if e[0] == "not" and self.hint(e[1]) == "bool":
+            self.branch(e[1], label, not truth)
+            return True
+        logic = self.logical(e)
+        if logic and logic[0] in ("and", "or") and self.skippable(logic[2]):
+            _, a, b = logic
+            if (logic[0] == "or") == truth:
+                self.branch(a, label, truth)
+                self.branch(b, label, truth)
+            else:
+                skip = self.label()
+                self.branch(a, skip, not truth)
+                self.branch(b, label, truth)
+                self.mark(skip)
+            self.decisions.append("condition by branches")
+            return True
+        if logic and logic != e:
+            self.branch(logic, label, truth)
+            return True
+        if e[0] in ("=", "<>") and e[2] == 0:
+            x = e[1]
+            if (
+                isinstance(x, tuple)
+                and x[0] == "and"
+                and self.test(x, label, truth == (e[0] == "<>"))
+            ):
+                return True
+        if (
+            e[0] == "and"
+            and isinstance(e[2], int)
+            and e[2] < 256
+            and self.hint(e[1]) in ("byte", "word", "page", "sbyte", "integer")
+        ):
+            self.emit(
+                *self.accumulate(e[1]),
+                f"ANDI {e[2]}",
+                ("BNW1 " if truth else "BW1 ") + label,
+            )
+            return True
+        return False
+
+    def compare_constant(self, op, e, n, label):
+        """Compare the byte in ACC. Arithmetic sets W2 when it does not borrow."""
+        if op in ("<", "<=") and isinstance(e, str):
+            # Subtracting a register from the bound needs one jump, not two.
+            cell, bound = self.lookup(e)[1][0], n - (op == "<")
+            if not cell.startswith("[") and bound >= 0:
+                self.emit(*self.load(bound), "SUB " + cell, "BW2 " + label)
+                return True
+        if op in (">", "<="):
+            op, n = (">=" if op == ">" else "<"), n + 1
+        if op in ("=", "<>"):
+            branch = "BW1 " if op == "=" else "BNW1 "
+            self.emit(*self.accumulate(e), f"XORI {n}", branch + label)
+        elif not 0 < n < 256:
+            return False
+        elif op == ">=":
+            self.emit(*self.accumulate(e), *self.sub(n), "BW2 " + label)
+        else:
+            end = self.label()
+            self.emit(*self.accumulate(e), *self.sub(n), "BW2 " + end, "JMP " + label)
+            self.mark(end)
+        return True
+
     def branch(self, e, label, truth):
+        if self.opt == 2 and self.test(e, label, truth):
+            return
         if isinstance(e, tuple) and e[0] in CMP:
             if (
                 self.opt == 2
@@ -33,10 +136,19 @@ class Statements:
                 a, b = self.pair(e[1], e[2], typ)
                 self.signed_compare(e[0] if truth else CMP[e[0]], a, b, label)
                 return
+            op = e[0] if truth else CMP[e[0]]
+            if (
+                self.opt == 2
+                and isinstance(e[2], int)
+                and e[2] < 256
+                and self.hint(e[1]) == "byte"
+                and self.compare_constant(op, e[1], e[2], label)
+            ):
+                return
             _, a = self.value(e[1])
             a = self.preserve(a, e[2])
             _, b = self.value(e[2])
-            self.compare(e[0] if truth else CMP[e[0]], a, b, label)
+            self.compare(op, a, b, label)
         else:
             _, v = self.value(e)
             self.compare("<>" if truth else "=", v, (0,), label)

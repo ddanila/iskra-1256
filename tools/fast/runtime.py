@@ -35,6 +35,7 @@ def execute(
     boot=None,
     tape=None,
     bus=False,
+    profile=None,
 ):
     cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
     if any(not 0 <= n <= 255 for n in contacts):
@@ -65,6 +66,8 @@ def execute(
         cmd.append(f"card={len(tape or b'')},{boot['rejected']}")
     if bus:
         cmd.append("bus")
+    if profile:
+        cmd.append(f"profile={profile}")
     cmd.extend(map(str, contacts))
     r = subprocess.run(
         cmd,

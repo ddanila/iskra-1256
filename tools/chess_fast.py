@@ -11,6 +11,7 @@ from pathlib import Path
 
 import chess
 
+from tools.fast.profile import read_profile, report
 from tools.fast.projects import build, read_files
 from tools.fast.runtime import execute
 
@@ -97,8 +98,8 @@ def load(board, ram, places):
 class Perft:
     def __init__(self, opt=2):
         name = "perft.fast"
-        files = read_files([ROOT / name])
-        self.image = build(dict(entry=name, files=files, args=[1], opt=opt))
+        self.files = read_files([ROOT / name])
+        self.image = build(dict(entry=name, files=self.files, args=[1], opt=opt))
         self.debug = self.image["debug"]
         self.places = self.debug["frames"]["main"]["variables"]
 
@@ -106,7 +107,7 @@ class Perft:
     def rom(self):
         return sum(map(bool, self.image["kind"]))
 
-    def run(self, board, depth):
+    def run(self, board, depth, profile=None):
         d = self.debug
         ram = bytearray(4096)
         for name, value in load(board, ram, self.places).items():
@@ -121,6 +122,7 @@ class Perft:
             d["done"],
             d["trap"],
             bounds=d.get("rangeTrap"),
+            profile=profile,
         )
         cells = [after[d["ram"][c]] for c in frame["result"]]
         stats["count"] = int.from_bytes(bytes(cells), "little")
@@ -166,12 +168,19 @@ def main():
     parser.add_argument("--depth", type=int, default=2)
     parser.add_argument("--random", type=int, default=200)
     parser.add_argument("--opt", type=int, default=2)
+    parser.add_argument("--profile", action="store_true")
     args = parser.parse_args()
     program = Perft(args.opt)
     print(f"ROM {program.rom} bytes")
     jobs = {k: (chess.Board(f), d) for k, (f, d) in POSITIONS.items()}
     if args.fen:
         jobs = {"given": (chess.Board(args.fen), args.depth)}
+    if args.profile:
+        board, depth = next(iter(jobs.values()))
+        path = Path("build/fast/chess-profile.txt")
+        program.run(board, depth, path)
+        print(report(read_profile(path), program.debug, program.files, 30))
+        return
     with ThreadPoolExecutor(4) as pool:
         rows = pool.map(lambda j: compare(program, *j), jobs.values())
         for name, s in zip(jobs, rows):

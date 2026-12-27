@@ -141,7 +141,7 @@ end"""
         }
         image = build(dict(entry="main.fast", files=files))
         self.assertEqual(run(image)[1], 72)
-        with self.assertRaisesRegex(ValueError, "lib/b.fast:3: "):
+        with self.assertRaisesRegex(ValueError, "lib/a.fast:2: "):
             files["lib/b.fast"] += "\nbyte count"
             build(dict(entry="main.fast", files=files))
 

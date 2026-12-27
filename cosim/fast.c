@@ -45,6 +45,10 @@ int main(int argc, char **argv) {
     ++next_key;
     m.observe=&bus;
   }
+  /* Time spent at each address, written as text for the source profiler. */
+  static uint64_t spent[16384];
+  char profile[4096]="";
+  if (argc>next_key && sscanf(argv[next_key],"profile=%4095[^\n]",profile)==1) ++next_key;
   uint64_t base = 0, steps = 0, ticks = 0;
   unsigned depth = 0, peak = 0, phase = 0;
   uint64_t last_ticks = 0, last_steps = 0;
@@ -75,6 +79,7 @@ int main(int argc, char **argv) {
       if (!p7) break;
     }
     unsigned sp=m.sp;
+    uint64_t before=m.ticks;
     iskra_functional_result r=iskra_functional_step(&m);
     if (m.observe) {
       for (unsigned j=0;j<bus.count;j++) {
@@ -82,6 +87,7 @@ int main(int argc, char **argv) {
         printf("%u %u %u\n",(unsigned)a.kind,a.address,a.value);
       }
     }
+    if (phase==1) spent[pc]+=m.ticks-before;
     if (!p7 && phase==1 && m.sp!=sp) {
       if (m.sp==((sp+1)&15)) ++depth;
       else if (depth) --depth;
@@ -102,6 +108,12 @@ int main(int argc, char **argv) {
   }
   if (phase!=2) { fprintf(stderr,"missing timing boundary at %04x\n",m.pc); return 1; }
   if (next_key!=argc) { fprintf(stderr,"unused keyboard contact\n"); return 1; }
+  if (*profile) {
+    FILE *f=fopen(profile,"w");
+    if (!f) { fprintf(stderr,"cannot write %s\n",profile); return 1; }
+    for (unsigned i=0;i<16384;i++) if (spent[i]) fprintf(f,"%u %" PRIu64 "\n",i,spent[i]);
+    if (fclose(f)) return 1;
+  }
   fprintf(stderr,"FAST %" PRIu64 " %" PRIu64 " %u\n",ticks,steps,peak);
   return fwrite(m.ram,1,size,stdout)!=size;
 }

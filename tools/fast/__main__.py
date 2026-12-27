@@ -1,10 +1,12 @@
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 from .compiler import Compiler
 from .targets import TARGETS, ROM, resolve
 from .numeric import decode
+from .profile import read_profile, report
 from .runtime import ROOT, execute, read
 from .projects import build, read_files, save
 
@@ -30,6 +32,9 @@ def main():
     parser.add_argument("--key", action="append", type=lambda x: int(x, 0), default=[])
     parser.add_argument(
         "--relaxed", action="store_true", help="accept undeclared names"
+    )
+    parser.add_argument(
+        "--profile", action="store_true", help="show the time that each line takes"
     )
     args = parser.parse_args()
     try:
@@ -88,13 +93,13 @@ def main():
             from .trace import compare
 
             subprocess.run(["make", "-s", "circuit-library-tools"], check=True)
-            report = compare(result, args.steps)
+            found = compare(result, args.steps)
             path = args.o or ROOT / "trace.json"
-            path.write_text(json.dumps(report, indent=2) + "\n")
-            if report["firstDifference"]:
+            path.write_text(json.dumps(found, indent=2) + "\n")
+            if found["firstDifference"]:
                 raise ValueError(f"circuit mismatch, see {path}")
             print(
-                f"{path} · {len(report['pcs'])} matching retirements · {report['stop']}"
+                f"{path} · {len(found['pcs'])} matching retirements · {found['stop']}"
             )
             return
         if args.action == "run":
@@ -103,6 +108,7 @@ def main():
                 ram[addr] = n
             if debug["done"] is None:
                 raise ValueError("run requires a done label")
+            times = ROOT / f"profile-{os.getpid()}.txt" if args.profile else None
             stats, ram, crt = execute(
                 result["bytes"],
                 result["kind"],
@@ -115,7 +121,11 @@ def main():
                 tape=args.cassette.read_bytes() if args.cassette else None,
                 domain=debug["sqrtTrap"],
                 bounds=debug.get("rangeTrap"),
+                profile=times,
             )
+            if times:
+                print(report(read_profile(times), debug, spec["files"]))
+                times.unlink()
             frame = debug["frames"].get("main", {})
             print(
                 json.dumps(

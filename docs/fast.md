@@ -12,6 +12,7 @@ try the greatest common divisor of 119 and 34.
 python3 -m tools.fast run examples/fast/gcd.fast --arg 119 --arg 34
 python3 -m tools.fast build examples/fast/gcd.fast -O2 -o build/fast/gcd
 python3 -m tools.fast dump-ir examples/fast/gcd.fast
+python3 -m tools.fast run examples/fast/gcd.fast --arg 119 --arg 34 --profile
 ```
 
 The result is 17. The runner preloads arguments into the cells assigned to
@@ -416,7 +417,10 @@ Cross-page jumps use a single-entry DISPATCH vector. Calls across the
 constants, removes unreachable procedures and simplifies assignments.
 The default `-O2` also uses retained-address stores, carries for loop
 tests, constant PAGE hoisting, short inlining, direct indexed operands
-and selected constant-multiply tables. An ascending sum from zero can
+and selected constant-multiply tables. A condition made of comparisons
+becomes branches. FAST still evaluates both sides of `and` and `or` where
+skipping one could hide a call, a trap or a device access. `a[i] += x`
+computes the address once. An ascending sum from zero can
 run backwards. Unsigned byte division uses repeated subtraction.
 Wider inputs use bounded binary long division. O2 divides fixed-point
 magnitudes in 28 iterations, feeding 16 dividend bits and twelve
@@ -491,7 +495,7 @@ two sizes were tested.
 | Sum through 20 | 270.8 | 544.4 | 274.8 | 120303.0 |
 | Fibonacci 12 | 185.3 | 470.6 | 185.3 | 99250.2 |
 | GCD of 119 and 34 | 103.6 | 147.2 | 103.6 | 24857.3 |
-| Prime count through 16 | 4917.1 | 6440.7 | 5041.4 | 1367392.8 |
+| Prime count through 16 | 4917.1 | 6440.7 | 5038.6 | 1367392.8 |
 | Sort 8 bytes | 1158.5 | 2110.5 | 1178.1 | 319990.4 |
 | Multiply 15 by 16 | 110.8 | 118.8 | 110.8 | 3289.0 |
 | Checksum | 3796.7 | 9118.9 | 3796.7 | — |

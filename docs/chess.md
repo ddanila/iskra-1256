@@ -190,6 +190,43 @@ can jump over one.
 - П7 drops a line with a label above М15 and continues. Compare the free count
   or list the program after typing it.
 
+## Moves in machine code
+
+The [move generator in FAST](../examples/fast/chess/moves.fast) is the first
+part of a chess program for a replacement ROM. It knows every rule of
+movement, including castling, en passant and all four promotions. It cannot
+choose a move yet.
+
+```sh
+python3 -m tools.chess_fast
+```
+
+The command counts every line of play to a fixed depth from positions known
+to expose faults, and compares each total with python-chess. It then checks
+the move count in 200 positions from random games. On the nominal clock the
+program makes, checks and takes back 660 to 970 moves a second, depending on
+the position. At about 35 moves a position, that is some 24 positions a second
+with all their moves. The deep level above expands 295 in a little over two
+minutes, or about two a second, and judges them as well. A search in machine
+code should therefore gain something under ten times in speed, less the cost
+of judging a position.
+
+The code takes under 2.3 KB of the 16 KiB ROM. It uses six of the sixteen
+256-byte pages of a 4 KiB machine, besides the variables in the first. Three
+choices suit this processor:
+
+- The board has a border, so a step off the edge reads as a blocked square
+  and needs no separate test.
+- The processor can test a bit against a constant but not against a
+  variable. Adding a number that depends on the side to play moves the color
+  of the enemy into one fixed bit.
+- A page gives the direction between any two squares. After a quiet move only
+  a line from the king through the square just left can have opened, so most
+  moves need one lookup to prove that the king is safe.
+
+Add `--fen`, `--depth` and `--profile` to see which source lines take the time
+in one position.
+
 ## Verification
 
 `make chess-test` plays complete games with

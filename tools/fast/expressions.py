@@ -35,6 +35,7 @@ class Expressions:
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
             index = e[2]
+            base = self.temp
             if (
                 self.minimal
                 and isinstance(index, tuple)
@@ -61,7 +62,7 @@ class Expressions:
         else:
             _, addr = self.value(e)
             return self.absolute(addr)
-        return self.indirect(p, idx, reg)
+        return self.indirect(p, idx, reg, base)
 
     def absolute(self, addr):
         p = extend(addr, 2)[1]
@@ -69,11 +70,32 @@ class Expressions:
             raise ValueError("address outside installed RAM")
         return self.indirect(p, (addr[0],), "A6")
 
-    def indirect(self, p, idx, reg):
+    def accumulate(self, e):
+        """Operations that leave the low byte of e in ACC, without a spill."""
+        base = self.temp
+        _, v = self.value(e)
+        return self.unspill(v[0], base) if len(v) == 1 else self.load(v[0])
+
+    def unspill(self, cell, base):
+        # The caller reads this cell once, so a fresh temporary can disappear.
+        last = self.groups[-1].ops
+        if (
+            self.opt == 2
+            and cell in self.free[base : self.temp]
+            and len(last) > 1
+            and last[-1] == "ST " + cell
+        ):
+            self.groups.pop()
+            return last[:-1]
+        return self.load(cell)
+
+    def indirect(self, p, idx, reg, base=None):
         if isinstance(idx[0], str) and idx[0].startswith("A"):
             reg = idx[0]
-        else:
+        elif base is None:
             self.move((reg,), idx)
+        else:
+            self.emit(*self.unspill(idx[0], base), "ST " + reg)
         self.select(p)
         return f"[{reg}]"
 
@@ -105,6 +127,8 @@ class Expressions:
                 v = self.pair_operand(rhs, kind)
                 self.pair_array(lhs, self.preserve(v, lhs))
                 return
+            if self.update(lhs, rhs):
+                return
             typ, v = self.value(rhs)
             if typ in SIGNED:
                 raise ValueError("explicit conversion required for byte array")
@@ -112,6 +136,32 @@ class Expressions:
                 raise ValueError("explicit narrowing required")
             v = self.preserve(v, lhs)
             self.move((self.address(lhs),), v)
+
+    def update(self, lhs, rhs):
+        """Add to an array element or subtract from it with one address."""
+        if (
+            self.opt != 2
+            or not isinstance(rhs, tuple)
+            or rhs[0] not in ("+", "-")
+            or rhs[1] != lhs
+            or self.lookup(lhs[1])[0] not in ("array", "page")
+            or any(x and x[0] == "call" for x in walk(lhs))
+        ):
+            return False
+        x = rhs[2]
+        if isinstance(x, str) and self.lookup(x)[0] == "byte":
+            cell = self.lookup(x)[1][0]
+        elif isinstance(x, int) and x < 256:
+            cell = x
+        else:
+            return False
+        # SUB cannot reach a cell outside the registers.
+        if rhs[0] == "-" and isinstance(cell, str) and cell.startswith("["):
+            return False
+        at = self.address(lhs)
+        ops = self.sub(cell) if rhs[0] == "-" else self.load(cell)
+        self.emit("ADD " + at, *ops, "ST " + at)
+        return True
 
     def pair_operand(self, e, kind):
         """Evaluate with the rules of an assignment to a variable of this type."""

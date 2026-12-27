@@ -19,15 +19,16 @@ original contents.
 
 ## Chess in machine code
 
-This waits until the FAST syntax settles. The [chess programs](docs/chess.md)
-run in П7, whose speed limits their search. Two versions would test the
-language on a large program and show what the original processor can do.
+The [chess programs](docs/chess.md) run in П7, whose speed limits their
+search. Two versions would test FAST on a large program and show what the
+original processor can do. When chess exposes a gap in the language or the
+compiler, fix it there if other programs gain too.
 
 - **Native FAST** in a replacement ROM. The piece tables and the opening book
   can move from RAM to ROM. Whether everything fits 16 KiB, and whether 4 KiB
-  of RAM is then enough, is open. Start with the move generator and search,
-  check the legal moves against python-chess and measure positions per second.
-  Add the board, keys and book only if the speed justifies them.
+  of RAM is then enough, is open. The [move generator](docs/chess.md#moves-in-machine-code)
+  is done and leaves nine RAM pages. The search and evaluation come next, then
+  the board, keys and book.
 - **FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
   on source and bytecode are far below the size of the 4 KiB П7 listing. Begin
   with a part such as the move generator or a mate solver, and use it
