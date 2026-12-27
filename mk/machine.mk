@@ -562,6 +562,11 @@ build/fast/runner: cosim/fast.c $(CORE)/functional.c $(CORE)/keyboard.c
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 test: fast-test
 fast-test: fast-tools circuit-library-tools
-	$(PYTHON) -m unittest discover -s tests -p test_fast.py
+	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
+
+.PHONY: fast-export
+fast-export: fast-tools
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/fast_timing.c -o build/fast/timing
+	$(PYTHON) -m tools.fast.export

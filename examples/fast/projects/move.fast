@@ -1,0 +1,16 @@
+// Select a keyboard contact and Send key to move right.
+extern proc clear()
+extern proc cursor(x: byte, y: byte)
+extern proc put(code: byte)
+extern proc read_key(): byte
+
+proc main()
+    byte x = 0
+    repeat
+        clear()
+        cursor(x, 2)
+        put(88)
+        byte key = read_key()
+        x = (x + 1) and 31
+    until key = 0
+end

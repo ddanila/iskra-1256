@@ -211,6 +211,38 @@ def benchmark(name, args, out):
     return result
 
 
+def call_cost():
+    """Charge all argument copies, transfer, return and result moves to the caller."""
+    from .projects import build
+
+    spec = dict(
+        entry="main.fast",
+        files={
+            "main.fast": "extern proc multiply(a: byte, b: byte): byte\nproc main(x: byte,y: byte): byte\nreturn multiply(x,y)\nend",
+            "math.asm": (EX / "lib/math.asm").read_text(),
+        },
+        args=[7, 9],
+    )
+    image = build(spec)
+    symbols = image["symbols"]
+    ram = bytearray(4096)
+    for a, v in image["debug"]["initial"].items():
+        ram[a] = v
+
+    def measure(start, stop):
+        return execute(image["bytes"], image["kind"], ram, start, stop)[0]["ticks"]
+
+    body = symbols["MULTIPLY"]
+    ret = next(
+        pc
+        for pc, point in image["debug"]["pcs"].items()
+        if point["proc"] == "multiply" and image["bytes"][pc] == 0x3B
+    )
+    total = measure(symbols["FN_MAIN"], symbols["DONE"])
+    inner = measure(body, ret)
+    return dict(total=total, inner=inner, overhead=total - inner)
+
+
 def main():
     directory = ROOT / "bench"
     directory.mkdir(exist_ok=True, parents=True)
@@ -249,7 +281,9 @@ def main():
             if original != path.read_bytes():
                 rev = "custom"
                 break
+    cost = call_cost()
     meta = {
+        "mixedMultiplyTicks": cost,
         "firmware": {
             f: hashlib.sha256((FW / f).read_bytes()).hexdigest()
             for f in ("p7.bin", "valid.bin")
@@ -310,6 +344,8 @@ def main():
             + " |"
         )
     lines += [
+        "",
+        f"Library multiply(7, 9) took {cost['total'] / 10:g} µs, including {cost['overhead'] / 10:g} µs outside the routine body for argument preparation, call, return and result handling.",
         "",
         f"Emulator revision `{rev}`. See `results.json` for the ROM and validity map hashes.",
     ]

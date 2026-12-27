@@ -1,4 +1,4 @@
-# FAST v0.1 for the Iskra-1256
+# FAST v0.2 for the Iskra-1256
 
 FAST compiles structured programs to native code for a replacement 16 KiB
 ROM. The target is the original processor. A program owns the machine from
@@ -84,6 +84,114 @@ uninitialized variables and arrays alone so the loader can supply data.
   writes 23 into B0. A sequence starts and ends with ACC clear. The
   compiler forgets PAGE after inline assembly. Only straight-line arithmetic,
   logic, stores, PAGE, decimal and device instructions are accepted.
+
+## Linking assembly and FAST
+
+[Open Mixed arithmetic in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-2#machine-code)
+or build it locally. Node.js 20 or later runs the same macro and include
+expander as the browser. The existing C assembler encodes every instruction.
+
+```sh
+python3 -m tools.fast compile examples/fast/projects/mixed.fast --asm examples/fast/lib/math.asm
+python3 -m tools.fast run build/fast/mixed.iskra.json
+python3 -m tools.fast link examples/fast/projects/standalone.asm --asm examples/fast/lib/math.asm
+python3 -m tools.fast build build/fast/standalone.iskra.json -o build/fast/relinked
+```
+
+The [FAST program](../examples/fast/projects/mixed.fast) declares an
+assembly function with `extern proc multiply(a: byte, b: byte): byte`.
+The [assembly entry](../examples/fast/projects/standalone.asm) uses
+`CALL multiply` directly. Both put 7 in B0 and 9 in B1 and get 63 in B2.
+
+For a new routine, declare the signature in FAST and put the implementation
+in a separate assembly file. For example, `extern proc twice(x: byte): byte`
+can use this module.
+
+```asm
+.proc twice
+.param x, byte, B0
+.result byte, B1
+    ADD B0
+    ADD B0
+    ST B1
+    RET
+.endproc
+```
+
+* Parameters are positional. Bind each to an A or B cell or a page-zero
+  address such as `$32`. A word takes two bindings, low byte first.
+  A result may reuse input cells. Declare all other writable cells with
+  `.clobber A0, B3`. The caller must expect parameters to change.
+* FAST stages arguments before filling registers. It reserves external
+  cells, including nested scratch use, across the FAST program. The
+  assembly routine enters with ACC clear. ACC, flags, retained address
+  and PAGE are volatile. FAST clears ACC after the call. Assembly callers
+  supply arguments and clean up their own state.
+* Use a unique procedure name, local labels such as `.loop`, a matching
+  `.endproc` and a RET on each exit path. Use symbolic `CALL name` for
+  module calls. Names at the project boundary are case-sensitive.
+  Procedure declarations describe bindings. Use the actual register
+  names or explicit `.reg` aliases in instructions.
+* The linker checks direct stores and simple retained-address writes.
+  Indirect writes, data emitted as opcodes and execution paths that
+  bypass RET remain the assembly author's responsibility. Calls to FAST
+  from assembly are outside this ABI. Use the original assembler for
+  firmware overlays or manually banked code.
+* Each relocatable procedure including its tables must fit a 256-byte
+  page. Fixed entry code and data live outside `.proc`. Use explicit
+  `.org` reservations alongside FAST, leaving room at zero for startup.
+  Keep a `done` label for standalone runs. The linker uses code size
+  and static call sites to place routines and insert cross-bank transfers.
+  It reports failure when the layout cannot stabilize or fit.
+
+### Project and debugger files
+
+`--asm` is repeatable. Each `.asm` file is a translation unit. Use
+`.inc` files for includes. A portable `.iskra.json` contains `version` 1,
+`entry`, a `files` object mapping relative names to source strings,
+`opt`, `kib` and `args`. Only the entry can contain FAST. Pass the JSON
+to `build` or `run` or open it in DAC. The source is editable in both
+environments. FAST editors in the browser run the same Python compiler
+in a dedicated Pyodide worker. Plain assembly needs no Python download.
+
+`.link.json` shows placement, occupied cells, array pages, free bytes and
+call depth. `.debug.json` maps instruction starts to source ranges,
+procedures, inlined code and generated transfers. Only the active frame's
+cells are shown as variables. Use **Step into** on the call, **Step out**
+to return or **Step over** to finish the statement. **Break on line**
+uses executable ranges. Editing leaves the loaded ROM intact until
+**Compile & load** succeeds.
+
+### Library contracts
+
+| Library | Entry points and effects |
+|---|---|
+| [Math](../examples/fast/lib/math.asm) | `multiply`, `divide` and `remainder` use B0 and B1. Arithmetic wraps to a byte. Division requires a nonzero divisor. |
+| [Memory](../examples/fast/lib/memory.asm) | `fill_page` writes 256 bytes. `copy_page` copies source to destination. `checksum` sums one page modulo 256. Keep writable pages away from page zero. |
+| [Display](../examples/fast/lib/display.asm) | `clear`, `cursor` and `put` use device 5. Cursor coordinates are zero-based. Stay within the active screen. |
+| [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code. In [Move](../examples/fast/projects/move.fast) send a nonzero contact to advance, zero to stop. |
+
+For a deterministic keyboard replay on the CLI, send one contact each
+time the program arms the keyboard. This run draws two X characters.
+
+```sh
+python3 -m tools.fast run examples/fast/projects/move.fast --asm examples/fast/lib/display.asm --asm examples/fast/lib/keyboard.asm --key 1 --key 0
+```
+
+The library multiply uses a loop to save ROM. On the 4 KiB model the
+two-argument FAST wrapper for 7 × 9 took 266.4 µs. Its argument copies,
+call, return and result handling cost 31 µs in total. The inline multiply
+benchmark below uses unrolled code. Compare the separate measurements
+in `make fast-bench`.
+
+### Publishing the browser package
+
+Run `make fast-export` at a committed revision with the pinned core.
+Copy `build/fast/export/compiler.json` to DAC's `public/iskra-1256/fast/`,
+`lessons.json` to `src/iskra-fast-lessons.json` and the exported
+`iskra-toolchain.js` to `src/`. Keep the lab's assembler core in sync.
+The DAC build copies the pinned Python runtime from npm. Its Playwright
+tests compare all lesson ROMs and debug and link maps with native output.
 
 ## Code generation
 

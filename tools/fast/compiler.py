@@ -37,17 +37,23 @@ def returns(body):
 
 
 class Compiler(Backend):
-    def __init__(self, source, opt=2, kib=4):
+    def __init__(self, source, opt=2, kib=4, *, modules=None, generate=True):
         super().__init__(opt)
         self.kib = kib
         self.globals, self.procs = parse(source)
-        self.frames = {}
+        self.externals = modules or {}
+        self.frames = {name: m.frame for name, m in self.externals.items()}
+        for name, m in self.externals.items():
+            if name in self.procs:
+                raise ValueError("duplicate procedure " + name)
+            self.procs[name] = m.signature
         self.bodies = {}
         self.active = set()
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
         self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
         self.array = 1
-        self.free = self.pool.copy()
+        reserved = {x for m in self.externals.values() for x in m.frame["used"]}
+        self.free = [x for x in self.pool if x not in reserved]
         self.emit("ST A7")
         try:
             for line, s in self.globals:
@@ -75,6 +81,8 @@ class Compiler(Backend):
             self.emit("trap:", "JMP trap")
             if opt == 2:
                 self.optimize()
+            if not generate:
+                return
             self.source, self.data, self.kind, self.symbols, self.mapping = pack(
                 self.groups
             )
@@ -219,6 +227,7 @@ class Compiler(Backend):
         self.temp = self.high = 0
         self.exit = self.label()
         self.block(p.body)
+        self.line = p.line
         if self.groups[-1].ops == ["JMP " + self.exit]:
             self.groups.pop()
         self.mark(self.exit)
@@ -229,6 +238,9 @@ class Compiler(Backend):
             used=sorted(set(self.pool) - set(self.free[self.high :])),
             depth=depth,
             variables=self.env,
+            declarations={
+                s[1]: n for n, s in [*self.globals, *p.body] if s[0] == "decl"
+            },
         )
         self.bodies[name] = self.groups
         self.active.remove(name)
@@ -411,9 +423,10 @@ class Compiler(Backend):
                 if len(v) > len(d) or dt == "bool" and t != "bool":
                     raise ValueError("argument type for " + name)
                 self.move(d, v)
-            body = self.bodies[name][1:-2]
+            body = self.bodies[name][1:-2] if name not in self.externals else []
             if (
                 self.opt == 2
+                and name not in self.externals
                 and sum(size(o) for g in body for o in g.ops) <= 4
                 and all(
                     not o.endswith(":")
@@ -422,9 +435,14 @@ class Compiler(Backend):
                     for o in g.ops
                 )
             ):
-                self.groups.extend(Group(g.line, g.ops.copy()) for g in body)
+                self.groups.extend(
+                    Group(self.line, g.ops.copy(), name, g.line) for g in body
+                )
             else:
-                self.emit("CALL fn_" + name)
+                if name in self.externals:
+                    self.emit("CALL " + name, "ANDI 0")
+                else:
+                    self.emit("CALL fn_" + name)
             self.page = None
             if p.result:
                 tmp = self.scratch(len(f["result"]))

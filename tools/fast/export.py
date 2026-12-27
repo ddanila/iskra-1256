@@ -1,0 +1,81 @@
+"""Package the portable compiler for DAC without bundling the CLI adapters."""
+
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+from .projects import read_files, build
+
+
+def lessons():
+    root = Path("examples/fast")
+    for title, entry, libs, args in [
+        ("First FAST program", "sum.fast", [], [20]),
+        ("Checksum comparison", "projects/compare.fast", ["memory"], []),
+        ("Mixed arithmetic", "projects/mixed.fast", ["math"], []),
+        ("Move with the keyboard", "projects/move.fast", ["display", "keyboard"], []),
+        ("Optimization laboratory", "fibonacci.fast", [], [12]),
+        ("Linked assembly", "projects/standalone.asm", ["math"], []),
+    ]:
+        files = read_files(
+            [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
+        )
+        yield dict(
+            title=title,
+            entry=Path(entry).name,
+            files=files,
+            version=1,
+            opt=2,
+            kib=4,
+            args=args,
+        )
+
+
+def main():
+    out = Path("build/fast/export")
+    out.mkdir(parents=True, exist_ok=True)
+    package = {
+        k: (Path("tools/fast") / (k + ".py")).read_text()
+        for k in ("__init__", "backend", "compiler", "syntax", "layout", "linker")
+    }
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    pin = subprocess.check_output(
+        ["git", "rev-parse", "HEAD:third_party/dac-emulation"], text=True
+    ).strip()
+    examples = list(lessons())
+    for spec in examples:
+        result = build(spec)
+        spec["exampleROM"] = hashlib.sha256(bytes(result["bytes"])).hexdigest()
+        # Round trip before sorting so integer addresses become JSON keys.
+        metadata = json.loads(
+            json.dumps([result[k] for k in ("kind", "debug", "link")])
+        )
+        canonical = json.dumps(
+            metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+        spec["exampleMaps"] = hashlib.sha256(canonical.encode()).hexdigest()
+    clock = list(map(int, subprocess.check_output(["build/fast/timing"]).split()))
+    for name, value in [
+        (
+            "compiler",
+            dict(
+                revision=revision,
+                core=pin,
+                pyodide="0.27.7",
+                files=package,
+                ticks=clock,
+            ),
+        ),
+        ("lessons", examples),
+    ]:
+        (out / (name + ".json")).write_text(
+            json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+        )
+    (out / "iskra-toolchain.js").write_text(
+        "// Exported by Iskra tools/browser.py from tools/toolchain.mjs. Edit upstream.\n"
+        + Path("tools/toolchain.mjs").read_text()
+    )
+
+
+if __name__ == "__main__":
+    main()

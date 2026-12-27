@@ -1,0 +1,6 @@
+extern proc multiply(a: byte, b: byte): byte
+
+proc main(): byte
+    byte x = multiply(7, 9)
+    return x
+end

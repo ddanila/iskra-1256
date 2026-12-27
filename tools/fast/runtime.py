@@ -21,8 +21,11 @@ def read(ram, cells):
     return sum(ram[ADDR[c]] << (8 * i) for i, c in enumerate(cells))
 
 
-def execute(data, kind, ram, start, stop, trap=65535, keys=b""):
+def execute(data, kind, ram, start, stop, trap=65535, keys=b"", contacts=()):
     cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
+    if any(not 0 <= n <= 255 for n in contacts):
+        raise ValueError("invalid contact")
+    cmd.extend(map(str, contacts))
     r = subprocess.run(
         cmd,
         input=bytes(data) + bytes(kind) + bytes(ram) + keys,

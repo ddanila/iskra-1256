@@ -1,13 +1,14 @@
 """Pack instruction groups, relaxing transfers after page placement."""
 
 from dataclasses import dataclass
-from .. import assembler
 
 
 @dataclass
 class Group:
     line: int
     ops: list
+    inline: str = ""
+    original: int = 0
 
 
 def size(op):
@@ -21,14 +22,20 @@ def size(op):
     return 1
 
 
-def pack(groups):
+def render(groups, external=None, reserved=()):
     # Boundaries between groups have ACC zero. DISPATCH via a single inline
     # vector transfers anywhere in the ROM and sets the new call bank.
+    # Reserve the prefix before the first fixed byte in each page for FAST.
+    # The assembly packer can still fill gaps after a fixed block.
+    limits = [253] * 64
+    for pc in reserved:
+        limits[pc // 256] = min(limits[pc // 256], (pc & 255) - 3)
     wide = set()
     for _ in range(128):
-        labels = {}
+        labels = {key: pc // 256 for key, pc in (external or {}).items()}
         loc = {}
-        pages = []
+        pages = {}
+        page = 0
         used = 0
         for i, g in enumerate(groups):
             length = 0
@@ -38,13 +45,20 @@ def pack(groups):
                     length += 1 if op.startswith(("CALL ", "JMP ")) else 5
             if length > 253:
                 raise ValueError(f"line {g.line}: instruction group exceeds page")
-            if used + length > 253:
-                pages.append(i)
+            if used + length > limits[page]:
+                if not i:
+                    raise ValueError("fixed ROM overlaps startup")
+                page += 1
+                while page < 64 and length > limits[page]:
+                    page += 1
+                if page >= 64:
+                    raise ValueError("program exceeds 16 KiB ROM")
+                pages[i] = page
                 used = 0
             for j, op in enumerate(g.ops):
-                loc[i, j] = len(pages)
+                loc[i, j] = page
                 if op.endswith(":"):
-                    labels[op[:-1]] = len(pages)
+                    labels[op[:-1]] = page
             used += length
         if len(pages) >= 64:
             raise ValueError("program exceeds 16 KiB ROM")
@@ -67,19 +81,21 @@ def pack(groups):
     out = []
     lines = {}
 
-    def emit(s):
+    def emit(s, generated=False):
         out.append(s if s.endswith(":") or s.startswith(".") else "    " + s)
-        lines[len(out)] = g.line
+        lines[len(out)] = dict(
+            line=g.line, inline=g.inline, original=g.original, generated=generated
+        )
 
     def jump(target):
-        emit(f"DISPATCH page({target})")
-        emit(f".byte lo({target})")
+        emit(f"DISPATCH page({target})", True)
+        emit(f".byte lo({target})", True)
 
     for i, g in enumerate(groups):
         if i in pages:
             target = f"page_{i}"
             jump(target)
-            emit(f".org {(pages.index(i) + 1) * 256}")
+            emit(f".org {pages[i] * 256}")
             emit(target + ":")
         for j, op in enumerate(g.ops):
             if (i, j) not in wide:
@@ -88,17 +104,25 @@ def pack(groups):
             name, target = op.split()
             if name == "CALL":
                 if labels[target] // 32 != loc[i, j] // 32:
-                    emit("BANK")
+                    emit("BANK", True)
                 emit("CALL13 " + target + " & $1FFF")
             elif name == "JMP":
                 jump(target)
             else:
                 prefix = f"far_{i}_{j}"
                 emit(name + " " + prefix)
-                emit("JMP " + prefix + "_end")
+                emit("JMP " + prefix + "_end", True)
                 emit(prefix + ":")
                 jump(target)
                 emit(prefix + "_end:")
     source = "\n".join(out) + "\n"
+    return source, lines
+
+
+def pack(groups):
+    from .. import assembler
+
+    source, origins = render(groups)
+    lines = {i: g["line"] for i, g in origins.items()}
     data, kind, listing, _, symbols = assembler.assemble(source)
     return source, data, kind, symbols, {pc: lines[row] for pc, row in listing.items()}

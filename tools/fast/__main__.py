@@ -3,34 +3,103 @@ import json
 from pathlib import Path
 import subprocess
 from .compiler import Compiler
-from .runtime import ROOT, run, write
+from .runtime import ROOT, execute, read
+from .projects import build, read_files, save
 
 
 def main():
-    parser = argparse.ArgumentParser(description="FAST native compiler")
-    parser.add_argument("action", choices=["compile", "run", "dump-ir"])
+    parser = argparse.ArgumentParser(
+        description="FAST native compiler and Iskra linker"
+    )
+    parser.add_argument(
+        "action", choices=["compile", "run", "dump-ir", "link", "build"]
+    )
     parser.add_argument("source", type=Path)
-    parser.add_argument("-O", type=int, choices=range(3), default=2)
+    parser.add_argument("--asm", action="append", type=Path, default=[])
+    parser.add_argument("-O", type=int, choices=range(3))
     parser.add_argument("-o", type=Path)
-    parser.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 48, 64], default=4)
-    parser.add_argument("--arg", action="append", type=lambda x: int(x, 0), default=[])
+    parser.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 48, 64])
+    parser.add_argument("--arg", action="append", type=lambda x: int(x, 0))
+    parser.add_argument("--key", action="append", type=lambda x: int(x, 0), default=[])
     args = parser.parse_args()
     try:
         subprocess.run(["make", "-s", "fast-tools"], check=True)
-        c = Compiler(args.source.read_text(), args.O, args.kib)
-        if args.action == "compile":
-            prefix = args.o or ROOT / args.source.stem
-            write(c, prefix)
-            print(
-                f"{prefix}.bin, {sum(map(bool, c.kind))} ROM bytes, maximum call depth {c.frames['main']['depth']}"
+        if args.action == "dump-ir":
+            c = Compiler(
+                args.source.read_text(),
+                args.O if args.O is not None else 2,
+                args.kib or 4,
             )
-        elif args.action == "dump-ir":
             for group in c.groups:
                 print(group.line, *group.ops, sep="\t")
+            return
+        if args.source.suffix == ".json":
+            spec = json.loads(args.source.read_text())
         else:
-            stats, _, crt = run(c, args.arg)
-            print(json.dumps(dict(stats, displayHex=crt.hex())))
-    except (ValueError, OSError) as exc:
+            spec = dict(
+                version=1,
+                entry=args.source.name,
+                files=read_files([args.source, *args.asm]),
+            )
+        for key, val in [("args", args.arg), ("opt", args.O), ("kib", args.kib)]:
+            if val is not None:
+                spec[key] = val
+        if args.action == "run":
+            spec.setdefault("args", [])
+        result = build(spec)
+        debug = result["debug"]
+        link = result["link"]
+        if args.action == "run":
+            ram = bytearray(debug["kib"] * 1024)
+            for addr, n in debug["initial"].items():
+                ram[addr] = n
+            if debug["done"] is None:
+                raise ValueError("run requires a done label")
+            stats, ram, crt = execute(
+                result["bytes"],
+                result["kind"],
+                ram,
+                result["symbols"].get("FN_MAIN", 0),
+                debug["done"],
+                debug["trap"] or 65535,
+                contacts=args.key,
+            )
+            frame = debug["frames"].get("main", {})
+            print(
+                json.dumps(
+                    dict(
+                        stats,
+                        result=read(ram, frame.get("result", ())),
+                        rom=16384 - link["free"],
+                        cells=len(link["cells"]),
+                        displayHex=crt.hex(),
+                    )
+                )
+            )
+        else:
+            prefix = args.o or ROOT / args.source.name.removesuffix(
+                ".iskra.json"
+            ).removesuffix(".asm").removesuffix(".fast")
+            save(result, prefix)
+            prefix.with_suffix(".iskra.json").write_text(
+                json.dumps(spec, indent=2) + "\n"
+            )
+            if spec["entry"].endswith(".fast"):
+                meta = dict(
+                    frames=debug["frames"],
+                    sourceLines={
+                        str(pc): loc["line"] for pc, loc in debug["pcs"].items()
+                    },
+                    romBytes=16384 - link["free"],
+                    ramKiB=debug["kib"],
+                )
+                prefix.with_suffix(".fast.json").write_text(
+                    json.dumps(meta, indent=2) + "\n"
+                )
+            print(
+                f"{prefix}.bin, {16384 - link['free']} ROM bytes, maximum call depth {link['depth']}"
+            )
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.error(f"{args.source}: {exc}")
 
 

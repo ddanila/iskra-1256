@@ -7,7 +7,8 @@
 #include <stdlib.h>
 
 int main(int argc, char **argv) {
-  if (argc != 6) return 2;
+  if (argc < 6) return 2;
+  int next_key=6;
   unsigned size = atoi(argv[1]), start = atoi(argv[2]), stop = atoi(argv[3]);
   unsigned trap = atoi(argv[4]), p7 = atoi(argv[5]);
   unsigned char rom[16384], valid[16384];
@@ -21,6 +22,12 @@ int main(int argc, char **argv) {
   unsigned depth = 0, peak = 0, phase = 0;
   uint64_t last_ticks = 0, last_steps = 0;
   for (unsigned i=0; i<200000000; ++i) {
+    if (!p7 && m.keys.armed && next_key<argc) {
+      if (!iskra_tap(&m,(unsigned)atoi(argv[next_key++]))) {
+        fprintf(stderr,"invalid keyboard contact\n");
+        return 2;
+      }
+    }
     unsigned pc=m.pc;
     if (pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
     /* The two PRINTs bracket the kernel. Snapshot before decoding
@@ -54,6 +61,7 @@ int main(int argc, char **argv) {
     }
   }
   if (phase!=2) { fprintf(stderr,"missing timing boundary at %04x\n",m.pc); return 1; }
+  if (next_key!=argc) { fprintf(stderr,"unused keyboard contact\n"); return 1; }
   fprintf(stderr,"FAST %" PRIu64 " %" PRIu64 " %u\n",ticks,steps,peak);
   return fwrite(m.ram,1,size,stdout)!=size;
 }

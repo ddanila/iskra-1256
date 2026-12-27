@@ -85,7 +85,7 @@ function encodeText(key, operand, stop) {
   return ".byte " + bytes.join(",");
 }
 
-function expand(entry, read, backend) {
+export function expand(entry, read, backend) {
   const files = new Map(),
     macros = new Map(),
     uses = [],

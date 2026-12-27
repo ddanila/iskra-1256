@@ -1,0 +1,11 @@
+byte data[256]
+extern proc checksum(p: page): byte
+
+proc main(): bool
+    data[2] = 17
+    byte total = 0
+    for i = 255 downto 0
+        total += data[i]
+    end
+    return total = checksum(data)
+end
