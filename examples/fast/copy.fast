@@ -1,0 +1,8 @@
+byte source[256]
+byte dest[256]
+
+proc main()
+    for i = 255 downto 0
+        dest[i] = source[i]
+    end
+end

@@ -1,0 +1,177 @@
+"""Line-oriented statements and precedence climbing expressions."""
+
+import re
+from dataclasses import dataclass
+
+PREC = {
+    op: i
+    for i, group in enumerate(
+        ("or", "xor", "and", "= <> < > <= >=", "shl shr", "+ -", "* / mod"), 1
+    )
+    for op in group.split()
+}
+TYPES = ("byte", "word", "bool", "page")
+NAME = r"[A-Za-z_]\w*"
+
+
+@dataclass
+class Procedure:
+    name: str
+    args: list
+    result: str
+    body: list
+    line: int
+
+
+def expr(text):
+    tokens = re.findall(r"0x[\da-fA-F]+|\d+|[A-Za-z_]\w*|<>|<=|>=|\S", text)
+    tokens.reverse()
+
+    def pop(expected=None):
+        if not tokens or expected and tokens[-1] != expected:
+            raise ValueError(f"expected {expected or 'expression'}")
+        return tokens.pop()
+
+    def read(low=0):
+        op = pop()
+        if op == "(":
+            x = read()
+            pop(")")
+        elif op in ("not", "-"):
+            x = ("not", read(8)) if op == "not" else ("-", 0, read(8))
+        elif op[0].isdigit():
+            x = int(op, 16 if op.startswith("0x") else 10)
+            if x > 65535:
+                raise ValueError("literal exceeds word")
+        elif re.fullmatch(NAME, op):
+            x = op
+            if tokens and tokens[-1] == "(":
+                pop()
+                args = []
+                if tokens and tokens[-1] != ")":
+                    args.append(read())
+                    while tokens and tokens[-1] == ",":
+                        pop()
+                        args.append(read())
+                pop(")")
+                x = ("call", op, *args)
+            elif tokens and tokens[-1] == "[":
+                pop()
+                x = ("index", op, read())
+                pop("]")
+        else:
+            raise ValueError(f"unexpected {op}")
+        while tokens and PREC.get(tokens[-1], -1) >= low:
+            op = pop()
+            x = (op, x, read(PREC[op] + 1))
+        return x
+
+    result = read()
+    if tokens:
+        raise ValueError("unexpected " + tokens[-1])
+    return result
+
+
+def parse(source):
+    rows = [
+        (n, line.split("//")[0].strip())
+        for n, line in enumerate(source.splitlines(), 1)
+    ]
+    rows = [r for r in rows if r[1]][::-1]
+    procs = {}
+    globals = []
+    n = 1
+
+    def block():
+        nonlocal n
+        out = []
+        while rows:
+            n, s = rows.pop()
+            if s in ("end", "else") or s.startswith("until "):
+                return out, s
+            line = n
+            if m := re.fullmatch(
+                r"(byte|word|bool|page|const) (\w+)(?:\[(\d+)\])?(?:\s*=\s*(.+))?", s
+            ):
+                typ, name, size, val = m.groups()
+                item = (
+                    "decl",
+                    name,
+                    typ,
+                    int(size) if size else None,
+                    expr(val) if val else None,
+                )
+            elif m := re.fullmatch(r"(if|while) (.+)", s):
+                typ, test = m.groups()
+                test = expr(test)
+                body, end = block()
+                other = []
+                if typ == "if" and end == "else":
+                    other, end = block()
+                if end != "end":
+                    raise ValueError("expected end")
+                item = (typ, test, body, other)
+            elif s == "repeat":
+                body, end = block()
+                if not end.startswith("until "):
+                    raise ValueError("expected until")
+                item = ("repeat", expr(end[6:]), body, [])
+            elif m := re.fullmatch(r"for (\w+)\s*=\s*(.+?) (to|downto) (.+)", s):
+                name, a, d, b = m.groups()
+                a, b = expr(a), expr(b)
+                body, end = block()
+                if end != "end":
+                    raise ValueError("expected end")
+                item = ("for", name, a, d, b, body)
+            elif s.startswith("asm "):
+                item = ("asm", s[4:])
+            elif s == "return" or s.startswith("return "):
+                item = ("return", expr(s[7:]) if s != "return" else None)
+            elif m := re.fullmatch(r"(\w+(?:\[.+?\])?)\s*([+\-*/]?)=\s*(.+)", s):
+                lhs, op, rhs = m.groups()
+                lhs, rhs = expr(lhs), expr(rhs)
+                item = ("set", lhs, (op, lhs, rhs) if op else rhs)
+            else:
+                e = expr(s)
+                if not isinstance(e, tuple) or e[0] != "call":
+                    raise ValueError("expected statement")
+                item = ("do", e)
+            out.append((line, item))
+        return out, ""
+
+    try:
+        # Split the optional global declarations from the procedures.
+        first = next(
+            (i for i, r in enumerate(reversed(rows)) if r[1].startswith("proc ")),
+            len(rows),
+        )
+        rest = rows[: len(rows) - first]
+        rows = rows[len(rows) - first :]
+        globals, end = block()
+        if end or any(x[0] != "decl" for _, x in globals):
+            raise ValueError("expected global declaration")
+        rows = rest
+        while rows:
+            n, s = rows.pop()
+            line = n
+            m = re.fullmatch(rf"proc ({NAME})\((.*)\)(?:\s*:\s*(\w+))?", s)
+            if not m:
+                raise ValueError("expected procedure")
+            name, params, result = m.groups()
+            args = []
+            for p in params.split(",") if params.strip() else []:
+                a, t = map(str.strip, p.split(":"))
+                if t not in TYPES or not re.fullmatch(NAME, a):
+                    raise ValueError("bad parameter")
+                args.append((a, t))
+            if result and result not in TYPES:
+                raise ValueError("unknown result type")
+            if name in procs:
+                raise ValueError("duplicate procedure " + name)
+            body, end = block()
+            if end != "end":
+                raise ValueError("expected end")
+            procs[name] = Procedure(name, args, result, body, line)
+        return globals, procs
+    except ValueError as exc:
+        raise ValueError(f"line {n}: {exc}") from exc

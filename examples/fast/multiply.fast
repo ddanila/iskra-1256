@@ -1,0 +1,3 @@
+proc main(a: byte, b: byte): byte
+    return a * b
+end

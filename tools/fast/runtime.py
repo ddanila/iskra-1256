@@ -1,0 +1,68 @@
+"""Artifact writer and interface to the functional CPU."""
+
+import json
+from pathlib import Path
+import subprocess
+from .. import assembler
+from .backend import cell
+
+ROOT = Path("build/fast")
+ADDR = {cell(i): i for i in range(24, 256)}
+
+
+def store(ram, cells, n):
+    if not 0 <= n < 256 ** len(cells):
+        raise ValueError("input out of range")
+    for i, c in enumerate(cells):
+        ram[ADDR[c]] = n >> (8 * i) & 255
+
+
+def read(ram, cells):
+    return sum(ram[ADDR[c]] << (8 * i) for i, c in enumerate(cells))
+
+
+def execute(data, kind, ram, start, stop, trap=65535, keys=b""):
+    cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
+    r = subprocess.run(
+        cmd,
+        input=bytes(data) + bytes(kind) + bytes(ram) + keys,
+        capture_output=True,
+        check=False,
+    )
+    if r.returncode:
+        raise ValueError(r.stderr.decode().strip())
+    _, ticks, instructions, depth = r.stderr.split()
+    return (
+        dict(ticks=int(ticks), instructions=int(instructions), depth=int(depth)),
+        r.stdout[-len(ram) :],
+        r.stdout[: -len(ram)],
+    )
+
+
+def run(c, args=(), ram=None):
+    f = c.frames["main"]
+    if ram is None:
+        ram = bytearray(c.kib * 1024)
+    if len(args) != len(f["args"]):
+        raise ValueError(f"main takes {len(f['args'])} arguments")
+    for (_, cells), n in zip(f["args"], args):
+        store(ram, cells, n)
+    stats, ram, display = execute(
+        c.data, c.kind, ram, c.symbols["FN_MAIN"], c.symbols["DONE"], c.symbols["TRAP"]
+    )
+    stats.update(
+        result=read(ram, f["result"]), rom=sum(map(bool, c.kind)), cells=len(f["used"])
+    )
+    return stats, ram, display
+
+
+def write(c, prefix):
+    assembler.write(prefix, c.source)
+    prefix.with_suffix(".asm").write_text(c.source)
+    meta = dict(
+        frames=c.frames,
+        sourceLines=c.mapping,
+        romBytes=sum(map(bool, c.kind)),
+        ramKiB=c.kib,
+    )
+    prefix.with_suffix(".fast.json").write_text(json.dumps(meta, indent=2) + "\n")

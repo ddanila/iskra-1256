@@ -1,0 +1,638 @@
+"""FAST static frames, typed expression lowering and control flow."""
+
+from collections import Counter
+import operator
+import re
+from .syntax import parse, NAME
+from .backend import Backend, cell, extend, literal, width
+from .layout import Group, pack, size
+
+OPS = {
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+    "/": operator.floordiv,
+    "mod": operator.mod,
+    "shl": operator.lshift,
+    "shr": operator.rshift,
+    "and": operator.and_,
+    "or": operator.or_,
+    "xor": operator.xor,
+}
+CMP = {"=": "<>", "<>": "=", "<": ">=", ">": "<=", "<=": ">", ">=": "<"}
+
+
+def walk(node):
+    if isinstance(node, (tuple, list)):
+        yield node
+        for child in node:
+            yield from walk(child)
+
+
+def returns(body):
+    return any(
+        s[0] == "return" or s[0] == "if" and returns(s[2]) and returns(s[3])
+        for _, s in body
+    )
+
+
+class Compiler(Backend):
+    def __init__(self, source, opt=2, kib=4):
+        super().__init__(opt)
+        self.kib = kib
+        self.globals, self.procs = parse(source)
+        self.frames = {}
+        self.bodies = {}
+        self.active = set()
+        self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
+        self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
+        self.array = 1
+        self.free = self.pool.copy()
+        self.emit("ST A7")
+        try:
+            for line, s in self.globals:
+                self.line = line
+                if any(x and x[0] == "call" and x[1] in self.procs for x in walk(s)):
+                    raise ValueError("procedure call before main")
+                self.declare(s)
+                self.free = self.free[self.high :]
+                self.high = self.temp = 0
+            self.global_env = self.env.copy()
+            self.global_free = self.free[self.high :]
+            start = self.groups
+            if "main" not in self.procs:
+                raise ValueError("missing main")
+            self.compile_proc("main")
+            live = set(self.frames)
+            for name in self.procs:
+                self.compile_proc(name)
+            self.groups = start
+            self.page = None
+            self.emit("JMP fn_main")
+            for name in reversed(self.bodies):
+                if not opt or name in live:
+                    self.groups.extend(self.bodies[name])
+            self.emit("trap:", "JMP trap")
+            if opt == 2:
+                self.optimize()
+            self.source, self.data, self.kind, self.symbols, self.mapping = pack(
+                self.groups
+            )
+        except ValueError as exc:
+            raise ValueError(f"line {self.line}: {exc}") from exc
+
+    def optimize(self):
+        # A local jump to the following block needs no instruction. If
+        # placement separates them, the page linker supplies a transfer.
+        following = set()
+        for g in reversed(self.groups):
+            if g.ops and g.ops[-1].startswith("JMP ") and g.ops[-1][4:] in following:
+                g.ops.pop()
+            for op in reversed(g.ops):
+                if op.endswith(":"):
+                    following.add(op[:-1])
+                else:
+                    following.clear()
+        # If all explicit PAGE instructions have one constant value and
+        # there are no external effects, select it once on entry to main.
+        main = self.bodies["main"]
+        changes = [g for g in main if "PAGE" in g.ops]
+        if (
+            changes
+            and len({tuple(g.ops) for g in changes}) == 1
+            and len(changes[0].ops) == 2
+            and changes[0].ops[0].startswith(("ADDK ", "ADDI "))
+            and not any(op.startswith("CALL") for g in main for op in g.ops)
+        ):
+            setup = changes[0].ops
+            for g in changes:
+                g.ops = []
+            self.groups.insert(
+                self.groups.index(main[0]) + 1, Group(self.procs["main"].line, setup)
+            )
+
+    def declare(self, s, pointer=False):
+        _, name, t, n, val = s
+        if not re.fullmatch(NAME, name) or name in self.env:
+            raise ValueError("invalid or duplicate name " + name)
+        if t == "const":
+            if (
+                n is not None
+                or val is None
+                or any(x and x[0] in ("index", "call") for x in walk(val))
+            ):
+                raise ValueError("expected constant")
+            typ, v = self.value(val)
+            if not all(isinstance(x, int) for x in v):
+                raise ValueError("constant required")
+            self.env[name] = typ, v
+        elif n is not None:
+            if t != "byte" or not 1 <= n <= 256 or val is not None:
+                raise ValueError("expected byte array of 1..256 elements")
+            if self.array >= 4 * self.kib:
+                raise ValueError("RAM exhausted")
+            self.env[name] = "array", (self.array, n)
+            self.array += 1
+        else:
+            v = []
+            for _ in range(width(t)):
+                if not self.free:
+                    raise ValueError("page zero exhausted")
+                reg = next(
+                    (x for x in self.free if pointer and x.startswith("A")),
+                    self.free[0],
+                )
+                self.free.remove(reg)
+                v.append(reg)
+            self.env[name] = t, tuple(v)
+            if val is not None:
+                self.assign(name, val)
+
+    def compile_proc(self, name):
+        if name in self.frames:
+            return
+        if name in self.active:
+            raise ValueError("recursive call to " + name)
+        self.active.add(name)
+        p = self.procs[name]
+        self.line = p.line
+        nodes = list(walk(p.body))
+        calls = list(
+            dict.fromkeys(
+                x[1]
+                for x in nodes
+                if len(x) > 1 and x[0] == "call" and x[1] in self.procs
+            )
+        )
+        if "main" in calls:
+            raise ValueError("cannot call main")
+        for child in calls:
+            self.compile_proc(child)
+        depth = max((self.frames[c]["depth"] + 1 for c in calls), default=0)
+        if depth > 16:
+            raise ValueError("call depth exceeds 16")
+        self.line = p.line
+        self.env = self.global_env.copy()
+        self.free = [
+            x
+            for x in self.global_free
+            if all(x not in self.frames[c]["used"] for c in calls)
+        ]
+        self.groups = []
+        self.temp = self.high = 0
+        self.mark("fn_" + name)
+        pointers = [
+            x[2]
+            for x in nodes
+            if len(x) == 3 and x[0] == "index" and isinstance(x[2], str)
+        ]
+        for a, t in p.args:
+            self.declare(("decl", a, t, None, None), a in pointers)
+        decls = [x for x in nodes if len(x) == 5 and x[0] == "decl"]
+        names = {s[1] for s in decls}
+        for x in nodes:
+            if (
+                len(x) == 6
+                and x[0] == "for"
+                and x[1] not in self.env
+                and x[1] not in names
+            ):
+                decls.append(("decl", x[1], "byte", None, None))
+                names.add(x[1])
+        freq = Counter(y for x in nodes for y in x if isinstance(y, str))
+        if self.opt == 2:
+            decls.sort(
+                key=lambda x: 0 if x[2] == "const" or x[3] is not None else -freq[x[1]]
+            )
+        for s in decls:
+            if s[2] == "const" or s[3] is not None:
+                self.declare(s)
+            else:
+                self.declare((*s[:4], None), s[1] in pointers)
+        self.proc = p
+        self.result = ()
+        if p.result:
+            if not returns(p.body):
+                raise ValueError("missing return in " + name)
+            self.result = self.scratch(width(p.result))
+            self.free = self.free[len(self.result) :]
+        self.temp = self.high = 0
+        self.exit = self.label()
+        self.block(p.body)
+        if self.groups[-1].ops == ["JMP " + self.exit]:
+            self.groups.pop()
+        self.mark(self.exit)
+        self.emit(*(["done:", "JMP done"] if name == "main" else ["RET"]))
+        self.frames[name] = dict(
+            args=[self.env[a] for a, _ in p.args],
+            result=self.result,
+            used=sorted(set(self.pool) - set(self.free[self.high :])),
+            depth=depth,
+            variables=self.env,
+        )
+        self.bodies[name] = self.groups
+        self.active.remove(name)
+
+    def lookup(self, name):
+        if name not in self.env:
+            raise ValueError("unknown name " + name)
+        return self.env[name]
+
+    def address(self, e, reg="A6"):
+        if isinstance(e, tuple) and e[0] == "index":
+            t, v = self.lookup(e[1])
+            if t not in ("array", "page"):
+                raise ValueError("expected array or page")
+            _, idx = self.value(e[2])
+            if (
+                len(idx) > 1
+                or isinstance(idx[0], int)
+                and t == "array"
+                and idx[0] >= v[1]
+            ):
+                raise ValueError("array index out of range")
+            p = v[0]
+        else:
+            _, addr = self.value(e)
+            return self.absolute(addr)
+        return self.indirect(p, idx, reg)
+
+    def absolute(self, addr):
+        p = extend(addr, 2)[1]
+        if isinstance(p, int) and p >= 4 * self.kib:
+            raise ValueError("address outside installed RAM")
+        return self.indirect(p, (addr[0],), "A6")
+
+    def indirect(self, p, idx, reg):
+        if isinstance(idx[0], str) and idx[0].startswith("A"):
+            reg = idx[0]
+        else:
+            self.move((reg,), idx)
+        self.select(p)
+        return f"[{reg}]"
+
+    def assign(self, lhs, rhs):
+        if isinstance(lhs, str):
+            t, d = self.lookup(lhs)
+            if isinstance(d[0], int):
+                raise ValueError("read-only " + lhs)
+            self.value(rhs, (t, d))
+        else:
+            if lhs[0] != "index":
+                raise ValueError("invalid destination")
+            _, v = self.value(rhs)
+            if len(v) > 1:
+                raise ValueError("explicit narrowing required")
+            v = self.preserve(v, lhs)
+            self.move((self.address(lhs),), v)
+
+    def preserve(self, v, expr):
+        # A later call can mutate a global that the left operand names.
+        if any(x and x[0] == "call" and x[1] in self.procs for x in walk(expr)):
+            saved = self.scratch(len(v))
+            self.move(saved, v)
+            return saved
+        return v
+
+    def value(self, e, dest=None):
+        def finish(t, v):
+            if not t:
+                raise ValueError("void expression")
+            if not dest:
+                return t, v
+            dt, d = dest
+            if len(v) > len(d):
+                raise ValueError("explicit narrowing required")
+            if dt == "bool" and t != "bool":
+                raise ValueError("expected bool")
+            self.move(d, v)
+            return dest
+
+        if isinstance(e, int):
+            return finish(
+                "byte" if e < 256 else "word", literal(e, 1 if e < 256 else 2)
+            )
+        if isinstance(e, str):
+            t, v = self.lookup(e)
+            if t == "array":
+                return finish("page", v[:1])
+            return finish(t, v)
+        op = e[0]
+        if op == "call":
+            return finish(*self.call(e))
+        if op == "index":
+            src = self.address(e)
+            d = self.scratch() if not dest else dest[1][:1]
+            self.move(d, (src,))
+            return finish("byte", d)
+        if op in CMP:
+            d = self.scratch()
+            self.boolean(d, lambda target: self.branch(e, target, True))
+            return finish("bool", d)
+        if (
+            self.opt == 2
+            and op == "*"
+            and isinstance(e[2], int)
+            and 1 < e[2] <= 255
+            and isinstance(e[1], tuple)
+            and e[1][0] == "and"
+            and e[1][2] == 15
+            and isinstance(e[1][1], str)
+            and (not dest or dest[0] == "byte")
+        ):
+            t, v = self.lookup(e[1][1])
+            if t == "byte" and isinstance(v[0], str):
+                d = dest[1] if dest else self.scratch()
+                self.nibble_product(d, v, e[2])
+                return finish("byte", d)
+        t, a = self.value(e[1])
+        if op != "not":
+            a = self.preserve(a, e[2])
+        if op == "not":
+            b = literal(1 if t == "bool" else 65535, len(a))
+            op = "xor"
+        elif (
+            self.opt == 2
+            and op in ("+", "-")
+            and isinstance(e[2], tuple)
+            and e[2][0] == "index"
+        ):
+            b = (self.address(e[2]),)
+        else:
+            right, b = self.value(e[2])
+            if t == "bool" and op in ("and", "or", "xor") and right != "bool":
+                raise ValueError("expected bool")
+        w = max(len(a), len(b) if op not in ("shl", "shr") else 1)
+        if dest and op in OPS:
+            w = max(w, len(dest[1]))
+        t = (
+            "word"
+            if w == 2
+            else "bool"
+            if t == "bool" and op in ("and", "or", "xor")
+            else "byte"
+        )
+        if dest and dest[0] == "bool" and t != "bool":
+            raise ValueError("expected bool")
+        if dest and w > len(dest[1]):
+            raise ValueError("explicit narrowing required")
+        if op in ("/", "mod") and not any(b):
+            raise ValueError("division by zero")
+        if all(isinstance(x, int) for x in a + b) and (self.opt or not dest):
+            x, y = [sum(n << (8 * i) for i, n in enumerate(v)) for v in (a, b)]
+            return finish(t, literal(OPS[op](x, y), w))
+        d = dest[1] if dest and self.opt else self.scratch(w)
+        if op in ("+", "-"):
+            self.addsub(d, a, b, op == "-")
+        elif op == "*":
+            self.product(d, a, b)
+        elif op in ("/", "mod"):
+            self.divide(d, a, b, op == "mod")
+        elif op in ("shl", "shr"):
+            self.shift(d, a, b, op == "shr")
+        else:
+            self.bitwise(op, d, a, b)
+        return finish(t, d)
+
+    def call(self, e):
+        _, name, *args = e
+        if name in self.procs:
+            f = self.frames[name]
+            p = self.procs[name]
+            if len(args) != len(f["args"]):
+                raise ValueError("argument count for " + name)
+            vals = []
+            for a in args:
+                t, v = self.value(a)
+                tmp = self.scratch(len(v))
+                self.move(tmp, v)
+                vals.append((t, tmp))
+            for (t, v), (dt, d) in zip(vals, f["args"]):
+                if len(v) > len(d) or dt == "bool" and t != "bool":
+                    raise ValueError("argument type for " + name)
+                self.move(d, v)
+            body = self.bodies[name][1:-2]
+            if (
+                self.opt == 2
+                and sum(size(o) for g in body for o in g.ops) <= 4
+                and all(
+                    not o.endswith(":")
+                    and not o.startswith(("JMP", "BW", "BNW", "CALL"))
+                    for g in body
+                    for o in g.ops
+                )
+            ):
+                self.groups.extend(Group(g.line, g.ops.copy()) for g in body)
+            else:
+                self.emit("CALL fn_" + name)
+            self.page = None
+            if p.result:
+                tmp = self.scratch(len(f["result"]))
+                self.move(tmp, f["result"])
+                return p.result, tmp
+            return None, ()
+        arity = {
+            "byte": 1,
+            "word": 1,
+            "peek": 1,
+            "poke": 2,
+            "xchg": 1,
+            "io": 1,
+            "poll": 0,
+        }
+        if arity.get(name) != len(args):
+            raise ValueError("unknown call or bad argument count " + name)
+        if name in ("byte", "word"):
+            _, v = self.value(args[0])
+            return name, extend(v, width(name))[: width(name)]
+        if name == "poke":
+            _, addr = self.value(args[0])
+            addr = self.preserve(addr, args[1])
+            _, v = self.value(args[1])
+            if len(v) != 1:
+                raise ValueError("poke needs byte")
+            self.move((self.absolute(addr),), v)
+            self.page = None
+            return None, ()
+        d = self.scratch()
+        if name == "peek":
+            self.move(d, (self.address(args[0]),))
+        elif name == "poll":
+            self.boolean(d, lambda yes: self.emit("POLL", "BW2 " + yes))
+        else:
+            _, v = self.value(args[0])
+            if len(v) != 1:
+                raise ValueError("expected byte")
+            self.emit(*self.load(v[0]), name.upper(), "ST " + d[0])
+        return "bool" if name == "poll" else "byte", d
+
+    def branch(self, e, label, truth):
+        if isinstance(e, tuple) and e[0] in CMP:
+            _, a = self.value(e[1])
+            a = self.preserve(a, e[2])
+            _, b = self.value(e[2])
+            self.compare(e[0] if truth else CMP[e[0]], a, b, label)
+        else:
+            _, v = self.value(e)
+            self.compare("<>" if truth else "=", v, (0,), label)
+
+    def block(self, body):
+        base = self.temp
+        for self.line, s in body:
+            self.temp = base
+            op = s[0]
+            if op == "decl":
+                if s[2] != "const" and s[4] is not None:
+                    self.assign(s[1], s[4])
+            elif op == "set":
+                self.assign(*s[1:])
+            elif op == "do":
+                self.call(s[1])
+            elif op == "asm":
+                ops = [op.strip().upper() for op in s[1].split("|")]
+                if not all(
+                    re.fullmatch(
+                        r"(?:ADD|ST|SUB|ADDI|XORI|ANDI|ORI|ADDK|SUBK) (?:[AB][0-9A-F]|\$[0-9A-F]+|\d+)|IO|XCHG|POLL|PAGE|BCDADD|BCDSUB",
+                        ins,
+                    )
+                    for ins in ops
+                ):
+                    raise ValueError("unsafe inline instruction")
+                self.emit(*ops, "ST A7")
+                self.page = None
+            elif op == "return":
+                if bool(self.proc.result) != (s[1] is not None):
+                    raise ValueError("return type mismatch")
+                if self.result:
+                    self.value(s[1], (self.proc.result, self.result))
+                self.emit("JMP " + self.exit)
+                if self.opt:
+                    break
+            elif op == "for":
+                self.counted(*s[1:])
+            elif op == "while" and self.countdown(s[1], s[2]):
+                continue
+            else:
+                start, end = self.label(), self.label()
+                self.mark(start)
+                if op != "repeat":
+                    self.branch(s[1], end, False)
+                self.block(s[2])
+                if op == "while":
+                    self.emit("JMP " + start)
+                if op == "repeat":
+                    self.branch(s[1], start, False)
+                if s[3]:
+                    last = self.label()
+                    self.emit("JMP " + last)
+                    self.mark(end)
+                    self.block(s[3])
+                    end = last
+                self.mark(end)
+        self.temp = base
+
+    def countdown(self, test, body):
+        # Move the decrement to the test when the body cannot observe it.
+        if (
+            self.opt != 2
+            or not body
+            or not isinstance(test, tuple)
+            or test[0] not in ("<>", ">")
+            or test[2] != 0
+        ):
+            return False
+        name = test[1]
+        if not isinstance(name, str) or body[-1][1] != ("set", name, ("-", name, 1)):
+            return False
+        t, d = self.lookup(name)
+        if t != "byte" or isinstance(d[0], int):
+            return False
+        if any(
+            name in node or node and node[0] in ("asm", "call", "return")
+            for node in walk(body[:-1])
+        ):
+            return False
+        start, check = self.label(), self.label()
+        self.emit("JMP " + check)
+        self.mark(start)
+        self.block(body[:-1])
+        self.mark(check)
+        self.emit("ADD " + d[0], "SUBK.ST 1", "BW2 " + start, "ST " + d[0])
+        return True
+
+    def counted(self, name, first, direction, last, body):
+        t, d = self.lookup(name)
+        if t != "byte" or isinstance(d[0], int):
+            raise ValueError("for needs mutable byte")
+        # Summation of a byte induction variable is order independent.
+        # Reverse an ascending zero-based reduction and restore its last index.
+        reverse = False
+        if (
+            self.opt == 2
+            and direction == "to"
+            and first == 0
+            and isinstance(last, int)
+            and len(body) == 1
+        ):
+            stmt = body[0][1]
+            if (
+                stmt[0] == "set"
+                and isinstance(stmt[1], str)
+                and stmt[1] != name
+                and stmt[2] == ("+", stmt[1], name)
+            ):
+                reverse = True
+                first, last, direction = last, first, "downto"
+        self.assign(name, first)
+        _, limit = self.value(last)
+        if len(limit) != 1:
+            raise ValueError("for limit must be byte")
+        if not isinstance(limit[0], int):
+            saved = self.scratch()
+            self.move(saved, limit)
+            limit = saved
+        start, end = self.label(), self.label()
+        down = direction == "downto"
+        fast = self.opt == 2 and down and limit == (0,)
+        if not fast:
+            self.compare("<" if down else ">", d, limit, end)
+        self.mark(start)
+        pos = len(self.groups)
+        self.block(body)
+        # Hoist a single invariant page selection in a straight-line loop.
+        inner = self.groups[pos:]
+        if self.opt == 2 and not any(
+            o.endswith(":") or o.startswith(("CALL", "JMP", "BW", "BNW"))
+            for g in inner
+            for o in g.ops
+        ):
+            pages = [i for i, g in enumerate(inner) if "PAGE" in g.ops]
+            if len(pages) == 1:
+                group = inner[pages[0]]
+                source = group.ops[0]
+                invariant = source.startswith(("ADDK ", "ADDI "))
+                if source.startswith("ADD "):
+                    # Only a page parameter with no assignments, raw writes
+                    # or calls can safely move ahead of its first use.
+                    for arg, typ in self.proc.args:
+                        if typ == "page" and self.lookup(arg)[1] == (source[4:],):
+                            invariant = not any(
+                                node
+                                and (
+                                    node[0] in ("asm", "call")
+                                    or node[0] == "set"
+                                    and node[1] == arg
+                                )
+                                for node in walk(body)
+                            )
+                if len(group.ops) == 2 and group.ops[-1] == "PAGE" and invariant:
+                    self.groups.pop(pos + pages[0])
+                    self.groups.insert(pos - 1, group)
+        if fast:
+            self.emit("ADD " + d[0], "SUBK.ST 1", "BW2 " + start)
+            self.move(d, (first if reverse else 0,))
+        else:
+            self.compare("=", d, limit, end)
+            self.addsub(d, d, (1,), down)
+            self.emit("JMP " + start)
+        self.mark(end)

@@ -1,0 +1,11 @@
+proc main(n: byte): byte
+    byte a = 0
+    byte b = 1
+    while n <> 0
+        byte next = a + b
+        a = b
+        b = next
+        n -= 1
+    end
+    return a
+end

@@ -1,0 +1,59 @@
+/* One functional CPU for FAST ROMs and keyboard-entered П7 controls.
+ * stdin contains ROM, validity mask, installed RAM and optional contacts. */
+#include "isa.h"
+#include "functional.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char **argv) {
+  if (argc != 6) return 2;
+  unsigned size = atoi(argv[1]), start = atoi(argv[2]), stop = atoi(argv[3]);
+  unsigned trap = atoi(argv[4]), p7 = atoi(argv[5]);
+  unsigned char rom[16384], valid[16384];
+  iskra_functional m;
+  if (size > sizeof m.ram || !size || fread(rom,1,sizeof rom,stdin)!=sizeof rom ||
+      fread(valid,1,sizeof valid,stdin)!=sizeof valid) return 2;
+  iskra_functional_init(&m,rom,valid);
+  m.ram_size = size;
+  if (fread(m.ram,1,size,stdin)!=size) return 2;
+  uint64_t base = 0, steps = 0, ticks = 0;
+  unsigned depth = 0, peak = 0, phase = 0;
+  uint64_t last_ticks = 0, last_steps = 0;
+  for (unsigned i=0; i<200000000; ++i) {
+    unsigned pc=m.pc;
+    if (pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
+    /* The two PRINTs bracket the kernel. Snapshot before decoding
+     * each statement and keep the last boundary before the second PRINT. */
+    if (p7 && pc==0x20ed && !phase) phase=3;
+    if (p7 && phase==1 && pc==start) {
+      last_ticks=m.ticks; last_steps=m.instructions-base;
+    }
+    if (phase==(p7 ? 3u : 0u) && pc==start) {
+      phase=1; m.continuous=true; base=m.instructions;
+    } else if (phase==1 && pc==stop) {
+      ticks=p7 ? last_ticks : m.ticks;
+      steps=p7 ? last_steps : m.instructions-base;
+      phase=2; m.continuous=false;
+      if (!p7) break;
+    }
+    unsigned sp=m.sp;
+    iskra_functional_result r=iskra_functional_step(&m);
+    if (!p7 && phase==1 && m.sp!=sp) {
+      if (m.sp==((sp+1)&15)) ++depth;
+      else if (depth) --depth;
+      if (depth>peak) peak=depth;
+    }
+    if (r==ISKRA_F_DISPLAY) putchar(m.output);
+    else if (r==ISKRA_F_WAIT && p7) {
+      unsigned key;
+      if (scanf("%x",&key)!=1) break;
+      if (!iskra_tap(&m,key)) return 2;
+    } else if (r!=ISKRA_F_STEP) {
+      fprintf(stderr,"CPU stopped at %04x, status %d\n",pc,r); return 1;
+    }
+  }
+  if (phase!=2) { fprintf(stderr,"missing timing boundary at %04x\n",m.pc); return 1; }
+  fprintf(stderr,"FAST %" PRIu64 " %" PRIu64 " %u\n",ticks,steps,peak);
+  return fwrite(m.ram,1,size,stdout)!=size;
+}

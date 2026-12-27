@@ -1,0 +1,7 @@
+proc main(n: byte): byte
+    byte total = 0
+    for i = n downto 0
+        total += i
+    end
+    return total
+end

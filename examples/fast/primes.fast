@@ -1,0 +1,20 @@
+proc main(n: byte): byte
+    byte count = 0
+    while n >= 2
+        byte d = n - 1
+        while d > 1
+            byte r = n
+            while r >= d
+                r -= d
+            end
+            if r = 0
+                d = 0
+            else
+                d -= 1
+            end
+        end
+        count += d
+        n -= 1
+    end
+    return count
+end

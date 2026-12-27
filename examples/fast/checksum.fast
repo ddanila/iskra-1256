@@ -1,0 +1,9 @@
+byte data[256]
+
+proc main(): byte
+    byte sum = 0
+    for i = 255 downto 0
+        sum += data[i]
+    end
+    return sum
+end

@@ -48,6 +48,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 
 **Programming and software**
 
+- [FAST native compiler and benchmarks](docs/fast.md)
 - [Write your first program](docs/assembly.md), [instruction reference](docs/assembly-reference.md)
 - [Trainer](docs/trainer.md) and the [1986 FORTRAN manual](docs/fortran-1986.md)
 - [Games to play in the browser](https://ddanila.github.io/dac/iskra-games.html)
