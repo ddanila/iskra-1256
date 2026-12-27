@@ -1,10 +1,12 @@
-"""Try ideas for the FAST chess search in a C copy that counts Iskra time.
+"""Try ideas for the FAST chess search in its C copy.
 
-    python -m tools.chess_search check              rules and prices
-    python -m tools.chess_search match 200 10 null=0 vs null=1
+    python -m tools.chess_search agree 40          FAST and C choose alike
+    python -m tools.chess_search match 200 10 killer=0 vs killer=1
     python -m tools.chess_search rate 100 10 [NAME=N ...]
+    python -m tools.chess_search tables            write values.fast
 
-The numbers after `match` and `rate` are pairs of games and seconds a move.
+The numbers after match and rate are pairs of games and seconds a move. The C
+copy counts positions instead of time, at the average speed of the Iskra.
 """
 
 import argparse
@@ -13,28 +15,18 @@ import math
 import os
 from pathlib import Path
 import subprocess
-import tempfile
 
 import chess
 import chess.engine
 
-from .chess_fast import Perft, wander
+from .chess_fast import Reply, wander
 from .chess_games import openings
-from .fast.profile import read_profile
 
 PROGRAM = Path("build/chess/search")
 WORKERS = max(1, (os.cpu_count() or 2) - 3)
 SECOND = 10_000_000
-# FAST procedures and the operations of the C copy that take place in them.
-GROUPS = [
-    (
-        ("generate", "add_pawn", "castle"),
-        ("node", "slot", "way", "step", "move", "pawn"),
-    ),
-    (("attacked", "exposed"), ("guard", "guardman", "guardline", "ray", "expose")),
-    (("make",), ("make", "special")),
-    (("unmake",), ("unmake", "special")),
-]
+# Positions a second, as agree reports for 1200 positions a move.
+SPEED = 119
 
 
 def build():
@@ -45,44 +37,36 @@ def build():
 
 
 def counts(boards):
+    """The number of legal moves in each position."""
     text = "".join(b.fen() + "\n" for b in boards)
     out = subprocess.run(
         [PROGRAM, "count"], input=text, capture_output=True, text=True, check=True
     ).stdout
-    for row in out.splitlines():
-        legal, *pairs = row.split()
-        yield int(legal), {k: int(v) for k, v in (p.split("=") for p in pairs)}
+    return list(map(int, out.split()))
 
 
-def check(size=400, sample=80):
-    import numpy as np
-
-    boards = [wander(seed) for seed in range(size)]
-    rows = list(counts(boards))
-    for board, (legal, _) in zip(boards, rows):
-        if legal != board.legal_moves.count():
-            raise ValueError(f"{board.fen()}: {legal} moves")
-    print(f"{size} positions have the right moves")
-    program = Perft()
-
-    def profile(board):
-        with tempfile.NamedTemporaryFile("r") as f:
-            program.run(board, 1, f.name)
-            spent = {}
-            for pc, n in read_profile(Path(f.name)).items():
-                name = program.debug["pcs"][pc]["proc"]
-                spent[name] = spent.get(name, 0) + n
-            return spent
-
-    with ThreadPoolExecutor(4) as pool:
-        spent = list(pool.map(profile, boards[:sample]))
-    for procs, names in GROUPS:
-        a = np.array([[r[1][n] for n in names] for r in rows[:sample]], float)
-        b = np.array([sum(p.get(n, 0) for n in procs) for p in spent], float)
-        x, *_ = np.linalg.lstsq(a, b, rcond=None)
-        error = np.abs(a @ x - b).sum() / b.sum()
-        prices = ", ".join(f"{n} {v:.0f}" for n, v in zip(names, x))
-        print(f"{'+'.join(procs)}: {prices}. Mean error {100 * error:.1f}%")
+def agree(size=40, positions=300, jobs=6):
+    """Require the same move, value, depth and work from FAST and the C copy."""
+    program = Reply()
+    boards = [b for b in map(wander, range(size)) if any(b.legal_moves)]
+    text = "".join(f"{b.fen()} |\n" for b in boards)
+    out = subprocess.run(
+        [PROGRAM, "play", f"nodes={positions}"],
+        input=text,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    with ThreadPoolExecutor(jobs) as pool:
+        rows = list(pool.map(lambda b: program.run(b, positions), boards))
+    ticks = 0
+    for board, want, got in zip(boards, out.splitlines(), rows, strict=True):
+        found = [got[k] for k in ("move", "root_value", "level", "visited")]
+        if " ".join(map(str, found)) != want:
+            raise ValueError(f"{board.fen()}: FAST {found}, C {want}")
+        ticks += got["ticks"]
+    total = sum(r["visited"] for r in rows)
+    return len(boards), total * SECOND / ticks, program.rom
 
 
 def elo(score):
@@ -105,7 +89,13 @@ def match(pairs, seconds, options):
     share = math.ceil(pairs / WORKERS)
 
     def run(seed):
-        args = [PROGRAM, "match", share, seed, int(seconds * SECOND), *options]
+        nodes = f"nodes={int(seconds * SPEED)}"
+        sides = [nodes, *options]
+        if "vs" in sides:
+            sides.insert(sides.index("vs") + 1, nodes)
+        else:
+            sides += ["vs", nodes]
+        args = [PROGRAM, "match", share, seed, *sides]
         out = subprocess.run(
             [str(a) for a in args], capture_output=True, text=True, check=True
         )
@@ -125,7 +115,7 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
         fen, white = case
         board = chess.Board(fen)
         ours = subprocess.Popen(
-            [PROGRAM, "play", *options],
+            [PROGRAM, "play", f"nodes={int(seconds * SPEED)}", *options],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -138,7 +128,7 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
             while not board.is_game_over(claim_draw=True) and board.ply() < 400:
                 if board.turn == white:
                     moves = " ".join(m.uci() for m in board.move_stack)
-                    ours.stdin.write(f"{int(seconds * SECOND)} {fen} | {moves}\n")
+                    ours.stdin.write(f"{fen} | {moves}\n")
                     ours.stdin.flush()
                     move = chess.Move.from_uci(ours.stdout.readline().split()[0])
                     if move not in board.legal_moves:
@@ -163,15 +153,19 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "match", "rate"])
+    parser.add_argument("action", choices=["agree", "match", "rate", "tables"])
     parser.add_argument("pairs", type=int, nargs="?", default=200)
     parser.add_argument("seconds", type=float, nargs="?", default=10)
     parser.add_argument("options", nargs="*")
     parser.add_argument("--level", type=int, default=1320)
     args = parser.parse_args()
     build()
-    if args.action == "check":
-        check()
+    if args.action == "tables":
+        with open("examples/fast/chess/values.fast", "w") as f:
+            subprocess.run([PROGRAM, "tables"], stdout=f, check=True)
+    elif args.action == "agree":
+        count, speed, rom = agree(args.pairs)
+        print(f"{count} positions agree, {speed:.0f} searched a second, ROM {rom}")
     elif args.action == "match":
         print(match(args.pairs, args.seconds, args.options))
     else:

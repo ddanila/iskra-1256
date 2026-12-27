@@ -194,8 +194,9 @@ can jump over one.
 
 The [move generator in FAST](../examples/fast/chess/moves.fast) is the first
 part of a chess program for a replacement ROM. It knows every rule of
-movement, including castling, en passant and all four promotions. It cannot
-choose a move yet.
+movement, including castling, en passant and all four promotions. The
+[search](#a-search-in-machine-code) chooses among them. There is no screen or
+keyboard yet, so a harness loads each position.
 
 ```sh
 python3 -m tools.chess_fast
@@ -204,12 +205,9 @@ python3 -m tools.chess_fast
 The command counts every line of play to a fixed depth from positions known
 to expose faults, and compares each total with python-chess. It then checks
 the move count in 200 positions from random games. On the nominal clock the
-program makes, checks and takes back 760 to 1160 moves a second, depending on
-the position. At about 35 moves a position, that is some 28 positions a second
-with all their moves. The deep level above expands 295 in a little over two
-minutes, or about two a second, and judges them as well. A search in machine
-code should therefore gain something over ten times in speed, less the cost
-of judging a position.
+program makes, checks and takes back 740 to 1110 moves a second, depending on
+the position. At about 35 moves a position, that is some 27 positions a second
+with all their moves.
 
 The code takes about 2 KB of the 16 KiB ROM. It uses six of the sixteen
 256-byte pages of a 4 KiB machine, besides the variables in the first. Three
@@ -227,53 +225,52 @@ choices suit this processor:
 Add `--fen`, `--depth` and `--profile` to see which source lines take the time
 in one position.
 
-### What the search could reach
+### A search in machine code
 
-The search itself exists only as a [copy in C](../cosim/chess_search.c). It
-keeps the board as the FAST program does and charges each operation the time
-that the Iskra needs. The charges for making moves are fitted to the FAST
-program and match its time within about 6%. Those for judging, sorting and
-remembering positions are estimates from similar FAST statements.
+The [search in FAST](../examples/fast/chess/search.fast) judges a position as
+the П7 programs do, by the men and their squares. It deepens one half-move at a
+time, follows captures to the end, looks one half-move further after a check,
+remembers 128 positions and tries two earlier refutations first.
 
-```sh
-python3 -m tools.chess_search check
-python3 -m tools.chess_search match 500 10 tempo=0 vs tempo=3
-python3 -m tools.chess_search rate 100 30
-```
-
-The first command checks the rules and shows the fit, the second plays two
-versions against each other and the third plays Stockfish 19 at 1320, or at
-the rating given with `--level`. The conditions are those of the
-[table above](#how-strong-they-are), without a book.
+It visits about 119 positions a second. The deep level above expands about two
+a second. The Iskra has no clock that a program can read, so the search stops
+after a number of positions, and the times below follow from the average speed.
 
 | Time for a move | Stockfish | Won, drawn, lost | Difference |
 |---|---:|---|---:|
-| 10 s | 1320 | 166, 5, 29 | +291 [+232, +368] |
-| 10 s | 1600 | 54, 39, 107 | −94 [−142, −50] |
-| 30 s | 1320 | 184, 3, 13 | +443 [+367, +567] |
-| 30 s | 1750 | 61, 35, 104 | −76 [−123, −31] |
-| 30 s, every estimate doubled | 1320 | 175, 8, 17 | +372 [+307, +466] |
-| 120 s | 1320 | 111, 4, 5 | +483 [+386, +686] |
+| 10 s | 1320 | 145, 11, 44 | +193 [+142, +253] |
+| 10 s | 1500 | 106, 19, 75 | +54 [+8, +103] |
+| 30 s | 1600 | 84, 37, 79 | +9 [−36, +53] |
+| 120 s | 1750 | 49, 27, 44 | +14 [−41, +71] |
 
-The two opponents disagree by about a hundred points, and the closer match is
-the better guide. It puts the copy near 1500 at ten seconds and 1670 at thirty.
-The deep П7 level scores +55 against 1320 and usually takes over two minutes.
-These figures are forecasts until the FAST program plays the games itself.
+The closest opponents put it near 1550 at ten seconds, 1610 at thirty and 1760
+at two minutes. The deep П7 level scores +55 against 1320 and usually takes
+over two minutes. The conditions are those of the
+[table above](#how-strong-they-are), without a book.
 
-The best search is also a simple one. It deepens one half-move at a time,
-follows captures to the end, looks one half-move further after a check,
-remembers 128 positions and tries two earlier refutations first. At ten or
-thirty seconds a move it sees three to four half-moves ahead. In 540 games at
-thirty seconds, leaving out the further look after a check cost 59 points and
-leaving out the refutations cost 30.
+A [copy in C](../cosim/chess_search.c) played these games. It chooses the same
+move, with the same value, after the same number of positions. The first
+command checks that on the FAST program, the others play the copy.
 
-The common ways to skip unpromising moves gained nothing certain. Looking less
-deeply at late moves lost 30 points at thirty seconds. Passing a turn changed
-nothing measurable at 10, 30 or 120 seconds.
+```sh
+python3 -m tools.chess_search agree 40
+python3 -m tools.chess_search rate 100 10 --level 1500
+python3 -m tools.chess_search match 500 10 killer=0 vs killer=1
+```
+
+The search has no recursion, which FAST rejects. It keeps each half-move in
+three pages and goes up and down through them. With the tables, the move lists
+and the remembered positions it fills all sixteen pages of a 4 KiB machine. It
+takes about 9 KB of ROM.
+
+The copy also tried ideas that the search leaves out. In 540 games at about
+5000 positions a move, omitting the further look after a check cost 59 points
+and omitting the refutations cost 30. Looking less deeply at late moves lost
+30. Passing a turn changed nothing measurable at any speed tried.
 
 Every value of a man must fit a byte. With a scale that let a queen on a good
-square wrap to zero, the same search scored only +44 at ten seconds, and it
-still played sensible chess. The copy now stops if a value does not fit.
+square wrap to zero, the search was more than 200 points weaker, and it still
+played sensible chess.
 
 ## Verification
 

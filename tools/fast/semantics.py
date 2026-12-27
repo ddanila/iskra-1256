@@ -4,8 +4,11 @@ from collections import Counter
 import re
 from .numeric import SIGNED
 from .loops import tail_loop
-from .syntax import NAME, walk
+from .syntax import NAME, TYPES, walk
 from .backend import PAIRS, width
+
+# How many of the 22 registers the global variables may take.
+GLOBAL_REGISTERS = 8
 
 
 def returns(body):
@@ -65,15 +68,40 @@ class Semantics:
             for _ in range(width(t)):
                 if not self.free:
                     raise ValueError("page zero exhausted")
-                reg = next(
-                    (x for x in self.free if pointer and x.startswith("A")),
-                    self.free[0],
-                )
+                kind = "[" if name in self.slow else "A" if pointer else ""
+                reg = next((x for x in self.free if x.startswith(kind)), self.free[0])
                 self.free.remove(reg)
                 v.append(reg)
             self.env[name] = t, tuple(v)
             if val is not None:
                 self.assign(name, val)
+
+    def demote(self):
+        """Move the globals used least to page zero.
+
+        A register is two to three times faster than page zero. Local
+        variables of procedures that do not call each other share registers,
+        so one left to them serves many. A use in a loop counts four times.
+        """
+        freq = Counter()
+
+        def weigh(node, times):
+            if node and node[0] in ("while", "repeat", "for"):
+                times *= 4
+            for x in node:
+                if isinstance(x, str):
+                    freq[x] += times
+                elif isinstance(x, (tuple, list)):
+                    weigh(x, times)
+
+        for p in self.procs.values():
+            weigh(getattr(p, "body", ()), 1)
+        cells = 0
+        scalars = [s for _, s in self.globals if s[3] is None and s[2] in TYPES]
+        for s in sorted(scalars, key=lambda s: -freq[s[1]]):
+            cells += width(s[2])
+            if cells > GLOBAL_REGISTERS:
+                self.slow.add(s[1])
 
     def compile_proc(self, name):
         if name in self.frames:
@@ -136,15 +164,13 @@ class Semantics:
         for a, t in p.args:
             self.declare(("decl", a, t, None, None), a in pointers)
         decls = [x for x in nodes if len(x) == 5 and x[0] == "decl"]
-        names = {s[1] for s in decls}
+        # A loop counts in the procedure's own variable, even if a global has
+        # the same name. An importing file cannot disturb a library this way.
+        names = {s[1] for s in decls} | {a for a, _ in p.args}
         for x in nodes:
-            if (
-                len(x) == 6
-                and x[0] == "for"
-                and x[1] not in self.env
-                and x[1] not in names
-            ):
+            if len(x) == 6 and x[0] == "for" and x[1] not in names:
                 decls.append(("decl", x[1], "byte", None, None))
+                self.env.pop(x[1], None)
                 names.add(x[1])
         freq = Counter(y for x in nodes for y in x if isinstance(y, str))
         if self.opt == 2:

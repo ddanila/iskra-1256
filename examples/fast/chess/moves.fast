@@ -286,16 +286,12 @@ export proc unmake()
     end
 end
 
-// Did the move just played leave its own king in check? If it is risky, the
-// caller must ask attacked instead.
-export proc exposed(): byte
-    byte king = pieces[mine]
-    byte from = undo[base + 1]
+// Is the king attacked along the line that a man has just left?
+export proc opened(king: byte, from: byte): byte
     byte way = line[byte(from - king)]
     if way < 8
         return 0
     end
-    // Only a line that the man has left can have opened.
     byte step = ways[way]
     byte there
     repeat
@@ -310,4 +306,10 @@ export proc exposed(): byte
         return 0
     end
     return byte(way >= first_way[kind] and way <= last_way[kind])
+end
+
+// Did the move just played leave its own king in check? If it is risky, the
+// caller must ask attacked instead.
+export proc exposed(): byte
+    return opened(pieces[mine], undo[base + 1])
 end

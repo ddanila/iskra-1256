@@ -1,0 +1,8 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Choose one move in the position that the caller has loaded.
+import "search.fast"
+
+proc main(most: word, enough: word)
+    prepare()
+    think(most, enough)
+end

@@ -149,7 +149,8 @@ uninitialized variables and arrays alone so the loader can supply data.
   elements, stored low byte first, and also fill a page. A word
   element takes 21–22 µs to read or write and a byte about 6 µs. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
 * Both `to` and `downto` include the last value. The compiler supplies a byte index if absent. Bounds
-  are evaluated on entry. Leave the loop variable to the compiler.
+  are evaluated on entry. Leave the loop variable to the compiler. It belongs to
+  the procedure, even if a global variable has the same name.
 * Declare a result as `proc square(x: byte): word`. Omit the result type for a procedure
   without a value. Arguments are passed by value. Frames are static,
   siblings share storage and the maximum call depth is 16. Use `main` without arguments for standalone ROMs unless
@@ -407,7 +408,9 @@ tests compare all lesson ROMs and debug and link maps with native output.
 
 The [compiler](../tools/fast/compiler.py) allocates A0–A5 for indices
 where possible, B0–BF for hot variables and the rest of page zero from
-0030 for spills. A6 stages indirect addresses and A7 handles discarded
+0030 for spills. A register is two to three times faster than page zero, so
+only the global variables used most get one and the rest stay free for locals.
+A6 stages indirect addresses and A7 handles discarded
 results and spilled subtraction. The first 24 bytes stay available for
 decimal operations. The linker packs groups that end with ACC clear.
 Cross-page jumps use a single-entry DISPATCH vector. A conditional one

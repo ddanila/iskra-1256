@@ -1,0 +1,749 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Choose a chess move. cosim/chess_search.c plays the same search on a modern
+// computer, and must agree on every move and on the number of positions.
+import "moves.fast"
+import "values.fast"
+
+// What a man of three kinds is worth on each square, four tables to a page.
+byte worth_low[256]
+byte worth_high[256]
+byte score[256]
+// Positions already searched. A cell is chosen by the low 7 bits of the key.
+//   seen       the high byte of the key, then from 128 the depth, the bound
+//              times 32 and the last bit of the key
+//   seen_move  the man, then from 128 the square
+byte seen[256]
+byte seen_move[256]
+integer seen_value[128]
+// The keys of the positions of the game and of the line being searched.
+byte past[256]
+// Each half-move of the line keeps four numbers and eight bytes.
+integer bounds[128]
+byte frame[256]
+
+byte key_low
+byte key_high
+byte now
+byte since
+byte ply
+byte slot
+// All values are for the side to play. A pawn is about 20.
+integer balance
+integer alpha
+integer beta
+integer best
+integer value
+byte depth
+byte floor
+byte good_man
+byte good_to
+byte tried
+byte raised
+byte stopped
+// The results: the move, its value, the depth and the number of positions.
+byte root_man
+byte root_to
+byte new_man
+byte new_to
+integer root_value
+byte level
+word visited
+word limit
+// The parts of the last man weighed.
+byte price
+byte mix_low
+byte mix_high
+
+// The place of each kind in the pages of values, and in the noise.
+table part = 0, 0, 8, 128, 0, 8, 128
+table low_noise = 0, 3, 19, 37, 58, 77, 101
+table high_noise = 0, 96, 43, 88, 11, 64, 26
+table weight = 0, 0, 1, 0, 1, 2, 4
+// How good it is to take each kind, and to take with it.
+table victim = 0, 70, 100, 187, 102, 122, 180
+table taker = 0, 13, 10, 0, 9, 7, 0
+
+export proc worth(man: byte, kind: byte, at: byte): byte
+    // Black reads the table from the other end of the board.
+    if man >= 128
+        at = 0xb0 - (at and 0xf0) + (at and 15)
+    end
+    at += part[kind]
+    if kind < 4
+        return worth_low[at]
+    end
+    return worth_high[at]
+end
+
+export proc weigh(man: byte, kind: byte, at: byte)
+    price = worth(man, kind, at)
+    at -= 0x24
+    if man < 128
+        mix_low = noise[at + low_noise[kind]]
+        mix_high = noise[at + high_noise[kind]]
+    else
+        mix_low = noise[at + high_noise[kind]]
+        mix_high = noise[at + low_noise[kind]]
+    end
+end
+
+export proc gain(man: byte, kind: byte, at: byte)
+    weigh(man, kind, at)
+    balance += integer(price)
+    key_low += mix_low
+    key_high += mix_high
+end
+
+export proc lose(man: byte, kind: byte, at: byte)
+    weigh(man, kind, at)
+    balance -= integer(price)
+    key_low -= mix_low
+    key_high -= mix_high
+end
+
+// Captures are not looked up, so for them only the balance matters.
+export proc settle_capture()
+    byte man = undo[base]
+    byte taken = undo[base + 2]
+    byte kind = pieces[man + 16]
+    balance += integer(worth(man, kind, pieces[man]))
+    if undo[base + 5] == 1
+        kind = 1
+    end
+    balance -= integer(worth(man, kind, undo[base + 1]))
+    if taken != 0
+        balance += integer(worth(taken, pieces[taken + 16], undo[base + 3]))
+    end
+end
+
+// Does the move just played, by the side that now waits, give check?
+export proc gives_check(): byte
+    byte before = base - 8
+    byte king = pieces[mine]
+    if undo[before + 5] != 0 or undo[before + 3] != pieces[undo[before]]
+        return attacked(king)
+    end
+    byte man = undo[before]
+    byte at = pieces[man]
+    byte way = line[byte(king - at)]
+    if way != 0
+        byte kind = pieces[man + 16]
+        if kind >= 4
+            if way >= first_way[kind] and way <= last_way[kind]
+                byte step = ways[way]
+                repeat
+                    at += step
+                until board[at] != 0
+                if at == king
+                    return 1
+                end
+            end
+        else if kind == 2
+            if way == 1
+                return 1
+            end
+        else if kind == 1
+            at = king - at + ahead
+            if at == 1 or at == 255
+                return 1
+            end
+        end
+    end
+    // The man may also have opened a line behind it.
+    return opened(king, undo[before + 1])
+end
+
+// Bring the balance and the key up to date with the move just played.
+export proc settle()
+    byte man = undo[base]
+    byte taken = undo[base + 2]
+    byte special = undo[base + 5]
+    byte to = pieces[man]
+    byte kind = pieces[man + 16]
+    gain(man, kind, to)
+    if special == 1
+        kind = 1
+    end
+    lose(man, kind, undo[base + 1])
+    if special == 2
+        lose(man, 5, to + 1)
+        gain(man, 5, to - 1)
+    else if special == 3
+        lose(man, 5, to - 2)
+        gain(man, 5, to + 1)
+    end
+    if taken != 0
+        weigh(taken, pieces[taken + 16], undo[base + 3])
+        balance += integer(price)
+        key_low -= mix_low
+        key_high -= mix_high
+    end
+end
+
+// Find late + (early - late) * phase / 16 by halving the distance four times.
+export proc mix(early: byte, late: byte, phase: byte): byte
+    if early == late or phase == 16
+        return early
+    end
+    byte n = late
+    byte bit = 1
+    repeat
+        if (phase and 1) != 0
+            n = byte((word(n) + early) shr 1)
+        else
+            n = byte((word(n) + late) shr 1)
+        end
+        phase = phase shr 1
+        bit += bit
+    until bit == 16
+    return n
+end
+
+// Mix the early and late values by the men left on the board.
+export proc prepare_values()
+    byte phase = 0
+    byte whites = 0
+    byte blacks = 0
+    for i = 0 to 15
+        if pieces[i + 0x40] != 0
+            whites += 1
+            phase += weight[pieces[i + 0x50]]
+        end
+        if pieces[i + 0xc0] != 0
+            blacks += 1
+            phase += weight[pieces[i + 0xd0]]
+        end
+    end
+    if phase > 24
+        phase = 24
+    end
+    phase -= phase / 3
+    byte index = 0
+    for kind = 1 to 3
+        byte at = 0x94 + part[kind]
+        repeat
+            byte row = at + 8
+            repeat
+                worth_low[at] = mix(early_low[index], late_low[index], phase)
+                worth_high[at] = mix(early_high[index], late_high[index], phase)
+                index += 1
+                at += 1
+            until at == row
+            at -= 24
+        until (index and 63) == 0
+    end
+    if whites == 1 or blacks == 1
+        // Drive the last king to the edge and follow it.
+        byte way = 60
+        for y = 0 to 7
+            for x = 0 to 7
+                way = 60
+                if x < 4
+                    way -= (3 - x) * 5
+                else
+                    way -= (x - 4) * 5
+                end
+                if y < 4
+                    way -= (3 - y) * 5
+                else
+                    way -= (y - 4) * 5
+                end
+                worth_low[y * 16 + x + 0xa4] = way
+            end
+        end
+    end
+end
+
+// Add up the whole board.
+export proc add_up()
+    balance = 0
+    key_low = 0
+    key_high = 0
+    for i = 0 to 15
+        byte man = i + 0x40
+        if pieces[man] != 0
+            gain(man, pieces[man + 16], pieces[man])
+        end
+        man += 128
+        if pieces[man] != 0
+            weigh(man, pieces[man + 16], pieces[man])
+            balance -= integer(price)
+            key_low += mix_low
+            key_high += mix_high
+        end
+    end
+    if mine >= 128
+        balance = 0 - balance
+        key_high += 128
+    end
+end
+
+// List only the moves that take, and pawns that become queens.
+export proc captures()
+    for slot_ = 15 downto 0
+        byte man = mine + slot_
+        byte at = pieces[man]
+        if at == 0
+            continue
+        end
+        byte kind = pieces[man + 16]
+        byte to = at
+        if kind == 1
+            to += ahead
+            if (to and 0xf0) == far
+                if board[to] == 0
+                    list_man[top] = man
+                    list_to[top] = to
+                    top += 1
+                end
+            end
+            to -= 1
+            if to == passed or ((board[to] + bias) and 128) != 0
+                list_man[top] = man
+                list_to[top] = to
+                top += 1
+            end
+            to += 2
+            if to == passed or ((board[to] + bias) and 128) != 0
+                list_man[top] = man
+                list_to[top] = to
+                top += 1
+            end
+            continue
+        end
+        byte way = first_way[kind]
+        byte stop = last_way[kind]
+        repeat
+            byte step = ways[way]
+            byte there
+            to = at
+            repeat
+                to += step
+                there = board[to]
+            until there != 0 or kind < 4
+            if ((there + bias) and 128) != 0
+                list_man[top] = man
+                list_to[top] = to
+                top += 1
+            end
+            way += 1
+        until way > stop
+    end
+end
+
+// Judge the moves from floor to top, so that the best are tried first.
+export proc order(first_man: byte, first_to: byte)
+    byte loud = byte(depth == 0 or depth >= 128)
+    byte i = floor
+    while i != top
+        byte man = list_man[i]
+        byte to = list_to[i]
+        byte n = 0
+        byte there = board[to]
+        if man == first_man and to == first_to
+            n = 255
+        else if there != 0
+            n = victim[pieces[there + 16]] + taker[pieces[(man and 0xcf) + 16]]
+        else if (man and 0x30) != 0
+            n = 1
+        else
+            byte kind = pieces[man + 16]
+            if kind == 1 and (to and 0xf0) == far
+                n = 200
+            else if loud == 0
+                if man == pieces[ply] and to == pieces[ply + 32]
+                    n = 59
+                else if man == pieces[ply + 128] and to == pieces[ply + 160]
+                    n = 59
+                else
+                    n = worth(man, kind, to)
+                    byte old = worth(man, kind, pieces[man])
+                    if n >= old
+                        n -= old
+                        if n > 28
+                            n = 28
+                        end
+                        n += 30
+                    else
+                        n = old - n
+                        if n > 28
+                            n = 28
+                        end
+                        n = 30 - n
+                    end
+                end
+            end
+        end
+        score[i] = n
+        i += 1
+    end
+end
+
+// Put the best move left at the top of the list.
+export proc pick()
+    top -= 1
+    byte most = score[top]
+    byte where = top
+    byte i = floor
+    while i != top
+        if score[i] > most
+            most = score[i]
+            where = i
+        end
+        i += 1
+    end
+    if where != top
+        byte man = list_man[where]
+        byte to = list_to[where]
+        list_man[where] = list_man[top]
+        list_to[where] = list_to[top]
+        score[where] = score[top]
+        list_man[top] = man
+        list_to[top] = to
+        score[top] = most
+    end
+end
+
+// Has this position been on the board since the last capture or pawn move?
+// A hundred half-moves without either are a draw too.
+export proc repeated(): byte
+    byte left = now - since
+    if left >= 100
+        return 1
+    end
+    byte at = now - 4
+    while left >= 4
+        if past[at] == key_low
+            if past[at + 128] == key_high
+                return 1
+            end
+        end
+        at -= 2
+        left -= 2
+    end
+    return 0
+end
+
+export proc remember(bound: byte)
+    byte at = key_low and 127
+    byte info = seen[at + 128]
+    byte want = key_low and 128
+    if seen[at] == key_high and (info and 128) == want
+        if (info and 0x60) == 32 and depth < (info and 31)
+            return
+        end
+    end
+    seen[at] = key_high
+    seen[at + 128] = want + bound + depth
+    seen_move[at] = good_man
+    seen_move[at + 128] = good_to
+    seen_value[at] = best
+end
+
+// Reach a position: return 1 if its value is known at once, or list its moves.
+export proc arrive(): byte
+    if depth < 128
+        if ply != 0
+            if repeated() != 0
+                value = 0
+                return 1
+            end
+        end
+        if ply != 0
+            checked = gives_check()
+        end
+        if checked != 0 and depth < 20
+            depth += 1
+        end
+    end
+    visited += 1
+    if visited > limit
+        stopped = 1
+    end
+    // Having the move is worth an eighth of a pawn.
+    value = balance + 3
+    // Stop where the lists would overflow.
+    if stopped != 0 or ply == 31 or top >= 152
+        return 1
+    end
+    floor = top
+    tried = 0
+    raised = 0
+    good_man = 0
+    good_to = 0
+    if depth == 0 or depth >= 128
+        // Only captures are left. The side to play may also decline them.
+        best = value
+        if best >= beta
+            return 1
+        end
+        if best > alpha
+            alpha = best
+        end
+        if depth >= 128 and depth <= 242
+            return 1
+        end
+        checked = gives_check()
+        captures()
+        order(0, 0)
+        return 0
+    end
+    byte first_man = 0
+    byte first_to = 0
+    byte at = key_low and 127
+    if seen[at] == key_high
+        byte info = seen[at + 128]
+        byte bound = info and 0x60
+        if bound != 0 and (info and 128) == (key_low and 128)
+            first_man = seen_move[at]
+            first_to = seen_move[at + 128]
+            if ply != 0 and (info and 31) >= depth
+                value = seen_value[at]
+                if value > -4000 and value < 4000
+                    // The value was exact, at least this or at most this.
+                    if bound == 32
+                        return 1
+                    else if bound == 64
+                        if value >= beta
+                            return 1
+                        end
+                    else
+                        if value <= alpha
+                            return 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if ply == 0 and root_man != 0
+        first_man = root_man
+        first_to = root_to
+    end
+    best = -8000
+    best += integer(ply)
+    generate()
+    castle()
+    order(first_man, first_to)
+    return 0
+end
+
+// Play the move on trial and pass the turn. The first move gets the whole
+// window. The others must only prove that they are no better.
+export proc descend()
+    byte wide = byte(tried == 1 or depth == 0 or depth >= 128)
+    byte quiet = byte(undo[base + 2] == 0 and undo[base + 5] != 1)
+    if pieces[undo[base] + 16] == 1
+        quiet = 0
+    end
+    bounds[slot] = alpha
+    bounds[slot + 1] = beta
+    bounds[slot + 2] = best
+    bounds[slot + 3] = balance
+    frame[base] = depth
+    frame[base + 1] = floor
+    frame[base + 2] = good_man
+    frame[base + 3] = good_to
+    frame[base + 4] = tried
+    frame[base + 5] = raised
+    frame[base + 6] = wide
+    frame[base + 7] = since
+    undo[base + 6] = checked
+    if depth == 0 or depth >= 128
+        settle_capture()
+    else
+        settle()
+    end
+    if wide != 0
+        value = 0 - beta
+    else
+        value = -1
+        value -= alpha
+    end
+    beta = 0 - alpha
+    alpha = value
+    depth -= 1
+    balance = 0 - balance
+    key_high += 128
+    now += 1
+    past[now] = key_low
+    past[now + 128] = key_high
+    if quiet == 0
+        since = now
+    end
+    ply += 1
+    slot += 4
+    base += 8
+    top += 1
+    flip()
+end
+
+// Take back the move and restore the half-move before it.
+export proc ascend()
+    top -= 1
+    base -= 8
+    slot -= 4
+    ply -= 1
+    now -= 1
+    key_low = past[now]
+    key_high = past[now + 128]
+    alpha = bounds[slot]
+    beta = bounds[slot + 1]
+    best = bounds[slot + 2]
+    balance = bounds[slot + 3]
+    depth = frame[base]
+    floor = frame[base + 1]
+    good_man = frame[base + 2]
+    good_to = frame[base + 3]
+    tried = frame[base + 4]
+    raised = frame[base + 5]
+    since = frame[base + 7]
+    checked = undo[base + 6]
+    flip()
+    unmake()
+end
+
+// Search the position to depth level. A line of moves replaces recursion:
+// going down keeps each half-move in frame, bounds, past and undo.
+export proc search()
+    alpha = -8000
+    beta = 8000
+    depth = level
+    byte known = arrive()
+    while true
+        if known == 0
+            // Try the next move here.
+            if top != floor
+                pick()
+                make()
+                byte bad
+                if risky != 0
+                    bad = attacked(pieces[mine])
+                else
+                    bad = exposed()
+                end
+                if bad != 0
+                    unmake()
+                    continue
+                end
+                tried += 1
+                if ply == 0 and root_man == 0
+                    // Any legal move is better than none if the time runs out.
+                    root_man = list_man[top]
+                    root_to = list_to[top]
+                end
+                descend()
+                known = arrive()
+                continue
+            end
+            value = best
+            if depth != 0 and depth < 128
+                if tried == 0
+                    // No move is left: mate or stalemate.
+                    if checked == 0
+                        value = 0
+                    end
+                else if raised != 0
+                    remember(32)
+                else
+                    remember(96)
+                end
+            end
+        end
+        // The value of this position is known. Return it to the one before.
+        if ply == 0
+            break
+        end
+        value = 0 - value
+        known = 0
+        if stopped == 0 and frame[base - 2] == 0
+            integer old_alpha = bounds[slot - 4]
+            integer old_beta = bounds[slot - 3]
+            if value > old_alpha and value < old_beta
+                // It is better after all, so find out by how much.
+                frame[base - 2] = 1
+                alpha = 0 - old_beta
+                beta = 0 - old_alpha
+                depth = frame[base - 8] - 1
+                known = arrive()
+                continue
+            end
+        end
+        ascend()
+        if stopped != 0
+            known = 1
+            continue
+        end
+        if value > best
+            best = value
+            good_man = list_man[top]
+            good_to = list_to[top]
+            if ply == 0
+                new_man = good_man
+                new_to = good_to
+            end
+            if best > alpha
+                alpha = best
+                raised = 1
+                if best >= beta
+                    if depth != 0 and depth < 128
+                        if score[top] < 60
+                            if pieces[ply] != good_man or pieces[ply + 32] != good_to
+                                pieces[ply + 128] = pieces[ply]
+                                pieces[ply + 160] = pieces[ply + 32]
+                                pieces[ply] = good_man
+                                pieces[ply + 32] = good_to
+                            end
+                        end
+                        remember(64)
+                    end
+                    top = floor
+                    value = best
+                    known = 1
+                end
+            end
+        end
+    end
+    // A stopped search still counts the moves that it finished.
+    value = best
+    top = 0
+end
+
+// Find a move for the side to play within about most positions. After enough
+// positions it does not begin to look a half-move deeper.
+export proc think(most: word, enough: word)
+    limit = most
+    visited = 0
+    stopped = 0
+    root_man = 0
+    ply = 0
+    slot = 0
+    base = 0
+    top = 0
+    for i = 0 to 63
+        pieces[i] = 0
+        pieces[i + 128] = 0
+    end
+    for i = 128 to 255
+        seen[i] = 0
+    end
+    prepare_values()
+    add_up()
+    past[now] = key_low
+    past[now + 128] = key_high
+    checked = attacked(pieces[mine])
+    level = 1
+    repeat
+        new_man = 0
+        search()
+        if new_man != 0
+            root_man = new_man
+            root_to = new_to
+            root_value = value
+        end
+        if stopped != 0 or visited > enough or value > 7960 or value < -7960
+            break
+        end
+        level += 1
+    until level == 30
+end

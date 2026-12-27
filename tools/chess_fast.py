@@ -77,7 +77,9 @@ def load(board, ram, places):
         if not any(s in slots for s in (chess.A1 + rank, chess.H1 + rank)):
             put("pieces", base + 32, 1)
         free = (n for n in range(1, 16) if n not in slots.values())
-        for sq, man in board.piece_map().items():
+        # From a8, as the C copy does, since the order decides between equals.
+        men = board.piece_map().items()
+        for sq, man in sorted(men, key=lambda m: m[0] ^ 56):
             if man.color == color:
                 slot = slots.get(sq) if sq in slots else next(free)
                 put("board", square(sq), base + slot)
@@ -95,11 +97,16 @@ def load(board, ram, places):
     )
 
 
-class Perft:
+class Program:
+    """A FAST program that starts from a position in RAM."""
+
+    name = ""
+    args = []
+
     def __init__(self, opt=2):
-        name = "perft.fast"
-        self.files = read_files([ROOT / name])
-        self.image = build(dict(entry=name, files=self.files, args=[1], opt=opt))
+        self.files = read_files([ROOT / self.name])
+        spec = dict(entry=self.name, files=self.files, args=self.args, opt=opt)
+        self.image = build(spec)
         self.debug = self.image["debug"]
         self.places = self.debug["frames"]["main"]["variables"]
 
@@ -107,13 +114,14 @@ class Perft:
     def rom(self):
         return sum(map(bool, self.image["kind"]))
 
-    def run(self, board, depth, profile=None):
+    def execute(self, board, args, profile=None):
         d = self.debug
         ram = bytearray(4096)
         for name, value in load(board, ram, self.places).items():
             ram[d["ram"][self.places[name][1][0]]] = value
-        frame = d["frames"]["main"]
-        ram[d["ram"][frame["args"][0][1][0]]] = depth
+        for (_, cells), value in zip(d["frames"]["main"]["args"], args, strict=True):
+            for i, cell in enumerate(cells):
+                ram[d["ram"][cell]] = value >> 8 * i & 255
         stats, after, _ = execute(
             self.image["bytes"],
             self.image["kind"],
@@ -124,8 +132,49 @@ class Perft:
             bounds=d.get("rangeTrap"),
             profile=profile,
         )
-        cells = [after[d["ram"][c]] for c in frame["result"]]
-        stats["count"] = int.from_bytes(bytes(cells), "little")
+        return stats, after
+
+    def read(self, ram, name, cells=None):
+        cells = cells or self.places[name][1]
+        value = bytes(ram[self.debug["ram"][c]] for c in cells)
+        signed = bool(name) and self.places[name][0] == "integer"
+        return int.from_bytes(value, "little", signed=signed)
+
+
+class Perft(Program):
+    name = "perft.fast"
+    args = [1]
+
+    def run(self, board, depth, profile=None):
+        stats, ram = self.execute(board, [depth], profile)
+        cells = self.debug["frames"]["main"]["result"]
+        stats["count"] = self.read(ram, "", cells)
+        return stats
+
+
+class Reply(Program):
+    """The search. It answers like the C copy in cosim/chess_search.c."""
+
+    name = "reply.fast"
+    args = [1000, 600]
+
+    def run(self, board, positions, profile=None):
+        stats, ram = self.execute(board, [positions, positions * 60 // 100], profile)
+        for name in ("root_value", "level", "visited"):
+            stats[name] = self.read(ram, name)
+        man, to = self.read(ram, "root_man"), self.read(ram, "root_to")
+        stats["move"] = None
+        if man:
+            pieces = 256 * self.places["pieces"][1][0]
+            at = [
+                chess.square((s & 15) - 4, (s >> 4) - 2)
+                for s in (ram[pieces + (man & 0xCF)], to)
+            ]
+            pawn = board.piece_type_at(at[0]) == chess.PAWN
+            last = chess.square_rank(at[1]) in (0, 7)
+            kinds = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT)
+            promotion = kinds[man >> 4 & 3] if pawn and last else None
+            stats["move"] = chess.Move(*at, promotion=promotion).uci()
         return stats
 
 

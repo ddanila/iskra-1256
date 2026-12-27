@@ -43,6 +43,7 @@ class Compiler(
         self.hidden = set()
         self.sqrt_trap = self.range_trap = False
         self.product_regs = ()
+        self.slow = set()
         self.shared_ops = set()
         self.rotated = None
         self.safe = opt == 2 and not re.search(r"\b(?:asm|peek|poke|page)\b", source)
@@ -63,6 +64,8 @@ class Compiler(
         reserved = {x for m in self.externals.values() for x in m.frame["used"]}
         self.free = [x for x in self.pool if x not in reserved]
         self.emit("ST A7")
+        if opt == 2:
+            self.demote()
         try:
             for line, s in self.globals:
                 self.line = line

@@ -250,6 +250,15 @@ class Expressions:
             d = self.scratch() if not dest else dest[1][:1]
             self.move(d, (src,))
             return finish("byte", d)
+        if (
+            self.opt == 2
+            and op in ("and", "or")
+            and self.hint(e) == "bool"
+            and self.skippable(e[2])
+        ):
+            d = self.scratch()
+            self.boolean(d, lambda target: self.branch(e, target, True))
+            return finish("bool", d)
         if op in CMP:
             d = self.scratch()
             self.boolean(d, lambda target: self.branch(e, target, True))
