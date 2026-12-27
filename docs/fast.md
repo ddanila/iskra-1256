@@ -196,7 +196,8 @@ of the payload bytes. Zero padding completes the header and last page.
 Arguments are preloaded separately by the runner. Use a parameterless
 entry for a self-contained tape.
 
-The [bus test](../tools/fast/bus.py) exercises boot and a program that
+The [one-page adapter](exec-page.md) explores a removable implementation
+on the 5.282.171 backplane. The [bus test](../tools/fast/bus.py) exercises boot and a program that
 rewrites an instruction. This is a proposed circuit. Electrical timing
 and operation on original hardware are unverified.
 

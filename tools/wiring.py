@@ -38,6 +38,13 @@ def connections(root):
 
 def boards(p7, p1):
     rom = connections(p7)
+    # Candidate removable adapter isolation point, ROM call and return.
+    for group in [[("X1", 13), ("D3", 2), ("D3", 14), ("D12", 3)],
+                  [("D12", 4), ("D13", 10), ("D13", 12)],
+                  [("D13", 6), ("D14", 11), ("D14", 12), ("D27", 2)],
+                  [("D14", 13), ("X1", 16)]]:
+        if len({rom[node] for node in group}) != 1:
+            raise ValueError(f"broken P7 call or reply route {group}")
     for group in [[("X1", 30), ("D12", 1), ("J1", 1)],
                   [("D12", 2), ("J1", 3)], [("J1", 2), ("J1", 4), ("D13", 9)]]:
         if len({rom[node] for node in group}) != 1:

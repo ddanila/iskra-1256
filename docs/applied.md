@@ -69,8 +69,8 @@ provides the five cable numbers and an independent membership check.
 It also lists coupling 3.055.183 for execution 5. Retain the handbook
 alternative ПДП4-002 and 015-12 (1) with 4.853.531 replacing 4.853.530.
 The passport lists 4.853.532 for Н-306. This mismatch remains open.
-[ТУ §1.2.2, 015-93-П and Э3](museum.md) support a 4096-byte base
-module. П7 reports 2912 free at 4 KiB and 31584 at 32 KiB. The handbook
+[ТУ §1.2.2](museum.md) specifies at least 4096 bytes of RAM.
+П7 reports 2912 free at 4 KiB and 31584 at 32 KiB. The handbook
 16 KiB ROM rating describes the system, independent of recovered image
 layout. IDs 5–7 document keyboard legends and printer and plotter interfaces.
 The 015-40 exercise uses П7 to compute mean, population variance, lag-one

@@ -581,3 +581,5 @@ fast-bus: fast-tools
 	$(PYTHON) -m tools.fast.bus
 	iverilog -g2012 -Wall -s ram_exec_check -o build/fast/bus.vvp rtl/ram_exec.sv cosim/ram_exec_check.sv
 	vvp build/fast/bus.vvp
+	iverilog -g2012 -Wall -s exec_page_check -o build/fast/page.vvp rtl/exec_page.sv cosim/exec_page_check.sv
+	vvp build/fast/page.vvp

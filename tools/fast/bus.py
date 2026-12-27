@@ -35,6 +35,7 @@ def main():
     if ram[32] != 42:
         raise ValueError("self-modification failed")
     (ROOT / "bus.txt").write_bytes(trace)
+    (ROOT / "boot.hex").write_text("".join(f"{n:02x}\n" for n in debug["loader"]))
 
 
 if __name__ == "__main__":

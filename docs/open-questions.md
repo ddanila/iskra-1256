@@ -168,6 +168,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 203 | Which programs do the Искра-1256 textbooks contain? | [Other leads](compatibility.md#other-leads) | Catalogue descriptions only | Listings and dialect | Order library copies or open the НЭБ scan from Russia | history |
 | 205 | Who wrote the «Излучатель» program, and what was ИГА-1? | [Photographed printout](../captures/izluchatel/README.md) | The listing and its test run work, and the formulas suggest an underwater emitter | Author, organization, date and origin of the paper | Ask whoever recognizes the printout or search hydroacoustic papers for ИГА-1 | history |
 | 206 | Can the upper program bank share data RAM on a physical Iskra? | [Executable RAM experiment](fast.md#executable-ram-experiment) | Simulated boot and self-modification work | Bus contention and setup and hold margins | Compare fetch and data strobes on a logic analyzer before building a selector | physical |
+| 207 | Do all local writes reach X23 on 5.282.171? | [One-page adapter](exec-page.md#what-to-measure-before-layout) | X5:17 and X6:20 have distinct routes | Visibility of local stores, byte width and idle АМП16 | Capture both calls, write, lane, address and data during startup | physical |
 
 ## One capture that would settle several rows
 
