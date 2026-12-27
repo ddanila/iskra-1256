@@ -2,6 +2,9 @@
  * Validate the complete candidate before touching the running image. */
 #include "assembly.h"
 #include "isa.h"
+static iskra_unharvard card;
+static uint8_t monitor[I_ROM], monitor_valid[I_ROM];
+EXPORT(lab_monitor) uint8_t *lab_monitor(void) { return monitor; }
 static char source[1024*1024];
 static iskra_assembly candidate;
 static uint8_t rom[I_ROM], provenance[I_ROM];
@@ -97,11 +100,11 @@ EXPORT(lab_state) const uint32_t *lab_state(void) {
   return state;
 }
 
-static bool lab_present(unsigned address) {
-  return (cpu.ram_exec && address>=8192) || provenance[address];
+EXPORT(lab_present) int lab_present(unsigned address) {
+  return iskra_program_present(&cpu,address);
 }
-static uint8_t lab_byte(unsigned address) {
-  return cpu.ram_exec && address>=8192 ? cpu.ram[address] : rom[address];
+EXPORT(lab_byte) unsigned lab_byte(unsigned address) {
+  return iskra_program_byte(&cpu,address);
 }
 static char decoded[64];
 EXPORT(lab_decode) const char *lab_decode(unsigned addr) {
@@ -127,6 +130,8 @@ EXPORT(lab_size) unsigned lab_size(unsigned addr) {
  * Rebind all host pointers on restore. The worker saves tape contents separately. */
 static struct {
   iskra_functional machine;
+  iskra_unharvard card;
+  bool attached;
   iskra_screen display;
   iskra_tape cassette;
   uint64_t poll;
@@ -135,6 +140,12 @@ static struct {
 EXPORT(lab_snapshot_size) unsigned lab_snapshot_size(void) { return sizeof checkpoint; }
 EXPORT(lab_snapshot) void *lab_snapshot(void) {
   checkpoint.machine = cpu;
+  checkpoint.attached = cpu.card!=NULL;
+  checkpoint.machine.card = NULL;
+  if (cpu.card) {
+    checkpoint.card = card;
+    checkpoint.card.firmware = checkpoint.card.present = NULL;
+  }
   checkpoint.machine.image = checkpoint.machine.valid = NULL;
   checkpoint.machine.tape = NULL;
   checkpoint.display = screen;
@@ -145,8 +156,14 @@ EXPORT(lab_snapshot) void *lab_snapshot(void) {
 }
 EXPORT(lab_restore) void lab_restore(void) {
   cpu = checkpoint.machine;
-  cpu.image = rom;
-  cpu.valid = provenance;
+  if (checkpoint.attached) {
+    card=checkpoint.card;
+    card.firmware=image;
+    card.present=valid;
+    cpu.card=&card;
+  }
+  cpu.image = cpu.card ? monitor : rom;
+  cpu.valid = cpu.card ? monitor_valid : provenance;
   tape = checkpoint.cassette;
   tape.data = media;
   cpu.tape = &tape;
@@ -154,13 +171,21 @@ EXPORT(lab_restore) void lab_restore(void) {
   last_poll = checkpoint.poll;
   pending = 0;
 }
-EXPORT(lab_ram_exec) int lab_ram_exec(unsigned length) {
-  if (!iskra_functional_ram_exec(&cpu,true)) return 0;
-  if (length) return mount(length)==0;
-  memcpy(cpu.ram+8192,rom+8192,8192);
-  cpu.pc = cpu.bank = 8192;
+EXPORT(lab_unharvard) int lab_unharvard(unsigned payload, int boot) {
+  if (cpu.ram_size!=4096 || !payload || payload>4096 || payload%256) return 0;
+  card=(iskra_unharvard){.firmware=image,.present=valid};
+  cpu.card=&card;
+  memset(monitor_valid,1,8192);
+  cpu.image=monitor;
+  cpu.valid=monitor_valid;
+  if (boot) return mount(payload+256)==0;
+  memcpy(card.bytes,rom+8192,payload);
+  memset(card.valid,1,payload);
+  cpu.pc=cpu.bank=8192;
   return 1;
 }
+EXPORT(lab_program) const uint8_t *lab_program(void) { return card.bytes; }
+EXPORT(lab_program_valid) const uint8_t *lab_program_valid(void) { return card.valid; }
 
 /* Private benchmark worker. Reproduce the CLI's two PRINT boundaries.
  * On entry source holds keyboard contacts. On success it holds CRT output

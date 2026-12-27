@@ -3,6 +3,7 @@
 #include "analog_fixture.h"
 #include "daro.h"
 #include "isa.h"
+#include "unharvard.h"
 #include "cassette.h"
 #include "screen.h"
 #include "contact_schedule.h"
@@ -178,23 +179,23 @@ static void run(unsigned kib) {
   iskra_functional_init(&m,rom,valid);
   m.ram_size=kib*1024;
   memcpy(m.ram,initial,sizeof initial);
-  if(kib==16 && getenv("ISKRA_FAST_INITIAL")) assert(iskra_functional_ram_exec(&m,true));
-  // Independent ideal alias for the one-page adapter comparison.
-  const bool shadow=m.ram_exec && getenv("ISKRA_ADAPTER_SHADOW");
+  iskra_unharvard card={0};
+  if(getenv("ISKRA_CARD")) m.card=&card;
+  const bool shadow=getenv("ISKRA_ADAPTER_SHADOW")!=NULL;
   iskra_observation obs;
   m.observe=&obs;
   m.printer=printer;
   m.daro=daro;
   if(tape.data) m.tape=&tape;
   m.pc=entry;
-  if(entry==0x100 || m.ram_exec) m.address=0xff; /* Same unknown latch completion as circuit.c. */
+  if(entry==0x100 || shadow || m.card) m.address=0xff; /* Same unknown latch completion as circuit.c. */
   if(analog) m.adc=&adc;
   if(converters.installed) m.analog=&converters;
   uint64_t last=0;
   while(retired<limit) {
     unsigned pc=m.pc;
-    if(shadow && pc>=8192 && pc<8448) memcpy(m.ram+8192,m.ram+512,256);
-    if(m.ram_exec && pc>=8192 && pc<16384) rom[pc]=m.ram[pc];
+    if(m.card && pc>=8192 && pc<12288) rom[pc]=card.bytes[pc-8192];
+    if(shadow && pc>=8192 && pc<8448) memcpy(rom+8192,m.ram+512,256);
 #ifdef W2_RESEARCH
     if(rule==5 && writer!=0xffff && rom[pc]==I_BW2) {
       printf("L %04x %04x unknown\n",writer,pc);
@@ -287,11 +288,12 @@ static void reply(void) {
   assert(iskra_machine_reply(&m,r));
 }
 static void run(unsigned kib) {
+  iskra_unharvard card={0};
+  const bool attached=getenv("ISKRA_CARD")!=NULL;
   iskra_profile profile=iskra_circuit_boot();
   profile.experiment.decimal=true;
-  profile.experiment.ram_exec=kib==16 && getenv("ISKRA_FAST_INITIAL");
   profile.experiment.expansion=kib>=8;
-  assert(kib==4 || kib==8 || profile.experiment.ram_exec);
+  assert(kib==4 || kib==8);
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
   if(entry==256) reset(&m);
@@ -331,7 +333,19 @@ static void run(unsigned kib) {
     }
     if(ev&ISKRA_EV_CAPTURE) {
       pc=iskra_machine_observe(&m).address;
-      if(s->experiment.ram_exec && pc>=8192) rom[pc]=s->program[pc];
+      /* Supply the connector response before the TABLE lookup phase.
+       * The RTL test independently derives both calls from the pins. */
+      if(attached) {
+        assert(iskra_unharvard_call(&card,pc));
+        if(pc==0x700) {
+          unsigned address=0x700+(255-s->regs.rgcm.value);
+          valid[address]=iskra_unharvard_call(&card,address);
+          rom[address]=card.response;
+          unsigned prev=(card.cursor-1)&4095;
+          rom[8192+prev]=card.bytes[prev];
+          valid[8192+prev]=card.valid[prev];
+        }
+      }
       live_input(k);
       check_interrupt(retired,&stopping);
       if(stopping && k->armed) {press(k,0x4e); stopping=false;}
@@ -403,7 +417,6 @@ static void run(unsigned kib) {
              255-s->ao_n.value,s->io.device);
       /* A guard can stop the next fetch before EV_CAPTURE. */
       pc=iskra_machine_observe(&m).address;
-      if(s->experiment.ram_exec && pc>=8192) rom[pc]=s->program[pc];
     }
   }
 }
@@ -487,11 +500,6 @@ int main(int argc,char **argv) {
 #ifdef REFERENCE
     printf("%02x",m.ram[i]);
 #else
-    if(i>=8192 && m.state.experiment.ram_exec) {
-      printf("%02x",m.state.program[i]);
-      if(i%64==63) putchar('\n');
-      continue;
-    }
     iskra_memory_bus bus={0};
     assert(iskra_memory_begin(&bus,(iskra_memory_request){.address=(i%4096)/2,.upper=i&1}));
     assert(iskra_memory_answer(&bus,i>=4096 ? &m.state.expansion : &m.state.ram));

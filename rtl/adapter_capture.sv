@@ -19,27 +19,3 @@ module adapter_capture #(parameter PAGE=-1)(input sample, input [1:0] cs_n, inpu
             end
     end
 endmodule
-
-// Optional external page. Latch a request once and keep it through reply.
-// The only data storage is the shared page. No data comes from base RAM.
-module adapter_port(input commit,clear,call,ready,input [7:0] offset,
-                    input wr,input [7:0] data,input [1:0] part,input [14:0] pc,
-                    output reg pending=0,answered=0,output reg [15:0] response);
-    reg [7:0] index,held;
-    reg write;
-    wire ack,fetch_ack;
-    wire [7:0] returned,instruction;
-    wire service=pending && !answered && call && !clear && ready;
-    exec_page card(1'b1,commit,ready,1'b1,!service,!write,~index[0],
-                   ~{9'h020,index[7:1]},~held,1'b0,~pc[0],~pc[13:1],8'hxx,
-                   ack,fetch_ack,returned,instruction,);
-    always @(posedge commit or posedge clear)
-        if(clear) begin pending<=0; answered<=0; end
-        else if(!pending && call) begin
-            if(part!==0) $fatal(1,"external page requires byte cycles");
-            index<=offset; held<=data; write<=wr; pending<=1;
-        end else if(service && ack) begin
-            response<={8'hxx,returned};
-            answered<=1;
-        end else if(answered && !call) begin pending<=0; answered<=0; end
-endmodule

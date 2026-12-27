@@ -1,6 +1,5 @@
 """Artifact writer and interface to the functional CPU."""
 
-import json
 from pathlib import Path
 import subprocess
 from .. import assembler
@@ -45,31 +44,25 @@ def execute(
     if bounds is not None:
         cmd.append(f"bounds={bounds}")
     if tape is not None and not boot:
-        raise ValueError("cassette requires ram-exec target")
+        raise ValueError("cassette requires unharvard target")
     if boot:
-        from .ram_exec import unpack
+        from .targets import resolve
+        from .cassette import check_length, unpack
 
+        target = resolve(boot["target"])
+        target.validate(len(ram) // 1024)
         data = bytearray(data)
         kind = bytearray(kind)
-        adapter = boot.get("target") == "p7-adapter"
-        if adapter:
-            if tape is None:
-                tape = bytes(boot["tape"])
-            if not tape or len(tape)>4352:
-                raise ValueError("adapter cassette length")
-            data[:8192] = bytes(boot["loader"])
-            data[8192:] = bytes(8192)
-            kind[:] = bytes([1])*8192 + bytes(8192)
-        elif tape is None:
+        base = target.origin
+        data[:base] = bytes(boot["loader"])
+        kind[:] = bytes([1]) * base + bytes(len(kind) - base)
+        if tape is None:
             payload = unpack(bytes(boot["tape"]))
-            ram[8192 : 8192 + len(payload)] = payload
-            data[:3] = bytes([0x30, 32, 0])
+            data[base : base + len(payload)] = payload
+            kind[base : base + len(payload)] = bytes([1]) * len(payload)
         else:
-            data[:256] = bytes(boot["loader"])
-        kind[:256] = bytes([1]) * 256
-        cmd.append(
-            f"{'slot' if adapter else 'exec'}={len(tape or b'')},{boot['rejected'] if tape is not None else 65535}"
-        )
+            check_length(tape)
+        cmd.append(f"card={len(tape or b'')},{boot['rejected']}")
     if bus:
         cmd.append("bus")
     cmd.extend(map(str, contacts))
@@ -118,12 +111,3 @@ def run(c, args=(), ram=None):
 def write(c, prefix):
     assembler.write(prefix, c.source)
     prefix.with_suffix(".asm").write_text(c.source)
-    meta = dict(
-        frames=c.frames,
-        locations=c.locations(c.symbols),
-        decisions=c.decisions,
-        sourceLines=c.mapping,
-        romBytes=sum(map(bool, c.kind)),
-        ramKiB=c.kib,
-    )
-    prefix.with_suffix(".fast.json").write_text(json.dumps(meta, indent=2) + "\n")

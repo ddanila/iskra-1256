@@ -1,0 +1,530 @@
+# UnHarvard on the Iskra-1256
+
+The simulated CPU can load, patch and execute 4 KiB of program SRAM
+through the program connector alone. It keeps all 4 KiB of stock RAM for
+data. There is no П1 tap, expansion responder, CPU instruction extension
+or host write to the program array. Ordinary stores still go to data RAM.
+The tradeoff is that software has to send each program write explicitly.
+
+Run `make adapter-report` to build the [experiment](../tools/slot.py).
+The full Verilator run takes minutes. Open `build/slot/report.md` for the
+raster, loading cost, synthesis counts, schematic, BOM and test logs.
+Alongside the usual project tools this needs Verilator, Yosys with ECP5
+support, Icarus, ngspice, ImageMagick, KiCad CLI and the system Python
+with pcbnew and KiCad footprints. The carrier generator uses the Linux
+installation under /usr/share/kicad. The initial runs used KiCad 10.
+
+## Why a read can transmit a byte
+
+On П6 3.055.150 (1), D11 and D12 drive the low counter, and РгСП
+provides the page. Follow the [reader map](p6.md) from X11 to the
+program connector. The Тг ПЗУ output at D16 pin 9, line 78, goes to
+D25.4. The inverter output at pin 8 is 107, Вызов ПЗУ. The right
+margin shows I:42. On 5.282.351 sheet 3, X13:13 leads to X11:42
+and X15:13. X13:16 leads back to X5:10 and continues to X15:16.
+This is a shared return. Remove the selected program card and
+exclude other responders in this experiment.
+
+The [fetch model](fetch.md) sets the request at the end of t3.
+П4 D25.3 and П6 D28.3 participate in clearing it. The [П3 pause
+model](#how-long-may-the-rom-take) describes the
+two waits. For TABLE the [preset trial](circuit-boot.md) substitutes
+the accumulator for the low address and restores the continuation.
+The bench uses a settled request at the t3/t1 boundary as a candidate
+call. The ordinary opcode, lookup and return produced three requests
+at $0700, $07xx and $0701. No lookup flag reaches the card. The
+model assumes that the connector offers a distinct stable window for
+each request. That remains the critical physical question.
+
+The execution alternative in `make adapter-channel` uses five real
+BANK/CALL13 pairs to addresses in $0680–06FF, with RET at each target
+on a diagnostic ROM. It transmits the same fixed sequence that would
+unlock, write 42 and lock. A variable token would need dispatch to
+different call sites. TABLE handles a variable at one site and can
+also return the addressed byte. The separate [П1 shadow
+experiment](#live-cold-boot) remains the alternative when
+ordinary stores must change executable memory.
+
+## Monitor protocol
+
+The [decoder](../rtl/p7_slot.sv) receives only active-low address,
+call, local sampling and power-on reset. Contact 30 must be high
+for this candidate. Monitor code occupies the low 8 KiB. Entry is
+$0000 and keyboard reset enters $0100. Page $02 holds the display and
+restart routines. $0700 contains TABLE followed by RET. A write command
+is a pair of qualified reads, first $0700, then $0700 plus the token.
+The upper SRAM window is $2000–2FFF. $3000–3FFF has no monitor reply.
+
+| Token | Operation |
+|---|---|
+| F1, F2 | Unlock and set the SRAM cursor to zero |
+| Ax, By, Cz | Set the cursor to $zyx, low nibble first |
+| 8x, 9y | Write $yx once and advance the cursor modulo 4096 |
+| F4 | Return the byte at the cursor without advancing |
+| F5 | Return the preceding byte, including across wrap |
+| F3 | Lock |
+| F6, F7 while locked | Arm the firmware mapping at the next $0000 request |
+
+Each token uses its own TABLE call. Other command replies are zero.
+A malformed token sequence locks the port. F1 can restart a sequence.
+The $0000 and $0100 entries discard partial writes. There is no
+separate reset wire or authenticated mode. A power cycle returns to
+the adapter monitor. Software that deliberately issues the same reads
+can program the card. A held request must produce only one acceptance.
+
+The [cassette format](../tools/fast/cassette.py) uses 256-byte zones.
+The header begins with ASCII FAST, version 1, two little-endian words
+for load address and entry ($2000 each), a one-byte page count (1–16)
+and the low byte of the payload sum. The header and final page are
+zero-padded. The checksum covers the padded payload.
+
+The [bootstrap](../tools/fast/monitor.py) checks
+the header, issues two tokens per byte and sums the actual F5 readback.
+A failure locks and stops before dispatch. The additive checksum can
+miss compensating errors. Only read initialized bytes and execute
+within the loaded region. Uninitialized block RAM is unspecified.
+The functional CPU stops on an uninitialized fetch or lookup.
+
+## Build a program
+
+```sh
+python3 -m tools.fast build examples/fast/projects/slot.fast --target unharvard --asm examples/fast/lib/p7-slot.asm -o build/slot/example
+python3 -m tools.fast run build/slot/example.iskra.json --cassette build/slot/example.tap
+```
+
+Without `--cassette` the runner initializes the program bytes directly. The native and browser CPUs
+use the same [card model](../third_party/dac-emulation/machines/iskra1256/unharvard.h).
+The FAST trace compares the functional CPU and the edge model during a
+cassette boot. They share the command decoder. The independent RTL test
+derives calls from the simulated program connector.
+
+The [assembly library](../examples/fast/lib/p7-slot.asm) exports
+`slot_patch(page_id, offset, value)` and `slot_read(page_id, offset)`.
+Use pages 0–15 and byte offsets 0–255. Only the low four page bits
+are transmitted. The [FAST example](../examples/fast/projects/slot.fast)
+writes and reads 42 at $2FFF. Reserve that byte when using the example.
+Inside a relocatable assembly routine, P7TOKEN expands to BANK and
+CALL13 $0700 and consumes one extra stack slot. The loader demonstrates
+sequential writes. Avoid changing the active routine or a live return
+target.
+
+## What runs on each model
+
+* `make adapter-4k` checks the [synchronous card](../rtl/p7_card.sv)
+  at all 4096 locations, including wrap, 256 addressed patches, a short
+  call, held calls, malformed tokens, reset, wrong selection and firmware
+  entry. The live CPU loads sixteen zones with all 256 byte values in
+  each zone. It also loads the FAST example, changes the operand at
+  $203F in a separate guest, executes that operand and rejects a corrupt tape.
+* `make adapter-mandelbrot` first runs the unmodified FAST application
+  through the functional CPU. It then adds a guest display call and
+  executes the entire program through the [RTL CPU](../cosim/slot_live.sv)
+  and settled connector decoder. The image is 2082 bytes, padded to
+  nine zones. The executable is assembled with its two output arrays at
+  $0100 and $0200 in **data** memory. All 512 counts are compared with
+  the Q4.12 integer oracle after rendering. Device 5 prints two characters
+  per pixel at 64 × 16. The raster check separately decodes the БОСГИ
+  ROM masks. This is a glyph image without analog beam effects.
+* The guest waits on device 1. A simulated ПУСК switches to a guarded
+  onboard copy of [reconstructed П7](p7.md) and dispatches to $0000.
+  It retains the current RAM contents. The test waits for $183A and
+  enters `2+3=>A00` via keyboard contacts, checking for `= 5.0000000`
+  and a new prompt. This restarts initialization. It cannot restore a
+  previous calculator session. `make adapter-return` repeats the return
+  with a short cassette and the synchronous card.
+* The short board tests use each buffered response to drive the CPU,
+  allowing six local clocks per request and three idle clocks. The long
+  run samples the same decoder once per request with a settled byte.
+  The reported CPU time counts oscillator half cycles at 6 MHz and
+  excludes service stalls. The tape fixture serves logical zones.
+  Neither test predicts real tape time or models asynchronous clock drift.
+
+## Preliminary circuit
+
+`make adapter-carrier` builds an [unrouted KiCad study](../tools/slot_kicad.py).
+The board outline and X1 footprint come from the pinned П7 v3 board.
+The generator compares exported nets, pad layers, positions and sizes.
+The v3 reconstruction and the 5.282.351 drawing are separate evidence.
+Verify the actual slot population, orientation, supply contacts, select
+level and clearance before considering a layout.
+
+| X1 | Carrier connection |
+|---|---|
+| 15, 17–30, 13 | Inverted address 0–14 and call via two [SN74LVC244A](https://www.ti.com/lit/ds/symlink/sn74lvc244a.pdf) receivers |
+| 33–40, 16 | Inverted byte and reply via two [SN74LVC07A](https://www.ti.com/lit/ds/symlink/sn74lvc07a.pdf) open-drain buffers |
+| 2, 4, 46, 48 | V5 input for the proposed module |
+| 1, 3, 45, 47 | Ground |
+
+J1 specifies a **custom module interface**. It assumes a regulated 3.3 V
+return for the buffers, a 24 MHz oscillator, configuration storage,
+power-on reset and an [ECP5](https://www.latticesemi.com/Products/FPGAandCPLD/ECP5)
+such as LFE5U-25F. Internal block RAM holds monitor, stock bytes,
+presence bits and program SRAM. Nine 10 kΩ pull-ups request released
+outputs during configuration. Four 100 nF capacitors bypass the buffers.
+The carrier BOM excludes the module internals. No FPGA ball assignment,
+regulator design, programming interface or routed board is supplied.
+
+`make adapter-synthesis` maps this design into ECP5 primitives. A discrete
+alternative needs at least a 32 KiB ROM partitioned between monitor and
+stock, one SRAM of at least 4096 × 8, three cascaded four-bit counters,
+a low-nibble latch, address multiplexing, command sequencing, write-pulse
+generation, output buffering and a firmware-validity map. A small CPLD
+could combine the counters and sequencer with external memories. Only
+the FPGA version has been synthesized. Its main disadvantage is that it
+must configure before the first CPU request. Test the first-call behavior
+with a delayed card before assuming the CPU will wait through configuration.
+
+## Timing limits
+
+The board synchronizes the request, checks adjacent address samples,
+accepts once, drives the data and asserts reply one local clock later.
+Withdrawal gates both outputs off. `make adapter-electrical` uses
+[ngspice](../tools/slot_electrical.py) to vary line capacitance, pull-ups,
+supply and buffer delay. The deck assumes four local clocks before data
+and another before reply. The roughly 42 ns lead is a consequence of
+that choice. It uses identical loads for data and reply, a source model
+for one address line and an illustrative 18 Ω switch. It is not a
+guaranteed margin. Opposing-driver controls deliberately violate exclusive
+selection. Keep all other program responders isolated.
+
+Actual call separation, the available setup and hold interval, rail
+sequencing, current budget, startup release and bus loading still require
+board-specific evidence. No physical machine was modified.
+
+
+## Connector evidence
+
+The drawings cover several revisions. A result on П2 3.055.147 cannot
+fill an undrawn connection on 3.055.003. The expansion connector is
+useful for comparing possible observation points. The single-slot card
+only uses the program connector.
+
+Run `make board-check adapter-paths` for the [KiCad checks](../tools/wiring.py)
+and [circuit tests](../cosim/adapter_paths_check.sv). The
+[Verilog](../rtl/adapter_paths.sv) uses physical signal levels, with
+Z for an inactive driver and X for an unresolved value. It models
+selected paths. Neither the simulated CPU nor the FAST ABI changes.
+
+## Evidence for two sockets
+
+Use the 5.282.171 backplane in [album 932](revision.md), scans 17–21.
+The numbers below refer to that drawing. Confirm the installed revision,
+card population and connector accessibility before assuming a spare slot.
+The processor manual is [record 3](museum.md), §7, tables 7–8.
+Record 4, 3.061.013 ТО §2.1, identifies 015-93-П as **ROM**.
+
+| Signal | Program side X13, scan 19 | Data side X23, scan 20 |
+|---|---|---|
+| Call on 13 | Вызов ПЗУ | Вызов памяти from X5:17 |
+| 14 | Unused here | Write/read from X5:19 |
+| 15 | Low program address bit | Low/high byte from X4:17 |
+| Reply on 16 | To X5:10 | Via X20:12 to X6:12 |
+| Address | 17–29 plus contact 15 | 17–32 plus contact 15 |
+| Byte data | 33–40 toward П6 | 33–40 bidirectional |
+
+These are separate signals even where pin numbers match. The
+[transcription](revision-932.csv) covers the low 14 program bits,
+the byte command and АМП1–15. Scan 17 also pairs X3:37 with X23:32
+(АМП16). Check its idle level. The [remaining ROM select](revision.md#the-remaining-bit)
+on contact 30 is separate from the program counter.
+
+The manual uses negative logic. For byte transfers the low eight bus
+lines carry **either** byte of a word. Form the logical byte address
+from the inverted word address shifted left once and the inverted
+МЛ/СТ bit. For example $200A and $200B share word $1005. Pin 15 is
+high for the first and low for the second. Both use data contacts
+33–40. Table 8 gives 8/16 on pin 9, but X23:9 and X25:9 are blank
+on scan 20 and the upper eight data contacts are blank at X23.
+The experiment assumes byte cycles only. Confirm that assumption on
+the actual expansion interface, including any DMA devices.
+
+On scan 21 the ROM reply at П3 net 110 passes through D13, D34 and
+the D15 blocking logic. The memory reply is a separate input at 212.
+On the [П7 v3 reconstruction](p6.md), X1:16 is called BBUSY and
+connects to open-collector D14 pin 13. Treat it as a reply from a
+selected card. Pulling it low to request extra time could acknowledge
+a fetch prematurely. Record 4 §§3.13–3.18 specifies a low reply
+450–550 ns after ROM call, inverted data and open-collector outputs
+for that module. This gives a reference waveform for comparison.
+Measure the installed card independently. For RAM, §7.2 of the
+processor manual specifies the call/reply sequence. The 1 µs bound
+there concerns call withdrawal after reply.
+
+## Can one contact disconnect П7?
+
+**After settling, probably yes on the v3 reconstruction.** Hold the
+card side of X1:13 high while the processor side continues to issue
+calls. This requires separating the two sides. A parallel card cannot
+force the common call line high while the processor pulls it low.
+
+The netlist shows two routes from X1:13. One inhibits D3. The other
+passes through D12:4 to D13 pins 10 and 12. In the
+[К155ТЛ1 NAND model](https://www.kontest.ru/catalog/item/207926)
+either low input makes D13:8 high. D12:6 then goes low, disabling both
+PROM banks at D14 pins 1 and 4 and releasing D14:10. R7 pulls up the
+three joined inputs of the other half of D13.
+
+D13:6 drives both the D14:13 open-collector reply stage and D27:2.
+D27 is a [К589ИР12](https://gatchina.pw/datasheets/микросхемы/589/589ИР12.pdf)
+with both select pins grounded. Using the
+[8212 output-enable equation](https://www.parastream.com/downloads/datasheets/Intel%208212.pdf#page=2),
+the select term is false and MD controls all eight outputs. Check
+the actual device type before applying this assumption.
+
+| Card call | D13:5 | PROM selects | X1:16 driver | X1:33–40 driver |
+|---|---|---|---|---|
+| Inactive | High | Both off | Released | High impedance |
+| Inactive | Low | Both off | Pulling low | Driving the held byte |
+
+The second row is a counterexample to **instant** isolation. Even with
+the PROMs off, a low on D13:5 keeps MD high. The bench connects an
+opposing test byte and observes eight unknown bits. This is a simulated
+conflict, not a prediction that every card enters that state.
+VD3, C40/J3 and C41/J2 affect this input. The reconstruction labels
+J2 bridged and J3 open. The model sweeps the three thresholded inputs
+at D13:13, D14:9 and D13:5 independently. It cannot infer their actual
+waveforms, power-on charge or discharge paths from jumper names.
+
+Select the mode before power-up. Keep the adapter outputs disabled
+during startup. For a first prototype, physically disconnect the stock
+returns or remove the selected card. Enabling the adapter as soon as
+reply rises would also assume that the D27 output-disable delay is no
+longer than the separate D14 reply delay. The netlist gives no such
+guarantee.
+
+## Can an expansion card see a local store?
+
+The [logic unit manual](logic-unit.md) §6.7.3 distinguishes three ports
+of the RAM data register РгИО. M1 faces the processor, M2 the memory
+bus ИМП, and M3 the internal memory. The [К155ХЛ1 pinout](https://microshemca.ru/XL1)
+assigns read control АС2 to pin 9. A valid local write at M3 alone
+does not establish the level at M2.
+
+### П2 3.055.147 revision 1
+
+Use the control gates at the upper centre of the drawing and follow
+D28:8 to D13–D16. D28 is К155ЛИ1, with a non-inverting AND output.
+The following equations use 1 for a high voltage, independent of the
+semantic polarity of the commands. The first term uses the sheet's
+internal decode line 04 and connector net 137.
+
+```text
+06              = NOT (04 AND 137)
+local_call_n    = NOT (228 AND NOT 06)
+D27:6           = NOT (06 AND 228 AND 239)
+D29:6           = NOT (NOT 239 AND NOT 229)
+AC2             = D27:6 AND D29:6
+```
+
+With local call asserted, 06 is low. The result simplifies to
+**AC2 = 239 OR 229**. When 229 is high the selected port presents
+the register value for either level of 239. With both inputs low
+the port is disabled. The bench checks every byte for all combinations
+of the inputs, assuming high АС2 enables output. It does not derive
+the register contents from the write strobes. A driven byte could be
+old, or could conflict with another source. Capture both the data and
+the strobes before trusting an expansion-side mirror. In particular,
+an enabled port is not a write event.
+
+### П2 3.055.003 and the 5.282.171 backplane
+
+On [album 932](revision.md) scan 7 the РгИО packages D19, D20,
+D22 and D23 show M2 data paths. I cannot identify a driver for АС2
+at pin 9. The clearly marked pin 10 is АС3. The manual's figure 7
+also shows АЗ3/АС3 for РгИО. The bench tries both АС2 levels and
+propagates an unknown instead of assuming an unconnected input is high.
+
+There is a second problem for an active expansion. On scan 17 X3:37
+leads to X23:32, but scan 7 skips 137 in the connector list between
+136 and 138. Net 228 goes through D1:6 into D4 in the start circuit.
+Holding the other D4 inputs fixed, that fragment cannot distinguish
+a local address from an expansion address. There is no basis here
+to assume a hole at $2000. Check for an upstream qualifier or a local
+alias before enabling another responder. A reply alone cannot identify
+the responder on the shared return line.
+
+For a shadow design the more reliable observation point remains the
+[П1 write inputs](#could-the-write-side-be-passive) on
+the matching original board. For a dual-port design require an
+uncontested window on the particular configuration.
+
+## How long may the ROM take?
+
+[3.030.002 ТО](logic-unit.md), printed p. 8, describes two different
+pauses. After t2 a still-asserted ROM reply can prevent t3. After t3
+a missing reply can prevent t1. Both conditions matter, including
+with a very fast replacement. П3 scan 21 shows reply 110 through
+D13 and D34 to D15 pin 15. With the other sources idle, the inverted
+multiplexer output on pin 6 holds the D20 pair clear via D9 at the
+00 pause. The model uses the manual's ROM-only condition for D15 B6.
+It omits DMA, I/O, stand mode and concurrent RAM holds in the sweep.
+
+The sweep clocks the existing [D20/D7 model](../rtl/timing.sv) at a
+nominal 6 MHz, starting in 00 at phase 0. This corresponds to an
+idealized request at the end of t3 in the [fetch experiment](fetch.md).
+Holding the two cleared stages is equivalent to suppressing clock
+edges only during 00. Release must precede the rising edge, with ties
+deferred to the next rise. The model samples settled levels and assigns
+no recovery or metastability margin. First f0 is one half cycle after
+the accepted rise. It is the candidate latch closure in that experiment.
+
+| Reply at connector | Additional path to D20 | First accepted rise | First f0 |
+|---:|---:|---:|---:|
+| 450 ns | 0 ns | 583 ns | 667 ns |
+| 550 ns | 0 ns | 583 ns | 667 ns |
+| 550 ns | 40 ns | 750 ns | 833 ns |
+
+The first two rows use the limits from the **015-93-П ROM** manual
+§3.15. The third uses an illustrative path delay. Forty nanoseconds is
+a sweep input, not a component specification. A later reply can cost
+a 167 ns clock. An early one can be worse. A 100 ns reply with data
+valid only at 550 ns permits f0 at 333 ns, too early for that data.
+Make the new card present stable data before asserting reply.
+
+The companion sweep starts at t1 f0 with call withdrawn. Release
+through the blocking path at 580 ns permits the first t3 rise at
+583 ns. At 590 ns the rise moves to 750 ns. Output disable and
+reply release are independent timing constraints. The model makes
+no guarantee that a released reply means a floating data bus.
+
+See `build/fast/adapter-timing.csv` and `build/fast/adapter-release.csv`.
+Times are in ps using a rounded 83,333 ps half cycle. The column
+`data_lead_ps` is f0 minus the specified data-valid time. These
+are sensitivity tests. Address settling, logic propagation, analog
+thresholds and skew still need a board-specific budget.
+
+## What the analog experiment establishes
+
+`make adapter-spice` reads the [П7 v3 netlist](../tools/adapter_spice.py)
+and checks diode orientation, RC nets and jumper endpoints. The pinned
+revision 1 sheets 3.057.006 and 3.061.014 cover a different design.
+I found no matching v3 parts list in the archive. Keep the reconstructed
+30, 13, 13 and 11 nF values for C38 through C41. The pF runs divide all
+four by 1,000 as a sensitivity check. They do not correct the drawing.
+
+The deck assumes the selected bank, a lumped D12/D13 delay, hysteretic
+D13 thresholds, open-collector D14, and a delayed D27 enable controlling
+one opposing bit. The KD522 substitutes share an illustrative diode
+model. TTL input loading, bus pull-ups, power ramp, thresholds and
+gate delays are assumptions. Each deck uses two 1 µs calls a microsecond
+apart, followed by a competing driver 25 ns after the second withdrawal.
+J0 through J3 in filenames are masks. Bit 0 connects C40 via J3 and
+bit 1 connects C41 via J2. Cold runs ramp the supply over 100 ns.
+Warm runs start at the DC operating point.
+
+The diode networks can retain charge between calls. With the nominal
+J2 warm model the second reply arrived about 32 ns after call for
+either capacitor scale. With cold nF capacitors the same model failed
+to produce separate replies. A simple R times C calculation therefore
+cannot identify a ROM access time. These control delays omit PROM
+data readiness and cannot be equated to the 450–550 ns specification
+for the separate 015-93-П module.
+
+In the warm J2 nF skew case the reply crossed its release threshold
+about 57 ns after withdrawal. The D27 model continued to drive until
+about 144 ns. This is a counterexample to enabling a replacement as
+soon as reply rises. No fixed safe takeover time follows from the
+finite sweep, especially with incomplete cold-start releases.
+
+## Decision before hardware
+
+* Select the mode with power off. Isolate both return paths for the
+  first trial. Keep call-only isolation as a simplification to test.
+* Identify the П2 and backplane together. Before using $2000, rule out
+  a second responder by comparing local select, write and reply for
+  $0000 and $2000. A shared reply could conceal an alias.
+* For passive capture on 3.055.147, observe D28:8, the data pins,
+  the write trigger and both byte lanes together. Compare against
+  the actual П1 writes, including nibble stores. On 3.055.003, first
+  find continuity to pin 9 of the РгИО packages.
+* On П7 compare call, D13:5, MD, reply, data release and D20 clocks.
+  Use these observations to replace the threshold assumptions and
+  the illustrative delays before choosing any live switching interval.
+
+
+## Research appendix on transparent writes
+
+The most promising passive experiment takes writes at the **original
+П1 memory inputs**. A shadow SRAM supplies the instruction byte. The
+original memory chips continue to serve data. This requires a second
+copy of 256 bytes and leaves 3,840 bytes of local RAM for other uses.
+It does not give П6 direct read access to the stock memory chips.
+
+## Could the write side be passive?
+
+A shadow adapter needs only to observe stores. It still needs to drive
+the program bus. If local writes are absent at X23 there is a second
+place to look. On the original 5.282.351 and K507RU1 П1 combination,
+a pass-through under П1 can observe the chip inputs directly. This
+is a separate wiring option from the 5.282.171 experiment.
+
+Run `make board-check` to check the [KiCad nets](../tools/wiring.py).
+The П1 connectors expose ten address coordinates, two bank selects
+(X2:10 and X1:42), four write controls (X2:4,6 and X1:44,46)
+and two groups of eight inverted data inputs paired on the backplane.
+Capture the four write controls independently. A nibble write must
+leave the opposite nibble alone. Verify the [coordinate permutation](datapath.md)
+and bank polarity with known stores. The later П1 v2 design has
+different signals. Do not apply this pin list to it.
+
+For example, mirror local $0200–02FF to program $2000–20FF. Change
+both the loader destination and the patching program's data page to
+$02 while keeping the jump target at $2000. Reserve the local page,
+initialize every byte before fetching and compare a readback with
+the observed program bytes. The [live circuit experiment](#live-cold-boot) tests this alias.
+
+
+## What the observer learns
+
+`make adapter-capture` drives the [П2 transaction](../rtl/memory.sv)
+through a latched request, delayed service, reply and withdrawal.
+The [tap](../rtl/adapter_capture.sv) sees only the П1 bank, XY,
+strobe and data pins at a simulated sampling edge. It undoes the XY
+permutation and byte bit reversal. An enabled strobe updates four
+bits, preserving the rest. The bench mirrors the full address space
+for coverage. The live configuration stores only page $02.
+
+The [tests](../cosim/adapter_capture_check.sv) compare both copies
+with independent expected values at every byte address, including
+both nibble selections. They also exercise a word store, repeated
+writes, cancellation on reset and changing XY during a stalled
+request with writes inhibited. This last test models the effect of
+refresh on the pins. It does not derive refresh timing from a DRAM
+controller.
+
+For the expansion alternative, grant the observer a visible address,
+direction and accepted-write event. Feed the register through the
+[3.055.147 port gates](#п2-3055147-revision-1).
+A complete byte is visible with 229 high in the tested cycle. During
+a low-nibble store of 5 the other four input bits can be unknown.
+An observer replacing the entire byte then loses information even
+when АС2 is high. A stale register can also silently supply an old
+byte. Whether the board ever presents a complete merged byte remains
+open. For 3.055.003, preserve unknown АС2 and test the D4 fragment
+with and without an upstream qualifier. Both aliasing and exclusive
+selection are consistent with that fragment.
+
+## Live cold boot
+
+`make adapter-shadow` runs the [RTL CPU](../cosim/adapter_live.sv)
+from $0000. Device 8 supplies two 256-byte zones through the existing
+CPU command and exchange path. This is a byte-level fixture. The tape
+motor, magnetic waveform and transport delays are outside the model.
+The [loader](../tools/shadow.py) accepts a single payload page
+in this experiment. It loads and checksums $0200–02FF. Fetches at
+$2000–20FF see only captured data. No expansion reply is generated.
+
+The [comparison](../tools/adapter_live.py) starts both processors
+independently. Only the functional reference has an ideal page alias.
+Every retirement up to entry into the stop loop must agree on PC,
+opcode, next PC and accumulator. Ordered byte writes must also agree.
+At stop, inspect the chip arrays and the executable page without
+driving either. Compare all 4,096 local bytes and 256 code bytes
+with the functional write history. Untouched cells must remain
+unknown in this cold-start model.
+The FAST loop sums 9 through 1 into $0020, giving 45. Loader calls,
+returns and conditional branches execute on the circuit. The assembly
+program patches the immediate at $200A through the selected data
+page. Omitting just that write at the tap yields 1 in place of 42.
+The loader checksum covers local readback and cannot detect a later
+missed patch. There is no automatic coherence detector in the adapter.

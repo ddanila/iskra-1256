@@ -20,7 +20,13 @@ def run(image):
     for k, v in d["initial"].items():
         ram[k] = v
     timing, ram, display = execute(
-        image["bytes"], image["kind"], ram, 0, d["done"], d["trap"] or 65535
+        image["bytes"],
+        image["kind"],
+        ram,
+        d.get("origin", 0),
+        d["done"],
+        d["trap"] or 65535,
+        boot=d if "tape" in d else None,
     )
     result = read(ram, d["frames"].get("main", {}).get("result", ()))
     return timing, result, ram, display
@@ -35,7 +41,18 @@ class Link(unittest.TestCase):
             timing, result, ram, _ = run(image)
             self.assertEqual(
                 result,
-                [210, 1, 63, None, 144, 0, 65535, 7424, 0x9007199254741000, 0][i],
+                {
+                    "sum.fast": 210,
+                    "compare.fast": 1,
+                    "mixed.fast": 63,
+                    "fibonacci.fast": 144,
+                    "standalone.asm": 0,
+                    "signed.fast": 65535,
+                    "fixed.fast": 7424,
+                    "decimal.fast": 0x9007199254741000,
+                    "mandelbrot.fast": 0,
+                    "patch.asm": 0,
+                }[spec["entry"]],
             )
             if i in (2, 5):
                 self.assertEqual(ram[34], 63)

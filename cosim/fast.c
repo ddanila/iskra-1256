@@ -7,35 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Functional oracle for explicit monitor calls. The RTL independently
- * recognizes connector reads, including speculative traffic. */
-typedef struct {
-  enum {LOCKED, KEY, OPEN, HALF, ADDR1, ADDR2} state;
-  unsigned cursor, low;
-} slot_state;
-
-static int token(slot_state *s, unsigned t, unsigned char *image, unsigned char *valid) {
-  unsigned old=s->state;
-  s->state=LOCKED;
-  if (t==0xf1) s->state=KEY;
-  else if (t==0xf2 && old==KEY) { s->cursor=0; s->state=OPEN; }
-  else if (old==OPEN && t>=0x80 && t<0x90) { s->low=t&15; s->state=HALF; }
-  else if (old==HALF && t>=0x90 && t<0xa0) {
-    image[8192+s->cursor]=(t<<4)|s->low;
-    valid[8192+s->cursor]=1;
-    s->cursor=(s->cursor+1)&4095;
-    s->state=OPEN;
-  } else if (old==OPEN && t>>4==10) { s->cursor=t&15; s->state=ADDR1; }
-  else if (old==ADDR1 && t>>4==11) { s->cursor|=(t&15)<<4; s->state=ADDR2; }
-  else if (old==ADDR2 && t>>4==12) { s->cursor|=(t&15)<<8; s->state=OPEN; }
-  else if (old==OPEN && (t==0xf4 || t==0xf5)) {
-    unsigned addr=8192+((s->cursor-(t==0xf5))&4095);
-    s->state=OPEN;
-    return valid[addr] ? image[addr] : -1;
-  }
-  return 0;
-}
-
 int main(int argc, char **argv) {
   if (argc < 6) return 2;
   int next_key=6;
@@ -53,17 +24,21 @@ int main(int argc, char **argv) {
   m.ram_size = size;
   if (fread(m.ram,1,size,stdin)!=size) return 2;
   unsigned length=0, rejected=65535;
-  uint8_t zones[8448];
+  uint8_t zones[4352];
   iskra_tape tape={.data=zones,.capacity=sizeof zones};
-  slot_state port={0};
-  bool slot=argc>next_key && sscanf(argv[next_key],"slot=%u,%u",&length,&rejected)==2;
-  if (slot || (argc>next_key && sscanf(argv[next_key],"exec=%u,%u",&length,&rejected)==2)) {
+  iskra_unharvard card={0};
+  if (argc>next_key && sscanf(argv[next_key],"card=%u,%u",&length,&rejected)==2) {
     ++next_key;
-    if ((slot ? size!=4096 || length>4352 : !iskra_functional_ram_exec(&m,true)) || length>sizeof zones ||
-        fread(zones,1,length,stdin)!=length) return 2;
-    tape.length=length;
-    m.tape=&tape;
-    if (!length && rejected!=65535) { fprintf(stderr,"empty cassette\n"); return 1; }
+    if (size!=4096 || length>4352 || fread(zones,1,length,stdin)!=length) return 2;
+    m.card=&card;
+    if (length) {
+      tape.length=length;
+      m.tape=&tape;
+    } else {
+      memcpy(card.bytes,rom+8192,sizeof card.bytes);
+      memcpy(card.valid,valid+8192,sizeof card.valid);
+      m.pc=m.bank=8192;
+    }
   }
   iskra_observation bus;
   if (argc>next_key && !strcmp(argv[next_key],"bus")) {
@@ -81,11 +56,6 @@ int main(int argc, char **argv) {
       }
     }
     unsigned pc=m.pc;
-    if (slot && pc==0x700 && m.acc>=128) {
-      int response=token(&port,m.acc,rom,valid);
-      if (response<0) { fprintf(stderr,"unwritten adapter byte\n"); return 1; }
-      rom[0x700+m.acc]=(uint8_t)response;
-    }
     if (pc==rejected) { fprintf(stderr,"cassette rejected\n"); return 1; }
     if (pc==bounds) { fprintf(stderr,"range error\n"); return 1; }
     if (pc==domain) { fprintf(stderr,"negative square root\n"); return 1; }

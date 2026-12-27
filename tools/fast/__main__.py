@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 from .compiler import Compiler
+from .targets import TARGETS, ROM, resolve
 from .numeric import decode
 from .runtime import ROOT, execute, read
 from .projects import build, read_files, save
@@ -12,19 +13,17 @@ def main():
     parser = argparse.ArgumentParser(
         description="FAST native compiler and Iskra linker"
     )
-    parser.add_argument(
-        "action", choices=["compile", "run", "dump-ir", "link", "build", "trace"]
-    )
+    parser.add_argument("action", choices=["run", "dump-ir", "build", "trace"])
     parser.add_argument("source", type=Path)
     parser.add_argument("--steps", type=int, default=1024)
-    parser.add_argument("--target", choices=["rom", "ram-exec", "p7-adapter"])
+    parser.add_argument("--target", choices=TARGETS)
     parser.add_argument("--cassette", type=Path)
     parser.add_argument("--asm", action="append", type=Path, default=[])
     parser.add_argument(
         "-O", type=lambda x: x if x == "s" else int(x), choices=(0, 1, 2, "s")
     )
     parser.add_argument("-o", type=Path)
-    parser.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 48, 64])
+    parser.add_argument("--kib", type=int, choices=ROM.ram)
     parser.add_argument(
         "--arg", action="append", type=lambda x: x if "." in x else int(x, 0)
     )
@@ -33,6 +32,7 @@ def main():
     try:
         subprocess.run(["make", "-s", "fast-tools"], check=True)
         if args.action == "dump-ir":
+            resolve(args.target or "rom").validate(args.kib or 4)
             c = Compiler(
                 args.source.read_text(),
                 args.O if args.O is not None else 2,
@@ -92,7 +92,7 @@ def main():
                 result["bytes"],
                 result["kind"],
                 ram,
-                result["symbols"].get("FN_MAIN", 8192 if "tape" in debug else 0),
+                result["symbols"].get("FN_MAIN", debug.get("origin", 0)),
                 debug["done"],
                 debug["trap"] or 65535,
                 contacts=args.key,
@@ -123,20 +123,6 @@ def main():
             prefix.with_suffix(".iskra.json").write_text(
                 json.dumps(spec, indent=2) + "\n"
             )
-            if spec["entry"].endswith(".fast"):
-                meta = dict(
-                    frames=debug["frames"],
-                    locations=debug["locations"],
-                    decisions=debug["decisions"],
-                    sourceLines={
-                        str(pc): loc["line"] for pc, loc in debug["pcs"].items()
-                    },
-                    romBytes=link.get("capacity", 16384) - link["free"],
-                    ramKiB=debug["kib"],
-                )
-                prefix.with_suffix(".fast.json").write_text(
-                    json.dumps(meta, indent=2) + "\n"
-                )
             if "tape" in debug:
                 print(
                     f"{prefix}.tap, {prefix}.boot.bin, {link['capacity'] - link['free']} executable RAM bytes"

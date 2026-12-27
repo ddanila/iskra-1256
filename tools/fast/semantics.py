@@ -1,0 +1,224 @@
+"""Static declarations, name lookup and procedure analysis."""
+
+from collections import Counter
+import re
+from .numeric import SIGNED
+from .loops import tail_loop
+from .syntax import NAME
+from .backend import width
+
+
+def walk(node):
+    if isinstance(node, (tuple, list)):
+        yield node
+        for child in node:
+            yield from walk(child)
+
+
+def returns(body):
+    return any(
+        s[0] == "return" or s[0] == "if" and returns(s[2]) and returns(s[3])
+        for _, s in body
+    )
+
+
+class Semantics:
+    def declare(self, s, pointer=False):
+        _, name, t, n, val = s
+        if not re.fullmatch(NAME, name) or name in self.env:
+            raise ValueError("invalid or duplicate name " + name)
+        if t == "const":
+            if (
+                n is not None
+                or val is None
+                or any(x and x[0] in ("index", "call") for x in walk(val))
+            ):
+                raise ValueError("expected constant")
+            typ, v = self.value(val)
+            if not all(isinstance(x, int) for x in v):
+                raise ValueError("constant required")
+            self.env[name] = typ, v
+        elif isinstance(n, tuple) or t == "string":
+            if val is not None:
+                raise ValueError("unexpected initializer")
+            self.aggregate(name, t, n)
+            if t == "string":
+                self.string_op("clear_string", [name])
+        elif n is not None:
+            if t == "decimal" and 1 <= n <= 32 and val is None:
+                if self.array >= 4 * self.kib:
+                    raise ValueError("RAM exhausted")
+                self.env[name] = "decimal_array", (self.array, n)
+                self.array += 1
+                return
+            if t != "byte" or not 1 <= n <= 256 or val is not None:
+                raise ValueError("expected byte array of 1..256 elements")
+            if self.array >= 4 * self.kib:
+                raise ValueError("RAM exhausted")
+            self.env[name] = "array", (self.array, n)
+            self.array += 1
+        else:
+            v = []
+            for _ in range(width(t)):
+                if not self.free:
+                    raise ValueError("page zero exhausted")
+                reg = next(
+                    (x for x in self.free if pointer and x.startswith("A")),
+                    self.free[0],
+                )
+                self.free.remove(reg)
+                v.append(reg)
+            self.env[name] = t, tuple(v)
+            if val is not None:
+                self.assign(name, val)
+
+    def compile_proc(self, name):
+        if name in self.frames:
+            return
+        if name in self.active:
+            raise ValueError("recursive call to " + name)
+        self.active.add(name)
+        p = self.procs[name]
+        self.line = p.line
+        nodes = list(walk(p.body))
+        calls = list(
+            dict.fromkeys(
+                x[1]
+                for x in nodes
+                if len(x) > 1 and x[0] == "call" and x[1] in self.procs
+            )
+        )
+        if "main" in calls:
+            raise ValueError("cannot call main")
+        for child in calls:
+            self.compile_proc(child)
+        depth = max((self.frames[c]["depth"] + 1 for c in calls), default=0)
+        if depth > 16:
+            raise ValueError("call depth exceeds 16")
+        self.line = p.line
+        self.env = self.global_env.copy()
+        self.free = [
+            x
+            for x in self.global_free
+            if all(x not in self.frames[c]["used"] for c in calls)
+        ]
+        self.groups = []
+        self.temp = self.high = 0
+        self.mark("fn_" + name)
+        self.product_regs = ()
+        if (
+            self.opt == 2
+            and len(self.free) > 48
+            and not self.free[8].startswith("[")
+            and any(
+                x and (x[0] == "*" or x[0] == "call" and x[1] == "mulwide")
+                for x in nodes
+            )
+            and (
+                "fixed" in [t for _, t in p.args]
+                or any(
+                    len(x) == 5 and x[0] == "decl" and x[2] == "fixed" for x in nodes
+                )
+            )
+        ):
+            self.product_regs = tuple(self.free[:9])
+            self.free = self.free[9:]
+        pointers = [
+            x[2]
+            for x in nodes
+            if len(x) == 3 and x[0] == "index" and isinstance(x[2], str)
+        ]
+        for a, t in p.args:
+            self.declare(("decl", a, t, None, None), a in pointers)
+        decls = [x for x in nodes if len(x) == 5 and x[0] == "decl"]
+        names = {s[1] for s in decls}
+        for x in nodes:
+            if (
+                len(x) == 6
+                and x[0] == "for"
+                and x[1] not in self.env
+                and x[1] not in names
+            ):
+                decls.append(("decl", x[1], "byte", None, None))
+                names.add(x[1])
+        freq = Counter(y for x in nodes for y in x if isinstance(y, str))
+        if self.opt == 2:
+            decls.sort(
+                key=lambda x: 0 if x[2] == "const" or x[3] is not None else -freq[x[1]]
+            )
+        for s in decls:
+            if s[2] == "const" or s[3] is not None:
+                self.declare(s)
+            else:
+                self.declare((*s[:4], None), s[1] in pointers)
+        self.proc = p
+        self.result = ()
+        if p.result:
+            if not returns(p.body):
+                raise ValueError("missing return in " + name)
+            last = p.body[-1][1]
+            if (
+                self.safe
+                and len([n for n in nodes if n and n[0] == "return"]) == 1
+                and last[0] == "return"
+                and isinstance(last[1], str)
+                and last[1] not in self.global_env
+                and self.lookup(last[1])[0] == p.result
+                and isinstance(self.lookup(last[1])[1][0], str)
+            ):
+                self.result = self.lookup(last[1])[1]
+                self.decisions.append("return coalescing")
+            else:
+                self.result = self.scratch(width(p.result))
+                self.free = self.free[len(self.result) :]
+        self.temp = self.high = 0
+        # A shared kernel only lives for the duration of a call. Give it
+        # a disjoint prefix of this frame and reuse it across call sites.
+        self.kernels = {}
+        self.shared_ops = set()
+        if (
+            self.opt == 2
+            and len(self.free) >= 48
+            and len(self.procs) < 16
+            and any(t in SIGNED for t, _ in self.env.values())
+        ):
+            counts = Counter(x[0] for x in nodes if x and isinstance(x[0], str))
+            self.shared_ops = {op for op in ("*", "/", "mod") if counts[op] > 1}
+        self.kernel_base = 0
+        if self.shared_ops:
+            # Three 4-byte bindings, two magnitudes, wide result,
+            # quotient, remainder and one bit counter.
+            self.kernel_base = self.temp = self.high = 8 * 4 + 1
+        self.exit = self.label()
+        if not (self.safe and name == "main" and tail_loop(self, p.body)):
+            self.block(p.body)
+        self.line = p.line
+        if self.groups[-1].ops == ["JMP " + self.exit]:
+            self.groups.pop()
+        if self.safe and p.body and p.body[-1][1][0] == "return":
+            self.line = p.body[-1][0]
+        self.mark(self.exit)
+        self.emit(*(["done:", "JMP done"] if name == "main" else ["RET"]))
+        if self.kernels:
+            depth = max(1, depth)
+            for _, _, _, _, code in self.kernels.values():
+                self.groups.extend(code)
+        self.shared_ops = set()
+        self.frames[name] = dict(
+            args=[self.env[a] for a, _ in p.args],
+            result=self.result,
+            resultType=p.result,
+            used=sorted(set(self.pool) - set(self.free[self.high :])),
+            depth=depth,
+            variables=self.env,
+            declarations={
+                s[1]: n for n, s in [*self.globals, *p.body] if s[0] == "decl"
+            },
+        )
+        self.bodies[name] = self.groups
+        self.active.remove(name)
+
+    def lookup(self, name):
+        if name not in self.env:
+            raise ValueError("unknown name " + name)
+        return self.env[name]

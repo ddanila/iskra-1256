@@ -4,9 +4,21 @@ from pathlib import Path
 import os
 import subprocess
 
-from .fast.bus import SOURCE
 from .fast.projects import build, check
-from .fast.ram_exec import bootstrap
+from .shadow import bootstrap
+
+# Replace the immediate byte of the next ADDI before it is fetched.
+SOURCE = """.org $2000
+ADDI 2
+PAGE
+ADDI lo(patched)+1
+ST A0
+ADDI 42
+ST [A0]
+patched: ADDI 1
+ST B0
+done: JMP done
+"""
 
 OUT = Path("build/adapter")
 SUM = """proc main(): byte
@@ -19,21 +31,19 @@ end
 """
 
 
-def reference(image, loader, tape, shadow, stop):
+def reference(image, loader, tape, stop):
     rom, kind = bytearray(image["bytes"]), bytearray(image["kind"])
     rom[:256] = loader
     kind[:256] = bytes([1]) * 256
     env = dict(os.environ, ISKRA_FAST_INITIAL="1")
-    env.pop("ISKRA_ADAPTER_SHADOW", None)
-    if shadow:
-        env["ISKRA_ADAPTER_SHADOW"] = "1"
+    env["ISKRA_ADAPTER_SHADOW"] = "1"
     result = subprocess.check_output(
         [
             "build/circuit/library-reference",
             "0",
             "0",
             "0",
-            "16",
+            "4",
             "8500",
             "1",
             "1",
@@ -52,7 +62,7 @@ def reference(image, loader, tape, shadow, stop):
                 for i in range(4096):
                     yield f"M {i:03x} {memory.get(i, 'xx')}"
                     if i < 256:
-                        base = 512 if shadow else 8192
+                        base = 512
                         yield f"P {i:02x} {memory.get(base + i, 'xx')}"
                 return
             yield f"R {p[2]} {p[3]} {p[5]} {p[6][2:]}"
@@ -63,20 +73,16 @@ def reference(image, loader, tape, shadow, stop):
     raise ValueError("functional CPU missed stop")
 
 
-def run(shadow, case, delays, suffix=""):
-    name = ("shadow" if shadow else "dual") + "-" + case + suffix
+def run(case, delays):
+    name = "shadow-" + case
     root = OUT / name
     root.mkdir(exist_ok=True)
-    entry, source = (
-        ("main.fast", SUM)
-        if case == "sum"
-        else ("patch.asm", SOURCE.replace("ADDI 32", "ADDI 2") if shadow else SOURCE)
-    )
-    image = build(dict(entry=entry, files={entry: source}, target="ram-exec"))
+    entry, source = ("main.fast", SUM) if case == "sum" else ("patch.asm", SOURCE)
+    image = build(dict(entry=entry, files={entry: source}, target="unharvard"))
     debug = image["debug"]
     tape = bytearray(debug["tape"])
     assert len(tape) == 512 and not debug["initial"]
-    loader = check(bootstrap(single_page=True, shadow=shadow))
+    loader = check(bootstrap())
     assert max(loader["starts"]) < 256
     boot = bytes(loader["bytes"][:256])
     stop = debug["done"]
@@ -89,7 +95,7 @@ def run(shadow, case, delays, suffix=""):
     proc = subprocess.run(
         [
             "vvp",
-            "../" + ("passive" if shadow else "external"),
+            "../passive",
             f"+done={stop:x}",
             f"+miss={int(case == 'miss')}",
             f"+reply={reply}",
@@ -107,7 +113,7 @@ def run(shadow, case, delays, suffix=""):
         return name + " detected premature reply"
     if proc.returncode:
         raise ValueError(name + proc.stdout + proc.stderr)
-    expected = list(reference(image, boot, tape, shadow, stop))
+    expected = list(reference(image, boot, tape, stop))
     actual = (root / "live.txt").read_text().splitlines()
     (root / "expected.txt").write_text("\n".join(expected) + "\n")
     if case == "miss":
@@ -129,12 +135,11 @@ def run(shadow, case, delays, suffix=""):
 
 def main():
     rows = []
-    for shadow in (True, False):
-        for case in ("sum", "patch", "checksum" if shadow else "length"):
-            rows.append(run(shadow, case, (550000, 590000, 450000)))
-            print(rows[-1], flush=True)
-    rows.append(run(True, "miss", (450000, 100000, 400000)))
-    rows.append(run(False, "early", (100000, 100000, 550000)))
+    for case in ("sum", "patch", "checksum", "length"):
+        rows.append(run(case, (550000, 590000, 450000)))
+        print(rows[-1], flush=True)
+    rows.append(run("miss", (450000, 100000, 400000)))
+    rows.append(run("early", (100000, 100000, 550000)))
     (OUT / "live.log").write_text("\n".join(rows) + "\n")
     print(*rows[-2:], sep="\n")
 

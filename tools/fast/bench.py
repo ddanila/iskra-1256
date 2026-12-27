@@ -17,26 +17,7 @@ from .runtime import ROOT, execute, read, run, store, write
 
 EX = Path("examples/fast")
 FW = Path("build/functional")
-# Released df45f62, core 0d2cb79, nominal 100 ns ticks. Keep the
-# original workloads separate from exploratory cases.
-RELEASE_02 = {
-    "sum-5": 888,
-    "sum-20": 2808,
-    "fibonacci-6": 1457,
-    "fibonacci-12": 2705,
-    "gcd-21-15": 1200,
-    "gcd-119-34": 1228,
-    "primes-7": 9877,
-    "primes-16": 50454,
-    "bubble-4": 3487,
-    "bubble-8": 13373,
-    "multiply-7-9": 1168,
-    "multiply-15-16": 1108,
-    "checksum": 38040,
-    "copy": 60482,
-    "sieve-32": 18585,
-    "sieve-127": 83395,
-}
+# Per-case performance limits in nominal 100 ns ticks.
 BASELINE = {
     "sum-5": 828,
     "sum-20": 2748,
@@ -409,7 +390,6 @@ def main():
     cost = call_cost()
     meta = {
         "baseline": dict(revision="2b02b96", core="0d2cb79", ticks=BASELINE),
-        "release02": dict(revision="df45f62", core="0d2cb79", ticks=RELEASE_02),
         "extended": extended(),
         "decimal": packed(directory / "decimal"),
         "signed": signed(directory / "signed"),
@@ -456,16 +436,16 @@ def main():
     lines.extend(
         [
             "",
-            "## Release comparison in nominal µs",
+            "## Performance limits in nominal µs",
             "",
-            "| Case | 0.2 O2 | 0.3 O2 | Current O2 | Os |",
-            "|---|---:|---:|---:|---:|",
+            "| Case | O2 limit | O2 | Os |",
+            "|---|---:|---:|---:|",
         ]
     )
     for key, old in BASELINE.items():
         r = rows[key]
         lines.append(
-            f"| {key} | {RELEASE_02[key] / 10:g} | {old / 10:g} | {r['O2']['ticks'] / 10:g} | {r['Os']['ticks'] / 10:g} |"
+            f"| {key} | {old / 10:g} | {r['O2']['ticks'] / 10:g} | {r['Os']['ticks'] / 10:g} |"
         )
     lines += [
         "",

@@ -6,10 +6,12 @@ import unittest
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
 from tools.fast.mandelbrot import grid
+from tools.fast.trace import compare
+from tools.fast.cassette import unpack
 
 
 def image(name, text, **options):
-    return build(dict(entry=name, files={name: text}, target="p7-adapter", **options))
+    return build(dict(entry=name, files={name: text}, target="unharvard", **options))
 
 
 def boot(project, tape=None):
@@ -26,13 +28,22 @@ def boot(project, tape=None):
 
 
 class Slot(unittest.TestCase):
+    def test_trace(self):
+        project = image(
+            "patch.asm", Path("examples/fast/projects/patch.asm").read_text()
+        )
+        report = compare(project, 12000)
+        self.assertIsNone(report["firstDifference"])
+        self.assertIn(8192, report["pcs"])
+        self.assertEqual(report["pcs"][-1], project["debug"]["done"])
+
     def test_patch(self):
         src = Path("examples/fast")
         files = {
             p.name: p.read_text()
             for p in (src / "projects/slot.fast", src / "lib/p7-slot.asm")
         }
-        project = build(dict(entry="slot.fast", files=files, target="p7-adapter"))
+        project = build(dict(entry="slot.fast", files=files, target="unharvard"))
         self.assertEqual(
             read(boot(project), project["debug"]["frames"]["main"]["result"]), 42
         )
@@ -43,16 +54,26 @@ class Slot(unittest.TestCase):
         project = image(
             "m.fast", Path("examples/fast/projects/mandelbrot.fast").read_text()
         )
-        self.assertEqual(boot(project)[256:768], grid())
+        direct = boot(project)
+        self.assertEqual(direct[256:768], grid())
+        self.assertEqual(
+            boot(project, bytes(project["debug"]["tape"]))[256:768], grid()
+        )
         self.assertEqual(project["link"]["capacity"], 4096)
 
     def test_bounds(self):
         source = ".org $2000\nADDI 42\nST B0\ndone: JMP done\n.org $2fff\n.byte $aa"
         project = image("a.asm", source)
         self.assertEqual(boot(project)[32], 42)
-        for i in (0, 4, 9, 10, 256):
+        tape = bytes(project["debug"]["tape"])
+        self.assertEqual(boot(project, tape)[32], 42)
+        with self.assertRaisesRegex(ValueError, "rejected"):
+            boot(project, tape[:-256])
+        for i in (0, 4, 5, 7, 9, 10, 256):
             data = bytearray(project["debug"]["tape"])
             data[i] ^= 1
+            with self.assertRaises(ValueError):
+                unpack(data)
             with self.assertRaisesRegex(ValueError, "rejected"):
                 boot(project, data)
         with self.assertRaisesRegex(ValueError, "4 KiB"):

@@ -575,15 +575,6 @@ fast-export: fast-tools
 fast-mandelbrot: fast-tools functional
 	$(PYTHON) -m tools.fast.mandelbrot
 
-.PHONY: fast-bus
-test: fast-bus
-fast-bus: fast-tools
-	$(PYTHON) -m tools.fast.bus
-	iverilog -g2012 -Wall -s ram_exec_check -o build/fast/bus.vvp rtl/ram_exec.sv cosim/ram_exec_check.sv
-	vvp build/fast/bus.vvp
-	iverilog -g2012 -Wall -s exec_page_check -o build/fast/page.vvp rtl/exec_page.sv cosim/exec_page_check.sv
-	vvp build/fast/page.vvp
-
 .PHONY: adapter-paths
 test: adapter-paths
 adapter-paths:
@@ -591,12 +582,11 @@ adapter-paths:
 	iverilog -g2012 -Wall -s adapter_paths_check -o build/fast/paths.vvp rtl/control.sv rtl/timing.sv rtl/adapter_paths.sv cosim/adapter_paths_check.sv
 	vvp build/fast/paths.vvp
 
-.PHONY: adapter-integrated adapter-capture adapter-spice adapter-report
-test: adapter-integrated adapter-capture
-adapter-integrated: fast-tools circuit-library-tools
+.PHONY: adapter-shadow adapter-capture adapter-spice adapter-report
+test: adapter-shadow adapter-capture
+adapter-shadow: fast-tools circuit-library-tools
 	mkdir -p build/adapter
 	iverilog -g2012 -s adapter_live -o build/adapter/passive rtl/*.sv cosim/adapter_live.sv
-	iverilog -g2012 -s adapter_live -Padapter_live.SHADOW=0 -o build/adapter/external rtl/*.sv cosim/adapter_live.sv
 	$(PYTHON) -m tools.adapter_live
 
 adapter-capture:
@@ -608,15 +598,12 @@ adapter-capture:
 adapter-spice: board-check
 	$(PYTHON) -m tools.adapter_spice
 
-adapter-report: adapter-paths adapter-spice adapter-capture adapter-integrated
-	$(PYTHON) -m tools.adapter_report
-
 # Standalone X1 adapter. The ordinary suite needs only the four-state test.
 SLOT := build/slot
 SLOT_RTL := rtl/p7_slot.sv rtl/p7_card.sv
 SLOT_CPU := $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/slot_live.sv
 SLOT_FLAGS := --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j 4 --top-module slot_live -Wno-fatal
-.PHONY: slot-images slot-check adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-electrical adapter-synthesis adapter-carrier adapter-v3-report
+.PHONY: slot-images slot-check adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-electrical adapter-synthesis adapter-carrier adapter-report
 
 slot-images: functional fast-tools
 	$(PYTHON) -m tools.slot generate
@@ -656,5 +643,5 @@ adapter-synthesis: slot-images
 adapter-carrier: board-check
 	/usr/bin/python3 tools/slot_kicad.py
 
-adapter-v3-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
+adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
 	$(PYTHON) -m tools.slot report

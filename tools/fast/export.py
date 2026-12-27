@@ -1,15 +1,17 @@
 """Package the portable compiler for DAC without bundling the CLI adapters."""
 
+from dataclasses import asdict
 import hashlib
 import json
 from pathlib import Path
 import subprocess
 from .projects import read_files, build
+from .targets import TARGETS
 
 
 def lessons():
     root = Path("examples/fast")
-    for title, entry, libs, args in [
+    for title, entry, libs, args, *target in [
         ("First FAST program", "sum.fast", [], [20]),
         ("Checksum comparison", "projects/compare.fast", ["memory"], []),
         ("Mixed arithmetic", "projects/mixed.fast", ["math"], []),
@@ -21,12 +23,15 @@ def lessons():
         ("Packed decimal", "projects/decimal.fast", [], ["9007199254740993", "7"]),
         ("Mandelbrot", "projects/mandelbrot.fast", [], []),
         ("Decimal calculator", "projects/calculator.fast", ["keyboard", "display"], []),
+        ("UnHarvard · patch an instruction", "projects/patch.asm", [], [], "unharvard"),
+        ("UnHarvard · Mandelbrot", "projects/mandelbrot.fast", [], [], "unharvard"),
     ]:
         files = read_files(
             [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
         )
         yield dict(
             title=title,
+            **({"target": target[0]} if target else {}),
             entry=Path(entry).name,
             files=files,
             version=1,
@@ -49,11 +54,19 @@ def main():
             "decimal_ops",
             "modules",
             "aggregate",
-            "ram_exec",
+            "cassette",
+            "monitor",
+            "targets",
             "loops",
             "flow",
             "rules",
             "compiler",
+            "semantics",
+            "expressions",
+            "statements",
+            "relocation",
+            "placement",
+            "metadata",
             "syntax",
             "layout",
             "linker",
@@ -93,6 +106,7 @@ def main():
             ),
         ),
         ("lessons", examples),
+        ("targets", {name: asdict(t) for name, t in TARGETS.items()}),
     ]:
         (out / (name + ".json")).write_text(
             json.dumps(value, ensure_ascii=False, indent=2) + "\n"

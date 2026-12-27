@@ -9,8 +9,8 @@ from ..circuit import OUT
 
 def compare(image, steps):
     d = image["debug"]
-    if d["kib"] not in ((16,) if d.get("target") else (4, 8)):
-        raise ValueError("circuit tracing supports stock 4/8 KiB or modified 16 KiB")
+    if d["kib"] not in (4, 8):
+        raise ValueError("circuit tracing supports 4/8 KiB data RAM")
     if not 1 <= steps <= 100000:
         raise ValueError("trace budget must be 1..100000")
     initial = bytearray(256)
@@ -20,8 +20,8 @@ def compare(image, steps):
     extra = []
     tape = bytes(d.get("tape", []))
     if tape:
-        rom[:256] = bytes(d["loader"])
-        kind[:256] = bytes([1]) * 256
+        rom[:] = bytes(d["loader"]) + bytes(8192)
+        kind[:] = bytes([1]) * 8192 + bytes(8192)
         extra = ["1", "0", str(len(tape))]
     data = rom + kind + initial + tape
 
@@ -39,7 +39,11 @@ def compare(image, steps):
                     *extra,
                 ],
                 input=data,
-                env={**os.environ, "ISKRA_FAST_INITIAL": "1"},
+                env={
+                    **os.environ,
+                    "ISKRA_FAST_INITIAL": "1",
+                    **({"ISKRA_CARD": "1"} if tape else {}),
+                },
                 timeout=120,
             )
             .decode()

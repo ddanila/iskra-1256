@@ -1,6 +1,6 @@
 // Service commits leave the processor clock stationary. PS time below is
 // the independent nominal oscillator, not the settling delays of this bench.
-module adapter_live #(parameter SHADOW=1);
+module adapter_live;
     reg clk=0,clear=0,commit=0;
     wire [14:0] pc;
     wire [7:0] dev,cmd,rgm;
@@ -17,7 +17,7 @@ module adapter_live #(parameter SHADOW=1);
 
     wire [7:0] data=pc[14:8]==0 ? boot[pc[7:0]] :
                     pc[14:8]==7'h20 ? code : 8'hxx;
-    machine_core #(.ADAPTER_PAGE(!SHADOW),.SUBTRACT(1),.FIELDS(1),.READ_W(1),
+    machine_core #(.SUBTRACT(1),.FIELDS(1),.READ_W(1),
         .ARITHMETIC_C4(1),.INDEXED_ROM(1),.PERIPHERAL(1),.WRITEBACK(1),
         .LOCAL_BYTE(1),.RELEASED_HIGH(1),.EMPTY_EXPANSION(1),.GROUP_K(1),
         .PIN15(6'h3f),.PIN13(4'hd)) dut(
@@ -27,16 +27,10 @@ module adapter_live #(parameter SHADOW=1);
         .io_pending(io_pending),.io_device(dev),.io_command(cmd),
         .edge_events(ev),.io_status(4'd2),.io_data(tape[pos]),.io_mask(cmd==13 ? 8'hff : 8'h00),
         .rom_valid(1'b1),.carry225(1'bx),.read_mode(2'd2),.hold_cpu(hold_cpu));
-    generate if(SHADOW) begin: passive
         adapter_capture #(.PAGE(2)) tap(commit,dut.ram.array.cs_n,dut.ram.array.xy,
             miss && writes==257 ? 4'hf : dut.ram.array.wr_n,
             dut.ram.array.di_n,{4'h2,pc[7:0]},code);
         assign mapped=(pc[14:8]==0 || pc[14:8]==7'h20);
-    end else begin
-        assign code=dut.external_page.port.instruction;
-        assign mapped=!pc[14] && dut.external_page.port.fetch_ack;
-    end
-    endgenerate
     wire pause_point=!dut.q1 && !dut.q2;
     wire run_clock;
     reg reply_n=1;
@@ -53,8 +47,7 @@ module adapter_live #(parameter SHADOW=1);
             dut.ram.array.banks[1].lanes[b].chip.bits[xy] :
             dut.ram.array.banks[0].lanes[b].chip.bits[xy];
     end
-    if(SHADOW) assign mirrored=passive.tap.mirror[inspect[7:0]];
-    else assign mirrored=dut.external_page.port.card.page[inspect[7:0]];
+    assign mirrored=tap.mirror[inspect[7:0]];
     integer retired=0,i;
     task snapshot;
         begin
@@ -107,7 +100,7 @@ module adapter_live #(parameter SHADOW=1);
                 endcase
             end
             if(dut.start_call) begin
-                if(~dut.pins_n[15:8]==(SHADOW ? 8'h02 : 8'h20)) begin
+                if(~dut.pins_n[15:8]==8'h02) begin
                     if(dut.write) writes=writes+1;
                     else reads=reads+1;
                 end
@@ -118,7 +111,7 @@ module adapter_live #(parameter SHADOW=1);
                 if(pc==done) begin
                     if(done>=8192 && (pos!=512 || reads!=256 || writes<256)) $fatal(1,"incomplete load");
                     snapshot();
-                    $display("PASS live shadow=%0d bytes=%0d writes=%0d reads=%0d retired=%0d waits=%0d",SHADOW,pos,writes,reads,retired,waits);
+                    $display("PASS live shadow bytes=%0d writes=%0d reads=%0d retired=%0d waits=%0d",pos,writes,reads,retired,waits);
                     $finish;
                 end
             end

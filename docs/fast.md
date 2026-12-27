@@ -1,4 +1,4 @@
-# FAST 1.0 for the Iskra-1256
+# FAST for the Iskra-1256
 
 By default FAST compiles structured programs to native code for a replacement 16 KiB
 ROM. The target is the original processor. A program owns the machine from
@@ -10,7 +10,7 @@ try the greatest common divisor of 119 and 34.
 
 ```sh
 python3 -m tools.fast run examples/fast/gcd.fast --arg 119 --arg 34
-python3 -m tools.fast compile examples/fast/gcd.fast -O2 -o build/fast/gcd
+python3 -m tools.fast build examples/fast/gcd.fast -O2 -o build/fast/gcd
 python3 -m tools.fast dump-ir examples/fast/gcd.fast
 ```
 
@@ -21,7 +21,7 @@ ticks and raw device 5 output in hexadecimal. The run stops before the
 
 Open [the examples](../examples/fast) to compare each program with its
 handwritten control. The compiler emits readable assembly, a listing, a
-ROM image and validity mask, the assembler symbol map and a `.fast.json`
+ROM image and validity mask, the assembler symbol map and a `.debug.json`
 file mapping ROM addresses to source lines and variables to RAM cells.
 Line zero denotes startup. Keep the validity mask with the image. The
 intermediate listing groups instructions by source line before page layout.
@@ -175,34 +175,29 @@ python3 -m tools.fast run examples/fast/projects/calculator.fast --asm examples/
 These contacts enter 7 × 9 and RUN. The display ends in 63. CLEAR
 resets both operands. SQR takes the integer square root of a word.
 
-## Executable RAM experiment
+## Compilation targets
 
-The simulated modification maps instruction fetches at $2000–$3FFF
-to the same RAM bytes as data accesses. A store changes subsequent
-fetches. The low bank remains ROM. Use at least 16 KiB of RAM and start
-a standalone assembly entry with `.org $2000`.
+| Target | Program window | Data RAM | Startup |
+|---|---|---|---|
+| `rom` (default) | 16 KiB at $0000 | Selected machine configuration | ROM entry |
+| `unharvard` | 4 KiB at $2000 | 4 KiB | Direct load or cassette |
+
+[UnHarvard](unharvard.md) models a replacement П7 card. Use a
+parameterless entry and start standalone assembly at `.org $2000`.
+Ordinary stores affect data RAM. Use the card library to patch code.
 
 ```sh
-python3 -m tools.fast build examples/fast/projects/mandelbrot.fast --target ram-exec -o build/fast/grid
+python3 -m tools.fast build examples/fast/projects/mandelbrot.fast --target unharvard -o build/fast/grid
+python3 -m tools.fast run build/fast/grid.iskra.json
 python3 -m tools.fast run build/fast/grid.iskra.json --cassette build/fast/grid.tap
-make fast-bus
 ```
 
-Omit `--cassette` for direct loading. The bootstrap in `.boot.bin` reads
-logical 005-33 zones through device 8. The first 256 bytes contain
-ASCII FAST, version 1, two little-endian words for load address and entry
-(both $2000), a one-byte page count (1–32) and the low byte of the sum
-of the payload bytes. Zero padding completes the header and last page.
-Arguments are preloaded separately by the runner. Use a parameterless
-entry for a self-contained tape.
-
-The [single-slot target](p7-slot.md) uses `--target p7-adapter` for
-a 4 KiB writable program card with ordinary 4 KiB data RAM.
-
-The [one-page adapter](exec-page.md) explores a removable implementation
-on the 5.282.171 backplane. The [bus test](../tools/fast/bus.py) exercises boot and a program that
-rewrites an instruction. This is a proposed circuit. Electrical timing
-and operation on original hardware are unverified.
+The first run initializes program SRAM directly. The second runs the
+monitor from `.boot.bin` and reads the tape through device 8. Both start
+timing at the application. In DAC, **Boot from cassette** selects the
+monitor and **Program SRAM** shows the live bytes. Try
+[patch.asm](../examples/fast/projects/patch.asm) and rewind the change at $203F.
+The saved image and byte map describe the original build.
 
 ## Linking assembly and FAST
 
@@ -211,9 +206,9 @@ or build it locally. Node.js 20 or later runs the same macro and include
 expander as the browser. The existing C assembler encodes every instruction.
 
 ```sh
-python3 -m tools.fast compile examples/fast/projects/mixed.fast --asm examples/fast/lib/math.asm
+python3 -m tools.fast build examples/fast/projects/mixed.fast --asm examples/fast/lib/math.asm
 python3 -m tools.fast run build/fast/mixed.iskra.json
-python3 -m tools.fast link examples/fast/projects/standalone.asm --asm examples/fast/lib/math.asm
+python3 -m tools.fast build examples/fast/projects/standalone.asm --asm examples/fast/lib/math.asm
 python3 -m tools.fast build build/fast/standalone.iskra.json -o build/fast/relinked
 ```
 
@@ -268,7 +263,7 @@ can use this module.
 `--asm` is repeatable. Each `.asm` file is a translation unit. Use
 `.inc` files for includes. A portable `.iskra.json` contains `version` 1,
 `entry`, a `files` object mapping relative names to source strings,
-`opt`, `kib` and `args`. The optional target is `rom` or `ram-exec`. Pass the JSON
+`opt`, `kib` and `args`. The optional target is `rom` or `unharvard`. Pass the JSON
 to `build` or `run` or open it in DAC. The source is editable in both
 environments. FAST editors in the browser run the same Python compiler
 in a dedicated Pyodide worker. Plain assembly needs no Python download.
@@ -321,6 +316,7 @@ in `make fast-bench`.
 
 Run `make fast-export` at a committed revision with the pinned core.
 Copy `build/fast/export/compiler.json` to DAC's `public/iskra-1256/fast/`,
+`targets.json` to `src/iskra-fast-targets.json`,
 `lessons.json` to `src/iskra-fast-lessons.json` and `mandelbrot-keys.json` to
 `src/iskra-mandelbrot-keys.json`. Copy the exported `iskra-toolchain.js` to `src/`. Keep the lab's assembler core in sync.
 The DAC build copies the pinned Python runtime from npm. Its Playwright
@@ -406,7 +402,7 @@ generated assembly and keyboard listings. Values are from the
 [functional timing model](functional.md), with the partly reconstructed
 П7 image. They do not measure physical hardware.
 
-FAST 0.3 with emulator revision `0d2cb79` gave these nominal
+The reference workloads give these nominal
 microseconds on the 4 KiB model. Each row uses the larger input where
 two sizes were tested.
 
@@ -423,15 +419,13 @@ two sizes were tested.
 | Sieve through 127 | 7397.5 | 11249.6 | 7474.7 | — |
 
 Across the original 16 inputs the geometric mean of O2 time divided by
-assembly time is 1.010. FAST 0.2 at `df45f62` measured 1.125 with the
-same emulator and inputs. Fibonacci, GCD, multiply, checksum and copy
+assembly time is 1.010. Fibonacci, GCD, multiply, checksum and copy
 match the handwritten controls. Sorting four bytes takes 303.9 µs
 against 304.9 µs for assembly. With eight bytes the extra address
 arithmetic outweighs the saved initial loop tests. The largest relative
 gap is the four microseconds spent copying the initial index for sum(5).
 
-The report compares each case with its 0.2 and 0.3 timings.
-`make fast-bench` fails if any original case slows down relative to 0.3
+`make fast-bench` fails if any original case slows down relative to the baseline
 at `2b02b96` or if the geometric mean exceeds 1.03. The separate `extended` results cover edge values,
 sorting distributions, spills, page changes, shifts and calls. These
 additional workloads have their own mean of 1.069 against a limit of 1.10.

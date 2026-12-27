@@ -8,7 +8,8 @@ import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from .fast.projects import build, check
-from .fast.ram_exec import monitor, PALETTE, cassette
+from .fast.monitor import monitor, PALETTE
+from .fast.cassette import cassette
 from .fast.mandelbrot import grid
 from .fast.runtime import execute
 
@@ -17,7 +18,7 @@ SRC = Path("examples/fast")
 
 
 def project(entry, files):
-    return build(dict(entry=entry, files=files, target="p7-adapter"))
+    return build(dict(entry=entry, files=files, target="unharvard"))
 
 
 def generate():
@@ -69,15 +70,8 @@ def generate():
         },
     )
     hexfile("patch", patch["debug"]["tape"])
-    commands = (0xF1, 0xF2, 0xAF, 0xB3, 0xC0, 0x8A, 0x92, 0xF3)
-    patcher = "".join(f"ADDI {n}\nBANK\nCALL13 $0700\n" for n in commands)
     modified = project(
-        "self.asm",
-        {
-            "self.asm": ".org $2000\n"
-            + patcher
-            + "JMP patched\n.org $203e\npatched: ADDI 1\ndone: JMP done\n"
-        },
+        "patch.asm", {"patch.asm": (SRC / "projects/patch.asm").read_text()}
     )
     hexfile("self", modified["debug"]["tape"])
     # Alternate channel B. Each address is executed as a RET on a private
