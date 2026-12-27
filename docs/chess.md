@@ -5,17 +5,28 @@ There are two new chess programs for the П7 interpreter.
 [A small version](../software/chess4.txt) fits the standard 4 KiB.
 We know of no earlier chess program for this machine.
 
-| Key | At the menu | In the game |
+At the menu, 1 plays White and 2 plays Black. The large program then asks for
+the quick or the strong level. After that:
+
+| Key | 64 KiB | 4 KiB |
 |---|---|---|
-| 1, 2 | Play White or Black, then quick or strong (64 KiB) | A digit of the move |
-| 3–8 | | A digit of the move |
-| 0 | | Take the last move back |
-| 9 | | Change sides. The machine moves for the side you leave |
-| ПУСК | | New game |
+| Arrow keys ← ↑ ↓ → | Move the `[ ]` cursor | |
+| ПУСК | Pick up the piece in the cursor, then put it down | New game |
+| Letters A–H, digits 1–8 | Type a move: `E2E4` or `5254` | Type a move: `5254` |
+| 0 | Cancel a move that you have begun, or take the last one back | Take the last move back |
+| 9 | Change sides. The machine moves for the side you leave | The same |
+| СБРОС | New game | |
 | ОСТАН | Leave the program | Leave the program |
 
-A move is four digits, the file and rank of each square. `5254` is e2–e4.
-Castle by moving the king two squares. Your side is always at the bottom,
+A piece that you have picked up blinks. Pick it again to put it back, or pick
+another of your pieces instead. The cursor waits on the square that the
+machine has just moved to, and `+` marks the square that it left. The letters
+need no shift: А, В, С, Е and Н look like A, B, C, E and H, while D, F and G
+share the keys of Д, Ф and Г.
+
+In digits, a move is the file and rank of each square, so `5254` is e2–e4.
+Castle by moving the king two squares. ПУСК also chooses the queen when a pawn
+reaches the last rank of the large program. Your side is always at the bottom,
 and `*` marks a black piece. The letters are П pawn, К knight, С bishop,
 Л rook, Ф queen and КР king.
 
@@ -127,6 +138,11 @@ can jump over one.
 
 ## Mistakes worth knowing
 
+- The keyboard drops a key pressed while the program draws. At four presses a
+  second the cursor lost a quarter of them. The program now asks for the next
+  key as soon as it has read one, and the keyboard holds it during the drawing.
+- The editor accepts П0, but СЧЕТ then stops with error 17. Routines are
+  numbered from 1.
 - `(А05-(А05/А03)INT*А03)` with four-byte numbers fails for 2859 and 22. The
   quotient 129.95 is kept to four digits as 130. The opening book then waited
   for line 0 and never moved. The count is now kept below 97.
@@ -142,7 +158,8 @@ can jump over one.
 `make chess-test` plays complete games with
 [python-chess](https://python-chess.readthedocs.io/) as the referee. It
 presses the keys and reads the screen, so it checks the whole board after
-every move, each move of the machine and the result announced. A list of
+every move, each move of the machine and the result announced. It enters moves
+with digits, letters and the cursor in turn. A list of
 special positions covers castling, en passant, promotion, pins, mate and
 stalemate, each with moves that must be refused. Other games stay in the
 opening book for as long as it has a reply, and compare each one.
