@@ -1,0 +1,19 @@
+limit = 16
+count = 0
+while limit >= 2
+    divisor = limit - 1
+    while divisor > 1
+        remain = limit
+        while remain >= divisor
+            remain -= divisor
+        end
+        if remain == 0
+            divisor = 0
+        else
+            divisor -= 1
+        end
+    end
+    count += divisor
+    limit -= 1
+end
+print count

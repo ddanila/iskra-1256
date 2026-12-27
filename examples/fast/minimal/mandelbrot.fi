@@ -1,0 +1,30 @@
+imag = 61696
+for row = 0 to 15
+    real = 57536
+    for column = 0 to 31
+        x = 0
+        y = 0
+        steps = 0
+        repeat
+            product = x qmul y
+            x = x qmul x - y qmul y + real
+            y = product + product + imag
+            steps += 1
+            escaped = x norm y
+        until escaped or steps == 32
+        if escaped == 0
+            steps = 0
+        end
+        if row < 8
+            top[pixel] = steps
+        else
+            bottom[pixel] = steps
+        end
+        pixel = (pixel + 1) and 255
+        put 32 + (steps == 0) * 10
+        real += 384
+    end
+    put 13
+    put 10
+    imag += 512
+end

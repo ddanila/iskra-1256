@@ -4,8 +4,8 @@ import re
 from collections import Counter
 from statistics import mean
 
+from ...fast.minimal import DIALECTS, LEX
 from ..session import keys
-from .language import DIALECTS, LEX
 from .machine import contacts
 
 # Hypothetical replacement legends on available 007-30 contacts. A brace

@@ -1,21 +1,21 @@
 # A readable language for FAST Interactive
 
-**I recommend Minimal**, with optional type declarations from Systems.
+**Minimal** is the common syntax for interactive and native FAST.
 The strongest reason is that you can enter meaningful names on the simulated
 007-30 keyboard and still run the existing bytecode. The main cost is
 editing. For the counted sum, cold entry and execution grow from 87.04 to
-138.26 ms. A second RUN takes 30.21 ms in either editor. These are nominal
+107.15 ms. A second RUN takes 30.21 ms in either editor. These are nominal
 CPU times with no human typing delay.
 
-The three prototypes live in the [syntax lab](../tools/interactive/syntax).
-They leave the [regular editor](interactive.md), native compiler and DAC
-unchanged. All results use the simulated original CPU, 4 KiB RAM and a
+The [syntax lab](../tools/interactive/syntax) compares the resident editor
+with BASIC and Systems. DAC and the native compiler share the
+[Minimal parser](../tools/fast/minimal.py). All results use the simulated original CPU, 4 KiB RAM and a
 replacement 16 KiB ROM.
 
 ## Try it
 
 Follow the [checkout instructions](../README.md#reproduce). Run
-`make interactive-syntax-report` to build the experimental ROM, run the
+`make interactive-syntax-report` to build the resident ROM, run the
 comparisons and generate `build/interactive/syntax/report.md`. The same
 directory contains the three sets of source files, `metrics.csv`, detailed
 `results.json` and the assembly, ROM and validity mask.
@@ -113,7 +113,7 @@ python3 -m tools.interactive.syntax export minimal < "$dir/minimal/gcd.txt" > "$
 python3 -m tools.fast run "$dir/gcd.fast.json"
 ```
 
-## Proposed common rules
+## Common rules
 
 * Use case-insensitive names, one statement per line, optional indentation
   and `//` comments. Assignment uses `=`. Test equality with `==` and
@@ -135,9 +135,9 @@ python3 -m tools.fast run "$dir/gcd.fast.json"
   statement. These extensions have separate measurements and carry no
   promise of free calls.
 
-The direct-entry prototype implements the shared examples with up to eight
-Latin letters per name. It accepts `+=` and `-=` with a literal, name or
-simple indexed read. Use the host for declarations beyond `byte`, named
+The resident editor implements the shared examples with up to eight
+Latin letters per name. It accepts `+=`, `-=`, `*=` and `/=` with a literal, name or
+simple indexed read. Use the host for declarations beyond scalar `byte` and `word`, named
 constants, general compound expressions, local scope and procedure arguments.
 The ROM retains the original parameterless `PROC` and `CALL` forms.
 LIST shows the expanded form, including the original single equality sign.
@@ -163,27 +163,31 @@ including display and RAM. It does not cover every program.
 
 The benchmark separates keyboard processing from RUN to dispatch, which
 includes program initialization. The name lookup column is the time in
-the dictionary routines during entry. On the sum, only 5.60 ms of the
-54.71 ms entry time goes there. Automatic numbering currently searches back
-from line 199 for each append. Caching the last line is worth testing
-before making name lookup more complicated.
+the dictionary routines during entry. On the sum, lookup takes 7.23 ms of the
+27.49 ms entry time. The editor caches the highest line number in page 15.
+The fixed-slot prototype at b4b2659 scanned back from 199 for each append
+and took 54.71 ms for entry.
 
-The experimental image populates 10,851 ROM bytes against 9,516 originally.
-Page 13 holds 26 eight-byte slots. Four slots serve array and decimal names
-and 22 serve ordinary names, including procedure names. Replacing or deleting
-a line triggers a scan of stored references to release unused slots. Names
-used only at the prompt can be reclaimed then. The scan buffer reuses the
-64 bytes reserved for block translation before compilation begins. Source
-records now have 765 usable bytes. Code and array storage each retain 1 KiB.
+The resident image populates 11,053 ROM bytes against 9,516 in the numbered
+control. Source records grow up through pages 10–13. Names grow down in
+page 13. Cell 127 holds the first record offset. The header stores the slot
+in five high bits and the length minus one in three low bits. The remaining
+bytes are letter contacts. The four array and decimal slots and 22 ordinary
+slots keep their original bytecode operands. Deleting or replacing a line
+reclaims unused records without renumbering surviving slots. A failed
+allocation rolls back the dictionary pointer. Bytecode and arrays each
+retain 1 KiB.
 
-For the counted sum, records use 28 bytes. Adding the whole dictionary
-page costs 284 bytes in total. Storing a length and spelling at each
-reference would take an estimated 58 bytes in total. Explicit letter
-aliases with a slot and length per spelling would take 42. Inline names
-need resolution again on translation. Aliases require users to maintain
-a second notation. Both alternatives are storage and lookup models.
-Only the fixed dictionary has measured ROM timings. A packed dictionary
-sharing free source space would be a useful follow-up.
+For the counted sum, line records take 28 bytes. The two names take 12,
+leaving 980 bytes free. The earlier prototype reserved a whole page.
+The report also models inline spellings and explicit aliases. Neither
+alternative has measured ROM timings.
+
+The native compiler checks word indices before converting them to byte
+offsets. In the checksum example the common native path takes 340,015
+ticks against 237,551 for the single-letter exporter with unchecked
+narrowing. The counted sum takes 24,254 native ticks with either path.
+The VM executes the same bytecode after name allocation.
 
 ## How to interpret the ranking
 
@@ -204,18 +208,10 @@ close to native FAST. Systems gets 8, 7 and 9 for explicit types, additional
 syntax and direct type mapping. The report doubles each weight separately.
 This sensitivity test holds the judgments fixed. There was no user survey.
 
-## Migration proposal
+## Editing and debugging
 
-Keep the numbered format as the machine interchange and debugger address
-space during development. Start with names, optional numbering, `to` and
-scalar updates. Preserve the editable text and map diagnostics back to
-the original statement. Do not silently replace a named draft with LIST.
-
-In DAC, keep original text, slot names and line mappings together. Show
-the compact machine listing separately and use the same mapping for
-breakpoints, variable inspection and native export. Share the tested
-grammar with the browser before enabling the mode. Keep named constants
-and richer literals in the host until resident support is measured.
-Evaluate static arguments and locals separately against the existing
-procedure ABI. Defer recursion, new numeric representations and larger
-arrays until there is a measured memory and execution budget.
+DAC preserves draft text, comments and physical source lines. The RAM
+listing shows the statements typed into the machine. Long names and
+static locals get short keyboard aliases. One statement can expand to
+several numbered lines. Edit those statements in the source pane.
+Use the [keyboard guide](interactive.md) to try a session.

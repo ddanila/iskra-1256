@@ -4,16 +4,16 @@ import argparse
 import hashlib
 import json
 import subprocess
-from pathlib import Path
-from .controls import measure
+
+from ..console import display
+from ..fast.mandelbrot import grid
 from ..fast.projects import build as link
 from ..fast.runtime import execute
-from ..fast.mandelbrot import grid
-from ..console import display
-from .console_rom import build, RAM
+from .console_rom import RAM, TOKENS, build
+from .controls import measure
 from .examples import EXAMPLES, program
-from .session import keys, session, native, environment
-from .profile import run, OUT
+from .profile import OUT, run
+from .session import keys, native, session
 
 EDIT = program(EXAMPLES["sum"][1]) + "<LIST><RUN>4 FOR I=1 UNTIL 30\n<RUN>"
 CONTROL = {
@@ -105,27 +105,28 @@ def benchmark(text):
 
 
 def export():
-    src, image = build()
+    from .syntax.machine import image as firmware
+    from .syntax.samples import source
+
+    src, image = firmware()
     OUT.mkdir(exist_ok=True, parents=True)
     (OUT / "interactive.asm").write_text(src)
     (OUT / "interactive.rom").write_bytes(image[0])
     (OUT / "interactive.valid").write_bytes(image[1])
     catalog = dict(
-        **environment(),
+        keys=TOKENS,
+        cells=RAM,
         rom=image[0].hex(),
         mask=image[1].hex(),
         symbols=image[2],
         sha256=hashlib.sha256(image[0] + image[1]).hexdigest(),
         programs={
-            name: dict(title=title, source=program(body), input=inp)
+            name: dict(title=title, source=source(name, "minimal"), input=inp)
             for name, (title, body, inp, _) in EXAMPLES.items()
         },
     )
     (OUT / "interactive.json").write_text(
         json.dumps(catalog, ensure_ascii=False) + "\n"
-    )
-    (OUT / "translate.mjs").write_bytes(
-        Path(__file__).with_name("translate.mjs").read_bytes()
     )
 
 

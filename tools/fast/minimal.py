@@ -1,12 +1,11 @@
-"""Experimental, line-oriented FAST front ends. The IR retains source lines
+"""Common Minimal grammar and research dialects. The IR retains source lines
 and opaque identifiers until slot allocation. No host expression evaluation.
 """
 
 import re
 from dataclasses import dataclass
 
-from ..console_rom import LETTERS
-from ..session import keys
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 DIALECTS = ("basic", "minimal", "systems")
 LEX = re.compile(
@@ -94,13 +93,20 @@ class Program:
         for stmt in self.statements:
             body = " ".join(self.slots.get(t, t) for t in stmt.tokens)
             row = f"{stmt.number} {body}"
-            require(len(list(keys(row))) <= 63, f"line {stmt.line} exceeds 63 contacts")
+            require(
+                len(str(stmt.number))
+                + sum(len(t) if t.isdigit() else 1 for t in stmt.tokens)
+                <= 63,
+                f"line {stmt.line} exceeds 63 contacts",
+            )
             rows.append(row + "\n")
         return "".join(rows)
 
 
 class Parser:
-    def __init__(self, dialect):
+    def __init__(self, dialect="minimal", strict=False, resident=True):
+        self.strict = strict
+        self.resident = resident
         require(dialect in DIALECTS, "dialect")
         self.dialect = dialect
         self.blocks = []
@@ -108,20 +114,24 @@ class Parser:
         self.slots = {}
         self.declared = set()
         self.procs = {}
+        self.kinds = {}
         self.scope = {}
         self.statements = []
         self.label = 0
         self.folding = False
 
-    def bind(self, s, special=False):
+    def bind(self, s, special=False, kind=None):
         require(s not in self.constants, "constant used as variable")
         var = self.scope.get(name(s), s)
+        kind = kind or ("array" if special else "scalar")
+        require(self.kinds.setdefault(var, kind) == kind, f"conflicting uses of {s}")
         if var not in self.slots:
             pool = LETTERS[:4] if special else LETTERS[4:]
             slot = next((v for v in pool if v not in self.slots.values()), None)
+            if not self.resident and slot is None:
+                slot = ("a" if special else "v") + str(len(self.slots))
             require(slot, "slot capacity exceeded")
             self.slots[var] = slot
-        require((self.slots[var] in LETTERS[:4]) == special, f"conflicting uses of {s}")
         return var
 
     def take(self, expect=None):
@@ -174,7 +184,7 @@ class Parser:
         require(s not in self.constants, "assignment to constant")
         indexed = self.peek() == "["
         v = self.bind(s, indexed)
-        if self.dialect == "systems":
+        if self.dialect == "systems" or self.strict:
             require(v in self.declared, "undeclared " + s)
         if not indexed:
             return [v]
@@ -186,7 +196,9 @@ class Parser:
     def emit(self, *tokens):
         n = self.label or (self.statements[-1].number + 2 if self.statements else 2)
         require(
-            0 < n < 200 and (not self.statements or n > self.statements[-1].number),
+            0 < n
+            and (not self.resident or n < 200)
+            and (not self.statements or n > self.statements[-1].number),
             "line order or capacity",
         )
         self.statements.append(Statement(self.line, n, list(tokens)))
@@ -209,10 +221,15 @@ class Parser:
         self.take(")")
         return args
 
+    def input_name(self):
+        v = self.bind(self.take())
+        require(not self.strict or v in self.declared, "undeclared " + v)
+        return v
+
     def statement(self):
         sys = self.dialect == "systems"
         s = self.take()
-        if self.dialect == "basic" and s.isdigit():
+        if self.dialect != "systems" and s.isdigit():
             self.label = int(s)
             require(self.label, "zero line")
             s = self.take()
@@ -272,7 +289,7 @@ class Parser:
                     self.scope = {}
                 self.emit("END")
         elif s == "proc":
-            proc = self.bind(self.take())
+            proc = self.bind(self.take(), kind="procedure")
             require(
                 not self.blocks and proc not in self.procs,
                 "nested or duplicate procedure",
@@ -294,13 +311,14 @@ class Parser:
                 "unknown or recursive procedure",
             )
             args = self.args(False)
+            require(len(args) == len(self.procs[proc]), "wrong argument count")
             for dst, arg in zip(self.procs[proc], args, strict=True):
                 self.emit(dst, "=", *arg)
             self.emit("CALL", proc)
         elif s in ("bcdadd", "bcdsub", "dprint", "dec"):
             if sys and s != "dec":
                 self.take("(")
-            v = self.bind(self.take(), True)
+            v = self.bind(self.take(), True, "decimal")
             if s == "dec":
                 self.take("=")
                 n = number(self.take())
@@ -310,9 +328,11 @@ class Parser:
                 self.emit("DPRINT", v)
             else:
                 self.take(",")
-                x = self.bind(self.take(), True)
+                x = self.bind(self.take(), True, "decimal")
                 self.take(",")
-                self.emit(s.upper(), v, ",", x, ",", self.bind(self.take(), True))
+                self.emit(
+                    s.upper(), v, ",", x, ",", self.bind(self.take(), True, "decimal")
+                )
             if sys and s != "dec":
                 self.take(")")
         elif s in IO:
@@ -320,10 +340,10 @@ class Parser:
                 self.take("(")
             if s in ("input", "key"):
                 require(not sys, "use input() as an assignment")
-                self.emit(s.upper(), self.bind(self.take()))
+                self.emit(s.upper(), self.input_name())
                 while self.peek() == "," and self.dialect == "basic":
                     self.take()
-                    self.emit(s.upper(), self.bind(self.take()))
+                    self.emit(s.upper(), self.input_name())
             else:
                 self.emit(s.upper(), *self.expr()[0])
             if sys:

@@ -516,7 +516,7 @@ def session(contacts):
 
 def contacts(text):
     """Minimal text to trainer contacts. The host never substitutes name slots."""
-    from .language import LEX, number
+    from ...fast.minimal import LEX, number
 
     aliases = {"to": "UNTIL", "!=": "#", "==": "=", "true": "1", "false": "0"}
     for line in text.splitlines():

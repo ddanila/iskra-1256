@@ -6,20 +6,21 @@ from dataclasses import replace
 from statistics import mean
 
 from ...console import display
+from ...fast.common import interactive
 from ...fast.mandelbrot import grid
+from ...fast.minimal import DIALECTS, Parser, require
 from ...fast.projects import build as link
 from ...fast.runtime import execute
 from .. import corpus
-from ..console_rom import RAM, build
+from ..console_rom import RAM, TOKENS, build
 from ..controls import images
 from ..examples import EXAMPLES, program
 from ..profile import OUT, run
 from ..release import replay
 from ..session import keys, native
 from ..workloads import kernels
-from .language import DIALECTS, Parser, require
-from .machine import contacts, image, session
-from .metrics import metrics, ratings, shifts, overlay
+from .machine import contacts, dictionary, image, session
+from .metrics import metrics, overlay, ratings, shifts
 from .samples import EXTRA, SAMPLES, source
 
 ROOT = OUT / "syntax"
@@ -73,7 +74,7 @@ def translated(rom, stream):
     )
 
 
-def example(rom, stream, listing, k):
+def example(rom, stream, listing, k, common=None):
     inp = bytes(keys(EXAMPLES[k][2])) if k in EXAMPLES else b""
     expected = EXAMPLES[k][3] if k in EXAMPLES else {"locals": "14", "nested": "30"}[k]
     _, _, names = rom
@@ -94,7 +95,11 @@ def example(rom, stream, listing, k):
         require(mem[1536:2048] == grid(), k)
     else:
         require(display(crt).strip().replace("\r", "") == expected, (k, display(crt)))
-    project = link(native(listing))
+    project = link(
+        dict(entry="main.fast", files={"main.fast": common}, args=[])
+        if common
+        else native(listing)
+    )
     fast, _, text = execute(
         project["bytes"],
         project["kind"],
@@ -224,10 +229,34 @@ def study():
                     ks[k], p, ram, namedvm if direct else vm, baseline
                 )
             else:
-                measured = example(rom, stream, listing, k)
+                measured = example(
+                    rom, stream, listing, k, text if d == "minimal" else None
+                )
+                if d == "minimal":
+                    data = interactive(text, TOKENS)
+                    assisted = bytes(data["contacts"])
+                    actual, cost = translated(guest, assisted)
+                    # Static parameters may appear after locals in the lowered body.
+                    slots = {
+                        data["names"][alias]: slot
+                        for slot, alias in dictionary(actual).items()
+                    }
+                    reference, _ = translated(
+                        base, bytes(keys(replace(p, slots=slots).compact()))
+                    )
+                    require(
+                        actual[512:1536] == reference[512:1536],
+                        k + " assisted bytecode",
+                    )
+                    stats.update(
+                        assistedEntryTicks=cost["entryTicks"],
+                        assistedContacts=len(assisted),
+                    )
                 if control:
                     for metric, v in measured.items():
-                        if metric == "sessionTicks":
+                        if metric == "sessionTicks" or (
+                            d == "minimal" and metric.startswith("native")
+                        ):
                             continue
                         require(
                             group["control"][metric] == v,
@@ -303,7 +332,7 @@ def report(data):
         "",
         f"All three variants match the controls on {cases} kernel inputs and {len(EXAMPLES)} applications. Times use nominal 100 ns CPU ticks.",
         "",
-        "Only Minimal was entered by name on the experimental ROM. BASIC and Systems use host translation. Their keyboard counts model custom key legends.",
+        "Only Minimal was entered by name on the resident ROM. BASIC and Systems use host translation. Their keyboard counts model custom key legends.",
         "",
         "## Source and keyboard averages",
         "",
@@ -359,6 +388,21 @@ def report(data):
         lines.append(
             f"| {k} | {size} | {r['dictionaryBytes']} | {size + r['inlineExtra']} | {size + r['aliasBytes']} | {r['codeBytes']} | {times} |"
         )
+    lines += [
+        "",
+        "## Common source and native execution",
+        "",
+        "Native times include I/O. The reference uses the numbered exporter. The common compiler checks array bounds.",
+        "",
+        "| Program | Assisted contacts | Assisted entry ms | VM ticks | Native ticks | Reference native ticks |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for k, group in rows.items():
+        m = group["minimal"]
+        if "assistedContacts" in m:
+            lines.append(
+                f"| {k} | {m['assistedContacts']} | {m['assistedEntryTicks'] / 10000:.3f} | {m['execution']} | {m['native']} | {group.get('control', {}).get('native', '—')} |"
+            )
     lines += [
         "",
         "## Source comparison",

@@ -1,11 +1,12 @@
 """Package the portable compiler for DAC without bundling the CLI adapters."""
 
-from dataclasses import asdict
 import hashlib
 import json
-from pathlib import Path
 import subprocess
-from .projects import read_files, build
+from dataclasses import asdict
+from pathlib import Path
+
+from .projects import build, libraries, read_files
 from .targets import TARGETS
 
 
@@ -48,6 +49,8 @@ def main():
         k: (Path("tools/fast") / (k + ".py")).read_text()
         for k in (
             "__init__",
+            "common",
+            "minimal",
             "backend",
             "arithmetic",
             "numeric",
@@ -102,6 +105,7 @@ def main():
                 core=pin,
                 pyodide="0.27.7",
                 files=package,
+                libraries=libraries(),
                 ticks=clock,
             ),
         ),

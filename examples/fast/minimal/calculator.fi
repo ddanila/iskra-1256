@@ -1,0 +1,15 @@
+input left
+key op
+input right
+if op == 12
+    print left + right
+end
+if op == 11
+    print left - right
+end
+if op == 14
+    print left * right
+end
+if op == 13
+    print left / right
+end

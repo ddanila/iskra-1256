@@ -1,0 +1,5 @@
+total = 0
+for index = 1 to 20
+    total += index
+end
+print total

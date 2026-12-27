@@ -1,0 +1,6 @@
+dec large = 9_007_199_254_740_993
+dec small = 7
+bcdadd total, large, small
+dprint total
+bcdsub total, total, small
+dprint total

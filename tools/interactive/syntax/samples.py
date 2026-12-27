@@ -1,56 +1,37 @@
 """Readable source fixtures. The spelling tables are independent of the controls."""
 
 import re
+from pathlib import Path
 
-from .language import Parser
+from ...fast.minimal import Parser
 
 # The first field maps the benchmark ABI (fixture cells) to names in source.
+EXAMPLE_ROOT = Path(__file__).resolve().parents[3] / "examples/fast/minimal"
+APPLICATIONS = {
+    "sum": "X:total I:index",
+    "multiply": "A:left B:right",
+    "fibonacci": "A:prev B:next T:temp I:stepper",
+    "gcd": "A:left B:right",
+    "primes": "N:limit C:count D:divisor R:remain",
+    "sieve": "C:count I:prime J:multiple A:marked",
+    "sort": "A:values N:size I:index J:prior T:temp",
+    "checksum": "S:sum I:index A:buffer",
+    "calculator": "X:left Y:right K:op",
+    "game": "S:secret X:guess",
+    "decimal": "A:large B:small C:total",
+    "mandelbrot": "V:imag R:row U:real C:column X:x Y:y N:steps T:product F:escaped A:top B:bottom K:pixel",
+}
 SAMPLES = {
-    "sum": (
-        "X:total I:index",
-        "total = 0;for index = 1 to 20;total += index;end;print total",
-    ),
-    "multiply": ("A:left B:right", "left = 15;right = 16;print left * right"),
-    "fibonacci": (
-        "A:prev B:next T:temp I:stepper",
-        "prev = 0;next = 1;for stepper = 1 to 12;temp = prev + next;prev = next;next = temp;end;print prev",
-    ),
-    "gcd": (
-        "A:left B:right",
-        "left = 119;right = 34;while left != right;if left > right;left -= right;else;right -= left;end;end;print left",
-    ),
-    "primes": (
-        "N:limit C:count D:divisor R:remain",
-        "limit = 16;count = 0;while limit >= 2;divisor = limit - 1;while divisor > 1;remain = limit;while remain >= divisor;remain -= divisor;end;if remain == 0;divisor = 0;else;divisor -= 1;end;end;count += divisor;limit -= 1;end;print count",
-    ),
-    "sieve": (
-        "C:count I:prime J:multiple A:marked",
-        "count = 0;for prime = 2 to 50;if marked[prime] == 0;count += 1;multiple = prime + prime;while multiple <= 50;marked[multiple] = 1;multiple += prime;end;end;end;print count",
-    ),
-    "sort": (
-        "A:values N:size I:index J:prior T:temp",
-        "values[0] = 4;values[1] = 7;values[2] = 1;values[3] = 3;size = 4;while size > 1;index = 1;while index < size;prior = index - 1;if values[prior] > values[index];temp = values[prior];values[prior] = values[index];values[index] = temp;end;index += 1;end;size -= 1;end;for index = 0 to 3;print values[index];end",
-    ),
-    "checksum": (
-        "S:sum I:index A:buffer",
-        "byte sum;sum = 0;for index = 0 to 255;buffer[index] = index;sum += buffer[index];end;print sum",
-    ),
-    "calculator": (
-        "X:left Y:right K:op",
-        "input left;key op;input right;if op == 12;print left + right;end;if op == 11;print left - right;end;if op == 14;print left * right;end;if op == 13;print left / right;end",
-    ),
-    "game": (
-        "S:secret X:guess",
-        "secret = 37;repeat;input guess;if guess < secret;put 43;end;if guess > secret;put 45;end;until guess == secret;print secret",
-    ),
-    "decimal": (
-        "A:large B:small C:total",
-        "dec large = 9_007_199_254_740_993;dec small = 7;bcdadd total, large, small;dprint total;bcdsub total, total, small;dprint total",
-    ),
-    "mandelbrot": (
-        "V:imag R:row U:real C:column X:x Y:y N:steps T:product F:escaped A:top B:bottom K:pixel",
-        "imag = 61696;for row = 0 to 15;real = 57536;for column = 0 to 31;x = 0;y = 0;steps = 0;repeat;product = x qmul y;x = x qmul x - y qmul y + real;y = product + product + imag;steps += 1;escaped = x norm y;until escaped or steps == 32;if escaped == 0;steps = 0;end;if row < 8;top[pixel] = steps;else;bottom[pixel] = steps;end;pixel = (pixel + 1) and 255;put 32 + (steps == 0) * 10;real += 384;end;put 13;put 10;imag += 512;end",
-    ),
+    **{
+        k: (
+            abi,
+            ";".join(
+                row.strip()
+                for row in (EXAMPLE_ROOT / (k + ".fi")).read_text().splitlines()
+            ),
+        )
+        for k, abi in APPLICATIONS.items()
+    },
     "divisor": (
         "N:number D:factor Q:quot",
         "factor = 1;repeat;factor += 1;quot = number / factor;until quot * factor == number",
@@ -103,6 +84,8 @@ EXTRA = {
 
 
 def source(key, dialect):
+    if key in APPLICATIONS and dialect == "minimal":
+        return (EXAMPLE_ROOT / (key + ".fi")).read_text()
     text = EXTRA[key] if key in EXTRA else SAMPLES[key][1]
     rows = text.split(";")
     stack = []

@@ -1,0 +1,10 @@
+left = 119
+right = 34
+while left != right
+    if left > right
+        left -= right
+    else
+        right -= left
+    end
+end
+print left

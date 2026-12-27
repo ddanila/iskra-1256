@@ -1,0 +1,11 @@
+secret = 37
+repeat
+    input guess
+    if guess < secret
+        put 43
+    end
+    if guess > secret
+        put 45
+    end
+until guess == secret
+print secret

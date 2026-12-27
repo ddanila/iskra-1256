@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+
 from .. import assembler
 from .linker import project
 
@@ -24,7 +25,15 @@ def check(source):
     )
 
 
+def libraries():
+    root = Path(__file__).resolve().parents[2] / "examples/fast/lib"
+    return {k: (root / (k + ".asm")).read_text() for k in ("display", "keyboard")}
+
+
 def build(spec):
+    from .common import prepare
+
+    spec = prepare({k: v for k, v in spec.items() if k != "_minimal"}, libraries())
     roots = [n for n in spec["files"] if n.endswith(".asm")]
     if spec["entry"].endswith(".asm"):
         roots.remove(spec["entry"])

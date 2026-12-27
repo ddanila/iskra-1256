@@ -1,0 +1,21 @@
+values[0] = 4
+values[1] = 7
+values[2] = 1
+values[3] = 3
+size = 4
+while size > 1
+    index = 1
+    while index < size
+        prior = index - 1
+        if values[prior] > values[index]
+            temp = values[prior]
+            values[prior] = values[index]
+            values[index] = temp
+        end
+        index += 1
+    end
+    size -= 1
+end
+for index = 0 to 3
+    print values[index]
+end

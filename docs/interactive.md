@@ -11,49 +11,52 @@ in the replacement ROM. Try the [counted sum in DAC](https://ddanila.github.io/d
 or use the transcript below. Use [native FAST](fast.md) when you want to
 turn a finished program into its own ROM.
 
-The [syntax investigation](interactive-syntax.md) compares three ways to write
-the same programs and includes a separate ROM for entering names directly.
+**Minimal** is the common FAST language. The [syntax study](interactive-syntax.md)
+explains the choice and compares the same programs across three grammars.
 
 ## Count to 20, then change the limit
 
-Follow the [checkout instructions](../README.md#reproduce). The host maps
-keywords to individual trainer keyboard contacts. Spaces are optional.
+Follow the [checkout instructions](../README.md#reproduce). Try this transcript
+on the simulated keyboard. Separate a keyword from a name with a space.
 
 ```sh
 make interpreter-tools
 python3 -m tools.interactive keys <<'KEYS'
-2 X=0
-4 FOR I=1 UNTIL 20
-6 X=X+I
-8 END
-10 PRINT X
-<LIST><RUN>4 FOR I=1 UNTIL 30
+total = 0
+for index = 1 to 20
+    total += index
+end
+print total
+<LIST><RUN>
+4 for index = 1 to 30
 <RUN>
 KEYS
 ```
 
-The ROM lists the program and prints 210. Replacing line 4 changes the
-answer to 465. Both runs share one machine session. RUN resets program
-data and reuses translated code if the source has stayed the same.
+The ROM prints the listing and 210. Replacing line 4 changes the answer
+to 465. RUN resets data and reuses translated code until the next edit.
 
 In DAC, Run and Step type changed drafts into the simulated machine.
-Save source downloads a local `.fi` text file. To compile the same numbered
-source on a host with Node.js, use **Open in native FAST** in DAC or run
+Save source downloads a local `.fi` file. **Open in native FAST** sends the
+original text to the machine code lab. The two machines keep independent
+breakpoints and live variables. Try both targets from the same file with
 
 ```sh
-python3 -m tools.interactive export sum.fi >build/interactive/sum.fast.json
-python3 -m tools.fast run build/interactive/sum.fast.json
+python3 -m tools.interactive load examples/fast/minimal/sum.fi
+python3 -m tools.fast run examples/fast/minimal/sum.fi
 ```
 
-Export converts the program one way. The native project has its own source,
-libraries and build. Breakpoints and live variables stay on the original machine.
+Native output appears as `displayHex`. To convert an earlier single-letter
+listing, use **Convert numbered source** in DAC or run
+`python3 -m tools.interactive import old.fi > converted.fi`.
 
 ## Keyboard reference
 
-Enter one statement per line. Line numbers run from 1 to 199. Repeat a
-number to replace a line or type just the number to delete it. At the prompt,
-type `X=7` to assign a value or `=X+1` to print 8. In a transcript a newline
-presses Enter. Commands such as `<RUN>` take effect immediately.
+Enter one statement per line. The ROM numbers new lines 2, 4, 6 and so on.
+Use a number from 1 to 199 to insert or replace a line, or enter the number
+alone to delete it. Type `?total=7` to change a value immediately and
+`=total+1` to print 8. In a transcript a newline presses Enter.
+Commands such as `<RUN>` take effect immediately.
 
 | Keys | Action |
 |---|---|
@@ -69,22 +72,29 @@ Codes 1–4 mean syntax, line length, number range and source space.
 Codes 5–8 mean block structure, code space, array access and expression depth.
 Codes 9–11 mean no paused run, procedure or call depth error and division by zero.
 
-* A through Z are global unsigned words. Arithmetic wraps modulo 65536.
-  `BYTE X` narrows assignments to X. Four separate byte arrays
-  `A[0]` through `D[255]` have checked indices.
-* Use parentheses, `+ - * / MOD`, `SHL SHR`, comparisons `= # < > <= >=`
-  and `AND OR XOR NOT`. Signed operations include `X SLT Y`, Q4.12 multiply
-  `X QMUL Y` and `X NORM Y` to check whether the squared radius exceeds four.
-* Close `IF` (optional `ELSE`), `WHILE`, inclusive `FOR I=1 UNTIL 20` and
-  `PROC Z` with `END`. Close `REPEAT` with `UNTIL condition`.
-  `CALL Z` shares globals. Recursion is rejected.
-* `PRINT X` writes a number, `PUT 43` writes a plus sign, `INPUT X` waits
-  for a number and Enter, and `KEY K` reads one raw contact.
-* Packed decimal registers A through D hold 16 digits. Try `DEC A=99`,
-  `DEC B=1`, `BCDADD C,A,B`, `BCDSUB C,C,B` and `DPRINT C` on separate lines.
+Codes 12 and 13 report an invalid name or exhausted name slots.
 
-See the [twelve example programs](../tools/interactive/examples.py) for
-complete listings and keyboard input.
+* A keyboard name has one to eight Latin letters. Case is ignored. Words
+  wrap at 65536. Use `byte count` to narrow stores and `word total` for
+  an explicit word. Four slots serve byte arrays or decimal values.
+  Array indices must be between 0 and 255.
+* Use parentheses, `+ - * / mod`, `shl shr`, comparisons `== != < > <= >=`
+  and `and or xor not`. Signed operations include `x slt y`, Q4.12 multiply
+  `x qmul y` and `x norm y` to check whether the squared radius exceeds four.
+* Close `if` (optional `else`), `while`, inclusive `for i = 1 to 20` and
+  `proc show` with `end`. Close `repeat` with `until condition`.
+  The keyboard accepts `call show`. In a file use `proc show()` and `call show()`.
+* `print total` writes a number, `put 43` writes a plus sign, `input age`
+  waits for a number and Enter, and `key op` reads one raw contact.
+* Packed decimals hold 16 digits. Try `dec large = 99`, `dec small = 1`,
+  `bcdadd total, large, small` and `dprint total` on separate lines.
+
+The [example files](../examples/fast/minimal) work with both targets.
+The [common rules](interactive-syntax.md#common-rules) explain which features
+need host processing. DAC and `tools.interactive load` perform this processing
+before sending key contacts. Strict declarations are optional in DAC and
+with `--strict` on either command line. Declare scalar and array storage
+before use. Loop counters and formal parameters introduce their own names.
 
 ## Resident memory and measurements
 
@@ -98,13 +108,14 @@ individual RAM pages, so the last few bytes may be unusable.
 | 0–1 | Editor, translator, scratch, variables, literals and immediate code |
 | 2–5 | 1 KiB of generated bytecode |
 | 6–9 | 1 KiB of byte arrays |
-| 10–13 | 1,020 bytes of line records including numbers and terminators |
+| 10–13 | 1,020 bytes shared by line records and packed names |
 | 14–15 | Line directory, breakpoint flags, calls, procedures and decimal data |
 
-Run `make interactive-test` for focused checks, `make interactive-export`
-for the ROM and browser assets, or `make interactive-release` for the
-full comparison including historical firmware. Read
-`build/interactive/resident.md` and `resident.json` for the results.
+Run `make fast-language-release` to verify both compilers, replay the
+keyboard session, check П7 controls and generate the browser assets.
+Read `build/interactive/syntax/report.md` for memory costs and timings.
+The following measurements use the numbered control editor from
+`make interactive-release` to isolate the cost of the interpreter.
 
 On the balanced integer selection the resident VM took **28.21 times
 assembly time** and ran **7.95 times faster than П7** on matched inputs.

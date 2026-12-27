@@ -680,3 +680,11 @@ interactive-syntax-bench: interactive-syntax-test functional
 	$(PYTHON) -m tools.interactive.syntax bench
 interactive-syntax-report: interactive-syntax-bench
 	$(PYTHON) -m tools.interactive.syntax report
+
+.PHONY: fast-language-test interactive-dictionary-test fast-language-bench fast-language-report fast-language-release
+interactive-dictionary-test: interactive-syntax-test
+fast-language-test: interactive-dictionary-test
+	$(PYTHON) -m unittest discover -s tests -p test_fast_language.py
+fast-language-bench: fast-language-test interactive-syntax-bench
+fast-language-report: fast-language-bench interactive-syntax-report
+fast-language-release: fast-language-report interactive-export fast-export interactive-p7-check

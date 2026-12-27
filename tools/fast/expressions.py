@@ -34,7 +34,22 @@ class Expressions:
                 return self.string_address(e)
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
-            _, idx = self.value(e[2])
+            index = e[2]
+            if (
+                self.minimal
+                and isinstance(index, tuple)
+                and index[:2] == ("call", "checked_index")
+                and len(index) == 3
+                and t == "array"
+                and v[1] == 256
+            ):
+                _, idx = self.value(index[2])
+                if len(idx) > 1:
+                    self.range_trap = True
+                    self.compare(">=", idx, (0, 1), "range_trap")
+                    idx = idx[:1]
+            else:
+                _, idx = self.value(index)
             if (
                 len(idx) > 1
                 or isinstance(idx[0], int)

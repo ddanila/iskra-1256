@@ -4,8 +4,8 @@ import argparse
 import json
 import sys
 
+from ...fast.minimal import DIALECTS, Parser
 from ..session import keys, native
-from .language import DIALECTS, Parser
 from .machine import contacts, session
 from .metrics import overlay
 from .study import ROOT, collect, report, save

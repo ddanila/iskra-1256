@@ -2,12 +2,12 @@
 
 import unittest
 
+from tools.fast.minimal import DIALECTS, Parser
 from tools.interactive.console_rom import TOKENS, build
 from tools.interactive.controls import images, translate
 from tools.interactive.examples import EXAMPLES, program
 from tools.interactive.session import keys, session
 from tools.interactive.syntax import machine
-from tools.interactive.syntax.language import DIALECTS, Parser
 from tools.interactive.syntax.samples import SAMPLES, source
 from tools.interactive.syntax.study import bindings, edit, translated
 from tools.interactive.workloads import kernels

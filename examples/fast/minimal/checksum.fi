@@ -1,0 +1,7 @@
+byte sum
+sum = 0
+for index = 0 to 255
+    buffer[index] = index
+    sum += buffer[index]
+end
+print sum

@@ -1,0 +1,12 @@
+count = 0
+for prime = 2 to 50
+    if marked[prime] == 0
+        count += 1
+        multiple = prime + prime
+        while multiple <= 50
+            marked[multiple] = 1
+            multiple += prime
+        end
+    end
+end
+print count

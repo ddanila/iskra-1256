@@ -28,11 +28,22 @@ def main():
         "--arg", action="append", type=lambda x: x if "." in x else int(x, 0)
     )
     parser.add_argument("--key", action="append", type=lambda x: int(x, 0), default=[])
+    parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
     try:
         subprocess.run(["make", "-s", "fast-tools"], check=True)
         if args.action == "dump-ir":
             resolve(args.target or "rom").validate(args.kib or 4)
+            if args.source.suffix == ".fi":
+                from .minimal import Parser
+
+                for stmt in (
+                    Parser(strict=args.strict, resident=False)
+                    .parse(args.source.read_text())
+                    .statements
+                ):
+                    print(stmt.line, *stmt.tokens, sep="\t")
+                return
             c = Compiler(
                 args.source.read_text(),
                 args.O if args.O is not None else 2,
@@ -66,6 +77,8 @@ def main():
                 str(n) if isinstance(n, int) and abs(n) > 2**53 - 1 else n
                 for n in spec["args"]
             ]
+        if args.strict:
+            spec["strict"] = True
         result = build(spec)
         debug = result["debug"]
         link = result["link"]
@@ -118,7 +131,7 @@ def main():
         else:
             prefix = args.o or ROOT / args.source.name.removesuffix(
                 ".iskra.json"
-            ).removesuffix(".asm").removesuffix(".fast")
+            ).removesuffix(".asm").removesuffix(".fast").removesuffix(".fi")
             save(result, prefix)
             prefix.with_suffix(".iskra.json").write_text(
                 json.dumps(spec, indent=2) + "\n"

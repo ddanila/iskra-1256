@@ -17,7 +17,9 @@ from .statements import Statements
 class Compiler(
     Semantics, Expressions, Statements, Aggregates, DecimalOps, Numeric, Backend
 ):
-    def __init__(self, source, opt=2, kib=4, *, modules=None, generate=True):
+    def __init__(
+        self, source, opt=2, kib=4, *, modules=None, generate=True, minimal=False
+    ):
         if opt == "s":
             if not generate:
                 raise ValueError("size selection requires linked candidates")
@@ -36,6 +38,7 @@ class Compiler(
             self.decisions.append(f"size selected O{self.opt}")
             return
         super().__init__(opt)
+        self.minimal = minimal
         self.decisions = []
         self.hidden = set()
         self.sqrt_trap = self.range_trap = False

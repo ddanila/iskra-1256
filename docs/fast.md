@@ -26,7 +26,22 @@ file mapping ROM addresses to source lines and variables to RAM cells.
 Line zero denotes startup. Keep the validity mask with the image. The
 intermediate listing groups instructions by source line before page layout.
 
+## Common FAST source
+
+Use the [Minimal examples](../examples/fast/minimal) for programs that
+also run in [FAST Interactive](interactive.md). A `.fi` file or a `.fast`
+file with an implicit main program uses case-insensitive names, `==`
+for equality and optional declarations. Try
+`python3 -m tools.fast build examples/fast/minimal/sum.fi`. Add
+`--strict` to diagnose undeclared names such as `total` in this example. The compiler links the keyboard and display routines
+as needed and maps generated statements to the original source lines.
+The resident editor's name slots and contact limits apply only when
+loading the simulated keyboard machine.
+
 ## Language
+
+The following reference covers explicit native projects with `proc main`,
+imports or external declarations.
 
 ```text
 byte values[256]

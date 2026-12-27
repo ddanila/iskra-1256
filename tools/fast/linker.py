@@ -51,9 +51,9 @@ def _project(spec, expanded, check):
         raise ValueError("unsupported project version")
     entry = spec["entry"]
     files = spec["files"]
-    if entry not in files or not entry.endswith((".fast", ".asm")):
+    if entry not in files or not entry.endswith((".fast", ".fi", ".asm")):
         raise ValueError("missing entry file")
-    if entry.endswith(".asm") and any(n.endswith(".fast") for n in files):
+    if entry.endswith(".asm") and any(n.endswith((".fast", ".fi")) for n in files):
         raise ValueError("assembly entry cannot import FAST")
     if sum(len(s.encode()) for s in files.values()) >= 1048576:
         raise ValueError("project exceeds 1 MiB")
@@ -66,12 +66,27 @@ def _project(spec, expanded, check):
         raise ValueError("invalid optimization level")
     fixed, modules = split(expanded, target.cassette)
     shared = [r for r in fixed if r["text"].split()[0].lower() in (".equ", ".reg")]
-    fast = entry.endswith(".fast")
+    fast = entry.endswith((".fast", ".fi"))
     if fast:
         combined, locations = sources(entry, files)
         source, imports = declarations(combined, modules, entry, locations)
+        if "_minimal" in spec:
+            original, origins, source_names = spec["_minimal"]
+            origins = {int(i): n for i, n in origins.items()}
+            locations = {
+                n: (f, origins.get(i, 0) if f == entry else i)
+                for n, (f, i) in locations.items()
+            }
+            spec = dict(spec, files={**files, entry: original})
         try:
-            c = Compiler(source, opt, kib, modules=imports, generate=False)
+            c = Compiler(
+                source,
+                opt,
+                kib,
+                modules=imports,
+                generate=False,
+                minimal="_minimal" in spec,
+            )
         except ValueError as exc:
             match = re.match(r"line (\d+): (.*)", str(exc))
             if match:
@@ -204,6 +219,8 @@ def _project(spec, expanded, check):
         links,
         c if fast else None,
     )
+    if fast and "_minimal" in spec:
+        debug["sourceNames"] = source_names
     if target.cassette:
         end = max(map(int, result["lines"])) + 1
         if end > target.limit or debug["initial"]:
