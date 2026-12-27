@@ -73,6 +73,11 @@ def stamp(name, text):
     return "".join(lines)
 
 
+def film(asm):
+    """Credit a generated film player."""
+    return stamp("software/film/player.asm", asm)
+
+
 def files():
     """Every tracked or new file that the table covers."""
     names = subprocess.check_output(

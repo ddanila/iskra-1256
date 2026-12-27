@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import math
+from .credits import film
 from .native_rom import source
 from .video_rom import assemble
 from .video_codec import HEADER, WHITE, check, pack
@@ -167,7 +168,7 @@ def replay(
         for name, v in files.items():
             (out / name).write_bytes(v)
         (out / "player.asm").write_text(
-            "\n".join(line.rstrip() for line in asm.splitlines()) + "\n"
+            film("\n".join(line.rstrip() for line in asm.splitlines()) + "\n")
         )
         (out / "player.valid").write_bytes(valid)
         (out / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")

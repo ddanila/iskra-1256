@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 
 from .assembler import project
+from .credits import film
 from .video_codec import check, encode, records
 from .video_scene import WIDTH, HEIGHT
 
@@ -161,7 +162,7 @@ stage{i}:
  ST A1
 """
         src += " CALL show\n" * count + " RET\n"
-    (out / "player.asm").write_text(src)
+    (out / "player.asm").write_text(film(src))
     image, valid = assemble(src)
     (out / "player.bin").write_bytes(image)
     (out / "player.valid").write_bytes(valid)

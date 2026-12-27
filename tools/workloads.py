@@ -322,7 +322,7 @@ def main():
             "durationMs": duration,
         }
     # Stop at the last ПУСК so the timed guest starts with the viewer.
-    for name, duration in (("video", 6000), ("journey", 32000)):
+    for name, duration in (("video", 6080), ("journey", 32000)):
         lines = listing(ROOT / f"software/{name}.txt").splitlines()
         data[name] = {
             "lines": lines,
