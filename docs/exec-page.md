@@ -129,7 +129,7 @@ For example, mirror local $0200–02FF to program $2000–20FF. Change
 both the loader destination and the patching program's data page to
 $02 while keeping the jump target at $2000. Reserve the local page,
 initialize every byte before fetching and compare a readback with
-the observed program bytes. This alias is a proposed follow-up.
+the observed program bytes. The [live circuit experiment](adapter-simulation.md) tests this alias.
 The replay above uses matching addresses on the two buses.
 
 The board check also follows П7 v3 X1:13 to D3 pins 2 and 14 and

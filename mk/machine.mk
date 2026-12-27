@@ -590,3 +590,23 @@ adapter-paths:
 	mkdir -p build/fast
 	iverilog -g2012 -Wall -s adapter_paths_check -o build/fast/paths.vvp rtl/control.sv rtl/timing.sv rtl/adapter_paths.sv cosim/adapter_paths_check.sv
 	vvp build/fast/paths.vvp
+
+.PHONY: adapter-integrated adapter-capture adapter-spice adapter-report
+test: adapter-integrated adapter-capture
+adapter-integrated: fast-tools circuit-library-tools
+	mkdir -p build/adapter
+	iverilog -g2012 -s adapter_live -o build/adapter/passive rtl/*.sv cosim/adapter_live.sv
+	iverilog -g2012 -s adapter_live -Padapter_live.SHADOW=0 -o build/adapter/external rtl/*.sv cosim/adapter_live.sv
+	$(PYTHON) -m tools.adapter_live
+
+adapter-capture:
+	mkdir -p build/adapter
+	iverilog -g2012 -s adapter_capture_check -o build/adapter/capture rtl/ram.sv rtl/memory.sv rtl/adapter_paths.sv rtl/adapter_capture.sv cosim/adapter_capture_check.sv
+	vvp build/adapter/capture > build/adapter/capture.log || { cat build/adapter/capture.log && exit 1; }
+	cat build/adapter/capture.log
+
+adapter-spice: board-check
+	$(PYTHON) -m tools.adapter_spice
+
+adapter-report: adapter-paths adapter-spice adapter-capture adapter-integrated
+	$(PYTHON) -m tools.adapter_report

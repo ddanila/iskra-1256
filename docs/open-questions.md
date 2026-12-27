@@ -171,6 +171,8 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 207 | Do all local writes reach X23 on 5.282.171? | [One-page adapter](exec-page.md#what-to-measure-before-layout) | [РгИО selection](adapter-paths.md#can-an-expansion-card-see-a-local-store) differs between the two П2 drawings | АС2 on 3.055.003, byte width and idle АМП16 | Capture both calls, write, lane, address and data during startup | physical |
 | 208 | Does П7 v3 release data before reply at turn-off? | [D13 and D27](adapter-paths.md#can-one-contact-disconnect-п7) | The drivers share MD but use different packages | Startup and release skew with the installed jumpers | Compare X1:13, D13:5, MD, X1:16 and the output enables | physical |
 | 209 | Does 3.055.003 alias $2000 to local RAM? | [Call qualifier](adapter-paths.md#can-an-expansion-card-see-a-local-store) | No address qualifier identified at the D1 to D4 start gate | Earlier selection and actual board population | Compare П1 selects at $0000 and $2000 with no adapter driving | physical |
+| 210 | What capacitances and input loads are fitted to П7 v3? | [C38–C41](adapter-simulation.md#what-the-analog-experiment-establishes) | Cold and warm starts diverge with the KiCad nF values | Thresholds, diode characteristics and charge retention | Match parts and jumper population to D13 waveforms | physical |
+| 211 | Does a masked store expose a merged byte? | [П2 register to ИМП](adapter-simulation.md#what-the-observer-learns) | A byte-only tap loses unknown opposite bits in the model | Actual РгИО contents and strobe overlap | Compare both nibble writes at П1 and ИМП | physical |
 
 ## One capture that would settle several rows
 

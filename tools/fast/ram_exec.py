@@ -25,7 +25,9 @@ def unpack(tape):
     return tape[256:]
 
 
-def bootstrap():
+def bootstrap(*, single_page=False, shadow=False):
+    if shadow and not single_page:
+        raise ValueError("shadow requires a single page")
     # Keep the header parser in step with the encoder. Dedicated scratch
     # bytes in the decimal workspace leave main's argument cells intact.
     check = "".join(f"CALL getbyte\nXORI {n}\nBNW1 rejected\n" for n in MAGIC)
@@ -45,7 +47,7 @@ BW2 nonzero
 JMP rejected
 nonzero:
 ADD [$00]
-ADDI 223
+ADDI {254 if single_page else 223}
 BW2 rejected
 CALL getbyte
 ST [$01]
@@ -59,7 +61,7 @@ SUBK.ST 1
 ADD A6
 XORI 0
 BNW1 skip
-ADDI 32
+ADDI {2 if shadow else 32}
 ST [$02]
 ST [$03]
 loadpage:

@@ -179,6 +179,8 @@ static void run(unsigned kib) {
   m.ram_size=kib*1024;
   memcpy(m.ram,initial,sizeof initial);
   if(kib==16 && getenv("ISKRA_FAST_INITIAL")) assert(iskra_functional_ram_exec(&m,true));
+  // Independent ideal alias for the one-page adapter comparison.
+  const bool shadow=m.ram_exec && getenv("ISKRA_ADAPTER_SHADOW");
   iskra_observation obs;
   m.observe=&obs;
   m.printer=printer;
@@ -191,6 +193,7 @@ static void run(unsigned kib) {
   uint64_t last=0;
   while(retired<limit) {
     unsigned pc=m.pc;
+    if(shadow && pc>=8192 && pc<8448) memcpy(m.ram+8192,m.ram+512,256);
     if(m.ram_exec && pc>=8192 && pc<16384) rom[pc]=m.ram[pc];
 #ifdef W2_RESEARCH
     if(rule==5 && writer!=0xffff && rom[pc]==I_BW2) {

@@ -16,7 +16,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                       parameter [5:0] PIN15=6'bxxxxxx,
                       parameter WRITEBACK=0, EMPTY_EXPANSION=0, GUARD_ROM=0,
                       parameter EXPANSION=0, DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
-                      parameter [3:0] PIN13=4'hx)(input clk,clear,commit,reset_key,x30_low,
+                      parameter [3:0] PIN13=4'hx, parameter ADAPTER_PAGE=0)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
                output usp, output reg request, output reg [18:0] events,
@@ -400,7 +400,8 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);
     // Address 12 selects a second independent board only in the expansion trial.
     wire resolved = (^{pins_n,write} !== 1'bx);
-    wire eligible = resolved && (&pins_n[15:13]) && (EXPANSION || pins_n[12]);
+    wire eligible = resolved && ((&pins_n[15:13] && (EXPANSION || pins_n[12])) ||
+                                  (ADAPTER_PAGE && ~pins_n[15:8]==8'h20));
     wire access_wait = LOCAL_BYTE && events[11];
     assign timeout = EMPTY_EXPANSION && access_wait && resolved && !eligible;
     // Never use an unresolved accumulator as a ROM index or device byte.
@@ -444,7 +445,8 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire [11:0] ram_address=dec_busy ? {7'b0,dec_address} : ~pins_n[11:0];
     wire base_pending,base_answer,extra_pending,extra_answer;
     wire [15:0] base_response,extra_response;
-    wire second=EXPANSION && !dec_busy && (pending ? extra_pending : start_call && !pins_n[12]);
+    wire second=!dec_busy && (pending ? extra_pending : start_call &&
+                ((EXPANSION && !pins_n[12]) || (ADAPTER_PAGE && !pins_n[13])));
     assign pending=base_pending || extra_pending;
     assign answered=base_answer || extra_answer;
     assign response=extra_pending ? extra_response : base_response;
@@ -452,9 +454,21 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                        dec_busy ? dec_write : write,1'b0,ram_address[0],
                        {8'hxx,dec_busy ? dec_result : store_byte},dec_busy ? 2'b00 : part,
                        base_pending,base_answer,base_response);
-    p2_transaction expansion(commit,clear,call && second,ready,ram_address[11:1],
+    generate if (ADAPTER_PAGE) begin : external_page
+        initial if (EXPANSION) $fatal(1,"select only one expansion");
+        adapter_port port(commit,clear,call && second,ready,ram_address[7:0],write,
+                          store_byte,part,address,extra_pending,extra_answer,extra_response);
+    end endgenerate
+    wire expansion_pending,expansion_answer;
+    wire [15:0] expansion_response;
+    generate if (!ADAPTER_PAGE) begin
+        assign extra_pending=expansion_pending;
+        assign extra_answer=expansion_answer;
+        assign extra_response=expansion_response;
+    end endgenerate
+    p2_transaction expansion(commit,clear,call && second && !ADAPTER_PAGE,ready,ram_address[11:1],
                        write,1'b0,ram_address[0],{8'hxx,store_byte},part,
-                       extra_pending,extra_answer,extra_response);
+                       expansion_pending,expansion_answer,expansion_response);
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             withdrawn <= 0;
