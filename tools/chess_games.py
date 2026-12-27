@@ -23,6 +23,8 @@ from .console import screen_text
 
 OUT = Path("build/chess")
 START_KEY, STOP_KEY = 81, 78
+UP, LEFT, DOWN, RIGHT = 85, 87, 88, 90
+LETTERS = dict(zip("abcdefgh", (58, 57, 67, 63, 48, 55, 50, 49)))
 CYRILLIC = str.maketrans("KCPABEHMTXO", "КСРАВЕНМТХО")
 LATIN = str.maketrans("АВСЕН", "ABCEH")
 MEN = {"П": "p", "К": "n", "С": "b", "Л": "r", "Ф": "q", "КР": "k"}
@@ -107,8 +109,8 @@ class Player:
             for col in range(8):
                 square = chess.square(7 - col, row) if self.white else chess.square(col, 7 - row)
                 at = left + 4 * col
-                cell = self.session.rows[top + row][at : at + 4].strip()
-                if cell == ".":
+                cell = self.session.rows[top + row][at : at + 3].strip()
+                if cell in (".", "+"):  # + is the square that the machine left
                     continue
                 man = MEN.get(cell.lstrip("*"))
                 if not man:
@@ -131,7 +133,7 @@ class Player:
 
     def answer(self, move):
         """Type a move for the other side and return the listing's reply."""
-        self.session.key(*digits(move.from_square), *digits(move.to_square))
+        self.enter(move)
         if move.promotion and self.chooses:
             self.session.key(move.promotion)
         self.board.push(move)
@@ -144,6 +146,9 @@ class Player:
             return None
         self.times.append(self.session.ms)
         return self.reply()
+
+    def enter(self, move):
+        self.session.key(*digits(move.from_square), *digits(move.to_square))
 
     def reply(self):
         move = self.moved()
@@ -184,6 +189,33 @@ class Large(Player):
 
     def shown(self):
         return self.cells(2, 4)
+
+    def enter(self, move):
+        """Use digits, letters and the cursor in turn."""
+        way = (len(self.board.move_stack) // 2 + move.from_square) % 3
+        if way == 0:
+            return super().enter(move)
+        for square in (move.from_square, move.to_square):
+            if way == 1:
+                name = chess.square_name(square)
+                self.session.key(LETTERS[name[0]], int(name[1]))
+                continue
+            col, row = self.cursor()
+            to_col, to_row = chess.square_file(square), 7 - chess.square_rank(square)
+            if self.white:
+                to_col, to_row = 7 - to_col, 7 - to_row
+            self.session.key(*[RIGHT if to_col > col else LEFT] * abs(to_col - col))
+            self.session.key(*[DOWN if to_row > row else UP] * abs(to_row - row))
+            if self.cursor() != (to_col, to_row):
+                raise Fault("the cursor is elsewhere\n" + "\n".join(self.session.rows))
+            self.session.key(START_KEY)
+
+    def cursor(self):
+        """The bracketed square as a column and a row of the screen."""
+        found = [(i, row.index("[")) for i, row in enumerate(self.session.rows) if "[" in row]
+        ((row, at),) = found
+        assert self.session.rows[row][at + 4] == "]"
+        return (at - 3) // 4, row - 2
 
     def text(self):
         return " ".join(row[38:].strip() for row in self.session.rows[1:9])
@@ -413,7 +445,7 @@ def rule(case):
         player.check()
         assert player.board.is_legal(move) == (want != "refused"), (fen, text)
         if want == "refused":
-            player.session.key(*digits(move.from_square), *digits(move.to_square))
+            player.enter(move)
             player.check()
             player.announced()
         else:
@@ -441,6 +473,47 @@ def back(name):
         player.reply()
     finally:
         player.session.close()
+
+
+def controls():
+    """Pick, put back, switch and cancel. Then type fast while a piece blinks."""
+    player = seat("quick", chess.STARTING_FEN, False)
+    try:
+        key, text = player.session.key, player.text
+        for keys, want in (
+            ([START_KEY], "ВАШ ХОД E2-"),
+            ([START_KEY], "ВАШ ХОД"),
+            ([LETTERS["g"]], "ВАШ ХОД G"),
+            ([0], "ВАШ ХОД"),
+            ([LETTERS["g"], 1], "ВАШ ХОД G1-"),
+            ([2, 1], "ВАШ ХОД B1-"),
+            ([0], "ВАШ ХОД"),
+            ([5, 5], "ВАШ ХОД НЕЛЬЗЯ"),
+        ):
+            key(*keys)
+            shown = " ".join(text().split()).translate(LATIN)
+            assert shown.startswith(want.translate(LATIN)), (keys, want, shown)
+            assert ("-" in shown) == ("-" in want), (keys, want, shown)
+            player.check()
+        assert player.cursor() == (1, 7), "a refused square leaves the cursor in place"
+        key(77, 1, 1)
+        assert player.cursor() == (4, 6)
+        player.check()
+    finally:
+        player.session.close()
+
+    # Eleven arrow presses 180 ms apart while the pawn on e2 is picked up.
+    keys = [UP] * 5 + [DOWN] * 5 + [RIGHT]
+    events = [[4000, 1], [5000, 1], [20000, START_KEY]]
+    events += [[21000 + 180 * i, code] for i, code in enumerate(keys)]
+    typed = contacts(Large.source.read_text().splitlines())
+    trace = realtime.run(events, 24500, contacts=typed, profile=True, kib=64)
+    shown = [r.split() for r in trace if r.startswith("D ")]
+    cell = {r[3] for r in shown if r[4:] == ["22", "8"] and int(r[1]) > 200_000_000}
+    assert {"32", "240"} <= cell, "the picked piece does not blink"  # a space and П
+    rows = screen_text(bytes.fromhex(trace[-1]))
+    assert rows[8 * 64 :].index("[") == 3 + 4 * 5, "an arrow press was lost"
+    return "The cursor, letters and digits work"
 
 
 class Counted(Large):
@@ -518,6 +591,7 @@ def main():
             cases = [(name, row) for name in ("quick", "small") for row in RULES]
             print(sum(pool.map(rule, cases)), "special positions follow the rules")
             list(pool.map(back, ("quick", "small")))
+            print(controls())
             print("Book replies:", dict(sum(pool.map(opening, range(40)), Counter())))
             for name, pairs in (("quick", 6), ("small", 6), ("strong", 1)):
                 match(pool, name, "random", pairs)

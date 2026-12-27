@@ -31,7 +31,7 @@ PLAYS = {
     "junkyard": "@51 04 05 4e",
     "seabattle": "@51 51 05 4e",
     "chess4": "@01 05 02 4e",
-    "chess": "@01 01 05 4e",
+    "chess": "@01 01 55 4e",
 }
 
 
