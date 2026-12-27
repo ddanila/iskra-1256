@@ -1,8 +1,8 @@
 """Typed expression lowering and call generation."""
 
 import operator
-from .numeric import SIGNED, CASTS, BUILTINS, constant
-from .backend import TABLES, extend, literal
+from .numeric import SIGNED, CASTS, BUILTINS, constant, encode
+from .backend import PAIRS, TABLES, extend, literal
 from .layout import Group, size
 
 from .syntax import walk
@@ -84,6 +84,7 @@ class Expressions:
                 "record",
                 "matrix",
                 *TABLES,
+                *PAIRS,
                 "string",
                 "decimal_array",
                 "array",
@@ -98,6 +99,12 @@ class Expressions:
                     raise ValueError("incorrect number of indices")
                 self.decimal_array(lhs, self.preserve(self.decimal_operand(rhs), lhs))
                 return
+            if kind := PAIRS.get(self.lookup(lhs[1])[0]):
+                if len(lhs) != 3:
+                    raise ValueError("incorrect number of indices")
+                v = self.pair_operand(rhs, kind)
+                self.pair_array(lhs, self.preserve(v, lhs))
+                return
             typ, v = self.value(rhs)
             if typ in SIGNED:
                 raise ValueError("explicit conversion required for byte array")
@@ -105,6 +112,16 @@ class Expressions:
                 raise ValueError("explicit narrowing required")
             v = self.preserve(v, lhs)
             self.move((self.address(lhs),), v)
+
+    def pair_operand(self, e, kind):
+        """Evaluate with the rules of an assignment to a variable of this type."""
+        if isinstance(e, int):
+            return literal(encode(kind, e), 2)
+        if isinstance(e, str) and self.lookup(e)[0] == kind:
+            return self.lookup(e)[1]
+        d = self.scratch(2)
+        self.value(e, (kind, d))
+        return d
 
     def preserve(self, v, expr):
         # A later call can mutate a global that the left operand names.
@@ -153,7 +170,7 @@ class Expressions:
             )
         if isinstance(e, str):
             t, v = self.lookup(e)
-            if t in ("decimal_array", "record", "matrix", "string", *TABLES):
+            if t in ("decimal_array", "record", "matrix", "string", *TABLES, *PAIRS):
                 raise ValueError("aggregate requires field or index")
             if t == "array":
                 return finish("page", v[:1])
@@ -168,6 +185,9 @@ class Expressions:
                 return finish(kind, self.table_read(e))
             if self.lookup(e[1])[0] == "decimal_array":
                 return finish("decimal", self.decimal_array(e))
+            if kind := PAIRS.get(self.lookup(e[1])[0]):
+                same = dest and dest[0] == kind
+                return finish(*self.pair_array(e, dest=dest[1] if same else None))
             if context in SIGNED:
                 raise ValueError("explicit conversion required from byte")
             src = self.address(e)

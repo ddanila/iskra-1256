@@ -5,7 +5,7 @@ import re
 from .numeric import SIGNED
 from .loops import tail_loop
 from .syntax import NAME, walk
-from .backend import width
+from .backend import PAIRS, width
 
 
 def returns(body):
@@ -46,6 +46,14 @@ class Semantics:
                 self.env[name] = "decimal_array", (self.array, n)
                 self.array += 1
                 return
+            if t in PAIRS.values() and 1 <= n <= 128 and val is None:
+                if self.array >= 4 * self.kib:
+                    raise ValueError("RAM exhausted")
+                self.env[name] = t + "_array", (self.array, n)
+                self.array += 1
+                return
+            if t in PAIRS.values():
+                raise ValueError(f"expected {t} array of 1..128 elements")
             if t != "byte" or not 1 <= n <= 256 or val is not None:
                 raise ValueError("expected byte array of 1..256 elements")
             if self.array >= 4 * self.kib:

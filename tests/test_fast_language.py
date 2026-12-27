@@ -114,6 +114,7 @@ call add(1, 1)
             ("table squares = 0, 1, 4", "table"),
             ("integer x", "integer"),
             ("byte small[8]", "array size"),
+            ("word scores[8]", "word array"),
             ("proc f(): word\nend", "return value"),
             ("proc f(x: long)\nend", "long parameter"),
             ("proc f()\nreturn 1\nend", "return"),

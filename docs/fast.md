@@ -144,7 +144,9 @@ uninitialized variables and arrays alone so the loader can supply data.
 * A byte array occupies one
   aligned RAM page and accepts 1–256 elements. A `page` argument carries
   the page number by value. Index with a byte. Only constant array indices
-  get bounds checks. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
+  get bounds checks. `word scores[64]` and `integer scores[64]` accept 1–128
+  elements, stored low byte first, and also fill a page. Reading a word
+  element takes about twice as long as reading a byte. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
 * Both `to` and `downto` include the last value. The compiler supplies a byte index if absent. Bounds
   are evaluated on entry. Leave the loop variable to the compiler.
 * Declare a result as `proc square(x: byte): word`. Omit the result type for a procedure

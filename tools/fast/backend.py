@@ -6,6 +6,8 @@ from .rules import PRODUCTS, IMMEDIATES
 
 # Table kinds and the type that a read returns.
 TABLES = {"table": "byte", "signed_table": "sbyte"}
+# Arrays of two-byte elements, low byte first.
+PAIRS = {"word_array": "word", "integer_array": "integer"}
 
 
 def cell(n):

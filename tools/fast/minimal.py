@@ -445,6 +445,8 @@ class Parser:
                 )
                 self.declared.add(v)
                 if arr:
+                    if self.dialect == "minimal" and typ == "word":
+                        native_only("a word array")
                     if self.dialect == "minimal" and typ == "byte":
                         if self.ts != ["[", "256", "]"]:
                             native_only("an array size other than 256")

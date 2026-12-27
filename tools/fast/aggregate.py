@@ -1,7 +1,7 @@
 """Static aggregate storage and bounded element operations."""
 
 from math import prod
-from .backend import TABLES, cell, width
+from .backend import PAIRS, TABLES, cell, width
 from .syntax import walk
 
 
@@ -95,6 +95,26 @@ class Aggregates:
             end + ":",
         )
         return d
+
+    def pair_array(self, e, src=None, dest=None):
+        """Read or write a two-byte element at twice its index in the page."""
+        kind, (page, n) = self.lookup(e[1])
+        t, idx = self.value(e[2])
+        if t != "byte":
+            raise ValueError("expected byte index")
+        if isinstance(idx[0], int):
+            if idx[0] >= n:
+                raise ValueError("array index out of range")
+            self.move(("A6",), (2 * idx[0],))
+        else:
+            self.emit("ADD " + idx[0], "ADD " + idx[0], "ST A6")
+        self.select(page)
+        data = src or dest or self.scratch(2)
+        for i, x in enumerate(data):
+            if i:
+                self.emit("ADD A6", "ADDK.ST 1")
+            self.move(*((("[A6]",), (x,)) if src else ((x,), ("[A6]",))))
+        return PAIRS[kind], data
 
     def shared_table(self, name, values):
         """Return the label of one lookup routine if copies would cost more.
