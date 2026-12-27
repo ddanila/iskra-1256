@@ -50,7 +50,7 @@ static void spend(int op, unsigned n) {
  * of two, tempo and pair count in units of four hundredths of a pawn. */
 #define SETTINGS(X) \
   X(null, 0) X(reduce, 0) X(killer, 1) X(table, 128) X(futile, 0) X(delta, 0) \
-  X(losing, 0) X(evade, 0) X(extend, 1) X(pair, 0) X(tempo, 3) \
+  X(losing, 0) X(evade, 0) X(extend, 1) X(pair, 0) X(tempo, 3) X(bits, 16) X(scale, 104) \
   X(half, 60) X(limit, 14) X(deepnull, 2) X(late, 4)
 typedef struct {
 #define X(name, value) int name;
@@ -86,18 +86,18 @@ static uint8_t list_score[LIST];
 static byte mine, bias, ahead, home, far_row, passed, checked;
 static unsigned top;
 static int balance; /* material and squares for the side to play */
-static uint16_t key;
+static uint32_t key;
 static struct undo {
   byte man, from, taken, spot, old, special, checked, quiet;
   int balance;
-  uint16_t key;
+  uint32_t key;
 } undo[PLIES + 8];
 static unsigned ply;
 static byte killer_man[PLIES + 8][2], killer_to[PLIES + 8][2];
-static uint16_t past[512];
+static uint32_t past[512];
 static unsigned history, quiet; /* positions since the last capture or pawn move */
 typedef struct {
-  uint16_t key;
+  uint32_t key;
   int16_t score;
   byte man, to;
   int8_t depth;
@@ -105,7 +105,7 @@ typedef struct {
 } entry;
 static entry table[65536];
 static byte worth[7][256]; /* a man on a square, blended for this stage */
-static uint16_t random_key[7][256];
+static uint32_t random_key[7][256];
 
 static const byte ways[16] = {14, 18, 31, 33, 223, 225, 238, 242, 15, 17, 239, 241, 1, 16, 240, 255};
 static const byte first_way[7] = {0, 0, 0, 8, 8, 12, 8}, last_way[7] = {0, 0, 7, 15, 11, 15, 15};
@@ -142,7 +142,7 @@ static void flip(void) {
   home = (byte)(0xb0 - home);
   far_row = (byte)(0xb0 - far_row);
   balance = -balance;
-  key = (uint16_t)(mine & 0x80 ? key + 0x9d3b : key - 0x9d3b);
+  key = mine & 0x80 ? key + 0x9d3b9d3b : key - 0x9d3b9d3b;
 }
 
 /* Blend the tables once a move, as the FAST program will in two RAM pages. */
@@ -166,9 +166,14 @@ static void prepare(void) {
       if (kind == KING && bare >= 0) {
         /* Drive the last king to the edge and follow it. */
         int f = i & 7, r = i >> 3, a = f < 4 ? 3 - f : f - 4, b = r < 4 ? 3 - r : r - 4;
-        n = -24 * 20 * (a + b);
+        n = -s.scale / 4 * 20 * (a + b);
       }
-      worth[kind][at] = (byte)(n / 96 + (kind == KING ? 60 : 0));
+      n = n / s.scale + (kind == KING ? 60 : 0);
+      if (n < 0 || n > 255) {
+        fprintf(stderr, "kind %d is worth %d, which is no byte\n", kind, n);
+        exit(3);
+      }
+      worth[kind][at] = (byte)n;
     }
   spend(prepare_op, 1);
 }
@@ -268,7 +273,7 @@ static void generate(bool captures) {
 
 static void place(byte man, byte kind, byte at, int sign) {
   balance += sign * (man == 0 ? 0 : worth[kind][view(man, at)]) * ((man & 0x80) == (mine & 0x80) ? 1 : -1);
-  key += (uint16_t)(sign * random_key[kind][man & 0x80 ? at ^ 0x07 : at]) * (man & 0x80 ? 3 : 1);
+  key += (uint32_t)sign * random_key[kind][man & 0x80 ? at ^ 0x07 : at] * (man & 0x80 ? 3 : 1);
 }
 
 static void make(byte man, byte to) {
@@ -506,9 +511,10 @@ static int search(int alpha, int beta, int depth, bool passing) {
   byte best_man = 0, best_to = 0;
   entry *t = &table[key & (s.table ? s.table - 1 : 0)];
   int first = alpha;
+  uint32_t mask = s.bits > 31 ? 0xffffffff : (1u << s.bits) - 1;
   if (s.table) {
     spend(probe_op, 1);
-    if (t->key == key && t->bound) {
+    if (!((t->key ^ key) & mask) && t->bound) {
       best_man = t->man, best_to = t->to;
       if (ply && t->depth >= depth && t->score > -MATE / 2 && t->score < MATE / 2) {
         if (t->bound == 1 || (t->bound == 2 && t->score >= beta) || (t->bound == 3 && t->score <= alpha)) return t->score;
@@ -587,7 +593,7 @@ static int search(int alpha, int beta, int depth, bool passing) {
   top = floor;
   if (stopped) return best;
   if (!tried) return was_checked ? -MATE + (int)ply : 0;
-  if (s.table && (t->key != key || depth >= t->depth || t->bound != 1)) {
+  if (s.table && ((t->key ^ key) & mask || depth >= t->depth || t->bound != 1)) {
     spend(store_op, 1);
     *t = (entry){key, (int16_t)best, good_man, good_to, (int8_t)depth, best >= beta ? 2 : best > first ? 1 : 3};
   }
@@ -617,7 +623,7 @@ static int think(uint64_t limit) {
 static void setup(void) {
   uint32_t r = 1256;
   for (int kind = 1; kind < 7; kind++)
-    for (int i = 0; i < 256; i++) r = r * 1664525u + 1013904223u, random_key[kind][i] = (uint16_t)(r >> 13);
+    for (int i = 0; i < 256; i++) r = r * 1664525u + 1013904223u, random_key[kind][i] = r ^ r >> 15;
   for (int way = 0; way < 16; way++) {
     byte gap = 0;
     if (way < 8)

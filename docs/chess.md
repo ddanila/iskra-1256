@@ -242,31 +242,38 @@ python3 -m tools.chess_search rate 100 30
 ```
 
 The first command checks the rules and shows the fit, the second plays two
-versions against each other and the third plays Stockfish 19 at 1320. The
-conditions are those of the [table above](#how-strong-they-are), without a book.
+versions against each other and the third plays Stockfish 19 at 1320, or at
+the rating given with `--level`. The conditions are those of the
+[table above](#how-strong-they-are), without a book.
 
-| Time for a move | Games | Won, drawn, lost | Difference |
+| Time for a move | Stockfish | Won, drawn, lost | Difference |
 |---|---:|---|---:|
-| 10 s | 200 | 94, 37, 69 | +44 [−1, +89] |
-| 30 s | 200 | 133, 39, 28 | +203 [+156, +256] |
-| 30 s, every estimate doubled | 200 | 132, 30, 38 | +177 [+130, +231] |
-| 120 s | 120 | 92, 19, 9 | +296 [+231, +383] |
+| 10 s | 1320 | 166, 5, 29 | +291 [+232, +368] |
+| 10 s | 1600 | 54, 39, 107 | −94 [−142, −50] |
+| 30 s | 1320 | 184, 3, 13 | +443 [+367, +567] |
+| 30 s | 1750 | 61, 35, 104 | −76 [−123, −31] |
+| 30 s, every estimate doubled | 1320 | 175, 8, 17 | +372 [+307, +466] |
+| 120 s | 1320 | 111, 4, 5 | +483 [+386, +686] |
 
-The deep П7 level scores +55 and usually takes over two minutes. The copy
-should need about ten seconds for the same strength. These figures are
-forecasts until the FAST program plays the games itself.
+The two opponents disagree by about a hundred points, and the closer match is
+the better guide. It puts the copy near 1500 at ten seconds and 1670 at thirty.
+The deep П7 level scores +55 against 1320 and usually takes over two minutes.
+These figures are forecasts until the FAST program plays the games itself.
 
 The best search is also a simple one. It deepens one half-move at a time,
 follows captures to the end, looks one half-move further after a check,
-remembers 128 positions and tries two earlier refutations first. Having the
-move counts for an eighth of a pawn, which alone gained about 45 points.
+remembers 128 positions and tries two earlier refutations first. At ten or
+thirty seconds a move it sees three to four half-moves ahead. In 540 games at
+thirty seconds, leaving out the further look after a check cost 59 points and
+leaving out the refutations cost 30.
 
-At ten or thirty seconds a move the search sees three to four half-moves
-ahead. The common ways to skip unpromising moves gained nothing there, and
-some lost. Passing a turn and looking less deeply at late moves may begin to
-pay at two minutes, but 120 games did not settle it. Tables that favored open
-files, passed pawns and squares near the enemy king gained up to 26 points at
-first and nothing certain in fresh games.
+The common ways to skip unpromising moves gained nothing certain. Looking less
+deeply at late moves lost 30 points at thirty seconds. Passing a turn changed
+nothing measurable at 10, 30 or 120 seconds.
+
+Every value of a man must fit a byte. With a scale that let a queen on a good
+square wrap to zero, the same search scored only +44 at ten seconds, and it
+still played sensible chess. The copy now stops if a value does not fit.
 
 ## Verification
 

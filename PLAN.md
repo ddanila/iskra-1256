@@ -28,7 +28,7 @@ compiler, fix it there if other programs gain too.
   can move from RAM to ROM. Whether everything fits 16 KiB, and whether 4 KiB
   of RAM is then enough, is open. The [move generator](docs/chess.md#moves-in-machine-code)
   is done and a [C copy of the search](docs/chess.md#what-the-search-could-reach)
-  promises the strength of the deep П7 level in about ten seconds. Write that
+  forecasts more strength in ten seconds than the deep П7 level has. Write that
   search in FAST and require the same moves and position counts from both. The
   board, keys and book follow.
 - **FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
@@ -45,8 +45,8 @@ against Stockfish limited to 2100, with about 10 seconds for a move. The deep
 gap is approximate.
 
 - Design the search for native speed instead of translating the П7 one.
-  Null move and late move reductions may pay off at two minutes a move. They
-  gained nothing at thirty seconds.
+  Null move and late move reductions gained nothing at up to two minutes a
+  move.
 - Tune the evaluation on game data once the search is deep enough. A small
   neural network helped Quirkafleeg on 128 KiB.
 - Test each idea in the C copy first, at the speed of the Iskra. Repeat a
