@@ -1,0 +1,5 @@
+// Widen both sensor readings before the subtraction.
+proc main(left: integer, right: integer): long
+    long delta = long(left) - long(right)
+    return abs(delta)
+end

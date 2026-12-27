@@ -1,4 +1,4 @@
-# FAST v0.3 for the Iskra-1256
+# FAST v0.4.2 for the Iskra-1256
 
 FAST compiles structured programs to native code for a replacement 16 KiB
 ROM. The target is the original processor. A program owns the machine from
@@ -85,6 +85,52 @@ uninitialized variables and arrays alone so the loader can supply data.
   compiler forgets PAGE after inline assembly. Only straight-line arithmetic,
   logic, stores, PAGE, decimal and device instructions are accepted.
 
+## Signed and fixed-point arithmetic
+
+[Signed distance](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-6#machine-code)
+widens two sensor readings before subtracting them. Widening before the
+operation matters because 32767 minus −32768 needs 17 signed bits.
+[Fixed-point distance](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-7#machine-code)
+computes a squared distance using two calls to one multiplication routine.
+
+```sh
+python3 -m tools.fast run examples/fast/projects/signed.fast --arg -32768 --arg 32767
+python3 -m tools.fast run examples/fast/projects/fixed.fast --arg -1.25 --arg 0.5
+```
+
+The results are 65535 and 1.8125. Supply fractional project arguments
+as decimal strings, for example `"args": ["-1.25", "0.5"]`. The CLI
+returns a fixed result as an exact decimal string. Integer arguments
+and results remain JSON integers.
+
+| Type | Bytes | Minimum | Maximum |
+|---|---:|---:|---:|
+| `sbyte` | 1 | −128 | 127 |
+| `integer` | 2 | −32768 | 32767 |
+| `long` | 4 | −2147483648 | 2147483647 |
+| `fixed` | 2 | −8 | 7.999755859375 |
+
+Signed storage is little-endian two's complement. Values wrap to the
+destination width, including the minimum value under negation or `abs`.
+Use `min(a,b)`, `max(a,b)` and `isqrt(n)` for the smaller value, larger
+value and floor of the square root. Negative square roots trap. Signed
+division truncates toward zero and the remainder has the dividend's sign.
+Right shift extends the sign. Use an unsigned shift count.
+
+Representable literals take their signed operand or destination type.
+Mixing signed with unsigned variables, narrowing and crossing between
+integer and fixed-point arithmetic require explicit conversions such as
+`integer(x)`, `long(x)`, `fixed(x)` or `byte(x)`. Widening a signed
+integer extends its sign. Narrowing drops high bits.
+
+A `fixed` cell pair stores an integer in units of 1/4096. Decimal
+literals are scaled with integer arithmetic. Conversion, multiplication
+and division truncate toward zero. A product uses 32 bits before
+rescaling. Use `mulwide(x,y)` to retain the full signed product as a
+`long` in units of 1/16777216. For example, compare
+`mulwide(x,x) + mulwide(y,y)` with 67108864 for an escape radius of two
+when the sum is known to fit a signed 32-bit value.
+
 ## Linking assembly and FAST
 
 [Open Mixed arithmetic in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-2#machine-code)
@@ -119,7 +165,7 @@ can use this module.
 ```
 
 * Parameters are positional. Bind each to an A or B cell or a page-zero
-  address such as `$32`. A word takes two bindings, low byte first.
+  address such as `$32`. Give one binding per byte, low byte first. A `fixed` takes two and a `long` takes four.
   A result may reuse input cells. Declare all other writable cells with
   `.clobber A0, B3`. The caller must expect parameters to change.
 * FAST stages arguments before filling registers. It reserves external
@@ -208,8 +254,13 @@ constants, removes unreachable procedures and simplifies assignments.
 The default `-O2` also uses retained-address stores, carries for loop
 tests, constant PAGE hoisting, short inlining, direct indexed operands
 and selected constant-multiply tables. An ascending sum from zero can
-run backwards. Division uses repeated subtraction and
-variable bit operations can be expensive.
+run backwards. Unsigned byte division uses repeated subtraction.
+Wider inputs use bounded binary long division. O2 divides fixed-point
+magnitudes in 28 iterations, feeding 16 dividend bits and twelve
+fractional zeroes into a 16-bit remainder. No shifted remainder exceeds
+65535. Nibble loads and stores rescale products through A7. Repeated
+wide operations can share a procedure-local helper with a disjoint
+33-byte workspace. Variable bit operations can be expensive.
 
 O2 can reuse a local result cell, transfer simple arguments directly and
 rotate a pair of byte registers across two iterations of a countdown loop.
@@ -292,11 +343,34 @@ against 304.9 µs for assembly. With eight bytes the extra address
 arithmetic outweighs the saved initial loop tests. The largest relative
 gap is the four microseconds spent copying the initial index for sum(5).
 
-The report compares each case with its 0.2 timing. On the baseline core,
-`make fast-bench` fails if any original case slows down or if the geometric
-mean reaches 1.08. The separate `extended` results cover edge values,
+The report compares each case with its 0.2 and 0.3 timings. On the baseline core,
+`make fast-bench` fails if any original case slows down relative to 0.3
+at `2b02b96` or if the geometric mean reaches 1.03. The separate `extended` results cover edge values,
 sorting distributions, spills, page changes, shifts and calls. These
 additional workloads do not enter the historical mean.
+
+### Fixed-point comparison
+
+The [numeric benchmark](../tools/fast/number_bench.py) evaluates
+x = 0.75, y = 0.5 and c = 0.125 + 0.25i. These inputs and all expected
+outputs are exactly representable in Q4.12 and decimal. The [hand
+routines](../examples/fast/numeric) assume nonnegative operands and
+a positive divisor. FAST accepts signed inputs and checks the divisor.
+П7 uses its own decimal arithmetic. The table gives nominal microseconds
+on the same 4 KiB model with core `0d2cb79`.
+
+| Kernel | Assembly | FAST O2 | П7 |
+|---|---:|---:|---:|
+| x × y | 1296.4 | 1376.8 | 3738.4 |
+| x² | 1324.8 | 1408.0 | 3738.4 |
+| x / y | 2226.4 | 2662.2 | 4432.8 |
+| x × y + 0.125 | 1314.0 | 1440.4 | 4597.0 |
+| (x + yi)² + c | 4019.6 | 6186.3 | 15840.9 |
+
+The complex step checks both outputs, 0.4375 and 1. Its three products
+share code, trading call and staging costs for ROM space. Inspect the
+generated programs in `build/fast/bench/fixed`. These five cases are
+reported separately from the original integer timing ratio.
 
 ### Timing boundaries and inputs
 

@@ -1,6 +1,7 @@
 """Instruction selection. Each public operation starts and ends with ACC clear."""
 
 from .layout import Group
+from .arithmetic import Arithmetic
 from .rules import PRODUCTS, IMMEDIATES
 
 
@@ -13,7 +14,7 @@ def cell(n):
 
 
 def width(t):
-    return 2 if t == "word" else 1
+    return {"integer": 2, "long": 4, "word": 2, "fixed": 2}.get(t, 1)
 
 
 def literal(n, w=1):
@@ -24,7 +25,7 @@ def extend(v, w):
     return v + (0,) * (w - len(v))
 
 
-class Backend:
+class Backend(Arithmetic):
     def __init__(self, opt):
         self.opt = opt
         self.groups = []
@@ -91,6 +92,8 @@ class Backend:
         w = len(d)
         a = extend(a, w)
         b = extend(b, w)
+        if w > 2:
+            return self.wide_add(d, a, b, minus)
         if (
             self.opt == 2
             and w == 1
@@ -281,6 +284,8 @@ class Backend:
 
     def divide(self, d, a, b, remainder):
         w = len(d)
+        if w > 1:
+            return self.binary_div(d, a, b, remainder)
         r = self.scratch(w)
         q = self.scratch(w)
         self.move(r, a)

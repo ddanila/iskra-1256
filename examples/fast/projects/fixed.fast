@@ -1,0 +1,9 @@
+// Squared distance in signed Q4.12.
+proc distance(x: fixed, y: fixed): fixed
+    return x * x + y * y
+end
+
+proc main(x: fixed, y: fixed): fixed
+    fixed r = distance(x, y)
+    return r
+end

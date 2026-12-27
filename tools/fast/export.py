@@ -16,6 +16,8 @@ def lessons():
         ("Move with the keyboard", "projects/move.fast", ["display", "keyboard"], []),
         ("Optimization laboratory", "fibonacci.fast", [], [12]),
         ("Linked assembly", "projects/standalone.asm", ["math"], []),
+        ("Signed distance", "projects/signed.fast", [], [-32768, 32767]),
+        ("Fixed-point distance", "projects/fixed.fast", [], ["-1.25", "0.5"]),
     ]:
         files = read_files(
             [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
@@ -39,6 +41,8 @@ def main():
         for k in (
             "__init__",
             "backend",
+            "arithmetic",
+            "numeric",
             "loops",
             "flow",
             "rules",

@@ -1,0 +1,6 @@
+fixed imaginary
+proc main(x: fixed, y: fixed, cr: fixed, ci: fixed): fixed
+    fixed xy = x * y
+    imaginary = xy + xy + ci
+    return x * x - y * y + cr
+end

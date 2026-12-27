@@ -9,6 +9,8 @@
 int main(int argc, char **argv) {
   if (argc < 6) return 2;
   int next_key=6;
+  unsigned domain = 65535;
+  if (argc > 6 && sscanf(argv[6], "sqrt=%u", &domain) == 1) ++next_key;
   unsigned size = atoi(argv[1]), start = atoi(argv[2]), stop = atoi(argv[3]);
   unsigned trap = atoi(argv[4]), p7 = atoi(argv[5]);
   unsigned char rom[16384], valid[16384];
@@ -29,6 +31,7 @@ int main(int argc, char **argv) {
       }
     }
     unsigned pc=m.pc;
+    if (pc==domain) { fprintf(stderr,"negative square root\n"); return 1; }
     if (pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
     /* The two PRINTs bracket the kernel. Snapshot before decoding
      * each statement and keep the last boundary before the second PRINT. */

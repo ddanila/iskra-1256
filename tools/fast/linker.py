@@ -5,6 +5,7 @@ import re
 from .syntax import NAME, TYPES, Procedure, parse
 from .backend import cell, width
 from .compiler import Compiler
+from .numeric import encode
 from .flow import smallest, static_cost
 from .layout import render
 
@@ -93,6 +94,7 @@ class Module:
         self.frame = dict(
             args=args,
             result=result[1],
+            resultType=result[0],
             depth=depth,
             used=sorted(used),
             variables={a: (t, v) for a, t, v in self.params},
@@ -479,8 +481,7 @@ def _project(spec, expanded, check):
     if len(args) != len(main.get("args", [])):
         raise ValueError("wrong argument count for main")
     for n, (t, v) in zip(args, main.get("args", [])):
-        if type(n) != int or not 0 <= n < 256 ** len(v) or t == "bool" and n > 1:
-            raise ValueError("argument out of range")
+        n = encode(t, n)
         for i, x in enumerate(v):
             initial[RAM[x]] = n >> (8 * i) & 255
     depth = max(
@@ -518,6 +519,7 @@ def _project(spec, expanded, check):
         kib=kib,
         done=symbols.get("DONE"),
         trap=symbols.get("TRAP") if fast else None,
+        sqrtTrap=symbols.get("SQRT_TRAP") if fast and c.sqrt_trap else None,
         ram=RAM,
         lines=result["lines"],
     )

@@ -10,7 +10,7 @@ PREC = {
     )
     for op in group.split()
 }
-TYPES = ("byte", "word", "bool", "page")
+TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed")
 NAME = r"[A-Za-z_]\w*"
 
 
@@ -24,7 +24,7 @@ class Procedure:
 
 
 def expr(text):
-    tokens = re.findall(r"0x[\da-fA-F]+|\d+|[A-Za-z_]\w*|<>|<=|>=|\S", text)
+    tokens = re.findall(r"0x[\da-fA-F]+|\d+\.\d+|\d+|[A-Za-z_]\w*|<>|<=|>=|\S", text)
     tokens.reverse()
 
     def pop(expected=None):
@@ -38,11 +38,13 @@ def expr(text):
             x = read()
             pop(")")
         elif op in ("not", "-"):
-            x = ("not", read(8)) if op == "not" else ("-", 0, read(8))
+            x = ("not", read(8)) if op == "not" else ("neg", read(8))
+        elif "." in op:
+            x = ("fraction", op)
         elif op[0].isdigit():
             x = int(op, 16 if op.startswith("0x") else 10)
-            if x > 65535:
-                raise ValueError("literal exceeds word")
+            if x > 2147483648:
+                raise ValueError("literal exceeds long")
         elif re.fullmatch(NAME, op):
             x = op
             if tokens and tokens[-1] == "(":
@@ -91,7 +93,8 @@ def parse(source):
                 return out, s
             line = n
             if m := re.fullmatch(
-                r"(byte|word|bool|page|const) (\w+)(?:\[(\d+)\])?(?:\s*=\s*(.+))?", s
+                r"(byte|word|bool|page|const|integer|sbyte|long|fixed) (\w+)(?:\[(\d+)\])?(?:\s*=\s*(.+))?",
+                s,
             ):
                 typ, name, size, val = m.groups()
                 item = (

@@ -4,6 +4,7 @@ from collections import Counter
 import operator
 import re
 from . import flow
+from .numeric import Numeric, SIGNED, CASTS, BUILTINS, constant
 from .loops import tail_loop
 from .syntax import parse, NAME
 from .backend import Backend, cell, extend, literal, width
@@ -38,7 +39,7 @@ def returns(body):
     )
 
 
-class Compiler(Backend):
+class Compiler(Numeric, Backend):
     def __init__(self, source, opt=2, kib=4, *, modules=None, generate=True):
         if opt == "s":
             if not generate:
@@ -60,6 +61,8 @@ class Compiler(Backend):
         super().__init__(opt)
         self.decisions = []
         self.hidden = set()
+        self.sqrt_trap = False
+        self.shared_ops = set()
         self.rotated = None
         self.safe = opt == 2 and not re.search(r"\b(?:asm|peek|poke|page)\b", source)
         self.kib = kib
@@ -102,6 +105,8 @@ class Compiler(Backend):
                 if not opt or name in live:
                     self.groups.extend(self.bodies[name])
             self.emit("trap:", "JMP trap")
+            if self.sqrt_trap:
+                self.emit("sqrt_trap:", "JMP sqrt_trap")
             if opt == 2:
                 self.optimize()
                 if self.safe:
@@ -305,6 +310,23 @@ class Compiler(Backend):
                 self.result = self.scratch(width(p.result))
                 self.free = self.free[len(self.result) :]
         self.temp = self.high = 0
+        # A shared kernel only lives for the duration of a call. Give it
+        # a disjoint prefix of this frame and reuse it across call sites.
+        self.kernels = {}
+        self.shared_ops = set()
+        if (
+            self.opt == 2
+            and len(self.free) >= 48
+            and len(self.procs) < 16
+            and any(t in SIGNED for t, _ in self.env.values())
+        ):
+            counts = Counter(x[0] for x in nodes if x and isinstance(x[0], str))
+            self.shared_ops = {op for op in ("*", "/", "mod") if counts[op] > 1}
+        self.kernel_base = 0
+        if self.shared_ops:
+            # Three 4-byte bindings, two magnitudes, wide result,
+            # quotient, remainder and one bit counter.
+            self.kernel_base = self.temp = self.high = 8 * 4 + 1
         self.exit = self.label()
         if not (self.safe and name == "main" and tail_loop(self, p.body)):
             self.block(p.body)
@@ -315,9 +337,15 @@ class Compiler(Backend):
             self.line = p.body[-1][0]
         self.mark(self.exit)
         self.emit(*(["done:", "JMP done"] if name == "main" else ["RET"]))
+        if self.kernels:
+            depth = max(1, depth)
+            for _, _, _, _, code in self.kernels.values():
+                self.groups.extend(code)
+        self.shared_ops = set()
         self.frames[name] = dict(
             args=[self.env[a] for a, _ in p.args],
             result=self.result,
+            resultType=p.result,
             used=sorted(set(self.pool) - set(self.free[self.high :])),
             depth=depth,
             variables=self.env,
@@ -375,7 +403,9 @@ class Compiler(Backend):
         else:
             if lhs[0] != "index":
                 raise ValueError("invalid destination")
-            _, v = self.value(rhs)
+            typ, v = self.value(rhs)
+            if typ in SIGNED:
+                raise ValueError("explicit conversion required for byte array")
             if len(v) > 1:
                 raise ValueError("explicit narrowing required")
             v = self.preserve(v, lhs)
@@ -396,6 +426,8 @@ class Compiler(Backend):
             if not dest:
                 return t, v
             dt, d = dest
+            if t in SIGNED or dt in SIGNED:
+                v = self.convert(t, v, dt)
             if len(v) > len(d):
                 raise ValueError("explicit narrowing required")
             if dt == "bool" and t != "bool":
@@ -403,6 +435,19 @@ class Compiler(Backend):
             self.move(d, v)
             return dest
 
+        context = dest[0] if dest else None
+        n = constant(e)
+        if n is not None and (
+            context in SIGNED or isinstance(n, str) or abs(n) > 65535
+        ):
+            t = (
+                context
+                if context in SIGNED
+                else "fixed"
+                if isinstance(n, str)
+                else "long"
+            )
+            return finish(t, self.operand(e, t))
         if isinstance(e, int):
             return finish(
                 "byte" if e < 256 else "word", literal(e, 1 if e < 256 else 2)
@@ -416,6 +461,8 @@ class Compiler(Backend):
         if op == "call":
             return finish(*self.call(e, direct_result=self.safe and dest is not None))
         if op == "index":
+            if context in SIGNED:
+                raise ValueError("explicit conversion required from byte")
             src = self.address(e)
             d = self.scratch() if not dest else dest[1][:1]
             self.move(d, (src,))
@@ -424,6 +471,12 @@ class Compiler(Backend):
             d = self.scratch()
             self.boolean(d, lambda target: self.branch(e, target, True))
             return finish("bool", d)
+        operands = e[1:2] if op in ("shl", "shr") else e[1:]
+        typ = self.numeric_type(operands, context)
+        if typ:
+            return finish(*self.signed_value(e, typ))
+        if op == "neg":
+            op, e = "-", ("-", 0, e[1])
         if (
             self.opt == 2
             and op == "*"
@@ -498,8 +551,13 @@ class Compiler(Backend):
                 raise ValueError("argument count for " + name)
             vals = []
             direct = self.safe and all(isinstance(a, (int, str)) for a in args)
-            for a in args:
-                t, v = self.value(a)
+            for a, (dt, _) in zip(args, f["args"]):
+                if dt in SIGNED:
+                    t, v = dt, self.operand(a, dt)
+                else:
+                    t, v = self.value(a)
+                    if t in SIGNED:
+                        raise ValueError("explicit argument conversion required")
                 if direct:
                     vals.append((t, v))
                     continue
@@ -542,9 +600,9 @@ class Compiler(Backend):
                 self.move(tmp, f["result"])
                 return p.result, tmp
             return None, ()
+        if name in CASTS + BUILTINS:
+            return self.intrinsic(name, args)
         arity = {
-            "byte": 1,
-            "word": 1,
             "peek": 1,
             "poke": 2,
             "xchg": 1,
@@ -553,9 +611,6 @@ class Compiler(Backend):
         }
         if arity.get(name) != len(args):
             raise ValueError("unknown call or bad argument count " + name)
-        if name in ("byte", "word"):
-            _, v = self.value(args[0])
-            return name, extend(v, width(name))[: width(name)]
         if name == "poke":
             _, addr = self.value(args[0])
             addr = self.preserve(addr, args[1])
@@ -579,6 +634,11 @@ class Compiler(Backend):
 
     def branch(self, e, label, truth):
         if isinstance(e, tuple) and e[0] in CMP:
+            typ = self.numeric_type(e[1:])
+            if typ:
+                a, b = self.pair(e[1], e[2], typ)
+                self.signed_compare(e[0] if truth else CMP[e[0]], a, b, label)
+                return
             _, a = self.value(e[1])
             a = self.preserve(a, e[2])
             _, b = self.value(e[2])

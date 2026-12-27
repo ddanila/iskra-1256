@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 from .compiler import Compiler
+from .numeric import decode
 from .runtime import ROOT, execute, read
 from .projects import build, read_files, save
 
@@ -21,7 +22,9 @@ def main():
     )
     parser.add_argument("-o", type=Path)
     parser.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 48, 64])
-    parser.add_argument("--arg", action="append", type=lambda x: int(x, 0))
+    parser.add_argument(
+        "--arg", action="append", type=lambda x: x if "." in x else int(x, 0)
+    )
     parser.add_argument("--key", action="append", type=lambda x: int(x, 0), default=[])
     args = parser.parse_args()
     try:
@@ -65,13 +68,16 @@ def main():
                 debug["done"],
                 debug["trap"] or 65535,
                 contacts=args.key,
+                domain=debug["sqrtTrap"],
             )
             frame = debug["frames"].get("main", {})
             print(
                 json.dumps(
                     dict(
                         stats,
-                        result=read(ram, frame.get("result", ())),
+                        result=decode(
+                            frame.get("resultType"), read(ram, frame.get("result", ()))
+                        ),
                         rom=16384 - link["free"],
                         cells=len(link["cells"]),
                         displayHex=crt.hex(),

@@ -33,7 +33,7 @@ class Link(unittest.TestCase):
                 continue
             image = build(spec)
             timing, result, ram, _ = run(image)
-            self.assertEqual(result, [210, 1, 63, None, 144, 0][i])
+            self.assertEqual(result, [210, 1, 63, None, 144, 0, 65535, 7424][i])
             if i in (2, 5):
                 self.assertEqual(ram[34], 63)
                 raw = bytes(image["bytes"] + image["kind"])

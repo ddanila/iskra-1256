@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from .. import assembler
 from .backend import cell
+from .numeric import encode, decode
 
 ROOT = Path("build/fast")
 ADDR = {cell(i): i for i in range(24, 256)}
@@ -21,10 +22,14 @@ def read(ram, cells):
     return sum(ram[ADDR[c]] << (8 * i) for i, c in enumerate(cells))
 
 
-def execute(data, kind, ram, start, stop, trap=65535, keys=b"", contacts=()):
+def execute(
+    data, kind, ram, start, stop, trap=65535, keys=b"", contacts=(), domain=None
+):
     cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
     if any(not 0 <= n <= 255 for n in contacts):
         raise ValueError("invalid contact")
+    if domain is not None:
+        cmd.append(f"sqrt={domain}")
     cmd.extend(map(str, contacts))
     r = subprocess.run(
         cmd,
@@ -48,13 +53,21 @@ def run(c, args=(), ram=None):
         ram = bytearray(c.kib * 1024)
     if len(args) != len(f["args"]):
         raise ValueError(f"main takes {len(f['args'])} arguments")
-    for (_, cells), n in zip(f["args"], args):
-        store(ram, cells, n)
+    for (typ, cells), n in zip(f["args"], args):
+        store(ram, cells, encode(typ, n))
     stats, ram, display = execute(
-        c.data, c.kind, ram, c.symbols["FN_MAIN"], c.symbols["DONE"], c.symbols["TRAP"]
+        c.data,
+        c.kind,
+        ram,
+        c.symbols["FN_MAIN"],
+        c.symbols["DONE"],
+        c.symbols["TRAP"],
+        domain=c.symbols.get("SQRT_TRAP"),
     )
     stats.update(
-        result=read(ram, f["result"]), rom=sum(map(bool, c.kind)), cells=len(f["used"])
+        result=decode(f["resultType"], read(ram, f["result"])),
+        rom=sum(map(bool, c.kind)),
+        cells=len(f["used"]),
     )
     return stats, ram, display
 

@@ -11,13 +11,14 @@ import sys
 from .. import assembler
 from ..console import encode, display
 from .compiler import Compiler
+from .number_bench import measure as numeric_bench
 from .runtime import ROOT, execute, read, run, store, write
 
 EX = Path("examples/fast")
 FW = Path("build/functional")
 # Released df45f62, core 0d2cb79, nominal 100 ns ticks. Keep the
 # original workloads separate from exploratory cases.
-BASELINE = {
+RELEASE_02 = {
     "sum-5": 888,
     "sum-20": 2808,
     "fibonacci-6": 1457,
@@ -34,6 +35,24 @@ BASELINE = {
     "copy": 60482,
     "sieve-32": 18585,
     "sieve-127": 83395,
+}
+BASELINE = {
+    "sum-5": 828,
+    "sum-20": 2748,
+    "fibonacci-6": 1001,
+    "fibonacci-12": 1853,
+    "gcd-21-15": 980,
+    "gcd-119-34": 1036,
+    "primes-7": 9837,
+    "primes-16": 50414,
+    "bubble-4": 3039,
+    "bubble-8": 11781,
+    "multiply-7-9": 1168,
+    "multiply-15-16": 1108,
+    "checksum": 37967,
+    "copy": 60449,
+    "sieve-32": 16397,
+    "sieve-127": 74747,
 }
 CASES = {
     "sum": [(5,), (20,)],
@@ -388,8 +407,10 @@ def main():
                 break
     cost = call_cost()
     meta = {
-        "baseline": dict(revision="df45f62", core="0d2cb79", ticks=BASELINE),
+        "baseline": dict(revision="2b02b96", core="0d2cb79", ticks=BASELINE),
+        "release02": dict(revision="df45f62", core="0d2cb79", ticks=RELEASE_02),
         "extended": extended(),
+        "fixed": numeric_bench(EX / "numeric", directory / "fixed"),
         "mixedMultiplyTicks": cost,
         "firmware": {
             f: hashlib.sha256((FW / f).read_bytes()).hexdigest()
@@ -434,14 +455,14 @@ def main():
             "",
             "## Release comparison in nominal µs",
             "",
-            "| Case | 0.2 O2 | Current O2 | Os |",
-            "|---|---:|---:|---:|",
+            "| Case | 0.2 O2 | 0.3 O2 | Current O2 | Os |",
+            "|---|---:|---:|---:|---:|",
         ]
     )
     for key, old in BASELINE.items():
         r = rows[key]
         lines.append(
-            f"| {key} | {old / 10:g} | {r['O2']['ticks'] / 10:g} | {r['Os']['ticks'] / 10:g} |"
+            f"| {key} | {RELEASE_02[key] / 10:g} | {old / 10:g} | {r['O2']['ticks'] / 10:g} | {r['Os']['ticks'] / 10:g} |"
         )
     lines += [
         "",
@@ -470,10 +491,25 @@ def main():
         "",
         f"Emulator revision `{rev}`. See `results.json` for the ROM and validity map hashes.",
     ]
+    lines.extend(
+        [
+            "",
+            "## Q4.12 and decimal, nominal µs",
+            "",
+            "| Kernel | Assembly | O0 | O1 | O2 | Os | П7 |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for name, row in meta["fixed"].items():
+        times = [
+            f"{row[tag]['ticks'] / 10:g}"
+            for tag in ("asm", "O0", "O1", "O2", "Os", "П7")
+        ]
+        lines.append("| " + " | ".join([name, *times]) + " |")
     (directory / "report.md").write_text("\n".join(lines) + "\n")
     regressions = [k for k, t in BASELINE.items() if rows[k]["O2"]["ticks"] > t]
     if rev.startswith("0d2cb79") and (
-        regressions or math.prod(ratios) ** (1 / len(ratios)) >= 1.08
+        regressions or math.prod(ratios) ** (1 / len(ratios)) >= 1.03
     ):
         raise ValueError(f"release performance budget exceeded: {regressions}")
 
