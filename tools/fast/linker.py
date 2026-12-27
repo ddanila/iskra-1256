@@ -5,6 +5,7 @@ import re
 from .syntax import NAME, TYPES, Procedure, parse
 from .backend import cell, width
 from .compiler import Compiler
+from .flow import smallest, static_cost
 from .layout import render
 
 RAM = {cell(i): i for i in range(256)}
@@ -277,6 +278,40 @@ def place(reserved, blocks, preference):
 
 
 def project(spec, expanded, check):
+    if spec.get("opt") == "s":
+
+        def build(level):
+            image = _project(dict(spec, opt=level), expanded, check)
+            image["debug"]["decisions"].append(f"size selected O{level}")
+            return image
+
+        return smallest(
+            build,
+            lambda r: (
+                -r["link"]["free"],
+                static_cost(r["bytes"], r["debug"]["pcs"], r["debug"]["paired"]),
+            ),
+        )
+    try:
+        return _project(spec, expanded, check)
+    except ValueError as exc:
+        if spec.get("opt", 2) != 2 or not any(
+            msg in str(exc)
+            for msg in (
+                "exceeds 16 KiB",
+                "overlaps",
+                "exceeds page",
+                "no contiguous ROM space",
+                "unstable page",
+            )
+        ):
+            raise
+        image = _project(dict(spec, opt=1), expanded, check)
+        image["debug"]["decisions"].append("layout fallback O1")
+        return image
+
+
+def _project(spec, expanded, check):
     if spec.get("version", 1) != 1:
         raise ValueError("unsupported project version")
     entry = spec["entry"]
@@ -475,6 +510,9 @@ def project(spec, expanded, check):
     debug = dict(
         version=1,
         pcs=pcs,
+        paired=c.paired(symbols) if fast else (0, 0),
+        locations=c.locations(symbols) if fast else [],
+        decisions=c.decisions if fast else [],
         frames=frames,
         initial=initial,
         kib=kib,

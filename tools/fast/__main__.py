@@ -16,7 +16,9 @@ def main():
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("--asm", action="append", type=Path, default=[])
-    parser.add_argument("-O", type=int, choices=range(3))
+    parser.add_argument(
+        "-O", type=lambda x: x if x == "s" else int(x), choices=(0, 1, 2, "s")
+    )
     parser.add_argument("-o", type=Path)
     parser.add_argument("--kib", type=int, choices=[4, 8, 16, 32, 48, 64])
     parser.add_argument("--arg", action="append", type=lambda x: int(x, 0))
@@ -87,6 +89,8 @@ def main():
             if spec["entry"].endswith(".fast"):
                 meta = dict(
                     frames=debug["frames"],
+                    locations=debug["locations"],
+                    decisions=debug["decisions"],
                     sourceLines={
                         str(pc): loc["line"] for pc, loc in debug["pcs"].items()
                     },

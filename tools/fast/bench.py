@@ -15,6 +15,26 @@ from .runtime import ROOT, execute, read, run, store, write
 
 EX = Path("examples/fast")
 FW = Path("build/functional")
+# Released df45f62, core 0d2cb79, nominal 100 ns ticks. Keep the
+# original workloads separate from exploratory cases.
+BASELINE = {
+    "sum-5": 888,
+    "sum-20": 2808,
+    "fibonacci-6": 1457,
+    "fibonacci-12": 2705,
+    "gcd-21-15": 1200,
+    "gcd-119-34": 1228,
+    "primes-7": 9877,
+    "primes-16": 50454,
+    "bubble-4": 3487,
+    "bubble-8": 13373,
+    "multiply-7-9": 1168,
+    "multiply-15-16": 1108,
+    "checksum": 38040,
+    "copy": 60482,
+    "sieve-32": 18585,
+    "sieve-127": 83395,
+}
 CASES = {
     "sum": [(5,), (20,)],
     "fibonacci": [(6,), (12,)],
@@ -180,7 +200,7 @@ def benchmark(name, args, out):
         ram[256:512] = data
     expected = oracle(name, args, data)
     result = {}
-    for tag in ("asm", "O0", "O2"):
+    for tag in ("asm", "O0", "O2", "Os"):
         initial = ram.copy()
         if tag == "asm":
             src = (EX / f"{name}.asm").read_text()
@@ -195,9 +215,12 @@ def benchmark(name, args, out):
             if name in RESULT:
                 stats["result"] = read(memory, [RESULT[name]])
         else:
-            c = Compiler((EX / f"{name}.fast").read_text(), int(tag[1]))
+            c = Compiler(
+                (EX / f"{name}.fast").read_text(), "s" if tag == "Os" else int(tag[1])
+            )
             write(c, out.parent / f"{name}-{tag}")
             stats, memory, _ = run(c, args, initial)
+            stats["decisions"] = c.decisions
         if name == "copy":
             stats["result"] = list(memory[512:768])
         if name == "bubble":
@@ -243,6 +266,88 @@ def call_cost():
     return dict(total=total, inner=inner, overhead=total - inner)
 
 
+def extended():
+    # Report separately. These comparisons use O0 and independent oracles.
+    rows = {}
+
+    def sample(name, src, args, want, data=b""):
+        row = {}
+        for level in (0, 2, "s"):
+            c = Compiler(src, level)
+            ram = bytearray(4096)
+            ram[256 : 256 + len(data)] = data
+            stats, after, _ = run(c, args, ram)
+            got = after[256 : 256 + len(data)] if data else stats["result"]
+            if got != want:
+                raise ValueError(f"{name} O{level} gave {got}")
+            row[f"O{level}"] = dict(stats, decisions=c.decisions)
+        rows[name] = row
+
+    for name, args in [
+        ("gcd", (255, 1)),
+        ("gcd", (255, 255)),
+        ("fibonacci", (255,)),
+        ("sieve", (0,)),
+        ("sieve", (2,)),
+    ]:
+        sample(
+            name + str(args),
+            (EX / f"{name}.fast").read_text(),
+            args,
+            oracle(name, args, []) & 255,
+        )
+    for name, data in [
+        ("ascending", bytes(range(16))),
+        ("descending", bytes(reversed(range(16)))),
+        ("equal", bytes([3] * 16)),
+    ]:
+        sample(
+            name,
+            (EX / "bubble.fast").read_text(),
+            [len(data)],
+            bytes(sorted(data)),
+            data,
+        )
+    for expr, expected in [
+        ("x * 3", 253),
+        ("x / 7", 36),
+        ("x shr y", 1),
+        ("x shl y", 128),
+    ]:
+        sample(
+            expr,
+            f"proc main(x: byte,y: byte): byte\nreturn {expr}\nend",
+            [255, 7],
+            expected,
+        )
+    sample(
+        "word boundary", "proc main(x: word): bool\nreturn x + 1 > x\nend", [65535], 0
+    )
+    sample(
+        "pages",
+        "byte a[256]\nbyte b[256]\nproc main(x: byte): byte\na[x]=9\nb[x]=7\nreturn a[x]+b[x]\nend",
+        [255],
+        16,
+    )
+    sample(
+        "pressure",
+        "proc main(x: byte): byte\n"
+        + "".join(f"byte v{i}=x+{i}\n" for i in range(25))
+        + "return "
+        + "+".join(f"v{i}" for i in range(25))
+        + "\nend",
+        [17],
+        725 & 255,
+    )
+    sample(
+        "calls",
+        "proc triple(x: byte): byte\nreturn x*3\nend\nproc main(n: byte): byte\nreturn triple(triple(n))\nend",
+        [37],
+        333 & 255,
+    )
+    return rows
+
+
 def main():
     directory = ROOT / "bench"
     directory.mkdir(exist_ok=True, parents=True)
@@ -283,6 +388,8 @@ def main():
                 break
     cost = call_cost()
     meta = {
+        "baseline": dict(revision="df45f62", core="0d2cb79", ticks=BASELINE),
+        "extended": extended(),
         "mixedMultiplyTicks": cost,
         "firmware": {
             f: hashlib.sha256((FW / f).read_bytes()).hexdigest()
@@ -322,6 +429,20 @@ def main():
         "",
         f"Geometric mean O2 / assembly across input cases is {math.prod(ratios) ** (1 / len(ratios)):.3f}.",
     ]
+    lines.extend(
+        [
+            "",
+            "## Release comparison in nominal µs",
+            "",
+            "| Case | 0.2 O2 | Current O2 | Os |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for key, old in BASELINE.items():
+        r = rows[key]
+        lines.append(
+            f"| {key} | {old / 10:g} | {r['O2']['ticks'] / 10:g} | {r['Os']['ticks'] / 10:g} |"
+        )
     lines += [
         "",
         "## Native resources",
@@ -350,6 +471,11 @@ def main():
         f"Emulator revision `{rev}`. See `results.json` for the ROM and validity map hashes.",
     ]
     (directory / "report.md").write_text("\n".join(lines) + "\n")
+    regressions = [k for k, t in BASELINE.items() if rows[k]["O2"]["ticks"] > t]
+    if rev.startswith("0d2cb79") and (
+        regressions or math.prod(ratios) ** (1 / len(ratios)) >= 1.08
+    ):
+        raise ValueError(f"release performance budget exceeded: {regressions}")
 
 
 if __name__ == "__main__":

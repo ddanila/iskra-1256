@@ -64,6 +64,8 @@ def write(c, prefix):
     prefix.with_suffix(".asm").write_text(c.source)
     meta = dict(
         frames=c.frames,
+        locations=c.locations(c.symbols),
+        decisions=c.decisions,
         sourceLines=c.mapping,
         romBytes=sum(map(bool, c.kind)),
         ramKiB=c.kib,

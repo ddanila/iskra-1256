@@ -1,4 +1,4 @@
-# FAST v0.2 for the Iskra-1256
+# FAST v0.3 for the Iskra-1256
 
 FAST compiles structured programs to native code for a replacement 16 KiB
 ROM. The target is the original processor. A program owns the machine from
@@ -179,8 +179,8 @@ python3 -m tools.fast run examples/fast/projects/move.fast --asm examples/fast/l
 ```
 
 The library multiply uses a loop to save ROM. On the 4 KiB model the
-two-argument FAST wrapper for 7 × 9 took 266.4 µs. Its argument copies,
-call, return and result handling cost 31 µs in total. The inline multiply
+two-argument FAST wrapper for 7 × 9 took 254.4 µs. Its argument copies,
+call, return and result handling cost 19 µs in total. The inline multiply
 benchmark below uses unrolled code. Compare the separate measurements
 in `make fast-bench`.
 
@@ -208,8 +208,33 @@ constants, removes unreachable procedures and simplifies assignments.
 The default `-O2` also uses retained-address stores, carries for loop
 tests, constant PAGE hoisting, short inlining, direct indexed operands
 and selected constant-multiply tables. An ascending sum from zero can
-run backwards. These are local optimizations. Division uses repeated
-subtraction and variable bit operations can be expensive.
+run backwards. Division uses repeated subtraction and
+variable bit operations can be expensive.
+
+O2 can reuse a local result cell, transfer simple arguments directly and
+rotate a pair of byte registers across two iterations of a countdown loop.
+For a subtraction loop with complementary updates it retains the trial
+difference for both comparison and assignment. The [flow pass](../tools/fast/flow.py)
+tracks live cells and constant PAGE definitions through branches in the
+main procedure. Calls and instructions with unknown effects stop this pass.
+Raw memory access, page parameters and inline assembly disable the new
+frame transformations. The debugger uses half-open PC ranges in
+`debug.locations` to override a variable's home cells. A null location
+means the compiler cannot give a reliable value.
+
+Use `-Os` or `"opt": "s"` in a project to assemble and link the O2, O1
+and O0 candidates and select the fewest occupied bytes. Ties use static instruction time, counting
+a paired loop body at half cost per source iteration. This estimate cannot
+predict loop counts.
+The debug map records the selection and other transformations in
+`decisions`. If O2 runs out of layout space the linker retries O1.
+
+Run `python3 -m tools.fast.search` to reproduce the bounded arithmetic
+search. It considers up to four instructions, checks the accumulator,
+both flags and retained register for every applicable input, and verifies
+the [reviewed rules](../tools/fast/rules.py) for small multipliers and
+large byte constants. These instructions overwrite both flags before
+reading them. The browser only needs the selected rules.
 
 The [checksum](../examples/fast/checksum.fast) uses this seven-byte loop.
 
@@ -224,8 +249,8 @@ again:
 ```
 
 The final subtraction wraps zero to 255 and clears W2. The loop costs
-14.8 nominal microseconds per byte. The full 256-byte run includes setup,
-restoring the loop index and moving the result to the return cell.
+14.8 nominal microseconds per byte. The full 256-byte run includes setup. The dead loop
+index needs no restoration and the sum stays in its return cell.
 
 ## Reproduce the comparison
 
@@ -243,30 +268,35 @@ generated assembly and keyboard listings. Values are from the
 [functional timing model](functional.md), with the partly reconstructed
 П7 image. They do not measure physical hardware.
 
-The initial run with emulator revision `0d2cb79` gave these nominal
+FAST 0.3 with emulator revision `0d2cb79` gave these nominal
 microseconds on the 4 KiB model. Each row uses the larger input where
 two sizes were tested.
 
 | Kernel | Hand assembly | FAST O0 | FAST O2 | П7 |
 |---|---:|---:|---:|---:|
-| Sum through 20 | 270.8 | 544.4 | 280.8 | 120303.0 |
-| Fibonacci 12 | 185.3 | 470.6 | 270.5 | 99250.2 |
-| GCD of 119 and 34 | 103.6 | 147.2 | 122.8 | 24857.3 |
-| Prime count through 16 | 4917.1 | 6440.7 | 5045.4 | 1367392.8 |
-| Sort 8 bytes | 1158.5 | 2110.5 | 1337.3 | 319990.4 |
+| Sum through 20 | 270.8 | 544.4 | 274.8 | 120303.0 |
+| Fibonacci 12 | 185.3 | 470.6 | 185.3 | 99250.2 |
+| GCD of 119 and 34 | 103.6 | 147.2 | 103.6 | 24857.3 |
+| Prime count through 16 | 4917.1 | 6440.7 | 5041.4 | 1367392.8 |
+| Sort 8 bytes | 1158.5 | 2110.5 | 1178.1 | 319990.4 |
 | Multiply 15 by 16 | 110.8 | 118.8 | 110.8 | 3289.0 |
-| Checksum | 3796.7 | 9118.9 | 3804.0 | — |
-| Copy one page | 6044.9 | 8984.9 | 6048.2 | — |
-| Sieve through 127 | 7397.5 | 11249.6 | 8339.5 | — |
+| Checksum | 3796.7 | 9118.9 | 3796.7 | — |
+| Copy one page | 6044.9 | 8984.9 | 6044.9 | — |
+| Sieve through 127 | 7397.5 | 11249.6 | 7474.7 | — |
 
-The geometric mean of FAST O2 time divided by assembly time was 1.125
-across all 16 input cases. The unrolled multiply matches assembly.
-Fibonacci has the largest gap. The handwritten loop alternates destination
-registers while FAST copies both values each iteration. GCD tests equality
-and order separately. Sorting retains two elements for a potential swap.
-The sieve saves the upper bound and materializes each flag. Prime counting
-uses trial subtraction and a separate divisor test. The sum and page
-operations pay mostly for entry and result handling.
+Across the original 16 inputs the geometric mean of O2 time divided by
+assembly time is 1.010. FAST 0.2 at `df45f62` measured 1.125 with the
+same emulator and inputs. Fibonacci, GCD, multiply, checksum and copy
+match the handwritten controls. Sorting four bytes takes 303.9 µs
+against 304.9 µs for assembly. With eight bytes the extra address
+arithmetic outweighs the saved initial loop tests. The largest relative
+gap is the four microseconds spent copying the initial index for sum(5).
+
+The report compares each case with its 0.2 timing. On the baseline core,
+`make fast-bench` fails if any original case slows down or if the geometric
+mean reaches 1.08. The separate `extended` results cover edge values,
+sorting distributions, spills, page changes, shifts and calls. These
+additional workloads do not enter the historical mean.
 
 ### Timing boundaries and inputs
 

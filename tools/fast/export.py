@@ -36,7 +36,17 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     package = {
         k: (Path("tools/fast") / (k + ".py")).read_text()
-        for k in ("__init__", "backend", "compiler", "syntax", "layout", "linker")
+        for k in (
+            "__init__",
+            "backend",
+            "loops",
+            "flow",
+            "rules",
+            "compiler",
+            "syntax",
+            "layout",
+            "linker",
+        )
     }
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     pin = subprocess.check_output(

@@ -3,6 +3,8 @@
 from collections import Counter
 import operator
 import re
+from . import flow
+from .loops import tail_loop
 from .syntax import parse, NAME
 from .backend import Backend, cell, extend, literal, width
 from .layout import Group, pack, size
@@ -38,7 +40,28 @@ def returns(body):
 
 class Compiler(Backend):
     def __init__(self, source, opt=2, kib=4, *, modules=None, generate=True):
+        if opt == "s":
+            if not generate:
+                raise ValueError("size selection requires linked candidates")
+
+            def cost(c):
+                from .projects import check
+
+                return sum(map(bool, c.kind)), flow.static_cost(
+                    c.data, check(c.source)["starts"], c.paired(c.symbols)
+                )
+
+            best = flow.smallest(
+                lambda level: Compiler(source, level, kib, modules=modules), cost
+            )
+            self.__dict__.update(best.__dict__)
+            self.decisions.append(f"size selected O{self.opt}")
+            return
         super().__init__(opt)
+        self.decisions = []
+        self.hidden = set()
+        self.rotated = None
+        self.safe = opt == 2 and not re.search(r"\b(?:asm|peek|poke|page)\b", source)
         self.kib = kib
         self.globals, self.procs = parse(source)
         self.externals = modules or {}
@@ -81,13 +104,57 @@ class Compiler(Backend):
             self.emit("trap:", "JMP trap")
             if opt == 2:
                 self.optimize()
+                if self.safe:
+                    flow.optimize(self)
             if not generate:
                 return
-            self.source, self.data, self.kind, self.symbols, self.mapping = pack(
-                self.groups
-            )
+            try:
+                self.source, self.data, self.kind, self.symbols, self.mapping = pack(
+                    self.groups
+                )
+            except ValueError as exc:
+                if opt != 2 or not any(
+                    msg in str(exc)
+                    for msg in ("exceeds 16 KiB", "exceeds page", "unstable page")
+                ):
+                    raise
+                fallback = Compiler(source, 1, kib, modules=modules)
+                self.__dict__.update(fallback.__dict__)
+                self.decisions.append("layout fallback O1")
         except ValueError as exc:
             raise ValueError(f"line {self.line}: {exc}") from exc
+
+    def paired(self, symbols):
+        if self.rotated:
+            return symbols[self.pair_start.upper()], symbols["DONE"]
+        return 0, 0
+
+    def locations(self, symbols):
+        # Half-open instruction intervals override the static frame.
+        ranges = (
+            [
+                dict(
+                    names=sorted(self.hidden),
+                    start=symbols["FN_MAIN"],
+                    end=symbols["DONE"] + 1,
+                    cells=None,
+                )
+            ]
+            if self.hidden
+            else []
+        )
+        if self.rotated:
+            a, b, lo, hi = self.rotated
+            v = self.frames["main"]["variables"]
+            ranges.append(
+                dict(
+                    names=[a],
+                    start=symbols[lo.upper()],
+                    end=symbols[hi.upper()],
+                    cells=v[b][1],
+                )
+            )
+        return ranges
 
     def optimize(self):
         # A local jump to the following block needs no instruction. If
@@ -222,14 +289,30 @@ class Compiler(Backend):
         if p.result:
             if not returns(p.body):
                 raise ValueError("missing return in " + name)
-            self.result = self.scratch(width(p.result))
-            self.free = self.free[len(self.result) :]
+            last = p.body[-1][1]
+            if (
+                self.safe
+                and len([n for n in nodes if n and n[0] == "return"]) == 1
+                and last[0] == "return"
+                and isinstance(last[1], str)
+                and last[1] not in self.global_env
+                and self.lookup(last[1])[0] == p.result
+                and isinstance(self.lookup(last[1])[1][0], str)
+            ):
+                self.result = self.lookup(last[1])[1]
+                self.decisions.append("return coalescing")
+            else:
+                self.result = self.scratch(width(p.result))
+                self.free = self.free[len(self.result) :]
         self.temp = self.high = 0
         self.exit = self.label()
-        self.block(p.body)
+        if not (self.safe and name == "main" and tail_loop(self, p.body)):
+            self.block(p.body)
         self.line = p.line
         if self.groups[-1].ops == ["JMP " + self.exit]:
             self.groups.pop()
+        if self.safe and p.body and p.body[-1][1][0] == "return":
+            self.line = p.body[-1][0]
         self.mark(self.exit)
         self.emit(*(["done:", "JMP done"] if name == "main" else ["RET"]))
         self.frames[name] = dict(
@@ -331,7 +414,7 @@ class Compiler(Backend):
             return finish(t, v)
         op = e[0]
         if op == "call":
-            return finish(*self.call(e))
+            return finish(*self.call(e, direct_result=self.safe and dest is not None))
         if op == "index":
             src = self.address(e)
             d = self.scratch() if not dest else dest[1][:1]
@@ -406,7 +489,7 @@ class Compiler(Backend):
             self.bitwise(op, d, a, b)
         return finish(t, d)
 
-    def call(self, e):
+    def call(self, e, direct_result=False):
         _, name, *args = e
         if name in self.procs:
             f = self.frames[name]
@@ -414,11 +497,17 @@ class Compiler(Backend):
             if len(args) != len(f["args"]):
                 raise ValueError("argument count for " + name)
             vals = []
+            direct = self.safe and all(isinstance(a, (int, str)) for a in args)
             for a in args:
                 t, v = self.value(a)
+                if direct:
+                    vals.append((t, v))
+                    continue
                 tmp = self.scratch(len(v))
                 self.move(tmp, v)
                 vals.append((t, tmp))
+            if direct and args:
+                self.decisions.append("direct argument transfer")
             for (t, v), (dt, d) in zip(vals, f["args"]):
                 if len(v) > len(d) or dt == "bool" and t != "bool":
                     raise ValueError("argument type for " + name)
@@ -427,7 +516,8 @@ class Compiler(Backend):
             if (
                 self.opt == 2
                 and name not in self.externals
-                and sum(size(o) for g in body for o in g.ops) <= 4
+                and sum(size(o) for g in body for o in g.ops)
+                <= (10 if self.safe else 4)
                 and all(
                     not o.endswith(":")
                     and not o.startswith(("JMP", "BW", "BNW", "CALL"))
@@ -445,6 +535,9 @@ class Compiler(Backend):
                     self.emit("CALL fn_" + name)
             self.page = None
             if p.result:
+                if direct_result:
+                    self.decisions.append("direct result transfer")
+                    return p.result, f["result"]
                 tmp = self.scratch(len(f["result"]))
                 self.move(tmp, f["result"])
                 return p.result, tmp
@@ -535,7 +628,19 @@ class Compiler(Backend):
                 self.mark(start)
                 if op != "repeat":
                     self.branch(s[1], end, False)
-                self.block(s[2])
+                if self.safe and op == "while" and self.entered(s[1], s[2]):
+                    init, loop, *rest = s[2]
+                    self.block([init])
+                    self.line, inner = loop
+                    inner_start = self.label()
+                    self.mark(inner_start)
+                    self.block(inner[2])
+                    self.line = loop[0]
+                    self.branch(inner[1], inner_start, True)
+                    self.block(rest)
+                    self.decisions.append("guarded loop entry")
+                else:
+                    self.block(s[2])
                 if op == "while":
                     self.emit("JMP " + start)
                 if op == "repeat":
@@ -548,6 +653,27 @@ class Compiler(Backend):
                     end = last
                 self.mark(end)
         self.temp = base
+
+    def entered(self, test, body):
+        # The outer guard proves the first inner condition after initialization.
+        if len(body) < 2:
+            return False
+        init, inner = body[0][1], body[1][1]
+        if (
+            init[0] != "decl"
+            or init[2] != "byte"
+            or not isinstance(init[4], int)
+            or inner[0] != "while"
+        ):
+            return False
+        cond = inner[1]
+        return (
+            isinstance(cond, tuple)
+            and cond[:2] == ("<", init[1])
+            and isinstance(cond[2], str)
+            and cond[2] != init[1]
+            and test == (">", cond[2], init[4])
+        )
 
     def countdown(self, test, body):
         # Move the decrement to the test when the body cannot observe it.
@@ -605,7 +731,19 @@ class Compiler(Backend):
         _, limit = self.value(last)
         if len(limit) != 1:
             raise ValueError("for limit must be byte")
-        if not isinstance(limit[0], int):
+        invariant = (
+            self.safe
+            and isinstance(last, str)
+            and last != name
+            and not any(
+                x
+                and (x[0] == "call" or x[0] in ("set", "for", "decl") and x[1] == last)
+                for x in walk(body)
+            )
+        )
+        if invariant:
+            self.decisions.append("invariant loop bound")
+        if not isinstance(limit[0], int) and not invariant:
             saved = self.scratch()
             self.move(saved, limit)
             limit = saved
@@ -650,7 +788,24 @@ class Compiler(Backend):
             self.emit("ADD " + d[0], "SUBK.ST 1", "BW2 " + start)
             self.move(d, (first if reverse else 0,))
         else:
-            self.compare("=", d, limit, end)
+            if (
+                self.safe
+                and not down
+                and limit != (0,)
+                and not any(
+                    x
+                    and (
+                        x[0] == "call"
+                        or x[0] in ("set", "for", "decl")
+                        and x[1] == name
+                    )
+                    for x in walk(body)
+                )
+            ):
+                self.emit(*self.difference(d[0], limit[0]), "BW2 " + end)
+                self.decisions.append("induction carry exit")
+            else:
+                self.compare("=", d, limit, end)
             self.addsub(d, d, (1,), down)
             self.emit("JMP " + start)
         self.mark(end)

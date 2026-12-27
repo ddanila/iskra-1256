@@ -1,6 +1,7 @@
 """Instruction selection. Each public operation starts and ends with ACC clear."""
 
 from .layout import Group
+from .rules import PRODUCTS, IMMEDIATES
 
 
 def cell(n):
@@ -64,6 +65,8 @@ class Backend:
             return ["ADD " + x]
         if x == 0:
             return []
+        if self.opt == 2 and x in IMMEDIATES:
+            return [IMMEDIATES[x]]
         return [f"ADDK {x}" if self.opt == 2 and x <= 4 else f"ADDI {x}"]
 
     def move(self, d, s):
@@ -245,6 +248,16 @@ class Backend:
         if all(isinstance(x, int) for x in a):
             a, b = b, a
         a, b = extend(a, w), extend(b, w)
+        if (
+            self.opt == 2
+            and w == 1
+            and b[0] in PRODUCTS
+            and isinstance(a[0], str)
+            and len(a[0]) == 2
+        ):
+            self.emit(*(op.replace("X", a[0]) for op in PRODUCTS[b[0]]), "ST " + d[0])
+            self.decisions.append("short constant product")
+            return
         t = d if self.opt == 2 and not set(d).intersection(a + b) else self.scratch(w)
         self.move(t, (0,))
         bits = range(8 * w)
