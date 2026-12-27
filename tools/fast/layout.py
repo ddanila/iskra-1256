@@ -22,7 +22,7 @@ def size(op):
     return 1
 
 
-def render(groups, external=None, reserved=()):
+def render(groups, external=None, reserved=(), base=0):
     # Boundaries between groups have ACC zero. DISPATCH via a single inline
     # vector transfers anywhere in the ROM and sets the new call bank.
     # Reserve the prefix before the first fixed byte in each page for FAST.
@@ -35,7 +35,7 @@ def render(groups, external=None, reserved=()):
         labels = {key: pc // 256 for key, pc in (external or {}).items()}
         loc = {}
         pages = {}
-        page = 0
+        page = base // 256
         used = 0
         for i, g in enumerate(groups):
             length = 0
@@ -91,6 +91,9 @@ def render(groups, external=None, reserved=()):
         emit(f"DISPATCH page({target})", True)
         emit(f".byte lo({target})", True)
 
+    if base:
+        g = groups[0]
+        emit(f".org {base}", True)
     for i, g in enumerate(groups):
         if i in pages:
             target = f"page_{i}"

@@ -52,7 +52,9 @@ def read_files(paths):
         if name in files:
             raise ValueError("duplicate project file " + name)
         files[name] = path.read_text()
-        for inc in re.findall(r'(?im)^\s*\.include\s+"([^"]+)"', files[name]):
+        for inc in re.findall(
+            r'(?im)^\s*(?:\.include|import)\s+"([^"]+)"', files[name]
+        ):
             target = Path(name).parent / inc
             if target.is_absolute() or ".." in target.parts:
                 raise ValueError("invalid include")
@@ -67,6 +69,11 @@ def read_files(paths):
 def save(result, prefix):
     prefix.parent.mkdir(parents=True, exist_ok=True)
     assembler.write(prefix, result["source"])
+    if "tape" in result["debug"]:
+        prefix.with_suffix(".tap").write_bytes(bytes(result["debug"]["tape"]))
+        prefix.with_suffix(".boot.bin").write_bytes(
+            bytes(result["debug"]["loader"]).ljust(8192, b"\0")
+        )
     prefix.with_suffix(".asm").write_text(result["source"])
     for key in ("link", "debug"):
         prefix.with_suffix("." + key + ".json").write_text(

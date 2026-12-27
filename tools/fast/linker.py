@@ -8,6 +8,8 @@ from .compiler import Compiler
 from .numeric import encode
 from .flow import smallest, static_cost
 from .layout import render
+from .modules import sources
+from .ram_exec import BASE, bootstrap, cassette
 
 RAM = {cell(i): i for i in range(256)}
 CALL = re.compile(r"(?i)^(?:(\.?\w+):\s*)?CALL\s+([a-z_]\w*)$")
@@ -155,25 +157,26 @@ def split(rows):
     return fixed, modules
 
 
-def declarations(source, modules, entry):
+def declarations(source, modules, entry, locations=None):
     lines = source.splitlines()
     imports = {}
     for i, line in enumerate(lines):
         s = line.split("//")[0].strip()
         if not s.startswith("extern "):
             continue
+        filename, num = locations[i + 1] if locations else (entry, i + 1)
         try:
             _, decl = parse(s[7:] + "\nend")
         except ValueError as exc:
-            raise ValueError(f"{entry}:{i + 1}: invalid extern declaration") from exc
+            raise ValueError(f"{filename}:{num}: invalid extern declaration") from exc
         name, p = next(iter(decl.items()))
         if name in imports or name not in modules:
-            raise ValueError(f"{entry}:{i + 1}: duplicate or missing external {name}")
+            raise ValueError(f"{filename}:{num}: duplicate or missing external {name}")
         m = modules[name]
         if p.result != m.signature.result or [t for _, t in p.args] != [
             t for _, t in m.signature.args
         ]:
-            raise ValueError(f"{entry}:{i + 1}: signature mismatch for {name}")
+            raise ValueError(f"{filename}:{num}: signature mismatch for {name}")
         imports[name] = m
         lines[i] = ""
     return "\n".join(lines), imports
@@ -320,24 +323,49 @@ def _project(spec, expanded, check):
     files = spec["files"]
     if entry not in files or not entry.endswith((".fast", ".asm")):
         raise ValueError("missing entry file")
-    if any(n.endswith(".fast") and n != entry for n in files):
-        raise ValueError("only one FAST source per project")
+    if entry.endswith(".asm") and any(n.endswith(".fast") for n in files):
+        raise ValueError("assembly entry cannot import FAST")
     if sum(len(s.encode()) for s in files.values()) >= 1048576:
         raise ValueError("project exceeds 1 MiB")
     opt = spec.get("opt", 2)
-    kib = spec.get("kib", 4)
+    target = spec.get("target", "rom")
+    if target not in ("rom", "ram-exec"):
+        raise ValueError("unknown target")
+    base = BASE if target == "ram-exec" else 0
+    kib = spec.get("kib", 16 if base else 4)
+    if base and kib < 16:
+        raise ValueError("RAM execution requires 16 KiB")
     if opt not in (0, 1, 2) or kib not in (4, 8, 16, 32, 48, 64):
         raise ValueError("invalid optimization level or RAM size")
     fixed, modules = split(expanded)
     shared = [r for r in fixed if r["text"].split()[0].lower() in (".equ", ".reg")]
     fast = entry.endswith(".fast")
     if fast:
-        source, imports = declarations(files[entry], modules, entry)
+        combined, locations = sources(entry, files)
+        source, imports = declarations(combined, modules, entry, locations)
         try:
             c = Compiler(source, opt, kib, modules=imports, generate=False)
         except ValueError as exc:
-            raise ValueError(entry + ":" + str(exc).removeprefix("line ")) from exc
+            match = re.match(r"line (\d+): (.*)", str(exc))
+            if match:
+                file, line = locations.get(int(match[1]), (entry, 0))
+                raise ValueError(f"{file}:{line}: {match[2]}") from exc
+            raise ValueError(entry + ":" + str(exc)) from exc
+        if base and c.array > 32:
+            raise ValueError("array overlaps executable RAM")
         frames = c.frames
+        if re.search(r"\bdecimal\b", source) and any(
+            RAM[x] < 24
+            for module in imports.values()
+            for _, cells in module.frame["args"]
+            for x in cells
+        ):
+            raise ValueError("decimal scratch cannot hold persistent arguments")
+        for proc, frame in frames.items():
+            if proc in c.externals:
+                continue
+            for key, line in frame["declarations"].items():
+                frame["declarations"][key] = locations[line][1]
     else:
         frames = {}
     far = {name: set() for name in ["", *modules]}
@@ -369,12 +397,18 @@ def _project(spec, expanded, check):
             fail(fixed[0], "fixed code alongside FAST needs .org")
         rows = []
         if fast:
-            generated, origins = render(c.groups, positions, reserved)
+            generated, origins = render(c.groups, positions, reserved, base)
             owner = "startup"
             for i, text in enumerate(generated.splitlines(), 1):
                 if text.startswith("fn_") and text.endswith(":"):
                     owner = text[3:-1]
-                rows.append(dict(file=entry, text=text, proc=owner, **origins[i]))
+                origin = origins[i].copy()
+                file, origin["line"] = locations[origin["line"]]
+                if origin.get("original"):
+                    original, origin["original"] = locations[origin["original"]]
+                    if original != file:
+                        origin["originalFile"] = original
+                rows.append(dict(file=file, text=text, proc=owner, **origin))
             fake = [
                 dict(r, text="CALL13 0")
                 if r["text"].strip().startswith("CALL13 ")
@@ -401,7 +435,7 @@ def _project(spec, expanded, check):
             for offset, target in calls.values():
                 votes[target][(positions.get(name, 0) + offset) // 8192] += 2
         preference = {k: int(b > a) for k, (a, b) in votes.items()}
-        placed = place(reserved, blocks, preference)
+        placed = place(reserved | set(range(base)), blocks, preference)
         newfar = {name: set() for name in far}
         for name, calls in links.items():
             for index, (offset, target) in calls.items():
@@ -427,7 +461,11 @@ def _project(spec, expanded, check):
         raise ValueError("empty project")
     result, source = assemble(rows, check)
     starts = {int(p): n for p, n in result["starts"].items()}
-    if 0 not in starts:
+    if base and (base not in starts or any(int(a) < base for a in result["lines"])):
+        raise ValueError(
+            "RAM execution requires entry at $2000 and all code in upper bank"
+        )
+    if not base and 0 not in starts:
         raise ValueError("expected entry instruction at 0000")
     rom = result["bytes"]
     kind = result["kind"]
@@ -460,6 +498,8 @@ def _project(spec, expanded, check):
         )
         if row.get("inline"):
             loc.update(inline=row["inline"], original=row["original"])
+        if row.get("originalFile"):
+            loc["originalFile"] = row["originalFile"]
         if row.get("via"):
             loc["via"] = row["via"]
         if row.get("generated") or not line:
@@ -496,7 +536,7 @@ def _project(spec, expanded, check):
             v[0]
             for f in frames.values()
             for t, v in f["variables"].values()
-            if t == "array"
+            if t in ("array", "decimal_array", "matrix", "string")
         }
     )
     link = dict(
@@ -523,6 +563,19 @@ def _project(spec, expanded, check):
         ram=RAM,
         lines=result["lines"],
     )
+    if fast and c.range_trap:
+        debug["rangeTrap"] = symbols["RANGE_TRAP"]
+    if base:
+        end = max(map(int, result["lines"])) + 1
+        debug["target"] = target
+        debug["tape"] = list(cassette(rom[base:end]))
+        loader = check(bootstrap())
+        if "error" in loader:
+            raise ValueError(loader["error"])
+        debug["loader"] = loader["bytes"][:256]
+        debug["rejected"] = loader["symbols"]["REJECTED"]
+        link["capacity"] = BASE
+        link["free"] -= BASE
     return dict(
         source=source, link=link, debug=debug, bytes=rom, kind=kind, symbols=symbols
     )

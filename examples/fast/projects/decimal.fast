@@ -1,0 +1,6 @@
+// Whole cents, including values larger than JavaScript's safe integer range.
+proc main(balance: decimal, deposit: decimal): decimal
+    bool overflow = add_carry(balance, deposit)
+    decimal total = balance + deposit
+    return total
+end

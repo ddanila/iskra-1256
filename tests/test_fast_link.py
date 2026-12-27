@@ -29,11 +29,14 @@ def run(image):
 class Link(unittest.TestCase):
     def test_examples(self):
         for i, spec in enumerate(lessons()):
-            if i == 3:
+            if spec["entry"] in ("move.fast", "calculator.fast"):
                 continue
             image = build(spec)
             timing, result, ram, _ = run(image)
-            self.assertEqual(result, [210, 1, 63, None, 144, 0, 65535, 7424][i])
+            self.assertEqual(
+                result,
+                [210, 1, 63, None, 144, 0, 65535, 7424, 0x9007199254741000, 0][i],
+            )
             if i in (2, 5):
                 self.assertEqual(ram[34], 63)
                 raw = bytes(image["bytes"] + image["kind"])

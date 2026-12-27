@@ -1,6 +1,6 @@
-# FAST v0.4.2 for the Iskra-1256
+# FAST 1.0 for the Iskra-1256
 
-FAST compiles structured programs to native code for a replacement 16 KiB
+By default FAST compiles structured programs to native code for a replacement 16 KiB
 ROM. The target is the original processor. A program owns the machine from
 power-on, including page zero and the peripherals. There is no П7 runtime
 in the generated image.
@@ -131,6 +131,75 @@ rescaling. Use `mulwide(x,y)` to retain the full signed product as a
 `mulwide(x,x) + mulwide(y,y)` with 67108864 for an escape radius of two
 when the sum is known to fit a signed 32-bit value.
 
+Use `q12(product)` to return a wide product to Q4.12 with truncation
+toward zero.
+
+## Packed decimal and application data
+
+`decimal` stores 16 unsigned digits in eight bytes, least significant
+pair first. Supply large arguments as strings to preserve all digits.
+
+```sh
+python3 -m tools.fast run examples/fast/projects/decimal.fast --arg 9999999999999999 --arg 1
+```
+
+The sum wraps to zero. Test `add_carry(a,b)` or `sub_borrow(a,b)` for
+overflow or underflow. Addition and subtraction use the processor's
+BCD instructions. Multiplication also wraps modulo 10¹⁶. Division gives
+the integer quotient and `%` gives the remainder. Zero divisors trap.
+Use `digit(a,0)` for units and a constant index up to 15. Convert
+explicitly with `decimal(n)`, `byte(a)` or `word(a)`. Narrowing from
+decimal checks the range.
+
+* `decimal amounts[32]` fills one page. A smaller array still reserves a page.
+* `byte grid[8, 8]` uses row-major order. The dimensions must fit 256
+  bytes altogether. Each index in `grid[row,col]` is checked separately.
+* `record point(x: byte,y: word)` packs three adjacent cells. Address
+  the fields as `point.x` and `point.y`.
+* `string text[32]` holds a length byte and up to 32 bytes. Initialize
+  with `clear_string(text)`, then use `append(text,65)`, `length(text)`
+  and zero-based `text[i]`. The maximum capacity is 255.
+* `table squares = 0,1,4,9` places up to 224 bytes beside the TABLE
+  instruction at each read site. Use `squares[i]` with a byte index.
+
+Import procedures with `import "lib/format.fast"`. Paths are relative
+to the importing file. Declare each imported procedure with `export proc`.
+All files share one namespace. Keep globals and `main` in the entry.
+The [calculator](../examples/fast/projects/calculator.fast) combines
+a FAST formatter with assembly keyboard and display routines.
+
+```sh
+python3 -m tools.fast run examples/fast/projects/calculator.fast --asm examples/fast/lib/display.asm --asm examples/fast/lib/keyboard.asm --key 7 --key 14 --key 9 --key 76
+```
+
+These contacts enter 7 × 9 and RUN. The display ends in 63. CLEAR
+resets both operands. SQR takes the integer square root of a word.
+
+## Executable RAM experiment
+
+The simulated modification maps instruction fetches at $2000–$3FFF
+to the same RAM bytes as data accesses. A store changes subsequent
+fetches. The low bank remains ROM. Use at least 16 KiB of RAM and start
+a standalone assembly entry with `.org $2000`.
+
+```sh
+python3 -m tools.fast build examples/fast/projects/mandelbrot.fast --target ram-exec -o build/fast/grid
+python3 -m tools.fast run build/fast/grid.iskra.json --cassette build/fast/grid.tap
+make fast-bus
+```
+
+Omit `--cassette` for direct loading. The bootstrap in `.boot.bin` reads
+logical 005-33 zones through device 8. The first 256 bytes contain
+ASCII FAST, version 1, two little-endian words for load address and entry
+(both $2000), a one-byte page count (1–32) and the low byte of the sum
+of the payload bytes. Zero padding completes the header and last page.
+Arguments are preloaded separately by the runner. Use a parameterless
+entry for a self-contained tape.
+
+The [bus test](../tools/fast/bus.py) exercises boot and a program that
+rewrites an instruction. This is a proposed circuit. Electrical timing
+and operation on original hardware are unverified.
+
 ## Linking assembly and FAST
 
 [Open Mixed arithmetic in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-2#machine-code)
@@ -195,7 +264,7 @@ can use this module.
 `--asm` is repeatable. Each `.asm` file is a translation unit. Use
 `.inc` files for includes. A portable `.iskra.json` contains `version` 1,
 `entry`, a `files` object mapping relative names to source strings,
-`opt`, `kib` and `args`. Only the entry can contain FAST. Pass the JSON
+`opt`, `kib` and `args`. The optional target is `rom` or `ram-exec`. Pass the JSON
 to `build` or `run` or open it in DAC. The source is editable in both
 environments. FAST editors in the browser run the same Python compiler
 in a dedicated Pyodide worker. Plain assembly needs no Python download.
@@ -207,6 +276,20 @@ cells are shown as variables. Use **Step into** on the call, **Step out**
 to return or **Step over** to finish the statement. **Break on line**
 uses executable ranges. Editing leaves the loaded ROM intact until
 **Compile & load** succeeds.
+
+In DAC use Ctrl+Space for completion and F12 for a declaration. Save the
+project to keep source and breakpoints. Reverse stepping replays from
+recent checkpoints. Pin a profile before changing optimization levels
+to compare instruction costs. Export CSV for analysis or JSON for the
+full profile.
+
+```sh
+python3 -m tools.fast trace examples/fast/sum.fast --arg 20 --steps 130
+```
+
+Import `build/fast/trace.json` against the same program and arguments
+to inspect a native comparison of the functional and circuit models.
+The trace records the first differing event within the step budget.
 
 ### Library contracts
 
@@ -234,8 +317,8 @@ in `make fast-bench`.
 
 Run `make fast-export` at a committed revision with the pinned core.
 Copy `build/fast/export/compiler.json` to DAC's `public/iskra-1256/fast/`,
-`lessons.json` to `src/iskra-fast-lessons.json` and the exported
-`iskra-toolchain.js` to `src/`. Keep the lab's assembler core in sync.
+`lessons.json` to `src/iskra-fast-lessons.json` and `mandelbrot-keys.json` to
+`src/iskra-mandelbrot-keys.json`. Copy the exported `iskra-toolchain.js` to `src/`. Keep the lab's assembler core in sync.
 The DAC build copies the pinned Python runtime from npm. Its Playwright
 tests compare all lesson ROMs and debug and link maps with native output.
 
@@ -343,11 +426,13 @@ against 304.9 µs for assembly. With eight bytes the extra address
 arithmetic outweighs the saved initial loop tests. The largest relative
 gap is the four microseconds spent copying the initial index for sum(5).
 
-The report compares each case with its 0.2 and 0.3 timings. On the baseline core,
+The report compares each case with its 0.2 and 0.3 timings.
 `make fast-bench` fails if any original case slows down relative to 0.3
-at `2b02b96` or if the geometric mean reaches 1.03. The separate `extended` results cover edge values,
+at `2b02b96` or if the geometric mean exceeds 1.03. The separate `extended` results cover edge values,
 sorting distributions, spills, page changes, shifts and calls. These
-additional workloads do not enter the historical mean.
+additional workloads have their own mean of 1.069 against a limit of 1.10.
+The signed and fixed group has a limit of 1.20. Each decimal case must
+also stay within 1.20 times assembly time. The Mandelbrot limit is 1.25.
 
 ### Fixed-point comparison
 
@@ -357,20 +442,35 @@ outputs are exactly representable in Q4.12 and decimal. The [hand
 routines](../examples/fast/numeric) assume nonnegative operands and
 a positive divisor. FAST accepts signed inputs and checks the divisor.
 П7 uses its own decimal arithmetic. The table gives nominal microseconds
-on the same 4 KiB model with core `0d2cb79`.
+on the same 4 KiB model with core `7831abcf`.
 
 | Kernel | Assembly | FAST O2 | П7 |
 |---|---:|---:|---:|
-| x × y | 1296.4 | 1376.8 | 3738.4 |
-| x² | 1324.8 | 1408.0 | 3738.4 |
+| x × y | 1296.4 | 996.0 | 3738.4 |
+| x² | 1324.8 | 985.6 | 3738.4 |
 | x / y | 2226.4 | 2662.2 | 4432.8 |
-| x × y + 0.125 | 1314.0 | 1440.4 | 4597.0 |
-| (x + yi)² + c | 4019.6 | 6186.3 | 15840.9 |
+| x × y + 0.125 | 1314.0 | 1005.6 | 4597.0 |
+| (x + yi)² + c | 4019.6 | 3224.6 | 15840.9 |
 
-The complex step checks both outputs, 0.4375 and 1. Its three products
-share code, trading call and staging costs for ROM space. Inspect the
-generated programs in `build/fast/bench/fixed`. These five cases are
-reported separately from the original integer timing ratio.
+The complex step checks both outputs, 0.4375 and 1. The geometric
+mean of FAST O2 time divided by assembly time across these five cases
+and signed addition and subtraction is 0.883. For packed decimal add
+and subtract, FAST takes 181.4 µs each versus 188.6 µs for assembly.
+FAST retains six result bytes in registers. Assembly stores all eight.
+П7 takes 2620.9 and 2877.2 µs respectively.
+
+### Mandelbrot comparison
+
+Run `make fast-mandelbrot` for a 32 × 16 grid with a 32-iteration limit.
+The [FAST program](../examples/fast/projects/mandelbrot.fast) stores
+escape counts in RAM pages 1 and 2. Zero means no escape within the
+limit. On the 4 KiB model FAST O2 takes 27.462 simulated seconds and
+2072 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
+Both match the [integer reference](../tools/fast/mandelbrot.py) at
+every point. П7 takes 225.593 seconds summed over individual points,
+excluding input and output. It agrees with the 70-digit decimal
+reference everywhere. Eight counts differ between the two arithmetic
+models because Q4.12 truncates intermediate products.
 
 ### Timing boundaries and inputs
 

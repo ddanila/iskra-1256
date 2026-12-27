@@ -5,12 +5,15 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(int argc, char **argv) {
   if (argc < 6) return 2;
   int next_key=6;
   unsigned domain = 65535;
   if (argc > 6 && sscanf(argv[6], "sqrt=%u", &domain) == 1) ++next_key;
+  unsigned bounds=65535;
+  if (argc>next_key && sscanf(argv[next_key],"bounds=%u",&bounds)==1) ++next_key;
   unsigned size = atoi(argv[1]), start = atoi(argv[2]), stop = atoi(argv[3]);
   unsigned trap = atoi(argv[4]), p7 = atoi(argv[5]);
   unsigned char rom[16384], valid[16384];
@@ -20,6 +23,22 @@ int main(int argc, char **argv) {
   iskra_functional_init(&m,rom,valid);
   m.ram_size = size;
   if (fread(m.ram,1,size,stdin)!=size) return 2;
+  unsigned length=0, rejected=65535;
+  uint8_t zones[8448];
+  iskra_tape tape={.data=zones,.capacity=sizeof zones};
+  if (argc>next_key && sscanf(argv[next_key],"exec=%u,%u",&length,&rejected)==2) {
+    ++next_key;
+    if (!iskra_functional_ram_exec(&m,true) || length>sizeof zones ||
+        fread(zones,1,length,stdin)!=length) return 2;
+    tape.length=length;
+    m.tape=&tape;
+    if (!length && rejected!=65535) { fprintf(stderr,"empty cassette\n"); return 1; }
+  }
+  iskra_observation bus;
+  if (argc>next_key && !strcmp(argv[next_key],"bus")) {
+    ++next_key;
+    m.observe=&bus;
+  }
   uint64_t base = 0, steps = 0, ticks = 0;
   unsigned depth = 0, peak = 0, phase = 0;
   uint64_t last_ticks = 0, last_steps = 0;
@@ -31,6 +50,8 @@ int main(int argc, char **argv) {
       }
     }
     unsigned pc=m.pc;
+    if (pc==rejected) { fprintf(stderr,"cassette rejected\n"); return 1; }
+    if (pc==bounds) { fprintf(stderr,"range error\n"); return 1; }
     if (pc==domain) { fprintf(stderr,"negative square root\n"); return 1; }
     if (pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
     /* The two PRINTs bracket the kernel. Snapshot before decoding
@@ -49,12 +70,18 @@ int main(int argc, char **argv) {
     }
     unsigned sp=m.sp;
     iskra_functional_result r=iskra_functional_step(&m);
+    if (m.observe) {
+      for (unsigned j=0;j<bus.count;j++) {
+        iskra_access a=bus.access[j];
+        printf("%u %u %u\n",(unsigned)a.kind,a.address,a.value);
+      }
+    }
     if (!p7 && phase==1 && m.sp!=sp) {
       if (m.sp==((sp+1)&15)) ++depth;
       else if (depth) --depth;
       if (depth>peak) peak=depth;
     }
-    if (r==ISKRA_F_DISPLAY) putchar(m.output);
+    if (r==ISKRA_F_DISPLAY) { if (!m.observe) putchar(m.output); }
     else if (r==ISKRA_F_WAIT && p7) {
       unsigned key;
       if (scanf("%x",&key)!=1) break;

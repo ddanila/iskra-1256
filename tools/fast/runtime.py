@@ -23,17 +23,50 @@ def read(ram, cells):
 
 
 def execute(
-    data, kind, ram, start, stop, trap=65535, keys=b"", contacts=(), domain=None
+    data,
+    kind,
+    ram,
+    start,
+    stop,
+    trap=65535,
+    keys=b"",
+    contacts=(),
+    domain=None,
+    bounds=None,
+    boot=None,
+    tape=None,
+    bus=False,
 ):
     cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
     if any(not 0 <= n <= 255 for n in contacts):
         raise ValueError("invalid contact")
     if domain is not None:
         cmd.append(f"sqrt={domain}")
+    if bounds is not None:
+        cmd.append(f"bounds={bounds}")
+    if tape is not None and not boot:
+        raise ValueError("cassette requires ram-exec target")
+    if boot:
+        from .ram_exec import unpack
+
+        data = bytearray(data)
+        kind = bytearray(kind)
+        if tape is None:
+            payload = unpack(bytes(boot["tape"]))
+            ram[8192 : 8192 + len(payload)] = payload
+            data[:3] = bytes([0x30, 32, 0])
+        else:
+            data[:256] = bytes(boot["loader"])
+        kind[:256] = bytes([1]) * 256
+        cmd.append(
+            f"exec={len(tape or b'')},{boot['rejected'] if tape is not None else 65535}"
+        )
+    if bus:
+        cmd.append("bus")
     cmd.extend(map(str, contacts))
     r = subprocess.run(
         cmd,
-        input=bytes(data) + bytes(kind) + bytes(ram) + keys,
+        input=bytes(data) + bytes(kind) + bytes(ram) + (tape or b"") + keys,
         capture_output=True,
         check=False,
     )
@@ -63,6 +96,7 @@ def run(c, args=(), ram=None):
         c.symbols["DONE"],
         c.symbols["TRAP"],
         domain=c.symbols.get("SQRT_TRAP"),
+        bounds=c.symbols.get("RANGE_TRAP"),
     )
     stats.update(
         result=decode(f["resultType"], read(ram, f["result"])),

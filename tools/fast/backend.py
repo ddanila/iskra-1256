@@ -14,7 +14,7 @@ def cell(n):
 
 
 def width(t):
-    return {"integer": 2, "long": 4, "word": 2, "fixed": 2}.get(t, 1)
+    return {"decimal": 8, "integer": 2, "long": 4, "word": 2, "fixed": 2}.get(t, 1)
 
 
 def literal(n, w=1):
@@ -295,6 +295,18 @@ class Backend(Arithmetic):
                 raise ValueError("division by zero")
         else:
             self.compare("=", b, (0,), "trap")
+        if self.opt == 2 and isinstance(b[0], int):
+            self.decisions.append("unrolled constant division")
+            for bit in reversed(range((255 // b[0]).bit_length())):
+                skip = self.label()
+                divisor = (b[0] << bit,)
+                self.compare("<", r, divisor, skip)
+                self.addsub(r, r, divisor, True)
+                if not remainder:
+                    self.addsub(q, q, (1 << bit,))
+                self.mark(skip)
+            self.move(d, r if remainder else q)
+            return
         loop, end = self.label(), self.label()
         self.mark(loop)
         self.compare("<", r, b, end)

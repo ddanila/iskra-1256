@@ -10,7 +10,7 @@ PREC = {
     )
     for op in group.split()
 }
-TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed")
+TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed", "decimal")
 NAME = r"[A-Za-z_]\w*"
 
 
@@ -43,11 +43,14 @@ def expr(text):
             x = ("fraction", op)
         elif op[0].isdigit():
             x = int(op, 16 if op.startswith("0x") else 10)
-            if x > 2147483648:
-                raise ValueError("literal exceeds long")
+            if x >= 10**16:
+                raise ValueError("literal exceeds decimal")
         elif re.fullmatch(NAME, op):
             x = op
-            if tokens and tokens[-1] == "(":
+            if tokens and tokens[-1] == ".":
+                pop()
+                x += "." + pop()
+            elif tokens and tokens[-1] == "(":
                 pop()
                 args = []
                 if tokens and tokens[-1] != ")":
@@ -60,6 +63,9 @@ def expr(text):
             elif tokens and tokens[-1] == "[":
                 pop()
                 x = ("index", op, read())
+                while tokens and tokens[-1] == ",":
+                    pop()
+                    x += (read(),)
                 pop("]")
         else:
             raise ValueError(f"unexpected {op}")
@@ -92,8 +98,24 @@ def parse(source):
             if s in ("end", "else") or s.startswith("until "):
                 return out, s
             line = n
-            if m := re.fullmatch(
-                r"(byte|word|bool|page|const|integer|sbyte|long|fixed) (\w+)(?:\[(\d+)\])?(?:\s*=\s*(.+))?",
+            if m := re.fullmatch(r"record (\w+)\((.+)\)", s):
+                fields = []
+                for part in m[2].split(","):
+                    field, kind = map(str.strip, part.split(":"))
+                    if not re.fullmatch(NAME, field) or kind not in TYPES:
+                        raise ValueError("invalid record field")
+                    fields.append((field, kind))
+                item = ("decl", m[1], "record", tuple(fields), None)
+            elif m := re.fullmatch(r"table (\w+)\s*=\s*(.+)", s):
+                item = (
+                    "decl",
+                    m[1],
+                    "table",
+                    tuple(int(x.strip(), 0) for x in m[2].split(",")),
+                    None,
+                )
+            elif m := re.fullmatch(
+                r"(byte|word|bool|page|const|integer|sbyte|long|fixed|decimal|string) (\w+)(?:\[([\d, ]+)\])?(?:\s*=\s*(.+))?",
                 s,
             ):
                 typ, name, size, val = m.groups()
@@ -101,7 +123,11 @@ def parse(source):
                     "decl",
                     name,
                     typ,
-                    int(size) if size else None,
+                    tuple(map(int, size.split(",")))
+                    if size and "," in size
+                    else int(size)
+                    if size
+                    else None,
                     expr(val) if val else None,
                 )
             elif m := re.fullmatch(r"(if|while) (.+)", s):
@@ -130,7 +156,7 @@ def parse(source):
                 item = ("asm", s[4:])
             elif s == "return" or s.startswith("return "):
                 item = ("return", expr(s[7:]) if s != "return" else None)
-            elif m := re.fullmatch(r"(\w+(?:\[.+?\])?)\s*([+\-*/]?)=\s*(.+)", s):
+            elif m := re.fullmatch(r"(\w+(?:\.\w+|\[.+?\])?)\s*([+\-*/]?)=\s*(.+)", s):
                 lhs, op, rhs = m.groups()
                 lhs, rhs = expr(lhs), expr(rhs)
                 item = ("set", lhs, (op, lhs, rhs) if op else rhs)

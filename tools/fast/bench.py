@@ -11,7 +11,8 @@ import sys
 from .. import assembler
 from ..console import encode, display
 from .compiler import Compiler
-from .number_bench import measure as numeric_bench
+from .extended_asm import baseline
+from .number_bench import measure as numeric_bench, packed, signed
 from .runtime import ROOT, execute, read, run, store, write
 
 EX = Path("examples/fast")
@@ -286,11 +287,11 @@ def call_cost():
 
 
 def extended():
-    # Report separately. These comparisons use O0 and independent oracles.
+    # Report separately from the original integer release suite.
     rows = {}
 
     def sample(name, src, args, want, data=b""):
-        row = {}
+        row = {"asm": baseline(EX, name, args, want, data, RESULT)}
         for level in (0, 2, "s"):
             c = Compiler(src, level)
             ram = bytearray(4096)
@@ -410,6 +411,8 @@ def main():
         "baseline": dict(revision="2b02b96", core="0d2cb79", ticks=BASELINE),
         "release02": dict(revision="df45f62", core="0d2cb79", ticks=RELEASE_02),
         "extended": extended(),
+        "decimal": packed(directory / "decimal"),
+        "signed": signed(directory / "signed"),
         "fixed": numeric_bench(EX / "numeric", directory / "fixed"),
         "mixedMultiplyTicks": cost,
         "firmware": {
@@ -500,17 +503,30 @@ def main():
             "|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
-    for name, row in meta["fixed"].items():
+    for name, row in (meta["signed"] | meta["fixed"] | meta["decimal"]).items():
         times = [
             f"{row[tag]['ticks'] / 10:g}"
             for tag in ("asm", "O0", "O1", "O2", "Os", "П7")
         ]
         lines.append("| " + " | ".join([name, *times]) + " |")
+    for suite, limit in [("extended", 1.10), ("signed and fixed", 1.20)]:
+        group = (
+            meta["extended"] if suite == "extended" else meta["signed"] | meta["fixed"]
+        )
+        mean = math.prod(
+            r["O2"]["ticks"] / r["asm"]["ticks"] for r in group.values()
+        ) ** (1 / len(group))
+        lines.append(
+            f"\n{suite.capitalize()} geometric mean O2 / assembly is {mean:.3f}."
+        )
+        if mean > limit:
+            raise ValueError(f"{suite} performance budget exceeded")
     (directory / "report.md").write_text("\n".join(lines) + "\n")
     regressions = [k for k, t in BASELINE.items() if rows[k]["O2"]["ticks"] > t]
-    if rev.startswith("0d2cb79") and (
-        regressions or math.prod(ratios) ** (1 / len(ratios)) >= 1.03
-    ):
+    for name, row in meta["decimal"].items():
+        if row["O2"]["ticks"] > 1.2 * row["asm"]["ticks"]:
+            regressions.append(name)
+    if regressions or math.prod(ratios) ** (1 / len(ratios)) > 1.03:
         raise ValueError(f"release performance budget exceeded: {regressions}")
 
 

@@ -5,6 +5,8 @@ import operator
 import re
 from . import flow
 from .numeric import Numeric, SIGNED, CASTS, BUILTINS, constant
+from .aggregate import Aggregates
+from .decimal_ops import DecimalOps
 from .loops import tail_loop
 from .syntax import parse, NAME
 from .backend import Backend, cell, extend, literal, width
@@ -39,7 +41,7 @@ def returns(body):
     )
 
 
-class Compiler(Numeric, Backend):
+class Compiler(Aggregates, DecimalOps, Numeric, Backend):
     def __init__(self, source, opt=2, kib=4, *, modules=None, generate=True):
         if opt == "s":
             if not generate:
@@ -61,7 +63,8 @@ class Compiler(Numeric, Backend):
         super().__init__(opt)
         self.decisions = []
         self.hidden = set()
-        self.sqrt_trap = False
+        self.sqrt_trap = self.range_trap = False
+        self.product_regs = ()
         self.shared_ops = set()
         self.rotated = None
         self.safe = opt == 2 and not re.search(r"\b(?:asm|peek|poke|page)\b", source)
@@ -105,6 +108,8 @@ class Compiler(Numeric, Backend):
                 if not opt or name in live:
                     self.groups.extend(self.bodies[name])
             self.emit("trap:", "JMP trap")
+            if self.range_trap:
+                self.emit("range_trap:", "JMP range_trap")
             if self.sqrt_trap:
                 self.emit("sqrt_trap:", "JMP sqrt_trap")
             if opt == 2:
@@ -206,7 +211,19 @@ class Compiler(Numeric, Backend):
             if not all(isinstance(x, int) for x in v):
                 raise ValueError("constant required")
             self.env[name] = typ, v
+        elif isinstance(n, tuple) or t == "string":
+            if val is not None:
+                raise ValueError("unexpected initializer")
+            self.aggregate(name, t, n)
+            if t == "string":
+                self.string_op("clear_string", [name])
         elif n is not None:
+            if t == "decimal" and 1 <= n <= 32 and val is None:
+                if self.array >= 4 * self.kib:
+                    raise ValueError("RAM exhausted")
+                self.env[name] = "decimal_array", (self.array, n)
+                self.array += 1
+                return
             if t != "byte" or not 1 <= n <= 256 or val is not None:
                 raise ValueError("expected byte array of 1..256 elements")
             if self.array >= 4 * self.kib:
@@ -261,6 +278,24 @@ class Compiler(Numeric, Backend):
         self.groups = []
         self.temp = self.high = 0
         self.mark("fn_" + name)
+        self.product_regs = ()
+        if (
+            self.opt == 2
+            and len(self.free) > 48
+            and not self.free[8].startswith("[")
+            and any(
+                x and (x[0] == "*" or x[0] == "call" and x[1] == "mulwide")
+                for x in nodes
+            )
+            and (
+                "fixed" in [t for _, t in p.args]
+                or any(
+                    len(x) == 5 and x[0] == "decl" and x[2] == "fixed" for x in nodes
+                )
+            )
+        ):
+            self.product_regs = tuple(self.free[:9])
+            self.free = self.free[9:]
         pointers = [
             x[2]
             for x in nodes
@@ -364,6 +399,12 @@ class Compiler(Numeric, Backend):
     def address(self, e, reg="A6"):
         if isinstance(e, tuple) and e[0] == "index":
             t, v = self.lookup(e[1])
+            if t == "matrix":
+                return self.matrix_address(e)
+            if len(e) != 3:
+                raise ValueError("incorrect number of indices")
+            if t == "string":
+                return self.string_address(e)
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
             _, idx = self.value(e[2])
@@ -397,12 +438,24 @@ class Compiler(Numeric, Backend):
     def assign(self, lhs, rhs):
         if isinstance(lhs, str):
             t, d = self.lookup(lhs)
-            if isinstance(d[0], int):
+            if t in (
+                "record",
+                "matrix",
+                "table",
+                "string",
+                "decimal_array",
+                "array",
+            ) or isinstance(d[0], int):
                 raise ValueError("read-only " + lhs)
             self.value(rhs, (t, d))
         else:
             if lhs[0] != "index":
                 raise ValueError("invalid destination")
+            if self.lookup(lhs[1])[0] == "decimal_array":
+                if len(lhs) != 3:
+                    raise ValueError("incorrect number of indices")
+                self.decimal_array(lhs, self.preserve(self.decimal_operand(rhs), lhs))
+                return
             typ, v = self.value(rhs)
             if typ in SIGNED:
                 raise ValueError("explicit conversion required for byte array")
@@ -426,6 +479,8 @@ class Compiler(Numeric, Backend):
             if not dest:
                 return t, v
             dt, d = dest
+            if "decimal" in (t, dt) and t != dt:
+                raise ValueError("explicit decimal conversion required")
             if t in SIGNED or dt in SIGNED:
                 v = self.convert(t, v, dt)
             if len(v) > len(d):
@@ -437,6 +492,8 @@ class Compiler(Numeric, Backend):
 
         context = dest[0] if dest else None
         n = constant(e)
+        if context == "decimal" and isinstance(e, int):
+            return finish("decimal", self.decimal_operand(e))
         if n is not None and (
             context in SIGNED or isinstance(n, str) or abs(n) > 65535
         ):
@@ -454,6 +511,8 @@ class Compiler(Numeric, Backend):
             )
         if isinstance(e, str):
             t, v = self.lookup(e)
+            if t in ("decimal_array", "record", "matrix", "table", "string"):
+                raise ValueError("aggregate requires field or index")
             if t == "array":
                 return finish("page", v[:1])
             return finish(t, v)
@@ -461,6 +520,12 @@ class Compiler(Numeric, Backend):
         if op == "call":
             return finish(*self.call(e, direct_result=self.safe and dest is not None))
         if op == "index":
+            if len(e) != 3 and self.lookup(e[1])[0] != "matrix":
+                raise ValueError("incorrect number of indices")
+            if self.lookup(e[1])[0] == "table":
+                return finish("byte", self.table_read(e))
+            if self.lookup(e[1])[0] == "decimal_array":
+                return finish("decimal", self.decimal_array(e))
             if context in SIGNED:
                 raise ValueError("explicit conversion required from byte")
             src = self.address(e)
@@ -472,8 +537,24 @@ class Compiler(Numeric, Backend):
             self.boolean(d, lambda target: self.branch(e, target, True))
             return finish("bool", d)
         operands = e[1:2] if op in ("shl", "shr") else e[1:]
+        if context == "decimal" or any(self.hint(x) == "decimal" for x in operands):
+            if len(e) != 3:
+                raise ValueError("unsupported decimal operator")
+            return finish(
+                "decimal",
+                self.decimal_binary(
+                    op, *e[1:], dest[1] if context == "decimal" else None
+                ),
+            )
         typ = self.numeric_type(operands, context)
         if typ:
+            if self.opt == 2 and context == typ and op in ("+", "-"):
+                a, b = self.pair(e[1], e[2], typ)
+                self.addsub(dest[1], a, b, op == "-")
+                self.decisions.append(
+                    "direct signed sum" if op == "+" else "direct signed difference"
+                )
+                return dest
             return finish(*self.signed_value(e, typ))
         if op == "neg":
             op, e = "-", ("-", 0, e[1])
@@ -504,6 +585,7 @@ class Compiler(Numeric, Backend):
             and op in ("+", "-")
             and isinstance(e[2], tuple)
             and e[2][0] == "index"
+            and self.lookup(e[2][1])[0] in ("page", "array")
         ):
             b = (self.address(e[2]),)
         else:
@@ -552,7 +634,9 @@ class Compiler(Numeric, Backend):
             vals = []
             direct = self.safe and all(isinstance(a, (int, str)) for a in args)
             for a, (dt, _) in zip(args, f["args"]):
-                if dt in SIGNED:
+                if dt == "decimal":
+                    t, v = dt, self.decimal_operand(a)
+                elif dt in SIGNED:
                     t, v = dt, self.operand(a, dt)
                 else:
                     t, v = self.value(a)
@@ -600,6 +684,37 @@ class Compiler(Numeric, Backend):
                 self.move(tmp, f["result"])
                 return p.result, tmp
             return None, ()
+        if name in ("add_carry", "sub_borrow") and len(args) == 2:
+            return self.decimal_flag(name == "sub_borrow", *args)
+        if len(args) == 1 and (
+            name == "decimal" or name in CASTS and self.hint(args[0]) == "decimal"
+        ):
+            return self.decimal_cast(name, args[0])
+        if name in ("append", "length", "clear_string") and len(args) == (
+            2 if name == "append" else 1
+        ):
+            return self.string_op(name, args)
+        if name == "digit" and len(args) == 2:
+            index = args[1]
+            if not isinstance(index, int) or not 0 <= index < 16:
+                raise ValueError("digit index must be a constant in 0..15")
+            value = self.decimal_operand(args[0])[index // 2]
+            d = self.scratch()
+            self.emit(
+                *self.load(value),
+                "ST A7",
+                ("ADD.H" if index % 2 else "ADD.L") + " A7",
+                "ST " + d[0],
+            )
+            return "byte", d
+        if name == "q12" and len(args) == 1:
+            t, v = self.value(args[0])
+            if t != "long":
+                raise ValueError("q12 requires a wide product")
+            d = self.scratch(2)
+            self.resize_bits(d, self.magnitude(v), -12)
+            self.negate_if(d, v[-1])
+            return "fixed", d
         if name in CASTS + BUILTINS:
             return self.intrinsic(name, args)
         arity = {
@@ -634,6 +749,21 @@ class Compiler(Numeric, Backend):
 
     def branch(self, e, label, truth):
         if isinstance(e, tuple) and e[0] in CMP:
+            if (
+                self.opt == 2
+                and e[0] == ">"
+                and isinstance(e[2], str)
+                and e[1] == ("+", e[2], 1)
+            ):
+                t, v = self.lookup(e[2])
+                if t in ("byte", "word"):
+                    self.compare("<>" if truth else "=", v, (255,) * len(v), label)
+                    self.decisions.append("unsigned increment boundary")
+                    return
+            if any(self.hint(x) == "decimal" for x in e[1:]):
+                a, b = self.decimal_pair(*e[1:])
+                self.compare(e[0] if truth else CMP[e[0]], a, b, label)
+                return
             typ = self.numeric_type(e[1:])
             if typ:
                 a, b = self.pair(e[1], e[2], typ)
@@ -653,6 +783,8 @@ class Compiler(Numeric, Backend):
             self.temp = base
             op = s[0]
             if op == "decl":
+                if s[2] == "string":
+                    self.string_op("clear_string", [s[1]])
                 if s[2] != "const" and s[4] is not None:
                     self.assign(s[1], s[4])
             elif op == "set":

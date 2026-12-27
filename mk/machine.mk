@@ -570,3 +570,14 @@ fast-bench: fast-tools functional
 fast-export: fast-tools
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/fast_timing.c -o build/fast/timing
 	$(PYTHON) -m tools.fast.export
+
+.PHONY: fast-mandelbrot
+fast-mandelbrot: fast-tools functional
+	$(PYTHON) -m tools.fast.mandelbrot
+
+.PHONY: fast-bus
+test: fast-bus
+fast-bus: fast-tools
+	$(PYTHON) -m tools.fast.bus
+	iverilog -g2012 -Wall -s ram_exec_check -o build/fast/bus.vvp rtl/ram_exec.sv cosim/ram_exec_check.sv
+	vvp build/fast/bus.vvp

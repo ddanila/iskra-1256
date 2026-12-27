@@ -18,6 +18,9 @@ def lessons():
         ("Linked assembly", "projects/standalone.asm", ["math"], []),
         ("Signed distance", "projects/signed.fast", [], [-32768, 32767]),
         ("Fixed-point distance", "projects/fixed.fast", [], ["-1.25", "0.5"]),
+        ("Packed decimal", "projects/decimal.fast", [], ["9007199254740993", "7"]),
+        ("Mandelbrot", "projects/mandelbrot.fast", [], []),
+        ("Decimal calculator", "projects/calculator.fast", ["keyboard", "display"], []),
     ]:
         files = read_files(
             [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
@@ -43,6 +46,10 @@ def main():
             "backend",
             "arithmetic",
             "numeric",
+            "decimal_ops",
+            "modules",
+            "aggregate",
+            "ram_exec",
             "loops",
             "flow",
             "rules",
@@ -56,6 +63,11 @@ def main():
     pin = subprocess.check_output(
         ["git", "rev-parse", "HEAD:third_party/dac-emulation"], text=True
     ).strip()
+    from .mandelbrot import contacts
+
+    (out / "mandelbrot-keys.json").write_text(
+        json.dumps(contacts(), separators=(",", ":")) + "\n"
+    )
     examples = list(lessons())
     for spec in examples:
         result = build(spec)

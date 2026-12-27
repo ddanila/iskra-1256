@@ -1,0 +1,43 @@
+// Q4.12 pixel centres. Each half of the grid occupies one RAM page.
+byte top[256]
+byte bottom[256]
+
+proc escape(cr: fixed, ci: fixed): byte
+    fixed x = 0
+    fixed y = 0
+    long xx = 0
+    long yy = 0
+    for step = 1 to 32
+        fixed xy = x * y
+        x = q12(xx) - q12(yy) + cr
+        y = xy + xy + ci
+        if x > 2 or x < -2 or y > 2 or y < -2
+            return step
+        end
+        xx = mulwide(x,x)
+        yy = mulwide(y,y)
+        if xx + yy > 67108864
+            return step
+        end
+    end
+    return 0
+end
+
+proc main()
+    fixed ci = -0.9375
+    byte index = 0
+    for row = 0 to 15
+        fixed cr = -1.953125
+        for col = 0 to 31
+            byte count = escape(cr, ci)
+            if row < 8
+                top[index] = count
+            else
+                bottom[index] = count
+            end
+            index += 1
+            cr += 0.09375
+        end
+        ci += 0.125
+    end
+end

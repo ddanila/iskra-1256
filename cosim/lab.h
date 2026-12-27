@@ -97,22 +97,98 @@ EXPORT(lab_state) const uint32_t *lab_state(void) {
   return state;
 }
 
+static bool lab_present(unsigned address) {
+  return (cpu.ram_exec && address>=8192) || provenance[address];
+}
+static uint8_t lab_byte(unsigned address) {
+  return cpu.ram_exec && address>=8192 ? cpu.ram[address] : rom[address];
+}
 static char decoded[64];
 EXPORT(lab_decode) const char *lab_decode(unsigned addr) {
-  if (addr>=I_ROM || !provenance[addr]) return ".hole";
+  if (addr>=I_ROM || !lab_present(addr)) return ".hole";
   unsigned next=iskra_next(addr,1);
-  unsigned size=iskra_disassemble_mode(decoded,addr,rom[addr],rom[next],aliases);
-  return size==2 && !provenance[next] ? ".incomplete" : decoded;
+  unsigned size=iskra_disassemble_mode(decoded,addr,lab_byte(addr),lab_byte(next),aliases);
+  return size==2 && !lab_present(next) ? ".incomplete" : decoded;
 }
 EXPORT(lab_manual) const char *lab_manual(unsigned addr) {
-  if (addr>=I_ROM || !provenance[addr]) return "";
-  const iskra_instruction *d=iskra_describe_extended(rom[addr]);
+  if (addr>=I_ROM || !lab_present(addr)) return "";
+  const iskra_instruction *d=iskra_describe_extended(lab_byte(addr));
   if (!d) return "guarded";
-  if (!aliases && iskra_semantic(rom[addr])!=rom[addr]) return "experimental";
+  if (!aliases && iskra_semantic(lab_byte(addr))!=lab_byte(addr)) return "experimental";
   return d->manual;
 }
 EXPORT(lab_size) unsigned lab_size(unsigned addr) {
-  if (addr>=I_ROM || !provenance[addr]) return 1;
-  const iskra_instruction *d=iskra_describe_extended(rom[addr]);
+  if (addr>=I_ROM || !lab_present(addr)) return 1;
+  const iskra_instruction *d=iskra_describe_extended(lab_byte(addr));
   return d ? d->size : 1;
+}
+
+/* Private lab instance only. Snapshot bytes never cross a project boundary.
+ * Rebind all host pointers on restore. The worker saves tape contents separately. */
+static struct {
+  iskra_functional machine;
+  iskra_screen display;
+  iskra_tape cassette;
+  uint64_t poll;
+} checkpoint;
+
+EXPORT(lab_snapshot_size) unsigned lab_snapshot_size(void) { return sizeof checkpoint; }
+EXPORT(lab_snapshot) void *lab_snapshot(void) {
+  checkpoint.machine = cpu;
+  checkpoint.machine.image = checkpoint.machine.valid = NULL;
+  checkpoint.machine.tape = NULL;
+  checkpoint.display = screen;
+  checkpoint.cassette = tape;
+  checkpoint.cassette.data = NULL;
+  checkpoint.poll = last_poll;
+  return &checkpoint;
+}
+EXPORT(lab_restore) void lab_restore(void) {
+  cpu = checkpoint.machine;
+  cpu.image = rom;
+  cpu.valid = provenance;
+  tape = checkpoint.cassette;
+  tape.data = media;
+  cpu.tape = &tape;
+  screen = checkpoint.display;
+  last_poll = checkpoint.poll;
+  pending = 0;
+}
+EXPORT(lab_ram_exec) int lab_ram_exec(unsigned length) {
+  if (!iskra_functional_ram_exec(&cpu,true)) return 0;
+  if (length) return mount(length)==0;
+  memcpy(cpu.ram+8192,rom+8192,8192);
+  cpu.pc = cpu.bank = 8192;
+  return 1;
+}
+
+/* Private benchmark worker. Reproduce the CLI's two PRINT boundaries.
+ * On entry source holds keyboard contacts. On success it holds CRT output
+ * from the second PRINT through STOP. */
+EXPORT(lab_p7_sample) double lab_p7_sample(unsigned count) {
+  if (count>4096) return 0;
+  iskra_functional_init(&cpu,image,valid);
+  unsigned phase=0,key=0,out=0;
+  uint64_t ticks=0;
+  for (unsigned i=0;i<20000000;i++) {
+    if (cpu.pc==0x20ed) {
+      if (!phase) phase=1;
+      else if (phase==2) { phase=3; cpu.continuous=false; }
+    }
+    if (cpu.pc==0x21e5) {
+      if (phase==1) { phase=2; cpu.continuous=true; }
+      else if (phase==2) ticks=cpu.ticks;
+    }
+    iskra_functional_result result=iskra_functional_step(&cpu);
+    if (result==ISKRA_F_WAIT) {
+      if (key==count) {
+        source[out]=0;
+        return phase==3 ? (double)ticks : 0;
+      }
+      if (!iskra_tap(&cpu,(uint8_t)source[key++])) return 0;
+    } else if (result==ISKRA_F_DISPLAY) {
+      if (phase==3 && out<4096) source[out++]=(char)cpu.output;
+    } else if (result!=ISKRA_F_STEP) return 0;
+  }
+  return 0;
 }

@@ -10,6 +10,10 @@ SCALE = 4096
 
 
 def encode(t, n):
+    if t == "decimal":
+        if type(n) not in (int, str) or not re.fullmatch("[0-9]{1,16}", str(n)):
+            raise ValueError("decimal argument out of range")
+        return int(str(n), 16)
     if (
         t == "fixed"
         and type(n) in (str, int)
@@ -31,6 +35,11 @@ def encode(t, n):
 
 
 def decode(t, n):
+    if t == "decimal":
+        digits = f"{n:x}"
+        if not digits.isdigit() or len(digits) > 16:
+            raise ValueError("invalid packed decimal")
+        return digits
     modulus = 256 ** width(t)
     if t in SIGNED and n >= modulus // 2:
         n -= modulus
@@ -74,8 +83,14 @@ class Numeric:
             name = e[1]
             if name in self.procs:
                 return self.procs[name].result
+            if name in ("add_carry", "sub_borrow"):
+                return "bool"
+            if name == "decimal":
+                return name
             if name in CASTS:
                 return name
+            if name == "q12":
+                return "fixed"
             if name == "mulwide":
                 return "long"
             if name in ("min", "max") and len(e) == 4:
@@ -84,12 +99,14 @@ class Numeric:
                 return self.hint(e[2])
             return "byte"
         if op == "index":
-            return "byte"
+            return "decimal" if self.lookup(e[1])[0] == "decimal_array" else "byte"
         if op in ("=", "<>", "<", ">", "<=", ">="):
             return "bool"
         if op in ("neg", "not", "shl", "shr"):
             return self.hint(e[1])
         a, b = self.hint(e[1]), self.hint(e[2])
+        if "decimal" in (a, b):
+            return "decimal"
         return max((a, b), key=lambda t: (t in SIGNED, width(t)))
 
     def numeric_type(self, e, context=None):
@@ -255,6 +272,10 @@ class Numeric:
                 self.product(d, a, b)
             else:
                 self.binary_product(d, a, b)
+            return
+        if fixed and self.product_regs and op in ("*", "mulwide"):
+            self.decisions.append("two-pass register product")
+            self.word_product(d, a, b, op == "mulwide", self.product_regs)
             return
         x, y = self.magnitude(a), self.magnitude(b)
         if fixed and op == "/" and self.opt == 2:

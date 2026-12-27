@@ -212,3 +212,91 @@ class Arithmetic:
 
         self.counter(n, step)
         self.temp = base
+
+    def word_product(self, d, a, b, wide, regs):
+        """16x16 magnitudes. Two byte passes avoid shifting a word per bit."""
+        x, y, total, count = regs[:2], regs[2:4], regs[4:8], regs[8]
+        self.move(x, a)
+        self.negate_if(x, a[1])
+        if a == b:
+            self.move(y, x)
+        else:
+            self.move(y, b)
+            self.negate_if(y, b[1])
+        self.move(total, (0,))
+        for factor in reversed(y):
+            # A carry from doubling can only enter an even higher limb.
+            # Propagate carries from the addend separately, including FF+1.
+            top, skip, plus, more, low, hi, mid, topcarry, over, done = [
+                self.label() for _ in range(10)
+            ]
+            code = [*self.load(8), "ST " + count, top + ":"]
+            carries = []
+            for i in reversed(range(4)):
+                reg = total[i]
+                code.extend(["ADD " + reg, "ADD " + reg, "ST " + reg])
+                if i < 3:
+                    back, carry = self.label(), self.label()
+                    code.extend(["BW2 " + carry, back + ":"])
+                    carries.extend(
+                        [carry + ":", "ADD " + total[i + 1], "ADDK.ST 1", "JMP " + back]
+                    )
+            code.extend(
+                [
+                    "ADD " + factor,
+                    "ADD " + factor,
+                    "ST " + factor,
+                    "BW2 " + plus,
+                    skip + ":",
+                    "ADD " + count,
+                    "SUBK.ST 1",
+                    "ADD " + count,
+                    "XORI 0",
+                    "BNW1 " + top,
+                    "JMP " + done,
+                    plus + ":",
+                    "ADD " + total[1],
+                    "ADD " + x[1],
+                    "ST " + total[1],
+                    "BW2 " + hi,
+                    low + ":",
+                    "ADD " + total[0],
+                    "ADD " + x[0],
+                    "ST " + total[0],
+                    "BW2 " + mid,
+                    "JMP " + skip,
+                    mid + ":",
+                    "ADD " + total[1],
+                    "ADDK.ST 1",
+                    "BW2 " + more,
+                    "JMP " + skip,
+                    more + ":",
+                    "ADD " + total[2],
+                    "ADDK.ST 1",
+                    "BW2 " + topcarry,
+                    "JMP " + skip,
+                    topcarry + ":",
+                    "ADD " + total[3],
+                    "ADDK.ST 1",
+                    "JMP " + skip,
+                    hi + ":",
+                    "ADD " + total[2],
+                    "ADDK.ST 1",
+                    "BW2 " + over,
+                    "JMP " + low,
+                    over + ":",
+                    "ADD " + total[3],
+                    "ADDK.ST 1",
+                    "JMP " + low,
+                    *carries,
+                    done + ":",
+                ]
+            )
+            self.emit(*code)
+        if wide:
+            self.move(d, total)
+        else:
+            self.resize_bits(d, total, -12)
+        if a != b:
+            self.negate_if(d, a[-1])
+            self.negate_if(d, b[-1])

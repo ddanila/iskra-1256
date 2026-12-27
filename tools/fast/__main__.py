@@ -13,9 +13,12 @@ def main():
         description="FAST native compiler and Iskra linker"
     )
     parser.add_argument(
-        "action", choices=["compile", "run", "dump-ir", "link", "build"]
+        "action", choices=["compile", "run", "dump-ir", "link", "build", "trace"]
     )
     parser.add_argument("source", type=Path)
+    parser.add_argument("--steps", type=int, default=1024)
+    parser.add_argument("--target", choices=["rom", "ram-exec"])
+    parser.add_argument("--cassette", type=Path)
     parser.add_argument("--asm", action="append", type=Path, default=[])
     parser.add_argument(
         "-O", type=lambda x: x if x == "s" else int(x), choices=(0, 1, 2, "s")
@@ -46,14 +49,39 @@ def main():
                 entry=args.source.name,
                 files=read_files([args.source, *args.asm]),
             )
-        for key, val in [("args", args.arg), ("opt", args.O), ("kib", args.kib)]:
+        for key, val in [
+            ("target", args.target),
+            ("args", args.arg),
+            ("opt", args.O),
+            ("kib", args.kib),
+        ]:
             if val is not None:
                 spec[key] = val
+        if args.cassette and args.action != "run":
+            raise ValueError("--cassette is only valid for run")
         if args.action == "run":
             spec.setdefault("args", [])
+        if spec["entry"].endswith(".fast") and spec.get("args"):
+            spec["args"] = [
+                str(n) if isinstance(n, int) and abs(n) > 2**53 - 1 else n
+                for n in spec["args"]
+            ]
         result = build(spec)
         debug = result["debug"]
         link = result["link"]
+        if args.action == "trace":
+            from .trace import compare
+
+            subprocess.run(["make", "-s", "circuit-library-tools"], check=True)
+            report = compare(result, args.steps)
+            path = args.o or ROOT / "trace.json"
+            path.write_text(json.dumps(report, indent=2) + "\n")
+            if report["firstDifference"]:
+                raise ValueError(f"circuit mismatch, see {path}")
+            print(
+                f"{path} · {len(report['pcs'])} matching retirements · {report['stop']}"
+            )
+            return
         if args.action == "run":
             ram = bytearray(debug["kib"] * 1024)
             for addr, n in debug["initial"].items():
@@ -64,11 +92,14 @@ def main():
                 result["bytes"],
                 result["kind"],
                 ram,
-                result["symbols"].get("FN_MAIN", 0),
+                result["symbols"].get("FN_MAIN", 8192 if "tape" in debug else 0),
                 debug["done"],
                 debug["trap"] or 65535,
                 contacts=args.key,
+                boot=debug if "tape" in debug else None,
+                tape=args.cassette.read_bytes() if args.cassette else None,
                 domain=debug["sqrtTrap"],
+                bounds=debug.get("rangeTrap"),
             )
             frame = debug["frames"].get("main", {})
             print(
@@ -78,7 +109,7 @@ def main():
                         result=decode(
                             frame.get("resultType"), read(ram, frame.get("result", ()))
                         ),
-                        rom=16384 - link["free"],
+                        rom=link.get("capacity", 16384) - link["free"],
                         cells=len(link["cells"]),
                         displayHex=crt.hex(),
                     )
@@ -100,14 +131,19 @@ def main():
                     sourceLines={
                         str(pc): loc["line"] for pc, loc in debug["pcs"].items()
                     },
-                    romBytes=16384 - link["free"],
+                    romBytes=link.get("capacity", 16384) - link["free"],
                     ramKiB=debug["kib"],
                 )
                 prefix.with_suffix(".fast.json").write_text(
                     json.dumps(meta, indent=2) + "\n"
                 )
+            if "tape" in debug:
+                print(
+                    f"{prefix}.tap, {prefix}.boot.bin, {8192 - link['free']} executable RAM bytes"
+                )
+                return
             print(
-                f"{prefix}.bin, {16384 - link['free']} ROM bytes, maximum call depth {link['depth']}"
+                f"{prefix}.bin, {link.get('capacity', 16384) - link['free']} ROM bytes, maximum call depth {link['depth']}"
             )
     except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.error(f"{args.source}: {exc}")

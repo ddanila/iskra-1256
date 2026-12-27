@@ -153,6 +153,18 @@ class Numeric(unittest.TestCase):
         self.assertEqual(r["debug"]["frames"]["main"]["resultType"], "fixed")
         self.assertEqual(list(r["debug"]["initial"].values()), [0, 236])
 
+    def test_register_product(self):
+        rng = random.Random(1256)
+        c = Compiler("proc main(a: fixed,b: fixed): long\nreturn mulwide(a,b)\nend")
+        values = [-32768, -32767, -1, 0, 1, 255, 256, 32767]
+        for x, y in [(a, b) for a in values for b in values] + [
+            (rng.randrange(-32768, 32768), rng.randrange(-32768, 32768))
+            for _ in range(80)
+        ]:
+            self.assertEqual(
+                run(c, [decode("fixed", n % 65536) for n in (x, y)])[0]["result"], x * y
+            )
+
     def test_circuit(self):
         for op, expected in [("*", -2560), ("/", -10240)]:
             c = Compiler(
