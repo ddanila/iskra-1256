@@ -1,4 +1,4 @@
-"""Experimental 007-30 name editor. One 256-byte source page becomes a dictionary."""
+"""FAST keyboard editor. Packed names grow down from the top of source page 13."""
 
 import re
 from functools import cache
@@ -15,19 +15,17 @@ def extensions():
     existing = dict(editor())
     yield (
         "resetnames",
-        """page 13
-set A1
-loop:
-set [A1]
-inc A1
-ne A1 0 loop
+        """set [$7F] 255
 RET""",
     )
     # Commands at the prompt retain their physical contacts. A leading ?
     # evaluates an unnumbered statement. Otherwise append in steps of two.
     yield (
         "modern",
-        """eq token @<BREAK> commands
+        """page 15
+set A1 252
+set [A1] [$7F]
+eq token @<BREAK> commands
 eq token @<LINE> commands
 eq token 159 direct
 eq token @= directexpr
@@ -36,16 +34,8 @@ try linenum
 set line lo
 JMP store
 append:
-set A1 199
-page 15
-find:
-ADD [A1]
-ANDI 15
-ST dest
-ne dest 0 found
-dec A1
-ne A1 0 find
-found:
+set A1
+set A1 [A1]
 ge A1 198 full
 set line A1 2
 store:
@@ -55,8 +45,22 @@ CALL edit
 ne err 0 rollback
 set valid
 set paused
+page 15
+set A1
+lt line [A1] replaced
+set A2 line
+ne [A2] 0 cache
+seek:
+dec A2
+eq A2 0 cache
+ADD [A2]
+ANDI 15
+ST dest
+eq dest 0 seek
+cache:
+set [A1] A2
+replaced:
 eq old 0 done
-rollback:
 CALL reclaim
 done:
 RET
@@ -65,9 +69,15 @@ fail 3
 direct:
 CALL advance
 directexpr:
-try scan
+CALL scan
+ne err 0 rollback
 commands:
 CALL legacy
+eq err 0 done
+rollback:
+page 15
+set A1 252
+set [$7F] [A1]
 RET""",
     )
     yield "legacy", existing["command"]
@@ -78,6 +88,11 @@ RET""",
         """set A3 192
 set prec
 set array
+set limit
+ne token 97 typed
+set limit 1
+CALL advance
+typed:
 eq token @DEC decimal
 eq token @DPRINT decimal
 eq token @BCDADD decimal
@@ -99,6 +114,8 @@ ne err 0 exit
 normal:
 ne A3 193 write
 ne token @= write
+eq arg @* compound
+eq arg @/ compound
 eq arg @+ compound
 ne arg @- write
 compound:
@@ -118,6 +135,14 @@ inc A3
 JMP next
 finish:
 page 0
+eq limit 0 regular
+ne A3 193 regular
+set A4 192
+set [A3] @=
+inc A3
+set [A3] [A4]
+inc A3
+regular:
 set [A3] 81
 set A4 192
 set A7 128
@@ -145,8 +170,8 @@ fail 1
 accept:
 RET""",
     )
-    # The dictionary holds eight padded letters per slot. The first four
-    # slots are reserved for arrays and packed decimals.
+    # $7F is the low address of [slot*8 + length-1, contacts...] records.
+    # $FF is past the end. Each slot is represented by its even byte offset.
     yield (
         "intern",
         """set first cursor
@@ -168,14 +193,13 @@ init:
 set temp 255
 loop:
 CALL address
-page 13
-ne [A5] 0 occupied
+ne A5 255 occupied
 ne temp 255 skip
 set temp lhs
 JMP skip
 occupied:
+ne count len skip
 set A4 first
-set count len
 match:
 page 0
 set B4 [A4]
@@ -185,27 +209,13 @@ inc A4
 inc A5
 dec count
 ne count 0 match
-eq len 8 hit
-eq [A5] 0 hit
+JMP hit
 skip:
 inc lhs 2
 ne lhs rhs loop
 eq temp 255 full
 set lhs temp
-CALL address
-set A4 first
-set count len
-copy:
-page 0
-set B4 [A4]
-page 13
-set [A5] B4
-inc A5
-inc A4
-dec count
-ne count 0 copy
-eq len 8 hit
-set [A5]
+try allocate
 hit:
 CALL slotkey
 RET
@@ -216,8 +226,69 @@ fail 13""",
     )
     yield (
         "address",
-        """set A5 lhs lhs
-set A5 A5 A5
+        """set A5 [$7F]
+set B5 lhs lhs
+set B5 B5 B5
+page 13
+loop:
+eq A5 255 done
+ADD [A5]
+ANDI 7
+ADDI 1
+ST count
+ADD [A5]
+ANDI 248
+ST B4
+inc A5
+eq B4 B5 done
+set A5 A5 count
+JMP loop
+done:
+RET""",
+    )
+    yield (
+        "allocate",
+        """set count len 1
+lt [$7F] count full
+set BF count
+ADD [$7F]
+SUB BF
+ST A5
+lt A5 end3 full
+set [$7F] A5
+set B4 lhs lhs
+page 13
+set [A5] B4 B4 len 255
+inc A5
+set A4 first
+copy:
+page 0
+set B4 [A4]
+page 13
+set [A5] B4
+inc A5
+inc A4
+dec len
+ne len 0 copy
+RET
+full:
+fail 4""",
+    )
+    yield (
+        "releaseword",
+        """CALL address
+eq A5 255 done
+dec A5
+set A4 A5 count 1
+copy:
+eq A5 [$7F] donecopy
+dec A5
+dec A4
+set [A4] [A5]
+JMP copy
+donecopy:
+set [$7F] A4
+done:
 RET""",
     )
     for part in range(2):
@@ -262,9 +333,7 @@ sweep:
 page 0
 set A4 lhs 192
 ne [A4] 0 live
-CALL address
-page 13
-set [A5]
+CALL releaseword
 live:
 inc lhs 2
 ne lhs 52 sweep
@@ -274,7 +343,7 @@ RET""",
         "showname",
         """set lhs result
 CALL address
-set count 8
+eq A5 255 done
 chars:
 page 13
 eq [A5] 0 done
@@ -384,19 +453,33 @@ def image():
     # bank of each call. Replace only editor entry points and memory limits.
     src, (_, _, symbols) = build()
     blocks = dict(editor())
+    edit = blocks["edit"].replace(
+        "BW2 next\nJMP fits",
+        "BW2 next\nset B3 B2 len\nne dest 13 fits\nge [$7F] B3 fits",
+    )
+    memory = blocks["memory"].replace(
+        "set B0 252", "set B0 [$7F]\nset B2 3\nset B3\nCALL fn_sub"
+    )
+    if edit == blocks["edit"] or memory == blocks["memory"]:
+        raise ValueError("source page layout changed")
     edits = {
         "command": "go modern",
         "listall": "go pretty",
         "clearall": "go cold",
-        "edit": blocks["edit"].replace("ne dest 14 find", "ne dest 13 find"),
-        "memory": blocks["memory"]
-        .replace("set B1 3", "set B1 2")
-        .replace("set B0 252", "set B0 253"),
+        "edit": "go packededit",
+        "memory": "go packedmem",
     }
-    for label in ("edit", "memory"):
-        if edits[label] == blocks[label]:
-            raise ValueError(f"{label} source page layout changed")
-    extra = [*extensions(), ("cold", "CALL resetnames\n" + blocks["clearall"])]
+    extra = [
+        *extensions(),
+        (
+            "cold",
+            blocks["clearall"].replace(
+                "CALL clearvars", "CALL resetnames\nCALL clearvars"
+            ),
+        ),
+        ("packededit", edit),
+        ("packedmem", memory),
+    ]
     high = {k for k, _ in extra}
 
     def block(n, body, addr):
@@ -442,16 +525,35 @@ def contacts(text):
             continue
         for word in words:
             key = aliases.get(word, word.upper())
-            if key in TOKENS:
+            if word == "word":
+                yield 97
+            elif key in TOKENS:
                 yield TOKENS[key]
             elif word == "?":
                 yield 159
             elif word[0].isdigit():
                 for c in str(number(word)):
                     yield int(c)
-            elif word in ("+=", "-=") or re.fullmatch("[a-z]+", word):
+            elif word in ("+=", "-=", "*=", "/=") or re.fullmatch("[a-z]+", word):
                 for c in key:
                     yield TOKENS[c]
             else:
                 raise ValueError("unavailable keyboard token " + word)
         yield 81
+
+
+def dictionary(ram):
+    """Read the actual resident slot map, including holes after edits."""
+    letters = {TOKENS[c]: c for c in LETTERS}
+    names = {}
+    pos = ram[127]
+    while pos < 255:
+        header = ram[3328 + pos]
+        slot = LETTERS[header >> 3]
+        pos += 1
+        end = pos + (header & 7) + 1
+        if slot in names or end > 255:
+            raise ValueError("invalid name record")
+        names[slot] = "".join(letters[c] for c in ram[3328 + pos : 3328 + end]).lower()
+        pos = end
+    return names

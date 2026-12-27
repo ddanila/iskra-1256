@@ -116,7 +116,7 @@ class Syntax(unittest.TestCase):
             "first=1\nsecond=2\n3 second+=first\n3\n2\nthird=3", "<LIST><RUN>"
         )
         self.assertEqual(out.splitlines(), ["4 SECOND=2", "6 THIRD=3"])
-        self.assertEqual(ram[3360], TOKENS["T"])
+        self.assertEqual(machine.dictionary(ram), {"E": "third", "F": "second"})
         out, _, _, _ = guest(
             "name=8\nnamewide=3\nprint namewide-name\nprintable=4\nprint name", "<RUN>"
         )
@@ -130,7 +130,27 @@ class Syntax(unittest.TestCase):
         self.assertIn("?2", guest("x=" + "1" * 62)[0])
         self.assertIn("?1", guest("left -= right - 1")[0])
         self.assertEqual(
-            guest("value=2", "<ERASE><MEM>")[0].strip(), "FREE 765 CODE 1024 DATA 1024"
+            guest("value=2", "<ERASE><MEM>")[0].strip(), "FREE 1020 CODE 1024 DATA 1024"
+        )
+
+    def test_packed(self):
+        data = source("sum", "minimal")
+        ram, stats = translated(machine.image()[1], bytes(machine.contacts(data)))
+        self.assertEqual(255 - ram[127], 12)
+        self.assertLessEqual(stats["entryTicks"], 547079 * 0.7)
+        text = "".join(f"{i} x=x+1\n" for i in range(1, 145))
+        out, ram, _, _ = guest(text + "144 larger=x+99\n145 x=x+1", "<LINE>144\n")
+        self.assertEqual(out.splitlines(), ["?4 144", "?4 145", "144 X=X+1"])
+        self.assertEqual(machine.dictionary(ram), {"E": "x"})
+        self.assertLessEqual(ram[75], ram[127])
+        out, ram, _, _ = guest(text.replace("x", "name"))
+        self.assertEqual(out.strip(), "?4 144")
+        self.assertEqual(machine.dictionary(ram), {"E": "name"})
+        self.assertEqual(
+            guest("word count = 2\ncount *= 6\ncount /= 3\nprint count", "<RUN>")[
+                0
+            ].strip(),
+            "4",
         )
 
     def test_circuit(self):

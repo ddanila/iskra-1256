@@ -115,7 +115,7 @@ def metrics(text, p, d):
         russianWidth=max(map(len, russian)),
         inlineExtra=sum(n * len(v) for v, n in used.items()),
         aliasBytes=sum(len(v) + 2 for v in used),
-        dictionaryUsed=8 * len(used),
+        dictionaryUsed=sum(len(v) + 1 for v in used),
         aliasEntryContacts=len(list(keys(p.compact()))) + sum(len(v) + 3 for v in used),
         maxEditorScratch=max(
             len(list(keys(row.split(" ", 1)[1]))) + 1
@@ -139,7 +139,11 @@ def ratings(rows):
         for d in DIALECTS
     }
     storage = {
-        d: mean(r[d]["sourceBytes"] + 256 for r in rows.values() if "control" in r)
+        d: mean(
+            r[d]["sourceBytes"] + r[d]["dictionaryUsed"]
+            for r in rows.values()
+            if "control" in r
+        )
         for d in DIALECTS
     }
     marks = {}

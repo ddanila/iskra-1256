@@ -211,6 +211,8 @@ def study():
                     len(listing_text.splitlines()) == len(p.statements), k + " listing"
                 )
                 stats.update(
+                    dictionaryBytes=255 - ram[127],
+                    freeBytes=1020 - stats["sourceBytes"] - (255 - ram[127]),
                     guestListing=listing_text,
                     listingWidth=max(map(len, listing_text.splitlines())),
                     listingDepth=ls["depth"],
@@ -250,7 +252,7 @@ def collect():
     meta = dict(
         rom=sum(map(bool, image()[1][1])),
         originalRom=sum(map(bool, build()[1][1])),
-        sourceCapacity=765,
+        sourceCapacity=1020,
         dictionaryPage=13,
         tickNs=100,
     )
@@ -339,11 +341,11 @@ def report(data):
         "",
         "## Direct entry on the 007-30",
         "",
-        f"Populated ROM grows from {machine['originalRom']} to {machine['rom']} bytes. A 256-byte dictionary page leaves 765 bytes for records. Inline and alias costs are projections. All byte counts exclude unused tail space unless explicitly reserved.",
+        f"Populated ROM grows from {machine['originalRom']} to {machine['rom']} bytes. Names and records share 1,020 bytes. Inline and alias costs are projections. All byte counts exclude unused tail space unless explicitly reserved.",
         f"The edit and rerun circuit trace agrees for {data['edit']['circuitSteps']:,} instructions. Replacement takes {data['edit']['editTicks'] / 10000:.3f} ms.",
         "",
-        "| Program | Records | Inline | Aliases | Code | Entry ms | Name lookup ms | RUN to dispatch ms | Cached ms |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Program | Records | Names | Inline | Aliases | Code | Entry ms | Name lookup ms | RUN to dispatch ms | Cached ms |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for k in rows:
         if "control" not in rows[k]:
@@ -355,7 +357,7 @@ def report(data):
             for f in ("entryTicks", "lookupTicks", "translationTicks", "cachedTicks")
         )
         lines.append(
-            f"| {k} | {size} | {size + r['inlineExtra']} | {size + r['aliasBytes']} | {r['codeBytes']} | {times} |"
+            f"| {k} | {size} | {r['dictionaryBytes']} | {size + r['inlineExtra']} | {size + r['aliasBytes']} | {r['codeBytes']} | {times} |"
         )
     lines += [
         "",
