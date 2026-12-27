@@ -660,3 +660,11 @@ interpreter-demo: interpreter-tools circuit-library-tools
 	$(PYTHON) -m tools.interactive.demo
 interpreter-report: interpreter-test interpreter-demo interpreter-bench
 	$(PYTHON) -m tools.interactive.report
+
+.PHONY: interactive-test interactive-export interactive-release
+interactive-test: interpreter-tools circuit-library-tools
+	$(PYTHON) -m unittest discover -s tests -p test_resident.py
+interactive-export: assembler
+	$(PYTHON) -m tools.interactive.release --assets
+interactive-release: interactive-test interpreter-report
+	$(PYTHON) -m tools.interactive.release

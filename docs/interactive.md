@@ -6,59 +6,123 @@ instructions from ROM. Those instructions read a second program from RAM
 as data. Changing that program needs no ROM rebuild or executable RAM.
 The results here come from simulation.
 
-For an interactive system I would use the **hybrid** interpreter, which
-combines register operands, a copy of the dispatch loop in each handler,
-and instructions for common pairs of operations. The **fused** engine is a
-useful option if a larger editor needs the space. On the balanced workload
-it takes about 12% longer and saves 3,840 populated ROM bytes. For a fixed
-application, [native FAST](fast.md) still gives much better throughput.
+**FAST Interactive** runs the editor, translator, debugger and interpreter
+in the replacement ROM. Try the [counted sum in DAC](https://ddanila.github.io/dac/iskra-1256.html?mode=interactive&program=sum)
+or use the transcript below. Use [native FAST](fast.md) when you want to
+turn a finished program into its own ROM.
 
-## Try it
+## Count to 20, then change the limit
 
-Follow the [checkout instructions](../README.md#reproduce). Build the
-observation harness and type a program through the trainer keyboard map.
+Follow the [checkout instructions](../README.md#reproduce). The host maps
+keywords to individual trainer keyboard contacts. Spaces are optional.
 
 ```sh
 make interpreter-tools
 python3 -m tools.interactive keys <<'KEYS'
-1X=0
-2FORI=1UNTIL20
-3X=X+I
-4END
-5WRITE(X)
-<LIST><RUN>2FORI=1UNTIL30
+2 X=0
+4 FOR I=1 UNTIL 20
+6 X=X+I
+8 END
+10 PRINT X
+<LIST><RUN>4 FOR I=1 UNTIL 30
 <RUN>
 KEYS
 ```
 
-The ROM lists five lines, prints 210, then prints 465. The host converts
-the transcript to key contacts. Guest code stores the lines, translates
-them on each RUN, executes bytecode, converts the result to decimal and
-writes to device 5. The first run starts with zeroed RAM. Both runs use
-the same ROM and RAM session.
+The ROM lists the program and prints 210. Replacing line 4 changes the
+answer to 465. Both runs share one machine session. RUN resets program
+data and reuses translated code if the source has stayed the same.
 
-This small editor tests the entire path from key to result. Each line
-starts with a digit from 1 through 9. Retype a line to replace it, or
-submit its number alone to delete it. Each line holds up to 15 contacts
-after the number. Keywords occupy one contact. Omit spaces.
+In DAC, Run and Step type changed drafts into the simulated machine.
+Save source downloads a local `.fi` text file. To compile the same numbered
+source on a host with Node.js, use **Open in native FAST** in DAC or run
 
-* Assign a one or two digit number to X or Y. Both unsigned words start
-  at zero and wrap at 65536.
-* Add X, Y or I to X or Y using forms such as `Y=Y+X`.
-* `FORI=1UNTILn` runs through n inclusive, with n from 1 through 99.
-  Close it with `END`. Loops can follow one another. Nesting is rejected.
-* End with `WRITE(X)` or `WRITE(Y)`. The abbreviated listing uses F for
-  FOR, U for UNTIL, E for END and W for the WRITE opening key.
-* `<ERASE>` clears the program. STOP cancels an unfinished line. A key
-  interrupt at a loop boundary ends the run and prints `!`. In a
-  transcript, `<RUN>STOP` schedules STOP at the first loop check.
-  Invalid input prints `?`. The stored lines remain editable.
+```sh
+python3 -m tools.interactive export sum.fi >build/interactive/sum.fast.json
+python3 -m tools.fast run build/interactive/sum.fast.json
+```
 
-Use `make interpreter-demo` to build the editor ROM and replay the session
-on both the functional and circuit models. The editor occupies part of
-the upper bank. Keep the generated validity mask with the ROM.
+Export converts the program one way. The native project has its own source,
+libraries and build. Breakpoints and live variables stay on the original machine.
 
-## Compare the engines
+## Keyboard reference
+
+Enter one statement per line. Line numbers run from 1 to 199. Repeat a
+number to replace a line or type just the number to delete it. At the prompt,
+type `X=7` to assign a value or `=X+1` to print 8. In a transcript a newline
+presses Enter. Commands such as `<RUN>` take effect immediately.
+
+| Keys | Action |
+|---|---|
+| `<LIST>`, `<LINE>4,12` followed by Enter for the range | List all or selected lines |
+| `<MEM>`, `<ERASE>` | Check available space or clear the program |
+| `<BREAK>4` followed by Enter | Toggle a pause before line 4 |
+| `<RUN>`, `STOP` | Start or interrupt at a statement boundary |
+| `STEP`, `CONTINUE` | Execute one statement or resume |
+
+A pause displays `!` and the line number. Editing invalidates a paused run.
+Errors show `?`, a code and a line number (zero for immediate input).
+Codes 1–4 mean syntax, line length, number range and source space.
+Codes 5–8 mean block structure, code space, array access and expression depth.
+Codes 9–11 mean no paused run, procedure or call depth error and division by zero.
+
+* A through Z are global unsigned words. Arithmetic wraps modulo 65536.
+  `BYTE X` narrows assignments to X. Four separate byte arrays
+  `A[0]` through `D[255]` have checked indices.
+* Use parentheses, `+ - * / MOD`, `SHL SHR`, comparisons `= # < > <= >=`
+  and `AND OR XOR NOT`. Signed operations include `X SLT Y`, Q4.12 multiply
+  `X QMUL Y` and `X NORM Y` to check whether the squared radius exceeds four.
+* Close `IF` (optional `ELSE`), `WHILE`, inclusive `FOR I=1 UNTIL 20` and
+  `PROC Z` with `END`. Close `REPEAT` with `UNTIL condition`.
+  `CALL Z` shares globals. Recursion is rejected.
+* `PRINT X` writes a number, `PUT 43` writes a plus sign, `INPUT X` waits
+  for a number and Enter, and `KEY K` reads one raw contact.
+* Packed decimal registers A through D hold 16 digits. Try `DEC A=99`,
+  `DEC B=1`, `BCDADD C,A,B`, `BCDSUB C,C,B` and `DPRINT C` on separate lines.
+
+See the [twelve example programs](../tools/interactive/examples.py) for
+complete listings and keyboard input.
+
+## Resident memory and measurements
+
+Each line can use 63 contacts including its number. The translator allows
+eight nested blocks, eight counted loop sites, eight active calls and five
+pending expression operators. Records and instructions must fit within
+individual RAM pages, so the last few bytes may be unusable.
+
+| RAM pages | Use |
+|---|---|
+| 0–1 | Editor, translator, scratch, variables, literals and immediate code |
+| 2–5 | 1 KiB of generated bytecode |
+| 6–9 | 1 KiB of byte arrays |
+| 10–13 | 1,020 bytes of line records including numbers and terminators |
+| 14–15 | Line directory, breakpoint flags, calls, procedures and decimal data |
+
+Run `make interactive-test` for focused checks, `make interactive-export`
+for the ROM and browser assets, or `make interactive-release` for the
+full comparison including historical firmware. Read
+`build/interactive/resident.md` and `resident.json` for the results.
+
+On the balanced integer selection the resident VM took **28.21 times
+assembly time** and ran **7.95 times faster than П7** on matched inputs.
+The targets of 10 times assembly time and a 20-fold speedup over П7 remain
+open. The [controls](../tools/interactive/controls.py) start from guest
+translated code at dispatch and include statement checks. For the sum
+through 20, checks account for 2.28 ms of 8.61 ms. The full keyboard
+session takes 87.04 ms. Translation estimates subtract a cached run from
+a cold run. All times use nominal 100 ns ticks.
+
+The complete 32 by 16 Mandelbrot session took 67.39 s, **2.77 times**
+the assembly kernel time, within the threefold target. All 512 escape
+counts matched. The [release checks](../tools/interactive/release.py)
+also compare a keyboard edit session across processor models for 73,237
+instructions, including display output and final RAM.
+
+## Six experimental engines
+
+The earlier experiment below measures host-prepared bytecode with a
+smaller runtime. Its benchmark scores and memory map apply only to those
+engines. The resident system above performs translation on the Iskra.
 
 ```sh
 python3 -m tools.interactive run examples/fast/gcd.fast --arg 119 --arg 34
@@ -125,7 +189,7 @@ The [microbenchmarks](../tools/interactive/micro.py) repeat the operation
 and subtract an empty program. Reducing operand traffic is the next
 optimization to test, especially for Fibonacci.
 
-## What the controls measure
+### What the experimental controls measure
 
 * The VM includes entry through HALT. Its RAM already contains the input
   and bytecode. Native controls use the same arguments and seeded arrays.
@@ -148,7 +212,7 @@ optimization to test, especially for Fibonacci.
   All 512 escape counts match the integer oracle. Floating point remains
   outside this experiment.
 
-## Limits and checks
+### Experimental limits and checks
 
 Page zero holds native registers and scratch. RAM page one holds 160
 bytecode bytes, 64 scalar bytes and 32 stack bytes. Each ordinary scalar,
