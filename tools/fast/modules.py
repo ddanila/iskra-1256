@@ -41,8 +41,18 @@ def sources(entry, files):
         raise ValueError("unimported FAST file " + unused[0])
     origins = {0: (entry, 0)}
     combined = []
-    for name, lines in units.items():
-        for i, line in enumerate(lines, 1):
-            combined.append(line)
-            origins[len(combined)] = (name, i)
+    # Declarations come before every procedure, those of a library first.
+    heads = {
+        name: next(
+            (i for i, line in enumerate(lines) if line.strip().startswith("proc ")),
+            len(lines),
+        )
+        for name, lines in units.items()
+    }
+    parts = [(name, 0, heads[name]) for name in reversed(units)]
+    parts += [(name, heads[name], len(units[name])) for name in units]
+    for name, start, end in parts:
+        for i in range(start, end):
+            combined.append(units[name][i])
+            origins[len(combined)] = (name, i + 1)
     return "\n".join(combined), origins

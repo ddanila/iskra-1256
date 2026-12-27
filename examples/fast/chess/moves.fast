@@ -1,0 +1,317 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Chess moves for the Iskra. The caller sets the position and its variables.
+//
+// board   16 by 16 squares. The real ones are rows 2 to 9, columns 4 to 11,
+//         so a1 is 0x24 and h8 is 0x9b. A step beyond them reads 0x10.
+// pieces  A white man is 0x40 to 0x4f and a black one 0xc0 to 0xcf.
+//         [man] is its square or 0, [man+16] its kind, [man+32] its moves.
+//         Man 0 is the king, 2 the queen's rook and 3 the king's rook.
+// line    [to - from] is the way from one square to another, or 0.
+// Kinds   1 pawn, 2 knight, 3 king, 4 bishop, 5 rook, 6 queen.
+
+byte board[256]
+byte pieces[256]
+byte line[256]
+byte list_man[256]
+byte list_to[256]
+byte undo[256]
+// These change sides with every move.
+byte mine
+byte bias
+byte ahead
+byte home
+byte far
+// The square that a pawn has just passed over, or 0.
+byte passed
+byte checked
+// The end of the list, and of the moves that can be taken back.
+byte top
+byte base
+
+// Knight steps, then diagonals from 8 and straight lines from 12.
+table ways = 14, 18, 31, 33, 223, 225, 238, 242,
+    15, 17, 239, 241, 1, 16, 240, 255
+table first_way = 0, 0, 0, 8, 8, 12, 8
+table last_way = 0, 0, 7, 15, 11, 15, 15
+
+export proc prepare()
+    for way = 0 to 15
+        byte step = ways[way]
+        if way < 8
+            line[step] = 1
+            continue
+        end
+        byte gap = 0
+        for i = 1 to 7
+            gap += step
+            line[gap] = way
+        end
+    end
+end
+
+export proc flip()
+    mine += 128
+    bias = 64 - bias
+    ahead = 0 - ahead
+    home = 0xb0 - home
+    far = 0xb0 - far
+end
+
+// Can the side that waits take on this square?
+export proc attacked(target: byte): byte
+    for slot = 15 downto 0
+        byte man = mine + 128 + slot
+        byte at = pieces[man]
+        if at == 0
+            continue
+        end
+        byte gap = target - at
+        byte way = line[gap]
+        if way == 0
+            continue
+        end
+        byte kind = pieces[man + 16]
+        if kind >= 4
+            if way < 8
+                continue
+            end
+            if way < first_way[kind] or way > last_way[kind]
+                continue
+            end
+            byte step = ways[way]
+            repeat
+                at += step
+                if at == target
+                    return 1
+                end
+            until board[at] != 0
+        else if kind == 2
+            if way == 1
+                return 1
+            end
+        else if kind == 3
+            if gap == ways[way]
+                return 1
+            end
+        else
+            gap += ahead
+            if gap == 1 or gap == 255
+                return 1
+            end
+        end
+    end
+    return 0
+end
+
+export proc add(man: byte, to: byte)
+    list_man[top] = man
+    list_to[top] = to
+    top += 1
+end
+
+// A pawn on the last row becomes a queen, rook, bishop or knight.
+export proc add_pawn(man: byte, to: byte)
+    add(man, to)
+    if (to and 0xf0) == far
+        add(man + 16, to)
+        add(man + 32, to)
+        add(man + 48, to)
+    end
+end
+
+export proc pawn(man: byte, at: byte)
+    byte to = at + ahead
+    if board[to] == 0
+        add_pawn(man, to)
+        if (at and 0xf0) == home
+            if board[to + ahead] == 0
+                add(man, to + ahead)
+            end
+        end
+    end
+    to -= 1
+    if to == passed or ((board[to] + bias) and 128) != 0
+        add_pawn(man, to)
+    end
+    to += 2
+    if to == passed or ((board[to] + bias) and 128) != 0
+        add_pawn(man, to)
+    end
+end
+
+export proc castle(at: byte)
+    if checked != 0 or pieces[mine + 32] != 0
+        return
+    end
+    if pieces[mine + 35] == 0 and pieces[mine + 3] != 0
+        if board[at + 1] == 0 and board[at + 2] == 0
+            if attacked(at + 1) == 0
+                add(mine, at + 2)
+            end
+        end
+    end
+    if pieces[mine + 34] == 0 and pieces[mine + 2] != 0
+        if board[at - 1] == 0 and board[at - 2] == 0 and board[at - 3] == 0
+            if attacked(at - 1) == 0
+                add(mine, at - 2)
+            end
+        end
+    end
+end
+
+// List the moves of the side to play. Some may leave its king in check.
+export proc generate()
+    for slot = 15 downto 0
+        byte man = mine + slot
+        byte at = pieces[man]
+        if at == 0
+            continue
+        end
+        byte kind = pieces[man + 16]
+        if kind == 1
+            pawn(man, at)
+            continue
+        end
+        byte way = first_way[kind]
+        byte stop = last_way[kind]
+        repeat
+            byte step = ways[way]
+            byte to = at
+            byte there
+            repeat
+                to += step
+                there = board[to]
+                if there != 0
+                    if ((there + bias) and 128) == 0
+                        break
+                    end
+                end
+                list_man[top] = man
+                list_to[top] = to
+                top += 1
+            until there != 0 or kind < 4
+            way += 1
+        until way > stop
+    end
+    castle(pieces[mine])
+end
+
+// Play the move at the top of the list.
+export proc make()
+    byte man = list_man[top]
+    byte to = list_to[top]
+    byte choice = man and 0x30
+    man -= choice
+    byte from = pieces[man]
+    byte taken = board[to]
+    byte spot = to
+    byte special = 0
+    byte old = passed
+    passed = 0
+    byte kind = pieces[man + 16]
+    if kind == 1
+        if to == old
+            spot -= ahead
+            taken = board[spot]
+            board[spot] = 0
+        else if to - from == ahead + ahead
+            passed = from + ahead
+        else if (to and 0xf0) == far
+            special = 1
+            if choice == 0
+                pieces[man + 16] = 6
+            else if choice == 16
+                pieces[man + 16] = 5
+            else if choice == 32
+                pieces[man + 16] = 4
+            else
+                pieces[man + 16] = 2
+            end
+        end
+    else if kind == 3
+        if to - from == 2
+            special = 2
+            board[to + 1] = 0
+            board[to - 1] = man + 3
+            pieces[man + 3] = to - 1
+        else if from - to == 2
+            special = 3
+            board[to - 2] = 0
+            board[to + 1] = man + 2
+            pieces[man + 2] = to + 1
+        end
+    end
+    if taken != 0
+        pieces[taken] = 0
+    end
+    board[from] = 0
+    board[to] = man
+    pieces[man] = to
+    pieces[man + 32] += 1
+    undo[base] = man
+    undo[base + 1] = from
+    undo[base + 2] = taken
+    undo[base + 3] = spot
+    undo[base + 4] = old
+    undo[base + 5] = special
+end
+
+export proc unmake()
+    byte man = undo[base]
+    byte from = undo[base + 1]
+    byte taken = undo[base + 2]
+    byte special = undo[base + 5]
+    byte to = pieces[man]
+    passed = undo[base + 4]
+    board[to] = 0
+    board[from] = man
+    pieces[man] = from
+    pieces[man + 32] -= 1
+    if taken != 0
+        byte spot = undo[base + 3]
+        board[spot] = taken
+        pieces[taken] = spot
+    end
+    if special != 0
+        if special == 1
+            pieces[man + 16] = 1
+        else if special == 2
+            board[to - 1] = 0
+            board[to + 1] = man + 3
+            pieces[man + 3] = to + 1
+        else
+            board[to + 1] = 0
+            board[to - 2] = man + 2
+            pieces[man + 2] = to - 2
+        end
+    end
+end
+
+// Did the move just played leave its own king in check?
+export proc exposed(): byte
+    byte king = pieces[mine]
+    byte man = undo[base]
+    byte from = undo[base + 1]
+    if checked != 0 or man == mine or undo[base + 3] != pieces[man]
+        return attacked(king)
+    end
+    byte way = line[byte(from - king)]
+    if way < 8
+        return 0
+    end
+    // Only a line that the man has left can have opened.
+    byte step = ways[way]
+    byte there
+    repeat
+        king += step
+        there = board[king]
+    until there != 0
+    if ((there + bias) and 128) == 0
+        return 0
+    end
+    byte kind = pieces[there + 16]
+    if kind < 4
+        return 0
+    end
+    return byte(way >= first_way[kind] and way <= last_way[kind])
+end

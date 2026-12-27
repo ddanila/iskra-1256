@@ -131,6 +131,20 @@ end"""
             any(x["file"] == "inc.inc" for x in image["debug"]["pcs"].values())
         )
 
+    def test_library_declarations(self):
+        files = {
+            "main.fast": 'import "lib/a.fast"\nbyte own = 2\n'
+            "proc main(): byte\nreturn step() * 10 + own\nend",
+            "lib/a.fast": 'import "b.fast"\nbyte count = base\n'
+            "export proc step(): byte\ncount += rise[1]\nreturn count\nend",
+            "lib/b.fast": "const base = 3\ntable rise = 9,\n 4",
+        }
+        image = build(dict(entry="main.fast", files=files))
+        self.assertEqual(run(image)[1], 72)
+        with self.assertRaisesRegex(ValueError, "lib/b.fast:3: "):
+            files["lib/b.fast"] += "\nbyte count"
+            build(dict(entry="main.fast", files=files))
+
     def test_memory_and_video(self):
         libs = {
             k: v

@@ -35,7 +35,9 @@ class Tables(unittest.TestCase):
 
     def test_every_index_and_bank(self):
         # Forty tables fill more than one bank of 8 KiB.
-        tables = {f"t{k}": [(i * (2 * k + 1)) & 255 for i in range(224)] for k in range(40)}
+        tables = {
+            f"t{k}": [(i * (2 * k + 1)) & 255 for i in range(224)] for k in range(40)
+        }
         text = "\n".join(f"table {k} = {rows(v)}" for k, v in tables.items())
         text += "\nproc main(i: byte): byte\nbyte s = 0\n"
         text += "\n".join(f"s += {k}[i]\ns -= {k}[223 - i]" for k in tables)

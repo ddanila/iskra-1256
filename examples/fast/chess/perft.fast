@@ -1,0 +1,46 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Count the positions that can follow, to check the moves and their speed.
+import "moves.fast"
+
+proc main(depth: byte): long
+    prepare()
+    long count = 0
+    byte left = depth
+    byte floor = 0
+    checked = attacked(pieces[mine])
+    generate()
+    while true
+        if top == floor
+            if left == depth
+                break
+            end
+            left += 1
+            base -= 8
+            flip()
+            checked = undo[base + 6]
+            floor = undo[base + 7]
+            unmake()
+            continue
+        end
+        top -= 1
+        make()
+        if exposed() != 0
+            unmake()
+            continue
+        end
+        if left == 1
+            count += 1
+            unmake()
+            continue
+        end
+        undo[base + 6] = checked
+        undo[base + 7] = floor
+        base += 8
+        left -= 1
+        flip()
+        checked = attacked(pieces[mine])
+        floor = top
+        generate()
+    end
+    return count
+end

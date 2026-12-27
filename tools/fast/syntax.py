@@ -119,7 +119,9 @@ def table_values(text, kind):
     for item in text.split(","):
         item = item.strip()
         if not re.fullmatch(r"-?(0x[\da-fA-F_]+|0b[01_]+|\d[\d_]*)", item):
-            raise ValueError("expected a number in the table, got " + (item or "nothing"))
+            raise ValueError(
+                "expected a number in the table, got " + (item or "nothing")
+            )
         n = int(item, 0 if "x" in item or "b" in item else 10)
         if not low <= n <= high:
             hint = ", declare it as name: sbyte" if n < 0 and kind != "sbyte" else ""
