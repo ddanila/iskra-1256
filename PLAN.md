@@ -33,6 +33,25 @@ language on a large program and show what the original processor can do.
   with a part such as the move generator or a mate solver, and use it
   to decide which limits to raise.
 
+Two programs for the ZX Spectrum show how much room is left on a slow 8-bit
+machine. Their authors report about 50% for
+[Quirkafleeg 48K](https://talkchess.com/viewtopic.php?p=999373) and 55% for
+[Shatranj 1.6](https://github.com/IgnacioMonge/shatranj/releases/tag/v1.6)
+against Stockfish limited to 2100, with about 10 seconds for a move. The deep
+П7 level is near 1425 and usually takes minutes. The conditions differ, so the
+gap is approximate.
+
+- Design the search for native speed instead of translating the П7 one.
+  Try a table of positions already analysed, iterative deepening, null move,
+  late move reductions and killer moves. Ideas that gained nothing at the
+  depth of the П7 programs may pay off in a deeper search.
+- Tune the evaluation on game data once the search is deep enough. A small
+  neural network helped Quirkafleeg on 128 KiB.
+- Test each idea in a C copy of the search first, with the number of positions
+  that the Iskra can reach in the time for a move.
+- Play the result against both programs in a Spectrum emulator, with each
+  side on the nominal clock of its own machine.
+
 The [extracts from П7 listings](docs/interactive.md#comparing-real-п7-listings)
 give the speedup on small calculations, not on a chess search. Rate the
 results under the same conditions as [the П7 programs](docs/chess.md#how-strong-they-are).
