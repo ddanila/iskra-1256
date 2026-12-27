@@ -146,7 +146,7 @@ python3 -m tools.fast run examples/fast/projects/decimal.fast --arg 999999999999
 The sum wraps to zero. Test `add_carry(a,b)` or `sub_borrow(a,b)` for
 overflow or underflow. Addition and subtraction use the processor's
 BCD instructions. Multiplication also wraps modulo 10¹⁶. Division gives
-the integer quotient and `%` gives the remainder. Zero divisors trap.
+the integer quotient and `mod` gives the remainder. Zero divisors trap.
 Use `digit(a,0)` for units and a constant index up to 15. Convert
 explicitly with `decimal(n)`, `byte(a)` or `word(a)`. Narrowing from
 decimal checks the range.
