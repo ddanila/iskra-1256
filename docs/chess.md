@@ -204,14 +204,14 @@ python3 -m tools.chess_fast
 The command counts every line of play to a fixed depth from positions known
 to expose faults, and compares each total with python-chess. It then checks
 the move count in 200 positions from random games. On the nominal clock the
-program makes, checks and takes back 660 to 970 moves a second, depending on
-the position. At about 35 moves a position, that is some 24 positions a second
+program makes, checks and takes back 760 to 1160 moves a second, depending on
+the position. At about 35 moves a position, that is some 28 positions a second
 with all their moves. The deep level above expands 295 in a little over two
 minutes, or about two a second, and judges them as well. A search in machine
-code should therefore gain something under ten times in speed, less the cost
+code should therefore gain something over ten times in speed, less the cost
 of judging a position.
 
-The code takes under 2.3 KB of the 16 KiB ROM. It uses six of the sixteen
+The code takes about 2 KB of the 16 KiB ROM. It uses six of the sixteen
 256-byte pages of a 4 KiB machine, besides the variables in the first. Three
 choices suit this processor:
 

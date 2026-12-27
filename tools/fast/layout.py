@@ -31,30 +31,41 @@ def render(groups, external=None, reserved=(), base=0):
     for pc in reserved:
         limits[pc // 256] = min(limits[pc // 256], (pc & 255) - 3)
     wide = set()
+    # A conditional jump to another page goes through a stub after the last
+    # group of its page, so a condition that fails costs nothing extra.
+    conditional = ("BW1", "BNW1", "BW2")
     for _ in range(128):
         labels = {key: pc // 256 for key, pc in (external or {}).items()}
         loc = {}
         pages = {}
         page = base // 256
         used = 0
+        stubs = set()
         for i, g in enumerate(groups):
             length = 0
+            far = set()
             for j, op in enumerate(g.ops):
                 length += size(op)
                 if (i, j) in wide:
-                    length += 1 if op.startswith(("CALL ", "JMP ")) else 5
-            if length > 253:
+                    name, target = op.split()
+                    if name in conditional:
+                        far.add(target)
+                    else:
+                        length += 1
+            if length + 3 * len(far) > 253:
                 raise ValueError(f"line {g.line}: instruction group exceeds page")
-            if used + length > limits[page]:
+            if used + length + 3 * len(stubs | far) > limits[page]:
                 if not i:
                     raise ValueError("fixed ROM overlaps startup")
                 page += 1
-                while page < 64 and length > limits[page]:
+                while page < 64 and length + 3 * len(far) > limits[page]:
                     page += 1
                 if page >= 64:
                     raise ValueError("program exceeds 16 KiB ROM")
                 pages[i] = page
                 used = 0
+                stubs = set()
+            stubs |= far
             for j, op in enumerate(g.ops):
                 loc[i, j] = page
                 if op.endswith(":"):
@@ -91,6 +102,14 @@ def render(groups, external=None, reserved=(), base=0):
         emit(f"DISPATCH page({target})", True)
         emit(f".byte lo({target})", True)
 
+    stubs = {}
+
+    def flush():
+        for target, name in stubs.items():
+            emit(name + ":", True)
+            jump(target)
+        stubs.clear()
+
     if base:
         g = groups[0]
         emit(f".org {base}", True)
@@ -98,6 +117,7 @@ def render(groups, external=None, reserved=(), base=0):
         if i in pages:
             target = f"page_{i}"
             jump(target)
+            flush()
             emit(f".org {pages[i] * 256}")
             emit(target + ":")
         for j, op in enumerate(g.ops):
@@ -112,12 +132,8 @@ def render(groups, external=None, reserved=(), base=0):
             elif name == "JMP":
                 jump(target)
             else:
-                prefix = f"far_{i}_{j}"
-                emit(name + " " + prefix)
-                emit("JMP " + prefix + "_end", True)
-                emit(prefix + ":")
-                jump(target)
-                emit(prefix + "_end:")
+                emit(name + " " + stubs.setdefault(target, f"far_{i}_{j}"))
+    flush()
     source = "\n".join(out) + "\n"
     return source, lines
 

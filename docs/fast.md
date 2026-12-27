@@ -410,7 +410,8 @@ where possible, B0–BF for hot variables and the rest of page zero from
 0030 for spills. A6 stages indirect addresses and A7 handles discarded
 results and spilled subtraction. The first 24 bytes stay available for
 decimal operations. The linker packs groups that end with ACC clear.
-Cross-page jumps use a single-entry DISPATCH vector. Calls across the
+Cross-page jumps use a single-entry DISPATCH vector. A conditional one
+has its vector after the last group of the page, so it costs nothing unless taken. Calls across the
 8 KiB boundary use BANK. A return restores the calling bank.
 
 `-O0` materializes arithmetic results in temporary cells. `-O1` folds

@@ -45,7 +45,8 @@ class Aggregates:
         t, v = self.value(e)
         if t != "byte":
             raise ValueError("expected byte index")
-        if limit != (256,):
+        masked = isinstance(e, tuple) and e[0] == "and" and isinstance(e[2], int)
+        if limit != (256,) and not (masked and e[2] < limit[0]):
             self.range_trap = True
             self.compare(">=", v, limit, "range_trap")
         return v
@@ -76,23 +77,24 @@ class Aggregates:
                 raise ValueError("table index out of range")
             if self.opt:
                 return (values[v[0]],)
+        base = self.temp
         idx = self.bounded(e[2], (len(values),))
         if shared := self.shared_table(e[1], values):
             d = self.scratch()
-            self.emit(*self.load(idx[0]), "CALL " + shared, "ST " + d[0])
+            self.emit(*self.unspill(idx[0], base), "CALL " + shared, "ST " + d[0])
             self.table_calls = True
             return d
         start, end = self.label(), self.label()
         d = self.scratch()
         self.emit(
-            *self.load(idx[0]),
+            *self.unspill(idx[0], base),
             "ADDI lo(" + start + ")",
             "TABLE",
-            "ST " + d[0],
             "JMP " + end,
             start + ":",
             *[".byte " + str(n) for n in values],
             end + ":",
+            "ST " + d[0],
         )
         return d
 

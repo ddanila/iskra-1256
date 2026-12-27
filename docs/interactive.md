@@ -182,7 +182,7 @@ routine ticks and changes from baseline. The CSV stores nominal 100 ns
 ticks, bytecode size and instruction counts. Compare individual cases
 before relying on the average. For example, on the saved machine, Д14
 program 8 with 441 and 252 takes 58.6637 ms in П7, 6.7926 ms in
-Interactive and 7.2915 ms in native FAST. The native version wins on
+Interactive and 7.2543 ms in native FAST. The native version wins on
 the ascending sort of eight reversed entries by more than tenfold over Interactive.
 
 The check fails on any time increase above 5% in any engine.

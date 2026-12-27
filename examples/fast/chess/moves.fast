@@ -24,6 +24,8 @@ byte far
 // The square that a pawn has just passed over, or 0.
 byte passed
 byte checked
+// Whether the move just played needs a full search for attacks on the king.
+byte risky
 // The end of the list, and of the moves that can be taken back.
 byte top
 byte base
@@ -103,57 +105,35 @@ export proc attacked(target: byte): byte
     return 0
 end
 
-export proc add(man: byte, to: byte)
-    list_man[top] = man
-    list_to[top] = to
-    top += 1
-end
-
-// A pawn on the last row becomes a queen, rook, bishop or knight.
+// Add a pawn move that takes, or that reaches the last row, where the pawn
+// becomes a queen, rook, bishop or knight.
 export proc add_pawn(man: byte, to: byte)
-    add(man, to)
-    if (to and 0xf0) == far
-        add(man + 16, to)
-        add(man + 32, to)
-        add(man + 48, to)
-    end
+    repeat
+        list_man[top] = man
+        list_to[top] = to
+        top += 1
+        man += 16
+    until (to and 0xf0) != far or (man and 0x30) == 0
 end
 
-export proc pawn(man: byte, at: byte)
-    byte to = at + ahead
-    if board[to] == 0
-        add_pawn(man, to)
-        if (at and 0xf0) == home
-            if board[to + ahead] == 0
-                add(man, to + ahead)
-            end
-        end
-    end
-    to -= 1
-    if to == passed or ((board[to] + bias) and 128) != 0
-        add_pawn(man, to)
-    end
-    to += 2
-    if to == passed or ((board[to] + bias) and 128) != 0
-        add_pawn(man, to)
-    end
-end
-
-export proc castle(at: byte)
+// Castling is apart from the other moves, because it must look for attacks
+// and the registers that this takes would slow generate.
+export proc castle()
+    byte at = pieces[mine]
     if checked != 0 or pieces[mine + 32] != 0
         return
     end
     if pieces[mine + 35] == 0 and pieces[mine + 3] != 0
         if board[at + 1] == 0 and board[at + 2] == 0
             if attacked(at + 1) == 0
-                add(mine, at + 2)
+                add_pawn(mine, at + 2)
             end
         end
     end
     if pieces[mine + 34] == 0 and pieces[mine + 2] != 0
         if board[at - 1] == 0 and board[at - 2] == 0 and board[at - 3] == 0
             if attacked(at - 1) == 0
-                add(mine, at - 2)
+                add_pawn(mine, at - 2)
             end
         end
     end
@@ -168,16 +148,33 @@ export proc generate()
             continue
         end
         byte kind = pieces[man + 16]
+        byte to = at
         if kind == 1
-            pawn(man, at)
+            to += ahead
+            if board[to] == 0
+                add_pawn(man, to)
+                if (at and 0xf0) == home
+                    if board[to + ahead] == 0
+                        add_pawn(man, to + ahead)
+                    end
+                end
+            end
+            to -= 1
+            if to == passed or ((board[to] + bias) and 128) != 0
+                add_pawn(man, to)
+            end
+            to += 2
+            if to == passed or ((board[to] + bias) and 128) != 0
+                add_pawn(man, to)
+            end
             continue
         end
         byte way = first_way[kind]
         byte stop = last_way[kind]
         repeat
             byte step = ways[way]
-            byte to = at
             byte there
+            to = at
             repeat
                 to += step
                 there = board[to]
@@ -193,7 +190,6 @@ export proc generate()
             way += 1
         until way > stop
     end
-    castle(pieces[mine])
 end
 
 // Play the move at the top of the list.
@@ -207,11 +203,13 @@ export proc make()
     byte spot = to
     byte special = 0
     byte old = passed
+    risky = checked
     passed = 0
     byte kind = pieces[man + 16]
     if kind == 1
         if to == old
             spot -= ahead
+            risky = 1
             taken = board[spot]
             board[spot] = 0
         else if to - from == ahead + ahead
@@ -229,6 +227,7 @@ export proc make()
             end
         end
     else if kind == 3
+        risky = 1
         if to - from == 2
             special = 2
             board[to + 1] = 0
@@ -287,14 +286,11 @@ export proc unmake()
     end
 end
 
-// Did the move just played leave its own king in check?
+// Did the move just played leave its own king in check? If it is risky, the
+// caller must ask attacked instead.
 export proc exposed(): byte
     byte king = pieces[mine]
-    byte man = undo[base]
     byte from = undo[base + 1]
-    if checked != 0 or man == mine or undo[base + 3] != pieces[man]
-        return attacked(king)
-    end
     byte way = line[byte(from - king)]
     if way < 8
         return 0

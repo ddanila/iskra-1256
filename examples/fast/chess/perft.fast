@@ -9,6 +9,7 @@ proc main(depth: byte): long
     byte floor = 0
     checked = attacked(pieces[mine])
     generate()
+    castle()
     while true
         if top == floor
             if left == depth
@@ -24,7 +25,13 @@ proc main(depth: byte): long
         end
         top -= 1
         make()
-        if exposed() != 0
+        byte bad = 0
+        if risky != 0
+            bad = attacked(pieces[mine])
+        else
+            bad = exposed()
+        end
+        if bad != 0
             unmake()
             continue
         end
@@ -41,6 +48,7 @@ proc main(depth: byte): long
         checked = attacked(pieces[mine])
         floor = top
         generate()
+        castle()
     end
     return count
 end

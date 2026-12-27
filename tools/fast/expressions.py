@@ -182,6 +182,8 @@ class Expressions:
         return v
 
     def value(self, e, dest=None):
+        base = self.temp
+
         def finish(t, v):
             if not t:
                 raise ValueError("void expression")
@@ -196,7 +198,11 @@ class Expressions:
                 raise ValueError("explicit narrowing required")
             if dt == "bool" and t != "bool":
                 raise ValueError("expected bool")
-            self.move(d, v)
+            if len(v) == 1 and isinstance(v[0], str) and v[0] != d[0]:
+                self.emit(*self.unspill(v[0], base), "ST " + d[0])
+                self.move(d[1:], (0,) * (len(d) - 1))
+            else:
+                self.move(d, v)
             return dest
 
         context = dest[0] if dest else None
