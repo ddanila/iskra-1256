@@ -1,6 +1,9 @@
-# A readable language for FAST Interactive
+# How FAST got its syntax
 
-**Minimal** is the common syntax for interactive and native FAST.
+We compared three notations, called BASIC, Minimal and Systems. Minimal won
+and is now simply FAST. The [reference](fast.md#language) has the current
+rules. This page explains the choice.
+
 The strongest reason is that you can enter meaningful names on the simulated
 007-30 keyboard and still run the existing bytecode. The main cost is
 editing. For the counted sum, cold entry and execution grow from 87.04 to
@@ -9,8 +12,8 @@ CPU times with no human typing delay.
 
 The [syntax lab](../tools/interactive/syntax) compares the resident editor
 with BASIC and Systems. DAC and the native compiler share the
-[Minimal parser](../tools/fast/minimal.py). All results use the simulated original CPU, 4 KiB RAM and a
-replacement 16 KiB ROM.
+[parser](../tools/fast/minimal.py). All results use the simulated original
+CPU, 4 KiB RAM and a replacement 16 KiB ROM.
 
 ## Try it
 
@@ -128,9 +131,10 @@ python3 -m tools.fast run "$dir/gcd.fast.json"
   letter, `true`, `false`, `0xff`, `0b1010`, digit separators and folded
   integer constants such as `const width = 8 * 4`. Array declarations use
   `byte pixels[256]`. Compound assignment has a scalar destination.
-* The host study also tests `proc add(amount)`, `let twice = amount * 2`
-  and `call add(3)`. Define procedures before use. Arguments are copied to
-  static slots before each call. Locals occupy static slots too. Recursion
+* The study also tests `proc add(amount)`, `let twice = amount * 2`
+  and `call add(3)`. FAST has since gained typed parameters and `add(3)`.
+  Define procedures before use. Arguments are copied to static slots before
+  each call. Locals occupy static slots too. Recursion
   is excluded. The generated listing and source map show every extra
   statement. These extensions have separate measurements and carry no
   promise of free calls.
