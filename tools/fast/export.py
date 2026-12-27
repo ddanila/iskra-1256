@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 from dataclasses import asdict
 from pathlib import Path
@@ -50,6 +51,7 @@ def main():
         for k in (
             "__init__",
             "common",
+            "exits",
             "minimal",
             "backend",
             "arithmetic",
@@ -75,6 +77,14 @@ def main():
             "linker",
         )
     }
+    # An import inside a function belongs to a command that DAC never calls.
+    needed = {
+        m
+        for text in package.values()
+        for m in re.findall(r"(?m)^from \.(\w+) import", text)
+    }
+    if missing := needed - set(package):
+        raise ValueError(f"the exported compiler lacks {sorted(missing)}")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     pin = subprocess.check_output(
         ["git", "rev-parse", "HEAD:third_party/dac-emulation"], text=True
