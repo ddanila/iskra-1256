@@ -227,6 +227,47 @@ choices suit this processor:
 Add `--fen`, `--depth` and `--profile` to see which source lines take the time
 in one position.
 
+### What the search could reach
+
+The search itself exists only as a [copy in C](../cosim/chess_search.c). It
+keeps the board as the FAST program does and charges each operation the time
+that the Iskra needs. The charges for making moves are fitted to the FAST
+program and match its time within about 6%. Those for judging, sorting and
+remembering positions are estimates from similar FAST statements.
+
+```sh
+python3 -m tools.chess_search check
+python3 -m tools.chess_search match 500 10 tempo=0 vs tempo=3
+python3 -m tools.chess_search rate 100 30
+```
+
+The first command checks the rules and shows the fit, the second plays two
+versions against each other and the third plays Stockfish 19 at 1320. The
+conditions are those of the [table above](#how-strong-they-are), without a book.
+
+| Time for a move | Games | Won, drawn, lost | Difference |
+|---|---:|---|---:|
+| 10 s | 200 | 94, 37, 69 | +44 [−1, +89] |
+| 30 s | 200 | 133, 39, 28 | +203 [+156, +256] |
+| 30 s, every estimate doubled | 200 | 132, 30, 38 | +177 [+130, +231] |
+| 120 s | 120 | 92, 19, 9 | +296 [+231, +383] |
+
+The deep П7 level scores +55 and usually takes over two minutes. The copy
+should need about ten seconds for the same strength. These figures are
+forecasts until the FAST program plays the games itself.
+
+The best search is also a simple one. It deepens one half-move at a time,
+follows captures to the end, looks one half-move further after a check,
+remembers 128 positions and tries two earlier refutations first. Having the
+move counts for an eighth of a pawn, which alone gained about 45 points.
+
+At ten or thirty seconds a move the search sees three to four half-moves
+ahead. The common ways to skip unpromising moves gained nothing there, and
+some lost. Passing a turn and looking less deeply at late moves may begin to
+pay at two minutes, but 120 games did not settle it. Tables that favored open
+files, passed pawns and squares near the enemy king gained up to 26 points at
+first and nothing certain in fresh games.
+
 ## Verification
 
 `make chess-test` plays complete games with

@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import chess
 
 from tools.chess_fast import POSITIONS, Perft, compare, wander
+from tools.chess_search import build, counts
 
 
 class ChessMoves(unittest.TestCase):
@@ -18,6 +19,13 @@ class ChessMoves(unittest.TestCase):
 
     def test_unoptimized(self):
         compare(Perft(0), chess.Board(POSITIONS["many captures"][0]), 1)
+
+    def test_search_copy(self):
+        # The C copy of the search must agree on the rules before it is timed.
+        build()
+        boards = [wander(seed) for seed in range(300)]
+        for board, (legal, _) in zip(boards, counts(boards), strict=True):
+            self.assertEqual(legal, board.legal_moves.count(), board.fen())
 
 
 if __name__ == "__main__":

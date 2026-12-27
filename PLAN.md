@@ -27,8 +27,10 @@ compiler, fix it there if other programs gain too.
 - **Native FAST** in a replacement ROM. The piece tables and the opening book
   can move from RAM to ROM. Whether everything fits 16 KiB, and whether 4 KiB
   of RAM is then enough, is open. The [move generator](docs/chess.md#moves-in-machine-code)
-  is done and leaves nine RAM pages. The search and evaluation come next, then
-  the board, keys and book.
+  is done and a [C copy of the search](docs/chess.md#what-the-search-could-reach)
+  promises the strength of the deep П7 level in about ten seconds. Write that
+  search in FAST and require the same moves and position counts from both. The
+  board, keys and book follow.
 - **FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
   on source and bytecode are far below the size of the 4 KiB П7 listing. Begin
   with a part such as the move generator or a mate solver, and use it
@@ -43,13 +45,12 @@ against Stockfish limited to 2100, with about 10 seconds for a move. The deep
 gap is approximate.
 
 - Design the search for native speed instead of translating the П7 one.
-  Try a table of positions already analysed, iterative deepening, null move,
-  late move reductions and killer moves. Ideas that gained nothing at the
-  depth of the П7 programs may pay off in a deeper search.
+  Null move and late move reductions may pay off at two minutes a move. They
+  gained nothing at thirty seconds.
 - Tune the evaluation on game data once the search is deep enough. A small
   neural network helped Quirkafleeg on 128 KiB.
-- Test each idea in a C copy of the search first, with the number of positions
-  that the Iskra can reach in the time for a move.
+- Test each idea in the C copy first, at the speed of the Iskra. Repeat a
+  promising result with fresh games, since the best of many trials is often luck.
 - Play the result against both programs in a Spectrum emulator, with each
   side on the nominal clock of its own machine.
 
