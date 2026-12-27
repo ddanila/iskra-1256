@@ -17,6 +17,26 @@ replacements explicit and stop on unknown reads. `make p7-audit-report`
 compares alternative bytes. Execution agreement alone cannot authenticate the
 original contents.
 
+## Chess in machine code
+
+This waits until the FAST syntax settles. The [chess programs](docs/chess.md)
+run in П7, whose speed limits their search. Two versions would test the
+language on a large program and show what the original processor can do.
+
+- **Native FAST** in a replacement ROM. The piece tables and the opening book
+  can move from RAM to ROM. Whether everything fits 16 KiB, and whether 4 KiB
+  of RAM is then enough, is open. Start with the move generator and search,
+  check the legal moves against python-chess and measure positions per second.
+  Add the board, keys and book only if the speed justifies them.
+- **FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
+  on source and bytecode are far below the size of the 4 KiB П7 listing. Begin
+  with a part such as the move generator or a mate solver, and use it
+  to decide which limits to raise.
+
+The [extracts from П7 listings](docs/interactive.md#comparing-real-п7-listings)
+give the speedup on small calculations, not on a chess search. Rate the
+results under the same conditions as [the П7 programs](docs/chess.md#how-strong-they-are).
+
 ## Standard of evidence
 
 - Repeat a result from a cold start and preserve the shortest known input.
