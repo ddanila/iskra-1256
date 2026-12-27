@@ -166,7 +166,7 @@ class Player:
 
 
 class Large(Player):
-    """chess.txt on 64 KiB. Level 1 is quick and level 2 strong."""
+    """chess.txt on 64 KiB. Level 1 is quick, 2 strong and 3 deep."""
 
     source, kib, chooses = Path("software/chess.txt"), 64, True
     results = ("МАТ", "ПАТ", "НЕЧЕМ", "ПОВТОР", "50")
@@ -183,6 +183,8 @@ class Large(Player):
         state = rights + ("1" if board.turn else "2") + passed
         i = next(i for i, line in enumerate(lines) if line.endswith("=>СА58"))
         lines[i : i + 2] = [f'#"{"".join(field)}"=>СА58', f'#"{state}"=>STR(СА58,65,{len(state)})']
+        clock = f"{board.halfmove_clock:02X}"
+        swap(lines, "#HEX(0000)=>STR(СА07,91,2)", f"#HEX({clock}00)=>STR(СА07,91,2)")
         if not book:
             swap(lines, '#"1"=>STR(СА07,95,1)', '#"0"=>STR(СА07,95,1)')
         return lines
@@ -308,6 +310,7 @@ def seat(name, fen, white, book=False):
     return {
         "quick": lambda: Large(fen, white, 1, book),
         "strong": lambda: Large(fen, white, 2, book),
+        "deep": lambda: Large(fen, white, 3, book),
         "small": lambda: Small(fen, white),
     }[name]()
 
@@ -458,6 +461,37 @@ def rule(case):
         player.session.close()
 
 
+# Every reply but one is illegal, and that one loses to mate.
+TROUBLE = [
+    ("2kr4/1pp1pp2/8/p7/3Pq3/6Q1/PP6/RKB5 w - - 0 28", "g3d3"),
+    ("rkb5/pp6/6q1/3pQ3/P7/8/1PP1PP2/2KR4 b - - 0 28", "g6d6"),
+]
+
+
+def trouble(case):
+    """The machine must still find a legal move when all of them lose."""
+    level, (fen, only) = case
+    player = seat(level, fen, chess.Board(fen).turn)
+    try:
+        move = player.opens()
+        assert move.uci() == only, (level, fen, move)
+    finally:
+        player.session.close()
+
+
+def late(clock):
+    """Shuffle both kings late in the 50-move count until the draw."""
+    player = seat("quick", f"k7/8/PP6/8/8/7B/8/3K4 w - - {clock} 80", False)
+    try:
+        player.opens()
+        for step in ("d1d2", "d2d1") * 4:
+            if not ending(player.board):
+                player.answer(chess.Move.from_uci(step))
+        assert ending(player.board) == ("ПОВТОР" if clock < 92 else "50"), player.board.fen()
+    finally:
+        player.session.close()
+
+
 def back(name):
     """Take a move back and change sides."""
     player = seat(name, chess.STARTING_FEN, False)
@@ -580,7 +614,7 @@ def circuit(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=["demo", "test", "bench", "rate", "verify"])
-    parser.add_argument("listing", nargs="?", choices=["quick", "strong", "small"])
+    parser.add_argument("listing", nargs="?", choices=["quick", "strong", "deep", "small"])
     parser.add_argument("rival", nargs="?", default="sf1320")
     parser.add_argument("pairs", nargs="?", type=int, default=60)
     parser.add_argument("--start", choices=["book", "plain"], help="play from the usual start")
@@ -590,13 +624,16 @@ def main():
         if args.task == "test":
             cases = [(name, row) for name in ("quick", "small") for row in RULES]
             print(sum(pool.map(rule, cases)), "special positions follow the rules")
+            levels = ("quick", "strong", "deep")
+            list(pool.map(trouble, [(level, case) for level in levels for case in TROUBLE]))
+            list(pool.map(late, (0, 50, 56, 89, 90, 95)))
             list(pool.map(back, ("quick", "small")))
             print(controls())
             print("Book replies:", dict(sum(pool.map(opening, range(40)), Counter())))
-            for name, pairs in (("quick", 6), ("small", 6), ("strong", 1)):
+            for name, pairs in (("quick", 6), ("small", 6), ("strong", 1), ("deep", 1)):
                 match(pool, name, "random", pairs)
         elif args.task == "bench":
-            for name in ("quick", "strong", "small"):
+            for name in ("quick", "strong", "deep", "small"):
                 match(pool, name, "random", 6)
         elif args.task == "rate":
             book = {"book": True, "plain": False, None: None}[args.start]

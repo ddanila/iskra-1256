@@ -95,7 +95,7 @@ const game={
   junkyard:['Junkyard','СВАЛКА','ПУСК starts a game. 1 to 9 move as on the number pad · 5 waits · 0 jumps. ОСТАН exits.'],
   seabattle:['Sea Battle','МОРСКОЙ БОЙ','ПУСК starts and places ships for you. 8 up · 2 down · 4 left · 6 right · 5 fires. ОСТАН exits.'],
   chess4:['Small Chess','ШАХМАТЫ 4 КБ','1 plays White · 2 plays Black. Type a move as four digits, 5254 for e2–e4 · 0 takes a move back · 9 changes sides. ПУСК starts again. ОСТАН exits.'],
-  chess:['Chess','ШАХМАТЫ','1 plays White · 2 plays Black, then 1 quick · 2 strong. Move the cursor with the arrow keys and press ПУСК to pick a piece up and to put it down, or type E2E4 · 0 takes a move back · 9 changes sides. СБРОС starts again. ОСТАН exits.']
+  chess:['Chess','ШАХМАТЫ','1 plays White · 2 plays Black, then a level: 1 quick, rated 1250, thinks half a minute, at most 3 · 2 strong, 1350, 2 minutes, at most 5 · 3 deep, 1425, 2 minutes, at most 9. Move the cursor with the arrow keys and press ПУСК to pick a piece up and to put it down, or type E2E4 · 0 takes a move back · 9 changes sides. СБРОС starts again. ОСТАН exits.']
 }[program];
 const title=game?game[0]+' '+data.edition+' · '+game[1]:'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';

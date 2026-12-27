@@ -6,7 +6,7 @@ There are two new chess programs for the П7 interpreter.
 We know of no earlier chess program for this machine.
 
 At the menu, 1 plays White and 2 plays Black. The large program then asks for
-the quick or the strong level. After that:
+a [level](#choose-a-level). After that:
 
 | Key | 64 KiB | 4 KiB |
 |---|---|---|
@@ -41,6 +41,28 @@ and `*` marks a black piece. The letters are П pawn, К knight, С bishop,
 
 Castling would need about 800 bytes, and the small program leaves about 80.
 
+## Choose a level
+
+The rating and the waits stand beside each level on the screen of the Iskra.
+
+| Key | Level | Rating | Typical wait | Nine in ten under | Longest seen |
+|---|---|---:|---:|---:|---:|
+| 1 | Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
+| 2 | Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
+| 3 | Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
+| | The 4 KiB program | 850 | 54 s | 1 min 55 s | 3 min 35 s |
+
+The rating is an estimate on the scale of chess engines, for games from the
+usual start with the opening book. The small program has none. The rating is good to about 65 points either way.
+The waits are [nominal](functional.md#continuous-execution) times of the
+original machine, from the same games. Nobody has measured them on a real one.
+Moves from the book take about 7 seconds and are left out. A viewer that runs
+faster than the Iskra shortens every wait.
+
+Quick suits a game in one sitting. Strong needs a minute or two for almost
+every move. Deep usually takes little longer, because it often confirms its
+first choice at once. But one move in ten holds it for more than six minutes.
+
 ## How strong they are
 
 The listings themselves played these games on the emulator, through their
@@ -51,33 +73,40 @@ standard errors.
 
 | Program | Rival | Games | Won, drawn, lost | Difference |
 |---|---|---:|---|---:|
+| 64 KiB deep | Stockfish 1320 | 120 | 67, 5, 48 | +55 [−6, +121] |
+| 64 KiB deep, normal start with its book | Stockfish 1320 | 120 | 77, 2, 41 | +108 [+45, +178] |
 | 64 KiB strong | Stockfish 1320 | 120 | 56, 1, 63 | −20 [−85, +43] |
 | 64 KiB strong, normal start with its book | Stockfish 1320 | 120 | 63, 6, 51 | +35 [−27, +99] |
 | 64 KiB quick | Stockfish 1320 | 120 | 34, 5, 81 | −144 [−218, −81] |
+| 64 KiB quick, normal start with its book | Stockfish 1320 | 120 | 48, 2, 70 | −64 [−131, −2] |
 | 64 KiB quick | 64 KiB strong | 60 | 9, 20, 31 | −134 [−217, −63] |
 | 4 KiB | Stockfish 1320 | 120 | 8, 1, 111 | −447 [−638, −351] |
 | 4 KiB | 64 KiB quick | 80 | 3, 11, 66 | −370 [−507, −286] |
 
-**With its book the strong level is near 1350. The quick level is near 1170
-and the 4 KiB program near 850.** This is the scale of chess engines. It does not translate
-into a FIDE rating, and nobody has rated these programs against people. The
+**With its book the deep level is near 1425, the strong level near 1350 and
+the quick level near 1250. The 4 KiB program is near 850.** This is the scale
+of chess engines. It does not translate into a FIDE rating, and nobody has rated these programs against people. The
 figure for the small program is an extrapolation from few wins.
-
-The times below are [nominal](functional.md#continuous-execution), from the
-same games. Nobody has measured them on a real machine.
-
-| Program | Median move | Nine in ten under | Longest |
-|---|---:|---:|---:|
-| 64 KiB quick | 29 s | 79 s | 169 s |
-| 64 KiB strong | 102 s | 164 s | 265 s |
-| 4 KiB | 54 s | 115 s | 215 s |
 
 ## How the large program thinks
 
 The quick level looks at each of its moves and then at captures alone. The
-strong level first adds every reply. Captures stop after four half-moves, and
-a move stops growing once 100 positions have been expanded. A capture that
-loses material on the next move is skipped.
+strong level then adds every reply. Both stop taking up new moves once 100
+positions have been expanded. Captures stop after four half-moves. A capture
+that loses material on the next move is skipped.
+
+The deep level also begins with the quick look. It then goes straight to the
+favourite and tries every reply and every answer to it. If the favourite is
+worth at least as much as it seemed, the machine plays it. Only otherwise does it look at the
+other moves as deeply. After 295 positions it stops and plays the best move
+found so far.
+
+A copy of the search written in C tried other plans against the same rival.
+Doing the strong level's step in between, or looking deeply at a short list of
+moves, was no stronger for its time. Thinking during your turn would help
+little, because the program foresees only a quarter of the moves. Values that
+follow the position, for passed pawns or open files, gained about ten points
+on the two faster levels. That is within the error, so they were left out.
 
 Each square has a value for each piece at three stages of the game. The
 values come from [PeSTO](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function)
@@ -146,6 +175,14 @@ can jump over one.
 - `(А05-(А05/А03)INT*А03)` with four-byte numbers fails for 2859 and 22. The
   quotient 129.95 is kept to four digits as 130. The opening book then waited
   for line 0 and never moved. The count is now kept below 97.
+- The program once remembered positions for only 53 half-moves after a capture
+  or a pawn move. In a long ending it then missed a threefold repetition. It
+  now keeps all 100 that the 50-move rule needs.
+- When every move loses to mate, the deep search rejects them all. The program
+  must then keep the favourite from the quick look. An early version played
+  the last move that it had tried, and that move was illegal.
+- П7 names the numbers А00 to А31 only. The editor refuses a line with А34, so
+  the first deep level ran without its limit.
 - The square a1 has index 21 in the small program, and a knight there looks at
   index 0. That is error 34 and not a border.
 - After a pawn's double step the right to take en passant belongs to one side.
@@ -162,7 +199,9 @@ every move, each move of the machine and the result announced. It enters moves
 with digits, letters and the cursor in turn. A list of
 special positions covers castling, en passant, promotion, pins, mate and
 stalemate, each with moves that must be refused. Other games stay in the
-opening book for as long as it has a reply, and compare each one.
+opening book for as long as it has a reply, and compare each one. Positions
+where every move loses and draws late in the 50-move count have their own
+checks.
 
 `make chess-rate RATE="strong sf1320 60"` repeats one row of the rating. It
 needs Stockfish. `make chess-verify` replays a short game of the 4 KiB
