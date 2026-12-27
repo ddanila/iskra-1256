@@ -134,12 +134,25 @@ def parse(source):
     globals = []
     n = 1
 
+    def conditional(test):
+        test = expr(test)
+        body, end = block()
+        other = []
+        if end == "else":
+            other, end = block()
+        elif end.startswith("else if "):
+            # The chain shares one end, which the innermost branch consumes.
+            return "if", test, body, [(n, conditional(end[8:]))]
+        if end != "end":
+            raise ValueError("expected end")
+        return "if", test, body, other
+
     def block():
         nonlocal n
         out = []
         while rows:
             n, s = rows.pop()
-            if s in ("end", "else") or s.startswith("until "):
+            if s in ("end", "else") or s.startswith(("until ", "else if ")):
                 return out, s
             line = n
             if m := re.fullmatch(r"record (\w+)\((.+)\)", s):
@@ -171,16 +184,16 @@ def parse(source):
                     else None,
                     expr(val) if val else None,
                 )
-            elif m := re.fullmatch(r"(if|while) (.+)", s):
-                typ, test = m.groups()
-                test = expr(test)
+            elif s.startswith("if "):
+                item = conditional(s[3:])
+            elif s.startswith("while "):
+                test = expr(s[6:])
                 body, end = block()
-                other = []
-                if typ == "if" and end == "else":
-                    other, end = block()
                 if end != "end":
                     raise ValueError("expected end")
-                item = (typ, test, body, other)
+                item = ("while", test, body, [])
+            elif s in ("break", "continue"):
+                item = (s,)
             elif s == "repeat":
                 body, end = block()
                 if not end.startswith("until "):

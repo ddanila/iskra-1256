@@ -6,6 +6,10 @@ from .syntax import walk
 from .expressions import CMP
 
 
+def leaves(body, *kinds):
+    return any(len(x) == 1 and x[0] in kinds for x in walk(body))
+
+
 class Statements:
     def branch(self, e, label, truth):
         if isinstance(e, tuple) and e[0] in CMP:
@@ -71,6 +75,12 @@ class Statements:
                 self.emit("JMP " + self.exit)
                 if self.opt:
                     break
+            elif op in ("break", "continue"):
+                if not self.loops:
+                    raise ValueError(op + " outside a loop")
+                self.emit("JMP " + self.loops[-1][op == "continue"])
+                if self.opt:
+                    break
             elif op == "for":
                 self.counted(*s[1:])
             elif op == "while" and self.countdown(s[1], s[2]):
@@ -80,6 +90,11 @@ class Statements:
                 self.mark(start)
                 if op != "repeat":
                     self.branch(s[1], end, False)
+                again = start
+                if op == "repeat" and leaves(s[2], "continue"):
+                    again = self.label()
+                if op != "if":
+                    self.loops.append((end, again))
                 if self.safe and op == "while" and self.entered(s[1], s[2]):
                     init, loop, *rest = s[2]
                     self.block([init])
@@ -93,6 +108,10 @@ class Statements:
                     self.decisions.append("guarded loop entry")
                 else:
                     self.block(s[2])
+                if op != "if":
+                    self.loops.pop()
+                if again != start:
+                    self.mark(again)
                 if op == "while":
                     self.emit("JMP " + start)
                 if op == "repeat":
@@ -108,7 +127,7 @@ class Statements:
 
     def entered(self, test, body):
         # The outer guard proves the first inner condition after initialization.
-        if len(body) < 2:
+        if len(body) < 2 or leaves(body, "break", "continue"):
             return False
         init, inner = body[0][1], body[1][1]
         if (
@@ -135,6 +154,7 @@ class Statements:
             or not isinstance(test, tuple)
             or test[0] not in ("<>", ">")
             or test[2] != 0
+            or leaves(body, "break", "continue")
         ):
             return False
         name = test[1]
@@ -206,7 +226,12 @@ class Statements:
             self.compare("<" if down else ">", d, limit, end)
         self.mark(start)
         pos = len(self.groups)
+        again = self.label() if leaves(body, "continue") else None
+        self.loops.append((end, again))
         self.block(body)
+        self.loops.pop()
+        if again:
+            self.mark(again)
         # Hoist a single invariant page selection in a straight-line loop.
         inner = self.groups[pos:]
         if self.opt == 2 and not any(

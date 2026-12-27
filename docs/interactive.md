@@ -92,8 +92,11 @@ Codes 12 and 13 report an invalid name or exhausted name slots.
   `bcdadd total, large, small` and `dprint total` on separate lines.
 
 The [example files](../examples/fast/common) work with both targets.
-Files may also use constants, typed parameters and local variables. DAC and
-`tools.interactive load` translate these before sending key contacts. Files
+Files may also use constants, typed parameters, local variables, `else if`,
+`break` and `continue`. DAC and `tools.interactive load` translate these before
+sending key contacts. The [translation of an exit](../tools/fast/exits.py) adds
+lines, nested blocks and a variable or two, so a long program can reach the
+limits below sooner. Files
 need declarations, unless you pass `--relaxed` or clear the box in DAC. A
 program typed at the keyboard may leave them out. LIST shows equality as a
 single `=`, because both signs are one key.

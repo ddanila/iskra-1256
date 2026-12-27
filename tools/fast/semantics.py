@@ -102,6 +102,7 @@ class Semantics:
         self.mark("fn_" + name)
         self.product_regs = ()
         self.table_calls = False
+        self.loops = []
         if (
             self.opt == 2
             and len(self.free) > 48

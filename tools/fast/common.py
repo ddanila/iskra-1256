@@ -2,6 +2,7 @@
 
 import re
 
+from .exits import lower
 from .minimal import PREC, Parser, require
 
 # Keyboard tokens to native operators.
@@ -123,6 +124,11 @@ def native_source(text, strict=True):
                 left = f"word({left} {SPELLING.get(op, op)} {right})"
         return left
 
+    def step(loop):
+        _, v, limit, flag = loop
+        for s in [f"if {v}=={limit}", flag + "=0", "else", v + "+=1", "end"]:
+            add(s)
+
     def store(dst, rhs):
         if dst in narrow or "[" in dst:
             rhs = f"byte({rhs})"
@@ -155,6 +161,11 @@ def native_source(text, strict=True):
             blocks.append((op,))
         elif op == "ELSE":
             add("else")
+        elif op in ("BREAK", "CONTINUE"):
+            loop = next(b for b in reversed(blocks) if b[0] != "IF")
+            if op == "CONTINUE" and loop[0] == "FOR":
+                step(loop)
+            add(op.lower())
         elif op == "UNTIL":
             blocks.pop()
             add("until " + expression())
@@ -173,9 +184,7 @@ def native_source(text, strict=True):
         elif op == "END":
             b = blocks.pop()
             if b[0] == "FOR":
-                _, v, limit, flag = b
-                for s in [f"if {v}=={limit}", flag + "=0", "else", v + "+=1", "end"]:
-                    add(s)
+                step(b)
             add("end")
             if b[0] == "PROC":
                 body = main
@@ -251,7 +260,7 @@ def prepare(spec, libraries):
 
 def interactive(text, keys, strict=True):
     """Lower to contacts, keeping allocation and compilation on the machine."""
-    program = Parser(strict=strict).parse(text)
+    program = lower(Parser(strict=strict).parse(text))
     names = {}
     aliases = {}
     arrays = []

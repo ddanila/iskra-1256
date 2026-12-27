@@ -72,8 +72,11 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, then unary `not` or
   minus. Operators within a group associate left. Logic is bitwise
   and evaluates both sides.
-* Close `if` with optional `else`, `while`, `for` and `proc` with `end`.
-  Close `repeat` with `until condition`. `for i = 1 to 20` includes 20.
+* Close `if`, `while`, `for` and `proc` with `end`. Close `repeat` with
+  `until condition`. `for i = 1 to 20` includes 20.
+* An `if` may have `else if` branches and an `else`. One `end` closes them all.
+* `break` leaves the innermost loop. `continue` starts its next pass, after
+  the step of a `for` or the test of a `while` or `repeat`.
 * Define a procedure as `proc add(amount: word)` and run it with `add(3)` or
   `call add(3)`. A variable declared inside a procedure is local to it.
   Recursion is rejected.

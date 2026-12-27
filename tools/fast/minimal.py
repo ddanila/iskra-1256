@@ -33,7 +33,7 @@ PREC = {
     for s in group.split()
 }
 RESERVED = set(PREC) | set(
-    "true false to in if else end for repeat until while proc call byte word decimal let const input print key put dec dprint bcdadd bcdsub then not step stop continue".split()
+    "true false to in if else end for repeat until while proc call byte word decimal let const input print key put dec dprint bcdadd bcdsub then not step stop break continue".split()
 )
 OPS = {"==": "=", "!=": "#", "<>": "#"}
 IO = {"print", "put", "key", "input", "dprint"}
@@ -314,6 +314,17 @@ class Parser:
             if sys:
                 self.take("{")
             self.emit("ELSE")
+            if self.dialect == "minimal" and self.peek() == "if":
+                # Nest the second test. One end closes the whole chain.
+                self.take()
+                self.blocks[-1] = "chain"
+                self.emit("IF", *self.expr()[0])
+                self.blocks.append("if")
+        elif s in ("break", "continue") and self.dialect == "minimal":
+            require(
+                set(self.blocks) & {"while", "repeat", "for"}, s + " outside a loop"
+            )
+            self.emit(s.upper())
         elif s in ("end", "until"):
             require(self.blocks, "orphan close")
             kind = self.blocks.pop()
@@ -326,6 +337,9 @@ class Parser:
                 if kind == "proc":
                     self.scope = {}
                 self.emit("END")
+                while self.blocks and self.blocks[-1] == "chain":
+                    self.blocks.pop()
+                    self.emit("END")
         elif s == "proc":
             proc = self.bind(self.take(), kind="procedure")
             require(
