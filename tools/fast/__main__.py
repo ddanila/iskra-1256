@@ -17,7 +17,7 @@ def main():
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("--steps", type=int, default=1024)
-    parser.add_argument("--target", choices=["rom", "ram-exec"])
+    parser.add_argument("--target", choices=["rom", "ram-exec", "p7-adapter"])
     parser.add_argument("--cassette", type=Path)
     parser.add_argument("--asm", action="append", type=Path, default=[])
     parser.add_argument(
@@ -139,7 +139,7 @@ def main():
                 )
             if "tape" in debug:
                 print(
-                    f"{prefix}.tap, {prefix}.boot.bin, {8192 - link['free']} executable RAM bytes"
+                    f"{prefix}.tap, {prefix}.boot.bin, {link['capacity'] - link['free']} executable RAM bytes"
                 )
                 return
             print(

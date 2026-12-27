@@ -196,6 +196,9 @@ of the payload bytes. Zero padding completes the header and last page.
 Arguments are preloaded separately by the runner. Use a parameterless
 entry for a self-contained tape.
 
+The [single-slot target](p7-slot.md) uses `--target p7-adapter` for
+a 4 KiB writable program card with ordinary 4 KiB data RAM.
+
 The [one-page adapter](exec-page.md) explores a removable implementation
 on the 5.282.171 backplane. The [bus test](../tools/fast/bus.py) exercises boot and a program that
 rewrites an instruction. This is a proposed circuit. Electrical timing

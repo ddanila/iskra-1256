@@ -173,6 +173,8 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 209 | Does 3.055.003 alias $2000 to local RAM? | [Call qualifier](adapter-paths.md#can-an-expansion-card-see-a-local-store) | No address qualifier identified at the D1 to D4 start gate | Earlier selection and actual board population | Compare П1 selects at $0000 and $2000 with no adapter driving | physical |
 | 210 | What capacitances and input loads are fitted to П7 v3? | [C38–C41](adapter-simulation.md#what-the-analog-experiment-establishes) | Cold and warm starts diverge with the KiCad nF values | Thresholds, diode characteristics and charge retention | Match parts and jumper population to D13 waveforms | physical |
 | 211 | Does a masked store expose a merged byte? | [П2 register to ИМП](adapter-simulation.md#what-the-observer-learns) | A byte-only tap loses unknown opposite bits in the model | Actual РгИО contents and strobe overlap | Compare both nibble writes at П1 and ИМП | physical |
+| 212 | Does each TABLE lookup have a separate settled call? | [П6 net 107 to X13:13](p7-slot.md#why-a-read-can-transmit-a-byte) | Distinct requests in the preset trial | Single-slot commands | Compare the $0700 fetch, lookup and return against address and call | physical |
+| 213 | Can the card configure before the first request times out? | [X1 power and reply](p7-slot.md#preliminary-circuit) | Configured before entry in the simulation | FPGA startup and bus release | Compare supply ramp, configuration completion, first request and CPU response | physical |
 
 ## One capture that would settle several rows
 

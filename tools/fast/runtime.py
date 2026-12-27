@@ -51,7 +51,16 @@ def execute(
 
         data = bytearray(data)
         kind = bytearray(kind)
-        if tape is None:
+        adapter = boot.get("target") == "p7-adapter"
+        if adapter:
+            if tape is None:
+                tape = bytes(boot["tape"])
+            if not tape or len(tape)>4352:
+                raise ValueError("adapter cassette length")
+            data[:8192] = bytes(boot["loader"])
+            data[8192:] = bytes(8192)
+            kind[:] = bytes([1])*8192 + bytes(8192)
+        elif tape is None:
             payload = unpack(bytes(boot["tape"]))
             ram[8192 : 8192 + len(payload)] = payload
             data[:3] = bytes([0x30, 32, 0])
@@ -59,7 +68,7 @@ def execute(
             data[:256] = bytes(boot["loader"])
         kind[:256] = bytes([1]) * 256
         cmd.append(
-            f"exec={len(tape or b'')},{boot['rejected'] if tape is not None else 65535}"
+            f"{'slot' if adapter else 'exec'}={len(tape or b'')},{boot['rejected'] if tape is not None else 65535}"
         )
     if bus:
         cmd.append("bus")

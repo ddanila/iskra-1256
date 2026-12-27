@@ -1,0 +1,7 @@
+extern proc slot_patch(page_id: byte, offset: byte, value: byte)
+extern proc slot_read(page_id: byte, offset: byte): byte
+
+proc main(): byte
+    slot_patch(15, 255, 42)
+    return slot_read(15, 255)
+end

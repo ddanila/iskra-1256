@@ -610,3 +610,51 @@ adapter-spice: board-check
 
 adapter-report: adapter-paths adapter-spice adapter-capture adapter-integrated
 	$(PYTHON) -m tools.adapter_report
+
+# Standalone X1 adapter. The ordinary suite needs only the four-state test.
+SLOT := build/slot
+SLOT_RTL := rtl/p7_slot.sv rtl/p7_card.sv
+SLOT_CPU := $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/slot_live.sv
+SLOT_FLAGS := --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j 4 --top-module slot_live -Wno-fatal
+.PHONY: slot-images slot-check adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-electrical adapter-synthesis adapter-carrier adapter-v3-report
+
+slot-images: functional fast-tools
+	$(PYTHON) -m tools.slot generate
+
+test: slot-check
+slot-check: slot-images
+	iverilog -g2012 -Wall -s slot_check -o $(SLOT)/check $(SLOT_RTL) cosim/slot_check.sv
+	vvp $(SLOT)/check
+
+$(SLOT)/cpu/Vslot_live: $(SLOT_CPU)
+	mkdir -p $(SLOT)
+	verilator $(SLOT_FLAGS) --Mdir $(SLOT)/cpu $^ >$(SLOT)/cpu-build.log 2>&1 || { tail -40 $(SLOT)/cpu-build.log; exit 1; }
+
+$(SLOT)/board/Vslot_live: $(SLOT_CPU)
+	mkdir -p $(SLOT)
+	verilator $(SLOT_FLAGS) -GCHECK_CARD=1 --Mdir $(SLOT)/board $^ >$(SLOT)/board-build.log 2>&1 || { tail -40 $(SLOT)/board-build.log; exit 1; }
+
+adapter-channel: slot-check build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
+	$(PYTHON) -m tools.slot calls
+
+adapter-4k: slot-check build/bosgi/masks.hex $(SLOT)/board/Vslot_live
+	$(PYTHON) -m tools.slot bulk patch self bad
+
+adapter-mandelbrot: slot-images build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
+	$(PYTHON) -m tools.slot grid
+
+adapter-return: slot-images build/bosgi/masks.hex $(SLOT)/board/Vslot_live
+	$(PYTHON) -m tools.slot return
+
+adapter-electrical:
+	$(PYTHON) -m tools.slot_electrical
+
+adapter-synthesis: slot-images
+	yosys -ql $(SLOT)/synthesis.log -p 'read_verilog -sv $(SLOT_RTL); synth_ecp5 -top p7_card -json $(SLOT)/card.json; stat'
+	tail -12 $(SLOT)/synthesis.log
+
+adapter-carrier: board-check
+	/usr/bin/python3 tools/slot_kicad.py
+
+adapter-v3-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
+	$(PYTHON) -m tools.slot report

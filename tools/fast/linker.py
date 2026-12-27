@@ -9,7 +9,7 @@ from .numeric import encode
 from .flow import smallest, static_cost
 from .layout import render
 from .modules import sources
-from .ram_exec import BASE, bootstrap, cassette
+from .ram_exec import BASE, bootstrap, cassette, monitor
 
 RAM = {cell(i): i for i in range(256)}
 CALL = re.compile(r"(?i)^(?:(\.?\w+):\s*)?CALL\s+([a-z_]\w*)$")
@@ -80,7 +80,7 @@ class Module:
             fail(self.at, "overlapping bindings")
         self.allowed = own | self.scratch
         used = self.allowed.copy()
-        depth = 0
+        depth = int(any(row.get("slot") for row in self.body))
         for child in self.calls:
             m = modules[child]
             m.resolve(modules, stack + (self.name,))
@@ -104,7 +104,7 @@ class Module:
         )
 
 
-def split(rows):
+def split(rows, adapter=False):
     fixed = []
     modules = {}
     active = None
@@ -131,6 +131,10 @@ def split(rows):
             if not active:
                 fail(row, "binding outside .proc")
             active.directive(row)
+        elif active and s.upper() == "P7TOKEN":
+            if not adapter:
+                fail(row, "P7TOKEN requires p7-adapter")
+            active.body.extend([dict(row, text="BANK", slot=True), dict(row, text="CALL13 $0700")])
         elif active:
             if re.search(
                 r"(?i)(^|:\s*)(?:\.(?:org|expect|bank|hole|var|ram)|bank|call13)\b", s
@@ -329,15 +333,18 @@ def _project(spec, expanded, check):
         raise ValueError("project exceeds 1 MiB")
     opt = spec.get("opt", 2)
     target = spec.get("target", "rom")
-    if target not in ("rom", "ram-exec"):
+    if target not in ("rom", "ram-exec", "p7-adapter"):
         raise ValueError("unknown target")
-    base = BASE if target == "ram-exec" else 0
-    kib = spec.get("kib", 16 if base else 4)
-    if base and kib < 16:
+    adapter = target == "p7-adapter"
+    base = BASE if target != "rom" else 0
+    kib = spec.get("kib", 16 if base and not adapter else 4)
+    if adapter and kib != 4:
+        raise ValueError("P7 adapter requires stock 4 KiB data RAM")
+    if base and not adapter and kib < 16:
         raise ValueError("RAM execution requires 16 KiB")
     if opt not in (0, 1, 2) or kib not in (4, 8, 16, 32, 48, 64):
         raise ValueError("invalid optimization level or RAM size")
-    fixed, modules = split(expanded)
+    fixed, modules = split(expanded, adapter)
     shared = [r for r in fixed if r["text"].split()[0].lower() in (".equ", ".reg")]
     fast = entry.endswith(".fast")
     if fast:
@@ -432,14 +439,14 @@ def _project(spec, expanded, check):
                 if call and call[1] in votes:
                     votes[call[1]][int(pc) // 8192] += 1
         for name, calls in links.items():
-            for offset, target in calls.values():
-                votes[target][(positions.get(name, 0) + offset) // 8192] += 2
+            for offset, callee in calls.values():
+                votes[callee][(positions.get(name, 0) + offset) // 8192] += 2
         preference = {k: int(b > a) for k, (a, b) in votes.items()}
         placed = place(reserved | set(range(base)), blocks, preference)
         newfar = {name: set() for name in far}
         for name, calls in links.items():
-            for index, (offset, target) in calls.items():
-                if (placed.get(name, 0) + offset) // 8192 != placed[target] // 8192:
+            for index, (offset, callee) in calls.items():
+                if (placed.get(name, 0) + offset) // 8192 != placed[callee] // 8192:
                     newfar[name].add(index)
         if placed == positions and far == newfar:
             break
@@ -567,15 +574,17 @@ def _project(spec, expanded, check):
         debug["rangeTrap"] = symbols["RANGE_TRAP"]
     if base:
         end = max(map(int, result["lines"])) + 1
+        if adapter and (end > BASE + 4096 or initial):
+            raise ValueError("P7 adapter requires a parameterless entry and at most 4 KiB of code")
         debug["target"] = target
         debug["tape"] = list(cassette(rom[base:end]))
-        loader = check(bootstrap())
+        loader = check(monitor() if adapter else bootstrap())
         if "error" in loader:
             raise ValueError(loader["error"])
-        debug["loader"] = loader["bytes"][:256]
+        debug["loader"] = loader["bytes"][:8192 if adapter else 256]
         debug["rejected"] = loader["symbols"]["REJECTED"]
-        link["capacity"] = BASE
-        link["free"] -= BASE
+        link["capacity"] = 4096 if adapter else BASE
+        link["free"] -= 16384 - link["capacity"]
     return dict(
         source=source, link=link, debug=debug, bytes=rom, kind=kind, symbols=symbols
     )
