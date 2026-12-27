@@ -210,7 +210,8 @@ def compile_show(spec, extra=0):
             [f"СА{i:02}=>СА{slot:02}", f"STR(СА{j:02},1,32)=>STR(СА{slot:02},33,32)"]
         )
     lines += ["ПЕЧАТЬ(HEX(0E03),,)", "М00"]
-    for seq, (shot, args) in enumerate(blocks):
+    label = 9
+    for shot, args in blocks:
         for k in range(len(joins)):
             args = [s.replace(f"@{k}@", str(len(atlas) + k).zfill(2)) for s in args]
         repeat = shot.get("repeat", 1)
@@ -222,9 +223,13 @@ def compile_show(spec, extra=0):
         # A four-row print costs about 40 ms. A conditional branch is
         # cheaper when the entire lower band stays fixed during a pass.
         keep = all(",1,32)" in a and "САИ" not in a for a in args[4:])
+        if keep:
+            # П7 stores no line with a label above М15.
+            label += 1
+            check(label <= 15, "more than six still lower bands")
         for y in [0, 4]:
             if y and keep:
-                lines.append(f"И00>1ПЕРЕХ М{seq + 10:02}")
+                lines.append(f"И00>1ПЕРЕХ М{label:02}")
             parts = ["HEX(01)"] if not y else []
             for j in range(y, y + 4):
                 parts.append(args[j])
@@ -232,7 +237,7 @@ def compile_show(spec, extra=0):
                     parts.append("HEX(0D0A)")
             lines.append("ПЕЧАТЬ(" + ",".join(parts) + ",,)")
         if keep:
-            lines.append(f"М{seq + 10:02}")
+            lines.append(f"М{label:02}")
         if shot.get("hold"):
             lines += ["1=>И15", f"ЦИКЛ(И15,1,{shot['hold']})", "ЦИКЛ*"]
         lines += ["ЦИКЛ*"] * (1 + (repeat > 1))

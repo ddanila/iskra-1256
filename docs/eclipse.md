@@ -23,17 +23,17 @@ Fixed moon rows share the first half of the negative wipe. Identical print
 blocks become procedures. During the ascent, the lower four rows only need
 printing at the start of each pass.
 
-The editor reported 1,565 free after entry. To check room during playback,
-the full loop was repeated with additional string slots reserved. One more
-64-character slot fit. Two triggered error 20.
+The editor reported 1,522 free after entry. To check room during playback,
+the full loop was repeated with additional string slots reserved. Even one
+more 64-character slot triggers error 20, so the program has no slot to spare.
 
 | Eclipse measurement | Nominal result |
 | --- | ---: |
 | Modeled cassette load | 12.21 s |
-| 804 frames from first home to loop restart | 74.67 s |
-| Average rate | 10.77 fps |
-| Median / 95th percentile / longest interval | 94.70 / 109.16 / 111.32 ms |
-| Device 5 writes per loop | 205,422 |
+| 804 frames from first home to loop restart | 73.47 s |
+| Average rate | 10.94 fps |
+| Median / 95th percentile / longest interval | 90.97 / 109.15 / 111.34 ms |
+| Device 5 writes per loop | 201,268 |
 
 Timing excludes typing and separates loading from animation. These are
 emulator measurements. Real CRT refresh, partial redraws and tape speed

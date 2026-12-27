@@ -18,6 +18,8 @@ class Animation(unittest.TestCase):
         spec = load("eclipse")
         lines, writer = compile_show(spec)
         self.assertEqual(lines, listing("software/eclipse.txt").splitlines())
+        # П7 reports ОШИБКА 1 and stores nothing for a label above М15.
+        self.assertNotRegex("\n".join(lines), r"М(1[6-9]|[2-9]\d)")
         self.assertEqual(len(writer) - 2, 24)
         self.assertEqual(len(set(w.split('"')[1] for w in writer[1:-1])), 24)
         self.assertEqual(sum("ВВОДА" in l for l in lines), 1)
