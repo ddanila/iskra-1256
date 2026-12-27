@@ -51,12 +51,14 @@ def native_kernel(listing, params):
     return source, Compiler(source, 2)
 
 
-def cases(kernel, translator, vm):
+def cases(kernel, translator, vm, *, translated=None):
     params, *registers = kernel.inputs.split() or [""]
     outputs, *fields = kernel.outputs.split()
     array = outputs == "A[]"
     listing = program(kernel.body)
-    initial = translate(translator, listing)
+    initial = (
+        translate(translator, listing) if translated is None else bytearray(translated)
+    )
     source, compiled = native_kernel(listing, params)
     body = kernel.extract()
     for i, values in enumerate(kernel.samples, 1):

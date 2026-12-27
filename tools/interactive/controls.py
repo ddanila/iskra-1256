@@ -44,8 +44,8 @@ def slot(name):
     return 256 + 2 * (ord(name) - 65)
 
 
-def images():
-    src, (data, mask, symbols) = build()
+def images(firmware=None):
+    src, (data, mask, symbols) = firmware or build()
     # The observer always powers up at address zero. Use a single transfer
     # instead of cold boot to resume the translator's RAM at DISPATCH.
     jump = src.replace(

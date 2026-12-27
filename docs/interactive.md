@@ -11,6 +11,9 @@ in the replacement ROM. Try the [counted sum in DAC](https://ddanila.github.io/d
 or use the transcript below. Use [native FAST](fast.md) when you want to
 turn a finished program into its own ROM.
 
+The [syntax investigation](interactive-syntax.md) compares three ways to write
+the same programs and includes a separate ROM for entering names directly.
+
 ## Count to 20, then change the limit
 
 Follow the [checkout instructions](../README.md#reproduce). The host maps

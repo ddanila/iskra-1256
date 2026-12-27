@@ -26,9 +26,11 @@ CONTROL = {
 }
 
 
-def replay():
-    _, (data, kind, _) = build()
-    script = " ".join(f"{x:02x}" for x in keys(EDIT)).encode()
+def replay(firmware=None, contacts=None):
+    _, (data, kind, _) = firmware or build()
+    if contacts is None:
+        contacts = bytes(keys(EDIT))
+    script = " ".join(f"{x:02x}" for x in contacts).encode()
 
     def trace(model):
         return subprocess.check_output(
@@ -53,7 +55,7 @@ def replay():
     rows = reference.splitlines()
     out = bytes(int(x.split()[2], 16) for x in rows if x.startswith(b"D "))
     waits = [x for x in rows if x.startswith(b"W ")]
-    if not out.endswith(b"210\r\n465\r\n") or len(waits) != len(list(keys(EDIT))) + 1:
+    if not out.endswith(b"210\r\n465\r\n") or len(waits) != len(contacts) + 1:
         raise ValueError("incomplete replay")
     return int(waits[-1].split()[1])
 

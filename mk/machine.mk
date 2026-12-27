@@ -672,3 +672,11 @@ interactive-release: interactive-test interpreter-report interactive-p7
 .PHONY: interactive-p7 interactive-p7-check
 interactive-p7 interactive-p7-check: interpreter-tools functional
 	$(PYTHON) -m tools.interactive.corpus --core $(CORE) $(if $(filter interactive-p7-check,$@),--check)
+
+.PHONY: interactive-syntax-test interactive-syntax-bench interactive-syntax-report
+interactive-syntax-test: interpreter-tools circuit-library-tools
+	$(PYTHON) -m unittest discover -s tests -p test_interactive_syntax.py
+interactive-syntax-bench: interactive-syntax-test functional
+	$(PYTHON) -m tools.interactive.syntax bench
+interactive-syntax-report: interactive-syntax-bench
+	$(PYTHON) -m tools.interactive.syntax report
