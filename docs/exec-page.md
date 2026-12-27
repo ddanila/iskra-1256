@@ -10,6 +10,10 @@ This tests a small part of the [FAST executable RAM model](fast.md#executable-ra
 It leaves the original 4 KiB as data memory. Executing from the original
 chips themselves would require giving the fetch path access to П1.
 
+The [circuit investigation](adapter-paths.md) tests call isolation,
+data visibility and both ROM waits. The availability of $2000 on
+the actual expansion bus remains conditional on local address decoding.
+
 ## Evidence for two sockets
 
 Use the 5.282.171 backplane in [album 932](revision.md), scans 17–21.

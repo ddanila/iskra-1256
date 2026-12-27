@@ -583,3 +583,10 @@ fast-bus: fast-tools
 	vvp build/fast/bus.vvp
 	iverilog -g2012 -Wall -s exec_page_check -o build/fast/page.vvp rtl/exec_page.sv cosim/exec_page_check.sv
 	vvp build/fast/page.vvp
+
+.PHONY: adapter-paths
+test: adapter-paths
+adapter-paths:
+	mkdir -p build/fast
+	iverilog -g2012 -Wall -s adapter_paths_check -o build/fast/paths.vvp rtl/control.sv rtl/timing.sv rtl/adapter_paths.sv cosim/adapter_paths_check.sv
+	vvp build/fast/paths.vvp

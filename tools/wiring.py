@@ -33,7 +33,7 @@ def check(source, root):
 def connections(root):
     return {(node.get("ref"), int(node.get("pin"))): net.get("name")
             for net in root.findall(".//net") for node in net.findall("node")
-            if node.get("ref").startswith(("D", "J", "X")) and node.get("pin").isdigit()}
+            if node.get("pin").isdigit()}
 
 
 def boards(p7, p1):
@@ -41,10 +41,27 @@ def boards(p7, p1):
     # Candidate removable adapter isolation point, ROM call and return.
     for group in [[("X1", 13), ("D3", 2), ("D3", 14), ("D12", 3)],
                   [("D12", 4), ("D13", 10), ("D13", 12)],
+                  [("D13", 8), ("D12", 5)],
+                  [("D12", 6), ("D14", 3), ("D14", 6), ("D14", 8), ("VD2", 2)],
+                  [("D13", 13), ("VD1", 1), ("R4", 2), ("C38", 2)],
+                  [("D14", 9), ("VD2", 1), ("C39", 2)],
+                  [("D14", 10), ("R7", 2), ("VD3", 2), ("D13", 1), ("D13", 2), ("D13", 4)],
+                  [("D13", 5), ("VD3", 1), ("C40", 2), ("C41", 2)],
+                  [("C40", 1), ("J3", 2)], [("C41", 1), ("J2", 2)],
+                  [("D27", 11), ("D27", 14), ("R2", 2)],
                   [("D13", 6), ("D14", 11), ("D14", 12), ("D27", 2)],
                   [("D14", 13), ("X1", 16)]]:
         if len({rom[node] for node in group}) != 1:
             raise ValueError(f"broken P7 call or reply route {group}")
+    for key in [("D27", 1), ("D27", 13), ("J2", 1), ("J3", 1), ("C38", 1), ("C39", 1)]:
+        if rom[key] != "GND":
+            raise ValueError(f"expected grounded pin {key}")
+    for key in [("R2", 1), ("R7", 1)]:
+        if rom[key] != "+5V":
+            raise ValueError(f"expected pull-up at {key}")
+    for bit, pin in enumerate((4, 6, 8, 10, 15, 17, 19, 21)):
+        if rom["D27", pin] != rom["X1", 33 + bit]:
+            raise ValueError(f"unexpected D27 data pin {pin}")
     for group in [[("X1", 30), ("D12", 1), ("J1", 1)],
                   [("D12", 2), ("J1", 3)], [("J1", 2), ("J1", 4), ("D13", 9)]]:
         if len({rom[node] for node in group}) != 1:
