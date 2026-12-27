@@ -11,8 +11,8 @@ keys = probe["contacts"]
 ram = probe["ramKiB"]
 
 
-def run(events, end, step=50000, *, contacts=keys, profile=False, tape=None):
-    args = [ram, len(contacts), step, end, len(events), *contacts]
+def run(events, end, step=50000, *, contacts=keys, profile=False, tape=None, kib=ram):
+    args = [kib, len(contacts), step, end, len(events), *contacts]
     for ms, code in events:
         args.extend([ms, code])
     data = rom + " ".join(map(str, args)).encode()
@@ -24,7 +24,7 @@ def run(events, end, step=50000, *, contacts=keys, profile=False, tape=None):
     return subprocess.check_output(cmd, input=data).decode().splitlines()
 
 
-def circuit(lines, contacts=keys, prefix=root / "motion"):
+def circuit(lines, contacts=keys, prefix=root / "motion", kib=ram):
     stop = int(lines[-2].split()[2])
     schedule = [*contacts, "continuous"]
     for row in lines:
@@ -33,7 +33,7 @@ def circuit(lines, contacts=keys, prefix=root / "motion"):
             assert accepted == "1"
             schedule.extend([retired, f"{int(code):02x}"])
     raw = rom + " ".join(schedule).encode()
-    args = ["0", "0", "0", str(ram), str(stop), "0", "0", "0"]
+    args = ["0", "0", "0", str(kib), str(stop), "0", "0", "0"]
     outputs = []
     for model in ["reference", "edge"]:
         data = subprocess.check_output(

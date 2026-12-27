@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
+const game = ["cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle", "chess", "chess4", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
 const film = game === "eclipse";
 const folder = film ? "animation/eclipse" : game === "journey" ? "video/journey" : game;
 const tape = film || game === "journey" ? read(folder + "/" + game + ".tap") : undefined;
@@ -81,4 +81,4 @@ if (game === "video" || tape) {
   assert.deepEqual(listing.trimEnd().split("\n"), program.lines);
 }
 writeFileSync(new URL("../build/browser/" + (game ?? "live") + ".json", import.meta.url),
-  JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts, tape: tape?.toString("base64") }) + "\n");
+  JSON.stringify({ research, core, sha256, lines: program.lines, contacts: program.contacts, ramKiB: program.ramKiB, tape: tape?.toString("base64") }) + "\n");

@@ -27,6 +27,7 @@ def run(
     engine="reference",
     vectors=False,
     kib=4,
+    budget=60000000,
     **options,
 ):
     prefix = OUT / (name + "-" + engine)
@@ -52,7 +53,7 @@ def run(
             "0",
             "0",
             str(kib),
-            "60000000",
+            str(budget),
             "0",
             "1",
             "0",

@@ -291,12 +291,22 @@ def main():
             [[5000, 81], [12000, 81], [19000, 6], [20000, 5], [24000, 78]],
             26000,
         ),
+        (
+            "chess4",
+            [[3000, 1], [8000, 5], [8500, 2], [9000, 5], [9500, 4], [60000, 78]],
+            62000,
+        ),
+        (
+            "chess",
+            [[4000, 1], [5000, 1], [24000, 5], [24500, 2], [25000, 5], [25500, 4], [50000, 78]],
+            52000,
+        ),
     ]:
         lines = (ROOT / f"software/{name}.txt").read_text().splitlines()
         data[name] = {
             "lines": lines,
             "contacts": b"".join(map(encode, lines)).decode().split(),
-            "ramKiB": 4,
+            "ramKiB": 64 if name == "chess" else 4,
             "events": events,
             "durationMs": duration,
         }
@@ -315,6 +325,7 @@ def main():
     data["sokoban"]["edition"] = data["game2048"]["edition"] = "1.1"
     data["laser"]["edition"] = data["xonix"]["edition"] = "1.0"
     data["junkyard"]["edition"] = data["seabattle"]["edition"] = "1.0"
+    data["chess"]["edition"] = data["chess4"]["edition"] = "1.0"
     for edition, digest in {
         "1.0": "1712a402a316df786109c806b7e77e3012898cf1e43efa304a3265416caeb9d4",
         "1.1": "7434f9e5106de20d39783f6db0385383dad6533a47a3f11ff56e6c689c429d24",

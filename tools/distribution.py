@@ -1,4 +1,4 @@
-"""Generate operator sheets and verify them on cold 4 KiB П7 machines."""
+"""Generate operator sheets and verify them on cold П7 machines."""
 
 import argparse
 import hashlib
@@ -18,7 +18,8 @@ GUIDE = Path("tools/distribution.html")
 SAVE = "ВЫВОДП(,)"
 LOAD = "ВВОДП(,)"
 RUN = "СЧЕТ"
-PROGRAMS = ("calibration", "cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle")
+BUDGET = 600000000  # instructions for typing and playing a long listing
+PROGRAMS = ("calibration", "cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle", "chess4", "chess")
 # Keys that show four different screens and leave the game.
 PLAYS = {
     "cascade": "@04 05 00 4e",
@@ -29,6 +30,8 @@ PLAYS = {
     "xonix": "@51 04 02 4e",
     "junkyard": "@51 04 05 4e",
     "seabattle": "@51 51 05 4e",
+    "chess4": "@01 05 02 4e",
+    "chess": "@01 01 05 4e",
 }
 
 
@@ -92,9 +95,9 @@ def replay(steps, layout):
     return [sw - 1 + 128 * layout[sw][2:].index(label) for sw, label in steps]
 
 
-def terminal(lines, source=None, dest=None):
+def terminal(lines, source=None, dest=None, *, kib=4):
     env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
-    env.update(ISKRA_RAM_KIB="4", ISKRA_LONG_RUN="1")
+    env.update(ISKRA_RAM_KIB=str(kib), ISKRA_LONG_RUN="1")
     if source:
         env["ISKRA_TAPE_IN"] = str(source)
     if dest:
@@ -129,12 +132,12 @@ def memory(text):
     return int(re.search(r"ПAMЯTЬ=(\d+)\n:$", text)[1])
 
 
-def guide(lines, layout):
+def guide(lines, layout, kib):
     blocks, sequence = [], []
     for start, end in groups(lines):
         sequence.extend(lines[start:end] + ["ЛИСТ"])
         blocks.append(dict(first=start + 1, last=end))
-    transcript = terminal(sequence)
+    transcript = terminal(sequence, kib=kib)
     chunks = transcript.split("CBOБOДHAЯ ПAMЯTЬ=")
     for block, chunk in zip(blocks, chunks[1:], strict=True):
         block["free"] = int(chunk.splitlines()[0])
@@ -176,7 +179,7 @@ def repair_tests(lines):
         assert listing(bad) != expected and memory(listing(bad)) == memory(expected)
 
 
-def playback(name, sequence, flux, tape, circuit, *, trace):
+def playback(name, sequence, flux, tape, circuit, *, trace, kib):
     physical.OUT.mkdir(parents=True, exist_ok=True)
     play = encode(RUN) + (encode(PLAYS[name]) if name in PLAYS else b"")
 
@@ -194,14 +197,18 @@ def playback(name, sequence, flux, tape, circuit, *, trace):
         return []
 
     expected = screens(
-        physical.run(trace, b"".join(map(encode, sequence)) + play)
+        physical.run(trace, b"".join(map(encode, sequence)) + play, kib=kib, budget=BUDGET)
     )
     for variant in ["base", "01", "02"]:
-        runner = physical.compare if circuit and variant == "base" else physical.run
+        # The circuit model has no 64 KiB memory board.
+        both = circuit and variant == "base" and kib <= 8
+        runner = physical.compare if both else physical.run
         prefix = runner(
             f"{trace}-{variant}",
             encode(LOAD) + play,
             source=flux,
+            kib=kib,
+            budget=BUDGET,
             **{"005": variant},
         )
         physical.check(prefix, tape)
@@ -215,10 +222,11 @@ def sha(path):
 
 def generate(name, workload, folder, circuit=False, *, listing=None):
     lines = workload["lines"][:-1]
-    assert workload["ramKiB"] == 4 and workload["lines"][-1] == RUN
+    kib = workload["ramKiB"]
+    assert workload["lines"][-1] == RUN
     assert all(line.startswith("#") for line in lines)
     layout = keyboard()
-    blocks, rows, sequence = guide(lines, layout)
+    blocks, rows, sequence = guide(lines, layout, kib)
     codes = [k for row in rows for k in replay(row["steps"], layout)]
     assert codes + keys(RUN) == [int(k, 16) for k in workload["contacts"]]
     repair_tests(lines)
@@ -227,27 +235,27 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
     source.write_text("\n".join(workload["lines"]) + "\n")
     assert source.read_bytes() == (listing or Path("software", source.name)).read_bytes()
     tap, flux = base.with_suffix(".tap"), base.with_suffix(".flux")
-    terminal(lines + [SAVE], dest=tap)
+    terminal(lines + [SAVE], dest=tap, kib=kib)
     tape = tap.read_bytes()
     assert tape and len(tape) % 256 == 0
-    terminal(sequence + ["F04(2)", SAVE], dest=flux)
+    terminal(sequence + ["F04(2)", SAVE], dest=flux, kib=kib)
     physical.inspect(flux, tape, 256)
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / "copy.tap"
-        terminal([LOAD, "F04(2)", SAVE], source=tap, dest=copy)
+        terminal([LOAD, "F04(2)", SAVE], source=tap, dest=copy, kib=kib)
         assert copy.read_bytes() == tape
         if 32 in codes:
             spaces = "@" + bytes(15 if c == 32 else c for c in codes).hex()
             alt = Path(tmp) / "space.tap"
-            terminal([spaces, SAVE], dest=alt)
+            terminal([spaces, SAVE], dest=alt, kib=kib)
             assert alt.read_bytes() == tape
     review = [f"ПРОГР {len(lines)}", "ЛИСТ"]
-    stored = terminal(["F04(2)", LOAD, *review], source=tap)
+    stored = terminal(["F04(2)", LOAD, *review], source=tap, kib=kib)
     assert memory(stored) == blocks[-1]["free"]
     # A branch to П03 echoes as typed but lists as П3. Capture both views.
     marker = f"ПPOГP {len(lines)}\n"
     listing = stored.split(marker)[1]
-    assert listing == terminal(sequence + review).split(marker)[1]
+    assert listing == terminal(sequence + review, kib=kib).split(marker)[1]
     # A wrapped string can put a number at the start of a line. Look for the next one.
     entries, rest = [], listing.split("\n:")[0]
     for row in rows[1:]:
@@ -264,7 +272,7 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
         assert "5.0000000" in terminal([LOAD, RUN], source=tap)
     # Keep trial recordings separate from the published edition's bus traces.
     trace = "dist-" + name + ("-" + sha(source)[:12] if listing else "")
-    frames = playback(name, sequence, flux, tape, circuit, trace=trace)
+    frames = playback(name, sequence, flux, tape, circuit, trace=trace, kib=kib)
     commands = {
         s: instructions(s, layout) for s in ["СБРОС", "ЛИСТ", SAVE, "F04(2)", LOAD, RUN]
     }
@@ -273,7 +281,8 @@ def generate(name, workload, folder, circuit=False, *, listing=None):
     data = dict(
         program=name,
         version=sha(source)[:12],
-        ramKiB=4,
+        ramKiB=kib,
+        empty=memory(terminal(["ЛИСТ"], kib=kib)),
         keyboard="007-30 · 1",
         contacts=len(codes),
         shifted=sum(c >= 128 for c in codes),

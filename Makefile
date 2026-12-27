@@ -21,7 +21,7 @@ sources:
 
 # The proofs need this exact solver. The wheel includes its command-line program.
 .venv/tools-ready: Makefile .venv/ready
-	$(PY) -m pip install z3-solver==4.13.3.0 ruff==0.17.7
+	$(PY) -m pip install z3-solver==4.13.3.0 ruff==0.17.7 chess==2.1.0
 	touch $@
 
 viewer: .venv/ready

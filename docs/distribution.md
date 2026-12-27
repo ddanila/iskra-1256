@@ -10,8 +10,8 @@ to survive a loss of power.
 The [games page](https://ddanila.github.io/dac/iskra-games.html) links every
 guide. For rules, design and timing see [Cascade](cascade.md),
 [Sokoban](sokoban.md), the [maze](maze.md), [2048](game2048.md), the
-[laser](laser.md), [Xonix](xonix.md), [Junkyard](junkyard.md) and
-[sea battle](seabattle.md).
+[laser](laser.md), [Xonix](xonix.md), [Junkyard](junkyard.md),
+[sea battle](seabattle.md) and [chess](chess.md).
 
 ## How to reproduce a release
 
@@ -27,7 +27,7 @@ Chrome can change PDF metadata between renders. Check the hashes of the
 published files against their accompanying manifest.
 
 The [generator](../tools/distribution.py) reads the shared workload catalog.
-It accepts numbered П7 statements followed by a separate СЧЕТ on 4 KiB.
+It accepts numbered П7 statements followed by a separate СЧЕТ, on 4 KiB or, for the large chess program, 64 KiB.
 The source hash identifies the edition. Entry time counts keyboard contacts
 through the last ПУСК and excludes modifier changes, checks, repairs and
 running the program. Long groups stop early so repeated HEX patterns can
@@ -52,7 +52,8 @@ replays the printed key choices, checks repairs against a clean listing
 and compares the [firmware-written zones](media.md) with the timed
 [П12 recording](p12.md). It checks cold reception under the base, 01 and
 02 CRB profiles and compares the base bus and instruction traces on both
-CPU models. The screen digests cover four different screens of each
+CPU models. The 64 KiB chess program runs on one, since the circuit has
+no such memory board. The screen digests cover four different screens of each
 game, reached by the keys in `PLAYS`. The tape files represent emulator data and connector events.
 Neither is audio for a domestic recorder.
 

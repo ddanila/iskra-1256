@@ -374,6 +374,21 @@ check-seabattle-browser: browser seabattle
 	node tools/check-realtime.mjs seabattle
 check-browser: check-seabattle-browser
 
+.PHONY: chess chess-test chess-bench chess-rate chess-verify chess-runner check-chess-browser
+chess-runner: live-runner
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) cosim/session.c $(CORE)/functional.c $(CORE)/keyboard.c $(CORE)/screen.c -o build/functional/session
+chess: chess-runner
+	$(PYTHON) -m tools.chess_games demo
+# RATE="strong sf1320 60" or RATE="quick small 30". Stockfish must be installed.
+chess-test chess-bench chess-rate chess-verify: chess-runner
+	$(PYTHON) -m tools.chess_games $(@:chess-%=%) $(if $(filter chess-rate,$@),$(or $(RATE),strong sf1320 60))
+chess-verify: circuit-library-tools
+test: chess-test
+check-chess-browser: browser chess
+	node tools/check-realtime.mjs chess
+	node tools/check-realtime.mjs chess4
+check-browser: check-chess-browser
+
 .PHONY: distribution distribution-test
 distribution distribution-test: functional workload-catalog circuit-library-tools
 	$(PYTHON) -m tools.distribution $(if $(filter distribution-test,$@),--test,$(or $(PROGRAM),cascade))

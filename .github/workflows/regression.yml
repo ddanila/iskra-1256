@@ -43,6 +43,7 @@ jobs:
       - id: full_regression
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
+          python3 -m pip install chess==2.1.0
           make -j"$(nproc)" -Otarget test bosgi-timing-report SCAN_FULL=1 TRAINER_SIM=iverilog CIRCUIT_JOBS=2
           make cassette-physical-test CIRCUIT_JOBS=2
       - id: weekly_research

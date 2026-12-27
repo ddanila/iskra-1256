@@ -95,15 +95,17 @@ int main(int argc, char **argv) {
   if (direct && (keys || events || end > 5000)) return 2;
   if (profile) cpu.reads = reads;
   iskra_screen_init(&screen);
+  uint64_t limit = 20000000; /* for one key */
   while (!direct) {
-    assert(cpu.instructions < 20000000);
-    iskra_functional_result r = iskra_functional_run(&cpu, 20000000 - cpu.instructions);
+    assert(cpu.instructions < limit);
+    iskra_functional_result r = iskra_functional_run(&cpu, limit - cpu.instructions);
     if (r == ISKRA_F_DISPLAY) display();
     else {
       assert(r == ISKRA_F_WAIT && cpu.keys.armed);
       if (!keys) break;
       unsigned key;
       assert(scanf("%x", &key) == 1 && iskra_tap(&cpu, key));
+      limit = cpu.instructions + 20000000;
       --keys;
     }
   }

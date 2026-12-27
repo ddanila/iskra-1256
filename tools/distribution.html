@@ -93,7 +93,9 @@ const game={
   laser:['Laser','ЛАЗЕР','ПУСК builds a level. 8, 2, 4 and 6 choose a mirror · 5 turns it. ОСТАН exits.'],
   xonix:['Xonix','КСОНИКС','ПУСК starts a game. 8 up · 2 down · 4 left · 6 right · 5 stop. ОСТАН exits.'],
   junkyard:['Junkyard','СВАЛКА','ПУСК starts a game. 1 to 9 move as on the number pad · 5 waits · 0 jumps. ОСТАН exits.'],
-  seabattle:['Sea Battle','МОРСКОЙ БОЙ','ПУСК starts and places ships for you. 8 up · 2 down · 4 left · 6 right · 5 fires. ОСТАН exits.']
+  seabattle:['Sea Battle','МОРСКОЙ БОЙ','ПУСК starts and places ships for you. 8 up · 2 down · 4 left · 6 right · 5 fires. ОСТАН exits.'],
+  chess4:['Small Chess','ШАХМАТЫ 4 КБ','1 plays White · 2 plays Black. Type a move as four digits, 5254 for e2–e4 · 0 takes a move back · 9 changes sides. ПУСК starts again. ОСТАН exits.'],
+  chess:['Chess','ШАХМАТЫ','1 plays White · 2 plays Black, then 1 quick · 2 strong. Type a move as four digits, 5254 for e2–e4 · 0 takes a move back · 9 changes sides. ПУСК starts again. ОСТАН exits.']
 }[program];
 const title=game?game[0]+' '+data.edition+' · '+game[1]:'Calibration · 2 + 3';
 const other=game?'calibration':'cascade';
@@ -135,9 +137,9 @@ function strip(steps,interactive=false){
 }
 const cmd=name=>strip(commands[name]);
 const intro=`
-<p>Standard 4 KiB П7 · 007-30 execution 1 · Edition ${version}. Verified on reconstructed firmware. Physical confirmation is pending.</p>
-<p>${game?'Try the two-statement Calibration guide first. Allow an hour or more for careful entry.':'Use this short exercise to check the keyboard, display and drive before entering a long listing.'}
-Start at the colon with empty program memory. Preserve any previous work first. <b>СБРОС clears the program.</b> Only when ready to erase it, press ${cmd('СБРОС')}. Press ЛИСТ alone and look for 2912 free bytes.</p>
+<p>${data.ramKiB===4?'Standard 4':'Full '+data.ramKiB} KiB П7 · 007-30 execution 1 · Edition ${version}. Verified on reconstructed firmware. Physical confirmation is pending.</p>
+<p>${game?'Try the two-statement Calibration guide first. '+(data.ramKiB===4?'Allow an hour or more for careful entry.':'Load this one from cassette if you can. Typing it takes a day or more.'):'Use this short exercise to check the keyboard, display and drive before entering a long listing.'}
+Start at the colon with empty program memory. Preserve any previous work first. <b>СБРОС clears the program.</b> Only when ready to erase it, press ${cmd('СБРОС')}. Press ЛИСТ alone and look for ${data.empty} free bytes.</p>
 <h3>Reading the keys</h3>
 <p>Each box is one press. Press № and let П7 supply the statement number. Finish with ПУСК. Read the numbered display text for comparison only. Line breaks may shift. ЛИСТ can omit leading zeros in П labels.</p>
 <p>Leave ФИКСАЦИЯ off. For <b class="shift">⇧Е·СЕЛЕКТ(</b>, hold НИЖНИЙ РЕГИСТР, tap Е and release both. The opening parenthesis is included. Use the right keypad for unshifted numbers and arithmetic. Use the letter printed on the key even when the screen looks Latin.</p>

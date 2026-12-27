@@ -1,0 +1,155 @@
+# Chess on the Iskra-1256
+
+There are two new chess programs for the П7 interpreter.
+[Шахматы](../software/chess.txt) uses a machine expanded to 64 KiB.
+[A small version](../software/chess4.txt) fits the standard 4 KiB.
+We know of no earlier chess program for this machine.
+
+| Key | At the menu | In the game |
+|---|---|---|
+| 1, 2 | Play White or Black, then quick or strong (64 KiB) | A digit of the move |
+| 3–8 | | A digit of the move |
+| 0 | | Take the last move back |
+| 9 | | Change sides. The machine moves for the side you leave |
+| ПУСК | | New game |
+| ОСТАН | Leave the program | Leave the program |
+
+A move is four digits, the file and rank of each square. `5254` is e2–e4.
+Castle by moving the king two squares. Your side is always at the bottom,
+and `*` marks a black piece. The letters are П pawn, К knight, С bishop,
+Л rook, Ф queen and КР king.
+
+| | 64 KiB | 4 KiB |
+|---|---|---|
+| Check, mate, stalemate, en passant | Yes | Yes |
+| Castling | Yes | No |
+| Promotion | Any piece | Queen only |
+| Draws by repetition, 50 moves or bare kings | Announced | You must notice them |
+| Refused move | НЕЛЬЗЯ and a bell | The question mark returns |
+| Openings | 36 lines and a tree of replies | None |
+
+Castling would need about 800 bytes, and the small program leaves about 80.
+
+## How strong they are
+
+The listings themselves played these games on the emulator, through their
+keys and screens. The rival is Stockfish 19 held to its lowest rating, 1320,
+with 30 ms for a move. Most games begin after six random half-moves, so that no
+two are alike, and each opening is played with both colours. The brackets hold two
+standard errors.
+
+| Program | Rival | Games | Won, drawn, lost | Difference |
+|---|---|---:|---|---:|
+| 64 KiB strong | Stockfish 1320 | 120 | 56, 1, 63 | −20 [−85, +43] |
+| 64 KiB strong, normal start with its book | Stockfish 1320 | 120 | 63, 6, 51 | +35 [−27, +99] |
+| 64 KiB quick | Stockfish 1320 | 120 | 34, 5, 81 | −144 [−218, −81] |
+| 64 KiB quick | 64 KiB strong | 60 | 9, 20, 31 | −134 [−217, −63] |
+| 4 KiB | Stockfish 1320 | 120 | 8, 1, 111 | −447 [−638, −351] |
+| 4 KiB | 64 KiB quick | 80 | 3, 11, 66 | −370 [−507, −286] |
+
+**With its book the strong level is near 1350. The quick level is near 1170
+and the 4 KiB program near 850.** This is the scale of chess engines. It does not translate
+into a FIDE rating, and nobody has rated these programs against people. The
+figure for the small program is an extrapolation from few wins.
+
+The times below are [nominal](functional.md#continuous-execution), from the
+same games. Nobody has measured them on a real machine.
+
+| Program | Median move | Nine in ten under | Longest |
+|---|---:|---:|---:|
+| 64 KiB quick | 29 s | 79 s | 169 s |
+| 64 KiB strong | 102 s | 164 s | 265 s |
+| 4 KiB | 54 s | 115 s | 215 s |
+
+## How the large program thinks
+
+The quick level looks at each of its moves and then at captures alone. The
+strong level first adds every reply. Captures stop after four half-moves, and
+a move stops growing once 100 positions have been expanded. A capture that
+loses material on the next move is skipped.
+
+Each square has a value for each piece at three stages of the game. The
+values come from [PeSTO](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function)
+by Ronald Friederich, scaled so that a piece on a square fits in one byte.
+A move then changes the total by one lookup for each square it touches.
+
+Three things made it fast enough for an interpreter that takes 2 ms to add.
+
+- **Two boards in one array.** Black's view is stored beside White's, turned by
+  180°. A square s in one is 289 − s in the other. One set of routines plays
+  both sides, and one cell tells an own piece, an enemy, a gap and the edge.
+- **A threshold.** A move is stored only if its gain could still matter. Most
+  captures late in the search never reach the list.
+- **A routine for each direction.** Unrolling the rays of the bishop, rook and
+  queen costs memory that this machine has, and saves a call at each step.
+
+Trying the reply that refuted the last move first is a common trick. Here it
+made the search 4 to 8% slower, since the best capture is already first.
+
+A bare king is hunted with other tables. They reward driving it to a corner
+and bringing the own king close, and the search always looks two moves ahead.
+
+## The opening book
+
+Two books take most of the memory. The first holds 36 well-known lines of ten
+half-moves, and the machine picks one at random. Real opponents soon leave
+them. The second book is a tree that starts wherever those lines end. It holds
+one reply to each of the likeliest moves. [The builder](../tools/chess_book.py)
+takes the replies from Stockfish and expands the likeliest positions first.
+
+An entry is five bytes: three from a hash of the digits typed so far and two for the
+squares. Another hash picks one of 26 routines. That routine writes its entries
+into strings that the search will need later, so the book is held only once.
+A reply from the book takes about 7 seconds.
+
+In a copy of the search written in C, 300 games from the normal start for each
+row gave these differences from Stockfish at 1320. The brackets hold two
+standard errors.
+
+| Openings, strong level | Difference |
+|---|---:|
+| No book | −100 [−143, −60] |
+| 36 lines | −20 [−60, +20] |
+| 36 lines and a tree of 3311 replies | +5 [−35, +44] |
+| A perfect move for the first six turns | +81 [+42, +123] |
+
+The short lines clearly help. The step from them to the tree is within the
+error. The last row shows what a much larger book could reach.
+
+## How the small program thinks
+
+It tries every legal move and subtracts the best capture that the enemy then
+has. If the captured piece was defended, the capturer is counted as lost. The
+best candidates are also checked for mate and stalemate. One routine finds
+the moves for all of this and calls a different visitor each time. The board
+is a string of 120 characters with a border two rows deep, because a knight
+can jump over one.
+
+## Mistakes worth knowing
+
+- `(А05-(А05/А03)INT*А03)` with four-byte numbers fails for 2859 and 22. The
+  quotient 129.95 is kept to four digits as 130. The opening book then waited
+  for line 0 and never moved. The count is now kept below 97.
+- The square a1 has index 21 in the small program, and a knight there looks at
+  index 0. That is error 34 and not a border.
+- After a pawn's double step the right to take en passant belongs to one side.
+  Looking ahead, the small program briefly gave it to both.
+- П7 drops a line with a label above М15 and continues. Compare the free count
+  or list the program after typing it.
+
+## Verification
+
+`make chess-test` plays complete games with
+[python-chess](https://python-chess.readthedocs.io/) as the referee. It
+presses the keys and reads the screen, so it checks the whole board after
+every move, each move of the machine and the result announced. A list of
+special positions covers castling, en passant, promotion, pins, mate and
+stalemate, each with moves that must be refused. Other games stay in the
+opening book for as long as it has a reply, and compare each one.
+
+`make chess-rate RATE="strong sf1320 60"` repeats one row of the rating. It
+needs Stockfish. `make chess-verify` replays a short game of the 4 KiB
+program on the [circuit model](circuit-boot.md). The circuit has no 64 KiB
+memory board, so the large program has run only on the fast model.
+
+The [typing guides](distribution.md) page covers the tape files.
