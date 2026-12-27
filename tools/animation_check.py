@@ -9,7 +9,7 @@ import time
 from . import physical
 from .animation import compile_show, load, render, W, H
 from .console import encode, screen_text
-from .credits import listing
+from .credits import credit, listing
 from .video_journey import keys
 from .video_codec import check
 from .distribution import terminal, memory
@@ -167,6 +167,7 @@ def play(name, action):
         out / "workload.json",
         dict(
             lines=lines,
+            credit=credit("software/eclipse.txt").notice,
             contacts=keys(lines).decode().split()[:-1],
             events=[[1, 81]],
             durationMs=end,
