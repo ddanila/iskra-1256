@@ -28,7 +28,9 @@ def main():
         "--arg", action="append", type=lambda x: x if "." in x else int(x, 0)
     )
     parser.add_argument("--key", action="append", type=lambda x: int(x, 0), default=[])
-    parser.add_argument("--strict", action="store_true")
+    parser.add_argument(
+        "--relaxed", action="store_true", help="accept undeclared names"
+    )
     args = parser.parse_args()
     try:
         subprocess.run(["make", "-s", "fast-tools"], check=True)
@@ -38,7 +40,7 @@ def main():
                 from .minimal import Parser
 
                 for stmt in (
-                    Parser(strict=args.strict, resident=False)
+                    Parser(strict=not args.relaxed, resident=False)
                     .parse(args.source.read_text())
                     .statements
                 ):
@@ -77,8 +79,8 @@ def main():
                 str(n) if isinstance(n, int) and abs(n) > 2**53 - 1 else n
                 for n in spec["args"]
             ]
-        if args.strict:
-            spec["strict"] = True
+        if args.relaxed:
+            spec["strict"] = False
         result = build(spec)
         debug = result["debug"]
         link = result["link"]

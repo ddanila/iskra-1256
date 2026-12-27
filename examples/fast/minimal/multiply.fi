@@ -1,3 +1,0 @@
-left = 15
-right = 16
-print left * right

@@ -1,8 +1,11 @@
-"""Portable Minimal lowering for the native linker and the keyboard editor."""
+"""Portable lowering of common FAST for the native linker and the keyboard editor."""
 
 import re
 
 from .minimal import PREC, Parser, require
+
+# Keyboard tokens to native operators.
+SPELLING = {"=": "==", "#": "!="}
 
 # Functions are included only if the program uses them. All of them run
 # on the guest CPU, including the decimal conversion used by PRINT.
@@ -10,7 +13,7 @@ HELPERS = {
     "input_number": """proc input_number(): word
     word n=0
     byte k=read_key()
-    while k<>81
+    while k!=81
         n=n*10+word(k)
         k=read_key()
     end
@@ -51,7 +54,7 @@ end""",
 }
 
 
-def native_source(text, strict=False):
+def native_source(text, strict=True):
     """Render native IR input with one original line per emitted statement."""
     program = Parser(strict=strict, resident=False).parse(text)
     declarations = {}
@@ -117,7 +120,7 @@ def native_source(text, strict=False):
             elif op == "slt":
                 left = f"word(integer({left})<integer({right}))"
             else:
-                left = f"word({left} {'<>' if op == '#' else op} {right})"
+                left = f"word({left} {SPELLING.get(op, op)} {right})"
         return left
 
     def store(dst, rhs):
@@ -171,7 +174,7 @@ def native_source(text, strict=False):
             b = blocks.pop()
             if b[0] == "FOR":
                 _, v, limit, flag = b
-                for s in [f"if {v}={limit}", flag + "=0", "else", v + "+=1", "end"]:
+                for s in [f"if {v}=={limit}", flag + "=0", "else", v + "+=1", "end"]:
                     add(s)
             add("end")
             if b[0] == "PROC":
@@ -236,7 +239,7 @@ def prepare(spec, libraries):
     ):
         return spec
     try:
-        code, origins, source_names = native_source(text, spec.get("strict", False))
+        code, origins, source_names = native_source(text, spec.get("strict", True))
     except ValueError as exc:
         raise ValueError(f"{entry}:" + re.sub("^line ", "", str(exc))) from exc
     files = {**spec["files"], entry: code}
@@ -246,7 +249,7 @@ def prepare(spec, libraries):
     return dict(spec, files=files, _minimal=(text, origins, source_names))
 
 
-def interactive(text, keys, strict=False):
+def interactive(text, keys, strict=True):
     """Lower to contacts, keeping allocation and compilation on the machine."""
     program = Parser(strict=strict).parse(text)
     names = {}
@@ -353,5 +356,13 @@ def import_numbered(text, keys):
                 assignment = False
         rows.append(" ".join(row).lower().replace("#", "!="))
     result = "\n".join(rows) + "\n"
-    Parser().parse(result)
-    return result
+    parser = Parser()
+    parser.parse(result)
+    # Old listings have no word declarations. State them for the strict default.
+    known = {r[2] for r in map(str.split, result.splitlines()) if r[1] == "byte"}
+    declared = [
+        f"byte {v}[256]" if kind == "array" else f"{kind} {v}"
+        for v, kind in parser.kinds.items()
+        if kind != "procedure" and v not in known
+    ]
+    return "".join(d.replace("scalar", "word") + "\n" for d in declared) + result

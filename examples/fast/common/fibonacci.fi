@@ -1,5 +1,6 @@
-prev = 0
-next = 1
+word temp
+word prev = 0
+word next = 1
 for stepper = 1 to 12
     temp = prev + next
     prev = next

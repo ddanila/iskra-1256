@@ -26,22 +26,74 @@ file mapping ROM addresses to source lines and variables to RAM cells.
 Line zero denotes startup. Keep the validity mask with the image. The
 intermediate listing groups instructions by source line before page layout.
 
-## Common FAST source
-
-Use the [Minimal examples](../examples/fast/minimal) for programs that
-also run in [FAST Interactive](interactive.md). A `.fi` file or a `.fast`
-file with an implicit main program uses case-insensitive names, `==`
-for equality and optional declarations. Try
-`python3 -m tools.fast build examples/fast/minimal/sum.fi`. Add
-`--strict` to diagnose undeclared names such as `total` in this example. The compiler links the keyboard and display routines
-as needed and maps generated statements to the original source lines.
-The resident editor's name slots and contact limits apply only when
-loading the simulated keyboard machine.
-
 ## Language
 
-The following reference covers explicit native projects with `proc main`,
-imports or external declarations.
+A file holds either a **common program** or a **native program**. Both follow
+the same rules. Native programs can use more of the language.
+
+| | Common | Native |
+|---|---|---|
+| Starts at | The first statement outside a procedure | `proc main` |
+| File | `.fi`, or `.fast` without `proc main` | `.fast` |
+| Runs in | Native FAST and [FAST Interactive](interactive.md) | Native FAST |
+
+```text
+word total = 0
+for index = 1 to 20
+    total += index
+end
+print total
+```
+
+```sh
+python3 -m tools.fast run examples/fast/common/sum.fi
+python3 -m tools.interactive load examples/fast/common/sum.fi
+```
+
+The first command returns 210 as the characters in `displayHex`, the second
+prints it. The [common examples](../examples/fast/common) all run both ways.
+
+### Rules for every file
+
+* Write one statement per line and start a comment with `//`. Indentation is
+  optional.
+* `=` assigns and `==` compares. Use `!=` for inequality. `+=`, `-=`, `*=` and
+  `/=` update a variable.
+* Declare a name before you use it, as `word total`, `byte count = 0` or
+  `byte data[256]`. A `for` loop declares its own counter. In a common
+  program `--relaxed` accepts undeclared names, which start at zero.
+* Never let two names differ only by case. Common programs treat them as one
+  name. Native programs reject the second.
+* A `byte` wraps at 256 and a `word` at 65536. Both are unsigned.
+* Write numbers as `20`, `0xff`, `0b1010` or `1_000`, and constants as
+  `const limit = 12`.
+* From low to high precedence use `or`, `xor`, `and`, comparisons
+  (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, then unary `not` or
+  minus. Operators within a group associate left. Logic is bitwise
+  and evaluates both sides.
+* Close `if` with optional `else`, `while`, `for` and `proc` with `end`.
+  Close `repeat` with `until condition`. `for i = 1 to 20` includes 20.
+* Define a procedure as `proc add(amount: word)` and run it with `add(3)` or
+  `call add(3)`. A variable declared inside a procedure is local to it.
+  Recursion is rejected.
+
+### Common programs
+
+Arithmetic uses words. Assigning to a `byte` keeps the low eight bits. Array
+indices are checked. A parameter without a type is a word, and arrays always
+have 256 elements. Define a procedure before you call it.
+
+`print`, `put`, `input`, `key` and the packed decimal statements are described
+in the [keyboard reference](interactive.md#keyboard-reference). The compiler
+links the display and keyboard routines that they need. Give the key contacts
+for `input` and `key` with `--key`. The name and line limits of the keyboard
+machine apply only when you load the program there.
+
+### Native programs
+
+Native programs add return values, calls inside expressions, `downto`, other
+array sizes, tables, signed and fixed-point types, records, strings, imports
+and assembly.
 
 ```text
 byte values[256]
@@ -66,31 +118,22 @@ hardware initialize every cell you read, including the remaining 254
 elements in this example. The compiler clears ACC at entry. It leaves
 uninitialized variables and arrays alone so the loader can supply data.
 
-* Use one statement per line, case-sensitive names, `//` comments, decimal
-  or `0x` literals and `const limit = 12`. Globals precede procedures.
-  Local names have procedure scope. Initializers run at their declaration.
-* `byte` and little-endian `word` are unsigned, wrapping at 256 and 65536.
-  An operation uses the wider operand and widens to its immediate assignment
+* Globals precede procedures. Initializers run at their declaration.
+* A `word` is little-endian. An operation uses the wider operand and widens to its immediate assignment
   or return destination. Nested expressions use their own widths. Widen
   before arithmetic with `word(x)` and narrow explicitly with `byte(x)`.
   Comparisons produce `bool`. Conditions also accept nonzero integers.
-* From low to high precedence use `or`, `xor`, `and`, comparisons
-  (`= <> < > <= >=`), `shl shr`, `+ -`, `* / mod`, then unary `not` or
-  minus. Operators within a binary group associate left. Logic is bitwise
-  and evaluates both sides. Integer division truncates. Zero divisors
-  cause a compile error when known or a jump to `trap` at runtime.
-* Assign with `=`, `+=`, `-=`, `*=` or `/=`. A byte array occupies one
+* Integer division truncates. Zero divisors cause a compile error when known
+  or a jump to `trap` at runtime.
+* A byte array occupies one
   aligned RAM page and accepts 1–256 elements. A `page` argument carries
   the page number by value. Index with a byte. Only constant array indices
   get bounds checks. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.
-* Close `if` with optional `else`, `while`, `for` and `proc` with `end`.
-  Close `repeat` with `until condition`. Both `to` and `downto` include
-  the last value. The compiler supplies a byte index if absent. Bounds
+* Both `to` and `downto` include the last value. The compiler supplies a byte index if absent. Bounds
   are evaluated on entry. Leave the loop variable to the compiler.
-* Call procedures with parentheses. Omit the result type for a procedure
+* Declare a result as `proc square(x: byte): word`. Omit the result type for a procedure
   without a value. Arguments are passed by value. Frames are static,
-  siblings share storage and the maximum call depth is 16. Recursion
-  is rejected. Use `main` without arguments for standalone ROMs unless
+  siblings share storage and the maximum call depth is 16. Use `main` without arguments for standalone ROMs unless
   a loader supplies the argument cells.
 * `peek(address)` reads a byte and `poke(address, value)` writes one.
   `io(command)`, `xchg(output)` and `poll()` expose device status, input

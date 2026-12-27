@@ -1,3 +1,4 @@
+byte buffer[256]
 byte sum
 sum = 0
 for index = 0 to 255

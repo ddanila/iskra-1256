@@ -21,23 +21,23 @@ proc main(): decimal
             b = 0
             op = key
         end
-        if key = 171
+        if key == 171
             b = decimal(isqrt(word(b)))
         end
-        if key = 77
+        if key == 77
             a = 0
             b = 0
             op = 12
         end
-    until key = 76
+    until key == 76
     decimal result = a + b
-    if op = 11
+    if op == 11
         result = a - b
     end
-    if op = 13
+    if op == 13
         result = a / b
     end
-    if op = 14
+    if op == 14
         result = a * b
     end
     clear()

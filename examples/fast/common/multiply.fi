@@ -1,0 +1,3 @@
+word left = 15
+word right = 16
+print left * right

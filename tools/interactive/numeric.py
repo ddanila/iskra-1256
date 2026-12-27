@@ -19,8 +19,8 @@ proc main(ci: word)
     y=xy+xy+ci
     count+=1
     word outside=norm(x,y)
-   until outside <> 0 or count = 32
-   if outside = 0
+   until outside != 0 or count == 32
+   if outside == 0
     count=0
    end
    pixels[k]=count

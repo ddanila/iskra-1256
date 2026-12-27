@@ -106,7 +106,7 @@ def benchmark(text):
 
 def export():
     from .syntax.machine import image as firmware
-    from .syntax.samples import source
+    from .syntax.samples import common
 
     src, image = firmware()
     OUT.mkdir(exist_ok=True, parents=True)
@@ -121,7 +121,7 @@ def export():
         symbols=image[2],
         sha256=hashlib.sha256(image[0] + image[1]).hexdigest(),
         programs={
-            name: dict(title=title, source=source(name, "minimal"), input=inp)
+            name: dict(title=title, source=common(name), input=inp)
             for name, (title, body, inp, _) in EXAMPLES.items()
         },
     )

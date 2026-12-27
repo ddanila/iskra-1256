@@ -21,12 +21,12 @@ def main():
         sub = cmd.add_parser(action)
         sub.add_argument("source", type=Path)
         if action != "import":
-            sub.add_argument("--strict", action="store_true")
+            sub.add_argument("--relaxed", action="store_true")
         if action == "load":
             sub.add_argument("--key", action="append", default=[], type=int)
     run = cmd.add_parser("run", help="lower a FAST subset program and check its result")
     run.add_argument("source", type=Path)
-    run.add_argument("--strict", action="store_true")
+    run.add_argument("--relaxed", action="store_true")
     run.add_argument("--key", action="append", default=[], type=int)
     run.add_argument("--engine", choices=ENGINES, default="hybrid")
     run.add_argument("--arg", action="append", default=[], type=int)
@@ -49,7 +49,7 @@ def main():
         if args.command == "load" or (
             args.command == "run" and args.source.suffix == ".fi"
         ):
-            data = interactive(args.source.read_text(), TOKENS, args.strict)
+            data = interactive(args.source.read_text(), TOKENS, not args.relaxed)
             print(session(data["contacts"] + [77, *args.key])[0], end="")
             return
         if args.command == "export":
@@ -57,7 +57,7 @@ def main():
                 json.dumps(
                     dict(
                         entry="main.fast",
-                        strict=args.strict,
+                        strict=not args.relaxed,
                         files={"main.fast": args.source.read_text()},
                         args=[],
                     ),

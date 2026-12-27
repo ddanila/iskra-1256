@@ -1,4 +1,5 @@
-secret = 37
+word guess
+word secret = 37
 repeat
     input guess
     if guess < secret

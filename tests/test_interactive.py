@@ -19,7 +19,8 @@ class Interactive(unittest.TestCase):
     def test_ops(self):
         for t, values in [("byte", (247, 3)), ("word", (53249, 5))]:
             for op in OPS:
-                p = Program(f"proc main(a: {t},b: {t}): {t}\nreturn a {op} b\nend")
+                sign = {"=": "==", "<>": "!="}.get(op, op)
+                p = Program(f"proc main(a: {t},b: {t}): {t}\nreturn a {sign} b\nend")
                 for e in ("stack", "hybrid"):
                     with self.subTest(engine=e, op=op, t=t):
                         measure(p, e, p.memory(values))

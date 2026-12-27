@@ -1,5 +1,7 @@
-limit = 16
-count = 0
+word divisor
+word remain
+word limit = 16
+word count = 0
 while limit >= 2
     divisor = limit - 1
     while divisor > 1

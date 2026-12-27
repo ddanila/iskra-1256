@@ -13,5 +13,5 @@ proc main()
         put(88)
         byte key = read_key()
         x = (x + 1) and 31
-    until key = 0
+    until key == 0
 end

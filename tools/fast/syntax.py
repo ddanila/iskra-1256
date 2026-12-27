@@ -12,6 +12,12 @@ PREC = {
 }
 TYPES = ("byte", "word", "bool", "page", "integer", "sbyte", "long", "fixed", "decimal")
 NAME = r"[A-Za-z_]\w*"
+LEX = re.compile(
+    r"0x[\da-fA-F]+(?:_[\da-fA-F]+)*|0b[01]+(?:_[01]+)*|\d+\.\d+|\d+(?:_\d+)*"
+    r"|[A-Za-z_]\w*|==|!=|<>|<=|>=|\S"
+)
+# Operators keep one spelling in the tree, whatever the source notation.
+EQUALITY = {"==": "=", "!=": "<>"}
 
 
 @dataclass
@@ -24,8 +30,12 @@ class Procedure:
 
 
 def expr(text):
-    tokens = re.findall(r"0x[\da-fA-F]+|\d+\.\d+|\d+|[A-Za-z_]\w*|<>|<=|>=|\S", text)
-    tokens.reverse()
+    tokens = LEX.findall(text)
+    if "=" in tokens:
+        raise ValueError("= assigns a value, use == to compare")
+    if "<>" in tokens:
+        raise ValueError("use != instead of <>")
+    tokens = [EQUALITY.get(t, t) for t in reversed(tokens)]
 
     def pop(expected=None):
         if not tokens or expected and tokens[-1] != expected:
@@ -42,7 +52,7 @@ def expr(text):
         elif "." in op:
             x = ("fraction", op)
         elif op[0].isdigit():
-            x = int(op, 16 if op.startswith("0x") else 10)
+            x = int(op.replace("_", ""), 0 if op[:2] in ("0x", "0b") else 10)
             if x >= 10**16:
                 raise ValueError("literal exceeds decimal")
         elif re.fullmatch(NAME, op):
@@ -156,12 +166,14 @@ def parse(source):
                 item = ("asm", s[4:])
             elif s == "return" or s.startswith("return "):
                 item = ("return", expr(s[7:]) if s != "return" else None)
-            elif m := re.fullmatch(r"(\w+(?:\.\w+|\[.+?\])?)\s*([+\-*/]?)=\s*(.+)", s):
+            elif m := re.fullmatch(
+                r"(\w+(?:\.\w+|\[.+?\])?)\s*([+\-*/]?)=(?!=)\s*(.+)", s
+            ):
                 lhs, op, rhs = m.groups()
                 lhs, rhs = expr(lhs), expr(rhs)
                 item = ("set", lhs, (op, lhs, rhs) if op else rhs)
             else:
-                e = expr(s)
+                e = expr(re.sub(r"^call\s+(?=\w)", "", s))
                 if not isinstance(e, tuple) or e[0] != "call":
                     raise ValueError("expected statement")
                 item = ("do", e)
@@ -197,6 +209,8 @@ def parse(source):
                 raise ValueError("unknown result type")
             if name in procs:
                 raise ValueError("duplicate procedure " + name)
+            if other := next((p for p in procs if p.lower() == name.lower()), None):
+                raise ValueError(f"{name} differs from {other} only by case")
             body, end = block()
             if end != "end":
                 raise ValueError("expected end")

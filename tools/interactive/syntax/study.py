@@ -96,7 +96,7 @@ def example(rom, stream, listing, k, common=None):
     else:
         require(display(crt).strip().replace("\r", "") == expected, (k, display(crt)))
     project = link(
-        dict(entry="main.fast", files={"main.fast": common}, args=[])
+        dict(entry="main.fast", files={"main.fast": common}, args=[], strict=False)
         if common
         else native(listing)
     )
@@ -233,7 +233,7 @@ def study():
                     rom, stream, listing, k, text if d == "minimal" else None
                 )
                 if d == "minimal":
-                    data = interactive(text, TOKENS)
+                    data = interactive(text, TOKENS, strict=False)
                     assisted = bytes(data["contacts"])
                     actual, cost = translated(guest, assisted)
                     # Static parameters may appear after locals in the lowered body.

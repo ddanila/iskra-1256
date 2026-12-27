@@ -1,5 +1,5 @@
-left = 119
-right = 34
+word left = 119
+word right = 34
 while left != right
     if left > right
         left -= right

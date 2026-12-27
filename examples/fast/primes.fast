@@ -8,7 +8,7 @@ proc main(n: byte): byte
             while r >= d
                 r -= d
             end
-            if r = 0
+            if r == 0
                 d = 0
             else
                 d -= 1

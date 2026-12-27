@@ -8,5 +8,5 @@ proc main(): bool
     for i = 255 downto 0
         total += data[i]
     end
-    return total = checksum(data)
+    return total == checksum(data)
 end

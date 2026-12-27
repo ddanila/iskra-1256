@@ -52,24 +52,25 @@ const priority = {
   MOD: 7,
   QMUL: 7,
 };
+// Helper locals are words, since a user variable is a single letter.
 const helpers = {
   input: `proc input_number(): word
-    word n=0
-    byte k=read_key()
-    while k<>81
-        n=n*10+word(k)
-        k=read_key()
+    word number=0
+    byte contact=read_key()
+    while contact!=81
+        number=number*10+word(contact)
+        contact=read_key()
     end
-    return n
+    return number
 end`,
-  print: `proc show(n: word)
+  print: `proc show(number: word)
     byte started=0
 ${[10000, 1000, 100, 10]
   .map(
     (k) => `    byte d${k}=0
-    while n>=${k}
+    while number>=${k}
         d${k}+=1
-        n-=${k}
+        number-=${k}
     end
     if d${k} or started
         put(48+d${k})
@@ -77,21 +78,21 @@ ${[10000, 1000, 100, 10]
     end`,
   )
   .join("\n")}
-    put(48+byte(n))
+    put(48+byte(number))
     put(13)
     put(10)
 end`,
-  qmul: `proc qmul(x: word, y: word): word
-    long p=long(integer(x))*long(integer(y))
-    return word(p/4096)
+  qmul: `proc qmul(left: word, right: word): word
+    long product=long(integer(left))*long(integer(right))
+    return word(product/4096)
 end`,
-  norm: `proc norm(a: word, b: word): word
-    long x=long(integer(a))
-    long y=long(integer(b))
-    if x>8192 or x< -8192 or y>8192 or y< -8192
+  norm: `proc norm(left: word, right: word): word
+    long real=long(integer(left))
+    long imag=long(integer(right))
+    if real>8192 or real< -8192 or imag>8192 or imag< -8192
         return 1
     end
-    return word(x*x+y*y>67108864)
+    return word(real*real+imag*imag>67108864)
 end`,
 };
 
@@ -178,7 +179,7 @@ export function nativeProject(text, { keys, libraries }) {
           "word(" +
           x +
           " " +
-          (op === "#" ? "<>" : op.toLowerCase()) +
+          ({ "=": "==", "#": "!=" }[op] ?? op.toLowerCase()) +
           " " +
           y +
           ")";
@@ -234,7 +235,7 @@ export function nativeProject(text, { keys, libraries }) {
       const b = blocks.pop();
       if (!b) throw Error("Unmatched END on line " + line);
       if (b.op === "FOR") {
-        add("    if " + b.v + "=" + b.limit);
+        add("    if " + b.v + "==" + b.limit);
         add("        " + b.flag + "=0");
         add("    else");
         add("        " + b.v + "+=1");

@@ -96,6 +96,10 @@ int main(int argc, char **argv) {
       fprintf(stderr,"CPU stopped at %04x, status %d\n",pc,r); return 1;
     }
   }
+  if (phase==1 && !p7 && m.keys.armed && next_key==argc) {
+    fprintf(stderr,"waiting for a key, supply more with --key\n");
+    return 1;
+  }
   if (phase!=2) { fprintf(stderr,"missing timing boundary at %04x\n",m.pc); return 1; }
   if (next_key!=argc) { fprintf(stderr,"unused keyboard contact\n"); return 1; }
   fprintf(stderr,"FAST %" PRIu64 " %" PRIu64 " %u\n",ticks,steps,peak);

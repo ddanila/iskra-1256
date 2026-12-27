@@ -2,7 +2,7 @@
 proc main(n: byte): byte
     byte a = 0
     byte b = 1
-    while n <> 0
+    while n != 0
         byte next = a + b
         a = b
         b = next

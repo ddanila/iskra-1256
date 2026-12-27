@@ -1,4 +1,6 @@
-"""Common Minimal grammar and research dialects. The IR retains source lines
+"""Common FAST grammar and the two notations it was compared with.
+
+The syntax study calls this grammar minimal. The IR retains source lines
 and opaque identifiers until slot allocation. No host expression evaluation.
 """
 
@@ -29,10 +31,18 @@ PREC = {
     for s in group.split()
 }
 RESERVED = set(PREC) | set(
-    "true false to in if else end for repeat until while proc call byte word let const input print key put dec dprint bcdadd bcdsub then not step stop continue".split()
+    "true false to in if else end for repeat until while proc call byte word decimal let const input print key put dec dprint bcdadd bcdsub then not step stop continue".split()
 )
 OPS = {"==": "=", "!=": "#", "<>": "#"}
 IO = {"print", "put", "key", "input", "dprint"}
+# These begin a statement only in native files, so they stay usable as names.
+NATIVE = set(
+    "table record string integer sbyte long fixed bool page return import export extern asm".split()
+)
+
+
+def native_only(what):
+    raise ValueError(f"{what} needs native FAST, a .fast file with proc main")
 
 
 def require(ok, why):
@@ -182,6 +192,8 @@ class Parser:
 
     def reference(self, s):
         require(s not in self.constants, "assignment to constant")
+        if self.dialect == "minimal" and self.peek() == "(":
+            native_only("a call inside an expression")
         indexed = self.peek() == "["
         v = self.bind(s, indexed)
         if self.dialect == "systems" or self.strict:
@@ -217,9 +229,22 @@ class Parser:
         while self.peek() != ")":
             if args:
                 self.take(",")
-            args.append(name(self.take()) if formal else self.expr()[0])
+            if formal:
+                v = name(self.take())
+                kind = "word"
+                if self.dialect == "minimal" and self.peek() == ":":
+                    self.take()
+                    kind = self.take()
+                    if kind not in ("word", "byte"):
+                        native_only(f"a {kind} parameter")
+                args.append((v, kind))
+            else:
+                args.append(self.expr()[0])
         self.take(")")
         return args
+
+    def known(self, v, s):
+        require(not self.strict or v in self.declared, "undeclared " + s)
 
     def input_name(self):
         v = self.bind(self.take())
@@ -238,6 +263,15 @@ class Parser:
             s = self.take() if self.peek() in ("else", "until") else "end"
         elif sys and s in ("end", "else", "until"):
             raise ValueError("expected }")
+        if self.dialect == "minimal":
+            nxt = self.peek()
+            if s in NATIVE and (
+                NAME.match(nxt) and nxt not in PREC or nxt == '"' or s == "return"
+            ):
+                native_only(s)
+            if nxt == "(" and NAME.fullmatch(s) and s not in RESERVED:
+                self.ts.insert(0, s)
+                s = "call"
         if s == "const":
             v = name(self.take())
             require(
@@ -258,6 +292,8 @@ class Parser:
             self.take("in" if sys else "=")
             start, _ = self.expr()
             sep = self.take()
+            if sep == "downto" and self.dialect == "minimal":
+                native_only("downto")
             require(sep in (("..=", "..<") if sys else ("to",)), "range")
             self.folding = sep == "..<"
             end, val = self.expr()
@@ -296,12 +332,20 @@ class Parser:
             )
             require(proc not in self.declared, "procedure conflicts with variable")
             self.emit("PROC", proc)
-            args = self.args(True)
+            formal = self.args(True)
+            args = [v for v, _ in formal]
             require(len(set(args)) == len(args), "duplicate argument")
+            if self.peek() == ":" and self.dialect == "minimal":
+                native_only("a return value")
+            if proc == "main" and self.dialect == "minimal":
+                raise ValueError("proc main belongs in a .fast file")
             self.owner = proc
             self.scope = {v: proc + "." + v for v in args}
             self.procs[proc] = [self.bind(v) for v in args]
             self.declared.update(self.procs[proc])
+            for v, (_, kind) in zip(self.procs[proc], formal, strict=True):
+                if kind == "byte":
+                    self.emit("BYTE", v)
             self.open("proc")
         elif s == "call":
             proc = self.take()
@@ -318,7 +362,12 @@ class Parser:
         elif s in ("bcdadd", "bcdsub", "dprint", "dec"):
             if sys and s != "dec":
                 self.take("(")
-            v = self.bind(self.take(), True, "decimal")
+            source = self.take()
+            v = self.bind(source, True, "decimal")
+            if s == "dec":
+                self.declared.add(v)
+            else:
+                self.known(v, source)
             if s == "dec":
                 self.take("=")
                 n = number(self.take())
@@ -328,11 +377,14 @@ class Parser:
                 self.emit("DPRINT", v)
             else:
                 self.take(",")
-                x = self.bind(self.take(), True, "decimal")
+                source = self.take()
+                x = self.bind(source, True, "decimal")
+                self.known(x, source)
                 self.take(",")
-                self.emit(
-                    s.upper(), v, ",", x, ",", self.bind(self.take(), True, "decimal")
-                )
+                source = self.take()
+                y = self.bind(source, True, "decimal")
+                self.known(y, source)
+                self.emit(s.upper(), v, ",", x, ",", y)
             if sys and s != "dec":
                 self.take(")")
         elif s in IO:
@@ -349,10 +401,22 @@ class Parser:
             if sys:
                 self.take(")")
         else:
-            if s in ("word", "let", "byte"):
+            if s in ("word", "let", "byte", "decimal"):
                 typ = s
                 s = name(self.take())
-                if typ == "let":
+                if typ == "decimal":
+                    v = self.bind(s, True, "decimal")
+                    require(v not in self.declared, "duplicate declaration")
+                    self.declared.add(v)
+                    if self.peek() == "=":
+                        raise ValueError("use dec to set a decimal")
+                    return
+                local = typ == "let" or (
+                    self.dialect == "minimal" and "proc" in self.blocks
+                )
+                if local:
+                    require(self.peek() != "[", "declare arrays outside procedures")
+                    require(typ == "let" or s not in self.declared, "duplicate name")
                     require(
                         "proc" in self.blocks and s not in self.scope, "local scope"
                     )
@@ -365,6 +429,9 @@ class Parser:
                 )
                 self.declared.add(v)
                 if arr:
+                    if self.dialect == "minimal" and typ == "byte":
+                        if self.ts != ["[", "256", "]"]:
+                            native_only("an array size other than 256")
                     require(
                         typ == "byte" and self.ts == ["[", "256", "]"], "array size"
                     )

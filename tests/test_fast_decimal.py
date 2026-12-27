@@ -31,7 +31,7 @@ class DecimalTests(unittest.TestCase):
             ("/", operator.floordiv),
             ("mod", operator.mod),
             ("<", operator.lt),
-            ("=", operator.eq),
+            ("==", operator.eq),
             ("add_carry", lambda a, b: a + b >= MOD),
             ("sub_borrow", operator.lt),
         ]:

@@ -1,4 +1,13 @@
-imag = 61696
+byte top[256]
+byte bottom[256]
+word pixel
+word real
+word x
+word y
+word steps
+word product
+word escaped
+word imag = 61696
 for row = 0 to 15
     real = 57536
     for column = 0 to 31

@@ -4,7 +4,7 @@ byte composite[256]
 proc main(n: byte): byte
     byte count = 0
     for i = 2 to n
-        if composite[i] = 0
+        if composite[i] == 0
             count += 1
             byte j = i + i
             while j <= n

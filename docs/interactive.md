@@ -11,8 +11,9 @@ in the replacement ROM. Try the [counted sum in DAC](https://ddanila.github.io/d
 or use the transcript below. Use [native FAST](fast.md) when you want to
 turn a finished program into its own ROM.
 
-**Minimal** is the common FAST language. The [syntax study](interactive-syntax.md)
-explains the choice and compares the same programs across three grammars.
+The keyboard machine and the native compiler share one language. The
+[FAST reference](fast.md#language) gives its rules, and the
+[syntax study](interactive-syntax.md) explains how we chose it.
 
 ## Count to 20, then change the limit
 
@@ -42,8 +43,8 @@ original text to the machine code lab. The two machines keep independent
 breakpoints and live variables. Try both targets from the same file with
 
 ```sh
-python3 -m tools.interactive load examples/fast/minimal/sum.fi
-python3 -m tools.fast run examples/fast/minimal/sum.fi
+python3 -m tools.interactive load examples/fast/common/sum.fi
+python3 -m tools.fast run examples/fast/common/sum.fi
 ```
 
 Native output appears as `displayHex`. To convert an earlier single-letter
@@ -83,18 +84,19 @@ Codes 12 and 13 report an invalid name or exhausted name slots.
   `x qmul y` and `x norm y` to check whether the squared radius exceeds four.
 * Close `if` (optional `else`), `while`, inclusive `for i = 1 to 20` and
   `proc show` with `end`. Close `repeat` with `until condition`.
-  The keyboard accepts `call show`. In a file use `proc show()` and `call show()`.
+  The keyboard takes `proc show` and `call show`. In a file write `proc show()`
+  and `show()`.
 * `print total` writes a number, `put 43` writes a plus sign, `input age`
   waits for a number and Enter, and `key op` reads one raw contact.
 * Packed decimals hold 16 digits. Try `dec large = 99`, `dec small = 1`,
   `bcdadd total, large, small` and `dprint total` on separate lines.
 
-The [example files](../examples/fast/minimal) work with both targets.
-The [common rules](interactive-syntax.md#common-rules) explain which features
-need host processing. DAC and `tools.interactive load` perform this processing
-before sending key contacts. Strict declarations are optional in DAC and
-with `--strict` on either command line. Declare scalar and array storage
-before use. Loop counters and formal parameters introduce their own names.
+The [example files](../examples/fast/common) work with both targets.
+Files may also use constants, typed parameters and local variables. DAC and
+`tools.interactive load` translate these before sending key contacts. Files
+need declarations, unless you pass `--relaxed` or clear the box in DAC. A
+program typed at the keyboard may leave them out. LIST shows equality as a
+single `=`, because both signs are one key.
 
 ## Resident memory and measurements
 

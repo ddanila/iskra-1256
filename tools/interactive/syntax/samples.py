@@ -6,7 +6,7 @@ from pathlib import Path
 from ...fast.minimal import Parser
 
 # The first field maps the benchmark ABI (fixture cells) to names in source.
-EXAMPLE_ROOT = Path(__file__).resolve().parents[3] / "examples/fast/minimal"
+EXAMPLE_ROOT = Path(__file__).resolve().parents[3] / "examples/fast/common"
 APPLICATIONS = {
     "sum": "X:total I:index",
     "multiply": "A:left B:right",
@@ -21,14 +21,24 @@ APPLICATIONS = {
     "decimal": "A:large B:small C:total",
     "mandelbrot": "V:imag R:row U:real C:column X:x Y:y N:steps T:product F:escaped A:top B:bottom K:pixel",
 }
+
+
+def common(key):
+    return (EXAMPLE_ROOT / (key + ".fi")).read_text()
+
+
+def undeclared(key):
+    """The study compares the notation, so it drops optional declarations."""
+    text = common(key)
+    text = re.sub(r"(?m)^\s*(?:word|decimal) \w+\n|^byte \w+\[256\]\n", "", text)
+    return re.sub(r"(?m)^(\s*)word (?=\w+ = )", r"\1", text)
+
+
 SAMPLES = {
     **{
         k: (
             abi,
-            ";".join(
-                row.strip()
-                for row in (EXAMPLE_ROOT / (k + ".fi")).read_text().splitlines()
-            ),
+            ";".join(row.strip() for row in undeclared(k).splitlines()),
         )
         for k, abi in APPLICATIONS.items()
     },
@@ -85,7 +95,7 @@ EXTRA = {
 
 def source(key, dialect):
     if key in APPLICATIONS and dialect == "minimal":
-        return (EXAMPLE_ROOT / (key + ".fi")).read_text()
+        return undeclared(key)
     text = EXTRA[key] if key in EXTRA else SAMPLES[key][1]
     rows = text.split(";")
     stack = []

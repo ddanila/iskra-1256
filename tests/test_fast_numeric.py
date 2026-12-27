@@ -22,8 +22,8 @@ OPS = {
     "*": operator.mul,
     "/": trunc,
     "mod": lambda a, b: a - trunc(a, b) * b,
-    "=": operator.eq,
-    "<>": operator.ne,
+    "==": operator.eq,
+    "!=": operator.ne,
     ">": operator.gt,
     ">=": operator.ge,
     "<": operator.lt,
@@ -38,7 +38,7 @@ class Numeric(unittest.TestCase):
         for i, op in enumerate(OPS):
             guarded = op in ("/", "mod")
             if guarded:
-                src += "if y<>0\n"
+                src += "if y!=0\n"
             src += f"out{i}[i]=byte(x {op} y)\n"
             if guarded:
                 src += "end\n"

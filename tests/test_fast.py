@@ -45,8 +45,8 @@ class Fast(unittest.TestCase):
             "+": operator.add,
             "-": operator.sub,
             "*": operator.mul,
-            "=": operator.eq,
-            "<>": operator.ne,
+            "==": operator.eq,
+            "!=": operator.ne,
             "<": operator.lt,
             ">": operator.gt,
             "<=": operator.le,
@@ -61,7 +61,7 @@ class Fast(unittest.TestCase):
         src += "proc main(a: byte)\nfor b = 255 downto 0\n"
         for i, op in enumerate(ops):
             if op == "/":
-                src += "if b <> 0\n"
+                src += "if b != 0\n"
             src += f"out{i}[b] = a {op} b\n"
         c = Compiler(src + "end\nend\nend")
         for a in range(256):
@@ -86,8 +86,8 @@ class Fast(unittest.TestCase):
             ("shr", operator.rshift),
             ("<", operator.lt),
             (">=", operator.ge),
-            ("=", operator.eq),
-            ("<>", operator.ne),
+            ("==", operator.eq),
+            ("!=", operator.ne),
         ]:
             for opt in (0, 2):
                 c = Compiler(
@@ -155,7 +155,7 @@ for j = 0 downto 1
 end
 repeat
  n -= 1
-until n = 250
+until n == 250
 return n
 end""",
             [],

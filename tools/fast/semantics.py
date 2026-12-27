@@ -27,6 +27,8 @@ class Semantics:
         _, name, t, n, val = s
         if not re.fullmatch(NAME, name) or name in self.env:
             raise ValueError("invalid or duplicate name " + name)
+        if other := next((k for k in self.env if k.lower() == name.lower()), None):
+            raise ValueError(f"{name} differs from {other} only by case")
         if t == "const":
             if (
                 n is not None

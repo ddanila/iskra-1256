@@ -1,8 +1,12 @@
+byte values[256]
+word index
+word prior
+word temp
 values[0] = 4
 values[1] = 7
 values[2] = 1
 values[3] = 3
-size = 4
+word size = 4
 while size > 1
     index = 1
     while index < size

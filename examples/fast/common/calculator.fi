@@ -1,3 +1,6 @@
+word left
+word right
+word op
 input left
 key op
 input right

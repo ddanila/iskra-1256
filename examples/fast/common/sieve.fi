@@ -1,4 +1,6 @@
-count = 0
+byte marked[256]
+word multiple
+word count = 0
 for prime = 2 to 50
     if marked[prime] == 0
         count += 1
