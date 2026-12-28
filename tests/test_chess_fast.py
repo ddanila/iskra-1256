@@ -31,7 +31,7 @@ class ChessMoves(unittest.TestCase):
     def test_search(self):
         # FAST and C must choose alike after the same number of positions.
         build()
-        self.assertGreater(agree(12, 60)[0], 0)
+        self.assertGreater(agree(300, 60)[0], 0)
         self.assertGreater(agree(12, 400)[0], 0)
 
 

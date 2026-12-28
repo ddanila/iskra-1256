@@ -63,6 +63,8 @@ table weight = 0, 0, 1, 0, 1, 2, 4
 // Sixteenths of the early values, for the weight of all men up to 24.
 table stage = 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8,
     9, 10, 10, 11, 12, 12, 13, 14, 14, 15, 16, 16
+// What a passed pawn gains on each row. 254 is -2.
+table push = 0, 0, 0, 254, 255, 2, 6, 7, 5
 // How good it is to take each kind, and to take with it.
 table victim = 0, 70, 100, 187, 102, 122, 180
 table taker = 0, 13, 10, 0, 9, 7, 0
@@ -257,6 +259,74 @@ export proc prepare_values()
                 worth_low[y * 16 + x + 0xa4] = way
             end
         end
+    end
+end
+
+// Add what the pawns make of each file: rooks gain where a side has none, and
+// passed pawns by how far they are. Both sides read one table, so this belongs
+// to a file and not to a side.
+export proc judge_files()
+    // By file: from 0 and 16 the row of each side's last pawn, as the other
+    // side counts rows, and from 32 the row where passed pawns begin.
+    for i = 0 to 47
+        score[i] = 0
+        if i >= 32
+            score[i] = 0xa0
+        end
+    end
+    byte at
+    byte file
+    for round = 0 to 1
+        for i = 0x41 to 0x4f
+            byte man = i
+            repeat
+                at = pieces[man]
+                if at != 0 and pieces[man + 16] == 1
+                    byte own = 0
+                    if man >= 128
+                        own = 16
+                        at = 0xb0 - (at and 0xf0) + (at and 15)
+                    end
+                    file = at and 15
+                    at = at and 0xf0
+                    if round == 0
+                        own += file
+                        byte back = 0xb0 - at
+                        if back > score[own]
+                            score[own] = back
+                        end
+                    else
+                        own = 16 - own + file
+                        if at >= score[own - 1] and at >= score[own] and at >= score[own + 1]
+                            if at < score[file + 32]
+                                score[file + 32] = at
+                            end
+                        end
+                    end
+                end
+                man += 128
+            until man < 128
+        end
+    end
+    for column = 4 to 11
+        file = column
+        at = score[file + 32] + file
+        while at < 0x90
+            worth_low[at] += push[at shr 4]
+            at += 16
+        end
+        byte more = 0
+        if score[file] == 0
+            more = 3
+        end
+        if score[file + 16] == 0
+            more += 3
+        end
+        at = file + 0x28
+        repeat
+            worth_high[at] += more
+            at += 16
+        until at >= 0xa4
     end
 end
 
@@ -739,6 +809,7 @@ export proc think(most: word, enough: word)
         seen[i] = 0
     end
     prepare_values()
+    judge_files()
     add_up()
     past[now] = key_low
     past[now + 128] = key_high

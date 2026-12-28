@@ -9,12 +9,15 @@
  *   chess_search list           read "FEN | moves", print the moves in order
  *   chess_search play NAME=N..  read "FEN | moves", print the reply
  *   chess_search match N SEED A.. vs B..   play N pairs of games
+ *   chess_search sample N SEED A..         play N games, print quiet positions
  */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "chess_values.h"
 
 typedef uint8_t byte;
 enum { PAWN = 1, KNIGHT, KING, BISHOP, ROOK, QUEEN };
@@ -25,7 +28,8 @@ enum { MATE = 8000, LIST = 256, FULL = 152, PLIES = 32 };
 #define SETTINGS(X) \
   X(null, 0) X(reduce, 0) X(killer, 1) X(table, 128) X(futile, 0) X(delta, 0) \
   X(losing, 0) X(evade, 0) X(extend, 1) X(pair, 0) X(tempo, 3) X(nodes, 1190) \
-  X(half, 60) X(limit, 14) X(deepnull, 2) X(late, 4)
+  X(half, 60) X(limit, 14) X(deepnull, 2) X(late, 4) X(values, 1) \
+  X(near, 25) X(far, 75) X(margin, 40) X(time, 0) X(shape, 0) X(files, 1)
 typedef struct {
 #define X(name, value) int name;
   SETTINGS(X)
@@ -77,7 +81,7 @@ static byte noise[224];
 static const byte low_noise[7] = {0, 3, 19, 37, 58, 77, 101}, high_noise[7] = {0, 96, 43, 88, 11, 64, 26};
 /* The values of all men on all squares, early and late in the game, as the
  * FAST program keeps them. a8 comes first. */
-static byte early[7][64], late[7][64];
+static byte early[2][7][64], late[2][7][64]; /* PeSTO, then the tuned values */
 
 static const byte ways[16] = {14, 18, 31, 33, 223, 225, 238, 242, 15, 17, 239, 241, 1, 16, 240, 255};
 static const byte first_way[7] = {0, 0, 0, 8, 8, 12, 8}, last_way[7] = {0, 0, 7, 15, 11, 15, 15};
@@ -101,6 +105,9 @@ static const short ending[7][64] = {
   {-14,-21,-11,-8,-7,-9,-17,-24,-8,-4,7,-12,-3,-13,-4,-14,2,-8,0,-1,-2,6,0,4,-3,9,12,9,14,10,3,2,-6,3,13,19,7,10,-3,-9,-12,-3,8,10,13,3,-7,-15,-14,-18,-7,-1,4,-9,-15,-27,-23,-9,-23,-5,-9,-16,-5,-17},
   {13,10,18,15,12,12,8,5,11,13,13,11,-3,3,8,3,7,7,7,5,4,-3,-5,-3,4,3,13,1,2,1,-1,2,3,5,8,4,-5,-6,-8,-11,-4,0,-5,-1,-7,-12,-8,-16,-6,-6,0,2,-9,-9,-11,-3,-9,2,3,-1,-5,-13,4,-20},
   {-9,22,22,27,27,19,10,20,-17,20,32,41,58,25,30,0,-20,6,9,49,47,35,19,9,3,22,24,45,57,40,57,36,-18,28,19,47,31,34,39,23,-16,-27,15,6,9,17,10,5,-22,-23,-30,-16,-16,-23,-36,-32,-33,-28,-22,-43,-5,-32,-20,-41}};
+
+enum { VISIT, MAKE, WIDE, NARROW, MOVE, SCAN, WORK };
+static uint64_t work[WORK]; /* what the search did, to estimate its time */
 
 static uint16_t whole_key(void) { return (uint16_t)(key[0] | key[1] << 8); }
 static byte square(int file, int rank) { return (byte)(0x24 + 16 * rank + file); }
@@ -144,7 +151,7 @@ static void prepare(void) {
   for (int kind = 1; kind < 7; kind++)
     for (int i = 0; i < 64; i++) {
       byte at = square(i & 7, 7 - (i >> 3));
-      int n = mix(early[kind][i], late[kind][i], phase);
+      int n = mix(early[s.values][kind][i], late[s.values][kind][i], phase);
       if (kind == KING && bare >= 0) {
         /* Drive the last king to the edge and follow it. */
         int f = i & 7, r = i >> 3, a = f < 4 ? 3 - f : f - 4, b = r < 4 ? 3 - r : r - 4;
@@ -152,6 +159,32 @@ static void prepare(void) {
       }
       worth[kind][at] = (byte)n;
     }
+  if (!s.files) return;
+  /* Add what the pawns make of each file: rooks gain where a side has none,
+   * and passed pawns by how far they are. Both sides read one table, so this
+   * belongs to a file and not to a side. last holds the row of each side's
+   * last pawn as the other side counts rows. */
+  static const int push[8] = {0, -2, -1, 2, 6, 7, 5, 0};
+  byte last[2][10] = {{0}}, from[10];
+  memset(from, 8, sizeof from);
+  for (int round = 0; round < 2; round++)
+    for (int k = 0; k < 2; k++)
+      for (int i = 1; i < 16; i++) {
+        byte man = (byte)(0x40 + 128 * k + i), at = pieces[man];
+        if (!at || pieces[man + 16] != PAWN) continue;
+        at = view(man, at);
+        int f = (at & 15) - 3, r = (at >> 4) - 2;
+        const byte *l = last[1 - k];
+        if (!round) {
+          if (7 - r > last[k][f]) last[k][f] = (byte)(7 - r);
+        } else if (l[f - 1] <= r && l[f] <= r && l[f + 1] <= r && r < from[f]) {
+          from[f] = (byte)r;
+        }
+      }
+  for (int f = 1; f < 9; f++) {
+    for (int r = from[f]; r < 7; r++) worth[PAWN][square(f - 1, r)] = (byte)(worth[PAWN][square(f - 1, r)] + push[r]);
+    for (int r = 0; r < 8; r++) worth[ROOK][square(f - 1, r)] += (byte)(3 * !last[0][f] + 3 * !last[1][f]);
+  }
 }
 
 static int balance_now(void) {
@@ -201,6 +234,7 @@ static void add_pawn(byte man, byte to, bool captures) {
 }
 
 static void generate(bool captures) {
+  work[captures ? NARROW : WIDE]++;
   for (int slot = 15; slot >= 0; slot--) {
     byte man = (byte)(mine + slot), at = pieces[man];
     if (!at) continue;
@@ -246,6 +280,7 @@ static void place(byte man, byte kind, byte at, int sign) {
 }
 
 static void make(byte man, byte to) {
+  work[MAKE]++;
   struct undo *u = &undo[ply];
   byte choice = man & 0x30, special = 0, spot = to, kind;
   man -= choice;
@@ -348,8 +383,48 @@ static void leave(void) {
   unmake();
 }
 
+/* Write the position as text. */
+static void describe(char *at) {
+  int n = 0;
+  static const char names[] = " pnkbrq";
+  for (int rank = 7; rank >= 0; rank--) {
+    int gap = 0;
+    for (int file = 0; file < 8; file++) {
+      byte man = board[square(file, rank)];
+      if (!man) { gap++; continue; }
+      if (gap) at[n++] = (char)('0' + gap), gap = 0;
+      char c = names[pieces[man + 16]];
+      at[n++] = man & 0x80 ? c : (char)(c - 32);
+    }
+    if (gap) at[n++] = (char)('0' + gap);
+    at[n++] = rank ? '/' : ' ';
+  }
+  at[n++] = mine == 0x40 ? 'w' : 'b', at[n++] = ' ';
+  int before = n;
+  for (int b = 0; b < 2; b++)
+    for (int j = 0; j < 2; j++) {
+      byte base = (byte)(0x40 + 128 * b);
+      if (!pieces[base + 32] && !pieces[base + 35 - j] && pieces[base + 3 - j]) at[n++] = b ? "kq"[j] : "KQ"[j];
+    }
+  if (n == before) at[n++] = '-';
+  strcpy(at + n, " - 0 1");
+}
+
 static bool stopped;
 static uint64_t visited;
+static unsigned sampled; /* print one quiet leaf in this many */
+static unsigned roll(unsigned n);
+
+/* How much of the limit is used, in hundredths. The estimate of the time comes
+ * from a fit to the FAST program, in microseconds for each kind of work. */
+static double spent(void) {
+  static const double cost[WORK] = {1230, 2319, 11770, 4151, 251, 7};
+  double sum = 0;
+  if (!s.time) return (double)visited * 100 / s.nodes;
+  work[VISIT] = visited;
+  for (int i = 0; i < WORK; i++) sum += cost[i] * (double)work[i];
+  return sum / 10 / s.time;
+}
 
 static bool repeated(void) {
   if (quiet < 4) return false;
@@ -362,6 +437,7 @@ static bool repeated(void) {
 static const byte rough[7] = {0, 20, 80, 255, 85, 125, 240};
 
 static void order(unsigned floor, byte best_man, byte best_to, bool captures) {
+  work[MOVE] += top - floor;
   for (unsigned i = floor; i < top; i++) {
     byte man = list_man[i], to = list_to[i], there = board[to];
     int n = 0;
@@ -387,6 +463,7 @@ static void order(unsigned floor, byte best_man, byte best_to, bool captures) {
 
 static void pick(unsigned floor) {
   unsigned best = top - 1;
+  work[SCAN] += top - floor;
   for (unsigned i = floor; i < top; i++)
     if (list_score[i] > list_score[best]) best = i;
   byte a = list_man[best], b = list_to[best], c = list_score[best];
@@ -395,8 +472,39 @@ static void pick(unsigned floor) {
   list_man[top] = a, list_to[top] = b, list_score[top] = c;
 }
 
+/* Passed and doubled pawns, two bishops, rooks on open files, for one side. */
+static int shape(byte own) {
+  static const int far_on[8] = {0, -2, -1, 2, 6, 7, 5, 0};
+  byte count[2][10] = {{0}}, most[10] = {0};
+  int n = 0, bishops = 0;
+  for (int k = 0; k < 2; k++)
+    for (int i = 1; i < 16; i++) {
+      byte man = (byte)(own + 128 * k + i), at = pieces[man];
+      if (!at || pieces[man + 16] != PAWN) continue;
+      int f = (at & 15) - 3, r = (at >> 4) - 2;
+      if (own & 128) r = 7 - r;
+      count[k][f]++;
+      if (k && r > most[f]) most[f] = (byte)r;
+    }
+  for (int i = 1; i < 16; i++) {
+    byte man = (byte)(own + i), at = pieces[man], kind = pieces[man + 16];
+    if (!at) continue;
+    int f = (at & 15) - 3, r = (at >> 4) - 2;
+    if (own & 128) r = 7 - r;
+    if (kind == PAWN && s.shape & 1 && most[f - 1] <= r && most[f] <= r && most[f + 1] <= r) n += far_on[r];
+    if (kind == BISHOP) bishops++;
+    if (kind == ROOK && s.shape & 4 && !count[0][f]) n += count[1][f] ? 5 : 3;
+  }
+  if (s.shape & 2)
+    for (int f = 1; f < 9; f++)
+      if (count[0][f] > 1) n -= 5 * (count[0][f] - 1);
+  if (bishops > 1 && s.shape & 8) n += 6;
+  return n;
+}
+
 static int evaluate(void) {
   int n = balance + s.tempo;
+  if (s.shape) n += shape(mine) - shape(mine + 128);
   if (s.pair) {
     int side[2] = {0, 0};
     for (int k = 0; k < 2; k++)
@@ -411,7 +519,7 @@ static int evaluate(void) {
 
 static int captures(int alpha, int beta, int depth) {
   visited++;
-  if (visited > (unsigned)s.nodes) stopped = true;
+  if (spent() > 100) stopped = true;
   if (stopped || ply >= PLIES - 1 || top >= FULL) return evaluate();
   bool all = checked && s.evade && depth > -s.evade * 2;
   int best = -MATE + (int)ply, stand = evaluate();
@@ -429,7 +537,7 @@ static int captures(int alpha, int beta, int depth) {
     byte man = list_man[top], to = list_to[top], there = board[to];
     int gain = there ? worth[pieces[there + 16]][view(there, to)] : 30;
     if (!all) {
-      if (s.delta && stand + gain + 40 <= alpha && (to & 0xf0) != far_row) continue;
+      if (s.delta && stand + gain + s.margin <= alpha && (to & 0xf0) != far_row) continue;
       if (s.losing && there) {
         int cost = rough[pieces[(man & 0xcf) + 16]];
         if (pieces[(man & 0xcf) + 16] != KING && cost > rough[pieces[there + 16]] + 10 && attacked(to)) continue;
@@ -453,6 +561,11 @@ static int captures(int alpha, int beta, int depth) {
     }
   }
   top = floor;
+  if (sampled && !stopped && best == stand && !checked && !passed && !roll(sampled)) {
+    char at[128];
+    describe(at);
+    puts(at);
+  }
   return best;
 }
 
@@ -463,7 +576,7 @@ static int search(int alpha, int beta, int depth, bool passing) {
   if (checked && s.extend && depth < 20) depth++;
   if (depth <= 0) return captures(alpha, beta, 0);
   visited++;
-  if (visited > (unsigned)s.nodes) stopped = true;
+  if (spent() > 100) stopped = true;
   if (stopped || ply >= PLIES - 1 || top >= FULL) return evaluate();
   byte best_man = 0, best_to = 0;
   uint16_t now = whole_key();
@@ -513,7 +626,11 @@ static int search(int alpha, int beta, int depth, bool passing) {
     pick(floor);
     byte man = list_man[top], to = list_to[top], n_score = list_score[top];
     bool calm = n_score < 60;
-    if (s.futile && calm && tried && !was_checked && depth <= 2 && best > -MATE / 2 && stand + (depth == 1 ? 25 : 75) <= alpha) continue;
+    if (s.futile && calm && tried && !was_checked && depth <= 2 && best > -MATE / 2 && stand + (depth == 1 ? s.near : s.far) <= alpha) {
+      int guess = stand + (depth == 1 ? s.near : s.far);
+      if (guess > best) best = guess;
+      continue;
+    }
     make(man, to);
     if (exposed()) {
       unmake();
@@ -563,6 +680,7 @@ static int reached;
 static int think(void) {
   int score = 0;
   stopped = false, visited = 0;
+  memset(work, 0, sizeof work);
   memset(killer_man, 0, sizeof killer_man);
   memset(table, 0, sizeof table);
   prepare();
@@ -572,7 +690,7 @@ static int think(void) {
     new_man = 0;
     int n = search(-MATE, MATE, reached, true);
     if (new_man) root_man = new_man, root_to = new_to, score = n;
-    if (stopped || abs(n) > MATE - 40 || visited > (unsigned)s.nodes * (unsigned)s.half / 100) break;
+    if (stopped || abs(n) > MATE - 40 || spent() > (unsigned)s.half) break;
   }
   return score;
 }
@@ -585,9 +703,19 @@ static void setup(void) {
     for (int i = 0; i < 64; i++) {
       /* A queen on her best square must still fit a byte. */
       int king = kind == KING ? 60 * 13 : 0;
-      early[kind][i] = (byte)(((middle_value[kind] + middle[kind][i] + king) * 3 + 6) / 13);
-      late[kind][i] = (byte)(((end_value[kind] + ending[kind][i] + king) * 3 + 6) / 13);
+      early[0][kind][i] = (byte)(((middle_value[kind] + middle[kind][i] + king) * 3 + 6) / 13);
+      late[0][kind][i] = (byte)(((end_value[kind] + ending[kind][i] + king) * 3 + 6) / 13);
     }
+  for (int i = 0; i < 768; i++) (i < 384 ? early : late)[1][1 + i / 64 % 6][i % 64] = tuned[i];
+  /* Other values to try in place of the tuned ones. */
+  const char *path = getenv("CHESS_VALUES");
+  FILE *f = path ? fopen(path, "r") : NULL;
+  if (path && !f) exit(2);
+  for (int i = 0, n; f && i < 768; i++) {
+    if (fscanf(f, "%d", &n) != 1) exit(2);
+    (i < 384 ? early : late)[1][1 + i / 64 % 6][i % 64] = (byte)n;
+  }
+  if (f) fclose(f);
   for (int way = 0; way < 16; way++) {
     byte gap = 0;
     if (way < 8)
@@ -746,15 +874,17 @@ int main(int argc, char **argv) {
   s = standard;
   if (argc < 2) return 2;
   if (!strcmp(argv[1], "tables")) {
+    if (argc > 2) set(&s, argv[2]);
     const char *const part[2] = {"low", "high"};
     puts("// \xc2\xa9 LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256");
     puts("// Written by python3 -m tools.chess_search tables. Do not edit.");
-    puts("// The men's values come from PeSTO by Ronald Friederich, a8 first. The low");
-    puts("// tables hold pawns, knights and kings, the high ones bishops, rooks, queens.");
+    puts("// The men's values, a8 first. tools/chess_tune.py fitted them, beginning with");
+    puts("// PeSTO by Ronald Friederich. The low tables hold pawns, knights and kings,");
+    puts("// the high ones bishops, rooks and queens.");
     for (int end = 0; end < 2; end++)
       for (int high = 0; high < 2; high++) {
         printf("table %s_%s = ", end ? "late" : "early", part[high]);
-        for (int i = 0; i < 192; i++) printf("%d%s", (end ? late : early)[1 + 3 * high + i / 64][i % 64], i == 191 ? "\n" : i % 16 == 15 ? ",\n    " : ", ");
+        for (int i = 0; i < 192; i++) printf("%d%s", (end ? late : early)[s.values][1 + 3 * high + i / 64][i % 64], i == 191 ? "\n" : i % 16 == 15 ? ",\n    " : ", ");
       }
     printf("// Random bytes for the keys of positions.\ntable noise = ");
     for (int i = 0; i < 224; i++) printf("%d%s", noise[i], i == 223 ? "\n" : i % 16 == 15 ? ",\n    " : ", ");
@@ -797,8 +927,29 @@ int main(int argc, char **argv) {
       }
       int score = think();
       name(root_man, root_to, out);
-      printf("%s %d %d %llu\n", root_man ? out : "none", score, reached, (unsigned long long)visited);
+      printf("%s %d %d %llu", root_man ? out : "none", score, reached, (unsigned long long)visited);
+      for (int i = MAKE; i < WORK; i++) printf(" %llu", (unsigned long long)work[i]);
+      puts("");
       fflush(stdout);
+    }
+    return 0;
+  }
+  if (!strcmp(argv[1], "sample") && argc > 3) {
+    dice = (uint32_t)atoi(argv[3]) * 7919u + 1;
+    settings own = standard;
+    for (int i = 4; i < argc; i++) set(&own, argv[i]);
+    for (int i = atoi(argv[2]); i > 0; i--) {
+      uint64_t none[2] = {0, 0};
+      char fen[256];
+      sampled = 0;
+      opening(fen);
+      sampled = 500;
+      *strchr(fen, '|') = 0;
+      char *moves = fen + strlen(fen) + 1;
+      load(fen);
+      for (char *m = strtok(moves, " "); m; m = strtok(NULL, " ")) follow(m);
+      describe(fen);
+      game(&own, &own, fen, true, none, none);
     }
     return 0;
   }
@@ -823,29 +974,7 @@ int main(int argc, char **argv) {
         for (char *m = strtok(list, " "); m; m = strtok(NULL, " ")) follow(m);
         /* Hand the position over as text so that both games start alike. */
         char at[128];
-        int n = 0;
-        static const char names[] = " pnkbrq";
-        for (int rank = 7; rank >= 0; rank--) {
-          int gap = 0;
-          for (int file = 0; file < 8; file++) {
-            byte man = board[square(file, rank)];
-            if (!man) { gap++; continue; }
-            if (gap) at[n++] = (char)('0' + gap), gap = 0;
-            char c = names[pieces[man + 16]];
-            at[n++] = man & 0x80 ? c : (char)(c - 32);
-          }
-          if (gap) at[n++] = (char)('0' + gap);
-          at[n++] = rank ? '/' : ' ';
-        }
-        at[n++] = mine == 0x40 ? 'w' : 'b', at[n++] = ' ';
-        int before = n;
-        for (int b = 0; b < 2; b++)
-          for (int j = 0; j < 2; j++) {
-            byte base = (byte)(0x40 + 128 * b);
-            if (!pieces[base + 32] && !pieces[base + 35 - j] && pieces[base + 3 - j]) at[n++] = b ? "kq"[j] : "KQ"[j];
-          }
-        if (n == before) at[n++] = '-';
-        strcpy(at + n, " - 0 1");
+        describe(at);
         result[game(&side[0], &side[1], at, white, depths, moves)]++;
       }
     }

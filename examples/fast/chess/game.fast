@@ -48,10 +48,10 @@ table texts = "ВАШ ХОД ", 0,
 // The menu, then the frame of the board from frame_page.
 table pages = 3, "ШАХМАТЫ   1 БЕЛЫЕ  2 ЧЕРНЫЕ", 13, 10, 10,
     "УРОВЕНЬ   РЕЙТИНГ  ОБЫЧНО", 13, 10,
-    "1          1325     3 С", 13, 10,
-    "2          1500    10 С", 13, 10,
-    "3          1650    26 С", 13, 10,
-    "4          1750     2 МИН", 13, 10, 10,
+    "1          1350     3 С", 13, 10,
+    "2          1525    10 С", 13, 10,
+    "3          1625    26 С", 13, 10,
+    "4          1725     2 МИН", 13, 10, 10,
     "(C) LLM, DANILA SUKHAREV, 2026", 13, 10,
     "GITHUB.COM/DDANILA/ISKRA-1256", 0,
     3, "          Ш А Х М А Т Ы", 0,
@@ -439,12 +439,42 @@ export proc bare(): byte
     return byte(knights == 0 and (light == 0 or dark == 0))
 end
 
+// A third byte of the key. With only 16 bits two positions once looked alike
+// and ended a game too early. Three squares along, the noise is new.
+export proc third_key(): byte
+    byte n = 0
+    byte man = 0x40
+    repeat
+        if pieces[man] != 0
+            weigh(man, pieces[man + 16], pieces[man] + 3)
+            n += mix_low
+        end
+        man += 1
+        if man == 0x50
+            man = 0xc0
+        end
+    until man == 0xd0
+    return n
+end
+
+// The third bytes lie in the cells beside the values of kings and queens.
+export proc third_cell(at: byte): byte
+    return 0xac + (at and 7) + ((at and 0x38) shl 1)
+end
+
 // Judge the position: 0 to play on, or the number of the text that describes
 // it. Only a check, 3, lets the game continue.
 export proc judge(): byte
     add_up()
     past[now] = key_low
     past[now + 128] = key_high
+    byte third = third_key()
+    byte cell = third_cell(now)
+    if (now and 64) == 0
+        worth_low[cell] = third
+    else
+        worth_high[cell] = third
+    end
     checked = attacked(pieces[mine])
     list()
     byte legal = 0
@@ -484,7 +514,14 @@ export proc judge(): byte
             span -= 2
             at -= 2
             if past[at] == key_low and past[at + 128] == key_high
-                same += 1
+                cell = third_cell(at)
+                byte there = worth_low[cell]
+                if (at and 64) != 0
+                    there = worth_high[cell]
+                end
+                if there == third
+                    same += 1
+                end
             end
         end
     end

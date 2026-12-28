@@ -62,7 +62,7 @@ def agree(size=40, positions=300, jobs=6):
     ticks = 0
     for board, want, got in zip(boards, out.splitlines(), rows, strict=True):
         found = [got[k] for k in ("move", "root_value", "level", "visited")]
-        if " ".join(map(str, found)) != want:
+        if list(map(str, found)) != want.split()[:4]:
             raise ValueError(f"{board.fen()}: FAST {found}, C {want}")
         ticks += got["ticks"]
     total = sum(r["visited"] for r in rows)
@@ -84,12 +84,12 @@ def summary(won, drawn, lost):
     return f"+{won} ={drawn} -{lost}, {elo(mean):+.0f} [{low:+.0f}, {high:+.0f}]"
 
 
-def match(pairs, seconds, options):
+def match(pairs, seconds, options, seed=1):
     """Both sides play in one process, so thousands of games are cheap."""
     share = math.ceil(pairs / WORKERS)
 
     def run(seed):
-        nodes = f"nodes={int(seconds * SPEED)}"
+        nodes = f"time={int(seconds * 1000)}"
         sides = [nodes, *options]
         if "vs" in sides:
             sides.insert(sides.index("vs") + 1, nodes)
@@ -102,7 +102,7 @@ def match(pairs, seconds, options):
         return list(map(float, out.stdout.split()))
 
     with ThreadPoolExecutor(WORKERS) as pool:
-        rows = list(pool.map(run, range(1, WORKERS + 1)))
+        rows = list(pool.map(run, range(seed, seed + WORKERS)))
     total = [int(sum(r[i] for r in rows)) for i in range(3)]
     depth = [sum(r[i] for r in rows) / len(rows) for i in (3, 4)]
     return f"{summary(*total)} depth {depth[0]:.1f} v {depth[1]:.1f}"
@@ -124,7 +124,7 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
         fen, white = case
         board = chess.Board(fen)
         ours = subprocess.Popen(
-            [PROGRAM, "play", f"nodes={int(seconds * SPEED)}", *options],
+            [PROGRAM, "play", f"time={int(seconds * 1000)}", *options],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -167,6 +167,7 @@ def main():
     parser.add_argument("seconds", type=float, nargs="?", default=10)
     parser.add_argument("options", nargs="*")
     parser.add_argument("--level", type=int, default=1320)
+    parser.add_argument("--seed", type=int, default=1, help="other games for match")
     args = parser.parse_args()
     build()
     if args.action == "tables":
@@ -176,7 +177,7 @@ def main():
         count, speed, rom = agree(args.pairs)
         print(f"{count} positions agree, {speed:.0f} searched a second, ROM {rom}")
     elif args.action == "match":
-        print(match(args.pairs, args.seconds, args.options))
+        print(match(args.pairs, args.seconds, args.options, args.seed))
     else:
         print(rate(args.pairs, args.seconds, args.options, args.level))
 

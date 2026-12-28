@@ -29,9 +29,11 @@ fix it there if other programs gain too. Two steps remain.
   to decide which limits to raise.
 - **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
   ZX Spectrum is some 600 points ahead at ten seconds a move. Null move and
-  late move reductions gained nothing here at up to two minutes a move. Tune
-  the evaluation on game data next. The ROM is full, so an addition must take
-  its bytes from the opening book.
+  late move reductions gained nothing here at up to two minutes a move. The
+  [values are now fitted](docs/chess.md#values-fitted-to-its-own-games), and judging
+  pawns and rooks in every position has about 15 points left before its cost.
+  The larger gap must lie elsewhere, so compare lost games move by move next.
+  The ROM is full, so an addition must take its bytes from the opening book.
 
 Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a
 promising result with fresh games, since the best of many trials is often luck.

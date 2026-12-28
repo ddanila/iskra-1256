@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 import random
+import re
 import subprocess
 import tempfile
 
@@ -587,6 +588,41 @@ def late(case):
         player.session.close()
 
 
+def chance_match():
+    """Another position with the same 16-bit key must not count as a repetition."""
+    player = seat("rom1", "k7/8/PP6/8/8/7B/8/3K4 w - - 50 80", False)
+    try:
+        player.opens()
+        page = 256 * player.places["past"][1][0]
+        twice = []
+        for step, move in enumerate(("d1d2", "d2d1", "d1d2")):
+            if step == 2:
+                for cell, value in zip((50, 178), twice, strict=True):
+                    player.session.set(page + cell, value)
+            player.answer(chess.Move.from_uci(move))
+            if not step:
+                twice = position_key(player.board)
+        assert player.board.is_repetition(2) and not ending(player.board)
+    finally:
+        player.session.close()
+
+
+def position_key(board):
+    """The two bytes by which the FAST program knows a position."""
+    texts = [(ROOT / name).read_text() for name in ("values.fast", "search.fast")]
+    noise, low, high = (
+        list(map(int, re.search(rf"table {name} = ([\d,\s]+)", text)[1].split(",")))
+        for name, text in zip(("noise", "low_noise", "high_noise"), (texts[0], *texts[1:] * 2))
+    )
+    kinds = {chess.PAWN: 1, chess.KNIGHT: 2, chess.KING: 3, chess.BISHOP: 4, chess.ROOK: 5, chess.QUEEN: 6}
+    sums = [0, 0 if board.turn else 128]
+    for square, man in board.piece_map().items():
+        at = 16 * chess.square_rank(square) + chess.square_file(square)
+        for i, place in enumerate((low, high) if man.color else (high, low)):
+            sums[i] += noise[at + place[kinds[man.piece_type]]]
+    return [n & 255 for n in sums]
+
+
 def back(name):
     """Take a move back and change sides."""
     player = seat(name, chess.STARTING_FEN, False)
@@ -860,6 +896,7 @@ def main():
             clocks = (0, 50, 56, 89, 90, 95)
             list(pool.map(late, [(n, c) for n in ("quick", "rom1") for c in clocks]))
             list(pool.map(back, ("quick", "small", "rom1")))
+            chance_match()
             print(controls())
             print(native_controls())
             print("FAST book replies:", sum(pool.map(native_book, range(40))))

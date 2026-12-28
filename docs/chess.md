@@ -48,10 +48,10 @@ The rating and the waits stand beside each level on the screen of the Iskra.
 
 | Program | Key and level | Rating | Typical wait | Nine in ten under | Longest seen |
 |---|---|---:|---:|---:|---:|
-| Own ROM | 1 | 1325 | 3 s | 3 s | 12 s |
-| Own ROM | 2 | 1500 | 10 s | 13 s | 24 s |
-| Own ROM | 3 | 1650 | 26 s | 34 s | 1 min 6 s |
-| Own ROM | 4 | 1750 | 1 min 52 s | 2 min 18 s | 3 min 54 s |
+| Own ROM | 1 | 1350 | 3 s | 3 s | 10 s |
+| Own ROM | 2 | 1525 | 10 s | 13 s | 29 s |
+| Own ROM | 3 | 1625 | 26 s | 34 s | 1 min 4 s |
+| Own ROM | 4 | 1725 | 1 min 53 s | 2 min 20 s | 3 min 59 s |
 | П7, 64 KiB | 1 Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
 | П7, 64 KiB | 2 Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
 | П7, 64 KiB | 3 Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
@@ -88,20 +88,24 @@ standard errors.
 | 64 KiB quick | 64 KiB strong | 60 | 9, 20, 31 | −134 [−217, −63] |
 | 4 KiB | Stockfish 1320 | 120 | 8, 1, 111 | −447 [−638, −351] |
 | 4 KiB | 64 KiB quick | 80 | 3, 11, 66 | −370 [−507, −286] |
-| ROM, level 1 | Stockfish 1320 | 120 | 51, 9, 60 | −26 [−89, +35] |
-| ROM, level 1, normal start with its book | Stockfish 1320 | 120 | 58, 10, 52 | +17 [−44, +79] |
-| ROM, level 2 | Stockfish 1500 | 120 | 51, 2, 67 | −47 [−112, +16] |
-| ROM, level 2, normal start with its book | Stockfish 1500 | 120 | 61, 4, 55 | +17 [−45, +81] |
-| ROM, level 3 | Stockfish 1500 | 120 | 84, 5, 31 | +165 [+101, +241] |
-| ROM, level 3, normal start with its book | Stockfish 1500 | 120 | 81, 6, 33 | +147 [+84, +221] |
-| ROM, level 4 | Stockfish 1700 | 120 | 59, 7, 54 | +14 [−47, +77] |
-| ROM, level 4, normal start with its book | Stockfish 1700 | 120 | 64, 5, 51 | +38 [−24, +102] |
+| ROM, level 1 | Stockfish 1320 | 120 | 55, 6, 59 | −12 [−74, +51] |
+| ROM, level 1, normal start with its book | Stockfish 1320 | 120 | 60, 15, 45 | +44 [−15, +105] |
+| ROM, level 2 | Stockfish 1500 | 120 | 56, 5, 59 | −9 [−72, +54] |
+| ROM, level 2, normal start with its book | Stockfish 1500 | 120 | 65, 4, 51 | +41 [−21, +106] |
+| ROM, level 3 | Stockfish 1500 | 120 | 70, 5, 45 | +73 [+12, +140] |
+| ROM, level 3, normal start with its book | Stockfish 1500 | 120 | 75, 3, 42 | +98 [+36, +168] |
+| ROM, level 4 | Stockfish 1700 | 120 | 60, 3, 57 | +9 [−54, +72] |
+| ROM, level 4, normal start with its book | Stockfish 1700 | 120 | 61, 2, 57 | +12 [−52, +76] |
 
 **With its book the deep П7 level is near 1425, the strong level near 1350 and
 the quick level near 1250. The 4 KiB П7 program is near 850. Machine code
-reaches 1325 in three seconds, 1500 in ten and 1750 in two minutes.** This is the scale
+reaches 1350 in three seconds, 1525 in ten and 1725 in two minutes.** This is the scale
 of chess engines. It does not translate into a FIDE rating, and nobody has rated these programs against people. The
 figure for the small program is an extrapolation from few wins.
+
+The [copy in C](#a-search-in-machine-code) of the ROM's search can play more
+games. Without the book, 800 games each put level 1 at 1313, level 2 at 1520 and
+level 3 at 1606, to within 24 points.
 
 ### Against a ZX Spectrum
 
@@ -110,7 +114,7 @@ Z80 code played these games in an emulator that counts the cycles of the 3.5
 MHz processor, at its slowest level and without a book. It thought for 9
 seconds a move on average.
 
-| ROM level | Won, drawn, lost | Difference |
+| ROM level, with [PeSTO's values](#values-fitted-to-its-own-games) | Won, drawn, lost | Difference |
 |---|---|---:|
 | 2, about 10 s a move | 2, 1, 77 | −597 [−920, −455] |
 | 4, about 2 min a move | 7, 5, 48 | −290 [−445, −196] |
@@ -119,7 +123,7 @@ Its author reports 77% against Quirkafleeg 2.9 for the 48K Spectrum and 55%
 [against Stockfish 2100](https://github.com/IgnacioMonge/shatranj/blob/main/docs/engine.md).
 So both are far ahead at equal time. Speed explains only a part. Shatranj
 counts about 280 positions a second and the Iskra 119. But levels 2 and 3 above
-show that 2.8 times the positions are worth about 150 points here. The rest
+show that 2.8 times the positions are worth about 85 points here. The rest
 must come from the search and the evaluation, which the
 [plan](../PLAN.md#chess-in-machine-code) takes up.
 
@@ -268,8 +272,8 @@ in one position.
 
 ### A search in machine code
 
-The [search in FAST](../examples/fast/chess/search.fast) judges a position as
-the П7 programs do, by the men and their squares. It deepens one half-move at a
+The [search in FAST](../examples/fast/chess/search.fast) judges a position by
+the men, their squares and [the files](#values-fitted-to-its-own-games). It deepens one half-move at a
 time, follows captures to the end, looks one half-move further after a check,
 remembers 128 positions and tries two earlier refutations first.
 
@@ -282,14 +286,14 @@ The last three do not begin to look a half-move deeper after about 60% of them.
 
 A [copy in C](../cosim/chess_search.c) chooses the same move, with the same
 value, after the same number of positions. It plays far faster, so new ideas
-are tried there first. At ten seconds a move it scored +17 [−31, +66] against
-Stockfish 1500 in 200 games. The first command checks the FAST program against
+are tried there first. Its matches give both sides the same time,
+estimated from the work done by a model fitted to the FAST program. The first command checks the FAST program against
 the copy, the others play the copy.
 
 ```sh
 python3 -m tools.chess_search agree 40
 python3 -m tools.chess_search rate 100 10 --level 1500
-python3 -m tools.chess_search match 500 10 killer=0 vs killer=1
+python3 -m tools.chess_search match 2000 10 killer=0 vs killer=1
 ```
 
 The search has no recursion, which FAST rejects. It keeps each half-move in
@@ -298,18 +302,66 @@ and the remembered positions it fills all sixteen pages of a 4 KiB machine. It
 takes about 9 KB of ROM. The game keeps its moves to take back in cells that
 the board and the list of pieces leave unused.
 
-The copy also tried ideas that the search leaves out. In 540 games at about
-5000 positions a move, omitting the further look after a check cost 59 points
-and omitting the refutations cost 30. Looking less deeply at late moves lost
-30. Passing a turn changed nothing measurable at any speed tried.
+The copy also tried ideas that the search leaves out. Each row is at least 800 games
+at equal time, with two standard errors.
+
+| Change | At 10 s a move | At 1 min |
+|---|---:|---:|
+| No further look after a check, `extend=0` | −62 ± 12 | −57 ± 23 |
+| No earlier refutations, `killer=0` | −8 ± 12 | −6 ± 23 |
+| A shallower look at late moves, `reduce=1` | −8 ± 12 | −32 ± 23 |
+| Passing a turn, `null=1` | +4 ± 12 | 0 ± 23 |
+| Skipping hopeless quiet moves, `futile=1 near=15 far=30` | +2 ± 12 | −4 ± 23 |
+
+Compared at an equal number of positions, the last of these gained 32 points.
+The positions that it leaves out are the cheap ones, so equal time takes that back.
+More remembered positions did not help either. With a 16-bit key, 1024 of
+them lost 43 points to false matches.
 
 Every value of a man must fit a byte. With a scale that let a queen on a good
 square wrap to zero, the search was more than 200 points weaker, and it still
 played sensible chess.
 
+### Values fitted to its own games
+
+The first version used PeSTO's values, like the П7 programs. Now
+[a tool](../tools/chess_tune.py) fits them to this search. The C copy plays
+itself and gives out some of the quiet positions at the ends of its lines.
+Stockfish judges some 390,000 of them, and the fit moves each value toward
+what those judgments suggest. PeSTO was already close. Values that were free to
+follow the sample lost to it, and only a strong pull back to PeSTO made better
+ones.
+
+```sh
+python3 -m tools.chess_tune label 18000
+python3 -m tools.chess_tune fit
+CHESS_VALUES=build/chess/values.txt python3 -m tools.chess_search match 2000 10 vs values=0
+```
+
+A value for each square cannot see pawns on other squares. Before each move the
+program therefore adds two things to its tables. A rook gains on a file where a
+side has no pawn, and a passed pawn gains by how far it has come. Both colors
+read one table, so the gain belongs to the file. This costs 350 bytes of ROM and
+no measurable time in the search, because it is done once a move.
+
+| Thinking time, as on level | Games | Gain from both |
+|---|---:|---:|
+| 1 | 8000 | +35 [+28, +42] |
+| 2 | 4000 | +32 [+21, +42] |
+| 3 | 1600 | +37 [+21, +54] |
+| 4 | 600 | +21 [−5, +47] |
+
+These games are between copies of the program, from fresh openings that played
+no part in the choice. Against Stockfish 1500 at ten seconds a move, 800 games
+each gave +2 [−22, +26] before and +29 [+5, +53] after. Three more pairs of
+800 games, at the first three levels, gained 32, 4 and 16. The gain against another program
+is thus nearer 20 points. Judging pawns, rooks and
+the pair of bishops afresh in every position, at no charge for the time, would
+have gained about 15 points more (`shape=15`). On the Iskra it would not be free.
+
 ### A book in one byte a move
 
-The П7 book spends five bytes on a reply. The ROM has some 2600 bytes left for
+The П7 book spends five bytes on a reply. The ROM has some 2000 bytes left for
 its book, so a move there is only its place in the list that the move
 generator makes. Two more bits of the byte tell whether answers follow and
 whether the list goes on. The tree has one reply to each likely move, which
@@ -319,13 +371,17 @@ move restores the place too.
 
 [The builder](../tools/chess_openings.py) takes the replies from Stockfish and
 expands the likeliest positions first. After a change of the move generator,
-encode the book again: `python3 -m tools.chess_openings 2580 --saved`.
+encode the book again: `python3 -m tools.chess_openings 2040 --saved`.
 
 ### Faults found by playing
 
 - A king seemed to give check from a knight's step away. The table of
   directions holds that step too, and only whole games led to such a position.
   Counting moves from the test positions had not.
+- The program once announced a draw by repetition in a position that was new. It
+  knew positions by 16 bits, and a long ending offers dozens to confuse. Two of
+  240 rated games ended so. The game now keeps a third byte for each position, in cells
+  between the tables of values.
 - The first book answered some moves with nonsense. Its encoder had numbered
   them in a list that began above the moves of an earlier search. A move by
   number is only safe if both sides build the list from the same state.

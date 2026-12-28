@@ -76,7 +76,8 @@ or its notice disagrees.
 The first matching row applies. The modern games are new listings of older
 ideas. Their pages credit the originals, such as [Sokoban](sokoban.md),
 [2048](game2048.md), [Xonix](xonix.md) and [Tetris](cascade.md). The complete
-[chess](chess.md) programs take their piece values from PeSTO.
+[chess](chess.md) programs take their piece values from PeSTO. Those of the
+ROM program are fitted further.
 
 These works have no text file to stamp:
 
