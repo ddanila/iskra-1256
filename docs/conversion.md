@@ -6,6 +6,9 @@ for the longer [П7 experiment](../tools/fidelity.py). Generated traces and
 results are in build/fidelity/. Scan references are to
 [record 531](supplement.md), 3.048.115 ТО.
 
+The [Crimean observatory scanner](literature.md#a-64-kb-machine-at-the-crimean-astrophysical-observatory)
+used both ranges and a spare channel to correct drift.
+
 ## One conversion
 
 The default `ISKRA_ANALOG_MODEL=ideal` rounds the voltage at completion.

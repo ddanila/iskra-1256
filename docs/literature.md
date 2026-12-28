@@ -167,6 +167,68 @@ Bibliographic leads include the departmental teaching indexes for
 and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
 An index mention alone does not identify a lab sheet.
 
+## English sources for the Iskra in use
+
+### A 64 KB machine at the Crimean Astrophysical Observatory
+
+K. K. Chuvaev reports that an Iskra-1256 connected to a microphotometer
+processed spectra of the galaxy NGC 5548 taken in 1985
+([IAU proceedings, 1987, p. 204](https://doi.org/10.1017/S0074180900155135)).
+The observatory also published an [English abstract and Russian technical
+paper](https://jncrao.ru/index.php/izvcrao/issue/download/61/64#page=226)
+by V. P. Malanushenko, A. G. Shcherbakov and V. I. Shuteyev
+([vol. 72, 1985](https://jncrao.ru/index.php/izvcrao/issue/download/61/63#page=2),
+pp. 226–231, dated November 1983). Their instrument used a GII
+microphotometer. The two papers establish the same application at the
+same observatory. They do not identify a common machine by serial number.
+
+**Page 228 is the place to start.** Figure 1 connects the scanner to the
+converter on the common bus of a [64 KB system](ram64.md). Figure 2
+follows the program from dark current measurement through a choice
+of density or calibrated intensity to output. Pages 229–230 describe
+printing, plotting on an Н-306 and saving arrays on cassette. A separate
+package could align spectra by cross-correlation and average them.
+
+Page 227 gives three useful checks on a reconstruction.
+
+* The 32-channel converter had nine magnitude bits and a sign bit.
+  Software could switch from ±5 V at 10 mV per step to ±0.5 V at
+  1 mV per step for weak signals. A spare channel supplied a zero
+  reading that the program subtracted to correct drift.
+* The reported 50 µs is conversion time. The scan step was 4 µm,
+  set by polling and carriage speed. The [015-11 manual](supplement.md)
+  gives matching ranges and allows 100 µs on a channel change at ±0.5 V.
+  The paper leaves the module number and polling interval unspecified.
+* At 23,000 samples the authors report 92 mm of travel. At two bytes
+  per sample the array would take 46,000 bytes. Three would require
+  69,000 bytes, exceeding 64 KiB before the program itself. The actual
+  packing remains unknown.
+
+### Other full papers in English
+
+| Source | Evidence for the 1256 |
+|---|---|
+| [Fernández et al., IFAC 2002, §1](https://skoge.folk.ntnu.no/prost/proceedings/ifac2002/data/content/00698/698.pdf#page=1) | Havana used multiple 1256s for solar radio data collection in the early 1980s. The authors cite the programming language and difficulty of upgrades as limitations. The PC network described later belongs to the replacement system. |
+| [B. D. Belan, Atmospheric and Oceanic Optics 6, 1993, p. 15](https://ao.iao.ru/en/content/text?issue=01&num=1&vol=6#page=15) | An IL-14 operated by the Main Geophysical Observatory carried a 1256 for recording measurements. The review distinguishes it from the Estonian IL-14 equipped with a Д3-28. |
+| [Ivashov et al., 1987, p. 151](https://digicomst.ie/wp-content/uploads/2020/05/1987_03_16.pdf#page=1) | A study of chilled hides used the machine for statistical calculations. It does not claim that the computer controlled refrigeration. |
+
+### English abstracts and equipment descriptions
+
+V. V. Bulatnikov’s [greenhouse control abstract](https://deals.eurekamag.com/research/002/060/002060266.php)
+(1991, no. 10, pp. 8–10) gives four software search terms. **Korund**
+controlled humidity, **Sarych** ventilation, **Svet-1** shading screens
+and **Svet-2** lighting. An [Omsk compressor test bench](https://eurekamag.com/research/105/890/105890453.php)
+(1986, no. 9, pp. 7–9) combined digital meters with a 1256 and
+program-controlled graphing. [PubMed](https://pubmed.ncbi.nlm.nih.gov/3631936/)
+identifies two laboratory systems, LICS-10 and LICS-11. These records
+identify software without providing listings.
+
+For the earlier [1250](#which-machines-used-the-125-language), an
+[English hardware catalogue](https://www.mirebs.com/fozu/en/book.html)
+describes two 4096-byte core rope units per calculator and the diode
+decoder. That is a lead for locating original firmware hardware.
+The catalogue gives no ROM image for comparison with П7.
+
 ## Real-time analog recording
 
 The [CIA Reading Room copy of LN169-93](https://www.cia.gov/readingroom/docs/CIA-RDP96-00792R000500560007-5.pdf#page=13)

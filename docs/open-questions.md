@@ -179,6 +179,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 215 | Which language changes came first, and did the interpreters share code? | [Participants’ account, pp. 92–93](literature.md#did-the-1256-inherit-the-125-language) | Same department, overlapping projects | No dated grammar revisions or paired interpreter listings | Compare dated 125 and 1256 design documents and ROM listings | history |
 | 217 | Which equipment and interpreter shipped with the 1252 and 1255? | [125 systems](literature.md#which-machines-used-the-125-language) | Museum identifies both as 125-based | Configuration and language differences | Locate model-specific equipment lists or manuals | history |
 | 218 | Does the two-channel Iskra-1256 listing survive? | [LN169-93, p. 12](literature.md#real-time-analog-recording) | Report identifies machine and cites appendices 1–2 | Both absent from the release | Locate the original report with program and sample protocol | history |
+| 219 | How did the Crimean scanner store 23,000 samples and poll the converter? | [Observatory paper, pp. 227–230](literature.md#a-64-kb-machine-at-the-crimean-astrophysical-observatory) | 64 KB, 4 µm spacing, drift correction | Sample packing, channel sequence and software timing | Compare an original acquisition listing with a saved spectrum | history |
 
 ## One capture that would settle several rows
 
