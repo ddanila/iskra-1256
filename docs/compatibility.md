@@ -367,8 +367,9 @@ it requires expanded RAM. [Cassette research](media.md) tracks the missing audio
 средства и системы* № 3 (1989), pp. 41–42, describes assessment software.
 No executable listing or recording has been verified.
 
-These books are devoted to programming the machine and should contain
-listings. Library catalogues describe them. We found no open scan.
+The [Tashkent teaching books](literature.md#programming-books-to-locate)
+and the titles below are bibliographic leads. We have not verified
+their contents against full copies.
 
 * Артюхов, *Программирование на входном языке процессора ЭВМ
   «Искра-1256»*, Омск, ОмИИТ, 1988, 27 pp. The
@@ -378,9 +379,11 @@ listings. Library catalogues describe them. We found no open scan.
   Искра-1256: практика общения*, Кемерово, КузПИ, 1987, 152 pp.
 * Исаков, Кортов, Черлов and Будеев, *Программирование на микроЭВМ
   «Искра-1256»*, Свердловск, УПИ, 1988, 83 pp.
-* *Программирование инженерных задач на ЭВМ Искра 1256 (Тренажер)*, 1987,
-  and *Программирование на Фортране микроЭВМ Искра-1256*. Both would
-  concern the [trainer](trainer.md).
+* [*Программирование инженерных задач на ЭВМ «Искра 1256» (Тренажер)*](https://books.google.com/books?id=vec30gEACAAJ),
+  Костромской технологический институт, 1987, 82 pp. The catalogue
+  credits Ю. П. Приваленков, О. Ю. Толстов and Г. Л. Шаблова.
+* *Программирование на Фортране микроЭВМ Искра-1256* is another
+  lead for the [trainer](trainer.md).
 
 С. А. Михайлов also describes a
 [drawing-office package](https://www.netvalley.com/library/book2004_w051411/mpss_pdf/1988/mpss-1988-04.pdf#page=38)

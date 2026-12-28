@@ -4,6 +4,7 @@
 
 | What you are looking for | Where to start |
 |---|---|
+| University publications | [Laboratory manuals](#two-laboratory-manuals-with-full-text), [programming books](#programming-books-to-locate) and [international reports](#international-reports) |
 | Factory manuals and photographs | [1982 museum archive](museum.md) and [programming manual](media.md#evidence-and-limits) |
 | Books and articles with program listings | [Software survey](compatibility.md#results-and-sources), [1986 FORTRAN manual](fortran-1986.md) and [credits for originals and adaptations](attribution.md#works) |
 | Publications used for reconstructions | [Applied studies](applied.md), [engineering studies](engineering.md) and [scan locations and checksums](literature-extra.md) |
@@ -173,6 +174,82 @@ Bibliographic leads include the departmental teaching indexes for
 [1987, entry 223, С. И. Репин](https://elib.spbstu.ru/dl/2/ed-3810_100012_0000891834bx.pdf/info)
 and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
 An index mention alone does not identify a lab sheet.
+
+## Books and laboratory manuals
+
+### Two laboratory manuals with full text
+
+* [Акимов, Утробин and Шанников, *Излучение и распространение электромагнитных волн*](https://djvu.online/file/8Gd4L153lnDYd),
+  Leningrad, 2nd ed., 1991, 99 pp. On pp. 56–58, a scanner
+  triggers readings of two field components. The Iskra numbers the
+  pulses to associate each pair with a probe position. It prints the
+  measured distribution, calculates the far-field antenna pattern
+  and prints that too. The pulse number gives a way to reconstruct
+  the spatial sampling without assuming a constant scan speed.
+* [Мелких, Шейнкер and Базин, *Исследование полупроводникового резистора*](https://study.urfu.ru/Aid/Publication/352/1/Lab_N33.pdf#page=11),
+  УГТУ–УПИ, Yekaterinburg, 2006, 18 pp. Page 2 identifies the 1256.
+  Pages 11–13 give the apparatus and the operator sequence. In automatic
+  mode the student enters the start, end and temperature step and gives
+  ПУСК. Figure 6 shows a 20–70 °C run in 5 °C steps. Each reading adds
+  a row and a point to the graph. The program compares the student's
+  graphical estimate of the band gap with a least-squares fit.
+  The figure illustrates the display layout.
+
+Both describe observable behavior. Neither passage supplies a program listing
+or a converter model.
+
+### Programming books to locate
+
+The 1989 *Ежегодник книги Узбекской ССР* records two Russian-language
+teaching publications from Tashkent Polytechnic Institute. The linked
+scans are bibliographies. The contents of the books remain unverified.
+
+| Publication | Bibliographic record |
+|---|---|
+| Б. М. Гурович, Г. Ш. Полищук, А. С. Блейхман. *Библиотека прикладных программ для решения типовых задач по курсу «Тепломассообмен» на ПЭВМ «Искра-1256»* (1989), 51 pp., 500 copies | [Entry 686, printed p. 105](https://uzbekbibliography.library.illinois.edu/Content/PDFs/1989.pdf.ocr_ezhegodnikknigi.pdf#page=104), registration 89-2283. Also [monthly record 2540](https://uzbekbibliography.library.illinois.edu/Content/PDFs/11.1989.pdf.ocr_letopispechati.pdf#page=19). |
+| Ш. М. Гулямов, Ф. У. Садыков, С. А. Саидходжаев et al. *Методические указания по разработке алгоритмов и программирование на микроЭВМ «Искра-1256»* (1988), 62 pp., 100 copies | [Entry 710, printed p. 109](https://uzbekbibliography.library.illinois.edu/Content/PDFs/1989.pdf.ocr_ezhegodnikknigi.pdf#page=108), registration 88-2744. Also [monthly record 87](https://uzbekbibliography.library.illinois.edu/Content/PDFs/1.1989.pdf.ocr_letopispechati.pdf#page=26). |
+
+The first title explicitly names a library of heat and mass transfer
+programs. A copy could establish whether it printed source, described
+cassette programs or gave operating instructions. See the [other programming
+books](compatibility.md#other-leads) and the [Dushanbe FORTRAN manual
+with verified listings](fortran-1986.md).
+
+## International reports
+
+### BASIC-F at the Crimean observatory
+
+[A. G. Ščerbakov, *Kozmos* 2/1988, p. 47](https://www.hvezdarna-fp.cz/archiv-Kozmos/KOZMOS-1988-2.pdf#page=13)
+describes the laboratory's GII microphotometer and a 64 KB Iskra-1256
+in Slovak. He calls the language a modified version of **BASIC-F** and
+describes a module for connecting CAMAC equipment. The [network drawing
+on p. 49](https://www.hvezdarna-fp.cz/archiv-Kozmos/KOZMOS-1988-2.pdf#page=15)
+also labels an Iskra at the AZT-11 telescope. The drawing alone cannot
+identify it as the scanner computer.
+
+This gives a name to search for alongside the [scanner's technical
+description](#a-64-kb-machine-at-the-crimean-astrophysical-observatory).
+The account gives no listing, loader or interpreter bytes that would
+connect BASIC-F to [Vologda BASIC](#side-2) or the [factory input
+language](iskra125.md).
+
+An earlier [Czech paper by P. Heinzel and colleagues](https://www.hvezdarna-fp.cz/archiv-slunce/07-hur.pdf#page=156)
+in the May 1984 Tatranská Lomnica proceedings, pp. 164–165, separates the
+processing stages. The Iskra converted three traces of a solar prominence
+spectrum to intensities. An EC 1040 in Ondřejov then filtered the data.
+28 June 1982 dates the exposure. The authors give no date for digitization.
+
+### Exhibitions, classrooms and calculations
+
+* [Computerwoche, 10 April 1981](https://www.computerwoche.de/article/2877104/die-ddr-befindet-sich-im-mikroelektronik-fieber.html)
+  names the ISKRA 1256 among Soviet exhibits at the Leipzig Spring Fair.
+  This dates a public showing. The German report gives no production date.
+* [The Ukrainian history of the ПДАБА computing centre](https://pgasa.dp.ua/wp-content/uploads/2021/10/PDABA-Istoriya-IOTS.pdf#page=11)
+  recalls a classroom of ten machines from 1983, with 4 KB RAM,
+  cassette storage and FORTRAN IV. It gives no trainer revision.
+* [Tartu State University, *Organic Reactivity* 22(2), June 1985, p. 242](https://dspace.ut.ee/server/api/core/bitstreams/a5533a38-26f8-442c-8e39-b208b19e30bc/content#page=115)
+  assigns first-order rate constants and linear least squares to the
+  Iskra. The four-parameter regression in EXPER ran on an Электроника-60.
 
 ## English sources for the Iskra in use
 

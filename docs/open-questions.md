@@ -180,6 +180,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 217 | Which equipment and interpreter shipped with the 1252 and 1255? | [125 systems](iskra125.md#which-machines-used-the-125-language) | Museum identifies both as 125-based | Configuration and language differences | Locate model-specific equipment lists or manuals | history |
 | 218 | Does the two-channel Iskra-1256 listing survive? | [LN169-93, p. 12](literature.md#real-time-analog-recording) | Report identifies machine and cites appendices 1–2 | Both absent from the release | Locate the original report with program and sample protocol | history |
 | 219 | How did the Crimean scanner store 23,000 samples and poll the converter? | [Observatory paper, pp. 227–230](literature.md#a-64-kb-machine-at-the-crimean-astrophysical-observatory) | 64 KB, 4 µm spacing, drift correction | Sample packing, channel sequence and software timing | Compare an original acquisition listing with a saved spectrum | history |
+| 220 | Which interpreter did the Crimean observatory call BASIC-F? | [Ščerbakov, Kozmos 2/1988, p. 47](literature.md#basic-f-at-the-crimean-observatory) | The author names a modified BASIC-F on a 64 KB 1256 | Dialect, distribution and relationship to other interpreters | Locate a scanner listing, loader or labelled tape from the observatory | history |
 
 ## One capture that would settle several rows
 
