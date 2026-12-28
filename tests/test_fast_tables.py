@@ -3,6 +3,7 @@
 import unittest
 
 from tools.fast.compiler import Compiler
+from tools.fast.layout import render
 from tools.fast.runtime import run
 
 
@@ -113,6 +114,22 @@ end"""
         c = Compiler(src)
         for i in (0, 255, 3967, 3968, 7687, 7688, 7935):
             self.assertEqual(run(c, [i])[0]["result"], 5 + values[i] - values[2], i)
+
+    def test_gaps(self):
+        # Table routines fill the ends of the pages that the code leaves.
+        tables = "\n".join(f"table t{k} = {rows([k + 1] * 90)}" for k in range(12))
+        code = "\n".join(
+            f"if a == {k}\nb = t{k}[a] * 201 + t{k}[b]\nend" for k in range(12)
+        )
+        c = Compiler(
+            f"{tables}\nproc main(a: byte): byte\nbyte b = 1\n{code}\n{code}\nreturn b\nend"
+        )
+        filled = render(c.groups)[0].count(".org")
+        for g in c.groups:
+            g.loose = False
+        self.assertLess(filled, render(c.groups)[0].count(".org"))
+        for k in range(12):
+            self.assertEqual(run(c, [k])[0]["result"], (k + 1) * 202 & 255)
 
     def test_text(self):
         src = """// Two texts, and a comment sign inside one of them.

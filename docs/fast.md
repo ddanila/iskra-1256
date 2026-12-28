@@ -418,7 +418,8 @@ where possible, B0–BF for hot variables and the rest of page zero from
 only the global variables used most get one and the rest stay free for locals.
 A6 stages indirect addresses and A7 handles discarded
 results and spilled subtraction. The first 24 bytes stay available for
-decimal operations. The linker packs groups that end with ACC clear.
+decimal operations. The linker packs groups that end with ACC clear. Table
+routines go where the end of a page is left over.
 Cross-page jumps use a single-entry DISPATCH vector. A conditional one
 has its vector after the last group of the page, so it costs nothing unless taken. Calls across the
 8 KiB boundary use BANK. A return restores the calling bank.

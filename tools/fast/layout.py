@@ -9,6 +9,8 @@ class Group:
     ops: list
     inline: str = ""
     original: int = 0
+    # Reached only by a call and left by RET, so it may lie anywhere.
+    loose: bool = False
 
 
 def size(op):
@@ -31,6 +33,8 @@ def render(groups, external=None, reserved=(), base=0):
     for pc in reserved:
         limits[pc // 256] = min(limits[pc // 256], (pc & 255) - 3)
     wide = set()
+    loose = [i for i, g in enumerate(groups) if g.loose]
+    loose.sort(key=lambda i: -sum(map(size, groups[i].ops)))
     # A conditional jump to another page goes through a stub after the last
     # group of its page, so a condition that fails costs nothing extra.
     conditional = ("BW1", "BNW1", "BW2")
@@ -41,7 +45,28 @@ def render(groups, external=None, reserved=(), base=0):
         page = base // 256
         used = 0
         stubs = set()
+        left = loose[:]
+        filled = {}
+
+        def put(i, page):
+            for j, op in enumerate(groups[i].ops):
+                loc[i, j] = page
+                if op.endswith(":"):
+                    labels[op[:-1]] = page
+
+        def fill(page, room):
+            """Use the rest of a page for loose groups, the longest first."""
+            for i in left[:]:
+                length = sum(map(size, groups[i].ops))
+                if length <= room:
+                    room -= length
+                    left.remove(i)
+                    filled.setdefault(page, []).append(i)
+                    put(i, page)
+
         for i, g in enumerate(groups):
+            if g.loose:
+                continue
             length = 0
             far = set()
             for j, op in enumerate(g.ops):
@@ -57,6 +82,7 @@ def render(groups, external=None, reserved=(), base=0):
             if used + length + 3 * len(stubs | far) > limits[page]:
                 if not i:
                     raise ValueError("fixed ROM overlaps startup")
+                fill(page, limits[page] - used - 3 * len(stubs))
                 page += 1
                 while page < 64 and length + 3 * len(far) > limits[page]:
                     page += 1
@@ -66,11 +92,16 @@ def render(groups, external=None, reserved=(), base=0):
                 used = 0
                 stubs = set()
             stubs |= far
-            for j, op in enumerate(g.ops):
-                loc[i, j] = page
-                if op.endswith(":"):
-                    labels[op[:-1]] = page
+            put(i, page)
             used += length
+        fill(page, limits[page] - used - 3 * len(stubs))
+        while left:
+            page += 1
+            if page >= 64:
+                raise ValueError("program exceeds 16 KiB ROM")
+            fill(page, limits[page])
+            if page not in filled and limits[page] == 253:
+                raise ValueError("instruction group exceeds page")
         if len(pages) >= 64:
             raise ValueError("program exceeds 16 KiB ROM")
         old = len(wide)
@@ -110,17 +141,8 @@ def render(groups, external=None, reserved=(), base=0):
             jump(target)
         stubs.clear()
 
-    if base:
-        g = groups[0]
-        emit(f".org {base}", True)
-    for i, g in enumerate(groups):
-        if i in pages:
-            target = f"page_{i}"
-            jump(target)
-            flush()
-            emit(f".org {pages[i] * 256}")
-            emit(target + ":")
-        for j, op in enumerate(g.ops):
+    def body(i):
+        for j, op in enumerate(groups[i].ops):
             if (i, j) not in wide:
                 emit(op)
                 continue
@@ -133,7 +155,35 @@ def render(groups, external=None, reserved=(), base=0):
                 jump(target)
             else:
                 emit(name + " " + stubs.setdefault(target, f"far_{i}_{j}"))
-    flush()
+
+    def rest(page):
+        nonlocal g
+        flush()
+        for i in filled.pop(page, ()):
+            g = groups[i]
+            body(i)
+
+    if base:
+        g = groups[0]
+        emit(f".org {base}", True)
+    page = base // 256
+    for i, g in enumerate(groups):
+        if g.loose:
+            continue
+        if i in pages:
+            target = f"page_{i}"
+            jump(target)
+            rest(page)
+            g = groups[i]
+            page = pages[i]
+            emit(f".org {page * 256}")
+            emit(target + ":")
+        body(i)
+    rest(page)
+    for page in sorted(filled):
+        g = groups[filled[page][0]]
+        emit(f".org {page * 256}")
+        rest(page)
     source = "\n".join(out) + "\n"
     return source, lines
 

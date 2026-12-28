@@ -169,6 +169,7 @@ class Aggregates:
 
     def table_routines(self):
         called = {op[5:] for g in self.groups for op in g.ops if op[:5] == "CALL "}
+        first = len(self.groups)
         for name, values in self.tables.values():
             if name in called and len(values) > SHORT:
                 self.long_table(name, values)
@@ -183,6 +184,8 @@ class Aggregates:
                     *(f".byte {n}" for n in values),
                 )
                 self.decisions.append("shared table")
+        for g in self.groups[first:]:
+            g.loose = True
 
     def long_table(self, name, values):
         """Find the page of a value and its place there, then read it.
