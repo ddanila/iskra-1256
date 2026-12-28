@@ -23,7 +23,7 @@ The [1256 programming manual](https://retro-computer.ru/Lists/DocumentList/DispF
 |---|---|---|
 | Store a product | Numbered А registers, result on the right | Same, e.g. `А02*А00=>А12` |
 | Copy to several registers | Successive destinations in one expression | One destination per assignment |
-| Read a number | Н immediately before the destination | Н acts as an operand in `Н=>А01` |
+| Read a number | Н immediately before the destination | Н only as a statement of its own, `Н=>А01` |
 | Show a result | S pauses for the operator | ПЕЧАТЬ can group results and text |
 | Branch | Comparison followed by a transfer symbol and М label | Comparison followed by ПЕРЕХ and the same label form |
 | Apply functions | Postfix square root, degrees to radians and tangent | Postfix functions retained, grouping matters |
@@ -120,7 +120,8 @@ done
 
 ## Test program 4, token by token
 
-The 125 manual ends with [five factory tests][ie125]. Number 4 (p. 99) times the
+The 125 manual ends with [five factory tests][ie125]. The
+[other programs from the manual](iskra125-programs.md) are translated side by side. Number 4 (p. 99) times the
 arithmetic and expects 0.006 098 334 51 within 32 s.
 
 ```text
@@ -130,6 +131,23 @@ sin —) cos) Р—Г) × π) : ln10) √) Ц) Г—Р)
 h sin) h cos) ↑) xʸ 2) ⊣ 2) × 100) Зн)
 ‖) ln) eˣ ⇒ А03 ␣ А03 Σ А01
 А01 > А02 ▷ М02 ▷ М01 М02 А03 S
+```
+
+The same program for the 1256. It prints 0.00609833451.
+
+```text
+#СЕЛЕКТ(2,12,32)
+#1=>А01
+#1.2=>А02
+#М01
+#((((((((((((А01+1)ARCTAN+А01)SIN-А01+А01)COS+А01)РГ+А01)*PI+А01)/(10LN)+А01)SQR+А01)INT+А01)ГР+А01)HIPSIN+А01)HIPCOS+А01)^2+1=>А03
+#((((2/(А03^2)*100)ЗН)ABS)LN)EXP=>А03
+#А01+А03=>А01
+#А01>А02ПЕРЕХ М02
+#ПЕРЕХ М01
+#М02
+#ПЕЧАТЬ(А03,)
+СЧЕТ
 ```
 
 Two abbreviations hide most of the formula. Where an operand is missing

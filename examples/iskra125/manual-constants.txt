@@ -1,0 +1,8 @@
+; © Искра-125, 1Ц1.320.096 ИЭ, authors not named, 1977. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: Examples in §§6.3–6.9, https://retro-computer.ru/item/ISKRA-1250.html
+#СЕЛЕКТ(2,12,32)
+#2.746=>А01
+#3.75E-01=>А02
+#А01+А02=>А03
+#А03*(10LN)+(А01+А02)=>А04
+#ПЕЧАТЬ(А04,)
+СЧЕТ
