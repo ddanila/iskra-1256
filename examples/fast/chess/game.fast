@@ -49,9 +49,9 @@ table texts = "ВАШ ХОД ", 0,
 table pages = 3, "ШАХМАТЫ   1 БЕЛЫЕ  2 ЧЕРНЫЕ", 13, 10, 10,
     "УРОВЕНЬ   РЕЙТИНГ  ОБЫЧНО", 13, 10,
     "1          1350     3 С", 13, 10,
-    "2          1525    10 С", 13, 10,
-    "3          1625    26 С", 13, 10,
-    "4          1725     2 МИН", 13, 10, 10,
+    "2          1600    11 С", 13, 10,
+    "3          1700    28 С", 13, 10,
+    "4          1775     2 МИН", 13, 10, 10,
     "(C) LLM, DANILA SUKHAREV, 2026", 13, 10,
     "GITHUB.COM/DDANILA/ISKRA-1256", 0,
     3, "          Ш А Х М А Т Ы", 0,
@@ -457,11 +457,6 @@ export proc third_key(): byte
     return n
 end
 
-// The third bytes lie in the cells beside the values of kings and queens.
-export proc third_cell(at: byte): byte
-    return 0xac + (at and 7) + ((at and 0x38) shl 1)
-end
-
 // Judge the position: 0 to play on, or the number of the text that describes
 // it. Only a check, 3, lets the game continue.
 export proc judge(): byte
@@ -469,12 +464,7 @@ export proc judge(): byte
     past[now] = key_low
     past[now + 128] = key_high
     byte third = third_key()
-    byte cell = third_cell(now)
-    if (now and 64) == 0
-        worth_low[cell] = third
-    else
-        worth_high[cell] = third
-    end
+    frame[(now and 127) + 128] = third
     checked = attacked(pieces[mine])
     list()
     byte legal = 0
@@ -514,12 +504,7 @@ export proc judge(): byte
             span -= 2
             at -= 2
             if past[at] == key_low and past[at + 128] == key_high
-                cell = third_cell(at)
-                byte there = worth_low[cell]
-                if (at and 64) != 0
-                    there = worth_high[cell]
-                end
-                if there == third
+                if frame[(at and 127) + 128] == third
                     same += 1
                 end
             end
@@ -725,10 +710,6 @@ export proc person(over: byte): byte
 end
 
 proc main()
-    for i = 0 to 255
-        line[i] = 0
-    end
-    prepare()
     pending = 255
     arm()
     while true

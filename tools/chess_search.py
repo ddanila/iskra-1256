@@ -3,7 +3,11 @@
     python -m tools.chess_search agree 40          FAST and C choose alike
     python -m tools.chess_search match 200 10 killer=0 vs killer=1
     python -m tools.chess_search rate 100 10 [NAME=N ...]
+    python -m tools.chess_search duel 500 10 OTHER [NAME=N ... vs NAME=N ...]
     python -m tools.chess_search tables            write values.fast
+
+A duel is a match against another build of the C copy, such as that of an
+earlier commit.
 
 The numbers after match and rate are pairs of games and seconds a move. The C
 copy counts positions instead of time, at the average speed of the Iskra.
@@ -14,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 from pathlib import Path
+import random
 import subprocess
 
 import chess
@@ -69,6 +74,17 @@ def agree(size=40, positions=300, jobs=6):
     return len(boards), total * SECOND / ticks, program.rom
 
 
+def table_use(boards, positions):
+    """How many values the table of positions gave, and how many were wrong."""
+    text = "".join(f"{b.fen()} |\n" for b in boards)
+    command = [PROGRAM, "play", f"nodes={positions}"]
+    out = subprocess.run(
+        command, input=text, capture_output=True, text=True, check=True
+    )
+    given, mistaken = map(int, out.stdout.split()[-2:])
+    return given, mistaken
+
+
 def elo(score):
     score = min(max(score, 0.002), 0.998)
     return -400 * math.log10(1 / score - 1)
@@ -108,6 +124,51 @@ def match(pairs, seconds, options, seed=1):
     return f"{summary(*total)} depth {depth[0]:.1f} v {depth[1]:.1f}"
 
 
+def duel(pairs, seconds, other, options=(), seed=0):
+    """Play another build of the C copy, with python-chess as the referee."""
+    options = list(options)
+    cut = options.index("vs") if "vs" in options else len(options)
+    limit = f"time={int(seconds * 1000)}"
+    commands = (
+        [PROGRAM, "play", limit, *options[:cut]],
+        [other, "play", limit, *options[cut + 1 :]],
+    )
+
+    def play(share):
+        sides = [
+            subprocess.Popen(
+                c, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            )
+            for c in commands
+        ]
+        scores = []
+        for fen in share:
+            for white in (True, False):
+                board, moves = chess.Board(fen), ""
+                while not finished(board) and board.ply() < 400:
+                    side = sides[board.turn != white]
+                    side.stdin.write(f"{fen} | {moves}\n")
+                    side.stdin.flush()
+                    move = side.stdout.readline().split()[0]
+                    board.push_uci(move)
+                    moves += move + " "
+                end = board.outcome()
+                won = end.winner if end else None
+                scores.append(1 if won is None else 0 if won == white else 2)
+        for side in sides:
+            side.communicate()
+        return scores
+
+    fens = openings(seed + pairs)[seed:]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        done = [
+            x
+            for part in pool.map(play, [fens[i::WORKERS] for i in range(WORKERS)])
+            for x in part
+        ]
+    return summary(*(done.count(i) for i in range(3)))
+
+
 def finished(board):
     """The game has ended by the rules that the programs announce.
 
@@ -117,8 +178,21 @@ def finished(board):
     return board.is_game_over() or board.is_repetition(3) or board.halfmove_clock >= 100
 
 
-def rate(pairs, seconds, options, level=1320, think=0.03):
-    """Play Stockfish at a set rating, with python-chess as the referee."""
+def opening_book():
+    """The moves of the program in the book of the ROM, by the moves so far."""
+    from .chess_openings import decode, read
+
+    data, black = read()
+    return [decode(data, start) for start in (black, 0)]
+
+
+def rate(pairs, seconds, options, level=1320, think=0.03, book=False):
+    """Play Stockfish at a set rating, with python-chess as the referee.
+
+    With the book all games begin from the usual start. Give 0 seconds and
+    nodes=N to play like a level of the ROM.
+    """
+    books = opening_book() if book else None
 
     def play(case):
         fen, white = case
@@ -135,8 +209,12 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
         )
         try:
             while not finished(board) and board.ply() < 400:
-                if board.turn == white:
-                    moves = " ".join(m.uci() for m in board.move_stack)
+                played = tuple(m.uci() for m in board.move_stack)
+                known = books[white].get(played) if books else None
+                if board.turn == white and known:
+                    move = chess.Move.from_uci(random.choice(known))
+                elif board.turn == white:
+                    moves = " ".join(played)
                     ours.stdin.write(f"{fen} | {moves}\n")
                     ours.stdin.flush()
                     move = chess.Move.from_uci(ours.stdout.readline().split()[0])
@@ -154,7 +232,8 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
             return 1
         return 0 if winner.winner == white else 2
 
-    cases = [(fen, white) for fen in openings(pairs) for white in (True, False)]
+    fens = [chess.STARTING_FEN] * pairs if book else openings(pairs)
+    cases = [(fen, white) for fen in fens for white in (True, False)]
     with ThreadPoolExecutor(WORKERS) as pool:
         done = list(pool.map(play, cases))
     return f"v Stockfish {level}: " + summary(*(done.count(i) for i in range(3)))
@@ -162,11 +241,12 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["agree", "match", "rate", "tables"])
+    parser.add_argument("action", choices=["agree", "duel", "match", "rate", "tables"])
     parser.add_argument("pairs", type=int, nargs="?", default=200)
     parser.add_argument("seconds", type=float, nargs="?", default=10)
     parser.add_argument("options", nargs="*")
     parser.add_argument("--level", type=int, default=1320)
+    parser.add_argument("--book", action="store_true", help="rate from the usual start")
     parser.add_argument("--seed", type=int, default=1, help="other games for match")
     args = parser.parse_args()
     build()
@@ -178,8 +258,11 @@ def main():
         print(f"{count} positions agree, {speed:.0f} searched a second, ROM {rom}")
     elif args.action == "match":
         print(match(args.pairs, args.seconds, args.options, args.seed))
+    elif args.action == "duel":
+        other, *options = args.options
+        print(duel(args.pairs, args.seconds, other, options, args.seed))
     else:
-        print(rate(args.pairs, args.seconds, args.options, args.level))
+        print(rate(args.pairs, args.seconds, args.options, args.level, book=args.book))
 
 
 if __name__ == "__main__":

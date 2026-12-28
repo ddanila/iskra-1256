@@ -453,7 +453,8 @@ def openings(count):
     while len(seen) < count:
         board = chess.Board()
         for _ in range(6):
-            board.push(rng.choice(list(board.legal_moves)))
+            if moves := list(board.legal_moves):
+                board.push(rng.choice(moves))
         men = Counter(man.symbol() for man in board.piece_map().values())
         if not board.is_check() and all(men[c] == men[c.upper()] for c in "pnbrqk"):
             seen.append(board.fen())

@@ -5,21 +5,27 @@ import "moves.fast"
 import "values.fast"
 import "console.fast"
 
-// What a man of three kinds is worth on each square, four tables to a page.
-byte worth_low[256]
-byte worth_high[256]
+// What each man is worth on each square, four tables to a page: the white
+// pawn, knight, king and bishop, then both rooks and queens, then the black
+// pawn, knight, king and bishop.
+byte worth_white[256]
+byte worth_heavy[256]
+byte worth_black[256]
 byte score[256]
 // Positions already searched. A cell is chosen by the low 7 bits of the key.
 //   seen       the high byte of the key, then from 128 the depth, the bound
 //              times 32 and the last bit of the key
 //   seen_move  the man, then from 128 the square
+//   undo       from 128 the low byte of the balance, because 16 bits of key
+//              are too few to tell all positions apart
 byte seen[256]
 byte seen_move[256]
 integer seen_value[128]
 // The keys of the positions of the game and of the line being searched.
 byte past[256]
 // Each half-move of the line keeps four numbers and eight bytes.
-integer bounds[128]
+integer bounds[64]
+// From 128 the game keeps a third byte of the key of each position.
 byte frame[256]
 
 byte key_low
@@ -54,31 +60,33 @@ word limit
 byte price
 byte mix_low
 byte mix_high
+// 0x40 or 0xc0 while the values of that side are prepared.
+byte half
 
 // The place of each kind in the pages of values, and in the noise.
-table part = 0, 0, 8, 128, 0, 8, 128
+table part = 0, 0, 8, 128, 136, 0, 8
 table low_noise = 0, 3, 19, 37, 58, 77, 101
 table high_noise = 0, 96, 43, 88, 11, 64, 26
 table weight = 0, 0, 1, 0, 1, 2, 4
 // Sixteenths of the early values, for the weight of all men up to 24.
 table stage = 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8,
     9, 10, 10, 11, 12, 12, 13, 14, 14, 15, 16, 16
-// What a passed pawn gains on each row. 254 is -2.
-table push = 0, 0, 0, 254, 255, 2, 6, 7, 5
 // How good it is to take each kind, and to take with it.
 table victim = 0, 70, 100, 187, 102, 122, 180
 table taker = 0, 13, 10, 0, 9, 7, 0
 
 export proc worth(man: byte, kind: byte, at: byte): byte
-    // Black reads the table from the other end of the board.
+    at += pieces[kind + 16]
+    if kind >= 5
+        if man >= 128
+            at += 128
+        end
+        return worth_heavy[at]
+    end
     if man >= 128
-        at = 0xb0 - (at and 0xf0) + (at and 15)
+        return worth_black[at]
     end
-    at += part[kind]
-    if kind < 4
-        return worth_low[at]
-    end
-    return worth_high[at]
+    return worth_white[at]
 end
 
 export proc weigh(man: byte, kind: byte, at: byte)
@@ -131,7 +139,7 @@ export proc gives_check(): byte
     end
     byte man = undo[before]
     byte at = pieces[man]
-    byte way = line[byte(king - at)]
+    byte way = way_across(king - at)
     if way != 0
         byte kind = pieces[man + 16]
         if kind >= 4
@@ -188,146 +196,267 @@ export proc settle()
     end
 end
 
-// Find late + (early - late) * phase / 16 by halving the distance four times.
-export proc mix(early: byte, late: byte, phase: byte): byte
-    if early == late or phase == 16
-        return early
+// The square as the side in half sees it, or back again.
+export proc seen_by(at: byte): byte
+    if half >= 128
+        return 0xb0 - (at and 0xf0) + (at and 15)
     end
-    byte n = late
-    byte bit = 1
-    repeat
-        byte other = late
-        if (phase and 1) != 0
-            other = early
-        end
-        n = byte((word(n) + other) shr 1)
-        phase = phase shr 1
-        bit += bit
-    until bit == 16
-    return n
+    return at
 end
 
-// Mix the early and late values by the men left on the board.
+// The early digit in the low half of a byte and the late one in the high half,
+// each times its share of 16.
+export proc shares(two: byte): byte
+    return list_to[two and 15] + list_to[(two shr 4) + 16]
+end
+
+// A weight between its early and late forms, from -8 to 7.
+export proc blend(two: byte): byte
+    return ((shares(two) + 8) shr 4) - 8
+end
+
+// Finish the value of a square and clear the sum for the next kind.
+export proc keep(kind: byte, at: byte, plain: byte)
+    plain += ((score[at] * 2 + list_man[(at shr 4) + 32] + list_man[(at and 15) + 48] + 130) shr 2) - 32
+    score[at] = 0
+    at = seen_by(at) + pieces[kind + 16]
+    if kind >= 5
+        worth_heavy[at + half - 0x40] = plain
+    else if half >= 128
+        worth_black[at] = plain
+    else
+        worth_white[at] = plain
+    end
+end
+
+// How many king steps lie between two squares.
+export proc steps(from: byte, to: byte): byte
+    byte rows = (from shr 4) - (to shr 4)
+    if rows >= 128
+        rows = 0 - rows
+    end
+    byte files = (from and 15) - (to and 15)
+    if files >= 128
+        files = 0 - files
+    end
+    if files > rows
+        return files
+    end
+    return rows
+end
+
+// Add to the squares ahead of each passed pawn of the side in half, by the row
+// and by the distance of both kings from the next square.
+export proc judge_pawns()
+    // By file, the row of the last pawn of the other side, then from 16 the
+    // row where passed pawns begin.
+    for i = 0 to 15
+        list_man[i] = 0
+        list_man[i + 16] = 0xa0
+    end
+    byte man = half + 129
+    byte at
+    byte file
+    repeat
+        at = pieces[man]
+        if at != 0 and pieces[man + 16] == 1
+            at = seen_by(at)
+            file = at and 15
+            at = at and 0xf0
+            if man - half >= 128
+                if at > list_man[file]
+                    list_man[file] = at
+                end
+            else if at < list_man[file + 16]
+                if at >= list_man[file - 1] and at >= list_man[file] and at >= list_man[file + 1]
+                    list_man[file + 16] = at
+                end
+            end
+        end
+        man += 1
+        if (man and 15) == 0
+            man += 113
+        end
+    until man == half + 129
+    for column = 4 to 11
+        at = list_man[column + 16] + column
+        while at < 0x90
+            byte row = (at shr 4) - 3
+            byte n = blend(passed_row[row]) * 2
+            if row >= 2
+                byte sum = 0
+                byte king = half + 128
+                for k = 0 to 1
+                    byte factor = blend(passed_king[k])
+                    for i = 1 to steps(seen_by(pieces[king]), at + 16)
+                        sum += factor
+                    end
+                    king = half
+                end
+                king = 84
+                for i = 2 to row
+                    king += sum
+                end
+                n += (king shr 1) - 42
+            end
+            byte there = seen_by(at)
+            if half >= 128
+                worth_black[there] += n
+            else
+                worth_white[there] += n
+            end
+            at += 16
+        end
+    end
+end
+
+// Prepare the value of every square before the search, which only reads them.
+// A man gains or loses by its distance from each pawn and king on the board.
+// A block of 26 weights serves one kind of man near one kind of pawn or king:
+// 7 by rows apart and 4 by files apart, both cut at 3, in quarters of a unit,
+// then in halves 15 for the squares within two rows and two files. A byte
+// holds the early weight and, times 16, the late one, both increased by 8.
+//
+// The lists are empty now, so they lend their cells. list_to has the parts of
+// early and late weights, and list_man the weights of the block, from 32 the
+// sums by row and from 48 by file. score adds up the near squares.
 export proc prepare_values()
     byte phase = 0
     byte whites = 0
     byte blacks = 0
-    for i = 0 to 15
-        if pieces[i + 0x40] != 0
-            whites += 1
-            phase += weight[pieces[i + 0x50]]
+    byte man = 0x40
+    repeat
+        if pieces[man] != 0
+            if man < 128
+                whites += 1
+            else
+                blacks += 1
+            end
+            phase += weight[pieces[man + 16]]
         end
-        if pieces[i + 0xc0] != 0
-            blacks += 1
-            phase += weight[pieces[i + 0xd0]]
+        man += 1
+        if man == 0x50
+            man = 0xc0
         end
-    end
+    until man == 0xd0
     if phase > 24
         phase = 24
     end
     phase = stage[phase]
-    byte index = 0
-    for kind = 1 to 3
-        byte at = 0x94 + part[kind]
-        repeat
-            byte row = at + 8
-            repeat
-                worth_low[at] = mix(early_low[index], late_low[index], phase)
-                worth_high[at] = mix(early_high[index], late_high[index], phase)
-                index += 1
-                at += 1
-            until at == row
-            at -= 24
-        until (index and 63) == 0
+    byte sole = byte(whites == 1 or blacks == 1)
+    byte n = 0
+    byte k = 0
+    for i = 0 to 15
+        list_to[i] = n
+        list_to[i + 16] = k
+        n += phase
+        k += 16
+        k -= phase
     end
-    if whites == 1 or blacks == 1
-        // Drive the last king to the edge and follow it.
-        byte way = 60
-        for y = 0 to 7
-            for x = 0 to 7
-                way = 60
-                if x < 4
-                    way -= (3 - x) * 5
-                else
-                    way -= (x - 4) * 5
-                end
-                if y < 4
-                    way -= (3 - y) * 5
-                else
-                    way -= (y - 4) * 5
-                end
-                worth_low[y * 16 + x + 0xa4] = way
-            end
-        end
-    end
-end
-
-// Add what the pawns make of each file: rooks gain where a side has none, and
-// passed pawns by how far they are. Both sides read one table, so this belongs
-// to a file and not to a side.
-export proc judge_files()
-    // By file: from 0 and 16 the row of each side's last pawn, as the other
-    // side counts rows, and from 32 the row where passed pawns begin.
-    for i = 0 to 47
+    for i = 0 to 255
         score[i] = 0
-        if i >= 32
-            score[i] = 0xa0
-        end
     end
-    byte at
-    byte file
-    for round = 0 to 1
-        for i = 0x41 to 0x4f
-            byte man = i
-            repeat
-                at = pieces[man]
-                if at != 0 and pieces[man + 16] == 1
-                    byte own = 0
-                    if man >= 128
-                        own = 16
-                        at = 0xb0 - (at and 0xf0) + (at and 15)
+    for i = 1 to 6
+        pieces[i + 16] = part[i]
+    end
+    half = 0x40
+    repeat
+        byte index = 0
+        word from = 0
+        for kind = 1 to 6
+            for i = 32 to 63
+                list_man[i] = 0
+            end
+            byte near = anchors[kind - 1]
+            byte other = half
+            for round = 0 to 3
+                if (near and 1) != 0
+                    for i = 0 to 25
+                        list_man[i] = blend(relative[from])
+                        from += 1
                     end
-                    file = at and 15
-                    at = at and 0xf0
-                    if round == 0
-                        own += file
-                        byte back = 0xb0 - at
-                        if back > score[own]
-                            score[own] = back
-                        end
-                    else
-                        own = 16 - own + file
-                        if at >= score[own - 1] and at >= score[own] and at >= score[own + 1]
-                            if at < score[file + 32]
-                                score[file + 32] = at
+                    man = other
+                    byte last = man
+                    if (round and 1) == 0
+                        // The pawns, or else the king alone.
+                        man += 1
+                        last += 15
+                    end
+                    repeat
+                        byte at = pieces[man]
+                        if at != 0 and sole == 0 and (man == other or pieces[man + 16] == 1)
+                            at = seen_by(at)
+                            n = (at shr 4) + 1
+                            for row = 34 to 41
+                                k = n
+                                if k >= 128
+                                    k = 0
+                                else if k > 6
+                                    k = 6
+                                end
+                                list_man[row] += list_man[k]
+                                n -= 1
                             end
+                            n = (at and 15) - 4
+                            for file = 52 to 59
+                                k = n
+                                if k >= 128
+                                    k = 0 - k
+                                end
+                                if k > 3
+                                    k = 3
+                                end
+                                list_man[file] += list_man[k + 7]
+                                n -= 1
+                            end
+                            at += 30
+                            k = 11
+                            repeat
+                                n = list_man[k + 2]
+                                score[at] += n
+                                score[at + 4] += n
+                                n = list_man[k + 1]
+                                score[at + 1] += n
+                                score[at + 3] += n
+                                score[at + 2] += list_man[k]
+                                at -= 16
+                                k += 3
+                            until k == 26
                         end
-                    end
+                        man += 1
+                    until man > last
                 end
-                man += 128
-            until man < 128
+                near = near shr 1
+                if round == 1
+                    other += 128
+                end
+            end
+            // The tables have files a to d. The others mirror them.
+            byte edge = 0x94
+            repeat
+                for file = 0 to 3
+                    k = early[index]
+                    n = late[index]
+                    man = (n and 0xf0) + (k shr 4)
+                    n = blend((n shl 4) + (k and 15)) + 8 + shares(man)
+                    index += 1
+                    if sole != 0 and kind == 3
+                        // Drive the last king to the edge and follow it.
+                        k = (edge shr 4) - 2
+                        if k >= 4
+                            k = 7 - k
+                        end
+                        n = (k + file) * 5 + 30
+                    end
+                    keep(kind, edge + file, n)
+                    keep(kind, edge + 7 - file, n)
+                end
+                edge -= 16
+            until edge < 0x20
         end
-    end
-    for column = 4 to 11
-        file = column
-        at = score[file + 32] + file
-        while at < 0x90
-            worth_low[at] += push[at shr 4]
-            at += 16
-        end
-        byte more = 0
-        if score[file] == 0
-            more = 3
-        end
-        if score[file + 16] == 0
-            more += 3
-        end
-        at = file + 0x28
-        repeat
-            worth_high[at] += more
-            at += 16
-        until at >= 0xa4
-    end
+        judge_pawns()
+        half += 128
+    until half == 0x40
 end
 
 // Add up the whole board.
@@ -514,6 +643,7 @@ export proc remember(bound: byte)
     seen_move[at] = good_man
     seen_move[at + 128] = good_to
     seen_value[at] = best
+    undo[at + 128] = byte(balance)
 end
 
 // Reach a position: return 1 if its value is known at once, or list its moves.
@@ -544,7 +674,7 @@ export proc arrive(): byte
     // Having the move is worth an eighth of a pawn.
     value = balance + 3
     // Stop where the lists would overflow.
-    if stopped != 0 or ply == 31 or top >= 152
+    if stopped != 0 or ply == 15 or top >= 152
         return 1
     end
     floor = top
@@ -572,7 +702,7 @@ export proc arrive(): byte
     byte first_man = 0
     byte first_to = 0
     byte at = key_low and 127
-    if seen[at] == key_high
+    if seen[at] == key_high and undo[at + 128] == byte(balance)
         byte info = seen[at + 128]
         byte bound = info and 0x60
         if bound != 0 and (info and 128) == (key_low and 128)
@@ -809,7 +939,6 @@ export proc think(most: word, enough: word)
         seen[i] = 0
     end
     prepare_values()
-    judge_files()
     add_up()
     past[now] = key_low
     past[now + 128] = key_high

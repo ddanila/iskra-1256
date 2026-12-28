@@ -3,7 +3,6 @@
 import "moves.fast"
 
 proc main(depth: byte): long
-    prepare()
     long count = 0
     byte left = depth
     byte floor = 0

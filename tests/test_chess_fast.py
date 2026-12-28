@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import chess
 
 from tools.chess_fast import POSITIONS, Perft, compare, kings, wander
-from tools.chess_search import agree, build, counts
+from tools.chess_search import agree, build, counts, table_use
 
 
 class ChessMoves(unittest.TestCase):
@@ -33,6 +33,15 @@ class ChessMoves(unittest.TestCase):
         build()
         self.assertGreater(agree(300, 60)[0], 0)
         self.assertGreater(agree(12, 400)[0], 0)
+
+    def test_table_of_positions(self):
+        # Other positions share the 16 bits of a key. When only those were
+        # compared, one value in sixty was of another position.
+        build()
+        boards = [b for b in map(wander, range(60)) if any(b.legal_moves)]
+        given, mistaken = table_use(boards, 14336)
+        self.assertGreater(given, 1000)
+        self.assertLess(mistaken * 1000, given)
 
 
 if __name__ == "__main__":

@@ -6,12 +6,10 @@
 // pieces  A white man is 0x40 to 0x4f and a black one 0xc0 to 0xcf.
 //         [man] is its square or 0, [man+16] its kind, [man+32] its moves.
 //         Man 0 is the king, 2 the queen's rook and 3 the king's rook.
-// line    [to - from] is the way from one square to another, or 0.
 // Kinds   1 pawn, 2 knight, 3 king, 4 bishop, 5 rook, 6 queen.
 
 byte board[256]
 byte pieces[256]
-byte line[256]
 byte list_man[256]
 byte list_to[256]
 byte undo[256]
@@ -36,19 +34,30 @@ table ways = 14, 18, 31, 33, 223, 225, 238, 242,
 table first_way = 0, 0, 0, 8, 8, 12, 8
 table last_way = 0, 0, 7, 15, 11, 15, 15
 
-export proc prepare()
-    for way = 0 to 15
-        byte step = ways[way]
-        if way < 8
-            line[step] = 1
-            continue
-        end
-        byte gap = 0
-        for i = 1 to 7
-            gap += step
-            line[gap] = way
-        end
+// The way from one square to a later one by the distance between them, or 0.
+table line = 0, 12, 12, 12, 12, 12, 12, 12, 0, 0, 0, 0, 0, 0, 1, 8, 13, 9, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 1, 13, 1, 9, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 8, 0, 0, 13, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0,
+    8, 0, 0, 0, 13, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0,
+    13, 0, 0, 0, 0, 9, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 13, 0, 0, 0,
+    0, 0, 9, 0, 0, 8, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 9
+
+// The way that leads across a distance, or 0. 1 stands for all knight steps.
+export proc way_across(gap: byte): byte
+    if gap < 120
+        return line[gap]
     end
+    if gap < 137
+        return 0
+    end
+    byte way = line[byte(0 - gap)]
+    if way < 8
+        return way
+    end
+    if way < 12
+        return 19 - way
+    end
+    return 27 - way
 end
 
 export proc flip()
@@ -68,7 +77,7 @@ export proc attacked(target: byte): byte
             continue
         end
         byte gap = target - at
-        byte way = line[gap]
+        byte way = way_across(gap)
         if way == 0
             continue
         end
@@ -294,7 +303,7 @@ end
 
 // Is the king attacked along the line that a man has just left?
 export proc opened(king: byte, from: byte): byte
-    byte way = line[byte(from - king)]
+    byte way = way_across(from - king)
     if way < 8
         return 0
     end

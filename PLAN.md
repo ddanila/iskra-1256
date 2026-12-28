@@ -28,17 +28,11 @@ fix it there if other programs gain too. Two steps remain.
   with a part such as the move generator or a mate solver, and use it
   to decide which limits to raise.
 - **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
-  ZX Spectrum is some 600 points ahead at ten seconds a move. Null move and
-  late move reductions gained nothing here at up to two minutes a move. The
-  [values are now fitted](docs/chess.md#values-fitted-to-its-own-games), and judging
-  pawns and rooks in every position has about 15 points left before its cost.
-  Next, prepare a table for each side before the search, as
-  [Shatranj](https://github.com/IgnacioMonge/shatranj) does: a man on a square gains or loses by its
-  distance in files and ranks from every pawn and king on the board. The search
-  itself pays nothing. An untuned trial in the C copy won about 54 points in 2000 games
-  at ten seconds a move. It needs another 256 bytes of RAM and up to 1.5 KB of ROM. First
-  find the smallest set of distances that keeps the gain. Write the code anew,
-  since Shatranj is under the GPL.
+  ZX Spectrum is still some 480 points ahead at ten seconds a move. The program now
+  [prepares its values](docs/chess.md#values-fitted-to-its-own-games) as Shatranj does, but the
+  shortcuts that let Shatranj look deeper [win nothing here](docs/chess.md#a-search-in-machine-code).
+  Quiet moves are ordered only by the gain of their square, so a shortcut that
+  trusts the order may skip good ones. Try a better order first.
   The ROM is full, so an addition must take its bytes from the opening book.
 
 Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a

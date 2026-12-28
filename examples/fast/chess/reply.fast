@@ -3,6 +3,5 @@
 import "search.fast"
 
 proc main(most: word, enough: word)
-    prepare()
     think(most, enough)
 end
