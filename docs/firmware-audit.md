@@ -170,6 +170,12 @@ Copy these to DAC’s `public/iskra-1256/`:
   historical exhibit and its measured module intact.
 - The two enriched semantic JSON files with their matching audit maps, and the
   path and RAM files whose hashes those reports reference.
+- `research.json` and `literature.json` from the research and
+  [literature](literature.md) exports of the same revision. The second goes to
+  `src/iskra-literature.json`, beside `iskra-flow.json` from the listings.
+- The [trainer ROM supplement](trainer-rom.md#dac-supplement), after
+  `make trainer-rom-verify trainer-rom-export`. The DAC build accepts a stale
+  one and hides its filters, so run DAC’s `tests/iskra-rom.spec.js`.
 
 ## Regenerating keyboard traces in DAC
 
