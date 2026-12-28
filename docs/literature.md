@@ -166,3 +166,54 @@ Bibliographic leads include the departmental teaching indexes for
 [1987, entry 223, С. И. Репин](https://elib.spbstu.ru/dl/2/ed-3810_100012_0000891834bx.pdf/info)
 and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
 An index mention alone does not identify a lab sheet.
+
+## Iskra 125 filter programs
+
+The [1256 processor description](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3),
+§3.1 (scan 4), calls the input language with keyboard 3.040.259 an extended
+version of the Iskra 125 language. A direct comparison is possible using
+М. Н. Микшис, «Программы для ПЭКВМ “Искра-125”», supplement to Г. Мошиц
+and П. Хорн, [Проектирование активных фильтров](https://djvu.online/file/SCyvn1ZSI13az)
+(Мир, 1984), pp. 288–311. Search for «Длина программы 49» near p. 305.
+The supplement gives 23 listings with operator instructions and check
+values. The preceding TI calculator listings belong to a different machine.
+
+Programs 17–19 share a calculation. Enter frequency in Hz, quality factor
+and capacitance in farads. Read the nominal resistance R₀ before choosing
+a standard resistor Rд. The program then calculates R₀²/Rд and Q×R₀.
+The last two programs exchange the output positions of А08 and А12.
+
+| Page and П7 adaptation | Hz | Q | nF | Rд (Ω) | R₀ (Ω) | R₀²/Rд (Ω) | Q×R₀ (Ω) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 305 [17](../examples/iskra125/filter-17.txt) | 2200 | 25 | 22 | 3300 | 3288.3252 | 3276.6918 | 82208.130 |
+| 306 [18](../examples/iskra125/filter-18.txt) | 1900 | 20 | 68 | 1500 | 1231.8494 | 1011.6353 | 24636.988 |
+| 307 [19](../examples/iskra125/filter-19.txt) | 2000 | 25 | 68 | 1200 | 1170.2569 | 1141.2510 | 29256.423 |
+
+Replay on the functional П7 machine after `make sources` (tested at `30694d7`).
+
+```sh
+for file in examples/iskra125/filter-*.txt; do make -s play < "$file"; done
+```
+
+The table gives emulator output. The online OCR garbles division, π,
+the square and some output digits. I inferred `0.5/PI/А01/А03` and
+`А00^2/А04` from the repeated listings and check values. For example,
+program 18 gives 1231, 1011 and 24630 Ω at the book’s four significant
+digits with truncation. These checks support the reconstruction. They
+cannot establish the exact key sequence or the 125’s internal precision.
+
+To isolate the syntax differences, enter each form as a separate program
+line. The final multiplication is a positive control.
+
+```sh
+printf '#НА01\n#А01S\n#А03=>А06=>А08\n#А02*А00=>А12\n' | python3 tools/console.py
+```
+
+П7 reports error 1 for the first three lines and accepts the fourth.
+The adaptations use `Н=>А01` for input, split chained stores and replace
+the 125’s individual S display stops with grouped ПЕЧАТЬ output.
+СЕЛЕКТ keeps small capacitances visible. The test uses a literal S in
+the 1256 console, while p. 288 describes a dedicated operator action.
+The shared register names, expression order and assignment direction
+support the manual’s account of the language family. Direct entry of
+the printed notation fails. Magnetic card compatibility remains untested.
