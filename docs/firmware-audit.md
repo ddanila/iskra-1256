@@ -59,6 +59,11 @@ Sessions that extended the map elsewhere:
 - П7 p7-942 reads two additional slots at $3810–3811 and runs the save and
   shift paths at $382F and $384E. p7-593 reaches the statement setting at $19BE
   and p7-1236 the bank change at $2DFD.
+- The [Iskra 1251 card searches](iskra1251.md) reach the П7 jump at $0E60.
+  The backward scan at $0E51 finds program byte $2F, and the jump retreats
+  the cursor by two bytes before saving the line position.
+  They also read the dispatch slot at $0ED3, which the source had listed as
+  a possible offset for $0ECD.
 - In the trainer, WRITE(7,1) with 1FORMAT(5HHELLO) exposes the counted field
   loop at $3480. 1FORMAT(2(5HHELLO)) additionally visits the repeat paths at
   $3436 and $3444.

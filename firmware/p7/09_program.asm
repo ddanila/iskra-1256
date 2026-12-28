@@ -1217,7 +1217,7 @@ dispatch_program_digit:
     .byte lo(test_previous_program_marker) ; 0E3D dispatch offset via $0E3B
     .byte $4D                 ; 0E3E unclassified
     .byte lo(test_token_flag_four) ; 0E3F dispatch offset
-    .byte $51                 ; 0E40 unclassified
+    .byte lo(test_previous_program_marker) ; 0E40 dispatch offset
     .byte $4D                 ; 0E41 unclassified
     .byte lo(test_token_flag_four) ; 0E42 dispatch offset
     .byte lo(program_bias_cursor_by_minus_one) ; 0E43 dispatch offset
@@ -1245,7 +1245,7 @@ test_previous_program_marker:
 check_second_program_marker:
     CALL test_marker_2f       ; 0E5C ПВ
     BNW1 program_bias_cursor_by_minus_one ; 0E5E УП0
-    .byte $2F, $E6            ; 0E60 unclassified
+    JMP back_up_two_and_save_line ; 0E60 БП
 
 ; Dispatch $0E3B index $02
 test_token_flag_four:
@@ -1352,7 +1352,7 @@ dispatch_by_a5_low:
     .byte lo(back_up_two_and_save_line) ; 0ED0 dispatch offset
     .byte lo(program_subtract_5_via_ladder) ; 0ED1 dispatch offset
     .byte lo(program_subtract_5_via_ladder) ; 0ED2 dispatch offset
-    .byte lo(program_bias_cursor_by_minus_one) ; 0ED3 possible offset for $0ECD
+    .byte lo(program_bias_cursor_by_minus_one) ; 0ED3 dispatch offset
     .byte lo(program_retreat_cursor_three) ; 0ED4 dispatch offset
     .byte lo(back_up_two_and_save_line) ; 0ED5 possible offset for $0ECD
     .byte lo(save_line_position) ; 0ED6 dispatch offset
@@ -1375,6 +1375,7 @@ back_up_two_and_save_line:
     CALL retreat_cursor_two   ; 0EE6 ПВ
     JMP save_line_position    ; 0EE8 БП
 
+; Contract · With ACC zero, move BD:A7 back one byte and record it as the line position.
 program_bias_cursor_by_minus_one:
     CALL retreat_program_cursor ; 0EEA ПВ
     JMP save_line_position    ; 0EEC БП

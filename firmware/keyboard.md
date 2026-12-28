@@ -173,7 +173,7 @@ resulting $5B selects zero. The same contact selects STEP in the trainer.
 
 For [an operator key](p7/03_editor.asm#L431), adding $80 to A5 tests the
 register in W2. Load $A6 or $35. BANK sends the call to
-[$36EA](p7/36_media.asm#L216) with that bias still in ACC.
+[$36EA](p7/36_media.asm#L219) with that bias still in ACC.
 Unshifted S92 gives byte($5B + $A6) = 1. Shifted S106 gives
 byte($E9 + $35) = 30. The store at $36EB saves the operator number
 at $10 and clears ACC. Subtracting one now returns $FF in **both**

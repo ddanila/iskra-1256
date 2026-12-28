@@ -1587,6 +1587,7 @@ read_tape_setting:
     CALL select_tape_read     ; 2F8C ПВ
 
 ; observed · Set A1 to $FF and read backwards
+; Contract · With ACC zero, read the byte at $FF of page one into A5 and leave A1 at $FE.
 read_last_editor_byte:
     SUBK 1                    ; 2F8E −К
     ST A1                     ; 2F8F ↑А

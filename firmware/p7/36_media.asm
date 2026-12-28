@@ -200,6 +200,9 @@ write_tape_variables:
     CALL begin_read_last_editor_byte ; 36D8 ПВ ?
     CALL decrement_b2         ; 36DA ПВ ?
     CALL skip_pair_and_read_marker ; 36DC ПВ ?
+
+; Static call candidate from $3615, on the untaken side of the string test at $360E. No session has run it.
+copy_41_to_expression_cell:
     ADD [$41]                 ; 36DE +Я ?
     ST [expression_cell]      ; 36E0 ↑Я ?
     SUB A6                    ; 36E2 −А ?
