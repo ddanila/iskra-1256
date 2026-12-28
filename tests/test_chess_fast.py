@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import chess
 
-from tools.chess_fast import POSITIONS, Perft, compare, wander
+from tools.chess_fast import POSITIONS, Perft, compare, kings, wander
 from tools.chess_search import agree, build, counts
 
 
@@ -14,6 +14,7 @@ class ChessMoves(unittest.TestCase):
         program = Perft()
         jobs = [(chess.Board(fen), depth - 1) for fen, depth in POSITIONS.values()]
         jobs += [(wander(seed), 1) for seed in range(300)]
+        jobs += [(kings(seed), 2) for seed in range(300)]
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda job: compare(program, *job), jobs))
 

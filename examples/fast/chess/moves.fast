@@ -92,7 +92,8 @@ export proc attacked(target: byte): byte
                 return 1
             end
         else if kind == 3
-            if gap == ways[way]
+            // The step number 1 stands for all those of a knight.
+            if way != 1 and gap == ways[way]
                 return 1
             end
         else
