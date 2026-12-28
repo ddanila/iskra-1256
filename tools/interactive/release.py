@@ -10,6 +10,7 @@ from ..fast.mandelbrot import grid
 from ..trainer import KEYS
 from .examples import EXAMPLES, source
 from .machines import OUT, compiled, screen, stored, typed
+from .ports import SOURCES
 from .rom import asm, build, codes
 from .rom.machine import contacts, session
 
@@ -22,6 +23,27 @@ print x
 <LIST>
 <RUN>"""
 STEPS = 60000
+GAMES = {
+    "motion": "Motion",
+    "life": "Life",
+    "pong": "Pong",
+    "game2048": "2048",
+    "sokoban": "Sokoban",
+    "xonix": "Xonix",
+    "piton": "Piton",
+    "ochko": "Ochko",
+    "junkyard": "Junkyard",
+    "maze": "Maze",
+    "laser": "Laser",
+    "cascade": "Cascade",
+    "treasure-island": "Treasure Island",
+    "seabattle": "Sea Battle",
+    "chess4": "Small chess",
+}
+
+
+def port(name):
+    return (SOURCES / (name + ".fi")).read_text()
 
 
 def replay(text=EDIT):
@@ -71,7 +93,7 @@ def verify(name):
 def waits():
     """ROM ranges whose return address tells what a key is wanted for."""
     _, (_, _, symbols), cost = build()
-    names = dict(read="key", number="readnumber", key="s_key")
+    names = dict(read="key", number="readnumber", key="s_key", text="s_ask")
     return {
         use: [symbols[name.upper()], symbols[name.upper()] + cost[name]]
         for use, name in names.items()
@@ -97,6 +119,10 @@ def export():
         programs={
             name: dict(title=title, source=source(name), input=keys)
             for name, (title, keys, _) in EXAMPLES.items()
+        }
+        | {
+            name: dict(title=title, group="Ports of П7 programs", source=port(name))
+            for name, title in GAMES.items()
         },
     )
     (OUT / "interactive.json").write_text(

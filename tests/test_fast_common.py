@@ -312,7 +312,7 @@ print n + 1"""
         self.both(text, want="39")
         names = keyboard_source(text)[2]
         # two calls one, and x in four keeps its value between calls.
-        self.assertEqual(names["x"], "one.x three.x")
+        self.assertEqual(names["x"], "one.x/three.x")
         self.assertEqual(names["x2"], "two.x")
         self.assertEqual(names["x3"], "four.x")
 

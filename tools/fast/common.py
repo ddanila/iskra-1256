@@ -742,9 +742,11 @@ def keyboard_source(text, strict=True):
     keyboard = Keyboard(Parser(strict).parse(text))
     rows, origins = keyboard.lines()
     if len(keyboard.taken) > keyboard.NAMES or keyboard.room() > keyboard.ROOM:
-        raise ValueError(f"line 1: too many names to type, the limit is {keyboard.NAMES}")
+        raise ValueError(
+            f"line 1: too many names to type, the limit is {keyboard.NAMES}"
+        )
     names = {
-        typed: " ".join(
+        typed: "/".join(
             ".".join([*([s.owner.name] if s.owner else []), s.name]) for s in symbols
         )
         for typed, symbols in keyboard.taken.items()
