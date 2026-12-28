@@ -211,6 +211,8 @@ class Parser:
             self.take("(")
             left = "random", self.expression()
             self.take(")")
+        elif s[0] == '"' and len(s) == 3 and s[1] in SCREEN:
+            left = "number", 32 + SCREEN.index(s[1])
         else:
             require(s[0] != '"', "text belongs in print, write, put or table")
             left = self.reference(s)
@@ -529,6 +531,11 @@ class Parser:
         self.emit("put", self.items(True))
 
     def do_input(self):
+        """A number for a variable, or text for name[from : count]."""
+        if self.ts[1:2] == ["["]:
+            cut = self.slice()
+            require(cut and cut[1].kind == "bytes", "text needs name[from : count]")
+            return self.emit("ask", *cut[1:])
         self.emit("input", self.scalar())
 
     def do_key(self):

@@ -1,0 +1,168 @@
+// © LLM, Danila Sukharev, 2026. After software/ochko.txt, unknown author, c. 1980s.
+// The card game 21 against the bank. 1 takes a card and 0 stops.
+byte answer[3]
+word bank = 500
+word stake
+word yours
+word mine
+word card
+word more
+// The random number, 26 bits long, in two halves.
+word low
+word high
+byte pressed
+
+// The seed is longer than a word holds.
+proc read_seed()
+    print "ВВЕДИ ЧИСЛО НЕ МЕНЕЕ 7 ЗНАКОВ"
+    key pressed
+    while pressed != 81
+        put pressed + 48
+        times_five()
+        low = low * 2 + pressed
+        high = (high * 2 + (low shr 13)) and 8191
+        low = low and 8191
+        key pressed
+    end
+    print
+end
+
+proc times_five()
+    low *= 5
+    high = (high * 5 + (low shr 13)) and 8191
+    low = low and 8191
+end
+
+// Multiply by 3125 up to 36 times. The card is 0 to 9.
+proc shuffle()
+    repeat
+        for i = 1 to 5
+            times_five()
+        end
+        more += 1
+    until more > 36
+    card = (high * 5 + (low * 5 shr 13)) shr 12
+end
+
+proc ask()
+    print "    БУДЕТЕ  ИГРАТЬ?"
+    print "     ОТВЕТЫ: ДА, НЕТ"
+    input answer[0 : 3]
+end
+
+proc bet()
+    print "В БАНКЕ ", bank, " РУБЛИКОВ"
+    while true
+        print "НА СКОЛЬКО ИДЕТЕ?"
+        input stake
+        if stake <= bank
+            break
+        end
+        print "ДА ВЫ РВАЧ!"
+    end
+    if stake == bank
+        print "НУ ВЫ И НАХАЛ!"
+    else if stake <= (bank - 1) / 50
+        print "ЧТО, ИНЖЕНЕР, ПУСТО В КАРМАНЕ?"
+    else if stake > bank / 2
+        print "ВЫ АЗАРТНЫ, ПАРАМОША!"
+    end
+    print "ТОГДА ПОИГРАЕМ!"
+end
+
+proc deal()
+    print "РУКИ МЫЛИ?"
+    while yours < 21
+        if yours == 17
+            print "ВПЕРЕД, ЯНЫЧАР!"
+        else if yours == 18
+            print "РИСКНИ ЕЩЕ, ПРИЯТЕЛЬ!"
+        else if yours == 19
+            print "А ВДРУГ ПОВЕЗЕТ!?"
+        else if yours == 20
+            print "ДЖЕНТЕЛЬМЕНЫ ТАК НЕ ПОСТУПАЮТ"
+        end
+        print "БЕРИТЕ КАРТУ"
+        input more
+        if more == 0
+            return
+        end
+        // There is no card of five.
+        repeat
+            shuffle()
+        until card != 3
+        yours += card + 2
+        print "У ВАС, МАЭСТРО  ", yours : 3, " ОЧКОВ"
+    end
+    if yours == 21
+        print "ДА ВЫ В РУБАШКЕ РОДИЛИСЬ"
+    end
+end
+
+proc comment()
+    if yours > 21
+        return
+    end
+    if yours > 18
+        print "ВЕЗЕТ ЖЕ ЭТОМУ ТОЛСТОМУ"
+    else if yours < 15
+        print "НЕ БОЙТЕСЬ ВЫИГРАТЬ, САМА БОЮСЬ"
+    end
+    print "ТРУС В КАРТЫ НЕ ИГРАЕТ"
+end
+
+proc settle()
+    mine = 0
+    if yours <= 21
+        print "ИГРАЮ СЕБЕ"
+        shuffle()
+        mine = card + 16
+        if mine > 21
+            print "КАЖЕТСЯ Я ПЕРЕБРАЛА"
+            mine = 0
+        else
+            print "У МЕНЯ ", mine : 3, " ОЧКОВ"
+        end
+    end
+    if yours <= 21 and mine < yours
+        print "ВЫ ВЫИГРАЛИ, МАЭСТРО!"
+        print "ЧАСТО НЕ ВЫИГРЫВАЙТЕ. ПОТЕРЯЕТЕ ПАРТНЕРОВ!"
+        bank -= stake
+    else
+        print "ТРЕНИРУЙТЕСЬ НА КОШКАХ, А НЕ НА ЭВМ!"
+        print "ПЛАЧТЕ БОЛЬШЕ - КАРТА СЛЕЗУ ЛЮБИТ"
+        print "ГОНИТЕ БАБКИ, МАЭСТРО!"
+        print "ИСПЫТАЙТЕ СВОЕ СЧАСТЬЕ, ГОСПОДА"
+        bank += stake
+    end
+    if bank > 950 and bank <= 1000
+        print "КЛИЕНТ СОЗРЕВАЕТ! ВАЛИДОЛ В АПТЕЧКЕ!"
+    else if bank > 900 and bank <= 950
+        print "СЧИТАЙТЕ НАЛИЧНОСТЬ, МАЭСТРО!"
+    else if bank < 50
+        print "А МОЖНО С ВАМИ РАСПЛАТИТЬСЯ ИМС?"
+    end
+    if bank
+        print "ИГРА ПРОДОЛЖАЕТСЯ, МАЭСТРО!"
+    else
+        print "БАНК СОРВАН. ИГРОКА ИЗ МЕНЯ НЕ ВЫШЛО."
+        print "ПЕРЕКВАЛИФИЦИРУЮСЬ В УПРАВДОМЫ"
+    end
+end
+
+read_seed()
+print "          ОЧКО - ИГРА"
+print "         ИНТЕЛЛЕКТУАЛОВ"
+while bank
+    ask()
+    if answer[0] != "Д"
+        put 3
+        print "ПРИЯТНОГО ВАМ ОТДЫХА"
+        break
+    end
+    bet()
+    deal()
+    comment()
+    settle()
+    yours = 0
+end

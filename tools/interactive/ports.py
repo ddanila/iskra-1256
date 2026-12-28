@@ -13,8 +13,9 @@ from pathlib import Path
 from statistics import median
 
 from ..compatibility import listing
-from ..console import encode
+from ..console import SCREEN, encode
 from ..fast.common import keyboard_source
+from ..trainer import KEYS
 from .corpus import firmware
 from .machines import OUT, compiled, stored, typed
 from .observer import run
@@ -52,7 +53,8 @@ class Screen:
         elif code in (3, 14, 15):
             self.clear()
         elif code == 8:
-            self.x = max(self.x - 1, 0)
+            if self.x or self.y:
+                self.y, self.x = divmod(self.y * WIDTH + self.x - 1, WIDTH)
         elif code == 9:
             self.x += 1
         elif code == 10:
@@ -67,6 +69,15 @@ class Screen:
 
     def text(self):
         return ["".join(row).rstrip() for row in self.rows]
+
+    def picture(self, characters):
+        """Where each of these characters is."""
+        return {
+            (y, x, c)
+            for y, row in enumerate(self.rows)
+            for x, c in enumerate(row)
+            if c in characters
+        }
 
 
 def pictures(events):
@@ -218,6 +229,269 @@ def field(events, keys):
     return gaps([at for at, *_ in found]), [f[1:] for f in found[: FLIGHT[-1][0]]]
 
 
+# П7 shows a Latin letter where one looks the same.
+LOOKS = str.maketrans("АВЕКМНОРСТХ", "ABEKMHOPCTX")
+
+
+def look(text):
+    return text.translate(LOOKS)
+
+
+def letters(codes):
+    text = "".join(SCREEN[c] for c in codes if c >= 32)
+    return look(text)
+
+
+def crawl(events, keys):
+    """Follow the python of Piton from its keys and the mice that it reaches."""
+    screen, body, growth, mice = Screen(), [(7, 31)], 0, 0
+    mouse, seconds, last, skin = None, [], None, ord("v")
+    for code, at in events:
+        code &= 127
+        if code == 3:
+            screen.clear()
+            continue
+        place = screen.y, min(screen.x, WIDTH - 1)
+        screen.write(code)
+        if code == ord("9") and mouse and place != mouse[0]:
+            if body[-1] != mouse[0]:
+                raise ValueError("a mouse escaped from the python")
+            growth += mouse[1]
+            mice += 1
+        if chr(code) in "123456789" and (mouse is None or code != skin):
+            if screen.text()[place[0]].count("=") == 0:
+                mouse = place, code - 48
+        if code != skin:
+            continue
+        if last is None:
+            last = at
+            continue
+        heading = next(
+            (k for k, t in reversed(keys) if t < at and k in range(1, 10)), 5
+        )
+        heading = 5 if len([k for k in keys if k[1] < at]) < 2 else heading
+        dy, dx = 1 - (heading - 1) // 3, (heading - 1) % 3 - 1
+        if growth:
+            growth -= 1
+        else:
+            body.pop(0)
+        old = body[-1] if body else place
+        body.append(place)
+        if len(body) > 1 and place != (old[0] + dy, old[1] + dx):
+            raise ValueError(f"the python went from {old} to {place} on {heading}")
+        cells = {(y, x) for y, x, _ in screen.picture(chr(skin))}
+        if cells != set(body):
+            raise ValueError(f"the python is at {sorted(cells)}, not {body}")
+        seconds.append((at - last) / 1e7)
+        last = at
+    numbers = re.findall(r"= *(\d+)", "\n".join(screen.text()))
+    return seconds, [mice, [int(n) for n in numbers]]
+
+
+def hunt(play_):
+    """Steer the python to the first mouse and on into a wall."""
+    keys = after(9000, bytes([1]))
+    display, pressed = play_(keys + finish(6000))
+    # The first mouse starts with a value of nine.
+    screen = Screen()
+    for code, _ in display:
+        if code == ord("9"):
+            y, x = screen.y, screen.x
+            break
+        screen.write(code)
+    dy, dx = y - 7, x - 31
+    both = min(abs(dy), abs(dx))
+    diagonal = 5 + (dx > 0) - (dx < 0) - 3 * ((dy > 0) - (dy < 0))
+    straight = 5 + ((dx > 0) - (dx < 0) if abs(dx) > both else 0)
+    straight -= 3 * ((dy > 0) - (dy < 0)) if abs(dy) > both else 0
+    moves_ = [(2, diagonal), (2 + both, straight)]
+    if not both:
+        moves_ = [(2, straight)]
+    elif straight == 5:
+        moves_ = moves_[:1]
+    last = pressed[-1][1]
+    for step, key in moves_:
+        display, _ = play_(keys + finish(20000))
+        at = [at for code, at in display if code & 127 == ord("v")][step]
+        keys += after((at - last) / 10000, bytes([key]))
+        last = at
+    return keys + finish(30000)
+
+
+def hands(events, keys):
+    """Check the rules of Ochko. Each machine draws its own cards."""
+    text = letters(c & 127 if c != 10 else 32 for c, _ in events)
+    bank, stake, hand, played = 500, 25, 0, []
+    for what, number in re.findall(
+        look(r"(БАНКЕ|МАЭСТРО  |У МЕНЯ|ПЕРЕБРАЛА) *(\d*)"), text
+    ):
+        if what == look("БАНКЕ"):
+            if played and int(number) != bank:
+                raise ValueError(f"the bank has {number}, not {bank}")
+            hand = 0
+        elif what == look("МАЭСТРО  "):
+            card = int(number) - hand
+            hand += card
+            if card not in (2, 3, 4, 6, 7, 8, 9, 10, 11):
+                raise ValueError(f"there is no card of {card}")
+            if hand > 21:
+                bank += stake
+                played.append("bust")
+        else:
+            mine = int(number) if number else 0
+            bank += stake if mine >= hand else -stake
+            played.append("stand")
+    seconds = []
+    for i, (_, at) in enumerate(keys):
+        until = keys[i + 1][1] if i + 1 < len(keys) else float("inf")
+        answer = [(c & 127, t) for c, t in events if at < t < until and c & 127 > 32]
+        if letters(c for c, _ in answer).startswith(look("УВАС")):
+            seconds.append((answer[0][1] - at) / 1e7)
+    return seconds, [len(played) == HANDS, look("ОТДЫХА") in text]
+
+
+def dealer(play_):
+    """Take cards up to 17 for some hands. What to press depends on the cards."""
+    keys = p7_keys(["1234567"])
+    yes, stake, card = map(look, ("НЕТ", "ИДЕТЕ", "КАРТУ"))
+    dealt = 0
+    while True:
+        text = letters(c & 127 for c, _ in play_(keys)[0])
+        prompt = max((yes, stake, card), key=text.rfind)
+        if prompt == yes:
+            dealt += 1
+            if dealt > HANDS:
+                return keys + bytes([KEYS["Н"], ENTER])
+            answer = "ДА"
+        elif prompt == stake:
+            answer = "25"
+        else:
+            hand = text[text.rfind(stake) :]
+            scores = re.findall(look(r"МАЭСТРО +(\d+)"), hand)
+            answer = "1" if not scores or int(scores[-1]) < 17 else "0"
+        keys += bytes(KEYS[c] for c in answer) + bytes([ENTER])
+
+
+def yard(rows):
+    """The robots, the scrap and the player of Junkyard, and the status line."""
+    found = {"()": set(), "##": set(), "[]": set(), "**": set()}
+    for y, row in enumerate(rows[:13]):
+        for x in range(2, len(row), 2):
+            if row[x : x + 2] in found:
+                found[row[x : x + 2]].add((y, x // 2 - 1))
+    return found, [int(n) for n in re.findall(r"\d+", rows[14])]
+
+
+def chase(events, keys):
+    """Check each move of Junkyard. Each machine makes its own yards."""
+    seconds, checked = [], 0
+    for key, before, rows, time in turns(events, keys):
+        was, numbers = yard(before)
+        now, after_ = yard(rows)
+        if key > 9 or not was["[]"] or not numbers[1]:
+            continue
+        ((y, x),) = was["[]"]
+        to = y, x
+        if key == 0:
+            if not numbers[2]:
+                continue
+            ((to),) = now["[]"] or now["**"]
+        elif key != 5:
+            to = y + 1 - (key - 1) // 3, x + (key - 1) % 3 - 1
+        if to in was["##"] or not (0 <= to[0] < 13 and 0 <= to[1] < 25):
+            continue
+        moved = [
+            (a + (to[0] > a) - (to[0] < a), b + (to[1] > b) - (to[1] < b))
+            for a, b in was["()"]
+        ]
+        checked += 1
+        seconds.append(time)
+        if to in was["()"] or to in moved:
+            ok = now["**"] == {to}
+        else:
+            crashed = [m for m in moved if m in was["##"] or moved.count(m) > 1]
+            left = set(moved) - set(crashed)
+            points = numbers[3] + len(crashed) * (20 if key == 5 else 10)
+            ok = after_[3] == points
+            if left:
+                ok &= now["()"] == left and now["[]"] == {to}
+                ok &= now["##"] == was["##"] | set(crashed)
+            else:
+                ok &= after_[0] == numbers[0] + 1
+        if not ok:
+            raise ValueError("\n".join((f"key {key}", *before, *rows)))
+    return seconds, [checked >= 20]
+
+
+def labyrinth(seed):
+    """The maze that both versions of Maze build from a seed, and its goal."""
+    ahead = (-15, 1, 15, -1)
+    cells = list(":" * 15 + (":" + "#" * 13 + ":") * 13 + ":" * 15)
+    path, goal, deepest = [16], 16, 0
+    cells[16] = " "
+    while path:
+        seed = seed * 7 % 997
+        turn = seed * 4 // 997
+        while path:
+            for d in (turn, turn + 1, turn + 2, turn + 3):
+                near, far = (path[-1] + ahead[d % 4] * n for n in (1, 2))
+                if cells[near] == "#" and cells[far] == "#":
+                    break
+            else:
+                path.pop()
+                continue
+            cells[near] = cells[far] = " "
+            path.append(far)
+            if len(path) - 1 >= deepest:
+                goal, deepest = far, len(path) - 1
+            break
+    return "".join(cells), goal
+
+
+def explore(play_):
+    """Start the same maze on each machine, look at the map and walk to the exit."""
+    cells, goal = labyrinth(SEED)
+    seeds = {labyrinth(n)[0]: n for n in range(1, 997)}
+
+    def started(wait):
+        keys = after(wait, bytes([START])) + after(15000, bytes([5]))
+        screen = Screen()
+        for code, _ in play_(keys + finish(2000))[0]:
+            screen.write(code)
+        rows = "".join(row.ljust(64)[44:59] for row in screen.text()[:15])
+        return seeds[rows.replace("*", " ").replace("X", " ")]
+
+    wait, step = 12000, None
+    seed = started(wait)
+    while seed != SEED:
+        if step is None:
+            step = 400 / ((started(wait + 400) - seed) % 996)
+        wait += (SEED - seed) % 996 * step
+        seed = started(wait)
+    ways = {16: []}
+    queue = [16]
+    for p in queue:
+        for d, move in enumerate((-15, 1, 15, -1)):
+            if cells[p + move] == " " and p + move not in ways:
+                ways[p + move] = [*ways[p], d]
+                queue.append(p + move)
+    heading = 1 if cells[17] == " " else 2
+    keys = [5, 6, 6, 6, 6, 8]
+    for d in ways[goal][1:]:
+        keys += {0: [], 1: [6], 2: [6, 6], 3: [4]}[(d - heading) % 4] + [8]
+        heading = d
+    return after(wait, bytes([START])) + presses(keys, 15000, 700)
+
+
+def views(events, keys):
+    """Every picture of Maze after the first."""
+    found = [
+        (time, [letters(map(ord, row)).rstrip() for row in rows])
+        for key, _, rows, time in turns(events, keys)
+    ]
+    return [time for time, _ in found[2:-1]], [rows for _, rows in found]
+
+
 def pilot(play_):
     """Press the keys of Xonix at the same steps of the game on each machine.
 
@@ -309,7 +583,7 @@ def play(port):
     want = None
     for machine, row in rows.items():
         seconds, seen = port.follow(*row.pop("play"))
-        if not seconds or len(seen) < 2:
+        if not seconds or not seen:
             raise ValueError(f"{port.name} on {machine} made no step")
         row["seconds"] = median(seconds)
         if want is None:
@@ -348,6 +622,9 @@ def rally(first):
 
 # ПУСК starts a game of 2048.
 START = 81
+# Which of the 996 mazes to walk through.
+SEED = 123
+ENTER, HANDS = 81, 3
 # Cut the sea in two, go right, go up and back into the trail, then cut again.
 # 255 ends the run.
 COLUMN = 8
@@ -370,6 +647,16 @@ def solution(wait):
     return first + presses([START], 300, 6000)[:-5] + presses([6, 6, 5, 4], 6000, 600)
 
 
+def salvage(wait):
+    """Play six yards of Junkyard."""
+    keys = b""
+    for _ in range(6):
+        keys += presses([START], wait, 1)[:5]
+        keys += presses([5, 6, 5, 0, 5, 8, 5, 5, 5], 8000, 1200)[:-5]
+        wait = 1200
+    return keys + finish(1200)
+
+
 PORTS = [
     Port("life", "generation", life_p7(), life(), generations, ram=8192),
     Port(
@@ -388,6 +675,10 @@ PORTS = [
     ),
     Port("sokoban", "step", solution(9000), solution(9000), steps),
     Port("xonix", "step", pilot, pilot, field),
+    Port("piton", "step", hunt, hunt, crawl, ram=8192),
+    Port("ochko", "card", dealer, dealer, hands),
+    Port("maze", "view", explore, explore, views),
+    Port("junkyard", "move", salvage(15000), salvage(3000), chase),
 ]
 
 

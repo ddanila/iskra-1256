@@ -36,6 +36,7 @@ HEAD = {
     "table": "TABLE ",
     "dec": "DEC ",
     "dprint": "DPRINT ",
+    "ask": "INPUT ",
     "bcdadd": "BCDADD ",
     "bcdsub": "BCDSUB ",
     "let": "",
@@ -49,7 +50,7 @@ HEAD |= {s: "END" for s in ("end", "endif", "endw", "endf", "endp")}
 # What follows the word. "expr" starts at an operand, "rest" at an operator.
 BODY = {
     "none": "else break continue return repeat end endif endw endf endp",
-    "expr": "if while until wait at print write put",
+    "expr": "if while until wait at print write put ask",
     "test": "elif",
     "var": "input key poll dprint",
     "exact": "dec",

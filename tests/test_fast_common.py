@@ -4,11 +4,14 @@ import random
 import unittest
 from pathlib import Path
 
-from tools.fast.common import keyboard_source, native_source
+from tools.fast.common import GLYPHS, keyboard_source, native_source
 from tools.fast.compiler import Compiler
 from tools.fast.runtime import run
 from tools.interactive.machines import compiled, screen, typed
+from tools.interactive.rom.codes import contact_glyphs
 from tools.interactive.rom.machine import after
+from tools.fast.syntax import SCREEN
+from tools.trainer import KEYS
 
 
 class Programs:
@@ -163,7 +166,7 @@ class CommonLanguage(unittest.TestCase):
         self.both(
             "byte k\nkey k\nprint k\nword n\ninput n\nprint n\npoll k\nprint k",
             bytes([44, 1, 2, 81]),
-            "44\n12\n255",
+            "44\n12\n12\n255",
         )
         # A wait ends at a key, which the next poll takes.
         text = "byte k\nword n\nwhile k != 9\nwait 1000\npoll k\nn += 1\nprint k\nend"
@@ -210,6 +213,27 @@ put field[250 : 12], field[900 : 124], field[i : 2]"""
         for text in ('word a[9]\na[0] = "A"', 'byte a[2]\na[1] = "AB"'):
             with self.subTest(text), self.assertRaises(ValueError):
                 typed(text)
+
+    def test_text_input(self):
+        glyphs = [32 + SCREEN.index(c) for c in GLYPHS.ljust(256)]
+        self.assertEqual(glyphs, contact_glyphs())
+        text = """byte name[300]
+write "НИК? "
+input name[254 : 4]
+put name[254 : 4], "!"
+if name[254] == "Д"
+    put "ДА"
+end
+input name[0 : 2]
+put name[0 : 2]
+word n
+input n
+print n + 1"""
+        text = text.replace("300", "512")
+        keys = (
+            [KEYS[c] for c in "ДА"] + [81] + [KEYS[c] for c in "XYZ"] + [81, 4, 1, 81]
+        )
+        self.both(text, bytes(keys), "nИk? Дa\nДa  !ДaXY\nXY41\n42")
 
     def test_division(self):
         edges = (0, 1, 2, 9, 127, 128, 129, 255, 256, 999, 32768, 65535)

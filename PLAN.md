@@ -48,7 +48,7 @@ Every common program must still compile with native FAST and give the same resul
 [What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
 
 1. Port the other games, as
-   [the first five](docs/interactive.md#ports-of-п7-programs) were.
+   [the first ones](docs/interactive.md#ports-of-п7-programs) were.
    Compare time, memory and key presses with П7 on the same inputs.
 2. Speed up fixed-point multiplication in native FAST, which takes three times as long
    as the ROM over the common Mandelbrot.

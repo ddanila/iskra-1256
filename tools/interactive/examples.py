@@ -12,8 +12,8 @@ EXAMPLES = {
     "sieve": ("Sieve", "", "15"),
     "sort": ("Bubble sort", "", "1 3 4 7"),
     "checksum": ("Byte checksum", "", "128"),
-    "calculator": ("Calculator · number, operator, number", "13\n*4\n", "52"),
-    "game": ("Guess the number · 1 to 99", "12\n55\n37\n", "+-37"),
+    "calculator": ("Calculator · number, operator, number", "13\n*4\n", "13 4 52"),
+    "game": ("Guess the number · 1 to 99", "12\n55\n37\n", "12 +55 -37 37"),
     "decimal": ("Packed decimal", "", "9007199254741000 9007199254740993"),
     "mandelbrot": ("Mandelbrot · 32 × 16", "", None),
 }

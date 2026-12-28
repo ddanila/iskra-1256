@@ -8,6 +8,7 @@ from pathlib import Path
 from tools.interactive.examples import EXAMPLES
 from tools.interactive.release import replay, verify
 from tools.interactive.rom.machine import after, contacts, session
+from tools.trainer import KEYS
 
 PRECEDENCE = {
     **{"or": 1, "xor": 2, "and": 3},
@@ -169,9 +170,16 @@ class ResidentRom(unittest.TestCase):
 
     def test_keys(self):
         enter = bytes([81])
-        self.check("12345", "input n\nprint n\n<RUN>", bytes([1, 2, 3, 4, 5]) + enter)
-        self.check("?3 1", "input n\n<RUN>", bytes([1, 44]) + enter)
+        self.check("12345\n12345", "input n\nprint n\n<RUN>", bytes([1, 2, 3, 4, 5]) + enter)
+        self.check("1?3 1", "input n\n<RUN>", bytes([1, 44]) + enter)
         self.check("44", "key n\nprint n\n<RUN>", bytes([44]))
+        self.check(
+            "Д!2\nne\nne",
+            "byte a[4]\ninput a[1 : 2]\nput a[1 : 2]\n<RUN>",
+            bytes([KEYS["Д"], 94]),
+            "<CONTINUE>",
+            bytes(KEYS[c] for c in "НЕ") + enter,
+        )
         self.check(
             "!1\n44", "key n\nprint n\n<RUN>", bytes([94]), "<CONTINUE>", bytes([44])
         )

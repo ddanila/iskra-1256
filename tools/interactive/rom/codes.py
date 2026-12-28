@@ -16,6 +16,7 @@ STATEMENTS = (
     *("call", "print", "write", "put", "input", "key", "poll", "wait", "at"),
     *("word", "byte", "array", "warray", "pages", "table"),
     *("dec", "dprint", "bcdadd", "bcdsub"),
+    "ask",  # input into an array
     "stop",  # ends an immediate statement
 )
 STATEMENT = {n: i for i, n in enumerate(STATEMENTS)}

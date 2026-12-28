@@ -1,0 +1,226 @@
+// © LLM, Danila Sukharev, 2026. After software/junkyard.txt.
+// Lure the robots into each other and into the scrap. The digits step in eight
+// directions, 5 waits for twice the points and 0 jumps to a random place.
+const clear = 3
+const enter = 81
+const wide = 25
+const empty = 0
+const old_robot = 1
+const robot = 2
+const scrap = 3
+const player = 4
+const dead = 5
+table shapes = " .()()##[]**"
+byte yard[512]
+word robots[16]
+byte count
+byte level
+byte jumps
+byte over = 1
+byte points
+byte pressed
+word me
+word cell
+word score
+word record
+
+proc draw(p, what)
+    yard[p] = what
+    at p / wide, p mod wide * 2 + 2
+    put shapes[what * 2 : 2]
+end
+
+proc status()
+    if score > record
+        record = score
+    end
+    at 14, 0
+    write "УР", level : 4, "  РОБОТЫ", count : 4, "  ПРЫЖКИ", jumps : 4
+    write "  СЧЕТ", score : 7, "  РЕКОРД", record : 7
+end
+
+proc find_empty()
+    repeat
+        cell = random(325)
+    until yard[cell] == empty
+end
+
+// The distance between two columns or rows, squared.
+proc square(a, b)
+    a -= b
+    cell = a * a
+end
+
+proc begin()
+    put clear
+    for i = 0 to 12
+        at i, 2
+        for k = 1 to wide
+            put " ."
+        end
+    end
+    for i = 0 to 324
+        yard[i] = empty
+    end
+    me = 162
+    draw(me, player)
+    for i = 1 to 8
+        find_empty()
+        draw(cell, scrap)
+    end
+    byte most = level * 2 + 2
+    if most > 16
+        most = 16
+    end
+    count = 0
+    while count < most
+        find_empty()
+        word place = cell
+        square(place mod wide, me mod wide)
+        word far = cell
+        square(place / wide, me / wide)
+        if far + cell >= 10
+            robots[count] = place
+            count += 1
+            draw(place, robot)
+        end
+    end
+    status()
+end
+
+// All robots step at once. One that has not moved yet leaves its place free.
+proc chase()
+    for i = 0 to count - 1
+        yard[robots[i]] = old_robot
+    end
+    for i = 0 to count - 1
+        word from = robots[i]
+        word next = from
+        if from mod wide < me mod wide
+            next += 1
+        else if from mod wide > me mod wide
+            next -= 1
+        end
+        if from / wide < me / wide
+            next += wide
+        else if from / wide > me / wide
+            next -= wide
+        end
+        if yard[from] == old_robot
+            draw(from, empty)
+        end
+        byte there = yard[next]
+        if there == player
+            draw(next, dead)
+            over = 1
+            return
+        end
+        robots[i] = next
+        if there < robot
+            draw(next, robot)
+        else
+            draw(next, scrap)
+        end
+    end
+    // Two robots on one place are scrap now, and so is one that met scrap.
+    byte kept = 0
+    for i = 0 to count - 1
+        if yard[robots[i]] == scrap
+            score += points
+        else
+            robots[kept] = robots[i]
+            kept += 1
+        end
+    end
+    count = kept
+end
+
+proc turn(key_code)
+    points = 10
+    word to_row = me / wide
+    word to_column = me mod wide
+    if key_code == 0
+        if jumps == 0
+            return
+        end
+        jumps -= 1
+        find_empty()
+        draw(me, empty)
+        me = cell
+        draw(me, player)
+    else if key_code == 5
+        points = 20
+    else
+        to_row += 1 - (key_code - 1) / 3
+        to_column += (key_code - 1) mod 3 - 1
+        if to_row > 12 or to_column > 24
+            return
+        end
+        cell = to_row * wide + to_column
+        if yard[cell] == scrap
+            return
+        end
+        draw(me, empty)
+        me = cell
+        if yard[cell] == robot
+            draw(me, dead)
+            over = 1
+        else
+            draw(me, player)
+        end
+    end
+    if over == 0
+        chase()
+    end
+    if over
+        put 7
+    end
+    status()
+end
+
+proc title()
+    put clear
+    at 1, 1
+    put "С В А Л К А"
+    at 3, 1
+    put "СТОЛКНИ РОБОТОВ"
+    at 5, 1
+    put "7 8 9"
+    at 6, 1
+    put "4   6  ХОД"
+    at 7, 1
+    put "1 2 3"
+    at 9, 1
+    put "5  ЖДАТЬ"
+    at 10, 1
+    put "0  ПРЫЖОК"
+    at 13, 1
+    put "(C) LLM, DANILA SUKHAREV, 2026"
+end
+
+title()
+while true
+    if over
+        at 15, 1
+        put "ПУСК  ИГРАТЬ"
+    end
+    // Your timing chooses the yard.
+    repeat
+        cell = random(2)
+        poll pressed
+    until pressed != 255
+    if pressed == enter
+        score = 0
+        level = 0
+        jumps = 1
+        over = 0
+        count = 0
+    else if pressed < 10 and over == 0
+        turn(pressed)
+    end
+    if over == 0 and count == 0
+        level += 1
+        jumps += 1
+        begin()
+    end
+end

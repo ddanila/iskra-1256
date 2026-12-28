@@ -348,6 +348,36 @@ ST A1
 go save""",
     )
     yield (
+        "ask",
+        f"""set argc A0
+inc A0
+CALL span
+loop:
+CALL take
+eq B0 {COMMANDS["<STOP>"]} stop
+eq B0 81 spaces
+eq BE 0 loop
+set BC B0
+CALL glyphs_get
+ST B0
+CALL put
+CALL storechar
+JMP loop
+spaces:
+eq BE 0 done
+set B0 32
+CALL storechar
+JMP spaces
+done:
+CALL newline
+CALL arm
+page A4
+go next
+stop:
+set A0 argc 255
+go stopline""",
+    )
+    yield (
         "key",
         f"""inc A0
 ne held 255 have
@@ -1150,9 +1180,9 @@ JMP loop
 done:
 RET""",
     )
-    # name[from : count] after its mark
+    # name[from : count] after its mark. BE counts what is left from B7:A5 on.
     yield (
-        "slice",
+        "span",
         """inc A0
 ADD [A0]
 ADD [A0]
@@ -1162,8 +1192,8 @@ set argo B0
 set argp B1
 CALL eval
 inc A0
-eq B0 0 done
 set BE B0
+eq B0 0 done
 dec B0
 set B9 argp
 ADD B0
@@ -1177,23 +1207,49 @@ set B8 argo
 set B9 argp
 set A2 A1
 CALL index
-JMP loop
+done:
+RET
 carry:
 inc B9
-JMP final
-turn:
-inc B7
-page B7
+JMP final""",
+    )
+    yield (
+        "slice",
+        """CALL span
 loop:
+eq BE 0 done
 set B0 [A5]
 CALL put
-inc A5
 dec BE
-eq BE 0 done
-eq A5 0 turn
-ne BE 0 loop
+inc A5
+ne A5 0 loop
+inc B7
+page B7
+JMP loop
 done:
 RET""",
+    )
+    # Store B0 in the next element.
+    yield (
+        "storechar",
+        """page B7
+set [A5] B0
+dec BE
+inc A5
+ne A5 0 on
+inc B7
+on:
+RET""",
+    )
+    # The key that was held, or the next one.
+    yield (
+        "take",
+        """eq held 255 wait
+set B0 held
+set held 255
+RET
+wait:
+go key""",
     )
     yield (
         "readnumber",
@@ -1201,18 +1257,16 @@ RET""",
 set B3
 set A2
 loop:
-eq held 255 wait
-set B0 held
-set held 255
-JMP have
-wait:
-CALL key
-have:
+CALL take
 eq B0 {COMMANDS["<STOP>"]} stop
 eq B0 81 done
 ge B0 10 bad
 ge B3 26 bad
 set A5 B0
+ADD B0
+ADDI 48
+ST B0
+CALL put
 set B0 B2
 set B1 B3
 CALL doubleword
@@ -1228,6 +1282,7 @@ set B2 B0
 set B3 B1
 JMP loop
 done:
+CALL newline
 set B0 B2
 set B1 B3
 RET

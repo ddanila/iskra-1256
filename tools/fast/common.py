@@ -7,6 +7,13 @@ from .syntax import SCREEN
 
 BYTEWISE = ("+", "-", "*", "and", "or", "xor")
 SCALAR = ("word", "byte")
+# The character of each key contact.
+GLYPHS = (
+    "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩЗХФЫВАПРОЛД"
+    "ЖЭЧСМИТЬБЮЯ                                                     "
+    "                   #       = ><?            JCUKENG[]ZHFYWAPROLD"
+    "V  SMITXB@Q"
+)
 
 # Procedures and variables that a compiled program includes when it uses them.
 # All run on the original processor, like the program itself.
@@ -96,8 +103,10 @@ end""",
     byte k = next_key()
     while k != 81
         n = n * 10 + digits[k]
+        put(48 + k)
         k = next_key()
     end
+    newline()
     return n
 end""",
     "pick": """proc pick(limit: word): word
@@ -125,6 +134,8 @@ CELLS = {
     "seed": "word seed = 1",
     # An index above 9 stops the program, as a wrong key should.
     "digits": "table digits = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9",
+    "glyphs": "table glyphs = "
+    + ", ".join(str(32 + SCREEN.index(c)) for c in GLYPHS.ljust(256)),
 }
 EXTERNAL = {
     "put": ("display", "put(code: byte)"),
@@ -413,6 +424,29 @@ class Native:
             f"{self.name(symbol)} = {text if symbol.kind == 'word' else f'byte({text})'}"
         )
 
+    def do_ask(self, symbol, start, count):
+        self.use("put")
+        at, left, k = self.fresh("at"), self.fresh("left"), self.fresh("k")
+        item = f"{self.name(symbol)}[checked_index({at})]"
+        self.add(f"word {at} = {self.word(start)}")
+        self.add(f"byte {left} = {self.byte(count)}")
+        self.add(f"byte {k} = {self.use('next_key')}()")
+        self.add(f"while {k} != 81")
+        self.add(f"if {left} != 0")
+        self.add(f"{item} = {self.use('glyphs')}[{k}]")
+        self.add(f"put(glyphs[{k}])")
+        self.add(f"{at} += 1")
+        self.add(f"{left} -= 1")
+        self.add("end")
+        self.add(f"{k} = next_key()")
+        self.add("end")
+        self.add(f"while {left} != 0")
+        self.add(f"{item} = 32")
+        self.add(f"{at} += 1")
+        self.add(f"{left} -= 1")
+        self.add("end")
+        self.add(self.use("newline") + "()")
+
     def do_key(self, symbol):
         self.set(symbol, self.use("next_key") + "()")
 
@@ -573,6 +607,8 @@ class Keyboard:
         if op == "copy":
             symbol, start, text = args
             return f'{self.name(symbol)}[{self.text(start)}] = "{text}"'
+        if op == "ask":
+            return "input " + next(self.items([("slice", *args)]))
         if op == "update":
             return f"{self.text(args[1])} {args[0]}= {self.text(args[2])}"
         if op == "declare":

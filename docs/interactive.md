@@ -89,6 +89,7 @@ These statements work in both kinds of common program.
 | `at 3, 20` | Move the cursor to row 3, column 20 |
 | `put 42, "+", board[8 : 16]` | Send codes, text or 16 elements from element 8 |
 | `input n` | Wait for a number and Enter |
+| `input name[0 : 8]` | Wait for a text and Enter, and fill the rest with spaces |
 | `key k` | Wait for a key and store its contact |
 | `poll k` | Store the last key pressed, or 255 for none. Do not wait |
 | `wait 200` | Wait 200 ms, or less if a key arrives |
@@ -207,8 +208,8 @@ reports the time of one step, the memory and the keys to type.
   also shows a page of rules, which the port leaves out.
 * **[Pong](../examples/fast/games/pong.fi)** moves the ball every 30 ms, as П7 does. It
   spends most of that in `wait`. The original needs keyboard interrupts to notice a
-  key in flight, and `poll` replaces them. The players have no names, because
-  there is no way to enter a text.
+  key in flight, and `poll` replaces them. The port does not ask
+  for the names of the players.
 * **[2048](../examples/fast/games/game2048.fi)** answers a move in 0.27 s against 0.82 s.
   Each machine draws its own random tiles, so the check follows the rules of the
   game and the score instead of comparing pictures.
@@ -220,12 +221,26 @@ reports the time of one step, the memory and the keys to type.
   presses each key at the same step of the game on all machines and compares every
   step through a capture and lost lives.
 
+* **[Piton](../examples/fast/games/piton.fi)** needs 8 KiB in П7 and fits 4 KiB here. A
+  step takes 18 ms against 200 ms, so the port waits 150 ms. The check steers the
+  python to a mouse and into a wall.
+* **[Ochko](../examples/fast/games/ochko.fi)** deals a card in 0.54 s against 1.1 s. Its
+  random numbers have 26 bits, which takes several statements on 16-bit words.
+  П7 keeps eight digits, so its cards come from its own rounding and differ from the
+  exact ones here. The check follows the rules and the bank.
+* **[Junkyard](../examples/fast/games/junkyard.fi)** moves in 0.09 s against 0.39 s. It
+  draws the places that changed, while П7 prints the whole yard as thirteen strings.
+* **[Maze](../examples/fast/games/maze.fi)** draws a view in 0.17 s against 0.44 s. It
+  makes the same mazes from the same numbers, so the check compares every view on the
+  way to the exit.
+
 Every port takes fewer keys to type than its original, from a sixth less for Sokoban to
-two thirds less for Life. In memory Sokoban and Xonix are larger than in П7.
+two thirds less for Life. In memory Sokoban, Xonix, Ochko and Junkyard are larger than in П7.
 
 The ports also showed where the notation misleads. `and` works on bits, so
 `x mod 12 and y mod 25` is not a test that both differ from zero. Write
-`x mod 12 > 0 and y mod 25 > 0`.
+`x mod 12 > 0 and y mod 25 > 0`. Both sides are always evaluated, so a test that keeps
+an index inside an array needs an `if` of its own.
 
 ## Why the notation looks like this
 

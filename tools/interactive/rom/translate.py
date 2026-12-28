@@ -17,7 +17,8 @@ SHAPES = {
     "nothing": "repeat",
     "amount": "wait",
     "place": "at",
-    "device": "input key poll",
+    "input": "input",
+    "device": "key poll",
     "listed": "print write put",
     "loop": "for",
     "words": "word",
@@ -133,6 +134,32 @@ bad:
 fail 7""",
     )
     yield "t_device", "try scalar\nemit lv\nRET"
+    # A number for a variable, or text for name[from : count].
+    yield (
+        "t_input",
+        f"""set newkind 1
+try name
+eq kind {ARRAY} text
+ge kind 3 bad
+emit lv
+RET
+text:
+page 1
+set A1 129
+set [A1] %ask
+set A6 origin
+CALL peek
+set items A7
+set sliced
+try expression
+ne sliced A7 odd
+emit !eol
+RET
+odd:
+fail 1
+bad:
+fail 7""",
+    )
     yield (
         "t_loop",
         """try scalar

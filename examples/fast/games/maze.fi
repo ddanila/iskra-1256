@@ -1,0 +1,215 @@
+// © LLM, Danila Sukharev, 2026. After software/maze.txt.
+// Find the way out of a maze that you see from inside. 8 steps ahead, 4 and 6
+// turn and 5 shows the map.
+const clear = 3
+const enter = 81
+const wide = 15
+const first = 16
+const wall = "#"
+// Walls beside you at three distances, and one that faces you.
+table walls = "#########:::::::::.........========================"
+table edge = 0, 9, 15, 18
+table high = 0, 3, 5, 6
+table compass = "СЕВЕР ВОСТОКЮГ    ЗАПАД "
+word steps[4]
+byte maze[225]
+word here
+word goal
+word heading
+word taken
+word seed
+byte pressed
+
+proc prepare()
+    steps[0] = 65521
+    steps[1] = 1
+    steps[2] = 15
+    steps[3] = 65535
+end
+
+// Walk to a random neighbour that is still wall. When stuck, go back along the
+// marks. The goal is where the walk was deepest.
+proc build()
+    word p = first
+    word depth = 0
+    word deepest = 0
+    word turn
+    put clear, "СТРОЮ ЛАБИРИНТ"
+    for i = 0 to 224
+        maze[i] = ":"
+        if i > 14 and i < 210 and i mod wide > 0 and i mod wide < 14
+            maze[i] = wall
+        end
+    end
+    maze[p] = " "
+    goal = p
+    while true
+        seed = seed * 7 mod 997
+        turn = seed * 4 / 997
+        word found = 0
+        while found == 0
+            byte tries = 4
+            while tries
+                word near = p + steps[turn]
+                if maze[near] == wall
+                    if maze[near + steps[turn]] == wall
+                        found = 1
+                        break
+                    end
+                end
+                turn = (turn + 1) and 3
+                tries -= 1
+            end
+            if found == 0
+                byte mark = maze[p]
+                maze[p] = " "
+                if p == first
+                    return
+                end
+                p -= steps[mark - 1] * 2
+                depth -= 1
+            end
+        end
+        put "."
+        maze[near] = " "
+        p = near + steps[turn]
+        maze[p] = turn + 1
+        depth += 1
+        if depth >= deepest
+            deepest = depth
+            goal = p
+        end
+    end
+end
+
+// The left or right side at a distance: a wall, or the end of a passage.
+proc side(depth, right, solid)
+    word from = edge[depth]
+    word across = edge[depth + 1] - from
+    word to_top = high[depth + 1]
+    word bar = 27
+    if solid
+        bar = depth * 9
+        word n = 0
+        for y = high[depth] to to_top - 1
+            if right
+                at y, 41 - from - n
+                put "/", walls[bar : n]
+                at 14 - y, 41 - from - n
+                put 92, walls[bar : n]
+            else
+                at y, from
+                put walls[bar : n], 92
+                at 14 - y, from
+                put walls[bar : n], "/"
+            end
+            n += 3
+        end
+    end
+    if right
+        from = 42 - from - across
+    end
+    for y = to_top to 14 - to_top
+        at y, from
+        put walls[bar : across]
+    end
+end
+
+proc view()
+    word ahead = steps[heading]
+    word left = steps[(heading + 3) and 3]
+    word p = here
+    put clear
+    at 1, 44
+    put "КОМПАС ", compass[heading * 6 : 6]
+    at 3, 44
+    write "ШАГИ", taken : 7
+    for depth = 0 to 2
+        side(depth, 0, maze[p + left] > 32)
+        side(depth, 1, maze[p - left] > 32)
+        p += ahead
+        if p == goal
+            at 7, 19
+            put "ВЫХОД"
+            return
+        end
+        if maze[p] > 32
+            word from = edge[depth + 1]
+            for y = high[depth + 1] to 14 - high[depth + 1]
+                at y, from
+                put walls[27 : 42 - from * 2]
+            end
+            return
+        end
+    end
+end
+
+proc map()
+    for y = 0 to 14
+        at y, 42
+        put "  ", maze[y * wide : wide]
+    end
+    at here / wide, here mod wide + 44
+    put "*"
+    at goal / wide, goal mod wide + 44
+    put "X"
+end
+
+proc step()
+    word next = here + steps[heading]
+    if maze[next] > 32
+        return
+    end
+    here = next
+    taken += 1
+    if here == goal
+        put clear, 7
+        print "ВЫХОД НАЙДЕН  ШАГИ", taken : 6
+        print
+        put "ПУСК  ЕЩЕ"
+    else
+        view()
+    end
+end
+
+prepare()
+put clear
+print "Л А Б И Р И Н Т"
+print
+print "8  ВПЕРЕД"
+print "4 6  ПОВОРОТ"
+print "5  КАРТА"
+print
+print "ПУСК"
+print
+put "(C) LLM, DANILA SUKHAREV, 2026"
+// Your timing chooses one of 996 mazes.
+seed = 1
+repeat
+    seed = seed mod 996 + 1
+    poll pressed
+until pressed != 255
+pressed = enter
+while true
+    if pressed == enter
+        build()
+        here = first
+        taken = 0
+        heading = 1
+        if maze[17] != " "
+            heading = 2
+        end
+        view()
+    else if pressed == 4
+        heading = (heading + 3) and 3
+        view()
+    else if pressed == 6
+        heading = (heading + 1) and 3
+        view()
+    else if pressed == 8
+        step()
+    else if pressed == 5
+        map()
+    end
+    key pressed
+end
