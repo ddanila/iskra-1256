@@ -1,5 +1,7 @@
 # Contemporary accounts of the Искра-1256
 
+[Laboratory replays and reference calculations](laboratory.md) · [Опыты на П7](laboratory-ru.md)
+
 ## Where to find sources
 
 | What you are looking for | Where to start |
@@ -257,7 +259,7 @@ spectrum to intensities. An EC 1040 in Ondřejov then filtered the data.
 
 ### A 64 KB machine at the Crimean Astrophysical Observatory
 
-K. K. Chuvaev reports that an Iskra-1256 connected to a microphotometer
+K. K. Chuvaev reports that an Iskra-1256 connected to a G3 microphotometer
 processed spectra of the galaxy NGC 5548 taken in 1985
 ([IAU proceedings, 1987, p. 204](https://doi.org/10.1017/S0074180900155135)).
 The observatory also published an [English abstract and Russian technical

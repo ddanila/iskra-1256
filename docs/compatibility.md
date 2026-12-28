@@ -21,6 +21,8 @@ For example, the last six lines of [library-03](../software/library-03.txt)
 supply the two vectors. The printed product is (−14, 0, 7). The regression
 also checks (1, 0, 0) × (0, 1, 0).
 
+See also the [laboratory reconstructions](laboratory.md) based on printed measurements.
+
 ## Results and sources
 
 For accounts of installations without surviving listings, see the

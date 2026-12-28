@@ -1,0 +1,246 @@
+{
+  "resistor": {
+    "title": "Мелких, Шейнкер, Базин. Исследование полупроводникового резистора, 2006, pp. 11–13",
+    "label": "Germanium · fig. 6",
+    "url": "https://study.urfu.ru/Aid/Publication/352/1/Lab_N33.pdf#page=11",
+    "file": "resistor.link",
+    "claims": [
+      [
+        "documented",
+        "Figure 6 shows ten rows plus a separate status reading. The manual fits ln R against reciprocal temperature."
+      ],
+      [
+        "reconstructed",
+        "Fit the ten tabulated pairs, excluding the separate status line."
+      ]
+    ],
+    "local": true
+  },
+  "antenna": {
+    "title": "Акимов, Утробин, Шанников. Излучение и распространение электромагнитных волн, 1991, pp. 56–58",
+    "label": "Antenna · lab",
+    "url": "https://djvu.online/file/8Gd4L153lnDYd",
+    "file": "antenna.link",
+    "claims": [
+      [
+        "documented",
+        "Trigger counts associate the two components with probe positions. The system prints measurements and the calculated radiation pattern."
+      ],
+      [
+        "reconstructed",
+        "Three virtual probe positions and two far-field directions."
+      ]
+    ],
+    "local": true
+  },
+  "crimea": {
+    "title": "Маланушенко, Щербаков, Шутеев. Микрофотометр интенсивностей, 1985, pp. 226–231",
+    "label": "Crimea · scanner",
+    "url": "https://jncrao.ru/index.php/izvcrao/issue/download/61/64",
+    "file": "crimea72.pdf",
+    "claims": [
+      [
+        "documented",
+        "The scanner subtracts a spare channel. A separate package aligns and averages scans."
+      ],
+      [
+        "reconstructed",
+        "Synthetic calibration, baseline subtraction and cross-correlation."
+      ]
+    ],
+    "pages": [
+      226,
+      226
+    ],
+    "sha256": "3345ce57c665ac34d1532ccf0ca7ccf657d9e56314fd9935750a1cbcb1292059"
+  },
+  "kozmos": {
+    "title": "Ščerbakov, Kozmos 2/1988, pp. 47 and 49",
+    "label": "Kozmos · BASIC-F",
+    "url": "https://www.hvezdarna-fp.cz/archiv-Kozmos/KOZMOS-1988-2.pdf",
+    "file": "world/kozmos.pdf",
+    "claims": [
+      [
+        "documented",
+        "Modified BASIC-F and CAMAC are reported. The network drawing labels an Iskra at AZT-11."
+      ]
+    ],
+    "pages": [
+      13,
+      13
+    ],
+    "sha256": "207a04a7bf1065ce7c4297d29fec2b5a96c9a41591a0d00670173d678d62df20"
+  },
+  "solar": {
+    "title": "Heinzel et al., Tatranská Lomnica, 1984, pp. 164–165",
+    "label": "Solar prominence",
+    "url": "https://www.hvezdarna-fp.cz/archiv-slunce/07-hur.pdf",
+    "file": "world/solar.pdf",
+    "claims": [
+      [
+        "documented",
+        "Intensity conversion on the Iskra preceded filtering on an EC 1040."
+      ]
+    ],
+    "pages": [
+      156,
+      156
+    ],
+    "sha256": "5e9aea64082b85aa8944acabe9b0c205040491a033b1da4e74d5dea5cbc6ce80"
+  },
+  "iau": {
+    "title": "Chuvaev, IAU Symposium, 1987, p. 204",
+    "label": "NGC 5548",
+    "url": "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/D24531C1765EEC01511ABBB00843040D/S0074180900155135a.pdf/div-class-title-h-span-class-sub-span-profile-variations-in-the-spectrum-of-seyfert-galaxy-ngc-5548-nucleus-div.pdf",
+    "file": "world/iau.pdf",
+    "claims": [
+      [
+        "documented",
+        "The printed paper identifies a G3 microphotometer."
+      ]
+    ],
+    "pages": [
+      2,
+      2
+    ],
+    "sha256": "9d53da67a688438c5ba07fe9469736caac7b03b26874c3b825fc963319eec458"
+  },
+  "tartu": {
+    "title": "Organic Reactivity 22(2), June 1985, p. 242, eq. 3",
+    "label": "Tartu · kinetics",
+    "url": "https://dspace.ut.ee/server/api/core/bitstreams/a5533a38-26f8-442c-8e39-b208b19e30bc/content",
+    "file": "world/tartu.pdf",
+    "claims": [
+      [
+        "documented",
+        "Optical density differences enter a first-order fit. The four-parameter calculation used a different machine."
+      ],
+      [
+        "reconstructed",
+        "Equal intervals and synthetic optical densities."
+      ]
+    ],
+    "pages": [
+      115,
+      115
+    ],
+    "sha256": "50ed426ae5d2090b7dfff092e771d0c0f01ea5eaca8886a797285169f34bb790"
+  },
+  "hides": {
+    "title": "Ivashov et al., Hides preservation using air, 1987, pp. 151–153",
+    "label": "Ivashov · Table 1",
+    "url": "https://digicomst.ie/wp-content/uploads/2020/05/1987_03_16.pdf",
+    "file": "world/hides.pdf",
+    "claims": [
+      [
+        "documented",
+        "Table 1 prints mean water content over ten storage intervals. The individual triples are unavailable."
+      ],
+      [
+        "reconstructed",
+        "An unweighted regression over published means."
+      ]
+    ],
+    "pages": [
+      3,
+      3
+    ],
+    "sha256": "cac354b801a3fed74257fc2ca964ddfff79d22c1d30beabf8b5b4a439a3f4441"
+  },
+  "smirnov": {
+    "title": "LN169-93, p. 12, CIA Reading Room release",
+    "label": "LN169-93",
+    "url": "https://www.cia.gov/readingroom/docs/CIA-RDP96-00792R000500560007-5.pdf",
+    "file": "smirnov.pdf",
+    "claims": [
+      [
+        "documented",
+        "Two analog channels and a timed presentation are described. The cited program appendix is missing."
+      ],
+      [
+        "reconstructed",
+        "Synthetic two-channel event times only."
+      ]
+    ],
+    "pages": [
+      13,
+      13
+    ],
+    "sha256": "fc2a292e1f6f0956d7dd9999e4ed0a59e8bc1f75f7d867a22e2e26e533ca56d0"
+  },
+  "psycho": {
+    "title": "Смирнов, Безносюк, Журавлёв. Психотехнологии, fig. 7",
+    "label": "Психотехнологии",
+    "url": "https://ru.scribd.com/document/1067625626/%D0%98-%D0%A1%D0%BC%D0%B8%D1%80%D0%BD%D0%BE%D0%B2-%D0%91%D0%B5%D0%B7%D0%BD%D0%BE%D1%81%D1%8E%D0%BA-%D0%9F%D1%81%D0%B8%D1%85%D0%BE%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D0%B8",
+    "file": "world/book.html",
+    "claims": [
+      [
+        "documented",
+        "A related setup used a response timer and a 100 Hz display."
+      ]
+    ],
+    "local": true,
+    "sha256": "294c4d4cbabac784992f1fba30637d34f1af15e453b73b5d01e57434b5589280"
+  },
+  "havana": {
+    "title": "Fernández et al., Astrodata, IFAC 2002, §1",
+    "label": "Havana · IFAC",
+    "url": "https://skoge.folk.ntnu.no/prost/proceedings/ifac2002/data/content/00698/698.pdf",
+    "file": "world/havana.pdf",
+    "claims": [
+      [
+        "documented",
+        "Iskras automated solar data collection. The distributed PC system replaced them."
+      ]
+    ],
+    "pages": [
+      1,
+      1
+    ],
+    "sha256": "a8963187307959e589f51de73a1e8e3730d7c0285b5598e6bc49fa2df6208ced"
+  },
+  "air": {
+    "title": "Belan, Atmospheric and Oceanic Optics 6, 1993, p. 15",
+    "label": "IL-14 · Belan",
+    "url": "https://ao.iao.ru/en/content/text?issue=01&num=1&vol=6",
+    "file": "world/air.pdf",
+    "claims": [
+      [
+        "documented",
+        "The MGO aircraft carried an Iskra. See also reference 6."
+      ]
+    ],
+    "pages": [
+      15,
+      15
+    ],
+    "sha256": "eef082138d6498393357ac37acfbe90ff089f701b914abe8b8e277f8705131a6"
+  },
+  "leipzig": {
+    "title": "Computerwoche, 10 April 1981, Leipzig Spring Fair",
+    "label": "Leipzig · 1981",
+    "url": "https://www.computerwoche.de/article/2877104/die-ddr-befindet-sich-im-mikroelektronik-fieber.html",
+    "file": "world/leipzig.html",
+    "claims": [
+      [
+        "documented",
+        "Elektronorgtechnika showed the 1256 in Leipzig."
+      ]
+    ],
+    "local": true,
+    "sha256": "2a224c4fae6d1a6047a3ea7b5772e8664be6564a8f39cbe1c9f2c027c224264b"
+  },
+  "classroom": {
+    "title": "Історія ІОЦ ПДАБА, classroom account",
+    "label": "ПДАБА · FORTRAN",
+    "url": "https://pgasa.dp.ua/wp-content/uploads/2021/10/PDABA-Istoriya-IOTS.pdf#page=11",
+    "file": "classroom.link",
+    "claims": [
+      [
+        "documented",
+        "Ten cassette machines with 4 KB and FORTRAN IV are recalled from 1983."
+      ]
+    ],
+    "local": true
+  }
+}

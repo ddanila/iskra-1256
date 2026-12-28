@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import applied, lpi, nord4, rostov
+from . import applied, international, lpi, nord4, rostov
 from .literature_run import APPLIED, OUT, SOURCES, link
 
 
@@ -18,7 +18,7 @@ def report(compare, publish=False):
         "---|---|---",
     ]
     examples = []
-    sources = {**SOURCES, **APPLIED} if compare else SOURCES
+    sources = {**SOURCES, **APPLIED, **international.SOURCES} if compare else SOURCES
     for group in ("nord4", "rostov", "lpi") + (applied.GROUPS if compare else ()):
         data = json.loads((OUT / (group + ".json")).read_text())
         examples += data["programs"]

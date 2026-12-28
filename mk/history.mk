@@ -48,7 +48,7 @@ rostov-bus-test:
 literature-deep-report: $(DEEP_CHECKS)
 	$(PYTHON) -m tools.literature_deep
 
-APPLIED_TESTS := metallurgy-test configurations-test tallinn-test industrial-test wood-test vnimi-test engineering-test
+APPLIED_TESTS := metallurgy-test configurations-test tallinn-test industrial-test wood-test vnimi-test engineering-test international-test
 .PHONY: $(APPLIED_TESTS) literature-extra-test literature-extra-diff literature-extra-report literature-extra-verify
 $(APPLIED_TESTS) literature-extra-test literature-extra-diff: functional circuit-library-tools
 $(APPLIED_TESTS):
@@ -62,3 +62,7 @@ literature-extra-verify:
 	$(PYTHON) -m tools.applied archive
 test: literature-extra-test
 literature-report: literature-extra-report
+
+.PHONY: international-fetch international-verify
+international-fetch international-verify:
+	$(PYTHON) -m tools.international $(if $(filter international-fetch,$@),--fetch)

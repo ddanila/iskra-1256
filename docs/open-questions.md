@@ -181,6 +181,9 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 218 | Does the two-channel Iskra-1256 listing survive? | [LN169-93, p. 12](literature.md#real-time-analog-recording) | Report identifies machine and cites appendices 1–2 | Both absent from the release | Locate the original report with program and sample protocol | history |
 | 219 | How did the Crimean scanner store 23,000 samples and poll the converter? | [Observatory paper, pp. 227–230](literature.md#a-64-kb-machine-at-the-crimean-astrophysical-observatory) | 64 KB, 4 µm spacing, drift correction | Sample packing, channel sequence and software timing | Compare an original acquisition listing with a saved spectrum | history |
 | 220 | Which interpreter did the Crimean observatory call BASIC-F? | [Ščerbakov, Kozmos 2/1988, p. 47](literature.md#basic-f-at-the-crimean-observatory) | The author names a modified BASIC-F on a 64 KB 1256 | Dialect, distribution and relationship to other interpreters | Locate a scanner listing, loader or labelled tape from the observatory | history |
+| 221 | What did the Tashkent program library distribute? | [Teaching books](literature.md#programming-books-to-locate) | Title and edition confirmed | Listings, media and dialect | Inspect registration 89-2283 and the companion teaching material 88-2744 | history |
+| 222 | Which acquisition software ran in Havana and aboard the MGO IL-14? | [Instrument accounts](laboratory.md#what-the-sources-establish) | Data collection on the 1256 | Channel assignments and recording format | Seek pre-Astrodata notes and Sin'kevich's instrumentation thesis | history |
+| 223 | How did the two university labs address their instruments? | [Manuals](literature.md#two-laboratory-manuals-with-full-text) | Trigger and operator sequences | Module numbers, timing and original programs | Locate the antenna and germanium laboratory tapes | history |
 
 ## One capture that would settle several rows
 

@@ -14,6 +14,10 @@ An unknown author stays unknown, and an estimated year is marked “c.”.
 Rights in period works remain with their authors or successors. Our credit
 covers the transcription, comments, reconstruction and tools.
 
+The [international laboratory programs](laboratory.md) are modern. Their
+[generator](../tools/international.py) and museum entries identify the
+publications behind each calculation.
+
 ## Where the notice is
 
 | Artifact | Notice |

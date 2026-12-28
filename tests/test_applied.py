@@ -98,3 +98,60 @@ class Engineering(unittest.TestCase):
         self.assertEqual(
             min(DATA["fund"], key=lambda x: x[4]), [1.32, 1.32, 1.8, 259, 82]
         )
+
+
+class International(unittest.TestCase):
+    def test_scans(self):
+        from tools.international import acquire, align, exhibits, calibration
+
+        lab = exhibits()
+        self.assertEqual(lab["lag"], 1)
+        self.assertEqual(lab["average"][0], 105)
+        self.assertEqual(lab["scanner"][-1], (1200, 32, 100))
+        self.assertEqual(acquire([-500, 500], 0, 1)[1], (150, 4, 500))
+        self.assertAlmostEqual(calibration(0.06), 1.131664)
+        for args in [([], 0), ([501], 0), ([1], 0, 2), ([0], 0, 1, 149)]:
+            with self.assertRaises(ValueError):
+                acquire(*args)
+        with self.assertRaises(ValueError):
+            align([1] * 6, [1] * 6)
+
+    def test_equations(self):
+        import math
+        from tools.international import GERMANIUM, band_gap, pattern, rate
+
+        self.assertAlmostEqual(band_gap(GERMANIUM), 0.7990006, places=5)
+        self.assertAlmostEqual(rate([12, 6, 3, 1.5], 5), math.log(2) / 5)
+        for data in [[(20, 0), (30, 1)], [(20, 1), (-274, 2)], [(1, 1), (1, 3)]]:
+            with self.assertRaises(ValueError):
+                band_gap(data)
+        for args in [([1, 1, 1], 1), ([4, 3, 1], 0), ([2, 1], 1)]:
+            with self.assertRaises(ValueError):
+                rate(*args)
+        a, b = pattern([(1, 0), (1, 0)])
+        self.assertEqual(a, 2)
+        self.assertAlmostEqual(b, 0)
+
+    def test_events(self):
+        from tools.international import recorder, antenna_samples
+
+        self.assertEqual(recorder(1, [[1, 0, 1], [0, 1, 0]]), [1, 0])
+        with self.assertRaises(TimeoutError):
+            recorder(1, [[1, 0], [0, 1]])
+        with self.assertRaises(ValueError):
+            recorder(0, [[1], [1, 0]])
+        with self.assertRaises(ValueError):
+            antenna_samples([0, 99], [(1, 2), (3, 4)])
+        self.assertEqual(antenna_samples([3], [(3, 4)])[0][:3], (1, 3, 5))
+
+    def test_international_sources(self):
+        from tools.international import SOURCES
+        from tools.literature_run import SOURCES as original
+
+        self.assertFalse(set(SOURCES) & (set(APPLIED) | set(original)))
+        for row in SOURCES.values():
+            self.assertTrue(link(row).startswith("https://"))
+            self.assertLessEqual(link(row).count("#"), 1)
+            if "sha256" in row:
+                self.assertEqual(len(bytes.fromhex(row["sha256"])), 32)
+            self.assertIn("documented", dict(row["claims"]))

@@ -9,7 +9,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from . import engineering, instruments, metallurgy
+from . import engineering, instruments, international, metallurgy
 from .literature_run import APPLIED, OUT, Runs, contacts, link
 
 CONFIG = json.loads(Path("docs/configurations.json").read_text())
@@ -21,6 +21,7 @@ GROUPS = (
     "wood",
     "vnimi",
     "engineering",
+    "international",
 )
 
 
@@ -74,7 +75,7 @@ def program(
         raise ValueError((name, want, got, screen[-150:]))
     runs.records[-1].update(reference=want, observed=got)
     if show:
-        row = APPLIED[source]
+        row = APPLIED[source] if source in APPLIED else international.SOURCES[source]
         item = {
             "id": name,
             "title": title,
@@ -326,6 +327,8 @@ def verify(group, compare=False):
         wood(runs)
     elif group == "engineering":
         engineering.verify(runs, program)
+    elif group == "international":
+        international.verify(runs, program)
     elif group == "vnimi":
         survey(runs)
     else:
@@ -350,6 +353,8 @@ def report():
             note = "matched"
             if "functional32" in r:
                 note += " + 32 KiB native"
+            if "functional64" in r:
+                note += " + 64 KiB native"
             if "printed" in r:
                 note += f" · printed {r['printed']} · residual {r['residual']} · nearest {r['nearest']} · truncated {r['truncated']} · individual {r['individual']}"
             lines.append(
@@ -366,6 +371,7 @@ def exhibits():
     return {
         "configurations": CONFIG,
         "engineering": engineering.exhibits(),
+        "laboratory": international.exhibits(),
         "traces": instruments.trials(),
         "fits": {
             r["id"]: {

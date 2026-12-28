@@ -9,6 +9,9 @@ results are in build/fidelity/. Scan references are to
 The [Crimean observatory scanner](literature.md#a-64-kb-machine-at-the-crimean-astrophysical-observatory)
 used both ranges and a spare channel to correct drift.
 
+The [scanner replay](laboratory.md#simulated-instruments) uses synthetic codes
+to test the correction and averaging separately from device timing.
+
 ## One conversion
 
 The default `ISKRA_ANALOG_MODEL=ideal` rounds the voltage at completion.
