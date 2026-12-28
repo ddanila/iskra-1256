@@ -9,9 +9,10 @@ import argparse
 import random
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from statistics import median
+from statistics import geometric_mean, median
 
 from ..compatibility import listing
 from ..console import SCREEN, encode
@@ -857,6 +858,8 @@ def rally(first):
 # ПУСК starts a game of 2048.
 START = 81
 # Which of the 996 mazes to walk through.
+# The step of these П7 programs contains a pause.
+PAUSED = {"pong", "piton", "treasure-island"}
 SEED = 123
 # Moves of White in the small chess, and what the П7 program replies.
 GAME = [
@@ -961,15 +964,25 @@ def report(names=None):
         "| Program | Step | Machine | Bytes | Keys | Time | Faster than П7 |",
         "|---|---|---|---:|---:|---:|---:|",
     ]
-    for port in PORTS:
-        if names and port.name not in names:
-            continue
-        rows = play(port)
+    ports = [port for port in PORTS if not names or port.name in names]
+    with ThreadPoolExecutor(6) as pool:
+        played = list(pool.map(play, ports))
+    faster = {"Interactive": [], "Native": []}
+    for port, rows in zip(ports, played, strict=True):
         for machine, row in rows.items():
             speed = rows["П7"]["seconds"] / row["seconds"]
             out.append(
                 f"| {port.name} | {port.step} | {machine} | {row['bytes']} "
                 f"| {row['keys'] or ''} | {row['seconds'] * 1000:.1f} | {speed:.1f}× |"
+            )
+            if machine in faster and port.name not in PAUSED:
+                faster[machine].append(speed)
+    out.append("")
+    for machine, speeds in faster.items():
+        if speeds:
+            out.append(
+                f"{machine} is {geometric_mean(speeds):.1f} times as fast as П7 on "
+                "average, without the programs that pause in a step."
             )
     return "\n".join(out) + "\n"
 

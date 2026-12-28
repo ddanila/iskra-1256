@@ -45,11 +45,10 @@ Port the games and the slow demonstrations, and change the language where a port
 Every common program must still compile with native FAST and give the same results.
 [What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
 
-The games are [ported](docs/interactive.md#ports-of-п7-programs). Two steps remain.
-
-1. Speed up fixed-point multiplication in native FAST, which takes three times as long
-   as the ROM over the common Mandelbrot.
-2. Measure what fractions would cost in ROM before promising the workbooks.
+The games are [ported](docs/interactive.md#ports-of-п7-programs), and the workbooks wait for
+[fractions](docs/interactive.md#what-п7-programs-need), which would fill the rest of the ROM.
+One step remains. Speed up fixed-point multiplication in native FAST, which takes three
+times as long as the ROM over the common Mandelbrot.
 
 ## Standard of evidence
 

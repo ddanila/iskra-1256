@@ -191,8 +191,12 @@ it. Open `build/interactive/features.md` for the table. The
 * Texts can be stored, cut and replaced in byte arrays, but not compared or turned
   into numbers.
 * There are no negative numbers in `print` or in comparisons, and no `abs`.
-* Surveys, workbooks and factory tests need fractions, and some need
-  functions such as sine.
+* There are no fractions. The programs that calculate with them, which are the surveys,
+  the workbooks and Izluchatel, all need powers, logarithms or sines as well, so
+  the four operations alone would help none of them. П7 spends about 3.5 KB on decimal
+  arithmetic, number formats and functions. FAST Interactive has 3.6 KB of its 16 KB ROM
+  left, and fractions would also need a type of their own in expressions,
+  variables and arrays. They stay out for now.
 * Output differs most in speed. П7 spends about 17 ms on printing `ABC` and 11 ms on
   one control code, against 0.4 and 0.2 ms here. Assignments, jumps, loops and
   calls are 4 to 16 times as fast.
@@ -255,6 +259,12 @@ reports the time of one step, the memory and the keys to type.
 
 The eclipse film reads its pictures from tape and the 1985 crane program drives
 outputs. FAST Interactive has no statement for either device, so they stay in П7.
+
+The typical port runs five times as fast as its original when typed and thirteen times
+when compiled, as a geometric mean without the three whose steps contain a pause. On
+the [small calculations](#comparing-real-п7-listings) the typed figure is seven. Games
+spend more of their time on the display, and several ports keep less in memory and
+compute more. The typical port takes half the keys of its original.
 
 Every port takes fewer keys to type than its original, from a sixth less for Sokoban to
 two thirds less for Life. The others are not always smaller in memory. Chess grew most,
