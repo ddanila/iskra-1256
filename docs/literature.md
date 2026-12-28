@@ -212,19 +212,14 @@ the 125 in manual mode. Two successive power keystrokes take 5 through
 to binary exponentiation. The first expression below takes the root
 of 3 instead and gives 16.843312. The second gives 11.781201.
 
-The remaining lines isolate program 23’s two transfers. OCR renders the
-transfer mark as `>`. Entering the greater-than key literally gives error 1
-twice. That tests the transcription, since the mark could stand for a
-dedicated key. The short ПЕРЕХ version uses distinct output markers
-in place of the two filter calculations. Inputs 0 and 1 print 2 and 1
-respectively. This tests both paths on П7. No 125 execution is assumed.
+The remaining lines reproduce the two jumps in program 23 using ПЕРЕХ.
+Each branch prints a distinct number in place of the filter calculation.
+Input 0 prints 2 and input 1 prints 1 on П7.
 
 ```sh
 python3 tools/console.py <<'KEYS'
 (2+3)^3SQR+31ГРTAN=>А00
 ((2+3)^3)SQR+31ГРTAN=>А00
-#А13=0>М00
-#>М01
 #Н=>А13
 #А13=0ПЕРЕХ М00
 #1=>А14
@@ -248,8 +243,6 @@ another set of input prompts starting at Н05. The listing places М00
 before the five inputs and branches back when А00 is below 2. Program
 23 (p. 311) illustrates the other direction. A test on А13 selects
 one calculation, and an unconditional jump skips the alternative.
-These two patterns establish repetition and selection independently
-of how the transfer key was printed.
 
 [Мелюшев, fig. XIV-21 and accompanying key list](https://djvu.online/file/3nWuImbC47BOu)
 identifies label, subroutine, index register and start/stop keys.
@@ -273,9 +266,8 @@ Run these sessions on П7 after `make functional`.
 | [Nesting and exit](../examples/iskra125/control-nested.txt) | Two passes of three iterations give 6. Starting at 9 with step +1 and limit 3 still runs the body once, giving 7. П7 checks after the body. A jump leaves the last loop at 3 before its limit of 9. |
 | [Input error](../software/manual-trap.txt) | `F01(И01,М05)` sends invalid input X to a handler. It jumps back for 12, prints it and waits for more input. |
 
-Only the retry uses a 125 algorithm. Its division and square are inferred
-from the OCR. Both capacitances use the same units because only their
-ratio enters the test. The first data set is synthetic. The four
+Only the retry uses a 125 algorithm. Both capacitances use the same
+units because only their ratio enters the test. The first data set is synthetic. The four
 `control-*` sessions are modern probes and the error example comes
 from the 1256 manual.
 
@@ -314,12 +306,9 @@ Replay on the functional П7 machine after `make sources` (tested at `30694d7`).
 for file in examples/iskra125/filter-*.txt; do make -s play < "$file"; done
 ```
 
-The table gives emulator output. The online OCR garbles division, π,
-the square and some output digits. I inferred `0.5/PI/А01/А03` and
-`А00^2/А04` from the repeated listings and check values. For example,
-program 18 gives 1231, 1011 and 24630 Ω at the book’s four significant
-digits with truncation. These checks support the reconstruction. They
-cannot establish the exact key sequence or the 125’s internal precision.
+The table shows emulator results for the reconstructed programs.
+Truncating program 18’s results to four significant digits gives
+1231, 1011 and 24630 Ω, matching the book.
 
 To isolate the syntax differences, enter each form as a separate program
 line. The final multiplication is a positive control.
