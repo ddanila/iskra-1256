@@ -300,6 +300,8 @@ Page 227 gives three useful checks on a reconstruction.
 | [B. D. Belan, Atmospheric and Oceanic Optics 6, 1993, p. 15](https://ao.iao.ru/en/content/text?issue=01&num=1&vol=6#page=15) | An IL-14 operated by the Main Geophysical Observatory carried a 1256 for recording measurements. The review distinguishes it from the Estonian IL-14 equipped with a Д3-28. |
 | [Ivashov et al., 1987, p. 151](https://digicomst.ie/wp-content/uploads/2020/05/1987_03_16.pdf#page=1) | A study of chilled hides used the machine for statistical calculations. It does not claim that the computer controlled refrigeration. |
 
+See the [IL-14 program and replay](laboratory.md#cloud-crossings-from-the-il-14) for the aircraft crew’s processing sequence.
+
 ### English abstracts and equipment descriptions
 
 V. V. Bulatnikov’s [greenhouse control abstract](https://deals.eurekamag.com/research/002/060/002060266.php)

@@ -42,6 +42,9 @@ FIELD = [(3, 4), (6, 2), (1, 3)]
 DENSITY = [160, 96, 64, 48, 40]
 TRACE = [12, 22, 32, 62, 132, 72, 37, 22, 12]
 ZERO = 2
+# Synthetic ИТ-3 temperatures in hundredths of °C, plus a water channel.
+TEMPERATURE = [190, 220, 230, 210, 200, 175, 175, 200]
+LIQUID = [2, 3, 7, 9, 5, 4, 6, 8]
 
 
 def archive(fetch=False):
@@ -150,6 +153,26 @@ def calibration(density):
     return 1 + 2 * density + 3 * density**2 + 4 * density**3
 
 
+def thermals(temp, water):
+    """Contiguous deviations from the pass mean. Keep first tied extremum."""
+    if not temp or len(temp) != len(water):
+        raise ValueError("one water reading per temperature")
+    baseline = statistics.mean(temp)
+    result = []
+    start = None
+    for i, t in enumerate([*temp, baseline]):
+        if abs(t - baseline) > 10:
+            if start is None:
+                start = i
+        elif start is not None:
+            peak = max(range(start, i), key=lambda j: abs(temp[j] - baseline))
+            result.append(
+                (start, i - 1, peak, temp[peak] - baseline, max(water[start:i]))
+            )
+            start = None
+    return result
+
+
 def exhibits():
     points = acquire(TRACE, ZERO)
     mv = [v for _, _, v in points]
@@ -168,6 +191,12 @@ def exhibits():
         field=FIELD,
         triggers=antenna_samples([0, 160, 410], FIELD),
         water=WATER,
+        clouds=dict(
+            samples=TEMPERATURE,
+            liquid=LIQUID,
+            hz=1.8,
+            regions=thermals(TEMPERATURE, LIQUID),
+        ),
     )
 
 
@@ -300,6 +329,46 @@ def verify(runs, program):
         [5, 1, 2, 3, 4],
         [0.06, calibration(0.06)],
         "Table index and four synthetic coefficients, constant first. Returns density and calibration value.",
+    )
+    regions = thermals(TEMPERATURE, LIQUID)
+    run(
+        "clouds",
+        "clouds",
+        "IL-14 · cloud pass",
+        [
+            "0=>А16",
+            "0=>И00",
+            "М00",
+            "А16+АИ00=>А16",
+            "И00+1=>И00",
+            "И00<8ПЕРЕХ М00",
+            "А16/8=>А16",
+            "0=>А17",
+            "0=>А18",
+            "0=>А19",
+            "0=>И00",
+            "М01",
+            "(АИ00-А16)ABS=>А20",
+            "А20>10ПЕРЕХ М02",
+            "0=>А19",
+            "ПЕРЕХ М04",
+            "М02",
+            "А19>0ПЕРЕХ М03",
+            "А17+1=>А17",
+            "1=>А19",
+            "М03",
+            "И00+8=>И01",
+            "АИ01<А18ПЕРЕХ М04",
+            "АИ01=>А18",
+            "М04",
+            "И00+1=>И00",
+            "И00<8ПЕРЕХ М01",
+            "А16/100=>А21",
+            "ПЕЧАТЬ(А21,А17,А18,)",
+        ],
+        TEMPERATURE + LIQUID,
+        [statistics.mean(TEMPERATURE) / 100, len(regions), max(r[-1] for r in regions)],
+        "Eight synthetic temperatures (0.01 °C) then eight nonnegative water levels. Mean °C, region count and highest selected level.",
     )
     cue = 100
     channels = [[int(t >= start) for t in range(180)] for start in [125, 160]]

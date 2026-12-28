@@ -48,6 +48,26 @@ does not specify its correlation window. The short П7 calculation also
 runs at 64 KiB on the functional model. It does not establish how the
 observatory packed a full scan.
 
+## Cloud crossings from the IL-14
+
+[Камышанова and Синькевич, Труды ГГО 534 (1991), pp. 18–19](https://mgmtmo.ru/edumat/MGO/Works_MGO_534.pdf#page=19)
+describe the aircraft program in *Экспериментальное исследование
+неоднородностей слоистообразных облаков*. The 1256 polled at 1.8 Hz,
+buffered the pass in RAM and started analysis at the observer's command.
+The ИТ-3 channel defined regions where the absolute temperature departure
+from the pass mean **exceeded** 0.1 °C. For each region the program located
+extrema in the other channels, including maximum liquid water content.
+The crew recorded results on tape and printed them after flight.
+
+[Replay the pass](https://ddanila.github.io/dac/iskra-1256.html?program=history-clouds)
+with eight synthetic temperatures in hundredths of a degree and eight
+water levels in arbitrary units. The mean is 2 °C. Readings 1 and 4
+lie exactly on the threshold. Only readings 2–3 and 6–7 qualify.
+The largest selected water value is 7, even though reading 4 reaches 9.
+П7 returns the mean, region count and overall selected maximum. The host
+reference keeps the first tied temperature peak and individual maxima.
+At 1.8 Hz adjacent ticks are 5/9 second apart. No flight speed is assumed.
+
 ## What the sources establish
 
 The [Slovak article](literature.md#basic-f-at-the-crimean-observatory)
@@ -75,6 +95,7 @@ device 32 produce errors 28, 25 and 43 respectively.
 [Source records](international.json) distinguish archived editions from
 links. `make international-fetch international-verify` downloads and checks
 pinned PDFs under `build/literature/`. The two web snapshots are optional
-local copies. The Urals and antenna manuals and Ukrainian history have
-page references without local originals. Tests use the transcribed data
+local copies. The Urals and antenna manuals, the Ukrainian history and the IL-14 study
+have page references without local originals. The linked ГГО volume was
+readable in the search index. The original host may return 404. Tests use the transcribed data
 and run offline. The Tashkent titles remain [catalogue records](literature.md#programming-books-to-locate).

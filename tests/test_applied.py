@@ -155,3 +155,17 @@ class International(unittest.TestCase):
             if "sha256" in row:
                 self.assertEqual(len(bytes.fromhex(row["sha256"])), 32)
             self.assertIn("documented", dict(row["claims"]))
+
+    def test_cloud_pass(self):
+        from tools.international import TEMPERATURE, LIQUID, thermals
+
+        # Exact ±0.1 °C differences do not start a region.
+        self.assertEqual(thermals([190, 210], [1, 1]), [])
+        self.assertEqual(
+            thermals(TEMPERATURE, LIQUID), [(1, 2, 2, 30, 7), (5, 6, 5, -25, 6)]
+        )
+        self.assertEqual(
+            thermals([200, 180, 200, 220], [1, 2, 3, 4])[-1], (3, 3, 3, 20, 4)
+        )
+        with self.assertRaises(ValueError):
+            thermals([200], [])

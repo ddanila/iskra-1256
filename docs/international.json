@@ -242,5 +242,22 @@
       ]
     ],
     "local": true
+  },
+  "clouds": {
+    "title": "Камышанова, Синькевич. Экспериментальное исследование неоднородностей слоистообразных облаков. Труды ГГО 534, 1991, pp. 18–19",
+    "label": "IL-14 · cloud passes",
+    "url": "https://mgmtmo.ru/edumat/MGO/Works_MGO_534.pdf#page=19",
+    "file": "clouds.link",
+    "local": true,
+    "claims": [
+      [
+        "documented",
+        "The IL-14 polled at 1.8 Hz. After a pass the program selected regions more than 0.1 °C away from the mean."
+      ],
+      [
+        "reconstructed",
+        "Synthetic radiometer and water readings. Equal threshold values are outside the selected regions."
+      ]
+    ]
   }
 }
