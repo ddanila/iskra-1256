@@ -1,0 +1,259 @@
+// © LLM, Danila Sukharev, 2026. After software/cascade.txt.
+// Fill rows. When one goes, every block above falls on its own. 4 and 6 move the
+// piece, 5 turns it, 2 lowers it and 0 drops it.
+const clear = 3
+const enter = 81
+const wide = 16
+// Four cells for each of the 19 positions of the seven pieces, and the position
+// after a turn. A row has 16 cells. The characters start at 41, so where a piece
+// stands is 41 less than its first cell.
+const start = 65498
+table shapes = "+:;K+:;<+;JK+;<=+9:;+;KL+:;J+,-<+,-=+,-;+,:;+,<=+;<K+,;K+,<L+;<L+,;<+,-.+;K["
+table turned = 1, 12, 3, 13, 5, 9, 11, 0, 2, 14, 15, 6, 7, 8, 4, 10, 16, 18, 17
+table first = 7, 8, 9, 10, 11, 17, 16
+// Looks at the keyboard for each row that a piece falls, on levels 1 to 5.
+table falls = 33, 26, 20, 15, 10
+byte pit[256]
+byte blocks[16]
+word place
+word shape
+word next
+word luck
+word score
+word lines
+word level
+byte delay
+byte age
+byte blocked
+byte pressed
+
+// Four cells in brackets, or in spaces to take the piece away.
+proc draw(p, s, left, right)
+    for i = s * 4 to s * 4 + 3
+        word c = p + shapes[i]
+        at c / wide, (c and 15) * 2
+        put left, right
+    end
+end
+
+proc fits(p, s)
+    blocked = 1
+    for i = s * 4 to s * 4 + 3
+        word c = p + shapes[i]
+        if c > 255
+            return
+        end
+        if pit[c]
+            return
+        end
+    end
+    blocked = 0
+end
+
+proc move(p, s)
+    fits(p, s)
+    if blocked == 0
+        draw(place, shape, " ", " ")
+        place = p
+        shape = s
+        draw(place, shape, "[", "]")
+    end
+end
+
+proc show_score()
+    at 1, 32
+    write "СЧЕТ ", score : 8
+    at 2, 32
+    write "УРОВЕНЬ ", level : 4
+    if level < 6
+        delay = falls[level - 1]
+    end
+end
+
+proc show_row(y)
+    at y, 2
+    for p = y * wide + 1 to y * wide + 10
+        if pit[p]
+            put "[]"
+        else
+            put "  "
+        end
+    end
+end
+
+// Every block falls down its column as far as it can.
+proc fall(top)
+    for x = 1 to 10
+        word goal = 240 + x
+        word p = goal
+        while p >= top * wide
+            if pit[p]
+                if p != goal
+                    pit[p] = 0
+                    pit[goal] = 1
+                    blocks[p / wide] -= 1
+                    blocks[goal / wide] += 1
+                end
+                goal -= wide
+            end
+            p -= wide
+        end
+    end
+    for y = top to 15
+        show_row(y)
+    end
+end
+
+proc clear_rows()
+    word chain = 1
+    while true
+        word found = 0
+        word top = 16
+        word y = 16
+        while y
+            y -= 1
+            if blocks[y] == 10
+                blocks[y] = 0
+                for p = y * wide + 1 to y * wide + 10
+                    pit[p] = 0
+                end
+                show_row(y)
+                found += 1
+            else if blocks[y]
+                top = y
+            end
+        end
+        if found == 0
+            return
+        end
+        put 7
+        score += found * chain * 100
+        lines += found
+        chain += 1
+        level = lines / 10 + 1
+        show_score()
+        if top < 15
+            fall(top)
+        end
+    end
+end
+
+proc settle()
+    for i = shape * 4 to shape * 4 + 3
+        word c = place + shapes[i]
+        pit[c] = 1
+        blocks[c / wide] += 1
+    end
+    clear_rows()
+end
+
+proc choose()
+    luck = (luck * 5 + 1) mod 97
+    next = first[luck * 7 / 97]
+    at 5, 32
+    put "          "
+    at 6, 32
+    put "          "
+    for i = next * 4 to next * 4 + 3
+        word c = shapes[i] - 41
+        at c / wide + 5, (c and 15) * 2 + 30
+        put "[]"
+    end
+end
+
+proc drop()
+    draw(place, shape, " ", " ")
+    repeat
+        place += wide
+        fits(place, shape)
+    until blocked
+    place -= wide
+    draw(place, shape, "[", "]")
+end
+
+proc begin()
+    put clear
+    for i = 0 to 255
+        pit[i] = 0
+        if (i and 15) == 0 or (i and 15) > 10
+            pit[i] = 1
+        end
+    end
+    for y = 0 to 15
+        blocks[y] = 0
+        at y, 0
+        put "<!"
+        at y, 22
+        put "!>"
+    end
+    luck = 3
+    score = 0
+    lines = 0
+    level = 1
+    next = 7
+    at 0, 32
+    put "К А С К А Д"
+    at 4, 32
+    put "ДАЛЕЕ"
+    at 8, 32
+    put "4  ВЛЕВО"
+    at 9, 32
+    put "6  ВПРАВО"
+    at 10, 32
+    put "5  ПОВОРОТ"
+    at 11, 32
+    put "2  ВНИЗ"
+    at 12, 32
+    put "0  СБРОС"
+    at 14, 32
+    put "(C) LLM, DANILA SUKHAREV, 2026"
+    show_score()
+end
+
+// One piece from the top to where it settles.
+proc play()
+    while true
+        poll pressed
+        age += 1
+        if age >= delay or pressed == 2
+            age = 0
+            move(place + wide, shape)
+            if blocked
+                return
+            end
+        end
+        if pressed == 0
+            drop()
+            return
+        else if pressed == 4
+            move(place - 1, shape)
+        else if pressed == 6
+            move(place + 1, shape)
+        else if pressed == 5
+            move(place, turned[shape])
+        end
+        wait 20
+    end
+end
+
+while true
+    begin()
+    while true
+        place = start
+        shape = next
+        choose()
+        fits(place, shape)
+        if blocked
+            break
+        end
+        draw(place, shape, "[", "]")
+        age = 0
+        play()
+        settle()
+    end
+    at 15, 32
+    put "КОНЕЦ   ПУСК"
+    repeat
+        key pressed
+    until pressed == enter
+end

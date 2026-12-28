@@ -74,9 +74,14 @@ An error shows `?`, a code and a line number, which is 0 for a line that is not 
 | 5 | Blocks do not match | 12 | Name too long, or already declared |
 | 6 | Not allowed here | 13 | No space for names |
 
-A name has up to 12 Latin letters and digits. Case is ignored. Names at the keyboard
+A line has up to 122 characters. A long table fits if it is written as text, since a character
+takes one key and a number up to four. A name has up to 12 Latin letters and digits. Case is ignored. Names at the keyboard
 need no declaration and start as a word of zero. A file must declare them, unless you
 pass `--relaxed`. LIST shows `==` as `=`, because both are one key.
+
+A file can use longer names and more variables than the machine has names for. The converter
+shortens them, and gives one name to variables of procedures that never run together. It
+refuses a program that still needs more than 64.
 
 ### Text, keys and time
 
@@ -183,9 +188,8 @@ form, requires the same answer from both ROMs and counts the listings that use
 it. Open `build/interactive/features.md` for the table. The
 [pairs](../tools/interactive/features.py) also name what FAST Interactive lacks.
 
-* **Storing text is clumsy.** Games keep maps and tiles in text variables, and
-  П7 replaces a part of one in a single statement. Here each byte needs
-  its own assignment, which is no faster.
+* Texts can be stored, cut and replaced in byte arrays, but not compared or turned
+  into numbers.
 * There are no negative numbers in `print` or in comparisons, and no `abs`.
 * Surveys, workbooks and factory tests need fractions, and some need
   functions such as sine.
@@ -233,9 +237,29 @@ reports the time of one step, the memory and the keys to type.
 * **[Maze](../examples/fast/games/maze.fi)** draws a view in 0.17 s against 0.44 s. It
   makes the same mazes from the same numbers, so the check compares every view on the
   way to the exit.
+* **[Laser](../examples/fast/games/laser.fi)** turns a mirror in 19 ms against 138 ms.
+  Each machine builds its own boards. The check traces the beam through every picture.
+* **[Treasure Island](../examples/fast/games/treasure-island.fi)** lays the same mines
+  for the same typed text, so the check compares every step until the player lands on
+  one. A step takes 10 ms. The 0.8 s of П7 include the pause that Гангнус chose.
+* **[Cascade](../examples/fast/games/cascade.fi)** moves a piece in 38 ms against 78 ms,
+  half of it spent waiting between looks at the keyboard. It deals the same pieces,
+  and the check compares the pile and the score after each.
+* **[Sea Battle](../examples/fast/games/seabattle.fi)** fires in 34 ms against 0.55 s. The
+  [referee of the original](../tools/seabattle.py) checks every shot of a game.
+* **[Small chess](../examples/fast/games/chess4.fi)** thinks 9.7 s where П7 needs 44 s, and
+  1.6 s compiled, over six moves with the same replies. It is the largest port and fills a
+  4 KiB machine. To make room, the position for taking a move back holds two squares in
+  a byte.
+* **[Motion](../examples/fast/games/motion.fi)** makes a step in 5 ms against 42 ms.
+
+The eclipse film reads its pictures from tape and the 1985 crane program drives
+outputs. FAST Interactive has no statement for either device, so they stay in П7.
 
 Every port takes fewer keys to type than its original, from a sixth less for Sokoban to
-two thirds less for Life. In memory Sokoban, Xonix, Ochko and Junkyard are larger than in П7.
+two thirds less for Life. The others are not always smaller in memory. Chess grew most,
+by a third, because П7 keeps numbers, texts and cells of any type in its built-in
+variables, while a port spends lines on declaring and copying them.
 
 The ports also showed where the notation misleads. `and` works on bits, so
 `x mod 12 and y mod 25` is not a test that both differ from zero. Write

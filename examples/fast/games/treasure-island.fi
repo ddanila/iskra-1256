@@ -1,0 +1,189 @@
+// © LLM, Danila Sukharev, 2026. After software/treasure-island.txt, Пётр Гангнус, 1988.
+// Reach the treasure before five pirates reach you. The digits choose one of eight
+// directions, 5 stops. Mines are marked with М.
+const clear = 3
+const wide = 64
+const mine = "М"
+const box = "Ж"
+const pirate = 25
+// Milliseconds between steps in which the pirates stand.
+const pace = 150
+byte field[1024]
+byte rows[5]
+byte columns[5]
+byte row
+byte column
+byte heading
+byte pressed
+word seed
+word mines = 20
+// In units of 1/10000.
+word speed = 3000
+word moved
+word ending
+
+proc draw(i, c)
+    at rows[i], columns[i]
+    put c
+end
+
+proc read_seed()
+    // Any text will do. Its characters choose where the mines are.
+    input field[0 : 64]
+    for i = 0 to 63
+        seed += field[i]
+    end
+    seed = (seed and 1023) * 4 + 1
+end
+
+proc prepare()
+    for i = 0 to 1023
+        field[i] = 32
+    end
+    for i = 1 to mines
+        seed = seed * 125 and 4095
+        field[(seed - 1) / 4] = mine
+    end
+    field[888] = "ЖЖЖЖЖЖЖЖ"
+    field[952] = "Ж КЛАД Ж"
+    field[1016] = "ЖЖЖЖЖЖЖЖ"
+    field[0] = "          "
+    rows[0] = 0
+    columns[0] = 54
+    rows[1] = 15
+    columns[1] = 63
+    rows[2] = 5
+    columns[2] = 4
+    rows[3] = 15
+    columns[3] = 32
+    rows[4] = 15
+    columns[4] = 56
+    row = 0
+    column = 0
+    heading = 5
+    moved = 0
+    ending = 0
+end
+
+proc show()
+    put clear
+    for i = 0 to 15
+        at i, 0
+        put field[i * wide : wide]
+    end
+    for i = 0 to 4
+        draw(i, pirate)
+    end
+    at 0, 0
+    put "*"
+end
+
+// The last pirate guards the treasure until you come near.
+proc chase()
+    for i = 0 to 4
+        draw(i, field[rows[i] * wide + columns[i]])
+    end
+    for i = 0 to 4
+        if i < 4 or column > 42
+            rows[i] += (rows[i] < row) - (rows[i] > row)
+            columns[i] += (columns[i] < column) - (columns[i] > column)
+        end
+        draw(i, pirate)
+        if rows[i] == row and columns[i] == column
+            ending = 1
+        end
+    end
+end
+
+proc step()
+    at row, column
+    put "."
+    column += (heading - 1) mod 3 - 1
+    row += 1 - (heading - 1) / 3
+    if row > 15 or column > 63
+        ending = 2
+        return
+    end
+    at row, column
+    put "*"
+    byte ground = field[row * wide + column]
+    if ground == mine
+        ending = 2
+        return
+    end
+    moved += speed
+    if moved > 10000
+        moved -= 10000
+        chase()
+    else
+        wait pace
+    end
+    if ending == 0 and ground == box
+        ending = 3
+    end
+    poll pressed
+    if pressed > 0 and pressed < 10
+        heading = pressed
+    end
+end
+
+// More speed after a victory and after a defeat, with less gain as it grows.
+proc hurry(base)
+    word t = (speed + 2000) / 100
+    t = base - t * t / 10
+    if base == 12000
+        speed = speed / 100 * (t / 10) / 10
+    else
+        speed = speed / 10 * 80 / (t / 125) * 10
+    end
+end
+
+proc finish()
+    put clear, 10
+    if ending == 1
+        print " ПОЙМАЛИ!"
+        wait 1000
+        print " УБИЛИ!"
+        wait 1000
+        print " ЗАРЕЗАЛИ!"
+        hurry(11500)
+    else if ending == 2
+        print " ТРАХ-ТАРАРАХ-ТАХ-ТАХ!"
+        if mines > 10
+            mines -= 10
+        else
+            mines = 1
+            hurry(11500)
+        end
+    else
+        print " КЛАД ВЗЯТ !!!"
+        hurry(12000)
+        mines += 20
+        if speed > 8000
+            speed = 8000
+            mines += 20
+        end
+    end
+    wait 2000
+end
+
+put clear, 10, 10
+print "                    ОСТРОВ СОКРОВИЩ"
+print
+print "                 АВТОР ИГРЫ - ПЕТР ГАНГНУС"
+print "              ПЕРЕВОД НА FAST - (C) LLM, 2026"
+print
+print "          НАБЕРИТЕ ЧТО-НИБУДЬ И НАЖМИТЕ ПУСК"
+read_seed()
+while true
+    put clear, 10
+    print "НА ПОЛЕ МИН :", mines : 4
+    print "СКОРОСТЬ ПИРАТОВ : ", speed / 10000, ".", speed / 1000, speed / 100 mod 10
+    wait 1000
+    prepare()
+    show()
+    repeat
+        step()
+    until ending
+    finish()
+end

@@ -21,10 +21,8 @@ original contents.
 
 Machine code made [chess](docs/chess.md#chess-in-machine-code) much stronger in
 4 KiB than П7 is in 64 KiB. When chess exposes a gap in FAST or its compiler,
-fix it there if other programs gain too. Two steps remain.
+fix it there if other programs gain too. One step remains.
 
-- **A piece in FAST Interactive**, typed at the keyboard. It comes last among the
-  [ported programs](#п7-programs-in-fast-interactive).
 - **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
   ZX Spectrum is still some 480 points ahead at ten seconds a move. The program now
   [prepares its values](docs/chess.md#values-fitted-to-its-own-games) as Shatranj does, but the
@@ -47,12 +45,11 @@ Port the games and the slow demonstrations, and change the language where a port
 Every common program must still compile with native FAST and give the same results.
 [What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
 
-1. Port the other games, as
-   [the first ones](docs/interactive.md#ports-of-п7-programs) were.
-   Compare time, memory and key presses with П7 on the same inputs.
-2. Speed up fixed-point multiplication in native FAST, which takes three times as long
+The games are [ported](docs/interactive.md#ports-of-п7-programs). Two steps remain.
+
+1. Speed up fixed-point multiplication in native FAST, which takes three times as long
    as the ROM over the common Mandelbrot.
-3. Measure what fractions would cost in ROM before promising the workbooks.
+2. Measure what fractions would cost in ROM before promising the workbooks.
 
 ## Standard of evidence
 

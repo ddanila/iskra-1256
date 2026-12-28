@@ -138,7 +138,7 @@ def battle(case):
     return referee(seed, keys, at, order, first, bool(done))
 
 
-def referee(seed, keys, at, order, first, by_hand):
+def referee(seed, keys, at, order, first, by_hand, play=play):
     shots = {}
     for cell in order:
         keys = [*keys, *route(at, cell), FIRE]

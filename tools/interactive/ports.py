@@ -6,6 +6,7 @@ flight, with the memory and the keys that each version takes.
 """
 
 import argparse
+import random
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from .rom.machine import after, contacts, finish
 SOURCES = Path("examples/fast/games")
 P7_LIST = "ЛИСТ"
 WIDTH, HEIGHT = 64, 16
+# A mark below the letters that the display can show.
+PIRATE = 25
 
 
 class Screen:
@@ -44,7 +47,8 @@ class Screen:
 
     def write(self, code):
         code &= 127
-        if self.x == WIDTH and (code in (9, 10) or code >= 32):
+        shown = code >= 32 or code == PIRATE
+        if self.x == WIDTH and (code in (9, 10) or shown):
             self.x = 0
             if code != 10:
                 self.down()
@@ -63,7 +67,7 @@ class Screen:
             self.y = max(self.y - 1, 0)
         elif code == 13:
             self.x = 0
-        elif code >= 32:
+        elif shown:
             self.rows[self.y][self.x] = chr(code)
             self.x += 1
 
@@ -238,7 +242,7 @@ def look(text):
 
 
 def letters(codes):
-    text = "".join(SCREEN[c] for c in codes if c >= 32)
+    text = "".join(SCREEN[c] for c in codes if c >= 32 or c == PIRATE)
     return look(text)
 
 
@@ -370,6 +374,236 @@ def dealer(play_):
             scores = re.findall(look(r"МАЭСТРО +(\d+)"), hand)
             answer = "1" if not scores or int(scores[-1]) < 17 else "0"
         keys += bytes(KEYS[c] for c in answer) + bytes([ENTER])
+
+
+def beam(rows):
+    """What each cell of Laser should show, from its mirrors and its entry."""
+    kinds, light = {}, {}
+    for y in range(1, 14):
+        for x in range(14):
+            cell = rows[y].ljust(64)[1 + x * 3 : 4 + x * 3]
+            kinds[y, x] = (
+                "#" if cell == "###" else "o" if cell in ("( )", "(*)") else cell[1]
+            )
+            if kinds[y, x] not in "#o/\\":
+                kinds[y, x] = "."
+    y = next(y for y in range(1, 14) if rows[y].startswith(">"))
+    x, dy, dx = 0, 0, 1
+    while kinds.get((y, x), "#") != "#":
+        kind = kinds[y, x]
+        lit = light.setdefault((y, x), set())
+        if kind in "/\\":
+            slope = -1 if kind == "/" else 1
+            left = dx == 1 or (dx == 0 and dy == -slope)
+            lit.add("left" if left else "right")
+            dy, dx = dx * slope, dy * slope
+        else:
+            lit.add("across" if dx else "down")
+        y, x = y + dy, x + dx
+    show = {}
+    for place, kind in kinds.items():
+        lit = light.get(place, set())
+        if kind == "#":
+            show[place] = "###"
+        elif kind == "o":
+            show[place] = "(*)" if lit else "( )"
+        elif kind == ".":
+            middle = {(): ".", ("across",): "-", ("down",): "!"}.get(tuple(lit), "+")
+            sides = "-" if "across" in lit else " "
+            show[place] = sides + middle + sides
+        else:
+            show[place] = (
+                ("-" if "left" in lit else " ")
+                + kind
+                + ("-" if "right" in lit else " ")
+            )
+    return show
+
+
+def beams(events, keys):
+    """Trace the beam of Laser after each key. Each machine builds its own boards."""
+    seconds, checked, last = [], 0, None
+    for key, _, rows, time in turns(events, keys):
+        if not any(row.startswith(">") for row in rows[1:14]):
+            continue
+        want = beam(rows)
+        for (y, x), cell in want.items():
+            shown = rows[y].ljust(64)[1 + x * 3 : 4 + x * 3]
+            if shown[0] == "[":
+                cell = "[" + cell[1] + "]"
+            if shown != cell:
+                raise ValueError("\n".join((f"{y}, {x} should be {cell!r}", *rows)))
+        lit, targets = (
+            sum(c in kind for c in want.values()) for kind in (["(*)"], ["(*)", "( )"])
+        )
+        if [lit, targets] != [int(n) for n in re.findall(r"\d+", rows[5][46:])]:
+            raise ValueError("\n".join(("wrong number of targets", *rows)))
+        checked += 1
+        if key == 5 and rows != last:
+            seconds.append(time)
+        last = rows
+    return seconds, [checked >= 20]
+
+
+def island(events, keys):
+    """The picture each time that the player steps on Treasure Island."""
+    screen, times, shown = Screen(), [], []
+    for code, at in events:
+        if code & 127 == ord("*"):
+            times.append(at)
+            shown.append([letters(map(ord, row)) for row in screen.text()])
+        screen.write(code)
+    return gaps(times)[:LANDFALL], shown[2:LANDFALL]
+
+
+def walk(first, mark, moves_, wait):
+    """Press the keys at the same steps on each machine. A mark shows a step."""
+
+    def keys_for(play_):
+        keys = first
+        if first:
+            last = play_(keys + finish(1))[1][-1][1]
+        else:
+            # A key that is due after 900 ms shows when the count began.
+            last = play_(after(900, b"\0") + finish(900))[1][-1][1] - 9000000
+        for step, key in moves_:
+            display, _ = play_(keys + finish(wait * 2))
+            at = [at for code, at in display if code & 127 == ord(mark)][step]
+            keys += after((at - last) / 10000, bytes([key]))
+            last = at
+        return keys + finish(wait)
+
+    return keys_for
+
+
+def falls(events, keys):
+    """The places of the block in the motion demonstration."""
+    screen, times, places = Screen(), [], []
+    last = 0
+    for code, at in events:
+        if code == ord("X") and last != code:
+            times.append(at)
+            places.append((screen.x, screen.y))
+        last = code
+        screen.write(code)
+    return gaps(times)[:LANDFALL], places[:LANDFALL]
+
+
+def pit(events, keys):
+    """The settled blocks and the score of Cascade after each piece."""
+    seconds, shown = [], []
+    for key, _, rows, time in turns(events, keys):
+        if key == DROP:
+            # The next piece is already falling through the upper half.
+            blocks = [row.ljust(64)[2:22] for row in rows[8:16]]
+            shown.append([*blocks, re.findall(r"\d+", rows[1][30:] + rows[2][30:])])
+        elif key in (4, 5, 6):
+            seconds.append(time)
+    return seconds, shown
+
+
+def falling(wait):
+    """Fill rows in Cascade, so that some of them clear."""
+    keys, at = b"", wait
+    for moves_ in PIECES:
+        for key in [*map(int, moves_), DROP]:
+            keys += after(at, bytes([key]))
+            at = 250
+        at = 2500
+    return keys + finish(3000)
+
+
+def war():
+    """Place some ships by hand, let the machine do the rest and fire in rows."""
+    from ..seabattle import CELLS, DOWN, FIRE, route
+
+    rng, at = random.Random(1), (5, 5)
+    placed = [START]
+    for _ in range(6):
+        cell = rng.choice(CELLS)
+        placed += [*route(at, cell), rng.choice([FIRE, DOWN])]
+        at = cell
+    placed.append(START)
+    shots, spot = [], at
+    for cell in CELLS:
+        shots += [*route(spot, cell), FIRE]
+        spot = cell
+    return placed, at, shots
+
+
+def ships(play_):
+    placed, _, shots = war()
+    keys, wait = b"", 3000
+    for key in placed + shots:
+        keys += after(wait, bytes([key]))
+        wait = 8000 if key == START else 5000 if key == 5 else 300
+    return keys + finish(3000)
+
+
+def sea(events, keys):
+    """Have the referee of the П7 game check every shot, reply and picture."""
+    from ..seabattle import CELLS, referee
+
+    placed, at, _ = war()
+    played = list(turns(events, keys))
+    frames = [played[0][1], *(rows for _, _, rows, _ in played)]
+    frames = [[letters(map(ord, row)).ljust(64) for row in rows] for rows in frames]
+    referee(0, placed, at, CELLS, len(placed), False, lambda *_: frames)
+    seconds = [time for key, _, _, time in played[len(placed) :] if key == 5]
+    return [time for time in seconds if time > 0], ["the rules hold"]
+
+
+def men(rows):
+    """The pieces of the small chess, seen by White."""
+    found = {}
+    for row in rows[:12]:
+        if m := re.match(r"\s*([1-8])  ?(.*)", row):
+            line = " " * 3 + row[m.start(1) + 2 :].ljust(40)
+            for file in range(1, 9):
+                found[file, int(m[1])] = line[file * 4 - 1 : file * 4 + 2].strip()
+    return found
+
+
+def replied(before, after_):
+    """The move of Black between two pictures, as digits."""
+    old, new = men(before), men(after_)
+    gone = [at for at, man in old.items() if man.startswith("*") and new[at] == "."]
+    come = [at for at, man in new.items() if man.startswith("*") and man != old[at]]
+    return "".join(str(n) for n in (*gone[0], *come[0])) if gone and come else ""
+
+
+def thoughts(events, keys):
+    """The time and the reply to each move of the small chess."""
+    seconds, shown = [], []
+    played = list(turns(events, keys))
+    for _, before, rows, time in played[4::4]:
+        seconds.append(time)
+        shown.append(replied(before, rows))
+    return seconds, shown
+
+
+def duel(wait, think):
+    """Play one game. The time of a key decides between equal moves, so vary it."""
+
+    def play_game(play_):
+        late = [0] * len(GAME)
+        while max(late) < 12:
+            keys = after(wait, b"\x01")
+            for n, (move, _) in enumerate(GAME):
+                for i, key in enumerate(move):
+                    ms = 300 + 13 * late[n] * (i == 2) if i else think if n else 6000
+                    keys += after(ms, bytes([int(key)]))
+            keys += finish(think)
+            replies = thoughts(*play_(keys))[1]
+            for n, (_, want) in enumerate(GAME):
+                if replies[n] != want:
+                    late[n] += 1
+                    break
+            else:
+                return keys
+        raise ValueError(f"{replies} are not the replies of П7")
+
+    return play_game
 
 
 def yard(rows):
@@ -624,6 +858,23 @@ def rally(first):
 START = 81
 # Which of the 996 mazes to walk through.
 SEED = 123
+# Moves of White in the small chess, and what the П7 program replies.
+GAME = [
+    ("5254", "5755"),
+    ("7163", "2836"),
+    ("6134", "4745"),
+    ("4243", "4534"),
+    ("2133", "3443"),
+    ("3175", "7857"),
+]
+# Turns and moves of each piece of Cascade before it drops.
+DROP = 0
+PIECES = ["4444", "", "666", "54444", "5666", "", "444", "66", "5", "44", "66", "4444"]
+# Steps of Treasure Island at which to press keys, and how many to compare.
+WALK = [(2, 3), (8, 6), (30, 3)]
+LANDFALL = 40
+# The same for the block of the motion demonstration. It draws two marks a step.
+SHIFTS = [(20, 6), (30, 4), (34, 4)]
 ENTER, HANDS = 81, 3
 # Cut the sea in two, go right, go up and back into the trail, then cut again.
 # 255 ends the run.
@@ -657,7 +908,20 @@ def salvage(wait):
     return keys + finish(1200)
 
 
+def optics(wait):
+    """Build four boards of Laser and turn mirrors on each."""
+    keys = b""
+    for _ in range(4):
+        keys += presses([START], wait, 1)[:5]
+        keys += presses([5, 6, 5, 2, 5, 6, 5, 4, 5], 20000, 4000)[:-5]
+        wait = 4000
+    return keys + finish(4000)
+
+
+LANDING = walk(p7_keys(["123"]), "*", WALK, 15000)
+DROPPING = walk(b"", "X", SHIFTS, 6000)
 PORTS = [
+    Port("motion", "step", DROPPING, DROPPING, falls),
     Port("life", "generation", life_p7(), life(), generations, ram=8192),
     Port(
         "pong",
@@ -678,6 +942,11 @@ PORTS = [
     Port("piton", "step", hunt, hunt, crawl, ram=8192),
     Port("ochko", "card", dealer, dealer, hands),
     Port("maze", "view", explore, explore, views),
+    Port("laser", "turn", optics(12000), optics(3000), beams),
+    Port("treasure-island", "step", LANDING, LANDING, island),
+    Port("cascade", "move", falling(12000), falling(1000), pit),
+    Port("seabattle", "shot", ships, ships, sea),
+    Port("chess4", "move", duel(3000, 100000), duel(3000, 20000), thoughts),
     Port("junkyard", "move", salvage(15000), salvage(3000), chase),
 ]
 

@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
   unsigned long long total=0,due=0;
   int timed=-1,look=1;
   for(unsigned i=0;;i++) {
-    if(i==300000000) return 6;
+    if(i==1000000000) return 6;
     unsigned pc=m.pc, acc=m.acc, sp=m.sp;
     if(pc==done) break;
     if(pc==fault) {fprintf(stderr,"arithmetic fault\n"); return 1;}

@@ -301,6 +301,37 @@ print n + 1"""
         self.assertEqual(origins[4], 4)
         self.assertIn("a_rather_long_number", native_source(text)[2].values())
 
+    def test_procedures_that_never_run_together_share_names(self):
+        text = (
+            "word total\nproc one(n)\nword x = n + 1\ntotal += x\nend\n"
+            "proc two(n)\nword x = n + 2\none(x)\ntotal += x\nend\n"
+            "proc three(n)\nword x = n * 2\nfor i = 1 to x\ntotal += i\nend\nend\n"
+            "proc four()\nword x\nx += 1\ntotal += x\nend\n"
+            "two(5)\nthree(3)\nfour()\nfour()\nprint total"
+        )
+        self.both(text, want="39")
+        names = keyboard_source(text)[2]
+        # two calls one, and x in four keeps its value between calls.
+        self.assertEqual(names["x"], "one.x three.x")
+        self.assertEqual(names["x2"], "two.x")
+        self.assertEqual(names["x3"], "four.x")
+
+    def test_a_value_from_an_earlier_call_keeps_its_own_name(self):
+        text = (
+            "proc one(n)\nif n\nword x = n\nend\nprint x\nend\n"
+            "proc two()\nword x = 9\nprint x\nend\none(5)\ntwo()\none(0)"
+        )
+        self.both(text, want="5\n9\n5")
+
+    def test_limits_of_the_keyboard(self):
+        with self.assertRaisesRegex(ValueError, "line 1: over 122 characters"):
+            keyboard_source('put "' + "A" * 122 + '"')
+        with self.assertRaisesRegex(ValueError, "too many names"):
+            keyboard_source("".join(f"word v{i}\nv{i} = 1\n" for i in range(70)))
+        # A short form of a name must not become a word of the language.
+        many = "".join(f"word fortune{i}\nfortune{i} = 1\n" for i in range(40))
+        self.assertNotIn("for", keyboard_source(many + "word ending\nending = 1")[2])
+
     def test_random_programs(self):
         for seed in range(60):
             self.both(Programs(seed).text(), strict=False)

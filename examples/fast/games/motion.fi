@@ -1,0 +1,32 @@
+// © LLM, Danila Sukharev, 2026. After software/motion.txt.
+// A block falls until it meets the obstacle or the floor. 4 and 6 move it.
+const clear = 3
+// Milliseconds between steps.
+const pace = 60
+word x = 8
+word y
+byte pressed
+
+put clear, "I"
+at 8, 8
+put "++"
+at 15, 0
+put "(C) LLM, DANILA SUKHAREV, 2026"
+while true
+    at y, x
+    put "XX"
+    wait pace
+    poll pressed
+    at y, x
+    put "  "
+    if pressed == 4 and x > 2
+        x -= 2
+    else if pressed == 6 and x < 18
+        x += 2
+    end
+    if y == 15 or (y == 7 and x == 8)
+        y = 0
+    else
+        y += 1
+    end
+end

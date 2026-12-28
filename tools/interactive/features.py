@@ -219,7 +219,7 @@ FEATURES = [
         answer="ABCDEF",
         before=("", "byte t[6]"),
         prints="put t[0 : 6]",
-        fast="t[0] = 65|t[1] = 66|t[2] = 67|t[3] = 68|t[4] = 69|t[5] = 70",
+        fast='t[0] = "ABCDEF"',
     ),
     Feature(
         "Take part of a text",
@@ -238,9 +238,9 @@ FEATURES = [
         answer="AXYDEF",
         before=(
             '"ABCDEF"=>СА01',
-            'byte t[6]|table a = "ABCDEF"|for i = 0 to 5|t[i] = a[i]|end',
+            'byte t[6]|t[0] = "ABCDEF"',
         ),
-        fast="t[1] = 88|t[2] = 89",
+        fast='t[1] = "XY"',
         prints="put t[0 : 6]",
     ),
     Feature(
@@ -250,14 +250,14 @@ FEATURES = [
         "А01",
         answer="0",
         before=('"AB"=>СА01|0=>А01', ""),
-        lacks="text",
+        lacks="a comparison of texts",
     ),
     Feature("Enter a number", r"Н=>А|Н=>И|^Н=>", fast="input a"),
-    Feature("Enter a text", r"НС=>", lacks="text"),
+    Feature("Enter a text", r"НС=>", fast="input a[0 : 8]"),
     Feature("Wait for a key", r"^F08", fast="key a"),
     Feature("Look for a key without waiting", r"^#4=>И14|^4=>И14", fast="poll a"),
     Feature("Screen, digits and delay settings", r"СЕЛЕКТ", fast="wait 100"),
-    Feature("Convert numbers and texts", r"^F0[23]\(", lacks="text"),
+    Feature("Convert numbers and texts", r"^F0[23]\(", lacks="conversions"),
     Feature("Read a converter or another device", r"ВВОД ?[АМ]|^F07", lacks="devices"),
 ]
 

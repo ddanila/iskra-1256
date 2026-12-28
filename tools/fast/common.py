@@ -2,7 +2,7 @@
 
 import re
 
-from .grammar import COMPARISONS, Parser, contains
+from .grammar import COMPARISONS, RESERVED, Parser, Symbol, contains
 from .syntax import SCREEN
 
 BYTEWISE = ("+", "-", "*", "and", "or", "xor")
@@ -544,31 +544,100 @@ def native_source(text, strict=True):
     return Native(Parser(strict).parse(text)).source()
 
 
+def called(lines):
+    """For each procedure, all that run while it does, itself included."""
+    calls, proc = {}, None
+    for line in lines:
+        if line.op == "proc":
+            proc = line.args[0]
+            calls[proc] = {proc}
+        elif line.op == "end" and line.args == ("proc",):
+            proc = None
+        elif line.op == "call" and proc:
+            calls[proc].add(line.args[0])
+    grown = True
+    while grown:
+        grown = False
+        for proc, others in calls.items():
+            more = set().union(*(calls[p] for p in others))
+            if more != others:
+                calls[proc], grown = more, True
+    return calls
+
+
+def fresh(lines):
+    """Local variables that always get a value before a statement uses them."""
+    given, stale, path, n = {}, set(), [], 0
+
+    def visit(x):
+        if isinstance(x, (tuple, list)):
+            for part in x:
+                visit(part)
+        elif isinstance(x, Symbol) and x.owner:
+            start = given.get(x)
+            if start is None or path[: len(start)] != start:
+                stale.add(x)
+
+    for line in lines:
+        op, args, n = line.op, line.args, n + 1
+        if op in ("end", "until", "else", "elif"):
+            if op == "until":
+                visit(args)
+            path.pop()
+        if op == "proc":
+            for symbol in args[0].params:
+                given[symbol] = []
+        elif op == "for" or op == "declare" and args[1]:
+            visit(args[1:])
+            if path[: len(given.get(args[0], [0]))] != given.get(args[0]):
+                given[args[0]] = path[:]
+        elif op != "until":
+            visit(args)
+        if op in ("proc", "if", "while", "repeat", "for", "else", "elif"):
+            path.append(n)
+    return {symbol for symbol in given if symbol.owner} - stale
+
+
 class Keyboard:
     """Write the lines to type, one for each statement that does something."""
 
     # The machine keeps names of up to 12 characters within this many bytes.
-    WIDTH, ROOM = 12, 223
+    WIDTH, ROOM, NAMES, LINE = 12, 223, 64, 122
 
     def __init__(self, program):
         self.program = program
-        for width in range(self.WIDTH, 2, -1):
+        self.called = called(program.lines)
+        self.fresh = fresh(program.lines)
+        for width in range(self.WIDTH, 1, -1):
             self.width = width
             self.names = {}
             self.taken = {}
             for symbol in program.symbols:
                 self.name(symbol)
-            if sum(len(text) + 1 for text in self.taken) <= self.ROOM:
+            if self.room() <= self.ROOM:
                 break
+
+    def room(self):
+        return sum(len(text) + 1 for text in self.taken)
+
+    def free(self, text, symbol):
+        """Variables of procedures that never run together can share a name."""
+        return text not in RESERVED and all(
+            {symbol, other} <= self.fresh
+            and symbol.kind == other.kind
+            and symbol.owner not in self.called[other.owner]
+            and other.owner not in self.called[symbol.owner]
+            for other in self.taken.get(text, ())
+        )
 
     def name(self, symbol):
         if symbol not in self.names:
             base = symbol.name.replace("_", "")[: self.width] or "x"
             text, n = base, 1
-            while text in self.taken:
+            while not self.free(text, symbol):
                 n += 1
-                text = base[: self.width - len(str(n))] + str(n)
-            self.taken[text] = symbol
+                text = base[: max(1, self.width - len(str(n)))] + str(n)
+            self.taken.setdefault(text, []).append(symbol)
             self.names[symbol] = text
         return self.names[symbol]
 
@@ -659,6 +728,10 @@ class Keyboard:
             self.name(s)
         for row in self.program.lines:
             if text := self.row(row.op, row.args):
+                if len(text) > self.LINE:
+                    raise ValueError(
+                        f"line {row.number}: over {self.LINE} characters to type"
+                    )
                 rows.append(text)
                 origins[len(rows)] = row.number
         return rows, origins
@@ -668,9 +741,13 @@ def keyboard_source(text, strict=True):
     """The lines to type, the original line of each and the original names."""
     keyboard = Keyboard(Parser(strict).parse(text))
     rows, origins = keyboard.lines()
+    if len(keyboard.taken) > keyboard.NAMES or keyboard.room() > keyboard.ROOM:
+        raise ValueError(f"line 1: too many names to type, the limit is {keyboard.NAMES}")
     names = {
-        typed: ".".join([*([s.owner.name] if s.owner else []), s.name])
-        for s, typed in keyboard.names.items()
+        typed: " ".join(
+            ".".join([*([s.owner.name] if s.owner else []), s.name]) for s in symbols
+        )
+        for typed, symbols in keyboard.taken.items()
     }
     return "".join(r + "\n" for r in rows), origins, names
 

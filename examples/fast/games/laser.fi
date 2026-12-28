@@ -1,0 +1,264 @@
+// © LLM, Danila Sukharev, 2026. After software/laser.txt.
+// Turn the mirrors with 5 until the beam lights every target. 4 and 6 choose the
+// previous or next mirror, 8 and 2 start a row above or below.
+const clear = 3
+const enter = 81
+const target = 4
+const slash = 8
+const wall = 16
+const first = 17
+const last = 222
+// Three characters for each thing without light and with the beam on its left or
+// across, on its right or down, and on both. A backslash has no key.
+table shapes = " . --- ! -+-( )(*)(*)(*) / -/  /--/- ", 92, " -", 92, "  ", 92, "--", 92, "-###"
+byte board[256]
+// While building, 1 marks a cell of the path. Then where light first met a mirror.
+byte came[256]
+word steps[4]
+word seen
+word way
+word entry
+word chosen
+word targets
+word lit
+word par
+word turns
+word level = 1
+byte pressed
+
+proc draw(p)
+    at p / 16, (p and 15) * 3 - 2
+    put shapes[board[p] * 3 : 3]
+end
+
+// 0 right, 1 down, 2 left and 3 up. A mirror sends the beam aside.
+proc deflect(thing)
+    if thing < 12
+        way = 3 - way
+    else
+        way = way xor 1
+    end
+end
+
+// Add the light of a beam from a cell on, or take it away.
+proc shine(p, from)
+    way = from
+    while true
+        p += steps[way]
+        word c = board[p]
+        if c == wall
+            return
+        end
+        word side = 1
+        if c >= slash
+            if (c and 3) == 0
+                came[p] = way
+            end
+            if way > 0 and way != c / 4 * 2 - 3
+                side = 2
+            end
+            board[p] = c xor side
+            deflect(c)
+        else
+            side += way and 1
+            board[p] = c xor side
+            if c >= target
+                lit += (board[p] > target) - (c > target)
+            end
+        end
+        draw(p)
+    end
+end
+
+proc place(p, thing)
+    board[p] = thing
+    came[p] = 1
+end
+
+// Send a beam across the empty board and put things in its way.
+proc lay()
+    word left = level + 2
+    if left > 12
+        left = 12
+    end
+    entry = random(13) * 16 + 16
+    word p = entry
+    way = 0
+    while true
+        p += steps[way]
+        if board[p] == wall
+            return
+        end
+        if board[p] >= slash
+            deflect(board[p])
+        else if came[p] == 0
+            came[p] = 1
+            if left == 0
+                place(p, target)
+                targets += 1
+                return
+            end
+            word luck = random(100)
+            if luck < 20 or board[p + steps[way]] == wall
+                word mirror = slash + random(2) * 4
+                word before = way
+                deflect(mirror)
+                if board[p + steps[way]] == wall
+                    mirror = 20 - mirror
+                    way = before
+                    deflect(mirror)
+                end
+                place(p, mirror)
+                left -= 1
+                put "."
+            else if luck >= 85 and targets * 2 <= level
+                place(p, target)
+                targets += 1
+            end
+        end
+    end
+end
+
+proc build()
+    put clear, "СТРОЮ"
+    for i = 0 to 255
+        board[i] = 0
+        came[i] = 0
+        if i < 16 or i > 223 or (i + 1 and 15) < 2
+            board[i] = wall
+        end
+    end
+    targets = 0
+    lit = 0
+    par = 0
+    turns = 0
+    lay()
+    // Three walls and three mirrors away from the path.
+    for i = 1 to 6
+        word p = first + random(206)
+        if board[p] == 0 and came[p] == 0
+            board[p] = wall
+            if i > 3
+                board[p] = slash
+            end
+        end
+    end
+    // The path is the solution, so turn some of its mirrors.
+    for i = first to last
+        if board[i] >= slash and board[i] < wall and random(10) > 3
+            board[i] = 20 - board[i]
+            par += came[i]
+        end
+    end
+end
+
+proc show_chosen()
+    at chosen / 16, (chosen and 15) * 3 - 2
+    put "[", shapes[board[chosen] * 3 + 1 : 1], "]"
+    at 5, 46
+    write "ЦЕЛИ", lit : 5, " ИЗ", targets : 4
+    at 6, 46
+    write "ХОДЫ", turns : 8
+    if lit == targets
+        level += 1
+        at 9, 46
+        put 7, "ГОТОВО!"
+        at 10, 46
+        put "ПУСК  ДАЛЬШЕ"
+    end
+end
+
+proc seek(p, step)
+    draw(chosen)
+    repeat
+        p += step
+        if p > last and p < 300
+            p = first
+        else if p < first or p >= 300
+            p = last
+        end
+    until board[p] >= slash and board[p] < wall
+    chosen = p
+    show_chosen()
+end
+
+proc show()
+    put clear
+    for y = 1 to 13
+        at y, 1
+        for x = 1 to 14
+            put shapes[board[y * 16 + x] * 3 : 3]
+        end
+    end
+    at 0, 46
+    put "Л А З Е Р"
+    at 2, 46
+    write "УРОВЕНЬ", level : 5
+    at 3, 46
+    write "НОРМА", par : 7
+    at entry / 16, 0
+    put ">"
+    shine(entry, 0)
+end
+
+proc turn()
+    turns += 1
+    word p = chosen
+    word from = came[p]
+    word light = board[p] and 3
+    if light
+        shine(p - steps[from], from)
+    end
+    board[p] = 20 - board[p]
+    if light
+        shine(p - steps[from], from)
+    end
+    show_chosen()
+end
+
+steps[0] = 1
+steps[1] = 16
+steps[2] = 65535
+steps[3] = 65520
+put clear
+print "Л А З Е Р"
+print
+print "8 2 4 6  ВЫБОР"
+print "5  ПОВЕРНУТЬ"
+print "ПУСК  НОВАЯ СХЕМА"
+print
+put "(C) LLM, DANILA SUKHAREV, 2026"
+while true
+    repeat
+        seen = random(2)
+        poll pressed
+    until pressed != 255
+    if pressed == enter
+        repeat
+            build()
+            if board[entry + 1] == wall
+                lit = targets
+            else
+                show()
+            end
+        until lit < targets
+        chosen = first - 1
+        board[chosen] = wall
+        repeat
+            chosen += 1
+        until board[chosen] >= slash and board[chosen] < wall
+        show_chosen()
+    else if lit < targets
+        if pressed == 5
+            turn()
+        else if pressed == 6
+            seek(chosen, 1)
+        else if pressed == 4
+            seek(chosen, 65535)
+        else if pressed == 2
+            seek(chosen + 15, 1)
+        else if pressed == 8
+            seek(chosen - 15, 65535)
+        end
+    end
+end
