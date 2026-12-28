@@ -50,9 +50,13 @@ def contacts(text):
             yield 81
 
 
+def after(milliseconds, key):
+    """Press a key this long after the previous one, ready or not."""
+    return bytes([254]) + round(milliseconds * 10000 / 256).to_bytes(3, "big") + key
+
+
 def session(text, ram=None):
+    """Type contacts. A key pressed while the keyboard ignores it is lost."""
     keys = text if isinstance(text, bytes) else bytes(contacts(text))
     stats, ram, events = run(build()[1], ram or bytes(4096), "demo", keys)
-    if len(events["K"]) != len(keys):
-        raise ValueError("unconsumed contacts")
     return display(bytes(c for c, _ in events["D"])), ram, stats, events

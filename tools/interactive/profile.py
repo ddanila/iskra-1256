@@ -27,7 +27,7 @@ def run(image, ram, mode="vm", keys=b""):
             f"{result.returncode} {result.stderr.decode()} {result.stdout[-120:]}"
         )
     trace = result.stdout[:-4096].decode().splitlines()
-    events = {t: [] for t in "RPTKD"}
+    events = {t: [] for t in "RPTKLD"}
     for row in trace[:-1]:
         t, *args = row.split()
         events[t].append(tuple(map(int, args)))

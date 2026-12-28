@@ -5,7 +5,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tools.interactive.rom.machine import contacts, session
+from tools.interactive.rom.machine import after, contacts, session
 
 PRECEDENCE = {
     **{"or": 1, "xor": 2, "and": 3},
@@ -157,6 +157,21 @@ class ResidentRom(unittest.TestCase):
             "!1\n44", "key n\nprint n\n<RUN>", bytes([94]), "<CONTINUE>", bytes([44])
         )
         self.check("255", "poll n\nprint n\n<RUN>")
+
+    def test_a_key_pressed_while_drawing_is_kept(self):
+        program = (
+            'for i = 1 to 3\nput "0123456789012345678901234567890123456789"\n'
+            "at 10, 20\nend\npoll k\nput k\n<RUN>"
+        )
+        for milliseconds in range(6, 15):
+            with self.subTest(milliseconds):
+                self.assertIn("\tJ", play(program, after(milliseconds, bytes([74]))))
+
+    def test_wait_lasts_as_long_as_it_says(self):
+        for milliseconds in (100, 2000):
+            events = session(f"wait {milliseconds}\nput 65\n<RUN>")[3]
+            took = (events["D"][-1][1] - events["K"][-1][1]) / 10000
+            self.assertAlmostEqual(took, milliseconds, delta=4 + milliseconds / 100)
 
     def test_random_stays_below_its_limit(self):
         values = play("for i = 1 to 200\nprint random(6)\nend\n<RUN>").split()

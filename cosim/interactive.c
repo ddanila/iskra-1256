@@ -9,6 +9,22 @@
 static unsigned char image[16384], valid[16384];
 static unsigned long long visits[16384], ticks[16384];
 
+/* A contact after 0xfe and a three-byte delay, in units of 256 ticks, is
+   pressed that long after the previous one, whether or not the program is
+   ready for it. The press is lost if the keyboard is not armed. */
+enum { TIMED = 0xfe };
+static int next_timed(unsigned long long now, unsigned long long *due) {
+  int c=getchar();
+  if(c!=TIMED) {
+    if(c!=EOF) ungetc(c,stdin);
+    return -1;
+  }
+  unsigned delay=0;
+  for(int i=0;i<3;i++) delay=delay*256+(unsigned)(getchar()&255);
+  *due=now+delay*256ull;
+  return getchar();
+}
+
 int main(int argc, char **argv) {
   if(argc!=4) return 2;
   int trainer=!strcmp(argv[1],"trainer"), demo=!strcmp(argv[1],"demo");
@@ -21,6 +37,8 @@ int main(int argc, char **argv) {
   unsigned depth=0,peak=0,display=0;
   unsigned long long total=0;
   uint64_t poll=0;
+  int timed=-1, look=demo;
+  unsigned long long due=0;
   for(unsigned i=0;i<300000000;i++) {
     unsigned pc=m.pc, acc=m.acc, sp=m.sp;
     if(pc==done) break;
@@ -30,19 +48,32 @@ int main(int argc, char **argv) {
       if(at>=4096) return 2;
       printf("T %u %u %u %llu %u\n",at,m.ram[at],display,total,(unsigned)m.instructions);
     }
+    if(look) {timed=next_timed(total,&due); look=0;}
+    if(timed>=0 && total>=due) {
+      printf("%c %d %llu %u\n",m.keys.armed?'K':'L',timed,total,display);
+      if(m.keys.armed && !iskra_tap(&m,(unsigned)timed)) return 3;
+      look=1;
+      timed=-1;
+      continue;
+    }
     /* The editor polls between iterations. A scripted STOP after RUN
        arrives at the first such poll. Other keys wait for the next prompt. */
     m.continuous=demo && iskra_semantic(image[pc])==I_POLL;
-    if(m.continuous && m.keys.armed) {
+    if(m.continuous && m.keys.armed && timed<0) {
       int key=getchar();
       if(key==0x5e) {
         if(!iskra_tap(&m,key)) return 3;
         printf("K %u %llu %u\n",key,total,display);
+        look=demo;
       } else if(key!=EOF && ungetc(key,stdin)==EOF) return 2;
     }
     iskra_functional_result result=iskra_functional_step(&m);
     if(result==ISKRA_F_WAIT) {
       if(trainer && trainer_continue(&m,&poll)) continue;
+      if(timed>=0) {
+        total=due;
+        continue;
+      }
       int key=getchar();
       if(key==EOF) {
         if(!trainer && !demo) return 2;
@@ -50,6 +81,7 @@ int main(int argc, char **argv) {
       }
       if(!iskra_tap(&m,key)) return 3;
       printf("K %u %llu %u\n",key,total,display);
+      look=demo;
       continue;
     }
     if(result!=ISKRA_F_STEP && result!=ISKRA_F_DISPLAY) {
@@ -72,7 +104,7 @@ int main(int argc, char **argv) {
     }
     if(i==299999999) return 6;
   }
-  if(getchar()!=EOF || (!demo && !trainer && m.pc!=done)) return 7;
+  if(timed>=0 || getchar()!=EOF || (!demo && !trainer && m.pc!=done)) return 7;
   printf("R %llu %u %llu\n",total,peak,(unsigned long long)m.instructions);
   if(!trainer) for(unsigned i=0;i<16384;i++)
     if(visits[i]) printf("P %u %llu %llu\n",i,visits[i],ticks[i]);

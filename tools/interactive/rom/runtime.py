@@ -272,7 +272,7 @@ eq [A0] !comma loop
 eq items 0 done
 CALL newline
 done:
-CALL arm
+CALL listen
 go next""",
     )
     yield (
@@ -293,7 +293,7 @@ CALL slice
 sep:
 page A4
 eq [A0] !comma loop
-CALL arm
+CALL listen
 go next""",
     )
     yield (
@@ -389,7 +389,7 @@ CALL put
 dec argp
 JMP columns
 done:
-CALL arm
+CALL listen
 go next""",
     )
     yield (
@@ -426,7 +426,7 @@ CALL put
 dec A1
 ne A1 0 loop
 CALL newline
-CALL arm
+CALL listen
 page A4
 go next""",
     )
@@ -1216,6 +1216,8 @@ carry3:
 inc B1
 JMP next3""",
     )
+    # Return from the display to the keyboard, which is still armed.
+    yield "listen", "ADDK 1\nXCHG\nANDI 0\nIO\nANDI 0\nRET"
     yield "char", "ne mute 0 off\nCALL put\noff:\nRET"
     # B1:B0 in decimal, right aligned in width.
     yield (
