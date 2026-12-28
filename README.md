@@ -59,7 +59,9 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/),
   [Электроника-60 exchange programs](captures/rostov/README.md),
   [a photographed emitter program](captures/izluchatel/README.md)
-- [Historical sources](docs/literature.md), [1982 museum archive](docs/museum.md)
+- [Historical sources](docs/literature.md) · [Публикации о применении «Искры»](docs/literature-ru.md)
+- [Iskra 125 and 1256 language comparison](docs/iskra125.md) · [Сравнение языков](docs/iskra125-ru.md)
+- [1982 museum archive](docs/museum.md)
 
 **Verification**
 
@@ -67,7 +69,6 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [keyboard experiments](docs/behavior.md)
 - Formal checks: [instruction rules](formal/equivalence/README.md), [RTL](formal/rtl/README.md),
   [C, Rattle and RTL](formal/quorum/README.md), [carry rule](formal/rattle/README.md)
-- [Что «Искра-1256» унаследовала от «Искры-125»?](docs/iskra125-ru.md)
 - [Проверки на реальных машинах](docs/hardware-tests-ru.md)
 
 [The roadmap](PLAN.md) and [open questions](docs/open-questions.md) say what remains.
