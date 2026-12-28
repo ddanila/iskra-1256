@@ -183,6 +183,49 @@ do
 done
 ```
 
+### Side by side
+
+Here x is А01 and y is А03. The formula is cut after each operation, so
+a row shows the same step on both machines. The right column is the
+[original order](../examples/iskra125/speed-test-literal.txt) listing. Join its formula
+rows into one statement to enter it.
+
+| Iskra 125 / 1250 | Iskra 1256 | Step |
+|---|---|---|
+|  | `СЕЛЕКТ(2,10,32)` | Digits, a switch on the 125 |
+| `1 ⇒ А01` | `1=>А01` | x = 1 |
+| `1,2 ⇒ А02` | `1.2=>А02` | Limit |
+| `М01` | `М01` | Loop starts |
+|  | `((((2/(((` | Brackets the 125 leaves out, and the 2 of ⊣ 2 |
+| `1+` | `1+` |  |
+| `(+(+(+(+(+(+` | `(А01+(А01+(А01+(А01+(А01+(А01+` | Six levels of x + (… |
+| `(+(+(+(+(+(` | `(А01+(А01+(А01+(А01+(А01+(А01` | Six more |
+| `+1)` | `+1)` | x + 1 |
+| `arctg)` | `ARCTAN)` |  |
+| `sin —)` | `SIN-А01)` | Sine, then subtract x |
+| `cos)` | `COS)` |  |
+| `Р—Г)` | `РГ)` | Radians to D.MMSS |
+| `× π)` | `*PI)` |  |
+| `: ln10)` | `/(10LN))` |  |
+| `√)` | `SQR)` |  |
+| `Ц)` | `INT)` | Integer part |
+| `Г—Р)` | `ГР)` | D.MMSS to radians |
+| `h sin)` | `HIPSIN)` |  |
+| `h cos)` | `HIPCOS)` |  |
+| `↑)` | `^2)` | Square |
+| `xʸ 2)` | `^2)` | Square again |
+| `⊣ 2)` | `)` | Divide 2 by the result, the 2/ is above |
+| `× 100)` | `*100)` |  |
+| `Зн)` | `ЗН)` | Change sign |
+| `‖)` | `ABS)` | Absolute value |
+| `ln)` | `LN)` |  |
+| `eˣ ⇒ А03` | `EXP=>А03` | Term y |
+| `А03 Σ А01` | `А01+А03=>А01` | x = x + y |
+| `А01 > А02 ▷ М02` | `А01>А02ПЕРЕХ М02` | Past the limit, leave |
+| `▷ М01` | `ПЕРЕХ М01` | Otherwise repeat |
+| `М02` | `М02` |  |
+| `А03 S` | `ПЕЧАТЬ(А03,)` | Show y |
+
 ## Two checks beyond the filter arithmetic
 
 [Ю. К. Мелюшев, Основы автоматизации химических производств и техника
