@@ -38,6 +38,22 @@ def render(groups, external=None, reserved=(), base=0):
     # A conditional jump to another page goes through a stub after the last
     # group of its page, so a condition that fails costs nothing extra.
     conditional = ("BW1", "BNW1", "BW2")
+    def put(i, page, loc, labels):
+        for j, op in enumerate(groups[i].ops):
+            loc[i, j] = page
+            if op.endswith(":"):
+                labels[op[:-1]] = page
+
+    def fill(page, room, left, filled, *maps):
+        """Use the rest of a page for loose groups, the longest first."""
+        for i in left[:]:
+            length = sum(map(size, groups[i].ops))
+            if length <= room:
+                room -= length
+                left.remove(i)
+                filled.setdefault(page, []).append(i)
+                put(i, page, *maps)
+
     for _ in range(128):
         labels = {key: pc // 256 for key, pc in (external or {}).items()}
         loc = {}
@@ -47,22 +63,7 @@ def render(groups, external=None, reserved=(), base=0):
         stubs = set()
         left = loose[:]
         filled = {}
-
-        def put(i, page):
-            for j, op in enumerate(groups[i].ops):
-                loc[i, j] = page
-                if op.endswith(":"):
-                    labels[op[:-1]] = page
-
-        def fill(page, room):
-            """Use the rest of a page for loose groups, the longest first."""
-            for i in left[:]:
-                length = sum(map(size, groups[i].ops))
-                if length <= room:
-                    room -= length
-                    left.remove(i)
-                    filled.setdefault(page, []).append(i)
-                    put(i, page)
+        maps = loc, labels
 
         for i, g in enumerate(groups):
             if g.loose:
@@ -82,7 +83,7 @@ def render(groups, external=None, reserved=(), base=0):
             if used + length + 3 * len(stubs | far) > limits[page]:
                 if not i:
                     raise ValueError("fixed ROM overlaps startup")
-                fill(page, limits[page] - used - 3 * len(stubs))
+                fill(page, limits[page] - used - 3 * len(stubs), left, filled, *maps)
                 page += 1
                 while page < 64 and length + 3 * len(far) > limits[page]:
                     page += 1
@@ -92,14 +93,14 @@ def render(groups, external=None, reserved=(), base=0):
                 used = 0
                 stubs = set()
             stubs |= far
-            put(i, page)
+            put(i, page, *maps)
             used += length
-        fill(page, limits[page] - used - 3 * len(stubs))
+        fill(page, limits[page] - used - 3 * len(stubs), left, filled, *maps)
         while left:
             page += 1
             if page >= 64:
                 raise ValueError("program exceeds 16 KiB ROM")
-            fill(page, limits[page])
+            fill(page, limits[page], left, filled, *maps)
             if page not in filled and limits[page] == 253:
                 raise ValueError("instruction group exceeds page")
         if len(pages) >= 64:

@@ -77,7 +77,10 @@ export proc attacked(target: byte): byte
             if way < 8
                 continue
             end
-            if way < first_way[kind] or way > last_way[kind]
+            if way < first_way[kind]
+                continue
+            end
+            if way > last_way[kind]
                 continue
             end
             byte step = ways[way]
@@ -93,8 +96,10 @@ export proc attacked(target: byte): byte
             end
         else if kind == 3
             // The step number 1 stands for all those of a knight.
-            if way != 1 and gap == ways[way]
-                return 1
+            if way != 1
+                if gap == ways[way]
+                    return 1
+                end
             end
         else
             gap += ahead
@@ -306,7 +311,12 @@ export proc opened(king: byte, from: byte): byte
     if kind < 4
         return 0
     end
-    return byte(way >= first_way[kind] and way <= last_way[kind])
+    if way >= first_way[kind]
+        if way <= last_way[kind]
+            return 1
+        end
+    end
+    return 0
 end
 
 // Did the move just played leave its own king in check? If it is risky, the
