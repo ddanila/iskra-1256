@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import statistics
+import subprocess
 import sys
 from pathlib import Path
 
@@ -47,25 +48,45 @@ TEMPERATURE = [190, 220, 230, 210, 200, 175, 175, 200]
 LIQUID = [2, 3, 7, 9, 5, 4, 6, 8]
 
 
+# The Reading Room sometimes serves a landing page at the PDF URL.
+# This copy was independently checked against the pinned release digest.
+MIRRORS = {
+    "smirnov": "https://documents2.theblackvault.com/documents/cia/stargate/STARGATE%20%232%20174/Part0002/CIA-RDP96-00792R000500560007-5.pdf"
+}
+
+
 def archive(fetch=False):
     from .archive import download
 
+    errors = []
     for key, row in SOURCES.items():
         path = OUT / row["file"]
         if "sha256" not in row:
             print(key, "reference only")
             continue
-        if fetch and path.suffix == ".pdf":
+        if fetch and path.suffix == ".pdf" and not path.exists():
             path.parent.mkdir(exist_ok=True, parents=True)
-            download(
-                "literature/" + row["file"][:-4], row["url"], row["sha256"], strict=True
-            )
+            try:
+                download(
+                    "literature/" + row["file"][:-4],
+                    MIRRORS.get(key, row["url"]),
+                    row["sha256"],
+                    strict=True,
+                )
+            except (subprocess.CalledProcessError, SystemExit) as exc:
+                errors.append(f"{path}: {exc}")
+                continue
         if path.suffix == ".html" and not path.exists():
             print(key, "optional web snapshot unavailable")
             continue
-        if hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
-            raise ValueError(path)
-        print(path, "verified")
+        if not path.is_file():
+            errors.append(f"{path}: missing pinned edition")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            errors.append(f"{path}: wrong SHA-256")
+        else:
+            print(path, "verified")
+    if errors:
+        raise SystemExit("\n".join(errors))
 
 
 def band_gap(rows):

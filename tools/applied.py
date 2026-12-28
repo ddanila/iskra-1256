@@ -206,6 +206,7 @@ def measurement(runs, group):
     s, _, _ = runs.run(group + "-absent", runs.records[-1]["contacts"])
     if "OШИБKA 43" not in s:
         raise ValueError(s)
+    runs.records[-1]["diagnostic"] = "43"
 
 
 def fit(mesh, retained, *, cumulative=True):
@@ -336,6 +337,23 @@ def verify(group, compare=False):
     runs.save(group)
 
 
+def result_columns(record):
+    expected = record.get("diagnostic")
+    if not expected:
+        return record["reference"], record["observed"]
+    if expected.startswith("!"):
+        codes = [
+            line.strip()
+            for line in record["screen"].splitlines()
+            if line.startswith("!") and "ERROR" in line
+        ]
+    else:
+        codes = re.findall(r"OШИБKA (\d+)\r", record["screen"])
+    if codes != [expected]:
+        raise ValueError((record["id"], codes))
+    return expected, codes[0]
+
+
 def report():
     lines = [
         "# Applied studies",
@@ -357,9 +375,8 @@ def report():
                 note += " + 64 KiB native"
             if "printed" in r:
                 note += f" · printed {r['printed']} · residual {r['residual']} · nearest {r['nearest']} · truncated {r['truncated']} · individual {r['individual']}"
-            lines.append(
-                f"{r['id']} | {r.get('diagnostic') or r.get('reference', '43')} | {r.get('observed', '43')} | {note}"
-            )
+            expected, observed = result_columns(r)
+            lines.append(f"{r['id']} | {expected} | {observed} | {note}")
     (OUT / "applied.md").write_text("\n".join(lines) + "\n")
     (OUT / "applied.json").write_text(
         json.dumps({"runs": data, **exhibits()}, ensure_ascii=False, indent=2) + "\n"

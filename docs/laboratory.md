@@ -97,5 +97,11 @@ links. `make international-fetch international-verify` downloads and checks
 pinned PDFs under `build/literature/`. The two web snapshots are optional
 local copies. The Urals and antenna manuals, the Ukrainian history and the IL-14 study
 have page references without local originals. The linked ГГО volume was
-readable in the search index. The original host may return 404. Tests use the transcribed data
+readable in the search index. The original host may return 404.
+
+The fetcher uses the [matching release copy](literature.md#real-time-analog-recording)
+for LN169-93. If a host is unavailable, the other downloads still run.
+For the observatory volume, place the pinned PDF at
+`build/literature/crimea72.pdf` and rerun `make international-verify`.
+Tests use the transcribed data
 and run offline. The Tashkent titles remain [catalogue records](literature.md#programming-books-to-locate).

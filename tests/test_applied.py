@@ -169,3 +169,54 @@ class International(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             thermals([200], [])
+
+    def test_partial_archive(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from tools import international, archive
+
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            sources = {
+                k: dict(
+                    file=k + ".pdf",
+                    url="original",
+                    sha256=hashlib.sha256(b"ok").hexdigest(),
+                )
+                for k in ("crimea", "smirnov")
+            }
+
+            def fetch(name, url, digest, strict):
+                self.assertTrue(strict)
+                if name == "literature/crimea":
+                    raise SystemExit("unavailable")
+                self.assertEqual(url, international.MIRRORS["smirnov"])
+                (out / "smirnov.pdf").write_bytes(b"ok")
+
+            with (
+                patch.object(international, "OUT", out),
+                patch.object(international, "SOURCES", sources),
+                patch.object(archive, "download", fetch),
+            ):
+                with self.assertRaisesRegex(SystemExit, "unavailable"):
+                    international.archive(True)
+                self.assertTrue((out / "smirnov.pdf").exists())
+                (out / "crimea.pdf").write_bytes(b"changed")
+                with self.assertRaisesRegex(SystemExit, "wrong SHA-256"):
+                    international.archive(True)
+                self.assertEqual((out / "crimea.pdf").read_bytes(), b"changed")
+
+    def test_terminal_diagnostics(self):
+        from tools.applied import result_columns
+
+        for code in ("25", "28", "43"):
+            row = dict(id="probe", diagnostic=code, screen=f"OШИБKA {code}\r\n:")
+            self.assertEqual(result_columns(row), (code, code))
+            with self.assertRaises(ValueError):
+                result_columns(dict(row, screen="OШИБKA 1\r\n:"))
+        trainer = dict(
+            id="trainer", diagnostic="!0115 ERROR", screen="!0115 ERROR  \r\n"
+        )
+        self.assertEqual(result_columns(trainer), ("!0115 ERROR", "!0115 ERROR"))
