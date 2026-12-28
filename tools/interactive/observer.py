@@ -5,16 +5,17 @@ import subprocess
 OBSERVER = "build/interactive/observe"
 
 
-def run(image, ram, keys=b""):
+def run(image, ram, keys=b"", p7=False):
     """The image is (bytes, validity, symbols). It ends at DONE or waits for a key.
 
     events holds K (contact, ticks, characters shown), L for a key that was
-    lost, D (character, ticks) and P (address, visits, ticks).
+    lost, D (character, ticks) and P (address, visits, ticks). П7 polls the
+    keyboard at its prompt, so p7 makes a repeated poll wait for a key.
     """
     data, kind, symbols = image
     stops = (str(symbols.get(name, 65535)) for name in ("DONE", "FAULT"))
     result = subprocess.run(
-        [OBSERVER, *stops, str(len(ram))],
+        [OBSERVER, *stops, str(len(ram)), *(["p7"] if p7 else [])],
         input=bytes(data) + bytes(kind) + bytes(ram) + keys,
         capture_output=True,
         check=False,

@@ -3,6 +3,7 @@
 #include "isa.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static unsigned char image[16384], valid[16384];
 static unsigned long long visits[16384], ticks[16384];
@@ -24,7 +25,9 @@ static int next_timed(unsigned long long now, unsigned long long *due) {
 }
 
 int main(int argc, char **argv) {
-  if(argc!=4) return 2;
+  /* П7 polls at its prompt, so a repeated poll there waits for a key. */
+  bool polls=argc==5 && !strcmp(argv[4],"p7");
+  if(argc!=4 && !polls) return 2;
   unsigned done=atoi(argv[1]), fault=atoi(argv[2]), size=atoi(argv[3]);
   iskra_functional m;
   iskra_functional_init(&m,image,valid);
@@ -51,8 +54,8 @@ int main(int argc, char **argv) {
     }
     /* A program polls between statements. A STOP without a time arrives at
        the first such poll. Other keys wait until the program waits. */
-    m.continuous=iskra_semantic(image[pc])==I_POLL;
-    if(m.continuous && m.keys.armed && timed<0) {
+    m.continuous=iskra_semantic(image[pc])==I_POLL && (!polls || timed>=0);
+    if(!polls && m.continuous && m.keys.armed && timed<0) {
       int key=getchar();
       if(key==0x5e) {
         if(!iskra_tap(&m,key)) return 3;
@@ -81,7 +84,7 @@ int main(int argc, char **argv) {
       if(m.sp==((sp+1)&15)) ++depth;
       else if(depth) --depth;
       if(depth>peak) peak=depth;
-      if(depth>16) return 5;
+      if(depth>16 && !polls) return 5;
     }
     unsigned dt=iskra_duration(iskra_semantic(image[pc]),acc,m.w1);
     visits[pc]++;

@@ -76,9 +76,10 @@ def metadata(spec, result, rows, starts, modules, positions, frames, links, comp
     cells = sorted({RAM[x] for f in frames.values() for x in f["used"]})
     pages = sorted(
         {
-            v[0]
+            v[0] + i
             for f in frames.values()
             for t, v in f["variables"].values()
+            for i in range(-(-v[1] // 256) if t == "array" else 1)
             if t in ("array", "decimal_array", "matrix", "string", *PAIRS)
         }
     )

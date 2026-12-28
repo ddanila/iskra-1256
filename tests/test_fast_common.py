@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 
 from tools.fast.common import keyboard_source, native_source
+from tools.fast.compiler import Compiler
+from tools.fast.runtime import run
 from tools.interactive.machines import compiled, screen, typed
 from tools.interactive.rom.machine import after
 
@@ -168,6 +170,45 @@ class CommonLanguage(unittest.TestCase):
         text = text.replace("byte k\n", "byte k = 1\n", 1)
         keys = after(300, bytes([5])) + after(1400, bytes([9]))
         self.both(text, keys, "5\n255\n9")
+
+    def test_arrays_of_several_pages(self):
+        text = """byte small[9]
+byte field[1024]
+word i = 1000
+for k = 0 to 1023
+    field[k] = 65 + k / 16 mod 26
+end
+field[i] += 9
+small[8] = 3
+print field[1000], small[8] : 2, field[0] : 3
+put field[250 : 12], field[900 : 124], field[i : 2]"""
+        letters = "".join(chr(65 + k // 16 % 26) for k in range(1024))
+        want = "84 3 65\n" + letters[250:262]
+        want += letters[900:1000] + "T" + letters[1001:] + "TK"
+        for machine in (typed, compiled):
+            shown = screen(machine(text)[1]).replace("\r", "")
+            self.assertEqual(shown, want)
+        for text in ("byte f[512]\nword i = 512\nf[i] = 1", "byte a[300]"):
+            for machine in (typed, compiled):
+                with self.subTest(text, machine=machine.__name__):
+                    try:
+                        self.assertIn("?7 3", screen(machine(text)[1]))
+                    except ValueError as exc:
+                        self.assertRegex(str(exc), "fault|multiple of 256")
+
+    def test_division(self):
+        edges = (0, 1, 2, 9, 127, 128, 129, 255, 256, 999, 32768, 65535)
+        for op, result in (("/", int.__floordiv__), ("mod", int.__mod__)):
+            text = f"proc main(a: word, b: word): word\nreturn a {op} b\nend"
+            both = Compiler(text, 2)
+            for b in edges[1:]:
+                text = f"proc main(a: word): word\na = a {op} {b}\nreturn a\nend"
+                constant = Compiler(text, 2)
+                for a in edges:
+                    with self.subTest(op, a=a, b=b):
+                        want = result(a, b)
+                        self.assertEqual(run(both, [a, b])[0]["result"], want)
+                        self.assertEqual(run(constant, [a])[0]["result"], want)
 
     def test_waiting_takes_as_long(self):
         for ms in (1, 50, 2000):

@@ -72,12 +72,13 @@ class Semantics:
                 return
             if t in PAIRS.values():
                 raise ValueError(f"expected {t} array of 1..128 elements")
-            if t != "byte" or not 1 <= n <= 256 or val is not None:
-                raise ValueError("expected byte array of 1..256 elements")
-            if self.array >= 4 * self.kib:
+            pages = 1 if 1 <= n <= 256 else n // 256 if n % 256 == 0 else 0
+            if t != "byte" or pages < 1 or val is not None:
+                raise ValueError("expected byte array of 1..256 elements or whole pages")
+            if self.array + pages > 4 * self.kib:
                 raise ValueError("RAM exhausted")
             self.env[name] = "array", (self.array, n)
-            self.array += 1
+            self.array += pages
         else:
             v = []
             for _ in range(width(t)):

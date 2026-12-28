@@ -24,6 +24,7 @@ SHAPES = {
     "return": "return",
     "proc": "proc",
     "array": "array warray",
+    "pages": "pages",
     "table": "table",
     "exact": "dec bcdadd bcdsub",
 }
@@ -382,6 +383,67 @@ set size 8
 set B6 8
 go l_array_space
 done:
+RET""",
+    )
+    # A run of free pages. The cell keeps the first page and, in its high half,
+    # the number of others.
+    yield (
+        "l_pages",
+        f"""set A2 A5 3
+set size [A2]
+set A2 {USED + FIRST}
+set B6 size
+page 0
+find:
+ne [A2] 0 used
+inc A2
+dec B6
+eq B6 0 found
+JMP next
+used:
+inc A2
+set B6 size
+next:
+ne A2 {USED + PAGES} find
+fail 4
+found:
+set B6 size
+take:
+dec A2
+set [A2] 255
+dec B6
+ne B6 0 take
+set B7 A2 {256 - USED}
+set B9 size 255
+ADD B9
+ADD B9
+ST B9
+ADD B9
+ADD B9
+ST B9
+ADD B9
+ADD B9
+ST B9
+ADD B9
+ADD B9
+ST B9
+page wp
+set A2 A5 2
+CALL cellof
+set [A1]
+inc A1
+set [A1] B7 B9
+clear:
+page B7
+set A1
+each:
+set [A1]
+inc A1
+ne A1 0 each
+inc B7
+page 0
+dec size
+ne size 0 clear
 RET""",
     )
     # The first page with room for the array and its size.

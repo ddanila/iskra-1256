@@ -47,11 +47,12 @@ Port the games and the slow demonstrations, and change the language where a port
 Every common program must still compile with native FAST and give the same results.
 [What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
 
-1. Port Pong and Life, then 2048, Sokoban and Xonix, then the other games.
+1. Port 2048, Sokoban and Xonix, then the other games, as
+   [Life and Pong](docs/interactive.md#ports-of-п7-programs) were.
    Compare time, memory and key presses with П7 on the same inputs.
 2. Copy text into part of an array in one statement, since games redraw maps that way.
-3. Use the ROM's short multiplication and division in native FAST, which is slower
-   on small numbers and takes three times as long over the common Mandelbrot.
+3. Speed up fixed-point multiplication in native FAST, which takes three times as long
+   as the ROM over the common Mandelbrot.
 4. Measure what fractions would cost in ROM before promising the workbooks.
 
 ## Standard of evidence

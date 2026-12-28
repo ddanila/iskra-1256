@@ -118,7 +118,7 @@ jump targets and places the arrays. The program then runs from the same bytes.
 
 The empty machine has 3,302 bytes free for program and arrays, against 2,912 in П7.
 There is room for 64 names within 223 bytes, fourteen nested blocks and eight
-nested parentheses. An array of 256 bytes needs a free page.
+nested parentheses. An array of 256 bytes needs a free page, and a larger one needs free pages in a row.
 
 An expression is evaluated from its source order at each execution. This saves the
 second copy of the program. The operators therefore had to be quick, and small numbers
@@ -160,11 +160,9 @@ arrays while the П7 listings keep their original И and А registers.
 
 The summary uses a geometric mean over inputs within each kernel, then
 a geometric mean over kernels. Interactive runs about seven times as fast as П7.
-Native code is far ahead on array work, such as sorting. Where division or
-multiplication dominates, Interactive is sometimes faster than native FAST, because
-its ROM has a short path for small numbers. For example, Д14 program 8 finds
-the least common multiple of 441 and 252 about eight times as fast as П7 in Interactive
-and six times in native FAST.
+Native code is far ahead on array work, such as sorting, and two to three times as
+fast as Interactive on most divisions. Where multiplication dominates, as in the cross
+product, the two are equal, because both spend their time in the same loop.
 
 The check fails on any time increase above 5% in any engine.
 `make interactive-p7` reports the same changes without enforcing that
@@ -192,6 +190,21 @@ it. Open `build/interactive/features.md` for the table. The
 
 The [2048](game2048.md) and [laser](laser.md) games fill about 2.5 KiB of the memory
 that П7 leaves on a 4 KiB machine, so a port has to be about as compact.
+
+## Ports of П7 programs
+
+`make interactive-ports` plays each [port](../examples/fast/games) as its original,
+typed and compiled, and requires the same pictures or scores from all three. It
+reports the time of one step, the memory and the keys to type.
+
+* **[Life](../examples/fast/games/life.fi)** takes 7 s for a generation, 0.9 s compiled
+  and 52 s in П7. It fits a 4 KiB machine, while the original needs 8 KiB for its
+  two fields of text. The port keeps one field and copies of two rows. The original
+  also shows a page of rules, which the port leaves out.
+* **[Pong](../examples/fast/games/pong.fi)** moves the ball every 30 ms, as П7 does. It
+  spends most of that in `wait`. The original needs keyboard interrupts to notice a
+  key in flight, and `poll` replaces them. The players have no names, because
+  there is no way to enter a text.
 
 ## Why the notation looks like this
 

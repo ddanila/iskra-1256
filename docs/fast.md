@@ -89,7 +89,8 @@ indices are checked. A parameter without a type is a word. A procedure may
 be defined after the statement that calls it. `return` leaves it early.
 
 * An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
-  `word score[10]`. It starts at zero.
+  `word score[10]`. A larger byte array takes whole pages, as `byte field[1024]`.
+  Arrays start at zero.
 * `table shape = 5, "ABC", 0` stores bytes that a program only reads.
 * A local variable keeps its value between calls until you assign it.
 * `random(6)` gives a number from 0 to 5.
@@ -152,7 +153,7 @@ uninitialized variables and arrays alone so the loader can supply data.
 * Integer division truncates. Zero divisors cause a compile error when known
   or a jump to `trap` at runtime.
 * A byte array occupies one
-  aligned RAM page and accepts 1–256 elements. A `page` argument carries
+  aligned RAM page and accepts 1–256 elements, or a multiple of 256 on several pages. A `page` argument carries
   the page number by value. Index with a byte. Only constant array indices
   get bounds checks. `word scores[64]` and `integer scores[64]` accept 1–128
   elements, stored low byte first, and also fill a page. A word

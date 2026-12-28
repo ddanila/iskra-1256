@@ -1,0 +1,63 @@
+// © LLM, Danila Sukharev, 2026. After software/life.txt, Е. Шушарина, 1989.
+// Conway's Life on the 14 rows and 61 columns of the original.
+const width = 64
+const clear = 3
+byte cells[1024]
+byte above[64]
+byte here[64]
+word generation
+word count
+word k
+
+proc draw()
+    put clear
+    print generation, " GENERATION"
+    for r = 1 to 14
+        at r, 0
+        put cells[r * width + 1 : 61]
+    end
+end
+
+// Rows above and here keep the old state of the two rows being replaced.
+proc step()
+    for c = 0 to 63
+        here[c] = 32
+    end
+    for r = 1 to 14
+        word base = r * width
+        for i = 0 to 63
+            above[i] = here[i]
+            here[i] = cells[base + i]
+        end
+        for x = 1 to 61
+            count = (above[x - 1] == 42) + (above[x] == 42) + (above[x + 1] == 42)
+            count += (here[x - 1] == 42) + (here[x + 1] == 42)
+            k = base + width + x
+            count += (cells[k - 1] == 42) + (cells[k] == 42) + (cells[k + 1] == 42)
+            if count == 3
+                cells[base + x] = 42
+            else if count != 2
+                cells[base + x] = 32
+            end
+        end
+    end
+end
+
+for n = 0 to 1023
+    cells[n] = 32
+end
+word row
+word column
+print "COLUMN AND ROW, 0 TO START"
+input column
+while column != 0
+    input row
+    cells[row * width + column] = 42
+    input column
+end
+repeat
+    generation += 1
+    draw()
+    step()
+    poll k
+until k != 255

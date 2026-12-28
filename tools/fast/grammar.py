@@ -277,7 +277,7 @@ class Parser:
         self.take("]")
         if start[0] == count[0] == "number":
             require(
-                start[1] + count[1] <= symbol.size,
+                count[1] < 256 and start[1] + count[1] <= symbol.size,
                 f"{name} has elements 0 to {symbol.size - 1}",
             )
         return "slice", symbol, start, count
@@ -327,7 +327,12 @@ class Parser:
             size = self.constant()
             self.take("]")
             limit = 127 if kind == "word" else 256
-            require(0 < size <= limit, f"a {kind} array has 1 to {limit} elements")
+            whole = kind == "byte" and size % 256 == 0 and size <= 13 * 256
+            require(
+                0 < size <= limit or size and whole,
+                f"a {kind} array has 1 to {limit} elements"
+                + (" or a multiple of 256" if kind == "byte" else ""),
+            )
             return self.emit("array", self.declare(s, kind + "s", size=size))
         value = self.expression() if self.accept("=") else None
         symbol = self.declare(s, kind)

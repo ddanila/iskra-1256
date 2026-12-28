@@ -11,7 +11,7 @@ FUNCTION = {"and": "fn_band", "or": "fn_bor", "xor": "fn_bxor"}
 FUNCTION |= {"div": "divide", "mod": "modulo"}
 SAME = {"endif": "skip2", "elif": "leave", "else": "leave", "break": "leave"}
 SAME |= {"continue": "leave", "endw": "leave", "return": "endp"}
-SAME |= {"byte": "word", "warray": "array", "table": "array"}
+SAME |= {"byte": "word", "warray": "array", "pages": "array", "table": "array"}
 MISSING = "end"
 
 
@@ -1036,12 +1036,12 @@ RET""",
     # A2 is the cell of an array. Leaves A5 and its page.
     yield (
         "index",
-        """ne B9 0 bad
-page 1
+        """page 1
 set A5 [A2]
 inc A2
 set B7 [A2]
 eq A5 0 whole
+ne B9 0 bad
 page B7
 set A2 A5 255
 ADD B8
@@ -1051,6 +1051,14 @@ set A5 A5 B8
 RET
 whole:
 eq B7 0 bad
+ADD.H [A2]
+SUB B9
+BW2 inside
+JMP bad
+inside:
+ADD.L [A2]
+ADD B9
+ST B7
 page B7
 set A5 B8
 RET
@@ -1096,22 +1104,33 @@ CALL eval
 inc A0
 eq B0 0 done
 set BE B0
+dec B0
+set B9 argp
 ADD B0
 ADD argo
-SUBK 1
 ST B8
+BW2 carry
+final:
 set A2 A1
-set B9 argp
 CALL index
 set B8 argo
-set B9
+set B9 argp
 set A2 A1
 CALL index
+JMP loop
+carry:
+inc B9
+JMP final
+turn:
+inc B7
+page B7
 loop:
 set B0 [A5]
 CALL put
 inc A5
 dec BE
+eq BE 0 done
+eq A5 0 turn
 ne BE 0 loop
 done:
 RET""",

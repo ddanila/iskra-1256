@@ -32,6 +32,7 @@ HEAD = {
     "byte": "BYTE ",
     "array": "BYTE ",
     "warray": "WORD ",
+    "pages": "BYTE ",
     "table": "TABLE ",
     "dec": "DEC ",
     "dprint": "DPRINT ",
@@ -62,6 +63,7 @@ BODY = {
     "divto": "divto",
     "declare": "word byte",
     "array": "array warray",
+    "pages": "pages",
     "table": "table",
     "call": "call",
     "proc": "proc",
@@ -242,6 +244,17 @@ set B1
 ne B0 0 small
 set B1 1
 small:
+CALL plainnumber
+say "]"
+go newline""",
+    )
+    yield (
+        "d_pages",
+        """CALL nameat
+say "["
+inc A0
+set B1 [A0]
+set B0
 CALL plainnumber
 say "]"
 go newline""",

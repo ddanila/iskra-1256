@@ -14,7 +14,7 @@ STATEMENTS = (
     *("if", "elif", "else", "endif", "while", "endw", "repeat", "until"),
     *("for", "endf", "break", "continue", "proc", "endp", "return", "end"),
     *("call", "print", "write", "put", "input", "key", "poll", "wait", "at"),
-    *("word", "byte", "array", "warray", "table"),
+    *("word", "byte", "array", "warray", "pages", "table"),
     *("dec", "dprint", "bcdadd", "bcdsub"),
     "stop",  # ends an immediate statement
 )

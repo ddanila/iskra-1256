@@ -1,0 +1,79 @@
+// © LLM, Danila Sukharev, 2026. After software/pong.txt, a П7 game for two.
+// Any key serves. Press again when the ball reaches the other side.
+const goal = 21
+const clear = 3
+const row = 6
+word points[2]
+word server
+word side
+word key_code
+
+proc board()
+    put clear
+    at 1, 27
+    print points[0] : 2, " : ", points[1] : 2
+    server = (points[0] + points[1]) / 5 mod 2
+    for r = row - 1 to row + 1
+        if r != row
+            at r, 4
+            write "#--#"
+            at r, 57
+            write "#--#"
+        end
+    end
+    at 3, 24
+    if server == 0
+        write "<--- SERVE LEFT"
+    else
+        write "SERVE RIGHT --->"
+    end
+    at row, 6 + server * 52
+    put "*"
+end
+
+// The ball crosses to the other side. Only a key in the last columns returns it.
+proc fly()
+    word x = 6 + side * 52
+    word hit = 0
+    for i = 1 to 26
+        at row, x
+        put " "
+        if side == 0
+            x += 2
+        else
+            x -= 2
+        end
+        at row, x
+        put "*"
+        wait 25
+        poll key_code
+        if i > 24 and key_code != 255
+            hit = 1
+            break
+        end
+    end
+    at row, x
+    put " "
+    if hit
+        side = 1 - side
+    else
+        points[side] += 1
+        side = 2
+    end
+end
+
+while points[0] < goal and points[1] < goal
+    board()
+    key key_code
+    side = server
+    repeat
+        fly()
+    until side == 2
+end
+board()
+at 8, 24
+if points[0] == goal
+    print "LEFT WINS"
+else
+    print "RIGHT WINS"
+end

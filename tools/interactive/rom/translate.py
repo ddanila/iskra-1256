@@ -264,8 +264,11 @@ ge B0 128 range
 JMP fits
 bytes:
 eq B1 0 small
-ne B1 1 range
 ne B0 0 range
+eq B1 1 fits
+ge B1 14 range
+set [A1] %pages
+set B0 B1
 JMP fits
 small:
 eq B0 0 range

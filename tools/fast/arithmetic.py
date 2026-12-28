@@ -132,6 +132,70 @@ class Arithmetic:
         self.counter(28, step)
 
     def binary_div(self, d, a, b, remainder):
+        if self.opt == 2 and len(d) == 2:
+            b = (*b, 0)[:2]
+            if all(isinstance(x, int) for x in b):
+                if 0 < b[0] <= 128 and not b[1]:
+                    return self.short_div(d, a, b[:1], remainder)
+            elif not isinstance(b[0], int):
+                # The sign bit of a byte would overflow the short remainder.
+                base = self.temp
+                b = self.preserve_cells(b, d)
+                full, done = self.label(), self.label()
+                if b[1] != 0:
+                    self.compare("<>", b[1:], (0,), full)
+                self.test_bit(b[0], 7, full)
+                self.compare("=", b[:1], (0,), "trap")
+                self.short_div(d, a, b[:1], remainder)
+                self.emit("JMP " + done)
+                self.mark(full)
+                self.long_div(d, a, b, remainder)
+                self.mark(done)
+                self.temp = base
+                return
+        self.long_div(d, a, b, remainder)
+
+    def preserve_cells(self, b, d):
+        """Copy a divisor that the result would overwrite."""
+        if not set(b).intersection(d):
+            return b
+        copy = self.scratch(len(b))
+        self.move(copy, b)
+        return copy
+
+    def short_div(self, d, a, b, remainder):
+        """Divide a word by up to 128 with a remainder of one byte."""
+        base = self.temp
+        q, r, n = self.scratch(2), self.scratch(), self.scratch()
+        self.move(q, a)
+        self.move(r, (0,))
+        self.move(n, (16,))
+        top, skip, byte, high, low, shift = [self.label() for _ in range(6)]
+        self.compare(">=", q[1:], b, top)
+        self.move(r, q[1:])
+        self.move(q[1:], q[:1])
+        self.move(q[:1], (0,))
+        self.move(n, (8,))
+        self.mark(top)
+        self.emit(
+            *("ADD " + r[0], "ADD " + r[0], "ST " + r[0]),
+            *("ADD " + q[1], "ADD " + q[1], "ST " + q[1], "BW2 " + high, byte + ":"),
+            *("ADD " + q[0], "ADD " + q[0], "ST " + q[0], "BW2 " + low),
+            "JMP " + shift,
+            *(high + ":", "ADD " + r[0], "ADDK.ST 1", "JMP " + byte),
+            *(low + ":", "ADD " + q[1], "ADDK.ST 1"),
+            shift + ":",
+        )
+        self.compare("<", r, b, skip)
+        self.addsub(r, r, b, True)
+        self.addsub(q[:1], q[:1], (1,))
+        self.mark(skip)
+        self.addsub(n, n, (1,), True)
+        self.emit("ADD " + n[0], "XORI 0", "BNW1 " + top)
+        self.move(d, (r[0], 0) if remainder else q)
+        self.temp = base
+
+    def long_div(self, d, a, b, remainder):
         # r is bounded by the dividend prefix. It never needs a guard byte.
         base = self.temp
         q, r = self.scratch(len(d)), self.scratch(len(d))

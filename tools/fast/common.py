@@ -435,6 +435,10 @@ class Native:
             if s.kind in ("bytes", "words"):
                 first.append(f"{s.kind[:-1]} {name}[{s.size}]")
                 i = self.fresh("i")
+                if s.size > 256:
+                    start += [f"word {i} = 0", f"while {i} < {s.size}"]
+                    start += [f"{name}[checked_index({i})] = 0", f"{i} += 1", "end"]
+                    continue
                 start += [f"for {i} = 0 to {s.size - 1}", f"{name}[{i}] = 0", "end"]
             elif s.kind == "table":
                 values = (f'"{v}"' if isinstance(v, str) else str(v) for v in s.values)

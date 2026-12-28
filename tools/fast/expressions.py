@@ -35,6 +35,8 @@ class Expressions:
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
             index = e[2]
+            if t == "array" and v[1] > 256:
+                return self.paged_address(v, index, reg)
             base = self.temp
             if t == "array" and self.checked(index):
                 idx = self.bounded(index, (v[1],))
@@ -52,6 +54,22 @@ class Expressions:
             _, addr = self.value(e)
             return self.absolute(addr)
         return self.indirect(p, idx, reg, base)
+
+    def paged_address(self, array, index, reg):
+        """An element of an array that covers several pages."""
+        page, n = array
+        _, v = self.value(index[2] if self.checked(index) else index)
+        v = extend(v, 2)
+        if all(isinstance(x, int) for x in v):
+            if v[0] + 256 * v[1] >= n:
+                raise ValueError("array index out of range")
+            return self.indirect(page + v[1], v[:1], reg)
+        if v[1] != 0:
+            self.range_trap = True
+            self.compare(">=", v, literal(n, 2), "range_trap")
+        p = self.scratch()
+        self.addsub(p, v[1:], (page,))
+        return self.indirect(p[0], v[:1], reg)
 
     def absolute(self, addr):
         p = extend(addr, 2)[1]
