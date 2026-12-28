@@ -177,12 +177,19 @@ analyzing two channels of physiological signals in real time. The account
 does not identify the [analog converter](conversion.md), its sampling
 rate or the program language.
 
-The report refers to source code in Appendix 1 and a sample protocol
-in Appendix 2. Neither appears in this release. The diagram in Appendix 7
-(scan 19) lists equipment for a separate procedure without identifying
-an Iskra. A [Russian account by Смирнов, Безносюк and Журавлёв](https://pedlib.ru/Books/5/0419/5_0419-199.shtml)
-dates related display work on the 1256 to 1983. It does not date the
-two-channel program.
+A handwritten “Missing” beside the references to Appendix 1 (source
+code) and Appendix 2 (sample protocol) on scan 13 matches the contents
+of the release. Neither is present. The diagram in Appendix 7 (scan 19)
+lists equipment for a separate procedure without identifying an Iskra.
+
+In [Психотехнологии](https://ru.scribd.com/document/1067625626/%D0%98-%D0%A1%D0%BC%D0%B8%D1%80%D0%BD%D0%BE%D0%B2-%D0%91%D0%B5%D0%B7%D0%BD%D0%BE%D1%81%D1%8E%D0%BA-%D0%9F%D1%81%D0%B8%D1%85%D0%BE%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D0%B8),
+Смирнов, Безносюк and Журавлёв describe a related installation in the
+passage introducing figure 7 (search for `Искра-125б`). It used analog
+I/O, digital control outputs, a response timer and a display with a
+100 Hz vertical scan. The book does not identify that display as either
+[terminal modeled here](scanout.md#two-sweep-candidates). The authors
+date their display experiments to 1983. The date of the two-channel
+program remains unknown.
 
 ## Did the 1256 inherit the 125 language?
 
