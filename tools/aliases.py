@@ -24,12 +24,14 @@ def run(name, engine, pc=None, collect=False):
     limit = sum(sessions[name]["counts"].values())
     args = [int(key == "trainer"), int(bool(item.get("rally"))), int(bool(item.get("adc"))),
             item.get("ramKiB", 4), limit+1, 0]
+    # Printer, entry mode and a blank cassette. They add two trailing records.
+    options = [1, 0, 0] if item.get("emptyTape") else []
     log = subprocess.check_output(
-        [OUT / ("library-"+engine), *map(str, args)],
+        [OUT / ("library-"+engine), *map(str, args + options)],
         input=rom + " ".join(item["contacts"]).encode(), timeout=240,
         env={**os.environ, **({"ISKRA_SITES": "1"} if collect else {})})
     lines = log.splitlines()
-    assert lines[-args[3]*16-1].startswith(f"W {limit} ".encode()), (name, engine, pc, lines[-5:])
+    assert lines[-args[3]*16-1-2*bool(options)].startswith(f"W {limit} ".encode()), (name, engine, pc, lines[-5:])
     if collect:
         return [int(x[2:]) for x in lines if x.startswith(b"C ")]
     return log

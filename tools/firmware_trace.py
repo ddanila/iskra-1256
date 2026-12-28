@@ -129,6 +129,10 @@ def run(job, journey=None, *, full_output=False):
         env["ISKRA_RALLY"] = "1"
     if item.get("adc"):
         env["ISKRA_ADC"] = "demo"
+    if item.get("emptyTape"):
+        tape = root / (name + ".tap")
+        tape.unlink(missing_ok=True)
+        env["ISKRA_TAPE_OUT"] = str(tape)
     if name == "probe-tape-save":
         env["ISKRA_TAPE_OUT"] = str(root / "probe.tap")
     if name == "probe-tape-load":

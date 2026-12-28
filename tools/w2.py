@@ -41,6 +41,7 @@ def run(item, engine, rule=-1):
         item.get("ramKiB", 4),
         item.get("budget", 800000),
         0,
+        *([1, 0, 0] if item.get("emptyTape") else []),
     ]
     proc = subprocess.run(
         list(map(str, args)),

@@ -158,10 +158,10 @@ def replay(item, trainer, count, *, media_in=None, media_out=None, rom_image=Non
     waits = [x for x in ref if x.startswith("W ")]
     if item.get("emptyTape"):
         if item.get("tapeSha256"):
-            prefix = "T 512 512 256 1 0 0 "
-            if (not ref[-1].startswith(prefix)
-                    or hashlib.sha256(bytes.fromhex(ref[-1][len(prefix):])).hexdigest()
-                    != item["tapeSha256"]):
+            tag, size, _, _, *flags = ref[-1].split()[:7]
+            tape = bytes.fromhex("".join(ref[-1].split()[7:]))
+            if (tag != "T" or flags != ["1", "0", "0"] or len(tape) != int(size)
+                    or hashlib.sha256(tape).hexdigest() != item["tapeSha256"]):
                 raise ValueError(f"{name} cassette round trip changed")
         elif item.get("zoneSha256"):
             prefix = "T 256 0 25 1 0 0 "

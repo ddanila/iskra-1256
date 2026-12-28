@@ -72,6 +72,8 @@ def measure(item, trainer):
             env["ISKRA_RALLY"] = "1"
         if item.get("adc"):
             env["ISKRA_ADC"] = "demo"
+        if item.get("emptyTape"):
+            env["ISKRA_TAPE_OUT"] = str(path.with_suffix(".tap"))
         result = subprocess.run([BUILD / "functional/terminal", rom, folder / "valid.bin"],
                                 env=env, input=" ".join(item["contacts"]).encode(),
                                 capture_output=True, timeout=90, check=False)

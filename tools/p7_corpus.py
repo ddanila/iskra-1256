@@ -81,6 +81,8 @@ def collect():
             )
             if item.get("adc"):
                 env["ISKRA_ADC"] = "demo"
+            if item.get("emptyTape"):
+                env["ISKRA_TAPE_OUT"] = tmp + "/cards.tap"
             if item.get("rally"):
                 env["ISKRA_RALLY"] = "1"
             capture(

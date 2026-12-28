@@ -131,16 +131,22 @@ fian = {
 repairs = "Translated from the Iskra 1251. Numbers go to tape as strings and cards are read in order. The typescript has slips. The linked page marks every repair."
 restored["search-1"] = dict(
     fian,
+    emptyTape=True,
+    tapeSha256="9e938f183673ed4008ddce64651d1ccee3e3c0722939b86e43b74090b8ae81f8",
     expected="Three cards are written to the cassette. The query 4, 12, 19, 253 finds 3, 1 and 3 matches. The last input rereads card 1 as card 4.",
     corrections=repairs + " Card 1 is the example on p. 10.",
 )
 restored["search-2"] = dict(
     fian,
+    emptyTape=True,
+    tapeSha256="cf50eeb2d8a61106f32502074bad89cc4cb9b81de4128f8bd85d07e987249038",
     expected="The query 4, 12, 19, 33, 170 finds 4, 1 and 2 matches. Card 3 has all 72 features. The last input rereads card 1 as card 4.",
     corrections=repairs + " Card 1 is the example on p. 10.",
 )
 restored["search-3"] = dict(
     fian,
+    emptyTape=True,
+    tapeSha256="47a7e847ebe353c0eda9b84a1f2073b9460953ae56c89830d6d2a44b3fa05644",
     expected="Features 4, 12, 19 give 3, 1 and 1. The words ИВАНОВ and КУРСК give 1 on card 1 and 2 on card 3.",
     corrections=repairs + " Letters are typed as numbers from А = 01 to Я = 33. The names are invented.",
 )
