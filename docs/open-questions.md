@@ -178,6 +178,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 214 | What bytes did the 125 write for input, chained stores and display stops? | [125 handbook, pp. 53–54 and §7.2.10](literature.md#what-changed-in-the-interpreter) | Compound forms can occupy one byte, 125 bytes per track | Numerical token values and card layout | Compare a known listing with a surviving card | history |
 | 215 | Which language changes came first, and did the interpreters share code? | [Participants’ account, pp. 92–93](literature.md#did-the-1256-inherit-the-125-language) | Same department, overlapping projects | No dated grammar revisions or paired interpreter listings | Compare dated 125 and 1256 design documents and ROM listings | history |
 | 217 | Which equipment and interpreter shipped with the 1252 and 1255? | [125 systems](literature.md#which-machines-used-the-125-language) | Museum identifies both as 125-based | Configuration and language differences | Locate model-specific equipment lists or manuals | history |
+| 218 | Does the two-channel Iskra-1256 listing survive? | [LN169-93, p. 12](literature.md#real-time-analog-recording) | Report identifies machine and cites appendices 1–2 | Both absent from the release | Locate the original report with program and sample protocol | history |
 
 ## One capture that would settle several rows
 

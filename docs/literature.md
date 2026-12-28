@@ -1,7 +1,7 @@
 # Contemporary accounts of the Искра-1256
 
-Five published accounts, what each documents, and what a replay on the
-existing ROMs can test. Other sources are in the [engineering](engineering.md)
+Published accounts of the machine and what a replay on the existing
+ROMs can test. Other sources are in the [engineering](engineering.md)
 and [applied](applied.md) studies, with file locations in
 [additional sources](literature-extra.md).
 
@@ -166,6 +166,23 @@ Bibliographic leads include the departmental teaching indexes for
 [1987, entry 223, С. И. Репин](https://elib.spbstu.ru/dl/2/ed-3810_100012_0000891834bx.pdf/info)
 and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
 An index mention alone does not identify a lab sheet.
+
+## Real-time analog recording
+
+The [CIA Reading Room copy of LN169-93](https://www.cia.gov/readingroom/docs/CIA-RDP96-00792R000500560007-5.pdf#page=13)
+identifies Igor Smirnov as the source of the report. Printed p. 12
+([scan 13 of 27](https://documents2.theblackvault.com/documents/cia/stargate/STARGATE%20%232%20174/Part0002/CIA-RDP96-00792R000500560007-5.pdf#page=13)) describes an Iskra-1256
+presenting words on a display or through an audio tape recorder while
+analyzing two channels of physiological signals in real time. The account
+does not identify the [analog converter](conversion.md), its sampling
+rate or the program language.
+
+The report refers to source code in Appendix 1 and a sample protocol
+in Appendix 2. Neither appears in this release. The diagram in Appendix 7
+(scan 19) lists equipment for a separate procedure without identifying
+an Iskra. A [Russian account by Смирнов, Безносюк and Журавлёв](https://pedlib.ru/Books/5/0419/5_0419-199.shtml)
+dates related display work on the 1256 to 1983. It does not date the
+two-channel program.
 
 ## Did the 1256 inherit the 125 language?
 
