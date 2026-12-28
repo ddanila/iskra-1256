@@ -1,6 +1,17 @@
-# Did the 1256 inherit the 125 language?
+# The Iskra 125 (1250) and Iskra 1256 languages
 
 [Русская версия исследования](iskra125-ru.md) · [Historical sources](literature.md)
+
+**125 and 1250 mean the same language here.** The Iskra 125 is the whole
+system and the 1250 is its [central calculator](#which-machines-used-the-125-language),
+the unit that runs the programs. This page writes 125, as the operating manual does. A listing
+for the 1250 is therefore a listing for the 125. The 1256 is a separate machine.
+
+* [Every program of the 125 / 1250 manual next to its 1256 translation](iskra125-programs.md)
+* [Signs of the 125 / 1250 and their 1256 equivalents](#test-program-4-token-by-token)
+* [Differences between the interpreters](#what-changed-in-the-interpreter)
+
+## Did the 1256 inherit the 125 language?
 
 **Very likely at the language design level.** The [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
 §3.1 explicitly names the 125 as the basis. Two participants in a joint account
@@ -19,7 +30,7 @@ they count as one pattern. Programs 1 and 23 add control flow.
 The [1256 programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
 §§3.3.6–3.3.7 supplies the grammar for comparison.
 
-| Operation | 125 evidence | 1256 П7 |
+| Operation | 125 / 1250 evidence | 1256 П7 |
 |---|---|---|
 | Store a product | Numbered А registers, result on the right | Same, e.g. `А02*А00=>А12` |
 | Copy to several registers | Successive destinations in one expression | One destination per assignment |
@@ -63,7 +74,7 @@ The strongest similarities are in how control returns and how labels
 are scoped. The same operation can have different spelling, and a
 familiar code can change meaning.
 
-| Feature | 125 | 1256 |
+| Feature | 125 / 1250 | 1256 |
 |---|---|---|
 | Local labels and indexed registers | М00–М15 local to each routine, И00–И15 select registers through АИ | Same conventions |
 | Subroutines | ▷П01 through ▷П99, automatic return, recursion explicitly allowed. Each nested call costs three bytes (§6.7.5) | ПЕРЕХ П01 through П255, automatic return. Manual p. 67 specifies up to 32 levels |
@@ -157,7 +168,7 @@ may be left out (§6.5.4). So `1+(+(+1)` begins 1 + (А01 + (А01 + 1), `sin —
 subtracts А01 from the sine, and seven opening brackets are missing from
 the count. П7 rejects both abbreviations, so the translation writes them out.
 
-| 125 | 1256 | Note |
+| 125 / 1250 | 1256 | Note |
 |---|---|---|
 | `ВПр`, `СПр` | `#` before each line, `СЧЕТ` | Enter and run a program |
 | Digits switch at 12 | `СЕЛЕКТ(2,12,32)` | The second parameter sets the digits |

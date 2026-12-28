@@ -1,9 +1,10 @@
-# Programs from the Iskra 125 manual on the 1256
+# Programs from the Iskra 125 (1250) manual on the 1256
 
 [Русская версия](iskra125-programs-ru.md) · [Language comparison](iskra125.md)
 
-The left column is written for the Iskra 125 (1250), the middle one for the
-1256 with П7. The source is the operating manual 1Ц1.320.096 ИЭ in the
+The Iskra 125 is the whole system and the 1250 its central calculator, so
+both names stand for one language. The left column is written for it, the
+middle one for the separate Iskra 1256 with П7. The source is the operating manual 1Ц1.320.096 ИЭ in the
 [museum collection](https://retro-computer.ru/item/ISKRA-1250.html). Every translation was run
 on the emulator. The [section on test program 4](iskra125.md#test-program-4-token-by-token)
 matches the individual signs and explains the abbreviated notation.
