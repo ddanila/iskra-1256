@@ -184,6 +184,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 221 | What did the Tashkent program library distribute? | [Teaching books](literature.md#programming-books-to-locate) | Title and edition confirmed | Listings, media and dialect | Inspect registration 89-2283 and the companion teaching material 88-2744 | history |
 | 222 | Which acquisition software ran in Havana and aboard the MGO IL-14? | [IL-14 pass](laboratory.md#cloud-crossings-from-the-il-14) | 1.8 Hz, per-pass buffering, strict temperature threshold and tape output on the aircraft | Original source, channel assignments and recording format | Seek pre-Astrodata notes and an airborne recording | partial |
 | 223 | How did the two university labs address their instruments? | [Manuals](literature.md#two-laboratory-manuals-with-full-text) | Trigger and operator sequences | Module numbers, timing and original programs | Locate the antenna and germanium laboratory tapes | history |
+| 224 | Does the original П7 fail on `1/(1+3^3)` at twelve digits? | [125 test program 4](iskra125.md#test-program-4-token-by-token) | After СЕЛЕКТ(2,12,32) direct entry gives error 28 and a program prints 0.298. Ten digits give 0.0357. 1/(3^3+1) is correct at both. In direct entry the edge model stops on a nondecimal digit in the П3 adder at $1349 | Original fault or a [reconstructed byte](p7.md), several of which this path reads | Trace the waiting operands through the power, then type the line on a physical П7 | local |
 
 ## One capture that would settle several rows
 

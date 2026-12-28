@@ -118,6 +118,71 @@ done
 [ie125]: https://retro-computer.ru/_layouts/15/spellabs_shared/retro-computer/download/Models/ISKRA-1250/%D0%9C%D0%B0%D1%88%D0%B8%D0%BD%D0%B0%20%D0%B2%D1%8B%D1%87%D0%B8%D1%81%D0%BB%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F%20%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D0%B0%D1%8F%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%BE%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D0%BC%D0%B0%D1%8F%20%D0%98%D1%81%D0%BA%D1%80%D0%B0%20125%20-%20%D0%98%D0%AD%20%28%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BA%D1%82%D0%BD%D0%BE%29.pdf
 [fian125]: https://retro-computer.ru/Lists/DocumentList/Attachments/348/%D0%9E%D0%B1%20%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B8%20%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%BD%D1%8B%D1%85%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D1%8B%D1%85%20%D0%BC%D0%B0%D1%88%D0%B8%D0%BD%20%D1%82%D0%B8%D0%BF%D0%B0%20%D0%98%D1%81%D0%BA%D1%80%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%D0%BD%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%BE-%D0%BF%D0%BE%D0%B8%D1%81%D0%BA%D0%BE%D0%B2%D1%8B%D1%85%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.pdf
 
+## Test program 4, token by token
+
+The 125 manual ends with [five factory tests][ie125]. Number 4 (p. 99) times the
+arithmetic and expects 0.006 098 334 51 within 32 s.
+
+```text
+ВПр 1 ⇒ А01 ␣ 1,2 ⇒ А02 ␣ М01
+1+(+(+(+(+(+(+(+(+(+(+(+(+1) arctg)
+sin —) cos) Р—Г) × π) : ln10) √) Ц) Г—Р)
+h sin) h cos) ↑) xʸ 2) ⊣ 2) × 100) Зн)
+‖) ln) eˣ ⇒ А03 ␣ А03 Σ А01
+А01 > А02 ▷ М02 ▷ М01 М02 А03 S
+```
+
+Two abbreviations hide most of the formula. Where an operand is missing
+between two operations, or between an operation and a closing bracket,
+the 125 takes А01 (§5.5.3). Opening brackets at the start of a statement
+may be left out (§6.5.4). So `1+(+(+1)` begins 1 + (А01 + (А01 + 1), `sin —)`
+subtracts А01 from the sine, and seven opening brackets are missing from
+the count. П7 rejects both abbreviations, so the translation writes them out.
+
+| 125 | 1256 | Note |
+|---|---|---|
+| `ВПр`, `СПр` | `#` before each line, `СЧЕТ` | Enter and run a program |
+| Digits switch at 12 | `СЕЛЕКТ(2,12,32)` | The second parameter sets the digits |
+| `␣` | New line | Ends a statement |
+| `1,2` | `1.2` | |
+| `⇒ А01` | `=>А01` | |
+| `×`, `:` | `*`, `/` | |
+| `x ⊣ 2` | `2/x` | Reverse division |
+| `↑`, `xʸ 2` | `^2` | A second `↑` on the 125 gives the cube |
+| `√`, `‖`, `Ц`, `Зн` | `SQR`, `ABS`, `INT`, `ЗН` | Postfix on both |
+| `sin`, `cos`, `arctg` | `SIN`, `COS`, `ARCTAN` | Postfix on both |
+| `h sin`, `h cos` | `HIPSIN`, `HIPCOS` | |
+| `ln`, `eˣ`, `π` | `LN`, `EXP`, `PI` | |
+| `ln10` | `(10LN)` | One key on the 125 |
+| `Р—Г`, `Г—Р` | `РГ`, `ГР` | Degrees, minutes and seconds packed as D.MMSS on both |
+| `А03 Σ А01` | `А01+А03=>А01` | |
+| `А01 > А02 ▷ М02` | `А01>А02ПЕРЕХ М02` | |
+| `▷ М01` | `ПЕРЕХ М01` | |
+| `М01` | `М01` on its own line | |
+| `А03 S` | `ПЕЧАТЬ(А03,)` | `S` also pauses the program |
+
+Two results support this reading of the scan. The packing rules on
+pp. 53–54 give the 84 bytes stated in the test. The formula gives the printed
+result only with D.MMSS. Decimal degrees give 0.00614761.
+
+* [Twelve digits](../examples/iskra125/speed-test.txt) prints 0.00609833451,
+  as in the manual, after about 10 s on the functional model. Each
+  А01 + (…) becomes (…) + А01 and the formula takes two lines.
+* [Original order](../examples/iskra125/speed-test-literal.txt) keeps
+  the formula in one statement and prints 0.006098334 at ten digits.
+
+At twelve digits the original order stops with error 28. The cause is
+narrower than the length of the formula. `1/(1+3^3)` also fails at twelve
+digits and works at ten. Whether the original ROM does this is
+[open question 224](open-questions.md).
+
+```sh
+for name in speed-test speed-test-literal
+do
+    python3 tools/console.py < "examples/iskra125/$name.txt"
+done
+```
+
 ## Two checks beyond the filter arithmetic
 
 [Ю. К. Мелюшев, Основы автоматизации химических производств и техника

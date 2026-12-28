@@ -1,0 +1,12 @@
+; © Искра-125, 1Ц1.320.096 ИЭ, authors not named, 1977. Period work, reconstructed by LLM, Danila Sukharev, 2026. Source: Test program 4, p. 99, https://retro-computer.ru/item/ISKRA-1250.html
+#СЕЛЕКТ(2,10,32)
+#1=>А01
+#1.2=>А02
+#М01
+#((((2/(((1+(А01+(А01+(А01+(А01+(А01+(А01+(А01+(А01+(А01+(А01+(А01+(А01+1)ARCTAN)SIN-А01)COS)РГ)*PI)/(10LN))SQR)INT)ГР)HIPSIN)HIPCOS)^2)^2))*100)ЗН)ABS)LN)EXP=>А03
+#А01+А03=>А01
+#А01>А02ПЕРЕХ М02
+#ПЕРЕХ М01
+#М02
+#ПЕЧАТЬ(А03,)
+СЧЕТ
