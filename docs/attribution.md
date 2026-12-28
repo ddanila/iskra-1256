@@ -43,6 +43,7 @@ or its notice disagrees.
 | `examples/iskra125/speed-test*.txt` | adapted | Искра-125, 1Ц1.320.096 ИЭ, authors not named | 1977 | Test program 4, p. 99, https://retro-computer.ru/item/ISKRA-1250.html |
 | `examples/iskra125/test-*.txt` | adapted | Искра-125, 1Ц1.320.096 ИЭ, authors not named | 1977 | Test programs 1–3, pp. 93–97, https://retro-computer.ru/item/ISKRA-1250.html |
 | `examples/iskra125/manual-*.txt` | adapted | Искра-125, 1Ц1.320.096 ИЭ, authors not named | 1977 | Examples in §§6.3–6.9, https://retro-computer.ru/item/ISKRA-1250.html |
+| `examples/iskra125/search-*.txt` | adapted | Ф. Г. Богатов, Э. Г. Морозов, В. И. Пелипенко, В. И. Федоров | 1978 | ФИАН № 263, pp. 9, 11, 15, 19–20, https://preprints.lebedev.ru/?p=764 |
 | `examples/iskra125/query.txt` | adapted | Ф. Г. Богатов, Э. Г. Морозов, В. И. Пелипенко, В. И. Федоров | 1978 | ФИАН № 263, p. 9, input loop, https://preprints.lebedev.ru/?p=764 |
 | `examples/iskra125/filter-23.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, p. 311, https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=347 |
 | `examples/iskra125/filter-1*.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, pp. 305–307, https://djvu.online/file/SCyvn1ZSI13az |

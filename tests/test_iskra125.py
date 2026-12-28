@@ -1,7 +1,11 @@
 """Translated Iskra 125 programs give their printed results and match the tables."""
 
+import os
+from pathlib import Path
+import random
 import re
 import subprocess
+import tempfile
 import unittest
 
 from tools.console import command, display, encode
@@ -77,6 +81,71 @@ class Programs(unittest.TestCase):
                     self.assertEqual(shown, "".join(program))
             files = [*FOLDER.glob("test-*.txt"), *FOLDER.glob("manual-*.txt")]
             self.assertEqual({p.stem for p in files} - found, set())
+
+    def test_search_tables(self):
+        for page in ("iskra1251.md", "iskra1251-ru.md"):
+            text = (ROOT / "docs" / page).read_text()
+            for n in (1, 2, 3):
+                section = text.split(f"(../examples/iskra125/search-{n}.txt)")[1]
+                table = section.split("|---|---|---|\n")[1].split("\n\n")[0]
+                cells = [row.split(" | ")[1] for row in table.splitlines()]
+                shown = [s for c in cells for s in re.findall(r"`([^`]+)`", c)]
+                lines = listing(FOLDER / f"search-{n}.txt").splitlines()
+                with self.subTest(page=page, variant=n):
+                    self.assertEqual(shown, [s[1:] for s in lines if s.startswith("#")])
+
+    def test_search_random_cards(self):
+        rng = random.Random(1251)
+
+        def pack(digits, count):
+            digits = digits.ljust(12 * count, "0")
+            return [str(int(digits[i : i + 12])) for i in range(0, 12 * count, 12)]
+
+        def triples(card):
+            return pack("".join(f"{x:03}" for x in sorted(card)), 18)
+
+        def draw(limit, size):
+            return set(rng.sample(range(1, limit + 1), size))
+
+        def search(n, data):
+            program = listing(FOLDER / f"search-{n}.txt").split("СЧЕТ\n")[0]
+            keys = b"".join(map(encode, [*program.splitlines(), "СЧЕТ", *map(str, data)]))
+            with tempfile.TemporaryDirectory() as folder:
+                env = dict(os.environ, ISKRA_TAPE_OUT=str(Path(folder) / "cards.tap"))
+                run = subprocess.run(
+                    command(), input=keys, capture_output=True, timeout=30, check=True, env=env
+                )
+            text = display(run.stdout).replace("\r", "")
+            self.assertNotIn("OШИБKA", text)
+            return [tuple(map(int, s.split())) for s in re.findall(r"^ +\d+ +\d+$", text, re.M)]
+
+        cards = [draw(264, size) for size in (1, 60, 130)]
+        query = sorted(draw(264, 12))
+        rows = [pack("".join(str(int(f in c)) for f in range(1, 265)), 22) for c in cards]
+        self.assertEqual(
+            search(1, [3, *sum(rows, []), 3, len(query), *query]),
+            [(i, len(c & set(query))) for i, c in enumerate(cards, 1)],
+        )
+
+        # СЕЛЕКТ leaves А23–А32 for the query in these listings.
+        cards = [draw(256, size) for size in (1, 40, 72)]
+        query = sorted(draw(256, 10))
+        hits = [(i, len(c & set(query))) for i, c in enumerate(cards, 11) if c & set(query)]
+        rows = sum(map(triples, cards), [])
+        self.assertEqual(search(2, [3, *rows, len(query), 3, 10, *query]), hits)
+
+        # Words are pairs of registers. The program stops at the first absent word.
+        names = [[(rng.randrange(1, 10**12), 0) for _ in range(9)] for _ in cards]
+        names[2][8] = names[1][0]
+        words = [names[1][0], names[1][5]]
+        found = []
+        for i, card in enumerate(names, 11):
+            count = next((k for k, w in enumerate(words) if w not in card), len(words))
+            if count:
+                found.append((i, count))
+        rows = sum((triples(c) + [r for w in n for r in w] for c, n in zip(cards, names)), [])
+        data = [3, *rows, len(query), 3, 10, *query, 10, 4, 3, *sum(words, ())]
+        self.assertEqual(search(3, data), hits + found)
 
     def test_full_listing(self):
         program = listing(FOLDER / "speed-test.txt")

@@ -58,8 +58,8 @@ unit and printer as attachments. The museum files this scan under
   The account documents an application without giving its code.
 * **1251.** Ф. Г. Богатов and colleagues explicitly list a 125 processor,
   cassette unit, magnetic card reader/writer and printer on p. 1 of
-  [ФИАН preprint 263, 1978][fian125]. They give three search variants
-  (pp. 9, 15, 20) and cite a 1976 Kursk manual for the 1251 on p. 22.
+  [ФИАН preprint 263, 1978][fian125]. Its [search programs run on the 1256](iskra1251.md).
+  The authors cite a 1976 Kursk manual for the 1251 on p. 22.
   [The СП-22 expedition account](https://journals.rcsi.science/2076-6734/article/view/259602/ru_RU)
   also names the 125 and 1251 in observation processing.
 * **1252 and 1255.** The museum lists both as systems based on the 125.
@@ -103,8 +103,7 @@ establish binary compatibility.
 * [1251 search input](../examples/iskra125/query.txt), preprint p. 9.
   The М00 loop writes three test values through АИ00. At М07 the added
   diagnostic prints registers А28–А30 as 4, 12, 19 and indices 31 and 3.
-  This tests query entry only. The tape search and printer are outside
-  the replay.
+  This tests query entry only. The [whole program](iskra1251.md#variant-1-one-digit-per-feature) is translated separately.
 * [Recursive call](../examples/iskra125/control-recursion.txt), a modern
   test. П255 calls itself until А00 reaches zero, then increments А01
   on each return. The result is 3. This exercises the extended routine

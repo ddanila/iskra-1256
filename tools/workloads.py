@@ -124,6 +124,26 @@ restored["crane"] = {
     "expected": "The program stops at line 2 with error 43, because the crane controller it reads through device 32 is absent.",
     "corrections": "This is a 56-statement fragment of a three-speed motor drive. We read the faint label on line 46 as М08. The article omits the setup of И00–И05, and the thyristor outputs on device 36 have no simulation here.",
 }
+fian = {
+    "source": "Ф. Г. Богатов, Э. Г. Морозов, В. И. Пелипенко, В. И. Федоров · ФИАН preprint 263 (1978)",
+    "url": "https://github.com/ddanila/iskra-1256/blob/main/docs/iskra1251.md",
+}
+repairs = "Translated from the Iskra 1251. Numbers go to tape as strings and cards are read in order. The typescript has slips. The linked page marks every repair."
+restored["search-1"] = dict(
+    fian,
+    expected="Three cards are written to the cassette. The query 4, 12, 19, 253 finds 3, 1 and 3 matches. The last input rereads card 1 as card 4.",
+    corrections=repairs + " Card 1 is the example on p. 10.",
+)
+restored["search-2"] = dict(
+    fian,
+    expected="The query 4, 12, 19, 33, 170 finds 4, 1 and 2 matches. Card 3 has all 72 features. The last input rereads card 1 as card 4.",
+    corrections=repairs + " Card 1 is the example on p. 10.",
+)
+restored["search-3"] = dict(
+    fian,
+    expected="Features 4, 12, 19 give 3, 1 and 1. The words ИВАНОВ and КУРСК give 1 on card 1 and 2 on card 3.",
+    corrections=repairs + " Letters are typed as numbers from А = 01 to Я = 33. The names are invented.",
+)
 restored["izluchatel"] = {
     "source": "Photographed printout · author, date and origin unknown",
     "url": "https://github.com/ddanila/iskra-1256/tree/main/captures/izluchatel",

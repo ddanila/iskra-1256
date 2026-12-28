@@ -65,6 +65,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
 - [Literature and source guide](docs/literature.md) · [Публикации о применении «Искры»](docs/literature-ru.md)
 - [Iskra 125 (1250) and 1256 language comparison](docs/iskra125.md) · [Сравнение языков](docs/iskra125-ru.md)
 - [Programs from the Iskra 125 (1250) manual, side by side with the 1256](docs/iskra125-programs.md) · [Программы из инструкции](docs/iskra125-programs-ru.md)
+- [Card search on the Iskra 1251, 1978](docs/iskra1251.md) · [Поиск по карточкам](docs/iskra1251-ru.md)
 - [1982 museum archive](docs/museum.md)
 
 **Verification**

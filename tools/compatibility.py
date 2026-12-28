@@ -54,6 +54,8 @@ LIBRARY = [
     ("Minimum", "-412.00000"),
     ("Ascending order", SORTED),
 ]
+# Card and matches, or the last card number, for the three translated 1251 programs.
+SEARCH = ("1 3 2 1 3 3 3 4 3 4", "1 4 2 1 3 2 4 4", "1 3 2 1 3 1 3 1 1 3 2 3")
 NUMBERS = (
     "-27.490000 -64000.000 0.4000000 2753600.0 3.7100000E+10 "
     "31.006277 17.000000 0.5396320 1.3490801 0.5235987 57.174481 "
@@ -136,6 +138,9 @@ def cases():
     yield Case("life", "Жизнь · Conway’s Life (1989, 8 KiB)", SW / "life.txt")
     yield Case("vocabulary", "Лексика · English vocabulary drill (1990, 8 KiB)", SW / "vocabulary.txt")
     yield Case("crane", "Судовой кран · Three-speed drive fragment (1985)", SW / "crane.txt")
+    for i, title in enumerate(("One digit per feature", "Three digits per feature", "Features and words"), 1):
+        yield Case(f"search-{i}", f"Искра-1251 · Card search {i}: {title} (1978)",
+                   ROOT / f"examples/iskra125/search-{i}.txt", SEARCH[i - 1])
     yield Case("izluchatel", "Излучатель · Sound emitter design (undated printout)", SW / "izluchatel.txt")
     yield Case("survey1", "Искра-1Ш · Two measured surveys (1986)", SW / "survey1.txt")
     yield Case("survey2", "Искра-2Ш · Reduced first survey (1986)", SW / "survey2.txt")
@@ -414,6 +419,10 @@ def verify(case, text, screens, paper=""):
             return "missing blinker generation or stop"
         stars = [(i, j) for i, row in enumerate(rows) for j, c in enumerate(row) if c == "*"]
         return "" if stars == [(i, 30) for i in (4, 5, 6)] else f"blinker {stars}"
+    if name.startswith("search-"):
+        rows = re.findall(r"^ +\d+(?: +\d+)?$", result.replace("\r", ""), re.M)
+        found = " ".join(" ".join(rows).split())
+        return "" if found == case.expected else f"cards {found}"
     if name == "izluchatel":
         paper = (SW.parent / "captures/izluchatel/results.txt").read_text().splitlines()
         rows = [" ".join(row.split()) for row in result.splitlines()]
@@ -669,6 +678,12 @@ def run(case):
     env.pop("ISKRA_PRINTER", None)
     if case.name in ("survey1", "survey2"):
         env["ISKRA_PRINTER"] = str(printer)
+    env.pop("ISKRA_TAPE_IN", None)
+    env.pop("ISKRA_TAPE_OUT", None)
+    if case.name.startswith("search-"):
+        tape = folder / "cards.tap"
+        tape.unlink(missing_ok=True)
+        env["ISKRA_TAPE_OUT"] = str(tape)
     env.pop("ISKRA_RALLY", None)
     if case.name == "pong":
         env["ISKRA_RALLY"] = "1"

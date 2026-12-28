@@ -331,7 +331,7 @@ the difference by 1000.
 * Test program 5 (pp. 100–102) checks magnetic card recording. It reuses
   test program 1 and a run of АИ10 signs.
 * The cassette programs (pp. 61–62) address tape zones by number. П7 looks for
-  records by name. Writing numbers to tape still [reaches a missing part
-  of the ROM](media.md), so a translation could not be checked.
+  records by name. The [1251 card search](iskra1251.md#how-the-tape-is-replaced)
+  shows how number arrays can be replaced.
 * The single print statements in tables 18, 19 and 21 describe the 125's
   printer and are not programs.
