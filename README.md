@@ -67,6 +67,7 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [keyboard experiments](docs/behavior.md)
 - Formal checks: [instruction rules](formal/equivalence/README.md), [RTL](formal/rtl/README.md),
   [C, Rattle and RTL](formal/quorum/README.md), [carry rule](formal/rattle/README.md)
+- [Что «Искра-1256» унаследовала от «Искры-125»?](docs/iskra125-ru.md)
 - [Проверки на реальных машинах](docs/hardware-tests-ru.md)
 
 [The roadmap](PLAN.md) and [open questions](docs/open-questions.md) say what remains.

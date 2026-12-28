@@ -169,6 +169,8 @@ An index mention alone does not identify a lab sheet.
 
 ## Did the 1256 inherit the 125 language?
 
+[Русская версия исследования](iskra125-ru.md)
+
 **Very likely at the language design level.** The [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
 §3.1 explicitly names the 125 as the basis. Two participants in a joint account
 confirm a shared design team. In [Из истории развития в СССР клавишной
