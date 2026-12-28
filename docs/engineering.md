@@ -15,7 +15,7 @@ table 3.8, p. 78, lists **Фундамент** in BASIC with keyboard input on
 The developers were И. М. Васильев, К. К. Гребнев and В. А. Мельников
 at ЛПИ. This independent BASIC reference does not identify a dialect,
 loader, cassette or execution. It cannot authenticate the
-[Side 2 recordings](literature.md).
+[Side 2 recordings](literature.md#side-2).
 
 On p. 79, **FUND** is a separate АлтПИ FORTRAN program for Электроника
 Д3-28. Example 3.1 explicitly credits FUND with table 3.9 (p. 83).
@@ -85,7 +85,7 @@ Run `make engineering-test` for native replays, then
 `python3 -m tools.applied engineering --circuit` for the circuit
 comparison. Results are in `build/literature/engineering.json`.
 `make literature-extra-verify` checks the
-[local originals](applied.json), including a SHA-256 over the concatenated
+[full local archive](literature-extra.md), including a SHA-256 over the concatenated
 binary SHA-256 digests of the 225 ВНИИГ images in filename order.
 
 The local archive under `build/literature/extra/` contains the original

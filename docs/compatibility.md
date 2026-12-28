@@ -23,6 +23,9 @@ also checks (1, 0, 0) × (0, 1, 0).
 
 ## Results and sources
 
+For accounts of installations without surviving listings, see the
+[literature guide](literature.md).
+
 A pass covers one particular keyboard session. The handwritten
 [transcriptions](../software) use the instructions, input values and
 labels in the scans, with the qualifications below. **Restored software**

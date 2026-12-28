@@ -1,9 +1,16 @@
 # Contemporary accounts of the Искра-1256
 
-Published accounts of the machine and what a replay on the existing
-ROMs can test. Other sources are in the [engineering](engineering.md)
-and [applied](applied.md) studies, with file locations in
-[additional sources](literature-extra.md).
+## Where to find sources
+
+| What you are looking for | Where to start |
+|---|---|
+| Factory manuals and photographs | [1982 museum archive](museum.md) and [programming manual](media.md#evidence-and-limits) |
+| Books and articles with program listings | [Software survey](compatibility.md#results-and-sources), [1986 FORTRAN manual](fortran-1986.md) and [credits for originals and adaptations](attribution.md#works) |
+| Publications used for reconstructions | [Applied studies](applied.md), [engineering studies](engineering.md) and [scan locations and checksums](literature-extra.md) |
+| Reports of installations and software | [English publications and abstracts](#english-sources-for-the-iskra-in-use), [analog recording](#real-time-analog-recording) and [обзор на русском языке](literature-ru.md) |
+| Earlier machines and language design | [Iskra 125 handbook and programs](iskra125.md) · [Сравнение языков](iskra125-ru.md) |
+
+## Replaying published examples
 
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or start with `make sources literature-test`. The examples use keyboard
@@ -169,7 +176,7 @@ An index mention alone does not identify a lab sheet.
 
 ## English sources for the Iskra in use
 
-[Обзор источников на русском языке](literature-ru.md)
+[Англоязычные источники в русском изложении](literature-ru.md#англоязычные-источники-о-применении-искры)
 
 ### A 64 KB machine at the Crimean Astrophysical Observatory
 
@@ -245,6 +252,9 @@ A handwritten “Missing” beside the references to Appendix 1 (source
 code) and Appendix 2 (sample protocol) on scan 13 matches the contents
 of the release. Neither is present. The diagram in Appendix 7 (scan 19)
 lists equipment for a separate procedure without identifying an Iskra.
+
+The [1988 two-channel acquisition listing](compatibility.md#two-channel-acquisition-1988)
+is a separate publication. No evidence connects it to Smirnov’s system.
 
 In [Психотехнологии](https://ru.scribd.com/document/1067625626/%D0%98-%D0%A1%D0%BC%D0%B8%D1%80%D0%BD%D0%BE%D0%B2-%D0%91%D0%B5%D0%B7%D0%BD%D0%BE%D1%81%D1%8E%D0%BA-%D0%9F%D1%81%D0%B8%D1%85%D0%BE%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D0%B8),
 Смирнов, Безносюк and Журавлёв describe a related installation in the

@@ -1,9 +1,16 @@
 # Additional Искра-1256 sources
 
-Where to find each source behind the [applied](applied.md) and
-[engineering](engineering.md) studies. Page numbers refer to the
-downloaded files unless marked as printed. Local copies live in
-`build/literature/extra/`.
+The [literature guide](literature.md) covers the wider collection.
+The table below gives page numbers for the six public scans used in
+the [applied studies](applied.md). Pages refer to the downloaded files
+unless marked as printed.
+
+For the full local archive, see [applied.json](applied.json). It also
+includes the [metallurgy textbook](applied.md#ingot) and the
+[engineering sources](engineering.md#reproduce). Place the originals
+under `build/literature/extra/` with the indexed filenames and the
+image directories for both HTML documents. Run `make literature-extra-verify`
+to check the full archive.
 
 | Local original | Where to look |
 |---|---|

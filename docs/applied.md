@@ -8,11 +8,10 @@ installation.
 [Try the applications](https://ddanila.github.io/dac/iskra-1256.html#literature)
 or see the [source index with hashes and page locators](applied.json).
 `make literature-extra-report` runs every study on both models and writes
-`build/literature/applied.md`. The native checks need no scans. To verify
-local copies of the [six public originals](literature-extra.md) and the
-privately supplied textbook, put them under `build/literature/extra/`
-with the indexed filenames, retain the HTML image directory and run
-`make literature-extra-verify`.
+`build/literature/applied.md`. The native checks need no scans. See the
+[scan index](literature-extra.md) to verify the six public originals
+separately or the full archive including the privately supplied textbook
+and engineering sources.
 
 ## Ingot
 
@@ -47,7 +46,7 @@ positive steps and T0 < TK < TP.
 
 The later distributed heating, regression, optimization and process-control
 material offers candidate numerical exercises. We found no further explicit
-1256 listing there. The [LPI accounts](literature.md) place Starostin's
+1256 listing there. The [LPI accounts](literature.md#leningrad-classroom) place Starostin's
 September 1986 account, Политехник №29 (5 November, p. 2, classroom use)
 and February 1987 teaching material before this textbook. No assignment
 linking that classroom to this listing has surfaced.

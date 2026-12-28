@@ -59,7 +59,10 @@ make trainer                       # ALGOL 60 and FORTRAN IV
   [cassettes and RAM](docs/media.md), [recovered tapes](captures/cassettes/recovered/),
   [Электроника-60 exchange programs](captures/rostov/README.md),
   [a photographed emitter program](captures/izluchatel/README.md)
-- [Historical sources](docs/literature.md) · [Публикации о применении «Искры»](docs/literature-ru.md)
+
+**Historical research**
+
+- [Literature and source guide](docs/literature.md) · [Публикации о применении «Искры»](docs/literature-ru.md)
 - [Iskra 125 and 1256 language comparison](docs/iskra125.md) · [Сравнение языков](docs/iskra125-ru.md)
 - [1982 museum archive](docs/museum.md)
 
