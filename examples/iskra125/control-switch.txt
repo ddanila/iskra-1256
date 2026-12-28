@@ -1,0 +1,16 @@
+; © LLM, Danila Sukharev, 2026. Modern program. П7 control flow experiments, https://github.com/ddanila/iskra-1256
+#Н=>А00
+#ПМ(А00)
+#М01
+#"А"<"Б"ПЕРЕХ М03
+#М02
+#2=>А01
+#ПЕРЕХ М04
+#М03
+#3=>А01
+#М04
+#ПЕЧАТЬ(А01,)
+СЧЕТ
+1
+СЧЕТ
+2

@@ -184,7 +184,7 @@ unresolved.
 
 The [filter listings](#iskra-125-filter-programs) show a distinctive combination
 of conventions. Three of the worked examples share one calculation, so
-they count as one pattern. Program 23 (p. 311) adds control flow.
+they count as one pattern. Programs 1 and 23 add control flow.
 The [1256 programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
 §§3.3.6–3.3.7 supplies the grammar for comparison.
 
@@ -238,6 +238,52 @@ python3 tools/console.py <<'KEYS'
 СЧЕТ
 1
 KEYS
+```
+
+### How the programs choose what to do next
+
+The clearest evidence for a loop on the **125** is program 1 (p. 289).
+The operator instructions say that an unrealizable filter brings up
+another set of input prompts starting at Н05. The listing places М00
+before the five inputs and branches back when А00 is below 2. Program
+23 (p. 311) illustrates the other direction. A test on А13 selects
+one calculation, and an unconditional jump skips the alternative.
+These two patterns establish repetition and selection independently
+of how the transfer key was printed.
+
+[Мелюшев, fig. XIV-21 and accompanying key list](https://djvu.online/file/3nWuImbC47BOu)
+identifies label, subroutine, index register and start/stop keys.
+The [museum description](https://retro-computer.ru/item/ISKRA-1250.html)
+also records indirect register access. A key name alone cannot tell us
+how a call returns. The sources examined leave the 125’s call syntax,
+nesting rules, dedicated loop operator, computed transfers and error
+handling unresolved. Calling these 1256 inventions would go beyond the evidence.
+
+On the **1256**, a jump to М changes the next instruction. A call to П
+also saves a return point. The [manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+covers transfers and loops in §§3.3.7–3.3.8 and operation in §§5.7–5.8.
+Run these sessions on П7 after `make functional`.
+
+| Session | What to look for |
+|---|---|
+| [Retry](../examples/iskra125/retry.txt) | Only the input check from program 1 is reconstructed. The first five replies give about 1.02 and trigger a second pass. The second set reaches the print statement with 2300 and 2.8409091. |
+| [Computed jump](../examples/iskra125/control-switch.txt) | `ПМ(А00)` selects М01 or М02. Input 1 takes a string comparison to М03 and prints 3. Input 2 prints 2 because an unconditional jump skips М03. |
+| [Call and return](../examples/iskra125/control-call.txt) | `ПП(А01)` calls П02, which appends 1 and calls П03 with `ПЕРЕХ П03`. П03 appends 2. The two automatic returns append 3 in П02 and 4 in the main program, producing 1234. |
+| [Counted loops and indexing](../examples/iskra125/control-loop.txt) | `ЦИКЛ` through `ЦИКЛ*` writes squares 1, 4, 9 via АИ00. A step of −1 reads them backwards and sums to 14. СТОП halts at line 11. Explicitly starting at line 12 prints 14 again. |
+| [Nesting and exit](../examples/iskra125/control-nested.txt) | Two passes of three iterations give 6. Starting at 9 with step +1 and limit 3 still runs the body once, giving 7. П7 checks after the body. A jump leaves the last loop at 3 before its limit of 9. |
+| [Input error](../software/manual-trap.txt) | `F01(И01,М05)` sends invalid input X to a handler. It jumps back for 12, prints it and waits for more input. |
+
+Only the retry uses a 125 algorithm. Its division and square are inferred
+from the OCR. Both capacitances use the same units because only their
+ratio enters the test. The first data set is synthetic. The four
+`control-*` sessions are modern probes and the error example comes
+from the 1256 manual.
+
+```sh
+for file in examples/iskra125/retry.txt examples/iskra125/control-*.txt software/manual-trap.txt
+do
+    python3 tools/console.py < "$file"
+done
 ```
 
 ## Iskra 125 filter programs
