@@ -42,6 +42,16 @@ static bool trainer;
 static uint64_t last_poll;
 EXPORT(trainer_mode) void trainer_mode(int enabled) { trainer = enabled != 0; }
 
+/* A modern program may bring its own ROM in place of П7. */
+static const uint8_t *board_rom = image, *board_valid = valid;
+static uint8_t own_image[sizeof image], own_known[sizeof valid];
+EXPORT(own_rom) uint8_t *own_rom(void) { return own_image; }
+EXPORT(own_valid) uint8_t *own_valid(void) { return own_known; }
+EXPORT(use_own_rom) void use_own_rom(int enabled) {
+  board_rom = enabled ? own_image : image;
+  board_valid = enabled ? own_known : valid;
+}
+
 static unsigned ram_bytes = 4096;
 static uint8_t media[1024 * 1024];
 static iskra_tape tape = {.data=media, .capacity=sizeof media};
@@ -164,7 +174,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
     /* X1:30 high, keyboard Reset at 0100. Retain the physical RAM. */
     static uint8_t ram[sizeof cpu.ram];
     memcpy(ram, cpu.ram, sizeof ram);
-    iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
+    iskra_functional_init(&cpu, trainer ? upper : board_rom, trainer ? NULL : board_valid);
     cpu.ram_size = ram_bytes;
     attach_cassette(cassette_attached);
     attach_printer(printer_attached);
@@ -175,7 +185,7 @@ EXPORT(slice) int slice(int code, unsigned stop_after) {
   } else if (code == -1) {
     daro.remaining = 0;
     if (simulate_adc) demo_adc(&adc);
-    iskra_functional_init(&cpu, trainer ? upper : image, trainer ? NULL : valid);
+    iskra_functional_init(&cpu, trainer ? upper : board_rom, trainer ? NULL : board_valid);
     cpu.ram_size = ram_bytes;
     attach_cassette(cassette_attached);
     attach_printer(printer_attached);

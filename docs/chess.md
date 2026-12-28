@@ -1,24 +1,25 @@
 # Chess on the Iskra-1256
 
-There are two new chess programs for the П7 interpreter.
-[Шахматы](../software/chess.txt) uses a machine expanded to 64 KiB.
-[A small version](../software/chess4.txt) fits the standard 4 KiB.
-We know of no earlier chess program for this machine.
+There are three new chess programs. Two run in the П7 interpreter:
+[Шахматы](../software/chess.txt) on a machine expanded to 64 KiB, and
+[a small version](../software/chess4.txt) in the standard 4 KiB. The third is
+[in machine code](#chess-in-machine-code). Its ROM replaces П7 in a standard
+4 KiB machine. We know of no earlier chess program for the Iskra.
 
-At the menu, 1 plays White and 2 plays Black. The large program then asks for
-a [level](#choose-a-level). After that:
+At the menu, 1 plays White and 2 plays Black. The complete programs then ask
+for a [level](#choose-a-level). After that:
 
-| Key | 64 KiB | 4 KiB |
-|---|---|---|
-| Arrow keys ← ↑ ↓ → | Move the `[ ]` cursor | |
-| ПУСК | Pick up the piece in the cursor, then put it down | New game |
-| Letters A–H, digits 1–8 | Type a move: `E2E4` or `5254` | Type a move: `5254` |
-| 0 | Cancel a move that you have begun, or take the last one back | Take the last move back |
-| 9 | Change sides. The machine moves for the side you leave | The same |
-| СБРОС | New game | |
-| ОСТАН | Leave the program | Leave the program |
+| Key | П7, 64 KiB | Own ROM, 4 KiB | П7, 4 KiB |
+|---|---|---|---|
+| Arrow keys ← ↑ ↓ → | Move the `[ ]` cursor | The same | |
+| ПУСК | Pick up the piece in the cursor, then put it down | The same. While the machine thinks, make it move at once | New game |
+| Letters A–H, digits 1–8 | Type a move: `E2E4` or `5254` | The same | Type a move: `5254` |
+| 0 | Cancel a move that you have begun, or take the last one back | The same, up to four moves in a row | Take the last move back |
+| 9 | Change sides. The machine moves for the side you leave | The same | The same |
+| СБРОС | New game | New game | |
+| ОСТАН | Leave the program | While the machine thinks, make it move at once | Leave the program |
 
-A piece that you have picked up blinks. Pick it again to put it back, or pick
+A piece that you have picked up blinks in the П7 program. Pick it again to put it back, or pick
 another of your pieces instead. The cursor waits on the square that the
 machine has just moved to, and `+` marks the square that it left. The letters
 need no shift: А, В, С, Е and Н look like A, B, C, E and H, while D, F and G
@@ -26,40 +27,45 @@ share the keys of Д, Ф and Г.
 
 In digits, a move is the file and rank of each square, so `5254` is e2–e4.
 Castle by moving the king two squares. ПУСК also chooses the queen when a pawn
-reaches the last rank of the large program. Your side is always at the bottom,
+reaches the last rank of a complete program. Your side is always at the bottom,
 and `*` marks a black piece. The letters are П pawn, К knight, С bishop,
 Л rook, Ф queen and КР king.
 
-| | 64 KiB | 4 KiB |
-|---|---|---|
-| Check, mate, stalemate, en passant | Yes | Yes |
-| Castling | Yes | No |
-| Promotion | Any piece | Queen only |
-| Draws by repetition, 50 moves or bare kings | Announced | You must notice them |
-| Refused move | НЕЛЬЗЯ and a bell | The question mark returns |
-| Openings | 36 lines and a tree of replies | None |
+| | П7, 64 KiB | Own ROM, 4 KiB | П7, 4 KiB |
+|---|---|---|---|
+| Check, mate, stalemate, en passant | Yes | Yes | Yes |
+| Castling | Yes | Yes | No |
+| Promotion | Any piece | Any piece | Queen only |
+| Draws by repetition, 50 moves or bare kings | Announced | Announced | You must notice them |
+| Refused move | НЕЛЬЗЯ and a bell | НЕЛЬЗЯ and a bell | The question mark returns |
+| Openings | 36 lines and a tree of replies | [A tree of replies](#a-book-in-one-byte-a-move) | None |
 
-Castling would need about 800 bytes, and the small program leaves about 40.
+Castling would need about 800 bytes in П7, and the small program leaves about 40.
 
 ## Choose a level
 
 The rating and the waits stand beside each level on the screen of the Iskra.
 
-| Key | Level | Rating | Typical wait | Nine in ten under | Longest seen |
+| Program | Key and level | Rating | Typical wait | Nine in ten under | Longest seen |
 |---|---|---:|---:|---:|---:|
-| 1 | Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
-| 2 | Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
-| 3 | Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
-| | The 4 KiB program | 850 | 54 s | 1 min 55 s | 3 min 35 s |
+| Own ROM | 1 | 1325 | 3 s | 3 s | 12 s |
+| Own ROM | 2 | 1500 | 10 s | 13 s | 24 s |
+| Own ROM | 3 | 1650 | 26 s | 34 s | 1 min 6 s |
+| Own ROM | 4 | 1750 | 1 min 52 s | 2 min 18 s | 3 min 31 s |
+| П7, 64 KiB | 1 Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
+| П7, 64 KiB | 2 Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
+| П7, 64 KiB | 3 Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
+| П7, 4 KiB | | 850 | 54 s | 1 min 55 s | 3 min 35 s |
 
 The rating is an estimate on the scale of chess engines, for games from the
-usual start with the opening book. The small program has none. The rating is good to about 65 points either way.
+usual start with the opening book. The small П7 program has none. The rating is good to about 65 points either way.
 The waits are [nominal](functional.md#continuous-execution) times of the
 original machine, from the same games. Nobody has measured them on a real one.
-Moves from the book take about 7 seconds and are left out. A viewer that runs
+Moves from the book take about 7 seconds in П7 and an instant in machine code.
+They are left out. A viewer that runs
 faster than the Iskra shortens every wait.
 
-Quick suits a game in one sitting. Strong needs a minute or two for almost
+In П7, Quick suits a game in one sitting. Strong needs a minute or two for almost
 every move. Deep usually takes little longer, because it often confirms its
 first choice at once. But one move in ten holds it for more than six minutes.
 
@@ -82,11 +88,39 @@ standard errors.
 | 64 KiB quick | 64 KiB strong | 60 | 9, 20, 31 | −134 [−217, −63] |
 | 4 KiB | Stockfish 1320 | 120 | 8, 1, 111 | −447 [−638, −351] |
 | 4 KiB | 64 KiB quick | 80 | 3, 11, 66 | −370 [−507, −286] |
+| ROM, level 1 | Stockfish 1320 | 120 | 51, 9, 60 | −26 [−89, +35] |
+| ROM, level 1, normal start with its book | Stockfish 1320 | 120 | 58, 10, 52 | +17 [−44, +79] |
+| ROM, level 2 | Stockfish 1500 | 120 | 51, 2, 67 | −47 [−112, +16] |
+| ROM, level 2, normal start with its book | Stockfish 1500 | 120 | 61, 4, 55 | +17 [−45, +81] |
+| ROM, level 3 | Stockfish 1500 | 120 | 84, 5, 31 | +165 [+101, +241] |
+| ROM, level 3, normal start with its book | Stockfish 1500 | 120 | 81, 6, 33 | +147 [+84, +221] |
+| ROM, level 4, normal start with its book | Stockfish 1700 | 120 | 64, 5, 51 | +38 [−24, +102] |
 
-**With its book the deep level is near 1425, the strong level near 1350 and
-the quick level near 1250. The 4 KiB program is near 850.** This is the scale
+**With its book the deep П7 level is near 1425, the strong level near 1350 and
+the quick level near 1250. The 4 KiB П7 program is near 850. Machine code
+reaches 1325 in three seconds, 1500 in ten and 1750 in two minutes.** This is the scale
 of chess engines. It does not translate into a FIDE rating, and nobody has rated these programs against people. The
 figure for the small program is an extrapolation from few wins.
+
+### Against a ZX Spectrum
+
+Shatranj 1.6 is one of the strongest programs for the ZX Spectrum. Its own
+Z80 code played these games in an emulator that counts the cycles of the 3.5
+MHz processor, at its slowest level and without a book. It thought for 9
+seconds a move on average.
+
+| ROM level | Won, drawn, lost | Difference |
+|---|---|---:|
+| 2, about 10 s a move | 2, 1, 77 | −597 [−920, −455] |
+| 4, about 2 min a move | 7, 5, 48 | −290 [−445, −196] |
+
+Its author reports 77% against Quirkafleeg 2.9 for the 48K Spectrum and 55%
+[against Stockfish 2100](https://github.com/IgnacioMonge/shatranj/blob/main/docs/engine.md).
+So both are far ahead at equal time. Speed explains only a part. Shatranj
+counts about 280 positions a second and the Iskra 119. But levels 2 and 3 above
+show that 2.8 times the positions are worth about 150 points here. The rest
+must come from the search and the evaluation, which the
+[plan](../PLAN.md#chess-in-machine-code) takes up.
 
 ## How the large program thinks
 
@@ -190,13 +224,19 @@ can jump over one.
 - П7 drops a line with a label above М15 and continues. Compare the free count
   or list the program after typing it.
 
-## Moves in machine code
+## Chess in machine code
+
+This program is written in [FAST](fast.md) for a ROM of its own. All of it,
+with the book, takes 16 KiB. It runs in the 4 KiB of a standard machine.
+
+### Moves in machine code
 
 The [move generator in FAST](../examples/fast/chess/moves.fast) is the first
 part of a chess program for a replacement ROM. It knows every rule of
 movement, including castling, en passant and all four promotions. The
-[search](#a-search-in-machine-code) chooses among them. There is no screen or
-keyboard yet, so a harness loads each position.
+[search](#a-search-in-machine-code) chooses among them, and the
+[game](../examples/fast/chess/game.fast) adds the screen, the keys, the levels
+and the book. A harness can also load a position:
 
 ```sh
 python3 -m tools.chess_fast
@@ -236,21 +276,14 @@ It visits about 119 positions a second. The deep level above expands about two
 a second. The Iskra has no clock that a program can read, so the search stops
 after a number of positions, and the times below follow from the average speed.
 
-| Time for a move | Stockfish | Won, drawn, lost | Difference |
-|---|---:|---|---:|
-| 10 s | 1320 | 145, 11, 44 | +193 [+142, +253] |
-| 10 s | 1500 | 106, 19, 75 | +54 [+8, +103] |
-| 30 s | 1600 | 84, 37, 79 | +9 [−36, +53] |
-| 120 s | 1750 | 49, 27, 44 | +14 [−41, +71] |
+The [levels](#choose-a-level) stop after 256, 1280, 3584 and 14336 positions.
+The last three do not begin to look a half-move deeper after about 60% of them.
 
-The closest opponents put it near 1550 at ten seconds, 1610 at thirty and 1760
-at two minutes. The deep П7 level scores +55 against 1320 and usually takes
-over two minutes. The conditions are those of the
-[table above](#how-strong-they-are), without a book.
-
-A [copy in C](../cosim/chess_search.c) played these games. It chooses the same
-move, with the same value, after the same number of positions. The first
-command checks that on the FAST program, the others play the copy.
+A [copy in C](../cosim/chess_search.c) chooses the same move, with the same
+value, after the same number of positions. It plays far faster, so new ideas
+are tried there first. At ten seconds a move it scored +17 [−31, +66] against
+Stockfish 1500 in 200 games. The first command checks the FAST program against
+the copy, the others play the copy.
 
 ```sh
 python3 -m tools.chess_search agree 40
@@ -261,7 +294,8 @@ python3 -m tools.chess_search match 500 10 killer=0 vs killer=1
 The search has no recursion, which FAST rejects. It keeps each half-move in
 three pages and goes up and down through them. With the tables, the move lists
 and the remembered positions it fills all sixteen pages of a 4 KiB machine. It
-takes about 9 KB of ROM.
+takes about 9 KB of ROM. The game keeps its moves to take back in cells that
+the board and the list of pieces leave unused.
 
 The copy also tried ideas that the search leaves out. In 540 games at about
 5000 positions a move, omitting the further look after a check cost 59 points
@@ -271,6 +305,29 @@ and omitting the refutations cost 30. Looking less deeply at late moves lost
 Every value of a man must fit a byte. With a scale that let a queen on a good
 square wrap to zero, the search was more than 200 points weaker, and it still
 played sensible chess.
+
+### A book in one byte a move
+
+The П7 book spends five bytes on a reply. The ROM has some 2600 bytes left for
+its book, so a move there is only its place in the list that the move
+generator makes. Two more bits of the byte tell whether answers follow and
+whether the list goes on. The tree has one reply to each likely move, which
+comes to two bytes for each position. The program keeps its place in the tree
+of each colour, so a move costs one step instead of a search. Taking back a
+move restores the place too.
+
+[The builder](../tools/chess_openings.py) takes the replies from Stockfish and
+expands the likeliest positions first. After a change of the move generator,
+encode the book again: `python3 -m tools.chess_openings 2580 --saved`.
+
+### Faults found by playing
+
+- A king seemed to give check from a knight's step away. The table of
+  directions holds that step too, and only whole games led to such a position.
+  Counting moves from the test positions had not.
+- The first book answered some moves with nonsense. Its encoder had numbered
+  them in a list that began above the moves of an earlier search. A move by
+  number is only safe if both sides build the list from the same state.
 
 ## Verification
 
@@ -287,7 +344,7 @@ checks.
 
 `make chess-rate RATE="strong sf1320 60"` repeats one row of the rating. It
 needs Stockfish. `make chess-verify` replays a short game of the 4 KiB
-program on the [circuit model](circuit-boot.md). The circuit has no 64 KiB
-memory board, so the large program has run only on the fast model.
+П7 program and of the ROM on the [circuit model](circuit-boot.md). The circuit has no 64 KiB
+memory board, so the large П7 program has run only on the fast model.
 
 The [typing guides](distribution.md) page covers the tape files.

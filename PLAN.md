@@ -19,38 +19,22 @@ original contents.
 
 ## Chess in machine code
 
-The [chess programs](docs/chess.md) run in П7, whose speed limits their
-search. Two versions would test FAST on a large program and show what the
-original processor can do. When chess exposes a gap in the language or the
-compiler, fix it there if other programs gain too.
+Machine code made [chess](docs/chess.md#chess-in-machine-code) much stronger in
+4 KiB than П7 is in 64 KiB. When chess exposes a gap in FAST or its compiler,
+fix it there if other programs gain too. Two steps remain.
 
-- **Native FAST** in a replacement ROM. The piece tables and the opening book
-  can move from RAM to ROM. The [moves](docs/chess.md#moves-in-machine-code)
-  and the [search](docs/chess.md#a-search-in-machine-code) are done. The board,
-  keys, levels and book follow. The search fills 4 KiB of RAM and 9 KB of ROM,
-  so the rest must do without another page.
-- **FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
+- **A piece in FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
   on source and bytecode are far below the size of the 4 KiB П7 listing. Begin
   with a part such as the move generator or a mate solver, and use it
   to decide which limits to raise.
+- **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
+  ZX Spectrum is some 600 points ahead at ten seconds a move. Null move and
+  late move reductions gained nothing here at up to two minutes a move. Tune
+  the evaluation on game data next. The ROM is full, so an addition must take
+  its bytes from the opening book.
 
-Two programs for the ZX Spectrum show how much room is left on a slow 8-bit
-machine. Their authors report about 50% for
-[Quirkafleeg 48K](https://talkchess.com/viewtopic.php?p=999373) and 55% for
-[Shatranj 1.6](https://github.com/IgnacioMonge/shatranj/releases/tag/v1.6)
-against Stockfish limited to 2100, with about 10 seconds for a move. The deep
-П7 level is near 1425 and usually takes minutes. The conditions differ, so the
-gap is approximate.
-
-- Design the search for native speed instead of translating the П7 one.
-  Null move and late move reductions gained nothing at up to two minutes a
-  move.
-- Tune the evaluation on game data once the search is deep enough. A small
-  neural network helped Quirkafleeg on 128 KiB.
-- Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a
-  promising result with fresh games, since the best of many trials is often luck.
-- Play the result against both programs in a Spectrum emulator, with each
-  side on the nominal clock of its own machine.
+Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a
+promising result with fresh games, since the best of many trials is often luck.
 
 The [extracts from П7 listings](docs/interactive.md#comparing-real-п7-listings)
 give the speedup on small calculations, not on a chess search. Rate the

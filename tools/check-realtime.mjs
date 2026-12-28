@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../build/" + file, import.meta.url));
-const game = ["cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle", "chess", "chess4", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
+const game = ["cascade", "sokoban", "maze", "game2048", "laser", "xonix", "junkyard", "seabattle", "chess", "chess4", "chessrom", "video", "journey", "eclipse"].find(name => name === process.argv[2]);
 const film = game === "eclipse";
 const folder = film ? "animation/eclipse" : game === "journey" ? "video/journey" : game;
 const tape = film || game === "journey" ? read(folder + "/" + game + ".tap") : undefined;
@@ -16,7 +16,9 @@ if (process.argv[2] === "geometry") {
   }
   process.exit(0);
 }
-const program = film ? JSON.parse(read(folder + "/workload.json")) : JSON.parse(read("workloads.json"))[workload];
+// This program is a ROM that takes the place of П7.
+const native = game === "chessrom";
+const program = film || native ? JSON.parse(read(folder + "/workload.json")) : JSON.parse(read("workloads.json"))[workload];
 const expected = JSON.parse(read(game ? folder + "/game.json" : "functional/motion.json"));
 await check(program, expected);
 
@@ -24,6 +26,13 @@ async function check(program, expected) {
   const { instance: { exports: cpu } } = await WebAssembly.instantiate(read("browser/iskra.wasm"));
   cpu._initialize();
   assert.equal(cpu.configure(program.ramKiB), 0);
+  if (program.rom) {
+    const image = Buffer.from(program.rom, "base64"), half = image.length / 2;
+    assert.equal(half, 16384);
+    new Uint8Array(cpu.memory.buffer, cpu.own_rom(), half).set(image.subarray(0, half));
+    new Uint8Array(cpu.memory.buffer, cpu.own_valid(), half).set(image.subarray(half));
+    cpu.use_own_rom(1);
+  }
   if (tape) {
     assert.equal(cpu.mount(tape.length), 0);
     new Uint8Array(cpu.memory.buffer, cpu.tape_data(), tape.length).set(tape);
@@ -68,12 +77,16 @@ async function check(program, expected) {
   assert.equal(cpu.advance(-4, 0), 0);
   assert.equal(cpu.advance(-2, 0), 0);
   assert.equal(cpu.live_ticks(), 0);
-  console.log("Timed keyboard, screen and retirement counts agree with native P7.");
+  console.log("Timed keyboard, screen and retirement counts agree with the native model.");
 }
 
 const { research: buildRevision, core, sha256 } = JSON.parse(read("browser/machine.json"));
 let research = buildRevision;
-if (game === "video" || tape) {
+if (native) {
+  const dirty = execFileSync("git", ["status", "--porcelain", "--", "examples/fast/chess", "tools/fast"], { encoding: "utf8" });
+  if (dirty) console.log("Commit the program before publishing it.");
+  research = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+} else if (game === "video" || tape) {
   // A prebuilt machine may predate the listing it just ran.
   assert.equal(createHash("sha256").update(read("browser/iskra.wasm")).digest("hex"), sha256);
   research = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -81,4 +94,4 @@ if (game === "video" || tape) {
   assert.deepEqual(listing.trimEnd().split("\n").filter(line => !line.startsWith("; ©")), program.lines);
 }
 writeFileSync(new URL("../build/browser/" + (game ?? "live") + ".json", import.meta.url),
-  JSON.stringify({ research, core, sha256, credit: program.credit, lines: program.lines, contacts: program.contacts, ramKiB: program.ramKiB, tape: tape?.toString("base64") }) + "\n");
+  JSON.stringify({ research, core, sha256, credit: program.credit, lines: program.lines, contacts: program.contacts, ramKiB: program.ramKiB, edition: native ? program.edition : undefined, rom: program.rom, tape: tape?.toString("base64") }) + "\n");

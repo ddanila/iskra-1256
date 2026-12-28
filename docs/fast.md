@@ -266,6 +266,9 @@ python3 -m tools.fast run examples/fast/projects/calculator.fast --asm examples/
 These contacts enter 7 × 9 and RUN. The display ends in 63. CLEAR
 resets both operands. SQR takes the integer square root of a word.
 
+The [chess program](chess.md#chess-in-machine-code) is the largest example. It
+fills the ROM and all 4 KiB of RAM.
+
 ## Compilation targets
 
 | Target | Program window | Data RAM | Startup |
@@ -562,8 +565,8 @@ FAST retains six result bytes in registers. Assembly stores all eight.
 Run `make fast-mandelbrot` for a 32 × 16 grid with a 32-iteration limit.
 The [FAST program](../examples/fast/projects/mandelbrot.fast) stores
 escape counts in RAM pages 1 and 2. Zero means no escape within the
-limit. On the 4 KiB model FAST O2 takes 27.462 simulated seconds and
-2072 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
+limit. On the 4 KiB model FAST O2 takes 24.236 simulated seconds and
+1578 program bytes. Hand assembly takes 24.336 seconds and 469 bytes.
 Both match the [integer reference](../tools/fast/mandelbrot.py) at
 every point. П7 takes 225.593 seconds summed over individual points,
 excluding input and output. It agrees with the 70-digit decimal

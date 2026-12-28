@@ -3,6 +3,7 @@
 // computer, and must agree on every move and on the number of positions.
 import "moves.fast"
 import "values.fast"
+import "console.fast"
 
 // What a man of three kinds is worth on each square, four tables to a page.
 byte worth_low[256]
@@ -59,6 +60,9 @@ table part = 0, 0, 8, 128, 0, 8, 128
 table low_noise = 0, 3, 19, 37, 58, 77, 101
 table high_noise = 0, 96, 43, 88, 11, 64, 26
 table weight = 0, 0, 1, 0, 1, 2, 4
+// Sixteenths of the early values, for the weight of all men up to 24.
+table stage = 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8,
+    9, 10, 10, 11, 12, 12, 13, 14, 14, 15, 16, 16
 // How good it is to take each kind, and to take with it.
 table victim = 0, 70, 100, 187, 102, 122, 180
 table taker = 0, 13, 10, 0, 9, 7, 0
@@ -129,13 +133,15 @@ export proc gives_check(): byte
     if way != 0
         byte kind = pieces[man + 16]
         if kind >= 4
-            if way >= first_way[kind] and way <= last_way[kind]
-                byte step = ways[way]
-                repeat
-                    at += step
-                until board[at] != 0
-                if at == king
-                    return 1
+            if way >= first_way[kind]
+                if way <= last_way[kind]
+                    byte step = ways[way]
+                    repeat
+                        at += step
+                    until board[at] != 0
+                    if at == king
+                        return 1
+                    end
                 end
             end
         else if kind == 2
@@ -188,11 +194,11 @@ export proc mix(early: byte, late: byte, phase: byte): byte
     byte n = late
     byte bit = 1
     repeat
+        byte other = late
         if (phase and 1) != 0
-            n = byte((word(n) + early) shr 1)
-        else
-            n = byte((word(n) + late) shr 1)
+            other = early
         end
+        n = byte((word(n) + other) shr 1)
         phase = phase shr 1
         bit += bit
     until bit == 16
@@ -217,7 +223,7 @@ export proc prepare_values()
     if phase > 24
         phase = 24
     end
-    phase -= phase / 3
+    phase = stage[phase]
     byte index = 0
     for kind = 1 to 3
         byte at = 0x94 + part[kind]
@@ -459,6 +465,11 @@ export proc arrive(): byte
     visited += 1
     if visited > limit
         stopped = 1
+    end
+    if poll()
+        if hurried() != 0
+            stopped = 1
+        end
     end
     // Having the move is worth an eighth of a pawn.
     value = balance + 3

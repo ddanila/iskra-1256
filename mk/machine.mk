@@ -387,6 +387,7 @@ test: chess-test
 check-chess-browser: browser chess
 	node tools/check-realtime.mjs chess
 	node tools/check-realtime.mjs chess4
+	node tools/check-realtime.mjs chessrom
 check-browser: check-chess-browser
 
 .PHONY: distribution distribution-test

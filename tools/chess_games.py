@@ -5,6 +5,7 @@ the machine's move and the announced result must agree with it.
 """
 
 import argparse
+import base64
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -18,9 +19,11 @@ import chess
 import chess.engine
 
 from . import chess_book, realtime
+from .chess_fast import ROOT, load
 from .cascade import contacts
 from .console import screen_text
-from .credits import listing
+from .credits import MODERN, REPOSITORY, listing
+from .fast.projects import build, read_files
 
 OUT = Path("build/chess")
 START_KEY, STOP_KEY = 81, 78
@@ -29,6 +32,7 @@ LETTERS = dict(zip("abcdefgh", (58, 57, 67, 63, 48, 55, 50, 49)))
 CYRILLIC = str.maketrans("KCPABEHMTXO", "КСРАВЕНМТХО")
 LATIN = str.maketrans("АВСЕН", "ABCEH")
 MEN = {"П": "p", "К": "n", "С": "b", "Л": "r", "Ф": "q", "КР": "k"}
+ROMS = ["rom1", "rom2", "rom3", "rom4"]  # the FAST program and its levels
 LIMIT = 400  # half-moves, then a game counts as drawn
 
 
@@ -67,11 +71,14 @@ class Session:
             f.write(" ".join(contacts(lines)))
             f.flush()
             root = Path("build/functional")
-            args = [root / "session", root / "p7.bin", root / "valid.bin", str(kib), f.name]
-            self.run = subprocess.Popen(
-                args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1
-            )
-            self.read()
+            self.open(root / "p7.bin", root / "valid.bin", kib, f.name)
+
+    def open(self, *args):
+        self.run = subprocess.Popen(
+            ["build/functional/session", *map(str, args)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+        )
+        self.read()
 
     def read(self):
         head = self.run.stdout.readline().split()
@@ -99,9 +106,12 @@ class Player:
 
     def __init__(self, fen, white, level=0, book=False):
         self.board, self.white, self.times = chess.Board(fen), white, []
-        self.session = Session(self.lines(book), self.kib)
-        self.session.key(2 if white else 1, *([level] if level else []))
+        self.start(level, book)
         self.first = self.session.ms
+
+    def start(self, level, book):
+        self.session = Session(self.lines(book), self.kib)
+        self.session.key(2 if self.white else 1, *([level] if level else []))
 
     def cells(self, top, left):
         """Occupied squares as the screen shows them."""
@@ -233,6 +243,88 @@ class Large(Player):
         raise Fault(f"no legal move in {self.text()!r}")
 
 
+class RomSession(Session):
+    """The machine with the FAST program in place of П7, from power-on."""
+
+    def __init__(self):
+        self.open(OUT / "game.bin", OUT / "game.valid", 4, "-")
+
+    def set(self, address, value):
+        self.run.stdin.write(f"= {address} {value}\n")
+
+
+class Native(Large):
+    """examples/fast/chess/game.fast on 4 KiB, with levels 1 to 4."""
+
+    debug = None
+    chance = 0  # what the count of polls is when the game begins
+
+    @classmethod
+    def build(cls):
+        files = read_files([ROOT / "game.fast"])
+        image = build(dict(entry="game.fast", files=files, args=[], opt=2))
+        (OUT / "game.bin").write_bytes(bytes(image["bytes"]))
+        (OUT / "game.valid").write_bytes(bytes(image["kind"]))
+        cls.debug = image["debug"]
+        return image
+
+    def start(self, level, book):
+        self.session = RomSession()
+        if book and self.board.fen() == chess.STARTING_FEN:
+            self.session.set(self.cell("chance")[0], self.chance)
+            self.session.key(2 if self.white else 1, level)
+            return
+        # Set the position in RAM. The 0 key then has nothing to take back,
+        # but it makes the program look at the board again.
+        self.session.key(1, level)
+        self.load(book)
+        self.session.key(0)
+
+    def cell(self, name):
+        return [self.debug["ram"][c] for c in self.places[name][1]]
+
+    @property
+    def places(self):
+        return self.debug["frames"]["main"]["variables"]
+
+    def load(self, book=False):
+        board, ram = self.board, bytearray(4096)
+        clock = board.halfmove_clock
+        state = load(board, ram, self.places)
+        state.update(
+            you=0xC0 if self.white else 0x40,
+            now=clock,
+            since=0,
+            fresh=clock,
+            held=bin(board.clean_castling_rights()).count("1"),
+            count=0,
+            stored=0,
+        )
+        if not book:
+            state.update(white_line=0xFFFF, black_line=0xFFFF)
+        for name in ("board", "pieces"):
+            page = 256 * self.places[name][1][0]
+            for address in range(page, page + 256):
+                self.session.set(address, ram[address])
+        for name, value in state.items():
+            for i, address in enumerate(self.cell(name)):
+                self.session.set(address, value >> 8 * i & 255)
+
+    def moved(self):
+        shown = self.shown()
+        for row in self.session.rows[3:7]:
+            if row[38:].startswith("ИСКРА"):
+                name = "".join(row[43:].split()[:2]).translate(LATIN).lower()
+                for move in list(self.board.legal_moves):
+                    self.board.push(move)
+                    men = self.board.piece_map().items()
+                    want = {square: man.symbol() for square, man in men}
+                    self.board.pop()
+                    if move.uci()[:4] == name and want == shown:
+                        return move
+        raise Fault(f"no legal move in {self.text()!r}\n" + "\n".join(self.session.rows))
+
+
 class Small(Player):
     """chess4.txt on 4 KiB. It has no castling and makes only queens."""
 
@@ -313,6 +405,7 @@ def seat(name, fen, white, book=False):
         "strong": lambda: Large(fen, white, 2, book),
         "deep": lambda: Large(fen, white, 3, book),
         "small": lambda: Small(fen, white),
+        **{f"rom{n}": lambda n=n: Native(fen, white, n, book) for n in range(1, 5)},
     }[name]()
 
 
@@ -431,7 +524,7 @@ RULES = [
     ("6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1", "g5f7", "МАТ"),
     ("6k1/P4ppp/8/8/8/8/8/6K1 w - - 0 1", "a7a8r", "МАТ"),
     ("7k/8/5K2/6Q1/8/8/8/8 w - - 0 1", "g5g6", "ПАТ"),
-    ("4k3/8/8/8/8/8/3n4/4K3 w - - 0 1", "e1d2", "НЕЧЕМ"),
+    ("4k3/8/8/8/8/8/3r4/4K3 w - - 0 1", "e1d2", "НЕЧЕМ"),
 ]
 
 
@@ -480,9 +573,10 @@ def trouble(case):
         player.session.close()
 
 
-def late(clock):
+def late(case):
     """Shuffle both kings late in the 50-move count until the draw."""
-    player = seat("quick", f"k7/8/PP6/8/8/7B/8/3K4 w - - {clock} 80", False)
+    level, clock = case
+    player = seat(level, f"k7/8/PP6/8/8/7B/8/3K4 w - - {clock} 80", False)
     try:
         player.opens()
         for step in ("d1d2", "d2d1") * 4:
@@ -596,18 +690,151 @@ def opening(seed):
         player.session.close()
 
 
+def native_controls():
+    """The keys of the FAST program, and ПУСК while it is thinking."""
+    player = seat("rom4", chess.STARTING_FEN, False)
+    try:
+        key, text = player.session.key, player.text
+        for keys, want in (
+            ([START_KEY], "ВАШ ХОД E2-"),
+            ([START_KEY], "ВАШ ХОД"),
+            ([LETTERS["g"]], "ВАШ ХОД G"),
+            ([0], "ВАШ ХОД"),
+            ([LETTERS["g"], 1], "ВАШ ХОД G1-"),
+            ([2, 1], "ВАШ ХОД B1-"),
+            ([0], "ВАШ ХОД"),
+            ([5, 5], "ВАШ ХОД НЕЛЬЗЯ"),
+        ):
+            key(*keys)
+            shown = " ".join(text().split()).translate(LATIN)
+            assert shown == want.translate(LATIN), (keys, want, shown)
+            player.check()
+        # The cursor stops at each edge of the board.
+        for code, want in ((LEFT, (0, 7)), (UP, (0, 0)), (RIGHT, (7, 0)), (DOWN, (7, 7))):
+            key(*[code] * 9)
+            assert player.cursor() == want, (code, player.cursor())
+        # Two seconds of thought, then ПУСК. A letter instead must wait.
+        key(5, 2, 5, f"4 {START_KEY} 2000")
+        assert 2000 <= player.session.ms < 2200, player.session.ms
+        player.board.push_uci("e2e4")
+        move = player.reply()
+        key(LETTERS["d"], 2, LETTERS["d"], f"4 {LETTERS['g']} 2000")
+        assert player.session.ms > 20000, player.session.ms
+        player.board.push_uci("d2d4")
+        assert text().translate(LATIN).split()[2:3] == ["G"], text()
+        player.reply()
+        # Four of each side's moves can be taken back, here two.
+        key(0, 0, 0, 0)
+        while player.board.move_stack:
+            player.board.pop()
+        player.check()
+        key(77, 2, 1)
+        player.white, player.board = True, chess.Board()
+        player.reply()
+    finally:
+        player.session.close()
+    return f"The keys of the FAST program work, and it moves at once ({move})"
+
+
+def native_book(seed):
+    """Stay in the book of the FAST program and compare every reply."""
+    from . import chess_openings
+
+    rng, white = random.Random(seed), bool(seed % 2)
+    data, black = chess_openings.read()
+    book = chess_openings.decode(data, 0 if white else black)
+    player = Native.__new__(Native)
+    game, used = (), 0
+    player.chance = rng.randrange(256)
+    player.__init__(chess.STARTING_FEN, white, 1, True)
+    try:
+        move = player.opens()
+        while True:
+            if move:
+                assert move.uci() in book[game], (seed, game, move)
+                used += 1
+                game += (move.uci(),)
+            if game not in book:
+                return used
+            reply = rng.choice(book[game])
+            game += (reply,)
+            if game not in book:
+                return used
+            move = player.answer(chess.Move.from_uci(reply))
+    finally:
+        player.session.close()
+
+
+def native_copy(seed):
+    """Without a book, the second level plays the moves of the C copy."""
+    from .chess_search import PROGRAM
+
+    rng = random.Random(seed)
+    fen = openings(seed + 1)[seed]
+    player = seat("rom2", fen, bool(seed % 2))
+    try:
+        move, count = player.opens(), 0
+        while True:
+            moves = [m.uci() for m in player.board.move_stack]
+            if move:
+                text = f"{fen} | {' '.join(moves[:-1])}\n"
+                out = subprocess.run(
+                    [PROGRAM, "play", "nodes=1280", "half=60"],
+                    input=text, capture_output=True, text=True, check=True,
+                ).stdout
+                assert out.split()[0] == moves[-1], (text, out, moves[-1])
+                count += 1
+            if ending(player.board) or count == 30:
+                return count
+            move = player.answer(rng.choice(list(player.board.legal_moves)))
+            if move is None:
+                return count
+    finally:
+        player.session.close()
+
+
+def rom_image(work):
+    return base64.b64decode(work["rom"]) if "rom" in work else realtime.rom
+
+
+def native_work():
+    """A short game with the FAST program, for the circuit models and DAC."""
+    image = b"".join((OUT / name).read_bytes() for name in ("game.bin", "game.valid"))
+    # White, level 1, e2-e4 and its answer from the book, then a3 and a search.
+    keys = [1, 1, 5, 2, 5, 4, 1, 2, 1, 3]
+    times = [1000, 1500, 2500, 2800, 3100, 3400, 5000, 5300, 5600, 5900]
+    return dict(
+        edition="1.0",
+        credit=f"{MODERN}. Modern program. {REPOSITORY}",
+        lines=[],
+        contacts=[],
+        ramKiB=4,
+        events=list(map(list, zip(times, keys))),
+        durationMs=14000,
+        rom=base64.b64encode(image).decode(),
+    )
+
+
 def circuit(name):
     """Compare a short timed game on both circuit models."""
-    work = json.loads(Path("build/workloads.json").read_text())[name]
+    folder = Path("build") / name
+    folder.mkdir(exist_ok=True)
+    if name == "chessrom":
+        work = native_work()
+        (folder / "workload.json").write_text(json.dumps(work) + "\n")
+    else:
+        work = json.loads(Path("build/workloads.json").read_text())[name]
     trace = realtime.run(
-        work["events"], work["durationMs"], contacts=work["contacts"], profile=True, kib=work["ramKiB"]
+        work["events"], work["durationMs"], contacts=work["contacts"], profile=True,
+        kib=work["ramKiB"], image=rom_image(work),
     )
     keys = [row for row in trace if row.startswith("K ")]
     assert len(keys) == len(work["events"]) and all(k.endswith(" 1") for k in keys)
     text = screen_text(bytes.fromhex(trace[-1]))
-    assert "CTOП" in text, text
-    folder = Path("build") / name
-    folder.mkdir(exist_ok=True)
+    if name == "chessrom":
+        assert all(note in text for note in ("ИСКРА", "ВАШ ХОД", "A2 A3")), text
+    else:
+        assert "CTOП" in text, text
     (folder / "game.json").write_text(json.dumps(realtime.snapshot(trace)) + "\n")
     return trace, work
 
@@ -615,23 +842,30 @@ def circuit(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=["demo", "test", "bench", "rate", "verify"])
-    parser.add_argument("listing", nargs="?", choices=["quick", "strong", "deep", "small"])
+    parser.add_argument("listing", nargs="?", choices=["quick", "strong", "deep", "small", *ROMS])
     parser.add_argument("rival", nargs="?", default="sf1320")
     parser.add_argument("pairs", nargs="?", type=int, default=60)
     parser.add_argument("--start", choices=["book", "plain"], help="play from the usual start")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    Native.build()
+    copy = "cc -std=c11 -O2 -Wall -Wextra -Werror cosim/chess_search.c -o build/chess/search"
+    subprocess.run(copy.split(), check=True)
     with ThreadPoolExecutor(6) as pool:
         if args.task == "test":
-            cases = [(name, row) for name in ("quick", "small") for row in RULES]
+            cases = [(name, row) for name in ("quick", "small", "rom1") for row in RULES]
             print(sum(pool.map(rule, cases)), "special positions follow the rules")
-            levels = ("quick", "strong", "deep")
+            levels = ("quick", "strong", "deep", "rom1", "rom2")
             list(pool.map(trouble, [(level, case) for level in levels for case in TROUBLE]))
-            list(pool.map(late, (0, 50, 56, 89, 90, 95)))
-            list(pool.map(back, ("quick", "small")))
+            clocks = (0, 50, 56, 89, 90, 95)
+            list(pool.map(late, [(n, c) for n in ("quick", "rom1") for c in clocks]))
+            list(pool.map(back, ("quick", "small", "rom1")))
             print(controls())
+            print(native_controls())
+            print("FAST book replies:", sum(pool.map(native_book, range(40))))
+            print("Moves like the C copy:", sum(pool.map(native_copy, range(8))))
             print("Book replies:", dict(sum(pool.map(opening, range(40)), Counter())))
-            for name, pairs in (("quick", 6), ("small", 6), ("strong", 1), ("deep", 1)):
+            for name, pairs in (("quick", 6), ("small", 6), ("strong", 1), ("deep", 1), ("rom1", 8), ("rom2", 4)):
                 match(pool, name, "random", pairs)
         elif args.task == "bench":
             for name in ("quick", "strong", "deep", "small"):
@@ -642,11 +876,11 @@ def main():
             path = OUT / f"{args.listing}-{args.rival}-{args.start or 'varied'}.json"
             path.write_text(json.dumps(played) + "\n")
     if args.task in ("demo", "test", "verify"):
-        for name in ("chess", "chess4"):
+        for name in ("chess", "chess4", "chessrom"):
             trace, work = circuit(name)
             # The circuit models have no 64 KiB memory board.
             if args.task == "verify" and work["ramKiB"] <= 8:
-                realtime.circuit(trace, work["contacts"], Path("build") / name / "game", work["ramKiB"])
+                realtime.circuit(trace, work["contacts"], Path("build") / name / "game", work["ramKiB"], rom_image(work))
                 print(f"Circuit replay matched the {name} session.")
 
 

@@ -108,6 +108,15 @@ def match(pairs, seconds, options):
     return f"{summary(*total)} depth {depth[0]:.1f} v {depth[1]:.1f}"
 
 
+def finished(board):
+    """The game has ended by the rules that the programs announce.
+
+    python-chess can also claim a draw as soon as a repetition is possible.
+    That would end many games that a side could still win.
+    """
+    return board.is_game_over() or board.is_repetition(3) or board.halfmove_clock >= 100
+
+
 def rate(pairs, seconds, options, level=1320, think=0.03):
     """Play Stockfish at a set rating, with python-chess as the referee."""
 
@@ -125,7 +134,7 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
             {"UCI_LimitStrength": True, "UCI_Elo": level, "Threads": 1, "Hash": 1}
         )
         try:
-            while not board.is_game_over(claim_draw=True) and board.ply() < 400:
+            while not finished(board) and board.ply() < 400:
                 if board.turn == white:
                     moves = " ".join(m.uci() for m in board.move_stack)
                     ours.stdin.write(f"{fen} | {moves}\n")
@@ -140,7 +149,7 @@ def rate(pairs, seconds, options, level=1320, think=0.03):
             ours.kill()
             ours.communicate()
             engine.quit()
-        winner = board.outcome(claim_draw=True)
+        winner = board.outcome()
         if not winner or winner.winner is None:
             return 1
         return 0 if winner.winner == white else 2

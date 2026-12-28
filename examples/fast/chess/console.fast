@@ -1,0 +1,54 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The display, device 5, and the keyboard, device 1.
+
+// Counts while the program waits, so it is random after a key.
+byte chance
+// A key that came while the machine was thinking, or 255.
+byte pending
+
+export proc put(code: byte)
+    xchg(5)
+    io(0)
+    xchg(code)
+    io(9)
+end
+
+// Ask for the next key at once. The keyboard then holds it until it is read.
+export proc arm()
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+end
+
+export proc key(): byte
+    byte code = pending
+    pending = 255
+    if code != 255
+        return code
+    end
+    xchg(1)
+    io(0)
+    repeat
+        chance += 1
+    until io(4) == 2
+    code = xchg(0)
+    arm()
+    return code
+end
+
+// A key has come during the search. ПУСК and ОСТАН ask for a move at once. Any
+// other key waits until the program needs it.
+export proc hurried(): byte
+    xchg(1)
+    io(0)
+    if io(4) == 2
+        pending = xchg(0)
+        arm()
+        if pending == 81 or pending == 78
+            pending = 255
+            return 1
+        end
+    end
+    return 0
+end

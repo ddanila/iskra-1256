@@ -6,6 +6,7 @@
  *
  *   chess_search tables         print the tables for values.fast
  *   chess_search count          read positions, print the number of moves
+ *   chess_search list           read "FEN | moves", print the moves in order
  *   chess_search play NAME=N..  read "FEN | moves", print the reply
  *   chess_search match N SEED A.. vs B..   play N pairs of games
  */
@@ -775,7 +776,8 @@ int main(int argc, char **argv) {
     }
     return 0;
   }
-  if (!strcmp(argv[1], "play")) {
+  if (!strcmp(argv[1], "play") || !strcmp(argv[1], "list")) {
+    bool list = argv[1][0] == 'l';
     for (int i = 2; i < argc; i++) set(&s, argv[i]);
     while (fgets(text, sizeof text, stdin)) {
       char *fen = text, *moves = strchr(text, '|'), out[8];
@@ -783,6 +785,16 @@ int main(int argc, char **argv) {
       load(fen);
       for (char *m = moves ? strtok(moves, " \n") : NULL; m; m = strtok(NULL, " \n"))
         if (!follow(m)) { fprintf(stderr, "illegal %s\n", m); return 1; }
+      if (list) {
+        top = 0;
+        checked = attacked(pieces[mine]);
+        generate(false);
+        for (unsigned i = 0; i < top; i++) name(list_man[i], list_to[i], out), printf("%s ", out);
+        top = 0;
+        puts("");
+        fflush(stdout);
+        continue;
+      }
       int score = think();
       name(root_man, root_to, out);
       printf("%s %d %d %llu\n", root_man ? out : "none", score, reached, (unsigned long long)visited);
