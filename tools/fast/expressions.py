@@ -36,19 +36,8 @@ class Expressions:
                 raise ValueError("expected array or page")
             index = e[2]
             base = self.temp
-            if (
-                self.minimal
-                and isinstance(index, tuple)
-                and index[:2] == ("call", "checked_index")
-                and len(index) == 3
-                and t == "array"
-                and v[1] == 256
-            ):
-                _, idx = self.value(index[2])
-                if len(idx) > 1:
-                    self.range_trap = True
-                    self.compare(">=", idx, (0, 1), "range_trap")
-                    idx = idx[:1]
+            if t == "array" and self.checked(index):
+                idx = self.bounded(index, (v[1],))
             else:
                 _, idx = self.value(index)
             if (
@@ -263,6 +252,10 @@ class Expressions:
             d = self.scratch()
             self.boolean(d, lambda target: self.branch(e, target, True))
             return finish("bool", d)
+        if op == "not" and self.hint(e[1]) != "bool":
+            d = self.scratch()
+            self.boolean(d, lambda target: self.branch(e[1], target, False))
+            return finish("bool", d)
         operands = e[1:2] if op in ("shl", "shr") else e[1:]
         if context == "decimal" or any(self.hint(x) == "decimal" for x in operands):
             if len(e) != 3:
@@ -305,7 +298,7 @@ class Expressions:
         if op != "not":
             a = self.preserve(a, e[2])
         if op == "not":
-            b = literal(1 if t == "bool" else 65535, len(a))
+            b = (1,)
             op = "xor"
         elif (
             self.opt == 2

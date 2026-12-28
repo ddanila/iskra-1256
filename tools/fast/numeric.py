@@ -101,9 +101,9 @@ class Numeric:
         if op == "index":
             t = self.lookup(e[1])[0]
             return {"decimal_array": "decimal", **PAIRS, **TABLES}.get(t, "byte")
-        if op in ("=", "<>", "<", ">", "<=", ">="):
+        if op in ("=", "<>", "<", ">", "<=", ">=", "not"):
             return "bool"
-        if op in ("neg", "not", "shl", "shr"):
+        if op in ("neg", "shl", "shr"):
             return self.hint(e[1])
         a, b = self.hint(e[1]), self.hint(e[2])
         if "decimal" in (a, b):
@@ -308,11 +308,7 @@ class Numeric:
         op = e[0]
         w = width(t)
         d = self.scratch(w)
-        if op == "not":
-            if t == "fixed":
-                raise ValueError("fixed bitwise operation")
-            self.bitwise("xor", d, self.operand(e[1], t), (255,) * w)
-        elif op == "neg":
+        if op == "neg":
             self.addsub(d, (0,), self.operand(e[1], t), True)
         elif op in ("shl", "shr"):
             a = self.preserve(self.operand(e[1], t), e[2])

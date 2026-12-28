@@ -51,8 +51,7 @@ def main():
         for k in (
             "__init__",
             "common",
-            "exits",
-            "minimal",
+            "grammar",
             "backend",
             "arithmetic",
             "numeric",

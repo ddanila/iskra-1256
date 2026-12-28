@@ -4,7 +4,7 @@ import re
 
 from ...console import display
 from ...trainer import KEYS
-from ..profile import run
+from ..observer import run
 from . import build
 from .codes import COMMANDS, WORDS, typed
 
@@ -58,5 +58,5 @@ def after(milliseconds, key):
 def session(text, ram=None):
     """Type contacts. A key pressed while the keyboard ignores it is lost."""
     keys = text if isinstance(text, bytes) else bytes(contacts(text))
-    stats, ram, events = run(build()[1], ram or bytes(4096), "demo", keys)
+    stats, ram, events = run(build()[1], ram or bytes(4096), keys)
     return display(bytes(c for c, _ in events["D"])), ram, stats, events

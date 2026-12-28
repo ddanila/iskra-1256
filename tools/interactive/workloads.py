@@ -55,7 +55,7 @@ def vectors():
         ((8, 10),),
         "ABCDEF А01 А02 А03 А04 А05 А06",
         "XYZ А15 А13 А14",
-        "X=B*F-C*E;Y=C*D-A*F;Z=A*E-B*D",
+        "x = b * f - c * e; y = c * d - a * f; z = a * e - b * d",
         ((2, 3, 4, 1, 5, 2), *samples),
         lambda a, b, c, d, e, f: [b * f - c * e, c * d - a * f, a * e - b * d],
     )
@@ -65,7 +65,7 @@ def vectors():
         ((8, 8),),
         "ABCDEF А01 А02 А03 А04 А05 А06",
         "X А00",
-        "X=A*D+B*E+C*F",
+        "x = a * d + b * e + c * f",
         samples,
         lambda *v: sum(a * b for a, b in zip(v[:3], v[3:])),
     )
@@ -75,7 +75,7 @@ def vectors():
         ((8, 8),),
         "AB А01 А02",
         "X А07",
-        "X=A*A+B*B",
+        "x = a * a + b * b",
         ((3, 4), (15, 8), (120, 160)),
         lambda a, b: a * a + b * b,
     )
@@ -93,7 +93,7 @@ def arrays():
             ((9, end),),
             "LN И04 И03",
             "A[] А02",
-            f"H=L+N-1;I=L+1;T=A[L];WHILE I<=H;IF A[L]{test}A[I];A[L]=A[I];END;I=I+1;END",
+            f"h = l + n - 1; i = l + 1; t = a[l]; while i <= h; if a[l] {test} a[i]; a[l] = a[i]; end; i += 1; end",
             ARRAYS,
             lambda *v, fn=oracle: [fn(v), *v[1:]],
         )
@@ -104,7 +104,7 @@ def arrays():
             ((9, 12), (14, 28)),
             "LN И04 И03",
             "A[] А02",
-            f"H=L+N-1;S=L;I=L;J=S+1;REPEAT;WHILE J<=H;IF A[I]{test}A[J];T=A[J];A[J]=A[I];A[I]=T;END;J=J+1;END;I=I+1;J=I+1;UNTIL I>H",
+            f"h = l + n - 1; s = l; i = l; j = s + 1; repeat; while j <= h; if a[i] {test} a[j]; t = a[j]; a[j] = a[i]; a[i] = t; end; j += 1; end; i += 1; j = i + 1; until i > h",
             ARRAYS,
             lambda *v, rev=num == 14: sorted(v, reverse=rev),
         )
@@ -114,7 +114,7 @@ def arrays():
         ((3, 6),),
         "",
         "A[] А01",
-        "FOR I=1 UNTIL 30;A[I]=I;END",
+        "for i = 1 to 30; a[i] = i; end",
         ((),),
         lambda: list(range(1, 31)),
     )
@@ -135,7 +135,7 @@ def kernels():
         ((3, 9),),
         "N А01",
         "D А02",
-        "D=1;REPEAT;D=D+1;Q=N/D;UNTIL Q*D=N",
+        "d = 1; repeat; d += 1; q = n / d; until q * d == n",
         ((100,), (91,), (31,), (121,)),
         lambda n: next(i for i in range(2, n + 1) if n % i == 0),
     )
@@ -145,7 +145,7 @@ def kernels():
         ((3, 3), (5, 14)),
         "AB А01 А02",
         "X А07",
-        "C=A;D=B;REPEAT;Q=C/D;R=C-D*Q;IF R#0;C=D;D=R;END;UNTIL R=0;X=A/D*B",
+        "c = a; d = b; repeat; q = c / d; r = c - d * q; if r != 0; c = d; d = r; end; until r == 0; x = a / d * b",
         ((441, 252), (13, 17), (144, 89), (15, 5)),
         lcm,
     )
@@ -155,7 +155,7 @@ def kernels():
         ((4, 6), (8, 15)),
         "NX И00 А03",
         "A А01",
-        "A=1;I=0;B=0;REPEAT;T=X*A*2-B;I=I+1;IF I<=N;B=A;A=T;END;UNTIL I>N",
+        "a = 1; i = 0; b = 0; repeat; t = x * a * 2 - b; i += 1; if i <= n; b = a; a = t; end; until i > n",
         ((5, 1), (3, 2), (6, 2)),
         polynomial,
     )
@@ -165,7 +165,7 @@ def kernels():
         ((5, 11),),
         "NX И00 А01",
         "T А04",
-        "A=1;REPEAT;T=A*X-B*I;B=A;A=T;I=I+1;UNTIL I>=N",
+        "a = 1; repeat; t = a * x - b * i; b = a; a = t; i += 1; until i >= n",
         ((2, 3), (4, 5), (6, 5)),
         hermite,
     )
@@ -177,7 +177,7 @@ def kernels():
         ((203, 205),),
         "P И00",
         "RC И02 И03",
-        "R=(P-1)/15;C=P-R*15+1;R=R+1",
+        "r = (p - 1) / 15; c = p - r * 15 + 1; r += 1",
         ((1,), (15,), (16,), (225,)),
         lambda p: [(p - 1) // 15 + 1, (p - 1) % 15 + 2],
     )
@@ -187,7 +187,7 @@ def kernels():
         ((228, 230),),
         "S А05",
         "XD А05 И05",
-        "X=S*7;X=X-X/997*997;D=X*4/997",
+        "x = s * 7; x = x - x / 997 * 997; d = x * 4 / 997",
         ((1,), (142,), (143,), (996,)),
         lambda s: [7 * s % 997, (7 * s % 997) * 4 // 997],
     )
@@ -197,7 +197,7 @@ def kernels():
         ((152, 154),),
         "P И03",
         "RC И00 И02",
-        "R=(P-1)/16;C=P*3-R*48-5;R=R+1",
+        "r = (p - 1) / 16; c = p * 3 - r * 48 - 5; r += 1",
         ((18,), (32,), (190,)),
         lambda p: [(p - 1) // 16 + 1, 3 * ((p - 1) % 16) - 2],
     )
@@ -207,7 +207,7 @@ def kernels():
         ((224, 225),),
         "P А01",
         "RC И03 И04",
-        "R=P/25;C=(P-R*25)*2+1",
+        "r = p / 25; c = (p - r * 25) * 2 + 1",
         ((0,), (25,), (324,)),
         lambda p: [p // 25, p % 25 * 2 + 1],
     )
@@ -217,7 +217,7 @@ def kernels():
         ((460, 461),),
         "P И09",
         "RC И10 И11",
-        "R=P/10;C=P-10*R+34",
+        "r = p / 10; c = p - 10 * r + 34",
         ((21,), (54,), (98,)),
         lambda p: [p // 10, p % 10 + 34],
     )

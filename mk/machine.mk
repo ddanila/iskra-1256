@@ -562,7 +562,7 @@ build/fast/runner: cosim/fast.c $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 test: fast-test interpreter-tools
-fast-test: fast-tools circuit-library-tools
+fast-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
@@ -647,49 +647,17 @@ adapter-carrier: board-check
 adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
 	$(PYTHON) -m tools.slot report
 
-# Native interpreters for the stock machine. The host only collects retirements.
-.PHONY: interpreter-tools interpreter-test interpreter-bench interpreter-demo interpreter-report
-build/interactive/observe: cosim/interactive.c $(CORE)/functional.c $(CORE)/keyboard.c cosim/trainer.h
+# FAST Interactive runs programs from RAM on the stock machine.
+.PHONY: interpreter-tools interactive-test interactive-release interactive-p7 interactive-p7-check interactive-features
+build/interactive/observe: cosim/interactive.c $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 interpreter-tools: fast-tools build/interactive/observe
-interpreter-test: interpreter-tools circuit-library-tools
-	$(PYTHON) -m unittest discover -s tests -p test_interactive.py
-interpreter-bench: interpreter-tools circuit-library-tools fast-bench
-	$(PYTHON) -m tools.interactive.bench
-interpreter-demo: interpreter-tools circuit-library-tools
-	$(PYTHON) -m tools.interactive.demo
-interpreter-report: interpreter-test interpreter-demo interpreter-bench
-	$(PYTHON) -m tools.interactive.report
-
-.PHONY: interactive-test interactive-export interactive-release
-interactive-test: interpreter-tools circuit-library-tools
-	$(PYTHON) -m unittest discover -s tests -p test_resident.py
-interactive-export: assembler
-	$(PYTHON) -m tools.interactive.release --assets
-interactive-release: interactive-test interpreter-report interactive-p7
+interactive-test: interpreter-tools circuit-library-tools functional
+	$(PYTHON) -m unittest discover -s tests -p 'test_interactive*.py'
+interactive-release: interactive-test interactive-p7-check
 	$(PYTHON) -m tools.interactive.release
-
-.PHONY: interactive-p7 interactive-p7-check
 interactive-p7 interactive-p7-check: interpreter-tools functional
 	$(PYTHON) -m tools.interactive.corpus --core $(CORE) $(if $(filter interactive-p7-check,$@),--check)
-
-.PHONY: interactive-features
 interactive-features: interpreter-tools functional
 	$(PYTHON) -m tools.interactive.features
-
-.PHONY: interactive-syntax-test interactive-syntax-bench interactive-syntax-report
-interactive-syntax-test: interpreter-tools circuit-library-tools
-	$(PYTHON) -m unittest discover -s tests -p test_interactive_syntax.py
-interactive-syntax-bench: interactive-syntax-test functional
-	$(PYTHON) -m tools.interactive.syntax bench
-interactive-syntax-report: interactive-syntax-bench
-	$(PYTHON) -m tools.interactive.syntax report
-
-.PHONY: fast-language-test interactive-dictionary-test fast-language-bench fast-language-report fast-language-release
-interactive-dictionary-test: interactive-syntax-test
-fast-language-test: interactive-dictionary-test
-	$(PYTHON) -m unittest discover -s tests -p test_fast_language.py
-fast-language-bench: fast-language-test interactive-syntax-bench
-fast-language-report: fast-language-bench interactive-syntax-report
-fast-language-release: fast-language-report interactive-export fast-export interactive-p7-check

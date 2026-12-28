@@ -4,13 +4,18 @@ import random
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from tools.fast.common import interactive
+from tools.fast.common import keyboard_source
 from tools.fast.compiler import Compiler
 from tools.fast.runtime import run
-from tools.interactive.console_rom import TOKENS
-from tools.interactive.syntax.machine import session
+from tools.interactive.machines import compiled, screen, typed
 
-from tests.test_fast_language import native
+
+def native(text):
+    return screen(compiled(text)[1])
+
+
+def interactive(text):
+    return screen(typed(text)[1])
 
 
 class Break(Exception):
@@ -113,7 +118,6 @@ class Generator:
 
 class Exits(unittest.TestCase):
     def compare(self, seed):
-        """Return whether the program also fitted the keyboard machine."""
         body, names, want = Generator(seed).program()
         declare = "word n = 0\n" + "".join(f"byte {v}\n" for v in names)
         code = declare + "\n".join(body)
@@ -122,23 +126,13 @@ class Exits(unittest.TestCase):
             stats = run(Compiler(text, opt), [])[0]
             self.assertEqual(stats["result"], want, (seed, opt, text))
         common = code + "\nprint n * 7 + v1"
-        self.assertEqual(int(native(common)[0]), want, common)
-        try:
-            data = interactive(common, TOKENS)
-            screen = session(data["contacts"] + [77])[0]
-        except ValueError as exc:
-            # The machine holds 99 lines of limited length.
-            self.assertRegex(str(exc), "99 lines|source full|capacity")
-            return False
-        if "?5" in screen:
-            return False  # Too many blocks or loops for the resident ROM.
-        self.assertEqual(int(screen), want, common)
-        return True
+        self.assertEqual(int(native(common)), want, common)
+        self.assertEqual(int(interactive(common)), want, common)
 
     def test_random(self):
         # Most of the time goes to runner processes, so threads are enough.
         with ThreadPoolExecutor(4) as pool:
-            self.assertGreater(sum(pool.map(self.compare, range(150))), 50)
+            list(pool.map(self.compare, range(150)))
 
     def test_condition_after_break(self):
         # Testing the condition again would index past the array.
@@ -158,15 +152,9 @@ repeat
     end
 until data[i mod 256] != 0
 print i"""
-        screen = session(interactive(text, TOKENS)["contacts"] + [77])[0]
-        self.assertEqual(screen.split(), ["256", "300"])
-        self.assertEqual(native(text)[0], screen)
-
-    def test_origins(self):
-        text = "word n\nwhile 1 == 1\nn += 1\nif n == 3\nbreak\nend\nend\nprint n"
-        data = interactive(text, TOKENS)
-        self.assertEqual(set(data["origins"].values()), set(range(2, 9)))
-        self.assertIn("main.exit1", data["names"].values())
+        shown = interactive(text)
+        self.assertEqual(shown.split(), ["256", "300"])
+        self.assertEqual(native(text), shown)
 
     def test_procedures(self):
         # Each procedure has its own state, so a call inside a loop is safe.
@@ -184,9 +172,9 @@ for i = 2 to 9
         break
     end
 end"""
-        screen = session(interactive(text, TOKENS)["contacts"] + [77])[0]
-        self.assertEqual(screen.split(), ["2", "3", "4"])
-        self.assertEqual(native(text)[0], screen)
+        shown = interactive(text)
+        self.assertEqual(shown.split(), ["2", "3", "4"])
+        self.assertEqual(native(text), shown)
 
     def test_descending(self):
         text = """proc main(a: byte): byte
@@ -229,9 +217,51 @@ end"""
             with self.assertRaisesRegex(ValueError, "line 2: " + word + " outside"):
                 Compiler(f"proc main()\n{word}\nend")
             with self.assertRaisesRegex(ValueError, "1: " + word + " outside"):
-                native(word)
+                keyboard_source(word)
         with self.assertRaisesRegex(ValueError, "expected end"):
             Compiler("proc main(a: byte)\nif a\nelse if a\nend")
+
+    def test_names_that_differ_only_by_case(self):
+        for text in (
+            "proc main()\nbyte total\nbyte Total\nend",
+            "proc Show()\nend\nproc show()\nend\nproc main()\nend",
+        ):
+            with self.assertRaisesRegex(ValueError, "only by case"):
+                Compiler(text)
+
+    def test_equality(self):
+        for test, hint in [("n = 1", "use =="), ("n <> 1", "!=")]:
+            with self.assertRaisesRegex(ValueError, hint):
+                Compiler(f"proc main(n: byte)\nif {test}\nend\nend")
+
+    def test_not_means_zero(self):
+        text = """proc main(a: byte, w: word): byte
+    byte r = 0
+    bool empty = not w
+    if not a
+        r += 1
+    end
+    if empty
+        r += 2
+    end
+    if not (a and 3)
+        r += 4
+    end
+    if not (integer(w) - 5)
+        r += 8
+    end
+    if not empty and not (a == 7)
+        r += 16
+    end
+    return r
+end"""
+        for a in (0, 3, 4, 7):
+            for w in (0, 5, 256):
+                want = (not a) + 2 * (not w) + 4 * (not a & 3) + 8 * (w == 5)
+                want += 16 * bool(w and a != 7)
+                for opt in range(3):
+                    result = run(Compiler(text, opt), [a, w])[0]["result"]
+                    self.assertEqual(result, want, (a, w, opt))
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ def _project(spec, expanded, check):
     far = {name: set() for name in ["", *modules]}
     positions = {name: 0 for name in modules}
     cache = {}
-    for _ in range(64):
+    for attempt in range(64):
         blocks = {}
         links = {}
         prepared = {}
@@ -174,8 +174,13 @@ def _project(spec, expanded, check):
         for name, calls in links.items():
             for offset, callee in calls.values():
                 votes[callee][(positions.get(name, 0) + offset) // 8192] += 2
-        preference = {k: int(b > a) for k, (a, b) in votes.items()}
-        placed = place(reserved, blocks, preference, target)
+        # A module moves its callers, which can send it back. After a while
+        # keep its half of the ROM and avoid every address used since.
+        if attempt < 16:
+            preference = {k: int(b > a) for k, (a, b) in votes.items()}
+            avoid = set()
+        avoid |= reserved
+        placed = place(avoid, blocks, preference, target)
         newfar = {name: set() for name in far}
         for name, calls in links.items():
             for index, (offset, callee) in calls.items():

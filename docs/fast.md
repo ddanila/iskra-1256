@@ -60,7 +60,7 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 * Write one statement per line and start a comment with `//`. Indentation is
   optional. A line that ends with a comma continues on the next one.
 * `=` assigns and `==` compares. Use `!=` for inequality. `+=`, `-=`, `*=` and
-  `/=` update a variable.
+  `/=` update a variable or an array element.
 * Declare a name before you use it, as `word total`, `byte count = 0` or
   `byte data[256]`. A `for` loop declares its own counter. In a common
   program `--relaxed` accepts undeclared names, which start at zero.
@@ -71,8 +71,8 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
   `const limit = 12`.
 * From low to high precedence use `or`, `xor`, `and`, comparisons
   (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, then unary `not` or
-  minus. Operators within a group associate left. Logic is bitwise
-  and evaluates both sides.
+  minus. Operators within a group associate left. `and`, `or` and `xor` are
+  bitwise and evaluate both sides. `not` gives 1 for zero and 0 for anything else.
 * Close `if`, `while`, `for` and `proc` with `end`. Close `repeat` with
   `until condition`. `for i = 1 to 20` includes 20.
 * An `if` may have `else if` branches and an `else`. One `end` closes them all.
@@ -85,13 +85,19 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 ### Common programs
 
 Arithmetic uses words. Assigning to a `byte` keeps the low eight bits. Array
-indices are checked. A parameter without a type is a word, and arrays always
-have 256 elements. Define a procedure before you call it.
+indices are checked. A parameter without a type is a word. A procedure may
+be defined after the statement that calls it. `return` leaves it early.
 
-`print`, `put`, `input`, `key` and the packed decimal statements are described
-in the [keyboard reference](interactive.md#keyboard-reference). The compiler
-links the display and keyboard routines that they need. Give the key contacts
-for `input` and `key` with `--key`. The name and line limits of the keyboard
+* An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
+  `word score[10]`. It starts at zero.
+* `table shape = 5, "ABC", 0` stores bytes that a program only reads.
+* A local variable keeps its value between calls until you assign it.
+* `random(6)` gives a number from 0 to 5.
+
+`print`, `write`, `put`, `at`, `input`, `key`, `poll`, `wait` and the packed decimal
+statements are described [with the keyboard](interactive.md#text-keys-and-time). The
+compiler links the display and keyboard routines that they need. Give the key contacts
+for `input` and `key` with `--key`. The limits on names and memory of the keyboard
 machine apply only when you load the program there.
 
 ### Native programs

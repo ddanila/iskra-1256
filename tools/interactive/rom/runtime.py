@@ -5,7 +5,7 @@ except inside a handler. A3 is a stack in the upper half of page zero, A1 the
 variable that a statement assigns.
 """
 
-from .codes import BINARY, COMMANDS, MARKS, OPERAND, SMALL, STATEMENTS
+from .codes import BINARY, COMMANDS, MARKS, OPERAND, SMALL, STATEMENTS, UPDATES
 
 FUNCTION = {"and": "fn_band", "or": "fn_bor", "xor": "fn_bxor"}
 FUNCTION |= {"div": "divide", "mod": "modulo"}
@@ -68,7 +68,11 @@ set A1 A2
 set argo B8
 set argp B9
 inc A0
+set argc [A0]
 CALL eval
+eq argc !assign put
+go s_update
+put:
 set A2 A1
 set B8 argo
 set B9 argp
@@ -84,6 +88,30 @@ inc A5
 set [A5] B1
 page A4
 go next""",
+    )
+    yield (
+        "update",
+        push("B0", "B1")
+        + """set A2 A1
+set B8 argo
+set B9 argp
+ge A1 128 wide
+CALL index
+set B0 [A5]
+set B1
+JMP ready
+wide:
+CALL windex
+set B0 [A5]
+inc A5
+set B1 [A5]
+ready:
+"""
+        + pop("B3", "B2")
+        + "".join(f"eq argc !{u} {b}\n" for u, b in list(UPDATES.items())[:3])
+        + "CALL divide\nJMP done\n"
+        + "".join(f"{b}:\nCALL fn_{b}\nJMP done\n" for b in list(UPDATES.values())[:3])
+        + "done:\npage A4\ngo s_leta_put",
     )
     test = """CALL eval
 ADD B0
@@ -887,12 +915,13 @@ CALL operand
 go negate
 pnot:
 CALL operand
-ADD B2
-XORI 255
-ST B2
-ADD B3
-XORI 255
-ST B3
+set BF
+ne B2 0 zero
+ne B3 0 zero
+set BF 1
+zero:
+set B2 BF
+set B3
 RET
 ptext:
 pslice:
@@ -1138,83 +1167,6 @@ fail 3""",
 set B0 B4
 set B1 B5
 RET""",
-    )
-    # B1:B0 / B3:B2, with the remainder in B5:B4.
-    yield (
-        "split",
-        """ne B2 0 fine
-ne B3 0 fine
-set err 11
-go failed
-fine:
-set B4
-set B5
-set B6 16
-ne B1 0 loop
-set B1 B0
-set B0
-set B6 8
-loop:
-set B8
-ADD B5
-ADD B5
-ST B5
-BW2 over
-low:
-ADD B4
-ADD B4
-ST B4
-BW2 carry1
-next1:
-ADD B1
-ADD B1
-ST B1
-BW2 carry2
-next2:
-ADD B0
-ADD B0
-ST B0
-BW2 carry3
-next3:
-ne B8 0 take
-ADD B5
-SUB B3
-ST B7
-BW2 above
-JMP less
-above:
-ne B7 0 take
-ADD B4
-SUB B2
-BW2 take
-JMP less
-take:
-ADD B4
-SUB B2
-ST B4
-BW2 clean
-dec B5
-clean:
-ADD B5
-SUB B3
-ST B5
-inc B0
-less:
-dec B6
-ne B6 0 loop
-RET
-over:
-set B8 1
-JMP low
-carry1:
-inc B5
-JMP next1
-carry2:
-inc B4
-JMP next2
-carry3:
-inc B1
-JMP next3""",
     )
     # Return from the display to the keyboard, which is still armed.
     yield "listen", "ADDK 1\nXCHG\nANDI 0\nIO\nANDI 0\nRET"

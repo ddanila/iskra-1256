@@ -1,4 +1,4 @@
-"""Measure matching П7, resident FAST and exported native FAST kernels."""
+"""Measure the same kernel in П7, typed into FAST Interactive and compiled."""
 
 import argparse
 import csv
@@ -6,21 +6,18 @@ import hashlib
 import json
 import re
 import subprocess
-from collections import Counter
 from functools import cache
 from pathlib import Path
 from statistics import geometric_mean
 
 from ..console import display, encode
 from ..fast.bench import FW
-from ..fast.compiler import Compiler
-from ..fast.runtime import execute, read, run
-from .console_rom import RAM, build
-from .controls import execute_vm, images, slot, translate
-from .examples import program
-from .profile import OUT
-from .session import native
+from ..fast.runtime import execute
+from .machines import OUT, compiled, stored, typed
+from .rom import build
 from .workloads import kernels
+
+MARK = 33
 
 
 @cache
@@ -40,27 +37,31 @@ def p7(lines):
     return stats, list(map(int, found[1].split()))
 
 
-def native_kernel(listing, params):
-    # The exported ROM normally zeroes globals on boot. Pass fixture
-    # scalars as main arguments so input setup stays outside the timer.
-    source = native(listing)["files"]["main.fast"]
-    for v in params:
-        source = source.replace(f"word {v}=0\n", "")
-    args = ", ".join(f"{v}: word" for v in params)
-    source = source.replace("proc main()", f"proc main({args})")
-    return source, Compiler(source, 2)
+def between(events):
+    """Ticks from the first marker to the second, and what follows them."""
+    codes = events["D"]
+    first, last = [i for i, (c, _) in enumerate(codes) if c == MARK]
+    text = display(bytes(c for c, _ in codes[last + 1 :]))
+    return codes[last][1] - codes[first][1], list(map(int, text.split()))
 
 
-def cases(kernel, translator, vm, *, translated=None):
+@cache
+def overhead(machine):
+    return between(machine(f"put {MARK}\nput {MARK}")[1])[0]
+
+
+def measure(machine, source):
+    stats, events, ram = machine(source)
+    ticks, values = between(events)
+    return dict(ticks=ticks - overhead(machine), total=stats["ticks"]), values, ram
+
+
+def cases(kernel):
     params, *registers = kernel.inputs.split() or [""]
     outputs, *fields = kernel.outputs.split()
     array = outputs == "A[]"
-    listing = program(kernel.body)
-    initial = (
-        translate(translator, listing) if translated is None else bytearray(translated)
-    )
-    source, compiled = native_kernel(listing, params)
-    body = kernel.extract()
+    body = kernel.body.split("; ")
+    names = set(re.findall(r"\b[a-z]\b(?!\[)", kernel.body))
     for i, values in enumerate(kernel.samples, 1):
         key = f"{kernel.name}-{i}"
         expected = kernel.oracle(*values)
@@ -68,53 +69,39 @@ def cases(kernel, translator, vm, *, translated=None):
             expected = [expected]
         args = (2, len(values)) if array and params else values
         setup = [f"#{x}=>{reg}" for x, reg in zip(args, registers, strict=True)]
-        ram = initial.copy()
-        memory = bytearray(4096)
-        for v, x in zip(params, args, strict=True):
-            ram[slot(v) : slot(v) + 2] = x.to_bytes(2, "little")
+        given = dict(zip(params.lower(), args, strict=True))
+        source = [f"word {v} = {given.get(v, 0)}" for v in sorted(names)]
         if array:
             start = int(fields[0][1:])
-            end = start + len(expected)
-            page = compiled.global_env["arrA"][1][0] * 256
-            memory[page + start : page + start + len(values)] = bytes(values)
-            ram[1536 + start : 1536 + start + len(values)] = bytes(values)
+            cells = range(start, start + len(expected))
+            source += ["byte a[256]"]
+            source += [f"a[{j}] = {x}" for j, x in enumerate(values, start)]
             setup.extend(f"#{x}=>А{j:02}" for j, x in enumerate(values, start))
-            results = [f"А{j:02}" for j in range(start, end)]
+            results = [f"А{j:02}" for j in cells]
+            shown = [f"a[{j}]" for j in cells]
         else:
             results = fields
-        prints = [
-            f"#ПЕЧАТЬ({f}{'(5.0)' if f.startswith('А') else ''},)" for f in results
-        ]
+            shown = list(outputs.lower())
+        source += [f"put {MARK}", *body, f"put {MARK}"]
+        source = "\n".join([*source, *(f"print {x}" for x in shown)])
         lines = [
             *setup,
             '#ПЕЧАТЬ("!",)',
-            *body,
+            *kernel.extract(),
             '#ПЕЧАТЬ("!",)',
-            *prints,
+            *(f"#ПЕЧАТЬ({f}{'(5.0)' if f.startswith('А') else ''},)" for f in results),
             "#СТОП",
             "СЧЕТ",
         ]
         historical, pout = p7(lines)
-        resident, rout = execute_vm(vm, ram)
-        fast, nout, _ = run(compiled, args, memory)
-        fast.pop("result")
-        if array:
-            a = list(rout[1536 + start : 1536 + end])
-            b = list(nout[page + start : page + end])
-        else:
-            a = [int.from_bytes(rout[slot(v) : slot(v) + 2], "little") for v in outputs]
-            b = [read(nout, compiled.global_env[v][1]) for v in outputs]
+        interactive, a, ram = measure(typed, source)
+        native, b, _ = measure(compiled, source)
         words = [x % 65536 for x in expected]
         if pout != expected or a != words or b != words:
             raise ValueError((key, values, expected, pout, a, b))
-        resident["codeBytes"] = (initial[RAM["work"]] - 2) * 256 + initial[RAM["state"]]
+        interactive["storedBytes"] = stored(ram)
         fixture = dict(
-            inputMap=kernel.inputs,
-            outputMap=kernel.outputs,
-            inputs=values,
-            expected=expected,
-            p7Source=lines,
-            interactiveSource=listing,
+            inputs=values, expected=expected, p7Source=lines, fastSource=source
         )
         yield (
             key,
@@ -126,19 +113,17 @@ def cases(kernel, translator, vm, *, translated=None):
                 fixture=hashlib.sha256(
                     json.dumps(fixture, sort_keys=True).encode()
                 ).hexdigest()[:16],
-                nativeSource=source,
                 p7=historical,
-                resident=resident,
-                native=fast,
+                interactive=interactive,
+                native=native,
             ),
         )
 
 
 def collect():
-    translator, vm = images()
     rows = {}
     for kernel in kernels():
-        for key, row in cases(kernel, translator, vm):
+        for key, row in cases(kernel):
             if key in rows:
                 raise ValueError(f"{key}: duplicate workload")
             rows[key] = row
@@ -146,31 +131,20 @@ def collect():
 
 
 BASELINE = Path("tests/interactive-p7.csv")
-ENGINES = ("p7", "resident", "native")
+ENGINES = ("p7", "interactive", "native")
 
 
 def snapshot(rows, path):
     with path.open("w") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(
-            [
-                "case",
-                "fixture",
-                *ENGINES,
-                "lineChecks",
-                "codeBytes",
-                *(e + "Instructions" for e in ENGINES),
-            ]
-        )
+        writer.writerow(["case", "fixture", *ENGINES, "storedBytes"])
         for key, row in rows.items():
             writer.writerow(
                 [
                     key,
                     row["fixture"],
                     *(row[e]["ticks"] for e in ENGINES),
-                    row["resident"]["lineChecks"],
-                    row["resident"]["codeBytes"],
-                    *(row[e]["instructions"] for e in ENGINES),
+                    row["interactive"]["storedBytes"],
                 ]
             )
 
@@ -191,11 +165,6 @@ def compare(rows, path):
         if old["fixture"] != row["fixture"]:
             raise ValueError(f"{key}: changed workload, review before rebasing")
         row["change"] = {e: row[e]["ticks"] / int(old[e]) - 1 for e in ENGINES}
-        row["instructionDelta"] = {
-            e: row[e]["instructions"] - int(old[e + "Instructions"]) for e in ENGINES
-        }
-        row["codeDelta"] = row["resident"]["codeBytes"] - int(old["codeBytes"])
-        row["checkDelta"] = row["resident"]["lineChecks"] - int(old["lineChecks"])
         for e in ENGINES:
             if row[e]["ticks"] * 100 > int(old[e]) * 105:
                 slower.append(f"{key} {e} {row['change'][e]:+.1%}")
@@ -208,22 +177,14 @@ def summary(rows):
         by_kernel.setdefault(row["kernel"], []).append(row)
     result = {}
     for name, group in by_kernel.items():
-        costs = Counter()
-        for row in group:
-            costs.update(row["resident"]["routineTicks"])
-        hot, ticks = costs.most_common(1)[0]
         result[name] = dict(
-            hottest=hot,
-            hotShare=ticks / costs.total(),
             p7Speedup=geometric_mean(
-                r["p7"]["ticks"] / r["resident"]["ticks"] for r in group
+                r["p7"]["ticks"] / r["interactive"]["ticks"] for r in group
             ),
             nativeSpeedup=geometric_mean(
                 r["p7"]["ticks"] / r["native"]["ticks"] for r in group
             ),
-            checkShare=sum(r["resident"]["lineChecks"] for r in group)
-            / sum(r["resident"]["ticks"] for r in group),
-            change=geometric_mean(1 + r["change"]["resident"] for r in group) - 1,
+            change=geometric_mean(1 + r["change"]["interactive"] for r in group) - 1,
         )
     return dict(
         kernels=result,
@@ -242,29 +203,28 @@ def report(rows, stats):
         f"Relative to П7, Interactive runs {stats['p7Speedup']:.2f}× as fast and native FAST O2 runs {stats['nativeSpeedup']:.2f}× as fast.",
         "",
         "Each run checks the result before recording its time. Only the listed statements are timed.",
-        "Change measures resident time against the saved baseline. Positive means slower.",
-        "The largest ROM routine and statement check shares can overlap.",
+        "Change measures Interactive time against the saved baseline. Positive means slower.",
         "",
-        "| Kernel | П7 / Interactive | П7 / native | Line checks | Largest routine | Change |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Kernel | П7 / Interactive | П7 / native | Change |",
+        "|---|---:|---:|---:|",
     ]
     for name, r in stats["kernels"].items():
         lines.append(
-            f"| {name} | {r['p7Speedup']:.2f}× | {r['nativeSpeedup']:.2f}× | {r['checkShare']:.1%} | `{r['hottest']}` {r['hotShare']:.1%} | {r['change']:+.1%} |"
+            f"| {name} | {r['p7Speedup']:.2f}× | {r['nativeSpeedup']:.2f}× | {r['change']:+.1%} |"
         )
     lines += [
         "",
         "## Execution in nominal microseconds",
         "",
-        "| Case | Listing and lines | Inputs | П7 | Interactive | Native | П7 / Interactive | Code B | Change |",
+        "| Case | Listing and lines | Inputs | П7 | Interactive | Native | П7 / Interactive | Stored B | Change |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, r in rows.items():
         spans = ", ".join(f"{a}–{b}" for a, b in r["spans"])
         times = " | ".join(f"{r[e]['ticks'] / 10:.1f}" for e in ENGINES)
-        ratio = r["p7"]["ticks"] / r["resident"]["ticks"]
+        ratio = r["p7"]["ticks"] / r["interactive"]["ticks"]
         lines.append(
-            f"| {name} | {r['file']} {spans} | {', '.join(map(str, r['inputs'])) or 'fixed'} | {times} | {ratio:.2f}× | {r['resident']['codeBytes']} | {r['change']['resident']:+.1%} |"
+            f"| {name} | {r['file']} {spans} | {', '.join(map(str, r['inputs'])) or 'fixed'} | {times} | {ratio:.2f}× | {r['interactive']['storedBytes']} | {r['change']['interactive']:+.1%} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -298,7 +258,7 @@ def main():
         revision=revision("."),
         core=revision(args.core),
         p7Image=digest(firmware()),
-        residentImage=digest(build()[1][:2]),
+        interactiveImage=digest(build()[1][:2]),
         tickNs=100,
         baseline=str(args.baseline),
     )

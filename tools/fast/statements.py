@@ -48,7 +48,7 @@ class Statements:
             return True
         if not isinstance(e, tuple):
             return False
-        if e[0] == "not" and self.hint(e[1]) == "bool":
+        if e[0] == "not":
             self.branch(e[1], label, not truth)
             return True
         logic = self.logical(e)

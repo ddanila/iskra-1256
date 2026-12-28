@@ -47,14 +47,11 @@ Port the games and the slow demonstrations, and change the language where a port
 Every common program must still compile with native FAST and give the same results.
 [What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
 
-1. **Store a program once.** Keep each line as code in the order of its source, with
-   one byte for a variable, an operator or a small number. RUN executes this code and
-   LIST turns it back into text, so there is no second copy. Let the program, names
-   and arrays share the free pages, and lift the limit of 199 lines.
-2. Add text, tables, a key test, a delay, random numbers and formatted `print`,
-   here and in native FAST. Accept `proc show()` and `show()` at the keyboard.
-3. Port Pong and Life, then 2048, Sokoban and Xonix, then the other games.
+1. Port Pong and Life, then 2048, Sokoban and Xonix, then the other games.
    Compare time, memory and key presses with П7 on the same inputs.
+2. Copy text into part of an array in one statement, since games redraw maps that way.
+3. Use the ROM's short multiplication and division in native FAST, which is slower
+   on small numbers and takes three times as long over the common Mandelbrot.
 4. Measure what fractions would cost in ROM before promising the workbooks.
 
 ## Standard of evidence

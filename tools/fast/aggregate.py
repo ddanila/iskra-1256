@@ -49,8 +49,20 @@ class Aggregates:
             raise ValueError("expected byte matrix of up to 256 elements")
         self.array += 1
 
+    def checked(self, e):
+        """Whether e is an index of a common program, which is a word."""
+        return self.minimal and isinstance(e, tuple) and e[:2] == ("call", "checked_index")
+
     def bounded(self, e, limit):
-        t, v = self.value(e)
+        if self.checked(e):
+            _, v = self.value(e[2])
+            if len(v) > 1:
+                self.range_trap = True
+                self.compare(">=", v, literal(limit[0], 2), "range_trap")
+                return v[:1]
+            t = "byte"
+        else:
+            t, v = self.value(e)
         if t != "byte":
             raise ValueError("expected byte index")
         masked = isinstance(e, tuple) and e[0] == "and" and isinstance(e[2], int)
@@ -79,9 +91,10 @@ class Aggregates:
 
     def table_read(self, e):
         values = self.lookup(e[1])[1]
+        checked = self.checked(e[2])
         if len(values) > SHORT:
-            return self.long_read(e, values)
-        t, v = self.value(e[2])
+            return self.long_read((*e[:2], e[2][2]) if checked else e, values)
+        t, v = ("word", ()) if checked else self.value(e[2])
         if t == "byte" and isinstance(v[0], int):
             if v[0] >= len(values):
                 raise ValueError("table index out of range")
@@ -131,7 +144,10 @@ class Aggregates:
     def pair_array(self, e, src=None, dest=None):
         """Read or write a two-byte element at twice its index in the page."""
         kind, (page, n) = self.lookup(e[1])
-        t, idx = self.value(e[2])
+        if self.checked(e[2]):
+            t, idx = "byte", self.bounded(e[2], (n,))
+        else:
+            t, idx = self.value(e[2])
         if t != "byte":
             raise ValueError("expected byte index")
         if isinstance(idx[0], int):

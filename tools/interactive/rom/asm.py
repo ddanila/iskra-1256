@@ -15,7 +15,7 @@ Operands: a register, [An], a cell, a number, %statement, !operator,
 import re
 
 from ... import assembler
-from ..engine import length, local
+from .arithmetic import length, local
 from .codes import CLASS, OPERAND, OPERATOR, STATEMENT
 
 # Page zero. The translator's stack is 00..17, the arithmetic uses 30..35, and

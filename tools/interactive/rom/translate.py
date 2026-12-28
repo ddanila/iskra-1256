@@ -563,8 +563,21 @@ try expression
 ne tok @rb bad
 emit !rb
 CALL advance
+set argc !assign
+eq tok @eq value
+set argc !addeq
+eq tok @add twice
+set argc !subeq
+eq tok @sub twice
+set argc !muleq
+eq tok @mul twice
+set argc !diveq
+ne tok @div bad
+twice:
+CALL advance
 ne tok @eq bad
-emit !assign
+value:
+emit argc
 CALL advance
 go t_amount
 wrong:

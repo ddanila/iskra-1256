@@ -27,7 +27,7 @@ def check(source):
 
 def libraries():
     root = Path(__file__).resolve().parents[2] / "examples/fast/lib"
-    return {k: (root / (k + ".asm")).read_text() for k in ("display", "keyboard")}
+    return {k: (root / (k + ".asm")).read_text() for k in ("console", "display", "keyboard")}
 
 
 def build(spec):

@@ -1,0 +1,230 @@
+"""One source on both machines: compiled, and typed at the keyboard."""
+
+import random
+import unittest
+from pathlib import Path
+
+from tools.fast.common import keyboard_source, native_source
+from tools.interactive.machines import compiled, screen, typed
+from tools.interactive.rom.machine import after
+
+
+class Programs:
+    """Random programs that end, use every kind of variable and stay in range."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(seed)
+        self.loops = 0
+
+    def expression(self, depth=2):
+        pick = self.rng.random()
+        if depth and pick < 0.5:
+            op = self.rng.choice(
+                "+ - * and or xor == != < > <= >= / mod shl shr".split()
+            )
+            right = self.expression(depth - 1)
+            if op in ("/", "mod"):
+                right = str(self.rng.choice([1, 3, 10, 256, 999]))
+            elif op in ("shl", "shr"):
+                right = str(self.rng.randrange(12))
+            return f"({self.expression(depth - 1)} {op} {right})"
+        if depth and pick < 0.6:
+            return self.rng.choice(["-", "not "]) + self.expression(depth - 1)
+        if pick < 0.65:
+            return f"random({self.rng.choice([6, 256, 1000])})"
+        if pick < 0.75:
+            return str(self.rng.choice([0, 1, 7, 95, 96, 255, 256, 40000, 65535]))
+        return self.rng.choice(["w", "v", "b", "c", self.element()])
+
+    def element(self):
+        name, size = self.rng.choice([("few", 5), ("all", 256), ("wide", 9), ("t", 7)])
+        index = self.rng.choice(
+            [str(self.rng.randrange(size)), f"w mod {size}", f"b mod {size}"]
+        )
+        return f"{name}[{index}]"
+
+    def target(self):
+        while (name := self.rng.choice(["w", "v", "b", "c", self.element()]))[0] == "t":
+            pass
+        return name
+
+    def block(self, depth, loop):
+        rows = []
+        for _ in range(self.rng.randint(1, 3)):
+            rows += self.statement(depth, loop)
+        return rows
+
+    def statement(self, depth, loop):
+        kind = self.rng.random()
+        if kind < 0.35 or not depth:
+            op = self.rng.choice(["=", "=", "+=", "-=", "*="])
+            return [f"{self.target()} {op} {self.expression()}"]
+        if kind < 0.5:
+            width = self.rng.choice(["", " : 7", " : b mod 9"])
+            return [
+                f'print "W ", {self.expression()}{width}, " ", {self.expression(1)}'
+            ]
+        if kind < 0.55:
+            return [
+                self.rng.choice(
+                    ["put t[1 : 3]", 'put 65, "SIX LETTERS", b mod 64 + 32']
+                )
+            ]
+        if kind < 0.6 and loop:
+            return [
+                f"if {self.expression()}",
+                self.rng.choice(["break", "continue"]),
+                "end",
+            ]
+        if kind < 0.65 and self.loops < 100:
+            return [f"mix({self.expression(1)}, {self.expression(1)})"]
+        inside = self.block(depth - 1, loop)
+        if kind < 0.8:
+            other = ["else", *self.block(depth - 1, loop)] if kind < 0.75 else []
+            if kind < 0.7:
+                other = [f"else if {self.expression(1)}", *self.block(0, loop), *other]
+            return [f"if {self.expression()}", *inside, *other, "end"]
+        self.loops += 1
+        i = f"i{self.loops}"
+        inside = self.block(depth - 1, True)
+        if kind < 0.9:
+            start = self.rng.randrange(5)
+            return [f"for {i} = {start} to b mod 6", *inside, "end"]
+        if kind < 0.95:
+            return [f"{i} = 0", f"while {i} < 4", f"{i} += 1", *inside, "end"]
+        return [f"{i} = 0", "repeat", f"{i} += 1", *inside, f"until {i} >= 3"]
+
+    def text(self):
+        self.loops = 100
+        procedure = self.block(1, False)
+        self.loops = 0
+        main = self.block(2, False) + self.block(2, False)
+        head = (
+            'byte few[5]\nbyte all[256]\nword wide[9]\ntable t = 1, "ABC", 200, 0, 9\n'
+            "word w = 500\nword v\nbyte b = 77\nbyte c\n"
+            "proc mix(x, y: byte)\nword z = x + y\nw = z * 3\nc += y\n"
+        )
+        tail = 'print w, " ", v, " ", b, " ", c\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
+        return "\n".join([head + "\n".join(procedure), "end", *main, tail])
+
+
+class CommonLanguage(unittest.TestCase):
+    def both(self, text, keys=b"", want=None, strict=True):
+        with self.subTest(text[:70]):
+            shown = screen(typed(text, keys, strict)[1])
+            self.assertNotRegex(shown, r"\?\d+ \d+\r")
+            self.assertEqual(screen(compiled(text, keys, strict)[1]), shown)
+            if want is not None:
+                self.assertEqual(shown.replace("\r\n", "\n").rstrip("\n"), want)
+
+    def test_examples(self):
+        enter = bytes([81])
+        keys = dict(
+            game=bytes([5, 0]) + enter + bytes([3, 7]) + enter,
+            calculator=bytes([1, 2]) + enter + bytes([14, 9]) + enter,
+        )
+        for path in sorted(Path("examples/fast/common").glob("*.fi")):
+            if path.stem != "mandelbrot":
+                self.both(path.read_text(), keys.get(path.stem, b""))
+
+    def test_text_and_numbers(self):
+        self.both(
+            'print 5 : 4, 7 : 2, "A,B", 65535 : 3, 12 : 7, 0 : 1\nprint\nwrite "NO", 1\n'
+            "for i = 0 to 6\nprint 1005 : i\nend"
+        )
+        self.both(
+            'table t = "ABCDE", 33\nbyte copy[4]\nconst from = 1\ncopy[2] = 72\n'
+            'word n = 3\nput 65, "LONGER TEXT", t[from : n], t[5], copy[2 : 1]\nat 2, 3',
+            want="ALONGER TEXTBCD!H<01>\n\n\t\t\t",
+        )
+
+    def test_loops(self):
+        self.both(
+            "byte b\nfor b = 250 to 255\nwrite b\nend\nprint b\nword n = 5\n"
+            "for i = n to n - 1\nprint 0\nend\nfor n = 1 to n + 2\nwrite n\nend\n"
+            "for i = 65533 to 65535\nif i == 65534\ncontinue\nend\nprint i\nend",
+        )
+
+    def test_procedures(self):
+        self.both(
+            "word total\ntwice(4)\ntwice(9)\nprint total\n"
+            "proc twice(x: byte)\nword calls\ncalls += 1\nif calls == 2\n"
+            "add(x)\nreturn\nend\nadd(x + 256)\nend\n"
+            "proc add(x)\ntotal += x\nend",
+            want="269",
+        )
+
+    def test_random_numbers_repeat(self):
+        self.both("for i = 1 to 40\nat random(4), random(9)\nprint random(1000)\nend")
+
+    def test_keys(self):
+        self.both(
+            "byte k\nkey k\nprint k\nword n\ninput n\nprint n\npoll k\nprint k",
+            bytes([44, 1, 2, 81]),
+            "44\n12\n255",
+        )
+        # A wait ends at a key, which the next poll takes.
+        text = "byte k\nword n\nwhile k != 9\nwait 1000\npoll k\nn += 1\nprint k\nend"
+        text = text.replace("byte k\n", "byte k = 1\n", 1)
+        keys = after(300, bytes([5])) + after(1400, bytes([9]))
+        self.both(text, keys, "5\n255\n9")
+
+    def test_waiting_takes_as_long(self):
+        for ms in (1, 50, 2000):
+            text = f"put 65\nwait {ms}\nput 66"
+            events = compiled(text)[1]["D"]
+            took = (events[1][1] - events[0][1]) / 10000
+            self.assertAlmostEqual(took, ms, delta=0.2 + ms / 100)
+
+    def test_indices_are_checked(self):
+        for text in (
+            "byte a[5]\nword i = 5\na[i] = 1",
+            "word a[5]\nbyte i = 5\nprint a[i]",
+            "table t = 1, 2\nword i = 256\nprint t[i]",
+            "byte a[256]\nword i = 256\na[i] += 1",
+        ):
+            with self.subTest(text):
+                self.assertIn("?7 3", screen(typed(text)[1]))
+                with self.assertRaisesRegex(ValueError, "fault"):
+                    compiled(text)
+
+    def test_errors_name_the_line(self):
+        for line, text in {
+            "2: undeclared total": "// first\ntotal = 1",
+            "3: a has elements 0 to 4": "byte a[5]\nword b\nb = a[5]",
+            "1: a table holds values up to 255": "table t = 256",
+            "2: t is a table": "table t = 1\nt[0] = 2",
+            "3: p calls itself": "proc p()\nword x\np()\nend\np()",
+            "1: no procedure q": "q(1)",
+            "3: p takes 1 arguments": "proc p(x)\nend\np()",
+            "2: use == or !=": "word x\nif x = 1\nend",
+            "1: unclosed if": "if 1",
+            "1: break outside a loop": "break",
+            "2: x is declared twice": "word x\nbyte x",
+            "1: a call inside an expression needs native": "print f(1)",
+        }.items():
+            with self.subTest(text), self.assertRaisesRegex(ValueError, line):
+                keyboard_source(text)
+
+    def test_relaxed_programs_need_no_declarations(self):
+        self.both("x = 3\nprint x + y", want="3", strict=False)
+
+    def test_names(self):
+        text = (
+            "word a_rather_long_name = 1\nword a_rather_long_number = 2\nword put_1 = 3\n"
+            "proc show(n)\nword held = n\nprint held\nend\nshow(a_rather_long_number)\n"
+            "print a_rather_long_name, put_1"
+        )
+        self.both(text, want="2\n13")
+        _, origins, names = keyboard_source(text)
+        self.assertEqual(names["aratherlong2"], "a_rather_long_number")
+        self.assertEqual(origins[4], 4)
+        self.assertIn("a_rather_long_number", native_source(text)[2].values())
+
+    def test_random_programs(self):
+        for seed in range(60):
+            self.both(Programs(seed).text(), strict=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

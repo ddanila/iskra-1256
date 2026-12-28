@@ -48,6 +48,8 @@ page 2
 set B8 [A1]
 eq B8 255 free
 inc B8 2
+ge B8 2 put
+set B8 255
 JMP put
 free:
 set B8
@@ -410,7 +412,9 @@ set B7 A2 {256 - USED}
 set B9 [A2]
 set [A2] B9 B6
 inc [A2]
-ne size 0 place
+eq size 0 filled
+ne [A2] 0 place
+filled:
 set [A2] 255
 place:
 page wp

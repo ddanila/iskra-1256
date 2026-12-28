@@ -1,4 +1,4 @@
-"""Verify the resident ROM, native exports and a complete circuit edit session."""
+"""Export the ROM of FAST Interactive and replay it on the circuit model."""
 
 import argparse
 import hashlib
@@ -7,122 +7,96 @@ import subprocess
 
 from ..console import display
 from ..fast.mandelbrot import grid
-from ..fast.projects import build as link
-from ..fast.runtime import execute
-from .console_rom import RAM, TOKENS, build
-from .controls import measure
-from .examples import EXAMPLES, program
-from .profile import OUT, run
-from .session import keys, native, session
+from ..trainer import KEYS
+from .examples import EXAMPLES, source
+from .machines import OUT, compiled, screen, stored, typed
+from .rom import asm, build, codes
+from .rom.machine import contacts, session
 
-EDIT = program(EXAMPLES["sum"][1]) + "<LIST><RUN>4 FOR I=1 UNTIL 30\n<RUN>"
-CONTROL = {
-    "sum": "sum-20",
-    "fibonacci": "fibonacci-12",
-    "multiply": "multiply-15-16",
-    "gcd": "gcd-119-34",
-    "primes": "primes-16",
-    "sieve": "sieve-50",
-}
+# Edit a program, list it, run it twice and use each kind of memory.
+EDIT = """word x = 0
+for i = 1 to 20
+x += i
+end
+print x
+<LIST>
+<RUN>"""
+STEPS = 60000
 
 
-def replay(firmware=None, contacts=None):
-    _, (data, kind, _) = firmware or build()
-    if contacts is None:
-        contacts = bytes(keys(EDIT))
-    script = " ".join(f"{x:02x}" for x in contacts).encode()
+def replay(text=EDIT):
+    """The two circuit models must agree with the fast model on each digit."""
+    _, (data, kind, _), _ = build()
+    keys = bytes(contacts(text))
+    # A running program looks for keys. After the last one, it finds none.
+    script = " ".join([*(f"{k:02x}" for k in keys), "continuous"]).encode()
 
-    def trace(model):
-        return subprocess.check_output(
-            [
-                "build/circuit/library-" + model,
-                "0",
-                "0",
-                "0",
-                "4",
-                "500000",
-                "1",
-                "0",
-                "0",
-            ],
-            input=data + kind + script,
-            timeout=90,
-        )
+    def start(model):
+        command = ["build/circuit/library-" + model, *f"0 0 0 4 {STEPS} 1 0 0".split()]
+        return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-    reference = trace("reference")
-    if reference != trace("edge"):
-        raise ValueError("editor circuit mismatch")
-    rows = reference.splitlines()
-    out = bytes(int(x.split()[2], 16) for x in rows if x.startswith(b"D "))
-    waits = [x for x in rows if x.startswith(b"W ")]
-    if not out.endswith(b"210\r\n465\r\n") or len(waits) != len(contacts) + 1:
-        raise ValueError("incomplete replay")
-    return int(waits[-1].split()[1])
+    models = [start(model) for model in ("reference", "edge")]
+    traces = [m.communicate(data + kind + script, timeout=90)[0] for m in models]
+    if any(m.returncode for m in models) or traces[0] != traces[1]:
+        raise ValueError("the circuit models differ")
+    rows = [row.split() for row in traces[0].splitlines()]
+    shown = display(bytes(int(row[2], 16) for row in rows if row[0] == b"D"))
+    waits = [row for row in rows if row[0] == b"W"]
+    if len(waits) != len(keys) + 1:
+        raise ValueError("the circuit stopped before the last key")
+    if shown != session(keys)[0]:
+        raise ValueError(("the circuit shows other text", shown))
+    return STEPS
 
 
 def verify(name):
-    _, body, inp, want = EXAMPLES[name]
-    source = program(body)
-    out, ram, stats, events = session(source + "<RUN>" + inp)
-    if name == "mandelbrot":
-        if ram[1536:2048] != grid():
-            raise ValueError("escape grid")
-    elif out.strip().replace("\r", "") != want:
+    """Run one example on both machines."""
+    _, keys, want = EXAMPLES[name]
+    keys = bytes(contacts(keys))
+    stats, events, ram = typed(source(name), keys)
+    native, shown, _ = compiled(source(name), keys)
+    out = screen(events)
+    if out != screen(shown):
+        raise ValueError((name, "the compiled program shows other text"))
+    if want is None:
+        points = [row for row in out.splitlines() if row]
+        want = [n == 0 for n in grid()]
+        if [c == "*" for row in points for c in row.ljust(32)] != want:
+            raise ValueError((name, "escape grid"))
+    elif out.split() != want.split():
         raise ValueError((name, out))
-    r = link(native(source))
-    d = r["debug"]
-    native_stats, _, crt = execute(
-        r["bytes"], r["kind"], bytes(4096), 0, d["done"], contacts=list(keys(inp))
-    )
-    if display(crt) != out:
-        raise ValueError((name, "native mismatch"))
-    return dict(
-        output=out,
-        contacts=len(events["K"]),
-        sessionTicks=stats["ticks"],
-        nativeTicks=native_stats["ticks"],
-        bytecode=(ram[RAM["work"]] - 2) * 256 + ram[RAM["state"]],
-        depth=stats["depth"],
-    )
+    return dict(ticks=stats["ticks"], native=native["ticks"], stored=stored(ram))
 
 
-def benchmark(text):
-    # Identical cold boots, cut at entry to dispatch and the final PRINT.
-    _, (data, kind, names) = build()
-    stream = bytes(keys(text + "<RUN>"))
-
-    def boundary(label):
-        stats, _, _ = run(
-            (data, kind, dict(names, DONE=names[label])), bytes(4096), "demo", stream
-        )
-        return stats["ticks"]
-
-    start = boundary("DISPATCH")
-    end = boundary("VM_PRINT")
-    _, _, _, events = session(text + "<RUN><RUN><MEM>")
-    a, b, c = (row[1] for row in events["K"][-3:])
-    return dict(execution=end - start, translation=(b - a) - (c - b), cached=c - b)
+def waits():
+    """ROM ranges whose return address tells what a key is wanted for."""
+    _, (_, _, symbols), cost = build()
+    names = dict(read="key", number="readnumber", key="s_key")
+    return {
+        use: [symbols[name.upper()], symbols[name.upper()] + cost[name]]
+        for use, name in names.items()
+    }
 
 
 def export():
-    from .syntax.machine import image as firmware
-    from .syntax.samples import common
-
-    src, image = firmware()
+    text, (data, kind, _), _ = build()
     OUT.mkdir(exist_ok=True, parents=True)
-    (OUT / "interactive.asm").write_text(src)
-    (OUT / "interactive.rom").write_bytes(image[0])
-    (OUT / "interactive.valid").write_bytes(image[1])
+    (OUT / "interactive.asm").write_text(text)
+    (OUT / "interactive.rom").write_bytes(data)
+    (OUT / "interactive.valid").write_bytes(kind)
     catalog = dict(
-        keys=TOKENS,
-        cells=RAM,
-        rom=image[0].hex(),
-        mask=image[1].hex(),
-        symbols=image[2],
-        sha256=hashlib.sha256(image[0] + image[1]).hexdigest(),
+        words={word: contact for word, (contact, _) in codes.WORDS.items()},
+        commands=codes.COMMANDS,
+        quoted={char: contact for contact, char in codes.typed().items()},
+        letters={c: KEYS[c] for c in codes.LETTERS},
+        waits=waits(),
+        cells=asm.RAM,
+        rom=data.hex(),
+        mask=kind.hex(),
+        sha256=hashlib.sha256(data + kind).hexdigest(),
         programs={
-            name: dict(title=title, source=common(name), input=inp)
-            for name, (title, body, inp, _) in EXAMPLES.items()
+            name: dict(title=title, source=source(name), input=keys)
+            for name, (title, keys, _) in EXAMPLES.items()
         },
     )
     (OUT / "interactive.json").write_text(
@@ -131,87 +105,19 @@ def export():
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--assets", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--assets", action="store_true", help="only export the ROM")
     args = parser.parse_args()
     export()
     if args.assets:
         return
-    steps = replay()
-    results = {name: verify(name) for name in EXAMPLES}
-    controls = json.loads((OUT / "results.json").read_text())
-    for name in CONTROL:
-        results[name].update(benchmark(program(EXAMPLES[name][1])))
-    summary = dict(steps=steps, examples=results, **measure(controls))
-    summary["mandelbrotRatio"] = (
-        results["mandelbrot"]["sessionTicks"] / controls["mandelbrot"]["asm"]
-    )
-    summary["targetMet"] = dict(
-        integer=summary["asmRatio"] <= 10,
-        p7=summary["p7Speedup"] >= 20,
-        mandelbrot=summary["mandelbrotRatio"] <= 3,
-    )
-    lines = [
-        "# FAST Interactive on the resident ROM",
-        "",
-        f"Balanced execution / assembly {summary['asmRatio']:.2f}×. Matched П7 time / execution {summary['p7Speedup']:.2f}×. Mandelbrot session / assembly {summary['mandelbrotRatio']:.2f}×.",
-        "",
-        "Times in nominal microseconds. The line check is part of execution.",
-        "",
-    ]
-    for title, group in [("Selection", "rows"), ("Additional inputs", "holdout")]:
-        lines += [
-            "## " + title,
-            "",
-            "| Case | Assembly | Native O2 | Resident | Line checks | П7 | ALGOL | FORTRAN |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
-        ]
-        for k in controls[group]:
-            v = summary["cases"][k]
-            lines.append(
-                "| "
-                + k
-                + " | "
-                + " | ".join(
-                    f"{v[t] / 10:.1f}" if t in v else "—"
-                    for t in (
-                        "asm",
-                        "O2",
-                        "execution",
-                        "lineChecks",
-                        "П7",
-                        "ALGOL",
-                        "FORTRAN",
-                    )
-                )
-                + " |"
-            )
-        lines += [""]
-    lines += [
-        "## Standalone keyboard examples",
-        "",
-        "| Program | Code B | Translation estimate | Cached RUN | Full session |",
-        "|---|---:|---:|---:|---:|",
-    ]
-    for name, v in results.items():
-        lines.append(
-            f"| {name} | {v['bytecode']} | "
-            + " | ".join(
-                f"{v[t] / 10:.1f}" if t in v else "—"
-                for t in ("translation", "cached", "sessionTicks")
-            )
-            + " |"
+    print("Circuit replay:", replay(), "instructions")
+    for name in EXAMPLES:
+        row = verify(name)
+        print(
+            f"{name:12} {row['stored']:4} bytes {row['ticks'] / 1e7:8.2f} s typed "
+            f"and run {row['native'] / 1e7:8.2f} s compiled"
         )
-    (OUT / "resident.md").write_text("\n".join(lines) + "\n")
-    (OUT / "resident.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(
-        "Circuit",
-        steps,
-        "instructions. Resident / asm",
-        summary["asmRatio"],
-        "П7 / resident",
-        summary["p7Speedup"],
-    )
 
 
 if __name__ == "__main__":

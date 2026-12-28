@@ -5,6 +5,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tools.interactive.examples import EXAMPLES
+from tools.interactive.release import replay, verify
 from tools.interactive.rom.machine import after, contacts, session
 
 PRECEDENCE = {
@@ -42,7 +44,7 @@ class Random:
         text, value = self.atom()
         if kind > 0.9:
             return "-" + text, -value & 65535
-        return ("not " + text, value ^ 65535) if kind > 0.8 else (text, value)
+        return ("not " + text, int(not value)) if kind > 0.8 else (text, value)
 
     def expression(self, depth=2):
         items, ops = [self.operand(depth)], []
@@ -135,6 +137,16 @@ class ResidentRom(unittest.TestCase):
             "byte x[256]\nword y[5]\nbyte z[3]\nx[0] = 7\nx[255] = 300\n"
             'y[4] = 1000\nz[2] = 9\nprint x[0] + x[255] + y[4] + z[2], " ", z[0]',
         )
+        self.runs(
+            "8 4900 3",
+            "byte a[5]\nword w[5]\na[2] = 5\na[2] += 259\nw[1] = 7\nw[1] *= 700\n"
+            'a[4] = 10\na[4] -= 1\na[4] /= 3\nprint a[2], " ", w[1], " ", a[4]',
+        )
+        self.check(
+            "  1 A[2] += 1\n  2 A[A[1] + 1] *= 5",
+            "byte a[9]\na[2] += 1\na[a[1] + 1] *= 5\n1\n<LIST>",
+        )
+        self.runs("?7 2", "byte z[3]\nz[3] += 1")
         self.runs("?7 2", "byte z[3]\nz[3] = 1")
         self.runs("?7 2", "word z[3]\nprint z[3]")
         self.runs("?4 13", "\n".join(f"byte {c}[256]" for c in "abcdefghijklmn"))
@@ -143,6 +155,12 @@ class ResidentRom(unittest.TestCase):
             "9007199254741063",
             "decimal b\ndec a = 9007199254740993\ndec c = 70\nbcdadd b, a, c\ndprint b",
         )
+
+    def test_arrays_stay_clear_of_a_full_page(self):
+        for ones in range(5):
+            for lines in range(40, 50):
+                text = "x = 1" + " + 1" * ones + "\nx = 1" * lines
+                self.runs("5 77", text + '\nbyte a[256]\na[1] = 5\nprint a[1], " ", 77')
 
     def test_text(self):
         self.runs("ABC H", 'put 65, "BC ", 72')
@@ -215,6 +233,36 @@ class ResidentRom(unittest.TestCase):
         got = play(setup + "".join(f"= {text}\n" for text, _ in cases)).split()
         for (text, value), out in zip(cases, got, strict=True):
             self.assertEqual(str(value), out, text)
+
+    def test_circuit(self):
+        # replay() compares two circuit models with the fast model.
+        self.assertGreater(replay(), 0)
+
+    def test_examples(self):
+        # verify() compares the typed program with the compiled one.
+        for name in EXAMPLES:
+            with self.subTest(name):
+                self.assertGreater(verify(name)["stored"], 0)
+
+    def test_every_operator_at_the_edges(self):
+        edges = [0, 1, 2, 7, 8, 15, 16, 127, 128, 254, 255, 256, 257, 300, 999]
+        edges += [4095, 32767, 32768, 65279, 65280, 65535]
+        for op in ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr"):
+            pairs = [(a, b) for a in edges for b in edges]
+            if op in ("/", "mod"):
+                pairs = [(a, b) for a, b in pairs if b]
+            if op == "shl":
+                want = [a << b if b < 16 else 0 for a, b in pairs]
+            elif op == "shr":
+                want = [a >> b if b < 16 else 0 for a, b in pairs]
+            else:
+                symbol = PYTHON.get(op, op)
+                want = [eval(f"{a} {symbol} {b}") for a, b in pairs]
+            for i in range(0, len(pairs), 200):
+                rows = "".join(f"= {a} {op} {b}\n" for a, b in pairs[i : i + 200])
+                got = play(rows).split()
+                expected = [str(n & 65535) for n in want[i : i + 200]]
+                self.assertEqual(got, expected, op)
 
     def test_random_edits(self):
         for seed in range(6):

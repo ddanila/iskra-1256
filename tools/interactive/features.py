@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..console import display, encode
-from ..fast.common import interactive as load
 from ..fast.runtime import execute
 from .corpus import firmware
-from .profile import OUT
-from .syntax.machine import TOKENS, session
+from .machines import OUT, typed
 
 STATEMENT, PRINT = 0x21E5, 0x20ED
 
@@ -163,7 +161,11 @@ FEATURES = [
         ("5=>А01", "word a = 5|proc more()|a += 1|end"),
     ),
     Feature(
-        "Print a text", r"^ПЕЧАТЬ.*\"", 'ПЕЧАТЬ("ABC",)', answer="ABC", lacks="text"
+        "Print a text",
+        r"^ПЕЧАТЬ.*\"",
+        'ПЕЧАТЬ("ABC",)',
+        answer="ABC",
+        fast='print "ABC"',
     ),
     Feature(
         "Print a number",
@@ -180,16 +182,16 @@ FEATURES = [
         r"\(\d+\.\d+\)",
         "ПЕЧАТЬ(А01(3.0),)",
         answer="5",
-        before=("5=>А01", ""),
-        lacks="a width in print",
+        before=("5=>А01", "word a = 5"),
+        fast="print a : 3",
     ),
     Feature(
         "Print without a new line",
         r"^ПЕЧАТЬ.*,,\)",
         "ПЕЧАТЬ(А01(3.0),,)",
         answer="5",
-        before=("5=>А01", ""),
-        lacks="print that stays on the line",
+        before=("5=>А01", "word a = 5"),
+        fast="write a : 3",
     ),
     Feature(
         "Move right by a number of columns",
@@ -215,7 +217,9 @@ FEATURES = [
         '"ABCDEF"=>СА01',
         "СА01",
         answer="ABCDEF",
-        lacks="text",
+        before=("", "byte t[6]"),
+        prints="put t[0 : 6]",
+        fast="t[0] = 65|t[1] = 66|t[2] = 67|t[3] = 68|t[4] = 69|t[5] = 70",
     ),
     Feature(
         "Take part of a text",
@@ -223,8 +227,8 @@ FEATURES = [
         "STR(СА01,2,3)=>СА02",
         "СА02",
         answer="BCD",
-        before=('"ABCDEF"=>СА01', ""),
-        lacks="text",
+        before=('"ABCDEF"=>СА01', 'table t = "ABCDEF"'),
+        fast="put t[1 : 3]",
     ),
     Feature(
         "Replace part of a text",
@@ -232,8 +236,12 @@ FEATURES = [
         '"XY"=>STR(СА01,2,2)',
         "СА01",
         answer="AXYDEF",
-        before=('"ABCDEF"=>СА01', ""),
-        lacks="text",
+        before=(
+            '"ABCDEF"=>СА01',
+            'byte t[6]|table a = "ABCDEF"|for i = 0 to 5|t[i] = a[i]|end',
+        ),
+        fast="t[1] = 88|t[2] = 89",
+        prints="put t[0 : 6]",
     ),
     Feature(
         "Compare texts",
@@ -247,10 +255,8 @@ FEATURES = [
     Feature("Enter a number", r"Н=>А|Н=>И|^Н=>", fast="input a"),
     Feature("Enter a text", r"НС=>", lacks="text"),
     Feature("Wait for a key", r"^F08", fast="key a"),
-    Feature(
-        "Look for a key without waiting", r"^#4=>И14|^4=>И14", lacks="a test for a key"
-    ),
-    Feature("Screen, digits and delay settings", r"СЕЛЕКТ", lacks="wait"),
+    Feature("Look for a key without waiting", r"^#4=>И14|^4=>И14", fast="poll a"),
+    Feature("Screen, digits and delay settings", r"СЕЛЕКТ", fast="wait 100"),
     Feature("Convert numbers and texts", r"^F0[23]\(", lacks="text"),
     Feature("Read a converter or another device", r"ВВОД ?[АМ]|^F07", lacks="devices"),
 ]
@@ -311,6 +317,10 @@ def p7(feature):
     return stats["ticks"], tidy(shown)
 
 
+def show(prints):
+    return prints if prints.startswith("put ") else "print " + prints
+
+
 def interactive(feature):
     def ticks(body):
         source = [
@@ -318,10 +328,9 @@ def interactive(feature):
             "put 33",
             *body,
             "put 33",
-            *([f"print {feature.prints}"] if feature.prints else []),
+            *([show(feature.prints)] if feature.prints else []),
         ]
-        keys = [*load("\n".join(source), TOKENS)["contacts"], 77]
-        *_, events = session(keys)
+        _, events, _ = typed("\n".join(source))
         if len(marks := [i for i, (c, _) in enumerate(events["D"]) if c == 33]) < 2:
             raise ValueError(display(bytes(c for c, _ in events["D"])))
         first, last = marks[-2:]

@@ -31,13 +31,16 @@ BINARY = {
     **dict.fromkeys(("add", "sub"), 6),
     **dict.fromkeys(("mul", "div", "mod", "qmul"), 7),
 }
-OPERATOR = {n: i for i, n in enumerate((*MARKS, *BINARY))}
+# What follows the index of an element that a statement changes.
+UPDATES = {"addeq": "add", "subeq": "sub", "muleq": "mul", "diveq": "div"}
+OPERATOR = {n: i for i, n in enumerate((*MARKS, *BINARY, *UPDATES))}
 SYMBOL = dict(
     zip(
         OPERATOR,
         ("", ")", "]", "", ", ", " TO ", " : ", " = ", " OR ", " XOR ", " AND ")
         + (" = ", " != ", " < ", " > ", " <= ", " >= ", " SLT ", " NORM ")
-        + (" SHL ", " SHR ", " + ", " - ", " * ", " / ", " MOD ", " QMUL "),
+        + (" SHL ", " SHR ", " + ", " - ", " * ", " / ", " MOD ", " QMUL ")
+        + (" += ", " -= ", " *= ", " /= "),
         strict=True,
     )
 )
