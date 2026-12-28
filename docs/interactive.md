@@ -192,6 +192,28 @@ revision, save a copy of the generated `p7.csv` and pass its path to
 `python3 -m tools.interactive.corpus --baseline FILE`. Review the source,
 inputs and results before replacing the checked-in baseline.
 
+## What П7 programs need
+
+`make interactive-features` runs each П7 feature beside its FAST Interactive
+form, requires the same answer from both ROMs and counts the listings that use
+it. Open `build/interactive/features.md` for the table. The
+[pairs](../tools/interactive/features.py) also name what FAST Interactive lacks.
+
+* **Text is the largest gap.** Most listings print it, and games also keep
+  maps and tiles in text variables and replace parts of them.
+* Games also need a test for a key that does not wait, a delay, a width in
+  `print` and a `print` that stays on the line.
+* Surveys, workbooks and factory tests need fractions, and some need
+  functions such as sine.
+* Printing differs most in speed. П7 spends about 19 ms on a statement that prints
+  the number 5, against 0.45 ms here. Assignments, jumps, loops and
+  calls are 5 to 14 times as fast.
+
+**Whole programs do not fit yet.** The [2048](game2048.md) and
+[laser](laser.md) games fill about 2.5 KiB of the 2,912 bytes that П7 leaves on
+a 4 KiB machine. FAST Interactive allows 1,020 bytes of source and 199 lines, and it
+keeps the translated code beside the source. A program is therefore stored twice.
+
 ## Six experimental engines
 
 The earlier experiment below measures host-prepared bytecode with a

@@ -23,10 +23,8 @@ Machine code made [chess](docs/chess.md#chess-in-machine-code) much stronger in
 4 KiB than П7 is in 64 KiB. When chess exposes a gap in FAST or its compiler,
 fix it there if other programs gain too. Two steps remain.
 
-- **A piece in FAST Interactive**, typed at the keyboard. The [resident limits](docs/interactive.md#resident-memory-and-measurements)
-  on source and bytecode are far below the size of the 4 KiB П7 listing. Begin
-  with a part such as the move generator or a mate solver, and use it
-  to decide which limits to raise.
+- **A piece in FAST Interactive**, typed at the keyboard. It comes last among the
+  [ported programs](#п7-programs-in-fast-interactive).
 - **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
   ZX Spectrum is still some 480 points ahead at ten seconds a move. The program now
   [prepares its values](docs/chess.md#values-fitted-to-its-own-games) as Shatranj does, but the
@@ -42,6 +40,22 @@ promising result with fresh games, since the best of many trials is often luck.
 The [extracts from П7 listings](docs/interactive.md#comparing-real-п7-listings)
 give the speedup on small calculations, not on a chess search. Rate the
 results under the same conditions as [the П7 programs](docs/chess.md#how-strong-they-are).
+
+## П7 programs in FAST Interactive
+
+Port the games and the slow demonstrations, and change the language where a port needs it.
+Every common program must still compile with native FAST and give the same results.
+[What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
+
+1. **Store a program once.** Keep each line as code in the order of its source, with
+   one byte for a variable, an operator or a small number. RUN executes this code and
+   LIST turns it back into text, so there is no second copy. Let the program, names
+   and arrays share the free pages, and lift the limit of 199 lines.
+2. Add text, tables, a key test, a delay, random numbers and formatted `print`,
+   here and in native FAST. Accept `proc show()` and `show()` at the keyboard.
+3. Port Pong and Life, then 2048, Sokoban and Xonix, then the other games.
+   Compare time, memory and key presses with П7 on the same inputs.
+4. Measure what fractions would cost in ROM before promising the workbooks.
 
 ## Standard of evidence
 
