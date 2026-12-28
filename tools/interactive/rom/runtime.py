@@ -69,9 +69,13 @@ set argo B8
 set argp B9
 inc A0
 set argc [A0]
+set A2 A0 1
+eq [A2] #text copy
 CALL eval
 eq argc !assign put
 go s_update
+copy:
+go copytext
 put:
 set A2 A1
 set B8 argo
@@ -441,16 +445,18 @@ go next""",
         """CALL exact
 set A5 A5 8
 set A1 8
+set B7
 loop:
 dec A5
 ADD.H [A5]
-ADDI 48
 ST B0
-CALL put
+CALL exactdigit
+ne A1 1 low
+inc B7
+low:
 ADD.L [A5]
-ADDI 48
 ST B0
-CALL put
+CALL exactdigit
 dec A1
 ne A1 0 loop
 CALL newline
@@ -510,6 +516,60 @@ go breakpoint""",
     for name, body in handlers():
         yield "s_" + name if name != "printing" else name, body
     # The decimal that the next byte names: its page and A5.
+    # The last element is checked first, so a text that does not fit changes nothing.
+    yield (
+        "copytext",
+        """ge A1 128 wrong
+inc A0 2
+set BE [A0]
+eq BE 0 done
+set B8 BE 255
+set B9 argp
+ADD B8
+ADD argo
+ST B8
+BW2 carry
+final:
+set A2 A1
+CALL index
+page A4
+set B8 argo
+set B9 argp
+set A2 A1
+CALL index
+loop:
+page A4
+inc A0
+set B0 [A0]
+page B7
+set [A5] B0
+dec BE
+eq BE 0 done
+inc A5
+ne A5 0 loop
+inc B7
+JMP loop
+carry:
+inc B9
+JMP final
+done:
+page A4
+inc A0
+go next
+wrong:
+set err 7
+go failed""",
+    )
+    # B7 stays zero until the first digit that is not a leading zero.
+    yield (
+        "exactdigit",
+        """set B7 B7 B0
+eq B7 0 skip
+inc B0 48
+CALL put
+skip:
+RET""",
+    )
     yield (
         "exact",
         """inc A0

@@ -55,6 +55,11 @@ def after(milliseconds, key):
     return bytes([254]) + round(milliseconds * 10000 / 256).to_bytes(3, "big") + key
 
 
+def finish(milliseconds):
+    """End the run this long after the previous key."""
+    return after(milliseconds, b"\xff")
+
+
 def session(text, ram=None):
     """Type contacts. A key pressed while the keyboard ignores it is lost."""
     keys = text if isinstance(text, bytes) else bytes(contacts(text))

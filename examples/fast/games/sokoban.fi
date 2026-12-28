@@ -1,0 +1,234 @@
+// © LLM, Danila Sukharev, 2026. After software/sokoban.txt.
+// Levels from Sokoban, Hiroyuki Imabayashi, Thinking Rabbit, 1982.
+// Push the boxes onto the targets with 4, 6, 8 and 2. 5 takes back a step.
+const clear = 3
+const enter = 81
+const width = 20
+const past = 512
+// A floor is 0 and a target 1. A box adds 2 and a wall is 4.
+table shapes = "  ..[]**##"
+byte field[512]
+// Two steps in each byte, to take them back.
+byte history[256]
+byte level = 1
+word me
+word step
+word left
+word moves
+word pushes
+word undos
+word pressed
+
+proc draw(cell)
+    at cell / width, cell mod width * 2 + 1
+    put shapes[(field[cell] - 48) * 2 : 2]
+end
+
+proc show()
+    at me / width, me mod width * 2 + 1
+    put "<>"
+    at 14, 7
+    print level : 2, "  ХОДЫ", moves : 6, "  ТОЛЧКИ", pushes : 6, "            "
+    if left == 0
+        at 14, 36
+        put 7, "РЕШЕНО! ПУСК"
+    end
+end
+
+proc level1()
+    me = 171
+    left = 6
+    field[0] = "    44444"
+    field[20] = "    40004"
+    field[40] = "    42004"
+    field[60] = "  44400244"
+    field[80] = "  40020204"
+    field[100] = "4440404404   444444"
+    field[120] = "4000404404444400114"
+    field[140] = "4020020000000000114"
+    field[160] = "4444404440404400114"
+    field[180] = "    400000444444444"
+    field[200] = "    4444444"
+end
+
+proc level2()
+    me = 87
+    left = 10
+    field[0] = "444444444444"
+    field[20] = "41100400000444"
+    field[40] = "41100402002004"
+    field[60] = "41100424444004"
+    field[80] = "41100000044004"
+    field[100] = "41100404002044"
+    field[120] = "44444404420204"
+    field[140] = "  402002020204"
+    field[160] = "  400004000004"
+    field[180] = "  444444444444"
+end
+
+proc level3()
+    me = 34
+    left = 11
+    field[0] = "        44444444"
+    field[20] = "        40000004"
+    field[40] = "        40242044"
+    field[60] = "        4020024"
+    field[80] = "        4420204"
+    field[100] = "44444444402040444"
+    field[120] = "41111004402002004"
+    field[140] = "44111000020020004"
+    field[160] = "41111004444444444"
+    field[180] = "44444444"
+end
+
+proc level4()
+    me = 230
+    left = 20
+    field[0] = "           44444444"
+    field[20] = "           40011114"
+    field[40] = "4444444444440011114"
+    field[60] = "4000040020200011114"
+    field[80] = "4022242002040011114"
+    field[100] = "4002000002040011114"
+    field[120] = "4022042020244444444"
+    field[140] = "400204000004"
+    field[160] = "440444444444"
+    field[180] = "400004000044"
+    field[200] = "400000200044"
+    field[220] = "400224220004"
+    field[240] = "400004000044"
+    field[260] = "44444444444"
+end
+
+proc start()
+    put clear
+    at 0, 43
+    put "С О К О Б А Н"
+    at 3, 43
+    put "4 6 8 2  ХОД"
+    at 4, 43
+    put "5  НАЗАД"
+    at 5, 43
+    put "ПУСК  СНАЧАЛА"
+    at 6, 43
+    put "7 9  УРОВЕНЬ"
+    at 14, 0
+    put "УРОВЕНЬ"
+    at 15, 0
+    put "(C) LLM, DANILA SUKHAREV, 2026"
+    for i = 0 to 279
+        field[i] = 32
+    end
+    if level == 1
+        level1()
+    else if level == 2
+        level2()
+    else if level == 3
+        level3()
+    else
+        level4()
+    end
+    for i = 0 to 279
+        if field[i] > 48
+            draw(i)
+        end
+    end
+    moves = 0
+    pushes = 0
+    undos = 0
+    show()
+end
+
+proc aim(key_code)
+    step = 1
+    if key_code == 4
+        step = 65535
+    else if key_code == 8
+        step = 65516
+    else if key_code == 2
+        step = width
+    end
+end
+
+// Move a box and count the targets that wait for one.
+proc shift(from, beyond)
+    field[from] -= 2
+    field[beyond] += 2
+    left += (field[from] == 49) - (field[beyond] == 51)
+    draw(from)
+    draw(beyond)
+end
+
+proc record(done)
+    word n = moves mod past
+    if n and 1
+        history[n / 2] = history[n / 2] and 15 or done shl 4
+    else
+        history[n / 2] = history[n / 2] and 240 or done
+    end
+end
+
+proc go(key_code)
+    aim(key_code)
+    word next = me + step
+    word pushed = 0
+    if field[next] == 52
+        return
+    end
+    if field[next] > 49
+        if field[next + step] > 49
+            return
+        end
+        shift(next, next + step)
+        pushes += 1
+        pushed = 1
+    end
+    draw(me)
+    me = next
+    record(key_code + pushed)
+    moves += 1
+    undos += undos < past
+    show()
+end
+
+proc back()
+    if undos == 0
+        return
+    end
+    undos -= 1
+    moves -= 1
+    word n = moves mod past
+    word done = history[n / 2] and 15
+    if n and 1
+        done = history[n / 2] / 16
+    end
+    aim(done and 14)
+    draw(me)
+    if done and 1
+        shift(me + step, me)
+        pushes -= 1
+    end
+    me -= step
+    show()
+end
+
+start()
+while true
+    key pressed
+    if pressed == enter
+        if left == 0
+            level = level mod 4 + 1
+        end
+        start()
+    else if pressed == 9
+        level = level mod 4 + 1
+        start()
+    else if pressed == 7
+        level = (level + 2) mod 4 + 1
+        start()
+    else if pressed == 5
+        back()
+    else if left > 0 and pressed > 0 and pressed < 9 and (pressed and 1) == 0
+        go(pressed)
+    end
+end

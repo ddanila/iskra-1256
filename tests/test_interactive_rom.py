@@ -155,6 +155,7 @@ class ResidentRom(unittest.TestCase):
             "9007199254741063",
             "decimal b\ndec a = 9007199254740993\ndec c = 70\nbcdadd b, a, c\ndprint b",
         )
+        self.runs("100\n0", "decimal a = 100\ndprint a\nbcdsub a, a, a\ndprint a")
 
     def test_arrays_stay_clear_of_a_full_page(self):
         for ones in range(5):

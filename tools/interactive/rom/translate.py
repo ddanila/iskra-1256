@@ -170,7 +170,24 @@ CALL advance
 try expression
 JMP after
 chars:
-emit #text 0
+CALL t_text
+ne err 0 out
+after:
+ne tok @comma done
+emit !comma
+CALL advance
+JMP each
+done:
+emit !eol
+out:
+RET
+bad:
+fail 1""",
+    )
+    # Text in quotes, with its length in front.
+    yield (
+        "t_text",
+        """emit #text 0
 set argo A7 255
 CALL quotation
 ne err 0 out
@@ -180,12 +197,16 @@ set BF A1 1
 ADD A7
 SUB BF
 ST [A1]
-after:
-ne tok @comma done
-emit !comma
-CALL advance
-JMP each
-done:
+out:
+RET""",
+    )
+    # name[index] = "text" stores the text from that element on.
+    yield (
+        "t_copy",
+        """ne argc !assign bad
+CALL t_text
+ne err 0 out
+ne tok @eol bad
 emit !eol
 out:
 RET
@@ -582,7 +603,10 @@ ne tok @eq bad
 value:
 emit argc
 CALL advance
+eq tok @quote chars
 go t_amount
+chars:
+go t_copy
 wrong:
 fail 7
 bad:

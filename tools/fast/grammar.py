@@ -301,6 +301,9 @@ class Parser:
         return self.assign(s)
 
     def assign(self, s):
+        known = self.scope.get(s) or self.names.get(s)
+        if known and known.kind == "decimal":
+            return self.assign_decimal(known)
         target = self.reference(s)
         require(
             target[0] == "name" or target[1].kind != "table",
@@ -308,10 +311,58 @@ class Parser:
         )
         op = self.take()
         require(op == "=" or op in UPDATES, "expected an assignment")
-        if op == "=":
+        if op == "=" and self.peek()[:1] == '"':
+            self.copy(target)
+        elif op == "=":
             self.emit("let", target, self.expression())
         else:
             self.emit("update", op[0], target, self.expression())
+
+    def copy(self, target):
+        """name[start] = "text" stores the text from that element on."""
+        kind, symbol, *start = target
+        require(
+            kind == "item" and symbol.kind == "bytes", "only a byte array takes text"
+        )
+        text = self.quoted()
+        if start[0][0] == "number":
+            require(
+                start[0][1] + len(text) <= symbol.size,
+                f"{symbol.name} has elements 0 to {symbol.size - 1}",
+            )
+        self.emit("copy", symbol, start[0], text)
+
+    def quoted(self):
+        text = self.take()[1:-1]
+        for c in text:
+            require(c in SCREEN, f"the display has no character {c}")
+        return text
+
+    def assign_decimal(self, to):
+        """a = 5, a = b, a = b + c and a += b in terms of the two operations."""
+
+        def operand():
+            return self.lookup(self.take(), "decimal")
+
+        op = self.take()
+        if op in ("+=", "-="):
+            return self.emit("bcdadd" if op == "+=" else "bcdsub", to, to, operand())
+        require(op == "=", "a decimal takes = += -=")
+        if self.peek()[:1].isdigit():
+            return self.set_decimal(to)
+        first = operand()
+        op = self.peek()
+        if op in ("+", "-"):
+            self.take()
+            return self.emit("bcdadd" if op == "+" else "bcdsub", to, first, operand())
+        if first is not to:
+            self.emit("dec", to, 0)
+            self.emit("bcdadd", to, to, first)
+
+    def set_decimal(self, to):
+        value = number(self.take())
+        require(value < 10**16, "a decimal has 16 digits")
+        self.emit("dec", to, value)
 
     def do_const(self):
         s = self.new_name()
@@ -343,8 +394,10 @@ class Parser:
         self.do_word("byte")
 
     def do_decimal(self):
-        self.declare(self.new_name(), "decimal")
-        require(self.peek() != "=", "use dec to set a decimal")
+        symbol = self.declare(self.new_name(), "decimal")
+        if self.accept("="):
+            require(self.peek()[:1].isdigit(), "expected a number")
+            self.set_decimal(symbol)
 
     def do_table(self):
         require(not self.proc and not self.blocks, "declare tables outside blocks")
@@ -355,10 +408,8 @@ class Parser:
         parts = []
         while True:
             if self.peek()[:1] == '"':
-                parts.append(self.take()[1:-1])
+                parts.append(self.quoted())
                 require(parts[-1], "empty text")
-                for c in parts[-1]:
-                    require(c in SCREEN, f"the display has no character {c}")
             else:
                 parts.append(self.constant())
                 require(parts[-1] < 256, "a table holds values up to 255")
@@ -500,10 +551,8 @@ class Parser:
             self.declare(s, "decimal")
         symbol = self.lookup(s, "decimal")
         self.take("=")
-        value = self.take()
-        require(value[0].isdigit(), "expected a number")
-        require(number(value) < 10**16, "a decimal has 16 digits")
-        self.emit("dec", symbol, number(value))
+        require(self.peek()[:1].isdigit(), "expected a number")
+        self.set_decimal(symbol)
 
     def do_dprint(self):
         self.emit("dprint", self.lookup(self.take(), "decimal"))

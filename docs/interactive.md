@@ -98,8 +98,12 @@ The ROM keeps one key that arrives while the program computes or draws. A second
 one replaces it. `wait` ends early on a key and leaves it for the next `poll` or `key`,
 so a game with `wait 200` and `poll k` in its loop answers at once.
 
+`field[20] = "44400244"` stores a text in a byte array, from element 20 on. Programs
+keep maps this way. A text that does not fit stops the program and changes nothing.
+
 Packed decimals hold 16 digits. Declare them with `decimal a = 99` and use
-`bcdadd total, a, b`, `bcdsub total, a, b` and `dprint total`.
+`bcdadd total, a, b`, `bcdsub total, a, b` and `dprint total`. A source file may also
+say `total = a + b`, `total += a` or `total = 0`, which is typed as these statements.
 
 ## How a program is stored
 
@@ -205,6 +209,23 @@ reports the time of one step, the memory and the keys to type.
   spends most of that in `wait`. The original needs keyboard interrupts to notice a
   key in flight, and `poll` replaces them. The players have no names, because
   there is no way to enter a text.
+* **[2048](../examples/fast/games/game2048.fi)** answers a move in 0.27 s against 0.82 s.
+  Each machine draws its own random tiles, so the check follows the rules of the
+  game and the score instead of comparing pictures.
+* **[Sokoban](../examples/fast/games/sokoban.fi)** takes a step in 25 ms against 0.12 s.
+  The check solves the first level, starts the second and takes back a step. The four
+  maps, 512 steps of undo and the program fill a 4 KiB machine almost completely.
+* **[Xonix](../examples/fast/games/xonix.fi)** takes a step in 20 ms against 0.1 s, so
+  the port waits 80 ms between steps. The report leaves this pause out. The check
+  presses each key at the same step of the game on all machines and compares every
+  step through a capture and lost lives.
+
+Every port takes fewer keys to type than its original, from a sixth less for Sokoban to
+two thirds less for Life. In memory Sokoban and Xonix are larger than in П7.
+
+The ports also showed where the notation misleads. `and` works on bits, so
+`x mod 12 and y mod 25` is not a test that both differ from zero. Write
+`x mod 12 > 0 and y mod 25 > 0`.
 
 ## Why the notation looks like this
 

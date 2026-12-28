@@ -44,6 +44,14 @@ HELPERS = {
         end
     end
 end""",
+    # Print a digit unless it is a leading zero.
+    "figure": """proc figure(value: byte, seen: byte): byte
+    if value == 0 and seen == 0
+        return 0
+    end
+    put(48 + value)
+    return 1
+end""",
     "newline": """proc newline()
     put(13)
     put(10)
@@ -259,6 +267,18 @@ class Native:
     def do_let(self, target, e):
         self.store(target, e)
 
+    def do_copy(self, symbol, start, text):
+        if not text:
+            return
+        table = self.texts.setdefault(text, f"text{len(self.texts)}")
+        first, i = self.fresh("first"), self.fresh("i")
+        self.add(f"word {first} = {self.word(start)}")
+        self.add(f"for {i} = 0 to {len(text) - 1}")
+        self.add(
+            f"{self.name(symbol)}[checked_index({first} + word({i}))] = {table}[{i}]"
+        )
+        self.add("end")
+
     def do_update(self, op, target, e):
         if target[0] == "item" and contains(target[2], "random"):
             raise ValueError("a random index in an update")
@@ -409,9 +429,12 @@ class Native:
         self.add(f"{self.name(symbol)} = {value}")
 
     def do_dprint(self, symbol):
-        self.use("put")
+        figure, seen = self.use("figure"), self.fresh("seen")
+        self.add(f"byte {seen} = 0")
         for i in reversed(range(16)):
-            self.add(f"put(48 + digit({self.name(symbol)}, {i}))")
+            last = "1" if i == 0 else seen
+            digit = f"digit({self.name(symbol)}, {i})"
+            self.add(f"{seen} = {figure}({digit}, {last})")
         self.add(self.use("newline") + "()")
 
     def do_bcdadd(self, to, a, b, op="+"):
@@ -490,20 +513,27 @@ def native_source(text, strict=True):
 class Keyboard:
     """Write the lines to type, one for each statement that does something."""
 
-    WIDTH = 12
+    # The machine keeps names of up to 12 characters within this many bytes.
+    WIDTH, ROOM = 12, 223
 
     def __init__(self, program):
         self.program = program
-        self.names = {}
-        self.taken = {}
+        for width in range(self.WIDTH, 2, -1):
+            self.width = width
+            self.names = {}
+            self.taken = {}
+            for symbol in program.symbols:
+                self.name(symbol)
+            if sum(len(text) + 1 for text in self.taken) <= self.ROOM:
+                break
 
     def name(self, symbol):
         if symbol not in self.names:
-            base = symbol.name.replace("_", "")[: self.WIDTH] or "x"
+            base = symbol.name.replace("_", "")[: self.width] or "x"
             text, n = base, 1
             while text in self.taken:
                 n += 1
-                text = base[: self.WIDTH - len(str(n))] + str(n)
+                text = base[: self.width - len(str(n))] + str(n)
             self.taken[text] = symbol
             self.names[symbol] = text
         return self.names[symbol]
@@ -540,6 +570,9 @@ class Keyboard:
     def row(self, op, args):
         if op == "let":
             return f"{self.text(args[0])} = {self.text(args[1])}"
+        if op == "copy":
+            symbol, start, text = args
+            return f'{self.name(symbol)}[{self.text(start)}] = "{text}"'
         if op == "update":
             return f"{self.text(args[1])} {args[0]}= {self.text(args[2])}"
         if op == "declare":

@@ -10,8 +10,9 @@ static unsigned long long visits[16384], ticks[16384];
 
 /* A contact after 0xfe and a three-byte delay, in units of 256 ticks, is
    pressed that long after the previous one, whether or not the program is
-   ready for it. The press is lost if the keyboard is not armed. */
-enum { TIMED = 0xfe };
+   ready for it. The press is lost if the keyboard is not armed. The run ends
+   when END is due. */
+enum { TIMED = 0xfe, END = 0xff };
 static int next_timed(unsigned long long now, unsigned long long *due) {
   int c=getchar();
   if(c!=TIMED) {
@@ -25,7 +26,8 @@ static int next_timed(unsigned long long now, unsigned long long *due) {
 }
 
 int main(int argc, char **argv) {
-  /* П7 polls at its prompt, so a repeated poll there waits for a key. */
+  /* П7 polls at its prompt, so a repeated poll there waits for a key, unless
+     the time of the next key is known. */
   bool polls=argc==5 && !strcmp(argv[4],"p7");
   if(argc!=4 && !polls) return 2;
   unsigned done=atoi(argv[1]), fault=atoi(argv[2]), size=atoi(argv[3]);
@@ -46,6 +48,10 @@ int main(int argc, char **argv) {
     if(pc==fault) {fprintf(stderr,"arithmetic fault\n"); return 1;}
     if(look) {timed=next_timed(total,&due); look=0;}
     if(timed>=0 && total>=due) {
+      if(timed==END) {
+        timed=-1;
+        break;
+      }
       printf("%c %d %llu %u\n",m.keys.armed?'K':'L',timed,total,display);
       if(m.keys.armed && !iskra_tap(&m,(unsigned)timed)) return 3;
       look=1;
@@ -54,7 +60,7 @@ int main(int argc, char **argv) {
     }
     /* A program polls between statements. A STOP without a time arrives at
        the first such poll. Other keys wait until the program waits. */
-    m.continuous=iskra_semantic(image[pc])==I_POLL && (!polls || timed>=0);
+    m.continuous=polls ? timed>=0 : iskra_semantic(image[pc])==I_POLL;
     if(!polls && m.continuous && m.keys.armed && timed<0) {
       int key=getchar();
       if(key==0x5e) {

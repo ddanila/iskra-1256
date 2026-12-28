@@ -196,6 +196,21 @@ put field[250 : 12], field[900 : 124], field[i : 2]"""
                     except ValueError as exc:
                         self.assertRegex(str(exc), "fault|multiple of 256")
 
+    def test_text_into_an_array(self):
+        self.both(
+            "byte a[512]\nword n = 254\nfor i = 0 to 511\na[i] = 46\nend\n"
+            'a[n] = "ABCDE"\na[0] = "X"\na[n + 1] = "+"\na[511] = "Z"\na[1] = ""\n'
+            "put a[253 : 7], a[0], a[1], a[511]",
+            want=".A+CDE.X.Z",
+        )
+        late = 'byte a[300]\nword n = 298\na[n] = "ABC"'.replace("300", "256")
+        self.assertIn("?7 3", screen(typed(late)[1]))
+        with self.assertRaisesRegex(ValueError, "fault"):
+            compiled(late)
+        for text in ('word a[9]\na[0] = "A"', 'byte a[2]\na[1] = "AB"'):
+            with self.subTest(text), self.assertRaises(ValueError):
+                typed(text)
+
     def test_division(self):
         edges = (0, 1, 2, 9, 127, 128, 129, 255, 256, 999, 32768, 65535)
         for op, result in (("/", int.__floordiv__), ("mod", int.__mod__)):
