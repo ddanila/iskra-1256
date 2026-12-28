@@ -1,0 +1,595 @@
+"""The prompt and the stored program.
+
+Page 2 holds the chain of program pages, the bytes used in each and the names.
+Pages 3 to 15 hold program lines. A page ends with a line of the statement
+"next". Arrays take the space that the program leaves, once RUN has linked it.
+"""
+
+from .codes import COMMANDS, contact_classes, contact_glyphs
+
+NEXT, FILL, NAMES = 0, 16, 32
+FIRST, PAGES = 3, 16
+
+
+def lookup(table):
+    """A table by contact. Its routine sits among contacts that no key has."""
+    code = 18
+    before = ",".join(map(str, table[:code]))
+    after = ",".join(map(str, table[code + 3 :]))
+    return f".byte {before}\nget:\nADD BC\nTABLE\nRET\n.byte {after}"
+
+
+def raw():
+    yield "classes", lookup(contact_classes())
+    yield "glyphs", lookup(contact_glyphs())
+
+
+def routines():
+    yield "entry", "ST A0\ngo cold"
+    yield "reset", "ANDI 0\ngo cold"
+    yield (
+        "cold",
+        """CALL erase
+set seed 1
+set seed2
+go prompt""",
+    )
+    yield (
+        "erase",
+        f"""page 2
+set A1
+clear:
+set [A1]
+inc A1
+ne A1 0 clear
+set A1 {FILL + FIRST + 1}
+free:
+set [A1] 255
+inc A1
+ne A1 {FILL + PAGES} free
+set nend {NAMES}
+set last {FIRST}
+page {FIRST}
+set A1
+set [A1] 2
+inc A1
+set [A1]
+set valid
+set paused
+set stepk 128
+RET""",
+    )
+    c = COMMANDS
+    yield (
+        "prompt",
+        f"""set err
+set quoted
+set immediate
+set A6 128
+CALL key
+eq B0 {c["<RUN>"]} run
+eq B0 {c["<STEP>"]} single
+eq B0 {c["<CONTINUE>"]} resume
+eq B0 {c["<LIST>"]} list
+eq B0 {c["<ERASE>"]} new
+eq B0 {c["<MEM>"]} free
+loop:
+eq B0 {c["<STOP>"]} again
+eq B0 81 finish
+eq B0 {c[" "]} space
+store:
+eq A6 255 long
+page 0
+set [A6] B0
+inc A6
+ne B0 151 more
+ADD quoted
+XORI 1
+ST quoted
+more:
+CALL key
+JMP loop
+space:
+eq quoted 0 more
+JMP store
+long:
+CALL key
+ne B0 81 long
+set err 2
+go report
+finish:
+page 0
+set [A6] 81
+go entered
+run:
+set stepk 128
+go start
+single:
+go stepone
+resume:
+set stepk 128
+go proceed
+list:
+set from 1
+set from2
+set upto 255
+set upto2 255
+set mute
+CALL listing
+JMP again
+new:
+CALL erase
+JMP again
+free:
+CALL memory
+again:
+go prompt""",
+    )
+    yield (
+        "entered",
+        """set nest
+again:
+set err
+set A6 128
+CALL peek
+eq tok @eol done
+set A3 112
+CALL command
+eq err 13 full
+ne err 0 bad
+ne immediate 0 now
+done:
+go prompt
+full:
+ne nest 0 bad
+CALL sweep
+set nest 1
+JMP again
+bad:
+ne immediate 0 told
+CALL whichline
+told:
+go report
+now:
+go direct""",
+    )
+    # The scanner. A6 is at a contact in page zero.
+    yield "advance", "inc A6\ngo peek"
+    yield "peek", "page 0\nset BC [A6]\nset raw BC\nCALL classes_get\nST tok\nRET"
+    yield (
+        "number",
+        """set B0
+set B1
+ge tok 10 bad
+loop:
+lt B1 25 fits
+ne B1 25 over
+ge B0 154 over
+ne B0 153 fits
+ge tok 6 over
+fits:
+CALL doubleword
+set B2 B0
+set B3 B1
+CALL doubleword
+CALL doubleword
+CALL fn_add
+set B2 tok
+set B3
+CALL fn_add
+CALL advance
+lt tok 10 loop
+RET
+over:
+fail 3
+bad:
+fail 1""",
+    )
+    yield (
+        "command",
+        f"""set target
+set target2
+set insert 1
+set A7 130
+set nsave nend
+eq raw {c["?"]} direct
+eq tok @eq show
+eq raw {c["<BREAK>"]} toggle
+eq raw {c["<LINE>"]} range
+ge tok 10 body
+try number
+set target B0
+set target2 B1
+eq tok @eol remove
+ne tok @add replace
+inc target
+BW2 carry
+JMP skip
+carry:
+inc target2
+skip:
+CALL advance
+JMP body
+replace:
+set insert
+body:
+try translate
+go store
+remove:
+try findline
+CALL cutline
+RET
+direct:
+CALL advance
+JMP now
+show:
+set tok @print_
+now:
+go immediately
+toggle:
+CALL advance
+try number
+set target B0
+set target2 B1
+try findline
+page wp
+ADD [A5]
+XORI 128
+ST [A5]
+RET
+range:
+CALL advance
+go somelines""",
+    )
+    yield (
+        "immediately",
+        """set immediate 1
+try translate
+page 1
+set A1 129
+lt [A1] %if fine
+ge [A1] %call later
+fail 5
+later:
+ge [A1] %word bad
+fine:
+emit 2 %stop
+RET
+bad:
+fail 5""",
+    )
+    yield (
+        "somelines",
+        """try number
+set from B0
+set from2 B1
+set upto B0
+set upto2 B1
+ne tok @comma one
+CALL advance
+try number
+set upto B0
+set upto2 B1
+one:
+ne tok @eol bad
+set mute
+CALL listing
+RET
+bad:
+fail 1""",
+    )
+    # Walk the lines. wp and A5 give the start of one, ln its number, and B9
+    # is zero past the last.
+    yield (
+        "walk",
+        f"""set wp {FIRST}
+set A5
+set ln 1
+set ln2
+go settle""",
+    )
+    yield (
+        "settle",
+        """page wp
+set A1 A5 1
+ne [A1] 0 here
+page 2
+set A1 wp
+eq [A1] 0 end
+set wp [A1]
+set A5
+go settle
+here:
+set B9 1
+RET
+end:
+set B9
+RET""",
+    )
+    yield (
+        "step",
+        """page wp
+ADD [A5]
+ANDI 127
+ADD A5
+ST A5
+inc ln
+BW2 carry
+go settle
+carry:
+inc ln2
+go settle""",
+    )
+    yield (
+        "findline",
+        """CALL walk
+loop:
+eq B9 0 miss
+ne ln target more
+eq ln2 target2 done
+more:
+CALL step
+JMP loop
+miss:
+fail 3
+done:
+RET""",
+    )
+    yield (
+        "whichline",
+        """set ln target
+set ln2 target2
+ne ln 0 done
+ne ln2 0 done
+CALL walk
+loop:
+eq B9 0 done
+CALL step
+JMP loop
+done:
+RET""",
+    )
+    yield (
+        "store",
+        f"""ne target 0 numbered
+ne target2 0 numbered
+append:
+page 2
+set A1 last {FILL}
+set A5 [A1]
+set wp last
+CALL putline
+RET
+numbered:
+CALL findline
+eq err 0 found
+ne ln target absent
+ne ln2 target2 absent
+set err
+JMP append
+absent:
+RET
+found:
+try putline
+ne insert 0 done
+inc target
+BW2 carry
+JMP second
+carry:
+inc target2
+second:
+try findline
+CALL cutline
+done:
+RET""",
+    )
+    yield (
+        "putline",
+        f"""page 2
+set A1 wp {FILL}
+set size [A1]
+ADD size
+ADD len
+BW2 full
+ADD size
+ADD len
+ADDK 1
+BW2 full
+set A2 size 1
+set A1 A2 len
+page wp
+up:
+set [A1] [A2]
+eq A2 A5 copy
+dec A1
+dec A2
+JMP up
+copy:
+set A1 A5
+set A2 128
+set B7 len
+each:
+page 1
+set B8 [A2]
+page wp
+set [A1] B8
+inc A1
+inc A2
+dec B7
+ne B7 0 each
+page 2
+set A1 wp {FILL}
+set [A1] size len
+set valid
+set paused
+RET
+full:
+go splitpage""",
+    )
+    yield (
+        "splitpage",
+        f"""try newpage
+page 2
+set A1 wp {FILL}
+ne A5 [A1] middle
+set wp B6
+set A5
+go putline
+middle:
+set A1 A5
+set A2
+copy:
+page wp
+set B8 [A1]
+page B6
+set [A2] B8
+inc A1
+inc A2
+ne A1 size copy
+set [A2] 2
+inc A2
+set [A2]
+dec A2
+page 2
+set A1 B6 {FILL}
+set [A1] A2
+set A1 wp {FILL}
+set [A1] A5
+page wp
+set A1 A5
+set [A1] 2
+inc A1
+set [A1]
+go putline""",
+    )
+    yield (
+        "newpage",
+        f"""page 2
+set A2 {FILL + FIRST}
+find:
+eq [A2] 255 found
+inc A2
+ne A2 {FILL + PAGES} find
+fail 4
+found:
+set [A2]
+set B6 A2 {256 - FILL}
+set A2 B6
+set A1 wp
+set [A2] [A1]
+set [A1] B6
+ne wp last done
+set last B6
+done:
+page B6
+set A2
+set [A2] 2
+inc A2
+set [A2]
+RET""",
+    )
+    yield (
+        "cutline",
+        f"""page 2
+set A1 wp {FILL}
+set size [A1]
+page wp
+ADD [A5]
+ANDI 127
+ST len
+set A1 A5
+set A2 A5 len
+set B7 size 1
+down:
+set [A1] [A2]
+eq A2 B7 done
+inc A1
+inc A2
+JMP down
+done:
+page 2
+set A1 wp {FILL}
+set BF len
+ADD size
+SUB BF
+ST [A1]
+set valid
+set paused
+ne [A1] 0 stays
+eq wp {FIRST} stays
+set [A1] 255
+set A2 wp
+set B8 [A2]
+set [A2]
+set A1 {FIRST}
+seek:
+eq [A1] wp found
+inc A1
+JMP seek
+found:
+set [A1] B8
+ne wp last stays
+set last A1
+stays:
+RET""",
+    )
+    yield (
+        "memory",
+        f"""set B4
+set B5
+set A2 {FILL + FIRST}
+loop:
+page 2
+eq [A2] 255 whole
+set BF [A2]
+ADDI 254
+SUB BF
+JMP some
+whole:
+ADDI 254
+some:
+ADD B4
+ST B4
+BW2 carry
+JMP next
+carry:
+inc B5
+next:
+inc A2
+ne A2 {FILL + PAGES} loop
+say "FREE "
+set B0 B4
+set B1 B5
+set width
+CALL decimal
+say " NAMES "
+set BF nend
+ADDI 255
+SUB BF
+ST B0
+set B1
+CALL decimal
+CALL newline
+RET""",
+    )
+    yield (
+        "report",
+        """say "?"
+set B0 err
+set B1
+set width
+CALL decimal
+say " "
+set B0 ln
+set B1 ln2
+ne immediate 0 none
+JMP show
+none:
+set B0
+set B1
+show:
+CALL decimal
+CALL newline
+go prompt""",
+    )
+    yield "newline", "ADDI 13\nST B0\nCALL char\nADDI 10\nST B0\nCALL char\nRET"
