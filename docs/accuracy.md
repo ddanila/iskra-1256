@@ -86,7 +86,7 @@ this copy. The [loop replay](flags.md#decimal-arithmetic) checks both outcomes.
 ## П7 and timing
 
 `p7-map.json` covers all 512 damaged positions. Catalog sessions
-read 420 of 455 experimental bytes. Including media, compatibility and
+read 431 of 455 experimental bytes. Including media, compatibility and
 boundary probes raises this to 453. The remaining JMP at 21F8–21F9
 would require return from 016B via 21F6. The observed command path
 dispatches at 0183. Execution coverage cannot authenticate lost bytes.

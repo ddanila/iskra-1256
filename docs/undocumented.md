@@ -105,8 +105,8 @@ bus conflicts outside the selected terms and delays remain open.
 The catalog traces record no instruction fetch of any of the twelve
 values. The [bounded keyboard programs](#firmware-witnesses)
 reach some of them as the next PC. Among known П7 bytes in the
-catalog analysis, 450 match, with 251 observed operands,
-111 lookup sites and 88 unobserved. The trainer has 573 matches, 209
+catalog analysis, 450 match, with 266 observed operands,
+112 lookup sites and 72 unobserved. The trainer has 573 matches, 209
 operands, 94 lookup sites and 270 unobserved. Counts describe distinct
 locations. The six reconstructed matches at 20C5, 2256, 2260, 2267,
 23E6 and 23EA are all observed operands. The 57 missing positions
@@ -116,7 +116,9 @@ The static walk starts at power, Reset and observed instruction starts
 with both possible banks. It follows both branch outcomes, assumes calls
 may return, follows only observed indexed targets and stops at known
 data, holes and unlisted bytes. Its possible PCs are leads only.
-П7 3308 and 3318 follow 30 and look like dispatch page bytes. 1A4A
+П7 3318 follows 30 and looks like a dispatch page byte. Its neighbour 3308
+was a lead of the same kind until the [card searches](iskra1251.md) read it
+as an operand while reading cassette records. 1A4A
 follows 05 and could be a call operand. Trainer 0E83 and 0E84 are inside
 the digit sequence 30–39. These examples show why speculative paths
 cannot establish execution. The [stricter walk](#earlier-static-searches) keeps
@@ -276,6 +278,6 @@ before overwriting the 16-entry ring. Both use observed dispatch edges,
 respect known operand-only and lookup-only locations and stop at holes.
 
 None of the 15 loose candidates in that workload survives the second walk. П7 stops at
-22F1, 22FF and 23C5 on speculative paths. The walks cut calls at 292
+22F1, 22FF and 23C5 on speculative paths. The walks cut calls at 316
 distinct П7 sites and 55 trainer sites at the depth limit. Unknown
 dispatch slots and missing bytes preclude a proof of unreachability.
