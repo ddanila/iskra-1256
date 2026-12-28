@@ -33,6 +33,7 @@ for (const { id, contacts, ramKiB = 4, printer, adc, rally } of programs) {
   cpu.rally_mode(Number(!!rally));
   cpu.adc_demo(adc ? 1 : 0);
   assert.equal(cpu.configure(ramKiB), 0);
+  assert.equal(cpu.mount(0), 0); // a blank cassette, as in the exhibit
   const frames = JSON.parse(read('compatibility/' + id + '/screens.json'));
   assert.equal(frames.length, contacts.length + 1, id);
   for (const [i, token] of ['', ...contacts].entries()) {
