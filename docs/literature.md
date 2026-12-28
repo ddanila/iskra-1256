@@ -167,6 +167,77 @@ Bibliographic leads include the departmental teaching indexes for
 and [1988](https://elib.spbstu.ru/dl/2/ed-3809_100012_0000891837bx.pdf/info).
 An index mention alone does not identify a lab sheet.
 
+## Did the 1256 inherit the 125 language?
+
+**Very likely at the language design level.** The [processor manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3)
+§3.1 explicitly names the 125 as the basis. Two participants in a joint account
+confirm a shared design team. In [Из истории развития в СССР клавишной
+вычислительной техники](https://retro-computer.ru/Lists/DocumentList/Attachments/346/%D0%9A%D0%B0%D0%BD%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9%20%D0%95.%D0%90.%20%D0%9B%D0%B5%D0%B7%D0%B8%D0%BD%20%D0%93.%D0%92.%20%D0%98%D0%B7%20%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D0%B8%20%D1%80%D0%B0%D0%B7%D0%B2%D0%B8%D1%82%D0%B8%D1%8F%20%D0%B2%20%D0%A1%D0%A1%D0%A1%D0%A0%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D0%BE%D0%B9%20%D0%B2%D1%8B%D1%87%D0%B8%D1%81%D0%BB%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B9%20%D1%82%D0%B5%D1%85%D0%BD%D0%B8%D0%BA%D0%B8.PDF#page=5),
+Е. А. Каневский and Г. В. Лезин credit В. Е. Кузнецов’s department and
+their own participation in designing the 124, 125 and 1256 languages and
+architectures (p. 92). They describe work on the 125, 1256 and 226 as
+almost parallel (p. 93). This allows features to have evolved together.
+It leaves the order of individual changes and any interpreter code reuse
+unresolved.
+
+The [filter listings](#iskra-125-filter-programs) show a distinctive combination
+of conventions. Three of the worked examples share one calculation, so
+they count as one pattern. Program 23 (p. 311) adds control flow.
+The [1256 programming manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
+§§3.3.6–3.3.7 supplies the grammar for comparison.
+
+| Operation | 125 evidence | 1256 П7 |
+|---|---|---|
+| Store a product | Numbered А registers, result on the right | Same, e.g. `А02*А00=>А12` |
+| Copy to several registers | Successive destinations in one expression | One destination per assignment |
+| Read a number | Н immediately before the destination | Н acts as an operand in `Н=>А01` |
+| Show a result | S pauses for the operator | ПЕЧАТЬ can group results and text |
+| Branch | Comparison followed by a transfer symbol and М label | Comparison followed by ПЕРЕХ and the same label form |
+| Apply functions | Postfix square root, degrees to radians and tangent | Postfix functions retained, grouping matters |
+
+The 1256 also handles indexed strings. Run `python3 tools/console.py --program manual-strings`
+to store ИСКРА through САИ01 and read it back through СА01. The 125
+examples only establish numerical use. Their silence about strings cannot
+date the introduction of that feature.
+
+### Two checks beyond the filter arithmetic
+
+[Ю. К. Мелюшев, Основы автоматизации химических производств и техника
+вычисления](https://djvu.online/file/3nWuImbC47BOu), table XIV-1, shows
+the 125 in manual mode. Two successive power keystrokes take 5 through
+25 to 125 before the square root. Adding the tangent of 31 degrees gives
+11.7812. П7 needs explicit grouping around the cube when translated
+to binary exponentiation. The first expression below takes the root
+of 3 instead and gives 16.843312. The second gives 11.781201.
+
+The remaining lines isolate program 23’s two transfers. OCR renders the
+transfer mark as `>`. Entering the greater-than key literally gives error 1
+twice. That tests the transcription, since the mark could stand for a
+dedicated key. The short ПЕРЕХ version uses distinct output markers
+in place of the two filter calculations. Inputs 0 and 1 print 2 and 1
+respectively. This tests both paths on П7. No 125 execution is assumed.
+
+```sh
+python3 tools/console.py <<'KEYS'
+(2+3)^3SQR+31ГРTAN=>А00
+((2+3)^3)SQR+31ГРTAN=>А00
+#А13=0>М00
+#>М01
+#Н=>А13
+#А13=0ПЕРЕХ М00
+#1=>А14
+#ПЕРЕХ М01
+#М00
+#2=>А14
+#М01
+#ПЕЧАТЬ(А14,)
+СЧЕТ
+0
+СЧЕТ
+1
+KEYS
+```
+
 ## Iskra 125 filter programs
 
 The [1256 processor description](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=3),

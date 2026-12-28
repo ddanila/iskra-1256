@@ -176,6 +176,7 @@ to check its structure. The early stops refer to the [strict execution snapshot]
 | 212 | Does each TABLE lookup have a separate settled call? | [П6 net 107 to X13:13](unharvard.md#why-a-read-can-transmit-a-byte) | Distinct requests in the preset trial | Single-slot commands | Compare the $0700 fetch, lookup and return against address and call | physical |
 | 213 | Can the card configure before the first request times out? | [X1 power and reply](unharvard.md#preliminary-circuit) | Configured before entry in the simulation | FPGA startup and bus release | Compare supply ramp, configuration completion, first request and CPU response | physical |
 | 214 | How did the 125 encode input, chained stores and display stops? | [Filter programs 17–19](literature.md#iskra-125-filter-programs) | П7 accepts the arithmetic after adaptation | Printed notation and OCR alone | Compare the page images with a 125 programming guide or a surviving card | history |
+| 215 | Which language changes came first, and did the interpreters share code? | [Participants’ account, pp. 92–93](literature.md#did-the-1256-inherit-the-125-language) | Same department, overlapping projects | No dated grammar revisions or paired interpreter listings | Compare dated 125 and 1256 design documents and ROM listings | history |
 
 ## One capture that would settle several rows
 
