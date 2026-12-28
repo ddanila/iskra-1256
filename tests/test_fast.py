@@ -110,6 +110,19 @@ class Fast(unittest.TestCase):
                         run(c, [x, y])[0]["result"], fn(x, y) & 65535, (op, x, y, opt)
                     )
 
+    def test_constant_shifts(self):
+        # Every distance, into a new variable and into the one shifted.
+        for typ, bits in (("byte", 8), ("word", 16)):
+            for op, fn in (("shl", operator.lshift), ("shr", operator.rshift)):
+                for n in range(bits + 2):
+                    c = Compiler(
+                        f"proc main(x: {typ}): word\n{typ} y = x {op} {n}\n"
+                        f"x = x {op} {n}\nif x != y\nreturn 1\nend\nreturn x\nend"
+                    )
+                    for x in (1 << bits - 1 | 1, 0xA5C3 >> 16 - bits, (1 << bits) - 1):
+                        got = run(c, [x])[0]["result"]
+                        self.assertEqual(got, fn(x, n) & (1 << bits) - 1, (op, n, x))
+
     def test_calls(self):
         self.check(
             """const n = 3

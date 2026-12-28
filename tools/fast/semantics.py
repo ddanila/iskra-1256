@@ -11,9 +11,24 @@ from .backend import PAIRS, width
 GLOBAL_REGISTERS = 8
 
 
-def returns(body):
+def leaves(body):
+    """Does a break in this body end the loop around it?"""
     return any(
-        s[0] == "return" or s[0] == "if" and returns(s[2]) and returns(s[3])
+        s[0] == "break" or s[0] == "if" and (leaves(s[2]) or leaves(s[3]))
+        for _, s in body
+    )
+
+
+def returns(body):
+    """A list of statements that never reaches its end needs no return there."""
+    return any(
+        s[0] == "return"
+        or s[0] == "if"
+        and returns(s[2])
+        and returns(s[3])
+        or s[0] == "while"
+        and s[1] == "true"
+        and not leaves(s[2])
         for _, s in body
     )
 

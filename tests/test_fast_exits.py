@@ -206,6 +206,24 @@ end"""
                 stats = run(Compiler(text, opt), [a])[0]
                 self.assertEqual(stats["result"], want & 255, (opt, a))
 
+    def test_endless_return(self):
+        # Only a break can lead to the end of an endless loop.
+        text = """proc main(a: byte): byte
+    while true
+        a += 1
+        while a < 9
+            break
+        end
+        if a == 40
+            return a
+        end
+    end
+end"""
+        for opt in range(3):
+            self.assertEqual(run(Compiler(text, opt), [3])[0]["result"], 40)
+        with self.assertRaisesRegex(ValueError, "missing return"):
+            Compiler(text.replace("return a", "break"))
+
     def test_errors(self):
         for word in ("break", "continue"):
             with self.assertRaisesRegex(ValueError, "line 2: " + word + " outside"):

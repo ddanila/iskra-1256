@@ -323,6 +323,18 @@ class Backend(Arithmetic):
 
     def shift(self, d, a, b, right):
         w = len(d)
+        if self.opt == 2 and all(isinstance(x, int) for x in b):
+            n = min(b[0] + 256 * sum(b[1:]), 8 * w)
+            a = extend(a, w)
+            # Copy bits, nibbles or bytes to where they belong. A short way
+            # to the left takes doubling instead.
+            double = 0 if right or n % 4 == 0 else n % 8
+            t = self.scratch(w) if set(d) & set(a) else d
+            self.resize_bits(t, a, -n if right else n - double)
+            for _ in range(double):
+                self.addsub(t, t, t)
+            self.move(d, t)
+            return
         t = self.scratch(w)
         self.move(t, a)
         count = self.scratch()

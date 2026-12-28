@@ -151,7 +151,8 @@ uninitialized variables and arrays alone so the loader can supply data.
 * Both `to` and `downto` include the last value. The compiler supplies a byte index if absent. Bounds
   are evaluated on entry. Leave the loop variable to the compiler. It belongs to
   the procedure, even if a global variable has the same name.
-* Declare a result as `proc square(x: byte): word`. Omit the result type for a procedure
+* Declare a result as `proc square(x: byte): word`. Every way to
+  the end needs a `return`, except behind `while true` without a `break`. Omit the result type for a procedure
   without a value. Arguments are passed by value. Frames are static,
   siblings share storage and the maximum call depth is 16. Use `main` without arguments for standalone ROMs unless
   a loader supplies the argument cells.
@@ -440,6 +441,8 @@ wide operations can share a procedure-local helper with a disjoint
 
 O2 can reuse a local result cell, transfer simple arguments directly and
 rotate a pair of byte registers across two iterations of a countdown loop.
+A shift by a constant copies whole bytes and half-bytes where it can. A shift
+by a variable loops.
 For a subtraction loop with complementary updates it retains the trial
 difference for both comparison and assignment. The [flow pass](../tools/fast/flow.py)
 tracks live cells and constant PAGE definitions through branches in the
