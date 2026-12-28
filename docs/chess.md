@@ -51,7 +51,7 @@ The rating and the waits stand beside each level on the screen of the Iskra.
 | Own ROM | 1 | 1325 | 3 s | 3 s | 12 s |
 | Own ROM | 2 | 1500 | 10 s | 13 s | 24 s |
 | Own ROM | 3 | 1650 | 26 s | 34 s | 1 min 6 s |
-| Own ROM | 4 | 1750 | 1 min 52 s | 2 min 18 s | 3 min 31 s |
+| Own ROM | 4 | 1750 | 1 min 52 s | 2 min 18 s | 3 min 54 s |
 | П7, 64 KiB | 1 Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
 | П7, 64 KiB | 2 Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
 | П7, 64 KiB | 3 Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
@@ -94,6 +94,7 @@ standard errors.
 | ROM, level 2, normal start with its book | Stockfish 1500 | 120 | 61, 4, 55 | +17 [−45, +81] |
 | ROM, level 3 | Stockfish 1500 | 120 | 84, 5, 31 | +165 [+101, +241] |
 | ROM, level 3, normal start with its book | Stockfish 1500 | 120 | 81, 6, 33 | +147 [+84, +221] |
+| ROM, level 4 | Stockfish 1700 | 120 | 59, 7, 54 | +14 [−47, +77] |
 | ROM, level 4, normal start with its book | Stockfish 1700 | 120 | 64, 5, 51 | +38 [−24, +102] |
 
 **With its book the deep П7 level is near 1425, the strong level near 1350 and
