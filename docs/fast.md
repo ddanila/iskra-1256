@@ -130,6 +130,9 @@ Two things change when you put a common program inside `proc main`.
   The compiler rejects `for i = 1 to 300` in a native program. Declare
   `word i` and count with `while`.
 
+The Reset key enters the ROM at [0100](fetch.md). The compiler puts a jump to
+the start there, so the program begins again and RAM keeps its contents.
+
 The runner supplies zero-filled RAM before loading the arguments. On
 hardware initialize every cell you read, including the remaining 254
 elements in this example. The compiler clears ACC at entry. It leaves

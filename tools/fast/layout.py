@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 
 
+# The bytes of the jump at 0100 that restarts the program.
+RESTART = 5
+
+
 @dataclass
 class Group:
     line: int
@@ -32,6 +36,9 @@ def render(groups, external=None, reserved=(), base=0):
     limits = [253] * 64
     for pc in reserved:
         limits[pc // 256] = min(limits[pc // 256], (pc & 255) - 3)
+    # The Reset key starts the processor at 0100 with any value in ACC.
+    restart = not base and not any(256 <= pc < 256 + RESTART + 3 for pc in reserved)
+    lead = {1: RESTART} if restart else {}
     wide = set()
     loose = [i for i, g in enumerate(groups) if g.loose]
     loose.sort(key=lambda i: -sum(map(size, groups[i].ops)))
@@ -85,12 +92,15 @@ def render(groups, external=None, reserved=(), base=0):
                     raise ValueError("fixed ROM overlaps startup")
                 fill(page, limits[page] - used - 3 * len(stubs), left, filled, *maps)
                 page += 1
-                while page < 64 and length + 3 * len(far) > limits[page]:
+                while (
+                    page < 64
+                    and lead.get(page, 0) + length + 3 * len(far) > limits[page]
+                ):
                     page += 1
                 if page >= 64:
                     raise ValueError("program exceeds 16 KiB ROM")
                 pages[i] = page
-                used = 0
+                used = lead.get(page, 0)
                 stubs = set()
             stubs |= far
             put(i, page, *maps)
@@ -100,8 +110,8 @@ def render(groups, external=None, reserved=(), base=0):
             page += 1
             if page >= 64:
                 raise ValueError("program exceeds 16 KiB ROM")
-            fill(page, limits[page], left, filled, *maps)
-            if page not in filled and limits[page] == 253:
+            fill(page, limits[page] - lead.get(page, 0), left, filled, *maps)
+            if page not in filled and page not in lead and limits[page] == 253:
                 raise ValueError("instruction group exceeds page")
         if len(pages) >= 64:
             raise ValueError("program exceeds 16 KiB ROM")
@@ -164,6 +174,14 @@ def render(groups, external=None, reserved=(), base=0):
             g = groups[i]
             body(i)
 
+    def origin(page):
+        """Begin a page. Page 1 begins with the way back to address 0."""
+        emit(f".org {page * 256}")
+        if lead.pop(page, 0):
+            emit("ANDI 0", True)
+            emit("DISPATCH 0", True)
+            emit(".byte 0", True)
+
     if base:
         g = groups[0]
         emit(f".org {base}", True)
@@ -177,14 +195,16 @@ def render(groups, external=None, reserved=(), base=0):
             rest(page)
             g = groups[i]
             page = pages[i]
-            emit(f".org {page * 256}")
+            origin(page)
             emit(target + ":")
         body(i)
     rest(page)
     for page in sorted(filled):
         g = groups[filled[page][0]]
-        emit(f".org {page * 256}")
+        origin(page)
         rest(page)
+    for page in list(lead):
+        origin(page)
     source = "\n".join(out) + "\n"
     return source, lines
 

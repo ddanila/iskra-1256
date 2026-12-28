@@ -4,6 +4,7 @@ import operator
 import random
 import unittest
 
+from tools.assembler import assemble
 from tools.fast.compiler import Compiler
 from tools.fast.runtime import run, execute, ADDR
 from tools.fast.bench import CASES, EX, oracle
@@ -122,6 +123,15 @@ class Fast(unittest.TestCase):
                     for x in (1 << bits - 1 | 1, 0xA5C3 >> 16 - bits, (1 << bits) - 1):
                         got = run(c, [x])[0]["result"]
                         self.assertEqual(got, fn(x, n) & (1 << bits) - 1, (op, n, x))
+
+    def test_restart(self):
+        # The Reset key enters at 0100 and must reach the start at 0000.
+        code = bytes(assemble("ANDI 0\nDISPATCH 0\n.byte 0")[0][:5])
+        long = "\n".join(["x += x / 7"] * 40)
+        for body in ("x += 1", long):
+            c = Compiler(f"proc main(x: word): word\n{body}\nreturn x\nend")
+            self.assertEqual(bytes(c.data[256:261]), code)
+            self.assertTrue(all(c.kind[256:261]))
 
     def test_calls(self):
         self.check(
