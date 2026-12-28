@@ -198,9 +198,94 @@ The [1256 programming manual](https://retro-computer.ru/Lists/DocumentList/DispF
 | Apply functions | Postfix square root, degrees to radians and tangent | Postfix functions retained, grouping matters |
 
 The 1256 also handles indexed strings. Run `python3 tools/console.py --program manual-strings`
-to store ИСКРА through САИ01 and read it back through СА01. The 125
-examples only establish numerical use. Their silence about strings cannot
-date the introduction of that feature.
+to store ИСКРА through САИ01 and read it back through СА01. The 1251 paper below shows
+how a search program represented the same kind of data numerically.
+
+### Which machines used the 125 language?
+
+The model numbers alone give no chronology of language changes.
+The [museum catalogue](https://retro-computer.ru/item/ISKRA-1250.html)
+calls the system **125** and the central calculator **1250**. Early
+front panels say 125. The [1977 operating manual][ie125] also says
+125 on its cover (1Ц1.320.096 ИЭ). Its §2.6 describes the cassette
+unit and printer as attachments. The museum files this scan under
+1250, so both names matter when looking for programs.
+
+* **1250.** [Российские полярные исследования, 2023, № 4, p. 39](https://data.aari.ru/publicat/rpr/sources/54/RPR-54p_37-42.pdf#page=3)
+  describes a 1975 program for locating satellite ice maps geographically.
+  The account documents an application without giving its code.
+* **1251.** Ф. Г. Богатов and colleagues explicitly list a 125 processor,
+  cassette unit, magnetic card reader/writer and printer on p. 1 of
+  [ФИАН preprint 263, 1978][fian125]. They give three search variants
+  (pp. 9, 15, 20) and cite a 1976 Kursk manual for the 1251 on p. 22.
+  [The СП-22 expedition account](https://journals.rcsi.science/2076-6734/article/view/259602/ru_RU)
+  also names the 125 and 1251 in observation processing.
+* **1252 and 1255.** The museum lists both as systems based on the 125.
+  The available evidence does not establish their exact equipment or
+  a distinct interpreter for either. There is no basis yet for placing
+  either between the 125 and 1256 as a language revision.
+
+### What changed in the interpreter?
+
+Compare the 125 manual §§6.6–6.9 with the 1256 manual §§3.3, 5.7–5.8.
+The strongest similarities are in how control returns and how labels
+are scoped. The same operation can have different spelling, and a
+familiar code can change meaning.
+
+| Feature | 125 | 1256 |
+|---|---|---|
+| Local labels and indexed registers | М00–М15 local to each routine, И00–И15 select registers through АИ | Same conventions |
+| Subroutines | ▷П01 through ▷П99, automatic return, recursion explicitly allowed. Each nested call costs three bytes (§6.7.5) | ПЕРЕХ П01 through П255, automatic return. Manual p. 67 specifies up to 32 levels |
+| Computed jump and call | Operand followed by F12 or F13 | ПМ and ПП take the selector in parentheses |
+| Counted loop | F00 decrements И00 and jumps to М00 while positive. An inner loop needs a subroutine and a saved outer count | ЦИКЛ specifies variable, step and limit. ЦИКЛ* ends the body. Manual p. 71 allows 127 levels |
+| F01 | Formatted printing, used on p. 9 of the preprint | Error handling (§3.3.24) |
+| Text | The 1251 search encodes letters as two digits each, six per 12-digit register (p. 17) | Indexed strings and string comparisons |
+
+The 125 has a specific recovery path for end of tape (АС9, scan 33).
+The operator can resume at М15, with rewind as the next tape operation.
+On the 1256, the [input error example](../software/manual-trap.txt)
+uses F01 to select its own handler at М05.
+
+The 125 packs common forms such as АИ00 and ▷М00 into a byte
+(pp. 53–54). Each magnetic card track holds up to 125 bytes (§7.2.10).
+A missing subroutine can be loaded during execution (§7.3.4).
+These are 125 storage rules. Matching source constructs alone cannot
+establish binary compatibility.
+
+### Four replays on the 1256
+
+* [Nested loop](../examples/iskra125/handbook.txt), 125 manual pp. 52–53.
+  Expanding F00 into decrement and branch preserves the original
+  И00 save in И01 and the two local М00 labels. Ten calls each add
+  2 a hundred times. Printing before each call gives 0, 200, …, 1800.
+* [1251 search input](../examples/iskra125/query.txt), preprint p. 9.
+  The М00 loop writes three test values through АИ00. At М07 the added
+  diagnostic prints registers А28–А30 as 4, 12, 19 and indices 31 and 3.
+  This tests query entry only. The tape search and printer are outside
+  the replay.
+* [Recursive call](../examples/iskra125/control-recursion.txt), a modern
+  test. П255 calls itself until А00 reaches zero, then increments А01
+  on each return. The result is 3. This exercises the extended routine
+  number range without testing maximum stack depth.
+* [Complete filter 23](../examples/iskra125/filter-23.txt),
+  [Микшис, p. 311](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=347).
+  Both paths retain the original registers and jumps. With selector 0,
+  А10 is 1000 Ω and А15 is 12.190591, consistent with the book.
+  With selector 1, А10 is 8127.0607 Ω and А15 is 1.5. The book gives
+  results for 0 only. Both sets of 13 outputs were checked against
+  the formulas using R₀ = 1/(2πfC).
+
+After `make functional`, run the four sessions from the project root.
+
+```sh
+for name in handbook query control-recursion filter-23
+do
+    python3 tools/console.py < "examples/iskra125/$name.txt"
+done
+```
+
+[ie125]: https://retro-computer.ru/_layouts/15/spellabs_shared/retro-computer/download/Models/ISKRA-1250/%D0%9C%D0%B0%D1%88%D0%B8%D0%BD%D0%B0%20%D0%B2%D1%8B%D1%87%D0%B8%D1%81%D0%BB%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F%20%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D0%B0%D1%8F%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%BE%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D0%BC%D0%B0%D1%8F%20%D0%98%D1%81%D0%BA%D1%80%D0%B0%20125%20-%20%D0%98%D0%AD%20%28%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BA%D1%82%D0%BD%D0%BE%29.pdf
+[fian125]: https://retro-computer.ru/Lists/DocumentList/Attachments/348/%D0%9E%D0%B1%20%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B8%20%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%BD%D1%8B%D1%85%20%D0%BA%D0%BB%D0%B0%D0%B2%D0%B8%D1%88%D0%BD%D1%8B%D1%85%20%D0%BC%D0%B0%D1%88%D0%B8%D0%BD%20%D1%82%D0%B8%D0%BF%D0%B0%20%D0%98%D1%81%D0%BA%D1%80%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%B8%D0%BD%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%BE-%D0%BF%D0%BE%D0%B8%D1%81%D0%BA%D0%BE%D0%B2%D1%8B%D1%85%20%D0%B7%D0%B0%D0%B4%D0%B0%D1%87.pdf
 
 ### Two checks beyond the filter arithmetic
 
@@ -237,20 +322,12 @@ KEYS
 
 ### How the programs choose what to do next
 
-The clearest evidence for a loop on the **125** is program 1 (p. 289).
+Filter program 1 (p. 289) implements a retry loop on the **125**.
 The operator instructions say that an unrealizable filter brings up
 another set of input prompts starting at Н05. The listing places М00
 before the five inputs and branches back when А00 is below 2. Program
 23 (p. 311) illustrates the other direction. A test on А13 selects
 one calculation, and an unconditional jump skips the alternative.
-
-[Мелюшев, fig. XIV-21 and accompanying key list](https://djvu.online/file/3nWuImbC47BOu)
-identifies label, subroutine, index register and start/stop keys.
-The [museum description](https://retro-computer.ru/item/ISKRA-1250.html)
-also records indirect register access. A key name alone cannot tell us
-how a call returns. The sources examined leave the 125’s call syntax,
-nesting rules, dedicated loop operator, computed transfers and error
-handling unresolved. Calling these 1256 inventions would go beyond the evidence.
 
 On the **1256**, a jump to М changes the next instruction. A call to П
 also saves a return point. The [manual](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=681)
@@ -266,8 +343,9 @@ Run these sessions on П7 after `make functional`.
 | [Nesting and exit](../examples/iskra125/control-nested.txt) | Two passes of three iterations give 6. Starting at 9 with step +1 and limit 3 still runs the body once, giving 7. П7 checks after the body. A jump leaves the last loop at 3 before its limit of 9. |
 | [Input error](../software/manual-trap.txt) | `F01(И01,М05)` sends invalid input X to a handler. It jumps back for 12, prints it and waits for more input. |
 
-Only the retry uses a 125 algorithm. Both capacitances use the same
-units because only their ratio enters the test. The first data set is synthetic. The four
+In this table only the retry uses a 125 algorithm. Both capacitances
+use the same units because only their ratio enters the test. The first
+data set is synthetic. The
 `control-*` sessions are modern probes and the error example comes
 from the 1256 manual.
 
@@ -285,7 +363,7 @@ The [1256 processor description](https://retro-computer.ru/Lists/DocumentList/Di
 version of the Iskra 125 language. A direct comparison is possible using
 М. Н. Микшис, «Программы для ПЭКВМ “Искра-125”», supplement to Г. Мошиц
 and П. Хорн, [Проектирование активных фильтров](https://djvu.online/file/SCyvn1ZSI13az)
-(Мир, 1984), pp. 288–311. Search for «Длина программы 49» near p. 305.
+(Мир, 1984), pp. 288–311. See the [scanned supplement](https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=347).
 The supplement gives 23 listings with operator instructions and check
 values. The preceding TI calculator listings belong to a different machine.
 
@@ -303,7 +381,7 @@ The last two programs exchange the output positions of А08 and А12.
 Replay on the functional П7 machine after `make sources` (tested at `30694d7`).
 
 ```sh
-for file in examples/iskra125/filter-*.txt; do make -s play < "$file"; done
+for file in examples/iskra125/filter-1*.txt; do make -s play < "$file"; done
 ```
 
 The table shows emulator results for the reconstructed programs.

@@ -35,7 +35,10 @@ or its notice disagrees.
 |---|---|---|---|---|
 | `examples/iskra125/retry.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, p. 289, input check only, https://djvu.online/file/SCyvn1ZSI13az |
 | `examples/iskra125/control-*.txt` | modern | LLM, Danila Sukharev | 2026 | П7 control flow experiments, https://github.com/ddanila/iskra-1256 |
-| `examples/iskra125/filter-*.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, pp. 305–307, https://djvu.online/file/SCyvn1ZSI13az |
+| `examples/iskra125/handbook.txt` | adapted | Искра-125, 1Ц1.320.096 ИЭ, authors not named | 1977 | §6.8.6, pp. 52–53, https://retro-computer.ru/item/ISKRA-1250.html |
+| `examples/iskra125/query.txt` | adapted | Ф. Г. Богатов, Э. Г. Морозов, В. И. Пелипенко, В. И. Федоров | 1978 | ФИАН № 263, p. 9, input loop, https://preprints.lebedev.ru/?p=764 |
+| `examples/iskra125/filter-23.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, p. 311, https://retro-computer.ru/Lists/DocumentList/DispForm.aspx?ID=347 |
+| `examples/iskra125/filter-1*.txt` | adapted | М. Н. Микшис, Мир | 1984 | Проектирование активных фильтров, pp. 305–307, https://djvu.online/file/SCyvn1ZSI13az |
 | `software/library-*.txt` | original | Искра-1256 software library Д14, authors not named | c. 1982 | https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982 |
 | `software/factory-0*.txt` `software/factory-keyboard.txt` `software/factory-knml-entry.txt` | original | Искра-1256 factory tests Д15, authors not named | c. 1982 | https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982 |
 | `software/factory-analog.txt` | adapted | Искра-1256 factory tests Д15, authors not named | c. 1982 | https://retro-computer.ru/home.aspx#/item/ISKRA1256_1982 |
