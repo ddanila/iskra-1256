@@ -46,7 +46,8 @@ only the slip restored.
 | Variant 2, И03+И06 → И06 | Cards are numbered 23, 46, 69 |
 | Variant 3, И08 > И01 | A fourth card is read and the tape ends with error 46 |
 
-In several places one program supplies what another lacks. Page 15 has the line missing on
+The typist used one triangle for both > and the jump sign ▷. The tables tell them
+apart by context. In several places one program supplies what another lacks. Page 15 has the line missing on
 p. 19, and p. 19 has the > missing on p. 15. The repaired programs agree with a
 [separate model](../tests/test_iskra125.py) on random cards.
 
