@@ -366,16 +366,22 @@ function checkCatalog(image) {
     );
   }
   if (image === "p7") {
-    expect(0x223f, "R", [[45, 255, 126]]);
-    expect(0x2240, "W", [[36, 255, 126]]);
-    expect(0x2241, "R", [[28, 240, 126]]);
+    // Each converted value passes these reads and writes once, then both format
+    // branches. Totals grow with the catalog, so compare them with each other.
+    const total = d[0x223f].R[0][2];
+    const direct = d[0x2244].E[0][2];
+    const wide = d[0x2249].E[0][2];
+    requireThat(total > direct && direct > wide && wide > 0, "format branches not both taken");
+    expect(0x223f, "R", [[45, 255, total]]);
+    expect(0x2240, "W", [[36, 255, total]]);
+    expect(0x2241, "R", [[28, 240, total]]);
     expect(0x2244, "E", [
-      [0x2246, 0, 102],
-      [0x22fa, 0, 24],
+      [0x2246, 0, direct],
+      [0x22fa, 0, total - direct],
     ]);
     expect(0x2249, "E", [
-      [0x224b, 0, 53],
-      [0x2263, 0, 49],
+      [0x224b, 0, wide],
+      [0x2263, 0, direct - wide],
     ]);
   } else {
     // Five copies in each of 663 passes, exiting with A0 = 11.
