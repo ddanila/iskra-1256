@@ -117,9 +117,9 @@ end"""
 
     def test_gaps(self):
         # Table routines fill the ends of the pages that the code leaves.
-        tables = "\n".join(f"table t{k} = {rows([k + 1] * 90)}" for k in range(12))
+        tables = "\n".join(f"table t{k} = {rows([k + 1] * (90 if k > 5 else 150))}" for k in range(12))
         code = "\n".join(
-            f"if a == {k}\nb = t{k}[a] * 201 + t{k}[b]\nend" for k in range(12)
+            f"if a == {k}\nb = t{k}[a] * 201 + t{k}[b and 63]\nend" for k in range(12)
         )
         c = Compiler(
             f"{tables}\nproc main(a: byte): byte\nbyte b = 1\n{code}\n{code}\nreturn b\nend"
