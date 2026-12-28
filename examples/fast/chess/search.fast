@@ -826,6 +826,18 @@ export proc search()
             // Try the next move here.
             if top != floor
                 pick()
+                if score[top] >= 60 and score[top] < 200 and depth != 0 and depth < 128
+                    // A knight or more that takes a lesser man on a defended
+                    // square probably loses material. Good quiet moves come first.
+                    byte kind = pieces[(list_man[top] and 0xcf) + 16]
+                    if kind != 3 and kind > pieces[board[list_to[top]] + 16]
+                        if attacked(list_to[top]) != 0
+                            score[top] = 20
+                            top += 1
+                            continue
+                        end
+                    end
+                end
                 make()
                 byte bad
                 if risky != 0

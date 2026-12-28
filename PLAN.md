@@ -30,9 +30,10 @@ fix it there if other programs gain too. Two steps remain.
 - **A stronger search.** [Shatranj](docs/chess.md#against-a-zx-spectrum) on a
   ZX Spectrum is still some 480 points ahead at ten seconds a move. The program now
   [prepares its values](docs/chess.md#values-fitted-to-its-own-games) as Shatranj does, but the
-  shortcuts that let Shatranj look deeper [win nothing here](docs/chess.md#a-search-in-machine-code).
-  Quiet moves are ordered only by the gain of their square, so a shortcut that
-  trusts the order may skip good ones. Try a better order first.
+  shortcuts that let Shatranj look deeper [win nothing here](docs/chess.md#a-search-in-machine-code),
+  even now that [the best move comes first](docs/chess.md#the-order-of-moves) in 94% of cases.
+  Ask again where time is lost, as that did, before trying another known idea. Nearly nine
+  in ten positions lie at the ends of lines, where only captures are tried.
   The ROM is full, so an addition must take its bytes from the opening book.
 
 Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a

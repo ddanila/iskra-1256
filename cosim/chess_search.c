@@ -30,7 +30,7 @@ enum { MATE = 8000, LIST = 256, FULL = 152, PLIES = 16 };
   X(null, 0) X(reduce, 0) X(killer, 1) X(table, 128) X(futile, 0) X(delta, 0) \
   X(losing, 0) X(evade, 0) X(extend, 1) X(pair, 0) X(tempo, 3) X(nodes, 1190) \
   X(half, 60) X(limit, 14) X(deepnull, 2) X(late, 4) X(values, 1) \
-  X(near, 25) X(far, 75) X(margin, 40) X(time, 0)
+  X(near, 25) X(far, 75) X(margin, 40) X(sink, 1) X(time, 0)
 typedef struct {
 #define X(name, value) int name;
   SETTINGS(X)
@@ -109,7 +109,7 @@ static const short ending[7][64] = {
   {13,10,18,15,12,12,8,5,11,13,13,11,-3,3,8,3,7,7,7,5,4,-3,-5,-3,4,3,13,1,2,1,-1,2,3,5,8,4,-5,-6,-8,-11,-4,0,-5,-1,-7,-12,-8,-16,-6,-6,0,2,-9,-9,-11,-3,-9,2,3,-1,-5,-13,4,-20},
   {-9,22,22,27,27,19,10,20,-17,20,32,41,58,25,30,0,-20,6,9,49,47,35,19,9,3,22,24,45,57,40,57,36,-18,28,19,47,31,34,39,23,-16,-27,15,6,9,17,10,5,-22,-23,-30,-16,-16,-23,-36,-32,-33,-28,-22,-43,-5,-32,-20,-41}};
 
-enum { VISIT, MAKE, WIDE, NARROW, MOVE, SCAN, WORK };
+enum { VISIT, MAKE, WIDE, NARROW, MOVE, SCAN, DEFEND, WORK };
 static uint64_t work[WORK]; /* what the search did, to estimate its time */
 
 static uint16_t whole_key(void) { return (uint16_t)(key[0] | key[1] << 8); }
@@ -465,8 +465,8 @@ static unsigned roll(unsigned n);
 /* How much of the limit is used, in hundredths. The estimate of the time comes
  * from a fit to the FAST program, in microseconds for each kind of work. */
 static double spent(void) {
-  static const double cost[WORK] = {1346, 2275, 11636, 4589, 297, 8.8};
-  double sum = s.values ? 890000 : 0; /* to prepare the values */
+  static const double cost[WORK] = {1359, 2233, 11456, 4645, 328, 9.7, 1779};
+  double sum = s.values ? 870000 : 0; /* to prepare the values */
   if (!s.time) return (double)visited * 100 / s.nodes;
   work[VISIT] = visited;
   for (int i = 0; i < WORK; i++) sum += cost[i] * (double)work[i];
@@ -517,6 +517,18 @@ static void pick(unsigned floor) {
   top--;
   list_man[best] = list_man[top], list_to[best] = list_to[top], list_score[best] = list_score[top];
   list_man[top] = a, list_to[top] = b, list_score[top] = c;
+}
+
+/* Does the move at the top probably lose material, because a knight or more takes
+ * a lesser man that is defended? Asking only when its turn comes saves time. */
+static bool losing(void) {
+  byte man = list_man[top], there = board[list_to[top]];
+  /* 200 and more are a new queen and the best move of an earlier search. */
+  if (!s.sink || list_score[top] < 60 || list_score[top] >= 200 || !there) return false;
+  byte kind = pieces[(man & 0xcf) + 16];
+  if (kind == KING || kind <= pieces[there + 16]) return false;
+  work[DEFEND]++;
+  return attacked(list_to[top]);
 }
 
 static int evaluate(void) {
@@ -655,6 +667,11 @@ static int search(int alpha, int beta, int depth, bool passing) {
   order(floor, best_man, best_to, false);
   while (top > floor) {
     pick(floor);
+    if (losing()) {
+      /* Good quiet moves come first. */
+      list_score[top++] = 20;
+      continue;
+    }
     byte man = list_man[top], to = list_to[top], n_score = list_score[top];
     bool calm = n_score < 60;
     if (s.futile && calm && tried && !was_checked && depth <= 2 && best > -MATE / 2 && stand + (depth == 1 ? s.near : s.far) <= alpha) {

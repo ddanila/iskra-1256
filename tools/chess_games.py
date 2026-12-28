@@ -374,18 +374,59 @@ def without_castling(fen):
     return " ".join([*parts[:2], "-", *parts[3:]])
 
 
+class Copy:
+    """The C copy of the ROM's search. It requires the same moves of a level."""
+
+    def __init__(self, level, fen):
+        from .chess_search import PROGRAM, build
+
+        if not PROGRAM.exists():
+            build()
+        self.fen = fen
+        # It answers like level 2, to save time.
+        self.judge, self.mover = (
+            subprocess.Popen(
+                [PROGRAM, "play", f"nodes={256 * n}"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+            )
+            for n in ((1, 5, 14, 56)[level - 1], 5)
+        )
+
+    def ask(self, program, moves):
+        program.stdin.write(f"{self.fen} | {' '.join(moves)}\n")
+        program.stdin.flush()
+        return program.stdout.readline().split()[0]
+
+    def move(self, board):
+        moves = [m.uci() for m in board.move_stack]
+        if moves and (want := self.ask(self.judge, moves[:-1])) != moves[-1]:
+            raise Fault(f"{board.fen()}: the ROM played {moves[-1]}, the copy {want}")
+        return chess.Move.from_uci(self.ask(self.mover, moves))
+
+    def close(self):
+        for program in (self.judge, self.mover):
+            program.kill()
+            program.communicate()
+
+
 class Rival:
-    """A random mover, Stockfish at a set rating, or the other listing."""
+    """A random mover, Stockfish at a set rating, the C copy or the other listing."""
 
     def __init__(self, name, fen, white, rng):
-        self.rng, self.engine, self.player = rng, None, None
-        if name.startswith("sf"):
+        self.rng, self.engine, self.player, self.copy = rng, None, None, None
+        if name.startswith("copy"):
+            self.copy = Copy(int(name[4:]), fen)
+        elif name.startswith("sf"):
             self.engine = chess.engine.SimpleEngine.popen_uci("stockfish")
             self.engine.configure({"UCI_LimitStrength": True, "UCI_Elo": int(name[2:]), "Threads": 1})
         elif name != "random":
             self.player = seat(name, fen, white)
 
     def move(self, board, last):
+        if self.copy:
+            return self.copy.move(board)
         if self.engine:
             return self.engine.play(board, chess.engine.Limit(time=0.03)).move
         if self.player:
@@ -394,6 +435,8 @@ class Rival:
         return self.rng.choice([m for m in moves if m.promotion in (None, chess.QUEEN)])
 
     def close(self):
+        if self.copy:
+            self.copy.close()
         if self.engine:
             self.engine.quit()
         if self.player:

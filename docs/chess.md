@@ -51,7 +51,7 @@ The rating and the waits stand beside each level on the screen of the Iskra.
 | Own ROM | 1 | 1350 | 3 s | 4 s | 6 s |
 | Own ROM | 2 | 1600 | 11 s | 12 s | 19 s |
 | Own ROM | 3 | 1700 | 28 s | 36 s | 53 s |
-| Own ROM | 4 | 1775 | 2 min 6 s | 2 min 36 s | 3 min 12 s |
+| Own ROM | 4 | 1875 | 1 min 57 s | 2 min 25 s | 3 min 33 s |
 | П7, 64 KiB | 1 Quick, БЫСТРО | 1250 | 32 s | 1 min 28 s | 3 min 3 s |
 | П7, 64 KiB | 2 Strong, СИЛЬНО | 1350 | 1 min 40 s | 2 min 47 s | 4 min 54 s |
 | П7, 64 KiB | 3 Deep, ГЛУБОКО | 1425 | 2 min 11 s | 6 min 28 s | 8 min 49 s |
@@ -98,23 +98,24 @@ start come from the book in the ROM.
 |---|---|---:|---|---:|
 | ROM, level 1 | Stockfish 1320 | 400 | 192, 14, 194 | −2 [−36, +32] |
 | ROM, level 1, normal start with its book | Stockfish 1320 | 400 | 208, 23, 169 | +34 [0, +68] |
-| ROM, level 2 | Stockfish 1500 | 400 | 226, 12, 162 | +56 [+22, +91] |
-| ROM, level 2, normal start with its book | Stockfish 1500 | 400 | 262, 12, 126 | +123 [+88, +161] |
-| ROM, level 2, normal start with its book | Stockfish 1600 | 500 | 218, 15, 267 | −34 [−65, −4] |
-| ROM, level 3 | Stockfish 1600 | 400 | 212, 11, 177 | +30 [−4, +65] |
-| ROM, level 3, normal start with its book | Stockfish 1600 | 400 | 224, 14, 162 | +54 [+20, +89] |
-| ROM, level 3, normal start with its book | Stockfish 1700 | 500 | 267, 17, 216 | +36 [+5, +67] |
-| ROM, level 4 | Stockfish 1700 | 300 | 160, 15, 125 | +41 [+2, +81] |
-| ROM, level 4, normal start with its book | Stockfish 1700 | 300 | 181, 10, 109 | +85 [+45, +127] |
-| ROM, level 4, normal start with its book | Stockfish 1800 | 300 | 134, 23, 143 | −10 [−49, +28] |
+| ROM, level 2, normal start with its book | Stockfish 1600 | 500 | 228, 28, 244 | −11 [−41, +19] |
+| ROM, level 3 | Stockfish 1700 | 400 | 210, 16, 174 | +31 [−3, +66] |
+| ROM, level 3, normal start with its book | Stockfish 1700 | 500 | 255, 16, 229 | +18 [−12, +49] |
+| ROM, level 4 | Stockfish 1800 | 300 | 161, 8, 131 | +35 [−5, +75] |
+| ROM, level 4, normal start with its book | Stockfish 1800 | 400 | 224, 25, 151 | +64 [+30, +99] |
+| ROM, level 4, normal start with its book | Stockfish 1900 | 400 | 184, 31, 185 | −1 [−34, +33] |
 
 ```sh
-python3 -m tools.chess_search rate 150 0 nodes=14336 --level 1700 --book
+python3 -m tools.chess_search rate 150 0 nodes=14336 --level 1800 --book
+python3 -m tools.chess_games rate rom4 copy4 4
 ```
+
+The second command lets the ROM play whole games on its own screen and stops if one
+of its moves differs from the copy.
 
 **With its book the deep П7 level is near 1425, the strong level near 1350 and
 the quick level near 1250. The 4 KiB П7 program is near 850. Machine code
-reaches 1350 in three seconds, 1600 in eleven and 1775 in two minutes.** This is the scale
+reaches 1350 in three seconds, 1600 in eleven and 1875 in two minutes.** This is the scale
 of chess engines. It does not translate into a FIDE rating, and nobody has rated these programs against people. The
 figure for the small program is an extrapolation from few wins.
 
@@ -127,8 +128,8 @@ seconds a move on average.
 
 | ROM level | Won, drawn, lost | Difference |
 |---|---|---:|
-| 2, about 11 s a move | 8, 8, 184 | −478 [−607, −401] |
-| 4, about 2 min a move | 32, 26, 142 | −215 [−273, −166] |
+| 2, about 11 s a move | 8, 6, 186 | −494 [−635, −413] |
+| 4, about 2 min a move | 41, 17, 142 | −193 [−252, −143] |
 
 Its author reports 77% against Quirkafleeg 2.9 for the 48K Spectrum and 55%
 [against Stockfish 2100](https://github.com/IgnacioMonge/shatranj/blob/main/docs/engine.md).
@@ -320,20 +321,48 @@ at equal time, with two standard errors.
 
 | Change | At 10 s a move | At 1 min |
 |---|---:|---:|
-| No further look after a check, `extend=0` | −73 ± 12 | −46 ± 23 |
-| No earlier refutations, `killer=0` | −10 ± 12 | 0 ± 23 |
-| A shallower look at late moves, `reduce=1` | −1 ± 12 | −51 ± 23 |
-| Passing a turn, `null=1` | −2 ± 12 | −21 ± 23 |
-| Skipping hopeless quiet moves, `futile=1 near=20 far=40` | +6 ± 12 | −8 ± 23 |
+| No further look after a check, `extend=0` | −74 ± 12 | −59 ± 23 |
+| No earlier refutations, `killer=0` | −8 ± 12 | −19 ± 23 |
+| Losing captures before quiet moves, `sink=0` | −12 ± 12 | −37 ± 23 |
+| A shallower look at late moves, `reduce=1` | +1 ± 12 | −37 ± 23 |
+| Passing a turn, `null=1` | 0 ± 12 | −8 ± 23 |
+| Skipping hopeless quiet moves, `futile=1 near=20 far=40` | −1 ± 12 | +22 ± 23 |
 
-The last three look up to 0.4 half-moves deeper in a minute and still win nothing.
-A narrow window around the last value gained 4 to 12 points, too few to be sure
+The last three look up to 0.4 half-moves deeper in a minute. The last one gained only
+7 ± 19 points in 1200 games at two minutes. With a slightly earlier version, a narrow
+window around the last value gained 4 to 12 points, too few to be sure
 of. Stopping early when the best move stays the same gained none.
 Holding 256 positions instead of 128 gave +3 ± 17, and 64 gave −12 ± 17.
 
 Every value of a man must fit a byte. With a scale that let a queen on a good
 square wrap to zero, the search was more than 200 points weaker, and it still
 played sensible chess.
+
+### The order of moves
+
+A search saves most when the move that refutes a position comes first. Counting
+showed where this one lost time. The first move refuted in 81% of cases. In
+most of the others an earlier refutation had waited behind captures that lose
+material, such as a queen that takes a defended pawn. Quiet moves in a poor order
+were only a tenth of them.
+
+When the turn of a capture comes, the search now asks whether a knight or more takes
+a lesser man on a defended square. If so, the capture goes back behind the good
+quiet moves. The first move then refutes in 94%. The question takes 1.8 ms,
+and asking only then keeps it rare. Against the version without it, at an equal number
+of positions, the gain grows with depth:
+
+| Positions, as on level | Games | Gain |
+|---|---:|---:|
+| 1 | 4000 | −4 [−14, +7] |
+| 2 | 3000 | +6 [−6, +18] |
+| 3 | 2400 | +22 [+9, +35] |
+| 4 | 1000 | +92 [+71, +113] |
+
+At an equal two minutes it is +71 [+48, +95]. Leaving such captures out altogether after the last
+full half-move lost 35 points at ten seconds and 44 at a minute, because some of them are sound. Preferring
+quiet moves that refuted other positions, that leave a square attacked by a pawn or that
+avoid one gained nothing.
 
 ### Values fitted to its own games
 
@@ -365,9 +394,10 @@ python3 -m tools.chess_tune fit
 python3 -m tools.chess_search duel 1500 10 build/chess/before
 ```
 
-The last command plays the result against the copy as it was before the fit. The previous version had a value for each square, also fitted, with
+The last command plays the result against the copy as it was before the fit. The version before
+this had a value for each square, also fitted, with
 bonuses for passed pawns and for rooks on open files. Against it, after the same number of
-positions and from fresh openings, the present one gained:
+positions and from fresh openings, the first with distances gained:
 
 | Positions, as on level | Games | Gain |
 |---|---:|---:|
