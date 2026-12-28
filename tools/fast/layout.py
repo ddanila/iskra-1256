@@ -15,7 +15,7 @@ def size(op):
     name, _, arg = op.partition(" ")
     if op.endswith(":"):
         return 0
-    if name in ("BW1", "BNW1", "BW2", "JMP", "CALL", "ADDI", "XORI", "ORI", "ANDI"):
+    if name in ("BW1", "BNW1", "BW2", "JMP", "CALL", "ADDI", "XORI", "ORI", "ANDI", "DISPATCH"):
         return 2
     if name in ("ADD", "ST") and arg.startswith("[$"):
         return 2

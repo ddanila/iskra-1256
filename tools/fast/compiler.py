@@ -61,6 +61,7 @@ class Compiler(
         self.pool = [cell(i) for i in [*range(32, 48), *range(24, 30), *range(48, 256)]]
         self.env = {"true": ("bool", (1,)), "false": ("bool", (0,))}
         self.array = 1
+        self.table_high = None
         reserved = {x for m in self.externals.values() for x in m.frame["used"]}
         self.free = [x for x in self.pool if x not in reserved]
         self.emit("ST A7")

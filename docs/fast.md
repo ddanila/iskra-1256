@@ -237,11 +237,16 @@ decimal checks the range.
 * `string text[32]` holds a length byte and up to 32 bytes. Initialize
   with `clear_string(text)`, then use `append(text,65)`, `length(text)`
   and zero-based `text[i]`. The maximum capacity is 255.
-* `table squares = 0,1,4,9` places up to 224 bytes in ROM. Read them as
-  `squares[i]` with a byte index, which is checked. The type of a value is
+* `table squares = 0,1,4,9` places bytes in ROM. Read them as
+  `squares[i]` with an index, which is checked. The type of a value is
   `byte`. Write `table step: sbyte = -21,8` for signed values.
   The compiler keeps one copy and calls a short routine to read it. A table
   with few reads and values is copied beside each read, which saves the call.
+  A table of more than 224 values, up to 7936, takes a word as its index and
+  spreads over several ROM pages. A read then costs about 0.1 ms.
+* Text in quotes stands for its characters, as in `table hello = "ИСКРА",0`.
+  The display has capital letters only. Latin and Cyrillic letters of the
+  same shape have codes of their own.
 
 Import procedures with `import "lib/format.fast"`. Paths are relative
 to the importing file. Declare each imported procedure with `export proc`.

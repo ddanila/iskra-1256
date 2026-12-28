@@ -3,6 +3,8 @@
 import re
 from pathlib import PurePosixPath
 
+from .syntax import uncommented
+
 
 def sources(entry, files):
     active = set()
@@ -18,7 +20,7 @@ def sources(entry, files):
         active.add(name)
         lines = units[name] = []
         for n, line in enumerate(files[name].splitlines(), 1):
-            code = line.split("//")[0].strip()
+            code = uncommented(line).strip()
             m = re.fullmatch(r'import "([^"]+\.fast)"', code)
             if m:
                 path = PurePosixPath(name).parent / m[1]

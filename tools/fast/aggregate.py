@@ -1,8 +1,13 @@
 """Static aggregate storage and bounded element operations."""
 
 from math import prod
-from .backend import PAIRS, TABLES, cell, width
+from .backend import PAIRS, TABLES, cell, extend, literal, width
 from .syntax import walk
+
+
+# A byte indexes a table of up to SHORT values. A longer one takes a word and
+# lies on several ROM pages. The routine that finds the page works up to LONG.
+SHORT, CHUNK, LONG = 224, 248, 31 * 256
 
 
 class Aggregates:
@@ -25,8 +30,11 @@ class Aggregates:
                 return
             raise ValueError("no contiguous storage for record")
         if t in TABLES:
-            if not 1 <= len(params) <= 224:
-                raise ValueError("table requires 1..224 bytes")
+            if not 1 <= len(params) <= LONG:
+                raise ValueError(f"table requires 1..{LONG} bytes")
+            if len(params) > SHORT and not self.table_high:
+                # One cell passes the high byte of the index to the routines.
+                self.table_high = (self.free.pop(),)
             self.env[name] = t, params
             return
         if self.array >= 4 * self.kib:
@@ -71,6 +79,8 @@ class Aggregates:
 
     def table_read(self, e):
         values = self.lookup(e[1])[1]
+        if len(values) > SHORT:
+            return self.long_read(e, values)
         t, v = self.value(e[2])
         if t == "byte" and isinstance(v[0], int):
             if v[0] >= len(values):
@@ -96,6 +106,26 @@ class Aggregates:
             end + ":",
             "ST " + d[0],
         )
+        return d
+
+    def long_read(self, e, values):
+        t, v = self.value(e[2])
+        if t not in ("byte", "word"):
+            raise ValueError("expected byte or word index")
+        v = extend(v, 2)
+        if all(isinstance(x, int) for x in v):
+            n = v[0] + 256 * v[1]
+            if n >= len(values):
+                raise ValueError("table index out of range")
+            if self.opt:
+                return (values[n],)
+        self.range_trap = True
+        self.compare(">=", v, literal(len(values), 2), "range_trap")
+        self.move(self.table_high, v[1:])
+        d = self.scratch()
+        label = self.shared_table(e[1], values)
+        self.emit(*self.load(v[0]), "CALL " + label, "ST " + d[0])
+        self.table_calls = True
         return d
 
     def pair_array(self, e, src=None, dest=None):
@@ -132,13 +162,17 @@ class Aggregates:
                 x[:2] == ("index", name) for p in procs for x in walk(p.body) if x
             )
             copies = (reads - 1) * len(values)
+            if len(values) > SHORT:
+                copies = len(values)
             self.tables[key] = (self.label() if copies > 16 else None), values
         return self.tables[key][0]
 
     def table_routines(self):
         called = {op[5:] for g in self.groups for op in g.ops if op[:5] == "CALL "}
         for name, values in self.tables.values():
-            if name in called:
+            if name in called and len(values) > SHORT:
+                self.long_table(name, values)
+            elif name in called:
                 data = self.label()
                 self.emit(
                     name + ":",
@@ -149,6 +183,39 @@ class Aggregates:
                     *(f".byte {n}" for n in values),
                 )
                 self.decisions.append("shared table")
+
+    def long_table(self, name, values):
+        """Find the page of a value and its place there, then read it.
+
+        ACC holds the low byte of the index and table_high the high byte. With
+        248 values to a page, the place is low + 8 * high, less 248 for each
+        page that this passes.
+        """
+        parts = [values[i : i + CHUNK] for i in range(0, len(values), CHUNK)]
+        labels = [self.label() for _ in parts]
+        steps = [self.label() for _ in parts]
+        check, more = self.label(), self.label()
+        high = self.table_high[0]
+        self.emit(
+            *(name + ":", "ST A7", *["ADD " + high] * 8, "ADD A7", "ST A7"),
+            *("BW2 " + more, check + ":", "ADD A7", f"ADDI {256 - CHUNK}"),
+            *("BW2 " + more, "ADD " + high, f"DISPATCH page({steps[0]})"),
+            *(f".byte lo({x})" for x in steps),
+            *(more + ":", "ADD A7", f"ADDI {256 - CHUNK}", "ST A7"),
+            *("ADD " + high, "ADDK.ST 1", "JMP " + check),
+            *(
+                op
+                for step, x in zip(steps, labels)
+                for op in (step + ":", f"DISPATCH page({x})", f".byte lo({x})")
+            ),
+        )
+        for label, part in zip(labels, parts):
+            data = self.label()
+            self.emit(
+                *(label + ":", "ADD A7", f"ADDI lo({data})", "TABLE", "RET"),
+                *(data + ":", *(f".byte {n}" for n in part)),
+            )
+        self.decisions.append("long table")
 
     def string_op(self, op, args):
         if (

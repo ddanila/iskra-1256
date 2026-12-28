@@ -97,11 +97,28 @@ def expr(text):
     return result
 
 
+# The 7-bit codes of the display, from space. Latin and Cyrillic letters of the
+# same shape have codes of their own.
+SCREEN = (
+    " !\"#¤%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^Ъ"
+    "ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧ"
+)
+# Text and what lies between texts. A comment ends at the end of the line.
+QUOTED = re.compile(r'"[^"]*"|(//)|.')
+
+
+def uncommented(line):
+    for m in QUOTED.finditer(line):
+        if m[1]:
+            return line[: m.start()]
+    return line
+
+
 def logical_lines(source):
     """Yield numbered statements. A trailing comma continues on the next line."""
     held = None
     for n, line in enumerate(source.splitlines(), 1):
-        text = line.partition("//")[0].strip()
+        text = uncommented(line).strip()
         if not text:
             continue
         first, start = held or (n, "")
@@ -116,8 +133,14 @@ def logical_lines(source):
 def table_values(text, kind):
     low, high = (-128, 127) if kind == "sbyte" else (0, 255)
     values = []
-    for item in text.split(","):
+    for item in re.findall(r'(?:"[^"]*"|[^,])+|(?<=,)(?=,|$)', text):
         item = item.strip()
+        if re.fullmatch(r'"[^"]+"', item):
+            for c in item[1:-1]:
+                if c not in SCREEN:
+                    raise ValueError(f"the display has no character {c}")
+                values.append(32 + SCREEN.index(c))
+            continue
         if not re.fullmatch(r"-?(0x[\da-fA-F_]+|0b[01_]+|\d[\d_]*)", item):
             raise ValueError(
                 "expected a number in the table, got " + (item or "nothing")

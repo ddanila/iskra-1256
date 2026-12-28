@@ -83,12 +83,59 @@ proc main(i: byte): byte
 end"""
         self.check(src, values[values[3]] + values[3] + 37 + 36, [3])
 
+    def test_long(self):
+        # Every page and both sides of every page border.
+        values = [(i * 37 + i // 256) & 255 for i in range(1100)]
+        src = f"""table t = {rows(values)}
+proc main(i: word): word
+    byte near = byte(i)
+    return t[i] + (word(t[near]) shl 8)
+end"""
+        c = Compiler(src)
+        self.assertIn("long table", c.decisions)
+        for i in (0, 1, 247, 248, 249, 255, 256, 495, 496, 511, 743, 744, 1023, 1099):
+            want = values[i] + 256 * values[i & 255]
+            self.assertEqual(run(c, [i])[0]["result"], want, i)
+        for i in (1100, 65535):
+            with self.assertRaises(ValueError):
+                run(c, [i])
+        self.check(src, values[800] + 256 * values[32], [800])
+        for i in range(0, 1100, 7):
+            self.assertEqual(run(c, [i])[0]["result"] & 255, values[i], i)
+
+    def test_longest(self):
+        # The routine and the data may lie in different banks.
+        values = [(i * i) >> 5 & 255 for i in range(7936)]
+        src = f"""table t = {rows(values)}
+proc main(i: word): integer
+    return 5 + integer(t[i]) - integer(t[2])
+end"""
+        c = Compiler(src)
+        for i in (0, 255, 3967, 3968, 7687, 7688, 7935):
+            self.assertEqual(run(c, [i])[0]["result"], 5 + values[i] - values[2], i)
+
+    def test_text(self):
+        src = """// Two texts, and a comment sign inside one of them.
+table t = "ИСКРА, http://A", 0, // the end
+    "Ъ", 7
+proc main(i: byte): byte
+    return t[i]
+end"""
+        want = [105, 115, 107, 114, 97, 44, 32, 104 - 32, 84, 84, 80, 58, 47, 47, 65, 0]
+        src = src.replace("http", "HTTP")
+        for i, n in enumerate([*want, 95, 7]):
+            self.check(src, n, [i])
+
     def test_errors(self):
         for body, message in [
             ("table t = 1,-2", "name: sbyte"),
             ("table t: sbyte = 1,128", "outside -128..127"),
             ("table t = 1,256", "outside 0..255"),
             ("table t = 1,x", "expected a number"),
+            ('table t = "Iskra"', "no character s"),
+            ('table t = "A" "B"', "expected a number"),
+            (f"table t = {rows([1] * 7937)}", "1..7936"),
+            (f"table t = {rows([1] * 300)}\nbyte b = t[300]", "out of range"),
             ("table t = 1,\n", "got end"),
             ("table t = 1,2\nbyte b = t[2]", "index out of range"),
         ]:
