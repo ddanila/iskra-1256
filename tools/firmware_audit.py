@@ -459,6 +459,8 @@ def record_path(run):
         raise ValueError("changed audit recording")
     rows, keys = trainer_prefixes.read_trace(trace, run["retired"], run["contacts"])
     meta = pack(image, name, run["id"], rows, keys)
+    # A trace can reach hundreds of megabytes. One that fails a check stays.
+    trace.unlink()
     if image == "trainer" and name in reading_cases.TRAINER:
         meta["example"] = reading_cases.TRAINER[name]
         origin = run.get("p12", {}).get("loadFrom")
