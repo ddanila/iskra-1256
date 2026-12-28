@@ -32,7 +32,13 @@ fix it there if other programs gain too. Two steps remain.
   late move reductions gained nothing here at up to two minutes a move. The
   [values are now fitted](docs/chess.md#values-fitted-to-its-own-games), and judging
   pawns and rooks in every position has about 15 points left before its cost.
-  The larger gap must lie elsewhere, so compare lost games move by move next.
+  Next, prepare a table for each side before the search, as
+  [Shatranj](https://github.com/IgnacioMonge/shatranj) does: a man on a square gains or loses by its
+  distance in files and ranks from every pawn and king on the board. The search
+  itself pays nothing. An untuned trial in the C copy won about 54 points in 2000 games
+  at ten seconds a move. It needs another 256 bytes of RAM and up to 1.5 KB of ROM. First
+  find the smallest set of distances that keeps the gain. Write the code anew,
+  since Shatranj is under the GPL.
   The ROM is full, so an addition must take its bytes from the opening book.
 
 Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a
