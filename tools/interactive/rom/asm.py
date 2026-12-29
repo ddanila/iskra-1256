@@ -291,7 +291,7 @@ def join(blocks, fixed, hot):
     """Put each routine in the place of one jump to it.
 
     Nothing runs into the code after a jump, so any jump will do. Further jumps
-    inside a block get the short form. Returns the blocks with their routines.
+    inside a block get the short form. Returns the blocks with their routines. A label marks the end of each.
     """
     text = dict(blocks)
     size = {n: length(s) for n, s in blocks}
@@ -329,7 +329,7 @@ def join(blocks, fixed, hot):
                 return write(m[1], row)
             return m[0]
 
-        return GO.sub(place, text[name])
+        return GO.sub(place, text[name]) + f"{name}_zend:\n"
 
     joined = []
     for name in text:
@@ -458,4 +458,7 @@ def place(routines, fixed, hot, whole=()):
         out.append(f".org {at[name]}\n{text}\n")
     source = "".join(out)
     data, kind, _, _, names = assembler.assemble(source)
+    # A routine extends over those inside it.
+    cost = {n: names.pop(f"{n}_zend".upper()) - names[n.upper()] for n in home}
+    source = re.sub(r"(?m)^\w+_zend:\n", "", source)
     return source, (bytes(data), bytes(kind), names), cost

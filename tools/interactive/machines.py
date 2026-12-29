@@ -1,7 +1,7 @@
 """Run a common program on both machines, for tests and measurements."""
 
-from bisect import bisect_right
 from collections import Counter
+from functools import cache
 from pathlib import Path
 
 from ..console import display
@@ -44,11 +44,21 @@ def stored(ram):
     return sum(n for n in used if n != 255)
 
 
+@cache
+def owners():
+    """The routine of each address. One inside another comes after it."""
+    _, (_, _, symbols), cost = build()
+    owner = {}
+    for name in sorted(cost, key=cost.get, reverse=True):
+        start = symbols[name.upper()]
+        owner.update(dict.fromkeys(range(start, start + cost[name]), name))
+    return owner
+
+
 def routines(events):
     """Ticks spent in each routine of the resident ROM."""
-    _, (_, _, symbols), cost = build()
-    starts = sorted((symbols[name.upper()], name) for name in cost)
+    owner = owners()
     ticks = Counter()
     for pc, _, spent in events["P"]:
-        ticks[starts[bisect_right(starts, (pc, "~")) - 1][1]] += spent
+        ticks[owner[pc]] += spent
     return ticks

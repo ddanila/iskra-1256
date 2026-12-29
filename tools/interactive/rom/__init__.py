@@ -14,9 +14,11 @@ HOT = (
 ).split()
 
 # Routines that keep their own code, though parts of it occur elsewhere. WAIT counts
-# time, and programs spend enough of theirs in the others for a call to show.
+# time, the call of KEY in the next three tells the DAC what a program waits for, and
+# programs spend enough of their time in the others for a further call to show.
 WHOLE = (
-    "s_wait product chance shuffle s_poll slice span fn_bxor stepone links l_array l_pages"
+    "s_wait s_key s_ask readnumber "
+    "product chance shuffle s_poll slice span fn_bxor stepone links l_array l_pages"
 ).split()
 
 
