@@ -75,6 +75,27 @@ slowdowns in existing integer programs.
 Separately, speed up fixed-point multiplication in native FAST, which takes three
 times as long as the ROM over the common Mandelbrot.
 
+## FAST self-compilation
+
+Can a compiler written in FAST compile itself on the original processor?
+Use the [UnHarvard model](docs/unharvard.md) with 4 KiB of program SRAM and
+4 KiB of data RAM. Use the host compiler only to build the first generation
+and to check results independently.
+
+1. **Compile GCD on the Iskra.** Build a minimal FAST compiler with the existing
+   Python compiler. Give it a version of the [GCD example](examples/fast/gcd.fast)
+   whose parameterless entry sets the inputs to 119 and 34. Boot the generated
+   image from simulated cassette at `$2000` and check that it returns 17.
+2. **Fit the compiler.** Extend the subset of FAST until it can express the
+   compiler itself. Measure executable size, peak data RAM use, cassette passes
+   and compilation time. Consider more program memory only if measurements
+   show why the compiler cannot fit.
+3. **Compile the compiler twice.** Have the first generation compile its own
+   source, then run the resulting compiler on the same source. Require the
+   second and third executable images to match byte for byte. Have both
+   generations compile independent test programs and check their results
+   on the Iskra.
+
 ## Standard of evidence
 
 - Repeat a result from a cold start and preserve the shortest known input.
