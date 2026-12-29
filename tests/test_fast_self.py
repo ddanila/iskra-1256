@@ -5,10 +5,12 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.fast import selfhost
+from tools.fast import selfhost, trace
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
+from tools.fast.trace import models
 
 GCD = Path("examples/fast/self/gcd.fast").read_text()
 START = "proc main(): byte\n"
@@ -530,12 +532,25 @@ class Compiler(unittest.TestCase):
         self.assertGreater(len(done), 200)
 
     def test_circuit(self):
+        """From power-on to the result with one cassette, and a recording from Reset."""
         for by in (1, 2):
-            made = selfhost.compile_and_run(GCD, by=by, kib=selfhost.LEAST)
-            first, _, last = made["stops"]
             tape = selfhost.input_tape(GCD, by)
-            self.assertIsNone(selfhost.replay(tape, first.instructions + 8))
-        self.assertIsNone(selfhost.replay(made["tape"], last.instructions + 8))
+            self.assertIsNone(selfhost.replay(tape, 2_000_000, [selfhost.NO]))
+        made = selfhost.compile_and_run(GCD, by=2, kib=selfhost.LEAST)
+        steps = made["stops"][2].instructions + 8
+        self.assertIsNone(selfhost.replay(made["tape"], steps))
+
+    def test_circuit_difference(self):
+        """A machine with more RAM is found out."""
+
+        def changed(*arguments):
+            calls, data, env = models(*arguments)
+            calls[1][4] = "12"
+            return calls, data, env
+
+        with patch.object(trace, "models", changed):
+            found = selfhost.replay(selfhost.input_tape(GCD), 300_000)
+        self.assertNotEqual(found["reference"], found["edge"])
 
     def test_one_cassette(self):
         """The program lands behind its source, and starts without another cassette."""

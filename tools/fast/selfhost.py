@@ -9,6 +9,7 @@ import argparse
 import json
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -26,7 +27,7 @@ STOP, RESULT = 0x2002, 32
 # Contacts of Y and N, which answer whether there is a new cassette.
 YES, NO = 184, 177
 # With this much data RAM the compiler can compile itself. Short programs need only
-# LEAST, and the circuit model has no more than that.
+# LEAST.
 KIB, LEAST = 16, 8
 
 
@@ -144,29 +145,43 @@ def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
         return result
 
 
-def compile_and_go(text, seed=1, by=1, kib=KIB):
+def one_cassette(text, seed=1, by=1, kib=KIB):
     """Do it all with one cassette. The program lands behind its source and starts.
 
-    Return its result and the cassette.
+    Return how it ended, its data RAM and the cassette.
     """
     with tempfile.TemporaryDirectory() as folder:
         tape, ram = Path(folder, "tape"), Path(folder, "ram")
         tape.write_bytes(input_tape(text, by))
         actions = [f"kib={kib}", f"insert={tape}", f"power={seed}", "run"]
         actions += [f"key={NO}", "run", f"ram={ram}", f"save={tape}"]
-        last = machine(*actions)[1]
-        if last.why != "stop" or last.pc != STOP:
-            raise ValueError(f"the program stopped: {last}")
-        return ram.read_bytes()[RESULT], tape.read_bytes()
+        return machine(*actions)[1], ram.read_bytes(), tape.read_bytes()
 
 
-def replay(tape, steps):
+def compile_and_go(text, seed=1, by=1, kib=KIB):
+    """The result of the program and the cassette."""
+    last, ram, tape = one_cassette(text, seed, by, kib)
+    if last.why != "stop" or last.pc != STOP:
+        raise ValueError(f"the program stopped: {last}")
+    return ram[RESULT], tape
+
+
+def replay(tape, steps, keys=(), kib=LEAST):
     """Boot a cassette on the circuit model beside the functional one.
 
-    Return the first difference. The circuit model stops where a key is awaited.
+    Return the first difference, also in the data RAM and on the cassette at the end.
     """
-    debug = dict(kib=LEAST, initial={}, pcs={}, tape=tape, loader=loader())
-    return difference(dict(bytes=b"", kind=b"", debug=debug), steps)
+    debug = dict(kib=kib, initial={}, pcs={}, tape=tape, loader=loader())
+    return difference(dict(bytes=b"", kind=b"", debug=debug), steps, keys)
+
+
+def on_circuit(text, kib):
+    """Compile with one cassette on the circuit model too, and start the result there.
+
+    Return the first difference. A compiler finds no source behind itself and says so.
+    """
+    steps = one_cassette(text, by=2, kib=kib)[0].instructions
+    return replay(input_tape(text, 2), steps, [NO], kib)
 
 
 def figures(made):
@@ -197,16 +212,16 @@ def report(text):
         generationsMatch=generation(2) == generation(3),
     )
     made = compile_and_run(text, by=2, kib=LEAST)
-    first, _, last = made["stops"]
+    last = made["stops"][-1]
     found["program"] = dict(
         result=made["result"],
         **figures(made),
         runMilliseconds=round(last.ticks / 10000, 1),
-        # The rest of the compilation needs another cassette, which the circuit model
-        # cannot change.
-        circuitDifference=replay(input_tape(text, 2), first.instructions + 8),
-        runCircuitDifference=replay(made["tape"], last.instructions + 8),
     )
+    # The whole way with one cassette, from power-on until the program has begun or ended.
+    cassettes = [(text, LEAST), (source(), KIB)]
+    with ThreadPoolExecutor(2) as pool:
+        found["circuitDifferences"] = list(pool.map(on_circuit, *zip(*cassettes)))
     return made, found
 
 

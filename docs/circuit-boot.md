@@ -148,16 +148,27 @@ Long programs use Verilator when installed. This path assumes resolved
 to run programs sequentially. Both simulators use the same compact
 observations for programs and the same [decimal trial](flags.md#decimal-arithmetic).
 
-### Second П1 board
+### More П1 boards
 
-Run `make expansion-rtl` for the address sweep, stalls, power patterns and
-Reset. The page $10 probe stores $5A and reads it back under both memory
-profiles. Only the expanded profile responds there. A12 selects the
-board at request capture and both chip arrays survive handshake reset.
-Unknown pins still block the transaction.
+Both circuit models take 4 to 64 KiB of data RAM as 4 KiB boards. Address
+lines 12–15 select the board at request capture. An address without a board
+ends in the timeout of an empty slot. The arrays survive handshake reset,
+and unknown pins still block the transaction.
+
+The evidence for this division is indirect. The [drawing of the memory
+block 015-93](https://github.com/ddanila/iskra-1256-schematics/blob/6749c4c3f8a7d5751302bee5dd6a17efa2816667/Блок%20памяти%20(015-93)/3.061.192%20Э2%20БИП%20015-93.jpg)
+shows a store of 2K × 16 bits, which is 4 KiB. Jumpers on address lines 12–16 of the
+word address place it anywhere. That block has no data inputs, so it is read-only,
+and no drawing of a larger RAM is known. The select and its delay for RAM remain an
+assumption, [question 76](open-questions.md).
+
+Run `make expansion-boundaries` for every address and both ends of every
+board at each size from 4 to 64 KiB. `make expansion-rtl` adds stalls, power
+patterns, Reset and probes that store $5A behind the first board and read it
+back.
 
 `make expansion-integrated-diff` checks the trainer array and capacity
-cases. `make expansion-programs` runs Жизнь and Питон from cold power,
+cases. `make expansion-programs` runs Жизнь and Питон in 8 KiB from cold power,
 including scheduled ОСТАН and the 4 KiB error 20 controls. Allow a long
 run for Жизнь. The harness checks both physical RAM images at keyboard
 waits and compares the display with the fast model. In the contact file,

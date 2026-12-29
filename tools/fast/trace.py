@@ -3,16 +3,21 @@
 import hashlib
 import os
 import subprocess
-import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from itertools import zip_longest
+
 from ..circuit import OUT
 
 
-def models(image, steps):
-    """How to start both models with this image, their input and their environment."""
+def models(image, steps, detail=1):
+    """How to start both models with this image, their input and their environment.
+
+    They show each instruction from number detail on. 0 shows none.
+    """
     d = image["debug"]
-    if d["kib"] not in (4, 8):
-        raise ValueError("circuit tracing supports 4/8 KiB data RAM")
+    if d["kib"] not in range(4, 65, 4):
+        raise ValueError("circuit tracing takes 4 to 64 KiB of data RAM in 4 KiB boards")
     initial = bytearray(256)
     for addr, n in d["initial"].items():
         initial[addr] = n
@@ -24,7 +29,7 @@ def models(image, steps):
         kind[:] = bytes([1]) * 8192 + bytes(8192)
         extra = ["1", "0", str(len(tape))]
     calls = [
-        [OUT / f"library-{engine}", *"000", str(d["kib"]), str(steps), "1", *extra]
+        [OUT / f"library-{engine}", *"000", str(d["kib"]), str(steps), str(detail), *extra]
         for engine in ("reference", "edge")
     ]
     env = {**os.environ, "ISKRA_FAST_INITIAL": "1"}
@@ -33,39 +38,43 @@ def models(image, steps):
     return calls, bytes(rom + kind + initial + tape), env
 
 
-def difference(image, steps):
-    """The first two records that differ, or None. Both models run at once and nothing
-    is kept, so the replay may take millions of instructions."""
-    calls, data, env = models(image, steps)
-    with tempfile.NamedTemporaryFile() as file:
-        file.write(data)
-        file.flush()
-        runs = []
-        for call in calls:
-            with open(file.name, "rb") as source:
-                run = subprocess.Popen(call, stdin=source, stdout=-1, env=env)
-                runs.append(run)
-        found, before = None, b""
-        try:
-            while not found:
-                a, b = (run.stdout.read(1 << 20) for run in runs)
-                if a != b:
-                    n = next(
-                        (i for i, (x, y) in enumerate(zip(a, b)) if x != y),
-                        min(len(a), len(b)),
-                    )
-                    start = (before + a[:n]).rfind(b"\n") + 1
-                    found = [
-                        (before + x)[start:].split(b"\n")[0].decode() for x in (a, b)
-                    ]
-                elif not a:
-                    break
-                before = a[-4096:]
-        finally:
-            for run in runs:
-                run.stdout.close()
-                run.wait()
-        return found and dict(zip(("reference", "edge"), found))
+def both(call, data, env):
+    """Run both models at once on the same input."""
+    with ThreadPoolExecutor(2) as pool:
+        run = partial(subprocess.run, input=data, env=env, stdout=-1, check=True)
+        return [done.stdout.splitlines() for done in pool.map(run, call)]
+
+
+def difference(image, steps, keys=()):
+    """The first two records that differ, or None.
+
+    It takes the next key at each wait for one and ends at a wait without a key. The
+    models first report only a running digest, so a replay may take millions of
+    instructions. The last lines hold the data RAM and the cassette. A second run then
+    shows the records behind the last common digest.
+    """
+    typed = "".join(f"{key:02x}\n" for key in keys).encode()
+    calls, data, env = models(image, steps, 0)
+    runs = both(calls, data + typed, env)
+    if runs[0] == runs[1]:
+        stop = next((row for row in runs[0] if row.startswith(b"S ")), b"budget")
+        if not stop.endswith(b"budget"):
+            raise ValueError(f"both models stopped: {stop.decode()}")
+        if sum(row.startswith(b"W ") for row in runs[0]) < len(keys):
+            raise ValueError("the program did not await every key")
+        return None
+    at = 0
+    for rows in zip(*runs):
+        if rows[0] != rows[1]:
+            break
+        if rows[0].startswith(b"H "):
+            at = int(rows[0].split()[1])
+    calls, data, env = models(image, min(steps, at + 8192), at + 1)
+    runs = both(calls, data + typed, env)
+    for rows in zip_longest(*runs, fillvalue=b""):
+        if rows[0] != rows[1]:
+            return dict(zip(("reference", "edge"), (row[:200].decode() for row in rows)))
+    raise ValueError(f"the digests differ after {at} instructions, the records do not")
 
 
 def compare(image, steps):

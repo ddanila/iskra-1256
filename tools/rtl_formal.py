@@ -218,14 +218,20 @@ FAULTS = {
 def board_view():
     machine = source("machine")
     equations = []
-    for key in ("wire eligible =", "assign start_call =", "wire call =", "wire second="):
+    for key in (
+        "wire [3:0] board=",
+        "wire eligible =",
+        "assign start_call =",
+        "wire call =",
+        "wire [15:0] board_select=",
+    ):
         if machine.count(key) != 1:
             raise ValueError(f"review selection: {key}")
         index = machine.index(key)
         equations.append(machine[index : machine.index(";", index) + 1])
-    for name, signal in (("ram", "base_request"), ("expansion", "extra_request")):
-        (expr,) = re.findall(rf"p2_transaction {name}\(commit,clear,([^,]+),ready,", machine)
-        equations.append(f"wire {signal}={expr};")
+    stock, more = re.findall(r"p2_transaction ram\(commit,clear,([^,]+),ready,", machine)
+    equations.append(f"assign request[0]={stock};")
+    equations.append(f"for(genvar n=1;n<16;n=n+1) assign request[n]=n<BOARDS && {more};")
     return replace((SPEC / "board.sv").read_text(), "// MACHINE_SELECTION", "\n".join(equations))
 
 
@@ -594,7 +600,7 @@ def main():
         assumptions=[
             "Ideal settled edges and Boolean inputs in formal models, asynchronous reset sampled at edges",
             "Single outstanding request, strict valid BCD reads and TIMED=1 trial=0",
-            "Resolved 4 KiB board and optional second board trial",
+            "Resolved 4 KiB boards, one to sixteen of them",
             "RAMs initially agree at every word, arbitrary request latches on reset",
             "Half-cycle timing inputs alternate after clear, IV.t2 overrides inactive for literal capture",
         ],

@@ -89,11 +89,11 @@ memory sizes. The checks use the first expression's guard before the
 second assignment can reload the registers.
 
 The fast C interpreter drives the sessions. The C edge model replays
-the short probe at 4 and 8 KiB. C, prebuilt Rattle and RTL compare the
+the short probe at every size and also shows error 20 at 64 KiB. C, prebuilt Rattle and RTL compare the
 traced subtraction flags and branch decisions. Synthetic memory cases
-check address selection in all three. Only C and Rattle check expanded
-memory presence and contents. These checks do not simulate a physical
-64 KiB expansion board.
+check address selection in all three. The [boards of the circuit
+models](circuit-boot.md#more-п1-boards) are an assumption, since no drawing of a
+64 KiB machine is known.
 
 The boot probe and expression guard are retained bytes. The surrounding
 [reconstruction](../firmware/p7.asm) includes experimental code for the

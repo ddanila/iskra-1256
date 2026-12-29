@@ -201,8 +201,7 @@ def playback(name, sequence, flux, tape, circuit, *, trace, kib):
         physical.run(trace, b"".join(map(encode, sequence)) + play, kib=kib, budget=BUDGET)
     )
     for variant in ["base", "01", "02"]:
-        # The circuit model has no 64 KiB memory board.
-        both = circuit and variant == "base" and kib <= 8
+        both = circuit and variant == "base"
         runner = physical.compare if both else physical.run
         prefix = runner(
             f"{trace}-{variant}",

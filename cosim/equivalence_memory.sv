@@ -34,7 +34,7 @@ endmodule
 
 // One arbitrary packed RAM word. The generated view exposes its actual
 // address and strobes separately, so a wrong address cannot pass by aliasing.
-module memory_proof #(parameter EXPANSION=0)
+module memory_proof #(parameter BOARDS=1)
     (input clk,input [15:0] address,input [7:0] acc,input [1:0] raw_field,
      input write,delay_ready,output bad);
     `include "memory_ref.svh"
@@ -61,14 +61,15 @@ module memory_proof #(parameter EXPANSION=0)
     wire [1:0] part=field;
     wire [7:0] rio=~acc;
     wire pending,answered;
-    wire extra_pending=0, dec_busy=0, withdrawn=phase>=4;
+    wire [15:0] board_pending={15'b0,pending};
+    wire dec_busy=0, withdrawn=phase>=4;
     wire call;
     `include "board_selection.svh"
     wire ready=phase!=1 || !delay;
     wire [15:0] response,physical_n;
     wire [10:0] physical_addr;
     wire [3:0] enables_n;
-    p2_transaction bus(clk,1'b0,call && !second,ready,address[11:1],write,1'b0,address[0],
+    p2_transaction bus(clk,1'b0,call && board_select[0],ready,address[11:1],write,1'b0,address[0],
                        {8'b0,store_byte},part,pending,answered,response,
                        physical_addr,enables_n,physical_n);
     wire [15:0] logical_word;
@@ -88,8 +89,8 @@ module memory_proof #(parameter EXPANSION=0)
     wire [1:0] nibble=lane==1 ? 2'b10 : lane==2 ? 2'b01 : 2'b11;
     wire [3:0] strobes=service && wr ? (saved[0] ? {nibble,2'b0} : {2'b0,nibble}) : 0;
     assign bad = phase==0 ?
-        (start_call!=ref_present(address,EXPANSION ? 8192 : 4096) ||
-         second!=(EXPANSION && address>=4096 && address<8192)) :
+        (start_call!=ref_present(address,4096*BOARDS) ||
+         board_select!=(ref_present(address,4096*BOARDS) ? 16'b1<<address[15:12] : 0)) :
         (pending!=(active && phase<=4) || answered!=ack ||
          (active && physical_addr!=want_addr) || ~enables_n!=strobes ||
          logical_word!=((active && wr && phase>=2+delay) ? after_word : before_word) ||

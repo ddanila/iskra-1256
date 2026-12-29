@@ -135,14 +135,15 @@ def views():
     (OUT / "word.sv").write_text(ram + "\n" + mem)
     machine = source("machine")
     lines = []
-    for key in ("wire eligible =", "assign start_call =", "wire call =", "wire second=", "wire [7:0] store_byte ="):
+    for key in ("wire [3:0] board=", "wire eligible =", "assign start_call =", "wire call =",
+                "wire [15:0] board_select=", "wire [7:0] store_byte ="):
         if machine.count(key) != 1:
             raise ValueError(f"review machine selection {key}")
         lines.append(machine[machine.index(key):].split(";", 1)[0] + ";")
     (OUT / "board_selection.svh").write_text("\n".join(lines).replace("wire call =", "assign call ="))
 
 
-def rtl_proof(case, top, expansion=False):
+def rtl_proof(case, top, boards=1):
     views()
     log = OUT / "evidence" / (case["name"] + ".log")
     model = log.with_suffix(".json")
@@ -151,7 +152,7 @@ def rtl_proof(case, top, expansion=False):
     opts = "-seq 6 -show-inputs" if mem else "-seq 2 -show-inputs"
     script = (f"read_verilog -sv -DISKRA_PACKED -DISKRA_RESOLVED -I{OUT} "
               f"rtl/alu.sv rtl/datapath.sv {OUT}/sampled.sv {OUT}/word.sv cosim/equivalence_memory.sv; "
-              + ("chparam -set EXPANSION 1 memory_proof; " if expansion else "") +
+              + (f"chparam -set BOARDS {boards} memory_proof; " if mem else "") +
               f"prep -top {top} -flatten; async2sync; memory; opt; check -assert; ")
     script += f"sat {opts}; sat {opts} -prove bad 0 -verify -dump_json {model}" + ("" if mem else " -prove-skip 1")
     run = subprocess.run(["yosys", "-ql", log, "-p", script], capture_output=True, timeout=60, check=False)

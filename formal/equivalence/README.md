@@ -142,9 +142,9 @@ properties under the following assumptions.
   address permutation and each write enable independently. It preserves
   the original data polarity and compares the full word before and after
   service. The resolved selection equations come from `machine_core`.
-  The main proof uses 4 KiB. The separate expansion trial checks the
-  second board select and isolation of the base board. The wiring and
-  contents of additional boards remain outside the claim.
+  The main proof uses 4 KiB. Further proofs with 2, 4, 8 and 16 boards
+  check that each address selects its own board or none. The wiring and
+  contents of the added boards remain outside the claim.
 
 ### Read the coverage map
 

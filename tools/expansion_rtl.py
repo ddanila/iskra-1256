@@ -76,23 +76,28 @@ def program(name, ram, accelerate):
     check_program(name, ram, expected)
 
 
+# RAM in KiB, a page behind the first board, and what the load must return.
+PAGES = [(4, 0x10, b"00"), (8, 0x10, b"5a"), (8, 0x20, b"00"), (64, 0x20, b"5a"), (64, 0xFF, b"5a")]
+
+
 def probe():
-    """Page 10 store and load with different power patterns on both boards."""
-    image = bytes.fromhex("f0 23 10 3f 23 5a f8 b8").ljust(16384, b"\0")
-    path = rtl.OUT / "page10.bin"
+    """Store and load on one page with a different power pattern on every board."""
+    path = rtl.OUT / "page.bin"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(image)
-    for ram, expected in [(4, b"00"), (8, b"5a")]:
+    for ram, page, expected in PAGES:
+        image = bytes([0xF0, 0x23, page, 0x3F, 0x23, 0x5A, 0xF8, 0xB8])
+        image = image.ljust(16384, b"\0")
+        path.write_bytes(image)
         env = {k: v for k, v in os.environ.items() if not k.startswith("ISKRA_")}
         env["ISKRA_RETIRE_LIMIT"] = "6"
-        if ram == 8:
-            env["ISKRA_EXPANSION"] = "5"
+        if ram > 4:
+            env.update(ISKRA_EXPANSION="5", ISKRA_BOARDS=str(ram // 4))
         trace = subprocess.check_output(
             ["build/keyboard-edges", "1", "0", "/dev/null", "0", "0"],
             input=image + Path("build/trainer/valid.bin").read_bytes(),
             env=env,
         )
-        model = "build/keyboard8.vvp" if ram == 8 else "build/keyboard.vvp"
+        model = f"build/keyboard{ram if ram > 4 else ''}.vvp"
         result = subprocess.run(
             [
                 "vvp",
@@ -112,8 +117,8 @@ def probe():
             timeout=30,
         )
         if result.returncode or b"fixture ACC " + expected not in result.stdout:
-            raise ValueError((ram, result.stdout[-500:], result.stderr[-200:]))
-        print(f"PASS page 10 with {ram} KiB")
+            raise ValueError((ram, page, result.stdout[-500:], result.stderr[-200:]))
+        print(f"PASS page {page:02X} with {ram} KiB")
 
 
 def limits(accelerate):

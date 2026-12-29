@@ -959,8 +959,7 @@ def main():
     if args.task in ("demo", "test", "verify"):
         for name in ("chess", "chess4", "chessrom"):
             trace, work = circuit(name)
-            # The circuit models have no 64 KiB memory board.
-            if args.task == "verify" and work["ramKiB"] <= 8:
+            if args.task == "verify":
                 realtime.circuit(trace, work["contacts"], Path("build") / name / "game", work["ramKiB"], rom_image(work))
                 print(f"Circuit replay matched the {name} session.")
 

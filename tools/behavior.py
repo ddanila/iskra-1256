@@ -159,9 +159,7 @@ def historical():
 
 
 def verify(row):
-    if row["ramKiB"] > 8:
-        row["verification"] = "native only, edge RAM limit"
-    elif row["id"] == "decimal":
+    if row["id"] == "decimal":
         trainer_limits.check(*trainer_limits.LIMITS[-1])
         row["verification"] = "matched prefix, decimal guard at $03EA"
     else:

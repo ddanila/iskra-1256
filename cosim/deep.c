@@ -19,8 +19,7 @@ static bool same(const iskra_state *x,const iskra_state *y) {
   tmp.experiment=y->experiment;
   tmp.seq.rgm=y->seq.rgm;
   return !memcmp(&tmp,y,offsetof(iskra_state,ram)) &&
-         !memcmp(&x->ram,&y->ram,sizeof x->ram) &&
-         !memcmp(&x->expansion,&y->expansion,sizeof x->expansion);
+         !memcmp(x->ram,y->ram,sizeof x->ram);
 }
 
 static void check(bool ok,unsigned step,unsigned edge) {
@@ -102,7 +101,7 @@ static void instruction(unsigned code,unsigned other,unsigned step) {
           s->regs.w1==before.regs.w1 && s->regs.w2==before.regs.w2 &&
           !memcmp(&s->regs.rgcm,&before.regs.rgcm,sizeof s->regs.rgcm) &&
           !memcmp(&s->p2,&before.p2,sizeof s->p2) &&
-          !memcmp(&s->ram,&before.ram,sizeof s->ram),step,i);
+          !memcmp(s->ram,before.ram,sizeof s->ram),step,i);
       }
       return;
     }
@@ -122,12 +121,12 @@ static void run(void) {
   assert(iskra_machine_init(&b,right,sizeof right,p));
   iskra_state *s=&a.state;
   (void)seeds;
-  fill(&s->ram,1);
+  fill(s->ram,1);
   /* Keep indirect nibble stores outside the packed decimal operands. */
   for(unsigned j=4;j<12;j++) {
     iskra_memory_bus bus={0};
     iskra_memory_request w={.address=j,.wide=true,.write=true,.data={0x4040,65535}};
-    assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,&s->ram));
+    assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,s->ram));
   }
   s->ao_n=s->address_latch=(iskra_byte){255,255}; s->tgr_n=ISKRA_HIGH; s->rso_enable=ISKRA_LOW;
   s->keyboard.irq_enable=true;
@@ -207,7 +206,7 @@ static void distinguish(void) {
       case 5: {
         iskra_memory_bus bus={0};
         iskra_memory_request w={.address=0x10,.upper=true,.write=true,.data={1,255}};
-        assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,&y->ram));
+        assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,y->ram));
         break;
       }
       case 6: y->keyboard.request=false; break;

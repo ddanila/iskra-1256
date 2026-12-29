@@ -301,7 +301,7 @@ int main(int argc,char **argv) {
   iskra_profile profile=iskra_circuit_boot();
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
-  fill(&m.state.ram,seed);
+  fill(m.state.ram,seed);
   if(stage==2) {run(false); puts("RESET");}
   if(stage) reset(&m);
   run(stage==0);

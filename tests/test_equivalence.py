@@ -142,7 +142,7 @@ class MemoryEquivalence(unittest.TestCase):
     def test_coverage_separates_layers(self):
         from tools.equivalence_coverage import rows
         checks = [dict(name=name, status="passed") for name in
-                  ["reference", "c-memory-addi", "rtl-arithmetic", "rtl-expansion-trial"]]
+                  ["reference", "c-memory-addi", "rtl-arithmetic", "rtl-boards-16"]]
         report = dict(pilot=False, checks=checks)
         entries = list(rows(report, None))
         self.assertEqual([int(row["opcode"], 16) for row in entries], list(range(256)))

@@ -1,6 +1,6 @@
 // The ROM and initial chip contents are the only data inputs. Each committed
 // half-cycle or memory service step is compared after the circuit settles.
-module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
+module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, BOARDS=1);
     reg clk=0,clear=0,commit=0,ready=1;
     reg [7:0] rom[0:32767];
     wire [14:0] address;
@@ -35,7 +35,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                              answer,status,reply_data,reply_mask,armed,key_request,key_ready,reset_switch,
                              read_index,scan,dot_clk,load,pixel,dots,glyph,x,width,y,bells);
     end else assign reset_switch=0; endgenerate
-    machine_core #(.DECIMAL_TIMING(DECIMAL_TIMING),.EXPANSION(EXPANSION),.DECIMAL(GUARDED),.SUBTRACT(GUARDED),.FIELDS(GUARDED),.READ_W(GUARDED),.ARITHMETIC_C4(GUARDED),
+    machine_core #(.DECIMAL_TIMING(DECIMAL_TIMING),.BOARDS(BOARDS),.DECIMAL(GUARDED),.SUBTRACT(GUARDED),.FIELDS(GUARDED),.READ_W(GUARDED),.ARITHMETIC_C4(GUARDED),
                    .INDEXED_ROM(GUARDED),.PERIPHERAL(GUARDED),.GUARD_ROM(1),.WRITEBACK(1),.LOCAL_BYTE(1),.RELEASED_HIGH(1),.EMPTY_EXPANSION(1),
                    .GROUP_K(1),.PIN15(6'h3f),.PIN13(GUARDED ? 4'hd : 4'hf)) dut(
         .clk(clk),.clear(clear),.commit(commit),.reset_key(reset_switch),.x30_low(1'b0),
@@ -46,20 +46,23 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
 
     integer fd,image,seed,tick,n,latency,io_delay;
     reg [31:0] rng;
-    reg [15:0] cells[0:2047];
+    // 2048 words for each board, the stock board first.
+    reg [15:0] cells[0:2048*BOARDS-1];
     reg init=0;
     integer index;
-    wire [15:0] word_at_index;
-    reg [15:0] extra_cells[0:2047];
+    wire [15:0] seen[0:BOARDS-1];
+    wire [15:0] word_at_index=seen[index[14:11]];
 `ifdef ISKRA_PACKED
     integer xy;
     always @(posedge init)
-        for(xy=0;xy<2048;xy++) begin
-            dut.ram.array.words[xy]=cells[xy];
-            if(EXPANSION) dut.expansion.array.words[xy]=extra_cells[xy];
-        end
-    assign word_at_index=index>=2048 ? dut.expansion.array.words[index-2048] :
-                                         dut.ram.array.words[index];
+        for(xy=0;xy<2048;xy++) dut.ram.array.words[xy]=cells[xy];
+    assign seen[0]=dut.ram.array.words[index[10:0]];
+    for(genvar n=1;n<BOARDS;n++) begin: extra_words
+        integer at;
+        always @(posedge init)
+            for(at=0;at<2048;at++) dut.more[n].fitted.ram.array.words[at]=cells[2048*n+at];
+        assign seen[n]=dut.more[n].fitted.ram.array.words[index[10:0]];
+    end
 `else
     // Chip coordinates follow power.h, before byte reversal and XY wiring.
     for (genvar bank=0;bank<2;bank++) for (genvar lane=0;lane<16;lane++) begin: chip
@@ -68,19 +71,20 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             for (xy=0;xy<1024;xy++)
                 dut.ram.array.banks[bank].lanes[lane].chip.bits[xy]=cells[bank*1024+xy][lane];
     end
-    if(EXPANSION) for(genvar bank=0;bank<2;bank++) for(genvar lane=0;lane<16;lane++) begin: extra_chip
+    for(genvar n=1;n<BOARDS;n++) for(genvar bank=0;bank<2;bank++) for(genvar lane=0;lane<16;lane++) begin: extra_chip
         integer xy;
         always @(posedge init)
             for(xy=0;xy<1024;xy++)
-                dut.expansion.array.banks[bank].lanes[lane].chip.bits[xy]=extra_cells[bank*1024+xy][lane];
+                dut.more[n].fitted.ram.array.banks[bank].lanes[lane].chip.bits[xy]=cells[2048*n+bank*1024+xy][lane];
     end
     for (genvar bitno=0;bitno<16;bitno++) begin: peek
-        assign word_at_index[bitno]=index>=3072 ?
-            dut.expansion.array.banks[1].lanes[bitno].chip.bits[index-3072] :
-            index>=2048 ? dut.expansion.array.banks[0].lanes[bitno].chip.bits[index-2048] :
-            index<1024 ?
-            dut.ram.array.banks[0].lanes[bitno].chip.bits[index] :
-            dut.ram.array.banks[1].lanes[bitno].chip.bits[index-1024];
+        assign seen[0][bitno]=index[10] ?
+            dut.ram.array.banks[1].lanes[bitno].chip.bits[index[9:0]] :
+            dut.ram.array.banks[0].lanes[bitno].chip.bits[index[9:0]];
+        for(genvar n=1;n<BOARDS;n++)
+            assign seen[n][bitno]=index[10] ?
+                dut.more[n].fitted.ram.array.banks[1].lanes[bitno].chip.bits[index[9:0]] :
+                dut.more[n].fitted.ram.array.banks[0].lanes[bitno].chip.bits[index[9:0]];
     end
 `endif
     reg binary;
@@ -100,7 +104,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
 `ifdef ISKRA_PROFILE
             sample_cost(phase_id,-1,1);
 `endif
-            for (index=0;index<(EXPANSION ? 4096 : 2048);index++) begin
+            for (index=0;index<2048*BOARDS;index++) begin
                 #1;
                 if(binary) begin
                     if($fread(expected,fd)!=2) $fatal(1,"short binary snapshot");
@@ -135,11 +139,26 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
     reg [1:0] p3_select;
     reg [14:0] last_pc,prev_pc;
     reg [15:0] last_access;
-    wire [12:0] ram_addr=dut.extra_pending ? {1'b1,dut.expansion.a,dut.expansion.hi} :
-                                              {1'b0,dut.ram.a,dut.ram.hi};
-    wire ram_wr=dut.extra_pending ? dut.expansion.write : dut.ram.write;
-    wire [1:0] ram_part=dut.extra_pending ? dut.expansion.part : dut.ram.part;
-    wire [7:0] transferred=ram_wr ? (dut.extra_pending ? dut.expansion.data[7:0] : dut.ram.data[7:0]) : dut.response[7:0];
+    // The request that each board holds, and the one of the board that serves the call.
+    wire [22:0] held[0:BOARDS-1];
+    assign held[0]={dut.ram.a,dut.ram.hi,dut.ram.write,dut.ram.part,dut.ram.data[7:0]};
+    for(genvar n=1;n<BOARDS;n++)
+        assign held[n]={dut.more[n].fitted.ram.a,dut.more[n].fitted.ram.hi,dut.more[n].fitted.ram.write,
+                        dut.more[n].fitted.ram.part,dut.more[n].fitted.ram.data[7:0]};
+    reg [3:0] serving;
+    integer at_board;
+    always @* begin
+        serving=0;
+        for(at_board=1;at_board<BOARDS;at_board++)
+            if(dut.board_pending[at_board]) serving=at_board[3:0];
+    end
+    wire [15:0] ram_addr;
+    wire ram_wr;
+    wire [1:0] ram_part;
+    wire [7:0] stored_byte;
+    assign ram_addr[15:12]=serving;
+    assign {ram_addr[11:0],ram_wr,ram_part,stored_byte}=held[serving];
+    wire [7:0] transferred=ram_wr ? stored_byte : dut.response[7:0];
     reg [7:0] dev,cmd,out_ref,in_ref;
     reg [3:0] status_ref,saved_status=0;
     reg ack_ref,saved_ack=0;
@@ -180,7 +199,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                     part=transfer_record[17:16]; {payload,known}=transfer_record[15:0];
                 end else if ($fscanf(fd,"%h %h %h %h %h",addr,wr,part,payload,known)!=5) begin history(); $fatal(1,"short memory trace"); end
                 if (
-                {ram_addr,ram_wr,ram_part}!=={addr[12:0],wr,part} ||
+                {ram_addr,ram_wr,ram_part}!=={addr,wr,part} ||
                 (transferred & known)!==(payload & known))
                 begin history(); $fatal(1,"step %d PC %h RAM %h/%h data %h/%h",tick,last_pc,ram_addr,addr,transferred,payload); end
             end
@@ -212,7 +231,7 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
                 last_access=~dut.pins_n;
             end
             if (ev[13] && ($fscanf(fd,"%h %b %b",addr,wr,payload)!=3 ||
-                {ram_addr,ram_wr,transferred}!=={addr[12:0],wr,payload}))
+                {ram_addr,ram_wr,transferred}!=={addr,wr,payload}))
                 begin history(); $fatal(1,"tick %d PC %h address %h payload %b/%b",tick,last_pc,last_access,transferred,payload); end
             if (dut.sampled || ev[17]) begin
                 if ($fscanf(fd,"%b %b %b %h %b",m1,m2,f,fn,carries)!=5 ||
@@ -469,16 +488,17 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
         end
         if(!$value$plusargs("extra_seed=%d",extra_seed)) extra_seed=seed;
         if(!$value$plusargs("extra_latency=%d",extra_latency)) extra_latency=latency;
-        rng=extra_seed-4;
-        if(EXPANSION) for(n=0;n<2048;n++) begin
+        // A random pattern differs from one board to the next, as in power.h.
+        for(n=2048;n<2048*BOARDS;n++) begin
+            if(n%2048==0) rng=extra_seed-4+n/2048-1;
             rng=rng^(rng<<13); rng=rng^(rng>>17); rng=rng^(rng<<5);
             case(extra_seed)
-                0: extra_cells[n]='x;
-                1: extra_cells[n]=0;
-                2: extra_cells[n]='1;
-                3: extra_cells[n]='haaaa;
-                4: extra_cells[n]='h5555;
-                default: extra_cells[n]=rng[15:0];
+                0: cells[n]='x;
+                1: cells[n]=0;
+                2: cells[n]='1;
+                3: cells[n]='haaaa;
+                4: cells[n]='h5555;
+                default: cells[n]=rng[15:0];
             endcase
         end
         #2; init=1; power_clear=1; #1; clear=1; #3; clear=0; power_clear=0; #3;
@@ -495,9 +515,9 @@ module startup_integrated #(parameter GUARDED=0, DECIMAL_TIMING=0, EXPANSION=0);
             if (dut.blocked || tick>(scripted ? 1200000000 : 400000))
                 begin history(); $fatal(1,"blocked at %h op %h pins %h edge %d",address,rgm,dut.pins_n,tick); end
             if(dut.pending && !dut.answered) begin
-                if(dut.base_pending && dut.extra_pending) $fatal(1,"two boards selected");
-                if(dut.extra_pending && extra_latency) wait_for_ram(extra_latency);
-                if(dut.base_pending && latency) wait_for_ram(latency);
+                if(dut.board_pending & (dut.board_pending-1)) $fatal(1,"two boards selected");
+                if(!dut.board_pending[0] && extra_latency) wait_for_ram(extra_latency);
+                if(dut.board_pending[0] && latency) wait_for_ram(latency);
             end
             if (io_delay && io_pending) wait_for_io();
             if (!hold_cpu) clk=~clk;

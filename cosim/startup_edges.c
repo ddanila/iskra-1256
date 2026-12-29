@@ -27,7 +27,7 @@ int main(int argc,char **argv) {
     m.valid=present;
   }
   iskra_state *s=&m.state;
-  fill(&s->ram,seed);
+  fill(s->ram,seed);
   unsigned stores=0,timeouts=0;
   bool cleared=false,capacity=false;
   for (unsigned edge=1;edge<=28000;edge++) {
@@ -60,12 +60,12 @@ int main(int argc,char **argv) {
     if (!(s->events & ISKRA_EV_CAPTURE)) continue;
     if (!cleared && before==8) {
       assert(stores==248);
-      snapshot(&s->ram);
+      snapshot(s->ram);
       cleared=true;
     }
     if (before==0x2e2) {
       assert(cleared && capacity && timeouts==30 && s->seq.sp==1 && s->seq.stack[1]==0x1b);
-      snapshot(&s->ram);
+      snapshot(s->ram);
       if (!raw) return ferror(stdout);
     }
   }

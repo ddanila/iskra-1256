@@ -44,7 +44,7 @@ int main(void) {
         f.pc=0x100; f.acc=acc; f.page=2; f.address=0x43;
         for(unsigned i=0;i<256;i++) {
           unsigned v=i<24 ? i*3%10*16+i*7%10 : 0xaa;
-          put(&s->ram,i,f.ram[i]=v);
+          put(s->ram,i,f.ram[i]=v);
         }
         assert(iskra_functional_step(&f)==ISKRA_F_STEP);
         unsigned cell=f.address;
@@ -61,7 +61,7 @@ int main(void) {
           retired+=!!(r==ISKRA_PROGRESS && s->events&ISKRA_EV_RETIRE);
         }
         for(unsigned i=0;i<256;i++) {
-          unsigned v=get(&s->ram,i);
+          unsigned v=get(s->ram,i);
           if(v!=f.ram[i]) {
             fprintf(stderr,"cell %02x after %02x %02x %02x: circuit %02x fast %02x\n",i,op,acc,store,v,f.ram[i]);
             return 1;

@@ -61,14 +61,14 @@ static void stage(iskra_machine *m,const char *name,const char *entry,unsigned s
 static void sequence(const char *name,iskra_profile profile,unsigned seed) {
   iskra_machine m;
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
-  fill(&m.state.ram,seed);
+  fill(m.state.ram,seed);
   stage(&m,name,"power",seed,-1);
   reset(&m);
   stage(&m,name,"reset_after_stop",seed,-1);
   reset(&m);
   stage(&m,name,"reset_again",seed,-1);
   iskra_machine_power(&m);
-  fill(&m.state.ram,seed);
+  fill(m.state.ram,seed);
   reset(&m);
   stage(&m,name,"immediate_reset",seed,-1);
 }

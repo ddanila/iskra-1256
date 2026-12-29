@@ -58,9 +58,9 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
   f.observe=&obs;
   for(unsigned i=0;i<24;i++) {
     unsigned v=random_byte();
-    put(&s->ram,i,f.ram[i]=((v/10)%10)*16+v%10);
+    put(s->ram,i,f.ram[i]=((v/10)%10)*16+v%10);
   }
-  if(expected==ISKRA_NEED_ALU) put(&s->ram,0,0xfa);
+  if(expected==ISKRA_NEED_ALU) put(s->ram,0,0xfa);
   memcpy(&b.state,s,sizeof *s);
   b.state.experiment=b.profile.experiment;
   if(expected==ISKRA_PROGRESS) {
@@ -118,7 +118,7 @@ static void trial(unsigned op,unsigned peer,unsigned pc,unsigned acc,unsigned fl
         normalized.seq.ap.low=peer;
       }
       if(r!=other || memcmp(&normalized,&b.state,offsetof(iskra_state,ram)) ||
-          memcmp(&s->ram,&b.state.ram,sizeof s->ram)) {
+          memcmp(s->ram,b.state.ram,sizeof s->ram)) {
         fprintf(stderr,"%02x vs %02x trial %u first divergent edge %u, bus %04x "
           "PC=%04x A=%02x flags=%x SP=%x seed=1256, events %x/%x, next %04x/%04x\n",
           op,peer,trials,edge,bus,pc,acc,flags,sp,ev,b.state.events,
@@ -185,7 +185,7 @@ static void reject(unsigned op) {
   iskra_functional_init(&f,left,NULL);
   assert(iskra_machine_init(&a,left,sizeof left,iskra_circuit_boot()));
   a.state.regs.rgcm=(iskra_byte){255,255};
-  for(unsigned i=0;i<24;i++) put(&a.state.ram,i,f.ram[i]=i==23 ? 0xf0 : 1);
+  for(unsigned i=0;i<24;i++) put(a.state.ram,i,f.ram[i]=i==23 ? 0xf0 : 1);
   iskra_state before=a.state;
   assert(iskra_machine_tick(&a)==(op==0x38 ? ISKRA_ALIAS_PAGE : ISKRA_ALIAS_DIGIT));
   assert(!memcmp(&before,&a.state,sizeof before));

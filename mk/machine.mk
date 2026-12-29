@@ -201,9 +201,10 @@ alias-replay: circuit-library-tools isa-profile p7-audit-baseline
 undocumented-report: alias-replay undocumented-formal undocumented-sequences cosim isa-profile $(UNDOC)/probe $(UNDOC)/controls.vvp
 	$(PYTHON) tools/undocumented.py --report
 
+# Two boards keep the states small that it copies for each instruction.
 $(UNDOC)/deep: cosim/deep.c cosim/power.h cosim/stop.h $(MACHINE) $(wildcard $(CORE)/*.h)
 	mkdir -p $(UNDOC)
-	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(MACHINE)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -DISKRA_RAM_BOARDS=2 -I$(CORE) $< $(MACHINE)
 
 PROBE_RTL = rtl/probe.sv rtl/p6.sv rtl/control.sv rtl/timing.sv rtl/datapath.sv
 $(UNDOC)/seq.vvp: cosim/probe_seq.sv $(PROBE_RTL)
@@ -568,7 +569,7 @@ test: fast-test interpreter-tools
 fast-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
 .PHONY: fast-self
-fast-self: fast-tools
+fast-self: fast-tools circuit-library-tools
 	$(PYTHON) -m tools.fast.selfhost
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)

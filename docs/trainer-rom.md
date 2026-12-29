@@ -80,8 +80,8 @@ uses all 16 KiB.
 The first two categories measure execution. Adding the third measures
 accountability. The stock profile includes the disconnected
 cassette trials because no tape was mounted. Configuration rows overlap.
-Both models support 4 and 8 KiB. Trials at 16, 32,
-48 and 64 KiB use the functional CPU alone and cannot promote a witness.
+Only trials at 4 KiB are replayed on the circuit. Trials
+with more RAM use the functional CPU alone and cannot promote a witness.
 
 ### A keyboard route into the division exit
 

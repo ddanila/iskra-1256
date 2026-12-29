@@ -58,8 +58,8 @@ task observe_rtl;
                 end
             end
             if(ev[13]) begin
-                j={ram_addr[12],ram_wr,ram_part,ram_addr[0]};
-                if(!mem_seen[j]) $fdisplay(cov,"ram %b %b %b %b",ram_addr[12],ram_wr,ram_part,ram_addr[0]);
+                j={|ram_addr[15:12],ram_wr,ram_part,ram_addr[0]};
+                if(!mem_seen[j]) $fdisplay(cov,"ram %b %b %b %b",|ram_addr[15:12],ram_wr,ram_part,ram_addr[0]);
                 mem_seen[j]=1;
             end
             if(ev[22] && (device==8 || !replied[device] || last_reply[device]!=={command,saved_status,saved_ack})) begin

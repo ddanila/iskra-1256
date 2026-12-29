@@ -67,7 +67,7 @@ class Runs:
         physical=None,
         kib=4,
     ):
-        if kib not in ((4, 8) if self.compare else (4, 8, 16, 32, 48, 64)):
+        if kib not in (4, 8, 16, 32, 48, 64):
             raise ValueError(kib)
         options = [] if tape is None else ["1", "0", str(len(tape))]
         rom = bytearray(image("p7"))

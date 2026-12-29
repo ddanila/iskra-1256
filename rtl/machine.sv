@@ -15,7 +15,7 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
                       parameter GROUP_K=0, ARITHMETIC_C4=0,
                       parameter [5:0] PIN15=6'bxxxxxx,
                       parameter WRITEBACK=0, EMPTY_EXPANSION=0, GUARD_ROM=0,
-                      parameter EXPANSION=0, DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
+                      parameter BOARDS=1, DECIMAL=0, READ_W=0, SUBTRACT=0, FIELDS=0, INDEXED_ROM=0, PERIPHERAL=0,
                       parameter [3:0] PIN13=4'hx)(input clk,clear,commit,reset_key,x30_low,
                input [7:0] data, input [3:0] pin14,
                output [14:0] address, output [7:0] rgm, output [3:0] sp,
@@ -398,9 +398,10 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire wide_n = LOCAL_BYTE ? 1'b1 : 1'bx;
     wire [15:0] pins_n;
     p2_board resolve(port_n,drive_mask,access_set,RELEASED_HIGH!=0,pins_n);
-    // Address 12 selects a second independent board only in the expansion trial.
+    // Address lines 12..15 choose an installed 4 KiB board. A missing one never answers.
+    wire [3:0] board=~pins_n[15:12];
     wire resolved = (^{pins_n,write} !== 1'bx);
-    wire eligible = resolved && &pins_n[15:13] && (EXPANSION || pins_n[12]);
+    wire eligible = resolved && {1'b0,board}<BOARDS;
     wire access_wait = LOCAL_BYTE && events[11];
     assign timeout = EMPTY_EXPANSION && access_wait && resolved && !eligible;
     // Never use an unresolved accumulator as a ROM index or device byte.
@@ -442,20 +443,34 @@ module machine_core #(parameter LOCAL_BYTE=0, RELEASED_HIGH=0, CYCLE_FEEDBACK=0,
     wire [7:0] store_byte = part==2 ? {~rio[3:0],4'hx} :
                             part==1 ? {4'hx,~rio[3:0]} : ~rio;
     wire [11:0] ram_address=dec_busy ? {7'b0,dec_address} : ~pins_n[11:0];
-    wire base_pending,base_answer,extra_pending,extra_answer;
-    wire [15:0] base_response,extra_response;
-    wire second=!dec_busy && (pending ? extra_pending : start_call &&
-                (EXPANSION && !pins_n[12]));
-    assign pending=base_pending || extra_pending;
-    assign answered=base_answer || extra_answer;
-    assign response=extra_pending ? extra_response : base_response;
-    p2_transaction ram(commit,clear,dec_busy ? dec_call : call && !second,ready,ram_address[11:1],
+    // One bit or word for each board. A board keeps its call until the release.
+    // The decimal sequence addresses only the stock board.
+    wire [15:0] board_pending,board_answered;
+    wire [255:0] board_response;
+    wire [15:0] board_select=pending ? board_pending : {15'b0,start_call} << board;
+    assign pending=|board_pending;
+    assign answered=|board_answered;
+    reg [15:0] board_word;
+    integer replying;
+    always @* begin
+        board_word=board_response[15:0];
+        for(replying=1;replying<16;replying=replying+1)
+            if(board_pending[replying]) board_word=board_response[16*replying+:16];
+    end
+    assign response=board_word;
+    p2_transaction ram(commit,clear,dec_busy ? dec_call : call && board_select[0],ready,ram_address[11:1],
                        dec_busy ? dec_write : write,1'b0,ram_address[0],
                        {8'hxx,dec_busy ? dec_result : store_byte},dec_busy ? 2'b00 : part,
-                       base_pending,base_answer,base_response);
-    p2_transaction expansion(commit,clear,call && second,ready,ram_address[11:1],
-                       write,1'b0,ram_address[0],{8'hxx,store_byte},part,
-                       extra_pending,extra_answer,extra_response);
+                       board_pending[0],board_answered[0],board_response[15:0]);
+    for(genvar n=1;n<16;n=n+1) begin: more
+        if(n<BOARDS) begin: fitted
+            p2_transaction ram(commit,clear,!dec_busy && call && board_select[n],ready,ram_address[11:1],
+                               write,1'b0,ram_address[0],{8'hxx,store_byte},part,
+                               board_pending[n],board_answered[n],board_response[16*n+:16]);
+        end else begin: missing
+            assign {board_pending[n],board_answered[n],board_response[16*n+:16]}=18'b0;
+        end
+    end
     always @(posedge commit or posedge clear) begin
         if (clear) begin
             withdrawn <= 0;

@@ -56,8 +56,7 @@ replays the printed key choices, checks repairs against a clean listing
 and compares the [firmware-written zones](media.md) with the timed
 [П12 recording](p12.md). It checks cold reception under the base, 01 and
 02 CRB profiles and compares the base bus and instruction traces on both
-CPU models. The 64 KiB chess program runs on one, since the circuit has
-no such memory board. The screen digests cover four different screens of each
+CPU models. The screen digests cover four different screens of each
 game, reached by the keys in `PLAYS`. The tape files represent emulator data and connector events.
 Neither is audio for a domestic recorder.
 

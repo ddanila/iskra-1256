@@ -15,6 +15,11 @@ static void fill(iskra_ram *ram,unsigned seed) {
   }
 }
 
+/* The boards behind the stock one. Random patterns differ from board to board. */
+static inline void fill_more(iskra_state *s,unsigned seed) {
+  for(unsigned b=1;b<s->experiment.boards;b++) fill(s->ram+b,seed<5 ? seed : seed+b-1);
+}
+
 static inline void reset(iskra_machine *m) {
   iskra_machine_reset(m,true);
   assert(iskra_machine_tick(m)==ISKRA_HELD_RESET);

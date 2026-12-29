@@ -177,10 +177,13 @@ five minutes.
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
 the errors, the limits, incomplete tapes and the way with one cassette. RAM holds random
-bytes at power-on. The circuit model repeats the compilation of GCD up to `NEW TAPE`, for
-two generations of the compiler, and the run of the result. It agrees at every
-instruction. It has 8 KiB of data RAM and cannot change cassettes, so the compiler has
-compiled itself and recorded programs on the functional processor only.
+bytes at power-on.
+
+The [circuit model](circuit-boot.md) repeats the way with one cassette for GCD, from
+power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
+program, and agrees with the functional processor at every instruction and in the RAM and
+the cassette at the end. `make fast-self` does the same with the compiler as the program,
+in 16 KiB of data RAM.
 
 ## Monitor protocol
 

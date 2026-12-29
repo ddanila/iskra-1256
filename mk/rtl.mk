@@ -93,12 +93,14 @@ rtl-verify: $(if $(filter verilator,$(TRAINER_SIM)),rtl-four-state)
 
 $(TRAINER_RTL)/obj8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(TRAINER_RTL)
-	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GEXPANSION=1 --Mdir $(TRAINER_RTL)/obj8 -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GBOARDS=2 --Mdir $(TRAINER_RTL)/obj8 -Wno-fatal $(filter %.sv,$^)
 build/keyboard8.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
-	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.EXPANSION=1 -o $@ $(filter %.sv,$^)
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.BOARDS=2 -o $@ $(filter %.sv,$^)
 $(TRAINER_RTL)/obj-timed/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(TRAINER_RTL)
 	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 -GDECIMAL_TIMING=1 --Mdir $(TRAINER_RTL)/obj-timed -Wno-fatal $(filter %.sv,$^)
+build/keyboard64.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
+	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.BOARDS=16 -o $@ $(filter %.sv,$^)
 build/keyboard-timed.vvp: $(TRAINER_SV) cosim/rtl_coverage.svh | build/bosgi/masks.hex
 	iverilog -g2012 -Wall -s startup_integrated -Pstartup_integrated.GUARDED=1 -Pstartup_integrated.DECIMAL_TIMING=1 -o $@ $(filter %.sv,$^)
 
@@ -108,11 +110,14 @@ decimal-timing:
 	iverilog -g2012 -Wall -s decimal_timing_check -o $(TRAINER_RTL)/timing.vvp rtl/*.sv cosim/decimal_projection.sv cosim/decimal_timing_check.sv
 	vvp $(TRAINER_RTL)/timing.vvp
 
+# 4 KiB memory boards: every size that the address lines 12-15 can divide evenly.
+BOARD_COUNTS = 1 2 4 8 16
 .PHONY: expansion-boundaries
 expansion-boundaries:
 	mkdir -p $(TRAINER_RTL)
-	iverilog -g2012 -Wall -s expansion_check -o $(TRAINER_RTL)/expansion.vvp rtl/*.sv cosim/expansion_check.sv
-	vvp $(TRAINER_RTL)/expansion.vvp
+	set -e; for n in $(BOARD_COUNTS); do \
+	  iverilog -g2012 -Wall -s expansion_check -Pexpansion_check.BOARDS=$$n -o $(TRAINER_RTL)/expansion-$$n.vvp rtl/*.sv cosim/expansion_check.sv; \
+	  vvp $(TRAINER_RTL)/expansion-$$n.vvp; done
 
 .PHONY: decimal-timing-formal
 # The second SAT invocation must find a counterexample to "second is
@@ -135,7 +140,7 @@ ram64-investigate: functional circuit-library-tools
 	$(PYTHON) -m tools.ram64
 
 .PHONY: expansion-rtl expansion-integrated-diff expansion-programs expansion-verify
-expansion-rtl: expansion-boundaries $(EXPANSION_TOOLS)
+expansion-rtl: expansion-boundaries $(EXPANSION_TOOLS) build/keyboard64.vvp
 	$(PYTHON) -m tools.expansion_rtl --probe
 	$(PYTHON) -m tools.trainer_rtl matrix --ram 8
 expansion-integrated-diff: $(EXPANSION_TOOLS)
@@ -169,7 +174,7 @@ $(RESEARCH)/edges: cosim/keyboard_edges.c cosim/branch.h cosim/contact_schedule.
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -DISKRA_FORK -I$(CORE) $< $(MACHINE) $(CORE)/screen.c
 $(RESEARCH)/fork/Vstartup_integrated $(RESEARCH)/fork8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
 	mkdir -p $(RESEARCH)
-	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring fork8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
+	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring fork8,$@),-GBOARDS=2) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
 
 .PHONY: decimal-invalid-exhaustive rtl-checkpoint-verify decimal-invalid-verify
 decimal-invalid-exhaustive: decimal-gates decimal-rtl
@@ -191,7 +196,7 @@ decimal-timing-wave: decimal-timing
 # Reproduce the original compiler settings independently of the fast build.
 $(TRAINER_RTL)/ref/Vstartup_integrated $(TRAINER_RTL)/ref8/Vstartup_integrated: $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(@D)
-	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring ref8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -DISKRA_RESOLVED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring ref8,$@),-GBOARDS=2) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
 rtl-performance-verify: $(TRAINER_RTL)/ref/Vstartup_integrated $(RTL_TOOLS) $(TRAINER_RTL)/obj/Vstartup_integrated rtl-checkpoint-verify
 	ulimit -c 0; $(PYTHON) -m tools.rtl_performance --quick
 rtl-benchmark: $(TRAINER_RTL)/ref/Vstartup_integrated $(TRAINER_RTL)/ref8/Vstartup_integrated $(EXPANSION_TOOLS) $(TRAINER_RTL)/obj/Vstartup_integrated $(TRAINER_RTL)/obj8/Vstartup_integrated functional workload-catalog
@@ -202,7 +207,7 @@ rtl-research-verify: rtl-extended-verify rtl-performance-verify decimal-timing-p
 NEXT_RTL = $(TRAINER_RTL)/packed/Vstartup_integrated $(TRAINER_RTL)/packed8/Vstartup_integrated
 $(NEXT_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh
 	mkdir -p $(@D)
-	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GBOARDS=2) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^)
 
 PHYSICAL = rtl/control.sv rtl/alu.sv rtl/datapath.sv rtl/flags.sv cosim/decimal_physical.sv
 .PHONY: decimal-physical-verify
@@ -215,7 +220,7 @@ decimal-physical-verify: decimal-net-audit decimal-invalid-exhaustive
 PROFILE_RTL = $(TRAINER_RTL)/profile/Vstartup_integrated $(TRAINER_RTL)/profile8/Vstartup_integrated
 $(PROFILE_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh cosim/profile.cpp
 	mkdir -p $(@D)
-	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PROFILE -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/profile.cpp)
+	verilator --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PROFILE -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring 8/,$@),-GBOARDS=2) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/profile.cpp)
 
 .PHONY: rtl-checkpoint-extended decimal-entier-verify
 rtl-checkpoint-extended: trainer functional workload-catalog build/bosgi/masks.hex $(RESEARCH)/edges $(RESEARCH)/fork/Vstartup_integrated $(RESEARCH)/fork8/Vstartup_integrated
@@ -233,8 +238,9 @@ rtl-performance-extended: rtl-profile rtl-checkpoint-extended
 rtl-packed-verify: memory expansion-boundaries
 	iverilog -g2012 -Wall -DISKRA_PACKED -s memory_check -o $(TRAINER_RTL)/packed-memory.vvp rtl/ram.sv rtl/memory.sv cosim/memory_check.sv
 	vvp $(TRAINER_RTL)/packed-memory.vvp
-	iverilog -g2012 -Wall -DISKRA_PACKED -s expansion_check -o $(TRAINER_RTL)/packed-expansion.vvp rtl/*.sv cosim/expansion_check.sv
-	vvp $(TRAINER_RTL)/packed-expansion.vvp
+	set -e; for n in $(BOARD_COUNTS); do \
+	  iverilog -g2012 -Wall -DISKRA_PACKED -s expansion_check -Pexpansion_check.BOARDS=$$n -o $(TRAINER_RTL)/packed-expansion-$$n.vvp rtl/*.sv cosim/expansion_check.sv; \
+	  vvp $(TRAINER_RTL)/packed-expansion-$$n.vvp; done
 rtl-profile: rtl-packed-verify
 rtl-research-verify: decimal-physical-verify decimal-entier-verify rtl-checkpoint-extended rtl-packed-verify
 .PHONY: rtl-fast
@@ -244,7 +250,7 @@ rtl-fast: $(NEXT_RTL) rtl-packed-verify build/keyboard-edges build/bosgi/masks.h
 BATCH_RTL = $(RESEARCH)/batch/Vstartup_integrated $(RESEARCH)/batch8/Vstartup_integrated
 $(BATCH_RTL): $(TRAINER_SV) cosim/rtl_coverage.svh cosim/checkpoint.cpp
 	mkdir -p $(RESEARCH)
-	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring batch8,$@),-GEXPANSION=1) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
+	verilator --cc --exe --build --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -DISKRA_FORK -j $(TRAINER_JOBS) --top-module startup_integrated -GGUARDED=1 $(if $(findstring batch8,$@),-GBOARDS=2) --Mdir $(@D) -Wno-fatal $(filter %.sv,$^) $(abspath cosim/checkpoint.cpp)
 
 .PHONY: rtl-ram-proof rtl-checkpoint-batch rtl-checkpoint-benchmark rtl-explore rtl-explore-extended rtl-explore-verify rtl-explore-report rtl-discovery-verify
 rtl-ram-proof: rtl-packed-verify

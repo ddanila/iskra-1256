@@ -53,6 +53,11 @@ static void memory_image(const iskra_ram *ram) {
   fwrite(bytes,1,sizeof bytes,stdout);
 }
 
+static void memory_images(const iskra_state *s) {
+  memory_image(s->ram);
+  for(unsigned b=1;b<s->experiment.boards;b++) memory_image(s->ram+b);
+}
+
 static iskra_screen screen;
 static void video(void) {
   uint8_t raster[ISKRA_RASTER_BYTES];
@@ -86,10 +91,10 @@ static void event(iskra_machine *m,unsigned edge,unsigned pc) {
     iskra_memory_request r=s->memory.request;
     iskra_word w=r.write ? r.data : s->memory.response;
     if(binary) {
-      unsigned addr=4096*s->second_bank+2*r.address+r.upper;
+      unsigned addr=4096*s->board+2*r.address+r.upper;
       uint8_t transfer[]={BE16(addr),r.write,r.field,w.data,w.known};
       fwrite(transfer,1,sizeof transfer,stdout);
-    } else printf("%x %x %x %x %x\n",4096*s->second_bank+2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
+    } else printf("%x %x %x %x %x\n",4096*s->board+2*r.address+r.upper,r.write,r.field,w.data&255,w.known&255);
   }
 }
 
@@ -125,19 +130,20 @@ int main(int argc,char **argv) {
   iskra_screen_init(&screen);
   iskra_machine m;
   iskra_profile profile=iskra_circuit_boot();
-  bool expanded=profile.experiment.expansion=getenv("ISKRA_EXPANSION")!=NULL;
+  /* The seed of the added boards, and how many boards there are in all. */
+  const char *extra=getenv("ISKRA_EXPANSION"),*boards=getenv("ISKRA_BOARDS");
+  profile.experiment.boards=!extra ? 1 : boards ? atoi(boards) : 2;
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
   iskra_state *s=&m.state;
-  fill(&s->ram,seed);
-  if(expanded) {
-    unsigned extra=atoi(getenv("ISKRA_EXPANSION"));
-    if(extra>=sizeof seeds/sizeof *seeds) return 2;
-    fill(&s->expansion,extra);
+  fill(s->ram,seed);
+  if(extra) {
+    if((unsigned)atoi(extra)>=sizeof seeds/sizeof *seeds) return 2;
+    fill_more(s,atoi(extra));
   }
   binary=compact && getenv("ISKRA_BINARY");
   if(binary) {
-    if(!seed || (expanded && !atoi(getenv("ISKRA_EXPANSION"))) || getenv("ISKRA_GUARD")) return 2;
+    if(!seed || (extra && !atoi(extra)) || getenv("ISKRA_GUARD")) return 2;
     fputs("ISK1",stdout);
   }
   unsigned limit=getenv("ISKRA_RETIRE_LIMIT") ? atoi(getenv("ISKRA_RETIRE_LIMIT")) : 0;
@@ -199,7 +205,7 @@ int main(int argc,char **argv) {
         unsigned ap=iskra_machine_observe(&m).address;
         fprintf(stderr,"guard %04x %02x after %u\n",ap,rom[ap],retired);
         printf("%x %x %x %x\n",ap,rom[ap],retired,edge);
-        memory_image(&s->ram); if(expanded) memory_image(&s->expansion);
+        memory_images(s);
         return ferror(stdout);
       }
       if (result!=ISKRA_PROGRESS) {
@@ -276,15 +282,14 @@ int main(int argc,char **argv) {
               s->memory.request.data.data&255);
 #endif
     if (limit && retired==limit) {
-      memory_image(&s->ram);
-      if(expanded) memory_image(&s->expansion);
+      memory_images(s);
       return ferror(stdout);
     }
     if (!wait) continue;
     if(stopping || until_stop || interrupt_at) return 2;
     fprintf(stderr,"wait %04x after %u retirements and %u steps\n",pc,retired,edge+1);
     if (!scripted) assert(pc==(delivered ? 0x2ba : 0x183a) && display==delivered+1);
-    memory_image(&s->ram); if(expanded) memory_image(&s->expansion);
+    memory_images(s);
 #ifdef ISKRA_FORK
     if(checkpoint && delivered+1==checkpoint) {
       fprintf(stderr,"checkpoint %u %ld\n",retired,ftell(stdout));

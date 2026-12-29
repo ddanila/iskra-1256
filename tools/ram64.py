@@ -260,11 +260,10 @@ def investigate():
                 run = session(kib, (*prefix, PROBE), ISKRA_JOURNEY=str(path))
                 check(run, [ERROR if kib == 64 and not scanned else "= 7.0000000"])
                 probes.append(trace(run, scanned))
-                if kib in (4, 8):
-                    run["id"] = f"ram64-{kib}-" + ("scan" if scanned else "cold")
-                    circuit = circuit_library.replay(run, False, run["retired"])
-                    require(circuit["matched"], circuit)
-                    circuits.append(circuit)
+                run["id"] = f"ram64-{kib}-" + ("scan" if scanned else "cold")
+                circuit = circuit_library.replay(run, False, run["retired"])
+                require(circuit["matched"], circuit)
+                circuits.append(circuit)
             print(f"{kib:2} KiB   cold {probes[-2]['window']}   СЧЕТ {probes[-1]['window']}")
         for prefix in (("СБРОС",), ("#1=>А00", "СБРОС")):
             run = photo(64, prefix, ISKRA_JOURNEY=str(path))

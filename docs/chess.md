@@ -470,8 +470,7 @@ where every move loses and draws late in the 50-move count have their own
 checks.
 
 `make chess-rate RATE="strong sf1320 60"` repeats one row of the rating. It
-needs Stockfish. `make chess-verify` replays a short game of the 4 KiB
-П7 program and of the ROM on the [circuit model](circuit-boot.md). The circuit has no 64 KiB
-memory board, so the large П7 program has run only on the fast model.
+needs Stockfish. `make chess-verify` replays a short game of both П7
+programs and of the ROM on the [circuit model](circuit-boot.md).
 
 The [typing guides](distribution.md) page covers the tape files.

@@ -92,13 +92,13 @@ int main(int argc, char **argv) {
       p.experiment.read_w=strchr(flags,'8')!=NULL;
     }
     if (!iskra_machine_init(&m,rom,sizeof rom,p)) return 2;
-    fill(&m.state.ram,seed);
+    fill(m.state.ram,seed);
     run(&m,"power",seed);
     if (argc==2) {
       reset(&m);
       run(&m,"reset_after_stop",seed);
       iskra_machine_power(&m);
-      fill(&m.state.ram,seed);
+      fill(m.state.ram,seed);
       reset(&m);
       run(&m,"immediate_reset",seed);
     }

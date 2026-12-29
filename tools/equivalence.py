@@ -189,7 +189,8 @@ def memory_checks(check, task, c, rtl):
         if task != "arithmetic":
             check("rtl-address", memory.rtl_proof, "address_proof")
             check("rtl-memory", memory.rtl_proof, "memory_proof")
-            check("rtl-expansion-trial", memory.rtl_proof, "memory_proof", True)
+            for boards in (2, 4, 8, 16):
+                check(f"rtl-boards-{boards}", memory.rtl_proof, "memory_proof", boards)
 
 
 # Edits of functional.c that a proof must reject, with the failing property.
@@ -337,7 +338,7 @@ def main():
                   "Settled binary pins, literal Cn low, /232 sampling outside IV.t2 with overrides inactive. "
                   "C capacities 4/8/16/32/48/64 KiB. RTL covers datapath, ARITHMETIC_C4=1, capture, "
                   "branch decisions, address ports and six-edge packed byte transactions. "
-                  "4 KiB local, EXPANSION=1 selection trial only. Decimal arithmetic requires valid "
+                  "4 KiB local, selection only for up to 16 boards. Decimal arithmetic requires valid "
                   "participating BCD digits. Invalid aliases are rejected before writes by C. "
                   "RTL TIMED=1 trial=0, 16 samples arbitrary valid data, 32 with zero data.")
 

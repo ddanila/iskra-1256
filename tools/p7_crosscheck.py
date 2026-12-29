@@ -51,8 +51,8 @@ def sequence_trials(good, jobs):
 
 
 def supported(name):
-    kib, _, _, adc, _tape, _ = CASES[name]["config"]
-    return kib <= 8 and adc != 2
+    _, _, _, adc, _tape, _ = CASES[name]["config"]
+    return adc != 2
 
 
 def select(singles, eligible):

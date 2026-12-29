@@ -292,8 +292,8 @@ static void run(unsigned kib) {
   const bool attached=getenv("ISKRA_CARD")!=NULL;
   iskra_profile profile=iskra_circuit_boot();
   profile.experiment.decimal=true;
-  profile.experiment.expansion=kib>=8;
-  assert(kib==4 || kib==8);
+  assert(kib && kib<=64 && kib%4==0);
+  profile.experiment.boards=kib/4;
   assert(iskra_machine_init(&m,rom,sizeof rom,profile));
   m.valid=valid;
   if(entry==256) reset(&m);
@@ -304,11 +304,11 @@ static void run(unsigned kib) {
   iskra_state *s=&m.state;
   iskra_keyboard *k=&s->keyboard;
   (void)seeds; /* This replay uses only the zero-filled power state. */
-  fill(&s->ram,1); fill(&s->expansion,1);
+  fill(s->ram,1); fill_more(s,1);
   for(unsigned i=0;i<sizeof initial;i++) if(initial[i]) {
     iskra_memory_bus bus={0};
     iskra_memory_request w={.address=i/2,.upper=i&1,.write=true,.data={initial[i],255}};
-    assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,&s->ram));
+    assert(iskra_memory_begin(&bus,w) && iskra_memory_answer(&bus,s->ram));
   }
   unsigned pc=entry,last=0,live=0;
   int operand=-1, lookup=-1;
@@ -390,7 +390,7 @@ static void run(unsigned kib) {
       iskra_word data=r.write ? r.data : s->memory.response;
       unsigned mask=r.field==1 ? 15 : r.field==2 ? 240 : 255;
       if((data.known&mask)!=mask) {printf("S %u %04x unknown_ram\n",retired,pc); return;}
-      memory_event(r.write,4096*s->second_bank+r.address*2+r.upper,data.data,mask);
+      memory_event(r.write,4096*s->board+r.address*2+r.upper,data.data,mask);
     }
     if(ev&ISKRA_EV_IO_CALL) {
       if(s->io.command==13) polled=false;
@@ -502,7 +502,7 @@ int main(int argc,char **argv) {
 #else
     iskra_memory_bus bus={0};
     assert(iskra_memory_begin(&bus,(iskra_memory_request){.address=(i%4096)/2,.upper=i&1}));
-    assert(iskra_memory_answer(&bus,i>=4096 ? &m.state.expansion : &m.state.ram));
+    assert(iskra_memory_answer(&bus,m.state.ram+i/4096));
     if(bus.response.known==255) printf("%02x",bus.response.data);
     else printf("??");
 #endif
