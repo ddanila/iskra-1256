@@ -16,6 +16,7 @@ def linked(source, lib="", entry="main.fast", args=None):
 
 def run(image):
     d = image["debug"]
+    end = (image.get("segments") or [image])[-1]["debug"]
     ram = bytearray(4096)
     for k, v in d["initial"].items():
         ram[k] = v
@@ -24,11 +25,11 @@ def run(image):
         image["kind"],
         ram,
         d.get("origin", 0),
-        d["done"],
-        d["trap"] or 65535,
+        end["done"],
+        end["trap"] or 65535,
         boot=d if "tape" in d else None,
     )
-    result = read(ram, d["frames"].get("main", {}).get("result", ()))
+    result = read(ram, end["frames"].get("main", {}).get("result", ()))
     return timing, result, ram, display
 
 
@@ -52,6 +53,7 @@ class Link(unittest.TestCase):
                     "decimal.fast": 0x9007199254741000,
                     "mandelbrot.fast": 0,
                     "patch.asm": 0,
+                    "segments.fast": 54,
                 }[spec["entry"]],
             )
             if i in (2, 5):
