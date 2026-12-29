@@ -41,23 +41,36 @@ results under the same conditions as [the П7 programs](docs/chess.md#how-strong
 
 ## П7 programs in FAST Interactive
 
-Port the games and the slow demonstrations, and change the language where a port needs it.
-Every common program must still compile with native FAST and give the same results.
-[What П7 programs need](docs/interactive.md#what-п7-programs-need) lists the gaps.
+The games are [ported](docs/interactive.md#ports-of-п7-programs). Make
+[Survey 1](software/survey1.txt) the first scientific port. Both surveys raise
+fractions only to whole powers from 2 through 6, so they can run before FAST has
+logarithms or trigonometry.
 
-The games are [ported](docs/interactive.md#ports-of-п7-programs). Next, close the gaps in
-this order. `make interactive-features` counts the programs that use each feature.
-
-1. **Fractions with their functions.** Add fractions together with powers, logarithms,
-   sines and square roots, because the П7 programs that calculate with fractions need
-   both. The workbooks and surveys wait for this. Start from the
-   [notes on where they fit](docs/interactive.md#room-for-fractions).
-2. **External devices.** Read converters and drive outputs, as the crane program does.
+1. **Define decimal arithmetic.** Start with [packed decimal fractions](docs/interactive.md#room-for-fractions)
+   and aim for eight significant digits. Specify the exponent range, rounding after
+   each operation, conversions between integers and fractions, and error handling.
+   Check both FAST implementations against an independent reference at full precision.
+2. **Run the surveys.** Add the four operations, input, printing and text conversion.
+   Check the [manual example](software/manual-convert.txt), then extend whole powers
+   to fractional bases. Port Survey 1 and [Survey 2](software/survey2.txt). Replay
+   the [five markers](docs/compatibility.md#mine-surveying-1986) and compare settlements
+   and horizontal movements with П7. Follow the [printer listing](docs/applied.md#comparing-with-the-1986-printer-listings)
+   for the sign of the movement and the intervals used for slope and strain.
+3. **Add functions as ports need them.** Start with natural logarithms for the
+   [acid and base workbooks](docs/compatibility.md#analytical-chemistry-workbook-1993),
+   then square root, sine and tangent for [Izluchatel](software/izluchatel.txt).
+4. **External devices.** Read converters and drive outputs, as the crane program does.
    Checking this needs evidence about the real devices.
 
-Each addition must work in both kinds of FAST, with a П7 pair in the feature table. Add
-features while the 16 KiB ROM has room, and optimize the ROM for size when it runs out.
-Fractions will need that, since П7 spends more ROM on them than is free now.
+Every common program must give the same results when typed and compiled. Give each
+new operation a П7 pair in [the feature table](docs/interactive.md#what-п7-programs-need).
+Distinguish uses in the original listings from gaps that still block a port.
+For example, Eclipse already reads its pictures from tape.
+
+Keep the 16 KiB ROM and 4 KiB RAM targets. Measure the decimal prototype before
+packing the ROM further. Report free bytes in each bank, peak call depth and
+temporary RAM for nested expressions. Run `make interactive-p7-check` to catch
+slowdowns in existing integer programs.
 
 Separately, speed up fixed-point multiplication in native FAST, which takes three
 times as long as the ROM over the common Mandelbrot.
