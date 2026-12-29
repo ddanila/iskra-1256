@@ -648,7 +648,7 @@ adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return ada
 	$(PYTHON) -m tools.slot report
 
 # FAST Interactive runs programs from RAM on the stock machine.
-.PHONY: interpreter-tools interactive-test interactive-release interactive-p7 interactive-p7-check interactive-features interactive-ports
+.PHONY: interpreter-tools interactive-test interactive-release interactive-p7 interactive-p7-check interactive-features interactive-ports interactive-fractions
 build/interactive/observe: cosim/interactive.c cosim/physical.h $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
@@ -663,3 +663,5 @@ interactive-features: interpreter-tools functional
 	$(PYTHON) -m tools.interactive.features
 interactive-ports: interpreter-tools functional
 	$(PYTHON) -m tools.interactive.ports
+interactive-fractions: interpreter-tools functional
+	$(PYTHON) -m tools.interactive.fractions

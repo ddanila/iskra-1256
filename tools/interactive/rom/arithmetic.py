@@ -115,13 +115,14 @@ RET""",
     radius = src.split("radius:")[1].split(".org")[0]
     yield "align", src.split("align:")[1].split("update:")[0]
     setup = "ADD B0\nST BB\nADD B1\nST BC\nADD B2\nST BD\nADD B3\nST BE\n"
-    yield "radius", radius
-    yield "fn_norm", setup + "CALL radius\nADD BF\nST B0\nST B1\nRET"
+    # Both take the operands without their signs.
+    sizes, check = radius.split("check:")
+    yield "sized", setup + sizes + "check:\nRET"
+    yield "radius", check
+    yield "fn_norm", "CALL sized\nCALL radius\nADD BF\nST B0\nST B1\nRET"
     yield (
         "fn_qmul",
-        setup
-        + radius.split("check:")[0]
-        + """check:
+        """CALL sized
 ADD BB
 ST B0
 ADD BC
@@ -170,6 +171,8 @@ def length(text):
             total += (
                 len(s.split(","))
                 if s.startswith(".byte")
+                else int(s.split()[1])
+                if s.startswith(".room")
                 else 2
                 if s.startswith(("DISPATCH", "CALL13"))
                 else size(s)
@@ -228,20 +231,6 @@ go power""",
         "invert",
         "".join(f"ADD {b}\nXORI 255\nST {b}\n" for b in ("B0", "B1")) + "RET",
     )
-    yield (
-        "minus",
-        """SUB B0
-ST B0
-BW2 none
-SUB B1
-SUBK 1
-ST B1
-RET
-none:
-SUB B1
-ST B1
-RET""",
-    )
     # Divide without signs. B7 has that of the dividend and B9 of the quotient.
     yield (
         "sizes",
@@ -252,7 +241,7 @@ CALL negate
 inc B9
 second:
 lt B1 128 ready
-CALL minus
+CALL fr_turn
 inc B7
 ADD B9
 XORI 1
@@ -266,7 +255,7 @@ go split""",
 set B7 B9
 turn:
 eq B7 0 done
-go minus
+go fr_turn
 done:
 RET""",
     )
@@ -317,8 +306,7 @@ dec BC
 ne BC 0 loop
 RET
 bad:
-set err 3
-go failed""",
+fail 3""",
     )
 
 
@@ -552,8 +540,7 @@ JMP carry1
 wide:
 go widesplit
 zero:
-set err 11
-go failed""",
+fail 11""",
     )
     # The quotient fits a byte, so the high byte is the first remainder.
     yield (

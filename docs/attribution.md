@@ -72,7 +72,7 @@ or its notice disagrees.
 | `examples/trainer/triangle.txt` | adapted | Gordon College FORTRAN IV reference, author not named | year unknown | https://www.math-cs.gordon.edu/courses/cs323/FORTRAN/fortran.html |
 | `firmware/p7.asm` `firmware/standard.asm` `firmware/trainer.asm` `firmware/shared.inc` `firmware/p7/*` `firmware/trainer/*` | adapted | Искра-1256 ROM developers, not named | c. 1982 | https://github.com/radioegor146/iskra-1256 |
 | `software/sokoban.txt` | modern | LLM, Danila Sukharev | 2026 | https://github.com/ddanila/iskra-1256. Levels from Sokoban, Hiroyuki Imabayashi, Thinking Rabbit, 1982 |
-| `software/*.txt` `software/cascade-geometry/*` `software/film/*` `examples/trainer/*.txt` `examples/assembly/*.asm` `examples/assembly/lib/*` `examples/fast/*.asm` `examples/fast/*.fast` `examples/fast/*/*.asm` `examples/fast/*/*.fast` `examples/fast/projects/lib/*` | modern | LLM, Danila Sukharev | 2026 | https://github.com/ddanila/iskra-1256 |
+| `software/*.txt` `software/cascade-geometry/*` `software/film/*` `examples/trainer/*.txt` `examples/assembly/*.asm` `examples/assembly/lib/*` `examples/fast/*.asm` `examples/fast/*.fast` `examples/fast/*/*.asm` `examples/fast/*/*.fast` `examples/fast/*/*.fi` `examples/fast/projects/lib/*` | modern | LLM, Danila Sukharev | 2026 | https://github.com/ddanila/iskra-1256 |
 
 The first matching row applies. The modern games are new listings of older
 ideas. Their pages credit the originals, such as [Sokoban](sokoban.md),

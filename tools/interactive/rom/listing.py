@@ -2,7 +2,16 @@
 
 import json
 
-from .codes import FIRST_SIGNED, OPERAND, OPERATOR, SIGNED, SMALL, STATEMENTS, SYMBOL
+from .codes import (
+    FIRST_SIGNED,
+    FUNCTIONS,
+    OPERAND,
+    OPERATOR,
+    SIGNED,
+    SMALL,
+    STATEMENTS,
+    SYMBOL,
+)
 from .editor import NAMES
 from .translate import BYTE, INTEGER
 
@@ -25,6 +34,7 @@ HEAD = {
     "put": "PUT ",
     "input": "INPUT ",
     "inputs": "INPUT ",
+    "finput": "INPUT ",
     "key": "KEY ",
     "poll": "POLL ",
     "for": "FOR ",
@@ -36,6 +46,8 @@ HEAD = {
     "call": "",
     "proc": "PROC ",
     "word": "WORD ",
+    "fraction": "FRACTION ",
+    "farray": "FRACTION ",
     "byte": "BYTE ",
     "integer": "INTEGER ",
     "iarray": "INTEGER ",
@@ -43,13 +55,11 @@ HEAD = {
     "warray": "WORD ",
     "pages": "BYTE ",
     "table": "TABLE ",
-    "dec": "DEC ",
-    "dprint": "DPRINT ",
     "ask": "INPUT ",
-    "bcdadd": "BCDADD ",
-    "bcdsub": "BCDSUB ",
     "let": "",
     "leta": "",
+    "flet": "",
+    "fleta": "",
     "tell": "",
     "sdivto": "",
     "addto": "",
@@ -63,18 +73,16 @@ BODY = {
     "none": "rewind else break continue return repeat end endif endw endf endp",
     "expr": "if while until wait at print write put ask save load",
     "test": "elif",
-    "var": "input inputs key poll dprint",
-    "exact": "dec",
-    "carried": "bcdadd bcdsub",
-    "named": "for",
+    "var": "input inputs finput key poll",
+    "named": "for flet fraction",
     "let": "let",
-    "leta": "leta tell",
+    "leta": "leta fleta tell",
     "addto": "addto",
     "subto": "subto",
     "multo": "multo",
     "divto": "divto sdivto",
     "declare": "word byte integer",
-    "array": "array warray iarray",
+    "array": "array warray iarray farray",
     "pages": "pages",
     "table": "table",
     "call": "call",
@@ -301,51 +309,6 @@ JMP loop
 done:
 go newline""",
     )
-    yield (
-        "d_carried",
-        """CALL nameat
-say " = "
-CALL nameat
-CALL comma
-CALL nameat
-go newline""",
-    )
-    yield (
-        "d_exact",
-        """CALL nameat
-say " = "
-set A0 A0 9
-set A1 8
-set B8
-loop:
-dec A0
-page A4
-ADD.H [A0]
-ST B0
-CALL figure
-page A4
-ADD.L [A0]
-ST B0
-dec A1
-ne A1 0 more
-set B8 1
-more:
-CALL figure
-ne A1 0 loop
-go newline""",
-    )
-    # A digit, unless only zeros came before it.
-    yield (
-        "figure",
-        """ne B8 0 show
-eq B0 0 done
-set B8 1
-show:
-set B0 B0 48
-CALL char
-done:
-RET""",
-    )
     yield "comma", 'say ", "\nRET'
     yield "plainnumber", "set width\nCALL decimal\npage A4\nRET"
     yield (
@@ -414,13 +377,7 @@ CALL nameat
 operator:
 page A4
 inc A0
-ADD [A0]
-ANDI 31
-ST B8
-lt [A0] 32 plain
-ge B8 {len(SIGNED)} plain
-set B8 B8 {FIRST_SIGNED}
-plain:
+CALL symbolcode
 eq B8 !eol done
 set argp B8
 CALL symbol
@@ -441,6 +398,9 @@ RET""",
             "lit16",
             "inc A0\nset B0 [A0]\ninc A0\nset B1 [A0]\nfigures:\nCALL plainnumber\nJMP whole",
         ),
+        ("real", "CALL fconstant\nJMP whole"),
+        ("fvar", "CALL nameat\nJMP whole"),
+        *(("f" + f, f'say "{f.upper()}("\nJMP more') for f in FUNCTIONS),
         ("paren", 'say "("\nJMP more'),
         ("open", "JMP more"),
         ("neg", 'say "-"\nJMP more'),
@@ -452,7 +412,8 @@ RET""",
         ("number", 'say "NUMBER("\nJMP more'),
         ("text", "CALL inquotes\nJMP whole"),
     ]
-    same = {"witem": "item", "slice": "item", "same": "item", "signed": "open"}
+    same = {"witem": "item", "fitem": "item", "slice": "item", "same": "item"}
+    same |= {"signed": "open", "fraction": "open", **{f: "f" + f for f in FUNCTIONS}}
     yield (
         "specials",
         f"""ADD [A0]
@@ -487,6 +448,18 @@ ST B0
 CALL char
 RET""".replace("CALL mark", "CALL inquotes_mark"),
     )
+    # The operator at A0, whether or not it has a sign or a group behind it.
+    yield (
+        "symbolcode",
+        f"""ADD [A0]
+ANDI 31
+ST B8
+lt [A0] 32 plain
+ge B8 {len(SIGNED)} plain
+set B8 B8 {FIRST_SIGNED}
+plain:
+RET""",
+    )
     yield (
         "symbol",
         "ADD B8\nADDI lo(tab)\nTABLE\nST B9\neq B9 0 none\nADD B9\nCALL text1\n"
@@ -507,17 +480,7 @@ set [A1] 1
 page A4
 RET
 show:
-page 2
-set A2 {NAMES}
-loop:
-eq B9 0 found
-ADD.L [A2]
-ADD A2
-ADDK 1
-ST A2
-dec B9
-JMP loop
-found:
+CALL record
 ADD.H [A2]
 ST kind
 ADD.L [A2]
@@ -532,6 +495,25 @@ CALL char
 dec B9
 ne B9 0 each
 page A4
+RET""",
+    )
+    # The record of the name in slot B9, at A2 on page 2.
+    yield (
+        "record",
+        f"""ADD B9
+ANDI 63
+ST B9
+page 2
+set A2 {NAMES}
+loop:
+eq B9 0 found
+ADD.L [A2]
+ADD A2
+ADDK 1
+ST A2
+dec B9
+JMP loop
+found:
 RET""",
     )
     # Free the names that no line uses. Their slots keep their places.

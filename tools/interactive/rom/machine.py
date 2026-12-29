@@ -8,9 +8,10 @@ from ..observer import run
 from . import build
 from .codes import COMMANDS, WORDS, typed
 
-ALIAS = {"decimal": "dec", "true": "1", "false": "0"}
+ALIAS = {"true": "1", "false": "0"}
 LEX = re.compile(
-    r'"[^"]*"|<[A-Z]+>|0[xX][0-9a-fA-F_]+|0[bB][01_]+|[0-9][0-9_]*|[A-Za-z][A-Za-z0-9]*'
+    r'"[^"]*"|<[A-Z]+>|0[xX][0-9a-fA-F_]+|0[bB][01_]+|[A-Za-z][A-Za-z0-9]*'
+    r"|[0-9][0-9_]*(?:\.[0-9]*)?(?:[eE]-?[0-9]+)?|\.[0-9]+(?:[eE]-?[0-9]+)?"
     r"|[<>=!+*/-]=|[^\s]"
 )
 GLYPH = {c: contact for contact, c in reversed(list(typed().items()))}
@@ -38,6 +39,15 @@ def contacts(text):
             elif word in ("+=", "-=", "*=", "/="):
                 yield WORDS[word[0]][0]
                 yield WORDS["="][0]
+            elif re.match(r"(?!0[xb])[0-9.].*[.e]|\.[0-9]", low):
+                for c in low.replace("_", ""):
+                    yield (
+                        int(c)
+                        if c.isdigit()
+                        else KEYS["E"]
+                        if c == "e"
+                        else WORDS[c][0]
+                    )
             elif low[0].isdigit():
                 base = {"0x": 16, "0b": 2}.get(low[:2], 10)
                 yield from map(int, str(int(low.replace("_", ""), base)))

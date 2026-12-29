@@ -1,0 +1,84 @@
+// © LLM, Danila Sukharev, 2026. After software/workbook-redox.txt.
+// The potential of a solution while it is titrated with an oxidizer or a reducer.
+fraction f[18]
+fraction e[18]
+fraction first
+fraction second
+fraction acid
+fraction power
+fraction x
+word given
+word many
+word more
+
+// A potential, its number of electrons and whether hydrogen takes part.
+proc ask()
+    input x
+    write "ЧИСЛО ЭЛЕКТРОНОВ "
+    input more
+    write "УЧЕСТЬ ВОДОРОД? 1 ДА, 0 НЕТ "
+    input power
+    if power != 0
+        if given == 0
+            write "КОНЦЕНТРАЦИЯ ВОДОРОДА "
+            input acid
+            given = 1
+        end
+        write "КОЭФФИЦИЕНТ ВОДОРОДА "
+        input power
+        x += 0.058 / more * (ln(acid ^ power) / 2.3)
+    end
+end
+
+proc before(i)
+    x = f[i] / (1 - f[i])
+    if first > second
+        x = (1 - f[i]) / f[i]
+    end
+    e[i] = first + 0.058 / many * ln(x) / 2.3
+end
+
+proc after(i)
+    x = f[i] - 1
+    if first > second
+        x = 1 / x
+    end
+    e[i] = second + 0.058 / more * ln(x) / 2.3
+end
+
+proc point(i)
+    write i + 1 : 2, " ", f[i] : 5.3, " ", e[i] : 6.3
+end
+
+write "ПОТЕНЦИАЛ ВЕЩЕСТВА "
+ask()
+first = x
+many = more
+write "ПОТЕНЦИАЛ ТИТРАНТА "
+ask()
+second = x
+for i = 0 to 4
+    if i < 4
+        f[i] = 0.3 + 0.2 * i
+        before(i)
+    end
+    if i < 3
+        f[i + 15] = 1.1 + 0.2 * i
+        after(i + 15)
+    end
+    f[i + 4] = 0.991 + 0.002 * i
+    before(i + 4)
+    f[i + 10] = 1.001 + 0.002 * i
+    after(i + 10)
+end
+f[9] = 1
+e[9] = (many * first + more * second) / (many + more)
+put 3
+print "Е=", first : 5.3, " Z=", many, " Е=", second : 5.3, " Z=", more
+print " N   F     Е,V      !!  N   F     Е,V"
+for i = 0 to 8
+    point(i)
+    write "     !! "
+    point(i + 9)
+    print
+end

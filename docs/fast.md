@@ -96,8 +96,7 @@ be defined after the statement that calls it. `return` leaves it early.
 * `random(6)` gives a number from 0 to 5.
 * `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
 
-`print`, `write`, `put`, `at`, `input`, `key`, `poll`, `wait` and the packed decimal
-statements are described [with the keyboard](interactive.md#text-keys-and-time). The
+`print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` are described [with the keyboard](interactive.md#text-keys-and-time). The
 compiler links the display and keyboard routines that they need. Give the key contacts
 for `input` and `key` with `--key`. The limits on names and memory of the keyboard
 machine apply only when you load the program there.
@@ -119,6 +118,54 @@ the argument of a function are expressions of their own.
 
 A program keeps an integer in the two cells of a word, and assigning one to the other
 copies the bits.
+
+#### Fractions
+
+`fraction x = 0.5` holds eight decimal digits and an exponent from −64 to 63, and
+`fraction t[20]` up to 50 of them. `2.0`, `.5` and `1.5E-3` are fractional numbers.
+
+An expression is fractional if it contains a fraction, a fractional number or one of
+`sqrt`, `ln`, `exp`, `sin`, `cos`, `tan` and `atan`. All of it is then worked out in
+fractions. A value that goes to a fraction is fractional too.
+
+```text
+fraction x = 1 / 3      // 0.33333333
+print 1 / 3, " ", 1.0 / 3    // 0 0.33333333
+word n = integer(x * 10)     // 3
+```
+
+* A fraction goes to a whole variable, a parameter, a loop or `wait` only through
+  `integer(x)`, which cuts the digits after the point. An index, a condition and
+  `random( )` cut it themselves, so `if x` is false for 0.9. Write `if x != 0`.
+* A number above 65535 needs a point or an exponent: `1.5E6` or `1500000.0`.
+* Angles are in radians. `^` takes any power, but a negative number needs a whole one.
+* `and`, `or` and `not` join conditions here and give 1 or 0. `mod`, `xor`, `shl` and
+  `shr` need whole numbers.
+* `print x : 8.3` shows three decimals in eight columns, and `x : 8` as many as fit
+  the value. Further digits are cut, not rounded, as in П7. Without a width, numbers
+  outside 0.0001 to 99999999 appear as `1.5E12`.
+* `input x` and `number(text[0 : 8])` in a fractional expression accept a point and an
+  exponent. `text[0 : 8] = x` writes the digits.
+* A result above 9.9999999E63, a division by zero, `ln(0)` and `sqrt(-1)` stop the
+  program. One below 1E−64 becomes 0.
+* `save` and `load` take byte arrays only. A constant can be one fractional number, as
+  in `const g = 9.81`.
+
+The four operations give the exact result rounded to eight digits. For the
+functions this table counts the greatest error in units of the last digit, for random
+arguments. The times are for one call.
+
+| Function | Error | ms | П7 error | П7 ms |
+|---|---:|---:|---:|---:|
+| `sin` | 1.1 | 58 | 0.5 | 71 |
+| `cos` | 0.9 | 58 | 0.5 | 74 |
+| `tan` | 7.7 | 94 | 0.5 | 57 |
+| `atan` | 1.9 | 62 | 0.5 | 64 |
+| `sqrt` | 0.5 | 10 | 0.5 | 43 |
+| `ln` | 0.5 | 38 | 0.5 | 68 |
+| `exp` | 0.5 | 32 | 0.5 | 51 |
+
+`make interactive-fractions` measures both.
 
 #### Parts of a text
 
@@ -441,6 +488,7 @@ The trace records the first differing event within the step budget.
 | [Memory](../examples/fast/lib/memory.asm) | `fill_page` writes 256 bytes. `copy_page` copies source to destination. `checksum` sums one page modulo 256. Keep writable pages away from page zero. |
 | [Display](../examples/fast/lib/display.asm) | `clear`, `cursor` and `put` use device 5. Cursor coordinates are zero-based. Stay within the active screen. |
 | [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code. In [Move](../examples/fast/projects/move.fast) send a nonzero contact to advance, zero to stop. |
+| [Fractions](../examples/fast/lib/fraction.asm) | `fr_add`, `fr_sub`, `fr_mul`, `fr_div` and `fr_compare` work on two numbers in page zero. [Functions](../examples/fast/lib/functions.asm) and [text](../examples/fast/lib/fractext.asm) build on them. The compiler of common programs calls them through [these bindings](../examples/fast/lib/fractcall.asm). |
 | [Tape](../examples/fast/lib/tape.asm) | `tape_state` reads the drive and `tape_move` starts or stops it. `tape_put` and `tape_get` transfer a byte, and `tape_seek` finds the start of a zone. The FAST Interactive ROM uses the same routines. |
 
 For a deterministic keyboard replay on the CLI, send one contact each

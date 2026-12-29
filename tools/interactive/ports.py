@@ -8,9 +8,11 @@ flight, with the memory and the keys that each version takes.
 import argparse
 import random
 import re
+from bisect import bisect_left
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from statistics import geometric_mean, median
 
@@ -23,7 +25,7 @@ from .machines import OUT, compiled, stored, typed
 from .observer import Cassette, run
 from .rom.machine import after, contacts, finish
 
-SOURCES = Path("examples/fast/games")
+SOURCES = Path("examples/fast")
 P7_LIST = "ЛИСТ"
 WIDTH, HEIGHT = 64, 16
 # A mark below the letters that the display can show.
@@ -107,6 +109,12 @@ class Port:
     follow: Callable  # display and key events -> seconds of each step, what they show
     ram: int = 4096
     tapes: Callable | None = None  # what to insert for П7 and for FAST
+    file: str = ""  # the source, if it is not among the games
+    # How far a number may be from that of П7, besides one in its last digit.
+    error: float | None = None
+
+    def source(self):
+        return (SOURCES / (self.file or f"games/{self.name}.fi")).read_text()
 
 
 def gaps(times):
@@ -752,10 +760,15 @@ def pilot(play_):
 
 
 def program(name):
-    """The lines of a П7 listing, and what its session types after СЧЕТ."""
+    """The lines of a П7 listing up to СЧЕТ."""
     lines = listing(Path(f"software/{name}.txt")).splitlines()
-    start = lines.index("СЧЕТ") + 1
-    return lines[:start]
+    return lines[: lines.index("СЧЕТ") + 1]
+
+
+def session_of(name):
+    """What the session of a П7 listing types after СЧЕТ."""
+    lines = listing(Path(f"software/{name}.txt")).splitlines()
+    return lines[lines.index("СЧЕТ") + 1 :]
 
 
 def p7_keys(lines):
@@ -763,7 +776,8 @@ def p7_keys(lines):
 
 
 def play_p7(port, recorded):
-    lines = program(port.name)
+    # What goes to the printer appears on the display instead.
+    lines = [r.replace("СЕЛЕКТ(3,12,", "СЕЛЕКТ(3,5,") for r in program(port.name)]
     keys = p7_keys(lines)
     tape = recorded and Cassette(recorded)
 
@@ -803,7 +817,7 @@ def play(port):
     source = re.sub(
         r"const pace = \d+",
         "const pace = 0",
-        (SOURCES / (port.name + ".fi")).read_text(),
+        port.source(),
     )
     p7, fast = port.tapes() if port.tapes else (None, None)
     rows = {"П7": play_p7(port, p7)}
@@ -825,7 +839,7 @@ def play(port):
     )
     stats, events, _ = compiled(source, keys, tape=tape())
     rows["Native"] = dict(bytes=stats["rom"], keys=None, play=since(events, 0))
-    want = None
+    want, differ = None, []
     for machine, row in rows.items():
         seconds, seen = port.follow(*row.pop("play"))
         if not seconds or not seen:
@@ -833,6 +847,9 @@ def play(port):
         row["seconds"] = median(seconds)
         if want is None:
             want = seen
+        elif port.error is not None and machine == "Interactive":
+            differ = distant(port, want, seen)
+            want = seen  # both forms of FAST must agree in every digit
         elif len(seen) < len(want) or seen[: len(want)] != want:
             i = next(
                 (i for i, (a, b) in enumerate(zip(want, seen, strict=False)) if a != b),
@@ -842,7 +859,26 @@ def play(port):
                 f"{port.name} on {machine} differs at {i} of {len(want)}:\n"
                 f"{want[i]}\n{seen[i] if i < len(seen) else 'nothing'}"
             )
+    rows["П7"]["differ"] = differ
     return rows
+
+
+def distant(port, want, seen):
+    """The numbers of a table that are not those of П7, which must be close."""
+    if [len(row) for row in want] != [len(row) for row in seen]:
+        raise ValueError(f"{port.name} shows another table:\n{want}\n{seen}")
+    found = []
+    for ours, theirs in zip(seen, want, strict=True):
+        for a, b in zip(ours, theirs, strict=True):
+            if a == b:
+                continue
+            x, y = Decimal(a), Decimal(b)
+            unit = max(Decimal(1).scaleb(n.as_tuple().exponent) for n in (x, y))
+            if abs(x - y) >= unit:
+                found.append((ours[0], b, a))
+            if abs(x - y) > max(unit, abs(y) * Decimal(port.error)):
+                raise ValueError(f"{port.name} has {a} for {b} at {ours[0]}")
+    return found
 
 
 # An R-pentomino, whose first generations have no symmetry.
@@ -856,7 +892,7 @@ def pictures_of_eclipse():
     p7, fast = Cassette(), Cassette()
     _, writer = compile_show(load("eclipse"))
     run((*firmware(), {}), bytes(4096), p7_keys(writer), True, p7)
-    typed((SOURCES / "eclipse-art.fi").read_text(), tape=fast)
+    typed((SOURCES / "games/eclipse-art.fi").read_text(), tape=fast)
     return p7.data, fast.data
 
 
@@ -869,6 +905,66 @@ def film(events, keys):
             shown.append([letters(map(ord, row)) for row in screen.text()[:8]])
         screen.write(code)
     return gaps(times)[:FRAMES], shown[1 : FRAMES + 1]
+
+
+def shown(events, keys):
+    """All that a program showed, and how long it took to answer its keys."""
+    text = "".join(chr(c & 127) for c, _ in events)
+    times = [at for _, at in events]
+    spent = 0
+    for (_, pressed), (_, following) in zip(
+        keys, [*keys[1:], (0, 1 << 60)], strict=True
+    ):
+        answer = bisect_left(times, following)
+        if answer and times[answer - 1] > pressed:
+            spent += times[answer - 1] - pressed
+    return text, [spent / 1e7]
+
+
+def titration(events, keys):
+    """The points of a table by number, and the indicators."""
+    text, seconds = shown(events, keys)
+    points = re.findall(r"(\d+) +(\d\.\d{3}) +(-?\d+\.\d+)(?= *(?:!!|\r|\n))", text)
+    points = {int(n): (n, f, value) for n, f, value in points}
+    if sorted(points) != list(range(1, 19)):
+        raise ValueError(f"the table has points {sorted(points)}")
+    changes = re.findall(r"PT= *(\d+\.\d)", text)
+    return seconds, [*(points[n] for n in sorted(points)), tuple(changes)]
+
+
+def frequencies(events, keys):
+    """The rows of five numbers that a calculation prints for each frequency."""
+    text, seconds = shown(events, keys)
+    rows = [row.split() for row in re.split(r"[\r\n]+", text)]
+    rows = [
+        tuple(row)
+        for row in rows
+        if len(row) == 5 and all(re.fullmatch(r"-?[\d.]+(E-?\d+)?", n) for n in row)
+    ]
+    return [seconds[0] / max(len(rows), 1)], rows
+
+
+def markers(events, keys):
+    """The readings of a survey: by marker, by interval and the curvatures."""
+    text, seconds = shown(events, keys)
+    number = r" *(-?\d*\.\d+)"
+    found = set()
+    for row in text.replace("\r", "\n").split("\n"):
+        if re.match(r": +\d+ :", row):  # the table of П7
+            marker, *cells = [c.replace(" ", "") for c in row.split(":")[1:-1]]
+            found.add((marker, *cells[:4]))
+            cells = [c for c in cells[4:] if c]
+            if cells and "-" not in cells[0][1:]:
+                found.add((marker, cells.pop(0)))
+            if cells:
+                found.add(tuple(cells))
+        elif m := re.match(
+            r"(\d+(?:-\d+)?):" + number * 2 + r"\D*?" + number + r"\D*?" + number, row
+        ):
+            found.add(m.groups())
+        elif m := re.search(r" (\d+):" + number + r" 1/", row):
+            found.add(m.groups())
+    return seconds, sorted(found)
 
 
 def life_p7():
@@ -957,6 +1053,42 @@ def optics(wait):
 
 LANDING = walk(p7_keys(["123"]), "*", WALK, 15000)
 DROPPING = walk(b"", "X", SHIFTS, 6000)
+# The emitter: N^2, elements, losses, capacity, tangent and radius. Then Z and L/C of
+# its parts in the order of П7, which asks for the second L/C before Z. Last come RC,
+# LC, the frequencies, their step and the numbers of the device and the emitter.
+EMITTER = ["1.2", "6", "50", "0.000000002", "0.02", "0.03"]
+LINES = [
+    "7000",
+    "0.000004",
+    "0.000005",
+    "12000",
+    "15000",
+    "0.000003",
+    "9000",
+    "0.00002",
+    "20000",
+    "0.000008",
+]
+RANGE = ["10", "0.001", "20000", "24000", "500", "1", "2"]
+
+
+def calculation(
+    name, step, follow, p7=None, fast=None, more=(), first=(), file="", error=0
+):
+    """A port that asks for numbers and prints a table."""
+    p7 = p7 or session_of(name)
+    asked = p7[:-1] if name.startswith("workbook") else p7  # the choice of the display
+    return Port(
+        name,
+        step,
+        p7_keys([*p7, *more]),
+        p7_keys(fast or [*first, *asked]),
+        follow,
+        file=f"science/{file or name}.fi",
+        error=error,
+    )
+
+
 PORTS = [
     Port("motion", "step", DROPPING, DROPPING, falls),
     Port("life", "generation", life_p7(), life(), generations, ram=8192),
@@ -993,6 +1125,27 @@ PORTS = [
         tapes=pictures_of_eclipse,
     ),
     Port("junkyard", "move", salvage(15000), salvage(3000), chase),
+    calculation("survey1", "table", markers),
+    calculation("survey2", "table", markers),
+    calculation("workbook-acid", "table", titration, more=["1"], first=["1"]),
+    calculation(
+        "workbook-base",
+        "table",
+        titration,
+        more=["1"],
+        first=["2"],
+        file="workbook-acid",
+    ),
+    calculation("workbook-complex", "table", titration),
+    calculation("workbook-redox", "table", titration),
+    calculation(
+        "izluchatel",
+        "frequency",
+        frequencies,
+        [*EMITTER, *LINES, *RANGE],
+        [*EMITTER, *(LINES[i] for i in (0, 1, 3, 2, 8, 9, 4, 5, 6, 7)), *RANGE],
+        error=2e-6,
+    ),
 ]
 
 
@@ -1019,6 +1172,15 @@ def report(names=None):
             )
             if machine in faster and port.name not in PAUSED:
                 faster[machine].append(speed)
+    out.append("")
+    for port, rows in zip(ports, played, strict=True):
+        if port.error is not None:
+            differ = rows["П7"]["differ"]
+            text = "every digit as in П7"
+            if differ:
+                far = max(differ, key=lambda d: abs(1 - Decimal(d[2]) / Decimal(d[1])))
+                text = f"{len(differ)} numbers differ, most {far[2]} for {far[1]}"
+            out.append(f"* {port.name}: {text}")
     out.append("")
     for machine, speeds in faster.items():
         if speeds:

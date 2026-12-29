@@ -11,7 +11,8 @@ from .syntax import SCREEN, logical_lines
 
 LEX = re.compile(
     r'"[^"]*"|0[xX][0-9a-fA-F]+(?:_[0-9a-fA-F]+)*|0[bB][01]+(?:_[01]+)*'
-    r"|[0-9]+(?:_[0-9]+)*|[A-Za-z_]\w*|==|!=|<>|<=|>=|[+*/-]=|\S"
+    r"|(?:[0-9]+(?:_[0-9]+)*(?:\.[0-9]*)?|\.[0-9]+)(?:[eE]-?[0-9]+)?"
+    r"|[A-Za-z_]\w*|==|!=|<>|<=|>=|[+*/-]=|\S"
 )
 NAME = re.compile("[a-z][a-z0-9_]*")
 PREC = {
@@ -36,16 +37,21 @@ COMPARISONS = ("==", "!=", "<", ">", "<=", ">=")
 SIGNED = {op: "s" + op for op in ("<", ">", "<=", ">=", "shr", "/", "mod")}
 PLAIN = {text: op for op, text in SIGNED.items()}
 UPDATES = ("+=", "-=", "*=", "/=")
-RESERVED = set(PREC) | set(
+FUNCTIONS = ("sqrt", "ln", "exp", "sin", "cos", "tan", "atan")
+# What a fraction can do. In such an expression AND and OR join conditions.
+FRACTIONAL = (*COMPARISONS, "+", "-", "*", "/", "^", "and", "or")
+RESERVED = {*PREC, *FUNCTIONS} | set(
     "true false to if else end for repeat until while break continue proc return call "
-    "byte word integer abs number decimal table const input print write put key poll wait at random "
-    "dec dprint bcdadd bcdsub not save load verify rewind".split()
+    "byte word integer fraction abs number table const input print write put key poll wait at "
+    "random not save load verify rewind".split()
 )
 # These begin a statement only in native files, so they stay usable as names.
 NATIVE = set(
-    "record string sbyte long fixed bool page import export extern asm".split()
+    "record string sbyte long fixed decimal bool page import export extern asm".split()
 )
 SCALARS = ("word", "byte", "integer")
+# The most elements of an array of fractions, which has five bytes for each.
+FRACTIONS = 50
 # The longest name of a file on tape.
 TAPE_NAME = 16
 LOOPS = ("while", "repeat", "for")
@@ -63,6 +69,40 @@ def require(ok, why):
 def number(s):
     base = {"0x": 16, "0b": 2}.get(s[:2].lower(), 10)
     return int(s.replace("_", ""), base)
+
+
+def fraction(s):
+    """The five bytes of a number with a point or an exponent, as typed.
+
+    The first has the sign in bit 7 and the exponent of ten, the others the
+    eight digits, last ones first. Further digits are cut.
+    """
+    digits, _, power = s.replace("_", "").lower().partition("e")
+    whole, _, part = digits.partition(".")
+    figures = (whole + part).lstrip("0")
+    if not figures:
+        return bytes(5)
+    exponent = len(figures) - len(part) - 1 + int(power or 0)
+    require(-64 <= exponent < 64, f"{s} is out of range")
+    pairs = figures[:8].ljust(8, "0")
+    return bytes(
+        [exponent & 127, *(int(pairs[i : i + 2], 16) for i in range(6, -1, -2))]
+    )
+
+
+def fraction_text(value):
+    """The shortest way to type five bytes, with a point or an exponent."""
+    exponent = (value[0] & 127 ^ 64) - 64
+    figures = "".join(f"{b:02x}" for b in value[:0:-1]).rstrip("0") or "0"
+    if exponent < -4 or exponent > 7:
+        point = "." + figures[1:] if figures[1:] else ""
+        text = f"{figures[0]}{point}E{exponent}"
+    elif exponent < 0:
+        text = "0." + "0" * (-exponent - 1) + figures
+    else:
+        figures = figures.ljust(exponent + 1, "0")
+        text = f"{figures[: exponent + 1]}.{figures[exponent + 1 :] or '0'}"
+    return ("-" if value[0] & 128 else "") + text
 
 
 def with_sign(n):
@@ -119,9 +159,29 @@ def signed(e):
         return len(e) > 2 if e[0] == "number" else e[1].kind.startswith("integer")
     if e[0] in ("neg", "abs", "int"):
         return True
-    if e[0] in ("random", "parse", "same"):
+    if e[0] in ("random", "parse", "same", "real", "cut"):
         return False
     return any(map(signed, e[1:]))
+
+
+def fractional(e):
+    """Whether a fraction takes part. Indexes and arguments do not count."""
+    if e[0] in ("name", "item"):
+        return e[1].kind.startswith("fraction")
+    if e[0] == "real" or e[0] in FUNCTIONS:
+        return True
+    if e[0] in ("number", "int", "random", "parse", "same", "cut"):
+        return False
+    return any(map(fractional, e[1:]))
+
+
+def whole_only(e):
+    """Refuse operators that need whole numbers."""
+    if e[0] in PREC:
+        require(e[0] in FRACTIONAL, f"{e[0]} needs whole numbers")
+    if e[0] in PREC or e[0] in FUNCTIONS or e[0] in ("paren", "neg", "not", "abs"):
+        for part in e[1:]:
+            whole_only(part)
 
 
 def finish(e, sign=None):
@@ -138,6 +198,11 @@ def finish(e, sign=None):
         if op == "neg":
             return "number", -inside[1] & 65535, "signed"
         return "number", int(not inside[1]), *inside[2:]
+    if op == "abs":
+        inside = finish(e[1])
+        if inside[0] == "number":
+            return "number", abs(with_sign(inside[1])) & 65535, "signed"
+        return op, inside
     if op not in PREC:
         return e
     a, b = finish(e[1], sign), finish(e[2], sign)
@@ -152,7 +217,7 @@ class Symbol:
     """A name of the program. The owner is the procedure that declares it."""
 
     name: str
-    kind: str  # word byte integer bytes words integers table decimal proc
+    kind: str  # word byte integer bytes words integers fraction fractions table proc
     owner: "Symbol | None" = None
     size: int = 0
     values: tuple = ()
@@ -225,8 +290,8 @@ class Parser:
         symbol = self.scope.get(s) or self.names.get(s)
         if not symbol:
             require(not self.strict, f"undeclared {s}")
-            require(set(kinds) & {"word", "decimal"}, f"undeclared {s}")
-            symbol = self.declare(s, "word" if "word" in kinds else "decimal", False)
+            require("word" in kinds, f"undeclared {s}")
+            symbol = self.declare(s, "word", False)
         require(symbol.kind in kinds, f"{s} is a {symbol.kind}")
         symbol.users.add(self.proc)
         return symbol
@@ -237,7 +302,26 @@ class Parser:
     # Expressions
 
     def expression(self):
-        return finish(self.terms())
+        """A whole number. That of a fraction is cut."""
+        e = self.terms()
+        if fractional(e):
+            whole_only(e)
+            return "cut", e
+        return finish(e)
+
+    def whole(self):
+        """The same where a fraction needs integer( )."""
+        e = self.expression()
+        require(e[0] != "cut", "a fraction here needs integer( )")
+        return e
+
+    def value(self, target=False):
+        """Either. If it goes to a fraction, all of it is one."""
+        e = self.terms()
+        if not target and not fractional(e):
+            return finish(e)
+        whole_only(e)
+        return "fraction", e
 
     def terms(self, level=1):
         left = self.operand()
@@ -258,10 +342,15 @@ class Parser:
             left = "neg" if s == "-" else "not", self.operand()
         elif s in self.constants:
             left = self.constants[s]
+        elif self.pointed(s):
+            left = "real", fraction(s)
         elif s[0].isdigit():
-            require(number(s) <= 65535, f"{s} is greater than 65535")
+            require(
+                number(s) <= 65535,
+                f"{s} is greater than 65535. A fraction can be, as {s}.0",
+            )
             left = "number", number(s)
-        elif s in ("random", "abs", "integer", "number"):
+        elif s in ("random", "abs", "integer", "number", *FUNCTIONS):
             left = self.function(s)
         elif s[0] == '"' and len(s) == 3 and s[1] in SCREEN:
             left = "number", 32 + SCREEN.index(s[1])
@@ -270,8 +359,18 @@ class Parser:
             left = self.reference(s)
         return left
 
+    @staticmethod
+    def pointed(s):
+        """Whether this is a number with a point or an exponent."""
+        plain = s[:2] not in ("0x", "0b") and (s[0].isdigit() or s[0] == ".")
+        return plain and s != "." and not s.replace("_", "").isdigit()
+
     def function(self, s):
         self.take("(")
+        if s == "abs" or s in FUNCTIONS:
+            left = self.terms()
+            self.take(")")
+            return s, left
         if s == "number":
             left = self.slice()
             require(left, "number needs name[from : count]")
@@ -282,9 +381,8 @@ class Parser:
         if s == "random":
             return s, left
         if left[0] == "number":
-            n = abs(with_sign(left[1])) if s == "abs" else left[1]
-            return "number", n & 65535, "signed"
-        return "int" if s == "integer" else s, left
+            return "number", left[1], "signed"
+        return "int", left
 
     def compare(self, part):
         """name[from : count] == "text", or two parts of arrays."""
@@ -300,8 +398,8 @@ class Parser:
         if self.peek() == "(":
             native_only("a call inside an expression")
         if not self.accept("["):
-            return "name", self.lookup(s, *SCALARS)
-        symbol = self.lookup(s, "bytes", "words", "integers", "table")
+            return "name", self.lookup(s, *SCALARS, "fraction")
+        symbol = self.lookup(s, "bytes", "words", "integers", "fractions", "table")
         index = self.expression()
         self.take("]")
         self.within(symbol, index)
@@ -336,9 +434,9 @@ class Parser:
                     result.append(part)
                     continue
                 self.ts = saved
-            e = self.expression()
-            if signed(e) and not slices:
-                e = "signed", e
+            e = self.expression() if slices else self.value()
+            if signed(e) and e[0] != "fraction":
+                e = e if slices else ("signed", e)
             width = self.expression() if not slices and self.accept(":") else None
             result.append(("value", e, width))
         return tuple(result)
@@ -358,13 +456,20 @@ class Parser:
         count = self.terms()
         self.take("]")
         sign = signed(start) or signed(count)
-        start, count = finish(start, sign), finish(count, sign)
+        start, count = (self.bound(e, sign) for e in (start, count))
         if start[0] == count[0] == "number":
             require(
                 count[1] <= limit and start[1] + count[1] <= symbol.size,
                 f"{name} has elements 0 to {symbol.size - 1}",
             )
         return "slice", symbol, start, count
+
+    @staticmethod
+    def bound(e, sign):
+        if not fractional(e):
+            return finish(e, sign)
+        whole_only(e)
+        return "cut", e
 
     # Statements
 
@@ -385,9 +490,6 @@ class Parser:
         return self.assign(s)
 
     def assign(self, s):
-        known = self.scope.get(s) or self.names.get(s)
-        if known and known.kind == "decimal":
-            return self.assign_decimal(known)
         self.ts.insert(0, s)
         if part := self.slice():
             return self.tell(*part[1:])
@@ -398,12 +500,16 @@ class Parser:
         )
         op = self.take()
         require(op == "=" or op in UPDATES, "expected an assignment")
-        if op == "=" and self.peek()[:1] == '"':
+        if target[1].kind.startswith("fraction"):
+            e = self.value(True)
+            args = ("let", target, e) if op == "=" else ("update", op[0], target, e)
+            self.emit(*args)
+        elif op == "=" and self.peek()[:1] == '"':
             self.copy(target)
         elif op == "=":
-            self.emit("let", target, self.expression())
+            self.emit("let", target, self.whole())
         else:
-            e = self.expression()
+            e = self.whole()
             sign = signed(target) or signed(e)
             op = SIGNED.get(op[0], op[0]) if sign else op[0]
             self.emit("update", op, target, e)
@@ -415,8 +521,10 @@ class Parser:
         )
         self.take("=")
         require(self.peek()[:1] != '"', "a text needs name[from]")
-        e = self.expression()
-        self.emit("tell", symbol, start, count, ("signed", e) if signed(e) else e)
+        e = self.value()
+        if e[0] != "fraction" and signed(e):
+            e = "signed", e
+        self.emit("tell", symbol, start, count, e)
 
     def copy(self, target):
         """name[start] = "text" stores the text from that element on."""
@@ -438,38 +546,19 @@ class Parser:
             require(c in SCREEN, f"the display has no character {c}")
         return text
 
-    def assign_decimal(self, to):
-        """a = 5, a = b, a = b + c and a += b in terms of the two operations."""
-
-        def operand():
-            return self.lookup(self.take(), "decimal")
-
-        op = self.take()
-        if op in ("+=", "-="):
-            return self.emit("bcdadd" if op == "+=" else "bcdsub", to, to, operand())
-        require(op == "=", "a decimal takes = += -=")
-        if self.peek()[:1].isdigit():
-            return self.set_decimal(to)
-        first = operand()
-        op = self.peek()
-        if op in ("+", "-"):
-            self.take()
-            return self.emit("bcdadd" if op == "+" else "bcdsub", to, first, operand())
-        if first is not to:
-            self.emit("dec", to, 0)
-            self.emit("bcdadd", to, to, first)
-
-    def set_decimal(self, to):
-        value = number(self.take())
-        require(value < 10**16, "a decimal has 16 digits")
-        self.emit("dec", to, value)
-
     def do_const(self):
         s = self.new_name()
         require(s not in self.names and s not in self.scope, f"{s} is declared twice")
         self.take("=")
-        self.constants[s] = self.expression()
-        require(self.constants[s][0] == "number", "expected a constant")
+        e = self.terms()
+        if e[0] == "neg" and e[1][0] == "real":
+            top, *digits = e[1][1]
+            e = "real", bytes([top ^ 128 if any(digits) else 0, *digits])
+        if e[0] != "real":
+            require(not fractional(e), "a constant fraction is one number")
+            e = finish(e)
+            require(e[0] == "number", "expected a constant")
+        self.constants[s] = e
 
     def do_word(self, kind="word"):
         s = self.new_name()
@@ -478,7 +567,7 @@ class Parser:
             require(not self.blocks, "declare arrays outside blocks")
             size = self.constant()
             self.take("]")
-            limit = 256 if kind == "byte" else 127
+            limit = {"byte": 256, "fraction": FRACTIONS}.get(kind, 127)
             whole = kind == "byte" and size % 256 == 0 and size <= 13 * 256
             require(
                 0 < size <= limit or size and whole,
@@ -486,7 +575,9 @@ class Parser:
                 + (" or a multiple of 256" if kind == "byte" else ""),
             )
             return self.emit("array", self.declare(s, kind + "s", size=size))
-        value = self.expression() if self.accept("=") else None
+        value = None
+        if self.accept("="):
+            value = self.value(True) if kind == "fraction" else self.whole()
         symbol = self.declare(s, kind)
         symbol.users.add(self.proc)
         return self.emit("declare", symbol, value, len(self.blocks))
@@ -497,11 +588,8 @@ class Parser:
     def do_integer(self):
         self.do_word("integer")
 
-    def do_decimal(self):
-        symbol = self.declare(self.new_name(), "decimal")
-        if self.accept("="):
-            require(self.peek()[:1].isdigit(), "expected a number")
-            self.set_decimal(symbol)
+    def do_fraction(self):
+        self.do_word("fraction")
 
     def do_table(self):
         require(not self.proc and not self.blocks, "declare tables outside blocks")
@@ -553,11 +641,11 @@ class Parser:
             counter = self.declare(s, "word")
             counter.users.add(self.proc)
         self.take("=")
-        start = self.expression()
+        start = self.whole()
         if self.peek() == "downto":
             native_only("downto")
         self.take("to")
-        limit = self.expression()
+        limit = self.whole()
         if signed(start) or signed(limit):
             require(counter.kind == "integer", f"this loop needs integer {s}")
         if counter.kind == "byte" and limit[0] == "number":
@@ -619,7 +707,7 @@ class Parser:
         while not self.accept(")"):
             if args:
                 self.take(",")
-            args.append(self.expression())
+            args.append(self.whole())
         self.emit("call", s, tuple(args))
         self.calls.append((self.line, self.proc, self.lines[-1]))
 
@@ -640,7 +728,7 @@ class Parser:
             cut = self.slice()
             require(cut and cut[1].kind == "bytes", "text needs name[from : count]")
             return self.emit("ask", *cut[1:])
-        self.emit("input", self.scalar())
+        self.emit("input", self.lookup(self.take(), *SCALARS, "fraction"))
 
     def cassette(self, op):
         """save "NAME", name[from : count], or the same with load."""
@@ -672,37 +760,12 @@ class Parser:
         self.emit("poll", self.scalar())
 
     def do_wait(self):
-        self.emit("wait", self.expression())
+        self.emit("wait", self.whole())
 
     def do_at(self):
         row = self.expression()
         self.take(",")
-        self.emit("at", row, self.expression())
-
-    def do_dec(self):
-        s = self.new_name()
-        if s not in self.names and s not in self.scope:
-            self.declare(s, "decimal")
-        symbol = self.lookup(s, "decimal")
-        self.take("=")
-        require(self.peek()[:1].isdigit(), "expected a number")
-        self.set_decimal(symbol)
-
-    def do_dprint(self):
-        self.emit("dprint", self.lookup(self.take(), "decimal"))
-
-    def carried(self, op):
-        names = [self.take()]
-        for _ in range(2):
-            self.take(",")
-            names.append(self.take())
-        self.emit(op, *(self.lookup(s, "decimal") for s in names))
-
-    def do_bcdadd(self):
-        self.carried("bcdadd")
-
-    def do_bcdsub(self):
-        self.carried("bcdsub")
+        self.emit("at", row, self.whole())
 
     def link(self):
         """Resolve calls, which may precede their procedure."""

@@ -8,9 +8,8 @@ table names = "   2      4      8     16     32     64    128  "
 table more = "  256    512   1024   2048   4096   8192  16384 "
 table huge = " 32768  65536  131072"
 byte cells[16]
-decimal score
-decimal best
-decimal points
+fraction score
+fraction best
 word rank
 word top
 word blanks
@@ -55,12 +54,9 @@ proc travel(value, cell, goal, step)
 end
 
 proc join(value)
-    points = 1
-    rank += 1 shl (value - 2)
-    for i = 1 to value
-        points += points
-    end
-    score += points
+    word points = 1 shl (value - 2)
+    rank += points
+    score += points * 4
     blanks += 1
     if value == 11
         won = 1
@@ -122,9 +118,9 @@ proc show_score()
         best = score
     end
     at 3, 43
-    dprint score
+    print score
     at 7, 43
-    dprint best
+    print best
     at 14, 43
     if won
         put "ЕСТЬ 2048!"

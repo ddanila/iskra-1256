@@ -5,8 +5,9 @@ builder adds BANK before a call into the other half.
 
   set X a b ..   X = a + b + ..       inc X n, dec X n
   page a         select a RAM page    eq|ne|ge|lt X a label
-  try r          call r, return if it left an error
-  fail n         leave error n        go r      jump to another routine
+  fail n         end with error n     quit n    return with error n
+  cease n        end the work of the tape with error n
+  go r           jump to another routine
   say "text"     print                texts n [..]  offsets in page n, 0 for none
 Operands: a register, [An], a cell, a number, %statement, !operator,
 #operand and @class of a contact.
@@ -30,7 +31,8 @@ width digits origin made argc argo argp column held
 depth opos unary block2 signs begun sign""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
 # The tape works between statements, when the editor's cells are free.
-SHARED = dict(mode="insert", entire="target", zones="upto", total="upto2")
+SHARED = dict(typing="quoted", inexact="held")
+SHARED |= dict(mode="insert", entire="target", zones="upto", total="upto2")
 SHARED |= dict(togo="from", togo2="from2", naming="digits")
 # The linker works before a statement or a run.
 SHARED |= dict(lineend="made")
@@ -43,7 +45,8 @@ PREFIX = {
     "@": CLASS,
 }
 
-
+# What follows an error. Only the linker returns to its caller.
+WAYS = dict(fail="go failed", quit="RET", cease="go tapeend")
 HALF = 8192
 
 
@@ -111,7 +114,6 @@ def load(x):
 
 def macro(body, pool):
     out = []
-    leaves = False
     for row in body.strip().splitlines():
         row = row.split(" ;")[0].strip()
         if not row or row.startswith(";"):
@@ -156,11 +158,8 @@ def macro(body, pool):
                 out.extend(["BW2 " + skip, "JMP " + label, skip + ":"])
             else:
                 out.append(dict(eq="BW1", ne="BNW1", ge="BW2")[cmd] + " " + label)
-        elif cmd == "try":
-            out += ["CALL " + a[0], "ADD err", "XORI 0", "BNW1 leaves"]
-            leaves = True
-        elif cmd == "fail":
-            out += [f"DISPATCH page(fail{a[0]})", f".byte lo(fail{a[0]})"]
+        elif cmd in ("fail", "quit", "cease"):
+            out += [f"DISPATCH page({cmd}{a[0]})", f".byte lo({cmd}{a[0]})"]
         elif cmd == "say":
             page, at = pool.add(row[5:-1])
             out += [f"ADDI {at}" if at else "", f"CALL text{page}"]
@@ -175,14 +174,21 @@ def macro(body, pool):
                 out += [load(x), "CALL emit"]
         else:
             out.append(row)
-    if leaves:
-        out += ["leaves:", "RET"]
     text = "\n".join(x for x in out if x)
     text = re.sub(r"[%!#@](\w+)", lambda m: str(PREFIX[m[0][0]][m[1]]), text)
     return re.sub(
         r"\b(" + "|".join(RAM) + r")\b(?![(:])",
         lambda m: f"[${RAM[m[0]]:02X}]",
         text,
+    )
+
+
+def tails(text):
+    """Jump to a routine that is called last. ACC has to be clear for that."""
+    return re.sub(
+        r"(?m)^((?:ST|PAGE|B|JMP|CALL).*|.*(?:\.ST .*|:))\n\s*CALL (\w+)\n\s*RET$",
+        r"\1\nDISPATCH page(\2)\n.byte lo(\2)",
+        "\n".join(r.strip() for r in text.splitlines()) + "\n",
     )
 
 
@@ -341,7 +347,7 @@ def join(blocks, fixed, hot):
     return joined
 
 
-def halves(sizes, calls, fixed, hot):
+def halves(sizes, calls, fixed, hot, spare):
     """Choose a half for each routine, so that few calls need BANK."""
     lower = set(fixed) | set(hot)
     upper = {n for n in sizes if n not in lower}
@@ -350,26 +356,65 @@ def halves(sizes, calls, fixed, hot):
         for target, n in targets.items():
             users[name][target] += n
             users[target][name] += n
-    # Leave some room, since routines do not fill every page.
-    room = HALF - 120 - sum(sizes[n] for n in lower)
+    # Leave some room for each BANK and because routines do not fill every page.
+    room = {True: HALF - 80 + spare, False: HALF - 80}
+    for n, size in sizes.items():
+        room[n in lower] -= size
+    movable = sorted(upper)
+
+    def gain(n):
+        """How many calls no longer cross if n changes sides."""
+        here = n in lower
+        return sum(-k if (o in lower) == here else k for o, k in users[n].items())
+
+    def move(n):
+        here = n in lower
+        room[here] += sizes[n]
+        room[not here] -= sizes[n]
+        (lower.remove if here else lower.add)(n)
+
+    # Fill the lower half with what it calls most, for each byte that it takes.
+    while room[False] < 0:
+        move(max(set(movable) - lower, key=lambda n: (gain(n) / sizes[n], n)))
     while True:
-        gain = {
-            n: sum(k if other in lower else -k for other, k in users[n].items())
-            for n in upper
-            if sizes[n] <= room
-        }
-        # Move what the lower half calls most, for each byte it takes.
-        best = max(gain, key=lambda n: (gain[n] / sizes[n], n), default=None)
-        full = sum(sizes[n] for n in upper) > HALF - 120
-        if best is None or gain[best] <= 0 and not full:
+        gains = {n: gain(n) for n in movable}
+        single = [
+            (gains[n], n, None)
+            for n in movable
+            if gains[n] > 0 and sizes[n] <= room[n not in lower]
+        ]
+        # Or let two change places.
+        best = max(single, default=None) or max(
+            (
+                (gains[a] + gains[b] - 2 * users[a][b], a, b)
+                for a in movable
+                if a in lower and gains[a] > -4
+                for b in movable
+                if b not in lower
+                and gains[a] + gains[b] > 2 * users[a][b]
+                and sizes[b] - sizes[a] <= room[True]
+                and sizes[a] - sizes[b] <= room[False]
+            ),
+            default=None,
+        )
+        if best is None:
             return lower
-        upper.remove(best)
-        lower.add(best)
-        room -= sizes[best]
+        for n in best[1:]:
+            if n:
+                move(n)
 
 
 def routine(label, names):
     return label if label in names else label.rsplit("_", 1)[0]
+
+
+def rooms(text):
+    """What a block leaves free inside, as pairs of an offset and a size."""
+    before, *rest = re.split(r"(?m)^\.room (\d+)$", text)
+    at = length(before)
+    for size, after in zip(map(int, rest[::2]), rest[1::2]):
+        yield at, size
+        at += size + length(after)
 
 
 def pack(joined, fixed, hot):
@@ -380,7 +425,13 @@ def pack(joined, fixed, hot):
     for name, text, _ in joined:
         targets = re.findall(r"(?m)^\s*CALL (\w+)", text)
         calls[name] = Counter(home[routine(t, home)] for t in targets)
-    lower = halves(sizes, calls, fixed, hot)
+    texts = {n: s for n, s, _ in joined}
+    inner = [
+        [page * 256 + offset, size]
+        for name, page in fixed.items()
+        for offset, size in rooms(texts[name])
+    ]
+    lower = halves(sizes, calls, fixed, hot, sum(size for _, size in inner))
     cost = {
         n: size + sum(k for t, k in calls[n].items() if (t in lower) != (n in lower))
         for n, size in sizes.items()
@@ -395,6 +446,14 @@ def pack(joined, fixed, hot):
         free[page] -= cost[name]
     for name in sorted(cost, key=lambda n: (n not in hot, -cost[n])):
         if name in at:
+            continue
+        # The tables are in the lower half.
+        fits = [r for r in inner if r[1] >= cost[name]]
+        if name in lower and name not in hot and fits:
+            room = min(fits, key=lambda r: r[1])
+            at[name] = room[0]
+            room[0] += cost[name]
+            room[1] -= cost[name]
             continue
         pages = range(32) if name in lower else range(32, 64)
         page = next((i for i in pages if free[i] >= cost[name]), None)
@@ -421,7 +480,7 @@ def place(routines, fixed, hot, whole=()):
         raise ValueError(f"routines named as cells: {clash}")
     for name, body, raw in routines:
         labels = set(re.findall(r"(?m)^(\w+):", body))
-        hidden = labels & set(re.findall(r"(?m)^(?:CALL|go|try) (\w+)", body))
+        hidden = labels & set(re.findall(r"(?m)^(?:CALL|go) (\w+)", body))
         if hidden and not raw:
             raise ValueError(f"{name} calls its own label: {hidden}")
         clash = labels & set(RAM)
@@ -429,18 +488,19 @@ def place(routines, fixed, hot, whole=()):
             raise ValueError(f"{name} has a label named as a cell: {clash}")
     blocks = []
     for name, body, raw in routines:
-        blocks.append((name, local(name, body if raw else macro(body, pool))))
+        blocks.append((name, tails(local(name, body if raw else macro(body, pool)))))
     blocks += [(n, local(n, macro(s, pool))) for n, s in pool.routines()]
     # An error is rare, so all that leave the same one share its code.
-    for n in sorted({*re.findall(r"page\(fail(\d+)\)", "".join(b for _, b in blocks))}):
-        body = macro(f"set err {n}\nRET", pool)
-        blocks.append((f"fail{n}", local(f"fail{n}", body)))
+    text = "".join(b for _, b in blocks)
+    for kind, n in sorted({*re.findall(r"page\((fail|quit|cease)(\d+)\)", text)}):
+        body = macro(f"set err {n}\n" + WAYS[kind], pool)
+        blocks.append((kind + n, local(kind + n, body)))
     if len(blocks) != len({n for n, _ in blocks}):
         names = [n for n, _ in blocks]
         raise ValueError("duplicate routines", {n for n in names if names.count(n) > 1})
     if unknown := set(hot) - {n for n, _ in blocks}:
         raise ValueError(f"no routines {unknown}")
-    raws = {n for n, _, raw in routines if raw}
+    raws = {n for n, _, raw in routines if raw and not n.startswith("fr_")}
     apart = raws | set(fixed) | set(hot) | set(whole) | {n for n, _ in pool.routines()}
     blocks = share(blocks, {n for n, _ in blocks} - apart)
     joined = join(blocks, fixed, hot)
@@ -455,6 +515,9 @@ def place(routines, fixed, hot, whole=()):
             return ("BANK\n" if far else "") + f"CALL13 {m[1]} & $1FFF"
 
         text = re.sub(r"(?m)^\s*CALL (\w+)\s*$", call, text)
+        for offset, size in rooms(text):
+            after = f".org {at[name] + offset + size}"
+            text = re.sub(r"(?m)^\.room \d+$", after, text, count=1)
         out.append(f".org {at[name]}\n{text}\n")
     source = "".join(out)
     data, kind, _, _, names = assembler.assemble(source)

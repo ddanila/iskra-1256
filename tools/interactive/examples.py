@@ -14,7 +14,11 @@ EXAMPLES = {
     "checksum": ("Byte checksum", "", "128"),
     "calculator": ("Calculator · number, operator, number", "13\n*4\n", "13 4 52"),
     "game": ("Guess the number · 1 to 99", "12\n55\n37\n", "12 +55 -37 37"),
-    "decimal": ("Packed decimal", "", "9007199254741000 9007199254740993"),
+    "fraction": (
+        "Fractions · 5% interest over 10 years",
+        "",
+        "162.88947 162.88 1.4142136 0 0.33333333",
+    ),
     "frost": (
         "Frost · day and temperature, 0 to end",
         "MO\n-7\nTU\n4\nWE\n-12\n0\n",

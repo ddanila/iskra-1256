@@ -55,6 +55,7 @@ def main():
             "backend",
             "arithmetic",
             "numeric",
+            "functions",
             "decimal_ops",
             "modules",
             "aggregate",

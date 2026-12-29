@@ -31,7 +31,7 @@ def run(image, ram, keys=b"", p7=False, tape=None):
     keyboard at its prompt, so p7 makes a repeated poll wait for a key.
     """
     data, kind, symbols = image
-    stops = (str(symbols.get(name, 65535)) for name in ("DONE", "FAULT"))
+    stops = (str(symbols.get(name, 65535)) for name in ("DONE", "FAULT", "PROMPT"))
     with tempfile.TemporaryDirectory() as folder:
         before, after = Path(folder, "before"), Path(folder, "after")
         options = ["p7"] if p7 else []

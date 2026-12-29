@@ -1,0 +1,111 @@
+// © LLM, Danila Sukharev, 2026. After software/workbook-acid.txt and workbook-base.txt.
+// The pH while an acid is titrated with a base, or a base with an acid, and the
+// indicators that change colour at the end. f is the part that has been neutralized.
+table names = "МЕТИЛЖЕЛТЫЙ     МЕТИЛОРАНЖЕВЫЙ  МЕТИЛКРАСНЫЙ    ГЕМАТОКСИЛИН    "
+table more = "ЛАКМУС          ФЕНОЛКРАСНЫЙ    ФЕНОЛФТАЛЕИН    ТИМОЛФТАЛЕИН    "
+fraction change[8]
+fraction f[18]
+fraction ph[18]
+fraction amount
+fraction volume
+fraction titrant
+fraction constant
+fraction x
+fraction low
+fraction high
+word base
+word weak
+word found
+
+proc before(i)
+    x = (1 - f[i]) * amount * volume
+    x = x / (volume + f[i] * amount * volume / titrant)
+    if weak
+        x = constant * (1 - f[i]) / f[i]
+    end
+    ph[i] = -ln(x) / 2.3
+end
+
+proc after(i)
+    x = (f[i] - 1) * amount * volume / (volume + volume * amount / titrant)
+    ph[i] = 14 + ln(x) / 2.3
+end
+
+proc point(i)
+    write i + 1 : 2, " ", f[i] : 5.3, " ", ph[i] : 5.2
+end
+
+change[0] = 3.5
+change[1] = 4
+change[2] = 5
+change[3] = 5.5
+change[4] = 7
+change[5] = 7.6
+change[6] = 8
+change[7] = 9.5
+print "1 КИСЛОТА ОСНОВАНИЕМ, 2 ОСНОВАНИЕ КИСЛОТОЙ"
+input base
+base -= 1
+write "КОНЦЕНТРАЦИЯ РАСТВОРА "
+input amount
+write "ОБЪЕМ РАСТВОРА "
+input volume
+write "КОНЦЕНТРАЦИЯ ТИТРАНТА "
+input titrant
+write "1 СИЛЬНЫЙ ЭЛЕКТРОЛИТ, 2 СЛАБЫЙ "
+input weak
+weak -= 1
+if weak
+    write "КОНСТАНТА ДИССОЦИАЦИИ "
+    input constant
+end
+for i = 0 to 4
+    if i < 4
+        f[i] = 0.3 + 0.2 * i
+        before(i)
+    end
+    if i < 3
+        f[i + 15] = 1.1 + 0.2 * i
+        after(i + 15)
+    end
+    f[i + 4] = 0.991 + 0.002 * i
+    before(i + 4)
+    f[i + 10] = 1.001 + 0.002 * i
+    after(i + 10)
+end
+f[9] = 1
+ph[9] = 7
+if weak
+    x = amount * volume / (volume + amount * volume / titrant)
+    ph[9] = 7 - 0.5 * ln(constant) / 2.3 + 0.5 * ln(x) / 2.3
+end
+if base
+    for i = 0 to 17
+        ph[i] = 14 - ph[i]
+    end
+end
+put 3
+print " N   F     PH      !!  N   F     PH"
+for i = 0 to 8
+    point(i)
+    write "     !! "
+    point(i + 9)
+    print
+end
+low = ph[8 + base * 2]
+high = ph[10 - base * 2]
+print "ИНДИКАТОРЫ"
+for i = 0 to 7
+    if change[i] >= low and change[i] <= high
+        if i < 4
+            put names[i * 16 : 16]
+        else
+            put more[(i - 4) * 16 : 16]
+        end
+        print "PT=", change[i] : 4.1
+        found = 1
+    end
+end
+if found == 0
+    print "НЕТ ПОДХОДЯЩЕГО"
+end

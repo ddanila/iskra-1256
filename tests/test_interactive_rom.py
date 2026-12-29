@@ -182,11 +182,6 @@ class ResidentRom(unittest.TestCase):
         self.runs("?7 2", "word z[3]\nprint z[3]")
         self.runs("?4 13", "\n".join(f"byte {c}[256]" for c in "abcdefghijklmn"))
         self.runs("AB95", 'table t = 5, "AB", 9\nput t[1 : 2]\nprint t[3], t[0]')
-        self.runs(
-            "9007199254741063",
-            "decimal b\ndec a = 9007199254740993\ndec c = 70\nbcdadd b, a, c\ndprint b",
-        )
-        self.runs("100\n0", "decimal a = 100\ndprint a\nbcdsub a, a, a\ndprint a")
 
     def test_arrays_stay_clear_of_a_full_page(self):
         for ones in range(5):

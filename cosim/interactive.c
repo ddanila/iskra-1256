@@ -59,10 +59,11 @@ static bool eject(void) {
 int main(int argc, char **argv) {
   /* П7 polls at its prompt, so a repeated poll there waits for a key, unless
      the time of the next key is known. */
-  bool polls=argc>4 && !strcmp(argv[4],"p7");
-  bool cassette=argc==5+polls;
-  if((!cassette && argc!=4+polls) || (cassette && !insert(argv[4+polls]))) return 2;
-  unsigned done=atoi(argv[1]), fault=atoi(argv[2]), size=atoi(argv[3]);
+  bool polls=argc>5 && !strcmp(argv[5],"p7");
+  bool cassette=argc==6+polls;
+  if((!cassette && argc!=5+polls) || (cassette && !insert(argv[5+polls]))) return 2;
+  unsigned done=atoi(argv[1]), fault=atoi(argv[2]), prompt=atoi(argv[3]);
+  unsigned size=atoi(argv[4]);
   iskra_functional m;
   iskra_functional_init(&m,image,valid);
   if(size>sizeof m.ram) return 2;
@@ -79,6 +80,8 @@ int main(int argc, char **argv) {
     unsigned pc=m.pc, acc=m.acc, sp=m.sp;
     if(pc==done) break;
     if(pc==fault) {fprintf(stderr,"arithmetic fault\n"); return 1;}
+    /* An error returns to the prompt from any depth. The stack is a ring. */
+    if(pc==prompt) depth=0;
     if(look) {timed=next_timed(total,&due); look=0;}
     if(timed>=0 && total>=due) {
       if(timed==END) {

@@ -15,8 +15,10 @@ from .codes import COMMANDS, STATEMENT
 from .editor import FILL
 
 LIBRARY = Path("examples/fast/lib/tape.asm")
-# The version changes with the codes of the stored program.
 MAGIC = (70, 73, 1)
+# The kind of a file that holds a program. It changes with the codes of the stored
+# program, so that others are passed over. That of data is 0.
+PROGRAM = 2
 NAME = 16
 KIND, LOW, HIGH, LAST, END, LENGTH, TEXT = 3, 4, 5, 6, 7, 8, 9
 SUMS = TEXT + NAME
@@ -41,7 +43,7 @@ def at(field):
 
 def routines():
     # The statement's text is a name. Without a part of an array it is about the
-    # program itself, and entire is 1.
+    # program itself, and entire is PROGRAM.
     yield (
         "s_save",
         f"""set argc A0
@@ -50,7 +52,7 @@ inc A0 2
 set naming A0
 set A0 A0 [A0]
 inc A0
-set entire 1
+set entire {PROGRAM}
 eq [A0] !eol program
 set entire
 inc A0
@@ -105,7 +107,6 @@ RET""",
     yield (
         "tape",
         f"""CALL ready
-ne err 0 out
 ne mode {SAVE} read
 ADD B4
 ANDI 16
@@ -122,25 +123,22 @@ CALL head
 CALL sendzone
 CALL contents
 send:
-ne err 0 out
 eq zones 0 out
 CALL sendzone
 dec zones
 JMP send
-protected:
-set err 15
 out:
 go tapeend
+protected:
+cease 15
 read:
-CALL receive
-go tapeend""",
+go receive""",
     )
     # Wait for the drive to stop. B4 gets its state.
     yield (
         "ready",
         """loop:
 CALL breaks
-ne err 0 out
 CALL tape_state
 set B4 B0
 ANDI 0
@@ -151,9 +149,9 @@ BNW1 loop
 ADD B4
 ANDI 1
 XORI 0
-BNW1 out
-fail 14
-out:
+BNW1 fine
+cease 14
+fine:
 RET""",
     )
     # STOP ends the work between two zones. Another key is kept.
@@ -170,7 +168,7 @@ CALL arm
 CALL tape_state
 ne held {COMMANDS["<STOP>"]} done
 set held 255
-fail 94
+cease 94
 done:
 RET""",
     )
@@ -245,10 +243,10 @@ keep:
 set [A5] B8
 go onward
 compare:
-eq [A5] B8 same
-set err 17
-same:
+ne [A5] B8 other
 go onward
+other:
+cease 17
 done:
 RET""",
     )
@@ -352,7 +350,6 @@ RET""",
     yield (
         "sendzone",
         f"""CALL breaks
-ne err 0 out
 CALL nextzone
 set B1 8
 loop:
@@ -365,10 +362,9 @@ inc A2
 ne A2 0 loop
 set B1 {GAP}
 CALL tape_rest
-out:
 RET
 end:
-fail 16""",
+cease 16""",
     )
     yield (
         "readzone",
@@ -376,13 +372,11 @@ fail 16""",
 set B5
 seek:
 CALL breaks
-ne err 0 out
 set B1 B5
 CALL tape_seek
 set B5 1
 eq B0 1 seek
-set err B0
-ne err 0 out
+ne B0 0 other
 loop:
 CALL tape_get
 ne B1 0 fault
@@ -391,22 +385,30 @@ set total total B8
 CALL accept
 inc A2
 ne A2 0 loop
-out:
 RET
 fault:
-fail 17""",
+go bad_zone
+other:
+set err B0
+go tapeend""",
+    )
+    # A damaged zone does not count while the header is still wanted.
+    yield (
+        "bad_zone",
+        """eq zones 0 again
+cease 17
+again:
+go receive_find""",
     )
     yield (
         "receive",
-        """ADDI 12
+        f"""ADDI 12
 ST B0
 CALL tape_move
 find:
-set err
+set zones
 CALL head
 CALL readzone
-eq err 17 find
-ne err 0 out
 CALL matches
 eq B9 0 find
 CALL contents
@@ -414,7 +416,7 @@ eq entire 0 part
 eq mode 1 replace
 JMP zone
 replace:
-set entire 2
+set entire {PROGRAM - 1}
 JMP zone
 part:
 lt BB togo2 long
@@ -422,18 +424,16 @@ ne BB togo2 zone
 lt BA togo long
 zone:
 CALL readzone
-ne err 0 out
 page 0
 ne [A1] total bad
 inc A1
 dec zones
 ne zones 0 zone
-out:
-RET
+go tapeend
 bad:
-fail 17
+cease 17
 long:
-fail 7""",
+cease 7""",
     )
     # Whether the zone just read is the header wanted. B9 is the answer.
     yield (
@@ -483,11 +483,11 @@ go tape_state""",
     )
     yield (
         "tapeend",
-        """set B0
+        f"""set B0
 CALL tape_move
 CALL listen
 eq err 0 fine
-ne entire 2 kept
+ne entire {PROGRAM - 1} kept
 set B4 err
 CALL erase
 say "ERASED"
@@ -506,7 +506,7 @@ ne entire 0 program
 page A4
 go next
 program:
-ne entire 2 told
+ne entire {PROGRAM - 1} told
 """
         + at(LAST)
         + """set last [A1]
@@ -521,15 +521,13 @@ go prompt""",
     )
     yield (
         "s_rewind",
-        """CALL ready
-ne err 0 bad
+        """set argc A0
+set entire
+CALL ready
 ADDI 15
 ST B0
 CALL tape_move
 CALL listen
 page A4
-go next
-bad:
-CALL listen
-go tapeend_kept""",
+go next""",
     )

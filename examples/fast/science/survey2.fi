@@ -1,0 +1,116 @@
+// © LLM, Danila Sukharev, 2026. After software/survey2.txt.
+// Survey 1 with the lengths of the first series already reduced to the horizontal.
+// Marker 999 ends the input.
+// Heights and lengths are in metres, corrections of the tape in millimetres.
+word survey[2]
+byte text[16]
+word step
+word marker
+word before
+word last
+word count
+word left
+fraction height[2]
+fraction total[2]
+fraction part[2]
+fraction h
+fraction length
+fraction fix
+fraction warmth
+fraction drop
+fraction slack
+fraction settling
+fraction shift
+fraction slope
+fraction strain
+fraction old_settling
+fraction old_shift
+fraction old_slope
+fraction old_part
+
+// The height of the marker and the horizontal length from the previous one.
+proc measure(s)
+    print survey[s], "-Я СЕРИЯ НАБЛЮДЕНИЙ"
+    write "АБС.ОТМЕТКА RP(М) "
+    input h
+    if count
+        write "ДЛИНА ИНТЕРВАЛА ", before, "-", marker, " (М) "
+        input length
+        if s
+            write "ПОПРАВКА ЗА КОМПАРИРОВАНИЕ (ММ) "
+            input fix
+            write "РАЗНОСТЬ ТЕМПЕРАТУР (Т-ТК) ГРАД "
+            input warmth
+            drop = height[s] - h
+            slack = drop ^ 2 / (2 * length) + drop ^ 4 / (8 * length ^ 3)
+            slack += drop ^ 6 / (16 * length ^ 5)
+            length = length + length * 0.0000115 * warmth + fix / 1000 - slack
+        end
+        total[s] += length
+        part[s] += length
+    end
+    height[s] = h
+end
+
+proc interval()
+    slope = (settling - old_settling) / part[1] * 1000
+    strain = (shift - old_shift) / part[1] * 1000
+    if count > step
+        h = (slope - old_slope) / ((part[1] + old_part) / 2)
+        print "КРИВИЗНА ", last, ": ", h : 5.2, " 1/КМ"
+    end
+    write last, "-", marker, ": ", part[0] : 7.3, part[1] : 8.3, " М"
+    print "  НАКЛОН", slope : 7.2, "  ДЕФОРМАЦИЯ", strain : 7.2, " ММ/М"
+end
+
+put 3
+write "N 1-ОЙ СЕРИИ НАБЛЮДЕНИЙ "
+input marker
+survey[0] = marker
+write "N 2-ОЙ СЕРИИ НАБЛЮДЕНИЙ "
+input marker
+survey[1] = marker
+write "ШАХТА "
+input text[0 : 16]
+write "ОБЪЕДИНЕНИЕ "
+input text[0 : 16]
+write "ДАТА 1-ОЙ СЕРИИ "
+input text[0 : 16]
+write "ДАТА 2-ОЙ СЕРИИ "
+input text[0 : 16]
+write "N НАБЛЮДАТЕЛЬНОЙ СТАНЦИИ "
+input text[0 : 16]
+write "ШАГ "
+input step
+write "ИСПОЛНИТЕЛЬ "
+input text[0 : 16]
+while true
+    write "N РЕПЕРА "
+    input marker
+    if marker == 999
+        break
+    end
+    measure(0)
+    measure(1)
+    left -= 1
+    if count == 0 or left == 0
+        settling = height[0] - height[1]
+        shift = total[1] - total[0]
+        if count
+            interval()
+        end
+        write marker, ": ", height[0] : 7.3, height[1] : 8.3, " М"
+        print "  ОСЕДАНИЕ", settling : 6.3, "  СДВИЖЕНИЕ", shift : 7.3, " М"
+        old_settling = settling
+        old_shift = shift
+        old_slope = slope
+        old_part = part[1]
+        part[0] = 0
+        part[1] = 0
+        last = marker
+        left = step
+    end
+    before = marker
+    count += 1
+end
+put "ИСПОЛНИТЕЛЬ ", text[0 : 16]

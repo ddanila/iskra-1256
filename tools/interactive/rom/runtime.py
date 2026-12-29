@@ -8,6 +8,7 @@ variable that a statement assigns.
 from .codes import (
     BINARY,
     COMMANDS,
+    FUNCTIONS,
     GROUPED,
     MARKS,
     OPERAND,
@@ -24,12 +25,21 @@ from .codes import (
 
 FUNCTION = {"and": "fn_band", "or": "fn_bor", "xor": "fn_bxor"}
 FUNCTION |= {"div": "divide", "mod": "modulo"}
-SAME = {"endif": "skip2", "elif": "leave", "else": "leave", "break": "leave"}
+SAME = {
+    "fraction": "flet",
+    "farray": "array",
+    "endif": "skip2",
+    "elif": "leave",
+    "else": "leave",
+    "break": "leave",
+}
 SAME |= {"continue": "leave", "endw": "leave", "return": "endp"}
 SAME |= {"load": "save", "verify": "save"}
 SAME |= {"while": "if", "until": "if", "byte": "word", "integer": "word"}
 SAME |= dict.fromkeys(("warray", "iarray", "pages", "table"), "array")
 MISSING = "end"
+# Operands that only a fractional expression has.
+UNKNOWN = ("real", "fvar", "fitem", *FUNCTIONS)
 CONTACT = {word: contact for word, (contact, _) in WORDS.items()}
 SHELVED = ("B0", "B1", "argo", "argp", "A1")
 
@@ -300,8 +310,7 @@ set A4 B7
 page A4
 go next
 bad:
-set err 10
-go failed""",
+fail 10""",
     )
     yield "print", "set items 1\ngo printing"
     yield "write", "set items\ngo printing"
@@ -314,6 +323,7 @@ CALL inline
 JMP sep
 value:
 eq [A0] #signed signed
+eq [A0] #fraction part
 dec A0
 work:
 CALL eval
@@ -337,7 +347,9 @@ CALL listen
 go next
 signed:
 set sign 1
-JMP work""",
+JMP work
+part:
+go fprint""",
     )
     # A text of digits in name[from : count].
     yield (
@@ -347,21 +359,27 @@ JMP work""",
         + """page A4
 inc A0
 eq [A0] #signed signed
+eq [A0] #fraction part
 dec A0
 work:
 CALL eval
-"""
-        + pop("BE", "A5", "B7")
-        + """set width BE
-set mute 2
+CALL s_place
 CALL number_out
+ended:
 set mute
 page A4
 go next
+part:
+CALL feval
+CALL s_place
+set digits 255
+CALL fshow
+JMP ended
 signed:
 set sign 1
 JMP work""",
     )
+    yield "place", pop("BE", "A5", "B7") + "set width BE\nset mute 2\nRET"
     yield (
         "put",
         """loop:
@@ -391,21 +409,23 @@ go next""",
         "input",
         """inc A0
 CALL readnumber
-eq err 0 fine
-eq err 94 stop
-go failed
-stop:
-set err
-set sign
-dec A0 2
-go stopline
+CALL plainly
+eq sign 0 fine
+ne argo 0 fine
+ge B1 128 bad
 fine:
-CALL arm
+set sign
 page A4
 ADD [A0]
 ADD [A0]
 ST A1
-go save""",
+go save
+stop:
+set sign
+dec A0 2
+go stopline
+bad:
+fail 3""",
     )
     yield (
         "ask",
@@ -514,58 +534,6 @@ done:
 CALL listen
 go next""",
     )
-    yield (
-        "dec",
-        """CALL exact
-set A1 8
-loop:
-page A4
-inc A0
-set B0 [A0]
-page B7
-set [A5] B0
-inc A5
-dec A1
-ne A1 0 loop
-page A4
-go next""",
-    )
-    yield (
-        "dprint",
-        """CALL exact
-set A5 A5 8
-set A1 8
-set B7
-loop:
-dec A5
-ADD.H [A5]
-ST B0
-CALL exactdigit
-ne A1 1 low
-inc B7
-low:
-ADD.L [A5]
-ST B0
-CALL exactdigit
-dec A1
-ne A1 0 loop
-CALL newline
-CALL listen
-page A4
-go next""",
-    )
-    for name in ("bcdadd", "bcdsub"):
-        yield (
-            name,
-            "inc A0\nset A1 [A0]\n"
-            + "".join(
-                "CALL exact\n"
-                + "".join(f"ADD [A5]\nST [${i + base:02X}]\ninc A5\n" for i in range(8))
-                + "page A4\n"
-                for base in (0, 8)
-            )
-            + f"ADDI 8\n{name.upper()}\ngo exactly",
-        )
     yield "wrong", "set err 6\ngo failed"
 
 
@@ -605,7 +573,6 @@ go breakpoint""",
     )
     for name, body in handlers():
         yield "s_" + name if name != "printing" else name, body
-    # The decimal that the next byte names: its page and A5.
     # The last element is checked first, so a text that does not fit changes nothing.
     yield (
         "copytext",
@@ -647,45 +614,7 @@ page A4
 inc A0
 go next
 wrong:
-set err 7
-go failed""",
-    )
-    # B7 stays zero until the first digit that is not a leading zero.
-    yield (
-        "exactdigit",
-        """set B7 B7 B0
-eq B7 0 skip
-inc B0 48
-CALL put
-skip:
-RET""",
-    )
-    yield (
-        "exact",
-        """inc A0
-ADD [A0]
-at:
-ST B7
-ADD B7
-ADD B7
-ST A2
-page 1
-set A5 [A2]
-inc A2
-set B7 [A2]
-eq B7 0 bad
-page B7
-RET
-bad:
-page A4
-set err 7
-go failed""",
-    )
-    yield (
-        "exactly",
-        "ADD A1\nCALL exact_at\n"
-        + "".join(f"ADD [${i:02X}]\nST [A5]\ninc A5\n" for i in range(8))
-        + "page A4\ngo next",
+fail 7""",
     )
     yield (
         "gotkey",
@@ -733,7 +662,8 @@ go prompt""",
     )
     yield (
         "failed",
-        """set ln
+        """ne typing 0 line
+set ln
 set ln2
 set sign
 set mute
@@ -743,7 +673,9 @@ set ipo A0
 set ipb A4
 CALL locate
 told:
-go report""",
+go report
+line:
+go rejected""",
     )
     # The line that holds ipb:ipo.
     yield (
@@ -815,6 +747,7 @@ go prompt""",
     yield (
         "direct",
         """set stepk 128
+set typing
 ne paused 0 ready
 CALL drop_calls
 ne valid 0 ready
@@ -852,14 +785,13 @@ ADD A1
 ADDK 1
 ST A1
 eq B8 0 procs
-lt B9 3 more
-eq B9 8 more
+lt B9 4 more
 page 1
 set A5 A2 1
 set [A5]
 JMP more
 procs:
-ne B9 5 more
+ne B9 10 more
 page 1
 set A5 [A2] 4
 inc A2
@@ -1071,7 +1003,7 @@ ADD [A0]
 ADDI {256 - SMALL}
 DISPATCH page(operand)
 .byte """
-        + ",".join(f"lo(operand_p{n})" for n in OPERAND)
+        + ",".join(f"lo(operand_p{'text' if n in UNKNOWN else n})" for n in OPERAND)
         + """
 plit8:
 inc A0
@@ -1106,6 +1038,8 @@ pparen:
 popen:
 pint:
 go group
+pfraction:
+go fwhole
 pabs:
 go absolute
 pnumber:
@@ -1247,8 +1181,7 @@ set A5 B8
 RET
 bad:
 page A4
-set err 7
-go failed""",
+fail 7""",
     )
     yield (
         "windex",
@@ -1387,26 +1320,39 @@ RET""",
     # The number in name[from : count], with spaces around it and a minus.
     yield (
         "convert",
+        """CALL numeral
+CALL plainly
+set B2 B0
+set B3 B1
+go unshelve""",
+    )
+    # The same as a fraction. The caller takes back what it kept.
+    yield (
+        "numeral",
         """CALL shelve
 inc A0
 ne [A0] #slice bad
 CALL span
-set B0
-set B1
-set B9
+CALL blank
 lead:
 eq BE 0 bad
 CALL nextchar
 eq BD 32 lead
 ne BD 45 digit
-set B9 1
+set argo 1
 eq BE 0 bad
 CALL nextchar
 digit:
-set A2 BD 208
-ge A2 10 bad
-CALL tenfold
-ne err 0 fail
+set B9 BD 208
+lt B9 10 known
+set B9 @point
+eq BD 46 known
+set B9 14
+eq BD 69 known
+set B9 @sub
+ne BD 45 bad
+known:
+CALL figure
 CALL nextchar
 ne BD 32 digit
 tail:
@@ -1414,56 +1360,58 @@ eq BE 0 done
 CALL nextchar
 eq BD 32 tail
 bad:
-set err 3
-fail:
-page A4
-go failed
+fail 3
 done:
-CALL signed_value
-ne err 0 fail
-set B2 B0
-set B3 B1
-go unshelve""",
+go finished""",
+    )
+    # A number is read into F, with argo for a minus in front.
+    yield (
+        "blank",
+        """set argo
+set A1
+page 0
+CALL fr_clear
+ADDI 6
+CALL fr_start
+RET""",
+    )
+    yield (
+        "figure",
+        """page 0
+CALL fr_take
+XORI 0
+BNW1 bad
+RET
+bad:
+fail 3""",
+    )
+    yield (
+        "finished",
+        """page 0
+set A1 2
+CALL fr_close
+XORI 0
+BNW1 bad
+eq argo 0 plus
+go fr_negate
+plus:
+RET
+bad:
+fail 3""",
+    )
+    # The number just read as a word. It must not have a point.
+    yield (
+        "plainly",
+        """ne [$72] 0 bad
+set BC
+CALL fr_whole
+go check
+bad:
+fail 3""",
     )
     # What a statement keeps while it works out a value that holds a part.
     yield "shelve", push(*SHELVED) + "page A4\nRET"
     yield "unshelve", pop(*reversed(SHELVED)) + "page A4\nRET"
-    # B1:B0 times ten and the digit in A2.
-    yield (
-        "tenfold",
-        """lt B1 25 fits
-ne B1 25 over
-ge B0 154 over
-ne B0 153 fits
-ge A2 6 over
-fits:
-CALL doubleword
-set B2 B0
-set B3 B1
-CALL doubleword
-CALL doubleword
-CALL fn_add
-set B2 A2
-set B3
-CALL fn_add
-RET
-over:
-fail 3""",
-    )
-    # Negate a number that had a minus, if there is such a number.
-    yield (
-        "signed_value",
-        """eq B9 0 done
-lt B1 128 fits
-ne B1 128 over
-ne B0 0 over
-fits:
-go minus
-done:
-RET
-over:
-fail 3""",
-    )
     # Store B0 in the next element.
     yield (
         "storechar",
@@ -1486,52 +1434,38 @@ RET
 wait:
 go key""",
     )
+    # A number from the keyboard. sign is set if it may be negative.
     yield (
         "readnumber",
-        f"""set argo
+        f"""CALL blank
 set argp
-set A1
 loop:
 CALL take
 eq B0 {COMMANDS["<STOP>"]} stop
 eq B0 81 done
-ne B0 {CONTACT["-"]} digit
-ne sign 1 bad
-ne A1 0 bad
-set sign 2
-set B0 45
+set BC B0
+CALL classes_get
+ST B9
+ne argp 0 inside
+eq sign 0 inside
+ne B9 @sub inside
+set argo 1
 JMP shown
-digit:
-ge B0 10 bad
-set A2 B0
-set B0 argo
-set B1 argp
-try tenfold
-set argo B0
-set argp B1
-set B0 A2 48
+inside:
+CALL figure
 shown:
+inc argp
+set BC B0
+CALL glyphs_get
+ST B0
 CALL put
-inc A1
 JMP loop
+stop:
+go s_input_stop
 done:
 CALL newline
-set B0 argo
-set B1 argp
-eq sign 0 plain
-ne sign 2 above
-set B9 1
-try signed_value
-JMP plain
-above:
-ge B1 128 bad
-plain:
-set sign
-RET
-stop:
-fail 94
-bad:
-fail 3""",
+CALL arm
+go finished""",
     )
     yield (
         "divide",
@@ -1559,8 +1493,7 @@ go storechar
 done:
 RET
 full:
-set err 3
-go failed""",
+fail 3""",
     )
     # A number for print. sign is set if it may be negative.
     yield (
@@ -1568,7 +1501,7 @@ go failed""",
         """eq sign 0 plain
 set sign
 lt B1 128 plain
-CALL minus
+CALL fr_turn
 set sign 1
 eq width 0 plain
 dec width

@@ -1,0 +1,61 @@
+// © LLM, Danila Sukharev, 2026. After software/workbook-complex.txt.
+// The concentration of a metal, as pM, while it is titrated with EDTA.
+fraction f[18]
+fraction pm[18]
+fraction metal
+fraction volume
+fraction edta
+fraction acidity
+fraction stable
+fraction bound
+
+proc before(i)
+    pm[i] = -ln(metal * edta * (1 - f[i]) / (edta + f[i] * metal)) / 2.3
+end
+
+proc after(i)
+    pm[i] = -ln(metal * edta / (metal + edta)) / 2.3 + stable - bound
+    pm[i] += ln((f[i] - 1) * metal * volume / edta) / 2.3
+end
+
+proc point(i)
+    write i + 1 : 2, " ", f[i] : 5.3, " ", pm[i] : 6.3
+end
+
+write "КОНЦЕНТРАЦИЯ МЕТАЛЛА "
+input metal
+write "ОБЪЕМ РАСТВОРА "
+input volume
+write "КОНЦЕНТРАЦИЯ ЭДТА "
+input edta
+write "РН "
+input acidity
+write "LOG КОНСТАНТЫ "
+input stable
+write "LOG КОЭФФИЦИЕНТА LH "
+input bound
+for i = 0 to 4
+    if i < 4
+        f[i] = 0.3 + 0.2 * i
+        before(i)
+    end
+    if i < 3
+        f[i + 15] = 1.1 + 0.2 * i
+        after(i + 15)
+    end
+    f[i + 4] = 0.991 + 0.002 * i
+    before(i + 4)
+    f[i + 10] = 1.001 + 0.002 * i
+    after(i + 10)
+end
+f[9] = 1
+pm[9] = 0.5 * (stable - bound - ln(metal * edta / (edta + metal)) / 2.3)
+put 3
+print "С=", metal : 6.4, " V=", volume : 5.1, " РН=", acidity : 4.1, " ЭДТА=", edta : 5.3
+print " N   F     PM       !!  N   F     PM"
+for i = 0 to 8
+    point(i)
+    write "     !! "
+    point(i + 9)
+    print
+end

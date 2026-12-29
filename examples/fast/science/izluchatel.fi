@@ -1,0 +1,157 @@
+// © LLM, Danila Sukharev, 2026. After software/izluchatel.txt.
+// The impedance of a sound emitter of piezoelectric elements at each frequency.
+// The parts are lines, each with an impedance Z and a delay L/C.
+const pi = 3.1415927
+fraction n2
+fraction elements
+fraction mechanical
+fraction capacity
+fraction tangent
+fraction radius
+fraction z[6]
+fraction delay[6]
+fraction rc
+fraction lc
+fraction f
+fraction last
+fraction step
+fraction w
+fraction r
+fraction x
+fraction m
+fraction gain
+fraction a
+fraction b
+fraction t
+fraction u
+fraction p
+fraction q
+fraction series
+fraction branch
+word device
+word emitter
+
+// The two arms of the T circuit that stands for line i.
+proc line(i)
+    t = tan(delay[i] * w / 2) * z[i]
+    u = -z[i] / sin(delay[i] * w)
+end
+
+proc before()
+    m = sqrt(r * r + x * x)
+    gain /= m
+end
+
+// Join a and b to r and x in parallel.
+proc join()
+    p = r * a - x * b
+    q = r * b + x * a
+    a += r
+    b += x
+    m = a * a + b * b
+    r = (a * p + b * q) / m
+    x = (a * q - b * p) / m
+    m = sqrt(r * r + x * x)
+    gain *= m
+end
+
+proc pass()
+    before()
+    a = 0
+    b = u
+    join()
+end
+
+write "КВАДРАТ N "
+input n2
+write "ЧИСЛО ПЬЕЗОЭЛЕМЕНТОВ "
+input elements
+write "СОПРОТИВЛЕНИЕ МЕХАНИЧЕСКИХ ПОТЕРЬ "
+input mechanical
+write "СТАТИЧЕСКАЯ ЕМКОСТЬ ПЬЕЗОЭЛЕМЕНТА "
+input capacity
+write "ТАНГЕНС УГЛА ПОТЕРЬ "
+input tangent
+write "РАДИУС ПЕРЕДНЕЙ НАКЛАДКИ R1 "
+input radius
+print "ЧАСТИ 1, 2, 3, 4 (ZК, LЭ) И 5 (ZБ, LБ)"
+for i = 1 to 5
+    write "Z", i, " "
+    input t
+    z[i] = t
+    write "L/C ", i, " "
+    input t
+    delay[i] = t
+end
+write "RC "
+input rc
+write "LC "
+input lc
+write "НАЧАЛЬНАЯ ЧАСТОТА "
+input f
+write "КОНЕЧНАЯ ЧАСТОТА "
+input last
+write "ШАГ "
+input step
+write "НОМЕР ПРИБОРА "
+input device
+write "НОМЕР ИЗЛУЧАТЕЛЯ "
+input emitter
+put 3
+print "ПРИБОР ИГА-", device, "  ИЗЛУЧАТЕЛЬ И-", emitter
+print "    F,ГЦ        R,ОМ        X,ОМ      /Z/,ОМ  ОТДАЧА,ПА/В*М"
+delay[4] *= elements
+while f <= last
+    w = pi * f * 2
+    a = radius * w / 1500
+    p = pi * radius ^ 2 * 1.5E6
+    r = p
+    if a <= 2
+        r = p * a / 2
+    end
+    x = 0
+    if a <= 4
+        x = (4 - a) * p * 7 / 30
+    end
+    if a <= 1
+        x = p * a * 0.7
+    end
+    if a < 1.4142136
+        a = 1.4142136
+    end
+    gain = sqrt(n2 * r) * 345 * a
+    line(1)
+    x += t
+    pass()
+    x += t
+    line(2)
+    x += t
+    pass()
+    r += mechanical
+    x += t
+    line(4)
+    x += t
+    series = t
+    branch = n2 / w / elements / capacity + u
+    line(5)
+    x += t
+    before()
+    series += t
+    branch += u
+    line(3)
+    a = mechanical
+    b = t / (t + u) * u + t + series
+    join()
+    x += branch
+    before()
+    r /= n2
+    x /= n2
+    b = -1 / ((tangent ^ 2 + 1) * capacity * w * elements)
+    a = -b * tangent
+    join()
+    r += rc
+    x += lc * w
+    before()
+    print f : 8, r : 12, x : 12, m : 12, gain : 13
+    f += step
+end

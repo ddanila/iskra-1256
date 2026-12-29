@@ -5,23 +5,51 @@ Pages 3 to 15 hold program lines. A page ends with a line of the statement
 "next". Arrays take the space that the program leaves, once RUN has linked it.
 """
 
+from .arithmetic import length
 from .codes import COMMANDS, contact_classes, contact_glyphs
 
 NEXT, FILL, NAMES = 0, 16, 32
 FIRST, PAGES = 3, 16
 
 
-def lookup(table):
-    """A table by contact. Its routine sits among contacts that no key has."""
-    code = 18
-    before = ",".join(map(str, table[:code]))
-    after = ",".join(map(str, table[code + 3 :]))
-    return f".byte {before}\nget:\nADD BC\nTABLE\nRET\n.byte {after}"
+def table(values, parts):
+    """A table by contact with other code in places that no lookup reaches."""
+    rows = []
+    at = 0
+    for first, last, code in parts:
+        rows.append(".byte " + ",".join(map(str, values[at:first])))
+        rows.append(code)
+        rows.append(f".room {last + 1 - first - length(code)}")
+        at = last + 1
+    if at < 256:
+        rows.append(".byte " + ",".join(map(str, values[at:])))
+    return "\n".join(rows)
 
 
 def raw():
-    yield "classes", lookup(contact_classes())
-    yield "glyphs", lookup(contact_glyphs())
+    """The tables. The keyboard has no contacts from 108 to 127 and above 235."""
+    get = "get:\nADD BC\nTABLE\nRET"
+    yield "classes", table(contact_classes(), [(108, 127, get), (236, 255, "")])
+    # These contacts have no character.
+    glyphs = contact_glyphs()
+    first, last, top = 75, 146, 203
+    assert {*glyphs[first : last + 1], *glyphs[top:]} == {32}
+    get = f"""get:
+ADD BC
+ADDI {256 - top}
+BW2 blank
+ADD BC
+ADDI {256 - first}
+ADDI {255 + first - last}
+BW2 own
+blank:
+ADDI 32
+RET
+own:
+ADD BC
+TABLE
+RET"""
+    yield "glyphs", table(glyphs, [(first, last, get), (top, 255, "")])
 
 
 def routines():
@@ -131,28 +159,40 @@ go prompt""",
         """set nest
 again:
 set err
+set typing 1
 set A6 128
 CALL peek
 eq tok @eol done
-set A3 112
 CALL command
-eq err 13 full
-ne err 0 bad
 ne immediate 0 now
 done:
 go prompt
-full:
+now:
+go direct""",
+    )
+    # An error in a typed line ends here, however deep it was found. Take back the
+    # names that the line made. Try once more if there was no space for them.
+    yield (
+        "rejected",
+        """ne fresh 2 cut
+CALL sweep
+JMP undone
+cut:
+set nend nsave
+page 2
+set A1 nend
+set [A1]
+undone:
+ne err 13 bad
 ne nest 0 bad
 CALL sweep
 set nest 1
-JMP again
+go entered_again
 bad:
 ne immediate 0 told
 CALL whichline
 told:
-go report
-now:
-go direct""",
+go report""",
     )
     # The scanner. A6 is at a contact in page zero.
     yield "advance", "inc A6\ngo peek"
@@ -163,11 +203,15 @@ go direct""",
 set B1
 ge tok 10 bad
 loop:
-set A2 tok
-try tenfold
+set B2 tok
+CALL fr_ten
+XORI 0
+BNW1 over
 CALL advance
 lt tok 10 loop
 RET
+over:
+fail 3
 bad:
 fail 1""",
     )
@@ -178,12 +222,13 @@ set target2
 set insert 1
 set A7 130
 set nsave nend
+set fresh
 eq raw {c["?"]} direct
 eq tok @eq show
 eq raw {c["<BREAK>"]} toggle
 eq raw {c["<LINE>"]} range
 ge tok 10 body
-try number
+CALL number
 set target B0
 set target2 B1
 eq tok @eol remove
@@ -199,13 +244,13 @@ JMP body
 replace:
 set insert
 body:
-try translate
+CALL translate
 ne immediate 0 done
 go store
 done:
 RET
 remove:
-try findline
+CALL oldline
 CALL cutline
 RET
 direct:
@@ -217,10 +262,10 @@ now:
 go immediately
 toggle:
 CALL advance
-try number
+CALL number
 set target B0
 set target2 B1
-try findline
+CALL oldline
 page wp
 ADD [A5]
 XORI 128
@@ -233,7 +278,7 @@ go somelines""",
     yield (
         "immediately",
         """set immediate 1
-try translate
+CALL translate
 page 1
 set A1 129
 lt [A1] %if fine
@@ -249,14 +294,14 @@ fail 5""",
     )
     yield (
         "somelines",
-        """try number
+        """CALL number
 set from B0
 set from2 B1
 set upto B0
 set upto2 B1
 ne tok @comma one
 CALL advance
-try number
+CALL number
 set upto B0
 set upto2 B1
 one:
@@ -313,17 +358,16 @@ go settle""",
         "findline",
         """CALL walk
 loop:
-eq B9 0 miss
+eq B9 0 done
 ne ln target more
 eq ln2 target2 done
 more:
 CALL step
 JMP loop
-miss:
-fail 3
 done:
 RET""",
     )
+    yield "oldline", "CALL findline\neq B9 0 miss\nRET\nmiss:\nfail 3"
     yield (
         "whichline",
         """set ln target
@@ -351,15 +395,13 @@ CALL putline
 RET
 numbered:
 CALL findline
-eq err 0 found
+ne B9 0 found
 ne ln target absent
-ne ln2 target2 absent
-set err
-JMP append
+eq ln2 target2 append
 absent:
-RET
+fail 3
 found:
-try putline
+CALL putline
 ne insert 0 done
 inc target
 BW2 carry
@@ -367,7 +409,7 @@ JMP second
 carry:
 inc target2
 second:
-try findline
+CALL oldline
 CALL cutline
 done:
 RET""",
@@ -417,7 +459,7 @@ go splitpage""",
     )
     yield (
         "splitpage",
-        f"""try newpage
+        f"""CALL newpage
 page 2
 set A1 wp {FILL}
 ne A5 [A1] middle

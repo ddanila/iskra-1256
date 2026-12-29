@@ -4,12 +4,17 @@ import re
 
 from .grammar import (
     COMPARISONS,
+    FUNCTIONS,
     PLAIN,
+    PREC,
     RESERVED,
     SCALARS,
     Parser,
     Symbol,
     contains,
+    fraction,
+    fraction_text,
+    signed,
     with_sign,
 )
 from .syntax import SCREEN
@@ -59,13 +64,70 @@ HELPERS = {
         end
     end
 end""",
-    # Print a digit unless it is a leading zero.
-    "figure": """proc figure(value: byte, seen: byte): byte
-    if value == 0 and seen == 0
-        return 0
+    # Fractions. The value of an expression stays where the library keeps it.
+    "settle": """proc settle()
+    if fr_fault() != 0
+        refuse()
     end
-    put(48 + value)
-    return 1
+end""",
+    "element": """proc element(base: byte, size: byte, index: word): byte
+    if index >= word(size)
+        refuse()
+    end
+    return base + byte(index) * 5
+end""",
+    "show_fraction": """proc show_fraction(decimals: byte, width: byte)
+    byte size = fr_format(decimals)
+    while width > size
+        put(32)
+        width -= 1
+    end
+    byte c = fr_letter()
+    while c != 0
+        put(c)
+        c = fr_letter()
+    end
+end""",
+    "take_figure": """proc take_figure(c: byte)
+    if c == 46
+        c = 98
+    else if c == 69
+        c = 14
+    else if c == 45
+        c = 81
+    else if c >= 48 and c <= 57
+        c -= 48
+    else
+        refuse()
+    end
+    if fr_accept(c) != 0
+        refuse()
+    end
+end""",
+    "end_figures": """proc end_figures(minus: byte)
+    if fr_ended() != 0
+        refuse()
+    end
+    if minus != 0
+        fr_negate()
+    end
+end""",
+    "input_fraction": """proc input_fraction()
+    fr_blank()
+    byte k = next_key()
+    byte minus = 0
+    if k == 11
+        minus = 1
+        put(45)
+        k = next_key()
+    end
+    while k != 81
+        take_figure(glyphs[k])
+        put(glyphs[k])
+        k = next_key()
+    end
+    newline()
+    end_figures(minus)
 end""",
     "newline": """proc newline()
     put(13)
@@ -310,6 +372,38 @@ EXTERNAL = {
     "tape_seek": ("tape", "tape_seek(waited: byte): byte"),
     "tape_rest": ("tape", "tape_rest(ms: byte)"),
 }
+NUMBER = "(a: byte, b: byte, c: byte, d: byte, e: byte)"
+EXTERNAL |= {
+    name: (module, name + rest)
+    for module, names in {
+        "fraction": {
+            **dict.fromkeys("fr_add fr_sub fr_mul fr_div fr_negate".split(), "()"),
+            "fr_from": "(n: word)",
+            "fr_signed": "(n: word)",
+            "fr_whole": "(): word",
+            "fr_compare": "(wanted: byte)",
+        },
+        "functions": dict.fromkeys(["fr_pow", *("fr_" + f for f in FUNCTIONS)], "()"),
+        "fractext": {"fr_format": "(decimals: byte): byte"},
+        "fractcall": {
+            **dict.fromkeys("fr_begin fr_page fr_part fr_abs fr_blank".split(), "()"),
+            **dict.fromkeys("fr_not fr_and fr_or".split(), "()"),
+            **dict.fromkeys(
+                "fr_fault fr_tenths fr_ended fr_letter".split(), "(): byte"
+            ),
+            **dict.fromkeys("fr_load fr_second fr_keep".split(), "(p: page, at: byte)"),
+            **dict.fromkeys(["fr_value", "fr_other"], NUMBER),
+            "fr_accept": "(code: byte): byte",
+        },
+    }.items()
+    for name, rest in names.items()
+}
+# What a file needs besides itself.
+TOGETHER = ("fraction", "fractext", "fractcall")
+# The routine of an operator, and what fr_compare takes.
+FRACTION_OPS = {"+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow"}
+FRACTION_OPS |= {"and": "and", "or": "or"}
+COMPARE = {"==": 0, "<": 1, ">": 2, "!=": 128, ">=": 129, "<=": 130}
 
 
 # Procedures for one array each. A is its name and B that of a second one.
@@ -361,6 +455,64 @@ PARSE = (
         left -= 1
     end
     return with_minus(n, minus)
+end"""
+)
+PARSE_FRACTION = (
+    """proc fraction_A(at: word, left: byte)
+"""
+    + LAST
+    + """    byte c = char_A(at, left)
+    while c == 32
+        if left == 0
+            refuse()
+        end
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    end
+    byte minus = 0
+    if c == 45
+        minus = 1
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    end
+    fr_blank()
+    repeat
+        take_figure(c)
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    until c == 32
+    while left != 0
+        if char_A(at, left) != 32
+            refuse()
+        end
+        at += 1
+        left -= 1
+    end
+    end_figures(minus)
+end"""
+)
+TELL_FRACTION = (
+    """proc digits_A(at: word, left: byte)
+"""
+    + LAST
+    + """    fr_page()
+    byte size = fr_format(255)
+    if size > left
+        refuse()
+    end
+    while left > size
+        A[checked_index(at)] = 32
+        at += 1
+        left -= 1
+    end
+    while left != 0
+        A[checked_index(at)] = fr_letter()
+        at += 1
+        left -= 1
+    end
 end"""
 )
 TELL = (
@@ -526,6 +678,14 @@ class Native:
         self.names = {}
         self.temporary = 0
         self.placed = set()
+        # Fractions share pages, and none crosses the end of one.
+        self.pages = []
+        self.slots = {}
+        self.homes = {}
+        self.formulas = {}
+        kept = [s for s in program.symbols if s.kind.startswith("fraction")]
+        for symbol in sorted(kept, key=lambda s: -s.size):
+            self.homes[symbol] = self.home(5 * (symbol.size or 1))
 
     def use(self, name):
         if name not in self.used:
@@ -546,6 +706,108 @@ class Native:
             [*([symbol.owner.name] if symbol.owner else []), symbol.name]
         )
         return text
+
+    # Fractions. A procedure works out each expression. Its whole parts, which may
+    # read any variable, are parameters.
+
+    def home(self, size):
+        """A free place for fractions: the name of a page and the first byte."""
+        fits = (i for i, used in enumerate(self.pages) if used + size <= 256)
+        i = next(fits, len(self.pages))
+        self.pages += [0] * (i == len(self.pages))
+        used = self.pages[i]
+        self.pages[i] += size
+        return f"fractions{i}", used
+
+    def slot(self, n):
+        """A place for a part of an expression."""
+        if n not in self.slots:
+            self.slots[n] = self.home(5)
+        return "{}, {}".format(*self.slots[n])
+
+    def call(self, name, *args):
+        self.add(f"{self.use(name)}({', '.join(map(str, args))})")
+
+    def spot(self, target):
+        """The page and byte of a fraction, as source."""
+        page, base = self.homes[target[1]]
+        if target[0] == "name":
+            return page, str(base)
+        size, index = target[1].size, target[2]
+        if index[0] == "number":
+            return page, str(base + 5 * index[1])
+        return page, f"{self.use('element')}({base}, {size}, {self.word(index)})"
+
+    def formula(self, e, whole=False):
+        """A call that leaves the value of a fractional expression in F."""
+        rows, args = [], []
+
+        def given(text, kind="word"):
+            args.append((kind, text))
+            return f"p{len(args)}"
+
+        def direct(e):
+            """How to load an operand that needs no calculation."""
+            while e[0] == "paren":
+                e = e[1]
+            if e[0] == "real":
+                return ("value", "other"), ", ".join(map(str, e[1]))
+            if e[0] == "number":
+                n = with_sign(e[1]) if e[2:] else e[1]
+                top, *digits = fraction(f"{abs(n)}.")
+                top |= 128 if n < 0 else 0
+                return ("value", "other"), ", ".join(map(str, (top, *digits)))
+            if e[0] in ("name", "item") and e[1] in self.homes:
+                page, at = self.spot(e)
+                return ("load", "second"), f"{page}, " + (
+                    at if at.isdigit() else given(at, "byte")
+                )
+            return None
+
+        def work(e, depth):
+            op, *parts = e
+            if op == "paren":
+                return work(parts[0], depth)
+            if place := direct(e):
+                return rows.append(f"fr_{place[0][0]}({place[1]})")
+            if op in PREC:
+                a, b = parts
+                work(a, depth)
+                if place := direct(b):
+                    rows.append(f"fr_{place[0][1]}({place[1]})")
+                else:
+                    rows.append(f"fr_keep({self.slot(depth)})")
+                    work(b, depth + 1)
+                    rows.append("fr_part()")
+                    rows.append(f"fr_load({self.slot(depth)})")
+                if op in COMPARE:
+                    return rows.append(f"fr_compare({COMPARE[op]})")
+                return rows.append(f"fr_{FRACTION_OPS[op]}()")
+            if op in ("neg", "not", "abs", *FUNCTIONS):
+                work(parts[0], depth)
+                return rows.append(f"fr_{'negate' if op == 'neg' else op}()")
+            if op == "parse":
+                _, symbol, start, count = parts[0]
+                name = self.part("fraction", PARSE_FRACTION, symbol)
+                first = given(self.word(start))
+                return rows.append(
+                    f"{name}({first}, {given(self.byte(count), 'byte')})"
+                )
+            kind = "signed" if signed(e) else "from"
+            rows.append(f"fr_{kind}({given(self.word(e))})")
+
+        work(e, 0)
+        body = ["fr_begin()", *rows]
+        if whole:
+            body += ["word n = fr_whole()", "settle()", "return n"]
+        else:
+            body.append("settle()")
+        params = ", ".join(f"p{i}: {kind}" for i, (kind, _) in enumerate(args, 1))
+        key = params, tuple(body)
+        name = self.formulas.setdefault(key, f"formula{len(self.formulas) + 1}")
+        head = f"proc {name}({params})" + (": word" if whole else "")
+        self.helper(name, "\n".join([head, *body, "end"]))
+        return f"{name}({', '.join(text for _, text in args)})"
 
     # Expressions. word and byte return source of that type.
 
@@ -575,6 +837,8 @@ class Native:
         if text := self.narrow(e):
             return f"word({text})"
         op, *args = e
+        if op == "cut":
+            return self.formula(args[0], True)
         if op in ("signed", "int"):
             return self.word(args[0])
         if op == "paren":
@@ -686,9 +950,22 @@ class Native:
 
     def store(self, target, e):
         symbol = target[1]
+        if symbol in self.homes:
+            page, at = self.fixed(target)
+            self.add(self.formula(e[1]))
+            return self.call("fr_keep", page, at)
         text = self.name(symbol) if target[0] == "name" else self.item(target)
         value = self.byte(e) if symbol.kind in ("byte", "bytes") else self.word(e)
         self.add(f"{text} = {value}")
+
+    def fixed(self, target):
+        """The place of a fraction, before the value is worked out."""
+        page, at = self.spot(target)
+        if not at.isdigit():
+            name = self.fresh("at")
+            self.add(f"byte {name} = {at}")
+            at = name
+        return page, at
 
     def set(self, symbol, text):
         value = text if symbol.kind == "byte" else f"word({text})"
@@ -723,12 +1000,27 @@ class Native:
         self.add("end")
 
     def do_tell(self, symbol, start, count, e):
+        if e[0] == "fraction":
+            at, left = self.fresh("at"), self.fresh("left")
+            self.add(f"word {at} = {self.word(start)}")
+            self.add(f"byte {left} = {self.byte(count)}")
+            self.add(self.formula(e[1]))
+            name = self.part("digits", TELL_FRACTION, symbol)
+            return self.add(f"{name}({at}, {left})")
         name = self.part("tell", TELL, symbol)
         span = self.span(("slice", symbol, start, count))
         minus = int(e[0] == "signed")
         self.add(f"{name}({span}, {self.word(e)}, {minus})")
 
     def do_update(self, op, target, e):
+        if target[1] in self.homes:
+            page, at = self.fixed(target)
+            self.add(self.formula(e[1]))
+            self.call("fr_part")
+            self.call("fr_load", page, at)
+            self.call("fr_" + FRACTION_OPS[op])
+            self.call("settle")
+            return self.call("fr_keep", page, at)
         if target[0] == "item" and contains(target[2], "random"):
             raise ValueError("a random index in an update")
         self.store(target, (op, target, ("paren", e)))
@@ -839,9 +1131,29 @@ class Native:
                 self.say(item[0])
             else:
                 e, width = item
+                if e[0] == "fraction":
+                    self.print_fraction(e, width)
+                    continue
                 width = self.byte(width) if width else "0"
                 show = self.use("show_signed" if e[0] == "signed" else "show")
                 self.add(f"{show}({self.word(e)}, {width})")
+
+    def print_fraction(self, e, width):
+        """A width such as 8.3 also has the decimals."""
+        self.add(self.formula(e[1]))
+        if not width or width[0] == "number":
+            return self.call("show_fraction", 255, width[1] & 255 if width else 0)
+        slot, size, places = (
+            self.slot("shown"),
+            self.fresh("size"),
+            self.fresh("places"),
+        )
+        self.call("fr_keep", slot)
+        self.add(f"byte {size} = {self.byte(width)}")
+        cut = width[0] == "cut"
+        self.add(f"byte {places} = {self.use('fr_tenths') + '()' if cut else 255}")
+        self.call("fr_load", slot)
+        self.call("show_fraction", places, size)
 
     def do_print(self, items):
         self.do_write(items)
@@ -866,6 +1178,9 @@ class Native:
                 self.add("end")
 
     def do_input(self, symbol):
+        if symbol in self.homes:
+            self.call("input_fraction")
+            return self.call("fr_keep", *self.homes[symbol])
         kind = "integer" if symbol.kind == "integer" else "number"
         text = self.use("input_" + kind) + "()"
         text = f"byte({text})" if symbol.kind == "byte" else text
@@ -934,24 +1249,6 @@ class Native:
     def do_at(self, row, column):
         self.add(f"{self.use('place')}({self.byte(row)}, {self.byte(column)})")
 
-    def do_dec(self, symbol, value):
-        self.add(f"{self.name(symbol)} = {value}")
-
-    def do_dprint(self, symbol):
-        figure, seen = self.use("figure"), self.fresh("seen")
-        self.add(f"byte {seen} = 0")
-        for i in reversed(range(16)):
-            last = "1" if i == 0 else seen
-            digit = f"digit({self.name(symbol)}, {i})"
-            self.add(f"{seen} = {figure}({digit}, {last})")
-        self.add(self.use("newline") + "()")
-
-    def do_bcdadd(self, to, a, b, op="+"):
-        self.add(f"{self.name(to)} = {self.name(a)} {op} {self.name(b)}")
-
-    def do_bcdsub(self, to, a, b):
-        self.do_bcdadd(to, a, b, "-")
-
     def source(self):
         self.main, self.procedures = [], []
         self.body, self.base, self.loops = self.main, 0, []
@@ -975,13 +1272,15 @@ class Native:
             elif s.kind == "table":
                 values = (f'"{v}"' if isinstance(v, str) else str(v) for v in s.values)
                 first.append(f"table {name} = {', '.join(values)}")
-            elif s.kind == "decimal":
-                first.append(f"decimal {name} = 0")
             elif s.kind in SCALARS and s not in self.placed:
                 if any(s in p.params for p in self.program.symbols):
                     continue
                 own = self.local(s) and not s.owner
                 (start if own else first).append(f"{self.type(s)} {name} = 0")
+        for page in range(len(self.pages)):
+            first.append(f"byte fractions{page}[256]")
+            i = self.fresh("i")
+            start += [f"for {i} = 0 to 255", f"fractions{page}[{i}] = 0", "end"]
         first += [text for name, text in CELLS.items() if name in self.used]
         first += [f'table {name} = "{text}"' for text, name in self.texts.items()]
         if "arm" in self.used:
@@ -1012,7 +1311,8 @@ class Native:
         )
 
     def modules(self):
-        return {EXTERNAL[name][0] for name in self.used & set(EXTERNAL)}
+        found = {EXTERNAL[name][0] for name in self.used & set(EXTERNAL)}
+        return found | set(TOGETHER) if found & {*TOGETHER, "functions"} else found
 
 
 def native_source(text, strict=True):
@@ -1124,10 +1424,12 @@ class Keyboard:
             if not args[1:]:
                 return str(args[0])
             return str(n) if n < 0 else f"integer({n})"
-        if op == "signed":
+        if op == "real":
+            return fraction_text(args[0])
+        if op in ("signed", "cut", "fraction"):
             return self.text(args[0])
-        if op in ("abs", "int"):
-            return f"{'abs' if op == 'abs' else 'integer'}({self.text(args[0])})"
+        if op in ("abs", "int", *FUNCTIONS):
+            return f"{'integer' if op == 'int' else op}({self.text(args[0])})"
         if op == "parse":
             return f"number({self.part(args[0])})"
         if op == "same":
@@ -1211,8 +1513,6 @@ class Keyboard:
             return f"{op} {', '.join(self.items(args[0]))}".rstrip()
         if op == "at":
             return f"at {self.text(args[0])}, {self.text(args[1])}"
-        if op == "dec":
-            return f"dec {self.name(args[0])} = {args[1]}"
         if op == "end":
             return "end"
         return " ".join([op, ", ".join(map(self.name, args))]).rstrip()

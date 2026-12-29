@@ -24,10 +24,9 @@ SHAPES = {
     "continue": "continue",
     "return": "return",
     "proc": "proc",
-    "array": "array warray iarray",
+    "array": "array warray iarray farray fraction",
     "pages": "pages",
     "table": "table",
-    "exact": "dec bcdadd bcdsub",
 }
 
 
@@ -74,7 +73,7 @@ set valid 1
 out:
 RET
 open:
-fail 5""",
+quit 5""",
     )
     # lineend is the last byte of the line and eo the place two before its end.
     yield (
@@ -134,7 +133,7 @@ set B6 A5
 set B7 A5 5
 go pushblock
 bad:
-fail 5""",
+quit 5""",
     )
     # The cell of the variable that wp:A2 names, in page 1.
     yield (
@@ -169,7 +168,7 @@ ne B9 0 rest
 set A3 A1
 RET
 deep:
-fail 8""",
+quit 8""",
     )
     # Fill the address B5:B4 with B7:B6.
     yield (
@@ -250,7 +249,7 @@ inc A1
 set [A1] wp
 RET
 bad:
-fail 5""",
+quit 5""",
     )
     yield (
         "l_else",
@@ -271,7 +270,7 @@ CALL exit
         + """set [A1]
 RET
 bad:
-fail 5""",
+quit 5""",
     )
     yield (
         "l_until",
@@ -287,7 +286,7 @@ set B5 wp
 CALL fill
 go popblock
 bad:
-fail 5""",
+quit 5""",
     )
     yield (
         "popblock",
@@ -310,7 +309,7 @@ CALL exit
             for a, b in dict(proc="p", **{"while": "w", "for": "f", "if": "i"}).items()
         )
         + f"""bad:
-fail 5
+quit 5
 p:
 set B8 %endp
 JMP back
@@ -357,7 +356,7 @@ set B4 A5 2
 CALL chain
 RET
 bad:
-fail 5"""
+quit 5"""
     )
     yield "l_break", leave % FIELDS.index("bo")
     yield "l_continue", leave % FIELDS.index("co")
@@ -374,7 +373,7 @@ set B5 wp
 CALL fill
 RET
 bad:
-fail 5""",
+quit 5""",
     )
     yield (
         "l_table",
@@ -383,18 +382,6 @@ CALL cellof
 set [A1] A5 4
 inc A1
 set [A1] wp
-RET""",
-    )
-    yield (
-        "l_exact",
-        """set A2 A5 2
-CALL cellof
-inc A1
-ne [A1] 0 done
-set size 8
-set B6 8
-go l_array_space
-done:
 RET""",
     )
     # A run of free pages. The cell keeps the first page and, in its high half,
@@ -417,7 +404,7 @@ inc A2
 set B6 size
 next:
 ne A2 {USED + PAGES} find
-fail 4
+quit 4
 found:
 set B6 size
 take:
@@ -426,25 +413,15 @@ set [A2] 255
 dec B6
 ne B6 0 take
 set B7 A2 {256 - USED}
-set B9 size 255
-ADD B9
-ADD B9
-ST B9
-ADD B9
-ADD B9
-ST B9
-ADD B9
-ADD B9
-ST B9
-ADD B9
-ADD B9
-ST B9
 page wp
 set A2 A5 2
 CALL cellof
 set [A1]
 inc A1
-set [A1] B7 B9
+set [A1] B7
+set B9 size 255
+ADD B9
+ST.H [A1]
 clear:
 page B7
 set A1
@@ -464,10 +441,15 @@ RET""",
         f"""set A2 A5 3
 set size [A2]
 set B6 size
-eq B8 %warray wide
-ne B8 %iarray space
-wide:
+eq B8 %array space
+ge B8 %farray parts
+eq B8 %fraction one
 set B6 size size
+JMP space
+one:
+set size 1
+parts:
+set B6 size size size size size
 space:
 set A2 {USED + FIRST}
 find:
@@ -482,7 +464,7 @@ eq [A2] 0 found
 more:
 inc A2
 ne A2 {USED + PAGES} find
-fail 4
+quit 4
 found:
 set B7 A2 {256 - USED}
 set B9 [A2]

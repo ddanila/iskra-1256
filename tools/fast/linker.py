@@ -175,11 +175,16 @@ def _project(spec, expanded, check):
             for offset, callee in calls.values():
                 votes[callee][(positions.get(name, 0) + offset) // 8192] += 2
         # A module moves its callers, which can send it back. After a while
-        # keep its half of the ROM and avoid every address used since.
+        # keep its half of the ROM and its greatest length, and avoid every
+        # address used since.
         if attempt < 16:
             preference = {k: int(b > a) for k, (a, b) in votes.items()}
             avoid = set()
+            longest = {}
         avoid |= reserved
+        if attempt >= 16:
+            blocks = {k: max(n, longest.get(k, 0)) for k, n in blocks.items()}
+            longest = blocks
         placed = place(avoid, blocks, preference, target)
         newfar = {name: set() for name in far}
         for name, calls in links.items():

@@ -112,12 +112,12 @@ class Programs(unittest.TestCase):
         shown = say(text + "<LIST>", Cassette())
         self.assertEqual([row[4:] for row in shown[:4]], text.splitlines())
 
-    def test_format_version(self):
-        """A program is stored as codes. When they change, so must the version."""
+    def test_kind_of_stored_programs(self):
+        """A program is stored as codes. When they change, so must the kind of file."""
         parts = (codes.STATEMENTS, sorted(codes.OPERATOR.items()), codes.OPERANDS)
         parts += (sorted(codes.SIGNED.items()), codes.SMALL)
         digest = hashlib.sha256(repr(parts).encode()).hexdigest()[:12]
-        self.assertEqual((tape.MAGIC[2], digest), (1, "0035bddd1fcb"))
+        self.assertEqual((tape.PROGRAM, digest), (2, "a567c98cdc65"))
 
     def test_a_line_after_a_run(self):
         shown = session(SUM + "<RUN>\nprint 5\n? x = 3\nprint 6\n<RUN><LIST>")[0]

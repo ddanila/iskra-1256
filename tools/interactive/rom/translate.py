@@ -10,6 +10,7 @@ from .codes import (
     CLASS,
     FIRST_SIGNED,
     MARKS,
+    OPERAND,
     SIGNED,
     SIGNED_DIVEQ,
     SIGNED_LOOP,
@@ -18,10 +19,13 @@ from .codes import (
 
 # What a name on tape may take.
 NAME = 16
-WORD, BYTE, ARRAY, TABLE, PROC, DECIMAL, WORDS, INTEGER, INTEGERS = range(1, 10)
-# A group from FUNC on has a sign of its own. PAIR waits for the second part of
-# a comparison.
-GROUP, SOFT, HARD, FUNC, ITEM, SLICE, PAIR = range(1, 8)
+WORD, BYTE, INTEGER, FRACTION, WORDS, ARRAY, INTEGERS, FRACTIONS, TABLE, PROC = range(
+    1, 11
+)
+# From ABS on a group has a sign of its own, and from FUNC on it may also be
+# fractional on its own. PAIR waits for the second part of a comparison.
+GROUP, SOFT, HARD, ABS, FUNC, ITEM, SLICE, PAIR = range(1, 9)
+REAL = 32  # marks a fractional expression
 START = 9  # as prec, no operator yet
 OPENING = CLASS["eol"] + len(MARKS)
 
@@ -36,14 +40,9 @@ SHAPES = {
     "device": "key poll",
     "listed": "print write put",
     "loop": "for",
-    "words": "word",
-    "bytes": "byte",
-    "integers": "integer",
+    "values": "word byte integer fraction",
     "data": "table",
     "define": "proc",
-    "exact": "dec",
-    "exactly": "dprint",
-    "carried": "bcdadd bcdsub",
 }
 
 
@@ -66,9 +65,7 @@ fail 2""",
     )
     yield (
         "translate",
-        """set fresh
-CALL statement
-ne err 0 undo
+        """CALL statement
 ne tok @eol bad
 set len A7 128
 page 1
@@ -76,22 +73,13 @@ set A1 128
 set [A1] len
 RET
 bad:
-set err 1
-undo:
-ne fresh 2 cut
-CALL sweep
-RET
-cut:
-set nend nsave
-page 2
-set A1 nend
-set [A1]
-RET""",
+fail 1""",
     )
     shapes = gates()
     yield (
         "statement",
         """set signs
+set inexact
 set items
 lt tok 128 name
 set block tok 128
@@ -130,11 +118,28 @@ CALL advance
 emit 0 0 1 %if
 go t_test""",
     )
-    yield "t_test", "try expression\nemit !eol 0 0\nRET"
-    yield "t_amount", "try expression\nemit !eol\nRET"
+    yield "t_test", "CALL expression\nemit !eol 0 0\nRET"
+    yield "t_amount", "CALL wholly\nemit !eol\nRET"
+    # An expression that must not be a fraction.
+    yield (
+        "wholly",
+        """CALL expression
+ne inexact 0 wrong
+RET
+wrong:
+fail 7""",
+    )
+    # An expression whose value goes to a fraction is one itself.
+    yield (
+        "fvalue",
+        f"""set inexact {REAL}
+CALL expression_forced
+emit !eol
+RET""",
+    )
     yield (
         "t_place",
-        """try expression
+        """CALL expression
 ne tok @comma bad
 emit !comma
 CALL advance
@@ -145,19 +150,20 @@ fail 1""",
     yield (
         "scalar",
         """set newkind 1
-try used
+CALL used
 ge kind 3 bad
 RET
 bad:
 fail 7""",
     )
-    yield "t_device", "try scalar\nemit lv\nRET"
+    yield "t_device", "CALL scalar\nemit lv\nRET"
     # A number for a variable, or text for name[from : count].
     yield (
         "t_input",
         f"""set newkind 1
-try used
+CALL used
 eq kind {ARRAY} text
+eq kind {FRACTION} part
 ge kind 3 bad
 emit lv
 eq signs 0 plain
@@ -171,6 +177,12 @@ page 1
 set A1 129
 set [A1] %ask
 go partof
+part:
+page 1
+set A1 129
+set [A1] %finput
+emit lv
+RET
 bad:
 fail 7""",
     )
@@ -181,7 +193,7 @@ fail 7""",
 CALL peek
 set items A7
 set sliced
-try expression
+CALL expression
 ne sliced A7 odd
 emit !eol
 RET
@@ -195,7 +207,6 @@ fail 1""",
         f"""set argo A7 1
 ne tok @quote unnamed
 CALL t_text
-ne err 0 out
 page 1
 set A1 argo
 ge [A1] {NAME + 1} long
@@ -215,7 +226,7 @@ eq block %verify odd
 emit !comma
 CALL advance
 set newkind 1
-try used
+CALL used
 ne kind {ARRAY} wrong
 go partof
 wrong:
@@ -229,7 +240,7 @@ fail 1""",
     )
     yield (
         "t_loop",
-        f"""try scalar
+        f"""CALL scalar
 set argc lv
 emit lv
 ne tok @eq bad
@@ -239,11 +250,11 @@ set argp {SIGNED_LOOP}
 plain:
 emit argp
 CALL advance
-try expression
+CALL wholly
 ne tok @until_ bad
 emit !to
 CALL advance
-try expression
+CALL wholly
 emit !eol argc 0 0 0 0
 RET
 bad:
@@ -258,7 +269,7 @@ each:
 set items A7
 set sliced
 eq tok @quote chars
-try expression
+CALL expression
 eq sliced 0 whole
 ne sliced A7 bad
 whole:
@@ -267,11 +278,10 @@ CALL presign
 ne tok @colon after
 emit !colon
 CALL advance
-try expression
+CALL expression
 JMP after
 chars:
 CALL t_text
-ne err 0 out
 after:
 ne tok @comma done
 emit !comma
@@ -290,7 +300,6 @@ fail 1""",
         """emit #text 0
 set argo A7 255
 CALL quotation
-ne err 0 out
 page 1
 set A1 argo
 set BF A1 1
@@ -305,7 +314,6 @@ RET""",
         "t_copy",
         """ne argc !assign bad
 CALL t_text
-ne err 0 out
 ne tok @eol bad
 emit !eol
 out:
@@ -324,8 +332,7 @@ eq BC 151 done
 eq BC 81 bad
 CALL glyphs_get
 CALL emit
-eq err 0 loop
-RET
+JMP loop
 done:
 CALL advance
 RET
@@ -335,7 +342,7 @@ fail 1""",
     # Declarations. A new name takes the kind, an old one must have it.
     yield (
         "setkind",
-        f"""ne made 0 put
+        """ne made 0 put
 eq kind want fine
 fail 12
 put:
@@ -344,61 +351,54 @@ set A1 nrec
 ADD want
 ST.H [A1]
 set kind want
-set lv slot 128
-eq kind {BYTE} narrow
-eq kind {INTEGERS} narrow
-ne kind {WORDS} fine
-narrow:
-set lv slot 192
+go named_place
 fine:
 RET""",
     )
-    yield "t_words", f"set want {WORD}\ngo declare"
-    yield "t_bytes", f"set want {BYTE}\ngo declare"
-    yield "t_integers", f"set want {INTEGER}\ngo declare"
     yield (
-        "declare",
-        f"""set newkind {WORD}
-try name
+        "t_values",
+        f"""set want block {(WORD - STATEMENTS.index("word")) & 255}
+set newkind {WORD}
+CALL name
 eq tok @lbracket array
-try setkind
+CALL setkind
 emit lv
+eq want {FRACTION} part
 eq tok @eol done
 ne tok @eq bad
 CALL advance
 go t_amount
+part:
+eq tok @eol none
+ne tok @eq bad
+emit !assign
+CALL advance
+go fvalue
+none:
+emit !eol
+RET
 array:
 CALL advance
-set items want
-set want {ARRAY}
-eq items {BYTE} known
-set want {WORDS}
-ne items {INTEGER} known
-set want {INTEGERS}
-known:
-try setkind
-try number
+inc want {WORDS - WORD}
+CALL setkind
+CALL number
 page 1
 set A1 129
-set [A1] %array
-eq items {BYTE} bytes
-set [A1] %warray
-ne items {INTEGER} wide
-set [A1] %iarray
-wide:
+set [A1] want {(STATEMENTS.index("warray") - WORDS) & 255}
+eq want {ARRAY} bytes
 ne B1 0 range
-eq B0 0 range
 ge B0 128 range
-JMP fits
+ne want {FRACTIONS} some
+ge B0 51 range
+JMP some
 bytes:
-eq B1 0 small
+eq B1 0 some
 ne B0 0 range
 eq B1 1 fits
 ge B1 14 range
 set [A1] %pages
 set B0 B1
-JMP fits
-small:
+some:
 eq B0 0 range
 fits:
 ne tok @rb bad
@@ -415,8 +415,8 @@ fail 1""",
         "t_data",
         f"""set newkind {TABLE}
 set want {TABLE}
-try name
-try setkind
+CALL name
+CALL setkind
 ne tok @eq bad
 emit lv 0
 set argo A7
@@ -424,13 +424,12 @@ set A3
 loop:
 CALL advance
 eq tok @quote text
-try number
+CALL number
 ne B1 0 range
 emit B0
 JMP next
 text:
 CALL textdata
-ne err 0 out
 next:
 eq tok @comma loop
 page 1
@@ -454,84 +453,6 @@ fail 3
 bad:
 fail 1""",
     )
-    # Up to 16 digits, two to a byte with the lowest first.
-    yield (
-        "t_exact",
-        f"""set newkind {DECIMAL}
-set want {DECIMAL}
-try name
-try setkind
-emit lv
-set argo
-set argp
-eq tok @eol ready
-ne tok @eq bad
-CALL advance
-ge tok 10 bad
-set argo A6
-scan:
-CALL advance
-lt tok 10 scan
-set argp A6
-ready:
-set argc 8
-pairs:
-CALL digit
-set block2 B9
-CALL digit
-set B8 B9 B9
-set B8 B8 B8
-set B8 B8 B8
-set B8 B8 B8
-set block2 block2 B8
-emit block2
-dec argc
-ne argc 0 pairs
-ne argo argp bad
-RET
-bad:
-fail 1""",
-    )
-    # The digit before argp, or 0 past the first.
-    yield (
-        "digit",
-        """set B9
-eq argo argp none
-dec argp
-page 0
-set A2 argp
-set B9 [A2]
-none:
-RET""",
-    )
-    yield (
-        "t_exactly",
-        f"""set newkind {DECIMAL}
-try name
-ne kind {DECIMAL} wrong
-emit lv
-RET
-wrong:
-fail 7""",
-    )
-    yield (
-        "t_carried",
-        f"""set newkind {DECIMAL}
-set want {DECIMAL}
-try name
-try setkind
-emit lv
-eq tok @comma both
-ne tok @eq bad
-both:
-CALL advance
-try t_exactly
-ne tok @comma bad
-CALL advance
-go t_exactly
-bad:
-fail 1""",
-    )
     # The place and length of each string follow the data, for LIST.
     yield "emit8", "emit B8\nRET"
     yield (
@@ -545,7 +466,6 @@ page 0
 set [A3] B8
 inc A3
 CALL quotation
-ne err 0 out
 page 0
 set A1 A3 255
 set BF argo
@@ -564,8 +484,8 @@ fail 8""",
         "t_define",
         f"""set newkind {PROC}
 set want {PROC}
-try name
-try setkind
+CALL name
+CALL setkind
 emit lv 0 0 0 0 0
 set argo A7 255
 set argc
@@ -575,7 +495,7 @@ eq tok @rp close
 loop:
 set newkind {WORD}
 set want {WORD}
-try name
+CALL name
 ne tok @colon typed
 CALL advance
 eq tok @word_ skip
@@ -586,7 +506,7 @@ set want {BYTE}
 skip:
 CALL advance
 typed:
-try setkind
+CALL setkind
 emit lv
 inc argc
 ne tok @comma ended
@@ -608,7 +528,7 @@ fail 1""",
         "invoke",
         f"""CALL advance
 set newkind {PROC}
-try name
+CALL name
 go callee""",
     )
     yield (
@@ -624,7 +544,7 @@ ne tok @lparen done
 CALL advance
 eq tok @rp close
 loop:
-try expression
+CALL wholly
 inc argc
 ne tok @comma ended
 emit !comma
@@ -648,11 +568,12 @@ fail 1""",
     yield (
         "assign",
         f"""set newkind {WORD}
-try used
-set argp signs
+CALL used
+set argp signs inexact
 eq kind {PROC} call
 eq tok @lbracket item
-ge kind {ARRAY} wrong
+eq kind {FRACTION} part
+ge kind {WORDS} wrong
 set argc lv
 set block %let
 eq tok @eq value
@@ -679,6 +600,12 @@ call:
 go callee
 item:
 go assignitem
+part:
+page 1
+set A1 129
+set [A1] %flet
+emit lv
+go changes
 wrong:
 fail 7
 bad:
@@ -687,7 +614,7 @@ fail 1""",
     # A division has a sign if its target or its value has one.
     yield (
         "t_value",
-        f"""try expression
+        f"""CALL wholly
 emit !eol
 ne signs 0 yes
 eq argp 0 done
@@ -709,7 +636,7 @@ RET""",
         f"""ne argc {ARRAY} wrong
 emit !colon
 CALL advance
-try expression
+CALL expression
 ne tok @rb bad
 emit !rb
 CALL advance
@@ -720,7 +647,7 @@ set A1 129
 set [A1] %tell
 CALL advance
 set items A7
-try expression
+CALL expression
 CALL presign
 emit !eol
 RET
@@ -733,6 +660,7 @@ fail 1""",
     yield (
         "presign",
         """eq signs 0 none
+ne inexact 0 none
 set opos items
 set B9 #signed
 go putin
@@ -742,20 +670,33 @@ RET""",
     yield (
         "assignitem",
         f"""set argc kind
-eq kind {ARRAY} fine
-ne kind {WORDS} wrong
-fine:
 page 1
 set A1 129
 set [A1] %leta
+eq kind {ARRAY} fine
+eq kind {WORDS} fine
+ne kind {FRACTIONS} wrong
+set [A1] %fleta
+fine:
 emit lv
 CALL advance
-try expression
+CALL expression
 eq tok @colon part
 ne tok @rb bad
 emit !rb
 CALL advance
-set argc !assign
+go changes
+part:
+go t_tell
+wrong:
+fail 7
+bad:
+fail 1""",
+    )
+    # The rest of a statement that stores a value, from the = or += on.
+    yield (
+        "changes",
+        f"""set argc !assign
 eq tok @eq value
 set argc !addeq
 eq tok @add twice
@@ -772,14 +713,13 @@ value:
 set argo A7
 emit argc
 CALL advance
+eq argp {REAL} part
 eq tok @quote chars
 go t_value
 chars:
 go t_copy
 part:
-go t_tell
-wrong:
-fail 7
+go fvalue
 bad:
 fail 1""",
     )
@@ -907,6 +847,7 @@ go named""",
     yield (
         "named",
         f"""set nrec A1
+place:
 set lv slot 128
 eq kind {BYTE} narrow
 eq kind {INTEGERS} narrow
@@ -920,7 +861,9 @@ RET""",
     # operator, or 8 at the start of a group.
     yield (
         "expression",
-        f"""set A3
+        f"""set inexact
+forced:
+set A3
 set depth
 set signs
 set begun A7
@@ -930,11 +873,16 @@ go wanted""",
     # The name of a variable. An integer counts as a word and sets signs.
     yield (
         "used",
-        f"""try name
+        f"""CALL name
 eq kind {INTEGER} single
+eq kind {FRACTION} part
+eq kind {FRACTIONS} part
 ne kind {INTEGERS} done
 set kind {WORDS}
 JMP mark
+part:
+set inexact {REAL}
+RET
 single:
 set kind {WORD}
 mark:
@@ -948,6 +896,7 @@ RET""",
 set unary
 again:
 lt tok 10 figures
+eq tok @point figures
 lt tok 36 letters
 eq tok @lparen group
 eq tok @sub minus
@@ -982,27 +931,41 @@ go enclose""",
     )
     yield (
         "functions",
-        f"""set B8 #random
+        f"""set B9 {FUNC}
+set B8 #random
 eq tok @random found
 set B8 #number
 eq tok @number found
 set signs 16
+set B8 #int
+eq tok @integer_ found
+set B9 {ABS}
 set B8 #abs
 eq tok @abs found
-set B8 #int
-ne tok @integer_ bad
+set B9 {SOFT}
+lt tok @sqrt bad
+ge tok @bad bad
+set inexact {REAL}
+set B8 tok {(OPERAND["sqrt"] - CLASS["sqrt"]) & 255}
 found:
 emit B8
 CALL advance
 ne tok @lparen bad
-set B9 {FUNC}
 go enclose
 bad:
 fail 1""",
     )
     yield (
         "literal",
-        """try number
+        f"""set B7 A6
+scan:
+CALL advance
+lt tok 10 scan
+eq tok @point part
+eq tok {CLASS["E"]} part
+set A6 B7
+CALL peek
+CALL number
 ne B1 0 wide
 lt B0 96 low
 emit #lit8
@@ -1011,7 +974,34 @@ emit B0
 go operator
 wide:
 emit #lit16 B0 B1
-go operator""",
+go operator
+part:
+set A6 B7
+CALL peek
+emit #real
+set B7 A7
+emit 0 0 0 0 0
+ADD B7
+ADDK 4
+CALL fr_start
+more:
+page 1
+set B9 tok
+CALL fr_take
+XORI 0
+BNW1 ended
+CALL advance
+JMP more
+ended:
+page 1
+set A1 B7
+CALL fr_close
+XORI 0
+BNW1 range
+set inexact {REAL}
+go operator
+range:
+fail 3""",
     )
     # Tell the evaluator that a group follows the operator before opos.
     yield (
@@ -1032,9 +1022,8 @@ inc depth
 ge depth 5 deep
 soft:
 CALL pushgroup
-ne err 0 out
-lt kind {FUNC} same
-set signs
+lt kind {ABS} same
+CALL scope
 same:
 set prec {START}
 go wanted
@@ -1043,13 +1032,18 @@ fail 8
 out:
 RET""",
     )
+    yield "scope", "set signs\nset inexact\nset begun A7\nRET"
     yield (
         "pushgroup",
-        """ge A3 22 deep
+        f"""ge A3 21 deep
 page 0
+lt kind {ABS} light
+set [A3] begun
+inc A3
+light:
 set [A3] opos
 inc A3
-set [A3] prec signs
+set [A3] prec signs inexact
 inc A3
 set [A3] kind
 inc A3
@@ -1065,13 +1059,23 @@ set kind [A3]
 dec A3
 ADD.L [A3]
 ST prec
-lt kind {FUNC} keep
+lt kind {ABS} keep
 ADD [A3]
-ANDI 240
+ANDI 16
 ST signs
+ne kind {ABS} apart
+ne inexact 0 keep
+apart:
+ADD [A3]
+ANDI {REAL}
+ST inexact
 keep:
 dec A3
 set opos [A3]
+lt kind {ABS} light
+dec A3
+set begun [A3]
+light:
 lt kind {HARD} soft
 dec depth
 soft:
@@ -1101,7 +1105,6 @@ CALL putin
 CALL mark
 set kind {GROUP}
 CALL pushgroup
-ne err 0 out
 follow:
 set prec block2
 ADD tok
@@ -1142,19 +1145,16 @@ emit !close
 CALL popgroup
 JMP loop
 done:
-eq signs 0 out
-set A1 begun
-set B8
-go resign
-out:
-RET
+go seal
 outer:
-eq signs 0 plain
-lt B9 {FUNC} plain
-set A1 A3 253
-set A1 [A1]
-set B8 255
-CALL resign
+lt B9 {ABS} plain
+ne B9 {ABS} ends
+ne inexact 0 plain
+ends:
+CALL seal
+page 0
+set A1 A3 255
+set B9 [A1]
 plain:
 ge B9 {ITEM} bracket
 ne tok @rp bad
@@ -1176,6 +1176,27 @@ go slices
 bad:
 fail 1""",
     )
+    # The end of an expression that has a sign or is fractional of its own. The
+    # calls of its functions take up to seven of the 16 places on the stack.
+    yield (
+        "seal",
+        """eq inexact 0 whole
+ge depth 3 deep
+set opos begun
+set B9 #fraction
+CALL putin
+JMP walk
+whole:
+eq signs 0 out
+walk:
+set A1 begun
+set B8
+go resign
+deep:
+fail 8
+out:
+RET""",
+    )
     yield (
         "slices",
         f"""ne B9 {ITEM} bad
@@ -1189,6 +1210,7 @@ page 0
 set A1 A3 255
 set [A1] {SLICE}
 emit !colon
+CALL scope
 CALL advance
 set prec {START}
 go wanted
@@ -1243,12 +1265,10 @@ eq tok @quote text
 set kind {PAIR}
 inc depth
 CALL pushgroup
-ne err 0 out
 set prec {START}
 go wanted
 text:
 CALL t_text
-ne err 0 out
 go operator
 bad:
 fail 1
@@ -1257,7 +1277,8 @@ RET""",
     )
     # Give the operators from A1 to A7 their codes for numbers with a sign. B8
     # counts the open groups inside an index or a function, which have had
-    # theirs. 255 starts before the group itself.
+    # theirs. In a fractional expression the operators have no such codes. There
+    # a mark goes in front of the operands with a sign.
     shift = SIGNED["lt"] - FIRST_SIGNED
     yield (
         "resign",
@@ -1265,21 +1286,39 @@ RET""",
 page 1
 set B6 [A1]
 inc A1
-ge B6 128 after
+ge B6 128 variable
 lt B6 96 after
 eq B6 #lit8 one
+eq B6 #fvar one
+eq B6 #real five
 eq B6 #lit16 two
 eq B6 #text text
 lt B6 #paren operand
 ge B6 #item named
 ge B6 #random apart
-eq B8 0 operand
-JMP apart
+ne B8 0 apart
+ne B6 #abs operand
+eq inexact 0 apart
+JMP operand
 named:
+ne B6 #witem array
+set B9 [A1]
+CALL marksign
+array:
 inc A1
 apart:
+ne B6 #int inside
+CALL marksign_here
+inside:
 inc B8
 JMP operand
+variable:
+set B9 B6
+CALL marksign
+JMP after
+five:
+inc A1 5
+JMP after
 text:
 set A1 A1 [A1]
 one:
@@ -1297,6 +1336,7 @@ ST B7
 lt B7 4 closed
 lt B7 {FIRST_SIGNED} operand
 ne B8 0 operand
+ne inexact 0 operand
 set A2 A1 255
 set [A2] B6 {shift}
 JMP operand
@@ -1304,6 +1344,25 @@ closed:
 eq B8 0 after
 dec B8
 JMP after
+done:
+RET""",
+    )
+    # If B9 names an integer, put the mark in front of the operand before A1.
+    yield (
+        "marksign",
+        f"""CALL record
+ADD.H [A2]
+ST BF
+page 1
+eq BF {INTEGER} here
+ne BF {INTEGERS} done
+here:
+eq inexact 0 done
+ne B8 0 done
+set opos A1 255
+set B9 #signed
+CALL putin
+inc A1 2
 done:
 RET""",
     )
@@ -1325,9 +1384,12 @@ tab:
     yield (
         "variable",
         f"""set newkind {WORD}
-try used
-lt kind {ARRAY} single
+CALL used
+eq kind {FRACTION} part
+lt kind {WORDS} single
 eq kind {WORDS} wide
+set B9 #fitem
+eq kind {FRACTIONS} element
 ge kind {PROC} wrong
 set B9 #item
 JMP element
@@ -1338,6 +1400,8 @@ ne tok @lbracket bad
 emit B9 lv
 set B9 {ITEM}
 go enclose
+part:
+emit #fvar
 single:
 ADD slot
 ADDI 128

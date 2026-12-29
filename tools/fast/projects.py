@@ -28,6 +28,7 @@ def check(source):
 def libraries():
     root = Path(__file__).resolve().parents[2] / "examples/fast/lib"
     names = ("console", "display", "keyboard", "tape")
+    names += ("fraction", "functions", "fractext", "fractcall")
     return {k: (root / (k + ".asm")).read_text() for k in names}
 
 

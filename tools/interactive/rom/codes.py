@@ -10,13 +10,37 @@ from ...trainer import KEYS
 # Statements. A jump target takes two bytes, which RUN fills in.
 STATEMENTS = (
     "next",  # ends a page of program
-    *("let", "addto", "subto", "multo", "divto", "sdivto", "leta", "tell"),
+    *(
+        "let",
+        "addto",
+        "subto",
+        "multo",
+        "divto",
+        "sdivto",
+        "leta",
+        "flet",
+        "fleta",
+        "tell",
+    ),
     *("if", "elif", "else", "endif", "while", "endw", "repeat", "until"),
     *("for", "endf", "break", "continue", "proc", "endp", "return", "end"),
-    *("call", "print", "write", "put", "input", "inputs", "key", "poll", "wait", "at"),
+    *(
+        "call",
+        "print",
+        "write",
+        "put",
+        "input",
+        "inputs",
+        "finput",
+        "key",
+        "poll",
+        "wait",
+        "at",
+    ),
     *("save", "load", "verify", "rewind"),
-    *("word", "byte", "integer", "array", "warray", "iarray", "pages", "table"),
-    *("dec", "dprint", "bcdadd", "bcdsub"),
+    # The arrays keep this order, and so do the kinds of names.
+    *("word", "byte", "integer", "fraction"),
+    *("warray", "array", "iarray", "farray", "pages", "table"),
     "ask",  # input into an array
     "stop",  # ends an immediate statement
 )
@@ -60,11 +84,15 @@ SYMBOL |= {"addeq": " += ", "subeq": " -= ", "muleq": " *= ", "diveq": " /= "}
 
 # Operands. 0 to 95 stand for themselves and 128 + n for variable n.
 SMALL = 96
+FUNCTIONS = ("sqrt", "ln", "exp", "sin", "cos", "tan", "atan")
 OPERANDS = (
-    *("lit8", "lit16", "neg", "not", "text", "signed", "paren", "open"),
+    # "real" is a number with a point and "fvar" a fraction. "fraction" goes in
+    # front of an expression with either, and "signed" of a number with a sign.
+    *("lit8", "lit16", "real", "fvar", "neg", "not", "text", "signed", "fraction"),
+    *("paren", "open", *FUNCTIONS),
     # Inside these, signs are a matter of their own.
-    *("random", "abs", "int", "number"),
-    *("item", "witem", "slice", "same"),
+    *("abs", "random", "int", "number"),
+    *("item", "witem", "fitem", "slice", "same"),
 )
 OPERAND = {n: SMALL + i for i, n in enumerate(OPERANDS)}
 
@@ -72,15 +100,8 @@ OPERAND = {n: SMALL + i for i, n in enumerate(OPERANDS)}
 # punctuation from 96 or a statement from 128.
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 PUNCTUATION = (
-    "lparen",
-    "lbracket",
-    "random",
-    "not",
-    "quote",
-    "call",
-    "abs",
-    "number",
-    "bad",
+    *("lparen", "lbracket", "point", "random", "not", "quote", "call", "abs"),
+    *("number", *FUNCTIONS, "bad"),
 )
 CLASS = {
     **{c: 10 + i for i, c in enumerate(LETTERS)},
@@ -119,13 +140,19 @@ WORDS = {
     "word": (97, "word_"),
     "byte": (225, "byte_"),
     "integer": (229, "integer_"),
+    "fraction": (220, "fraction_"),
+    # П7 has its functions on the same keys.
+    "sin": (163, "sin"),
+    "cos": (164, "cos"),
+    "tan": (165, "tan"),
+    "atan": (166, "atan"),
+    "sqrt": (171, "sqrt"),
+    "ln": (40, "ln"),
+    "exp": (41, "exp"),
+    ".": (10, "point"),
     "abs": (214, "abs"),
     "number": (230, "number"),
     "table": (91, "table_"),
-    "dec": (220, "dec_"),
-    "dprint": (221, "dprint_"),
-    "bcdadd": (216, "bcdadd_"),
-    "bcdsub": (217, "bcdsub_"),
     "random": (148, "random"),
     "not": (146, "not"),
     "or": (149, "or"),

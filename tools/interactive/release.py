@@ -34,6 +34,14 @@ end
 print a, abs(-a)
 <LIST>
 <RUN>"""
+FRACTIONS = """fraction x = 2.5E-3
+fraction t[2]
+t[1] = (x - 7) * 1.1 / 3
+print t[1] : 9.4, integer(t[1]), " ", sqrt(x) < 1
+print exp(-x), " ", ln(x), " ", x ^ 1.5
+print sin(x), " ", tan(t[1]), " ", atan(t[1])
+<LIST>
+<RUN>"""
 # Each of these ends with its only use of the tape, since the circuit model gives
 # a program that looks for a key the next one of the text.
 TAPES = [
@@ -70,10 +78,19 @@ GAMES = {
     "eclipse-art": "Eclipse · record the pictures",
     "eclipse": "Eclipse · the film",
 }
+CALCULATIONS = {
+    "survey1": "Mine survey · two series of heights and lengths",
+    "survey2": "Mine survey · the first lengths are horizontal",
+    "workbook-acid": "Acid and base · pH and indicators",
+    "workbook-complex": "EDTA · pM",
+    "workbook-redox": "Redox · potential",
+    "izluchatel": "Izluchatel · a sound emitter",
+}
 
 
 def port(name):
-    return (SOURCES / (name + ".fi")).read_text()
+    folder = "science" if name in CALCULATIONS else "games"
+    return (SOURCES / folder / (name + ".fi")).read_text()
 
 
 def replay(text=EDIT, steps=STEPS, tape=None):
@@ -168,7 +185,7 @@ def export():
         }
         | {
             name: dict(title=title, group="Ports of П7 programs", source=port(name))
-            for name, title in GAMES.items()
+            for name, title in (GAMES | CALCULATIONS).items()
         },
     )
     pictures = Cassette()
@@ -187,6 +204,7 @@ def main():
     if args.assets:
         return
     print("Circuit replay:", replay() + replay(PARTS), "instructions")
+    print("With fractions:", replay(FRACTIONS, LONG), "instructions")
     print("With a tape:", replay_tapes(), "instructions")
     for name in EXAMPLES:
         row = verify(name)
