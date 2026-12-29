@@ -393,6 +393,9 @@ monitor and **Program SRAM** shows the live bytes. Try
 [patch.asm](../examples/fast/projects/patch.asm) and rewind the change at $203F.
 The saved image and byte map describe the original build.
 
+A small part of the language can also be
+[compiled on the Iskra itself](unharvard.md#compile-fast-on-the-iskra).
+
 ## Linking assembly and FAST
 
 [Open Mixed arithmetic in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-2#machine-code)

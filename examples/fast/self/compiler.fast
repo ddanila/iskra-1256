@@ -1,0 +1,662 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// A compiler for a small part of FAST. It runs from program RAM on the UnHarvard
+// card, reads a source from tape and records a program that the card can load.
+// docs/unharvard.md describes the language, the tapes and the code it writes.
+extern proc tape_state(): byte
+extern proc tape_move(code: byte)
+extern proc tape_put(value: byte, command: byte): byte
+extern proc tape_get(): word
+extern proc tape_seek(waited: byte): byte
+extern proc tape_rest(ms: byte)
+
+// The first 256 bytes of text hold the known words, and the source follows. The words
+// up to RETURN begin statements. No variable may have any of these names.
+table known = "PROC MAIN(): BYTE IF ELSE END WHILE RETURN OR XOR AND NOT MOD SHL SHR TRUE FALSE ASM UNTIL EXTERN ", 0
+const heading = 17
+const first_word = 13
+const is_byte = 0
+const is_if = 1
+const is_else = 2
+const is_end = 3
+const is_while = 4
+const is_return = 5
+const known_count = 18
+// With the 15 registers that variables can have.
+const name_limit = 33
+const source_start = 256
+const text_end = 2816
+byte text[2816]
+
+// What the monitor expects at the start of a program tape, before the number of
+// pages and the sum.
+table magic = "FAST", 1, 0, 32, 0, 32
+table prompt = "NEW TAPE"
+byte zone[256]
+
+// Addresses of the two labels of each block.
+word label[128]
+// Where each name first appears in text.
+word place[33]
+// Four facts about each open block, and the length of each name.
+byte facts[97]
+const kinds = 16
+const outers = 32
+const thens = 48
+const lengths = 64
+// The depth after the last end.
+const finished = 255
+
+// A comparison is twice its first character, and 1 more if = follows.
+const unequal = 67
+const less = 120
+const single = 122
+const equal = 123
+const more = 124
+const not_less = 125
+
+word at = 0
+word start
+byte size
+byte line = 0
+byte hundreds = 0
+word pc
+byte sum
+bool recording = false
+byte names = 0
+byte labels
+byte depth
+byte returned
+// An operand is a number, or a register if constant is false.
+byte value
+bool constant
+
+proc put(code: byte)
+    xchg(5)
+    io(0)
+    xchg(code)
+    io(9)
+end
+
+// Wait for a key, whichever it is.
+proc wait_key()
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+    while io(4) != 2
+    end
+end
+
+// Two digits, the first one only if it is not 0 or something came before it.
+proc number(n: byte, shown: bool)
+    byte tens = 48
+    while n >= 10
+        n -= 10
+        tens += 1
+    end
+    if shown or tens != 48
+        put(tens)
+    end
+    put(48 + n)
+end
+
+// Show an error as FAST Interactive does and stop.
+proc fail(code: byte)
+    tape_move(0)
+    put(63)
+    number(code, false)
+    put(32)
+    if hundreds != 0
+        number(hundreds, false)
+    end
+    number(line, hundreds != 0)
+    while true
+    end
+end
+
+// Tape
+
+proc ready(): byte
+    byte state = 8
+    while state and 8
+        state = tape_state()
+    end
+    if not (state and 1)
+        fail(14)
+    end
+    return state
+end
+
+proc read_source()
+    ready()
+    tape_move(12)
+    word next = source_start
+    byte last = 1
+    while last != 0
+        if next == text_end
+            fail(4)
+        end
+        byte found = 1
+        byte waited = 0
+        while found == 1
+            found = tape_seek(waited)
+            waited = 1
+        end
+        if found != 0
+            fail(16)
+        end
+        repeat
+            word got = tape_get()
+            if byte(got shr 8) != 0
+                fail(17)
+            end
+            last = byte(got)
+            text[next] = last
+            next += 1
+        until byte(next) == 0
+    end
+    tape_move(0)
+end
+
+proc clear()
+    for i = 0 to 255
+        zone[i] = 0
+    end
+end
+
+// Record the zone and clear it.
+proc flush()
+    byte command = 8
+    for i = 0 to 255
+        if tape_put(zone[i], command) != 0
+            fail(14)
+        end
+        command = 9
+    end
+    tape_rest(40)
+    clear()
+end
+
+// Code
+
+proc emit(code: byte)
+    byte low = byte(pc)
+    if recording
+        zone[low] = code
+    end
+    sum += code
+    pc += 1
+    if low == 255
+        if byte(pc shr 8) == 48
+            fail(4)
+        end
+        if recording
+            flush()
+        end
+    end
+end
+
+proc emit2(a: byte, b: byte)
+    emit(a)
+    emit(b)
+end
+
+// Jump to any address.
+proc go(target: word)
+    emit2(48, byte(target shr 8))
+    emit(byte(target))
+end
+
+proc go_label(n: byte)
+    go(label[n])
+end
+
+// Code runs on within 256 bytes only. Keep room for the longest group, of 15 bytes,
+// and the jump to the next 256. The last of them is therefore never full.
+proc room()
+    if byte(pc) > 238
+        go((pc and 0xff00) + 256)
+        while byte(pc) != 0
+            emit(0)
+        end
+    end
+end
+
+// ACC += operand
+proc add()
+    if constant
+        emit2(35, value)
+    else
+        emit(128 + value)
+    end
+end
+
+// The first pass jumps ahead to address 0 and corrects the sum when it knows better.
+proc land(n: byte)
+    label[n] = pc
+    sum += byte(pc) + byte(pc shr 8)
+end
+
+// Source
+
+proc look(): byte
+    return text[at]
+end
+
+proc step()
+    at += 1
+end
+
+proc take(): byte
+    byte c = look()
+    step()
+    return c
+end
+
+proc skip()
+    while look() == 32
+        step()
+    end
+end
+
+proc expect(c: byte)
+    if take() != c
+        fail(1)
+    end
+end
+
+// Finish the line. Only a comment may follow.
+proc finish()
+    skip()
+    if look() == 47
+        step()
+        expect(47)
+        while true
+            byte c = look()
+            if c == 0 or c == 10
+                break
+            end
+            step()
+        end
+    end
+    if look() != 0
+        expect(10)
+        line += 1
+        if line == 100
+            line = 0
+            hundreds += 1
+        end
+    end
+end
+
+// Go to the next statement.
+proc blank()
+    while true
+        skip()
+        byte c = look()
+        if c != 47 and c != 10
+            return
+        end
+        finish()
+    end
+end
+
+proc letter(): bool
+    return byte(look() - 97) < 26
+end
+
+proc digit(): bool
+    return byte(look() - 48) < 10
+end
+
+proc read_word()
+    start = at
+    size = 0
+    if not letter()
+        fail(1)
+    end
+    while true
+        byte c = look()
+        if byte(c - 97) >= 26 and byte(c - 48) >= 10 and c != 95
+            return
+        end
+        step()
+        size += 1
+        if size == 0
+            fail(12)
+        end
+    end
+end
+
+// Does the text at start appear at other too?
+proc same(other: word): bool
+    word back = at
+    byte i = 0
+    while i != size
+        at = start + i
+        byte c = look()
+        at = other + i
+        if c != look()
+            break
+        end
+        i += 1
+    end
+    at = back
+    return i == size
+end
+
+// The number of the word, or of the next one if it is new.
+proc find(): byte
+    byte n = 0
+    while n < names
+        if facts[n + lengths] == size
+            if same(place[n])
+                return n
+            end
+        end
+        n += 1
+    end
+    return n
+end
+
+proc learn()
+    if names == name_limit
+        fail(13)
+    end
+    place[names] = start
+    facts[names + lengths] = size
+    names += 1
+end
+
+// Variables live in B1 to BF. B0 takes the result.
+proc variable(n: byte)
+    if n < known_count or n == names
+        fail(7)
+    end
+    value = n - known_count + 1
+    constant = false
+end
+
+proc operand()
+    skip()
+    if not digit()
+        read_word()
+        variable(find())
+        return
+    end
+    byte n = 0
+    while digit()
+        byte next = take() - 48
+        if n > 25
+            fail(3)
+        end
+        n = n * 10 + next
+        if n < next
+            fail(3)
+        end
+    end
+    value = n
+    constant = true
+end
+
+// Statements
+
+// Compare two operands and jump to the label if the condition is false.
+proc condition(n: byte)
+    room()
+    // A7 holds the first operand while ACC gets the second.
+    operand()
+    add()
+    emit(0xf7)
+    skip()
+    byte op = take() shl 1
+    if look() == 61
+        step()
+        op += 1
+    end
+    if (op < less or op > not_less or op == single) and op != unequal
+        fail(1)
+    end
+    operand()
+    add()
+    if op == less or op == not_less
+        // Subtract the second from the first. A6 holds the second.
+        emit2(0xf6, 0xb7)
+        emit(0x76)
+    else
+        emit(0x77)
+    end
+    if op == equal
+        emit2(32, 0)
+        emit(45)
+    else if op == unequal
+        emit2(32, 0)
+        emit(44)
+    else
+        // BW2 jumps if the subtraction did not borrow.
+        emit(46)
+        if op == less or op == more
+            emit2(byte(pc) + 3, 47)
+        end
+    end
+    emit(byte(pc) + 4)
+    go_label(n)
+end
+
+proc open(kind: byte)
+    if depth == 16
+        fail(8)
+    end
+    if labels == 128
+        fail(4)
+    end
+    facts[depth] = labels
+    facts[depth + kinds] = kind
+    facts[depth + outers] = returned
+    returned = 0
+    if not recording
+        label[labels] = 0
+        label[labels + 1] = 0
+    end
+    byte n = labels
+    labels += 2
+    depth += 1
+    if kind == is_while
+        label[n] = pc
+        n += 1
+    end
+    condition(n)
+end
+
+proc otherwise()
+    byte top = depth - 1
+    if depth == 0 or facts[top + kinds] != is_if
+        fail(5)
+    end
+    byte n = facts[top]
+    room()
+    go_label(n + 1)
+    land(n)
+    facts[top + kinds] = is_else
+    facts[top + thens] = returned
+    returned = 0
+end
+
+proc close()
+    if depth == 0
+        if returned == 0
+            fail(6)
+        end
+        depth = finished
+        return
+    end
+    depth -= 1
+    byte kind = facts[depth + kinds]
+    byte n = facts[depth]
+    if kind == is_while
+        room()
+        go_label(n)
+    end
+    if kind == is_else
+        if facts[depth + thens] == 0
+            returned = 0
+        end
+    else
+        returned = 0
+    end
+    if kind != is_if
+        n += 1
+    end
+    land(n)
+    if facts[depth + outers] != 0
+        returned = 1
+    end
+end
+
+proc store(register: byte)
+    emit(192 + register)
+end
+
+proc assign(register: byte)
+    room()
+    skip()
+    byte op = take()
+    if op != 61
+        if op != 43 and op != 45
+            fail(1)
+        end
+        expect(61)
+        emit(128 + register)
+    end
+    operand()
+    if op == 45
+        if constant
+            value = 0 - value
+            add()
+        else
+            emit(64 + value)
+        end
+    else
+        add()
+    end
+    store(register)
+end
+
+proc statement()
+    read_word()
+    byte n = find()
+    if n >= known_count
+        variable(n)
+        assign(value)
+    else if n == is_else
+        otherwise()
+    else if n == is_end
+        close()
+    else
+        expect(32)
+        if n == is_byte
+            read_word()
+            if find() != names
+                fail(12)
+            end
+            learn()
+            variable(names - 1)
+            skip()
+            if look() != 61
+                fail(1)
+            end
+            assign(value)
+        else if n == is_return
+            room()
+            operand()
+            add()
+            store(0)
+            go(0x2002)
+            returned = 1
+        else if n == is_if or n == is_while
+            open(n)
+        else
+            fail(1)
+        end
+    end
+end
+
+proc compile()
+    at = source_start
+    line = 1
+    hundreds = 0
+    pc = 0x2000
+    sum = 0
+    names = known_count
+    labels = 0
+    depth = 0
+    returned = 0
+    // 2000 jumps over the end of every program, which is at 2002.
+    emit2(47, 4)
+    emit2(47, 2)
+    blank()
+    start = at
+    size = heading
+    if not same(0)
+        fail(1)
+    end
+    at += heading
+    finish()
+    while depth != finished
+        blank()
+        if look() == 0
+            fail(5)
+        end
+        statement()
+        finish()
+    end
+    blank()
+    if look() != 0
+        fail(1)
+    end
+end
+
+proc learn_known()
+    byte i = 0
+    while known[i] != 0
+        text[i] = known[i] or 32
+        i += 1
+    end
+    at = first_word
+    while names != known_count
+        read_word()
+        learn()
+        step()
+    end
+end
+
+proc main()
+    learn_known()
+    read_source()
+    compile()
+    // The new tape
+    for i = 0 to 7
+        put(prompt[i])
+    end
+    wait_key()
+    if ready() and 16
+        fail(15)
+    end
+    clear()
+    for i = 0 to 8
+        zone[i] = magic[i]
+    end
+    zone[9] = byte(pc shr 8) - 31
+    zone[10] = sum
+    tape_move(4)
+    tape_rest(250)
+    flush()
+    recording = true
+    compile()
+    flush()
+    tape_move(0)
+    ready()
+    tape_move(15)
+    put(79)
+    put(75)
+end

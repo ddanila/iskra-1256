@@ -1,0 +1,14 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// examples/fast/gcd.fast with its inputs inside, for the compiler in compiler.fast.
+proc main(): byte
+    byte a = 119
+    byte b = 34
+    while a != b
+        if a > b
+            a -= b
+        else
+            b -= a
+        end
+    end
+    return a
+end

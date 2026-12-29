@@ -83,6 +83,67 @@ CALL13 $0700 and consumes one extra stack slot. The loader demonstrates
 sequential writes. Avoid changing the active routine or a live return
 target.
 
+## Compile FAST on the Iskra
+
+A [compiler written in FAST](../examples/fast/self/compiler.fast) runs on this machine.
+It reads a source from cassette and records a program that the card loads like
+any other. `make fast-self` repeats the whole chain with
+[GCD](../examples/fast/self/gcd.fast) in simulation:
+
+1. The Iskra starts cold with a cassette that holds the compiler and then the
+   source. The monitor loads the compiler, which reads the source into RAM.
+2. The first pass over the source finds the addresses, the length and the checksum. It
+   needs no tape, so a wrong program is found before anything is recorded.
+3. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. The
+   second pass records the program zone by zone, rewinds and shows `OK`.
+4. СБРОС starts the monitor, which loads the new program. It ends at $2002 with
+   its result, 17, in B0.
+
+The Python compiler takes part only once, to build the compiler. To
+compile another source and keep both cassettes:
+
+```sh
+python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
+```
+
+The compiler knows a small part of [native FAST](fast.md#native-programs), and the Python
+compiler accepts the same source with the same result.
+
+* The program is `proc main(): byte`. Every way to its end needs a `return`.
+* `byte a = 119` declares a variable, up to 15 of them. Names have small letters, digits
+  and `_`.
+* `a = b`, `a += b` and `a -= b` take a variable or a decimal number up to 255.
+* `if`, `else` and `while` compare two of these with `==`, `!=`, `<`, `>`, `<=` or `>=`.
+  Blocks may be 16 deep and 64 in number.
+* The source has up to 2,559 bytes, in ASCII outside comments. Indent with spaces.
+
+An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
+the line. Code 6 also stands for a missing `return`, 12 for a name that is a word of the
+language and 16 for a tape that ends before the source does.
+
+A zero byte ends the source on tape, and more zeros fill the zone. In the program every
+jump can reach any page, since the first pass does not know yet how far it goes. A
+comparison goes through A6 and A7. The code is simple, not fast.
+
+| Measured with GCD | |
+|---|---:|
+| Compiler | 2,968 of 4,096 bytes |
+| Data RAM written | 1,014 bytes, and 3.2 KB with a long source |
+| Call depth | 8 of 16 |
+| From power-on to `OK` | 0.85 s of processor time |
+| Zones read and recorded | 15 and 2, with one rewind |
+| Program | 49 bytes |
+
+The simulated tape moves at once. At the [1.3 s a
+zone](interactive.md#programs-and-data-on-tape) of the real drive the 17 zones would add
+about 22 s.
+
+The [tests](../tests/test_fast_self.py) compare random programs with a model of the
+language and with the Python compiler, and check the errors, the limits and incomplete
+tapes. RAM holds random bytes at power-on. The circuit model repeats the work of the
+compiler up to `NEW TAPE` and the run of the new program, and agrees at every instruction.
+It cannot change cassettes, so the second pass has run on the functional processor only.
+
 ## Monitor protocol
 
 The [decoder](../rtl/p7_slot.sv) receives only active-low address, call,

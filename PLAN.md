@@ -63,19 +63,31 @@ Use the [UnHarvard model](docs/unharvard.md) with 4 KiB of program SRAM and
 4 KiB of data RAM. Use the host compiler only to build the first generation
 and to check results independently.
 
-1. **Compile GCD on the Iskra.** Build a minimal FAST compiler with the existing
-   Python compiler. Give it a version of the [GCD example](examples/fast/gcd.fast)
-   whose parameterless entry sets the inputs to 119 and 34. Boot the generated
-   image from simulated cassette at `$2000` and check that it returns 17.
-2. **Fit the compiler.** Extend the subset of FAST until it can express the
-   compiler itself. Measure executable size, peak data RAM use, cassette passes
-   and compilation time. Consider more program memory only if measurements
-   show why the compiler cannot fit.
-3. **Compile the compiler twice.** Have the first generation compile its own
+A [first compiler](docs/unharvard.md#compile-fast-on-the-iskra) already runs there. It
+turns bytes, assignments, `if` and `while` into a program that boots from its own
+cassette. Two steps remain.
+
+1. **Fit the compiler.** Extend its language until it can express the compiler itself. That
+   takes procedures with parameters and results, words, arrays, tables, `const` and
+   calls to the tape routines. Three limits are close:
+   - It fills 2,968 of 4,096 bytes, as the Python compiler makes it. Its own code is
+     longer, because every jump can reach any page.
+   - Its source is 7.5 KB even without comments and indentation, and RAM holds 2.5 KB,
+     so both passes have to read the tape. That means more changes of cassette.
+   - Names and labels need tables larger than those that fit now.
+
+   Measure executable size, peak data RAM use, cassette passes and compilation time.
+   Consider more program memory only if measurements show why the compiler cannot fit.
+2. **Compile the compiler twice.** Have the first generation compile its own
    source, then run the resulting compiler on the same source. Require the
    second and third executable images to match byte for byte. Have both
    generations compile independent test programs and check their results
    on the Iskra.
+
+The Python compiler has a trap to fix on the way. The words `page`, `asm`, `peek` and
+`poke` switch off some of its optimizations even in a comment. Without them there, the
+compiler above is 300 bytes shorter. [Chess](examples/fast/chess/search.fast) is affected
+too, so measure its speed and size again after the fix.
 
 ## Standard of evidence
 

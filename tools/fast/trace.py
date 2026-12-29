@@ -11,8 +11,8 @@ def compare(image, steps):
     d = image["debug"]
     if d["kib"] not in (4, 8):
         raise ValueError("circuit tracing supports 4/8 KiB data RAM")
-    if not 1 <= steps <= 100000:
-        raise ValueError("trace budget must be 1..100000")
+    if not 1 <= steps <= 400000:
+        raise ValueError("trace budget must be 1..400000")
     initial = bytearray(256)
     for addr, n in d["initial"].items():
         initial[addr] = n

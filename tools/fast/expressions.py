@@ -121,7 +121,7 @@ class Expressions:
                 raise ValueError("read-only " + lhs)
             self.value(rhs, (t, d))
         else:
-            if lhs[0] != "index":
+            if isinstance(lhs, int) or lhs[0] != "index":
                 raise ValueError("invalid destination")
             if self.lookup(lhs[1])[0] == "decimal_array":
                 if len(lhs) != 3:

@@ -557,13 +557,19 @@ museum-supplement:
 	OMP_THREAD_LIMIT=1 $(PYTHON) -m tools.supplement $(if $(OCR),--ocr) $(if $(TESSDATA),--tessdata "$(TESSDATA)")
 
 .PHONY: fast-tools fast-test fast-bench
-fast-tools: assembler build/fast/runner
+fast-tools: assembler build/fast/runner build/fast/changer
 build/fast/runner: cosim/fast.c $(CORE)/functional.c $(CORE)/keyboard.c
+	mkdir -p $(@D)
+	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
+build/fast/changer: cosim/changer.c $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 test: fast-test interpreter-tools
 fast-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
+.PHONY: fast-self
+fast-self: fast-tools
+	$(PYTHON) -m tools.fast.selfhost
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
 
