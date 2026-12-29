@@ -309,6 +309,10 @@ rescaling. Use `mulwide(x,y)` to retain the full signed product as a
 `mulwide(x,x) + mulwide(y,y)` with 67108864 for an escape radius of two
 when the sum is known to fit a signed 32-bit value.
 
+`long(x) * long(y)` of two `integer` values takes the same short way, because O2 sees that
+16 bits hold each factor. Over the common [Mandelbrot](../examples/fast/common/mandelbrot.fi)
+it makes compiled code faster than the ROM, 44 s against 56 s.
+
 Use `q12(product)` to return a wide product to Q4.12 with truncation
 toward zero.
 

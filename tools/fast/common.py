@@ -339,12 +339,12 @@ end""",
     return word(p / 4096)
 end""",
     "norm": """proc norm(a: word, b: word): word
-    long x = long(integer(a))
-    long y = long(integer(b))
+    integer x = integer(a)
+    integer y = integer(b)
     if x > 8192 or x < -8192 or y > 8192 or y < -8192
         return 1
     end
-    return word(x * x + y * y > 67108864)
+    return word(long(x) * long(x) + long(y) * long(y) > 67108864)
 end""",
 }
 CELLS = {

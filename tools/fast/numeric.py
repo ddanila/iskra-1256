@@ -304,6 +304,14 @@ class Numeric:
         if op != "mod":
             self.negate_if(d, b[-1])
 
+    def narrow(self, e):
+        """An operand of a long product without its widening, if 16 bits hold it."""
+        if isinstance(n := constant(e), int):
+            return e if -32768 <= n <= 32767 else None
+        if e[:2] == ("call", "long") and len(e) == 3:
+            return self.narrow(e[2])
+        return e if self.hint(e) in ("sbyte", "integer") else None
+
     def signed_value(self, e, t):
         op = e[0]
         w = width(t)
@@ -317,8 +325,16 @@ class Numeric:
                 raise ValueError("invalid shift")
             self.signed_shift(d, a, b, op == "shr")
         else:
-            a, b = self.pair(e[1], e[2], t)
-            self.signed_math(d, a, b, op, t)
+            small = self.opt == 2 and (op, t) == ("*", "long")
+            factors = [self.narrow(x) for x in e[1:]] if small else [None]
+            # A constant factor has shorter ways than a product.
+            if any(x is None or constant(x) is not None for x in factors):
+                a, b = self.pair(e[1], e[2], t)
+                self.signed_math(d, a, b, op, t)
+            else:
+                a, b = self.pair(*factors, "integer")
+                self.signed_math(d, a, b, "mulwide", "fixed")
+                self.decisions.append("product of two integers")
         return t, d
 
     def intrinsic(self, name, args):

@@ -56,9 +56,6 @@ Keep the 16 KiB ROM and 4 KiB RAM targets. Report free bytes, peak call depth an
 temporary RAM for nested expressions when they change. Run `make interactive-p7-check` to catch
 slowdowns in existing integer programs.
 
-Separately, speed up fixed-point multiplication in native FAST, which takes three
-times as long as the ROM over the common Mandelbrot.
-
 ## FAST self-compilation
 
 Can a compiler written in FAST compile itself on the original processor?

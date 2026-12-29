@@ -31,6 +31,15 @@ OPS = {
 }
 
 
+def wrap(n, bits):
+    half = 1 << bits - 1
+    return (n + half) % (2 * half) - half
+
+
+def low(n):
+    return wrap(n, 8)
+
+
 class Numeric(unittest.TestCase):
     def test_signed_pairs(self):
         src = "".join(f"byte out{i}[256]\n" for i in range(len(OPS)))
@@ -164,6 +173,25 @@ class Numeric(unittest.TestCase):
             self.assertEqual(
                 run(c, [decode("fixed", n % 65536) for n in (x, y)])[0]["result"], x * y
             )
+
+    def test_product_of_integers(self):
+        """A product of widened integers equals that of the wide values."""
+        rng = random.Random(1256)
+        values = [-32768, -32767, -1, 0, 1, 255, 256, 32767]
+        pairs = [(a, b) for a in values for b in values]
+        pairs += [[rng.randrange(-32768, 32768) for _ in "ab"] for _ in range(40)]
+        for expr, want in [
+            ("long(x) * long(y)", lambda x, y: x * y),
+            ("long(x) * long(x) + long(y)", lambda x, y: x * x + y),
+            ("long(x) * y - long(sbyte(y)) * x", lambda x, y: x * (y - low(y))),
+            ("long(x) * long(x + y)", lambda x, y: x * wrap(x + y, 16)),
+            ("long(word(y)) * long(x)", lambda x, y: y % 65536 * x),
+        ]:
+            source = "proc main(x: integer, y: integer): long\n"
+            c = Compiler(source + f"return {expr}\nend")
+            for x, y in pairs:
+                got = run(c, [x, y])[0]["result"]
+                self.assertEqual(got, wrap(want(x, y), 32), (expr, x, y))
 
     def test_circuit(self):
         for op, expected in [("*", -2560), ("/", -10240)]:

@@ -7,6 +7,15 @@ from .loops import tail_loop
 from .syntax import NAME, TYPES, walk
 from .backend import PAIRS, width
 
+
+def widened(node):
+    """Whether this is a product such as long(x) * long(y)."""
+    return (
+        len(node) == 3
+        and node[0] == "*"
+        and all(isinstance(x, tuple) and x[:2] == ("call", "long") for x in node[1:])
+    )
+
 # How many of the 22 registers the global variables may take.
 GLOBAL_REGISTERS = 8
 
@@ -168,6 +177,7 @@ class Semantics:
                 or any(
                     len(x) == 5 and x[0] == "decl" and x[2] == "fixed" for x in nodes
                 )
+                or any(map(widened, nodes))
             )
         ):
             self.product_regs = tuple(self.free[:9])
