@@ -251,7 +251,8 @@ matches an exact calculation.
 The ROM itself is packed when it is built. Code that several routines contain is kept
 once and called, and a routine that others end in is placed inside one of them. A call
 preserves ACC and the flags, so this is safe anywhere the call stack has room. The
-routines in which programs spend their time are left whole, see
+routines in which programs spend their time are left whole and are placed first, so that
+the most used statements follow the table that selects them without a further jump, see
 [the lists](../tools/interactive/rom/__init__.py). The ports use up to twelve of the
 sixteen levels of the call stack.
 

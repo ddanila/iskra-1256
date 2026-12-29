@@ -44,8 +44,8 @@ results under the same conditions as [the П7 programs](docs/chess.md#how-strong
 The games, the two surveys, the chemistry workbooks and Izluchatel are
 [ported](docs/interactive.md#ports-of-п7-programs), and so is the crane, which uses
 [external devices](docs/interactive.md#the-printer-and-other-devices). Every feature of П7 that the
-listings use now has a counterpart. About a hundred bytes of ROM are free, so an
-addition starts with shrinking existing code. The surveys and workbooks could print on paper too.
+listings use now has a counterpart. About a kilobyte of ROM is free for an addition.
+The surveys and workbooks could print on paper too.
 
 Every common program must give the same results when typed and compiled. Give each
 new operation a П7 pair in [the feature table](docs/interactive.md#what-п7-programs-need).

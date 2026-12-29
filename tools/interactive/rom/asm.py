@@ -5,6 +5,7 @@ builder adds BANK before a call into the other half.
 
   set X a b ..   X = a + b + ..       inc X n, dec X n
   page a         select a RAM page    eq|ne|ge|lt X a label
+  give a r       call routine r with a in ACC
   fail n         end with error n     quit n    return with error n
   cease n        end the work of the tape with error n
   go r           jump to another routine
@@ -23,10 +24,10 @@ from .codes import CLASS, OPERAND, OPERATOR, STATEMENT
 
 # Page zero. The translator's stack is 00..17, the arithmetic uses 30..35, and
 # number output and the linker 70..7F.
-CELLS = """err tok raw quoted target target2 insert immediate
+CELLS = """err raw quoted target target2 insert immediate
 stepk paused ipo ipb valid seed seed2 nend nsave nrec
-kind newkind want fresh slot lv prec items sliced len
-block ln ln2 wp last size eo nest from from2 upto upto2 mute
+newkind want fresh slot lv prec items sliced
+block ln ln2 last eo nest from from2 upto upto2 mute
 width digits origin made argc argo argp column held
 depth opos unary block2 signs begun sign paper""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
@@ -37,6 +38,10 @@ SHARED |= dict(togo="from", togo2="from2", naming="digits")
 # The linker works before a statement or a run.
 SHARED |= dict(lineend="made")
 RAM |= {name: RAM[other] for name, other in SHARED.items()}
+# A register takes a byte less than a cell each time. These serve here while a line is
+# read, stored, linked or listed. A running program has other uses for them. The words
+# for a kind of name and for the size of a page never meet.
+REGISTERS = dict(tok="BB", kind="BA", size="BA", len="BE", wp="BD")
 assert max(RAM.values()) < 0x70, max(RAM.values())
 PREFIX = {
     "%": STATEMENT,
@@ -85,17 +90,15 @@ ST A1
 loop:
 ADD A1
 TABLE
-ST BD
+ST BC
 inc A1
-ADD BD
+ADD BC
 ANDI 127
 ST B0
 CALL char
-ADD BD
-ADDI 128
-BW2 done
-JMP loop
-done:
+ADD BC
+ANDI 128
+BW1 loop
 RET
 chars:
 .byte """
@@ -108,12 +111,69 @@ def load(x):
         x = str(PREFIX[x[0]][x[1:]])
     if x.isdigit():
         n = int(x)
+        if n > 251:
+            # A smaller byte with the same sum, and no borrow in place of a carry
+            return f"SUBK {256 - n}"
         return "" if n == 0 else f"ADDK {n}" if n < 5 else f"ADDI {n}"
     return "ADD " + x
 
 
+SHORT = re.compile(r"B[0-9A-F]|A[0-7]|\[A[0-7]\]")  # what SUB can take
+
+
+def compared(cmd, x, y, label):
+    """A branch. W2 is the carry of a sum, and no borrow after a difference."""
+    if y[0] in PREFIX:
+        y = str(PREFIX[y[0]][y[1:]])
+    short = SHORT.fullmatch(x)
+    if y.isdigit():
+        n = int(y)
+        if cmd == "lt":
+            # Either n - 1 - x without a borrow, or 255 - x + n with a carry
+            by = [load(str(n - 1)), "SUB " + x] if short else [load(x), "XORI 255"]
+            return [*by, *([] if short else [load(y)]), "BW2 " + label]
+        out = [load(x), load(str(256 - n)) if cmd == "ge" else f"XORI {n}"]
+    elif cmd == "lt":
+        out = [load(x), "XORI 255", load(y)]
+        return [*out, "BW2 " + label]
+    else:
+        out = []
+        if not SHORT.fullmatch(y):
+            if short and cmd != "ge":
+                x, y = y, x
+            else:
+                out = [load(y), "ST BF"]
+                y = "BF"
+        out += [load(x), "SUB " + y]
+        if cmd != "ge":
+            out.append("XORI 0")
+    return [*out, dict(eq="BW1", ne="BNW1", ge="BW2")[cmd] + " " + label]
+
+
+def shorter(text):
+    """Test for zero with a borrow. Only 0 borrows for 1, and x from 0 unless it is 0."""
+    # A branch over a jump first becomes the opposite branch.
+    for one, other in (("BW1", "BNW1"), ("BNW1", "BW1")):
+        over = rf"(?m)^{one} (\w+)\nJMP (\w+)\n\1:"
+        text = re.sub(over, rf"{other} \2\n\1:", text)
+    text = re.sub(r"(?m)^XORI 0\nBNW1 ", "SUBK 1\nBW2 ", text)
+    # The row before has to leave ACC clear, and may be the branch of another test.
+    test = re.compile(
+        r"(?m)^((?:ST|PAGE|B|JMP|CALL).*|.*(?:\.ST .*|:))\n"
+        r"ADD (B[0-9A-F]|A[0-7]|\[A[0-7]\])\nXORI 0\nBW1 "
+    )
+    while test.search(text):
+        text = test.sub(r"\1\nSUB \2\nBW2 ", text)
+    return text
+
+
 def macro(body, pool):
     out = []
+    body = re.sub(
+        r"\b(" + "|".join(REGISTERS) + r")\b(?![(:])",
+        lambda m: REGISTERS[m[0]],
+        body,
+    )
     for row in body.strip().splitlines():
         row = row.split(" ;")[0].strip()
         if not row or row.startswith(";"):
@@ -136,28 +196,7 @@ def macro(body, pool):
         elif cmd == "page":
             out += [load(a[0]), "PAGE"]
         elif cmd in ("eq", "ne", "ge", "lt"):
-            x, y, label = a
-            if y[0] in PREFIX:
-                y = str(PREFIX[y[0]][y[1:]])
-            if y.isdigit():
-                n = int(y)
-                out.append(load(x))
-                if cmd in ("eq", "ne"):
-                    out.append(f"XORI {n}")
-                else:
-                    out.append(f"ADDI {256 - n}")
-            else:
-                if not re.fullmatch("B[0-9A-F]|A[0-7]|\\[A[0-7]\\]", y):
-                    out.extend([load(y), "ST BF"])
-                    y = "BF"
-                out.extend([load(x), "SUB " + y])
-                if cmd in ("eq", "ne"):
-                    out.append("XORI 0")
-            if cmd == "lt":
-                skip = f"skip{len(out)}"
-                out.extend(["BW2 " + skip, "JMP " + label, skip + ":"])
-            else:
-                out.append(dict(eq="BW1", ne="BNW1", ge="BW2")[cmd] + " " + label)
+            out += compared(cmd, *a)
         elif cmd in ("fail", "quit", "cease"):
             out += [f"DISPATCH page({cmd}{a[0]})", f".byte lo({cmd}{a[0]})"]
         elif cmd == "say":
@@ -169,6 +208,8 @@ def macro(body, pool):
             out.append(".byte " + ",".join(map(str, places)))
         elif cmd == "go":
             out += [f"DISPATCH page({a[0]})", f".byte lo({a[0]})"]
+        elif cmd == "give":
+            out += [load(a[0]), "CALL " + a[1]]
         elif cmd == "emit":
             for x in a:
                 out += [load(x), "CALL emit"]
@@ -188,7 +229,7 @@ def tails(text):
     return re.sub(
         r"(?m)^((?:ST|PAGE|B|JMP|CALL).*|.*(?:\.ST .*|:))\n\s*CALL (\w+)\n\s*RET$",
         r"\1\nDISPATCH page(\2)\n.byte lo(\2)",
-        "\n".join(r.strip() for r in text.splitlines()) + "\n",
+        shorter("\n".join(r.strip() for r in text.splitlines() if r.strip()) + "\n"),
     )
 
 
@@ -325,8 +366,10 @@ def join(blocks, fixed, hot):
             n = inside[n]
         return n
 
-    # The longest first, as they are the hardest to fit.
-    for target in sorted(wants, key=lambda t: (t not in hot, -size[t], t)):
+    # What runs most comes first, in the order of HOT. Of the others the longest are
+    # the hardest to fit.
+    use = {n: i for i, n in enumerate(hot)}
+    for target in sorted(wants, key=lambda t: (use.get(t, len(use)), -size[t], t)):
         homes = [
             n
             for n in wants[target]
@@ -669,14 +712,14 @@ def place(routines, fixed, hot, whole=()):
     for page, row in tables:
         for text in sorted(set(json.loads(row)) - {""}, key=lambda t: (-len(t), t)):
             pool.add(text, int(page))
-    if clash := {name for name, _, _ in routines} & set(RAM):
+    if clash := {name for name, _, _ in routines} & {*RAM, *REGISTERS}:
         raise ValueError(f"routines named as cells: {clash}")
     for name, body, raw in routines:
         labels = set(re.findall(r"(?m)^(\w+):", body))
         hidden = labels & set(re.findall(r"(?m)^(?:CALL|go) (\w+)", body))
         if hidden and not raw:
             raise ValueError(f"{name} calls its own label: {hidden}")
-        clash = labels & set(RAM)
+        clash = labels & {*RAM, *REGISTERS}
         if clash and not raw:
             raise ValueError(f"{name} has a label named as a cell: {clash}")
     blocks = []

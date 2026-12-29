@@ -15,8 +15,7 @@ USED = 112
 SHAPES = {
     "opens": "if while",
     "loop": "for",
-    "elif": "elif",
-    "else": "else",
+    "else": "elif else",
     "repeat": "repeat",
     "until": "until",
     "end": "endif endw endf endp end",
@@ -228,33 +227,12 @@ set B5 [A1]
 CALL fill
 RET""",
     )
-    yield (
-        "l_elif",
-        field("block")
-        + f"""eq A3 128 bad
-ne [A1] {STATEMENT["if"]} bad
-"""
-        + field("fp")
-        + "eq [A1] 0 bad\n"
-        + field("bo")
-        + """set B4 A5 2
-CALL chain
-set B6 A5 3
-set B7 wp
-CALL exit
-"""
-        + field("fo")
-        + """set [A1] eo
-inc A1
-set [A1] wp
-RET
-bad:
-quit 5""",
-    )
+    # The IF before this line ends here. An ELSE IF puts itself in its place.
     yield (
         "l_else",
         field("block")
-        + f"""eq A3 128 bad
+        + f"""set argo B8
+eq A3 128 bad
 ne [A1] {STATEMENT["if"]} bad
 """
         + field("fp")
@@ -262,12 +240,20 @@ ne [A1] {STATEMENT["if"]} bad
         + field("bo")
         + """set B4 A5 2
 CALL chain
-set B6 lineend
 set B7 wp
+set B6 lineend
+ne argo %elif fill
+set B6 A5 3
+fill:
 CALL exit
 """
         + field("fp")
         + """set [A1]
+ne argo %elif done
+set [A1] wp
+dec A1
+set [A1] eo
+done:
 RET
 bad:
 quit 5""",
@@ -303,21 +289,17 @@ CALL exit
         "l_end",
         "eq A3 128 bad\n"
         + field("block")
-        + "set B9 [A1]\n"
-        + "".join(
-            f"eq B9 {STATEMENT[a]} {b}\n"
-            for a, b in dict(proc="p", **{"while": "w", "for": "f", "if": "i"}).items()
-        )
-        + f"""bad:
-quit 5
-p:
+        + f"""set B9 [A1]
 set B8 %endp
-JMP back
-w:
+eq B9 {STATEMENT["proc"]} back
 set B8 %endw
-JMP back
-f:
+eq B9 {STATEMENT["while"]} back
 set B8 %endf
+eq B9 {STATEMENT["for"]} back
+set B8 %endif
+eq B9 {STATEMENT["if"]} mark
+bad:
+quit 5
 back:
 page 0
 set A1 A3 {256 - SIZE + 1}
@@ -331,9 +313,6 @@ set B7 [A1]
 set B4 A5 2
 set B5 wp
 CALL fill
-JMP mark
-i:
-set B8 %endif
 mark:
 page wp
 set A1 A5 1

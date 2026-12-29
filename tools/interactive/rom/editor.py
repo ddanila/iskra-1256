@@ -229,17 +229,10 @@ eq tok @eq show
 eq raw {c["<BREAK>"]} toggle
 eq raw {c["<LINE>"]} range
 ge tok 10 body
-CALL number
-set target B0
-set target2 B1
+CALL aim
 eq tok @eol remove
 ne tok @add replace
-inc target
-BW2 carry
-JMP skip
-carry:
-inc target2
-skip:
+CALL nextline
 CALL advance
 JMP body
 replace:
@@ -263,9 +256,7 @@ now:
 go immediately
 toggle:
 CALL advance
-CALL number
-set target B0
-set target2 B1
+CALL aim
 CALL oldline
 page wp
 ADD [A5]
@@ -276,6 +267,9 @@ range:
 CALL advance
 go somelines""",
     )
+    # The number of the line that a typed line is about.
+    yield "aim", "CALL number\nset target B0\nset target2 B1\nRET"
+    yield "nextline", "inc target\nBW2 carry\nRET\ncarry:\ninc target2\nRET"
     yield (
         "immediately",
         """set immediate 1
@@ -404,12 +398,7 @@ fail 3
 found:
 CALL putline
 ne insert 0 done
-inc target
-BW2 carry
-JMP second
-carry:
-inc target2
-second:
+CALL nextline
 CALL oldline
 CALL cutline
 done:
@@ -572,14 +561,12 @@ set B5
 set A2 {FILL + FIRST}
 loop:
 page 2
-eq [A2] 255 whole
 set BF [A2]
-ADDI 254
+ne BF 255 part
+set BF
+part:
+SUBK 2
 SUB BF
-JMP some
-whole:
-ADDI 254
-some:
 ADD B4
 ST B4
 BW2 carry
@@ -596,7 +583,7 @@ set width
 CALL decimal
 say " NAMES "
 set BF nend
-ADDI 255
+SUBK 1
 SUB BF
 ST B0
 set B1
@@ -614,9 +601,7 @@ CALL decimal
 say " "
 set B0 ln
 set B1 ln2
-ne immediate 0 none
-JMP show
-none:
+eq immediate 0 show
 set B0
 set B1
 show:

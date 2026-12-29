@@ -112,15 +112,13 @@ set B9 argp
 ge A1 128 wide
 CALL index
 set [A5] B0
-page A4
-go next
+go resume
 wide:
 CALL windex
 set [A5] B0
 inc A5
 set [A5] B1
-page A4
-go next""",
+go resume""",
     )
     yield (
         "update",
@@ -150,12 +148,9 @@ ready:
     yield (
         "if",
         """CALL eval
-ADD B0
-XORI 0
-BNW1 yes
-ADD B1
-XORI 0
-BNW1 yes
+told:
+ne B0 0 yes
+ne B1 0 yes
 go jump
 yes:
 inc A0 2
@@ -186,11 +181,7 @@ ne argc """
 CALL flip
 plain:
 CALL fn_le
-ne B0 0 yes
-go jump
-yes:
-inc A0 2
-go next""",
+go s_if_told""",
     )
     yield (
         "endf",
@@ -367,8 +358,7 @@ CALL s_place
 CALL number_out
 ended:
 set mute
-page A4
-go next
+go resume
 part:
 CALL feval
 CALL s_place
@@ -451,8 +441,7 @@ JMP spaces
 done:
 CALL newline
 CALL arm
-page A4
-go next
+go resume
 stop:
 set A0 argc 255
 go stopline""",
@@ -469,8 +458,7 @@ eq held {COMMANDS["<STOP>"]} stop
 go s_poll_take
 stop:
 set held 255
-dec A0 2
-go stopline""",
+go s_input_stop""",
     )
     yield (
         "poll",
@@ -484,7 +472,7 @@ set B1
 set held 255
 go save""",
     )
-    # 14 passes and the call take a millisecond.
+    # 97 turns and the rest of the round take a millisecond.
     yield (
         "wait",
         """CALL eval
@@ -494,7 +482,7 @@ eq B1 0 done
 dec B1
 one:
 dec B0
-set B9 84
+set B9 97
 spin:
 dec B9
 ne B9 0 spin
@@ -568,6 +556,8 @@ go gotkey
 pause:
 go breakpoint""",
     )
+    # Back from another page
+    yield "resume", "page A4\ngo next"
     groups = {}
     for s in STATEMENTS:
         target = "wrong" if s in MISSING.split() else SAME.get(s, s)
@@ -588,20 +578,7 @@ go breakpoint""",
 inc A0 2
 set BE [A0]
 eq BE 0 done
-set B8 BE 255
-set B9 argp
-ADD B8
-ADD argo
-ST B8
-BW2 carry
-final:
-set A2 A1
-CALL index
-page A4
-set B8 argo
-set B9 argp
-set A2 A1
-CALL index
+CALL stretch
 loop:
 page A4
 inc A0
@@ -614,9 +591,6 @@ inc A5
 ne A5 0 loop
 inc B7
 JMP loop
-carry:
-inc B9
-JMP final
 done:
 page A4
 inc A0
@@ -725,13 +699,13 @@ go begin""",
     )
     yield (
         "begin",
-        """set held 255
-set immediate
-set A3 128
-CALL arm
-page A4
+        """set immediate
+ready:
+CALL freshly
 go next""",
     )
+    # No key is waiting and the stack is empty. A program goes on from A4:A0.
+    yield "freshly", "set held 255\nset A3 128\nCALL arm\npage A4\nRET"
     yield (
         "stepone",
         """set stepk 255
@@ -746,10 +720,7 @@ go start""",
 set paused
 set A0 ipo
 set A4 ipb
-set held 255
-set A3 128
-CALL arm
-page A4
+CALL freshly
 go next_exec
 none:
 go prompt""",
@@ -762,18 +733,11 @@ ne paused 0 ready
 CALL drop_calls
 ne valid 0 ready
 CALL drop
-CALL link
-eq err 0 ready
-set err
-CALL drop
+CALL relink
 ready:
 set A4 1
 set A0 127
-set held 255
-set A3 128
-CALL arm
-page A4
-go next""",
+go begin_ready""",
     )
     # Forget where arrays and procedures are, or only which are running.
     yield (
@@ -824,8 +788,7 @@ set B6 [A0]
 inc A0
 set A4 [A0]
 set A0 B6
-page A4
-go next""",
+go resume""",
     )
     yield (
         "skipline",
@@ -840,8 +803,7 @@ go next""",
     yield (
         "save",
         """CALL setvar
-page A4
-go next""",
+go resume""",
     )
     yield (
         "setvar",
@@ -1257,24 +1219,32 @@ CALL eval
 inc A0
 set BE B0
 eq B0 0 done
-dec B0
-set B9 argp
-ADD B0
+go stretch
+done:
+RET""",
+    )
+    # BE elements of the array A1 from argp:argo on. The last one is checked first.
+    yield (
+        "stretch",
+        """set B9 argp
+set B8 BE 255
+ADD B8
 ADD argo
 ST B8
 BW2 carry
-final:
-set A2 A1
+go limits
+carry:
+inc B9
+go limits""",
+    )
+    yield (
+        "limits",
+        """set A2 A1
 CALL index
 set B8 argo
 set B9 argp
 set A2 A1
-CALL index
-done:
-RET
-carry:
-inc B9
-JMP final""",
+go index""",
     )
     yield (
         "slice",
@@ -1455,11 +1425,7 @@ fail 3""",
         """page B7
 set [A5] B0
 dec BE
-inc A5
-ne A5 0 on
-inc B7
-on:
-RET""",
+go onward""",
     )
     # The key that was held, or the next one.
     yield (

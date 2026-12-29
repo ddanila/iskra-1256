@@ -93,12 +93,7 @@ low:
 CALL fn_add
 set B8 B0
 set B9 B1
-set A2 A1
-CALL index
-set B8 argo
-set B9 argp
-set A2 A1
-CALL index
+CALL limits
 set origin A5
 set made B7
 page A4

@@ -710,7 +710,8 @@ def explore(play_):
     while seed != SEED:
         if step is None:
             step = 400 / ((started(wait + 400) - seed) % 996)
-        wait += (SEED - seed) % 996 * step
+        # The shorter way round, so that a step too far leads back by one.
+        wait += ((SEED - seed + 498) % 996 - 498) * step
         seed = started(wait)
     ways = {16: []}
     queue = [16]

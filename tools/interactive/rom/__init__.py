@@ -4,10 +4,10 @@ from functools import cache
 
 from . import arithmetic, asm, editor, fraction, link, listing, runtime, tape, translate
 
-# What most statements of a running program use.
+# What most statements of a running program use, the most used statements first.
 HOT = (
     "next gates eval ops operand ingroup outgroup group subscript item witem index windex "
-    "setvar amend save jump split widesplit divide modulo doubleword "
+    "setvar amend save jump resume split widesplit divide modulo doubleword "
     "fn_add fn_sub fn_mul fn_eq fn_ne fn_lt fn_gt fn_le fn_ge fn_shl fn_shr "
     "fn_band fn_bor mask s_let s_leta s_update s_if s_for s_endf s_call s_enter s_endp "
     "s_addto s_subto put inline printing s_put s_at listen number_out decimal char"
@@ -18,7 +18,7 @@ HOT = (
 # programs spend enough of their time in the others for a further call to show.
 WHOLE = (
     "s_wait s_key s_ask readnumber "
-    "product chance shuffle s_poll slice span fn_bxor "
+    "product chance shuffle s_poll slice span stretch limits fn_bxor "
     "fr_shift fr_top fr_clear fr_copy fr_put fr_swap fr_move fr_finish"
 ).split()
 

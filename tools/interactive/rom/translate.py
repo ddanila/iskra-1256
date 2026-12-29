@@ -11,6 +11,7 @@ from .codes import (
     FIRST_SIGNED,
     MARKS,
     OPERAND,
+    OPERATOR,
     SIGNED,
     SIGNED_DIVEQ,
     SIGNED_LOOP,
@@ -67,15 +68,27 @@ fail 2""",
     yield (
         "translate",
         """CALL statement
-ne tok @eol bad
+give @eol expect
 set len A7 128
 page 1
 set A1 128
 set [A1] len
+RET""",
+    )
+    # These get their operand in ACC. Error 1 unless this token is the next one.
+    yield (
+        "expect",
+        """ST BF
+ne BF tok bad
 RET
 bad:
 fail 1""",
     )
+    yield "consume", "CALL expect\ngo advance"
+    # Write an operator and go past its token.
+    yield "passing", "CALL emit\ngo advance"
+    # Another code for the statement
+    yield "restate", "ST BF\npage 1\nset A1 129\nset [A1] BF\nRET"
     shapes = gates()
     yield (
         "statement",
@@ -84,9 +97,7 @@ set inexact
 set items
 lt tok 128 name
 set block tok 128
-page 1
-set A1 129
-set [A1] block
+give block restate
 CALL advance
 ADD block
 DISPATCH page(shapes)
@@ -112,9 +123,7 @@ plain:
 emit 0 0
 RET
 chain:
-page 1
-set A1 129
-set [A1] %elif
+give %elif restate
 CALL advance
 emit 0 0 1 %if
 go t_test""",
@@ -141,17 +150,13 @@ RET""",
     yield (
         "t_place",
         """CALL expression
-ne tok @comma bad
-emit !comma
-CALL advance
-go t_amount
-bad:
-fail 1""",
+give @comma expect
+give !comma passing
+go t_amount""",
     )
     yield (
         "scalar",
-        """set newkind 1
-CALL used
+        """give 1 used
 ge kind 3 bad
 RET
 bad:
@@ -161,27 +166,20 @@ fail 7""",
     # A number for a variable, or text for name[from : count].
     yield (
         "t_input",
-        f"""set newkind 1
-CALL used
+        f"""give 1 used
 eq kind {ARRAY} text
 eq kind {FRACTION} part
 ge kind 3 bad
 emit lv
 eq signs 0 plain
-page 1
-set A1 129
-set [A1] %inputs
+give %inputs restate
 plain:
 RET
 text:
-page 1
-set A1 129
-set [A1] %ask
+give %ask restate
 go partof
 part:
-page 1
-set A1 129
-set [A1] %finput
+give %finput restate
 emit lv
 RET
 bad:
@@ -224,10 +222,8 @@ out:
 RET
 part:
 eq block %verify odd
-emit !comma
-CALL advance
-set newkind 1
-CALL used
+give !comma passing
+give 1 used
 ne kind {ARRAY} wrong
 go partof
 wrong:
@@ -244,7 +240,7 @@ fail 1""",
         f"""CALL scalar
 set argc lv
 emit lv
-ne tok @eq bad
+give @eq expect
 set argp !assign
 eq signs 0 plain
 set argp {SIGNED_LOOP}
@@ -252,14 +248,11 @@ plain:
 emit argp
 CALL advance
 CALL wholly
-ne tok @until_ bad
-emit !to
-CALL advance
+give @until_ expect
+give !to passing
 CALL wholly
 emit !eol argc 0 0 0 0
-RET
-bad:
-fail 1""",
+RET""",
     )
     yield (
         "t_listed",
@@ -277,16 +270,14 @@ whole:
 eq block %put after
 CALL presign
 ne tok @colon after
-emit !colon
-CALL advance
+give !colon passing
 CALL expression
 JMP after
 chars:
 CALL t_text
 after:
 ne tok @comma done
-emit !comma
-CALL advance
+give !comma passing
 JMP each
 done:
 emit !eol
@@ -315,7 +306,7 @@ RET""",
         "t_copy",
         """ne argc !assign bad
 CALL t_text
-ne tok @eol bad
+give @eol expect
 emit !eol
 out:
 RET
@@ -359,21 +350,18 @@ RET""",
     yield (
         "t_values",
         f"""set want block {(WORD - STATEMENTS.index("word")) & 255}
-set newkind {WORD}
-CALL name
+give {WORD} name
 eq tok @lbracket array
 CALL setkind
 emit lv
 eq want {FRACTION} part
 eq tok @eol done
-ne tok @eq bad
-CALL advance
+give @eq consume
 go t_amount
 part:
 eq tok @eol none
-ne tok @eq bad
-emit !assign
-CALL advance
+give @eq expect
+give !assign passing
 go fvalue
 none:
 emit !eol
@@ -402,23 +390,19 @@ set B0 B1
 some:
 eq B0 0 range
 fits:
-ne tok @rb bad
-CALL advance
+give @rb consume
 emit lv B0
 done:
 RET
 range:
-fail 3
-bad:
-fail 1""",
+fail 3""",
     )
     yield (
         "t_data",
-        f"""set newkind {TABLE}
-set want {TABLE}
-CALL name
+        f"""set want {TABLE}
+give {TABLE} name
 CALL setkind
-ne tok @eq bad
+give @eq expect
 emit lv 0
 set argo A7
 set A3
@@ -450,9 +434,7 @@ JMP strings
 out:
 RET
 range:
-fail 3
-bad:
-fail 1""",
+fail 3""",
     )
     # The place and length of each string follow the data, for LIST.
     yield "emit8", "emit B8\nRET"
@@ -483,9 +465,8 @@ fail 8""",
     )
     yield (
         "t_define",
-        f"""set newkind {PROC}
-set want {PROC}
-CALL name
+        f"""set want {PROC}
+give {PROC} name
 CALL setkind
 emit lv 0 0 0 0 0
 set argc
@@ -493,15 +474,14 @@ ne tok @lparen done
 CALL advance
 eq tok @rp close
 loop:
-set newkind {WORD}
 set want {WORD}
-CALL name
+give {WORD} name
 ne tok @colon typed
 CALL advance
 eq tok @word_ skip
 set want {INTEGER}
 eq tok @integer_ skip
-ne tok @byte_ bad
+give @byte_ expect
 set want {BYTE}
 skip:
 CALL advance
@@ -513,30 +493,25 @@ ne tok @comma ended
 CALL advance
 JMP loop
 ended:
-ne tok @rp bad
+give @rp expect
 close:
 CALL advance
 page 1
 set A1 135
 set [A1] argc
 done:
-RET
-bad:
-fail 1""",
+RET""",
     )
     yield (
         "invoke",
         f"""CALL advance
-set newkind {PROC}
-CALL name
+give {PROC} name
 go callee""",
     )
     yield (
         "callee",
         f"""ne kind {PROC} wrong
-page 1
-set A1 129
-set [A1] %call
+give %call restate
 emit lv 0
 set argc
 ne tok @lparen done
@@ -546,11 +521,10 @@ loop:
 CALL wholly
 inc argc
 ne tok @comma ended
-emit !comma
-CALL advance
+give !comma passing
 JMP loop
 ended:
-ne tok @rp bad
+give @rp expect
 emit !eol
 close:
 CALL advance
@@ -560,38 +534,19 @@ set [A1] argc
 done:
 RET
 wrong:
-fail 7
-bad:
-fail 1""",
+fail 7""",
     )
     yield (
         "assign",
-        f"""set newkind {WORD}
-CALL used
+        f"""give {WORD} used
 set argp signs inexact
 eq kind {PROC} call
 eq tok @lbracket item
 eq kind {FRACTION} part
 ge kind {WORDS} wrong
 set argc lv
-set block %let
-eq tok @eq value
-set block %addto
-eq tok @add twice
-set block %subto
-eq tok @sub twice
-set block %multo
-eq tok @mul twice
-set block %divto
-ne tok @div bad
-twice:
-CALL advance
-ne tok @eq bad
-value:
-CALL advance
-page 1
-set A1 129
-set [A1] block
+CALL storing
+give B9 restate
 set argo A1
 emit argc
 go t_value
@@ -600,13 +555,28 @@ go callee
 item:
 go assignitem
 part:
-page 1
-set A1 129
-set [A1] %flet
+give %flet restate
 emit lv
 go changes
 wrong:
-fail 7
+fail 7""",
+    )
+    # The = or += and so on before a value. B9 is 1 for = and 2 to 5 for the others, as in
+    # the codes from LET on.
+    yield (
+        "storing",
+        f"""set B9 1
+eq tok @eq equals
+set B9 5
+eq tok @div twice
+set B9 tok {(2 - CLASS["add"]) & 255}
+lt B9 2 bad
+ge B9 5 bad
+twice:
+CALL advance
+equals:
+give @eq consume
+RET
 bad:
 fail 1""",
     )
@@ -633,17 +603,13 @@ RET""",
     yield (
         "t_tell",
         f"""ne argc {ARRAY} wrong
-emit !colon
-CALL advance
+give !colon passing
 CALL expression
-ne tok @rb bad
-emit !rb
-CALL advance
-ne tok @eq bad
+give @rb expect
+give !rb passing
+give @eq expect
 emit !assign
-page 1
-set A1 129
-set [A1] %tell
+give %tell restate
 CALL advance
 set items A7
 CALL expression
@@ -651,9 +617,7 @@ CALL presign
 emit !eol
 RET
 wrong:
-fail 7
-bad:
-fail 1""",
+fail 7""",
     )
     # Tell print that the value may be negative.
     yield (
@@ -669,9 +633,7 @@ RET""",
     yield (
         "assignitem",
         f"""set argc kind
-page 1
-set A1 129
-set [A1] %leta
+give %leta restate
 eq kind {ARRAY} fine
 eq kind {WORDS} fine
 ne kind {FRACTIONS} wrong
@@ -681,51 +643,37 @@ emit lv
 CALL advance
 CALL expression
 eq tok @colon part
-ne tok @rb bad
-emit !rb
-CALL advance
+give @rb expect
+give !rb passing
 go changes
 part:
 go t_tell
 wrong:
-fail 7
-bad:
-fail 1""",
+fail 7""",
     )
     # The rest of a statement that stores a value, from the = or += on.
     yield (
         "changes",
-        f"""set argc !assign
-eq tok @eq value
-set argc !addeq
-eq tok @add twice
-set argc !subeq
-eq tok @sub twice
-set argc !muleq
-eq tok @mul twice
-set argc !diveq
-ne tok @div bad
-twice:
-CALL advance
-ne tok @eq bad
-value:
+        f"""CALL storing
+set argc !assign
+eq B9 1 plain
+set argc B9 {OPERATOR["addeq"] - STATEMENTS.index("addto")}
+plain:
 set argo A7
 emit argc
-CALL advance
 eq argp {REAL} part
 eq tok @quote chars
 go t_value
 chars:
 go t_copy
 part:
-go fvalue
-bad:
-fail 1""",
+go fvalue""",
     )
-    # Names. A record is [kind and length, contacts].
+    # Names. A record is [kind and length, contacts]. ACC has the kind of a new one.
     yield (
         "name",
-        """lt tok 10 bad
+        """ST newkind
+lt tok 10 bad
 ge tok 36 bad
 set origin A6
 set len
@@ -950,7 +898,7 @@ set B9 {FIRST}
 found:
 emit B8
 CALL advance
-ne tok @lparen bad
+give @lparen expect
 go enclose
 bad:
 fail 1""",
@@ -1159,12 +1107,12 @@ plain:
 ge B9 {ITEM} bracket
 eq B9 {FIRST} part
 eq B9 {SECOND} part
-ne tok @rp bad
+give @rp expect
 emit !rp
 JMP leave
 bracket:
 eq tok @colon slice
-ne tok @rb bad
+give @rb expect
 eq B9 {PAIR} bad
 emit !rb
 eq B9 {ITEM} leave
@@ -1176,7 +1124,7 @@ go operator
 slice:
 go slices
 part:
-ne tok @comma bad
+give @comma expect
 set [A1] B9 1
 emit !comma
 go slices_inside
@@ -1391,8 +1339,7 @@ tab:
     )
     yield (
         "variable",
-        f"""set newkind {WORD}
-CALL used
+        f"""give {WORD} used
 eq kind {FRACTION} part
 lt kind {WORDS} single
 eq kind {WORDS} wide
@@ -1404,7 +1351,7 @@ JMP element
 wide:
 set B9 #witem
 element:
-ne tok @lbracket bad
+give @lbracket expect
 emit B9 lv
 set B9 {ITEM}
 go enclose
@@ -1416,7 +1363,5 @@ ADDI 128
 CALL emit
 go operator
 wrong:
-fail 7
-bad:
-fail 1""",
+fail 7""",
     )

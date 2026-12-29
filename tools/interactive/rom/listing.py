@@ -70,6 +70,8 @@ HEAD = {
     "divto": "",
 }
 HEAD |= {s: "END" for s in ("end", "endif", "endw", "endf", "endp")}
+# What follows the name in the first statements, all of which store something.
+STORED = ["", " = ", " += ", " -= ", " *= ", " /= ", " /= ", "[", "", "[", "["]
 # What follows the word. "expr" starts at an operand, "rest" at an operator.
 BODY = {
     "none": "rewind else break continue return repeat end endif endw endf endp",
@@ -77,15 +79,9 @@ BODY = {
     "test": "elif",
     "var": "input inputs finput key poll",
     "named": "for flet fraction",
-    "let": "let",
-    "leta": "leta fleta tell",
-    "addto": "addto",
-    "subto": "subto",
-    "multo": "multo",
-    "divto": "divto sdivto",
+    "stored": "let leta fleta tell addto subto multo divto sdivto",
     "declare": "word byte integer",
-    "array": "array warray iarray farray",
-    "pages": "pages",
+    "array": "array warray iarray farray pages",
     "table": "table",
     "call": "call",
     "proc": "proc",
@@ -206,13 +202,18 @@ RET""",
         1 if s in OPEN else 2 if s in CLOSE else 3 if s in OUTDENT else 0
         for s in STATEMENTS
     ]
+    first = next(i for i, n in enumerate(kinds) if n)
+    kinds = kinds[first : max(i for i, n in enumerate(kinds) if n) + 1]
     yield (
         "kindof",
-        """page wp
+        f"""page wp
 set A1 A5 1
-ADD [A1]
+set B0 [A1] {256 - first}
+ge B0 {len(kinds)} other
+ADD B0
 ADDI lo(tab)
 TABLE
+other:
 ST B0
 RET
 tab:
@@ -230,15 +231,11 @@ tab:
     yield "d_test", "inc A0 4\ngo unparse"
     yield "d_var", "CALL nameat\ngo newline"
     yield "d_named", "CALL nameat\ngo unparse_rest"
-    for name, text in {
-        "let": " = ",
-        "leta": "[",
-        "addto": " += ",
-        "subto": " -= ",
-        "multo": " *= ",
-        "divto": " /= ",
-    }.items():
-        yield "d_" + name, f'CALL nameat\nsay "{text}"\ngo unparse'
+    yield (
+        "d_stored",
+        "CALL nameat\nADD block\nADDI lo(tab)\nTABLE\nCALL text1\ngo unparse\n"
+        "tab:\ntexts 1 " + json.dumps(STORED),
+    )
     yield (
         "d_declare",
         """CALL nameat
@@ -256,22 +253,14 @@ go newline""",
         """CALL nameat
 say "["
 inc A0
-set B0 [A0]
-set B1
-ne B0 0 small
-set B1 1
-small:
-CALL plainnumber
-say "]"
-go newline""",
-    )
-    yield (
-        "d_pages",
-        """CALL nameat
-say "["
-inc A0
-set B1 [A0]
 set B0
+set B1 [A0]
+eq block %pages ready
+set B0 B1
+set B1
+ne B0 0 ready
+set B1 1
+ready:
 CALL plainnumber
 say "]"
 go newline""",
@@ -300,10 +289,7 @@ CALL inquotes_chars
 JMP next
 value:
 inc argc
-inc A0
-set B0 [A0]
-set B1
-CALL plainnumber
+CALL nextnumber
 next:
 eq argc argo done
 CALL comma
@@ -313,6 +299,7 @@ go newline""",
     )
     yield "comma", 'say ", "\nRET'
     yield "plainnumber", "set width\nCALL decimal\npage A4\nRET"
+    yield "nextnumber", "inc A0\nhere:\nset B0 [A0]\nset B1\ngo plainnumber"
     yield (
         "d_call",
         """CALL nameat
@@ -369,9 +356,7 @@ page A4
 inc A0
 ge [A0] 128 variable
 ge [A0] {SMALL} special
-set B0 [A0]
-set B1
-CALL plainnumber
+CALL nextnumber_here
 JMP operator
 variable:
 dec A0
@@ -395,10 +380,10 @@ done:
 RET""",
     )
     groups = [
-        ("lit8", "inc A0\nset B0 [A0]\nset B1\nJMP figures"),
+        ("lit8", "CALL nextnumber\nJMP whole"),
         (
             "lit16",
-            "inc A0\nset B0 [A0]\ninc A0\nset B1 [A0]\nfigures:\nCALL plainnumber\nJMP whole",
+            "inc A0\nset B0 [A0]\ninc A0\nset B1 [A0]\nCALL plainnumber\nJMP whole",
         ),
         ("real", "CALL fconstant\nJMP whole"),
         ("fvar", "CALL nameat\nJMP whole"),
