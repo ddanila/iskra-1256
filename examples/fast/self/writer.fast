@@ -48,6 +48,9 @@ byte zone[256]
 // The addresses of labels.
 byte low[256]
 byte high[256]
+// The page of the first jump to each label, or 128 once one has come from another page
+// than that of the label.
+byte sources[256]
 // Procedures and tables, at their tokens. Their addresses, the cell of the first
 // parameter, and twice the number of parameters with 1 more for a result.
 byte proc_low[256]
@@ -69,9 +72,6 @@ byte nest[256]
 const cells = 64
 const counts = 128
 
-// The most code for one statement, or for one argument of a call.
-const longest = 48
-
 table magic = "FAST", 1, 0, 32, 0, 32
 table prompt = "NEW TAPE"
 
@@ -79,12 +79,16 @@ table prompt = "NEW TAPE"
 byte t = 0
 page from = tokens
 byte fi = 0
-// The address of the next byte of code, and where the last piece of code began.
+// The address of the next byte of code.
 byte pl = 0
 byte ph = 0
-byte mark = 0
 byte sum = 0
-byte pass = 0
+// The passes repeat until no address changes. Then one more records the program.
+byte changed = 0
+byte recording = 0
+// A statement that does not fit its page is compiled again in the next one.
+byte armed = 0
+byte over = 0
 // An operand is a number if fixed is 1, and otherwise a cell.
 byte value = 0
 byte fixed = 0
@@ -178,12 +182,23 @@ end
 
 // Code
 
-proc emit(code: byte)
-    if pass == 2
+proc write(code: byte)
+    if recording != 0
         zone[pl] = code
     end
     sum += code
     pl += 1
+end
+
+proc emit(code: byte)
+    if pl == 253
+        if armed == 0
+            fail(2)
+        end
+        over = 1
+        return
+    end
+    write(code)
 end
 
 proc emit2(a: byte, b: byte)
@@ -197,13 +212,44 @@ proc go(page_: byte, offset: byte)
     emit(offset)
 end
 
+// The jump to a label is short until a pass finds that it leaves the page.
+proc note(n: byte)
+    if over == 0
+        if sources[n] == 0
+            sources[n] = ph
+        end
+    end
+end
+
 proc go_label(n: byte)
-    go(high[n], low[n])
+    if sources[n] == 128
+        go(high[n], low[n])
+    else
+        emit2(47, low[n])
+        note(n)
+    end
 end
 
 proc land(n: byte)
-    low[n] = pl
-    high[n] = ph
+    if low[n] != pl
+        low[n] = pl
+        changed = 1
+    end
+    if high[n] != ph
+        high[n] = ph
+        changed = 1
+    end
+    if sources[n] == 128
+        return
+    end
+    if sources[n] != 0
+        if sources[n] != ph
+            sources[n] = 128
+            changed = 1
+            return
+        end
+    end
+    sources[n] = 0
 end
 
 proc land_name(token: byte)
@@ -212,35 +258,29 @@ proc land_name(token: byte)
 end
 
 // Code runs on within 256 bytes only, and only where ACC is 0 can it jump to the next
-// ones. Begin a piece of at most this many bytes. Nothing else goes on to a new zone.
+// ones. Nothing else goes on to a new zone.
+proc turn()
+    write(48)
+    write(ph + 1)
+    while pl != 0
+        write(0)
+    end
+    ph += 1
+    if ph == 64
+        fail(4)
+    end
+    if recording != 0
+        flush()
+    end
+    armed = 0
+end
+
+// Begin a piece of at most this many bytes.
 proc room(bytes: byte)
     byte left = 253 - pl
     if left < bytes
-        go(ph + 1, 0)
-        while pl != 0
-            emit(0)
-        end
-        ph += 1
-        if ph == 64
-            fail(4)
-        end
-        if pass == 2
-            flush()
-        end
+        turn()
     end
-    mark = pl
-end
-
-proc measure()
-    byte length = pl - mark
-    if length > longest
-        fail(2)
-    end
-end
-
-proc piece()
-    measure()
-    room(longest)
 end
 
 // ACC += cell, or with 64 store and with 192 subtract. Only registers can be subtracted.
@@ -284,7 +324,12 @@ end
 
 proc subtract()
     if fixed != 0
-        add_number(0 - value)
+        byte k = value - 1
+        if k < 4
+            emit(k + 104)
+        else
+            add_number(0 - value)
+        end
         return
     end
     if value >= 48
@@ -371,18 +416,19 @@ proc element(token: byte)
     end
 end
 
-// The argument in ACC goes to its parameter. IO and XCHG take it as it is.
-proc argument(token: byte)
-    if token >= t_procs
-        byte cell = nest[nested + cells]
-        store(cell)
-        cell += 1
-        if cell == 30
-            cell = 33
-        end
-        nest[nested + cells] = cell
+proc following(cell: byte): byte
+    if cell == 29
+        return 33
     end
-    nest[nested + counts] = nest[nested + counts] + 2
+    return cell + 1
+end
+
+// The argument in ACC goes to its parameter. The last one stays, and the procedure
+// stores it.
+proc argument(token: byte)
+    byte cell = nest[nested + cells]
+    store(cell)
+    nest[nested + cells] = following(cell)
 end
 
 // An operand, or as much of one as comes before its index or its first argument.
@@ -441,7 +487,6 @@ proc operator()
         fail(6)
     end
     level = new_level
-    measure()
     next()
     simple()
     if op == t_plus
@@ -483,15 +528,14 @@ proc inner(): byte
             fail(1)
         end
     end
-    argument(token)
-    byte count = nest[nested + counts]
+    byte count = nest[nested + counts] + 2
+    nest[nested + counts] = count
     if sign == t_comma
+        argument(token)
         if count == 2
             late += 1
         end
         nested += 1
-        measure()
-        room(longest)
         return 0
     end
     if sign != t_close
@@ -569,14 +613,18 @@ proc condition(n: byte)
         next()
         simple()
     end
-    // ACC is 0 if both are equal, and W1 tells.
+    // ACC is 0 if both are equal, and W1 tells. One branch goes on if the condition is
+    // true, and the other one leaves if it is false.
+    byte stay = 0
+    byte leave_ = 0
     if op < 2
         if fixed == 0
             subtract()
             value = 0
         end
         emit2(32, value)
-        emit(45 - op)
+        stay = 45 - op
+        leave_ = op + 44
     else
         // Not less than 0 is the same as not more than 255.
         if op < 4
@@ -600,13 +648,26 @@ proc condition(n: byte)
             emit(119)
             holds = 1 - holds
         end
-        emit(46)
         if holds != 0
-            emit2(pl + 3, 47)
+            leave_ = 46
+        else
+            stay = 46
         end
     end
-    emit(pl + 4)
-    go_label(n)
+    if sources[n] == 128
+        if stay == 0
+            emit2(46, pl + 4)
+            stay = 47
+        end
+        emit2(stay, pl + 5)
+        go_label(n)
+    else if leave_ != 0
+        emit2(leave_, low[n])
+        note(n)
+    else
+        emit2(46, pl + 4)
+        go_label(n)
+    end
 end
 
 proc new_label(): byte
@@ -681,7 +742,12 @@ proc close()
         depth -= 1
         byte kind = facts[depth]
         if kind == t_while
-            go(facts[depth + start_pages], facts[depth + starts])
+            byte start = facts[depth + starts]
+            if facts[depth + start_pages] == ph
+                emit2(47, start)
+            else
+                go(facts[depth + start_pages], start)
+            end
         end
         if kind != t_else
             returned = 0
@@ -767,6 +833,20 @@ proc assign()
     else
         access(0, cell)
         simple()
+        byte k = value - 1
+        if k < 4
+            if fixed != 0
+                // Add or subtract and store at once.
+                if op == t_plus_set
+                    emit(k + 92)
+                    return
+                end
+                if op == t_minus_set
+                    emit(k + 88)
+                    return
+                end
+            end
+        end
         if op == t_plus_set
             add()
         else if op == t_minus_set
@@ -778,11 +858,7 @@ proc assign()
     store(cell)
 end
 
-proc statement()
-    if t == t_line
-        return
-    end
-    piece()
+proc body()
     if t >= t_io
         if t < t_variables
             level = 0
@@ -810,15 +886,6 @@ proc statement()
         open(t_if)
     else if t == t_while
         open(t_while)
-    else if t == t_else
-        otherwise()
-        if t == t_if
-            open(t_if)
-            // One END closes both.
-            facts[depth + last_chain] = 1
-        end
-    else if t == t_end
-        close()
     else if t == t_return
         finish()
     else if t == t_break
@@ -835,11 +902,64 @@ proc statement()
     end
 end
 
+proc statement()
+    if t == t_line
+        return
+    end
+    if t == t_end
+        room(6)
+        close()
+        return
+    end
+    byte chained = 0
+    if t == t_else
+        room(3)
+        otherwise()
+        if t != t_if
+            return
+        end
+        // One END closes both.
+        chained = 1
+    end
+    byte old_t = t
+    byte old_fi = fi
+    page old_from = from
+    byte old_pl = pl
+    byte old_sum = sum
+    byte old_label = label
+    byte old_depth = depth
+    byte old_loop = loop
+    byte old_returned = returned
+    armed = 1
+    while true
+        body()
+        if over == 0
+            break
+        end
+        t = old_t
+        fi = old_fi
+        from = old_from
+        pl = old_pl
+        sum = old_sum
+        label = old_label
+        depth = old_depth
+        loop = old_loop
+        returned = old_returned
+        over = 0
+        turn()
+    end
+    armed = 0
+    if chained != 0
+        facts[depth + last_chain] = 1
+    end
+end
+
 proc heading()
     if place == 0
-        piece()
+        room(3)
         go_label(0)
     end
+    room(5)
     next()
     byte token = t
     current = t
@@ -858,6 +978,13 @@ proc heading()
         land_name(token)
         firsts[token] = cell
         shapes[token] = count + result
+        if count != 0
+            while count != 2
+                cell = following(cell)
+                count -= 2
+            end
+            store(cell)
+        end
     end
     returned = 0
     loop = 0
@@ -866,7 +993,7 @@ end
 // A table is a procedure that reads a byte behind itself.
 proc table_()
     byte n = new_label()
-    piece()
+    room(3)
     go_label(n)
     next()
     byte count = t
@@ -882,7 +1009,6 @@ proc table_()
     end
     next()
     land(n)
-    mark = pl
 end
 
 // What stands outside the procedures. The result is 1 for the first value of a variable.
@@ -925,7 +1051,6 @@ proc compile()
     hundreds = 0
     pl = 0
     ph = 32
-    mark = 0
     sum = 0
     label = 0
     tables = t_tables
@@ -957,15 +1082,24 @@ proc compile()
     if place != 1
         fail(5)
     end
-    measure()
 end
 
 proc main()
-    // The second pass knows the addresses and finds the sum, the third records.
-    compile()
-    pass = 1
-    compile()
     byte i = 0
+    while true
+        sources[i] = 0
+        i += 1
+        if i == 0
+            break
+        end
+    end
+    while true
+        changed = 0
+        compile()
+        if changed == 0
+            break
+        end
+    end
     while i != 8
         put(prompt[i])
         i += 1
@@ -993,7 +1127,7 @@ proc main()
     xchg(8)
     io(0)
     flush()
-    pass = 2
+    recording = 1
     compile()
     flush()
     xchg(15)

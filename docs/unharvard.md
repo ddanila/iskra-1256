@@ -99,9 +99,9 @@ arrays need more. It has two parts, and the second replaces the first in program
    word, called a token below. It places the variables and replaces the constants. Then
    it executes `restart`, and the monitor loads the writer from the same cassette. The
    tokens stay in data RAM.
-3. The writer goes over the tokens twice, to find the addresses and then the checksum.
+3. The writer goes over the tokens until no address changes any more, usually four times.
    This needs no tape, so a wrong program is found before anything is recorded.
-4. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. The third pass
+4. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. One more pass
    records the program zone by zone, rewinds and shows `OK`.
 5. СБРОС starts the monitor, which loads the new program. It ends at $2002 with the
    result of `main` in B0.
@@ -139,7 +139,7 @@ bytes more. An `if`, an `else`, a `while` and a table take one target each. Bloc
 16 deep.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
-the line. Code 2 stands for a statement with more than 48 bytes of code, 4 also for a
+the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
 program that is too long, 6 also for a missing `return` or a wrong number of arguments,
 12 also for a name that is a word of the language, and 16 for a tape that ends before the
 source does. **Three mistakes stay unnoticed** that the Python compiler finds: more than
@@ -147,19 +147,23 @@ source does. **Three mistakes stay unnoticed** that the Python compiler finds: m
 
 ### What it takes
 
-A zero byte ends the source on tape, and more zeros fill the zone. The code is simple,
-not fast. A jump always names its page, since the first pass does not know yet how far it
-goes. Every variable has a cell of its own, and the first ones get the registers.
+A zero byte ends the source on tape, and more zeros fill the zone. Every variable has a
+cell of its own, and the first ones get the registers. A jump takes two bytes within its
+page and three to another one. The first pass takes all jumps for short ones, and a pass
+that finds a long one makes the compiler go over the program again. A statement that does
+not fit the rest of a page begins the next one. The last argument of a call goes over in
+ACC, so that the procedure stores it once for all its callers. This makes the code smaller
+than that of the Python compiler, which prefers speed in more places.
 
 | Compile | Reader | Writer |
 |---|---:|---:|
-| Source | 12.7 KB | 19.0 KB |
-| Program by the Python compiler | 2,453 bytes | 3,586 bytes |
-| Program by the Iskra | 2,976 bytes | 4,388 bytes |
-| Data RAM written | 4,442 bytes | 6,157 bytes |
-| Call depth | 11 of 16 | 12 of 16 |
-| From power-on to `OK` | 7.8 s of processor time | 14.0 s of processor time |
-| Zones read and recorded | 77 and 13 | 102 and 19 |
+| Source | 12.7 KB | 21.7 KB |
+| Program by the Python compiler | 2,453 bytes | 4,382 bytes |
+| Program by the Iskra | 1,965 bytes | 3,406 bytes |
+| Data RAM written | 4,505 bytes | 6,896 bytes |
+| Call depth | 13 of 16 | 14 of 16 |
+| From power-on to `OK` | 9.1 s of processor time | 19.4 s of processor time |
+| Zones read and recorded | 80 and 9 | 115 and 15 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

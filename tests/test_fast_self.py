@@ -541,7 +541,7 @@ class Compiler(unittest.TestCase):
             (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
             (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
             (START + "byte a = 1\n" + 256 * "if a == 1\nend\n", 4, 513, False),
-            (START + f"return 1{40 * ' + 7'}\nend\n", 2, 2, False),
+            (START + f"return 1{127 * ' + 7'}\nend\n", 2, 2, False),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
         names = "".join(f"byte a{i} = {i}\n" for i in range(109))
