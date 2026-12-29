@@ -437,8 +437,18 @@ end
   is that of the last segment.
 * Put `import` and `extern` before the first segment.
 
-The build shows the size of all segments together. Each must fit the card by itself. The
-[compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) reads its source
+The build shows the size of all segments together. Each must fit the card by itself.
+
+[Two segments](../examples/fast/projects/segments.fast) counts primes in one segment after
+the other has marked the products. Open it
+[in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-13#machine-code) to stop
+in both of them and step back through the load. The lab compares program RAM with the
+compiled segments whenever the monitor starts a program, so the source line, the variables
+and the generated assembly are those of the running one. **Break on line** stops in a
+segment, or in all of them if the line stands before the first `segment`. A breakpoint
+such as `2:2010` is an address in the second segment.
+
+The [compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) reads its source
 in one segment and writes the program in the other.
 
 A part of the language can also be

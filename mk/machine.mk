@@ -571,7 +571,7 @@ fast-test: interpreter-tools circuit-library-tools
 .PHONY: fast-self fast-self-rtl
 fast-self: fast-tools circuit-library-tools
 	$(PYTHON) -m tools.fast.selfhost
-# The same on the Verilog model. The compiler takes about 20 minutes to compile itself there.
+# The same on the Verilog model. The compiler takes about 25 minutes to compile itself there.
 fast-self-rtl: fast-tools build/slot/card2/Vcard_live build/slot/card8/Vcard_live
 	$(PYTHON) -m tools.fast.selfhost --rtl
 fast-bench: fast-tools functional

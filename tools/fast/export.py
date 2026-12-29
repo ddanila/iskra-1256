@@ -27,6 +27,7 @@ def lessons():
         ("Decimal calculator", "projects/calculator.fast", ["keyboard", "display"], []),
         ("UnHarvard · patch an instruction", "projects/patch.asm", [], [], "unharvard"),
         ("UnHarvard · Mandelbrot", "projects/mandelbrot.fast", [], [], "unharvard"),
+        ("UnHarvard · two segments", "projects/segments.fast", [], [], "unharvard"),
     ]:
         files = read_files(
             [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]

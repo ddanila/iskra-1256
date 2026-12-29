@@ -1,0 +1,37 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// Count the primes below 256 in two segments. The first one marks the products, and the
+// second one counts what is left. The array and the procedure belong to both.
+byte product[256]
+byte found = 0
+
+proc set(n: byte, value: byte)
+    product[n] = value
+end
+
+segment
+proc main()
+    for n = 0 to 255
+        set(n, 0)
+    end
+    for step = 2 to 15
+        byte n = step * step
+        repeat
+            set(n, 1)
+            byte before = n
+            n += step
+        until n < before
+    end
+    restart
+end
+
+segment
+proc main(): byte
+    set(0, 1)
+    set(1, 1)
+    for n = 0 to 255
+        if product[n] == 0
+            found += 1
+        end
+    end
+    return found
+end

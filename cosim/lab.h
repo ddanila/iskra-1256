@@ -171,16 +171,18 @@ EXPORT(lab_restore) void lab_restore(void) {
   last_poll = checkpoint.poll;
   pending = 0;
 }
-EXPORT(lab_unharvard) int lab_unharvard(unsigned payload, int boot) {
-  if (!payload || payload>ISKRA_CARD_SIZE || payload%256) return 0;
+/* The monitor loads the programs of a cassette of this many bytes, one after another.
+ * Without a boot this is the size of one program, which lies in the ROM image. */
+EXPORT(lab_unharvard) int lab_unharvard(unsigned length, int boot) {
+  if (!length || length%256 || (!boot && length>ISKRA_CARD_SIZE)) return 0;
   card=(iskra_unharvard){.firmware=image,.present=valid};
   cpu.card=&card;
   memset(monitor_valid,1,8192);
   cpu.image=monitor;
   cpu.valid=monitor_valid;
-  if (boot) return mount(payload+256)==0;
-  memcpy(card.bytes,rom+8192,payload);
-  memset(card.valid,1,payload);
+  if (boot) return mount(length)==0;
+  memcpy(card.bytes,rom+8192,length);
+  memset(card.valid,1,length);
   cpu.pc=cpu.bank=8192;
   return 1;
 }
