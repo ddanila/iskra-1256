@@ -71,7 +71,12 @@ class Program:
             if steps > 3000:
                 raise Endless
 
-        space = dict(V={}, M=[[0] * 256 for _ in range(16)], step=step, **self.tables)
+        def read(index, page):
+            # The index comes first, and what it calls may turn the page.
+            return space["M"][space["V"][page]][index]
+
+        space = dict(V={}, M=[[0] * 256 for _ in range(16)], step=step, read=read)
+        space.update(self.tables)
         exec("\n".join(self.python), space)
         return space["main"]()
 
@@ -158,7 +163,7 @@ class Program:
             return f"{name}[{low}]", f"{name}[{python}]"
         if kind < 0.85 and self.pages:
             name, key = self.random.choice(self.pages)
-            return f"{name}[{inside}]", f"M[V['{key}']][{python}]"
+            return f"{name}[{inside}]", f"read({python}, '{key}')"
         name = self.random.choice(list(self.arrays))
         at, size = self.arrays[name]
         if size < 256:
