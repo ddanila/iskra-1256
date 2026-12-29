@@ -101,8 +101,8 @@ class Semantics:
             if val is not None:
                 self.assign(name, val)
 
-    def demote(self):
-        """Move the globals used least to page zero.
+    def demote(self, globals, procs):
+        """Move the globals that these procedures use least to page zero.
 
         A register is two to three times faster than page zero. Local
         variables of procedures that do not call each other share registers,
@@ -119,10 +119,10 @@ class Semantics:
                 elif isinstance(x, (tuple, list)):
                     weigh(x, times)
 
-        for p in self.procs.values():
+        for p in procs:
             weigh(getattr(p, "body", ()), 1)
         cells = 0
-        scalars = [s for _, s in self.globals if s[3] is None and s[2] in TYPES]
+        scalars = [s for _, s in globals if s[3] is None and s[2] in TYPES]
         for s in sorted(scalars, key=lambda s: -freq[s[1]]):
             cells += width(s[2])
             if cells > GLOBAL_REGISTERS:
@@ -146,13 +146,17 @@ class Semantics:
         )
         if "main" in calls:
             raise ValueError("cannot call main")
+        if p.common:
+            for child in calls:
+                if child not in self.externals and not self.procs[child].common:
+                    raise ValueError(f"{child} belongs to one segment only")
         for child in calls:
             self.compile_proc(child)
         depth = max((self.frames[c]["depth"] + 1 for c in calls), default=0)
         if depth > 16:
             raise ValueError("call depth exceeds 16")
         self.line = p.line
-        self.env = self.global_env.copy()
+        self.env = (self.common_env if p.common else self.global_env).copy()
         self.free = [
             x
             for x in self.global_free

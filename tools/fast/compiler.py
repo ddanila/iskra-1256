@@ -18,8 +18,18 @@ class Compiler(
     Semantics, Expressions, Statements, Aggregates, DecimalOps, Numeric, Backend
 ):
     def __init__(
-        self, source, opt=2, kib=4, *, modules=None, generate=True, minimal=False
+        self,
+        source,
+        opt=2,
+        kib=4,
+        *,
+        modules=None,
+        generate=True,
+        minimal=False,
+        segment=0,
+        siblings=(),
     ):
+        """Segment number SEGMENT of a program gets the sources of all of them."""
         if opt == "s":
             if not generate:
                 raise ValueError("size selection requires linked candidates")
@@ -56,6 +66,14 @@ class Compiler(
         self.safe = self.hides and not words & {"page", "restart"}
         self.kib = kib
         self.globals, self.procs = parse(source)
+        marks = [i for i, (_, s) in enumerate(self.globals) if s == ("segment",)]
+        if marks and not siblings:
+            raise ValueError("segments need the unharvard target")
+        # The next segment starts where this one leaves its variables.
+        self.safe = self.safe and not marks
+        shared = self.globals[: marks[0]] if marks else []
+        own = self.globals[marks[0] + 1 :] if marks else self.globals
+        self.globals = shared + own
         self.externals = modules or {}
         self.frames = {name: m.frame for name, m in self.externals.items()}
         for name, m in self.externals.items():
@@ -72,17 +90,32 @@ class Compiler(
         reserved = {x for m in self.externals.values() for x in m.frame["used"]}
         self.free = [x for x in self.pool if x not in reserved]
         self.emit("ST A7")
-        if opt == 2:
-            self.demote()
+        if marks:
+            # Every segment must come to the same cells, whatever its own level is.
+            everything = [p for text in siblings for p in parse(text)[1].values()]
+            self.demote(shared, everything)
+            self.demote(own, self.procs.values())
+        elif opt == 2:
+            self.demote(own, self.procs.values())
         try:
-            for line, s in self.globals:
+            self.common_env = None
+            for i, (line, s) in enumerate(self.globals):
+                if marks and i == len(shared):
+                    self.common_env = self.env.copy()
                 self.line = line
                 if any(x and x[0] == "call" and x[1] in self.procs for x in walk(s)):
                     raise ValueError("procedure call before main")
+                before = self.groups
+                self.groups = before.copy()
                 self.declare(s)
+                if segment and i < len(shared):
+                    # The first segment has set it.
+                    self.groups = before
                 self.free = self.free[self.high :]
                 self.high = self.temp = 0
             self.global_env = self.env.copy()
+            if marks and self.common_env is None:
+                self.common_env = self.global_env
             self.global_free = self.free[self.high :]
             start = self.groups
             if "main" not in self.procs:

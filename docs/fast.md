@@ -398,6 +398,49 @@ monitor and **Program SRAM** shows the live bytes. Try
 [patch.asm](../examples/fast/projects/patch.asm) and rewind the change at $203F.
 The saved image and byte map describe the original build.
 
+### Segments
+
+A program that needs more than the 8 KiB of the card can have **segments**, which stand on
+the cassette one after another. The word `segment` on a line of its own begins one.
+
+```text
+byte data[256]
+byte n = 7
+
+proc count()
+    n += 1
+end
+
+segment
+proc main()
+    for i = 0 to 9
+        data[i] = i
+    end
+    count()
+    restart
+end
+
+segment
+proc main(): byte
+    count()
+    return data[9] + n
+end
+```
+
+* What stands before the first `segment` belongs to all of them. Its variables and arrays
+  keep their places and values, and each segment holds a copy of its procedures and tables.
+* The first segment sets the first values of these variables. A segment sets those of its
+  own variables when it starts.
+* Whatever else stands in a segment is unknown to the others, so the same name may return.
+* Each segment ends with its own `main`. `restart` loads what comes next on the cassette,
+  so a program that has moved the tape must first bring it to the right place. The result
+  is that of the last segment.
+* Put `import` and `extern` before the first segment.
+
+The build shows the size of all segments together. Each must fit the card by itself. The
+[compiler that runs on the Iskra](unharvard.md#compile-fast-on-the-iskra) reads its source
+in one segment and writes the program in the other.
+
 A part of the language can also be
 [compiled on the Iskra itself](unharvard.md#compile-fast-on-the-iskra).
 

@@ -1,10 +1,10 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The FAST compiler that runs on the Iskra. It reads a source from tape and keeps it in
-// tokens, one byte for most words. Then it goes over the tokens, until all addresses are
-// known, and records a program for the UnHarvard card.
+// The FAST compiler that runs on the Iskra. Its first segment reads a source from tape and
+// keeps it in tokens, one byte for most words. The second one goes over the tokens, until
+// all addresses are known, and records a program for the UnHarvard card.
 // docs/unharvard.md describes the language, the tokens and the code.
 
-// Tokens. Variables follow from 48, procedures from 132, arrays from 232 and tables
+// Tokens. Variables follow from 64, procedures from 148, arrays from 232 and tables
 // from 248.
 const t_line = 1
 const t_skip = 2
@@ -43,26 +43,23 @@ const t_downto = 40
 const t_repeat = 41
 const t_until = 42
 const t_continue = 43
-const t_io = 44
-const t_poll = 46
-const t_variables = 48
-const t_procs = 132
+const t_segment = 44
+const t_io = 61
+const t_poll = 63
+const t_variables = 64
+const t_procs = 148
 const t_arrays = 232
 const t_tables = 248
 
 byte zone[256]
 // Names. Each has its length, its letters, its token and a value.
-// Later the labels take their place: up to 255 for some procedures, with the low bytes of
-// the addresses, the high bytes and the page of the first jump. That is 128 once a jump
-// has come from another page than that of the label.
+// Later these pages hold what the passes keep, and then the pages behind the tokens do.
 byte pool[3072]
 const pool_end = 14
 // Procedures and tables, at their tokens. For an array the high byte is its page.
 byte proc_low[256]
 byte proc_high[256]
-// The cells of a procedure begin at its base, counted from the first one behind the
-// global variables, and end before its top. What it calls lies below.
-byte bases[256]
+// The cells of a procedure end before its top. What it calls lies below.
 byte tops[256]
 // Twice the number of parameters with 1 more for a result.
 byte shapes[256]
@@ -85,106 +82,13 @@ const cells = 64
 const counts = 128
 // The tokens take the rest of RAM.
 byte tokens[256]
-const tokens_end = 64
-const ram_end = 64
 
-table known = 2, "IF", 4, 4, "ELSE", 5, 3, "END", 6, 5, "WHILE", 7, 6, "RETURN", 8, 5, "BREAK", 9, 7, "RESTART", 10, 4, "PROC", 11, 5, "TABLE", 12, 4, "BYTE", 13, 4, "PAGE", 14, 5, "CONST", 15, 4, "MAIN", 16, 4, "TRUE", 17, 3, "AND", 21, 3, "XOR", 22, 2, "OR", 23, 3, "FOR", 38, 2, "TO", 39, 6, "DOWNTO", 40, 6, "REPEAT", 41, 5, "UNTIL", 42, 8, "CONTINUE", 43, 2, "IO", 44, 4, "XCHG", 45, 4, "POLL", 46, 3, "NOT", 18, 3, "MOD", 18, 3, "SHL", 18, 3, "SHR", 18, 5, "FALSE", 18, 3, "ASM", 18, 6, "EXTERN", 18, 0
-// Signs, each with its token alone and before =.
-table signs = 43, 19, 25, 45, 20, 26, 61, 24, 32, 33, 0, 33, 62, 36, 34, 60, 35, 37, 40, 27, 0, 41, 28, 0, 44, 29, 0, 93, 31, 0, 0
-table magic = "FAST", 1, 0, 32, 0, 32
-table prompt = "NEW TAPE Y/N"
-
-// The first variables get the registers, so those with the most uses come first.
-// The current token and the place of the next one.
-byte t = 0
-byte fi = 0
-page from = tokens
-// How many blocks are open, and how many brackets and sums.
-byte depth = 0
-byte nested = 0
-// An operand is a number if fixed is 1, and otherwise a cell.
-byte value = 0
-byte fixed = 0
-// The address of the next byte of code, and the checksum.
-byte pl = 0
-byte sum = 0
-// The character that is read.
-byte c = 0
-// The token and the kind of the word that was found.
-byte found = 0
-// The place of the next name with the size of the last word, and the entry that was found.
-byte ni = 0
-page np = pool
-byte size = 0
-page fp = pool
-byte ei = 0
-byte kind = 0
-byte fresh = 0
-byte ph = 0
-// 5 after a lone operand, 4 after a sum, 3 after AND, 2 after XOR and 1 after OR.
-byte level = 0
-// The place of the next character in the zone, and that of the next token.
-byte next_c = 0
+// The place of the next token. Later this is the last page of them.
 page tp = tokens
-byte ti = 0
-// The end of the global names.
-page gp = pool
-byte gi = 0
-byte low = 0
-byte high = 0
 byte line = 1
 byte hundreds = 0
-byte skipped = 0
-byte inside = 0
-byte ended = 0
-byte first = 0
-byte touching = 0
+// The size of the source.
 byte zones = 0
-// The next variable, and the first one that is not global.
-byte variable_ = t_variables
-byte local = 0
-// Where a procedure keeps its number of variables.
-page sp = tokens
-byte si = 0
-byte space = 1
-byte arrays = t_arrays
-byte procs = t_procs
-byte tables = t_tables
-
-// The passes repeat until no address changes. Then one more records the program.
-byte changed = 0
-byte recording = 0
-// Each statement is tried first, to see if it runs over the end of the page.
-byte dry = 0
-byte over = 0
-byte turning = 0
-// The labels of this procedure.
-page lows = pool
-page highs = pool
-page sources = pool
-byte label = 0
-// The last call gave no result. Something was called.
-byte void = 0
-byte called = 0
-// AND and OR end the expression.
-byte floor = 0
-byte loop = 0
-byte returned = 0
-// 0 before the procedures, 1 between them, 2 in one and 3 in main.
-byte place = 0
-byte result = 0
-// The procedure that is being compiled, its base, its first cell behind the variables,
-// the most cells it takes there and the highest top of what it calls.
-byte current = 0
-byte base_ = 0
-// So many global variables come before the cells of the procedures, which take so many.
-byte early = 0
-byte frames = 0
-byte free = 0
-byte temps = 0
-byte most = 0
-byte need = 0
-
 
 proc put(code: byte)
     xchg(5)
@@ -245,6 +149,71 @@ proc load()
     end
 end
 
+// Go to the end of a program on the cassette.
+proc skip_program()
+    load()
+    for i = 1 to zone[9]
+        load()
+    end
+end
+
+proc rewind_()
+    xchg(15)
+    io(11)
+end
+
+// The first segment reads the source.
+segment
+
+table known = 2, "IF", 4, 4, "ELSE", 5, 3, "END", 6, 5, "WHILE", 7, 6, "RETURN", 8, 5, "BREAK", 9, 7, "RESTART", 10, 4, "PROC", 11, 5, "TABLE", 12, 4, "BYTE", 13, 4, "PAGE", 14, 5, "CONST", 15, 4, "MAIN", 16, 4, "TRUE", 17, 3, "AND", 21, 3, "XOR", 22, 2, "OR", 23, 3, "FOR", 38, 2, "TO", 39, 6, "DOWNTO", 40, 6, "REPEAT", 41, 5, "UNTIL", 42, 8, "CONTINUE", 43, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 3, "NOT", 18, 3, "MOD", 18, 3, "SHL", 18, 3, "SHR", 18, 5, "FALSE", 18, 3, "ASM", 18, 6, "EXTERN", 18, 7, "SEGMENT", 44, 0
+// Signs, each with its token alone and before =.
+table signs = 43, 19, 25, 45, 20, 26, 61, 24, 32, 33, 0, 33, 62, 36, 34, 60, 35, 37, 40, 27, 0, 41, 28, 0, 44, 29, 0, 93, 31, 0, 0
+
+// The first variables get the registers, so those with the most uses come first.
+byte ti = 0
+// The character that is read.
+byte c = 0
+// The token and the kind of the word that was found.
+byte found = 0
+// The place of the next name with the size of the last word, and the entry that was found.
+byte ni = 0
+page np = pool
+byte size = 0
+page fp = pool
+byte ei = 0
+byte kind = 0
+byte fresh = 0
+// The place of the next character in the zone.
+byte next_c = 0
+// The end of the global names.
+page gp = pool
+byte gi = 0
+byte low = 0
+byte high = 0
+byte skipped = 0
+byte inside = 0
+byte ended = 0
+byte first = 0
+byte touching = 0
+// The next variable, and the first one that is not global.
+byte variable_ = t_variables
+byte local = 0
+// Where a procedure keeps its number of variables.
+page sp = tokens
+byte si = 0
+byte space = 1
+byte arrays = t_arrays
+byte procs = t_procs
+byte tables = t_tables
+// What all segments share ends here. 0 pages are before the first segment.
+page common_np = 0
+byte common_ni = 0
+byte common_variable = 0
+byte common_space = 0
+byte common_arrays = 0
+byte common_procs = 0
+byte common_tables = 0
+
 // Go to the next character.
 proc advance()
     if next_c == 0
@@ -275,7 +244,7 @@ proc out(code: byte)
         // Is there more RAM?
         tp += 1
         tp[0] = 90
-        if tp[0] != 90 or tp == tokens_end
+        if tp[0] != 90 or tp == 0
             fail(4)
         end
     end
@@ -338,7 +307,7 @@ proc same(): byte
     return 1
 end
 
-// Read a word and eind it. It is written behind the last name eirst, so the search
+// Read a word and find it. It is written behind the last name first, so the search
 // always ends. Only keep makes it stay.
 proc word()
     if letter() == 0
@@ -434,17 +403,16 @@ proc array()
     if high == 0
         fail(3)
     end
-    if high > 31
-        fail(4)
-    end
     if arrays == t_tables
         fail(4)
     end
     keep(arrays, 0)
-    proc_high[arrays] = space
+    out(t_byte)
+    out(arrays)
+    out(space)
     arrays += 1
     space += high
-    if space > ram_end
+    if space < high
         fail(4)
     end
     ending()
@@ -545,24 +513,22 @@ proc type_name()
     end
 end
 
-// The procedure ends. Note how many variables it has.
+// The last procedure ends. Note how many variables it has, and forget their names.
 proc leave_names()
-    sp[si] = variable_ - local
-    variable_ = local
+    if inside != 0
+        sp[si] = variable_ - local
+        variable_ = local
+        np = gp
+        ni = gi
+    end
 end
 
 proc procedure()
     if ended != 0
         fail(6)
     end
-    // The names of the last procedure are gone.
-    if inside != 0
-        np = gp
-        ni = gi
-        leave_names()
-    else
-        local = variable_
-    end
+    leave_names()
+    local = variable_
     inside = 1
     skip()
     word()
@@ -611,6 +577,7 @@ proc procedure()
     end
     advance()
     skip()
+    out(local)
     byte gives = 0
     if c == 58
         advance()
@@ -628,11 +595,46 @@ proc procedure()
     ending()
 end
 
+// A new segment sees only what stands before the first one.
+proc segment_()
+    leave_names()
+    if common_np == 0
+        if ended != 0
+            fail(6)
+        end
+        common_np = np
+        common_ni = ni
+        common_variable = variable_
+        common_space = space
+        common_arrays = arrays
+        common_procs = procs
+        common_tables = tables
+    else
+        if ended == 0
+            fail(6)
+        end
+        np = common_np
+        ni = common_ni
+        np[ni] = 0
+        variable_ = common_variable
+        space = common_space
+        arrays = common_arrays
+        procs = common_procs
+        tables = common_tables
+    end
+    inside = 0
+    ended = 0
+    out(t_segment)
+    ending()
+end
+
 proc declaration()
     if first == 0
         fail(1)
     end
-    if found == t_proc
+    if found == t_segment
+        segment_()
+    else if found == t_proc
         procedure()
     else if found == t_table
         values()
@@ -695,7 +697,7 @@ proc item()
             fail(7)
         end
         byte code = found - t_proc
-        if code < 5
+        if code < 5 or found == t_segment
             declaration()
         else
             out(found)
@@ -792,6 +794,97 @@ proc read_source()
     out(0)
 end
 
+proc main()
+    // The other segment comes before the source.
+    skip_program()
+    read_source()
+    // Start that segment.
+    rewind_()
+    skip_program()
+    restart
+end
+
+// The second segment goes over the tokens and records the program.
+segment
+
+table magic = "FAST", 1, 0, 32, 0, 32
+table prompt = "NEW TAPE Y/N"
+
+// The current token and the place of the next one.
+byte t = 0
+byte fi = 0
+page from = tokens
+// How many blocks are open, and how many brackets and sums.
+byte depth = 0
+byte nested = 0
+// An operand is a number if fixed is 1, and otherwise a cell.
+byte value = 0
+byte fixed = 0
+// The address of the next byte of code, and the checksum.
+byte pl = 0
+byte sum = 0
+byte ph = 0
+// 5 after a lone operand, 4 after a sum, 3 after AND, 2 after XOR and 1 after OR.
+byte level = 0
+
+// The passes repeat until no address changes. Then one more records the program.
+byte changed = 0
+byte recording = 0
+// In the first pass new pages are cleared.
+byte clearing = 1
+page last_page = 0
+// Each statement is tried first, to see if it runs over the end of the page.
+byte dry = 0
+byte over = 0
+byte turning = 0
+// The labels of this procedure: the low bytes of the addresses, the high bytes and the
+// page of the first jump. That is 128 once a jump has come from another page than that
+// of the label.
+page lows = 0
+page highs = 0
+page sources = 0
+byte label = 0
+// The cells of a procedure begin at its base, counted from the first one behind the
+// global variables. In front of the bases there are other facts about the segment. The
+// first ones are the two places where the code before the procedures goes on.
+page bases = 0
+const globals = 4
+const size_ = 5
+const sum_ = 6
+byte chain = 0
+// Where the next segment begins, or page 0 in the first one.
+page next_from = 0
+byte next_fi = 0
+byte next_line_ = 0
+byte next_hundreds = 0
+// The variables of the common part keep their values.
+byte kept = 0
+// The last call gave no result. Something was called.
+byte void = 0
+byte called = 0
+// AND and OR end the expression.
+byte floor = 0
+byte loop = 0
+byte returned = 0
+// 0 before the procedures, 1 between them, 2 in one and 3 in main.
+byte place = 0
+byte result = 0
+// The procedure that is being compiled, its first variable, its base, its first cell
+// behind the variables, the most cells it takes there and the highest top of what it
+// calls.
+byte current = 0
+byte local = 0
+byte base_ = 0
+byte free = 0
+byte temps = 0
+byte most = 0
+byte need = 0
+// So many global variables come before the cells of the procedures. The others take the
+// last cells.
+const most_early = 13
+byte early = 0
+byte tables = 0
+
 // Record the zone and clear it.
 proc flush()
     byte command = 8
@@ -819,8 +912,6 @@ proc expect(token: byte)
     end
     next()
 end
-
-// Code
 
 proc emit(code: byte)
     if pl == 253 and turning == 0
@@ -890,9 +981,15 @@ proc land(n: byte)
 end
 
 proc land_name(name: byte)
-    if proc_low[name] != pl or proc_high[name] != ph
-        proc_low[name] = pl
-        proc_high[name] = ph
+    proc_low[name] = pl
+    proc_high[name] = ph
+end
+
+// The code before the procedures goes on here.
+proc land_start()
+    if bases[chain] != pl or bases[chain + 1] != ph
+        bases[chain] = pl
+        bases[chain + 1] = ph
         changed = 1
     end
 end
@@ -935,8 +1032,8 @@ proc cell_at(name: byte): byte
     byte slot = name - t_variables
     if name >= local
         slot = name - local + early + base_
-    else if slot >= early
-        slot += frames
+    else if slot >= most_early
+        slot = 227 + most_early - slot
     end
     return cell_of(slot)
 end
@@ -1020,8 +1117,6 @@ proc combine(op: byte, cell: byte)
     end
     level = 4
 end
-
-// Expressions
 
 // 1 for what can be called, 2 for what can have an index.
 proc sort(name: byte): byte
@@ -1337,8 +1432,6 @@ proc right(): byte
     return cell
 end
 
-// Statements
-
 // Jump to the label if the comparison of ACC with the operand is false.
 proc compare(op: byte, n: byte)
     // ACC is 0 if both are equal, and W1 tells. One branch goes on if the condition is
@@ -1552,7 +1645,6 @@ proc open(type_: byte)
     depth += 1
 end
 
-
 proc otherwise()
     next()
     byte top = depth - 1
@@ -1616,12 +1708,8 @@ proc close()
         end
         byte top = bases[current] + free - base_ - early + most
         tops[current] = top
-        if top < bases[current] or top > 227 - local + t_variables
+        if top < bases[current] or top > 227 - bases[globals]
             fail(13)
-        end
-        if top > frames
-            frames = top
-            changed = 1
         end
         place = 1
         return
@@ -1916,25 +2004,49 @@ proc statement()
     end
 end
 
+// The next page for what the passes keep.
+proc new_page(): byte
+    last_page += 1
+    if last_page == pool_end
+        last_page = tp + 1
+    end
+    if clearing != 0
+        last_page[0] = 90
+        if last_page[0] != 90 or last_page == 0
+            fail(4)
+        end
+        for i = 0 to 255
+            last_page[i] = 0
+        end
+    end
+    return last_page
+end
+
+proc new_labels()
+    lows = new_page()
+    highs = new_page()
+    sources = new_page()
+    label = 0
+end
+
 proc heading()
     if place == 0
         room(3)
-        go(proc_high[t_main], proc_low[t_main])
+        go(bases[chain + 1], bases[chain])
     end
     // The labels of a procedure share a page.
     if label > 127
-        lows += 3
-        if lows == pool_end
-            fail(4)
-        end
-        highs += 3
-        sources += 3
-        label = 0
+        new_labels()
     end
     room(5)
     next()
     current = t
     land_name(t)
+    if t == t_main
+        land_start()
+    end
+    next()
+    local = t
     next()
     byte count = t
     next()
@@ -1993,8 +2105,25 @@ proc global(): byte
     if t == t_line
         return 0
     end
+    if t == t_byte
+        next()
+        byte name = t
+        next()
+        proc_high[name] = t
+        next()
+        return 0
+    end
     if t < t_variables
         fail(1)
+    end
+    if kept != 0
+        while t != t_line
+            if t == t_number
+                next()
+            end
+            next()
+        end
+        return 0
     end
     return 1
 end
@@ -2006,17 +2135,21 @@ proc lines(n: byte)
     end
 end
 
-// Begin with the labels of the first page.
-proc first_labels()
-    lows = pool
-    highs = pool
-    highs += 1
-    sources = pool
-    sources += 2
-    label = 0
+proc header()
+    for i = 0 to 8
+        zone[i] = magic[i]
+    end
+    zone[9] = bases[size_]
+    zone[10] = bases[sum_]
+    flush()
 end
 
-proc compile()
+proc begin()
+    bases = new_page()
+    new_labels()
+    if recording != 0
+        header()
+    end
     from = tokens
     fi = 0
     line = 1
@@ -2024,11 +2157,17 @@ proc compile()
     pl = 0
     ph = 32
     sum = 0
-    first_labels()
     tables = t_tables
     place = 0
+    chain = 0
+    kept = next_from
+    local = t_procs
     current = 0
     base_ = 0
+    early = bases[globals]
+    if early > most_early
+        early = most_early
+    end
     free = early
     depth = 0
     loop = 0
@@ -2038,49 +2177,92 @@ proc compile()
     emit2(47, 4)
     emit2(47, 2)
     next()
-    while t != 0
-        if t == t_skip
-            next()
-            lines(t)
-            next()
-        else
-            byte more = 1
-            if place < 2
-                more = global()
-            end
-            if more != 0
-                statement()
-            end
-            expect(t_line)
-            lines(1)
-        end
-    end
-    // MAIN needs its END.
-    if place != 1
+end
+
+// The part of its own that a segment has.
+proc own_part()
+    if place > 1
         fail(5)
+    end
+    if next_from != 0
+        jump_to(t, next_from, next_fi)
+        line = next_line_
+        hundreds = next_hundreds
+    end
+    next()
+    expect(t_line)
+    lines(1)
+    kept = 0
+    if place != 0
+        // The code before the common procedures goes on here.
+        room(3)
+        land_start()
+        chain = 2
+        place = 0
+        local = t_procs
+        free = early
     end
 end
 
-proc rewind_()
-    xchg(15)
-    io(11)
+proc compile()
+    last_page = pool - 1
+    next_from = 0
+    repeat
+        begin()
+        byte own = 0
+        while t != 0
+            if t == t_segment
+                if own != 0
+                    break
+                end
+                own = 1
+                own_part()
+            else if t == t_skip
+                next()
+                lines(t)
+                next()
+            else
+                byte more = 1
+                if place < 2
+                    more = global()
+                end
+                if more != 0
+                    statement()
+                end
+                expect(t_line)
+                lines(1)
+            end
+        end
+        // MAIN needs its END.
+        if place != 1
+            fail(5)
+        end
+        next_from = from
+        next_fi = fi
+        next_line_ = line
+        next_hundreds = hundreds
+        byte count = local - t_variables
+        if bases[globals] != count
+            bases[globals] = count
+            changed = 1
+        end
+        bases[size_] = ph - 31
+        bases[sum_] = sum
+        if recording != 0
+            flush()
+        end
+    until t == 0
+end
+
+proc skip_source()
+    for i = 1 to zones
+        load()
+    end
 end
 
 proc main()
-    read_source()
-    first_labels()
-    early = local - t_variables
-    if early > 13
-        early = 13
-    end
-    repeat
-        for i = 0 to 255
-            sources[i] = 0
-            bases[i] = 0
-        end
-        sources += 3
-    until sources >= pool_end
     compile()
+    clearing = 0
     repeat
         changed = 0
         compile()
@@ -2096,29 +2278,22 @@ proc main()
     while io(4) != 2
     end
     byte key = xchg(0)
+    if key == 177
+        skip_source()
+    end
     for i = 0 to 255
         zone[i] = 0
     end
-    for i = 0 to 8
-        zone[i] = magic[i]
-    end
-    zone[9] = ph - 31
-    zone[10] = sum
     xchg(8)
     io(0)
-    flush()
     recording = 1
     compile()
-    flush()
     rewind_()
     if key == 177
         // Go behind the compiler and the source on the same cassette, and start.
-        load()
-        zones += zone[9]
-        while zones != 0
-            load()
-            zones -= 1
-        end
+        skip_program()
+        skip_program()
+        skip_source()
         restart
     end
     put(79)

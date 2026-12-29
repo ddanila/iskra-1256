@@ -2,7 +2,11 @@ from .cassette import MAGIC
 
 
 def monitor():
-    """Single-slot loader. TABLE at 0700 issues one connector read per token."""
+    """Single-slot loader. TABLE at 0700 issues one connector read per token.
+
+    It changes only cells that FAST keeps no variable in, so that the variables of a
+    program survive while its next segment is loaded: A6, A7 and 00-03.
+    """
     check = "".join(f"CALL getbyte\nXORI {n}\nBNW1 rejected\n" for n in MAGIC)
     return f"""ANDI 0
 ADDI 8
@@ -44,11 +48,11 @@ loadpage:
 CALL begin
 readloop:
 CALL getbyte
-ST A5
-ADD.L A5
+ST A7
+ADD.L A7
 ORI $80
 CALL token
-ADD.H A5
+ADD.H A7
 ORI $90
 CALL token
 ADDI $F5
@@ -74,7 +78,7 @@ SUB A6
 XORI 0
 BNW1 rejected
 ST A6
-ST A5
+ST A7
 ST [$00]
 ST [$01]
 ST [$02]

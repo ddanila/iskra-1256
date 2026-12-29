@@ -8,12 +8,39 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.fast import selfhost, trace
+from tools.fast.cassette import programs as programs_on
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
 from tools.fast.trace import models
 
 GCD = Path("examples/fast/self/gcd.fast").read_text()
 START = "proc main(): byte\n"
+# The first segment fills an array, and the second one adds it up.
+SEGMENTS = """byte n = 7
+byte data[256]
+proc count()
+n += 1
+end
+segment
+byte extra = 5
+proc main()
+for i = 0 to 9
+data[i] = i + extra
+end
+count()
+restart
+end
+segment
+byte sum = 0
+byte extra = 2
+proc main(): byte
+for i = 0 to 9
+sum += data[i]
+end
+count()
+return sum + n + extra
+end
+"""
 COMPARE = {
     "==": lambda a, b: a == b,
     "!=": lambda a, b: a != b,
@@ -26,17 +53,19 @@ COMPARE = {
 
 def on_host(text):
     """The result of the same source with the Python compiler."""
-    project = build(dict(entry="a.fast", files={"a.fast": text}, target="unharvard"))
-    debug = project["debug"]
+    project = build(
+        dict(entry="a.fast", files={"a.fast": text}, target="unharvard", kib=8)
+    )
+    last = [project, *project.get("segments", [])][-1]["debug"]
     ram = execute(
         project["bytes"],
         project["kind"],
-        bytearray(4096),
+        bytearray(8192),
         8192,
-        debug["done"],
-        boot=debug,
+        last["done"],
+        boot=project["debug"],
     )[1]
-    return read(ram, debug["frames"]["main"]["result"])
+    return read(ram, last["frames"]["main"]["result"])
 
 
 class Endless(Exception):
@@ -47,7 +76,8 @@ class Program:
     """A random program in FAST and the same one in Python, which tells its result.
 
     Everything lives in fixed cells on the Iskra, so the Python version keeps variables
-    in one dictionary, V, and arrays in a list of pages, M.
+    in one dictionary, V, and arrays in a list of pages, M. Some programs have segments,
+    which share what stands before the first one.
     """
 
     WORDS = ("a", "end_", "if1", "x", "by", "returns", "a_b", "page2", "t")
@@ -58,11 +88,37 @@ class Program:
         self.arrays, self.tables, self.consts = {}, {}, {}
         self.bytes, self.pages, self.procs = [], [], []
         self.scope, self.kept, self.names, self.loops = "", [], 0, []
+        self.shared, self.fresh, self.last, self.starts = [], {}, True, []
         self.heading()
-        for i in range(self.random.randint(0, 4)):
-            self.procedure(i)
-        self.main()
+        self.procedures()
+        if self.chance(0.3):
+            for more in range(self.random.randint(0, 2), -1, -1):
+                self.last = more == 0
+                self.segment()
+        else:
+            self.main()
         self.text = "\n".join(self.fast) + "\n"
+
+    def procedures(self):
+        for _ in range(self.random.randint(0, 4)):
+            self.procedure()
+
+    def segment(self):
+        """Another segment. It forgets the names of its own at the end."""
+        names = self.arrays, self.tables, self.consts, self.bytes, self.pages
+        names += self.procs, self.names, self.shared
+        self.arrays, self.tables, self.consts = map(dict, names[:3])
+        self.bytes, self.pages, self.procs = map(list, names[3:6])
+        self.write(0, "segment", f"def start{len(self.starts)}():")
+        self.fresh = {} if self.starts else self.fresh
+        self.python.append("    pass")
+        self.starts.append(f"start{len(self.starts)}")
+        self.heading(1)
+        # Tables stand in the text of the model, too.
+        self.procedures()
+        self.main()
+        self.arrays, self.tables, self.consts, self.bytes, self.pages = names[:5]
+        self.procs, self.names, self.shared = names[5:]
 
     def result(self):
         steps = 0
@@ -80,11 +136,15 @@ class Program:
         def store(index, page, new):
             space["M"][space["V"][page]][index] = new
 
-        space = dict(V={}, M=[[0] * 256 for _ in range(16)], step=step)
+        space = dict(V={}, M=[[0] * 256 for _ in range(32)], step=step)
         space.update(read=read, store=store)
-        space.update(self.tables)
         exec("\n".join(self.python), space)
-        return space["main"]()
+        for start in self.starts[:-1]:
+            space[start]()
+            space[f"main_{start}"]()
+        if self.starts:
+            space[self.starts[-1]]()
+        return space[f"main_{self.starts[-1] if self.starts else ''}"]()
 
     def chance(self, share):
         return self.random.random() < share
@@ -106,12 +166,14 @@ class Program:
             (0, 1, 2, 5, 127, 128, 254, 255, self.random.randrange(256))
         )
 
-    def heading(self):
-        at = 0
+    def heading(self, depth=0):
+        """Global names. The model sets those of a segment in a function."""
+        prefix = self.starts[-1] if self.starts else ""
+        at = 16 * depth
         for size in self.random.sample((16, 100, 256, 512), self.random.randint(1, 4)):
             name = self.name()
             self.write(0, f"byte {name}[{size}]")
-            self.arrays[name] = at, size
+            self.arrays[name] = self.fresh[name] = at, size
             at += (size + 255) // 256
         for _ in range(self.random.randint(0, 2)):
             name, value = self.name(), self.byte()
@@ -122,15 +184,24 @@ class Program:
             values = [self.byte() for _ in range(self.random.randint(16, 40))]
             row = ", ".join(map(str, values))
             self.write(0, f'table {name} = {row}, "{text}"')
-            self.tables[name] = values + list(text.encode())
+            self.tables[name] = f"{prefix}{name}"
+            values += text.encode()
+            self.python.append(f"{'    ' * depth}global {prefix}{name}")
+            self.python.append(f"{'    ' * depth}{prefix}{name} = {values}")
         for _ in range(self.random.randint(1, 4)):
             name, value = self.name(), self.byte()
-            self.write(0, f"byte {name} = {value}", f"V['{name}'] = {value}")
-            self.bytes.append((name, name))
+            key = prefix + name
+            self.write(0, f"byte {name} = {value}")
+            self.python.append(f"{'    ' * depth}V['{key}'] = {value}")
+            self.bytes.append((name, key))
         for _ in range(self.random.randint(0, 2)):
             name, (array, (at, _)) = self.name(), self.random.choice(self.whole())
-            self.write(0, f"page {name} = {array}", f"V['{name}'] = {at}")
-            self.pages.append((name, name))
+            key = prefix + name
+            self.write(0, f"page {name} = {array}")
+            self.python.append(f"{'    ' * depth}V['{key}'] = {at}")
+            self.pages.append((name, key))
+        if not depth:
+            self.shared_sum = self.bytes[0]
         self.shared = list(self.bytes)
 
     def whole(self):
@@ -139,8 +210,9 @@ class Program:
         if not found:
             name = self.name()
             self.write(0, f"byte {name}[256]")
-            self.arrays[name] = 8, 256
-            found = [(name, (8, 256))]
+            at = 24 if self.starts else 8
+            self.arrays[name] = self.fresh[name] = at, 256
+            found = [(name, (at, 256))]
         return found
 
     # Each of these returns the text in FAST and in Python.
@@ -170,7 +242,7 @@ class Program:
         if kind < 0.75 and self.tables:
             name = self.random.choice(list(self.tables))
             low, python = self.masked(depth, calls)
-            return f"{name}[{low}]", f"{name}[{python}]"
+            return f"{name}[{low}]", f"{self.tables[name]}[{python}]"
         if kind < 0.85 and self.pages:
             name, key = self.random.choice(self.pages)
             return f"{name}[{inside}]", f"read({python}, '{key}')"
@@ -187,14 +259,13 @@ class Program:
     def call(self, choice, calls, depth=0):
         if not choice:
             return None
-        name, count, _ = proc = self.random.choice(choice)
+        name, count, _, key = proc = self.random.choice(choice)
         # A later argument may only call what stands before the procedure.
         below = min(calls, self.procs.index(proc))
         given = [self.value(depth + 1, below if i else calls) for i in range(count)]
         gap = self.random.choice((", ", ","))
-        return (
-            tuple(f"{name}({gap.join(x)})" for x in zip(*given)) or (f"{name}()",) * 2
-        )
+        fast, python = [[pair[i] for pair in given] for i in range(2)]
+        return f"{name}({gap.join(fast)})", f"{key}({', '.join(python)})"
 
     def sum(self, depth=0, calls=99):
         fast, python = self.operand(depth, calls)
@@ -386,6 +457,8 @@ class Program:
         if self.gives:
             fast, python = self.value()
             self.write(depth, f"return {fast}", f"return {python}")
+        elif self.scope == "main":
+            self.write(depth, "restart", "return")
         else:
             self.write(depth, "return", "return")
 
@@ -418,35 +491,38 @@ class Program:
             # What a block declares may never get a value.
             del self.bytes[visible:]
 
-    def procedure(self, i):
+    def procedure(self):
         name, self.gives, self.own = f"{self.name()}_", self.chance(0.6), set()
-        self.scope = name
+        key = (self.starts[-1] if self.starts else "") + name
+        self.scope = key
         parameters = [self.name() for _ in range(self.random.randint(0, 3))]
         self.own.update(parameters)
         result = ": byte" if self.gives else ""
         self.write(
             0,
             f"proc {name}({', '.join(p + ': byte' for p in parameters)}){result}",
-            f"def {name}({', '.join(parameters)}):",
+            f"def {key}({', '.join(parameters)}):",
         )
         self.python.append("    step()")
         for p in parameters:
-            self.python.append(f"    V['{name + p}'] = {p}")
-        self.bytes += [(p, name + p) for p in parameters]
+            self.python.append(f"    V['{key + p}'] = {p}")
+        self.bytes += [(p, key + p) for p in parameters]
         self.block(1, self.random.randint(1, 4))
         if self.gives:
             self.leave(1)
         self.write(0, "end")
         self.bytes = list(self.shared)
-        self.procs.append((name, len(parameters), self.gives))
+        self.procs.append((name, len(parameters), self.gives, key))
 
     def main(self):
-        self.gives, self.own, self.scope = True, set(), "main"
-        self.write(0, "proc main(): byte", "def main():")
+        self.gives, self.own, self.scope = self.last, set(), "main"
+        result = ": byte" if self.last else ""
+        start = self.starts[-1] if self.starts else ""
+        self.write(0, f"proc main(){result}", f"def main_{start}():")
         # RAM holds anything at first.
         name, key = self.declare(1, ("0", "0"))
         self.write(1, "while true", "for i in range(256):")
-        for array, (at, size) in self.arrays.items():
+        for array, (at, size) in self.fresh.items():
             for page in range((size + 255) // 256):
                 if page:
                     spare = f"p{self.names}_"
@@ -464,7 +540,13 @@ class Program:
         total, key = self.declare(1)
         for name, other in self.bytes:
             self.write(1, f"{total} += {name}", f"V['{key}'] += V['{other}']")
-        self.write(1, f"return {total}", f"return V['{key}'] & 255")
+        if self.last:
+            self.write(1, f"return {total}", f"return V['{key}'] & 255")
+        else:
+            # The next segment finds the sum in a variable that it knows.
+            name, other = self.shared_sum
+            self.write(1, f"{name} = {total}", f"V['{other}'] = V['{key}'] & 255")
+            self.write(1, "restart")
         self.write(0, "end")
 
 
@@ -536,6 +618,8 @@ class Compiler(unittest.TestCase):
         for by in (1, 2):
             tape = selfhost.input_tape(GCD, by)
             self.assertIsNone(selfhost.replay(tape, 2_000_000, [selfhost.NO]))
+        tape = selfhost.input_tape(SEGMENTS, 2)
+        self.assertIsNone(selfhost.replay(tape, 3_000_000, [selfhost.NO]))
         made = selfhost.compile_and_run(GCD, by=2, kib=selfhost.LEAST)
         steps = made["stops"][2].instructions + 8
         self.assertIsNone(selfhost.replay(made["tape"], steps))
@@ -561,6 +645,14 @@ class Compiler(unittest.TestCase):
         self.assertEqual(
             tape[len(before) :], selfhost.compile_and_run(GCD, execute=False)["tape"]
         )
+
+    def test_segments(self):
+        """They share variables, and the last one ends the program."""
+        for by in (1, 2):
+            made = selfhost.compile_and_run(SEGMENTS, by=by, kib=selfhost.LEAST)
+            self.assertEqual(made["result"], 95 + 9 + 2)
+            self.assertEqual(len(programs_on(made["tape"])), 2)
+        self.assertEqual(on_host(SEGMENTS), 95 + 9 + 2)
 
     def test_errors(self):
         """Wrong programs show the code and the line. The Python compiler refuses
@@ -661,6 +753,15 @@ class Compiler(unittest.TestCase):
             (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
             (START + "byte a = 1\n" + 256 * "if a == 1\nend\n", 4, 513, False),
             (START + f"return 1{127 * ' + 7'}\nend\n", 2, 2, False),
+            (SEGMENTS.replace("+ extra\nend\n", "+ sum\nend\n", 1), 7, 10, True),
+            (SEGMENTS.replace("n += 1\n", "n += extra\n"), 7, 4, True),
+            (SEGMENTS.replace("byte sum", "byte n"), 12, 16, True),
+            (SEGMENTS + "segment\n", 6, 26, True),
+            (SEGMENTS + "segment\nsegment\n", 6, 26, True),
+            (SEGMENTS + "segment 2\n", 1, 25, True),
+            (whole + "segment\n" + whole, 6, 4, True),
+            (SEGMENTS.replace("n += 1\nend\n", "n += 1\n"), 5, 5, True),
+            (SEGMENTS.replace("restart\nend\n", "restart\n"), 5, 14, True),
             ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
         names = "".join(f"byte a{i} = {i}\n" for i in range(84))
@@ -693,7 +794,7 @@ class Compiler(unittest.TestCase):
             selfhost.compile_and_run(text.format(1000 * "a80 -= a81\n"), execute=False)
         with self.assertRaisesRegex(selfhost.Error, "4 "):
             selfhost.compile_and_run(
-                START + "byte a = 1\n" + 2300 * "a = 1\n", execute=False
+                START + "byte a = 1\n" + 2300 * "a = 1\n", execute=False, kib=16
             )
 
     def test_memory(self):

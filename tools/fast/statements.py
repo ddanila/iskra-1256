@@ -193,6 +193,8 @@ class Statements:
                 self.emit("JMP " + self.loops[-1][op == "continue"])
                 if self.opt:
                     break
+            elif op == "segment":
+                raise ValueError("segment stands between procedures")
             elif op == "restart":
                 # As the Reset key does. On the UnHarvard card the monitor is there.
                 self.emit("DISPATCH 1", ".byte 0")

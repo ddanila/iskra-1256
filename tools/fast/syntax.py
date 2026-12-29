@@ -27,6 +27,8 @@ class Procedure:
     result: str
     body: list
     line: int
+    # Whether it stands before the segments and belongs to all of them.
+    common: bool = False
 
 
 def walk(node):
@@ -219,7 +221,7 @@ def parse(source):
                 if end != "end":
                     raise ValueError("expected end")
                 item = ("while", test, body, [])
-            elif s in ("break", "continue", "restart"):
+            elif s in ("break", "continue", "restart", "segment"):
                 item = (s,)
             elif s == "repeat":
                 body, end = block()
@@ -251,19 +253,29 @@ def parse(source):
             out.append((line, item))
         return out, ""
 
-    try:
-        # Split the optional global declarations from the procedures.
+    def head():
+        """The optional global declarations before the procedures."""
+        nonlocal rows
         first = next(
             (i for i, r in enumerate(reversed(rows)) if r[1].startswith("proc ")),
             len(rows),
         )
         rest = rows[: len(rows) - first]
         rows = rows[len(rows) - first :]
-        globals, end = block()
-        if end or any(x[0] != "decl" for _, x in globals):
+        found, end = block()
+        if end or any(x[0] not in ("decl", "segment") for _, x in found):
             raise ValueError("expected global declaration")
         rows = rest
+        return found
+
+    try:
+        globals = head()
         while rows:
+            if rows[-1][1] == "segment":
+                for p in procs.values():
+                    p.common = True
+                globals += head()
+                continue
             n, s = rows.pop()
             line = n
             m = re.fullmatch(rf"proc ({NAME})\((.*)\)(?:\s*:\s*(\w+))?", s)

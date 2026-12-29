@@ -89,6 +89,10 @@ def main():
         result = build(spec)
         debug = result["debug"]
         link = result["link"]
+        segments = [result, *result.get("segments", [])]
+        size = sum(
+            s["link"].get("capacity", 16384) - s["link"]["free"] for s in segments
+        )
         if args.action == "trace":
             from .trace import compare
 
@@ -109,24 +113,26 @@ def main():
             if debug["done"] is None:
                 raise ValueError("run requires a done label")
             times = ROOT / f"profile-{os.getpid()}.txt" if args.profile else None
+            # Results, traps and the end belong to the last segment.
+            end = segments[-1]["debug"]
             stats, ram, crt = execute(
                 result["bytes"],
                 result["kind"],
                 ram,
                 result["symbols"].get("FN_MAIN", debug.get("origin", 0)),
-                debug["done"],
-                debug["trap"] or 65535,
+                end["done"],
+                end["trap"] or 65535,
                 contacts=args.key,
                 boot=debug if "tape" in debug else None,
                 tape=args.cassette.read_bytes() if args.cassette else None,
-                domain=debug["sqrtTrap"],
-                bounds=debug.get("rangeTrap"),
+                domain=end["sqrtTrap"],
+                bounds=end.get("rangeTrap"),
                 profile=times,
             )
             if times:
                 print(report(read_profile(times), debug, spec["files"]))
                 times.unlink()
-            frame = debug["frames"].get("main", {})
+            frame = end["frames"].get("main", {})
             print(
                 json.dumps(
                     dict(
@@ -134,7 +140,7 @@ def main():
                         result=decode(
                             frame.get("resultType"), read(ram, frame.get("result", ()))
                         ),
-                        rom=link.get("capacity", 16384) - link["free"],
+                        rom=size,
                         cells=len(link["cells"]),
                         displayHex=crt.hex(),
                     )
@@ -150,11 +156,11 @@ def main():
             )
             if "tape" in debug:
                 print(
-                    f"{prefix}.tap, {prefix}.boot.bin, {link['capacity'] - link['free']} executable RAM bytes"
+                    f"{prefix}.tap, {prefix}.boot.bin, {size} executable RAM bytes"
                 )
                 return
             print(
-                f"{prefix}.bin, {link.get('capacity', 16384) - link['free']} ROM bytes, maximum call depth {link['depth']}"
+                f"{prefix}.bin, {size} ROM bytes, maximum call depth {link['depth']}"
             )
     except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.error(f"{args.source}: {exc}")

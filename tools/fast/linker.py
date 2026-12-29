@@ -9,10 +9,26 @@ from .targets import resolve
 
 from .relocation import RAM, fail, split, declarations, assemble, probe
 from .placement import place
+from .segments import join, split as split_segments
 from .metadata import metadata
 
 
 def project(spec, expanded, check):
+    files, entry = spec["files"], spec["entry"]
+    texts = split_segments(spec)
+    if not texts:
+        return _smallest(spec, expanded, check)
+    projects = [dict(files, **{entry: text}) for text in texts]
+    parts = [
+        _smallest(
+            dict(spec, files=part, _segment=k, _siblings=projects), expanded, check
+        )
+        for k, part in enumerate(projects)
+    ]
+    return join(parts)
+
+
+def _smallest(spec, expanded, check):
     if spec.get("opt") == "s":
 
         def build(level):
@@ -78,11 +94,17 @@ def _project(spec, expanded, check):
                 for n, (f, i) in locations.items()
             }
             spec = dict(spec, files={**files, entry: original})
+        siblings = [
+            declarations(sources(entry, part)[0], modules, entry)[0]
+            for part in spec.get("_siblings", ())
+        ]
         try:
             c = Compiler(
                 source,
                 opt,
                 kib,
+                segment=spec.get("_segment", 0),
+                siblings=siblings,
                 modules=imports,
                 generate=False,
                 minimal="_minimal" in spec,
@@ -240,6 +262,9 @@ def _project(spec, expanded, check):
         debug.update(target.boot(check, rom[base:end]))
         link["capacity"] = target.capacity
         link["free"] -= 16384 - link["capacity"]
-    return dict(
+    image = dict(
         source=source, link=link, debug=debug, bytes=rom, kind=kind, symbols=symbols
     )
+    if fast and "_siblings" in spec:
+        image["shared"] = c.common_env
+    return image

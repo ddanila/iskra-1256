@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .cassette import unpack
+from .cassette import programs, unpack
 from .projects import build, check
 from .monitor import monitor
 from .trace import difference
@@ -28,7 +28,7 @@ STOP, RESULT = 0x2002, 32
 YES, NO = 184, 177
 # With this much data RAM the compiler can compile itself. Short programs need only
 # LEAST.
-KIB, LEAST = 16, 8
+KIB, LEAST = 32, 8
 
 
 @dataclass
@@ -188,7 +188,7 @@ def figures(made):
     """What one compilation took, from power-on to OK on the display."""
     second = made["stops"][1]
     return dict(
-        bytes=len(unpack(made["tape"]).rstrip(b"\0")),
+        bytes=[len(unpack(p).rstrip(b"\0")) for p in programs(made["tape"])],
         ram=second.ram,
         depth=second.depth,
         # With the loading, but without the time that the tape itself takes.
@@ -201,11 +201,11 @@ def figures(made):
 
 def report(text):
     """Compile the compiler twice on the Iskra, and a program with the result."""
-    link = built()["link"]
+    links = [part["link"] for part in [built(), *built()["segments"]]]
     made = compile_and_run(source(), execute=False)
     found = dict(
         compiler=dict(
-            hostBytes=link["capacity"] - link["free"],
+            hostBytes=[link["capacity"] - link["free"] for link in links],
             sourceBytes=len(source().encode()),
             **figures(made),
         ),

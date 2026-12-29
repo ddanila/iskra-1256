@@ -50,7 +50,7 @@ def execute(
         raise ValueError("cassette requires unharvard target")
     if boot:
         from .targets import resolve
-        from .cassette import check_length, unpack
+        from .cassette import programs, unpack
 
         target = resolve(boot["target"])
         target.validate(len(ram) // 1024)
@@ -59,13 +59,19 @@ def execute(
         base = target.origin
         data[:base] = bytes(boot["loader"])
         kind[:] = bytes([1]) * base + bytes(len(kind) - base)
+        whole = bytes(boot["tape"])
+        count = len(programs(whole))
+        if count > 1:
+            # A segment loads the next one from the cassette.
+            tape = tape or whole
         if tape is None:
-            payload = unpack(bytes(boot["tape"]))
+            payload = unpack(whole)
             data[base : base + len(payload)] = payload
             kind[base : base + len(payload)] = bytes([1]) * len(payload)
-        else:
-            check_length(tape)
+        elif len(programs(tape)) != count:
+            raise ValueError("cassette rejected: another number of segments")
         cmd.append(f"card={len(tape or b'')},{boot['rejected']}")
+        cmd.append(f"segments={count}")
     if bus:
         cmd.append("bus")
     if profile:

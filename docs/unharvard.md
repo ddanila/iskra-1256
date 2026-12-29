@@ -90,13 +90,15 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 16. The
+compiler has two [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
    [compiler](../examples/fast/self/compiler.fast) and behind it the source.
-2. The compiler reads the source zone by zone and keeps about one byte for each word,
-   called a token below. It places the arrays and replaces the constants.
-3. It goes over the tokens until no address changes any more. This needs no tape, so a
+2. The first segment reads the source zone by zone and keeps about one byte for each word,
+   called a token below. It places the arrays and replaces the constants. Then it winds the
+   tape to the second segment, and the monitor loads that one.
+3. The second segment goes over the tokens until no address changes any more. This needs no tape, so a
    wrong program is found before anything is recorded.
 4. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
    blank one and press any key but `N`. One more pass records the program, rewinds and
@@ -131,15 +133,16 @@ same source with the same result.
   `and`, `xor` and `or` take a number on their right.
 * An argument behind the first one may only call what is defined before the procedure
   that gets it.
+* `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
 The larger types, products, shifts, `not`, strings and assembly are missing.
 
 Indent with spaces, and use ASCII outside comments. Names have up to 15 small letters,
-digits and `_`. The global variables and those of one procedure may be 83 together. There
-is room for 100 procedures, 16 arrays, 7 tables and 3 KB of names, where a name takes its
-length and 3 bytes more. Blocks may be 16 deep. With 8 KiB of data RAM the source may have
-2,816 tokens, and with 16 KiB 11,008.
+digits and `_`. The global variables and those of one procedure may be 83 together. A
+segment has room for 84 procedures, 16 arrays, 7 tables and 3 KB of names, where a name
+takes its length and 3 bytes more. Blocks may be 16 deep. With 8 KiB of data RAM the source
+may have about 2,800 tokens. The addresses of a long program take some of the same RAM.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
 the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
@@ -152,9 +155,10 @@ source does. **Three mistakes stay unnoticed** that the Python compiler finds: m
 
 A zero byte ends the source on tape, and more zeros fill the zone.
 
-The first 13 global variables have fixed cells, most of them registers. The next cells
-belong to the procedures. Two procedures share them if neither runs while the other one
-waits. The rest of the global variables follow. A jump takes two bytes within its page and
+The first 13 global variables have cells from the first one up, most of them registers. The
+next cells belong to the procedures. Two procedures share them if neither runs while the
+other one waits. The rest of the global variables take cells from the last one down. So
+those that segments share come to the same place in each. A jump takes two bytes within its page and
 three to another one. The first pass takes all jumps for short ones, and later passes
 lengthen those that leave their page. The compiler tries each statement first, and one
 that does not fit the rest of a page begins the next one. The last argument of a call goes
@@ -162,28 +166,28 @@ over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 42.8 KB |
-| Program by the Python compiler | 7,624 bytes |
-| Program by the Iskra | 7,249 bytes |
-| Data RAM written | 13,860 bytes |
-| Call depth | 15 of 16 |
-| From power-on to `OK` | 63 s of processor time |
-| Zones read and recorded | 199 and 30 |
+| Source | 46.8 KB |
+| Segments by the Python compiler | 2,426 and 5,946 bytes |
+| Segments by the Iskra | 2,398 and 5,589 bytes |
+| Data RAM written | 15,965 bytes |
+| Call depth | 14 of 16 |
+| From power-on to `OK` | 75 s of processor time |
+| Zones read and recorded | 255 and 34 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-five minutes.
+six minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
 language, with two generations of the compiler and with the Python compiler. They check
-the errors, the limits, incomplete tapes and the way with one cassette. RAM holds random
+segments, the errors, the limits, incomplete tapes and the way with one cassette. RAM holds random
 bytes at power-on.
 
 The [circuit model](circuit-boot.md) repeats the way with one cassette for GCD, from
 power-on to its result. It reads, compiles, takes the key, records, rewinds and starts the
 program, and agrees with the functional processor at every instruction and in the RAM and
 the cassette at the end. `make fast-self` does the same with the compiler as the program,
-in 16 KiB of data RAM.
+in 32 KiB of data RAM.
 
 ## Monitor protocol
 

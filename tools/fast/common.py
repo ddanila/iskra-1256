@@ -1618,7 +1618,7 @@ def prepare(spec, libraries):
         return spec
     text = spec["files"][entry]
     if entry.endswith(".fast") and re.search(
-        r"(?m)^\s*(?:proc\s+main\s*\(|import\s+|extern\s+)", text
+        r"(?m)^\s*(?:proc\s+main\s*\(|import\s+|extern\s+|segment\s*(?://|$))", text
     ):
         return spec
     try:

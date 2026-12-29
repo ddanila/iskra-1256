@@ -5,13 +5,16 @@ from .targets import CARD
 MAGIC = b"FAST\x01" + CARD.origin.to_bytes(2, "little") * 2
 
 
-def check_length(tape):
-    if (
-        len(tape) < 512
-        or len(tape) > CARD.capacity + 256
-        or len(tape) != 256 * (1 + tape[9])
-    ):
-        raise ValueError("cassette rejected: invalid length")
+def programs(tape):
+    """Split a cassette that holds nothing but programs."""
+    found = []
+    while tape or not found:
+        size = 256 * (1 + tape[9]) if len(tape) >= 512 else 0
+        if not 512 <= size <= min(len(tape), CARD.capacity + 256):
+            raise ValueError("cassette rejected: invalid length")
+        found.append(tape[:size])
+        tape = tape[size:]
+    return found
 
 
 def cassette(image):
@@ -23,7 +26,9 @@ def cassette(image):
 
 
 def unpack(tape):
-    check_length(tape)
+    """The code of a cassette with one program."""
+    if len(programs(tape)) > 1:
+        raise ValueError("expected one program on the cassette")
     if not tape.startswith(MAGIC):
         raise ValueError("invalid FAST executable header")
     if sum(tape[256:]) & 255 != tape[10]:

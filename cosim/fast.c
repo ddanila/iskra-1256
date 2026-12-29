@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { MAX_SEGMENTS=16 };
+
 int main(int argc, char **argv) {
   if (argc < 6) return 2;
   int next_key=6;
@@ -26,7 +28,7 @@ int main(int argc, char **argv) {
   if (fread(m.ram,1,size,stdin)!=size) return 2;
   if (!attach(&m)) return 2;
   unsigned length=0, rejected=65535;
-  uint8_t zones[256+ISKRA_CARD_SIZE];
+  static uint8_t zones[MAX_SEGMENTS*(256+ISKRA_CARD_SIZE)];
   iskra_tape tape={.data=zones,.capacity=sizeof zones};
   iskra_unharvard card={0};
   if (argc>next_key && sscanf(argv[next_key],"card=%u,%u",&length,&rejected)==2) {
@@ -42,6 +44,9 @@ int main(int argc, char **argv) {
       m.pc=m.bank=8192;
     }
   }
+  /* The first segment starts the measurement. The other limits are in the last one. */
+  unsigned last=1, begun=0, previous=0;
+  if (argc>next_key && sscanf(argv[next_key],"segments=%u",&last)==1) ++next_key;
   iskra_observation bus;
   if (argc>next_key && !strcmp(argv[next_key],"bus")) {
     ++next_key;
@@ -63,9 +68,12 @@ int main(int argc, char **argv) {
     }
     unsigned pc=m.pc;
     if (pc==rejected) { fprintf(stderr,"cassette rejected\n"); return 1; }
-    if (pc==bounds) { fprintf(stderr,"range error\n"); return 1; }
-    if (pc==domain) { fprintf(stderr,"negative square root\n"); return 1; }
-    if (pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
+    if (m.card && pc==8192 && previous<8192) ++begun;
+    previous=pc;
+    const bool ending=!m.card || begun==last;
+    if (ending && pc==bounds) { fprintf(stderr,"range error\n"); return 1; }
+    if (ending && pc==domain) { fprintf(stderr,"negative square root\n"); return 1; }
+    if (ending && pc==trap) { fprintf(stderr,"division by zero\n"); return 1; }
     /* The two PRINTs bracket the kernel. Snapshot before decoding
      * each statement and keep the last boundary before the second PRINT. */
     if (p7 && pc==0x20ed && !phase) phase=3;
@@ -74,7 +82,7 @@ int main(int argc, char **argv) {
     }
     if (phase==(p7 ? 3u : 0u) && pc==start) {
       phase=1; m.continuous=true; base=m.instructions;
-    } else if (phase==1 && pc==stop) {
+    } else if (phase==1 && ending && pc==stop) {
       ticks=p7 ? last_ticks : m.ticks;
       steps=p7 ? last_steps : m.instructions-base;
       phase=2; m.continuous=false;

@@ -71,6 +71,7 @@ def main():
             "statements",
             "relocation",
             "placement",
+            "segments",
             "metadata",
             "syntax",
             "layout",
