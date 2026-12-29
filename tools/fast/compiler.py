@@ -5,7 +5,7 @@ from . import flow
 from .numeric import Numeric
 from .aggregate import Aggregates
 from .decimal_ops import DecimalOps
-from .syntax import parse, walk
+from .syntax import parse, uncommented, walk
 from .backend import Backend, cell
 from .layout import Group, pack
 
@@ -46,8 +46,9 @@ class Compiler(
         self.slow = set()
         self.shared_ops = set()
         self.rotated = None
-        self.safe = opt == 2 and not re.search(
-            r"\b(?:asm|peek|poke|page|restart)\b", source
+        self.safe = opt == 2 and not any(
+            re.search(r"\b(?:asm|peek|poke|page|restart)\b", uncommented(line))
+            for line in source.splitlines()
         )
         self.kib = kib
         self.globals, self.procs = parse(source)

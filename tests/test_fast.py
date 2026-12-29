@@ -146,6 +146,29 @@ proc main(): byte
 end"""
         self.check(src, [], 3)
 
+    def test_words_in_comments(self):
+        # A page statement rules out some optimizations. The word alone does not.
+        def size(note):
+            src = f"""proc twice(x: byte): byte
+return x + x
+end
+proc main(x: byte): byte {note}
+byte code = 1
+while x > 0
+x -= 1
+code += twice(x)
+end
+return code
+end"""
+            c = Compiler(src)
+            return c.safe, sum(map(bool, c.kind))
+
+        plain = size("// one leaf")
+        self.assertTrue(plain[0])
+        for note in ("// one page", '// asm "peek poke', "// restart"):
+            self.assertEqual(size(note), plain)
+        self.assertFalse(Compiler("byte a[256]\nproc main()\npage p = a\np[1] = 2\nend").safe)
+
     def test_constant_bound(self):
         # A comparison of two constants used to stop the compiler.
         src = "const low = 5\nproc main(): byte\nif low < 9\nreturn 1\nend\nreturn 0\nend"

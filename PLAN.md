@@ -30,7 +30,7 @@ fix it there if other programs gain too. One step remains.
   even now that [the best move comes first](docs/chess.md#the-order-of-moves) in 94% of cases.
   Ask again where time is lost, as that did, before trying another known idea. Nearly nine
   in ten positions lie at the ends of lines, where only captures are tried.
-  The ROM is full, so an addition must take its bytes from the opening book.
+  The ROM has about a kilobyte to spare for an addition.
 
 Test each idea in the C copy first, with the positions that the Iskra can reach. Repeat a
 promising result with fresh games, since the best of many trials is often luck.
@@ -61,11 +61,6 @@ slowdowns in existing integer programs.
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte. It needs the
 UnHarvard card with 8 KiB of program RAM and 8 KiB of data RAM.
-
-The Python compiler has a trap to fix. The words `page`, `asm`, `peek`, `poke` and
-`restart` switch off some of its optimizations even in a comment.
-[Chess](examples/fast/chess/search.fast) is affected, so measure its speed and size again
-after the fix.
 
 ## Standard of evidence
 
