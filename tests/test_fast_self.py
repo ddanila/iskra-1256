@@ -42,145 +42,370 @@ class Endless(Exception):
 
 
 class Program:
-    """A random program, as text and as what it returns."""
+    """A random program in FAST and the same one in Python, which tells its result.
+
+    Everything lives in fixed cells on the Iskra, so the Python version keeps variables
+    in one dictionary, V, and arrays in a list of pages, M.
+    """
+
+    WORDS = ("a", "end_", "if1", "x", "by", "returns", "a_b", "page2", "t")
 
     def __init__(self, seed):
         self.random = random.Random(seed)
-        self.lines = [START.strip()]
-        self.names = []
-        self.visible = []
-        self.counters = 0
-        body = []
-        for _ in range(self.random.randint(1, 5)):
-            body.append(self.declare(1))
-        body += self.block(1, self.random.randint(1, 9))
-        value = self.operand()
-        self.write(1, f"return {value}")
-        self.write(0, "end")
-        self.text = "\n".join(self.lines) + "\n"
-        self.steps = 0
-        values = {}
-        found = self.run([*body, ("return", value)], values)
-        self.result = found
+        self.fast, self.python = [], []
+        self.arrays, self.tables, self.consts = {}, {}, {}
+        self.bytes, self.pages, self.procs = [], [], []
+        self.scope, self.kept, self.names, self.loops = "", [], 0, 0
+        self.heading()
+        for i in range(self.random.randint(0, 4)):
+            self.procedure(i)
+        self.main()
+        self.text = "\n".join(self.fast) + "\n"
 
-    def write(self, depth, text):
-        choose = self.random.random()
-        if choose < 0.05:
-            self.lines.append("")
-        elif choose < 0.1:
-            self.lines.append("  // while a = 5, № 1")
+    def result(self):
+        steps = 0
+
+        def step():
+            nonlocal steps
+            steps += 1
+            if steps > 3000:
+                raise Endless
+
+        space = dict(V={}, M=[[0] * 256 for _ in range(16)], step=step, **self.tables)
+        exec("\n".join(self.python), space)
+        return space["main"]()
+
+    def chance(self, share):
+        return self.random.random() < share
+
+    def write(self, depth, fast, python=None):
+        if self.chance(0.05):
+            self.fast.append(self.random.choice(("", "  // while a = 5, № 1")))
         spaces = " " * self.random.choice((0, 1, 4 * depth))
-        self.lines.append(spaces + text + self.random.choice(("", "", " ", " // end")))
+        self.fast.append(spaces + fast + self.random.choice(("", "", " ", " // end")))
+        if python:
+            self.python.append("    " * depth + python)
 
-    def operand(self):
-        if self.visible and self.random.random() < 0.65:
-            return self.random.choice(self.visible)
-        return self.random.choice((0, 1, 2, 5, 127, 128, 254, 255, self.byte()))
+    def name(self):
+        self.names += 1
+        return self.random.choice(self.WORDS) + str(self.names)
 
     def byte(self):
-        return self.random.randrange(256)
-
-    def declare(self, depth, value=None):
-        name = self.random.choice(("a", "end_", "if1", "x", "by", "returns", "a_b"))
-        name += str(len(self.names))
-        value = self.operand() if value is None else value
-        self.write(depth, f"byte {name} = {value}")
-        self.names.append(name)
-        self.visible.append(name)
-        return "=", name, value
-
-    def assign(self, depth, kept):
-        names = [n for n in self.visible if n not in kept]
-        if not names:
-            return self.declare(depth) if len(self.names) < 15 else ("=", None, 0)
-        name, op, value = (
-            self.random.choice(names),
-            self.random.choice(("", "+", "-")),
-            self.operand(),
+        return self.random.choice(
+            (0, 1, 2, 5, 127, 128, 254, 255, self.random.randrange(256))
         )
-        gap = self.random.choice(("", " "))
-        self.write(depth, f"{name}{gap}{op}={gap}{value}")
-        return op + "=", name, value
+
+    def heading(self):
+        at = 0
+        for size in self.random.sample((16, 100, 256, 512), self.random.randint(1, 4)):
+            name = self.name()
+            self.write(0, f"byte {name}[{size}]")
+            self.arrays[name] = at, size
+            at += (size + 255) // 256
+        for _ in range(self.random.randint(0, 2)):
+            name, value = self.name(), self.byte()
+            self.write(0, f"const {name} = {value}")
+            self.consts[name] = value
+        for _ in range(self.random.randint(0, 2)):
+            name, text = self.name(), self.random.choice(("AB // 5", "?", "GO="))
+            values = [self.byte() for _ in range(self.random.randint(16, 40))]
+            row = ", ".join(map(str, values))
+            self.write(0, f'table {name} = {row}, "{text}"')
+            self.tables[name] = values + list(text.encode())
+        for _ in range(self.random.randint(1, 4)):
+            name, value = self.name(), self.byte()
+            self.write(0, f"byte {name} = {value}", f"V['{name}'] = {value}")
+            self.bytes.append((name, name))
+        for _ in range(self.random.randint(0, 2)):
+            name, (array, (at, _)) = self.name(), self.random.choice(self.whole())
+            self.write(0, f"page {name} = {array}", f"V['{name}'] = {at}")
+            self.pages.append((name, name))
+        self.shared = list(self.bytes)
+
+    def whole(self):
+        """The arrays that any index suits."""
+        found = [x for x in self.arrays.items() if x[1][1] >= 256]
+        if not found:
+            name = self.name()
+            self.write(0, f"byte {name}[256]")
+            self.arrays[name] = 8, 256
+            found = [(name, (8, 256))]
+        return found
+
+    # Each of these returns the text in FAST and in Python.
+
+    def simple(self):
+        if self.bytes and self.chance(0.6):
+            name, key = self.random.choice(self.bytes)
+            return name, f"V['{key}']"
+        if self.consts and self.chance(0.2):
+            name = self.random.choice(list(self.consts))
+            return name, str(self.consts[name])
+        return (str(self.byte()),) * 2
+
+    def operand(self, depth, calls):
+        kind = self.random.random() if depth < 3 else 0
+        if kind < 0.45:
+            return self.simple()
+        if kind < 0.65 and self.procs and calls:
+            made = self.call([p for p in self.procs if p[2]], depth)
+            if made:
+                return made
+        inside, python = self.value(depth + 1, calls)
+        if kind < 0.75 and self.tables:
+            name = self.random.choice(list(self.tables))
+            low, python = self.masked(depth, calls)
+            return f"{name}[{low}]", f"{name}[{python}]"
+        if kind < 0.85 and self.pages:
+            name, key = self.random.choice(self.pages)
+            return f"{name}[{inside}]", f"M[V['{key}']][{python}]"
+        name = self.random.choice(list(self.arrays))
+        at, size = self.arrays[name]
+        if size < 256:
+            inside, python = self.masked(depth, calls)
+        return f"{name}[{inside}]", f"M[{at}][{python}]"
+
+    def masked(self, depth, calls):
+        fast, python = self.sum(depth + 1, calls)
+        return f"{fast} and 15", f"({python} & 15)"
+
+    def call(self, choice, depth=0):
+        if not choice:
+            return None
+        name, count, _ = self.random.choice(choice)
+        # Only the first argument may call something.
+        given = [self.value(depth + 1, i == 0) for i in range(count)]
+        gap = self.random.choice((", ", ","))
+        return (
+            tuple(f"{name}({gap.join(x)})" for x in zip(*given)) or (f"{name}()",) * 2
+        )
+
+    def sum(self, depth=0, calls=True):
+        fast, python = self.operand(depth, calls)
+        while self.chance(0.3):
+            sign, (x, y) = self.random.choice("+-"), self.simple()
+            gap = self.random.choice(("", " "))
+            fast += gap + sign + gap + x
+            python = f"({python} {sign} {y} & 255)"
+        return fast, python
+
+    def value(self, depth=0, calls=True):
+        fast, python = self.sum(depth, calls)
+        for word, sign in ("and", "&"), ("or", "|"):
+            if self.chance(0.12):
+                n = self.byte()
+                fast, python = f"{fast} {word} {n}", f"({python} {sign} {n})"
+        return fast, python
 
     def test(self):
-        a, op, b = self.operand(), self.random.choice(list(COMPARE)), self.operand()
-        gap = self.random.choice(("", " "))
-        return f"{a}{gap}{op}{gap}{b}", (a, op, b)
+        if self.chance(0.15):
+            return self.value()
+        (a, x), (b, y) = self.sum(), self.simple()
+        sign, gap = self.random.choice(list(COMPARE)), self.random.choice(("", " "))
+        return f"{a}{gap}{sign}{gap}{b}", f"{x} {sign} {y}"
 
-    def block(self, depth, count, kept=()):
-        body = []
+    # Statements
+
+    def declare(self, depth, given=None):
+        # Another procedure may use the same name.
+        self.names -= self.chance(0.1) and self.scope not in ("", "main")
+        name = self.name()
+        while (name, self.scope + name) in self.bytes or self.taken(name):
+            name = self.name()
+        fast, python = given or self.value()
+        key = self.scope + name
+        self.write(depth, f"byte {name} = {fast}", f"V['{key}'] = {python}")
+        self.own.add(name)
+        self.bytes.append((name, key))
+        return name, key
+
+    def taken(self, name):
+        shared = [n for n, _ in self.shared + self.pages] + [p[0] for p in self.procs]
+        return name in {*shared, *self.arrays, *self.tables, *self.consts, *self.own}
+
+    def assign(self, depth):
+        names = [x for x in self.bytes if x not in self.kept]
+        kind = self.random.random()
+        if kind < 0.25 or not names:
+            name = self.random.choice(list(self.arrays))
+            at, size = self.arrays[name]
+            fast, python = self.simple()
+            if size < 256:
+                fast = python = str(self.random.randrange(16))
+            elif self.chance(0.4):
+                x, y = self.simple()
+                fast, python = f"{fast} + {x}", f"{python} + {y} & 255"
+            place = f"M[{at}][{python}]"
+            if size >= 256 and self.pages and self.chance(0.5):
+                name, key = self.random.choice(self.pages)
+                place = f"M[V['{key}']][{python}]"
+            value, python = self.value()
+            self.write(depth, f"{name}[{fast}] = {value}", f"new = {python}")
+            self.python.append("    " * depth + f"{place} = new")
+        elif kind < 0.6:
+            (name, key), (fast, python) = self.random.choice(names), self.value()
+            self.write(depth, f"{name} = {fast}", f"V['{key}'] = {python}")
+        else:
+            (name, key), (fast, python) = self.random.choice(names), self.simple()
+            sign, gap = self.random.choice("+-"), self.random.choice(("", " "))
+            self.write(
+                depth,
+                f"{name}{gap}{sign}={gap}{fast}",
+                f"V['{key}'] = V['{key}'] {sign} {python} & 255",
+            )
+
+    def turn(self, depth):
+        name, key = self.random.choice(self.pages)
+        array, (at, size) = self.random.choice(self.whole())
+        self.write(depth, f"{name} = {array}", f"V['{key}'] = {at}")
+        if size > 256 and self.chance(0.7):
+            self.write(depth, f"{name} += 1", f"V['{key}'] += 1")
+
+    def loop(self, depth):
+        counter = self.declare(depth, (str(self.byte()),) * 2)
+        name, key = counter
+        self.kept.append(counter)
+        self.loops += 1
+        step = self.random.randint(1, 60)
+        endless = self.chance(0.4)
+        if endless:
+            self.write(depth, "while true", "while True:")
+        else:
+            limit = self.byte()
+            self.write(depth, f"while {name} < {limit}", f"while V['{key}'] < {limit}:")
+        self.python.append("    " * (depth + 1) + "step()")
+        self.block(depth + 1, self.random.randint(0, 3))
+        self.write(depth + 1, f"{name} += {step}", f"V['{key}'] += {step}")
+        # It wraps round to small numbers at the end.
+        self.python.append("    " * (depth + 1) + f"V['{key}'] &= 255")
+        if endless or step > 1:
+            limit = step if endless else 255 - step
+            sign = "<" if endless else ">"
+            self.write(depth + 1, f"if {name} {sign} {limit}")
+            self.python.append("    " * (depth + 1) + f"if V['{key}'] {sign} {limit}:")
+            self.write(depth + 2, "break", "break")
+            self.write(depth + 1, "end")
+        self.write(depth, "end")
+        self.loops -= 1
+        self.kept.remove(counter)
+
+    def choice(self, depth):
+        (fast, python), more = self.test(), True
+        self.write(depth, f"if {fast}", f"if {python}:")
+        self.block(depth + 1, self.random.randint(0, 3))
+        while more and self.chance(0.4):
+            if self.chance(0.4):
+                fast, python = self.test()
+                self.write(depth, f"else if {fast}", f"elif {python}:")
+            else:
+                self.write(depth, "else", "else:")
+                more = False
+            self.block(depth + 1, self.random.randint(0, 3))
+        self.write(depth, "end")
+
+    def leave(self, depth):
+        if self.gives:
+            fast, python = self.value()
+            self.write(depth, f"return {fast}", f"return {python}")
+        else:
+            self.write(depth, "return", "return")
+
+    def block(self, depth, count):
+        visible = len(self.bytes)
+        self.python.append("    " * depth + "pass")
         for _ in range(count):
             kind = self.random.random()
-            if kind < 0.55 or depth > 5:
-                body.append(self.assign(depth, kept))
-            elif kind < 0.6:
-                value = self.operand()
-                self.write(depth, f"return {value}")
-                body.append(("return", value))
-            elif kind < 0.75 and len(self.names) < 15:
-                counter = self.declare(depth, self.byte())
-                name, step = counter[1], self.random.randint(1, 9)
-                limit = min(255, counter[2] + step * self.random.randint(0, 5))
-                self.write(depth, f"while {name} < {limit}")
-                inner = self.block(depth + 1, self.random.randint(0, 4), (*kept, name))
-                self.write(depth + 1, f"{name} += {step}")
-                self.write(depth, "end")
-                inner.append(("+=", name, step))
-                body += [counter, ("while", (name, "<", limit), inner)]
+            if kind < 0.15 and self.names < 60:
+                self.declare(depth)
+            elif kind < 0.5 or depth > 4:
+                self.assign(depth)
+            elif kind < 0.6 and self.pages:
+                self.turn(depth)
+            elif kind < 0.7 and self.procs:
+                self.write(depth, *self.call(self.procs))
+            elif kind < 0.8 and self.names < 60:
+                self.loop(depth)
+            elif kind < 0.84 and depth > 1:
+                self.leave(depth)
+                break
+            elif kind < 0.87 and depth > 1 and self.loops:
+                self.write(depth, "break", "break")
+                break
             else:
-                text, test = self.test()
-                self.write(depth, "if " + text)
-                yes = self.block(depth + 1, self.random.randint(0, 4), kept)
-                no = []
-                if self.random.random() < 0.5:
-                    self.write(depth, "else")
-                    no = self.block(depth + 1, self.random.randint(0, 4), kept)
-                self.write(depth, "end")
-                body.append(("if", test, yes, no))
-        return body
+                self.choice(depth)
+        if depth > 1:
+            # What a block declares may never get a value.
+            del self.bytes[visible:]
 
-    def run(self, body, values):
-        def value(x):
-            # A declaration that was skipped leaves the cell as it was.
-            return x if isinstance(x, int) else values[x]
+    def procedure(self, i):
+        name, self.gives, self.own = f"{self.name()}_", self.chance(0.6), set()
+        self.scope = name
+        parameters = [self.name() for _ in range(self.random.randint(0, 3))]
+        self.own.update(parameters)
+        result = ": byte" if self.gives else ""
+        self.write(
+            0,
+            f"proc {name}({', '.join(p + ': byte' for p in parameters)}){result}",
+            f"def {name}({', '.join(parameters)}):",
+        )
+        self.python.append("    step()")
+        for p in parameters:
+            self.python.append(f"    V['{name + p}'] = {p}")
+        self.bytes += [(p, name + p) for p in parameters]
+        self.block(1, self.random.randint(1, 4))
+        if self.gives:
+            self.leave(1)
+        self.write(0, "end")
+        self.bytes = list(self.shared)
+        self.procs.append((name, len(parameters), self.gives))
 
-        def holds(test):
-            return COMPARE[test[1]](value(test[0]), value(test[2]))
-
-        for op, *rest in body:
-            self.steps += 1
-            if self.steps > 20000:
-                raise Endless
-            if op == "return":
-                return value(rest[0])
-            if op == "if":
-                found = self.run(rest[1] if holds(rest[0]) else rest[2], values)
-                if found is not None:
-                    return found
-            elif op == "while":
-                while holds(rest[0]):
-                    self.steps += 1
-                    if self.steps > 20000:
-                        raise Endless
-                    found = self.run(rest[1], values)
-                    if found is not None:
-                        return found
-            elif rest[0] is not None:
-                old = 0 if op == "=" else value(rest[0])
-                change = value(rest[1])
-                values[rest[0]] = (old - change if op == "-=" else old + change) & 255
-        return None
+    def main(self):
+        self.gives, self.own, self.scope = True, set(), "main"
+        self.write(0, "proc main(): byte", "def main():")
+        # RAM holds anything at first.
+        name, key = self.declare(1, ("0", "0"))
+        self.write(1, "while true", "for i in range(256):")
+        for array, (at, size) in self.arrays.items():
+            for page in range((size + 255) // 256):
+                if page:
+                    spare = f"p{self.names}_"
+                    self.fast += [f"page {spare} = {array}", f"{spare} += 1"]
+                    self.names += 1
+                    self.fast.append(f"{spare}[{name}] = {name}")
+                elif size < 256:
+                    self.fast += [f"if {name} < {size}", f"{array}[{name}] = {name}"]
+                    self.fast.append("end")
+                else:
+                    self.fast.append(f"{array}[{name}] = {name}")
+                self.python.append(f"        M[{at + page}][i] = i")
+        self.fast += [f"{name} += 1", f"if {name} == 0", "break", "end", "end"]
+        self.block(1, self.random.randint(2, 8))
+        total, key = self.declare(1)
+        for name, other in self.bytes:
+            self.write(1, f"{total} += {name}", f"V['{key}'] += V['{other}']")
+        self.write(1, f"return {total}", f"return V['{key}'] & 255")
+        self.write(0, "end")
 
 
 def programs(seeds):
     for seed in seeds:
+        program = Program(seed)
         try:
-            program = Program(seed)
-            if len(selfhost.zones(program.text)) <= selfhost.LONGEST:
-                yield seed, program
-        except (Endless, KeyError):
-            # It loops for ever or reads a variable that has no value.
+            yield seed, program, program.result()
+        except Endless:
             pass
+
+
+HEAD = """byte arr[16]
+byte g = 1
+page p = arr
+table tab = 1, 2
+proc f(n: byte): byte
+return n
+end
+proc q()
+end
+"""
 
 
 class Compiler(unittest.TestCase):
@@ -193,121 +418,173 @@ class Compiler(unittest.TestCase):
             self.assertEqual(
                 selfhost.compile_and_run(GCD, seed, execute=False)["tape"], made["tape"]
             )
+        # The program itself needs only the smallest machine.
+        with tempfile.TemporaryDirectory() as folder:
+            tape, ram = Path(folder, "tape"), Path(folder, "ram")
+            tape.write_bytes(made["tape"])
+            selfhost.machine("kib=4", f"insert={tape}", "power=1", "run", f"ram={ram}")
+            self.assertEqual(len(ram.read_bytes()), 4096)
+            self.assertEqual(ram.read_bytes()[selfhost.RESULT], 17)
+
+    def test_generations(self):
+        """The compiler compiles itself, and the result makes the same bytes again."""
+        self.assertNotEqual(selfhost.generation(1), selfhost.generation(2))
+        self.assertEqual(selfhost.generation(2), selfhost.generation(3))
 
     def test_random_programs(self):
-        def check(item):
-            seed, program = item
-            made = selfhost.compile_and_run(program.text, seed)
-            self.assertEqual(made["result"], program.result, program.text)
-            if seed % 4 == 0:
-                self.assertEqual(on_host(program.text), program.result, program.text)
+        """The model, two generations and the Python compiler agree."""
 
+        def check(item):
+            seed, program, result = item
+            for by in (1, 2):
+                made = selfhost.compile_and_run(program.text, seed, by=by)
+                self.assertEqual(made["result"], result, program.text)
+            if seed % 4 == 0:
+                self.assertEqual(on_host(program.text), result, program.text)
+
+        selfhost.generation(2)
         with ThreadPoolExecutor(6) as pool:
-            done = list(pool.map(check, programs(range(400))))
+            done = list(pool.map(check, programs(range(300))))
         self.assertGreater(len(done), 200)
 
     def test_circuit(self):
-        first = selfhost.input_tape(GCD)
-        self.assertIsNone(selfhost.replay(first, 200000))
-        made = selfhost.compile_and_run(GCD)
-        self.assertIsNone(selfhost.replay(made["tape"], 20000))
+        for by in (1, 2):
+            made = selfhost.compile_and_run(GCD, by=by)
+            first, _, last = made["stops"]
+            tape = selfhost.input_tape(GCD, by)
+            self.assertIsNone(selfhost.replay(tape, first.instructions + 8))
+        self.assertIsNone(selfhost.replay(made["tape"], last.instructions + 8))
 
     def test_errors(self):
         """Wrong programs show the code and the line. The Python compiler refuses
         them too, unless it knows more of the language or has no such limit."""
-        body = "byte a = 1\n{}\nreturn a\nend\n"
-        block = "if a == 1\n"
-        cases = [
-            (
-                START + body.format(text),
-                code,
-                3,
-                text not in ("byte while = 2", "byte not = 2"),
-            )
-            for text, code in {
-                "a = b": 7,
-                "a = 256": 3,
-                "a = 999": 3,
-                "a = ": 1,
-                "a == 1": 1,
-                "a + = 1": 1,
-                "a -=": 1,
-                "a = 1 2": 1,
-                "5 = a": 1,
-                "b = a": 7,
-                "byte a = 2": 12,
-                "byte b -= 2": 1,
-                "byte  b = 2": 1,
-                "byte while = 2": 12,
-                "byte not = 2": 12,
-                "if a = 1": 1,
-                "if a": 1,
-                "if a ! 1": 1,
-                "if a <> 1": 1,
-                "if a < = 1": 1,
-                "else": 5,
-                "until a": 1,
-            }.items()
-        ]
+        body = HEAD + START + "byte a = 1\n{}\nreturn a\nend\n"
+        two = HEAD + "proc two(x: byte, y: byte): byte\nreturn x\nend\n" + START
+        whole = START + "return 1\nend\n"
+        refused = {
+            "a = b": 7,
+            "a = 256": 3,
+            "a = 999": 3,
+            "a = ": 1,
+            "a == 1": 1,
+            "a + = 1": 1,
+            "a -=": 1,
+            "a = 1 2": 1,
+            "5 = a": 1,
+            "b = a": 7,
+            "byte a = 2": 12,
+            "byte g = 2": 12,
+            "byte b -= 2": 1,
+            "if a = 1": 1,
+            "if a ! 1": 1,
+            "if a <> 1": 1,
+            "if a < = 1": 1,
+            "else": 5,
+            "until a": 1,
+            "a = arr[1": 1,
+            "a = q()": 7,
+            "q(1)": 6,
+            "f()": 6,
+            "f(1, 2)": 6,
+            "a = f(a": 1,
+            "a = f(1) f(2)": 1,
+            "tab[1] = 2": 7,
+            "g = tab": 7,
+            "a = g[1]": 1,
+            "f = 1": 1,
+            "a = h(1)": 7,
+            "io(1, 2)": 6,
+            "break": 6,
+            "return": 6,
+            "proc z()": 6,
+            "restart 1": 1,
+        }
+        larger = {
+            "byte while = 2": 12,
+            "byte not = 2": 12,
+            "byte B = 1": 1,
+            "word w = 1": 7,
+            "\ta = 1": 1,
+            "a = a * 2": 1,
+            "a = not a": 1,
+            "a = 1 + (a)": 1,
+            "a = a + f(a)": 7,
+            "a = a and g": 6,
+            "a = a and 1 + 2": 6,
+            "arr[f(1)] = 2": 7,
+            "const k = 1": 6,
+            "byte big[16]": 6,
+        }
+        cases = [(body.format(x), n, 12, True) for x, n in refused.items()]
+        cases += [(body.format(x), n, 12, False) for x, n in larger.items()]
         cases += [
-            (START + body.format("a = a + 1"), 1, 3, False),
-            (START + body.format("byte B = 1"), 1, 3, False),
-            (START + body.format("\ta = 1"), 1, 3, False),
-            ("byte a = 1\n", 1, 1, False),
-            (START + "return 1 / 2\nend\n", 1, 2, False),
-            ("\n", 1, 2, False),
-            ("// x\n\nproc other(): byte\nreturn 1\nend\n", 1, 3, True),
+            (two + "return two(1, f(2))\nend\n", 6, 14, False),
             (START + "end\n", 6, 2, True),
             (START + "if 1 == 1\nreturn 1\nend\nend\n", 6, 5, True),
-            (START + "while 1 == 1\nreturn 1\nend\nend\n", 6, 5, True),
             (START + "return 1\n", 5, 3, True),
-            (START + "return 1\nend\nend\n", 1, 4, True),
-            (START + "byte a = 1\n" + 17 * block, 8, 19, False),
-            (START + "byte a = 1\n" + 65 * (block + "end\n"), 4, 131, False),
-            (START + 140 * "\n" + "a = 1\n", 7, 142, True),
+            (whole + "end\n", 6, 4, True),
+            (whole + whole, 6, 4, True),
+            ("proc f()\nreturn 1\nend\n" + whole, 6, 2, True),
+            ("proc f(a: byte,)\nend\n" + whole, 1, 1, True),
+            ("byte a[0]\n" + whole, 3, 1, True),
+            ("byte a[7937]\n" + whole, 3, 1, True),
+            ('table a = "$"\n' + whole, 1, 1, True),
+            ('table a = "AB\n' + whole, 1, 1, True),
+            ("\n", 6, 2, False),
             (START + 1000 * "\n" + "a = 1\n", 7, 1002, True),
-            (START + 3000 * "\n", 4, 0, False),
-            (START + f"byte {'a' * 256} = 1\n", 12, 2, False),
+            (START + f"byte {'a' * 16} = 1\nreturn 1\nend\n", 12, 2, False),
+            (START + "byte a = 1\n" + 17 * "if a == 1\n", 8, 19, False),
+            (START + "byte a = 1\n" + 256 * "if a == 1\nend\n", 4, 513, False),
+            (START + f"return 1{40 * ' + 7'}\nend\n", 2, 2, False),
+            ("table a = 1" + 224 * ", 1" + "\n" + whole, 4, 1, False),
         ]
-        names = "".join(f"byte a{i} = {i}\n" for i in range(16))
-        cases.append((START + names + "return a0\nend\n", 13, 17, False))
-        for text, code, line, refused in cases:
-            with self.subTest(text[:80]):
+        names = "".join(f"byte a{i} = {i}\n" for i in range(109))
+        cases.append((names + whole, 13, 109, False))
+        for text, code, line, both in cases:
+            with self.subTest(text[-60:]):
                 with self.assertRaises(selfhost.Error) as found:
                     selfhost.compile_and_run(text, execute=False)
                 self.assertEqual(
                     (found.exception.code, found.exception.line), (code, line)
                 )
-                if refused:
+                if both:
                     with self.assertRaises(ValueError):
                         on_host(text)
 
     def test_limits(self):
-        """Fifteen variables, sixteen open blocks and a source that fills memory."""
-        names = "".join(f"byte a{i} = {i}\n" for i in range(15))
-        total = "".join(f"a0 += a{i}\n" for i in range(1, 15))
+        """As many variables and open blocks as there may be, and much code."""
+        names = "".join(f"byte a{i} = {i}\n" for i in range(108))
+        total = "".join(f"a0 += a{i}\n" for i in range(1, 108))
         deep = 16 * "if a1 == 1\n" + "a0 += 100\n" + 16 * "end\n"
-        text = START + names + total + deep + "return a0\nend\n"
-        text += "// " + "x" * (selfhost.LONGEST - len(text) - 4)
-        self.assertEqual(len(selfhost.zones(text)), selfhost.LONGEST)
-        self.assertEqual(selfhost.compile_and_run(text)["result"], sum(range(15)) + 100)
-        with self.assertRaisesRegex(selfhost.Error, "4 0"):
-            selfhost.compile_and_run(text + "x", execute=False)
+        text = names + START + total + deep + "return a0\nend\n"
+        made = selfhost.compile_and_run(text)
+        self.assertEqual(made["result"], sum(range(108)) + 100 & 255)
+        # The program reaches the upper half of the card, but no further.
+        text = names + START + "{}return a90\nend\n"
+        made = selfhost.compile_and_run(text.format(500 * "a90 -= a91\n"))
+        self.assertGreater(len(made["tape"]), 4096 + 256)
+        self.assertEqual(made["result"], (90 - 500 * 91) & 255)
+        with self.assertRaisesRegex(selfhost.Error, "4 "):
+            selfhost.compile_and_run(text.format(1000 * "a90 -= a91\n"), execute=False)
+        with self.assertRaisesRegex(selfhost.Error, "4 "):
+            selfhost.compile_and_run(
+                START + "byte a = 1\n" + 1100 * "a = 1\n", execute=False
+            )
 
     def test_tape_faults(self):
         def shown(tape):
             with tempfile.NamedTemporaryFile() as file:
                 Path(file.name).write_bytes(tape)
-                return selfhost.machine(f"insert={file.name}", "power=1", "run")[
+                kib = f"kib={selfhost.KIB}"
+                return selfhost.machine(kib, f"insert={file.name}", "power=1", "run")[
                     0
                 ].shown
 
-        self.assertEqual(shown(selfhost.input_tape("\n")), "?1 2")
-        # The source is missing, or the tape ends inside it.
+        reader = len(selfhost.generation(1)[0])
         whole = selfhost.input_tape(START + 300 * "\n")
-        compiler = len(whole) - 512
-        self.assertEqual(shown(whole[:compiler]), "?16 0")
-        self.assertEqual(shown(whole[:-256]), "?16 0")
+        # The source is missing, or the tape ends inside it.
+        self.assertEqual(shown(whole[:reader]), "?16 1")
+        self.assertEqual(shown(whole[: reader + 256]), "?16 239")
 
 
 if __name__ == "__main__":

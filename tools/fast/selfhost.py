@@ -1,8 +1,8 @@
 """Compile FAST on the Iskra, with the compiler of examples/fast/self.
 
-The Python compiler builds that compiler once. Everything after it happens on the
-simulated machine with the UnHarvard card, which changes cassettes in between.
-docs/unharvard.md describes the chain.
+The Python compiler builds that compiler once. Then the compiler makes itself from its
+own source. All of this happens on the simulated machine with the UnHarvard card, which
+changes cassettes in between. docs/unharvard.md describes the chain.
 """
 
 import argparse
@@ -14,9 +14,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from .cassette import unpack
-from .projects import build, check, read_files
+from .projects import build, check
 from .monitor import monitor
-from .trace import compare
+from .trace import difference
 
 HERE = Path("examples/fast")
 CHANGER = Path("build/fast/changer")
@@ -24,8 +24,10 @@ OUT = Path("build/fast/self")
 # Programs that the Iskra compiled end here and leave their result in B0.
 STOP, RESULT = 0x2002, 32
 RUN_KEY = 0x4C
-# The source with the zero byte that ends it.
-LONGEST = 2560
+# The compiler needs this much data RAM. What it makes runs with less.
+KIB = 8
+# The two programs that make up the compiler.
+PARTS = "reader", "writer"
 
 
 @dataclass
@@ -49,11 +51,28 @@ def loader():
     return bytes(check(monitor())["bytes"][:8192])
 
 
+def source(part):
+    return (HERE / f"self/{part}.fast").read_text()
+
+
 @lru_cache
-def compiler():
-    """The compiler as the Python compiler builds it."""
-    files = read_files([HERE / "self/compiler.fast", HERE / "lib/tape.asm"])
-    return build(dict(entry="compiler.fast", files=files, target="unharvard", opt="s"))
+def built(part):
+    """A part of the compiler as the Python compiler builds it."""
+    files = {part + ".fast": source(part)}
+    return build(
+        dict(entry=part + ".fast", files=files, target="unharvard", opt="s", kib=KIB)
+    )
+
+
+@lru_cache
+def generation(n):
+    """The tapes of both parts. The first ones come from the Python compiler, and each
+    later pair was compiled on the Iskra by the pair before it."""
+    if n == 1:
+        return tuple(bytes(built(part)["debug"]["tape"]) for part in PARTS)
+    return tuple(
+        compile_and_run(source(part), execute=False, by=n - 1)["tape"] for part in PARTS
+    )
 
 
 def machine(*actions):
@@ -79,9 +98,10 @@ def zones(text):
     return data.ljust(-(-len(data) // 256) * 256, b"\0")
 
 
-def input_tape(text):
-    """The first cassette, with the compiler and then the source."""
-    return bytes(compiler()["debug"]["tape"]) + zones(text)
+def input_tape(text, by=1):
+    """The first cassette, with the source between the parts of the compiler."""
+    reader, writer = generation(by)
+    return reader + zones(text) + writer
 
 
 class Error(ValueError):
@@ -92,7 +112,7 @@ class Error(ValueError):
         self.code, self.line = map(int, shown[1:].split())
 
 
-def compile_and_run(text, seed=1, execute=True):
+def compile_and_run(text, seed=1, execute=True, by=1):
     """Compile from tape to tape and start the result with Reset.
 
     The result holds the runs, the recorded cassette, and both memories at the end.
@@ -101,8 +121,8 @@ def compile_and_run(text, seed=1, execute=True):
         tape, made, ram, program = (
             Path(folder, n) for n in ("in", "out", "ram", "code")
         )
-        tape.write_bytes(input_tape(text))
-        actions = [f"insert={tape}", f"power={seed}", "run"]
+        tape.write_bytes(input_tape(text, by))
+        actions = [f"kib={KIB}", f"insert={tape}", f"power={seed}", "run"]
         stops = machine(*actions)
         if stops[0].why != "key":
             if stops[0].shown.startswith("?"):
@@ -131,32 +151,48 @@ def replay(tape, steps):
 
     Return the first difference. The circuit model stops where a key is awaited.
     """
-    debug = dict(kib=4, initial={}, pcs={}, tape=tape, loader=loader())
-    return compare(dict(bytes=b"", kind=b"", debug=debug), steps)["firstDifference"]
+    debug = dict(kib=KIB, initial={}, pcs={}, tape=tape, loader=loader())
+    return difference(dict(bytes=b"", kind=b"", debug=debug), steps)
 
 
-def report(text):
-    """Compile and run on the Iskra and tell what it took."""
-    made = compile_and_run(text)
-    link = compiler()["link"]
-    first, second, last = made["stops"]
-    payload = unpack(made["tape"])
-    return made, dict(
-        result=made["result"],
-        compilerBytes=link["capacity"] - link["free"],
-        compilerRam=second.ram,
-        compilerDepth=second.depth,
-        # Counted from power-on, with the loading and without the tape's own time.
+def figures(made, tape):
+    """What one compilation took, from power-on to OK on the display."""
+    first, second = made["stops"][:2]
+    return dict(
+        bytes=len(unpack(made["tape"]).rstrip(b"\0")),
+        ram=second.ram,
+        depth=second.depth,
+        # With the loading, but without the time that the tape itself takes.
         milliseconds=round(second.ticks / 10000, 1),
         zonesRead=second.loaded,
         zonesRecorded=second.recorded,
         rewinds=second.rewinds,
-        sourceBytes=len(text.encode()),
-        programZones=len(payload) // 256,
-        programMilliseconds=round(last.ticks / 10000, 1),
-        circuitDifference=replay(input_tape(text), first.instructions + 8)
-        or replay(made["tape"], last.instructions + 8),
+        # The rest of the run needs another cassette, which this model cannot change.
+        circuitDifference=replay(tape, first.instructions + 8),
     )
+
+
+def report(text):
+    """Compile the compiler twice on the Iskra, and a program with the result."""
+    found = {}
+    for part in PARTS:
+        link = built(part)["link"]
+        made = compile_and_run(source(part), execute=False)
+        found[part] = dict(
+            hostBytes=link["capacity"] - link["free"],
+            sourceBytes=len(source(part).encode()),
+            **figures(made, input_tape(source(part))),
+        )
+    found["generationsMatch"] = generation(2) == generation(3)
+    made = compile_and_run(text, by=2)
+    last = made["stops"][2]
+    found["program"] = dict(
+        result=made["result"],
+        **figures(made, input_tape(text, 2)),
+        runMilliseconds=round(last.ticks / 10000, 1),
+        runCircuitDifference=replay(made["tape"], last.instructions + 8),
+    )
+    return made, found
 
 
 def main():
@@ -172,9 +208,13 @@ def main():
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{args.source}: {exc}\n")
     args.o.mkdir(parents=True, exist_ok=True)
-    (args.o / "compiler.tap").write_bytes(input_tape(text))
+    for part, tape in zip(PARTS, generation(2)):
+        (args.o / f"{part}.tap").write_bytes(tape)
+    (args.o / "input.tap").write_bytes(input_tape(text, 2))
     (args.o / f"{args.source.stem}.tap").write_bytes(made["tape"])
     print(json.dumps(found, indent=2))
+    if not found["generationsMatch"]:
+        parser.exit(1, "the compiler does not reproduce itself\n")
 
 
 if __name__ == "__main__":

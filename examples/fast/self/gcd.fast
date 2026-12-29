@@ -1,5 +1,5 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// examples/fast/gcd.fast with its inputs inside, for the compiler in compiler.fast.
+// examples/fast/gcd.fast with its inputs inside, for the compiler that runs on the Iskra.
 proc main(): byte
     byte a = 119
     byte b = 34

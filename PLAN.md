@@ -58,36 +58,14 @@ slowdowns in existing integer programs.
 
 ## FAST self-compilation
 
-Can a compiler written in FAST compile itself on the original processor?
-Use the [UnHarvard model](docs/unharvard.md) with 8 KiB of program SRAM and
-4 KiB of data RAM. Use the host compiler only to build the first generation
-and to check results independently.
+The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
+its own source on the simulated Iskra and reproduces itself byte for byte. It needs the
+UnHarvard card with 8 KiB of program RAM and 8 KiB of data RAM.
 
-A [first compiler](docs/unharvard.md#compile-fast-on-the-iskra) already runs there. It
-turns bytes, assignments, `if` and `while` into a program that boots from its own
-cassette. Two steps remain.
-
-1. **Fit the compiler.** Extend its language until it can express the compiler itself. That
-   takes procedures with parameters and results, words, arrays, tables, `const` and
-   calls to the tape routines. Three limits are close:
-   - It fills 2,968 of 4,096 bytes, as the Python compiler makes it. Its own code is
-     longer, because every jump can reach any page.
-   - Its source is 7.5 KB even without comments and indentation, and RAM holds 2.5 KB,
-     so both passes have to read the tape. That means more changes of cassette.
-   - Names and labels need tables larger than those that fit now.
-
-   Measure executable size, peak data RAM use, cassette passes and compilation time.
-   Consider more program memory only if measurements show why the compiler cannot fit.
-2. **Compile the compiler twice.** Have the first generation compile its own
-   source, then run the resulting compiler on the same source. Require the
-   second and third executable images to match byte for byte. Have both
-   generations compile independent test programs and check their results
-   on the Iskra.
-
-The Python compiler has a trap to fix on the way. The words `page`, `asm`, `peek` and
-`poke` switch off some of its optimizations even in a comment. Without them there, the
-compiler above is 300 bytes shorter. [Chess](examples/fast/chess/search.fast) is affected
-too, so measure its speed and size again after the fix.
+The Python compiler has a trap to fix. The words `page`, `asm`, `peek`, `poke` and
+`restart` switch off some of its optimizations even in a comment.
+[Chess](examples/fast/chess/search.fast) is affected, so measure its speed and size again
+after the fix.
 
 ## Standard of evidence
 

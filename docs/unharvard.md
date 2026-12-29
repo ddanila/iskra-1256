@@ -55,8 +55,8 @@ is turned off, and program RAM is lost at the same moment.
 
 The [FAST guide](fast.md#compilation-targets) covers the language and this
 target. A program starts at $2000 and can use 8 KiB. Rebuild machine code that
-was written for another address. `--kib` tells how much data RAM the machine has. From the repository root with the
-[checkout prerequisites](../README.md#reproduce):
+was written for another address. `--kib` tells how much data RAM the machine has. From
+the repository root with the [checkout prerequisites](../README.md#reproduce):
 
 ```sh
 python3 -m tools.fast build examples/fast/projects/slot.fast --target unharvard --asm examples/fast/lib/p7-slot.asm -o build/slot/example
@@ -84,64 +84,93 @@ target.
 
 ## Compile FAST on the Iskra
 
-A [compiler written in FAST](../examples/fast/self/compiler.fast) runs on this machine.
-It reads a source from cassette and records a program that the card loads like
-any other. `make fast-self` repeats the whole chain with
-[GCD](../examples/fast/self/gcd.fast) in simulation:
+A compiler written in FAST runs on this machine and **compiles its own source**. The
+result compiles it again to the same bytes. The Python compiler takes part only once, to
+build the first copy. `make fast-self` repeats the whole chain in simulation and then
+compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
-1. The Iskra starts cold with a cassette that holds the compiler and then the
-   source. The monitor loads the compiler, which reads the source into RAM.
-2. The first pass over the source finds the addresses, the length and the checksum. It
-   needs no tape, so a wrong program is found before anything is recorded.
-3. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. The
-   second pass records the program zone by zone, rewinds and shows `OK`.
-4. СБРОС starts the monitor, which loads the new program. It ends at $2002 with
-   its result, 17, in B0.
+The compiler needs 8 KiB of data RAM. The programs it makes run with 4 KiB unless their
+arrays need more. It has two parts, and the second replaces the first in program RAM:
 
-The Python compiler takes part only once, to build the compiler. To
-compile another source and keep both cassettes:
+1. The Iskra starts cold with a cassette that holds the
+   [reader](../examples/fast/self/reader.fast), the source and the
+   [writer](../examples/fast/self/writer.fast).
+2. The reader takes the source from tape zone by zone and keeps about one byte for each
+   word, called a token below. It places the variables and replaces the constants. Then
+   it executes `restart`, and the monitor loads the writer from the same cassette. The
+   tokens stay in data RAM.
+3. The writer goes over the tokens twice, to find the addresses and then the checksum.
+   This needs no tape, so a wrong program is found before anything is recorded.
+4. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. The third pass
+   records the program zone by zone, rewinds and shows `OK`.
+5. СБРОС starts the monitor, which loads the new program. It ends at $2002 with the
+   result of `main` in B0.
+
+The two parts are separate sources, so the compiler compiles itself in two runs. To
+compile another source and keep the cassettes:
 
 ```sh
 python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
 ```
 
-The compiler knows a small part of [native FAST](fast.md#native-programs), and the Python
-compiler accepts the same source with the same result.
+### The language it knows
 
-* The program is `proc main(): byte`. Every way to its end needs a `return`.
-* `byte a = 119` declares a variable, up to 15 of them. Names have small letters, digits
-  and `_`.
-* `a = b`, `a += b` and `a -= b` take a variable or a decimal number up to 255.
-* `if`, `else` and `while` compare two of these with `==`, `!=`, `<`, `>`, `<=` or `>=`.
-  Blocks may be 16 deep and 64 in number.
-* The source has up to 2,559 bytes, in ASCII outside comments. Indent with spaces.
+This is a part of [native FAST](fast.md#native-programs). The Python compiler accepts the
+same source with the same result.
+
+* Variables hold a byte, or a page as `page p = data`. Arrays are `byte data[256]`, with
+  the sizes that native FAST allows. `const` and `table` stand before the procedures. A
+  table has up to 224 numbers and characters.
+* Procedures take bytes and pages and may return a byte. Define one before you call it.
+  `main` comes last and has no parameters.
+* `if`, `else if`, `else`, `while`, `while true`, `break`, `return` and `restart`. A
+  condition is one comparison, or a value that counts as true unless it is 0.
+* `=`, `+=` and `-=`. An expression begins with a variable, a number, a call or an
+  element. Then `+` and `-` follow with a variable or a number, and last `and` and `or`
+  with a number.
+* An element that gets a value has an index of one variable or number, or the sum of two.
+* Only the first argument of a call may call something itself.
+* `io(command)` and `xchg(output)` drive the devices.
+
+Indent with spaces, and use ASCII outside comments. Names have up to 15 small letters,
+digits and `_`. There is room for 5,119 tokens, 2 KB of names, 108 variables and
+parameters, 63 procedures, 7 tables and 255 jump targets. A name takes its length and 3
+bytes more. An `if`, an `else`, a `while` and a table take one target each. Blocks may be
+16 deep.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
-the line. Code 6 also stands for a missing `return`, 12 for a name that is a word of the
-language and 16 for a tape that ends before the source does.
+the line. Code 2 stands for a statement with more than 48 bytes of code, 4 also for a
+program that is too long, 6 also for a missing `return` or a wrong number of arguments, 12
+also for a name that is a word of the language, and 16 for a tape that ends before the
+source does. **Three mistakes stay unnoticed** that the Python compiler finds: more than
+16 nested calls, a fixed index outside its table or array, and a byte in place of a page.
 
-A zero byte ends the source on tape, and more zeros fill the zone. In the program every
-jump can reach any page, since the first pass does not know yet how far it goes. A
-comparison goes through A6 and A7. The code is simple, not fast.
+### What it takes
 
-| Measured with GCD | |
-|---|---:|
-| Compiler | 2,968 of 4,096 bytes |
-| Data RAM written | 1,014 bytes, and 3.2 KB with a long source |
-| Call depth | 8 of 16 |
-| From power-on to `OK` | 0.85 s of processor time |
-| Zones read and recorded | 15 and 2, with one rewind |
-| Program | 49 bytes |
+A zero byte ends the source on tape, and more zeros fill the zone. The code is simple,
+not fast. A jump always names its page, since the first pass does not know yet how far it
+goes. Every variable has a cell of its own, and the first ones get the registers.
+
+| Compile | Reader | Writer |
+|---|---:|---:|
+| Source | 12.7 KB | 18.8 KB |
+| Program by the Python compiler | 2,453 bytes | 3,556 bytes |
+| Program by the Iskra | 2,976 bytes | 4,367 bytes |
+| Data RAM written | 4,441 bytes | 6,132 bytes |
+| Call depth | 11 of 16 | 12 of 16 |
+| From power-on to `OK` | 7.7 s of processor time | 13.8 s of processor time |
+| Zones read and recorded | 77 and 13 | 101 and 19 |
 
 The simulated tape moves at once. At the [1.3 s a
-zone](interactive.md#programs-and-data-on-tape) of the real drive the 17 zones would add
-about 22 s.
+zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
+two minutes to the first run and two and a half to the second.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
-language and with the Python compiler, and check the errors, the limits and incomplete
-tapes. RAM holds random bytes at power-on. The circuit model repeats the work of the
-compiler up to `NEW TAPE` and the run of the new program, and agrees at every instruction.
-It cannot change cassettes, so the second pass has run on the functional processor only.
+language, with both generations of the compiler and with the Python compiler. They check
+the errors, the limits and incomplete tapes. RAM holds random bytes at power-on. The
+circuit model repeats the work of both parts up to `NEW TAPE`, for each source of the
+compiler, and the run of GCD. It agrees at every instruction. It cannot change cassettes,
+so the recording has run on the functional processor only.
 
 ## Monitor protocol
 
