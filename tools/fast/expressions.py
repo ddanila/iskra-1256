@@ -261,6 +261,7 @@ class Expressions:
             self.opt == 2
             and op in ("and", "or")
             and self.hint(e) == "bool"
+            and self.hint(e[2]) == "bool"
             and self.skippable(e[2])
         ):
             d = self.scratch()

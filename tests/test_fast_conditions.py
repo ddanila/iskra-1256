@@ -174,5 +174,28 @@ end"""
                 self.assertEqual(stats["result"], want)
 
 
+    def test_comparisons_as_numbers(self):
+        """After arithmetic a comparison is a number, which NOT compares with 0."""
+        for text, wanted in {
+            "not ((a > 0) shl 3)": 0,
+            "not ((a > 0) + (a > 0))": 0,
+            "not -(a > 0)": 0,
+            "not ((a > 0) + a)": 0,
+            "not ((a > 9) * 6)": 1,
+            "not (a > 0 and a < 9)": 0,
+        }.items():
+            for level in (0, 1, 2):
+                with self.subTest(text, level=level):
+                    source = f"proc main(a: byte): byte\nreturn {text}\nend\n"
+                    stats = run(Compiler(source, level), [3])[0]
+                    self.assertEqual(stats["result"], wanted)
+
+    def test_number_beside_a_comparison(self):
+        for level in (0, 1, 2):
+            with self.assertRaisesRegex(ValueError, "expected bool"):
+                source = "proc main(a: byte): byte\nif a == 1 or a\nend\nreturn 1\nend\n"
+                Compiler(source, level)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ changes cassettes in between. docs/unharvard.md describes the chain.
 
 import argparse
 import json
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,8 @@ from .trace import difference
 
 HERE = Path("examples/fast")
 CHANGER = Path("build/fast/changer")
+# The number of memory boards follows.
+RTL = "build/slot/card"
 OUT = Path("build/fast/self")
 # Programs that the Iskra compiled end here and leave their result in B0.
 STOP, RESULT = 0x2002, 32
@@ -103,6 +106,48 @@ def input_tape(text, by=1):
     return generation(by) + zones(text)
 
 
+# Tokens with more behind them, and how many bytes that is. The rest have none.
+OPERANDS = {2: 1, 3: 1, 4: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1, 56: 2}
+SKIP, PROC, LIBRARY, TOKENS = 2, 18, 20, 20 * 256
+
+
+def tokens(text):
+    """The tokens that the first segment of the compiler makes of a source."""
+    with tempfile.TemporaryDirectory() as folder:
+        tape, ram = Path(folder, "tape"), Path(folder, "ram")
+        tape.write_bytes(input_tape(text))
+        actions = f"insert={tape}", "power=1", "run", f"ram={ram}"
+        machine(f"kib={KIB}", *actions)
+        data = ram.read_bytes()[TOKENS:]
+    at = 0
+    while data[at]:
+        size = 1 + OPERANDS.get(data[at], 0)
+        yield data[at : at + size]
+        at += size
+
+
+def library():
+    """The tables of compiler.fast with the procedures of library.fast.
+
+    The procedures get their numbers in the order of the library.
+    """
+    found = []
+    for token in tokens((HERE / "self/library.fast").read_text()):
+        if token[0] == LIBRARY:
+            break
+        if token[0] == PROC:
+            found.append(bytes([PROC, 64 + len(found)]) + token[2:])
+        elif found and token[0] != SKIP:
+            found[-1] += token
+    # The last one is MAIN.
+    data = b"".join(bytes([len(x)]) + x for x in found[:-1])
+    parts = [data[i : i + 224] for i in range(0, len(data), 224)]
+    return [
+        f"table library_{i} = {', '.join(map(str, part))}\n"
+        for i, part in enumerate(parts, 1)
+    ]
+
+
 class Error(ValueError):
     """What the compiler on the Iskra shows about a wrong program."""
 
@@ -175,6 +220,42 @@ def replay(tape, steps, keys=(), kib=LEAST):
     return difference(dict(bytes=b"", kind=b"", debug=debug), steps, keys)
 
 
+def on_rtl(text, kib=LEAST, seed=1):
+    """Do it with one cassette on the Verilog model.
+
+    Return what is different from one_cassette at the end.
+    """
+    end, after, made = one_cassette(text, seed, by=2, kib=kib)
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name)
+        ram = folder / "ram.hex"
+        machine(f"kib={kib}", f"power={seed}", f"ram={ram}")
+        for path, data in ((folder / "monitor.hex", loader()), (ram, ram.read_bytes())):
+            path.write_text(data.hex("\n"))
+        (folder / "before.tap").write_bytes(input_tape(text, 2))
+        # About 20 settled steps make an instruction. The bench counts to 2**31.
+        limit = min(40 * end.instructions, 2**31 - 1)
+        actions = f"+folder={folder}", f"+key={NO}", f"+limit={limit}"
+        done = subprocess.run(
+            [f"{RTL}{kib // 4}/Vcard_live", *actions],
+            capture_output=True,
+            check=False,
+            text=True,
+        )
+        if done.returncode:
+            raise ValueError(done.stdout[-500:])
+        seen = dict(re.findall(r"^(STOP|SHOW) (\w+)$", done.stdout, re.M))
+        shown = re.findall(r"^SHOW (..)$", done.stdout, re.M)
+        found = dict(
+            instructions=int(seen["STOP"]) == end.instructions,
+            ram=bytes.fromhex((folder / "after.hex").read_text()) == after,
+            cassette=(folder / "after.tap").read_bytes() == made,
+            screen=bytes.fromhex("".join(shown))
+            == b"NEW TAPE Y/N" + end.shown.encode(),
+        )
+    return [name for name, same in found.items() if not same]
+
+
 def on_circuit(text, kib):
     """Compile with one cassette on the circuit model too, and start the result there.
 
@@ -229,7 +310,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, nargs="?", default=HERE / "self/gcd.fast")
     parser.add_argument("-o", type=Path, default=OUT, help="folder for the cassettes")
+    parser.add_argument(
+        "--library", action="store_true", help="show the tables for library.fast"
+    )
+    parser.add_argument(
+        "--rtl",
+        action="store_true",
+        help="compare with the Verilog model, which is slow",
+    )
     args = parser.parse_args()
+    if args.rtl:
+        cassettes = [(args.source.read_text(), LEAST), (source(), KIB)]
+        with ThreadPoolExecutor(2) as pool:
+            found = list(pool.map(on_rtl, *zip(*cassettes)))
+        print(json.dumps(dict(rtlDifferences=found)))
+        if any(found):
+            parser.exit(1, "the Verilog model differs\n")
+        return
+    if args.library:
+        print(*library(), sep="", end="")
+        return
     try:
         text = args.source.read_text()
         made, found = report(text)

@@ -103,12 +103,13 @@ class Numeric:
             return {"decimal_array": "decimal", **PAIRS, **TABLES}.get(t, "byte")
         if op in ("=", "<>", "<", ">", "<=", ">=", "not"):
             return "bool"
-        if op in ("neg", "shl", "shr"):
-            return self.hint(e[1])
-        a, b = self.hint(e[1]), self.hint(e[2])
-        if "decimal" in (a, b):
+        # Comparisons are numbers for everything but AND, OR and XOR.
+        logic = op in ("and", "or", "xor")
+        hints = [self.hint(x) for x in (e[1:2] if op in ("neg", "shl", "shr") else e[1:])]
+        hints = ["byte" if t == "bool" and not logic else t for t in hints]
+        if "decimal" in hints:
             return "decimal"
-        return max((a, b), key=lambda t: (t in SIGNED, width(t)))
+        return max(hints, key=lambda t: (t in SIGNED, width(t)))
 
     def numeric_type(self, e, context=None):
         hints = [self.hint(x) for x in e]

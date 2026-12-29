@@ -6,7 +6,7 @@
  *   insert=FILE   put in a cassette of whole zones, or a blank one without FILE
  *   save=FILE     write out the cassette that is in the drive
  *   key=N         press a contact
- *   run           go on until a key is awaited or a jump leads to itself
+ *   run           go on until a key is awaited or jumps lead back to themselves
  *   ram=FILE      write out the data RAM
  *   program=FILE  write out the 8 KiB of program RAM
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
@@ -79,6 +79,8 @@ static void run(void) {
   /* The display goes to a buffer, since the figures precede it. */
   static char shown[65536];
   size_t length=0;
+  /* Jumps in a row, and an address that they came through. */
+  unsigned jumps=0, through=0;
   for(unsigned i=0;i<BUDGET;i++) {
     pc=m.pc;
     if(pc==0x2000 && !guest) {
@@ -111,7 +113,14 @@ static void run(void) {
       else if(depth) --depth;
       if(depth>peak) peak=depth;
     }
-    if(m.pc==pc) {why="stop"; break;}
+    /* A jump clears ACC, so jumps alone that come back to an address never end.
+     * Later addresses replace the first one, which may be before their circle. */
+    if(op!=I_JMP && op!=I_DISPATCH) jumps=0;
+    else {
+      if(m.pc==pc || (jumps && m.pc==through)) {why="stop"; break;}
+      if(!(jumps&(jumps-1))) through=m.pc;
+      jumps++;
+    }
   }
   unsigned touched=0;
   for(unsigned i=0;i<ram_size;i++) touched+=written[i];

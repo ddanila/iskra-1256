@@ -1,0 +1,121 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// What the compiler on the Iskra adds to a program for * / MOD SHL SHR, for AND OR XOR
+// between two values and for strings. The first segment of compiler.fast holds these
+// procedures as tokens. `python3 -m tools.fast.selfhost --library` makes them.
+
+proc times(a: word, b: word): word
+    word sum = 0
+    byte n = 16
+    if b < 256
+        b = b shl 8
+        n = 8
+    end
+    while n != 0
+        sum += sum
+        if b >= 32768
+            sum += a
+        end
+        b += b
+        n -= 1
+    end
+    return sum
+end
+
+// The quotient, or the remainder if the last argument is not 0
+proc divide(a: word, b: word, remainder: byte): word
+    word rest = 0
+    byte n = 16
+    // Division by zero stops here.
+    while b == 0
+    end
+    if a < 256
+        a = a shl 8
+        n = 8
+    end
+    while n != 0
+        rest += rest
+        if a >= 32768
+            rest += 1
+        end
+        a += a
+        if rest >= b
+            rest -= b
+            a += 1
+        end
+        n -= 1
+    end
+    if remainder != 0
+        return rest
+    end
+    return a
+end
+
+proc left(a: word, n: word): word
+    while n != 0 and a != 0
+        a += a
+        n -= 1
+    end
+    return a
+end
+
+// There is no shift to the right, so the upper bits move into another word.
+proc right(a: word, n: word): word
+    word b = 0
+    if n > 15
+        return 0
+    end
+    n = 16 - n
+    while n != 0
+        b += b
+        if a >= 32768
+            b += 1
+        end
+        a += a
+        n -= 1
+    end
+    return b
+end
+
+// AND for 0, OR for 1 and XOR for 2, from the sum and the bits that are in both
+proc logic(a: word, b: word, op: byte): word
+    word sum = a + b
+    word both = 0
+    for n = 1 to 16
+        both += both
+        if a >= 32768
+            if b >= 32768
+                both += 1
+            end
+        end
+        a += a
+        b += b
+    end
+    if op == 0
+        return both
+    end
+    sum -= both
+    if op == 1
+        return sum
+    end
+    return sum - both
+end
+
+// The place of a character in the page of a string. A wrong index stops here.
+proc place(i: byte, text: page): byte
+    while i >= text[0]
+    end
+    return i + 1
+end
+
+// A string that is full stops here.
+proc append_(sign: byte, limit: byte, text: page)
+    byte n = text[0]
+    while n >= limit
+    end
+    n += 1
+    text[0] = n
+    text[n] = sign
+end
+
+proc main()
+end

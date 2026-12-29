@@ -568,9 +568,12 @@ build/fast/changer: cosim/changer.c $(CORE)/functional.c $(CORE)/keyboard.c
 test: fast-test interpreter-tools
 fast-test: interpreter-tools circuit-library-tools
 	$(PYTHON) -m unittest discover -s tests -p 'test_fast*.py'
-.PHONY: fast-self
+.PHONY: fast-self fast-self-rtl
 fast-self: fast-tools circuit-library-tools
 	$(PYTHON) -m tools.fast.selfhost
+# The same on the Verilog model. The compiler takes about 20 minutes to compile itself there.
+fast-self-rtl: fast-tools build/slot/card2/Vcard_live build/slot/card8/Vcard_live
+	$(PYTHON) -m tools.fast.selfhost --rtl
 fast-bench: fast-tools functional
 	$(PYTHON) -m tools.fast.bench $(CORE)
 
@@ -628,6 +631,11 @@ $(SLOT)/cpu/Vslot_live: $(SLOT_CPU)
 $(SLOT)/board/Vslot_live: $(SLOT_CPU)
 	mkdir -p $(SLOT)
 	verilator $(SLOT_FLAGS) -GCHECK_CARD=1 --Mdir $(SLOT)/board $^ >$(SLOT)/board-build.log 2>&1 || { tail -40 $(SLOT)/board-build.log; exit 1; }
+
+# The whole way of a program through the compiler on the Iskra, with 2 or 8 boards of RAM.
+$(SLOT)/card2/Vcard_live $(SLOT)/card8/Vcard_live: $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/card_live.sv
+	mkdir -p $(SLOT)
+	verilator $(subst slot_live,card_live,$(SLOT_FLAGS)) -GBOARDS=$(subst $(SLOT)/card,,$(@D)) --Mdir $(@D) $^ >$(@D)-build.log 2>&1 || { tail -40 $(@D)-build.log; exit 1; }
 
 adapter-channel: slot-check build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
 	$(PYTHON) -m tools.slot calls
