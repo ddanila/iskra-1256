@@ -525,6 +525,7 @@ class Compiler(unittest.TestCase):
             (whole + "end\n", 6, 4, True),
             (whole + whole, 6, 4, True),
             ("proc f()\nreturn 1\nend\n" + whole, 6, 2, True),
+            ("proc f()\nf()\nend\n" + whole, 10, 2, True),
             ("proc f(a: byte,)\nend\n" + whole, 1, 1, True),
             ("byte a[0]\n" + whole, 3, 1, True),
             ("byte a[7937]\n" + whole, 3, 1, True),

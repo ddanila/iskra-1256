@@ -103,6 +103,8 @@ byte returned = 0
 // 0 before the procedures, 1 between them, 2 in one and 3 in main.
 byte place = 0
 byte result = 0
+// The token of the procedure that is being compiled.
+byte current = 0
 byte tables = 0
 
 proc put(code: byte)
@@ -328,6 +330,9 @@ end
 // Call a procedure. Parameters stay in their cells, so nothing may be called while
 // others wait there.
 proc call(token: byte)
+    if token == current
+        fail(10)
+    end
     if late != 0
         fail(6)
     end
@@ -837,6 +842,7 @@ proc heading()
     end
     next()
     byte token = t
+    current = t
     next()
     byte count = t + t
     next()
@@ -924,6 +930,7 @@ proc compile()
     label = 0
     tables = t_tables
     place = 0
+    current = 0
     depth = 0
     // 2000 jumps over the end of every program, which is at 2002.
     emit2(47, 4)

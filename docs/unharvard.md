@@ -140,8 +140,8 @@ bytes more. An `if`, an `else`, a `while` and a table take one target each. Bloc
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
 the line. Code 2 stands for a statement with more than 48 bytes of code, 4 also for a
-program that is too long, 6 also for a missing `return` or a wrong number of arguments, 12
-also for a name that is a word of the language, and 16 for a tape that ends before the
+program that is too long, 6 also for a missing `return` or a wrong number of arguments,
+12 also for a name that is a word of the language, and 16 for a tape that ends before the
 source does. **Three mistakes stay unnoticed** that the Python compiler finds: more than
 16 nested calls, a fixed index outside its table or array, and a byte in place of a page.
 
@@ -153,13 +153,13 @@ goes. Every variable has a cell of its own, and the first ones get the registers
 
 | Compile | Reader | Writer |
 |---|---:|---:|
-| Source | 12.7 KB | 18.8 KB |
-| Program by the Python compiler | 2,453 bytes | 3,556 bytes |
-| Program by the Iskra | 2,976 bytes | 4,367 bytes |
-| Data RAM written | 4,441 bytes | 6,132 bytes |
+| Source | 12.7 KB | 19.0 KB |
+| Program by the Python compiler | 2,453 bytes | 3,586 bytes |
+| Program by the Iskra | 2,976 bytes | 4,388 bytes |
+| Data RAM written | 4,442 bytes | 6,157 bytes |
 | Call depth | 11 of 16 | 12 of 16 |
-| From power-on to `OK` | 7.7 s of processor time | 13.8 s of processor time |
-| Zones read and recorded | 77 and 13 | 101 and 19 |
+| From power-on to `OK` | 7.8 s of processor time | 14.0 s of processor time |
+| Zones read and recorded | 77 and 13 | 102 and 19 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
