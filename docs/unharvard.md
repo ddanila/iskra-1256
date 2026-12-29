@@ -117,6 +117,11 @@ keep the cassettes:
 python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
 ```
 
+[Watch it in DAC](https://ddanila.github.io/dac/iskra-1256.html?lesson=fast-14#machine-code).
+The lab shows the size of the program that the Iskra records. Put the compiler's own source
+behind it, and the lab can start the new compiler with the same source and compare the
+two generations.
+
 ### The language it knows
 
 This is a part of [native FAST](fast.md#native-programs). The Python compiler accepts the

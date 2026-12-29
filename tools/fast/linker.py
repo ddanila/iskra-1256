@@ -1,10 +1,11 @@
 """Portable project linker. The host supplies expansion and the C assembler."""
 
 import re
+from .cassette import zones
 from .compiler import Compiler
 from .flow import smallest, static_cost
 from .layout import render
-from .modules import sources
+from .modules import imported, sources
 from .targets import resolve
 
 from .relocation import RAM, fail, split, declarations, assemble, probe
@@ -14,6 +15,25 @@ from .metadata import metadata
 
 
 def project(spec, expanded, check):
+    """Compile and link a project. If DATA names one of its files, the cassette holds that
+    text behind the program. The other FAST files may be more such texts."""
+    name = spec.get("data")
+    if not name:
+        return _segments(spec, expanded, check)
+    entry, files = spec["entry"], spec["files"]
+    if name not in files:
+        raise ValueError("missing data file " + name)
+    if not resolve(spec.get("target", "rom")).cassette:
+        raise ValueError("data needs the unharvard target")
+    data = zones(files[name])
+    own = imported(entry, files) if entry.endswith((".fast", ".fi")) else ()
+    code = {n: text for n, text in files.items() if n in own or n[-5:] != ".fast"}
+    result = _segments(dict(spec, files=code), expanded, check)
+    result["debug"]["tape"] += data
+    return result
+
+
+def _segments(spec, expanded, check):
     files, entry = spec["files"], spec["entry"]
     texts = split_segments(spec)
     if not texts:

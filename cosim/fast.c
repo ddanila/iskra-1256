@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MAX_SEGMENTS=16 };
+enum { MEDIA=1024*1024 };
 
 int main(int argc, char **argv) {
   if (argc < 6) return 2;
@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
   if (fread(m.ram,1,size,stdin)!=size) return 2;
   if (!attach(&m)) return 2;
   unsigned length=0, rejected=65535;
-  static uint8_t zones[MAX_SEGMENTS*(256+ISKRA_CARD_SIZE)];
+  static uint8_t zones[MEDIA];
   iskra_tape tape={.data=zones,.capacity=sizeof zones};
   iskra_unharvard card={0};
   if (argc>next_key && sscanf(argv[next_key],"card=%u,%u",&length,&rejected)==2) {
@@ -68,7 +68,10 @@ int main(int argc, char **argv) {
     }
     unsigned pc=m.pc;
     if (pc==rejected) { fprintf(stderr,"cassette rejected\n"); return 1; }
-    if (m.card && pc==8192 && previous<8192) ++begun;
+    if (m.card && pc==8192 && previous<8192 && ++begun>last) {
+      fprintf(stderr,"the program has started another one\n");
+      return 1;
+    }
     previous=pc;
     const bool ending=!m.card || begun==last;
     if (ending && pc==bounds) { fprintf(stderr,"range error\n"); return 1; }
@@ -98,6 +101,10 @@ int main(int argc, char **argv) {
       }
     }
     if (phase==1) spent[pc]+=m.ticks-before;
+    if (phase==1 && r==ISKRA_F_STEP && m.pc==pc) {
+      fprintf(stderr,"the program jumps to itself at %04x\n",pc);
+      return 1;
+    }
     if (!p7 && phase==1 && m.sp!=sp) {
       if (m.sp==((sp+1)&15)) ++depth;
       else if (depth) --depth;

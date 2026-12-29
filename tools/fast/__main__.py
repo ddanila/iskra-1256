@@ -20,6 +20,9 @@ def main():
     parser.add_argument("--steps", type=int, default=1024)
     parser.add_argument("--target", choices=TARGETS)
     parser.add_argument("--cassette", type=Path)
+    parser.add_argument(
+        "--data", type=Path, help="a text to put behind the program on its cassette"
+    )
     parser.add_argument("--asm", action="append", type=Path, default=[])
     parser.add_argument(
         "-O", type=lambda x: x if x == "s" else int(x), choices=(0, 1, 2, "s")
@@ -67,6 +70,11 @@ def main():
                 entry=args.source.name,
                 files=read_files([args.source, *args.asm]),
             )
+        if args.data:
+            text = args.data.read_text()
+            if spec["files"].setdefault(args.data.name, text) != text:
+                raise ValueError("duplicate project file " + args.data.name)
+            spec["data"] = args.data.name
         for key, val in [
             ("target", args.target),
             ("args", args.arg),

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .cassette import programs, unpack
+from .cassette import programs, unpack, zones
 from .projects import build, check
 from .monitor import monitor
 from .trace import difference
@@ -91,14 +91,6 @@ def machine(*actions):
         text = bytes.fromhex(shown[:-1]).decode()
         stops.append(Stop(why, *map(int, numbers), text))
     return stops
-
-
-def zones(text):
-    """The source as it lies on tape. A zero byte ends it."""
-    if "\0" in text or text.splitlines() != text.removesuffix("\n").split("\n"):
-        raise ValueError("lines must end in a line feed and hold no control characters")
-    data = text.encode() + b"\0"
-    return data.ljust(-(-len(data) // 256) * 256, b"\0")
 
 
 def input_tape(text, by=1):

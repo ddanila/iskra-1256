@@ -60,9 +60,10 @@ def execute(
         data[:base] = bytes(boot["loader"])
         kind[:] = bytes([1]) * base + bytes(len(kind) - base)
         whole = bytes(boot["tape"])
-        count = len(programs(whole))
-        if count > 1:
-            # A segment loads the next one from the cassette.
+        first, *rest = programs(whole)
+        count = 1 + len(rest)
+        if len(whole) > len(first):
+            # The program loads more from the cassette.
             tape = tape or whole
         if tape is None:
             payload = unpack(whole)

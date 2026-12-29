@@ -36,7 +36,8 @@ def run(image):
 class Link(unittest.TestCase):
     def test_examples(self):
         for i, spec in enumerate(lessons()):
-            if spec["entry"] in ("move.fast", "calculator.fast"):
+            # These wait for a key.
+            if spec["entry"] in ("move.fast", "calculator.fast", "compiler.fast"):
                 continue
             image = build(spec)
             timing, result, ram, _ = run(image)

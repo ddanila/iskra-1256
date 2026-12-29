@@ -41,7 +41,17 @@ EXPORT(lab_value) int lab_value(unsigned i) {
   return i<candidate.count ? candidate.symbols[i].value : 0;
 }
 
+/* The zones recorded since power-on, and the last ones that follow each other on tape.
+ * The tape leaves their end when the program has recorded all of them. */
+typedef struct { unsigned count, start, end; bool whole; } lab_recording;
+static lab_recording recording;
+EXPORT(lab_recorded) unsigned lab_recorded(void) { return recording.count; }
+EXPORT(lab_recorded_start) unsigned lab_recorded_start(void) { return recording.start; }
+EXPORT(lab_recorded_end) unsigned lab_recorded_end(void) { return recording.end; }
+EXPORT(lab_recorded_whole) int lab_recorded_whole(void) { return recording.whole; }
+
 EXPORT(lab_reset) void lab_reset(void) {
+  memset(&recording,0,sizeof recording);
   pending = last_poll = 0;
   iskra_functional_init(&cpu, rom, provenance);
   cpu.ram_size = ram_bytes;
@@ -82,7 +92,14 @@ EXPORT(lab_key) int lab_key(unsigned key) {
 }
 
 EXPORT(lab_step) int lab_step(void) {
+  const bool writing = tape.writing;
   int result = iskra_functional_step(&cpu);
+  if (writing && !tape.writing && tape.offset==256) {
+    ++recording.count;
+    if (tape.position-256!=recording.end) recording.start = tape.position-256;
+    recording.end = tape.position;
+    recording.whole = false;
+  } else if (tape.position!=recording.end) recording.whole = recording.count!=0;
   if (result==ISKRA_F_WAIT && trainer && trainer_continue(&cpu,&last_poll))
     result = iskra_functional_step(&cpu);
   if (result==ISKRA_F_DISPLAY) iskra_screen_write(&screen,cpu.output);
@@ -134,6 +151,7 @@ static struct {
   bool attached;
   iskra_screen display;
   iskra_tape cassette;
+  lab_recording recorded;
   uint64_t poll;
 } checkpoint;
 
@@ -151,6 +169,7 @@ EXPORT(lab_snapshot) void *lab_snapshot(void) {
   checkpoint.display = screen;
   checkpoint.cassette = tape;
   checkpoint.cassette.data = NULL;
+  checkpoint.recorded = recording;
   checkpoint.poll = last_poll;
   return &checkpoint;
 }
@@ -167,6 +186,7 @@ EXPORT(lab_restore) void lab_restore(void) {
   tape = checkpoint.cassette;
   tape.data = media;
   cpu.tape = &tape;
+  recording = checkpoint.recorded;
   screen = checkpoint.display;
   last_poll = checkpoint.poll;
   pending = 0;

@@ -11,9 +11,20 @@ from .projects import build, libraries, read_files
 from .targets import TARGETS
 
 
+SELF = (
+    "The compiler for FAST is itself a FAST program here, and the source behind it on the "
+    "cassette is what it compiles. Press Run. When the screen asks NEW TAPE Y/N, choose N "
+    "under the CRT and send it. The new program then starts from the same cassette and "
+    "leaves its result in B0, at RAM address 0020. To let the compiler compile itself, "
+    "put compiler.fast behind the program instead."
+)
+
+
 def lessons():
     root = Path("examples/fast")
-    for title, entry, libs, args, *target in [
+    card = dict(target="unharvard")
+    itself = dict(card, opt="s", kib=32, data="gcd.fast", note=SELF)
+    for title, entry, libs, args, *more in [
         ("First FAST program", "sum.fast", [], [20]),
         ("Checksum comparison", "projects/compare.fast", ["memory"], []),
         ("Mixed arithmetic", "projects/mixed.fast", ["math"], []),
@@ -25,22 +36,21 @@ def lessons():
         ("Packed decimal", "projects/decimal.fast", [], ["9007199254740993", "7"]),
         ("Mandelbrot", "projects/mandelbrot.fast", [], []),
         ("Decimal calculator", "projects/calculator.fast", ["keyboard", "display"], []),
-        ("UnHarvard · patch an instruction", "projects/patch.asm", [], [], "unharvard"),
-        ("UnHarvard · Mandelbrot", "projects/mandelbrot.fast", [], [], "unharvard"),
-        ("UnHarvard · two segments", "projects/segments.fast", [], [], "unharvard"),
+        ("UnHarvard · patch an instruction", "projects/patch.asm", [], [], card),
+        ("UnHarvard · Mandelbrot", "projects/mandelbrot.fast", [], [], card),
+        ("UnHarvard · two segments", "projects/segments.fast", [], [], card),
+        ("The Iskra compiles FAST", "self/compiler.fast", [], [], itself),
     ]:
-        files = read_files(
-            [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
-        )
+        paths = [root / entry, *[root / "lib" / f"{name}.asm" for name in libs]]
+        settings = dict(*more)
+        if name := settings.get("data"):
+            paths.append((root / entry).with_name(name))
+        base = dict(version=1, opt=2, kib=4, args=args)
         yield dict(
             title=title,
-            **({"target": target[0]} if target else {}),
             entry=Path(entry).name,
-            files=files,
-            version=1,
-            opt=2,
-            kib=4,
-            args=args,
+            files=read_files(paths),
+            **{**base, **settings},
         )
 
 

@@ -6,9 +6,9 @@ MAGIC = b"FAST\x01" + CARD.origin.to_bytes(2, "little") * 2
 
 
 def programs(tape):
-    """Split a cassette that holds nothing but programs."""
+    """The programs at the front of a cassette. Data for them may follow."""
     found = []
-    while tape or not found:
+    while tape[: len(MAGIC)] == MAGIC or not found:
         size = 256 * (1 + tape[9]) if len(tape) >= 512 else 0
         if not 512 <= size <= min(len(tape), CARD.capacity + 256):
             raise ValueError("cassette rejected: invalid length")
@@ -25,9 +25,17 @@ def cassette(image):
     return header.ljust(256, b"\0") + bytes(image).ljust(pages * 256, b"\0")
 
 
+def zones(text):
+    """A text as it lies on tape. A zero byte ends it."""
+    if "\0" in text or text.splitlines() != text.removesuffix("\n").split("\n"):
+        raise ValueError("lines must end in a line feed and hold no control characters")
+    data = text.encode() + b"\0"
+    return data.ljust(-(-len(data) // 256) * 256, b"\0")
+
+
 def unpack(tape):
     """The code of a cassette with one program."""
-    if len(programs(tape)) > 1:
+    if programs(tape)[0] != tape:
         raise ValueError("expected one program on the cassette")
     if not tape.startswith(MAGIC):
         raise ValueError("invalid FAST executable header")

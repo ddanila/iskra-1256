@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from tools.fast import selfhost, trace
 from tools.fast.cassette import programs as programs_on
+from tools.fast.export import lessons
 from tools.fast.projects import build
 from tools.fast.runtime import execute, read
 from tools.fast.trace import models
@@ -1040,6 +1041,33 @@ class Compiler(unittest.TestCase):
         self.assertEqual(
             tape[len(before) :], selfhost.compile_and_run(GCD, execute=False)["tape"]
         )
+
+    def test_project(self):
+        """A project can bring the source along on its cassette."""
+        spec = next(x for x in lessons() if x["entry"] == "compiler.fast")
+        project = build(spec)
+        self.assertEqual(bytes(project["debug"]["tape"]), selfhost.input_tape(GCD))
+        done = project["segments"][-1]["debug"]["done"]
+        ram = bytearray(spec["kib"] * 1024)
+
+        def run(project, key):
+            given = [project[k] for k in ("bytes", "kind")]
+            settings = dict(contacts=[key], boot=project["debug"])
+            return execute(*given, bytearray(ram), 8192, done, **settings)[2]
+
+        self.assertEqual(run(project, selfhost.YES), b"NEW TAPE Y/NOK")
+        with self.assertRaisesRegex(ValueError, "started another one"):
+            run(project, selfhost.NO)
+        own = build(dict(spec, data=spec["entry"]))
+        whole = selfhost.input_tape(selfhost.source())
+        self.assertEqual(bytes(own["debug"]["tape"]), whole)
+        plain = dict(entry="a.fast", files={"a.fast": START + "return 1\nend\n"})
+        for change, error in (
+            (dict(data="b.fast"), "missing data file"),
+            (dict(data="a.fast"), "needs the unharvard target"),
+        ):
+            with self.assertRaisesRegex(ValueError, error):
+                build(dict(plain, **change))
 
     def test_segments(self):
         """They share variables, and the last one ends the program."""

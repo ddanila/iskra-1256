@@ -6,7 +6,8 @@ from pathlib import PurePosixPath
 from .syntax import uncommented
 
 
-def sources(entry, files):
+def imported(entry, files):
+    """The lines of the entry file and of everything that it imports."""
     active = set()
     units = {}
 
@@ -38,6 +39,11 @@ def sources(entry, files):
         active.remove(name)
 
     load(entry)
+    return units
+
+
+def sources(entry, files):
+    units = imported(entry, files)
     unused = sorted(n for n in files if n.endswith(".fast") and n not in units)
     if unused:
         raise ValueError("unimported FAST file " + unused[0])
