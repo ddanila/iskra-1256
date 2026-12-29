@@ -4,9 +4,9 @@ module slot_live #(parameter CHECK_CARD=0);
     wire [7:0] dev,cmd,out_byte,rgm;
     wire hold_cpu,io_pending,armed,key_request,key_ready,answered;
     wire [23:0] ev;
-    reg [7:0] boot[0:8191],tape[0:4351],stock[0:16383],valid[0:16383];
-    reg [7:0] code[0:4095],expected[0:511],palette[0:32];
-    wire [11:0] index;
+    reg [7:0] boot[0:8191],tape[0:8447],stock[0:16383],valid[0:16383];
+    reg [7:0] code[0:8191],expected[0:511],palette[0:32];
+    wire [12:0] index;
     wire [7:0] value;
     wire store,firmware,readback,selected;
     reg call_n=1,board_clk=0;
@@ -39,7 +39,7 @@ module slot_live #(parameter CHECK_CARD=0);
     reg [7:0] response;
     wire [7:0] data;
     assign #1 data=CHECK_CARD ? held : firmware ? stock[pc[13:0]] :
-        pc[13:7]==7'h0f ? response : pc[13] ? code[pc[11:0]] : boot[pc[12:0]];
+        pc[13:7]==7'h0f ? response : pc[13] ? code[pc[12:0]] : boot[pc[12:0]];
     machine_core #(.SUBTRACT(1),.FIELDS(1),.READ_W(1),.ARITHMETIC_C4(1),.DECIMAL(1),
         .INDEXED_ROM(1),.PERIPHERAL(1),.WRITEBACK(1),.LOCAL_BYTE(1),.RELEASED_HIGH(1),
         .EMPTY_EXPANSION(1),.GROUP_K(1),.PIN15(6'h3f),.PIN13(4'hd)) dut(
@@ -125,7 +125,7 @@ module slot_live #(parameter CHECK_CARD=0);
             end
             #3;
             if(dut.rom_access) begin
-                if(pc[14] || (firmware ? valid[pc[13:0]]===0 : pc[13:12]==3) ||
+                if(pc[14] || (firmware && valid[pc[13:0]]===0) ||
                     ^data===1'bx) $fatal(1,"unavailable fetch %h from %h",pc,last);
             end
             if(dut.gate) begin
@@ -142,7 +142,7 @@ module slot_live #(parameter CHECK_CARD=0);
                 end
                 if(!firmware && pc==15'h00ba && pc!=stop) $fatal(1,"loader rejected");
                 if(pc==stop) begin
-                    if(file=="patch" && (code[4095]!==42 || writes!=257 || slot.state!=0 || reads!=257))
+                    if(file=="patch" && (code[8191]!==42 || writes!=257 || slot.state!=0 || reads!=257))
                         $fatal(1,"guest patch");
                     if(file=="self" && (code[63]!==42 || writes!=257 || ~dut.acc!==8'd42))
                         $fatal(1,"failed to execute patched byte");
@@ -153,7 +153,7 @@ module slot_live #(parameter CHECK_CARD=0);
             end
             if(io_pending && drive) case(cmd)
                 0: ;
-                12: begin if(zone>=17 || pos!=zone*256) $fatal(1,"zone"); zone=zone+1; end
+                12: begin if(zone>=33 || pos!=zone*256) $fatal(1,"zone"); zone=zone+1; end
                 13: if(pos>=zone*256) $fatal(1,"overrun");
                 default: $fatal(1,"command %h",cmd);
             endcase

@@ -4,7 +4,7 @@
 // Configuration and oscillator must be stable before first CPU call.
 module p7_card(input clock, power, call_n, input [14:0] address_n,
                output [7:0] data_n, output reply_n);
-    reg [7:0] monitor[0:8191],rom[0:16383],present[0:16383],ram[0:4095];
+    reg [7:0] monitor[0:8191],rom[0:16383],present[0:16383],ram[0:8191];
     initial begin
         $readmemh("build/slot/monitor.hex",monitor);
         $readmemh("build/slot/p7.hex",rom);
@@ -15,7 +15,7 @@ module p7_card(input clock, power, call_n, input [14:0] address_n,
     reg busy,drive,ack;
     wire accept=!power && !busy && !call_n && &sync && pins==previous && pins[14];
     wire [13:0] a=~pins[13:0];
-    wire [11:0] index;
+    wire [12:0] index;
     wire [7:0] value;
     wire store,firmware,readback;
     p7_slot controller(clock,power,!accept,pins,index,value,store,firmware,readback,);
@@ -32,21 +32,20 @@ module p7_card(input clock, power, call_n, input [14:0] address_n,
         end
     end
     reg [1:0] source;
-    reg valid,latched;
+    reg latched;
     always @(posedge clock or posedge power)
         if(power) begin
             sync<=0; busy<=0; drive<=0; ack<=0; latched<=0;
-            source<=0; valid<=0;
+            source<=0;
         end else begin
             sync<={sync[0],!call_n};
             if(call_n) begin
                 busy<=0; drive<=0; ack<=0; latched<=0;
             end else if(accept) begin
                 busy<=1; latched<=1;
-                valid<=firmware || a[13:12]!=3;
                 source<=firmware ? 3 : readback || a[13] ? 2 : a[13:7]==7'h0f ? 1 : 0;
             end else if(latched) begin
-                drive<=valid && (source!=3 || system_valid);
+                drive<=source!=3 || system_valid;
                 ack<=drive;
             end
         end

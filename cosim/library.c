@@ -194,7 +194,7 @@ static void run(unsigned kib) {
   uint64_t last=0;
   while(retired<limit) {
     unsigned pc=m.pc;
-    if(m.card && pc>=8192 && pc<12288) rom[pc]=card.bytes[pc-8192];
+    if(m.card && pc>=ISKRA_CARD_BASE) rom[pc]=card.bytes[pc-8192];
     if(shadow && pc>=8192 && pc<8448) memcpy(rom+8192,m.ram+512,256);
 #ifdef W2_RESEARCH
     if(rule==5 && writer!=0xffff && rom[pc]==I_BW2) {
@@ -341,7 +341,7 @@ static void run(unsigned kib) {
           unsigned address=0x700+(255-s->regs.rgcm.value);
           valid[address]=iskra_unharvard_call(&card,address);
           rom[address]=card.response;
-          unsigned prev=(card.cursor-1)&4095;
+          unsigned prev=(card.cursor-1)&(ISKRA_CARD_SIZE-1);
           rom[8192+prev]=card.bytes[prev];
           valid[8192+prev]=card.valid[prev];
         }

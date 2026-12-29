@@ -59,7 +59,7 @@ slowdowns in existing integer programs.
 ## FAST self-compilation
 
 Can a compiler written in FAST compile itself on the original processor?
-Use the [UnHarvard model](docs/unharvard.md) with 4 KiB of program SRAM and
+Use the [UnHarvard model](docs/unharvard.md) with 8 KiB of program SRAM and
 4 KiB of data RAM. Use the host compiler only to build the first generation
 and to check results independently.
 

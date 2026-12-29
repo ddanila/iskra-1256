@@ -1,5 +1,5 @@
 // Connector calls only. Exercise synchronous RAM, stretched requests,
-// stale addresses, firmware lockout, and all 4096 byte destinations.
+// stale addresses, firmware lockout, and all 8192 byte destinations.
 module slot_check;
     reg clock=0,power=0,call_n=1;
     reg [14:0] address_n='1;
@@ -51,24 +51,24 @@ module slot_check;
         token('hf3);
         if(stores!=0) $fatal(1,"unintended write");
         unlock();
-        for(i=0;i<4096;i=i+1) begin
+        for(i=0;i<8192;i=i+1) begin
             write_byte(pattern(i));
             access('h700,'h26); access('h7f5,pattern(i)); access('h701,'h3b);
         end
-        if(card.controller.cursor!==0 || stores!=4096) $fatal(1,"wrap or extra write");
+        if(card.controller.cursor!==0 || stores!=8192) $fatal(1,"wrap or extra write");
         token('hf3);
-        for(i=0;i<4096;i=i+1) access('h2000+i,pattern(i));
+        for(i=0;i<8192;i=i+1) access('h2000+i,pattern(i));
         for(i=0;i<256;i=i+1) begin
-            j=(i*1297)&4095;
-            unlock(); token('ha0+j[3:0]); token('hb0+j[7:4]); token('hc0+j[11:8]);
+            j=(i*1297+4096)&8191;
+            unlock(); token('ha0+j[3:0]); token('hb0+j[7:4]); token('hc0+j[12:8]);
             write_byte(i); token('hf3); access('h2000+j,i);
         end
-        if(stores!=4352) $fatal(1,"patch count");
+        if(stores!=8448) $fatal(1,"patch count");
         call_n=0; address_n=~15'h4000; repeat(10) pulse();
         if(!reply_n || data_n!==255) $fatal(1,"wrong bank");
         call_n=1; repeat(3) pulse();
         token('hf6); token('hf7); access(0,card.rom[0]);
         if(!card.firmware) $fatal(1,"stock entry");
-        $display("PASS connector 4096 writes and readbacks, 256 addressed patches and stock entry");
+        $display("PASS connector 8192 writes and readbacks, 256 addressed patches and stock entry");
     end
 endmodule

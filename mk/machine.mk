@@ -610,7 +610,7 @@ SLOT := build/slot
 SLOT_RTL := rtl/p7_slot.sv rtl/p7_card.sv
 SLOT_CPU := $(wildcard rtl/*.sv) cosim/boot_devices.sv cosim/slot_live.sv
 SLOT_FLAGS := --binary --timing -O3 -MAKEFLAGS OPT_FAST=-O3 -DISKRA_RESOLVED -DISKRA_PACKED -j 4 --top-module slot_live -Wno-fatal
-.PHONY: slot-images slot-check adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-electrical adapter-synthesis adapter-carrier adapter-report
+.PHONY: slot-images slot-check adapter-channel adapter-8k adapter-mandelbrot adapter-return adapter-electrical adapter-synthesis adapter-carrier adapter-report
 
 slot-images: functional fast-tools
 	$(PYTHON) -m tools.slot generate
@@ -631,7 +631,7 @@ $(SLOT)/board/Vslot_live: $(SLOT_CPU)
 adapter-channel: slot-check build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
 	$(PYTHON) -m tools.slot calls
 
-adapter-4k: slot-check build/bosgi/masks.hex $(SLOT)/board/Vslot_live
+adapter-8k: slot-check build/bosgi/masks.hex $(SLOT)/board/Vslot_live
 	$(PYTHON) -m tools.slot bulk patch self bad
 
 adapter-mandelbrot: slot-images build/bosgi/masks.hex $(SLOT)/cpu/Vslot_live
@@ -650,7 +650,7 @@ adapter-synthesis: slot-images
 adapter-carrier: board-check
 	/usr/bin/python3 tools/slot_kicad.py
 
-adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
+adapter-report: adapter-channel adapter-8k adapter-mandelbrot adapter-return adapter-synthesis adapter-electrical adapter-carrier
 	$(PYTHON) -m tools.slot report
 
 # FAST Interactive runs programs from RAM on the stock machine.

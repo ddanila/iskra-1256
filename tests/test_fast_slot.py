@@ -37,6 +37,27 @@ class Slot(unittest.TestCase):
         self.assertIn(8192, report["pcs"])
         self.assertEqual(report["pcs"][-1], project["debug"]["done"])
 
+    def test_upper_half(self):
+        """A tape of more than sixteen pages runs code above $2FFF."""
+        source = """.org $2000
+DISPATCH $30
+.byte 0
+.org $20ff
+.byte 1
+.org $3000
+ADDI 42
+ST B0
+done: JMP done
+.org $30ff
+.byte 1"""
+        project = image("a.asm", source)
+        tape = bytes(project["debug"]["tape"])
+        self.assertEqual(tape[9], 17)
+        self.assertEqual(boot(project, tape)[32], 42)
+        report = compare(project, 170000)
+        self.assertIsNone(report["firstDifference"])
+        self.assertIn(0x3000, report["pcs"])
+
     def test_patch(self):
         src = Path("examples/fast")
         files = {
@@ -59,10 +80,10 @@ class Slot(unittest.TestCase):
         self.assertEqual(
             boot(project, bytes(project["debug"]["tape"]))[256:768], grid()
         )
-        self.assertEqual(project["link"]["capacity"], 4096)
+        self.assertEqual(project["link"]["capacity"], 8192)
 
     def test_bounds(self):
-        source = ".org $2000\nADDI 42\nST B0\ndone: JMP done\n.org $2fff\n.byte $aa"
+        source = ".org $2000\nADDI 42\nST B0\ndone: JMP done\n.org $3fff\n.byte $aa"
         project = image("a.asm", source)
         self.assertEqual(boot(project)[32], 42)
         tape = bytes(project["debug"]["tape"])
@@ -76,7 +97,7 @@ class Slot(unittest.TestCase):
                 unpack(data)
             with self.assertRaisesRegex(ValueError, "rejected"):
                 boot(project, data)
-        with self.assertRaisesRegex(ValueError, "4 KiB"):
-            image("a.asm", source.replace("2fff", "3000"))
-        with self.assertRaisesRegex(ValueError, "4 KiB"):
+        with self.assertRaisesRegex(ValueError, "out of range"):
+            image("a.asm", source.replace("3fff", "4000"))
+        with self.assertRaisesRegex(ValueError, "4 KiB data"):
             image("a.asm", source, kib=16)

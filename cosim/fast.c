@@ -24,12 +24,12 @@ int main(int argc, char **argv) {
   m.ram_size = size;
   if (fread(m.ram,1,size,stdin)!=size) return 2;
   unsigned length=0, rejected=65535;
-  uint8_t zones[4352];
+  uint8_t zones[256+ISKRA_CARD_SIZE];
   iskra_tape tape={.data=zones,.capacity=sizeof zones};
   iskra_unharvard card={0};
   if (argc>next_key && sscanf(argv[next_key],"card=%u,%u",&length,&rejected)==2) {
     ++next_key;
-    if (size!=4096 || length>4352 || fread(zones,1,length,stdin)!=length) return 2;
+    if (size!=4096 || length>sizeof zones || fread(zones,1,length,stdin)!=length) return 2;
     m.card=&card;
     if (length) {
       tape.length=length;

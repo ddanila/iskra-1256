@@ -16,7 +16,7 @@ def check_length(tape):
 
 def cassette(image):
     if not 0 < len(image) <= CARD.capacity:
-        raise ValueError("RAM payload exceeds 4 KiB or is empty")
+        raise ValueError("RAM payload exceeds 8 KiB or is empty")
     pages = (len(image) + 255) // 256
     header = MAGIC + bytes([pages, sum(image) & 255])
     return header.ljust(256, b"\0") + bytes(image).ljust(pages * 256, b"\0")

@@ -21,7 +21,7 @@ BW2 nonzero
 JMP rejected
 nonzero:
 ADD [$00]
-ADDI 239
+ADDI 223
 BW2 rejected
 CALL getbyte
 ST [$01]

@@ -2,9 +2,9 @@
 
 The Iskra executes machine code only from program memory, which is ROM.
 A program in its RAM is data to the processor. UnHarvard is a replacement
-for the П7 ROM card that adds 4 KiB of program RAM. It loads a program from
-cassette and the unmodified processor executes it at full speed. All 4 KiB of
-the machine's own RAM stay available for data.
+for the П7 ROM card that adds 8 KiB of program RAM. It loads a program from
+cassette and the unmodified processor executes it at full speed. The
+machine's own RAM stays available for data.
 
 **The card exists only in simulation.** There is an unrouted circuit study and
 no tested hardware. The [checks before hardware](#decision-before-hardware)
@@ -49,13 +49,12 @@ is turned off, and program RAM is lost at the same moment.
 | Program address | With the monitor | After switching to П7 |
 |---|---|---|
 | $0000–1FFF | Monitor. $0780–07FF answers tokens | П7 |
-| $2000–2FFF | Program RAM | П7 |
-| $3000–3FFF | No reply | П7 |
+| $2000–3FFF | Program RAM | П7 |
 
 ## Build a program
 
 The [FAST guide](fast.md#compilation-targets) covers the language and this
-target. A program starts at $2000 and can use 4 KiB. Rebuild machine code that
+target. A program starts at $2000 and can use 8 KiB. Rebuild machine code that
 was written for another address. From the repository root with the
 [checkout prerequisites](../README.md#reproduce):
 
@@ -75,9 +74,9 @@ from the simulated program connector.
 
 The [assembly library](../examples/fast/lib/p7-slot.asm) exports
 `slot_patch(page_id, offset, value)` and `slot_read(page_id, offset)`.
-Use pages 0–15 and byte offsets 0–255. Only the low four page bits
+Use pages 0–31 and byte offsets 0–255. Only the low five page bits
 are transmitted. The [FAST example](../examples/fast/projects/slot.fast)
-writes and reads 42 at $2FFF. Reserve that byte when using the example.
+writes and reads 42 at $3FFF. Reserve that byte when using the example.
 Inside a relocatable assembly routine, P7TOKEN expands to BANK and
 CALL13 $0700 and consumes one extra stack slot. The loader demonstrates
 sequential writes. Avoid changing the active routine or a live return
@@ -156,8 +155,9 @@ address locks the port.
 | Token (hex) | Operation |
 |---|---|
 | F1, F2 | Unlock and set the SRAM cursor to zero |
-| Ax, By, Cz | Set the cursor to $zyx, low nibble first |
-| 8x, 9y | Write the byte $yx once and advance the cursor modulo 4096 |
+| Ax, By, Cz | Set the cursor to $zyx in the lower 4 KiB, low nibble first |
+| Ax, By, Dz | The same in the upper 4 KiB |
+| 8x, 9y | Write the byte $yx once and advance the cursor modulo 8192 |
 | F4 | Return the byte at the cursor without advancing |
 | F5 | Return the preceding byte, including across wrap |
 | F3 | Lock |
@@ -174,7 +174,7 @@ produce only one acceptance.
 
 The [cassette format](../tools/fast/cassette.py) uses 256-byte zones.
 The header begins with ASCII FAST, version 1, two little-endian words
-for load address and entry ($2000 each), a one-byte page count (1–16)
+for load address and entry ($2000 each), a one-byte page count (1–32)
 and the low byte of the payload sum. The header and final page are
 zero-padded. The checksum covers the padded payload.
 
@@ -196,10 +196,10 @@ with pcbnew and KiCad footprints. The carrier generator uses the Linux
 installation under /usr/share/kicad. The initial runs used KiCad 10.
 The separate targets below need fewer tools.
 
-* `make adapter-4k` checks the [synchronous card](../rtl/p7_card.sv)
-  at all 4096 locations, including wrap, 256 addressed patches, a short
+* `make adapter-8k` checks the [synchronous card](../rtl/p7_card.sv)
+  at all 8192 locations, including wrap, 256 addressed patches, a short
   call, held calls, malformed tokens, reset, wrong selection and firmware
-  entry. The live CPU loads sixteen zones with all 256 byte values in
+  entry. The live CPU loads 32 zones with all 256 byte values in
   each zone. It also loads the FAST example, changes the operand at
   $203F in a separate guest, executes that operand and rejects a corrupt tape.
 * `make adapter-mandelbrot` first runs the unmodified FAST application
@@ -310,7 +310,7 @@ regulator design, programming interface or routed board is supplied.
 
 `make adapter-synthesis` maps this design into ECP5 primitives. A discrete
 alternative needs at least a 32 KiB ROM partitioned between monitor and
-stock, one SRAM of at least 4096 × 8, three cascaded four-bit counters,
+stock, one SRAM of 8192 × 8, four cascaded four-bit counters,
 a low-nibble latch, address multiplexing, command sequencing, write-pulse
 generation, output buffering and a firmware-validity map. A small CPLD
 could combine the counters and sequencer with external memories. Only

@@ -7,7 +7,7 @@
  *   key=N         press a contact
  *   run           go on until a key is awaited or a jump leads to itself
  *   ram=FILE      write out the 4 KiB of data RAM
- *   program=FILE  write out the 4 KiB of program RAM
+ *   program=FILE  write out the 8 KiB of program RAM
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
  * instructions, the peak depth of the stack, the zones read and written, the
  * rewinds, the bytes of RAM written since the program at 2000 began, and what
@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
     else if(!strcmp(name,"insert")) insert(value);
     else if(!strcmp(name,"save")) dump(value,media,tape.length);
     else if(!strcmp(name,"ram")) dump(value,m.ram,4096);
-    else if(!strcmp(name,"program")) dump(value,card.bytes,4096);
+    else if(!strcmp(name,"program")) dump(value,card.bytes,ISKRA_CARD_SIZE);
     else if(!strcmp(name,"key")) {
       if(!iskra_tap(&m,(unsigned)atoi(value))) {fprintf(stderr,"the keyboard is off\n"); return 1;}
     } else return 2;

@@ -1,11 +1,11 @@
 // One pulse per qualified call, after the address settles. No CPU-side
 // knowledge of instructions, registers, RAM, keyboard reset or lookup kind.
 module p7_slot(input sample, power, call_n, input [14:0] address_n,
-               output [11:0] index, output [7:0] value, output store,
+               output [12:0] index, output [7:0] value, output store,
                output firmware, output readback, output selected);
     wire [14:0] a=~address_n;
     wire [7:0] token=a[7:0];
-    reg [11:0] cursor;
+    reg [12:0] cursor;
     reg [3:0] low;
     reg prefix,returning,stock;
     assign firmware=stock || (returning && a==0);
@@ -13,7 +13,7 @@ module p7_slot(input sample, power, call_n, input [14:0] address_n,
     reg [2:0] state;
     assign selected=!call_n && !a[14];
     wire command=selected && !firmware && prefix && a[13:7]==7'h0f;
-    assign index=command ? (token==8'hf5 ? cursor-12'd1 : cursor) : a[11:0];
+    assign index=command ? (token==8'hf5 ? cursor-13'd1 : cursor) : a[12:0];
     assign value={token[3:0],low};
     assign store=command && state==HALF && token[7:4]==9;
     assign readback=command && state==OPEN && (token==8'hf4 || token==8'hf5);
@@ -44,8 +44,8 @@ module p7_slot(input sample, power, call_n, input [14:0] address_n,
                 endcase
                 else if(state==ADDR1 && token[7:4]==11) begin
                     cursor[7:4]<=token[3:0]; state<=ADDR2;
-                end else if(state==ADDR2 && token[7:4]==12) begin
-                    cursor[11:8]<=token[3:0]; state<=OPEN;
+                end else if(state==ADDR2 && token[7:5]==6) begin
+                    cursor[12:8]<=token[4:0]; state<=OPEN;
                 end else if(store) begin cursor<=cursor+1'b1; state<=OPEN; end
             end
         end

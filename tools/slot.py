@@ -58,7 +58,7 @@ def generate():
     hexfile("return", short)
     # Verify the full cursor wrap through genuine CPU calls before fetching
     # the first opcode. Every byte value occurs in each page.
-    hexfile("bulk", cassette(bytes(n ^ page for page in range(16) for n in range(256))))
+    hexfile("bulk", cassette(bytes(n ^ page for page in range(32) for n in range(256))))
     bad = bytearray(short)
     bad[257] ^= 1
     hexfile("bad", bad)
@@ -88,7 +88,7 @@ def generate():
         assert len(data) == 16384
         hexfile(name, data)
     stats.update(
-        bytes=4096 - r["link"]["free"],
+        bytes=r["link"]["capacity"] - r["link"]["free"],
         zones=len(d["tape"]) // 256,
         bulk=8192,
         bad=symbols["HALT"],
@@ -135,7 +135,7 @@ def run(case):
     folder = "board" if case in ("return", "patch", "bad", "self", "bulk") else "cpu"
     args = [OUT / folder / "Vslot_live", f"+file={case}"]
     if case != "grid":
-        args.append("+limit=4000000")
+        args.append(f"+limit={8000000 if case == 'bulk' else 4000000}")
     if case in ("patch", "bad", "calls", "self", "bulk"):
         args.append(f"+stop={stats[case]:x}")
     log = OUT / (case + ".log")
@@ -217,7 +217,7 @@ and returned to the colon prompt. See [CPU trace](grid.log).
 
 ## Cost
 
-The executable uses {stats["bytes"]} of 4096 bytes. Device 8 supplied
+The executable uses {stats["bytes"]} of 8192 bytes. Device 8 supplied
 {stats["zones"]} zones. The loader programmed {size} bytes including padding,
 using two nibble commands and one readback per byte, plus unlock and lock.
 It reached the program after {retires} instructions and {calls} modeled calls

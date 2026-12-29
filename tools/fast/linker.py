@@ -214,7 +214,7 @@ def _project(spec, expanded, check):
     if target.cassette and (
         base not in starts or any(int(a) < base for a in result["lines"])
     ):
-        raise ValueError("UnHarvard requires entry at $2000 and all code in $2000–2FFF")
+        raise ValueError("UnHarvard requires entry at $2000 and all code in $2000–3FFF")
     if not base and 0 not in starts:
         raise ValueError("expected entry instruction at 0000")
     rom, kind, symbols = result["bytes"], result["kind"], result["symbols"]
@@ -235,7 +235,7 @@ def _project(spec, expanded, check):
         end = max(map(int, result["lines"])) + 1
         if end > target.limit or debug["initial"]:
             raise ValueError(
-                "UnHarvard requires a parameterless entry and at most 4 KiB of code"
+                "UnHarvard requires a parameterless entry and at most 8 KiB of code"
             )
         debug.update(target.boot(check, rom[base:end]))
         link["capacity"] = target.capacity

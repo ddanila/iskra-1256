@@ -1,5 +1,5 @@
 ; © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-; Byte address is 256 * (page & 15) + offset in the card SRAM.
+; Byte address is 256 * (page & 31) + offset in the card SRAM.
 .proc slot_seek
 .param page, byte, A0
 .param offset, byte, A1
@@ -13,7 +13,8 @@
     ADD.H A1
     ORI $B0
     P7TOKEN
-    ADD.L A0
+    ADD A0
+    ANDI 31
     ORI $C0
     P7TOKEN
     RET

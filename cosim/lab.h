@@ -172,7 +172,7 @@ EXPORT(lab_restore) void lab_restore(void) {
   pending = 0;
 }
 EXPORT(lab_unharvard) int lab_unharvard(unsigned payload, int boot) {
-  if (cpu.ram_size!=4096 || !payload || payload>4096 || payload%256) return 0;
+  if (cpu.ram_size!=4096 || !payload || payload>ISKRA_CARD_SIZE || payload%256) return 0;
   card=(iskra_unharvard){.firmware=image,.present=valid};
   cpu.card=&card;
   memset(monitor_valid,1,8192);
