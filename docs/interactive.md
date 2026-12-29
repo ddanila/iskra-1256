@@ -93,7 +93,7 @@ These statements work in both kinds of common program.
 | `write n, "/"` | The same without ending the line |
 | `at 3, 20` | Move the cursor to row 3, column 20 |
 | `put 42, "+", board[8 : 16]` | Send codes, text or 16 elements from element 8 |
-| `input n` | Wait for a number and Enter |
+| `input n` | Wait for a number and Enter. An `integer` takes a minus first |
 | `input name[0 : 8]` | Wait for a text and Enter, and fill the rest with spaces |
 | `key k` | Wait for a key and store its contact |
 | `poll k` | Store the last key pressed, or 255 for none. Do not wait |
@@ -104,6 +104,8 @@ The ROM keeps one key that arrives while the program computes or draws. A second
 one replaces it. `wait` ends early on a key and leaves it for the next `poll` or `key`,
 so a game with `wait 200` and `poll k` in its loop answers at once.
 
+The language guide describes [negative numbers](fast.md#negative-numbers),
+[powers](fast.md#common-programs) and [comparing and converting text](fast.md#parts-of-a-text).
 `field[20] = "44400244"` stores a text in a byte array, from element 20 on. Programs
 keep maps this way. A text that does not fit stops the program and changes nothing.
 
@@ -134,6 +136,12 @@ An expression is evaluated from its source order at each execution. This saves t
 second copy of the program. The operators therefore had to be quick, and small numbers
 take a shorter path in multiplication and division. The ROM reaches the speed of
 an earlier design that kept a separate translation in 1 KiB of RAM.
+
+A line is typed before anything runs, so the ROM settles signs then. When a finished
+expression turns out to have one, it replaces the codes of `<`, `>`, `<=`, `>=`, `/`,
+`mod` and `shr` with a second set. Expressions without a sign run the same code as
+before and lose no time. Only `print` looks for a sign, which costs it about 0.03 ms a
+number. LIST shows both sets alike.
 
 `make interactive-release` types each [example](../examples/fast/common), compares its
 output with that of the compiled program, and replays an edit session on both
@@ -188,15 +196,11 @@ form, requires the same answer from both ROMs and counts the listings that use
 it. Open `build/interactive/features.md` for the table. The
 [pairs](../tools/interactive/features.py) also name what FAST Interactive lacks.
 
-* Texts can be stored, cut and replaced in byte arrays, but not compared or turned
-  into numbers.
-* There are no negative numbers in `print` or in comparisons, and no `abs`.
 * There are no fractions. The programs that calculate with them, which are the surveys,
   the workbooks and Izluchatel, all need powers, logarithms or sines as well, so
   the four operations alone would help none of them. П7 spends about 3.5 KB on decimal
-  arithmetic, number formats and functions. FAST Interactive has 3.6 KB of its 16 KB ROM
-  left, and fractions would also need a type of their own in expressions,
-  variables and arrays. They stay out for now.
+  arithmetic, number formats and functions, which is more than the ROM has free.
+  They stay out for now. [Room for fractions](#room-for-fractions) tells where they would go.
 * Output differs most in speed. П7 spends about 17 ms on printing `ABC` and 11 ms on
   one control code, against 0.4 and 0.2 ms here. Assignments, jumps, loops and
   calls are 4 to 16 times as fast.
@@ -275,6 +279,22 @@ The ports also showed where the notation misleads. `and` works on bits, so
 `x mod 12 and y mod 25` is not a test that both differ from zero. Write
 `x mod 12 > 0 and y mod 25 > 0`. Both sides are always evaluated, so a test that keeps
 an index inside an array needs an `if` of its own.
+
+## Room for fractions
+
+Nothing here is written yet. These choices keep the way open for it.
+
+* A fraction would be a type of its own, `fraction x`, with its digits outside the
+  variable as a packed decimal has them. A variable keeps two bytes, which then hold
+  an address. The byte that gives the kind of a name has room for it.
+* The type would belong to the whole expression, as the sign does, and be settled when
+  the line is typed. The present evaluator then stays as fast as it is, and a second one
+  works on fractions.
+* `number(...)`, `name[from : count] = n`, `input` and `print` already know which kind of
+  expression they serve. They would hand a fraction to a routine of its own, so
+  programs that use them now would not change.
+* Decimal digits, as in П7, make `0.1` exact and let the packed arithmetic of the processor
+  do the work. A binary format would be faster to multiply and need more code to print.
 
 ## Why the notation looks like this
 

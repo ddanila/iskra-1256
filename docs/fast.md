@@ -70,8 +70,8 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 * Write numbers as `20`, `0xff`, `0b1010` or `1_000`, and constants as
   `const limit = 12`.
 * From low to high precedence use `or`, `xor`, `and`, comparisons
-  (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, then unary `not` or
-  minus. Operators within a group associate left. `and`, `or` and `xor` are
+  (`== != < > <= >=`), `shl shr`, `+ -`, `* / mod`, `^` in common programs, then
+  unary `not` or minus. Operators within a group associate left. `and`, `or` and `xor` are
   bitwise and evaluate both sides. `not` gives 1 for zero and 0 for anything else.
 * Close `if`, `while`, `for` and `proc` with `end`. Close `repeat` with
   `until condition`. `for i = 1 to 20` includes 20.
@@ -84,22 +84,56 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 
 ### Common programs
 
-Arithmetic uses words. Assigning to a `byte` keeps the low eight bits. Array
+Arithmetic uses 16 bits, [with or without a sign](#negative-numbers). Assigning to a `byte` keeps the low eight bits. Array
 indices are checked. A parameter without a type is a word. A procedure may
 be defined after the statement that calls it. `return` leaves it early.
 
 * An array has a constant size, up to 256 elements as `byte board[64]` or 127 as
   `word score[10]`. A larger byte array takes whole pages, as `byte field[1024]`.
-  Arrays start at zero.
+  `integer change[10]` holds as many as a word array. Arrays start at zero.
 * `table shape = 5, "ABC", 0` stores bytes that a program only reads.
 * A local variable keeps its value between calls until you assign it.
 * `random(6)` gives a number from 0 to 5.
+* `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
 
 `print`, `write`, `put`, `at`, `input`, `key`, `poll`, `wait` and the packed decimal
 statements are described [with the keyboard](interactive.md#text-keys-and-time). The
 compiler links the display and keyboard routines that they need. Give the key contacts
 for `input` and `key` with `--key`. The limits on names and memory of the keyboard
 machine apply only when you load the program there.
+
+#### Negative numbers
+
+`integer a = -5` declares a variable from −32768 to 32767. An expression has a sign if it
+contains an integer, `abs(x)`, `integer(x)` or a minus before a value. Then `print`,
+comparisons, `/`, `mod` and `shr` follow the sign in the whole expression. An index and
+the argument of a function are expressions of their own.
+
+* `print a - 5` can show −10, but `print 3 - 5` shows 65534, because nothing in it has a
+  sign. Write `print integer(3 - 5)` for −2.
+* A `word` above 32767 counts as negative beside an integer, so keep such words out of
+  signed expressions.
+* Division truncates toward zero and the remainder has the sign of the dividend.
+* The minus binds before every operator, so `-2 ^ 2` is 4.
+* A loop with a negative start needs a declared counter, as `integer i`.
+
+A program keeps an integer in the two cells of a word, and assigning one to the other
+copies the bits.
+
+#### Parts of a text
+
+`name[from : count]` stands for so many elements of a byte array from element `from` on.
+
+| Statement | Effect |
+|---|---|
+| `if name[0 : 8] == "YES"` | Compare with a text. The shorter side counts as if spaces followed it |
+| `if a[0 : 3] != b[5 : 3]` | Compare two parts. Tables work too |
+| `n = number(name[0 : 6])` | Read a number, with spaces around it and a minus if it has one |
+| `name[0 : 6] = n` | Write a number, aligned to the right after spaces |
+
+A text that is no number, or a number that does not fit, stops the program. `number(...)`
+itself gives no sign to an expression, so print a value that may be negative as
+`integer(number(name[0 : 6]))`.
 
 ### Native programs
 

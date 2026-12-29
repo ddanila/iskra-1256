@@ -1,7 +1,8 @@
 """LIST turns the stored code back into the text that was typed."""
 
-from .codes import OPERAND, OPERATOR, SMALL, STATEMENTS, SYMBOL
+from .codes import FIRST_SIGNED, OPERAND, OPERATOR, SIGNED, SMALL, STATEMENTS, SYMBOL
 from .editor import NAMES
+from .translate import BYTE, INTEGER
 
 MARKED = 128
 OPEN = "if while for repeat proc".split()
@@ -18,6 +19,7 @@ HEAD = {
     "write": "WRITE ",
     "put": "PUT ",
     "input": "INPUT ",
+    "inputs": "INPUT ",
     "key": "KEY ",
     "poll": "POLL ",
     "for": "FOR ",
@@ -30,6 +32,8 @@ HEAD = {
     "proc": "PROC ",
     "word": "WORD ",
     "byte": "BYTE ",
+    "integer": "INTEGER ",
+    "iarray": "INTEGER ",
     "array": "BYTE ",
     "warray": "WORD ",
     "pages": "BYTE ",
@@ -41,6 +45,8 @@ HEAD = {
     "bcdsub": "BCDSUB ",
     "let": "",
     "leta": "",
+    "tell": "",
+    "sdivto": "",
     "addto": "",
     "subto": "",
     "multo": "",
@@ -52,18 +58,18 @@ BODY = {
     "none": "else break continue return repeat end endif endw endf endp",
     "expr": "if while until wait at print write put ask",
     "test": "elif",
-    "var": "input key poll dprint",
+    "var": "input inputs key poll dprint",
     "exact": "dec",
     "carried": "bcdadd bcdsub",
     "named": "for",
     "let": "let",
-    "leta": "leta",
+    "leta": "leta tell",
     "addto": "addto",
     "subto": "subto",
     "multo": "multo",
-    "divto": "divto",
-    "declare": "word byte",
-    "array": "array warray",
+    "divto": "divto sdivto",
+    "declare": "word byte integer",
+    "array": "array warray iarray",
     "pages": "pages",
     "table": "table",
     "call": "call",
@@ -356,17 +362,18 @@ go newline""",
     )
     yield (
         "d_proc",
-        """CALL nameat
+        f"""CALL nameat
 inc A0 5
 set argo [A0]
 eq argo 0 done
 say "("
 loop:
-page A4
-set A2 A0 1
-set kind [A2]
 CALL nameat
-lt kind 192 word
+eq kind {BYTE} short
+ne kind {INTEGER} word
+say ": INTEGER"
+JMP word
+short:
 say ": BYTE"
 word:
 dec argo
@@ -410,6 +417,10 @@ inc A0
 ADD [A0]
 ANDI 31
 ST B8
+lt [A0] 32 plain
+ge B8 {len(SIGNED)} plain
+set B8 B8 {FIRST_SIGNED}
+plain:
 eq B8 !eol done
 set argp B8
 CALL symbol
@@ -425,10 +436,10 @@ done:
 RET""",
     )
     groups = [
-        ("lit8", "inc A0\nset B0 [A0]\nset B1\nJMP number"),
+        ("lit8", "inc A0\nset B0 [A0]\nset B1\nJMP figures"),
         (
             "lit16",
-            "inc A0\nset B0 [A0]\ninc A0\nset B1 [A0]\nnumber:\nCALL plainnumber\nJMP whole",
+            "inc A0\nset B0 [A0]\ninc A0\nset B1 [A0]\nfigures:\nCALL plainnumber\nJMP whole",
         ),
         ("paren", 'say "("\nJMP more'),
         ("open", "JMP more"),
@@ -436,9 +447,12 @@ RET""",
         ("not", 'say "NOT "\nJMP more'),
         ("item", 'CALL nameat\nsay "["\nJMP more'),
         ("random", 'say "RANDOM("\nJMP more'),
+        ("abs", 'say "ABS("\nJMP more'),
+        ("int", 'say "INTEGER("\nJMP more'),
+        ("number", 'say "NUMBER("\nJMP more'),
         ("text", "CALL inquotes\nJMP whole"),
     ]
-    same = {"witem": "item", "slice": "item"}
+    same = {"witem": "item", "slice": "item", "same": "item", "signed": "open"}
     yield (
         "specials",
         f"""ADD [A0]
@@ -511,6 +525,8 @@ ST A2
 dec B9
 JMP loop
 found:
+ADD.H [A2]
+ST kind
 ADD.L [A2]
 ST B9
 each:

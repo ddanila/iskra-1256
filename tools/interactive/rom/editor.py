@@ -32,6 +32,7 @@ def routines():
         """CALL erase
 set seed 1
 set seed2
+set sign
 go prompt""",
     )
     yield (
@@ -162,26 +163,11 @@ go direct""",
 set B1
 ge tok 10 bad
 loop:
-lt B1 25 fits
-ne B1 25 over
-ge B0 154 over
-ne B0 153 fits
-ge tok 6 over
-fits:
-CALL doubleword
-set B2 B0
-set B3 B1
-CALL doubleword
-CALL doubleword
-CALL fn_add
-set B2 tok
-set B3
-CALL fn_add
+set A2 tok
+try tenfold
 CALL advance
 lt tok 10 loop
 RET
-over:
-fail 3
 bad:
 fail 1""",
     )

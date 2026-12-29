@@ -22,6 +22,16 @@ end
 print x
 <LIST>
 <RUN>"""
+# Numbers with a sign, and parts of a text.
+PARTS = """byte t[6]
+integer a = -7
+t[0 : 3] = a / 2
+if t[0 : 3] == " -3" and a < 1
+a = number(t[0 : 3]) ^ 2
+end
+print a, abs(-a)
+<LIST>
+<RUN>"""
 STEPS = 60000
 GAMES = {
     "motion": "Motion",
@@ -137,7 +147,7 @@ def main():
     export()
     if args.assets:
         return
-    print("Circuit replay:", replay(), "instructions")
+    print("Circuit replay:", replay() + replay(PARTS), "instructions")
     for name in EXAMPLES:
         row = verify(name)
         print(

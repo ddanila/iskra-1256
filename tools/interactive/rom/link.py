@@ -23,7 +23,7 @@ SHAPES = {
     "continue": "continue",
     "return": "return",
     "proc": "proc",
-    "array": "array warray",
+    "array": "array warray iarray",
     "pages": "pages",
     "table": "table",
     "exact": "dec bcdadd bcdsub",
@@ -452,7 +452,9 @@ RET""",
         f"""set A2 A5 3
 set size [A2]
 set B6 size
-ne B8 %warray space
+eq B8 %warray wide
+ne B8 %iarray space
+wide:
 set B6 size size
 space:
 set A2 {USED + FIRST}

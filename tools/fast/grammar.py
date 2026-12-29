@@ -25,22 +25,27 @@ PREC = {
             "shl shr",
             "+ -",
             "* / mod qmul",
+            "^",
         ),
         1,
     )
     for s in group.split()
 }
 COMPARISONS = ("==", "!=", "<", ">", "<=", ">=")
+# These depend on whether the expression has a sign.
+SIGNED = {op: "s" + op for op in ("<", ">", "<=", ">=", "shr", "/", "mod")}
+PLAIN = {text: op for op, text in SIGNED.items()}
 UPDATES = ("+=", "-=", "*=", "/=")
 RESERVED = set(PREC) | set(
     "true false to if else end for repeat until while break continue proc return call "
-    "byte word decimal table const input print write put key poll wait at random "
+    "byte word integer abs number decimal table const input print write put key poll wait at random "
     "dec dprint bcdadd bcdsub not".split()
 )
 # These begin a statement only in native files, so they stay usable as names.
 NATIVE = set(
-    "record string integer sbyte long fixed bool page import export extern asm".split()
+    "record string sbyte long fixed bool page import export extern asm".split()
 )
+SCALARS = ("word", "byte", "integer")
 LOOPS = ("while", "repeat", "for")
 
 
@@ -58,11 +63,24 @@ def number(s):
     return int(s.replace("_", ""), base)
 
 
+def with_sign(n):
+    return n - 65536 if n > 32767 else n
+
+
 def calculate(op, a, b):
+    if op in ("^", "shl", "shr", "sshr"):
+        require(b < (32768 if op == "^" else 16), "constant shift or power")
+    if op == "^":
+        return pow(a, b, 65536)
+    if op in PLAIN:
+        op, a = PLAIN[op], with_sign(a)
+        b = b if op == "shr" else with_sign(b)
+        if op in ("/", "mod"):
+            require(b, "constant division by zero")
+            quotient = abs(a) // abs(b) * (1 if (a < 0) == (b < 0) else -1)
+            return (quotient if op == "/" else a - quotient * b) & 65535
     if op in ("/", "mod"):
         require(b, "constant division by zero")
-    if op in ("shl", "shr"):
-        require(b < 16, "constant shift")
     return (
         int(
             {
@@ -93,12 +111,46 @@ def contains(e, op):
     return e[0] == op or any(isinstance(x, tuple) and contains(x, op) for x in e[1:])
 
 
+def signed(e):
+    """Whether an integer or a minus sign takes part. An index does not count."""
+    if e[0] in ("number", "name", "item"):
+        return len(e) > 2 if e[0] == "number" else e[1].kind.startswith("integer")
+    if e[0] in ("neg", "abs", "int"):
+        return True
+    if e[0] in ("random", "parse", "same"):
+        return False
+    return any(map(signed, e[1:]))
+
+
+def finish(e, sign=None):
+    """Choose the operators of a whole expression and work out its constants."""
+    sign = signed(e) if sign is None else sign
+    op = e[0]
+    if op == "paren":
+        inside = finish(e[1], sign)
+        return inside if inside[0] == "number" else (op, inside)
+    if op in ("neg", "not"):
+        inside = finish(e[1], sign)
+        if inside[0] != "number":
+            return op, inside
+        if op == "neg":
+            return "number", -inside[1] & 65535, "signed"
+        return "number", int(not inside[1]), *inside[2:]
+    if op not in PREC:
+        return e
+    a, b = finish(e[1], sign), finish(e[2], sign)
+    op = SIGNED.get(op, op) if sign else op
+    if a[0] == b[0] == "number" and op not in ("slt", "norm", "qmul"):
+        return "number", calculate(op, a[1], b[1]), *(a[2:] or b[2:])
+    return op, a, b
+
+
 @dataclass(eq=False)
 class Symbol:
     """A name of the program. The owner is the procedure that declares it."""
 
     name: str
-    kind: str  # word byte bytes words table decimal proc
+    kind: str  # word byte integer bytes words integers table decimal proc
     owner: "Symbol | None" = None
     size: int = 0
     values: tuple = ()
@@ -124,7 +176,7 @@ class Parser:
         self.strict = strict
         self.names = {}
         self.scope = {}
-        self.constants = {"true": 1, "false": 0}
+        self.constants = {"true": ("number", 1), "false": ("number", 0)}
         self.symbols = []
         self.lines = []
         self.blocks = []
@@ -178,56 +230,76 @@ class Parser:
         return symbol
 
     def scalar(self):
-        return self.lookup(self.take(), "word", "byte")
+        return self.lookup(self.take(), *SCALARS)
 
     # Expressions
 
-    def fold(self, op, a, b):
-        if a[0] == b[0] == "number" and op in ("slt", "norm", "qmul"):
-            return op, a, b
-        if a[0] == b[0] == "number":
-            return "number", calculate(op, a[1], b[1])
-        return op, a, b
+    def expression(self):
+        return finish(self.terms())
 
-    def expression(self, level=1):
+    def terms(self, level=1):
+        left = self.operand()
+        while PREC.get(self.peek(), 0) >= level or self.peek() in ("=", "<>"):
+            op = self.take()
+            require(op not in ("=", "<>"), "use == or != to compare")
+            left = op, left, self.terms(PREC[op] + 1)
+        return left
+
+    def operand(self):
+        if part := self.slice():
+            return self.compare(part)
         s = self.take()
         if s == "(":
-            left = self.expression()
+            left = "paren", self.terms()
             self.take(")")
-            if left[0] != "number":
-                left = "paren", left
         elif s in ("-", "not"):
-            inside = self.expression(8)
-            if inside[0] == "number":
-                n = inside[1]
-                left = "number", -n & 65535 if s == "-" else int(not n)
-            else:
-                left = "neg" if s == "-" else "not", inside
-        elif s[0].isdigit() or s in self.constants:
-            n = self.constants[s] if s in self.constants else number(s)
-            require(n <= 65535, f"{s} is greater than 65535")
-            left = "number", n
-        elif s == "random":
-            self.take("(")
-            left = "random", self.expression()
-            self.take(")")
+            left = "neg" if s == "-" else "not", self.operand()
+        elif s in self.constants:
+            left = self.constants[s]
+        elif s[0].isdigit():
+            require(number(s) <= 65535, f"{s} is greater than 65535")
+            left = "number", number(s)
+        elif s in ("random", "abs", "integer", "number"):
+            left = self.function(s)
         elif s[0] == '"' and len(s) == 3 and s[1] in SCREEN:
             left = "number", 32 + SCREEN.index(s[1])
         else:
             require(s[0] != '"', "text belongs in print, write, put or table")
             left = self.reference(s)
-        while PREC.get(self.peek(), 0) >= level or self.peek() in ("=", "<>"):
-            op = self.take()
-            require(op not in ("=", "<>"), "use == or != to compare")
-            left = self.fold(op, left, self.expression(PREC[op] + 1))
         return left
+
+    def function(self, s):
+        self.take("(")
+        if s == "number":
+            left = self.slice()
+            require(left, "number needs name[from : count]")
+            self.take(")")
+            return "parse", left
+        left = self.expression()
+        self.take(")")
+        if s == "random":
+            return s, left
+        if left[0] == "number":
+            n = abs(with_sign(left[1])) if s == "abs" else left[1]
+            return "number", n & 65535, "signed"
+        return "int" if s == "integer" else s, left
+
+    def compare(self, part):
+        """name[from : count] == "text", or two parts of arrays."""
+        op = self.take() if self.ts else ""
+        require(op in ("==", "!="), "a part of an array needs == or !=")
+        if self.peek()[:1] == '"':
+            return "same", op, part, ("text", self.quoted())
+        other = self.slice()
+        require(other, "expected a text or name[from : count]")
+        return "same", op, part, other
 
     def reference(self, s):
         if self.peek() == "(":
             native_only("a call inside an expression")
         if not self.accept("["):
-            return "name", self.lookup(s, "word", "byte")
-        symbol = self.lookup(s, "bytes", "words", "table")
+            return "name", self.lookup(s, *SCALARS)
+        symbol = self.lookup(s, "bytes", "words", "integers", "table")
         index = self.expression()
         self.take("]")
         self.within(symbol, index)
@@ -255,10 +327,16 @@ class Parser:
                     require(c in SCREEN, f"the display has no character {c}")
                 result.append(("text", s[1:-1]))
                 continue
-            if slices and (cut := self.slice()):
-                result.append(cut)
-                continue
+            if slices:
+                saved = self.ts.copy()
+                part = self.slice()
+                if part and self.peek() not in ("==", "!="):
+                    result.append(part)
+                    continue
+                self.ts = saved
             e = self.expression()
+            if signed(e) and not slices:
+                e = "signed", e
             width = self.expression() if not slices and self.accept(":") else None
             result.append(("value", e, width))
         return tuple(result)
@@ -270,13 +348,15 @@ class Parser:
         saved = self.ts.copy()
         name = self.take()
         self.take("[")
-        start = self.expression()
+        start = self.terms()
         if not self.accept(":"):
             self.ts = saved
             return None
         symbol = self.lookup(name, "bytes", "table")
-        count = self.expression()
+        count = self.terms()
         self.take("]")
+        sign = signed(start) or signed(count)
+        start, count = finish(start, sign), finish(count, sign)
         if start[0] == count[0] == "number":
             require(
                 count[1] < 256 and start[1] + count[1] <= symbol.size,
@@ -306,7 +386,10 @@ class Parser:
         known = self.scope.get(s) or self.names.get(s)
         if known and known.kind == "decimal":
             return self.assign_decimal(known)
-        target = self.reference(s)
+        self.ts.insert(0, s)
+        if part := self.slice():
+            return self.tell(*part[1:])
+        target = self.reference(self.take())
         require(
             target[0] == "name" or target[1].kind != "table",
             f"{s} is a table, which cannot change",
@@ -318,7 +401,20 @@ class Parser:
         elif op == "=":
             self.emit("let", target, self.expression())
         else:
-            self.emit("update", op[0], target, self.expression())
+            e = self.expression()
+            sign = signed(target) or signed(e)
+            op = SIGNED.get(op[0], op[0]) if sign else op[0]
+            self.emit("update", op, target, e)
+
+    def tell(self, symbol, start, count):
+        """name[from : count] = number writes its digits, aligned to the right."""
+        require(
+            symbol.kind == "bytes", f"{symbol.name} is a table, which cannot change"
+        )
+        self.take("=")
+        require(self.peek()[:1] != '"', "a text needs name[from]")
+        e = self.expression()
+        self.emit("tell", symbol, start, count, ("signed", e) if signed(e) else e)
 
     def copy(self, target):
         """name[start] = "text" stores the text from that element on."""
@@ -370,7 +466,8 @@ class Parser:
         s = self.new_name()
         require(s not in self.names and s not in self.scope, f"{s} is declared twice")
         self.take("=")
-        self.constants[s] = self.constant()
+        self.constants[s] = self.expression()
+        require(self.constants[s][0] == "number", "expected a constant")
 
     def do_word(self, kind="word"):
         s = self.new_name()
@@ -379,7 +476,7 @@ class Parser:
             require(not self.blocks, "declare arrays outside blocks")
             size = self.constant()
             self.take("]")
-            limit = 127 if kind == "word" else 256
+            limit = 256 if kind == "byte" else 127
             whole = kind == "byte" and size % 256 == 0 and size <= 13 * 256
             require(
                 0 < size <= limit or size and whole,
@@ -394,6 +491,9 @@ class Parser:
 
     def do_byte(self):
         self.do_word("byte")
+
+    def do_integer(self):
+        self.do_word("integer")
 
     def do_decimal(self):
         symbol = self.declare(self.new_name(), "decimal")
@@ -446,7 +546,7 @@ class Parser:
     def do_for(self):
         s = self.new_name()
         if s in self.scope or s in self.names:
-            counter = self.lookup(s, "word", "byte")
+            counter = self.lookup(s, *SCALARS)
         else:
             counter = self.declare(s, "word")
             counter.users.add(self.proc)
@@ -456,6 +556,8 @@ class Parser:
             native_only("downto")
         self.take("to")
         limit = self.expression()
+        if signed(start) or signed(limit):
+            require(counter.kind == "integer", f"this loop needs integer {s}")
         if counter.kind == "byte" and limit[0] == "number":
             require(limit[1] < 256, f"{s} is a byte, which ends at 255")
         self.emit("for", counter, start, limit)
@@ -483,7 +585,7 @@ class Parser:
                 self.take(",")
             name = self.new_name()
             kind = self.take() if self.accept(":") else "word"
-            if kind not in ("word", "byte"):
+            if kind not in SCALARS:
                 native_only(f"a {kind} parameter")
             proc.params.append(self.declare(name, kind))
         if self.peek() == ":":

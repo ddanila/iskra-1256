@@ -732,7 +732,7 @@ def pilot(play_):
 
     The first enemy starts in a column that depends on how long the title stays.
     """
-    for wait in range(9000, 10500, 40):
+    for wait in range(9000, 13000, 40):
         keys = after(wait, bytes([START]))
         display, _ = play_(keys + finish(7000))
         _, rows = next(foes(display))

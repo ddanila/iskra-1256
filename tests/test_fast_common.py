@@ -9,7 +9,7 @@ from tools.fast.compiler import Compiler
 from tools.fast.runtime import run
 from tools.interactive.machines import compiled, screen, typed
 from tools.interactive.rom.codes import contact_glyphs
-from tools.interactive.rom.machine import after
+from tools.interactive.rom.machine import after, contacts
 from tools.fast.syntax import SCREEN
 from tools.trainer import KEYS
 
@@ -25,31 +25,46 @@ class Programs:
         pick = self.rng.random()
         if depth and pick < 0.5:
             op = self.rng.choice(
-                "+ - * and or xor == != < > <= >= / mod shl shr".split()
+                "+ - * and or xor == != < > <= >= / mod shl shr ^".split()
             )
             right = self.expression(depth - 1)
             if op in ("/", "mod"):
                 right = str(self.rng.choice([1, 3, 10, 256, 999]))
-            elif op in ("shl", "shr"):
+            elif op in ("shl", "shr", "^"):
                 right = str(self.rng.randrange(12))
             return f"({self.expression(depth - 1)} {op} {right})"
         if depth and pick < 0.6:
             return self.rng.choice(["-", "not "]) + self.expression(depth - 1)
+        if depth and pick < 0.62:
+            word = self.rng.choice(["abs", "integer"])
+            return f"{word}({self.expression(depth - 1)})"
+        if depth and pick < 0.64:
+            return self.rng.choice(
+                [
+                    'line[1 : 3] == "A B"',
+                    "line[b mod 4 : 3] != t[1 : 3]",
+                    "number(line[4 : 5])",
+                ]
+            )
         if pick < 0.65:
             return f"random({self.rng.choice([6, 256, 1000])})"
         if pick < 0.75:
             return str(self.rng.choice([0, 1, 7, 95, 96, 255, 256, 40000, 65535]))
-        return self.rng.choice(["w", "v", "b", "c", self.element()])
+        return self.rng.choice(["w", "v", "b", "c", "s", self.element()])
 
     def element(self):
-        name, size = self.rng.choice([("few", 5), ("all", 256), ("wide", 9), ("t", 7)])
+        name, size = self.rng.choice(
+            [("few", 5), ("all", 256), ("wide", 9), ("t", 7), ("low", 4)]
+        )
         index = self.rng.choice(
             [str(self.rng.randrange(size)), f"w mod {size}", f"b mod {size}"]
         )
         return f"{name}[{index}]"
 
     def target(self):
-        while (name := self.rng.choice(["w", "v", "b", "c", self.element()]))[0] == "t":
+        while (name := self.rng.choice(["w", "v", "b", "c", "s", self.element()]))[
+            0
+        ] == "t":
             pass
         return name
 
@@ -61,6 +76,10 @@ class Programs:
 
     def statement(self, depth, loop):
         kind = self.rng.random()
+        if kind < 0.04:
+            return [f"line[4 : 6] = {self.expression()}"]
+        if kind < 0.06:
+            return [f"s /= {self.rng.choice([-7, 2, 300])}"]
         if kind < 0.35 or not depth:
             op = self.rng.choice(["=", "=", "+=", "-=", "*="])
             return [f"{self.target()} {op} {self.expression()}"]
@@ -106,11 +125,13 @@ class Programs:
         main = self.block(2, False) + self.block(2, False)
         head = (
             'byte few[5]\nbyte all[256]\nword wide[9]\ntable t = 1, "ABC", 200, 0, 9\n'
-            "word w = 500\nword v\nbyte b = 77\nbyte c\n"
+            "byte line[10]\ninteger low[4]\ninteger s = -300\nword w = 500\nword v\nbyte b = 77\nbyte c\n"
             "proc mix(x, y: byte)\nword z = x + y\nw = z * 3\nc += y\n"
         )
-        tail = 'print w, " ", v, " ", b, " ", c\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
-        return "\n".join([head + "\n".join(procedure), "end", *main, tail])
+        tail = 'print w, " ", v, " ", b, " ", c, " ", s, line[4 : 5] == "0"\nfor n = 0 to 4\nwrite few[n], ",", wide[n], ","\nend'
+        return "\n".join(
+            [head + "\n".join(procedure), "end", "line[4 : 6] = -17", *main, tail]
+        )
 
 
 class CommonLanguage(unittest.TestCase):
@@ -127,6 +148,7 @@ class CommonLanguage(unittest.TestCase):
         keys = dict(
             game=bytes([5, 0]) + enter + bytes([3, 7]) + enter,
             calculator=bytes([1, 2]) + enter + bytes([14, 9]) + enter,
+            frost=bytes(contacts("MO\n-7\nTU\n4\n0\n")),
         )
         for path in sorted(Path("examples/fast/common").glob("*.fi")):
             if path.stem != "mandelbrot":
@@ -331,6 +353,44 @@ print n + 1"""
         # A short form of a name must not become a word of the language.
         many = "".join(f"word fortune{i}\nfortune{i} = 1\n" for i in range(40))
         self.assertNotIn("for", keyboard_source(many + "word ending\nending = 1")[2])
+
+    def test_signs(self):
+        self.both(
+            "const low = -5\ninteger i\nword w = 3\nfor i = low to -3\n"
+            'print i, " ", i * 2 / w, " ", i mod 2, " ", i shr 1, " ", i < w\nend\n'
+            'print -7 / 2, " ", integer(65535), " ", -5 + 9, " ", abs(-3) : 4\n'
+            "print -w : 5, -w : 1, 3 - 5",
+            want="-5 -3 -1 -3 1\n-4 -2 0 -2 1\n-3 -2 -1 -2 1\n-3 -1 4    3\n"
+            "   -3-365534",
+        )
+        keys = bytes(contacts("-32768\n7\n"))
+        self.both("integer a\ninput a\nprint a\ninput a\nprint a", keys)
+        for text, key in (
+            ("integer a\ninput a", "32768\n"),
+            ("word a\ninput a", "65536\n"),
+            ("word a = 40000\nprint 2 ^ a", ""),
+            ("byte t[4]\nword a = 1234\nt[0 : 3] = a", ""),
+            ("byte t[4]\nword a = number(t[0 : 3])", ""),
+            ('byte t[4]\nword a = 3\nprint t[a : 3] == "A"', ""),
+        ):
+            with self.subTest(text):
+                key = bytes(contacts(key))
+                self.assertRegex(screen(typed(text, key)[1]), r"\?[37] ")
+                with self.assertRaisesRegex(ValueError, "fault"):
+                    compiled(text, key)
+
+    def test_uses_that_are_refused(self):
+        head = "byte t[4]\nword w\n"
+        for text, why in (
+            ("for i = -3 to 3\nend", "needs integer i"),
+            ("w = t[0 : 2]", "needs == or !="),
+            ("w = number(5)", "needs name"),
+            ('t[0 : 2] = "AB"', "needs name"),
+            ("w = 2 ^ -1", "power"),
+            ("byte b = -1 / 0", "zero"),
+        ):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, why):
+                keyboard_source(head + text)
 
     def test_random_programs(self):
         for seed in range(60):

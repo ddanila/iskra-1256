@@ -6,17 +6,41 @@ import unittest
 from pathlib import Path
 
 from tools.interactive.examples import EXAMPLES
-from tools.interactive.release import replay, verify
+from tools.interactive.release import EDIT, PARTS, replay, verify
 from tools.interactive.rom.machine import after, contacts, session
 from tools.trainer import KEYS
 
 PRECEDENCE = {
     **{"or": 1, "xor": 2, "and": 3},
     **dict.fromkeys(("<", ">", "<=", ">=", "==", "!="), 4),
-    **{"shl": 5, "+": 6, "-": 6, "*": 7, "/": 7, "mod": 7},
+    **{"shl": 5, "shr": 5, "+": 6, "-": 6, "*": 7, "/": 7, "mod": 7, "^": 8},
 }
-PYTHON = {"/": "//", "mod": "%", "xor": "^", "and": "&", "or": "|"}
+PYTHON = {"xor": "^", "and": "&", "or": "|"}
 VALUES = dict(a=7, bb=300, c3=65000, total=0)
+SIGNED = dict(low=-5, far=-32768)
+
+
+def with_sign(n):
+    return n - 65536 if n > 32767 else n
+
+
+def work_out(op, x, y, sign):
+    """The value of x op y, as the language defines it."""
+    if op == "^":
+        return pow(x, y, 65536)
+    if op in ("shl", "shr") and y > 15:
+        return 65535 if op == "shr" and sign and x > 32767 else 0
+    if op == "shl":
+        return x << y & 65535
+    if sign:
+        x, y = with_sign(x), y if op == "shr" else with_sign(y)
+    if op == "shr":
+        return x >> y & 65535
+    if op in ("/", "mod"):
+        quotient = abs(x) // abs(y)
+        quotient = quotient if (x < 0) == (y < 0) else -quotient
+        return (quotient if op == "/" else x - quotient * y) & 65535
+    return int(eval(f"{x} {PYTHON.get(op, op)} {y}")) & 65535
 
 
 def play(*parts):
@@ -27,10 +51,14 @@ def play(*parts):
 
 
 class Random:
-    def __init__(self, seed):
+    def __init__(self, seed, sign=False):
         self.rng = random.Random(seed)
+        self.sign = sign
 
     def atom(self):
+        if self.sign and self.rng.random() < 0.4:
+            name = self.rng.choice(list(SIGNED))
+            return name, SIGNED[name] & 65535
         if self.rng.random() < 0.5:
             name = self.rng.choice(list(VALUES))
             return name, VALUES[name]
@@ -43,7 +71,12 @@ class Random:
             text, value = self.expression(depth - 1)
             return f"({text})", value
         text, value = self.atom()
-        if kind > 0.9:
+        if self.sign and kind > 0.92:
+            n = with_sign(value)
+            if self.rng.random() < 0.5:
+                return f"integer({text})", value
+            return f"abs({text})", abs(n) & 65535
+        if self.sign and kind > 0.86:
             return "-" + text, -value & 65535
         return ("not " + text, int(not value)) if kind > 0.8 else (text, value)
 
@@ -52,13 +85,14 @@ class Random:
         for _ in range(self.rng.randint(0, 4)):
             op = self.rng.choice(list(PRECEDENCE))
             right = {"/": ("7", 7), "mod": ("7", 7), "shl": ("3", 3)}.get(op)
+            right = ("5", 5) if op == "^" else ("4", 4) if op == "shr" else right
             ops.append(op)
             items.append(right or self.operand(depth))
         text = items[0][0] + "".join(
             f" {op} {t}" for op, (t, _) in zip(ops, items[1:], strict=True)
         )
         values = [v for _, v in items]
-        for level in range(7, 0, -1):
+        for level in range(8, 0, -1):
             i = 0
             while i < len(ops):
                 if PRECEDENCE[ops[i]] != level:
@@ -66,11 +100,7 @@ class Random:
                     continue
                 op = ops.pop(i)
                 x, y = values[i], values.pop(i + 1)
-                if op == "shl":
-                    result = x << y
-                else:
-                    result = eval(f"int({x} {PYTHON.get(op, op)} {y})")
-                values[i] = result & 65535
+                values[i] = work_out(op, x, y, self.sign)
         return text, values[0]
 
     def line(self):
@@ -170,7 +200,9 @@ class ResidentRom(unittest.TestCase):
 
     def test_keys(self):
         enter = bytes([81])
-        self.check("12345\n12345", "input n\nprint n\n<RUN>", bytes([1, 2, 3, 4, 5]) + enter)
+        self.check(
+            "12345\n12345", "input n\nprint n\n<RUN>", bytes([1, 2, 3, 4, 5]) + enter
+        )
         self.check("1?3 1", "input n\n<RUN>", bytes([1, 44]) + enter)
         self.check("44", "key n\nprint n\n<RUN>", bytes([44]))
         self.check(
@@ -235,17 +267,26 @@ class ResidentRom(unittest.TestCase):
         self.assertEqual(lines[-1].split()[1:], ["ZZ124", "=", "24"])
 
     def test_random_expressions(self):
-        source = Random(1)
-        cases = [source.expression() for _ in range(250)]
-        cases = [c for c in cases if len(c[0]) < 90]
         setup = "".join(f"?{k} = {v}\n" for k, v in VALUES.items())
-        got = play(setup + "".join(f"= {text}\n" for text, _ in cases)).split()
-        for (text, value), out in zip(cases, got, strict=True):
-            self.assertEqual(str(value), out, text)
+        for sign in (False, True):
+            source = Random(1, sign)
+            cases = [source.expression() for _ in range(250)]
+            cases = [c for c in cases if len(c[0]) < 90]
+            rows = "".join(f"= {text}\n" for text, _ in cases)
+            if sign:
+                # The last term gives each expression a sign and changes nothing.
+                rows = "".join(f"= integer(0) + ({text})\n" for text, _ in cases)
+                cases = [(t, with_sign(v)) for t, v in cases]
+            # Integers are declared by lines, whose values RUN sets.
+            lines = "".join(f"integer {k} = {v}\n" for k, v in SIGNED.items())
+            got = play(lines + "<RUN>" + setup + rows).split()
+            for (text, value), out in zip(cases, got, strict=True):
+                self.assertEqual(str(value), out, text)
 
     def test_circuit(self):
         # replay() compares two circuit models with the fast model.
-        self.assertGreater(replay(), 0)
+        for text in (EDIT, PARTS):
+            self.assertGreater(replay(text), 0)
 
     def test_examples(self):
         # verify() compares the typed program with the compiled one.
@@ -256,22 +297,78 @@ class ResidentRom(unittest.TestCase):
     def test_every_operator_at_the_edges(self):
         edges = [0, 1, 2, 7, 8, 15, 16, 127, 128, 254, 255, 256, 257, 300, 999]
         edges += [4095, 32767, 32768, 65279, 65280, 65535]
-        for op in ("+", "-", "*", "/", "mod", "and", "or", "xor", "shl", "shr"):
+        for op in PRECEDENCE:
             pairs = [(a, b) for a in edges for b in edges]
             if op in ("/", "mod"):
                 pairs = [(a, b) for a, b in pairs if b]
-            if op == "shl":
-                want = [a << b if b < 16 else 0 for a, b in pairs]
-            elif op == "shr":
-                want = [a >> b if b < 16 else 0 for a, b in pairs]
-            else:
-                symbol = PYTHON.get(op, op)
-                want = [eval(f"{a} {symbol} {b}") for a, b in pairs]
-            for i in range(0, len(pairs), 200):
-                rows = "".join(f"= {a} {op} {b}\n" for a, b in pairs[i : i + 200])
-                got = play(rows).split()
-                expected = [str(n & 65535) for n in want[i : i + 200]]
-                self.assertEqual(got, expected, op)
+            if op == "^":
+                pairs = [(a, b) for a, b in pairs if b < 32768]
+            for sign in (False, True):
+                want = [work_out(op, a, b, sign) for a, b in pairs]
+                want = [str(with_sign(n) if sign else n) for n in want]
+                form = "= integer({}) {} {}\n" if sign else "= {} {} {}\n"
+                for i in range(0, len(pairs), 200):
+                    rows = "".join(form.format(a, op, b) for a, b in pairs[i : i + 200])
+                    self.assertEqual(play(rows).split(), want[i : i + 200], (op, sign))
+
+    def test_signs(self):
+        head = "integer a = -7\ninteger s[3]\n"
+        for want, line in (
+            ("-7", "print a"),
+            ("-7", "print a : 1"),
+            ("   -7", "print a : 5"),
+            ("65529", "w = a\nprint w"),
+            ("-3 -1", 'print a / 2, " ", a mod 2'),
+            ("1 0", 'print a < 3, " ", a > 3'),
+            ("-4", "print a shr 1"),
+            ("7", "print abs(a)"),
+            ("-32768", "print abs(-32768)"),
+            ("-3", "a /= 2\nprint a"),
+            ("-4", "s[1] = -9\ns[1] /= 2\nprint s[1]"),
+            ("65534", "print 3 - 5"),
+            ("-2", "print integer(3 - 5)"),
+            # An index does not give its element a sign.
+            ("40000", "a = 1\nword w[3]\nw[a] = 40000\nprint w[a]"),
+            ("-2-101", "for a = -2 to 1\nwrite a\nend"),
+            ("?3 3", "a = 2 ^ a"),
+        ):
+            self.runs(want, head + line)
+
+    def test_parts_of_text(self):
+        head = 'byte t[8]\nt[0] = "AB  -42 "\n'
+        for want, line in (
+            ("101", 'print t[0 : 2] == "AB", t[0 : 2] != "AB", t[0 : 4] == "AB"'),
+            ("001", 'print t[0 : 2] == "ABC", t[0 : 1] == "", t[2 : 2] == ""'),
+            ("10", "print t[2 : 1] == t[3 : 1], t[0 : 2] == t[1 : 2]"),
+            ("-41", "print 1 + integer(number(t[2 : 6]))"),
+            ("4", "print number(t[5 : 1])"),
+            ("?3 3", "print number(t[0 : 4])"),
+            ("?3 3", "print number(t[2 : 2])"),
+            ("?3 3", "print number(t[4 : 1])"),
+            ("AB   7", "t[2 : 4] = 7\nput t[0 : 6]"),
+            ("AB-123", "t[2 : 4] = -123\nput t[0 : 6]"),
+            ("?3 3", "t[2 : 4] = 12345"),
+            ("?3 3", "t[2 : 4] = -1234"),
+            ("?7 3", 'print t[7 : 2] == "A"'),
+        ):
+            self.runs(want, head + line)
+
+    def test_a_listing_can_be_typed_again(self):
+        text = """INTEGER A = -5
+BYTE T[8]
+INTEGER S[4]
+A /= 2 ^ A
+S[A MOD 2] /= A SHR 1
+T[A : 2] = ABS(A) - 1
+PROC F(X: INTEGER, Y: BYTE, Z)
+PRINT INTEGER(X) / 2 : 5, X < Y OR (Z <= A) + RANDOM(3 / A), -X
+END
+IF 1 OR T[0 : 2] = "A " AND T[0 : A / 2] != T[2 : 2] OR A < 1
+INPUT A
+END
+FOR A = -1 TO NUMBER(T[0 : 3]) >= A * (3 - A MOD 4)"""
+        listing = listing_text(play(text + "\n<LIST>"))
+        self.assertEqual([r.strip() for r in listing.split("\n")], text.split("\n"))
 
     def test_random_edits(self):
         for seed in range(6):

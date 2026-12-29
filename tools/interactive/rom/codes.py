@@ -10,11 +10,11 @@ from ...trainer import KEYS
 # Statements. A jump target takes two bytes, which RUN fills in.
 STATEMENTS = (
     "next",  # ends a page of program
-    *("let", "addto", "subto", "multo", "divto", "leta"),
+    *("let", "addto", "subto", "multo", "divto", "sdivto", "leta", "tell"),
     *("if", "elif", "else", "endif", "while", "endw", "repeat", "until"),
     *("for", "endf", "break", "continue", "proc", "endp", "return", "end"),
-    *("call", "print", "write", "put", "input", "key", "poll", "wait", "at"),
-    *("word", "byte", "array", "warray", "pages", "table"),
+    *("call", "print", "write", "put", "input", "inputs", "key", "poll", "wait", "at"),
+    *("word", "byte", "integer", "array", "warray", "iarray", "pages", "table"),
     *("dec", "dprint", "bcdadd", "bcdsub"),
     "ask",  # input into an array
     "stop",  # ends an immediate statement
@@ -27,37 +27,60 @@ BINARY = {
     "or": 1,
     "xor": 2,
     "and": 3,
-    **dict.fromkeys(("eq", "ne", "lt", "gt", "le", "ge", "slt", "norm"), 4),
-    **dict.fromkeys(("shl", "shr"), 5),
+    **dict.fromkeys(("eq", "ne", "slt", "norm"), 4),
+    "shl": 5,
     **dict.fromkeys(("add", "sub"), 6),
-    **dict.fromkeys(("mul", "div", "mod", "qmul"), 7),
+    **dict.fromkeys(("mul", "qmul"), 7),
+    "pow": 8,
+    # From here on the result depends on the sign.
+    **dict.fromkeys(("lt", "gt", "le", "ge"), 4),
+    "shr": 5,
+    **dict.fromkeys(("div", "mod"), 7),
 }
 # What follows the index of an element that a statement changes.
 UPDATES = {"addeq": "add", "subeq": "sub", "muleq": "mul", "diveq": "div"}
 OPERATOR = {n: i for i, n in enumerate((*MARKS, *BINARY, *UPDATES))}
-SYMBOL = dict(
-    zip(
-        OPERATOR,
-        ("", ")", "]", "", ", ", " TO ", " : ", " = ", " OR ", " XOR ", " AND ")
-        + (" = ", " != ", " < ", " > ", " <= ", " >= ", " SLT ", " NORM ")
-        + (" SHL ", " SHR ", " + ", " - ", " * ", " / ", " MOD ", " QMUL ")
-        + (" += ", " -= ", " *= ", " /= "),
-        strict=True,
-    )
-)
+# In an expression with a sign, these operators have codes of their own. Adding
+# GROUPED tells the evaluator that a group follows the operator.
+GROUPED = 32
+FIRST_SIGNED = OPERATOR["lt"]
+SIGNED = {
+    n: 32 + i for i, n in enumerate(("lt", "gt", "le", "ge", "shr", "div", "mod"))
+}
+SIGNED_LOOP = GROUPED + OPERATOR["assign"]
+SIGNED_DIVEQ = 64 + OPERATOR["diveq"]
+SLOW = ("slt", "pow")  # without a routine in the main loop
+SYMBOL = dict(eol="", rp=")", rb="]", close="", comma=", ", to=" TO ", colon=" : ")
+SYMBOL |= {"assign": " = ", "eq": " = ", "ne": " != ", "lt": " < ", "gt": " > "}
+SYMBOL |= {"le": " <= ", "ge": " >= ", "add": " + ", "sub": " - ", "mul": " * "}
+SYMBOL |= {"div": " / ", "pow": " ^ "}
+SYMBOL |= {n: f" {n.upper()} " for n in "or xor and slt norm shl shr mod qmul".split()}
+SYMBOL |= {"addeq": " += ", "subeq": " -= ", "muleq": " *= ", "diveq": " /= "}
 
 # Operands. 0 to 95 stand for themselves and 128 + n for variable n.
 SMALL = 96
 OPERANDS = (
-    *("lit8", "lit16", "paren", "open", "neg", "not", "item", "witem", "random"),
-    *("text", "slice"),
+    *("lit8", "lit16", "neg", "not", "text", "signed", "paren", "open"),
+    # Inside these, signs are a matter of their own.
+    *("random", "abs", "int", "number"),
+    *("item", "witem", "slice", "same"),
 )
 OPERAND = {n: SMALL + i for i, n in enumerate(OPERANDS)}
 
 # What the scanner returns: a digit, a letter from 10, an operator from 64,
 # punctuation from 96 or a statement from 128.
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-PUNCTUATION = ("lparen", "lbracket", "random", "not", "quote", "call", "bad")
+PUNCTUATION = (
+    "lparen",
+    "lbracket",
+    "random",
+    "not",
+    "quote",
+    "call",
+    "abs",
+    "number",
+    "bad",
+)
 CLASS = {
     **{c: 10 + i for i, c in enumerate(LETTERS)},
     **{n: 64 + i for n, i in OPERATOR.items()},
@@ -90,6 +113,9 @@ WORDS = {
     "at": (201, "at_"),
     "word": (97, "word_"),
     "byte": (225, "byte_"),
+    "integer": (229, "integer_"),
+    "abs": (214, "abs"),
+    "number": (230, "number"),
     "table": (91, "table_"),
     "dec": (220, "dec_"),
     "dprint": (221, "dprint_"),
@@ -116,6 +142,7 @@ WORDS = {
     "+": (12, "add"),
     "-": (11, "sub"),
     "*": (14, "mul"),
+    "^": (142, "pow"),
     "/": (13, "div"),
     "(": (42, "lparen"),
     ")": (43, "rp"),

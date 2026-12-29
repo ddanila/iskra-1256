@@ -48,19 +48,18 @@ Every common program must still compile with native FAST and give the same resul
 The games are [ported](docs/interactive.md#ports-of-п7-programs). Next, close the gaps in
 this order. `make interactive-features` counts the programs that use each feature.
 
-1. **Small gaps in numbers and text.** Print and compare negative numbers. Add `abs`,
-   whole-number powers, comparison of texts, and conversion between numbers and texts.
-2. **Tape.** Save and load programs and data. П7 can keep a typed program and FAST
+1. **Tape.** Save and load programs and data. П7 can keep a typed program and FAST
    Interactive cannot. The eclipse film also needs data from tape.
-3. **Fractions with their functions.** Add fractions together with powers, logarithms,
+2. **Fractions with their functions.** Add fractions together with powers, logarithms,
    sines and square roots, because the П7 programs that calculate with fractions need
-   both. The workbooks and surveys wait for this.
-4. **External devices.** Read converters and drive outputs, as the crane program does.
+   both. The workbooks and surveys wait for this. Start from the
+   [notes on where they fit](docs/interactive.md#room-for-fractions).
+3. **External devices.** Read converters and drive outputs, as the crane program does.
    Checking this needs evidence about the real devices.
 
 Each addition must work in both kinds of FAST, with a П7 pair in the feature table. Add
 features while the 16 KiB ROM has room, and optimize the ROM for size when it runs out.
-Fractions will probably need that, since П7 spends about as much ROM on them as is free now.
+Fractions will need that, since П7 spends more ROM on them than is free now.
 
 Separately, speed up fixed-point multiplication in native FAST, which takes three
 times as long as the ROM over the common Mandelbrot.

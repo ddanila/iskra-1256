@@ -2,11 +2,19 @@
 
 import re
 
-from .grammar import COMPARISONS, RESERVED, Parser, Symbol, contains
+from .grammar import (
+    COMPARISONS,
+    PLAIN,
+    RESERVED,
+    SCALARS,
+    Parser,
+    Symbol,
+    contains,
+    with_sign,
+)
 from .syntax import SCREEN
 
 BYTEWISE = ("+", "-", "*", "and", "or", "xor")
-SCALAR = ("word", "byte")
 # The character of each key contact.
 GLYPHS = (
     "0123456789.-+/* ;           : , Ъ!        ()ЙЦУКЕНГШЩЗХФЫВАПРОЛД"
@@ -102,12 +110,84 @@ end""",
     word n = 0
     byte k = next_key()
     while k != 81
-        n = n * 10 + digits[k]
+        n = tenfold(n, digits[k])
         put(48 + k)
         k = next_key()
     end
     newline()
     return n
+end""",
+    "input_integer": """proc input_integer(): word
+    word n = 0
+    byte k = next_key()
+    byte minus = k
+    if k == 11
+        put(45)
+        k = next_key()
+    end
+    while k != 81
+        n = tenfold(n, digits[k])
+        put(48 + k)
+        k = next_key()
+    end
+    newline()
+    if minus != 11 and n > 32767
+        refuse()
+    end
+    return with_minus(n, byte(minus == 11))
+end""",
+    # Stop with an error, as an index outside an array does.
+    "refuse": """proc refuse()
+    word last = 65535
+    byte stop = digits[checked_index(last)]
+end""",
+    "tenfold": """proc tenfold(n: word, digit: byte): word
+    if n > 6553 or n == 6553 and digit > 5
+        refuse()
+    end
+    return n * 10 + digit
+end""",
+    "with_minus": """proc with_minus(n: word, minus: byte): word
+    if minus == 0
+        return n
+    end
+    if n > 32768
+        refuse()
+    end
+    return word(-n)
+end""",
+    "show_signed": """proc show_signed(n: word, width: byte)
+    if n < 32768
+        show(n, width)
+        return
+    end
+    n = word(-n)
+    byte size = 2
+    word limit = 10
+    while size < 6 and n >= limit
+        size += 1
+        limit *= 10
+    end
+    while width > size
+        put(32)
+        width -= 1
+    end
+    put(45)
+    show(n, 0)
+end""",
+    "power": """proc power(x: word, n: word): word
+    if n > 32767
+        refuse()
+    end
+    word result = 1
+    while n != 0
+        if (n and 1) != 0
+            result *= x
+        end
+        x *= x
+        n = n shr 1
+    end
+    return result
 end""",
     "pick": """proc pick(limit: word): word
     seed = seed * 25173 + 13849
@@ -149,12 +229,122 @@ EXTERNAL = {
 }
 
 
+# Procedures for one array each. A is its name and B that of a second one.
+PART = """proc char_A(at: word, left: byte): byte
+    if left == 0
+        return 32
+    end
+    return A[INDEX]
+end"""
+LAST = """    if left != 0
+        byte last = A[checked_index(at + word(left) - 1)]
+    end
+"""
+PARSE = (
+    """proc parse_A(at: word, left: byte): word
+"""
+    + LAST
+    + """    byte c = char_A(at, left)
+    while c == 32
+        if left == 0
+            refuse()
+        end
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    end
+    byte minus = 0
+    if c == 45
+        minus = 1
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    end
+    word n = 0
+    repeat
+        if c < 48 or c > 57
+            refuse()
+        end
+        n = tenfold(n, c - 48)
+        at += 1
+        left -= 1
+        c = char_A(at, left)
+    until c == 32
+    while left != 0
+        if char_A(at, left) != 32
+            refuse()
+        end
+        at += 1
+        left -= 1
+    end
+    return with_minus(n, minus)
+end"""
+)
+TELL = (
+    """proc tell_A(at: word, left: byte, n: word, minus: byte)
+"""
+    + LAST
+    + """    if minus != 0
+        if n < 32768
+            minus = 0
+        else
+            n = word(-n)
+        end
+    end
+    at += word(left)
+    byte c = 48
+    while c != 32 or left != 0
+        if c != 32 and left == 0
+            refuse()
+        end
+        if c == 48
+            c = 48 + byte(n mod 10)
+            n = n / 10
+        end
+        at -= 1
+        left -= 1
+        A[checked_index(at)] = c
+        if n != 0
+            c = 48
+        else if minus != 0
+            c = 45
+            minus = 0
+        else
+            c = 32
+        end
+    end
+end"""
+)
+SAME = (
+    """proc same_A_B(at: word, left: byte, other: word, size: byte): word
+"""
+    + LAST
+    + "TOUCH"
+    + """    while left != 0 or size != 0
+        if char_A(at, left) != char_B(other, size)
+            return 0
+        end
+        at += 1
+        other += 1
+        if left != 0
+            left -= 1
+        end
+        if size != 0
+            size -= 1
+        end
+    end
+    return 1
+end"""
+)
+
+
 class Native:
     """Write native FAST, whose results equal those of the keyboard machine."""
 
     def __init__(self, program):
         self.program = program
         self.used = set()
+        self.extra = {}
         self.texts = {}
         self.names = {}
         self.temporary = 0
@@ -208,8 +398,22 @@ class Native:
         if text := self.narrow(e):
             return f"word({text})"
         op, *args = e
+        if op in ("signed", "int"):
+            return self.word(args[0])
         if op == "paren":
             return f"({self.word(args[0])})"
+        if op == "abs":
+            return f"word(abs({self.integer(args[0])}))"
+        if op == "^":
+            return f"{self.use('power')}({self.word(args[0])}, {self.word(args[1])})"
+        if op == "parse":
+            return f"{self.part('parse', PARSE, args[0][1])}({self.span(args[0])})"
+        if op == "same":
+            return self.same(*args)
+        if op in PLAIN:
+            a = self.integer(args[0])
+            b = self.word(args[1]) if op == "sshr" else self.integer(args[1])
+            return f"word({a} {PLAIN[op]} {b})"
         if op == "number":
             return str(args[0])
         if op == "name":
@@ -226,11 +430,62 @@ class Native:
             return f"{self.use(op)}({self.word(args[0])}, {self.word(args[1])})"
         if op == "slt":
             a, b = map(self.word, args)
-            return f"word(integer({a}) < integer({b}))"
+            a, b = map(self.integer, args)
+            return f"word({a} < {b})"
         a, b = map(self.narrow, args)
         if not (a and b and op in (*COMPARISONS, "/", "mod", "and", "or", "xor")):
             a, b = map(self.word, args)
         return f"word({a} {op} {b})"
+
+    def integer(self, e):
+        if e[0] == "paren":
+            return self.integer(e[1])
+        n = with_sign(e[1]) if e[0] == "number" else self.word(e)
+        return f"integer({n})"
+
+    def span(self, part):
+        return f"{self.word(part[2])}, {self.byte(part[3])}"
+
+    def helper(self, name, source):
+        """Keep a procedure that belongs to an array, and what it calls."""
+        if name not in self.extra:
+            self.extra[name] = source
+            for other in HELPERS:
+                if re.search(rf"\b{other}\b", source):
+                    self.use(other)
+        return name
+
+    def part(self, name, source, symbol):
+        array = self.name(symbol)
+        self.char(array, "checked_index(at)")
+        source = re.sub(r"\bA\b", array, source).replace("_A(", f"_{array}(")
+        return self.helper(f"{name}_{array}", source)
+
+    def char(self, array, index):
+        source = re.sub(r"\bA\b", array, PART).replace("_A(", f"_{array}(")
+        self.helper(f"char_{array}", source.replace("INDEX", index))
+
+    def same(self, op, part, other):
+        touch = ""
+        if other[0] == "text":
+            text = other[1] or " "
+            b = self.texts.setdefault(text, f"text{len(self.texts)}")
+            self.char(b, "byte(at)")
+            second = f"0, {len(other[1])}"
+        else:
+            b = self.name(other[1])
+            self.char(b, "checked_index(at)")
+            touch = LAST.replace("A[", f"{b}[").replace("last", "end_")
+            touch = touch.replace("left", "size").replace("at +", "other +")
+            second = self.span(other)
+        a = self.name(part[1])
+        self.char(a, "checked_index(at)")
+        name = f"same_{a}__{b}"
+        source = SAME.replace("TOUCH", touch).replace("same_A_B", name)
+        source = source.replace("char_A", "char_" + a).replace("char_B", "char_" + b)
+        self.helper(name, re.sub(r"\bA\b", a, source))
+        text = f"{name}({self.span(part)}, {second})"
+        return text if op == "==" else f"word({text} == 0)"
 
     def index(self, symbol, e):
         if e[0] == "number":
@@ -259,7 +514,7 @@ class Native:
         self.add(f"{text} = {value}")
 
     def set(self, symbol, text):
-        value = f"word({text})" if symbol.kind == "word" else text
+        value = text if symbol.kind == "byte" else f"word({text})"
         self.add(f"{self.name(symbol)} = {value}")
 
     def say(self, text):
@@ -290,6 +545,12 @@ class Native:
         )
         self.add("end")
 
+    def do_tell(self, symbol, start, count, e):
+        name = self.part("tell", TELL, symbol)
+        span = self.span(("slice", symbol, start, count))
+        minus = int(e[0] == "signed")
+        self.add(f"{name}({span}, {self.word(e)}, {minus})")
+
     def do_update(self, op, target, e):
         if target[0] == "item" and contains(target[2], "random"):
             raise ValueError("a random index in an update")
@@ -302,12 +563,17 @@ class Native:
             value = "0"
             if e:
                 value = self.byte(e) if symbol.kind == "byte" else self.word(e)
-            self.add(f"{symbol.kind} {self.name(symbol)} = {value}")
+            self.add(f"{self.type(symbol)} {self.name(symbol)} = {value}")
         elif e:
             self.store(("name", symbol), e)
 
+    def type(self, symbol):
+        """An integer is kept as a word. The operators know its sign."""
+        kind = symbol.kind.removesuffix("s")
+        return "word" if kind == "integer" else kind
+
     def local(self, symbol):
-        return symbol.kind in SCALAR and symbol.users <= {symbol.owner}
+        return symbol.kind in SCALARS and symbol.users <= {symbol.owner}
 
     def do_array(self, symbol):
         pass
@@ -343,7 +609,10 @@ class Native:
             end = self.fresh("limit")
             self.add(f"word {end} = {self.word(limit)}")
         self.loops.append((counter, end))
-        self.add(f"if {self.name(counter)} <= {end}")
+        first, last = self.name(counter), end
+        if counter.kind == "integer":
+            first, last = f"integer({first})", f"integer(word({end}))"
+        self.add(f"if {first} <= {last}")
         self.add("while true")
 
     def step(self, loop):
@@ -374,7 +643,7 @@ class Native:
 
     def do_proc(self, symbol):
         self.body, self.base = self.procedures, 1
-        params = ", ".join(f"{self.name(p)}: {p.kind}" for p in symbol.params)
+        params = ", ".join(f"{self.name(p)}: {self.type(p)}" for p in symbol.params)
         self.add(f"proc {self.name(symbol)}({params})")
 
     def do_return(self):
@@ -394,7 +663,8 @@ class Native:
             else:
                 e, width = item
                 width = self.byte(width) if width else "0"
-                self.add(f"{self.use('show')}({self.word(e)}, {width})")
+                show = self.use("show_signed" if e[0] == "signed" else "show")
+                self.add(f"{show}({self.word(e)}, {width})")
 
     def do_print(self, items):
         self.do_write(items)
@@ -419,10 +689,10 @@ class Native:
                 self.add("end")
 
     def do_input(self, symbol):
-        text = self.use("input_number") + "()"
-        self.add(
-            f"{self.name(symbol)} = {text if symbol.kind == 'word' else f'byte({text})'}"
-        )
+        kind = "integer" if symbol.kind == "integer" else "number"
+        text = self.use("input_" + kind) + "()"
+        text = f"byte({text})" if symbol.kind == "byte" else text
+        self.add(f"{self.name(symbol)} = {text}")
 
     def do_ask(self, symbol, start, count):
         self.use("put")
@@ -489,8 +759,8 @@ class Native:
         first, start = [], []
         for s in self.program.symbols:
             name = self.name(s)
-            if s.kind in ("bytes", "words"):
-                first.append(f"{s.kind[:-1]} {name}[{s.size}]")
+            if s.kind in ("bytes", "words", "integers"):
+                first.append(f"{self.type(s)} {name}[{s.size}]")
                 i = self.fresh("i")
                 if s.size > 256:
                     start += [f"word {i} = 0", f"while {i} < {s.size}"]
@@ -502,11 +772,11 @@ class Native:
                 first.append(f"table {name} = {', '.join(values)}")
             elif s.kind == "decimal":
                 first.append(f"decimal {name} = 0")
-            elif s.kind in SCALAR and s not in self.placed:
+            elif s.kind in SCALARS and s not in self.placed:
                 if any(s in p.params for p in self.program.symbols):
                     continue
                 own = self.local(s) and not s.owner
-                (start if own else first).append(f"{s.kind} {name} = 0")
+                (start if own else first).append(f"{self.type(s)} {name} = 0")
         first += [text for name, text in CELLS.items() if name in self.used]
         first += [f'table {name} = "{text}"' for text, name in self.texts.items()]
         if "arm" in self.used:
@@ -522,6 +792,7 @@ class Native:
             if name in self.used
             for row in text.splitlines()
         ]
+        helpers += [row for text in self.extra.values() for row in text.splitlines()]
         rows = [
             *((t, 0) for t in (*external, *first, *helpers)),
             *self.procedures,
@@ -644,7 +915,20 @@ class Keyboard:
     def text(self, e):
         op, *args = e
         if op == "number":
-            return str(args[0])
+            n = with_sign(args[0])
+            if not args[1:]:
+                return str(args[0])
+            return str(n) if n < 0 else f"integer({n})"
+        if op == "signed":
+            return self.text(args[0])
+        if op in ("abs", "int"):
+            return f"{'abs' if op == 'abs' else 'integer'}({self.text(args[0])})"
+        if op == "parse":
+            return f"number({self.part(args[0])})"
+        if op == "same":
+            compare, part, other = args
+            other = f'"{other[1]}"' if other[0] == "text" else self.part(other)
+            return f"{self.part(part)} {compare} {other}"
         if op == "name":
             return self.name(args[0])
         if op == "item":
@@ -657,15 +941,18 @@ class Keyboard:
             return "-" + self.text(args[0])
         if op == "not":
             return "not " + self.text(args[0])
-        return f"{self.text(args[0])} {op} {self.text(args[1])}"
+        return f"{self.text(args[0])} {PLAIN.get(op, op)} {self.text(args[1])}"
+
+    def part(self, part):
+        _, symbol, start, count = part
+        return f"{self.name(symbol)}[{self.text(start)} : {self.text(count)}]"
 
     def items(self, items):
         for kind, *item in items:
             if kind == "text":
                 yield f'"{item[0]}"'
             elif kind == "slice":
-                symbol, start, count = item
-                yield f"{self.name(symbol)}[{self.text(start)} : {self.text(count)}]"
+                yield self.part((kind, *item))
             else:
                 e, width = item
                 yield self.text(e) + (" : " + self.text(width) if width else "")
@@ -678,11 +965,14 @@ class Keyboard:
             return f'{self.name(symbol)}[{self.text(start)}] = "{text}"'
         if op == "ask":
             return "input " + next(self.items([("slice", *args)]))
+        if op == "tell":
+            return f"{self.part(('slice', *args[:3]))} = {self.text(args[3])}"
         if op == "update":
-            return f"{self.text(args[1])} {args[0]}= {self.text(args[2])}"
+            sign = PLAIN.get(args[0], args[0])
+            return f"{self.text(args[1])} {sign}= {self.text(args[2])}"
         if op == "declare":
             symbol, value, _ = args
-            kind = "byte " if symbol.kind == "byte" else ""
+            kind = "" if symbol.kind == "word" else symbol.kind + " "
             if value:
                 return f"{kind}{self.name(symbol)} = {self.text(value)}"
             return kind + self.name(symbol) if kind else None
@@ -704,7 +994,7 @@ class Keyboard:
             )
         if op == "proc":
             params = (
-                self.name(p) + (": byte" if p.kind == "byte" else "")
+                self.name(p) + ("" if p.kind == "word" else f": {p.kind}")
                 for p in args[0].params
             )
             return f"proc {self.name(args[0])}({', '.join(params)})"

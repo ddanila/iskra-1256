@@ -7,9 +7,13 @@ import re
 from pathlib import Path
 
 from ...fast.layout import size
+from .codes import OPERATOR, SIGNED, SLOW
 
 COMPARISONS = ("eq", "ne", "lt", "gt", "le", "ge")
-ARITHMETIC = ("add", "sub", *COMPARISONS, "slt")
+ARITHMETIC = ("add", "sub", *COMPARISONS)
+
+
+CODES = OPERATOR | SIGNED
 
 
 def compare(op, x, y, yes, no):
@@ -48,14 +52,9 @@ ADD B1
 ST B1
 RET"""
         )
-    if op in COMPARISONS or op == "slt":
-        sign = (
-            "ADD B1\nXORI 128\nST B1\nADD B3\nXORI 128\nST B3\n" if op == "slt" else ""
-        )
-        op = "lt" if op == "slt" else op
+    if op in COMPARISONS:
         return (
-            sign
-            + "ADD B1\nSUB B3\nXORI 0\nBW1 low\n"
+            "ADD B1\nSUB B3\nXORI 0\nBW1 low\n"
             + compare(op, "B1", "B3", "yes", "no")
             + "low:\n"
             + compare(op, "B0", "B2", "yes", "no")
@@ -192,8 +191,140 @@ def masks():
     return text + "high0:\njoin:\nADD B6\nST B6\npage A4\nRET"
 
 
+def signed():
+    """Operators that ordinary expressions do not use. B8 holds the code."""
+    yield (
+        "slow",
+        "ADD B8\nANDI 31\nDISPATCH page(slow)\n.byte "
+        + ",".join(
+            f"lo(slow_{n})" if n else "0"
+            for n in [
+                next((s for s in (*SLOW, *SIGNED) if CODES[s] & 31 == i), None)
+                for i in range(OPERATOR["pow"] + 1)
+            ]
+        )
+        + "\n"
+        + "slt:\nlt:\nCALL flip\ngo fn_lt\n"
+        + "".join(f"{op}:\nCALL flip\ngo fn_{op}\n" for op in ("gt", "le", "ge"))
+        + """shr:
+lt B1 128 plain
+CALL invert
+CALL fn_shr
+go invert
+plain:
+go fn_shr
+div:
+go sdivide
+mod:
+go smodulo
+pow:
+go power""",
+    )
+    yield (
+        "flip",
+        "".join(f"ADD {b}\nXORI 128\nST {b}\n" for b in ("B1", "B3")) + "RET",
+    )
+    yield (
+        "invert",
+        "".join(f"ADD {b}\nXORI 255\nST {b}\n" for b in ("B0", "B1")) + "RET",
+    )
+    yield (
+        "minus",
+        """SUB B0
+ST B0
+BW2 none
+SUB B1
+SUBK 1
+ST B1
+RET
+none:
+SUB B1
+ST B1
+RET""",
+    )
+    # Divide without signs. B7 has that of the dividend and B9 of the quotient.
+    yield (
+        "sizes",
+        """set B7
+set B9
+lt B3 128 second
+CALL negate
+inc B9
+second:
+lt B1 128 ready
+CALL minus
+inc B7
+ADD B9
+XORI 1
+ST B9
+ready:
+go split""",
+    )
+    yield (
+        "sdivide",
+        """CALL sizes
+set B7 B9
+turn:
+eq B7 0 done
+go minus
+done:
+RET""",
+    )
+    yield (
+        "smodulo",
+        """CALL sizes
+set B0 B4
+set B1 B5
+go sdivide_turn""",
+    )
+    # Square for each bit of the exponent from the top, and multiply for a one.
+    yield (
+        "power",
+        """ge B3 128 bad
+set A2 B0
+set A5 B1
+set B7 B2
+set B9 B3
+set B0 1
+set B1
+set BC 16
+loop:
+ne B1 0 square
+eq B0 1 shift
+square:
+set B2 B0
+set B3 B1
+CALL fn_mul
+shift:
+set BD B9
+ADD B9
+ADD B9
+ST B9
+ADD B7
+ADD B7
+ST B7
+BW2 carry
+JMP test
+carry:
+inc B9
+test:
+lt BD 128 next
+set B2 A2
+set B3 A5
+CALL fn_mul
+next:
+dec BC
+ne BC 0 loop
+RET
+bad:
+set err 3
+go failed""",
+    )
+
+
 def routines():
     """Shorter work for small numbers, which most programs use."""
+    yield from signed()
     yield "mask", masks()
     # x or y = x + y - (x and y), and one more time for xor.
     for name, low, high in (

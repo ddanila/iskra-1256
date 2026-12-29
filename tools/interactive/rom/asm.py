@@ -25,7 +25,7 @@ stepk paused ipo ipb valid seed seed2 nend nsave nrec
 kind newkind want fresh slot lv prec items sliced len
 block ln ln2 wp last size eo nest from from2 upto upto2 mute
 width digits origin made argc argo argp column held
-depth opos unary block2""".split()
+depth opos unary block2 signs begun sign""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
 assert max(RAM.values()) < 0x70, max(RAM.values())
 PREFIX = {
@@ -160,8 +160,12 @@ def macro(body, pool):
     )
 
 
-def place(routines, fixed):
-    """Pack routines into ROM pages. A fixed routine names its page."""
+def place(routines, fixed, hot):
+    """Pack routines into ROM pages. A fixed routine names its page.
+
+    The hot ones go first, so they share the lower half and call each other
+    without BANK.
+    """
     pool = Pool()
     if clash := {name for name, _, _ in routines} & set(CELLS):
         raise ValueError(f"routines named as cells: {clash}")
@@ -189,7 +193,9 @@ def place(routines, fixed):
     for name, page in fixed.items():
         at[name] = page * 256
         free[page] -= cost[name]
-    for name in sorted(cost, key=cost.get, reverse=True):
+    if unknown := set(hot) - set(cost):
+        raise ValueError(f"no routines {unknown}")
+    for name in sorted(cost, key=lambda n: (n not in hot, -cost[n])):
         if name in at:
             continue
         page = next((i for i, n in enumerate(free) if n >= cost[name]), None)

@@ -5,14 +5,32 @@ except inside a handler. A3 is a stack in the upper half of page zero, A1 the
 variable that a statement assigns.
 """
 
-from .codes import BINARY, COMMANDS, MARKS, OPERAND, SMALL, STATEMENTS, UPDATES
+from .codes import (
+    BINARY,
+    COMMANDS,
+    GROUPED,
+    MARKS,
+    OPERAND,
+    OPERATOR,
+    SIGNED,
+    SIGNED_DIVEQ,
+    SIGNED_LOOP,
+    SLOW,
+    SMALL,
+    STATEMENTS,
+    UPDATES,
+    WORDS,
+)
 
 FUNCTION = {"and": "fn_band", "or": "fn_bor", "xor": "fn_bxor"}
 FUNCTION |= {"div": "divide", "mod": "modulo"}
 SAME = {"endif": "skip2", "elif": "leave", "else": "leave", "break": "leave"}
 SAME |= {"continue": "leave", "endw": "leave", "return": "endp"}
-SAME |= {"byte": "word", "warray": "array", "pages": "array", "table": "array"}
+SAME |= {"byte": "word", "integer": "word"}
+SAME |= dict.fromkeys(("warray", "iarray", "pages", "table"), "array")
 MISSING = "end"
+CONTACT = {word: contact for word, (contact, _) in WORDS.items()}
+SHELVED = ("B0", "B1", "argo", "argp", "A1")
 
 
 def push(*cells):
@@ -58,8 +76,8 @@ inc A0
 go next""",
     )
     yield "array", "go skipline"
-    for name in ("add", "sub", "mul", "div"):
-        fn = FUNCTION.get(name, "fn_" + name)
+    for name in ("add", "sub", "mul", "div", "sdiv"):
+        fn = "sdivide" if name == "sdiv" else FUNCTION.get(name, "fn_" + name)
         yield name + "to", f"CALL amend\nCALL {fn}\ngo save"
     yield (
         "leta",
@@ -113,7 +131,8 @@ ready:
 """
         + pop("B3", "B2")
         + "".join(f"eq argc !{u} {b}\n" for u, b in list(UPDATES.items())[:3])
-        + "CALL divide\nJMP done\n"
+        + f"eq argc {SIGNED_DIVEQ} signed\nCALL divide\nJMP done\n"
+        + "signed:\nCALL sdivide\nJMP done\n"
         + "".join(f"{b}:\nCALL fn_{b}\nJMP done\n" for b in list(UPDATES.values())[:3])
         + "done:\npage A4\ngo s_leta_put",
     )
@@ -132,7 +151,8 @@ go next"""
         yield name, test
     yield (
         "for",
-        "inc A0\nADD [A0]\nADD [A0]\nST A1\ninc A0\nCALL eval\nCALL setvar\npage A4\n"
+        "inc A0\nADD [A0]\nADD [A0]\nST A1\ninc A0\nset argc [A0]\n"
+        + "CALL eval\nCALL setvar\npage A4\n"
         + """CALL eval
 inc A0 2
 set [A0] B0
@@ -148,6 +168,11 @@ set B0 [A2]
 inc A2
 set B1 [A2]
 page A4
+ne argc """
+        + str(SIGNED_LOOP)
+        + """ plain
+CALL flip
+plain:
 CALL fn_le
 ne B0 0 yes
 go jump
@@ -286,7 +311,9 @@ ne [A0] #text value
 CALL inline
 JMP sep
 value:
+eq [A0] #signed signed
 dec A0
+work:
 CALL eval
 set width
 ne [A0] !colon show
@@ -297,7 +324,7 @@ set width B0
 set B0 argo
 set B1 argp
 show:
-CALL decimal
+CALL number_out
 page A4
 sep:
 eq [A0] !comma loop
@@ -305,7 +332,33 @@ eq items 0 done
 CALL newline
 done:
 CALL listen
-go next""",
+go next
+signed:
+set sign 1
+JMP work""",
+    )
+    # A text of digits in name[from : count].
+    yield (
+        "tell",
+        "CALL span\n"
+        + push("B7", "A5", "BE")
+        + """page A4
+inc A0
+eq [A0] #signed signed
+dec A0
+work:
+CALL eval
+"""
+        + pop("BE", "A5", "B7")
+        + """set width BE
+set mute 2
+CALL number_out
+set mute
+page A4
+go next
+signed:
+set sign 1
+JMP work""",
     )
     yield (
         "put",
@@ -329,6 +382,10 @@ CALL listen
 go next""",
     )
     yield (
+        "inputs",
+        "set sign 1\ngo s_input",
+    )
+    yield (
         "input",
         """inc A0
 CALL readnumber
@@ -337,6 +394,7 @@ eq err 94 stop
 go failed
 stop:
 set err
+set sign
 dec A0 2
 go stopline
 fine:
@@ -675,6 +733,8 @@ go prompt""",
         "failed",
         """set ln
 set ln2
+set sign
+set mute
 eq A4 1 told
 set paused
 set ipo A0
@@ -791,6 +851,7 @@ ADDK 1
 ST A1
 eq B8 0 procs
 lt B9 3 more
+eq B9 8 more
 page 1
 set A5 A2 1
 set [A5]
@@ -932,7 +993,12 @@ page A4
 ADD B8
 DISPATCH page(ops)
 .byte """
-        + ",".join(["0"] * (len(MARKS) + 32) + [f"lo(ops_f{b})" for b in BINARY])
+        + ",".join(
+            ["0"] * (len(MARKS) + GROUPED)
+            + [f"lo(ops_f{'slow' if b in SLOW else b})" for b in BINARY]
+            + ["0"] * len(UPDATES)
+            + ["lo(ops_fslow)"] * len(SIGNED)
+        )
         + """
 first:
 dec A3 2
@@ -951,15 +1017,31 @@ DISPATCH page(ops)
 .byte """
         + ",".join(
             [f"lo(ops_{'up' if m in ('rp', 'close') else 'end'})" for m in MARKS]
-            + [f"lo(ops_o{b})" for b in BINARY]
-            + ["0"] * (32 - len(BINARY))
+            + [f"lo(ops_o{'slow' if b in SLOW else b})" for b in BINARY]
+            + ["0"] * len(UPDATES)
+            + ["lo(ops_oslow)"] * len(SIGNED)
+            + ["0"] * (GROUPED + len(MARKS) - 32 - len(SIGNED))
             + ["lo(ops_group)"] * len(BINARY)
+            + ["0"] * len(UPDATES)
+            + ["lo(ops_group)"] * len(SIGNED)
         )
         + "\nend:\nRET\nup:\ngo outgroup\ngroup:\ngo ingroup\n"
+        + "oslow:\nCALL hold\nCALL operand\nCALL release\nfslow:\nCALL slow\nJMP loop\n"
         + "".join(
             f"o{b}:\nCALL operand\nf{b}:\nCALL {FUNCTION.get(b, 'fn_' + b)}\nJMP loop\n"
             for b in BINARY
+            if b not in SLOW
         ),
+    )
+    yield "hold", "set B8 [A0]\n" + push("B8") + "page A4\nRET"
+    yield "release", pop("B8") + "page A4\nRET"
+    yield (
+        "absolute",
+        """CALL group
+lt B3 128 done
+go negate
+done:
+RET""",
     )
     yield (
         "operand",
@@ -1015,10 +1097,19 @@ set B3
 RET
 ptext:
 pslice:
-RET
+go s_wrong
+psigned:
+go operand
 pparen:
 popen:
+pint:
 go group
+pabs:
+go absolute
+pnumber:
+go convert
+psame:
+go same
 prandom:
 go chance
 pitem:
@@ -1229,6 +1320,148 @@ JMP loop
 done:
 RET""",
     )
+    # A5:B7 and BE hold the first part or text, then the second. The shorter one
+    # continues with spaces.
+    yield (
+        "same",
+        "CALL shelve\nCALL span\npage A4\nset B8 [A0]\n"
+        + push("A5", "B7", "BE", "B8")
+        + """page A4
+inc A0
+eq [A0] #text text
+CALL span
+dec A0
+JMP both
+text:
+inc A0
+set BE [A0]
+set A5 A0 1
+set B7 A4
+set A0 A0 BE
+both:
+"""
+        + pop("B8", "B9", "B6", "A2")
+        + f"""loop:
+ne B9 0 more
+ne BE 0 more
+ADDK 1
+JMP told
+more:
+set B4 32
+eq B9 0 second
+page B6
+set B4 [A2]
+dec B9
+inc A2
+ne A2 0 second
+inc B6
+second:
+CALL nextchar
+eq B4 BD loop
+told:
+ST B2
+set B3
+eq B8 {OPERATOR["eq"]} right
+ADD B2
+XORI 1
+ST B2
+right:
+go unshelve""",
+    )
+    # BD is the next element, or a space past the last.
+    yield (
+        "nextchar",
+        """set BD 32
+eq BE 0 done
+page B7
+set BD [A5]
+dec BE
+inc A5
+ne A5 0 done
+inc B7
+done:
+RET""",
+    )
+    # The number in name[from : count], with spaces around it and a minus.
+    yield (
+        "convert",
+        """CALL shelve
+inc A0
+ne [A0] #slice bad
+CALL span
+set B0
+set B1
+set B9
+lead:
+eq BE 0 bad
+CALL nextchar
+eq BD 32 lead
+ne BD 45 digit
+set B9 1
+eq BE 0 bad
+CALL nextchar
+digit:
+set A2 BD 208
+ge A2 10 bad
+CALL tenfold
+ne err 0 fail
+CALL nextchar
+ne BD 32 digit
+tail:
+eq BE 0 done
+CALL nextchar
+eq BD 32 tail
+bad:
+set err 3
+fail:
+page A4
+go failed
+done:
+CALL signed_value
+ne err 0 fail
+set B2 B0
+set B3 B1
+go unshelve""",
+    )
+    # What a statement keeps while it works out a value that holds a part.
+    yield "shelve", push(*SHELVED) + "page A4\nRET"
+    yield "unshelve", pop(*reversed(SHELVED)) + "page A4\nRET"
+    # B1:B0 times ten and the digit in A2.
+    yield (
+        "tenfold",
+        """lt B1 25 fits
+ne B1 25 over
+ge B0 154 over
+ne B0 153 fits
+ge A2 6 over
+fits:
+CALL doubleword
+set B2 B0
+set B3 B1
+CALL doubleword
+CALL doubleword
+CALL fn_add
+set B2 A2
+set B3
+CALL fn_add
+RET
+over:
+fail 3""",
+    )
+    # Negate a number that had a minus, if there is such a number.
+    yield (
+        "signed_value",
+        """eq B9 0 done
+lt B1 128 fits
+ne B1 128 over
+ne B0 0 over
+fits:
+go minus
+done:
+RET
+over:
+fail 3""",
+    )
     # Store B0 in the next element.
     yield (
         "storechar",
@@ -1253,38 +1486,45 @@ go key""",
     )
     yield (
         "readnumber",
-        f"""set B2
-set B3
-set A2
+        f"""set argo
+set argp
+set A1
 loop:
 CALL take
 eq B0 {COMMANDS["<STOP>"]} stop
 eq B0 81 done
+ne B0 {CONTACT["-"]} digit
+ne sign 1 bad
+ne A1 0 bad
+set sign 2
+set B0 45
+JMP shown
+digit:
 ge B0 10 bad
-ge B3 26 bad
-set A5 B0
-ADD B0
-ADDI 48
-ST B0
+set A2 B0
+set B0 argo
+set B1 argp
+try tenfold
+set argo B0
+set argp B1
+set B0 A2 48
+shown:
 CALL put
-set B0 B2
-set B1 B3
-CALL doubleword
-set B2 B0
-set B3 B1
-CALL doubleword
-CALL doubleword
-CALL fn_add
-set B2 A5
-set B3
-CALL fn_add
-set B2 B0
-set B3 B1
+inc A1
 JMP loop
 done:
 CALL newline
-set B0 B2
-set B1 B3
+set B0 argo
+set B1 argp
+eq sign 0 plain
+ne sign 2 above
+set B9 1
+try signed_value
+JMP plain
+above:
+ge B1 128 bad
+plain:
+set sign
 RET
 stop:
 fail 94
@@ -1304,7 +1544,35 @@ RET""",
     )
     # Return from the display to the keyboard, which is still armed.
     yield "listen", "ADDK 1\nXCHG\nANDI 0\nIO\nANDI 0\nRET"
-    yield "char", "ne mute 0 off\nCALL put\noff:\nRET"
+    # mute is 1 for no output and 2 for output into an array.
+    yield (
+        "char",
+        """ne mute 0 off
+CALL put
+RET
+off:
+ne mute 2 done
+eq BE 0 full
+go storechar
+done:
+RET
+full:
+set err 3
+go failed""",
+    )
+    # A number for print. sign is set if it may be negative.
+    yield (
+        "number_out",
+        """eq sign 0 plain
+set sign
+lt B1 128 plain
+CALL minus
+set sign 1
+eq width 0 plain
+dec width
+plain:
+go decimal""",
+    )
     # B1:B0 in decimal, right aligned in width.
     yield (
         "decimal",
@@ -1348,6 +1616,12 @@ CALL char
 dec B9
 ne B9 digits pad
 out:
+eq sign 0 unsigned
+set sign
+ADDI 45
+ST B0
+CALL char
+unsigned:
 set A1 117
 back:
 dec A1

@@ -1,0 +1,27 @@
+// © LLM, Danila Sukharev, 2026.
+// Enter a day and its temperature, such as MO and -7. 0 ends the list.
+byte day[2]
+byte coldest[2]
+integer degrees
+integer lowest = 100
+integer total = 0
+word days = 0
+while true
+    input day[0 : 2]
+    if day[0 : 2] == "0"
+        break
+    end
+    input degrees
+    total += degrees
+    days += 1
+    if degrees < lowest
+        lowest = degrees
+        coldest[0] = day[0]
+        coldest[1] = day[1]
+    end
+end
+if days > 0
+    print "AVERAGE ", total / days
+    put "COLDEST ", coldest[0 : 2]
+    print " ", lowest, ", ", abs(lowest), " BELOW ZERO"
+end
