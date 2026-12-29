@@ -245,7 +245,7 @@ number. LIST shows both sets alike.
 
 `make interactive-release` types each [example](../examples/fast/common), compares its
 output with that of the compiled program, and replays an edit session, the printer, converters
-and transfers to and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
+and transfers to and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 55.3 s, and its escape pattern
 matches an exact calculation.
 
 The ROM itself is packed when it is built. Code that several routines contain is kept
