@@ -118,7 +118,9 @@ class Program:
         """Another segment. It forgets the names of its own at the end."""
         names = self.arrays, self.tables, self.consts, self.lists, self.strings
         others = self.variables, self.shared, self.pages, self.procs, self.names
-        self.arrays, self.tables, self.consts, self.lists, self.strings = map(dict, names)
+        self.arrays, self.tables, self.consts, self.lists, self.strings = map(
+            dict, names
+        )
         self.variables = list(map(list, self.variables))
         self.pages, self.procs = list(self.pages), list(self.procs)
         self.write(0, "segment", f"def start{len(self.starts)}():")
@@ -282,7 +284,9 @@ class Program:
 
     def suits(self, n, kind):
         """Can something of this kind take the number without a conversion?"""
-        low, high = ((-256, 256), (-65536, 65536), (-129, 128), (-32769, 32768))[kind - 1]
+        low, high = ((-256, 256), (-65536, 65536), (-129, 128), (-32769, 32768))[
+            kind - 1
+        ]
         return low < n < high
 
     def minus(self, tree):
@@ -480,7 +484,9 @@ class Program:
         width = max(kinds) if kind == 0 else max(kind, wanted)
         # A number below 0 is as wide as the operation.
         first, *rest = (
-            self.fit(self.model(x), max(width, 1)) if x[0] == "number" else self.model(x)
+            self.fit(self.model(x), max(width, 1))
+            if x[0] == "number"
+            else self.model(x)
             for x in tree[1:]
         )
         if name == "not":
@@ -496,7 +502,9 @@ class Program:
                 second = self.fit(second, kinds[1])
             second = f"min({second}, 16)"
         if width > 2 and name in ("/", "mod"):
-            return self.fit(f"{'div' if name == '/' else 'rem'}({first}, {second})", width)
+            return self.fit(
+                f"{'div' if name == '/' else 'rem'}({first}, {second})", width
+            )
         sign = {"and": "&", "or": "|", "xor": "^", "/": "//", "mod": "%"}
         sign = {**sign, "shl": "<<", "shr": ">>"}.get(name, name)
         return self.fit(f"{first} {sign} {second}", width)
@@ -526,7 +534,12 @@ class Program:
         if kind > 2 or lists and share < 0.7:
             name = self.random.choice(lists)
             fast, python = self.masked(depth, calls, 31)
-            return "text", f"{name}[{fast}]", f"W['{self.lists[name][0]}'][{python}]", kind
+            return (
+                "text",
+                f"{name}[{fast}]",
+                f"W['{self.lists[name][0]}'][{python}]",
+                kind,
+            )
         if self.pages and share < 0.5:
             name, key = self.random.choice(self.pages)
             fast, python = self.value(depth, calls)
@@ -615,7 +628,9 @@ class Program:
             name = self.name()
         fast, python = given or self.value(kind=kind)
         key = self.scope + name
-        self.write(depth, f"{self.TYPES[kind]} {name} = {fast}", f"V['{key}'] = {python}")
+        self.write(
+            depth, f"{self.TYPES[kind]} {name} = {fast}", f"V['{key}'] = {python}"
+        )
         self.own.add(name)
         self.variables[kind].append((name, key))
         return name, key
