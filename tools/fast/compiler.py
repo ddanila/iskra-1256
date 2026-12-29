@@ -46,7 +46,9 @@ class Compiler(
         self.slow = set()
         self.shared_ops = set()
         self.rotated = None
-        self.safe = opt == 2 and not re.search(r"\b(?:asm|peek|poke|page)\b", source)
+        self.safe = opt == 2 and not re.search(
+            r"\b(?:asm|peek|poke|page|restart)\b", source
+        )
         self.kib = kib
         self.globals, self.procs = parse(source)
         self.externals = modules or {}

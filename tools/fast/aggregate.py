@@ -53,7 +53,7 @@ class Aggregates:
         """Whether e is an index of a common program, which is a word."""
         return self.minimal and isinstance(e, tuple) and e[:2] == ("call", "checked_index")
 
-    def bounded(self, e, limit):
+    def bounded(self, e, limit, known=None):
         if self.checked(e):
             _, v = self.value(e[2])
             if len(v) > 1:
@@ -62,7 +62,7 @@ class Aggregates:
                 return v[:1]
             t = "byte"
         else:
-            t, v = self.value(e)
+            t, v = known or self.value(e)
         if t != "byte":
             raise ValueError("expected byte index")
         masked = isinstance(e, tuple) and e[0] == "and" and isinstance(e[2], int)
@@ -94,14 +94,15 @@ class Aggregates:
         checked = self.checked(e[2])
         if len(values) > SHORT:
             return self.long_read((*e[:2], e[2][2]) if checked else e, values)
-        t, v = ("word", ()) if checked else self.value(e[2])
+        base = self.temp
+        # The index may call something, so evaluate it only once.
+        t, v = known = ("word", ()) if checked else self.value(e[2])
         if t == "byte" and isinstance(v[0], int):
             if v[0] >= len(values):
                 raise ValueError("table index out of range")
             if self.opt:
                 return (values[v[0]],)
-        base = self.temp
-        idx = self.bounded(e[2], (len(values),))
+        idx = self.bounded(e[2], (len(values),), known)
         if shared := self.shared_table(e[1], values):
             d = self.scratch()
             self.emit(*self.unspill(idx[0], base), "CALL " + shared, "ST " + d[0])

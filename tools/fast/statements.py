@@ -94,7 +94,7 @@ class Statements:
         if op in ("<", "<=") and isinstance(e, str):
             # Subtracting a register from the bound needs one jump, not two.
             cell, bound = self.lookup(e)[1][0], n - (op == "<")
-            if not cell.startswith("[") and bound >= 0:
+            if isinstance(cell, str) and cell[0] != "[" and bound >= 0:
                 self.emit(*self.load(bound), "SUB " + cell, "BW2 " + label)
                 return True
         if op in (">", "<="):
@@ -193,6 +193,10 @@ class Statements:
                 self.emit("JMP " + self.loops[-1][op == "continue"])
                 if self.opt:
                     break
+            elif op == "restart":
+                # As the Reset key does. On the UnHarvard card the monitor is there.
+                self.emit("DISPATCH 1", ".byte 0")
+                self.page = None
             elif op == "for":
                 self.counted(*s[1:])
             elif op == "while" and self.countdown(s[1], s[2]):

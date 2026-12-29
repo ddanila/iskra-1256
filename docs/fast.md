@@ -78,6 +78,9 @@ prints it. The [common examples](../examples/fast/common) all run both ways.
 * An `if` may have `else if` branches and an `else`. One `end` closes them all.
 * `break` leaves the innermost loop. `continue` starts its next pass, after
   the step of a `for` or the test of a `while` or `repeat`.
+* `restart` does what the Reset key does. The program starts again, and RAM keeps its
+  contents. On the UnHarvard card the monitor then loads the next program from cassette.
+  Only native programs know it.
 * Define a procedure as `proc add(amount: word)` and run it with `add(3)` or
   `call add(3)`. A variable declared inside a procedure is local to it.
   Recursion is rejected.

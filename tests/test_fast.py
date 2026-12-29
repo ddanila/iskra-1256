@@ -133,6 +133,24 @@ class Fast(unittest.TestCase):
             self.assertEqual(bytes(c.data[256:261]), code)
             self.assertTrue(all(c.kind[256:261]))
 
+    def test_restart_statement(self):
+        """RESTART starts the program again and keeps RAM, as the Reset key does."""
+        src = """byte cells[256]
+proc main(): byte
+    byte n = cells[7]
+    if n == 3
+        return n
+    end
+    cells[7] = n + 1
+    restart
+end"""
+        self.check(src, [], 3)
+
+    def test_constant_bound(self):
+        # A comparison of two constants used to stop the compiler.
+        src = "const low = 5\nproc main(): byte\nif low < 9\nreturn 1\nend\nreturn 0\nend"
+        self.check(src, [], 1)
+
     def test_calls(self):
         self.check(
             """const n = 3

@@ -105,6 +105,7 @@ SCREEN = (
 )
 # Text and what lies between texts. A comment ends at the end of the line.
 QUOTED = re.compile(r'"[^"]*"|(//)|.')
+SPACES = re.compile(r'("[^"]*")|\s+')
 
 
 def uncommented(line):
@@ -118,7 +119,8 @@ def logical_lines(source):
     """Yield numbered statements. A trailing comma continues on the next line."""
     held = None
     for n, line in enumerate(source.splitlines(), 1):
-        text = uncommented(line).strip()
+        # Any run of blanks outside a text counts as one space.
+        text = SPACES.sub(lambda m: m[1] or " ", uncommented(line)).strip()
         if not text:
             continue
         first, start = held or (n, "")
@@ -217,7 +219,7 @@ def parse(source):
                 if end != "end":
                     raise ValueError("expected end")
                 item = ("while", test, body, [])
-            elif s in ("break", "continue"):
+            elif s in ("break", "continue", "restart"):
                 item = (s,)
             elif s == "repeat":
                 body, end = block()

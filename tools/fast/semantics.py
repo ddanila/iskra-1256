@@ -31,7 +31,7 @@ def leaves(body):
 def returns(body):
     """A list of statements that never reaches its end needs no return there."""
     return any(
-        s[0] == "return"
+        s[0] in ("return", "restart")
         or s[0] == "if"
         and returns(s[2])
         and returns(s[3])

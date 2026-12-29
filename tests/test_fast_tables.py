@@ -34,6 +34,22 @@ class Tables(unittest.TestCase):
         src = "table t = 5,6\nproc main(a: byte): byte\nreturn t[a] + t[1 - a]\nend"
         self.assertNotIn("shared table", self.check(src, 11, [1]).decisions)
 
+    def test_index_is_evaluated_once(self):
+        # An index that calls a procedure used to call it twice.
+        for values in ([4, 5, 6, 7], list(range(4, 44))):
+            src = f"""table t = {rows(values)}
+byte calls = 0
+proc next(): byte
+    calls += 1
+    return calls
+end
+proc main(): word
+    byte a = t[next() and 3]
+    byte b = t[next()]
+    return word(a) * 256 + word(b * 16 + calls)
+end"""
+            self.check(src, 5 * 256 + 6 * 16 + 2)
+
     def test_every_index_and_bank(self):
         # Forty tables fill more than one bank of 8 KiB.
         tables = {
