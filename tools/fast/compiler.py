@@ -46,10 +46,14 @@ class Compiler(
         self.slow = set()
         self.shared_ops = set()
         self.rotated = None
-        self.safe = opt == 2 and not any(
-            re.search(r"\b(?:asm|peek|poke|page|restart)\b", uncommented(line))
+        words = {
+            word
             for line in source.splitlines()
-        )
+            for word in re.findall(r"\w+", uncommented(line))
+        }
+        # Raw memory and assembly can see any cell at any time.
+        self.hides = opt == 2 and not words & {"asm", "peek", "poke"}
+        self.safe = self.hides and not words & {"page", "restart"}
         self.kib = kib
         self.globals, self.procs = parse(source)
         self.externals = modules or {}

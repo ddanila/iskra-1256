@@ -89,25 +89,24 @@ result compiles it again to the same bytes. The Python compiler takes part only 
 build the first copy. `make fast-self` repeats the whole chain in simulation and then
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
-The compiler needs 8 KiB of data RAM. The programs it makes run with 4 KiB unless their
-arrays need more. It has two parts, and the second replaces the first in program RAM:
+Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 16. The
+programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
-   [reader](../examples/fast/self/reader.fast), the source and the
-   [writer](../examples/fast/self/writer.fast).
-2. The reader takes the source from tape zone by zone and keeps about one byte for each
-   word, called a token below. It places the variables and replaces the constants. Then
-   it executes `restart`, and the monitor loads the writer from the same cassette. The
-   tokens stay in data RAM.
-3. The writer goes over the tokens until no address changes any more, usually four times.
-   This needs no tape, so a wrong program is found before anything is recorded.
-4. The screen shows `NEW TAPE`. Put in a blank cassette and press any key. One more pass
-   records the program zone by zone, rewinds and shows `OK`.
-5. СБРОС starts the monitor, which loads the new program. It ends at $2002 with the
-   result of `main` in B0.
+   [compiler](../examples/fast/self/compiler.fast) and behind it the source.
+2. The compiler reads the source zone by zone and keeps about one byte for each word,
+   called a token below. It places the arrays and replaces the constants.
+3. It goes over the tokens until no address changes any more. This needs no tape, so a
+   wrong program is found before anything is recorded.
+4. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
+   blank one and press any key but `N`. One more pass records the program, rewinds and
+   shows `OK`. СБРОС starts the monitor, which loads the new program.
+5. With `N` the same cassette stays in. The program goes **behind its source and over
+   whatever follows there**. Then the tape winds to its start, the compiler skips itself
+   and the source, and the program starts by itself.
 
-The two parts are separate sources, so the compiler compiles itself in two runs. To
-compile another source and keep the cassettes:
+A program ends at $2002 with the result of `main` in B0. To compile another source and
+keep the cassettes:
 
 ```sh
 python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
@@ -123,20 +122,24 @@ same source with the same result.
   table has up to 224 numbers and characters.
 * Procedures take bytes and pages and may return a byte. Define one before you call it.
   `main` comes last and has no parameters.
-* `if`, `else if`, `else`, `while`, `while true`, `break`, `return` and `restart`. A
-  condition is one comparison, or a value that counts as true unless it is 0.
-* `=`, `+=` and `-=`. An expression begins with a variable, a number, a call or an
-  element. Then `+` and `-` follow with a variable or a number, and last `and` and `or`
-  with a number.
-* An element that gets a value has an index of one variable or number, or the sum of two.
-* Only the first argument of a call may call something itself.
-* `io(command)` and `xchg(output)` drive the devices.
+* `if`, `else if`, `else`, `while`, `while true`, `repeat` and `until`, `for` with `to` or
+  `downto`, `break`, `continue`, `return` and `restart`.
+* A condition is a value that counts as true unless it is 0, or comparisons with `and` and
+  `or` between them. Only the first comparison may call something, since the Python
+  compiler would carry out later calls in any case.
+* `=`, `+=` and `-=`, for variables and elements. Expressions have `+`, `-` and brackets.
+  `and`, `xor` and `or` take a number on their right.
+* An argument behind the first one may only call what is defined before the procedure
+  that gets it.
+* `io(command)`, `xchg(output)` and `poll()` drive the devices.
+
+The larger types, products, shifts, `not`, strings and assembly are missing.
 
 Indent with spaces, and use ASCII outside comments. Names have up to 15 small letters,
-digits and `_`. There is room for 5,119 tokens, 2 KB of names, 108 variables and
-parameters, 63 procedures, 7 tables and 255 jump targets. A name takes its length and 3
-bytes more. An `if`, an `else`, a `while` and a table take one target each. Blocks may be
-16 deep.
+digits and `_`. The global variables and those of one procedure may be 83 together. There
+is room for 100 procedures, 16 arrays, 7 tables and 3 KB of names, where a name takes its
+length and 3 bytes more. Blocks may be 16 deep. With 8 KiB of data RAM the source may have
+2,816 tokens, and with 16 KiB 11,008.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
 the line. Code 2 stands for a statement with more than 253 bytes of code, 4 also for a
@@ -147,34 +150,37 @@ source does. **Three mistakes stay unnoticed** that the Python compiler finds: m
 
 ### What it takes
 
-A zero byte ends the source on tape, and more zeros fill the zone. Every variable has a
-cell of its own, and the first ones get the registers. A jump takes two bytes within its
-page and three to another one. The first pass takes all jumps for short ones, and a pass
-that finds a long one makes the compiler go over the program again. A statement that does
-not fit the rest of a page begins the next one. The last argument of a call goes over in
-ACC, so that the procedure stores it once for all its callers. This makes the code smaller
-than that of the Python compiler, which prefers speed in more places.
+A zero byte ends the source on tape, and more zeros fill the zone.
 
-| Compile | Reader | Writer |
-|---|---:|---:|
-| Source | 12.7 KB | 21.7 KB |
-| Program by the Python compiler | 2,453 bytes | 4,382 bytes |
-| Program by the Iskra | 1,965 bytes | 3,406 bytes |
-| Data RAM written | 4,505 bytes | 6,896 bytes |
-| Call depth | 13 of 16 | 14 of 16 |
-| From power-on to `OK` | 9.1 s of processor time | 19.4 s of processor time |
-| Zones read and recorded | 80 and 9 | 115 and 15 |
+The first 13 global variables have fixed cells, most of them registers. The next cells
+belong to the procedures. Two procedures share them if neither runs while the other one
+waits. The rest of the global variables follow. A jump takes two bytes within its page and
+three to another one. The first pass takes all jumps for short ones, and later passes
+lengthen those that leave their page. The compiler tries each statement first, and one
+that does not fit the rest of a page begins the next one. The last argument of a call goes
+over in ACC, so that the procedure stores it once for all its callers.
+
+| | The compiler compiles itself |
+|---|---:|
+| Source | 42.8 KB |
+| Program by the Python compiler | 7,624 bytes |
+| Program by the Iskra | 7,249 bytes |
+| Data RAM written | 13,860 bytes |
+| Call depth | 15 of 16 |
+| From power-on to `OK` | 63 s of processor time |
+| Zones read and recorded | 199 and 30 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about
-two minutes to the first run and two and a half to the second.
+five minutes.
 
 The [tests](../tests/test_fast_self.py) compare random programs with a model of the
-language, with both generations of the compiler and with the Python compiler. They check
-the errors, the limits and incomplete tapes. RAM holds random bytes at power-on. The
-circuit model repeats the work of both parts up to `NEW TAPE`, for each source of the
-compiler, and the run of GCD. It agrees at every instruction. It cannot change cassettes,
-so the recording has run on the functional processor only.
+language, with two generations of the compiler and with the Python compiler. They check
+the errors, the limits, incomplete tapes and the way with one cassette. RAM holds random
+bytes at power-on. The circuit model repeats the compilation of GCD up to `NEW TAPE`, for
+two generations of the compiler, and the run of the result. It agrees at every
+instruction. It has 8 KiB of data RAM and cannot change cassettes, so the compiler has
+compiled itself and recorded programs on the functional processor only.
 
 ## Monitor protocol
 

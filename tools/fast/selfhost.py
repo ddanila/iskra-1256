@@ -23,11 +23,11 @@ CHANGER = Path("build/fast/changer")
 OUT = Path("build/fast/self")
 # Programs that the Iskra compiled end here and leave their result in B0.
 STOP, RESULT = 0x2002, 32
-RUN_KEY = 0x4C
-# The compiler needs this much data RAM. What it makes runs with less.
-KIB = 8
-# The two programs that make up the compiler.
-PARTS = "reader", "writer"
+# Contacts of Y and N, which answer whether there is a new cassette.
+YES, NO = 184, 177
+# With this much data RAM the compiler can compile itself. Short programs need only
+# LEAST, and the circuit model has no more than that.
+KIB, LEAST = 16, 8
 
 
 @dataclass
@@ -51,28 +51,27 @@ def loader():
     return bytes(check(monitor())["bytes"][:8192])
 
 
-def source(part):
-    return (HERE / f"self/{part}.fast").read_text()
+@lru_cache
+def source():
+    return (HERE / "self/compiler.fast").read_text()
 
 
 @lru_cache
-def built(part):
-    """A part of the compiler as the Python compiler builds it."""
-    files = {part + ".fast": source(part)}
+def built():
+    """The compiler as the Python compiler builds it."""
+    files = {"compiler.fast": source()}
     return build(
-        dict(entry=part + ".fast", files=files, target="unharvard", opt="s", kib=KIB)
+        dict(entry="compiler.fast", files=files, target="unharvard", opt="s", kib=KIB)
     )
 
 
 @lru_cache
 def generation(n):
-    """The tapes of both parts. The first ones come from the Python compiler, and each
-    later pair was compiled on the Iskra by the pair before it."""
+    """A cassette with the compiler. The first one comes from the Python compiler, and
+    the one before compiled each later one on the Iskra."""
     if n == 1:
-        return tuple(bytes(built(part)["debug"]["tape"]) for part in PARTS)
-    return tuple(
-        compile_and_run(source(part), execute=False, by=n - 1)["tape"] for part in PARTS
-    )
+        return bytes(built()["debug"]["tape"])
+    return compile_and_run(source(), execute=False, by=n - 1)["tape"]
 
 
 def machine(*actions):
@@ -99,9 +98,8 @@ def zones(text):
 
 
 def input_tape(text, by=1):
-    """The first cassette, with the source between the parts of the compiler."""
-    reader, writer = generation(by)
-    return reader + zones(text) + writer
+    """The first cassette, with the source behind the compiler."""
+    return generation(by) + zones(text)
 
 
 class Error(ValueError):
@@ -112,7 +110,7 @@ class Error(ValueError):
         self.code, self.line = map(int, shown[1:].split())
 
 
-def compile_and_run(text, seed=1, execute=True, by=1):
+def compile_and_run(text, seed=1, execute=True, by=1, kib=KIB):
     """Compile from tape to tape and start the result with Reset.
 
     The result holds the runs, the recorded cassette, and both memories at the end.
@@ -122,13 +120,13 @@ def compile_and_run(text, seed=1, execute=True, by=1):
             Path(folder, n) for n in ("in", "out", "ram", "code")
         )
         tape.write_bytes(input_tape(text, by))
-        actions = [f"kib={KIB}", f"insert={tape}", f"power={seed}", "run"]
+        actions = [f"kib={kib}", f"insert={tape}", f"power={seed}", "run"]
         stops = machine(*actions)
         if stops[0].why != "key":
             if stops[0].shown.startswith("?"):
                 raise Error(stops[0].shown)
             raise ValueError(f"the compiler stopped: {stops[0]}")
-        actions += ["insert=", f"key={RUN_KEY}", "run", f"save={made}"]
+        actions += ["insert=", f"key={YES}", "run", f"save={made}"]
         if execute:
             actions += ["reset", "run", f"ram={ram}", f"program={program}"]
         stops = machine(*actions)
@@ -146,18 +144,34 @@ def compile_and_run(text, seed=1, execute=True, by=1):
         return result
 
 
+def compile_and_go(text, seed=1, by=1, kib=KIB):
+    """Do it all with one cassette. The program lands behind its source and starts.
+
+    Return its result and the cassette.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        tape, ram = Path(folder, "tape"), Path(folder, "ram")
+        tape.write_bytes(input_tape(text, by))
+        actions = [f"kib={kib}", f"insert={tape}", f"power={seed}", "run"]
+        actions += [f"key={NO}", "run", f"ram={ram}", f"save={tape}"]
+        last = machine(*actions)[1]
+        if last.why != "stop" or last.pc != STOP:
+            raise ValueError(f"the program stopped: {last}")
+        return ram.read_bytes()[RESULT], tape.read_bytes()
+
+
 def replay(tape, steps):
     """Boot a cassette on the circuit model beside the functional one.
 
     Return the first difference. The circuit model stops where a key is awaited.
     """
-    debug = dict(kib=KIB, initial={}, pcs={}, tape=tape, loader=loader())
+    debug = dict(kib=LEAST, initial={}, pcs={}, tape=tape, loader=loader())
     return difference(dict(bytes=b"", kind=b"", debug=debug), steps)
 
 
-def figures(made, tape):
+def figures(made):
     """What one compilation took, from power-on to OK on the display."""
-    first, second = made["stops"][:2]
+    second = made["stops"][1]
     return dict(
         bytes=len(unpack(made["tape"]).rstrip(b"\0")),
         ram=second.ram,
@@ -167,29 +181,30 @@ def figures(made, tape):
         zonesRead=second.loaded,
         zonesRecorded=second.recorded,
         rewinds=second.rewinds,
-        # The rest of the run needs another cassette, which this model cannot change.
-        circuitDifference=replay(tape, first.instructions + 8),
     )
 
 
 def report(text):
     """Compile the compiler twice on the Iskra, and a program with the result."""
-    found = {}
-    for part in PARTS:
-        link = built(part)["link"]
-        made = compile_and_run(source(part), execute=False)
-        found[part] = dict(
+    link = built()["link"]
+    made = compile_and_run(source(), execute=False)
+    found = dict(
+        compiler=dict(
             hostBytes=link["capacity"] - link["free"],
-            sourceBytes=len(source(part).encode()),
-            **figures(made, input_tape(source(part))),
-        )
-    found["generationsMatch"] = generation(2) == generation(3)
-    made = compile_and_run(text, by=2)
-    last = made["stops"][2]
+            sourceBytes=len(source().encode()),
+            **figures(made),
+        ),
+        generationsMatch=generation(2) == generation(3),
+    )
+    made = compile_and_run(text, by=2, kib=LEAST)
+    first, _, last = made["stops"]
     found["program"] = dict(
         result=made["result"],
-        **figures(made, input_tape(text, 2)),
+        **figures(made),
         runMilliseconds=round(last.ticks / 10000, 1),
+        # The rest of the compilation needs another cassette, which the circuit model
+        # cannot change.
+        circuitDifference=replay(input_tape(text, 2), first.instructions + 8),
         runCircuitDifference=replay(made["tape"], last.instructions + 8),
     )
     return made, found
@@ -208,8 +223,7 @@ def main():
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{args.source}: {exc}\n")
     args.o.mkdir(parents=True, exist_ok=True)
-    for part, tape in zip(PARTS, generation(2)):
-        (args.o / f"{part}.tap").write_bytes(tape)
+    (args.o / "compiler.tap").write_bytes(generation(2))
     (args.o / "input.tap").write_bytes(input_tape(text, 2))
     (args.o / f"{args.source.stem}.tap").write_bytes(made["tape"])
     print(json.dumps(found, indent=2))

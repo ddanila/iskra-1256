@@ -1,0 +1,2126 @@
+// © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
+// The FAST compiler that runs on the Iskra. It reads a source from tape and keeps it in
+// tokens, one byte for most words. Then it goes over the tokens, until all addresses are
+// known, and records a program for the UnHarvard card.
+// docs/unharvard.md describes the language, the tokens and the code.
+
+// Tokens. Variables follow from 48, procedures from 132, arrays from 232 and tables
+// from 248.
+const t_line = 1
+const t_skip = 2
+const t_number = 3
+const t_if = 4
+const t_else = 5
+const t_end = 6
+const t_while = 7
+const t_return = 8
+const t_break = 9
+const t_restart = 10
+const t_proc = 11
+const t_table = 12
+const t_byte = 13
+const t_page = 14
+const t_const = 15
+const t_main = 16
+const t_true = 17
+const t_plus = 19
+const t_minus = 20
+const t_and = 21
+const t_xor = 22
+const t_or = 23
+const t_set = 24
+const t_plus_set = 25
+const t_minus_set = 26
+const t_open = 27
+const t_close = 28
+const t_comma = 29
+const t_index = 30
+const t_end_index = 31
+const t_equal = 32
+const t_for = 38
+const t_to = 39
+const t_downto = 40
+const t_repeat = 41
+const t_until = 42
+const t_continue = 43
+const t_io = 44
+const t_poll = 46
+const t_variables = 48
+const t_procs = 132
+const t_arrays = 232
+const t_tables = 248
+
+byte zone[256]
+// Names. Each has its length, its letters, its token and a value.
+// Later the labels take their place: up to 255 for some procedures, with the low bytes of
+// the addresses, the high bytes and the page of the first jump. That is 128 once a jump
+// has come from another page than that of the label.
+byte pool[3072]
+const pool_end = 14
+// Procedures and tables, at their tokens. For an array the high byte is its page.
+byte proc_low[256]
+byte proc_high[256]
+// The cells of a procedure begin at its base, counted from the first one behind the
+// global variables, and end before its top. What it calls lies below.
+byte bases[256]
+byte tops[256]
+// Twice the number of parameters with 1 more for a result.
+byte shapes[256]
+// Facts about each open block.
+byte facts[256]
+const labels = 16
+const outers = 32
+const thens = 48
+const starts = 64
+const nexts = 80
+const loops = 96
+const chains = 112
+const last_chain = 111
+const counters = 128
+const limits = 144
+const fixes = 160
+// The calls, indices and sums that an expression is inside of: token, next cell and count.
+byte nest[256]
+const cells = 64
+const counts = 128
+// The tokens take the rest of RAM.
+byte tokens[256]
+const tokens_end = 64
+const ram_end = 64
+
+table known = 2, "IF", 4, 4, "ELSE", 5, 3, "END", 6, 5, "WHILE", 7, 6, "RETURN", 8, 5, "BREAK", 9, 7, "RESTART", 10, 4, "PROC", 11, 5, "TABLE", 12, 4, "BYTE", 13, 4, "PAGE", 14, 5, "CONST", 15, 4, "MAIN", 16, 4, "TRUE", 17, 3, "AND", 21, 3, "XOR", 22, 2, "OR", 23, 3, "FOR", 38, 2, "TO", 39, 6, "DOWNTO", 40, 6, "REPEAT", 41, 5, "UNTIL", 42, 8, "CONTINUE", 43, 2, "IO", 44, 4, "XCHG", 45, 4, "POLL", 46, 3, "NOT", 18, 3, "MOD", 18, 3, "SHL", 18, 3, "SHR", 18, 5, "FALSE", 18, 3, "ASM", 18, 6, "EXTERN", 18, 0
+// Signs, each with its token alone and before =.
+table signs = 43, 19, 25, 45, 20, 26, 61, 24, 32, 33, 0, 33, 62, 36, 34, 60, 35, 37, 40, 27, 0, 41, 28, 0, 44, 29, 0, 93, 31, 0, 0
+table magic = "FAST", 1, 0, 32, 0, 32
+table prompt = "NEW TAPE Y/N"
+
+// The first variables get the registers, so those with the most uses come first.
+// The current token and the place of the next one.
+byte t = 0
+byte fi = 0
+page from = tokens
+// How many blocks are open, and how many brackets and sums.
+byte depth = 0
+byte nested = 0
+// An operand is a number if fixed is 1, and otherwise a cell.
+byte value = 0
+byte fixed = 0
+// The address of the next byte of code, and the checksum.
+byte pl = 0
+byte sum = 0
+// The character that is read.
+byte c = 0
+// The token and the kind of the word that was found.
+byte found = 0
+// The place of the next name with the size of the last word, and the entry that was found.
+byte ni = 0
+page np = pool
+byte size = 0
+page fp = pool
+byte ei = 0
+byte kind = 0
+byte fresh = 0
+byte ph = 0
+// 5 after a lone operand, 4 after a sum, 3 after AND, 2 after XOR and 1 after OR.
+byte level = 0
+// The place of the next character in the zone, and that of the next token.
+byte next_c = 0
+page tp = tokens
+byte ti = 0
+// The end of the global names.
+page gp = pool
+byte gi = 0
+byte low = 0
+byte high = 0
+byte line = 1
+byte hundreds = 0
+byte skipped = 0
+byte inside = 0
+byte ended = 0
+byte first = 0
+byte touching = 0
+byte zones = 0
+// The next variable, and the first one that is not global.
+byte variable_ = t_variables
+byte local = 0
+// Where a procedure keeps its number of variables.
+page sp = tokens
+byte si = 0
+byte space = 1
+byte arrays = t_arrays
+byte procs = t_procs
+byte tables = t_tables
+
+// The passes repeat until no address changes. Then one more records the program.
+byte changed = 0
+byte recording = 0
+// Each statement is tried first, to see if it runs over the end of the page.
+byte dry = 0
+byte over = 0
+byte turning = 0
+// The labels of this procedure.
+page lows = pool
+page highs = pool
+page sources = pool
+byte label = 0
+// The last call gave no result. Something was called.
+byte void = 0
+byte called = 0
+// AND and OR end the expression.
+byte floor = 0
+byte loop = 0
+byte returned = 0
+// 0 before the procedures, 1 between them, 2 in one and 3 in main.
+byte place = 0
+byte result = 0
+// The procedure that is being compiled, its base, its first cell behind the variables,
+// the most cells it takes there and the highest top of what it calls.
+byte current = 0
+byte base_ = 0
+// So many global variables come before the cells of the procedures, which take so many.
+byte early = 0
+byte frames = 0
+byte free = 0
+byte temps = 0
+byte most = 0
+byte need = 0
+
+
+proc put(code: byte)
+    xchg(5)
+    io(0)
+    xchg(code)
+    io(9)
+end
+
+// Two digits, the first one only if it is not 0 or something came before it.
+proc number(n: byte, shown: byte)
+    byte tens = 48
+    while n >= 10
+        n -= 10
+        tens += 1
+    end
+    if tens != 48
+        shown = 1
+    end
+    if shown != 0
+        put(tens)
+    end
+    put(n + 48)
+end
+
+// Show an error as FAST Interactive does and stop.
+proc fail(code: byte)
+    put(63)
+    number(code, 0)
+    put(32)
+    if hundreds != 0
+        number(hundreds, 0)
+    end
+    number(line, hundreds)
+    while true
+    end
+end
+
+proc next_line()
+    line += 1
+    if line == 100
+        line = 0
+        hundreds += 1
+    end
+end
+
+// Read a zone at once, as the monitor does.
+proc load()
+    xchg(8)
+    io(0)
+    if io(12) != 2
+        fail(16)
+    end
+    for i = 0 to 255
+        if io(13) != 2
+            fail(17)
+        end
+        zone[i] = xchg(0)
+    end
+end
+
+// Go to the next character.
+proc advance()
+    if next_c == 0
+        load()
+        zones += 1
+    end
+    c = zone[next_c]
+    next_c += 1
+end
+
+proc skip()
+    while c == 32
+        advance()
+    end
+end
+
+proc wanted(sign: byte)
+    if c != sign
+        fail(1)
+    end
+    advance()
+end
+
+proc out(code: byte)
+    tp[ti] = code
+    ti += 1
+    if ti == 0
+        // Is there more RAM?
+        tp += 1
+        tp[0] = 90
+        if tp[0] != 90 or tp == tokens_end
+            fail(4)
+        end
+    end
+end
+
+proc letter(): byte
+    if c >= 97 and c < 123
+        return 1
+    end
+    return 0
+end
+
+proc digit(): byte
+    if c >= 48 and c < 58
+        return 1
+    end
+    return 0
+end
+
+// Read a number into high and low.
+proc numeral()
+    if digit() == 0
+        fail(1)
+    end
+    low = 0
+    high = 0
+    while digit() != 0
+        if high > 24
+            fail(3)
+        end
+        byte a = low
+        byte b = high
+        low = c - 48
+        high = 0
+        for n = 1 to 10
+            low += a
+            if low < a
+                high += 1
+            end
+            high += b
+        end
+        advance()
+    end
+end
+
+proc small()
+    numeral()
+    if high != 0
+        fail(3)
+    end
+end
+
+// Is the entry at fp and ei the name that was read last?
+proc same(): byte
+    for i = 1 to size
+        if np[ni + i] != fp[ei + i]
+            return 0
+        end
+    end
+    return 1
+end
+
+// Read a word and eind it. It is written behind the last name eirst, so the search
+// always ends. Only keep makes it stay.
+proc word()
+    if letter() == 0
+        fail(1)
+    end
+    size = 0
+    while letter() + digit() != 0 or c == 95
+        size += 1
+        if size == 16
+            fail(12)
+        end
+        np[ni + size] = c
+        advance()
+    end
+    np[ni] = size
+    fp = pool
+    ei = 0
+    while true
+        byte n = fp[ei]
+        if n == 0
+            fp += 1
+            ei = 0
+        else
+            if n == size
+                if same() != 0
+                    break
+                end
+            end
+            ei += n
+            ei += 3
+        end
+    end
+    fresh = 0
+    if fp == np and ei == ni
+        fresh = 1
+    end
+    ei += size
+    found = fp[ei + 1]
+    kind = fp[ei + 2]
+end
+
+// Keep the last word as a name. An entry never crosses the end of a page.
+proc keep(new_token: byte, new_value: byte)
+    ni += size
+    np[ni + 1] = new_token
+    np[ni + 2] = new_value
+    ni += 3
+    if ni > 236
+        np[ni] = 0
+        np += 1
+        ni = 0
+        if np == pool_end
+            fail(13)
+        end
+    end
+end
+
+proc new_name()
+    skip()
+    word()
+    if fresh == 0
+        fail(12)
+    end
+end
+
+// Nothing but a comment may follow.
+proc ending()
+    skip()
+    if c != 0 and c != 10 and c != 47
+        fail(1)
+    end
+end
+
+proc outside()
+    if inside != 0
+        fail(6)
+    end
+end
+
+proc array()
+    outside()
+    advance()
+    skip()
+    numeral()
+    skip()
+    wanted(93)
+    if low != 0
+        if high != 0
+            fail(3)
+        end
+        high = 1
+    end
+    if high == 0
+        fail(3)
+    end
+    if high > 31
+        fail(4)
+    end
+    if arrays == t_tables
+        fail(4)
+    end
+    keep(arrays, 0)
+    proc_high[arrays] = space
+    arrays += 1
+    space += high
+    if space > ram_end
+        fail(4)
+    end
+    ending()
+end
+
+// A new variable has the next token.
+proc declare(type_: byte)
+    keep(variable_, type_)
+    variable_ += 1
+    if variable_ == t_procs
+        fail(13)
+    end
+end
+
+// A variable. Its first value is an ordinary assignment.
+proc variable(type_: byte)
+    new_name()
+    if c == 91 and type_ == t_byte
+        array()
+        return
+    end
+    declare(type_)
+    skip()
+    if c == 61
+        out(variable_ - 1)
+    else
+        ending()
+    end
+end
+
+proc constant()
+    outside()
+    new_name()
+    skip()
+    wanted(61)
+    skip()
+    small()
+    keep(t_number, low)
+    ending()
+end
+
+proc values()
+    outside()
+    new_name()
+    keep(tables, 0)
+    tables += 1
+    if tables == 0
+        fail(4)
+    end
+    skip()
+    wanted(61)
+    out(t_table)
+    // The number of values comes first.
+    page cp = tp
+    byte ci = ti
+    out(0)
+    byte count = 0
+    while true
+        skip()
+        if c == 34
+            advance()
+            if c == 34
+                fail(1)
+            end
+            while c != 34
+                // The screen has other characters in the place of these.
+                if c < 32 or c > 94 or c == 36
+                    fail(1)
+                end
+                out(c)
+                count += 1
+                advance()
+            end
+            advance()
+        else
+            small()
+            out(low)
+            count += 1
+        end
+        if count > 224
+            fail(4)
+        end
+        skip()
+        if c != 44
+            break
+        end
+        advance()
+    end
+    cp[ci] = count
+    ending()
+end
+
+proc type_name()
+    skip()
+    word()
+    if found != t_byte and found != t_page
+        fail(1)
+    end
+end
+
+// The procedure ends. Note how many variables it has.
+proc leave_names()
+    sp[si] = variable_ - local
+    variable_ = local
+end
+
+proc procedure()
+    if ended != 0
+        fail(6)
+    end
+    // The names of the last procedure are gone.
+    if inside != 0
+        np = gp
+        ni = gi
+        leave_names()
+    else
+        local = variable_
+    end
+    inside = 1
+    skip()
+    word()
+    out(t_proc)
+    if fresh != 0
+        out(procs)
+        keep(procs, 0)
+        procs += 1
+        if procs == t_arrays
+            fail(13)
+        end
+    else
+        if found != t_main
+            fail(12)
+        end
+        out(t_main)
+        ended = 1
+    end
+    gp = np
+    gi = ni
+    wanted(40)
+    byte count = 0
+    skip()
+    while c != 41
+        new_name()
+        // The type comes after the name.
+        page vp = np
+        byte vi = ni + size + 2
+        declare(0)
+        count += 1
+        skip()
+        wanted(58)
+        type_name()
+        vp[vi] = found
+        skip()
+        if c != 41
+            wanted(44)
+            skip()
+            if c == 41
+                fail(1)
+            end
+        end
+    end
+    if ended != 0 and count != 0
+        fail(6)
+    end
+    advance()
+    skip()
+    byte gives = 0
+    if c == 58
+        advance()
+        type_name()
+        if found != t_byte
+            fail(1)
+        end
+        gives = 1
+    end
+    out(count)
+    out(gives)
+    sp = tp
+    si = ti
+    out(0)
+    ending()
+end
+
+proc declaration()
+    if first == 0
+        fail(1)
+    end
+    if found == t_proc
+        procedure()
+    else if found == t_table
+        values()
+    else if found == t_const
+        constant()
+    else
+        variable(found)
+    end
+end
+
+proc sign()
+    // An index follows its array at once.
+    if c == 91
+        if touching == 0
+            fail(1)
+        end
+        advance()
+        out(t_index)
+        return
+    end
+    byte i = 0
+    while signs[i] != c
+        i += 3
+        if signs[i] == 0
+            fail(1)
+        end
+    end
+    advance()
+    byte code = signs[i + 1]
+    if c == 61
+        i = signs[i + 2]
+        if i != 0
+            code = i
+            advance()
+        end
+    end
+    if code == 0
+        fail(1)
+    end
+    out(code)
+end
+
+// The counter of a loop. It is a new variable, or one of this procedure.
+proc counter()
+    skip()
+    word()
+    if fresh != 0
+        declare(0)
+        found = variable_ - 1
+    else if found < local or found >= t_procs
+        fail(12)
+    end
+    out(found)
+end
+
+proc item()
+    if letter() != 0
+        word()
+        if fresh != 0
+            fail(7)
+        end
+        byte code = found - t_proc
+        if code < 5
+            declaration()
+        else
+            out(found)
+            if found == t_number
+                out(kind)
+            end
+            touching = 0
+            if found >= t_arrays or kind == t_page
+                touching = 1
+            end
+            if found == t_for
+                counter()
+            end
+            return
+        end
+    else if digit() != 0
+        small()
+        out(t_number)
+        out(low)
+    else
+        sign()
+    end
+    touching = 0
+end
+
+// A comment, and the end of the line.
+proc comment()
+    if c == 47
+        advance()
+        wanted(47)
+        while c != 0 and c != 10
+            advance()
+        end
+    end
+    if c != 0
+        wanted(10)
+        next_line()
+    end
+end
+
+proc read_line()
+    skip()
+    if c == 10 or c == 47
+        skipped += 1
+    else
+        if skipped != 0
+            out(t_skip)
+            out(skipped)
+            skipped = 0
+        end
+        first = 1
+        repeat
+            item()
+            first = 0
+            while c == 32
+                touching = 0
+                advance()
+            end
+        until c == 0 or c == 10 or c == 47
+        out(t_line)
+    end
+    comment()
+    if skipped == 255
+        out(t_skip)
+        out(skipped)
+        skipped = 0
+    end
+end
+
+proc learn_known()
+    byte i = 0
+    while known[i] != 0
+        size = known[i]
+        np[ni] = size
+        for k = 1 to size
+            i += 1
+            np[ni + k] = known[i] or 32
+        end
+        keep(known[i + 1], 0)
+        i += 2
+    end
+end
+
+proc read_source()
+    learn_known()
+    advance()
+    while c != 0
+        read_line()
+    end
+    if ended == 0
+        fail(6)
+    end
+    leave_names()
+    out(0)
+end
+
+// Record the zone and clear it.
+proc flush()
+    byte command = 8
+    for i = 0 to 255
+        xchg(zone[i])
+        if io(command) != 2
+            fail(14)
+        end
+        command = 9
+        zone[i] = 0
+    end
+end
+
+proc next()
+    t = from[fi]
+    fi += 1
+    if fi == 0
+        from += 1
+    end
+end
+
+proc expect(token: byte)
+    if t != token
+        fail(1)
+    end
+    next()
+end
+
+// Code
+
+proc emit(code: byte)
+    if pl == 253 and turning == 0
+        over = 1
+        return
+    end
+    if recording != 0
+        zone[pl] = code
+    end
+    sum += code
+    pl += 1
+end
+
+proc emit2(a: byte, b: byte)
+    emit(a)
+    emit(b)
+end
+
+// Jump to any address. ACC is 0 here and after every jump.
+proc go(page_: byte, offset: byte)
+    emit2(48, page_)
+    emit(offset)
+end
+
+proc far(n: byte)
+    sources[n] = 128
+    changed = 1
+end
+
+proc note(n: byte)
+    if dry != 0
+        return
+    end
+    if sources[n] == 0
+        sources[n] = ph
+    else if sources[n] != ph
+        far(n)
+    end
+end
+
+// The jump to a label is short until a pass finds that it leaves the page.
+proc go_label(n: byte)
+    if sources[n] == 128
+        go(highs[n], lows[n])
+    else
+        emit2(47, lows[n])
+        note(n)
+    end
+end
+
+proc land(n: byte)
+    if dry != 0
+        return
+    end
+    if lows[n] != pl or highs[n] != ph
+        lows[n] = pl
+        highs[n] = ph
+        changed = 1
+    end
+    if sources[n] != 128
+        if sources[n] != 0 and sources[n] != ph
+            far(n)
+        else
+            sources[n] = 0
+        end
+    end
+end
+
+proc land_name(name: byte)
+    if proc_low[name] != pl or proc_high[name] != ph
+        proc_low[name] = pl
+        proc_high[name] = ph
+        changed = 1
+    end
+end
+
+// Code runs on within 256 bytes only, and only where ACC is 0 can it jump to the next
+// ones. Nothing else goes on to a new zone.
+proc turn()
+    turning = 1
+    emit2(48, ph + 1)
+    repeat
+        emit(0)
+    until pl == 0
+    turning = 0
+    ph += 1
+    if ph == 64
+        fail(4)
+    end
+    if recording != 0
+        flush()
+    end
+end
+
+// Begin a piece of at most this many bytes.
+proc room(bytes: byte)
+    byte left = 253 - pl
+    if left < bytes
+        turn()
+    end
+end
+
+// The variables take cells in this order. A6, A7 and B0 are taken.
+proc cell_of(slot: byte): byte
+    if slot < 5
+        return slot + 25
+    end
+    return slot + 28
+end
+
+proc cell_at(name: byte): byte
+    byte slot = name - t_variables
+    if name >= local
+        slot = name - local + early + base_
+    else if slot >= early
+        slot += frames
+    end
+    return cell_of(slot)
+end
+
+// A cell for a while.
+proc take(): byte
+    temps += 1
+    if temps > most
+        most = temps
+    end
+    return cell_of(free + temps - 1)
+end
+
+// ACC += cell, or with 64 store and with 192 subtract. Only registers can be subtracted.
+proc access(way: byte, cell: byte)
+    if cell < 32
+        emit(way + cell + 152)
+    else if cell < 48
+        emit(way + cell + 96)
+    else
+        if way == 0
+            emit(36)
+        else
+            emit(37)
+        end
+        emit(cell)
+    end
+end
+
+proc store(cell: byte)
+    access(64, cell)
+end
+
+proc add_number(n: byte)
+    if n == 0
+        return
+    end
+    if n < 5
+        emit(n + 107)
+    else
+        emit2(35, n)
+    end
+end
+
+proc add()
+    if fixed != 0
+        add_number(value)
+    else
+        access(0, value)
+    end
+end
+
+proc subtract()
+    if fixed != 0
+        byte k = value - 1
+        if k < 4
+            emit(k + 104)
+        else
+            add_number(0 - value)
+        end
+        return
+    end
+    if value >= 48
+        // By way of A7 and A6
+        emit(247)
+        access(0, value)
+        emit2(246, 183)
+        value = 30
+    end
+    access(192, value)
+end
+
+// ACC becomes the sum of the cell and ACC, or the cell less ACC.
+proc combine(op: byte, cell: byte)
+    if op == t_plus
+        access(0, cell)
+    else
+        emit(247)
+        access(0, cell)
+        emit(119)
+    end
+    level = 4
+end
+
+// Expressions
+
+// 1 for what can be called, 2 for what can have an index.
+proc sort(name: byte): byte
+    if name < t_io
+        return 0
+    end
+    if name < t_variables or name >= t_procs and name < t_arrays
+        return 1
+    end
+    return 2
+end
+
+// Is the next operand a number or a variable?
+proc lone(): byte
+    if t == t_number
+        return 1
+    end
+    if sort(t) == 2 and from[fi] != t_index
+        return 1
+    end
+    return 0
+end
+
+proc simple()
+    fixed = 0
+    if t == t_number
+        next()
+        fixed = 1
+        value = t
+    else
+        if t < t_variables
+            fail(1)
+        end
+        if t >= t_procs
+            fail(7)
+        end
+        value = cell_at(t)
+    end
+    next()
+end
+
+proc push(what: byte, cell: byte)
+    if nested == 32
+        fail(8)
+    end
+    nest[nested] = what
+    nest[nested + cells] = cell
+    nest[nested + counts] = 0
+    nested += 1
+end
+
+// Call a procedure. The parameters of others may wait in their cells, so those must lie
+// above everything that this one uses.
+proc call(name: byte)
+    if name == current
+        fail(10)
+    end
+    called = 1
+    void = 0
+    if name == t_io
+        emit(41)
+    else if name == t_poll
+        emit(40)
+    else if name < t_variables
+        emit(39)
+    else
+        emit2(proc_high[name] - 32, proc_low[name])
+        void = 1 - (shapes[name] and 1)
+        byte top = tops[name]
+        if top > need
+            need = top
+        end
+        byte i = nested
+        while i != 0
+            i -= 1
+            byte other = nest[i]
+            if other >= t_procs and other < t_arrays and nest[i + counts] != 0
+                if other <= name
+                    fail(6)
+                end
+                if bases[other] < top
+                    bases[other] = top
+                    changed = 1
+                end
+            end
+        end
+    end
+end
+
+// Select the page of an array.
+proc select(name: byte)
+    if name < t_procs
+        access(0, cell_at(name))
+    else
+        add_number(proc_high[name])
+    end
+    emit(63)
+end
+
+// ACC becomes the element of the array or table at index ACC.
+proc element(name: byte)
+    if name >= t_tables
+        emit2(proc_high[name] - 32, proc_low[name])
+    else
+        emit(246)
+        select(name)
+        emit(190)
+    end
+end
+
+// An operand, or as much of one as comes before its index or its first argument.
+proc operand(): byte
+    level = 5
+    void = 0
+    byte name = t
+    if name == t_number
+        simple()
+        add()
+        return 1
+    end
+    next()
+    if name == t_open or t == t_index
+        if name != t_open
+            next()
+        end
+        push(name, 0)
+        return 0
+    end
+    byte sort_ = sort(name)
+    if sort_ == 0
+        fail(1)
+    end
+    if sort_ == 1
+        expect(t_open)
+        byte slot = 0
+        if name >= t_procs
+            slot = early + bases[name]
+        end
+        if t != t_close
+            push(name, slot)
+            return 0
+        end
+        next()
+        if name >= t_procs and shapes[name] > 1 or name == t_io or name == t_io + 1
+            fail(6)
+        end
+        call(name)
+    else if name < t_procs
+        access(0, cell_at(name))
+    else if name < t_tables
+        add_number(proc_high[name])
+    else
+        fail(7)
+    end
+    return 1
+end
+
+// Go on after an operand with + - AND XOR or OR. The result is 1 if the next operand is
+// complete too.
+proc operator(): byte
+    byte op = t
+    byte new_level = 4
+    if op >= t_and
+        new_level = 24 - op
+    end
+    if level < new_level
+        fail(6)
+    end
+    level = new_level
+    next()
+    if op < t_and
+        if lone() == 0
+            byte cell = take()
+            store(cell)
+            push(op, cell)
+            return 0
+        end
+        simple()
+        if op == t_plus
+            add()
+        else
+            subtract()
+        end
+        return 1
+    end
+    simple()
+    if fixed == 0
+        fail(6)
+    end
+    byte code = 33
+    if op == t_xor
+        code = 32
+    else if op == t_or
+        code = 34
+    end
+    emit2(code, value)
+    return 1
+end
+
+// Something in brackets ends here. The result is 1 if an operand is complete.
+proc inner(): byte
+    nested -= 1
+    byte name = nest[nested]
+    byte end_ = t
+    next()
+    byte sort_ = sort(name)
+    level = 5
+    if end_ == t_end_index
+        if sort_ != 2
+            fail(1)
+        end
+        element(name)
+        return 1
+    end
+    if end_ == t_close and name == t_open
+        return 1
+    end
+    if sort_ != 1
+        fail(1)
+    end
+    byte count = nest[nested + counts] + 2
+    if end_ == t_comma
+        // The argument goes to its parameter. The last one stays in ACC, and the
+        // procedure stores it.
+        byte slot = nest[nested + cells]
+        if name >= t_procs
+            store(cell_of(slot))
+        end
+        nest[nested + cells] = slot + 1
+        nest[nested + counts] = count
+        nested += 1
+        return 0
+    end
+    if end_ != t_close
+        fail(1)
+    end
+    byte want = 2
+    if name >= t_procs
+        want = shapes[name] and 254
+    else if name == t_poll
+        want = 0
+    end
+    if count != want
+        fail(6)
+    end
+    call(name)
+    return 1
+end
+
+// Put the value of an expression into ACC, or go on after its first operand.
+proc expression(complete: byte)
+    nested = 0
+    while true
+        if complete == 0
+            complete = operand()
+        else
+            byte what = 0
+            if nested != 0
+                what = nest[nested - 1]
+                if void != 0
+                    fail(7)
+                end
+            end
+            if what == t_plus or what == t_minus
+                nested -= 1
+                combine(what, nest[nested + cells])
+                temps -= 1
+            else if t >= t_plus and t < t_set
+                if nested == 0
+                    if floor != 0 and t >= t_and
+                        return
+                    end
+                    if void != 0
+                        fail(7)
+                    end
+                end
+                complete = operator()
+            else if nested == 0
+                return
+            else
+                complete = inner()
+            end
+        end
+    end
+end
+
+proc worth(complete: byte)
+    expression(complete)
+    if void != 0
+        fail(7)
+    end
+end
+
+// The right side for a left one in ACC. The result is 0 if it is a lone operand, which
+// is not in ACC then. Otherwise it is in ACC, and the result is the cell of the left one.
+proc right(): byte
+    byte more = lone()
+    if more != 0
+        simple()
+        if t < t_plus or t >= t_set or t >= t_and and floor != 0
+            return 0
+        end
+    end
+    byte cell = take()
+    store(cell)
+    if more != 0
+        add()
+        level = 5
+        void = 0
+    end
+    worth(more)
+    temps -= 1
+    return cell
+end
+
+// Statements
+
+// Jump to the label if the comparison of ACC with the operand is false.
+proc compare(op: byte, n: byte)
+    // ACC is 0 if both are equal, and W1 tells. One branch goes on if the condition is
+    // true, and the other one leaves if it is false.
+    byte stay = 0
+    byte leave_ = 0
+    if op < 2
+        if fixed == 0
+            subtract()
+            value = 0
+        end
+        emit2(32, value)
+        stay = 45 - op
+        leave_ = op + 44
+    else
+        // Not less than 0 is the same as not more than 255.
+        if op < 4 and fixed != 0 and value == 0
+            op = 7 - op
+            value = 255
+        end
+        // W2 tells whether the first is not less, or for op 4 and 5 whether it is more.
+        byte holds = op and 1
+        if op < 4
+            subtract()
+        else if fixed != 0
+            emit2(35, 255 - value)
+        else
+            // By subtracting the first from the second, which tells the opposite.
+            emit(247)
+            access(0, value)
+            emit(119)
+            holds = 1 - holds
+        end
+        if holds != 0
+            leave_ = 46
+        else
+            stay = 46
+        end
+    end
+    if sources[n] == 128
+        if stay == 0
+            emit2(46, pl + 4)
+            stay = 47
+        end
+        emit2(stay, pl + 5)
+        go_label(n)
+    else if leave_ != 0
+        emit2(leave_, lows[n])
+        note(n)
+    else
+        emit2(46, pl + 4)
+        go_label(n)
+    end
+end
+
+// Jump to the label if one comparison is false, or a value is 0. The result is 1 for a
+// value.
+proc clause(n: byte): byte
+    worth(0)
+    byte op = t - t_equal
+    if op >= 6
+        // Any value but 0 will do.
+        fixed = 1
+        value = 0
+        compare(1, n)
+        return 1
+    end
+    if level < 4
+        fail(6)
+    end
+    next()
+    floor = 1
+    byte cell = right()
+    floor = 0
+    if cell != 0
+        // Now the sides have changed places.
+        value = cell
+        fixed = 0
+        if op > 1
+            op = 7 - op
+        end
+    end
+    compare(op, n)
+    return 0
+end
+
+proc new_label(): byte
+    label += 1
+    if label == 0
+        fail(4)
+    end
+    return label
+end
+
+// Jump to a label if the condition is false. The result is that label. It is not the
+// given one after OR.
+proc condition(n: byte): byte
+    if t == t_true
+        next()
+        return n
+    end
+    byte good = 0
+    byte value_ = clause(n)
+    while t == t_and or t == t_or
+        if t == t_or
+            if good == 0
+                good = new_label()
+            end
+            go_label(good)
+            land(n)
+            n = new_label()
+        end
+        next()
+        // The Python compiler always works out both sides if one calls something.
+        called = 0
+        if value_ + clause(n) + called != 0
+            fail(6)
+        end
+    end
+    if good != 0
+        land(good)
+    end
+    return n
+end
+
+// The beginning of a FOR loop up to its first turn.
+proc count_loop(n: byte)
+    byte cell = cell_at(t)
+    next()
+    expect(t_set)
+    byte known_ = 0
+    byte start = from[fi]
+    if t == t_number
+        known_ = 1
+    end
+    worth(0)
+    if level != 5
+        known_ = 0
+    end
+    store(cell)
+    byte op = 5
+    if t == t_downto
+        op = 2
+        facts[depth] = t_downto
+    else if t != t_to
+        fail(1)
+    end
+    next()
+    fixed = 0
+    if t == t_number
+        simple()
+        if t != t_line
+            add()
+            level = 5
+            worth(1)
+            fixed = 0
+        end
+    else
+        worth(0)
+        fixed = 0
+    end
+    if fixed == 0
+        // The limit stays in a cell until the loop ends.
+        value = take()
+        store(value)
+        known_ = 0
+    end
+    facts[depth + counters] = cell
+    facts[depth + limits] = value
+    facts[depth + fixes] = fixed
+    if known_ != 0
+        if op == 5 and start <= value
+            return
+        end
+        if op == 2 and start >= value
+            return
+        end
+    end
+    access(0, cell)
+    compare(op, n)
+end
+
+proc open(type_: byte)
+    next()
+    if depth == 16
+        fail(8)
+    end
+    byte n = new_label()
+    facts[depth] = type_
+    facts[depth + outers] = returned
+    facts[depth + loops] = loop
+    facts[depth + chains] = 0
+    returned = 0
+    if type_ != t_if
+        loop = depth + 1
+        byte start = new_label()
+        facts[depth + starts] = start
+        if type_ == t_for
+            count_loop(n)
+        end
+        land(start)
+        if type_ != t_while
+            start = new_label()
+        end
+        facts[depth + nexts] = start
+    end
+    if type_ == t_if or type_ == t_while
+        n = condition(n)
+    end
+    facts[depth + labels] = n
+    depth += 1
+end
+
+
+proc otherwise()
+    next()
+    byte top = depth - 1
+    if depth == 0
+        fail(5)
+    end
+    if facts[top] != t_if
+        fail(5)
+    end
+    byte n = new_label()
+    if returned == 0
+        go_label(n)
+    end
+    land(facts[top + labels])
+    facts[top] = t_else
+    facts[top + labels] = n
+    facts[top + thens] = returned
+    returned = 0
+end
+
+// The end of a program is at 2002, and the result of MAIN goes to B0.
+proc leave()
+    if place == 3
+        go(32, 2)
+    else
+        emit(59)
+    end
+end
+
+// Go back to the beginning of the innermost block, which is a loop.
+proc repeat_()
+    go_label(facts[depth + starts])
+end
+
+// The innermost block ends.
+proc close_block()
+    byte type_ = facts[depth]
+    if type_ != t_else or facts[depth + thens] == 0
+        returned = 0
+    end
+    land(facts[depth + labels])
+    loop = facts[depth + loops]
+    if facts[depth + outers] != 0
+        returned = 1
+    end
+end
+
+proc close()
+    next()
+    if depth == 0
+        if returned == 0
+            if result != 0
+                fail(6)
+            end
+            leave()
+        end
+        // Find the base and the top.
+        if need > bases[current]
+            bases[current] = need
+            changed = 1
+        end
+        byte top = bases[current] + free - base_ - early + most
+        tops[current] = top
+        if top < bases[current] or top > 227 - local + t_variables
+            fail(13)
+        end
+        if top > frames
+            frames = top
+            changed = 1
+        end
+        place = 1
+        return
+    end
+    repeat
+        depth -= 1
+        byte type_ = facts[depth]
+        if type_ == t_repeat
+            fail(5)
+        end
+        if type_ == t_while
+            repeat_()
+        else if type_ >= t_for
+            land(facts[depth + nexts])
+            byte cell = facts[depth + counters]
+            access(0, cell)
+            value = facts[depth + limits]
+            fixed = facts[depth + fixes]
+            if fixed == 0
+                temps -= 1
+            end
+            compare(1, facts[depth + labels])
+            access(0, cell)
+            if type_ == t_for
+                emit(92)
+            else
+                emit(88)
+            end
+            repeat_()
+        end
+        close_block()
+    until facts[depth + chains] == 0
+end
+
+proc until_()
+    next()
+    depth -= 1
+    if depth == 255
+        fail(5)
+    end
+    if facts[depth] != t_repeat
+        fail(5)
+    end
+    land(facts[depth + nexts])
+    byte n = condition(new_label())
+    go_label(facts[depth + labels])
+    land(n)
+    repeat_()
+    close_block()
+end
+
+proc finish()
+    next()
+    if t == t_line
+        if result != 0
+            fail(6)
+        end
+    else
+        if result == 0
+            fail(6)
+        end
+        worth(0)
+        if place == 3
+            store(32)
+        end
+    end
+    leave()
+    returned = 1
+end
+
+proc jump_to(new_t: byte, new_from: page, new_fi: byte)
+    t = new_t
+    from = new_from
+    fi = new_fi
+end
+
+// An element gets its value first. Then the index is worked out.
+proc store_element(name: byte)
+    if name >= t_tables
+        fail(7)
+    end
+    next()
+    byte index_t = t
+    byte index_fi = fi
+    page index_from = from
+    // Skip the index. ACC can wait in A7 if nothing there takes it.
+    byte busy = 0
+    byte open_ = 1
+    while true
+        if t == t_number
+            next()
+        else if t == t_line
+            fail(1)
+        else if t == t_index
+            open_ += 1
+        else if t == t_end_index
+            open_ -= 1
+            if open_ == 0
+                break
+            end
+        else if sort(t) == 1 or t == t_minus
+            busy = 1
+        end
+        next()
+    end
+    next()
+    byte op = t - t_plus_set + t_plus
+    byte cell = 0
+    if t != t_set
+        if op != t_plus and op != t_minus
+            fail(1)
+        end
+        byte old_t = t
+        byte old_fi = fi
+        page old_from = from
+        jump_to(index_t, index_from, index_fi)
+        called = 0
+        worth(0)
+        // The Python compiler would work it out twice.
+        if called != 0
+            fail(6)
+        end
+        element(name)
+        jump_to(old_t, old_from, old_fi)
+        next()
+        cell = right()
+        if cell != 0
+            combine(op, cell)
+        else if op == t_plus
+            add()
+        else
+            subtract()
+        end
+    else
+        next()
+        worth(0)
+    end
+    cell = 31
+    if busy != 0
+        cell = take()
+    end
+    store(cell)
+    byte end_t = t
+    byte end_fi = fi
+    page end_from = from
+    jump_to(index_t, index_from, index_fi)
+    worth(0)
+    if t != t_end_index
+        fail(1)
+    end
+    jump_to(end_t, end_from, end_fi)
+    emit(246)
+    select(name)
+    access(0, cell)
+    emit(254)
+    if busy != 0
+        temps -= 1
+    end
+end
+
+proc assign()
+    byte name = t
+    next()
+    if t == t_index
+        store_element(name)
+        return
+    end
+    if name >= t_arrays
+        fail(7)
+    end
+    byte cell = cell_at(name)
+    byte op = t - t_plus_set + t_plus
+    next()
+    if op == t_plus - 1
+        worth(0)
+    else if op == t_plus or op == t_minus
+        access(0, cell)
+        byte left = right()
+        if left != 0
+            combine(op, left)
+        else
+            byte k = value - 1
+            if fixed != 0 and k < 4
+                // Add or subtract and store at once.
+                if op == t_plus
+                    k += 4
+                end
+                emit(k + 88)
+                return
+            end
+            if op == t_plus
+                add()
+            else
+                subtract()
+            end
+        end
+    else
+        fail(1)
+    end
+    store(cell)
+end
+
+proc body()
+    byte sort_ = sort(t)
+    if sort_ == 2
+        assign()
+    else if sort_ == 1
+        expression(0)
+        if level != 5
+            fail(1)
+        end
+        if void == 0
+            emit2(33, 0)
+        end
+    else if t == t_if or t == t_while or t == t_for or t == t_repeat
+        open(t)
+    else if t == t_end
+        close()
+    else if t == t_until
+        until_()
+    else if t == t_return
+        finish()
+    else if t == t_break or t == t_continue
+        if loop == 0
+            fail(6)
+        end
+        byte row = nexts - 1
+        if t == t_break
+            row = labels - 1
+        end
+        go_label(facts[loop + row])
+        next()
+    else if t == t_restart
+        next()
+        go(1, 0)
+    else
+        fail(1)
+    end
+end
+
+proc statement()
+    if t == t_line
+        return
+    end
+    byte chained = 0
+    if t == t_else
+        room(3)
+        otherwise()
+        if t != t_if
+            return
+        end
+        // One END closes both.
+        chained = 1
+    end
+    // Does it fit this page?
+    byte old_t = t
+    byte old_fi = fi
+    page old_from = from
+    byte old_pl = pl
+    byte old_sum = sum
+    byte old_label = label
+    byte old_depth = depth
+    byte old_loop = loop
+    byte old_returned = returned
+    byte old_place = place
+    byte old_temps = temps
+    dry = 1
+    body()
+    dry = 0
+    jump_to(old_t, old_from, old_fi)
+    pl = old_pl
+    sum = old_sum
+    label = old_label
+    depth = old_depth
+    loop = old_loop
+    returned = old_returned
+    place = old_place
+    temps = old_temps
+    if over != 0
+        over = 0
+        turn()
+    end
+    body()
+    // A jump that has just become a long one may take the last bytes. Then all is
+    // repeated.
+    if over > changed
+        fail(2)
+    end
+    over = 0
+    if chained != 0
+        facts[depth + last_chain] = 1
+    end
+end
+
+proc heading()
+    if place == 0
+        room(3)
+        go(proc_high[t_main], proc_low[t_main])
+    end
+    // The labels of a procedure share a page.
+    if label > 127
+        lows += 3
+        if lows == pool_end
+            fail(4)
+        end
+        highs += 3
+        sources += 3
+        label = 0
+    end
+    room(5)
+    next()
+    current = t
+    land_name(t)
+    next()
+    byte count = t
+    next()
+    result = t
+    shapes[current] = count + count + result
+    next()
+    base_ = bases[current]
+    byte slot = early + base_
+    free = slot + t
+    next()
+    most = 0
+    need = 0
+    place = 2
+    if current == t_main
+        place = 3
+    else if count != 0
+        store(cell_of(slot + count - 1))
+    end
+    returned = 0
+end
+
+// A table is a procedure that reads a byte behind itself.
+proc table_()
+    byte n = new_label()
+    room(3)
+    go_label(n)
+    next()
+    byte count = t
+    room(count + 4)
+    land_name(tables)
+    tables += 1
+    emit2(35, pl + 4)
+    emit2(38, 59)
+    while count != 0
+        next()
+        emit(t)
+        count -= 1
+    end
+    next()
+    land(n)
+end
+
+// What stands outside the procedures. The result is 1 for the first value of a variable.
+proc global(): byte
+    if t == t_proc
+        heading()
+        return 0
+    end
+    if place != 0
+        fail(6)
+    end
+    if t == t_table
+        table_()
+        return 0
+    end
+    if t == t_line
+        return 0
+    end
+    if t < t_variables
+        fail(1)
+    end
+    return 1
+end
+
+proc lines(n: byte)
+    while n != 0
+        next_line()
+        n -= 1
+    end
+end
+
+// Begin with the labels of the first page.
+proc first_labels()
+    lows = pool
+    highs = pool
+    highs += 1
+    sources = pool
+    sources += 2
+    label = 0
+end
+
+proc compile()
+    from = tokens
+    fi = 0
+    line = 1
+    hundreds = 0
+    pl = 0
+    ph = 32
+    sum = 0
+    first_labels()
+    tables = t_tables
+    place = 0
+    current = 0
+    base_ = 0
+    free = early
+    depth = 0
+    loop = 0
+    temps = 0
+    need = 0
+    // 2000 jumps over the end of every program, which is at 2002.
+    emit2(47, 4)
+    emit2(47, 2)
+    next()
+    while t != 0
+        if t == t_skip
+            next()
+            lines(t)
+            next()
+        else
+            byte more = 1
+            if place < 2
+                more = global()
+            end
+            if more != 0
+                statement()
+            end
+            expect(t_line)
+            lines(1)
+        end
+    end
+    // MAIN needs its END.
+    if place != 1
+        fail(5)
+    end
+end
+
+proc rewind_()
+    xchg(15)
+    io(11)
+end
+
+proc main()
+    read_source()
+    first_labels()
+    early = local - t_variables
+    if early > 13
+        early = 13
+    end
+    repeat
+        for i = 0 to 255
+            sources[i] = 0
+            bases[i] = 0
+        end
+        sources += 3
+    until sources >= pool_end
+    compile()
+    repeat
+        changed = 0
+        compile()
+    until changed == 0
+    for i = 0 to 11
+        put(prompt[i])
+    end
+    // Wait for a key.
+    xchg(1)
+    io(0)
+    io(2)
+    io(13)
+    while io(4) != 2
+    end
+    byte key = xchg(0)
+    for i = 0 to 255
+        zone[i] = 0
+    end
+    for i = 0 to 8
+        zone[i] = magic[i]
+    end
+    zone[9] = ph - 31
+    zone[10] = sum
+    xchg(8)
+    io(0)
+    flush()
+    recording = 1
+    compile()
+    flush()
+    rewind_()
+    if key == 177
+        // Go behind the compiler and the source on the same cassette, and start.
+        load()
+        zones += zone[9]
+        while zones != 0
+            load()
+            zones -= 1
+        end
+        restart
+    end
+    put(79)
+    put(75)
+end

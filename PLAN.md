@@ -60,7 +60,8 @@ slowdowns in existing integer programs.
 
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte. It needs the
-UnHarvard card with 8 KiB of program RAM and 8 KiB of data RAM.
+UnHarvard card with 8 KiB of program RAM and 16 KiB of data RAM. About 900 bytes of the card
+are free. Words, products and shifts would be the next parts of the language.
 
 ## Standard of evidence
 

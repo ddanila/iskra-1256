@@ -240,7 +240,7 @@ class Expressions:
             return finish(t, v)
         op = e[0]
         if op == "call":
-            return finish(*self.call(e, direct_result=self.safe and dest is not None))
+            return finish(*self.call(e, direct_result=self.hides and dest is not None))
         if op == "index":
             if len(e) != 3 and self.lookup(e[1])[0] != "matrix":
                 raise ValueError("incorrect number of indices")
@@ -370,18 +370,32 @@ class Expressions:
             if len(args) != len(f["args"]):
                 raise ValueError("argument count for " + name)
             vals = []
-            direct = self.safe and all(isinstance(a, (int, str)) for a in args)
-            for a, (dt, _) in zip(args, f["args"]):
+            direct = self.hides and all(isinstance(a, (int, str)) for a in args)
+            for i, (a, (dt, d)) in enumerate(zip(args, f["args"])):
+                # Nothing can disturb the last argument on its way.
+                last = (
+                    self.hides
+                    and not direct
+                    and i == len(args) - 1
+                    and dt == "byte"
+                    and self.hint(a) == "byte"
+                    and not any(x and x[0] == "call" for x in walk(a))
+                )
                 if dt == "decimal":
                     t, v = dt, self.decimal_operand(a)
                 elif dt in SIGNED:
                     t, v = dt, self.operand(a, dt)
+                elif last:
+                    t, v = self.value(a, (dt, d))
                 else:
                     t, v = self.value(a)
                     if t in SIGNED:
                         raise ValueError("explicit argument conversion required")
                 if direct:
                     vals.append((t, v))
+                    continue
+                if last:
+                    vals.append((t, d))
                     continue
                 tmp = self.scratch(len(v))
                 self.move(tmp, v)
