@@ -33,15 +33,12 @@ class Target:
 
     def validate(self, kib):
         if kib not in self.ram:
-            raise ValueError(
-                f"{self.name} requires {self.ram[0]} KiB data RAM"
-                if self.cassette
-                else "invalid RAM size"
-            )
+            raise ValueError("invalid RAM size")
 
 
-ROM = Target("rom", "Stock ROM", 0, 16384, (4, 8, 16, 32, 48, 64))
-CARD = Target("unharvard", "UnHarvard · 8 KiB program SRAM", 8192, 8192, (4,), True)
+RAM = 4, 8, 16, 32, 48, 64
+ROM = Target("rom", "Stock ROM", 0, 16384, RAM)
+CARD = Target("unharvard", "UnHarvard · 8 KiB program SRAM", 8192, 8192, RAM, True)
 TARGETS = {t.name: t for t in (ROM, CARD)}
 
 

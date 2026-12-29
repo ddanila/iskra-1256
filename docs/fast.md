@@ -374,7 +374,7 @@ fills the ROM and all 4 KiB of RAM.
 | Target | Program window | Data RAM | Startup |
 |---|---|---|---|
 | `rom` (default) | 16 KiB at $0000 | Selected machine configuration | ROM entry |
-| `unharvard` | 8 KiB at $2000 | 4 KiB | Direct load or cassette |
+| `unharvard` | 8 KiB at $2000 | Selected machine configuration | Direct load or cassette |
 
 [UnHarvard](unharvard.md) models a replacement П7 card. Use a
 parameterless entry and start standalone assembly at `.org $2000`.

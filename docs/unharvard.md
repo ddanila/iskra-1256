@@ -4,7 +4,7 @@ The Iskra executes machine code only from program memory, which is ROM.
 A program in its RAM is data to the processor. UnHarvard is a replacement
 for the П7 ROM card that adds 8 KiB of program RAM. It loads a program from
 cassette and the unmodified processor executes it at full speed. The
-machine's own RAM stays available for data.
+machine's own RAM, 4 to 64 KiB, stays available for data.
 
 **The card exists only in simulation.** There is an unrouted circuit study and
 no tested hardware. The [checks before hardware](#decision-before-hardware)
@@ -55,7 +55,7 @@ is turned off, and program RAM is lost at the same moment.
 
 The [FAST guide](fast.md#compilation-targets) covers the language and this
 target. A program starts at $2000 and can use 8 KiB. Rebuild machine code that
-was written for another address. From the repository root with the
+was written for another address. `--kib` tells how much data RAM the machine has. From the repository root with the
 [checkout prerequisites](../README.md#reproduce):
 
 ```sh

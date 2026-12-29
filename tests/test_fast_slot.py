@@ -8,6 +8,7 @@ from tools.fast.runtime import execute, read
 from tools.fast.mandelbrot import grid
 from tools.fast.trace import compare
 from tools.fast.cassette import unpack
+from tools.fast.targets import CARD
 
 
 def image(name, text, **options):
@@ -19,7 +20,7 @@ def boot(project, tape=None):
     return execute(
         project["bytes"],
         project["kind"],
-        bytearray(4096),
+        bytearray(debug["kib"] * 1024),
         8192,
         debug["done"],
         boot=debug,
@@ -57,6 +58,33 @@ done: JMP done
         report = compare(project, 170000)
         self.assertIsNone(report["firstDifference"])
         self.assertIn(0x3000, report["pcs"])
+
+    def test_data_ram(self):
+        """The last page of every size works, and the monitor boots beside it."""
+        for kib in CARD.ram:
+            pages = min(4 * kib, 256) - 1
+            source = f"""byte cells[256]
+proc main(): byte
+    page p = {pages}
+    p[255] = 40
+    cells[0] = 2
+    byte a = p[255]
+    return a + cells[0]
+end
+"""
+            with self.subTest(kib):
+                project = image("a.fast", source, kib=kib)
+                ram = boot(project, bytes(project["debug"]["tape"]))
+                result = project["debug"]["frames"]["main"]["result"]
+                self.assertEqual(len(ram), 1024 * kib)
+                self.assertEqual(read(ram, result), 42)
+                self.assertEqual(ram[256 * pages + 255], 40)
+                if kib <= 8:
+                    report = compare(project, 12000)
+                    self.assertIsNone(report["firstDifference"])
+                    self.assertIn(project["debug"]["done"], report["pcs"])
+        with self.assertRaisesRegex(ValueError, "invalid RAM size"):
+            image("a.fast", source, kib=6)
 
     def test_patch(self):
         src = Path("examples/fast")
@@ -99,5 +127,3 @@ done: JMP done
                 boot(project, data)
         with self.assertRaisesRegex(ValueError, "out of range"):
             image("a.asm", source.replace("3fff", "4000"))
-        with self.assertRaisesRegex(ValueError, "4 KiB data"):
-            image("a.asm", source, kib=16)

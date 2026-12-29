@@ -1,12 +1,13 @@
 /* One UnHarvard machine whose cassettes and keys change while it is on.
  * stdin holds the monitor, 8192 bytes. The arguments are carried out in order:
+ *   kib=N         install this much data RAM before power comes on, 4 at first
  *   power=N       switch on, with RAM and registers filled from the seed N
  *   reset         press Reset, which keeps RAM and enters 0100
  *   insert=FILE   put in a cassette of whole zones, or a blank one without FILE
  *   save=FILE     write out the cassette that is in the drive
  *   key=N         press a contact
  *   run           go on until a key is awaited or a jump leads to itself
- *   ram=FILE      write out the 4 KiB of data RAM
+ *   ram=FILE      write out the data RAM
  *   program=FILE  write out the 8 KiB of program RAM
  * Each run prints why and where it stopped, its time in units of 0.1 us, the
  * instructions, the peak depth of the stack, the zones read and written, the
@@ -21,7 +22,8 @@
 
 enum { ZONES=1024*1024, BUDGET=200000000 };
 static uint8_t image[16384], valid[16384], media[ZONES];
-static bool written[4096];
+static bool written[65536];
+static unsigned ram_size=4096;
 static iskra_functional m;
 static iskra_unharvard card;
 static iskra_tape tape;
@@ -55,12 +57,13 @@ static void insert(const char *name) {
 static void power(unsigned seed) {
   iskra_functional_init(&m,image,valid);
   card=(iskra_unharvard){0};
+  m.ram_size=ram_size;
   m.card=&card;
   m.tape=&tape;
   m.observe=&bus;
   /* RAM and the page register hold anything when power comes on. */
   uint32_t x=seed*2654435761u+1;
-  for(unsigned i=0;i<4096;i++) {
+  for(unsigned i=0;i<ram_size;i++) {
     x=x*1664525u+1013904223u;
     m.ram[i]=seed ? x>>24 : 0;
   }
@@ -90,7 +93,7 @@ static void run(void) {
     if(op==I_IO && command==4 && m.device==1 && !m.keys.ready) {why="key"; break;}
     iskra_functional_result r=iskra_functional_step(&m);
     for(unsigned j=0;j<bus.count;j++)
-      if(bus.access[j].kind==ISKRA_RAM_WRITE && bus.access[j].address<4096)
+      if(bus.access[j].kind==ISKRA_RAM_WRITE && bus.access[j].address<ram_size)
         written[bus.access[j].address]=true;
     if(op==I_IO && (m.device&127)==8) {
       if(command==11 && out==15) rewinds++;
@@ -111,7 +114,7 @@ static void run(void) {
     if(m.pc==pc) {why="stop"; break;}
   }
   unsigned touched=0;
-  for(unsigned i=0;i<4096;i++) touched+=written[i];
+  for(unsigned i=0;i<ram_size;i++) touched+=written[i];
   printf("%s %u %" PRIu64 " %" PRIu64 " %u %u %u %u %u ",why,pc,m.ticks-start_ticks,
          m.instructions-start_steps,peak,loaded,recorded,rewinds,touched);
   for(size_t i=0;i<length;i++) printf("%02x",(unsigned char)shown[i]);
@@ -132,10 +135,13 @@ int main(int argc, char **argv) {
       m.bank=0;
       count();
     } else if(!value) return 2;
-    else if(!strcmp(name,"power")) power((unsigned)atoi(value));
+    else if(!strcmp(name,"kib")) {
+      ram_size=(unsigned)atoi(value)*1024;
+      if(!ram_size || ram_size>sizeof m.ram) return 2;
+    } else if(!strcmp(name,"power")) power((unsigned)atoi(value));
     else if(!strcmp(name,"insert")) insert(value);
     else if(!strcmp(name,"save")) dump(value,media,tape.length);
-    else if(!strcmp(name,"ram")) dump(value,m.ram,4096);
+    else if(!strcmp(name,"ram")) dump(value,m.ram,ram_size);
     else if(!strcmp(name,"program")) dump(value,card.bytes,ISKRA_CARD_SIZE);
     else if(!strcmp(name,"key")) {
       if(!iskra_tap(&m,(unsigned)atoi(value))) {fprintf(stderr,"the keyboard is off\n"); return 1;}

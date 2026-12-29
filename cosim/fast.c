@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
   iskra_unharvard card={0};
   if (argc>next_key && sscanf(argv[next_key],"card=%u,%u",&length,&rejected)==2) {
     ++next_key;
-    if (size!=4096 || length>sizeof zones || fread(zones,1,length,stdin)!=length) return 2;
+    if (length>sizeof zones || fread(zones,1,length,stdin)!=length) return 2;
     m.card=&card;
     if (length) {
       tape.length=length;
