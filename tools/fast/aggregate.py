@@ -63,7 +63,7 @@ class Aggregates:
             t = "byte"
         else:
             t, v = known or self.value(e)
-        if t != "byte":
+        if t not in ("bool", "byte"):
             raise ValueError("expected byte index")
         masked = isinstance(e, tuple) and e[0] == "and" and isinstance(e[2], int)
         if limit != (256,) and not (masked and e[2] < limit[0]):
@@ -149,7 +149,7 @@ class Aggregates:
             t, idx = "byte", self.bounded(e[2], (n,))
         else:
             t, idx = self.value(e[2])
-        if t != "byte":
+        if t not in ("bool", "byte"):
             raise ValueError("expected byte index")
         if isinstance(idx[0], int):
             if idx[0] >= n:
@@ -250,7 +250,7 @@ class Aggregates:
             return None, ()
         if op == "append":
             t, v = self.value(args[1])
-            if t != "byte":
+            if t not in ("bool", "byte"):
                 raise ValueError("expected character byte")
         n = self.scratch()
         self.move(n, (self.indirect(page, (0,), "A6"),))
@@ -266,7 +266,7 @@ class Aggregates:
     def string_address(self, e):
         idx = self.scratch()
         t, v = self.value(e[2])
-        if t != "byte":
+        if t not in ("bool", "byte"):
             raise ValueError("expected byte index")
         self.move(idx, v)
         _, n = self.string_op("length", [e[1]])

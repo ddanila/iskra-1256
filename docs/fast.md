@@ -243,12 +243,15 @@ uninitialized variables and arrays alone so the loader can supply data.
 * A `word` is little-endian. An operation uses the wider operand and widens to its immediate assignment
   or return destination. Nested expressions use their own widths. Widen
   before arithmetic with `word(x)` and narrow explicitly with `byte(x)`.
-  Comparisons produce `bool`. Conditions also accept nonzero integers.
+  Comparisons produce `bool`, which counts as a byte in arithmetic. Conditions also accept
+  nonzero integers.
+* A number below 0 is as wide as the operation or the destination, so `w + -5` and `w - 5`
+  are the same for a `word`. A `const` behaves as the number that it stands for.
 * Integer division truncates. Zero divisors cause a compile error when known
   or a jump to `trap` at runtime.
 * A byte array occupies one
   aligned RAM page and accepts 1–256 elements, or a multiple of 256 on several pages. A `page` argument carries
-  the page number by value. Index with a byte. Only constant array indices
+  the page number by value. Index with a byte without a sign. Only constant array indices
   get bounds checks. `word scores[64]` and `integer scores[64]` accept 1–128
   elements, stored low byte first, and also fill a page. A word
   element takes 21–22 µs to read or write and a byte about 6 µs. Use `--kib` for 4, 8, 16, 32, 48 or 64 KiB.

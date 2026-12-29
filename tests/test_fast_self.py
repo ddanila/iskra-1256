@@ -80,11 +80,13 @@ class Program:
     strings in S. Some programs have segments, which share what stands before the first
     one.
 
-    An expression is a tree first. Its nodes are ("number", n), ("variable", name, key,
-    kind), ("text", FAST, Python, kind) for what is ready, ("cast", kind, x), ("not", x),
-    ("-", x) and (operator, x, y). The kinds are 1 for a byte, 2 for a word and 0 for a
-    comparison.
+    An expression is a tree first. Its nodes are ("number", n) with its text behind it if
+    that is not n, ("variable", name, key, kind), ("text", FAST, Python, kind) for what is
+    ready, ("cast", kind, x), ("not", x), ("-", x) and (operator, x, y). A kind is the
+    place of the type in TYPES. A comparison is a BOOL, and the last two have a sign.
     """
+
+    TYPES = "bool", "byte", "word", "sbyte", "integer"
 
     WORDS = ("a", "end_", "if1", "x", "by", "returns", "a_b", "page2", "t")
 
@@ -92,10 +94,10 @@ class Program:
         self.random = random.Random(seed)
         self.fast, self.python = [], []
         self.arrays, self.tables, self.consts = {}, {}, {}
-        self.bytes, self.pages, self.procs = [], [], []
-        self.words, self.lists, self.strings = [], {}, {}
+        self.variables = [[] for _ in self.TYPES]
+        self.pages, self.procs, self.lists, self.strings = [], [], {}, {}
         self.scope, self.kept, self.names, self.loops = "", [], 0, []
-        self.shared, self.fresh, self.last, self.starts = [], {}, True, []
+        self.shared, self.fresh, self.last, self.starts = self.variables, {}, True, []
         self.fresh_lists = {}
         self.heading()
         self.procedures()
@@ -113,12 +115,11 @@ class Program:
 
     def segment(self):
         """Another segment. It forgets the names of its own at the end."""
-        names = self.arrays, self.tables, self.consts, self.bytes, self.pages
-        names += self.procs, self.names, self.shared
-        others = self.words, self.lists, self.strings, self.shared_words
-        self.arrays, self.tables, self.consts = map(dict, names[:3])
-        self.bytes, self.pages, self.procs = map(list, names[3:6])
-        self.words, self.lists, self.strings = list(others[0]), *map(dict, others[1:3])
+        names = self.arrays, self.tables, self.consts, self.lists, self.strings
+        others = self.variables, self.shared, self.pages, self.procs, self.names
+        self.arrays, self.tables, self.consts, self.lists, self.strings = map(dict, names)
+        self.variables = list(map(list, self.variables))
+        self.pages, self.procs = list(self.pages), list(self.procs)
         self.write(0, "segment", f"def start{len(self.starts)}():")
         if self.starts:
             self.fresh, self.fresh_lists = {}, {}
@@ -128,9 +129,8 @@ class Program:
         # Tables stand in the text of the model, too.
         self.procedures()
         self.main()
-        self.arrays, self.tables, self.consts, self.bytes, self.pages = names[:5]
-        self.procs, self.names, self.shared = names[5:]
-        self.words, self.lists, self.strings, self.shared_words = others
+        self.arrays, self.tables, self.consts, self.lists, self.strings = names
+        self.variables, self.shared, self.pages, self.procs, self.names = others
 
     def result(self):
         steps = 0
@@ -154,8 +154,18 @@ class Program:
         def put(pages, page, index, new):
             pages[page + index // 256][index % 256] = new
 
+        def wrap(n, bits):
+            half = 1 << bits - 1
+            return (n + half) % (2 * half) - half
+
+        def div(a, b):
+            return abs(a) // abs(b) * (1 if (a < 0) == (b < 0) else -1)
+
+        def rem(a, b):
+            return a - div(a, b) * b
+
         space = dict(V={}, M=[[0] * 256 for _ in range(32)], step=step)
-        space.update(W={}, S={}, at=at, put=put)
+        space.update(W={}, S={}, at=at, put=put, wrap=wrap, div=div, rem=rem)
         space.update(read=read, store=store)
         exec("\n".join(self.python), space)
         for start in self.starts[:-1]:
@@ -194,10 +204,11 @@ class Program:
             self.write(0, f"byte {name}[{size}]")
             self.arrays[name] = self.fresh[name] = at, size
             at += (size + 255) // 256
-        for _ in range(self.random.randint(0, 2)):
-            name, value = self.name(), self.byte()
-            self.write(0, f"const {name} = {value}")
-            self.consts[name] = value
+        for _ in range(self.random.randint(0, 3)):
+            tree = self.number(self.random.randint(1, 4))
+            name = self.name()
+            self.write(0, f"const {name} = {tree[1]}")
+            self.consts[name] = tree[1]
         for _ in range(self.random.randint(0, 2)):
             name, text = self.name(), self.random.choice(("AB // 5", "?", "GO="))
             values = [self.byte() for _ in range(self.random.randint(16, 40))]
@@ -212,17 +223,19 @@ class Program:
             key = prefix + name
             self.write(0, f"byte {name} = {value}")
             self.python.append(f"{'    ' * depth}V['{key}'] = {value}")
-            self.bytes.append((name, key))
-        for _ in range(self.random.randint(0, 3)):
-            name, value = self.name(), self.number(2)[1]
+            self.variables[1].append((name, key))
+        for _ in range(self.random.randint(0, 5)):
+            name, kind = self.name(), self.random.choice((0, 2, 2, 3, 4))
+            tree = self.number(kind)
             key = prefix + name
-            self.write(0, f"word {name} = {value}")
-            self.python.append(f"{'    ' * depth}V['{key}'] = {value}")
-            self.words.append((name, key))
-        if self.chance(0.4):
-            name, size = self.name(), self.random.choice((32, 100, 128))
-            self.write(0, f"word {name}[{size}]")
-            self.lists[name] = self.fresh_lists[name] = prefix + name, size
+            self.write(0, f"{self.TYPES[kind]} {name} = {self.show(tree)}")
+            self.python.append(f"{'    ' * depth}V['{key}'] = {tree[1]}")
+            self.variables[kind].append((name, key))
+        for kind in (2, 4):
+            if self.chance(0.3):
+                name, size = self.name(), self.random.choice((32, 100, 128))
+                self.write(0, f"{self.TYPES[kind]} {name}[{size}]")
+                self.lists[name] = self.fresh_lists[name] = prefix + name, size, kind
         if self.chance(0.3):
             name, size = self.name(), self.random.randint(1, 9)
             self.write(0, f"string {name}[{size}]")
@@ -235,8 +248,8 @@ class Program:
             self.python.append(f"{'    ' * depth}V['{key}'] = {at}")
             self.pages.append((name, key))
         if not depth:
-            self.shared_sum = self.bytes[0]
-        self.shared, self.shared_words = list(self.bytes), list(self.words)
+            self.shared_sum = self.variables[1][0]
+        self.shared = list(map(list, self.variables))
 
     def whole(self):
         """The arrays that any index suits."""
@@ -252,26 +265,61 @@ class Program:
     # Trees
 
     def number(self, kind):
-        big = 256, 1000, 32767, 32768, 65535, self.random.randrange(65536)
-        return "number", self.random.choice(big) if kind == 2 else self.byte()
+        """A number that something of this kind can hold"""
+        if kind == 0:
+            value = self.random.randrange(2)
+            return "number", value, ("false", "true")[value]
+        if kind == 1:
+            return "number", self.byte()
+        if kind == 2:
+            big = 256, 1000, 32767, 32768, 65535, self.random.randrange(65536)
+            return "number", self.random.choice(big)
+        half = 128 if kind == 3 else 32768
+        edges = 0, 1, 2, 7, 100, half - 1, self.random.randrange(half)
+        tree = "number", self.random.choice(edges)
+        return self.minus(tree) if self.chance(0.4) else tree
+
+    def suits(self, n, kind):
+        """Can something of this kind take the number without a conversion?"""
+        low, high = ((-256, 256), (-65536, 65536), (-129, 128), (-32769, 32768))[kind - 1]
+        return low < n < high
+
+    def minus(self, tree):
+        """A number with another sign is still a number."""
+        if tree[0] != "number":
+            return "-", tree
+        text = self.show(tree)
+        return "number", -tree[1], f"-({text})" if text[0] == "-" else f"-{text}"
 
     def leaf(self, kind):
-        """A number or a variable. Only a word may come instead of a byte."""
-        if kind == 2 and self.words and self.chance(0.6):
-            return "variable", *self.random.choice(self.words), 2
-        if kind == 2 and self.chance(0.3):
-            return self.number(2)
-        if self.bytes and self.chance(0.6):
-            return "variable", *self.random.choice(self.bytes), 1
-        if self.consts and self.chance(0.2):
-            name = self.random.choice(list(self.consts))
-            return "text", name, str(self.consts[name]), 1
-        return self.number(1)
+        """A number or a variable. Only one that is wider may come instead of another."""
+        if kind == 0 or kind == 1 and self.chance(0.1):
+            if self.variables[0] and self.chance(0.7):
+                return "variable", *self.random.choice(self.variables[0]), 0
+            # A comparison is no number.
+            return "cast", 0, self.number(0)
+        if kind in (2, 4) and self.variables[kind] and self.chance(0.6):
+            return "variable", *self.random.choice(self.variables[kind]), kind
+        if kind in (2, 4) and self.chance(0.3):
+            return self.number(kind)
+        kind = min(kind, 1 if kind < 3 else 3)
+        if self.variables[kind] and self.chance(0.6):
+            return "variable", *self.random.choice(self.variables[kind]), kind
+        named = [x for x, n in self.consts.items() if self.suits(n, kind)]
+        if named and self.chance(0.2):
+            name = self.random.choice(named)
+            return "number", self.consts[name], name
+        tree = self.number(kind)
+        return self.minus(tree) if kind == 1 and self.chance(0.15) else tree
 
     # Calls is the number of procedures that a tree may call. Without them it does not
     # divide by a variable either, and it reads no string.
 
     def tree(self, kind, depth=0, calls=99):
+        if kind == 0:
+            return self.truth(calls, depth)
+        if kind > 2:
+            return self.signed(kind, depth, calls)
         if depth > 2 or self.chance(0.3):
             return self.leaf(kind)
         share, again = self.random.random(), depth + 1
@@ -280,11 +328,11 @@ class Program:
         if share < 0.3:
             return self.element(kind, again, calls)
         if share < 0.36:
-            return "cast", kind, self.tree(self.random.choice((1, 2)), again, calls)
+            return "cast", kind, self.tree(self.random.randrange(5), again, calls)
         if share < 0.4:
-            return "-", self.tree(kind, again, calls)
+            return self.minus(self.tree(kind, again, calls))
         if share < 0.47:
-            return self.comparison(calls, again)
+            return self.truth(calls, again)
         left, right = (self.tree(kind, again, calls) for _ in "ab")
         if share < 0.6:
             if self.chance(0.6):
@@ -307,10 +355,64 @@ class Program:
             return sign, left, right
         return self.random.choice("++++--*"), left, right
 
+    def signed(self, kind, depth=0, calls=99):
+        """A tree with a sign. Its last operation may get a number for its result."""
+        if depth > 2 or self.chance(0.3):
+            return self.leaf(kind)
+        share, again = self.random.random(), depth + 1
+        if share < 0.12:
+            return self.call(kind, depth, calls) or self.leaf(kind)
+        if share < 0.2 and any(x[2] == kind for x in self.lists.values()):
+            return self.element(kind, again, calls)
+        if share < 0.36:
+            tree = self.tree(self.random.randrange(5), again, calls)
+            return "cast", kind, self.number(kind) if tree[0] == "number" else tree
+        if share < 0.44:
+            return self.minus(self.signed(kind, again, calls))
+        left = self.signed(kind, again, calls)
+        if left[0] == "number":
+            left = "cast", kind, left
+        own = self.kind(left)
+        if share < 0.56:
+            right = "number", self.random.randrange(18)
+            if self.chance(0.3):
+                right = self.tree(self.random.choice((1, 2)), again, calls)
+            return self.random.choice(("shl", "shr")), left, right
+        right = self.signed(kind, again, calls)
+        if right[0] == "number" and (depth or not self.suits(right[1], kind)):
+            right = self.fitting(right, own)
+        if share < 0.7:
+            if right[0] == "number" and not right[1]:
+                right = "number", 7
+            elif right[0] != "number":
+                right = "or", right, ("number", 1)
+                if not calls:
+                    right = "number", 3
+            return self.random.choice(("/", "mod")), left, right
+        if right[0] == "number" and self.kind(left) == own and self.chance(0.3):
+            left, right = right, left
+        return self.random.choice(("+", "+", "-", "*", "and", "or", "xor")), left, right
+
+    def fitting(self, tree, kind):
+        """This number, or another one that something of this kind can hold"""
+        return tree if self.suits(tree[1], kind) else self.number(kind)
+
+    def truth(self, calls, depth=0):
+        """A tree that is true or false"""
+        if depth > 2 or self.chance(0.3):
+            return self.leaf(0)
+        share, again = self.random.random(), depth + 1
+        if share < 0.1:
+            return self.call(0, depth, calls) or self.leaf(0)
+        if share < 0.8:
+            return self.comparison(calls, again)
+        left, right = (self.truth(calls, again) for _ in "ab")
+        return self.random.choice(("and", "or", "xor", "==")), left, right
+
     def kind(self, tree):
         name = tree[0]
         if name == "number":
-            return 1 + (tree[1] > 255)
+            return 1 + (not -256 < tree[1] < 256)
         if name in ("variable", "text"):
             return tree[3]
         if name == "cast":
@@ -318,6 +420,8 @@ class Program:
         if name in COMPARE or name == "not":
             return 0
         kinds = [self.kind(x) for x in tree[1:]]
+        if name not in ("shl", "shr") and max(kinds) > 2:
+            return max(kinds)
         if name in ("and", "or", "xor") and not kinds[0]:
             return 0
         return max(1, kinds[0] if name in ("shl", "shr") else max(kinds))
@@ -341,10 +445,15 @@ class Program:
     def show(self, tree, rank=0):
         """The tree in FAST, with the brackets that it needs and sometimes more."""
         name = tree[0]
-        if name in ("number", "variable", "text"):
-            text, own = str(tree[1]), 9
+        if name == "number":
+            text = str(tree[-1])
+            own = 8 if text[0] == "-" else 9
+        elif name in ("variable", "text"):
+            text, own = tree[1], 9
         elif name == "cast":
-            text, own = f"{('', 'byte', 'word')[tree[1]]}({self.show(tree[2])})", 9
+            text, own = self.show(tree[2]), 9
+            if tree[1]:
+                text = f"{self.TYPES[tree[1]]}({text})"
         elif len(tree) == 2:
             text, own = f"{name} {self.show(tree[1], 8)}", 8
         else:
@@ -363,36 +472,60 @@ class Program:
             return f"V['{tree[2]}']"
         if name == "text":
             return tree[2]
-        first = self.model(tree[2] if name == "cast" else tree[1])
+        kind = self.kind(tree)
+        if name == "cast":
+            return self.fit(self.model(tree[2]), kind) if kind else self.model(tree[2])
+        kinds = [self.kind(x) for x in tree[1:]]
+        width = max(kinds) if kind == 0 else max(kind, wanted)
+        # A number below 0 is as wide as the operation.
+        first, *rest = (
+            self.fit(self.model(x), max(width, 1)) if x[0] == "number" else self.model(x)
+            for x in tree[1:]
+        )
         if name == "not":
             return f"({first} == 0)"
-        mask = 65535 if max(self.kind(tree), wanted) == 2 else 255
-        if name == "cast":
-            return f"({first} & {mask})"
         if len(tree) == 2:
-            return f"(-{first} & {mask})"
-        second = self.model(tree[2])
+            return self.fit(f"-{first}", width)
         if name in COMPARE:
-            return f"({first} {name} {second})"
+            return f"({first} {name} {rest[0]})"
+        second = rest[0]
         if name in ("shl", "shr"):
+            second = self.model(tree[2])
+            if tree[2][0] == "number":
+                second = self.fit(second, kinds[1])
             second = f"min({second}, 16)"
+        if width > 2 and name in ("/", "mod"):
+            return self.fit(f"{'div' if name == '/' else 'rem'}({first}, {second})", width)
         sign = {"and": "&", "or": "|", "xor": "^", "/": "//", "mod": "%"}
         sign = {**sign, "shl": "<<", "shr": ">>"}.get(name, name)
-        return f"({first} {sign} {second} & {mask})"
+        return self.fit(f"{first} {sign} {second}", width)
+
+    def fit(self, value, kind):
+        """The value in as many bits as this kind has"""
+        bits = 16 if kind in (2, 4) else 8
+        if kind > 2:
+            return f"wrap({value}, {bits})"
+        return f"({value} & {(1 << bits) - 1})"
+
+    def given(self, tree, kind, direct=True):
+        """The tree in Python for a variable, or for a parameter if direct is False"""
+        value = self.model(tree, kind if direct else 1)
+        return self.fit(value, kind) if tree[0] == "number" and kind else value
 
     def element(self, kind, depth, calls):
         share = self.random.random()
-        if self.tables and share < 0.2:
+        if self.tables and kind < 3 and share < 0.2:
             name = self.random.choice(list(self.tables))
             fast, python = self.masked(depth, calls)
             return "text", f"{name}[{fast}]", f"{self.tables[name]}[{python}]", 1
-        if self.strings and share < 0.3:
+        if self.strings and kind < 3 and share < 0.3:
             name = self.random.choice(list(self.strings))
             return "text", f"length({name})", f"len(S['{self.strings[name][0]}'])", 1
-        if kind == 2 and self.lists and share < 0.7:
-            name = self.random.choice(list(self.lists))
+        lists = [name for name, (_, _, own) in self.lists.items() if own == kind]
+        if kind > 2 or lists and share < 0.7:
+            name = self.random.choice(lists)
             fast, python = self.masked(depth, calls, 31)
-            return "text", f"{name}[{fast}]", f"W['{self.lists[name][0]}'][{python}]", 2
+            return "text", f"{name}[{fast}]", f"W['{self.lists[name][0]}'][{python}]", kind
         if self.pages and share < 0.5:
             name, key = self.random.choice(self.pages)
             fast, python = self.value(depth, calls)
@@ -416,8 +549,10 @@ class Program:
         return self.show(index), self.model(index)
 
     def call(self, kind, depth=0, calls=99):
-        """Call a procedure with a result of this kind, or without one for 0."""
-        choice = [p for p in self.procs[:calls] if not kind or 0 < p[2] <= kind]
+        """Call a procedure with a result that fits this kind, or any one for None."""
+        kinds = ((0,), (0, 1), (0, 1, 2), (3,), (3, 4), (0, 1, 2, 3, 4, None))
+        suits = kinds[5 if kind is None else kind]
+        choice = [p for p in self.procs[:calls] if p[2] in suits]
         if not choice:
             return None
         name, kinds, gives, key = proc = self.random.choice(choice)
@@ -428,37 +563,46 @@ class Program:
         ]
         gap = self.random.choice((", ", ","))
         fast = f"{name}({gap.join(map(self.show, given))})"
-        return "text", fast, f"{key}({', '.join(map(self.model, given))})", gives
+        values = (self.given(tree, k, False) for tree, k in zip(given, kinds))
+        return "text", fast, f"{key}({', '.join(values)})", gives
 
     # Each of these returns the text in FAST and in Python.
 
     def simple(self):
         tree = self.leaf(1)
-        return self.show(tree), self.model(tree)
+        return self.show(tree), self.given(tree, 1)
 
     def value(self, depth=0, calls=99, kind=1):
         tree = self.tree(kind, depth, calls)
-        return self.show(tree), self.model(tree, kind)
+        return self.show(tree), self.given(tree, kind)
 
     def comparison(self, calls, depth=0):
-        """A tree that is true or false"""
-        kind = self.random.choice((1, 1, 2))
+        kind = self.random.choice((1, 1, 2, 3, 4))
         left = self.tree(kind, depth, calls)
+        if kind > 2 and left[0] == "number":
+            left = "cast", kind, left
         if self.chance(0.15):
             return "not", left
         right = self.leaf(kind) if self.chance(0.6) else self.tree(kind, depth, calls)
+        if kind > 2 and right[0] == "number":
+            right = self.fitting(right, self.kind(left))
         return self.random.choice(list(COMPARE)), left, right
 
     def test(self):
         if self.chance(0.15):
-            return self.value(kind=self.random.choice((1, 2)))
-        tree = self.comparison(99)
+            tree = self.tree(self.random.randrange(1, 5), 1)
+            return self.show(tree), self.model(tree)
+        tree = self.comparison(99, 1)
         fast, python = self.show(tree, 4), self.model(tree)
         while self.chance(0.3):
-            word, tree = self.random.choice(("and", "or")), self.comparison(0)
+            word, tree = self.random.choice(("and", "or")), self.condition()
             fast = f"{fast} {word} {self.show(tree, 4)}"
             python = f"{python} {word} {self.model(tree)}"
         return fast, python
+
+    def condition(self):
+        """What may stand behind AND and OR in a condition"""
+        return self.leaf(0) if self.chance(0.2) else self.comparison(0, 1)
 
     # Statements
 
@@ -470,21 +614,20 @@ class Program:
             name = self.name()
         fast, python = given or self.value(kind=kind)
         key = self.scope + name
-        word = ("byte", "word")[kind - 1]
-        self.write(depth, f"{word} {name} = {fast}", f"V['{key}'] = {python}")
+        self.write(depth, f"{self.TYPES[kind]} {name} = {fast}", f"V['{key}'] = {python}")
         self.own.add(name)
-        (self.bytes, self.words)[kind - 1].append((name, key))
+        self.variables[kind].append((name, key))
         return name, key
 
     def taken(self, name):
-        shared = self.shared + self.shared_words + self.pages + self.procs
+        shared = sum(self.shared, []) + self.pages + self.procs
         names = {x[0] for x in shared} | self.own
         others = self.arrays, self.tables, self.consts, self.lists, self.strings
         return name in names.union(*others)
 
     def assign(self, depth):
-        kind = 2 if self.chance(0.4) else 1
-        names = [x for x in (self.bytes, self.words)[kind - 1] if x not in self.kept]
+        kind = self.random.choice((0, 1, 1, 1, 2, 2, 3, 4))
+        names = [x for x in self.variables[kind] if x not in self.kept]
         share = self.random.random()
         if self.strings and share < 0.12:
             return self.text(depth)
@@ -492,24 +635,26 @@ class Program:
             return self.assign_element(depth)
         name, key = self.random.choice(names)
         tree, sign = self.tree(kind), ""
-        if self.chance(0.4):
+        if kind and self.chance(0.4):
+            tree = self.tree(kind, 1)
             if self.chance(0.5):
                 tree = self.leaf(kind)
             sign = self.random.choice("+-*/")
             if sign == "/":
-                tree = "number", self.random.choice((1, 3, 10, 255))
+                tree = "number", self.random.choice((1, 3, 10, 127))
         gap = self.random.choice(("", " "))
         fast = f"{name}{gap}{sign}={gap}{self.show(tree)}"
         if sign:
             tree = sign, ("variable", name, key, kind), tree
-        self.write(depth, fast, f"V['{key}'] = {self.model(tree, kind)}")
+        self.write(depth, fast, f"V['{key}'] = {self.given(tree, kind)}")
 
     def assign_element(self, depth):
         # An index stands twice for += and the like.
         sign = self.random.choice("+-*") if self.chance(0.3) else ""
         calls, kind = 0 if sign else 99, 1
         if self.lists and self.chance(0.4):
-            name, kind = self.random.choice(list(self.lists)), 2
+            name = self.random.choice(list(self.lists))
+            kind = self.lists[name][2]
             fast, python = self.masked(1, calls, 31)
             old = f"W['{self.lists[name][0]}'][{python}]"
             put = f"{old} = new"
@@ -522,11 +667,11 @@ class Program:
             at, size = self.arrays[name]
             fast, python = self.place(size, 1, calls)
             old, put = f"at(M, {at}, {python})", f"put(M, {at}, {python}, new)"
-        tree = self.tree(kind)
+        tree = self.tree(kind, 1 if sign else 0)
         value = self.show(tree)
         if sign:
             tree = sign, ("text", "", old, kind), tree
-        new = self.model(tree, kind)
+        new = self.given(tree, kind)
         self.write(depth, f"{name}[{fast}] {sign}= {value}", f"new = {new}")
         self.python.append("    " * depth + put)
 
@@ -548,7 +693,7 @@ class Program:
             last = f"append({name}, {other[0]})", f"{text}.append(V['{other[1]}'])"
         else:
             self.write(depth, f"if length({name}) > {i}", f"if len({text}) > {i}:")
-            names = [x for x in self.bytes if x not in self.kept]
+            names = [x for x in self.variables[1] if x not in self.kept]
             if names and kind < 0.8:
                 target, other = self.random.choice(names)
                 last = (
@@ -570,7 +715,7 @@ class Program:
 
     def count(self, depth):
         """A FOR loop, with a new counter or an old one."""
-        names = [x for x in self.bytes if x not in self.kept + self.shared]
+        names = [x for x in self.variables[1] if x not in self.kept + self.shared[1]]
         if names and self.chance(0.4):
             name, key = self.random.choice(names)
         else:
@@ -592,8 +737,8 @@ class Program:
             + f"for V['{key}'] in range(V['{key}'], ({y}) + {end}{step}):"
         )
         self.python.append("    " * (depth + 1) + "step()")
-        if (name, key) not in self.bytes:
-            self.bytes.append((name, key))
+        if (name, key) not in self.variables[1]:
+            self.variables[1].append((name, key))
         self.kept.append((name, key))
         self.loops.append("for")
         self.block(depth + 1, self.random.randint(0, 3))
@@ -624,7 +769,7 @@ class Program:
         if repeat:
             fast, python = f"{name} < {step}", f"V['{key}'] < {step}"
             if self.chance(0.4):
-                tree = self.comparison(0)
+                tree = self.condition()
                 fast = f"{fast} or {self.show(tree, 4)}"
                 python = f"{python} or {self.model(tree)}"
             self.write(depth, f"until {fast}")
@@ -656,7 +801,7 @@ class Program:
         self.write(depth, "end")
 
     def leave(self, depth):
-        if self.gives:
+        if self.gives is not None:
             fast, python = self.value(kind=self.gives)
             self.write(depth, f"return {fast}", f"return {python}")
         elif self.scope == "main":
@@ -665,18 +810,18 @@ class Program:
             self.write(depth, "return", "return")
 
     def block(self, depth, count):
-        visible = len(self.bytes), len(self.words)
+        visible = list(map(len, self.variables))
         self.python.append("    " * depth + "pass")
         for _ in range(count):
             kind = self.random.random()
             if kind < 0.15 and self.names < 60:
-                self.declare(depth, kind=self.random.choice((1, 2)))
+                self.declare(depth, kind=self.random.randrange(5))
             elif kind < 0.5 or depth > 4:
                 self.assign(depth)
             elif kind < 0.6 and self.pages:
                 self.turn(depth)
             elif kind < 0.7 and self.procs:
-                self.write(depth, *self.call(0)[1:3])
+                self.write(depth, *self.call(None)[1:3])
             elif kind < 0.8 and self.names < 60:
                 self.loop(depth)
             elif kind < 0.84 and depth > 1:
@@ -691,20 +836,20 @@ class Program:
                 self.choice(depth)
         if depth > 1:
             # What a block declares may never get a value.
-            del self.bytes[visible[0] :], self.words[visible[1] :]
+            for names, count in zip(self.variables, visible):
+                del names[count:]
 
     def procedure(self):
-        name, self.gives, self.own = f"{self.name()}_", 0, set()
+        name, self.gives, self.own = f"{self.name()}_", None, set()
         if self.chance(0.6):
-            self.gives = self.random.choice((1, 2))
+            self.gives = self.random.randrange(5)
         key = (self.starts[-1] if self.starts else "") + name
         self.scope = key
-        kinds = [self.random.choice((1, 2)) for _ in range(self.random.randint(0, 3))]
+        kinds = [self.random.randrange(5) for _ in range(self.random.randint(0, 3))]
         parameters = [self.name() for _ in kinds]
         self.own.update(parameters)
-        types = "", "byte", "word"
-        result = f": {types[self.gives]}" if self.gives else ""
-        given = ", ".join(f"{p}: {types[k]}" for p, k in zip(parameters, kinds))
+        result = "" if self.gives is None else f": {self.TYPES[self.gives]}"
+        given = ", ".join(f"{p}: {self.TYPES[k]}" for p, k in zip(parameters, kinds))
         self.write(
             0,
             f"proc {name}({given}){result}",
@@ -713,16 +858,16 @@ class Program:
         self.python.append("    step()")
         for p, k in zip(parameters, kinds):
             self.python.append(f"    V['{key + p}'] = {p}")
-            (self.bytes, self.words)[k - 1].append((p, key + p))
+            self.variables[k].append((p, key + p))
         self.block(1, self.random.randint(1, 4))
-        if self.gives:
+        if self.gives is not None:
             self.leave(1)
         self.write(0, "end")
-        self.bytes, self.words = list(self.shared), list(self.shared_words)
+        self.variables = list(map(list, self.shared))
         self.procs.append((name, kinds, self.gives, key))
 
     def main(self):
-        self.gives, self.own, self.scope = int(self.last), set(), "main"
+        self.gives, self.own, self.scope = (None, 1)[self.last], set(), "main"
         result = ": byte" if self.last else ""
         start = self.starts[-1] if self.starts else ""
         self.write(0, f"proc main(){result}", f"def main_{start}():")
@@ -742,18 +887,21 @@ class Program:
                 else:
                     self.fast.append(f"{array}[{name}] = {name}")
                 self.python.append(f"        M[{at + page}][i] = i")
-        for array, (other, size) in self.fresh_lists.items():
-            self.fast += [f"if {name} < {size}", f"{array}[{name}] = {name}", "end"]
+        for array, (other, size, kind) in self.fresh_lists.items():
+            first = f"integer({name})" if kind > 2 else name
+            self.fast += [f"if {name} < {size}", f"{array}[{name}] = {first}", "end"]
             self.python.append(f"        W.setdefault('{other}', [0] * 256)[i] = i")
         self.fast += [f"{name} += 1", f"if {name} == 0", "break", "end", "end"]
         self.block(1, self.random.randint(2, 8))
         total, key = self.declare(1)
-        for name, other in self.bytes:
-            self.write(1, f"{total} += {name}", f"V['{key}'] += V['{other}']")
-        for name, other in self.words:
-            fast = f"{total} += byte({name}) xor byte({name} shr 8)"
-            python = f"V['{key}'] += V['{other}'] & 255 ^ V['{other}'] >> 8"
-            self.write(1, fast, python)
+        for kind, names in enumerate(self.variables):
+            for name, other in names:
+                fast = f"{total} += byte({name})"
+                python = f"V['{key}'] += V['{other}'] & 255"
+                if kind in (2, 4):
+                    fast += f" xor byte({name} shr 8)"
+                    python += f" ^ V['{other}'] >> 8 & 255"
+                self.write(1, fast, python)
         if self.last:
             self.write(1, f"return {total}", f"return V['{key}'] & 255")
         else:
@@ -934,15 +1082,75 @@ class Compiler(unittest.TestCase):
             "text[0] = text[1] + 1\nreturn text[0] * 10 + length(text)": 102,
         }
 
+        self.check_results(head, start, cases)
+
+    def check_results(self, head, start, cases):
+        """What each body returns, from both compilers"""
+
         def check(item):
             body, wanted = item
             text = f"{head}{START}{start}{body}\nend\n"
             return body, wanted, selfhost.compile_and_run(text)["result"], on_host(text)
 
+        selfhost.generation(1)
         with ThreadPoolExecutor(6) as pool:
             for body, *results in pool.map(check, cases.items()):
                 with self.subTest(body):
                     self.assertEqual(results, results[:1] * 3)
+
+    def test_signs(self):
+        """What programs do with BOOL, SBYTE, INTEGER and numbers below 0"""
+        start = "byte b = 200\nword w = 50000\nsbyte s = -100\ninteger i = -300\n"
+        start += "bool f = true\nbool g = false\n"
+        head = "const five = -5\nconst far = -300\ninteger list[8]\nbyte arr[256]\n"
+        head += "proc same(n: integer): integer\nreturn n\nend\n"
+        head += "proc upper(n: word): byte\nreturn byte(n shr 8)\nend\n"
+        head += "proc both(a: bool, b: bool): bool\nreturn a and b\nend\n"
+        cases = {
+            # The last operation has the width of its destination, others their own.
+            "i = s + s\nreturn byte(i shr 8)": 255,
+            "i = (s + s) + 0\nreturn byte(i shr 8)": 0,
+            "i = same(s + s)\nreturn byte(i shr 8)": 0,
+            "i = s + 300\nreturn byte(i)": 200,
+            "i = -s\nreturn byte(i)": 100,
+            "s = -128\ns = s / -1\nreturn byte(s)": 128,
+            # Division goes towards 0, and the rest has the sign of the first operand.
+            "return byte(i / 7)": 214,
+            "return byte(i mod 7)": 250,
+            "return byte(s / -7)": 14,
+            "return byte(s mod -7)": 254,
+            "i = -7 / 2\nreturn byte(i)": 253,
+            "return byte(i shr 2)": 181,
+            "return byte(i shr 20)": 255,
+            "return byte(s shl 1)": 56,
+            "return byte(i * 3 shr 8)": 252,
+            # Comparisons
+            "return (s > i) + (s < 5) * 2 + (5 > s) * 4 + (s >= -100) * 8": 15,
+            "return (i == far) + (i > 0) * 2 + (s != -100) * 4": 1,
+            "if s\nreturn not s\nend\nreturn 9": 0,
+            # Conversions
+            "return byte(s) - b": 212,
+            "w = word(s)\nreturn byte(w shr 8)": 255,
+            "i = integer(b)\nreturn byte(i shr 8)": 0,
+            "s = sbyte(i)\nreturn byte(s)": 212,
+            "i = sbyte(b)\nreturn byte(i shr 8)": 255,
+            # A number below 0 is as wide as the operation or the destination.
+            "w = five\nreturn byte(w shr 8)": 255,
+            "w = w + -5\nreturn byte(w shr 8)": 195,
+            "return byte(-254 shr 1)": 1,
+            "return upper(-5) + upper(far)": 253,
+            "return b shr -255": 100,
+            "return - -b + five": 195,
+            # BOOL
+            "f = b > 100 and i < 0\nreturn f": 1,
+            "return both(f, not g) + both(f, g) * 2": 1,
+            "if true and f or g\nreturn 1\nend\nreturn 2": 1,
+            "f = f xor true\nreturn 5 + f": 5,
+            "arr[f] = 7\narr[-1] = 8\nreturn arr[1] + arr[255]": 15,
+            # Elements
+            "list[2] = i\nlist[2] -= s\nreturn byte(list[2])": 56,
+        }
+        self.check_results(head, start, cases)
 
     def test_wrong_index(self):
         """A program stops at an index that is outside, and at division by zero."""
@@ -1058,6 +1266,30 @@ class Compiler(unittest.TestCase):
             "a = append(text, 1)": 1,
             "clear_string(arr)": 7,
             "clear_string()": 1,
+            "bool d = 1": 7,
+            "bool d = a": 7,
+            "bool d = true and a": 7,
+            "bool d = true\nd += 1": (7, 15),
+            "bool d[4]": 1,
+            "sbyte d[4]": 1,
+            "sbyte d = a": 7,
+            "sbyte d = 128": 3,
+            "sbyte d = -129": 3,
+            "sbyte d = sbyte(200)": 3,
+            "sbyte d = 1\na = d": (7, 15),
+            "sbyte d = 1\nd = d + 300": (3, 15),
+            "sbyte d = 1\nd = d + a": (7, 15),
+            "sbyte d = 1\nif d < a": (7, 15),
+            "sbyte d = 1\nif d < 300": (3, 15),
+            "sbyte d = 1\na = arr[d]": (7, 15),
+            "sbyte d = 1\na = a shl d": (7, 15),
+            "sbyte d = 1\nif d and d == 1": (7, 15),
+            "integer d = 32768": 3,
+            "integer d = a": 7,
+            "integer d = true": 7,
+            "integer d = 2 * 3 + 4": 7,
+            "integer d = 1\nsbyte e = d": (3, 15),
+            "a = -256": 3,
         }
         larger = {
             "byte while = 2": 12,
@@ -1067,7 +1299,6 @@ class Compiler(unittest.TestCase):
             "if a == 1 or f(a) == 1": 6,
             "if a == 1 or arr[a / a] == 1": 6,
             "if a == 1 or text[a] == 1": 6,
-            "bool d = 1": 7,
             "length(text)": 1,
             "a = 0x10": 1,
             "arr[f(a)] += 1": 6,

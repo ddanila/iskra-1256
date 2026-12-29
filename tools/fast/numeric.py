@@ -53,24 +53,33 @@ def decode(t, n):
     )
 
 
-def constant(e):
-    if isinstance(e, int):
-        return e
-    if isinstance(e, tuple):
-        if e[0] == "fraction":
-            return e[1]
-        if e[0] == "neg":
-            n = constant(e[1])
-            if n is not None:
-                return (
-                    -n
-                    if isinstance(n, int)
-                    else ("-" + n if not n.startswith("-") else n[1:])
-                )
-    return None
+class Constant(tuple):
+    """The bytes of a named constant, which still knows its number."""
+
+    def __new__(cls, cells, number):
+        self = super().__new__(cls, cells)
+        self.number = number
+        return self
 
 
 class Numeric:
+    def constant(self, e):
+        """The number that e is, if it is one. A name may stand for it."""
+        if isinstance(e, int):
+            return e
+        if isinstance(e, str):
+            _, cells = self.env.get(e, (None, None))
+            return cells.number if isinstance(cells, Constant) else None
+        if e[0] == "fraction":
+            return e[1]
+        if e[0] == "neg":
+            n = self.constant(e[1])
+            if isinstance(n, int):
+                return -n
+            if n is not None:
+                return n[1:] if n.startswith("-") else "-" + n
+        return None
+
     def hint(self, e):
         if isinstance(e, int):
             return "long" if e > 65535 else None
@@ -174,7 +183,7 @@ class Numeric:
         return v + sign * (w - len(v))
 
     def operand(self, e, t):
-        n = constant(e)
+        n = self.constant(e)
         if n is not None:
             return literal(encode(t, n), width(t))
         src, v = self.value(e)
@@ -307,7 +316,7 @@ class Numeric:
 
     def narrow(self, e):
         """An operand of a long product without its widening, if 16 bits hold it."""
-        if isinstance(n := constant(e), int):
+        if isinstance(n := self.constant(e), int):
             return e if -32768 <= n <= 32767 else None
         if e[:2] == ("call", "long") and len(e) == 3:
             return self.narrow(e[2])
@@ -322,14 +331,14 @@ class Numeric:
         elif op in ("shl", "shr"):
             a = self.preserve(self.operand(e[1], t), e[2])
             typ, b = self.value(e[2])
-            if typ not in ("byte", "word") or t == "fixed":
+            if typ not in ("bool", "byte", "word") or t == "fixed":
                 raise ValueError("invalid shift")
             self.signed_shift(d, a, b, op == "shr")
         else:
             small = self.opt == 2 and (op, t) == ("*", "long")
             factors = [self.narrow(x) for x in e[1:]] if small else [None]
             # A constant factor has shorter ways than a product.
-            if any(x is None or constant(x) is not None for x in factors):
+            if any(x is None or self.constant(x) is not None for x in factors):
                 a, b = self.pair(e[1], e[2], t)
                 self.signed_math(d, a, b, op, t)
             else:
@@ -342,9 +351,11 @@ class Numeric:
         if len(args) != (2 if name in ("min", "max", "mulwide") else 1):
             raise ValueError("bad argument count for " + name)
         if name in CASTS:
-            n = constant(args[0])
+            n = self.constant(args[0])
             if name in SIGNED and n is not None:
                 return name, self.operand(args[0], name)
+            if isinstance(n, int) and n < 0:
+                return name, literal(n, width(name))
             t, v = self.value(args[0])
             return name, self.convert(t, v, name, True)
         if name == "mulwide":
@@ -362,6 +373,7 @@ class Numeric:
                 other, b = self.value(args[1])
                 if len(b) > len(a):
                     t = other
+                a, b = (self.widened(x, v, width(t)) for x, v in zip(args, (a, b)))
                 a, b = extend(a, width(t)), extend(b, width(t))
             d = self.scratch(width(t))
             skip = self.label()
@@ -371,7 +383,7 @@ class Numeric:
             self.move(d, b)
             self.mark(skip)
             return t, d
-        n = constant(args[0])
+        n = self.constant(args[0])
         if isinstance(n, int) and n < 0:
             t = "integer" if n >= -32768 else "long"
             a = self.operand(args[0], t)

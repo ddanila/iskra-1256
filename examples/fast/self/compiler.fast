@@ -1,7 +1,8 @@
 // © LLM, Danila Sukharev, 2026. Modern program. https://github.com/ddanila/iskra-1256
-// The FAST compiler that runs on the Iskra. Its first segment reads a source from tape,
-// checks it and keeps it in tokens, one byte for most words. The second one goes over the
-// tokens, until all addresses are known, and records a program for the UnHarvard card.
+// The FAST compiler that runs on the Iskra. Its first segment fills the tables. The
+// second one reads a source from tape, checks it and keeps it in tokens, one byte for most
+// words. The third one goes over the tokens, until all addresses are known, and records a
+// program for the UnHarvard card.
 // docs/unharvard.md describes the language, the tokens and the code.
 
 // Tokens. Variables follow from 64, arrays from 232 and tables from 248. A word has two
@@ -29,8 +30,11 @@ const t_table = 19
 const t_const = 20
 const t_byte = 21
 const t_word = 22
-const t_page = 23
-const t_string = 24
+// A number below 0 that has 255 as its upper byte
+const t_negative = 23
+// A procedure of the library gets the last two operands. Its number follows, and what it
+// takes behind them: a byte, or with 255 the lower byte of the second one.
+const t_help = 24
 const t_segment = 25
 const t_main = 26
 const t_true = 27
@@ -40,6 +44,7 @@ const t_xor = 30
 const t_and = 31
 const t_equal = 32
 const t_not_equal = 33
+const t_less = 34
 const t_shl = 38
 const t_shr = 39
 const t_plus = 40
@@ -59,9 +64,9 @@ const t_wide_index = 52
 const t_open = 53
 const t_argument = 54
 const t_wide_arg = 55
+// The end of a call. The next two stand for a word as the result, and for none.
 const t_call = 56
-const t_do = 57
-const t_wide = 58
+const t_wide = 59
 const t_io = 61
 const t_poll = 63
 const t_variables = 64
@@ -75,31 +80,41 @@ const p_right = 67
 const p_logic = 68
 const p_place = 69
 const p_append = 70
-const p_own = 71
+const p_ratio = 71
+const p_slide = 72
+const p_own = 73
 const t_arrays = 232
 const t_tables = 248
 
 byte zone[256]
 // Names. Each has its length, its letters, its token and a value.
-// Later these pages hold what the passes keep, and then the pages behind the tokens do.
 byte pool[3072]
 const pool_end = 14
-// The first segment notes what it knows of procedures, arrays and tables at their numbers:
-// the result or the kind, the size, and the first parameter.
-byte kinds[256]
-byte sizes[256]
+// Procedures of library.fast as tokens, each with its length.
+byte library[1024]
+// The first segments note what they know of procedures, arrays and tables at their
+// numbers: the first parameter here, and below the result or the kind, and the size.
 byte firsts[256]
 // The kinds of all parameters.
 byte params[256]
+// Constants that are no bytes: the lower byte, the upper one and 1 below 0.
+byte words[256]
+// The passes keep their pages in place of these from POOL on, and then behind the tokens.
+const passes_end = 21
+byte kinds[256]
+byte sizes[256]
 // The operands, operators and brackets that wait.
 byte stack[256]
-// Constants of two bytes.
-byte words[256]
 // The tokens take the rest of RAM.
 byte tokens[256]
 
 // The place of the next token. Later this is the last page of them.
 page tp = tokens
+byte ti = 0
+// The place of the next name, and the size of the last word.
+page np = pool
+byte ni = 0
+byte size = 0
 byte line = 1
 byte hundreds = 0
 // The size of the source.
@@ -177,13 +192,125 @@ proc rewind_()
     io(11)
 end
 
-// The first segment reads the source.
+proc out(code: byte)
+    tp[ti] = code
+    ti += 1
+    if ti == 0
+        // Is there more RAM?
+        tp += 1
+        tp[0] = 90
+        if tp[0] != 90 or tp == 0
+            fail(4)
+        end
+    end
+end
+
+// Keep the last word as a name. An entry never crosses the end of a page.
+proc keep(new_token: byte, new_value: byte)
+    ni += size
+    np[ni + 1] = new_token
+    np[ni + 2] = new_value
+    ni += 3
+    if ni > 236
+        np[ni] = 0
+        np += 1
+        ni = 0
+        if np == pool_end
+            fail(13)
+        end
+    end
+end
+
+// The first segment fills the names with the words of the language, and the library.
 segment
 
 // Words of the language, each with its length and its token. 28 marks a word that only the
 // Python compiler knows.
-table known = 2, "IF", 5, 4, "ELSE", 6, 3, "END", 7, 5, "WHILE", 8, 3, "FOR", 9, 2, "TO", 10, 6, "DOWNTO", 11, 6, "REPEAT", 12, 5, "UNTIL", 13, 6, "RETURN", 14, 5, "BREAK", 15, 8, "CONTINUE", 16, 7, "RESTART", 17, 4, "PROC", 18, 5, "TABLE", 19, 5, "CONST", 20, 4, "BYTE", 21, 4, "WORD", 22, 4, "PAGE", 23, 6, "STRING", 24, 7, "SEGMENT", 25, 4, "MAIN", 26, 4, "TRUE", 27, 0
-table known_too = 2, "OR", 29, 3, "XOR", 30, 3, "AND", 31, 3, "SHL", 38, 3, "SHR", 39, 3, "MOD", 44, 3, "NOT", 45, 6, "APPEND", 48, 12, "CLEAR", 95, "STRING", 49, 6, "LENGTH", 50, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 5, "FALSE", 28, 3, "ASM", 28, 6, "EXTERN", 28, 0
+table known = 2, "IF", 5, 4, "ELSE", 6, 3, "END", 7, 5, "WHILE", 8, 3, "FOR", 9, 2, "TO", 10, 6, "DOWNTO", 11, 6, "REPEAT", 12, 5, "UNTIL", 13, 6, "RETURN", 14, 5, "BREAK", 15, 8, "CONTINUE", 16, 7, "RESTART", 17, 4, "PROC", 18, 5, "TABLE", 19, 5, "CONST", 20, 4, "BYTE", 21, 4, "WORD", 22, 4, "PAGE", 51, 6, "STRING", 52, 7, "SEGMENT", 25, 4, "MAIN", 26, 4, "TRUE", 27, 0
+table known_too = 2, "OR", 29, 3, "XOR", 30, 3, "AND", 31, 3, "SHL", 38, 3, "SHR", 39, 3, "MOD", 44, 3, "NOT", 45, 6, "APPEND", 48, 12, "CLEAR", 95, "STRING", 49, 6, "LENGTH", 50, 2, "IO", 61, 4, "XCHG", 62, 4, "POLL", 63, 5, "FALSE", 58, 4, "BOOL", 53, 5, "SBYTE", 54, 7, "INTEGER", 55, 3, "ASM", 28, 6, "EXTERN", 28, 0
+// The tokens of library.fast. One table has 224 bytes at most.
+table library_1 = 95, 18, 64, 64, 3, 2, 7, 1, 48, 68, 3, 0, 1, 47, 70, 3, 16, 1, 5, 59, 66, 4, 0, 1, 35, 1, 48, 66, 59, 66, 3, 8, 38, 1, 47, 70, 3, 8, 1, 7, 1, 8, 70, 3, 0, 33, 1, 48, 68, 59, 68, 59, 68, 40, 1, 5, 59, 66, 4, 0, 128, 34, 1, 48, 68, 59, 68, 59, 64, 40, 1, 7, 1, 48, 66, 59, 66, 59, 66, 40, 1, 47, 70, 70, 3, 1, 41, 1, 7, 1, 14, 59, 68, 1, 7, 1, 141, 18, 65, 64, 5, 2, 8, 1, 48, 69, 3, 0, 1, 47, 71, 3, 16, 1, 8, 59, 66, 3, 0, 32, 1, 7, 1, 5, 59, 64, 4, 0, 1, 35, 1, 48, 64, 59, 64, 3, 8, 38, 1, 47, 71, 3, 8, 1, 7, 1, 8, 71, 3, 0, 33, 1, 48, 69, 59, 69, 59, 69, 40, 1, 5, 59, 64, 4, 0, 128, 34, 1, 48, 69, 59, 69, 3, 1, 40, 1, 7, 1, 48, 64, 59, 64, 59, 64, 40, 1, 5, 59, 69, 59, 66, 34, 1, 48, 69, 59, 69, 59, 66, 41, 1, 48, 64, 59, 64, 3, 1, 40, 1, 7, 1, 47, 71, 71, 3, 1, 41, 1, 7, 1, 5, 68, 3, 0
+table library_2 = 33, 1, 14, 59, 69, 1, 7, 1, 14, 59, 64, 1, 7, 1, 44, 18, 66, 64, 3, 2, 4, 1, 8, 59, 66, 3, 0, 33, 45, 59, 64, 3, 0, 33, 1, 48, 64, 59, 64, 59, 64, 40, 1, 48, 66, 59, 66, 3, 1, 41, 1, 7, 1, 14, 59, 64, 1, 7, 1, 90, 18, 67, 64, 3, 2, 6, 1, 48, 68, 3, 0, 1, 5, 59, 66, 3, 15, 36, 1, 14, 3, 0, 1, 7, 1, 48, 66, 3, 16, 59, 66, 41, 1, 8, 59, 66, 3, 0, 33, 1, 48, 68, 59, 68, 59, 68, 40, 1, 5, 59, 64, 4, 0, 128, 34, 1, 48, 68, 59, 68, 3, 1, 40, 1, 7, 1, 48, 64, 59, 64, 59, 64, 40, 1, 48, 66, 59, 66, 3, 1, 41, 1, 7, 1, 14, 59, 68, 1, 7, 1, 123, 18, 68, 64, 5, 2, 10, 1, 48, 69, 59, 64, 59, 66, 40, 1, 48, 71, 3, 0, 1, 9, 73, 3, 1, 10, 3, 16, 1, 48, 71, 59, 71, 59, 71, 40, 1, 5, 59, 64, 4, 0, 128, 34, 1, 5, 59, 66, 4, 0, 128, 34, 1, 48, 71, 59, 71, 3, 1, 40, 1, 7, 1, 7, 1, 48, 64, 59, 64, 59, 64, 40, 1, 48
+table library_3 = 66, 59, 66, 59, 66, 40, 1, 7, 1, 5, 68, 3, 0, 32, 1, 14, 59, 71, 1, 7, 1, 48, 69, 59, 69, 59, 71, 41, 1, 5, 68, 3, 1, 32, 1, 14, 59, 69, 1, 7, 1, 14, 59, 69, 59, 71, 41, 1, 7, 1, 25, 18, 69, 64, 2, 1, 2, 1, 8, 64, 3, 0, 51, 65, 34, 1, 7, 1, 14, 64, 3, 1, 40, 1, 7, 1, 45, 18, 70, 64, 3, 0, 4, 1, 47, 67, 3, 0, 51, 66, 1, 8, 67, 65, 34, 1, 7, 1, 47, 67, 67, 3, 1, 40, 1, 49, 66, 3, 3, 0, 1, 67, 1, 49, 66, 2, 67, 1, 64, 1, 7, 1, 103, 18, 71, 64, 5, 2, 6, 1, 47, 69, 3, 0, 1, 5, 59, 64, 4, 0, 128, 34, 1, 48, 64, 3, 0, 59, 64, 41, 1, 47, 69, 3, 1, 1, 7, 1, 5, 59, 66, 4, 0, 128, 34, 1, 48, 66, 3, 0, 59, 66, 41, 1, 5, 68, 3, 0, 32, 1, 47, 69, 3, 1, 69, 41, 1, 7, 1, 7, 1, 48, 64, 53, 65, 59, 64, 55, 59, 66, 55, 68, 54, 57, 1, 5, 69, 3, 0, 33, 1, 14, 3, 0, 59, 64, 41, 1, 7, 1, 14, 59, 64, 1
+table library_4 = 7, 1, 49, 18, 72, 64, 3, 2, 4, 1, 5, 59, 64, 4, 0, 128, 34, 1, 14, 4, 255, 255, 53, 67, 4, 255, 255, 59, 64, 41, 55, 59, 66, 55, 57, 41, 1, 7, 1, 14, 53, 67, 59, 64, 55, 59, 66, 55, 57, 1, 7, 1
+
+proc in_words(part: byte, i: byte): byte
+    if part == 0
+        return known[i]
+    end
+    return known_too[i]
+end
+
+proc in_library(part: byte, i: byte): byte
+    if part == 0
+        return library_1[i]
+    else if part == 1
+        return library_2[i]
+    else if part == 2
+        return library_3[i]
+    end
+    return library_4[i]
+end
+
+proc learn_known()
+    for part = 0 to 1
+        byte i = 0
+        while true
+            size = in_words(part, i)
+            if size == 0
+                break
+            end
+            np[ni] = size
+            for k = 1 to size
+                i += 1
+                byte sign = in_words(part, i)
+                if sign != 95
+                    sign = sign or 32
+                end
+                np[ni + k] = sign
+            end
+            i += 1
+            byte token = in_words(part, i)
+            keep(token, 0)
+            i += 1
+        end
+    end
+    for name = t_io to t_poll
+        kinds[name] = 0
+        sizes[name] = 1
+        firsts[name] = 0
+    end
+    sizes[t_poll] = 0
+    kinds[t_poll] = 2
+    params[0] = 0
+end
+
+proc main()
+    learn_known()
+    word place = 0
+    byte part = 0
+    byte j = 0
+    for helper = p_library to p_own - 1
+        for n = 0 to in_library(part, j)
+            library[place] = in_library(part, j)
+            place += 1
+            j += 1
+            if j == 224
+                part += 1
+                j = 0
+            end
+        end
+    end
+    // What the common part of a program uses of the library
+    for i = 0 to 255
+        stack[i] = 0
+    end
+    restart
+end
+
+// The second segment reads the source.
+segment
+
 // The words of the source that never become tokens.
 const t_not = 45
 const t_negate = 46
@@ -191,18 +318,25 @@ const t_bracket = 47
 const t_append = 48
 const t_clear = 49
 const t_length = 50
-const t_procedure = 51
+// Conversions wait with the operators, so none of these may be T_INDEX or T_CALL.
+const t_page = 51
+const t_string = 52
+const t_bool = 53
+const t_sbyte = 54
+const t_integer = 55
+const t_procedure = 57
+const t_false = 58
+// The kinds of the types from PAGE on
+table type_kinds = 4, 2, 2, 16, 17
 // Signs, each with its token alone and before =.
 table signs = 43, 40, 0, 45, 41, 0, 42, 42, 0, 47, 43, 0, 61, 0, 32, 33, 0, 33, 62, 36, 34, 60, 35, 37, 0
 // How strongly the operators from OR to MOD bind.
 table ranks = 2, 3, 4, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7, 8, 8, 8
-// Procedures of library.fast as tokens, each with its length
-table library_1 = 95, 18, 64, 64, 3, 2, 7, 1, 48, 68, 3, 0, 1, 47, 70, 3, 16, 1, 5, 58, 66, 4, 0, 1, 35, 1, 48, 66, 58, 66, 3, 8, 38, 1, 47, 70, 3, 8, 1, 7, 1, 8, 70, 3, 0, 33, 1, 48, 68, 58, 68, 58, 68, 40, 1, 5, 58, 66, 4, 0, 128, 34, 1, 48, 68, 58, 68, 58, 64, 40, 1, 7, 1, 48, 66, 58, 66, 58, 66, 40, 1, 47, 70, 70, 3, 1, 41, 1, 7, 1, 14, 58, 68, 1, 7, 1, 141, 18, 65, 64, 5, 2, 8, 1, 48, 69, 3, 0, 1, 47, 71, 3, 16, 1, 8, 58, 66, 3, 0, 32, 1, 7, 1, 5, 58, 64, 4, 0, 1, 35, 1, 48, 64, 58, 64, 3, 8, 38, 1, 47, 71, 3, 8, 1, 7, 1, 8, 71, 3, 0, 33, 1, 48, 69, 58, 69, 58, 69, 40, 1, 5, 58, 64, 4, 0, 128, 34, 1, 48, 69, 58, 69, 3, 1, 40, 1, 7, 1, 48, 64, 58, 64, 58, 64, 40, 1, 5, 58, 69, 58, 66, 34, 1, 48, 69, 58, 69, 58, 66, 41, 1, 48, 64, 58, 64, 3, 1, 40, 1, 7, 1, 47, 71, 71, 3, 1, 41, 1, 7, 1, 5, 68, 3, 0
-table library_2 = 33, 1, 14, 58, 69, 1, 7, 1, 14, 58, 64, 1, 7, 1, 44, 18, 66, 64, 3, 2, 4, 1, 8, 58, 66, 3, 0, 33, 45, 58, 64, 3, 0, 33, 1, 48, 64, 58, 64, 58, 64, 40, 1, 48, 66, 58, 66, 3, 1, 41, 1, 7, 1, 14, 58, 64, 1, 7, 1, 90, 18, 67, 64, 3, 2, 6, 1, 48, 68, 3, 0, 1, 5, 58, 66, 3, 15, 36, 1, 14, 3, 0, 1, 7, 1, 48, 66, 3, 16, 58, 66, 41, 1, 8, 58, 66, 3, 0, 33, 1, 48, 68, 58, 68, 58, 68, 40, 1, 5, 58, 64, 4, 0, 128, 34, 1, 48, 68, 58, 68, 3, 1, 40, 1, 7, 1, 48, 64, 58, 64, 58, 64, 40, 1, 48, 66, 58, 66, 3, 1, 41, 1, 7, 1, 14, 58, 68, 1, 7, 1, 123, 18, 68, 64, 5, 2, 10, 1, 48, 69, 58, 64, 58, 66, 40, 1, 48, 71, 3, 0, 1, 9, 73, 3, 1, 10, 3, 16, 1, 48, 71, 58, 71, 58, 71, 40, 1, 5, 58, 64, 4, 0, 128, 34, 1, 5, 58, 66, 4, 0, 128, 34, 1, 48, 71, 58, 71, 3, 1, 40, 1, 7, 1, 7, 1, 48, 64, 58, 64, 58, 64, 40, 1, 48
-table library_3 = 66, 58, 66, 58, 66, 40, 1, 7, 1, 5, 68, 3, 0, 32, 1, 14, 58, 71, 1, 7, 1, 48, 69, 58, 69, 58, 71, 41, 1, 5, 68, 3, 1, 32, 1, 14, 58, 69, 1, 7, 1, 14, 58, 69, 58, 71, 41, 1, 7, 1, 25, 18, 69, 64, 2, 1, 2, 1, 8, 64, 3, 0, 51, 65, 34, 1, 7, 1, 14, 64, 3, 1, 40, 1, 7, 1, 45, 18, 70, 64, 3, 0, 4, 1, 47, 67, 3, 0, 51, 66, 1, 8, 67, 65, 34, 1, 7, 1, 47, 67, 67, 3, 1, 40, 1, 49, 66, 3, 3, 0, 1, 67, 1, 49, 66, 2, 67, 1, 64, 1, 7, 1
+// What makes an SBYTE a word: XOR 128 makes 0 to 255 of -128 to 127, and - 128 follows.
+// The same with half the range of a word more. Then what moves a byte and a word up.
+table adapted = 3, 128, 30, 22, 3, 128, 41, 3, 128, 30, 22, 4, 128, 127, 40, 3, 128, 30, 4, 0, 128, 30
 
 // The first variables get the registers, so those with the most uses come first.
-byte ti = 0
 // The character that is read, and the one behind it.
 byte c = 0
 byte ahead = 10
@@ -211,10 +345,7 @@ byte found = 0
 // How many operators and brackets wait, and how many operands.
 byte on = 0
 byte tn = 0
-// The place of the next name with the size of the last word, and the entry that was found.
-byte ni = 0
-page np = pool
-byte size = 0
+// The entry that was found.
 page fp = pool
 byte ei = 0
 byte kind = 0
@@ -248,7 +379,8 @@ byte space = 1
 byte arrays = t_arrays
 byte procs = p_own
 byte tables = t_tables
-byte parameters = 0
+// Parameter 0 is that of IO and XCHG.
+byte parameters = 1
 byte wides = 0
 // What all segments share ends here. 0 pages are before the first segment.
 page common_np = 0
@@ -259,33 +391,37 @@ byte common_arrays = 0
 byte common_procs = 0
 byte common_tables = 0
 
+// The last operator, the kinds of its operands, whether these have a sign and whether it is
+// a shift. Where it stands in the tokens.
+byte act = 0
+byte left = 0
+byte right = 0
+byte signed = 0
+byte shifts = 0
+page act_p = tokens
+byte act_i = 0
+// The number that was read is below 0.
+byte negative = 0
+// Tokens go in front of the last operand.
+byte before = 0
+
 // Rows of the stack: operators, their ranks, names, the parameters that they have, and
 // the kinds of operands. Then the parts of the library that this segment uses, and those
-// that the common part uses.
+// that the common part uses, and where each operand begins in the tokens.
 const row_rank = 32
 const row_name = 64
 const row_count = 96
 const row_kind = 128
 const row_used = 160
 const row_common = 176
+const row_page = 192
+const row_place = 224
 
-// Kinds of operands: 0 for a byte, 1 for a word, 2 for a comparison, 4 for nothing and
-// 8 more for a number. Variables of the kind 4 hold a page.
-// Kinds of arrays: 0 for bytes, 1 for words, 2 for a string and 3 for more than a page.
-
-// The tables with words and with the library. One table has 224 bytes at most.
-proc in_table(part: byte, i: byte): byte
-    if part == 0
-        return known[i]
-    else if part == 1
-        return known_too[i]
-    else if part == 2
-        return library_1[i]
-    else if part == 3
-        return library_2[i]
-    end
-    return library_3[i]
-end
+// Kinds of variables: 0 for a byte, 1 for a word, 2 for BOOL and 4 for a page, and 16 more
+// for one with a sign. Operands have the same, where 4 stands for nothing. A number has 8
+// more, 32 if an SBYTE cannot hold it, and 64 if an INTEGER cannot.
+// Kinds of arrays: 0, 1 and 17 for their elements, 2 for a string and 4 for more than a
+// page.
 
 // Go to the next character.
 proc advance()
@@ -318,19 +454,6 @@ proc wanted(sign: byte)
         fail(1)
     end
     advance()
-end
-
-proc out(code: byte)
-    tp[ti] = code
-    ti += 1
-    if ti == 0
-        // Is there more RAM?
-        tp += 1
-        tp[0] = 90
-        if tp[0] != 90 or tp == 0
-            fail(4)
-        end
-    end
 end
 
 proc out2(a: byte, b: byte)
@@ -441,28 +564,20 @@ proc read_word()
     kind = fp[ei + 2]
 end
 
-// Keep the last word as a name. An entry never crosses the end of a page.
-proc keep(new_token: byte, new_value: byte)
-    ni += size
-    np[ni + 1] = new_token
-    np[ni + 2] = new_value
-    ni += 3
-    if ni > 236
-        np[ni] = 0
-        np += 1
-        ni = 0
-        if np == pool_end
-            fail(13)
-        end
-    end
-end
-
 proc new_name()
     skip()
     read_word()
     if fresh == 0
         fail(12)
     end
+end
+
+// The kind that belongs to the word of a type
+proc kind_of(type_: byte): byte
+    if type_ >= t_page
+        return type_kinds[type_ - t_page]
+    end
+    return type_ - t_byte
 end
 
 proc outside()
@@ -473,10 +588,17 @@ end
 
 // Expressions become tokens in the order in which they are worked out.
 
+// The next operand begins here.
+proc mark()
+    stack[tn + row_page] = tp
+    stack[tn + row_place] = ti
+end
+
 proc begin()
     on = 0
     tn = 0
     calls = 0
+    mark()
 end
 
 proc push_kind(new_kind: byte)
@@ -494,14 +616,125 @@ proc pop_kind(): byte
     if last_kind == 4
         fail(7)
     end
+    if (last_kind and 48) == 48
+        fail(3)
+    end
     return last_kind
 end
 
-// The last operand must be a byte, or with 1 also a word.
-proc fits(wide: byte)
-    byte width = pop_kind() and 1
-    if width > wide
-        fail(3)
+// Write a token, in front of the last operand if BEFORE is 1. The others move up.
+proc tell(code: byte)
+    page p = tp
+    byte i = ti
+    if before != 0
+        p = stack[tn + row_page]
+        i = stack[tn + row_place]
+        stack[tn + row_place] = i + 1
+        if i == 255
+            stack[tn + row_page] = p + 1
+        end
+    end
+    while i != ti or p != tp
+        byte old = p[i]
+        p[i] = code
+        code = old
+        i += 1
+        if i == 0
+            p += 1
+        end
+    end
+    out(code)
+end
+
+// Take the tokens of the last operand back.
+proc take_back()
+    tp = stack[tn + row_page]
+    ti = stack[tn + row_place]
+end
+
+// Change the sign of the number in high and low.
+proc negate()
+    low = 0 - low
+    high = 0 - high
+    if low != 0
+        high -= 1
+    end
+    negative = 1 - negative
+    if low == 0 and high == 0
+        negative = 0
+    end
+end
+
+// Write the number in high and low. The result is its kind.
+proc literal(): byte
+    byte sign = 0
+    if negative != 0
+        sign = 128
+    end
+    byte new_kind = 8
+    if high + negative == 0 and (low != 0 or sign == 0)
+        if sign != 0
+            out(t_negative)
+        else
+            out(t_number)
+        end
+        out(low)
+        if low - sign >= 128
+            new_kind = 40
+        end
+    else
+        out2(t_wide_number, low)
+        out(high)
+        new_kind = 41
+    end
+    if high - sign >= 128
+        new_kind += 64
+    end
+    return new_kind
+end
+
+// Can something with a sign take this operand without a conversion? The result is 0, or 32
+// if the operand needs more than a byte, or more than a word if wide is 1.
+proc misfit(given: byte, wide: byte): byte
+    if (given and 16) == 0
+        if (given and 10) != 8
+            fail(7)
+        end
+        if (given and 64) != 0
+            return 32
+        end
+        given = given shr 5
+    end
+    if (given and 1) > wide
+        return 32
+    end
+    return 0
+end
+
+// An operand with a sign becomes a word if wide is 1. If shifted is 1 it also moves up by
+// half its range. The order of the moved numbers is the same without a sign.
+proc adapt(given: byte, wide: byte, shifted: byte)
+    byte first = 0
+    byte last_ = 6
+    if wide != 0 and (given and 9) == 8
+        tell(t_word)
+    end
+    if wide == 0 or (given and 9) != 0
+        if shifted == 0
+            return
+        end
+        first = 15
+        last_ = 17
+        if wide != 0
+            first = 18
+            last_ = 21
+        end
+    else if shifted != 0
+        first = 7
+        last_ = 14
+    end
+    for i = first to last_
+        tell(adapted[i])
     end
 end
 
@@ -523,21 +756,15 @@ end
 // The number in high and low
 proc amount()
     last = 0
-    if high == 0
-        out2(t_number, low)
-        push_kind(8)
-    else
-        out2(t_wide_number, low)
-        out(high)
-        push_kind(9)
-    end
+    negative = 0
+    push_kind(literal())
 end
 
 proc variable(name: byte, new_kind: byte)
     last = 0
-    if new_kind == 1
+    if (new_kind and 1) != 0
         out(t_wide)
-    else
+    else if new_kind == 4
         new_kind = 0
     end
     out(name)
@@ -551,59 +778,199 @@ proc risk()
     end
 end
 
-// The last operator gets its operands.
-proc reduce()
-    on -= 1
-    byte op = stack[on]
-    byte right = pop_kind()
-    byte new_kind = 2
-    if op == t_not
-        out2(t_number, 0)
-        op = t_equal
-    else
-        if op == t_negate
-            op = t_minus
-        end
-        byte left = pop_kind()
-        if op < t_equal
-            if (left and 3) == 2
-                if (right and 3) != 2
-                    fail(7)
-                end
-            else
-                new_kind = 0
-            end
-            if left < 8 and right < 8
-                use(p_logic)
-            end
-        else if op >= t_shl
-            new_kind = 0
-            if op == t_times
-                use(p_times)
-            else if op > t_times
-                use(p_divide)
-                if right < 8
-                    risk()
-                else if low == 0 and high == 0
-                    fail(11)
-                end
-            else if op < t_plus
-                // The others move whole bytes.
-                if right < 8 or low != 8 or high != 0
-                    use(op - t_shl + p_left)
-                end
-                right = 0
+// Write the operator, or what the library has for it.
+proc operate()
+    act_p = tp
+    act_i = ti
+    byte helper = 0
+    byte what = 255
+    if act < t_equal
+        if (left and 8) == 0 and (right and 8) == 0
+            helper = p_logic
+            what = act - t_or + 1
+            if act == t_and
+                what = 0
             end
         end
-        if new_kind == 0
-            if (left and 1) != 0 or (right and 1) != 0
-                new_kind = 1
+    else if act == t_times
+        helper = p_times
+    else if act > t_times
+        helper = p_divide
+        what = act - t_divide
+        if (right and 8) == 0
+            risk()
+        else if low == 0 and high == 0
+            fail(11)
+        end
+        if signed != 0
+            use(helper)
+            helper = p_ratio
+        end
+    else if shifts != 0
+        // The others move whole bytes.
+        byte slides = signed
+        if act == t_shl
+            slides = 0
+        end
+        if (right and 8) == 0 or low != 8 or high != 0 or slides != 0
+            helper = act - t_shl + p_left
+            if slides != 0
+                use(helper)
+                helper = p_slide
             end
         end
     end
-    out(op)
-    last = op
+    if helper == 0
+        out(act)
+    else
+        use(helper)
+        out2(t_help, helper)
+        out(what)
+    end
+    last = act
+end
+
+// The same for operands with a sign. The result is a word if wide is 1. It gets 32 more if
+// a number does not fit.
+proc operate_signed(wide: byte): byte
+    byte new_kind = misfit(left, wide)
+    if shifts == 0
+        new_kind = new_kind or misfit(right, wide)
+    end
+    new_kind += wide + 16
+    signed = 1
+    byte shifted = 0
+    if act >= t_less and act < t_shl
+        shifted = 1
+    end
+    // The library divides words and moves words to the right.
+    byte whole = wide
+    if act == t_shr or act > t_times
+        whole = 1
+    end
+    if shifted != 0 and (right and 8) != 0
+        take_back()
+        if wide != 0
+            high += 128
+        else
+            low += 128
+            high = 0
+        end
+        negative = 0
+        literal()
+    else if shifts == 0
+        adapt(right, whole, shifted)
+    end
+    before = 1
+    adapt(left, whole, shifted)
+    before = 0
+    operate()
+    if whole > wide
+        out(t_byte)
+    end
+    if whole != 0
+        // They are words now, if FITS does it again.
+        if (left and 8) == 0
+            left = 17
+        end
+        if shifts == 0 and (right and 8) == 0
+            right = 17
+        end
+    end
+    return new_kind
+end
+
+// The last operator gets its operands.
+proc reduce()
+    on -= 1
+    act = stack[on]
+    right = pop_kind()
+    signed = 0
+    shifts = 0
+    if act == t_not
+        out2(t_number, 0)
+        out(t_equal)
+        last = t_equal
+        push_kind(2)
+        return
+    end
+    left = pop_kind()
+    if act == t_negate
+        // The left operand is 0.
+        if (right and 10) == 8
+            // This is still a number.
+            take_back()
+            negate()
+            push_kind(literal())
+            return
+        end
+        act = t_minus
+    else if act == t_shl or act == t_shr
+        shifts = 1
+        if (right and 16) != 0
+            fail(7)
+        end
+    end
+    // The right operand has the next place.
+    tn += 1
+    // A number has the width of the other operand, if that has a sign.
+    byte new_kind = left and 1
+    if (left and 16) != 0 or shifts == 0 and (right and 16) != 0
+        if (left and 8) != 0 or shifts == 0 and (right and 9) == 1
+            new_kind = right and 1
+        end
+        new_kind = operate_signed(new_kind)
+    else
+        if shifts == 0 and (right and 1) != 0
+            new_kind = 1
+        end
+        if act < t_equal and (left and 3) == 2
+            if (right and 3) != 2
+                fail(7)
+            end
+            new_kind = 2
+        end
+        operate()
+    end
+    if act >= t_equal and act < t_shl
+        if new_kind >= 32
+            fail(3)
+        end
+        new_kind = 2
+    end
+    tn -= 1
     push_kind(new_kind)
+end
+
+// The last operand goes to something of this kind. If ends is 1, that also settles the
+// width of the last operator.
+proc fits(aim: byte, ends: byte)
+    byte given = stack[tn - 1 + row_kind]
+    byte wide = aim and 1
+    if (aim and 16) != 0 and ends != 0 and last != 0 and last <= t_mod
+        if last < t_equal or last >= t_shl
+            if (given and 16) == 0 or (given and 1) < wide
+                // The last operator works with the width of its destination.
+                tp = act_p
+                ti = act_i
+                stack[tn - 1 + row_kind] = operate_signed(wide)
+            end
+        end
+    end
+    given = pop_kind()
+    if (aim and 16) == 0
+        if (given and 16) != 0 or aim == 2 and (given and 3) != 2
+            fail(7)
+        end
+        if (given and 1) > wide
+            fail(3)
+        end
+        return
+    end
+    if misfit(given, wide) != 0
+        fail(3)
+    end
+    adapt(given, wide, 0)
 end
 
 // Give all operators their operands back to the last open bracket.
@@ -666,9 +1033,12 @@ proc open_call(name: byte)
     out2(t_open, name)
 end
 
-proc end_call(name: byte, new_kind: byte)
-    out2(t_call, name)
-    out(new_kind)
+proc end_call(new_kind: byte)
+    byte returns = new_kind and 1
+    if new_kind == 4
+        returns = 2
+    end
+    out(t_call + returns)
     push_kind(new_kind)
     last = t_call
 end
@@ -695,39 +1065,38 @@ proc begin_index(name: byte)
             open_call(p_place)
         end
     end
+    // What is in the brackets begins behind that.
+    push_kind(4)
 end
 
-// It ends, and only its value is left. The result is 1 for an element of two bytes.
+// It ends, and only its value is left. The result is the kind of the element.
 proc end_index(name: byte): byte
     byte index = pop_kind()
+    tn -= 1
     byte type_ = 0
     if name >= t_arrays
         type_ = kinds[name]
-        if index >= 8 and high == 0
+        if (index and 9) == 8
             byte limit = sizes[name]
             if limit != 0 and low >= limit
                 fail(7)
             end
         end
     end
-    if (index and 1) != 0 and type_ != 3
+    if (index and 16) != 0 or (index and 1) != 0 and type_ != 4
         fail(7)
     end
     if type_ == 2
         out(t_argument)
         out2(name, t_argument)
-        out2(t_call, p_place)
-        out(0)
+        out(t_call)
     end
-    if type_ == 1
-        return 1
-    end
-    return 0
+    return type_ and 17
 end
 
-proc element(name: byte, wide: byte)
-    out2(t_index + wide, name)
-    push_kind(wide)
+proc element(name: byte, new_kind: byte)
+    out2(t_index + (new_kind and 1), name)
+    push_kind(new_kind)
     last = 0
 end
 
@@ -746,7 +1115,9 @@ proc name_(): byte
     if name == t_wide_number
         low = words[kind]
         high = words[kind + 1]
-        amount()
+        negative = words[kind + 2]
+        push_kind(literal())
+        last = 0
         return 1
     end
     if name >= t_variables
@@ -764,7 +1135,7 @@ proc name_(): byte
         else
             // An array is the number of its page.
             byte type_ = kinds[name]
-            if name >= t_tables or type_ == 1 or type_ == 2
+            if name >= t_tables or (type_ and 3) != 0
                 fail(7)
             end
             variable(name, 0)
@@ -783,7 +1154,18 @@ proc name_(): byte
         element(name, 0)
         return 1
     end
-    if name == t_byte or name == t_word
+    if name == t_true or name == t_false
+        low = 0
+        if name == t_true
+            low = 1
+        end
+        high = 0
+        out2(t_number, low)
+        push_kind(10)
+        last = 0
+        return 1
+    end
+    if name == t_byte or name == t_word or name == t_sbyte or name == t_integer
         wanted(40)
         push_operator(name, 0, 0)
         return 0
@@ -806,10 +1188,12 @@ proc name_(): byte
             fail(6)
         end
         advance()
-        end_call(name, kinds[name])
+        end_call(kinds[name])
         return 1
     end
     push_operator(t_call, 0, name)
+    // The arguments begin behind this.
+    push_kind(4)
     return 0
 end
 
@@ -836,9 +1220,9 @@ proc close(): byte
         if count == sizes[name]
             fail(6)
         end
-        byte wide = params[firsts[name] + count]
-        fits(wide)
-        out(t_argument + wide)
+        byte aim = params[firsts[name] + count]
+        fits(aim, 0)
+        out(t_argument + (aim and 1))
         count += 1
         if end_ == 44
             stack[top + row_count] = count
@@ -848,31 +1232,39 @@ proc close(): byte
             fail(6)
         end
         on = top
-        end_call(name, kinds[name])
+        tn -= 1
+        end_call(kinds[name])
         return 1
     end
     if end_ != 41
         fail(1)
     end
     on = top
-    byte last_kind = pop_kind()
     if op == t_append
-        if (last_kind and 1) != 0
-            fail(3)
-        end
+        fits(0, 0)
         out(t_argument)
         out2(t_number, sizes[name])
         out(t_argument)
         out2(name, t_argument)
-        end_call(p_append, 4)
+        end_call(4)
         return 1
     end
-    if op == t_byte or op == t_word
-        out(op)
+    if op != t_bracket
+        byte last_kind = pop_kind()
         last = 0
-        last_kind = op - t_byte
+        aim = kind_of(op)
+        if (aim and 16) != 0 and (last_kind and 10) == 8
+            if misfit(last_kind, aim and 1) != 0
+                fail(3)
+            end
+        end
+        if (aim and 1) != 0 and (last_kind and 25) == 16
+            adapt(last_kind, 1, 0)
+        else
+            out(t_byte + (aim and 1))
+        end
+        push_kind(aim)
     end
-    push_kind(last_kind)
     return 1
 end
 
@@ -880,6 +1272,7 @@ end
 // has been read.
 proc expression(known_: byte)
     while true
+        mark()
         byte complete = 1
         if known_ == 0
             skip()
@@ -957,10 +1350,10 @@ proc ending()
     end
 end
 
-proc value(wide: byte)
+proc value(aim: byte)
     begin()
     expression(0)
-    fits(wide)
+    fits(aim, 1)
 end
 
 proc condition()
@@ -973,10 +1366,14 @@ proc condition()
         read_word()
         known_ = 1
         if found == t_true and fresh == 0
-            out(found)
-            ender = 0
-            conditional = 0
-            return
+            // Is this all?
+            skip()
+            if c == 0 or c == 10
+                out(found)
+                ender = 0
+                conditional = 0
+                return
+            end
         end
     end
     expression(known_)
@@ -1003,26 +1400,22 @@ proc assignment(): byte
 end
 
 // The right side. For += and the like it goes on with the left one.
-proc right_side(op: byte, wide: byte)
+proc right_side(op: byte, aim: byte)
     if op != 0
         push_operator(op, 1, 0)
     end
     expression(0)
-    fits(wide)
+    fits(aim, 1)
 end
 
 proc set_variable(name: byte, type_: byte)
-    byte wide = 0
-    if type_ == 1
-        wide = 1
-    end
     byte op = assignment()
-    out2(t_set + wide, name)
+    out2(t_set + (type_ and 1), name)
     begin()
     if op != 0
         variable(name, type_)
     end
-    right_side(op, wide)
+    right_side(op, type_)
 end
 
 // The index stands in the tokens before the value, and before it its length.
@@ -1031,13 +1424,11 @@ proc set_element(name: byte)
         fail(7)
     end
     advance()
-    byte wide = 0
+    byte type_ = 0
     if name >= t_arrays
-        if kinds[name] == 1
-            wide = 1
-        end
+        type_ = kinds[name] and 17
     end
-    out2(t_store + wide, name)
+    out2(t_store + (type_ and 1), name)
     page extent_p = tp
     byte extent_i = ti
     out(0)
@@ -1072,11 +1463,11 @@ proc set_element(name: byte)
             extent -= 1
         end
         begin()
-        element(name, wide)
+        element(name, type_)
     else
         begin()
     end
-    right_side(op, wide)
+    right_side(op, type_)
 end
 
 // Declarations
@@ -1094,9 +1485,9 @@ proc array(type_: byte)
         end
         pages = high
         if pages != 1
-            type_ = 3
+            type_ = 4
         end
-    else if low == 0 or type_ == 1 and low > 128
+    else if low == 0 or (type_ and 1) != 0 and low > 128
         fail(3)
     end
     if arrays == t_tables
@@ -1125,42 +1516,31 @@ end
 // A new variable has the next token.
 proc declare(type_: byte)
     keep(variable_, type_)
-    variable_ += 1
-    if type_ == 1
-        variable_ += 1
-    end
+    variable_ += 1 + (type_ and 1)
     if variable_ >= t_arrays
         fail(13)
     end
 end
 
-// The kind that belongs to the word of a type
-proc kind_of(type_: byte): byte
-    if type_ == t_page
-        return 4
-    end
-    return type_ - t_byte
-end
-
 proc new_variable(type_: byte)
     new_name()
-    if type_ == t_string
-        if c != 91
+    byte new_kind = kind_of(type_)
+    if type_ == t_string and c != 91
+        fail(1)
+    end
+    if c == 91
+        // Arrays have elements of these types only.
+        if type_ == t_page or type_ == t_bool or type_ == t_sbyte
             fail(1)
         end
-        array(2)
-        return
-    end
-    if c == 91 and type_ != t_page
-        array(type_ - t_byte)
+        array(new_kind)
         return
     end
     byte name = variable_
-    type_ = kind_of(type_)
-    declare(type_)
+    declare(new_kind)
     skip()
     if c == 61
-        set_variable(name, type_)
+        set_variable(name, new_kind)
     end
 end
 
@@ -1169,17 +1549,26 @@ proc constant()
     new_name()
     wanted(61)
     skip()
-    numeral()
-    if high == 0
+    negative = 0
+    if c == 45
+        advance()
+        skip()
+        numeral()
+        negate()
+    else
+        numeral()
+    end
+    if high == 0 and negative == 0
         keep(t_number, low)
     else
-        words[wides] = low
-        words[wides + 1] = high
-        keep(t_wide_number, wides)
-        wides += 2
-        if wides == 0
+        if wides == 255
             fail(13)
         end
+        words[wides] = low
+        words[wides + 1] = high
+        words[wides + 2] = negative
+        keep(t_wide_number, wides)
+        wides += 3
     end
 end
 
@@ -1238,7 +1627,10 @@ end
 proc type_name(): byte
     skip()
     read_word()
-    if fresh != 0 or found < t_byte or found > t_page
+    if fresh != 0 or found < t_byte or found > t_integer or found == t_string
+        fail(1)
+    end
+    if found > t_word and found < t_page
         fail(1)
     end
     return kind_of(found)
@@ -1297,11 +1689,8 @@ proc procedure()
         wanted(58)
         byte type_ = type_name()
         kind_p[kind_i] = type_
-        params[parameters] = 0
-        if type_ == 1
-            variable_ += 1
-            params[parameters] = 1
-        end
+        params[parameters] = type_
+        variable_ += type_ and 1
         parameters += 1
         if parameters == 0
             fail(13)
@@ -1322,6 +1711,7 @@ proc procedure()
     advance()
     skip()
     gives = 0
+    byte size_ = 0
     kinds[name] = 4
     if c == 58
         advance()
@@ -1331,10 +1721,11 @@ proc procedure()
         end
         kinds[name] = result
         gives = result + 1
+        size_ = 1 + (result and 1)
     end
     sizes[name] = count
     out2(local, place)
-    out(gives)
+    out(size_)
     sp = tp
     si = ti
     out(0)
@@ -1343,18 +1734,17 @@ end
 // Add the procedures of the library that this segment uses.
 proc add_library()
     out(t_const)
-    byte part = 2
+    page p = library
     byte i = 0
     for helper = 0 to p_own - p_library - 1
-        byte extent = in_table(part, i)
+        byte extent = p[i]
         for n = 0 to extent
             if n != 0 and stack[helper + row_used] != 0
-                out(in_table(part, i))
+                out(p[i])
             end
             i += 1
-            if i == 224
-                part += 1
-                i = 0
+            if i == 0
+                p += 1
             end
         end
     end
@@ -1446,6 +1836,10 @@ proc statement()
         end
         return
     end
+    if name >= t_page and name <= t_integer
+        new_variable(name)
+        return
+    end
     if inside == 0
         fail(6)
     end
@@ -1462,7 +1856,6 @@ proc statement()
             set_variable(name, type_)
         end
     else if name == t_procedure or name >= t_io
-        out(t_do)
         begin()
         expression(1)
         if last != t_call
@@ -1472,7 +1865,6 @@ proc statement()
         wanted(40)
         name = string_name()
         use(p_append)
-        out(t_do)
         open_call(p_append)
         begin()
         push_operator(t_append, 0, name)
@@ -1547,45 +1939,9 @@ proc read_line()
     end
 end
 
-proc learn_known()
-    for part = 0 to 1
-        byte i = 0
-        while true
-            size = in_table(part, i)
-            if size == 0
-                break
-            end
-            np[ni] = size
-            for k = 1 to size
-                i += 1
-                byte sign = in_table(part, i)
-                if sign != 95
-                    sign = sign or 32
-                end
-                np[ni + k] = sign
-            end
-            i += 1
-            byte token = in_table(part, i)
-            keep(token, 0)
-            i += 1
-        end
-    end
-    for name = t_io to t_poll
-        kinds[name] = 0
-        sizes[name] = 1
-        firsts[name] = 0
-    end
-    sizes[t_poll] = 0
-    kinds[t_poll] = 2
-    params[0] = 0
-    parameters = 1
-    for i = row_used to row_used + 31
-        stack[i] = 0
-    end
-end
-
-proc read_source()
-    learn_known()
+proc main()
+    // The next segment comes before the source.
+    skip_program()
     advance()
     advance()
     while c != 0
@@ -1597,19 +1953,14 @@ proc read_source()
     leave_names()
     add_library()
     out(0)
-end
-
-proc main()
-    // The other segment comes before the source.
-    skip_program()
-    read_source()
     // Start that segment.
     rewind_()
+    skip_program()
     skip_program()
     restart
 end
 
-// The second segment goes over the tokens and records the program.
+// The third segment goes over the tokens and records the program.
 segment
 
 table magic = "FAST", 1, 0, 32, 0, 32
@@ -2210,9 +2561,35 @@ proc pass(i: byte, slot: byte)
     end
 end
 
+// Is the result of the last operation a word? A shift asks only what it moves.
+proc width(moves: byte): byte
+    byte wide = is_wide(top - 2)
+    byte other = is_wide(top - 1)
+    if moves == 0
+        wide += other
+    end
+    if t == t_line and wide_end != 0
+        wide = 1
+    end
+    // Numbers below 0 have no upper byte here.
+    if wide == 0
+        nest[top - 2 + upper] = 0
+    end
+    if other == 0 and (wide == 0 or moves != 0)
+        nest[top - 1 + upper] = 0
+    end
+    return wide
+end
+
 // Let the library do it. The last parameter is what, or the second operand.
-proc help(name: byte, i: byte, what: byte, wide: byte)
-    byte j = i + 1
+proc help(name: byte, what: byte)
+    byte j = top - 1
+    byte i = j - 1
+    byte moves = 0
+    if name == p_left or name == p_right or name == p_slide
+        moves = 1
+    end
+    byte wide = width(moves)
     byte slot = early + bases[name]
     if held == j + 1
         pass(j, slot + 2)
@@ -2247,14 +2624,6 @@ proc mask(op: byte, i: byte, j: byte, wide: byte)
         i = j
         j = first
     end
-    if nest[j] >= k_global
-        byte what = op - t_or + 1
-        if op == t_and
-            what = 0
-        end
-        help(p_logic, first, what, wide)
-        return
-    end
     byte code = 34
     if op == t_xor
         code = 32
@@ -2279,13 +2648,8 @@ proc mask(op: byte, i: byte, j: byte, wide: byte)
     end
 end
 
+// Move whole bytes.
 proc shift(op: byte, i: byte, wide: byte)
-    byte j = i + 1
-    if nest[j] >= k_global or nest[j + lower] != 8 or nest[j + upper] != 0
-        help(op - t_shl + p_left, i, 255, wide)
-        return
-    end
-    // Move whole bytes.
     if op == t_shl and wide != 0
         choose(i)
         if held == i + 1
@@ -2437,13 +2801,11 @@ proc binary(op: byte)
         push_acc()
         return
     end
-    byte wide = is_wide(i)
-    if op != t_shl and op != t_shr
-        wide += is_wide(j)
+    byte moves = 0
+    if op == t_shl or op == t_shr
+        moves = 1
     end
-    if t == t_line and wide_end != 0
-        wide = 1
-    end
+    byte wide = width(moves)
     if op == t_plus or op == t_minus
         if wide != 0
             sum_words(op, i, j)
@@ -2452,12 +2814,8 @@ proc binary(op: byte)
         end
     else if op < t_equal
         mask(op, i, j, wide)
-    else if op < t_plus
-        shift(op, i, wide)
-    else if op == t_times
-        help(p_times, i, 255, wide)
     else
-        help(p_divide, i, op - t_divide, wide)
+        shift(op, i, wide)
     end
 end
 
@@ -2567,19 +2925,20 @@ proc argument(wide: byte)
     bring(j)
     held = 0
     top = j
-    if t != t_call
+    if t - t_call > 2
+        // Another one follows.
         store(cell_of(slot))
         nest[i + upper] = slot + 1 + wide
         nest[i + counts] = 1
     end
 end
 
-proc end_call(name: byte, kind: byte)
+proc end_call(returns: byte)
     top -= 1
-    call(name)
-    if kind == 1
+    call(nest[top + lower])
+    if returns == 1
         push_pair()
-    else if kind != 4
+    else if returns == 0
         push_acc()
     end
 end
@@ -2618,6 +2977,17 @@ proc expression()
             next()
             push(k_number + 1, low, t)
             next()
+        else if op == t_negative
+            next()
+            push(k_number, t, 255)
+            next()
+        else if op == t_help
+            next()
+            byte helper = t
+            next()
+            byte what = t
+            next()
+            help(helper, what)
         else if op < t_byte or op == t_then_and or op == t_then_or
             return
         else
@@ -2648,13 +3018,10 @@ proc expression()
             else if op == t_open
                 next()
                 open_call(name)
-            else if op == t_call
-                next()
-                byte kind = t
-                next()
-                end_call(name, kind)
-            else
+            else if op < t_call
                 argument(op - t_argument)
+            else
+                end_call(op - t_call)
             end
         end
     end
@@ -3008,8 +3375,7 @@ proc body()
         assign_word()
     else if t == t_store or t == t_wide_store
         store_element(t - t_store)
-    else if t == t_do
-        next()
+    else if t == t_open
         expression()
         if held != 0
             emit2(33, 0)
@@ -3107,7 +3473,7 @@ end
 // The next page for what the passes keep.
 proc new_page(): byte
     last_page += 1
-    if last_page == pool_end
+    if last_page == passes_end
         last_page = tp + 1
     end
     if clearing != 0
@@ -3191,9 +3557,9 @@ end
 // Go over the first value of a variable.
 proc skip_value()
     while t != t_line
-        if t == t_number
+        if t == t_number or t == t_negative
             next()
-        else if t == t_wide_number
+        else if t == t_wide_number or t == t_help
             next()
             next()
         else if t == t_store or t == t_wide_store
@@ -3422,6 +3788,7 @@ proc main()
     rewind_()
     if key == 177
         // Go behind the compiler and the source on the same cassette, and start.
+        skip_program()
         skip_program()
         skip_program()
         skip_source()

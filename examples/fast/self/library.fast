@@ -117,5 +117,33 @@ proc append_(sign: byte, limit: byte, text: page)
     text[n] = sign
 end
 
+// The quotient or the remainder of numbers with a sign. The remainder has the sign of a.
+proc ratio(a: word, b: word, remainder: byte): word
+    byte below = 0
+    if a >= 32768
+        a = 0 - a
+        below = 1
+    end
+    if b >= 32768
+        b = 0 - b
+        if remainder == 0
+            below = 1 - below
+        end
+    end
+    a = divide(a, b, remainder)
+    if below != 0
+        return 0 - a
+    end
+    return a
+end
+
+// A shift to the right that keeps the sign
+proc slide(a: word, n: word): word
+    if a >= 32768
+        return 65535 - right(65535 - a, n)
+    end
+    return right(a, n)
+end
+
 proc main()
 end

@@ -1,7 +1,7 @@
 """Typed expression lowering and call generation."""
 
 import operator
-from .numeric import SIGNED, CASTS, BUILTINS, constant, encode
+from .numeric import SIGNED, CASTS, BUILTINS, encode
 from .backend import PAIRS, TABLES, extend, literal
 from .layout import Group, size
 
@@ -35,6 +35,8 @@ class Expressions:
             if t not in ("array", "page"):
                 raise ValueError("expected array or page")
             index = e[2]
+            if self.hint(index) in SIGNED:
+                raise ValueError("explicit conversion required for index")
             if t == "array" and v[1] > 256:
                 return self.paged_address(v, index, reg)
             base = self.temp
@@ -188,6 +190,11 @@ class Expressions:
             return saved
         return v
 
+    def widened(self, e, v, w):
+        """A negative number is as wide as the operation that it belongs to."""
+        n = self.constant(e)
+        return literal(n, w) if isinstance(n, int) and n < 0 and len(v) < w else v
+
     def value(self, e, dest=None):
         base = self.temp
 
@@ -213,7 +220,7 @@ class Expressions:
             return dest
 
         context = dest[0] if dest else None
-        n = constant(e)
+        n = self.constant(e)
         if context == "decimal" and isinstance(e, int):
             return finish("decimal", self.decimal_operand(e))
         if n is not None and (
@@ -231,6 +238,11 @@ class Expressions:
             return finish(
                 "byte" if e < 256 else "word", literal(e, 1 if e < 256 else 2)
             )
+        if isinstance(n, int) and context != "decimal":
+            # A negative number is as wide as its destination.
+            size = 1 if -256 < n < 256 else 2
+            v = literal(n, max(size, len(dest[1])) if dest and n < 0 else size)
+            return finish("byte" if size == 1 else "word", v)
         if isinstance(e, str):
             t, v = self.lookup(e)
             if t in ("decimal_array", "record", "matrix", "string", *TABLES, *PAIRS):
@@ -275,7 +287,11 @@ class Expressions:
             d = self.scratch()
             self.boolean(d, lambda target: self.branch(e[1], target, False))
             return finish("bool", d)
-        operands = e[1:2] if op in ("shl", "shr") else e[1:]
+        operands = e[1:]
+        if op in ("shl", "shr"):
+            operands = e[1:2]
+            if self.hint(e[2]) in SIGNED:
+                raise ValueError("invalid shift")
         if context == "decimal" or any(self.hint(x) == "decimal" for x in operands):
             if len(e) != 3:
                 raise ValueError("unsupported decimal operator")
@@ -347,6 +363,9 @@ class Expressions:
             raise ValueError("explicit narrowing required")
         if op in ("/", "mod") and not any(b):
             raise ValueError("division by zero")
+        a = self.widened(e[1], a, w)
+        if op not in ("shl", "shr") and len(e) == 3:
+            b = self.widened(e[2], b, w)
         if all(isinstance(x, int) for x in a + b) and (self.opt or not dest):
             x, y = [sum(n << (8 * i) for i, n in enumerate(v)) for v in (a, b)]
             return finish(t, literal(OPS[op](x, y), w))
@@ -390,6 +409,7 @@ class Expressions:
                     t, v = self.value(a, (dt, d))
                 else:
                     t, v = self.value(a)
+                    v = self.widened(a, v, len(d))
                     if t in SIGNED:
                         raise ValueError("explicit argument conversion required")
                 if direct:

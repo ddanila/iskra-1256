@@ -90,21 +90,23 @@ build the first copy. `make fast-self` repeats the whole chain in simulation and
 compiles [GCD](../examples/fast/self/gcd.fast) with the compiler that the Iskra made.
 
 Short programs need 8 KiB of data RAM to compile, and the compiler itself needs 32. The
-compiler has two [segments](fast.md#segments), as it is longer than the card. The
+compiler has three [segments](fast.md#segments), as it is longer than the card. The
 programs that it makes run with 4 KiB unless their arrays need more.
 
 1. The Iskra starts cold with a cassette that holds the
    [compiler](../examples/fast/self/compiler.fast) and behind it the source.
-2. The first segment reads the source zone by zone and checks names and types. It keeps
+2. The first segment puts the words of the language and a small library into data RAM, and
+   the monitor loads the second one.
+3. The second segment reads the source zone by zone and checks names and types. It keeps
    about one byte for each word, called a token below, and puts the operators of an
-   expression behind their operands. Then it winds the tape to the second segment, and the
-   monitor loads that one.
-3. The second segment makes the code. It goes over the tokens until no address changes any
+   expression behind their operands. Conversions and the sign are settled here. Then it
+   winds the tape to the third segment, and the monitor loads that one.
+4. The third segment makes the code. It goes over the tokens until no address changes any
    more. This needs no tape, so a wrong program is found before anything is recorded.
-4. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
+5. The screen shows `NEW TAPE Y/N`. To get a cassette with just the program, put in a
    blank one and press any key but `N`. One more pass records the program, rewinds and
    shows `OK`. СБРОС starts the monitor, which loads the new program.
-5. With `N` the same cassette stays in. The program goes **behind its source and over
+6. With `N` the same cassette stays in. The program goes **behind its source and over
    whatever follows there**. Then the tape winds to its start, the compiler skips itself
    and the source, and the program starts by itself.
 
@@ -120,17 +122,20 @@ python3 -m tools.fast.selfhost examples/fast/self/gcd.fast -o build/fast/self
 This is a part of [native FAST](fast.md#native-programs). The Python compiler accepts the
 same source with the same result.
 
-* Variables hold a `byte`, a `word`, or a page as `page p = data`. Arrays are
-  `byte data[256]`, with the sizes that native FAST allows, and `word data[128]`. `const`
-  and `table` stand before the procedures. A table has up to 224 numbers and characters.
+* Variables hold a `byte`, a `word`, a `bool`, a page as `page p = data`, or a number with a
+  sign: `sbyte` from -128 to 127 and `integer` from -32768 to 32767. Arrays are
+  `byte data[256]`, with the sizes that native FAST allows, `word data[128]` and
+  `integer data[128]`. `const` and `table` stand before the procedures. A constant is one
+  number, and a table has up to 224 numbers and characters without a sign.
 * A `string` with `append`, `length` and `clear_string`. `text[0]` is one of its characters.
-* Procedures take and return bytes and words, and also take pages. Define one before you
+* Procedures take and return any of these types, but return no page. Define one before you
   call it. `main` comes last and has no parameters.
 * `if`, `else if`, `else`, `while`, `while true`, `repeat` and `until`, `for` with `to` or
   `downto`, `break`, `continue`, `return` and `restart`.
 * Expressions have `+`, `-`, `*`, `/`, `mod`, `shl`, `shr`, `and`, `or`, `xor`, `not`, the
-  comparisons, brackets, `byte(x)` and `word(x)`. An operation has the
-  [width that native FAST gives it](fast.md#native-programs).
+  comparisons, `true`, `false`, brackets and the conversions `byte(x)`, `word(x)`,
+  `sbyte(x)` and `integer(x)`. An operation has the
+  [width and the sign that native FAST gives it](fast.md#native-programs).
 * `=`, `+=`, `-=`, `*=` and `/=`, for variables and elements.
 * Where a condition joins comparisons with `and` or `or`, only the first one may call
   something, divide by a variable or read a string. The Python compiler would do that in
@@ -140,15 +145,18 @@ same source with the same result.
 * `segment` splits a program that is longer than the card.
 * `io(command)`, `xchg(output)` and `poll()` drive the devices.
 
-These are missing: `bool` variables and `false`, the signed, fixed-point and decimal
-types, records, hexadecimal and binary numbers, statements that go on in the next line,
+These are missing: `long`, `fixed` and `decimal`, records, tables with a sign, hexadecimal and binary numbers, statements that go on in the next line,
 `peek`, `poke`, `min`, `max`, `abs`, `isqrt` and `mulwide`, imports and assembly.
 
 The processor has no instruction for a product, a shift or the bits of two variables.
 Procedures of a [small library](../examples/fast/self/library.fast) do that, and only
 those that a program uses become a part of it. They are FAST, and the first segment holds
-their tokens. Whole bytes move without them, so `x shr 8` is as fast as an assignment.
-Bits with a number on one side need no procedure either.
+their tokens. Whole bytes move without them, so `x shr 8` is as fast as an assignment if
+`x` has no sign. Bits with a number on one side need no procedure either.
+
+A sign needs a procedure only for `/`, `mod` and `shr`. Sums, products, bits and `shl` are
+the same with and without one. A comparison first moves both sides up by half their range,
+which keeps their order.
 
 | Words 50000 and 570 | Time | Code with the procedure |
 |---|---:|---:|
@@ -157,12 +165,14 @@ Bits with a number on one side need no procedure either.
 | `a shl 3` | 0.2 ms | 57 bytes |
 | `a shr 3` | 1.2 ms | 118 bytes |
 | `a and b` | 1.4 ms | 158 bytes |
+| `a / b`, `a mod b` as `integer`, -30000 and 570 | 1.6 ms | 279 bytes |
+| `a shr 3` as `integer` | 1.3 ms | 192 bytes |
 
 Indent with spaces, and use ASCII outside comments. Names have up to 15 small letters,
 digits and `_`. The global variables and those of one procedure may be 167 together, where
 a word counts twice. A segment has room for 160 procedures, 16 arrays, 7 tables and 3 KB of
 names, where a name takes its length and 3 bytes more. Blocks may be 16 deep. With 8 KiB of
-data RAM the source may have about 400 short statements like `a += 1`. The addresses of a
+data RAM the source may have about 280 short statements like `a += 1`. The addresses of a
 long program take some of the same RAM.
 
 An error shows `?`, a [code of FAST Interactive](interactive.md#keyboard-reference) and
@@ -188,13 +198,13 @@ over in ACC, so that the procedure stores it once for all its callers.
 
 | | The compiler compiles itself |
 |---|---:|
-| Source | 75.9 KB |
-| Segments by the Python compiler | 6,724 and 7,795 bytes |
-| Segments by the Iskra | 6,535 and 7,125 bytes |
-| Data RAM written | 28,476 bytes |
+| Source | 86.2 KB |
+| Segments by the Python compiler | 1,672, 7,299 and 7,904 bytes |
+| Segments by the Iskra | 1,975, 7,122 and 7,617 bytes |
+| Data RAM written | 30,695 bytes |
 | Call depth | 15 of 16 |
-| From power-on to `OK` | 163 s of processor time |
-| Zones read and recorded | 419 and 56 |
+| From power-on to `OK` | 196 s of processor time |
+| Zones read and recorded | 481 and 69 |
 
 The simulated tape moves at once. At the [1.3 s a
 zone](interactive.md#programs-and-data-on-tape) of the real drive the tape would add about

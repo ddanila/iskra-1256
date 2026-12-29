@@ -107,18 +107,22 @@ def input_tape(text, by=1):
 
 
 # Tokens with more behind them, and how many bytes that is. The rest have none.
-OPERANDS = {2: 1, 3: 1, 4: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1, 56: 2}
-SKIP, PROC, LIBRARY, TOKENS = 2, 18, 20, 20 * 256
+OPERANDS = {2: 1, 3: 1, 4: 2, 23: 1, 24: 2, 18: 6, 49: 2, 50: 2, 51: 1, 52: 1, 53: 1}
+SKIP, PROC, LIBRARY = 2, 18, 20
+# Calls name a procedure. The numbers of the library come before those of a program.
+OPEN, FIRST, OWN = 53, 64, 73
 
 
 def tokens(text):
-    """The tokens that the first segment of the compiler makes of a source."""
+    """The tokens that the compiler makes of a source before it asks for a cassette."""
     with tempfile.TemporaryDirectory() as folder:
         tape, ram = Path(folder, "tape"), Path(folder, "ram")
         tape.write_bytes(input_tape(text))
         actions = f"insert={tape}", "power=1", "run", f"ram={ram}"
         machine(f"kib={KIB}", *actions)
-        data = ram.read_bytes()[TOKENS:]
+        # They begin in an array of the common part.
+        _, (page, _) = built()["debug"]["frames"]["main"]["variables"]["tokens"]
+        data = ram.read_bytes()[page * 256 :]
     at = 0
     while data[at]:
         size = 1 + OPERANDS.get(data[at], 0)
@@ -131,14 +135,21 @@ def library():
 
     The procedures get their numbers in the order of the library.
     """
+
+    def number(token):
+        """The same token with the number that its procedure has in the library."""
+        if token[0] in (PROC, OPEN) and token[1] >= OWN:
+            return bytes([token[0], token[1] - OWN + FIRST]) + token[2:]
+        return token
+
     found = []
     for token in tokens((HERE / "self/library.fast").read_text()):
         if token[0] == LIBRARY:
             break
         if token[0] == PROC:
-            found.append(bytes([PROC, 64 + len(found)]) + token[2:])
+            found.append(number(token))
         elif found and token[0] != SKIP:
-            found[-1] += token
+            found[-1] += number(token)
     # The last one is MAIN.
     data = b"".join(bytes([len(x)]) + x for x in found[:-1])
     parts = [data[i : i + 224] for i in range(0, len(data), 224)]

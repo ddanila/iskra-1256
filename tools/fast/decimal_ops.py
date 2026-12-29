@@ -156,7 +156,7 @@ class DecimalOps:
     def decimal_array(self, e, src=None):
         page, n = self.lookup(e[1])[1]
         typ, idx = self.value(e[2])
-        if typ != "byte":
+        if typ not in ("bool", "byte"):
             raise ValueError("expected byte index")
         self.range_trap = True
         self.compare(">=", idx, (n,), "range_trap")

@@ -162,6 +162,35 @@ class Numeric(unittest.TestCase):
         self.assertEqual(r["debug"]["frames"]["main"]["resultType"], "fixed")
         self.assertEqual(list(r["debug"]["initial"].values()), [0, 236])
 
+    def test_numbers_below_zero(self):
+        """They are as wide as the operation or the destination, and so are names."""
+        head = "const five = -5\nconst far = -300\nconst big = 40000\n"
+        head += "proc same(n: word): word\nreturn n\nend\n"
+        cases = {
+            "-5": -5,
+            "five": -5,
+            "x + -5": 995,
+            "five + x": 995,
+            "x * five": -5000,
+            "same(-5)": -5,
+            "same(far)": -300,
+            "word(five)": -5,
+            "max(x, five)": -5,
+            "- -300": 300,
+            "-five": 5,
+            "big + far": 39700,
+            "(x < five) + (far == x) * 2": 1,
+            "word(byte(five))": 251,
+            "word(integer(far) / 7)": -42,
+            "word(integer(five) + 2)": -3,
+        }
+        for opt in (0, 1, 2):
+            for text, wanted in cases.items():
+                with self.subTest(text, opt=opt):
+                    source = f"{head}proc main(x: word): word\nreturn {text}\nend\n"
+                    c = Compiler(source, opt=opt)
+                    self.assertEqual(run(c, [1000])[0]["result"], wanted & 65535)
+
     def test_register_product(self):
         rng = random.Random(1256)
         c = Compiler("proc main(a: fixed,b: fixed): long\nreturn mulwide(a,b)\nend")

@@ -61,8 +61,8 @@ slowdowns in existing integer programs.
 The compiler for a [part of FAST](docs/unharvard.md#compile-fast-on-the-iskra) compiles
 its own source on the simulated Iskra and reproduces itself byte for byte, on the circuit
 model too. It needs the UnHarvard card with 8 KiB of program RAM and 32 KiB of data RAM.
-Each of its two segments has 1 KB or more left. `bool` variables and signed numbers would be
-the next parts of the language.
+It has three segments. The last one has the least room, about 300 bytes. `long`, `fixed` and
+records would be the next parts of the language.
 
 ## Standard of evidence
 

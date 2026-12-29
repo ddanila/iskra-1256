@@ -148,6 +148,8 @@ class Statements:
             _, a = self.value(e[1])
             a = self.preserve(a, e[2])
             _, b = self.value(e[2])
+            w = max(len(a), len(b))
+            a, b = self.widened(e[1], a, w), self.widened(e[2], b, w)
             self.compare(op, a, b, label)
         else:
             _, v = self.value(e)

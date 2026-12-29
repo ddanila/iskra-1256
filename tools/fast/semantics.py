@@ -2,7 +2,7 @@
 
 from collections import Counter
 import re
-from .numeric import SIGNED
+from .numeric import SIGNED, Constant
 from .loops import tail_loop
 from .syntax import NAME, TYPES, walk
 from .backend import PAIRS, width
@@ -59,7 +59,10 @@ class Semantics:
             typ, v = self.value(val)
             if not all(isinstance(x, int) for x in v):
                 raise ValueError("constant required")
-            self.env[name] = typ, v
+            number = self.constant(val)
+            if number is None and typ in ("byte", "word"):
+                number = sum(x << 8 * i for i, x in enumerate(v))
+            self.env[name] = typ, Constant(v, number)
         elif isinstance(n, tuple) or t == "string":
             if val is not None:
                 raise ValueError("unexpected initializer")
