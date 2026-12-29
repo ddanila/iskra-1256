@@ -7,11 +7,12 @@ builder adds BANK before a call into the other half.
   page a         select a RAM page    eq|ne|ge|lt X a label
   try r          call r, return if it left an error
   fail n         leave error n        go r      jump to another routine
-  say "text"     print                key n     print a word of the language
+  say "text"     print                texts n [..]  offsets in page n, 0 for none
 Operands: a register, [An], a cell, a number, %statement, !operator,
 #operand and @class of a contact.
 """
 
+import json
 import re
 from collections import Counter
 
@@ -50,18 +51,26 @@ class Pool:
     """Text, gathered into pages with a routine each to print it."""
 
     def __init__(self):
-        self.pages = []
+        # The first pages serve tables, where offset zero stands for no text.
+        self.pages = [bytearray(1), bytearray(1)]
         self.found = {}
 
-    def add(self, text):
+    def add(self, text, only=None):
         data = text.encode("ascii")
-        if text not in self.found:
-            if not self.pages or len(self.pages[-1]) + len(data) > 220:
+        # The end of a longer text will do.
+        for other, (page, at) in self.found.items():
+            if other.endswith(text) and only in (None, page):
+                return page, at + len(other) - len(text)
+        page = only
+        if page is None:
+            sizes = [len(p) + len(data) for p in self.pages] + [0]
+            page = next(i for i, n in enumerate(sizes) if n <= 220)
+            if page == len(self.pages):
                 self.pages.append(bytearray())
-            page = self.pages[-1]
-            self.found[text] = len(self.pages) - 1, len(page)
-            page += data[:-1] + bytes([data[-1] | 128])
-        return self.found[text]
+        at = len(self.pages[page])
+        self.found[text] = page, at
+        self.pages[page] += data[:-1] + bytes([data[-1] | 128])
+        return page, at
 
     def routines(self):
         for i, page in enumerate(self.pages):
@@ -155,6 +164,10 @@ def macro(body, pool):
         elif cmd == "say":
             page, at = pool.add(row[5:-1])
             out += [f"ADDI {at}" if at else "", f"CALL text{page}"]
+        elif cmd == "texts":
+            page, items = int(a[0]), json.loads(row.split(None, 2)[2])
+            places = [pool.add(t, page)[1] if t else 0 for t in items]
+            out.append(".byte " + ",".join(map(str, places)))
         elif cmd == "go":
             out += [f"DISPATCH page({a[0]})", f".byte lo({a[0]})"]
         elif cmd == "emit":
@@ -171,6 +184,161 @@ def macro(body, pool):
         lambda m: f"[${RAM[m[0]]:02X}]",
         text,
     )
+
+
+def units(text):
+    """The lines of a routine as (text, bytes). Zero bytes stop a shared part."""
+    rows = [r.strip() for r in text.splitlines() if r.strip()]
+    labels = {r[:-1] for r in rows if r.endswith(":")}
+    found = []
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        single = re.fullmatch(r"\.byte lo\(\w+\)", rows[i + 1]) if rows[i + 1 :] else 0
+        if row.startswith("DISPATCH") and single:
+            found.append((row + "\n" + rows[i + 1], 3))
+            i += 2
+            continue
+        stops = row.startswith((".", "BW", "BNW", "JMP", "TABLE", "DISPATCH"))
+        stops |= row.endswith(":") or bool(labels & set(re.findall(r"\w+", row)))
+        found.append((row, 0 if stops else length(row)))
+        i += 1
+    return found
+
+
+def ends(unit):
+    return unit == "RET" or unit.startswith("DISPATCH")
+
+
+def share(blocks, cold):
+    """Give the parts that cold routines have in common a routine of their own.
+
+    A part that ends its routine is entered by a jump and any other by a call.
+    ACC and the flags survive both, but a jump needs ACC to be clear.
+    """
+    code = {n: units(s) for n, s in blocks if n in cold}
+    shared = 0
+    while True:
+        places = {}
+        for name, rows in code.items():
+            for i in range(len(rows)):
+                size = 0
+                for j in range(i, min(i + 24, len(rows))):
+                    row, n = rows[j]
+                    if not n or (j == i and row.endswith(".ST")):
+                        break
+                    if j == i and re.search(r"\.ST \d", row):
+                        break
+                    size += n
+                    last = ends(row)
+                    after = rows[j + 1][0] if j + 1 < len(rows) else ""
+                    if size < 4 or re.search(r"\.ST \d", after):
+                        if last:
+                            break
+                        continue
+                    if (
+                        last
+                        and i
+                        and not re.match(r"ST|PAGE|B|.*:$|.*\.ST|CALL", rows[i - 1][0])
+                    ):
+                        break
+                    if last and not re.match(r"ADD|SUB|CALL|DISP", rows[i][0]):
+                        break
+                    key = tuple(r for r, _ in rows[i : j + 1])
+                    places.setdefault((key, size), []).append((name, i))
+                    if last:
+                        break
+        best, chosen = 1, None
+        for (key, size), found in places.items():
+            if len(found) < 2:
+                continue
+            apart, end = [], {}
+            for name, i in found:
+                if i >= end.get(name, 0):
+                    apart.append((name, i))
+                    end[name] = i + len(key)
+            n = len(apart)
+            gain = (
+                n * (size - 3) - size if ends(key[-1]) else n * (size - 2.4) - size - 1
+            )
+            if gain > best:
+                best, chosen = gain, (key, size, apart)
+        if not chosen:
+            break
+        key, size, apart = chosen
+        name = f"shared{shared}"
+        shared += 1
+        jump = ends(key[-1])
+        go = f"DISPATCH page({name})\n.byte lo({name})"
+        for where, i in reversed(apart):
+            code[where][i : i + len(key)] = [(go, 3) if jump else ("CALL " + name, 2)]
+        code[name] = [(r, length(r.replace("\n", "\n"))) for r in key]
+        code[name] = [(r, 3 if r.startswith("DISP") else n) for r, n in code[name]]
+        if not jump:
+            code[name].append(("RET", 1))
+    out = [(n, s) for n, s in blocks if n not in code]
+    for name, rows in code.items():
+        start = "" if name in cold else name + ":\n"
+        out.append((name, start + "\n".join(r for r, _ in rows) + "\n"))
+    return out
+
+
+GO = re.compile(r"DISPATCH page\((\w+)\)\n\.byte lo\(\1\)[ \t]*\n?")
+ROOM = 236  # for a joined block, which has to fit a page with others
+
+
+def join(blocks, fixed, hot):
+    """Put each routine in the place of one jump to it.
+
+    Nothing runs into the code after a jump, so any jump will do. Further jumps
+    inside a block get the short form. Returns the blocks with their routines.
+    """
+    text = dict(blocks)
+    size = {n: length(s) for n, s in blocks}
+    wants = {}
+    for name, body in blocks:
+        for m in GO.finditer(body):
+            if m[1] in text and m[1] not in fixed:
+                wants.setdefault(m[1], {})[name] = None
+    inside = {}
+
+    def root(n):
+        while n in inside:
+            n = inside[n]
+        return n
+
+    # The longest first, as they are the hardest to fit.
+    for target in sorted(wants, key=lambda t: (t not in hot, -size[t], t)):
+        homes = [
+            n
+            for n in wants[target]
+            if root(n) != target
+            and (root(n) in hot) == (target in hot)
+            and size[root(n)] + size[target] - 3 <= ROOM
+        ]
+        if homes:
+            home = min(homes, key=lambda n: (n not in hot, size[root(n)], n))
+            size[root(home)] += size[target] - 3
+            inside[target] = home
+
+    def write(name, row):
+        row.append(name)
+
+        def place(m):
+            if inside.get(m[1]) == name and m[1] not in row:
+                return write(m[1], row)
+            return m[0]
+
+        return GO.sub(place, text[name])
+
+    joined = []
+    for name in text:
+        if name not in inside:
+            row = []
+            body = write(name, row)
+            near = lambda m, row=row: f"JMP {m[1]}\n" if m[1] in row else m[0]
+            joined.append((name, GO.sub(near, body), row))
+    return joined
 
 
 def halves(sizes, calls, fixed, hot):
@@ -200,13 +368,18 @@ def halves(sizes, calls, fixed, hot):
         room -= sizes[best]
 
 
-def pack(blocks, fixed, hot):
-    """The address and the size of each routine, with a BANK for each far call."""
-    sizes = {n: length(s) for n, s in blocks}
+def routine(label, names):
+    return label if label in names else label.rsplit("_", 1)[0]
+
+
+def pack(joined, fixed, hot):
+    """The address and the size of each block, with a BANK for each far call."""
+    sizes = {n: length(s) for n, s, _ in joined}
+    home = {n: name for name, _, row in joined for n in row}
     calls = {}
-    for name, text in blocks:
+    for name, text, _ in joined:
         targets = re.findall(r"(?m)^\s*CALL (\w+)", text)
-        calls[name] = Counter(t if t in sizes else t.rsplit("_", 1)[0] for t in targets)
+        calls[name] = Counter(home[routine(t, home)] for t in targets)
     lower = halves(sizes, calls, fixed, hot)
     cost = {
         n: size + sum(k for t, k in calls[n].items() if (t in lower) != (n in lower))
@@ -232,13 +405,18 @@ def pack(blocks, fixed, hot):
     return at, cost
 
 
-def place(routines, fixed, hot):
+def place(routines, fixed, hot, whole=()):
     """Pack routines into ROM pages. A fixed routine names its page.
 
     The hot ones go first, so they share the lower half and call each other
-    without BANK.
+    without BANK. Neither these nor the whole ones share parts of their code.
     """
     pool = Pool()
+    # The longest first, as shorter ones may be their ends.
+    tables = re.findall(r"(?m)^texts (\d) (.*)$", "\n".join(r[1] for r in routines))
+    for page, row in tables:
+        for text in sorted(set(json.loads(row)) - {""}, key=lambda t: (-len(t), t)):
+            pool.add(text, int(page))
     if clash := {name for name, _, _ in routines} & set(RAM):
         raise ValueError(f"routines named as cells: {clash}")
     for name, body, raw in routines:
@@ -262,12 +440,17 @@ def place(routines, fixed, hot):
         raise ValueError("duplicate routines", {n for n in names if names.count(n) > 1})
     if unknown := set(hot) - {n for n, _ in blocks}:
         raise ValueError(f"no routines {unknown}")
-    at, cost = pack(blocks, fixed, hot)
+    raws = {n for n, _, raw in routines if raw}
+    apart = raws | set(fixed) | set(hot) | set(whole) | {n for n, _ in pool.routines()}
+    blocks = share(blocks, {n for n, _ in blocks} - apart)
+    joined = join(blocks, fixed, hot)
+    at, cost = pack(joined, fixed, {n for n, _, row in joined if set(row) & set(hot)})
+    home = {n: name for name, _, row in joined for n in row}
     out = []
-    for name, text in blocks:
+    for name, text, _ in joined:
 
         def call(m, name=name):
-            target = m[1] if m[1] in at else m[1].rsplit("_", 1)[0]
+            target = home[routine(m[1], home)]
             far = (at[name] ^ at[target]) & 0x2000
             return ("BANK\n" if far else "") + f"CALL13 {m[1]} & $1FFF"
 

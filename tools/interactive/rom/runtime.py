@@ -27,7 +27,7 @@ FUNCTION |= {"div": "divide", "mod": "modulo"}
 SAME = {"endif": "skip2", "elif": "leave", "else": "leave", "break": "leave"}
 SAME |= {"continue": "leave", "endw": "leave", "return": "endp"}
 SAME |= {"load": "save", "verify": "save"}
-SAME |= {"byte": "word", "integer": "word"}
+SAME |= {"while": "if", "until": "if", "byte": "word", "integer": "word"}
 SAME |= dict.fromkeys(("warray", "iarray", "pages", "table"), "array")
 MISSING = "end"
 CONTACT = {word: contact for word, (contact, _) in WORDS.items()}
@@ -137,7 +137,9 @@ ready:
         + "".join(f"{b}:\nCALL fn_{b}\nJMP done\n" for b in list(UPDATES.values())[:3])
         + "done:\npage A4\ngo s_leta_put",
     )
-    test = """CALL eval
+    yield (
+        "if",
+        """CALL eval
 ADD B0
 XORI 0
 BNW1 yes
@@ -147,9 +149,8 @@ BNW1 yes
 go jump
 yes:
 inc A0 2
-go next"""
-    for name in ("if", "while", "until"):
-        yield name, test
+go next""",
+    )
     yield (
         "for",
         "inc A0\nADD [A0]\nADD [A0]\nST A1\ninc A0\nset argc [A0]\n"

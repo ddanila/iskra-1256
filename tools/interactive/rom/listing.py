@@ -1,5 +1,7 @@
 """LIST turns the stored code back into the text that was typed."""
 
+import json
+
 from .codes import FIRST_SIGNED, OPERAND, OPERATOR, SIGNED, SMALL, STATEMENTS, SYMBOL
 from .editor import NAMES
 from .translate import BYTE, INTEGER
@@ -207,16 +209,11 @@ tab:
 .byte """
         + ",".join(map(str, kinds)),
     )
-    heads = [f"lo(listhead_h{HEADS.index(HEAD.get(s, ''))})" for s in STATEMENTS]
     yield (
         "listhead",
-        "ADD block\nDISPATCH page(listhead)\n.byte "
-        + ",".join(heads)
-        + "\n"
-        + "".join(
-            f"h{i}:\n" + (f'say "{text}"\n' if text else "") + "RET\n"
-            for i, text in enumerate(HEADS)
-        ),
+        "ADD block\nADDI lo(tab)\nTABLE\nST B9\neq B9 0 none\nADD B9\nCALL text0\n"
+        "none:\nRET\ntab:\ntexts 0 "
+        + json.dumps([HEAD.get(s, "") for s in STATEMENTS]),
     )
     yield "d_none", "go newline"
     yield "d_expr", "go unparse"
@@ -490,17 +487,10 @@ ST B0
 CALL char
 RET""".replace("CALL mark", "CALL inquotes_mark"),
     )
-    symbols = [SYMBOL[o] for o in OPERATOR]
-    distinct = sorted(set(symbols))
     yield (
         "symbol",
-        "ADD B8\nDISPATCH page(symbol)\n.byte "
-        + ",".join(f"lo(symbol_y{distinct.index(t)})" for t in symbols)
-        + "\n"
-        + "".join(
-            f"y{i}:\n" + (f'say "{t}"\n' if t else "") + "RET\n"
-            for i, t in enumerate(distinct)
-        ),
+        "ADD B8\nADDI lo(tab)\nTABLE\nST B9\neq B9 0 none\nADD B9\nCALL text1\n"
+        "none:\nRET\ntab:\ntexts 1 " + json.dumps([SYMBOL[o] for o in OPERATOR]),
     )
     # The name of the variable in the next byte. SWEEP only marks it.
     yield (
@@ -597,6 +587,3 @@ done:
 set nend A2
 RET""",
     )
-
-
-HEADS = sorted(set(HEAD.values()) | {""})

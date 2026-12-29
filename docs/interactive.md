@@ -211,6 +211,13 @@ output with that of the compiled program, and replays an edit session and transf
 and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
 matches an exact calculation.
 
+The ROM itself is packed when it is built. Code that several routines contain is kept
+once and called, and a routine that others end in is placed inside one of them. A call
+preserves ACC and the flags, so this is safe anywhere the call stack has room. The
+routines in which programs spend their time are left whole, see
+[the lists](../tools/interactive/rom/__init__.py). The ports use up to twelve of the
+sixteen levels of the call stack.
+
 ## Comparing real П7 listings
 
 Run `make interactive-p7-check` to compare the [listing extracts](../tools/interactive/workloads.py)
