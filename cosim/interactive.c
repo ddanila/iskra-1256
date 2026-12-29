@@ -1,5 +1,6 @@
 /* Run a ROM and report its keys, its display and the time of each instruction. */
 #include "functional.h"
+#include "physical.h"
 #include "isa.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,16 +26,48 @@ static int next_timed(unsigned long long now, unsigned long long *due) {
   return getchar();
 }
 
+/* Optional cassette. tape=IN:OUT holds whole zones that move at once, and
+   flux=IN:OUT holds pulses for the timed drive. IN may be empty. */
+static uint8_t zones[1024*1024];
+static iskra_tape tape={.data=zones,.capacity=sizeof zones};
+static char *before, *after;
+static bool insert(char *option) {
+  bool timed=!strncmp(option,"flux=",5);
+  if(!timed && strncmp(option,"tape=",5)) return false;
+  before=option+5;
+  after=strchr(before,':');
+  if(!after) return false;
+  *after++=0;
+  if(timed) physical_open(&tape,*before ? before : NULL);
+  else if(*before) {
+    FILE *f=physical_file(before,"rb");
+    tape.length=fread(zones,1,sizeof zones,f);
+    if(tape.length%256 || fclose(f)) return false;
+  }
+  return true;
+}
+static bool eject(void) {
+  if(tape.physical) {
+    physical_close(after);
+    return true;
+  }
+  FILE *f=physical_file(after,"wb");
+  bool ok=fwrite(zones,1,tape.length,f)==tape.length;
+  return !fclose(f) && ok;
+}
+
 int main(int argc, char **argv) {
   /* П7 polls at its prompt, so a repeated poll there waits for a key, unless
      the time of the next key is known. */
-  bool polls=argc==5 && !strcmp(argv[4],"p7");
-  if(argc!=4 && !polls) return 2;
+  bool polls=argc>4 && !strcmp(argv[4],"p7");
+  bool cassette=argc==5+polls;
+  if((!cassette && argc!=4+polls) || (cassette && !insert(argv[4+polls]))) return 2;
   unsigned done=atoi(argv[1]), fault=atoi(argv[2]), size=atoi(argv[3]);
   iskra_functional m;
   iskra_functional_init(&m,image,valid);
   if(size>sizeof m.ram) return 2;
   m.ram_size=size;
+  if(cassette) m.tape=&tape;
   if(fread(image,1,sizeof image,stdin)!=sizeof image ||
      fread(valid,1,sizeof valid,stdin)!=sizeof valid ||
      fread(m.ram,1,size,stdin)!=size) return 2;
@@ -69,6 +102,7 @@ int main(int argc, char **argv) {
         look=1;
       } else if(key!=EOF && ungetc(key,stdin)==EOF) return 2;
     }
+    if(tape.physical) unit.time=total*100;
     iskra_functional_result result=iskra_functional_step(&m);
     if(result==ISKRA_F_WAIT) {
       if(timed>=0) {
@@ -102,6 +136,7 @@ int main(int argc, char **argv) {
     }
   }
   if(timed>=0 || getchar()!=EOF) return 7;
+  if(cassette && !eject()) return 2;
   printf("R %llu %u %llu\n",total,peak,(unsigned long long)m.instructions);
   for(unsigned i=0;i<16384;i++)
     if(visits[i]) printf("P %u %llu %llu\n",i,visits[i],ticks[i]);

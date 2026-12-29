@@ -39,13 +39,15 @@ UPDATES = ("+=", "-=", "*=", "/=")
 RESERVED = set(PREC) | set(
     "true false to if else end for repeat until while break continue proc return call "
     "byte word integer abs number decimal table const input print write put key poll wait at random "
-    "dec dprint bcdadd bcdsub not".split()
+    "dec dprint bcdadd bcdsub not save load verify rewind".split()
 )
 # These begin a statement only in native files, so they stay usable as names.
 NATIVE = set(
     "record string sbyte long fixed bool page import export extern asm".split()
 )
 SCALARS = ("word", "byte", "integer")
+# The longest name of a file on tape.
+TAPE_NAME = 16
 LOOPS = ("while", "repeat", "for")
 
 
@@ -341,7 +343,7 @@ class Parser:
             result.append(("value", e, width))
         return tuple(result)
 
-    def slice(self):
+    def slice(self, limit=255):
         """Read name[from : count], or nothing if this is an expression."""
         if self.ts[1:2] != ["["] or ":" not in self.ts:
             return None
@@ -359,7 +361,7 @@ class Parser:
         start, count = finish(start, sign), finish(count, sign)
         if start[0] == count[0] == "number":
             require(
-                count[1] < 256 and start[1] + count[1] <= symbol.size,
+                count[1] <= limit and start[1] + count[1] <= symbol.size,
                 f"{name} has elements 0 to {symbol.size - 1}",
             )
         return "slice", symbol, start, count
@@ -639,6 +641,29 @@ class Parser:
             require(cut and cut[1].kind == "bytes", "text needs name[from : count]")
             return self.emit("ask", *cut[1:])
         self.emit("input", self.scalar())
+
+    def cassette(self, op):
+        """save "NAME", name[from : count], or the same with load."""
+        require(self.peek()[:1] == '"', f"{op} needs a name in quotes")
+        name = self.quoted()
+        require(
+            len(name) <= TAPE_NAME, f"a name on tape has up to {TAPE_NAME} characters"
+        )
+        require(self.ts, f"{op} without an array is a command of the machine")
+        self.take(",")
+        part = self.slice(65535)
+        require(part and part[1].kind == "bytes", f"{op} needs name[from : count]")
+        require(part[3][:2] != ("number", 0), "nothing to " + op)
+        self.emit(op, name, *part[1:])
+
+    def do_save(self):
+        self.cassette("save")
+
+    def do_load(self):
+        self.cassette("load")
+
+    def do_rewind(self):
+        self.emit("rewind")
 
     def do_key(self):
         self.emit("key", self.scalar())

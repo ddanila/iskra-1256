@@ -2,7 +2,7 @@
 
 from functools import cache
 
-from . import arithmetic, asm, editor, link, listing, runtime, translate
+from . import arithmetic, asm, editor, link, listing, runtime, tape, translate
 
 # What most statements of a running program use.
 HOT = (
@@ -18,8 +18,8 @@ HOT = (
 def build():
     """The assembly source, the image and the size of each routine."""
     parts = [(n, s, True) for n, s in arithmetic.support()]
-    parts += [(n, s, True) for n, s in editor.raw()]
-    for module in (arithmetic, editor, translate, link, runtime, listing):
+    parts += [(n, s, True) for n, s in (*editor.raw(), *tape.library())]
+    for module in (arithmetic, editor, translate, link, runtime, listing, tape):
         parts += [(n, s, False) for n, s in module.routines()]
     fixed = {"entry": 0, "reset": 1, "classes": 2, "glyphs": 3}
     return asm.place(parts, fixed, HOT)

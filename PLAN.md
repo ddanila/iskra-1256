@@ -48,13 +48,11 @@ Every common program must still compile with native FAST and give the same resul
 The games are [ported](docs/interactive.md#ports-of-п7-programs). Next, close the gaps in
 this order. `make interactive-features` counts the programs that use each feature.
 
-1. **Tape.** Save and load programs and data. П7 can keep a typed program and FAST
-   Interactive cannot. The eclipse film also needs data from tape.
-2. **Fractions with their functions.** Add fractions together with powers, logarithms,
+1. **Fractions with their functions.** Add fractions together with powers, logarithms,
    sines and square roots, because the П7 programs that calculate with fractions need
    both. The workbooks and surveys wait for this. Start from the
    [notes on where they fit](docs/interactive.md#room-for-fractions).
-3. **External devices.** Read converters and drive outputs, as the crane program does.
+2. **External devices.** Read converters and drive outputs, as the crane program does.
    Checking this needs evidence about the real devices.
 
 Each addition must work in both kinds of FAST, with a П7 pair in the feature table. Add

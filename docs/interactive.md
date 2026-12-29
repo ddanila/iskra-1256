@@ -59,6 +59,8 @@ such as `<RUN>` act at once.
 | `<BREAK>4` | Set or clear a pause before line 4 |
 | `<RUN>`, `<STOP>` | Start, or pause at the next statement |
 | `<STEP>`, `<CONTINUE>` | Execute one statement, or resume |
+| `save "LIFE"`, `load "LIFE"` | Keep the program [on tape](#programs-and-data-on-tape), or bring it back |
+| `verify "LIFE"`, `? rewind` | Compare the tape with memory, or wind it to the start |
 
 A pause shows `!` and the line number. You can look at variables and change them
 before you resume. An edit ends the paused run. RUN clears variables and arrays.
@@ -73,6 +75,8 @@ An error shows `?`, a code and a line number, which is 0 for a line that is not 
 | 4 | Memory full | 11 | Division by zero |
 | 5 | Blocks do not match | 12 | Name too long, or already declared |
 | 6 | Not allowed here | 13 | No space for names |
+| 14 | No tape, or the drive is not ready | 16 | File not found before the end of the tape |
+| 15 | The tape is protected | 17 | Damaged on tape, or different from memory |
 
 A line has up to 122 characters. A long table fits if it is written as text, since a character
 takes one key and a number up to four. A name has up to 12 Latin letters and digits. Case is ignored. Names at the keyboard
@@ -113,6 +117,65 @@ Packed decimals hold 16 digits. Declare them with `decimal a = 99` and use
 `bcdadd total, a, b`, `bcdsub total, a, b` and `dprint total`. A source file may also
 say `total = a + b`, `total += a` or `total = 0`, which is typed as these statements.
 
+### Programs and data on tape
+
+```text
+save "LIFE"
+? rewind
+verify "LIFE"
+load "LIFE"
+```
+
+These commands keep the typed program on a cassette in the internal 005-33 drive. A name
+has up to 16 characters. `load` without a name takes the next program. The search goes
+forward from where the tape stands and shows the name of each program that it passes. It
+does not rewind, so wind the tape back to find an earlier file. `OK` ends a command that
+worked. STOP interrupts a search at once and a transfer after the current zone.
+
+`save` records where the tape stands and overwrites what follows. To add a file, load
+or verify the last one first.
+
+A `load` replaces the program zone by zone. If it fails or you stop it after that has begun,
+the ROM shows `ERASED` and clears the memory, so a damaged program never runs. A search
+that finds nothing leaves the old program alone. `save` and `verify` check the program as
+RUN does, which ends a paused run and clears the arrays.
+
+A program can keep its own data. These statements also [compile](fast.md#data-on-tape).
+
+| Statement | Effect |
+|---|---|
+| `save "SCORES", best[0 : 40]` | Record 40 elements from element 0 as a file |
+| `load "SCORES", best[0 : 40]` | Find the file and read it. A file longer than the part is error 7 |
+| `load "", best[0 : 40]` | Read the next data file |
+| `rewind` | Wind the tape to its start |
+
+`rewind` alone is a statement, so typing it at the prompt adds a line to the program.
+`? rewind` winds the tape now. A `load` that fails stops the program, and what it had
+already read stays in the array.
+
+A file consists of zones of 256 bytes, the unit that П12 records. П7 and FAST do not
+read each other's files. The first zone is a header.
+
+| Header bytes | Content |
+|---|---|
+| 0–2 | 70, 73 and the version of the format, now 1 |
+| 3 | 1 for a program, 0 for data |
+| 4–5 | Length in bytes, low byte first |
+| 6–7 | For a program, its last page and the end of its names |
+| 8–24 | Length of the name and its display codes |
+| 25–38 | The sum of the bytes in each following zone |
+| 39 | A byte that makes the sum of the header zero |
+
+Up to 14 zones of contents follow. A program goes to tape in its stored form, so nothing
+is translated on the way. The version therefore has to change whenever the codes of the
+language do, and a test checks this. A zone takes about 1.3 s to record or read.
+
+The [tests](../tests/test_interactive_tape.py) save, erase and load every example and
+port. They also change bytes, remove zones and pulses, protect the tape, let it run out and
+press STOP along the way. Some use whole zones, and others a model of the drive that times
+every pulse. No cassette has been recorded on a real drive yet, which is
+[an open question](open-questions.md).
+
 ## How a program is stored
 
 Each line is stored once, as code in the order of its source. A variable, an operator
@@ -144,8 +207,8 @@ before and lose no time. Only `print` looks for a sign, which costs it about 0.0
 number. LIST shows both sets alike.
 
 `make interactive-release` types each [example](../examples/fast/common), compares its
-output with that of the compiled program, and replays an edit session on both
-circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
+output with that of the compiled program, and replays an edit session and transfers to
+and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
 matches an exact calculation.
 
 ## Comparing real П7 listings
@@ -222,7 +285,7 @@ reports the time of one step, the memory and the keys to type.
   spends most of that in `wait`. The original needs keyboard interrupts to notice a
   key in flight, and `poll` replaces them. The port does not ask
   for the names of the players.
-* **[2048](../examples/fast/games/game2048.fi)** answers a move in 0.27 s against 0.82 s.
+* **[2048](../examples/fast/games/game2048.fi)** answers a move in about 0.2 s against 0.82 s.
   Each machine draws its own random tiles, so the check follows the rules of the
   game and the score instead of comparing pictures.
 * **[Sokoban](../examples/fast/games/sokoban.fi)** takes a step in 25 ms against 0.12 s.
@@ -253,7 +316,8 @@ reports the time of one step, the memory and the keys to type.
 * **[Cascade](../examples/fast/games/cascade.fi)** moves a piece in 38 ms against 78 ms,
   half of it spent waiting between looks at the keyboard. It deals the same pieces,
   and the check compares the pile and the score after each.
-* **[Sea Battle](../examples/fast/games/seabattle.fi)** fires in 34 ms against 0.55 s. The
+* **[Sea Battle](../examples/fast/games/seabattle.fi)** answers a shot in 0.01 to
+  0.5 s against 0.1 to 2.2 s. The ships are random, so the middle time varies. The
   [referee of the original](../tools/seabattle.py) checks every shot of a game.
 * **[Small chess](../examples/fast/games/chess4.fi)** thinks 9.7 s where П7 needs 44 s, and
   1.6 s compiled, over six moves with the same replies. It is the largest port and fills a
@@ -261,17 +325,21 @@ reports the time of one step, the memory and the keys to type.
   a byte.
 * **[Motion](../examples/fast/games/motion.fi)** makes a step in 5 ms against 42 ms.
 
-The eclipse film reads its pictures from tape and the 1985 crane program drives
-outputs. FAST Interactive has no statement for either device, so they stay in П7.
+* **[Eclipse](../examples/fast/games/eclipse.fi)** draws a frame in 54 ms against 91 ms.
+  Its pictures come from a tape that [another program](../examples/fast/games/eclipse-art.fi)
+  records, as in [the original](eclipse.md). The check compares all frames of one showing.
 
-The typical port runs five times as fast as its original when typed and thirteen times
+The 1985 crane program drives outputs. FAST Interactive has no statement for them, so
+it stays in П7.
+
+The typical port runs four times as fast as its original when typed and eleven times
 when compiled, as a geometric mean without the three whose steps contain a pause. On
 the [small calculations](#comparing-real-п7-listings) the typed figure is seven. Games
 spend more of their time on the display, and several ports keep less in memory and
 compute more. The typical port takes half the keys of its original.
 
 Every port takes fewer keys to type than its original, from a sixth less for Sokoban to
-two thirds less for Life. The others are not always smaller in memory. Chess grew most,
+two thirds less for Life and more for Eclipse. The others are not always smaller in memory. Chess grew most,
 by a third, because П7 keeps numbers, texts and cells of any type in its built-in
 variables, while a port spends lines on declaring and copying them.
 

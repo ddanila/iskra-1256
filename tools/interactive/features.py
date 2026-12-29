@@ -1,7 +1,7 @@
 """Every П7 feature that the listings use, beside its FAST Interactive form.
 
 Each pair runs on its own ROM and must give the same answer. A pair without a
-FAST body names what the language lacks. Counts come from software/.
+FAST body names what the language lacks. The eclipse port checks the tape. Counts come from software/.
 """
 
 import argparse
@@ -288,6 +288,11 @@ FEATURES = [
         "a",
         "125",
         ("125=>А01|F03(А01,1,СА01,1,04)", "byte t[4]|t[0 : 4] = 125|word a"),
+    ),
+    Feature(
+        "Keep data on tape",
+        r"^(ВВОД|ВЫВОД)[АП]\b",
+        fast='save "A", a[0 : 64]|load "A", a[0 : 64]',
     ),
     Feature("Read a converter or another device", r"ВВОД ?[АМ]|^F07", lacks="devices"),
 ]

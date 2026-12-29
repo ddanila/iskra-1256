@@ -20,7 +20,7 @@ from ..fast.common import keyboard_source
 from ..trainer import KEYS
 from .corpus import firmware
 from .machines import OUT, compiled, stored, typed
-from .observer import run
+from .observer import Cassette, run
 from .rom.machine import after, contacts, finish
 
 SOURCES = Path("examples/fast/games")
@@ -106,6 +106,7 @@ class Port:
     keys: bytes | Callable
     follow: Callable  # display and key events -> seconds of each step, what they show
     ram: int = 4096
+    tapes: Callable | None = None  # what to insert for П7 and for FAST
 
 
 def gaps(times):
@@ -761,12 +762,13 @@ def p7_keys(lines):
     return b"".join(bytes(int(x, 16) for x in encode(row).split()) for row in lines)
 
 
-def play_p7(port):
+def play_p7(port, recorded):
     lines = program(port.name)
     keys = p7_keys(lines)
+    tape = recorded and Cassette(recorded)
 
     def attempt(more):
-        _, _, events = run((*firmware(), {}), bytes(port.ram), keys + more, True)
+        _, _, events = run((*firmware(), {}), bytes(port.ram), keys + more, True, tape)
         return since(events, len(keys))
 
     _, _, before = run((*firmware(), {}), bytes(port.ram), p7_keys([P7_LIST]), True)
@@ -803,17 +805,25 @@ def play(port):
         "const pace = 0",
         (SOURCES / (port.name + ".fi")).read_text(),
     )
-    rows = {"П7": play_p7(port)}
+    p7, fast = port.tapes() if port.tapes else (None, None)
+    rows = {"П7": play_p7(port, p7)}
+
+    def tape():
+        return fast and Cassette(fast)
+
     typing = bytes(contacts(keyboard_source(source)[0]))
     keys = chosen(
-        port.keys, lambda more: since(typed(source, more)[1], len(typing) + 1)
+        port.keys,
+        lambda more: since(typed(source, more, tape=tape())[1], len(typing) + 1),
     )
-    stats, events, ram = typed(source, keys)
+    stats, events, ram = typed(source, keys, tape=tape())
     rows["Interactive"] = dict(
         bytes=stored(ram), keys=len(typing), play=since(events, len(typing) + 1)
     )
-    keys = chosen(port.keys, lambda more: since(compiled(source, more)[1], 0))
-    stats, events, _ = compiled(source, keys)
+    keys = chosen(
+        port.keys, lambda more: since(compiled(source, more, tape=tape())[1], 0)
+    )
+    stats, events, _ = compiled(source, keys, tape=tape())
     rows["Native"] = dict(bytes=stats["rom"], keys=None, play=since(events, 0))
     want = None
     for machine, row in rows.items():
@@ -837,6 +847,28 @@ def play(port):
 
 # An R-pentomino, whose first generations have no symmetry.
 CELLS = [(31, 6), (32, 6), (30, 7), (31, 7), (31, 8)]
+
+
+def pictures_of_eclipse():
+    """Each machine records the pictures of the film with a program of its own."""
+    from ..animation import compile_show, load
+
+    p7, fast = Cassette(), Cassette()
+    _, writer = compile_show(load("eclipse"))
+    run((*firmware(), {}), bytes(4096), p7_keys(writer), True, p7)
+    typed((SOURCES / "eclipse-art.fi").read_text(), tape=fast)
+    return p7.data, fast.data
+
+
+def film(events, keys):
+    """Every frame of one showing of the film. Each begins at the first row."""
+    screen, times, shown = Screen(), [], []
+    for code, at in events:
+        if code & 127 == 1:
+            times.append(at)
+            shown.append([letters(map(ord, row)) for row in screen.text()[:8]])
+        screen.write(code)
+    return gaps(times)[:FRAMES], shown[1 : FRAMES + 1]
 
 
 def life_p7():
@@ -876,6 +908,8 @@ PIECES = ["4444", "", "666", "54444", "5666", "", "444", "66", "5", "44", "66", 
 # Steps of Treasure Island at which to press keys, and how many to compare.
 WALK = [(2, 3), (8, 6), (30, 3)]
 LANDFALL = 40
+# The film of the eclipse has this many frames.
+FRAMES = 804
 # The same for the block of the motion demonstration. It draws two marks a step.
 SHIFTS = [(20, 6), (30, 4), (34, 4)]
 ENTER, HANDS = 81, 3
@@ -950,6 +984,14 @@ PORTS = [
     Port("cascade", "move", falling(12000), falling(1000), pit),
     Port("seabattle", "shot", ships, ships, sea),
     Port("chess4", "move", duel(3000, 100000), duel(3000, 20000), thoughts),
+    Port(
+        "eclipse",
+        "frame",
+        finish(95000),
+        finish(48000),
+        film,
+        tapes=pictures_of_eclipse,
+    ),
     Port("junkyard", "move", salvage(15000), salvage(3000), chase),
 ]
 

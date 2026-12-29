@@ -1,0 +1,44 @@
+// © LLM, Danila Sukharev, 2026
+// Records the pictures of the eclipse film. Insert a tape, run this
+// and then eclipse.fi.
+// The film has 24 strips of 64 characters. Most halves occur more than once, so
+// each is written once, and the tables tell where every other half comes from.
+byte strips[1536]
+table first = 0, 20, 2, 20, 4, 20, 6, 20, 8, 20, 10, 20, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20, 0, 0
+table second = 2, 2, 4, 4, 6, 6, 8, 8, 10, 10, 34, 34, 36, 36, 38, 38, 12, 12, 42, 42, 44, 44, 46, 46
+strips[0] = "  .        +         ...+Ж      "
+strips[64] = "       .        .            +  "
+strips[128] = "    .            .+         .   "
+strips[192] = "   +ЖЖ+    .    +ЖЖЖ.   .  +Ж+  "
+strips[256] = ".+ЖЖЖЖЖЖ+ЖЖЖЖ++ЖЖЖЖЖЖ+ЖЖ++ЖЖЖЖЖ+"
+strips[320] = "ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ"
+strips[384] = "             ЖЖЖЖЖЖ             "
+strips[416] = "ЖЖЖЖЖЖЖЖЖЖЖЖЖ      ЖЖЖЖЖЖЖЖЖЖЖЖЖ"
+strips[448] = "          ЖЖЖЖЖЖЖЖЖЖЖЖ          "
+strips[480] = "ЖЖЖЖЖЖЖЖЖЖ            ЖЖЖЖЖЖЖЖЖЖ"
+strips[512] = "        ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ        "
+strips[544] = "ЖЖЖЖЖЖЖЖ                ЖЖЖЖЖЖЖЖ"
+strips[576] = "       ЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖЖ       "
+strips[608] = "ЖЖЖЖЖЖЖ                  ЖЖЖЖЖЖЖ"
+strips[1088] = "          ЖЖ      ЖЖ            "
+strips[1152] = "            ЖЖ  ЖЖ              "
+strips[1216] = "       ЖЖЖЖЖЖЖ  ЖЖЖЖЖ           "
+strips[1344] = "       Ж             +          "
+strips[1408] = "  +   ЖЖЖ    ЖЖ   +  Ж      ЖЖЖ "
+strips[1472] = " ЖЖЖ+ Ж.Ж   ЖЖЖ  ЖЖЖ ЖЖЖ ЖЖ Ж.Ж "
+for i = 640 to 671
+    strips[i] = 32
+end
+for half = 0 to 47
+    word from = first[half mod 24]
+    if half > 23
+        from = second[half - 24]
+    end
+    if from != half
+        for i = 0 to 31
+            strips[half * 32 + i] = strips[from * 32 + i]
+        end
+    end
+end
+save "ECLIPSE", strips[0 : 1536]
+print "RECORDED"

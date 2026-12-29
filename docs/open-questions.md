@@ -256,3 +256,4 @@ See the [capture request and comparison format](boot-trials.md#measurement-reque
 | E39 | 015-11 conversion | When does the last bit settle, how does the comparator handle equality and when does a mid-cycle channel change become visible? Compare with the [phase traces](conversion.md). | physical |
 | E40 | Sweep timing | On each [terminal variant](scanout.md), measure ИП, СИ and КИ against Z1 and video in both modes. Which edge latches mode and cursor, and where does blanking start? | physical |
 | E41 | Display RAM arbitration | Does a write coinciding with a [visible fetch](scanout.md#writes-during-a-sweep) defer the reply on 31? Compare ТИ3, МС, memory write enable and video. | physical |
+| E42 | FAST tapes on a real drive | Does a 005-33 read back a [FAST Interactive file](interactive.md#programs-and-data-on-tape) with the leader of 250 ms and gaps of 40 ms that the timed model accepts? Save a program, verify it, then load it on a second drive. | physical |

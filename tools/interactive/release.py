@@ -4,12 +4,14 @@ import argparse
 import hashlib
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 from ..console import display
 from ..fast.mandelbrot import grid
 from ..trainer import KEYS
 from .examples import EXAMPLES, source
 from .machines import OUT, compiled, screen, stored, typed
+from .observer import Cassette
 from .ports import SOURCES
 from .rom import asm, build, codes
 from .rom.machine import contacts, session
@@ -32,7 +34,23 @@ end
 print a, abs(-a)
 <LIST>
 <RUN>"""
-STEPS = 60000
+# Each of these ends with its only use of the tape, since the circuit model gives
+# a program that looks for a key the next one of the text.
+TAPES = [
+    """byte t[3]
+for i = 0 to 2
+t[i] = i + 65
+end
+save "T", t[0 : 3]
+t[0] = 0
+rewind
+load "T", t[0 : 3]
+put t[0 : 3]
+<RUN>""",
+    'print 5\nsave "P"\n',
+    "load\n",
+]
+STEPS, LONG = 60000, 250000
 GAMES = {
     "motion": "Motion",
     "life": "Life",
@@ -49,6 +67,8 @@ GAMES = {
     "treasure-island": "Treasure Island",
     "seabattle": "Sea Battle",
     "chess4": "Small chess",
+    "eclipse-art": "Eclipse · record the pictures",
+    "eclipse": "Eclipse · the film",
 }
 
 
@@ -56,19 +76,24 @@ def port(name):
     return (SOURCES / (name + ".fi")).read_text()
 
 
-def replay(text=EDIT):
+def replay(text=EDIT, steps=STEPS, tape=None):
     """The two circuit models must agree with the fast model on each digit."""
     _, (data, kind, _), _ = build()
     keys = bytes(contacts(text))
     # A running program looks for keys. After the last one, it finds none.
+    recorded = tape.data if tape else b""
     script = " ".join([*(f"{k:02x}" for k in keys), "continuous"]).encode()
 
     def start(model):
-        command = ["build/circuit/library-" + model, *f"0 0 0 4 {STEPS} 1 0 0".split()]
+        command = ["build/circuit/library-" + model, *f"0 0 0 4 {steps} 1 0 0".split()]
+        if tape:
+            command.append(str(len(tape.data)))
         return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     models = [start(model) for model in ("reference", "edge")]
-    traces = [m.communicate(data + kind + script, timeout=90)[0] for m in models]
+    traces = [
+        m.communicate(data + kind + recorded + script, timeout=300)[0] for m in models
+    ]
     if any(m.returncode for m in models) or traces[0] != traces[1]:
         raise ValueError("the circuit models differ")
     rows = [row.split() for row in traces[0].splitlines()]
@@ -76,9 +101,20 @@ def replay(text=EDIT):
     waits = [row for row in rows if row[0] == b"W"]
     if len(waits) != len(keys) + 1:
         raise ValueError("the circuit stopped before the last key")
-    if shown != session(keys)[0]:
+    if shown != session(keys, tape=tape)[0]:
         raise ValueError(("the circuit shows other text", shown))
-    return STEPS
+    if tape and tape.data.hex() != next(r[-1] for r in rows if r[0] == b"T").decode():
+        raise ValueError("the circuit records another tape")
+    return steps
+
+
+def replay_tapes():
+    """Data, a program saved and the same program loaded, all at once."""
+    saved = Cassette()
+    session(TAPES[1], tape=saved)
+    tapes = [Cassette(), Cassette(), saved]
+    with ThreadPoolExecutor(3) as pool:
+        return sum(pool.map(replay, TAPES, [LONG] * 3, tapes))
 
 
 def verify(name):
@@ -135,6 +171,9 @@ def export():
             for name, title in GAMES.items()
         },
     )
+    pictures = Cassette()
+    typed(port("eclipse-art"), tape=pictures)
+    catalog["programs"]["eclipse"]["tape"] = pictures.data.hex()
     (OUT / "interactive.json").write_text(
         json.dumps(catalog, ensure_ascii=False) + "\n"
     )
@@ -148,6 +187,7 @@ def main():
     if args.assets:
         return
     print("Circuit replay:", replay() + replay(PARTS), "instructions")
+    print("With a tape:", replay_tapes(), "instructions")
     for name in EXAMPLES:
         row = verify(name)
         print(

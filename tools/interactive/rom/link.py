@@ -13,7 +13,8 @@ SIZE = len(FIELDS)
 USED = 112
 
 SHAPES = {
-    "opens": "if while for",
+    "opens": "if while",
+    "loop": "for",
     "elif": "elif",
     "else": "else",
     "repeat": "repeat",
@@ -75,7 +76,7 @@ RET
 open:
 fail 5""",
     )
-    # last is the final byte of the line and eo the place two before its end.
+    # lineend is the last byte of the line and eo the place two before its end.
     yield (
         "linkline",
         """page wp
@@ -83,8 +84,8 @@ ADD [A5]
 ANDI 127
 ADD A5
 SUBK 1
-ST last
-set eo last 255
+ST lineend
+set eo lineend 255
 set A1 A5 1
 set B8 [A1]
 ADD B8
@@ -102,7 +103,18 @@ DISPATCH page(links)
 set B7 eo
 go pushblock""",
     )
-    yield "l_repeat", "set B6 last\nset B7\ngo pushblock"
+    # A loop keeps its limit in the line. Clear it, so that what is saved on tape
+    # does not depend on the last run.
+    yield (
+        "l_loop",
+        """page wp
+set A1 eo 254
+set [A1]
+inc A1
+set [A1]
+go l_opens""",
+    )
+    yield "l_repeat", "set B6 lineend\nset B7\ngo pushblock"
     yield (
         "l_proc",
         f"""ne A3 128 bad
@@ -251,7 +263,7 @@ ne [A1] {STATEMENT["if"]} bad
         + field("bo")
         + """set B4 A5 2
 CALL chain
-set B6 last
+set B6 lineend
 set B7 wp
 CALL exit
 """
@@ -279,7 +291,7 @@ fail 5""",
     )
     yield (
         "popblock",
-        """set B6 last
+        """set B6 lineend
 set B7 wp
 CALL exit
 """

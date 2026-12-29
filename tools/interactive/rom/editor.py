@@ -200,7 +200,10 @@ replace:
 set insert
 body:
 try translate
+ne immediate 0 done
 go store
+done:
+RET
 remove:
 try findline
 CALL cutline

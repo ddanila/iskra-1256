@@ -15,19 +15,21 @@ from .rom.machine import contacts, session
 OUT = Path("build/interactive")
 
 
-def typed(text, keys=b"", strict=True):
+def typed(text, keys=b"", strict=True, tape=None):
     """Type a program, press RUN and then the given keys."""
     lines, _, _ = keyboard_source(text, strict)
-    _, ram, stats, events = session(bytes(contacts(lines + "<RUN>")) + keys)
+    _, ram, stats, events = session(bytes(contacts(lines + "<RUN>")) + keys, tape=tape)
     return stats, events, ram
 
 
-def compiled(text, keys=b"", strict=True, opt=2):
+def compiled(text, keys=b"", strict=True, opt=2, tape=None):
     files = {"main.fi": text}
     image = link(dict(entry="main.fi", files=files, args=[], strict=strict, opt=opt))
     debug = image["debug"]
     stops = {"DONE": debug["done"], "FAULT": debug.get("rangeTrap", 65535)}
-    stats, ram, events = run((image["bytes"], image["kind"], stops), bytes(4096), keys)
+    stats, ram, events = run(
+        (image["bytes"], image["kind"], stops), bytes(4096), keys, tape=tape
+    )
     stats["rom"] = sum(map(bool, image["kind"]))
     return stats, events, ram
 

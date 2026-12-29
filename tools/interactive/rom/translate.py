@@ -16,6 +16,8 @@ from .codes import (
     STATEMENTS,
 )
 
+# What a name on tape may take.
+NAME = 16
 WORD, BYTE, ARRAY, TABLE, PROC, DECIMAL, WORDS, INTEGER, INTEGERS = range(1, 10)
 # A group from FUNC on has a sign of its own. PAIR waits for the second part of
 # a comparison.
@@ -26,7 +28,8 @@ OPENING = CLASS["eol"] + len(MARKS)
 SHAPES = {
     "holes": "else break continue return end",
     "test": "if while until",
-    "nothing": "repeat",
+    "nothing": "repeat rewind",
+    "tape": "save load verify",
     "amount": "wait",
     "place": "at",
     "input": "input",
@@ -167,7 +170,14 @@ text:
 page 1
 set A1 129
 set [A1] %ask
-set A6 origin
+go partof
+bad:
+fail 7""",
+    )
+    # name[from : count] at origin, up to the end of the line.
+    yield (
+        "partof",
+        """set A6 origin
 CALL peek
 set items A7
 set sliced
@@ -176,9 +186,46 @@ ne sliced A7 odd
 emit !eol
 RET
 odd:
-fail 1
-bad:
-fail 7""",
+fail 1""",
+    )
+    # A name in quotes. Without a part of an array the statement is about the
+    # whole program. It is a command, which runs at once.
+    yield (
+        "t_tape",
+        f"""set argo A7 1
+ne tok @quote unnamed
+CALL t_text
+ne err 0 out
+page 1
+set A1 argo
+ge [A1] {NAME + 1} long
+eq tok @comma part
+JMP program
+unnamed:
+emit #text 0
+program:
+ne target 0 stored
+ne target2 0 stored
+set immediate 1
+emit !eol 2 %stop
+out:
+RET
+part:
+eq block %verify odd
+emit !comma
+CALL advance
+set newkind 1
+try used
+ne kind {ARRAY} wrong
+go partof
+wrong:
+fail 7
+stored:
+fail 6
+long:
+fail 3
+odd:
+fail 1""",
     )
     yield (
         "t_loop",

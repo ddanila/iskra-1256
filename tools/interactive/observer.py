@@ -1,11 +1,29 @@
 """Run a ROM on the functional processor and record keys, display and time."""
 
+import os
 import subprocess
+import tempfile
+from pathlib import Path
 
 OBSERVER = "build/interactive/observe"
 
 
-def run(image, ram, keys=b"", p7=False):
+class Cassette:
+    """A tape that keeps what one run records for the next.
+
+    It holds whole zones, which move at once. A timed one holds the pulses of
+    the reconstructed drive on two minutes of tape.
+    """
+
+    BLANK = b"P12/1 120000000000\n"
+
+    def __init__(self, data=b"", timed=False, protected=False):
+        self.data = data or (self.BLANK if timed else b"")
+        self.timed = timed
+        self.protected = protected  # only on the timed drive
+
+
+def run(image, ram, keys=b"", p7=False, tape=None):
     """The image is (bytes, validity, symbols). It ends at DONE or waits for a key.
 
     events holds K (contact, ticks, characters shown), L for a key that was
@@ -14,13 +32,27 @@ def run(image, ram, keys=b"", p7=False):
     """
     data, kind, symbols = image
     stops = (str(symbols.get(name, 65535)) for name in ("DONE", "FAULT"))
-    result = subprocess.run(
-        [OBSERVER, *stops, str(len(ram)), *(["p7"] if p7 else [])],
-        input=bytes(data) + bytes(kind) + bytes(ram) + keys,
-        capture_output=True,
-        check=False,
-        timeout=60,
-    )
+    with tempfile.TemporaryDirectory() as folder:
+        before, after = Path(folder, "before"), Path(folder, "after")
+        options = ["p7"] if p7 else []
+        environment = dict(os.environ)
+        if tape:
+            if tape.data:
+                before.write_bytes(tape.data)
+            source = before if tape.data else ""
+            if tape.protected:
+                environment["ISKRA_TAPE_PROTECT"] = "1"
+            options += [f"{'flux' if tape.timed else 'tape'}={source}:{after}"]
+        result = subprocess.run(
+            [OBSERVER, *stops, str(len(ram)), *options],
+            input=bytes(data) + bytes(kind) + bytes(ram) + keys,
+            capture_output=True,
+            check=False,
+            timeout=60,
+            env=environment,
+        )
+        if tape and after.exists():
+            tape.data = after.read_bytes()
     if result.returncode:
         raise ValueError(
             f"{result.returncode} {result.stderr.decode()} {result.stdout[-120:]}"

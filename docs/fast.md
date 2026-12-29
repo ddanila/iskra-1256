@@ -135,6 +135,14 @@ A text that is no number, or a number that does not fit, stops the program. `num
 itself gives no sign to an expression, so print a value that may be negative as
 `integer(number(name[0 : 6]))`.
 
+#### Data on tape
+
+`save "SCORES", best[0 : 40]` records a part of a byte array on the cassette and
+`load "SCORES", best[0 : 40]` reads it back. `rewind` winds the tape to its start. A typed and
+a compiled program write the same [format](interactive.md#programs-and-data-on-tape), so
+one can read the files of the other. A compiled program jumps to `trap` where the ROM would
+show an error. `save` and `load` without a part, and `verify`, are commands of the keyboard machine.
+
 ### Native programs
 
 Native programs add return values, calls inside expressions, `downto`, other
@@ -433,6 +441,7 @@ The trace records the first differing event within the step budget.
 | [Memory](../examples/fast/lib/memory.asm) | `fill_page` writes 256 bytes. `copy_page` copies source to destination. `checksum` sums one page modulo 256. Keep writable pages away from page zero. |
 | [Display](../examples/fast/lib/display.asm) | `clear`, `cursor` and `put` use device 5. Cursor coordinates are zero-based. Stay within the active screen. |
 | [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code. In [Move](../examples/fast/projects/move.fast) send a nonzero contact to advance, zero to stop. |
+| [Tape](../examples/fast/lib/tape.asm) | `tape_state` reads the drive and `tape_move` starts or stops it. `tape_put` and `tape_get` transfer a byte, and `tape_seek` finds the start of a zone. The FAST Interactive ROM uses the same routines. |
 
 For a deterministic keyboard replay on the CLI, send one contact each
 time the program arms the keyboard. This run draws two X characters.

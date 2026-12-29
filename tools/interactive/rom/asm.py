@@ -13,6 +13,7 @@ Operands: a register, [An], a cell, a number, %statement, !operator,
 """
 
 import re
+from collections import Counter
 
 from ... import assembler
 from .arithmetic import length, local
@@ -27,6 +28,12 @@ block ln ln2 wp last size eo nest from from2 upto upto2 mute
 width digits origin made argc argo argp column held
 depth opos unary block2 signs begun sign""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
+# The tape works between statements, when the editor's cells are free.
+SHARED = dict(mode="insert", entire="target", zones="upto", total="upto2")
+SHARED |= dict(togo="from", togo2="from2", naming="digits")
+# The linker works before a statement or a run.
+SHARED |= dict(lineend="made")
+RAM |= {name: RAM[other] for name, other in SHARED.items()}
 assert max(RAM.values()) < 0x70, max(RAM.values())
 PREFIX = {
     "%": STATEMENT,
@@ -34,6 +41,9 @@ PREFIX = {
     "#": OPERAND,
     "@": CLASS,
 }
+
+
+HALF = 8192
 
 
 class Pool:
@@ -92,6 +102,7 @@ def load(x):
 
 def macro(body, pool):
     out = []
+    leaves = False
     for row in body.strip().splitlines():
         row = row.split(" ;")[0].strip()
         if not row or row.startswith(";"):
@@ -137,10 +148,10 @@ def macro(body, pool):
             else:
                 out.append(dict(eq="BW1", ne="BNW1", ge="BW2")[cmd] + " " + label)
         elif cmd == "try":
-            ok = f"ok{len(out)}"
-            out += ["CALL " + a[0], "ADD err", "XORI 0", "BW1 " + ok, "RET", ok + ":"]
+            out += ["CALL " + a[0], "ADD err", "XORI 0", "BNW1 leaves"]
+            leaves = True
         elif cmd == "fail":
-            out += [load(a[0]), "ST err", "RET"]
+            out += [f"DISPATCH page(fail{a[0]})", f".byte lo(fail{a[0]})"]
         elif cmd == "say":
             page, at = pool.add(row[5:-1])
             out += [f"ADDI {at}" if at else "", f"CALL text{page}"]
@@ -151,13 +162,74 @@ def macro(body, pool):
                 out += [load(x), "CALL emit"]
         else:
             out.append(row)
+    if leaves:
+        out += ["leaves:", "RET"]
     text = "\n".join(x for x in out if x)
     text = re.sub(r"[%!#@](\w+)", lambda m: str(PREFIX[m[0][0]][m[1]]), text)
     return re.sub(
-        r"\b(" + "|".join(CELLS) + r")\b(?![(:])",
+        r"\b(" + "|".join(RAM) + r")\b(?![(:])",
         lambda m: f"[${RAM[m[0]]:02X}]",
         text,
     )
+
+
+def halves(sizes, calls, fixed, hot):
+    """Choose a half for each routine, so that few calls need BANK."""
+    lower = set(fixed) | set(hot)
+    upper = {n for n in sizes if n not in lower}
+    users = {n: Counter() for n in sizes}
+    for name, targets in calls.items():
+        for target, n in targets.items():
+            users[name][target] += n
+            users[target][name] += n
+    # Leave some room, since routines do not fill every page.
+    room = HALF - 120 - sum(sizes[n] for n in lower)
+    while True:
+        gain = {
+            n: sum(k if other in lower else -k for other, k in users[n].items())
+            for n in upper
+            if sizes[n] <= room
+        }
+        # Move what the lower half calls most, for each byte it takes.
+        best = max(gain, key=lambda n: (gain[n] / sizes[n], n), default=None)
+        full = sum(sizes[n] for n in upper) > HALF - 120
+        if best is None or gain[best] <= 0 and not full:
+            return lower
+        upper.remove(best)
+        lower.add(best)
+        room -= sizes[best]
+
+
+def pack(blocks, fixed, hot):
+    """The address and the size of each routine, with a BANK for each far call."""
+    sizes = {n: length(s) for n, s in blocks}
+    calls = {}
+    for name, text in blocks:
+        targets = re.findall(r"(?m)^\s*CALL (\w+)", text)
+        calls[name] = Counter(t if t in sizes else t.rsplit("_", 1)[0] for t in targets)
+    lower = halves(sizes, calls, fixed, hot)
+    cost = {
+        n: size + sum(k for t, k in calls[n].items() if (t in lower) != (n in lower))
+        for n, size in sizes.items()
+    }
+    for name, n in cost.items():
+        if n > 256:
+            raise ValueError(f"{name} takes {n} bytes")
+    free = [256] * 64
+    at = {}
+    for name, page in fixed.items():
+        at[name] = page * 256
+        free[page] -= cost[name]
+    for name in sorted(cost, key=lambda n: (n not in hot, -cost[n])):
+        if name in at:
+            continue
+        pages = range(32) if name in lower else range(32, 64)
+        page = next((i for i in pages if free[i] >= cost[name]), None)
+        if page is None:
+            raise ValueError(f"ROM full, {sum(cost.values())} bytes, at {name}")
+        at[name] = page * 256 + 256 - free[page]
+        free[page] -= cost[name]
+    return at, cost
 
 
 def place(routines, fixed, hot):
@@ -167,42 +239,30 @@ def place(routines, fixed, hot):
     without BANK.
     """
     pool = Pool()
-    if clash := {name for name, _, _ in routines} & set(CELLS):
+    if clash := {name for name, _, _ in routines} & set(RAM):
         raise ValueError(f"routines named as cells: {clash}")
     for name, body, raw in routines:
         labels = set(re.findall(r"(?m)^(\w+):", body))
         hidden = labels & set(re.findall(r"(?m)^(?:CALL|go|try) (\w+)", body))
         if hidden and not raw:
             raise ValueError(f"{name} calls its own label: {hidden}")
-        clash = labels & set(CELLS)
+        clash = labels & set(RAM)
         if clash and not raw:
             raise ValueError(f"{name} has a label named as a cell: {clash}")
     blocks = []
     for name, body, raw in routines:
         blocks.append((name, local(name, body if raw else macro(body, pool))))
     blocks += [(n, local(n, macro(s, pool))) for n, s in pool.routines()]
-    cost = {n: length(s) + len(re.findall(r"(?m)^\s*CALL ", s)) for n, s in blocks}
-    if len(cost) != len(blocks):
+    # An error is rare, so all that leave the same one share its code.
+    for n in sorted({*re.findall(r"page\(fail(\d+)\)", "".join(b for _, b in blocks))}):
+        body = macro(f"set err {n}\nRET", pool)
+        blocks.append((f"fail{n}", local(f"fail{n}", body)))
+    if len(blocks) != len({n for n, _ in blocks}):
         names = [n for n, _ in blocks]
         raise ValueError("duplicate routines", {n for n in names if names.count(n) > 1})
-    for name, n in cost.items():
-        if n > 256:
-            raise ValueError(f"{name} takes {n} bytes")
-    free = [256] * 64
-    at = {}
-    for name, page in fixed.items():
-        at[name] = page * 256
-        free[page] -= cost[name]
-    if unknown := set(hot) - set(cost):
+    if unknown := set(hot) - {n for n, _ in blocks}:
         raise ValueError(f"no routines {unknown}")
-    for name in sorted(cost, key=lambda n: (n not in hot, -cost[n])):
-        if name in at:
-            continue
-        page = next((i for i, n in enumerate(free) if n >= cost[name]), None)
-        if page is None:
-            raise ValueError(f"ROM full, {sum(cost.values())} bytes, at {name}")
-        at[name] = page * 256 + 256 - free[page]
-        free[page] -= cost[name]
+    at, cost = pack(blocks, fixed, hot)
     out = []
     for name, text in blocks:
 

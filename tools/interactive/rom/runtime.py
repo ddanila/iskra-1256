@@ -26,6 +26,7 @@ FUNCTION = {"and": "fn_band", "or": "fn_bor", "xor": "fn_bxor"}
 FUNCTION |= {"div": "divide", "mod": "modulo"}
 SAME = {"endif": "skip2", "elif": "leave", "else": "leave", "break": "leave"}
 SAME |= {"continue": "leave", "endw": "leave", "return": "endp"}
+SAME |= {"load": "save", "verify": "save"}
 SAME |= {"byte": "word", "integer": "word"}
 SAME |= dict.fromkeys(("warray", "iarray", "pages", "table"), "array")
 MISSING = "end"

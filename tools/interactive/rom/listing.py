@@ -15,6 +15,9 @@ HEAD = {
     "until": "UNTIL ",
     "wait": "WAIT ",
     "at": "AT ",
+    "save": "SAVE ",
+    "load": "LOAD ",
+    "rewind": "REWIND",
     "print": "PRINT ",
     "write": "WRITE ",
     "put": "PUT ",
@@ -55,8 +58,8 @@ HEAD = {
 HEAD |= {s: "END" for s in ("end", "endif", "endw", "endf", "endp")}
 # What follows the word. "expr" starts at an operand, "rest" at an operator.
 BODY = {
-    "none": "else break continue return repeat end endif endw endf endp",
-    "expr": "if while until wait at print write put ask",
+    "none": "rewind else break continue return repeat end endif endw endf endp",
+    "expr": "if while until wait at print write put ask save load",
     "test": "elif",
     "var": "input inputs key poll dprint",
     "exact": "dec",

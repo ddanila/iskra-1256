@@ -14,6 +14,7 @@ STATEMENTS = (
     *("if", "elif", "else", "endif", "while", "endw", "repeat", "until"),
     *("for", "endf", "break", "continue", "proc", "endp", "return", "end"),
     *("call", "print", "write", "put", "input", "inputs", "key", "poll", "wait", "at"),
+    *("save", "load", "verify", "rewind"),
     *("word", "byte", "integer", "array", "warray", "iarray", "pages", "table"),
     *("dec", "dprint", "bcdadd", "bcdsub"),
     "ask",  # input into an array
@@ -111,6 +112,10 @@ WORDS = {
     "poll": (92, "poll_"),
     "wait": (96, "wait_"),
     "at": (201, "at_"),
+    "save": (232, "save_"),
+    "load": (218, "load_"),
+    "verify": (228, "verify_"),
+    "rewind": (213, "rewind_"),
     "word": (97, "word_"),
     "byte": (225, "byte_"),
     "integer": (229, "integer_"),

@@ -189,6 +189,82 @@ end""",
     end
     return result
 end""",
+    # The tape. A fault stops the drive and the program.
+    "tape_ready": """proc tape_ready(): byte
+    byte state = 8
+    while (state and 8) != 0
+        state = tape_state()
+    end
+    if (state and 1) == 0
+        refuse()
+    end
+    return state
+end""",
+    "tape_fail": """proc tape_fail()
+    tape_move(0)
+    refuse()
+end""",
+    "tape_next": """proc tape_next()
+    byte waited = 0
+    byte found = 1
+    while found == 1
+        found = tape_seek(waited)
+        waited = 1
+    end
+    if found != 0
+        tape_fail()
+    end
+end""",
+    "tape_record": """proc tape_record(value: byte, command: byte)
+    if tape_put(value, command) != 0
+        tape_fail()
+    end
+end""",
+    # Finish the header and record it.
+    "tape_start": """proc tape_start()
+    tape_head[0] = 70
+    tape_head[1] = 73
+    tape_head[2] = 1
+    byte sum = 0
+    for i = 0 to 38
+        sum += tape_head[i]
+    end
+    tape_head[39] = 0 - sum
+    if (tape_ready() and 16) != 0
+        refuse()
+    end
+    tape_move(4)
+    tape_rest(250)
+    byte command = 8
+    for i = 0 to 255
+        if i < 40
+            tape_record(tape_head[i], command)
+        else
+            tape_record(0, command)
+        end
+        command = 9
+    end
+    tape_rest(40)
+end""",
+    # Whether the next zone is the header of a part of an array.
+    "tape_header": """proc tape_header(): byte
+    tape_next()
+    byte sum = 0
+    for i = 0 to 255
+        word got = tape_get()
+        if got > 255
+            return 0
+        end
+        if i < 40
+            tape_head[i] = byte(got)
+        end
+        sum += byte(got)
+    end
+    if sum != 0 or tape_head[0] != 70 or tape_head[1] != 73 or tape_head[2] != 1
+        return 0
+    end
+    return byte(tape_head[3] == 0)
+end""",
     "pick": """proc pick(limit: word): word
     seed = seed * 25173 + 13849
     return high(seed, limit)
@@ -212,6 +288,7 @@ end""",
 CELLS = {
     "held": "byte held = 255",
     "seed": "word seed = 1",
+    "tape_head": "byte tape_head[40]",
     # An index above 9 stops the program, as a wrong key should.
     "digits": "table digits = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9",
     "glyphs": "table glyphs = "
@@ -226,6 +303,12 @@ EXTERNAL = {
     "listen": ("console", "listen()"),
     "spin": ("console", "spin()"),
     "high": ("console", "high(a: word, b: word): word"),
+    "tape_state": ("tape", "tape_state(): byte"),
+    "tape_move": ("tape", "tape_move(code: byte)"),
+    "tape_put": ("tape", "tape_put(value: byte, command: byte): byte"),
+    "tape_get": ("tape", "tape_get(): word"),
+    "tape_seek": ("tape", "tape_seek(waited: byte): byte"),
+    "tape_rest": ("tape", "tape_rest(ms: byte)"),
 }
 
 
@@ -336,6 +419,100 @@ SAME = (
     return 1
 end"""
 )
+# The format is that of tools/interactive/rom/tape.py.
+SAVE = """proc save_A(at: word, size: word)
+    byte last = A[checked_index(at + size - 1)]
+    tape_head[3] = 0
+    tape_head[4] = byte(size)
+    tape_head[5] = byte(size shr 8)
+    tape_head[6] = 0
+    tape_head[7] = 0
+    word next = at
+    word left = size
+    for zone = 25 to 38
+        byte sum = 0
+        for i = 0 to 255
+            if left != 0
+                sum += A[checked_index(next)]
+                next += 1
+                left -= 1
+            end
+        end
+        tape_head[zone] = sum
+    end
+    tape_start()
+    while size != 0
+        byte command = 8
+        for i = 0 to 255
+            byte value = 0
+            if size != 0
+                value = A[checked_index(at)]
+                at += 1
+                size -= 1
+            end
+            tape_record(value, command)
+            command = 9
+        end
+        tape_rest(40)
+    end
+    tape_move(0)
+end"""
+LOAD = """proc load_A(at: word, size: word)
+    byte last = A[checked_index(at + size - 1)]
+    word left = word(tape_head[4]) + word(tape_head[5]) * 256
+    if left > size
+        tape_fail()
+    end
+    byte zone = 25
+    while left != 0
+        tape_next()
+        byte sum = 0
+        for i = 0 to 255
+            word got = tape_get()
+            if got > 255
+                tape_fail()
+            end
+            sum += byte(got)
+            if left != 0
+                A[checked_index(at)] = byte(got)
+                at += 1
+                left -= 1
+            end
+        end
+        if sum != tape_head[zone]
+            tape_fail()
+        end
+        zone += 1
+    end
+    tape_move(0)
+end"""
+FIND = """proc find_T()
+    byte state = tape_ready()
+    tape_move(12)
+    byte found = 0
+    while found == 0
+        found = tape_header()
+        CHECK
+    end
+end"""
+SAME_NAME = """if tape_head[8] != LENGTH
+            found = 0
+        end
+        for i = 0 to LAST
+            if tape_head[9 + i] != T[i]
+                found = 0
+            end
+        end"""
+COPY_NAME = """for i = 0 to LAST
+        tape_head[9 + i] = T[i]
+    end"""
+TITLE = """proc title_T()
+    for i = 9 to 24
+        tape_head[i] = 0
+    end
+    tape_head[8] = LENGTH
+    CHECK
+end"""
 
 
 class Native:
@@ -450,7 +627,7 @@ class Native:
         """Keep a procedure that belongs to an array, and what it calls."""
         if name not in self.extra:
             self.extra[name] = source
-            for other in HELPERS:
+            for other in (*HELPERS, *CELLS, *EXTERNAL):
                 if re.search(rf"\b{other}\b", source):
                     self.use(other)
         return name
@@ -717,6 +894,34 @@ class Native:
         self.add("end")
         self.add(self.use("newline") + "()")
 
+    def file(self, name, source, text, check):
+        """A procedure for the name of a file on tape."""
+        table = self.texts.setdefault(text or " ", f"text{len(self.texts)}")
+        source = source.replace("CHECK", check if text else "")
+        source = source.replace("LENGTH", str(len(text)))
+        source = source.replace("LAST", str(max(len(text), 1) - 1))
+        source = re.sub(r"\bT\b", table, source)
+        return self.helper(name + table, source.replace("_T(", f"_{table}("))
+
+    def cassette(self, op, source, symbol, start, count):
+        array = self.name(symbol)
+        source = re.sub(r"\bA\b", array, source).replace("_A(", f"_{array}(")
+        name = self.helper(f"{op}_{array}", source)
+        self.add(f"{name}({self.word(start)}, {self.word(count)})")
+
+    def do_save(self, text, *part):
+        self.add(self.file("title_", TITLE, text, COPY_NAME) + "()")
+        self.cassette("save", SAVE, *part)
+
+    def do_load(self, text, *part):
+        self.add(self.file("find_", FIND, text, SAME_NAME) + "()")
+        self.cassette("load", LOAD, *part)
+
+    def do_rewind(self):
+        state = self.fresh("state")
+        self.add(f"byte {state} = {self.use('tape_ready')}()")
+        self.add(f"{self.use('tape_move')}(15)")
+
     def do_key(self, symbol):
         self.set(symbol, self.use("next_key") + "()")
 
@@ -965,6 +1170,8 @@ class Keyboard:
             return f'{self.name(symbol)}[{self.text(start)}] = "{text}"'
         if op == "ask":
             return "input " + next(self.items([("slice", *args)]))
+        if op in ("save", "load"):
+            return f'{op} "{args[0]}", {self.part(("slice", *args[1:]))}'
         if op == "tell":
             return f"{self.part(('slice', *args[:3]))} = {self.text(args[3])}"
         if op == "update":

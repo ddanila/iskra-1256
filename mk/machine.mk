@@ -649,7 +649,7 @@ adapter-report: adapter-channel adapter-4k adapter-mandelbrot adapter-return ada
 
 # FAST Interactive runs programs from RAM on the stock machine.
 .PHONY: interpreter-tools interactive-test interactive-release interactive-p7 interactive-p7-check interactive-features interactive-ports
-build/interactive/observe: cosim/interactive.c $(CORE)/functional.c $(CORE)/keyboard.c
+build/interactive/observe: cosim/interactive.c cosim/physical.h $(CORE)/functional.c $(CORE)/keyboard.c
 	mkdir -p $(@D)
 	$(native_build) $(CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(CORE) $< $(CORE)/functional.c $(CORE)/keyboard.c
 interpreter-tools: fast-tools build/interactive/observe

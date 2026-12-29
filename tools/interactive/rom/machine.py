@@ -60,8 +60,8 @@ def finish(milliseconds):
     return after(milliseconds, b"\xff")
 
 
-def session(text, ram=None):
+def session(text, ram=None, tape=None):
     """Type contacts. A key pressed while the keyboard ignores it is lost."""
     keys = text if isinstance(text, bytes) else bytes(contacts(text))
-    stats, ram, events = run(build()[1], ram or bytes(4096), keys)
+    stats, ram, events = run(build()[1], ram or bytes(4096), keys, tape=tape)
     return display(bytes(c for c, _ in events["D"])), ram, stats, events
