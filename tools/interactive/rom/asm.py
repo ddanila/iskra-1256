@@ -212,6 +212,18 @@ def units(text):
     return found
 
 
+def measured(text):
+    """The rows of a block as (text, bytes), with a far jump as one row."""
+    rows = [
+        r.strip()
+        for r in re.sub(r"\)\n\s*\.byte lo\(", ")\r.byte lo(", text).split("\n")
+    ]
+    rows = [r.replace("\r", "\n") for r in rows if r]
+    return [
+        (r, 3 if r.startswith("DISPATCH") and "\n" in r else length(r)) for r in rows
+    ]
+
+
 def ends(unit):
     return unit == "RET" or unit.startswith("DISPATCH")
 
@@ -417,8 +429,140 @@ def rooms(text):
         at += size + length(after)
 
 
-def pack(joined, fixed, hot):
-    """The address and the size of each block, with a BANK for each far call."""
+def quick_rows(rows, inside, quick):
+    """The rows of a block that belong to a quick routine."""
+    stack, found = [], set()
+    for i, (row, _) in enumerate(rows):
+        if row[:-1] in inside and row.endswith(":"):
+            stack.append(row[:-1])
+        elif row == f"{stack[-1]}_zend:":
+            stack.pop()
+        if stack and stack[-1] in quick:
+            found.add(i)
+    return found
+
+
+def leaving(name):
+    """How a routine ends when it goes on to another."""
+    return (f"DISPATCH page({name})\n.byte lo({name})",), ("CALL " + name, "RET")
+
+
+class Endings:
+    """What the routines of a page end in. A second one can jump to the first.
+
+    The short jump keeps ACC and the flags, so any equal ending will do. A far jump
+    to a routine of the same page becomes a short one as well.
+    """
+
+    def __init__(self, rows, inside, quick):
+        self.rows = rows
+        self.inside = inside
+        numbers = {}
+        self.ends = {}
+        self.starts = {}
+        for name, parts in rows.items():
+            kept = quick_rows(parts, inside[name], quick)
+            self.ends[name] = [
+                (
+                    last,
+                    last in kept,
+                    [(i, n, numbers.setdefault(k, len(numbers))) for i, n, k in found],
+                )
+                for last, found in self.of(parts)
+                if found
+            ]
+        for name, parts in rows.items():
+            self.starts[name] = {
+                numbers[key]: (name, i)
+                for i, (row, _) in enumerate(parts)
+                if row[:-1] in inside[name]
+                for key in leaving(row[:-1])
+                if key in numbers
+            }
+
+    @staticmethod
+    def of(rows):
+        """For each end of a routine, its longer and longer endings."""
+
+        def leaves(row):
+            return ends(row) or row.startswith("JMP ")
+
+        for last, (row, _) in enumerate(rows):
+            if not leaves(row):
+                continue
+            size, found = 0, []
+            for i in range(last, max(last - 24, -1), -1):
+                row, n = rows[i]
+                if not n or (i < last and leaves(row)):
+                    break
+                size += n
+                if size > 2 and not re.search(r"\.ST\b", row):
+                    found.append((i, size, tuple(r for r, _ in rows[i : last + 1])))
+            yield last, found
+
+    def cuts(self, names):
+        """What to replace in the blocks of a page, and the bytes this saves."""
+        places, out, saved = {}, [], 0
+        for name in names:
+            places.update(self.starts[name])
+        rest = []
+        for name in names:
+            for last, kept, found in self.ends[name]:
+                # A quick routine keeps its code, and only shortens a jump.
+                if not kept:
+                    rest.append((name, last, found))
+                    continue
+                for i, _, key in found:
+                    place = places.setdefault(key, (name, i))
+                    if key in self.starts[place[0]]:
+                        out.append((name, i, last, place))
+                        saved += 1
+                        break
+        for name, last, found in rest:
+            known = [f for f in found if f[2] in places]
+            if known:
+                i, size, key = known[-1]
+                out.append((name, i, last, places[key]))
+                saved += size - 2
+            else:
+                for i, _, key in found:
+                    places.setdefault(key, (name, i))
+        return out, saved
+
+
+def fill(names, cost, endings, start, room):
+    """Give each block a page, together with those that end like it.
+
+    start maps a page to the blocks that it already has, and room to its size.
+    """
+    pages = {p: list(row) for p, row in start.items()}
+
+    def size(row):
+        return sum(cost[n] for n in row) - endings.cuts(row)[1]
+
+    left = sorted(names, key=lambda n: (-cost[n], n))
+    for page, row in pages.items():
+        while left:
+            full = size(row)
+            best = None
+            for name in left:
+                if full + cost[name] - 40 > room[page]:
+                    continue
+                more = size([*row, name]) - full
+                if full + more <= room[page]:
+                    # A large block first, unless a smaller one shares more.
+                    worth = (cost[name] - more) * 80 + cost[name]
+                    if best is None or worth > best[0]:
+                        best = worth, name
+            if not best:
+                break
+            row.append(best[1])
+            left.remove(best[1])
+    return pages, left
+
+
+def pack(joined, fixed, hot, quick):
+    """The address and the text of each block, with a BANK for each far call."""
     sizes = {n: length(s) for n, s, _ in joined}
     home = {n: name for name, _, row in joined for n in row}
     calls = {}
@@ -439,29 +583,71 @@ def pack(joined, fixed, hot):
     for name, n in cost.items():
         if n > 256:
             raise ValueError(f"{name} takes {n} bytes")
-    free = [256] * 64
-    at = {}
-    for name, page in fixed.items():
-        at[name] = page * 256
-        free[page] -= cost[name]
-    for name in sorted(cost, key=lambda n: (n not in hot, -cost[n])):
-        if name in at:
-            continue
+    rows = {}
+    for name in sizes:
+        rows[name] = [
+            (
+                r,
+                n
+                + (
+                    r.startswith("CALL ")
+                    and (home[routine(r[5:], home)] in lower) != (name in lower)
+                ),
+            )
+            for r, n in measured(texts[name])
+        ]
+    endings = Endings(rows, {n: set(row) for n, _, row in joined}, quick)
+    at = {name: page * 256 for name, page in fixed.items()}
+    rest = sorted((n for n in cost if n not in at), key=lambda n: (-cost[n], n))
+    for name in rest:
         # The tables are in the lower half.
         fits = [r for r in inner if r[1] >= cost[name]]
         if name in lower and name not in hot and fits:
-            room = min(fits, key=lambda r: r[1])
-            at[name] = room[0]
-            room[0] += cost[name]
-            room[1] -= cost[name]
-            continue
-        pages = range(32) if name in lower else range(32, 64)
-        page = next((i for i in pages if free[i] >= cost[name]), None)
-        if page is None:
-            raise ValueError(f"ROM full, {sum(cost.values())} bytes, at {name}")
-        at[name] = page * 256 + 256 - free[page]
-        free[page] -= cost[name]
-    return at, cost
+            space = min(fits, key=lambda r: r[1])
+            at[name] = space[0]
+            space[0] += cost[name]
+            space[1] -= cost[name]
+    pages = {page: [name] for name, page in fixed.items()}
+    left = []
+    for half, first in ((lower, 0), (set(cost) - lower, 32)):
+        start = {p: pages.get(p, []) for p in range(first, first + 32)}
+        some, over = fill(
+            [n for n in half if n not in at],
+            cost,
+            endings,
+            start,
+            dict.fromkeys(start, 256),
+        )
+        pages |= some
+        left += over
+    if left:
+        raise ValueError(f"ROM full, {sum(cost.values())} bytes, left {left}")
+    cuts = {}
+    for page, row in pages.items():
+        found, _ = endings.cuts(row)
+        for name, i, j, place in found:
+            cuts.setdefault(name, []).append((i, j, place))
+        spot = page * 256
+        for name in row:
+            at[name] = spot
+            gone = sum(
+                n for i, j, _ in cuts.get(name, ()) for _, n in rows[name][i : j + 1]
+            )
+            spot += cost[name] - gone + 2 * len(cuts.get(name, ()))
+    # Mark the endings that others use and put a jump in place of the copies.
+    marks = {
+        place: f"ending{n}"
+        for n, place in enumerate(sorted({c[2] for v in cuts.values() for c in v}))
+    }
+    for name, parts in rows.items():
+        lines = [r for r, _ in parts]
+        for i, j, place in cuts.get(name, ()):
+            lines[i : j + 1] = [f"JMP {marks[place]}"] + [""] * (j - i)
+        for (owner, i), mark in marks.items():
+            if owner == name:
+                lines[i] = f"{mark}:\n{lines[i]}"
+        texts[name] = "\n".join(r for r in lines if r) + "\n"
+    return at, texts
 
 
 def place(routines, fixed, hot, whole=()):
@@ -504,10 +690,12 @@ def place(routines, fixed, hot, whole=()):
     apart = raws | set(fixed) | set(hot) | set(whole) | {n for n, _ in pool.routines()}
     blocks = share(blocks, {n for n, _ in blocks} - apart)
     joined = join(blocks, fixed, hot)
-    at, cost = pack(joined, fixed, {n for n, _, row in joined if set(row) & set(hot)})
+    front = {n for n, _, row in joined if set(row) & set(hot)}
+    at, texts = pack(joined, fixed, front, {*hot, *whole})
     home = {n: name for name, _, row in joined for n in row}
     out = []
-    for name, text, _ in joined:
+    for name, _, _ in joined:
+        text = texts[name]
 
         def call(m, name=name):
             target = home[routine(m[1], home)]
