@@ -34,11 +34,18 @@ Time an individual instruction with
 `python3 -m tools.equivalence c --standalone --case c-step-20`.
 This reruns the assertions and the reachability witness under
 `build/equivalence/benchmark/`. Use the check names in the report
-for step, pin, memory and trainer proofs. CPU harnesses disconnect the
-optional analog converter. An unconstrained peripheral pointer could
-otherwise send a CPU proof into converter code on retirement.
+for step, pin, memory and trainer proofs.
 
-Timeouts fail the job. Inspect the failed case in `report.json` for the
+CPU harnesses start from a machine with arbitrary contents. They first
+[disconnect every optional part](../../cosim/equivalence_machine.h). An
+arbitrary pointer to a converter or a program card would send the solver
+through all of its states, and every proof would then fail or time out.
+`tests/test_equivalence.py` names a part that the core has gained and the
+harnesses do not disconnect. It also checks that each deliberate fault still
+matches the source.
+
+Timeouts fail the job. After the first failure no further proof starts,
+because one cause tends to fail them all with traces of several gigabytes. Inspect the failed case in `report.json` for the
 command and time limit, then the accompanying partial output files
 for up to the first MiB of each stream.
 
@@ -248,6 +255,12 @@ failure before retirement and live-mask changes. The companion cover
 runs require successful execution at FF, witnesses for every raw CALL
 and each applicable failure. The [sequencer checks](../rtl/README.md)
 and [executable chains](../quorum/README.md) report separate evidence.
+
+The same proofs run again with an UnHarvard card attached and PC in
+$2000–3FFF. The card holds the program and has arbitrary contents and state
+otherwise. The ROM image behind it is arbitrary too, so a read that misses
+the card fails. These proofs also show that such a step leaves the card's
+bytes alone. They do not cover the monitor's commands or the stock firmware.
 
 The TABLE and DISPATCH proofs share a symbolic image and availability
 map. Each covers overlap with the opcode and following byte. A missing

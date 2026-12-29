@@ -303,20 +303,28 @@ def faulty_rtl(case, top, filename, old, new):
     rtl(case, top, root, True)
 
 
+# Edits of functional.c that a proof must reject, with the number of the failing property.
+FAULTS = [
+    ("round", 53, 7, "int carry = (m->acc & 0x80)", "int carry = !(m->acc & 0x80)", 5),
+    ("propagate", 53, 6, "result = 0;\n    for (unsigned bit", "result = 0;\n    if (n) carry = 0;\n    for (unsigned bit", 5),
+    ("source", 53, 6, "unsigned src = m->ram[base + n + offset]", "unsigned src = m->ram[base + n]", 6),
+    ("terminal", 53, 6, "n + offset < 8", "n + offset < 7", 6),
+    ("group", 54, 7, "minus && base == 16", "minus && base == 8", 4),
+    ("guard", 61, 6, "i + offset < 8", "i + offset < 7", 7),
+]
+RTL_FAULTS = [
+    ("correction", "decimal_pair", "flags.sv",
+     "wire [3:0] addend=outgoing ?", "wire [3:0] addend=!outgoing ?"),
+    ("early-write", "decimal_sequence", "decimal.sv",
+     "assign write=state==STORE;", "assign write=state==STORE || state==HIGH;"),
+]
+
+
 def negative(check, core):
-    for name, op, offset, old, new, prop in [
-        ("round", 53, 7, "int carry = (m->acc & 0x80)", "int carry = !(m->acc & 0x80)", 5),
-        ("propagate", 53, 6, "result = 0;\n    for (unsigned bit", "result = 0;\n    if (n) carry = 0;\n    for (unsigned bit", 5),
-        ("source", 53, 6, "unsigned src = m->ram[base + n + offset]", "unsigned src = m->ram[base + n]", 6),
-        ("terminal", 53, 6, "n + offset < 8", "n + offset < 7", 6),
-        ("group", 54, 7, "minus && base == 16", "minus && base == 8", 4),
-        ("guard", 61, 6, "i + offset < 8", "i + offset < 7", 7),
-    ]:
+    for name, op, offset, old, new, prop in FAULTS:
         check("reject-decimal-" + name, faulty_step, core, op, offset, old, new, prop)
-    check("reject-decimal-correction", faulty_rtl, "decimal_pair", "flags.sv",
-          "wire [3:0] addend=outgoing ?", "wire [3:0] addend=!outgoing ?")
-    check("reject-decimal-early-write", faulty_rtl, "decimal_sequence", "decimal.sv",
-          "assign write=state==STORE;", "assign write=state==STORE || state==HIGH;")
+    for name, *fault in RTL_FAULTS:
+        check("reject-decimal-" + name, faulty_rtl, *fault)
 
 
 def four_state(case):

@@ -1,4 +1,14 @@
-#include "functional.h"
+#include "equivalence_machine.h"
+
+/* CARD runs the program from an attached card at $2000-3FFF. The image keeps
+ * arbitrary bytes there, so a read that misses the card fails the proof. */
+#ifdef CARD
+#define PROGRAM(a) card.bytes[(a) - ISKRA_CARD_BASE]
+#define PRESENT(a) card.valid[(a) - ISKRA_CARD_BASE]
+#else
+#define PROGRAM(a) image[a]
+#define PRESENT(a) valid[a]
+#endif
 
 #ifdef OP
 extern uint8_t nondet_byte(void);
@@ -15,18 +25,26 @@ int main(void) {
     iskra_observation log;
     uint8_t image[16384], valid[16384];
     unsigned op = OP == 0 ? (nondet_byte() & 31) : OP;
-    unsigned pc = nondet_word() & 16383, page = pc & 0x3f00;
+    unsigned pc = nondet_word() & 16383;
+#ifdef CARD
+    iskra_unharvard card;
+    pc |= ISKRA_CARD_BASE;
+#endif
+    unsigned page = pc & 0x3f00;
     unsigned arg = page + (uint8_t)(pc + 1), operand = nondet_byte();
     bool fetch = nondet_bit() ? 1 : 0, second = nondet_bit() ? 1 : 0;
-    image[pc] = op;
-    image[arg] = operand;
-    valid[pc] = fetch;
-    valid[arg] = second;
+    PROGRAM(pc) = op;
+    PROGRAM(arg) = operand;
+    PRESENT(pc) = fetch;
+    PRESENT(arg) = second;
+    disconnect(&m);
     m.image = image;
     m.valid = valid;
     m.observe = &log;
-    m.reads = NULL;
-    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
+#ifdef CARD
+    card.stock = false;
+    m.card = &card;
+#endif
     m.pc = pc;
     m.bank = nondet_word() & 8192;
     m.sp = nondet_byte() & 15;
@@ -45,7 +63,7 @@ int main(void) {
     if (table || dispatch) {
         if (lookup == pc) { data = op; third = fetch; }
         else if (lookup == arg) { data = operand; third = second; }
-        else { image[lookup] = data; valid[lookup] = third; }
+        else { PROGRAM(lookup) = data; PRESENT(lookup) = third; }
     }
     unsigned sp = m.sp, push = (sp + 1) % 16;
     m.stack[sp] = nondet_word() & 16383;
@@ -101,7 +119,15 @@ int main(void) {
         next = arg;
         bank = pc < 8192 ? 8192 : 0;
     }
+#ifdef CARD
+    unsigned cell = nondet_word() & (ISKRA_CARD_SIZE - 1);
+    unsigned held = card.bytes[cell], live_cell = card.valid[cell];
+#endif
     unsigned actual = iskra_functional_step(&m);
+#ifdef CARD
+    __CPROVER_assert(m.card == &card && !card.stock && card.bytes[cell] == held &&
+                     card.valid[cell] == live_cell, "card");
+#endif
     __CPROVER_assert(actual == status && m.instructions == (status == 0) && m.fault == fault, "retirement");
     __CPROVER_assert(m.pc == next && m.bank == bank && m.sp == sp, "control");
     __CPROVER_assert(m.stack[slot] == saved && m.written == live, "slots");

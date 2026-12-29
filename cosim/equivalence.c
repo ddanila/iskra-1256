@@ -1,5 +1,5 @@
 /* Compile one opcode per proof. No instruction bodies are substituted. */
-#include "functional.h"
+#include "equivalence_machine.h"
 #include "alu.h"
 #include "reference.h"
 
@@ -39,16 +39,10 @@ int main(void) {
     // Auxiliary state is unconstrained. Disable optional instrumentation
     // and make the ROM fully readable, without expanding a 64 KiB memset.
     __CPROVER_havoc_object(&m);
+    disconnect(&m);
     m.image = rom;
-    m.valid = NULL;
-    m.observe = NULL;
-    m.reads = NULL;
-    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.instructions = 0;
     m.ram_size = 4096;
-    m.adc = NULL;
-    m.daro = NULL;
-    m.tape = NULL;
     m.pc = pc;
     m.acc = acc;
     m.w1 = z;

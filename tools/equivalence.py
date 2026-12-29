@@ -192,17 +192,20 @@ def memory_checks(check, task, c, rtl):
             check("rtl-expansion-trial", memory.rtl_proof, "memory_proof", True)
 
 
+# Edits of functional.c that a proof must reject, with the failing property.
+MEMORY_FAULTS = [
+    ("carry", "addi", "a + b >= 256", "a + b > 256", "state"),
+    ("borrow", "sub-b", "a >= b : a + b", "a > b : a + b", "state"),
+    ("address", "direct-add", "m->address = operand;", "m->address = operand ^ 1;", "registers"),
+    ("page", "add-byte", "(m->page << 8)", "(m->page << 7)", "registers"),
+    ("mask", "store-low", "15u << shift : 255", "255u : 255", "transactions"),
+    ("isolation", "store-byte", "if (local) m->ram", "if (true) m->ram", "storage"),
+    ("preserve", "store-high", "value & ~(15u << shift)", "0", "storage"),
+]
+
+
 def memory_negative(check):
-    faults = [
-        ("carry", "addi", "a + b >= 256", "a + b > 256", "state"),
-        ("borrow", "sub-b", "a >= b : a + b", "a > b : a + b", "state"),
-        ("address", "direct-add", "m->address = operand;", "m->address = operand ^ 1;", "registers"),
-        ("page", "add-byte", "(m->page << 8)", "(m->page << 7)", "registers"),
-        ("mask", "store-low", "15u << shift : 255", "255u : 255", "transactions"),
-        ("isolation", "store-byte", "if (local) m->ram", "if (true) m->ram", "storage"),
-        ("preserve", "store-high", "value & ~(15u << shift)", "0", "storage"),
-    ]
-    for name, family, old, new, fault in faults:
+    for name, family, old, new, fault in MEMORY_FAULTS:
         root = OUT / ("fault-" + name)
         root.mkdir(exist_ok=True)
         for src in [*CORE.glob("*.h"), CORE / "keyboard.c"]:
@@ -211,21 +214,24 @@ def memory_negative(check):
         check("reject-memory-" + name, c_proof, memory.FAMILIES[family][0], family, root, fault)
 
 
+# The same for the instruction proofs. The name tells C from Verilog.
+FAULTS = [
+    ("c-carry", 32, "pins", "alu.c", "full < 256", "full >= 256"),
+    ("c-stale", 32, "state", "functional.c", "m->w2 = op == I_XOR", "if (0) m->w2 = op == I_XOR"),
+    ("c-threshold", 32, "state", "functional.c", "a + operand >= 256", "a + operand > 256"),
+    ("c-bw2", 46, "state", "functional.c", "I_BW2 ? m->w2", "I_BW2 ? !m->w2"),
+    ("c-wrap", 45, "state", "functional.c", "next = iskra_next(pc, 2);", "next = pc + 2;"),
+    ("c-acc", 44, "state", "functional.c", "if (op != I_JMP) m->acc", "if (op == I_JMP) m->acc"),
+    ("rtl-carry", 32, "logic", "alu.sv", "cout_n = ~c[4]", "cout_n = c[4]"),
+    ("rtl-stale", 32, "capture", "flags.sv", "clear_n[1],d2,w2", "clear_n[1],w2,w2"),
+    ("rtl-bw2", 46, "branch", "datapath.sv", "~d1[14] & w2", "~d1[14] & ~w2"),
+    ("rtl-select", 32, "logic", "datapath.sv", "assign s[3]=minus_n", "assign s[3]=~minus_n"),
+]
+
+
 def negative(check):
     # Mutations live in isolated copies, including the header used by functional.c.
-    faults = [
-        ("c-carry", 32, "pins", "alu.c", "full < 256", "full >= 256"),
-        ("c-stale", 32, "state", "functional.c", "m->w2 = op == I_XOR", "if (0) m->w2 = op == I_XOR"),
-        ("c-threshold", 32, "state", "functional.c", "a + operand >= 256", "a + operand > 256"),
-        ("c-bw2", 46, "state", "functional.c", "I_BW2 ? m->w2", "I_BW2 ? !m->w2"),
-        ("c-wrap", 45, "state", "functional.c", "next = iskra_next(pc, 2);", "next = pc + 2;"),
-        ("c-acc", 44, "state", "functional.c", "if (op != I_JMP) m->acc", "if (op == I_JMP) m->acc"),
-        ("rtl-carry", 32, "logic", "alu.sv", "cout_n = ~c[4]", "cout_n = c[4]"),
-        ("rtl-stale", 32, "capture", "flags.sv", "clear_n[1],d2,w2", "clear_n[1],w2,w2"),
-        ("rtl-bw2", 46, "branch", "datapath.sv", "~d1[14] & w2", "~d1[14] & ~w2"),
-        ("rtl-select", 32, "logic", "datapath.sv", "assign s[3]=minus_n", "assign s[3]=~minus_n"),
-    ]
-    for name, op, kind, filename, old, new in faults:
+    for name, op, kind, filename, old, new in FAULTS:
         root = OUT / name
         root.mkdir(exist_ok=True)
         is_c = name.startswith("c-")
@@ -336,14 +342,19 @@ def main():
                   "RTL TIMED=1 trial=0, 16 samples arbitrary valid data, 32 with zero data.")
 
     lock = threading.Lock()
+    stopped = threading.Event()
 
     def check(name, fn, *params):
+        # One cause tends to fail every proof, slowly and with huge traces.
+        if stopped.is_set():
+            return
         item = {"name": name, "status": "FAILED"}
         start = time.monotonic()
         try:
             fn(item, *params)
             item["status"] = "rejected mutation" if name.startswith("reject-") else "passed"
         except Exception as error:
+            stopped.set()
             item["error"] = str(error)
             if isinstance(error, subprocess.TimeoutExpired):
                 timeout_evidence(item, error, EVIDENCE)

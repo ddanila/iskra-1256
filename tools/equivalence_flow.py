@@ -9,11 +9,28 @@ LOOKUP = {38: "table", 48: "dispatch", 56: "dispatch"}
 OPS = STACK | LOOKUP
 
 
-def label(op):
-    return "c-flow-" + ("call" if op < 32 else f"{op:02x}")
+# Edits of functional.c that a proof must reject, with the failing property.
+FAULTS = [
+    ("offset", 48, "2 + m->acc", "1 + m->acc", "reads"),
+    ("alias", 56, "iskra_program_byte(m,next) > 63", "iskra_program_byte(m,next) > 64", "retirement"),
+    ("table", 38, "page | m->acc", "page | (m->acc ^ 1)", "reads"),
+    ("push", 0, "stack[m->sp] = (uint16_t)next", "stack[(m->sp+15)&15] = (uint16_t)next", "slots"),
+    ("carry", 0, "stack[m->sp] = (uint16_t)next", "stack[m->sp] = pc+2", "slots"),
+    ("bank", 49, "(pc & 0x2000) ^", "m->bank ^", "control"),
+    ("live", 59, "m->written &= ~", "m->written |= ", "slots"),
+    ("stale", 59, "if (!(m->written & (1u << m->sp)))", "if (0)", "retirement"),
+    ("restore", 59, "next = m->stack[m->sp]", "next = m->stack[m->sp]+1", "control"),
+]
+CARD_FAULTS = [
+    ("card", 48, "return s->bytes[address-ISKRA_CARD_BASE]", "return m->image[address]", "reads"),
+]
 
 
-def prove(item, core, cbmc, evidence, op, source=None, fault=None):
+def label(op, card=False):
+    return ("c-card-" if card else "c-flow-") + ("call" if op < 32 else f"{op:02x}")
+
+
+def prove(item, core, cbmc, evidence, op, source=None, fault=None, card=False):
     cmd = [
         cbmc,
         "cosim/equivalence_flow.c",
@@ -21,6 +38,7 @@ def prove(item, core, cbmc, evidence, op, source=None, fault=None):
         core / "keyboard.c",
         f"-I{core}",
         f"-DOP={op}",
+        *(["-DCARD"] if card else []),
         "--unwind",
         "1",
         "--arrays-uf-always",
@@ -44,7 +62,7 @@ def prove(item, core, cbmc, evidence, op, source=None, fault=None):
         else:
             props = [p for m in messages for p in m.get("result", [])]
             failed = {p["description"] for p in props if p["status"] != "SUCCESS"}
-            required = {"control", "slots", "reads", "frame", "retirement"}
+            required = {"control", "slots", "reads", "frame", "retirement"} | ({"card"} if card else set())
             if fault:
                 if run.returncode != 10 or fault not in failed:
                     raise ValueError(f"missed {fault} mutation")
@@ -58,26 +76,17 @@ def checks(check, task, core, cbmc, evidence):
         for op in OPS:
             if not 0 < op < 32:
                 check(label(op), prove, core, cbmc, evidence, op)
+                check(label(op, True), prove, core, cbmc, evidence, op, None, None, True)
     if task in ("report", "ci", "rtl"):
         check("rtl-flow", components)
         check("rtl-lookup", lookup_components)
     if task in ("report", "negative"):
         from tools.equivalence import replace_once
 
-        for name, op, old, new, fault in [
-            ("offset", 48, "2 + m->acc", "1 + m->acc", "reads"),
-            ("alias", 56, "m->image[next] > 63", "m->image[next] > 64", "retirement"),
-            ("table", 38, "page | m->acc", "page | (m->acc ^ 1)", "reads"),
-            ("push", 0, "stack[m->sp] = (uint16_t)next", "stack[(m->sp+15)&15] = (uint16_t)next", "slots"),
-            ("carry", 0, "stack[m->sp] = (uint16_t)next", "stack[m->sp] = pc+2", "slots"),
-            ("bank", 49, "(pc & 0x2000) ^", "m->bank ^", "control"),
-            ("live", 59, "m->written &= ~", "m->written |= ", "slots"),
-            ("stale", 59, "if (!(m->written & (1u << m->sp)))", "if (0)", "retirement"),
-            ("restore", 59, "next = m->stack[m->sp]", "next = m->stack[m->sp]+1", "control"),
-        ]:
+        for card, (name, op, old, new, fault) in [(False, f) for f in FAULTS] + [(True, f) for f in CARD_FAULTS]:
             path = evidence.parent / f"fault-flow-{name}.c"
             path.write_text(replace_once((core / "functional.c").read_text(), old, new))
-            check("reject-flow-" + name, prove, core, cbmc, evidence, op, path, fault)
+            check("reject-flow-" + name, prove, core, cbmc, evidence, op, path, fault, card)
 
 
 def components(item):

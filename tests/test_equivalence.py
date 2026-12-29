@@ -1,10 +1,19 @@
 """Small tests of the trusted renderer and evidence handling. No solver required."""
+import contextlib
+import io
 import json
 from pathlib import Path
+import re
+import subprocess
+import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
-from tools.equivalence import c_input, replace_once, rtl_input
+from tools import equivalence, equivalence_coverage, equivalence_decimal as decimal, equivalence_flow as flow
+from tools import equivalence_memory as memory, rattle
+from tools.equivalence import CORE, c_input, replace_once, rtl_input
 from tools.equivalence_reference import SELECTORS, render
 
 
@@ -43,6 +52,69 @@ class Equivalence(unittest.TestCase):
             path.write_text(json.dumps({"signal": signals}))
             self.assertEqual(rtl_input(46, path, False), "2e 00 00 00 80 00 01 00")
             self.assertEqual(rtl_input(32, path, True), "20 00 00 00 80 00 00 00")
+
+
+class Sources(unittest.TestCase):
+    """The proofs depend on names in the C model and the Verilog that others edit."""
+
+    # Ordinary state, which a proof leaves arbitrary or sets by itself.
+    STATE = set("""image ram_size ram acc page sp device output input pc bank address stack
+        written fault w1 w2 polled printer keys instructions continuous ticks""".split())
+
+    def test_optional_parts_are_disconnected(self):
+        text = re.sub(r"/\*.*?\*/", "", (CORE / "functional.h").read_text(), flags=re.S)
+        machine = text[:text.index("} iskra_functional;")].rpartition("typedef struct {")[2]
+        fields = {re.search(r"(\w+)(\[\w+\])?$", part.strip()).group(1)
+                  for line in machine.split(";") if line.strip() for part in line.split(",")}
+        header = Path("cosim/equivalence_machine.h").read_text()
+        parts = set(re.findall(r"m->(\w+) = ", header))
+        self.assertEqual(fields - self.STATE, parts,
+                         "disconnect a new optional part in cosim/equivalence_machine.h, or list it as state here")
+        for path in Path("cosim").glob("equivalence*.c"):
+            proof = path.read_text()
+            if "__CPROVER" in proof and "iskra_functional m;" in proof:
+                self.assertIn("disconnect(&m);", proof, path)
+
+    def test_every_fault_still_applies(self):
+        functional = CORE / "functional.c"
+        edits = [((CORE if file.endswith(".c") else Path("rtl")) / file, old, new)
+                 for _, _, _, file, old, new in equivalence.FAULTS]
+        edits += [(functional, old, new) for _, _, old, new, _ in
+                  equivalence.MEMORY_FAULTS + flow.FAULTS + flow.CARD_FAULTS]
+        edits += [(functional, old, new) for _, _, _, old, new, _ in decimal.FAULTS]
+        edits += [(Path("rtl") / file, old, new) for _, _, file, old, new in decimal.RTL_FAULTS]
+        edits.append((functional, "carry = " + decimal.QUOTIENT + ";", ""))
+        for path, old, new in edits:
+            with self.subTest(old=old):
+                self.assertNotEqual(replace_once(path.read_text(), old, new), path.read_text())
+
+    def test_first_failure_stops_the_rest(self):
+        started = []
+
+        def fail(item, *_):
+            started.append(item["name"])
+            raise ValueError("no proof")
+
+        jobs, run = 3, SimpleNamespace(stdout="6.6.0\n")
+        with tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as patches:
+            patches.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            for target, name, value in [
+                (equivalence, "EVIDENCE", Path(temp)), (equivalence, "digest", lambda _: ""),
+                (equivalence, "generate", Mock()), (equivalence, "replay", Mock(return_value=1)),
+                (memory, "generate", Mock()), (memory, "replay", Mock(return_value=1)),
+                (decimal, "generate", Mock()), (rattle, "revision", lambda _: "head"),
+                (equivalence_coverage, "coverage", Mock()), (subprocess, "run", Mock(return_value=run)),
+                (equivalence, "c_proof", fail), (flow, "prove", fail),
+                (sys, "argv", ["equivalence", "c", "--standalone", "--jobs", str(jobs)]),
+            ]:
+                patches.enter_context(patch.object(target, name, value))
+            with self.assertRaisesRegex(ValueError, "no proof"):
+                equivalence.main()
+            report = json.loads((Path(temp) / "report.json").read_text())
+        self.assertEqual(report["status"], "FAILED")
+        # Proofs that already run may finish, but no other starts.
+        self.assertIn(len(started), range(1, jobs + 1))
+        self.assertEqual({c["name"] for c in report["checks"]}, {"reference", *started})
 
 
 class MemoryEquivalence(unittest.TestCase):
@@ -90,8 +162,6 @@ class MemoryEquivalence(unittest.TestCase):
 
     def test_stale_evidence(self):
         from tools.equivalence_coverage import validate
-        from tools import rattle
-        from unittest.mock import patch
         with patch.object(rattle, "revision", return_value="head"):
             report = dict(iskra="head", core="head", rattle=rattle.PIN, hashes={__file__: "wrong"})
             with self.assertRaisesRegex(ValueError, "stale evidence"):
@@ -120,8 +190,6 @@ class MemoryEquivalence(unittest.TestCase):
 
     def test_complete_map_requires_all_components(self):
         from tools import equivalence_coverage as coverage
-        from tools import rattle
-        from unittest.mock import patch
         report = dict(iskra="head", core="head", rattle=rattle.PIN, versions={}, domain="test",
                       status="PASSED", hashes={}, task="ci", pilot=False, checks=[])
         keys = {key for row in coverage.rows(report, None) for layer in coverage.LAYERS

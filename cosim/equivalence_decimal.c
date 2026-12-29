@@ -1,5 +1,5 @@
 /* One bounded production step, including the alias preflight and observation log. */
-#include "functional.h"
+#include "equivalence_machine.h"
 #include "decimal_ref.h"
 
 extern uint8_t nondet_byte(void);
@@ -21,14 +21,9 @@ int main(void) {
     uint8_t kib = nondet_byte();
     __CPROVER_assume(kib == 4 || kib == 8 || kib == 16 || kib == 32 || kib == 48 || kib == 64);
     rom[pc] = op;
+    disconnect(&m);
     m.image = rom;
-    m.valid = NULL;
-    m.reads = NULL;
-    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
     m.observe = &log;
-    m.tape = NULL;
-    m.adc = NULL;
-    m.daro = NULL;
     m.instructions = 0;
     m.pc = pc;
     m.bank = pc & 8192;

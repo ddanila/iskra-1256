@@ -68,7 +68,7 @@ def rows(report, counts):
             row["domain"] = "14-bit PC, live stack slots, binary bank, ordered fetches and holes"
             checks["antt"] = ["reference"]
             checks["rattle"] = ["reference"] if report["pilot"] else []
-            checks["c"] = [flow.label(op)]
+            checks["c"] = [flow.label(op), flow.label(op, True)]
             checks["rtl"] = ["rtl-flow"]
             if op in flow.LOOKUP:
                 checks["rtl"].append("rtl-lookup")

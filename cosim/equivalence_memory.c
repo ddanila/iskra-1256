@@ -1,4 +1,4 @@
-#include "functional.h"
+#include "equivalence_machine.h"
 #include "equivalence_memory.h"
 
 #ifdef OP
@@ -29,14 +29,9 @@ int main(void) {
     iskra_functional m;
     iskra_observation log;
     // CBMC models uninitialized local storage with fresh symbolic values.
+    disconnect(&m);
     m.image = rom;
     m.observe = &log;
-    m.valid = NULL;
-    m.reads = NULL;
-    m.analog = NULL; /* No caller-owned converter in CPU proofs. */
-    m.adc = NULL;
-    m.tape = NULL;
-    m.daro = NULL;
     m.ram_size = size;
     m.pc = pc;
     m.acc = acc;
