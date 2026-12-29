@@ -22,9 +22,10 @@ NAME = 16
 WORD, BYTE, INTEGER, FRACTION, WORDS, ARRAY, INTEGERS, FRACTIONS, TABLE, PROC = range(
     1, 11
 )
-# From ABS on a group has a sign of its own, and from FUNC on it may also be
-# fractional on its own. PAIR waits for the second part of a comparison.
-GROUP, SOFT, HARD, ABS, FUNC, ITEM, SLICE, PAIR = range(1, 9)
+# From ABS on a group has a sign of its own, and from FIRST on it may also be
+# fractional on its own. FIRST and SECOND wait for a comma and what follows it, and
+# PAIR for the second part of a comparison.
+GROUP, SOFT, HARD, ABS, FIRST, SECOND, FUNC, ITEM, SLICE, PAIR = range(1, 11)
 REAL = 32  # marks a fractional expression
 START = 9  # as prec, no operator yet
 OPENING = CLASS["eol"] + len(MARKS)
@@ -34,7 +35,7 @@ SHAPES = {
     "test": "if while until",
     "nothing": "repeat rewind",
     "tape": "save load verify",
-    "amount": "wait",
+    "amount": "wait output",
     "place": "at",
     "input": "input",
     "device": "key poll",
@@ -487,7 +488,6 @@ set want {PROC}
 CALL name
 CALL setkind
 emit lv 0 0 0 0 0
-set argo A7 255
 set argc
 ne tok @lparen done
 CALL advance
@@ -517,7 +517,7 @@ ne tok @rp bad
 close:
 CALL advance
 page 1
-set A1 argo
+set A1 135
 set [A1] argc
 done:
 RET
@@ -538,7 +538,6 @@ page 1
 set A1 129
 set [A1] %call
 emit lv 0
-set argo A7 255
 set argc
 ne tok @lparen done
 CALL advance
@@ -556,7 +555,7 @@ emit !eol
 close:
 CALL advance
 page 1
-set A1 argo
+set A1 131
 set [A1] argc
 done:
 RET
@@ -932,21 +931,22 @@ go enclose""",
     yield (
         "functions",
         f"""set B9 {FUNC}
-set B8 #random
-eq tok @random found
-set B8 #number
-eq tok @number found
-set signs 16
 set B8 #int
-eq tok @integer_ found
-set B9 {ABS}
-set B8 #abs
-eq tok @abs found
-set B9 {SOFT}
+eq tok @integer_ either
 lt tok @sqrt bad
 ge tok @bad bad
-set inexact {REAL}
 set B8 tok {(OPERAND["sqrt"] - CLASS["sqrt"]) & 255}
+eq tok @device first
+ge tok @random found
+set B9 {ABS}
+eq tok @abs either
+set B9 {SOFT}
+set inexact {REAL}
+either:
+set signs 16
+JMP found
+first:
+set B9 {FIRST}
 found:
 emit B8
 CALL advance
@@ -1157,6 +1157,8 @@ set A1 A3 255
 set B9 [A1]
 plain:
 ge B9 {ITEM} bracket
+eq B9 {FIRST} part
+eq B9 {SECOND} part
 ne tok @rp bad
 emit !rp
 JMP leave
@@ -1173,6 +1175,11 @@ CALL advance
 go operator
 slice:
 go slices
+part:
+ne tok @comma bad
+set [A1] B9 1
+emit !comma
+go slices_inside
 bad:
 fail 1""",
     )
@@ -1210,6 +1217,7 @@ page 0
 set A1 A3 255
 set [A1] {SLICE}
 emit !colon
+inside:
 CALL scope
 CALL advance
 set prec {START}

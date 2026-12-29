@@ -92,6 +92,7 @@ RET""",
     yield (
         "prompt",
         f"""set err
+set paper
 set quoted
 set immediate
 set A6 128

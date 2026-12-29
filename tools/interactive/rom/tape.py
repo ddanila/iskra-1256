@@ -18,7 +18,7 @@ LIBRARY = Path("examples/fast/lib/tape.asm")
 MAGIC = (70, 73, 1)
 # The kind of a file that holds a program. It changes with the codes of the stored
 # program, so that others are passed over. That of data is 0.
-PROGRAM = 2
+PROGRAM = 3
 NAME = 16
 KIND, LOW, HIGH, LAST, END, LENGTH, TEXT = 3, 4, 5, 6, 7, 8, 9
 SUMS = TEXT + NAME

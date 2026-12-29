@@ -75,7 +75,7 @@ An error shows `?`, a code and a line number, which is 0 for a line that is not 
 | 4 | Memory full | 11 | Division by zero |
 | 5 | Blocks do not match | 12 | Name too long, or already declared |
 | 6 | Not allowed here | 13 | No space for names |
-| 14 | No tape, or the drive is not ready | 16 | File not found before the end of the tape |
+| 14 | No answer from the tape drive, the printer or another device | 16 | File not found before the end of the tape |
 | 15 | The tape is protected | 17 | Damaged on tape, or different from memory |
 
 A line has up to 122 characters. A long table fits if it is written as text, since a character
@@ -156,7 +156,7 @@ read each other's files. The first zone is a header.
 | Header bytes | Content |
 |---|---|
 | 0–2 | 70, 73 and the version of the format, now 1 |
-| 3 | 0 for data, 2 for a program |
+| 3 | 0 for data, 3 for a program |
 | 4–5 | Length in bytes, low byte first |
 | 6–7 | For a program, its last page and the end of its names |
 | 8–24 | Length of the name and its display codes |
@@ -166,13 +166,52 @@ read each other's files. The first zone is a header.
 Up to 14 zones of contents follow. A program goes to tape in its stored form, so nothing
 is translated on the way. The number for a program therefore has to change whenever the
 codes of the language do, and a test checks this. Programs saved before FAST had fractions
-have 1 there, and `load` passes them over. Their data files still load. A zone takes about 1.3 s to record or read.
+have 1 there and those from before `device` and `output` have 2, and `load` passes them over. Their data files still load. A zone takes about 1.3 s to record or read.
 
 The [tests](../tests/test_interactive_tape.py) save, erase and load every example and
 port. They also change bytes, remove zones and pulses, protect the tape, let it run out and
 press STOP along the way. Some use whole zones, and others a model of the drive that times
 every pulse. No cassette has been recorded on a real drive yet, which is
 [an open question](open-questions.md).
+
+### The printer and other devices
+
+These also [compile](fast.md#common-programs).
+
+| Form | Effect |
+|---|---|
+| `output 12` | Send all that the program shows to the printer |
+| `output 5` | Back to the display. So do the end of a program, a pause and an error |
+| `device(36, 10, 100)` | Select device 36 and send it command 10 with the byte 100 |
+
+`device` gives a word and does not wait for a busy device. Its high byte is the status, usually 2 for done, 1 for
+busy and 0 for a failure. The low byte is what the device sent. П7 does the same with
+`F07` and `F08` after `=>И12`, `=>И14` and `=>И13`. A device that does not answer stops
+the program with error 14, as error 43 does in П7. For a printer without paper П7 has error 44.
+
+This reads input 1 of the [converter 3.048.115](supplement.md) in millivolts.
+
+```text
+a = device(32, 11, 0)
+wait 1
+a = device(32, 12, 0)
+level = (a and 1) * 256 + device(32, 14, 0) mod 256
+if (a and 128) != 0
+    level = -level
+end
+```
+
+Command 11 selects the input, counted from 0, and adding 32 to its number selects steps of
+10 mV. Command 12 reads the sign and bit 8 and keeps the value until 14 reads the rest. For
+the output converters 36 to 39, command 11 sets the step in the same way, 8 sends the sign
+and bit 8, and 10 sends the rest and sets the voltage. The [motor](../examples/fast/science/drive.fi)
+uses both to reach a position that you type.
+
+`at` moves the paper, since a printer has no cursor. The program waits while the printer is
+busy, and STOP works after that. The [tests](../tests/test_interactive_devices.py)
+compare the bytes on paper and those of the converters with П7. They use
+[models from the manuals](../firmware/printer.md#what-device-12-promises). No
+real device has been connected, see [question 225](open-questions.md).
 
 ## How a program is stored
 
@@ -205,8 +244,8 @@ before and lose no time. Only `print` looks for a sign, which costs it about 0.0
 number. LIST shows both sets alike.
 
 `make interactive-release` types each [example](../examples/fast/common), compares its
-output with that of the compiled program, and replays an edit session and transfers to
-and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
+output with that of the compiled program, and replays an edit session, the printer, converters
+and transfers to and from tape on both circuit models. The complete 32 by 16 Mandelbrot takes 56.5 s, and its escape pattern
 matches an exact calculation.
 
 The ROM itself is packed when it is built. Code that several routines contain is kept
@@ -282,11 +321,11 @@ inputs and results before replacing the checked-in baseline.
 
 `make interactive-features` runs each П7 feature beside its FAST Interactive
 form, requires the same answer from both ROMs and counts the listings that use
-it. Open `build/interactive/features.md` for the table. The
-[pairs](../tools/interactive/features.py) also name what FAST Interactive lacks.
+it. Open `build/interactive/features.md` for the table and see the
+[pairs](../tools/interactive/features.py). Every feature has a counterpart.
 
-* Only reading converters and other devices has no counterpart. The program that needs it
-  most is the 1985 crane.
+* `F07` and `F08` alone take a third of the time of `device`. The three assignments
+  that they need first cost П7 more than the difference.
 * [Fractions](fast.md#fractions) and their functions are at least as fast as in П7, except
   the tangent. A width such as `8.3` counts all characters here, while `(8.3)` in П7
   gives eight places before the point.
@@ -358,7 +397,7 @@ reports the time of one step, the memory and the keys to type.
 
 The [calculations](../examples/fast/science) print tables of fractions. Here the time
 is for everything between the first key and the last line, without the waits for keys.
-The originals also print on paper, and the workbooks plot a graph there. The ports have
+The originals also print on paper, and the workbooks plot a graph there. These ports use
 only the display, so compare the bytes with that in mind.
 
 * **[Survey 1](../examples/fast/science/survey1.fi)** and
@@ -377,8 +416,13 @@ only the display, so compare the bytes with that in mind.
   paper](../captures/izluchatel/README.md) sets every value to 1. Its last column then depends
   on `sin(2πf)` for whole `f`, which is only the rounding of π, so there the two differ.
 
-The 1985 crane program drives outputs. FAST Interactive has no statement for them, so
-it stays in П7.
+* **[The crane](../examples/fast/science/crane.fi)** of [1985](compatibility.md#ship-crane-drive-1985)
+  reads the lever and drives the motor in one pass, like the printed fragment. The emulated П7
+  stops at the last line, which writes the outputs, because the bytes at $20E8 are missing.
+  The check compares what the original has in its cells there with what the port sends,
+  for each position of the lever. If nobody touches the lever, the fragment tests the same
+  bytes forever, while the port reads again. The commands that the port sends, 8, 9 and 10,
+  follow the manual, because `ВЫВОДМ` cannot run.
 
 The typical port runs four times as fast as its original when typed and eleven times
 when compiled, as a geometric mean without the three whose steps contain a pause. On

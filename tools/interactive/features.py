@@ -1,7 +1,7 @@
 """Every П7 feature that the listings use, beside its FAST Interactive form.
 
-Each pair runs on its own ROM and must give the same answer. A pair without a
-FAST body names what the language lacks. The eclipse port checks the tape. Counts come from software/.
+Each pair runs on its own ROM and must give the same answer. The eclipse port checks
+the tape. Counts come from software/.
 """
 
 import argparse
@@ -27,7 +27,7 @@ class Feature:
     prints: str = ""  # the FAST values
     answer: str = ""
     before: tuple = ("", "")  # untimed preparation in both
-    lacks: str = ""
+    devices: str = ""  # settings of cosim/attached.h, separated by |
 
 
 FEATURES = [
@@ -322,7 +322,40 @@ FEATURES = [
         r"^(ВВОД|ВЫВОД)[АП]\b",
         fast='save "A", a[0 : 64]|load "A", a[0 : 64]',
     ),
-    Feature("Read a converter or another device", r"ВВОД ?[АМ]|^F07", lacks="devices"),
+    Feature(
+        "Print on paper",
+        r"СЕЛЕКТ\(3,12",
+        'ПЕЧАТЬ("ABC",)',
+        fast='print "ABC"',
+        answer="ABC",
+        before=("СЕЛЕКТ(3,12,100)", "output 12"),
+        devices="ISKRA_PRINTER=1",
+    ),
+    Feature(
+        "Send a byte to a converter or another device",
+        r"^F07|ВЫВОД ?М",
+        "F07",
+        "И15",
+        "a = device(36, 10, 100)",
+        "a / 256",
+        "2",
+        ("36=>И12|10=>И14|100=>И13", "word a"),
+        "ISKRA_ANALOG=0",
+    ),
+    Feature(
+        "Read a byte from it",
+        r"ВВОД ?М",
+        "F08",
+        "И13",
+        "a = device(32, 14, 0)",
+        "a mod 256",
+        "100",
+        (
+            "32=>И12|11=>И14|0=>И13|F07|14=>И14",
+            "word a = device(32, 11, 0)|wait 1",
+        ),
+        "ISKRA_ANALOG=100",
+    ),
 ]
 
 
@@ -374,11 +407,16 @@ def p7(feature):
         # A PRINT cannot end its own timing, so stop at the next statement.
         STATEMENT if printing else PRINT,
         keys=b"".join(encode(r) for r in [*("#" + r for r in lines), "СЧЕТ"]),
+        devices=attached(feature),
     )
     text = display(crt).split("CЧET")[-1].rsplit("CTO", 1)[0]
     text = re.sub(r"\d+ $", "", text)
     shown = text.split("!")[1 if printing else 2]
     return stats["ticks"], tidy(shown)
+
+
+def attached(feature):
+    return dict(x.split("=") for x in split(feature.devices))
 
 
 def show(prints):
@@ -394,13 +432,14 @@ def interactive(feature):
             "put 33",
             *([show(feature.prints)] if feature.prints else []),
         ]
-        _, events, _ = typed("\n".join(source))
-        if len(marks := [i for i, (c, _) in enumerate(events["D"]) if c == 33]) < 2:
-            raise ValueError(display(bytes(c for c, _ in events["D"])))
+        _, events, _ = typed("\n".join(source), devices=attached(feature))
+        out = sorted(events["D"] + events["W"], key=lambda e: e[1])
+        if len(marks := [i for i, (c, _) in enumerate(out) if c == 33]) < 2:
+            raise ValueError(display(bytes(c for c, _ in out)))
         first, last = marks[-2:]
         inside = slice(first + 1, last) if not feature.prints else slice(last + 1, None)
-        shown = display(bytes(c for c, _ in events["D"][inside]))
-        return events["D"][last][1] - events["D"][first][1], tidy(shown)
+        shown = display(bytes(c for c, _ in out[inside]))
+        return out[last][1] - out[first][1], tidy(shown)
 
     cost, shown = ticks(split(feature.fast))
     # The second marker is not part of the statement.
@@ -441,7 +480,7 @@ def report(rows):
     ]
     for r in sorted(rows, key=lambda r: -r["usage"][0]):
         f = r["feature"]
-        fast = f"Lacks {f.lacks}" if f.lacks else code(f.fast)
+        fast = code(f.fast)
         a, b = r.get("p7"), r.get("fast")
         out.append(
             f"| {f.name} | {r['usage'][0]} | {r['usage'][1]} | {code(f.p7)} "

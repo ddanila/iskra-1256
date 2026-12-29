@@ -2,6 +2,7 @@
  * stdin contains ROM, validity mask, installed RAM and optional contacts. */
 #include "isa.h"
 #include "functional.h"
+#include "attached.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,7 @@ int main(int argc, char **argv) {
   iskra_functional_init(&m,rom,valid);
   m.ram_size = size;
   if (fread(m.ram,1,size,stdin)!=size) return 2;
+  if (!attach(&m)) return 2;
   unsigned length=0, rejected=65535;
   uint8_t zones[256+ISKRA_CARD_SIZE];
   iskra_tape tape={.data=zones,.capacity=sizeof zones};
@@ -93,7 +95,7 @@ int main(int argc, char **argv) {
       else if (depth) --depth;
       if (depth>peak) peak=depth;
     }
-    if (r==ISKRA_F_DISPLAY) { if (!m.observe) putchar(m.output); }
+    if (r==ISKRA_F_DISPLAY || r==ISKRA_F_PRINT) { if (!m.observe) putchar(m.output); }
     else if (r==ISKRA_F_WAIT && p7) {
       unsigned key;
       if (scanf("%x",&key)!=1) break;

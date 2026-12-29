@@ -36,6 +36,7 @@ STATEMENTS = (
         "poll",
         "wait",
         "at",
+        "output",
     ),
     *("save", "load", "verify", "rewind"),
     # The arrays keep this order, and so do the kinds of names.
@@ -91,7 +92,7 @@ OPERANDS = (
     *("lit8", "lit16", "real", "fvar", "neg", "not", "text", "signed", "fraction"),
     *("paren", "open", *FUNCTIONS),
     # Inside these, signs are a matter of their own.
-    *("abs", "random", "int", "number"),
+    *("abs", "random", "number", "device", "int"),
     *("item", "witem", "fitem", "slice", "same"),
 )
 OPERAND = {n: SMALL + i for i, n in enumerate(OPERANDS)}
@@ -100,8 +101,9 @@ OPERAND = {n: SMALL + i for i, n in enumerate(OPERANDS)}
 # punctuation from 96 or a statement from 128.
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 PUNCTUATION = (
-    *("lparen", "lbracket", "point", "random", "not", "quote", "call", "abs"),
-    *("number", *FUNCTIONS, "bad"),
+    *("lparen", "lbracket", "point", "not", "quote", "call"),
+    # In the order of the operands.
+    *(*FUNCTIONS, "abs", "random", "number", "device", "bad"),
 )
 CLASS = {
     **{c: 10 + i for i, c in enumerate(LETTERS)},
@@ -133,6 +135,9 @@ WORDS = {
     "poll": (92, "poll_"),
     "wait": (96, "wait_"),
     "at": (201, "at_"),
+    # П7 has ВВОД and ВЫВОД here.
+    "device": (217, "device"),
+    "output": (216, "output_"),
     "save": (232, "save_"),
     "load": (218, "load_"),
     "verify": (228, "verify_"),

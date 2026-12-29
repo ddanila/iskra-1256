@@ -534,6 +534,14 @@ done:
 CALL listen
 go next""",
     )
+    yield (
+        "output",
+        """CALL eval
+ADD B0
+XORI 5
+ST paper
+go next""",
+    )
     yield "wrong", "set err 6\ngo failed"
 
 
@@ -646,7 +654,8 @@ go next_exec""",
     )
     yield (
         "stopline",
-        """eq A4 1 none
+        """set paper
+eq A4 1 none
 set ipo A0
 set ipb A4
 set paused 1
@@ -667,6 +676,7 @@ set ln
 set ln2
 set sign
 set mute
+set paper
 eq A4 1 told
 set paused
 set ipo A0
@@ -1048,6 +1058,8 @@ psame:
 go same
 prandom:
 go chance
+pdevice:
+go external
 pitem:
 go item
 pwitem:
@@ -1082,6 +1094,31 @@ set B3 A5
 CALL product
 set B2 B6
 set B3 B7
+"""
+        + back,
+    )
+    # Select the device, send it a command and a byte, and take its answer. A comma
+    # returns from EVAL, and only the closing bracket takes a mark from the stack.
+    yield (
+        "external",
+        push("B0", "B1")
+        + "page A4\nCALL eval\n"
+        + push("B0")
+        + "page A4\nCALL eval\n"
+        + push("B0", "0")
+        + "page A4\nCALL eval\n"
+        + pop("A2", "B9")
+        + """ADD B9
+CALL choose
+ADD B0
+XCHG
+ANDI 0
+ADD A2
+IO
+ST B3
+XCHG
+ST B2
+CALL listen
 """
         + back,
     )

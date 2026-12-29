@@ -89,25 +89,8 @@ RET""",
     for op in ARITHMETIC:
         yield "fn_" + op, binary(op)
     root = Path("examples/fast")
-    for name, file, start in [
-        ("key", "keyboard", "read_key"),
-        ("arm", "keyboard", "arm"),
-        ("put", "display", "put"),
-    ]:
-        text = (
-            (root / "lib" / (file + ".asm"))
-            .read_text()
-            .split(".proc " + start + "\n")[1]
-            .split(".endproc")[0]
-        )
-        yield (
-            name,
-            "\n".join(
-                l.replace(".wait", "wait")
-                for l in text.splitlines()
-                if not l.startswith(".") or l.startswith(".wait")
-            ),
-        )
+    yield "key", library("keyboard", "read_key")
+    yield "arm", library("keyboard", "arm")
     product = (root / "numeric/product.asm").read_text().split("product:")[1]
     yield "product", product.replace("ADDI 20", "ADDI 16")
     # From the assembly Mandelbrot kernel.
@@ -310,8 +293,60 @@ fail 3""",
     )
 
 
+def library(file, start):
+    """A procedure of FAST, for a program that calls it with registers set."""
+    text = Path("examples/fast/lib", file + ".asm").read_text()
+    text = text.split(".proc " + start + "\n")[1].split(".endproc")[0]
+    return "\n".join(
+        l.replace(".wait", "wait")
+        for l in text.splitlines()
+        if not l.startswith(".") or l.startswith(".wait")
+    )
+
+
 def routines():
     """Shorter work for small numbers, which most programs use."""
+    # paper holds the device of OUTPUT, less the display.
+    yield (
+        "put",
+        "ne paper 0 other\n" + library("display", "put") + "\nother:\ngo sheet",
+    )
+    # A printer takes each byte as the last of its line, once it is ready.
+    yield (
+        "sheet",
+        """ADD paper
+XORI 5
+CALL choose
+ready:
+ADDK 4
+IO
+ST BF
+eq BF 1 ready
+ne BF 2 absent
+lt B0 96 sent
+ADDI 128
+sent:
+ADD B0
+XCHG
+ANDI 0
+ADDI 10
+IO
+ANDI 0
+RET
+absent:
+go choose_missing""",
+    )
+    # Select the device in ACC. A missing one stops the program, as in П7.
+    yield (
+        "choose",
+        """XCHG
+ANDI 0
+IO
+BNW1 missing
+RET
+missing:
+fail 14""",
+    )
     yield from signed()
     yield "mask", masks()
     # x or y = x + y - (x and y), and one more time for xor.

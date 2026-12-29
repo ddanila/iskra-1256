@@ -331,6 +331,48 @@ end""",
     seed = seed * 25173 + 13849
     return high(seed, limit)
 end""",
+    # A missing device stops the program, as in П7.
+    "device": """proc device(number: byte, command: byte, value: byte): word
+    if choose(number) == 0
+        refuse()
+    end
+    word answer = exchange(command, value)
+    listen()
+    return answer
+end""",
+    # What replaces PUT in a program with OUTPUT. paper holds the device, less the
+    # display. A printer takes each byte as the last of its line, once it is ready.
+    "send": """proc send(code: byte)
+    if paper == 0
+        put(code)
+        return
+    end
+    if choose(paper xor 5) == 0
+        refuse()
+    end
+    word state = 256
+    while state shr 8 == 1
+        state = exchange(4, 0)
+    end
+    if state shr 8 != 2
+        refuse()
+    end
+    if code >= 96
+        code += 128
+    end
+    state = exchange(10, code)
+end""",
+    "travel": """proc travel(row: byte, column: byte)
+    send(1)
+    while row != 0
+        send(10)
+        row -= 1
+    end
+    while column != 0
+        send(9)
+        column -= 1
+    end
+end""",
     "place": """proc place(row: byte, column: byte)
     cursor(column, row)
 end""",
@@ -350,6 +392,7 @@ end""",
 CELLS = {
     "held": "byte held = 255",
     "seed": "word seed = 1",
+    "paper": "byte paper = 0",
     "tape_head": "byte tape_head[40]",
     # An index above 9 stops the program, as a wrong key should.
     "digits": "table digits = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9",
@@ -363,6 +406,8 @@ EXTERNAL = {
     "requested": ("keyboard", "requested(): bool"),
     "read_key": ("keyboard", "read_key(): byte"),
     "listen": ("console", "listen()"),
+    "choose": ("device", "choose(number: byte): byte"),
+    "exchange": ("device", "exchange(command: byte, value: byte): word"),
     "spin": ("console", "spin()"),
     "high": ("console", "high(a: word, b: word): word"),
     "tape_state": ("tape", "tape_state(): byte"),
@@ -672,6 +717,7 @@ class Native:
 
     def __init__(self, program):
         self.program = program
+        self.sends = any(line.op == "output" for line in program.lines)
         self.used = set()
         self.extra = {}
         self.texts = {}
@@ -819,7 +865,7 @@ class Native:
             return str(e[1])
         if e[0] == "name" and e[1].kind == "byte":
             return self.name(e[1])
-        if e[0] == "item" and e[1].kind != "words":
+        if e[0] == "item" and e[1].kind not in ("words", "integers"):
             return self.item(e)
         return None
 
@@ -863,6 +909,8 @@ class Native:
             return self.item(e)
         if op == "random":
             return f"{self.use('pick')}({self.word(args[0])})"
+        if op == "device":
+            return f"{self.use('device')}({', '.join(map(self.byte, args))})"
         if op == "not":
             return f"word(not {self.word(args[0])})"
         if op == "neg":
@@ -1021,8 +1069,10 @@ class Native:
             self.call("fr_" + FRACTION_OPS[op])
             self.call("settle")
             return self.call("fr_keep", page, at)
-        if target[0] == "item" and contains(target[2], "random"):
-            raise ValueError("a random index in an update")
+        if target[0] == "item" and any(
+            contains(target[2], op) for op in ("random", "device")
+        ):
+            raise ValueError("an index in an update that changes when it is read")
         self.store(target, (op, target, ("paren", e)))
 
     def do_declare(self, symbol, e, depth):
@@ -1246,8 +1296,13 @@ class Native:
     def do_wait(self, e):
         self.add(f"{self.use('pause')}({self.word(e)})")
 
+    def do_output(self, e):
+        self.use("send")
+        self.add(f"{self.use('paper')} = {self.byte(e)} xor 5")
+
     def do_at(self, row, column):
-        self.add(f"{self.use('place')}({self.byte(row)}, {self.byte(column)})")
+        name = "travel" if self.sends else "place"
+        self.add(f"{self.use(name)}({self.byte(row)}, {self.byte(column)})")
 
     def source(self):
         self.main, self.procedures = [], []
@@ -1293,17 +1348,22 @@ class Native:
         helpers = [
             row
             for name, text in HELPERS.items()
-            if name in self.used
+            if name in self.used and name != "send"
             for row in text.splitlines()
         ]
         helpers += [row for text in self.extra.values() for row in text.splitlines()]
         rows = [
-            *((t, 0) for t in (*external, *first, *helpers)),
+            *((t, 0) for t in helpers),
             *self.procedures,
             *((t, 0) for t in ("proc main()", *start)),
             *self.main,
             ("end", 0),
         ]
+        if self.sends:
+            rows = [(re.sub(r"\bput\(", "send(", t), n) for t, n in rows]
+            send = HELPERS["send"].splitlines()
+            rows = [*((t, 0) for t in send), *rows]
+        rows = [*((t, 0) for t in (*external, *first)), *rows]
         return (
             "\n".join(t for t, _ in rows) + "\n",
             {i: line for i, (_, line) in enumerate(rows, 1)},
@@ -1442,8 +1502,8 @@ class Keyboard:
             return f"{self.name(args[0])}[{self.text(args[1])}]"
         if op == "paren":
             return f"({self.text(args[0])})"
-        if op == "random":
-            return f"random({self.text(args[0])})"
+        if op in ("random", "device"):
+            return f"{op}({', '.join(map(self.text, args))})"
         if op == "neg":
             return "-" + self.text(args[0])
         if op == "not":
@@ -1492,7 +1552,7 @@ class Keyboard:
                 f'"{v}"' if isinstance(v, str) else str(v) for v in args[0].values
             )
             return f"table {self.name(args[0])} = {', '.join(values)}"
-        if op in ("if", "while", "until", "wait"):
+        if op in ("if", "while", "until", "wait", "output"):
             return f"{op} {self.text(args[0])}"
         if op == "elif":
             return "else if " + self.text(args[0])

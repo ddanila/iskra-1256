@@ -28,7 +28,7 @@ stepk paused ipo ipb valid seed seed2 nend nsave nrec
 kind newkind want fresh slot lv prec items sliced len
 block ln ln2 wp last size eo nest from from2 upto upto2 mute
 width digits origin made argc argo argp column held
-depth opos unary block2 signs begun sign""".split()
+depth opos unary block2 signs begun sign paper""".split()
 RAM = {n: 0x36 + i for i, n in enumerate(CELLS)}
 # The tape works between statements, when the editor's cells are free.
 SHARED = dict(typing="quoted", inexact="held")
@@ -359,7 +359,7 @@ def join(blocks, fixed, hot):
     return joined
 
 
-def halves(sizes, calls, fixed, hot, spare):
+def halves(sizes, calls, fixed, hot, spare, less):
     """Choose a half for each routine, so that few calls need BANK."""
     lower = set(fixed) | set(hot)
     upper = {n for n in sizes if n not in lower}
@@ -369,7 +369,7 @@ def halves(sizes, calls, fixed, hot, spare):
             users[name][target] += n
             users[target][name] += n
     # Leave some room for each BANK and because routines do not fill every page.
-    room = {True: HALF - 80 + spare, False: HALF - 80}
+    room = {True: HALF - 80 + spare - less, False: HALF - 80 + less}
     for n, size in sizes.items():
         room[n in lower] -= size
     movable = sorted(upper)
@@ -561,8 +561,15 @@ def fill(names, cost, endings, start, room):
     return pages, left
 
 
-def pack(joined, fixed, hot, quick):
-    """The address and the text of each block, with a BANK for each far call."""
+class Full(ValueError):
+    pass
+
+
+def pack(joined, fixed, hot, quick, less):
+    """The address and the text of each block, with a BANK for each far call.
+
+    less moves that many bytes from the lower half to the upper.
+    """
     sizes = {n: length(s) for n, s, _ in joined}
     home = {n: name for name, _, row in joined for n in row}
     calls = {}
@@ -575,7 +582,7 @@ def pack(joined, fixed, hot, quick):
         for name, page in fixed.items()
         for offset, size in rooms(texts[name])
     ]
-    lower = halves(sizes, calls, fixed, hot, sum(size for _, size in inner))
+    lower = halves(sizes, calls, fixed, hot, sum(size for _, size in inner), less)
     cost = {
         n: size + sum(k for t, k in calls[n].items() if (t in lower) != (n in lower))
         for n, size in sizes.items()
@@ -621,7 +628,7 @@ def pack(joined, fixed, hot, quick):
         pages |= some
         left += over
     if left:
-        raise ValueError(f"ROM full, {sum(cost.values())} bytes, left {left}")
+        raise Full(f"ROM full, {sum(cost[n] for n in left)} bytes left, {left}")
     cuts = {}
     for page, row in pages.items():
         found, _ = endings.cuts(row)
@@ -691,7 +698,15 @@ def place(routines, fixed, hot, whole=()):
     blocks = share(blocks, {n for n, _ in blocks} - apart)
     joined = join(blocks, fixed, hot)
     front = {n for n, _, row in joined if set(row) & set(hot)}
-    at, texts = pack(joined, fixed, front, {*hot, *whole})
+    # The halves share their endings to a different degree.
+    for less in range(0, 200, 40):
+        try:
+            at, texts = pack(joined, fixed, front, {*hot, *whole}, less)
+            break
+        except Full as exc:
+            full = exc
+    else:
+        raise full
     home = {n: name for name, _, row in joined for n in row}
     out = []
     for name, _, _ in joined:

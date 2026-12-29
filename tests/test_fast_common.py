@@ -46,6 +46,9 @@ class Programs:
                     "number(line[4 : 5])",
                 ]
             )
+        if depth and pick < 0.645:
+            # Converter 1 answers any status request with 2 and no data.
+            return f"device(36, 4, {self.expression(depth - 1)})"
         if pick < 0.65:
             return f"random({self.rng.choice([6, 256, 1000])})"
         if pick < 0.75:
@@ -78,6 +81,8 @@ class Programs:
         kind = self.rng.random()
         if kind < 0.04:
             return [f"line[4 : 6] = {self.expression()}"]
+        if kind < 0.05:
+            return [self.rng.choice(["output 12", "output 5"])]
         if kind < 0.06:
             return [f"s /= {self.rng.choice([-7, 2, 300])}"]
         if kind < 0.35 or not depth:
@@ -135,11 +140,14 @@ class Programs:
 
 
 class CommonLanguage(unittest.TestCase):
-    def both(self, text, keys=b"", want=None, strict=True):
+    def both(self, text, keys=b"", want=None, strict=True, devices=None):
         with self.subTest(text[:70]):
-            shown = screen(typed(text, keys, strict)[1])
+            events = typed(text, keys, strict, devices=devices)[1]
+            shown = screen(events)
             self.assertNotRegex(shown, r"\?\d+ \d+\r")
-            self.assertEqual(screen(compiled(text, keys, strict)[1]), shown)
+            native = compiled(text, keys, strict, devices=devices)[1]
+            self.assertEqual(screen(native), shown)
+            self.assertEqual([c for c, _ in native["W"]], [c for c, _ in events["W"]])
             if want is not None:
                 self.assertEqual(shown.replace("\r\n", "\n").rstrip("\n"), want)
 
@@ -392,9 +400,22 @@ print n + 1"""
             with self.subTest(text), self.assertRaisesRegex(ValueError, why):
                 keyboard_source(head + text)
 
+    def test_texts_in_the_arguments_of_a_call(self):
+        text = 'byte a[3]\na[0] = "A B"\nproc mix(x, y: byte)\nprint x, y\nend\n'
+        self.both(text + 'mix(a[0 : 3] == "A B", 7)', want="17")
+        self.both(text + 'mix(7, a[0 : 3] != "A B")', want="70")
+
+    def test_elements_with_a_sign_as_bytes(self):
+        text = "integer a[2]\na[0] = -190\nput a[0]\nbyte b = a[0]\nprint b, a[0]"
+        self.both(text, want="B66-190")
+
     def test_random_programs(self):
         for seed in range(60):
-            self.both(Programs(seed).text(), strict=False)
+            self.both(
+                Programs(seed).text(),
+                strict=False,
+                devices=dict(ISKRA_PRINTER="1", ISKRA_ANALOG="0"),
+            )
 
 
 if __name__ == "__main__":

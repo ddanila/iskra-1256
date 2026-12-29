@@ -1,5 +1,6 @@
 /* Run a ROM and report its keys, its display and the time of each instruction. */
 #include "functional.h"
+#include "attached.h"
 #include "physical.h"
 #include "isa.h"
 #include <stdio.h>
@@ -69,11 +70,13 @@ int main(int argc, char **argv) {
   if(size>sizeof m.ram) return 2;
   m.ram_size=size;
   if(cassette) m.tape=&tape;
+  if(!attach(&m)) return 2;
   if(fread(image,1,sizeof image,stdin)!=sizeof image ||
      fread(valid,1,sizeof valid,stdin)!=sizeof valid ||
      fread(m.ram,1,size,stdin)!=size) return 2;
   unsigned depth=0,peak=0,display=0;
   unsigned long long total=0,due=0;
+  uint64_t driven[4]={0};
   int timed=-1,look=1;
   for(unsigned i=0;;i++) {
     if(i==1000000000) return 6;
@@ -119,7 +122,8 @@ int main(int argc, char **argv) {
       look=1;
       continue;
     }
-    if(result!=ISKRA_F_STEP && result!=ISKRA_F_DISPLAY) {
+    if(result!=ISKRA_F_STEP && result!=ISKRA_F_DISPLAY &&
+       result!=ISKRA_F_PRINT) {
       fprintf(stderr,"stopped %x status %d\n",pc,result);
       return 4;
     }
@@ -136,6 +140,14 @@ int main(int argc, char **argv) {
     if(result==ISKRA_F_DISPLAY) {
       printf("D %u %llu\n",m.output,total);
       ++display;
+    }
+    /* Everything that goes to the first output converter. */
+    if(m.device==36 && iskra_semantic(image[pc])==I_IO && acc) printf("O %u %u %llu\n",acc,m.output,total);
+    if(result==ISKRA_F_PRINT) printf("W %u %llu\n",m.output,total);
+    for(unsigned n=0;m.analog && n<4;n++) {
+      uint64_t deadline=converters.out[n].due;
+      if(deadline && deadline!=driven[n]) printf("A %u %d %llu\n",n+1,converters.out[n].target,total);
+      driven[n]=deadline;
     }
   }
   if(timed>=0 || getchar()!=EOF) return 7;

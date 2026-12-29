@@ -42,10 +42,10 @@ results under the same conditions as [the П7 programs](docs/chess.md#how-strong
 ## П7 programs in FAST Interactive
 
 The games, the two surveys, the chemistry workbooks and Izluchatel are
-[ported](docs/interactive.md#ports-of-п7-programs). What П7 can do and FAST
-Interactive cannot is to use **external devices**: read converters, drive outputs, as
-the crane program does, and print on paper. Checking this needs evidence about the
-real devices. Little ROM is free, so this step starts with shrinking existing code.
+[ported](docs/interactive.md#ports-of-п7-programs), and so is the crane, which uses
+[external devices](docs/interactive.md#the-printer-and-other-devices). Every feature of П7 that the
+listings use now has a counterpart. About a hundred bytes of ROM are free, so an
+addition starts with shrinking existing code. The surveys and workbooks could print on paper too.
 
 Every common program must give the same results when typed and compiled. Give each
 new operation a П7 pair in [the feature table](docs/interactive.md#what-п7-programs-need).

@@ -1,6 +1,7 @@
 """Artifact writer and interface to the functional CPU."""
 
 from pathlib import Path
+import os
 import subprocess
 from .. import assembler
 from .backend import cell
@@ -36,6 +37,7 @@ def execute(
     tape=None,
     bus=False,
     profile=None,
+    devices=None,
 ):
     cmd = [ROOT / "runner", *map(str, (len(ram), start, stop, trap, int(bool(keys))))]
     if any(not 0 <= n <= 255 for n in contacts):
@@ -74,6 +76,7 @@ def execute(
         input=bytes(data) + bytes(kind) + bytes(ram) + (tape or b"") + keys,
         capture_output=True,
         check=False,
+        env=dict(os.environ) | (devices or {}),
     )
     if r.returncode:
         raise ValueError(r.stderr.decode().strip())

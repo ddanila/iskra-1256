@@ -977,10 +977,19 @@ def life():
     return bytes(contacts(text + "0\n")) + finish(33000)
 
 
-def rally(first):
+def rally(first, flight=750):
     """Serve and miss, then serve and return the ball once."""
-    waits = (first, 5000, 750)
+    waits = (first, 5000, flight)
     return b"".join(after(ms, bytes([1])) for ms in waits)
+
+
+def volley(play_):
+    """Return the ball in time. Typed and compiled programs differ in their speed."""
+    for flight in range(700, 860, 20):
+        keys = rally(1000, flight) + finish(5000)
+        if rallies(*play_(keys))[1][:3] == [(0, 0), (1, 0), (1, 1)]:
+            return keys
+    raise ValueError("the ball never comes back")
 
 
 # ПУСК starts a game of 2048.
@@ -1096,7 +1105,7 @@ PORTS = [
         "pong",
         "ball step",
         p7_keys(["АЛЕКС", "ИРА"]) + rally(9000) + finish(5000),
-        rally(1000) + finish(5000),
+        volley,
         rallies,
     ),
     Port(

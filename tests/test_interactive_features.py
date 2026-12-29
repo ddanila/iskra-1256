@@ -15,7 +15,7 @@ class Features(unittest.TestCase):
             f = row["feature"]
             with self.subTest(feature=f.name):
                 self.assertGreater(row["usage"][0], 0, "no listing uses it")
-                self.assertNotEqual(bool(f.fast), bool(f.lacks))
+                self.assertTrue(f.fast)
         for row in pairs:
             self.assertGreater(row["fast"], 0)
             self.assertGreater(row["p7"], 0)

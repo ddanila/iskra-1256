@@ -1,0 +1,38 @@
+// © LLM, Danila Sukharev, 2026.
+// Bring a motor to a position. Input 1 of the converter 3.048.115 (device 32) measures
+// where it is and output 1 of 3.048.114 (device 36) sets its speed, both in millivolts.
+integer level
+integer target
+integer speed
+word answer
+
+proc measure(channel)
+    answer = device(32, 11, channel)
+    wait 1
+    // The sign and bit 8 come first. The value stays until the low byte is read.
+    answer = device(32, 12, 0)
+    level = (answer and 1) * 256 + device(32, 14, 0) mod 256
+    if (answer and 128) != 0
+        level = -level
+    end
+end
+
+proc drive(v: integer)
+    answer = device(36, 11, 0)
+    answer = device(36, 8, (v < 0) * 128 + abs(v) / 256)
+    answer = device(36, 10, abs(v))
+end
+
+input target
+measure(0)
+while level != target
+    speed = target - level
+    if abs(speed) > 200
+        speed = speed / abs(speed) * 200
+    end
+    drive(speed)
+    wait 10
+    measure(0)
+end
+drive(0)
+print level

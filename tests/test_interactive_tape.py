@@ -117,7 +117,7 @@ class Programs(unittest.TestCase):
         parts = (codes.STATEMENTS, sorted(codes.OPERATOR.items()), codes.OPERANDS)
         parts += (sorted(codes.SIGNED.items()), codes.SMALL)
         digest = hashlib.sha256(repr(parts).encode()).hexdigest()[:12]
-        self.assertEqual((tape.PROGRAM, digest), (2, "a567c98cdc65"))
+        self.assertEqual((tape.PROGRAM, digest), (3, "9d06d655a207"))
 
     def test_a_line_after_a_run(self):
         shown = session(SUM + "<RUN>\nprint 5\n? x = 3\nprint 6\n<RUN><LIST>")[0]

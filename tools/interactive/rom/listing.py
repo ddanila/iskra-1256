@@ -16,6 +16,7 @@ from .editor import NAMES
 from .translate import BYTE, INTEGER
 
 MARKED = 128
+OPENERS = (*FUNCTIONS, "abs", "random", "number", "device")
 OPEN = "if while for repeat proc".split()
 CLOSE = "end endif endw endf endp until".split()
 OUTDENT = "else elif".split()
@@ -26,6 +27,7 @@ HEAD = {
     "until": "UNTIL ",
     "wait": "WAIT ",
     "at": "AT ",
+    "output": "OUTPUT ",
     "save": "SAVE ",
     "load": "LOAD ",
     "rewind": "REWIND",
@@ -71,7 +73,7 @@ HEAD |= {s: "END" for s in ("end", "endif", "endw", "endf", "endp")}
 # What follows the word. "expr" starts at an operand, "rest" at an operator.
 BODY = {
     "none": "rewind else break continue return repeat end endif endw endf endp",
-    "expr": "if while until wait at print write put ask save load",
+    "expr": "if while until wait at output print write put ask save load",
     "test": "elif",
     "var": "input inputs finput key poll",
     "named": "for flet fraction",
@@ -400,20 +402,22 @@ RET""",
         ),
         ("real", "CALL fconstant\nJMP whole"),
         ("fvar", "CALL nameat\nJMP whole"),
-        *(("f" + f, f'say "{f.upper()}("\nJMP more') for f in FUNCTIONS),
+        (
+            "named",
+            f"ADD [A0]\nADDI (lo(names) - {OPERAND['sqrt']}) & $FF\nTABLE\nCALL text1\n"
+            "JMP more\nnames:\ntexts 1 "
+            + json.dumps([f"{f.upper()}(" for f in (*OPENERS, "integer")]),
+        ),
         ("paren", 'say "("\nJMP more'),
         ("open", "JMP more"),
         ("neg", 'say "-"\nJMP more'),
         ("not", 'say "NOT "\nJMP more'),
         ("item", 'CALL nameat\nsay "["\nJMP more'),
-        ("random", 'say "RANDOM("\nJMP more'),
-        ("abs", 'say "ABS("\nJMP more'),
-        ("int", 'say "INTEGER("\nJMP more'),
-        ("number", 'say "NUMBER("\nJMP more'),
         ("text", "CALL inquotes\nJMP whole"),
     ]
     same = {"witem": "item", "fitem": "item", "slice": "item", "same": "item"}
-    same |= {"signed": "open", "fraction": "open", **{f: "f" + f for f in FUNCTIONS}}
+    same |= {"signed": "open", "fraction": "open", "int": "named"}
+    same |= dict.fromkeys(OPENERS, "named")
     yield (
         "specials",
         f"""ADD [A0]

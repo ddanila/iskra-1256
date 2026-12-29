@@ -23,19 +23,23 @@ class Cassette:
         self.protected = protected  # only on the timed drive
 
 
-def run(image, ram, keys=b"", p7=False, tape=None):
+def run(image, ram, keys=b"", p7=False, tape=None, devices=None):
     """The image is (bytes, validity, symbols). It ends at DONE or waits for a key.
 
     events holds K (contact, ticks, characters shown), L for a key that was
     lost, D (character, ticks) and P (address, visits, ticks). П7 polls the
     keyboard at its prompt, so p7 makes a repeated poll wait for a key.
+
+    devices are the settings of cosim/interactive.c. They add W (code, ticks) for
+    paper, A (output, millivolts, ticks) for a converter and O (command, byte, ticks)
+    for all that goes to device 36.
     """
     data, kind, symbols = image
     stops = (str(symbols.get(name, 65535)) for name in ("DONE", "FAULT", "PROMPT"))
     with tempfile.TemporaryDirectory() as folder:
         before, after = Path(folder, "before"), Path(folder, "after")
         options = ["p7"] if p7 else []
-        environment = dict(os.environ)
+        environment = dict(os.environ) | (devices or {})
         if tape:
             if tape.data:
                 before.write_bytes(tape.data)
@@ -57,7 +61,7 @@ def run(image, ram, keys=b"", p7=False, tape=None):
         raise ValueError(
             f"{result.returncode} {result.stderr.decode()} {result.stdout[-120:]}"
         )
-    events = {t: [] for t in "RPKLD"}
+    events = {t: [] for t in "RPKLDWAO"}
     for row in result.stdout[: -len(ram)].decode().splitlines()[:-1]:
         kind, *args = row.split()
         events[kind].append(tuple(map(int, args)))

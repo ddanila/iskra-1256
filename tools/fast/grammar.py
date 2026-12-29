@@ -43,7 +43,7 @@ FRACTIONAL = (*COMPARISONS, "+", "-", "*", "/", "^", "and", "or")
 RESERVED = {*PREC, *FUNCTIONS} | set(
     "true false to if else end for repeat until while break continue proc return call "
     "byte word integer fraction abs number table const input print write put key poll wait at "
-    "random not save load verify rewind".split()
+    "random device output not save load verify rewind".split()
 )
 # These begin a statement only in native files, so they stay usable as names.
 NATIVE = set(
@@ -159,7 +159,7 @@ def signed(e):
         return len(e) > 2 if e[0] == "number" else e[1].kind.startswith("integer")
     if e[0] in ("neg", "abs", "int"):
         return True
-    if e[0] in ("random", "parse", "same", "real", "cut"):
+    if e[0] in ("random", "device", "parse", "same", "real", "cut"):
         return False
     return any(map(signed, e[1:]))
 
@@ -170,7 +170,7 @@ def fractional(e):
         return e[1].kind.startswith("fraction")
     if e[0] == "real" or e[0] in FUNCTIONS:
         return True
-    if e[0] in ("number", "int", "random", "parse", "same", "cut"):
+    if e[0] in ("number", "int", "random", "device", "parse", "same", "cut"):
         return False
     return any(map(fractional, e[1:]))
 
@@ -350,7 +350,7 @@ class Parser:
                 f"{s} is greater than 65535. A fraction can be, as {s}.0",
             )
             left = "number", number(s)
-        elif s in ("random", "abs", "integer", "number", *FUNCTIONS):
+        elif s in ("random", "device", "abs", "integer", "number", *FUNCTIONS):
             left = self.function(s)
         elif s[0] == '"' and len(s) == 3 and s[1] in SCREEN:
             left = "number", 32 + SCREEN.index(s[1])
@@ -377,6 +377,13 @@ class Parser:
             self.take(")")
             return "parse", left
         left = self.expression()
+        if s == "device":
+            self.take(",")
+            command = self.expression()
+            self.take(",")
+            left = s, left, command, self.expression()
+            self.take(")")
+            return left
         self.take(")")
         if s == "random":
             return s, left
@@ -761,6 +768,9 @@ class Parser:
 
     def do_wait(self):
         self.emit("wait", self.whole())
+
+    def do_output(self):
+        self.emit("output", self.whole())
 
     def do_at(self):
         row = self.expression()

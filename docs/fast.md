@@ -97,6 +97,8 @@ be defined after the statement that calls it. `return` leaves it early.
 * `table shape = 5, "ABC", 0` stores bytes that a program only reads.
 * A local variable keeps its value between calls until you assign it.
 * `random(6)` gives a number from 0 to 5.
+* `device(36, 10, 100)` sends a command and a byte to [a converter or another device](interactive.md#the-printer-and-other-devices)
+  and gives its answer. `output 12` sends all that is shown to the printer.
 * `a ^ b` raises to a whole power from 0 to 32767 and wraps like `*`.
 
 `print`, `write`, `put`, `at`, `input`, `key`, `poll` and `wait` are described [with the keyboard](interactive.md#text-keys-and-time). The
@@ -499,6 +501,7 @@ The trace records the first differing event within the step budget.
 | [Display](../examples/fast/lib/display.asm) | `clear`, `cursor` and `put` use device 5. Cursor coordinates are zero-based. Stay within the active screen. |
 | [Keyboard](../examples/fast/lib/keyboard.asm) | `arm` enables requests. `requested` polls. `read_key` waits for a contact and returns its scan code. In [Move](../examples/fast/projects/move.fast) send a nonzero contact to advance, zero to stop. |
 | [Fractions](../examples/fast/lib/fraction.asm) | `fr_add`, `fr_sub`, `fr_mul`, `fr_div` and `fr_compare` work on two numbers in page zero. [Functions](../examples/fast/lib/functions.asm) and [text](../examples/fast/lib/fractext.asm) build on them. The compiler of common programs calls them through [these bindings](../examples/fast/lib/fractcall.asm). |
+| [Device](../examples/fast/lib/device.asm) | `choose` selects any device and tells whether it answers. `exchange` sends a command with a byte and returns the status and the reply. |
 | [Tape](../examples/fast/lib/tape.asm) | `tape_state` reads the drive and `tape_move` starts or stops it. `tape_put` and `tape_get` transfer a byte, and `tape_seek` finds the start of a zone. The FAST Interactive ROM uses the same routines. |
 
 For a deterministic keyboard replay on the CLI, send one contact each

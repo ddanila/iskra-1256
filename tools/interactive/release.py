@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -58,6 +59,22 @@ put t[0 : 3]
     'print 5\nsave "P"\n',
     "load\n",
 ]
+# A busy printer, and a converter that reads what another one puts out.
+DEVICES = """word a = device(36, 8, 1)
+a = device(36, 10, 44)
+a = device(32, 11, 0)
+wait 1
+a = device(32, 12, 0)
+output 12
+print a, device(32, 14, 0), "Ж"
+output 5
+print a
+a = device(33, 4, 0)
+<LIST>
+<RUN>"""
+ATTACHED = dict(
+    ISKRA_PRINTER="1", ISKRA_DARO="0,2,0", ISKRA_ANALOG="loop", ISKRA_ANALOG_LOOP="1"
+)
 STEPS, LONG = 60000, 250000
 GAMES = {
     "motion": "Motion",
@@ -93,7 +110,7 @@ def port(name):
     return (SOURCES / folder / (name + ".fi")).read_text()
 
 
-def replay(text=EDIT, steps=STEPS, tape=None):
+def replay(text=EDIT, steps=STEPS, tape=None, devices=None):
     """The two circuit models must agree with the fast model on each digit."""
     _, (data, kind, _), _ = build()
     keys = bytes(contacts(text))
@@ -102,10 +119,16 @@ def replay(text=EDIT, steps=STEPS, tape=None):
     script = " ".join([*(f"{k:02x}" for k in keys), "continuous"]).encode()
 
     def start(model):
-        command = ["build/circuit/library-" + model, *f"0 0 0 4 {steps} 1 0 0".split()]
+        command = ["build/circuit/library-" + model, *f"0 0 0 4 {steps} 1".split()]
+        command += [str(int(bool(devices))), "0"]
         if tape:
             command.append(str(len(tape.data)))
-        return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        return subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            env=dict(os.environ) | (devices or {}),
+        )
 
     models = [start(model) for model in ("reference", "edge")]
     traces = [
@@ -118,8 +141,11 @@ def replay(text=EDIT, steps=STEPS, tape=None):
     waits = [row for row in rows if row[0] == b"W"]
     if len(waits) != len(keys) + 1:
         raise ValueError("the circuit stopped before the last key")
-    if shown != session(keys, tape=tape)[0]:
+    fast, _, _, events = session(keys, tape=tape, devices=devices)
+    if shown != fast:
         raise ValueError(("the circuit shows other text", shown))
+    if [int(r[2], 16) for r in rows if r[0] == b"P"] != [c for c, _ in events["W"]]:
+        raise ValueError("the circuit prints another text")
     if tape and tape.data.hex() != next(r[-1] for r in rows if r[0] == b"T").decode():
         raise ValueError("the circuit records another tape")
     return steps
@@ -205,6 +231,7 @@ def main():
         return
     print("Circuit replay:", replay() + replay(PARTS), "instructions")
     print("With fractions:", replay(FRACTIONS, LONG), "instructions")
+    print("With devices:", replay(DEVICES, LONG, devices=ATTACHED), "instructions")
     print("With a tape:", replay_tapes(), "instructions")
     for name in EXAMPLES:
         row = verify(name)

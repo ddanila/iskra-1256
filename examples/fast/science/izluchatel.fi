@@ -28,7 +28,7 @@ fraction p
 fraction q
 fraction series
 fraction branch
-word device
+word model
 word emitter
 
 // The two arms of the T circuit that stands for line i.
@@ -94,11 +94,11 @@ input last
 write "ШАГ "
 input step
 write "НОМЕР ПРИБОРА "
-input device
+input model
 write "НОМЕР ИЗЛУЧАТЕЛЯ "
 input emitter
 put 3
-print "ПРИБОР ИГА-", device, "  ИЗЛУЧАТЕЛЬ И-", emitter
+print "ПРИБОР ИГА-", model, "  ИЗЛУЧАТЕЛЬ И-", emitter
 print "    F,ГЦ        R,ОМ        X,ОМ      /Z/,ОМ  ОТДАЧА,ПА/В*М"
 delay[4] *= elements
 while f <= last
