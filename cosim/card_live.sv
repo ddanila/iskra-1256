@@ -119,6 +119,8 @@ module card_live #(parameter BOARDS=2);
     endtask
     string folder;
     integer key,retired=0,fd;
+    // The key is pressed once. A second question ends the run, as a jump to itself does.
+    reg pressed=0,asked=0;
     longint limit,steps=0;
     reg [14:0] last=0;
     initial begin
@@ -150,17 +152,19 @@ module card_live #(parameter BOARDS=2);
                 $fatal(1,"unavailable fetch %h from %h",pc,last);
             if(dut.gate) last=pc;
             if(io_pending && dev==5 && cmd==9) $display("SHOW %02h",out_byte);
-            if(armed && io_pending && dev==1 && cmd==4) begin
+            if(armed && io_pending && dev==1 && cmd==4 && pressed) asked=1;
+            else if(armed && io_pending && dev==1 && cmd==4) begin
+                pressed=1;
                 // Codes from 128 up need the shift key.
                 if(key>127) touch(109,1);
                 touch(key[6:0]+7'd1,1);
                 touch(key[6:0]+7'd1,0);
                 if(key>127) touch(109,0);
             end
-            commit=1; #2; commit=0; #3;
-            if(ev[23]) begin
-                retired=retired+1;
-                if(pc==last) begin
+            if(!asked) begin commit=1; #2; commit=0; #3; end
+            if(asked || ev[23]) begin
+                if(!asked) retired=retired+1;
+                if(asked || pc==last) begin
                     dump=1; #1;
                     fd=$fopen({folder,"/after.hex"},"w");
                     for(i=0;i<4096*BOARDS;i=i+1) $fdisplay(fd,"%02h",ram[i]);

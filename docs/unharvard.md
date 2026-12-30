@@ -295,7 +295,7 @@ in 32 KiB of data RAM.
 
 `make fast-self-rtl` takes both programs through the [RTL CPU](../cosim/card_live.sv)
 instead. It compares the number of instructions, the data RAM, the cassette and the screen
-at the end. The compiler takes about half an hour there.
+at the end. The compiler takes nearly an hour there.
 
 ## Monitor protocol
 
