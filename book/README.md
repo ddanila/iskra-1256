@@ -32,6 +32,21 @@ Keep [reconstruction limits](../docs/p7.md) visible throughout. Check disputed
 results on the circuit model before interpreting them. Compare Артюхов's
 [1988 booklet](../docs/compatibility.md#other-leads) if it becomes available.
 
+## Russian prose
+
+Write as if the reader were sitting at the keyboard. In a lesson, propose a
+calculation together («Найдём…», «Сравним…»), address the reader directly
+for keystrokes, then explain a detail they can see on the screen. Give a
+reason to try the next example. A reference entry can state the rule first.
+
+Use the factory appendix §§2.3.5, 5.3–5.4 and 5.13.12 for terminology and
+the progression from keys to results. The [Dushanbe notes](../docs/fortran-1986.md),
+pp. 6–7, show how to set ordinary mathematical notation beside machine input.
+Borrow the teaching technique and write fresh sentences. Check П7 semantics
+against П7 sources. Keep the decimal comma in Russian prose, the point in
+input, and the original spelling on keys. Read the rendered lesson aloud
+and follow the steps once, watching for accidental repeated instructions.
+
 ## Editorial sequence
 
 1. Index the scans, keyboard forms and diagnostics. Verify the prototype against the ROM.
