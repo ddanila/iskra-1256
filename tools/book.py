@@ -6,13 +6,15 @@ import os
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from html import escape
 from pathlib import Path
 
 from tools.book_inventory import BOOK, ROOT, OUT, inventory
-from tools.compatibility import cases, verify
+from tools.book_plates import plate
+from tools.compatibility import cases, frames, verify
 from tools.console import SCREEN, command, display, encode
-from tools.credits import MODERN
+from tools.credits import MODERN, listing
 from tools.print_html import print_html
 
 TEMPLATES = ROOT / "isa/templates"
@@ -104,6 +106,26 @@ def replay(records):
         compare(key, record, text)
         report[key] = status
         print(key, status)
+    # The complete magazine listing is an attachment. Check its screen as well
+    # as its transcript, including the timed stop in the second generation.
+    life = known["life"]
+    with TemporaryDirectory() as folder:
+        capture = Path(folder) / "frames.bin"
+        proc = subprocess.run(
+            command(),
+            input=b"".join(map(encode, listing(life.path).splitlines())),
+            capture_output=True,
+            env=dict(
+                env, ISKRA_RAM_KIB="8", ISKRA_LONG_RUN="1", ISKRA_FRAMES=str(capture)
+            ),
+            check=True,
+            timeout=30,
+        )
+        screens = list(frames(capture))
+        if not screens or verify(life, display(proc.stdout), screens):
+            raise ValueError("Life: missing vertical line or stop")
+        report["life"] = proc.stderr.decode().strip()
+        print("life", report["life"])
     (OUT / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
@@ -232,6 +254,12 @@ def example(key, record):
     )
 
 
+def manuscript_links(text):
+    """Turn links between manuscript files into anchors in the offline edition."""
+    text = re.sub(r"\[([^\]]+)\]\(([a-z0-9-]+)\.md\)", r'<a href="#\2">\1</a>', text)
+    return re.sub(r"\[([^\]]+)\]\((https://[^\s)]+)\)", r'<a href="\2">\1</a>', text)
+
+
 def markup(block, records):
     match = MARK.fullmatch(block)
     if match:
@@ -265,9 +293,18 @@ def markup(block, records):
             raise ValueError(f"Expected a two-column table: {block}")
         head = "".join(f"<th>{cell}</th>" for cell in rows[0])
         body = "".join(
-            f"<tr><td>{term}</td><td>{meaning}</td></tr>" for term, meaning in rows[2:]
+            f"<tr><td>{term}</td><td>{manuscript_links(meaning)}</td></tr>"
+            for term, meaning in rows[2:]
         )
         return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+    if match := re.fullmatch(r"<!-- plate: ([a-z0-9-]+) -->", block):
+        return plate(match[1], DAC)
+    if block.startswith("    "):
+        return (
+            '<pre class="listing">'
+            + escape("\n".join(line[4:] for line in block.splitlines()))
+            + "</pre>"
+        )
     if block == "<!-- exhibit -->":
         return f'<p><a target="_blank" rel="noopener" href="{DAC}">Архив · Открыть «Искру-1256» ↗</a></p>'
     if block.startswith("<!--") or block.count("`") % 2:
@@ -277,7 +314,7 @@ def markup(block, records):
             body = re.sub(
                 r"`([^`]+)`", r"<code>\1</code>", escape(block[len(prefix) :])
             )
-            return f"<{tag}>{body}</{tag}>"
+            return f"<{tag}>{manuscript_links(body)}</{tag}>"
 
 
 def cover_grid():
@@ -302,8 +339,21 @@ def cover_grid():
     return f'<svg viewBox="0 0 700 178" role="img" aria-label="{word}">{"".join(dots)}</svg>'
 
 
+SUPPLEMENTS = {
+    "01-desk": "Из истории",
+    "01-keys": "Клавиатура",
+    "48-tricks": "Опыты",
+    "51-help": "Поиск ошибок",
+    "53-codes": "Диагностика",
+    "55-basic": "Бейсик",
+    "57-return": "Эпилог",
+    "60-sources": "Источники",
+}
+
+
 def sections(pages):
-    links = {stem: f"Глава {n}" for stem, n in chapters(pages).items()}
+    links = {stem: f"Гл. {n}" for stem, n in chapters(pages).items()}
+    links["01-keys"] = "Клавиши"
     reference = next(page.stem for page in pages if page.stem.startswith("ref-"))
     links[reference] = "Справочник"
     if any(page.stem == "zz-index" for page in pages):
@@ -316,7 +366,11 @@ def contents(pages):
     links = []
     for i, page in enumerate(pages, 1):
         stem = page.stem
-        if stem not in sections_by_id and stem not in ("01-preface", "28-solutions"):
+        if stem not in sections_by_id and stem not in (
+            *SUPPLEMENTS,
+            "01-preface",
+            "28-solutions",
+        ):
             continue
         heading = (
             "Справочник"
@@ -364,6 +418,21 @@ def alphabetical(pages, records):
         if name(rule) in terms:
             terms[term] = terms[name(rule)]
 
+    for term, stem in {
+        "ВВОД П": "37-tape",
+        "ВЫВОД П": "37-tape",
+        "РЕД": "34-edit",
+        "ЛИСТ": "33-list",
+        "Клавиатура": "01-keys",
+        "Жизнь": "46-life",
+        "Календарь": "44-year",
+        "Бейсик": "55-basic",
+        "Память": "33-list",
+        "Кассета": "37-tape",
+        "График": "43-plot",
+    }.items():
+        add(term, stem)
+
     def sort_key(term):
         text = term.casefold().replace("ё", "е")
         return text[0].isalpha(), re.sub(r"\d+", lambda m: m[0].zfill(3), text)
@@ -404,6 +473,13 @@ def sheet(page, records, n, pages=(), chapter=1):
             extra = alphabetical(pages, records)
         elif page.stem == "28-solutions":
             style, label = "practice parallel", "Решения"
+        elif page.stem.startswith("01-") or page.stem >= "48-tricks":
+            label = next(
+                title
+                for start, title in reversed(SUPPLEMENTS.items())
+                if page.stem >= start
+            )
+            style = "practice parallel supplement"
         elif chapter >= 2:
             style = "practice parallel" if chapter >= 3 else "practice"
             label = f"Глава {chapter:02}"
@@ -440,9 +516,8 @@ def render(pages, records, name):
             + (BOOK / "practice.js").read_text()
         )
     ids = re.findall(' id="([^"]+)"', nav + content)
-    if len(set(ids)) != len(ids) or set(
-        re.findall('href="#([^"]+)"', nav + content)
-    ) - set(ids):
+    targets = re.findall('(?:href="#|data-page=")([^"]+)"', nav + content)
+    if len(set(ids)) != len(ids) or set(targets) - set(ids):
         raise ValueError("Duplicate or missing book anchor")
     css = (
         (TEMPLATES / "manual.css").read_text() + "\n" + (BOOK / "book.css").read_text()

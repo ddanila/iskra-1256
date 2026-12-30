@@ -55,7 +55,7 @@ and follow the steps once, watching for accidental repeated instructions.
    inspection program and reference articles with a reader at the keyboard.
 4. Extend the reference and alphabetical index. For each entry give syntax,
    purpose, limits, a runnable example, result, common mistake and related entries.
-5. Write the remaining tutorial, exercises and applications. Teach with working
+5. Keep applications and historical notes independent of the core lessons. Teach with working
    programs from the first page, as in *The AWK Programming Language*. Model
    reference entries on the *BBC Micro User Guide*.
 6. Review the Russian edition from cold start through cassette reload. Check
@@ -64,26 +64,29 @@ and follow the steps once, watching for accidental repeated instructions.
    original notation. Release both PDFs, searchable HTML files and cards, then
    link them beside the DAC mode selector.
 
-| Russian manuscript | A4 page budget |
-|---|---:|
-| Cover, contents and preface | 3 |
-| 1. Первые десять минут | 4 |
-| 2. Числа и вычисления | 8 |
-| 3. Как машина хранит данные | 6 |
-| 4. Как машина принимает решения | 9 |
-| Решения задач | 1 |
-| 5. Диалог с машиной | 4 |
-| 6. Работа с программами | 4 |
-| 7. Пять программ | 8 |
-| Справочник и алфавитный указатель | 14 |
-| Errors, BASIC comparison, evidence and sources | 5 |
+## Reading routes and page budget
 
-Aim for 50–60 pages. Allow extra pages for complete listings and legible tables.
-Write a table of squares,
-sample statistics, root finding and a guessing game for 4 KiB. Explain the
-credited Life listing through excerpts and distribute its full text electronically.
+Allow 70–80 A4 pages for the Russian edition. Keep the six core chapters
+short enough to work through at the keyboard. Readers can go straight to
+chapter 1 and finish with the save and reload exercise in chapter 6.
 
-## Build the prototype
+The opening draws on the [keyboard photographs](../docs/museum.md#keyboards-of-an-early-and-a-later-1256)
+and [laboratory accounts](../docs/literature-ru.md). The illustrated keyboard
+uses the [operator guide](../tools/distribution.py) switch positions. Select a key
+for its legend and a link to a lesson. Colours and key sizes are schematic.
+
+Chapter 7 is a collection of independent programs. The seven new projects
+cover piecework, sample statistics, resistance, quadratic equations, plotting,
+a calendar and a guessing game. The HTML embeds the credited [Life listing](../software/life.txt)
+as a download. See the [transcription notes](../docs/compatibility.md#жизнь-1989)
+for its memory requirements and timed stop.
+
+The experiments, troubleshooting guide, factory codes, BASIC comparison
+and reconstruction epilogue are optional. Keep the limits of the [ROM
+recovery](../docs/p7.md) clear. The [cassette catalogue](../captures/cassettes/recovered/)
+preserves the two different values printed for March 1989.
+
+## Build the book
 
 With the normal native prerequisites, Chrome and Poppler installed, run
 `make book`. Set `CHROME` to select a different Chrome executable. Open
@@ -102,7 +105,9 @@ emulator delay and the text explains when to press ОСТАН by hand.
 - `make book-check` validates the register and example links and renders
   the HTML. `make book-html` is an alias. See `build/book/coverage.json`
   for entries still to write. A rule used in a lesson may lack its own article.
-- `make book-test` starts each example on a fresh 4 KiB П7. The
+- `make book-test` starts each keyboard session on a fresh 4 KiB П7. It also
+  runs the attached Life program at 8 KiB and checks the second generation
+  against the compatibility test. The
   [example records](examples.json) with a scan number select sessions from
   `build/workloads.json` and link to those programs in DAC. The build checks
   their key contacts and compatibility oracle. Original exercises supply
@@ -122,6 +127,9 @@ Use `<!-- example: manual-05 -->` for a session. Begin each chapter
 with a numbered title such as `# 3. Как машина хранит данные`. The build
 derives chapter navigation, running heads and the contents from those titles.
 Start a line with `→ ` and separate steps with ` → ` for a simple flow diagram.
+Indent literal text by four spaces. In prose or the second column of a table,
+link to a local Markdown filename for internal navigation. Use a
+`<!-- plate: keyboard -->` marker for a [generated illustration](../tools/book_plates.py).
 
 A reference filename `ref-ID.md` names its primary inventory row. List
 the primary ID and any related forms in `REFERENCES` in the book builder,

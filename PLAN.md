@@ -61,7 +61,9 @@ slowdowns in existing integer programs.
 **Программирование на входном языке «Искры-1256». Пятьдесят лет спустя**
 
 Follow the [book plan](book/README.md) for a Russian introduction to the original
-П7. Leave FAST out. Run `make book` to review the Russian prototype.
+П7. Leave FAST out. Run `make book` to review the Russian manuscript.
+Keep the six core chapters concise. Allow 70–80 A4 pages including optional
+applications, reference material and historical notes.
 
 - [x] Index the [language and diagnostics](book/inventory.tsv) against the factory appendix.
 - [x] Build native replay, HTML, A4 PDF and the keyboard card.
@@ -69,8 +71,10 @@ Follow the [book plan](book/README.md) for a Russian introduction to the origina
 - [x] Teach data and control flow through the inspection of five parts, with separate solutions.
 - [x] Group related reference forms and link lessons and articles from an alphabetical index.
 - [ ] Review the workshop exercise and the pilot reference articles with the reader.
-- [ ] Extend the reference and index to the remaining language forms and diagnostics.
-- [ ] Teach dialogue, editing, debugging and cassette storage, then finish the five applications.
+- [ ] Extend the reference and index to the remaining language forms.
+- [x] Teach dialogue, editing, debugging and a cassette round trip.
+- [x] Add a keyboard map, eight applications, experiments and a BASIC comparison.
+- [x] Add symptom-based troubleshooting, the factory diagnostic tables and the reconstruction epilogue.
 - [ ] Review the Russian edition and test the complete reader walkthrough.
 - [ ] Translate, publish both editions and link them from DAC.
 

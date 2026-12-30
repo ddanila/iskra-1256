@@ -31,3 +31,16 @@ for (const button of document.querySelectorAll(".copy")) {
     setTimeout(() => {button.textContent = "Скопировать";}, 2500);
   };
 }
+for (const cap of document.querySelectorAll(".keymap button")) {
+  cap.onclick = () => {
+    document.querySelector(".keymap .selected")?.classList.remove("selected");
+    cap.classList.add("selected");
+    const topic = document.getElementById(cap.dataset.page);
+    const link = document.createElement("a");
+    link.href = "#" + topic.id;
+    link.textContent = topic.querySelector("h1").textContent + " →";
+    document.querySelector(".keyhint").replaceChildren(
+      "S" + cap.dataset.switch + " · " + cap.title, link
+    );
+  };
+}

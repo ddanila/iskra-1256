@@ -1,0 +1,137 @@
+"""Offline illustrations and reader aids for the Russian П7 book."""
+
+from base64 import b64encode
+from html import escape
+
+from tools.book_inventory import ROOT, inventory
+from tools.distribution import keyboard
+
+PHOTOS = {
+    "desk": ("keyboards/007-30-whole", "Клавиатура 007-30 перед экраном «Искры»"),
+    "head": ("drives/005-33-head", "Магнитная головка накопителя 005-33"),
+}
+
+# Switch numbers in appendix 1 of the 007-30 manual, execution 1.
+HELP = {
+    16: "Пробел внутри надписи занимает одно место.",
+    27: "Для числа π нажмите нуль в нижнем регистре.",
+    34: "Стрелка присваивания. Справа укажите, куда записать результат.",
+    35: "Меняет знак набранного числа.",
+    36: "Синус угла в радианах.",
+    37: "Косинус угла в радианах.",
+    38: "Тангенс угла в радианах.",
+    39: "ARC выбирает обратную функцию. ГР переводит градусы в радианы.",
+    40: "Гиперболические функции. РГ переводит радианы в градусы.",
+    41: "Натуральный логарифм или абсолютная величина.",
+    42: "Экспонента или целая часть.",
+    43: "Открывающая скобка или возведение в степень.",
+    44: "Закрывающая скобка или квадратный корень.",
+    46: "ЦИКЛ задаёт счётчик, шаг и предел.",
+    49: "СЕЛЕКТ выбирает распределение памяти или устройство.",
+    50: "Н запрашивает число во время счёта.",
+    55: "HEX позволяет записать символы по их кодам.",
+    56: "Латинская F начинает обозначения функций F00, F04 и F09.",
+    57: "ВЫВОД П записывает программу на ленту.",
+    58: "ВВОД П читает программу с ленты.",
+    59: "А обозначает действительную переменную.",
+    60: "ПЕРЕХ передаёт управление метке или подпрограмме.",
+    67: "ПЕЧАТЬ выводит числа и надписи.",
+    69: "М отмечает место перехода. STR выделяет часть строки.",
+    70: "И обозначает целочисленную переменную.",
+    71: "СТОП приостанавливает выполнение программы.",
+    76: "ПРОГР выбирает место в программе для просмотра или вставки.",
+    77: "СЧЕТ начинает выполнение программы.",
+    78: "СБРОС с последующим ПУСК стирает программу.",
+    79: "ОСТАН прерывает счёт.",
+    80: "Стирает целый оператор при правке.",
+    81: "ЛИСТ показывает свободную память или следующую часть программы.",
+    82: "ПУСК завершает строку.",
+    83: "Стирает знак под курсором.",
+    84: "№ начинает новый оператор с автоматической нумерацией.",
+    85: "РЕД вызывает указанный оператор для правки.",
+    107: "ВСТАВКА освобождает место для знака.",
+    108: "Начальная установка. Прежде сохраните программу.",
+    109: "Удерживайте клавишу для набора второго знака.",
+    110: "Фиксирует нижний регистр. Чтобы снять фиксацию, нажмите и отпустите клавишу нижнего регистра.",
+}
+
+
+# Direct readers to an example of the selected key, including shifted uses.
+LESSONS = {
+    "02-first": (34, 44, 82, 109, 110, 17),
+    "03-program": (43, 78, 84),
+    "04-again": (77,),
+    "06-numbers": (35,),
+    "11-circle": (27,),
+    "09-angles": (36, 37, 38, 39),
+    "ref-loop": (46,),
+    "ref-select": (49,),
+    "29-dialog": (50,),
+    "32-table": (56,),
+    "37-tape": (57, 58),
+    "ref-real": (59, 70),
+    "ref-jump": (60,),
+    "ref-print": (67,),
+    "19-slice": (69,),
+    "36-step": (71,),
+    "33-list": (76, 81),
+    "26-stop": (79,),
+    "34-edit": (80, 83, 85, 107, *range(86, 92)),
+    "ref-call": range(92, 107),
+}
+
+
+def keymap():
+    caps = []
+    links = {key: page for page, keys in LESSONS.items() for key in keys}
+    for sw, (x, y, *labels) in keyboard().items():
+        if 92 <= sw <= 106:
+            hint = f"Вызов подпрограммы {sw - 91}, в нижнем регистре — {sw - 76}."
+            group = "special"
+        elif 86 <= sw <= 91:
+            group, hint = "control", "Перемещение курсора при правке строки."
+        elif sw <= 15:
+            group, hint = "numeric", "Отдельная клавиша для набора числа или выражения."
+        else:
+            group = "control" if sw >= 76 else "math" if 35 <= sw <= 44 else "letter"
+            hint = HELP.get(sw, "Набор знака или буквы.")
+        if len(labels) == 2 and group != "special":
+            hint = f"Основной знак — {labels[0]}. Нижний регистр — {labels[1]}. {hint}"
+        width = {16: 18, 1: 4, 82: 4, 109: 4, 110: 4}.get(sw, 2)
+        legend = "".join(f"<span>{escape(t)}</span>" for t in labels)
+        target = links.get(sw, "02-first" if sw <= 15 else "51-help")
+        caps.append(
+            f'<button type="button" class="{group}" data-switch="{sw}" data-page="{target}" '
+            f'title="{escape(hint)}" style="grid-area:{y + 1}/{x + 3 - width // 2}/span 2/span {width}">{legend}</button>'
+        )
+    return (
+        '<div class="key-scroll"><div class="keymap">'
+        + "".join(caps)
+        + '</div></div><p class="keyhint screen" aria-live="polite">Нажмите клавишу на схеме, чтобы прочесть пояснение.</p>'
+    )
+
+
+def plate(key, dac):
+    if key in PHOTOS:
+        path, alt = PHOTOS[key]
+        data = b64encode((ROOT / "captures" / f"{path}.jpg").read_bytes()).decode()
+        return (
+            f'<img class="photo {key}" src="data:image/jpeg;base64,{data}" alt="{alt}">'
+        )
+    if key == "keyboard":
+        return keymap()
+    if key == "life":
+        data = b64encode((ROOT / "software/life.txt").read_bytes()).decode()
+        return (
+            f'<p><a href="{dac}?program=life" target="_blank" rel="noopener">Открыть «Жизнь» в эмуляторе ↗</a>'
+            f' <a class="screen" href="data:text/plain;base64,{data}" download="life.txt">Скачать текст программы</a></p>'
+        )
+    if key in ("errors-1", "errors-2"):
+        scan = "73" if key == "errors-1" else "74"
+        rows = "".join(
+            f"<tr><td>{int(rule[3:])}</td><td>{escape(row['form'])}</td></tr>"
+            for rule, row in inventory().items()
+            if rule.startswith("err") and row["scan"] == scan
+        )
+        return f'<table class="errors"><thead><tr><th>Код</th><th>Причина по табл. 16</th></tr></thead><tbody>{rows}</tbody></table>'
+    raise ValueError(f"Unknown book illustration {key}")

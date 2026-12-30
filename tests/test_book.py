@@ -1,14 +1,19 @@
 """Check the printed answers, chapter navigation and exercises on П7."""
 
+import calendar
 import json
 import os
+import re
 import subprocess
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from tools import book
+from tools.book_plates import plate
+from tools.distribution import LOAD, SAVE, memory, terminal
 
 
 class BookTests(unittest.TestCase):
@@ -143,3 +148,78 @@ class BookTests(unittest.TestCase):
             env=dict(env, ISKRA_RAM_KIB="4"),
         )
         self.assertEqual(book.outputs(book.display(proc.stdout)), expected)
+
+    def test_book_keyboard_and_diagnostics(self):
+        keyboard = plate("keyboard", book.DAC)
+        switches = re.findall(r'data-switch="(\d+)"', keyboard)
+        self.assertCountEqual(map(int, switches), range(1, 111))
+        for page in set(re.findall(r'data-page="([^"]+)"', keyboard)):
+            self.assertTrue((book.BOOK / "ru" / (page + ".md")).exists(), page)
+        tables = plate("errors-1", book.DAC) + plate("errors-2", book.DAC)
+        numbers = [int(rule[3:]) for rule in book.inventory() if rule.startswith("err")]
+        self.assertEqual(
+            list(map(int, re.findall(r"<tr><td>(\d+)</td>", tables))), numbers
+        )
+
+    def test_edit_lesson(self):
+        self.assertEqual(memory(terminal(["ЛИСТ"])), 2912)
+        short = ["№ 3=>А00", "№ ПЕЧАТЬ(А00,)"]
+        self.assertEqual(memory(terminal([*short, "ЛИСТ"])), 2907)
+        edited = [
+            *short,
+            "ПРОГР 1",
+            "№ А00*2=>А00",
+            "РЕД 2",
+            "@4f",
+            "№ А00*3=>А00",
+            "СЧЕТ",
+        ]
+        self.assertEqual(book.outputs(terminal(edited))[-1], " 9.0000000")
+
+    def test_tape_lesson(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        lines = records["square-tape"]["lines"]
+        with TemporaryDirectory() as d:
+            tape = Path(d) / "square.tap"
+            terminal(lines + [SAVE], dest=tape)
+            answer = terminal(["F04(2)", LOAD, "СЧЕТ", "8"], source=tape)
+            self.assertEqual(
+                book.outputs(answer), ["           ВЫПОЛНЕН", "?8", " 64.000000"]
+            )
+
+    def test_calendar(self):
+        data = json.loads((book.BOOK / "examples.json").read_text())
+        for year in range(2001, 2100):
+            rows = book.outputs(terminal(data["calendar"]["lines"][:-1] + [str(year)]))
+            expected = []
+            for month in range(1, 13):
+                weekday, days = calendar.monthrange(year, month)
+                expected.append(f"{month:3}{weekday + 1:3}{days:3}")
+            self.assertEqual(rows[1:], expected)
+        for start, days in product(range(1, 8), range(28, 32)):
+            rows = book.outputs(
+                terminal(data["month"]["lines"][:-2] + [str(start), str(days)])
+            )
+            weeks = "   " * (start - 1) + "".join(f"{n:3}" for n in range(1, days + 1))
+            self.assertEqual(
+                rows[3:], [weeks[i : i + 21] for i in range(0, len(weeks), 21)]
+            )
+
+    def test_internal_and_external_book_links(self):
+        html = book.markup(
+            "| Задача | См. |\n|---|---|\n| Год | [Календарь](44-year.md) |", {}
+        )
+        self.assertIn('<a href="#44-year">Календарь</a>', html)
+        link = book.markup("[Пример](https://example.org/?x=1&y=2)", {})
+        self.assertIn('href="https://example.org/?x=1&amp;y=2"', link)
+        self.assertNotIn("<a ", book.markup("[Ссылка](javascript:void)", {}))
+
+    def test_life_attachment(self):
+        from base64 import b64decode
+
+        html = plate("life", book.DAC)
+        data = re.search('base64,([^"]+)', html)
+        self.assertEqual(
+            b64decode(data[1]), (book.ROOT / "software/life.txt").read_bytes()
+        )
+        self.assertIn("?program=life", html)
