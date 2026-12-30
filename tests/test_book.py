@@ -136,6 +136,21 @@ class BookTests(unittest.TestCase):
                 book.outputs(terminal([f"2.4{order}=>А00"])), ["ОШИБКА 1"], order
             )
 
+    def test_prose_about_dialog(self):
+        records = json.loads((book.BOOK / "examples.json").read_text())
+        name = [*records["name"]["lines"][:-1], "НОВОСИБИРСК"]
+        for setup, title in {
+            (): "ГОРОД НОВОСИБИ",
+            ("СЕЛЕКТ(1,16,3)",): "ГОРОД НОВОСИБИРСК",
+        }.items():
+            self.assertEqual(book.outputs(terminal([*setup, *name]))[-1], title)
+        wrong = ["12.345=>А00", "ПЕЧАТЬ(А00)", "ПЕЧАТЬ(А00(3,2),)"]
+        self.assertEqual(book.outputs(terminal(wrong))[1:], ["ОШИБКА 1"] * 2)
+        table = [s.replace("1,3)", "1,12)") for s in records["columns"]["lines"]]
+        rows = book.outputs(terminal(table))
+        self.assertEqual(len({row.index(".") for row in rows}), 1)
+        self.assertEqual(rows[7].split(), ["8", "10.00"])
+
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())
         wrong = [s.replace("=20П", "<20П") for s in records["equal"]["lines"]]

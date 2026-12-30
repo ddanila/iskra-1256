@@ -66,6 +66,7 @@ figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
  .parallel figure pre:first-of-type{grid-row:2/4}
  .parallel figure pre{font-size:9.5pt}
  #reverse pre{font-size:9pt}
+ #reverse pre:first-of-type{columns:2;column-gap:1em}
  .parallel figure.long{grid-template-columns:2.4fr 1fr}
  .parallel figure.long pre{font-size:8.4pt}
  .parallel figure.long pre:first-of-type{columns:2;column-gap:1em}

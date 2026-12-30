@@ -564,7 +564,7 @@ def alphabetical(pages, records, part=None, numbers=None):
 
 def sheet(page, records, numbers, pages=(), chapter=1):
     blocks = page.read_text().strip().split("\n\n")
-    style, label = "", "Глава 01"
+    style, label = "practice parallel", f"Глава {chapter:02}"
     if page.stem == "00-title":
         style, label = "cover", "Входной язык"
         title, subtitle = escape(blocks[0][2:]).split(". ", 1)
@@ -581,7 +581,7 @@ def sheet(page, records, numbers, pages=(), chapter=1):
         elif flowing(page):
             style, label = "practice parallel flow", "Справочник"
         elif page.stem == "01-preface":
-            label = "Предисловие"
+            style, label = "", "Предисловие"
         elif page.stem in ("zz-index", "zz-index-more"):
             style, label = "index", "Указатель"
             extra = alphabetical(pages, records, page.stem == "zz-index-more", numbers)
@@ -594,9 +594,6 @@ def sheet(page, records, numbers, pages=(), chapter=1):
                 if page.stem >= start
             )
             style = "practice parallel supplement"
-        elif chapter >= 2:
-            style = "practice parallel"
-            label = f"Глава {chapter:02}"
         body = markup(blocks[0], records) + extra
         body += "".join(markup(b, records) for b in blocks[1:-1])
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
