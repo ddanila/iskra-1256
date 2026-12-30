@@ -597,6 +597,8 @@ def sheet(page, records, numbers, pages=(), chapter=1):
         body = markup(blocks[0], records) + extra
         body += "".join(markup(b, records) for b in blocks[1:-1])
         body += f'<div class="quiet">{markup(blocks[-1], records)}</div>'
+    # A plate leaves room for page numbers, which only the finished layout knows.
+    body = re.sub(r'<b data-number="([^"]+)"></b>', lambda m: str(numbers[m[1]]), body)
     return f"""<section id="{page.stem}" class="{style}">
     <header><span>ISKRA / 1256</span><span>{label}</span></header>
     {body}<footer><span>П7 &nbsp; / &nbsp; RU</span>

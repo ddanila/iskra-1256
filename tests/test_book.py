@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 from unittest.mock import patch
 
 from tools import book, print_html
-from tools.book_plates import plate
+from tools.book_plates import ERRORS, plate
 from tools.circuit import OUT, image
 from tools.distribution import memory, terminal
 
@@ -171,6 +171,22 @@ class BookTests(unittest.TestCase):
     def test_prose_about_iskra125(self):
         for line in ("№ Н+Н+Н=>А03", "№ 7=>А00=>А01", "№ 100И00", "№ F00"):
             self.assertEqual(book.outputs(terminal([line])), ["ОШИБКА 1"], line)
+
+    def test_prose_about_errors(self):
+        loop = ["№ ЦИКЛ(И00,1,300)", "№ ЦИКЛ*", "СЧЕТ"]
+        rows = book.outputs(terminal(loop))
+        self.assertEqual(rows, ["ОШИБКА 22", "2 ЦИКЛ*"])
+        self.assertEqual(book.outputs(terminal(["300=>И00"])), ["ОШИБКА 31"])
+        for digits, free in ((4, 3063), (12, 3051)):
+            text = terminal([f"СЕЛЕКТ(2,{digits},3)", "ЛИСТ"])
+            self.assertEqual(memory(text), free)
+        # Each page named in the error table must mention its error.
+        examples = json.loads((book.BOOK / "examples.json").read_text())
+        for code, stem in ERRORS.items():
+            page = (book.BOOK / f"ru/{stem}.md").read_text()
+            for key in re.findall(r"example: ([\w-]+)", page):
+                page += "\n".join(map(str, examples[key]["result"]))
+            self.assertRegex(page, rf"(?i)ошибк[аиу] {code}\b")
 
     def test_prose_about_jumps(self):
         records = json.loads((book.BOOK / "examples.json").read_text())

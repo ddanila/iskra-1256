@@ -160,6 +160,29 @@ def keymap():
     )
 
 
+# The page that shows each error happen or explains it.
+ERRORS = {
+    7: "23-back",
+    9: "52-repair",
+    13: "26-trace",
+    19: "15-space",
+    20: "50-limits",
+    25: "52-zero",
+    28: "ref-err25",
+    31: "ref-real",
+    43: "37-tape",
+    46: "ref-save-data",
+}
+
+
+def lesson(code):
+    if code not in ERRORS:
+        return ""
+    stem = ERRORS[code]
+    title = (ROOT / f"book/ru/{stem}.md").read_text().splitlines()[0]
+    return f'<a href="#{stem}">{escape(title.lstrip("# "))}, с. <b data-number="{stem}"></b></a>'
+
+
 def plate(key, dac):
     if key == "desk":
         keys = "".join(switch(sw, *pos) for sw, pos in keyboard().items())
@@ -177,9 +200,10 @@ def plate(key, dac):
     if key in ("errors-1", "errors-2"):
         scan = "73" if key == "errors-1" else "74"
         rows = "".join(
-            f"<tr><td>{int(rule[3:])}</td><td>{escape(row['form'])}</td></tr>"
+            f"<tr><td>{int(rule[3:])}</td><td>{escape(row['form'])}</td>"
+            f"<td>{lesson(int(rule[3:]))}</td></tr>"
             for rule, row in inventory().items()
             if rule.startswith("err") and row["scan"] == scan
         )
-        return f'<table class="errors"><thead><tr><th>Код</th><th>Причина по табл. 16</th></tr></thead><tbody>{rows}</tbody></table>'
+        return f'<table class="errors"><thead><tr><th>Код</th><th>Причина по табл. 16</th><th>Где разобрана</th></tr></thead><tbody>{rows}</tbody></table>'
     raise ValueError(f"Unknown book illustration {key}")
