@@ -32,6 +32,7 @@ figure button{padding:.1em .55em;font:inherit;letter-spacing:0}
 figure .commands{display:flex;align-items:center;gap:1em;flex-wrap:wrap}
 .contents a{display:flex;justify-content:space-between;gap:1em}
 .contents b{text-align:right}
+.contents p a{display:inline;border:0;padding:0;text-decoration:underline}
 .contents .chapter-start{font-weight:bold;color:var(--ink)}
 @media print{
  figure button{display:none}
